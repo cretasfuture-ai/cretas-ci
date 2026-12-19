@@ -100,6 +100,8 @@ class DashboardPriceProjectionContractTest {
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     private final FactoryModuleConfig config = new FactoryModuleConfig();
+    private final List<String> cacheReads = new ArrayList<>();
+    private final List<String> cacheWrites = new ArrayList<>();
     private final Map<String, SmartBiAnalysisCache> rows = new HashMap<>();
     private final UserRepository users = mock(UserRepository.class);
     private final FactoryModuleConfigRepository configs = mock(FactoryModuleConfigRepository.class);
@@ -155,11 +157,16 @@ class DashboardPriceProjectionContractTest {
         when(data.countByFactoryIdAndDateRange(anyString(), any(), any())).thenReturn(1L);
         var cache = mock(SmartBiAnalysisCacheRepository.class);
         when(cache.findByFactoryIdAndCacheKey(anyString(), anyString()))
-                .thenAnswer(call -> Optional.ofNullable(rows.get(call.<String>getArgument(1))));
+                .thenAnswer(call -> {
+                    String key = call.getArgument(1);
+                    cacheReads.add(key);
+                    return Optional.ofNullable(rows.get(key));
+                });
         when(cache.findIncludingDeletedByFactoryIdAndCacheKey(anyString(), anyString()))
                 .thenAnswer(call -> Optional.ofNullable(rows.get(call.<String>getArgument(1))));
         doAnswer(call -> {
             SmartBiAnalysisCache row = call.getArgument(0);
+            cacheWrites.add(row.getCacheKey());
             rows.put(row.getCacheKey(), row);
             return row;
         }).when(cache).save(any());
@@ -408,8 +415,18 @@ class DashboardPriceProjectionContractTest {
         String factoryKey = "dashboard:month";
         String platformKey = factoryKey + ":platform:platform_admin";
         for (boolean platformRead : List.of(platformFirst, !platformFirst, platformFirst, !platformFirst)) {
+            String expectedKey = platformRead ? platformKey : factoryKey;
+            boolean cold = !rows.containsKey(expectedKey);
+            cacheReads.clear();
+            cacheWrites.clear();
             String response = platformRead ? authenticatedBody(mvc, get(BASE + MONTH), platform)
                     : body(mvc, get(BASE + MONTH));
+            assertThat(cacheReads).containsExactly(expectedKey);
+            if (cold) {
+                assertThat(cacheWrites).containsExactly(expectedKey);
+            } else {
+                assertThat(cacheWrites).isEmpty();
+            }
             assertThat(mapper.readTree(response).at("/data/kpiCards/0/rawValue").decimalValue())
                     .isEqualByComparingTo("7833.47");
         }

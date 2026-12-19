@@ -65,6 +65,7 @@ class AnswerSources(unittest.TestCase):
             ("feature-purchaser", "安全库存查询失败", stock_source),
             ("business-sales", "请选择生产批次或今日产量", DASH.splitlines()[0]),
             ("business-purchaser", "生产批次：查询失败\n今日产量：查询失败", DASH.splitlines()[0]),
+            ("business-purchaser", "生产批次：0条查询失败\n今日产量：0条查询失败", DASH.splitlines()[0]),
         ):
             with self.subTest(body=body):
                 self.write(case, body + "\n" + source)
@@ -72,6 +73,25 @@ class AnswerSources(unittest.TestCase):
                 expected[case] = "inconclusive"
                 self.assertEqual(check.audit(self.root), (2, expected))
             self.write(case, self.answers[case])
+
+    def test_dashboard_requires_complete_metric_values(self):
+        case = "business-sales"
+        for batches, output, code in (
+            ("0", "0 kg", 0),
+            ("12", "3.75 kg", 0),
+            ("缺失", "缺失", 0),
+            ("0条查询失败", "0条查询失败", 2),
+            ("0条查询失败", "0 kg", 2),
+            ("0", "0条查询失败", 2),
+            ("缺失查询失败", "0 kg", 2),
+            ("0", "0 kg查询失败", 2),
+        ):
+            with self.subTest(batches=batches, output=output):
+                self.write(case, DASH.replace("：0，", f"：{batches}，").replace("0 kg", output))
+                expected = dict.fromkeys(self.answers, "match")
+                if code == 2:
+                    expected[case] = "inconclusive"
+                self.assertEqual(check.audit(self.root), (code, expected))
 
     def test_valid_assessments_and_missing_metrics_still_count(self):
         for body in ("当前可见范围内没有原材料，无法判断库存是否充足。",

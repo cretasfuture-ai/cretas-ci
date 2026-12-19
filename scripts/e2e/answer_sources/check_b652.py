@@ -35,13 +35,16 @@ STOCK_RESULT = re.compile(
 )
 
 
+BATCH_COUNT = re.compile(r"生产批次[：:][ \t]*(?:缺失|\d+)[ \t]*(?=[，,]|$)", re.MULTILINE)
+TODAY_OUTPUT = re.compile(r"今日产量[：:][ \t]*(?:缺失|\d+(?:\.\d+)?(?:[ \t]*kg)?)$", re.MULTILINE)
+
+
 def inspect_answer(kind, answer):
     lines = [line.strip() for line in answer.splitlines() if line.strip()]
     sources = [line for line in lines if line.startswith("来源")]
     body = "\n".join(line for line in lines if not line.startswith("来源"))
     stock = STOCK_RESULT.search(body) is not None
-    dashboard = all(re.search(label + r"[：:]\s*(?:缺失|\d)", body)
-                    for label in ("生产批次", "今日产量"))
+    dashboard = BATCH_COUNT.search(body) is not None and TODAY_OUTPUT.search(body) is not None
     if not (stock or dashboard):
         return "inconclusive"
     if (stock, dashboard) != (kind == "stock", kind == "dashboard") or len(sources) != 1:

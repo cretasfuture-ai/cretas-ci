@@ -184,6 +184,34 @@ async def test_missing_import_product_cannot_choose_between_two_products(app, mo
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("customer_key, quantity_key", [
+    ("客户", "销售数量"), ("客户名称", "销售数量"), ("客户", "数量"),
+])
+async def test_sync_matches_sales_header_aliases(app, monkeypatch, customer_key, quantity_key):
+    sales_policy(monkeypatch, True)
+    row = {"订单日期": "2026-08-30", "销售金额": 13, "产品名称": "sample",
+           "产品分类": "12", customer_key: "C", quantity_key: 2}
+    with connection.get_db_context() as db, db.begin():
+        db.exec_driver_sql("INSERT INTO smart_bi_dynamic_data VALUES ('F001',12,?)",
+                           (json.dumps(row, ensure_ascii=False),))
+    with connection.get_cretas_db_context() as db, db.begin():
+        db.exec_driver_sql("""
+            INSERT INTO smart_bi_sales_data
+                (factory_id, order_date, product_name, product_category, customer_name, quantity, amount)
+            VALUES ('F001','2026-08-30','sample','sample','C',2,13)
+        """)
+    async with AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/api/mobile/F001/smart-bi/analysis/sales", params={
+            "startDate": "2026-08-30", "endDate": "2026-08-30", "category": "all",
+        })
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert [c["rawValue"] for c in data["overview"]["kpiCards"]] == [13, 1]
+    assert [point["amount"] for point in data["trendChart"]["data"]] == [13]
+    assert [product["value"] for product in data["productRanking"]] == [13]
+
+
+@pytest.mark.asyncio
 async def test_sync_without_upload_id_matches_one_detail_only(app, monkeypatch):
     sales_policy(monkeypatch, True)
     with connection.get_cretas_db_context() as db, db.begin():

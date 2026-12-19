@@ -181,6 +181,40 @@ class DigitalCrewLanguageContractTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "en-US,Could not acquire the delegation lock. The task was not delegated. Please try again.",
+            "it-IT,Impossibile acquisire il blocco per la delega. L’attività non è stata delegata. Riprova.",
+            "zh-CN,交办锁没建上，这件没有交办，请重试"})
+    void missingDelegationLock(String locale, String message) {
+        prepareDelegation();
+        when(locks.lockForUpdate("F1:1", "F1")).thenReturn(Optional.empty());
+        try (var ignored = RequestLocaleContext.bind(locale)) {
+            assertThatThrownBy(this::ask).isInstanceOfSatisfying(BusinessException.class, e -> {
+                assertThat(e.getCode()).isEqualTo(503);
+                assertThat(e.getMessage()).isEqualTo(message);
+            });
+            verifyNoInteractions(items);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "en-US,Unable to identify the current user.",
+            "it-IT,Impossibile identificare l’utente corrente.",
+            "zh-CN,无法识别当前操作人"})
+    void missingOperator(String locale, String message) {
+        prepareDelegation();
+        when(users.findById(1L)).thenReturn(Optional.empty());
+        try (var ignored = RequestLocaleContext.bind(locale)) {
+            assertThatThrownBy(this::ask).isInstanceOfSatisfying(BusinessException.class, e -> {
+                assertThat(e.getCode()).isEqualTo(401);
+                assertThat(e.getMessage()).isEqualTo(message);
+            });
+            verifyNoInteractions(locks, items);
+        }
+    }
+
     @Test void delegatedNoticeDoesNotTranslateStoredPreviewOrChargeQuota() {
         prepareDelegation();
         when(items.saveAndFlush(any(DigitalCrewWorkItem.class))).thenAnswer(call -> call.getArgument(0));

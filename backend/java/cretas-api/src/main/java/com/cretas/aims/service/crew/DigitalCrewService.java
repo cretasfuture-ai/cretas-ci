@@ -443,7 +443,10 @@ public class DigitalCrewService {
         return tx.execute(s -> {
             // 同一个人的并发交办在这里串行: 锁到本事务结束, 后面的「数件数 → 插入」不会被别的请求插队 (#1771 复审 低-1)
             delegationLocks.lockForUpdate(lockKey, factoryId)
-                    .orElseThrow(() -> new BusinessException(503, "交办锁没建上，这件没有交办，请重试"));
+                    .orElseThrow(() -> new BusinessException(503, prompt(
+                            "交办锁没建上，这件没有交办，请重试",
+                            "Could not acquire the delegation lock. The task was not delegated. Please try again.",
+                            "Impossibile acquisire il blocco per la delega. L’attività non è stata delegata. Riprova.")));
             Optional<DigitalCrewWorkItem> dup = items.findFirstByFactoryIdAndMemberKeyAndCreatedByUserIdAndUserInputAndStatus(
                     factoryId, member.key(), actor.id(), input, Status.DELEGATED);
             if (dup.isPresent()) return dup.get();
@@ -1033,7 +1036,10 @@ public class DigitalCrewService {
         if (actor == null || !actor.factoryUser()) {
             throw new BusinessException(403, "平台账号不能确认或交办工厂的事，请用本厂账号");
         }
-        return users.findById(actor.id()).orElseThrow(() -> new BusinessException(401, "无法识别当前操作人"));
+        return users.findById(actor.id()).orElseThrow(() -> new BusinessException(401, prompt(
+                "无法识别当前操作人",
+                "Unable to identify the current user.",
+                "Impossibile identificare l’utente corrente.")));
     }
 
     private DigitalCrewWorkItem requireItem(String factoryId, Long id) {

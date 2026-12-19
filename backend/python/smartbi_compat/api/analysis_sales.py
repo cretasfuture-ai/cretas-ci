@@ -1711,7 +1711,7 @@ def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str])
                    d.row_data ->> '销售金额' AS amount, d.row_data ->> '产品分类' AS category,
                    COALESCE(d.row_data ->> '客户名称', d.row_data ->> '客户') AS customer,
                    COALESCE(d.row_data ->> '销售员', d.row_data ->> '业务员') AS salesperson,
-                   COALESCE(d.row_data ->> '产品名称', d.row_data ->> '产品') AS product,
+                   COALESCE(d.row_data ->> '产品名称', d.row_data ->> '产品', d.row_data ->> '产品名') AS product,
                    COALESCE(d.row_data ->> '数量', d.row_data ->> '销售数量') AS quantity
             FROM smart_bi_dynamic_data d
             JOIN smart_bi_pg_excel_uploads u ON u.id = d.upload_id AND u.factory_id = d.factory_id

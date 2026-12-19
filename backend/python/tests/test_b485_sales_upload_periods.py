@@ -184,12 +184,13 @@ async def test_missing_import_product_cannot_choose_between_two_products(app, mo
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("product_key", ["产品名称", "产品名", "产品"])
 @pytest.mark.parametrize("customer_key, quantity_key", [
     ("客户", "销售数量"), ("客户名称", "销售数量"), ("客户", "数量"),
 ])
-async def test_sync_matches_sales_header_aliases(app, monkeypatch, customer_key, quantity_key):
+async def test_sync_matches_sales_header_aliases(app, monkeypatch, product_key, customer_key, quantity_key):
     sales_policy(monkeypatch, True)
-    row = {"订单日期": "2026-08-30", "销售金额": 13, "产品名称": "sample",
+    row = {"订单日期": "2026-08-30", "销售金额": 13, product_key: "sample",
            "产品分类": "12", customer_key: "C", quantity_key: 2}
     with connection.get_db_context() as db, db.begin():
         db.exec_driver_sql("INSERT INTO smart_bi_dynamic_data VALUES ('F001',12,?)",

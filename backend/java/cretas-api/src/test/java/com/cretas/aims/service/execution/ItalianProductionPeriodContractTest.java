@@ -54,6 +54,18 @@ class ItalianProductionPeriodContractTest {
     }
 
     @Test
+    void relativeWeekComparisonPreventsSingleOctoberFallback() {
+        for (String input : new String[]{"Produzione in ottobre rispetto alla settimana scorsa",
+                "Rispetto alla SCORSA SETTIMANA, produzione in ottobre?",
+                "Produzione in ottobre rispetto a questa settimana",
+                "Rispetto a due settimane fa, produzione in ottobre?"}) {
+            assertNull(TimeRangeFilter.explicitCalendarRange(input, NOW.toLocalDate()), input);
+            assertFalse(preprocessor.preprocessRulesOnly(input, NOW).hasTimeRange(), input);
+            assertFalse(TimeRangeFilter.mentionsTime(input), input);
+        }
+    }
+
+    @Test
     void relativeMonthComparisonPreventsSingleOctoberFallback() {
         for (String input : new String[]{"Produzione in ottobre rispetto al mese scorso",
                 "Rispetto allo scorso MESE, produzione in ottobre?",

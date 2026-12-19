@@ -118,6 +118,11 @@ public final class TimeRangeFilter {
     private static final Pattern ITALIAN_RELATIVE_MONTH = Pattern.compile(
             "(?iu)\\b(?:mes[ei]\\s+(?:" + RELATIVE_MONTH_MODIFIER + "|fa)"
                     + "|" + RELATIVE_MONTH_MODIFIER + "\\s+mes[ei])\\b");
+    private static final String RELATIVE_WEEK_MODIFIER =
+            "(?:scors[ae]|passat[ae]|prossim[ae]|quest[ae]|ultim[ae]|precedent[ei]|corrent[ei]|successiv[ae])";
+    private static final Pattern ITALIAN_RELATIVE_WEEK = Pattern.compile(
+            "(?iu)\\b(?:settiman[ae]\\s+(?:" + RELATIVE_WEEK_MODIFIER + "|fa)"
+                    + "|" + RELATIVE_WEEK_MODIFIER + "\\s+settiman[ae])\\b");
     private static final Pattern MONTH_MODIFIER = Pattern.compile(
             "(?iu)\\h*(?:scorso|passato|prossimo|di|del|dello|dell['’]anno)\\b");
 
@@ -127,6 +132,7 @@ public final class TimeRangeFilter {
         if (!match.find() || match.group(1) == null || TIME_WORDS.matcher(text).find()
                 || ITALIAN_YEAR.matcher(text).find()
                 || ITALIAN_RELATIVE_DAY.matcher(text).find()
+                || ITALIAN_RELATIVE_WEEK.matcher(text).find()
                 || ITALIAN_RELATIVE_MONTH.matcher(text).find()
                 || MONTH_MODIFIER.matcher(text).region(match.end(), text.length()).lookingAt()) {
             return null;

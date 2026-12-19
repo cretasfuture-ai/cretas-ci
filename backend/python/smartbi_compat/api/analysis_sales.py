@@ -1743,9 +1743,10 @@ def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str])
         """), {"fid": factory_id, "start": range_.start_date, "end": range_.end_date}).all()
     # Match copies one-for-one. A partially imported batch can still have other
     # details on the same day, including repeated sales of the same amount.
-    def identity(row):
+    def detail_key(row):
         return (row.upload_id, str(row.order_date), _to_decimal(row.amount),
-                row.product_category, row.customer_name)
+                row.product_category, row.customer_name, row.salesperson_name,
+                _to_decimal(row.quantity) if row.quantity is not None else None)
 
     # data_sync omits upload_id and writes the product name as the category.
     # Match its copies only against details left after explicit batch matches.
@@ -1754,10 +1755,21 @@ def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str])
                 row.salesperson_name, row.product_name, _to_decimal(row.quantity))
 
     rows = [row for row in legacy if row.upload_id is not None]
-    imported = Counter(map(identity, rows))
+    # Older imports may lack a product name. Infer it only when the other
+    # detail fields identify a single product in this upload.
+    products = {}
+    for row in dynamic:
+        products.setdefault(detail_key(row), set()).add(row.product_name)
+    imported = Counter()
+    for row in rows:
+        key = detail_key(row)
+        product = row.product_name
+        if product is None and len(products.get(key, ())) == 1:
+            product = next(iter(products[key]))
+        imported[key, product] += 1
     unmatched = Counter()
     for row in dynamic:
-        key = identity(row)
+        key = (detail_key(row), row.product_name)
         if imported[key]:
             imported[key] -= 1
         else:

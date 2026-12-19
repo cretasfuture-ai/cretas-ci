@@ -136,6 +136,54 @@ async def test_partial_import_and_category(app, monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("product,seller,quantity", [
+    ("other", None, 1),
+    ("sample", "Alice", 1),
+    ("sample", None, 2),
+])
+async def test_partial_import_preserves_distinct_detail(app, monkeypatch, product, seller, quantity):
+    sales_policy(monkeypatch, True)
+    with connection.get_cretas_db_context() as db, db.begin():
+        db.exec_driver_sql("""
+            INSERT INTO smart_bi_sales_data
+                (factory_id, upload_id, order_date, product_category, customer_name, amount,
+                 product_name, salesperson_name, quantity)
+            VALUES ('F001',12,'2026-08-31','12','C',13,?,?,?)
+        """, (product, seller, quantity))
+    async with AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/api/mobile/F001/smart-bi/analysis/sales", params={
+            "startDate": "2026-08-31", "endDate": "2026-08-31", "category": "12",
+        })
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert [c["rawValue"] for c in data["overview"]["kpiCards"]] == [26, 2]
+    assert data["trendChart"]["data"][0]["amount"] == 26
+    assert sum(p["value"] for p in data["productRanking"]) == 26
+
+
+@pytest.mark.asyncio
+async def test_missing_import_product_cannot_choose_between_two_products(app, monkeypatch):
+    sales_policy(monkeypatch, True)
+    with connection.get_db_context() as db, db.begin():
+        db.exec_driver_sql("""INSERT INTO smart_bi_dynamic_data
+            SELECT factory_id, upload_id, json_set(row_data, '$.产品名称', 'other')
+            FROM smart_bi_dynamic_data WHERE factory_id='F001' AND upload_id=12
+            AND row_data ->> '订单日期' = '2026-08-31'""")
+    with connection.get_cretas_db_context() as db, db.begin():
+        db.exec_driver_sql("""
+            INSERT INTO smart_bi_sales_data
+                (factory_id, upload_id, order_date, product_category, customer_name, amount)
+            VALUES ('F001',12,'2026-08-31','12','C',13)
+        """)
+    async with AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/api/mobile/F001/smart-bi/analysis/sales", params={
+            "startDate": "2026-08-31", "endDate": "2026-08-31", "category": "12",
+        })
+    assert response.status_code == 200
+    assert [c["rawValue"] for c in response.json()["data"]["overview"]["kpiCards"]] == [39, 3]
+
+
+@pytest.mark.asyncio
 async def test_sync_without_upload_id_matches_one_detail_only(app, monkeypatch):
     sales_policy(monkeypatch, True)
     with connection.get_cretas_db_context() as db, db.begin():

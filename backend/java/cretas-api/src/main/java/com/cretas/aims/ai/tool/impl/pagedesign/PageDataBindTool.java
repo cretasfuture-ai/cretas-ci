@@ -1,5 +1,7 @@
 package com.cretas.aims.ai.tool.impl.pagedesign;
 
+import static com.cretas.aims.utils.IntentLogPrivacy.intentInputSummary;
+
 import com.cretas.aims.ai.client.RoutedLlmClient;
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
 import com.cretas.aims.entity.LowcodePageConfig;
@@ -84,7 +86,7 @@ public class PageDataBindTool extends AbstractBusinessTool {
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) throws Exception {
         String userInput = getString(params, "userInput");
         String pageId = getString(params, "pageId", DEFAULT_PAGE_ID);
-        log.info("执行页面数据绑定 - 工厂ID: {}, 页面ID: {}, 用户输入: {}", factoryId, pageId, userInput);
+        log.info("执行页面数据绑定 - 工厂ID: {}, 页面ID: {}, {}", factoryId, pageId, intentInputSummary(userInput));
 
         // 1. 获取当前页面配置
         Optional<LowcodePageConfig> existingConfig = pageConfigRepository.findByFactoryIdAndPageId(factoryId, pageId);

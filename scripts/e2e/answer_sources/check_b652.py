@@ -8,6 +8,7 @@ Filenames identify slots only. No authentication or business acceptance.
 
 import argparse
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -24,14 +25,23 @@ SOURCES = {
 }
 
 
+# Match rendered findings, since prompts and errors can name the same metrics.
+STOCK_RESULT = re.compile(
+    r"^(?:品类 \[[^\]\n]*\]：)?(?:"
+    r"当前可见范围内没有原材料|(?:已设置安全库存的原材料|当前可见原材料库存均达到安全库存，)?暂无低库存预警项"
+    r"|(?:共有?|有)?[ \t]*\d+[ \t]*种(?:原材料库存低于安全水平|原料低于安全库存|物料需要补货"
+    r"|物料均未设置安全库存|物料未设安全库存)"
+    r")(?=[，,。:：\s]|$)", re.MULTILINE
+)
+
+
 def inspect_answer(kind, answer):
     lines = [line.strip() for line in answer.splitlines() if line.strip()]
     sources = [line for line in lines if line.startswith("来源")]
     body = "\n".join(line for line in lines if not line.startswith("来源"))
-    stock = any(label in body for label in (
-        "安全库存", "低库存", "库存低于安全水平", "没有原材料", "种物料需要补货",
-    ))
-    dashboard = "生产批次" in body and "今日产量" in body
+    stock = STOCK_RESULT.search(body) is not None
+    dashboard = all(re.search(label + r"[：:]\s*(?:缺失|\d)", body)
+                    for label in ("生产批次", "今日产量"))
     if not (stock or dashboard):
         return "inconclusive"
     if (stock, dashboard) != (kind == "stock", kind == "dashboard") or len(sources) != 1:

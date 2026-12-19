@@ -57,6 +57,32 @@ class AnswerSources(unittest.TestCase):
                 expected["feature-purchaser"] = verdict
                 self.assertEqual(check.audit(self.root), (code, expected))
 
+    def test_valid_source_cannot_turn_prompts_or_errors_into_results(self):
+        stock_source = "来源：当前可见原料库存与安全库存设置，快照 2026-12-20T00:00:00Z"
+        for case, body, source in (
+            ("feature-warehouse", "请选择低库存查询", stock_source),
+            ("feature-purchaser", "低库存预警暂不支持按指定原料、仓库或供应商筛选，请改用支持该条件的查询。", stock_source),
+            ("feature-purchaser", "安全库存查询失败", stock_source),
+            ("business-sales", "请选择生产批次或今日产量", DASH.splitlines()[0]),
+            ("business-purchaser", "生产批次：查询失败\n今日产量：查询失败", DASH.splitlines()[0]),
+        ):
+            with self.subTest(body=body):
+                self.write(case, body + "\n" + source)
+                expected = dict.fromkeys(self.answers, "match")
+                expected[case] = "inconclusive"
+                self.assertEqual(check.audit(self.root), (2, expected))
+            self.write(case, self.answers[case])
+
+    def test_valid_assessments_and_missing_metrics_still_count(self):
+        for body in ("当前可见范围内没有原材料，无法判断库存是否充足。",
+                     "2 种物料均未设置安全库存，无法判断这些物料的库存是否充足：面粉、豆油",
+                     "共有 2 种原材料库存低于安全水平。",
+                     "品类 [肉类]：当前可见原材料库存均达到安全库存，暂无低库存预警项。"):
+            with self.subTest(body=body):
+                self.assertEqual(check.inspect_answer("stock", body + "\n" + STOCK.splitlines()[-1]), "match")
+        missing = DASH.replace("：0，", "：缺失，").replace("0 kg", "缺失")
+        self.assertEqual(check.inspect_answer("dashboard", missing), "match")
+
     def test_wrong_scope_or_invalid_snapshot(self):
         for answer in (DASH.replace("不含", "包含"), DASH.replace("订单", ""),
                        DASH.replace("2026-12-15", "2026-02-30"), STOCK):

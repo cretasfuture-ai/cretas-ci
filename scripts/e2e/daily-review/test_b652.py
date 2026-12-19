@@ -74,6 +74,25 @@ class AnswerSources(unittest.TestCase):
                 self.assertEqual(check.audit(self.root), (2, expected))
             self.write(case, self.answers[case])
 
+    def test_dashboard_checks_every_present_active_batch_count(self):
+        source = "来源：生产仪表盘，当前快照 2026-12-20T00:00:00Z（不含销售收入和订单）"
+        for field, code in (
+            ("全部进行中批次：查询失败，", 2),
+            ("全部进行中批次：0条查询失败，", 2),
+            ("全部进行中批次：缺失查询失败\n", 2),
+            ("全部进行中批次：，", 2),
+            ("全部进行中批次：1，全部进行中批次：失败，", 2),
+            ("全部进行中批次：0，", 0),
+            ("全部进行中批次: 缺失\n", 0),
+            ("", 0),
+        ):
+            with self.subTest(field=field):
+                self.write("business-sales", f"生产批次：0，{field}今日产量：0kg\n{source}")
+                expected = dict.fromkeys(self.answers, "match")
+                if code == 2:
+                    expected["business-sales"] = "inconclusive"
+                self.assertEqual(check.audit(self.root), (code, expected))
+
     def test_dashboard_requires_complete_metric_values(self):
         case = "business-sales"
         for batches, output, code in (

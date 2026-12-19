@@ -53,6 +53,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CostLaborReviewService {
     private static final int MAX_REPORTS = 10_000;
+
     private static final BigDecimal MINUTES_PER_HOUR = BigDecimal.valueOf(60);
     // PieceRateRule has no configurable unit. Its persisted rates are documented as CNY per 件.
     private static final CanonicalUnit PIECE_UNIT = UnitContractServiceImpl.describeBuiltIn("件").orElseThrow();
@@ -66,6 +67,7 @@ public class CostLaborReviewService {
     private final UnitContractService units;
     private final ExternalIntegrationService integrations;
     private final ExternalSourceSnapshotRepository snapshots;
+    private final jakarta.persistence.EntityManager entityManager;
 
     public enum Status {
         MATCHED, UNMATCHED_RULE, MISSING_HOURS, MISSING_UNIT, INCOMPARABLE_UNIT, MISSING_QUANTITY,
@@ -146,6 +148,7 @@ public class CostLaborReviewService {
         // A narrower filter must never turn a shared cost into a unique allocation.
         amounts.keySet().removeAll(ambiguous);
         amounts.keySet().retainAll(source.stream().map(LaborKey::from).collect(Collectors.toSet()));
+        removeProtectedCollisions(factoryId, filter, scope, amounts);
         boolean filtered = !filter.process().isEmpty() || !filter.productId().isEmpty() || !filter.order().isEmpty();
         var seen = new HashSet<LaborKey>();
         // The display limit applies to source only. Check later pages for hidden duplicates.
@@ -163,6 +166,42 @@ public class CostLaborReviewService {
         }
         amounts.keySet().retainAll(seen);
         return Optional.of(amounts);
+    }
+
+    // Mirror findForLaborReview eligibility, projecting only collision keys from excluded reports.
+    // Never load protected report details into the review or workbook.
+    private void removeProtectedCollisions(String factoryId, Filter filter,
+            ProcessSecretAggregateExclusions.Scope scope, Map<LaborKey, BigDecimal> amounts) {
+        if (amounts.isEmpty() || (scope.productTypeIds().isEmpty() && scope.planIds().isEmpty())) return;
+        var query = entityManager.createQuery("""
+                select distinct p.planNumber,
+                    coalesce(cast(function('jsonb_extract_path_text', r.customFields, 'processEntryProcessName') as string),
+                        wp.processName, nullif(r.processCategory, '')), r.reportDate
+                from ProductionReport r
+                left join WorkProcessTask t on t.id = r.workProcessTaskId and t.factoryId = r.factoryId
+                left join WorkProcess wp on wp.id = t.workProcessId and wp.factoryId = r.factoryId
+                join ProductionBatch b on b.id = coalesce(r.batchId, t.productionBatchId) and b.factoryId = r.factoryId
+                join ProductionPlan p on p.id = b.productionPlanId and p.factoryId = r.factoryId
+                where r.factoryId = :factoryId and r.deletedAt is null
+                  and r.reportDate between :startDate and :endDate
+                  and r.status in (SUBMITTED, APPROVED)
+                  and r.reportType in ('HOURS', 'PROGRESS', 'YIELD')
+                  and coalesce(r.reportKind, '') <> 'INPUT'
+                  and (r.reportType <> 'YIELD' or r.reportKind is not null or r.outputQuantity is not null
+                       or r.totalWorkMinutes is not null)
+                  and (r.productTypeId in (:products) or t.productTypeId in (:products)
+                       or b.productTypeId in (:products) or p.productTypeId in (:products)
+                       or b.productionPlanId in (:plans))
+                """, Object[].class)
+                .setParameter("factoryId", factoryId)
+                .setParameter("startDate", filter.startDate())
+                .setParameter("endDate", filter.endDate())
+                .setParameter("products", scope.productTypeIdsOrSentinel())
+                .setParameter("plans", scope.planIdsOrSentinel());
+        try (var keys = query.getResultStream()) {
+            keys.forEach(key -> amounts.remove(new LaborKey(clean((String) key[0]),
+                    clean((String) key[1]), (LocalDate) key[2])));
+        }
     }
 
     private record CostRuleKey(String processId, String stage, String productId, LocalDate date, Basis basis) {

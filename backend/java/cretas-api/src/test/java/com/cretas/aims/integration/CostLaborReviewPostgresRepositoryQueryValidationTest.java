@@ -737,6 +737,30 @@ class CostLaborReviewPostgresRepositoryQueryValidationTest {
             assertThat(result.rows().getFirst().externalStatus().name()).isEqualTo("LINKED");
             assertThat(result.externalTotal()).isEqualByComparingTo("3.34");
             assertThat(result.differenceTotal()).isEqualByComparingTo("46.66");
+
+            var hidden = report("mix", "HOURS", null, 32L);
+            hidden.setWorkProcessTaskId(entry.getWorkProcessTaskId());
+            hidden.setCustomFields(entry.getCustomFields());
+            hidden.setTotalWorkMinutes(60);
+            hidden.setProductTypeId("B506-HIDDEN");
+            em.persist(hidden);
+            em.flush();
+            var ids = Set.of("B506-HIDDEN");
+            var scope = new ProcessSecretAggregateExclusions.Scope(List.copyOf(ids), List.of());
+            when(secretAccess.protectedProductTypeIds(FACTORY)).thenReturn(ids);
+            when(secretExclusions.forHidden(FACTORY, ids)).thenReturn(
+                    new ProcessSecretAggregateExclusions.ProtectedScope(scope, ids, Map.of(), Set.of()));
+            for (String process : List.of("B506 mixing", "")) {
+                var review = service.review(FACTORY, new CostLaborReviewService.Filter(
+                        DATE, DATE, process, "", ""), false);
+                var mixing = review.rows().stream().filter(row -> "B506 mixing".equals(row.processName())).toList();
+                assertThat(mixing).hasSize(1);
+                assertThat(mixing.getFirst().externalStatus().name()).isEqualTo("UNLINKABLE");
+                assertThat(mixing.getFirst().externalAmount()).isNull();
+                assertThat(mixing.getFirst().difference()).isNull();
+                assertThat(review.externalTotal()).isNull();
+                assertThat(review.differenceTotal()).isNull();
+            }
         });
     }
 

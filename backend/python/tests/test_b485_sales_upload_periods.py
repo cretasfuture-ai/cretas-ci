@@ -362,6 +362,50 @@ async def test_generic_amount_requires_sales_sheet(app, monkeypatch):
     assert [p["amount"] for p in data["trendChart"]["data"]] == [1230]
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("marker,sync", [("合计", False), (" 总计 ", True), ("合计", True)])
+async def test_dated_sales_total_is_not_a_transaction(app, monkeypatch, marker, sync):
+    from openpyxl import Workbook
+    from smartbi.api.data_sync import _extract_sales
+
+    day = "2026-08-29"
+    headers = ["订单日期", "客户全称", "产品名", "销售数量", "销售代表", "销售金额"]
+    records = [[day, customer, "P", 1, "王", amount]
+               for customer, amount in [("联合计算公司", 13), ("B", 7), (marker, 20)]]
+    with connection.get_db_context() as db, db.begin():
+        db.exec_driver_sql("INSERT INTO smart_bi_dynamic_data VALUES ('F001',12,?,'销售明细')",
+                           [(json.dumps(dict(zip(headers, row))),) for row in records])
+    if sync:
+        wb = Workbook()
+        wb.active.title = "销售明细"
+        wb.active.append(headers)
+        for row in records:
+            wb.active.append(row)
+        copies, error = _extract_sales(wb, "F001")
+        assert error is None and len(copies) == 3
+        with connection.get_cretas_db_context() as db, db.begin():
+            db.exec_driver_sql("""INSERT INTO smart_bi_sales_data
+                (factory_id, order_date, product_name, product_category, customer_name,
+                 salesperson_name, quantity, amount)
+                VALUES (:factory_id,:order_date,:product_name,:product_category,:customer_name,
+                        :salesperson_name,:quantity,:amount)""", copies)
+    async with AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        for allowed in (True, False):
+            sales_policy(monkeypatch, allowed)
+            response = await client.get("/api/mobile/F001/smart-bi/analysis/sales",
+                                        params={"startDate": day, "endDate": day})
+            assert response.status_code == 200
+            data = response.json()["data"]
+            cards = data["overview"]["kpiCards"]
+            if allowed:
+                assert [c["rawValue"] for c in cards] == [20, 2]
+                assert [p["amount"] for p in data["trendChart"]["data"]] == [20]
+            else:
+                assert data["amountsHidden"] is True
+                assert data["trendChart"] == {} and data["productRanking"] == []
+                assert all(c["key"] != "SALES_AMOUNT" for c in cards)
+
+
 def sales_policy(monkeypatch, allowed):
     return install_price_policy(
         monkeypatch, {"SALES_OR_FINANCE": allowed},

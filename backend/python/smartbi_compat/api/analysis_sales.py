@@ -1849,6 +1849,14 @@ def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str])
             unmatched[key] -= 1  # Keep the uploaded detail with its actual category.
         else:
             rows.append(row)
+    # A dated total can also have a data_sync copy when the date comes first.
+    # Reconcile both sources before removing standalone labels. Names such as
+    # 联合计算公司 are ordinary transactions.
+    rows = [
+        row for row in rows
+        if not any(isinstance(value, str) and value.strip() in ("合计", "总计")
+                   for value in (row.customer_name, row.product_name, row.salesperson_name))
+    ]
     if category:
         labels = {"frozen_meat": "冷冻肉类", "seafood": "海鲜产品", "frozen_food": "速冻食品", "dairy": "乳制品"}
         rows = [r for r in rows if r.product_category in (category, labels.get(category, category))]

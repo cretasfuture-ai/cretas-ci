@@ -3313,6 +3313,9 @@ def _dropped_share_day(question, plan, frame, field_meta):
             if op not in ("==", "!=", ">", ">=", "<", "<=", "contains") or not isinstance(value, str):
                 continue
             match = _CALENDAR.fullmatch(value)
+            # contains uses the literal substring: "-2" also matches days 20–29.
+            if op == "contains" and match and match["iso_day"] and len(match["iso_day"]) == 1:
+                continue
             if match and _calendar_parts(match)[2] is not None and (
                     _has_date_role(frame[col], roles.get(col)) or _valid_date_prefix(frame[col], value)):
                 yield col, _calendar_parts(match), op

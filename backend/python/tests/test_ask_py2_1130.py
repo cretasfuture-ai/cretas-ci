@@ -384,6 +384,38 @@ async def test_share_accepts_exact_single_day(filters):
     assert "19.80" in outcome.text and "43.36" not in outcome.text
 
 
+@pytest.mark.parametrize("numerator_day,denominator_day", [
+    ("2026-10-02", "2026-10-02"),
+    ("2026-10-2", "2026-10-2"),
+    ("2026-10-2", "2026-10-02"),
+    ("2026-10-02", "2026-10-2"),
+])
+async def test_share_contains_day_prefix_collision(numerator_day, denominator_day):
+    frame = pd.DataFrame([
+        {"日期": "2026-10-02", "产品": "A", "产量": 1},
+        {"日期": "2026-10-02", "产品": "B", "产量": 3},
+        {"日期": "2026-10-20", "产品": "A", "产量": 30},
+        {"日期": "2026-10-29", "产品": "B", "产量": 10},
+    ])
+    day = {**DAY_FILTER, "op": "contains"}
+    operation = {
+        "kind": "share",
+        "numerator": {"col": "产量", "filters": [
+            *SHARE_A["numerator"]["filters"], {**day, "value": numerator_day}]},
+        "denominator": {"col": "产量", "filters": [{**day, "value": denominator_day}]},
+    }
+    calls = []
+    plan = {"intent": "compute", "publish": "exact", "operation": operation}
+    outcome = await answer_row_level("10月2日产品A产量占总产量多少", frame, list(frame.columns),
+                                     _planner(plan, calls), META, bind_answer=True)
+    assert len(calls) == 1
+    if numerator_day == denominator_day == "2026-10-02":
+        assert outcome.kind == "computed" and "25.00%" in outcome.text, outcome.text
+    else:
+        assert outcome.kind == "refuse" and "10月2日" in outcome.text, outcome.text
+        assert not outcome.answer and not outcome.facts and outcome.result is None
+
+
 async def test_share_accepts_common_day_contains():
     operation = {**SHARE_A, "filters": [{**DAY_FILTER, "op": "contains"}]}
     outcome, _ = await _ask("10月2日产品A产量占总产量多少", {

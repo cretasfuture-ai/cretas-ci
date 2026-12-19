@@ -383,6 +383,49 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
     }
   });
 
+  describe.each(['PRODUCT', 'RAW_SPLIT'])('%s storage suggestion', (type) => {
+    it.each(['', undefined, null, 'PT-B', 'Fresh basil'] as const)('renders name %s in both locales', async (name) => {
+      const graph = definition('PT-A', 'DRAFT', 1, 43);
+      const split = type === 'RAW_SPLIT';
+      if (split) {
+        graph.nodes.push({
+          ...graph.nodes[2], id: 'finished-c',
+          data: { ...graph.nodes[2].data, skuId: 'PT-C', name: 'Product C' },
+        });
+      }
+      const node = graph.nodes[split ? 0 : 2];
+      const target = node.data as { skuId?: string; name?: string };
+      // Without a SKU mapping the topology classifier returns the node ID.
+      if (name === null) delete target.skuId;
+      else target.skuId = 'PT-B';
+      if (name == null) delete target.name;
+      else target.name = name;
+      apiMocks.getProductProcessWorkflow.mockResolvedValue({ success: true, data: graph });
+      setExplicitLocale('en-US');
+      const wrapper = mountEditor();
+      try {
+        for (const locale of ['en-US', 'it-IT'] as const) {
+          setExplicitLocale(locale);
+          await flushPromises();
+          const en = locale === 'en-US';
+          const expected = name === 'Fresh basil' ? name : en ? 'Unnamed material' : 'Materiale senza nome';
+          const summary = wrapper.get('.version-chip--move').text();
+          const detail = wrapper.get('[data-testid="pending-anchor-move"]').text();
+          expect.soft(summary).toBe(en ? `Suggested location: “${expected}”` : `Posizione suggerita: «${expected}»`);
+          expect.soft(detail).toContain(en ? `“${expected}”` : `«${expected}»`);
+          expect.soft(detail).not.toContain('PT-B');
+          expect.soft(detail).not.toContain(en ? `“${node.id}”` : `«${node.id}»`);
+          expect.soft(detail).toContain(split
+            ? (en ? 'raw material split' : 'suddivisione della materia prima')
+            : (en ? 'single-output product' : 'prodotto con una sola uscita'));
+        }
+      } finally {
+        wrapper.unmount();
+        setExplicitLocale();
+      }
+    });
+  });
+
   it.each(['en-US', 'it-IT'] as const)('localizes an unnamed second output without a BOM in %s', async (locale) => {
     setExplicitLocale(locale);
     const graph = definition('PT-A', 'DRAFT', 1, 43);

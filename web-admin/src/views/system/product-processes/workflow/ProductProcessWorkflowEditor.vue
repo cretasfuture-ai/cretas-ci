@@ -2782,12 +2782,9 @@ const pendingAnchorMove = computed<{ skuId: string; name: string } | null>(() =>
   if (cls.type === 'PRODUCT') targetSkuId = cls.terminalOutputSkuIds[0] ?? null;
   else if (cls.type === 'RAW_SPLIT') targetSkuId = cls.primaryRootSkuId;
   if (!targetSkuId || targetSkuId === props.productTypeId) return null;
-  const nameBySku = new Map<string, string>();
-  stripBomOverlay(flowNodes.value).forEach((node) => {
-    const data = node.data as { skuId?: string; name?: string };
-    if (data?.skuId && !nameBySku.has(data.skuId)) nameBySku.set(data.skuId, data.name || data.skuId);
-  });
-  return { skuId: targetSkuId, name: nameBySku.get(targetSkuId) ?? targetSkuId };
+  const target = stripBomOverlay(flowNodes.value).find(node => node.data?.skuId === targetSkuId);
+  const name = String(target?.data?.name ?? '').trim();
+  return { skuId: targetSkuId, name: name === targetSkuId ? '' : name };
 });
 
 const anchorSuggestion = computed(() => {

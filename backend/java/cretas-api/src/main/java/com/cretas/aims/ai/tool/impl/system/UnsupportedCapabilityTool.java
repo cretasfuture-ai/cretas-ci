@@ -1,5 +1,7 @@
 package com.cretas.aims.ai.tool.impl.system;
 
+import static com.cretas.aims.utils.IntentLogPrivacy.intentInputSummary;
+
 import com.cretas.aims.ai.capability.UnsupportedCapabilityRegistry;
 import com.cretas.aims.ai.capability.UnsupportedCapabilityRegistry.UnsupportedCapability;
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
@@ -91,7 +93,7 @@ public class UnsupportedCapabilityTool extends AbstractBusinessTool {
 
         if (matched.isEmpty()) {
             // 兜底也要是实话：不知道是哪一项，就不要编一个理由。
-            log.info("UNSUPPORTED_CAPABILITY 未能定位具体能力 - 工厂ID: {}, question={}", factoryId, question);
+            log.info("UNSUPPORTED_CAPABILITY 未能定位具体能力 - 工厂ID: {}, {}", factoryId, intentInputSummary(question));
             result.put("capabilityId", null);
             result.put("message", "这个分析系统做不了。\n\n"
                     + "能给你的是：库存、生产、质检、设备、发货这些明细和汇总数据。"

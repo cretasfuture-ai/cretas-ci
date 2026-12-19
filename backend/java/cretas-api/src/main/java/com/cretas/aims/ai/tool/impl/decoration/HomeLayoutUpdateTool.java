@@ -1,5 +1,7 @@
 package com.cretas.aims.ai.tool.impl.decoration;
 
+import static com.cretas.aims.utils.IntentLogPrivacy.intentInputSummary;
+
 import com.cretas.aims.ai.client.RoutedLlmClient;
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
 import com.cretas.aims.service.validator.LayoutValidator;
@@ -89,7 +91,7 @@ public class HomeLayoutUpdateTool extends AbstractBusinessTool {
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) throws Exception {
         String userInput = getString(params, "userInput");
         Long userId = getUserId(context);
-        log.info("执行首页布局更新 - 工厂ID: {}, 用户输入: {}", factoryId, userInput);
+        log.info("执行首页布局更新 - 工厂ID: {}, {}", factoryId, intentInputSummary(userInput));
 
         // 1. 获取当前布局
         List<Map<String, Object>> currentLayout = getCurrentLayout(factoryId);

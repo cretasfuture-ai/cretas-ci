@@ -440,7 +440,13 @@ class DashboardPriceProjectionContractTest {
         readSalesFromGold();
         caller = "platform_admin";
         String platform = jwt.generatePlatformToken(24L, "platform-fixture", caller);
-        for (boolean platformRead : List.of(platformFirst, !platformFirst, platformFirst, !platformFirst)) {
+        String factoryKey = "dashboard:month:price-hidden";
+        String platformKey = "dashboard:month:platform:platform_admin";
+        for (int request = 0; request < 4; request++) {
+            boolean platformRead = request % 2 == 0 ? platformFirst : !platformFirst;
+            String expectedKey = platformRead ? platformKey : factoryKey;
+            cacheReads.clear();
+            cacheWrites.clear();
             if (platformRead) {
                 String response = authenticatedBody(mvc, get(BASE + MONTH), platform);
                 assertThat(mapper.readTree(response).at("/data/kpiCards/0/rawValue").decimalValue())
@@ -450,8 +456,16 @@ class DashboardPriceProjectionContractTest {
                 assertThat(mapper.readTree(response).at("/data/amountsHidden").asBoolean()).isTrue();
                 assertNoAmounts(response);
             }
+            if (request < 2) {
+                assertThat(cacheWrites).containsExactly(expectedKey);
+                assertThat(builds).hasValue(request + 1);
+            } else {
+                assertThat(cacheWrites).isEmpty();
+                assertThat(builds).hasValue(2);
+            }
+            assertThat(cacheReads).containsExactly(expectedKey);
         }
-        assertThat(rows).containsOnlyKeys("dashboard:month:price-hidden", "dashboard:month:platform:platform_admin");
+        assertThat(rows).containsOnlyKeys(factoryKey, platformKey);
         assertThat(builds).hasValue(2);
     }
 

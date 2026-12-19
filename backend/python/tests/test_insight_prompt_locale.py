@@ -36,6 +36,11 @@ def test_insight_prompt_language(monkeypatch, rows, locale, language):
     assert "has_cost_data=false" in labeling and "inferred=true" in labeling
     for label in EXPECTED_LABELS[locale]:
         assert label in labeling
+    if locale == "en-US":
+        assert "不用英文术语或英文缩写" not in system
+        assert "Use plain English and avoid unexplained jargon or abbreviations." in system
+    else:
+        assert "不用英文术语或英文缩写" in system
     if locale == "zh-CN":
         assert "翻译为中文" in system
         assert "Write all user-visible prose" not in system

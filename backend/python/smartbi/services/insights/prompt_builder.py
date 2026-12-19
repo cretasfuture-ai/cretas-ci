@@ -286,7 +286,7 @@ _PLAIN_LANGUAGE_REQUIREMENT = (
     "要么换成大白话，要么用了立刻加括号解释。\n"
     "   例：X '环比下降5.6%，客单价承压' -> O '比上个月少了5.6%，主要是客人花得少了'\n"
     "   例：X '毛利率' -> O '卖出去的利润占收入的比例' 或 '毛利率（卖出去有多少是赚的）'\n"
-    "2. 不用英文术语或英文缩写。\n"
+    "2. {terminology_rule}\n"
     "3. 短句、口语化，直接说该干什么（可落地的建议），不只罗列数字。\n"
     "4. 数字照样要准确——只是用人话把它包起来，不能因语气降低而省略或改动数字。"
 )
@@ -419,6 +419,10 @@ def build_cacheable_system_prompt(tier: str, scenario: str, *, locale: str = DEF
         margin_example=_MARGIN_EXAMPLES[locale],
     )
 
+    terminology_rule = (
+        "Use plain English and avoid unexplained jargon or abbreviations."
+        if locale == "en-US" else "不用英文术语或英文缩写。"
+    )
     prompt = (
         f"{role}\n\n"
         f"分析场景：{scenario}\n"
@@ -431,7 +435,7 @@ def build_cacheable_system_prompt(tier: str, scenario: str, *, locale: str = DEF
         f"{rules}\n\n"
         f"{_NUMERIC_GROUNDING}\n\n"
         f"{get_derivation_fewshot(scenario)}\n\n"
-        f"{_PLAIN_LANGUAGE_REQUIREMENT}"
+        f"{_PLAIN_LANGUAGE_REQUIREMENT.format(terminology_rule=terminology_rule)}"
     )
     return prompt if locale == DEFAULT_AI_LOCALE else output_prompt(prompt, locale)
 

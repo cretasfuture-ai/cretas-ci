@@ -45,7 +45,8 @@ class RerankClient:
                 return None
             return [float(x) for x in out]
         except Exception as ex:  # noqa: BLE001
-            logger.warning("rerank failed: %s", str(ex)[:200])
+            # Timeout messages can be empty and transport errors can contain request data.
+            logger.warning("rerank failed: %s", type(ex).__name__)
             return None
 
 

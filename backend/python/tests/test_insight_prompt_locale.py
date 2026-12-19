@@ -1,6 +1,6 @@
 """Inspect the actual insight request without contacting the KB or a model."""
 import asyncio
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pandas as pd
 import pytest
@@ -52,3 +52,37 @@ def test_insight_prompt_language(monkeypatch, rows, locale, language):
         assert "使用中文" not in system
         assert "{language_rule}" not in system
         assert "列名和月份名称均使用指定的输出语言" in system
+
+
+def _generate_with_failure(monkeypatch, error, **kwargs):
+    frame = Mock(side_effect=error)
+    monkeypatch.setattr(generator, "_conclusion_frame", frame)
+    service = object.__new__(generator.InsightGenerator)
+    service.model_override = "offline"
+    data = [{"quantity": 1}]
+    result = asyncio.run(service.generate_insights(data, **kwargs))
+    frame.assert_called_once_with(data)
+    return result
+
+
+@pytest.mark.parametrize("kwargs,message", [
+    ({}, "分析生成失败，请稍后重试"),
+    ({"locale": "zh-CN"}, "分析生成失败，请稍后重试"),
+    ({"locale": "en-US"}, "Failed to generate insights. Please try again later."),
+    ({"locale": "it-IT"}, "Impossibile generare l’analisi. Riprova più tardi."),
+])
+def test_insight_failure_locale(monkeypatch, kwargs, message):
+    result = _generate_with_failure(monkeypatch, RuntimeError("private detail"), **kwargs)
+    assert result == {"success": False, "error": message, "insights": [], "cacheHit": False}
+
+
+def test_insight_special_failures(monkeypatch):
+    busy = generator.LocalModelBusy("insights", [])
+    refused = generator.EgressRedactionError("private detail")
+    for error, fields in [
+        (busy, {"error": str(busy), "message": str(busy), "reason": busy.reason}),
+        (refused, {"error": generator.egress_refusal_message(refused)}),
+        (generator.AnswerLanguageError(), {"error": generator.MESSAGES["it-IT"]["unavailable"]}),
+    ]:
+        result = _generate_with_failure(monkeypatch, error, locale="it-IT")
+        assert result == {"success": False, "insights": [], "cacheHit": False, **fields}

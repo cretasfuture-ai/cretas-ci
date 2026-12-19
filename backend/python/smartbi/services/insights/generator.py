@@ -30,6 +30,10 @@ from common.llm_client import EgressRedactionError, egress_refusal_message
 
 # 洞察失败时给用户的固定说明 (异常细节只进服务端日志; 外发拒绝另有说明)
 ANALYSIS_FAILED_MESSAGE = "分析生成失败，请稍后重试"
+ANALYSIS_FAILED_TRANSLATIONS = {
+    "en-US": "Failed to generate insights. Please try again later.",
+    "it-IT": "Impossibile generare l’analisi. Riprova più tardi.",
+}
 from .statistical import generate_statistical_insights
 from .direction import CheckedStream, Directions
 
@@ -182,7 +186,8 @@ class InsightGenerator:
         except Exception as e:
             logger.error("Insight generation failed: %s", e, exc_info=True)
             # 不把异常原文回给前端 (复审 L2, 2026-10-29): 只有外发拒绝说明原样带出, 其余一律固定说明, 细节留在日志
-            return {"success": False, "error": ANALYSIS_FAILED_MESSAGE, "insights": []}
+            message = ANALYSIS_FAILED_TRANSLATIONS.get(locale, ANALYSIS_FAILED_MESSAGE)
+            return {"success": False, "error": message, "insights": []}
 
     # ------------------------------------------------------------------
     # Streaming entry point

@@ -7,6 +7,7 @@ import com.cretas.aims.i18n.FactoryLocaleResolver;
 import com.cretas.aims.i18n.RequestLocaleInterceptor;
 import com.cretas.aims.entity.User;
 import com.cretas.aims.entity.crew.DigitalCrewDelegationLock;
+import com.cretas.aims.entity.crew.DigitalCrewMemberSetting;
 import com.cretas.aims.entity.crew.DigitalCrewWorkItem;
 import com.cretas.aims.entity.FactorySettings;
 import com.cretas.aims.entity.config.AIIntentConfig;
@@ -19,6 +20,8 @@ import com.cretas.aims.repository.crew.*;
 import com.cretas.aims.security.AuthenticatedActorType;
 import com.cretas.aims.service.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -39,8 +42,9 @@ class DigitalCrewLanguageContractTest {
     private final DigitalCrewWorkItemRepository items = mock(DigitalCrewWorkItemRepository.class);
     private final DigitalCrewDelegationLockRepository locks = mock(DigitalCrewDelegationLockRepository.class);
     private final DigitalCrewExecutionGate gate = mock(DigitalCrewExecutionGate.class);
+    private final DigitalCrewMemberSettingRepository settings = mock(DigitalCrewMemberSettingRepository.class);
     private final DigitalCrewService service = new DigitalCrewService(items,
-                mock(DigitalCrewMemberSettingRepository.class), mock(DigitalCrewRoleMappingRepository.class),
+                settings, mock(DigitalCrewRoleMappingRepository.class),
                 mock(DigitalCrewSettingLogRepository.class), locks,
                 users, mock(PermissionService.class), intents, configs,
                 mock(PreviewTokenService.class), mock(FactoryCapabilityPackSelector.class),
@@ -114,7 +118,7 @@ class DigitalCrewLanguageContractTest {
         }
     }
 
-    @Test void delegatedNoticeDoesNotTranslateStoredPreviewOrChargeQuota() {
+    private void prepareDelegation() {
         var intent = mock(AIIntentConfig.class);
         when(intent.getIntentCode()).thenReturn("TASK");
         when(intent.getIntentName()).thenReturn("调整计划");
@@ -126,6 +130,59 @@ class DigitalCrewLanguageContractTest {
         when(gate.supportsWritePreview(intent)).thenReturn(true);
         when(locks.existsById(anyString())).thenReturn(true);
         when(locks.lockForUpdate(anyString(), eq("F1"))).thenReturn(Optional.of(new DigitalCrewDelegationLock()));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"en-US,Unknown digital employee", "it-IT,Dipendente digitale sconosciuto", "zh-CN,不认识的数字员工"})
+    void unknownMember(String locale, String message) {
+        try (var ignored = RequestLocaleContext.bind(locale)) {
+            assertThatThrownBy(() -> service.ask("F1", actor, "unknown", "test", null))
+                    .isInstanceOfSatisfying(BusinessException.class, e -> {
+                        assertThat(e.getCode()).isEqualTo(404);
+                        assertThat(e.getMessage()).isEqualTo(message);
+                    });
+            verifyNoInteractions(intents, items);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"en-US,Digital planner,is not enabled,Settings,choose another digital employee",
+            "it-IT,Pianificatore digitale,non è abilitato,Impostazioni,scegli un altro dipendente digitale",
+            "zh-CN,数字计划员,本厂没有启用,设置 › 数字班组配置,或换一位数字员工"})
+    void disabledMember(String locale, String name, String reason, String path, String alternative) {
+        var row = new DigitalCrewMemberSetting();
+        row.setMemberKey("planner");
+        row.setEnabled(false);
+        when(settings.findByFactoryId("F1")).thenReturn(java.util.List.of(row));
+        try (var ignored = RequestLocaleContext.bind(locale)) {
+            assertThatThrownBy(this::ask).isInstanceOfSatisfying(BusinessException.class, e -> {
+                assertThat(e.getCode()).isEqualTo(409);
+                assertThat(e.getMessage()).contains(name, reason, path);
+                assertThat(e.getActionHint()).contains(name, path, alternative);
+            });
+            verifyNoInteractions(intents, items);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"en-US,21 requests awaiting confirmation,limit of 20,No changes,Work history",
+            "it-IT,21 richieste in attesa di conferma,limite di 20,Nessuna modifica,Cronologia",
+            "zh-CN,21 件交办还在等确认,每人最多 20,没有执行任何写操作,工作记录"})
+    void delegationLimit(String locale, String count, String limit, String unchanged, String history) {
+        prepareDelegation();
+        when(items.countOpenByUser("F1", 1L, DigitalCrewWorkItem.Status.DELEGATED)).thenReturn(21L);
+        try (var ignored = RequestLocaleContext.bind(locale)) {
+            assertThatThrownBy(this::ask).isInstanceOfSatisfying(BusinessException.class, e -> {
+                assertThat(e.getCode()).isEqualTo(409);
+                assertThat(e.getMessage()).contains(count, limit, unchanged);
+                assertThat(e.getActionHint()).contains(history);
+            });
+            verify(items, never()).saveAndFlush(any());
+        }
+    }
+
+    @Test void delegatedNoticeDoesNotTranslateStoredPreviewOrChargeQuota() {
+        prepareDelegation();
         when(items.saveAndFlush(any(DigitalCrewWorkItem.class))).thenAnswer(call -> call.getArgument(0));
         try (var ignored = RequestLocaleContext.bind("en-US")) {
             var result = ask();

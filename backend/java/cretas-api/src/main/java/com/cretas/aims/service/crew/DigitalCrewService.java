@@ -450,9 +450,14 @@ public class DigitalCrewService {
             long open = items.countOpenByUser(factoryId, actor.id(), Status.DELEGATED);
             afterOpenCountHook.run();
             if (open >= OPEN_DELEGATIONS_PER_USER) {
-                throw new BusinessException(409, "你已经有 " + open + " 件交办还在等确认（每人最多 " + OPEN_DELEGATIONS_PER_USER
-                        + " 件），这件没有交办，也没有执行任何写操作")
-                        .withHint("到「数字班组 › 工作记录」看还在等确认的事，请有权限的人确认，或把不需要的点「不办」，再交办新的");
+                throw new BusinessException(409, prompt(
+                        "你已经有 %s 件交办还在等确认（每人最多 %s 件），这件没有交办，也没有执行任何写操作",
+                        "You have %s requests awaiting confirmation (limit of %s per person). This task was not delegated. No changes were made.",
+                        "Hai %s richieste in attesa di conferma (limite di %s per persona). L’attività non è stata delegata. Nessuna modifica effettuata."
+                ).formatted(open, OPEN_DELEGATIONS_PER_USER)).withHint(prompt(
+                        "到「数字班组 › 工作记录」看还在等确认的事，请有权限的人确认，或把不需要的点「不办」，再交办新的",
+                        "Go to Digital crew › Work history. Ask an authorized user to confirm pending requests or dismiss those you no longer need before delegating another task.",
+                        "Vai a Squadra digitale › Cronologia. Prima di delegare un’altra attività, chiedi a un utente autorizzato di confermare le richieste in sospeso o annulla quelle non più necessarie."));
             }
             DigitalCrewWorkItem w = new DigitalCrewWorkItem();
             w.setFactoryId(factoryId);
@@ -1037,10 +1042,18 @@ public class DigitalCrewService {
     }
 
     private Member requireEnabledMember(String factoryId, String key) {
-        Member m = DigitalCrewCatalog.member(key).orElseThrow(() -> new BusinessException(404, "不认识的数字员工"));
+        Member m = DigitalCrewCatalog.member(key).orElseThrow(() -> new BusinessException(404,
+                prompt("不认识的数字员工", "Unknown digital employee", "Dipendente digitale sconosciuto")));
         if (!enabledMap(factoryId).getOrDefault(key, true)) {
-            throw new BusinessException(409, "本厂没有启用" + m.name() + "，请到「设置 › 数字班组配置」启用")
-                    .withHint("到「设置 › 数字班组配置」启用" + m.name() + "，或换一位数字员工");
+            String name = localizedMemberName(key, m.name());
+            throw new BusinessException(409, prompt(
+                    "本厂没有启用" + m.name() + "，请到「设置 › 数字班组配置」启用",
+                    name + " is not enabled for this factory. Enable it in Settings › Digital crew configuration.",
+                    name + " non è abilitato per questo stabilimento. Abilitalo in Impostazioni › Configurazione squadra digitale."))
+                    .withHint(prompt(
+                            "到「设置 › 数字班组配置」启用" + m.name() + "，或换一位数字员工",
+                            "Enable " + name + " in Settings › Digital crew configuration or choose another digital employee.",
+                            "Abilita " + name + " in Impostazioni › Configurazione squadra digitale o scegli un altro dipendente digitale."));
         }
         return m;
     }

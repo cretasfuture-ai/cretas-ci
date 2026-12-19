@@ -28,10 +28,13 @@ Spec: docs/superpowers/specs/2026-04-30-phase2a-analysis-sales-foundation-design
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
+from contextvars import copy_context
 import logging
 import os
 from datetime import date, datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from types import SimpleNamespace
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -1521,7 +1524,7 @@ async def _get_sales_overview(factory_id: str, range_: DateRange) -> dict:
     return await _build_legacy_sales_overview(factory_id, range_)
 
 
-async def _get_salesperson_ranking(factory_id: str, range_: DateRange) -> list:
+async def _get_salesperson_ranking(factory_id: str, range_: DateRange, *, rows=None) -> list:
     """Real impl. Mirror Java SalesAnalysisServiceImpl.getSalespersonRanking line 371-400.
 
     Aggregates SUM(amount) + SUM(monthly_target) per salesperson_name from raw rows,
@@ -1533,7 +1536,8 @@ async def _get_salesperson_ranking(factory_id: str, range_: DateRange) -> list:
     async per foundation §5: sync SQLAlchemy `_query_sales_data` wrapped via
     `await asyncio.to_thread(...)` per foundation Phase B.6 strategy.
     """
-    rows = await _to_thread(_query_sales_data, factory_id, range_)
+    if rows is None:
+        rows = await _to_thread(_query_sales_data, factory_id, range_)
     sales: dict = {}
     targets: dict = {}
     for row in rows:
@@ -1547,7 +1551,7 @@ async def _get_salesperson_ranking(factory_id: str, range_: DateRange) -> list:
     return _build_ranking(sales, target_map=targets)
 
 
-async def _get_product_ranking(factory_id: str, range_: DateRange) -> list:
+async def _get_product_ranking(factory_id: str, range_: DateRange, *, rows=None) -> list:
     """Real impl. Mirror Java SalesAnalysisServiceImpl.getProductRanking line 491-533.
 
     Aggregates SUM(amount) per product_category. completionRate = % of total.
@@ -1555,7 +1559,8 @@ async def _get_product_ranking(factory_id: str, range_: DateRange) -> list:
     Filters null product_category (Java line 499: `getProductCategory() != null`).
     No top_n cap.
     """
-    rows = await _to_thread(_query_sales_data, factory_id, range_)
+    if rows is None:
+        rows = await _to_thread(_query_sales_data, factory_id, range_)
     sales: dict = {}
     for row in rows:
         category = row.product_category
@@ -1566,14 +1571,15 @@ async def _get_product_ranking(factory_id: str, range_: DateRange) -> list:
     return _build_ranking(sales, with_percentage=True)
 
 
-async def _get_customer_ranking(factory_id: str, range_: DateRange) -> list:
+async def _get_customer_ranking(factory_id: str, range_: DateRange, *, rows=None) -> list:
     """Real impl. Mirror Java SalesAnalysisServiceImpl.getCustomerRanking line 550-593.
 
     Aggregates SUM(amount) per customer_name. completionRate = % of total.
     alertLevel hard-coded GREEN (Java line 588).
     Filters null customer_name. Top 10 cap (Java line 574 `.limit(10)`).
     """
-    rows = await _to_thread(_query_sales_data, factory_id, range_)
+    if rows is None:
+        rows = await _to_thread(_query_sales_data, factory_id, range_)
     sales: dict = {}
     for row in rows:
         name = row.customer_name
@@ -1648,7 +1654,7 @@ def _bucket_sales_by_period(rows, period: str) -> dict:
 
 
 async def _get_sales_trend_chart(
-    factory_id: str, range_: DateRange, period: str = "DAY",
+    factory_id: str, range_: DateRange, period: str = "DAY", *, rows=None,
 ) -> dict:
     """Real impl. Mirror Java SalesAnalysisServiceImpl.getSalesTrendChart line 597-607
     + buildSalesTrendChartFromData line 868-906.
@@ -1665,7 +1671,8 @@ async def _get_sales_trend_chart(
             f"used by /analysis/sales composite. See spec §5."
         )
 
-    rows = await _to_thread(_query_sales_data, factory_id, range_)
+    if rows is None:
+        rows = await _to_thread(_query_sales_data, factory_id, range_)
     period_sales = _bucket_sales_by_period(rows, period)
 
     data_points = [
@@ -1691,8 +1698,83 @@ async def _get_sales_trend_chart(
 # ============================================================
 
 
+def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str]):
+    """Read completed detail sheets in SmartBI, then reconcile with imported Cretas rows."""
+    from smartbi.database.connection import get_db_context, get_cretas_db_context, is_postgres_enabled
+
+    if not is_postgres_enabled():
+        return None
+    params = {"fid": factory_id, "start": range_.start_date.isoformat(), "end": range_.end_date.isoformat()}
+    with get_db_context() as db:
+        records = db.execute(text("""
+            SELECT d.upload_id, substr(d.row_data ->> '订单日期', 1, 10) AS day,
+                   d.row_data ->> '销售金额' AS amount, d.row_data ->> '产品分类' AS category,
+                   d.row_data ->> '客户名称' AS customer, d.row_data ->> '销售员' AS salesperson
+            FROM smart_bi_dynamic_data d
+            JOIN smart_bi_pg_excel_uploads u ON u.id = d.upload_id AND u.factory_id = d.factory_id
+            WHERE d.factory_id = :fid AND u.upload_status = 'COMPLETED'
+              AND substr(d.row_data ->> '订单日期', 1, 10) BETWEEN :start AND :end
+              AND d.row_data ->> '销售金额' IS NOT NULL
+        """), params)
+        dynamic = []
+        for row in records:
+            try:
+                day = date.fromisoformat(row.day)
+                amount = Decimal(str(row.amount).replace(",", ""))
+            except (InvalidOperation, ValueError):
+                continue
+            if amount.is_finite():
+                dynamic.append(SimpleNamespace(
+                    upload_id=row.upload_id, order_date=day, amount=amount,
+                    product_category=row.category, customer_name=row.customer,
+                    salesperson_name=row.salesperson, monthly_target=None,
+                ))
+    if not dynamic and not category:
+        return None  # Preserve existing Gold/legacy behavior outside dynamic periods.
+    with get_cretas_db_context() as db:
+        legacy = db.execute(text("""
+            SELECT upload_id, order_date, amount, product_category, customer_name,
+                   salesperson_name, monthly_target FROM smart_bi_sales_data
+            WHERE factory_id = :fid AND order_date BETWEEN :start AND :end AND amount IS NOT NULL
+        """), {"fid": factory_id, "start": range_.start_date, "end": range_.end_date}).all()
+    # Match copies one-for-one. A partially imported batch can still have other
+    # details on the same day, including repeated sales of the same amount.
+    def identity(row):
+        return (row.upload_id, str(row.order_date), _to_decimal(row.amount),
+                row.product_category, row.customer_name)
+
+    imported = Counter(map(identity, legacy))
+    rows = list(legacy)
+    for row in dynamic:
+        key = identity(row)
+        if imported[key]:
+            imported[key] -= 1
+        else:
+            rows.append(row)
+    if category:
+        labels = {"frozen_meat": "冷冻肉类", "seafood": "海鲜产品", "frozen_food": "速冻食品", "dairy": "乳制品"}
+        rows = [r for r in rows if r.product_category in (category, labels.get(category, category))]
+    return rows
+
+
+def _upload_dashboard(rows, trend, products):
+    if not rows:
+        return _build_empty_dashboard()
+    total = sum(_to_decimal(r.amount) for r in rows)
+    charts = {"销售趋势": trend}
+    if products:
+        charts["产品分布"] = _new_chart_config_dict(
+            "PIE", "产品分布", xaxis_field="category", yaxis_field="amount",
+            data=[{"category": p["name"], "amount": p["value"]} for p in products],
+        )
+    return _new_dashboard_response_dict(kpi_cards=[
+        _new_kpi_card_dict("SALES_AMOUNT", "总销售额", _format_currency(total), _decimal_to_number(total), "元"),
+        _new_kpi_card_dict("ORDER_COUNT", "订单数", str(len(rows)), len(rows), "单"),
+    ], charts=charts)
+
+
 async def _get_comprehensive_sales_analysis(
-    factory_id: str, range_: DateRange,
+    factory_id: str, range_: DateRange, category: Optional[str] = None,
 ) -> dict:
     """Java reference: SmartBIServiceImpl.getComprehensiveAnalysis sales
     branch (line 568-616).
@@ -1710,14 +1792,20 @@ async def _get_comprehensive_sales_analysis(
 
     The Jackson order is what we mirror.
     """
+    # run_in_executor does not propagate the tenant context used by the RLS checkout hook.
+    rows = await _to_thread(copy_context().run, _uploaded_sales, factory_id, range_, category)
+    source = {} if rows is None else {"rows": rows}
+    products = await _get_product_ranking(factory_id, range_, **source)
+    trend = await _get_sales_trend_chart(factory_id, range_, "DAY", **source)
     return {
-        "overview": await _get_sales_overview(factory_id, range_),
-        "customerRanking": await _get_customer_ranking(factory_id, range_),
-        "productRanking": await _get_product_ranking(factory_id, range_),
+        "overview": (await _get_sales_overview(factory_id, range_) if rows is None
+                     else _upload_dashboard(rows, trend, products)),
+        "customerRanking": await _get_customer_ranking(factory_id, range_, **source),
+        "productRanking": products,
         "dateRange":          _new_date_range_dict(range_),
-        "salespersonRanking": await _get_salesperson_ranking(factory_id, range_),
+        "salespersonRanking": await _get_salesperson_ranking(factory_id, range_, **source),
         "generatedAt":        _utc_now_iso(),
-        "trendChart": await _get_sales_trend_chart(factory_id, range_, "DAY"),
+        "trendChart": trend,
     }
 
 
@@ -1732,6 +1820,7 @@ async def get_sales_analysis(
     endDate: date = Query(..., alias="endDate"),
     department: Optional[str] = None,
     dimension: Optional[str] = None,
+    category: Optional[str] = None,
     auth: AuthContext = Depends(require_analytics_read),
 ) -> dict:
     """Java reference: SmartBIAnalysisController.getSalesAnalysis line 98-138.
@@ -1772,5 +1861,6 @@ async def get_sales_analysis(
 
     # Factory branch — unchanged Phase 2A behavior.
     range_ = DateRange.custom(startDate, endDate)
-    result = await _get_comprehensive_sales_analysis(auth.factory_id, range_)
+    filters = {"category": category} if category and category != "all" else {}
+    result = await _get_comprehensive_sales_analysis(auth.factory_id, range_, **filters)
     return wrap_response(strip_price_for_role(result, auth.role))

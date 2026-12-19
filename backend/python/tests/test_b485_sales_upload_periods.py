@@ -1,5 +1,6 @@
 """B485: exercise both sales SQL paths over already imported upload batches."""
 
+import json
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -56,6 +57,25 @@ def app(monkeypatch, tmp_path):
     monkeypatch.setattr(sales, "_get_sync_engine", lambda: engine)
     monkeypatch.setattr(connection, "is_postgres_enabled", lambda: True)
     monkeypatch.setattr(connection, "get_cretas_db_context", engine.connect)
+    dynamic = create_engine("sqlite:///" + (tmp_path / "dynamic.db").as_posix())
+    with dynamic.begin() as db:
+        db.exec_driver_sql("CREATE TABLE smart_bi_pg_excel_uploads (id INTEGER, factory_id TEXT, upload_status TEXT)")
+        db.exec_driver_sql("""INSERT INTO smart_bi_pg_excel_uploads VALUES
+            (12,'F001','COMPLETED'), (13,'F001','COMPLETED'),
+            (14,'F002','COMPLETED'), (15,'F001','FAILED')""")
+        db.exec_driver_sql("CREATE TABLE smart_bi_dynamic_data (factory_id TEXT, upload_id INTEGER, row_data TEXT)")
+        for tenant, batch, day, amount in [
+            ("F001", 12, "08-31", 13), ("F001", 13, "08-31", 17),
+            ("F001", 12, "09-01", 29), ("F001", 13, "09-01", 41),
+            ("F001", 12, "09-02", 0), ("F001", 13, "09-03", None),
+            ("F002", 12, "08-31", 999), ("F001", 14, "08-31", 999),
+            ("F001", 15, "08-31", 999),
+        ]:
+            row = {"订单日期": "2026-" + day, "销售金额": amount, "数量": 1,
+                   "产品分类": str(batch), "产品名称": "sample", "客户名称": "C"}
+            db.exec_driver_sql("INSERT INTO smart_bi_dynamic_data VALUES (?,?,?)",
+                               (tenant, batch, json.dumps(row, ensure_ascii=False)))
+    monkeypatch.setattr(connection, "get_db_context", dynamic.connect)
 
     async def analytics_reader(request: Request):
         auth = AuthContext(1, "tester", "F001", "factory_super_admin")
@@ -72,6 +92,47 @@ def app(monkeypatch, tmp_path):
         yield api
     finally:
         engine.dispose()
+        dynamic.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("start,end,expected", [
+    ("08-31", "08-31", [30]), ("09-01", "09-01", [70]),
+    ("08-31", "09-01", [30, 70]), ("09-02", "09-02", [0]),
+    ("09-03", "09-03", []),
+])
+async def test_dynamic_sales_period(app, monkeypatch, start, end, expected):
+    sales_policy(monkeypatch, True)
+    async with AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/api/mobile/F001/smart-bi/analysis/sales",
+                                    params={"startDate": "2026-" + start, "endDate": "2026-" + end})
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert [c["rawValue"] for c in data["overview"]["kpiCards"] if c["key"] == "SALES_AMOUNT"] == (
+        [sum(expected)] if expected else [])
+    assert [p["amount"] for p in data["trendChart"]["data"]] == expected
+    assert sum(p["value"] for p in data["productRanking"]) == sum(expected)
+
+
+@pytest.mark.asyncio
+async def test_partial_import_and_category(app, monkeypatch):
+    sales_policy(monkeypatch, True)
+    with connection.get_cretas_db_context() as db, db.begin():
+        db.exec_driver_sql("""
+            INSERT INTO smart_bi_sales_data
+                (factory_id, upload_id, order_date, product_category, customer_name, amount)
+            VALUES ('F001',12,'2026-08-31','12','C',13),
+                   ('F001',12,'2026-08-31','12','C',5)
+        """)
+    async with AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        for category, total in [("all", 35), ("12", 18), ("13", 17)]:
+            response = await client.get("/api/mobile/F001/smart-bi/analysis/sales", params={
+                "startDate": "2026-08-31", "endDate": "2026-08-31", "category": category,
+            })
+            data = response.json()["data"]
+            assert data["overview"]["kpiCards"][0]["rawValue"] == total
+            assert data["trendChart"]["data"][0]["amount"] == total
+            assert sum(p["value"] for p in data["productRanking"]) == total
 
 
 def sales_policy(monkeypatch, allowed):
@@ -108,14 +169,15 @@ async def test_sales_filters_both_uploads_in_summary_products_and_trend(app, mon
 
 
 @pytest.mark.asyncio
-async def test_sales_hides_both_uploads_amounts_when_denied(app, monkeypatch):
+@pytest.mark.parametrize("start,end", [("2026-10-31", "2026-11-01"), ("2026-08-31", "2026-09-01")])
+async def test_sales_hides_both_uploads_amounts_when_denied(app, monkeypatch, start, end):
     policy = sales_policy(monkeypatch, False)
     async with AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as client:
         response = await client.get(
             "/api/mobile/F001/smart-bi/analysis/sales",
-            params={"startDate": "2026-10-31", "endDate": "2026-11-01"},
+            params={"startDate": start, "endDate": end},
         )
     assert policy.asked == ["SALES_OR_FINANCE"]
     assert response.status_code == 200

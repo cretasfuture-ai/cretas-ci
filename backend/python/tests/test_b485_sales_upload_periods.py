@@ -29,7 +29,7 @@ def app(monkeypatch, tmp_path):
         db.exec_driver_sql("""
             CREATE TABLE smart_bi_sales_data (
                 factory_id TEXT, upload_id INTEGER, order_date DATE,
-                product_id TEXT, product_category TEXT, amount INTEGER,
+                product_id TEXT, product_name TEXT, product_category TEXT, amount INTEGER,
                 quantity INTEGER DEFAULT 1, profit INTEGER, cost INTEGER,
                 monthly_target INTEGER, salesperson_name TEXT, customer_name TEXT
             )
@@ -133,6 +133,53 @@ async def test_partial_import_and_category(app, monkeypatch):
             assert data["overview"]["kpiCards"][0]["rawValue"] == total
             assert data["trendChart"]["data"][0]["amount"] == total
             assert sum(p["value"] for p in data["productRanking"]) == total
+
+
+@pytest.mark.asyncio
+async def test_sync_without_upload_id_matches_one_detail_only(app, monkeypatch):
+    sales_policy(monkeypatch, True)
+    with connection.get_cretas_db_context() as db, db.begin():
+        # data_sync stores the product name in both product columns.
+        db.exec_driver_sql("""
+            INSERT INTO smart_bi_sales_data
+                (factory_id, order_date, product_name, product_category, customer_name, amount)
+            VALUES ('F001','2026-08-31','sample','sample','C',13),
+                   ('F001','2026-08-31','other','other','C',13)
+        """)
+    with connection.get_db_context() as db, db.begin():
+        db.exec_driver_sql("""INSERT INTO smart_bi_dynamic_data
+            SELECT * FROM smart_bi_dynamic_data WHERE upload_id=12 AND factory_id='F001'
+            AND row_data ->> '订单日期' = '2026-08-31'""")
+    async with AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        for category, total, count in [("all", 56, 4), ("12", 26, 2)]:
+            response = await client.get("/api/mobile/F001/smart-bi/analysis/sales", params={
+                "startDate": "2026-08-31", "endDate": "2026-08-31", "category": category,
+            })
+            assert response.status_code == 200
+            data = response.json()["data"]
+            assert [c["rawValue"] for c in data["overview"]["kpiCards"]] == [total, count]
+            assert data["trendChart"]["data"][0]["amount"] == total
+            assert sum(p["value"] for p in data["productRanking"]) == total
+
+
+@pytest.mark.asyncio
+async def test_explicit_batch_match_cannot_also_consume_unlinked_sale(app, monkeypatch):
+    sales_policy(monkeypatch, True)
+    with connection.get_cretas_db_context() as db, db.begin():
+        db.exec_driver_sql("""
+            INSERT INTO smart_bi_sales_data
+                (factory_id, upload_id, order_date, product_name, product_category, customer_name, amount)
+            VALUES ('F001',NULL,'2026-08-31','sample','sample','C',13),
+                   ('F001',12,'2026-08-31','sample','12','C',13),
+                   ('F001',99,'2026-08-31','sample','13','C',17)
+        """)
+    async with AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/api/mobile/F001/smart-bi/analysis/sales", params={
+            "startDate": "2026-08-31", "endDate": "2026-08-31",
+        })
+        assert response.status_code == 200
+        data = response.json()["data"]
+        assert [c["rawValue"] for c in data["overview"]["kpiCards"]] == [60, 4]
 
 
 def sales_policy(monkeypatch, allowed):

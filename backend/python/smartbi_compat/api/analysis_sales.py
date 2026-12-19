@@ -1709,7 +1709,10 @@ def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str])
         records = db.execute(text("""
             SELECT d.upload_id, substr(d.row_data ->> '订单日期', 1, 10) AS day,
                    d.row_data ->> '销售金额' AS amount, d.row_data ->> '产品分类' AS category,
-                   d.row_data ->> '客户名称' AS customer, d.row_data ->> '销售员' AS salesperson
+                   d.row_data ->> '客户名称' AS customer,
+                   COALESCE(d.row_data ->> '销售员', d.row_data ->> '业务员') AS salesperson,
+                   COALESCE(d.row_data ->> '产品名称', d.row_data ->> '产品') AS product,
+                   d.row_data ->> '数量' AS quantity
             FROM smart_bi_dynamic_data d
             JOIN smart_bi_pg_excel_uploads u ON u.id = d.upload_id AND u.factory_id = d.factory_id
             WHERE d.factory_id = :fid AND u.upload_status = 'COMPLETED'
@@ -1727,6 +1730,7 @@ def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str])
                 dynamic.append(SimpleNamespace(
                     upload_id=row.upload_id, order_date=day, amount=amount,
                     product_category=row.category, customer_name=row.customer,
+                    product_name=row.product, quantity=row.quantity,
                     salesperson_name=row.salesperson, monthly_target=None,
                 ))
     if not dynamic and not category:
@@ -1734,7 +1738,7 @@ def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str])
     with get_cretas_db_context() as db:
         legacy = db.execute(text("""
             SELECT upload_id, order_date, amount, product_category, customer_name,
-                   salesperson_name, monthly_target FROM smart_bi_sales_data
+                   salesperson_name, monthly_target, product_name, quantity FROM smart_bi_sales_data
             WHERE factory_id = :fid AND order_date BETWEEN :start AND :end AND amount IS NOT NULL
         """), {"fid": factory_id, "start": range_.start_date, "end": range_.end_date}).all()
     # Match copies one-for-one. A partially imported batch can still have other
@@ -1743,12 +1747,28 @@ def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str])
         return (row.upload_id, str(row.order_date), _to_decimal(row.amount),
                 row.product_category, row.customer_name)
 
-    imported = Counter(map(identity, legacy))
-    rows = list(legacy)
+    # data_sync omits upload_id and writes the product name as the category.
+    # Match its copies only against details left after explicit batch matches.
+    def sync_identity(row):
+        return (str(row.order_date), _to_decimal(row.amount), row.customer_name,
+                row.salesperson_name, row.product_name, _to_decimal(row.quantity))
+
+    rows = [row for row in legacy if row.upload_id is not None]
+    imported = Counter(map(identity, rows))
+    unmatched = Counter()
     for row in dynamic:
         key = identity(row)
         if imported[key]:
             imported[key] -= 1
+        else:
+            rows.append(row)
+            unmatched[sync_identity(row)] += 1
+    for row in legacy:
+        if row.upload_id is not None:
+            continue
+        key = sync_identity(row)
+        if row.product_category == row.product_name and unmatched[key]:
+            unmatched[key] -= 1  # Keep the uploaded detail with its actual category.
         else:
             rows.append(row)
     if category:

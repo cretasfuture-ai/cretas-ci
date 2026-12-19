@@ -28,6 +28,7 @@ Spec: docs/superpowers/specs/2026-04-30-phase2a-analysis-sales-foundation-design
 from __future__ import annotations
 
 import asyncio
+import json
 from collections import Counter
 from contextvars import copy_context
 import logging
@@ -1698,40 +1699,98 @@ async def _get_sales_trend_chart(
 # ============================================================
 
 
+def _sales_cells(data, headers):
+    # JSONB object order is unrelated to workbook order. data_sync._extract_sales
+    # uses the last column for each role, even when its value is empty.
+    if not isinstance(headers, list):
+        headers = []
+    ordered = dict.fromkeys(h for h in headers if isinstance(h, str))
+    known = set(ordered)
+    ordered.update(dict.fromkeys(data))
+    cells = {}
+    ambiguous = False
+    for key in ordered:
+        h = key.strip()
+        if "日期" in h:
+            role = "date"
+        elif "客户" in h:
+            role = "customer"
+        elif h == "产品" or "产品名" in h:
+            role = "product"
+        elif "数量" in h:
+            role = "quantity"
+        elif any(label in h for label in ("单价", "毛利率", "成本", "利润", "毛利额")):
+            continue
+        elif "金额" in h:
+            role = "amount"
+        elif "区域" in h:
+            continue
+        elif "业务员" in h or "销售" in h:
+            role = "seller"
+        else:
+            continue
+        value = data.get(key)
+        if role in cells and key not in known and cells[role] != value:
+            # With no column order, a conflicting alias cannot prove that an
+            # unlinked transaction is a copy. Preserve the original detail.
+            ambiguous = True
+            if h not in ("订单日期", "销售金额", "客户名称", "产品名称", "数量", "销售员"):
+                continue
+        cells[role] = value
+    return cells, ambiguous
+
+
 def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str]):
     """Read completed detail sheets in SmartBI, then reconcile with imported Cretas rows."""
     from smartbi.database.connection import get_db_context, get_cretas_db_context, is_postgres_enabled
 
     if not is_postgres_enabled():
         return None
-    params = {"fid": factory_id, "start": range_.start_date.isoformat(), "end": range_.end_date.isoformat()}
     with get_db_context() as db:
+        # Older uploads may only have display_order. Never use the order of
+        # JSONB keys in preference to the persisted column sequence.
+        columns = {}
+        for field in db.execute(text("""
+            SELECT f.upload_id, f.original_name
+            FROM smart_bi_pg_field_definitions f
+            JOIN smart_bi_pg_excel_uploads u ON u.id = f.upload_id
+            WHERE u.factory_id = :fid AND u.upload_status = 'COMPLETED'
+              AND u.context_info ->> 'headers' IS NULL
+            ORDER BY f.upload_id, f.display_order, f.id
+        """), {"fid": factory_id}):
+            columns.setdefault(field.upload_id, []).append(field.original_name)
         records = db.execute(text("""
-            SELECT d.upload_id, substr(d.row_data ->> '订单日期', 1, 10) AS day,
-                   d.row_data ->> '销售金额' AS amount, d.row_data ->> '产品分类' AS category,
-                   COALESCE(d.row_data ->> '客户名称', d.row_data ->> '客户') AS customer,
-                   COALESCE(d.row_data ->> '销售员', d.row_data ->> '业务员') AS salesperson,
-                   COALESCE(d.row_data ->> '产品名称', d.row_data ->> '产品', d.row_data ->> '产品名') AS product,
-                   COALESCE(d.row_data ->> '数量', d.row_data ->> '销售数量') AS quantity
+            SELECT d.upload_id, CAST(d.row_data AS TEXT) AS row_data,
+                   u.context_info ->> 'headers' AS headers
             FROM smart_bi_dynamic_data d
             JOIN smart_bi_pg_excel_uploads u ON u.id = d.upload_id AND u.factory_id = d.factory_id
             WHERE d.factory_id = :fid AND u.upload_status = 'COMPLETED'
-              AND substr(d.row_data ->> '订单日期', 1, 10) BETWEEN :start AND :end
-              AND d.row_data ->> '销售金额' IS NOT NULL
-        """), params)
+              AND (COALESCE(d.sheet_name, u.sheet_name) = '销售明细'
+                   OR (d.row_data ->> '订单日期' IS NOT NULL AND d.row_data ->> '销售金额' IS NOT NULL))
+        """), {"fid": factory_id})
         dynamic = []
         for row in records:
             try:
-                day = date.fromisoformat(row.day)
-                amount = Decimal(str(row.amount).replace(",", ""))
+                data = json.loads(row.row_data, parse_float=Decimal)
+                if not isinstance(data, dict):
+                    continue
+                if row.upload_id not in columns:
+                    columns[row.upload_id] = json.loads(row.headers) if row.headers else []
+                cells, ambiguous = _sales_cells(data, columns[row.upload_id])
+                day = date.fromisoformat(str(cells.get("date")).strip()[:10])
+                if not range_.start_date <= day <= range_.end_date:
+                    continue
+                amount = Decimal(str(cells.get("amount")).replace(",", ""))
             except (InvalidOperation, ValueError):
                 continue
             if amount.is_finite():
                 dynamic.append(SimpleNamespace(
                     upload_id=row.upload_id, order_date=day, amount=amount,
-                    product_category=row.category, customer_name=row.customer,
-                    product_name=row.product, quantity=row.quantity,
-                    salesperson_name=row.salesperson, monthly_target=None,
+                    product_category=str(data["产品分类"]) if data.get("产品分类") is not None else None,
+                    customer_name=cells.get("customer"),
+                    product_name=cells.get("product"), quantity=cells.get("quantity"),
+                    salesperson_name=cells.get("seller"), monthly_target=None,
+                    source_amount=cells["amount"], ambiguous=ambiguous,
                 ))
     if not dynamic and not category:
         return None  # Preserve existing Gold/legacy behavior outside dynamic periods.
@@ -1751,6 +1810,12 @@ def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str])
     # data_sync omits upload_id and writes the product name as the category.
     # Match its copies only against details left after explicit batch matches.
     def sync_identity(row):
+        if hasattr(row, "source_amount"):
+            from smartbi.api.data_sync import _safe_num, _safe_str
+
+            return (str(row.order_date), _to_decimal(_safe_num(row.source_amount)),
+                    _safe_str(row.customer_name), _safe_str(row.salesperson_name, 100),
+                    _safe_str(row.product_name, 100), _to_decimal(_safe_num(row.quantity)))
         return (str(row.order_date), _to_decimal(row.amount), row.customer_name,
                 row.salesperson_name, row.product_name, _to_decimal(row.quantity))
 
@@ -1774,7 +1839,8 @@ def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str])
             imported[key] -= 1
         else:
             rows.append(row)
-            unmatched[sync_identity(row)] += 1
+            if not row.ambiguous:
+                unmatched[sync_identity(row)] += 1
     for row in legacy:
         if row.upload_id is not None:
             continue

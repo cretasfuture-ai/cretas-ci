@@ -59,11 +59,15 @@ def app(monkeypatch, tmp_path):
     monkeypatch.setattr(connection, "get_cretas_db_context", engine.connect)
     dynamic = create_engine("sqlite:///" + (tmp_path / "dynamic.db").as_posix())
     with dynamic.begin() as db:
-        db.exec_driver_sql("CREATE TABLE smart_bi_pg_excel_uploads (id INTEGER, factory_id TEXT, upload_status TEXT)")
-        db.exec_driver_sql("""INSERT INTO smart_bi_pg_excel_uploads VALUES
+        db.exec_driver_sql("""CREATE TABLE smart_bi_pg_excel_uploads (
+            id INTEGER, factory_id TEXT, upload_status TEXT, sheet_name TEXT, context_info TEXT)""")
+        db.exec_driver_sql("""INSERT INTO smart_bi_pg_excel_uploads (id, factory_id, upload_status) VALUES
             (12,'F001','COMPLETED'), (13,'F001','COMPLETED'),
             (14,'F002','COMPLETED'), (15,'F001','FAILED')""")
-        db.exec_driver_sql("CREATE TABLE smart_bi_dynamic_data (factory_id TEXT, upload_id INTEGER, row_data TEXT)")
+        db.exec_driver_sql("""CREATE TABLE smart_bi_pg_field_definitions (
+            id INTEGER PRIMARY KEY, upload_id INTEGER, original_name TEXT, display_order INTEGER)""")
+        db.exec_driver_sql("""CREATE TABLE smart_bi_dynamic_data (
+            factory_id TEXT, upload_id INTEGER, row_data TEXT, sheet_name TEXT)""")
         for tenant, batch, day, amount in [
             ("F001", 12, "08-31", 13), ("F001", 13, "08-31", 17),
             ("F001", 12, "09-01", 29), ("F001", 13, "09-01", 41),
@@ -73,7 +77,7 @@ def app(monkeypatch, tmp_path):
         ]:
             row = {"订单日期": "2026-" + day, "销售金额": amount, "数量": 1,
                    "产品分类": str(batch), "产品名称": "sample", "客户名称": "C"}
-            db.exec_driver_sql("INSERT INTO smart_bi_dynamic_data VALUES (?,?,?)",
+            db.exec_driver_sql("INSERT INTO smart_bi_dynamic_data VALUES (?,?,?,NULL)",
                                (tenant, batch, json.dumps(row, ensure_ascii=False)))
     monkeypatch.setattr(connection, "get_db_context", dynamic.connect)
 
@@ -166,7 +170,7 @@ async def test_missing_import_product_cannot_choose_between_two_products(app, mo
     sales_policy(monkeypatch, True)
     with connection.get_db_context() as db, db.begin():
         db.exec_driver_sql("""INSERT INTO smart_bi_dynamic_data
-            SELECT factory_id, upload_id, json_set(row_data, '$.产品名称', 'other')
+            SELECT factory_id, upload_id, json_set(row_data, '$.产品名称', 'other'), sheet_name
             FROM smart_bi_dynamic_data WHERE factory_id='F001' AND upload_id=12
             AND row_data ->> '订单日期' = '2026-08-31'""")
     with connection.get_cretas_db_context() as db, db.begin():
@@ -193,7 +197,7 @@ async def test_sync_matches_sales_header_aliases(app, monkeypatch, product_key, 
     row = {"订单日期": "2026-08-30", "销售金额": 13, product_key: "sample",
            "产品分类": "12", customer_key: "C", quantity_key: 2}
     with connection.get_db_context() as db, db.begin():
-        db.exec_driver_sql("INSERT INTO smart_bi_dynamic_data VALUES ('F001',12,?)",
+        db.exec_driver_sql("INSERT INTO smart_bi_dynamic_data VALUES ('F001',12,?,NULL)",
                            (json.dumps(row, ensure_ascii=False),))
     with connection.get_cretas_db_context() as db, db.begin():
         db.exec_driver_sql("""
@@ -257,6 +261,105 @@ async def test_explicit_batch_match_cannot_also_consume_unlinked_sale(app, monke
         assert response.status_code == 200
         data = response.json()["data"]
         assert [c["rawValue"] for c in data["overview"]["kpiCards"]] == [60, 4]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fields", [
+    {"销售人员": "张三", "数量": 1},
+    {"销售代表": " 张三 ", "销售数量": "无", "销售单价": 13, "销售成本": 5,
+     "销售毛利率": 10, "销售利润": 8, "销售毛利额": 8, "销售区域": "南"},
+    {"销售员": "李四", "业务员姓名": "张三", "销售客户全称": " C'1 ",
+     "销售产品名": " P ", "数量": 7, "销售数量": None},
+    {"销售代表": "  ", "销售数量": " ", "销售日期": "2026-08-30", "实收金额": 13},
+    {"业务员姓名": None},
+    {"客户全称": "A", "销售代表": "王", "业务员姓名": None, "销售数量": 0},
+])
+async def test_sync_workbook_copy(app, monkeypatch, fields):
+    from openpyxl import Workbook
+    from smartbi.api.data_sync import _extract_sales
+
+    row = {"订单日期": "2026-08-30", "客户名称": "C", "产品名": "P", "产品分类": "12",
+           **fields, "销售金额": 13}
+    wb = Workbook()
+    wb.active.title = "销售明细"
+    wb.active.append(list(row))
+    wb.active.append(list(row.values()))
+    copies, error = _extract_sales(wb, "F001")
+    assert error is None and len(copies) == 1
+    with connection.get_cretas_db_context() as db, db.begin():
+        db.exec_driver_sql("""INSERT INTO smart_bi_sales_data
+            (factory_id, order_date, product_name, product_category, customer_name,
+             salesperson_name, quantity, amount)
+            VALUES (:factory_id,:order_date,:product_name,:product_category,:customer_name,
+                    :salesperson_name,:quantity,:amount)""", copies[0])
+    with connection.get_db_context() as db, db.begin():
+        if "客户全称" in fields:
+            db.exec_driver_sql("""INSERT INTO smart_bi_pg_field_definitions
+                (upload_id, original_name, display_order) VALUES (12,?,?)""",
+                [(h, i) for i, h in reversed(list(enumerate(row)))])
+        elif len(fields) > 2:
+            db.exec_driver_sql("UPDATE smart_bi_pg_excel_uploads SET context_info=? WHERE id=12",
+                               (json.dumps({"headers": list(row)}),))
+        db.exec_driver_sql("INSERT INTO smart_bi_dynamic_data VALUES ('F001',12,?,NULL)",
+                           (json.dumps(dict(reversed(row.items())), ensure_ascii=False),))
+        db.exec_driver_sql("INSERT INTO smart_bi_dynamic_data VALUES ('F001',13,?,'采购明细')",
+                           (json.dumps({"业务日期": "2026-08-30", "采购金额": 99, "业务员": "A"}),))
+    async with AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        for allowed in (True, False):
+            sales_policy(monkeypatch, allowed)
+            response = await client.get("/api/mobile/F001/smart-bi/analysis/sales", params={
+                "startDate": "2026-08-30", "endDate": "2026-08-30", "category": "all",
+            })
+            assert response.status_code == 200
+            data = response.json()["data"]
+            if allowed:
+                assert [c["rawValue"] for c in data["overview"]["kpiCards"]] == [13, 1]
+                assert [p["amount"] for p in data["trendChart"]["data"]] == [13]
+                assert [(p["name"], p["value"]) for p in data["productRanking"]] == [("12", 13)]
+            else:
+                assert data["amountsHidden"] is True
+                assert data["trendChart"] == {} and data["productRanking"] == []
+                assert all(c["key"] != "SALES_AMOUNT" for c in data["overview"]["kpiCards"])
+
+
+@pytest.mark.asyncio
+async def test_unknown_column_order_cannot_consume_distinct_sale(app, monkeypatch):
+    sales_policy(monkeypatch, True)
+    row = {"订单日期": "2026-08-30", "销售金额": 13, "销售员": "甲", "销售代表": "乙",
+           "产品分类": "12", "产品名": "P", "数量": 1}
+    with connection.get_db_context() as db, db.begin():
+        db.exec_driver_sql("INSERT INTO smart_bi_dynamic_data VALUES ('F001',12,?,NULL)",
+                           (json.dumps(row, ensure_ascii=False),))
+    with connection.get_cretas_db_context() as db, db.begin():
+        db.exec_driver_sql("""INSERT INTO smart_bi_sales_data
+            (factory_id, order_date, product_name, product_category, salesperson_name, amount)
+            VALUES ('F001','2026-08-30','P','P','甲',13)""")
+    async with AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/api/mobile/F001/smart-bi/analysis/sales", params={
+            "startDate": "2026-08-30", "endDate": "2026-08-30",
+        })
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert [c["rawValue"] for c in data["overview"]["kpiCards"]] == [26, 2]
+    assert [p["amount"] for p in data["trendChart"]["data"]] == [26]
+
+
+@pytest.mark.asyncio
+async def test_generic_amount_requires_sales_sheet(app, monkeypatch):
+    sales_policy(monkeypatch, True)
+    with connection.get_db_context() as db, db.begin():
+        for sheet, amount in [("销售明细", "1,230"), ("采购明细", 99), ("销售明细", None)]:
+            row = {"销售日期": " 2026-08-30 ", "金额": amount, "产品分类": "12"}
+            db.exec_driver_sql("INSERT INTO smart_bi_dynamic_data VALUES ('F001',12,?,?)",
+                               (json.dumps(row), sheet))
+    async with AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/api/mobile/F001/smart-bi/analysis/sales", params={
+            "startDate": "2026-08-30", "endDate": "2026-08-30",
+        })
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert [c["rawValue"] for c in data["overview"]["kpiCards"]] == [1230, 1]
+    assert [p["amount"] for p in data["trendChart"]["data"]] == [1230]
 
 
 def sales_policy(monkeypatch, allowed):

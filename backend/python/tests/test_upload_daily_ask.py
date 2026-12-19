@@ -16,6 +16,39 @@ FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "upload_daily_ask.jso
 UPLOAD = 5301
 
 
+@pytest.mark.parametrize("question, expected", [
+    ("请按月列出每天的平均产量。", ("2026-10: 20.00", "2026-11: 60.00")),
+    ("按月分别计算日均产量", ("2026-10: 20.00", "2026-11: 60.00")),
+    ("只看车间为全部的记录，日均产量是多少？", ("日均产量：60.00", "共 1 天")),
+    ("车间为全部的日均产量", ("日均产量：60.00", "共 1 天")),
+    ("车间=一车间的日均产量", ("日均产量：20.00", "共 2 天")),
+])
+async def test_direct_workshop_daily(monkeypatch, question, expected):
+    rows = [{"日期": day, "车间": workshop, "产量": value} for day, workshop, value in [
+        ("2026-10-01", "一车间", 10), ("2026-10-02", "二车间", 20),
+        ("2026-10-03", "一车间", 30), ("2026-11-01", "全部", 60),
+    ]]
+    events, done, narrative, planner = await post(monkeypatch, question, rows)
+    assert_complete(events, done)
+    assert all(part in done["answer"] for part in expected), done["answer"]
+    assert not planner and not narrative
+
+
+@pytest.mark.parametrize("question", [
+    "只看车间为全部的记录，日均产量是多少？",  # prefix only
+    "车间为全部发货的日均产量（仅夜班）",
+    "产量为12的日均产量",
+])
+async def test_direct_workshop_rejects_unverified_scope(monkeypatch, question):
+    rows = [{"日期": "2026-10-01", "车间": "全部发货", "产量": 12},
+            {"日期": "2026-10-02", "车间": "二车间", "产量": 18}]
+    events, done, narrative, planner = await post(monkeypatch, question, rows)
+    assert_complete(events, done)
+    assert bool(planner) == ("夜班" not in question)
+    assert not narrative and "无法按此条件计算日级统计" in done["answer"]
+    assert "日均产量：" not in done["answer"]
+
+
 @pytest.fixture
 def source_rows():
     # The readback artifact retains margins, not individual rows. Reconstruct

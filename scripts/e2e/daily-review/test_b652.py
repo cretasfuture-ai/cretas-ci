@@ -43,6 +43,20 @@ class AnswerSources(unittest.TestCase):
                 self.assertEqual(check.audit(self.root), (1, expected))
                 self.write(case, answer)
 
+    def test_purchaser_replenishment_requires_stock_source(self):
+        body = ("共 1 种物料需要补货, 已附推荐补货量 + 缺口排序。\n"
+                "1. 面粉 — 当前 2kg, 安全线 4kg, 缺 2kg, 建议补货 3kg (含 50% 冗余)")
+        for source, code, verdict in (
+            (STOCK.splitlines()[-1], 0, "match"),
+            ("", 1, "source_mismatch"),
+            (DASH.splitlines()[0], 1, "source_mismatch"),
+        ):
+            with self.subTest(source=source):
+                self.write("feature-purchaser", body + "\n" + source)
+                expected = dict.fromkeys(self.answers, "match")
+                expected["feature-purchaser"] = verdict
+                self.assertEqual(check.audit(self.root), (code, expected))
+
     def test_wrong_scope_or_invalid_snapshot(self):
         for answer in (DASH.replace("不含", "包含"), DASH.replace("订单", ""),
                        DASH.replace("2026-12-15", "2026-02-30"), STOCK):

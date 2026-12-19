@@ -28,7 +28,9 @@ def inspect_answer(kind, answer):
     lines = [line.strip() for line in answer.splitlines() if line.strip()]
     sources = [line for line in lines if line.startswith("来源")]
     body = "\n".join(line for line in lines if not line.startswith("来源"))
-    stock = any(label in body for label in ("安全库存", "低库存", "库存低于安全水平", "没有原材料"))
+    stock = any(label in body for label in (
+        "安全库存", "低库存", "库存低于安全水平", "没有原材料", "种物料需要补货",
+    ))
     dashboard = "生产批次" in body and "今日产量" in body
     if not (stock or dashboard):
         return "inconclusive"

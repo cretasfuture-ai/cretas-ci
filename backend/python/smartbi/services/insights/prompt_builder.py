@@ -214,13 +214,37 @@ _OUTPUT_SCHEMAS = {
 
 # Apr 25 2026 quality audit C-rec 7: enforce gross/net + amount/bills basis
 # labeling on every numeric mention. Same wording reused across all tiers.
-_LABELING_REQUIREMENT = (
+_LABELING_REQUIREMENT_ZH = (
     "**口径标注（C-rec 7 必遵）**：金额数字必须紧跟 [毛] 或 [净]（毛=折扣前/应收口径，"
     "净=折后/实收/到账）；百分比必须紧跟 [按营业额]/[按订单数]/[按笔数] 等基准说明。"
     "示例：「毛利率32.5%[按营业额]」「营收 ¥3,190,000[毛]」。"
     "如数据中标记 has_cost_data=false 则必须说明「未含成本」；"
     "如标记 inferred=true 则必须说明「推断分类」。"
 )
+
+_LABELING_REQUIREMENTS = {
+    DEFAULT_AI_LOCALE: _LABELING_REQUIREMENT_ZH,
+    "en-US": (
+        "**C-rec 7 (mandatory)**: Immediately follow each amount with [gross] (before discounts, "
+        "amount due) or [net] (after discounts, amount received). Immediately follow each percentage "
+        "with its basis, e.g. [by revenue], [by order count] or [by transaction count]. "
+        "Examples: gross margin 32.5%[by revenue], revenue ¥3190000[gross]. "
+        "For has_cost_data=false state “costs excluded”. For inferred=true state “inferred classification”."
+    ),
+    "it-IT": (
+        "**C-rec 7 (obbligatorio)**: Indica subito dopo ogni importo [lordo] (prima degli sconti, "
+        "importo dovuto) o [netto] (dopo gli sconti, importo incassato). Indica subito dopo ogni "
+        "percentuale la base di calcolo, ad esempio [per fatturato], [per numero di ordini] o "
+        "[per numero di transazioni]. Esempi: margine lordo 32,5%[per fatturato], fatturato ¥3190000[lordo]. "
+        "Per has_cost_data=false indica “costi esclusi”. Per inferred=true indica “classificazione dedotta”."
+    ),
+}
+
+_MARGIN_EXAMPLES = {
+    DEFAULT_AI_LOCALE: "毛利率32.5%[按营业额]，高于行业均值28%达4.5个百分点",
+    "en-US": "Gross margin is 32.5%[by revenue], 4.5 percentage points above the industry average of 28%[by revenue]",
+    "it-IT": "Il margine lordo è del 32,5%[per fatturato], 4,5 punti percentuali sopra la media del settore del 28%[per fatturato]",
+}
 
 # Apr 25 2026 quality audit C-rec 8+9: 9/14 audited template insights had no
 # actionable recommendation. Recommendations must follow Apr 23 Week 5 spec
@@ -307,7 +331,7 @@ _RULES = {
         "2. insights 2-3条，覆盖 what_happened 和 recommendation\n"
         "3. risk_alerts 和 opportunities 各1条\n"
         "4. {language_rule}\n"
-        "5. " + _LABELING_REQUIREMENT + "\n"
+        "5. {labeling}\n"
         "6. " + _ACTION_REC_REQUIREMENT + "\n"
         "7. 严格JSON输出，不要附加Markdown或解释文字"
     ),
@@ -319,14 +343,14 @@ _RULES = {
         "4. insights 3-4条，覆盖 what_happened / why_happened / recommendation\n"
         "5. risk_alerts 和 opportunities 各至少1条\n"
         "6. {language_rule}\n"
-        "7. " + _LABELING_REQUIREMENT + "\n"
+        "7. {labeling}\n"
         "8. " + _ACTION_REC_REQUIREMENT + "\n"
         "9. 严格JSON输出，不要附加Markdown或解释文字"
     ),
     "large": (
         "## 写作铁律（违反任何一条即为不合格）\n\n"
         '1. **数字驱动**: 每条 insight 至少引用 1 个来自上方数据的具体数字。禁止「较高」「较低」「有所增长」等模糊表述。\n'
-        '   - 反面：「毛利率较高」 / 正面：「毛利率32.5%[按营业额]，高于行业均值28%达4.5个百分点」\n'
+        '   - 反面：「毛利率较高」 / 正面：「{margin_example}」\n'
         "2. **对比基准**: 每条分析必须有参照系 — 环比（上月/上期）、同比（去年同期）、行业基准、或目标值。\n"
         '3. **因果归因**: 不仅描述「是什么」，更要分析「为什么」。例：净利下降 → 因原料采购成本上涨 + 产能利用率不足。\n'
         "4. **建议落地**: 每条 recommendation 需含：做什么 + 预期效果 + 时间节点。\n"
@@ -335,7 +359,7 @@ _RULES = {
         '7. **列名翻译**: {language_rule}。\n'
         "8. **精炼**: 每条 insight 的 text 控制在 80-150 字，executive_summary 不超过 80 字。\n"
         "9. **敏感性分析**: 识别2-3个关键驱动因素，输出sensitivity_analysis数组。\n"
-        "10. " + _LABELING_REQUIREMENT + "\n"
+        "10. {labeling}\n"
         "11. " + _ACTION_REC_REQUIREMENT + "\n"
         "12. 严格以JSON格式输出，不要附加任何Markdown标记或解释文字。"
     ),
@@ -389,7 +413,11 @@ def build_cacheable_system_prompt(tier: str, scenario: str, *, locale: str = DEF
         }.get(tier, "将「2025-01-01」解读为「1月」，英文字段名翻译为中文")
     else:
         language_rule = "正文、列名和月份名称均使用指定的输出语言，保留原始业务专名和代码"
-    rules = _RULES.get(tier, _RULES["large"]).replace("{language_rule}", language_rule)
+    rules = _RULES.get(tier, _RULES["large"]).format(
+        language_rule=language_rule,
+        labeling=_LABELING_REQUIREMENTS[locale],
+        margin_example=_MARGIN_EXAMPLES[locale],
+    )
 
     prompt = (
         f"{role}\n\n"

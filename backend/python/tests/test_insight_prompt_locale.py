@@ -8,6 +8,15 @@ import pytest
 from smartbi.services.insights import generator
 
 
+EXPECTED_LABELS = {
+    "zh-CN": ("[毛]", "[净]", "[按营业额]", "[按订单数]", "[按笔数]", "未含成本", "推断分类"),
+    "en-US": ("[gross]", "[net]", "[by revenue]", "[by order count]", "[by transaction count]",
+              "costs excluded", "inferred classification"),
+    "it-IT": ("[lordo]", "[netto]", "[per fatturato]", "[per numero di ordini]",
+              "[per numero di transazioni]", "costi esclusi", "classificazione dedotta"),
+}
+
+
 @pytest.mark.parametrize("rows", [10, 50, 200])
 @pytest.mark.parametrize("locale,language", [
     ("zh-CN", "中文"), ("it-IT", "Italian"), ("en-US", "English"),
@@ -23,10 +32,16 @@ def test_insight_prompt_language(monkeypatch, rows, locale, language):
     call.assert_awaited_once()
     system = call.await_args.args[1]
     assert "数字引用铁律" in system and "executive_summary" in system
+    labeling = next(line for line in system.splitlines() if "C-rec 7" in line)
+    assert "has_cost_data=false" in labeling and "inferred=true" in labeling
+    for label in EXPECTED_LABELS[locale]:
+        assert label in labeling
     if locale == "zh-CN":
         assert "翻译为中文" in system
         assert "Write all user-visible prose" not in system
     else:
+        for label in EXPECTED_LABELS["zh-CN"]:
+            assert label not in system
         assert f"Write all user-visible prose in {language} ({locale})" in system
         assert "翻译为中文" not in system
         assert "使用中文" not in system

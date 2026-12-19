@@ -34,18 +34,18 @@ async def test_direct_workshop_daily(monkeypatch, question, expected):
     assert not planner and not narrative
 
 
-@pytest.mark.parametrize("question", [
-    "只看车间为全部的记录，日均产量是多少？",  # prefix only
-    "车间为全部发货的日均产量（仅夜班）",
-    "产量为12的日均产量",
+@pytest.mark.parametrize("question, planned, refusal", [
+    ("只看车间为全部的记录，日均产量是多少？", True, "无法按此条件计算日级统计"),
+    ("车间为全部发货的日均产量（仅夜班）", False, "无法按此条件计算日级统计"),
+    ("产量为12的日均产量", True, "无法按所问口径计算日级统计"),
 ])
-async def test_direct_workshop_rejects_unverified_scope(monkeypatch, question):
+async def test_direct_workshop_rejects_unverified_scope(monkeypatch, question, planned, refusal):
     rows = [{"日期": "2026-10-01", "车间": "全部发货", "产量": 12},
             {"日期": "2026-10-02", "车间": "二车间", "产量": 18}]
     events, done, narrative, planner = await post(monkeypatch, question, rows)
     assert_complete(events, done)
-    assert bool(planner) == ("夜班" not in question)
-    assert not narrative and "无法按此条件计算日级统计" in done["answer"]
+    assert bool(planner) == planned
+    assert not narrative and refusal in done["answer"]
     assert "日均产量：" not in done["answer"]
 
 

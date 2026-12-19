@@ -122,10 +122,10 @@ _MONTH_GROUP = r"月份?|month(?:ly)?|mese"
 _WEEK_GROUP = r"周|week(?:ly)?|settimana"
 _PRODUCT_GROUP = r"产品|products?|prodott[oi]"
 _BUCKET = r"(?:[\w]+?|~)"
-_ZH_GROUP_MEAN = r"(?:日均|每[日天]的?平均(?:值)?)"
+_ZH_GROUP_MEAN = r"(?:日均|每[日天]平均(?:值)?)"
 _EN_GROUP_MEAN = r"(?:average daily|daily average|mean daily|daily mean)"
 _GROUPED_MEAN_FORMS = (
-    rf"请?按(?P<group>{_BUCKET})(?:的|分组,?\s*|分别计算|列出)?(?:{_ZH_GROUP_MEAN}@|@(?:的)?{_ZH_GROUP_MEAN})(?:是?多少)?(?: kg)?"
+    rf"按(?P<group>{_BUCKET})(?:的|分组,?\s*|分别计算)?(?:{_ZH_GROUP_MEAN}@|@(?:的)?{_ZH_GROUP_MEAN})(?:是?多少)?(?: kg)?"
     r"(?::先按~汇总@,\s*再分别计算每个月有记录~的日均 kg)?",
     rf"(?:各|每)(?:个|种)?(?P<group>{_BUCKET})(?:的)?(?:{_ZH_GROUP_MEAN}@|@(?:的)?{_ZH_GROUP_MEAN})(?:是?多少)?(?: kg)?",
     rf"(?P<group>{_BUCKET})(?:分组)?的{_ZH_GROUP_MEAN}@(?:是?多少)?(?: kg)?",
@@ -768,21 +768,9 @@ class DailyScopeError(PlanError):
         self.calendar_retry = calendar_retry
 
 
-_DAILY_EQUALITY = re.compile(
-    r"^(?:只看|仅看)?(?P<column>\w+?)(?:为|=)(?P<value>\w+?)(?:的记录,|的)(?=日均)"
-)
-
-
 def _bind_product_scope(question, filters, frame, roles):
     products = _product_scope(question)
     if not products:
-        # Infer only an explicit source equality. Use the same dimension, literal
-        # and residual-question checks as a proposed daily filter.
-        if filters is None and (scope := _DAILY_EQUALITY.match(question)):
-            col, value = scope["column"], scope["value"]
-            if col not in frame or not frame[col].astype("string").str.strip().eq(value).any():
-                raise PlanError("Unverified daily equality")
-            filters = [{"col": col, "op": "==", "value": value}]
         return _remove_daily_scope(question, [] if filters is None else filters, frame, roles)
     if len(products) != 1:
         raise DailyScopeError(" / ".join(match[0] for match, _ in products))
@@ -868,8 +856,12 @@ def _remove_daily_scope(question, filters, frame, roles):
         f = validate_plan({"filters": filters}, frame)["filters"][0]
         matched = _apply_filter(frame, f, strict_values=True, role=role)
     start, end = matches[0].span()
-    if question.startswith("的记录,", end):
-        end += len("的记录,")
+    # Reuse the existing scope boundary only when its entire literal is the
+    # verified dimension equality. Never derive a filter from this match.
+    scope = _PRODUCT_SCOPE.match(question, start)
+    if (scope and not scope["field"] and scope.end("value") == end
+            and scope["value"].startswith(col) and col not in product_cols):
+        end = scope.end()
     return f"{question[:start]} {question[end:]}", frame.loc[matched], [f"{col} = {value}"]
 
 
@@ -1210,7 +1202,7 @@ def _answer_scoped_daily(question, frame, field_meta, locale):
     bare = _QUOTED.sub(" ", normalized)
     has_product = bool(_product_scope(normalized))
     has_calendar = bool(_CALENDAR.search(bare) or _CHINESE_MONTH.search(bare))
-    if not (has_product or has_calendar or _DAILY_EQUALITY.match(normalized)):
+    if not (has_product or has_calendar):
         if negation := _SCOPE_NEGATION.search(bare):
             return _daily_scope_refusal(locale, normalized[negation.start():].strip())
         return None

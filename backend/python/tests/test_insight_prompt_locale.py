@@ -86,3 +86,78 @@ def test_insight_special_failures(monkeypatch):
     ]:
         result = _generate_with_failure(monkeypatch, error, locale="it-IT")
         assert result == {"success": False, "insights": [], "cacheHit": False, **fields}
+
+
+def _generate_display_fields(insight, **kwargs):
+    service = object.__new__(generator.InsightGenerator)
+    service.model_override = "offline"
+    service.settings = Mock(llm_api_key="offline")
+    service._generate_llm_insights = AsyncMock(return_value=[insight])
+    result = asyncio.run(service.generate_insights(
+        [{"quantity": 1, "store": "春风门店"}], max_insights=1, **kwargs,
+    ))
+    service._generate_llm_insights.assert_awaited_once()
+    return result
+
+
+@pytest.mark.parametrize("locale,body", [
+    ("en-US", "Sales increased significantly this quarter."),
+    ("it-IT", "Le vendite sono aumentate nel trimestre."),
+])
+@pytest.mark.parametrize("fields", [
+    {"title": "销售增长明显"},
+    {"metric": "销售金额"},
+    {"dimension": "销售区域"},
+    {"action_items": ["春风门店", "检查库存"]},
+    {"risk_alerts": [{"severity": "high", "mitigation": "增加库存"}]},
+    {"risk_alerts": [{"description": "库存不足"}]},
+    {"opportunities": [{"title": "扩大销售"}]},
+    {"opportunities": [{"potential_impact": "提高收益"}]},
+    {"opportunities": [{"action_required": "补充库存"}]},
+    {"sensitivity_analysis": [{"factor": "销售价格"}]},
+    {"sensitivity_analysis": [{"current_value": "每箱十元"}]},
+    {"sensitivity_analysis": [{"impact_description": "收入减少"}]},
+])
+def test_mixed_insight_language(locale, body, fields):
+    result = _generate_display_fields({"source": "llm", "text": body, **fields}, locale=locale)
+    assert result == {"success": False, "error": generator.MESSAGES[locale]["unavailable"],
+                      "insights": [], "cacheHit": False}
+
+
+def test_english_insight_rejects_italian_action():
+    insight = {"source": "llm", "text": "Revenue increased this quarter.",
+               "action_items": ["Check the inventory", "Controllare le scorte"]}
+    result = _generate_display_fields(insight, locale="en-US")
+    assert result == {"success": False, "error": generator.MESSAGES["en-US"]["unavailable"],
+                      "insights": [], "cacheHit": False}
+
+
+@pytest.mark.parametrize("locale", ["zh-CN", "en-US", "it-IT"])
+def test_display_language_cache_version(monkeypatch, locale):
+    key = Mock()
+    monkeypatch.setattr(generator, "result_key", key)
+    service = object.__new__(generator.InsightGenerator)
+    service.model_override = "offline"
+    service._result_key(Mock(locale=locale), "business-insight", [{"quantity": 1}],
+                        [], None, None, 1, None, None, None)
+    expected = generator.INSIGHT_PROMPT_VERSION
+    if locale != "zh-CN":
+        expected += ":display-language-v1"
+    assert key.call_args.kwargs["prompt_version"] == expected
+
+
+@pytest.mark.parametrize("kwargs,body,title,action", [
+    ({"locale": "en-US"}, "Revenue increased this quarter.", "Sales growth", "Check the inventory"),
+    ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Vendite", "Controllare le scorte"),
+    ({}, "本季度收入增加", "销售增长", "检查库存"),
+])
+def test_localized_insight_display_fields(kwargs, body, title, action):
+    insight = {
+        "source": "llm", "text": body, "title": title, "dimension": "春风门店",
+        "action_items": [action], "risk_alerts": [{"severity": "high", "mitigation": action}],
+        "opportunities": [{"description": body + " 春风门店", "potential_impact": "+10%"}],
+        "sensitivity_analysis": [{"factor": title, "current_value": "10 kg"}],
+    }
+    result = _generate_display_fields(insight, **kwargs)
+    assert result["success"] is True
+    assert result["insights"] == [insight]

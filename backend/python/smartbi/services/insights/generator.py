@@ -19,7 +19,7 @@ from services.context_extractor import ContextInfo
 
 from common.llm_router import is_complete_finish_reason, text_with_finish_reason
 from common.smartbi_analysis_cache import analysis_result, cached_response, result_key
-from common.ai_output_language import DEFAULT_AI_LOCALE
+from common.ai_output_language import DEFAULT_AI_LOCALE, _HAN, _LANGUAGE_WORDS, _WORDS
 from .answer_language import AnswerLanguageError, MESSAGES, business_names, require_language
 from . import data_summarizer as ds
 from . import scenario_context as sc
@@ -40,6 +40,33 @@ from .direction import CheckedStream, Directions
 logger = logging.getLogger(__name__)
 INSIGHT_PROMPT_VERSION = "smartbi-insight-v2-direction"
 INSIGHT_MODEL_VERSION = "insights-routing-v1"
+
+
+def _display_strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, list):
+        for item in value:
+            yield from _display_strings(item)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if key != "severity":  # structured risk level
+                yield from _display_strings(item)
+
+
+def _check_display_language(insight, locale, names):
+    for field in ("title", "metric", "dimension", "action_items", "risk_alerts",
+                  "opportunities", "sensitivity_analysis"):
+        for text in _display_strings(insight.get(field)):
+            prose = text
+            for name in names:
+                prose = prose.replace(name, "")
+            if _HAN.search(prose):
+                raise AnswerLanguageError
+            # Short labels, codes and quantities may have no language markers.
+            words = set(_WORDS.findall(prose.casefold()))
+            if any(words & markers for markers in _LANGUAGE_WORDS.values()):
+                require_language(text, locale, names=names)
 
 
 def _conclusion_frame(data):
@@ -120,6 +147,8 @@ class InsightGenerator:
         columns = list(dict.fromkeys(key for row in data for key in row)) if scope is not None else None
         # Keep the original upload fingerprint and reuse v2 unless the conclusion lost rows.
         prompt_version = INSIGHT_PROMPT_VERSION
+        if scope is not None and scope.locale != DEFAULT_AI_LOCALE:
+            prompt_version += ":display-language-v1"
         if scope is not None and len(_conclusion_frame(data)) < len(data):
             prompt_version += ":detail-rows-v1"
         return result_key(scope, surface, (data, columns, metrics, types, limit, upload, sheet,
@@ -159,13 +188,14 @@ class InsightGenerator:
 
             insights = insights[:max_insights]
             if locale != DEFAULT_AI_LOCALE:
-                names = business_names(data)
+                names = sorted(business_names(data), key=len, reverse=True)
                 for insight in insights:
                     if insight.get("source") != "llm":
                         raise AnswerLanguageError
                     for field in ("text", "executive_summary", "recommendation"):
                         if insight.get(field):
                             require_language(insight[field], locale, names=names)
+                    _check_display_language(insight, locale, names)
 
             result = {
                 "success": True,

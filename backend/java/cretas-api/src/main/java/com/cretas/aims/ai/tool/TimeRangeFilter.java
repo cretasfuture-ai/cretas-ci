@@ -110,20 +110,22 @@ public final class TimeRangeFilter {
     private static final Pattern ITALIAN_MONTH = Pattern.compile(
             "(?iu)\\b(in\\h+)?(" + String.join("|", ITALIAN_MONTHS.keySet()) + ")\\b");
     // 年份限定和相对日期可以出现在月名之前或之后，与月名相隔多个词。
+    // 修饰词和时间单位之间可有一个拼写出的数量词，如 ultimi due mesi。
+    private static final String OPTIONAL_ITALIAN_COUNT = "\\s+(?:\\p{L}+\\s+)?";
     private static final Pattern ITALIAN_RELATIVE_DAY = Pattern.compile(
             "(?iu)\\b(?:oggi|ieri|domani|altroieri|avantieri|dopodomani|giorn[oi]\\s+(?:fa|prima)"
-                    + "|(?:ultimi|scorsi|passati|prossimi|precedenti|successivi)\\s+(?:\\p{L}+\\s+)?giorni)\\b");
+                    + "|(?:ultimi|scorsi|passati|prossimi|precedenti|successivi)" + OPTIONAL_ITALIAN_COUNT + "giorni)\\b");
     private static final Pattern ITALIAN_YEAR = Pattern.compile("(?iu)\\bann[oi]\\b");
     private static final String MONTH_OR_QUARTER_MODIFIER =
             "(?:scors[oi]|passat[oi]|prossim[oi]|quest[oi]|ultim[oi]|precedent[ei]|corrent[ei]|successiv[oi])";
     private static final Pattern ITALIAN_RELATIVE_MONTH_OR_QUARTER = Pattern.compile(
             "(?iu)\\b(?:(?:mes|trimestr)[ei]\\s+(?:" + MONTH_OR_QUARTER_MODIFIER + "|fa|prima)"
-                    + "|" + MONTH_OR_QUARTER_MODIFIER + "\\s+(?:mes|trimestr)[ei])\\b");
+                    + "|" + MONTH_OR_QUARTER_MODIFIER + OPTIONAL_ITALIAN_COUNT + "(?:mes|trimestr)[ei])\\b");
     private static final String RELATIVE_WEEK_MODIFIER =
             "(?:scors[ae]|passat[ae]|prossim[ae]|quest[ae]|ultim[ae]|precedent[ei]|corrent[ei]|successiv[ae])";
     private static final Pattern ITALIAN_RELATIVE_WEEK = Pattern.compile(
             "(?iu)\\b(?:settiman[ae]\\s+(?:" + RELATIVE_WEEK_MODIFIER + "|fa|prima)"
-                    + "|" + RELATIVE_WEEK_MODIFIER + "\\s+settiman[ae])\\b");
+                    + "|" + RELATIVE_WEEK_MODIFIER + OPTIONAL_ITALIAN_COUNT + "settiman[ae])\\b");
     private static final Pattern MONTH_MODIFIER = Pattern.compile(
             "(?iu)\\h*(?:scorso|passato|prossimo|di|del|dello|dell['’]anno)\\b");
 

@@ -416,6 +416,31 @@ async def test_share_contains_day_prefix_collision(numerator_day, denominator_da
         assert not outcome.answer and not outcome.facts and outcome.result is None
 
 
+@pytest.mark.parametrize("op", ["<", "<=", ">", ">="])
+@pytest.mark.parametrize("canonical,short", [("2026-10-01", "2026-10-1"), ("2026-09-01", "2026-9-01")])
+@pytest.mark.parametrize("side", ["both", "numerator", "denominator"])
+async def test_share_refuses_unpadded_comparison(op, canonical, short, side):
+    operation = dict(SHARE_A)
+    for name in ("numerator", "denominator"):
+        scope = SHARE_A[name]
+        boundary = {**DAY_FILTER, "op": op, "value": short if side in ("both", name) else canonical}
+        operation[name] = {**scope, "filters": [*scope.get("filters", []), boundary]}
+    outcome, calls = await _ask(f"日期{op}{canonical}产品A产量占总产量多少", {
+        "intent": "compute", "publish": "exact", "operation": operation,
+    })
+    assert len(calls) == 1
+    assert outcome.kind == "refuse" and canonical in outcome.text, outcome.text
+    assert not outcome.answer and not outcome.facts and outcome.result is None
+
+
+async def test_share_padded_comparison_includes_first_day_only():
+    operation = {**SHARE_A, "filters": [{**DAY_FILTER, "op": "<=", "value": "2026-10-01"}]}
+    outcome, _ = await _ask("日期<=2026-10-01产品A产量占总产量多少", {
+        "intent": "compute", "publish": "exact", "operation": operation,
+    })
+    assert outcome.kind == "computed" and "100.00%" in outcome.text, outcome.text
+
+
 async def test_share_accepts_common_day_contains():
     operation = {**SHARE_A, "filters": [{**DAY_FILTER, "op": "contains"}]}
     outcome, _ = await _ask("10月2日产品A产量占总产量多少", {

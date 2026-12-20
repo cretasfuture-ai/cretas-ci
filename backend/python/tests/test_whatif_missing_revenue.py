@@ -141,6 +141,7 @@ async def test_cost_like_amount_column_is_never_revenue(client, header):
     "salesQty", "Sales Refund Amount", "退款收入", "合计", "库存金额",
     "Sales (pcs)", "Sales (kg)", "Sales Pieces", "Sales_KG", "Sales (公斤)",
     "Sales (件)", "Sales (吨)", "Sales（箱）", "Sales_斤",
+    "Sales (万件)", "Sales (tons)",
 ])
 async def test_non_revenue_metrics_do_not_produce_a_simulation(client, header):
     rows = [{header: 120, "总成本": 80}]
@@ -152,11 +153,20 @@ async def test_non_revenue_metrics_do_not_produce_a_simulation(client, header):
 async def test_real_amount_is_used_after_non_revenue_metrics(client, header):
     rows = [{"Sales Units": 120, "Sales (pcs)": 30, "Sales (kg)": 15,
              "Sales (件)": 45, "Sales (吨)": 10,
+             "Sales (万件)": 12, "Sales (tons)": 25,
              "退款金额": 20, header: 900, "总成本": 80}]
     body = (await client.post(PATH, json=_body(rows), headers=_headers())).json()
     assert body["success"] is True, body
     assert body["costStructure"]["revenueColumn"] == header
     assert body["scenarios"][0]["currentRevenue"] == 900
+
+
+@pytest.mark.parametrize("header", ["Sales (万件)", "Sales (tons)"])
+def test_quantity_only_sales_raise_missing_revenue(header):
+    import pandas as pd
+
+    with pytest.raises(MissingRevenueError):
+        WhatIfSimulator().simulate(pd.DataFrame([{header: 120, "总成本": 80}]), [ScenarioInput()])
 
 
 async def test_generic_amount_column_is_used_and_named(client):

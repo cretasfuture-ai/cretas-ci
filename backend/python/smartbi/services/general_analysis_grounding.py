@@ -730,9 +730,8 @@ def _count_group_level(line: str, labels: set[str], level: int | None) -> int | 
     title = title.strip("# *\t:：").casefold()
     if title in labels:
         return depth
-    # A label can introduce details (上海：明细) or follow a dimension (城市：上海).
-    parts = re.split(r"[:：]", title)
-    for part in (parts[0], parts[-1]):
+    # A label can sit between a dimension and a detail heading (城市：上海：明细).
+    for part in re.split(r"[:：]", title):
         label = part.strip(" *\t")
         if label in labels or _GROUP_LIST_NUMBER.sub("", label).strip(" *\t") in labels:
             return depth

@@ -177,7 +177,7 @@ async def test_real_amount_is_used_after_non_revenue_metrics(client, header):
     "Sales (liter)", "Sales (liters)", "Sales (L)", "Sales (litre)", "Sales (litres)",
     "Sales (毫升)", "Sales (dozens)", "Sales (dozen)", "Sales (打)",
     "Sales (orders)", "Sales (万双)", "Sales (双)", "Sales (bottles)", "Sales (bottle)", "Sales (bags)",
-    "Sales (lb)", "Sales (ml)", "Sales (g)", "Sales (lbs)",
+    "Sales (lb)", "Sales (ml)", "Sales (g)", "Sales (lbs)", "Sales (packs)",
 ])
 def test_quantity_only_sales_raise_missing_revenue(header):
     import pandas as pd
@@ -195,7 +195,7 @@ def test_quantity_only_sales_raise_missing_revenue(header):
     "Sales (liter)", "Sales (liters)", "Sales (L)", "Sales (litre)", "Sales (litres)",
     "Sales (毫升)", "Sales (dozens)", "Sales (dozen)", "Sales (打)",
     "Sales (orders)", "Sales (万双)", "Sales (双)", "Sales (bottles)", "Sales (bottle)", "Sales (bags)",
-    "Sales (lb)", "Sales (ml)", "Sales (g)", "Sales (lbs)",
+    "Sales (lb)", "Sales (ml)", "Sales (g)", "Sales (lbs)", "Sales (packs)",
 ])
 def test_quantity_sales_do_not_override_amount(header):
     import pandas as pd

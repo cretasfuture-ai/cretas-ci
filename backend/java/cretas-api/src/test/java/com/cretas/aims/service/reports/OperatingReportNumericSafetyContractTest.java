@@ -182,6 +182,27 @@ class OperatingReportNumericSafetyContractTest {
         checkClaim(complete, false, "原料不存在采购价缺漏", "inventory.p.value");
     }
 
+    @Test void noMissingPricesDiffersFromNoUnitPrice() {
+        var partial = report("2026-12-20", "2026-12-20", false, false);
+        var complete = report("2026-12-20", "2026-12-20", false, true);
+        String pack = "inventory.p.value";
+        for (String claim : List.of("包材没有缺价", "包材没有缺少单价", "包材没有单价缺失")) {
+            checkClaim(partial, false, claim, pack);
+            checkClaim(complete, true, claim, pack);
+        }
+        checkClaim(partial, true, "包材没有单价", pack);
+        checkClaim(complete, false, "包材没有单价", pack);
+        checkClaim(complete, false, "原料没有缺价", pack);
+    }
+
+    @Test void completedSalesRequireTheStatedPeriod() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        checkClaim(snapshot, false, "今日销售额共完成{{sales.previous}}", "sales.previous");
+        checkClaim(snapshot, true, "今日销售额共完成{{sales.taxed}}", "sales.taxed");
+        checkClaim(snapshot, false, "上期销售额，已完成了人民币{{sales.taxed}}", "sales.taxed");
+        checkClaim(snapshot, true, "上期销售额，已完成了人民币{{sales.previous}}", "sales.previous");
+    }
+
     @Test void completedRealizationRequiresTheStatedPeriod() {
         var snapshot = report("2026-12-20", "2026-12-20", false, true);
         checkClaim(snapshot, false, "上期销售额实现了{{sales.taxed}}", "sales.previous", "sales.taxed");

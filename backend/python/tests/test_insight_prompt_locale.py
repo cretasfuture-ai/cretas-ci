@@ -133,11 +133,23 @@ def test_english_insight_rejects_italian_action(action):
                       "insights": [], "cacheHit": False}
 
 
+@pytest.mark.parametrize("title", ["Vendite in crescita", "Vendite in crescita del 10%"])
+def test_english_insight_rejects_italian_trend(title):
+    insight = {"source": "llm", "text": "Revenue increased this quarter.", "title": title}
+    result = _generate_display_fields(insight, locale="en-US")
+    assert result == {"success": False, "error": generator.MESSAGES["en-US"]["unavailable"],
+                      "insights": [], "cacheHit": False}
+
+
 @pytest.mark.parametrize("fields", [
     {"title": "Sales in growth"},
     {"title": "Revenue in decline"},
     {"title": "Sales in crescita"},
     {"title": "**Vendite in crescita**"},
+    {"title": "**Vendite in crescita del 10%**"},
+    {"title": "Vendite in crescita del 10% this quarter"},
+    {"title": "Vendite in crescita del 10%%"},
+    {"title": "Vendite in crescita del 10%", "text": "Revenue increased this quarter."},
     {"title": "Vendite in crescita 销量"},
     {"title": "Vendite in crescita", "text": "Revenue increased this quarter."},
     {"text": "Vendite in crescita"},
@@ -166,6 +178,8 @@ def test_display_language_cache_version(monkeypatch, locale):
 
 @pytest.mark.parametrize("kwargs,body,title,action", [
     ({"locale": "en-US"}, "Revenue increased this quarter.", "Sales growth", "Check the inventory"),
+    ({"locale": "en-US"}, "Revenue increased this quarter.", "Sales in growth", "Check the inventory"),
+    ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Vendite in crescita del 10%", "Controllare le scorte"),
     ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Vendite", "Controllare le scorte"),
     ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Vendite in crescita", "Controllare le scorte"),
     ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Ricavi in calo", "Controllare le scorte"),

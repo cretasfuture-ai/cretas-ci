@@ -85,12 +85,21 @@ class OperatingReportNumericSafetyContractTest {
 
     @Test void cumulativeValuesMustMatchPeriodAndMeasure() {
         var snapshot = report("2026-12-20", "2026-12-20", false, true);
-        for (String prefix : List.of("今日销售额累计为", "本期销售额，累计为")) {
+        for (String prefix : List.of("今日销售额累计为", "本期销售额，累计为",
+                "今日销售额总共为", "本期销售额，总共为")) {
             checkClaim(snapshot, false, prefix + "{{sales.previous}}", "sales.previous");
             checkClaim(snapshot, true, prefix + "{{sales.taxed}}", "sales.taxed");
         }
         checkClaim(snapshot, false, "上期销售额累计为{{profit.previous}}", "sales.previous", "profit.previous");
         checkClaim(snapshot, true, "上期销售额累计为{{sales.previous}}", "sales.previous");
+    }
+
+    @Test void partialPriceGapsRequireTheMatchingCategory() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, false);
+        checkClaim(snapshot, false, "包材缺少部分单价", "inventory.r.value");
+        checkClaim(snapshot, true, "包材缺少部分单价", "inventory.p.value");
+        checkClaim(snapshot, false, "原料缺失部分价格", "inventory.p.value");
+        checkClaim(snapshot, true, "原料缺失部分价格", "inventory.r.value");
     }
 
     @Test void unregisteredPricesRequireTheMatchingCategory() {

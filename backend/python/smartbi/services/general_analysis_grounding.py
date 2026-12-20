@@ -722,12 +722,15 @@ def _count_group_level(line: str, labels: set[str], level: int | None) -> int | 
     if level is not None and depth > level:
         return level
     title = title.strip("# *\t:：").casefold()
-    label = re.split(r"[:：]", title)[-1].strip(" *\t")
-    if title in labels or label in labels:
+    if title in labels:
         return depth
-    # Ignore a leading list number, but keep decimal labels intact.
-    unnumbered = _GROUP_LIST_NUMBER.sub("", label)
-    return depth if unnumbered.strip(" *\t") in labels else None
+    # A label can introduce details (上海：明细) or follow a dimension (城市：上海).
+    parts = re.split(r"[:：]", title)
+    for part in (parts[0], parts[-1]):
+        label = part.strip(" *\t")
+        if label in labels or _GROUP_LIST_NUMBER.sub("", label).strip(" *\t") in labels:
+            return depth
+    return None
 
 
 def _correct_explicit_count_total(sentence: str, result: ExecResult | None, query: str) -> tuple[str, str | None]:

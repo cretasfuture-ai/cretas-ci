@@ -416,10 +416,15 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
     // MaterialBatchDTO annotations are lost when the tool result becomes a page of Maps.
     // Scope the exception to direct numeric fields on fresh rows in this response only.
     private static final class MaskWalk {
-        final IdentityHashMap<Object, Boolean> visited = new IdentityHashMap<>();
+        final IdentityHashMap<Object, Boolean> visited;
         final Set<Object> batchRows = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 
+        MaskWalk(IdentityHashMap<Object, Boolean> visited) {
+            this.visited = visited;
+        }
+
         MaskWalk(Object body, String factoryId, boolean visible) {
+            this(new IdentityHashMap<>());
             if (!(body instanceof ApiResponse<?> api)
                     || !(api.getData() instanceof com.cretas.aims.dto.ai.IntentExecuteResponse reply)
                     || reply.isToolReadPriceVerified()
@@ -690,7 +695,7 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
             FIELD_VISIBILITY.set(decision.visible());
         }
         try {
-            stripPriceFields(copy, new MaskWalk(null, null, false), new ArrayDeque<>(),
+            stripPriceFields(copy, new IdentityHashMap<>(), new ArrayDeque<>(),
                     decision != null && decision.canViewPrices(), decision != null && decision.canViewFinance());
         } finally {
             FIELD_VISIBILITY.remove();
@@ -944,6 +949,14 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
      * descents so the Map-walking branch can apply path-aware key-pattern
      * stripping for SmartBI analysis payloads (PR #470 root-cause fix).
      */
+    private void stripPriceFields(Object obj,
+                                   IdentityHashMap<Object, Boolean> visited,
+                                   Deque<String> pathStack,
+                                   boolean canViewPrices,
+                                   boolean canViewFinance) {
+        stripPriceFields(obj, new MaskWalk(visited), pathStack, canViewPrices, canViewFinance);
+    }
+
     private void stripPriceFields(Object obj,
                                    MaskWalk state,
                                    Deque<String> pathStack,

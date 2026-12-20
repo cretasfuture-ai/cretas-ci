@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { CS_TOKENS } from '@/styles/csTokens';
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, watch, reactive } from 'vue';
+import { useI18n } from 'vue-i18n';
+import type { FormInstance, FormRules } from 'element-plus';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
@@ -12,6 +14,8 @@ import {
   upsertAssignment,
   bulkAssign,
   deleteAssignment,
+  getShiftTemplateAccess,
+  createShiftTemplate,
   type AttendanceShift,
   type EmployeeShiftAssignment,
 } from '@/api/hrShiftAssignment';
@@ -27,8 +31,11 @@ import {
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
+const { t } = useI18n();
 const factoryId = computed(() => authStore.factoryId);
 const canWrite = computed(() => permissionStore.canWrite('hr'));
+const templateCanWrite = ref(false);
+const templateAccessLoading = ref(false);
 
 // ===================== State =====================
 
@@ -73,6 +80,30 @@ const bulkSubmitting = ref(false);
 
 // 选中员工 (el-table multi-select for bulk apply)
 const selectedRows = ref<EmployeeRow[]>([]);
+
+// 班次模板创建 dialog — 写权限以服务端 template-access 为唯一依据
+const templateDialogVisible = ref(false);
+const templateSubmitting = ref(false);
+const templateFormRef = ref<FormInstance>();
+const templateForm = reactive({
+  shiftCode: '',
+  shiftName: '',
+  startTime: '',
+  endTime: '',
+});
+const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+const templateRules: FormRules = {
+  shiftCode: [{ required: true, message: t('hr.shiftTemplate.codeRequired'), trigger: 'blur' }],
+  shiftName: [{ required: true, message: t('hr.shiftTemplate.nameRequired'), trigger: 'blur' }],
+  startTime: [
+    { required: true, message: t('hr.shiftTemplate.startRequired'), trigger: 'blur' },
+    { pattern: timePattern, message: t('hr.shiftTemplate.timeFormat'), trigger: 'blur' },
+  ],
+  endTime: [
+    { required: true, message: t('hr.shiftTemplate.endRequired'), trigger: 'blur' },
+    { pattern: timePattern, message: t('hr.shiftTemplate.timeFormat'), trigger: 'blur' },
+  ],
+};
 
 // ===================== Computed =====================
 
@@ -166,7 +197,7 @@ function weekdayLabel(date: string): string {
 // ===================== Loading =====================
 
 onMounted(async () => {
-  await Promise.all([loadShifts(), loadEmployees()]);
+  await Promise.all([loadShifts(), loadEmployees(), loadTemplateAccess()]);
   await loadAssignments();
 });
 
@@ -186,6 +217,70 @@ async function loadShifts() {
     }
   } catch (e) {
     console.error('加载班次失败:', e);
+  }
+}
+
+async function loadTemplateAccess() {
+  if (!factoryId.value) {
+    templateCanWrite.value = false;
+    return;
+  }
+  templateAccessLoading.value = true;
+  try {
+    const res = await getShiftTemplateAccess(factoryId.value);
+    templateCanWrite.value = res.success === true && res.data?.canWrite === true;
+  } catch (error) {
+    templateCanWrite.value = false;
+    console.error('加载班次模板权限失败:', error);
+  } finally {
+    templateAccessLoading.value = false;
+  }
+}
+
+function resetTemplateForm() {
+  templateForm.shiftCode = '';
+  templateForm.shiftName = '';
+  templateForm.startTime = '';
+  templateForm.endTime = '';
+  templateFormRef.value?.clearValidate();
+}
+
+function openTemplateDialog() {
+  if (!templateCanWrite.value) {
+    ElMessage.warning(t('hr.shiftTemplate.permissionDenied'));
+    return;
+  }
+  resetTemplateForm();
+  templateDialogVisible.value = true;
+}
+
+async function submitTemplate() {
+  if (!templateCanWrite.value || !factoryId.value) {
+    ElMessage.warning(t('hr.shiftTemplate.permissionDenied'));
+    return;
+  }
+const valid = await templateFormRef.value?.validate().catch(() => false);
+  if (!valid) return;
+  templateSubmitting.value = true;
+  try {
+    const res = await createShiftTemplate(factoryId.value, {
+      shiftCode: templateForm.shiftCode.trim(),
+      shiftName: templateForm.shiftName.trim(),
+      startTime: templateForm.startTime,
+      endTime: templateForm.endTime,
+    });
+    if (res.success && res.data) {
+      await loadShifts();
+      templateDialogVisible.value = false;
+      ElMessage.success(t('hr.shiftTemplate.created'));
+    } else if (!res.success) {
+      ElMessage.error(res.message || t('hr.shiftTemplate.createFailed'));
+    }
+  } catch (error) {
+    // request interceptor surfaces the server message (including 403/409) as a sticky error.
+    console.error('创建班次模板失败:', error);
+  } finally {
+    templateSubmitting.value = false;
   }
 }
 
@@ -410,6 +505,14 @@ function onSelectionChange(rows: EmployeeRow[]) {
           >
             批量分配 ({{ selectedRows.length }})
           </el-button>
+          <el-button
+            v-if="templateCanWrite"
+            type="success"
+            :loading="templateAccessLoading"
+            @click="openTemplateDialog"
+          >
+            {{ t('hr.shiftTemplate.createButton') }}
+          </el-button>
           <el-button :icon="Refresh" @click="loadAssignments">刷新</el-button>
         </div>
       </div>
@@ -579,6 +682,62 @@ function onSelectionChange(rows: EmployeeRow[]) {
         </div>
       </div>
     </el-card>
+
+    <el-dialog
+      v-model="templateDialogVisible"
+      :title="t('hr.shiftTemplate.dialogTitle')"
+      width="520px"
+      @closed="resetTemplateForm"
+    >
+      <el-form
+        ref="templateFormRef"
+        :model="templateForm"
+        :rules="templateRules"
+        label-width="110px"
+        @submit.prevent="submitTemplate"
+      >
+        <el-form-item :label="t('hr.shiftTemplate.codeLabel')" prop="shiftCode">
+          <el-input
+            v-model="templateForm.shiftCode"
+            :placeholder="t('hr.shiftTemplate.codePlaceholder')"
+            maxlength="32"
+            show-word-limit
+          />
+        </el-form-item>
+        <el-form-item :label="t('hr.shiftTemplate.nameLabel')" prop="shiftName">
+          <el-input
+            v-model="templateForm.shiftName"
+            :placeholder="t('hr.shiftTemplate.namePlaceholder')"
+            maxlength="64"
+            show-word-limit
+          />
+        </el-form-item>
+        <el-form-item :label="t('hr.shiftTemplate.startLabel')" prop="startTime">
+          <el-time-picker
+            v-model="templateForm.startTime"
+            format="HH:mm"
+            value-format="HH:mm"
+            :placeholder="t('hr.shiftTemplate.timePlaceholder')"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item :label="t('hr.shiftTemplate.endLabel')" prop="endTime">
+          <el-time-picker
+            v-model="templateForm.endTime"
+            format="HH:mm"
+            value-format="HH:mm"
+            :placeholder="t('hr.shiftTemplate.timePlaceholder')"
+            style="width: 100%"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="templateDialogVisible = false">{{ t('hr.shiftTemplate.cancel') }}</el-button>
+        <el-button type="primary" :loading="templateSubmitting" @click="submitTemplate">
+          {{ t('hr.shiftTemplate.save') }}
+        </el-button>
+      </template>
+    </el-dialog>
 
     <!-- ===== Bulk assign dialog ===== -->
     <el-dialog v-model="bulkDialogVisible" title="批量分配排班" width="540px">

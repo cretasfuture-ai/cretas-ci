@@ -41,10 +41,29 @@ export interface BulkAssignResult {
   rows: EmployeeShiftAssignment[];
 }
 
+export interface ShiftTemplateAccess {
+  canWrite: boolean;
+}
+
+export interface ShiftTemplatePayload {
+  shiftCode: string;
+  shiftName: string;
+  startTime: string;
+  endTime: string;
+}
+
 export function listShifts(factoryId: string, activeOnly = true) {
   return get<AttendanceShift[]>(`/${factoryId}/hr/attendance-shifts`, {
     params: { activeOnly },
   });
+}
+
+export function getShiftTemplateAccess(factoryId: string) {
+  return get<ShiftTemplateAccess>(`/${factoryId}/hr/attendance-shifts/template-access`);
+}
+
+export function createShiftTemplate(factoryId: string, body: ShiftTemplatePayload) {
+  return post<AttendanceShift>(`/${factoryId}/hr/attendance-shifts`, body);
 }
 
 export function listAssignments(

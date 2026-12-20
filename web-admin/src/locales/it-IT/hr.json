@@ -1,0 +1,21 @@
+{
+  "hr.shiftTemplate.createButton": "Nuovo modello di turno",
+  "hr.shiftTemplate.dialogTitle": "Nuovo modello di turno",
+  "hr.shiftTemplate.codeLabel": "Codice turno",
+  "hr.shiftTemplate.codePlaceholder": "Ad esempio: DAY",
+  "hr.shiftTemplate.nameLabel": "Nome turno",
+  "hr.shiftTemplate.namePlaceholder": "Ad esempio: Turno diurno",
+  "hr.shiftTemplate.startLabel": "Ora di inizio",
+  "hr.shiftTemplate.endLabel": "Ora di fine",
+  "hr.shiftTemplate.timePlaceholder": "Seleziona l'ora (HH:mm)",
+  "hr.shiftTemplate.codeRequired": "Inserisci il codice del turno",
+  "hr.shiftTemplate.nameRequired": "Inserisci il nome del turno",
+  "hr.shiftTemplate.startRequired": "Seleziona l'ora di inizio",
+  "hr.shiftTemplate.endRequired": "Seleziona l'ora di fine",
+  "hr.shiftTemplate.timeFormat": "L'ora deve usare il formato HH:mm",
+  "hr.shiftTemplate.permissionDenied": "Non puoi creare modelli di turno. Contatta un amministratore.",
+  "hr.shiftTemplate.created": "Modello di turno creato e calendario aggiornato",
+  "hr.shiftTemplate.createFailed": "Impossibile creare il modello di turno. Aggiorna e riprova.",
+  "hr.shiftTemplate.cancel": "Annulla",
+  "hr.shiftTemplate.save": "Salva"
+}

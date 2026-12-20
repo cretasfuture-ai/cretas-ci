@@ -236,6 +236,79 @@ async def test_group_share_date_comparison_prefix(symbol, op, accepted):
         assert not outcome.answer and not outcome.facts and outcome.result is None
 
 
+@pytest.mark.parametrize("col,role", [
+    ("日期编码", {"is_dimension": True}),
+    ("SKU日期", {"is_dimension": True}),
+    ("产品", {"is_dimension": True}),
+    ("日期", {"is_measure": True}),
+])
+def test_excluded_day_preserves_non_date_values(col, role):
+    from smartbi.services.row_level_qa import _apply_filter
+
+    frame = pd.DataFrame({col: ["2026-10-02", "2026-10-02 09:00:00", None]})
+    f = {**DAY_FILTER, "col": col, "op": "!="}
+    mask = _apply_filter(frame, f, role=role, excluded_days={(col, f["value"])})
+    assert mask.tolist() == [False, True, True]
+
+
+@pytest.mark.parametrize("other,boundary,expected", [
+    ("2026-10-02 15:00:00", "2026-10-02", [False, False, True]),
+    ("2026-10-02 15:00:00", "2026-10-02 09:00:00", [False, True, True]),
+    ("2026-02-30", "2026-10-02", [True, True, True]),
+    ("非日期", "2026-10-02", [True, True, True]),
+])
+def test_dimension_day_requires_valid_bound_iso(other, boundary, expected):
+    from smartbi.services.row_level_qa import _apply_filter
+
+    frame = pd.DataFrame({"日期": ["2026-10-02 09:00:00", other, None]})
+    f = {**DAY_FILTER, "op": "!=", "value": boundary}
+    days = {("日期", "2026-10-02")}
+    assert _apply_filter(frame, f, role=META[0], excluded_days=days).tolist() == expected
+    if boundary == "2026-10-02":
+        assert _apply_filter(frame, f, role=META[0]).tolist() == [True, True, True]
+
+
+@pytest.mark.parametrize("group", [False, True])
+@pytest.mark.parametrize("time_role", [False, True])
+async def test_share_excludes_all_timestamps_on_bound_day(monkeypatch, group, time_role):
+    from smartbi.services import row_level_qa as qa
+
+    frame = FRAME.assign(日期=["2026-10-01 08:00:00", "2026-10-02 09:00:00", "2026-10-02 15:00:00"])
+    meta = [{**META[0], "is_time": True}, *META[1:]] if time_role else META
+    excluded = {**DAY_FILTER, "op": "!="}
+    masks = []
+    apply_filter = qa._apply_filter
+
+    def capture(df, f, *args, **kwargs):
+        mask = apply_filter(df, f, *args, **kwargs)
+        if f["col"] == "日期":
+            masks.append(mask.tolist())
+        return mask
+
+    monkeypatch.setattr(qa, "_apply_filter", capture)
+    if group:
+        plan = {**GROUP_SHARE, "filters": [excluded]}
+        question = "日期!=2026-10-02 的各产品产量占比"
+    else:
+        operation = dict(SHARE_A)
+        for name in ("numerator", "denominator"):
+            scope = SHARE_A[name]
+            operation[name] = {**scope, "filters": [*scope.get("filters", []), excluded]}
+        plan = {"intent": "compute", "publish": "exact", "operation": operation}
+        question = "日期!=2026-10-02 的产品A产量占总产量多少"
+    outcome = await answer_row_level(question, frame, list(frame.columns), _planner(plan, []), meta,
+                                     bind_answer=True)
+    assert outcome.kind == "computed", outcome.text
+    assert masks == [[True, False, False]] * (1 if group else 2), outcome.text
+    facts = ([f for items in outcome.result.supplemental_facts.values() for f in items]
+             if group else outcome.result.facts)
+    assert [(float(f.numerator.value), float(f.denominator.value)) for f in facts] == [(10.5, 10.5)]
+    if group:
+        assert "命中 1 / 3 行" in outcome.text
+    else:
+        assert "100.00%" in outcome.text
+
+
 @pytest.mark.parametrize("side", ["both", "numerator", "denominator", "group"])
 @pytest.mark.parametrize("literal", ["2026-10-2", "2026-10-02"])
 async def test_share_excluded_day_requires_padded_iso(side, literal):

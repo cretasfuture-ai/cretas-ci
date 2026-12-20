@@ -39,7 +39,7 @@ _NON_REVENUE_WORDS = (
     'cost', 'cogs', 'purchase', 'expense', 'wage', 'rent',
     'refund', 'refunds', 'return', 'returns', 'inventory', 'stock',
     'unit', 'units', 'quantity', 'qty', 'count', 'volume',
-    'pc', 'pcs', 'piece', 'pieces', '件数',
+    'pc', 'pcs', 'piece', 'pieces', 'box', 'boxes', '件数',
     'kg', 'kgs', 'kilogram', 'kilograms', '公斤', '千克', 'ton', 'tons',
 )
 

@@ -170,7 +170,7 @@ async def test_real_amount_is_used_after_non_revenue_metrics(client, header):
 
 @pytest.mark.parametrize("header", [
     "Sales (万件)", "Sales (tons)", "Sales (千件)", "Sales (ton)",
-    "Sales (万箱)", "Sales (千箱)", "Sales (box)", "Sales (boxes)",
+    "Sales (万台)", "Sales (万箱)", "Sales (千箱)", "Sales (box)", "Sales (boxes)",
     "Sales (liter)", "Sales (liters)", "Sales (L)", "Sales (litre)", "Sales (litres)",
     "Sales (lb)", "Sales (ml)", "Sales (g)", "Sales (lbs)",
 ])
@@ -183,7 +183,7 @@ def test_quantity_only_sales_raise_missing_revenue(header):
 
 @pytest.mark.parametrize("header", [
     "Sales (万件)", "Sales (tons)", "Sales (千件)", "Sales (ton)",
-    "Sales (万箱)", "Sales (千箱)", "Sales (box)", "Sales (boxes)",
+    "Sales (万台)", "Sales (万箱)", "Sales (千箱)", "Sales (box)", "Sales (boxes)",
     "Sales (liter)", "Sales (liters)", "Sales (L)", "Sales (litre)", "Sales (litres)",
     "Sales (lb)", "Sales (ml)", "Sales (g)", "Sales (lbs)",
 ])

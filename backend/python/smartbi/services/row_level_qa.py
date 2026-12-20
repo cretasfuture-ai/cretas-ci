@@ -3313,8 +3313,9 @@ def _dropped_share_day(question, plan, frame, field_meta):
             if op not in ("==", "!=", ">", ">=", "<", "<=", "contains") or not isinstance(value, str):
                 continue
             match = _CALENDAR.fullmatch(value)
-            # String ordering agrees with calendar order only for zero-padded ISO dates.
-            if op in ("<", "<=", ">", ">=") and not (
+            # A time role alone cannot guarantee that the stored strings sort chronologically.
+            ordered = op in ("<", "<=", ">", ">=")
+            if ordered and not (
                     match and match["iso_day"] and value.isascii() and len(value) == 10):
                 continue
             # Literal substrings lose the calendar parser's digit boundaries:
@@ -3329,7 +3330,8 @@ def _dropped_share_day(question, plan, frame, field_meta):
                 if match.start("en_day") == len(value) - 1 and int(value[-1]) in (1, 2, 3):
                     continue
             if match and _calendar_parts(match)[2] is not None and (
-                    _has_date_role(frame[col], roles.get(col)) or _valid_date_prefix(frame[col], value)):
+                    (not ordered and _has_date_role(frame[col], roles.get(col)))
+                    or _valid_date_prefix(frame[col], value)):
                 yield col, _calendar_parts(match), op
 
     for scope in scopes:

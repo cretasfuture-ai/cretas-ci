@@ -203,6 +203,22 @@ async def test_share_compact_iso_range(bounds, missing):
         assert outcome.kind == "computed" and "19.80" in outcome.text
 
 
+@pytest.mark.parametrize("first_day,op", [
+    ("2026-10-1", ">="), ("2026-9-30", ">"), ("2026-10-1", "<"), ("2026-9-30", "<="),
+])
+async def test_share_refuses_unsafe_calendar_order(first_day, op):
+    frame = FRAME.copy()
+    frame.loc[0, "日期"] = first_day
+    meta = [{**META[0], "is_time": True}, *META[1:]]
+    plan = {"intent": "compute", "publish": "exact",
+            "operation": {**SHARE_A, "filters": [{**DAY_FILTER, "op": op}]}}
+    outcome = await answer_row_level(f"日期{op}2026-10-02 的产品A产量占总产量多少", frame,
+                                     list(frame.columns), _planner(plan, []), meta, bind_answer=True)
+    assert outcome.kind == "refuse", outcome.text
+    assert "2026-10-02" in outcome.text and "43.36" not in outcome.text
+    assert not outcome.answer and not outcome.facts and outcome.result is None
+
+
 @pytest.mark.parametrize("symbol,op,accepted", [
     ("≥", ">=", True), ("≥", "==", False), ("≥", ">", False),
     (" >= ", ">=", True), ("≤", "<=", True), ("<=", "<", False),

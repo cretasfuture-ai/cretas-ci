@@ -6,6 +6,8 @@ import com.cretas.aims.config.TimeNormalizationRules;
 import com.cretas.aims.service.impl.QueryPreprocessorServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -81,6 +83,20 @@ class ItalianProductionPeriodContractTest {
             assertFalse(preprocessor.preprocessRulesOnly(input, NOW).hasTimeRange(), input);
             assertFalse(TimeRangeFilter.mentionsTime(input), input);
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Produzione in ottobre rispetto a un mese prima",
+            "Rispetto a DUE MESI PRIMA, produzione in ottobre?",
+            "Produzione in ottobre rispetto a un trimestre prima",
+            "Rispetto a due settimane prima, produzione in ottobre?",
+            "Produzione in ottobre rispetto a un giorno prima"
+    })
+    void relativeComparisonWithPrimaPreventsSingleOctoberFallback(String input) {
+        assertNull(TimeRangeFilter.explicitCalendarRange(input, NOW.toLocalDate()), input);
+        assertFalse(preprocessor.preprocessRulesOnly(input, NOW).hasTimeRange(), input);
+        assertFalse(TimeRangeFilter.mentionsTime(input), input);
     }
 
     @Test

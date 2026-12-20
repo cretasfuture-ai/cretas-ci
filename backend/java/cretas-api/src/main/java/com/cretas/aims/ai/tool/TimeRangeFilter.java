@@ -111,17 +111,17 @@ public final class TimeRangeFilter {
             "(?iu)\\b(in\\h+)?(" + String.join("|", ITALIAN_MONTHS.keySet()) + ")\\b");
     // 年份限定和相对日期可以出现在月名之前或之后，与月名相隔多个词。
     private static final Pattern ITALIAN_RELATIVE_DAY = Pattern.compile(
-            "(?iu)\\b(?:oggi|ieri|domani|altroieri|avantieri|dopodomani|giorn[oi]\\s+fa)\\b");
+            "(?iu)\\b(?:oggi|ieri|domani|altroieri|avantieri|dopodomani|giorn[oi]\\s+(?:fa|prima))\\b");
     private static final Pattern ITALIAN_YEAR = Pattern.compile("(?iu)\\bann[oi]\\b");
     private static final String MONTH_OR_QUARTER_MODIFIER =
             "(?:scors[oi]|passat[oi]|prossim[oi]|quest[oi]|ultim[oi]|precedent[ei]|corrent[ei]|successiv[oi])";
     private static final Pattern ITALIAN_RELATIVE_MONTH_OR_QUARTER = Pattern.compile(
-            "(?iu)\\b(?:(?:mes|trimestr)[ei]\\s+(?:" + MONTH_OR_QUARTER_MODIFIER + "|fa)"
+            "(?iu)\\b(?:(?:mes|trimestr)[ei]\\s+(?:" + MONTH_OR_QUARTER_MODIFIER + "|fa|prima)"
                     + "|" + MONTH_OR_QUARTER_MODIFIER + "\\s+(?:mes|trimestr)[ei])\\b");
     private static final String RELATIVE_WEEK_MODIFIER =
             "(?:scors[ae]|passat[ae]|prossim[ae]|quest[ae]|ultim[ae]|precedent[ei]|corrent[ei]|successiv[ae])";
     private static final Pattern ITALIAN_RELATIVE_WEEK = Pattern.compile(
-            "(?iu)\\b(?:settiman[ae]\\s+(?:" + RELATIVE_WEEK_MODIFIER + "|fa)"
+            "(?iu)\\b(?:settiman[ae]\\s+(?:" + RELATIVE_WEEK_MODIFIER + "|fa|prima)"
                     + "|" + RELATIVE_WEEK_MODIFIER + "\\s+settiman[ae])\\b");
     private static final Pattern MONTH_MODIFIER = Pattern.compile(
             "(?iu)\\h*(?:scorso|passato|prossimo|di|del|dello|dell['’]anno)\\b");

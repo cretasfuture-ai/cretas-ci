@@ -692,15 +692,17 @@ class _GroupClaimAudit:
 
 
 def _is_complete_count_breakdown(suffix: str, result: ExecResult, column: str, unit: str) -> bool:
-    """A bare list must account for every group, including any hidden by a limit."""
+    """Verify a distribution summary or list against the complete grouping."""
     if (not suffix.startswith(("，", ",")) or result.mode != "grouped" or len(result.group_by) != 1
             or not result.rows or result.group_count != len(result.rows)):
         return False
-    details = [part.strip() for part in re.split(r"[、，,]", suffix[1:])]
-    if len(details) != len(result.rows):
-        return False
     index = result.columns.index(column)
     if sum(row[index] for row in result.rows) != result.totals[column]:
+        return False
+    if re.fullmatch(rf"\s*分布在\s*{result.group_count}\s*个\s*{re.escape(result.group_by[0])}", suffix[1:]):
+        return True
+    details = [part.strip() for part in re.split(r"[、，,]", suffix[1:])]
+    if len(details) != len(result.rows):
         return False
     expected = {f"{str(row[0]).strip()}{_fmt(row[index])}{unit}" for row in result.rows}
     return len(expected) == len(details) and expected == set(details)

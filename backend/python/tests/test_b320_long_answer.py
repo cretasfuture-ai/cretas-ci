@@ -107,7 +107,9 @@ def test_grouped_total_before_semicolon_keeps_following_detail(separator):
 
 
 @pytest.mark.parametrize("separator", ["，", ","])
-@pytest.mark.parametrize("detail", ["其中上海2趟", "上海2趟、北京6趟", "北京6趟，上海2趟"])
+@pytest.mark.parametrize("detail", [
+    "其中上海2趟", "上海2趟、北京6趟", "北京6趟，上海2趟", "分布在2个城市", "分布在 2 个城市",
+])
 def test_grouped_total_before_comma_keeps_breakdown(separator, detail):
     frame = pd.DataFrame({"城市": ["上海"] * 2 + ["北京"] * 6})
     plan = validate_plan({"group_by": ["城市"], "metrics": [{"name": "趟", "func": "count"}]}, frame)
@@ -122,6 +124,10 @@ def test_grouped_total_before_comma_keeps_breakdown(separator, detail):
 
 @pytest.mark.parametrize("body", [
     "共有2趟，未登记2趟。",
+    "共有2趟，分布在2个城市。",
+    "共有2趟，分布在1个状态。",
+    "共有2趟，分布在2个状态且未登记。",
+    "共有未登记的2趟，分布在2个状态。",
     "共有2趟，未登记1趟、已登记2趟。",
     "共有2趟，未登记2趟、未登记2趟。",
     "共有2趟，未登记2趟、已登记1件。",

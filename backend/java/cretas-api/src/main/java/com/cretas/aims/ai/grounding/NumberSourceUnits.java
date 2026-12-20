@@ -146,12 +146,12 @@ final class NumberSourceUnits {
             }
         }
         if (hasUnit(fieldUnit)) {
-            Kind explicit = unitKind(fieldUnit);
+            Kind explicit = quantityField(key) ? quantityKind(fieldUnit) : unitKind(fieldUnit);
             return named == Kind.UNKNOWN || named == Kind.OTHER || named == explicit ? explicit : Kind.UNKNOWN;
         }
-        if (key.endsWith("quantity") || key.endsWith("qty")) {
+        if (quantityField(key)) {
             Object quantityUnit = row.get("quantityUnit");
-            return unitKind(hasUnit(quantityUnit) ? quantityUnit : row.get("unit"));
+            return quantityKind(hasUnit(quantityUnit) ? quantityUnit : row.get("unit"));
         }
         Object rowUnit = row.get("unit");
         if (amount && hasUnit(rowUnit) && !(key.equals("totalamount") && row.containsKey("quantity"))) {
@@ -163,6 +163,15 @@ final class NumberSourceUnits {
             return unitKind(rowUnit);
         }
         return named;
+    }
+
+    private static boolean quantityField(String key) {
+        return key.endsWith("quantity") || key.endsWith("qty");
+    }
+
+    private static Kind quantityKind(Object unit) {
+        // Bare 块 is ambiguous in prose. In a structured quantity it counts pieces.
+        return unit instanceof String s && s.strip().equals("块") ? Kind.COUNT : unitKind(unit);
     }
 
     private static boolean hasUnit(Object unit) {

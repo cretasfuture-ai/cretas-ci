@@ -201,6 +201,9 @@ def test_subset_count_cannot_replace_grouped_source_total(body):
     ("+ 上海\n  共有2趟。", None),
     ("* 上海\n  共有2趟。", None),
     ("- _上海_\n  共有2趟。", None),
+    ("- *上海*\n  共有2趟。", None),
+    ("1. *上海*\n   - *总览*\n   共有2趟。\n2. *总览*\n   共有5趟。",
+     "1. *上海*\n   - *总览*\n   共有2趟。\n2. *总览*\n   共有8趟。"),
     ("1. _上海_\n   - _总览_\n   共有2趟。\n2. _总览_\n   共有5趟。",
      "1. _上海_\n   - _总览_\n   共有2趟。\n2. _总览_\n   共有8趟。"),
     ("- 上海\n  - 总览\n  共有2趟。\n- 总览\n  共有5趟。",
@@ -312,6 +315,17 @@ def test_bold_count_preserves_scope_unless_it_is_a_known_heading():
     assert _count_group_level("**共有2趟**", {"上海"}, 9) == 9
     assert _count_group_level("**共有2趟**", {"上海", "共有2趟"}, 9) == 7
     assert _count_group_level("**共有2趟明细**", {"上海"}, 9) is None
+
+
+def test_single_star_group_requires_list_and_exact_label():
+    assert _count_group_level("- *上海*", {"上海"}, None) == 7
+    assert _count_group_level("  1. *上海*", {"上海"}, None) == 9
+    assert _count_group_level("- *上海*", {"*上海*"}, None) == 7
+    assert _count_group_level("- *总览*", {"上海"}, 7) is None
+    for line in ("*上海*", "- *未知*", "- *上海*的统计", "- *上海", "- 上海*",
+                 "- **上海*", "- *上海**", "- * 上海*", "- *上海 *"):
+        assert _count_group_level(line, {"上海"}, None) is None
+        assert _count_group_level(line, {"上海"}, 9) == 9
 
 
 def test_underscore_group_requires_paired_markers_and_exact_label():

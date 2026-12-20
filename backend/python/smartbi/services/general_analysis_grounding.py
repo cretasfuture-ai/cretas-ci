@@ -729,6 +729,9 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
     title, bulleted = re.subn(r"^[-+*][ \t]+", "", line.strip())
     depth = len(title) - len(title.lstrip("#"))
     if not depth:
+        # Below the six Markdown heading levels, compare indentation in columns.
+        indent = line[:len(line) - len(line.lstrip(" \t"))]
+        depth = 7 + len(indent.expandtabs(4))
         content, numbered = _GROUP_LIST_NUMBER.subn("", title)
         if not (_BOLD_HEADING.fullmatch(content) or _GROUP_UNDERSCORE_BOLD.fullmatch(content.strip())
                 or title.endswith((":", "："))):
@@ -736,6 +739,12 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
             summaries = {"总览", "概览", "汇总", "总计"}
             # Standalone italics in prose are not headings. Lists may style a bare label.
             listed = bulleted or numbered
+            if listed and (italic := re.fullmatch(r"\*([^\s*](?:[^*]*[^\s*])?)\*", heading)):
+                # Match literal labels before interpreting the stars as emphasis.
+                if heading in labels or italic[1] in labels:
+                    return min(level, depth) if level is not None else depth
+                if italic[1] in summaries:
+                    return level if level is not None and depth > level else None
             label = _group_label_text(heading, labels) if listed else heading
             summary = _group_label_text(heading, summaries) if listed else heading
             # A known label may introduce details without a dimension prefix.
@@ -760,9 +769,6 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
                     if _group_label_text(value, labels) not in labels:
                         return level
                 title = value
-        # Below the six Markdown heading levels, compare indentation in columns.
-        indent = line[:len(line) - len(line.lstrip(" \t"))]
-        depth = 7 + len(indent.expandtabs(4))
     if level is not None and depth > level:
         return level
     title = title.strip("# *\t:：").casefold()

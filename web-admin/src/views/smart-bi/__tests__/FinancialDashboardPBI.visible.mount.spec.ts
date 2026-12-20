@@ -23,7 +23,10 @@ vi.mock('@/api/smartbi/financial-dashboard', async original => ({
   exportPPT: h.exportPPT,
   exportExcel: h.exportExcel,
 }));
-vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006', factoryType: 'FACTORY' }) }));
+vi.mock('@/store/modules/auth', async () => {
+  const { reactive } = await import('vue');
+  return { useAuthStore: () => reactive({ factoryId: 'F006', factoryType: 'FACTORY' }) };
+});
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canViewPrice: h.canViewPrice, canWrite: () => false }) }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: { upload_id: '7' } }), useRouter: () => ({}) }));
 vi.mock('@/utils/echarts', () => ({
@@ -157,7 +160,7 @@ describe('FinancialDashboardPBI', () => {
     try {
       await command('导出报告', 'pdf');
       await vi.advanceTimersByTimeAsync(1500);
-      expect(h.exportPDF).toHaveBeenCalledWith(expect.objectContaining({ upload_id: 706 }));
+      expect(h.exportPDF).toHaveBeenCalledWith(expect.objectContaining({ upload_id: 706 }), { isCurrent: expect.any(Function) });
       const graphics = h.render.mock.lastCall![0].graphic;
       expect(graphics.map((item: { style: { text?: string } }) => item.style.text).filter(Boolean))
         .toEqual(['only-706']);
@@ -178,7 +181,7 @@ describe('FinancialDashboardPBI', () => {
       await vi.advanceTimersByTimeAsync(1200);
       expect(h.exportPDF).toHaveBeenNthCalledWith(2, expect.objectContaining({
         upload_id: 706, headline: uploadHeadline, chart_images: { revenue: 'image-706' },
-      }));
+      }), { isCurrent: expect.any(Function) });
     } finally {
       vi.useRealTimers();
     }
@@ -448,5 +451,107 @@ describe('FinancialDashboardPBI', () => {
     expect(view.findAll('[data-chart-type]').map(card => card.attributes('data-chart-type'))).toEqual(['upload_quantities']);
     expect(view.get('[data-chart-type="upload_quantities"]').text()).not.toContain('AI分析');
     checkTable('[data-chart-type="upload_quantities"]');
+  });
+  it('isolates factory exports and late responses on the same mounted dashboard', async ({ onTestFinished }) => {
+    const api = await vi.importActual<typeof import('@/api/smartbi/financial-dashboard')>('@/api/smartbi/financial-dashboard');
+    const common = await import('@/api/smartbi/common');
+    const headers = vi.spyOn(common, 'getPythonAuthHeaders').mockResolvedValue({});
+    const send = vi.fn().mockResolvedValue({ ok: true, blob: async () => null });
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) => String(url).endsWith('/export-pdf')
+      ? send(url, init) : Promise.resolve({ ok: true, json: async () => ({}) }));
+    vi.stubGlobal('IntersectionObserver', class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    h.exportPDF.mockImplementation(api.exportPDF);
+    h.get.mockResolvedValue({ success: true, data: [] });
+    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus] } });
+    onTestFinished(() => {
+      view.unmount();
+      headers.mockRestore();
+      h.exportPDF.mockReset();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      for (const key of ['F006:706', 'B:706', 'B:809']) localStorage.removeItem('financial-dashboard-annotations:' + key);
+    });
+    await flushPromises();
+    const vm = (view.vm.$ as unknown as { setupState: {
+      authStore: { factoryId: string };
+      selectUpload(id: number): void;
+      generate(): Promise<void>;
+      handleExportPDF(): Promise<void>;
+      uploadId: number | null;
+      dashboardResponse: unknown;
+      openAnnotationDialog(chart: string, x: number, y: number): void;
+      annotationForm: { text: string };
+      confirmAnnotation(): void;
+    } }).setupState;
+    const result = (name: string) => ({
+      success: true, headline: { text: name + '-summary', tone: 'neutral' },
+      charts: [{ chartType: 'revenue', title: name + '-chart', success: true, echartsOption: { series: [] } }],
+    });
+    const load = async (name: string, id: number) => {
+      vm.selectUpload(id);
+      h.batchGenerate.mockResolvedValueOnce(result(name));
+      await vm.generate();
+      vm.openAnnotationDialog('revenue', 20, 30);
+      vm.annotationForm.text = name + '-note';
+      vm.confirmAnnotation();
+    };
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const pdf = async () => {
+      const pending = vm.handleExportPDF();
+      await vi.advanceTimersByTimeAsync(1500);
+      await pending;
+    };
+    await load('A', 706);
+    await pdf();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(send.mock.lastCall![1].body)).toMatchObject({ upload_id: 706, headline: { text: 'A-summary' } });
+    expect(JSON.stringify(h.render.mock.lastCall)).toContain('A-note');
+    send.mockClear();
+    localStorage.setItem('financial-dashboard-annotations:B:706', '{"revenue":[{"text":"B-note","x":20,"y":30}]}');
+    vm.authStore.factoryId = 'B';
+    await pdf();
+    expect(send).not.toHaveBeenCalled();
+    expect(vm.uploadId).toBeNull();
+    expect(vm.dashboardResponse).toBeNull();
+    await load('B', 809);
+    await pdf();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(send.mock.lastCall![1].body)).toMatchObject({ upload_id: 809, headline: { text: 'B-summary' } });
+    expect(JSON.stringify(h.render.mock.lastCall)).toContain('B-note');
+    expect(JSON.stringify(h.render.mock.lastCall)).not.toContain('A-note');
+    send.mockClear();
+
+    const progress = vm.handleExportPDF();
+    await vi.advanceTimersByTimeAsync(300);
+    vm.authStore.factoryId = 'F006';
+    await vi.advanceTimersByTimeAsync(1200);
+    await progress;
+    expect(send).not.toHaveBeenCalled();
+    await load('A', 706);
+    let release!: () => void;
+    headers.mockImplementationOnce(() => new Promise(resolve => { release = () => resolve({}); }));
+    const waiting = vm.handleExportPDF();
+    await vi.advanceTimersByTimeAsync(650);
+    await flushPromises();
+    vm.authStore.factoryId = 'B';
+    release();
+    await vi.advanceTimersByTimeAsync(1200);
+    await waiting;
+    expect(send).not.toHaveBeenCalled();
+
+    vm.selectUpload(809);
+    let finish!: () => void;
+    h.batchGenerate.mockReturnValueOnce(new Promise(resolve => { finish = () => resolve(result('late')); }));
+    const stale = vm.generate();
+    vm.authStore.factoryId = 'F006';
+    vm.authStore.factoryId = 'B';
+    finish();
+    await stale;
+    expect(vm.dashboardResponse).toBeNull();
+    expect(vm.uploadId).toBeNull();
   });
 });

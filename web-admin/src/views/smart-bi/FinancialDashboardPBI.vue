@@ -139,19 +139,30 @@ function uploadLabel(upload: UploadHistoryItem): string {
   return upload.sheetName ? `${name} · ${upload.sheetName}` : name;
 }
 
+// A new generation also invalidates work when the user switches A → B → A.
+let factoryGeneration = 0;
+function captureFactoryGuard() {
+  const generation = factoryGeneration;
+  const factoryId = authStore.factoryId;
+  return () => !isComponentUnmounted && generation === factoryGeneration && factoryId === authStore.factoryId;
+}
+
 async function loadAvailableUploads() {
+  const isCurrent = captureFactoryGuard();
   uploadsLoading.value = true;
   uploadsError.value = '';
   try {
     const result = await getUploadHistory({ status: 'COMPLETED' });
+    if (!isCurrent()) return;
     if (!result.success) throw new Error('数据源列表加载失败');
     availableUploads.value = result.data.filter(item => item.id > 0);
     if (uploadId.value && !availableUploads.value.some(item => item.id === uploadId.value)) uploadId.value = null;
   } catch (error) {
+    if (!isCurrent()) return;
     availableUploads.value = [];
     uploadsError.value = error instanceof Error ? error.message : '数据源列表加载失败';
   } finally {
-    uploadsLoading.value = false;
+    if (isCurrent()) uploadsLoading.value = false;
   }
 }
 
@@ -695,6 +706,7 @@ async function generate(useDemo?: boolean) {
     return;
   }
 
+  const isCurrent = captureFactoryGuard();
   isGenerating.value = true;
   // 新一轮数据: 旧的单图分析、总结论、追问一律作废, 迟到的旧响应按版本号丢弃
   dataVersion.bump();
@@ -724,8 +736,7 @@ async function generate(useDemo?: boolean) {
 
   try {
     const resp = await batchGenerate(payload);
-    // Bug #2: bail if the component unmounted while the request was in flight
-    if (isComponentUnmounted) return;
+    if (!isCurrent()) return;
     if (resp.success) {
       // Commit the ID actually used by the successful request. This matters
       // when the source came from uploadIdInput: exports and chart insight
@@ -766,13 +777,14 @@ async function generate(useDemo?: boolean) {
       ElMessage({ message: resp.error || resp.message || '图表生成失败，请检查数据源', type: 'error', duration: 0, showClose: true });
     }
   } catch (err) {
+    if (!isCurrent()) return;
     console.error('generate failed:', err);
     restoreLastApplied({ preserveSource: true });
     // 后端给的原因 (如「未找到数据源 / 无权访问其他工厂的数据」) 原样显示, 错误提示不自动消失
     const serverMessage = (err as { serverMessage?: string } | null)?.serverMessage;
     ElMessage({ message: serverMessage || '请求失败，请稍后重试', type: 'error', duration: 0, showClose: true });
   } finally {
-    isGenerating.value = false;
+    if (isCurrent()) isGenerating.value = false;
   }
 }
 
@@ -845,6 +857,7 @@ function setChartDomRef(chartType: string, el: Element | null) {
 // A pending generation can replace the dashboard during any progress step.
 function captureExportSnapshot(response: LoadedDashboard) {
   return {
+    isCurrent: captureFactoryGuard(),
     charts: response.charts,
     uploadId: uploadId.value ?? undefined,
     chartAnnotations: safeClone(annotations.value),
@@ -896,22 +909,26 @@ async function handleExportPPT() {
 
   isExportingPPT.value = true;
   startExportProgress('ppt');
+  const snapshot = captureExportSnapshot(dashboardResponse.value);
   try {
-    const snapshot = captureExportSnapshot(dashboardResponse.value);
     exportStageText.value = '正在收集图表数据...';
     await advanceExportStep();
+    if (!snapshot.isCurrent()) return;
     await nextTick();
+    if (!snapshot.isCurrent()) return;
     const chartImages = collectChartImages(snapshot);
 
     await advanceExportStep();
+    if (!snapshot.isCurrent()) return;
     exportStageText.value = '正在生成PPT文件...';
     const blob = await exportPPT({
       ...snapshot.metadata,
       upload_id: snapshot.uploadId,
       chart_images: chartImages,
-    });
-
+    }, { isCurrent: snapshot.isCurrent });
+    if (!snapshot.isCurrent()) return;
     await advanceExportStep();
+    if (!snapshot.isCurrent()) return;
     if (blob) {
       exportStageText.value = '正在下载文件...';
       const url = URL.createObjectURL(blob);
@@ -921,17 +938,21 @@ async function handleExportPPT() {
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       await advanceExportStep();
+      if (!snapshot.isCurrent()) return;
       ElMessage.success('PPT导出成功');
     } else {
       ElMessage.error('PPT导出失败，请检查服务状态');
     }
   } catch (err) {
+    if (!snapshot.isCurrent()) return;
     console.error('exportPPT failed:', err);
     ElMessage.error('PPT导出失败');
   } finally {
-    isExportingPPT.value = false;
-    exportStageText.value = '';
-    finishExportProgress();
+    if (snapshot.isCurrent()) {
+      isExportingPPT.value = false;
+      exportStageText.value = '';
+      finishExportProgress();
+    }
   }
 }
 
@@ -942,20 +963,25 @@ async function handleExportPDF() {
   }
   isExportingPDF.value = true;
   startExportProgress('pdf');
+  const snapshot = captureExportSnapshot(dashboardResponse.value);
   try {
-    const snapshot = captureExportSnapshot(dashboardResponse.value);
     exportStageText.value = '正在收集图表数据...';
     await advanceExportStep();
+    if (!snapshot.isCurrent()) return;
     await nextTick();
+    if (!snapshot.isCurrent()) return;
     const chartImages = collectChartImages(snapshot);
     await advanceExportStep();
+    if (!snapshot.isCurrent()) return;
     exportStageText.value = '正在生成PDF报告...';
     const blob = await exportPDF({
       ...snapshot.metadata,
       upload_id: snapshot.uploadId,
       chart_images: chartImages,
-    });
+    }, { isCurrent: snapshot.isCurrent });
+    if (!snapshot.isCurrent()) return;
     await advanceExportStep();
+    if (!snapshot.isCurrent()) return;
     if (blob) {
       exportStageText.value = '正在下载文件...';
       const url = URL.createObjectURL(blob);
@@ -965,17 +991,21 @@ async function handleExportPDF() {
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       await advanceExportStep();
+      if (!snapshot.isCurrent()) return;
       ElMessage.success('PDF导出成功');
     } else {
       ElMessage.error('PDF导出失败，请检查服务状态');
     }
   } catch (err) {
+    if (!snapshot.isCurrent()) return;
     console.error('exportPDF failed:', err);
     ElMessage.error('PDF导出失败');
   } finally {
-    isExportingPDF.value = false;
-    exportStageText.value = '';
-    finishExportProgress();
+    if (snapshot.isCurrent()) {
+      isExportingPDF.value = false;
+      exportStageText.value = '';
+      finishExportProgress();
+    }
   }
 }
 
@@ -986,10 +1016,11 @@ async function handleExportExcel() {
   }
   isExportingExcel.value = true;
   startExportProgress('excel');
+  const snapshot = captureExportSnapshot(dashboardResponse.value);
   try {
-    const snapshot = captureExportSnapshot(dashboardResponse.value);
     exportStageText.value = '正在整理数据...';
     await advanceExportStep();
+    if (!snapshot.isCurrent()) return;
     const charts = snapshot.charts.map(c => ({
       chartType: c.chartType,
       title: c.title,
@@ -997,12 +1028,15 @@ async function handleExportExcel() {
       tableData: c.tableData,
     }));
     await advanceExportStep();
+    if (!snapshot.isCurrent()) return;
     exportStageText.value = '正在生成Excel文件...';
     const blob = await exportExcel({
       ...snapshot.metadata,
       charts,
-    });
+    }, { isCurrent: snapshot.isCurrent });
+    if (!snapshot.isCurrent()) return;
     await advanceExportStep();
+    if (!snapshot.isCurrent()) return;
     if (blob) {
       exportStageText.value = '正在下载文件...';
       const url = URL.createObjectURL(blob);
@@ -1012,17 +1046,21 @@ async function handleExportExcel() {
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       await advanceExportStep();
+      if (!snapshot.isCurrent()) return;
       ElMessage.success('Excel导出成功');
     } else {
       ElMessage.error('Excel导出失败，请检查服务状态');
     }
   } catch (err) {
+    if (!snapshot.isCurrent()) return;
     console.error('exportExcel failed:', err);
     ElMessage.error('Excel导出失败');
   } finally {
-    isExportingExcel.value = false;
-    exportStageText.value = '';
-    finishExportProgress();
+    if (snapshot.isCurrent()) {
+      isExportingExcel.value = false;
+      exportStageText.value = '';
+      finishExportProgress();
+    }
   }
 }
 
@@ -1622,6 +1660,25 @@ watch(() => charts.value.length, () => {
 // 生成看板, 免手动点「生成看板」。无数据源时保留引导空态 (PBI 看板是 upload 绑定的, 没有
 // upload_id 无法生成 — 餐饮租户默认落 gold「财务数据分析」子页, 见 financeDashboardSection.ts)。
 // Cleanup on unmount
+watch(() => authStore.factoryId, factoryId => {
+  factoryGeneration++;
+  selectUpload(null);
+  availableUploads.value = [];
+  uploadsLoading.value = false;
+  uploadsError.value = '';
+  isGenerating.value = false;
+  conclusionsLoading.value = false;
+  followUpLoading.value = false;
+  followUpInput.value = '';
+  isPresentationVisible.value = false;
+  smallMultiplesVisible.value = false;
+  isExportingPDF.value = false;
+  isExportingPPT.value = false;
+  isExportingExcel.value = false;
+  exportStageText.value = '';
+  exportProgress.value.visible = false;
+  if (factoryId) void loadAvailableUploads();
+}, { flush: 'sync' });
 onMounted(loadAvailableUploads);
 onBeforeUnmount(() => {
   // Bug #2: mark unmount so in-flight generate() stops touching reactive state,

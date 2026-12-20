@@ -176,16 +176,18 @@ export async function listTemplates(): Promise<TemplatesResponse> {
  * chart images can take 30-90s server-side; prior version had no timeout
  * so a hung server connection locked the loading spinner forever.
  */
-export async function exportPPT(data: PPTExportRequest): Promise<Blob | null> {
+export async function exportPPT(data: PPTExportRequest, { isCurrent }: { isCurrent?: () => boolean } = {}): Promise<Blob | null> {
   const EXPORT_TIMEOUT_MS = 180000; // 3 min
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), EXPORT_TIMEOUT_MS);
   try {
     const { PYTHON_SMARTBI_URL, getPythonAuthHeaders } = await import('./common');
+    const headers = await getPythonAuthHeaders();
+    if (isCurrent && !isCurrent()) return null;
     const response = await fetch(`${PYTHON_SMARTBI_URL}/api/smartbi/financial-dashboard/export-ppt`, {
       method: 'POST',
       headers: {
-        ...await getPythonAuthHeaders(),
+        ...headers,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(data),
@@ -239,16 +241,18 @@ export interface PDFExportRequest {
  * Export dashboard as Excel — returns a Blob via raw fetch (binary response).
  * Bug #13: added 3 min timeout via AbortController.
  */
-export async function exportExcel(data: ExcelExportRequest): Promise<Blob | null> {
+export async function exportExcel(data: ExcelExportRequest, { isCurrent }: { isCurrent?: () => boolean } = {}): Promise<Blob | null> {
   const EXPORT_TIMEOUT_MS = 180000;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), EXPORT_TIMEOUT_MS);
   try {
     const { PYTHON_SMARTBI_URL, getPythonAuthHeaders } = await import('./common');
+    const headers = await getPythonAuthHeaders();
+    if (isCurrent && !isCurrent()) return null;
     const response = await fetch(`${PYTHON_SMARTBI_URL}/api/smartbi/financial-dashboard/export-excel`, {
       method: 'POST',
       headers: {
-        ...await getPythonAuthHeaders(),
+        ...headers,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(data),
@@ -279,16 +283,18 @@ export async function exportExcel(data: ExcelExportRequest): Promise<Blob | null
  * Export dashboard as PDF — returns a Blob via raw fetch (binary response).
  * Bug #13: added 3 min timeout via AbortController.
  */
-export async function exportPDF(data: PDFExportRequest): Promise<Blob | null> {
+export async function exportPDF(data: PDFExportRequest, { isCurrent }: { isCurrent?: () => boolean } = {}): Promise<Blob | null> {
   const EXPORT_TIMEOUT_MS = 180000;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), EXPORT_TIMEOUT_MS);
   try {
     const { PYTHON_SMARTBI_URL, getPythonAuthHeaders } = await import('./common');
+    const headers = await getPythonAuthHeaders();
+    if (isCurrent && !isCurrent()) return null;
     const response = await fetch(`${PYTHON_SMARTBI_URL}/api/smartbi/financial-dashboard/export-pdf`, {
       method: 'POST',
       headers: {
-        ...await getPythonAuthHeaders(),
+        ...headers,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(data),

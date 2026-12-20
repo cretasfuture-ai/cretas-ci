@@ -140,7 +140,7 @@ async def test_cost_like_amount_column_is_never_revenue(client, header):
     "库存数量合计", "销售数量合计", "Sales Units", "退款金额", "库存数量",
     "salesQty", "Sales Refund Amount", "退款收入", "合计", "库存金额",
     "Sales (pcs)", "Sales (kg)", "Sales Pieces", "Sales_KG", "Sales (公斤)",
-    "Sales (件)", "Sales (吨)", "Sales（箱）", "Sales_斤",
+    "Sales (件)", "Sales (吨)", "Sales（箱）", "Sales_斤", "Sales (千吨)", "Sales (万盒)",
     "Sales (万件)", "Sales (tons)", "Sales (千件)", "Sales (ton)",
     "Sales (万箱)", "Sales (千箱)", "Sales (box)", "Sales (boxes)",
     "Sales (liter)", "Sales (liters)", "Sales (L)", "Sales (litre)", "Sales (litres)",
@@ -173,6 +173,7 @@ async def test_real_amount_is_used_after_non_revenue_metrics(client, header):
     "Sales (万台)", "Sales (千台)", "Sales (万箱)", "Sales (千箱)", "Sales (box)", "Sales (boxes)",
     "Sales (万瓶)", "Sales (万斤)", "Sales (万包)", "Sales (万吨)", "Sales (万袋)",
     "Sales (千瓶)", "Sales (cartons)",
+    "Sales (千吨)", "Sales (万盒)", "Sales (千袋)", "Sales (万个)", "Sales (千升)",
     "Sales (liter)", "Sales (liters)", "Sales (L)", "Sales (litre)", "Sales (litres)",
     "Sales (lb)", "Sales (ml)", "Sales (g)", "Sales (lbs)",
 ])
@@ -188,6 +189,7 @@ def test_quantity_only_sales_raise_missing_revenue(header):
     "Sales (万台)", "Sales (千台)", "Sales (万箱)", "Sales (千箱)", "Sales (box)", "Sales (boxes)",
     "Sales (万瓶)", "Sales (万斤)", "Sales (万包)", "Sales (万吨)", "Sales (万袋)",
     "Sales (千瓶)", "Sales (cartons)",
+    "Sales (千吨)", "Sales (万盒)", "Sales (千袋)", "Sales (万个)", "Sales (千升)",
     "Sales (liter)", "Sales (liters)", "Sales (L)", "Sales (litre)", "Sales (litres)",
     "Sales (lb)", "Sales (ml)", "Sales (g)", "Sales (lbs)",
 ])

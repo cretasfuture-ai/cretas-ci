@@ -408,19 +408,25 @@ def _restricted_summary_rows(rows, monetary_names=()) -> tuple[List[Dict[str, An
             continue
         quantities = {}
         dimensions = {}
+        headers = []
         for key, value in row.items():
             name = str(key).strip()
-            seen.setdefault(name, None)
+            # Match permissions on the trimmed name, but keep distinct quantity
+            # headers for aggregation and masking, just like the cached summary.
+            operating = OPERATING_MEASURE.fullmatch(name)
+            header = key if operating else name
+            headers.append(header)
+            seen.setdefault(header, None)
             if _numeric_cell(value):
-                numeric.add(name)
+                numeric.add(header)
             if name in monetary_names:
                 continue
             # Match restrict_summary's exact quantity list. Gold's generic financial
             # filter treats even sales_quantity as sales, so use it only for dimensions.
-            if OPERATING_MEASURE.fullmatch(name):
+            if operating:
                 number = parse_operating_quantity(value)
                 if number is not None:
-                    quantities[name] = number
+                    quantities[header] = number
             else:
                 dimensions[key] = value
         safe = _restricted_operating_rows(
@@ -428,7 +434,7 @@ def _restricted_summary_rows(rows, monetary_names=()) -> tuple[List[Dict[str, An
             sample_only=False, structured_dimensions=_SUMMARY_DIMENSIONS)
         visible = safe[0] if safe else {}
         visible.update(quantities)
-        kept_row = {key.strip(): visible[key.strip()] for key in row if key.strip() in visible}
+        kept_row = {header: visible[header] for header in headers if header in visible}
         for key, value in row.items():
             name = key.strip()
             if (name.lower() in _SUMMARY_DIMENSIONS and value is not None
@@ -443,7 +449,7 @@ def _restricted_summary_rows(rows, monetary_names=()) -> tuple[List[Dict[str, An
     # Review F7: every dropped column that held numbers (总价/采购价/GMV/均价…) or carries a price label is
     # listed as masked, so the page says 按权限不显示 instead of the column silently vanishing.
     masked = [name for name in seen if name not in kept
-              and (name in unsafe or name in monetary_names or name in numeric or is_price_label(name))]
+              and (name in unsafe or name.strip() in monetary_names or name in numeric or is_price_label(name.strip()))]
     return projected, masked
 
 

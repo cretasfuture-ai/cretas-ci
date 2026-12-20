@@ -290,7 +290,7 @@ async def test_quick_summary_hidden_tier_row_count_is_the_real_row_count(entry):
 async def test_hidden_sales_quantity_summary(entry, monkeypatch, path, monetary):
     from smartbi.services.dashboard_price_projection import restrict_summary
 
-    rows = [{"sales_quantity": 7, "quantity": 3, "sales": 98765,
+    rows = [{"sales_quantity": 7, " sales_quantity ": 9, "quantity": 3, "sales": 98765,
              "sales_amount": 87654, "unit_price": 76543, "sales_quantity_price": 65432}]
     veto = {"sales_quantity"} if monetary else set()
     if path == "live":
@@ -316,8 +316,23 @@ async def test_hidden_sales_quantity_summary(entry, monkeypatch, path, monetary)
         assert str(rows[0][name]) not in json.dumps(body)
     if monetary:
         _assert_masked(_column(body, "sales_quantity"))
+        _assert_masked(_column(body, " sales_quantity "))
     else:
         assert _column(body, "sales_quantity")["sum"] == 7
+        assert _column(body, " sales_quantity ")["sum"] == 9
+
+
+async def test_live_and_cached_distinct_quantity_headers(entry):
+    from smartbi.services.dashboard_price_projection import restrict_summary
+
+    rows = [{"sales_quantity": 7, " sales_quantity ": 9}]
+    response = await entry.client.post("/api/insight/quick-summary", json={"data": rows})
+    assert response.status_code == 200
+    cached = restrict_summary(insight.compute_quick_summary(rows))
+    live = response.json()
+    assert live["priceRestricted"] is True
+    for body in (cached, live):
+        assert [(col["name"], col["sum"]) for col in body["columns"]] == list(rows[0].items())
 
 
 async def test_live_and_cached_quantity_summary_handle_grouped_numbers_and_nulls(entry):

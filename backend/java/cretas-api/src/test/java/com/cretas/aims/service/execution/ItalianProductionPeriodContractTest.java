@@ -89,6 +89,22 @@ class ItalianProductionPeriodContractTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {
+            "Produzione in ottobre rispetto a lunedì scorso",
+            "Rispetto allo SCORSO MARTEDÌ, produzione in ottobre?",
+            "Produzione in ottobre rispetto a mercoledi prossimo",
+            "Rispetto a questo giovedì, produzione in ottobre?",
+            "Produzione in ottobre rispetto a venerdì precedente",
+            "Produzione in ottobre rispetto a sabato passato",
+            "Rispetto alla prossima domenica, produzione in ottobre?"
+    })
+    void relativeWeekdayPreventsSingleOctoberFallback(String input) {
+        assertNull(TimeRangeFilter.explicitCalendarRange(input, NOW.toLocalDate()), input);
+        assertFalse(preprocessor.preprocessRulesOnly(input, NOW).hasTimeRange(), input);
+        assertFalse(TimeRangeFilter.mentionsTime(input), input);
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"In ottobre", "Il primo lotto prodotto in ottobre"})
     void standaloneMonthAllowsNonTemporalOrdinals(String input) {
         assertNotNull(TimeRangeFilter.explicitCalendarRange(input, NOW.toLocalDate()));

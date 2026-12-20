@@ -112,6 +112,14 @@ public final class TimeRangeFilter {
     // 年份限定和相对日期可以出现在月名之前或之后，与月名相隔多个词。
     // 修饰词和时间单位之间可有一个拼写出的数量词，如 ultimi due mesi。
     private static final String OPTIONAL_ITALIAN_COUNT = "\\s+(?:\\p{L}+\\s+)?";
+    private static final String ITALIAN_WEEKDAY =
+            "(?:(?:luned|marted|mercoled|gioved|venerd)[ìi]|sabato|domenica)";
+    private static final String WEEKDAY_MODIFIER =
+            "(?:scors[oa]|passat[oa]|prossim[oa]|quest[oa]|ultim[oa]|precedente|corrente|successiv[oa])";
+    // Unicode word boundaries include the final accented vowel in lunedì, martedì, etc.
+    private static final Pattern ITALIAN_RELATIVE_WEEKDAY = Pattern.compile(
+            "(?iU)\\b(?:" + ITALIAN_WEEKDAY + "\\s+" + WEEKDAY_MODIFIER
+                    + "|" + WEEKDAY_MODIFIER + "\\s+" + ITALIAN_WEEKDAY + ")\\b");
     private static final Pattern ITALIAN_RELATIVE_DAY = Pattern.compile(
             "(?iu)\\b(?:oggi|ieri|domani|altroieri|avantieri|dopodomani"
                     + "|giorn[oi]\\s+(?:fa|prima|dopo|precedent[ei]|successiv[oi])"
@@ -141,6 +149,7 @@ public final class TimeRangeFilter {
         if (!match.find() || match.group(1) == null || TIME_WORDS.matcher(text).find()
                 || ITALIAN_YEAR.matcher(text).find()
                 || ITALIAN_RELATIVE_DAY.matcher(text).find()
+                || ITALIAN_RELATIVE_WEEKDAY.matcher(text).find()
                 || ITALIAN_RELATIVE_WEEK.matcher(text).find()
                 || ITALIAN_RELATIVE_MONTH_QUARTER_OR_SEMESTER.matcher(text).find()
                 || ITALIAN_ORDINAL_QUARTER.matcher(text).find()

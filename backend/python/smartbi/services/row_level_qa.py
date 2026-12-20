@@ -3266,11 +3266,12 @@ def _dropped_share_day(question, plan, frame, field_meta):
         if parts[2] is None:
             continue
         prefix = question[previous.end() if previous else 0:match.start()]
-        comparison = re.search(r"([<>]=?|≥|≤)\s*$", prefix)
+        comparison = re.search(r"(!=|[<>]=?|≥|≤)\s*$", prefix)
         suffix = question[match.end():].lstrip()
         allowed = None
         if comparison:
             symbol = comparison[1]
+            prefix = prefix[:comparison.start()]
             allowed = ({"≥": ">=", "≤": "<="}.get(symbol, symbol),)
         elif suffix.startswith(("以后", "之后")):
             allowed = (">", ">=")

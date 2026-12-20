@@ -223,6 +223,7 @@ async def test_share_refuses_unsafe_calendar_order(first_day, op):
     ("≥", ">=", True), ("≥", "==", False), ("≥", ">", False),
     (" >= ", ">=", True), ("≤", "<=", True), ("<=", "<", False),
     ("<", "<", True), ("<", "<=", False), (">", ">=", False),
+    ("!=", "==", False), (" != ", "!=", True),
 ])
 async def test_group_share_date_comparison_prefix(symbol, op, accepted):
     plan = {**GROUP_SHARE, "filters": [{**DAY_FILTER, "op": op}]}
@@ -233,6 +234,29 @@ async def test_group_share_date_comparison_prefix(symbol, op, accepted):
     else:
         assert outcome.kind == "refuse" and "2026-10-02" in outcome.text
         assert not outcome.answer and not outcome.facts and outcome.result is None
+
+
+@pytest.mark.parametrize("wrong", ["numerator", "denominator", "group", None])
+async def test_share_excluded_day_requires_named_column(wrong):
+    frame = FRAME.assign(交货日期=FRAME["日期"].iloc[::-1].tolist())
+    meta = [*META, {"original_name": "交货日期", "is_time": True}]
+    operation = dict(SHARE_A)
+    for name in ("numerator", "denominator"):
+        scope = SHARE_A[name]
+        excluded = {**DAY_FILTER, "op": "!=", "col": "交货日期" if wrong == name else "日期"}
+        operation[name] = {**scope, "filters": [*scope.get("filters", []), excluded]}
+    plan = {"intent": "compute", "publish": "exact", "operation": operation}
+    question = "日期!=2026-10-02 的产品A产量占总产量多少"
+    if wrong == "group":
+        plan = {**GROUP_SHARE, "filters": [{**DAY_FILTER, "op": "!=", "col": "交货日期"}]}
+        question = "日期!=2026-10-02 的各产品产量占比"
+    outcome = await answer_row_level(question, frame, list(frame.columns), _planner(plan, []), meta,
+                                     bind_answer=True)
+    if wrong:
+        assert outcome.kind == "refuse" and "2026-10-02" in outcome.text, outcome.text
+        assert outcome.result is None and not outcome.answer and not outcome.facts
+    else:
+        assert outcome.kind == "computed" and "100.00%" in outcome.text, outcome.text
 
 
 @pytest.mark.parametrize("period,bounds", [

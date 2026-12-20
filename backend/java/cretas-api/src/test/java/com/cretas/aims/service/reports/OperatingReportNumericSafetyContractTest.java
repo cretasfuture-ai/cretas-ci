@@ -154,6 +154,22 @@ class OperatingReportNumericSafetyContractTest {
         checkClaim(snapshot, true, "包材不缺单价，原料缺单价", "inventory.p.value", "inventory.r.value");
     }
 
+    @Test void alreadyRealizedSalesRequireTheStatedPeriod() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        checkClaim(snapshot, false, "今日销售额已实现{{sales.previous}}", "sales.previous");
+        checkClaim(snapshot, true, "今日销售额已实现{{sales.taxed}}", "sales.taxed");
+        checkClaim(snapshot, false, "上期销售额，已实现人民币{{sales.taxed}}", "sales.previous", "sales.taxed");
+        checkClaim(snapshot, true, "上期销售额，已实现人民币{{sales.previous}}", "sales.previous");
+    }
+
+    @Test void unrecordedPricesRequireTheStatedCategory() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, false);
+        checkClaim(snapshot, false, "包材单价并未录入", "inventory.r.value");
+        checkClaim(snapshot, true, "包材单价并未录入", "inventory.p.value");
+        checkClaim(snapshot, false, "原料价格并未登记", "inventory.p.value");
+        checkClaim(snapshot, true, "原料价格并未登记", "inventory.r.value");
+    }
+
     @Test void reachedSalesRequireTheStatedPeriod() {
         var snapshot = report("2026-12-20", "2026-12-20", false, true);
         checkClaim(snapshot, false, "本期销售额已达{{sales.previous}}", "sales.previous");

@@ -433,6 +433,28 @@ async def test_share_refuses_unpadded_comparison(op, canonical, short, side):
     assert not outcome.answer and not outcome.facts and outcome.result is None
 
 
+@pytest.mark.parametrize("side", ["both", "numerator", "denominator", "group"])
+@pytest.mark.parametrize("literal", ["2026年10月1日", "10月1日", "October 1, 2026"])
+async def test_share_refuses_non_iso_comparison_on_time_column(side, literal):
+    boundary = {**DAY_FILTER, "op": "<=", "value": literal}
+    if side == "group":
+        plan = {**GROUP_SHARE, "filters": [boundary]}
+        question = "各产品产量分别占多少"
+    else:
+        operation = dict(SHARE_A)
+        for name in ("numerator", "denominator"):
+            scope = SHARE_A[name]
+            limit = boundary if side in ("both", name) else {**boundary, "value": "2026-10-01"}
+            operation[name] = {**scope, "filters": [*scope.get("filters", []), limit]}
+        plan = {"intent": "compute", "publish": "exact", "operation": operation}
+        question = "产品A产量占总产量多少"
+    meta = [{**META[0], "is_time": True}, *META[1:]]
+    outcome = await answer_row_level(f"日期<={literal} {question}", FRAME, list(FRAME.columns),
+                                     _planner(plan, []), meta, bind_answer=True)
+    assert outcome.kind == "refuse" and literal in outcome.text, outcome.text
+    assert not outcome.answer and not outcome.facts and outcome.result is None
+
+
 async def test_share_padded_comparison_includes_first_day_only():
     operation = {**SHARE_A, "filters": [{**DAY_FILTER, "op": "<=", "value": "2026-10-01"}]}
     outcome, _ = await _ask("日期<=2026-10-01产品A产量占总产量多少", {

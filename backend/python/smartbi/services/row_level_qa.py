@@ -3314,8 +3314,8 @@ def _dropped_share_day(question, plan, frame, field_meta):
                 continue
             match = _CALENDAR.fullmatch(value)
             # String ordering agrees with calendar order only for zero-padded ISO dates.
-            if op in ("<", "<=", ">", ">=") and match and match["iso_day"] and (
-                    len(match["iso_month"]) != 2 or len(match["iso_day"]) != 2):
+            if op in ("<", "<=", ">", ">=") and not (
+                    match and match["iso_day"] and value.isascii() and len(value) == 10):
                 continue
             # contains uses the literal substring: "-2" also matches days 20–29.
             if op == "contains" and match and match["iso_day"] and len(match["iso_day"]) == 1:

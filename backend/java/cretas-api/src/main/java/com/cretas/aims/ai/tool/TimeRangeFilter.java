@@ -116,6 +116,8 @@ public final class TimeRangeFilter {
             "(?iu)\\b(?:oggi|ieri|domani|altroieri|avantieri|dopodomani|giorn[oi]\\s+(?:fa|prima)"
                     + "|(?:ultimi|scorsi|passati|prossimi|precedenti|successivi)" + OPTIONAL_ITALIAN_COUNT + "giorni)\\b");
     private static final Pattern ITALIAN_YEAR = Pattern.compile("(?iu)\\bann[oi]\\b");
+    private static final Pattern ITALIAN_ORDINAL_QUARTER = Pattern.compile(
+            "(?iu)\\b(?:primo|secondo|terzo|quarto)\\s+trimestre\\b");
     private static final String MONTH_OR_QUARTER_MODIFIER =
             "(?:scors[oi]|passat[oi]|prossim[oi]|quest[oi]|ultim[oi]|precedent[ei]|corrent[ei]|successiv[oi])";
     private static final Pattern ITALIAN_RELATIVE_MONTH_OR_QUARTER = Pattern.compile(
@@ -137,6 +139,7 @@ public final class TimeRangeFilter {
                 || ITALIAN_RELATIVE_DAY.matcher(text).find()
                 || ITALIAN_RELATIVE_WEEK.matcher(text).find()
                 || ITALIAN_RELATIVE_MONTH_OR_QUARTER.matcher(text).find()
+                || ITALIAN_ORDINAL_QUARTER.matcher(text).find()
                 || MONTH_MODIFIER.matcher(text).region(match.end(), text.length()).lookingAt()) {
             return null;
         }

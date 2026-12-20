@@ -72,6 +72,30 @@ class ItalianProductionPeriodContractTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "In ottobre rispetto al primo trimestre",
+            "Rispetto al SECONDO TRIMESTRE, produzione in ottobre?",
+            "In ottobre rispetto al terzo trimestre",
+            "Rispetto al quarto trimestre, produzione in ottobre?"
+    })
+    void ordinalQuarterPreventsSingleMonthFallback(String input) {
+        assertNull(TimeRangeFilter.explicitCalendarRange(input, NOW.toLocalDate()), input);
+        assertFalse(preprocessor.preprocessRulesOnly(input, NOW).hasTimeRange(), input);
+        assertFalse(TimeRangeFilter.mentionsTime(input), input);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"In ottobre", "Il primo lotto prodotto in ottobre"})
+    void standaloneMonthAllowsNonTemporalOrdinals(String input) {
+        assertNotNull(TimeRangeFilter.explicitCalendarRange(input, NOW.toLocalDate()));
+        assertTrue(TimeRangeFilter.mentionsTime(input));
+        var query = preprocessor.preprocessRulesOnly(input, NOW);
+        assertTrue(query.hasTimeRange());
+        assertEquals(LocalDate.of(2026, 10, 1), query.getPrimaryTimeRange().getStart().toLocalDate());
+        assertEquals(LocalDate.of(2026, 10, 31), query.getPrimaryTimeRange().getEnd().toLocalDate());
+    }
+
     @Test
     void relativeQuarterComparisonPreventsSingleOctoberFallback() {
         for (String input : new String[]{"Produzione in ottobre rispetto al trimestre scorso",

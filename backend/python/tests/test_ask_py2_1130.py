@@ -423,6 +423,10 @@ async def test_share_dimension_day_range(monkeypatch, group, op, day, expected):
     ("发货日", "==", [False, True, True], [5, 20]),
     ("发货日", "<=", [True, True, True], [15, 20]),
     ("发货日", ">", [False, False, False], []),
+    ("交货日", "!=", [True, False, False], [10]),
+    ("交货日", "==", [False, True, True], [5, 20]),
+    ("交货日", "<=", [True, True, True], [15, 20]),
+    ("交货日", ">", [False, False, False], []),
     ("入库时间", "==", [False, True, True], [5, 20]),
     ("发货时间", "<=", [True, True, True], [15, 20]),
     ("发货时间", ">", [False, False, False], []),
@@ -432,7 +436,7 @@ async def test_share_bound_time_dimension(monkeypatch, col, op, expected, amount
     from smartbi.services import row_level_qa as qa
 
     day = DAY_FILTER["value"]
-    morning = day + " 09:00:00" if col in ("入库日", "出库日", "发货日") else day
+    morning = day + " 09:00:00" if col in ("入库日", "出库日", "发货日", "交货日") else day
     frame = pd.DataFrame({col: ["2026-10-01", morning, day + " 15:00:00"],
                           "产品": ["A", "B", "A"], "产量": [10, 20, 5]})
     meta = [{**META[0], "original_name": col}, *META[1:]] if with_meta else None

@@ -169,6 +169,25 @@ def test_subset_count_cannot_replace_grouped_source_total(body):
     assert reconcile_free_answer(checked, frame, "zh-CN", result=result) == (checked, False)
 
 
+@pytest.mark.parametrize("body,expected", [
+    ("## 上海\n共有2趟。", None),
+    ("## 城市：上海\n\n### 明细\n共有2趟。", None),
+    ("**上海**\n共有2趟。", None),
+    ("上海：\n共有2趟。", None),
+    ("## 上海\n共有2趟。\n## 总览\n共有5趟。", "## 上海\n共有2趟。\n## 总览\n共有8趟。"),
+    ("## 总览\n共有5趟。", "## 总览\n共有8趟。"),
+])
+def test_group_heading_scopes_count_until_peer_section(body, expected):
+    frame = pd.DataFrame({"城市": ["上海"] * 2 + ["北京"] * 6})
+    plan = validate_plan({"group_by": ["城市"], "metrics": [{"name": "趟", "func": "count"}]}, frame)
+    result = execute_plan(frame, plan, question="按城市统计，一共多少趟？")
+    checked, appended = reconcile_answer_with_totals(body, result)
+    assert appended and checked.startswith(body + "\n\n") and "全表 趟 = 8。" in checked
+    checked, _ = strip_code_separators(checked, result)
+    actual = reconcile_free_answer(checked, frame, "zh-CN", result=result)
+    assert actual == ((checked, False) if expected is None else (expected, True))
+
+
 def test_grouped_count_keeps_other_requested_total_and_chart_note():
     frame = pd.DataFrame({"车间": ["甲", "甲", "乙"], "重量": [1, 2, 3]})
     plan = validate_plan({"group_by": ["车间"], "metrics": [

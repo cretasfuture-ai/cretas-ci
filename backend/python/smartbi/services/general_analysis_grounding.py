@@ -708,6 +708,21 @@ def _is_complete_count_breakdown(suffix: str, result: ExecResult, column: str, u
     return len(expected) == len(details) and expected == set(details)
 
 
+def _count_group_level(line: str, labels: set[str], level: int | None) -> int | None:
+    """Keep a group's scope through nested headings until a peer or parent starts."""
+    title = line.strip()
+    depth = len(title) - len(title.lstrip("#"))
+    if not depth:
+        if not (_BOLD_HEADING.fullmatch(title) or title.endswith((":", "："))):
+            return level
+        depth = 7  # Unnumbered labels sit below Markdown headings.
+    if level is not None and depth > level:
+        return level
+    title = title.strip("# *\t:：").casefold()
+    label = re.split(r"[:：]", title)[-1].strip(" *\t")
+    return depth if title in labels or label in labels else None
+
+
 def _correct_explicit_count_total(sentence: str, result: ExecResult | None, query: str) -> tuple[str, str | None]:
     if result is None or not (prefix := _EXPLICIT_COUNT_TOTAL.match(sentence)):
         return sentence, None
@@ -949,6 +964,11 @@ def reconcile_free_answer(answer: str, frame: pd.DataFrame, locale: str, *,
                           include_notes: bool = True, field_meta=None) -> tuple[str, bool]:
     threshold_note, chart_note, staff = _TEXT[locale]
     verified_count = None
+    count_group_level = None
+    count_labels = set()
+    if result and result.mode == "grouped" and "count" in result.metric_functions.values():
+        count_labels = {str(value).strip().casefold() for row in result.rows for value in row[:len(result.group_by)]}
+        count_labels.discard("")
     factory = any(_FACTORY.search(str(name).replace("_", " ")) for name in frame)
     use_staff_term = factory and not any(_TRAFFIC.search(str(name)) for name in frame)
     deadline_values = list(_source_values(frame, _DEADLINE_FIELD))
@@ -967,6 +987,8 @@ def reconcile_free_answer(answer: str, frame: pd.DataFrame, locale: str, *,
     needs_threshold_note = in_advice = deadline_section = advice_section = False
     retained_verdict = removed_deadline_item = False
     for line in answer.splitlines(keepends=True):
+        if count_labels:
+            count_group_level = _count_group_level(line, count_labels, count_group_level)
         if line.lstrip().startswith("#"):
             deadline_section = bool(re.search(_DEADLINE_LABEL, line, re.I))
             in_advice = deadline_section or bool(_ADVICE.search(line))
@@ -999,7 +1021,9 @@ def reconcile_free_answer(answer: str, frame: pd.DataFrame, locale: str, *,
                 continue
             sentence = _rewrite_vague_share(sentence, result, locale, share_window)
             # Verified values replace the claims in place, including in the final response.
-            sentence, count_column = _correct_explicit_count_total(sentence, result, query)
+            count_column = None
+            if count_group_level is None:
+                sentence, count_column = _correct_explicit_count_total(sentence, result, query)
             count_sentence = sentence
             if audit is not None:
                 sentence = audit.rewrite(sentence)

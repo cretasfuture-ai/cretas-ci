@@ -321,7 +321,8 @@ public class OperatingReportCodec {
             PLACEHOLDER.pattern() + "|上一期|上期|去年同期|本期|当期|今日|今天|昨日|昨天|[。；;！？，,]|" + PERIOD_MEASURE.pattern());
     private static final java.util.regex.Pattern VALUE_LINK = java.util.regex.Pattern.compile(
             "\\s*(?:数|总额)?\\s*(?:实际(?:值)?\\s*)?(?:(?:共计?|合计)\\s*)?"
-                    + "(?:(?:为|是|达到?|约为)\\s*[:：]?|[:：=])?\\s*");
+                    + "(?:(?:仅仅?|只)\\s*)?"
+                    + "(?:(?:为|是|有|达到?|约为)\\s*[:：]?|[:：=])?\\s*");
 
     private static boolean periodValuesMatch(String text, List<OperatingReportSnapshot.Metric> cited) {
         var tokens = PERIOD_TOKEN.matcher(text);

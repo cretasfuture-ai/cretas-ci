@@ -725,8 +725,8 @@ def _correct_explicit_count_total(sentence: str, result: ExecResult | None, quer
     if result.mode != "aggregate" or not result.filters_desc:
         # A comma followed by 其中 introduces a breakdown of the preceding total.
         suffix = sentence[claim.end():].strip(" \t*。.!！；;")
-        if claim["unit"] == "条" and suffix == "记录":
-            suffix = ""
+        if claim["unit"] == "条":
+            suffix = suffix.removeprefix("记录").lstrip()
         if (sentence[prefix.end():claim.start()].strip()
                 or (suffix and not re.match(r"[，,]\s*其中", suffix)
                     and not _is_complete_count_breakdown(suffix, result, column, claim["unit"]))):

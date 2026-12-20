@@ -76,6 +76,23 @@ def test_grouped_record_count_suffix(body, expected):
     assert actual == ((checked, False) if expected is None else (expected, True))
 
 
+@pytest.mark.parametrize("body, expected", [
+    ("共有5条记录，其中甲2条。", "共有8条记录，其中甲2条。"),
+    ("共有5条记录,甲2条、乙6条。", "共有8条记录,甲2条、乙6条。"),
+    ("共有2条记录未登记，其中甲1条。", None),
+    ("共有2条记录，甲2条。", None),
+])
+def test_grouped_record_count_with_breakdown(body, expected):
+    frame = pd.DataFrame({"车间": ["甲"] * 2 + ["乙"] * 6})
+    plan = validate_plan({"group_by": ["车间"], "metrics": [{"name": "条记录", "func": "count"}]}, frame)
+    result = execute_plan(frame, plan, question="按车间统计，一共多少条记录？")
+    checked, appended = reconcile_answer_with_totals(body, result, locale="zh-CN")
+    assert appended and checked.startswith(body + "\n\n") and "全表 条记录 = 8。" in checked
+    checked, _ = strip_code_separators(checked, result)
+    actual = reconcile_free_answer(checked, frame, "zh-CN", result=result)
+    assert actual == ((checked, False) if expected is None else (expected, True))
+
+
 @pytest.mark.parametrize("separator", ["；", ";"])
 def test_grouped_total_before_semicolon_keeps_following_detail(separator):
     frame = pd.DataFrame({"城市": ["上海", "上海", "北京"]})

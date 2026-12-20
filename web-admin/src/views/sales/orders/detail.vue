@@ -3178,6 +3178,7 @@ async function handleQuickPayFull() {
     <!-- ─── 批次分配对话框 (P0-13 强制批次追溯): 提交时会调 ElMessageBox 确认规格换算, Nuxt UI 模态层下点不了, 整弹层保留 Element ─── -->
     <el-dialog v-model="batchAllocDialogVisible" title="成品批次分配" width="880px" destroy-on-close>
       <el-alert
+        v-if="batchAllocForm.items.some(item => !item.isMaterial && item.allocations.length > 0)"
         type="info"
         :closable="false"
         title="系统已按 FIFO (生产日期升序) 预填推荐批次"

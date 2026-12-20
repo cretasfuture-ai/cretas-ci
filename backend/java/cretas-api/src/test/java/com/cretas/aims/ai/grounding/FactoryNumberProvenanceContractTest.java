@@ -30,6 +30,20 @@ class FactoryNumberProvenanceContractTest {
         assertUnitConflict("金额 3 元。", "3", rows);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"克", "g"})
+    void gramQuantityCannotGroundAnAmount(String unit) {
+        assertUnitConflict("金额为 38 元。", "38", Map.of("quantity", 38, "unit", unit));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"克", "g"})
+    void gramQuantityAllowsWeightAndIndependentlySourcedAmount(String unit) {
+        assertUnitsPass("重量为 38 " + unit + "。", "zh-CN", Map.of("quantity", 38, "unit", unit));
+        assertUnitsPass("金额为 38 元。", "zh-CN",
+                Map.of("quantity", 38, "unit", unit, "totalAmount", 38));
+    }
+
     @Test
     void explicitPieceQuantityCannotGroundAnAmount() {
         for (var row : List.of(Map.of("quantity", 360, "unit", "块"),

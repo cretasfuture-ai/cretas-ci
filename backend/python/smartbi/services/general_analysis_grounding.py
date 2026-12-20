@@ -738,6 +738,11 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
             listed = bulleted or numbered
             label = _group_label_text(heading, labels) if listed else heading
             summary = _group_label_text(heading, summaries) if listed else heading
+            # A known label may introduce details without a dimension prefix.
+            if label not in labels and (detail := re.fullmatch(r"(.+)[:：][ *\t]*明细", heading)):
+                label = _group_label_text(detail[1].strip(" *\t"), labels)
+                if label in labels:
+                    title = label
             if label not in labels and summary not in summaries:
                 # Require the grouping dimension before a qualified label.
                 parts = re.split(r"[:：]", heading, maxsplit=1)

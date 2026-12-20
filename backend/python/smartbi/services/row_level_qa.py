@@ -1082,7 +1082,7 @@ _ISO_DATE_VALUE_RE = re.compile(
 _DATE_NAME_RE = re.compile(r"日期|(?<![A-Za-z])date(?![A-Za-z])", re.IGNORECASE)
 
 
-def _has_date_role(s: pd.Series, role: Optional[dict]) -> bool:
+def _has_date_role(s: pd.Series, role: Optional[dict], *, bound_share_day: bool = False) -> bool:
     name = str(s.name)
     if is_code_column(name) or re.search(r"(?<![A-Za-z])sku(?![A-Za-z])", name, re.IGNORECASE):
         return False
@@ -1090,7 +1090,8 @@ def _has_date_role(s: pd.Series, role: Optional[dict]) -> bool:
         return True
     if role and (role.get("is_measure") or role.get("is_dimension")):
         return False
-    return bool(_DATE_NAME_RE.search(name)) or pd.api.types.is_datetime64_any_dtype(s.dtype)
+    return (bool(_DATE_NAME_RE.search(name)) or pd.api.types.is_datetime64_any_dtype(s.dtype)
+            or (bound_share_day and name.strip().endswith("时间")))
 
 
 def _valid_date_prefix(s: pd.Series, value: str) -> bool:
@@ -1135,7 +1136,7 @@ def _apply_filter(
     # Only a validated share comparison can override a dimension label.
     bound_day = (isinstance(val, str) and (col, op, val) in bound_day_filters
                  and role and role.get("is_dimension") and not role.get("is_measure")
-                 and _has_date_role(s, None))
+                 and _has_date_role(s, None, bound_share_day=True))
     if op in ("==", "!=") and isinstance(val, str) and (
         pd.api.types.is_string_dtype(s.dtype) or pd.api.types.is_datetime64_any_dtype(s.dtype)
     ):

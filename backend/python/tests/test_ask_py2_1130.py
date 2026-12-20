@@ -239,6 +239,9 @@ async def test_group_share_date_comparison_prefix(symbol, op, accepted):
 @pytest.mark.parametrize("col,role", [
     ("日期编码", {"is_dimension": True}),
     ("SKU日期", {"is_dimension": True}),
+    ("编码时间", {"is_dimension": True}),
+    ("SKU时间", {"is_dimension": True}),
+    ("累计时间", {"is_dimension": True, "is_measure": True}),
     ("产品", {"is_dimension": True}),
     ("日期", {"is_measure": True}),
 ])
@@ -262,15 +265,16 @@ def test_excluded_day_preserves_non_date_values(col, role):
     ("2026-02-30", "2026-10-02", [True, True, True]),
     ("非日期", "2026-10-02", [True, True, True]),
 ])
-def test_dimension_day_requires_valid_bound_iso(other, boundary, expected):
+@pytest.mark.parametrize("col", ["日期", "入库时间"])
+def test_dimension_day_requires_valid_bound_iso(other, boundary, expected, col):
     from smartbi.services.row_level_qa import ValueNotFound, _apply_filter
 
-    frame = pd.DataFrame({"日期": ["2026-10-02 09:00:00", other, None]})
-    f = {**DAY_FILTER, "op": "!=", "value": boundary}
-    days = {("日期", "!=", "2026-10-02")}
+    frame = pd.DataFrame({col: ["2026-10-02 09:00:00", other, None]})
+    f = {**DAY_FILTER, "col": col, "op": "!=", "value": boundary}
+    days = {(col, "!=", "2026-10-02")}
     assert _apply_filter(frame, f, role=META[0], bound_day_filters=days).tolist() == expected
     equality = {**f, "op": "=="}
-    bindings = {("日期", "==", "2026-10-02")}
+    bindings = {(col, "==", "2026-10-02")}
     if all(expected):
         with pytest.raises(ValueNotFound):
             _apply_filter(frame, equality, role=META[0], bound_day_filters=bindings)
@@ -280,13 +284,14 @@ def test_dimension_day_requires_valid_bound_iso(other, boundary, expected):
         assert _apply_filter(frame, f, role=META[0]).tolist() == [True, True, True]
 
 
-def test_dimension_equality_requires_exact_binding():
+@pytest.mark.parametrize("col", ["日期", "入库时间"])
+def test_dimension_equality_requires_exact_binding(col):
     from smartbi.services.row_level_qa import _apply_filter
 
     day = DAY_FILTER["value"]
-    frame = pd.DataFrame({"日期": [day, day + " 15:00:00"]})
-    f = {**DAY_FILTER, "op": "=="}
-    for bindings in (set(), {("交货日期", "==", day)}, {("日期", "!=", day)}, {("日期", "==", "2026-10-01")}):
+    frame = pd.DataFrame({col: [day, day + " 15:00:00"]})
+    f = {**DAY_FILTER, "col": col, "op": "=="}
+    for bindings in (set(), {("交货日期", "==", day)}, {(col, "!=", day)}, {(col, "==", "2026-10-01")}):
         assert _apply_filter(frame, f, role=META[0], bound_day_filters=bindings).tolist() == [True, False]
 
 
@@ -400,6 +405,46 @@ async def test_share_dimension_day_range(monkeypatch, group, op, day, expected):
         (n, total) for n in (amounts if group else [amounts["A"]]))
     if not group:
         assert f"{amounts['A'] / total:.2%}" in outcome.text
+
+
+@pytest.mark.parametrize("col,op,expected,amounts", [
+    ("出库时间", "!=", [True, False, False], [10]),
+    ("入库时间", "==", [False, True, True], [5, 20]),
+    ("发货时间", "<=", [True, True, True], [15, 20]),
+    ("发货时间", ">", [False, False, False], []),
+])
+async def test_share_bound_time_dimension(monkeypatch, col, op, expected, amounts):
+    from smartbi.services import row_level_qa as qa
+
+    day = DAY_FILTER["value"]
+    frame = pd.DataFrame({col: ["2026-10-01", day, day + " 15:00:00"],
+                          "产品": ["A", "B", "A"], "产量": [10, 20, 5]})
+    meta = [{**META[0], "original_name": col}, *META[1:]]
+    plan = {**GROUP_SHARE, "filters": [{**DAY_FILTER, "col": col, "op": op}]}
+    masks = []
+    apply_filter = qa._apply_filter
+
+    def capture(df, f, *args, **kwargs):
+        mask = apply_filter(df, f, *args, **kwargs)
+        if f["col"] == col:
+            masks.append(mask.tolist())
+        return mask
+
+    monkeypatch.setattr(qa, "_apply_filter", capture)
+    outcome = await answer_row_level(f"{col}{op}{day} 的各产品产量占比", frame, list(frame.columns),
+                                     _planner(plan, []), meta, bind_answer=True)
+    assert masks == [expected], outcome.text
+    if not amounts:
+        assert not outcome.facts
+        return
+    assert outcome.kind == "computed", outcome.text
+    assert f"命中 {sum(expected)} / 3 行" in outcome.text
+    facts = [f for items in outcome.result.supplemental_facts.values() for f in items]
+    assert sorted((float(f.numerator.value), float(f.denominator.value)) for f in facts) == [
+        (amount, sum(amounts)) for amount in amounts]
+    if op == "!=":
+        assert "| A | 10 |" in outcome.text
+        assert facts[0].unit == "%" and facts[0].value == 1
 
 
 @pytest.mark.parametrize("group", [False, True])

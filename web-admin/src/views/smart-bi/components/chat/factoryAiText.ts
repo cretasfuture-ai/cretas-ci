@@ -31,7 +31,8 @@ const FIELD_LABELS: Record<string, string> = {
 const SNAKE_IDENTIFIER = /\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+\b/g;
 const CODE_TOKEN = /\b[A-Z0-9]+(?:-[A-Z0-9]+)+\b|\b[A-Z_]+\b/g;
 const UPPER_CODE = /\b[A-Z][A-Z_]{3,}\b/g;
-const DATED_BATCH = /-\d{8}-[A-Z]+-\d+(?:-|$)/;
+// 整串符合批号结构才保留，原料批号可带数字子序号。
+const DATED_BATCH = /^[A-Z0-9]+-\d{8}-(?:PB-\d+|MB-\d+(?:-\d+)?)$/;
 // QA 批号按完整结构识别，单个混合段也可能是 HTTP503 等状态标识。
 const QA_BATCH = /^QA-SWEEP\d+-(?:[A-Z]+-)+\d+$/;
 

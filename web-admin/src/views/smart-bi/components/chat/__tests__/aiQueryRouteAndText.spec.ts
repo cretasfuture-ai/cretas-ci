@@ -29,6 +29,18 @@ describe('sanitizeFactoryAiText (对话标准 V3)', () => {
     expect(displayed).toBe(answer.replace('：\n', '\n'));
     expect(sanitizeFactoryAiText(displayed)).toBe(displayed);
   });
+  it.each([
+    ['ERROR-20261105-SERVER-503', '-20261105--503'],
+    ['ERROR-20261105-SERVER-503-01', '-20261105--503-01'],
+    ['DEMO-20261105-PB-024-FAILED', '-20261105-PB-024-'],
+    ['SERVER-DEMO-20261105-MB-024-2', '--20261105-MB-024-2'],
+    ['DEMO-20261105-XX-024', '-20261105-XX-024'],
+  ])('日期片段不能让状态码或伪批号 %s 整串免清洗', (code, cleaned) => {
+    const prefix = '批次 DEMO-20261105-PB-024，状态：';
+    const displayed = sanitizeFactoryAiText(prefix + code);
+    expect(displayed).toBe(prefix + cleaned);
+    expect(sanitizeFactoryAiText(displayed)).toBe(displayed);
+  });
   it('保留含数字的分段编号，仍移除独立状态码和内部字段', () => {
     expect(sanitizeFactoryAiText('批次 QA-SWEEP1210-NO-RECALL-76219 FAILED TRACE_BATCH'))
       .toBe('批次 QA-SWEEP1210-NO-RECALL-76219');

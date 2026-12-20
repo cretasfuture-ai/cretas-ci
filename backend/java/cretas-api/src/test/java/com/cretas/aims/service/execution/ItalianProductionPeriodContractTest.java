@@ -129,6 +129,10 @@ class ItalianProductionPeriodContractTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
+            "in ottobre e un giorno dopo",
+            "in ottobre e una settimana dopo",
+            "Rispetto a DUE GIORNI DOPO, produzione in ottobre?",
+            "Rispetto a DUE SETTIMANE DOPO, produzione in ottobre?",
             "in ottobre rispetto a un mese dopo",
             "Produzione in ottobre rispetto a un mese dopo",
             "Rispetto a DUE MESI DOPO, produzione in ottobre?",

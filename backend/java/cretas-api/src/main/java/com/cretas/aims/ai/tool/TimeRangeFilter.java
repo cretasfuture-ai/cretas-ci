@@ -114,7 +114,7 @@ public final class TimeRangeFilter {
     private static final String OPTIONAL_ITALIAN_COUNT = "\\s+(?:\\p{L}+\\s+)?";
     private static final Pattern ITALIAN_RELATIVE_DAY = Pattern.compile(
             "(?iu)\\b(?:oggi|ieri|domani|altroieri|avantieri|dopodomani"
-                    + "|giorn[oi]\\s+(?:fa|prima|precedent[ei]|successiv[oi])"
+                    + "|giorn[oi]\\s+(?:fa|prima|dopo|precedent[ei]|successiv[oi])"
                     + "|(?:precedente|successivo)\\s+giorno"
                     + "|(?:ultimi|scorsi|passati|prossimi|precedenti|successivi)" + OPTIONAL_ITALIAN_COUNT + "giorni)\\b");
     private static final Pattern ITALIAN_YEAR = Pattern.compile("(?iu)\\bann[oi]\\b");
@@ -130,7 +130,7 @@ public final class TimeRangeFilter {
     private static final String RELATIVE_WEEK_MODIFIER =
             "(?:scors[ae]|passat[ae]|prossim[ae]|quest[ae]|ultim[ae]|precedent[ei]|corrent[ei]|successiv[ae])";
     private static final Pattern ITALIAN_RELATIVE_WEEK = Pattern.compile(
-            "(?iu)\\b(?:settiman[ae]\\s+(?:" + RELATIVE_WEEK_MODIFIER + "|fa|prima)"
+            "(?iu)\\b(?:settiman[ae]\\s+(?:" + RELATIVE_WEEK_MODIFIER + "|fa|prima|dopo)"
                     + "|" + RELATIVE_WEEK_MODIFIER + OPTIONAL_ITALIAN_COUNT + "settiman[ae])\\b");
     private static final Pattern MONTH_MODIFIER = Pattern.compile(
             "(?iu)\\h*(?:scorso|passato|prossimo|di|del|dello|dell['’]anno)\\b");

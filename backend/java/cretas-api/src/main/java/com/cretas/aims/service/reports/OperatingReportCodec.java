@@ -280,16 +280,20 @@ public class OperatingReportCodec {
         var gaps = cited.stream().filter(OperatingReportCodec::priceGap).toList();
         for (String sentence : text.split("[。；;！？]")) {
             String stockSubject = "";
+            String pendingCategory = "";
             for (String clause : sentence.replaceAll("(上期|上一期|去年同期)[，,]", "$1").split("[，,]")) {
                 if ((clause.contains("上期") || clause.contains("上一期"))
                         && !hasPeriodEvidence(clause, cited, ".previous", ".mom")) return false;
                 if (clause.contains("去年同期")
                         && !hasPeriodEvidence(clause, cited, ".lastYear", ".yoy")) return false;
 
-                // A comma can separate the stock subject from its price gap. A new category replaces it.
+                // A bare category before a comma starts a list. A complete clause has its own subject.
                 if (RAW.matcher(clause).find() || PACK.matcher(clause).find()) {
-                    stockSubject = clause;
+                    stockSubject = pendingCategory + clause;
                 }
+                String trimmed = clause.strip();
+                pendingCategory = RAW.matcher(trimmed).matches() || PACK.matcher(trimmed).matches()
+                        ? trimmed + "、" : "";
                 if (!PRICE_GAP.matcher(clause).find()) continue;
                 if ((clause.contains("存货") || clause.contains("库存")) && gaps.isEmpty()) return false;
                 for (var category : List.of(RAW, PACK)) {

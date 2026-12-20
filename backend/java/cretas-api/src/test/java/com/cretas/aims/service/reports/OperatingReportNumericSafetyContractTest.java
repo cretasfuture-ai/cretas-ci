@@ -47,6 +47,17 @@ class OperatingReportNumericSafetyContractTest {
         checkClaim(snapshot, true, "包材库存充足，原料缺单价", "inventory.r.value");
     }
 
+    @Test void commaSeparatedStockListRequiresEvidenceForBothCategories() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, false);
+        String raw = "inventory.r.value", pack = "inventory.p.value";
+        for (String claim : List.of("原料，包材均缺单价", "包材, 原材料都缺价", "原料，包装，均缺单价")) {
+            checkClaim(snapshot, false, claim, pack);
+            checkClaim(snapshot, false, claim, raw);
+            checkClaim(snapshot, true, claim, raw, pack);
+        }
+        checkClaim(report("2026-12-20", "2026-12-20", true, false), false, "原料，包材均缺单价", raw, pack);
+    }
+
     @Test void priorSalesDoNotSupportOrderCounts() {
         var snapshot = report("2026-12-20", "2026-12-20", false, true);
         checkClaim(snapshot, false, "上期订单较少", "sales.previous");

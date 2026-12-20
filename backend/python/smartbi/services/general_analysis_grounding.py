@@ -720,7 +720,11 @@ def _count_group_level(line: str, labels: set[str], level: int | None) -> int | 
         return level
     title = title.strip("# *\t:：").casefold()
     label = re.split(r"[:：]", title)[-1].strip(" *\t")
-    return depth if title in labels or label in labels else None
+    if title in labels or label in labels:
+        return depth
+    # Ignore a leading list number, but keep decimal labels intact.
+    unnumbered = re.sub(r"^(?:\d+(?:[.．](?!\d)|[、)）])|[(（]\d+[)）])", "", label)
+    return depth if unnumbered.strip(" *\t") in labels else None
 
 
 def _correct_explicit_count_total(sentence: str, result: ExecResult | None, query: str) -> tuple[str, str | None]:

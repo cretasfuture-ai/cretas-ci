@@ -171,6 +171,10 @@ def test_subset_count_cannot_replace_grouped_source_total(body):
 
 @pytest.mark.parametrize("body,expected", [
     ("## 上海\n共有2趟。", None),
+    ("## 1. 上海\n共有2趟。", None),
+    ("## 1、**上海**\n### 明细\n共有2趟。", None),
+    ("## （1）上海\n共有2趟。\n## 2. 总览\n共有5趟。", "## （1）上海\n共有2趟。\n## 2. 总览\n共有8趟。"),
+    ("## 1. 上海总览\n共有5趟。", "## 1. 上海总览\n共有8趟。"),
     ("## 城市：上海\n\n### 明细\n共有2趟。", None),
     ("**上海**\n共有2趟。", None),
     ("上海：\n共有2趟。", None),

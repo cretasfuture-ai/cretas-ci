@@ -779,9 +779,11 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
     if level is not None and (bold := _BOLD_HEADING.fullmatch(line)) and line.rstrip().endswith("**"):
         statement = bold[1].rstrip(" \t。.!！；;")
         if prefix := _EXPLICIT_COUNT_TOTAL.match(statement):
-            count = _COUNT.fullmatch(statement, prefix.end())
+            count = _COUNT.match(statement, prefix.end())
             if count and _COUNTING_UNIT.fullmatch(count["unit"]):
-                return level
+                suffix = statement[count.end():]
+                if not suffix or (count["unit"] == "条" and suffix == "记录"):
+                    return level
     return None
 
 

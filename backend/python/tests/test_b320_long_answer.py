@@ -278,7 +278,37 @@ def test_group_heading_scopes_count_until_peer_section(body, expected, limit):
     assert actual == ((checked, False) if expected is None else (expected, True))
 
 
+@pytest.mark.parametrize("body, expected", [
+    ("**上海**\n共有2条记录", None),
+    ("**上海**\n**共有2条**", None),
+    ("**上海**\n**共有2条记录**", None),
+    ("**共有5条记录**", "**共有8条记录**"),
+    ("**上海**\n**共有2条记录**\n**总览**\n**共有5条记录**",
+     "**上海**\n**共有2条记录**\n**总览**\n**共有8条记录**"),
+    ("**上海**\n**共有2条记录**\n## 总览\n共有5条记录。",
+     "**上海**\n**共有2条记录**\n## 总览\n共有8条记录。"),
+])
+def test_record_count_scope(body, expected):
+    frame = pd.DataFrame({"城市": ["上海"] * 2 + ["北京"] * 6})
+    plan = validate_plan({"group_by": ["城市"], "metrics": [{"name": "条记录", "func": "count"}]}, frame)
+    result = execute_plan(frame, plan, question="按城市统计，一共多少条记录？")
+    assert dict(result.rows) == {"上海": 2, "北京": 6}
+    checked, appended = reconcile_answer_with_totals(body, result)
+    assert appended and checked.startswith(body + "\n\n") and "全表 条记录 = 8。" in checked
+    checked, _ = strip_code_separators(checked, result)
+    actual = reconcile_free_answer(checked, frame, "zh-CN", result=result)
+    assert actual == ((checked, False) if expected is None else (expected, True))
+    if expected is None:
+        heading, statement = body.splitlines()
+        labels = set(result.all_group_labels)
+        level = _count_group_level(heading, labels, None)
+        assert level == _count_group_level(statement, labels, level) == 7
+
+
 def test_bold_count_preserves_scope_unless_it_is_a_known_heading():
+    assert _count_group_level("**共有2条记录**", {"上海", "共有2条记录"}, 9) == 7
+    assert _count_group_level("**共有2条记录明细**", {"上海"}, 9) is None
+    assert _count_group_level("**共有2趟记录**", {"上海"}, 9) is None
     assert _count_group_level("**共有2趟**", {"上海"}, 9) == 9
     assert _count_group_level("**共有2趟**", {"上海", "共有2趟"}, 9) == 7
     assert _count_group_level("**共有2趟明细**", {"上海"}, 9) is None

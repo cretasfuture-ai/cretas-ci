@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 final class NumberSourceUnits {
     enum Kind { WEIGHT, MONEY, PERCENT, COUNT, BOX, OTHER, UNKNOWN }
 
-    private static final String WEIGHT = "kgs?|斤|千克|公斤|吨|t|kilograms?|chilogramm[oi]|tonnes?|tonnellat[ae]";
+    private static final String WEIGHT = "kgs?|g|斤|千克|克|公斤|吨|t|kilograms?|chilogramm[oi]|tonnes?|tonnellat[ae]";
     private static final String MONEY = "元|块钱|人民币|[¥￥€]|yuan|rmb|cny|euros?|eur";
     private static final String GAP = "[\\p{Zs}\\t*\u0060]*";
     private static final int UNIT_FLAGS = Pattern.CASE_INSENSITIVE;

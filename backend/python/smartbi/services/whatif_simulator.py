@@ -30,6 +30,9 @@ class MissingCostError(ValueError):
     """The upload has no cost figure, so profit cannot be simulated (B676-R2)."""
 
 
+# Match single-character quantity units as separate labels, so 配件销售额 stays valid.
+_QUANTITY_UNIT = re.compile(r"(?<![^\W_])[件吨箱斤个台瓶袋包盒套克升](?![^\W_])")
+
 _NON_REVENUE_WORDS = (
     '成本', '采购', '费用', '支出', '工资', '租金', '房租', '进货',
     '退款', '退货', '库存', '数量', '销量',
@@ -170,7 +173,9 @@ class WhatIfSimulator:
         cs = CostStructure()
         cols_lower = {c: self._header_text(c) for c in df.columns}
 
-        revenue_col = self._find_column(cols_lower, [
+        revenue_candidates = {col: label for col, label in cols_lower.items()
+                              if not _QUANTITY_UNIT.search(label)}
+        revenue_col = self._find_column(revenue_candidates, [
             '营业收入', '收入', '销售额', '销售收入', '销售金额', 'revenue', 'sales',
             '总收入', '营收',
         ], exclude=_NON_REVENUE_WORDS)

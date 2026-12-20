@@ -708,14 +708,17 @@ def _is_complete_count_breakdown(suffix: str, result: ExecResult, column: str, u
     return len(expected) == len(details) and expected == set(details)
 
 
+_GROUP_LIST_NUMBER = re.compile(r"^(?:\d+(?:[.．](?!\d)|[、)）])|[(（]\d+[)）])")
+
+
 def _count_group_level(line: str, labels: set[str], level: int | None) -> int | None:
     """Keep a group's scope through nested headings until a peer or parent starts."""
     title = line.strip()
     depth = len(title) - len(title.lstrip("#"))
     if not depth:
-        if not (_BOLD_HEADING.fullmatch(title) or title.endswith((":", "："))):
+        if not (_BOLD_HEADING.fullmatch(_GROUP_LIST_NUMBER.sub("", title)) or title.endswith((":", "："))):
             return level
-        depth = 7  # Unnumbered labels sit below Markdown headings.
+        depth = 7  # Standalone labels sit below Markdown headings.
     if level is not None and depth > level:
         return level
     title = title.strip("# *\t:：").casefold()
@@ -723,7 +726,7 @@ def _count_group_level(line: str, labels: set[str], level: int | None) -> int | 
     if title in labels or label in labels:
         return depth
     # Ignore a leading list number, but keep decimal labels intact.
-    unnumbered = re.sub(r"^(?:\d+(?:[.．](?!\d)|[、)）])|[(（]\d+[)）])", "", label)
+    unnumbered = _GROUP_LIST_NUMBER.sub("", label)
     return depth if unnumbered.strip(" *\t") in labels else None
 
 

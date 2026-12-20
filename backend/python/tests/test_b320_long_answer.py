@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from smartbi.services.general_analysis_grounding import reconcile_free_answer
+from smartbi.services.general_analysis_grounding import _count_group_level, reconcile_free_answer
 from smartbi.services.row_level_qa import (
     ExecResult, execute_plan, reconcile_answer_with_totals, strip_code_separators, validate_plan,
 )
@@ -177,6 +177,8 @@ def test_subset_count_cannot_replace_grouped_source_total(body):
     ("## 1. 上海总览\n共有5趟。", "## 1. 上海总览\n共有8趟。"),
     ("## 城市：上海\n\n### 明细\n共有2趟。", None),
     ("**上海**\n共有2趟。", None),
+    ("1. **上海**\n共有2趟。", None),
+    ("（1）**上海**\n共有2趟。\n2、**总览**\n共有5趟。", "（1）**上海**\n共有2趟。\n2、**总览**\n共有8趟。"),
     ("上海：\n共有2趟。", None),
     ("## 上海\n共有2趟。\n## 总览\n共有5趟。", "## 上海\n共有2趟。\n## 总览\n共有8趟。"),
     ("## 总览\n共有5趟。", "## 总览\n共有8趟。"),
@@ -196,6 +198,13 @@ def test_group_heading_scopes_count_until_peer_section(body, expected, limit):
     checked, _ = strip_code_separators(checked, result)
     actual = reconcile_free_answer(checked, frame, "zh-CN", result=result)
     assert actual == ((checked, False) if expected is None else (expected, True))
+
+
+def test_numbered_bold_heading_preserves_decimal_labels():
+    assert _count_group_level("1. **上海**", {"上海"}, None) == 7
+    assert _count_group_level("1. **1.5**", {"1.5"}, None) == 7
+    assert _count_group_level("**1.5**", {"5"}, None) is None
+    assert _count_group_level("1.5 **上海**", {"上海"}, None) is None
 
 
 def test_grouped_count_keeps_other_requested_total_and_chart_note():

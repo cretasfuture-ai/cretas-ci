@@ -246,8 +246,10 @@ public class OperatingReportCodec {
             "原材?料|raw material", java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final java.util.regex.Pattern PACK = java.util.regex.Pattern.compile(
             "包材|包装|packaging", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final String PRICE = "(?:(?:采购)?(?:单价|价格)|采购价)";
+    private static final String MISSING_PRICE = "(?:缺少?|缺失|缺乏)" + PRICE + "|缺价";
     private static final java.util.regex.Pattern PRICE_GAP = java.util.regex.Pattern.compile(
-            "(?:缺少?|缺失|缺乏|没有|未(?:填写?|录入|补录|登记|提供|维护|设置)|无)(?:(?:采购)?(?:单价|价格)|采购价)|缺价|"
+            "(?<negation>不\\s*)?(?:" + MISSING_PRICE + ")|(?:没有|未(?:填写?|录入|补录|登记|提供|维护|设置)|无)" + PRICE + "|"
                     + "(?:单价|价格|采购价)(?:均|都|全部|部分)?(?:(?:存在|有)?(?:缺失|缺漏)|不全|[尚仍]?未(?:填写?|录入|补录|登记|提供|维护|设置)|为空)|价格覆盖率不足");
 
     // A relative day describes the entire reporting window, anchored to the stored fetch date.
@@ -280,6 +282,8 @@ public class OperatingReportCodec {
         var cited = refs.stream().map(metrics::get).filter(java.util.Objects::nonNull).toList();
         if (!periodValuesMatch(insight.text(), cited)) return false;
         var gaps = cited.stream().filter(OperatingReportCodec::priceGap).toList();
+        var fullyPriced = cited.stream().filter(m -> m.id().startsWith("inventory.") && m.id().endsWith(".value")
+                && m.label() != null && m.coverage() != null && m.coverage().compareTo(java.math.BigDecimal.ONE) == 0).toList();
         for (String sentence : text.split("[。；;！？]")) {
             String stockSubject = "";
             String pendingCategory = "";
@@ -295,18 +299,22 @@ public class OperatingReportCodec {
                 }
                 String trimmed = clause.strip().replaceFirst("^(?:部分|少量|少数|个别|一些|全部|所有|大部分|多数)\\s*", "");
                 trimmed = trimmed.replaceFirst("\\s*(?:库存|存货)$", "");
-                boolean gap = PRICE_GAP.matcher(clause).find();
+                var prices = PRICE_GAP.matcher(clause);
+                boolean priceClaim = prices.find();
                 if (RAW.matcher(trimmed).matches() || PACK.matcher(trimmed).matches()) {
                     pendingCategory = trimmed + "、";
                 } else if (!(trimmed.startsWith("无论") || trimmed.startsWith("不论") || trimmed.startsWith("不管"))
-                        || gap) {
+                        || priceClaim) {
                     pendingCategory = "";
                 }
-                if (!gap) continue;
-                if ((clause.contains("存货") || clause.contains("库存")) && gaps.isEmpty()) return false;
-                for (var category : List.of(RAW, PACK)) {
-                    if (category.matcher(stockSubject).find()
-                            && gaps.stream().noneMatch(m -> category.matcher(m.label()).find())) return false;
+                while (priceClaim) {
+                    var evidence = prices.group("negation") == null ? gaps : fullyPriced;
+                    if ((clause.contains("存货") || clause.contains("库存")) && evidence.isEmpty()) return false;
+                    for (var category : List.of(RAW, PACK)) {
+                        if (category.matcher(stockSubject).find()
+                                && evidence.stream().noneMatch(m -> category.matcher(m.label()).find())) return false;
+                    }
+                    priceClaim = prices.find();
                 }
             }
         }
@@ -322,7 +330,8 @@ public class OperatingReportCodec {
     private static final java.util.regex.Pattern VALUE_LINK = java.util.regex.Pattern.compile(
             "\\s*(?:数|总额)?\\s*(?:实际(?:值)?\\s*)?(?:(?:共计?|合计|累计|总计)\\s*)?"
                     + "(?:(?:仅仅?|只)\\s*)?"
-                    + "(?:(?:暂?为|是|有|录得|实现|高达|[约已]?达到?|约为?)\\s*[:：]?|[:：=])?\\s*(?:人民币\\s*)?");
+                    + "(?:(?:暂?为|是|有|录得|实现|高达|[约已]?达到?|约为?)\\s*[:：]?|[:：=])?\\s*"
+                    + "(?:约\\s*)?(?:人民币\\s*)?");
 
     private static final java.util.regex.Pattern LINKED_AMOUNT = java.util.regex.Pattern.compile(
             VALUE_LINK.pattern() + PLACEHOLDER.pattern());

@@ -138,6 +138,22 @@ class OperatingReportNumericSafetyContractTest {
         checkClaim(incomplete, true, "包材采购价缺失", "inventory.p.value");
     }
 
+    @Test void approximateAmountsStillBindToTheStatedPeriod() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        for (String link : List.of("为约", "约为人民币", "暂为 约人民币", "，合计为约")) {
+            checkClaim(snapshot, false, "今日销售额" + link + "{{sales.lastYear}}", "sales.lastYear");
+            checkClaim(snapshot, true, "今日销售额" + link + "{{sales.taxed}}", "sales.taxed");
+        }
+    }
+
+    @Test void negatedPriceGapRequiresCompleteCoverageForThatCategory() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        checkClaim(snapshot, true, "包材并不缺单价", "inventory.p.value");
+        checkClaim(snapshot, false, "原料不缺单价", "inventory.r.value");
+        checkClaim(snapshot, false, "原料并不缺单价", "inventory.p.value");
+        checkClaim(snapshot, true, "包材不缺单价，原料缺单价", "inventory.p.value", "inventory.r.value");
+    }
+
     @Test void reachedSalesRequireTheStatedPeriod() {
         var snapshot = report("2026-12-20", "2026-12-20", false, true);
         checkClaim(snapshot, false, "本期销售额已达{{sales.previous}}", "sales.previous");

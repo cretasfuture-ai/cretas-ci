@@ -712,10 +712,15 @@ _GROUP_LIST_NUMBER = re.compile(r"^(?:\d+(?:[.．](?!\d)|[、)）])|[(（]\d+[)�
 _GROUP_UNDERSCORE_BOLD = re.compile(r"__((?!\s)(?:(?!__).)+(?<!\s))__")
 
 
-def _group_label_text(text: str) -> str:
-    # Only unwrap a complete bold span. Underscores can be part of a label.
+def _group_label_text(text: str, labels: set[str]) -> str:
+    # Preserve literal underscores. Only unwrap italics for a known group.
+    if text in labels:
+        return text
     match = _GROUP_UNDERSCORE_BOLD.fullmatch(text)
-    return match[1] if match else text
+    if match:
+        return match[1]
+    italic = re.fullmatch(r"_([^\s_](?:.*[^\s_])?)_", text)
+    return italic[1] if italic and italic[1] in labels else text
 
 
 def _count_group_level(line: str, labels: set[str], level: int | None) -> int | None:
@@ -736,17 +741,14 @@ def _count_group_level(line: str, labels: set[str], level: int | None) -> int | 
     if level is not None and depth > level:
         return level
     title = title.strip("# *\t:：").casefold()
-    if title in labels:
-        return depth
-    title = _group_label_text(title)
+    title = _group_label_text(title, labels)
     if title in labels:
         return depth
     # A label can sit between a dimension and a detail heading (城市：上海：明细).
     for part in re.split(r"[:：]", title):
         label = part.strip(" *\t")
         unnumbered = _GROUP_LIST_NUMBER.sub("", label).strip(" *\t")
-        if (label in labels or unnumbered in labels
-                or _group_label_text(label) in labels or _group_label_text(unnumbered) in labels):
+        if _group_label_text(label, labels) in labels or _group_label_text(unnumbered, labels) in labels:
             return depth
     return None
 

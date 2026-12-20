@@ -723,16 +723,18 @@ def _correct_explicit_count_total(sentence: str, result: ExecResult | None, quer
             or not _unit_matches(claim["unit"], f"{column} {query}")):
         return sentence, None
     # A qualifier on either side of the count may describe only a subset.
-    # Filtered aggregates already carry the scope used for their count.
-    if result.mode != "aggregate" or not result.filters_desc:
-        # A comma followed by 其中 introduces a breakdown of the preceding total.
-        suffix = sentence[claim.end():].strip(" \t*。.!！；;")
-        if claim["unit"] == "条":
-            suffix = suffix.removeprefix("记录").lstrip()
-        if (sentence[prefix.end():claim.start()].strip()
-                or (suffix and not re.match(r"[，,]\s*其中", suffix)
-                    and not _is_complete_count_breakdown(suffix, result, column, claim["unit"]))):
-            return sentence, None
+    if sentence[prefix.end():claim.start()].strip():
+        return sentence, None
+    suffix = sentence[claim.end():].strip(" \t*。.!！；;")
+    if claim["unit"] == "条":
+        suffix = suffix.removeprefix("记录").lstrip()
+    # Only the matching status filter establishes that 未登记 covers the aggregate.
+    missing_status = (result.mode == "aggregate" and suffix == "未登记"
+                      and any(f in {"状态 == 缺失", "状态 == '缺失'", "状态 == '未登记'", "状态 == 未登记"}
+                              for f in result.filters_desc))
+    if (suffix and not missing_status and not re.match(r"[，,]\s*其中", suffix)
+            and not _is_complete_count_breakdown(suffix, result, column, claim["unit"])):
+        return sentence, None
     if _matches(total, claim):
         return sentence, column
     start, end = claim.span("n")

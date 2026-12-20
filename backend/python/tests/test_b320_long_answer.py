@@ -23,6 +23,24 @@ def test_verified_total_is_the_only_version(locale, statement, unit):
     assert reconcile_free_answer(answer, frame, locale) == (answer, False)
 
 
+@pytest.mark.parametrize("body,expected", [
+    ("总计：上海2趟。", None),
+    ("共有2趟来自上海。", None),
+    ("共有8趟来自上海。", None),
+    ("共有2趟未登记。", None),
+    ("共有5趟。", "共有8趟。"),
+    ("共有5趟，其中上海2趟。", "共有8趟，其中上海2趟。"),
+])
+def test_filtered_aggregate_count_scope(body, expected):
+    frame = pd.DataFrame({"月份": [5] * 8 + [6], "城市": ["上海"] * 2 + ["北京"] * 7})
+    result = ExecResult(["趟"], [[8]], 9, 8, mode="aggregate", filters_desc=["月份 == 5"],
+                        metric_functions={"趟": "count"}, totals={"趟": 8}, asks_total=True)
+    checked, appended = reconcile_answer_with_totals(body, result)
+    assert appended and checked.startswith(body + "\n\n") and "全表 趟 = 8。" in checked
+    actual = reconcile_free_answer(checked, frame, "zh-CN", result=result)
+    assert actual == ((checked, False) if expected is None else (expected, True))
+
+
 def test_verified_group_keeps_chart_warning_without_second_answer():
     frame = pd.DataFrame({"车间": ["甲", "甲", "乙"]})
     answer, changed = reconcile_free_answer(

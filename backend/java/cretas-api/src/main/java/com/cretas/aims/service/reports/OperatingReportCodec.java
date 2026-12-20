@@ -92,6 +92,7 @@ public class OperatingReportCodec {
         if (root.size() != 1 || !root.path("conclusions").isArray()) throw new InvalidOutput("conclusion-root");
         if (root.path("conclusions").size() > 8) throw new InvalidOutput("conclusion-count");
         var names = businessNames(metrics.values());
+        var storedMetrics = metricsById(snapshot);
         var sourceTokens = snapshot.sources().stream().map(OperatingReportSnapshot.SourceReceipt::endpoint)
                 .filter(java.util.Objects::nonNull)
                 .flatMap(path -> java.util.Arrays.stream(path.split("[^A-Za-z0-9_-]+")))
@@ -100,7 +101,9 @@ public class OperatingReportCodec {
         List<InvalidOutput> rejected = new ArrayList<>();
         for (var item : root.path("conclusions")) {
             try {
-                result.add(conclusion(item, metrics, names, sourceTokens));
+                var insight = conclusion(item, metrics, names, sourceTokens);
+                if (!supported(insight, snapshot, storedMetrics)) throw new InvalidOutput("unsupported-claim");
+                result.add(insight);
             } catch (InvalidOutput rejection) {
                 rejected.add(rejection);
             }
@@ -239,6 +242,57 @@ public class OperatingReportCodec {
         return DUP_UNIT.matcher(t).replaceAll("$1");
     }
 
+    private static final java.util.regex.Pattern RAW = java.util.regex.Pattern.compile(
+            "原材?料|raw material", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern PACK = java.util.regex.Pattern.compile(
+            "包材|包装|packaging", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern PRICE_GAP = java.util.regex.Pattern.compile(
+            "(?:缺少?|缺失|缺乏|没有|未填|无)(?:单价|价格)|缺价|(?:单价|价格)(?:缺失|不全|未填|为空|缺漏)|价格覆盖率不足");
+
+    // A relative day describes the entire reporting window, anchored to the stored fetch date.
+    private static boolean matchesDay(OperatingReportSnapshot snapshot, int offset) {
+        String fetched = snapshot.fetchedAt();
+        if (fetched == null || fetched.length() < 10) return false;
+        try {
+            String date = java.time.LocalDate.parse(fetched.substring(0, 10)).plusDays(offset).toString();
+            return date.equals(snapshot.periodStart()) && date.equals(snapshot.periodEnd());
+        } catch (java.time.DateTimeException invalid) {
+            return false;
+        }
+    }
+
+    private static boolean priceGap(OperatingReportSnapshot.Metric metric) {
+        return metric.id().startsWith("inventory.") && metric.id().endsWith(".value")
+                && metric.value() == null && metric.label() != null && metric.coverage() != null
+                && metric.coverage().signum() >= 0 && metric.coverage().compareTo(java.math.BigDecimal.ONE) < 0
+                && metric.missingReason() != null && metric.missingReason().contains("缺单价");
+    }
+
+    // Resolve canonical refs after short-id expansion. Never borrow evidence from unrelated snapshot rows.
+    private static boolean supported(OperatingReportSnapshot.Insight insight, OperatingReportSnapshot snapshot,
+            Map<String, OperatingReportSnapshot.Metric> metrics) {
+        if (insight.text() == null) return false;
+        String text = PLACEHOLDER.matcher(insight.text()).replaceAll(" ");
+        if ((text.contains("昨日") || text.contains("昨天")) && !matchesDay(snapshot, -1)) return false;
+        if ((text.contains("今日") || text.contains("今天")) && !matchesDay(snapshot, 0)) return false;
+        var refs = insight.refs() == null ? List.<String>of() : insight.refs();
+        var cited = refs.stream().map(metrics::get).filter(java.util.Objects::nonNull).toList();
+        if ((text.contains("上期") || text.contains("上一期"))
+                && cited.stream().noneMatch(m -> m.id().endsWith(".previous") || m.id().endsWith(".mom"))) return false;
+        if (text.contains("去年同期")
+                && cited.stream().noneMatch(m -> m.id().endsWith(".lastYear") || m.id().endsWith(".yoy"))) return false;
+        for (String clause : text.split("[，,。；;！？]")) {
+            if (!PRICE_GAP.matcher(clause).find()) continue;
+            var gaps = cited.stream().filter(OperatingReportCodec::priceGap).toList();
+            if ((clause.contains("存货") || clause.contains("库存")) && gaps.isEmpty()) return false;
+            for (var category : List.of(RAW, PACK)) {
+                if (category.matcher(clause).find()
+                        && gaps.stream().noneMatch(m -> category.matcher(m.label()).find())) return false;
+            }
+        }
+        return true;
+    }
+
     /** 占位符换成真实指标值; 引用的指标已被遮 / 无值 → 返回 empty (整条不显示)。 */
     static Optional<String> fillNarrative(String text, Map<String, OperatingReportSnapshot.Metric> metrics) {
         var m = PLACEHOLDER.matcher(text);
@@ -302,7 +356,8 @@ public class OperatingReportCodec {
             boolean any = false;
             if (snapshot.insights() != null) for (var insight : snapshot.insights()) {
                 if (insight.kind() == OperatingReportSnapshot.InsightKind.NARRATIVE) {
-                    var filled = fillNarrative(insight.text() == null ? "" : insight.text(), metrics);
+                    if (!supported(insight, snapshot, metrics)) continue;
+                    var filled = fillNarrative(insight.text(), metrics);
                     if (filled.isPresent()) { text.append("- ").append(label(filled.get())).append('\n'); any = true; }
                     continue;
                 }
@@ -354,7 +409,8 @@ public class OperatingReportCodec {
         var metrics = metricsById(snapshot);
         if (snapshot.insights() != null) for (var insight : snapshot.insights())
             if (insight.kind() == OperatingReportSnapshot.InsightKind.NARRATIVE) {
-                var filled = fillNarrative(insight.text() == null ? "" : insight.text(), metrics);
+                if (!supported(insight, snapshot, metrics)) continue;
+                var filled = fillNarrative(insight.text(), metrics);
                 if (filled.isPresent()) return filled.get();
             }
         return null;

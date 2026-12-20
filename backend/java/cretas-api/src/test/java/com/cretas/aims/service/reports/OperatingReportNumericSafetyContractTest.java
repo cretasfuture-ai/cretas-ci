@@ -14,6 +14,86 @@ import static org.junit.jupiter.api.Assertions.*;
 import static com.cretas.aims.service.reports.OperatingReportSnapshot.*;
 
 class OperatingReportNumericSafetyContractTest {
+    private final OperatingReportCodec codec = new OperatingReportCodec(new ObjectMapper());
+
+    private Metric stock(String id, String label, boolean complete) {
+        return new Metric("inventory." + id + ".value", label + " 存货价值", complete ? BigDecimal.TEN : null,
+                "元", complete ? null : "存在缺单价批次或价格覆盖率未知；不可把部分估值当总价值",
+                complete ? BigDecimal.ONE : new BigDecimal("0.5"), "stock-summary");
+    }
+
+    private OperatingReportSnapshot report(String start, String end, boolean rawFull, boolean packFull) {
+        return new OperatingReportSnapshot(SCHEMA, Status.SUCCESS, start.equals(end) ? "daily" : "weekly",
+                start, end, "2026-12-20T20:10:00+08:00", List.of(),
+                List.of(new Section("sales", "经营", true, "query", List.of(
+                        new Metric("sales.orders", "订单数", BigDecimal.ONE, "单", null, null, "orders"),
+                        new Metric("sales.previous", "上一期间含税销售额", BigDecimal.TEN, "元", null, null, "previous"),
+                        stock("r", "原料", rawFull), stock("p", "测试包装", packFull)))), List.of(), null);
+    }
+
+    private void checkClaim(OperatingReportSnapshot report, boolean valid, String claim, String... refs) {
+        String raw = new ObjectMapper().valueToTree(Map.of("conclusions",
+                List.of(Map.of("text", claim, "refs", refs)))).toString();
+        if (valid) assertEquals(1, codec.parseModelOutput(raw, report).size(), claim);
+        else assertThrows(OperatingReportCodec.InvalidOutput.class, () -> codec.parseModelOutput(raw, report), claim);
+    }
+
+    @Test void relativeDaysMustMatchTheWholePeriodAtFetchTime() {
+        var today = report("2026-12-20", "2026-12-20", false, true);
+        var yesterday = report("2026-12-19", "2026-12-19", false, true);
+        var week = report("2026-12-14", "2026-12-20", false, true);
+        for (var snapshot : List.of(today, yesterday, week)) {
+            checkClaim(snapshot, snapshot == yesterday, "昨日订单较少", "sales.orders");
+            checkClaim(snapshot, snapshot == today, "今天订单较少", "sales.orders");
+            checkClaim(snapshot, true, "本期订单较少", "sales.orders");
+            checkClaim(snapshot, false, "上期订单较少", "sales.orders");
+            checkClaim(snapshot, true, "上期销售额较低", "sales.previous");
+            checkClaim(snapshot, false, "去年同期销售额较低", "sales.previous");
+        }
+    }
+
+    @Test void eachMissingPriceCategoryNeedsItsOwnReferencedGap() {
+        String r = "inventory.r.value", p = "inventory.p.value";
+        for (boolean raw : List.of(false, true)) for (boolean pack : List.of(false, true)) {
+            var snapshot = report("2026-12-20", "2026-12-20", raw, pack);
+            checkClaim(snapshot, false, "部分原料与包材缺单价", r);
+            checkClaim(snapshot, !raw && !pack, "原材料和包装材料单价缺失", r, p);
+            checkClaim(snapshot, !raw, "原料缺价", r, p);
+            checkClaim(snapshot, !pack, "包材缺单价", p);
+            checkClaim(snapshot, false, "包材缺单价", r);
+        }
+    }
+
+    @Test void shortRefsKeepSupportedClaimsAndCountOnlyRejectedOnes() {
+        var input = codec.modelInput(report("2026-12-20", "2026-12-20", false, true));
+        String rawId = input.ids().entrySet().stream().filter(e -> e.getValue().equals("inventory.r.value"))
+                .findFirst().orElseThrow().getKey();
+        var parsed = codec.parseModelOutput("""
+                {"conclusions":[
+                  {"text":"原料缺单价","refs":["%1$s"]},
+                  {"text":"包材缺单价","refs":["%1$s"]},
+                  {"text":"昨天订单偏少","refs":[]},
+                  {"text":"本期应复核库存","refs":[]},
+                  {"text":"请及时维护价格","refs":[]}
+                ]}
+                """.formatted(rawId), input);
+        assertEquals(2, parsed.omitted());
+        assertEquals(3, parsed.insights().size());
+        assertEquals(List.of("inventory.r.value"), parsed.insights().getFirst().refs());
+    }
+
+    @Test void storedDailyNarrativesAreCheckedInPreviewAndBody() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true).withInsights(List.of(
+                new Insight(InsightKind.NARRATIVE, null, null, "昨日仅有一单业务", List.of("sales.orders")),
+                new Insight(InsightKind.NARRATIVE, null, null, "部分原料与包材缺单价", List.of("inventory.r.value")),
+                new Insight(InsightKind.NARRATIVE, null, null, "本期订单较少", List.of("sales.orders"))));
+        assertEquals("本期订单较少", codec.previewLine(snapshot));
+        String body = codec.render(snapshot, true);
+        assertFalse(body.contains("昨日仅有"));
+        assertFalse(body.contains("包材缺单价"));
+        assertTrue(body.contains("本期订单较少"));
+    }
+
     @Test void modelMayOnlySelectExistingMetricReferencesAndEnums(){
         var codec=new OperatingReportCodec(new ObjectMapper());
         var snapshot=new OperatingReportSnapshot(SCHEMA,Status.SUCCESS,"daily","2026-01-01","2026-01-01","2026-01-01",List.of(),

@@ -31,6 +31,20 @@ class FactoryNumberProvenanceContractTest {
     }
 
     @Test
+    void explicitPieceQuantityCannotGroundAnAmount() {
+        for (var row : List.of(Map.of("quantity", 360, "unit", "块"),
+                Map.of("quantity", 360, "quantityUnit", " 块 "),
+                Map.of("shipped_qty", 360, "shipped_qty_unit", "块"))) {
+            assertUnitConflict("本次合计 360 元。", "360", row);
+            assertUnitConflict("本次合计 360 块钱。", "360", row);
+            assertUnitsPass("切成 360 块。", "zh-CN", row);
+        }
+        assertUnitsPass("本次合计 360 元。", "zh-CN",
+                Map.of("quantity", 360, "unit", "块", "totalAmount", 360));
+        assertUnitsPass("价格 360 块钱。", "zh-CN", Map.of("quantity", 360, "unit", "块钱"));
+    }
+
+    @Test
     void bareKuaiIsAmbiguousButKuaiQianIsMoney() {
         var counts = Map.of("itemCount", 38);
         assertUnitsPass("切成 38 块。", "zh-CN", counts);

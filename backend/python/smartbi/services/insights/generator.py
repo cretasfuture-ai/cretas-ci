@@ -65,7 +65,7 @@ def _italian_trend_label(prose: str, *, is_title: bool) -> bool:
     # "in" is also Italian between a metric and a trend. Match the entire
     # label so extra prose or formatting still goes through strict validation.
     parts = prose.casefold().split()
-    if is_title and parts[1:] == ["in", "forte", "crescita"]:
+    if is_title and len(parts) == 4 and parts[1:3] == ["in", "forte"] and parts[3] in {"crescita", "calo"}:
         return parts[0] in _METRIC_NOUNS["it-IT"]
     if len(parts) == 5 and parts[3] == "del" and re.fullmatch(r"[0-9]+(?:[,.][0-9]+)?%", parts[4]):
         parts = parts[:3]
@@ -94,8 +94,8 @@ def _check_display_language(insight, locale, names):
             words = set(_WORDS.findall(prose.casefold()))
             if any(words & markers for markers in _LANGUAGE_WORDS.values()):
                 require_language(text, locale, names=names)
-            elif field == "title" and locale in _METRIC_NOUNS:
-                # Headings may omit function words. Only use metric nouns as
+            elif field in {"title", "action_items"} and locale in _METRIC_NOUNS:
+                # Headings and actions may omit function words. Only use metric nouns as
                 # language evidence in phrases, leaving standalone labels alone.
                 terms = {part.casefold() for part in prose.split() if part.isalpha()}
                 if len(terms) >= 2 and any(

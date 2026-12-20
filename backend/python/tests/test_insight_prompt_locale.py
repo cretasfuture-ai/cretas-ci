@@ -142,15 +142,15 @@ def test_insight_title_language(locale, body, local_title, foreign_title, foreig
         assert result["insights"] == [insight]
 
 
-@pytest.mark.parametrize("title", ["Vendite in forte crescita", "Ricavi IN FORTE CRESCITA"])
-def test_italian_strong_growth_title(title):
+@pytest.mark.parametrize("title", ["Vendite in forte crescita", "Ricavi IN FORTE CRESCITA", "Vendite in forte calo"])
+def test_italian_strong_trend_title(title):
     insight = {"source": "llm", "text": "Il fatturato è aumentato.", "title": title}
     assert _generate_display_fields(insight, locale="it-IT") == {
         "success": True, "insights": [insight], "totalGenerated": 1, "method": "llm", "cacheHit": False,
     }
 
 
-@pytest.mark.parametrize("action", ["Controllare le scorte", "Ridurre subito gli sprechi"])
+@pytest.mark.parametrize("action", ["Controllare le scorte", "Ridurre subito gli sprechi", "Controllare scorte"])
 def test_english_insight_rejects_italian_action(action):
     insight = {"source": "llm", "text": "Revenue increased this quarter.",
                "action_items": ["Check the inventory", action]}
@@ -161,7 +161,7 @@ def test_english_insight_rejects_italian_action(action):
 
 @pytest.mark.parametrize("title", [
     "Vendite in crescita", "Vendite in crescita del 10%",
-    "Vendite in forte crescita",
+    "Vendite in forte crescita", "Vendite in forte calo",
     "Vendite in crescita del 10,5%", "Ricavi in calo del 0.25%",
 ])
 def test_english_insight_rejects_italian_trend(title):
@@ -184,6 +184,9 @@ def test_english_insight_rejects_italian_trend(title):
     {"title": "Vendite in forte crescita", "text": "Revenue increased this quarter."},
     {"title": "Vendite in forte crescita", "opportunities": [{"title": "Sales in decline"}]},
     {"metric": "Vendite in forte crescita"},
+    {"action_items": ["Vendite in forte calo"]},
+    {"title": "Vendite in forte calo this quarter"},
+    {"title": "**Vendite in forte calo**"},
     {"title": "**Vendite in crescita**"},
     {"title": "**Vendite in crescita del 10%**"},
     {"title": "Vendite in crescita del 10% this quarter"},
@@ -226,6 +229,8 @@ def test_display_language_cache_version(monkeypatch, locale):
     ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Vendite in crescita del 10,5%", "Controllare le scorte"),
     ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Ricavi in calo del 0.25%", "Controllare le scorte"),
     ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Vendite", "Controllare le scorte"),
+    ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Vendite", "Controllare scorte"),
+    ({"locale": "en-US"}, "Revenue increased this quarter.", "Sales", "Scorte"),
     ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Vendite in crescita", "Controllare le scorte"),
     ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Ricavi in calo", "Controllare le scorte"),
     ({"locale": "en-US"}, "Revenue increased this quarter.", "SKU-42", "Check the inventory"),

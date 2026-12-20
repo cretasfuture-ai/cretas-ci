@@ -1787,10 +1787,14 @@ const bomVersionLines = computed<BomVersionLine[]>(() => {
   const ensure = (id: string, name: string): BomVersionLine => {
     let line = byId.get(id);
     if (!line) {
+      const displayName = (candidate?: string | null) => {
+        const label = visibleWorkflowLabel(candidate);
+        return label === id ? '' : label;
+      };
       line = {
         productId: id,
-        productName: visibleWorkflowLabel(name)
-          || (id === props.productTypeId && visibleWorkflowLabel(props.productName))
+        productName: displayName(name)
+          || (id === props.productTypeId && displayName(props.productName))
           || workflowText('production.workflow_apply.unnamed_material'),
         activeVersion: activeBomByProduct.value[id]?.version ?? null,
         draftVersion: null,

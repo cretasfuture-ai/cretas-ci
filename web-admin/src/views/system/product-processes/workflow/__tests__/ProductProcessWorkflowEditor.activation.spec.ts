@@ -426,12 +426,19 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
     });
   });
 
-  it.each(['en-US', 'it-IT'] as const)('localizes an unnamed second output without a BOM in %s', async (locale) => {
+  it.each([
+    ['en-US', '', 'Unnamed material'],
+    ['en-US', 'PT-B', 'Unnamed material'],
+    ['en-US', 'Product B', 'Product B'],
+    ['it-IT', '', 'Materiale senza nome'],
+    ['it-IT', 'PT-B', 'Materiale senza nome'],
+    ['it-IT', 'Product B', 'Product B'],
+  ] as const)('localizes a second output without a BOM in %s with name "%s"', async (locale, name, expected) => {
     setExplicitLocale(locale);
     const graph = definition('PT-A', 'DRAFT', 1, 43);
     graph.nodes.push({
       ...graph.nodes[2], id: 'finished-b',
-      data: { ...graph.nodes[2].data, skuId: 'PT-B', name: '' },
+      data: { ...graph.nodes[2].data, skuId: 'PT-B', name },
     });
     apiMocks.getProductProcessWorkflow.mockResolvedValue({ success: true, data: graph });
     const get = apiMocks.get.getMockImplementation()!;
@@ -443,10 +450,12 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
       const detail = wrapper.get('.version-status-detail');
       const rows = detail.findAll('[data-testid="workflow-version-status-row"]');
       expect(rows).toHaveLength(2);
-      expect(rows[1].get('strong').text()).toBe(locale === 'en-US' ? 'Unnamed material' : 'Materiale senza nome');
+      const summary = wrapper.get('[data-testid="workflow-version-status-toggle"]').text();
+      expect(summary).toContain(expected + (locale === 'en-US' ? '：No BOM' : '：Distinta base assente'));
+      expect(summary).not.toContain('PT-B');
+      expect(rows[1].get('strong').text()).toBe(expected);
       expect(rows[1].text()).toContain(locale === 'en-US' ? 'No active BOM' : 'Nessuna distinta base attiva');
       expect(detail.text()).not.toContain('PT-B');
-      expect(wrapper.get('[data-testid="workflow-version-status-toggle"]').text()).not.toContain('PT-B');
     } finally {
       wrapper.unmount();
       setExplicitLocale();

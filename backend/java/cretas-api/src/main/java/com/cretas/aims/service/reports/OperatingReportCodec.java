@@ -277,20 +277,36 @@ public class OperatingReportCodec {
         if ((text.contains("今日") || text.contains("今天")) && !matchesDay(snapshot, 0)) return false;
         var refs = insight.refs() == null ? List.<String>of() : insight.refs();
         var cited = refs.stream().map(metrics::get).filter(java.util.Objects::nonNull).toList();
-        if ((text.contains("上期") || text.contains("上一期"))
-                && cited.stream().noneMatch(m -> m.id().endsWith(".previous") || m.id().endsWith(".mom"))) return false;
-        if (text.contains("去年同期")
-                && cited.stream().noneMatch(m -> m.id().endsWith(".lastYear") || m.id().endsWith(".yoy"))) return false;
-        for (String clause : text.split("[，,。；;！？]")) {
-            if (!PRICE_GAP.matcher(clause).find()) continue;
-            var gaps = cited.stream().filter(OperatingReportCodec::priceGap).toList();
-            if ((clause.contains("存货") || clause.contains("库存")) && gaps.isEmpty()) return false;
-            for (var category : List.of(RAW, PACK)) {
-                if (category.matcher(clause).find()
-                        && gaps.stream().noneMatch(m -> category.matcher(m.label()).find())) return false;
+        var gaps = cited.stream().filter(OperatingReportCodec::priceGap).toList();
+        for (String sentence : text.split("[。；;！？]")) {
+            String stockSubject = "";
+            for (String clause : sentence.replaceAll("(上期|上一期|去年同期)[，,]", "$1").split("[，,]")) {
+                if ((clause.contains("上期") || clause.contains("上一期"))
+                        && !hasPeriodEvidence(clause, cited, ".previous", ".mom")) return false;
+                if (clause.contains("去年同期")
+                        && !hasPeriodEvidence(clause, cited, ".lastYear", ".yoy")) return false;
+
+                // A comma can separate the stock subject from its price gap. A new category replaces it.
+                if (RAW.matcher(clause).find() || PACK.matcher(clause).find()) {
+                    stockSubject = clause;
+                }
+                if (!PRICE_GAP.matcher(clause).find()) continue;
+                if ((clause.contains("存货") || clause.contains("库存")) && gaps.isEmpty()) return false;
+                for (var category : List.of(RAW, PACK)) {
+                    if (category.matcher(stockSubject).find()
+                            && gaps.stream().noneMatch(m -> category.matcher(m.label()).find())) return false;
+                }
             }
         }
         return true;
+    }
+
+    private static boolean hasPeriodEvidence(String clause, List<OperatingReportSnapshot.Metric> cited,
+            String prior, String growth) {
+        // Period suffixes are shared by different measures. Sales amounts cannot establish order counts.
+        boolean orders = clause.replace("订单金额", "").contains("订单");
+        return cited.stream().anyMatch(m -> (m.id().endsWith(prior) || m.id().endsWith(growth))
+                && (!orders || ("单".equals(m.unit()) && m.label() != null && m.label().contains("订单"))));
     }
 
     /** 占位符换成真实指标值; 引用的指标已被遮 / 无值 → 返回 empty (整条不显示)。 */

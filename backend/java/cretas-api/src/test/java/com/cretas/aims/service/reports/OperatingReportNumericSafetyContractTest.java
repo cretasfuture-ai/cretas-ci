@@ -38,6 +38,23 @@ class OperatingReportNumericSafetyContractTest {
         else assertThrows(OperatingReportCodec.InvalidOutput.class, () -> codec.parseModelOutput(raw, report), claim);
     }
 
+    @Test void priceGapInFollowingClauseBelongsToTheNamedStock() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, false);
+        String claim = "包材库存中，部分批次缺单价";
+        checkClaim(snapshot, false, claim, "inventory.r.value");
+        checkClaim(snapshot, true, claim, "inventory.p.value");
+        checkClaim(snapshot, false, "原料库存中,部分批次缺单价", "inventory.p.value");
+        checkClaim(snapshot, true, "包材库存充足，原料缺单价", "inventory.r.value");
+    }
+
+    @Test void priorSalesDoNotSupportOrderCounts() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        checkClaim(snapshot, false, "上期订单较少", "sales.previous");
+        checkClaim(snapshot, false, "上期，订单较少", "sales.previous");
+        checkClaim(snapshot, false, "上一期订单较少", "sales.orders", "sales.previous");
+        checkClaim(snapshot, true, "本期订单较少，上期销售额较低", "sales.orders", "sales.previous");
+    }
+
     @Test void relativeDaysMustMatchTheWholePeriodAtFetchTime() {
         var today = report("2026-12-20", "2026-12-20", false, true);
         var yesterday = report("2026-12-19", "2026-12-19", false, true);

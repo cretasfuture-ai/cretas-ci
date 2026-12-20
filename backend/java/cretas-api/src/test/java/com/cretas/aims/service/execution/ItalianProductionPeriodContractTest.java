@@ -77,9 +77,11 @@ class ItalianProductionPeriodContractTest {
             "In ottobre rispetto al primo trimestre",
             "Rispetto al SECONDO TRIMESTRE, produzione in ottobre?",
             "In ottobre rispetto al terzo trimestre",
-            "Rispetto al quarto trimestre, produzione in ottobre?"
+            "Rispetto al quarto trimestre, produzione in ottobre?",
+            "Produzione in ottobre rispetto al primo semestre",
+            "Rispetto al SECONDO SEMESTRE, produzione in ottobre?"
     })
-    void ordinalQuarterPreventsSingleMonthFallback(String input) {
+    void ordinalQuarterOrSemesterPreventsSingleMonthFallback(String input) {
         assertNull(TimeRangeFilter.explicitCalendarRange(input, NOW.toLocalDate()), input);
         assertFalse(preprocessor.preprocessRulesOnly(input, NOW).hasTimeRange(), input);
         assertFalse(TimeRangeFilter.mentionsTime(input), input);

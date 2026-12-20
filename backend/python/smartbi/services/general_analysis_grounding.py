@@ -775,6 +775,13 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
         unnumbered = _GROUP_LIST_NUMBER.sub("", label).strip(" *\t")
         if _group_label_text(label, labels) in labels or _group_label_text(unnumbered, labels) in labels:
             return depth
+    # A bold count is body text within a group. Actual group headings take precedence.
+    if level is not None and (bold := _BOLD_HEADING.fullmatch(line)) and line.rstrip().endswith("**"):
+        statement = bold[1].rstrip(" \t。.!！；;")
+        if prefix := _EXPLICIT_COUNT_TOTAL.match(statement):
+            count = _COUNT.fullmatch(statement, prefix.end())
+            if count and _COUNTING_UNIT.fullmatch(count["unit"]):
+                return level
     return None
 
 

@@ -250,6 +250,14 @@ def test_subset_count_cannot_replace_grouped_source_total(body):
     ("核对对象：上海：明细\n共有5趟。", "核对对象：上海：明细\n共有8趟。"),
     ("上海：明细已核对。\n共有5趟。", "上海：明细已核对。\n共有8趟。"),
     ("上海：\n共有2趟。", None),
+    ("**上海**\n共有2趟", None),
+    ("**上海**\n**共有2趟**", None),
+    ("**上海**\n**共有2趟**\n**北京**\n**总计：6趟。**", None),
+    ("**共有5趟**", "**共有8趟**"),
+    ("**上海**\n**共有2趟**\n**总览**\n**共有5趟**",
+     "**上海**\n**共有2趟**\n**总览**\n**共有8趟**"),
+    ("**上海**\n**共有2趟**\n## 总览\n共有5趟。",
+     "**上海**\n**共有2趟**\n## 总览\n共有8趟。"),
     ("## 上海\n共有2趟。\n## 总览\n共有5趟。", "## 上海\n共有2趟。\n## 总览\n共有8趟。"),
     ("## 总览\n共有5趟。", "## 总览\n共有8趟。"),
 ])
@@ -268,6 +276,12 @@ def test_group_heading_scopes_count_until_peer_section(body, expected, limit):
     checked, _ = strip_code_separators(checked, result)
     actual = reconcile_free_answer(checked, frame, "zh-CN", result=result)
     assert actual == ((checked, False) if expected is None else (expected, True))
+
+
+def test_bold_count_preserves_scope_unless_it_is_a_known_heading():
+    assert _count_group_level("**共有2趟**", {"上海"}, 9) == 9
+    assert _count_group_level("**共有2趟**", {"上海", "共有2趟"}, 9) == 7
+    assert _count_group_level("**共有2趟明细**", {"上海"}, 9) is None
 
 
 def test_underscore_group_requires_paired_markers_and_exact_label():

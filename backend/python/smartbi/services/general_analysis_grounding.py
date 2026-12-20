@@ -744,9 +744,16 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
                 if len(parts) != 2:
                     return level
                 dimension, value = (part.strip(" *\t") for part in parts)
-                if (not dimension or (dimensions is not None and dimension not in dimensions)
-                        or _group_label_text(value, labels) not in labels):
+                if not dimension or (dimensions is not None and dimension not in dimensions):
                     return level
+                # Prefer literal labels containing colons. Only a detail heading may follow a label.
+                if _group_label_text(value, labels) not in labels:
+                    detail = re.fullmatch(r"(.+)[:：][ *\t]*明细", value)
+                    if not detail:
+                        return level
+                    value = detail[1].rstrip(" *\t")
+                    if _group_label_text(value, labels) not in labels:
+                        return level
                 title = value
         # Below the six Markdown heading levels, compare indentation in columns.
         indent = line[:len(line) - len(line.lstrip(" \t"))]

@@ -243,6 +243,8 @@ async def test_group_share_date_comparison_prefix(symbol, op, accepted):
     ("SKU时间", {"is_dimension": True}),
     ("累计时间", {"is_dimension": True, "is_measure": True}),
     ("入库日", {"is_dimension": True, "is_measure": True}),
+    ("订单日", {"is_measure": True}),
+    ("订单编号", {"is_dimension": True}),
     ("节假日", {"is_dimension": True}),
     ("产品", {"is_dimension": True}),
     ("日期", {"is_measure": True}),
@@ -267,7 +269,7 @@ def test_excluded_day_preserves_non_date_values(col, role):
     ("2026-02-30", "2026-10-02", [True, True, True]),
     ("非日期", "2026-10-02", [True, True, True]),
 ])
-@pytest.mark.parametrize("col", ["日期", "入库时间", "入库日"])
+@pytest.mark.parametrize("col", ["日期", "入库时间", "入库日", "订单日"])
 def test_dimension_day_requires_valid_bound_iso(other, boundary, expected, col):
     from smartbi.services.row_level_qa import ValueNotFound, _apply_filter
 
@@ -433,13 +435,30 @@ async def test_share_dimension_day_range(monkeypatch, group, op, day, expected):
 ])
 @pytest.mark.parametrize("with_meta", [True, False])
 async def test_share_bound_time_dimension(monkeypatch, col, op, expected, amounts, with_meta):
+    day = DAY_FILTER["value"]
+    morning = day + " 09:00:00" if col in ("入库日", "出库日", "发货日", "交货日") else day
+    meta = [{**META[0], "original_name": col}, *META[1:]] if with_meta else None
+    await _assert_bound_share(monkeypatch, col, op, expected, amounts, morning, meta)
+
+
+@pytest.mark.parametrize("role", [None, "is_dimension", "is_time"])
+@pytest.mark.parametrize("op,expected,amounts", [
+    ("!=", [True, False, False], [10]),
+    ("==", [False, True, True], [5, 20]),
+    ("<=", [True, True, True], [15, 20]),
+    (">", [False, False, False], []),
+])
+async def test_share_bound_order_day(monkeypatch, role, op, expected, amounts):
+    meta = [{"original_name": "订单日", role: True}, *META[1:]] if role else None
+    await _assert_bound_share(monkeypatch, "订单日", op, expected, amounts, DAY_FILTER["value"], meta)
+
+
+async def _assert_bound_share(monkeypatch, col, op, expected, amounts, morning, meta):
     from smartbi.services import row_level_qa as qa
 
     day = DAY_FILTER["value"]
-    morning = day + " 09:00:00" if col in ("入库日", "出库日", "发货日", "交货日") else day
     frame = pd.DataFrame({col: ["2026-10-01", morning, day + " 15:00:00"],
                           "产品": ["A", "B", "A"], "产量": [10, 20, 5]})
-    meta = [{**META[0], "original_name": col}, *META[1:]] if with_meta else None
     plan = {**GROUP_SHARE, "filters": [{**DAY_FILTER, "col": col, "op": op}]}
     masks = []
     apply_filter = qa._apply_filter

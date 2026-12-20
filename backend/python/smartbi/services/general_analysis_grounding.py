@@ -713,7 +713,7 @@ _GROUP_LIST_NUMBER = re.compile(r"^(?:\d+(?:[.．](?!\d)|[、)）])|[(（]\d+[)�
 
 def _count_group_level(line: str, labels: set[str], level: int | None) -> int | None:
     """Keep a group's scope through nested headings until a peer or parent starts."""
-    title = line.strip()
+    title = re.sub(r"^[-+*][ \t]+", "", line.strip())
     depth = len(title) - len(title.lstrip("#"))
     if not depth:
         if not (_BOLD_HEADING.fullmatch(_GROUP_LIST_NUMBER.sub("", title)) or title.endswith((":", "："))):

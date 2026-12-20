@@ -135,6 +135,22 @@ class OperatingReportNumericSafetyContractTest {
         checkClaim(snapshot, true, "原料未维护价格", "inventory.r.value");
     }
 
+    @Test void highAmountsKeepThePeriodBinding() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        checkClaim(snapshot, false, "本期销售额高达{{sales.previous}}", "sales.previous");
+        checkClaim(snapshot, true, "本期销售额高达{{sales.taxed}}", "sales.taxed");
+        checkClaim(snapshot, false, "上期销售额，高达人民币{{sales.taxed}}", "sales.previous", "sales.taxed");
+        checkClaim(snapshot, true, "上期销售额，高达人民币{{sales.previous}}", "sales.previous");
+    }
+
+    @Test void statedPriceGapsRequireTheMatchingInventoryCategory() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, false);
+        checkClaim(snapshot, false, "包材单价存在缺失", "inventory.r.value");
+        checkClaim(snapshot, true, "包材单价存在缺失", "inventory.p.value");
+        checkClaim(snapshot, false, "原料价格存在缺漏", "inventory.p.value");
+        checkClaim(snapshot, true, "原料价格存在缺漏", "inventory.r.value");
+    }
+
     @Test void approximateAmountsKeepThePeriodBinding() {
         var snapshot = report("2026-12-20", "2026-12-20", false, true);
         checkClaim(snapshot, false, "今日销售额约达{{sales.previous}}", "sales.previous");

@@ -47,6 +47,34 @@ class MaterialBatchAiPriceContractTest {
         return mapper.readTree(mapper.writeValueAsBytes(body)).path("data");
     }
 
+    @org.junit.jupiter.api.Test
+    void fullAccessKeepsOnlySameFactoryBatchAmounts() throws Exception {
+        var request = new MockHttpServletRequest();
+        request.setAttribute("userId", 7L);
+        request.setAttribute(AuthenticatedActor.REQUEST_ATTRIBUTE,
+                new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 7L, "F006", "viewer"));
+        User user = new User();
+        user.setId(7L);
+        user.setFactoryId("F006");
+        user.setRoleCode("viewer");
+        when(users.findByIdAndFactoryId(7L, "F006")).thenReturn(Optional.of(user));
+        when(permissions.hasConfiguredPermission(eq(user), anyString(), any())).thenReturn(true);
+        when(permissions.hasPermission(eq(user), anyString())).thenReturn(true);
+        when(permissions.hasFreshFinanceRead(user)).thenReturn(true);
+
+        var local = Map.of("id", "M", "batchNumber", "B", "factoryId", "F006",
+                "unitPrice", 7, "totalPrice", 35, "totalValue", 35);
+        var other = new HashMap<String, Object>(local);
+        other.put("factoryId", "OTHER");
+        var reply = IntentExecuteResponse.builder().intentCode("MATERIAL_BATCH_QUERY").status("SUCCESS")
+                .resultData(Map.of("content", List.of(local, Map.copyOf(other)))).build();
+        var content = response(reply, request).at("/resultData/content");
+        assertThat(content.get(0)).isEqualTo(mapper.valueToTree(local));
+        for (String key : List.of("unitPrice", "totalPrice", "totalValue")) {
+            assertThat(content.get(1).path(key).isNull()).as("other factory " + key).isTrue();
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({"procurement_manager,true,false", "viewer,false,true", "viewer,true,true",
             "viewer,false,false", "warehouse_manager,false,false"})

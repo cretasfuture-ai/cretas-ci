@@ -588,12 +588,6 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
         boolean canViewFinance = decision.canViewFinance()
                 || "true".equals(requestAttribute(request, UPLOAD_AMOUNTS_VISIBLE_ATTRIBUTE));
 
-        // Full access — skip all stripping.
-        if (hiddenSpecs.isEmpty() && canViewFinance) {
-            return body;
-        }
-
-        // User lacks at least one permission — strip the relevant fields.
         // 所有价格口径都可见 + canViewFinance=F: only Rule 2b (finance upload columns) fires.
         // 任一价格口径不可见: 按字段口径逐个剥 @PriceSensitive。
         Object bodyToStrip = hiddenSpecs.isEmpty() ? body : copyListSummaryPayload(body);
@@ -601,6 +595,8 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
         try {
             MaskWalk walk = new MaskWalk(bodyToStrip, currentUser.getFactoryId(),
                     visible.test(PriceSensitive.PURCHASE_OR_FINANCE));
+            // Full price access still requires factory isolation on material batch rows.
+            if (hiddenSpecs.isEmpty() && canViewFinance) return body;
             stripPriceFields(bodyToStrip, walk, new ArrayDeque<>(), canViewPrices, canViewFinance);
         } catch (Exception e) {
             // Defensive: never fail the response on a stripping error. Log and

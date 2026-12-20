@@ -3256,7 +3256,7 @@ async function handleQuickPayFull() {
         />
         <el-alert v-if="item.allocations.length && item.holdNotice" type="warning"
           :closable="false" :title="item.holdNotice" />
-        <el-alert v-if="item.allocations.length && !item.holdNotice && item.stockHint" type="warning"
+        <el-alert v-if="item.allocations.length && item.stockHint && item.stockHint !== item.holdNotice" type="warning"
           :closable="false" :title="item.stockHint" />
         <HeldBatchLinks :rows="item.held" />
       </div>

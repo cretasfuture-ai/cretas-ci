@@ -420,6 +420,9 @@ export function WHDeliveryConfirmScreen() {
                   {!!it.holdNotice && (
                     <View style={styles.shortBox} testID={`wh-hold-notice-${it.id}`}>
                       <Text style={styles.shortTitle}>{it.holdNotice}</Text>
+                      {!!it.pickBatches?.length && !!it.stockHint?.trim() && it.stockHint.trim() !== it.holdNotice && (
+                        <Text style={styles.shortHint}>{it.stockHint.trim()}</Text>
+                      )}
                       <ReleaseLinks rows={it.held} />
                     </View>
                   )}

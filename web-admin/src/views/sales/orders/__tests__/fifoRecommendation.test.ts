@@ -40,6 +40,11 @@ describe('FIFO allocation and hold notices', () => {
 
   const recommended = { ...batch, batchNumber: 'B1', availableQuantity: 2, unit: 'kg' };
   it.each([
+    ...['Reserved X', 'Reserved Y', '   ', ' Batch A unknown. Check unit. '].map(actionHint => ({
+      scenario: 'mixed ' + actionHint, rows: [[{ ...recommended, skippedHolds }]], prefilled: true, notice: true, actionHint,
+    })),
+    { scenario: 'ordinary with hint', rows: [[recommended]], prefilled: true, notice: false, actionHint: 'Reserved X' },
+    { scenario: 'diagnostic with hint', rows: [[{ skippedHolds }]], prefilled: false, notice: true, actionHint: 'Reserved X' },
     { scenario: 'diagnostic only', rows: [[{ skippedHolds }]], prefilled: false, notice: true },
     { scenario: 'mixed', rows: [[{ ...recommended, skippedHolds }]], prefilled: true, notice: true },
     { scenario: 'ordinary', rows: [[recommended]], prefilled: true, notice: false },
@@ -48,7 +53,9 @@ describe('FIFO allocation and hold notices', () => {
     { scenario: 'second line available', rows: [[{ skippedHolds }], [recommended]], prefilled: true, notice: true },
     { scenario: 'saved only', rows: [[]], prefilled: false, notice: false },
     { scenario: 'saved plus diagnostics', rows: [[], [{ skippedHolds }]], prefilled: false, notice: true },
-  ])('shows accurate FIFO guidance in the allocation dialog: $scenario', async ({ scenario, rows, prefilled, notice }) => {
+  ])('shows accurate FIFO guidance in the allocation dialog: $scenario', async (entry) => {
+    const { scenario, rows, prefilled, notice } = entry;
+    const actionHint = 'actionHint' in entry ? entry.actionHint : undefined;
     await loadLocaleModule('sales');
     const hasSaved = scenario.startsWith('saved');
     const requested: number[] = [];
@@ -67,7 +74,7 @@ describe('FIFO allocation and hold notices', () => {
         requested.push(index);
         data = rows[index];
       }
-      return { success: true, data };
+      return { success: true, data, actionHint: index >= 0 ? actionHint : undefined };
     });
     const page = mount(SalesOrderDetail, {
       global: {
@@ -99,6 +106,13 @@ describe('FIFO allocation and hold notices', () => {
         expect(text).toMatch(/分配合计:\s*3kg/);
       }
       expect(text.includes('Batch A unknown. Check unit.')).toBe(notice);
+      if (actionHint) {
+        const hints = dialog!.findAll('.el-alert__title').map(node => node.text());
+        const expected = notice ? ['Batch A unknown. Check unit.'] : [];
+        if (prefilled && actionHint.startsWith('Reserved')) expected.push(actionHint);
+        expect(hints.filter(title => !title.includes('预填推荐批次'))).toEqual(expected);
+        expect(page.findAllComponents({ name: 'HeldBatchLinks' }).map(link => link.props('rows'))).toEqual([[]]);
+      }
       if (prefilled) {
         expect(dialog!.get('table').text()).toContain('B1');
         expect(text).toMatch(/分配合计:\s*2kg/);

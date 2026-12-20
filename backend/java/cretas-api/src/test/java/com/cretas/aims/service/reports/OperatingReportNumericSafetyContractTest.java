@@ -195,6 +195,22 @@ class OperatingReportNumericSafetyContractTest {
         checkClaim(complete, false, "原料没有缺价", pack);
     }
 
+    @Test void additionalPriceGapRequiresItsOwnCategoryEvidence() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, false);
+        String claim = "原料单价缺失，包材单价也缺失";
+        checkClaim(snapshot, false, claim, "inventory.r.value");
+        checkClaim(snapshot, true, claim, "inventory.r.value", "inventory.p.value");
+        checkClaim(snapshot, false, "原料单价也缺失", "inventory.p.value");
+    }
+
+    @Test void taxQualifierPreservesTheSalesPeriod() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        for (String qualifier : List.of("（含税）", "( 含税 )")) {
+            checkClaim(snapshot, false, "今日销售额" + qualifier + "为{{sales.previous}}", "sales.previous");
+            checkClaim(snapshot, true, "今日销售额" + qualifier + "为{{sales.taxed}}", "sales.taxed");
+        }
+    }
+
     @Test void completedSalesRequireTheStatedPeriod() {
         var snapshot = report("2026-12-20", "2026-12-20", false, true);
         checkClaim(snapshot, false, "今日销售额共完成{{sales.previous}}", "sales.previous");

@@ -285,6 +285,41 @@ async def test_quick_summary_hidden_tier_row_count_is_the_real_row_count(entry):
     assert "777" not in json.dumps(body, ensure_ascii=False)
 
 
+@pytest.mark.parametrize("path", ["live", "cached"])
+@pytest.mark.parametrize("monetary", [False, True])
+async def test_hidden_sales_quantity_summary(entry, monkeypatch, path, monetary):
+    from smartbi.services.dashboard_price_projection import restrict_summary
+
+    rows = [{"sales_quantity": 7, "quantity": 3, "sales": 98765,
+             "sales_amount": 87654, "unit_price": 76543, "sales_quantity_price": 65432}]
+    veto = {"sales_quantity"} if monetary else set()
+    if path == "live":
+        async def owns(upload_id, factory_id):
+            assert (upload_id, factory_id) == (77, FACTORY)
+            return veto
+
+        async def strategies(upload_id, factory_id):
+            return {}
+
+        monkeypatch.setattr(insight, "_require_quick_summary_upload", owns)
+        monkeypatch.setattr(insight, "_load_agg_strategy_map", strategies)
+        response = await entry.client.post("/api/insight/quick-summary", json={"upload_id": 77, "data": rows})
+        assert response.status_code == 200
+        body = response.json()
+        assert body["priceRestricted"] is True
+    else:
+        body = restrict_summary(insight.compute_quick_summary(rows), veto)
+
+    assert _column(body, "quantity")["sum"] == 3
+    for name in ("sales", "sales_amount", "unit_price", "sales_quantity_price"):
+        _assert_masked(_column(body, name))
+        assert str(rows[0][name]) not in json.dumps(body)
+    if monetary:
+        _assert_masked(_column(body, "sales_quantity"))
+    else:
+        assert _column(body, "sales_quantity")["sum"] == 7
+
+
 async def test_live_and_cached_quantity_summary_handle_grouped_numbers_and_nulls(entry):
     from smartbi.services.dashboard_price_projection import restrict_summary
 

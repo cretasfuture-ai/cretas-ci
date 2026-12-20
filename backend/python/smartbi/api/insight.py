@@ -406,15 +406,29 @@ def _restricted_summary_rows(rows, monetary_names=()) -> tuple[List[Dict[str, An
     for row in rows or []:
         if not isinstance(row, dict):
             continue
+        quantities = {}
+        dimensions = {}
         for key, value in row.items():
             name = str(key).strip()
             seen.setdefault(name, None)
             if _numeric_cell(value):
                 numeric.add(name)
+            if name in monetary_names:
+                continue
+            # Match restrict_summary's exact quantity list. Gold's generic financial
+            # filter treats even sales_quantity as sales, so use it only for dimensions.
+            if OPERATING_MEASURE.fullmatch(name):
+                number = parse_operating_quantity(value)
+                if number is not None:
+                    quantities[name] = number
+            else:
+                dimensions[key] = value
         safe = _restricted_operating_rows(
-            [{key: value for key, value in row.items() if key.strip() not in monetary_names}],
+            [dimensions],
             sample_only=False, structured_dimensions=_SUMMARY_DIMENSIONS)
-        kept_row = safe[0] if safe else {}
+        visible = safe[0] if safe else {}
+        visible.update(quantities)
+        kept_row = {key.strip(): visible[key.strip()] for key in row if key.strip() in visible}
         for key, value in row.items():
             name = key.strip()
             if (name.lower() in _SUMMARY_DIMENSIONS and value is not None

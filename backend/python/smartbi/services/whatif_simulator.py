@@ -41,6 +41,7 @@ _NON_REVENUE_WORDS = (
     'unit', 'units', 'quantity', 'qty', 'count', 'volume',
     'pc', 'pcs', 'piece', 'pieces', 'box', 'boxes', '件数',
     'kg', 'kgs', 'kilogram', 'kilograms', '公斤', '千克', 'ton', 'tons',
+    'liter', 'liters',
 )
 
 

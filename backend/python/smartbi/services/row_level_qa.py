@@ -3381,6 +3381,8 @@ def _dropped_share_day(question, plan, frame, field_meta, *, bound_day_filters=N
                             bound_day_filters.update((col, op, f"{y:04d}-{m:02d}-{d:02d}") for op in matched)
                         break
                 elif ops & {"==", "contains"} or {">=", "<="} <= ops:
+                    if bound_day_filters is not None and "==" in ops and y is not None:
+                        bound_day_filters.add((col, "==", f"{y:04d}-{m:02d}-{d:02d}"))
                     if bound_day_filters is not None and {">=", "<="} <= ops:
                         bound_day_filters.update((col, op, f"{y:04d}-{m:02d}-{d:02d}") for op in (">=", "<="))
                     break

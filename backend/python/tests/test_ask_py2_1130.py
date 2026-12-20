@@ -249,6 +249,8 @@ def test_excluded_day_preserves_non_date_values(col, role):
     f = {**DAY_FILTER, "col": col, "op": "!="}
     mask = _apply_filter(frame, f, role=role, bound_day_filters={(col, "!=", f["value"])})
     assert mask.tolist() == [False, True, True]
+    assert _apply_filter(frame, {**f, "op": "=="}, role=role, bound_day_filters={
+        (col, "==", f["value"])}).tolist() == [True, False, False]
     boundary = {**f, "op": "<="}
     assert _apply_filter(frame, boundary, role=role, bound_day_filters={
         (col, "<=", f["value"])}).tolist() == [True, False, False]
@@ -261,14 +263,70 @@ def test_excluded_day_preserves_non_date_values(col, role):
     ("非日期", "2026-10-02", [True, True, True]),
 ])
 def test_dimension_day_requires_valid_bound_iso(other, boundary, expected):
-    from smartbi.services.row_level_qa import _apply_filter
+    from smartbi.services.row_level_qa import ValueNotFound, _apply_filter
 
     frame = pd.DataFrame({"日期": ["2026-10-02 09:00:00", other, None]})
     f = {**DAY_FILTER, "op": "!=", "value": boundary}
     days = {("日期", "!=", "2026-10-02")}
     assert _apply_filter(frame, f, role=META[0], bound_day_filters=days).tolist() == expected
+    equality = {**f, "op": "=="}
+    bindings = {("日期", "==", "2026-10-02")}
+    if all(expected):
+        with pytest.raises(ValueNotFound):
+            _apply_filter(frame, equality, role=META[0], bound_day_filters=bindings)
+    assert _apply_filter(frame, equality, role=META[0], strict_values=False,
+                         bound_day_filters=bindings).tolist() == [not excluded for excluded in expected]
     if boundary == "2026-10-02":
         assert _apply_filter(frame, f, role=META[0]).tolist() == [True, True, True]
+
+
+def test_dimension_equality_requires_exact_binding():
+    from smartbi.services.row_level_qa import _apply_filter
+
+    day = DAY_FILTER["value"]
+    frame = pd.DataFrame({"日期": [day, day + " 15:00:00"]})
+    f = {**DAY_FILTER, "op": "=="}
+    for bindings in (set(), {("交货日期", "==", day)}, {("日期", "!=", day)}, {("日期", "==", "2026-10-01")}):
+        assert _apply_filter(frame, f, role=META[0], bound_day_filters=bindings).tolist() == [True, False]
+
+
+@pytest.mark.parametrize("first_match", ["2026-10-02", "2026-10-02 09:00:00"])
+async def test_share_dimension_equality_matches_closed_day(monkeypatch, first_match):
+    from smartbi.services import row_level_qa as qa
+
+    frame = FRAME.assign(日期=["2026-10-01", first_match, "2026-10-02 15:00:00"], 产量=[10, 20, 5])
+    masks = []
+    apply_filter = qa._apply_filter
+
+    def capture(df, f, *args, **kwargs):
+        mask = apply_filter(df, f, *args, **kwargs)
+        if f["op"] == "==":
+            masks.append(mask.tolist())
+        return mask
+
+    monkeypatch.setattr(qa, "_apply_filter", capture)
+
+    async def run(filters, bind=True):
+        calls = []
+        outcome = await answer_row_level(
+            "日期2026-10-02 的各产品产量占比", frame, list(frame.columns),
+            _planner({**GROUP_SHARE, "filters": filters}, calls), META, bind_answer=bind)
+        assert outcome.kind == "computed" and len(calls) == 1, outcome.text
+        return outcome
+
+    control = await run([DAY_FILTER, REVERSED_DAY])
+    equality = [{**DAY_FILTER, "op": "=="}]
+    actual = await run(equality)
+    assert masks == [[False, True, True]]
+    assert "命中 2 / 3 行" in actual.text
+    assert "| B | 20 |" in actual.text and "| A | 5 |" in actual.text
+    assert actual.result.columns == control.result.columns
+    assert actual.result.rows == control.result.rows
+    facts = [f for items in actual.result.supplemental_facts.values() for f in items]
+    assert sorted((float(f.numerator.value), float(f.denominator.value)) for f in facts) == [(5, 25), (20, 25)]
+    if first_match == DAY_FILTER["value"]:
+        await run(equality, bind=False)
+        assert masks[-1] == [False, True, False]
 
 
 def test_dimension_range_requires_exact_binding():

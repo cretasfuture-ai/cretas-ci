@@ -170,8 +170,12 @@ final class NumberSourceUnits {
     }
 
     private static Kind quantityKind(Object unit) {
-        // Bare 块 is ambiguous in prose. In a structured quantity it counts pieces.
-        return unit instanceof String s && s.strip().equals("块") ? Kind.COUNT : unitKind(unit);
+        if (!(unit instanceof String s)) return Kind.UNKNOWN;
+        // Keep these classifiers scoped to structured quantities, especially ambiguous 块.
+        return switch (s.strip()) {
+            case "块", "件", "袋", "盒", "包" -> Kind.COUNT;
+            default -> unitKind(s);
+        };
     }
 
     private static boolean hasUnit(Object unit) {

@@ -142,7 +142,7 @@ async def test_cost_like_amount_column_is_never_revenue(client, header):
     "Sales (pcs)", "Sales (kg)", "Sales Pieces", "Sales_KG", "Sales (公斤)",
     "Sales (件)", "Sales (吨)", "Sales（箱）", "Sales_斤",
     "Sales (万件)", "Sales (tons)", "Sales (千件)", "Sales (ton)",
-    "Sales (万箱)",
+    "Sales (万箱)", "Sales (千箱)",
 ])
 async def test_non_revenue_metrics_do_not_produce_a_simulation(client, header):
     rows = [{header: 120, "总成本": 80}]
@@ -156,7 +156,7 @@ async def test_real_amount_is_used_after_non_revenue_metrics(client, header):
              "Sales (件)": 45, "Sales (吨)": 10,
              "Sales (万件)": 12, "Sales (tons)": 25,
              "Sales (千件)": 120, "Sales (ton)": 120,
-             "Sales (万箱)": 120,
+             "Sales (万箱)": 120, "Sales (千箱)": 120,
              "退款金额": 20, header: 900, "总成本": 80}]
     body = (await client.post(PATH, json=_body(rows), headers=_headers())).json()
     assert body["success"] is True, body
@@ -164,7 +164,7 @@ async def test_real_amount_is_used_after_non_revenue_metrics(client, header):
     assert body["scenarios"][0]["currentRevenue"] == 900
 
 
-@pytest.mark.parametrize("header", ["Sales (万件)", "Sales (tons)", "Sales (千件)", "Sales (ton)", "Sales (万箱)"])
+@pytest.mark.parametrize("header", ["Sales (万件)", "Sales (tons)", "Sales (千件)", "Sales (ton)", "Sales (万箱)", "Sales (千箱)"])
 def test_quantity_only_sales_raise_missing_revenue(header):
     import pandas as pd
 
@@ -172,7 +172,7 @@ def test_quantity_only_sales_raise_missing_revenue(header):
         WhatIfSimulator().simulate(pd.DataFrame([{header: 120, "总成本": 80}]), [ScenarioInput()])
 
 
-@pytest.mark.parametrize("header", ["Sales (万件)", "Sales (tons)", "Sales (千件)", "Sales (ton)", "Sales (万箱)"])
+@pytest.mark.parametrize("header", ["Sales (万件)", "Sales (tons)", "Sales (千件)", "Sales (ton)", "Sales (万箱)", "Sales (千箱)"])
 def test_quantity_sales_do_not_override_amount(header):
     import pandas as pd
 

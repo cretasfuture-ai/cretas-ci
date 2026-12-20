@@ -28,6 +28,8 @@ class OperatingReportNumericSafetyContractTest {
                 List.of(new Section("sales", "经营", true, "query", List.of(
                         new Metric("sales.orders", "订单数", BigDecimal.ONE, "单", null, null, "orders"),
                         new Metric("sales.previous", "上一期间含税销售额", BigDecimal.TEN, "元", null, null, "previous"),
+                        new Metric("profit.previous", "上期利润", BigDecimal.ONE, "元", null, null, "previous"),
+                        new Metric("sales.yoy", "同比", BigDecimal.ONE, "%", null, null, "growth"),
                         stock("r", "原料", rawFull), stock("p", "测试包装", packFull)))), List.of(), null);
     }
 
@@ -50,12 +52,24 @@ class OperatingReportNumericSafetyContractTest {
     @Test void commaSeparatedStockListRequiresEvidenceForBothCategories() {
         var snapshot = report("2026-12-20", "2026-12-20", false, false);
         String raw = "inventory.r.value", pack = "inventory.p.value";
-        for (String claim : List.of("原料，包材均缺单价", "包材, 原材料都缺价", "原料，包装，均缺单价")) {
+        for (String claim : List.of("原料，包材均缺单价", "包材, 原材料都缺价", "原料，包装，均缺单价",
+                "部分原料，包材均缺单价", "部分包装, 部分原材料都缺价")) {
             checkClaim(snapshot, false, claim, pack);
             checkClaim(snapshot, false, claim, raw);
             checkClaim(snapshot, true, claim, raw, pack);
         }
         checkClaim(report("2026-12-20", "2026-12-20", true, false), false, "原料，包材均缺单价", raw, pack);
+    }
+
+    @Test void periodEvidenceMustCoverEachNamedMeasure() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        checkClaim(snapshot, false, "上期利润较低", "sales.previous");
+        checkClaim(snapshot, true, "上期利润较低", "profit.previous");
+        checkClaim(snapshot, false, "上期销售额较低", "profit.previous");
+        checkClaim(snapshot, false, "上期销售额和利润较低", "sales.previous");
+        checkClaim(snapshot, true, "上期销售额和利润较低", "sales.previous", "profit.previous");
+        checkClaim(snapshot, false, "去年同期毛利率较低", "sales.yoy", "profit.previous");
+        checkClaim(snapshot, true, "本期利润较低，去年同期销售额较高", "sales.yoy");
     }
 
     @Test void priorSalesDoNotSupportOrderCounts() {

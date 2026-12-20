@@ -287,11 +287,11 @@ public class OperatingReportCodec {
                 if (clause.contains("去年同期")
                         && !hasPeriodEvidence(clause, cited, ".lastYear", ".yoy")) return false;
 
-                // A bare category before a comma starts a list. A complete clause has its own subject.
+                // Keep quantified list items, but don't carry a completed statement into the next subject.
                 if (RAW.matcher(clause).find() || PACK.matcher(clause).find()) {
                     stockSubject = pendingCategory + clause;
                 }
-                String trimmed = clause.strip();
+                String trimmed = clause.strip().replaceFirst("^(?:部分|少量|少数|个别|一些|全部|所有|大部分|多数)\\s*", "");
                 pendingCategory = RAW.matcher(trimmed).matches() || PACK.matcher(trimmed).matches()
                         ? trimmed + "、" : "";
                 if (!PRICE_GAP.matcher(clause).find()) continue;
@@ -305,12 +305,35 @@ public class OperatingReportCodec {
         return true;
     }
 
+    private static final java.util.regex.Pattern PERIOD_MEASURE = java.util.regex.Pattern.compile(
+            "订单金额|订单|销售额|销售金额|利润率|毛利率|毛利润|利润|毛利|成本|收入|销量|销售量|存货价值");
+
     private static boolean hasPeriodEvidence(String clause, List<OperatingReportSnapshot.Metric> cited,
             String prior, String growth) {
-        // Period suffixes are shared by different measures. Sales amounts cannot establish order counts.
-        boolean orders = clause.replace("订单金额", "").contains("订单");
-        return cited.stream().anyMatch(m -> (m.id().endsWith(prior) || m.id().endsWith(growth))
-                && (!orders || ("单".equals(m.unit()) && m.label() != null && m.label().contains("订单"))));
+        var period = cited.stream().filter(m -> m.id().endsWith(prior) || m.id().endsWith(growth)).toList();
+        if (period.isEmpty()) return false;
+        var measures = PERIOD_MEASURE.matcher(clause);
+        while (measures.find()) {
+            String measure = measures.group();
+            if (period.stream().noneMatch(m -> matchesMeasure(m, measure, growth))) return false;
+        }
+        return true;
+    }
+
+    private static boolean matchesMeasure(OperatingReportSnapshot.Metric metric, String measure, String growth) {
+        String label = metric.label();
+        if (label == null) return false;
+        return switch (measure) {
+            case "订单" -> "单".equals(metric.unit()) && label.contains("订单");
+            // The assembler labels sales growth rows simply 环比 or 同比.
+            case "销售额", "销售金额", "订单金额" -> label.endsWith("销售额") || label.endsWith("销售金额")
+                    || label.endsWith("订单金额") || (metric.id().endsWith(growth)
+                    && (metric.id().equals("sales" + growth) || metric.id().startsWith("salesperson.")
+                    || metric.id().startsWith("province.")));
+            case "销量", "销售量" -> label.endsWith("销量") || label.endsWith("销售量");
+            case "毛利润", "毛利" -> label.endsWith("毛利润") || label.endsWith("毛利");
+            default -> label.endsWith(measure);
+        };
     }
 
     /** 占位符换成真实指标值; 引用的指标已被遮 / 无值 → 返回 empty (整条不显示)。 */

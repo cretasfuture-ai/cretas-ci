@@ -83,6 +83,24 @@ class OperatingReportNumericSafetyContractTest {
         checkClaim(snapshot, true, claim, "inventory.r.value", "inventory.p.value");
     }
 
+    @Test void cumulativeValuesMustMatchPeriodAndMeasure() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        for (String prefix : List.of("今日销售额累计为", "本期销售额，累计为")) {
+            checkClaim(snapshot, false, prefix + "{{sales.previous}}", "sales.previous");
+            checkClaim(snapshot, true, prefix + "{{sales.taxed}}", "sales.taxed");
+        }
+        checkClaim(snapshot, false, "上期销售额累计为{{profit.previous}}", "sales.previous", "profit.previous");
+        checkClaim(snapshot, true, "上期销售额累计为{{sales.previous}}", "sales.previous");
+    }
+
+    @Test void unregisteredPricesRequireTheMatchingCategory() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, false);
+        checkClaim(snapshot, false, "包材未登记单价", "inventory.r.value");
+        checkClaim(snapshot, true, "包材未登记单价", "inventory.p.value");
+        checkClaim(snapshot, false, "原料价格尚未登记", "inventory.p.value");
+        checkClaim(snapshot, true, "原料价格尚未登记", "inventory.r.value");
+    }
+
     @Test void commaBeforeAmountKeepsPeriodAndMeasure() {
         var snapshot = report("2026-12-20", "2026-12-20", false, true);
         for (String prefix : List.of("本期销售额，合计为", "今日销售额，合计为", "当期销售额 , 约为")) {

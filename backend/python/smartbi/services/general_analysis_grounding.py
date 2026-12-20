@@ -732,14 +732,14 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
         content, numbered = _GROUP_LIST_NUMBER.subn("", title)
         if not (_BOLD_HEADING.fullmatch(content) or _GROUP_UNDERSCORE_BOLD.fullmatch(content.strip())
                 or title.endswith((":", "："))):
-            # List prose must neither open a group nor end the current one.
-            if not (bulleted or numbered):
-                return level
             heading = content.strip().casefold()
             summaries = {"总览", "概览", "汇总", "总计"}
-            if (_group_label_text(heading, labels) not in labels
-                    and _group_label_text(heading, summaries) not in summaries):
-                # A list item can name the dimension, but prose mentioning a label is not a heading.
+            # Standalone italics in prose are not headings. Lists may style a bare label.
+            listed = bulleted or numbered
+            label = _group_label_text(heading, labels) if listed else heading
+            summary = _group_label_text(heading, summaries) if listed else heading
+            if label not in labels and summary not in summaries:
+                # Require the grouping dimension before a qualified label.
                 parts = re.split(r"[:：]", heading, maxsplit=1)
                 if len(parts) != 2:
                     return level

@@ -30,6 +30,8 @@ class OperatingReportNumericSafetyContractTest {
                         new Metric("sales.previous", "上一期间含税销售额", BigDecimal.TEN, "元", null, null, "previous"),
                         new Metric("profit.previous", "上期利润", BigDecimal.ONE, "元", null, null, "previous"),
                         new Metric("sales.yoy", "同比", BigDecimal.ONE, "%", null, null, "growth"),
+                        new Metric("sales.taxed", "含税销售额", BigDecimal.TEN, "元", null, null, "current"),
+                        new Metric("sales.lastYear", "去年同期含税销售额", BigDecimal.ONE, "元", null, null, "lastYear"),
                         stock("r", "原料", rawFull), stock("p", "测试包装", packFull)))), List.of(), null);
     }
 
@@ -60,6 +62,38 @@ class OperatingReportNumericSafetyContractTest {
             checkClaim(snapshot, true, claim, raw, pack);
         }
         checkClaim(report("2026-12-20", "2026-12-20", true, false), false, "原料，包材均缺单价", raw, pack);
+    }
+
+    @Test void interveningQualifierDoesNotDropTheFirstStockCategory() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, false);
+        String raw = "inventory.r.value", pack = "inventory.p.value";
+        String claim = "原料，无论国产还是进口，都和包材一样缺单价";
+        checkClaim(snapshot, false, claim, pack);
+        checkClaim(snapshot, false, claim, raw);
+        checkClaim(snapshot, true, claim, raw, pack);
+        checkClaim(snapshot, false, "包装, 不管新旧, 均与原材料一样缺价", raw);
+        checkClaim(snapshot, true, "原料，库存充足，包材缺单价", pack);
+    }
+
+    @Test void sharedPricePredicateRequiresBothStockCategories() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, false);
+        String claim = "原料和包材的单价均缺失";
+        checkClaim(snapshot, false, claim, "inventory.r.value");
+        checkClaim(snapshot, false, claim, "inventory.p.value");
+        checkClaim(snapshot, true, claim, "inventory.r.value", "inventory.p.value");
+    }
+
+    @Test void currentDayAmountCannotDisplayAPriorValue() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        checkClaim(snapshot, false, "今日销售额为{{sales.previous}}", "sales.previous");
+        checkClaim(snapshot, false, "今天，销售额为{{sales.yoy}}", "sales.yoy");
+        checkClaim(snapshot, false, "本期销售额为{{sales.previous}}", "sales.taxed", "sales.previous");
+        checkClaim(snapshot, true, "今日销售额为{{sales.taxed}}", "sales.taxed", "sales.previous");
+        var yesterday = report("2026-12-19", "2026-12-19", false, true);
+        checkClaim(yesterday, false, "昨日销售额为{{sales.lastYear}}", "sales.lastYear");
+        checkClaim(yesterday, true, "昨天销售额为{{sales.taxed}}", "sales.taxed");
+        checkClaim(snapshot, true, "今日订单为{{sales.orders}}", "sales.orders");
+        checkClaim(snapshot, true, "今日销售额较上期增长", "sales.previous");
     }
 
     @Test void priorAmountMustUseTheMatchingPlaceholderEvenWithExtraRefs() {

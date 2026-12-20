@@ -247,7 +247,7 @@ public class OperatingReportCodec {
     private static final java.util.regex.Pattern PACK = java.util.regex.Pattern.compile(
             "包材|包装|packaging", java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final java.util.regex.Pattern PRICE_GAP = java.util.regex.Pattern.compile(
-            "(?:缺少?|缺失|缺乏|没有|未填|无)(?:单价|价格)|缺价|(?:单价|价格)(?:缺失|不全|未填|为空|缺漏)|价格覆盖率不足");
+            "(?:缺少?|缺失|缺乏|没有|未填|无)(?:单价|价格)|缺价|(?:单价|价格)(?:均|都|全部)?(?:缺失|不全|未填|为空|缺漏)|价格覆盖率不足");
 
     // A relative day describes the entire reporting window, anchored to the stored fetch date.
     private static boolean matchesDay(OperatingReportSnapshot snapshot, int offset) {
@@ -294,9 +294,14 @@ public class OperatingReportCodec {
                 }
                 String trimmed = clause.strip().replaceFirst("^(?:部分|少量|少数|个别|一些|全部|所有|大部分|多数)\\s*", "");
                 trimmed = trimmed.replaceFirst("\\s*(?:库存|存货)$", "");
-                pendingCategory = RAW.matcher(trimmed).matches() || PACK.matcher(trimmed).matches()
-                        ? trimmed + "、" : "";
-                if (!PRICE_GAP.matcher(clause).find()) continue;
+                boolean gap = PRICE_GAP.matcher(clause).find();
+                if (RAW.matcher(trimmed).matches() || PACK.matcher(trimmed).matches()) {
+                    pendingCategory = trimmed + "、";
+                } else if (!(trimmed.startsWith("无论") || trimmed.startsWith("不论") || trimmed.startsWith("不管"))
+                        || gap) {
+                    pendingCategory = "";
+                }
+                if (!gap) continue;
                 if ((clause.contains("存货") || clause.contains("库存")) && gaps.isEmpty()) return false;
                 for (var category : List.of(RAW, PACK)) {
                     if (category.matcher(stockSubject).find()
@@ -312,33 +317,42 @@ public class OperatingReportCodec {
 
     // Check the value actually displayed, before placeholders are stripped for prose checks.
     private static final java.util.regex.Pattern PERIOD_TOKEN = java.util.regex.Pattern.compile(
-            PLACEHOLDER.pattern() + "|上一期|上期|去年同期|本期|当期|[。；;！？，,]|" + PERIOD_MEASURE.pattern());
+            PLACEHOLDER.pattern() + "|上一期|上期|去年同期|本期|当期|今日|今天|昨日|昨天|[。；;！？，,]|" + PERIOD_MEASURE.pattern());
     private static final java.util.regex.Pattern VALUE_LINK = java.util.regex.Pattern.compile(
             "\\s*(?:数|总额)?\\s*(?:为|是|达|达到|约为|共计|合计|[:：=])?\\s*");
 
     private static boolean periodValuesMatch(String text, List<OperatingReportSnapshot.Metric> cited) {
         var tokens = PERIOD_TOKEN.matcher(text);
-        String prior = null, measure = null;
+        String period = null, measure = null;
         int end = 0;
         while (tokens.find()) {
             String token = tokens.group();
             if (tokens.group(1) != null) {
-                if (prior != null && VALUE_LINK.matcher(text.substring(end, tokens.start())).matches()) {
+                if (period != null && VALUE_LINK.matcher(text.substring(end, tokens.start())).matches()) {
                     String id = tokens.group(1).trim();
                     var metric = cited.stream().filter(m -> id.equals(m.id())).findFirst().orElse(null);
-                    if (metric == null || !id.endsWith(prior)) return false;
-                    String growth = prior.equals(".previous") ? ".mom" : ".yoy";
+                    if (metric == null) return false;
+                    if (period.equals("current")) {
+                        if (id.endsWith(".previous") || id.endsWith(".lastYear")
+                                || id.endsWith(".mom") || id.endsWith(".yoy")) return false;
+                    } else if (!id.endsWith(period)) return false;
+                    String growth = switch (period) {
+                        case ".previous" -> ".mom";
+                        case ".lastYear" -> ".yoy";
+                        default -> null;
+                    };
                     if (measure != null && !matchesMeasure(metric, measure, growth)) return false;
                 }
             } else if (PERIOD_MEASURE.matcher(token).matches()) {
                 measure = token;
             } else {
-                if ((token.equals("，") || token.equals(",")) && prior != null && measure == null
+                if ((token.equals("，") || token.equals(",")) && period != null && measure == null
                         && end == tokens.start()) {
                     end = tokens.end();
                     continue;
                 }
-                prior = switch (token) {
+                period = switch (token) {
+                    case "今日", "今天", "昨日", "昨天", "本期", "当期" -> "current";
                     case "上期", "上一期" -> ".previous";
                     case "去年同期" -> ".lastYear";
                     default -> null;
@@ -369,7 +383,7 @@ public class OperatingReportCodec {
             case "订单" -> "单".equals(metric.unit()) && label.contains("订单");
             // The assembler labels sales growth rows simply 环比 or 同比.
             case "销售额", "销售金额", "订单金额" -> label.endsWith("销售额") || label.endsWith("销售金额")
-                    || label.endsWith("订单金额") || (metric.id().endsWith(growth)
+                    || label.endsWith("订单金额") || (growth != null && metric.id().endsWith(growth)
                     && (metric.id().equals("sales" + growth) || metric.id().startsWith("salesperson.")
                     || metric.id().startsWith("province.")));
             case "销量", "销售量" -> label.endsWith("销量") || label.endsWith("销售量");

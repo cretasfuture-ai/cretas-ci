@@ -48,6 +48,9 @@ class ItalianProductionPeriodContractTest {
                 "Produzione in ottobre rispetto ad avantieri",
                 "Produzione in ottobre rispetto a due giorni fa",
                 "Rispetto a DUE GIORNI FA, produzione in ottobre?",
+                "Produzione in ottobre rispetto a tre giorni fa",
+                "Rispetto a CINQUE GIORNI FA, produzione in ottobre?",
+                "Produzione in ottobre rispetto a un giorno fa",
                 "Produzione in ottobre rispetto a dopodomani"}) {
             assertNull(TimeRangeFilter.explicitCalendarRange(input, today), input);
             assertFalse(preprocessor.preprocessRulesOnly(input, today.atStartOfDay()).hasTimeRange(), input);

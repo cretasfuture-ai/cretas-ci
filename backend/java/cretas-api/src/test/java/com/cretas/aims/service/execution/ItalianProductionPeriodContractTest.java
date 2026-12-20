@@ -71,6 +71,19 @@ class ItalianProductionPeriodContractTest {
     }
 
     @Test
+    void relativeQuarterComparisonPreventsSingleOctoberFallback() {
+        for (String input : new String[]{"Produzione in ottobre rispetto al trimestre scorso",
+                "Rispetto allo SCORSO TRIMESTRE, produzione in ottobre?",
+                "Produzione in ottobre rispetto a questo trimestre",
+                "Produzione in ottobre rispetto ai trimestri precedenti",
+                "Rispetto a due trimestri fa, produzione in ottobre?"}) {
+            assertNull(TimeRangeFilter.explicitCalendarRange(input, NOW.toLocalDate()), input);
+            assertFalse(preprocessor.preprocessRulesOnly(input, NOW).hasTimeRange(), input);
+            assertFalse(TimeRangeFilter.mentionsTime(input), input);
+        }
+    }
+
+    @Test
     void relativeMonthComparisonPreventsSingleOctoberFallback() {
         for (String input : new String[]{"Produzione in ottobre rispetto al mese scorso",
                 "Rispetto allo scorso MESE, produzione in ottobre?",

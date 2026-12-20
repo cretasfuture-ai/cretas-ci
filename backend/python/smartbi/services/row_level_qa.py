@@ -1091,7 +1091,7 @@ def _has_date_role(s: pd.Series, role: Optional[dict], *, bound_share_day: bool 
     if role and (role.get("is_measure") or role.get("is_dimension")):
         return False
     return (bool(_DATE_NAME_RE.search(name)) or pd.api.types.is_datetime64_any_dtype(s.dtype)
-            or (bound_share_day and (name.strip().endswith("时间") or name.strip() in ("入库日", "出库日"))))
+            or (bound_share_day and (name.strip().endswith("时间") or name.strip() in ("入库日", "出库日", "发货日"))))
 
 
 def _valid_date_prefix(s: pd.Series, value: str) -> bool:

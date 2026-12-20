@@ -89,11 +89,11 @@ const productionDashboardProps = computed(() => displaysProduction.value ? { sho
       <!-- 同厂调拨审批通过后还需确认入库，组件内部按仓储角色和超管权限显示。 -->
       <PendingTransferConfirmWidget :key="'transfers-' + pendingScope" />
     </template>
-    <!-- Native dashboards fetch on mount and retain their own account data. -->
+    <!-- Native dashboards load factory and account data on mount. -->
     <component
       v-if="!requiresAccountScope || overviewFactory !== null"
       :is="CurrentDashboard"
-      :key="requiresAccountScope ? accountScope : undefined"
+      :key="requiresAccountScope ? pendingScope : undefined"
       v-bind="productionDashboardProps"
     />
   </div>

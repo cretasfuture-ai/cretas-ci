@@ -24,16 +24,16 @@ const revenue = (value: number) => ({
   success: true, data: { trendChart: { data: [{ period: '2026-01', revenue: value, cost: 100 }] } },
 });
 const receivingCalls = () => get.mock.calls.filter(([url]) => url === tasks);
-function identify(role: string, id: number) {
+function identify(role: string, id: number, factoryId = 'F006') {
   useAuthStore().setUser({
     id, username: 'landing', userType: 'factory',
-    factoryUser: { role, factoryId: 'F006', factoryType: 'FACTORY', permissions: [] },
+    factoryUser: { role, factoryId, factoryType: 'FACTORY', permissions: [] },
   } as User);
 }
 
-function loadPermissions(role: string, id: number) {
+function loadPermissions(role: string, id: number, factoryId = 'F006') {
   const p = usePermissionStore();
-  p.setRole(role, 'F006', 'FACTORY', id, { skipDbLoad: true });
+  p.setRole(role, factoryId, 'FACTORY', id, { skipDbLoad: true });
   p.dbPermissions = { ...p.currentPermissions };
   p.isDbLoaded = true;
   p.applyUserModuleAccess([]);
@@ -47,6 +47,7 @@ const widgetPaths = [approvals, transfers, batches, alerts];
 const employees = '/F006/users?page=1&size=1';
 const departments = '/F006/departments?page=1&size=1';
 const hrPaths = [employees, departments];
+const nextHrPaths = hrPaths.map(path => path.replace('/F006/', '/F007/'));
 const hrCalls = () => get.mock.calls.map(([url]) => url).filter(url => hrPaths.includes(url));
 function widgetData(url: string, id: number) {
   if (hrPaths.includes(url)) {
@@ -72,7 +73,7 @@ async function landing(
   const error = vi.spyOn(ElMessage, 'error');
   overview.mockResolvedValue({ success: true, data: null });
   get.mockImplementation(async (url: string) => {
-    if (widgetResponse && (widgetPaths.includes(url) || hrPaths.includes(url))) {
+    if (widgetResponse && (widgetPaths.includes(url) || hrPaths.includes(url) || nextHrPaths.includes(url))) {
       return widgetResponse(url, Number(useAuthStore().user?.id));
     }
     if (url === finance) return revenue(useAuthStore().user?.id === 1 ? 7310000 : 9420000);
@@ -122,6 +123,42 @@ afterEach(() => {
 });
 
 describe('B860 dashboard sidebar', () => {
+  it.each([false, true])('reloads HR on immediate factory switch with the same account and role (late response: %s)', async late => {
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const { wrapper } = await landing('hr_admin', undefined, async (url, id) => {
+      if (hrPaths.includes(url) && late) await pending;
+      if (url === employees || url === nextHrPaths[0]) {
+        return { success: true, data: { totalElements: url === employees ? 111 : 222 } };
+      }
+      if (url === nextHrPaths[1]) return { success: true, data: { totalElements: 42 } };
+      return widgetData(url, id);
+    });
+    try {
+      const stats = () => wrapper.get('.dashboard-hr .stat-cards').text();
+      const requests = () => get.mock.calls.map(([url]) => url)
+        .filter(url => hrPaths.includes(url) || nextHrPaths.includes(url));
+      expect(requests()).toEqual(hrPaths);
+      if (!late) expect(stats()).toContain('111 人');
+      identify('hr_admin', 1, 'F007');
+      loadPermissions('hr_admin', 1, 'F007');
+      await flushPromises();
+      expect(wrapper.get('.dashboard-hr .factory-info').text()).toContain('F007');
+      expect(stats()).toContain('222 人');
+      expect(stats()).toContain('42 个');
+      expect(requests()).toEqual([...hrPaths, ...nextHrPaths]);
+      release();
+      await flushPromises();
+      expect(stats()).toContain('222 人');
+      expect(stats()).toContain('42 个');
+      expect(stats()).not.toContain('111 人');
+      expect(stats()).not.toContain('31 个');
+    } finally {
+      release();
+      wrapper.unmount();
+    }
+  });
+
   it('keeps HR stats for the same identity and suspends them while a replacement waits for permissions', async () => {
     const { wrapper } = await landing('hr_admin', undefined, widgetData);
     try {

@@ -716,8 +716,12 @@ def _count_group_level(line: str, labels: set[str], level: int | None) -> int | 
     title = re.sub(r"^[-+*][ \t]+", "", line.strip())
     depth = len(title) - len(title.lstrip("#"))
     if not depth:
-        if not (_BOLD_HEADING.fullmatch(_GROUP_LIST_NUMBER.sub("", title)) or title.endswith((":", "："))):
-            return level
+        content, numbered = _GROUP_LIST_NUMBER.subn("", title)
+        if not (_BOLD_HEADING.fullmatch(content) or title.endswith((":", "："))):
+            # Numbered prose must neither open a group nor end the current one.
+            heading = content.strip().casefold()
+            if not numbered or (heading not in labels and heading not in {"总览", "概览", "汇总", "总计"}):
+                return level
         # Below the six Markdown heading levels, compare indentation in columns.
         indent = line[:len(line) - len(line.lstrip(" \t"))]
         depth = 7 + len(indent.expandtabs(4))

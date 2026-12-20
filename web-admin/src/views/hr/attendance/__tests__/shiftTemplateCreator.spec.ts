@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { i18n, loadLocaleModule } from '@/i18n';
 import ShiftTemplateCreator from '../ShiftTemplateCreator.vue';
 
 const api = vi.hoisted(() => ({
@@ -11,7 +12,7 @@ const api = vi.hoisted(() => ({
 const toast = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn(), error: vi.fn() }));
 vi.mock('@/api/hrShiftAssignment', () => api);
 vi.mock('element-plus', () => ({ ElMessage: toast }));
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (s: string) => s }) }));
+
 
 const field = {
   props: ['modelValue'],
@@ -20,7 +21,7 @@ const field = {
 function render() {
   return mount(ShiftTemplateCreator, {
     props: { factoryId: 'QA074' },
-    global: { stubs: {
+    global: { plugins: [i18n], stubs: {
       ElButton: { template: '<button><slot /></button>' },
       ElTag: { template: '<span><slot /></span>' },
       ElDialog: { props: ['modelValue'], template: '<div v-if="modelValue"><slot/><slot name="footer"/></div>' },
@@ -37,6 +38,18 @@ beforeEach(() => {
 });
 
 describe('shift template creator', () => {
+  it('loads the HR catalog on a fresh scheduling entry', async () => {
+    await loadLocaleModule('scheduling');
+    expect(i18n.global.te('hr.shiftTemplate.createButton')).toBe(false);
+    const wrapper = render();
+    await vi.waitFor(() => expect(wrapper.find('button').exists()).toBe(true));
+    expect(i18n.global.te('hr.shiftTemplate.createButton')).toBe(true);
+    expect(wrapper.text()).not.toContain('hr.shiftTemplate.');
+    await wrapper.get('button').trigger('click');
+    expect(wrapper.text()).not.toContain('hr.shiftTemplate.');
+    wrapper.unmount();
+  });
+
   it.each(['hr/attendance/shift-calendar.vue', 'scheduling/index.vue'])('wires the same component into %s', path => {
     const source = readFileSync(resolve(process.cwd(), 'src/views', path), 'utf8');
     expect(source).toMatch(/import ShiftTemplateCreator from .*ShiftTemplateCreator\.vue/);

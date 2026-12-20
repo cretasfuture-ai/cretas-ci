@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { reactive, ref, onMounted, watch } from 'vue';
+import { computed, reactive, ref, onMounted, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { loadLocaleModule } from '@/i18n';
 import type { FormInstance, FormItemRule, FormRules } from 'element-plus';
 import { ElMessage } from 'element-plus';
 import { createShiftTemplate, getShiftTemplateAccess, listShiftTemplates } from '@/api/hrShiftAssignment';
@@ -25,7 +26,7 @@ const differentTime: FormItemRule = {
   },
   trigger: 'blur',
 };
-const templateRules: FormRules = {
+const templateRules = computed<FormRules>(() => ({
   shiftCode: [{ required: true, message: t('hr.shiftTemplate.codeRequired'), trigger: 'blur' }],
   shiftName: [{ required: true, message: t('hr.shiftTemplate.nameRequired'), trigger: 'blur' }],
   startTime: [
@@ -37,8 +38,9 @@ const templateRules: FormRules = {
     { pattern: timePattern, message: t('hr.shiftTemplate.timeFormat'), trigger: 'blur' },
     differentTime,
   ],
-};
+}));
 
+const localeReady = ref(false);
 async function loadAccess() {
   const sequence = ++loadSequence;
   accessChecked.value = false;
@@ -61,11 +63,16 @@ async function loadAccess() {
   }
 }
 
-onMounted(loadAccess);
+onMounted(async () => {
+  // The scheduling route does not preload the HR catalog.
+  await loadLocaleModule('hr');
+  localeReady.value = true;
+  await loadAccess();
+});
 watch(() => props.factoryId, () => {
   templateDialogVisible.value = false;
   resetForm();
-  void loadAccess();
+  if (localeReady.value) void loadAccess();
 });
 
 function resetForm() {
@@ -140,7 +147,7 @@ async function submit() {
       {{ template.shiftCode }} · {{ template.shiftName }} ({{ template.startTime.slice(0, 5) }}-{{ template.endTime.slice(0, 5) }})
     </el-tag>
   </div>
-  <el-dialog v-model="templateDialogVisible" :title="t('hr.shiftTemplate.dialogTitle')" width="min(520px, 94vw)" @closed="resetForm">
+  <el-dialog v-if="localeReady" v-model="templateDialogVisible" :title="t('hr.shiftTemplate.dialogTitle')" width="min(520px, 94vw)" @closed="resetForm">
     <el-form ref="templateFormRef" :model="templateForm" :rules="templateRules" label-width="110px">
       <el-form-item :label="t('hr.shiftTemplate.codeLabel')" prop="shiftCode">
         <el-input v-model="templateForm.shiftCode" :placeholder="t('hr.shiftTemplate.codePlaceholder')" maxlength="30" show-word-limit />

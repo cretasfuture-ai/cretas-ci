@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('./visual-followup.test');
+require('./frontline-role-boundary-readonly.test');
 require('./scheduling-capabilities-readonly.test');
 require('./bom-canvas-readonly-shared.test');
 

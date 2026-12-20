@@ -143,7 +143,7 @@ async def test_cost_like_amount_column_is_never_revenue(client, header):
     "Sales (件)", "Sales (吨)", "Sales（箱）", "Sales_斤",
     "Sales (万件)", "Sales (tons)", "Sales (千件)", "Sales (ton)",
     "Sales (万箱)", "Sales (千箱)", "Sales (box)", "Sales (boxes)",
-    "Sales (liter)", "Sales (liters)",
+    "Sales (liter)", "Sales (liters)", "Sales (L)", "Sales (litre)", "Sales (litres)",
 ])
 async def test_non_revenue_metrics_do_not_produce_a_simulation(client, header):
     rows = [{header: 120, "总成本": 80}]
@@ -169,7 +169,7 @@ async def test_real_amount_is_used_after_non_revenue_metrics(client, header):
 @pytest.mark.parametrize("header", [
     "Sales (万件)", "Sales (tons)", "Sales (千件)", "Sales (ton)",
     "Sales (万箱)", "Sales (千箱)", "Sales (box)", "Sales (boxes)",
-    "Sales (liter)", "Sales (liters)",
+    "Sales (liter)", "Sales (liters)", "Sales (L)", "Sales (litre)", "Sales (litres)",
 ])
 def test_quantity_only_sales_raise_missing_revenue(header):
     import pandas as pd
@@ -181,7 +181,7 @@ def test_quantity_only_sales_raise_missing_revenue(header):
 @pytest.mark.parametrize("header", [
     "Sales (万件)", "Sales (tons)", "Sales (千件)", "Sales (ton)",
     "Sales (万箱)", "Sales (千箱)", "Sales (box)", "Sales (boxes)",
-    "Sales (liter)", "Sales (liters)",
+    "Sales (liter)", "Sales (liters)", "Sales (L)", "Sales (litre)", "Sales (litres)",
 ])
 def test_quantity_sales_do_not_override_amount(header):
     import pandas as pd

@@ -99,6 +99,19 @@ class ItalianProductionPeriodContractTest {
         assertFalse(TimeRangeFilter.mentionsTime(input), input);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Produzione in ottobre rispetto agli ultimi sette giorni",
+            "Rispetto agli ULTIMI TRENTA GIORNI, produzione in ottobre?",
+            "Produzione in ottobre rispetto agli ultimi giorni",
+            "Produzione in ottobre rispetto ai prossimi due giorni"
+    })
+    void relativeDayWindowPreventsSingleOctoberFallback(String input) {
+        assertNull(TimeRangeFilter.explicitCalendarRange(input, NOW.toLocalDate()), input);
+        assertFalse(preprocessor.preprocessRulesOnly(input, NOW).hasTimeRange(), input);
+        assertFalse(TimeRangeFilter.mentionsTime(input), input);
+    }
+
     @Test
     void relativeMonthComparisonPreventsSingleOctoberFallback() {
         for (String input : new String[]{"Produzione in ottobre rispetto al mese scorso",

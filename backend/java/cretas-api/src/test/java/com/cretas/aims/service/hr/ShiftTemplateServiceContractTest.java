@@ -101,6 +101,19 @@ class ShiftTemplateServiceContractTest {
         BusinessException error = assertThrows(BusinessException.class,
                 () -> service.create("F006", 7L, "DAY", "日班", LocalTime.of(8, 0), LocalTime.of(17, 0)));
         assertEquals(409, error.getCode());
+        assertEquals("shiftCode", error.getHintTarget());
+        assertTrue(error.getActionHint().contains("更换班次编码"));
         verify(shifts, never()).saveAndFlush(any());
+    }
+
+    @Test void concurrentDuplicateGivesRecoveryHint() {
+        when(users.findByIdAndFactoryId(7L, "F006"))
+                .thenReturn(Optional.of(user("F006", FactoryUserRole.hr_admin, true)));
+        when(shifts.saveAndFlush(any())).thenThrow(new org.springframework.dao.DataIntegrityViolationException("unique"));
+        var error = assertThrows(BusinessException.class,
+                () -> service.create("F006", 7L, "DAY", "日班", LocalTime.of(8, 0), LocalTime.of(17, 0)));
+        assertEquals(409, error.getCode());
+        assertEquals("shiftCode", error.getHintTarget());
+        assertTrue(error.getActionHint().contains("更换班次编码"));
     }
 }

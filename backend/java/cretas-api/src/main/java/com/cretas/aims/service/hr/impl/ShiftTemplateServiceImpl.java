@@ -50,7 +50,8 @@ public class ShiftTemplateServiceImpl implements ShiftTemplateService {
             throw new BusinessException(403, "没有新建班次模板的权限");
         }
         if (shifts.findByFactoryIdAndShiftCode(factoryId, shiftCode).isPresent()) {
-            throw new BusinessException(409, "班次代码已存在: " + shiftCode);
+            throw new BusinessException(409, "班次代码已存在: " + shiftCode)
+                    .withHint("请先核对已有班次，如需新建请更换班次编码。").withHintTarget("shiftCode");
         }
         boolean overnight = endTime.isBefore(startTime);
         try {
@@ -59,7 +60,8 @@ public class ShiftTemplateServiceImpl implements ShiftTemplateService {
                     .startTime(startTime).endTime(endTime).isOvernight(overnight)
                     .isActive(true).build());
         } catch (DataIntegrityViolationException ex) {
-            throw new BusinessException(409, "班次代码已存在: " + shiftCode, ex);
+            throw new BusinessException(409, "班次代码已存在: " + shiftCode, ex)
+                    .withHint("请刷新班次列表，如需新建请更换班次编码。").withHintTarget("shiftCode");
         }
     }
 }

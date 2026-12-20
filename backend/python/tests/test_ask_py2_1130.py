@@ -247,8 +247,11 @@ def test_excluded_day_preserves_non_date_values(col, role):
 
     frame = pd.DataFrame({col: ["2026-10-02", "2026-10-02 09:00:00", None]})
     f = {**DAY_FILTER, "col": col, "op": "!="}
-    mask = _apply_filter(frame, f, role=role, excluded_days={(col, f["value"])})
+    mask = _apply_filter(frame, f, role=role, bound_day_filters={(col, "!=", f["value"])})
     assert mask.tolist() == [False, True, True]
+    boundary = {**f, "op": "<="}
+    assert _apply_filter(frame, boundary, role=role, bound_day_filters={
+        (col, "<=", f["value"])}).tolist() == [True, False, False]
 
 
 @pytest.mark.parametrize("other,boundary,expected", [
@@ -262,10 +265,83 @@ def test_dimension_day_requires_valid_bound_iso(other, boundary, expected):
 
     frame = pd.DataFrame({"日期": ["2026-10-02 09:00:00", other, None]})
     f = {**DAY_FILTER, "op": "!=", "value": boundary}
-    days = {("日期", "2026-10-02")}
-    assert _apply_filter(frame, f, role=META[0], excluded_days=days).tolist() == expected
+    days = {("日期", "!=", "2026-10-02")}
+    assert _apply_filter(frame, f, role=META[0], bound_day_filters=days).tolist() == expected
     if boundary == "2026-10-02":
         assert _apply_filter(frame, f, role=META[0]).tolist() == [True, True, True]
+
+
+def test_dimension_range_requires_exact_binding():
+    from smartbi.services.row_level_qa import _apply_filter
+
+    frame = pd.DataFrame({"日期": ["2026-10-02 09:00:00", None]})
+    for bindings in (set(), {("日期", ">", "2026-10-02")}, {("日期", "<=", "2026-10-01")},
+                     {("交货日期", "<=", "2026-10-02")}):
+        assert _apply_filter(frame, REVERSED_DAY, role=META[0], bound_day_filters=bindings).tolist() == [False, False]
+    for other, value in [("2026-02-30", "2026-10-02"), ("2026-10-03", "2026-10-02 08:00:00")]:
+        df = frame.fillna(other)
+        mask = _apply_filter(df, {**REVERSED_DAY, "value": value}, role=META[0],
+                             bound_day_filters={("日期", "<=", value)})
+        assert not mask.iloc[0]
+
+
+@pytest.mark.parametrize("period,start,matched", [
+    ("2026-10-01至2026-10-02", "2026-10-01", 3),
+    ("2026-10-02", "2026-10-02", 2),
+])
+async def test_share_dimension_inclusive_end(period, start, matched):
+    frame = FRAME.assign(日期=["2026-10-01 08:00:00", "2026-10-02 09:00:00", "2026-10-02 15:00:00"])
+    plan = {**GROUP_SHARE, "filters": [{**DAY_FILTER, "value": start}, REVERSED_DAY]}
+    outcome = await answer_row_level(f"日期{period} 的各产品产量占比", frame, list(frame.columns),
+                                     _planner(plan, []), META, bind_answer=True)
+    assert outcome.kind == "computed" and f"命中 {matched} / 3 行" in outcome.text, outcome.text
+
+
+@pytest.mark.parametrize("group", [False, True])
+@pytest.mark.parametrize("op,day,expected", [
+    ("<", "2026-10-02", [True, False, False]),
+    ("<=", "2026-10-02", [True, True, True]),
+    (">", "2026-10-01", [False, True, True]),
+    (">=", "2026-10-02", [False, True, True]),
+])
+async def test_share_dimension_day_range(monkeypatch, group, op, day, expected):
+    from smartbi.services import row_level_qa as qa
+
+    frame = FRAME.assign(日期=["2026-10-01 08:00:00", "2026-10-02 09:00:00", "2026-10-02 15:00:00"])
+    boundary = {**DAY_FILTER, "op": op, "value": day}
+    masks = []
+    apply_filter = qa._apply_filter
+
+    def capture(df, f, *args, **kwargs):
+        mask = apply_filter(df, f, *args, **kwargs)
+        if f["col"] == "日期":
+            masks.append(mask.tolist())
+        return mask
+
+    monkeypatch.setattr(qa, "_apply_filter", capture)
+    if group:
+        plan = {**GROUP_SHARE, "filters": [boundary]}
+        question = f"日期{op}{day} 的各产品产量占比"
+    else:
+        operation = dict(SHARE_A)
+        for name in ("numerator", "denominator"):
+            scope = SHARE_A[name]
+            operation[name] = {**scope, "filters": [*scope.get("filters", []), boundary]}
+        plan = {"intent": "compute", "publish": "exact", "operation": operation}
+        question = f"日期{op}{day} 的产品A产量占总产量多少"
+    outcome = await answer_row_level(question, frame, list(frame.columns), _planner(plan, []), META,
+                                     bind_answer=True)
+    assert outcome.kind == "computed", outcome.text
+    assert masks == [expected] * (1 if group else 2), outcome.text
+    rows = frame.loc[expected]
+    total = rows["产量"].sum()
+    amounts = rows.groupby("产品")["产量"].sum()
+    facts = ([f for items in outcome.result.supplemental_facts.values() for f in items]
+             if group else outcome.result.facts)
+    assert sorted((float(f.numerator.value), float(f.denominator.value)) for f in facts) == sorted(
+        (n, total) for n in (amounts if group else [amounts["A"]]))
+    if not group:
+        assert f"{amounts['A'] / total:.2%}" in outcome.text
 
 
 @pytest.mark.parametrize("group", [False, True])

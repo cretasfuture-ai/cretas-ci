@@ -1113,7 +1113,7 @@ class ValueNotFound(PlanError):
 def _apply_filter(
     df: pd.DataFrame, f: dict, strict_values: bool = True, *,
     role: Optional[dict] = None, hash_escaped: bool = False,
-    excluded_days=frozenset(),
+    bound_day_filters=frozenset(),
 ) -> pd.Series:
     col, op, val = f["col"], f["op"], f["value"]
     s = df[col]
@@ -1132,14 +1132,14 @@ def _apply_filter(
         measured, threshold = values[comparable], limits[comparable]
         compare = {">": measured.gt, ">=": measured.ge, "<": measured.lt, "<=": measured.le}[op]
         return compare(threshold).reindex(s.index, fill_value=False)
+    # Only a validated share comparison can override a dimension label.
+    bound_day = (isinstance(val, str) and (col, op, val) in bound_day_filters
+                 and role and role.get("is_dimension") and not role.get("is_measure")
+                 and _has_date_role(s, None))
     if op in ("==", "!=") and isinstance(val, str) and (
         pd.api.types.is_string_dtype(s.dtype) or pd.api.types.is_datetime64_any_dtype(s.dtype)
     ):
         sv0, v0 = s.astype(str).str.strip(), val.strip()
-        # Only a validated share exclusion can override a dimension label.
-        bound_day = (op == "!=" and (col, v0) in excluded_days
-                     and role and role.get("is_dimension") and not role.get("is_measure")
-                     and _has_date_role(s, None))
         if (_MONTH_PREFIX_RE.fullmatch(v0) and (_has_date_role(s, role) or bound_day)
                 and _valid_date_prefix(s, v0)):
             matches = s.notna() & (sv0.str[:len(v0)] == v0)
@@ -1174,7 +1174,8 @@ def _apply_filter(
     if op == "!=":
         return sv != v
     # A date-only boundary applies to the entire calendar day of a real date field.
-    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", v) and _has_date_role(s, role) and _valid_date_prefix(s, v):
+    if (re.fullmatch(r"\d{4}-\d{2}-\d{2}", v) and (_has_date_role(s, role) or bound_day)
+            and _valid_date_prefix(s, v)):
         sv = sv.str[:10]
     # 日期时间边界与其他字符串仍按原始值比较。
     return {">": sv > v, ">=": sv >= v, "<": sv < v, "<=": sv <= v}[op].where(s.notna(), False)
@@ -1649,7 +1650,7 @@ def _date_range(days):
     return days.min().date().isoformat(), days.max().date().isoformat()
 
 
-def _select_upload_scope(frame, scope, roles, hash_cols, source_days, excluded_days=frozenset()):
+def _select_upload_scope(frame, scope, roles, hash_cols, source_days, bound_day_filters=frozenset()):
     days = source_days
     selected = pd.Series(True, index=frame.index)
     if scope.window:
@@ -1667,7 +1668,7 @@ def _select_upload_scope(frame, scope, roles, hash_cols, source_days, excluded_d
     for col, op, val in scope.filters:
         selected &= _apply_filter(frame, {"col": col, "op": op, "value": val},
                                   role=roles.get(col), hash_escaped=col in hash_cols,
-                                  excluded_days=excluded_days)
+                                  bound_day_filters=bound_day_filters)
     return selected, days
 
 
@@ -1692,7 +1693,7 @@ def _scoped_ratio_fact(source, operation, num, den, unit, factor, issue, precisi
     return _upload_fact(source, operation, num, den, value, unit, precision, unavailable=reason, **kwargs)
 
 
-def _execute_operation(frame, operation, roles, hash_cols, retained=(), excluded_days=frozenset()):
+def _execute_operation(frame, operation, roles, hash_cols, retained=(), bound_day_filters=frozenset()):
     from smartbi.services.upload_summary_rows import affected_total_columns
     from smartbi.services.upload_ask.schema_card import present
 
@@ -1706,7 +1707,7 @@ def _execute_operation(frame, operation, roles, hash_cols, retained=(), excluded
         frame = frame.reset_index(drop=True)
     scope = operation.numerator
     _, source_days = _date_column(frame, list(roles.values()), allow_missing=True)
-    mask, days = _select_upload_scope(frame, scope, roles, hash_cols, source_days, excluded_days)
+    mask, days = _select_upload_scope(frame, scope, roles, hash_cols, source_days, bound_day_filters)
     if len(retained):
         affected.update(affected_total_columns(frame.loc[mask], [scope.col], retained=retained))
     source = _fact_source(frame)
@@ -1717,7 +1718,7 @@ def _execute_operation(frame, operation, roles, hash_cols, retained=(), excluded
 
     if operation.denominator:
         other = operation.denominator
-        den_mask, den_days = _select_upload_scope(frame, other, roles, hash_cols, source_days, excluded_days)
+        den_mask, den_days = _select_upload_scope(frame, other, roles, hash_cols, source_days, bound_day_filters)
         if len(retained):
             affected.update(affected_total_columns(frame.loc[den_mask], [other.col], retained=retained))
         left_measure = _measure_values(frame.loc[mask], scope.col, roles)
@@ -1901,7 +1902,7 @@ def render_upload_facts(facts, locale="zh-CN", *, for_prompt=False):
 
 def execute_plan(df: pd.DataFrame, plan: dict, question: str = "",
                  field_meta: Optional[Sequence[dict]] = None, strict_values: bool = True, *,
-                 excluded_days=frozenset()) -> ExecResult:
+                 bound_day_filters=frozenset()) -> ExecResult:
     from smartbi.services.upload_summary_rows import ambiguous_total_note, summary_rows
 
     summary = summary_rows(df, field_meta)
@@ -1909,7 +1910,7 @@ def execute_plan(df: pd.DataFrame, plan: dict, question: str = "",
     hash_cols = {c for c in df.columns if hash_escaped_column(df[c], roles.get(c))}
     if "operation" in plan:
         res = _execute_operation(summary.details(df), plan["operation"], roles, hash_cols,
-                                 summary.retained_index(df), excluded_days)
+                                 summary.retained_index(df), bound_day_filters)
         res.summary_uncertain = summary.uncertain
         if summary.ambiguous:
             # A share / ratio reads its operands over the table: an ambiguous total row may be in any of them.
@@ -1920,7 +1921,7 @@ def execute_plan(df: pd.DataFrame, plan: dict, question: str = "",
     token = _SKIPPED_CELLS.set(bag)
     ambiguous_token = _AMBIGUOUS_INCLUDED.set(included)
     try:
-        res = _execute_plan(df, plan, question, strict_values, roles, hash_cols, summary, excluded_days)
+        res = _execute_plan(df, plan, question, strict_values, roles, hash_cols, summary, bound_day_filters)
     finally:
         _SKIPPED_CELLS.reset(token)
         _AMBIGUOUS_INCLUDED.reset(ambiguous_token)
@@ -2043,7 +2044,7 @@ def _group_filters(filters, columns, keys):
 
 
 def _execute_plan(df: pd.DataFrame, plan: dict, question: str, strict_values: bool,
-                  roles: dict, hash_cols: set, summary, excluded_days=frozenset()) -> ExecResult:
+                  roles: dict, hash_cols: set, summary, bound_day_filters=frozenset()) -> ExecResult:
     from smartbi.services.upload_summary_rows import total_label
 
     total = len(df)
@@ -2064,7 +2065,7 @@ def _execute_plan(df: pd.DataFrame, plan: dict, question: str, strict_values: bo
         # 校验各条件在原表中的取值，再求交集；空交集是有效的计算结果。
         selected = _apply_filter(
             df, f, strict_values, role=roles.get(col), hash_escaped=col in hash_cols,
-            excluded_days=excluded_days,
+            bound_day_filters=bound_day_filters,
         )
         matched_mask &= selected
         values = f["value"] if f["op"] == "in" else [f["value"]]
@@ -3241,7 +3242,7 @@ async def _answer_row_plan(question, df, field_names, llm_call, field_meta, uplo
                               bind_answer=bind_answer, previous_question=previous_question)
 
 
-def _dropped_share_day(question, plan, frame, field_meta, *, excluded_days=None):
+def _dropped_share_day(question, plan, frame, field_meta, *, bound_day_filters=None):
     """Check validated share scopes only. A note or a product filter cannot bind a day."""
     operation = plan.get("operation")
     if operation and operation.kind == "share":
@@ -3358,11 +3359,16 @@ def _dropped_share_day(question, plan, frame, field_meta, *, excluded_days=None)
                           and ">=" in ops and (year is None or year == y) and (month, day) == (m, d)}
                 if not starts:
                     return literal
-                if not any("<=" in ops and (ey is None or ey == y) and (em, ed) == (m, d)
-                           and any(col == start_col and (sy or 0, month, day) <= (y or 0, m, d)
-                                   for start_col, sy in starts)
-                           for (col, (y, m, d)), ops in dates.items()):
+                pairs = [(col, sy, y) for (col, (y, m, d)), ops in dates.items()
+                         if "<=" in ops and (ey is None or ey == y) and (em, ed) == (m, d)
+                         for start_col, sy in starts
+                         if col == start_col and (sy or 0, month, day) <= (y or 0, m, d)]
+                if not pairs:
                     return end_literal
+                if bound_day_filters is not None:
+                    for col, sy, y in pairs:
+                        bound_day_filters.add((col, ">=", f"{sy:04d}-{month:02d}-{day:02d}"))
+                        bound_day_filters.add((col, "<=", f"{y:04d}-{em:02d}-{ed:02d}"))
                 continue
             for (col, (y, m, d)), ops in dates.items():
                 if required_col is not None and col != required_col:
@@ -3370,11 +3376,13 @@ def _dropped_share_day(question, plan, frame, field_meta, *, excluded_days=None)
                 if (year is not None and year != y) or (month, day) != (m, d):
                     continue
                 if allowed is not None:
-                    if ops.intersection(allowed):
-                        if allowed == ("!=",) and excluded_days is not None:
-                            excluded_days.add((col, f"{y:04d}-{m:02d}-{d:02d}"))
+                    if matched := ops.intersection(allowed):
+                        if bound_day_filters is not None:
+                            bound_day_filters.update((col, op, f"{y:04d}-{m:02d}-{d:02d}") for op in matched)
                         break
                 elif ops & {"==", "contains"} or {">=", "<="} <= ops:
+                    if bound_day_filters is not None and {">=", "<="} <= ops:
+                        bound_day_filters.update((col, op, f"{y:04d}-{m:02d}-{d:02d}") for op in (">=", "<="))
                     break
             else:
                 return literal
@@ -3571,9 +3579,9 @@ async def _run_planner(question, df, field_names, llm_call, field_meta, upload_k
                     return outcome
                 return RowLevelOutcome("uncomputed", plan=plan)
             vplan = validate_plan(plan, df)
-            excluded_days = set()
+            bound_day_filters = set()
             if bind_answer and (dropped_day := _dropped_share_day(
-                    question, vplan, df, field_meta, excluded_days=excluded_days)):
+                    question, vplan, df, field_meta, bound_day_filters=bound_day_filters)):
                 return _dropped_value_refusal(dropped_day, plan)
             _validate_plan_comparisons(vplan, question, bound=bind_answer)
             if bind_answer and (missing_week := _missing_iso_week(df, vplan)):
@@ -3583,7 +3591,7 @@ async def _run_planner(question, df, field_names, llm_call, field_meta, upload_k
             # 缓存里取出的计划一律走严格模式。
             with execution_timer():
                 res = execute_plan(df, vplan, question, field_meta, strict_values=(attempt == 1),
-                                   excluded_days=excluded_days)
+                                   bound_day_filters=bound_day_filters)
         except PlanError as e:
             operation = plan.get("operation", plan.get("daily"))
             if isinstance(operation, dict) and (operation.get("kind") == "calendar" or "daily" in plan):

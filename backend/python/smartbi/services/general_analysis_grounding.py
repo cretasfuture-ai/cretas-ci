@@ -723,6 +723,14 @@ def _group_label_text(text: str, labels: set[str]) -> str:
     return italic[1] if italic and italic[1] in labels else text
 
 
+def _parenthesized_detail_group(text: str, labels: set[str]) -> str | None:
+    if text.endswith("（明细）"):
+        group = _group_label_text(text.removesuffix("（明细）").rstrip(), labels)
+        if group and group in labels:
+            return group
+    return None
+
+
 def _count_group_level(line: str, labels: set[str], level: int | None,
                        dimensions: set[str] | None = None) -> int | None:
     """Keep a group's scope through nested headings until a peer or parent starts."""
@@ -746,6 +754,8 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
                 if italic[1] in summaries:
                     return level if level is not None and depth > level else None
             label = _group_label_text(heading, labels) if listed else heading
+            if label not in labels and (group := _parenthesized_detail_group(label, labels)):
+                title = label = group
             summary = _group_label_text(heading, summaries) if listed else heading
             # A known label may introduce details without a dimension prefix.
             if label not in labels and (detail := re.fullmatch(r"(.+)[:：][ *\t]*明细", heading)):
@@ -761,7 +771,7 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
                 if not dimension or (dimensions is not None and dimension not in dimensions):
                     return level
                 # Prefer literal labels containing colons. Only a detail heading may follow a label.
-                if _group_label_text(value, labels) not in labels:
+                if _group_label_text(value, labels) not in labels and not _parenthesized_detail_group(value, labels):
                     detail = re.fullmatch(r"(.+)[:：][ *\t]*明细", value)
                     if not detail:
                         return level
@@ -773,12 +783,8 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
         return level
     title = title.strip("# *\t:：").casefold()
     title = _group_label_text(title, labels)
-    if title in labels:
+    if title in labels or _parenthesized_detail_group(title, labels):
         return depth
-    if title.endswith("（明细）"):
-        group = title.removesuffix("（明细）").rstrip()
-        if group and _group_label_text(group, labels) in labels:
-            return depth
     # A label can sit between a dimension and a detail heading (城市：上海：明细).
     for part in re.split(r"[:：]", title):
         label = part.strip(" *\t")

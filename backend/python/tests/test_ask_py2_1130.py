@@ -427,14 +427,15 @@ async def test_share_dimension_day_range(monkeypatch, group, op, day, expected):
     ("发货时间", "<=", [True, True, True], [15, 20]),
     ("发货时间", ">", [False, False, False], []),
 ])
-async def test_share_bound_time_dimension(monkeypatch, col, op, expected, amounts):
+@pytest.mark.parametrize("with_meta", [True, False])
+async def test_share_bound_time_dimension(monkeypatch, col, op, expected, amounts, with_meta):
     from smartbi.services import row_level_qa as qa
 
     day = DAY_FILTER["value"]
     morning = day + " 09:00:00" if col in ("入库日", "出库日", "发货日") else day
     frame = pd.DataFrame({col: ["2026-10-01", morning, day + " 15:00:00"],
                           "产品": ["A", "B", "A"], "产量": [10, 20, 5]})
-    meta = [{**META[0], "original_name": col}, *META[1:]]
+    meta = [{**META[0], "original_name": col}, *META[1:]] if with_meta else None
     plan = {**GROUP_SHARE, "filters": [{**DAY_FILTER, "col": col, "op": op}]}
     masks = []
     apply_filter = qa._apply_filter
@@ -459,6 +460,7 @@ async def test_share_bound_time_dimension(monkeypatch, col, op, expected, amount
         (amount, sum(amounts)) for amount in amounts]
     if op == "!=":
         assert "| A | 10 |" in outcome.text
+        assert "| B |" not in outcome.text
         assert facts[0].unit == "%" and facts[0].value == 1
 
 

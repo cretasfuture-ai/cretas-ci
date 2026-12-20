@@ -1133,9 +1133,9 @@ def _apply_filter(
         measured, threshold = values[comparable], limits[comparable]
         compare = {">": measured.gt, ">=": measured.ge, "<": measured.lt, "<=": measured.le}[op]
         return compare(threshold).reindex(s.index, fill_value=False)
-    # Only a validated share comparison can override a dimension label.
+    # A validated share day also applies when field metadata is absent.
     bound_day = (isinstance(val, str) and (col, op, val) in bound_day_filters
-                 and role and role.get("is_dimension") and not role.get("is_measure")
+                 and (role is None or (role.get("is_dimension") and not role.get("is_measure")))
                  and _has_date_role(s, None, bound_share_day=True))
     if op in ("==", "!=") and isinstance(val, str) and (
         pd.api.types.is_string_dtype(s.dtype) or pd.api.types.is_datetime64_any_dtype(s.dtype)

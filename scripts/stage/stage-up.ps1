@@ -114,7 +114,6 @@ try {
             $decisionEnvironment.LLM_ALIYUN_C_API_KEY = $cKey
             $decisionEnvironment.AI_DECISION_GLM_ENABLED = '1'
             $decisionEnvironment.STAGE_DECISION_PROVIDER = 'aliyun_c_vl/glm-5.4'
-            $decisionEnvironment.STAGE_DECISION_CAP = '60'
             $decisionEnvironment.STAGE_DECISION_COUNTER = $counter
             $decisionTimeout = Get-StageSetting STAGE_DECISION_TIMEOUT_S
             if ($decisionTimeout) { $decisionEnvironment.STAGE_DECISION_TIMEOUT_S = $decisionTimeout }
@@ -157,7 +156,7 @@ try {
     $pythonEnvironment += $decisionEnvironment
     $count = & $pythonExe $decisionCheck count $counter
     if ($LASTEXITCODE -ne 0) { $count = 'unknown' }
-    Write-Host "stage decision model=$($state.decisionModel) callsToday=$count/60"
+    Write-Host "stage decision model=$($state.decisionModel) callsToday=$count dailyCap=none"
     # Local CHAT requires 27B. providers_ready() checks only the key, so verify
     # the tunnel and the proxy's allowlist before passing it to Python.
     $canadaKey = Get-StageSetting LLM_LOCAL_CANADA_API_KEY

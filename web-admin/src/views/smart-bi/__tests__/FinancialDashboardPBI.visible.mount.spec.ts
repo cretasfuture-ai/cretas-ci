@@ -397,6 +397,7 @@ describe('FinancialDashboardPBI', () => {
       success: true, amountsHidden: true, headline: null, findings: null,
       charts: [{ chartType: 'upload_quantities', success: true, amountsHidden: true,
         title: '上传表明细（金额按权限不显示）', kpis: [], analysisContext: '',
+        tableData: { headers: ['科目', '数量'], rows: [['收入', 100], ['零值', 0], { label: '对象行', values: [12] }] },
         echartsOption: { series: [{ type: 'bar', name: '数量', data: [12] }] } }],
     });
     const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus] } });
@@ -435,9 +436,17 @@ describe('FinancialDashboardPBI', () => {
     expect(h.analyzeChart).not.toHaveBeenCalled();
     expect(view.find('.analysis-card-tab').exists()).toBe(false);
     expect(view.get('.tab-chart-card').text()).not.toContain('AI分析');
+    await view.findAll('button').find(button => button.text() === '数据表')!.trigger('click');
+    const checkTable = (selector: string) => {
+      const rows = view.get(selector).findAll('.chart-data-table tbody tr');
+      expect.soft(rows.map(row => row.findAll('td').slice(0, -1).map(cell => cell.text())), selector)
+        .toEqual([['收入', '100'], ['零值', '0'], ['对象行', '12']]);
+    };
+    checkTable('.dash-content');
     view.findAllComponents({ name: 'ElDropdown' }).find(menu => menu.text().includes('更多'))!.vm.$emit('command', 'view:grid');
     await flushPromises();
     expect(view.findAll('[data-chart-type]').map(card => card.attributes('data-chart-type'))).toEqual(['upload_quantities']);
     expect(view.get('[data-chart-type="upload_quantities"]').text()).not.toContain('AI分析');
+    checkTable('[data-chart-type="upload_quantities"]');
   });
 });

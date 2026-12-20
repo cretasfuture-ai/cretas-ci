@@ -1582,6 +1582,17 @@ function handleSpotlightKeydown(e: KeyboardEvent) {
 // ---- E4: Data table drawer per chart ----
 const tableVisibleByType = ref<Record<string, boolean>>({});
 
+function chartTableRows(tableData?: Record<string, unknown>) {
+  if (!Array.isArray(tableData?.rows)) return [];
+  return tableData.rows.map((row: unknown) => {
+    // Upload columns are independent fields, not a time series.
+    if (Array.isArray(row)) return { cells: row, trend: null };
+    const item = row as { label?: unknown; values?: unknown } | null;
+    const trend = Array.isArray(item?.values) ? item.values : null;
+    return { cells: [item?.label, ...(trend ?? [])], trend };
+  });
+}
+
 // ---- Resize all charts when container changes (sidebar toggle) ----
 let resizeObserver: ResizeObserver | null = null;
 let resizeRafId = 0;
@@ -2073,15 +2084,14 @@ onBeforeUnmount(() => {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(row, rIdx) in (getChart(ct.key)!.tableData as Record<string, unknown>)?.rows as Record<string, unknown>[] ?? []" :key="rIdx">
-                <td>{{ (row as Record<string, unknown>).label }}</td>
-                <td v-for="(val, vIdx) in ((row as Record<string, unknown>).values as unknown[] ?? [])" :key="vIdx">{{ val }}</td>
+              <tr v-for="(row, rIdx) in chartTableRows(getChart(ct.key)?.tableData)" :key="rIdx">
+                <td v-for="(val, vIdx) in row.cells" :key="vIdx">{{ val }}</td>
                 <!-- Fix 71: Inline sparkline for each row -->
                 <td>
                   <span
-                    v-if="Array.isArray((row as Record<string, unknown>).values)"
+                    v-if="row.trend"
                     v-html="sparklineSVG(
-                      ((row as Record<string, unknown>).values as unknown[]).map((c: unknown) => parseFloat(String(c)) || 0),
+                      row.trend.map((c: unknown) => parseFloat(String(c)) || 0),
                       -1, 80, 22, '#2D8B57'
                     )"
                   />
@@ -2361,14 +2371,13 @@ onBeforeUnmount(() => {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="(row, rIdx) in (getChart(activeTab)!.tableData as Record<string, unknown>)?.rows as Record<string, unknown>[] ?? []" :key="rIdx">
-                    <td>{{ (row as Record<string, unknown>).label }}</td>
-                    <td v-for="(val, vIdx) in ((row as Record<string, unknown>).values as unknown[] ?? [])" :key="vIdx">{{ val }}</td>
+                  <tr v-for="(row, rIdx) in chartTableRows(getChart(activeTab)?.tableData)" :key="rIdx">
+                    <td v-for="(val, vIdx) in row.cells" :key="vIdx">{{ val }}</td>
                     <td>
                       <span
-                        v-if="Array.isArray((row as Record<string, unknown>).values)"
+                        v-if="row.trend"
                         v-html="sparklineSVG(
-                          ((row as Record<string, unknown>).values as unknown[]).map((c: unknown) => parseFloat(String(c)) || 0),
+                          row.trend.map((c: unknown) => parseFloat(String(c)) || 0),
                           -1, 80, 22, '#2D8B57'
                         )"
                       />

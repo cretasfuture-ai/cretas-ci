@@ -30,10 +30,13 @@ class MissingCostError(ValueError):
     """The upload has no cost figure, so profit cannot be simulated (B676-R2)."""
 
 
-# Columns whose name says money goes out never count as revenue (B676-R2): a generic
-# 金额/合计 column such as 采购金额 or 成本合计 used to be summed as income.
-_COST_WORDS = ('成本', '采购', '费用', '支出', '工资', '租金', '房租', '进货',
-               'cost', 'cogs', 'purchase', 'expense', 'wage', 'rent')
+_NON_REVENUE_WORDS = (
+    '成本', '采购', '费用', '支出', '工资', '租金', '房租', '进货',
+    '退款', '退货', '库存', '数量', '销量',
+    'cost', 'cogs', 'purchase', 'expense', 'wage', 'rent',
+    'refund', 'refunds', 'return', 'returns', 'inventory', 'stock',
+    'unit', 'units', 'quantity', 'qty', 'count', 'volume',
+)
 
 
 @dataclass
@@ -159,18 +162,20 @@ class WhatIfSimulator:
 
         B676 (2026-12-11): no revenue -> MissingRevenueError (was a synthetic 1,000,000).
         B676-R2: no cost column -> MissingCostError (cost was 75% of revenue from
-        default ratios); generic 金额/合计 columns that name a cost are never revenue;
+        default ratios); only standalone amount labels qualify as a fallback;
         the columns actually used are returned so the caller can see the basis.
         """
         cs = CostStructure()
         cols_lower = {c: self._header_text(c) for c in df.columns}
 
         revenue_col = self._find_column(cols_lower, [
-            '营业收入', '收入', '销售额', '销售收入', 'revenue', 'sales',
+            '营业收入', '收入', '销售额', '销售收入', '销售金额', 'revenue', 'sales',
             '总收入', '营收',
-        ], exclude=_COST_WORDS)
+        ], exclude=_NON_REVENUE_WORDS)
         if not revenue_col:
-            revenue_col = self._find_column(cols_lower, ['金额', 'amount', '合计'], exclude=_COST_WORDS)
+            # A total has no implied unit, and qualified amounts may be refunds.
+            revenue_col = next((col for col, label in cols_lower.items()
+                                if label.strip() in ('金额', 'amount')), None)
         if not revenue_col:
             raise MissingRevenueError(
                 "上传表中未找到收入列（如营业收入、销售额），无法进行价格模拟")

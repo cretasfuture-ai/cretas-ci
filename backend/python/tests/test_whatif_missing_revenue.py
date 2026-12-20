@@ -136,6 +136,25 @@ async def test_cost_like_amount_column_is_never_revenue(client, header):
     assert body["success"] is False and "未找到收入列" in body["error"]
 
 
+@pytest.mark.parametrize("header", [
+    "库存数量合计", "销售数量合计", "Sales Units", "退款金额", "库存数量",
+    "salesQty", "Sales Refund Amount", "退款收入", "合计", "库存金额",
+])
+async def test_non_revenue_metrics_do_not_produce_a_simulation(client, header):
+    rows = [{header: 120, "总成本": 80}]
+    response = await client.post(PATH, json=_body(rows), headers=_headers())
+    assert "未找到收入列" in _assert_no_made_up_figures(response)["error"]
+
+
+@pytest.mark.parametrize("header", ["营业收入", "销售金额合计", "Net Sales", "Amount"])
+async def test_real_amount_is_used_after_non_revenue_metrics(client, header):
+    rows = [{"Sales Units": 120, "退款金额": 20, header: 900, "总成本": 80}]
+    body = (await client.post(PATH, json=_body(rows), headers=_headers())).json()
+    assert body["success"] is True, body
+    assert body["costStructure"]["revenueColumn"] == header
+    assert body["scenarios"][0]["currentRevenue"] == 900
+
+
 async def test_generic_amount_column_is_used_and_named(client):
     rows = [{"产品": "甲", "金额": 900, "成本": 300}]
     body = (await client.post(PATH, json=_body(rows), headers=_headers())).json()

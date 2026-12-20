@@ -133,7 +133,10 @@ def test_english_insight_rejects_italian_action(action):
                       "insights": [], "cacheHit": False}
 
 
-@pytest.mark.parametrize("title", ["Vendite in crescita", "Vendite in crescita del 10%"])
+@pytest.mark.parametrize("title", [
+    "Vendite in crescita", "Vendite in crescita del 10%",
+    "Vendite in crescita del 10,5%", "Ricavi in calo del 0.25%",
+])
 def test_english_insight_rejects_italian_trend(title):
     insight = {"source": "llm", "text": "Revenue increased this quarter.", "title": title}
     result = _generate_display_fields(insight, locale="en-US")
@@ -149,6 +152,10 @@ def test_english_insight_rejects_italian_trend(title):
     {"title": "**Vendite in crescita del 10%**"},
     {"title": "Vendite in crescita del 10% this quarter"},
     {"title": "Vendite in crescita del 10%%"},
+    {"title": "Vendite in crescita del 10,%"},
+    {"title": "Vendite in crescita del 10,5.2%"},
+    {"title": "Vendite in crescita del 10,5% this quarter"},
+    {"title": "Vendite in crescita del 10,5%", "text": "Revenue increased this quarter."},
     {"title": "Vendite in crescita del 10%", "text": "Revenue increased this quarter."},
     {"title": "Vendite in crescita 销量"},
     {"title": "Vendite in crescita", "text": "Revenue increased this quarter."},
@@ -180,6 +187,8 @@ def test_display_language_cache_version(monkeypatch, locale):
     ({"locale": "en-US"}, "Revenue increased this quarter.", "Sales growth", "Check the inventory"),
     ({"locale": "en-US"}, "Revenue increased this quarter.", "Sales in growth", "Check the inventory"),
     ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Vendite in crescita del 10%", "Controllare le scorte"),
+    ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Vendite in crescita del 10,5%", "Controllare le scorte"),
+    ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Ricavi in calo del 0.25%", "Controllare le scorte"),
     ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Vendite", "Controllare le scorte"),
     ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Vendite in crescita", "Controllare le scorte"),
     ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Ricavi in calo", "Controllare le scorte"),

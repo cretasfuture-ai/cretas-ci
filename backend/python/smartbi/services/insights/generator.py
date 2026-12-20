@@ -59,7 +59,7 @@ def _italian_trend_label(prose: str) -> bool:
     # "in" is also Italian between a metric and a trend. Match the entire
     # label so extra prose or formatting still goes through strict validation.
     parts = prose.casefold().split()
-    if len(parts) == 5 and parts[3] == "del" and re.fullmatch(r"[0-9]+%", parts[4]):
+    if len(parts) == 5 and parts[3] == "del" and re.fullmatch(r"[0-9]+(?:[,.][0-9]+)?%", parts[4]):
         parts = parts[:3]
     return (
         len(parts) == 3

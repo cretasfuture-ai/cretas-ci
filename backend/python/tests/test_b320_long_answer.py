@@ -177,10 +177,16 @@ def test_subset_count_cannot_replace_grouped_source_total(body):
     ("## 上海\n共有2趟。\n## 总览\n共有5趟。", "## 上海\n共有2趟。\n## 总览\n共有8趟。"),
     ("## 总览\n共有5趟。", "## 总览\n共有8趟。"),
 ])
-def test_group_heading_scopes_count_until_peer_section(body, expected):
+@pytest.mark.parametrize("limit", [2, 1])
+def test_group_heading_scopes_count_until_peer_section(body, expected, limit):
     frame = pd.DataFrame({"城市": ["上海"] * 2 + ["北京"] * 6})
-    plan = validate_plan({"group_by": ["城市"], "metrics": [{"name": "趟", "func": "count"}]}, frame)
+    plan = validate_plan({
+        "group_by": ["城市"], "metrics": [{"name": "趟", "func": "count"}],
+        "sort_by": "趟", "descending": True, "limit": limit,
+    }, frame)
     result = execute_plan(frame, plan, question="按城市统计，一共多少趟？")
+    assert [row[0] for row in result.rows] == ["北京", "上海"][:limit]
+    assert set(result.all_group_labels) == {"北京", "上海"}
     checked, appended = reconcile_answer_with_totals(body, result)
     assert appended and checked.startswith(body + "\n\n") and "全表 趟 = 8。" in checked
     checked, _ = strip_code_separators(checked, result)

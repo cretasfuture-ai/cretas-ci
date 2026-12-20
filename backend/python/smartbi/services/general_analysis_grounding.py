@@ -968,6 +968,7 @@ def reconcile_free_answer(answer: str, frame: pd.DataFrame, locale: str, *,
     count_labels = set()
     if result and result.mode == "grouped" and "count" in result.metric_functions.values():
         count_labels = {str(value).strip().casefold() for row in result.rows for value in row[:len(result.group_by)]}
+        count_labels.update(str(value).strip().casefold() for value in result.all_group_labels or [])
         count_labels.discard("")
     factory = any(_FACTORY.search(str(name).replace("_", " ")) for name in frame)
     use_staff_term = factory and not any(_TRAFFIC.search(str(name)) for name in frame)

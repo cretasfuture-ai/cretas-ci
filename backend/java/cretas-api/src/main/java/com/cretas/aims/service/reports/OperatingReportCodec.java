@@ -277,6 +277,7 @@ public class OperatingReportCodec {
         if ((text.contains("今日") || text.contains("今天")) && !matchesDay(snapshot, 0)) return false;
         var refs = insight.refs() == null ? List.<String>of() : insight.refs();
         var cited = refs.stream().map(metrics::get).filter(java.util.Objects::nonNull).toList();
+        if (!periodValuesMatch(insight.text(), cited)) return false;
         var gaps = cited.stream().filter(OperatingReportCodec::priceGap).toList();
         for (String sentence : text.split("[。；;！？]")) {
             String stockSubject = "";
@@ -292,6 +293,7 @@ public class OperatingReportCodec {
                     stockSubject = pendingCategory + clause;
                 }
                 String trimmed = clause.strip().replaceFirst("^(?:部分|少量|少数|个别|一些|全部|所有|大部分|多数)\\s*", "");
+                trimmed = trimmed.replaceFirst("\\s*(?:库存|存货)$", "");
                 pendingCategory = RAW.matcher(trimmed).matches() || PACK.matcher(trimmed).matches()
                         ? trimmed + "、" : "";
                 if (!PRICE_GAP.matcher(clause).find()) continue;
@@ -307,6 +309,46 @@ public class OperatingReportCodec {
 
     private static final java.util.regex.Pattern PERIOD_MEASURE = java.util.regex.Pattern.compile(
             "订单金额|订单|销售额|销售金额|利润率|毛利率|毛利润|利润|毛利|成本|收入|销量|销售量|存货价值");
+
+    // Check the value actually displayed, before placeholders are stripped for prose checks.
+    private static final java.util.regex.Pattern PERIOD_TOKEN = java.util.regex.Pattern.compile(
+            PLACEHOLDER.pattern() + "|上一期|上期|去年同期|本期|当期|[。；;！？，,]|" + PERIOD_MEASURE.pattern());
+    private static final java.util.regex.Pattern VALUE_LINK = java.util.regex.Pattern.compile(
+            "\\s*(?:数|总额)?\\s*(?:为|是|达|达到|约为|共计|合计|[:：=])?\\s*");
+
+    private static boolean periodValuesMatch(String text, List<OperatingReportSnapshot.Metric> cited) {
+        var tokens = PERIOD_TOKEN.matcher(text);
+        String prior = null, measure = null;
+        int end = 0;
+        while (tokens.find()) {
+            String token = tokens.group();
+            if (tokens.group(1) != null) {
+                if (prior != null && VALUE_LINK.matcher(text.substring(end, tokens.start())).matches()) {
+                    String id = tokens.group(1).trim();
+                    var metric = cited.stream().filter(m -> id.equals(m.id())).findFirst().orElse(null);
+                    if (metric == null || !id.endsWith(prior)) return false;
+                    String growth = prior.equals(".previous") ? ".mom" : ".yoy";
+                    if (measure != null && !matchesMeasure(metric, measure, growth)) return false;
+                }
+            } else if (PERIOD_MEASURE.matcher(token).matches()) {
+                measure = token;
+            } else {
+                if ((token.equals("，") || token.equals(",")) && prior != null && measure == null
+                        && end == tokens.start()) {
+                    end = tokens.end();
+                    continue;
+                }
+                prior = switch (token) {
+                    case "上期", "上一期" -> ".previous";
+                    case "去年同期" -> ".lastYear";
+                    default -> null;
+                };
+                measure = null;
+            }
+            end = tokens.end();
+        }
+        return true;
+    }
 
     private static boolean hasPeriodEvidence(String clause, List<OperatingReportSnapshot.Metric> cited,
             String prior, String growth) {

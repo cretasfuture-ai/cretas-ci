@@ -53,12 +53,26 @@ class OperatingReportNumericSafetyContractTest {
         var snapshot = report("2026-12-20", "2026-12-20", false, false);
         String raw = "inventory.r.value", pack = "inventory.p.value";
         for (String claim : List.of("原料，包材均缺单价", "包材, 原材料都缺价", "原料，包装，均缺单价",
-                "部分原料，包材均缺单价", "部分包装, 部分原材料都缺价")) {
+                "部分原料，包材均缺单价", "部分包装, 部分原材料都缺价",
+                "原料库存，包材库存均缺单价", "部分包装存货, 原材料库存都缺价")) {
             checkClaim(snapshot, false, claim, pack);
             checkClaim(snapshot, false, claim, raw);
             checkClaim(snapshot, true, claim, raw, pack);
         }
         checkClaim(report("2026-12-20", "2026-12-20", true, false), false, "原料，包材均缺单价", raw, pack);
+    }
+
+    @Test void priorAmountMustUseTheMatchingPlaceholderEvenWithExtraRefs() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        String[] refs = {"sales.previous", "profit.previous", "sales.yoy"};
+        checkClaim(snapshot, true, "上期销售额为{{sales.previous}}", refs);
+        checkClaim(snapshot, false, "上期销售额为{{profit.previous}}", refs);
+        checkClaim(snapshot, false, "去年同期销售额为{{sales.previous}}", refs);
+        checkClaim(snapshot, false, "上期销售额为{{sales.yoy}}", refs);
+        checkClaim(snapshot, false, "上一期，销售额：{{sales.orders}}", "sales.previous");
+        checkClaim(snapshot, false, "上期销售额{{sales.previous}}和利润{{sales.previous}}", refs);
+        checkClaim(snapshot, true, "上期销售额{{sales.previous}}和利润{{profit.previous}}", refs);
+        checkClaim(snapshot, true, "销售额较去年同期增长{{sales.yoy}}", refs);
     }
 
     @Test void periodEvidenceMustCoverEachNamedMeasure() {

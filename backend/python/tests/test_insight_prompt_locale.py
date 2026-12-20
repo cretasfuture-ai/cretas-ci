@@ -142,6 +142,14 @@ def test_insight_title_language(locale, body, local_title, foreign_title, foreig
         assert result["insights"] == [insight]
 
 
+@pytest.mark.parametrize("title", ["Vendite in forte crescita", "Ricavi IN FORTE CRESCITA"])
+def test_italian_strong_growth_title(title):
+    insight = {"source": "llm", "text": "Il fatturato è aumentato.", "title": title}
+    assert _generate_display_fields(insight, locale="it-IT") == {
+        "success": True, "insights": [insight], "totalGenerated": 1, "method": "llm", "cacheHit": False,
+    }
+
+
 @pytest.mark.parametrize("action", ["Controllare le scorte", "Ridurre subito gli sprechi"])
 def test_english_insight_rejects_italian_action(action):
     insight = {"source": "llm", "text": "Revenue increased this quarter.",
@@ -153,6 +161,7 @@ def test_english_insight_rejects_italian_action(action):
 
 @pytest.mark.parametrize("title", [
     "Vendite in crescita", "Vendite in crescita del 10%",
+    "Vendite in forte crescita",
     "Vendite in crescita del 10,5%", "Ricavi in calo del 0.25%",
 ])
 def test_english_insight_rejects_italian_trend(title):
@@ -166,6 +175,15 @@ def test_english_insight_rejects_italian_trend(title):
     {"title": "Sales in growth"},
     {"title": "Revenue in decline"},
     {"title": "Sales in crescita"},
+    {"title": "Sales in forte crescita"},
+    {"title": "Vendite in rapid crescita"},
+    {"title": "Vendite in forte growth"},
+    {"title": "**Vendite in forte crescita**"},
+    {"title": "Vendite in forte crescita this quarter"},
+    {"title": "Vendite in forte crescita del 10%%"},
+    {"title": "Vendite in forte crescita", "text": "Revenue increased this quarter."},
+    {"title": "Vendite in forte crescita", "opportunities": [{"title": "Sales in decline"}]},
+    {"metric": "Vendite in forte crescita"},
     {"title": "**Vendite in crescita**"},
     {"title": "**Vendite in crescita del 10%**"},
     {"title": "Vendite in crescita del 10% this quarter"},

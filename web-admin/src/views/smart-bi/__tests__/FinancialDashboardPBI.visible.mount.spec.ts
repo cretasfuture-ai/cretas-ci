@@ -452,6 +452,110 @@ describe('FinancialDashboardPBI', () => {
     expect(view.get('[data-chart-type="upload_quantities"]').text()).not.toContain('AI分析');
     checkTable('[data-chart-type="upload_quantities"]');
   });
+  it('disposes the teleported financial chart on factory change without unmounting', async ({ onTestFinished }) => {
+    const real = await import('echarts');
+    // Keep the real SVG renderer and instance registry for the teleported canvas.
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
+    const user = localStorage.getItem('cretas_user');
+    localStorage.setItem('cretas_user', JSON.stringify({ factoryId: 'F006' }));
+    const charts = (await import('@/utils/echarts')).default;
+    const init = vi.spyOn(charts, 'init').mockImplementation(el =>
+      real.init(el, undefined, { renderer: 'svg', width: 600, height: 360 }));
+    const lookup = vi.spyOn(charts, 'getInstanceByDom').mockImplementation(real.getInstanceByDom);
+    const width = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(600);
+    const height = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(360);
+    vi.stubGlobal('IntersectionObserver', class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    h.get.mockResolvedValue({ success: true, data: [] });
+    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus] } });
+    onTestFinished(() => {
+      view.unmount();
+      for (const instance of init.mock.results) {
+        if (instance.type === 'return' && !instance.value.isDisposed()) instance.value.dispose();
+      }
+      init.mockRestore();
+      lookup.mockRestore();
+      width.mockRestore();
+      height.mockRestore();
+      if (user === null) localStorage.removeItem('cretas_user');
+      else localStorage.setItem('cretas_user', user);
+      vi.unstubAllGlobals();
+    });
+    await flushPromises();
+    const vm = (view.vm.$ as unknown as { setupState: {
+      authStore: { factoryId: string };
+      selectUpload(id: number): void;
+      generate(): Promise<void>;
+      charts: unknown[];
+      spotlightChart: string | null;
+      chartDomRefs: Map<string, HTMLElement>;
+      enterSpotlight(type: string): void;
+    } }).setupState;
+    const type = 'budget_achievement';
+    const loadChart = async (marker: string) => {
+      vm.selectUpload(706);
+      h.batchGenerate.mockResolvedValueOnce({ success: true, charts: [{
+        chartType: type, title: '预算', success: true, echartsOption: {
+          animation: false, series: [{ type: 'pie', data: [12] }],
+          graphic: { type: 'text', style: { text: marker } },
+        },
+      }] });
+      await vm.generate();
+      await flushPromises();
+      expect(vm.charts).toHaveLength(1);
+      expect(view.find('.generic-chart-canvas').exists()).toBe(true);
+    };
+    const overlay = () => document.querySelector<HTMLElement>('.spotlight-overlay');
+    const focus = async (marker: string) => {
+      vm.enterSpotlight(type);
+      await flushPromises();
+      const canvas = overlay()!.querySelector<HTMLElement>('.spotlight-chart-canvas')!;
+      expect(canvas.querySelector('svg')?.textContent).toContain(marker);
+      return real.getInstanceByDom(canvas)!;
+    };
+    const cleared = () => {
+      expect(vm.charts).toHaveLength(0);
+      expect(vm.spotlightChart).toBeNull();
+      expect(overlay()).toBeNull();
+      expect(document.body.textContent).not.toContain('A_ONLY_705');
+    };
+    await loadChart('A_ONLY_705');
+    const old = await focus('A_ONLY_705');
+    vm.authStore.factoryId = 'B';
+    await view.vm.$nextTick();
+    cleared();
+    expect(old.isDisposed()).toBe(true);
+    await flushPromises();
+    cleared();
+    await loadChart('B_ONLY_705');
+    for (const escape of [false, true]) {
+      await focus('B_ONLY_705');
+      if (escape) overlay()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      else overlay()!.querySelector('button')!.click();
+      await flushPromises();
+      expect(overlay()).toBeNull();
+      expect(vm.chartDomRefs.get(type) === view.get('.generic-chart-canvas').element).toBe(true);
+      expect(view.get('.generic-chart-canvas svg').text()).toContain('B_ONLY_705');
+    }
+    vm.authStore.factoryId = 'F006';
+    await flushPromises();
+    cleared();
+    await loadChart('A_ONLY_705');
+    const before = init.mock.calls.length;
+    vm.enterSpotlight(type);
+    vm.authStore.factoryId = 'B';
+    await flushPromises();
+    cleared();
+    expect(init.mock.calls).toHaveLength(before);
+    await loadChart('B_ONLY_705');
+    const last = await focus('B_ONLY_705');
+    view.unmount();
+    expect(last.isDisposed()).toBe(true);
+    expect(overlay()).toBeNull();
+  });
   it('isolates factory exports and late responses on the same mounted dashboard', async ({ onTestFinished }) => {
     const api = await vi.importActual<typeof import('@/api/smartbi/financial-dashboard')>('@/api/smartbi/financial-dashboard');
     const common = await import('@/api/smartbi/common');

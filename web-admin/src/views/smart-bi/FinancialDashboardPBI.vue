@@ -1073,6 +1073,9 @@ function getChartEchartsOption(chart: ChartResult | null): Record<string, unknow
 // Render a generic chart with echartsOption from API
 function renderGenericChart(chartType: string, domEl: Element | null, retries = 0) {
   if (!domEl || !(domEl instanceof HTMLElement)) return;
+  // A layout retry may outlive the teleported canvas.
+  if (domEl.classList.contains('spotlight-chart-canvas') &&
+      (spotlightCanvas.value !== domEl || spotlightChart.value !== chartType)) return;
   const chart = getChart(chartType);
   if (!chart?.echartsOption) return;
 
@@ -1583,28 +1586,46 @@ function achievementStatus(rate: number | null | undefined): string {
 
 // ---- Fix 64: Spotlight / Focus mode (Power BI) ----
 const spotlightChart = ref<string | null>(null);
+const spotlightCanvas = ref<HTMLElement | null>(null);
+let originalCanvas: HTMLElement | undefined;
+
+function clearSpotlight() {
+  const type = spotlightChart.value;
+  const canvas = spotlightCanvas.value;
+  spotlightChart.value = null;
+  originalCanvas = undefined;
+  if (!canvas) return;
+  if (type && chartDomRefs.value.get(type) === canvas) chartDomRefs.value.delete(type);
+  echarts.getInstanceByDom(canvas)?.dispose();
+}
 
 function enterSpotlight(chartType: string) {
+  const currentFactory = captureFactoryGuard();
   spotlightChart.value = chartType;
   // After overlay mounts, render chart in the spotlight container
   nextTick(() => {
     nextTick(() => {
-      const domEl = chartDomRefs.value.get(chartType);
-      if (domEl) renderGenericChart(chartType, domEl);
-      // Auto-focus overlay so Escape key works
-      const overlay = document.querySelector('.spotlight-overlay') as HTMLElement;
-      if (overlay) overlay.focus();
+      const canvas = spotlightCanvas.value;
+      if (!currentFactory() || spotlightChart.value !== chartType || !canvas) return;
+      originalCanvas = chartDomRefs.value.get(chartType);
+      setChartDomRef(chartType, canvas);
+      renderGenericChart(chartType, canvas);
+      canvas.closest<HTMLElement>('.spotlight-overlay')?.focus();
     });
   });
 }
 
 function exitSpotlight() {
   const ct = spotlightChart.value;
-  spotlightChart.value = null;
+  const original = originalCanvas;
+  const currentFactory = captureFactoryGuard();
+  clearSpotlight();
   // Re-render chart back in original container after teleport unmounts
   if (ct) {
+    if (original && !chartDomRefs.value.has(ct)) setChartDomRef(ct, original);
     nextTick(() => {
       nextTick(() => {
+        if (!currentFactory() || spotlightChart.value) return;
         const domEl = chartDomRefs.value.get(ct);
         if (domEl) renderGenericChart(ct, domEl);
       });
@@ -1662,6 +1683,7 @@ watch(() => charts.value.length, () => {
 // Cleanup on unmount
 watch(() => authStore.factoryId, factoryId => {
   factoryGeneration++;
+  clearSpotlight();
   selectUpload(null);
   availableUploads.value = [];
   uploadsLoading.value = false;
@@ -1684,6 +1706,7 @@ onBeforeUnmount(() => {
   // Bug #2: mark unmount so in-flight generate() stops touching reactive state,
   // avoiding "canceled" console noise when the user navigates away mid-request.
   isComponentUnmounted = true;
+  clearSpotlight();
   if (autoRefreshTimer) clearInterval(autoRefreshTimer);
   if (resizeRafId) cancelAnimationFrame(resizeRafId);
   kpiRafIds.forEach((id) => cancelAnimationFrame(id));
@@ -2644,7 +2667,7 @@ onBeforeUnmount(() => {
  <el-button size="small" text @click="exitSpotlight"> 退出聚焦</el-button>
           </div>
           <div
-            :ref="(el) => { if (spotlightChart) setChartDomRef(spotlightChart, el as Element | null) }"
+            ref="spotlightCanvas"
             class="spotlight-chart-canvas"
           />
         </div>

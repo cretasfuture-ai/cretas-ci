@@ -249,8 +249,8 @@ public class OperatingReportCodec {
     private static final String PRICE = "(?:(?:采购)?(?:单价|价格)|采购价)";
     private static final String MISSING_PRICE = "(?:缺少?|缺失|缺乏)" + PRICE + "|缺价";
     private static final java.util.regex.Pattern PRICE_GAP = java.util.regex.Pattern.compile(
-            "(?<negation>不\\s*)?(?:" + MISSING_PRICE + ")|(?:没有|未(?:填写?|录入|补录|登记|提供|维护|设置)|无)" + PRICE + "|"
-                    + "(?:单价|价格|采购价)(?:均|都|全部|部分)?(?:[尚仍]?(?:存在|有)?(?:缺失|缺漏)|不全|[尚仍并]?未(?:填写?|录入|补录|登记|提供|维护|设置)|为空)|价格覆盖率不足");
+            "(?<negation>不存在\\s*|不\\s*(?=缺))?(?:" + MISSING_PRICE + "|(?:没有|未(?:填写?|录入|补录|登记|提供|维护|设置)|无)" + PRICE + "|"
+                    + "(?:单价|价格|采购价)(?:均|都|全部|部分)?(?:[尚仍]?(?:存在|有)?(?:缺失|缺漏)|不全|[尚仍并]?未(?:填写?|录入|补录|登记|提供|维护|设置)|为空)|价格覆盖率不足)");
 
     // Only split after a completed price claim with an explicit new stock subject.
     private static final java.util.regex.Pattern PRICE_CONTRAST = java.util.regex.Pattern.compile(
@@ -339,7 +339,7 @@ public class OperatingReportCodec {
     private static final java.util.regex.Pattern VALUE_LINK = java.util.regex.Pattern.compile(
             "\\s*(?:数|总额)?\\s*(?:实际(?:值)?\\s*)?(?:(?:共计?|合计|累计|总计)\\s*)?"
                     + "(?:(?:仅仅?|只)\\s*)?"
-                    + "(?:(?:暂?为|是|有|录得|已?实现|高达|[约已]?达(?:到了?)?|约为?)\\s*[:：]?|[:：=])?\\s*"
+                    + "(?:(?:暂?为|是|有|录得|已?实现了?|高达|[约已]?达(?:到了?)?|约为?)\\s*[:：]?|[:：=])?\\s*"
                     + "(?:[（(]\\s*)?(?:约\\s*)?(?:人民币\\s*)?(?:[（(]\\s*)?");
 
     private static final java.util.regex.Pattern LINKED_AMOUNT = java.util.regex.Pattern.compile(

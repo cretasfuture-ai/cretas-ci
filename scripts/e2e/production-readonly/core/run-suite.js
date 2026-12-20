@@ -17,6 +17,8 @@ const questionSet = require('../scenarios/factory-analysis-question-set-readonly
 const lsmAnalytics = require('../scenarios/lsm-production-analytics-readonly');
 
 const SCENARIOS = [
+  require('../scenarios/frontline-role-boundary-readonly'),
+  require('../scenarios/frontline-role-boundary-readonly').matrix,
   require('../scenarios/platform-factory-access-readonly'),
   require('../scenarios/smartbi-factory-analysis-readonly'),
   questionSet,

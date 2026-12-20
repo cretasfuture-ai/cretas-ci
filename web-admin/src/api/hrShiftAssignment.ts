@@ -66,6 +66,11 @@ export function createShiftTemplate(factoryId: string, body: ShiftTemplatePayloa
   return post<AttendanceShift>(`/${factoryId}/hr/attendance-shifts`, body);
 }
 
+/** Scheduling-only template palette; does not require the HR employee query. */
+export function listShiftTemplates(factoryId: string) {
+  return get<AttendanceShift[]>(`/${factoryId}/hr/attendance-shifts/templates`);
+}
+
 export function listAssignments(
   factoryId: string,
   startDate: string,

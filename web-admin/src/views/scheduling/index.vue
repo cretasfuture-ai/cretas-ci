@@ -8,6 +8,7 @@ import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { getSchedulingDashboard, getUnresolvedAlerts, SchedulingDashboard, SchedulingAlert } from '@/api/scheduling';
 import { ElMessage } from 'element-plus';
+import ShiftTemplateCreator from '@/views/hr/attendance/ShiftTemplateCreator.vue'
 import {
   Calendar,
   User,
@@ -149,6 +150,7 @@ function getProbabilityColor(prob: number) {
       </div>
       <div class="header-right">
         <el-button :icon="Refresh" @click="loadData(false)">刷新</el-button>
+        <ShiftTemplateCreator :factory-id="factoryId" />
         <el-button type="primary" :icon="Plus" @click="navigateTo('/scheduling/plans/create')">
           创建调度计划
         </el-button>

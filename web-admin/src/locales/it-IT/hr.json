@@ -13,8 +13,10 @@
   "hr.shiftTemplate.startRequired": "Seleziona l'ora di inizio",
   "hr.shiftTemplate.endRequired": "Seleziona l'ora di fine",
   "hr.shiftTemplate.timeFormat": "L'ora deve usare il formato HH:mm",
+  "hr.shiftTemplate.timeMustDiffer": "L'ora di inizio e di fine devono essere diverse",
   "hr.shiftTemplate.permissionDenied": "Non puoi creare modelli di turno. Contatta un amministratore.",
-  "hr.shiftTemplate.created": "Modello di turno creato e calendario aggiornato",
+  "hr.shiftTemplate.created": "Modello di turno creato",
+  "hr.shiftTemplate.refreshFailed": "Salvato. Ricarica la pagina per aggiornare la lista.",
   "hr.shiftTemplate.createFailed": "Impossibile creare il modello di turno. Aggiorna e riprova.",
   "hr.shiftTemplate.cancel": "Annulla",
   "hr.shiftTemplate.save": "Salva"

@@ -322,7 +322,7 @@ public class OperatingReportCodec {
     private static final java.util.regex.Pattern VALUE_LINK = java.util.regex.Pattern.compile(
             "\\s*(?:数|总额)?\\s*(?:实际(?:值)?\\s*)?(?:(?:共计?|合计)\\s*)?"
                     + "(?:(?:仅仅?|只)\\s*)?"
-                    + "(?:(?:为|是|有|达到?|约为)\\s*[:：]?|[:：=])?\\s*");
+                    + "(?:(?:为|是|有|达到?|约为)\\s*[:：]?|[:：=])?\\s*(?:人民币\\s*)?");
 
     private static boolean periodValuesMatch(String text, List<OperatingReportSnapshot.Metric> cited) {
         var tokens = PERIOD_TOKEN.matcher(text);

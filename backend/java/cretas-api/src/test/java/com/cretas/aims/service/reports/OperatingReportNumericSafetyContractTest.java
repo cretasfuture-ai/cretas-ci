@@ -91,6 +91,14 @@ class OperatingReportNumericSafetyContractTest {
         checkClaim(snapshot, true, "上期销售额共计为{{sales.previous}}", "sales.previous");
     }
 
+    @Test void renminbiPrefixKeepsThePeriodBinding() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        checkClaim(snapshot, false, "今日销售额为人民币{{sales.previous}}", "sales.previous");
+        checkClaim(snapshot, true, "今日销售额为人民币{{sales.taxed}}", "sales.taxed");
+        checkClaim(snapshot, false, "上期销售额为：人民币 {{sales.taxed}}", "sales.previous", "sales.taxed");
+        checkClaim(snapshot, true, "上期销售额为：人民币 {{sales.previous}}", "sales.previous");
+    }
+
     @Test void restrictiveAdverbsKeepThePeriodBinding() {
         var snapshot = report("2026-12-20", "2026-12-20", false, true);
         checkClaim(snapshot, false, "今日销售额仅为{{sales.previous}}", "sales.previous");

@@ -1,5 +1,7 @@
 package com.cretas.aims.ai.tool.impl.material;
 
+import static com.cretas.aims.utils.IntentLogPrivacy.intentInputSummary;
+
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
 import com.cretas.aims.ai.tool.WritePreviewSupport;
 import com.cretas.aims.dto.common.PageRequest;
@@ -125,7 +127,7 @@ public class MaterialBatchCreateTool extends AbstractBusinessTool {
     @Override
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) throws Exception {
         String userInput = getString(params, "userInput");
-        log.info("执行原料入库 - 工厂ID: {}, 用户输入: {}", factoryId, userInput);
+        log.info("执行原料入库 - 工厂ID: {}, {}", factoryId, intentInputSummary(userInput));
 
         // 1. 从用户输入中提取信息
         String extractedMaterial = extractMaterialName(userInput);

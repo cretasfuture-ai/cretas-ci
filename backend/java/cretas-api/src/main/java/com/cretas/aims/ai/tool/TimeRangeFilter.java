@@ -120,11 +120,11 @@ public final class TimeRangeFilter {
     private static final Pattern ITALIAN_YEAR = Pattern.compile("(?iu)\\bann[oi]\\b");
     private static final Pattern ITALIAN_ORDINAL_QUARTER = Pattern.compile(
             "(?iu)\\b(?:primo|secondo|terzo|quarto)\\s+trimestre\\b");
-    private static final String MONTH_OR_QUARTER_MODIFIER =
+    private static final String MONTH_QUARTER_OR_SEMESTER_MODIFIER =
             "(?:scors[oi]|passat[oi]|prossim[oi]|quest[oi]|ultim[oi]|precedent[ei]|corrent[ei]|successiv[oi])";
-    private static final Pattern ITALIAN_RELATIVE_MONTH_OR_QUARTER = Pattern.compile(
-            "(?iu)\\b(?:(?:mes|trimestr)[ei]\\s+(?:" + MONTH_OR_QUARTER_MODIFIER + "|fa|prima)"
-                    + "|" + MONTH_OR_QUARTER_MODIFIER + OPTIONAL_ITALIAN_COUNT + "(?:mes|trimestr)[ei])\\b");
+    private static final Pattern ITALIAN_RELATIVE_MONTH_QUARTER_OR_SEMESTER = Pattern.compile(
+            "(?iu)\\b(?:(?:mes|trimestr|semestr)[ei]\\s+(?:" + MONTH_QUARTER_OR_SEMESTER_MODIFIER + "|fa|prima)"
+                    + "|" + MONTH_QUARTER_OR_SEMESTER_MODIFIER + OPTIONAL_ITALIAN_COUNT + "(?:mes|trimestr|semestr)[ei])\\b");
     private static final String RELATIVE_WEEK_MODIFIER =
             "(?:scors[ae]|passat[ae]|prossim[ae]|quest[ae]|ultim[ae]|precedent[ei]|corrent[ei]|successiv[ae])";
     private static final Pattern ITALIAN_RELATIVE_WEEK = Pattern.compile(
@@ -140,7 +140,7 @@ public final class TimeRangeFilter {
                 || ITALIAN_YEAR.matcher(text).find()
                 || ITALIAN_RELATIVE_DAY.matcher(text).find()
                 || ITALIAN_RELATIVE_WEEK.matcher(text).find()
-                || ITALIAN_RELATIVE_MONTH_OR_QUARTER.matcher(text).find()
+                || ITALIAN_RELATIVE_MONTH_QUARTER_OR_SEMESTER.matcher(text).find()
                 || ITALIAN_ORDINAL_QUARTER.matcher(text).find()
                 || MONTH_MODIFIER.matcher(text).region(match.end(), text.length()).lookingAt()) {
             return null;

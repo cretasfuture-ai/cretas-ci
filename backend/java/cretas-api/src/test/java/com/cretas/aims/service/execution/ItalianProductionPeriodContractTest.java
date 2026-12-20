@@ -96,6 +96,21 @@ class ItalianProductionPeriodContractTest {
         assertEquals(LocalDate.of(2026, 10, 31), query.getPrimaryTimeRange().getEnd().toLocalDate());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Produzione in ottobre rispetto al semestre scorso",
+            "Rispetto allo SCORSO SEMESTRE, produzione in ottobre?",
+            "Produzione in ottobre rispetto ai semestri precedenti",
+            "Rispetto agli ultimi due semestri, produzione in ottobre?",
+            "Produzione in ottobre rispetto a due semestri fa",
+            "Rispetto a un semestre prima, produzione in ottobre?"
+    })
+    void relativeSemesterPreventsSingleOctoberFallback(String input) {
+        assertNull(TimeRangeFilter.explicitCalendarRange(input, NOW.toLocalDate()), input);
+        assertFalse(preprocessor.preprocessRulesOnly(input, NOW).hasTimeRange(), input);
+        assertFalse(TimeRangeFilter.mentionsTime(input), input);
+    }
+
     @Test
     void relativeQuarterComparisonPreventsSingleOctoberFallback() {
         for (String input : new String[]{"Produzione in ottobre rispetto al trimestre scorso",

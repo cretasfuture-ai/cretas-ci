@@ -31,7 +31,7 @@ class MissingCostError(ValueError):
 
 
 # Match quantity units as separate labels, so 配件销售额 stays valid.
-_QUANTITY_UNIT = re.compile(r"(?<![^\W_])(?:[千万]?[件吨箱斤个台瓶袋包盒套克升]|台数|毫升|打|万?双|orders|bottles?|bags|packs|pairs|oz|cartons?|dozens?|lbs?|ml|[lg])(?![^\W_])")
+_QUANTITY_UNIT = re.compile(r"(?<![^\W_])(?:[千万]?[件吨箱斤个台瓶袋包盒套克升]|台数|毫升|打|万?双|orders|bottles?|bags?|packs?|pairs|oz|cartons?|dozens?|lbs?|ml|[lg])(?![^\W_])")
 
 _NON_REVENUE_WORDS = (
     '成本', '采购', '费用', '支出', '工资', '租金', '房租', '进货',

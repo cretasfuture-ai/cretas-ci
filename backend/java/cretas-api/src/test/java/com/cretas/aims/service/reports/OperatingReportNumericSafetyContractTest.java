@@ -127,6 +127,25 @@ class OperatingReportNumericSafetyContractTest {
         checkClaim(snapshot, true, "原料价格仍未登记", "inventory.r.value");
     }
 
+    @Test void purchasePriceGapsRequireTheNamedCategory() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        checkClaim(snapshot, false, "包材采购价缺失", "inventory.r.value");
+        checkClaim(snapshot, true, "原料采购价缺失", "inventory.r.value");
+        checkClaim(snapshot, false, "包材缺少采购价", "inventory.r.value");
+        checkClaim(snapshot, false, "包材缺少采购价", "inventory.p.value");
+        var incomplete = report("2026-12-20", "2026-12-20", false, false);
+        checkClaim(incomplete, true, "包材缺少采购价", "inventory.p.value");
+        checkClaim(incomplete, true, "包材采购价缺失", "inventory.p.value");
+    }
+
+    @Test void reachedSalesRequireTheStatedPeriod() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        checkClaim(snapshot, false, "本期销售额已达{{sales.previous}}", "sales.previous");
+        checkClaim(snapshot, true, "本期销售额已达{{sales.taxed}}", "sales.taxed");
+        checkClaim(snapshot, false, "上期销售额，已达到人民币{{sales.taxed}}", "sales.previous", "sales.taxed");
+        checkClaim(snapshot, true, "上期销售额，已达到人民币{{sales.previous}}", "sales.previous");
+    }
+
     @Test void provisionalSalesRequireTheStatedPeriod() {
         var snapshot = report("2026-12-20", "2026-12-20", false, true);
         checkClaim(snapshot, false, "今日销售额暂为{{sales.previous}}", "sales.previous");

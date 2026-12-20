@@ -1364,6 +1364,7 @@ const lsmAnalytics = require('../scenarios/lsm-production-analytics-readonly');
 
 const SCENARIOS = [
   require('../scenarios/frontline-role-boundary-readonly'),
+  require('../scenarios/frontline-role-boundary-readonly').matrix,
   require('../scenarios/platform-factory-access-readonly'),
   require('../scenarios/smartbi-factory-analysis-readonly'),
   questionSet,
@@ -3895,7 +3896,62 @@ async function run(ctx) {
   }
   return result;
 }
-module.exports = { id, defaultEnabled: false, run, targetFor, validateCatalog, verifiedDenial };
+// The platform factory-access page and the system permission matrix are different gates.
+// Do not inject a factory into a platform session or treat absence of data as a denial.
+const matrixPath = '/system/permission-matrix';
+function matrixExpectation({ factoryId, role }) {
+  if (factoryId === 'PLATFORM' && role === 'super_admin') return 'allow';
+  if (factoryId === 'F006' && ['factory_super_admin', 'department_admin', 'warehouse_worker'].includes(role)) return 'deny';
+  throw new Error('Unexpected matrix acceptance identity');
+}
+function matrixProof(report, identity, baseUrl) {
+  const [page, proof] = report.pageEvidence;
+  if (!page?.appMounted || !proof || report.pageEvidence.length !== 2 ||
+      proof.role !== identity.role || report.actualBusinessWrites !== 0 ||
+      report.blockedMutationAttempts.length || report.consoleErrors.length || report.httpErrors.length) return false;
+  const reads = report.apiEvidence.filter(e => /\/permissions\/matrix(?:\/|$)/.test(new URL(e.url, baseUrl).pathname));
+  if (matrixExpectation(identity) === 'allow') {
+    return report.result === 'PASS' && page.finalPath === matrixPath && proof.rows > 0 &&
+      proof.factory === 'F006' && reads.length > 0 && reads.every(e => {
+        const url = new URL(e.url, baseUrl);
+        return url.origin === new URL(baseUrl).origin && url.pathname === '/api/mobile/F006/permissions/matrix' &&
+          e.method === 'GET' && e.status === 200;
+      });
+  }
+  return (report.result === 'PASS' || (report.result === 'UNVERIFIED' && report.rootCauseClass === 'tool' &&
+    page.bodyTextLength > 0 && page.bodyTextLength <= 40)) && page.finalPath === '/403' &&
+    proof.denied === true && proof.controls === 0 && reads.length === 0;
+}
+const matrix = {
+  id: 'system-permission-matrix-readonly', defaultEnabled: false,
+  async run(ctx) {
+    const expected = matrixExpectation(ctx.loginEvidence);
+    const role = ctx.loginEvidence.role;
+    const result = await runReadOnlyPageScenario(ctx, {
+      id: matrix.id, path: matrixPath, screenshot: true,
+      async inspect(page) {
+        if (expected === 'deny') {
+          await page.waitForURL(url => url.pathname === '/403', { timeout: 12000 });
+          await page.getByText('访问被拒绝', { exact: true }).first().waitFor();
+          return { role, denied: true, controls: await page.locator('.pm-table, .pm-editor, [role=switch]').count() };
+        }
+        await page.locator('.pm-stat').filter({ hasText: /^\s*工厂\s+F006\s*$/ }).first().waitFor();
+        const rows = page.locator('[data-testid="pm-table"]:visible tbody tr');
+        await rows.first().waitFor({ state: 'visible' });
+        return { role, factory: 'F006', rows: await rows.count() };
+      }
+    });
+    if (matrixProof(result, ctx.loginEvidence, ctx.baseUrl)) {
+      result.result = 'PASS';
+      result.rootCauseClass = 'none';
+    } else if (result.result === 'PASS') {
+      result.result = 'UNVERIFIED';
+      result.rootCauseClass = 'tool';
+    }
+    return result;
+  }
+};
+module.exports = { id, defaultEnabled: false, run, targetFor, validateCatalog, verifiedDenial, matrix, matrixProof, matrixExpectation };
 
 },
     "scenarios/label-qc-readonly.js": function(module, exports, require) {

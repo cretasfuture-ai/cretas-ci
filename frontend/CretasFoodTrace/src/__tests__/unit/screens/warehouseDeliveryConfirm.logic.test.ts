@@ -1,8 +1,29 @@
 import {
+  fifoPreview,
+  shortfallOf,
   validateQty,
   canSubmitRows,
   buildActualQuantities,
 } from '../../../screens/warehouse/outbound/warehouseDeliveryConfirm.logic';
+
+describe('FIFO preview', () => {
+  const skippedHolds = [{ message: 'Batch A unknown.', hint: 'Check unit.' }];
+  const batch = { batchId: 'B', batchNumber: 'B1', recommendedQuantity: 2 };
+  it('explains uncertain holds instead of reporting a shortage of five', () => {
+    expect(fifoPreview([{ skippedHolds }], shortfallOf(5, []))).toEqual({
+      holdNotice: 'Batch A unknown. Check unit.', shortfallQty: undefined,
+    });
+  });
+  it('retains the two confirmed units without claiming three are missing', () => {
+    const preview = fifoPreview([{ ...batch, skippedHolds }], shortfallOf(5, [{ qty: 2 }]));
+    expect(preview.holdNotice).toBe('Batch A unknown. Check unit.');
+    expect(preview.shortfallQty).toBeUndefined();
+  });
+  it('still reports a real shortage and accepts sufficient stock', () => {
+    expect(fifoPreview([batch], shortfallOf(5, [{ qty: 2 }])).shortfallQty).toBe(3);
+    expect(fifoPreview([batch], shortfallOf(2, [{ qty: 2 }])).shortfallQty).toBeUndefined();
+  });
+});
 
 describe('warehouseDeliveryConfirm.logic (防呆 Rule 1: 实发不超计划)', () => {
   describe('validateQty', () => {

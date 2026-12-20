@@ -124,11 +124,29 @@ def test_mixed_insight_language(locale, body, fields):
                       "insights": [], "cacheHit": False}
 
 
-def test_english_insight_rejects_italian_action():
+@pytest.mark.parametrize("action", ["Controllare le scorte", "Ridurre subito gli sprechi"])
+def test_english_insight_rejects_italian_action(action):
     insight = {"source": "llm", "text": "Revenue increased this quarter.",
-               "action_items": ["Check the inventory", "Controllare le scorte"]}
+               "action_items": ["Check the inventory", action]}
     result = _generate_display_fields(insight, locale="en-US")
     assert result == {"success": False, "error": generator.MESSAGES["en-US"]["unavailable"],
+                      "insights": [], "cacheHit": False}
+
+
+@pytest.mark.parametrize("fields", [
+    {"title": "Sales in growth"},
+    {"title": "Revenue in decline"},
+    {"title": "Sales in crescita"},
+    {"title": "**Vendite in crescita**"},
+    {"title": "Vendite in crescita 销量"},
+    {"title": "Vendite in crescita", "text": "Revenue increased this quarter."},
+    {"text": "Vendite in crescita"},
+    {"title": "Vendite in crescita", "opportunities": [{"title": "Sales in decline"}]},
+])
+def test_italian_display_language_rejections(fields):
+    insight = {"source": "llm", "text": "Il fatturato è aumentato.", **fields}
+    result = _generate_display_fields(insight, locale="it-IT")
+    assert result == {"success": False, "error": generator.MESSAGES["it-IT"]["unavailable"],
                       "insights": [], "cacheHit": False}
 
 
@@ -149,6 +167,9 @@ def test_display_language_cache_version(monkeypatch, locale):
 @pytest.mark.parametrize("kwargs,body,title,action", [
     ({"locale": "en-US"}, "Revenue increased this quarter.", "Sales growth", "Check the inventory"),
     ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Vendite", "Controllare le scorte"),
+    ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Vendite in crescita", "Controllare le scorte"),
+    ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Ricavi in calo", "Controllare le scorte"),
+    ({"locale": "en-US"}, "Revenue increased this quarter.", "SKU-42", "Check the inventory"),
     ({}, "本季度收入增加", "销售增长", "检查库存"),
 ])
 def test_localized_insight_display_fields(kwargs, body, title, action):

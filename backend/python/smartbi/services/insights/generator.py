@@ -54,6 +54,18 @@ def _display_strings(value):
                 yield from _display_strings(item)
 
 
+def _italian_trend_label(prose: str) -> bool:
+    # "in" is also Italian between a metric and a trend. Match the entire
+    # label so extra prose or formatting still goes through strict validation.
+    parts = prose.casefold().split()
+    return (
+        len(parts) == 3
+        and parts[0] in {"vendite", "ricavi", "fatturato", "costi", "margini", "ordini", "scorte"}
+        and parts[1] == "in"
+        and parts[2] in {"crescita", "aumento", "calo", "diminuzione", "rialzo", "discesa"}
+    )
+
+
 def _check_display_language(insight, locale, names):
     for field in ("title", "metric", "dimension", "action_items", "risk_alerts",
                   "opportunities", "sensitivity_analysis"):
@@ -63,6 +75,8 @@ def _check_display_language(insight, locale, names):
                 prose = prose.replace(name, "")
             if _HAN.search(prose):
                 raise AnswerLanguageError
+            if locale == "it-IT" and _italian_trend_label(prose):
+                continue
             # Short labels, codes and quantities may have no language markers.
             words = set(_WORDS.findall(prose.casefold()))
             if any(words & markers for markers in _LANGUAGE_WORDS.values()):

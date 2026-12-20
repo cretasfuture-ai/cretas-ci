@@ -91,6 +91,22 @@ class OperatingReportNumericSafetyContractTest {
         checkClaim(snapshot, true, "上期销售额共计为{{sales.previous}}", "sales.previous");
     }
 
+    @Test void verbAndColonKeepThePeriodBinding() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        checkClaim(snapshot, false, "今日销售额为：{{sales.previous}}", "sales.previous");
+        checkClaim(snapshot, true, "今日销售额为：{{sales.taxed}}", "sales.taxed");
+        checkClaim(snapshot, false, "上期销售额是 : {{sales.taxed}}", "sales.previous", "sales.taxed");
+        checkClaim(snapshot, true, "上期销售额是 : {{sales.previous}}", "sales.previous");
+    }
+
+    @Test void unfilledPriceRequiresEvidenceForTheNamedCategory() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, false);
+        checkClaim(snapshot, false, "包材未填写单价", "inventory.r.value");
+        checkClaim(snapshot, true, "包材未填写单价", "inventory.p.value");
+        checkClaim(snapshot, false, "原料价格尚未填写", "inventory.p.value");
+        checkClaim(snapshot, true, "原料价格尚未填写", "inventory.r.value");
+    }
+
     @Test void unprovidedPriceRequiresEvidenceForTheNamedCategory() {
         var snapshot = report("2026-12-20", "2026-12-20", false, false);
         checkClaim(snapshot, false, "包材未提供单价", "inventory.r.value");

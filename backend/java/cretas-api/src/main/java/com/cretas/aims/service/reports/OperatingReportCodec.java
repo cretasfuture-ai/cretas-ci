@@ -247,8 +247,8 @@ public class OperatingReportCodec {
     private static final java.util.regex.Pattern PACK = java.util.regex.Pattern.compile(
             "包材|包装|packaging", java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final java.util.regex.Pattern PRICE_GAP = java.util.regex.Pattern.compile(
-            "(?:缺少?|缺失|缺乏|没有|未(?:填写?|录入|提供|维护)|无)(?:单价|价格)|缺价|"
-                    + "(?:单价|价格)(?:均|都|全部)?(?:缺失|不全|尚?未(?:填写?|录入|提供|维护)|为空|缺漏)|价格覆盖率不足");
+            "(?:缺少?|缺失|缺乏|没有|未(?:填写?|录入|提供|维护|设置)|无)(?:单价|价格)|缺价|"
+                    + "(?:单价|价格)(?:均|都|全部)?(?:缺失|不全|尚?未(?:填写?|录入|提供|维护|设置)|为空|缺漏)|价格覆盖率不足");
 
     // A relative day describes the entire reporting window, anchored to the stored fetch date.
     private static boolean matchesDay(OperatingReportSnapshot snapshot, int offset) {
@@ -322,7 +322,7 @@ public class OperatingReportCodec {
     private static final java.util.regex.Pattern VALUE_LINK = java.util.regex.Pattern.compile(
             "\\s*(?:数|总额)?\\s*(?:实际(?:值)?\\s*)?(?:(?:共计?|合计)\\s*)?"
                     + "(?:(?:仅仅?|只)\\s*)?"
-                    + "(?:(?:为|是|有|约?达到?|约为)\\s*[:：]?|[:：=])?\\s*(?:人民币\\s*)?");
+                    + "(?:(?:为|是|有|约?达到?|约为?)\\s*[:：]?|[:：=])?\\s*(?:人民币\\s*)?");
 
     private static boolean periodValuesMatch(String text, List<OperatingReportSnapshot.Metric> cited) {
         var tokens = PERIOD_TOKEN.matcher(text);

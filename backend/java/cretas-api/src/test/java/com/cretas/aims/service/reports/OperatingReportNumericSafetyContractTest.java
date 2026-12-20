@@ -107,6 +107,22 @@ class OperatingReportNumericSafetyContractTest {
         checkClaim(snapshot, true, "上期销售额约达到人民币{{sales.previous}}", "sales.previous");
     }
 
+    @Test void standaloneApproximationKeepsThePeriodBinding() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        checkClaim(snapshot, false, "今日销售额约{{sales.previous}}", "sales.previous");
+        checkClaim(snapshot, true, "今日销售额约{{sales.taxed}}", "sales.taxed");
+        checkClaim(snapshot, false, "上期销售额约人民币 {{sales.taxed}}", "sales.previous", "sales.taxed");
+        checkClaim(snapshot, true, "上期销售额约人民币 {{sales.previous}}", "sales.previous", "sales.taxed");
+    }
+
+    @Test void unsetPriceRequiresEvidenceForTheNamedCategory() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, false);
+        checkClaim(snapshot, false, "包材单价未设置", "inventory.r.value");
+        checkClaim(snapshot, true, "包材单价未设置", "inventory.p.value");
+        checkClaim(snapshot, false, "原料未设置价格", "inventory.p.value");
+        checkClaim(snapshot, true, "原料未设置价格", "inventory.r.value");
+    }
+
     @Test void renminbiPrefixKeepsThePeriodBinding() {
         var snapshot = report("2026-12-20", "2026-12-20", false, true);
         checkClaim(snapshot, false, "今日销售额为人民币{{sales.previous}}", "sales.previous");

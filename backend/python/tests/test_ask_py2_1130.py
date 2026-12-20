@@ -242,6 +242,8 @@ async def test_group_share_date_comparison_prefix(symbol, op, accepted):
     ("编码时间", {"is_dimension": True}),
     ("SKU时间", {"is_dimension": True}),
     ("累计时间", {"is_dimension": True, "is_measure": True}),
+    ("入库日", {"is_dimension": True, "is_measure": True}),
+    ("节假日", {"is_dimension": True}),
     ("产品", {"is_dimension": True}),
     ("日期", {"is_measure": True}),
 ])
@@ -265,7 +267,7 @@ def test_excluded_day_preserves_non_date_values(col, role):
     ("2026-02-30", "2026-10-02", [True, True, True]),
     ("非日期", "2026-10-02", [True, True, True]),
 ])
-@pytest.mark.parametrize("col", ["日期", "入库时间"])
+@pytest.mark.parametrize("col", ["日期", "入库时间", "入库日"])
 def test_dimension_day_requires_valid_bound_iso(other, boundary, expected, col):
     from smartbi.services.row_level_qa import ValueNotFound, _apply_filter
 
@@ -284,7 +286,7 @@ def test_dimension_day_requires_valid_bound_iso(other, boundary, expected, col):
         assert _apply_filter(frame, f, role=META[0]).tolist() == [True, True, True]
 
 
-@pytest.mark.parametrize("col", ["日期", "入库时间"])
+@pytest.mark.parametrize("col", ["日期", "入库时间", "入库日"])
 def test_dimension_equality_requires_exact_binding(col):
     from smartbi.services.row_level_qa import _apply_filter
 
@@ -409,6 +411,10 @@ async def test_share_dimension_day_range(monkeypatch, group, op, day, expected):
 
 @pytest.mark.parametrize("col,op,expected,amounts", [
     ("出库时间", "!=", [True, False, False], [10]),
+    ("入库日", "!=", [True, False, False], [10]),
+    ("入库日", "==", [False, True, True], [5, 20]),
+    ("入库日", "<=", [True, True, True], [15, 20]),
+    ("入库日", ">", [False, False, False], []),
     ("入库时间", "==", [False, True, True], [5, 20]),
     ("发货时间", "<=", [True, True, True], [15, 20]),
     ("发货时间", ">", [False, False, False], []),
@@ -417,7 +423,8 @@ async def test_share_bound_time_dimension(monkeypatch, col, op, expected, amount
     from smartbi.services import row_level_qa as qa
 
     day = DAY_FILTER["value"]
-    frame = pd.DataFrame({col: ["2026-10-01", day, day + " 15:00:00"],
+    morning = day + " 09:00:00" if col == "入库日" else day
+    frame = pd.DataFrame({col: ["2026-10-01", morning, day + " 15:00:00"],
                           "产品": ["A", "B", "A"], "产量": [10, 20, 5]})
     meta = [{**META[0], "original_name": col}, *META[1:]]
     plan = {**GROUP_SHARE, "filters": [{**DAY_FILTER, "col": col, "op": op}]}

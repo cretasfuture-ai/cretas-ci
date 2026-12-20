@@ -718,7 +718,9 @@ def _count_group_level(line: str, labels: set[str], level: int | None) -> int | 
     if not depth:
         if not (_BOLD_HEADING.fullmatch(_GROUP_LIST_NUMBER.sub("", title)) or title.endswith((":", "："))):
             return level
-        depth = 7  # Standalone labels sit below Markdown headings.
+        # Below the six Markdown heading levels, compare indentation in columns.
+        indent = line[:len(line) - len(line.lstrip(" \t"))]
+        depth = 7 + len(indent.expandtabs(4))
     if level is not None and depth > level:
         return level
     title = title.strip("# *\t:：").casefold()

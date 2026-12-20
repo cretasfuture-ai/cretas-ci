@@ -175,6 +175,7 @@ async def test_real_amount_is_used_after_non_revenue_metrics(client, header):
     "Sales (千瓶)", "Sales (cartons)", "Sales (carton)", "Sales (台数)",
     "Sales (千吨)", "Sales (万盒)", "Sales (千袋)", "Sales (万个)", "Sales (千升)",
     "Sales (liter)", "Sales (liters)", "Sales (L)", "Sales (litre)", "Sales (litres)",
+    "Sales (毫升)", "Sales (dozens)",
     "Sales (lb)", "Sales (ml)", "Sales (g)", "Sales (lbs)",
 ])
 def test_quantity_only_sales_raise_missing_revenue(header):
@@ -191,6 +192,7 @@ def test_quantity_only_sales_raise_missing_revenue(header):
     "Sales (千瓶)", "Sales (cartons)", "Sales (carton)", "Sales (台数)",
     "Sales (千吨)", "Sales (万盒)", "Sales (千袋)", "Sales (万个)", "Sales (千升)",
     "Sales (liter)", "Sales (liters)", "Sales (L)", "Sales (litre)", "Sales (litres)",
+    "Sales (毫升)", "Sales (dozens)",
     "Sales (lb)", "Sales (ml)", "Sales (g)", "Sales (lbs)",
 ])
 def test_quantity_sales_do_not_override_amount(header):
@@ -202,7 +204,7 @@ def test_quantity_sales_do_not_override_amount(header):
     assert result["costStructure"]["totalRevenue"] == 900
 
 
-@pytest.mark.parametrize("header", ["金额", "金额（元）"])
+@pytest.mark.parametrize("header", ["金额", "金额（元）", "金额(元)"])
 async def test_generic_amount_column_is_used_and_named(client, header):
     rows = [{"产品": "甲", header: 900, "成本": 300}]
     body = (await client.post(PATH, json=_body(rows), headers=_headers())).json()

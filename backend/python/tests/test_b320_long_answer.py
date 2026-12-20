@@ -200,6 +200,9 @@ def test_subset_count_cannot_replace_grouped_source_total(body):
     ("- 上海\n  共有2趟。", None),
     ("+ 上海\n  共有2趟。", None),
     ("* 上海\n  共有2趟。", None),
+    ("- _上海_\n  共有2趟。", None),
+    ("1. _上海_\n   - _总览_\n   共有2趟。\n2. _总览_\n   共有5趟。",
+     "1. _上海_\n   - _总览_\n   共有2趟。\n2. _总览_\n   共有8趟。"),
     ("- 上海\n  - 总览\n  共有2趟。\n- 总览\n  共有5趟。",
      "- 上海\n  - 总览\n  共有2趟。\n- 总览\n  共有8趟。"),
     ("+ 上海：已核对。\n共有5趟。", "+ 上海：已核对。\n共有8趟。"),
@@ -250,6 +253,10 @@ def test_underscore_group_requires_paired_markers_and_exact_label():
     assert _count_group_level("## _上_海_", {"上_海"}, None) == 2
     assert _count_group_level("## __上_海__", {"上_海"}, None) == 2
     assert _count_group_level("## _上海_", {"_上海_"}, None) == 2
+    assert _count_group_level("- _上海_", {"上海"}, None) == 7
+    assert _count_group_level("- _上海_", {"_上海_"}, None) == 7
+    assert _count_group_level("- _上海总览_", {"上海"}, None) is None
+    assert _count_group_level("- _总览_", {"上海"}, 7) is None
 
 
 def test_numbered_bold_heading_preserves_decimal_labels():

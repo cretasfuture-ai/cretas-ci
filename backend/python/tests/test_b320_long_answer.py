@@ -171,6 +171,12 @@ def test_subset_count_cannot_replace_grouped_source_total(body):
 
 @pytest.mark.parametrize("body,expected", [
     ("## 上海\n共有2趟。", None),
+    ("## __上海__\n共有2趟。", None),
+    ("## 城市：__上海__：明细\n共有2趟。", None),
+    ("1. __上海__\n   - __明细__\n共有2趟。\n2. __总览__\n共有5趟。",
+     "1. __上海__\n   - __明细__\n共有2趟。\n2. __总览__\n共有8趟。"),
+    ("## 1. __上海__\n### 总览\n共有2趟。\n## __总览__\n共有5趟。",
+     "## 1. __上海__\n### 总览\n共有2趟。\n## __总览__\n共有8趟。"),
     ("## 1. 上海\n共有2趟。", None),
     ("## 1、**上海**\n### 明细\n共有2趟。", None),
     ("## （1）上海\n共有2趟。\n## 2. 总览\n共有5趟。", "## （1）上海\n共有2趟。\n## 2. 总览\n共有8趟。"),
@@ -227,6 +233,13 @@ def test_group_heading_scopes_count_until_peer_section(body, expected, limit):
     checked, _ = strip_code_separators(checked, result)
     actual = reconcile_free_answer(checked, frame, "zh-CN", result=result)
     assert actual == ((checked, False) if expected is None else (expected, True))
+
+
+def test_double_underscore_group_requires_paired_markers_and_exact_label():
+    for title in ("__上海", "上海__", "_上海_", "__上海_", "__上海总览__", "__上_海__"):
+        assert _count_group_level("## " + title, {"上海"}, None) is None
+    assert _count_group_level("## __上_海__", {"上_海"}, None) == 2
+    assert _count_group_level("## _上海_", {"_上海_"}, None) == 2
 
 
 def test_numbered_bold_heading_preserves_decimal_labels():

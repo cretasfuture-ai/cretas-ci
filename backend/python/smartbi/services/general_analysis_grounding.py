@@ -709,6 +709,13 @@ def _is_complete_count_breakdown(suffix: str, result: ExecResult, column: str, u
 
 
 _GROUP_LIST_NUMBER = re.compile(r"^(?:\d+(?:[.．](?!\d)|[、)）])|[(（]\d+[)）])")
+_GROUP_UNDERSCORE_BOLD = re.compile(r"__((?!\s)(?:(?!__).)+(?<!\s))__")
+
+
+def _group_label_text(text: str) -> str:
+    # Only unwrap a complete bold span. Underscores can be part of a label.
+    match = _GROUP_UNDERSCORE_BOLD.fullmatch(text)
+    return match[1] if match else text
 
 
 def _count_group_level(line: str, labels: set[str], level: int | None) -> int | None:
@@ -717,7 +724,8 @@ def _count_group_level(line: str, labels: set[str], level: int | None) -> int | 
     depth = len(title) - len(title.lstrip("#"))
     if not depth:
         content, numbered = _GROUP_LIST_NUMBER.subn("", title)
-        if not (_BOLD_HEADING.fullmatch(content) or title.endswith((":", "："))):
+        if not (_BOLD_HEADING.fullmatch(content) or _GROUP_UNDERSCORE_BOLD.fullmatch(content.strip())
+                or title.endswith((":", "："))):
             # List prose must neither open a group nor end the current one.
             heading = content.strip().casefold()
             if not (bulleted or numbered) or (heading not in labels and heading not in {"总览", "概览", "汇总", "总计"}):
@@ -730,10 +738,15 @@ def _count_group_level(line: str, labels: set[str], level: int | None) -> int | 
     title = title.strip("# *\t:：").casefold()
     if title in labels:
         return depth
+    title = _group_label_text(title)
+    if title in labels:
+        return depth
     # A label can sit between a dimension and a detail heading (城市：上海：明细).
     for part in re.split(r"[:：]", title):
         label = part.strip(" *\t")
-        if label in labels or _GROUP_LIST_NUMBER.sub("", label).strip(" *\t") in labels:
+        unnumbered = _GROUP_LIST_NUMBER.sub("", label).strip(" *\t")
+        if (label in labels or unnumbered in labels
+                or _group_label_text(label) in labels or _group_label_text(unnumbered) in labels):
             return depth
     return None
 

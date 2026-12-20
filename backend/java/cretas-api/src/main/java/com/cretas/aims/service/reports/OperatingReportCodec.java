@@ -252,6 +252,11 @@ public class OperatingReportCodec {
             "(?<negation>不\\s*)?(?:" + MISSING_PRICE + ")|(?:没有|未(?:填写?|录入|补录|登记|提供|维护|设置)|无)" + PRICE + "|"
                     + "(?:单价|价格|采购价)(?:均|都|全部|部分)?(?:(?:存在|有)?(?:缺失|缺漏)|不全|[尚仍并]?未(?:填写?|录入|补录|登记|提供|维护|设置)|为空)|价格覆盖率不足");
 
+    // Only split after a completed price claim with an explicit new stock subject.
+    private static final java.util.regex.Pattern PRICE_CONTRAST = java.util.regex.Pattern.compile(
+            "(" + PRICE_GAP.pattern() + ")\\s*(?:但是?|而|却)\\s*(?=(?:" + RAW.pattern() + "|" + PACK.pattern() + "))",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+
     // A relative day describes the entire reporting window, anchored to the stored fetch date.
     private static boolean matchesDay(OperatingReportSnapshot snapshot, int offset) {
         String fetched = snapshot.fetchedAt();
@@ -285,14 +290,18 @@ public class OperatingReportCodec {
         var fullyPriced = cited.stream().filter(m -> m.id().startsWith("inventory.") && m.id().endsWith(".value")
                 && m.label() != null && m.coverage() != null && m.coverage().compareTo(java.math.BigDecimal.ONE) == 0).toList();
         for (String sentence : text.split("[。；;！？]")) {
-            String stockSubject = "";
-            String pendingCategory = "";
-            for (String clause : sentence.replaceAll("(上期|上一期|去年同期)[，,]", "$1").split("[，,]")) {
+            String normalized = sentence.replaceAll("(上期|上一期|去年同期)[，,]", "$1");
+            for (String clause : normalized.split("[，,]")) {
                 if ((clause.contains("上期") || clause.contains("上一期"))
                         && !hasPeriodEvidence(clause, cited, ".previous", ".mom")) return false;
                 if (clause.contains("去年同期")
                         && !hasPeriodEvidence(clause, cited, ".lastYear", ".yoy")) return false;
+            }
 
+            String stockSubject = "";
+            String pendingCategory = "";
+            String stockText = PRICE_CONTRAST.matcher(normalized).replaceAll("$1，");
+            for (String clause : stockText.split("[，,]")) {
                 // Keep quantified list items, but don't carry a completed statement into the next subject.
                 if (RAW.matcher(clause).find() || PACK.matcher(clause).find()) {
                     stockSubject = pendingCategory + clause;
@@ -331,7 +340,7 @@ public class OperatingReportCodec {
             "\\s*(?:数|总额)?\\s*(?:实际(?:值)?\\s*)?(?:(?:共计?|合计|累计|总计)\\s*)?"
                     + "(?:(?:仅仅?|只)\\s*)?"
                     + "(?:(?:暂?为|是|有|录得|已?实现|高达|[约已]?达到?|约为?)\\s*[:：]?|[:：=])?\\s*"
-                    + "(?:约\\s*)?(?:人民币\\s*)?");
+                    + "(?:[（(]\\s*)?(?:约\\s*)?(?:人民币\\s*)?(?:[（(]\\s*)?");
 
     private static final java.util.regex.Pattern LINKED_AMOUNT = java.util.regex.Pattern.compile(
             VALUE_LINK.pattern() + PLACEHOLDER.pattern());

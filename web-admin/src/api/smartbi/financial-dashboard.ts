@@ -72,6 +72,7 @@ export interface DashboardHeadline {
 
 export interface DashboardResponse {
   success: boolean;
+  amountsHidden?: boolean;
   headline?: DashboardHeadline | null;
   /** 规则算出来的 好的 / 需要关注 / 建议; 说不出任何一条时为 null */
   findings?: { good: string[]; attention: string[]; suggestions: string[] } | null;

@@ -287,7 +287,7 @@ describe('FinancialDashboardPBI', () => {
     onTestFinished(() => { vi.unstubAllGlobals(); });
     h.analyzeChart.mockClear();
     localStorage.setItem('cretas_user', JSON.stringify({ factoryId: 'F006' }));
-    h.get.mockResolvedValue({ success: true, data: [705, 706].map(id => ({
+    h.get.mockResolvedValue({ success: true, data: [705, 706, 707].map(id => ({
       id, fileName: `来源${id}.xlsx`, originalFileName: `来源${id}.xlsx`,
       sheetName: '明细', tableType: 'FINANCE', status: 'COMPLETED',
     })) });
@@ -299,13 +299,14 @@ describe('FinancialDashboardPBI', () => {
     let finishAnalysis!: (result: { success: boolean; analysis: string }) => void;
     if (mode === 'financial') {
       h.analyzeChart.mockImplementationOnce(() => new Promise(resolve => { finishAnalysis = resolve; }));
-      h.batchGenerate.mockResolvedValueOnce({ success: true, charts: [{
+      h.batchGenerate.mockResolvedValueOnce({ success: true, findings: { good: ['预算达标'], attention: [], suggestions: [] }, charts: [{
         ...quantity.charts[0], chartType: 'budget_achievement', amountsHidden: false, analysisContext: '预算',
       }] });
     } else {
       h.batchGenerate.mockResolvedValueOnce({ ...quantity, findings: { good: ['数量为12件'], attention: [], suggestions: [] } });
     }
     h.batchGenerate.mockResolvedValueOnce(quantity);
+    h.batchGenerate.mockResolvedValueOnce({ ...quantity, headline: null, charts: [], unavailableCharts: [] });
     const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus] } });
     onTestFinished(() => {
       view.unmount();
@@ -328,6 +329,24 @@ describe('FinancialDashboardPBI', () => {
     await flushPromises();
     await load(705);
     await click('分析结论与建议');
+    const originalLocale = i18n.global.locale.value;
+    try {
+      for (const [locale, source, hint] of [
+        ['en-US', 'Calculated from the table data.', 'AI summary'],
+        ['it-IT', 'Calcolato dai dati della tabella.', 'riepilogo IA'],
+      ] as const) {
+        i18n.global.locale.value = locale;
+        await flushPromises();
+        if (mode === 'quantity') {
+          expect.soft(view.get('.findings__source').text()).toBe(source);
+        } else {
+          expect.soft(view.get('.findings__source').text()).toContain(hint);
+        }
+      }
+    } finally {
+      i18n.global.locale.value = originalLocale;
+      await flushPromises();
+    }
     if (mode === 'financial') {
       await click('生成结论');
       expect(view.text()).toContain('请先等待各图表的AI分析完成');
@@ -350,6 +369,11 @@ describe('FinancialDashboardPBI', () => {
     expect(view.get('.chart-switcher__group button').attributes('aria-pressed')).toBe('true');
     expect(view.get('.generic-chart-canvas').attributes('aria-label')).toBe('上传数量图表');
     expect(view.text()).not.toMatch(/分析结论与建议|数量为12件|再次总结/);
+    await load(707);
+    expect(view.get('.smartbi-empty-state').text()).toContain('这份上传表没有可显示的列。');
+    expect.soft(view.find('[data-testid="chart-switcher-missing"]').exists()).toBe(false);
+    expect.soft(view.text()).not.toMatch(/分析结论与建议|生成 AI 分析|生成结论/);
+    expect(view.find('.generic-chart-canvas').exists()).toBe(false);
     expect(h.analyzeChart).not.toHaveBeenCalled();
   });
 

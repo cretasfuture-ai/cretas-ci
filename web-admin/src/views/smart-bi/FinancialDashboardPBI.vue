@@ -565,15 +565,31 @@ const financialChartTypes = [
 // 受限上传只返回数量图，两种看板不互列为「还缺数据」。
 const quantityCopy = computed(() => {
   const language = new Intl.Locale(i18n.global.locale.value).language;
-  if (language === 'en') return { tab: 'Uploaded quantities', chart: 'Uploaded quantities chart', section: 'Upload details' };
-  if (language === 'it') return { tab: 'Quantità caricate', chart: 'Grafico delle quantità caricate', section: 'Dettagli del caricamento' };
-  return { tab: '上传数量', chart: '上传数量图表', section: '上传明细' };
+  if (language === 'en') return { tab: 'Uploaded quantities', chart: 'Uploaded quantities chart', section: 'Upload details', empty: 'No columns are visible in this upload.' };
+  if (language === 'it') return { tab: 'Quantità caricate', chart: 'Grafico delle quantità caricate', section: 'Dettagli del caricamento', empty: 'Nessuna colonna visibile in questo file.' };
+  return { tab: '上传数量', chart: '上传数量图表', section: '上传明细', empty: '这份上传表没有可显示的列。' };
 });
 const quantityChart = computed(() => ({
   key: 'upload_quantities', label: quantityCopy.value.tab, icon: '', group: quantityCopy.value.section, order: 1,
 }));
-const quantityOnly = computed(() => !!getChart(quantityChart.value.key));
-const chartTypes = computed(() => quantityOnly.value ? [quantityChart.value] : financialChartTypes);
+const findingsCopy = computed(() => {
+  const language = new Intl.Locale(i18n.global.locale.value).language;
+  if (language === 'en') return {
+    source: 'Calculated from the table data.',
+    supplement: ' Below is an AI summary of the charts. You can regenerate it.',
+  };
+  if (language === 'it') return {
+    source: 'Calcolato dai dati della tabella.',
+    supplement: ' Di seguito trovi il riepilogo IA dei grafici. Puoi rigenerarlo.',
+  };
+  return { source: '以上按表内数据算出。', supplement: '下面是 AI 汇总各图后的补充，可以重新生成。' };
+});
+const quantityOnly = computed(() => dashboardResponse.value?.amountsHidden === true || !!getChart(quantityChart.value.key));
+const restrictedEmpty = computed(() => quantityOnly.value && charts.value.length === 0 && !ruleFindings.value.length);
+const chartTypes = computed(() => {
+  if (!quantityOnly.value) return financialChartTypes;
+  return getChart(quantityChart.value.key) ? [quantityChart.value] : [];
+});
 const showConclusions = computed(() => !quantityOnly.value || ruleFindings.value.length > 0);
 
 // 图表切换条: 只列这份数据能出图的图表; 出不了的收进「还缺数据」并带原因
@@ -1826,7 +1842,9 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Charts Grid (grid mode) -->
-    <div v-if="dashboardResponse && !isGenerating && viewMode === 'grid'" class="charts-grid">
+    <SmartBIEmptyState v-if="restrictedEmpty && !isGenerating" type="no-data"
+      :title="quantityCopy.section" :description="quantityCopy.empty" :show-action="false" />
+    <div v-else-if="dashboardResponse && !isGenerating && viewMode === 'grid'" class="charts-grid">
 
       <!-- Chart: Cost Flow Sankey -->
       <el-card
@@ -2091,7 +2109,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Tab mode: 图表切换条 (横向, 只列能出图的图表; 出不了的收进「还缺数据」并写明原因) -->
-    <div v-if="dashboardResponse && !isGenerating && viewMode === 'tab'" class="dashboard-layout">
+    <div v-if="dashboardResponse && !restrictedEmpty && !isGenerating && viewMode === 'tab'" class="dashboard-layout">
       <nav class="chart-switcher" aria-label="切换图表" data-testid="chart-switcher">
         <div class="chart-switcher__groups">
           <div v-for="group in chartNav.groups" :key="group.name" class="chart-switcher__group" role="group" :aria-label="group.name">
@@ -2176,7 +2194,7 @@ onBeforeUnmount(() => {
                   <li v-for="(item, i) in sec.items" :key="i">{{ item }}</li>
                 </ul>
               </section>
-              <p class="findings__source">以上按表内数据算出。<span v-if="!quantityOnly">下面是 AI 汇总各图后的补充，可以重新生成。</span></p>
+              <p class="findings__source">{{ findingsCopy.source }}<span v-if="!quantityOnly">{{ findingsCopy.supplement }}</span></p>
             </div>
             <p v-else class="findings__none" data-testid="findings-none">这份数据算不出规则结论（例如只有一个月的数据）。可以让 AI 汇总各图的分析。</p>
 

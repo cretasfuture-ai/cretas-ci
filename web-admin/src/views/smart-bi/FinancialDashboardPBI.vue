@@ -572,14 +572,16 @@ const quantityCopy = computed(() => {
 const quantityChart = computed(() => ({
   key: 'upload_quantities', label: quantityCopy.value.tab, icon: '', group: quantityCopy.value.section, order: 1,
 }));
-const chartTypes = computed(() => getChart(quantityChart.value.key) ? [quantityChart.value] : financialChartTypes);
+const quantityOnly = computed(() => !!getChart(quantityChart.value.key));
+const chartTypes = computed(() => quantityOnly.value ? [quantityChart.value] : financialChartTypes);
+const showConclusions = computed(() => !quantityOnly.value || ruleFindings.value.length > 0);
 
 // 图表切换条: 只列这份数据能出图的图表; 出不了的收进「还缺数据」并带原因
 const chartNav = computed(() => buildChartNav(chartTypes.value, getChart, dashboardResponse.value?.unavailableCharts ?? []));
 
 // 当前选中的图这份数据出不了时, 自动切到第一张能出图的 (避免一打开就是空态)
-watch(chartNav, (nav) => {
-  if (activeTab.value === 'conclusions') return;
+watch([chartNav, showConclusions], ([nav, canShowConclusions]) => {
+  if (activeTab.value === 'conclusions' && canShowConclusions) return;
   const available = nav.groups.flatMap(g => g.items.map(i => i.key));
   if (available.length && !available.includes(activeTab.value)) activeTab.value = available[0];
 });
@@ -1157,7 +1159,7 @@ function onFormattingRulesChange(_rules: unknown[]) {
 // ---- Tab navigation ----
 
 async function generateConclusions() {
-  if (isComponentUnmounted) return;
+  if (isComponentUnmounted || quantityOnly.value) return;
   conclusionsLoading.value = true;
   const version = dataVersion.current();
   try {
@@ -2141,6 +2143,7 @@ onBeforeUnmount(() => {
             </div>
           </el-popover>
           <button
+            v-if="showConclusions"
             type="button"
             class="chart-switcher__item chart-switcher__item--primary"
             :class="{ 'is-active': activeTab === 'conclusions' }"
@@ -2156,11 +2159,11 @@ onBeforeUnmount(() => {
       <main class="dash-content">
         <!-- Conclusions tab -->
         <template v-if="activeTab === 'conclusions'">
-          <el-card shadow="hover">
+          <el-card v-if="showConclusions" shadow="hover">
             <template #header>
               <div class="chart-card-header">
  <span> 分析结论与建议</span>
-                <el-button size="small" type="primary" :loading="conclusionsLoading" @click="generateConclusions">
+                <el-button v-if="!quantityOnly" size="small" type="primary" :loading="conclusionsLoading" @click="generateConclusions">
                   {{ conclusionsText ? '重新生成' : '生成结论' }}
                 </el-button>
               </div>
@@ -2173,16 +2176,18 @@ onBeforeUnmount(() => {
                   <li v-for="(item, i) in sec.items" :key="i">{{ item }}</li>
                 </ul>
               </section>
-              <p class="findings__source">以上按表内数据算出。下面是 AI 汇总各图后的补充，可以重新生成。</p>
+              <p class="findings__source">以上按表内数据算出。<span v-if="!quantityOnly">下面是 AI 汇总各图后的补充，可以重新生成。</span></p>
             </div>
             <p v-else class="findings__none" data-testid="findings-none">这份数据算不出规则结论（例如只有一个月的数据）。可以让 AI 汇总各图的分析。</p>
 
-            <h4 class="findings__ai-title">AI 补充</h4>
-            <ChartSkeleton v-if="conclusionsLoading" type="ai" />
-            <div v-else-if="conclusionsText" class="analysis-text ai-answer-markdown" v-html="renderAiMarkdown(conclusionsText)" />
-            <div v-else class="findings__ai-empty">
-              <el-button type="primary" @click="generateConclusions">生成 AI 补充</el-button>
-            </div>
+            <template v-if="!quantityOnly">
+              <h4 class="findings__ai-title">AI 补充</h4>
+              <ChartSkeleton v-if="conclusionsLoading" type="ai" />
+              <div v-else-if="conclusionsText" class="analysis-text ai-answer-markdown" v-html="renderAiMarkdown(conclusionsText)" />
+              <div v-else class="findings__ai-empty">
+                <el-button type="primary" @click="generateConclusions">生成 AI 补充</el-button>
+              </div>
+            </template>
           </el-card>
         </template>
 

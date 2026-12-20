@@ -277,6 +277,82 @@ describe('FinancialDashboardPBI', () => {
     await checkExports(old);
   });
 
+  it.for(['financial', 'quantity'] as const)('leaves %s conclusions for a quantity source without findings', async (mode, { onTestFinished }) => {
+    h.canViewPrice = mode === 'financial';
+    vi.stubGlobal('IntersectionObserver', class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    h.analyzeChart.mockClear();
+    localStorage.setItem('cretas_user', JSON.stringify({ factoryId: 'F006' }));
+    h.get.mockResolvedValue({ success: true, data: [705, 706].map(id => ({
+      id, fileName: `来源${id}.xlsx`, originalFileName: `来源${id}.xlsx`,
+      sheetName: '明细', tableType: 'FINANCE', status: 'COMPLETED',
+    })) });
+    const quantity = {
+      success: true, amountsHidden: true, findings: null,
+      charts: [{ chartType: 'upload_quantities', success: true, amountsHidden: true,
+        title: '数量', kpis: [], echartsOption: { series: [{ type: 'bar', data: [12] }] } }],
+    };
+    let finishAnalysis!: (result: { success: boolean; analysis: string }) => void;
+    if (mode === 'financial') {
+      h.analyzeChart.mockImplementationOnce(() => new Promise(resolve => { finishAnalysis = resolve; }));
+      h.batchGenerate.mockResolvedValueOnce({ success: true, charts: [{
+        ...quantity.charts[0], chartType: 'budget_achievement', amountsHidden: false, analysisContext: '预算',
+      }] });
+    } else {
+      h.batchGenerate.mockResolvedValueOnce({ ...quantity, findings: { good: ['数量为12件'], attention: [], suggestions: [] } });
+    }
+    h.batchGenerate.mockResolvedValueOnce(quantity);
+    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus] } });
+    onTestFinished(() => {
+      view.unmount();
+      h.canViewPrice = true;
+      localStorage.removeItem('cretas_user');
+    });
+    const click = async (label: string) => {
+      await view.findAll('button').find(button => button.text() === label)!.trigger('click');
+      await flushPromises();
+    };
+    const load = async (id: number) => {
+      await view.get('[data-testid="financial-upload-select"]').trigger('click');
+      await flushPromises();
+      Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'))
+        .find(item => item.textContent?.includes(`来源${id}.xlsx`))!.click();
+      await flushPromises();
+      await click('生成看板');
+      expect(h.batchGenerate.mock.lastCall![0].upload_id).toBe(id);
+    };
+    await flushPromises();
+    await load(705);
+    await click('分析结论与建议');
+    if (mode === 'financial') {
+      await click('生成结论');
+      expect(view.text()).toContain('请先等待各图表的AI分析完成');
+      finishAnalysis({ success: true, analysis: '预算分析' });
+      await flushPromises();
+      for (const result of ['首次总结', '再次总结']) {
+        h.analyzeChart.mockResolvedValueOnce({ success: true, analysis: result });
+        await click('重新生成');
+        expect(h.analyzeChart).toHaveBeenLastCalledWith({
+          chart_type: 'overall_summary', analysis_context: expect.stringContaining('预算分析'),
+        });
+        expect(view.text()).toContain(result);
+      }
+      h.analyzeChart.mockClear();
+    } else {
+      expect(view.get('[data-testid="findings"]').text()).toContain('数量为12件');
+      expect.soft(view.get('.dash-content').text()).not.toMatch(/AI|生成结论|重新生成/);
+    }
+    await load(706);
+    expect(view.get('.chart-switcher__group button').attributes('aria-pressed')).toBe('true');
+    expect(view.get('.generic-chart-canvas').attributes('aria-label')).toBe('上传数量图表');
+    expect(view.text()).not.toMatch(/分析结论与建议|数量为12件|再次总结/);
+    expect(h.analyzeChart).not.toHaveBeenCalled();
+  });
+
   it('shows only upload quantities in the switcher and grid without price access', async ({ onTestFinished }) => {
     h.canViewPrice = false;
     h.analyzeChart.mockClear();
@@ -311,6 +387,8 @@ describe('FinancialDashboardPBI', () => {
     await flushPromises();
     expect(h.batchGenerate.mock.lastCall![0].upload_id).toBe(705);
     expect(view.findAll('.chart-switcher__group button').map(tab => tab.text())).toEqual(['上传数量']);
+    expect(view.get('[data-testid="chart-switcher"]').text()).not.toContain('分析结论与建议');
+    expect(view.get('.dash-content').text()).not.toMatch(/生成结论|重新生成|生成 AI 补充/);
     expect(view.get('.chart-switcher__group button').attributes('aria-pressed')).toBe('true');
     expect(view.get('.generic-chart-canvas').attributes('aria-label')).toBe('上传数量图表');
     const originalLocale = i18n.global.locale.value;

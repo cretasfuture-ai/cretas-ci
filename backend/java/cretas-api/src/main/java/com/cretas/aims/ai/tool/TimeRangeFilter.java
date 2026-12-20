@@ -113,7 +113,9 @@ public final class TimeRangeFilter {
     // 修饰词和时间单位之间可有一个拼写出的数量词，如 ultimi due mesi。
     private static final String OPTIONAL_ITALIAN_COUNT = "\\s+(?:\\p{L}+\\s+)?";
     private static final Pattern ITALIAN_RELATIVE_DAY = Pattern.compile(
-            "(?iu)\\b(?:oggi|ieri|domani|altroieri|avantieri|dopodomani|giorn[oi]\\s+(?:fa|prima)"
+            "(?iu)\\b(?:oggi|ieri|domani|altroieri|avantieri|dopodomani"
+                    + "|giorn[oi]\\s+(?:fa|prima|precedent[ei]|successiv[oi])"
+                    + "|(?:precedente|successivo)\\s+giorno"
                     + "|(?:ultimi|scorsi|passati|prossimi|precedenti|successivi)" + OPTIONAL_ITALIAN_COUNT + "giorni)\\b");
     private static final Pattern ITALIAN_YEAR = Pattern.compile("(?iu)\\bann[oi]\\b");
     private static final Pattern ITALIAN_ORDINAL_QUARTER = Pattern.compile(

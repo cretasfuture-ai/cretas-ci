@@ -44,7 +44,14 @@ const transfers = '/F006/transfers';
 const batches = '/F006/material-batches?page=1&size=1';
 const alerts = '/F006/material-batches/inventory/alerts';
 const widgetPaths = [approvals, transfers, batches, alerts];
+const employees = '/F006/users?page=1&size=1';
+const departments = '/F006/departments?page=1&size=1';
+const hrPaths = [employees, departments];
+const hrCalls = () => get.mock.calls.map(([url]) => url).filter(url => hrPaths.includes(url));
 function widgetData(url: string, id: number) {
+  if (hrPaths.includes(url)) {
+    return { success: true, data: { totalElements: (url === employees ? 710 : 30) + id } };
+  }
   if (url === batches) return { success: true, data: { totalElements: 630 + id } };
   if (url === alerts) return { success: true, data: Array(40 + id).fill({}) };
   const row = url === approvals
@@ -65,7 +72,7 @@ async function landing(
   const error = vi.spyOn(ElMessage, 'error');
   overview.mockResolvedValue({ success: true, data: null });
   get.mockImplementation(async (url: string) => {
-    if (widgetResponse && widgetPaths.includes(url)) {
+    if (widgetResponse && (widgetPaths.includes(url) || hrPaths.includes(url))) {
       return widgetResponse(url, Number(useAuthStore().user?.id));
     }
     if (url === finance) return revenue(useAuthStore().user?.id === 1 ? 7310000 : 9420000);
@@ -115,6 +122,64 @@ afterEach(() => {
 });
 
 describe('B860 dashboard sidebar', () => {
+  it('keeps HR stats for the same identity and suspends them while a replacement waits for permissions', async () => {
+    const { wrapper } = await landing('hr_admin', undefined, widgetData);
+    try {
+      const first = wrapper.get('.dashboard-hr').element;
+      const stats = () => wrapper.get('.dashboard-hr .stat-cards').text();
+      expect(stats()).toContain('711 人');
+      expect(stats()).toContain('31 个');
+      identify('hr_admin', 1);
+      loadPermissions('hr_admin', 1);
+      await flushPromises();
+      expect(wrapper.get('.dashboard-hr').element).toBe(first);
+      expect(hrCalls()).toEqual(hrPaths);
+
+      identify('hr_admin', 2);
+      await flushPromises();
+      expect(wrapper.find('.dashboard-hr').exists()).toBe(false);
+      expect(hrCalls()).toEqual(hrPaths);
+      loadPermissions('hr_admin', 2);
+      await flushPromises();
+      expect(wrapper.get('.dashboard-hr').element).not.toBe(first);
+      expect(hrCalls()).toEqual([...hrPaths, ...hrPaths]);
+      expect(stats()).toContain('712 人');
+      expect(stats()).toContain('32 个');
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('isolates late HR responses across immediate same-role logins', async () => {
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const { wrapper } = await landing('hr_admin', undefined, async (url, id) => {
+      if (id === 1 && hrPaths.includes(url)) await pending;
+      return widgetData(url, id);
+    });
+    try {
+      const first = wrapper.get('.dashboard-hr').element;
+      expect(hrCalls()).toEqual(hrPaths);
+      identify('hr_admin', 2);
+      loadPermissions('hr_admin', 2);
+      await flushPromises();
+      expect(wrapper.get('.dashboard-hr').element).not.toBe(first);
+      expect(hrCalls()).toEqual([...hrPaths, ...hrPaths]);
+      const stats = () => wrapper.get('.dashboard-hr .stat-cards').text();
+      expect(stats()).toContain('712 人');
+      expect(stats()).toContain('32 个');
+      release();
+      await flushPromises();
+      expect(stats()).toContain('712 人');
+      expect(stats()).toContain('32 个');
+      expect(stats()).not.toContain('711 人');
+      expect(stats()).not.toContain('31 个');
+    } finally {
+      release();
+      wrapper.unmount();
+    }
+  });
+
   it('removes pending rows and warehouse stats while a same-role replacement waits for permissions', async () => {
     const { wrapper } = await landing('warehouse_manager', undefined, widgetData);
     try {

@@ -83,6 +83,23 @@ class OperatingReportNumericSafetyContractTest {
         checkClaim(snapshot, true, claim, "inventory.r.value", "inventory.p.value");
     }
 
+    @Test void actualAmountStillRequiresTheStatedPeriod() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        checkClaim(snapshot, false, "今日销售额实际为{{sales.previous}}", "sales.previous");
+        checkClaim(snapshot, true, "今日销售额实际为{{sales.taxed}}", "sales.taxed");
+        checkClaim(snapshot, false, "上期销售额实际达到{{sales.taxed}}", "sales.previous", "sales.taxed");
+        checkClaim(snapshot, true, "上期销售额实际达到{{sales.previous}}", "sales.previous");
+    }
+
+    @Test void unrecordedPriceRequiresEvidenceForTheNamedCategory() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, false);
+        checkClaim(snapshot, false, "包材单价未录入", "inventory.r.value");
+        checkClaim(snapshot, true, "包材单价未录入", "inventory.p.value");
+        checkClaim(snapshot, false, "原料尚未录入价格", "inventory.p.value");
+        checkClaim(snapshot, true, "原料尚未录入价格", "inventory.r.value");
+        checkClaim(snapshot, false, "原料和包材价格均尚未录入", "inventory.r.value");
+    }
+
     @Test void currentDayAmountCannotDisplayAPriorValue() {
         var snapshot = report("2026-12-20", "2026-12-20", false, true);
         checkClaim(snapshot, false, "今日销售额为{{sales.previous}}", "sales.previous");

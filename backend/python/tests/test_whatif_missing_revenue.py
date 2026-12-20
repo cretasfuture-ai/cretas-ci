@@ -152,7 +152,7 @@ async def test_non_revenue_metrics_do_not_produce_a_simulation(client, header):
     assert "未找到收入列" in _assert_no_made_up_figures(response)["error"]
 
 
-@pytest.mark.parametrize("header", ["营业收入", "销售金额合计", "Net Sales", "Amount", "Sales (USD)", "配件销售额"])
+@pytest.mark.parametrize("header", ["营业收入", "销售金额合计", "Net Sales", "Amount", "Sales (USD)", "配件销售额", "打印机销售额"])
 async def test_real_amount_is_used_after_non_revenue_metrics(client, header):
     rows = [{"Sales Units": 120, "Sales (pcs)": 30, "Sales (kg)": 15,
              "Sales (件)": 45, "Sales (吨)": 10,
@@ -175,7 +175,7 @@ async def test_real_amount_is_used_after_non_revenue_metrics(client, header):
     "Sales (千瓶)", "Sales (cartons)", "Sales (carton)", "Sales (台数)",
     "Sales (千吨)", "Sales (万盒)", "Sales (千袋)", "Sales (万个)", "Sales (千升)",
     "Sales (liter)", "Sales (liters)", "Sales (L)", "Sales (litre)", "Sales (litres)",
-    "Sales (毫升)", "Sales (dozens)",
+    "Sales (毫升)", "Sales (dozens)", "Sales (dozen)", "Sales (打)",
     "Sales (lb)", "Sales (ml)", "Sales (g)", "Sales (lbs)",
 ])
 def test_quantity_only_sales_raise_missing_revenue(header):
@@ -192,7 +192,7 @@ def test_quantity_only_sales_raise_missing_revenue(header):
     "Sales (千瓶)", "Sales (cartons)", "Sales (carton)", "Sales (台数)",
     "Sales (千吨)", "Sales (万盒)", "Sales (千袋)", "Sales (万个)", "Sales (千升)",
     "Sales (liter)", "Sales (liters)", "Sales (L)", "Sales (litre)", "Sales (litres)",
-    "Sales (毫升)", "Sales (dozens)",
+    "Sales (毫升)", "Sales (dozens)", "Sales (dozen)", "Sales (打)",
     "Sales (lb)", "Sales (ml)", "Sales (g)", "Sales (lbs)",
 ])
 def test_quantity_sales_do_not_override_amount(header):

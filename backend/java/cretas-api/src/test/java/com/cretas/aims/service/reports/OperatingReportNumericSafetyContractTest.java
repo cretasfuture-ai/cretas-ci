@@ -83,6 +83,24 @@ class OperatingReportNumericSafetyContractTest {
         checkClaim(snapshot, true, claim, "inventory.r.value", "inventory.p.value");
     }
 
+    @Test void commaBeforeAmountKeepsPeriodAndMeasure() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        for (String prefix : List.of("本期销售额，合计为", "今日销售额，合计为", "当期销售额 , 约为")) {
+            checkClaim(snapshot, false, prefix + "{{sales.previous}}", "sales.previous");
+            checkClaim(snapshot, true, prefix + "{{sales.taxed}}", "sales.taxed");
+        }
+        checkClaim(snapshot, false, "上期销售额，合计为{{profit.previous}}", "sales.previous", "profit.previous");
+        checkClaim(snapshot, true, "上期销售额为{{sales.previous}}，订单为{{sales.orders}}", "sales.previous", "sales.orders");
+    }
+
+    @Test void pendingPriceEntryRequiresTheNamedCategory() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, false);
+        checkClaim(snapshot, false, "包材单价尚未补录", "inventory.r.value");
+        checkClaim(snapshot, true, "包材单价尚未补录", "inventory.p.value");
+        checkClaim(snapshot, false, "原料未补录价格", "inventory.p.value");
+        checkClaim(snapshot, true, "原料未补录价格", "inventory.r.value");
+    }
+
     @Test void totalAmountRequiresTheStatedPeriod() {
         var snapshot = report("2026-12-20", "2026-12-20", false, true);
         checkClaim(snapshot, false, "今日销售额共为{{sales.previous}}", "sales.previous");

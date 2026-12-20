@@ -247,8 +247,8 @@ public class OperatingReportCodec {
     private static final java.util.regex.Pattern PACK = java.util.regex.Pattern.compile(
             "包材|包装|packaging", java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final java.util.regex.Pattern PRICE_GAP = java.util.regex.Pattern.compile(
-            "(?:缺少?|缺失|缺乏|没有|未(?:填写?|录入|提供|维护|设置)|无)(?:单价|价格)|缺价|"
-                    + "(?:单价|价格)(?:均|都|全部)?(?:缺失|不全|尚?未(?:填写?|录入|提供|维护|设置)|为空|缺漏)|价格覆盖率不足");
+            "(?:缺少?|缺失|缺乏|没有|未(?:填写?|录入|补录|提供|维护|设置)|无)(?:单价|价格)|缺价|"
+                    + "(?:单价|价格)(?:均|都|全部)?(?:缺失|不全|尚?未(?:填写?|录入|补录|提供|维护|设置)|为空|缺漏)|价格覆盖率不足");
 
     // A relative day describes the entire reporting window, anchored to the stored fetch date.
     private static boolean matchesDay(OperatingReportSnapshot snapshot, int offset) {
@@ -324,10 +324,13 @@ public class OperatingReportCodec {
                     + "(?:(?:仅仅?|只)\\s*)?"
                     + "(?:(?:为|是|有|约?达到?|约为?)\\s*[:：]?|[:：=])?\\s*(?:人民币\\s*)?");
 
+    private static final java.util.regex.Pattern LINKED_AMOUNT = java.util.regex.Pattern.compile(
+            VALUE_LINK.pattern() + PLACEHOLDER.pattern());
+
     private static boolean periodValuesMatch(String text, List<OperatingReportSnapshot.Metric> cited) {
         var tokens = PERIOD_TOKEN.matcher(text);
         String period = null, measure = null;
-        int end = 0;
+        int end = 0, measureEnd = -1;
         while (tokens.find()) {
             String token = tokens.group();
             if (tokens.group(1) != null) {
@@ -348,9 +351,12 @@ public class OperatingReportCodec {
                 }
             } else if (PERIOD_MEASURE.matcher(token).matches()) {
                 measure = token;
+                measureEnd = tokens.end();
             } else {
-                if ((token.equals("，") || token.equals(",")) && period != null && measure == null
-                        && end == tokens.start()) {
+                if ((token.equals("，") || token.equals(",")) && period != null
+                        && text.substring(end, tokens.start()).isBlank()
+                        && (measure == null || (end == measureEnd
+                            && LINKED_AMOUNT.matcher(text).region(tokens.end(), text.length()).lookingAt()))) {
                     end = tokens.end();
                     continue;
                 }

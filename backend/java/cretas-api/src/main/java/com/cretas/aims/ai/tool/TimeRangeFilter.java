@@ -111,7 +111,7 @@ public final class TimeRangeFilter {
             "(?iu)\\b(in\\h+)?(" + String.join("|", ITALIAN_MONTHS.keySet()) + ")\\b");
     // 年份限定和相对日期可以出现在月名之前或之后，与月名相隔多个词。
     private static final Pattern ITALIAN_RELATIVE_DAY = Pattern.compile(
-            "(?iu)\\b(?:oggi|ieri|domani|altroieri|avantieri|dopodomani)\\b");
+            "(?iu)\\b(?:oggi|ieri|domani|altroieri|avantieri|dopodomani|due\\s+giorni\\s+fa)\\b");
     private static final Pattern ITALIAN_YEAR = Pattern.compile("(?iu)\\bann[oi]\\b");
     private static final String RELATIVE_MONTH_MODIFIER =
             "(?:scors[oi]|passat[oi]|prossim[oi]|quest[oi]|ultim[oi]|precedent[ei]|corrent[ei]|successiv[oi])";

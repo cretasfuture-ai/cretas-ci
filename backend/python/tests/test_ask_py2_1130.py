@@ -236,6 +236,37 @@ async def test_group_share_date_comparison_prefix(symbol, op, accepted):
         assert not outcome.answer and not outcome.facts and outcome.result is None
 
 
+@pytest.mark.parametrize("side", ["both", "numerator", "denominator", "group"])
+@pytest.mark.parametrize("literal", ["2026-10-2", "2026-10-02"])
+async def test_share_excluded_day_requires_padded_iso(side, literal):
+    frame = FRAME.replace({"日期": {"2026-10-01": "2026-10-03"}})
+    meta = [{**META[0], "is_time": True}, *META[1:]]
+    excluded = {**DAY_FILTER, "op": "!="}
+    boundary = {**excluded, "value": literal}
+    if side == "group":
+        plan = {**GROUP_SHARE, "filters": [boundary]}
+        question = "日期!=2026-10-02 的各产品产量占比"
+    else:
+        operation = dict(SHARE_A)
+        for name in ("numerator", "denominator"):
+            scope = SHARE_A[name]
+            day = boundary if side in ("both", name) else excluded
+            operation[name] = {**scope, "filters": [*scope.get("filters", []), day]}
+        plan = {"intent": "compute", "publish": "exact", "operation": operation}
+        question = "日期!=2026-10-02 的产品A产量占总产量多少"
+    outcome = await answer_row_level(question, frame, list(frame.columns), _planner(plan, []), meta,
+                                     bind_answer=True)
+    if literal == "2026-10-02":
+        assert outcome.kind == "computed", outcome.text
+        if side == "group":
+            assert "命中 1 / 3 行" in outcome.text and "| A | 10.5 |" in outcome.text
+        else:
+            assert "100.00%" in outcome.text, outcome.text
+    else:
+        assert outcome.kind == "refuse" and "2026-10-02" in outcome.text, outcome.text
+        assert outcome.result is None and not outcome.answer and not outcome.facts
+
+
 @pytest.mark.parametrize("wrong", ["numerator", "denominator", "group", None])
 async def test_share_excluded_day_requires_named_column(wrong):
     frame = FRAME.assign(交货日期=FRAME["日期"].iloc[::-1].tolist())
@@ -479,7 +510,7 @@ async def test_share_day_substring_collision(literal, other, op):
         assert outcome.kind == "computed" and "25.00%" in outcome.text, outcome.text
 
 
-@pytest.mark.parametrize("op", ["<", "<=", ">", ">="])
+@pytest.mark.parametrize("op", ["<", "<=", ">", ">=", "!="])
 @pytest.mark.parametrize("canonical,short", [("2026-10-01", "2026-10-1"), ("2026-09-01", "2026-9-01")])
 @pytest.mark.parametrize("side", ["both", "numerator", "denominator"])
 async def test_share_refuses_unpadded_comparison(op, canonical, short, side):

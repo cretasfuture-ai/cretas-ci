@@ -125,7 +125,7 @@ public final class TimeRangeFilter {
     private static final String MONTH_QUARTER_OR_SEMESTER_MODIFIER =
             "(?:scors[oi]|passat[oi]|prossim[oi]|quest[oi]|ultim[oi]|precedent[ei]|corrent[ei]|successiv[oi])";
     private static final Pattern ITALIAN_RELATIVE_MONTH_QUARTER_OR_SEMESTER = Pattern.compile(
-            "(?iu)\\b(?:(?:mes|trimestr|semestr)[ei]\\s+(?:" + MONTH_QUARTER_OR_SEMESTER_MODIFIER + "|fa|prima)"
+            "(?iu)\\b(?:(?:mes|trimestr|semestr)[ei]\\s+(?:" + MONTH_QUARTER_OR_SEMESTER_MODIFIER + "|fa|prima|dopo)"
                     + "|" + MONTH_QUARTER_OR_SEMESTER_MODIFIER + OPTIONAL_ITALIAN_COUNT + "(?:mes|trimestr|semestr)[ei])\\b");
     private static final String RELATIVE_WEEK_MODIFIER =
             "(?:scors[ae]|passat[ae]|prossim[ae]|quest[ae]|ultim[ae]|precedent[ei]|corrent[ei]|successiv[ae])";

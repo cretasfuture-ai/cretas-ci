@@ -22,7 +22,8 @@ class ItalianProductionPeriodContractTest {
 
     @Test
     void bothTurnsSupplyOctoberToDispatchWithoutChangingTheItalianQuestion() {
-        for (String input : new String[]{QUESTION, "10月一共生产了多少批，总产量多少公斤"}) {
+        for (String input : new String[]{QUESTION, "10月一共生产了多少批，总产量多少公斤",
+                "in ottobre", "Produzione in ottobre dopo la manutenzione"}) {
             var query = preprocessor.preprocessRulesOnly(input, NOW);
             assertTrue(query.hasTimeRange(), input);
             assertTrue(TimeRangeFilter.mentionsTime(input), input);
@@ -128,13 +129,18 @@ class ItalianProductionPeriodContractTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
+            "in ottobre rispetto a un mese dopo",
+            "Produzione in ottobre rispetto a un mese dopo",
+            "Rispetto a DUE MESI DOPO, produzione in ottobre?",
+            "Produzione in ottobre rispetto a un trimestre dopo",
+            "Rispetto a due semestri dopo, produzione in ottobre?",
             "Produzione in ottobre rispetto a un mese prima",
             "Rispetto a DUE MESI PRIMA, produzione in ottobre?",
             "Produzione in ottobre rispetto a un trimestre prima",
             "Rispetto a due settimane prima, produzione in ottobre?",
             "Produzione in ottobre rispetto a un giorno prima"
     })
-    void relativeComparisonWithPrimaPreventsSingleOctoberFallback(String input) {
+    void relativeComparisonWithPrimaOrDopoPreventsSingleOctoberFallback(String input) {
         assertNull(TimeRangeFilter.explicitCalendarRange(input, NOW.toLocalDate()), input);
         assertFalse(preprocessor.preprocessRulesOnly(input, NOW).hasTimeRange(), input);
         assertFalse(TimeRangeFilter.mentionsTime(input), input);

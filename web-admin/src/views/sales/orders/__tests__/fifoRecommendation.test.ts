@@ -46,8 +46,12 @@ describe('FIFO allocation and hold notices', () => {
     { scenario: 'out of stock', rows: [[]], prefilled: false, notice: false },
     { scenario: 'material only', rows: [[]], prefilled: false, notice: false },
     { scenario: 'second line available', rows: [[{ skippedHolds }], [recommended]], prefilled: true, notice: true },
+    { scenario: 'saved only', rows: [[]], prefilled: false, notice: false },
+    { scenario: 'saved plus diagnostics', rows: [[], [{ skippedHolds }]], prefilled: false, notice: true },
   ])('shows accurate FIFO guidance in the allocation dialog: $scenario', async ({ scenario, rows, prefilled, notice }) => {
     await loadLocaleModule('sales');
+    const hasSaved = scenario.startsWith('saved');
+    const requested: number[] = [];
     const items = rows.map((_, i) => ({
       id: 'I' + i, productTypeId: 'P' + i, productName: 'Sample', deliveredQuantity: 5, unit: 'kg',
     }));
@@ -56,7 +60,13 @@ describe('FIFO allocation and hold notices', () => {
       if (path.endsWith('/sales/orders/SO1')) data = { id: 'SO1', status: 'APPROVED', items: [] };
       if (path.endsWith('/sales/deliveries/D1')) data = { items };
       const index = items.findIndex(item => path.includes('/' + item.id + '/batch-allocations/recommend-fifo?'));
-      if (index >= 0) data = rows[index];
+      if (hasSaved && path.endsWith('/I0/batch-allocations')) {
+        data = [{ finishedGoodsBatchId: 'S', batchNumber: 'S1', allocatedQty: 3, unit: 'kg', eligible: true }];
+      }
+      if (index >= 0) {
+        requested.push(index);
+        data = rows[index];
+      }
       return { success: true, data };
     });
     const page = mount(SalesOrderDetail, {
@@ -82,7 +92,12 @@ describe('FIFO allocation and hold notices', () => {
       const dialog = page.findAll('[role="dialog"]').find(node => node.text().includes('成品批次分配'));
       expect(dialog).toBeDefined();
       const text = dialog!.text();
-      expect(dialog!.findAll('table')).toHaveLength(prefilled ? 1 : 0);
+      expect(dialog!.findAll('table')).toHaveLength(prefilled || hasSaved ? 1 : 0);
+      if (hasSaved) {
+        expect(requested).toEqual(notice ? [1] : []);
+        expect(dialog!.get('table').text()).toContain('S1');
+        expect(text).toMatch(/分配合计:\s*3kg/);
+      }
       expect(text.includes('Batch A unknown. Check unit.')).toBe(notice);
       if (prefilled) {
         expect(dialog!.get('table').text()).toContain('B1');

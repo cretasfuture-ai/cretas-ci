@@ -55,6 +55,12 @@ def _display_strings(value):
                 yield from _display_strings(item)
 
 
+_METRIC_NOUNS = {
+    "it-IT": {"vendite", "ricavi", "fatturato", "costi", "margini", "ordini", "scorte"},
+    "en-US": {"sales", "revenue", "turnover", "costs", "margins", "orders", "inventory"},
+}
+
+
 def _italian_trend_label(prose: str) -> bool:
     # "in" is also Italian between a metric and a trend. Match the entire
     # label so extra prose or formatting still goes through strict validation.
@@ -63,7 +69,7 @@ def _italian_trend_label(prose: str) -> bool:
         parts = parts[:3]
     return (
         len(parts) == 3
-        and parts[0] in {"vendite", "ricavi", "fatturato", "costi", "margini", "ordini", "scorte"}
+        and parts[0] in _METRIC_NOUNS["it-IT"]
         and parts[1] == "in"
         and parts[2] in {"crescita", "aumento", "calo", "diminuzione", "rialzo", "discesa"}
     )
@@ -86,6 +92,14 @@ def _check_display_language(insight, locale, names):
             words = set(_WORDS.findall(prose.casefold()))
             if any(words & markers for markers in _LANGUAGE_WORDS.values()):
                 require_language(text, locale, names=names)
+            elif field == "title" and locale in _METRIC_NOUNS:
+                # Headings may omit function words. Only use metric nouns as
+                # language evidence in phrases, leaving standalone labels alone.
+                terms = {part.casefold() for part in prose.split() if part.isalpha()}
+                if len(terms) >= 2 and any(
+                    terms & nouns for lang, nouns in _METRIC_NOUNS.items() if lang != locale
+                ):
+                    raise AnswerLanguageError
 
 
 def _conclusion_frame(data):
@@ -167,7 +181,7 @@ class InsightGenerator:
         # Keep the original upload fingerprint and reuse v2 unless the conclusion lost rows.
         prompt_version = INSIGHT_PROMPT_VERSION
         if scope is not None and scope.locale != DEFAULT_AI_LOCALE:
-            prompt_version += ":display-language-v1"
+            prompt_version += ":display-language-v2"
         if scope is not None and len(_conclusion_frame(data)) < len(data):
             prompt_version += ":detail-rows-v1"
         return result_key(scope, surface, (data, columns, metrics, types, limit, upload, sheet,

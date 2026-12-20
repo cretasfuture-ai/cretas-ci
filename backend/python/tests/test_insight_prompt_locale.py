@@ -124,6 +124,24 @@ def test_mixed_insight_language(locale, body, fields):
                       "insights": [], "cacheHit": False}
 
 
+@pytest.mark.parametrize("locale,body,local_title,foreign_title,foreign_trend", [
+    ("en-US", "Revenue increased this quarter.", "Sales growth", "Vendite record", "Vendite in crescita"),
+    ("it-IT", "Il fatturato è aumentato.", "Vendite record", "Sales growth", "Sales in growth"),
+])
+@pytest.mark.parametrize("case", ["local", "foreign", "trend", "code", "quantity", "name", "neutral"])
+def test_insight_title_language(locale, body, local_title, foreign_title, foreign_trend, case):
+    title = {"local": local_title, "foreign": foreign_title, "trend": foreign_trend,
+             "code": "SKU-42", "quantity": "10 kg", "name": "春风门店", "neutral": "KPI Q4"}[case]
+    insight = {"source": "llm", "text": body, "title": title}
+    result = _generate_display_fields(insight, locale=locale)
+    if case in {"foreign", "trend"}:
+        assert result == {"success": False, "error": generator.MESSAGES[locale]["unavailable"],
+                          "insights": [], "cacheHit": False}
+    else:
+        assert result["success"] is True
+        assert result["insights"] == [insight]
+
+
 @pytest.mark.parametrize("action", ["Controllare le scorte", "Ridurre subito gli sprechi"])
 def test_english_insight_rejects_italian_action(action):
     insight = {"source": "llm", "text": "Revenue increased this quarter.",
@@ -179,7 +197,7 @@ def test_display_language_cache_version(monkeypatch, locale):
                         [], None, None, 1, None, None, None)
     expected = generator.INSIGHT_PROMPT_VERSION
     if locale != "zh-CN":
-        expected += ":display-language-v1"
+        expected += ":display-language-v2"
     assert key.call_args.kwargs["prompt_version"] == expected
 
 

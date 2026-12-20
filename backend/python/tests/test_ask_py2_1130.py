@@ -416,6 +416,29 @@ async def test_share_contains_day_prefix_collision(numerator_day, denominator_da
         assert not outcome.answer and not outcome.facts and outcome.result is None
 
 
+@pytest.mark.parametrize("literal,other", [
+    ("1月2日", "11月2日"), ("2月2号", "12月2号"),
+    ("October 2", "October 20"), ("2 ottobre", "12 ottobre"),
+])
+@pytest.mark.parametrize("op", ["contains", "=="])
+async def test_share_day_substring_collision(literal, other, op):
+    frame = pd.DataFrame([
+        {"日期": literal, "产品": "A", "产量": 1},
+        {"日期": literal, "产品": "B", "产量": 3},
+        {"日期": other, "产品": "A", "产量": 6},
+    ])
+    meta = [{**META[0], "is_time": True}, *META[1:]]
+    day = {**DAY_FILTER, "op": op, "value": literal}
+    plan = {"intent": "compute", "publish": "exact", "operation": {**SHARE_A, "filters": [day]}}
+    outcome = await answer_row_level(f"{literal} 产品A产量占总产量多少", frame, list(frame.columns),
+                                     _planner(plan, []), meta, bind_answer=True)
+    if op == "contains":
+        assert outcome.kind == "refuse" and literal in outcome.text, outcome.text
+        assert not outcome.answer and not outcome.facts and outcome.result is None
+    else:
+        assert outcome.kind == "computed" and "25.00%" in outcome.text, outcome.text
+
+
 @pytest.mark.parametrize("op", ["<", "<=", ">", ">="])
 @pytest.mark.parametrize("canonical,short", [("2026-10-01", "2026-10-1"), ("2026-09-01", "2026-9-01")])
 @pytest.mark.parametrize("side", ["both", "numerator", "denominator"])

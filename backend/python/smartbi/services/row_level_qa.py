@@ -3317,9 +3317,17 @@ def _dropped_share_day(question, plan, frame, field_meta):
             if op in ("<", "<=", ">", ">=") and not (
                     match and match["iso_day"] and value.isascii() and len(value) == 10):
                 continue
-            # contains uses the literal substring: "-2" also matches days 20–29.
-            if op == "contains" and match and match["iso_day"] and len(match["iso_day"]) == 1:
-                continue
+            # Literal substrings lose the calendar parser's digit boundaries:
+            # 1月2日 matches 11月2日, 2 ottobre matches 12 ottobre, October 2 matches October 20.
+            if op == "contains" and match:
+                if match.start("zh_month") == 0 and match.end("zh_month") == 1 and int(value[0]) in (1, 2):
+                    continue
+                if match["it_day"] and len(match["it_day"]) == 1:
+                    continue
+                if match["iso_day"] and len(match["iso_day"]) == 1:
+                    continue
+                if match.start("en_day") == len(value) - 1 and int(value[-1]) in (1, 2, 3):
+                    continue
             if match and _calendar_parts(match)[2] is not None and (
                     _has_date_role(frame[col], roles.get(col)) or _valid_date_prefix(frame[col], value)):
                 yield col, _calendar_parts(match), op

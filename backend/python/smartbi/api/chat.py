@@ -1727,8 +1727,6 @@ def _accept_rollup_plan(planned, retry_fields, question):
         return False
     if not retry_fields:
         return True
-    from smartbi.services.upload_daily_ask import _CALENDAR, _GROUP_BY_DAY, _GROUP_INTENT
-
     column = retry_fields[0]["original_name"]
     result = planned.result
     if not (_exact_rollup_sum(planned.plan, column) and result
@@ -1744,12 +1742,27 @@ def _accept_rollup_plan(planned, retry_fields, question):
     frame, metric = result.verification_scope
     if metric.get("col") != column or len(frame) != result.matched_rows:
         return False
-    scope = _TABLE_RECORDS.sub("", _TABLE_SCOPE.sub("", question.replace(column, "", 1)))
-    return not (_GROUP_INTENT.search(scope) or _GROUP_BY_DAY.search(scope) or _CALENDAR.search(scope)
-                or any(ch.isdecimal() for ch in scope)
-                or any(mark in scope for mark in ("分别", "各自", "何时", "那天", "昨天", "今天", "不要"))
-                or any(col in scope for col in frame if col != column and col))
-
+    # An absent dimension cannot be detected by looking up frame columns.
+    # Require complete coverage on both sides of the bound metric. Only
+    # courtesy text and a restatement of the scalar may remain unbound.
+    before, _, after = question.partition(column)
+    if any(col and col != column and col in before + after for col in frame):
+        return False
+    scope = _TABLE_SCOPE.sub(" ", before) + " " + after
+    scope, counts = _TABLE_RECORDS.subn(" ", scope)
+    if counts > 1:
+        return False
+    unit = re.escape(retry_fields[0]["unit"])
+    scope = re.sub(rf"(?:有\s*)?多少(?:\s*{unit})?", " ", scope, count=1)
+    # Account for scalar labels and presentation words in any order.
+    # Never consume a dimension, filter or time expression as filler.
+    unbound = re.sub(
+        r"请问|请|麻烦|能否|可以|能不能|可否|您|你|给我|帮我们|帮我|帮忙|看看|告诉我|"
+        r"算一下|算出|计算|查看|给出|显示|报一下|汇总|合计|总计|统计|总共|一共|总的|"
+        r"合起来|加起来|相加|是|的|为|呢",
+        " ", scope,
+    )
+    return not unbound.strip(" \t\r\n，,。？?！!")
 
 async def _bound_upload_json(request, factory_id, upload_id, locale, *, restricted=False, query=None,
                              previous_question=None, authorized_frame=None):

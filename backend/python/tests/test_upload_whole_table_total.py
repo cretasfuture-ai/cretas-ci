@@ -266,6 +266,31 @@ async def test_quantity_scope_guard(monkeypatch, stream, tail, prefix):
 
 
 @pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("prefix", ["能否帮我", "麻烦您帮我们"])
+async def test_single_metric_scalar_scope(monkeypatch, stream, prefix):
+    question = f"{prefix}按全表汇总产量(袋)，总共有多少袋？"
+    rows = [{"产量(袋)": n} for n in (1000, 420)]
+    answer, calls, _ = await _route(monkeypatch, question, rows, sum_plan("产量(袋)"),
+                                    granted=True, stream=stream)
+    assert len(calls) == 1 and question in calls[0]
+    assert "1,420.00 袋" in answer, answer
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("qualifier", [
+    "每个车间", "每条生产线", "每个班组", "每个仓库", "每种规格", "上半月", "夜班", "华东地区",
+])
+async def test_uncovered_scalar_scope(monkeypatch, stream, qualifier):
+    question = f"按全表汇总产量(袋)，{qualifier}有多少袋？"
+    rows = [{"产量(袋)": n} for n in (1000, 420)]
+    answer, calls, wire = await _route(monkeypatch, question, rows, sum_plan("产量(袋)"),
+                                       granted=True, stream=stream)
+    assert len(calls) == 1 and question in calls[0]
+    assert "无法按" in answer and question in answer, answer
+    assert "1,420" not in wire and "1420" not in wire
+
+
+@pytest.mark.parametrize("stream", [False, True])
 @pytest.mark.parametrize("plan", [{"intent": "none"}, sum_plan("计划产量(袋)")])
 async def test_quantity_requires_matching_plan(monkeypatch, stream, plan):
     question = "按全表汇总产量(袋)，总共有多少袋？"

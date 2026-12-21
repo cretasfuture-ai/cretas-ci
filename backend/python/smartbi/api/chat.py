@@ -1778,6 +1778,11 @@ def _accept_rollup_plan(planned, retry_fields, question):
     # Account for the verified table and sum independently. Jieba tags
     # aggregate operations as nouns, even when used as verbs.
     scope = re.sub(r"(?:按\s*)?(?:整张表|全表)", " ", scope, count=1)
+    # After binding the row count, a scalar sum cannot consume another
+    # operand or scale factor. Numeric characters may have different POS tags.
+    if any(ch.isnumeric() or ch in "半倍÷×*/+−-％%＋－＊／" for ch in
+           scope.replace("一下", "").replace("一共", "")):
+        return False
     # A claimed unconditional sum cannot account for negation or exclusions.
     return not any(token.word in {"分别", "各自", "不", "不要", "不用", "别", "勿", "去掉", "扣除"}
                    or token.flag.startswith(("n", "t", "s", "f", "p", "vn", "eng"))

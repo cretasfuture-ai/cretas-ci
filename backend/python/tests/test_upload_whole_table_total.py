@@ -370,6 +370,20 @@ async def test_quantity_question(monkeypatch, stream, prefix, tail):
 
 
 @pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("operation", [
+    "÷2", "/2", "×2", "*2", "+2", "-2", "除以二", "乘以两倍", "加二", "减二",
+    "减半", "翻倍", "打八折", "乘以三", "再除以 ２", "的一半", "的三分之一",
+])
+async def test_retry_cannot_ignore_arithmetic(monkeypatch, stream, operation):
+    question = f"按全表汇总产量(袋){operation}，总共多少袋？"
+    answer, calls, wire = await _route(monkeypatch, question, ROWS, whole_table_plan("产量(袋)"),
+                                       granted=True, stream=stream)
+    assert len(calls) == 1 and "whole_table" in calls[0] and question in calls[0], operation
+    assert "无法按" in answer and question.replace("*", r"\*") in answer, answer
+    assert "1,420" not in wire and "1420" not in wire
+
+
+@pytest.mark.parametrize("stream", [False, True])
 @pytest.mark.parametrize("constraint", [
     "不要合计", "不要算第一条", "别算第一条", "不含第一条", "排除第一条",
 ])

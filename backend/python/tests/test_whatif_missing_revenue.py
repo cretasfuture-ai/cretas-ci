@@ -153,7 +153,8 @@ async def test_non_revenue_metrics_do_not_produce_a_simulation(client, header):
     assert "未找到收入列" in _assert_no_made_up_figures(response)["error"]
 
 
-@pytest.mark.parametrize("header", ["营业收入", "销售金额合计", "Net Sales", "Sales", "Asset Sales", "Amount", "Sales (USD)", "配件销售额", "打印机销售额"])
+@pytest.mark.parametrize("header", ["营业收入", "销售金额合计", "Net Sales", "Sales", "Asset Sales", "Amount", "Sales (USD)", "配件销售额", "打印机销售额",
+                                    "Net Sales（万元）", "Sales Amount (USD)", "Sales_CNY", "Sales Value"])
 async def test_real_amount_is_used_after_non_revenue_metrics(client, header):
     rows = [{"Sales Units": 120, "Sales (pcs)": 30, "Sales (kg)": 15,
              "Sales (件)": 45, "Sales (吨)": 10,
@@ -213,6 +214,8 @@ def test_quantity_sales_do_not_override_amount(header):
 
 
 @pytest.mark.parametrize("unit", [
+    "桶", "单", "千桶", "万单", "罐", "支", "张", "份", "批", "笔", "辆", "条", "根",
+    "未知单位", "barrels", "widgets",
     "只", "千只", "万只", "订单量",
     "set", "sets", "pair", "pairs", "pallet", "pallets", "pack", "packs",
     "bag", "bags", "bottle", "bottles", "carton", "cartons", "dozen", "dozens",
@@ -232,6 +235,19 @@ def test_sales_quantity_units_never_supply_revenue(unit, amount_position):
     row = {"Amount": 900, **row} if amount_position == "first" else {**row, "Amount": 900}
     result = simulator.simulate(pd.DataFrame([row]), [ScenarioInput()])
     assert result["costStructure"]["revenueColumn"] == "Amount"
+    assert result["costStructure"]["totalRevenue"] == 900
+
+
+@pytest.mark.parametrize("header", ["Sales (桶)", "Sales（单）", "Net Sales [widgets]", "Sales_桶", "Sales barrels"])
+@pytest.mark.parametrize("amount_first", [True, False])
+def test_qualified_sales_cannot_displace_usd_amount(header, amount_first):
+    import pandas as pd
+
+    columns = [(header, 120), ("Amount (USD)", 900)]
+    row = dict(reversed(columns) if amount_first else columns)
+    row["总成本"] = 80
+    result = WhatIfSimulator().simulate(pd.DataFrame([row]), [ScenarioInput()])
+    assert result["costStructure"]["revenueColumn"] == "Amount (USD)"
     assert result["costStructure"]["totalRevenue"] == 900
 
 

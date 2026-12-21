@@ -36,6 +36,14 @@ _QUANTITY_UNIT = re.compile(
     r"orders|bottles?|bags?|packs?|pairs?|sets?|pallets?|oz|cartons?|dozens?|lbs?|ml|[lg])(?![^\W_])"
 )
 
+# Bare Sales (including Net Sales) is a revenue label. An explicit suffix
+# needs monetary meaning because uploaders can supply arbitrary count units.
+_SALES_SUFFIX = re.compile(r"(?<![a-z])sales(?![a-z])(.*)$")
+_SALES_MONEY = re.compile(
+    r"(?:amount|value|revenue|total|金额|合计)?[\s_:/-]*"
+    r"(?:[(（\[]?\s*(?:usd|cny|rmb|eur|gbp|hkd|sgd|jpy|[$¥￥€£]|[千万亿]?元|人民币|美元|港元|欧元)\s*[)）\]]?)?"
+)
+
 _NON_REVENUE_WORDS = (
     '成本', '采购', '费用', '支出', '工资', '租金', '房租', '进货',
     '退款', '退货', '库存', '数量', '销量',
@@ -177,8 +185,14 @@ class WhatIfSimulator:
         cs = CostStructure()
         cols_lower = {c: self._header_text(c) for c in df.columns}
 
-        revenue_candidates = {col: label for col, label in cols_lower.items()
-                              if not _QUANTITY_UNIT.search(label)}
+        revenue_candidates = {}
+        for col, label in cols_lower.items():
+            if _QUANTITY_UNIT.search(label):
+                continue
+            sales = _SALES_SUFFIX.search(label)
+            if sales and not _SALES_MONEY.fullmatch(sales.group(1).strip(" _:-")):
+                continue
+            revenue_candidates[col] = label
         revenue_col = self._find_column(revenue_candidates, [
             '营业收入', '收入', '销售额', '销售收入', '销售金额', 'revenue', 'sales',
             '总收入', '营收',

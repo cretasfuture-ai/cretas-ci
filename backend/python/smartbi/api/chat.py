@@ -1651,8 +1651,9 @@ def _matches_record_count(count: str, size: int) -> bool:
 
 # Keep internal whitespace in the count so unsupported grouping cannot pass as a suffix.
 _TABLE_RECORDS = re.compile(
-    r"(?<![\d零一二两三四五六七八九十百千])"
-    r"([\d零一二两三四五六七八九十百千]+(?:[,，\s]+[\d零一二两三四五六七八九十百千]+)*)\s*条\s*记录"
+    r"(?P<ordinal>第\s*)?(?<![\d零一二两三四五六七八九十百千])"
+    r"([\d零一二两三四五六七八九十百千]+(?:[,，\s]+[\d零一二两三四五六七八九十百千]+)*)"
+    r"\s*[条行份](?:\s*记录)?"
 )
 
 
@@ -1694,7 +1695,8 @@ def _rollup_retry_fields(outcome, question, frame, fields, locale):
     if units and (len(units) != 1 or not frame[units[0]].astype(str).str.strip().eq(unit).all()):
         return None
     # The planner determines scope. Only compare explicit counts with the source here.
-    if any(not _matches_record_count(count, len(frame)) for count in _TABLE_RECORDS.findall(question)):
+    if any(not ordinal and not _matches_record_count(count, len(frame))
+           for ordinal, count in _TABLE_RECORDS.findall(question)):
         return None
     role = next((f for f in fields or [] if f.get("original_name") == column), {"original_name": column})
     if role.get("unit") and role["unit"] != unit:
@@ -1760,9 +1762,11 @@ def _accept_rollup_plan(planned, retry_fields, question):
     if any(col and col != column and col in before + after for col in frame):
         return False
     scope = before + " " + after
-    scope, counts = _TABLE_RECORDS.subn(" ", scope)
-    if counts > 1:
+    # A row position is never evidence for an unconditional total.
+    records = _TABLE_RECORDS.findall(scope)
+    if len(records) > 1 or any(ordinal for ordinal, _ in records):
         return False
+    scope = _TABLE_RECORDS.sub(" ", scope)
 
     # A scalar has no binding for a residual entity, time, location or
     # prepositional constraint, even when the source lacks that dimension.

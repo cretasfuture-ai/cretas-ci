@@ -167,6 +167,8 @@ async def test_retry_scope_evidence(monkeypatch, stream, question):
     "按全表汇总产量(袋)，分别有多少袋？",
     "按全表汇总产量(袋)，各自有多少袋？",
     QUESTION.replace("两条记录", "两条记录两条记录"),
+    QUESTION.replace("两条记录", "第二条记录"),
+    "按全表汇总产量(袋)，第 2 行，总共多少袋？",
     "按整张表来汇总三条记录的产量(袋)",
     "按整张表来汇总产量(袋)，总共多少箱？",
     "按整张表来汇总产量(袋)，每个车间有多少袋？",
@@ -177,6 +179,20 @@ async def test_scope_claim_cannot_override_source(monkeypatch, stream, question)
     answer, _, wire = await _route(monkeypatch, question, ROWS, whole_table_plan("产量(袋)"),
                                    granted=True, stream=stream)
     assert "1,420" not in wire and "1420" not in answer
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("classifier", ["条", "行", "份"])
+async def test_short_record_count(monkeypatch, stream, classifier):
+    for count in ("三", "3", "1 002", "两", "2"):
+        question = f"按全表汇总产量(袋)，共{count}{classifier}，总共多少袋？"
+        answer, calls, wire = await _route(monkeypatch, question, ROWS, whole_table_plan("产量(袋)"),
+                                           granted=True, stream=stream)
+        if count in ("两", "2"):
+            assert len(calls) == 1 and "1,420.00 袋" in answer
+        else:
+            assert "无法按" in answer and "1,420" not in wire and "1420" not in wire, answer
+            assert not calls
 
 
 @pytest.mark.parametrize("stream", [False, True])

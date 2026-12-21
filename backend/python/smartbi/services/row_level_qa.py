@@ -1090,9 +1090,10 @@ def _has_date_role(s: pd.Series, role: Optional[dict], *, bound_share_day: bool 
         return True
     if role and (role.get("is_measure") or role.get("is_dimension")):
         return False
+    # Exact share bindings use the ISO column check below at comparison time.
+    # Keep categorical product and holiday labels on literal comparison.
     return (bool(_DATE_NAME_RE.search(name)) or pd.api.types.is_datetime64_any_dtype(s.dtype)
-            or (bound_share_day and (name.strip().endswith("时间")
-                                     or name.strip() in ("入库日", "出库日", "发货日", "交货日", "订单日", "签收日"))))
+            or (bound_share_day and name.strip() not in ("产品", "节假日")))
 
 
 def _valid_date_prefix(s: pd.Series, value: str) -> bool:
@@ -1134,8 +1135,8 @@ def _apply_filter(
         measured, threshold = values[comparable], limits[comparable]
         compare = {">": measured.gt, ">=": measured.ge, "<": measured.lt, "<=": measured.le}[op]
         return compare(threshold).reindex(s.index, fill_value=False)
-    # Missing or unspecified roles follow the same bound-day rules as dimensions.
     bound_day = (isinstance(val, str) and (col, op, val) in bound_day_filters
+                 and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", val) is not None
                  and (role is None or not role.get("is_measure"))
                  and _has_date_role(s, None, bound_share_day=True))
     if op in ("==", "!=") and isinstance(val, str) and (

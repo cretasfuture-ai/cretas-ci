@@ -271,7 +271,7 @@ def test_excluded_day_preserves_non_date_values(col, role):
     ("2026-02-30", "2026-10-02", [True, True, True]),
     ("非日期", "2026-10-02", [True, True, True]),
 ])
-@pytest.mark.parametrize("col", ["日期", "入库时间", "入库日", "订单日", "签收日"])
+@pytest.mark.parametrize("col", ["日期", "入库时间", "入库日", "订单日", "签收日", "生产日"])
 def test_dimension_day_requires_valid_bound_iso(other, boundary, expected, col):
     from smartbi.services.row_level_qa import ValueNotFound, _apply_filter
 
@@ -472,6 +472,14 @@ async def test_share_bound_receipt_day(role, op, product, amount):
     assert f"| {product} | {amount} |" in outcome.text
     fact, = [f for items in outcome.result.supplemental_facts.values() for f in items]
     assert float(fact.numerator.value) == float(fact.denominator.value) == amount
+
+
+@pytest.mark.parametrize("col", ["日期", "订单日", "签收日", "生产日", "到货日", "验收日", "结算日"])
+@pytest.mark.parametrize("role", [None, {}, {"is_dimension": True}], ids=["absent", "name-only", "dimension"])
+async def test_share_bound_iso_day_excludes_timestamps(monkeypatch, col, role):
+    meta = None if role is None else [{"original_name": col, **role}, *META[1:]]
+    await _assert_bound_share(monkeypatch, col, "!=", [True, False, False], [10],
+                              "2026-10-02 09:00:00", meta)
 
 
 async def _assert_bound_share(monkeypatch, col, op, expected, amounts, morning, meta):

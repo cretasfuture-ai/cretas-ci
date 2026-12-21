@@ -4,6 +4,7 @@ import com.cretas.aims.ai.tool.ToolExecutor;
 import com.cretas.aims.ai.tool.ToolRbacEnforcer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Map;
@@ -54,6 +55,27 @@ class B567PermissionAuditContractTest {
     }
 
     @Test
+    void detectsRawMappingConflictEvenWhenBothResolversAgree() {
+        String name = "customer_active";
+        var declared = Set.of("fixture:read");
+        var tool = fixture(name, declared);
+        var enforcer = new ToolRbacEnforcer();
+        assertThat(ToolReadPermissionRegistry.resolve(tool).orElseThrow().toolPermissions()).isEqualTo(declared);
+        assertThat(enforcer.resolveRequiredPermissions(tool)).isEqualTo(declared);
+        assertThat(audit(List.of(name), Map.of(name, tool), enforcer))
+                .containsExactlyEntriesOf(Map.of(name, "RBAC_MISMATCH"));
+    }
+
+    @Test
+    void matchingRawMappingPasses() {
+        String name = "customer_active";
+        var enforcer = new ToolRbacEnforcer();
+        var mapped = enforcer.resolveRequiredPermissions(fixture(name, Set.of()));
+        assertThat(mapped).isNotEmpty();
+        assertThat(audit(List.of(name), Map.of(name, fixture(name, mapped)), enforcer)).isEmpty();
+    }
+
+    @Test
     void matchingExplicitCodesPass() {
         var tool = fixture("matching", Set.of("fixture:read"));
         assertThat(audit(List.of("matching"), Map.of("matching", tool), new ToolRbacEnforcer())).isEmpty();
@@ -69,6 +91,8 @@ class B567PermissionAuditContractTest {
     private static Map<String, String> audit(List<String> names, Map<String, ToolExecutor> tools,
                                              ToolRbacEnforcer enforcer) {
         Map<String, String> findings = new TreeMap<>();
+        // The effective RBAC resolver hides the raw mapping when a tool declares its own codes.
+        var rawMappings = (Map<?, ?>) ReflectionTestUtils.getField(ToolRbacEnforcer.class, "TOOL_PERMISSION_MAP");
         for (String name : names) {
             ToolExecutor tool = tools.get(name);
             if (tool == null) {
@@ -79,7 +103,8 @@ class B567PermissionAuditContractTest {
             var codes = enforcer.resolveRequiredPermissions(tool);
             if (declaration.isEmpty()) {
                 findings.put(name, codes.isEmpty() ? "NO_MAPPING" : "RBAC_ONLY");
-            } else if (!codes.equals(declaration.get().toolPermissions())) {
+            } else if (!codes.equals(declaration.get().toolPermissions())
+                    || (rawMappings.containsKey(name) && !codes.equals(rawMappings.get(name)))) {
                 findings.put(name, "RBAC_MISMATCH");
             } else if (codes.isEmpty() && !ToolReadPermissionRegistry.LOGIN_ONLY_TOOLS.contains(name)
                     && !ToolReadPermissionRegistry.ROLE_TOOLS.contains(name)) {

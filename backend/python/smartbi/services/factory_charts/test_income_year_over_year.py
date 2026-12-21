@@ -97,6 +97,49 @@ async def ask(question, *, factory="F006", role="factory_super_admin", locale="z
     return response.json()["data"], response.text
 
 
+@pytest.mark.parametrize("case", ["complete", "no_history", "no_prior", "no_current", "viewer", "timeout"])
+async def test_sparse_income_requires_two_verified_periods(world, monkeypatch, case):
+    rows = [] if case == "no_history" else HISTORY.copy()
+    if case != "no_current":
+        rows.append(("2026-11-12", 1250))
+    if case != "no_prior":
+        rows.append(("2025-11-12", 1000))
+    monkeypatch.setitem(SALES, "F006", rows)
+    if case == "timeout":
+        async def timeout(*args, **kwargs):
+            raise TimeoutError()
+        monkeypatch.setattr("common.llm_router.call_chain", timeout)
+    for _ in range(2):
+        data, text = await ask("2026年11月本厂的营业收入同比变化是多少？",
+                               role="viewer" if case == "viewer" else "factory_super_admin")
+        if case == "complete":
+            assert "同比 +25.00%" in data["answer"], data["answer"]
+            assert "1,250 元" in data["answer"] and "1,000 元" in data["answer"]
+            assert data["plannerMode"]["comparison"] == "year_over_year"
+        else:
+            assert "25.00%" not in text
+            assert not any(f["id"].startswith("yoy-change") for f in data.get("facts", []))
+            if case == "viewer":
+                assert "1,250" not in text and "1,000" not in text
+            if case == "no_history":
+                assert "去年同期数据不完整" in data["answer"]
+            if case == "timeout":
+                assert data["plannerMode"]["mode"] == "rule"
+
+
+async def test_sparse_income_does_not_substitute_factory_total_for_customer(world, monkeypatch):
+    monkeypatch.setitem(SALES, "F006", [*HISTORY, ("2026-11-12", 1250), ("2025-11-12", 1000)])
+
+    async def filtered(slot, payload, **kwargs):
+        decision = {"selected_ids": [], "unsupported": "filter", "unsupportedFilter": "客户乙"}
+        return {"choices": [{"message": {"content": json.dumps(decision)}}]}
+
+    monkeypatch.setattr("common.llm_router.call_chain", filtered)
+    data, text = await ask("2026年11月客户乙营业收入同比是多少？")
+    assert data["plannerMode"]["unsupported"] == "filter"
+    assert "1,250" not in text and "25.00%" not in text
+
+
 async def test_income_year_over_year_picks_income_and_computes_against_same_span_last_year(world):
     data, _ = await ask(QUESTION)
     assert data["status"] == "answered", data

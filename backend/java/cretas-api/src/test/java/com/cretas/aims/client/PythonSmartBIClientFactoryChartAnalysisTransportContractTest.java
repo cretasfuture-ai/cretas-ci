@@ -27,6 +27,33 @@ class PythonSmartBIClientFactoryChartAnalysisTransportContractTest {
 
     private MockWebServer server;
 
+    @Test
+    void coldAnalysisCanExceedGeneralReadTimeoutAndWarmCallStillWorks() throws Exception {
+        server = new MockWebServer();
+        server.start();
+        server.enqueue(response().setHeadersDelay(3500, java.util.concurrent.TimeUnit.MILLISECONDS));
+        server.enqueue(response());
+        setRequest("F001", 42L, "Bearer header-token", null);
+        PythonSmartBIClient client = client(server);
+        for (int i = 0; i < 2; i++) {
+            client.callFactoryChartAnalysis("F001", "42", "operator", null,
+                    Map.of("question", "营业收入同比"));
+        }
+        assertThat(server.getRequestCount()).isEqualTo(2);
+    }
+
+    @Test
+    void analysisStillHonorsOverallDeadlineWithoutRetry() throws Exception {
+        server = new MockWebServer();
+        server.start();
+        server.enqueue(response().setHeadersDelay(6, java.util.concurrent.TimeUnit.SECONDS));
+        setRequest("F001", 42L, "Bearer header-token", null);
+        PythonSmartBIClient client = client(server);
+        assertThatThrownBy(() -> client.callFactoryChartAnalysis("F001", "42", "operator", null,
+                Map.of("question", "营业收入同比"))).isInstanceOf(java.io.InterruptedIOException.class);
+        assertThat(server.getRequestCount()).isOne();
+    }
+
     @AfterEach
     void clearRequestContext() throws Exception {
         RequestContextHolder.resetRequestAttributes();

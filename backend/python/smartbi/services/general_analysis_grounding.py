@@ -736,7 +736,7 @@ def _parenthesized_detail_group(text: str, labels: set[str]) -> str | None:
 
 
 def _is_counted_group_title(title: str, labels: set[str], dimensions: set[str] | None) -> bool:
-    count = rf"共[ \t]*\d+[ \t]*(?:条记录|{_ROW_UNIT})"
+    count = rf"共?[ \t]*\d+[ \t]*(?:条记录|{_ROW_UNIT})"
     counted = re.fullmatch(rf"(.+)(?:（{count}）|\({count}\))", title)
     if not counted:
         return False

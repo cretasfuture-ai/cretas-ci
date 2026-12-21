@@ -785,6 +785,11 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
     title = _group_label_text(title, labels)
     if title in labels or _parenthesized_detail_group(title, labels):
         return depth
+    if depth <= 6 and dimensions and title.endswith("（明细）"):
+        parts = re.split(r"[:：]", title, maxsplit=1)
+        if (len(parts) == 2 and parts[0].strip(" *\t") in dimensions
+                and _parenthesized_detail_group(parts[1].strip(" *\t"), labels)):
+            return depth
     # A label can sit between a dimension and a detail heading (城市：上海：明细).
     for part in re.split(r"[:：]", title):
         label = part.strip(" *\t")

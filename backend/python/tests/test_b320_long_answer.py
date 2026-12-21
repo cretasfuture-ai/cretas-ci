@@ -94,6 +94,10 @@ def test_grouped_record_count_suffix(body, expected):
     assert actual == ((checked, False) if expected is None else (expected, True))
 
 
+def test_markdown_dimension_detail_group_level():
+    assert _count_group_level("## 城市：上海（明细）", {"上海"}, None, {"城市"}) == 2
+
+
 @pytest.mark.parametrize("body, expected", [
     ("共有5条记录，其中甲2条。", "共有8条记录，其中甲2条。"),
     ("共有5条记录,甲2条、乙6条。", "共有8条记录,甲2条、乙6条。"),
@@ -192,6 +196,11 @@ def test_subset_count_cannot_replace_grouped_source_total(body):
     ("## 上海：明细\n总计：2趟", None),
     ("## 上海（明细）\n总计：2趟", None),
     ("## 上海（明细）\n共有2趟。", None),
+    ("## 城市：上海（明细）\n共有2趟。", None),
+    ("## 城市：上海（明细）\n### 总览\n共有2趟。\n## 总览\n共有5趟。",
+     "## 城市：上海（明细）\n### 总览\n共有2趟。\n## 总览\n共有8趟。"),
+    ("## 核对对象：上海（明细）\n共有5趟。", "## 核对对象：上海（明细）\n共有8趟。"),
+    ("## 城市：上海总览（明细）\n共有5趟。", "## 城市：上海总览（明细）\n共有8趟。"),
     ("- 上海（明细）\n共有2趟。", None),
     ("上海（明细）\n总计：2趟", None),
     ("1. _上海_（明细）\n   - 总览\n共有2趟。\n2. 总览\n共有5趟。",

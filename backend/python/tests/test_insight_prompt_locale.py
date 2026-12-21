@@ -160,6 +160,50 @@ def test_italian_modified_trend_title(title):
     }
 
 
+@pytest.mark.parametrize("section", [None, "risk_alerts", "opportunities"])
+@pytest.mark.parametrize("title", ["Vendite in forte crescita", *_MODIFIED_TREND_TITLES])
+@pytest.mark.parametrize("locale,body", [
+    ("it-IT", "Il fatturato è aumentato."),
+    ("en-US", "Revenue increased this quarter."),
+])
+@pytest.mark.parametrize("entry", ["validate", "generate"])
+def test_trend_title_language_by_section(section, title, locale, body, entry):
+    fields = {"title": title} if section is None else {section: [{"title": title}]}
+    if entry == "validate":
+        if locale == "it-IT":
+            generator._check_display_language(fields, locale, [])
+        else:
+            with pytest.raises(generator.AnswerLanguageError):
+                generator._check_display_language(fields, locale, [])
+        return
+
+    insight = {"source": "llm", "text": body, **fields}
+    result = _generate_display_fields(insight, locale=locale)
+    if locale == "it-IT":
+        assert result["success"] is True
+        assert result["insights"] == [insight]
+    else:
+        assert result == {"success": False, "error": generator.MESSAGES[locale]["unavailable"],
+                          "insights": [], "cacheHit": False}
+
+
+@pytest.mark.parametrize("section", ["risk_alerts", "opportunities"])
+@pytest.mark.parametrize("key,value", [
+    ("title", "Vendite in forte crescita del 10%%"),
+    ("title", "Vendite in forte crescita this quarter"),
+    ("description", "Vendite in forte crescita"),
+])
+def test_nested_trend_title_limits(section, key, value):
+    fields = {section: [{key: value}]}
+    with pytest.raises(generator.AnswerLanguageError):
+        generator._check_display_language(fields, "it-IT", [])
+    insight = {"source": "llm", "text": "Il fatturato è aumentato.", **fields}
+    assert _generate_display_fields(insight, locale="it-IT") == {
+        "success": False, "error": generator.MESSAGES["it-IT"]["unavailable"],
+        "insights": [], "cacheHit": False,
+    }
+
+
 @pytest.mark.parametrize("section,key,phrase", [
     ("risk_alerts", "mitigation", "Controllare scorte"),
     ("risk_alerts", "mitigation", "«Controllare scorte!»"),

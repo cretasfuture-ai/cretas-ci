@@ -50,17 +50,22 @@ _SECTION_PHRASE_FIELDS = {
 }
 
 
-def _display_strings(value, *, check_phrase=False, phrase_fields=()):
+_TITLE_PATHS = {("title",), ("risk_alerts", "title"), ("opportunities", "title")}
+
+
+def _display_strings(value, *, path, check_phrase=False, phrase_fields=()):
     if isinstance(value, str):
-        yield value, check_phrase
+        yield value, check_phrase, path in _TITLE_PATHS
     elif isinstance(value, list):
         for item in value:
-            yield from _display_strings(item, check_phrase=check_phrase, phrase_fields=phrase_fields)
+            yield from _display_strings(
+                item, path=path, check_phrase=check_phrase, phrase_fields=phrase_fields,
+            )
     elif isinstance(value, dict):
         for key, item in value.items():
             if key != "severity":  # structured risk level
                 yield from _display_strings(
-                    item, check_phrase=(
+                    item, path=(*path, key), check_phrase=(
                         check_phrase or key in {"title", "mitigation", "action_required"}
                         or key in phrase_fields
                     ),
@@ -89,8 +94,8 @@ def _italian_trend_label(prose: str, *, is_title: bool) -> bool:
 def _check_display_language(insight, locale, names):
     for field in ("title", "metric", "dimension", "action_items", "risk_alerts",
                   "opportunities", "sensitivity_analysis"):
-        for text, check_phrase in _display_strings(
-            insight.get(field), check_phrase=field in {"title", "action_items"},
+        for text, check_phrase, is_title in _display_strings(
+            insight.get(field), path=(field,), check_phrase=field in {"title", "action_items"},
             phrase_fields=_SECTION_PHRASE_FIELDS.get(field, ()),
         ):
             prose = text
@@ -98,7 +103,7 @@ def _check_display_language(insight, locale, names):
                 prose = prose.replace(name, "")
             if _HAN.search(prose):
                 raise AnswerLanguageError
-            if _italian_trend_label(prose, is_title=field == "title"):
+            if _italian_trend_label(prose, is_title=is_title):
                 if locale != "it-IT":
                     raise AnswerLanguageError
                 continue

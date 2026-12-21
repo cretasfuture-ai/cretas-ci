@@ -216,7 +216,9 @@ async def test_wrong_sum_column(monkeypatch, stream):
 
 
 @pytest.mark.parametrize("stream", [False, True])
-@pytest.mark.parametrize("prefix", ["按全表汇总产量(袋)", "请按整张表汇总两条记录的产量(袋)"])
+@pytest.mark.parametrize("prefix", [
+    "按全表汇总产量(袋)", "请按整张表汇总两条记录的产量(袋)", "请帮忙按全表汇总产量(袋)",
+])
 @pytest.mark.parametrize("tail", ["总共有多少袋？", "一共有多少袋？", "有多少袋呢？"])
 async def test_quantity_question(monkeypatch, stream, prefix, tail):
     question = f"{prefix}，{tail}"
@@ -231,8 +233,9 @@ async def test_quantity_question(monkeypatch, stream, prefix, tail):
     "不要合计，总共有多少袋", "分别有多少袋", "按车间汇总有多少袋", "那天有多少袋",
     "总共有多少箱", "总共有多少袋子", "仅限甲有多少袋", "三条记录有多少袋",
 ])
-async def test_quantity_scope_guard(monkeypatch, stream, tail):
-    question = f"按全表汇总产量(袋)，{tail}？"
+@pytest.mark.parametrize("prefix", ["", "请帮忙"])
+async def test_quantity_scope_guard(monkeypatch, stream, tail, prefix):
+    question = f"{prefix}按全表汇总产量(袋)，{tail}？"
     answer, _, wire = await _route(monkeypatch, question, ROWS, sum_plan("产量(袋)"),
                                    granted=True, stream=stream)
     assert "1,420" not in wire and "1420" not in answer

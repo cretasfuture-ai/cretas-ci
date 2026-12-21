@@ -1733,7 +1733,7 @@ def _accept_rollup_plan(planned, retry_fields, question):
     quantity = rf"(?:有\s*)?多少(?:\s*{re.escape(unit)})?(?:\s*呢)?$"
     remaining = re.sub(quantity, "", remaining.rstrip(" \t\r\n，,。？?！!"))
     remaining = re.sub(
-        r"请问|请|麻烦|给我|帮我|看看|告诉我|算一下|算出|计算|查看|给出|显示|报一下|"
+        r"请问|请|麻烦|给我|帮我|帮忙|看看|告诉我|算一下|算出|计算|查看|给出|显示|报一下|"
         r"汇总|合计|总计|统计|总共|一共|总的|合起来|加起来|相加|多少|是|的|为|呢",
         "", remaining,
     )

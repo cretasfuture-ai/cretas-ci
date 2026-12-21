@@ -74,6 +74,26 @@ class AnswerSources(unittest.TestCase):
                 self.assertEqual(check.audit(self.root), (2, expected))
             self.write(case, self.answers[case])
 
+    def test_dashboard_examples_are_not_snapshot_results(self):
+        source = DASH.splitlines()[0]
+        metrics = "生产批次：0，今日产量：0 kg"
+        case = "business-sales"
+        for body in (
+            "查询失败，以下为示例：" + metrics,
+            "查询失败，以下为示例：\n" + metrics,
+            "查询失败\n" + metrics,
+            "示例：\n" + metrics,
+            metrics + "\n以上仅为示例",
+        ):
+            with self.subTest(body=body):
+                self.write(case, body + "\n" + source)
+                expected = dict.fromkeys(self.answers, "match")
+                expected[case] = "inconclusive"
+                self.assertEqual(check.audit(self.root), (2, expected))
+                wrong_source = body + "\n" + STOCK.splitlines()[-1]
+                self.assertEqual(check.inspect_answer("dashboard", wrong_source), "source_mismatch")
+        self.assertEqual(check.inspect_answer("dashboard", metrics + "\n" + source), "match")
+
     def test_dashboard_checks_every_present_active_batch_count(self):
         source = "来源：生产仪表盘，当前快照 2026-12-20T00:00:00Z（不含销售收入和订单）"
         for field, code in (

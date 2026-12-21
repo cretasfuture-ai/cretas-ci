@@ -743,6 +743,9 @@ def _is_counted_group_title(title: str, labels: set[str], dimensions: set[str] |
     group_title = counted[1].rstrip()
     if _group_label_text(group_title, labels) in labels:
         return True
+    bold = re.fullmatch(r"\*\*([^*\n]+)\*\*", group_title)
+    if bold and bold[1] in labels:
+        return True
     unnumbered, numbered = _GROUP_LIST_NUMBER.subn("", group_title)
     if numbered and _group_label_text(unnumbered.strip(" *\t"), labels) in labels:
         return True
@@ -805,11 +808,14 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
                 title = value
     if level is not None and depth > level:
         return level
+    # Keep emphasis around just the label intact when the count sits outside it.
+    heading = title.strip("# \t:：").casefold()
     title = title.strip("# *\t:：").casefold()
     title = _group_label_text(title, labels)
     if title in labels or _parenthesized_detail_group(title, labels):
         return depth
-    if (depth <= 6 or bold_heading or colon_heading) and _is_counted_group_title(title, labels, dimensions):
+    counted_title = heading if heading.endswith(("）", ")")) else title
+    if (depth <= 6 or bold_heading or colon_heading) and _is_counted_group_title(counted_title, labels, dimensions):
         return depth
     if depth <= 6 and title.endswith("（明细）"):
         unnumbered, numbered = _GROUP_LIST_NUMBER.subn("", title)

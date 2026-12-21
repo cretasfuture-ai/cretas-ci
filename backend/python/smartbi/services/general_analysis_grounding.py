@@ -790,7 +790,12 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
     if title in labels or _parenthesized_detail_group(title, labels):
         return depth
     if depth <= 6 and (counted := re.fullmatch(rf"(.+)（共\d+(?:{_ROW_UNIT})）", title)):
-        if _group_label_text(counted[1].rstrip(), labels) in labels:
+        group_title = counted[1].rstrip()
+        if _group_label_text(group_title, labels) in labels:
+            return depth
+        parts = re.split(r"[:：]", _GROUP_LIST_NUMBER.sub("", group_title), maxsplit=1)
+        if (dimensions and len(parts) == 2 and parts[0].strip(" *\t") in dimensions
+                and _group_label_text(parts[1].strip(" *\t"), labels) in labels):
             return depth
     if depth <= 6 and title.endswith("（明细）"):
         unnumbered, numbered = _GROUP_LIST_NUMBER.subn("", title)

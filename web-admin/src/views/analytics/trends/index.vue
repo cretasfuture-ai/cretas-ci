@@ -423,7 +423,6 @@ async function loadGoldTrend() {
     if (resp && resp.points && resp.points.length > 0) {
       goldTrend.value = resp;
       fallbackRange.value = null;
-      updateGoldChart();
       return;
     }
   } catch { /* fall through */ }
@@ -435,7 +434,6 @@ async function loadGoldTrend() {
       if (resp && resp.points && resp.points.length > 0) {
         goldTrend.value = resp;
         fallbackRange.value = cached;
-        updateGoldChart();
         return;
       }
     } catch { /* fall through */ }
@@ -453,7 +451,6 @@ async function loadGoldTrend() {
       if (resp && resp.points && resp.points.length > 0) {
         goldTrend.value = resp;
         fallbackRange.value = { s, e };
-        updateGoldChart();
         try { localStorage.setItem(cacheKey, JSON.stringify({ s, e })); } catch { /* quota/privacy mode ignore */ }
         return;
       }
@@ -542,6 +539,22 @@ function updateGoldChart(labelsOnly = false) {
   };
 }
 
+// CapabilityGate may mount or replace its slot after the request finishes.
+const goldRevenueEl = ref<HTMLElement | null>(null);
+watch([goldRevenueEl, goldTrend, goldDailyAmountsHidden], ([el, trend, hidden], [previousEl]) => {
+  if (previousEl && previousEl !== el) resizeObserver?.unobserve(previousEl);
+  if (previousEl !== el || !trend || hidden) {
+    goldRevenueChart?.dispose();
+    goldRevenueChart = null;
+  }
+  if (!el || !trend || hidden) return;
+  if (!goldRevenueChart) {
+    goldRevenueChart = echarts.init(el, 'cretas');
+    resizeObserver?.observe(el);
+  }
+  updateGoldChart();
+}, { flush: 'post' });
+
 function onTrendMetricChange() {
   updateGoldChart();
 }
@@ -554,11 +567,6 @@ onMounted(() => {
   loadGoldTrend();
   loadGoldBundle();
   initCharts();
-  const goldEl = document.getElementById('gold-revenue-chart');
-  if (goldEl) {
-    goldRevenueChart = echarts.init(goldEl, 'cretas');
-    updateGoldChart();
-  }
   // WS4b #12: restaurant gold trend-bundle charts (revenue + weekday/weekend)
   // are lazily initialized inside updateGoldBundleCharts() once goldBundle data
   // arrives (the ww col uses v-if, so its DOM node doesn't exist at mount).
@@ -902,7 +910,7 @@ onUnmounted(() => {
         </div>
       </template>
       <p v-if="goldDailyAmountsHidden">{{ i18n.global.t('common.dashboard.amountsHidden') }}</p>
-      <div v-show="!goldDailyAmountsHidden" id="gold-revenue-chart" class="chart" style="height: 320px;"></div>
+      <div v-show="!goldDailyAmountsHidden" ref="goldRevenueEl" id="gold-revenue-chart" class="chart" style="height: 320px;"></div>
       <ChartInsight v-if="!goldDailyAmountsHidden" :insight="goldRevInsight" :loading="goldRevInsightLoading" depth="concise" />
     </el-card>
     </CapabilityGate>

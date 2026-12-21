@@ -145,6 +145,7 @@ async def test_cost_like_amount_column_is_never_revenue(client, header):
     "Sales (万箱)", "Sales (千箱)", "Sales (box)", "Sales (boxes)",
     "Sales (liter)", "Sales (liters)", "Sales (L)", "Sales (litre)", "Sales (litres)",
     "Sales (lb)", "Sales (ml)",
+    "Sales (万只)", "Sales (订单量)",
 ])
 async def test_non_revenue_metrics_do_not_produce_a_simulation(client, header):
     rows = [{header: 120, "总成本": 80}]
@@ -212,6 +213,7 @@ def test_quantity_sales_do_not_override_amount(header):
 
 
 @pytest.mark.parametrize("unit", [
+    "只", "千只", "万只", "订单量",
     "set", "sets", "pair", "pairs", "pallet", "pallets", "pack", "packs",
     "bag", "bags", "bottle", "bottles", "carton", "cartons", "dozen", "dozens",
     "box", "boxes", "case", "cases", "piece", "pieces",

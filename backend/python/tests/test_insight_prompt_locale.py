@@ -183,24 +183,25 @@ def test_nested_insight_phrase_language(section, key, phrase):
     ("en-US", "Revenue increased this quarter.", "Sales growth", "Vendite record"),
     ("it-IT", "Il fatturato è aumentato.", "Vendite record", "Sales growth"),
 ])
-def test_risk_description_language(locale, body, local, foreign):
-    insight = {"source": "llm", "text": body, "risk_alerts": [{"description": local}]}
+@pytest.mark.parametrize("section", ["risk_alerts", "opportunities"])
+def test_description_language(section, locale, body, local, foreign):
+    insight = {"source": "llm", "text": body, section: [{"description": local}]}
     result = _generate_display_fields(insight, locale=locale)
     assert result["success"] is True
     assert result["insights"] == [insight]
     for phrase in (foreign, f"«{foreign}!»"):
-        mixed = {**insight, "risk_alerts": [{"description": phrase}]}
+        mixed = {**insight, section: [{"description": phrase}]}
         assert _generate_display_fields(mixed, locale=locale) == {
             "success": False, "error": generator.MESSAGES[locale]["unavailable"],
             "insights": [], "cacheHit": False,
         }
 
 
-def test_risk_description_phrase_scope():
+@pytest.mark.parametrize("section", ["risk_alerts", "opportunities"])
+def test_description_phrase_scope(section):
     fields = {
-        "risk_alerts": [{"description": label, "severity": "high"} for label in
-                        ("Scorte", "SKU-42 scorte", "10% scorte", "春风门店 scorte")],
-        "opportunities": [{"description": "Vendite record"}],
+        section: [{"description": label, "severity": "high"} for label in
+                  ("Scorte", "SKU-42 scorte", "10% scorte", "春风门店 scorte")],
     }
     generator._check_display_language(fields, "en-US", ["春风门店"])
 

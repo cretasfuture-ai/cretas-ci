@@ -353,6 +353,10 @@ def test_group_heading_scopes_count_until_peer_section(body, expected, limit):
     ("**上海**\n**共有2条记录**", None),
     ("**上海**\n**共有2条记录，其中1条未登记**", None),
     ("**共有5条记录**", "**共有8条记录**"),
+    ("## 上海市（共2条记录）\n共有5条记录", "## 上海市（共2条记录）\n共有8条记录"),
+    ("## 核对对象：上海（共2条记录）\n共有5条记录", "## 核对对象：上海（共2条记录）\n共有8条记录"),
+    ("## 1. 城市：上海（共2条记录）\n### 明细\n共有2条记录\n## 总览\n共有5条记录",
+     "## 1. 城市：上海（共2条记录）\n### 明细\n共有2条记录\n## 总览\n共有8条记录"),
     ("**上海**\n**共有2条记录**\n**总览**\n**共有5条记录**",
      "**上海**\n**共有2条记录**\n**总览**\n**共有8条记录**"),
     ("**上海**\n**共有2条记录**\n## 总览\n共有5条记录。",
@@ -373,6 +377,19 @@ def test_record_count_scope(body, expected):
         labels = set(result.all_group_labels)
         level = _count_group_level(heading, labels, None)
         assert level == _count_group_level(statement, labels, level) == 7
+
+
+def test_markdown_record_count_preserves_group_and_table_note():
+    frame = pd.DataFrame({"城市": ["上海"] * 2 + ["北京"] * 6})
+    plan = validate_plan({"group_by": ["城市"], "metrics": [{"name": "条记录", "func": "count"}]}, frame)
+    result = execute_plan(frame, plan, question="按城市统计，一共多少条记录？")
+    heading = "## 上海（共2条记录）"
+    body = heading + "\n共有2条记录"
+    checked, appended = reconcile_answer_with_totals(body, result)
+    checked, _ = strip_code_separators(checked, result)
+    assert appended and checked.startswith(body + "\n\n") and "全表 条记录 = 8。" in checked
+    assert reconcile_free_answer(checked, frame, "zh-CN", result=result) == (checked, False)
+    assert _count_group_level(heading, set(result.all_group_labels), None) == 2
 
 
 def test_bold_count_preserves_scope_unless_it_is_a_known_heading():

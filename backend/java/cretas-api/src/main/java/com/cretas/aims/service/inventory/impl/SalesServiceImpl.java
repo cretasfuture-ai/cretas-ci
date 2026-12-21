@@ -1853,12 +1853,16 @@ public class SalesServiceImpl implements SalesService {
             Set<Long> ids = order.getItems().stream().map(SalesOrderItem::getId)
                     .filter(Objects::nonNull).collect(Collectors.toSet());
             if (!ids.isEmpty()) {
+                Set<Long> counted = new HashSet<>();
                 for (var line : pendingProductionCost.findPendingShipmentLinesByOrderDate(factoryId, day, day)) {
-                    if (ids.contains(line.salesOrderItemId())) {
-                        pendingItems.add(line.salesOrderItemId());
-                        pendingCount++;
+                    for (Long id : line.affectedItemIds()) {
+                        if (ids.contains(id)) {
+                            pendingItems.add(id);
+                            counted.add(line.shipmentLineId());
+                        }
                     }
                 }
+                pendingCount = counted.size();
             }
         }
         BigDecimal estimatedCost = pendingCount > 0 ? null : order.getEstimatedCost();

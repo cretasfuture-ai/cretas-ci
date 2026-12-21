@@ -756,13 +756,14 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
     title, bulleted = re.subn(r"^[-+*][ \t]+", "", line.strip())
     depth = len(title) - len(title.lstrip("#"))
     bold_heading = None
+    colon_heading = title.endswith((":", "："))
     if not depth:
         # Below the six Markdown heading levels, compare indentation in columns.
         indent = line[:len(line) - len(line.lstrip(" \t"))]
         depth = 7 + len(indent.expandtabs(4))
         content, numbered = _GROUP_LIST_NUMBER.subn("", title)
         bold_heading = _BOLD_HEADING.fullmatch(content) or _GROUP_UNDERSCORE_BOLD.fullmatch(content.strip())
-        if not (bold_heading or title.endswith((":", "："))):
+        if not (bold_heading or colon_heading):
             heading = content.strip().casefold()
             summaries = {"总览", "概览", "汇总", "总计"}
             # Standalone italics in prose are not headings. Lists may style a bare label.
@@ -807,7 +808,7 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
     title = _group_label_text(title, labels)
     if title in labels or _parenthesized_detail_group(title, labels):
         return depth
-    if (depth <= 6 or bold_heading) and _is_counted_group_title(title, labels, dimensions):
+    if (depth <= 6 or bold_heading or colon_heading) and _is_counted_group_title(title, labels, dimensions):
         return depth
     if depth <= 6 and title.endswith("（明细）"):
         unnumbered, numbered = _GROUP_LIST_NUMBER.subn("", title)

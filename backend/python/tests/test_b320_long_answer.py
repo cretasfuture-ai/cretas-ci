@@ -321,6 +321,15 @@ def test_subset_count_cannot_replace_grouped_source_total(body):
     ("**上海**\n**共有2趟**\n## 总览\n共有5趟。",
      "**上海**\n**共有2趟**\n## 总览\n共有8趟。"),
     ("- 上海（共2趟）\n总计：2趟", None),
+    ("上海（共2趟）：\n总计：2趟", None),
+    ("城市：上海（共2趟）:\n  明细：\n总计：2趟\n总览：\n总计：5趟",
+     "城市：上海（共2趟）:\n  明细：\n总计：2趟\n总览：\n总计：8趟"),
+    ("按城市统计\n  上海（共2趟）：\n  总计：2趟\n总览：\n总计：5趟",
+     "按城市统计\n  上海（共2趟）：\n  总计：2趟\n总览：\n总计：8趟"),
+    ("南京（共2趟）：\n总计：5趟", "南京（共2趟）：\n总计：8趟"),
+    ("上海市（共2趟）:\n总计：5趟", "上海市（共2趟）:\n总计：8趟"),
+    ("核对对象：上海（共2趟）：\n总计：5趟", "核对对象：上海（共2趟）：\n总计：8趟"),
+    ("上海（共2趟）\n总计：5趟", "上海（共2趟）\n总计：8趟"),
     ("1. 上海（共 2 趟）\n总计：2趟", None),
     ("- 城市：上海（共 2趟）\n总计：2趟", None),
     ("1. 城市: 上海（共2 趟）\n   - 总览\n总计：2趟\n2. 总览\n总计：5趟",
@@ -420,7 +429,9 @@ def test_bold_counted_group_depth():
     assert _count_group_level("**上海（共2趟）**", labels, None) == 7
     assert _count_group_level("  __上海（共2条记录）__", labels, None) == 9
     assert _count_group_level("  **上海（共2趟）**", labels, 2) == 2
-    assert _count_group_level("上海（共2趟）：", labels, None) is None
+    assert _count_group_level("上海（共2趟）：", labels, None) == 7
+    assert _count_group_level("  上海（共2趟）:", labels, None) == 9
+    assert _count_group_level("上海（共2趟）", labels, None) is None
 
 
 def test_bold_count_preserves_scope_unless_it_is_a_known_heading():

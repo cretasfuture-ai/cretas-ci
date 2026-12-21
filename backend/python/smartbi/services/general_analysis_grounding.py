@@ -789,10 +789,11 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
         unnumbered, numbered = _GROUP_LIST_NUMBER.subn("", title)
         if numbered and _parenthesized_detail_group(unnumbered.strip(" *\t"), labels):
             return depth
-        parts = re.split(r"[:：]", title, maxsplit=1)
-        if (dimensions and len(parts) == 2 and parts[0].strip(" *\t") in dimensions
-                and _parenthesized_detail_group(parts[1].strip(" *\t"), labels)):
-            return depth
+        for candidate in ((title, unnumbered) if numbered else (title,)):
+            parts = re.split(r"[:：]", candidate, maxsplit=1)
+            if (dimensions and len(parts) == 2 and parts[0].strip(" *\t") in dimensions
+                    and _parenthesized_detail_group(parts[1].strip(" *\t"), labels)):
+                return depth
     # A label can sit between a dimension and a detail heading (城市：上海：明细).
     for part in re.split(r"[:：]", title):
         label = part.strip(" *\t")

@@ -225,6 +225,8 @@ class AnswerSources(unittest.TestCase):
             ("dashboard", dashboard, dashboard + "\n数据来源于销售订单"),
             ("stock", STOCK, STOCK + "\n数据来源于销售订单"),
             ("stock", STOCK, STOCK + "\n数据来源为销售订单"),
+            ("stock", STOCK, STOCK + "\n数据来源是销售订单"),
+            ("dashboard", dashboard, dashboard + "\n数据来源是销售订单"),
             ("stock", STOCK, "  数据来源 : 销售订单\n" + STOCK),
         ):
             with self.subTest(kind=kind):
@@ -237,6 +239,8 @@ class AnswerSources(unittest.TestCase):
             ("stock", stock, "，数据来源：销售订单"),
             ("stock", stock, "，数据来源于销售订单"),
             ("stock", stock, "，数据来源为销售订单"),
+            ("stock", stock, "，数据来源是销售订单"),
+            ("dashboard", DASH, "，数据来源是销售订单"),
             ("dashboard", DASH, "，来源为销售订单"),
             ("stock", "有2种物料需要补货\n" + STOCK.splitlines()[-1], "，来源于销售订单"),
             ("dashboard", DASH, "，数据来源于销售订单"),
@@ -253,7 +257,8 @@ class AnswerSources(unittest.TestCase):
         case = "business-sales"
         for snapshot in ("", DASH.splitlines()[0] + "\n"):
             for marker in ("，数据来源：销售订单", ", 来源 : 销售订单", "\t来源：销售订单",
-                           "，数据来源于销售订单", "，来源于销售订单", "，数据来源为销售订单"):
+                           "，数据来源于销售订单", "，来源于销售订单", "，数据来源为销售订单",
+                           "，数据来源是销售订单"):
                 for value, code, verdict in (
                     ("10kg", 1, "source_mismatch"),
                     ("缺失", 1, "source_mismatch"),
@@ -272,6 +277,7 @@ class AnswerSources(unittest.TestCase):
             ("生产批次：2，今日产量：10kg\n全部进行中批次：", " 来源：销售订单"),
             (DASH.splitlines()[0] + "\n今日产量：10kg\n今日新建生产批次：", "数据来源 : 销售订单"),
             (DASH.splitlines()[0] + "\n今日产量：10kg\n今日新建生产批次：", "来源于销售订单"),
+            (DASH.splitlines()[0] + "\n今日产量：10kg\n今日新建生产批次：", "数据来源是销售订单"),
         ):
             for value, verdict in (
                 ("48", "source_mismatch"),

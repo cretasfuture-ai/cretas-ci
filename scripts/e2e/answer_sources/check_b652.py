@@ -35,7 +35,7 @@ STOCK_RESULT = re.compile(
 )
 
 
-SOURCE_MARKER = r"(?:数据)?来源(?:[^\S\n]*[:：]|[于为])"
+SOURCE_MARKER = r"(?:数据)?来源(?:[^\S\n]*[:：]|[于为是])"
 # An appended source ends the value but still conflicts in the original body.
 COUNT_VALUE = (
     r"[ \t]*(?:缺失|\d+)"

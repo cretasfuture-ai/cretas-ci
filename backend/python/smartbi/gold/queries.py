@@ -243,12 +243,14 @@ async def daily_trend(
         )
     points = []
     for r in rows:
-        rev = Decimal(r["revenue"])
+        rev = Decimal(r["revenue"]) if r["revenue"] is not None else None
         bc = int(r["bill_count"])
-        avg = float((rev / bc).quantize(Decimal("0.01"))) if bc > 0 else None
+        avg = None
+        if rev is not None and bc > 0:
+            avg = float((rev / bc).quantize(Decimal("0.01")))
         points.append({
             "date": r["date"].isoformat(),
-            "revenue": float(rev),
+            "revenue": float(rev) if rev is not None else None,
             "bill_count": bc,
             "avg_bill_value": avg,
         })

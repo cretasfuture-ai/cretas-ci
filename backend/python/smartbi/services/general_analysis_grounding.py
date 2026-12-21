@@ -789,6 +789,9 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
     title = _group_label_text(title, labels)
     if title in labels or _parenthesized_detail_group(title, labels):
         return depth
+    if depth <= 6 and (counted := re.fullmatch(rf"(.+)（共\d+(?:{_ROW_UNIT})）", title)):
+        if _group_label_text(counted[1].rstrip(), labels) in labels:
+            return depth
     if depth <= 6 and title.endswith("（明细）"):
         unnumbered, numbered = _GROUP_LIST_NUMBER.subn("", title)
         if numbered and _parenthesized_detail_group(unnumbered.strip(" *\t"), labels):

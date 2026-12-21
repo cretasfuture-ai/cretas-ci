@@ -1,11 +1,12 @@
 """Exercise the async upload route with a redirected system temp directory."""
 import importlib.util
 import tempfile
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-from fastapi import FastAPI
+from fastapi import BackgroundTasks, FastAPI, Request, UploadFile
 from httpx import ASGITransport, AsyncClient
 
 from smartbi.api import excel_async
@@ -66,3 +67,50 @@ async def test_single_row_upload_temp_lifecycle(tmp_path, monkeypatch):
         db.rollback.assert_called_once()
         assert len(workers) == 2
         assert not list(directory.iterdir())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("phase", ["request", "worker"])
+@pytest.mark.parametrize("failure", ["open", "rollback", "close"])
+async def test_session_failure_removes_only_current_upload(tmp_path, monkeypatch, phase, failure):
+    monkeypatch.setattr(excel_async, "ASYNC_TMP_DIR", str(tmp_path))
+    other = tmp_path / "other.csv"
+    other.write_bytes(b"keep")
+    db = Mock()
+    db.refresh.side_effect = lambda row: setattr(row, "id", 1)
+    db.query.return_value.filter_by.return_value.first.return_value = None
+
+    def open_session():
+        current, = (p for p in tmp_path.iterdir() if p != other)
+        assert current.read_bytes() == b"qty\n1\n"
+        if failure == "open":
+            raise RuntimeError("open")
+        return db
+
+    monkeypatch.setattr(excel_async, "SessionLocal", open_session)
+    if failure == "rollback":
+        operation = db.commit if phase == "request" else db.query
+        operation.side_effect = RuntimeError("database failure")
+        db.rollback.side_effect = RuntimeError("rollback")
+    elif failure == "close":
+        db.close.side_effect = RuntimeError("close")
+
+    tasks = BackgroundTasks()
+    with pytest.raises(RuntimeError, match=f"^{failure}$"):
+        if phase == "request":
+            request = Request({"type": "http", "headers": [], "query_string": b""})
+            request.state.factory_id = "TEST"
+            await excel_async.auto_parse_async(
+                tasks, request, UploadFile(BytesIO(b"qty\n1\n"), filename="one.csv"),
+                factory_id=None, factoryId=None,
+            )
+        else:
+            path = tmp_path / "one.csv"
+            path.write_bytes(b"qty\n1\n")
+            await excel_async._async_worker_impl(1, str(path), "TEST", None, 10, None, None)
+
+    assert not tasks.tasks
+    assert list(tmp_path.iterdir()) == [other]
+    assert other.read_bytes() == b"keep"
+    if failure != "open":
+        db.close.assert_called_once()

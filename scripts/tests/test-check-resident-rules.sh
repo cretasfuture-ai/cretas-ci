@@ -65,6 +65,30 @@ sed 's/DEV_PAUSE/removed/' "$guide.orig" > "$guide"
 "$PY" "$CHK" --root "$T/ok" >/dev/null 2>&1; expect "missing pause procedure fails" 1 $?
 mv "$guide.orig" "$guide"
 "$PY" "$CHK" --root "$T/ok" >/dev/null 2>&1; expect "restored route passes" 0 $?
+# 本机凭证只按路径和 Git 状态判断。无效 UTF-8 确认检查器没有读取正文。
+shared="$ROOT_DIR/scripts/ci/check_shared_agent_rules.py"
+fixture="$T/shared"
+mkdir -p "$fixture/scripts/ci" "$fixture/.claude/rules" "$fixture/.codex/rules"
+cp "$shared" "$fixture/scripts/ci/"
+git -C "$fixture" init -q
+printf 'shared\n' > "$fixture/.claude/rules/ci-runner-routing.md"
+cp "$fixture/.claude/rules/ci-runner-routing.md" "$fixture/.codex/rules/"
+printf 'POINTER: .claude/rules/ci-runner-routing.md\n' > "$fixture/.codex/rules/example.md"
+printf '.codex/rules/*-credentials.md\n' > "$fixture/.gitignore"
+for kind in db test aliyun; do
+  printf '\377' > "$fixture/.codex/rules/$kind-credentials.md"
+done
+probe="$fixture/scripts/ci/check_shared_agent_rules.py"
+"$PY" "$probe" >/dev/null 2>&1; expect "ignored local credentials remain unread" 0 $?
+printf 'bad pointer\n' > "$fixture/.codex/rules/other-credentials.md"
+"$PY" "$probe" >/dev/null 2>&1; expect "other ignored rules still checked" 1 $?
+rm "$fixture/.codex/rules/other-credentials.md"
+mv "$fixture/.gitignore" "$fixture/ignore.bak"
+"$PY" "$probe" >/dev/null 2>&1; expect "unignored credential fails" 1 $?
+git -C "$fixture" add .codex/rules/db-credentials.md
+mv "$fixture/ignore.bak" "$fixture/.gitignore"
+"$PY" "$probe" >/dev/null 2>&1; expect "tracked credential fails even with ignore pattern" 1 $?
+"$PY" "$probe" --fix >/dev/null 2>&1; expect "fix cannot conceal tracked credential" 1 $?
 # 9 真实仓库当前状态通过
 "$PY" "$CHK" --root "$ROOT_DIR" >/dev/null 2>&1; expect "real repo passes" 0 $?
 [ "$fails" = 0 ] && echo "PASS: check_resident_rules" || { echo "FAIL: $fails"; exit 1; }

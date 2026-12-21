@@ -270,6 +270,24 @@ def test_sales_count_prefix_is_not_revenue(header):
         assert result["costStructure"]["totalRevenue"] == 900
 
 
+@pytest.mark.parametrize("header", ["Daily # Sales", "Weekly # Net Sales"])
+@pytest.mark.parametrize("with_amount", [False, True])
+def test_period_sales_count_is_not_revenue(header, with_amount):
+    import pandas as pd
+
+    row = {header: 10, "原料成本": 5}
+    simulator = WhatIfSimulator()
+    if not with_amount:
+        with pytest.raises(MissingRevenueError, match="未找到收入列"):
+            simulator.simulate(pd.DataFrame([row]), [ScenarioInput()])
+        return
+
+    row["Amount"] = 1000
+    result = simulator.simulate(pd.DataFrame([row]), [ScenarioInput()])
+    assert result["costStructure"]["revenueColumn"] == "Amount"
+    assert result["costStructure"]["totalRevenue"] == 1000
+
+
 @pytest.mark.parametrize("header", ["Refund Sales", "Refunded Sales", "Returned Sales"])
 def test_refund_or_return_sales_are_not_revenue(header):
     import pandas as pd

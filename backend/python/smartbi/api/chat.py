@@ -1697,6 +1697,27 @@ def _rollup_retry_fields(outcome, question, frame, fields, locale):
     return [dict(role, unit=unit), *others]
 
 
+def _exact_rollup_sum(plan, column):
+    metrics = plan.get("metrics") if isinstance(plan, dict) else None
+    return (isinstance(metrics, list) and len(metrics) == 1 and isinstance(metrics[0], dict)
+            and metrics[0].get("func") == "sum" and metrics[0].get("col") == column
+            and not plan.get("filters") and not plan.get("group_by"))
+
+
+def _rollup_planner(planner, retry_fields):
+    if not retry_fields:
+        return planner
+
+    from smartbi.services.row_level_qa import parse_plan
+
+    async def checked(prompt, system):
+        # Check the original column before row-level fuzzy resolution can replace it.
+        raw = await planner(prompt, system)
+        return raw if _exact_rollup_sum(parse_plan(raw), retry_fields[0]["original_name"]) else ""
+
+    return checked
+
+
 def _accept_rollup_plan(planned, retry_fields, question):
     if planned.kind != "computed":
         return False
@@ -1718,11 +1739,7 @@ def _accept_rollup_plan(planned, retry_fields, question):
     )
     if remaining.strip(" \t\r\n，,。？?！!"):
         return False
-    plan = planned.plan or {}
-    metrics = plan.get("metrics") or []
-    return (len(metrics) == 1 and metrics[0].get("func") == "sum"
-            and metrics[0].get("col") == column
-            and not plan.get("filters") and not plan.get("group_by"))
+    return _exact_rollup_sum(planned.plan, column)
 
 
 async def _bound_upload_json(request, factory_id, upload_id, locale, *, restricted=False, query=None,
@@ -1776,7 +1793,8 @@ async def _bound_upload_json(request, factory_id, upload_id, locale, *, restrict
                     required_calendar = (outcome.refusal or {}).get("required_calendar") if outcome else None
                     if outcome is None or required_calendar is not None or retry_fields:
                         planned = await asyncio.wait_for(answer_row_level(
-                            query, calc_frame, all_field_names(field_meta, calc_frame), plan,
+                            query, calc_frame, all_field_names(field_meta, calc_frame),
+                            _rollup_planner(plan, retry_fields),
                             field_meta=retry_fields,
                             daily_locale=locale if daily_request(query) else None,
                             bind_answer=not restricted,
@@ -4153,10 +4171,11 @@ async def general_analysis_stream(request: GeneralAnalysisRequest, http_request:
                         execution_before = stages["execution"]
                         with measure("planning"):
                             planned = await _rl_answer(
-                                daily_question or request.effective_query, _rl_df, _rl_names(_rl_fm, _rl_df), _rl_llm,
+                                daily_question or request.effective_query, _rl_df, _rl_names(_rl_fm, _rl_df),
+                                _rollup_planner(_rl_llm, retry_fields),
                                 field_meta=retry_fields or _rl_fm,
                                 upload_key=(trusted_factory_id, _question_chart_upload_id)
-                                if use_legacy_cache and _question_chart_upload_id is not None else None,
+                                if use_legacy_cache and not retry_fields and _question_chart_upload_id is not None else None,
                                 daily_locale=locale if daily_question is not None else None,
                                 execution_timer=lambda: measure("execution"),
                                 bind_answer=upload_grounding,

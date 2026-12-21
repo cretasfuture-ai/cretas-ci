@@ -245,3 +245,35 @@ async def test_quantity_requires_matching_plan(monkeypatch, stream, plan):
     answer, calls, wire = await _route(monkeypatch, question, ROWS, plan, granted=True, stream=stream)
     assert len(calls) == 1 and question in calls[0]
     assert "无法按" in answer and "1,420" not in wire and "40.00" not in answer
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("plan", [
+    sum_plan("计划产量(袋)"), sum_plan("昨日产量(袋)"), sum_plan("总产量(袋)"), sum_plan("产量"),
+    {**sum_plan("产量(袋)"), "filters": [{"col": "产品", "op": "eq", "value": "甲"}]},
+    {**sum_plan("产量(袋)"), "group_by": ["产品"]},
+    {**sum_plan("产量(袋)"), "metrics": sum_plan("产量(袋)")["metrics"] * 2},
+])
+async def test_retry_requires_exact_raw_sum(monkeypatch, stream, plan):
+    rows = [{"产量(袋)": n} for n in (1000, 420)]
+    question = "按全表汇总产量(袋)，总共有多少袋？"
+    answer, calls, wire = await _route(monkeypatch, question, rows, plan, granted=True, stream=stream)
+    assert len(calls) == 1 and question in calls[0]
+    assert "无法按" in answer
+    assert "1,420" not in wire and "1420" not in wire
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("unit", ["袋", "箱"])
+async def test_retry_exact_column_unit(monkeypatch, stream, unit):
+    rows = [{"产量(袋)": n} for n in (1000, 420)]
+    question = f"按全表汇总产量(袋)，总共有多少{unit}？"
+    answer, calls, wire = await _route(monkeypatch, question, rows, sum_plan("产量(袋)"),
+                                       granted=True, stream=stream)
+    if unit == "袋":
+        assert len(calls) == 1 and question in calls[0]
+        assert "1,420.00 袋" in answer
+    else:
+        assert calls == []  # Unit conflicts are rejected before planning.
+        assert "无法按" in answer
+        assert "1,420" not in wire and "1420" not in wire

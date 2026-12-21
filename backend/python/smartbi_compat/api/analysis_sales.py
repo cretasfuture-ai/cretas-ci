@@ -1774,6 +1774,11 @@ def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str])
                 data = json.loads(row.row_data, parse_float=Decimal)
                 if not isinstance(data, dict):
                     continue
+                # The sync extractor skips leading sequence totals. Check the
+                # named column before projection, independent of JSONB order.
+                sequence = data.get("序号")
+                if isinstance(sequence, str) and sequence.strip() in ("合计", "总计"):
+                    continue
                 if row.upload_id not in columns:
                     columns[row.upload_id] = json.loads(row.headers) if row.headers else []
                 cells, ambiguous = _sales_cells(data, columns[row.upload_id])

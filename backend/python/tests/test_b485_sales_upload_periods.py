@@ -363,8 +363,10 @@ async def test_generic_amount_requires_sales_sheet(app, monkeypatch):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("marker,sync", [("合计", False), (" 总计 ", True), ("合计", True)])
-async def test_dated_sales_total_is_not_a_transaction(app, monkeypatch, marker, sync):
+@pytest.mark.parametrize("sequence", [False, True], ids=["customer", "sequence"])
+@pytest.mark.parametrize("marker", ["合计", " 总计 "])
+@pytest.mark.parametrize("sync", [False, True])
+async def test_dated_sales_total_is_not_a_transaction(app, monkeypatch, marker, sync, sequence):
     from openpyxl import Workbook
     from smartbi.api.data_sync import _extract_sales
 
@@ -372,9 +374,20 @@ async def test_dated_sales_total_is_not_a_transaction(app, monkeypatch, marker, 
     headers = ["订单日期", "客户全称", "产品名", "销售数量", "销售代表", "销售金额"]
     records = [[day, customer, "P", 1, "王", amount]
                for customer, amount in [("联合计算公司", 13), ("B", 7), (marker, 20)]]
+    if sequence:
+        headers.insert(0, "序号")
+        records = [[1] + records[0], [2] + records[1], [marker, day, "", "", None, "", 20]]
+    # Dynamic JSON may have no header metadata and a different key order.
+    payloads = [dict(zip(headers, row)) for row in records]
+    if sequence and not sync:
+        payloads[0]["备注"] = "合计"
+        payloads[1]["序号"] = "总计-002"
+    if sequence and sync:
+        for payload in payloads:
+            payload["序号"] = payload.pop("序号")
     with connection.get_db_context() as db, db.begin():
         db.exec_driver_sql("INSERT INTO smart_bi_dynamic_data VALUES ('F001',12,?,'销售明细')",
-                           [(json.dumps(dict(zip(headers, row))),) for row in records])
+                           [(json.dumps(payload),) for payload in payloads])
     if sync:
         wb = Workbook()
         wb.active.title = "销售明细"
@@ -382,7 +395,11 @@ async def test_dated_sales_total_is_not_a_transaction(app, monkeypatch, marker, 
         for row in records:
             wb.active.append(row)
         copies, error = _extract_sales(wb, "F001")
-        assert error is None and len(copies) == 3
+        assert error is None
+        if sequence:
+            assert len(copies) == 2
+        else:
+            assert len(copies) == 3
         with connection.get_cretas_db_context() as db, db.begin():
             db.exec_driver_sql("""INSERT INTO smart_bi_sales_data
                 (factory_id, order_date, product_name, product_category, customer_name,

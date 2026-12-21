@@ -38,6 +38,7 @@ _QUANTITY_UNIT = re.compile(
 
 # Bare Sales (including Net Sales) is a revenue label. An explicit suffix
 # needs monetary meaning because uploaders can supply arbitrary count units.
+_SALES_COUNT_PREFIX = re.compile(r"(?<![a-z])number[\s_-]+of(?![a-z])")
 _SALES_SUFFIX = re.compile(r"(?<![a-z])sales(?![a-z])(.*)$")
 _SALES_MONEY = re.compile(
     r"(?:amount|value|revenue|total|金额|合计)?[\s_:/-]*"
@@ -190,6 +191,8 @@ class WhatIfSimulator:
             if _QUANTITY_UNIT.search(label):
                 continue
             sales = _SALES_SUFFIX.search(label)
+            if sales and _SALES_COUNT_PREFIX.search(label, 0, sales.start()):
+                continue
             if sales and not _SALES_MONEY.fullmatch(sales.group(1).strip(" _:-")):
                 continue
             revenue_candidates[col] = label

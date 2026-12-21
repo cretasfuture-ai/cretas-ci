@@ -251,6 +251,21 @@ def test_qualified_sales_cannot_displace_usd_amount(header, amount_first):
     assert result["costStructure"]["totalRevenue"] == 900
 
 
+@pytest.mark.parametrize("header", ["Number of Sales", "numberOfSales", "NUMBER_OF_SALES", "Number of Net Sales"])
+def test_sales_count_prefix_is_not_revenue(header):
+    import pandas as pd
+
+    simulator = WhatIfSimulator()
+    row = {header: 120, "Cost": 75}
+    with pytest.raises(MissingRevenueError, match="未找到收入列"):
+        simulator.simulate(pd.DataFrame([row]), [ScenarioInput()])
+
+    for data in ({**row, "Amount": 900}, {"Amount": 900, **row}, {"Amount": 900, "Cost": 75}):
+        result = simulator.simulate(pd.DataFrame([data]), [ScenarioInput()])
+        assert result["costStructure"]["revenueColumn"] == "Amount"
+        assert result["costStructure"]["totalRevenue"] == 900
+
+
 @pytest.mark.parametrize("header", ["Sales (cases)", "Sales (case)", "Refund Amount (USD)"])
 async def test_cases_and_refunds_are_not_revenue(client, header):
     response = await client.post(PATH, json=_body([{header: 120, "总成本": 75}]), headers=_headers())

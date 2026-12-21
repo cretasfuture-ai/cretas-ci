@@ -377,7 +377,8 @@ class QuarantineMoveRecallLinkPostgresContractTest {
         // 真实报损审批扣空
         scrapAll(channelBatch, "6");
         scrapAll(plain, "6");
-        assertThat(column(channelBatch, "status")).as("报损扣空").isEqualTo("DEPLETED");
+        assertThat(produced(channelBatch)).isEqualByComparingTo("0");
+        assertThat(column(channelBatch, "status")).as("隔离批报损扣空仍不合格").isEqualTo("DEFECTIVE");
         assertThat(column(plain, "status")).as("报损扣空").isEqualTo("DEPLETED");
 
         // 真实盘点生效: 各盘盈 3

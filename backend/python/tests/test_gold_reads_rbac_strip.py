@@ -25,10 +25,16 @@ Strategy
 """
 from __future__ import annotations
 
+import asyncio
+from contextlib import asynccontextmanager
+from datetime import date
+from decimal import Decimal
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from typing import Any
 
 import pytest
+from starlette.requests import Request
 
 from smartbi.api.gold_reads import (
     _apply_rbac_strip,
@@ -140,6 +146,40 @@ def test_finance_summary_shape_warehouse_nulls_all_money():
     assert body["factory_id"] == "F001"
     assert body["bill_count"] == 1234
     assert body["store_count"] == 12
+
+
+@pytest.mark.parametrize("role", ["finance_manager", "viewer"])
+def test_daily_trend_nullable_revenue(monkeypatch, role):
+    from smartbi.api import gold_reads
+    from smartbi.gold import queries
+
+    rows = [
+        {"date": date(2026, 4, 1), "revenue": None, "bill_count": 1},
+        {"date": date(2026, 4, 2), "revenue": Decimal("0.00"), "bill_count": 2},
+        {"date": date(2026, 4, 3), "revenue": Decimal("23.00"), "bill_count": 3},
+        {"date": date(2026, 4, 4), "revenue": Decimal("5.00"), "bill_count": 0},
+        {"date": date(2026, 4, 5), "revenue": None, "bill_count": None},
+        {"date": date(2026, 4, 6), "revenue": Decimal("9.00"), "bill_count": None},
+    ]
+
+    @asynccontextmanager
+    async def tenant_conn(pool, factory_id):
+        assert factory_id == "F001"
+        yield SimpleNamespace(fetch=AsyncMock(return_value=rows))
+
+    monkeypatch.setattr(queries, "tenant_conn", tenant_conn)
+    monkeypatch.setattr(gold_reads, "get_pg_pool", AsyncMock(return_value=object()))
+    monkeypatch.setattr(gold_reads, "get_factory_id", lambda: "F001")
+    request = Request({"type": "http", "headers": [], "state": {"role": role}})
+    result = asyncio.run(gold_reads.get_daily_trend(request, None, None, None))
+    points = result["points"]
+    assert [p["date"] for p in points] == [r["date"].isoformat() for r in rows]
+    assert [p["bill_count"] for p in points] == [1, 2, 3, 0, None, None]
+    if role == "finance_manager":
+        assert [p["revenue"] for p in points] == [None, 0.0, 23.0, 5.0, None, 9.0]
+        assert [p["avg_bill_value"] for p in points] == [None, 0.0, 7.67, None, None, None]
+    else:
+        assert all(p["revenue"] is None and p["avg_bill_value"] is None for p in points)
 
 
 def test_daily_trend_shape_warehouse_nulls_per_point_revenue():

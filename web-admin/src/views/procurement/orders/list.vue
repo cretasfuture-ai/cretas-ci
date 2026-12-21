@@ -652,6 +652,9 @@ function applyRelationPrice(
 
 function priceSourceLabel(source: string | null | undefined): string {
   const labels: Record<string, string> = {
+    '手填': t('procurement.orders_list.savedSource.manualEntry'),
+    '价目表': t('procurement.orders_list.savedSource.priceList'),
+    '手改': t('procurement.orders_list.savedSource.manualChange'),
     SUPPLIER_SPEC: t('procurement.orders_list.text_c8245eaa3c40'),
     SUPPLIER_RELATION: t('procurement.orders_list.text_916d2ad28002'),
     // 换算过的必须说出来 —— 采购员看到的数字不是他在供应商页面填的那个, 得知道它从哪来。

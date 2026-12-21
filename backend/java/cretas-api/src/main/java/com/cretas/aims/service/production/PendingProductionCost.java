@@ -37,7 +37,9 @@ public class PendingProductionCost {
                   AND s.deleted_at IS NULL AND p.deleted_at IS NULL
                   AND jsonb_extract_path_text(s.summary, CAST(:summaryKey AS text)) = 'true'
             )
-            SELECT DISTINCT i.id AS shipment_line_id, COALESCE(shipped.meta->>'costAdjustedMonth',shipped.meta->>'costOrderAdjustedMonth') adjusted_month, COALESCE(explicit_item.id, legacy_item.id) AS sales_order_item_id
+            SELECT DISTINCT i.id AS shipment_line_id, COALESCE(shipped.meta->>'costAdjustedMonth',shipped.meta->>'costOrderAdjustedMonth') adjusted_month, COALESCE(explicit_item.id, legacy_item.id) AS sales_order_item_id,
+                CASE WHEN i.sales_order_item_id IS NULL AND legacy_item.id IS NULL THEN so.id END AS fallback_order_id,
+                i.product_type_id AS fallback_sku
             FROM sales_delivery_records r
             JOIN sales_delivery_items i ON i.delivery_record_id = r.id AND i.deleted_at IS NULL
             LEFT JOIN sales_orders so ON so.id = r.sales_order_id AND so.factory_id = r.factory_id AND so.deleted_at IS NULL
@@ -107,7 +109,13 @@ public class PendingProductionCost {
         return com.cretas.aims.service.finance.FinanceReportText.say("production.costPending", count);
     }
 
-    public record PendingShipmentLine(long shipmentLineId, Long salesOrderItemId, String adjustedMonth) {
+    public record PendingShipmentLine(long shipmentLineId, Long salesOrderItemId, String adjustedMonth,
+                                      List<Long> affectedItemIds) {
+        public PendingShipmentLine(long shipmentLineId, Long salesOrderItemId, String adjustedMonth) {
+            this(shipmentLineId, salesOrderItemId, adjustedMonth,
+                    salesOrderItemId == null ? List.of() : List.of(salesOrderItemId));
+        }
+
         public PendingShipmentLine(long shipmentLineId, Long salesOrderItemId) {
             this(shipmentLineId,salesOrderItemId,null);
         }
@@ -127,10 +135,28 @@ public class PendingProductionCost {
         // Order reports must additionally suppress a stale sales_order_items price.
         String sql = PENDING_SHIPMENT_LINES.formatted(dateColumn)
                 + ("r.delivery_date".equals(dateColumn) ? " AND ((f.production_plan_id IS NOT NULL AND f.unit_cost IS NULL) OR shipped.meta->>'costAdjustedMonth' IS NOT NULL)" : "");
+        // A missing legacy link can invalidate several prices without identifying the owner.
+        boolean byOrder = "so.order_date".equals(dateColumn);
+        if (byOrder) {
+            sql = """
+                    SELECT p.*, ARRAY(
+                        SELECT CAST(oi.id AS bigint) FROM sales_order_items oi
+                        WHERE oi.sales_order_id = p.fallback_order_id AND oi.product_type_id = p.fallback_sku
+                          AND oi.deleted_at IS NULL ORDER BY oi.id
+                    ) AS candidates
+                    FROM (
+                    """ + sql + ") p";
+        }
         return new NamedParameterJdbcTemplate(jdbc).query(sql,
                 Map.of("factoryId", factoryId, "summaryKey", SUMMARY_KEY, "anchorsKey", ANCHORS_KEY,
                         "startDate", start, "endDate", end),
-                (rs, row) -> new PendingShipmentLine(rs.getLong("shipment_line_id"),
-                        rs.getObject("sales_order_item_id", Long.class),rs.getString("adjusted_month")));
+                (rs, row) -> {
+                    long shipment = rs.getLong("shipment_line_id");
+                    Long item = rs.getObject("sales_order_item_id", Long.class);
+                    String month = rs.getString("adjusted_month");
+                    if (!byOrder || item != null) return new PendingShipmentLine(shipment, item, month);
+                    return new PendingShipmentLine(shipment, null, month,
+                            List.of((Long[]) rs.getArray("candidates").getArray()));
+                });
     }
 }

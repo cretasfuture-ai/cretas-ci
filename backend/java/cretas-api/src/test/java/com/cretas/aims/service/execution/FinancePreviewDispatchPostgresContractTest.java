@@ -362,6 +362,10 @@ class FinancePreviewDispatchPostgresContractTest {
         var handler = new HandlerMethod(mock(controller), endpoint);
         var request = new MockHttpServletRequest("POST", "/api/mobile/" + FACTORY + "/receivable/payment");
         request.setAttribute("userId", USER);
+        user.setRoleCode("finance_manager");
+        request.setAttribute(AuthenticatedActor.REQUEST_ATTRIBUTE, new AuthenticatedActor(
+                AuthenticatedActorType.FACTORY_USER, USER, FACTORY, user.getRoleCode()));
+        when(users.findByIdAndFactoryId(USER, FACTORY)).thenReturn(Optional.of(user));
         var params = Map.<String, Object>of("salesOrderId", orderId, "counterpartyId", "C1", "amount", 20);
         assertThat(page.preHandle(request, new MockHttpServletResponse(), handler)).isTrue();
         assertThat(call(tool, true, "finance_manager", params).getStatus())

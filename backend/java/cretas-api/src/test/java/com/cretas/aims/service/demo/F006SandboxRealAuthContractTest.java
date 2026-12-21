@@ -103,6 +103,7 @@ class F006SandboxRealAuthContractTest {
         users = mock(UserRepository.class);
         mobile = mock(MobileService.class);
         when(users.findById(1309L)).thenReturn(Optional.of(actor));
+        when(users.findByIdAndFactoryId(1309L, actor.getFactoryId())).thenReturn(Optional.of(actor));
         when(mobile.getUserFromToken(any())).thenAnswer(invocation -> {
             UserDTO dto = new UserDTO();
             dto.setId(1309L);
@@ -220,6 +221,7 @@ class F006SandboxRealAuthContractTest {
         staff.setRoleCode("procurement_manager");
         staff.setIsActive(true);
         when(users.findById(2001L)).thenReturn(Optional.of(staff));
+        when(users.findByIdAndFactoryId(2001L, staff.getFactoryId())).thenReturn(Optional.of(staff));
         String staffToken = jwt.generateToken(2001L, "F006", "f006_staff", "procurement_manager");
         UserDTO staffDto = new UserDTO();
         staffDto.setId(2001L);
@@ -363,6 +365,7 @@ class F006SandboxRealAuthContractTest {
         user.setRoleCode(role);
         user.setIsActive(true);
         when(users.findById(id)).thenReturn(Optional.of(user));
+        when(users.findByIdAndFactoryId(id, user.getFactoryId())).thenReturn(Optional.of(user));
         return jwt.generateToken(id, factory, username, role);
     }
 

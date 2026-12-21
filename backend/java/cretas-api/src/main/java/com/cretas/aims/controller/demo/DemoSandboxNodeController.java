@@ -1,5 +1,6 @@
 package com.cretas.aims.controller.demo;
 
+import com.cretas.aims.security.ActorIdentityGuard;
 import com.cretas.aims.dto.common.ApiResponse;
 import com.cretas.aims.dto.user.UserDTO;
 import com.cretas.aims.entity.User;
@@ -49,16 +50,15 @@ public class DemoSandboxNodeController {
 
     private void currentActor(String factoryId, String authorization, DemoSandboxNodeGuard guard) {
         if (!guard.ownsFactory(factoryId)) throw DemoSandboxGatewayService.factoryRequired();
-        AuthenticatedActor.fromCurrentRequest().ifPresent(actor -> {
-            if (actor.isPlatformAdmin() || !guard.ownsFactory(actor.factoryId())) {
-                throw DemoSandboxGatewayService.factoryRequired();
-            }
-        });
+        var subject = AuthenticatedActor.fromCurrentRequest().orElse(null);
+        if (subject == null || subject.isPlatformAdmin() || !guard.ownsFactory(subject.factoryId())) {
+            throw DemoSandboxGatewayService.factoryRequired();
+        }
         try {
             String token = TokenUtils.extractToken(authorization);
             UserDTO tokenUser = mobileService.getUserFromToken(token);
             User actor = tokenUser == null || tokenUser.getId() == null
-                    ? null : userRepository.findById(tokenUser.getId()).orElse(null);
+                    ? null : ActorIdentityGuard.resolveFactoryUser(userRepository, tokenUser.getId(), subject).orElse(null);
             if (actor == null) {
                 throw new BusinessException(401, "未授权 — JWT 解析失败");
             }

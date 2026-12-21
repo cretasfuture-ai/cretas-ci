@@ -1,5 +1,6 @@
 package com.cretas.aims.controller.oa;
 
+import com.cretas.aims.security.ActorIdentityGuard;
 import com.cretas.aims.dto.common.ApiResponse;
 import com.cretas.aims.dto.oa.TodoItemDTO;
 import com.cretas.aims.entity.User;
@@ -86,31 +87,15 @@ public class MyTodoController {
             }
             return byPlatformRole.apply((String) request.getAttribute("role"));
         }
-        Long userId = actor != null ? actor.id() : toLong(request.getAttribute("userId"));
-        if (userId == null) {
-            return none;
-        }
-        // SEC-APPROVAL-NODE-1201 R3: 平台主体已在上面按平台角色分流; 这里按编号查后立即核对工厂, 别厂同号账号返回空待办
-        User user = userRepository.findById(userId).orElse(null);
+        if (actor == null || !Objects.equals(factoryId, actor.factoryId())) return none;
+        Long userId = actor.id();
+        User user = ActorIdentityGuard.resolveFactoryUser(userRepository, userId, actor).orElse(null);
         if (user == null || !Objects.equals(factoryId, user.getFactoryId())) {
             log.warn("[MyTodo] 用户读不到或不属于路径工厂, 返回空待办: userId={} factoryId={}", userId, factoryId);
             return none;
         }
         log.debug("[MyTodo] factoryId={} userId={} role={}", factoryId, userId, user.getRoleCode());
         return byFactoryUser.apply(user);
-    }
-
-    private static Long toLong(Object raw) {
-        if (raw instanceof Long l) return l;
-        if (raw instanceof Integer i) return i.longValue();
-        if (raw instanceof String s) {
-            try {
-                return Long.parseLong(s.trim());
-            } catch (NumberFormatException e) {
-                return null;
-            }
-        }
-        return null;
     }
 
     // ─── 待办列表 ──────────────────────────────────────────────────────────────

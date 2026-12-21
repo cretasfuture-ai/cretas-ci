@@ -1,5 +1,6 @@
 package com.cretas.aims.controller.demo;
 
+import com.cretas.aims.security.ActorIdentityGuard;
 import com.cretas.aims.dto.common.ApiResponse;
 import com.cretas.aims.entity.User;
 import com.cretas.aims.exception.BusinessException;
@@ -7,7 +8,6 @@ import com.cretas.aims.repository.UserRepository;
 import com.cretas.aims.security.AuthenticatedActor;
 import com.cretas.aims.service.MobileService;
 import com.cretas.aims.service.demo.DemoSandboxGatewayService;
-import com.cretas.aims.utils.TokenUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -136,26 +136,18 @@ public class DemoSandboxController {
     private User authenticatedFactoryActor(String factoryId, String authorization) {
         try {
             AuthenticatedActor authenticated = AuthenticatedActor.fromCurrentRequest().orElse(null);
-            Long actorId;
-            String tokenFactoryId;
-            if (authenticated != null) {
-                if (authenticated.isPlatformAdmin()) throw DemoSandboxGatewayService.factoryRequired();
-                actorId = authenticated.id();
-                tokenFactoryId = authenticated.factoryId();
-            } else {
-                var tokenUser = mobileService.getUserFromToken(TokenUtils.extractToken(authorization));
-                actorId = tokenUser == null ? null : tokenUser.getId();
-                tokenFactoryId = tokenUser == null ? null : tokenUser.getFactoryId();
-            }
-            if (actorId == null) {
+            if (authenticated == null) {
                 throw new BusinessException(401, "未授权 — JWT 解析失败");
             }
-            User actor = userRepository.findById(actorId).orElse(null);
+            if (authenticated.isPlatformAdmin() || !factoryId.equals(authenticated.factoryId())) {
+                throw DemoSandboxGatewayService.factoryRequired();
+            }
+            User actor = ActorIdentityGuard.resolveFactoryUser(userRepository, authenticated.id(), authenticated)
+                    .orElse(null);
             if (actor == null) {
                 throw new BusinessException(401, "未授权 — 用户不存在");
             }
-            if (!factoryId.equals(actor.getFactoryId())
-                    || !factoryId.equals(tokenFactoryId)) {
+            if (!factoryId.equals(actor.getFactoryId())) {
                 throw DemoSandboxGatewayService.factoryRequired();
             }
             return actor;

@@ -206,6 +206,25 @@ def test_description_phrase_scope(section):
     generator._check_display_language(fields, "en-US", ["春风门店"])
 
 
+@pytest.mark.parametrize("section,field", [
+    ("opportunities", "potential_impact"),
+    ("sensitivity_analysis", "impact_description"),
+])
+def test_italian_impact_language(section, field):
+    insight = {"source": "llm", "text": "Il fatturato è aumentato."}
+    for label in ("Vendite record 10%", "+10%", "SKU-42", "春风门店"):
+        local = {**insight, section: [{field: label}]}
+        result = _generate_display_fields(local, locale="it-IT")
+        assert result["success"] is True
+        assert result["insights"] == [local]
+
+    mixed = {**insight, section: [{field: "Sales growth 10%"}]}
+    assert _generate_display_fields(mixed, locale="it-IT") == {
+        "success": False, "error": generator.MESSAGES["it-IT"]["unavailable"],
+        "insights": [], "cacheHit": False,
+    }
+
+
 def test_mitigation_language_preserves_neutral_labels():
     fields = {"risk_alerts": [{"mitigation": "Check inventory"}]}
     generator._check_display_language(fields, "en-US", [])

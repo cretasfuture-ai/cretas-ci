@@ -143,6 +143,8 @@ def whole_table_plan(column):
     QUESTION.replace("请", "请帮忙"),
     QUESTION.replace("总共", "加一下总共"),
     "麻烦按全表汇总一下产量(袋)，一共有多少袋？",
+    "按整张表来汇总产量(袋)",
+    "请按全表来统计产量(袋)",
 ])
 async def test_retry_scope_evidence(monkeypatch, stream, question):
     answer, calls, _ = await _route(monkeypatch, question, ROWS, whole_table_plan("产量(袋)"),
@@ -158,6 +160,11 @@ async def test_retry_scope_evidence(monkeypatch, stream, question):
     QUESTION.replace("多少袋", "多少箱"),
     QUESTION.replace("总共", "按产品总共"),
     QUESTION.replace("两条记录", "两条记录两条记录"),
+    "按整张表来汇总三条记录的产量(袋)",
+    "按整张表来汇总产量(袋)，总共多少箱？",
+    "按整张表来汇总产量(袋)，每个车间有多少袋？",
+    "按整张表来汇总产量(袋)，产品甲有多少袋？",
+    "按车间汇总产量(袋)",
 ])
 async def test_scope_claim_cannot_override_source(monkeypatch, stream, question):
     answer, _, wire = await _route(monkeypatch, question, ROWS, whole_table_plan("产量(袋)"),

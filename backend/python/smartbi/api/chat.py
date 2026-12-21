@@ -1647,7 +1647,6 @@ def _matches_record_count(count: str, size: int) -> bool:
     return count == expected
 
 
-_TABLE_SCOPE = re.compile(r"按\s*(?:整张表|全表)\s*(?:汇总|合计|总计|统计)")
 _TABLE_RECORDS = re.compile(r"([0-9零一二两三四五六七八九十百千]+)\s*条\s*记录")
 
 
@@ -1682,13 +1681,8 @@ def _rollup_retry_fields(outcome, question, frame, fields, locale):
     units = [col for col in frame if _UNIT_HEADER.fullmatch(col)]
     if units and (len(units) != 1 or not frame[units[0]].astype(str).str.strip().eq(unit).all()):
         return None
-    # A generic group refusal can also mean a missing dimension. Only the
-    # whole table can be bound to a sum with no grouping keys.
-    scope = before + after
-    scope, bound = _TABLE_SCOPE.subn("", scope)
-    if bound != 1:
-        return None
-    if any(not _matches_record_count(count, len(frame)) for count in _TABLE_RECORDS.findall(scope)):
+    # The planner determines scope. Only compare explicit counts with the source here.
+    if any(not _matches_record_count(count, len(frame)) for count in _TABLE_RECORDS.findall(question)):
         return None
     role = next((f for f in fields or [] if f.get("original_name") == column), {"original_name": column})
     if role.get("unit") and role["unit"] != unit:
@@ -1753,7 +1747,7 @@ def _accept_rollup_plan(planned, retry_fields, question):
     before, _, after = question.partition(column)
     if any(col and col != column and col in before + after for col in frame):
         return False
-    scope = _TABLE_SCOPE.sub(" ", before) + " " + after
+    scope = before + " " + after
     scope, counts = _TABLE_RECORDS.subn(" ", scope)
     if counts > 1:
         return False
@@ -1765,8 +1759,12 @@ def _accept_rollup_plan(planned, retry_fields, question):
 
     unit = re.escape(retry_fields[0]["unit"])
     scope = re.sub(rf"多少\s*{unit}", " ", scope, count=1)
+    # Account for the verified table and sum independently. Jieba tags
+    # aggregate operations as nouns, even when used as verbs.
+    scope = re.sub(r"(?:按\s*)?(?:整张表|全表)", " ", scope, count=1)
     return not any(token.flag.startswith(("n", "t", "s", "f", "p", "vn", "eng"))
-                   for token in posseg.cut(scope, HMM=False))
+                   for token in posseg.cut(scope, HMM=False)
+                   if token.word not in {"汇总", "合计", "总计", "统计"})
 
 
 async def _bound_upload_json(request, factory_id, upload_id, locale, *, restricted=False, query=None,

@@ -39,7 +39,7 @@ _NON_REVENUE_WORDS = (
     'cost', 'cogs', 'purchase', 'expense', 'wage', 'rent',
     'refund', 'refunds', 'return', 'returns', 'inventory', 'stock',
     'unit', 'units', 'quantity', 'qty', 'count', 'volume',
-    'pc', 'pcs', 'piece', 'pieces', 'box', 'boxes', '件数',
+    'pc', 'pcs', 'piece', 'pieces', 'box', 'boxes', 'case', 'cases', '件数',
     'kg', 'kgs', 'kilogram', 'kilograms', '公斤', '千克', 'ton', 'tons',
     'liter', 'liters', 'litre', 'litres',
 )
@@ -183,7 +183,7 @@ class WhatIfSimulator:
         if not revenue_col:
             # A total has no implied unit, and qualified amounts may be refunds.
             revenue_col = next((col for col, label in cols_lower.items()
-                                if label.strip() in ('金额', '金额（元）', '金额(元)', 'amount')), None)
+                                if label.strip() in ('金额', '金额（元）', '金额(元)', 'amount', 'amount (usd)')), None)
         if not revenue_col:
             raise MissingRevenueError(
                 "上传表中未找到收入列（如营业收入、销售额），无法进行价格模拟")

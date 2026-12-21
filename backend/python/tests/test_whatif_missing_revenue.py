@@ -179,6 +179,7 @@ async def test_real_amount_is_used_after_non_revenue_metrics(client, header):
     "Sales (orders)", "Sales (万双)", "Sales (双)", "Sales (bottles)", "Sales (bottle)", "Sales (bags)",
     "Sales (bag)", "Sales (pack)",
     "Sales (千双)", "Sales (订单数)", "Sales (瓶数)",
+    "Sales (cases)", "Sales (case)",
     "Sales (lb)", "Sales (ml)", "Sales (g)", "Sales (lbs)", "Sales (packs)", "Sales (pairs)", "Sales (oz)",
 ])
 def test_quantity_only_sales_raise_missing_revenue(header):
@@ -210,7 +211,23 @@ def test_quantity_sales_do_not_override_amount(header):
     assert result["costStructure"]["totalRevenue"] == 900
 
 
-@pytest.mark.parametrize("header", ["金额", "金额（元）", "金额(元)"])
+@pytest.mark.parametrize("header", ["Sales (cases)", "Sales (case)", "Refund Amount (USD)"])
+async def test_cases_and_refunds_are_not_revenue(client, header):
+    response = await client.post(PATH, json=_body([{header: 120, "总成本": 75}]), headers=_headers())
+    assert "未找到收入列" in _assert_no_made_up_figures(response)["error"]
+
+
+@pytest.mark.parametrize("header", ["Amount", "Amount (USD)"])
+async def test_cases_do_not_override_amount(client, header):
+    rows = [{"Sales (cases)": 120, header: 900, "总成本": 75}]
+    body = (await client.post(PATH, json=_body(rows), headers=_headers())).json()
+    assert body["success"] is True, body
+    assert body["costStructure"]["revenueColumn"] == header
+    assert body["costStructure"]["totalRevenue"] == 900
+    assert body["scenarios"][0]["currentRevenue"] == 900
+
+
+@pytest.mark.parametrize("header", ["金额", "金额（元）", "金额(元)", "Amount (USD)"])
 async def test_generic_amount_column_is_used_and_named(client, header):
     rows = [{"产品": "甲", header: 900, "成本": 300}]
     body = (await client.post(PATH, json=_body(rows), headers=_headers())).json()

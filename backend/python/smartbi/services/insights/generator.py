@@ -94,7 +94,9 @@ def _check_display_language(insight, locale, names):
             elif field in {"title", "action_items"} and locale in _METRIC_NOUNS:
                 # Headings and actions may omit function words. Only use metric nouns as
                 # language evidence in phrases, leaving standalone labels alone.
-                terms = {part.casefold() for part in prose.split() if part.isalpha()}
+                # Ignore surrounding punctuation without splitting codes such as SKU-42.
+                parts = (re.sub(r"^\W+|\W+$", "", part) for part in prose.split())
+                terms = {part.casefold() for part in parts if part.isalpha()}
                 if len(terms) >= 2 and any(
                     terms & nouns for lang, nouns in _METRIC_NOUNS.items() if lang != locale
                 ):

@@ -160,7 +160,11 @@ def test_italian_modified_trend_title(title):
     }
 
 
-@pytest.mark.parametrize("action", ["Controllare le scorte", "Ridurre subito gli sprechi", "Controllare scorte"])
+@pytest.mark.parametrize("action", [
+    "Controllare le scorte", "Ridurre subito gli sprechi", "Controllare scorte",
+    *(f"Controllare scorte{mark}" for mark in ".!?…:"),
+    "«Controllare scorte!»",
+])
 def test_english_insight_rejects_italian_action(action):
     insight = {"source": "llm", "text": "Revenue increased this quarter.",
                "action_items": ["Check the inventory", action]}
@@ -246,6 +250,8 @@ def test_display_language_cache_version(monkeypatch, locale):
     ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Vendite", "Controllare le scorte"),
     ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Vendite", "Controllare scorte"),
     ({"locale": "en-US"}, "Revenue increased this quarter.", "Sales", "Scorte"),
+    ({"locale": "en-US"}, "Revenue increased this quarter.", "Scorte: 10", "Scorte."),
+    ({"locale": "en-US"}, "Revenue increased this quarter.", "Scorte SKU-42", "春风门店 Scorte!"),
     ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Vendite in crescita", "Controllare le scorte"),
     ({"locale": "it-IT"}, "Il fatturato è aumentato.", "Ricavi in calo", "Controllare le scorte"),
     ({"locale": "en-US"}, "Revenue increased this quarter.", "SKU-42", "Check the inventory"),

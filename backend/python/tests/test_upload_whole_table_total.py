@@ -145,6 +145,7 @@ def whole_table_plan(column):
     QUESTION.replace("请", "请帮忙"),
     QUESTION.replace("总共", "加一下总共"),
     "麻烦按全表汇总一下产量(袋)，一共有多少袋？",
+    "请问能否帮我按全表汇总一下两条记录的产量(袋)，一共有多少袋？",
     "按整张表来汇总产量(袋)",
     "请按全表来统计产量(袋)",
 ])
@@ -374,6 +375,7 @@ async def test_quantity_question(monkeypatch, stream, prefix, tail):
     "÷2", "/2", "×2", "*2", "+2", "-2", "除以二", "乘以两倍", "加二", "减二",
     "减半", "翻倍", "打八折", "乘以三", "再除以 ２", "的一半", "的三分之一",
     "，再翻番", "翻番", "，再折算", "，再取整",
+    "，翻两番", "，两", "，兩", "，俩", "，仨", "，几番", "，若干", "，多退少补",
 ])
 async def test_retry_cannot_ignore_arithmetic(monkeypatch, stream, operation):
     question = f"按全表汇总产量(袋){operation}，总共多少袋？"

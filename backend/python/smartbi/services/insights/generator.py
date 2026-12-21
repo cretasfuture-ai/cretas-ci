@@ -43,17 +43,20 @@ INSIGHT_PROMPT_VERSION = "smartbi-insight-v2-direction"
 INSIGHT_MODEL_VERSION = "insights-routing-v1"
 
 
-def _display_strings(value, *, check_phrase=False):
+def _display_strings(value, *, check_phrase=False, risk_alert=False):
     if isinstance(value, str):
         yield value, check_phrase
     elif isinstance(value, list):
         for item in value:
-            yield from _display_strings(item, check_phrase=check_phrase)
+            yield from _display_strings(item, check_phrase=check_phrase, risk_alert=risk_alert)
     elif isinstance(value, dict):
         for key, item in value.items():
             if key != "severity":  # structured risk level
                 yield from _display_strings(
-                    item, check_phrase=check_phrase or key in {"title", "mitigation", "action_required"}
+                    item, check_phrase=(
+                        check_phrase or key in {"title", "mitigation", "action_required"}
+                        or (risk_alert and key == "description")
+                    ),
                 )
 
 
@@ -80,7 +83,7 @@ def _check_display_language(insight, locale, names):
     for field in ("title", "metric", "dimension", "action_items", "risk_alerts",
                   "opportunities", "sensitivity_analysis"):
         for text, check_phrase in _display_strings(
-            insight.get(field), check_phrase=field in {"title", "action_items"}
+            insight.get(field), check_phrase=field in {"title", "action_items"}, risk_alert=field == "risk_alerts"
         ):
             prose = text
             for name in names:
@@ -96,7 +99,7 @@ def _check_display_language(insight, locale, names):
             if any(words & markers for markers in _LANGUAGE_WORDS.values()):
                 require_language(text, locale, names=names)
             elif check_phrase and locale in _METRIC_NOUNS:
-                # Headings and actions may omit function words. Only use metric nouns as
+                # Short phrases may omit function words. Only use metric nouns as
                 # language evidence in phrases, leaving standalone labels alone.
                 # Ignore surrounding punctuation without splitting codes such as SKU-42.
                 parts = (re.sub(r"^\W+|\W+$", "", part) for part in prose.split())

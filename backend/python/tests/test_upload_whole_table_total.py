@@ -450,6 +450,30 @@ async def test_uncovered_scalar_scope(monkeypatch, stream, qualifier, make_plan)
 
 
 @pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("grain", [
+    "每行", "逐行", "分行", "各行", "每条", "每单", "每份", "每批", "每件", "每人",
+    "每个", "每项", "各有", "单独", "各自", "每袋", "分别", "每一行", "逐个", "每日",
+    "每组", "每列", "各条", "每箱", "",
+])
+async def test_retry_result_grain(monkeypatch, stream, grain):
+    question = f"按全表汇总产量(袋)，{grain}有多少袋？"
+    rows = [{"产量(袋)": n} for n in (1000, 420)]
+    answer, calls, wire = await _route(monkeypatch, question, rows, whole_table_plan("产量(袋)"),
+                                       granted=True, stream=stream)
+    # The count mismatch stops before planning, while daily QA replans once.
+    assert len(calls) == {"每一行": 0, "每日": 2}.get(grain, 1)
+    assert all(question in prompt for prompt in calls)
+    if grain:
+        if grain == "每日":
+            assert ("无法按所问口径计算日级统计" if stream else "plan_invalid") in answer, answer
+        else:
+            assert "无法按" in answer and question in answer, answer
+        assert "1,420" not in wire and "1420" not in wire
+    else:
+        assert "1,420.00 袋" in answer, answer
+
+
+@pytest.mark.parametrize("stream", [False, True])
 async def test_missing_group_after_total(monkeypatch, stream):
     question = QUESTION + "按车间分组"
     answer, calls, wire = await _route(monkeypatch, question, ROWS, whole_table_plan("产量(袋)"),

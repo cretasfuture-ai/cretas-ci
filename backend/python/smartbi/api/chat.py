@@ -1789,7 +1789,11 @@ def _accept_rollup_plan(planned, retry_fields, question):
     # A plain sum cannot bind another predicate. Keep request auxiliaries
     # and the quantity verb, but reject residual verbs even without operands.
     request_verbs = {"请", "请问", "帮", "帮忙", "能否", "能", "可以", "来", "有"}
+    # Distributive modifiers can be pronouns, adverbs or split classifiers.
+    # Only request participants and scalar modifiers are bound by this plan.
+    scalar_modifiers = {"我", "我们", "你", "你们", "您", "共", "一共", "总共", "总计", "合计"}
     return not any(token.word in {"分别", "各自", "不", "不要", "不用", "别", "勿", "去掉", "扣除"}
+                   or (token.flag.startswith(("r", "d", "q", "zg")) and token.word not in scalar_modifiers)
                    or token.flag.startswith(("n", "t", "s", "f", "p", "eng", "i"))
                    or (token.flag.startswith("m") and token.word not in {"一下", "多少"})
                    or (token.flag.startswith("v") and token.word not in request_verbs)

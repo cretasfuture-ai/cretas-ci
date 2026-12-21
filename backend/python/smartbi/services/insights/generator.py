@@ -65,16 +65,13 @@ def _italian_trend_label(prose: str, *, is_title: bool) -> bool:
     # "in" is also Italian between a metric and a trend. Match the entire
     # label so extra prose or formatting still goes through strict validation.
     parts = prose.casefold().split()
-    if is_title and len(parts) == 4 and parts[1:3] == ["in", "forte"] and parts[3] in {"crescita", "calo"}:
-        return parts[0] in _METRIC_NOUNS["it-IT"]
-    if len(parts) == 5 and parts[3] == "del" and re.fullmatch(r"[0-9]+(?:[,.][0-9]+)?%", parts[4]):
-        parts = parts[:3]
-    return (
-        len(parts) == 3
-        and parts[0] in _METRIC_NOUNS["it-IT"]
-        and parts[1] == "in"
-        and parts[2] in {"crescita", "aumento", "calo", "diminuzione", "rialzo", "discesa"}
-    )
+    if len(parts) < 3 or parts[0] not in _METRIC_NOUNS["it-IT"] or parts[1] != "in":
+        return False
+    if len(parts) in (5, 6) and parts[-2] == "del" and re.fullmatch(r"[0-9]+(?:[,.][0-9]+)?%", parts[-1]):
+        parts = parts[:-2]
+    if is_title and len(parts) == 4:
+        return parts[2] in {"forte", "lieve"} and parts[3] in {"crescita", "calo"}
+    return len(parts) == 3 and parts[2] in {"crescita", "aumento", "calo", "diminuzione", "rialzo", "discesa"}
 
 
 def _check_display_language(insight, locale, names):

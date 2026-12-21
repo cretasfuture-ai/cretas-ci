@@ -142,8 +142,18 @@ def test_insight_title_language(locale, body, local_title, foreign_title, foreig
         assert result["insights"] == [insight]
 
 
-@pytest.mark.parametrize("title", ["Vendite in forte crescita", "Ricavi IN FORTE CRESCITA", "Vendite in forte calo"])
-def test_italian_strong_trend_title(title):
+_MODIFIED_TREND_TITLES = [
+    "Vendite in forte crescita del 10%", "Ricavi in forte calo del 0.25%",
+    "Vendite in lieve calo", "Ricavi IN LIEVE CRESCITA",
+    "Vendite in lieve calo del 10,5%", "Ricavi in lieve crescita del 2%",
+]
+
+
+@pytest.mark.parametrize("title", [
+    "Vendite in forte crescita", "Ricavi IN FORTE CRESCITA", "Vendite in forte calo",
+    *_MODIFIED_TREND_TITLES,
+])
+def test_italian_modified_trend_title(title):
     insight = {"source": "llm", "text": "Il fatturato è aumentato.", "title": title}
     assert _generate_display_fields(insight, locale="it-IT") == {
         "success": True, "insights": [insight], "totalGenerated": 1, "method": "llm", "cacheHit": False,
@@ -163,6 +173,7 @@ def test_english_insight_rejects_italian_action(action):
     "Vendite in crescita", "Vendite in crescita del 10%",
     "Vendite in forte crescita", "Vendite in forte calo",
     "Vendite in crescita del 10,5%", "Ricavi in calo del 0.25%",
+    *_MODIFIED_TREND_TITLES,
 ])
 def test_english_insight_rejects_italian_trend(title):
     insight = {"source": "llm", "text": "Revenue increased this quarter.", "title": title}
@@ -181,6 +192,10 @@ def test_english_insight_rejects_italian_trend(title):
     {"title": "**Vendite in forte crescita**"},
     {"title": "Vendite in forte crescita this quarter"},
     {"title": "Vendite in forte crescita del 10%%"},
+    {"title": "Vendite in lieve calo del 10,%"},
+    {"title": "Vendite in lieve calo del 10% this quarter"},
+    {"title": "Sales in lieve calo del 10%"},
+    {"metric": "Vendite in lieve calo del 10%"},
     {"title": "Vendite in forte crescita", "text": "Revenue increased this quarter."},
     {"title": "Vendite in forte crescita", "opportunities": [{"title": "Sales in decline"}]},
     {"metric": "Vendite in forte crescita"},

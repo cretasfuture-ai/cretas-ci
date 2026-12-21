@@ -61,6 +61,9 @@ def inspect_answer(kind, answer):
     )
     if not (stock or dashboard):
         return "inconclusive"
+    # A finding can carry a second declaration even with a valid snapshot line.
+    if re.search(r"来源[^\S\n]*[:：]", body):
+        return "source_mismatch"
     if (stock, dashboard) != (kind == "stock", kind == "dashboard") or len(sources) != 1:
         return "source_mismatch"
 

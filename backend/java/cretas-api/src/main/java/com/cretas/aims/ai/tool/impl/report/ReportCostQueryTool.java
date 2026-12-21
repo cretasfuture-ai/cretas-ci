@@ -271,6 +271,8 @@ public class ReportCostQueryTool extends AbstractBusinessTool {
             if (Boolean.TRUE.equals(b.getCostIncomplete()) || b.getTotalCost() == null
                     || b.getMaterialCost() == null || b.getLaborCost() == null) {
                 agg.incompleteBatches++;
+                if (b.getMaterialCost() == null) agg.missingMaterialBatches++;
+                if (b.getLaborCost() == null) agg.missingLaborBatches++;
                 continue;
             }
             agg.add(b);
@@ -281,10 +283,19 @@ public class ReportCostQueryTool extends AbstractBusinessTool {
     static final class Aggregate {
         int batchCount;
         int incompleteBatches;
+        int missingMaterialBatches;
+        int missingLaborBatches;
         int withheldBatches;
         int costedBatches;
         BigDecimal material = BigDecimal.ZERO, labor = BigDecimal.ZERO, equipment = BigDecimal.ZERO, other = BigDecimal.ZERO, total = BigDecimal.ZERO;
         final Map<String, ProductAgg> byProduct = new LinkedHashMap<>();
+
+        String missingCostNote() {
+            List<String> reasons = new ArrayList<>();
+            if (missingMaterialBatches > 0) reasons.add("直接材料成本缺失 " + missingMaterialBatches + " 批");
+            if (missingLaborBatches > 0) reasons.add("人工成本缺失 " + missingLaborBatches + " 批");
+            return reasons.isEmpty() ? "" : "（" + String.join("，", reasons) + "）";
+        }
 
         void add(ProductionBatch b) {
             costedBatches++;
@@ -587,7 +598,8 @@ public class ReportCostQueryTool extends AbstractBusinessTool {
         }
         sb.append("，其中成本齐全的 ").append(cur.costedBatches).append(" 个。");
         if (cur.incompleteBatches > 0) {
-            sb.append("另有 ").append(cur.incompleteBatches).append(" 个批次成本未算全（如原料缺单价），不计入下面的合计。");
+            sb.append("另有 ").append(cur.incompleteBatches).append(" 个批次成本未算全")
+                    .append(cur.missingCostNote()).append("，不计入下面的合计。");
         }
         if (cur.withheldBatches > 0) {
             sb.append(cur.withheldNote());

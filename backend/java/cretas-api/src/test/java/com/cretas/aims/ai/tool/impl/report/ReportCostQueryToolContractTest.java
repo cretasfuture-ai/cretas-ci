@@ -233,6 +233,25 @@ class ReportCostQueryToolContractTest {
         assertEquals(1, data.get("costIncompleteBatchCount").asInt());
         assertEquals(2, data.get("batchCount").asInt());
         assertTrue(r.get("data").get("message").asText().contains("成本未算全"));
+        String message = r.get("data").get("message").asText();
+        assertFalse(message.contains("缺单价") || message.contains("材料成本缺失") || message.contains("人工成本缺失"), message);
+    }
+
+    @Test
+    void bothComponentsMissingCountOnceAndRespectPriceVisibility() throws Exception {
+        ProductionBatch missing = batch("酱鸭", "100", "50", "0", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false);
+        missing.setMaterialCost(null);
+        missing.setLaborCost(null);
+        thisMonth.add(missing);
+        JsonNode reply = run("{}").get("data");
+        assertEquals(1, reply.get("data").get("costIncompleteBatchCount").asInt());
+        String message = reply.get("message").asText();
+        assertTrue(message.contains("直接材料成本缺失 1 批") && message.contains("人工成本缺失 1 批"), message);
+        assertFalse(reply.get("data").has("totals"));
+        when(priceView.showsKey(any(), any())).thenReturn(false);
+        String hidden = run("{}").toString();
+        assertTrue(hidden.contains("按当前账号权限不显示"), hidden);
+        assertFalse(hidden.contains("材料成本缺失") || hidden.contains("人工成本缺失"), hidden);
     }
 
     @Test
@@ -241,6 +260,9 @@ class ReportCostQueryToolContractTest {
         missing.setMaterialCost(null);
         thisMonth.add(missing);
         JsonNode reply = run("{}").get("data");
+        String message = reply.get("message").asText();
+        assertTrue(message.contains("直接材料成本缺失 1 批"), message);
+        assertFalse(message.contains("人工成本缺失") || message.contains("缺单价"), message);
         JsonNode data = reply.get("data");
         assertEquals(1, data.get("costIncompleteBatchCount").asInt());
         assertTrue(reply.get("message").asText().contains("没有成本齐全的批次"));
@@ -270,6 +292,9 @@ class ReportCostQueryToolContractTest {
         missing.setLaborCost(null);
         thisMonth.add(missing);
         JsonNode reply = run("{}").get("data");
+        String message = reply.get("message").asText();
+        assertTrue(message.contains("人工成本缺失 1 批"), message);
+        assertFalse(message.contains("材料成本缺失") || message.contains("缺单价"), message);
         JsonNode data = reply.get("data");
         assertEquals(1, data.get("costIncompleteBatchCount").asInt());
         assertTrue(reply.get("message").asText().contains("没有成本齐全的批次"));

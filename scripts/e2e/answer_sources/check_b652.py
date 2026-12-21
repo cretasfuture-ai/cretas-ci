@@ -42,7 +42,7 @@ STOCK_MATERIAL_LIST = re.compile(
     r"(?=(?:等 \d+ 种)?(?:[，,。；;]|$))", re.MULTILINE
 )
 
-SOURCE_MARKER = r"(?:数据)?来源[^\S\n]*[:：于为是]"
+SOURCE_MARKER = r"(?:数据)?来源[^\S\n]*(?:[:：于为是]|包括)"
 # An appended source ends the value but still conflicts in the original body.
 COUNT_VALUE = (
     r"[ \t]*(?:缺失|\d+)"

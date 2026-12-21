@@ -1769,19 +1769,18 @@ def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str])
                    OR (d.row_data ->> '订单日期' IS NOT NULL AND d.row_data ->> '销售金额' IS NOT NULL))
         """), {"fid": factory_id})
         dynamic = []
+        sequence_totals = []
         for row in records:
             try:
                 data = json.loads(row.row_data, parse_float=Decimal)
                 if not isinstance(data, dict):
                     continue
-                # The sync extractor skips leading sequence totals. Check the
-                # named column before projection, independent of JSONB order.
                 sequence = data.get("序号")
-                if isinstance(sequence, str) and sequence.strip() in ("合计", "总计"):
-                    continue
+                is_total = isinstance(sequence, str) and sequence.strip() in ("合计", "总计")
                 if row.upload_id not in columns:
                     columns[row.upload_id] = json.loads(row.headers) if row.headers else []
-                cells, ambiguous = _sales_cells(data, columns[row.upload_id])
+                headers = columns[row.upload_id]
+                cells, ambiguous = _sales_cells(data, headers)
                 day = date.fromisoformat(str(cells.get("date")).strip()[:10])
                 if not range_.start_date <= day <= range_.end_date:
                     continue
@@ -1789,7 +1788,12 @@ def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str])
             except (InvalidOperation, ValueError):
                 continue
             if amount.is_finite():
-                dynamic.append(SimpleNamespace(
+                # _extract_sales skips totals in the first column only.
+                # Without persisted headers JSONB order cannot prove this.
+                if is_total and (ambiguous or (isinstance(headers, list) and headers[:1] == ["序号"])):
+                    continue
+                target = sequence_totals if is_total else dynamic
+                target.append(SimpleNamespace(
                     upload_id=row.upload_id, order_date=day, amount=amount,
                     product_category=str(data["产品分类"]) if data.get("产品分类") is not None else None,
                     customer_name=cells.get("customer"),
@@ -1797,7 +1801,7 @@ def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str])
                     salesperson_name=cells.get("seller"), monthly_target=None,
                     source_amount=cells["amount"], ambiguous=ambiguous,
                 ))
-    if not dynamic and not category:
+    if not dynamic and not sequence_totals and not category:
         return None  # Preserve existing Gold/legacy behavior outside dynamic periods.
     with get_cretas_db_context() as db:
         legacy = db.execute(text("""
@@ -1846,12 +1850,17 @@ def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str])
             rows.append(row)
             if not row.ambiguous:
                 unmatched[sync_identity(row)] += 1
+    # Totals never enter the dashboard or consume explicit batch details.
+    # Only cancel a remaining unlinked copy with the full sync identity.
+    totals = Counter(sync_identity(row) for row in sequence_totals)
     for row in legacy:
         if row.upload_id is not None:
             continue
         key = sync_identity(row)
         if row.product_category == row.product_name and unmatched[key]:
             unmatched[key] -= 1  # Keep the uploaded detail with its actual category.
+        elif row.product_category == row.product_name and totals[key]:
+            totals[key] -= 1
         else:
             rows.append(row)
     # A dated total can also have a data_sync copy when the date comes first.

@@ -363,10 +363,10 @@ async def test_generic_amount_requires_sales_sheet(app, monkeypatch):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("sequence", [False, True], ids=["customer", "sequence"])
+@pytest.mark.parametrize("layout", ["customer", "sequence", "date-first"])
 @pytest.mark.parametrize("marker", ["合计", " 总计 "])
 @pytest.mark.parametrize("sync", [False, True])
-async def test_dated_sales_total_is_not_a_transaction(app, monkeypatch, marker, sync, sequence):
+async def test_dated_sales_total_is_not_a_transaction(app, monkeypatch, marker, sync, layout):
     from openpyxl import Workbook
     from smartbi.api.data_sync import _extract_sales
 
@@ -374,9 +374,14 @@ async def test_dated_sales_total_is_not_a_transaction(app, monkeypatch, marker, 
     headers = ["订单日期", "客户全称", "产品名", "销售数量", "销售代表", "销售金额"]
     records = [[day, customer, "P", 1, "王", amount]
                for customer, amount in [("联合计算公司", 13), ("B", 7), (marker, 20)]]
+    sequence = layout != "customer"
     if sequence:
         headers.insert(0, "序号")
         records = [[1] + records[0], [2] + records[1], [marker, day, "", "", None, "", 20]]
+        if layout == "date-first":
+            headers[0], headers[1] = headers[1], headers[0]
+            for record in records:
+                record[0], record[1] = record[1], record[0]
     # Dynamic JSON may have no header metadata and a different key order.
     payloads = [dict(zip(headers, row)) for row in records]
     if sequence and not sync:
@@ -396,7 +401,7 @@ async def test_dated_sales_total_is_not_a_transaction(app, monkeypatch, marker, 
             wb.active.append(row)
         copies, error = _extract_sales(wb, "F001")
         assert error is None
-        if sequence:
+        if layout == "sequence":
             assert len(copies) == 2
         else:
             assert len(copies) == 3
@@ -421,6 +426,38 @@ async def test_dated_sales_total_is_not_a_transaction(app, monkeypatch, marker, 
                 assert data["amountsHidden"] is True
                 assert data["trendChart"] == {} and data["productRanking"] == []
                 assert all(c["key"] != "SALES_AMOUNT" for c in cards)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first", ["序号", "订单日期"])
+async def test_sequence_total_preserves_partial_sync_and_equal_sales(app, monkeypatch, first):
+    sales_policy(monkeypatch, True)
+    day = "2026-08-29"
+    headers = [first, "订单日期" if first == "序号" else "序号", "产品名", "产品分类", "销售金额"]
+    payloads = [{"订单日期": day, "序号": seq, "产品名": product, "产品分类": product, "销售金额": amount}
+                for seq, product, amount in [(1, "P", 10), (2, "P", 10), ("合计", "T", 20)]]
+    with connection.get_db_context() as db, db.begin():
+        db.exec_driver_sql("UPDATE smart_bi_pg_excel_uploads SET context_info=? WHERE id=12",
+                           (json.dumps({"headers": headers}),))
+        db.exec_driver_sql("INSERT INTO smart_bi_dynamic_data VALUES ('F001',12,?,'销售明细')",
+                           [(json.dumps(payload),) for payload in payloads])
+    # One of two identical details synced. Independent T and U sales both
+    # survive, even when T has the exact identity of the dated total.
+    imports = [("P", 10), ("U", 20), ("T", 20)]
+    if first == "订单日期":
+        imports.append(("T", 20))
+    with connection.get_cretas_db_context() as db, db.begin():
+        db.exec_driver_sql("""INSERT INTO smart_bi_sales_data
+            (factory_id, order_date, product_name, product_category, amount, quantity)
+            VALUES ('F001',?,?,?,?,0)""", [(day, p, p, amount) for p, amount in imports])
+    async with AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/api/mobile/F001/smart-bi/analysis/sales",
+                                    params={"startDate": day, "endDate": day})
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert [c["rawValue"] for c in data["overview"]["kpiCards"]] == [60, 4]
+    assert [p["amount"] for p in data["trendChart"]["data"]] == [60]
+    assert {p["name"]: p["value"] for p in data["productRanking"]} == {"P": 20, "T": 20, "U": 20}
 
 
 def sales_policy(monkeypatch, allowed):

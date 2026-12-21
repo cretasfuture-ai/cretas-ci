@@ -20,6 +20,15 @@ const expanded = ref(new Set<AnswerTable>());
 const copyStatus = ref<'copied' | 'copyFailed'>();
 const copying = ref(false);
 const conclusion = computed(() => emphasisParts(props.blocks.conclusion));
+// Keep the localized metric card only when it carries the entire conclusion.
+const redundantConclusion = computed(() => {
+  const metrics = props.blocks.items.flatMap(block => block.type === 'metrics' ? block.items : []);
+  const metric = metrics[0];
+  if (metrics.length !== 1 || !metric || metric.context) return false;
+  const { label, display } = metric;
+  const text = props.blocks.conclusion.text;
+  return text === `${label}：${display}。` || text === `${label}: ${display}.`;
+});
 
 function activeView(index: number) {
   return views.value.get(index) ?? props.chartViews?.[index] ?? 'table';
@@ -63,7 +72,7 @@ async function copy(table: AnswerTable) {
 
 <template>
   <section class="answer-blocks" data-testid="ai-answer-blocks">
-    <p class="conclusion">
+    <p v-if="!redundantConclusion" class="conclusion">
       <template v-for="(part, index) in conclusion" :key="index">
         <strong v-if="part.strong">{{ part.text }}</strong><template v-else>{{ part.text }}</template>
       </template>

@@ -37,15 +37,16 @@ public class PendingProductionCost {
                   AND s.deleted_at IS NULL AND p.deleted_at IS NULL
                   AND jsonb_extract_path_text(s.summary, CAST(:summaryKey AS text)) = 'true'
             )
-            SELECT DISTINCT i.id AS shipment_line_id, COALESCE(shipped.meta->>'costAdjustedMonth',shipped.meta->>'costOrderAdjustedMonth') adjusted_month, COALESCE(explicit_item.id, legacy_item.id) AS sales_order_item_id,
-                CASE WHEN i.sales_order_item_id IS NULL AND legacy_item.id IS NULL THEN so.id END AS fallback_order_id,
+            SELECT DISTINCT i.id AS shipment_line_id, COALESCE(shipped.meta->>'costAdjustedMonth',shipped.meta->>'costOrderAdjustedMonth') adjusted_month,
+                CASE WHEN explicit_item.deleted_at IS NULL THEN COALESCE(explicit_item.id, legacy_item.id) END AS sales_order_item_id,
+                CASE WHEN explicit_item.deleted_at IS NOT NULL
+                       OR (i.sales_order_item_id IS NULL AND legacy_item.id IS NULL) THEN so.id END AS fallback_order_id,
                 i.product_type_id AS fallback_sku
             FROM sales_delivery_records r
             JOIN sales_delivery_items i ON i.delivery_record_id = r.id AND i.deleted_at IS NULL
             LEFT JOIN sales_orders so ON so.id = r.sales_order_id AND so.factory_id = r.factory_id AND so.deleted_at IS NULL
             LEFT JOIN sales_order_items explicit_item ON explicit_item.id = i.sales_order_item_id
                 AND explicit_item.sales_order_id = so.id AND explicit_item.product_type_id = i.product_type_id
-                AND explicit_item.deleted_at IS NULL
             LEFT JOIN LATERAL (
                 SELECT MIN(only_item.id) AS id FROM sales_order_items only_item
                 WHERE only_item.sales_order_id = so.id AND only_item.product_type_id = i.product_type_id

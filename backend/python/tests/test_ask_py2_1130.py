@@ -642,6 +642,39 @@ async def test_share_named_date_column(period, bounds, wrong):
         assert outcome.kind == "computed" and "19.80" in outcome.text
 
 
+@pytest.mark.parametrize("period,start,end,total_start,total_end,expected", [
+    ("10月1日至10月2日", "2026-10-01", "2026-10-02", "2025-10-01", "2026-10-02", None),
+    ("10月1日至10月2日", "2026-10-01", "2026-10-02", "2026-10-01", "2027-10-02", None),
+    ("10月1日至10月2日", "2026-10-01", "2026-10-02", "2026-10-01", "2026-10-02", "43.36%"),
+    ("12月31日至1月1日", "2025-12-31", "2026-01-01", "2025-12-31", "2026-01-01", "25.00%"),
+    ("≥10月1日", "2026-10-01", None, "2025-10-01", None, None),
+    ("10月1日", "2026-10-01", None, "2025-10-01", None, None),
+])
+async def test_share_same_calendar_bounds(period, start, end, total_start, total_end, expected):
+    frame = pd.concat([FRAME, pd.DataFrame([
+        {"日期": "2025-10-01", "产品": "B", "产量": 60.0},
+        {"日期": "2025-12-31", "产品": "A", "产量": 1.0},
+        {"日期": "2026-01-01", "产品": "B", "产量": 3.0},
+        {"日期": "2027-10-02", "产品": "B", "产量": 10.0},
+    ])], ignore_index=True)
+    operation = dict(SHARE_A)
+    for name, first, last in (("numerator", start, end), ("denominator", total_start, total_end)):
+        scope = SHARE_A[name]
+        filters = [*scope.get("filters", []), {**DAY_FILTER, "value": first,
+                                             "op": "==" if period == "10月1日" else ">="}]
+        if last:
+            filters.append({**END_FILTER, "value": last})
+        operation[name] = {**scope, "filters": filters}
+    plan = {"intent": "compute", "publish": "exact", "operation": operation}
+    outcome = await answer_row_level(period + "产品A产量占总产量的百分比", frame, list(frame.columns),
+                                     _planner(plan, []), META, bind_answer=True)
+    if expected:
+        assert outcome.kind == "computed" and expected in outcome.text, outcome.text
+    else:
+        assert outcome.kind == "refuse" and "10月" in outcome.text, outcome.text
+        assert outcome.result is None and not outcome.answer and not outcome.facts
+
+
 @pytest.mark.parametrize("field,accepted", [("生产日期", False), ("日期", True), ("", True)])
 async def test_share_window_respects_explicit_date_field(field, accepted):
     frame = FRAME.assign(生产日期=FRAME["日期"].iloc[::-1].tolist())

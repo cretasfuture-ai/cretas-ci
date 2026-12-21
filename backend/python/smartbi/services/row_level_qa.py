@@ -3348,6 +3348,9 @@ def _dropped_share_day(question, plan, frame, field_meta, *, bound_day_filters=N
                     or _valid_date_prefix(frame[col], value)):
                 yield col, _calendar_parts(match), op
 
+    # A year omitted from the question may be inferred, but the same
+    # requested restriction must resolve identically on both sides.
+    shared_bindings = {}
     for scope in scopes:
         dates = {}
         for col, parts, op in bound_days(scope):
@@ -3362,17 +3365,23 @@ def _dropped_share_day(question, plan, frame, field_meta, *, bound_day_filters=N
                           and ">=" in ops and (year is None or year == y) and (month, day) == (m, d)}
                 if not starts:
                     return literal
-                pairs = [(col, sy, y) for (col, (y, m, d)), ops in dates.items()
+                pairs = {(col, sy, y) for (col, (y, m, d)), ops in dates.items()
                          if "<=" in ops and (ey is None or ey == y) and (em, ed) == (m, d)
                          for start_col, sy in starts
-                         if col == start_col and (sy or 0, month, day) <= (y or 0, m, d)]
+                         if col == start_col and (sy or 0, month, day) <= (y or 0, m, d)}
                 if not pairs:
+                    return end_literal
+                previous_pairs = shared_bindings.setdefault(i, pairs)
+                if previous_pairs != pairs:
+                    if {(c, s) for c, s, _ in previous_pairs} != {(c, s) for c, s, _ in pairs}:
+                        return literal
                     return end_literal
                 if bound_day_filters is not None:
                     for col, sy, y in pairs:
                         bound_day_filters.add((col, ">=", f"{sy:04d}-{month:02d}-{day:02d}"))
                         bound_day_filters.add((col, "<=", f"{y:04d}-{em:02d}-{ed:02d}"))
                 continue
+            bindings = set()
             for (col, (y, m, d)), ops in dates.items():
                 if required_col is not None and col != required_col:
                     continue
@@ -3380,16 +3389,16 @@ def _dropped_share_day(question, plan, frame, field_meta, *, bound_day_filters=N
                     continue
                 if allowed is not None:
                     if matched := ops.intersection(allowed):
+                        bindings.update((col, y, op) for op in matched)
                         if bound_day_filters is not None:
                             bound_day_filters.update((col, op, f"{y:04d}-{m:02d}-{d:02d}") for op in matched)
-                        break
                 elif ops & {"==", "contains"} or {">=", "<="} <= ops:
+                    bindings.add((col, y, "=="))
                     if bound_day_filters is not None and "==" in ops and y is not None:
                         bound_day_filters.add((col, "==", f"{y:04d}-{m:02d}-{d:02d}"))
                     if bound_day_filters is not None and {">=", "<="} <= ops:
                         bound_day_filters.update((col, op, f"{y:04d}-{m:02d}-{d:02d}") for op in (">=", "<="))
-                    break
-            else:
+            if not bindings or shared_bindings.setdefault(i, bindings) != bindings:
                 return literal
     return None
 

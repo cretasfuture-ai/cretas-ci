@@ -1,5 +1,7 @@
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils';
 import ElementPlus, { ElSelect } from 'element-plus';
+import { init } from 'echarts';
+import { cretasLightTheme } from '@/utils/echarts-theme';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routeLocationKey } from 'vue-router';
 import type { ExternalCostData, ExternalCostMetrics, ExternalProductionData, ExternalProductionRow } from '@/api/smartbi/factoryGold';
@@ -113,6 +115,46 @@ afterEach(() => {
 });
 
 describe('黑湖生产分析页面', () => {
+  it.each([[290, 7], [318, 7], [375, 7], [640, 7], [1100, 7], [318, 31], [1100, 31]])(
+    '每日趋势在 %ipx 画布显示 %i 天数据时末日完整且日期互不重叠', async (width, days) => {
+      const dates = Array.from({ length: days }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`);
+      const daily = dates.map((costDate, index) => ({
+        ...costSnapshot.daily[0], costDate, totalCost: 70000 * (index + 1),
+      }));
+      const page = mount(BlacklakeCostAnalysis, {
+        ...mountOptions(),
+        props: { factoryId: 'LIUSHANMEN', canViewPrice: true, data: { ...costSnapshot, daily } },
+      });
+      const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+      const chart = init(null, cretasLightTheme, { renderer: 'svg', ssr: true, width, height: 268 });
+      try {
+        await flushPromises();
+        const option = latestChart('总成本');
+        expect(option.xAxis.data).toEqual(dates);
+        expect(option.tooltip).toMatchObject({ trigger: 'axis', confine: true, renderMode: 'richText' });
+        expect(option.series[0].data).toEqual(daily.map(row => row.totalCost));
+        chart.setOption({ ...option, animation: false });
+        const labels = chart.getZr().storage.getDisplayList(true).flatMap(el => {
+          const text = el.style.text;
+          if (el.invisible || !dates.includes(text)) return [];
+          const box = el.getBoundingRect().clone();
+          box.applyTransform(el.getComputedTransform());
+          return [{ text, left: box.x, right: box.x + box.width }];
+        }).sort((a, b) => a.left - b.left);
+        expect(labels.length).toBeGreaterThan(1);
+        expect(labels.at(-1)?.text).toBe(dates.at(-1));
+        labels.forEach(({ left, right }, index) => {
+          expect(left).toBeGreaterThanOrEqual(index ? labels[index - 1].right : 0);
+          expect(right).toBeLessThanOrEqual(width);
+        });
+      } finally {
+        chart.dispose();
+        canvas.mockRestore();
+        page.unmount();
+      }
+    },
+  );
+
   it.each([
     ['/production-analytics/cost-summary', true],
     ['/production-analytics/cost', false],

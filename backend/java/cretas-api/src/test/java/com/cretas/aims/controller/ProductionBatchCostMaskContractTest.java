@@ -33,6 +33,7 @@ class ProductionBatchCostMaskContractTest {
         var price = new BigDecimal("12.34");
         var amount = new BigDecimal("24.68");
         var dto = OrderCostBreakdownDTO.builder()
+                .rawMaterialCost(amount)
                 .rawMaterialDetails(List.of(OrderCostBreakdownDTO.RawMaterialDetail.builder()
                         .batchNumber("RAW").quantity(BigDecimal.valueOf(2)).unit("kg").unitPrice(price).amount(amount).build()))
                 .sources(List.of(OrderCostBreakdownDTO.SourceCost.builder().batchName("RAW")
@@ -50,9 +51,11 @@ class ProductionBatchCostMaskContractTest {
         assertThat(data.path("laborCost").asInt()).isEqualTo(1);
         assertThat(data.path("totalCost").asInt()).isEqualTo(99);
         if (revoked) {
+            assertThat(data.path("rawMaterialCost").isNull()).isTrue();
             assertThat(data.toString()).doesNotContain("12.34", "24.68");
             assertThat(data.at("/sources/0/costSharePct").isNumber()).isFalse();
         } else {
+            assertThat(data.path("rawMaterialCost").decimalValue()).isEqualByComparingTo(amount);
             for (String path : List.of("/rawMaterialDetails/0/unitPrice", "/sources/0/unitPrice")) {
                 assertThat(data.at(path).decimalValue()).isEqualByComparingTo(price);
             }

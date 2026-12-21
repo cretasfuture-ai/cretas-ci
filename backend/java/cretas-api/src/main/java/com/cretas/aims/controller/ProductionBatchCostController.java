@@ -71,7 +71,7 @@ public class ProductionBatchCostController {
      * 按批次号查单盒成本拆分.
      *
      * <p>多租户安全: factory guard (path {factoryId}) + service findByFactoryIdAndBatchNumber。
-     * 成本按 finance:read_write 脱敏，原料明细另需采购价权限。
+     * 成本按 finance:read_write 脱敏，原料汇总及明细金额另需采购价权限。
      */
     @RequirePermission({"production:read"})
     @GetMapping("/{batchNumber}/cost-breakdown")
@@ -83,6 +83,8 @@ public class ProductionBatchCostController {
         boolean maskPrice = priceMaskResolver.shouldMaskOperationalCost(authorization);
         OrderCostBreakdownDTO result = orderCostBreakdownService.computeByBatch(factoryId, batchNumber, maskPrice);
         if (!maskPrice && priceMaskResolver.shouldMaskPrice(authorization, PriceSensitive.PURCHASE_PRICE)) {
+            // 单一外购原料的汇总金额除以投料量即可还原采购单价。
+            result.setRawMaterialCost(null);
             if (result.getRawMaterialDetails() != null) {
                 result.getRawMaterialDetails().forEach(detail -> {
                     detail.setUnitPrice(null);

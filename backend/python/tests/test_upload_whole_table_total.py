@@ -373,6 +373,7 @@ async def test_quantity_question(monkeypatch, stream, prefix, tail):
 @pytest.mark.parametrize("operation", [
     "÷2", "/2", "×2", "*2", "+2", "-2", "除以二", "乘以两倍", "加二", "减二",
     "减半", "翻倍", "打八折", "乘以三", "再除以 ２", "的一半", "的三分之一",
+    "，再翻番", "翻番", "，再折算", "，再取整",
 ])
 async def test_retry_cannot_ignore_arithmetic(monkeypatch, stream, operation):
     question = f"按全表汇总产量(袋){operation}，总共多少袋？"

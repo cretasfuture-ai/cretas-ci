@@ -580,7 +580,9 @@ WITH pending_anchors AS (
       AND s.deleted_at IS NULL AND p.deleted_at IS NULL
       AND jsonb_extract_path_text(s.summary, CAST('stopCostPending' AS text)) = 'true'
 )
-SELECT DISTINCT i.id AS shipment_line_id, COALESCE(shipped.meta->>'costAdjustedMonth',shipped.meta->>'costOrderAdjustedMonth') adjusted_month, COALESCE(explicit_item.id, legacy_item.id) AS sales_order_item_id
+SELECT DISTINCT i.id AS shipment_line_id, COALESCE(shipped.meta->>'costAdjustedMonth',shipped.meta->>'costOrderAdjustedMonth') adjusted_month, COALESCE(explicit_item.id, legacy_item.id) AS sales_order_item_id,
+    CASE WHEN i.sales_order_item_id IS NULL AND legacy_item.id IS NULL THEN so.id END AS fallback_order_id,
+    i.product_type_id AS fallback_sku
 FROM sales_delivery_records r
 JOIN sales_delivery_items i ON i.delivery_record_id = r.id AND i.deleted_at IS NULL
 LEFT JOIN sales_orders so ON so.id = r.sales_order_id AND so.factory_id = r.factory_id AND so.deleted_at IS NULL
@@ -764,9 +766,22 @@ async def gross_margin(
         rows = await conn.fetch(
             f"""
             WITH pending AS ({_PENDING_SHIPMENT_LINES}),
+            affected AS (
+                SELECT shipment_line_id, sales_order_item_id FROM pending WHERE sales_order_item_id IS NOT NULL
+                UNION ALL
+                SELECT p.shipment_line_id, oi.id
+                FROM pending p JOIN sales_order_items oi
+                  ON oi.sales_order_id = p.fallback_order_id AND oi.product_type_id = p.fallback_sku
+                 AND oi.deleted_at IS NULL
+            ),
             pending_items AS (
-                SELECT sales_order_item_id, COUNT(*) AS pending_count
-                FROM pending WHERE sales_order_item_id IS NOT NULL GROUP BY sales_order_item_id
+                -- Mask every candidate, but count each shipment only once within the SKU.
+                SELECT sales_order_item_id, COUNT(*) FILTER (WHERE pos = 1) AS pending_count
+                FROM (
+                    SELECT sales_order_item_id,
+                           ROW_NUMBER() OVER (PARTITION BY shipment_line_id ORDER BY sales_order_item_id) AS pos
+                    FROM affected
+                ) ranked GROUP BY sales_order_item_id
             ),
             margin_items AS (
                 SELECT item.sales_order_id, item.product_type_id, item.product_name, item.unit,

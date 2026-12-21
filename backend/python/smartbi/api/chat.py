@@ -1649,9 +1649,10 @@ def _matches_record_count(count: str, size: int) -> bool:
     return count == expected
 
 
+# Keep internal whitespace in the count so unsupported grouping cannot pass as a suffix.
 _TABLE_RECORDS = re.compile(
     r"(?<![\d零一二两三四五六七八九十百千])"
-    r"([\d零一二两三四五六七八九十百千]+(?:[,，]+[0-9]+)*)\s*条\s*记录"
+    r"([\d零一二两三四五六七八九十百千]+(?:[,，\s]+[\d零一二两三四五六七八九十百千]+)*)\s*条\s*记录"
 )
 
 

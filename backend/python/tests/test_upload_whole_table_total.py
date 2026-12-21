@@ -18,6 +18,7 @@ QUESTION = "请按整张表汇总两条记录的产量(袋)，总共多少袋？
     (QUESTION, ROWS, "1,420", "袋"),
     (QUESTION.replace("两条", "二条"), ROWS, "1,420", "袋"),
     (QUESTION.replace("两条", "2条"), ROWS, "1,420", "袋"),
+    (QUESTION.replace("两条", "2 条"), ROWS, "1,420", "袋"),
     (QUESTION.replace("两条", "十二条"), ROWS * 6, "8,520", "袋"),
     (QUESTION.replace("两条", "1,002条"), ROWS * 501, "711,420", "袋"),
     ("按全表汇总3条记录的重量（kg）,总共多少kg?", [{"重量(kg)": n} for n in (7, 16, 8)], "31", "kg"),
@@ -176,6 +177,21 @@ async def test_scope_claim_cannot_override_source(monkeypatch, stream, question)
     answer, _, wire = await _route(monkeypatch, question, ROWS, whole_table_plan("产量(袋)"),
                                    granted=True, stream=stream)
     assert "1,420" not in wire and "1420" not in answer
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("count", ["1 002", "1\u202f002", "1, 002", "1 02"])
+async def test_split_record_count_blocks_retry(monkeypatch, stream, count):
+    from smartbi.api.chat import _rollup_retry_fields
+    from smartbi.services.upload_daily_ask import upload_rollup_refusal
+
+    question = QUESTION.replace("两条", count + "条")
+    answer, calls, wire = await _route(monkeypatch, question, ROWS, whole_table_plan("产量(袋)"),
+                                       granted=True, stream=stream)
+    assert "无法按" in answer and "1,420" not in wire and "1420" not in wire
+    assert not calls
+    refusal = upload_rollup_refusal(question, "zh-CN")
+    assert _rollup_retry_fields(refusal, question, pd.DataFrame(ROWS), [], "zh-CN") is None
 
 
 @pytest.mark.parametrize("stream", [False, True])

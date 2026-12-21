@@ -35,9 +35,12 @@ STOCK_RESULT = re.compile(
 )
 
 
-COUNT_VALUE = r"[ \t]*(?:缺失|\d+)[ \t]*(?=[，,]|$)"
 SOURCE_MARKER = r"来源[^\S\n]*[:：]"
 # An appended source ends the value but still conflicts in the original body.
+COUNT_VALUE = (
+    r"[ \t]*(?:缺失|\d+)"
+    r"(?=[ \t]*(?:[，,]|$)|[^\S\n]*(?:数据)?" + SOURCE_MARKER + r")"
+)
 OUTPUT_VALUE = (
     r"[ \t]*(?:缺失|\d+(?:\.\d+)?(?:[ \t]*kg)?)"
     r"(?=$|[^\S\n]*(?:[，,][^\S\n]*)?(?:数据)?" + SOURCE_MARKER + r")"

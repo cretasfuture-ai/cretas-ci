@@ -258,6 +258,22 @@ class AnswerSources(unittest.TestCase):
                         expected[case] = verdict
                         self.assertEqual(check.audit(self.root), (code, expected))
 
+    def test_source_after_batch_count_preserves_metric_validation(self):
+        for prefix, marker in (
+            ("生产批次：2，今日产量：10kg\n全部进行中批次：", " 来源：销售订单"),
+            (DASH.splitlines()[0] + "\n今日产量：10kg\n今日新建生产批次：", "数据来源 : 销售订单"),
+        ):
+            for value, verdict in (
+                ("48", "source_mismatch"),
+                ("缺失", "source_mismatch"),
+                ("48.5", "inconclusive"),
+                ("48查询失败", "inconclusive"),
+                ("", "inconclusive"),
+            ):
+                answer = prefix + value + marker
+                with self.subTest(answer=answer):
+                    self.assertEqual(check.inspect_answer("dashboard", answer), verdict)
+
     def test_wrong_scope_or_invalid_snapshot(self):
         for answer in (DASH.replace("不含", "包含"), DASH.replace("订单", ""),
                        DASH.replace("2026-12-15", "2026-02-30"), STOCK):

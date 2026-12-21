@@ -810,8 +810,10 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
         if prefix := _EXPLICIT_COUNT_TOTAL.match(statement):
             count = _COUNT.match(statement, prefix.end())
             if count and _COUNTING_UNIT.fullmatch(count["unit"]):
-                suffix = statement[count.end():]
-                if not suffix or (count["unit"] == "条" and suffix == "记录"):
+                suffix = statement[count.end():].lstrip()
+                if count["unit"] == "条":
+                    suffix = suffix.removeprefix("记录").lstrip()
+                if not suffix or re.match(r"[，,；;。.!！?？]\s*其中", suffix):
                     return level
     return None
 

@@ -1759,14 +1759,15 @@ def _accept_rollup_plan(planned, retry_fields, question):
         return False
     # Independently check observable column and count conflicts.
     before, _, after = question.partition(column)
-    if any(col and col != column and col in before + after for col in frame):
-        return False
     scope = before + " " + after
     # A row position is never evidence for an unconditional total.
     records = _TABLE_RECORDS.findall(scope)
     if len(records) > 1 or any(ordinal for ordinal, _ in records):
         return False
     scope = _TABLE_RECORDS.sub(" ", scope)
+    # A header such as 记录 is only a second field outside the verified count.
+    if any(col and col != column and col in scope for col in frame):
+        return False
 
     # A scalar has no binding for a residual entity, time, location or
     # prepositional constraint, even when the source lacks that dimension.

@@ -182,6 +182,25 @@ async def test_scope_claim_cannot_override_source(monkeypatch, stream, question)
 
 
 @pytest.mark.parametrize("stream", [False, True])
+async def test_record_header_in_verified_count(monkeypatch, stream):
+    rows = [{"记录": "甲", "产量(袋)": 3}, {"记录": "乙", "产量(袋)": 5}]
+    answer, calls, _ = await _route(monkeypatch, QUESTION, rows, whole_table_plan("产量(袋)"),
+                                    granted=True, stream=stream)
+    assert len(calls) == 1 and "whole_table" in calls[0]
+    assert "8.00 袋" in answer, answer
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("phrase", ["三条记录的", "第二条记录的", "两条记录的记录和"])
+async def test_record_header_cannot_hide_conflicts(monkeypatch, stream, phrase):
+    rows = [{**row, "记录": row["产品"]} for row in ROWS]
+    question = QUESTION.replace("两条记录的", phrase)
+    answer, _, wire = await _route(monkeypatch, question, rows, whole_table_plan("产量(袋)"),
+                                   granted=True, stream=stream)
+    assert "无法按" in answer and "1,420" not in wire and "1420" not in wire
+
+
+@pytest.mark.parametrize("stream", [False, True])
 @pytest.mark.parametrize("classifier", ["条", "行", "份"])
 async def test_short_record_count(monkeypatch, stream, classifier):
     for count in ("三", "3", "1 002", "两", "2"):

@@ -265,6 +265,46 @@ class ReportCostQueryToolContractTest {
     }
 
     @Test
+    void missingLaborDoesNotProduceZeroAmountsOrShares() throws Exception {
+        ProductionBatch missing = batch("酱鸭", "100", "50", "0", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false);
+        missing.setLaborCost(null);
+        thisMonth.add(missing);
+        JsonNode reply = run("{}").get("data");
+        JsonNode data = reply.get("data");
+        assertEquals(1, data.get("costIncompleteBatchCount").asInt());
+        assertTrue(reply.get("message").asText().contains("没有成本齐全的批次"));
+        for (String field : List.of("totals", "composition", "charts", "comparison", "products")) {
+            assertFalse(data.has(field), field);
+        }
+    }
+
+    @Test
+    void missingLaborIsExcludedFromBothPeriodsAndProductTotals() throws Exception {
+        thisMonth.add(batch("酱鸭", "100", "50", "0", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false));
+        ProductionBatch missing = batch("卤牛肉", "100", "50", "0", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false);
+        missing.setLaborCost(null);
+        thisMonth.add(missing);
+        lastPeriod.add(missing);
+        JsonNode data = run("{}").get("data").get("data");
+        assertEquals(1, data.get("costIncompleteBatchCount").asInt());
+        assertEquals(150, data.get("totals").get("totalCost").asInt());
+        assertEquals(50, data.get("totals").get("laborCost").asInt());
+        assertEquals(33.3, data.get("composition").get(1).get("sharePct").asDouble(), 0.001);
+        assertEquals(1, data.get("products").size());
+        assertEquals(1, data.get("previousCostIncompleteBatchCount").asInt());
+        assertEquals(0, data.get("previousCostedBatchCount").asInt());
+    }
+
+    @Test
+    void recordedZeroLaborRemainsValid() throws Exception {
+        thisMonth.add(batch("酱鸭", "100", "0", "0", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false));
+        JsonNode data = run("{}").get("data").get("data");
+        assertEquals(100, data.get("totals").get("totalCost").asInt());
+        assertEquals(0.0, data.get("totals").get("laborCost").asDouble(Double.NaN));
+        assertEquals(0.0, data.get("composition").get(1).get("sharePct").asDouble(Double.NaN));
+    }
+
+    @Test
     void mixedUnits_areNeverAddedTogether() throws Exception {
         thisMonth.add(batch("酱鸭", "100", "0", "0", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false));
         thisMonth.add(batch("酱鸭", "100", "0", "0", "0", "5", "kg", ProductionBatchStatus.COMPLETED, false));

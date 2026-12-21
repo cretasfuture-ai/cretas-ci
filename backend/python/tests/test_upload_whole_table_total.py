@@ -181,6 +181,33 @@ async def test_compute_cannot_override_scope(monkeypatch, stream, question):
 
 
 @pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("column,tail,expected", [
+    ("计划产量(袋)", "", "40.00 袋"),
+    ("产量(袋)", "，总共多少袋呢？", "1,420.00 袋"),
+    ("计划产量(袋)", "，总共多少袋呢？", "40.00 袋"),
+])
+async def test_explicit_total_field(monkeypatch, stream, column, tail, expected):
+    question = f"按全表汇总{column}{tail}"
+    answer, calls, _ = await _route(monkeypatch, question, ROWS, sum_plan(column),
+                                    granted=True, stream=stream)
+    assert expected in answer, answer
+    assert len(calls) == 1 and question in calls[0]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("question", [
+    "按全表汇总产量(袋)和计划产量(袋)",
+    "按全表汇总计划产量(袋)产量(袋)",
+    "按全表汇总计划产量(袋)，总共多少箱呢？",
+    "按全表汇总计划产量(袋)，总共多少袋子呢？",
+])
+async def test_ambiguous_total_or_wrong_unit(monkeypatch, stream, question):
+    answer, _, wire = await _route(monkeypatch, question, ROWS, sum_plan("计划产量(袋)"),
+                                   granted=True, stream=stream)
+    assert "40.00" not in answer and "1,420" not in wire
+
+
+@pytest.mark.parametrize("stream", [False, True])
 async def test_wrong_sum_column(monkeypatch, stream):
     answer, calls, _ = await _route(monkeypatch, QUESTION, ROWS, sum_plan("计划产量(袋)"),
                                      granted=True, stream=stream)

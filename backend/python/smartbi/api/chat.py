@@ -1659,14 +1659,19 @@ def _rollup_retry_fields(outcome, question, frame, fields, locale):
             or outcome != upload_rollup_refusal(question, locale)):
         return None
     matches = [col for col in frame if col in question and _ADDITIVE.search(col)]
-    if len(matches) != 1:
+    if not matches:
         return None
-    column = matches[0]
+    # A shorter header inside the selected header is not a second mention.
+    column = max(matches, key=len)
+    before, _, after = question.partition(column)
+    if any(col in before or col in after for col in matches):
+        return None
     suffix = re.fullmatch(r"([^()（）]+)(?:\((\w+)\)|（(\w+)）)", column)
     if not suffix or _non_additive_metric(column):
         return None
     name, unit = suffix[1], suffix[2] or suffix[3]
-    if any(value != unit for value in re.findall(r"多少([A-Za-z\u4e00-\u9fff]+)", question)):
+    if any(value not in (unit, unit + "呢")
+           for value in re.findall(r"多少([A-Za-z\u4e00-\u9fff]+)", question)):
         return None
     if sum(c in frame for c in (f"{name}({unit})", f"{name}（{unit}）")) != 1:
         return None
@@ -1675,7 +1680,7 @@ def _rollup_retry_fields(outcome, question, frame, fields, locale):
         return None
     # A generic group refusal can also mean a missing dimension. Only the
     # whole table can be bound to a sum with no grouping keys.
-    scope = question.replace(column, "", 1)
+    scope = before + after
     scope, bound = re.subn(r"按\s*(?:整张表|全表)\s*(?=汇总|合计|总计|统计)", "", scope)
     if bound != 1:
         return None

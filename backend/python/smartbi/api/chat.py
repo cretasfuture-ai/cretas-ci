@@ -1626,10 +1626,31 @@ async def _load_upload_field_meta(conn, upload_id, factory_id):
         return []
 
 
+def _matches_record_count(count: str, size: int) -> bool:
+    """Compare the entire count to the authorized row count, never a numeric suffix."""
+    if count.isascii() and count.isdecimal():
+        return count.lstrip("0") == str(size)
+    if not 0 < size < 10000:
+        return False
+    digits = "零一二三四五六七八九"
+    expected = ""
+    for divisor, place in ((1000, "千"), (100, "百"), (10, "十"), (1, "")):
+        digit, size = divmod(size, divisor)
+        if digit:
+            expected += digits[digit] + place
+        elif expected and size and not expected.endswith("零"):
+            expected += "零"
+    if expected.startswith("一十"):
+        expected = expected[1:]
+    if count == "两" or count.startswith(("两百", "两千")):
+        count = "二" + count[1:]
+    return count == expected
+
+
 def _rollup_retry_fields(outcome, question, frame, fields, locale):
     """Retry only a generic rollup miss with one explicit, unit-bearing source field."""
     from smartbi.services.upload_daily_ask import (
-        _ADDITIVE, _UNIT_HEADER, _UNPARSED_SCOPE, _non_additive_metric,
+        _ADDITIVE, _DAILY_FILLER, _UNIT_HEADER, _UNPARSED_SCOPE, _non_additive_metric,
         upload_rollup_intent, upload_rollup_refusal,
     )
 
@@ -1652,10 +1673,20 @@ def _rollup_retry_fields(outcome, question, frame, fields, locale):
     units = [col for col in frame if _UNIT_HEADER.fullmatch(col)]
     if units and (len(units) != 1 or not frame[units[0]].astype(str).str.strip().eq(unit).all()):
         return None
-    for count in re.findall(r"([0-9]+|[一二两三四五六七八九十])条记录", question):
-        expected = int(count) if count.isdecimal() else "零一二三四五六七八九十".index(count.replace("两", "二"))
-        if expected != len(frame):
-            return None
+    # A generic group refusal can also mean a missing dimension. Only the
+    # whole table can be bound to a sum with no grouping keys.
+    scope = question.replace(column, "", 1)
+    scope, bound = re.subn(r"按\s*(?:整张表|全表)\s*(?=汇总|合计|总计|统计)", "", scope)
+    if bound != 1:
+        return None
+    records = re.compile(r"([0-9零一二两三四五六七八九十百千]+)\s*条\s*记录")
+    if any(not _matches_record_count(count, len(frame)) for count in records.findall(scope)):
+        return None
+    # Reject leftover dimensions, qualifiers and unparsed count prefixes.
+    remaining = records.sub("", scope).replace(f"多少{unit}", "多少")
+    remaining = re.sub(r"汇总|合计|总计", "", remaining)
+    if _DAILY_FILLER.sub("", remaining).strip(" \t\r\n，,。？?！!"):
+        return None
     role = next((f for f in fields or [] if f.get("original_name") == column), {"original_name": column})
     if role.get("unit") and role["unit"] != unit:
         return None

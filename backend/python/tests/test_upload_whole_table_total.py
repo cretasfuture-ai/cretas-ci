@@ -16,6 +16,9 @@ QUESTION = "请按整张表汇总两条记录的产量(袋)，总共多少袋？
 @pytest.mark.parametrize("stream", [False, True])
 @pytest.mark.parametrize("question,rows,total,unit", [
     (QUESTION, ROWS, "1,420", "袋"),
+    (QUESTION.replace("两条", "二条"), ROWS, "1,420", "袋"),
+    (QUESTION.replace("两条", "2条"), ROWS, "1,420", "袋"),
+    (QUESTION.replace("两条", "十二条"), ROWS * 6, "8,520", "袋"),
     ("按全表汇总3条记录的重量（kg）,总共多少kg?", [{"重量(kg)": n} for n in (7, 16, 8)], "31", "kg"),
     ("按全表汇总产量(袋)，总共多少袋", ROWS, "1,420", "袋"),
 ])
@@ -159,6 +162,11 @@ async def test_missing_inventory(monkeypatch, field):
     QUESTION.replace("两条", "三条"),
     QUESTION.replace("多少袋", "多少箱"),
     QUESTION + "仅限甲",
+    QUESTION.replace("两条", "十二条"),
+    QUESTION.replace("两条", "一百零二条"),
+    QUESTION.replace("两条", "十2条"),
+    "按不存在的车间汇总产量(袋)",
+    "按全表按车间汇总产量(袋)",
 ])
 async def test_compute_cannot_override_scope(monkeypatch, stream, question):
     answer, _, wire = await _route(monkeypatch, question, ROWS, sum_plan("产量(袋)"),

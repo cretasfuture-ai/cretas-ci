@@ -51,6 +51,25 @@ async def test_conflicting_source(monkeypatch, stream, extra):
 
 
 @pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("extra", [{}, {"单位": "袋"}])
+async def test_good_count_exact_unit(monkeypatch, stream, extra):
+    rows = [{"良品数(袋)": n, **extra} for n in (1000, 420)]
+    answer, calls, _ = await _route(monkeypatch, QUESTION.replace("产量", "良品数"), rows,
+                                    {"intent": "none"}, granted=True, stream=stream)
+    assert "1,420.00 袋" in answer, answer
+    assert not calls
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("row_units", [("箱", "箱"), ("袋", "箱")])
+async def test_good_count_conflicting_units(monkeypatch, stream, row_units):
+    rows = [{"良品数(袋)": n, "单位": unit} for n, unit in zip((1000, 420), row_units)]
+    answer, _, wire = await _route(monkeypatch, QUESTION.replace("产量", "良品数"), rows,
+                                   {"intent": "none"}, granted=True, stream=stream)
+    assert all("1,420" not in text and "1420" not in text for text in (answer, wire)), answer
+
+
+@pytest.mark.parametrize("stream", [False, True])
 @pytest.mark.parametrize("field", ["金额", "单价"])
 async def test_restricted_column(monkeypatch, stream, field):
     rows = [{"产品": row["产品"], f"{field}(元)": row["产量(袋)"]} for row in ROWS]

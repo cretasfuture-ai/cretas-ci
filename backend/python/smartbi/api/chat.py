@@ -1628,7 +1628,7 @@ async def _load_upload_field_meta(conn, upload_id, factory_id):
 
 def _whole_table_total(question: str, frame):
     """Bind only a complete whole-table request against the full authorized upload."""
-    from smartbi.services.upload_daily_ask import _UNIT_HEADER, _UNIT_IN_FIELD, _USES_ROW_UNIT
+    from smartbi.services.upload_daily_ask import _UNIT_HEADER, _UNIT_IN_FIELD, _USES_ROW_UNIT, _metric_base
 
     match = re.fullmatch(
         r"请?按(?:整张表|全表)汇总(?:(两|[一二三四五六七八九十]|[1-9][0-9]{0,6})条记录的)?"
@@ -1653,7 +1653,8 @@ def _whole_table_total(question: str, frame):
     detected = _UNIT_IN_FIELD.findall(metric)
     if detected and detected[-1] != unit:
         return question, frame
-    if _USES_ROW_UNIT.search(metric):
+    # The total renderer also reads row units for good counts.
+    if _USES_ROW_UNIT.search(metric) or _metric_base(metric) == "良品数":
         units = [col for col in frame if _UNIT_HEADER.fullmatch(col)]
         if units and (len(units) != 1 or not frame[units[0]].astype(str).str.strip().eq(unit).all()):
             return question, frame

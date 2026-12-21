@@ -35,15 +35,15 @@ STOCK_RESULT = re.compile(
 )
 
 
-SOURCE_MARKER = r"来源[^\S\n]*[:：]"
+SOURCE_MARKER = r"(?:(?:数据)?来源[^\S\n]*[:：]|数据来源于)"
 # An appended source ends the value but still conflicts in the original body.
 COUNT_VALUE = (
     r"[ \t]*(?:缺失|\d+)"
-    r"(?=[ \t]*(?:[，,]|$)|[^\S\n]*(?:数据)?" + SOURCE_MARKER + r")"
+    r"(?=[ \t]*(?:[，,]|$)|[^\S\n]*" + SOURCE_MARKER + r")"
 )
 OUTPUT_VALUE = (
     r"[ \t]*(?:缺失|\d+(?:\.\d+)?(?:[ \t]*kg)?)"
-    r"(?=$|[^\S\n]*(?:[，,][^\S\n]*)?(?:数据)?" + SOURCE_MARKER + r")"
+    r"(?=$|[^\S\n]*(?:[，,][^\S\n]*)?" + SOURCE_MARKER + r")"
 )
 # A heading may introduce the first field. A time qualifier is part of its name.
 FIELD_START = r"(?:^|[，,：:])[ \t]*"
@@ -57,7 +57,7 @@ def inspect_answer(kind, answer):
     sources = []
     findings = []
     for line in map(str.strip, answer.splitlines()):
-        if line.startswith("来源") or re.match(r"数据来源\s*[:：]", line):
+        if line.startswith("来源") or re.match(SOURCE_MARKER, line):
             sources.append(line)
         elif line:
             findings.append(line)

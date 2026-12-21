@@ -222,6 +222,8 @@ class AnswerSources(unittest.TestCase):
                      "来源：生产仪表盘，当前快照 2026-12-22T00:00:00Z（不含销售收入和订单）")
         for kind, answer, conflicting in (
             ("dashboard", dashboard, dashboard + "\n数据来源：销售订单"),
+            ("dashboard", dashboard, dashboard + "\n数据来源于销售订单"),
+            ("stock", STOCK, STOCK + "\n数据来源于销售订单"),
             ("stock", STOCK, "  数据来源 : 销售订单\n" + STOCK),
         ):
             with self.subTest(kind=kind):
@@ -232,6 +234,8 @@ class AnswerSources(unittest.TestCase):
         stock = "暂无低库存预警项\n来源：当前可见原料库存与安全库存设置，快照 2026-12-22T00:00:00Z"
         for kind, answer, marker in (
             ("stock", stock, "，数据来源：销售订单"),
+            ("stock", stock, "，数据来源于销售订单"),
+            ("dashboard", DASH, "，数据来源于销售订单"),
             ("stock", stock, ", 来源 : 销售订单"),
             ("dashboard", DASH, "，数据来源: 销售订单"),
         ):
@@ -244,7 +248,8 @@ class AnswerSources(unittest.TestCase):
     def test_source_after_output_preserves_metric_validation(self):
         case = "business-sales"
         for snapshot in ("", DASH.splitlines()[0] + "\n"):
-            for marker in ("，数据来源：销售订单", ", 来源 : 销售订单", "\t来源：销售订单"):
+            for marker in ("，数据来源：销售订单", ", 来源 : 销售订单", "\t来源：销售订单",
+                           "，数据来源于销售订单"):
                 for value, code, verdict in (
                     ("10kg", 1, "source_mismatch"),
                     ("缺失", 1, "source_mismatch"),

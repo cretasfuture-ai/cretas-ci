@@ -114,3 +114,51 @@ async def test_session_failure_removes_only_current_upload(tmp_path, monkeypatch
     assert other.read_bytes() == b"keep"
     if failure != "open":
         db.close.assert_called_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fail_insert", [True, False])
+async def test_csv_worker_closes_reader_before_cleanup(tmp_path, monkeypatch, fail_insert):
+    import pandas as pd
+    from unittest.mock import AsyncMock, MagicMock
+
+    path = tmp_path / "multi.csv"
+    path.write_bytes(b"qty\n" + b"1\n" * 5001)
+    db = MagicMock()
+    upload = db.query.return_value.filter_by.return_value.first.return_value
+    upload.file_name = path.name
+    monkeypatch.setattr(excel_async, "SessionLocal", lambda: db)
+    mapper = MagicMock()
+    mapper.return_value.map_fields = AsyncMock(return_value=Mock(field_mappings=[], table_type=None))
+    monkeypatch.setattr("smartbi.services.semantic_mapper.SemanticMapper", mapper)
+    monkeypatch.setattr("smartbi.services.timeseries_writer.write_timeseries", AsyncMock(return_value=0))
+    monkeypatch.setattr(excel_async, "sheet_merger_enabled", lambda: False)
+    monkeypatch.setattr(excel_async, "silver_dual_write_enabled", lambda: False)
+    monkeypatch.setattr(excel_async, "run_b_writers", AsyncMock())
+    monkeypatch.setattr(excel_async, "schedule_materialization", Mock())
+    monkeypatch.setattr("smartbi.config.get_pg_pool", AsyncMock())
+    monkeypatch.setattr("smartbi.agent.narrative_cache.NarrativeCacheService", Mock(return_value=AsyncMock()))
+    monkeypatch.setattr("smartbi.capability.api._get_calculator", AsyncMock(return_value=Mock()))
+
+    handles = []
+    read_csv = pd.read_csv
+
+    def track_reader(*args, **kwargs):
+        result = read_csv(*args, **kwargs)
+        if kwargs.get("chunksize"):
+            handles.append(result.handles.handle)
+        return result
+
+    monkeypatch.setattr(pd, "read_csv", track_reader)
+    insert = Mock(side_effect=RuntimeError("insert failed") if fail_insert else None)
+    monkeypatch.setattr("psycopg2.extras.execute_values", insert)
+    await excel_async._async_worker_impl(1, str(path), "TEST", None, 10, None, None)
+
+    assert [len(call.args[2]) for call in insert.call_args_list] == ([5000] if fail_insert else [5000, 1])
+    assert upload.upload_status == ("FAILED" if fail_insert else "COMPLETED")
+    assert upload.row_count == (0 if fail_insert else 5001)
+    if fail_insert:
+        assert upload.error_message == "RuntimeError: insert failed"
+    assert not path.exists()
+    handle, = handles
+    assert handle.closed

@@ -701,32 +701,33 @@ async def _async_worker_impl(
                 read_kwargs["encoding"] = "gbk"
                 chunks_iter = pd.read_csv(**read_kwargs)
 
-        for chunk_df in chunks_iter:
-            # NaN → None so JSON serialization writes null not NaN
-            chunk_df = chunk_df.replace({np.nan: None})
+        with closing(chunks_iter):
+            for chunk_df in chunks_iter:
+                # NaN → None so JSON serialization writes null not NaN
+                chunk_df = chunk_df.replace({np.nan: None})
 
-            # Build row records. Use itertuples(index=False) for speed —
-            # 3-4× faster than iterrows on wide dfs.
-            chunk_cols = list(chunk_df.columns)
-            # Pre-compute col→index for period/category extraction (γ-1b)
-            time_idx = chunk_cols.index(time_col) if time_col and time_col in chunk_cols else -1
-            cat_idx = chunk_cols.index(category_col) if category_col and category_col in chunk_cols else -1
-            records = []
-            for tpl in chunk_df.itertuples(index=False, name=None):
-                row_dict = {chunk_cols[j]: tpl[j] for j in range(len(chunk_cols))}
-                period_val = _fmt_period(tpl[time_idx]) if time_idx >= 0 else None
-                category_val = _fmt_category(tpl[cat_idx]) if cat_idx >= 0 else None
-                records.append((
-                    factory_id, upload_id, "Sheet1", row_index, Json(row_dict),
-                    period_val, category_val,
-                ))
-                row_index += 1
+                # Build row records. Use itertuples(index=False) for speed —
+                # 3-4× faster than iterrows on wide dfs.
+                chunk_cols = list(chunk_df.columns)
+                # Pre-compute col→index for period/category extraction (γ-1b)
+                time_idx = chunk_cols.index(time_col) if time_col and time_col in chunk_cols else -1
+                cat_idx = chunk_cols.index(category_col) if category_col and category_col in chunk_cols else -1
+                records = []
+                for tpl in chunk_df.itertuples(index=False, name=None):
+                    row_dict = {chunk_cols[j]: tpl[j] for j in range(len(chunk_cols))}
+                    period_val = _fmt_period(tpl[time_idx]) if time_idx >= 0 else None
+                    category_val = _fmt_category(tpl[cat_idx]) if cat_idx >= 0 else None
+                    records.append((
+                        factory_id, upload_id, "Sheet1", row_index, Json(row_dict),
+                        period_val, category_val,
+                    ))
+                    row_index += 1
 
-            with raw_conn.cursor() as cur:
-                execute_values(cur, INSERT_SQL, records, page_size=500)
-            raw_conn.commit()
-            total_rows += len(records)
-            logger.info(f"[stream-worker] upload {upload_id}: {total_rows} rows persisted")
+                with raw_conn.cursor() as cur:
+                    execute_values(cur, INSERT_SQL, records, page_size=500)
+                raw_conn.commit()
+                total_rows += len(records)
+                logger.info(f"[stream-worker] upload {upload_id}: {total_rows} rows persisted")
 
         # --- Step 4: finalize ---
         # Keep the storage map for downstream consumers. The status route serializes it.

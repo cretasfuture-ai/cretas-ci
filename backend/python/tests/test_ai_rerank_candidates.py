@@ -5,6 +5,7 @@
 import asyncio
 from dataclasses import replace
 
+import httpx
 import pytest
 
 from ai import registry
@@ -173,3 +174,11 @@ def test_client_returns_scores_in_document_order(monkeypatch):
 def test_client_failures_return_none(monkeypatch, resp, exc):
     _patch_client(monkeypatch, resp, exc)
     assert asyncio.run(RerankClient("u", "k").scores("q", ["a", "b"])) is None
+
+
+@pytest.mark.parametrize("exc", [httpx.ReadTimeout(""), httpx.ConnectError("private-detail")])
+def test_rerank_failure_logs_exception_type_without_message(monkeypatch, caplog, exc):
+    _patch_client(monkeypatch, exc=exc)
+    assert asyncio.run(RerankClient("u", "k").scores("q", ["a"])) is None
+    assert f"rerank failed: {type(exc).__name__}" in caplog.messages
+    assert "private-detail" not in caplog.text

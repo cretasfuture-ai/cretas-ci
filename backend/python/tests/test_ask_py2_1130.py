@@ -455,15 +455,19 @@ async def test_share_bound_order_day(monkeypatch, role, op, expected, amounts):
     await _assert_bound_share(monkeypatch, "订单日", op, expected, amounts, DAY_FILTER["value"], meta)
 
 
+@pytest.mark.parametrize("role", [
+    None, {}, {"is_dimension": False, "is_measure": False}, {"is_dimension": True}, {"is_time": True},
+], ids=["absent", "name-only", "roles-false", "dimension", "time"])
 @pytest.mark.parametrize("op,product,amount", [
     ("!=", "B", 20), ("==", "A", 10), ("<=", "A", 10), (">", "B", 20),
 ])
-async def test_share_bound_receipt_day_without_metadata(op, product, amount):
+async def test_share_bound_receipt_day(role, op, product, amount):
+    meta = None if role is None else [{"original_name": "签收日", **role}, *META[1:]]
     frame = pd.DataFrame({"签收日": ["2026-10-02 09:00:00", "2026-10-03 15:00:00"],
                           "产品": ["A", "B"], "产量": [10, 20]})
     plan = {**GROUP_SHARE, "filters": [{**DAY_FILTER, "col": "签收日", "op": op}]}
     outcome = await answer_row_level(f"签收日{op}2026-10-02 的各产品产量占比", frame, list(frame.columns),
-                                     _planner(plan, []), None, bind_answer=True)
+                                     _planner(plan, []), meta, bind_answer=True)
     assert outcome.kind == "computed" and "命中 1 / 2 行" in outcome.text, outcome.text
     assert f"| {product} | {amount} |" in outcome.text
     fact, = [f for items in outcome.result.supplemental_facts.values() for f in items]

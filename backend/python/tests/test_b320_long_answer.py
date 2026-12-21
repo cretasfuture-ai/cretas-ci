@@ -105,6 +105,8 @@ def test_markdown_group_with_count_suffix():
         assert _count_group_level(f"## 上海（{count}）", {"上海"}, None) == 2
     assert _count_group_level("## 南京（共2趟）", {"上海"}, None) is None
     assert _count_group_level("## 上海（共2趟待核实）", {"上海"}, None) is None
+    assert _count_group_level("## 南京（共2趟，占25%）", {"上海"}, None) is None
+    assert _count_group_level("## 上海（共2趟，占25）", {"上海"}, None) is None
 
 
 def test_markdown_dimension_detail_group_level():
@@ -261,6 +263,8 @@ def test_subset_count_cannot_replace_grouped_source_total(body):
     ("## 上海总览：明细\n共有5趟。", "## 上海总览：明细\n共有8趟。"),
     ("**上海**\n共有2趟。", None),
     ("**上海（共2趟）**\n共有2趟。", None),
+    ("## 上海（共2趟，占25%）\n共有2趟。", None),
+    ("## 城市：上海(共2趟, 占 25.0%)\n共有2趟。", None),
     ("按城市统计\n  **上海（共2趟）**\n    **明细**\n共有2趟。\n  **总览**\n共有5趟。",
      "按城市统计\n  **上海（共2趟）**\n    **明细**\n共有2趟。\n  **总览**\n共有8趟。"),
     ("**上海市（共2趟）**\n共有5趟。", "**上海市（共2趟）**\n共有8趟。"),

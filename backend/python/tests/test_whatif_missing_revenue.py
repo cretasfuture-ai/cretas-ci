@@ -251,7 +251,10 @@ def test_qualified_sales_cannot_displace_usd_amount(header, amount_first):
     assert result["costStructure"]["totalRevenue"] == 900
 
 
-@pytest.mark.parametrize("header", ["Number of Sales", "numberOfSales", "NUMBER_OF_SALES", "Number of Net Sales"])
+@pytest.mark.parametrize("header", [
+    "Number of Sales", "numberOfSales", "NUMBER_OF_SALES", "Number of Net Sales",
+    "No. of Sales", "# of Sales", "NO_OF_SALES", "No.of Net Sales", "#ofSales", "Sales (kg)",
+])
 def test_sales_count_prefix_is_not_revenue(header):
     import pandas as pd
 
@@ -264,6 +267,21 @@ def test_sales_count_prefix_is_not_revenue(header):
         result = simulator.simulate(pd.DataFrame([data]), [ScenarioInput()])
         assert result["costStructure"]["revenueColumn"] == "Amount"
         assert result["costStructure"]["totalRevenue"] == 900
+
+
+@pytest.mark.parametrize("header", ["Sales (CAD)", "Sales (USD)", "Net Sales [CAD]"])
+@pytest.mark.parametrize("amount_position", ["absent", "first", "last"])
+def test_sales_currency_is_revenue(header, amount_position):
+    import pandas as pd
+
+    row = {header: 120, "Cost": 75}
+    if amount_position == "first":
+        row = {"Amount": 900, **row}
+    elif amount_position == "last":
+        row["Amount"] = 900
+    result = WhatIfSimulator().simulate(pd.DataFrame([row]), [ScenarioInput()])
+    assert result["costStructure"]["revenueColumn"] == header
+    assert result["costStructure"]["totalRevenue"] == 120
 
 
 @pytest.mark.parametrize("header", ["Sales (cases)", "Sales (case)", "Refund Amount (USD)"])

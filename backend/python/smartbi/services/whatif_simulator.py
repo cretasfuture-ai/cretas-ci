@@ -38,11 +38,13 @@ _QUANTITY_UNIT = re.compile(
 
 # Bare Sales (including Net Sales) is a revenue label. An explicit suffix
 # needs monetary meaning because uploaders can supply arbitrary count units.
-_SALES_COUNT_PREFIX = re.compile(r"(?<![a-z])number[\s_-]+of(?![a-z])")
+_SALES_COUNT_PREFIX = re.compile(
+    r"(?<![a-z])(?:(?:number|no)[\s_-]+|(?:no\.|#)[\s_-]*)of(?![a-z])"
+)
 _SALES_SUFFIX = re.compile(r"(?<![a-z])sales(?![a-z])(.*)$")
 _SALES_MONEY = re.compile(
     r"(?:amount|value|revenue|total|金额|合计)?[\s_:/-]*"
-    r"(?:[(（\[]?\s*(?:usd|cny|rmb|eur|gbp|hkd|sgd|jpy|[$¥￥€£]|[千万亿]?元|人民币|美元|港元|欧元)\s*[)）\]]?)?"
+    r"(?:[(（\[]?\s*(?:usd|cad|cny|rmb|eur|gbp|hkd|sgd|jpy|[$¥￥€£]|[千万亿]?元|人民币|美元|港元|欧元)\s*[)）\]]?)?"
 )
 
 _NON_REVENUE_WORDS = (

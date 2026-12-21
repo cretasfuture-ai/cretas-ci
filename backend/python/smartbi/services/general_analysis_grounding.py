@@ -725,7 +725,11 @@ def _group_label_text(text: str, labels: set[str]) -> str:
 
 def _parenthesized_detail_group(text: str, labels: set[str]) -> str | None:
     if text.endswith("（明细）"):
-        group = _group_label_text(text.removesuffix("（明细）").rstrip(), labels)
+        raw = text.removesuffix("（明细）").rstrip()
+        group = _group_label_text(raw, labels)
+        # Heading normalization may already have removed the opening emphasis.
+        if group not in labels:
+            group = _group_label_text(raw.strip(" *\t"), labels)
         if group and group in labels:
             return group
     return None

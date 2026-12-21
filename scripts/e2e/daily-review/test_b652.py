@@ -224,6 +224,19 @@ class AnswerSources(unittest.TestCase):
                 answer = body + "\n" + STOCK.splitlines()[-1]
                 self.assertEqual(check.inspect_answer("stock", answer), verdict)
 
+    def test_hyphenated_stock_material_preserves_notices_and_sources(self):
+        prefix = "1种物料未设安全库存，无法判断这些物料的库存是否充足："
+        result = prefix + "示例面粉-A。"
+        for body, verdict in (
+            (result, "match"),
+            ("示例：\n" + result, "inconclusive"),
+            (result + "\n以上仅为示例", "inconclusive"),
+            (result + "数据来源是其他报表", "source_mismatch"),
+        ):
+            with self.subTest(body=body):
+                answer = body + "\n" + STOCK.splitlines()[-1]
+                self.assertEqual(check.inspect_answer("stock", answer), verdict)
+
     def test_truncated_stock_list_preserves_notices_and_source_checks(self):
         result = (
             "11 种物料均未设置安全库存，无法判断这些物料的库存是否充足："
@@ -231,6 +244,7 @@ class AnswerSources(unittest.TestCase):
         )
         for body, verdict in (
             (result + "。", "match"),
+            (result.replace("壬", "壬-A-1"), "match"),
             (result, "match"),
             (result + "。\n以上仅为示例", "inconclusive"),
             (result + "，数据来源是其他报表", "source_mismatch"),

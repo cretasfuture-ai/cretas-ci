@@ -158,6 +158,8 @@ def test_daily_trend_nullable_revenue(monkeypatch, role):
         {"date": date(2026, 4, 2), "revenue": Decimal("0.00"), "bill_count": 2},
         {"date": date(2026, 4, 3), "revenue": Decimal("23.00"), "bill_count": 3},
         {"date": date(2026, 4, 4), "revenue": Decimal("5.00"), "bill_count": 0},
+        {"date": date(2026, 4, 5), "revenue": None, "bill_count": None},
+        {"date": date(2026, 4, 6), "revenue": Decimal("9.00"), "bill_count": None},
     ]
 
     @asynccontextmanager
@@ -172,10 +174,10 @@ def test_daily_trend_nullable_revenue(monkeypatch, role):
     result = asyncio.run(gold_reads.get_daily_trend(request, None, None, None))
     points = result["points"]
     assert [p["date"] for p in points] == [r["date"].isoformat() for r in rows]
-    assert [p["bill_count"] for p in points] == [1, 2, 3, 0]
+    assert [p["bill_count"] for p in points] == [1, 2, 3, 0, None, None]
     if role == "finance_manager":
-        assert [p["revenue"] for p in points] == [None, 0.0, 23.0, 5.0]
-        assert [p["avg_bill_value"] for p in points] == [None, 0.0, 7.67, None]
+        assert [p["revenue"] for p in points] == [None, 0.0, 23.0, 5.0, None, 9.0]
+        assert [p["avg_bill_value"] for p in points] == [None, 0.0, 7.67, None, None, None]
     else:
         assert all(p["revenue"] is None and p["avg_bill_value"] is None for p in points)
 

@@ -1,4 +1,5 @@
 """Exercise the async upload route with a redirected system temp directory."""
+import asyncio
 import importlib.util
 import tempfile
 from io import BytesIO
@@ -67,6 +68,38 @@ async def test_single_row_upload_temp_lifecycle(tmp_path, monkeypatch):
         db.rollback.assert_called_once()
         assert len(workers) == 2
         assert not list(directory.iterdir())
+
+
+@pytest.mark.asyncio
+async def test_cancel_during_second_read_removes_only_partial_upload(tmp_path, monkeypatch):
+    monkeypatch.setattr(excel_async, "ASYNC_TMP_DIR", str(tmp_path))
+    session = Mock()
+    monkeypatch.setattr(excel_async, "SessionLocal", session)
+    other = tmp_path / "other.csv"
+    other.write_bytes(b"keep")
+    request = Request({"type": "http", "headers": [], "query_string": b""})
+    request.state.factory_id = "TEST"
+    tasks = BackgroundTasks()
+
+    class CancelOnSecondRead(UploadFile):
+        async def read(self, size=-1):
+            chunk = await super().read(size)
+            if not chunk:
+                asyncio.current_task().cancel()
+                await asyncio.sleep(0)
+            return chunk
+
+    upload = CancelOnSecondRead(BytesIO(b"qty\n1\n"), filename="one.csv")
+    task = asyncio.create_task(excel_async.auto_parse_async(
+        tasks, request, upload, factory_id=None, factoryId=None,
+    ))
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    session.assert_not_called()
+    assert not tasks.tasks
+    assert other.read_bytes() == b"keep"
+    assert list(tmp_path.iterdir()) == [other]
 
 
 @pytest.mark.asyncio

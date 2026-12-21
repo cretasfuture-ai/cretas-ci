@@ -25,6 +25,7 @@ Scope NOT included (future iterations):
 
 from __future__ import annotations
 
+from asyncio import CancelledError
 import logging
 import os
 import tempfile
@@ -196,6 +197,10 @@ async def auto_parse_async(
                     break
                 tmp_f.write(chunk)
                 total_bytes += len(chunk)
+    except CancelledError:
+        with suppress(OSError):
+            os.remove(tmp_path)
+        raise
     except Exception as e:
         # Cleanup partial file on failure
         try:

@@ -37,7 +37,7 @@ STOCK_RESULT = re.compile(
 
 # Only the list in this stock assessment is material data, not a notice.
 STOCK_MATERIAL_LIST = re.compile(
-    r"无法判断这些物料的库存是否充足：\w+(?:、\w+)*(?=[，,。；;]|$)", re.MULTILINE
+    r"无法判断这些物料的库存是否充足：\w+(?:、\w+)*(?=(?:等 \d+ 种)?(?:[，,。；;]|$))", re.MULTILINE
 )
 
 SOURCE_MARKER = r"(?:数据)?来源[^\S\n]*[:：于为是]"

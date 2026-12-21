@@ -224,6 +224,21 @@ class AnswerSources(unittest.TestCase):
                 answer = body + "\n" + STOCK.splitlines()[-1]
                 self.assertEqual(check.inspect_answer("stock", answer), verdict)
 
+    def test_truncated_stock_list_preserves_notices_and_source_checks(self):
+        result = (
+            "11 种物料均未设置安全库存，无法判断这些物料的库存是否充足："
+            "示例面粉、甲、乙、丙、丁、戊、己、庚、辛、壬等 11 种"
+        )
+        for body, verdict in (
+            (result + "。", "match"),
+            (result, "match"),
+            (result + "。\n以上仅为示例", "inconclusive"),
+            (result + "，数据来源是其他报表", "source_mismatch"),
+        ):
+            with self.subTest(body=body):
+                answer = body + "\n" + STOCK.splitlines()[-1]
+                self.assertEqual(check.inspect_answer("stock", answer), verdict)
+
     def test_valid_assessments_and_missing_metrics_still_count(self):
         for body in ("当前可见范围内没有原材料，无法判断库存是否充足。",
                      "2 种物料均未设置安全库存，无法判断这些物料的库存是否充足：面粉、豆油",

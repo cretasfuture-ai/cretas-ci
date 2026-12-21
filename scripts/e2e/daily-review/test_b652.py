@@ -207,6 +207,23 @@ class AnswerSources(unittest.TestCase):
                     expected[case] = "inconclusive"
                 self.assertEqual(check.audit(self.root), (code, expected))
 
+    def test_example_in_material_name_is_not_a_notice(self):
+        prefix = "2 种物料均未设置安全库存，无法判断这些物料的库存是否充足："
+        result = prefix + "示例面粉、豆油"
+        for body, verdict in (
+            (prefix + "面粉、豆油", "match"),
+            (result, "match"),
+            (prefix + "豆油、示例面粉", "match"),
+            ("示例：\n" + result, "inconclusive"),
+            (prefix + "面粉、豆油以上仅为示例", "inconclusive"),
+            (result + "，以上仅为示例", "inconclusive"),
+            ("查询失败\n" + result, "inconclusive"),
+            (result + "，数据来源 是其他报表", "source_mismatch"),
+        ):
+            with self.subTest(body=body):
+                answer = body + "\n" + STOCK.splitlines()[-1]
+                self.assertEqual(check.inspect_answer("stock", answer), verdict)
+
     def test_valid_assessments_and_missing_metrics_still_count(self):
         for body in ("当前可见范围内没有原材料，无法判断库存是否充足。",
                      "2 种物料均未设置安全库存，无法判断这些物料的库存是否充足：面粉、豆油",

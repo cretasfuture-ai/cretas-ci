@@ -35,6 +35,11 @@ STOCK_RESULT = re.compile(
 )
 
 
+# Only the list in this stock assessment is material data, not a notice.
+STOCK_MATERIAL_LIST = re.compile(
+    r"无法判断这些物料的库存是否充足：\w+(?:、\w+)*(?=[，,。；;]|$)", re.MULTILINE
+)
+
 SOURCE_MARKER = r"(?:数据)?来源[^\S\n]*[:：于为是]"
 # An appended source ends the value but still conflicts in the original body.
 COUNT_VALUE = (
@@ -87,7 +92,13 @@ def inspect_answer(kind, answer):
     if sources[0] != expected:
         return "source_mismatch"
     # A failure or example notice may be on a separate line from valid metrics.
-    if "查询失败" in body or "示例" in body:
+    notice_text = body
+    if stock:
+        # Ignore 示例 only as a name prefix, keeping standalone notices intact.
+        notice_text = STOCK_MATERIAL_LIST.sub(
+            lambda match: re.sub(r"(?<=[：、])示例(?=\w)", "", match.group()), body
+        )
+    if "查询失败" in body or "示例" in notice_text:
         return "inconclusive"
     return "match"
 

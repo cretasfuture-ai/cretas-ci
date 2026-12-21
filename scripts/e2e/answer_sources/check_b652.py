@@ -36,9 +36,11 @@ STOCK_RESULT = re.compile(
 
 
 COUNT_VALUE = r"[ \t]*(?:缺失|\d+)[ \t]*(?=[，,]|$)"
-BATCH_COUNT = re.compile(r"生产批次[：:]" + COUNT_VALUE, re.MULTILINE)
-INVALID_ACTIVE_COUNT = re.compile(r"全部进行中批次[：:](?!" + COUNT_VALUE + r")", re.MULTILINE)
-TODAY_OUTPUT = re.compile(r"今日产量[：:][ \t]*(?:缺失|\d+(?:\.\d+)?(?:[ \t]*kg)?)$", re.MULTILINE)
+OUTPUT_VALUE = r"[ \t]*(?:缺失|\d+(?:\.\d+)?(?:[ \t]*kg)?)$"
+BATCH_COUNT = re.compile(r"生产批次[：:]")
+TODAY_OUTPUT = re.compile(r"今日产量[：:]")
+INVALID_COUNT = re.compile(r"(?:生产批次|全部进行中批次)[：:](?!" + COUNT_VALUE + r")", re.MULTILINE)
+INVALID_OUTPUT = re.compile(r"今日产量[：:](?!" + OUTPUT_VALUE + r")", re.MULTILINE)
 
 
 def inspect_answer(kind, answer):
@@ -49,7 +51,8 @@ def inspect_answer(kind, answer):
     dashboard = (
         BATCH_COUNT.search(body) is not None
         and TODAY_OUTPUT.search(body) is not None
-        and INVALID_ACTIVE_COUNT.search(body) is None
+        and INVALID_COUNT.search(body) is None
+        and INVALID_OUTPUT.search(body) is None
     )
     if not (stock or dashboard):
         return "inconclusive"

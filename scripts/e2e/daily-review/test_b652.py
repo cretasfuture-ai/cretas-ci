@@ -93,6 +93,19 @@ class AnswerSources(unittest.TestCase):
                     expected["business-sales"] = "inconclusive"
                 self.assertEqual(check.audit(self.root), (code, expected))
 
+    def test_dashboard_checks_each_repeated_metric(self):
+        case = "business-purchaser"
+        for label, valid in (("生产批次", "0"), ("全部进行中批次", "48"), ("今日产量", "0 kg")):
+            for value in (valid, "查询失败", "0条查询失败", "缺失查询失败", ""):
+                field = f"{label}：{value}"
+                for answer in (DASH + "\n" + field, field + "\n" + DASH):
+                    with self.subTest(answer=answer):
+                        self.write(case, answer)
+                        expected = dict.fromkeys(self.answers, "match")
+                        if value != valid:
+                            expected[case] = "inconclusive"
+                        self.assertEqual(check.audit(self.root), (0 if value == valid else 2, expected))
+
     def test_dashboard_requires_complete_metric_values(self):
         case = "business-sales"
         for batches, output, code in (

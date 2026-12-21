@@ -160,6 +160,36 @@ def test_italian_modified_trend_title(title):
     }
 
 
+@pytest.mark.parametrize("section,key,phrase", [
+    ("risk_alerts", "mitigation", "Controllare scorte"),
+    ("risk_alerts", "mitigation", "«Controllare scorte!»"),
+    ("opportunities", "action_required", "Controllare scorte"),
+    ("risk_alerts", "title", "Vendite record"),
+    ("opportunities", "title", "Vendite record"),
+])
+def test_nested_insight_phrase_language(section, key, phrase):
+    fields = {section: [{key: phrase}]}
+    generator._check_display_language(fields, "it-IT", [])
+    with pytest.raises(generator.AnswerLanguageError):
+        generator._check_display_language(fields, "en-US", [])
+    insight = {"source": "llm", "text": "Revenue increased this quarter.", **fields}
+    assert _generate_display_fields(insight, locale="en-US") == {
+        "success": False, "error": generator.MESSAGES["en-US"]["unavailable"],
+        "insights": [], "cacheHit": False,
+    }
+
+
+def test_mitigation_language_preserves_neutral_labels():
+    fields = {"risk_alerts": [{"mitigation": "Check inventory"}]}
+    generator._check_display_language(fields, "en-US", [])
+    with pytest.raises(generator.AnswerLanguageError):
+        generator._check_display_language(fields, "it-IT", [])
+    for label in ("Scorte", "SKU-42 scorte", "10% scorte", "春风门店 scorte"):
+        generator._check_display_language(
+            {"risk_alerts": [{"mitigation": label, "severity": "high"}]}, "en-US", ["春风门店"]
+        )
+
+
 @pytest.mark.parametrize("action", [
     "Controllare le scorte", "Ridurre subito gli sprechi", "Controllare scorte",
     *(f"Controllare scorte{mark}" for mark in ".!?…:"),

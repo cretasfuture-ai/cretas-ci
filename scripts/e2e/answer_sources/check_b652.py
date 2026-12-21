@@ -41,8 +41,8 @@ OUTPUT_VALUE = r"[ \t]*(?:缺失|\d+(?:\.\d+)?(?:[ \t]*kg)?)$"
 FIELD_START = r"(?:^|[，,：:])[ \t]*"
 BATCH_COUNT = re.compile(FIELD_START + r"(?:今日新建)?生产批次[：:]", re.MULTILINE)
 TODAY_OUTPUT = re.compile(FIELD_START + r"今日产量[：:]", re.MULTILINE)
-INVALID_COUNT = re.compile(r"(?:生产批次|全部进行中批次)[ \t\u3000]*[：:](?!" + COUNT_VALUE + r")", re.MULTILINE)
-INVALID_OUTPUT = re.compile(r"今日产量[ \t\u3000]*[：:](?!" + OUTPUT_VALUE + r")", re.MULTILINE)
+INVALID_COUNT = re.compile(r"(?:生产批次|全部进行中批次)[^\S\n]*[：:](?!" + COUNT_VALUE + r")", re.MULTILINE)
+INVALID_OUTPUT = re.compile(r"今日产量[^\S\n]*[：:](?!" + OUTPUT_VALUE + r")", re.MULTILINE)
 
 
 def inspect_answer(kind, answer):

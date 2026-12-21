@@ -162,12 +162,18 @@ class AnswerSources(unittest.TestCase):
                       "今日新建生产批次 :失败", "今日产量\u3000:失败",
                       "全部进行中批次\t：失败", "全部进行中批次\t:失败",
                       "今日新建生产批次\t：失败", "今日新建生产批次\t:失败",
-                      "今日产量\t：失败", "今日产量\t:失败"):
+                      "今日产量\t：失败", "今日产量\t:失败",
+                      "生产批次\u00a0：失败", "全部进行中批次\u00a0:失败",
+                      "今日产量\u00a0：失败", "今日产量\u202f:失败"):
             with self.subTest(field=field):
                 self.write(case, DASH + "\n" + field)
                 expected = dict.fromkeys(self.answers, "match")
                 expected[case] = "inconclusive"
                 self.assertEqual(check.audit(self.root), (2, expected))
+
+    def test_failed_metric_check_does_not_join_lines(self):
+        answer = DASH + "\n今日产量\n：失败"
+        self.assertEqual(check.inspect_answer("dashboard", answer), "match")
 
     def test_dashboard_checks_each_repeated_metric(self):
         case = "business-purchaser"

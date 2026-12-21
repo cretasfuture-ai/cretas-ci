@@ -63,7 +63,9 @@ async def test_good_count_exact_unit(monkeypatch, stream, extra):
 
 @pytest.mark.parametrize("stream", [False, True])
 @pytest.mark.parametrize("row_units", [("箱", "箱"), ("袋", "箱")])
-@pytest.mark.parametrize("field", ["良品数", "废品数", "件数", "批数"])
+@pytest.mark.parametrize("field", [
+    "良品数", "废品数", "件数", "批数", "良品数明细", "废品数明细", "包装件数明细", "生产批数明细",
+])
 async def test_count_conflicting_units(monkeypatch, stream, row_units, field):
     from smartbi.api.chat import _whole_table_total
 
@@ -76,9 +78,10 @@ async def test_count_conflicting_units(monkeypatch, stream, row_units, field):
 
 
 @pytest.mark.parametrize("stream", [False, True])
-async def test_scrap_count_matching_units(monkeypatch, stream):
-    rows = [{"废品数(袋)": n, "单位": "袋"} for n in (1000, 420)]
-    answer, calls, _ = await _route(monkeypatch, QUESTION.replace("产量", "废品数"), rows,
+@pytest.mark.parametrize("field", ["废品数", "良品数明细", "废品数明细", "当天废品数明细"])
+async def test_scrap_count_matching_units(monkeypatch, stream, field):
+    rows = [{f"{field}(袋)": n, "单位": "袋"} for n in (1000, 420)]
+    answer, calls, _ = await _route(monkeypatch, QUESTION.replace("产量", field), rows,
                                     {"intent": "none"}, granted=True, stream=stream)
     assert "1,420.00" in answer, answer
     assert not calls

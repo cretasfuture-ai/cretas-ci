@@ -1654,7 +1654,7 @@ def _whole_table_total(question: str, frame):
     if detected and detected[-1] != unit:
         return question, frame
     # Validate count units before rewriting, even when the renderer only uses the header.
-    is_count = name.endswith(("良品数", "废品数", "件数", "批数")) or name.casefold() in {"count", "units"}
+    is_count = any(term in name for term in ("良品数", "废品数", "件数", "批数")) or name.casefold() in {"count", "units"}
     if _USES_ROW_UNIT.search(metric) or is_count:
         units = [col for col in frame if _UNIT_HEADER.fullmatch(col)]
         if units and (len(units) != 1 or not frame[units[0]].astype(str).str.strip().eq(unit).all()):

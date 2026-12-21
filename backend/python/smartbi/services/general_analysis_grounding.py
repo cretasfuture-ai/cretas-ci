@@ -724,10 +724,11 @@ def _group_label_text(text: str, labels: set[str]) -> str:
 
 
 _DETAIL_SUFFIXES = ("（明细）", "(明细)")
+_MARKDOWN_DETAIL_SUFFIXES = (*_DETAIL_SUFFIXES, "明细")
 
 
-def _parenthesized_detail_group(text: str, labels: set[str]) -> str | None:
-    for suffix in _DETAIL_SUFFIXES:
+def _detail_group(text: str, labels: set[str], suffixes: tuple[str, ...] = _DETAIL_SUFFIXES) -> str | None:
+    for suffix in suffixes:
         if not text.endswith(suffix):
             continue
         raw = text.removesuffix(suffix).rstrip()
@@ -785,7 +786,7 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
                 if italic[1] in summaries:
                     return level if level is not None and depth > level else None
             label = _group_label_text(heading, labels) if listed else heading
-            if label not in labels and (group := _parenthesized_detail_group(label, labels)):
+            if label not in labels and (group := _detail_group(label, labels)):
                 title = label = group
             summary = _group_label_text(heading, summaries) if listed else heading
             # A known label may introduce details without a dimension prefix.
@@ -804,7 +805,7 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
                 if not dimension or (dimensions is not None and dimension not in dimensions):
                     return level
                 # Prefer literal labels containing colons. Only a detail heading may follow a label.
-                if _group_label_text(value, labels) not in labels and not _parenthesized_detail_group(value, labels):
+                if _group_label_text(value, labels) not in labels and not _detail_group(value, labels):
                     detail = re.fullmatch(r"(.+)[:：][ *\t]*明细", value)
                     if not detail:
                         return level
@@ -818,19 +819,20 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
     heading = title.strip("# \t:：").casefold()
     title = title.strip("# *\t:：").casefold()
     title = _group_label_text(title, labels)
-    if title in labels or _parenthesized_detail_group(title, labels):
+    suffixes = _MARKDOWN_DETAIL_SUFFIXES if depth <= 6 else _DETAIL_SUFFIXES
+    if title in labels or _detail_group(title, labels, suffixes):
         return depth
     counted_title = heading if heading.endswith(("）", ")")) else title
     if (depth <= 6 or bold_heading or colon_heading) and _is_counted_group_title(counted_title, labels, dimensions):
         return depth
-    if depth <= 6 and title.endswith(_DETAIL_SUFFIXES):
+    if depth <= 6 and title.endswith(suffixes):
         unnumbered, numbered = _GROUP_LIST_NUMBER.subn("", title)
-        if numbered and _parenthesized_detail_group(unnumbered.strip(" *\t"), labels):
+        if numbered and _detail_group(unnumbered.strip(" *\t"), labels, suffixes):
             return depth
         for candidate in ((title, unnumbered) if numbered else (title,)):
             parts = re.split(r"[:：]", candidate, maxsplit=1)
             if (dimensions and len(parts) == 2 and parts[0].strip(" *\t") in dimensions
-                    and _parenthesized_detail_group(parts[1].strip(" *\t"), labels)):
+                    and _detail_group(parts[1].strip(" *\t"), labels, suffixes)):
                 return depth
     # A label can sit between a dimension and a detail heading (城市：上海：明细).
     for part in re.split(r"[:：]", title):

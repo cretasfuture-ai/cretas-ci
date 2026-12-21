@@ -1628,6 +1628,8 @@ async def _load_upload_field_meta(conn, upload_id, factory_id):
 
 def _matches_record_count(count: str, size: int) -> bool:
     """Compare the entire count to the authorized row count, never a numeric suffix."""
+    if "," in count or "，" in count:
+        return count.replace("，", ",") == f"{size:,}"
     if count.isascii() and count.isdecimal():
         return count.lstrip("0") == str(size)
     if not 0 < size < 10000:
@@ -1647,7 +1649,10 @@ def _matches_record_count(count: str, size: int) -> bool:
     return count == expected
 
 
-_TABLE_RECORDS = re.compile(r"([0-9零一二两三四五六七八九十百千]+)\s*条\s*记录")
+_TABLE_RECORDS = re.compile(
+    r"(?<![\d零一二两三四五六七八九十百千])"
+    r"([\d零一二两三四五六七八九十百千]+(?:[,，]+[0-9]+)*)\s*条\s*记录"
+)
 
 
 def _rollup_retry_fields(outcome, question, frame, fields, locale):
@@ -1762,7 +1767,9 @@ def _accept_rollup_plan(planned, retry_fields, question):
     # Account for the verified table and sum independently. Jieba tags
     # aggregate operations as nouns, even when used as verbs.
     scope = re.sub(r"(?:按\s*)?(?:整张表|全表)", " ", scope, count=1)
-    return not any(token.flag.startswith(("n", "t", "s", "f", "p", "vn", "eng"))
+    # Distributive modifiers require multiple outputs even without a named dimension.
+    return not any(token.word in {"分别", "各自"}
+                   or token.flag.startswith(("n", "t", "s", "f", "p", "vn", "eng"))
                    for token in posseg.cut(scope, HMM=False)
                    if token.word not in {"汇总", "合计", "总计", "统计"})
 

@@ -827,7 +827,9 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
         if _group_label_text(label, labels) in labels or _group_label_text(unnumbered, labels) in labels:
             return depth
     # A bold count is body text within a group. Actual group headings take precedence.
-    if level is not None and (bold := _BOLD_HEADING.fullmatch(line)) and line.rstrip().endswith("**"):
+    if level is not None and line.rstrip().endswith(("**", "__")) and (
+        bold := _BOLD_HEADING.fullmatch(line) or _GROUP_UNDERSCORE_BOLD.fullmatch(line.strip())
+    ):
         statement = bold[1].rstrip(" \t。.!！；;")
         if prefix := _EXPLICIT_COUNT_TOTAL.match(statement):
             count = _COUNT.match(statement, prefix.end())

@@ -310,6 +310,13 @@ def test_subset_count_cannot_replace_grouped_source_total(body):
     ("上海：\n共有2趟。", None),
     ("**上海**\n共有2趟", None),
     ("**上海**\n**共有2趟**", None),
+    ("**上海**\n**共有2趟**\n总计：2趟", None),
+    ("**上海**\n__共有2趟__\n总计：2趟", None),
+    ("**上海**\n__共有2趟，其中1趟未登记__\n总计：2趟", None),
+    ("**上海**\n__共有2趟__\n__北京__\n总计：6趟", None),
+    ("**上海**\n__共有2趟__\n__总览__\n总计：5趟",
+     "**上海**\n__共有2趟__\n__总览__\n总计：8趟"),
+    ("__共有2趟__\n总计：5趟", "__共有2趟__\n总计：8趟"),
     ("**上海**\n**共有2趟，其中1趟未登记**", None),
     ("**上海**\n**共有2趟, 其中1趟未登记。**\n**总览**\n**共有5趟**",
      "**上海**\n**共有2趟, 其中1趟未登记。**\n**总览**\n**共有8趟**"),
@@ -441,6 +448,8 @@ def test_bold_counted_group_depth():
 
 
 def test_bold_count_preserves_scope_unless_it_is_a_known_heading():
+    assert _count_group_level("__共有2趟__", {"上海"}, 9) == 9
+    assert _count_group_level("__共有2趟__", {"上海", "共有2趟"}, 9) == 7
     assert _count_group_level("**共有2条记录**", {"上海", "共有2条记录"}, 9) == 7
     assert _count_group_level("**共有2条记录明细**", {"上海"}, 9) is None
     assert _count_group_level("**共有2趟记录**", {"上海"}, 9) is None

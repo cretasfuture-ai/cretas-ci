@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import logging
 import os
+import tempfile
 import time
 import uuid
 from typing import Optional
@@ -44,7 +45,7 @@ from smartbi.services.materialized_analytics.hooks import schedule_materializati
 router = APIRouter(prefix="/api/smartbi/excel", tags=["Excel Async"])
 logger = logging.getLogger(__name__)
 
-ASYNC_TMP_DIR = "/tmp/smartbi_async_uploads"
+ASYNC_TMP_DIR = os.path.join(tempfile.gettempdir(), "smartbi_async_uploads")
 # Self-call target; the running Python service accepts localhost without auth
 # for /api/smartbi/excel/auto-parse per config.
 _SYNC_PARSE_URL = "http://127.0.0.1:{port}/api/excel/auto-parse"

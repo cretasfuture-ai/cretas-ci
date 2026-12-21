@@ -57,6 +57,9 @@ final class NumberSourceUnits {
         if (kind == Kind.WEIGHT && hasCurrencyPrefix) {
             return Kind.UNKNOWN;
         }
+        if (hasCurrencyPrefix && unitEnd == token.end()) {
+            kind = Kind.MONEY;
+        }
         // A package denominator preserves the stated weight or money dimension.
         if ((kind == Kind.WEIGHT || kind == Kind.MONEY)
                 && PER_PACKAGE.matcher(answer).region(unitEnd, answer.length()).lookingAt()) {

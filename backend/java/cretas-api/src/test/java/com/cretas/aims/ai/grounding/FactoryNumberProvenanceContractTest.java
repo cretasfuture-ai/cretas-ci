@@ -289,6 +289,19 @@ class FactoryNumberProvenanceContractTest {
     }
 
     @Test
+    void currencyPrefixPerPackageRequiresMoneyEvidence() {
+        var money = Map.of("totalAmount", 38);
+        var weight = Map.of("netWeight", 38);
+        assertUnitsPass("Prezzo €38 al kg.", "it-IT", weight);
+        for (String answer : List.of("Prezzo €38 per confezione.", "Prezzo EUR 38 per scatola.")) {
+            assertUnitsPass(answer, "it-IT", money);
+            assertUnitsPass(answer, "it-IT", List.of(weight, money));
+            assertThat(gate.enforceWithUnits("workdesk", answer, "it-IT", null, weight).decision())
+                    .as(answer).isEqualTo(Decision.REDACTED);
+        }
+    }
+
+    @Test
     void compoundUnitsAndLegacyNumericRulesKeepTheirVerdicts() {
         var source = Map.of("netWeight", 38, "totalAmount", 52, "batchCount", 7, "yieldRate", 0.85);
         String answer = "2026-10-03，批次共 7 批，出成率 85%，重量 38，"

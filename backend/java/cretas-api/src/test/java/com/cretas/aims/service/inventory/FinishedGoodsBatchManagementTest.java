@@ -232,7 +232,7 @@ class FinishedGoodsBatchManagementTest {
         @DisplayName("正常增加 → producedQuantity 增加, 写 adjustment_log, operator_id 非 null")
         void adjust_positive_updatesAndLogsWithOperatorId() {
             FinishedGoodsBatch batch = buildBatch(FACTORY_ID, BigDecimal.TEN, BigDecimal.TWO, BigDecimal.ONE);
-            when(finishedGoodsBatchRepository.findByIdAndFactoryId(BATCH_ID, FACTORY_ID)).thenReturn(Optional.of(batch));
+            when(finishedGoodsBatchRepository.findByIdAndFactoryIdForUpdate(BATCH_ID, FACTORY_ID)).thenReturn(Optional.of(batch));
             when(finishedGoodsBatchRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
             AdjustFinishedGoodsRequest req = new AdjustFinishedGoodsRequest(
@@ -261,7 +261,7 @@ class FinishedGoodsBatchManagementTest {
             // produced=10, shipped=8, reserved=2 → available=0
             FinishedGoodsBatch batch = buildBatch(FACTORY_ID,
                     BigDecimal.TEN, new BigDecimal("8"), BigDecimal.TWO);
-            when(finishedGoodsBatchRepository.findByIdAndFactoryId(BATCH_ID, FACTORY_ID)).thenReturn(Optional.of(batch));
+            when(finishedGoodsBatchRepository.findByIdAndFactoryIdForUpdate(BATCH_ID, FACTORY_ID)).thenReturn(Optional.of(batch));
 
             // adjust by -1 → newProduced=9, newAvailable = 9-8-2 = -1
             AdjustFinishedGoodsRequest req = new AdjustFinishedGoodsRequest(
@@ -281,7 +281,7 @@ class FinishedGoodsBatchManagementTest {
             // produced=10, shipped=8, reserved=2 → available=0
             FinishedGoodsBatch batch = buildBatch(FACTORY_ID,
                     BigDecimal.TEN, new BigDecimal("8"), BigDecimal.TWO);
-            when(finishedGoodsBatchRepository.findByIdAndFactoryId(BATCH_ID, FACTORY_ID)).thenReturn(Optional.of(batch));
+            when(finishedGoodsBatchRepository.findByIdAndFactoryIdForUpdate(BATCH_ID, FACTORY_ID)).thenReturn(Optional.of(batch));
             when(finishedGoodsBatchRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
             // adjust by 0: newProduced=10, newAvailable=0 (exactly zero, allowed)
@@ -297,7 +297,7 @@ class FinishedGoodsBatchManagementTest {
         @Test
         @DisplayName("跨工厂访问 → 404 (F12)")
         void adjust_crossFactory_404() {
-            when(finishedGoodsBatchRepository.findByIdAndFactoryId(BATCH_ID, FACTORY_ID)).thenReturn(Optional.empty());
+            when(finishedGoodsBatchRepository.findByIdAndFactoryIdForUpdate(BATCH_ID, FACTORY_ID)).thenReturn(Optional.empty());
 
             AdjustFinishedGoodsRequest req = new AdjustFinishedGoodsRequest(
                     BigDecimal.ONE, "test", AdjustFinishedGoodsRequest.ReferenceType.OTHER);

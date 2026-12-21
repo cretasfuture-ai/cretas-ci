@@ -1,5 +1,7 @@
 # AGENTS.md
 
+- 先按[快速开发与稳定发布](docs/agent-rules/development-integration.md)核对 `codex/dev`、PR 和 Stage 回执，防止重复派工或漏验。
+
 - 开工先读根目录 `CLAUDE.md` 及其常驻清单里的 `.claude/rules/*.md`；因为共用正文和项目原则以此为准，CI runner 副本由 `scripts/ci/check_shared_agent_rules.py` 校验。
 - 默认按 `.claude/rules/execution-and-verification.md` 的 DIRECT 路由执行；因为只有实际并行、隔离或独立证据收益才值得委派，模型和 effort 以用户当前选择为准。
 - 凭证真值不进 tracked 文件，主工作区 gitignored 凭证只读使用，禁止复制进会提交的文件；因为仓库按公开标准保护秘密。位置见 [工作流规则](docs/agent-rules/workflow.md#凭证)。

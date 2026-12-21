@@ -266,6 +266,42 @@ class FactoryNumberProvenanceContractTest {
     }
 
     @Test
+    void perBoxWeightRequiresWeightEvidence() {
+        String answer = "Peso 38 kg per scatola.";
+        var money = Map.of("totalAmount", 38);
+        var weight = Map.of("netWeight", 38);
+        assertUnitsPass(answer, "it-IT", weight);
+        assertUnitsPass(answer, "it-IT", List.of(money, weight));
+        assertThat(gate.enforceWithUnits("workdesk", answer, "it-IT", null, money).decision())
+                .isEqualTo(Decision.REDACTED);
+    }
+
+    @Test
+    void perPackagePriceRequiresMoneyEvidence() {
+        String answer = "Prezzo 38 euro per confezione.";
+        var money = Map.of("totalAmount", 38);
+        var weight = Map.of("netWeight", 38);
+        assertUnitsPass(answer, "it-IT", money);
+        assertUnitsPass(answer, "it-IT", List.of(weight, money));
+        assertUnitsPass("Prezzo 38 euro al kg.", "it-IT", weight);
+        assertThat(gate.enforceWithUnits("workdesk", answer, "it-IT", null, weight).decision())
+                .isEqualTo(Decision.REDACTED);
+    }
+
+    @Test
+    void currencyPrefixPerPackageRequiresMoneyEvidence() {
+        var money = Map.of("totalAmount", 38);
+        var weight = Map.of("netWeight", 38);
+        assertUnitsPass("Prezzo €38 al kg.", "it-IT", weight);
+        for (String answer : List.of("Prezzo €38 per confezione.", "Prezzo EUR 38 per scatola.")) {
+            assertUnitsPass(answer, "it-IT", money);
+            assertUnitsPass(answer, "it-IT", List.of(weight, money));
+            assertThat(gate.enforceWithUnits("workdesk", answer, "it-IT", null, weight).decision())
+                    .as(answer).isEqualTo(Decision.REDACTED);
+        }
+    }
+
+    @Test
     void compoundUnitsAndLegacyNumericRulesKeepTheirVerdicts() {
         var source = Map.of("netWeight", 38, "totalAmount", 52, "batchCount", 7, "yieldRate", 0.85);
         String answer = "2026-10-03，批次共 7 批，出成率 85%，重量 38，"

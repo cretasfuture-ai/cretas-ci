@@ -1626,44 +1626,53 @@ async def _load_upload_field_meta(conn, upload_id, factory_id):
         return []
 
 
-def _whole_table_total(question: str, frame):
-    """Bind only a complete whole-table request against the full authorized upload."""
-    from smartbi.services.upload_daily_ask import _UNIT_HEADER, _UNIT_IN_FIELD, _USES_ROW_UNIT
-
-    match = re.fullmatch(
-        r"请?按(?:整张表|全表)汇总(?:(两|[一二三四五六七八九十]|[1-9][0-9]{0,6})条记录的)?"
-        r"([\u4e00-\u9fffA-Za-z0-9_]+)([(（][\u4e00-\u9fffA-Za-z]+[)）])"
-        r"[,，]总共多少([\u4e00-\u9fffA-Za-z]+)[?？]?",
-        question.strip(),
+def _rollup_retry_fields(outcome, question, frame, fields, locale):
+    """Retry only a generic rollup miss with one explicit, unit-bearing source field."""
+    from smartbi.services.upload_daily_ask import (
+        _ADDITIVE, _UNIT_HEADER, _UNPARSED_SCOPE, _non_additive_metric,
+        upload_rollup_intent, upload_rollup_refusal,
     )
-    if not match or frame.empty or not frame.columns.is_unique:
-        return question, frame
-    count, name, suffix, unit = match.groups()
-    suffixes = (f"({unit})", f"（{unit}）")
-    if suffix not in suffixes:
-        return question, frame
-    if count:
+
+    if (not outcome or not outcome.native_refusal or frame.empty or not frame.columns.is_unique
+            or upload_rollup_intent(question) != "group" or _UNPARSED_SCOPE.search(question)
+            or outcome != upload_rollup_refusal(question, locale)):
+        return None
+    matches = [col for col in frame if col in question and _ADDITIVE.search(col)]
+    if len(matches) != 1:
+        return None
+    column = matches[0]
+    suffix = re.fullmatch(r"([^()（）]+)(?:\((\w+)\)|（(\w+)）)", column)
+    if not suffix or _non_additive_metric(column):
+        return None
+    name, unit = suffix[1], suffix[2] or suffix[3]
+    if any(value != unit for value in re.findall(r"多少([A-Za-z\u4e00-\u9fff]+)", question)):
+        return None
+    if sum(c in frame for c in (f"{name}({unit})", f"{name}（{unit}）")) != 1:
+        return None
+    units = [col for col in frame if _UNIT_HEADER.fullmatch(col)]
+    if units and (len(units) != 1 or not frame[units[0]].astype(str).str.strip().eq(unit).all()):
+        return None
+    for count in re.findall(r"([0-9]+|[一二两三四五六七八九十])条记录", question):
         expected = int(count) if count.isdecimal() else "零一二三四五六七八九十".index(count.replace("两", "二"))
         if expected != len(frame):
-            return question, frame
-    columns = [name + ending for ending in suffixes if name + ending in frame]
-    if len(columns) != 1:
-        return question, frame
-    metric = columns[0]
-    detected = _UNIT_IN_FIELD.findall(metric)
-    if detected and detected[-1] != unit:
-        return question, frame
-    # Validate count units before rewriting, even when the renderer only uses the header.
-    is_count = any(term in name for term in ("良品数", "废品数", "件数", "批数")) or name.casefold() in {"count", "units", "pezzi"}
-    if _USES_ROW_UNIT.search(metric) or is_count:
-        units = [col for col in frame if _UNIT_HEADER.fullmatch(col)]
-        if units and (len(units) != 1 or not frame[units[0]].astype(str).str.strip().eq(unit).all()):
-            return question, frame
-        # Carry an unrecognized header unit into the renderer's row-unit path
-        # on a calculation-only copy. Never alter the source or planner input.
-        if not units and not detected:
-            frame = frame.assign(单位=unit)
-    return f"「{metric}」全表合计", frame
+            return None
+    role = next((f for f in fields or [] if f.get("original_name") == column), {"original_name": column})
+    if role.get("unit") and role["unit"] != unit:
+        return None
+    others = [f for f in fields or [] if f.get("original_name") != column]
+    return [dict(role, unit=unit), *others]
+
+
+def _accept_rollup_plan(planned, retry_fields):
+    if planned.kind != "computed":
+        return False
+    if not retry_fields:
+        return True
+    plan = planned.plan or {}
+    metrics = plan.get("metrics") or []
+    return (len(metrics) == 1 and metrics[0].get("func") == "sum"
+            and metrics[0].get("col") == retry_fields[0]["original_name"]
+            and not plan.get("filters") and not plan.get("group_by"))
 
 
 async def _bound_upload_json(request, factory_id, upload_id, locale, *, restricted=False, query=None,
@@ -1712,19 +1721,19 @@ async def _bound_upload_json(request, factory_id, upload_id, locale, *, restrict
                     if restricted:
                         calc_frame = frame.drop(columns=list(frame.attrs.get("restricted_cells") or {}))
                         calc_frame.attrs["source_columns"] = tuple(calc_frame.columns)
-                    outcome = None if restricted else answer_upload_aggregate(
-                        *_whole_table_total(query, frame), field_meta, locale,
-                    )
+                    outcome = None if restricted else answer_upload_aggregate(query, frame, field_meta, locale)
+                    retry_fields = _rollup_retry_fields(outcome, query, frame, field_meta, locale)
                     required_calendar = (outcome.refusal or {}).get("required_calendar") if outcome else None
-                    if outcome is None or required_calendar is not None:
+                    if outcome is None or required_calendar is not None or retry_fields:
                         planned = await asyncio.wait_for(answer_row_level(
                             query, calc_frame, all_field_names(field_meta, calc_frame), plan,
+                            field_meta=retry_fields,
                             daily_locale=locale if daily_request(query) else None,
                             bind_answer=not restricted,
                             previous_question=previous_question,
                             required_calendar=required_calendar,
                         ), _UPLOAD_LLM_SOFT_TIMEOUT_S)
-                        if outcome is None or planned.kind == "computed":
+                        if outcome is None or _accept_rollup_plan(planned, retry_fields):
                             outcome = planned
                     bound = await bind_upload_answer(outcome, query, locale, select,
                                                      timeout=_UPLOAD_LLM_SOFT_TIMEOUT_S,
@@ -4079,22 +4088,23 @@ async def general_analysis_stream(request: GeneralAnalysisRequest, http_request:
                         or daily_question == request.effective_query
                     ):
                         with measure("execution"):
-                            direct_query, direct_frame = _whole_table_total(grouped_query, _rl_df)
                             _rl_out, direct_cache_fields = await cached_upload_aggregate(
-                                direct_query, direct_frame, _rl_fm, locale, cache_scope, row_upload_id,
-                                row_data_version if direct_frame is _rl_df else (row_data_version, grouped_query),
+                                grouped_query, _rl_df, _rl_fm, locale, cache_scope, row_upload_id, row_data_version,
                             )
                         _upload_aggregate_answer = _rl_out is not None
                         if _upload_aggregate_answer:
                             row_cache_fields.update(direct_cache_fields)
                     required_calendar = ((_rl_out.refusal or {}).get("required_calendar")
                                          if _rl_out is not None and upload_grounding else None)
-                    if bound_share is None and (_rl_out is None or required_calendar is not None) and daily_question != "":
+                    retry_fields = _rollup_retry_fields(
+                        _rl_out, request.effective_query, _rl_df, _rl_fm, locale,
+                    ) if upload_grounding and full_source else None
+                    if bound_share is None and (_rl_out is None or required_calendar is not None or retry_fields) and daily_question != "":
                         execution_before = stages["execution"]
                         with measure("planning"):
                             planned = await _rl_answer(
                                 daily_question or request.effective_query, _rl_df, _rl_names(_rl_fm, _rl_df), _rl_llm,
-                                field_meta=_rl_fm,
+                                field_meta=retry_fields or _rl_fm,
                                 upload_key=(trusted_factory_id, _question_chart_upload_id)
                                 if use_legacy_cache and _question_chart_upload_id is not None else None,
                                 daily_locale=locale if daily_question is not None else None,
@@ -4103,7 +4113,7 @@ async def general_analysis_stream(request: GeneralAnalysisRequest, http_request:
                                 previous_question=bound_parent_question,
                                 required_calendar=required_calendar,
                             )
-                            if _rl_out is None or planned.kind == "computed":
+                            if _rl_out is None or _accept_rollup_plan(planned, retry_fields):
                                 _rl_out = planned
                         stages["planning"] -= stages["execution"] - execution_before
                     if daily_question is not None:

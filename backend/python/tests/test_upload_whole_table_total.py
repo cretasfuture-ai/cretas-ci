@@ -20,10 +20,10 @@ QUESTION = "请按整张表汇总两条记录的产量(袋)，总共多少袋？
     ("按全表汇总产量(袋)，总共多少袋", ROWS, "1,420", "袋"),
 ])
 async def test_exact_total(monkeypatch, stream, question, rows, total, unit):
-    answer, calls, _ = await _route(monkeypatch, question, rows, {"intent": "none"},
+    answer, calls, _ = await _route(monkeypatch, question, rows, sum_plan(next(k for k in rows[0] if "(" in k)),
                                     granted=True, stream=stream)
     assert total in answer and unit in answer, answer
-    assert not calls
+    assert len(calls) == 1
 
 
 @pytest.mark.parametrize("stream", [False, True])
@@ -56,9 +56,9 @@ async def test_conflicting_source(monkeypatch, stream, extra):
 async def test_good_count_exact_unit(monkeypatch, stream, extra):
     rows = [{"良品数(袋)": n, **extra} for n in (1000, 420)]
     answer, calls, _ = await _route(monkeypatch, QUESTION.replace("产量", "良品数"), rows,
-                                    {"intent": "none"}, granted=True, stream=stream)
+                                    sum_plan("良品数(袋)"), granted=True, stream=stream)
     assert "1,420.00 袋" in answer, answer
-    assert not calls
+    assert len(calls) == 1
 
 
 @pytest.mark.parametrize("stream", [False, True])
@@ -68,14 +68,16 @@ async def test_good_count_exact_unit(monkeypatch, stream, extra):
     "pezzi", "PEZZI",
 ])
 async def test_count_conflicting_units(monkeypatch, stream, row_units, field):
-    from smartbi.api.chat import _whole_table_total
+    from smartbi.api.chat import _rollup_retry_fields
+    from smartbi.services.upload_daily_ask import upload_rollup_refusal
 
     rows = [{f"{field}(袋)": n, "单位": unit} for n, unit in zip((1000, 420), row_units)]
     question = QUESTION.replace("产量", field)
     answer, _, wire = await _route(monkeypatch, question, rows,
                                    {"intent": "none"}, granted=True, stream=stream)
     assert all("1,420" not in text and "1420" not in text for text in (answer, wire)), answer
-    assert _whole_table_total(question, pd.DataFrame(rows))[0] == question
+    refusal = upload_rollup_refusal(question, "zh-CN")
+    assert _rollup_retry_fields(refusal, question, pd.DataFrame(rows), [], "zh-CN") is None
 
 
 @pytest.mark.parametrize("stream", [False, True])
@@ -83,9 +85,9 @@ async def test_count_conflicting_units(monkeypatch, stream, row_units, field):
 async def test_scrap_count_matching_units(monkeypatch, stream, field):
     rows = [{f"{field}(袋)": n, "单位": "袋"} for n in (1000, 420)]
     answer, calls, _ = await _route(monkeypatch, QUESTION.replace("产量", field), rows,
-                                    {"intent": "none"}, granted=True, stream=stream)
+                                    sum_plan(f"{field}(袋)"), granted=True, stream=stream)
     assert "1,420.00" in answer, answer
-    assert not calls
+    assert len(calls) == 1
 
 
 @pytest.mark.parametrize("stream", [False, True])
@@ -94,7 +96,7 @@ async def test_restricted_column(monkeypatch, stream, field):
     rows = [{"产品": row["产品"], f"{field}(元)": row["产量(袋)"]} for row in ROWS]
     question = QUESTION.replace("产量", field).replace("袋", "元")
     if field == "金额":
-        answer, _, _ = await _route(monkeypatch, question, rows, {"intent": "none"},
+        answer, _, _ = await _route(monkeypatch, question, rows, sum_plan("金额(元)"),
                                     granted=True, stream=stream)
         assert "1,420" in answer
     _, calls, wire = await _route(monkeypatch, question, rows, {"intent": "none"},
@@ -110,10 +112,63 @@ async def test_cached_total_is_bound_to_question_and_rows(monkeypatch):
         (ROWS, QUESTION.replace("两条", "四条"), None, False),
         ([ROWS[0], {**ROWS[1], "产量(袋)": 802}], QUESTION, "1,802", False),
     ]:
-        events, done, prompts, calls = await post(monkeypatch, question, rows, cache=cache)
+        events, done, prompts, calls = await post(monkeypatch, question, rows, cache=cache,
+                                                  plans=[sum_plan("产量(袋)")])
         assert_complete(events, done)
         assert bool(done.get("cacheHit")) == hit
         if expected:
-            assert expected in done["answer"] and not prompts and not calls
+            assert expected in done["answer"] and not prompts
+            assert len(calls) == (0 if hit else 1)
         else:
             assert "1,420" not in done["answer"]
+
+
+def sum_plan(column):
+    return {"intent": "compute", "publish": "exact", "group_by": [], "filters": [],
+            "metrics": [{"name": column.split("(")[0], "func": "sum", "col": column}]}
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("field", ["产量", "件数", "批数", "入库量", "出库量", "良品数"])
+@pytest.mark.parametrize("compute", [True, False])
+@pytest.mark.parametrize("extra", [{}, {"单位": "袋"}])
+async def test_planned_total(monkeypatch, stream, field, compute, extra):
+    column = f"{field}(袋)"
+    rows = [{column: n, **extra} for n in (1000, 420)]
+    question = QUESTION.replace("产量", field)
+    plan = sum_plan(column) if compute else {"intent": "none"}
+    answer, calls, wire = await _route(monkeypatch, question, rows, plan, granted=True, stream=stream)
+    assert len(calls) == 1 and question in calls[0]
+    if compute:
+        assert "1,420.00 袋" in answer, answer
+    else:
+        assert "无法按" in answer and question in answer
+        assert "1,420" not in wire and "1420" not in answer
+
+
+@pytest.mark.parametrize("field", ["入库量", "出库量"])
+async def test_missing_inventory(monkeypatch, field):
+    answer, calls, wire = await _route(monkeypatch, QUESTION.replace("产量", field), ROWS,
+                                       sum_plan("产量(袋)"), granted=True, stream=True)
+    assert not calls
+    assert "1,420" not in wire and "1420" not in answer
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("question", [
+    QUESTION.replace("两条", "三条"),
+    QUESTION.replace("多少袋", "多少箱"),
+    QUESTION + "仅限甲",
+])
+async def test_compute_cannot_override_scope(monkeypatch, stream, question):
+    answer, _, wire = await _route(monkeypatch, question, ROWS, sum_plan("产量(袋)"),
+                                   granted=True, stream=stream)
+    assert "1,420" not in wire and "1420" not in answer
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_wrong_sum_column(monkeypatch, stream):
+    answer, calls, _ = await _route(monkeypatch, QUESTION, ROWS, sum_plan("计划产量(袋)"),
+                                     granted=True, stream=stream)
+    assert len(calls) == 1 and QUESTION in calls[0]
+    assert "40.00" not in answer and "1,420" not in answer

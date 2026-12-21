@@ -1650,7 +1650,7 @@ def _matches_record_count(count: str, size: int) -> bool:
 def _rollup_retry_fields(outcome, question, frame, fields, locale):
     """Retry only a generic rollup miss with one explicit, unit-bearing source field."""
     from smartbi.services.upload_daily_ask import (
-        _ADDITIVE, _DAILY_FILLER, _UNIT_HEADER, _UNPARSED_SCOPE, _non_additive_metric,
+        _ADDITIVE, _UNIT_HEADER, _UNPARSED_SCOPE, _non_additive_metric,
         upload_rollup_intent, upload_rollup_refusal,
     )
 
@@ -1682,10 +1682,15 @@ def _rollup_retry_fields(outcome, question, frame, fields, locale):
     records = re.compile(r"([0-9零一二两三四五六七八九十百千]+)\s*条\s*记录")
     if any(not _matches_record_count(count, len(frame)) for count in records.findall(scope)):
         return None
-    # Reject leftover dimensions, qualifiers and unparsed count prefixes.
+    # Daily queries can consume grouping and time qualifiers. An ungrouped
+    # sum can only discard courtesy words and restatements of the total.
     remaining = records.sub("", scope).replace(f"多少{unit}", "多少")
-    remaining = re.sub(r"汇总|合计|总计", "", remaining)
-    if _DAILY_FILLER.sub("", remaining).strip(" \t\r\n，,。？?！!"):
+    remaining = re.sub(
+        r"请问|请|麻烦|给我|帮我|看看|告诉我|算一下|算出|计算|查看|给出|显示|报一下|"
+        r"汇总|合计|总计|统计|总共|一共|总的|合起来|加起来|相加|多少|是|的|为|呢",
+        "", remaining,
+    )
+    if remaining.strip(" \t\r\n，,。？?！!"):
         return None
     role = next((f for f in fields or [] if f.get("original_name") == column), {"original_name": column})
     if role.get("unit") and role["unit"] != unit:

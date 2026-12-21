@@ -165,6 +165,12 @@ async def test_missing_inventory(monkeypatch, field):
     QUESTION.replace("两条", "十二条"),
     QUESTION.replace("两条", "一百零二条"),
     QUESTION.replace("两条", "十2条"),
+    QUESTION.replace("总共", "总共分别"),
+    QUESTION.replace("总共", "总共各自"),
+    QUESTION.replace("汇总", "汇总分别"),
+    QUESTION.replace("汇总", "汇总各自"),
+    QUESTION.replace("总共", "那天总共"),
+    QUESTION.replace("总共", "何时总共"),
     "按不存在的车间汇总产量(袋)",
     "按全表按车间汇总产量(袋)",
 ])

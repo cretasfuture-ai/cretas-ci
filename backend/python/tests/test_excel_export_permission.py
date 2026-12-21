@@ -24,6 +24,28 @@ PATHS = ["export", "export/json", "export/markdown", "export/csv", "raw-export",
          "extract-context", "smart-analyze", "analyze-workbook"]
 
 
+def _assert_price_projection(body):
+    # Scan every business value. The opaque cache identifier can contain price digits by chance.
+    fields = dict(body)
+    if "cacheToken" in fields:
+        token = fields.pop("cacheToken")
+        if token is not None:
+            assert isinstance(token, str) and re.fullmatch(r"[a-f0-9]{64}\.[a-f0-9]{32}", token)
+    text = json.dumps(fields, ensure_ascii=False)
+    for number in (98765, 54321, 87654, 43210, 186419, 97531, 123456):
+        assert str(number) not in text
+        assert f"{number:,}" not in text
+
+
+def test_price_projection_opaque_cache_id():
+    token = "a" * 59 + "98765." + "b" * 32
+    _assert_price_projection({"cacheToken": token, "title_rows": []})
+    for leaked in ({"cacheToken": "98765"}, {"title_rows": [98765]},
+                   {"notes": ["98,765"]}, {"other": token}, {"nested": {"cacheToken": token}}):
+        with pytest.raises(AssertionError):
+            _assert_price_projection({"cacheToken": token, **leaked})
+
+
 @pytest.fixture
 def post(monkeypatch):
     from services.structure_detector import StructureDetector
@@ -87,9 +109,7 @@ def post(monkeypatch):
         body = res.json()
         assert body["success"] == (not failure), body
         if grant not in (True, "internal"):
-            for number in (98765, 54321, 87654, 43210, 186419, 97531, 123456):
-                assert str(number) not in res.text, res.text
-                assert f"{number:,}" not in res.text
+            _assert_price_projection(body)
         return body
 
     return send

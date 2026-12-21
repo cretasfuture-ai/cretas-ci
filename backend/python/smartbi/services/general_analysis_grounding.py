@@ -735,6 +735,21 @@ def _parenthesized_detail_group(text: str, labels: set[str]) -> str | None:
     return None
 
 
+def _is_counted_group_title(title: str, labels: set[str], dimensions: set[str] | None) -> bool:
+    counted = re.fullmatch(rf"(.+)（共[ \t]*\d+[ \t]*(?:条记录|{_ROW_UNIT})）", title)
+    if not counted:
+        return False
+    group_title = counted[1].rstrip()
+    if _group_label_text(group_title, labels) in labels:
+        return True
+    unnumbered, numbered = _GROUP_LIST_NUMBER.subn("", group_title)
+    if numbered and _group_label_text(unnumbered.strip(" *\t"), labels) in labels:
+        return True
+    parts = re.split(r"[:：]", unnumbered, maxsplit=1)
+    return (dimensions is not None and len(parts) == 2 and parts[0].strip(" *\t") in dimensions
+            and _group_label_text(parts[1].strip(" *\t"), labels) in labels)
+
+
 def _count_group_level(line: str, labels: set[str], level: int | None,
                        dimensions: set[str] | None = None) -> int | None:
     """Keep a group's scope through nested headings until a peer or parent starts."""
@@ -768,6 +783,8 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
                 if label in labels:
                     title = label
             if label not in labels and summary not in summaries:
+                if listed and _is_counted_group_title(title.casefold(), labels, dimensions):
+                    return min(level, depth) if level is not None else depth
                 # Require the grouping dimension before a qualified label.
                 parts = re.split(r"[:：]", heading, maxsplit=1)
                 if len(parts) != 2:
@@ -790,19 +807,8 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
     title = _group_label_text(title, labels)
     if title in labels or _parenthesized_detail_group(title, labels):
         return depth
-    if (depth <= 6 or bold_heading) and (
-        counted := re.fullmatch(rf"(.+)（共[ \t]*\d+[ \t]*(?:条记录|{_ROW_UNIT})）", title)
-    ):
-        group_title = counted[1].rstrip()
-        if _group_label_text(group_title, labels) in labels:
-            return depth
-        unnumbered, numbered = _GROUP_LIST_NUMBER.subn("", group_title)
-        if numbered and _group_label_text(unnumbered.strip(" *\t"), labels) in labels:
-            return depth
-        parts = re.split(r"[:：]", unnumbered, maxsplit=1)
-        if (dimensions and len(parts) == 2 and parts[0].strip(" *\t") in dimensions
-                and _group_label_text(parts[1].strip(" *\t"), labels) in labels):
-            return depth
+    if (depth <= 6 or bold_heading) and _is_counted_group_title(title, labels, dimensions):
+        return depth
     if depth <= 6 and title.endswith("（明细）"):
         unnumbered, numbered = _GROUP_LIST_NUMBER.subn("", title)
         if numbered and _parenthesized_detail_group(unnumbered.strip(" *\t"), labels):

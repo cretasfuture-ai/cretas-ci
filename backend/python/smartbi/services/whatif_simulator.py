@@ -51,7 +51,7 @@ _NON_REVENUE_WORDS = (
     '成本', '采购', '费用', '支出', '工资', '租金', '房租', '进货',
     '退款', '退货', '库存', '数量', '销量',
     'cost', 'cogs', 'purchase', 'expense', 'wage', 'rent',
-    'refund', 'refunds', 'refunded', 'return', 'returns', 'inventory', 'stock',
+    'refund', 'refunds', 'refunded', 'return', 'returns', 'returned', 'inventory', 'stock',
     'unit', 'units', 'quantity', 'qty', 'count', 'volume',
     'pc', 'pcs', 'piece', 'pieces', 'box', 'boxes', 'case', 'cases', '件数',
     'kg', 'kgs', 'kilogram', 'kilograms', '公斤', '千克', 'ton', 'tons',

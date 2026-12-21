@@ -270,8 +270,8 @@ def test_sales_count_prefix_is_not_revenue(header):
         assert result["costStructure"]["totalRevenue"] == 900
 
 
-@pytest.mark.parametrize("header", ["Refund Sales", "Refunded Sales"])
-def test_refund_sales_are_not_revenue(header):
+@pytest.mark.parametrize("header", ["Refund Sales", "Refunded Sales", "Returned Sales"])
+def test_refund_or_return_sales_are_not_revenue(header):
     import pandas as pd
 
     row = {header: 120, "Total Cost": 80}
@@ -279,10 +279,11 @@ def test_refund_sales_are_not_revenue(header):
         WhatIfSimulator().simulate(pd.DataFrame([row]), [ScenarioInput()])
 
 
-def test_refunded_sales_do_not_override_net_sales():
+@pytest.mark.parametrize("header", ["Refunded Sales", "Returned Sales"])
+def test_refunded_or_returned_sales_do_not_override_net_sales(header):
     import pandas as pd
 
-    row = {"Refunded Sales": 120, "Net Sales": 900, "Total Cost": 80}
+    row = {header: 120, "Net Sales": 900, "Total Cost": 80}
     result = WhatIfSimulator().simulate(pd.DataFrame([row]), [ScenarioInput()])
     assert result["costStructure"]["revenueColumn"] == "Net Sales"
     assert result["costStructure"]["totalRevenue"] == 900

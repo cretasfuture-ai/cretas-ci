@@ -182,6 +182,17 @@ class AnswerSources(unittest.TestCase):
         missing = DASH.replace("：0，", "：缺失，").replace("0 kg", "缺失")
         self.assertEqual(check.inspect_answer("dashboard", missing), "match")
 
+    def test_extra_data_source_conflicts_with_snapshot(self):
+        dashboard = ("生产批次：1，今日产量：2kg\n"
+                     "来源：生产仪表盘，当前快照 2026-12-22T00:00:00Z（不含销售收入和订单）")
+        for kind, answer, conflicting in (
+            ("dashboard", dashboard, dashboard + "\n数据来源：销售订单"),
+            ("stock", STOCK, "  数据来源 : 销售订单\n" + STOCK),
+        ):
+            with self.subTest(kind=kind):
+                self.assertEqual(check.inspect_answer(kind, answer), "match")
+                self.assertEqual(check.inspect_answer(kind, conflicting), "source_mismatch")
+
     def test_wrong_scope_or_invalid_snapshot(self):
         for answer in (DASH.replace("不含", "包含"), DASH.replace("订单", ""),
                        DASH.replace("2026-12-15", "2026-02-30"), STOCK):

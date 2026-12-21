@@ -44,9 +44,14 @@ INVALID_OUTPUT = re.compile(r"今日产量[：:](?!" + OUTPUT_VALUE + r")", re.M
 
 
 def inspect_answer(kind, answer):
-    lines = [line.strip() for line in answer.splitlines() if line.strip()]
-    sources = [line for line in lines if line.startswith("来源")]
-    body = "\n".join(line for line in lines if not line.startswith("来源"))
+    sources = []
+    findings = []
+    for line in map(str.strip, answer.splitlines()):
+        if line.startswith("来源") or re.match(r"数据来源\s*[:：]", line):
+            sources.append(line)
+        elif line:
+            findings.append(line)
+    body = "\n".join(findings)
     stock = STOCK_RESULT.search(body) is not None
     dashboard = (
         BATCH_COUNT.search(body) is not None

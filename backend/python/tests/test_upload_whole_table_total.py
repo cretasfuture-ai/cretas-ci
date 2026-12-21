@@ -216,6 +216,30 @@ async def test_wrong_sum_column(monkeypatch, stream):
 
 
 @pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("prefix", ["请帮我", "能否帮我", "麻烦您帮我们"])
+async def test_whole_table_request_wording(monkeypatch, stream, prefix):
+    question = f"{prefix}按全表汇总产量(袋)，总共多少袋？"
+    answer, calls, _ = await _route(monkeypatch, question, ROWS, sum_plan("产量(袋)"),
+                                    granted=True, stream=stream)
+    assert len(calls) == 1 and question in calls[0]
+    assert "1,420.00 袋" in answer, answer
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("question", [
+    "仅限甲，能否帮我按全表汇总产量(袋)，总共多少袋？",
+    "麻烦您帮我们按全表汇总产量(袋)，按产品分别有多少袋？",
+    "能否帮我按全表汇总三条记录的产量(袋)，总共多少袋？",
+    "麻烦您帮我们按全表汇总产量(袋)，总共多少 箱？",
+    "能否帮我按全表汇总产量(袋)，昨天有多少袋？",
+])
+async def test_rewording_cannot_hide_conflicts(monkeypatch, stream, question):
+    answer, _, wire = await _route(monkeypatch, question, ROWS, sum_plan("产量(袋)"),
+                                   granted=True, stream=stream)
+    assert "1,420" not in wire and "1420" not in answer
+
+
+@pytest.mark.parametrize("stream", [False, True])
 @pytest.mark.parametrize("prefix", [
     "按全表汇总产量(袋)", "请按整张表汇总两条记录的产量(袋)", "请帮忙按全表汇总产量(袋)",
 ])
@@ -255,6 +279,9 @@ async def test_quantity_requires_matching_plan(monkeypatch, stream, plan):
     sum_plan("计划产量(袋)"), sum_plan("昨日产量(袋)"), sum_plan("总产量(袋)"), sum_plan("产量"),
     {**sum_plan("产量(袋)"), "filters": [{"col": "产品", "op": "eq", "value": "甲"}]},
     {**sum_plan("产量(袋)"), "group_by": ["产品"]},
+    {**sum_plan("产量(袋)"), "intent": "none"},
+    {**sum_plan("产量(袋)"), "window": {"col": "日期", "month": 2}},
+    {**sum_plan("产量(袋)"), "unresolved_condition": "甲"},
     {**sum_plan("产量(袋)"), "metrics": sum_plan("产量(袋)")["metrics"] * 2},
 ])
 async def test_retry_requires_exact_raw_sum(monkeypatch, stream, plan):

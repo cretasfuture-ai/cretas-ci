@@ -1675,7 +1675,7 @@ def _rollup_retry_fields(outcome, question, frame, fields, locale):
         return None
     name, unit = suffix[1], suffix[2] or suffix[3]
     if any(value not in (unit, unit + "呢")
-           for value in re.findall(r"多少([A-Za-z\u4e00-\u9fff]+)", question)):
+           for value in re.findall(r"多少\s*([A-Za-z\u4e00-\u9fff]+)", question)):
         return None
     if sum(c in frame for c in (f"{name}({unit})", f"{name}（{unit}）")) != 1:
         return None
@@ -1700,6 +1700,7 @@ def _rollup_retry_fields(outcome, question, frame, fields, locale):
 def _exact_rollup_sum(plan, column):
     metrics = plan.get("metrics") if isinstance(plan, dict) else None
     return (isinstance(metrics, list) and len(metrics) == 1 and isinstance(metrics[0], dict)
+            and not any(plan.get(key) for key in ("operation", "window", "unresolved_condition", "daily"))
             and metrics[0].get("func") == "sum" and metrics[0].get("col") == column
             and not plan.get("filters") and not plan.get("group_by"))
 
@@ -1713,7 +1714,10 @@ def _rollup_planner(planner, retry_fields):
     async def checked(prompt, system):
         # Check the original column before row-level fuzzy resolution can replace it.
         raw = await planner(prompt, system)
-        return raw if _exact_rollup_sum(parse_plan(raw), retry_fields[0]["original_name"]) else ""
+        plan = parse_plan(raw)
+        if not _exact_rollup_sum(plan, retry_fields[0]["original_name"]) or plan.get("intent") != "compute":
+            return ""
+        return raw
 
     return checked
 
@@ -1723,23 +1727,28 @@ def _accept_rollup_plan(planned, retry_fields, question):
         return False
     if not retry_fields:
         return True
+    from smartbi.services.upload_daily_ask import _CALENDAR, _GROUP_BY_DAY, _GROUP_INTENT
+
     column = retry_fields[0]["original_name"]
-    unit = retry_fields[0]["unit"]
-    scope = _TABLE_SCOPE.sub("", question.replace(column, "", 1))
-    # Daily queries can consume grouping and time qualifiers. An ungrouped
-    # sum can only discard courtesy words and restatements of the total.
-    remaining = _TABLE_RECORDS.sub("", scope)
-    # Bind only the terminal quantity question to the selected unit.
-    quantity = rf"(?:有\s*)?多少(?:\s*{re.escape(unit)})?(?:\s*呢)?$"
-    remaining = re.sub(quantity, "", remaining.rstrip(" \t\r\n，,。？?！!"))
-    remaining = re.sub(
-        r"请问|请|麻烦|给我|帮我|帮忙|看看|告诉我|算一下|算出|计算|查看|给出|显示|报一下|"
-        r"汇总|合计|总计|统计|总共|一共|总的|合起来|加起来|相加|多少|是|的|为|呢",
-        "", remaining,
-    )
-    if remaining.strip(" \t\r\n，,。？?！!"):
+    result = planned.result
+    if not (_exact_rollup_sum(planned.plan, column) and result
+            and result.mode == "aggregate" and not result.group_by
+            and result.matched_rows == result.total_rows > 0
+            and result.verification_scope is not None
+            and len(result.rows) == 1 and len(result.rows[0]) == 1
+            and result.rows[0][0] is not None and math.isfinite(result.rows[0][0])):
         return False
-    return _exact_rollup_sum(planned.plan, column)
+
+    # Check for conditions missing from the scalar result after planning.
+    # The header and the verified record count are already accounted for.
+    frame, metric = result.verification_scope
+    if metric.get("col") != column or len(frame) != result.matched_rows:
+        return False
+    scope = _TABLE_RECORDS.sub("", _TABLE_SCOPE.sub("", question.replace(column, "", 1)))
+    return not (_GROUP_INTENT.search(scope) or _GROUP_BY_DAY.search(scope) or _CALENDAR.search(scope)
+                or any(ch.isdecimal() for ch in scope)
+                or any(mark in scope for mark in ("分别", "各自", "何时", "那天", "昨天", "今天", "不要"))
+                or any(col in scope for col in frame if col != column and col))
 
 
 async def _bound_upload_json(request, factory_id, upload_id, locale, *, restricted=False, query=None,

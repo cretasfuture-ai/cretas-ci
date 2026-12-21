@@ -244,6 +244,8 @@ async def test_group_share_date_comparison_prefix(symbol, op, accepted):
     ("累计时间", {"is_dimension": True, "is_measure": True}),
     ("入库日", {"is_dimension": True, "is_measure": True}),
     ("订单日", {"is_measure": True}),
+    ("签收日", {"is_measure": True}),
+    ("签收日编码", {"is_dimension": True}),
     ("订单编号", {"is_dimension": True}),
     ("节假日", {"is_dimension": True}),
     ("产品", {"is_dimension": True}),
@@ -269,7 +271,7 @@ def test_excluded_day_preserves_non_date_values(col, role):
     ("2026-02-30", "2026-10-02", [True, True, True]),
     ("非日期", "2026-10-02", [True, True, True]),
 ])
-@pytest.mark.parametrize("col", ["日期", "入库时间", "入库日", "订单日"])
+@pytest.mark.parametrize("col", ["日期", "入库时间", "入库日", "订单日", "签收日"])
 def test_dimension_day_requires_valid_bound_iso(other, boundary, expected, col):
     from smartbi.services.row_level_qa import ValueNotFound, _apply_filter
 
@@ -451,6 +453,21 @@ async def test_share_bound_time_dimension(monkeypatch, col, op, expected, amount
 async def test_share_bound_order_day(monkeypatch, role, op, expected, amounts):
     meta = [{"original_name": "订单日", role: True}, *META[1:]] if role else None
     await _assert_bound_share(monkeypatch, "订单日", op, expected, amounts, DAY_FILTER["value"], meta)
+
+
+@pytest.mark.parametrize("op,product,amount", [
+    ("!=", "B", 20), ("==", "A", 10), ("<=", "A", 10), (">", "B", 20),
+])
+async def test_share_bound_receipt_day_without_metadata(op, product, amount):
+    frame = pd.DataFrame({"签收日": ["2026-10-02 09:00:00", "2026-10-03 15:00:00"],
+                          "产品": ["A", "B"], "产量": [10, 20]})
+    plan = {**GROUP_SHARE, "filters": [{**DAY_FILTER, "col": "签收日", "op": op}]}
+    outcome = await answer_row_level(f"签收日{op}2026-10-02 的各产品产量占比", frame, list(frame.columns),
+                                     _planner(plan, []), None, bind_answer=True)
+    assert outcome.kind == "computed" and "命中 1 / 2 行" in outcome.text, outcome.text
+    assert f"| {product} | {amount} |" in outcome.text
+    fact, = [f for items in outcome.result.supplemental_facts.values() for f in items]
+    assert float(fact.numerator.value) == float(fact.denominator.value) == amount
 
 
 async def _assert_bound_share(monkeypatch, col, op, expected, amounts, morning, meta):

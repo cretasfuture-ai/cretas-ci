@@ -253,7 +253,7 @@ def test_qualified_sales_cannot_displace_usd_amount(header, amount_first):
 
 @pytest.mark.parametrize("header", [
     "Number of Sales", "numberOfSales", "NUMBER_OF_SALES", "Number of Net Sales",
-    "# Net Sales", "#GrossSales", "#_Asset_Sales",
+    "# Net Sales", "#GrossSales", "#_Asset_Sales", "Total # Sales",
     "No. of Sales", "# of Sales", "# Sales", "NO_OF_SALES", "No.of Net Sales", "#ofSales", "Sales (kg)",
 ])
 def test_sales_count_prefix_is_not_revenue(header):

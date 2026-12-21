@@ -307,13 +307,39 @@ async def test_rewording_cannot_hide_conflicts(monkeypatch, stream, question):
 @pytest.mark.parametrize("prefix", [
     "按全表汇总产量(袋)", "请按整张表汇总两条记录的产量(袋)", "请帮忙按全表汇总产量(袋)",
 ])
-@pytest.mark.parametrize("tail", ["总共有多少袋？", "一共有多少袋？", "有多少袋呢？"])
+@pytest.mark.parametrize("tail", [
+    "总共有多少袋？", "一共有多少袋？", "有多少袋呢？", "总共有多少袋啊？", "总共有多少袋呀？",
+])
 async def test_quantity_question(monkeypatch, stream, prefix, tail):
     question = f"{prefix}，{tail}"
     answer, calls, _ = await _route(monkeypatch, question, ROWS, whole_table_plan("产量(袋)"),
                                     granted=True, stream=stream)
     assert len(calls) == 1 and question in calls[0], (answer, len(calls))
     assert "1,420.00 袋" in answer, answer
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("constraint", [
+    "不要合计", "不要算第一条", "别算第一条", "不含第一条", "排除第一条",
+])
+async def test_retry_cannot_ignore_negation(monkeypatch, stream, constraint):
+    question = f"按全表汇总产量(袋)，{constraint}，总共有多少袋？"
+    answer, calls, wire = await _route(monkeypatch, question, ROWS, whole_table_plan("产量(袋)"),
+                                       granted=True, stream=stream)
+    if constraint in {"不要合计", "不要算第一条"}:
+        assert len(calls) == 1 and "whole_table" in calls[0]
+    assert "无法按" in answer and question in answer, answer
+    assert "1,420" not in wire and "1420" not in wire
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("unit", ["箱啊", "袋子呀"])
+async def test_retry_particle_cannot_mask_unit_conflict(monkeypatch, stream, unit):
+    question = f"按全表汇总产量(袋)，总共有多少{unit}？"
+    answer, calls, wire = await _route(monkeypatch, question, ROWS, whole_table_plan("产量(袋)"),
+                                       granted=True, stream=stream)
+    assert not calls
+    assert "无法按" in answer and "1,420" not in wire and "1420" not in wire
 
 
 @pytest.mark.parametrize("stream", [False, True])

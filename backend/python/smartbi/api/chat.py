@@ -1655,6 +1655,11 @@ _TABLE_RECORDS = re.compile(
 )
 
 
+def _rollup_quantity(unit):
+    # Bind the complete source unit before consuming a sentence particle.
+    return re.compile(rf"多少\s*{re.escape(unit)}[呢啊呀吗吧嘛]?(?!\w)")
+
+
 def _rollup_retry_fields(outcome, question, frame, fields, locale):
     """Retry only a generic rollup miss with one explicit, unit-bearing source field."""
     from smartbi.services.upload_daily_ask import (
@@ -1678,8 +1683,9 @@ def _rollup_retry_fields(outcome, question, frame, fields, locale):
     if not suffix or _non_additive_metric(column):
         return None
     name, unit = suffix[1], suffix[2] or suffix[3]
-    if any(value not in (unit, unit + "呢")
-           for value in re.findall(r"多少\s*([A-Za-z\u4e00-\u9fff]+)", question)):
+    quantity = _rollup_quantity(unit)
+    if any(not quantity.match(question, match.start())
+           for match in re.finditer(r"多少(?=\s*\w)", question)):
         return None
     if sum(c in frame for c in (f"{name}({unit})", f"{name}（{unit}）")) != 1:
         return None
@@ -1762,13 +1768,12 @@ def _accept_rollup_plan(planned, retry_fields, question):
     # Exclude the verified unit only in the quantity slot.
     from jieba import posseg
 
-    unit = re.escape(retry_fields[0]["unit"])
-    scope = re.sub(rf"多少\s*{unit}", " ", scope, count=1)
+    scope = _rollup_quantity(retry_fields[0]["unit"]).sub(" ", scope, count=1)
     # Account for the verified table and sum independently. Jieba tags
     # aggregate operations as nouns, even when used as verbs.
     scope = re.sub(r"(?:按\s*)?(?:整张表|全表)", " ", scope, count=1)
-    # Distributive modifiers require multiple outputs even without a named dimension.
-    return not any(token.word in {"分别", "各自"}
+    # A claimed unconditional sum cannot account for negation or exclusions.
+    return not any(token.word in {"分别", "各自", "不", "不要", "不用", "别", "勿", "去掉", "扣除"}
                    or token.flag.startswith(("n", "t", "s", "f", "p", "vn", "eng"))
                    for token in posseg.cut(scope, HMM=False)
                    if token.word not in {"汇总", "合计", "总计", "统计"})

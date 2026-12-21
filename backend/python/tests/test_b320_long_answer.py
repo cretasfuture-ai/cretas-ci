@@ -96,6 +96,8 @@ def test_grouped_record_count_suffix(body, expected):
 
 def test_markdown_group_with_count_suffix():
     assert _count_group_level("## 上海（共2趟）", {"上海"}, None) == 2
+    for count in ("共 2趟", "共2 趟", "共 2 趟"):
+        assert _count_group_level(f"## 上海（{count}）", {"上海"}, None) == 2
     assert _count_group_level("## 南京（共2趟）", {"上海"}, None) is None
     assert _count_group_level("## 上海（共2趟待核实）", {"上海"}, None) is None
 
@@ -319,6 +321,14 @@ def test_subset_count_cannot_replace_grouped_source_total(body):
     ("**上海**\n**共有2趟**\n## 总览\n共有5趟。",
      "**上海**\n**共有2趟**\n## 总览\n共有8趟。"),
     ("## 上海（共2趟）\n共有2趟。", None),
+    ("## 上海（共 2 趟）\n共有2趟。", None),
+    ("## 上海（共 2 趟）\n总计：2趟", None),
+    ("## 上海（共 2趟）\n共有2趟。", None),
+    ("## 上海（共2 趟）\n共有2趟。", None),
+    ("## 1. 城市：上海（共 2 趟）\n### 明细\n共有2趟。\n## 总览\n共有5趟。",
+     "## 1. 城市：上海（共 2 趟）\n### 明细\n共有2趟。\n## 总览\n共有8趟。"),
+    ("## 南京（共 2 趟）\n共有5趟", "## 南京（共 2 趟）\n共有8趟"),
+    ("## 核对对象：上海（共 2 趟）\n共有5趟", "## 核对对象：上海（共 2 趟）\n共有8趟"),
     ("## 1. 上海（共2趟）\n共有2趟", None),
     ("## 1. 上海（共2趟）\n### 明细\n共有2趟。\n## 总览\n共有5趟。",
      "## 1. 上海（共2趟）\n### 明细\n共有2趟。\n## 总览\n共有8趟。"),

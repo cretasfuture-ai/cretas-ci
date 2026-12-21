@@ -790,7 +790,9 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
     title = _group_label_text(title, labels)
     if title in labels or _parenthesized_detail_group(title, labels):
         return depth
-    if (depth <= 6 or bold_heading) and (counted := re.fullmatch(rf"(.+)（共\d+(?:条记录|{_ROW_UNIT})）", title)):
+    if (depth <= 6 or bold_heading) and (
+        counted := re.fullmatch(rf"(.+)（共[ \t]*\d+[ \t]*(?:条记录|{_ROW_UNIT})）", title)
+    ):
         group_title = counted[1].rstrip()
         if _group_label_text(group_title, labels) in labels:
             return depth

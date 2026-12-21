@@ -156,6 +156,16 @@ class AnswerSources(unittest.TestCase):
                     expected["business-sales"] = "inconclusive"
                 self.assertEqual(check.audit(self.root), (code, expected))
 
+    def test_dashboard_rejects_failed_metrics_with_spaces_before_colon(self):
+        case = "business-sales"
+        for field in ("全部进行中批次 ：失败", "全部进行中批次\u3000：失败",
+                      "今日新建生产批次 :失败", "今日产量\u3000:失败"):
+            with self.subTest(field=field):
+                self.write(case, DASH + "\n" + field)
+                expected = dict.fromkeys(self.answers, "match")
+                expected[case] = "inconclusive"
+                self.assertEqual(check.audit(self.root), (2, expected))
+
     def test_dashboard_checks_each_repeated_metric(self):
         case = "business-purchaser"
         for label, valid in (("生产批次", "0"), ("全部进行中批次", "48"), ("今日产量", "0 kg")):

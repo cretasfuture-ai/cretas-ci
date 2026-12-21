@@ -9,6 +9,7 @@ import com.cretas.aims.dto.yield.FinishedBatchSummaryDTO;
 import com.cretas.aims.dto.yield.OrderCostBreakdownDTO;
 import com.cretas.aims.repository.ProductionBatchRepository;
 import com.cretas.aims.security.PriceMaskResolver;
+import com.cretas.aims.security.PriceSensitive;
 import com.cretas.aims.service.yield.OrderCostBreakdownService;
 import com.cretas.aims.service.yield.YieldReportService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -70,7 +71,7 @@ public class ProductionBatchCostController {
      * 按批次号查单盒成本拆分.
      *
      * <p>多租户安全: factory guard (path {factoryId}) + service findByFactoryIdAndBatchNumber。
-     * 成本按 finance:read_write 权限脱敏 (与 by-order endpoint 一致)。
+     * 成本按 finance:read_write 脱敏，原料明细另需采购价权限。
      */
     @RequirePermission({"production:read"})
     @GetMapping("/{batchNumber}/cost-breakdown")
@@ -80,7 +81,24 @@ public class ProductionBatchCostController {
             @PathVariable @Parameter(description = "批次号, 如 PB-20260622-XXXXX") String batchNumber,
             @RequestHeader(value = "Authorization", required = false) String authorization) {
         boolean maskPrice = priceMaskResolver.shouldMaskOperationalCost(authorization);
-        return ApiResponse.success(orderCostBreakdownService.computeByBatch(factoryId, batchNumber, maskPrice));
+        OrderCostBreakdownDTO result = orderCostBreakdownService.computeByBatch(factoryId, batchNumber, maskPrice);
+        if (!maskPrice && priceMaskResolver.shouldMaskPrice(authorization, PriceSensitive.PURCHASE_PRICE)) {
+            if (result.getRawMaterialDetails() != null) {
+                result.getRawMaterialDetails().forEach(detail -> {
+                    detail.setUnitPrice(null);
+                    detail.setAmount(null);
+                });
+            }
+            // M67 also displays and copies upstream sources when consumption rows are absent.
+            if (result.getSources() != null) {
+                result.getSources().forEach(source -> {
+                    source.setUnitPrice(null);
+                    source.setCost(null);
+                    source.setCostSharePct(null);
+                });
+            }
+        }
+        return ApiResponse.success(result);
     }
 
     /**

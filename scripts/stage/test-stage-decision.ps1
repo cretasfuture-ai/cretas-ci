@@ -1,6 +1,11 @@
 $ErrorActionPreference = 'Stop'
 $source = Get-Content -Raw "$PSScriptRoot/stage-up.ps1"
 $health = Get-Content -Raw "$PSScriptRoot/stage-health.ps1"
+# Keep the local QA cohorts explicit. A blank list enables every factory.
+$matcher = [regex]::Matches($source, "'--ai[.]python-matcher-factories=([^']*)'")
+if ($matcher.Count -ne 1 -or $matcher[0].Groups[1].Value -cne 'F006,QA566,QA868') {
+    throw 'Unexpected pinned Stage matcher factories'
+}
 if ($source -notmatch '\[switch\]\$NoStageDecision' -or
     $source -notmatch 'if \(!\$NoStageDecision -and \$cKey\)' -or
     $source -match 'STAGE_DECISION_CAP' -or $source -notmatch 'dailyCap=none' -or

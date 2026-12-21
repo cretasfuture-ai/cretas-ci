@@ -74,6 +74,33 @@ class AnswerSources(unittest.TestCase):
                 self.assertEqual(check.audit(self.root), (2, expected))
             self.write(case, self.answers[case])
 
+    def test_stock_failures_and_examples_are_not_results(self):
+        source = STOCK.splitlines()[-1]
+        for case, result in (
+            ("feature-warehouse", "共有 2 种原材料库存低于安全水平。"),
+            ("feature-purchaser", "共 1 种物料需要补货, 已附推荐补货量 + 缺口排序。"),
+        ):
+            self.write(case, result + "\n" + source)
+            self.assertEqual(check.audit(self.root), (0, dict.fromkeys(self.answers, "match")))
+            for body in (
+                "查询失败，以下为示例：\n" + result,
+                "查询失败\n" + result,
+                "示例：\n" + result,
+                "查询失败，以下为示例：" + result,
+                result + "查询失败",
+                result + "\n以上仅为示例",
+            ):
+                with self.subTest(case=case, body=body):
+                    expected = dict.fromkeys(self.answers, "match")
+                    self.write(case, body + "\n" + source)
+                    expected[case] = "inconclusive"
+                    self.assertEqual(check.audit(self.root), (2, expected))
+                    if body.startswith(result) or "\n" in body:
+                        self.write(case, body + "\n" + DASH.splitlines()[0])
+                        expected[case] = "source_mismatch"
+                        self.assertEqual(check.audit(self.root), (1, expected))
+            self.write(case, self.answers[case])
+
     def test_dashboard_examples_are_not_snapshot_results(self):
         source = DASH.splitlines()[0]
         metrics = "生产批次：0，今日产量：0 kg"

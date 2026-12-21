@@ -69,7 +69,7 @@ def inspect_answer(kind, answer):
     if sources[0] != expected:
         return "source_mismatch"
     # A failure or example notice may be on a separate line from valid metrics.
-    if dashboard and ("查询失败" in body or "示例" in body):
+    if "查询失败" in body or "示例" in body:
         return "inconclusive"
     return "match"
 

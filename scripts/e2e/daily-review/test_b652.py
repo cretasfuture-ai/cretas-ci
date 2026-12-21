@@ -57,6 +57,33 @@ class AnswerSources(unittest.TestCase):
                 expected["feature-purchaser"] = verdict
                 self.assertEqual(check.audit(self.root), (code, expected))
 
+    def test_purchaser_example_prefix_only_in_complete_replenishment_detail(self):
+        header = "共 1 种物料需要补货, 已附推荐补货量 + 缺口排序。\n"
+        detail = "1. 示例面粉 — 当前 2kg, 安全线 4kg, 缺 2kg, 建议补货 3kg (含 50% 冗余)"
+        source = STOCK.splitlines()[-1]
+        for line, origin, code, verdict in (
+            (detail, source, 0, "match"),
+            (detail, "", 1, "source_mismatch"),
+            (detail, DASH.splitlines()[0], 1, "source_mismatch"),
+            ("示例：\n" + detail, source, 2, "inconclusive"),
+            (detail + "\n以上仅为示例", source, 2, "inconclusive"),
+            (detail + "，以上仅为示例", source, 2, "inconclusive"),
+            (detail.replace("面粉", "查询失败"), source, 2, "inconclusive"),
+            (detail.replace("示例面粉", "示例"), source, 2, "inconclusive"),
+            (detail.replace("缺 2kg", "缺 ?kg"), source, 2, "inconclusive"),
+            (detail.replace("缺 2kg", "缺 2箱"), source, 2, "inconclusive"),
+            (detail.replace("1. ", ""), source, 2, "inconclusive"),
+            (detail.split(", 建议")[0], source, 2, "inconclusive"),
+        ):
+            with self.subTest(line=line, origin=origin):
+                self.write("feature-purchaser", header + line + "\n" + origin)
+                expected = dict.fromkeys(self.answers, "match")
+                expected["feature-purchaser"] = verdict
+                self.assertEqual(check.audit(self.root), (code, expected))
+
+        unrelated = STOCK.splitlines()[0] + "\n" + detail + "\n" + source
+        self.assertEqual(check.inspect_answer("stock", unrelated), "inconclusive")
+
     def test_valid_source_cannot_turn_prompts_or_errors_into_results(self):
         stock_source = "来源：当前可见原料库存与安全库存设置，快照 2026-12-20T00:00:00Z"
         for case, body, source in (

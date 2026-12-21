@@ -35,11 +35,21 @@ STOCK_RESULT = re.compile(
 )
 
 
-# Only the list in this stock assessment is material data, not a notice.
+# Material names can appear in the assessment list or a numbered replenishment row.
 STOCK_MATERIAL_NAME = r"\w(?:[\w -]|（[\w /-]+）|\([\w /-]+\))*"
 STOCK_MATERIAL_LIST = re.compile(
     rf"无法判断这些物料的库存是否充足：{STOCK_MATERIAL_NAME}(?:、{STOCK_MATERIAL_NAME})*"
     r"(?=(?:等 \d+ 种)?(?:[，,。；;]|$))", re.MULTILINE
+)
+
+REPLENISHMENT_HEADER = re.compile(
+    r"^(?:品类 \[[^\]\n]*\]：)?共 [1-9]\d* 种物料需要补货, 已附推荐补货量 \+ 缺口排序。$", re.MULTILINE
+)
+QUANTITY = r"\d+(?:\.\d+)?"
+REPLENISHMENT_PREFIX = re.compile(
+    rf"^([1-3]\. )示例(?={STOCK_MATERIAL_NAME} — 当前 {QUANTITY}(?P<unit>[^\W\d_]*)"
+    rf", 安全线 {QUANTITY}(?P=unit), 缺 {QUANTITY}(?P=unit)"
+    rf", 建议补货 {QUANTITY}(?P=unit) \(含 50% 冗余\)$)", re.MULTILINE
 )
 
 SOURCE_MARKER = r"(?:数据)?来源[^\S\n]*(?:[:：于为是]|包括)"
@@ -100,6 +110,8 @@ def inspect_answer(kind, answer):
         notice_text = STOCK_MATERIAL_LIST.sub(
             lambda match: re.sub(r"(?<=[：、])示例(?=\w)", "", match.group()), body
         )
+        if REPLENISHMENT_HEADER.search(body):
+            notice_text = REPLENISHMENT_PREFIX.sub(r"\1", notice_text)
     if "查询失败" in body or "示例" in notice_text:
         return "inconclusive"
     return "match"

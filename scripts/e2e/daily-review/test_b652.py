@@ -121,6 +121,22 @@ class AnswerSources(unittest.TestCase):
                 self.assertEqual(check.inspect_answer("dashboard", wrong_source), "source_mismatch")
         self.assertEqual(check.inspect_answer("dashboard", metrics + "\n" + source), "match")
 
+    def test_dashboard_requires_snapshot_metric_names(self):
+        case = "business-sales"
+        for body, code in (
+            ("生产批次：1，今日产量：2kg", 0),
+            ("今日新建生产批次：1，今日产量：2kg", 0),
+            ("昨日生产批次：1，预计今日产量：2kg", 2),
+            ("昨日生产批次：1，今日产量：2kg", 2),
+            ("生产批次：1，预计今日产量：2kg", 2),
+        ):
+            with self.subTest(body=body):
+                self.write(case, body + "\n" + DASH.splitlines()[0])
+                expected = dict.fromkeys(self.answers, "match")
+                if code == 2:
+                    expected[case] = "inconclusive"
+                self.assertEqual(check.audit(self.root), (code, expected))
+
     def test_dashboard_checks_every_present_active_batch_count(self):
         source = "来源：生产仪表盘，当前快照 2026-12-20T00:00:00Z（不含销售收入和订单）"
         for field, code in (

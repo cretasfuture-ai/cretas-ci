@@ -37,8 +37,10 @@ STOCK_RESULT = re.compile(
 
 COUNT_VALUE = r"[ \t]*(?:缺失|\d+)[ \t]*(?=[，,]|$)"
 OUTPUT_VALUE = r"[ \t]*(?:缺失|\d+(?:\.\d+)?(?:[ \t]*kg)?)$"
-BATCH_COUNT = re.compile(r"生产批次[：:]")
-TODAY_OUTPUT = re.compile(r"今日产量[：:]")
+# A heading may introduce the first field. A time qualifier is part of its name.
+FIELD_START = r"(?:^|[，,：:])[ \t]*"
+BATCH_COUNT = re.compile(FIELD_START + r"(?:今日新建)?生产批次[：:]", re.MULTILINE)
+TODAY_OUTPUT = re.compile(FIELD_START + r"今日产量[：:]", re.MULTILINE)
 INVALID_COUNT = re.compile(r"(?:生产批次|全部进行中批次)[：:](?!" + COUNT_VALUE + r")", re.MULTILINE)
 INVALID_OUTPUT = re.compile(r"今日产量[：:](?!" + OUTPUT_VALUE + r")", re.MULTILINE)
 

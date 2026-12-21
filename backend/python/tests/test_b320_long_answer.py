@@ -103,6 +103,8 @@ def test_markdown_group_with_count_suffix():
 def test_markdown_dimension_detail_group_level():
     assert _count_group_level("## 城市：上海（明细）", {"上海"}, None, {"城市"}) == 2
     assert _count_group_level("## 1. 上海（明细）", {"上海"}, None, {"城市"}) == 2
+    assert _count_group_level("## 1. 上海（共2趟）", {"上海"}, None, {"城市"}) == 2
+    assert _count_group_level("## 1. 上海（共2趟）", {"1. 上海"}, None, {"城市"}) == 2
 
 
 @pytest.mark.parametrize("body, expected", [
@@ -312,6 +314,11 @@ def test_subset_count_cannot_replace_grouped_source_total(body):
     ("**上海**\n**共有2趟**\n## 总览\n共有5趟。",
      "**上海**\n**共有2趟**\n## 总览\n共有8趟。"),
     ("## 上海（共2趟）\n共有2趟。", None),
+    ("## 1. 上海（共2趟）\n共有2趟", None),
+    ("## 1. 上海（共2趟）\n### 明细\n共有2趟。\n## 总览\n共有5趟。",
+     "## 1. 上海（共2趟）\n### 明细\n共有2趟。\n## 总览\n共有8趟。"),
+    ("## 1. 上海市（共2趟）\n共有5趟", "## 1. 上海市（共2趟）\n共有8趟"),
+    ("## 1. 核对对象：上海（共2趟）\n共有5趟", "## 1. 核对对象：上海（共2趟）\n共有8趟"),
     ("## 城市：上海（共2趟）\n共有2趟", None),
     ("## 城市：上海（共2趟）\n共有2趟\n## 总览\n共有5趟",
      "## 城市：上海（共2趟）\n共有2趟\n## 总览\n共有8趟"),

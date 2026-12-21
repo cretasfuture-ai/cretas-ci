@@ -793,7 +793,10 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
         group_title = counted[1].rstrip()
         if _group_label_text(group_title, labels) in labels:
             return depth
-        parts = re.split(r"[:：]", _GROUP_LIST_NUMBER.sub("", group_title), maxsplit=1)
+        unnumbered, numbered = _GROUP_LIST_NUMBER.subn("", group_title)
+        if numbered and _group_label_text(unnumbered.strip(" *\t"), labels) in labels:
+            return depth
+        parts = re.split(r"[:：]", unnumbered, maxsplit=1)
         if (dimensions and len(parts) == 2 and parts[0].strip(" *\t") in dimensions
                 and _group_label_text(parts[1].strip(" *\t"), labels) in labels):
             return depth

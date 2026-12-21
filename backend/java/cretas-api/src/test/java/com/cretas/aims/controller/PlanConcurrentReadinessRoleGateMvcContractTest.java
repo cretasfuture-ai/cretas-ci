@@ -1,5 +1,7 @@
 package com.cretas.aims.controller;
 
+import com.cretas.aims.security.AuthenticatedActor;
+import com.cretas.aims.security.AuthenticatedActorType;
 import com.cretas.aims.config.ModuleEnabledInterceptor;
 import com.cretas.aims.config.PermissionInterceptor;
 import com.cretas.aims.dto.production.PlanConcurrentReadinessDTO;
@@ -46,7 +48,7 @@ class PlanConcurrentReadinessRoleGateMvcContractTest {
         mvc=MockMvcBuilders.standaloneSetup(controller).addInterceptors(
                 new PermissionInterceptor(permissions,users,mapper),new ModuleEnabledInterceptor(config,modules,users,mapper)).build();
         User user=new User();user.setId(1L);user.setFactoryId("F006");user.setRoleCode("production_manager");
-        when(users.findById(1L)).thenReturn(Optional.of(user));
+        when(users.findByIdAndFactoryId(1L, "F006")).thenReturn(Optional.of(user));
         when(permissions.hasAnyPermission(any(User.class),any(String[].class))).thenReturn(true);
         when(config.isModuleEnabled("F006","production_plan")).thenReturn(true);
         when(modules.canAccessModule(any(User.class),eq("production_plan"))).thenReturn(true);
@@ -59,16 +61,22 @@ class PlanConcurrentReadinessRoleGateMvcContractTest {
     }
     @Test void dynamicPermissionDenialCannotReachReader() throws Exception{
         when(permissions.hasAnyPermission(any(User.class),any(String[].class))).thenReturn(false);
-        mvc.perform(get(URL).requestAttr("userId",1L).requestAttr("role","production_manager")).andExpect(status().isForbidden());
+        mvc.perform(get(URL).requestAttr("userId",1L)
+                .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE,
+                        new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 1L, "F006", "production_manager")).requestAttr("role","production_manager")).andExpect(status().isForbidden());
         verifyNoInteractions(access,reader,plans);
     }
     @Test void moduleAndExplicitAccountDenyCannotReachReader() throws Exception{
         when(config.isModuleEnabled("F006","production_plan")).thenReturn(false);
-        mvc.perform(get(URL).requestAttr("userId",1L).requestAttr("role","production_manager")).andExpect(status().isBadRequest());
+        mvc.perform(get(URL).requestAttr("userId",1L)
+                .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE,
+                        new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 1L, "F006", "production_manager")).requestAttr("role","production_manager")).andExpect(status().isBadRequest());
         verifyNoInteractions(access,reader,plans);
         when(config.isModuleEnabled("F006","production_plan")).thenReturn(true);
         when(modules.canAccessModule(any(User.class),eq("production_plan"))).thenReturn(false);
-        mvc.perform(get(URL).requestAttr("userId",1L).requestAttr("role","production_manager")).andExpect(status().isForbidden());
+        mvc.perform(get(URL).requestAttr("userId",1L)
+                .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE,
+                        new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 1L, "F006", "production_manager")).requestAttr("role","production_manager")).andExpect(status().isForbidden());
         verifyNoInteractions(access,reader,plans);
     }
     @Test void foreignFactoryFailsBeforePlanOrSnapshotRead(){
@@ -87,13 +95,17 @@ class PlanConcurrentReadinessRoleGateMvcContractTest {
         verifyNoInteractions(plans,reader);
     }
     @Test void authorizedReadPreservesFactoryThenRowThenReaderOrder() throws Exception{
-        mvc.perform(get(URL).requestAttr("userId",1L).requestAttr("role","production_manager"))
+        mvc.perform(get(URL).requestAttr("userId",1L)
+                .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE,
+                        new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 1L, "F006", "production_manager")).requestAttr("role","production_manager"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.success").value(true));
         var order=inOrder(access,plans,rows,reader);order.verify(access).validateAccess("F006");
         order.verify(rows).creatorIds("F006");order.verify(plans).findByIdAndFactoryId("own","F006");order.verify(reader).read("F006","own");
     }
     @Test void noWriteRouteIsExposed() throws Exception{
-        mvc.perform(post(URL).requestAttr("userId",1L)).andExpect(status().isMethodNotAllowed());verifyNoInteractions(reader,plans);
+        mvc.perform(post(URL).requestAttr("userId",1L)
+                .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE,
+                        new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 1L, "F006", "production_manager"))).andExpect(status().isMethodNotAllowed());verifyNoInteractions(reader,plans);
     }
     @Test void targetPlanUsesTheExistingFullProcessSecretGate() throws Exception{
         var gate=PlanConcurrentReadinessController.class.getMethod("read",String.class,String.class)

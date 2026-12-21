@@ -270,6 +270,24 @@ def test_sales_count_prefix_is_not_revenue(header):
         assert result["costStructure"]["totalRevenue"] == 900
 
 
+@pytest.mark.parametrize("header", ["Refund Sales", "Refunded Sales"])
+def test_refund_sales_are_not_revenue(header):
+    import pandas as pd
+
+    row = {header: 120, "Total Cost": 80}
+    with pytest.raises(MissingRevenueError, match="未找到收入列"):
+        WhatIfSimulator().simulate(pd.DataFrame([row]), [ScenarioInput()])
+
+
+def test_refunded_sales_do_not_override_net_sales():
+    import pandas as pd
+
+    row = {"Refunded Sales": 120, "Net Sales": 900, "Total Cost": 80}
+    result = WhatIfSimulator().simulate(pd.DataFrame([row]), [ScenarioInput()])
+    assert result["costStructure"]["revenueColumn"] == "Net Sales"
+    assert result["costStructure"]["totalRevenue"] == 900
+
+
 @pytest.mark.parametrize("header", ["Sales (CAD)", "Sales (USD)", "Net Sales [CAD]"])
 @pytest.mark.parametrize("amount_position", ["absent", "first", "last"])
 def test_sales_currency_is_revenue(header, amount_position):

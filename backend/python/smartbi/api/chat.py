@@ -1647,6 +1647,10 @@ def _matches_record_count(count: str, size: int) -> bool:
     return count == expected
 
 
+_TABLE_SCOPE = re.compile(r"按\s*(?:整张表|全表)\s*(?=汇总|合计|总计|统计)")
+_TABLE_RECORDS = re.compile(r"([0-9零一二两三四五六七八九十百千]+)\s*条\s*记录")
+
+
 def _rollup_retry_fields(outcome, question, frame, fields, locale):
     """Retry only a generic rollup miss with one explicit, unit-bearing source field."""
     from smartbi.services.upload_daily_ask import (
@@ -1681,21 +1685,10 @@ def _rollup_retry_fields(outcome, question, frame, fields, locale):
     # A generic group refusal can also mean a missing dimension. Only the
     # whole table can be bound to a sum with no grouping keys.
     scope = before + after
-    scope, bound = re.subn(r"按\s*(?:整张表|全表)\s*(?=汇总|合计|总计|统计)", "", scope)
+    scope, bound = _TABLE_SCOPE.subn("", scope)
     if bound != 1:
         return None
-    records = re.compile(r"([0-9零一二两三四五六七八九十百千]+)\s*条\s*记录")
-    if any(not _matches_record_count(count, len(frame)) for count in records.findall(scope)):
-        return None
-    # Daily queries can consume grouping and time qualifiers. An ungrouped
-    # sum can only discard courtesy words and restatements of the total.
-    remaining = records.sub("", scope).replace(f"多少{unit}", "多少")
-    remaining = re.sub(
-        r"请问|请|麻烦|给我|帮我|看看|告诉我|算一下|算出|计算|查看|给出|显示|报一下|"
-        r"汇总|合计|总计|统计|总共|一共|总的|合起来|加起来|相加|多少|是|的|为|呢",
-        "", remaining,
-    )
-    if remaining.strip(" \t\r\n，,。？?！!"):
+    if any(not _matches_record_count(count, len(frame)) for count in _TABLE_RECORDS.findall(scope)):
         return None
     role = next((f for f in fields or [] if f.get("original_name") == column), {"original_name": column})
     if role.get("unit") and role["unit"] != unit:
@@ -1704,15 +1697,31 @@ def _rollup_retry_fields(outcome, question, frame, fields, locale):
     return [dict(role, unit=unit), *others]
 
 
-def _accept_rollup_plan(planned, retry_fields):
+def _accept_rollup_plan(planned, retry_fields, question):
     if planned.kind != "computed":
         return False
     if not retry_fields:
         return True
+    column = retry_fields[0]["original_name"]
+    unit = retry_fields[0]["unit"]
+    scope = _TABLE_SCOPE.sub("", question.replace(column, "", 1))
+    # Daily queries can consume grouping and time qualifiers. An ungrouped
+    # sum can only discard courtesy words and restatements of the total.
+    remaining = _TABLE_RECORDS.sub("", scope)
+    # Bind only the terminal quantity question to the selected unit.
+    quantity = rf"(?:有\s*)?多少(?:\s*{re.escape(unit)})?(?:\s*呢)?$"
+    remaining = re.sub(quantity, "", remaining.rstrip(" \t\r\n，,。？?！!"))
+    remaining = re.sub(
+        r"请问|请|麻烦|给我|帮我|看看|告诉我|算一下|算出|计算|查看|给出|显示|报一下|"
+        r"汇总|合计|总计|统计|总共|一共|总的|合起来|加起来|相加|多少|是|的|为|呢",
+        "", remaining,
+    )
+    if remaining.strip(" \t\r\n，,。？?！!"):
+        return False
     plan = planned.plan or {}
     metrics = plan.get("metrics") or []
     return (len(metrics) == 1 and metrics[0].get("func") == "sum"
-            and metrics[0].get("col") == retry_fields[0]["original_name"]
+            and metrics[0].get("col") == column
             and not plan.get("filters") and not plan.get("group_by"))
 
 
@@ -1774,7 +1783,7 @@ async def _bound_upload_json(request, factory_id, upload_id, locale, *, restrict
                             previous_question=previous_question,
                             required_calendar=required_calendar,
                         ), _UPLOAD_LLM_SOFT_TIMEOUT_S)
-                        if outcome is None or _accept_rollup_plan(planned, retry_fields):
+                        if outcome is None or _accept_rollup_plan(planned, retry_fields, query):
                             outcome = planned
                     bound = await bind_upload_answer(outcome, query, locale, select,
                                                      timeout=_UPLOAD_LLM_SOFT_TIMEOUT_S,
@@ -4154,7 +4163,7 @@ async def general_analysis_stream(request: GeneralAnalysisRequest, http_request:
                                 previous_question=bound_parent_question,
                                 required_calendar=required_calendar,
                             )
-                            if _rl_out is None or _accept_rollup_plan(planned, retry_fields):
+                            if _rl_out is None or _accept_rollup_plan(planned, retry_fields, request.effective_query):
                                 _rl_out = planned
                         stages["planning"] -= stages["execution"] - execution_before
                     if daily_question is not None:

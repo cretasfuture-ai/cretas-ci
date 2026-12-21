@@ -213,3 +213,35 @@ async def test_wrong_sum_column(monkeypatch, stream):
                                      granted=True, stream=stream)
     assert len(calls) == 1 and QUESTION in calls[0]
     assert "40.00" not in answer and "1,420" not in answer
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("prefix", ["按全表汇总产量(袋)", "请按整张表汇总两条记录的产量(袋)"])
+@pytest.mark.parametrize("tail", ["总共有多少袋？", "一共有多少袋？", "有多少袋呢？"])
+async def test_quantity_question(monkeypatch, stream, prefix, tail):
+    question = f"{prefix}，{tail}"
+    answer, calls, _ = await _route(monkeypatch, question, ROWS, sum_plan("产量(袋)"),
+                                    granted=True, stream=stream)
+    assert len(calls) == 1 and question in calls[0], (answer, len(calls))
+    assert "1,420.00 袋" in answer, answer
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("tail", [
+    "不要合计，总共有多少袋", "分别有多少袋", "按车间汇总有多少袋", "那天有多少袋",
+    "总共有多少箱", "总共有多少袋子", "仅限甲有多少袋", "三条记录有多少袋",
+])
+async def test_quantity_scope_guard(monkeypatch, stream, tail):
+    question = f"按全表汇总产量(袋)，{tail}？"
+    answer, _, wire = await _route(monkeypatch, question, ROWS, sum_plan("产量(袋)"),
+                                   granted=True, stream=stream)
+    assert "1,420" not in wire and "1420" not in answer
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("plan", [{"intent": "none"}, sum_plan("计划产量(袋)")])
+async def test_quantity_requires_matching_plan(monkeypatch, stream, plan):
+    question = "按全表汇总产量(袋)，总共有多少袋？"
+    answer, calls, wire = await _route(monkeypatch, question, ROWS, plan, granted=True, stream=stream)
+    assert len(calls) == 1 and question in calls[0]
+    assert "无法按" in answer and "1,420" not in wire and "40.00" not in answer

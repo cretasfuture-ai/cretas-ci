@@ -178,7 +178,7 @@ async def test_real_amount_is_used_after_non_revenue_metrics(client, header):
     "Sales (毫升)", "Sales (dozens)", "Sales (dozen)", "Sales (打)",
     "Sales (orders)", "Sales (万双)", "Sales (双)", "Sales (bottles)", "Sales (bottle)", "Sales (bags)",
     "Sales (bag)", "Sales (pack)",
-    "Sales (千双)", "Sales (订单数)",
+    "Sales (千双)", "Sales (订单数)", "Sales (瓶数)",
     "Sales (lb)", "Sales (ml)", "Sales (g)", "Sales (lbs)", "Sales (packs)", "Sales (pairs)", "Sales (oz)",
 ])
 def test_quantity_only_sales_raise_missing_revenue(header):
@@ -198,7 +198,7 @@ def test_quantity_only_sales_raise_missing_revenue(header):
     "Sales (毫升)", "Sales (dozens)", "Sales (dozen)", "Sales (打)",
     "Sales (orders)", "Sales (万双)", "Sales (双)", "Sales (bottles)", "Sales (bottle)", "Sales (bags)",
     "Sales (bag)", "Sales (pack)",
-    "Sales (千双)", "Sales (订单数)",
+    "Sales (千双)", "Sales (订单数)", "Sales (瓶数)",
     "Sales (lb)", "Sales (ml)", "Sales (g)", "Sales (lbs)", "Sales (packs)", "Sales (pairs)", "Sales (oz)",
 ])
 def test_quantity_sales_do_not_override_amount(header):

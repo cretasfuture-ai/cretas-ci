@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 final class NumberSourceUnits {
     enum Kind { WEIGHT, MONEY, PERCENT, COUNT, BOX, OTHER, UNKNOWN }
 
-    private static final String WEIGHT = "kgs?|斤|千克|公斤|吨|t|kilograms?|chilogramm[oi]|tonnes?|tonnellat[ae]";
+    private static final String WEIGHT = "kgs?|g|斤|千克|克|公斤|吨|t|kilograms?|chilogramm[oi]|tonnes?|tonnellat[ae]";
     private static final String MONEY = "元|块钱|人民币|[¥￥€]|yuan|rmb|cny|euros?|eur";
     private static final String GAP = "[\\p{Zs}\\t*\u0060]*";
     private static final int UNIT_FLAGS = Pattern.CASE_INSENSITIVE;
@@ -26,6 +26,8 @@ final class NumberSourceUnits {
     private static final Pattern PREFIX = Pattern.compile(
             "(?:(?<!\\p{IsLatin})(?:yuan|rmb|cny|euros?|eur)|人民币|[¥￥€])" + GAP + "$", UNIT_FLAGS);
     private static final Pattern COMPOUND = Pattern.compile(GAP + "(?:[/／]|每|(?:per|al|a)\\b)", UNIT_FLAGS);
+    private static final Pattern PER_PACKAGE = Pattern.compile(
+            GAP + "per[\\p{Zs}\\t]+(?:scatola|confezione)\\b", UNIT_FLAGS);
     private static final Pattern COUNT_TIME = Pattern.compile(GAP + "(?:月|小时|工作日|星期|季度)");
     private static final Pattern WEIGHT_UNIT = Pattern.compile(WEIGHT, UNIT_FLAGS);
     private static final Pattern MONEY_UNIT = Pattern.compile(MONEY, UNIT_FLAGS);
@@ -52,8 +54,18 @@ final class NumberSourceUnits {
         int from = Math.max(0, token.start() - 24);
         Matcher prefix = PREFIX.matcher(answer).region(from, token.start()).useTransparentBounds(true);
         boolean hasCurrencyPrefix = prefix.find() && prefix.end() == token.start();
-        if (kind == Kind.WEIGHT && hasCurrencyPrefix
-                || COMPOUND.matcher(answer).region(unitEnd, answer.length()).lookingAt()) {
+        if (kind == Kind.WEIGHT && hasCurrencyPrefix) {
+            return Kind.UNKNOWN;
+        }
+        if (hasCurrencyPrefix && unitEnd == token.end()) {
+            kind = Kind.MONEY;
+        }
+        // A package denominator preserves the stated weight or money dimension.
+        if ((kind == Kind.WEIGHT || kind == Kind.MONEY)
+                && PER_PACKAGE.matcher(answer).region(unitEnd, answer.length()).lookingAt()) {
+            return kind;
+        }
+        if (COMPOUND.matcher(answer).region(unitEnd, answer.length()).lookingAt()) {
             return Kind.UNKNOWN;
         }
         return hasCurrencyPrefix ? Kind.MONEY : kind;
@@ -146,12 +158,12 @@ final class NumberSourceUnits {
             }
         }
         if (hasUnit(fieldUnit)) {
-            Kind explicit = unitKind(fieldUnit);
+            Kind explicit = quantityField(key) ? quantityKind(fieldUnit) : unitKind(fieldUnit);
             return named == Kind.UNKNOWN || named == Kind.OTHER || named == explicit ? explicit : Kind.UNKNOWN;
         }
-        if (key.endsWith("quantity") || key.endsWith("qty")) {
+        if (quantityField(key)) {
             Object quantityUnit = row.get("quantityUnit");
-            return unitKind(hasUnit(quantityUnit) ? quantityUnit : row.get("unit"));
+            return quantityKind(hasUnit(quantityUnit) ? quantityUnit : row.get("unit"));
         }
         Object rowUnit = row.get("unit");
         if (amount && hasUnit(rowUnit) && !(key.equals("totalamount") && row.containsKey("quantity"))) {
@@ -163,6 +175,19 @@ final class NumberSourceUnits {
             return unitKind(rowUnit);
         }
         return named;
+    }
+
+    private static boolean quantityField(String key) {
+        return key.endsWith("quantity") || key.endsWith("qty");
+    }
+
+    private static Kind quantityKind(Object unit) {
+        if (!(unit instanceof String s)) return Kind.UNKNOWN;
+        // Keep these classifiers scoped to structured quantities, especially ambiguous 块.
+        return switch (s.strip()) {
+            case "块", "件", "袋", "盒", "包" -> Kind.COUNT;
+            default -> unitKind(s);
+        };
     }
 
     private static boolean hasUnit(Object unit) {

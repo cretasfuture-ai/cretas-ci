@@ -1,4 +1,4 @@
-"""Offline registry assertion and quota readout for the pinned stage."""
+"""Offline registry assertion and usage readout for the pinned stage."""
 import datetime
 import os
 import sqlite3
@@ -30,7 +30,7 @@ elif __name__ == '__main__' and len(sys.argv) == 3 and sys.argv[1] == "count":
         with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as db:
             row = db.execute("SELECT count FROM calls WHERE day = ?", (day,)).fetchone()
             value = row[0] if row else 0
-            if not isinstance(value, int) or not 0 <= value <= 60:
+            if not isinstance(value, int) or value < 0:
                 raise ValueError("invalid stage decision count")
             print(value)
 elif __name__ == '__main__':

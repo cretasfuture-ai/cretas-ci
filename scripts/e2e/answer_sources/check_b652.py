@@ -36,7 +36,7 @@ STOCK_RESULT = re.compile(
 
 
 # Only the list in this stock assessment is material data, not a notice.
-STOCK_MATERIAL_NAME = r"\w(?:[\w -]|（[\w -]+）|\([\w -]+\))*"
+STOCK_MATERIAL_NAME = r"\w(?:[\w -]|（[\w /-]+）|\([\w /-]+\))*"
 STOCK_MATERIAL_LIST = re.compile(
     rf"无法判断这些物料的库存是否充足：{STOCK_MATERIAL_NAME}(?:、{STOCK_MATERIAL_NAME})*"
     r"(?=(?:等 \d+ 种)?(?:[，,。；;]|$))", re.MULTILINE

@@ -105,11 +105,14 @@ class ProjectionTest(unittest.TestCase):
                              "productName": "牛肉", "quantity": "15", "amount": "9182.37"}),
             ("invoice", {"invoiceNo": "INV-PRIVATE", "totalAmount": "3921.06"}),
         ):
-            with self.subTest(source=key):
-                payload = json.loads(json.dumps(PAYLOAD))
-                payload["data"][key] = [record]
-                payload["data"]["output"][0].update(record)
-                self.assertEqual(serialized(payload), expected)
+            for location in ("source_only", "row_only", "both"):
+                with self.subTest(source=key, location=location):
+                    payload = json.loads(json.dumps(PAYLOAD))
+                    if location in ("source_only", "both"):
+                        payload["data"][key] = [record.copy()]
+                    if location in ("row_only", "both"):
+                        payload["data"]["output"][0].update(record)
+                    self.assertEqual(serialized(payload), expected)
 
     def test_push_skips_all_rows_with_duplicate_cost_keys_and_still_posts_reports(self):
         payload = json.loads(json.dumps(PAYLOAD))

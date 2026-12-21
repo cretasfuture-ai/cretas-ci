@@ -152,7 +152,7 @@ async def test_non_revenue_metrics_do_not_produce_a_simulation(client, header):
     assert "未找到收入列" in _assert_no_made_up_figures(response)["error"]
 
 
-@pytest.mark.parametrize("header", ["营业收入", "销售金额合计", "Net Sales", "Amount", "Sales (USD)", "配件销售额", "打印机销售额"])
+@pytest.mark.parametrize("header", ["营业收入", "销售金额合计", "Net Sales", "Sales", "Asset Sales", "Amount", "Sales (USD)", "配件销售额", "打印机销售额"])
 async def test_real_amount_is_used_after_non_revenue_metrics(client, header):
     rows = [{"Sales Units": 120, "Sales (pcs)": 30, "Sales (kg)": 15,
              "Sales (件)": 45, "Sales (吨)": 10,
@@ -207,6 +207,28 @@ def test_quantity_sales_do_not_override_amount(header):
 
     rows = [{header: 120, "Amount": 900, "总成本": 80}]
     result = WhatIfSimulator().simulate(pd.DataFrame(rows), [ScenarioInput()])
+    assert result["costStructure"]["revenueColumn"] == "Amount"
+    assert result["costStructure"]["totalRevenue"] == 900
+
+
+@pytest.mark.parametrize("unit", [
+    "set", "sets", "pair", "pairs", "pallet", "pallets", "pack", "packs",
+    "bag", "bags", "bottle", "bottles", "carton", "cartons", "dozen", "dozens",
+    "box", "boxes", "case", "cases", "piece", "pieces",
+])
+@pytest.mark.parametrize("amount_position", ["absent", "first", "last"])
+def test_sales_quantity_units_never_supply_revenue(unit, amount_position):
+    import pandas as pd
+
+    row = {f"Sales ({unit})": 120, "总成本": 80}
+    simulator = WhatIfSimulator()
+    if amount_position == "absent":
+        with pytest.raises(MissingRevenueError):
+            simulator.simulate(pd.DataFrame([row]), [ScenarioInput()])
+        return
+
+    row = {"Amount": 900, **row} if amount_position == "first" else {**row, "Amount": 900}
+    result = simulator.simulate(pd.DataFrame([row]), [ScenarioInput()])
     assert result["costStructure"]["revenueColumn"] == "Amount"
     assert result["costStructure"]["totalRevenue"] == 900
 

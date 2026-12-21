@@ -241,6 +241,23 @@ class AnswerSources(unittest.TestCase):
                 lines[-2] += marker
                 self.assertEqual(check.inspect_answer(kind, "\n".join(lines)), "source_mismatch")
 
+    def test_source_after_output_preserves_metric_validation(self):
+        case = "business-sales"
+        for snapshot in ("", DASH.splitlines()[0] + "\n"):
+            for marker in ("，数据来源：销售订单", ", 来源 : 销售订单", "\t来源：销售订单"):
+                for value, code, verdict in (
+                    ("10kg", 1, "source_mismatch"),
+                    ("缺失", 1, "source_mismatch"),
+                    ("10kg查询失败", 2, "inconclusive"),
+                    ("10kg，其他文字", 2, "inconclusive"),
+                ):
+                    answer = f"{snapshot}生产批次：1\n今日产量：{value}{marker}"
+                    with self.subTest(answer=answer):
+                        self.write(case, answer)
+                        expected = dict.fromkeys(self.answers, "match")
+                        expected[case] = verdict
+                        self.assertEqual(check.audit(self.root), (code, expected))
+
     def test_wrong_scope_or_invalid_snapshot(self):
         for answer in (DASH.replace("不含", "包含"), DASH.replace("订单", ""),
                        DASH.replace("2026-12-15", "2026-02-30"), STOCK):

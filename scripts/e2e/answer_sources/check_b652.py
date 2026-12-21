@@ -36,7 +36,12 @@ STOCK_RESULT = re.compile(
 
 
 COUNT_VALUE = r"[ \t]*(?:缺失|\d+)[ \t]*(?=[，,]|$)"
-OUTPUT_VALUE = r"[ \t]*(?:缺失|\d+(?:\.\d+)?(?:[ \t]*kg)?)$"
+SOURCE_MARKER = r"来源[^\S\n]*[:：]"
+# An appended source ends the value but still conflicts in the original body.
+OUTPUT_VALUE = (
+    r"[ \t]*(?:缺失|\d+(?:\.\d+)?(?:[ \t]*kg)?)"
+    r"(?=$|[^\S\n]*(?:[，,][^\S\n]*)?(?:数据)?" + SOURCE_MARKER + r")"
+)
 # A heading may introduce the first field. A time qualifier is part of its name.
 FIELD_START = r"(?:^|[，,：:])[ \t]*"
 BATCH_COUNT = re.compile(FIELD_START + r"(?:今日新建)?生产批次[：:]", re.MULTILINE)
@@ -64,7 +69,7 @@ def inspect_answer(kind, answer):
     if not (stock or dashboard):
         return "inconclusive"
     # A finding can carry a second declaration even with a valid snapshot line.
-    if re.search(r"来源[^\S\n]*[:：]", body):
+    if re.search(SOURCE_MARKER, body):
         return "source_mismatch"
     if (stock, dashboard) != (kind == "stock", kind == "dashboard") or len(sources) != 1:
         return "source_mismatch"

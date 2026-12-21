@@ -98,7 +98,7 @@ try {
         '--smartbi.postgres.enabled=true', "--smartbi.postgres.url=jdbc:postgresql://127.0.0.1:$StagePgPort/smartbi_stage_db",
         '--smartbi.postgres.username=smartbi_user', '--python-smartbi.url=http://127.0.0.1:18083',
         '--cretas.python.base-url=http://127.0.0.1:18083',
-        '--ai.use-python-matcher=true', '--ai.python-matcher-factories=F006',
+        '--ai.use-python-matcher=true', '--ai.python-matcher-factories=F006,QA566,QA868',
         '--python-classifier.url=http://127.0.0.1:18083', '--python-error-analysis.url=http://127.0.0.1:18083',
         '--spring.data.redis.host=127.0.0.1', '--spring.data.redis.port=6379', '--spring.data.redis.database=15')
     $decisionEnvironment = @{}

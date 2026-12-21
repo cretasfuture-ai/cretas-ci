@@ -1,4 +1,5 @@
 """Selected upload totals through both authenticated HTTP routes."""
+import pandas as pd
 import pytest
 
 from tests.analysis_cache_fixtures import MemoryCache
@@ -62,11 +63,25 @@ async def test_good_count_exact_unit(monkeypatch, stream, extra):
 
 @pytest.mark.parametrize("stream", [False, True])
 @pytest.mark.parametrize("row_units", [("箱", "箱"), ("袋", "箱")])
-async def test_good_count_conflicting_units(monkeypatch, stream, row_units):
-    rows = [{"良品数(袋)": n, "单位": unit} for n, unit in zip((1000, 420), row_units)]
-    answer, _, wire = await _route(monkeypatch, QUESTION.replace("产量", "良品数"), rows,
+@pytest.mark.parametrize("field", ["良品数", "废品数", "件数", "批数"])
+async def test_count_conflicting_units(monkeypatch, stream, row_units, field):
+    from smartbi.api.chat import _whole_table_total
+
+    rows = [{f"{field}(袋)": n, "单位": unit} for n, unit in zip((1000, 420), row_units)]
+    question = QUESTION.replace("产量", field)
+    answer, _, wire = await _route(monkeypatch, question, rows,
                                    {"intent": "none"}, granted=True, stream=stream)
     assert all("1,420" not in text and "1420" not in text for text in (answer, wire)), answer
+    assert _whole_table_total(question, pd.DataFrame(rows))[0] == question
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_scrap_count_matching_units(monkeypatch, stream):
+    rows = [{"废品数(袋)": n, "单位": "袋"} for n in (1000, 420)]
+    answer, calls, _ = await _route(monkeypatch, QUESTION.replace("产量", "废品数"), rows,
+                                    {"intent": "none"}, granted=True, stream=stream)
+    assert "1,420.00" in answer, answer
+    assert not calls
 
 
 @pytest.mark.parametrize("stream", [False, True])

@@ -723,9 +723,14 @@ def _group_label_text(text: str, labels: set[str]) -> str:
     return italic[1] if italic and italic[1] in labels else text
 
 
+_DETAIL_SUFFIXES = ("（明细）", "(明细)")
+
+
 def _parenthesized_detail_group(text: str, labels: set[str]) -> str | None:
-    if text.endswith("（明细）"):
-        raw = text.removesuffix("（明细）").rstrip()
+    for suffix in _DETAIL_SUFFIXES:
+        if not text.endswith(suffix):
+            continue
+        raw = text.removesuffix(suffix).rstrip()
         group = _group_label_text(raw, labels)
         # Heading normalization may already have removed the opening emphasis.
         if group not in labels:
@@ -817,7 +822,7 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
     counted_title = heading if heading.endswith(("）", ")")) else title
     if (depth <= 6 or bold_heading or colon_heading) and _is_counted_group_title(counted_title, labels, dimensions):
         return depth
-    if depth <= 6 and title.endswith("（明细）"):
+    if depth <= 6 and title.endswith(_DETAIL_SUFFIXES):
         unnumbered, numbered = _GROUP_LIST_NUMBER.subn("", title)
         if numbered and _parenthesized_detail_group(unnumbered.strip(" *\t"), labels):
             return depth

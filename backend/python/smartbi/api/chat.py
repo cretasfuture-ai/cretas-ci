@@ -1626,6 +1626,44 @@ async def _load_upload_field_meta(conn, upload_id, factory_id):
         return []
 
 
+def _whole_table_total(question: str, frame):
+    """Bind only a complete whole-table request against the full authorized upload."""
+    from smartbi.services.upload_daily_ask import _UNIT_HEADER, _UNIT_IN_FIELD, _USES_ROW_UNIT
+
+    match = re.fullmatch(
+        r"请?按(?:整张表|全表)汇总(?:(两|[一二三四五六七八九十]|[1-9][0-9]{0,6})条记录的)?"
+        r"([\u4e00-\u9fffA-Za-z0-9_]+)([(（][\u4e00-\u9fffA-Za-z]+[)）])"
+        r"[,，]总共多少([\u4e00-\u9fffA-Za-z]+)[?？]?",
+        question.strip(),
+    )
+    if not match or frame.empty or not frame.columns.is_unique:
+        return question, frame
+    count, name, suffix, unit = match.groups()
+    suffixes = (f"({unit})", f"（{unit}）")
+    if suffix not in suffixes:
+        return question, frame
+    if count:
+        expected = int(count) if count.isdecimal() else "零一二三四五六七八九十".index(count.replace("两", "二"))
+        if expected != len(frame):
+            return question, frame
+    columns = [name + ending for ending in suffixes if name + ending in frame]
+    if len(columns) != 1:
+        return question, frame
+    metric = columns[0]
+    detected = _UNIT_IN_FIELD.findall(metric)
+    if detected and detected[-1] != unit:
+        return question, frame
+    if _USES_ROW_UNIT.search(metric):
+        units = [col for col in frame if _UNIT_HEADER.fullmatch(col)]
+        if units and (len(units) != 1 or not frame[units[0]].astype(str).str.strip().eq(unit).all()):
+            return question, frame
+        # Carry an unrecognized header unit into the renderer's row-unit path
+        # on a calculation-only copy. Never alter the source or planner input.
+        if not units and not detected:
+            frame = frame.assign(单位=unit)
+    return f"「{metric}」全表合计", frame
+
+
 async def _bound_upload_json(request, factory_id, upload_id, locale, *, restricted=False, query=None,
                              previous_question=None, authorized_frame=None):
     from smartbi.config import get_pg_pool
@@ -1672,7 +1710,9 @@ async def _bound_upload_json(request, factory_id, upload_id, locale, *, restrict
                     if restricted:
                         calc_frame = frame.drop(columns=list(frame.attrs.get("restricted_cells") or {}))
                         calc_frame.attrs["source_columns"] = tuple(calc_frame.columns)
-                    outcome = None if restricted else answer_upload_aggregate(query, frame, field_meta, locale)
+                    outcome = None if restricted else answer_upload_aggregate(
+                        *_whole_table_total(query, frame), field_meta, locale,
+                    )
                     required_calendar = (outcome.refusal or {}).get("required_calendar") if outcome else None
                     if outcome is None or required_calendar is not None:
                         planned = await asyncio.wait_for(answer_row_level(
@@ -4037,8 +4077,10 @@ async def general_analysis_stream(request: GeneralAnalysisRequest, http_request:
                         or daily_question == request.effective_query
                     ):
                         with measure("execution"):
+                            direct_query, direct_frame = _whole_table_total(grouped_query, _rl_df)
                             _rl_out, direct_cache_fields = await cached_upload_aggregate(
-                                grouped_query, _rl_df, _rl_fm, locale, cache_scope, row_upload_id, row_data_version,
+                                direct_query, direct_frame, _rl_fm, locale, cache_scope, row_upload_id,
+                                row_data_version if direct_frame is _rl_df else (row_data_version, grouped_query),
                             )
                         _upload_aggregate_answer = _rl_out is not None
                         if _upload_aggregate_answer:

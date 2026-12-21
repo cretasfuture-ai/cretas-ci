@@ -16,6 +16,11 @@ mk() { # dir
   printf '# a\nhello\n' > "$1/.claude/rules/a.md"
   printf -- '---\npaths:\n  - "x/**"\n---\n# b\n' > "$1/.claude/rules/b.md"
   printf '#!/bin/sh\n' > "$1/scripts/run.sh"
+  mkdir -p "$1/docs/agent-rules"
+  for entry in CLAUDE.md AGENTS.md; do
+    printf '%s\n' '- [route](docs/agent-rules/development-integration.md)' >> "$1/$entry"
+  done
+  printf '%s\n' '`codex/dev` Stage 验收 `DEV_PAUSE`' > "$1/docs/agent-rules/development-integration.md"
   ( cd "$1" && git init -q && git config user.email t@t && git config user.name t && git config core.fileMode true \
     && git add -A && git update-index --chmod=+x scripts/run.sh && git commit -q -m base )
 }
@@ -45,6 +50,45 @@ mv "$T/ok/AGENTS.md" "$T/ok/AGENTS.md.bak"; "$PY" "$CHK" --root "$T/ok" >/dev/nu
 mv "$T/ok/AGENTS.md.bak" "$T/ok/AGENTS.md"
 # 阳性对照: 违规输出里真的点名 AGENTS.md (不是被别的预算顶红)
 "$PY" "$CHK" --root "$T/ok" --agents-budget 5 2>&1 | grep -q "AGENTS.md .* > 预算 5"; expect "agents violation names AGENTS.md" 0 $?
+# 两个常驻入口、正文和暂停说明必须同时有效。
+for entry in CLAUDE.md AGENTS.md; do
+  file="$T/ok/$entry"
+  cp "$file" "$file.orig"
+  sed 's/^- \[route\].*/<!-- & -->/' "$file.orig" > "$file"
+  "$PY" "$CHK" --root "$T/ok" >/dev/null 2>&1; expect "$entry hidden route fails" 1 $?
+  mv "$file.orig" "$file"
+done
+guide="$T/ok/docs/agent-rules/development-integration.md"
+mv "$guide" "$guide.orig"
+"$PY" "$CHK" --root "$T/ok" >/dev/null 2>&1; expect "missing guide fails" 1 $?
+sed 's/DEV_PAUSE/removed/' "$guide.orig" > "$guide"
+"$PY" "$CHK" --root "$T/ok" >/dev/null 2>&1; expect "missing pause procedure fails" 1 $?
+mv "$guide.orig" "$guide"
+"$PY" "$CHK" --root "$T/ok" >/dev/null 2>&1; expect "restored route passes" 0 $?
+# 本机凭证只按路径和 Git 状态判断。无效 UTF-8 确认检查器没有读取正文。
+shared="$ROOT_DIR/scripts/ci/check_shared_agent_rules.py"
+fixture="$T/shared"
+mkdir -p "$fixture/scripts/ci" "$fixture/.claude/rules" "$fixture/.codex/rules"
+cp "$shared" "$fixture/scripts/ci/"
+git -C "$fixture" init -q
+printf 'shared\n' > "$fixture/.claude/rules/ci-runner-routing.md"
+cp "$fixture/.claude/rules/ci-runner-routing.md" "$fixture/.codex/rules/"
+printf 'POINTER: .claude/rules/ci-runner-routing.md\n' > "$fixture/.codex/rules/example.md"
+printf '.codex/rules/*-credentials.md\n' > "$fixture/.gitignore"
+for kind in db test aliyun; do
+  printf '\377' > "$fixture/.codex/rules/$kind-credentials.md"
+done
+probe="$fixture/scripts/ci/check_shared_agent_rules.py"
+"$PY" "$probe" >/dev/null 2>&1; expect "ignored local credentials remain unread" 0 $?
+printf 'bad pointer\n' > "$fixture/.codex/rules/other-credentials.md"
+"$PY" "$probe" >/dev/null 2>&1; expect "other ignored rules still checked" 1 $?
+rm "$fixture/.codex/rules/other-credentials.md"
+mv "$fixture/.gitignore" "$fixture/ignore.bak"
+"$PY" "$probe" >/dev/null 2>&1; expect "unignored credential fails" 1 $?
+git -C "$fixture" add .codex/rules/db-credentials.md
+mv "$fixture/ignore.bak" "$fixture/.gitignore"
+"$PY" "$probe" >/dev/null 2>&1; expect "tracked credential fails even with ignore pattern" 1 $?
+"$PY" "$probe" --fix >/dev/null 2>&1; expect "fix cannot conceal tracked credential" 1 $?
 # 9 真实仓库当前状态通过
 "$PY" "$CHK" --root "$ROOT_DIR" >/dev/null 2>&1; expect "real repo passes" 0 $?
 [ "$fails" = 0 ] && echo "PASS: check_resident_rules" || { echo "FAIL: $fails"; exit 1; }

@@ -244,6 +244,11 @@ def test_subset_count_cannot_replace_grouped_source_total(body):
     ("## 1. **上海**: 明细\n共有2趟。\n## 总览\n共有5趟。", "## 1. **上海**: 明细\n共有2趟。\n## 总览\n共有8趟。"),
     ("## 上海总览：明细\n共有5趟。", "## 上海总览：明细\n共有8趟。"),
     ("**上海**\n共有2趟。", None),
+    ("**上海（共2趟）**\n共有2趟。", None),
+    ("按城市统计\n  **上海（共2趟）**\n    **明细**\n共有2趟。\n  **总览**\n共有5趟。",
+     "按城市统计\n  **上海（共2趟）**\n    **明细**\n共有2趟。\n  **总览**\n共有8趟。"),
+    ("**上海市（共2趟）**\n共有5趟。", "**上海市（共2趟）**\n共有8趟。"),
+    ("**上海（共2趟记录）**\n共有5趟。", "**上海（共2趟记录）**\n共有8趟。"),
     ("- **上海**\n共有2趟。", None),
     ("- 上海\n  共有2趟。", None),
     ("+ 上海\n  共有2趟。", None),
@@ -349,6 +354,7 @@ def test_group_heading_scopes_count_until_peer_section(body, expected, limit):
 
 @pytest.mark.parametrize("body, expected", [
     ("**上海**\n共有2条记录", None),
+    ("**上海（共2条记录）**\n共有2条记录", None),
     ("**上海**\n**共有2条**", None),
     ("**上海**\n**共有2条记录**", None),
     ("**上海**\n**共有2条记录，其中1条未登记**", None),
@@ -390,6 +396,14 @@ def test_markdown_record_count_preserves_group_and_table_note():
     assert appended and checked.startswith(body + "\n\n") and "全表 条记录 = 8。" in checked
     assert reconcile_free_answer(checked, frame, "zh-CN", result=result) == (checked, False)
     assert _count_group_level(heading, set(result.all_group_labels), None) == 2
+
+
+def test_bold_counted_group_depth():
+    labels = {"上海"}
+    assert _count_group_level("**上海（共2趟）**", labels, None) == 7
+    assert _count_group_level("  __上海（共2条记录）__", labels, None) == 9
+    assert _count_group_level("  **上海（共2趟）**", labels, 2) == 2
+    assert _count_group_level("上海（共2趟）：", labels, None) is None
 
 
 def test_bold_count_preserves_scope_unless_it_is_a_known_heading():

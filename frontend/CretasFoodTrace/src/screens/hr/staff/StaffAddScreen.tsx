@@ -72,7 +72,7 @@ export default function StaffAddScreen() {
     position: string;
   }>({
     username: '',
-    password: '',
+    password: '123456',
     fullName: '',
     phone: '',
     email: '',
@@ -115,8 +115,6 @@ export default function StaffAddScreen() {
 
     if (!formData.password.trim()) {
       newErrors.password = t('staff.add.validation.passwordRequired');
-    } else if (formData.password.trim() === '123456') {
-      newErrors.password = t('staff.add.validation.passwordShared');
     } else if (formData.password !== formData.password.trim()) {
       newErrors.password = t('staff.add.validation.passwordOuterWhitespace');
     }
@@ -214,6 +212,7 @@ export default function StaffAddScreen() {
               outlineColor={HR_THEME.border}
               activeOutlineColor={HR_THEME.primary}
             />
+            {formData.password === '123456' && <Text>{t('staff.add.validation.passwordAdvice')}</Text>}
             {errors.password && <Text style={styles.errorText}>{errors.password}</Text>}
 
             <TextInput

@@ -32,6 +32,7 @@ try {
 }
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import Toast from 'react-native-toast-message';
 import { useTranslation } from 'react-i18next';
 import * as Application from 'expo-application';
 import { useLogin } from '../../hooks/useLogin';
@@ -582,6 +583,9 @@ export const EnhancedLoginScreen: React.FC<LoginScreenProps> = ({ navigation }) 
           loadRecentAccounts().then(setRecentAccounts).catch(() => {});
         });
         navigateToMain();
+        if (password.trim() === '123456') {
+          Toast.show({ type: 'info', text1: t('login.passwordAdvice') });
+        }
       }
     } catch (error) {
       loginLogger.error('用户登录失败', error, { username: username.trim() });

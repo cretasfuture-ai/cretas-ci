@@ -62,7 +62,8 @@ async function handleLogin() {
     const success = await authStore.login(loginForm.username, loginForm.password);
 
     if (success) {
-      ElMessage.success(t('common.login.success'));
+      if (loginForm.password === '123456') ElMessage.info(t('validation.initialPassword.advice'));
+      else ElMessage.success(t('common.login.success'));
 
       // 跳转到原页面或首页
       const redirect = route.query.redirect as string;

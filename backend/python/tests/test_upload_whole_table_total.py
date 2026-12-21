@@ -331,10 +331,21 @@ async def test_single_metric_scalar_scope(monkeypatch, stream, prefix):
 @pytest.mark.parametrize("qualifier", [
     "每个车间", "每条生产线", "每个班组", "每个仓库", "每种规格", "上半月", "夜班", "华东地区",
 ])
-async def test_uncovered_scalar_scope(monkeypatch, stream, qualifier):
+@pytest.mark.parametrize("make_plan", [sum_plan, whole_table_plan])
+async def test_uncovered_scalar_scope(monkeypatch, stream, qualifier, make_plan):
     question = f"按全表汇总产量(袋)，{qualifier}有多少袋？"
     rows = [{"产量(袋)": n} for n in (1000, 420)]
-    answer, calls, wire = await _route(monkeypatch, question, rows, sum_plan("产量(袋)"),
+    answer, calls, wire = await _route(monkeypatch, question, rows, make_plan("产量(袋)"),
+                                       granted=True, stream=stream)
+    assert len(calls) == 1 and question in calls[0]
+    assert "无法按" in answer and question in answer, answer
+    assert "1,420" not in wire and "1420" not in wire
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_missing_group_after_total(monkeypatch, stream):
+    question = QUESTION + "按车间分组"
+    answer, calls, wire = await _route(monkeypatch, question, ROWS, whole_table_plan("产量(袋)"),
                                        granted=True, stream=stream)
     assert len(calls) == 1 and question in calls[0]
     assert "无法按" in answer and question in answer, answer

@@ -1647,7 +1647,7 @@ def _matches_record_count(count: str, size: int) -> bool:
     return count == expected
 
 
-_TABLE_SCOPE = re.compile(r"按\s*(?:整张表|全表)\s*(?=汇总|合计|总计|统计)")
+_TABLE_SCOPE = re.compile(r"按\s*(?:整张表|全表)\s*(?:汇总|合计|总计|统计)")
 _TABLE_RECORDS = re.compile(r"([0-9零一二两三四五六七八九十百千]+)\s*条\s*记录")
 
 
@@ -1754,7 +1754,19 @@ def _accept_rollup_plan(planned, retry_fields, question):
     if any(col and col != column and col in before + after for col in frame):
         return False
     scope = _TABLE_SCOPE.sub(" ", before) + " " + after
-    return len(_TABLE_RECORDS.findall(scope)) <= 1
+    scope, counts = _TABLE_RECORDS.subn(" ", scope)
+    if counts > 1:
+        return False
+
+    # A scalar has no binding for a residual entity, time, location or
+    # prepositional constraint, even when the source lacks that dimension.
+    # Exclude the verified unit only in the quantity slot.
+    from jieba import posseg
+
+    unit = re.escape(retry_fields[0]["unit"])
+    scope = re.sub(rf"多少\s*{unit}", " ", scope, count=1)
+    return not any(token.flag.startswith(("n", "t", "s", "f", "p", "vn", "eng"))
+                   for token in posseg.cut(scope, HMM=False))
 
 
 async def _bound_upload_json(request, factory_id, upload_id, locale, *, restricted=False, query=None,

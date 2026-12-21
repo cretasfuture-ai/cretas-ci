@@ -85,6 +85,46 @@ class AmbiguousShipmentPostgresTest {
         assertThat(costs.findPendingShipmentLinesByOrderDate("F",day,day).get(0).salesOrderItemId()).isEqualTo(1L);
     }
 
+    @Test void deletedReferenceSuppressesOnlyMatchingLivePricesUntilRelease() {
+        var query = new OperatingReportGrossMarginQuery(jdbc, costs);
+        jdbc.update("UPDATE sales_order_items SET deleted_at=now() WHERE id=2");
+        jdbc.update("UPDATE sales_delivery_items SET sales_order_item_id=2");
+        var result = query.fetch("F", day, day);
+        var summary = (Map<?, ?>) result.get("summary");
+        assertThat(summary.get("grossProfit")).isNull();
+        assertThat(summary.get("marginRate")).isNull();
+        assertThat(result.get("pendingProductionCostCount")).isEqualTo(1);
+        assertThat((BigDecimal) summary.get("costedRevenue")).isEqualByComparingTo("200");
+
+        jdbc.update("UPDATE sales_order_items SET deleted_at=now() WHERE id IN (3,4)");
+        summary = (Map<?, ?>) query.fetch("F", day, day).get("summary");
+        assertThat((BigDecimal) summary.get("revenue")).isEqualByComparingTo("100");
+        assertThat(summary.get("grossProfit")).isNull();
+        assertThat(summary.get("marginRate")).isNull();
+
+        jdbc.update("INSERT INTO sales_order_items VALUES (5,'o','A','A','kg',1,100,60,0,null)");
+        result = query.fetch("F", day, day);
+        assertThat(result.get("pendingProductionCostCount")).isEqualTo(1);
+        assertThat((BigDecimal) ((Map<?, ?>) result.get("summary")).get("costedRevenue")).isZero();
+        jdbc.update("UPDATE batch_lineage_edges SET meta=meta-'costOrderFrozen'");
+        jdbc.update("UPDATE sales_order_items SET cost_unit_price=100");
+        summary = (Map<?, ?>) query.fetch("F", day, day).get("summary");
+        assertThat((BigDecimal) summary.get("grossProfit")).isZero();
+        assertThat((BigDecimal) summary.get("marginRate")).isZero();
+    }
+
+    @Test void invalidReferencesCannotTriggerLocalFallback() {
+        var query = new OperatingReportGrossMarginQuery(jdbc, costs);
+        jdbc.update("INSERT INTO sales_orders VALUES ('foreign','G','2026-09-15','CONFIRMED',null)");
+        jdbc.update("INSERT INTO sales_order_items VALUES (5,'foreign','A','A','kg',1,100,60,0,null)");
+        for (long id : List.of(3L, 4L, 5L, 99L)) {
+            jdbc.update("UPDATE sales_delivery_items SET sales_order_item_id=?", id);
+            assertThat(query.fetch("F", day, day).get("pendingProductionCostCount")).isEqualTo(0);
+            jdbc.update("UPDATE sales_order_items SET deleted_at=now() WHERE id=?", id);
+            assertThat(query.fetch("F", day, day).get("pendingProductionCostCount")).isEqualTo(0);
+        }
+    }
+
     @Test void orderProfitRecoversAfterRelease() {
         var service = mock(SalesServiceImpl.class, CALLS_REAL_METHODS);
         ReflectionTestUtils.setField(service, "pendingProductionCost", costs);

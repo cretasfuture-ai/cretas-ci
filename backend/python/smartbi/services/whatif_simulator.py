@@ -190,7 +190,7 @@ class WhatIfSimulator:
 
         revenue_candidates = {}
         for col, label in cols_lower.items():
-            if _QUANTITY_UNIT.search(label):
+            if '%' in label or '％' in label or _QUANTITY_UNIT.search(label):
                 continue
             sales = _SALES_SUFFIX.search(label)
             if sales and _SALES_COUNT_PREFIX.search(label, 0, sales.start()):

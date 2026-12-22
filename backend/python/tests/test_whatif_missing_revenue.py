@@ -307,9 +307,21 @@ def test_refunded_or_returned_sales_do_not_override_net_sales(header):
     assert result["costStructure"]["totalRevenue"] == 900
 
 
-@pytest.mark.parametrize("header", ["销售金额占比", "销售金额增长率", "销售金额"])
+@pytest.mark.parametrize("header, is_revenue", [
+    ("销售金额占比", False),
+    ("销售金额增长率", False),
+    ("销售金额（%）", False),
+    ("销售金额（％）", False),
+    ("Revenue Growth (%)", False),
+    ("Revenue Growth (％)", False),
+    ("销售金额", True),
+    ("销售金额（元）", True),
+    ("营业收入（万元）", True),
+    ("Revenue (USD)", True),
+    ("Revenue (CAD)", True),
+])
 @pytest.mark.parametrize("amount_position", ["absent", "first", "last"])
-def test_sales_amount_ratios_are_not_revenue(header, amount_position):
+def test_sales_amount_ratios_are_not_revenue(header, is_revenue, amount_position):
     import pandas as pd
 
     row = {header: 0.12, "Cost": 75}
@@ -318,13 +330,13 @@ def test_sales_amount_ratios_are_not_revenue(header, amount_position):
     elif amount_position == "last":
         row["Amount"] = 900
     df = pd.DataFrame([row])
-    if header != "销售金额" and amount_position == "absent":
+    if not is_revenue and amount_position == "absent":
         with pytest.raises(MissingRevenueError, match="未找到收入列"):
             WhatIfSimulator().simulate(df, [ScenarioInput()])
         return
 
     structure = WhatIfSimulator().simulate(df, [ScenarioInput()])["costStructure"]
-    expected = "销售金额" if header == "销售金额" else "Amount"
+    expected = header if is_revenue else "Amount"
     assert structure["revenueColumn"] == expected
     assert structure["totalRevenue"] == row[expected]
 

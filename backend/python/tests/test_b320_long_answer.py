@@ -541,3 +541,24 @@ def test_grouped_count_keeps_other_requested_total_and_chart_note():
     assert reconcile_free_answer(checked, frame, "zh-CN", result=result, missing_chart=True) == (
         "共有3趟。\n\n**更正（程序核对）**\n全表 重量 = 6。\n\n源表缺少可绘制所问指标的数据，本次未出图。", True,
     )
+
+
+@pytest.mark.parametrize("heading,subtotal", [
+    ("城市：上海 / 状态：未登记", True),
+    ("状态:未登记 / 城市:上海", True),
+    ("核对对象：上海 / 状态：未登记", False),
+    ("城市：上海 / 城市：北京", False),
+    ("城市：上海 / 状态：已登记", False),
+])
+def test_multiple_group_dimensions(heading, subtotal):
+    frame = pd.DataFrame({"城市": ["上海", "上海", "北京"], "状态": ["未登记", "未登记", "已登记"]})
+    plan = validate_plan({
+        "group_by": ["城市", "状态"], "metrics": [{"name": "趟", "func": "count"}],
+        "sort_by": "趟", "descending": True, "limit": 2,
+    }, frame)
+    result = execute_plan(frame, plan, question="按城市和状态统计，一共多少趟？")
+    body = f"## {heading}\n共有2趟。"
+    checked, _ = reconcile_answer_with_totals(body, result)
+    checked, _ = strip_code_separators(checked, result)
+    actual = reconcile_free_answer(checked, frame, "zh-CN", result=result)
+    assert actual == ((checked, False) if subtotal else (body.replace("2趟", "3趟"), True))

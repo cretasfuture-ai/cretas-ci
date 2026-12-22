@@ -762,7 +762,8 @@ def _is_counted_group_title(title: str, labels: set[str], dimensions: set[str] |
 
 
 def _count_group_level(line: str, labels: set[str], level: int | None,
-                       dimensions: set[str] | None = None) -> int | None:
+                       dimensions: set[str] | None = None,
+                       groups: set[frozenset[tuple[str, str]]] | None = None) -> int | None:
     """Keep a group's scope through nested headings until a peer or parent starts."""
     title, bulleted = re.subn(r"^[-+*][ \t]+", "", line.strip())
     depth = len(title) - len(title.lstrip("#"))
@@ -836,6 +837,13 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
                 return depth
     # A label can sit between a dimension and a detail heading (城市：上海：明细).
     unnumbered = _GROUP_LIST_NUMBER.sub("", title).strip(" *\t")
+    if groups and dimensions and len(dimensions) > 1:
+        pairs = [re.split(r"[:：]", part, maxsplit=1) for part in re.split(r"\s*[/／]\s*", unnumbered)]
+        if len(pairs) == len(dimensions) and all(len(pair) == 2 for pair in pairs):
+            group = frozenset((key.strip(" *\t"), _group_label_text(value.strip(" *\t"), labels))
+                              for key, value in pairs)
+            if group in groups:
+                return depth
     for candidate in (title, unnumbered):
         if _group_label_text(candidate, labels) in labels:
             return depth
@@ -1107,8 +1115,12 @@ def reconcile_free_answer(answer: str, frame: pd.DataFrame, locale: str, *,
     count_group_level = None
     count_labels = set()
     count_dimensions = set()
+    count_groups = set()
     if result and result.mode == "grouped" and "count" in result.metric_functions.values():
         count_dimensions = {str(name).strip().casefold() for name in result.group_by}
+        if len(count_dimensions) > 1:
+            count_groups = {frozenset((str(key).strip().casefold(), str(value).strip().casefold())
+                                      for key, value in zip(result.group_by, row)) for row in result.rows}
         count_labels = {str(value).strip().casefold() for row in result.rows for value in row[:len(result.group_by)]}
         count_labels.update(str(value).strip().casefold() for value in result.all_group_labels or [])
         count_labels.discard("")
@@ -1131,7 +1143,7 @@ def reconcile_free_answer(answer: str, frame: pd.DataFrame, locale: str, *,
     retained_verdict = removed_deadline_item = False
     for line in answer.splitlines(keepends=True):
         if count_labels:
-            count_group_level = _count_group_level(line, count_labels, count_group_level, count_dimensions)
+            count_group_level = _count_group_level(line, count_labels, count_group_level, count_dimensions, count_groups)
         if line.lstrip().startswith("#"):
             deadline_section = bool(re.search(_DEADLINE_LABEL, line, re.I))
             in_advice = deadline_section or bool(_ADVICE.search(line))

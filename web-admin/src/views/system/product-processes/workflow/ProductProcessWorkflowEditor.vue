@@ -1160,7 +1160,6 @@ const bomDraftI18n = createI18n({
     zh: { activateDraft: draftActionZh },
     en: { activateDraft: 'Activate this draft' },
     it: { activateDraft: 'Attiva questa bozza' },
-    ...(import.meta.env.DEV ? { [pseudoLocale]: { activateDraft: pseudoMessage(draftActionZh) } } : {}),
   },
 });
 </script>
@@ -1882,9 +1881,13 @@ function bomDraftStatus(version: number): string {
   return `BOM 草稿 v${version} 未生效`;
 }
 
-const bomDraftAction = computed(() => bomDraftI18n.global.t('activateDraft', {}, {
-  locale: effectiveLocale.value === pseudoLocale ? pseudoLocale : bomLanguage.value,
-}));
+const bomDraftAction = computed(() => {
+  if (import.meta.env.DEV && effectiveLocale.value === pseudoLocale) return pseudoMessage(draftActionZh);
+  const language = bomLanguage.value;
+  return bomDraftI18n.global.t('activateDraft', {}, {
+    locale: language === 'en' || language === 'it' ? language : 'zh',
+  });
+});
 const bomVersionHint = computed(() => {
   if (bomLanguage.value === 'en') {
     return 'The canvas shows auxiliary materials and packaging from the editable version. Edit quantities and batch order in the corresponding cells of the process steps below. On publication, the system reruns the authoritative checks and syncs automatically.';

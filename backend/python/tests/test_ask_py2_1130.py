@@ -247,6 +247,7 @@ async def test_group_share_date_comparison_prefix(symbol, op, accepted):
     ("签收日", {"is_measure": True}),
     ("签收日编码", {"is_dimension": True}),
     ("订单编号", {"is_dimension": True}),
+    ("客户", {"is_dimension": True}),
     ("节假日", {"is_dimension": True}),
     ("产品", {"is_dimension": True}),
     ("日期", {"is_measure": True}),
@@ -935,13 +936,14 @@ async def test_share_cannot_publish_when_planner_drops_explicit_day(question, pl
     assert not outcome.answer and not outcome.facts and outcome.result is None
 
 
-@pytest.mark.parametrize("col", ["编码", "SKU日期", "节假日", "产品", "累计时间", "日期"])
+@pytest.mark.parametrize("col", ["编码", "SKU日期", "节假日", "产品", "客户", "累计时间", "日期"])
 async def test_share_iso_filter_requires_date_role(col):
     frame = FRAME.assign(编码="2026-10-02", SKU日期="2026-10-02", 节假日="2026-10-02",
-                         累计时间="2026-10-02")
+                         客户="2026-10-02", 累计时间="2026-10-02")
     if col == "产品":
         frame["产品"] = ["2026-10-03", "2026-10-02", "2026-10-03"]
-    meta = [*META, {"original_name": "累计时间", "is_measure": True}]
+    meta = [*META, {"original_name": "累计时间", "is_measure": True},
+            {"original_name": "客户", "is_dimension": True}]
     plan = {**GROUP_SHARE, "filters": [{**DAY_FILTER, "col": col}]}
     outcome = await answer_row_level("10月2日以后各产品产量分别占多少", frame, list(frame.columns),
                                      _planner(plan, []), meta, bind_answer=True)

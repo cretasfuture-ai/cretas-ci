@@ -1088,8 +1088,14 @@ def _has_date_role(s: pd.Series, role: Optional[dict], *, bound_share_day: bool 
         return False
     if role and role.get("is_time"):
         return True
-    if role and (role.get("is_measure") or role.get("is_dimension")):
+    if role and role.get("is_measure"):
         return False
+    if role and role.get("is_dimension"):
+        # Uploads also mark calendar fields as dimensions. Require date evidence
+        # independent of ISO-looking label values before binding a share filter.
+        return (bound_share_day and name.strip() not in ("产品", "节假日")
+                and (bool(_DATE_NAME_RE.search(name)) or name.strip().endswith(("日", "时间"))
+                     or pd.api.types.is_datetime64_any_dtype(s.dtype)))
     # Exact share bindings use the ISO column check below at comparison time.
     # Keep categorical product and holiday labels on literal comparison.
     return (bool(_DATE_NAME_RE.search(name)) or pd.api.types.is_datetime64_any_dtype(s.dtype)
@@ -1098,7 +1104,7 @@ def _has_date_role(s: pd.Series, role: Optional[dict], *, bound_share_day: bool 
 
 def _can_bind_share_day(s: pd.Series, role: Optional[dict]) -> bool:
     # ISO-shaped values alone cannot turn a code, label or measure into a date.
-    return (not role or not role.get("is_measure")) and _has_date_role(s, None, bound_share_day=True)
+    return (not role or not role.get("is_measure")) and _has_date_role(s, role, bound_share_day=True)
 
 
 def _valid_date_prefix(s: pd.Series, value: str) -> bool:

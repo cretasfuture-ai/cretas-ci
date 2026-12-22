@@ -1478,8 +1478,12 @@ const workflowBomSyncPreflight = ref<WorkflowBomSyncPreflight | null>(null);
 const workflowAiRejectionWarnings = ref<string[]>([]);
 function bomIssueText(issue: WorkflowBomSyncIssue): string {
   const name = visibleWorkflowLabel(issue.materialName);
-  return name && name !== issue.materialTypeId && !issue.message.includes(name)
-    ? `${name}：${issue.message}` : issue.message;
+  const message = issue.code === 'BOM_SUBSTITUTE_CYCLE'
+    ? issue.message.replace(/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/gi,
+        () => workflowText('production.materialBalance.FINISHED_GOODS'))
+    : issue.message;
+  return name && name !== issue.materialTypeId && !message.includes(name)
+    ? `${name}：${message}` : message;
 }
 
 const workflowBomSyncIssues = computed(() => (

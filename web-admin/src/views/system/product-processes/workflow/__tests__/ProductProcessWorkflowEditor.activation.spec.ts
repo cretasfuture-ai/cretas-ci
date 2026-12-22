@@ -234,6 +234,26 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
     }
   });
 
+  it.each(['en-US', 'it-IT'] as const)('hides the finished product UUID inside substitute cycle messages in %s', async (locale) => {
+    setExplicitLocale(locale);
+    const uuid = '640d37e7-a556-4ab5-9431-060dcb4bb7af';
+    apiMocks.getProductProcessWorkflow.mockResolvedValue({ success: true, data: definition(uuid, 'DRAFT', 1, 43) });
+    const wrapper = mountEditor(uuid);
+    try {
+      await flushPromises();
+      const message = locale === 'en-US'
+        ? `Substitute ingredients form a cycle in the BOM for SKU “${uuid}”.`
+        : `Gli ingredienti sostitutivi formano un ciclo nella distinta base dello SKU «${uuid}».`;
+      const vm = wrapper.vm as unknown as { bomIssueText(issue: Record<string, string>): string };
+      const issue = { code: 'BOM_SUBSTITUTE_CYCLE', materialName: 'Salt', message };
+      expect(vm.bomIssueText(issue)).toBe('Salt：' + message.replace(uuid, locale === 'en-US' ? 'Finished product' : 'Prodotto finito'));
+      expect(vm.bomIssueText({ ...issue, message: message.replace(uuid, 'P-22') })).toContain('P-22');
+    } finally {
+      wrapper.unmount();
+      setExplicitLocale();
+    }
+  });
+
   it.each(['en-US', 'it-IT'] as const)('uses the product name for missing BOM instead of a UUID in %s', async (locale) => {
     setExplicitLocale(locale);
     const uuid = '640d37e7-a556-4ab5-9431-060dcb4bb7af';

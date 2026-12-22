@@ -3331,7 +3331,7 @@ def _dropped_share_day(question, plan, frame, field_meta, *, bound_day_filters=N
         if scope.window:
             for boundary, op in ((scope.window.start, ">="), (scope.window.end, "<=")):
                 if boundary:
-                    yield scope.window.col, (boundary.year, boundary.month, boundary.day), op
+                    yield scope.window.col, (boundary.year, boundary.month, boundary.day), op, None
         for col, op, value in scope.filters:
             if op not in ("==", "!=", ">", ">=", "<", "<=", "contains") or not isinstance(value, str):
                 continue
@@ -3356,15 +3356,24 @@ def _dropped_share_day(question, plan, frame, field_meta, *, bound_day_filters=N
             if match and _calendar_parts(match)[2] is not None and (
                     (not requires_iso and _has_date_role(frame[col], roles.get(col)))
                     or (_can_bind_share_day(frame[col], roles.get(col)) and _valid_date_prefix(frame[col], value))):
-                yield col, _calendar_parts(match), op
+                yield col, _calendar_parts(match), op, value
+
+    def day_rows(day_scope):
+        col = day_scope.col
+        hash_cols = {col} if hash_escaped_column(frame[col], roles.get(col)) else set()
+        rows, _ = _select_upload_scope(frame, day_scope, roles, hash_cols, None, bound_day_filters or ())
+        return rows
 
     # A year omitted from the question may be inferred, but the same
     # requested restriction must resolve identically on both sides.
     shared_bindings = {}
+    shared_days = {}
     for scope in scopes:
         dates = {}
-        for col, parts, op in bound_days(scope):
+        predicates = {}
+        for col, parts, op, value in bound_days(scope):
             dates.setdefault((col, parts), set()).add(op)
+            predicates.setdefault((col, parts), []).append((col, op, value))
         for i, (literal, (year, month, day), allowed, required_col) in enumerate(requested):
             if i - 1 in ranges and i not in ranges:
                 continue
@@ -3408,6 +3417,26 @@ def _dropped_share_day(question, plan, frame, field_meta, *, bound_day_filters=N
                         bound_day_filters.add((col, "==", f"{y:04d}-{m:02d}-{d:02d}"))
                     if bound_day_filters is not None and {">=", "<="} <= ops:
                         bound_day_filters.update((col, op, f"{y:04d}-{m:02d}-{d:02d}") for op in (">=", "<="))
+                    # Compare only the requested day, before product filters.
+                    # Equal calendar parts can select different stored strings.
+                    if len(scopes) > 1:
+                        key = (col, (y, m, d))
+                        day_ops = {"==", "contains"}
+                        if {">=", "<="} <= ops:
+                            day_ops.update((">=", "<="))
+                        items = [item for item in predicates[key] if item[1] in day_ops]
+                        bounds = {op for _, op, v in items if v is None}
+                        window = UploadWindow(col, scope.window.start if ">=" in bounds else None,
+                                              scope.window.end if "<=" in bounds else None) if bounds else None
+                        current = UploadScope(col, tuple(item for item in items if item[2] is not None), window)
+                        prior = shared_days.setdefault(key, current)
+                        if prior == current:
+                            continue
+                        try:
+                            if not day_rows(prior).equals(day_rows(current)):
+                                return literal
+                        except ValueNotFound:
+                            return literal
             if not bindings or shared_bindings.setdefault(i, bindings) != bindings:
                 return literal
     return None

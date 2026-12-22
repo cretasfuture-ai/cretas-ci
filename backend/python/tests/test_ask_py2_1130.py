@@ -810,6 +810,38 @@ async def test_share_accepts_exact_single_day(filters):
     assert "19.80" in outcome.text and "43.36" not in outcome.text
 
 
+@pytest.mark.parametrize("num_op,den_op,role,first_day,expected", [
+    ("==", "contains", "is_time", "2026年10月2日", None),
+    ("contains", "==", "is_time", "2026年10月2日", None),
+    ("contains", "contains", "is_time", "2026年10月2日", "43.36%"),
+    ("==", "==", "is_time", "2026年10月2日", "19.80%"),
+    ("contains", "contains", "is_dimension", "2026年10月2日", None),
+    ("==", "==", "is_dimension", "2026年10月2日", None),
+    ("==", "contains", "is_time", "10月1日", "19.80%"),
+    ("contains", "==", "is_time", "10月1日", "19.80%"),
+])
+async def test_share_day_operator_scope(num_op, den_op, role, first_day, expected):
+    frame = FRAME.assign(日期=[first_day, "10月2日", "10月2日"])
+    meta = [{"original_name": "日期", role: True}, *META[1:]]
+    day = {"col": "日期", "value": "10月2日"}
+    operation = {
+        "kind": "share",
+        "numerator": {"col": "产量", "filters": [
+            *SHARE_A["numerator"]["filters"], {**day, "op": num_op}]},
+        "denominator": {"col": "产量", "filters": [{**day, "op": den_op}]},
+    }
+    calls = []
+    plan = {"intent": "compute", "publish": "exact", "operation": operation}
+    outcome = await answer_row_level("10月2日产品A产量占总产量多少", frame, list(frame.columns),
+                                     _planner(plan, calls), meta, bind_answer=True)
+    assert len(calls) == 1
+    if expected is None:
+        assert outcome.kind == "refuse" and "10月2日" in outcome.text, outcome.text
+        assert not outcome.answer and not outcome.facts and outcome.result is None
+    else:
+        assert outcome.kind == "computed" and expected in outcome.text, outcome.text
+
+
 @pytest.mark.parametrize("numerator_day,denominator_day", [
     ("2026-10-02", "2026-10-02"),
     ("2026-10-2", "2026-10-2"),

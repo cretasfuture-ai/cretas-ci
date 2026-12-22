@@ -1151,16 +1151,12 @@
 <script lang="ts">
 import { createI18n } from 'vue-i18n';
 import { pseudoLocale, pseudoMessage } from '@/i18n/pseudoLocale';
+import draftMessages from './bomDraftAction.messages.json';
 
-const draftActionZh = '生效该草稿';
 const bomDraftI18n = createI18n({
   legacy: false,
   fallbackLocale: 'zh',
-  messages: {
-    zh: { activateDraft: draftActionZh },
-    en: { activateDraft: 'Activate this draft' },
-    it: { activateDraft: 'Attiva questa bozza' },
-  },
+  messages: draftMessages,
 });
 </script>
 
@@ -1882,7 +1878,7 @@ function bomDraftStatus(version: number): string {
 }
 
 const bomDraftAction = computed(() => {
-  if (import.meta.env.DEV && effectiveLocale.value === pseudoLocale) return pseudoMessage(draftActionZh);
+  if (import.meta.env.DEV && effectiveLocale.value === pseudoLocale) return pseudoMessage(draftMessages.zh.activateDraft);
   const language = bomLanguage.value;
   return bomDraftI18n.global.t('activateDraft', {}, {
     locale: language === 'en' || language === 'it' ? language : 'zh',

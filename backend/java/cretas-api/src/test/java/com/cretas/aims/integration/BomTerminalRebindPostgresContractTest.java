@@ -5,6 +5,7 @@ import com.cretas.aims.dto.ProductProcessWorkflowDTO.Edge;
 import com.cretas.aims.dto.ProductProcessWorkflowDTO.Node;
 import com.cretas.aims.dto.ProductProcessWorkflowDTO.Position;
 import com.cretas.aims.dto.bom.CreateBomRecipeRequest.BomRecipeItemDTO;
+import com.cretas.aims.dto.bom.SeasoningBindingCreateRequest;
 import com.cretas.aims.dto.bom.BomSubstituteInput;
 import com.cretas.aims.dto.workflow.WorkflowBomSyncPreflightResponse;
 import com.cretas.aims.dto.workflow.WorkflowUnitValidationResult;
@@ -829,6 +830,85 @@ class BomTerminalRebindPostgresContractTest {
         publish(rekey, "rekey-co-product");
         assertThat(packagingRow(currentBom()).getCostScopeKey()).isEqualTo("new:a,new:b");
         assertThat(packagingRow(original).getCostScopeKey()).isEqualTo("a,b");
+    }
+
+    @Test
+    void publishesAllBranchMaterialsFromPreparedFamilyAcrossSuccessiveUpdates() {
+        String coProduct = product + "-CO";
+        saveProduct(coProduct);
+        String secondInput = material + "-SECOND";
+        saveMaterial(secondInput, "RAW_MATERIAL", "kg");
+        String seasoningSku = "SEAS-" + factory;
+        saveMaterial(seasoningSku, "AUXILIARY", "kg");
+        var graph = serialGraph(Map.of("m:fg2", coProduct), "p:1", "p:branch", "WP-" + factory);
+        Node head = graph.getNodes().stream().filter(n -> n.getId().equals("p:1")).findFirst().orElseThrow();
+        var mainPort = Map.of("id", "main", "direction", "OUTPUT", "materialNodeId", "m:fg",
+                "materialKind", "FINISHED_GOOD", "unit", "kg", "ordinal", 1, "skuId", product,
+                "outputRole", "MAIN", "costAllocationRatio", 50);
+        var coPort = Map.of("id", "out:0", "direction", "OUTPUT", "materialNodeId", "m:fg2",
+                "materialKind", "FINISHED_GOOD", "unit", "kg", "ordinal", 0, "skuId", coProduct,
+                "outputRole", "CO_PRODUCT", "costAllocationRatio", 50);
+        List<?> headPorts = (List<?>) head.getData().get("ports");
+        head.getData().put("ports", List.of(headPorts.getFirst(), headPorts.getLast(), mainPort));
+        Node branch = graph.getNodes().stream().filter(n -> n.getId().equals("p:branch")).findFirst().orElseThrow();
+        branch.getData().put("workProcessId", "BRANCH-" + factory);
+        List<?> branchPorts = (List<?>) branch.getData().get("ports");
+        var secondPort = new LinkedHashMap<>(port("in:2", "INPUT", "m:raw2", "RAW_MATERIAL", secondInput));
+        secondPort.put("ordinal", 1);
+        branch.getData().put("ports", List.of(branchPorts.getFirst(),
+                secondPort, coPort));
+        graph.getNodes().add(node("m:raw2", "RAW_MATERIAL", Map.of("skuId", secondInput, "baseUnit", "kg", "bound", true)));
+        graph.getNodes().add(node("m:fg", "FINISHED_GOOD", Map.of("skuId", product, "baseUnit", "kg", "bound", true)));
+        graph.getEdges().add(new Edge("edge-main", "p:1", "main", "m:fg", "input"));
+        graph.getEdges().add(new Edge("edge-second-input", "m:raw2", "output", "p:branch", "in:2"));
+        var first = workflows.saveDraft(factory, product, graph);
+        priceInputs(recipes.ensureDraft(factory, product, first.getRevisionId()));
+        priceInputs(recipes.ensureDraft(factory, coProduct, first.getRevisionId()));
+        publish(first, "branch-baseline");
+
+        var secondGraph = workflows.getEditorDefinition(factory, product).orElseThrow();
+        secondGraph.getNodes().stream().filter(n -> n.getId().equals("p:branch")).findFirst().orElseThrow()
+                .getData().put("notes", "add branch materials");
+        var second = workflows.saveDraft(factory, product, secondGraph);
+        BomRecipe editedBranch = recipes.ensureDraft(factory, coProduct, second.getRevisionId());
+        var seasoning = new SeasoningBindingCreateRequest();
+        seasoning.setExpectedRevision(workspace.getWorkspace(factory, editedBranch.getId()).getSeasoningRevision());
+        seasoning.setMaterialTypeId(seasoningSku);
+        seasoning.setWorkflowProcessNodeId("p:branch");
+        seasoning.setDosagePerKgG(new BigDecimal("3"));
+        workspace.createBinding(factory, editedBranch.getId(), "BRANCH-" + factory, seasoning);
+        BomRecipeItemDTO pack = new BomRecipeItemDTO();
+        pack.setMaterialTypeId(packaging);
+        pack.setMaterialCategory("PACKAGING");
+        pack.setUnit("个");
+        pack.setStandardQuantity(BigDecimal.ONE);
+        pack.setNaturalQuantity(BigDecimal.ONE);
+        pack.setPackagingRole("PRIMARY_CONTAINER");
+        recipes.addItem(factory, editedBranch.getId(), pack);
+        publish(second, "branch-materials");
+        BomRecipe activeBranch = recipeRepository.findByFactoryIdAndProductTypeIdAndIsCurrentTrue(factory, coProduct).orElseThrow();
+        assertThat(activeBranch.getId()).isEqualTo(editedBranch.getId());
+        assertThat(seasoningRow(activeBranch).getDosagePerKgG()).isEqualByComparingTo("3");
+        assertThat(packagingRow(activeBranch).getStandardQuantity()).isEqualByComparingTo("1");
+        assertThat(seasonings.findByRecipeIdOrderBySeqAsc(currentBom().getId())).isEmpty();
+
+        var thirdGraph = workflows.getEditorDefinition(factory, product).orElseThrow();
+        thirdGraph.getNodes().stream().filter(n -> n.getId().equals("p:1")).findFirst().orElseThrow()
+                .getData().put("notes", "add main packaging");
+        var third = workflows.saveDraft(factory, product, thirdGraph);
+        BomRecipe editedMain = recipes.ensureDraft(factory, product, third.getRevisionId());
+        pack.setStandardQuantity(new BigDecimal("2"));
+        pack.setNaturalQuantity(new BigDecimal("2"));
+        // addItem normalizes the DTO to its owner; a new client request has no old branch key.
+        pack.setCostScopeKey(null);
+        recipes.addItem(factory, editedMain.getId(), pack);
+        publish(third, "main-materials");
+        BomRecipe finalBranch = recipeRepository.findByFactoryIdAndProductTypeIdAndIsCurrentTrue(factory, coProduct).orElseThrow();
+        assertThat(packagingRow(currentBom()).getStandardQuantity()).isEqualByComparingTo("2");
+        assertThat(packagingRow(finalBranch).getStandardQuantity()).isEqualByComparingTo("1");
+        assertThat(seasoningRow(finalBranch).getDosagePerKgG()).isEqualByComparingTo("3");
+        assertThat(finalBranch.getBomFamilyId()).isEqualTo(currentBom().getBomFamilyId());
+        assertThat(finalBranch.getWorkflowRevisionId()).isEqualTo(third.getRevisionId());
     }
 
     @Test

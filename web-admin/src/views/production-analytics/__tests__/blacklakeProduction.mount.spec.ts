@@ -1,5 +1,7 @@
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils';
 import ElementPlus, { ElSelect } from 'element-plus';
+import { init } from 'echarts';
+import { cretasLightTheme } from '@/utils/echarts-theme';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routeLocationKey } from 'vue-router';
 import type { ExternalCostData, ExternalCostMetrics, ExternalProductionData, ExternalProductionRow } from '@/api/smartbi/factoryGold';
@@ -113,6 +115,46 @@ afterEach(() => {
 });
 
 describe('黑湖生产分析页面', () => {
+  it.each([[290, 7], [318, 7], [375, 7], [640, 7], [1100, 7], [318, 31], [1100, 31]])(
+    '每日趋势在 %ipx 画布显示 %i 天数据时末日完整且日期互不重叠', async (width, days) => {
+      const dates = Array.from({ length: days }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`);
+      const daily = dates.map((costDate, index) => ({
+        ...costSnapshot.daily[0], costDate, totalCost: 70000 * (index + 1),
+      }));
+      const page = mount(BlacklakeCostAnalysis, {
+        ...mountOptions(),
+        props: { factoryId: 'LIUSHANMEN', canViewPrice: true, data: { ...costSnapshot, daily } },
+      });
+      const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+      const chart = init(null, cretasLightTheme, { renderer: 'svg', ssr: true, width, height: 268 });
+      try {
+        await flushPromises();
+        const option = latestChart('总成本');
+        expect(option.xAxis.data).toEqual(dates);
+        expect(option.tooltip).toMatchObject({ trigger: 'axis', confine: true, renderMode: 'richText' });
+        expect(option.series[0].data).toEqual(daily.map(row => row.totalCost));
+        chart.setOption({ ...option, animation: false });
+        const labels = chart.getZr().storage.getDisplayList(true).flatMap(el => {
+          const text = el.style.text;
+          if (el.invisible || !dates.includes(text)) return [];
+          const box = el.getBoundingRect().clone();
+          box.applyTransform(el.getComputedTransform());
+          return [{ text, left: box.x, right: box.x + box.width }];
+        }).sort((a, b) => a.left - b.left);
+        expect(labels.length).toBeGreaterThan(1);
+        expect(labels.at(-1)?.text).toBe(dates.at(-1));
+        labels.forEach(({ left, right }, index) => {
+          expect(left).toBeGreaterThanOrEqual(index ? labels[index - 1].right : 0);
+          expect(right).toBeLessThanOrEqual(width);
+        });
+      } finally {
+        chart.dispose();
+        canvas.mockRestore();
+        page.unmount();
+      }
+    },
+  );
+
   it.each([
     ['/production-analytics/cost-summary', true],
     ['/production-analytics/cost', false],
@@ -637,6 +679,67 @@ describe('黑湖生产分析页面', () => {
     expect(productTable.text()).toContain('材料成本缺失 1 单');
     expect(productTable.text()).toContain('人工成本缺失 2 单');
     page.unmount();
+  });
+
+  it('桌面明细按行显示领料投入与出成率，缺领料和单位不可比不能显示为零或套用汇总', async () => {
+    const kg = [{ unit: 'kg', quantity: 10 }];
+    const summary = {
+      ...costMetrics, workOrderCount: 4, yieldComparableOrders: 2, yieldRate: 79.5,
+      inputByUnit: [{ unit: 'kg', quantity: 28.2 }],
+    };
+    const missing = { inputByUnit: [], yieldRate: null };
+    const product = costSnapshot.products[0];
+    const order = costSnapshot.workOrders[0];
+    const data: ExternalCostData = {
+      ...costSnapshot, summary,
+      products: [
+        product,
+        { ...product, productCode: 'P2', productName: '称重品', inputByUnit: kg, yieldRate: 74.5, yieldComparableOrders: 1 },
+        { ...product, productCode: 'P3', productName: '待补品', ...missing },
+        { ...product, productCode: 'P4', productName: '散装品', inputByUnit: kg, yieldRate: 84.5, yieldComparableOrders: 1 },
+      ],
+      workOrders: [
+        order,
+        { ...order, workOrderCode: 'WO-KG', productCode: 'P2', productName: '称重品', outputUnit: 'kg',
+          outputQty: 7.45, inputByUnit: kg, yieldRate: 74.5, yieldUnavailableReason: null },
+        { ...order, workOrderCode: 'WO-MISSING', productCode: 'P3', productName: '待补品',
+          ...missing, yieldUnavailableReason: 'missing_issue' },
+        { ...order, workOrderCode: 'WO-BULK', productCode: 'P4', productName: '散装品', outputUnit: 'kg',
+          outputQty: 8.45, inputByUnit: kg, yieldRate: 84.5, yieldUnavailableReason: null },
+      ],
+    };
+    pythonFetch.mockImplementation((path: string) => Promise.resolve({
+      success: true, data: path.includes('external-cost') ? data : snapshot,
+    }));
+    const page = mount(FactoryCostAnalysis, mountOptions());
+    try {
+      await flushPromises();
+      const analysis = page.getComponent(BlacklakeCostAnalysis);
+      expect(analysis.text().replace(/\s/g, '')).toContain('出成率79.5%（2/4单重量单位可比且有有效数据）');
+
+      function cells(selector: string, key: string) {
+        const table = analysis.get(selector);
+        const headers = table.findAll('thead th').map(th => th.text());
+        const rows = table.findAll('tbody tr.el-table__row').filter(row => row.text().includes(key));
+        expect(rows, key).toHaveLength(1);
+        return ['领料投入', '出成率'].map(label => {
+          expect(headers).toContain(label);
+          return rows[0].findAll('td')[headers.indexOf(label)].text().replace(/\s/g, '');
+        });
+      }
+      const products = '.desktop-cost-details:not([data-testid])';
+      const orders = '[data-testid="blacklake-cost-orders"]';
+      expect(cells(products, '产品A')).toEqual(['8.2kg', '—0/1单可比']);
+      expect(cells(products, '称重品')).toEqual(['10kg', '74.5%1/1单可比']);
+      expect(cells(products, '散装品')).toEqual(['10kg', '84.5%1/1单可比']);
+      expect(cells(products, '待补品')).toEqual(['—', '—0/1单可比']);
+      expect(cells(orders, 'WO-KG')).toEqual(['10kg', '74.5%']);
+      expect(cells(orders, 'WO-BULK')).toEqual(['10kg', '84.5%']);
+      expect(cells(orders, 'WO-BLACKLAKE-1')).toEqual(['8.2kg', '单位不可比']);
+      expect(cells(orders, 'WO-MISSING')).toEqual(['—', '缺领料记录']);
+    } finally {
+      page.unmount();
+    }
   });
 
   it('每袋成本展示样本口径，产品出成率展示可比工单数，说明领料金额与材料成本的范围差异', async () => {

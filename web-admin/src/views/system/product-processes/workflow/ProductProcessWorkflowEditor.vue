@@ -7033,6 +7033,13 @@ async function publishWorkflowUnderBarrier(
   const generation = ++publishGeneration;
   publishing.value = true;
   try {
+    // Editing a BOM changes the saved Workflow revision. Pin the edited family to
+    // that revision before preflight so publication can activate all of its members.
+    const editedBom = bomDraftNotices.value[0];
+    if (editedBom && isBomOverlayIdentityCurrent(identity)) {
+      await ensureBomDraftRecipe(identity.factoryId, editedBom.productTypeId, definition.value?.revisionId);
+      if (generation !== publishGeneration || !isLoadedIdentityCurrent(identity)) return;
+    }
     // 发布前检查必须在最后一次草稿保存之后重新读取；旧的 BOM 展示状态不参与写入门禁。
     const preflightResponse = await getWorkflowBomSyncPreflight(
       identity.factoryId,

@@ -283,6 +283,20 @@ const periodSelection = ref<PeriodSelection>({
 const isGenerating = ref(false);
 // 期间选择收进一个按钮; 弹层受控 (内部下拉框挂在 body 上, 点它们不能把弹层关掉)
 const periodPopoverOpen = ref(false);
+const periodDraft = ref<PeriodSelection | null>(null);
+const editorPeriod = computed({
+  get: () => periodDraft.value ?? periodSelection.value,
+  set: (value: PeriodSelection) => { periodDraft.value = value; },
+});
+const draftError = computed(() => {
+  const request = periodSelectionToRequest(editorPeriod.value);
+  return 'error' in request ? request.error : null;
+});
+
+function closePeriod() {
+  periodPopoverOpen.value = false;
+  periodDraft.value = null;
+}
 // 条件格式 (收进「更多」后用对话框打开)
 const conditionalFormatOpen = ref(false);
 type LoadedDashboard = DashboardResponse & { period: PeriodInfo };
@@ -410,7 +424,9 @@ const headline = computed(() => dashboardResponse.value?.headline ?? null);
 const ruleFindings = computed(() => findingSections(dashboardResponse.value?.findings));
 
 function applyPeriod() {
-  periodPopoverOpen.value = false;
+  if (draftError.value) return;
+  periodSelection.value = editorPeriod.value;
+  closePeriod();
   // 已经出过看板就按新期间重出, 免得按钮上的期间和图表不是同一期
   if (dashboardResponse.value && !periodRequestError.value) generate();
 }
@@ -1762,7 +1778,7 @@ onBeforeUnmount(() => {
                 :class="{ 'is-invalid': periodRequestError }"
                 data-testid="period-trigger"
                 :aria-expanded="periodPopoverOpen"
-                @click="periodPopoverOpen = !periodPopoverOpen"
+                @click="periodPopoverOpen ? closePeriod() : (periodPopoverOpen = true)"
               >
                 <el-icon><Calendar /></el-icon>
                 <span>{{ periodButtonLabel }}</span>
@@ -1770,7 +1786,7 @@ onBeforeUnmount(() => {
               </el-button>
             </template>
             <PeriodSelector
-              v-model="periodSelection"
+              v-model="editorPeriod"
               :show-quick-select="true"
               :show-custom-tab="false"
               :show-all-history="true"
@@ -1779,9 +1795,9 @@ onBeforeUnmount(() => {
               size="small"
             />
             <div class="period-popover__footer">
-              <span v-if="periodRequestError" class="period-popover__error">{{ periodRequestError }}</span>
-              <el-button size="small" @click="periodPopoverOpen = false">取消</el-button>
-              <el-button size="small" type="primary" :disabled="!!periodRequestError" data-testid="period-apply" @click="applyPeriod">确定</el-button>
+              <span v-if="draftError" class="period-popover__error">{{ draftError }}</span>
+              <el-button size="small" @click="closePeriod">取消</el-button>
+              <el-button size="small" type="primary" :disabled="!!draftError" data-testid="period-apply" @click="applyPeriod">确定</el-button>
             </div>
           </el-popover>
           <el-button

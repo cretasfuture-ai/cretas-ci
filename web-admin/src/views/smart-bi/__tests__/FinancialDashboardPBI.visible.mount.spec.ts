@@ -247,11 +247,19 @@ describe('FinancialDashboardPBI', () => {
     chooseQuarter();
     await view.get('.period-popover__footer button').trigger('click');
     await checkExports(old);
+    expect(view.get('[data-testid="period-trigger"]').text()).toContain('2024');
+    h.batchGenerate.mockResolvedValueOnce(response(old));
+    await view.get('[data-testid="period-trigger"]').trigger('click');
+    expect(selector.props('modelValue')).toMatchObject({ type: 'year', year: 2024 });
+    await view.get('[data-testid="period-apply"]').trigger('click');
+    await flushPromises();
+    expect(h.batchGenerate.mock.lastCall![0]).toMatchObject(old);
     let fail!: () => void;
     h.batchGenerate.mockReturnValueOnce(new Promise(resolve => {
       fail = () => resolve({ success: false });
     }));
     await view.get('[data-testid="period-trigger"]').trigger('click');
+    chooseQuarter();
     await view.get('[data-testid="period-apply"]').trigger('click');
     expect(h.batchGenerate.mock.lastCall![0]).toMatchObject(next);
     await checkExports(old);

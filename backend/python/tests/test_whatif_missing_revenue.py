@@ -333,6 +333,10 @@ def test_refunded_or_returned_sales_do_not_override_net_sales(header):
     ("RevenueShare", False),
     ("Revenue Ratio", False),
     ("Revenue Percentage", False),
+    ("Revenue Rate", False),
+    ("Revenue Mix", False),
+    ("Revenue Index", False),
+    ("Revenue Amount (INR)", True),
     ("Sales (INR)", True),
 ])
 @pytest.mark.parametrize("amount_position", ["absent", "first", "last"])

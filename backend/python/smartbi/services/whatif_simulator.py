@@ -41,7 +41,7 @@ _QUANTITY_UNIT = re.compile(
 _SALES_COUNT_PREFIX = re.compile(
     r"#[a-z\s_-]*\Z|(?<![a-z])(?:(?:number|no)[\s_-]+|(?:no\.|#)[\s_-]*)of(?![a-z])"
 )
-_SALES_SUFFIX = re.compile(r"(?<![a-z])sales(?![a-z])(.*)$")
+_SALES_SUFFIX = re.compile(r"(?<![a-z])(?:sales|revenue)(?![a-z])(.*)$")
 _MONEY_UNIT = r"(?:usd|cad|aud|nzd|cny|rmb|eur|gbp|hkd|sgd|jpy|inr|[$¥￥€£₹]|[千万亿]?元|人民币|美元|港元|欧元)"
 _SALES_MONEY = re.compile(
     r"(?:amount|value|revenue|total|金额|合计)?[\s_:/-]*"

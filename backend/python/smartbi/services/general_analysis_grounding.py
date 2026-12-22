@@ -835,10 +835,17 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
                     and _detail_group(parts[1].strip(" *\t"), labels, suffixes)):
                 return depth
     # A label can sit between a dimension and a detail heading (城市：上海：明细).
-    for part in re.split(r"[:：]", title):
-        label = part.strip(" *\t")
-        unnumbered = _GROUP_LIST_NUMBER.sub("", label).strip(" *\t")
-        if _group_label_text(label, labels) in labels or _group_label_text(unnumbered, labels) in labels:
+    unnumbered = _GROUP_LIST_NUMBER.sub("", title).strip(" *\t")
+    for candidate in (title, unnumbered):
+        if _group_label_text(candidate, labels) in labels:
+            return depth
+        parts = re.split(r"[:：]", candidate, maxsplit=1)
+        if len(parts) == 2 and dimensions is not None and parts[0].strip(" *\t") in dimensions:
+            candidate = parts[1].strip(" *\t")
+            if _group_label_text(candidate, labels) in labels:
+                return depth
+        detail = re.fullmatch(r"(.+)[:：][ *\t]*明细", candidate)
+        if detail and _group_label_text(detail[1].rstrip(" *\t"), labels) in labels:
             return depth
     # A bold count is body text within a group. Actual group headings take precedence.
     if level is not None and line.rstrip().endswith(("**", "__")) and (

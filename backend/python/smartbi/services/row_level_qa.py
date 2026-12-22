@@ -1096,6 +1096,11 @@ def _has_date_role(s: pd.Series, role: Optional[dict], *, bound_share_day: bool 
             or (bound_share_day and name.strip() not in ("产品", "节假日")))
 
 
+def _can_bind_share_day(s: pd.Series, role: Optional[dict]) -> bool:
+    # ISO-shaped values alone cannot turn a code, label or measure into a date.
+    return (not role or not role.get("is_measure")) and _has_date_role(s, None, bound_share_day=True)
+
+
 def _valid_date_prefix(s: pd.Series, value: str) -> bool:
     """仅对有效 ISO 日期值允许按月或按日匹配。"""
     return _is_iso_date_column(s) and pd.notna(pd.to_datetime(value, errors="coerce"))
@@ -1137,8 +1142,7 @@ def _apply_filter(
         return compare(threshold).reindex(s.index, fill_value=False)
     bound_day = (isinstance(val, str) and (col, op, val) in bound_day_filters
                  and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", val) is not None
-                 and (role is None or not role.get("is_measure"))
-                 and _has_date_role(s, None, bound_share_day=True))
+                 and _can_bind_share_day(s, role))
     if op in ("==", "!=") and isinstance(val, str) and (
         pd.api.types.is_string_dtype(s.dtype) or pd.api.types.is_datetime64_any_dtype(s.dtype)
     ):
@@ -3264,7 +3268,8 @@ def _dropped_share_day(question, plan, frame, field_meta, *, bound_day_filters=N
         prefix = prefix.rstrip(" \t\n:：=<>≥≤为是在从自的")
         candidates = (col for col in frame.columns
                       if isinstance(col, str) and col and prefix.endswith(col)
-                      and (_has_date_role(frame[col], roles.get(col)) or _is_iso_date_column(frame[col])))
+                      and (_has_date_role(frame[col], roles.get(col))
+                           or (_can_bind_share_day(frame[col], roles.get(col)) and _is_iso_date_column(frame[col]))))
         return max(candidates, key=len, default=None)
 
     requested = []
@@ -3345,7 +3350,7 @@ def _dropped_share_day(question, plan, frame, field_meta, *, bound_day_filters=N
                     continue
             if match and _calendar_parts(match)[2] is not None and (
                     (not requires_iso and _has_date_role(frame[col], roles.get(col)))
-                    or _valid_date_prefix(frame[col], value)):
+                    or (_can_bind_share_day(frame[col], roles.get(col)) and _valid_date_prefix(frame[col], value))):
                 yield col, _calendar_parts(match), op
 
     # A year omitted from the question may be inferred, but the same

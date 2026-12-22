@@ -126,6 +126,30 @@ async def test_multi_chart_production_answer_groups_totals_and_findings(monkeypa
         assert result["answer"].count("需关注：") == 1
 
 
+@pytest.mark.parametrize("count", [4, 5, 6])
+async def test_single_chart_attention_uses_one_heading(choose, monkeypatch, count):
+    async def plan(_question, catalog, *_args, **_kwargs):
+        return [next(item["id"] for item in catalog
+                     if item["sourceKey"] == "production" and item["familyId"] == "production.output")], {"mode": "rule"}
+
+    original = conversation.render_answer
+    readings = [f"产线{i}偏差 {i}袋" for i in range(1, count + 1)]
+
+    def render(question, selected, *args, **kwargs):
+        assert len(selected) == 1
+        selected[0]["findings"]["attention"] = readings
+        return original(question, selected, *args, **kwargs)
+
+    monkeypatch.setattr(conversation, "plan", plan)
+    monkeypatch.setattr(conversation, "render_answer", render)
+    result = await ask("看生产情况")
+    assert result["status"] == "answered"
+    assert len(result["recommendations"]) == 1
+    assert result["answer"].count("需关注：") == 1
+    assert "需关注：" + "；".join(readings[:2]) in result["answer"]
+    assert result["recommendations"][0]["findings"]["attention"] == readings
+
+
 async def test_four_attention_findings_share_one_heading(choose, monkeypatch):
     async def plan(_question, catalog, *_args, **_kwargs):
         return [next(item["id"] for item in catalog

@@ -549,9 +549,13 @@ def test_grouped_count_keeps_other_requested_total_and_chart_note():
     ("核对对象：上海 / 状态：未登记", False),
     ("城市：上海 / 城市：北京", False),
     ("城市：上海 / 状态：已登记", False),
+    ("城市：A/B / 状态：未登记", True),
+    ("城市：A/B / 状态：已登记", False),
+    ("城市：A／B／状态：未登记", True),
 ])
 def test_multiple_group_dimensions(heading, subtotal):
-    frame = pd.DataFrame({"城市": ["上海", "上海", "北京"], "状态": ["未登记", "未登记", "已登记"]})
+    city = "A/B" if "A/B" in heading else "A／B" if "A／B" in heading else "上海"
+    frame = pd.DataFrame({"城市": [city, city, "北京"], "状态": ["未登记", "未登记", "已登记"]})
     plan = validate_plan({
         "group_by": ["城市", "状态"], "metrics": [{"name": "趟", "func": "count"}],
         "sort_by": "趟", "descending": True, "limit": 2,

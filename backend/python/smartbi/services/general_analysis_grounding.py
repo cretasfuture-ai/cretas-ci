@@ -837,8 +837,12 @@ def _count_group_level(line: str, labels: set[str], level: int | None,
                 return depth
     # A label can sit between a dimension and a detail heading (城市：上海：明细).
     unnumbered = _GROUP_LIST_NUMBER.sub("", title).strip(" *\t")
-    if groups and dimensions and len(dimensions) > 1:
-        pairs = [re.split(r"[:：]", part, maxsplit=1) for part in re.split(r"\s*[/／]\s*", unnumbered)]
+    if groups and dimensions and len(dimensions) > 1 and ("/" in unnumbered or "／" in unnumbered):
+        # A slash in a product or specification belongs to the value unless
+        # the next component begins with an actual grouping column.
+        keys = "|".join(map(re.escape, dimensions))
+        parts = re.split(rf"[/／](?=[ *\t]*(?:{keys})[ *\t]*[:：])", unnumbered)
+        pairs = [re.split(r"[:：]", part, maxsplit=1) for part in parts]
         if len(pairs) == len(dimensions) and all(len(pair) == 2 for pair in pairs):
             group = frozenset((key.strip(" *\t"), _group_label_text(value.strip(" *\t"), labels))
                               for key, value in pairs)

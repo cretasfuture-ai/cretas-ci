@@ -44,12 +44,14 @@ _SALES_COUNT_PREFIX = re.compile(
 _SALES_SUFFIX = re.compile(r"(?<![a-z])sales(?![a-z])(.*)$")
 _SALES_MONEY = re.compile(
     r"(?:amount|value|revenue|total|金额|合计)?[\s_:/-]*"
-    r"(?:[(（\[]?\s*(?:usd|cad|cny|rmb|eur|gbp|hkd|sgd|jpy|[$¥￥€£]|[千万亿]?元|人民币|美元|港元|欧元)\s*[)）\]]?)?"
+    r"(?:[(（\[]?\s*(?:usd|cad|aud|nzd|cny|rmb|eur|gbp|hkd|sgd|jpy|[$¥￥€£]|[千万亿]?元|人民币|美元|港元|欧元)\s*[)）\]]?)?"
 )
 
 _NON_REVENUE_WORDS = (
     '成本', '采购', '费用', '支出', '工资', '租金', '房租', '进货',
     '退款', '退货', '库存', '数量', '销量', '占比', '增长率',
+    '同比', '环比', '增幅', '增速', 'growth',
+    'yoy', 'mom', 'yo y', 'mo m',  # _header_text splits YoY and MoM at the last capital.
     'cost', 'cogs', 'purchase', 'expense', 'wage', 'rent',
     'refund', 'refunds', 'refunded', 'return', 'returns', 'returned', 'inventory', 'stock',
     'unit', 'units', 'quantity', 'qty', 'count', 'volume',

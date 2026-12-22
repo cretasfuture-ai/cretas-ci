@@ -310,6 +310,16 @@ def test_refunded_or_returned_sales_do_not_override_net_sales(header):
 @pytest.mark.parametrize("header, is_revenue", [
     ("销售金额占比", False),
     ("销售金额增长率", False),
+    ("销售金额同比增幅", False),
+    ("销售金额环比增速", False),
+    ("净收入同比", False),
+    ("营业收入环比", False),
+    ("营收增幅", False),
+    ("销售额增速", False),
+    ("Revenue Growth", False),
+    ("RevenueGrowth", False),
+    ("Revenue YoY", False),
+    ("Revenue MoM", False),
     ("销售金额（%）", False),
     ("销售金额（％）", False),
     ("Revenue Growth (%)", False),
@@ -341,7 +351,9 @@ def test_sales_amount_ratios_are_not_revenue(header, is_revenue, amount_position
     assert structure["totalRevenue"] == row[expected]
 
 
-@pytest.mark.parametrize("header", ["Sales (CAD)", "Sales (USD)", "Net Sales [CAD]"])
+@pytest.mark.parametrize("header", [
+    "Sales (CAD)", "Sales (USD)", "Net Sales [CAD]", "Sales (AUD)", "Sales (NZD)",
+])
 @pytest.mark.parametrize("amount_position", ["absent", "first", "last"])
 def test_sales_currency_is_revenue(header, amount_position):
     import pandas as pd

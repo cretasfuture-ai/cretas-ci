@@ -1,5 +1,7 @@
 package com.cretas.aims.ai.tool.impl.pagedesign;
 
+import static com.cretas.aims.utils.IntentLogPrivacy.intentInputSummary;
+
 import com.cretas.aims.ai.client.RoutedLlmClient;
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
 import com.cretas.aims.entity.LowcodeComponentDefinition;
@@ -103,7 +105,7 @@ public class PageGenerateTool extends AbstractBusinessTool {
         String pageType = getString(params, "pageType", DEFAULT_PAGE_TYPE);
         String pageName = getString(params, "pageName", "AI生成页面");
         Long userId = getUserId(context);
-        log.info("执行AI页面生成 - 工厂ID: {}, 页面ID: {}, 用户输入: {}", factoryId, pageId, userInput);
+        log.info("执行AI页面生成 - 工厂ID: {}, 页面ID: {}, {}", factoryId, pageId, intentInputSummary(userInput));
 
         // 1. 获取可用组件列表
         List<LowcodeComponentDefinition> availableComponents = getAvailableComponents(factoryId);

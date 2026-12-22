@@ -1,5 +1,7 @@
 package com.cretas.aims.ai.tool.impl.decoration;
 
+import static com.cretas.aims.utils.IntentLogPrivacy.intentInputSummary;
+
 import com.cretas.aims.ai.client.RoutedLlmClient;
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
 import com.cretas.aims.service.validator.LayoutValidator;
@@ -85,7 +87,7 @@ public class HomeLayoutGenerateTool extends AbstractBusinessTool {
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) throws Exception {
         String userInput = getString(params, "userInput");
         Long userId = getUserId(context);
-        log.info("执行AI布局生成 - 工厂ID: {}, 用户输入: {}", factoryId, userInput);
+        log.info("执行AI布局生成 - 工厂ID: {}, {}", factoryId, intentInputSummary(userInput));
 
         // 1. 构建生成Prompt
         String systemPrompt = buildLayoutGeneratePrompt();

@@ -920,6 +920,34 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
     // "没有把用户推去手动配置 BOM" 的核心断言, 发布调用本身的效果已由上面两行覆盖。
   });
 
+  it('pins edited BOM family to the saved revision before publication preflight', async () => {
+    const current = definition('PT-A', 'DRAFT', 2, 45);
+    current.revisionId = 222;
+    current.revisionHash = 'revision-222';
+    const draft = { id: 'R-DRAFT', productTypeId: 'PT-A', version: 2, status: 'DRAFT',
+      workflowRevisionId: 71, items: [] };
+    const originalGet = apiMocks.get.getMockImplementation()!;
+    apiMocks.get.mockImplementation((url: string, ...args: unknown[]) => url.endsWith('/versions')
+      ? Promise.resolve({ success: true, data: [draft] })
+      : url.endsWith('/seasoning/workspace')
+        ? Promise.resolve({ success: true, data: { recipeId: draft.id, processes: [], anomalies: [] } })
+      : originalGet(url, ...args));
+    apiMocks.post.mockResolvedValue({ success: true, data: { ...draft, workflowRevisionId: 222 } });
+    apiMocks.getProductProcessWorkflow.mockResolvedValue({ success: true, data: current });
+    apiMocks.getWorkflowBomSyncPreflight.mockResolvedValue({ success: true,
+      data: { ...workflowBomPreflight('AUTO_MIGRATABLE'), targetWorkflowRevisionId: 222 } });
+    const wrapper = mountEditor();
+    await flushPromises();
+    apiMocks.getWorkflowBomSyncPreflight.mockClear();
+    await (wrapper.vm as unknown as { publishWorkflow: () => Promise<void> }).publishWorkflow();
+    expect(apiMocks.post).toHaveBeenCalledWith('/F006/bom/recipes/ensure-draft', {
+      productTypeId: 'PT-A', workflowRevisionId: 222,
+    });
+    expect(apiMocks.post.mock.invocationCallOrder[0]).toBeLessThan(apiMocks.getWorkflowBomSyncPreflight.mock.invocationCallOrder[0]);
+    expect(apiMocks.publishAndActivateProductProcessWorkflow).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+
   it('shows a production mismatch only when the active BOM differs from the enabled Workflow', async () => {
     apiMocks.getProductProcessWorkflow.mockResolvedValue({
       success: true,

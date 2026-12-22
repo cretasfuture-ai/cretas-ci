@@ -42,15 +42,17 @@ _SALES_COUNT_PREFIX = re.compile(
     r"#[a-z\s_-]*\Z|(?<![a-z])(?:(?:number|no)[\s_-]+|(?:no\.|#)[\s_-]*)of(?![a-z])"
 )
 _SALES_SUFFIX = re.compile(r"(?<![a-z])sales(?![a-z])(.*)$")
+_MONEY_UNIT = r"(?:usd|cad|aud|nzd|cny|rmb|eur|gbp|hkd|sgd|jpy|inr|[$¥￥€£₹]|[千万亿]?元|人民币|美元|港元|欧元)"
 _SALES_MONEY = re.compile(
     r"(?:amount|value|revenue|total|金额|合计)?[\s_:/-]*"
-    r"(?:[(（\[]?\s*(?:usd|cad|aud|nzd|cny|rmb|eur|gbp|hkd|sgd|jpy|[$¥￥€£]|[千万亿]?元|人民币|美元|港元|欧元)\s*[)）\]]?)?"
+    rf"(?:[(（\[]?\s*{_MONEY_UNIT}\s*[)）\]]?)?"
 )
 
 _NON_REVENUE_WORDS = (
     '成本', '采购', '费用', '支出', '工资', '租金', '房租', '进货',
     '退款', '退货', '库存', '数量', '销量', '占比', '增长率',
     '同比', '环比', '增幅', '增速', 'growth',
+    'share', 'ratio', 'percentage', 'percent', 'pct', 'proportion',
     'yoy', 'mom', 'yo y', 'mo m',  # _header_text splits YoY and MoM at the last capital.
     'cost', 'cogs', 'purchase', 'expense', 'wage', 'rent',
     'refund', 'refunds', 'refunded', 'return', 'returns', 'returned', 'inventory', 'stock',
@@ -207,7 +209,8 @@ class WhatIfSimulator:
         if not revenue_col:
             # A total has no implied unit, and qualified amounts may be refunds.
             revenue_col = next((col for col, label in cols_lower.items()
-                                if label.strip() in ('金额', '金额（元）', '金额(元)', 'amount', 'amount (usd)')), None)
+                                if label.strip() in ('金额', '金额（元）', '金额(元)', 'amount')
+                                or re.fullmatch(rf"amount\s*\(\s*{_MONEY_UNIT}\s*\)", label.strip())), None)
         if not revenue_col:
             raise MissingRevenueError(
                 "上传表中未找到收入列（如营业收入、销售额），无法进行价格模拟")

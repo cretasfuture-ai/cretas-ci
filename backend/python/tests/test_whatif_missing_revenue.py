@@ -329,6 +329,11 @@ def test_refunded_or_returned_sales_do_not_override_net_sales(header):
     ("营业收入（万元）", True),
     ("Revenue (USD)", True),
     ("Revenue (CAD)", True),
+    ("Revenue Share", False),
+    ("RevenueShare", False),
+    ("Revenue Ratio", False),
+    ("Revenue Percentage", False),
+    ("Sales (INR)", True),
 ])
 @pytest.mark.parametrize("amount_position", ["absent", "first", "last"])
 def test_sales_amount_ratios_are_not_revenue(header, is_revenue, amount_position):
@@ -374,7 +379,7 @@ async def test_cases_and_refunds_are_not_revenue(client, header):
     assert "未找到收入列" in _assert_no_made_up_figures(response)["error"]
 
 
-@pytest.mark.parametrize("header", ["Amount", "Amount (USD)"])
+@pytest.mark.parametrize("header", ["Amount", "Amount (USD)", "Amount (CAD)", "Amount (INR)"])
 async def test_cases_do_not_override_amount(client, header):
     rows = [{"Sales (cases)": 120, header: 900, "总成本": 75}]
     body = (await client.post(PATH, json=_body(rows), headers=_headers())).json()

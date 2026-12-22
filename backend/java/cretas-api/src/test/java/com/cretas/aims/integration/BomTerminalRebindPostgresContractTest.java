@@ -899,6 +899,8 @@ class BomTerminalRebindPostgresContractTest {
         BomRecipe editedMain = recipes.ensureDraft(factory, product, third.getRevisionId());
         pack.setStandardQuantity(new BigDecimal("2"));
         pack.setNaturalQuantity(new BigDecimal("2"));
+        // addItem normalizes the DTO to its owner; a new client request has no old branch key.
+        pack.setCostScopeKey(null);
         recipes.addItem(factory, editedMain.getId(), pack);
         publish(third, "main-materials");
         BomRecipe finalBranch = recipeRepository.findByFactoryIdAndProductTypeIdAndIsCurrentTrue(factory, coProduct).orElseThrow();

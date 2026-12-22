@@ -3280,9 +3280,25 @@ def _dropped_share_day(question, plan, frame, field_meta, *, bound_day_filters=N
     requested = []
     ranges = set()
     previous = None
-    # Keep offsets intact while exposing both ISO days to _CALENDAR's hyphen guards.
-    iso_day = r"\d{4}-\d{1,2}-\d{1,2}"
-    calendar_text = re.sub(rf"(?<![\d-])({iso_day})-({iso_day})(?![\d-])", r"\1–\2", question)
+    # Expose a hyphen-delimited ISO endpoint only when both sides are days.
+    # Other hyphens (including those inside the date) keep the calendar guards.
+    calendar_text = question
+    if "-" in question:
+        iso_day = r"\d{4}-\d{1,2}-\d{1,2}"
+        candidate = re.sub(rf"({iso_day})-|-(?={iso_day})", r"\1–", question)
+        separators = []
+        last_end = None
+        for token in _CALENDAR.finditer(candidate):
+            if _calendar_parts(token)[2] is None:
+                continue
+            if last_end is not None and question[last_end:token.start()].strip() == "-":
+                separators.append(question.index("-", last_end, token.start()))
+            last_end = token.end()
+        if separators:
+            chars = list(question)
+            for index in separators:
+                chars[index] = "–"
+            calendar_text = "".join(chars)
     for match in _CALENDAR.finditer(calendar_text):
         parts = _calendar_parts(match)
         if parts[2] is None:

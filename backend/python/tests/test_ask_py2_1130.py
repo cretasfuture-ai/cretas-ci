@@ -203,6 +203,28 @@ async def test_share_compact_iso_range(bounds, missing):
         assert outcome.kind == "computed" and "19.80" in outcome.text
 
 
+@pytest.mark.parametrize("interval", [
+    "10月2日-2026-10-03", "2026-10-02-10月3号", "10月2日 -2026-10-03",
+    "2026-10-02- 10月3日", "2 ottobre-2026-10-03", "2026-10-02-October 3",
+])
+@pytest.mark.parametrize("bounds,expected", [
+    ([DAY_FILTER], "refuse"), ([END_FILTER], "refuse"), ([DAY_FILTER, END_FILTER], "computed"),
+    ([{**DAY_FILTER, "op": "=="}], "refuse"), ([{**END_FILTER, "op": "=="}], "refuse"),
+])
+async def test_share_mixed_range_requires_both_days(interval, bounds, expected):
+    frame = FRAME.copy()
+    frame.loc[0, "日期"] = "2026-10-03"
+    meta = [{**META[0], "is_time": True}, *META[1:]]
+    plan = {"intent": "compute", "publish": "exact", "operation": {**SHARE_A, "filters": bounds}}
+    outcome = await answer_row_level(f"{interval} 产品A产量占总产量多少", frame,
+                                     list(frame.columns), _planner(plan, []), meta, bind_answer=True)
+    assert outcome.kind == expected, outcome.text
+    if expected == "computed":
+        assert "43.36%" in outcome.text
+    else:
+        assert outcome.result is None and not outcome.answer and not outcome.facts
+
+
 @pytest.mark.parametrize("first_day,op", [
     ("2026-10-1", ">="), ("2026-9-30", ">"), ("2026-10-1", "<"), ("2026-9-30", "<="),
 ])

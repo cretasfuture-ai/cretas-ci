@@ -936,6 +936,18 @@ async def test_share_cannot_publish_when_planner_drops_explicit_day(question, pl
     assert not outcome.answer and not outcome.facts and outcome.result is None
 
 
+@pytest.mark.parametrize("col", ["客户", "渠道"])
+@pytest.mark.parametrize("role", [None, {}, {"is_dimension": False, "is_measure": False}])
+async def test_share_rejects_iso_labels_without_date_metadata(col, role):
+    frame = FRAME.assign(**{col: DAY_FILTER["value"]})
+    meta = None if role is None else [*META, {"original_name": col, **role}]
+    plan = {**GROUP_SHARE, "filters": [{**DAY_FILTER, "col": col}]}
+    outcome = await answer_row_level("10月2日以后各产品产量分别占多少", frame, list(frame.columns),
+                                     _planner(plan, []), meta, bind_answer=True)
+    assert outcome.kind == "refuse" and "10月2日" in outcome.text, outcome.text
+    assert outcome.result is None and not outcome.answer and not outcome.facts
+
+
 @pytest.mark.parametrize("col", ["编码", "SKU日期", "节假日", "产品", "客户", "累计时间", "日期"])
 async def test_share_iso_filter_requires_date_role(col):
     frame = FRAME.assign(编码="2026-10-02", SKU日期="2026-10-02", 节假日="2026-10-02",

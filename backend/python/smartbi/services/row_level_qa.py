@@ -1090,16 +1090,15 @@ def _has_date_role(s: pd.Series, role: Optional[dict], *, bound_share_day: bool 
         return True
     if role and role.get("is_measure"):
         return False
-    if role and role.get("is_dimension"):
-        # Uploads also mark calendar fields as dimensions. Require date evidence
-        # independent of ISO-looking label values before binding a share filter.
-        return (bound_share_day and name.strip() not in ("产品", "节假日")
-                and (bool(_DATE_NAME_RE.search(name)) or name.strip().endswith(("日", "时间"))
-                     or pd.api.types.is_datetime64_any_dtype(s.dtype)))
-    # Exact share bindings use the ISO column check below at comparison time.
-    # Keep categorical product and holiday labels on literal comparison.
-    return (bool(_DATE_NAME_RE.search(name)) or pd.api.types.is_datetime64_any_dtype(s.dtype)
-            or (bound_share_day and name.strip() not in ("产品", "节假日")))
+    if bound_share_day:
+        # Missing metadata needs the same date evidence as a dimension.
+        if name.strip() in ("产品", "节假日"):
+            return False
+        if name.strip().endswith(("日", "时间")):
+            return True
+    elif role and role.get("is_dimension"):
+        return False
+    return bool(_DATE_NAME_RE.search(name)) or pd.api.types.is_datetime64_any_dtype(s.dtype)
 
 
 def _can_bind_share_day(s: pd.Series, role: Optional[dict]) -> bool:

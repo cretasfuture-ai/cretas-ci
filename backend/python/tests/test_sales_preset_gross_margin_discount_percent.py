@@ -37,11 +37,12 @@ class QueryPool:
 def db(monkeypatch):
     # SQLite lacks the PostgreSQL JSONB lineage operators. Only substitute the lineage input.
     monkeypatch.setattr(sales_preset, "_PENDING_SHIPMENT_LINES",
-                        "SELECT shipment_line_id, sales_order_item_id FROM pending_lines")
+                        "SELECT * FROM pending_lines")
     connection = sqlite3.connect(":memory:")
     connection.row_factory = sqlite3.Row
     connection.executescript("""
-        CREATE TABLE pending_lines (shipment_line_id INTEGER PRIMARY KEY, sales_order_item_id INTEGER);
+        CREATE TABLE pending_lines (shipment_line_id INTEGER PRIMARY KEY, sales_order_item_id INTEGER,
+                                    fallback_order_id TEXT, fallback_sku TEXT);
         CREATE TABLE sales_orders (
             id TEXT PRIMARY KEY, factory_id TEXT, order_date TEXT,
             status TEXT, deleted_at TEXT);
@@ -88,7 +89,7 @@ def test_pending_mixed_cost_suppresses_product_and_full_margin(db):
     add_line(db, "MIX", 0, 6, qty=1, price=20)
     add_line(db, "MIX", 0, 3, qty=1, price=99)
     add_line(db, "KNOWN", 0, 5, qty=1, price=10)
-    db.execute("INSERT INTO pending_lines VALUES (11,2),(12,2)")
+    db.execute("INSERT INTO pending_lines VALUES (11,2,NULL,NULL),(12,2,NULL,NULL)")
     request = SimpleNamespace(state=SimpleNamespace(factory_id="F006", role="finance_manager"))
     data = asyncio.run(sales_preset.gross_margin("F006", request, "2026-09-01", "2026-09-30"))["data"]
     known, mixed = data["rank"]
@@ -99,6 +100,41 @@ def test_pending_mixed_cost_suppresses_product_and_full_margin(db):
     for row in (mixed, data["summary"]):
         assert row["pendingProductionCostCount"] == 2 and row["costStatus"] == "COST_PENDING"
         assert row["cost"] is None and row["grossProfit"] is None and row["marginRate"] is None
+
+
+def test_unbound_pending_counts_shipments_not_candidates(db):
+    for _ in range(2):
+        add_line(db, "A", 0, 60, qty=1)
+    db.execute("INSERT INTO pending_lines VALUES (11,NULL,'o1','A')")
+    row = margin_rows()["A"]
+    assert row["pendingProductionCostCount"] == 1
+    assert row["revenue"] == 200 and row["costedLineCount"] == 0
+    assert row["grossProfit"] is None and row["marginRate"] is None
+    db.execute("INSERT INTO pending_lines VALUES (12,NULL,'o1','A')")
+    db.execute("INSERT INTO sales_orders VALUES ('o2','F006','2026-09-15','CONFIRMED',NULL)")
+    db.execute("INSERT INTO sales_order_items VALUES (3,'o2','A','A',1,'kg',100,0,60,NULL)")
+    add_line(db, "B", 0, 60, qty=1)
+    rows = margin_rows()
+    assert rows["A"]["pendingProductionCostCount"] == 2
+    assert rows["A"]["revenue"] == 300 and rows["A"]["costedRevenue"] == 100
+    assert rows["B"]["grossProfit"] == 40
+    db.execute("DELETE FROM pending_lines")
+    assert margin_rows()["A"]["grossProfit"] == 120
+
+
+def test_single_live_replacement_pending_then_known_zero_margin(db):
+    add_line(db, "A", 0, 60, qty=1)
+    db.execute("UPDATE sales_order_items SET deleted_at='2026-09-16'")
+    add_line(db, "A", 0, 60, qty=1)
+    db.execute("INSERT INTO pending_lines VALUES (11,NULL,'o1','A')")
+    row = margin_rows()["A"]
+    assert row["revenue"] == 100 and row["pendingProductionCostCount"] == 1
+    assert row["grossProfit"] is None and row["marginRate"] is None
+    db.execute("DELETE FROM pending_lines")
+    assert margin_rows()["A"]["grossProfit"] == 40
+    db.execute("UPDATE sales_order_items SET cost_unit_price=100 WHERE deleted_at IS NULL")
+    row = margin_rows()["A"]
+    assert row["grossProfit"] == 0 and row["marginRate"] == 0
 
 
 def test_pending_shipment_lineage_matches_java_order_date_query():

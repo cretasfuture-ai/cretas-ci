@@ -49,7 +49,7 @@ _SALES_MONEY = re.compile(
 
 _NON_REVENUE_WORDS = (
     '成本', '采购', '费用', '支出', '工资', '租金', '房租', '进货',
-    '退款', '退货', '库存', '数量', '销量',
+    '退款', '退货', '库存', '数量', '销量', '占比', '增长率',
     'cost', 'cogs', 'purchase', 'expense', 'wage', 'rent',
     'refund', 'refunds', 'refunded', 'return', 'returns', 'returned', 'inventory', 'stock',
     'unit', 'units', 'quantity', 'qty', 'count', 'volume',

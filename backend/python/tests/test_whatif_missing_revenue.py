@@ -307,6 +307,28 @@ def test_refunded_or_returned_sales_do_not_override_net_sales(header):
     assert result["costStructure"]["totalRevenue"] == 900
 
 
+@pytest.mark.parametrize("header", ["销售金额占比", "销售金额增长率", "销售金额"])
+@pytest.mark.parametrize("amount_position", ["absent", "first", "last"])
+def test_sales_amount_ratios_are_not_revenue(header, amount_position):
+    import pandas as pd
+
+    row = {header: 0.12, "Cost": 75}
+    if amount_position == "first":
+        row = {"Amount": 900, **row}
+    elif amount_position == "last":
+        row["Amount"] = 900
+    df = pd.DataFrame([row])
+    if header != "销售金额" and amount_position == "absent":
+        with pytest.raises(MissingRevenueError, match="未找到收入列"):
+            WhatIfSimulator().simulate(df, [ScenarioInput()])
+        return
+
+    structure = WhatIfSimulator().simulate(df, [ScenarioInput()])["costStructure"]
+    expected = "销售金额" if header == "销售金额" else "Amount"
+    assert structure["revenueColumn"] == expected
+    assert structure["totalRevenue"] == row[expected]
+
+
 @pytest.mark.parametrize("header", ["Sales (CAD)", "Sales (USD)", "Net Sales [CAD]"])
 @pytest.mark.parametrize("amount_position", ["absent", "first", "last"])
 def test_sales_currency_is_revenue(header, amount_position):

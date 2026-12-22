@@ -1041,6 +1041,38 @@ async def test_share_scoped_to_explicit_day_uses_filtered_total(plan):
     assert "43.36" not in outcome.text
 
 
+@pytest.mark.parametrize("period,start,end", [
+    ("10月2日-2026-10-03", "2025-10-02", "2026-10-03"),
+    ("2026-10-02-10月3日", "2026-10-02", "2027-10-03"),
+    ("10月2日至10月3日", "2025-10-02", "2026-10-03"),
+])
+async def test_implicit_year_cannot_expand_share_interval(period, start, end):
+    frame = pd.concat([FRAME, pd.DataFrame([
+        {"日期": "2025-10-02", "产品": "B", "产量": 70.0},
+        {"日期": "2026-10-03", "产品": "A", "产量": 8.0},
+        {"日期": "2027-10-03", "产品": "B", "产量": 90.0},
+    ])], ignore_index=True)
+    bounds = [{**DAY_FILTER, "value": start}, {**END_FILTER, "value": end}]
+    plan = {"intent": "compute", "publish": "exact", "operation": {**SHARE_A, "filters": bounds}}
+    outcome = await answer_row_level(period + " 产品A产量占总产量多少", frame,
+                                     list(frame.columns), _planner(plan, []), META, bind_answer=True)
+    assert outcome.kind == "refuse", outcome.text
+    assert outcome.result is None and not outcome.answer and not outcome.facts
+
+
+@pytest.mark.parametrize("suffix,kind", [("", "computed"), ("，只看10月2日", "refuse")])
+async def test_explicit_product_code_is_not_a_day(suffix, kind):
+    frame = FRAME.assign(产品编号=["2026-10-02", "2026-10-03", "2026-10-02"])
+    meta = [*META, {"original_name": "产品编号", "is_dimension": True}]
+    numerator = {"col": "产量", "filters": [{"col": "产品编号", "op": "==", "value": "2026-10-02"}]}
+    plan = {"intent": "compute", "publish": "exact", "operation": {**SHARE_A, "numerator": numerator}}
+    outcome = await answer_row_level("产品编号为 2026-10-02 的产量占总产量多少" + suffix, frame,
+                                     list(frame.columns), _planner(plan, []), meta, bind_answer=True)
+    assert outcome.kind == kind, outcome.text
+    if kind == "computed":
+        assert "43.36%" in outcome.text
+
+
 def test_percentage_with_date_is_already_refused_at_fixed_rollup_entry():
     _assert_rollup_refuses_without_a_number("各产品的产量占总产量的百分比，只统计10月2日以后。")
 

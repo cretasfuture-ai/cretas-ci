@@ -3304,6 +3304,15 @@ def _dropped_share_day(question, plan, frame, field_meta, *, bound_day_filters=N
         if parts[2] is None:
             continue
         prefix = question[previous.end() if previous else 0:match.start()]
+        # A literal explicitly bound to a non-calendar dimension is an identifier.
+        # Only exempt this occurrence, never another date in the same question.
+        label = prefix.rstrip(" \t\n:：=为是")
+        if any(op == "==" and isinstance(col, str) and col and label.endswith(col)
+               and str(value) == match[0] and col in frame.columns
+               and not _can_bind_share_day(frame[col], roles.get(col))
+               and not (roles.get(col) or {}).get("is_measure")
+               for col, op, value in scopes[0].filters):
+            continue
         comparison = re.search(r"(!=|[<>]=?|≥|≤)\s*$", prefix)
         suffix = question[match.end():].lstrip()
         allowed = None
@@ -3403,7 +3412,10 @@ def _dropped_share_day(question, plan, frame, field_meta, *, bound_day_filters=N
                 pairs = {(col, sy, y) for (col, (y, m, d)), ops in dates.items()
                          if "<=" in ops and (ey is None or ey == y) and (em, ed) == (m, d)
                          for start_col, sy in starts
-                         if col == start_col and (sy or 0, month, day) <= (y or 0, m, d)}
+                         if col == start_col and (sy or 0, month, day) <= (y or 0, m, d)
+                         # An omitted year crosses January only when the calendar wraps.
+                         and ((year is not None and ey is not None)
+                              or (y or 0) - (sy or 0) == int((em, ed) < (month, day)))}
                 if not pairs:
                     return end_literal
                 previous_pairs = shared_bindings.setdefault(i, pairs)

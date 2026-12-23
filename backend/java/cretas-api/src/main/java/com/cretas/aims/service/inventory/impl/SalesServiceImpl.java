@@ -1853,12 +1853,16 @@ public class SalesServiceImpl implements SalesService {
             Set<Long> ids = order.getItems().stream().map(SalesOrderItem::getId)
                     .filter(Objects::nonNull).collect(Collectors.toSet());
             if (!ids.isEmpty()) {
+                Set<Long> counted = new HashSet<>();
                 for (var line : pendingProductionCost.findPendingShipmentLinesByOrderDate(factoryId, day, day)) {
-                    if (ids.contains(line.salesOrderItemId())) {
-                        pendingItems.add(line.salesOrderItemId());
-                        pendingCount++;
+                    for (Long id : line.affectedItemIds()) {
+                        if (ids.contains(id)) {
+                            pendingItems.add(id);
+                            counted.add(line.shipmentLineId());
+                        }
                     }
                 }
+                pendingCount = counted.size();
             }
         }
         BigDecimal estimatedCost = pendingCount > 0 ? null : order.getEstimatedCost();
@@ -4977,7 +4981,8 @@ public class SalesServiceImpl implements SalesService {
             com.cretas.aims.dto.inventory.AdjustFinishedGoodsRequest request,
             Long operatorId) {
         // F12: isolation check first
-        FinishedGoodsBatch batch = getFinishedGoodsBatchById(factoryId, batchId);
+        FinishedGoodsBatch batch = finishedGoodsBatchRepository.findByIdAndFactoryIdForUpdate(batchId, factoryId)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessages.text("finishedGoods.notFound")));
 
         BigDecimal beforeProduced = batch.getProducedQuantity();
         BigDecimal newProduced = beforeProduced.add(request.adjustmentQuantity());
@@ -4999,16 +5004,20 @@ public class SalesServiceImpl implements SalesService {
 
         batch.setProducedQuantity(newProduced);
         // B325: 加量进了已关联召回的成品批 ⇒ 数量进不合格 (DEFECTIVE), 不进可售/可预留/FEFO。
-        //   行受 @Version 保护: 召回发起对该行加锁改状态后, 本次保存乐观锁冲突回滚。
         if (request.adjustmentQuantity().signum() > 0
                 && (FinishedGoodsBatch.Status.AVAILABLE.equals(batch.getStatus())
                     || FinishedGoodsBatch.Status.PENDING_INSPECTION.equals(batch.getStatus())
                     || FinishedGoodsBatch.Status.DEPLETED.equals(batch.getStatus()))
                 && finishedGoodsRecallGuard.staysDefectiveOnRestore(batch)) {
             batch.setStatus(FinishedGoodsBatch.Status.DEFECTIVE);
-        } else {
-            batch.reconcileQuantityStatus(request.adjustmentQuantity());
+        } else if (request.adjustmentQuantity().signum() > 0
+                && FinishedGoodsBatch.Status.DEPLETED.equals(batch.getStatus())
+                && newAvailable.signum() > 0
+                && batch.getProductionPlanId() != null && !batch.getProductionPlanId().isBlank()) {
+            java.util.Objects.requireNonNull(qcReleaseService, "QcReleaseService")
+                    .applyStocktakePlanHold(factoryId, batch);
         }
+        batch.reconcileQuantityStatus(request.adjustmentQuantity());
         batch = finishedGoodsBatchRepository.save(batch);
 
         // Write adjustment log (F1: operatorId from request attr, not SecurityContextHolder)

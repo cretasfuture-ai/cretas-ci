@@ -211,8 +211,12 @@ watchEffect(() => {
   trendChart.setOption({
     tooltip: { trigger: 'axis', confine: true, renderMode: 'richText' },
     legend: { bottom: 0 },
-    grid: { top: 36, right: 24, bottom: 54, left: 24, containLabel: true },
-    xAxis: { type: 'category', boundaryGap: false, data: props.data.daily.map(row => row.costDate) },
+    // The last tick is centered on the grid edge. Reserve half a full YYYY-MM-DD label.
+    grid: { top: 36, right: 40, bottom: 54, left: 24, containLabel: true },
+    xAxis: {
+      type: 'category', boundaryGap: false, data: props.data.daily.map(row => row.costDate),
+      axisLabel: { showMaxLabel: true, hideOverlap: true },
+    },
     yAxis: { type: 'value', name: '金额' },
     series: moneyFields.map(({ key, label }) => ({
       name: label, type: 'line', symbolSize: 7, data: props.data.daily.map(row => row[key]),

@@ -99,6 +99,10 @@ async def test_related_upload_limit_and_cost_denial_happen_before_join(uploaded,
 @pytest.mark.asyncio
 async def test_followup_restores_all_three_upload_roles_and_exact_original_period(uploaded, monkeypatch):
     async def plan(_question, catalog, *_args, **_kwargs):
+        if [item['familyId'] for item in catalog] == ['business.scope']:
+            return ['business.scope'], dict(mode='ai', subjectKind='none', subjectText='',
+                    periods=[], periodKind='inherit', periodText='', requiredFilter='',
+                    metrics=[dict(text=_question, unit='', familyId='production.inspection_fused')])
         eligible = [item for item in catalog if item['familyId'] == 'production.inspection_fused']
         assert len(eligible) == 1
         return [eligible[0]['id']], {'mode': 'ai'}

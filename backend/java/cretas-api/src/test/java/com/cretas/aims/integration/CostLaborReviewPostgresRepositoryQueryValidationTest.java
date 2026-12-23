@@ -765,6 +765,27 @@ class CostLaborReviewPostgresRepositoryQueryValidationTest {
     }
 
     @Test
+    void loadsExternalLaborSnapshotsNewestFirstForPerWorkOrderSelection() {
+        var older = com.cretas.aims.entity.integration.ExternalSourceSnapshot.builder()
+                .factoryId(FACTORY).system("blacklake").dataset("project_cost_process").rowCount(1)
+                .receivedAt(DATE.atTime(12, 0)).collectedAt(DATE.atTime(12, 0)).payloadSha256("b".repeat(64))
+                .payload("[{\"workOrderCode\":\"S6A-OLD\"}]").build();
+        var newer = com.cretas.aims.entity.integration.ExternalSourceSnapshot.builder()
+                .factoryId(FACTORY).system("blacklake").dataset("project_cost_process").rowCount(1)
+                .receivedAt(DATE.atTime(13, 0)).collectedAt(DATE.atTime(13, 0)).payloadSha256("c".repeat(64))
+                .payload("[{\"workOrderCode\":\"S6A-NEW\"}]").build();
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            snapshots.saveAndFlush(older);
+            snapshots.saveAndFlush(newer);
+            assertThat(snapshots.findByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
+                    FACTORY, "blacklake", "project_cost_process"))
+                    .extracting(com.cretas.aims.entity.integration.ExternalSourceSnapshot::getPayload)
+                    .containsExactly(newer.getPayload(), older.getPayload());
+        });
+    }
+
+    @Test
     void classifiesReportsAndNeverInventsExternalMoney() throws Exception {
         var before = tableCounts();
         String json = request(FACTORY, "", 31, Map.of()).andExpect(status().isOk())

@@ -47,8 +47,8 @@ class CostLaborReviewBlacklakeContractTest {
 
     private void snapshot(String factory) {
         when(integrations.hasActiveIntegration("F", ExternalSystem.BLACKLAKE)).thenReturn(true);
-        when(snapshots.findFirstByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
-                "F", "blacklake", "project_cost_process")).thenReturn(Optional.of(ExternalSourceSnapshot.builder()
+        when(snapshots.findByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
+                "F", "blacklake", "project_cost_process")).thenReturn(List.of(ExternalSourceSnapshot.builder()
                 .factoryId(factory).system("blacklake").dataset("project_cost_process").rowCount(6).payload("""
                 [{"detailId":"1","costDate":"2026-12-01","workOrderCode":"WO","processName":"Pack","laborAmount":"12.45","durationSeconds":60},
                  {"detailId":"3","costDate":"2026-12-01","workOrderCode":"D","processName":"Pack","laborAmount":"9","durationSeconds":60},
@@ -130,6 +130,26 @@ class CostLaborReviewBlacklakeContractTest {
         assertThat(result.rows()).hasSize(1);
         assertThat(result.rows().getFirst().externalStatus().name()).isEqualTo("UNLINKABLE");
         assertThat(result.externalTotal()).isNull();
+    }
+
+    @Test void historicalWorkOrderUsesNewestSnapshotThatContainsItsValidDetail() {
+        source(report(1, "WO", "Pack"));
+        when(integrations.hasActiveIntegration("F", ExternalSystem.BLACKLAKE)).thenReturn(true);
+        when(snapshots.findByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
+                "F", "blacklake", "project_cost_process")).thenReturn(List.of(
+                ExternalSourceSnapshot.builder().factoryId("F").system("blacklake").dataset("project_cost_process")
+                        .rowCount(1).payload("""
+                                [{"costDate":"2026-12-01","workOrderCode":"OTHER","processName":"Pack","laborAmount":"9"}]
+                                """).build(),
+                ExternalSourceSnapshot.builder().factoryId("F").system("blacklake").dataset("project_cost_process")
+                        .rowCount(1).payload("""
+                                [{"costDate":"2026-12-01","workOrderCode":"WO","processName":"Pack","laborAmount":"12.45"}]
+                                """).build()));
+
+        var result = service.review("F", filter, false);
+
+        assertThat(result.rows().getFirst().externalStatus().name()).isEqualTo("LINKED");
+        assertThat(result.rows().getFirst().externalAmount()).isEqualByComparingTo("12.45");
     }
 
     @Test void noCrossFactoryOrUnauthorizedReadAndNoDuplicateAllocation() {

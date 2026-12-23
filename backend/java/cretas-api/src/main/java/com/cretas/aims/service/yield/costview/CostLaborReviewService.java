@@ -121,29 +121,45 @@ public class CostLaborReviewService {
         var system = ExternalSystem.BLACKLAKE;
         if (source.isEmpty() || !integrations.hasActiveIntegration(factoryId, system)) return Optional.empty();
         String dataset = ExternalDataset.PROJECT_COST_PROCESS.code();
-        var snapshot = snapshots.findFirstByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
-                        factoryId, system.code(), dataset)
-                .filter(s -> factoryId.equals(s.getFactoryId()) && system.code().equals(s.getSystem())
-                        && dataset.equals(s.getDataset()));
-        if (snapshot.isEmpty()) return Optional.empty();
-
-        List<Map<String, String>> details;
-        try {
-            details = LABOR_ROWS.readValue(snapshot.get().getPayload());
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Invalid Blacklake process cost snapshot", e);
-        }
-        if (details.isEmpty()) return Optional.empty();
         Map<LaborKey, BigDecimal> amounts = new HashMap<>();
         var ambiguous = new HashSet<LaborKey>();
-        for (var detail : details) {
-            String order = clean(detail.get("workOrderCode"));
-            String process = clean(detail.get("processName"));
-            if (order.isEmpty() || process.isEmpty() || detail.get("costDate") == null) continue;
-            var key = new LaborKey(order, process, LocalDate.parse(detail.get("costDate")));
-            String value = detail.get("laborAmount");
-            if (value == null || amounts.putIfAbsent(key, new BigDecimal(value)) != null) ambiguous.add(key);
+        var snapshotRows = snapshots.findByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
+                factoryId, system.code(), dataset).stream()
+                .filter(s -> factoryId.equals(s.getFactoryId()) && system.code().equals(s.getSystem())
+                        && dataset.equals(s.getDataset()))
+                .toList();
+        if (snapshotRows.isEmpty()) return Optional.empty();
+        boolean hasDetails = false;
+        for (var snapshot : snapshotRows) {
+            List<Map<String, String>> details;
+            try {
+                details = LABOR_ROWS.readValue(snapshot.getPayload());
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException("Invalid Blacklake process cost snapshot", e);
+            }
+            if (!details.isEmpty()) hasDetails = true;
+            Map<LaborKey, BigDecimal> current = new HashMap<>();
+            var currentAmbiguous = new HashSet<LaborKey>();
+            for (var detail : details) {
+                String order = clean(detail.get("workOrderCode"));
+                String process = clean(detail.get("processName"));
+                if (order.isEmpty() || process.isEmpty() || detail.get("costDate") == null) continue;
+                var key = new LaborKey(order, process, LocalDate.parse(detail.get("costDate")));
+                String value = detail.get("laborAmount");
+                if (currentAmbiguous.contains(key)) continue;
+                if (value == null || current.containsKey(key)) {
+                    current.remove(key);
+                    currentAmbiguous.add(key);
+                } else {
+                    current.put(key, new BigDecimal(value));
+                }
+            }
+            currentAmbiguous.stream().filter(key -> !amounts.containsKey(key)).forEach(ambiguous::add);
+            current.forEach((key, value) -> {
+                if (!amounts.containsKey(key) && !ambiguous.contains(key)) amounts.put(key, value);
+            });
         }
+        if (!hasDetails) return Optional.empty();
 
         // A narrower filter must never turn a shared cost into a unique allocation.
         amounts.keySet().removeAll(ambiguous);

@@ -667,6 +667,17 @@ def factory_candidates(dataset, request, can_price):
             for kind, optional in kinds:
                 if optional and not request.include_optional:
                     continue
+                # One sales day has a verified period total. The native comparison
+                # still needs a separate prior read and its history coverage check.
+                if (len(points) == 1 and key == 'sales.trend' and kind == 'line'
+                        and dataset.source.startswith('sales · ') and getattr(request, 'guided', False)):
+                    candidate = series_candidate(s, kind)
+                    candidate.update(title=metric_name, reason=metric_name, findings={
+                        'good': [], 'suggestions': [],
+                        'attention': [f'{metric_name}合计 {s.display(s.total)}{s.unit}'],
+                    })
+                    eligible.append(candidate)
+                    continue
                 # Optional variants must add a specific, readable view, not just another shape.
                 valid = len(points) >= 2
                 if kind in ('donut', 'pie', 'pareto'):

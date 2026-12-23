@@ -225,7 +225,7 @@ class TradeDocumentPostgresContractTest {
     }
 
     @Test
-    void smallBatchesCannotExhaustTheFeeBeforeTheLargestBatch() {
+    void roundedSharesCanExhaustTheFeeBeforeTheLargestBatch() {
         for (int i = 1; i <= 5; i++) {
             String id = "extra" + i;
             db.update("INSERT INTO material_batches VALUES (?,'A',?,1,25,null)", id, id);
@@ -236,7 +236,7 @@ class TradeDocumentPostgresContractTest {
         var detail = fees.detail("A", "five-cents", false);
         assertThat(detail.lines().getFirst().batchNumber()).isEqualTo("medium");
         assertThat(detail.lines()).extracting(BatchFeeService.Line::allocated)
-                .containsExactly("0.01", "0.01", "0.01", "0.01", "0.01", "0.00", "0.00");
+                .containsExactly("0.00", "0.01", "0.01", "0.01", "0.01", "0.01", "0.00");
         assertThat(detail.lines().stream().map(line -> new BigDecimal(line.allocated()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo(detail.amount());
     }
@@ -248,6 +248,25 @@ class TradeDocumentPostgresContractTest {
         // Exact shares in cents are 1.5, 1 and 0.5. The tied cent goes to heavy.
         assertThat(fees.detail("A", "tiny", false).lines()).extracting(BatchFeeService.Line::allocated)
                 .containsExactly("0.02", "0.01", "0.00");
+    }
+
+    @Test
+    void roundedSharesMayExhaustTheFeeBeforeTheLargestBatch() {
+        db.update("INSERT INTO material_batches VALUES ('four-kg','A','four-kg',1,25,null),"
+                + "('three-kg-a','A','three-kg-a',1,25,null),('three-kg-b','A','three-kg-b',1,25,null)");
+        db.update("INSERT INTO purchase_receive_items VALUES ('r','four-kg',4,'kg',null),"
+                + "('r','three-kg-a',3,'kg',null),('r','three-kg-b',3,'kg',null)");
+        tx.executeWithoutResult(s -> fees.register("A", new BatchFeeService.Registration("two-cents",
+                new BigDecimal("0.02"), List.of("three-kg-b", "four-kg", "three-kg-a"))));
+
+        var detail = fees.detail("A", "two-cents", false);
+
+        assertThat(detail.lines()).extracting(BatchFeeService.Line::batchNumber)
+                .containsExactly("four-kg", "three-kg-a", "three-kg-b");
+        assertThat(detail.lines()).extracting(BatchFeeService.Line::allocated)
+                .containsExactly("0.00", "0.01", "0.01");
+        assertThat(detail.lines().stream().map(line -> new BigDecimal(line.allocated()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo(detail.amount());
     }
 
     @Test

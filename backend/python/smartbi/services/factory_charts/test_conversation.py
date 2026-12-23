@@ -290,6 +290,53 @@ async def test_upload_analysis_context_follow_up_preserves_joined_uploads(monkey
                for call in source_calls)
 
 
+@pytest.mark.asyncio
+async def test_upload_analysis_context_subject_transitions_replace_previous_scope(monkeypatch):
+    subjects = [{'id': 'product-a', 'label': '苹果A'}, {'id': 'product-b', 'label': '苹果B'}]
+    candidate = _candidate('production.products:line', 'production.products')
+    mode = {'mode': 'ai', 'subjectKind': 'none', 'subjectText': '', 'periodKind': 'inherit',
+            'periodText': '', 'periods': [], 'requiredFilter': '',
+            'metrics': [{'text': '看产量', 'unit': '', 'familyId': 'production.products'}]}
+    app, source_calls, scope_calls, plan_calls = _mock_upload_analysis(
+        monkeypatch, mode, ([candidate['id']], {'mode': 'ai'}), subjects=subjects, candidates=[candidate])
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
+        first = await client.post('/factory-analysis', json={
+            'question': '看产量', 'source': 'upload', 'uploadId': 42,
+        })
+        assert first.json()['data']['analysisSubject'] is None
+        context_id = first.json()['data']['contextId']
+
+        mode.update(subjectKind='named', subjectText='苹果A',
+                    metrics=[{'text': '苹果A总产量', 'unit': '', 'familyId': 'production.products'}])
+        to_a = await client.post('/factory-analysis', json={
+            'question': '苹果A总产量', 'source': 'upload', 'uploadId': 42,
+            'contextId': context_id,
+        })
+        assert to_a.json()['data']['analysisSubject'] == 'product-a'
+        assert source_calls[-1].analysis_subject == 'product-a'
+
+        mode.update(subjectText='苹果B',
+                    metrics=[{'text': '苹果B总产量', 'unit': '', 'familyId': 'production.products'}])
+        to_b = await client.post('/factory-analysis', json={
+            'question': '苹果B总产量', 'source': 'upload', 'uploadId': 42,
+            'contextId': context_id,
+        })
+        assert to_b.json()['data']['analysisSubject'] == 'product-b'
+        assert source_calls[-1].analysis_subject == 'product-b'
+
+        mode.update(subjectKind='group', subjectText='',
+                    metrics=[{'text': '按产品分组总产量', 'unit': '', 'familyId': 'production.products'}])
+        grouped = await client.post('/factory-analysis', json={
+            'question': '按产品分组总产量', 'source': 'upload', 'uploadId': 42,
+            'contextId': context_id,
+        })
+    assert grouped.status_code == 200, grouped.text
+    assert grouped.json()['data']['analysisSubject'] is None
+    assert source_calls[-1].analysis_subject is None
+    assert len(scope_calls) == len(plan_calls) == 4
+
+
 def test_semantic_catalog_keeps_all_chart_kinds_without_values():
     candidates = [_candidate('production.output:line', 'production.output'),
                   _candidate('production.output:bar', 'production.output', 'bar')]

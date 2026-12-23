@@ -1278,6 +1278,10 @@ async def _factory_analysis_turn(request: FactoryAnalysisRequest, http_request: 
         scope, period_error = _natural_analysis_period(
             request, period_question, explicit_scope, context.source,
             _exact_day_ranges(http_request, context.source, recommendation_data))
+        # A follow-up's model decision owns the subject for this turn.  Never
+        # let the context's previous product leak into a new named, grouped,
+        # or all-products question.
+        scope['analysis_subject'] = subject
     else:
         subject, subject_error = conversation.resolve_subject(
             request.question, subjects, request.analysis_subject, defer_bare=configured_blacklake)

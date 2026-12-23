@@ -1,6 +1,8 @@
 package com.cretas.aims.ai.tool.impl.report;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.TimeRangeFilter;
+import com.cretas.aims.i18n.RequestLocaleContext;
 import com.cretas.aims.service.impl.WorkReportingServiceImpl;
 import com.cretas.aims.repository.ProductionReportRepository;
 import lombok.extern.slf4j.Slf4j;
@@ -48,6 +50,12 @@ public class EfficiencyComparisonTool extends AbstractBusinessTool {
     public Map<String, Object> getParametersSchema() {
         Map<String, Object> schema = new HashMap<>();
         schema.put("type", "object");
+        // Native periods do not imply that an arbitrary requested date range was applied.
+        schema.put(TimeRangeFilter.NOTICE, switch (RequestLocaleContext.currentLanguage()) {
+            case "en-US" -> "Efficiency comparisons cover the current and previous periods. Worker rankings cover the current period only";
+            case "it-IT" -> "Il confronto di efficienza riguarda il periodo corrente e quello precedente. La classifica degli operatori riguarda solo il periodo corrente";
+            default -> "效率对比按本期和上期统计，工人排名仅统计本期";
+        });
 
         Map<String, Object> properties = new HashMap<>();
 

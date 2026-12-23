@@ -176,7 +176,8 @@ async def test_async_multipart_uses_verified_factory(monkeypatch, tmp_path, fiel
         assert db.added is None and not jobs and not list(tmp_path.iterdir())
 
 
-def test_status_query_or_headers_cannot_impersonate_tenant_before_db(monkeypatch):
+@pytest.mark.parametrize("identity", [None, "", " ", "\t\n", "\u3000"])
+def test_status_query_or_headers_cannot_impersonate_tenant_before_db(monkeypatch, identity):
     monkeypatch.setattr(
         excel_async,
         "SessionLocal",
@@ -192,7 +193,7 @@ def test_status_query_or_headers_cannot_impersonate_tenant_before_db(monkeypatch
     with pytest.raises(HTTPException) as exc:
         asyncio.run(excel_async.auto_parse_status(
             upload_id=91,
-            request=_request(None, query=b"factory_id=REST-1", headers=forged_headers),
+            request=_request(identity, query=b"factory_id=REST-1", headers=forged_headers),
         ))
 
     assert exc.value.status_code == 401

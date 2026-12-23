@@ -63,8 +63,27 @@ public class ProductionBatchCostController {
     @Operation(summary = "按批次号查出成率 (存货生产无订单号)")
     public ApiResponse<BatchYieldDTO> getBatchYield(
             @PathVariable @Parameter(description = "工厂ID") String factoryId,
-            @PathVariable @Parameter(description = "批次号, 如 PB-20260622-XXXXX") String batchNumber) {
-        return ApiResponse.success(yieldReportService.getBatchYieldByNumber(factoryId, batchNumber));
+            @PathVariable @Parameter(description = "批次号, 如 PB-20260622-XXXXX") String batchNumber,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        BatchYieldDTO result = yieldReportService.getBatchYieldByNumber(factoryId, batchNumber);
+        if (result != null && maskPurchaseAmounts(authorization)) {
+            result.setTotalMaterialCost(null);
+            result.setTotalCost(null);
+            if (result.getSteps() != null) {
+                result.getSteps().forEach(step -> {
+                    step.setMaterialCost(null);
+                    step.setStepCost(null);
+                    step.setPackagingDetail(null);
+                    step.setAuxPotTotalCost(null);
+                });
+            }
+        }
+        return ApiResponse.success(result);
+    }
+
+    private boolean maskPurchaseAmounts(String authorization) {
+        return priceMaskResolver.shouldMaskOperationalCost(authorization)
+                || priceMaskResolver.shouldMaskPrice(authorization, PriceSensitive.PURCHASE_PRICE);
     }
 
     /**
@@ -135,8 +154,26 @@ public class ProductionBatchCostController {
     @Operation(summary = "按批次号辅料标准单价双锚点投料-产出对账 (抓多投/误差)")
     public ApiResponse<CostReconcileResult> getBatchAuxCostReconcile(
             @PathVariable @Parameter(description = "工厂ID") String factoryId,
-            @PathVariable @Parameter(description = "批次号, 如 PB-20260622-XXXXX") String batchNumber) {
-        return ApiResponse.success(yieldReportService.getBatchReconcile(factoryId, batchNumber));
+            @PathVariable @Parameter(description = "批次号, 如 PB-20260622-XXXXX") String batchNumber,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        CostReconcileResult result = yieldReportService.getBatchReconcile(factoryId, batchNumber);
+        if (result != null && maskPurchaseAmounts(authorization)) {
+            result.setStandardAuxCostTotal(null);
+            result.setActualAuxCostTotal(null);
+            result.setAuxOverCostTotal(null);
+            result.setStandardAuxCostPerUnit(null);
+            result.setActualAuxCostPerUnit(null);
+            result.setAuxOverCostPerUnit(null);
+            if (result.getSteps() != null) {
+                result.getSteps().forEach(step -> {
+                    step.setAuxUnitPrice(null);
+                    step.setStandardAuxCost(null);
+                    step.setActualAuxCost(null);
+                    step.setAuxOverCost(null);
+                });
+            }
+        }
+        return ApiResponse.success(result);
     }
 
     /**

@@ -32,8 +32,14 @@ it.each([
   const row = { quantity: 2, unit: 'kg', unitPrice };
   const batch = '/FACT/production/batches/PB';
   get.mockImplementation(async (url: string) => {
-    if (url === batch + '/yield-summary') return { success: true, data: { batchNumber: 'PB', steps: [] } };
+    if (url === batch + '/yield-summary') return { success: true, data: {
+      batchId: 7, batchNumber: 'PB', steps: [], totalMaterialCost: amount, totalCost: amount,
+    } };
+    if (url === batch + '/aux-cost-reconcile') return { success: true, data: {
+      actualAuxCostTotal: amount, steps: [{ processName: '包装', auxUnitPrice: unitPrice, actualAuxCost: amount }],
+    } };
     if (url === batch + '/cost-breakdown') return { success: true, data: {
+      priceMasked: revoked,
       rawMaterialDetails: fallback ? [] : [{ ...row, batchNumber: 'RAW', materialName: '原料甲', amount, collectionStatus: 'COLLECTED' }],
       sources: [{ ...row, batchName: 'RAW', cost: amount }],
     } };
@@ -43,6 +49,11 @@ it.each([
   try {
     await flushPromises();
     expect(get).toHaveBeenCalledWith(batch + '/cost-breakdown');
+    expect(get).toHaveBeenCalledWith(batch + '/aux-cost-reconcile');
+    if (revoked) {
+      expect(get).not.toHaveBeenCalledWith(expect.stringContaining('cost-analysis/enhanced'));
+      expect(wrapper.text()).not.toMatch(/12\.34|24\.68/);
+    }
     const audit = wrapper.get('.audit-ledger');
     await audit.get('button').trigger('click');
     expect(writeText).toHaveBeenCalledOnce();

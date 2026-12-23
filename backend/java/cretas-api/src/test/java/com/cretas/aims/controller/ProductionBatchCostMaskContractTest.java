@@ -1,6 +1,9 @@
 package com.cretas.aims.controller;
 
 import com.cretas.aims.dto.yield.OrderCostBreakdownDTO;
+import com.cretas.aims.dto.yield.BatchYieldDTO;
+import com.cretas.aims.dto.yield.CostReconcileResult;
+import com.cretas.aims.dto.yield.StepYieldDTO;
 import com.cretas.aims.repository.ProductionBatchRepository;
 import com.cretas.aims.security.PriceMaskResolver;
 import com.cretas.aims.security.PriceSensitive;
@@ -20,6 +23,36 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class ProductionBatchCostMaskContractTest {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void relatedBatchEndpointsRespectRevocation(boolean revoked) throws Exception {
+        var resolver = mock(PriceMaskResolver.class);
+        var yield = mock(YieldReportService.class);
+        var mvc = MockMvcBuilders.standaloneSetup(new ProductionBatchCostController(yield,
+                mock(OrderCostBreakdownService.class), resolver, mock(ProductionBatchRepository.class))).build();
+        String auth = "Bearer synthetic";
+        when(resolver.shouldMaskPrice(auth, PriceSensitive.PURCHASE_PRICE)).thenReturn(revoked);
+        var money = new BigDecimal("23.45");
+        when(yield.getBatchYieldByNumber("FACT", "PB")).thenReturn(BatchYieldDTO.builder()
+                .totalMaterialCost(money).totalCost(money).totalLaborCost(BigDecimal.ONE)
+                .steps(List.of(StepYieldDTO.builder().materialCost(money).stepCost(money)
+                        .packagingDetail(List.of(java.util.Map.of("cost", money))).auxPotTotalCost(money).build())).build());
+        when(yield.getBatchReconcile("FACT", "PB")).thenReturn(CostReconcileResult.builder()
+                .standardAuxCostTotal(money).actualAuxCostTotal(money).auxOverCostTotal(money)
+                .standardAuxCostPerUnit(money).actualAuxCostPerUnit(money).auxOverCostPerUnit(money)
+                .portionCount(BigDecimal.ONE).steps(List.of(CostReconcileResult.StepReconcile.builder()
+                        .auxUnitPrice(money).standardAuxCost(money).actualAuxCost(money).auxOverCost(money).build())).build());
+        for (String route : List.of("yield-summary", "aux-cost-reconcile")) {
+            var response = mvc.perform(get("/api/mobile/FACT/production/batches/PB/" + route)
+                    .header("Authorization", auth)).andExpect(status().isOk()).andReturn().getResponse();
+            var data = new ObjectMapper().readTree(response.getContentAsByteArray()).path("data");
+            assertThat(data.path(route.equals("yield-summary") ? "totalLaborCost" : "portionCount").asInt()).isOne();
+            assertThat(data.path("steps").size()).isOne();
+            if (revoked) assertThat(data.toString()).doesNotContain("23.45");
+            else assertThat(data.toString()).contains("23.45");
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void financeBatchGetHonorsPurchasePriceRevocation(boolean revoked) throws Exception {

@@ -196,6 +196,17 @@ class ItalianProductionPeriodContractTest {
         assertFalse(TimeRangeFilter.mentionsTime(input), input);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Produzione in ottobre rispetto alle ultime due ore",
+            "Rispetto alle ULTIME DUE ORE, produzione in ottobre?"
+    })
+    void countedRelativeHourWindowPreventsSingleOctoberFallback(String input) {
+        assertNull(TimeRangeFilter.explicitCalendarRange(input, NOW.toLocalDate()), input);
+        assertFalse(preprocessor.preprocessRulesOnly(input, NOW).hasTimeRange(), input);
+        assertFalse(TimeRangeFilter.mentionsTime(input), input);
+    }
+
     @Test
     void relativeMonthComparisonPreventsSingleOctoberFallback() {
         for (String input : new String[]{"Produzione in ottobre rispetto al mese scorso",

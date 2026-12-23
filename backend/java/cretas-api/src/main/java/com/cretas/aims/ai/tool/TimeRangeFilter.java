@@ -125,6 +125,10 @@ public final class TimeRangeFilter {
                     + "|giorn[oi]\\s+(?:fa|prima|dopo|precedent[ei]|successiv[oi])"
                     + "|(?:precedente|successivo)\\s+giorno"
                     + "|(?:ultimi|scorsi|passati|prossimi|precedenti|successivi)" + OPTIONAL_ITALIAN_COUNT + "giorni)\\b");
+    private static final Pattern ITALIAN_RELATIVE_HOUR = Pattern.compile(
+            "(?iu)\\b(?:or[ae]\\s+(?:fa|prima|dopo|precedent[ei]|successiv[oi])"
+                    + "|(?:ultim[ei]|scors[ei]|passat[ei]|prossim[ei]|precedent[ei]|successiv[ei])"
+                    + OPTIONAL_ITALIAN_COUNT + "or[ae])\\b");
     private static final Pattern ITALIAN_YEAR = Pattern.compile("(?iu)\\bann[oi]\\b");
     private static final Pattern ITALIAN_ORDINAL_QUARTER = Pattern.compile(
             "(?iu)\\b(?:primo|secondo|terzo|quarto)\\s+trimestre\\b");
@@ -149,6 +153,7 @@ public final class TimeRangeFilter {
         if (!match.find() || match.group(1) == null || TIME_WORDS.matcher(text).find()
                 || ITALIAN_YEAR.matcher(text).find()
                 || ITALIAN_RELATIVE_DAY.matcher(text).find()
+                || ITALIAN_RELATIVE_HOUR.matcher(text).find()
                 || ITALIAN_RELATIVE_WEEKDAY.matcher(text).find()
                 || ITALIAN_RELATIVE_WEEK.matcher(text).find()
                 || ITALIAN_RELATIVE_MONTH_QUARTER_OR_SEMESTER.matcher(text).find()

@@ -58,6 +58,7 @@ vi.mock('element-plus', () => ({
 }));
 
 import PurchaseOrderList from '../list.vue';
+import { i18n, loadLocaleModule } from '@/i18n';
 
 interface FormItem {
   supplierMaterialId?: string;
@@ -73,6 +74,7 @@ vi.mock('@/components/compat/messages', async () => {
   return { useCompatMessages: () => ({ ElMessage, ElMessageBox }) };
 });
 interface Vm {
+  openEditDialog: (id: string) => Promise<void>;
   openCreateDialog: () => void;
   onSupplierChange: () => Promise<void>;
   handleCreate: () => Promise<void>;
@@ -111,8 +113,13 @@ const BOX_RELATION = {
   purchaseUnit: '个', baseUnit: '个', defaultPurchasePrice: 0.65, active: true,
 };
 
-function routeGet(materialTaxRate: string | null = null) {
+function routeGet(materialTaxRate: string | null = null, savedItem?: FormItem) {
   harness.get.mockImplementation(async (url: string) => {
+    if (savedItem && url === '/F006/purchase/orders/po-new') {
+      return { success: true, data: {
+        id: 'po-new', status: 'DRAFT', version: 1, supplierId: SUPPLIER.id, items: [savedItem],
+      } };
+    }
     if (url.endsWith('/raw-material-types/active')) {
       return { success: true, data: [{ id: 'mat-box', name: '演示·250g食品盒', unit: '个', taxRate: materialTaxRate }] };
     }
@@ -138,7 +145,11 @@ function mountList() {
         ElFormItem: PassThrough('ElFormItem'),
         ElCard: PassThrough('ElCard'),
         CompatForm: PassThrough('CompatForm'),
-        CompatTooltip: PassThrough('CompatTooltip'),
+        CompatTooltip: defineComponent({
+          setup: (_, { slots }) => () => h('div', [
+            slots.default?.(), h('span', { 'data-tooltip': '' }, slots.content?.()),
+          ]),
+        }),
         CompatFormItem: PassThrough('CompatFormItem'),
         UCard: PassThrough('UCard'),
         CanvasAwareWrapper: PassThrough('CanvasAwareWrapper'),
@@ -172,7 +183,7 @@ async function openWithBoxLine(wrapper: Wrapper): Promise<Vm> {
   return vm;
 }
 
-async function typeTaxIncludedPrice(wrapper: Wrapper, value: number) {
+async function typeTaxIncludedPrice(wrapper: Wrapper, value: number | null) {
   byPlaceholder(wrapper, 'CompatInputNumber', '未配置含税采购价').vm.$emit('update:modelValue', value);
   await flushPromises();
 }
@@ -196,6 +207,10 @@ function purchaseCreates() {
   return harness.post.mock.calls.filter(([path]) => path === '/F006/purchase/orders');
 }
 
+function priceHint(wrapper: Wrapper) {
+  return wrapper.get('.price-source-icon + [data-tooltip]').text();
+}
+
 describe('PROTO-DEMO-PO-TAX 采购单录入含税单价 → 提交载荷 (挂载真实 list.vue)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -206,6 +221,86 @@ describe('PROTO-DEMO-PO-TAX 采购单录入含税单价 → 提交载荷 (挂载
     harness.listSupplierMaterials.mockResolvedValue([BOX_RELATION]);
     harness.listSupplierPurchaseSpecs.mockResolvedValue([]);
     harness.post.mockResolvedValue({ success: true, data: { id: 'po-new' } });
+  });
+
+  it.each([
+    ['SUPPLIER_RELATION', 0.65, 0.71],
+    ['SUPPLIER_SPEC', 10, 10.9],
+    ['MANUAL', 20, 21.8],
+  ] as const)('补选税率、切换报价和清空手改价后按 %s 回显并提交', async (priceSource, unitPrice, gross) => {
+    harness.listSupplierPurchaseSpecs.mockResolvedValue(priceSource === 'SUPPLIER_RELATION' ? [] : [{
+      id: 'spec-box', name: '整箱', purchasePackageUnit: '箱', inventoryBaseUnit: '个',
+      factor: 20, quotedPrice: 10, active: true,
+    }]);
+    const wrapper = mountList();
+    const vm = await openWithBoxLine(wrapper);
+    const line = vm.form.items[0];
+    expect(line).toMatchObject({ unitPrice: 0.65, priceSource: 'SUPPLIER_RELATION' });
+    if (priceSource !== 'SUPPLIER_RELATION') {
+      const spec = byPlaceholder(wrapper, 'CompatSelect', '选择采购规格');
+      spec.vm.$emit('update:modelValue', 'spec-box');
+      spec.vm.$emit('change', 'spec-box');
+      await flushPromises();
+      expect(line).toMatchObject({ unitPrice: 10, priceSource: 'SUPPLIER_SPEC' });
+    }
+    await pickTaxRate(wrapper, 9);
+    if (priceSource === 'MANUAL') {
+      await typeTaxIncludedPrice(wrapper, 32.7);
+      expect(line).toMatchObject({ priceSource: 'MANUAL', unitPrice: 30 });
+      await typeTaxIncludedPrice(wrapper, null);
+      expect(line).toMatchObject({ priceSource: 'MISSING', unitPrice: null, taxIncludedUnitPrice: null });
+      await vm.handleCreate();
+      expect(purchaseCreates()).toHaveLength(0);
+      await typeTaxIncludedPrice(wrapper, gross);
+    }
+    expect(line).toMatchObject({ priceSource, unitPrice });
+    expect(byPlaceholder(wrapper, 'CompatInputNumber', '未配置含税采购价').props('modelValue')).toBe(gross);
+    await pickTaxRate(wrapper, '');
+    await pickTaxRate(wrapper, 9);
+    expect(line).toMatchObject({ priceSource, unitPrice, taxIncludedUnitPrice: gross });
+    await vm.handleCreate();
+    expect(purchaseCreates()).toHaveLength(1);
+    expect(purchaseCreates()[0][1]).toMatchObject({ items: [{ priceSource, unitPrice, taxRate: 9 }] });
+    // 服务器按配置重新判定来源，重开时以回读值为准。
+    const savedSource = priceSource === 'MANUAL' ? '手改' : '手填';
+    routeGet(null, { ...purchaseCreates()[0][1].items[0], priceSource: savedSource });
+    await vm.openEditDialog('po-new');
+    await flushPromises();
+    expect(vm.form.items[0]).toMatchObject({ priceSource: savedSource, unitPrice, taxRate: 9, taxIncludedUnitPrice: gross });
+    expect(priceHint(wrapper)).toContain(savedSource);
+    wrapper.unmount();
+  });
+
+  it.each([
+    ['手填', '手填', 'Manually entered', 'Inserito manualmente'],
+    ['价目表', '价目表', 'Price list', 'Listino prezzi'],
+    ['手改', '手改', 'Manually adjusted', 'Modificato manualmente'],
+    ['SUPPLIER_RELATION', '供应商—物料默认采购价'],
+    ['SUPPLIER_SPEC', '供应商采购规格报价'],
+    [null, '订单历史价格快照'],
+    ['UNKNOWN', '价格来源待确认'],
+  ] as const)('重开草稿按历史来源 %s 显示提示，保留历史价税', async (priceSource, zh, en, itLabel) => {
+    routeGet(null, { supplierMaterialId: 'rel-box', quantity: 2, unitPrice: 48.5,
+      taxRate: 13, taxIncludedUnitPrice: 54.81, priceSource });
+    const wrapper = mountList();
+    const vm = wrapper.vm as unknown as Vm;
+    const locale = i18n.global.locale;
+    const original = locale.value;
+    try {
+      await vm.openEditDialog('po-new');
+      await loadLocaleModule('procurement');
+      for (const [code, label] of [['zh-CN', zh], ['en-US', en], ['it-IT', itLabel]] as const) {
+        if (!label) continue;
+        locale.value = code;
+        await flushPromises();
+        expect(priceHint(wrapper)).toContain(label);
+        expect(priceHint(wrapper)).toContain('48.5');
+      }
+      expect(vm.form.items[0]).toMatchObject({ priceSource: priceSource ?? 'ORDER_SNAPSHOT', unitPrice: 48.5, taxRate: 13 });
+    } finally {
+      locale.value = original;
+      wrapper.unmount();
+    }
   });
 
   it('保留负数和不足最小值的输入，在明细行显示错误且不请求；修正后原样提交', async () => {

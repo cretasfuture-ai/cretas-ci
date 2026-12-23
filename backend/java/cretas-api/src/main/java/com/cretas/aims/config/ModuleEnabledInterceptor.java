@@ -1,5 +1,6 @@
 package com.cretas.aims.config;
 
+import com.cretas.aims.security.ActorIdentityGuard;
 import com.cretas.aims.annotation.RequireModule;
 import com.cretas.aims.entity.User;
 import com.cretas.aims.security.FactoryModuleAccess;
@@ -20,7 +21,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Optional;
 
 @Slf4j
 @Component
@@ -95,19 +95,8 @@ public class ModuleEnabledInterceptor implements HandlerInterceptor {
 
     private User getCurrentUser(HttpServletRequest request) {
         var actor = com.cretas.aims.security.AuthenticatedActor.current(request).orElse(null);
-        if (actor != null && actor.isPlatformAdmin()) return null;
-        Object userIdObj = actor == null ? request.getAttribute("userId") : actor.id();
-        if (userIdObj == null) {
-            return null;
-        }
-        Long userId;
-        try {
-            userId = Long.parseLong(String.valueOf(userIdObj));
-        } catch (NumberFormatException e) {
-            return null;
-        }
-        Optional<User> user = userRepository.findById(userId);
-        return user.orElse(null);
+        return actor == null ? null : ActorIdentityGuard
+                .resolveFactoryUser(userRepository, actor.id(), actor).orElse(null);
     }
 
     private void sendModuleDisabled(HttpServletResponse response, String moduleCode) throws Exception {

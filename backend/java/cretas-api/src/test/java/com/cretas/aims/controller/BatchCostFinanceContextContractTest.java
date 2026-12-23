@@ -64,6 +64,7 @@ class BatchCostFinanceContextContractTest {
     }
     @Autowired WebApplicationContext context;
     @MockBean FormalFinishedOutputScope scope;
+    @MockBean com.cretas.aims.service.production.PendingProductionCost pendingProductionCost;
     @MockBean com.cretas.aims.service.quality.QualityDefectItemService defectItems;
     @MockBean com.cretas.aims.service.OssEvidencePreview evidencePreview;
     @Autowired MobileService mobile;
@@ -122,6 +123,11 @@ class BatchCostFinanceContextContractTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.priceMasked").value(true))
                 .andExpect(jsonPath("$.data.totalCost").doesNotExist());
         when(permissions.hasPermission(user, "finance:read_write")).thenReturn(true);
+        when(permissions.hasPermission(user, "procurement:purchase_price:view")).thenReturn(false);
+        mvc.perform(get("/api/mobile/F006/production/batches/B1/cost-breakdown").header("Authorization", "Bearer token").requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE, actor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.priceMasked").value(true))
+                .andExpect(jsonPath("$.data.totalCost").doesNotExist());
+        when(permissions.hasPermission(user, "procurement:purchase_price:view")).thenReturn(true);
         mvc.perform(get("/api/mobile/F006/production/batches/B1/cost-breakdown").header("Authorization", "Bearer token").requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE, actor))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.priceMasked").value(false))
                 .andExpect(jsonPath("$.data.totalCost").value(10));

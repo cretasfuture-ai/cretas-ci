@@ -9,6 +9,7 @@ import com.cretas.aims.dto.yield.FinishedBatchSummaryDTO;
 import com.cretas.aims.dto.yield.OrderCostBreakdownDTO;
 import com.cretas.aims.repository.ProductionBatchRepository;
 import com.cretas.aims.security.PriceMaskResolver;
+import com.cretas.aims.security.PriceSensitive;
 import com.cretas.aims.service.yield.OrderCostBreakdownService;
 import com.cretas.aims.service.yield.YieldReportService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -62,15 +63,34 @@ public class ProductionBatchCostController {
     @Operation(summary = "按批次号查出成率 (存货生产无订单号)")
     public ApiResponse<BatchYieldDTO> getBatchYield(
             @PathVariable @Parameter(description = "工厂ID") String factoryId,
-            @PathVariable @Parameter(description = "批次号, 如 PB-20260622-XXXXX") String batchNumber) {
-        return ApiResponse.success(yieldReportService.getBatchYieldByNumber(factoryId, batchNumber));
+            @PathVariable @Parameter(description = "批次号, 如 PB-20260622-XXXXX") String batchNumber,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        BatchYieldDTO result = yieldReportService.getBatchYieldByNumber(factoryId, batchNumber);
+        if (result != null && maskPurchaseAmounts(authorization)) {
+            result.setTotalMaterialCost(null);
+            result.setTotalCost(null);
+            if (result.getSteps() != null) {
+                result.getSteps().forEach(step -> {
+                    step.setMaterialCost(null);
+                    step.setStepCost(null);
+                    step.setPackagingDetail(null);
+                    step.setAuxPotTotalCost(null);
+                });
+            }
+        }
+        return ApiResponse.success(result);
+    }
+
+    private boolean maskPurchaseAmounts(String authorization) {
+        return priceMaskResolver.shouldMaskOperationalCost(authorization)
+                || priceMaskResolver.shouldMaskPrice(authorization, PriceSensitive.PURCHASE_PRICE);
     }
 
     /**
      * 按批次号查单盒成本拆分.
      *
      * <p>多租户安全: factory guard (path {factoryId}) + service findByFactoryIdAndBatchNumber。
-     * 成本按 finance:read_write 权限脱敏 (与 by-order endpoint 一致)。
+     * 成本按 finance:read_write 脱敏，原料汇总及明细金额另需采购价权限。
      */
     @RequirePermission({"production:read"})
     @GetMapping("/{batchNumber}/cost-breakdown")
@@ -80,7 +100,44 @@ public class ProductionBatchCostController {
             @PathVariable @Parameter(description = "批次号, 如 PB-20260622-XXXXX") String batchNumber,
             @RequestHeader(value = "Authorization", required = false) String authorization) {
         boolean maskPrice = priceMaskResolver.shouldMaskOperationalCost(authorization);
-        return ApiResponse.success(orderCostBreakdownService.computeByBatch(factoryId, batchNumber, maskPrice));
+        OrderCostBreakdownDTO result = orderCostBreakdownService.computeByBatch(factoryId, batchNumber, maskPrice);
+        if (!maskPrice && priceMaskResolver.shouldMaskPrice(authorization, PriceSensitive.PURCHASE_PRICE)) {
+            // 单一外购原料的汇总金额除以投料量即可还原采购单价。
+            maskPurchaseDerivedAmounts(result);
+        }
+        return ApiResponse.success(result);
+    }
+
+    /**
+     * Finance users may retain the non-material cost buckets, but no aggregate that
+     * includes the hidden purchase-price bucket may remain available for subtraction.
+     */
+    private static void maskPurchaseDerivedAmounts(OrderCostBreakdownDTO result) {
+        result.setPriceMasked(true);
+        result.setSemiTransferredCost(null);
+        result.setRawMaterialCost(null);
+        result.setSemiFeedCost(null);
+        result.setTotalCost(null);
+        result.setPerBoxCost(null);
+        result.setKnownCostSubtotal(null);
+        result.setKnownPerBoxCost(null);
+        result.setNetTotalCost(null);
+        result.setNetPerBoxCost(null);
+        result.setSellablePerBoxCost(null);
+        if (result.getRawMaterialDetails() != null) {
+            result.getRawMaterialDetails().forEach(detail -> {
+                detail.setUnitPrice(null);
+                detail.setAmount(null);
+            });
+        }
+        // M67 also displays and copies upstream sources when consumption rows are absent.
+        if (result.getSources() != null) {
+            result.getSources().forEach(source -> {
+                source.setUnitPrice(null);
+                source.setCost(null);
+                source.setCostSharePct(null);
+            });
+        }
     }
 
     /**
@@ -97,8 +154,26 @@ public class ProductionBatchCostController {
     @Operation(summary = "按批次号辅料标准单价双锚点投料-产出对账 (抓多投/误差)")
     public ApiResponse<CostReconcileResult> getBatchAuxCostReconcile(
             @PathVariable @Parameter(description = "工厂ID") String factoryId,
-            @PathVariable @Parameter(description = "批次号, 如 PB-20260622-XXXXX") String batchNumber) {
-        return ApiResponse.success(yieldReportService.getBatchReconcile(factoryId, batchNumber));
+            @PathVariable @Parameter(description = "批次号, 如 PB-20260622-XXXXX") String batchNumber,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        CostReconcileResult result = yieldReportService.getBatchReconcile(factoryId, batchNumber);
+        if (result != null && maskPurchaseAmounts(authorization)) {
+            result.setStandardAuxCostTotal(null);
+            result.setActualAuxCostTotal(null);
+            result.setAuxOverCostTotal(null);
+            result.setStandardAuxCostPerUnit(null);
+            result.setActualAuxCostPerUnit(null);
+            result.setAuxOverCostPerUnit(null);
+            if (result.getSteps() != null) {
+                result.getSteps().forEach(step -> {
+                    step.setAuxUnitPrice(null);
+                    step.setStandardAuxCost(null);
+                    step.setActualAuxCost(null);
+                    step.setAuxOverCost(null);
+                });
+            }
+        }
+        return ApiResponse.success(result);
     }
 
     /**

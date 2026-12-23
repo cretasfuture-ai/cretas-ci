@@ -9,6 +9,7 @@ Columns are drawn from the controlled vocab (domain_standard_fields synonyms),
 so the Phase 0 mapper tags them canonical and the Phase 2 extractor/writer
 populate smart_bi_timeseries per (period, canonical_field, dims).
 
+Inject the raw factory access token through SMARTBI_DEMO_TOKEN.
 Usage (on server, against test 8084 by default):
     venv38/bin/python -m smartbi.scripts.gen_fusion_demo_data \
         --base http://localhost:8084 --factory DEMO_FUSION_F --months 6
@@ -16,12 +17,11 @@ Each domain × month = one upload (monthly report). Fusion then stitches them.
 """
 from __future__ import annotations
 import argparse
-import json
 import os
-import subprocess
 import tempfile
 import time
 
+import httpx
 import pandas as pd
 
 # Period column uses a `period`-canonical synonym (月份) so it becomes the axis.
@@ -90,31 +90,38 @@ def build_excel(domain: str, month: str, month_idx: int, path: str) -> int:
     return len(rows)
 
 
-def upload(base: str, factory: str, path: str) -> int | None:
-    out = subprocess.run(
-        ["curl", "-s", "-m", "60", "-F", f"file=@{path}",
-         "-F", f"factory_id={factory}", f"{base}/api/smartbi/excel/auto-parse-async"],
-        capture_output=True, text=True,
-    ).stdout
+def _result(response: httpx.Response) -> dict:
+    if not 200 <= response.status_code < 300:
+        raise SystemExit(f"SmartBI HTTP {response.status_code}")
     try:
-        return json.loads(out)["uploadId"]
-    except Exception:
-        print("  upload failed:", out[:200])
-        return None
+        data = response.json()
+    except ValueError:
+        raise SystemExit("Invalid SmartBI response") from None
+    if not isinstance(data, dict) or data.get("success") is False:
+        raise SystemExit("SmartBI request failed")
+    return data
 
 
-def poll(base: str, factory: str, upload_id: int, timeout: int = 40) -> str:
+def upload(client: httpx.Client, factory: str, path: str) -> int:
+    with open(path, "rb") as workbook:
+        response = client.post(
+            "auto-parse-async", files={"file": workbook}, data={"factory_id": factory},
+            timeout=60, follow_redirects=False,
+        )
+    uid = _result(response).get("uploadId")
+    if type(uid) is not int or uid <= 0:
+        raise SystemExit("Invalid SmartBI upload ID")
+    return uid
+
+
+def poll(client: httpx.Client, factory: str, upload_id: int, timeout: int = 40) -> str:
     deadline = time.time() + timeout
     while time.time() < deadline:
-        out = subprocess.run(
-            ["curl", "-s", "-m", "10",
-             f"{base}/api/smartbi/excel/auto-parse-status/{upload_id}?factory_id={factory}"],
-            capture_output=True, text=True,
-        ).stdout
-        try:
-            st = json.loads(out).get("status")
-        except Exception:
-            st = None
+        response = client.get(
+            f"auto-parse-status/{upload_id}", params={"factory_id": factory},
+            timeout=10, follow_redirects=False,
+        )
+        st = _result(response).get("status")
         if st in ("COMPLETED", "FAILED"):
             return st
         time.sleep(2)
@@ -129,6 +136,23 @@ def main() -> None:
     ap.add_argument("--domains", default=",".join(DOMAINS))
     args = ap.parse_args()
 
+    token = os.environ.get("SMARTBI_DEMO_TOKEN", "")
+    if not token or not token.isascii() or not token.isprintable() or " " in token:
+        ap.error("Set SMARTBI_DEMO_TOKEN to a raw factory access token")
+    base = httpx.URL(args.base)
+    if base.userinfo or not base.host or base.query or base.fragment or not (
+        base.scheme == "https" or
+        (base.scheme == "http" and base.host in {"localhost", "127.0.0.1", "::1"})
+    ):
+        ap.error("Use a trusted HTTPS base URL or local loopback HTTP")
+    with httpx.Client(
+        base_url=args.base.rstrip("/") + "/api/smartbi/excel/",
+        headers={"Authorization": f"Bearer {token}"}, trust_env=False,
+    ) as client:
+        run_demo(client, args)
+
+
+def run_demo(client: httpx.Client, args: argparse.Namespace) -> None:
     months = _month_labels(args.months)
     domains = [d.strip() for d in args.domains.split(",") if d.strip() in DOMAINS]
     total_uploads = total_ok = 0
@@ -137,11 +161,9 @@ def main() -> None:
         for i, month in enumerate(months):
             path = os.path.join(tmpdir, f"{domain}_{month}.xlsx")
             nrows = build_excel(domain, month, i, path)
-            uid = upload(args.base, args.factory, path)
+            uid = upload(client, args.factory, path)
             total_uploads += 1
-            if uid is None:
-                continue
-            st = poll(args.base, args.factory, uid)
+            st = poll(client, args.factory, uid)
             ok = st == "COMPLETED"
             total_ok += ok
             print(f"  {domain} {month}: rows={nrows} upload={uid} {st}")

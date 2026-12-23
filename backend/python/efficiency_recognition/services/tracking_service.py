@@ -25,8 +25,14 @@ from typing import Dict, List, Optional, Any
 import logging
 
 from common.llm_router import AliyunDisabledError
+from smartbi import tenant_ctx
 
 logger = logging.getLogger(__name__)
+
+
+def _format_timestamp(value: Any) -> Any:
+    """Keep route timestamps JSON-friendly in either repository mode."""
+    return value.isoformat() if isinstance(value, datetime) else value
 
 # 尝试导入数据库仓库
 try:
@@ -98,7 +104,7 @@ class WorkerIdentification:
 class WorkerTrackingService:
     """基于全身多维度特征的跨摄像头追踪服务"""
 
-    def __init__(self, vl_client=None, factory_id: str = "F001"):
+    def __init__(self, vl_client=None, factory_id: Optional[str] = None):
         """
         初始化追踪服务
 
@@ -107,7 +113,25 @@ class WorkerTrackingService:
             factory_id: 工厂ID（用于数据库存储）
         """
         self._vl_client = vl_client
-        self.factory_id = factory_id
+        current_factory = tenant_ctx.get_factory_id()
+        if factory_id is not None and not tenant_ctx.is_real_factory(factory_id):
+            raise tenant_ctx.TenantContextMissingError(
+                f"Tracking service requires a real factory (factory_id={factory_id!r})"
+            )
+        if (
+            factory_id is not None
+            and tenant_ctx.is_real_factory(current_factory)
+            and factory_id != current_factory
+        ):
+            raise tenant_ctx.TenantContextMissingError(
+                f"Tracking service factory {factory_id!r} does not match tenant {current_factory!r}"
+            )
+        # A service created by a background/test caller without a context may
+        # still extract VL features, but any persistence operation binds it to
+        # the first real request tenant and rejects later tenant reuse.
+        self.factory_id = factory_id if factory_id is not None else (
+            current_factory if tenant_ctx.is_real_factory(current_factory) else None
+        )
 
         # 获取数据库仓库（支持自动降级到内存存储）
         self._repository = None
@@ -126,6 +150,21 @@ class WorkerTrackingService:
         # 匹配参数
         self.match_threshold = 0.6           # 匹配阈值
         self.time_window_seconds = 300       # 时间窗口（5分钟）
+
+    def _require_factory(self) -> str:
+        """Return the current tenant and reject missing or stale service scope."""
+        factory_id = tenant_ctx.get_factory_id()
+        if not tenant_ctx.is_real_factory(factory_id):
+            raise tenant_ctx.TenantContextMissingError(
+                f"Tracking service requires a tenant context (context={factory_id!r})"
+            )
+        if self.factory_id is None:
+            self.factory_id = factory_id
+        elif self.factory_id != factory_id:
+            raise tenant_ctx.TenantContextMissingError(
+                f"Tracking service factory {self.factory_id!r} does not match tenant {factory_id!r}"
+            )
+        return factory_id
 
     @property
     def repository(self):
@@ -283,6 +322,7 @@ class WorkerTrackingService:
         Returns:
             工人识别结果列表
         """
+        self._require_factory()
         timestamp = timestamp or datetime.now()
 
         # 提取当前帧所有工人的特征
@@ -347,6 +387,7 @@ class WorkerTrackingService:
         timestamp: datetime
     ) -> List[TrackingRecord]:
         """获取候选追踪记录"""
+        self._require_factory()
         cutoff_time = timestamp - timedelta(seconds=self.time_window_seconds)
         candidates = []
 
@@ -528,6 +569,7 @@ class WorkerTrackingService:
         timestamp: datetime
     ):
         """更新追踪记录"""
+        self._require_factory()
         # 转换特征为字典
         features_dict = {
             "badge_number": worker.badge_number,
@@ -585,6 +627,7 @@ class WorkerTrackingService:
         timestamp: datetime
     ) -> str:
         """创建新追踪"""
+        self._require_factory()
         tracking_id = f"track_{uuid.uuid4().hex[:12]}"
 
         # 转换特征为字典
@@ -642,6 +685,7 @@ class WorkerTrackingService:
 
     def get_trajectory(self, tracking_id: str) -> Optional[List[Dict]]:
         """获取工人轨迹"""
+        self._require_factory()
         # 优先从数据库获取
         if self.use_database:
             db_points = self.repository.get_trajectory(tracking_id)
@@ -665,6 +709,7 @@ class WorkerTrackingService:
 
     def get_tracking_record(self, tracking_id: str) -> Optional[Dict]:
         """获取追踪记录详情"""
+        self._require_factory()
         # 优先从数据库获取
         if self.use_database:
             db_record = self.repository.get_tracking_record(tracking_id)
@@ -718,6 +763,7 @@ class WorkerTrackingService:
         direction: str = "BIDIRECTIONAL"
     ):
         """设置摄像头拓扑关系"""
+        self._require_factory()
         # 保存到数据库
         if self.use_database:
             self.repository.save_camera_topology(
@@ -739,6 +785,7 @@ class WorkerTrackingService:
 
     def get_camera_topology(self) -> List[Dict]:
         """获取所有摄像头拓扑关系"""
+        self._require_factory()
         # 优先从数据库获取
         if self.use_database:
             return self.repository.get_camera_topology(self.factory_id)
@@ -756,6 +803,7 @@ class WorkerTrackingService:
 
     def link_to_worker(self, tracking_id: str, worker_id: int) -> bool:
         """将追踪ID关联到系统工人"""
+        self._require_factory()
         # 保存到数据库
         if self.use_database:
             result = self.repository.link_tracking_to_worker(tracking_id, worker_id)
@@ -775,6 +823,7 @@ class WorkerTrackingService:
 
     def get_all_tracks(self) -> List[Dict]:
         """获取所有追踪记录摘要"""
+        self._require_factory()
         # 优先从数据库获取
         if self.use_database:
             db_records = self.repository.get_all_tracking_records(self.factory_id)
@@ -805,6 +854,7 @@ class WorkerTrackingService:
 
     def get_statistics(self) -> Dict[str, Any]:
         """获取追踪统计信息"""
+        self._require_factory()
         # 优先从数据库获取
         if self.use_database:
             stats = self.repository.get_tracking_statistics(self.factory_id)
@@ -860,6 +910,7 @@ class WorkerTrackingService:
         keep_linked: bool = True
     ) -> Dict[str, int]:
         """清理旧的追踪记录"""
+        self._require_factory()
         cutoff_time = datetime.now() - timedelta(hours=max_age_hours)
 
         tracks_to_remove = []
@@ -883,6 +934,24 @@ class WorkerTrackingService:
 
     def get_tracks_by_camera(self, camera_id: str) -> List[Dict]:
         """获取指定摄像头的追踪记录"""
+        self._require_factory()
+        if self.use_database:
+            return [
+                {
+                    "tracking_id": record["tracking_id"],
+                    "worker_id": record["worker_id"],
+                    "badge_number": record["badge_number"],
+                    "last_seen_time": record["last_seen_time"],
+                    "total_sightings": record["total_sightings"],
+                    "features": {
+                        "clothing_upper": record["clothing_upper"],
+                        "clothing_lower": record["clothing_lower"],
+                        "body_type": record["body_type"],
+                    },
+                }
+                for record in self._records_for_read()
+                if record["last_camera_id"] == camera_id
+            ]
         return [
             {
                 "tracking_id": record.tracking_id,
@@ -902,22 +971,59 @@ class WorkerTrackingService:
 
     def search_by_badge(self, badge_number: str) -> List[Dict]:
         """按工牌号搜索追踪记录"""
+        self._require_factory()
+        records = self._records_for_read()
         return [
             {
-                "tracking_id": record.tracking_id,
-                "worker_id": record.worker_id,
-                "badge_number": record.features.badge_number,
-                "last_camera_id": record.last_camera_id,
-                "last_seen_time": record.last_seen_time.isoformat(),
-                "total_sightings": record.total_sightings
+                "tracking_id": record["tracking_id"],
+                "worker_id": record["worker_id"],
+                "badge_number": record["badge_number"],
+                "last_camera_id": record["last_camera_id"],
+                "last_seen_time": record["last_seen_time"],
+                "total_sightings": record["total_sightings"]
             }
-            for record in self.tracking_records.values()
-            if record.features.badge_number and badge_number.lower() in record.features.badge_number.lower()
+            for record in records
+            if record["badge_number"] and badge_number.lower() in record["badge_number"].lower()
         ]
 
     def search_by_clothing(self, color: str) -> List[Dict]:
         """按衣着颜色搜索追踪记录"""
+        self._require_factory()
         color_lower = color.lower()
+        records = self._records_for_read()
+        return [
+            {
+                "tracking_id": record["tracking_id"],
+                "worker_id": record["worker_id"],
+                "badge_number": record["badge_number"],
+                "clothing_upper": record["clothing_upper"],
+                "clothing_lower": record["clothing_lower"],
+                "last_camera_id": record["last_camera_id"],
+                "last_seen_time": record["last_seen_time"]
+            }
+            for record in records
+            if color_lower in record["clothing_upper"].lower() or
+            color_lower in record["clothing_lower"].lower()
+        ]
+
+    def _records_for_read(self) -> List[Dict[str, Any]]:
+        """Return factory-scoped summaries for DB-backed and memory modes."""
+        if self.use_database:
+            rows = self.repository.get_all_tracking_records(self.factory_id)
+            return [
+                {
+                    "tracking_id": row.get("trackingId"),
+                    "worker_id": row.get("workerId"),
+                    "badge_number": row.get("badgeNumber"),
+                    "clothing_upper": row.get("clothingUpper") or "",
+                    "clothing_lower": row.get("clothingLower") or "",
+                    "body_type": row.get("bodyType") or "",
+                    "last_camera_id": row.get("lastSeenCamera"),
+                    "last_seen_time": _format_timestamp(row.get("lastSeenTime")),
+                    "total_sightings": row.get("totalSightings", 0),
+                }
+                for row in rows
+            ]
         return [
             {
                 "tracking_id": record.tracking_id,
@@ -925,16 +1031,17 @@ class WorkerTrackingService:
                 "badge_number": record.features.badge_number,
                 "clothing_upper": record.features.clothing_upper,
                 "clothing_lower": record.features.clothing_lower,
+                "body_type": record.features.body_type,
                 "last_camera_id": record.last_camera_id,
-                "last_seen_time": record.last_seen_time.isoformat()
+                "last_seen_time": record.last_seen_time.isoformat(),
+                "total_sightings": record.total_sightings,
             }
             for record in self.tracking_records.values()
-            if color_lower in record.features.clothing_upper.lower() or
-            color_lower in record.features.clothing_lower.lower()
         ]
 
     def get_worker_movement_summary(self, tracking_id: str) -> Optional[Dict]:
         """获取工人移动摘要"""
+        self._require_factory()
         if tracking_id not in self.tracking_records:
             return None
 
@@ -982,13 +1089,21 @@ class WorkerTrackingService:
         }
 
 
-# 全局实例
-_tracking_service: Optional[WorkerTrackingService] = None
+# Services are cached by the authenticated tenant.  A single process-global
+# instance would retain F001's memory cache and could also pass its factory id
+# into a later F006 database write.
+_tracking_services: Dict[str, WorkerTrackingService] = {}
 
 
 def get_tracking_service() -> WorkerTrackingService:
-    """获取全局追踪服务实例"""
-    global _tracking_service
-    if _tracking_service is None:
-        _tracking_service = WorkerTrackingService()
-    return _tracking_service
+    """Get the service bound to the current authenticated factory."""
+    factory_id = tenant_ctx.get_factory_id()
+    if not tenant_ctx.is_real_factory(factory_id):
+        raise tenant_ctx.TenantContextMissingError(
+            f"Tracking service requires a tenant context (context={factory_id!r})"
+        )
+    service = _tracking_services.get(factory_id)
+    if service is None:
+        service = WorkerTrackingService(factory_id=factory_id)
+        _tracking_services[factory_id] = service
+    return service

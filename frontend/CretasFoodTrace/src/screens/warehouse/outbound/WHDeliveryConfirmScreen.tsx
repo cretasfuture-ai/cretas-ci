@@ -24,7 +24,7 @@ import {
   WarehouseDeliveryItem,
 } from '../../../services/api/warehouseDeliveryApiClient';
 import { handleError } from '../../../utils/errorHandler';
-import { validateQty, canSubmitRows, buildActualQuantities, shortfallOf } from './warehouseDeliveryConfirm.logic';
+import { validateQty, canSubmitRows, buildActualQuantities, shortfallOf, fifoPreview } from './warehouseDeliveryConfirm.logic';
 import { salesDeliveryBatchAllocationApiClient } from '../../../services/api/salesDeliveryBatchAllocationApiClient';
 import { isConfirmableDeliveryStatus } from '../warehouseList.logic';
 import { MissingRouteParams } from '../../../components/common/MissingRouteParams';
@@ -56,6 +56,7 @@ interface EditableItem {
    * 变成「进门就知道」，出路仍然是同一个「去调拨」。
    */
   shortfallQty?: number;
+  holdNotice?: string;
   stockHint?: string;
   held?: HeldBatch[];
 }
@@ -151,7 +152,8 @@ export function WHDeliveryConfirmScreen() {
             // ⇒ 事实在手里就该事先说 (防呆 Rule 1: 预先显示边界, 不要事后报错)。
             // ⛔ 判断本身放在 logic 文件里(纯函数)而不是写在这儿 —— 实测扫源码的闸
             //    量不到它(见 shortfallOf 的说明), 判据必须落在可测的行为上。
-            return { ...row, pickBatches: picks, shortfallQty: shortfallOf(need, picks), stockHint: rec.actionHint, held: rec.heldBatches };
+            const preview = fifoPreview(rec.data ?? [], shortfallOf(need, picks));
+            return { ...row, pickBatches: picks, ...preview, stockHint: rec.actionHint, held: rec.heldBatches };
           }));
           setItems(withPicks);
         } catch {
@@ -415,6 +417,15 @@ export function WHDeliveryConfirmScreen() {
                     原来只用它显示「搬哪一批」, 够不够没人看。
                     ⛔ 不 disable 提交: 快照可能过期, 硬拦会误伤(见 shortfallQty 的说明)。
                   */}
+                  {!!it.holdNotice && (
+                    <View style={styles.shortBox} testID={`wh-hold-notice-${it.id}`}>
+                      <Text style={styles.shortTitle}>{it.holdNotice}</Text>
+                      {!!it.stockHint?.trim() && it.stockHint.trim() !== it.holdNotice && (
+                        <Text style={styles.shortHint}>{it.stockHint.trim()}</Text>
+                      )}
+                      <ReleaseLinks rows={it.held} />
+                    </View>
+                  )}
                   {it.shortfallQty != null && (
                     <View style={styles.shortBox} testID={`wh-shortfall-${it.id}`}>
                       <View style={styles.pickHeader}>

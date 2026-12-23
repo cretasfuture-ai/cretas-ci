@@ -2,6 +2,7 @@ package com.cretas.aims.controller;
 
 import com.cretas.aims.annotation.RequireModule;
 import com.cretas.aims.annotation.RequirePermission;
+import com.cretas.aims.config.RequireRole;
 import com.cretas.aims.dto.common.ApiResponse;
 import com.cretas.aims.dto.quality.FactoryRecallDTO;
 import com.cretas.aims.service.quality.FactoryRecallService;
@@ -9,6 +10,7 @@ import com.cretas.aims.service.quality.FactoryRecallFollowUpService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -100,6 +102,19 @@ public class FactoryRecallController {
             @RequestAttribute("userId") Long actorId) {
         return ResponseEntity.ok(ApiResponse.success(recallService.customerAck(
                 factoryId, eventId, request.getShipmentId(), request.getNote(), actorId)));
+    }
+
+    @DeleteMapping("/{eventId}/customer-ack/{actionId}")
+    @RequirePermission("quality:read_write")
+    @RequireRole({"factory_super_admin", "permission_admin"})
+    public ResponseEntity<ApiResponse<FactoryRecallDTO.RecallView>> voidCustomerAck(
+            @PathVariable String factoryId,
+            @PathVariable Long eventId,
+            @PathVariable Long actionId,
+            @Valid @RequestBody FactoryRecallDTO.CustomerAckVoidRequest request,
+            @RequestAttribute("userId") Long actorId) {
+        return ResponseEntity.ok(ApiResponse.success(recallService.voidCustomerAck(
+                factoryId, eventId, actionId, request.getReason(), actorId)));
     }
 
     @PostMapping("/{eventId}/returns")

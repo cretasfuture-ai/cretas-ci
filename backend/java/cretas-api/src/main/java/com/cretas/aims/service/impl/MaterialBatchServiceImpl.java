@@ -1,5 +1,6 @@
 package com.cretas.aims.service.impl;
 
+import com.cretas.aims.security.ActorIdentityGuard;
 import com.cretas.aims.i18n.ErrorMessages;
 import com.cretas.aims.dto.common.PageRequest;
 import com.cretas.aims.dto.common.PageResponse;
@@ -524,12 +525,10 @@ public class MaterialBatchServiceImpl implements MaterialBatchService {
         var typed = com.cretas.aims.security.AuthenticatedActor.fromCurrentRequest().orElse(null);
         if (typed != null && (typed.isPlatformAdmin() || !factoryId.equals(typed.factoryId())))
             throw new AccessDeniedException("Inventory actor does not belong to the requested factory");
-        Long userId = typed == null ? SecurityUtils.currentUserId() : typed.id();
-        if (userId == null || userRepository == null) {
+        if (typed == null || userRepository == null) {
             throw new AccessDeniedException("Authenticated inventory actor is required");
         }
-        User actor = (typed == null ? userRepository.findById(userId)
-                : userRepository.findByIdAndFactoryId(userId, typed.factoryId())).orElse(null);
+        User actor = ActorIdentityGuard.resolveFactoryUser(userRepository, typed.id(), typed).orElse(null);
         if (actor == null || actor.getFactoryId() == null || !factoryId.equals(actor.getFactoryId())) {
             throw new AccessDeniedException("Inventory actor does not belong to the requested factory");
         }

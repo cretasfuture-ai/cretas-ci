@@ -652,6 +652,9 @@ function applyRelationPrice(
 
 function priceSourceLabel(source: string | null | undefined): string {
   const labels: Record<string, string> = {
+    '手填': t('procurement.orders_list.savedSource.manualEntry'),
+    '价目表': t('procurement.orders_list.savedSource.priceList'),
+    '手改': t('procurement.orders_list.savedSource.manualChange'),
     SUPPLIER_SPEC: t('procurement.orders_list.text_c8245eaa3c40'),
     SUPPLIER_RELATION: t('procurement.orders_list.text_916d2ad28002'),
     // 换算过的必须说出来 —— 采购员看到的数字不是他在供应商页面填的那个, 得知道它从哪来。
@@ -690,6 +693,16 @@ async function onTaxRateEdited(item: ProcurementOrderItem, rate: number | string
     if (rate === null || !dialogVisible.value || !form.value.items.includes(item)) return;
   }
   item.taxRate = rate;
+  // 默认价和规格报价以未税价为准，不能用已舍入的含税展示价反算。
+  const fromQuote = item.priceSource === 'SUPPLIER_RELATION'
+    || item.priceSource === 'SUPPLIER_RELATION_CONVERTED'
+    || item.priceSource === 'SUPPLIER_SPEC'
+    || item.priceSource === 'MATERIAL_REFERENCE';
+  if ((fromQuote || item.taxIncludedUnitPrice == null) && hasConfiguredPrice(item.unitPrice)) {
+    syncTaxIncludedPrice(item);
+    item.lineAmount = null;
+    return;
+  }
   // 改税率: 含税单价是用户录的, 保持不变; 未税单价按新税率反算, 税额/含税金额随之重算。
   item.unitPrice = purchaseUntaxedUnitPrice(item.taxIncludedUnitPrice, item.taxRate);
   item.lineAmount = null;

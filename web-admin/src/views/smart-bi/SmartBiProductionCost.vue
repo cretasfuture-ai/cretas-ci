@@ -6,6 +6,8 @@ import { computed, defineAsyncComponent } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import { productionTabs } from '@/router/smartBiSources';
 import { useAuthStore } from '@/store/modules/auth';
+import { usePermissionStore } from '@/store/modules/permission';
+import { allowsYieldCost } from '@/router/guards';
 import type { FixedBiModule } from './blacklakeFixedBi';
 import FixedBiSourcePage from './FixedBiSourcePage.vue';
 import PageAiChatHost from './components/analysis/PageAiChatHost.vue';
@@ -36,7 +38,13 @@ const modules: Record<keyof typeof native | 'quality', FixedBiModule> = {
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
-const canSee = useSmartBiSections();
+const permissions = usePermissionStore();
+const canSeeSource = useSmartBiSections();
+function canSee(key: Parameters<typeof canSeeSource>[0]) {
+  if (key === 'yield-cost' && (auth.factoryType === 'RESTAURANT'
+      || !allowsYieldCost(auth.factoryType, permissions.canViewPrice))) return false;
+  return canSeeSource(key);
+}
 const legacySectionsAllowed = computed(() => auth.factoryType !== 'RESTAURANT' && auth.factoryType !== 'FACTORY');
 type ProductionTab = (typeof productionTabs)[number]['key'];
 type ProductionSection = keyof typeof native | 'quality' | 'cost-by-product';
@@ -45,8 +53,7 @@ const tabSections: Partial<Record<ProductionTab, readonly ProductionSection[]>> 
   'labor-efficiency': ['labor-efficiency', 'analytics-efficiency'],
 };
 const tabs = computed(() => productionTabs.flatMap(tab => {
-  const defaultSection = (tabSections[tab.key] ?? [tab.key]).find(key =>
-    (key !== 'yield-cost' || legacySectionsAllowed.value) && canSee(key));
+  const defaultSection = (tabSections[tab.key] ?? [tab.key]).find(canSee);
   return defaultSection ? [{ ...tab, defaultSection }] : [];
 }));
 const activeTab = computed(() => tabs.value.find(tab => tab.key === route.query.tab) ?? tabs.value[0]);
@@ -59,7 +66,7 @@ const section = computed(() => {
   return activeTab.value?.defaultSection;
 });
 const showSection = computed(() => {
-  if (section.value === 'workshop-report' || section.value === 'yield-cost') {
+  if (section.value === 'workshop-report') {
     return legacySectionsAllowed.value && canSee(section.value);
   }
   return !!section.value && canSee(section.value);
@@ -92,7 +99,7 @@ function select(tab: string, section?: string) {
       <el-button v-if="canSee('cost-summary')" :type="section === 'cost-summary' ? 'primary' : 'default'" @click="select(active)">{{ t('common.smartBiNav.costSummary') }}</el-button>
       <el-button v-if="canSee('factory-cost')" :type="section === 'factory-cost' ? 'primary' : 'default'" @click="select(active, 'factory-cost')">{{ t('common.smartBiNav.costAnalysis') }}</el-button>
       <el-button v-if="canSee('cost-by-product')" :type="section === 'cost-by-product' ? 'primary' : 'default'" @click="select(active, 'cost-by-product')">{{ t('nav.menu.cost_by_product') }}</el-button>
-      <el-button v-if="legacySectionsAllowed && canSee('yield-cost')" :type="section === 'yield-cost' ? 'primary' : 'default'" @click="select(active, 'yield-cost')">{{ t('common.smartBiNav.outboundCosting') }}</el-button>
+      <el-button v-if="canSee('yield-cost')" :type="section === 'yield-cost' ? 'primary' : 'default'" @click="select(active, 'yield-cost')">{{ t('common.smartBiNav.outboundCosting') }}</el-button>
     </nav>
     <PageAiChatHost v-if="section === 'cost-by-product' && showSection"><ProductCostByProduct /></PageAiChatHost>
     <FixedBiSourcePage v-else-if="section && section !== 'cost-by-product' && showSection" v-slot="{ hasExternalSource }" :page="modules[section]">

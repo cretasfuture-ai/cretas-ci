@@ -46,6 +46,48 @@ function show(blocks: AnswerBlocks, hasChart = false, busy = false) {
   });
 }
 
+describe('single metric summaries', () => {
+  const total = { label: '产量合计', display: '1,420.00' };
+  const blocks = payload([
+    { type: 'metrics', items: [total] },
+    { type: 'details', kind: 'calculation', title: '计算详情', fields: ['产量(袋)'], formula: 'Σ', filter: '全部', scope: '2' },
+  ]);
+  blocks.conclusion = { text: '产量合计：1,420.00。', emphasis: [total.display] };
+
+  it('shows the total once and keeps the calculation', () => {
+    const wrapper = show(blocks);
+    expect(wrapper.text().match(/1,420\.00/g)).toHaveLength(1);
+    expect(wrapper.text()).toContain(total.label);
+    expect(wrapper.get('[data-kind="calculation"]').text()).toContain('Σ');
+  });
+
+  it('keeps extra information in the conclusion', () => {
+    const conclusion = { ...blocks.conclusion, text: '昨日产量合计：1,420.00。' };
+    expect(show({ ...blocks, conclusion }).get('.conclusion').text()).toBe(conclusion.text);
+  });
+
+  it('keeps the metric card for a matching English summary', () => {
+    const label = 'Total for output';
+    const wrapper = show({
+      ...blocks, conclusion: { ...blocks.conclusion, text: label + ': 1,420.00.' },
+      items: [{ type: 'metrics', items: [{ ...total, label }] }],
+    });
+    expect(wrapper.find('.conclusion').exists()).toBe(false);
+    expect(wrapper.get('.metric').text()).toContain(total.display);
+  });
+
+  it.each([
+    [{ ...total, label: '销量合计' }],
+    [{ ...total, display: '1,421.00' }],
+    [{ ...total, context: '2026-01-01' }],
+    [total, { ...total, label: '销量合计' }],
+  ].map(items => ({ items })))('keeps distinct or contextual metrics %#', ({ items }) => {
+    const wrapper = show({ ...blocks, items: [{ type: 'metrics', items }] });
+    expect(wrapper.get('.conclusion').text()).toBe(blocks.conclusion.text);
+    expect(wrapper.findAll('.metric')).toHaveLength(items.length);
+  });
+});
+
 it('renders the grouped chart and the legal numeric share bar together', () => {
   const source = table(2);
   source.columns.push({ label: 'Share', kind: 'percent' });

@@ -376,7 +376,7 @@ class FactoryRecallLineageWritePostgresContractTest {
         long disposalId = disposals.createDisposalRecord(record).getId();
         assertThat(disposals.approveDisposal(FACTORY, disposalId, 7, "财务", "finance_manager").getStatus())
                 .isEqualTo("APPROVED");
-        assertThat(stockStatus(f.second())).isEqualTo("DEPLETED");
+        assertThat(stockStatus(f.second())).as("召回子批报损扣空仍隔离").isEqualTo("DEFECTIVE");
         assertRestored(f.second(), "SCRAP", "-5", "2");
 
         feed.restoreForFeed(FACTORY, f.secondNumber(), used, 7L);
@@ -873,6 +873,49 @@ class FactoryRecallLineageWritePostgresContractTest {
         assertThat(recall.hasRecallRecord(FACTORY, sameNumberProduction)).isTrue();
         assertThat(followUp.get(FACTORY, eventId).getStock()).extracting(FactoryRecallDTO.FollowUpStock::getFinishedGoodsBatchId)
                 .contains(f.first(), f.second());
+    }
+
+    @Test
+    void voidsOnlyTheSelectedHandEnteredCustomerReplyAndKeepsFirstAudit() {
+        Fixture f = twoLots("VOID-CUSTOMER-ACK");
+        long eventId = recall.create(FACTORY, f.batchId(), "客户回复录错", 7L).getId();
+        recall.customerAck(FACTORY, eventId, f.delivery(), "原始客户回复", 7L);
+        long actionId = jdbc.queryForObject("SELECT id FROM recall_actions WHERE recall_event_id = ? "
+                + "AND action_type = 'CUSTOMER_REPLY' AND deleted_at IS NULL", Long.class, eventId);
+        String originalNotes = jdbc.queryForObject("SELECT execution_notes FROM recall_actions WHERE id = ?",
+                String.class, actionId);
+
+        var crossFactory = assertThrows(BusinessException.class,
+                () -> recall.voidCustomerAck(OTHER, eventId, actionId, "跨厂", 99L));
+        assertThat(crossFactory.getCode()).isEqualTo(403);
+
+        recall.voidCustomerAck(FACTORY, eventId, actionId, "录入错误，保留原始凭据", 99L);
+        assertThat(jdbc.queryForObject("SELECT deleted_at IS NOT NULL FROM recall_actions WHERE id = ?",
+                Boolean.class, actionId)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT execution_notes FROM recall_actions WHERE id = ?",
+                String.class, actionId)).isEqualTo(originalNotes);
+        assertThat(jdbc.queryForObject("SELECT status FROM recall_events WHERE id = ?", String.class, eventId))
+                .isEqualTo("FROZEN");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM operation_logs WHERE factory_id = ? "
+                + "AND action = 'VOID_CUSTOMER_REPLY' AND entity_id = ? AND user_id = 99",
+                Integer.class, FACTORY, String.valueOf(actionId))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT summary FROM operation_logs WHERE factory_id = ? "
+                + "AND action = 'VOID_CUSTOMER_REPLY' AND entity_id = ?", String.class,
+                FACTORY, String.valueOf(actionId))).isEqualTo("录入错误，保留原始凭据");
+
+        var repeated = assertThrows(BusinessException.class,
+                () -> recall.voidCustomerAck(FACTORY, eventId, actionId, "重复作废", 99L));
+        assertThat(repeated.getCode()).isEqualTo(404);
+
+        recall.customerAck(FACTORY, eventId, f.delivery(), "补录的新客户回复", 7L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM recall_actions WHERE recall_event_id = ? "
+                + "AND action_type = 'CUSTOMER_REPLY' AND deleted_at IS NULL", Integer.class, eventId)).isEqualTo(1);
+        long replacementId = jdbc.queryForObject("SELECT id FROM recall_actions WHERE recall_event_id = ? "
+                + "AND action_type = 'CUSTOMER_REPLY' AND deleted_at IS NULL", Long.class, eventId);
+        assertThat(replacementId).isNotEqualTo(actionId);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM operation_logs WHERE factory_id = ? "
+                + "AND action = 'VOID_CUSTOMER_REPLY' AND entity_id = ?", Integer.class,
+                FACTORY, String.valueOf(actionId))).isEqualTo(1);
     }
 
     @Test

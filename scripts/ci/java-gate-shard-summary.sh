@@ -40,5 +40,11 @@ wf=$(get "$api/actions/runs/$GITHUB_RUN_ID" | jq -r '.workflow_id // empty') || 
 newer=$(get "$api/actions/workflows/$wf/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100" \
   | jq -r --argjson me "$GITHUB_RUN_ID" '[.workflow_runs[]? | select(.id > $me) | .id] | sort | last // empty') || newer=
 [ -n "$newer" ] || red "同一头 SHA 上没有更新的 run, 是真取消"
+# Full-only and ignored label runs are not replacement checks. Require
+# the real named gate on the newer run, never a skipped or failed job.
+get "$api/actions/runs/$newer/jobs?per_page=100" | jq -e --arg name "$name" '
+  any(.jobs[]?; .name == $name and
+      (.status == "queued" or .status == "in_progress" or .conclusion == "success"))
+' >/dev/null || red "更新的 run 没有接替同名门禁"
 echo "SUPERSEDED: run $GITHUB_RUN_ID 被同一头 SHA 上更新的 run $newer 取代, ${name} 的结论以那条为准"
 exit 0

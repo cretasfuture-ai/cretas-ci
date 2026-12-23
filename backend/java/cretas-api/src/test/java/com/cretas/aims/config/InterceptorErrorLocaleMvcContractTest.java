@@ -237,8 +237,7 @@ class InterceptorErrorLocaleMvcContractTest {
     @EnumSource(Language.class)
     void moduleSignInHintFollowsTheResponseLanguage(Language language) throws Exception {
         // JWT admits the token, then the module guard can no longer reload the account.
-        var admittedUser = users.findById(7L);
-        when(users.findById(7L)).thenReturn(admittedUser).thenReturn(Optional.empty());
+        when(users.findByIdAndFactoryId(7L, "F006")).thenReturn(Optional.empty());
         mvc.perform(withLanguage(bearer(get(FACTORY + "/module")), language))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))

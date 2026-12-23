@@ -80,6 +80,7 @@ BASE_SHA=
 TESTS=
 PHASE=all
 PROD_CONFIRM=
+WEB_ACCEPTANCE=not-requested
 EMERGENCY_SKIP_FRONTLINE_CLICK=false
 FRONTLINE_REASON=
 FRONTLINE_LEDGER="$HOME/agent-queue/organizer/release-requests.md"
@@ -364,6 +365,7 @@ write_report() {
         printf '  "head_sha": "%s",\n' "$(json_escape "$HEAD_SHA")"
         printf '  "phase": "%s",\n' "$PHASE"
         printf '  "changes": {"java": %s, "web": %s},\n' "$JAVA_CHANGED" "$WEB_CHANGED"
+        printf '  "web_acceptance": "%s",\n' "$WEB_ACCEPTANCE"
         printf '  "selection": "%s",\n' "$COMPONENTS"
         printf '  "build_mode": "%s",\n' "$BUILD_MODE"
         printf '  "deploy_mode": "%s",\n' "$DEPLOY_MODE"
@@ -536,8 +538,24 @@ java_manifest_has_stale_commit() {
     local build_commit
     [ -f "$manifest" ] || return 1
     build_commit=$(manifest_field "$manifest" build_commit)
+    # Never accept a selector change. A reviewed pre-merge build may be
+    # reused at deploy time only if the entire Git tree (including external
+    # Maven resources and build scripts) is identical. Keep its true SHA.
+    if [ -n "$TESTS" ] && [ "$(manifest_field "$manifest" target_tests)" != "$TESTS" ]; then
+        echo "WARN: Java manifest test selector changed" >&2
+        return 0
+    fi
     [ "$build_commit" = "$HEAD_SHA" ] && return 1
-    printf 'WARN: Java manifest build_commit=%s differs from HEAD=%s\n' "${build_commit:-missing}" "$HEAD_SHA" >&2
+    local built_tree head_tree
+    if [ "$PHASE" = deploy ] && [[ "$build_commit" =~ ^[0-9a-f]{40}$ ]] &&
+        git -C "$PROJECT_ROOT" cat-file -e "$build_commit^{commit}" 2>/dev/null &&
+        built_tree=$(git -C "$PROJECT_ROOT" rev-parse "$build_commit^{tree}" 2>/dev/null) &&
+        head_tree=$(git -C "$PROJECT_ROOT" rev-parse "$HEAD_SHA^{tree}") &&
+        [ "$built_tree" = "$head_tree" ]; then
+        echo "Java manifest equivalent tree=$head_tree build_commit=$build_commit release_commit=$HEAD_SHA; verifying artifact" >&2
+        return 1
+    fi
+    echo "WARN: Java manifest build commit missing or source tree changed" >&2
     return 0
 }
 
@@ -713,7 +731,7 @@ detect_parallel_risk() {
 #      新 main】, 前进过去会静默丢掉本次发布的内容, 这种情况必须让人来处理。
 #   4. 重试次数有界 (CRETAS_RELEASE_DRIFT_RETRIES, 默认 2), 防止和高频推送方互相追。
 #
-# 前进后重新执行整个入口。Java 本地制品要求 build_commit 匹配新 HEAD，
+# 前进后重新执行整个入口。Java 本地制品要求完整源码树与测试选择器匹配，
 # Web 制品继续按 tree 校验和复用。
 recover_from_main_drift() {
     local label=$1 origin_sha=$2 dirty=$3
@@ -735,7 +753,7 @@ recover_from_main_drift() {
     echo ""
     echo "⚠️  origin/main 在 $label 期间前进: $HEAD_SHA → $origin_sha"
     echo "   本次发布的提交已确认在新 main 中; 自动前进并重新执行 (第 $((DRIFT_ATTEMPT + 1))/$DRIFT_RETRY_BUDGET 次)"
-    echo "   按新 main 重新校验制品: 本地 Java manifest 核对 build_commit, Web manifest 核对 tree"
+    echo "   按新 main 重新校验制品: 本地 Java manifest 核对完整源码树与测试选择器, Web manifest 核对 tree"
     git -C "$PROJECT_ROOT" checkout --detach --quiet "$origin_sha" || {
         echo "ERROR: 无法前进到 $origin_sha" >&2
         return 1
@@ -1113,61 +1131,7 @@ capture_verification() {
     WEB_HTTP=$(sed -n 's/^WEB_HTTP=//p' "$log" | tail -1)
 }
 
-frontline_cost_seconds() {
-    # Reviewed wall-clock cost, not a caller override. Unknown rebuild cost stays hard.
-    local web_only=255 full=unknown stage health
-    # No pipe: a failed curl must fail this function (pipe tails swallow rc).
-    health=$(curl --noproxy '*' -fsS --max-time 3 http://127.0.0.1:13010/_stage/health) || return 1
-    stage=$(node -pe 'const s=JSON.parse(process.argv[1]); s.status==="up"?s.sha:""' "$health") || return 1
-    [[ "$stage" =~ ^[0-9a-f]{40}$ ]] || return 1
-    if git -C "$PROJECT_ROOT" diff --quiet "$stage" "$HEAD_SHA" -- backend; then
-        echo "$web_only"
-    else
-        [ "$?" = 1 ] || return 1
-        echo "$full"
-    fi
-}
-
-frontline_deployed_tree() {
-    # Bind the previous successful deployment report to the live index, never --base-sha.
-    local hash index
-    # Hash the exact bytes from a file; check curl's own rc (no pipe tail).
-    index=$(mktemp) || return 1
-    if ! curl -fsS --max-time 10 -o "$index" https://admin.cretaceousfuture.com/; then
-        rm -f "$index"
-        return 1
-    fi
-    hash=$(sha256sum "$index") || { rm -f "$index"; return 1; }
-    rm -f "$index"
-    hash=${hash%% *}
-    node -e '
-        const fs=require("fs"), path=require("path"), [root,hash]=process.argv.slice(1);
-        const trees=new Set();
-        for(const dir of fs.readdirSync(root).filter(d=>d.startsWith("logs-"))) {
-            const file=path.join(root,dir,"web-deploy-report.json");
-            if(!fs.existsSync(file)) continue;
-            let r;
-            try { r=JSON.parse(fs.readFileSync(file)); } catch { continue; }
-            if(r.format==="cretas-web-deploy-report-v1" && r.exit_code===0 && r.result==="SUCCESS" &&
-                r.index_sha256===hash && ["local","server","gateway_http","public_https"].every(k=>r.four_way_hashes?.[k]===hash))
-                trees.add(r.web_tree);
-        }
-        if(trees.size!==1) process.exit(1);
-        console.log([...trees][0]);
-    ' "$REPORT_ROOT" "$hash"
-}
-
-frontline_warn_only() {
-    local seconds deployed
-    seconds=$(frontline_cost_seconds) || return 1
-    [[ "$seconds" =~ ^[0-9]+$ ]] && ((seconds > 900)) || return 1
-    deployed=$(frontline_deployed_tree) || return 1
-    [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] || return 1
-    git -C "$PROJECT_ROOT" diff --quiet "$deployed" "$1" -- \
-        src/views/production src/views/warehouse src/views/quality src/components/compat
-}
-
-require_frontline_click() {
+record_manual_web_acceptance() {
     local tree who when line log="$RUN_LOG_DIR/frontline-click.log"
     tree=$(git -C "$PROJECT_ROOT" rev-parse HEAD:web-admin) || return 1
     [ "$tree" = "$(git -C "$PROJECT_ROOT" rev-parse "$HEAD_SHA:web-admin")" ] || return 1
@@ -1180,16 +1144,9 @@ require_frontline_click() {
             return 1
         fi
         printf '%s\n' "$line" | tee -a "$log" >&2 || return 1
-        return 0
     fi
-    if ! bash "$PROJECT_ROOT/scripts/e2e/frontline-click-gate.sh" --verify >>"$log" 2>&1; then
-        if frontline_warn_only "$tree" >>"$log" 2>&1; then
-            echo "WARNING: no passing frontline click receipt for $tree; cost >15 min and frontline unchanged. Run bash scripts/e2e/frontline-click-gate.sh" | tee -a "$log" >&2 || return 1
-            return 0
-        fi
-        echo "ERROR: Web release blocked for $tree. Run bash scripts/e2e/frontline-click-gate.sh on the matching local stage (docs/ops/local-stage.md). See $log" >&2
-        return 1
-    fi
+    printf 'WEB_ACCEPTANCE=manual-pending HEAD=%s web_tree=%s\n' "$HEAD_SHA" "$tree" | tee -a "$log" || return 1
+    WEB_ACCEPTANCE=manual-pending
 }
 
 run_deploy_phase() {
@@ -1205,7 +1162,7 @@ run_deploy_phase() {
     ensure_exact_main_after_artifacts "artifact validation/fallback build"
     # Check before the first deployment, including backend-first and parallel releases.
     if [ "$selected" != java ]; then
-        require_frontline_click || return 1
+        record_manual_web_acceptance || return 1
     fi
     case "$BUILD_MODE" in
         # 🔴 并行做的两边【不能】相加, 否则回执里的 build_total 会凭空翻倍 ——

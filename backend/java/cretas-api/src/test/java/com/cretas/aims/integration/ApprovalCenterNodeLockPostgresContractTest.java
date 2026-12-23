@@ -54,6 +54,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.lang.reflect.Constructor;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import com.cretas.aims.security.AuthenticatedActor;
+import com.cretas.aims.security.AuthenticatedActorType;
 import com.cretas.aims.security.PriceVisibility;
 import com.cretas.aims.service.workflow.ApprovalNodeAccess;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -406,7 +408,9 @@ class ApprovalCenterNodeLockPostgresContractTest {
         checkAmount(mixed, second, false);
         assertThat(mixed.toString()).contains("按权限不显示");
         var cards = json.readTree(mvc.perform(get("/api/mobile/" + factory + "/my-todos")
-                        .requestAttr("userId", named)).andExpect(status().isOk()).andReturn()
+                        .requestAttr("userId", named)
+                        .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE, new AuthenticatedActor(
+                                AuthenticatedActorType.FACTORY_USER, named, factory, "factory_super_admin"))).andExpect(status().isOk()).andReturn()
                 .getResponse().getContentAsByteArray()).required("data");
         assertThat(cards.size()).isEqualTo(2);
         for (var card : cards) {

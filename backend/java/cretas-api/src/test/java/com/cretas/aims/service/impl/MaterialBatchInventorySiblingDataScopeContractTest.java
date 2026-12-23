@@ -184,4 +184,15 @@ class MaterialBatchInventorySiblingDataScopeContractTest {
         u.setDepartment(department); u.setReportsTo(parent); return u;
     }
 
+    @Test
+    void inventoryActorCannotBeRecoveredFromNumericAttributeAlone() {
+        var request = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
+        request.removeAttribute(com.cretas.aims.security.AuthenticatedActor.REQUEST_ATTRIBUTE);
+        var users = mock(com.cretas.aims.repository.UserRepository.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(target, "userRepository", users);
+        assertThatThrownBy(() -> org.springframework.test.util.ReflectionTestUtils.invokeMethod(
+                target, "authenticatedInventoryActor", "F006"))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        org.mockito.Mockito.verifyNoInteractions(users);
+    }
 }

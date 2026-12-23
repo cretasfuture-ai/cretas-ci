@@ -166,7 +166,9 @@ def build_plan_prompt(question: str, df: pd.DataFrame, *, daily: bool = False, b
 只输出 JSON。无分组无筛选的例子:
 {{"intent":"compute","daily":{{"metric":"原字段名","stat":["mean"],"bucket":"none","filters":[]}}}}
 
-日级统计优先用下方 operation.calendar（日期列、起止日可靠且明确时），否则用 daily。
+日级统计优先用下方 operation.calendar（日期列、起止日可靠且明确并能完整表达所需条件时），否则用 daily。
+daily 参数定义："bucket":"month" 按月分组，"stat":["mean"] 是组内有记录日期的日合计均值。
+filters 为维度等值条件数组 [{{"col":"原字段名","op":"==","value":"原始字段值"}}]，无条件为 []。条件有歧义或无法完整表达时 intent=none。
 前者把时间条件放 window，后者由服务端绑定日期。两者互斥，不要把连接词或统计粒度当作产品筛选值。
 一天可能多行，先对同日明细
 合计，再对有记录的日期求统计量。不要用单行 sort_by + limit，也不要用普通 metrics。
@@ -1082,24 +1084,41 @@ _ISO_DATE_VALUE_RE = re.compile(
 _DATE_NAME_RE = re.compile(r"日期|(?<![A-Za-z])date(?![A-Za-z])", re.IGNORECASE)
 
 
-def _has_date_role(s: pd.Series, role: Optional[dict]) -> bool:
+def _has_date_role(s: pd.Series, role: Optional[dict], *, bound_share_day: bool = False) -> bool:
     name = str(s.name)
     if is_code_column(name) or re.search(r"(?<![A-Za-z])sku(?![A-Za-z])", name, re.IGNORECASE):
         return False
     if role and role.get("is_time"):
         return True
-    if role and (role.get("is_measure") or role.get("is_dimension")):
+    if role and role.get("is_measure"):
+        return False
+    if bound_share_day:
+        # Missing metadata needs the same date evidence as a dimension.
+        if name.strip() in ("产品", "节假日"):
+            return False
+        if name.strip().endswith(("日", "时间")):
+            return True
+    elif role and role.get("is_dimension"):
         return False
     return bool(_DATE_NAME_RE.search(name)) or pd.api.types.is_datetime64_any_dtype(s.dtype)
 
 
+def _can_bind_share_day(s: pd.Series, role: Optional[dict]) -> bool:
+    # ISO-shaped values alone cannot turn a code, label or measure into a date.
+    return (not role or not role.get("is_measure")) and _has_date_role(s, role, bound_share_day=True)
+
+
 def _valid_date_prefix(s: pd.Series, value: str) -> bool:
     """仅对有效 ISO 日期值允许按月或按日匹配。"""
+    return _is_iso_date_column(s) and pd.notna(pd.to_datetime(value, errors="coerce"))
+
+
+def _is_iso_date_column(s: pd.Series) -> bool:
     values = s.dropna().astype(str).str.strip()
     if values.empty or not values.str.fullmatch(_ISO_DATE_VALUE_RE).all():
         return False
     dates = pd.to_datetime(values.str[:10], format="%Y-%m-%d", errors="coerce")
-    return dates.notna().all() and pd.notna(pd.to_datetime(value, errors="coerce"))
+    return dates.notna().all()
 
 
 class ValueNotFound(PlanError):
@@ -1109,6 +1128,7 @@ class ValueNotFound(PlanError):
 def _apply_filter(
     df: pd.DataFrame, f: dict, strict_values: bool = True, *,
     role: Optional[dict] = None, hash_escaped: bool = False,
+    bound_day_filters=frozenset(),
 ) -> pd.Series:
     col, op, val = f["col"], f["op"], f["value"]
     s = df[col]
@@ -1127,11 +1147,14 @@ def _apply_filter(
         measured, threshold = values[comparable], limits[comparable]
         compare = {">": measured.gt, ">=": measured.ge, "<": measured.lt, "<=": measured.le}[op]
         return compare(threshold).reindex(s.index, fill_value=False)
+    bound_day = (isinstance(val, str) and (col, op, val) in bound_day_filters
+                 and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", val) is not None
+                 and _can_bind_share_day(s, role))
     if op in ("==", "!=") and isinstance(val, str) and (
         pd.api.types.is_string_dtype(s.dtype) or pd.api.types.is_datetime64_any_dtype(s.dtype)
     ):
         sv0, v0 = s.astype(str).str.strip(), val.strip()
-        if (_MONTH_PREFIX_RE.fullmatch(v0) and _has_date_role(s, role)
+        if (_MONTH_PREFIX_RE.fullmatch(v0) and (_has_date_role(s, role) or bound_day)
                 and _valid_date_prefix(s, v0)):
             matches = s.notna() & (sv0.str[:len(v0)] == v0)
             if matches.any() or op == "!=" or not strict_values:
@@ -1165,7 +1188,8 @@ def _apply_filter(
     if op == "!=":
         return sv != v
     # A date-only boundary applies to the entire calendar day of a real date field.
-    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", v) and _has_date_role(s, role) and _valid_date_prefix(s, v):
+    if (re.fullmatch(r"\d{4}-\d{2}-\d{2}", v) and (_has_date_role(s, role) or bound_day)
+            and _valid_date_prefix(s, v)):
         sv = sv.str[:10]
     # 日期时间边界与其他字符串仍按原始值比较。
     return {">": sv > v, ">=": sv >= v, "<": sv < v, "<=": sv <= v}[op].where(s.notna(), False)
@@ -1640,7 +1664,7 @@ def _date_range(days):
     return days.min().date().isoformat(), days.max().date().isoformat()
 
 
-def _select_upload_scope(frame, scope, roles, hash_cols, source_days):
+def _select_upload_scope(frame, scope, roles, hash_cols, source_days, bound_day_filters=frozenset()):
     days = source_days
     selected = pd.Series(True, index=frame.index)
     if scope.window:
@@ -1657,7 +1681,8 @@ def _select_upload_scope(frame, scope, roles, hash_cols, source_days):
             selected &= (days.where(selected).dt.weekday + 1).isin(window.weekdays)
     for col, op, val in scope.filters:
         selected &= _apply_filter(frame, {"col": col, "op": op, "value": val},
-                                  role=roles.get(col), hash_escaped=col in hash_cols)
+                                  role=roles.get(col), hash_escaped=col in hash_cols,
+                                  bound_day_filters=bound_day_filters)
     return selected, days
 
 
@@ -1682,7 +1707,7 @@ def _scoped_ratio_fact(source, operation, num, den, unit, factor, issue, precisi
     return _upload_fact(source, operation, num, den, value, unit, precision, unavailable=reason, **kwargs)
 
 
-def _execute_operation(frame, operation, roles, hash_cols, retained=()):
+def _execute_operation(frame, operation, roles, hash_cols, retained=(), bound_day_filters=frozenset()):
     from smartbi.services.upload_summary_rows import affected_total_columns
     from smartbi.services.upload_ask.schema_card import present
 
@@ -1696,7 +1721,7 @@ def _execute_operation(frame, operation, roles, hash_cols, retained=()):
         frame = frame.reset_index(drop=True)
     scope = operation.numerator
     _, source_days = _date_column(frame, list(roles.values()), allow_missing=True)
-    mask, days = _select_upload_scope(frame, scope, roles, hash_cols, source_days)
+    mask, days = _select_upload_scope(frame, scope, roles, hash_cols, source_days, bound_day_filters)
     if len(retained):
         affected.update(affected_total_columns(frame.loc[mask], [scope.col], retained=retained))
     source = _fact_source(frame)
@@ -1707,7 +1732,7 @@ def _execute_operation(frame, operation, roles, hash_cols, retained=()):
 
     if operation.denominator:
         other = operation.denominator
-        den_mask, den_days = _select_upload_scope(frame, other, roles, hash_cols, source_days)
+        den_mask, den_days = _select_upload_scope(frame, other, roles, hash_cols, source_days, bound_day_filters)
         if len(retained):
             affected.update(affected_total_columns(frame.loc[den_mask], [other.col], retained=retained))
         left_measure = _measure_values(frame.loc[mask], scope.col, roles)
@@ -1890,7 +1915,8 @@ def render_upload_facts(facts, locale="zh-CN", *, for_prompt=False):
 
 
 def execute_plan(df: pd.DataFrame, plan: dict, question: str = "",
-                 field_meta: Optional[Sequence[dict]] = None, strict_values: bool = True) -> ExecResult:
+                 field_meta: Optional[Sequence[dict]] = None, strict_values: bool = True, *,
+                 bound_day_filters=frozenset()) -> ExecResult:
     from smartbi.services.upload_summary_rows import ambiguous_total_note, summary_rows
 
     summary = summary_rows(df, field_meta)
@@ -1898,7 +1924,7 @@ def execute_plan(df: pd.DataFrame, plan: dict, question: str = "",
     hash_cols = {c for c in df.columns if hash_escaped_column(df[c], roles.get(c))}
     if "operation" in plan:
         res = _execute_operation(summary.details(df), plan["operation"], roles, hash_cols,
-                                 summary.retained_index(df))
+                                 summary.retained_index(df), bound_day_filters)
         res.summary_uncertain = summary.uncertain
         if summary.ambiguous:
             # A share / ratio reads its operands over the table: an ambiguous total row may be in any of them.
@@ -1909,7 +1935,7 @@ def execute_plan(df: pd.DataFrame, plan: dict, question: str = "",
     token = _SKIPPED_CELLS.set(bag)
     ambiguous_token = _AMBIGUOUS_INCLUDED.set(included)
     try:
-        res = _execute_plan(df, plan, question, strict_values, roles, hash_cols, summary)
+        res = _execute_plan(df, plan, question, strict_values, roles, hash_cols, summary, bound_day_filters)
     finally:
         _SKIPPED_CELLS.reset(token)
         _AMBIGUOUS_INCLUDED.reset(ambiguous_token)
@@ -2032,7 +2058,7 @@ def _group_filters(filters, columns, keys):
 
 
 def _execute_plan(df: pd.DataFrame, plan: dict, question: str, strict_values: bool,
-                  roles: dict, hash_cols: set, summary) -> ExecResult:
+                  roles: dict, hash_cols: set, summary, bound_day_filters=frozenset()) -> ExecResult:
     from smartbi.services.upload_summary_rows import total_label
 
     total = len(df)
@@ -2053,6 +2079,7 @@ def _execute_plan(df: pd.DataFrame, plan: dict, question: str, strict_values: bo
         # 校验各条件在原表中的取值，再求交集；空交集是有效的计算结果。
         selected = _apply_filter(
             df, f, strict_values, role=roles.get(col), hash_escaped=col in hash_cols,
+            bound_day_filters=bound_day_filters,
         )
         matched_mask &= selected
         values = f["value"] if f["op"] == "in" else [f["value"]]
@@ -3229,6 +3256,222 @@ async def _answer_row_plan(question, df, field_names, llm_call, field_meta, uplo
                               bind_answer=bind_answer, previous_question=previous_question)
 
 
+def _dropped_share_day(question, plan, frame, field_meta, *, bound_day_filters=None):
+    """Check validated share scopes only. A note or a product filter cannot bind a day."""
+    operation = plan.get("operation")
+    if operation and operation.kind == "share":
+        scopes = (operation.numerator, operation.denominator)
+    elif plan.get("include_group_share"):
+        scopes = (UploadScope("", tuple((f["col"], f["op"], f.get("value")) for f in plan["filters"])),)
+    else:
+        return None
+
+    from smartbi.services.upload_daily_ask import _CALENDAR, _calendar_parts
+
+    roles = {f.get("original_name"): f for f in field_meta or []}
+
+    def named_date_column(prefix):
+        # Prefer the longest explicit field name, e.g. 生产日期 over 日期.
+        prefix = prefix.rstrip(" \t\n:：=<>≥≤为是在从自的")
+        candidates = (col for col in frame.columns
+                      if isinstance(col, str) and col and prefix.endswith(col)
+                      and (_has_date_role(frame[col], roles.get(col))
+                           or (_can_bind_share_day(frame[col], roles.get(col)) and _is_iso_date_column(frame[col]))))
+        return max(candidates, key=len, default=None)
+
+    requested = []
+    ranges = set()
+    previous = None
+    # Expose a hyphen-delimited ISO endpoint only when both sides are days.
+    # Other hyphens (including those inside the date) keep the calendar guards.
+    calendar_text = question
+    if "-" in question:
+        iso_day = r"\d{4}-\d{1,2}-\d{1,2}"
+        candidate = re.sub(rf"({iso_day})-|-(?={iso_day})", r"\1–", question)
+        separators = []
+        last_end = None
+        for token in _CALENDAR.finditer(candidate):
+            if _calendar_parts(token)[2] is None:
+                continue
+            if last_end is not None and question[last_end:token.start()].strip() == "-":
+                separators.append(question.index("-", last_end, token.start()))
+            last_end = token.end()
+        if separators:
+            chars = list(question)
+            for index in separators:
+                chars[index] = "–"
+            calendar_text = "".join(chars)
+    for match in _CALENDAR.finditer(calendar_text):
+        parts = _calendar_parts(match)
+        if parts[2] is None:
+            continue
+        prefix = question[previous.end() if previous else 0:match.start()]
+        # A literal explicitly bound to a non-calendar dimension is an identifier.
+        # Only exempt this occurrence, never another date in the same question.
+        label = prefix.rstrip(" \t\n:：=为是")
+        if any(op == "==" and isinstance(col, str) and col and label.endswith(col)
+               and str(value) == match[0] and col in frame.columns
+               and not _can_bind_share_day(frame[col], roles.get(col))
+               and not (roles.get(col) or {}).get("is_measure")
+               for col, op, value in scopes[0].filters):
+            continue
+        comparison = re.search(r"(!=|[<>]=?|≥|≤)\s*$", prefix)
+        suffix = question[match.end():].lstrip()
+        allowed = None
+        if comparison:
+            symbol = comparison[1]
+            prefix = prefix[:comparison.start()]
+            allowed = ({"≥": ">=", "≤": "<="}.get(symbol, symbol),)
+        elif suffix.startswith(("以后", "之后")):
+            allowed = (">", ">=")
+        elif suffix.startswith(("以前", "之前")):
+            allowed = ("<", "<=")
+        # Keep closed calendar intervals distinct from independently qualified days.
+        if previous is not None and requested[-1][2] is None and allowed is None:
+            connector = question[previous.end():match.start()].strip().lower()
+            between = re.search(r"(?:介于|\b(?:between|tra|fra))\s*$", question[:previous.start()], re.I)
+            if connector in {"到", "至", "-", "–", "—", "~", "～", "to", "through", "until", "al", "fino al"} or (
+                    between and connector in {"和", "与", "and", "e"}):
+                ranges.add(len(requested) - 1)
+        requested.append((match[0], parts, allowed, named_date_column(prefix)))
+        previous = match
+    if not requested:
+        return None
+
+    # Only an explicit whole-table qualifier on the denominator separates
+    # its scope. A bare total still shares every requested date.
+    if operation and operation.kind == "share":
+        left, separator, right = question.partition("占")
+        if separator and previous.end() <= len(left) and "占" not in right:
+            target = "".join(right.split())
+            denominator = operation.denominator
+            for qualifier in ("整张表", "整表", "全表"):
+                if target.startswith(qualifier):
+                    metric = target[len(qualifier):].removeprefix("的")
+                    if metric.startswith((denominator.col, "总" + denominator.col)):
+                        if denominator.filters or denominator.window:
+                            return requested[0][0]
+                        scopes = (operation.numerator,)
+                    break
+
+    def bound_days(scope):
+        if scope.window:
+            for boundary, op in ((scope.window.start, ">="), (scope.window.end, "<=")):
+                if boundary:
+                    yield scope.window.col, (boundary.year, boundary.month, boundary.day), op, None
+        for col, op, value in scope.filters:
+            if op not in ("==", "!=", ">", ">=", "<", "<=", "contains") or not isinstance(value, str):
+                continue
+            match = _CALENDAR.fullmatch(value)
+            # A time role cannot guarantee chronological ordering or that !=
+            # excludes a stored ISO day instead of retaining every row.
+            requires_iso = op in ("<", "<=", ">", ">=", "!=")
+            if requires_iso and not (
+                    match and match["iso_day"] and value.isascii() and len(value) == 10):
+                continue
+            # Literal substrings lose the calendar parser's digit boundaries:
+            # 1月2日 matches 11月2日, 2 ottobre matches 12 ottobre, October 2 matches October 20.
+            if op == "contains" and match:
+                if match.start("zh_month") == 0 and match.end("zh_month") == 1 and int(value[0]) in (1, 2):
+                    continue
+                if match["it_day"] and len(match["it_day"]) == 1:
+                    continue
+                if match["iso_day"] and len(match["iso_day"]) == 1:
+                    continue
+                if match.start("en_day") == len(value) - 1 and int(value[-1]) in (1, 2, 3):
+                    continue
+            if match and _calendar_parts(match)[2] is not None and (
+                    (not requires_iso and _has_date_role(frame[col], roles.get(col)))
+                    or (_can_bind_share_day(frame[col], roles.get(col)) and _valid_date_prefix(frame[col], value))):
+                yield col, _calendar_parts(match), op, value
+
+    def day_rows(day_scope):
+        col = day_scope.col
+        hash_cols = {col} if hash_escaped_column(frame[col], roles.get(col)) else set()
+        rows, _ = _select_upload_scope(frame, day_scope, roles, hash_cols, None, bound_day_filters or ())
+        return rows
+
+    # A year omitted from the question may be inferred, but the same
+    # requested restriction must resolve identically on both sides.
+    shared_bindings = {}
+    shared_days = {}
+    for scope in scopes:
+        dates = {}
+        predicates = {}
+        for col, parts, op, value in bound_days(scope):
+            dates.setdefault((col, parts), set()).add(op)
+            predicates.setdefault((col, parts), []).append((col, op, value))
+        for i, (literal, (year, month, day), allowed, required_col) in enumerate(requested):
+            if i - 1 in ranges and i not in ranges:
+                continue
+            if i in ranges:
+                end_literal, (ey, em, ed), _, _ = requested[i + 1]
+                starts = {(col, y) for (col, (y, m, d)), ops in dates.items()
+                          if (required_col is None or col == required_col)
+                          and ">=" in ops and (year is None or year == y) and (month, day) == (m, d)}
+                if not starts:
+                    return literal
+                pairs = {(col, sy, y) for (col, (y, m, d)), ops in dates.items()
+                         if "<=" in ops and (ey is None or ey == y) and (em, ed) == (m, d)
+                         for start_col, sy in starts
+                         if col == start_col and (sy or 0, month, day) <= (y or 0, m, d)
+                         # An omitted year crosses January only when the calendar wraps.
+                         and ((year is not None and ey is not None)
+                              or (y or 0) - (sy or 0) == int((em, ed) < (month, day)))}
+                if not pairs:
+                    return end_literal
+                previous_pairs = shared_bindings.setdefault(i, pairs)
+                if previous_pairs != pairs:
+                    if {(c, s) for c, s, _ in previous_pairs} != {(c, s) for c, s, _ in pairs}:
+                        return literal
+                    return end_literal
+                if bound_day_filters is not None:
+                    for col, sy, y in pairs:
+                        bound_day_filters.add((col, ">=", f"{sy:04d}-{month:02d}-{day:02d}"))
+                        bound_day_filters.add((col, "<=", f"{y:04d}-{em:02d}-{ed:02d}"))
+                continue
+            bindings = set()
+            for (col, (y, m, d)), ops in dates.items():
+                if required_col is not None and col != required_col:
+                    continue
+                if (year is not None and year != y) or (month, day) != (m, d):
+                    continue
+                if allowed is not None:
+                    if matched := ops.intersection(allowed):
+                        bindings.update((col, y, op) for op in matched)
+                        if bound_day_filters is not None:
+                            bound_day_filters.update((col, op, f"{y:04d}-{m:02d}-{d:02d}") for op in matched)
+                elif ops & {"==", "contains"} or {">=", "<="} <= ops:
+                    bindings.add((col, y, "=="))
+                    if bound_day_filters is not None and "==" in ops and y is not None:
+                        bound_day_filters.add((col, "==", f"{y:04d}-{m:02d}-{d:02d}"))
+                    if bound_day_filters is not None and {">=", "<="} <= ops:
+                        bound_day_filters.update((col, op, f"{y:04d}-{m:02d}-{d:02d}") for op in (">=", "<="))
+                    # Compare only the requested day, before product filters.
+                    # Equal calendar parts can select different stored strings.
+                    if len(scopes) > 1:
+                        key = (col, (y, m, d))
+                        day_ops = {"==", "contains"}
+                        if {">=", "<="} <= ops:
+                            day_ops.update((">=", "<="))
+                        items = [item for item in predicates[key] if item[1] in day_ops]
+                        bounds = {op for _, op, v in items if v is None}
+                        window = UploadWindow(col, scope.window.start if ">=" in bounds else None,
+                                              scope.window.end if "<=" in bounds else None) if bounds else None
+                        current = UploadScope(col, tuple(item for item in items if item[2] is not None), window)
+                        prior = shared_days.setdefault(key, current)
+                        if prior == current:
+                            continue
+                        try:
+                            if not day_rows(prior).equals(day_rows(current)):
+                                return literal
+                        except ValueNotFound:
+                            return literal
+            if not bindings or shared_bindings.setdefault(i, bindings) != bindings:
+                return literal
+    return None
+
+
 def _validate_plan_comparisons(plan, question, *, bound):
     filters = [(item["op"], item["value"]) for item in plan.get("filters", ())]
     if bound and (operation := plan.get("operation")):
@@ -3334,7 +3577,7 @@ async def _run_planner(question, df, field_names, llm_call, field_meta, upload_k
                        bool(f.get("is_dimension")), bool(f.get("is_measure"))) for f in (field_meta or []))
         cache_key = (upload_key, question.strip(), schema, roles, UPLOAD_CALCULATION_SCHEMA_VERSION)
         if daily_locale is not None:
-            cache_key += ("daily-v2",)
+            cache_key += ("daily-v4",)
         if bind_answer:
             cache_key += ("published-plan-v1", previous_question)
         if (partition := cache_identity()) is not None:
@@ -3419,6 +3662,10 @@ async def _run_planner(question, df, field_names, llm_call, field_meta, upload_k
                     return outcome
                 return RowLevelOutcome("uncomputed", plan=plan)
             vplan = validate_plan(plan, df)
+            bound_day_filters = set()
+            if bind_answer and (dropped_day := _dropped_share_day(
+                    question, vplan, df, field_meta, bound_day_filters=bound_day_filters)):
+                return _dropped_value_refusal(dropped_day, plan)
             _validate_plan_comparisons(vplan, question, bound=bind_answer)
             if bind_answer and (missing_week := _missing_iso_week(df, vplan)):
                 # A valid but absent period must not be replanned into a different week.
@@ -3426,7 +3673,8 @@ async def _run_planner(question, df, field_names, llm_call, field_meta, upload_k
             # 严格模式: 筛选值在列里不存在就报错, 交回规划器重写; 重写后 (第二次) 仍然没有 -> 如实按 0 行回答。
             # 缓存里取出的计划一律走严格模式。
             with execution_timer():
-                res = execute_plan(df, vplan, question, field_meta, strict_values=(attempt == 1))
+                res = execute_plan(df, vplan, question, field_meta, strict_values=(attempt == 1),
+                                   bound_day_filters=bound_day_filters)
         except PlanError as e:
             operation = plan.get("operation", plan.get("daily"))
             if isinstance(operation, dict) and (operation.get("kind") == "calendar" or "daily" in plan):

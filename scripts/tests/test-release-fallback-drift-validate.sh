@@ -243,7 +243,7 @@ assert_refused() {
     assert_count 0 'WEB_DEPLOY' "$CASE_LOG"
 }
 
-# Java 回退构建期间 main 前进。即使 tree 未变，也为新 HEAD 构建一次再部署。
+# Java 回退构建期间 main 前进。完整 tree 未变时，复核新 HEAD 并复用已构建的 JAR。
 setup_repo java_drift_recovers
 commit_change backend/java/cretas-api/Service.java
 publish_head
@@ -252,9 +252,9 @@ make_descendant_main
 MOCK_DRIFT_SHA=$DRIFT_SHA run_release \
     || fail 'Java fallback build did not recover from a main that contains the release commits'
 assert_recovered
-assert_count 2 'JAVA_BUILD' "$CASE_LOG"
+assert_count 1 'JAVA_BUILD' "$CASE_LOG"
 assert_count 1 "JAVA_BUILD $initial_commit" "$CASE_LOG"
-assert_count 1 "JAVA_BUILD $DRIFT_SHA" "$CASE_LOG"
+assert_count 0 "JAVA_BUILD $DRIFT_SHA" "$CASE_LOG"
 assert_count 1 'JAVA_DEPLOY' "$CASE_LOG"
 
 setup_repo web_drift_recovers
@@ -276,8 +276,8 @@ make_descendant_main
 MOCK_DRIFT_SHA=$DRIFT_SHA run_release \
     || fail 'parallel fallback build did not recover from a main that contains the release commits'
 assert_recovered
-assert_count 2 'JAVA_BUILD' "$CASE_LOG"
-assert_count 1 "JAVA_BUILD $DRIFT_SHA" "$CASE_LOG"
+assert_count 1 'JAVA_BUILD' "$CASE_LOG"
+assert_count 0 "JAVA_BUILD $DRIFT_SHA" "$CASE_LOG"
 assert_count 1 'WEB_BUILD' "$CASE_LOG"
 assert_count 1 'JAVA_DEPLOY' "$CASE_LOG"
 assert_count 1 'WEB_DEPLOY' "$CASE_LOG"

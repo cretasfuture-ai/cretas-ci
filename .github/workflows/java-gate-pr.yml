@@ -34,7 +34,7 @@ concurrency:
   # merge_group 下没有 pull_request.number: 若只用它, 所有队列运行同组互相取消 ⇒ 回落到 github.ref
   # (队列分支 gh-readonly-queue/... 每个合并组唯一)。
   # An unrelated label must never cancel a queued or running gate for this PR.
-  group: java-pr-gate-${{ (github.event.action == 'labeled' && github.event.label.name != 'ci-hosted' && github.event.label.name != 'java-full-ready' && format('ignored-label-{0}', github.run_id)) || github.event.pull_request.number || github.ref }}
+  group: java-pr-gate-${{ (github.event.action == 'labeled' && github.event.label.name != 'ci-hosted' && github.event.label.name != 'java-full-ready' && format('ignored-label-{0}', github.run_id)) || (github.event.label.name == 'java-full-ready' && format('full-{0}', github.event.pull_request.number)) || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -443,9 +443,11 @@ jobs:
           fi
           exit "$rc"
 
+  # Only the label event reuses the existing PR checks. A synchronize
+  # with the label retained must still run PostgreSQL on the new merge tree.
   postgres-reversal-concurrency-shard:
     needs: [changes, shared-bytecode]
-    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.run != 'false' }}
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.run != 'false' && github.event.label.name != 'java-full-ready' }}
     name: postgres-reversal-concurrency-shard (${{ matrix.shard }}/7)
     # 2026-11-18 (Steve 撤销「公开仓库禁自建 runner」, 前提实测更快): 本仓库分支的 PR 和合并队列跑在
     # canada-mini 自建 runner (共用槽池标签 cretas-mini, 最多 4 槽); fork PR 一律托管 (陌生人代码不上我们的机器)。
@@ -657,7 +659,7 @@ jobs:
   # run=false / fast-contracts 被全量套件覆盖时，仅跳过 checkout 和分片判定步骤。
   # changes 失败优先报错。其余场景沿用分片判定脚本（包括同一 PR 头上更新 run 的取消交接）。
   fast-contracts:
-    name: ${{ (github.event.action == 'labeled' && github.event.label.name != 'ci-hosted' && github.event.label.name != 'java-full-ready') && 'fast-contracts (ignored label)' || 'fast-contracts' }}
+    name: ${{ (github.event.action == 'labeled' && github.event.label.name != 'ci-hosted') && 'fast-contracts (ignored label)' || 'fast-contracts' }}
     needs: [changes, fast-contracts-shard]
     if: ${{ always() && needs.changes.result != 'skipped' }}
     runs-on: ${{ (vars.CI_RUNNER_ALL_MINI == '1' && github.event_name != 'merge_group' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !contains(github.event.pull_request.labels.*.name, 'ci-hosted')) && 'cretas-mini' || (github.run_attempt == '1' && needs.changes.outputs.runner == 'cretas-mini' && needs.changes.outputs.route_policy == 'v3' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'merge_group' && needs.changes.outputs.mini_group_verified == 'true')) && !contains(github.event.pull_request.labels.*.name, 'ci-hosted') && 'cretas-mini' || 'ubuntu-latest') }}
@@ -687,7 +689,7 @@ jobs:
         run: bash scripts/ci/java-gate-shard-summary.sh fast-contracts "$RESULT"
 
   postgres-reversal-concurrency:
-    name: ${{ (github.event.action == 'labeled' && github.event.label.name != 'ci-hosted' && github.event.label.name != 'java-full-ready') && 'postgres-reversal-concurrency (ignored label)' || 'postgres-reversal-concurrency' }}
+    name: ${{ (github.event.action == 'labeled' && github.event.label.name != 'ci-hosted') && 'postgres-reversal-concurrency (ignored label)' || 'postgres-reversal-concurrency' }}
     needs: [changes, postgres-reversal-concurrency-shard]
     if: ${{ always() && needs.changes.result != 'skipped' }}
     # 和 PG 分片同一条自建路由 (见 postgres-reversal-concurrency-shard 注释): PG 这条线首尾的小作业也在 mini 上,
@@ -705,12 +707,12 @@ jobs:
           echo '::error::Java Gate change detection did not succeed'
           exit 1
       - uses: actions/checkout@v4
-        if: ${{ needs.changes.outputs.run != 'false' }}
+        if: ${{ needs.changes.outputs.run != 'false' && github.event.label.name != 'java-full-ready' }}
         with:
           sparse-checkout: scripts/ci/java-gate-shard-summary.sh
           sparse-checkout-cone-mode: false
       - name: Require every shard to succeed
-        if: ${{ needs.changes.outputs.run != 'false' }}
+        if: ${{ needs.changes.outputs.run != 'false' && github.event.label.name != 'java-full-ready' }}
         env:
           RESULT: ${{ needs.postgres-reversal-concurrency-shard.result }}
           EVENT_NAME: ${{ github.event_name }}
@@ -722,7 +724,7 @@ jobs:
   factory-restore-cli:
     name: factory-restore-cli
     needs: changes
-    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.restore_cli != 'false' }}
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.restore_cli != 'false' && github.event.label.name != 'java-full-ready' }}
     runs-on: ${{ (vars.CI_RUNNER_ALL_MINI == '1' && github.event_name != 'merge_group' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !contains(github.event.pull_request.labels.*.name, 'ci-hosted')) && 'cretas-mini' || 'ubuntu-latest' }}
     timeout-minutes: 25
     env:

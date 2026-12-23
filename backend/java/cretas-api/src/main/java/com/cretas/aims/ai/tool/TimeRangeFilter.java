@@ -10,11 +10,14 @@ import java.text.Normalizer;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.Month;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
+import java.time.format.TextStyle;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -102,6 +105,67 @@ public final class TimeRangeFilter {
     private static final TimeNormalizationRules RELATIVE_TIME = new TimeNormalizationRules();
     private static final Map<RelativePeriod, Pattern> SALES_ORDER_PERIODS = salesOrderPeriods();
 
+    private static final Map<String, Month> ITALIAN_MONTHS = Arrays.stream(Month.values())
+            .collect(Collectors.toUnmodifiableMap(m -> m.getDisplayName(TextStyle.FULL, Locale.ITALIAN), m -> m));
+    private static final Pattern ITALIAN_MONTH = Pattern.compile(
+            "(?iu)\\b(in\\h+)?(" + String.join("|", ITALIAN_MONTHS.keySet()) + ")\\b");
+    // 年份限定和相对日期可以出现在月名之前或之后，与月名相隔多个词。
+    // 修饰词和时间单位之间可有一个拼写出的数量词，如 ultimi due mesi。
+    private static final String OPTIONAL_ITALIAN_COUNT = "\\s+(?:\\p{L}+\\s+)?";
+    private static final String ITALIAN_WEEKDAY =
+            "(?:(?:luned|marted|mercoled|gioved|venerd)[ìi]|sabato|domenica)";
+    private static final String WEEKDAY_MODIFIER =
+            "(?:scors[oa]|passat[oa]|prossim[oa]|quest[oa]|ultim[oa]|precedente|corrente|successiv[oa])";
+    // Unicode word boundaries include the final accented vowel in lunedì, martedì, etc.
+    private static final Pattern ITALIAN_RELATIVE_WEEKDAY = Pattern.compile(
+            "(?iU)\\b(?:" + ITALIAN_WEEKDAY + "\\s+" + WEEKDAY_MODIFIER
+                    + "|" + WEEKDAY_MODIFIER + "\\s+" + ITALIAN_WEEKDAY + ")\\b");
+    private static final Pattern ITALIAN_RELATIVE_DAY = Pattern.compile(
+            "(?iu)\\b(?:oggi|ieri|domani|altroieri|avantieri|dopodomani"
+                    + "|giorn[oi]\\s+(?:fa|prima|dopo|precedent[ei]|successiv[oi])"
+                    + "|(?:precedente|successivo)\\s+giorno"
+                    + "|(?:ultimi|scorsi|passati|prossimi|precedenti|successivi)" + OPTIONAL_ITALIAN_COUNT + "giorni)\\b");
+    private static final Pattern ITALIAN_RELATIVE_HOUR = Pattern.compile(
+            "(?iu)\\b(?:or[ae]\\s+(?:fa|prima|dopo|precedent[ei]|successiv[oi])"
+                    + "|(?:ultim[ei]|scors[ei]|passat[ei]|prossim[ei]|precedent[ei]|successiv[ei])"
+                    + OPTIONAL_ITALIAN_COUNT + "or[ae])\\b");
+    private static final Pattern ITALIAN_YEAR = Pattern.compile("(?iu)\\bann[oi]\\b");
+    private static final Pattern ITALIAN_ORDINAL_QUARTER = Pattern.compile(
+            "(?iu)\\b(?:primo|secondo|terzo|quarto)\\s+trimestre\\b");
+    private static final Pattern ITALIAN_ORDINAL_SEMESTER = Pattern.compile(
+            "(?iu)\\b(?:primo|secondo)\\s+semestre\\b");
+    private static final String MONTH_QUARTER_OR_SEMESTER_MODIFIER =
+            "(?:scors[oi]|passat[oi]|prossim[oi]|quest[oi]|ultim[oi]|precedent[ei]|corrent[ei]|successiv[oi])";
+    private static final Pattern ITALIAN_RELATIVE_MONTH_QUARTER_OR_SEMESTER = Pattern.compile(
+            "(?iu)\\b(?:(?:mes|trimestr|semestr)[ei]\\s+(?:" + MONTH_QUARTER_OR_SEMESTER_MODIFIER + "|fa|prima|dopo)"
+                    + "|" + MONTH_QUARTER_OR_SEMESTER_MODIFIER + OPTIONAL_ITALIAN_COUNT + "(?:mes|trimestr|semestr)[ei])\\b");
+    private static final String RELATIVE_WEEK_MODIFIER =
+            "(?:scors[ae]|passat[ae]|prossim[ae]|quest[ae]|ultim[ae]|precedent[ei]|corrent[ei]|successiv[ae])";
+    private static final Pattern ITALIAN_RELATIVE_WEEK = Pattern.compile(
+            "(?iu)\\b(?:settiman[ae]\\s+(?:" + RELATIVE_WEEK_MODIFIER + "|fa|prima|dopo)"
+                    + "|" + RELATIVE_WEEK_MODIFIER + OPTIONAL_ITALIAN_COUNT + "settiman[ae])\\b");
+    private static final Pattern MONTH_MODIFIER = Pattern.compile(
+            "(?iu)\\h*(?:scorso|passato|prossimo|di|del|dello|dell['’]anno)\\b");
+
+    // 仅取单独的无年份月份实体。裸月名可能是名称，并列月份不能只取其中一个。
+    private static Month italianCalendarMonth(String text) {
+        var match = ITALIAN_MONTH.matcher(text);
+        if (!match.find() || match.group(1) == null || TIME_WORDS.matcher(text).find()
+                || ITALIAN_YEAR.matcher(text).find()
+                || ITALIAN_RELATIVE_DAY.matcher(text).find()
+                || ITALIAN_RELATIVE_HOUR.matcher(text).find()
+                || ITALIAN_RELATIVE_WEEKDAY.matcher(text).find()
+                || ITALIAN_RELATIVE_WEEK.matcher(text).find()
+                || ITALIAN_RELATIVE_MONTH_QUARTER_OR_SEMESTER.matcher(text).find()
+                || ITALIAN_ORDINAL_QUARTER.matcher(text).find()
+                || ITALIAN_ORDINAL_SEMESTER.matcher(text).find()
+                || MONTH_MODIFIER.matcher(text).region(match.end(), text.length()).lookingAt()) {
+            return null;
+        }
+        Month month = ITALIAN_MONTHS.get(match.group(2).toLowerCase(Locale.ITALIAN));
+        return match.find() ? null : month;
+    }
+
     /** 用户写明的公历日期。识别到无效日期或不完整区间时，请调用方要求更正。 */
     public static DateRangeUtils.DateRange explicitCalendarRange(String input, LocalDate today) {
         if (input == null) return null;
@@ -132,6 +196,13 @@ public final class TimeRangeFilter {
                 requireSingleCalendarExpression(text, month.start(), month.end());
                 String rawMonth = month.group(2) == null ? month.group(3) : month.group(2);
                 YearMonth period = YearMonth.of(Integer.parseInt(month.group(1)), Integer.parseInt(rawMonth));
+                return DateRangeUtils.range(period.atDay(1), period.atEndOfMonth());
+            }
+            Month named = italianCalendarMonth(text);
+            if (named != null) {
+                // 和中文无年份月份一致，取工厂当地最近一次该月。
+                YearMonth period = YearMonth.of(today.getYear(), named);
+                if (period.isAfter(YearMonth.from(today))) period = period.minusYears(1);
                 return DateRangeUtils.range(period.atDay(1), period.atEndOfMonth());
             }
             return null;
@@ -238,7 +309,8 @@ public final class TimeRangeFilter {
 
     /** 用户原话里是否说了时间; 没说时预处理补出的日期不能算「你说的」。 */
     public static boolean mentionsTime(String userInput) {
-        return userInput != null && TIME_WORDS.matcher(userInput).find();
+        return userInput != null && (TIME_WORDS.matcher(userInput).find()
+                || italianCalendarMonth(Normalizer.normalize(userInput, Normalizer.Form.NFKC)) != null);
     }
 
     /** 放宽后的结果说明 (进结果 windowNotice, 格式化时放在答案前)。 */

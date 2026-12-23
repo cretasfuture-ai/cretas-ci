@@ -2,8 +2,8 @@
  "version": 1,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "9ed582f70337a37d3e6692d46d42da787fce7999",
- "fingerprint": "471c6988316d98b1b76d106cc8b73e0116a043621fb1c87a6d7261d76dce774c",
+ "source_head": "9c935a4d51e326a5ca97c58b2a4256a58df5ba27",
+ "fingerprint": "2a799e1185fb79965a7b401c097b716ac5a898245a366e91a487bf23de97cf5c",
  "purpose": "Luna 与 Terra 各自独立依据本标准判断 NEED_CLARIFY；只读意图的参数来自 Java Tool 源码。老师一致仍只是银标。",
  "rules": [
   {
@@ -11,7 +11,7 @@
    "label": "NEED_CLARIFY",
    "rule": "只有含糊动词（弄/处理/整/搞/安排/看着办/弄一下），说不出是查看还是新建、修改、删除、审批、确认，而该对象在候选里既有只读查询又有会改数据的功能：必须先问用户要查还是要办。不要替用户补出未表达的操作意愿。",
    "source": [
-    "backend/python/ai/matcher/decision.py:150"
+    "backend/python/ai/matcher/decision.py:152"
    ],
    "note": "含糊动词 + 只读功能唯一（候选里该对象没有写功能）时不适用本条，按 G5 直接选查询。",
    "brief": "只有含糊动词（弄/处理/整/搞一下），候选里该对象既有查询又有改数据的功能 → 问要查还是要办；该对象只有查询功能则直接选查询"
@@ -21,7 +21,7 @@
    "label": "NEED_CLARIFY",
    "rule": "候选里有两个以上功能都说得通、含义不同，state 也无法排除其中之一：先问用户要哪一个。",
    "source": [
-    "backend/python/ai/matcher/decision.py:501"
+    "backend/python/ai/matcher/decision.py:503"
    ],
    "brief": "两个以上候选都说得通、含义不同，state 也排除不了 → 问"
   },
@@ -39,8 +39,8 @@
    "label": "NEED_CLARIFY",
    "rule": "功能已经确定，但该功能 intents[*].must_ask 里的参数（必填且无默认值）在当前句和 state 里都拿不到：先问这个参数。只看 must_ask；defaults 和 optional 里的参数缺了不问。",
    "source": [
-    "backend/python/ai/matcher/decision.py:504",
-    "backend/python/ai/matcher/decision.py:125"
+    "backend/python/ai/matcher/decision.py:506",
+    "backend/python/ai/matcher/decision.py:127"
    ],
    "brief": "功能已定，但它的 must_ask 参数在句子和 state 里都没有 → 问；defaults/其余参数缺了不问"
   },
@@ -49,7 +49,7 @@
    "label": "NEW_TASK",
    "rule": "功能确定、must_ask 都有了（或该功能没有 must_ask），其余参数有默认值或可以不填：直接选该功能，不要澄清。例如“帮我看看订单”对应订单列表且无必填参数 → NEW_TASK；时间范围、条数、排序缺省时用默认值。也不要把具体对象的查询扩大成全局总览。",
    "source": [
-    "backend/python/ai/matcher/decision.py:154"
+    "backend/python/ai/matcher/decision.py:156"
    ],
    "brief": "功能已定、must_ask 齐全或没有 → 直接选（如“看看订单”→订单列表），不要扩大成总览"
   },
@@ -76,7 +76,7 @@
    "label": "NEED_CLARIFY",
    "rule": "state.pending_fields 不为空（系统正在等用户回答这些字段），而当前句没有给出其中任何一个字段的值，只是含糊地催促或重复任务（如“这个先弄一下”“看一下”“帮我处理”），也没有换任务或取消：是 NEED_CLARIFY（继续追问该字段），不是 CHANGE_PARAM——CHANGE_PARAM 要求句子里真的有新参数值。",
    "source": [
-    "backend/python/ai/matcher/decision.py:502",
+    "backend/python/ai/matcher/decision.py:504",
     "scripts/finetune/distill_pipeline.py:33"
    ],
    "brief": "pending_fields 不为空，句子没给出其中任何字段的值，只是含糊催促/重复任务 → NEED_CLARIFY（不是 CHANGE_PARAM）"
@@ -209,7 +209,7 @@
      "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/StockAlertWorkdeskTool.java:72"
     ],
     "REPORT_INVENTORY": [
-     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportInventoryTool.java:43"
+     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportInventoryTool.java:44"
     ]
    }
   },
@@ -517,10 +517,10 @@
      "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/factorycatalog/ProductSalesRankingTool.java:48"
     ],
     "REPORT_FINANCE": [
-     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinanceTool.java:47"
+     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinanceTool.java:48"
     ],
     "INCOME_STATEMENT_QUERY": [
-     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:58"
+     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:59"
     ],
     "ACCOUNTS_RECEIVABLE_AGING": [
      "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AccountsReceivableAgingTool.java:69"
@@ -796,7 +796,7 @@
      "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/lineage/LineageQueryTool.java:118"
     ],
     "REPORT_KPI": [
-     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportKpiTool.java:42"
+     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportKpiTool.java:47"
     ],
     "INDICATOR_COMPARISON": [
      "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/indicator/IndicatorComparisonTool.java:66"
@@ -1707,22 +1707,22 @@
     {
      "param": "month",
      "description": "月份 1-12 (可选, 默认本月)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/BalanceSheetQueryTool.java:76",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/BalanceSheetQueryTool.java:78",
      "default": "见描述"
     },
     {
      "param": "year",
      "description": "年份 (可选, 默认本年)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/BalanceSheetQueryTool.java:69",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/BalanceSheetQueryTool.java:71",
      "default": "见描述"
     }
    ],
    "optional": [],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/BalanceSheetQueryTool.java:59"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/BalanceSheetQueryTool.java:60"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/BalanceSheetQueryTool.java:84"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/BalanceSheetQueryTool.java:86"
    ]
   },
   "BATCH_CONSUMPTION_QUERY": {
@@ -1945,34 +1945,34 @@
     {
      "param": "endMonth",
      "description": "结束月 1-12 (可选, 默认与起始月相同)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:86",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:88",
      "default": "见描述"
     },
     {
      "param": "endYear",
      "description": "结束年 (可选, 默认与起始年相同)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:79",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:81",
      "default": "见描述"
     },
     {
      "param": "startMonth",
      "description": "起始月 1-12 (可选, 默认本月)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:74",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:76",
      "default": "见描述"
     },
     {
      "param": "startYear",
      "description": "起始年 (可选, 默认本年)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:67",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:69",
      "default": "见描述"
     }
    ],
    "optional": [],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:57"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:58"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:94"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:96"
    ]
   },
   "COLD_CHAIN_ALERT_ACTIVE": {
@@ -2572,28 +2572,28 @@
     {
      "param": "compareType",
      "description": "对比类型：time_period(时间段对比), worker_ranking(工人效率排名), both(两者都要)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/EfficiencyComparisonTool.java:66",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/EfficiencyComparisonTool.java:74",
      "default": "both"
     },
     {
      "param": "period",
      "description": "对比周期：week(本周vs上周), month(本月vs上月), quarter(本季度vs上季度)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/EfficiencyComparisonTool.java:59",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/EfficiencyComparisonTool.java:67",
      "default": "week"
     },
     {
      "param": "topN",
      "description": "工人排名展示前N名，默认10",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/EfficiencyComparisonTool.java:72",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/EfficiencyComparisonTool.java:80",
      "default": "10"
     }
    ],
    "optional": [],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/EfficiencyComparisonTool.java:48"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/EfficiencyComparisonTool.java:50"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/EfficiencyComparisonTool.java:81"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/EfficiencyComparisonTool.java:89"
    ]
   },
   "EQUIPMENT_MAINTENANCE": {
@@ -3163,25 +3163,25 @@
     {
      "param": "endMonth",
      "description": "结束月 1-12 (可选, 默认与起始月相同)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:91",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:93",
      "default": "见描述"
     },
     {
      "param": "endYear",
      "description": "结束年 (可选, 默认与起始年相同)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:84",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:86",
      "default": "见描述"
     },
     {
      "param": "startMonth",
      "description": "起始月 1-12 (可选, 默认本月)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:79",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:81",
      "default": "见描述"
     },
     {
      "param": "startYear",
      "description": "起始年 (可选, 默认本年)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:72",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:74",
      "default": "见描述"
     }
    ],
@@ -3189,24 +3189,24 @@
     {
      "param": "compare",
      "description": "利润变动、下降原因或两期对比时为 true。缺少月份时仍传 true，不猜月份。",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:65"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:67"
     },
     {
      "param": "comparisonMonth",
      "description": "比较的基准月份 YYYY-MM",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:68"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:70"
     },
     {
      "param": "month",
      "description": "比较的目标月份 YYYY-MM",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:67"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:69"
     }
    ],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:58"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:59"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:99"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:101"
    ],
    "confusions": [
     "C_MONEY_VIEW"
@@ -3680,61 +3680,61 @@
     {
      "param": "month",
      "description": "月份 1-12 (可选, 默认本月)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/BalanceSheetQueryTool.java:76",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/BalanceSheetQueryTool.java:78",
      "default": "见描述"
     },
     {
      "param": "year",
      "description": "年份 (可选, 默认本年)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/BalanceSheetQueryTool.java:69",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/BalanceSheetQueryTool.java:71",
      "default": "见描述"
     },
     {
      "param": "endMonth",
      "description": "结束月 1-12 (可选, 默认与起始月相同)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:91",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:93",
      "default": "见描述"
     },
     {
      "param": "endYear",
      "description": "结束年 (可选, 默认与起始年相同)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:84",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:86",
      "default": "见描述"
     },
     {
      "param": "startMonth",
      "description": "起始月 1-12 (可选, 默认本月)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:79",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:81",
      "default": "见描述"
     },
     {
      "param": "startYear",
      "description": "起始年 (可选, 默认本年)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:72",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:74",
      "default": "见描述"
     },
     {
      "param": "endMonth",
      "description": "结束月 1-12 (可选, 默认与起始月相同)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:86",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:88",
      "default": "见描述"
     },
     {
      "param": "endYear",
      "description": "结束年 (可选, 默认与起始年相同)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:79",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:81",
      "default": "见描述"
     },
     {
      "param": "startMonth",
      "description": "起始月 1-12 (可选, 默认本月)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:74",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:76",
      "default": "见描述"
     },
     {
      "param": "startYear",
      "description": "起始年 (可选, 默认本年)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:67",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:69",
      "default": "见描述"
     },
     {
@@ -3760,17 +3760,17 @@
     {
      "param": "compare",
      "description": "利润变动、下降原因或两期对比时为 true。缺少月份时仍传 true，不猜月份。",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:65"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:67"
     },
     {
      "param": "comparisonMonth",
      "description": "比较的基准月份 YYYY-MM",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:68"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:70"
     },
     {
      "param": "month",
      "description": "比较的目标月份 YYYY-MM",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:67"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:69"
     },
     {
      "param": "ownerId",
@@ -3780,9 +3780,9 @@
    ],
    "schema_source": [
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/PeriodStatusQueryTool.java:53",
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/BalanceSheetQueryTool.java:59",
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:58",
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:57",
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/BalanceSheetQueryTool.java:60",
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:59",
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:58",
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/WageCostSummaryTool.java:53",
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/OpportunityFunnelStatsTool.java:53",
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CommissionPendingTotalTool.java:56",
@@ -3790,9 +3790,9 @@
    ],
    "required_source": [
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/PeriodStatusQueryTool.java:77",
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/BalanceSheetQueryTool.java:84",
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:99",
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:94",
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/BalanceSheetQueryTool.java:86",
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/IncomeStatementQueryTool.java:101",
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CashflowStatementQueryTool.java:96",
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/WageCostSummaryTool.java:77",
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/OpportunityFunnelStatsTool.java:70",
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CommissionPendingTotalTool.java:65",
@@ -3920,6 +3920,12 @@
    "must_ask": [],
    "defaults": [
     {
+     "param": "groupBy",
+     "description": "none（默认）= 逐笔列出订单。仅指定时间范围、订单状态或单个客户时选 none。",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/crm/OrderListTool.java:74",
+     "default": "见描述"
+    },
+    {
      "param": "page",
      "description": "页码（从1开始）",
      "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/crm/OrderListTool.java:55",
@@ -3939,11 +3945,6 @@
      "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/crm/OrderListTool.java:73"
     },
     {
-     "param": "groupBy",
-     "description": "要按客户比较、排名或汇总订单时填 customer (例如问哪个客户买得最多、各客户各下了多少单); ",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/crm/OrderListTool.java:74"
-    },
-    {
      "param": "startDate",
      "description": "订单日期开始 (含), YYYY-MM-DD",
      "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/crm/OrderListTool.java:72"
@@ -3958,7 +3959,7 @@
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/crm/OrderListTool.java:53"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/crm/OrderListTool.java:90"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/crm/OrderListTool.java:91"
    ],
    "confusions": [
     "C_ORDER_KIND"
@@ -5290,7 +5291,7 @@
     {
      "param": "period",
      "description": "时间周期：today(今日), week(本周), month(本月), quarter(本季度), year(本年)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinanceTool.java:59",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinanceTool.java:61",
      "default": "month"
     }
    ],
@@ -5298,29 +5299,29 @@
     {
      "param": "costCenter",
      "description": "成本中心ID，筛选特定成本中心的数据",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinanceTool.java:86"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinanceTool.java:88"
     },
     {
      "param": "endDate",
      "description": "结束日期，格式: yyyy-MM-dd",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinanceTool.java:73"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinanceTool.java:75"
     },
     {
      "param": "financeType",
      "description": "财务类型筛选",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinanceTool.java:80"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinanceTool.java:82"
     },
     {
      "param": "startDate",
      "description": "开始日期，格式: yyyy-MM-dd",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinanceTool.java:66"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinanceTool.java:68"
     }
    ],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinanceTool.java:47"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinanceTool.java:48"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinanceTool.java:95"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinanceTool.java:97"
    ],
    "confusions": [
     "C_MONEY_VIEW"
@@ -5336,10 +5337,10 @@
    "defaults": [],
    "optional": [],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinishedGoodsStockTool.java:39"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinishedGoodsStockTool.java:40"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinishedGoodsStockTool.java:42"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinishedGoodsStockTool.java:43"
    ]
   },
   "REPORT_INVENTORY": {
@@ -5353,7 +5354,7 @@
     {
      "param": "period",
      "description": "时间周期：today(今日), week(本周), month(本月), quarter(本季度), year(本年)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportInventoryTool.java:55",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportInventoryTool.java:57",
      "default": "today"
     }
    ],
@@ -5361,29 +5362,29 @@
     {
      "param": "category",
      "description": "物料类别筛选",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportInventoryTool.java:82"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportInventoryTool.java:84"
     },
     {
      "param": "endDate",
      "description": "结束日期，格式: yyyy-MM-dd",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportInventoryTool.java:69"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportInventoryTool.java:71"
     },
     {
      "param": "startDate",
      "description": "开始日期，格式: yyyy-MM-dd",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportInventoryTool.java:62"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportInventoryTool.java:64"
     },
     {
      "param": "warehouseId",
      "description": "仓库ID，筛选特定仓库的库存数据",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportInventoryTool.java:75"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportInventoryTool.java:77"
     }
    ],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportInventoryTool.java:43"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportInventoryTool.java:44"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportInventoryTool.java:96"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportInventoryTool.java:98"
    ],
    "confusions": [
     "C_LOW_STOCK"
@@ -5400,7 +5401,7 @@
     {
      "param": "period",
      "description": "时间周期：today(今日), week(本周), month(本月), quarter(本季度), year(本年)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportKpiTool.java:54",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportKpiTool.java:59",
      "default": "month"
     }
    ],
@@ -5408,29 +5409,29 @@
     {
      "param": "departmentId",
      "description": "部门ID，筛选特定部门的KPI数据",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportKpiTool.java:81"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportKpiTool.java:86"
     },
     {
      "param": "endDate",
      "description": "结束日期，格式: yyyy-MM-dd",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportKpiTool.java:68"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportKpiTool.java:73"
     },
     {
      "param": "kpiCategory",
      "description": "KPI类别筛选",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportKpiTool.java:75"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportKpiTool.java:80"
     },
     {
      "param": "startDate",
      "description": "开始日期，格式: yyyy-MM-dd",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportKpiTool.java:61"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportKpiTool.java:66"
     }
    ],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportKpiTool.java:42"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportKpiTool.java:47"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportKpiTool.java:90"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportKpiTool.java:95"
    ],
    "confusions": [
     "C_INDICATOR"
@@ -5564,34 +5565,34 @@
     {
      "param": "channel",
      "description": "用户指定的单一实际销售渠道原值。与产品和客户来源是独立维度，未明确时省略",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportSalesMarginSummaryTool.java:69"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportSalesMarginSummaryTool.java:71"
     },
     {
      "param": "channelRequested",
      "description": "用户要求按销售渠道查询时为 true，渠道原值缺失时也填 true；全厂合计时省略",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportSalesMarginSummaryTool.java:70"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportSalesMarginSummaryTool.java:72"
     },
     {
      "param": "endDate",
      "description": "所查销售期间的截止日期（含），yyyy-MM-dd",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportSalesMarginSummaryTool.java:67"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportSalesMarginSummaryTool.java:69"
     },
     {
      "param": "period",
      "description": "快捷周期: last_week / this_week / this_month / last_month；与日期同时给时以日期为准",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportSalesMarginSummaryTool.java:68"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportSalesMarginSummaryTool.java:70"
     },
     {
      "param": "startDate",
      "description": "所查销售期间的起始日期（含），yyyy-MM-dd",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportSalesMarginSummaryTool.java:66"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportSalesMarginSummaryTool.java:68"
     }
    ],
    "schema_source": [
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportSalesMarginSummaryTool.java:61"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportSalesMarginSummaryTool.java:76"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportSalesMarginSummaryTool.java:78"
    ]
   },
   "REPORT_TRENDS": {
@@ -6989,19 +6990,19 @@
     {
      "param": "capabilityId",
      "description": "能力标识（spc / correlation）。给了就直接用，不再从原话里判断",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/system/UnsupportedCapabilityTool.java:61"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/system/UnsupportedCapabilityTool.java:63"
     },
     {
      "param": "question",
      "description": "用户原话，用于判断问的是哪一项做不到的能力",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/system/UnsupportedCapabilityTool.java:56"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/system/UnsupportedCapabilityTool.java:58"
     }
    ],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/system/UnsupportedCapabilityTool.java:49"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/system/UnsupportedCapabilityTool.java:51"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/system/UnsupportedCapabilityTool.java:70"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/system/UnsupportedCapabilityTool.java:72"
    ]
   },
   "WAGE_COST_SUMMARY": {

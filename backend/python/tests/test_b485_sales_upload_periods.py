@@ -29,8 +29,8 @@ def app(monkeypatch, tmp_path):
         db.exec_driver_sql("""
             CREATE TABLE smart_bi_sales_data (
                 factory_id TEXT, upload_id INTEGER, order_date DATE,
-                product_id TEXT, product_name TEXT, product_category TEXT, amount INTEGER,
-                quantity INTEGER DEFAULT 1, profit INTEGER, cost INTEGER,
+                product_id TEXT, product_name TEXT, product_category TEXT, amount NUMERIC(15,2),
+                quantity NUMERIC(15,4) DEFAULT 1, profit INTEGER, cost INTEGER,
                 monthly_target INTEGER, salesperson_name TEXT, customer_name TEXT
             )
         """)
@@ -503,6 +503,43 @@ async def test_sequence_total_preserves_partial_sync_and_equal_sales(app, monkey
     assert [c["rawValue"] for c in data["overview"]["kpiCards"]] == [60, 4]
     assert [p["amount"] for p in data["trendChart"]["data"]] == [60]
     assert {p["name"]: p["value"] for p in data["productRanking"]} == {"P": 20, "T": 20, "U": 20}
+
+
+@pytest.mark.asyncio
+async def test_precision_normalized_identity_deduplicates_one_to_one(app, monkeypatch):
+    """Dynamic precision must match the production NUMERIC(15,2)/(15,4) row."""
+    sales_policy(monkeypatch, True)
+    day = "2026-12-01"
+    headers = ["订单日期", "序号", "产品名", "产品分类", "销售金额", "数量", "客户名称", "销售员"]
+    payload = {
+        "订单日期": day, "序号": 1, "产品名": "P", "产品分类": "P",
+        "销售金额": "10.005", "数量": "1.23455", "客户名称": "C", "销售员": "S",
+    }
+    with connection.get_db_context() as db, db.begin():
+        db.exec_driver_sql("UPDATE smart_bi_pg_excel_uploads SET context_info=? WHERE id=12",
+                           (json.dumps({"headers": headers}),))
+        db.exec_driver_sql("INSERT INTO smart_bi_dynamic_data VALUES ('F001',12,?,'销售明细')",
+                           (json.dumps(payload),))
+        # PostgreSQL production storage is NUMERIC(15,2) / NUMERIC(15,4).
+        db.exec_driver_sql("INSERT INTO smart_bi_dynamic_data VALUES ('F001',12,?,'销售明细')",
+                           (json.dumps({**payload, "序号": 2}),))
+    with connection.get_cretas_db_context() as db, db.begin():
+        db.exec_driver_sql("""
+            INSERT INTO smart_bi_sales_data
+                (factory_id, upload_id, order_date, product_name, product_category,
+                 customer_name, salesperson_name, quantity, amount)
+            VALUES ('F001',12,?,?,?,?,?,?,?)
+        """, (day, "P", "P", "C", "S", "1.2346", "10.01"))
+
+    async with AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/api/mobile/F001/smart-bi/analysis/sales",
+                                    params={"startDate": day, "endDate": day})
+    assert response.status_code == 200
+    data = response.json()["data"]
+    # One production row consumes one dynamic copy; the second real detail remains.
+    assert [c["rawValue"] for c in data["overview"]["kpiCards"]] == [20.015, 2]
+    assert [p["amount"] for p in data["trendChart"]["data"]] == [20.02]
+    assert {p["name"]: p["value"] for p in data["productRanking"]} == {"P": 20.02}
 
 
 def sales_policy(monkeypatch, allowed):

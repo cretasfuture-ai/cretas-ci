@@ -1740,6 +1740,20 @@ def _sales_cells(data, headers):
     return cells, ambiguous
 
 
+# ``smart_bi_sales_data`` stores these fields as NUMERIC(15,2) and
+# NUMERIC(15,4), respectively.  Dynamic upload JSON can retain more source
+# precision, so identity matching must use the values that the production row
+# can actually store (PostgreSQL's NUMERIC assignment rounds HALF_UP here).
+_SALES_AMOUNT_IDENTITY_SCALE = Decimal("0.01")
+_SALES_QUANTITY_IDENTITY_SCALE = Decimal("0.0001")
+
+
+def _sales_identity_decimal(value, scale):
+    if value is None:
+        return None
+    return _to_decimal(value).quantize(scale, rounding=ROUND_HALF_UP)
+
+
 def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str]):
     """Read completed detail sheets in SmartBI, then reconcile with imported Cretas rows."""
     from smartbi.database.connection import get_db_context, get_cretas_db_context, is_postgres_enabled
@@ -1812,9 +1826,10 @@ def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str])
     # Match copies one-for-one. A partially imported batch can still have other
     # details on the same day, including repeated sales of the same amount.
     def detail_key(row):
-        return (row.upload_id, str(row.order_date), _to_decimal(row.amount),
+        return (row.upload_id, str(row.order_date),
+                _sales_identity_decimal(row.amount, _SALES_AMOUNT_IDENTITY_SCALE),
                 row.product_category, row.customer_name, row.salesperson_name,
-                _to_decimal(row.quantity) if row.quantity is not None else None)
+                _sales_identity_decimal(row.quantity, _SALES_QUANTITY_IDENTITY_SCALE))
 
     # data_sync omits upload_id and writes the product name as the category.
     # Match its copies only against details left after explicit batch matches.
@@ -1822,11 +1837,15 @@ def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str])
         if hasattr(row, "source_amount"):
             from smartbi.api.data_sync import _safe_num, _safe_str
 
-            return (str(row.order_date), _to_decimal(_safe_num(row.source_amount)),
+            return (str(row.order_date),
+                    _sales_identity_decimal(_safe_num(row.source_amount), _SALES_AMOUNT_IDENTITY_SCALE),
                     _safe_str(row.customer_name), _safe_str(row.salesperson_name, 100),
-                    _safe_str(row.product_name, 100), _to_decimal(_safe_num(row.quantity)))
-        return (str(row.order_date), _to_decimal(row.amount), row.customer_name,
-                row.salesperson_name, row.product_name, _to_decimal(row.quantity))
+                    _safe_str(row.product_name, 100),
+                    _sales_identity_decimal(_safe_num(row.quantity), _SALES_QUANTITY_IDENTITY_SCALE))
+        return (str(row.order_date),
+                _sales_identity_decimal(row.amount, _SALES_AMOUNT_IDENTITY_SCALE),
+                row.customer_name, row.salesperson_name, row.product_name,
+                _sales_identity_decimal(row.quantity, _SALES_QUANTITY_IDENTITY_SCALE))
 
     rows = [row for row in legacy if row.upload_id is not None]
     # Older imports may lack a product name. Infer it only when the other

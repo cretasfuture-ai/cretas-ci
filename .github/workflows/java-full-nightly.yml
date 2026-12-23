@@ -78,7 +78,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
     # A matrix child only emits its own non-empty key. No shared last-writer output.
     outputs:
       s0: ${{ steps.measure.outputs.s0 }}
@@ -97,6 +97,22 @@ jobs:
       s13: ${{ steps.measure.outputs.s13 }}
       s14: ${{ steps.measure.outputs.s14 }}
       s15: ${{ steps.measure.outputs.s15 }}
+      s16: ${{ steps.measure.outputs.s16 }}
+      s17: ${{ steps.measure.outputs.s17 }}
+      s18: ${{ steps.measure.outputs.s18 }}
+      s19: ${{ steps.measure.outputs.s19 }}
+      s20: ${{ steps.measure.outputs.s20 }}
+      s21: ${{ steps.measure.outputs.s21 }}
+      s22: ${{ steps.measure.outputs.s22 }}
+      s23: ${{ steps.measure.outputs.s23 }}
+      s24: ${{ steps.measure.outputs.s24 }}
+      s25: ${{ steps.measure.outputs.s25 }}
+      s26: ${{ steps.measure.outputs.s26 }}
+      s27: ${{ steps.measure.outputs.s27 }}
+      s28: ${{ steps.measure.outputs.s28 }}
+      s29: ${{ steps.measure.outputs.s29 }}
+      s30: ${{ steps.measure.outputs.s30 }}
+      s31: ${{ steps.measure.outputs.s31 }}
     env:
       SHARD: ${{ matrix.shard }}
       # Leave headroom on 16 GB hosted runners for Maven, PG and native memory.
@@ -248,7 +264,9 @@ jobs:
           /usr/bin/time -v -o "$RUNNER_TEMP/java-full-resources.txt" \
           bash "$GITHUB_WORKSPACE/scripts/ci/run-with-test-postgres.sh" bash -c '
             set -euo pipefail
-            env -u CRETAS_WORKFLOW_PG_VERIFY -u SHARD -u NIGHTLY_TESTS -u NIGHTLY_PG_TESTS \
+            run_standard() {
+              local NIGHTLY_TESTS="$1"
+              env -u CRETAS_WORKFLOW_PG_VERIFY -u SHARD -u NIGHTLY_TESTS -u NIGHTLY_PG_TESTS \
                 -u SMARTBI_PG_DSN \
                 -u CRETAS_WORKFLOW_PG_URL \
                 -u CRETAS_WORKFLOW_PG_USER \
@@ -261,6 +279,20 @@ jobs:
                   -Dtest=!FactoryConfigServiceImplReorderIT"${NIGHTLY_TESTS:+,$NIGHTLY_TESTS}" \
                   -Dspring.profiles.active=test \
                   -DargLine="-XX:+EnableDynamicAgentLoading -Xshare:off -Xmx$NIGHTLY_XMX -XX:+HeapDumpOnOutOfMemoryError -Dspring.test.context.cache.maxSize=2"
+            }
+            # Give the two-factory JPA audit listeners a fresh JVM. A cached
+            # listener can otherwise retain a closed Spring context (run 51354742089).
+            isolated=com.cretas.aims.security.TwoFactoryResourceIsolationTest
+            selected=",${NIGHTLY_TESTS:-},"
+            if [[ "$selected" == *",$isolated,"* ]]; then
+              remaining=${selected/",$isolated,"/,}
+              remaining=${remaining#,}
+              remaining=${remaining%,}
+              if [[ -n "$remaining" ]]; then run_standard "$remaining"; fi
+              run_standard "$isolated"
+            else
+              run_standard "${NIGHTLY_TESTS:-}"
+            fi
             if [[ "${SHARD:-0}" != 0 ]]; then exit 0; fi
             R10_REPORT=target/surefire-reports/TEST-com.cretas.aims.service.config.impl.FactoryConfigServiceImplReorderIT.xml
             rm -f "$R10_REPORT"
@@ -449,6 +481,22 @@ jobs:
           S13: ${{ needs.full-suite.outputs.s13 }}
           S14: ${{ needs.full-suite.outputs.s14 }}
           S15: ${{ needs.full-suite.outputs.s15 }}
+          S16: ${{ needs.full-suite.outputs.s16 }}
+          S17: ${{ needs.full-suite.outputs.s17 }}
+          S18: ${{ needs.full-suite.outputs.s18 }}
+          S19: ${{ needs.full-suite.outputs.s19 }}
+          S20: ${{ needs.full-suite.outputs.s20 }}
+          S21: ${{ needs.full-suite.outputs.s21 }}
+          S22: ${{ needs.full-suite.outputs.s22 }}
+          S23: ${{ needs.full-suite.outputs.s23 }}
+          S24: ${{ needs.full-suite.outputs.s24 }}
+          S25: ${{ needs.full-suite.outputs.s25 }}
+          S26: ${{ needs.full-suite.outputs.s26 }}
+          S27: ${{ needs.full-suite.outputs.s27 }}
+          S28: ${{ needs.full-suite.outputs.s28 }}
+          S29: ${{ needs.full-suite.outputs.s29 }}
+          S30: ${{ needs.full-suite.outputs.s30 }}
+          S31: ${{ needs.full-suite.outputs.s31 }}
         run: |
           # java_nightly delegates to java-test-ratchet.py once for the entire suite.
           set +e

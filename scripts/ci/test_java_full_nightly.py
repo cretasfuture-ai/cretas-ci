@@ -16,8 +16,20 @@ AGG = FLOW["jobs"]["aggregate"]
 SUMMARY, UPLOAD = JOB["steps"][-2:]
 
 
+@pytest.mark.parametrize("job, count", [
+    ("fast-contracts-shard", 8),
+    ("postgres-reversal-concurrency-shard", 7),
+])
+def test_pr_shards_can_run_in_one_wave(job, count):
+    flow = yaml.safe_load(WORKFLOW.with_name("java-gate-pr.yml").read_text(encoding="utf-8"))
+    strategy = flow["jobs"][job]["strategy"]
+    assert strategy["fail-fast"] is False
+    assert strategy["matrix"]["shard"] == list(range(count))
+    assert strategy["max-parallel"] == count
+
+
 def test_call_and_matrix():
-    assert nightly.N == 16
+    assert nightly.N == 32
     assert FLOW[True]["workflow_call"] == {"inputs": {"write_baseline": {"type": "boolean", "default": False}}}
     assert JOB["strategy"] == {"fail-fast": False, "matrix": {"shard": list(range(nightly.N))}}
     assert AGG["needs"] == "full-suite" and AGG["if"] == "always()"
@@ -44,6 +56,29 @@ def test_diagnostics_after_verdict():
     assert UPLOAD["with"]["name"] == "java-full-surefire-xml-${{ matrix.shard }}"
     assert UPLOAD["with"]["retention-days"] == 7
     assert UPLOAD["with"]["compression-level"] > 0
+
+
+@pytest.mark.parametrize("other", [[], ["a.Test"], ["a.Test", "b.Test"]])
+def test_isolated_jpa_selection(other):
+    import shutil
+    import subprocess
+
+    run = next(step["run"] for step in JOB["steps"] if step.get("id") == "full-suite")
+    fragment = run[run.index("run_standard()"):run.index('if [[ "${SHARD:-0}"')]
+    isolated = "com.cretas.aims.security.TwoFactoryResourceIsolationTest"
+    for pos in [None, *range(len(other) + 1)]:
+        selected = list(other)
+        if pos is not None:
+            selected.insert(pos, isolated)
+        if not selected:
+            continue
+        result = subprocess.run(
+            [shutil.which("bash") or "bash", "-euc", fragment], check=True, text=True, capture_output=True,
+            env={**os.environ, "NIGHTLY_TESTS": ",".join(selected), "MVN": "echo", "NIGHTLY_XMX": "6g"},
+        )
+        calls = [line.split("-Dtest=")[1].split()[0] for line in result.stdout.splitlines()]
+        expected = ([other] if other else []) + ([[isolated]] if pos is not None else [])
+        assert calls == ["!FactoryConfigServiceImplReorderIT," + ",".join(group) for group in expected]
 
 
 def test_maven_retries():

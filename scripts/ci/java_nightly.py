@@ -26,7 +26,7 @@ ratchet = script("java-test-ratchet.py")
 ROOT = Path("backend/java/cretas-api")
 BASELINE = ROOT / "known-failing-tests.txt"
 R10 = "com.cretas.aims.service.config.impl.FactoryConfigServiceImplReorderIT"
-N = 16
+N = 32
 STATES = ("passed", "failed", "errored", "skipped")
 VERDICT = {0: "OK", 1: "NEW FAILURES"}
 

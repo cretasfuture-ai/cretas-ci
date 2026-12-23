@@ -306,6 +306,18 @@ def test_english_insight_rejects_italian_trend(title):
                       "insights": [], "cacheHit": False}
 
 
+def test_italian_trend_title_with_period_qualifier_is_valid_only_in_italian():
+    insight = {"source": "llm", "text": "Il fatturato è aumentato.",
+               "title": "Vendite in crescita nel trimestre"}
+    result = _generate_display_fields(insight, locale="it-IT")
+    assert result["success"] is True
+    assert result["insights"] == [insight]
+
+    result = _generate_display_fields(insight, locale="en-US")
+    assert result == {"success": False, "error": generator.MESSAGES["en-US"]["unavailable"],
+                      "insights": [], "cacheHit": False}
+
+
 @pytest.mark.parametrize("fields", [
     {"title": "Sales in growth"},
     {"title": "Revenue in decline"},

@@ -77,6 +77,9 @@ _METRIC_NOUNS = {
     "en-US": {"sales", "revenue", "turnover", "costs", "margins", "orders", "inventory"},
 }
 
+_ITALIAN_PERIOD_WORDS = {"trimestre", "mese", "anno", "periodo", "settimana"}
+_ITALIAN_PERIOD_LINKERS = {"nel", "nell", "del", "di", "questo", "ultimo", "scorso"}
+
 
 def _italian_trend_label(prose: str, *, is_title: bool) -> bool:
     # "in" is also Italian between a metric and a trend. Match the entire
@@ -88,6 +91,16 @@ def _italian_trend_label(prose: str, *, is_title: bool) -> bool:
         parts = parts[:-2]
     if is_title and len(parts) == 4:
         return parts[2] in {"forte", "lieve"} and parts[3] in {"crescita", "calo"}
+    if is_title and len(parts) > 3 and parts[2] in {
+        "crescita", "aumento", "calo", "diminuzione", "rialzo", "discesa",
+    }:
+        # A title may add a grammatical period qualifier (for example,
+        # "nel trimestre"). Treat it as part of the Italian label instead of
+        # sending the whole title through the short-word language heuristic.
+        tail = parts[3:]
+        if (_ITALIAN_PERIOD_WORDS & set(tail)
+                and all(word in _ITALIAN_PERIOD_WORDS | _ITALIAN_PERIOD_LINKERS for word in tail)):
+            return True
     return len(parts) == 3 and parts[2] in {"crescita", "aumento", "calo", "diminuzione", "rialzo", "discesa"}
 
 

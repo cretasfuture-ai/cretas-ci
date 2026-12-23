@@ -286,6 +286,24 @@ class PythonSmartBIClientTest {
     }
 
     @Test
+    void selectedUploadProofIsSerializedWithoutLoggingOrRenaming() throws Exception {
+        authenticate("F006", 22, "factory_super_admin");
+        server.enqueue(new MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody("event: done\ndata: {\"success\":true,\"answer\":\"ok\"}\n\n"));
+
+        client.streamGeneralAnalysis("F006", "22", "factory_super_admin",
+                new PythonSmartBIClient.GeneralAnalysisCall(
+                        "read selected upload", null, null, null, "s", false, 0, false,
+                        null, "9001", true, null, "opaque-proof"), event -> { });
+
+        JsonNode body = mapper.readTree(server.takeRequest().getBody().readUtf8());
+        assertEquals("opaque-proof", body.path("upload_selection_token").asText());
+        assertFalse(body.has("uploadSelectionToken"));
+    }
+
+    @Test
     void matcherTicketReachesTheUploadStreamWithTheSameAuthenticatedActor() throws Exception {
         String factory = "TURN-STREAM";
         String ticket = "12345678-abcd-1234-aaaa-123456789abc." + "a".repeat(64);

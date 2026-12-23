@@ -151,6 +151,37 @@ export interface AskChartContext {
   chart?: { dimension: string; categories: string[]; series: Array<{ name: string; values: Array<number | null> }> };
 }
 
+/** Issue a server-bound proof for an actual table click (TTL is returned by the server). */
+export async function issueUploadSelectionToken(uploadId: number): Promise<string> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error('UPLOAD_SELECTION_TIMEOUT'));
+    }, 4000);
+  });
+  try {
+    return await Promise.race([fetchSelectionToken(uploadId, controller.signal), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchSelectionToken(uploadId: number, signal: AbortSignal): Promise<string> {
+  const response = await fetch(`${PYTHON_SMARTBI_URL}/api/chat/upload-source-token`, {
+    signal,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...await getPythonAuthHeaders() },
+    body: JSON.stringify({ uploadId }),
+  });
+  const payload = await response.json().catch((): null => null) as { uploadSelectionToken?: string; detail?: unknown } | null;
+  if (!response.ok || !payload?.uploadSelectionToken) {
+    throw new Error('UPLOAD_SELECTION_UNAVAILABLE');
+  }
+  return payload.uploadSelectionToken;
+}
+
 export async function chatAnalysis(params: {
   query: string;
   data?: unknown[];
@@ -158,6 +189,7 @@ export async function chatAnalysis(params: {
   table_type?: string;
   uploadId?: string;
   uploadExplicitlySelected?: boolean;
+  uploadSelectionToken?: string;
   sourceScope?: 'default_upload';
   autoSelectUpload?: boolean;
   allowTenantDataFallback?: boolean;
@@ -177,6 +209,7 @@ export async function chatAnalysis(params: {
         table_type: params.table_type,
         sheet_id: params.uploadId || undefined,
         upload_explicitly_selected: params.uploadExplicitlySelected,
+        upload_selection_token: params.uploadSelectionToken,
         source_scope: params.sourceScope,
         allow_tenant_data_fallback: params.allowTenantDataFallback,
         session_id: params.sessionId,
@@ -218,6 +251,7 @@ export function chatAnalysisStream(
     table_type?: string;
     uploadId?: string;
     uploadExplicitlySelected?: boolean;
+    uploadSelectionToken?: string;
     sourceScope?: 'default_upload';
     autoSelectUpload?: boolean;
     allowTenantDataFallback?: boolean;
@@ -245,6 +279,7 @@ export function chatAnalysisStream(
     table_type: params.table_type,
     sheet_id: params.uploadId || undefined,
     upload_explicitly_selected: params.uploadExplicitlySelected,
+    upload_selection_token: params.uploadSelectionToken,
     source_scope: params.sourceScope,
     auto_select_upload: params.autoSelectUpload || undefined,
     allow_tenant_data_fallback: params.allowTenantDataFallback,
@@ -267,6 +302,13 @@ export function chatAnalysisStream(
       });
 
       if (!response.ok) {
+        if (response.status === 403) {
+          const error = await response.json().catch((): null => null);
+          if (error?.detail?.code === 'GOLD_UPLOAD_SELECTION_REQUIRED') {
+            callbacks.onError?.('GOLD_UPLOAD_SELECTION_REQUIRED');
+            return;
+          }
+        }
         callbacks.onError?.(`服务请求失败: ${response.status}`);
         return;
       }

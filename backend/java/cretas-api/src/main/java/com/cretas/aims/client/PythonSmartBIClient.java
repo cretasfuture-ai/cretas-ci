@@ -729,6 +729,10 @@ public class PythonSmartBIClient {
         try {
             executeGeneralAnalysisStream(call, consumer);
             if (cancellation == null || !cancellation.isCancelled()) circuitBreaker.recordSuccess(permit);
+        } catch (UploadReselectionRequired reselect) {
+            // A source-policy refusal is a valid response, not a transport failure.
+            if (cancellation == null || !cancellation.isCancelled()) circuitBreaker.recordSuccess(permit);
+            throw reselect;
         } catch (GeneralAnalysisConsumerException disconnectedConsumer) {
             // The Python transport may be healthy while the browser/client has
             // disconnected from Java's SseEmitter. Do not poison the Python
@@ -756,11 +760,16 @@ public class PythonSmartBIClient {
         return requestJson;
     }
 
+    public static final class UploadReselectionRequired extends IOException {}
+
     private void executeGeneralAnalysisStream(
             Call call,
             GeneralAnalysisEventConsumer consumer) throws IOException {
         try (Response response = call.execute()) {
             if (!response.isSuccessful()) {
+                if (response.code() == 403 && "reselect".equals(response.header("X-SmartBI-Source"))) {
+                    throw new UploadReselectionRequired();
+                }
                 inspectErrorBodyBounded(response.body());
                 throw sanitizedUpstreamFailure(response.code());
             }
@@ -865,14 +874,29 @@ public class PythonSmartBIClient {
             @JsonProperty("context") Map<String, Object> context,
             @JsonProperty("sheet_id") String sheetId,
             @JsonProperty("upload_explicitly_selected") Boolean uploadExplicitlySelected,
-            @JsonProperty("batch_cost") Boolean batchCost) {
+            @JsonProperty("batch_cost") Boolean batchCost,
+            @JsonProperty("upload_selection_token") String uploadSelectionToken) {
+
+        @Override
+        public String toString() {
+            return "GeneralAnalysisCall[selected=" + Boolean.TRUE.equals(uploadExplicitlySelected) + "]";
+        }
 
         public GeneralAnalysisCall(
                 String query, List<Map<String, Object>> data, String tableType, String expectedIntent,
                 String sessionId, Boolean enableThinking, Integer thinkingBudget, Boolean allowTenantDataFallback,
                 Map<String, Object> context, String sheetId, Boolean uploadExplicitlySelected) {
             this(query, data, tableType, expectedIntent, sessionId, enableThinking, thinkingBudget,
-                    allowTenantDataFallback, context, sheetId, uploadExplicitlySelected, null);
+                    allowTenantDataFallback, context, sheetId, uploadExplicitlySelected, null, null);
+        }
+
+        /** Backward-compatible 12-component constructor; proof is absent for old callers. */
+        public GeneralAnalysisCall(
+                String query, List<Map<String, Object>> data, String tableType, String expectedIntent,
+                String sessionId, Boolean enableThinking, Integer thinkingBudget, Boolean allowTenantDataFallback,
+                Map<String, Object> context, String sheetId, Boolean uploadExplicitlySelected, Boolean batchCost) {
+            this(query, data, tableType, expectedIntent, sessionId, enableThinking, thinkingBudget,
+                    allowTenantDataFallback, context, sheetId, uploadExplicitlySelected, batchCost, null);
         }
 
         /** 旧 9 参形态: 不带上传表 (JSON 与改动前逐字相同, NON_NULL 省掉两个新字段)。 */
@@ -887,7 +911,7 @@ public class PythonSmartBIClient {
                 Boolean allowTenantDataFallback,
                 Map<String, Object> context) {
             this(query, data, tableType, expectedIntent, sessionId, enableThinking,
-                    thinkingBudget, allowTenantDataFallback, context, null, null);
+                    thinkingBudget, allowTenantDataFallback, context, null, null, null, null);
         }
 
         public GeneralAnalysisCall(

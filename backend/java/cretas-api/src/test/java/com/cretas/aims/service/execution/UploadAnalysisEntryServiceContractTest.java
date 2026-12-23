@@ -195,7 +195,8 @@ class UploadAnalysisEntryServiceContractTest {
                 ev("done", JSON.readTree("{\"success\":true,\"answer\":\"A 占 60%\",\"charts\":[{\"type\":\"pie\"}]}"))));
         List<String> seen = new ArrayList<>();
         memoryMessages.add(tagged("上一问同一张表", UPLOAD_ID));
-        IntentExecuteRequest req = newContract().sessionId("s1").build();
+        IntentExecuteRequest req = newContract().sessionId("s1").uploadSelectionToken("click-receipt").build();
+        assertThat(req.toString()).doesNotContain("click-receipt");
 
         IntentExecuteResponse r = entry.stream(FACTORY, req, USER, ROLE, UPLOAD_ID, (e, d) -> seen.add(e));
 
@@ -208,7 +209,18 @@ class UploadAnalysisEntryServiceContractTest {
         verify(smartBi, times(1)).streamGeneralAnalysis(eq(FACTORY), eq(String.valueOf(USER)), eq(ROLE), call.capture(), any());
         assertThat(call.getValue().sheetId()).isEqualTo(String.valueOf(UPLOAD_ID));
         assertThat(call.getValue().uploadExplicitlySelected()).isTrue();
+        assertThat(call.getValue().uploadSelectionToken()).isEqualTo("click-receipt");
+        assertThat(String.valueOf(r.getResultData())).doesNotContain("click-receipt");
         assertThat(String.valueOf(call.getValue().context())).contains("上一问同一张表");
+    }
+
+    @Test
+    void expiredSelectionGivesSpecificReselectionReason() throws Exception {
+        org.mockito.Mockito.doThrow(new PythonSmartBIClient.UploadReselectionRequired()).when(smartBi)
+                .streamGeneralAnalysis(anyString(), anyString(), anyString(), any(), any());
+        var result = entry.stream(FACTORY, newContract().sessionId("s1").build(), USER, ROLE,
+                UPLOAD_ID, (event, data) -> { throw new AssertionError(event); });
+        assertThat(result.getMetadata()).containsEntry("reasonCode", "GOLD_UPLOAD_SELECTION_REQUIRED");
     }
 
     private static ConversationMessage tagged(String text, Long uploadId) {

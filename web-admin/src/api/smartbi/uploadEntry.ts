@@ -18,6 +18,14 @@ import { degradedNotice, type ReplyHealth } from './degradedNotice';
 import { parseSseFrame, splitSseFrames } from './sse';
 
 export const UPLOAD_ENTRY_MODULE_ID = 'ai_upload_entry';
+
+export function shouldClearUploadSelection(
+  reason: unknown, requestedId: number, currentId: number | null,
+  sentVersion: number, currentVersion: number,
+): boolean {
+  return reason === 'GOLD_UPLOAD_SELECTION_REQUIRED'
+    && requestedId === currentId && sentVersion === currentVersion;
+}
 export const UPLOAD_ENTRY_CONTRACT_VERSION = 1;
 export const UPLOAD_ANALYSIS_CODE = 'UPLOAD_ANALYSIS';
 
@@ -67,6 +75,8 @@ export interface UploadEntryRequest {
   intentCode?: string;
   /** 与 RN 同契约的澄清上下文 (clarificationSelection / clarificationCandidates / 按钮参数)。 */
   context?: Record<string, unknown>;
+  /** Opaque server proof; never persist this in chat history. */
+  uploadSelectionToken?: string;
 }
 
 /** 请求体 (导出给测试逐字核对)。 */
@@ -81,6 +91,7 @@ export function buildUploadEntryBody(params: UploadEntryRequest): Record<string,
   if (params.sessionId) body.sessionId = params.sessionId;
   if (params.intentCode) body.intentCode = params.intentCode;
   if (params.context && Object.keys(params.context).length) body.context = params.context;
+  if (params.uploadSelectionToken) body.uploadSelectionToken = params.uploadSelectionToken;
   return body;
 }
 

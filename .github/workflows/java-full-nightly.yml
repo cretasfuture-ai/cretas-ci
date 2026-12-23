@@ -264,7 +264,9 @@ jobs:
           /usr/bin/time -v -o "$RUNNER_TEMP/java-full-resources.txt" \
           bash "$GITHUB_WORKSPACE/scripts/ci/run-with-test-postgres.sh" bash -c '
             set -euo pipefail
-            env -u CRETAS_WORKFLOW_PG_VERIFY -u SHARD -u NIGHTLY_TESTS -u NIGHTLY_PG_TESTS \
+            run_standard() {
+              local NIGHTLY_TESTS="$1"
+              env -u CRETAS_WORKFLOW_PG_VERIFY -u SHARD -u NIGHTLY_TESTS -u NIGHTLY_PG_TESTS \
                 -u SMARTBI_PG_DSN \
                 -u CRETAS_WORKFLOW_PG_URL \
                 -u CRETAS_WORKFLOW_PG_USER \
@@ -277,6 +279,20 @@ jobs:
                   -Dtest=!FactoryConfigServiceImplReorderIT"${NIGHTLY_TESTS:+,$NIGHTLY_TESTS}" \
                   -Dspring.profiles.active=test \
                   -DargLine="-XX:+EnableDynamicAgentLoading -Xshare:off -Xmx$NIGHTLY_XMX -XX:+HeapDumpOnOutOfMemoryError -Dspring.test.context.cache.maxSize=2"
+            }
+            # Give the two-factory JPA audit listeners a fresh JVM. A cached
+            # listener can otherwise retain a closed Spring context (run 51354742089).
+            isolated=com.cretas.aims.security.TwoFactoryResourceIsolationTest
+            selected=",${NIGHTLY_TESTS:-},"
+            if [[ "$selected" == *",$isolated,"* ]]; then
+              remaining=${selected/",$isolated,"/,}
+              remaining=${remaining#,}
+              remaining=${remaining%,}
+              if [[ -n "$remaining" ]]; then run_standard "$remaining"; fi
+              run_standard "$isolated"
+            else
+              run_standard "${NIGHTLY_TESTS:-}"
+            fi
             if [[ "${SHARD:-0}" != 0 ]]; then exit 0; fi
             R10_REPORT=target/surefire-reports/TEST-com.cretas.aims.service.config.impl.FactoryConfigServiceImplReorderIT.xml
             rm -f "$R10_REPORT"

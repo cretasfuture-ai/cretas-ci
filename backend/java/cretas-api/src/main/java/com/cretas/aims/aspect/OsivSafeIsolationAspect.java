@@ -68,7 +68,7 @@ public class OsivSafeIsolationAspect {
                 && "collect".equals(joinPoint.getSignature().getName()) && declaresIsolation(joinPoint)) {
             return collectOutsideRequest(joinPoint);
         }
-        if (!declaresIsolation(joinPoint) || hasPrimaryTransaction()) {
+        if (TransactionSynchronizationManager.isActualTransactionActive() || !declaresIsolation(joinPoint)) {
             return joinPoint.proceed();
         }
         Map<Object, Object> detached = new LinkedHashMap<>();
@@ -93,10 +93,9 @@ public class OsivSafeIsolationAspect {
             return call.proceed();
         }
         var em = holder.getEntityManager();
-        // Synchronization can be registered by another transaction manager after it
-        // queried through the shared request EntityManager.  That is not the
-        // primary JPA transaction which REQUIRES_NEW must preserve.
-        if (em.getTransaction().isActive() && holder.isSynchronizedWithTransaction()) {
+        // A shared EntityManager can join another manager's synchronization.
+        // Preserve any real local transaction even if its holder is not marked yet.
+        if (em.getTransaction().isActive()) {
             return call.proceed(); // let REQUIRES_NEW suspend the real outer transaction
         }
         // The request EntityManager may itself be a Spring proxy.
@@ -116,25 +115,6 @@ public class OsivSafeIsolationAspect {
         if (jdbc instanceof LogicalConnectionManagedImpl && jdbc.isPhysicallyConnected()
                 && !jdbc.getResourceRegistry().hasRegisteredResources() && !session.isDirty()) {
             jdbc.manualDisconnect();
-        }
-    }
-
-    /**
-     * A secondary transaction manager also makes Spring report an active
-     * transaction.  Only an active transaction on the primary EntityManager may
-     * prevent us from moving the idle OSIV holder out of the way.
-     */
-    private boolean hasPrimaryTransaction() {
-        var factory = primary.getObject();
-        if (!(TransactionSynchronizationManager.getResource(factory) instanceof EntityManagerHolder holder)) {
-            return false;
-        }
-        try {
-            return holder.getEntityManager().getTransaction().isActive();
-        } catch (IllegalStateException ignored) {
-            // A container-managed proxy may reject getTransaction(); in that
-            // case the holder's synchronization marker is the safe fallback.
-            return holder.isSynchronizedWithTransaction();
         }
     }
 

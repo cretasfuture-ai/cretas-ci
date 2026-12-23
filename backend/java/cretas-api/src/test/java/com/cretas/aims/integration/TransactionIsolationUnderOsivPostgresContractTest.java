@@ -370,8 +370,9 @@ class TransactionIsolationUnderOsivPostgresContractTest {
         assertThat(TransactionSynchronizationManager.hasResource(entityManagerFactory)).isFalse();
     }
 
-    @Test
-    void reportReleasesIdlePrimaryEvenInsideAnotherManagersTransaction() {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void reportPreservesSecondaryAndOnlyReleasesIdlePrimary(boolean enlistPrimary) {
         var requestHolder = openRequestThatAlreadyQueried();
         var secondary = outside.getDataSource();
         var otherManager = new org.springframework.jdbc.datasource.DataSourceTransactionManager(secondary);
@@ -380,18 +381,22 @@ class TransactionIsolationUnderOsivPostgresContractTest {
             var binding = TransactionSynchronizationManager.getResource(secondary);
             assertThat(binding).isNotNull();
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
-            // A secondary manager may first obtain the shared request EntityManager.
-            // This registers synchronization on the OSIV holder without making the
-            // primary JPA transaction the owner of the connection.
-            var shared = EntityManagerFactoryUtils.doGetTransactionalEntityManager(entityManagerFactory, null, true);
-            assertThat(shared).isSameAs(requestHolder.getEntityManager());
-            assertThat(shared.createNativeQuery("SELECT 1").getSingleResult()).isEqualTo(1);
             try {
-                invokeReport();
+                if (enlistPrimary) {
+                    var shared = EntityManagerFactoryUtils.doGetTransactionalEntityManager(entityManagerFactory, null, true);
+                    assertThat(shared).isSameAs(requestHolder.getEntityManager());
+                    assertThat(shared.createNativeQuery("SELECT 1").getSingleResult()).isEqualTo(1);
+                    assertThat(shared.getTransaction().isActive()).isTrue();
+                    verifyRetained(requestHolder);
+                    assertThat(shared.getTransaction().isActive()).isTrue();
+                } else {
+                    assertThat(requestHolder.getEntityManager().getTransaction().isActive()).isFalse();
+                    invokeReport();
+                    assertThat(BEGINS.get(0).requestConnected()).isFalse();
+                }
             } catch (Exception e) {
                 throw new AssertionError(e);
             }
-            assertThat(BEGINS.get(0).requestConnected()).isFalse();
             assertThat(TransactionSynchronizationManager.getResource(entityManagerFactory)).isSameAs(requestHolder);
             assertThat(TransactionSynchronizationManager.getResource(secondary)).isSameAs(binding);
             assertThat(outside.queryForObject("SELECT txid_current()", Long.class)).isEqualTo(xid);

@@ -40,6 +40,10 @@ async def test_local_scope_format(decision, monkeypatch):
                                       dict(year=2026, period_type="all", start_month=1, end_month=12), [], [])
     wire, = seen
     assert wire["response_format"]["type"] == "json_schema"
+    prompt = wire["messages"][0]["content"]
+    assert "多个指标不代表多个对象" in prompt
+    assert "未指定对象且未要求分组的总体查询" in prompt
+    assert "逐项列出所求指标和单位" in prompt
     props = wire["response_format"]["json_schema"]["schema"]["properties"]
     assert set(props["subjectKind"]["enum"]) == {"none", "named", "group", "unknown"}
     assert "end" in props["periods"]["items"]["required"]

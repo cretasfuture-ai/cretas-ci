@@ -70,8 +70,10 @@ import {
   exportExcel,
   type ChartResult,
   type DashboardResponse,
+  type PeriodInfo,
   type FinancialDashboardRequest,
 } from '@/api/smartbi/financial-dashboard';
+import { getUploadHistory, type UploadHistoryItem } from '@/api/smartbi/upload';
 
 // Types from PeriodSelector
 import type { PeriodSelection } from '@/components/smartbi/PeriodSelector.vue';
@@ -105,12 +107,15 @@ function currentQuery(): DashboardQuery {
     period: periodSelection.value,
   };
 }
-function restoreLastApplied() {
+function restoreLastApplied(options: { preserveSource?: boolean } = {}) {
   const applied = queryHistory.lastApplied();
-  if (!applied) return;
-  uploadId.value = applied.uploadId;
-  uploadIdInput.value = applied.uploadIdInput;
-  isInDemoMode.value = applied.demo;
+  // Selecting another upload clears the dashboard and invalidates its query snapshot.
+  if (!applied || (options.preserveSource && !dashboardResponse.value)) return;
+  if (!options.preserveSource) {
+    uploadId.value = applied.uploadId;
+    uploadIdInput.value = applied.uploadIdInput;
+    isInDemoMode.value = applied.demo;
+  }
   slicerFilters.value = applied.slicers;
   periodSelection.value = applied.period;
 }
@@ -128,6 +133,60 @@ const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const sectionTab = ref(resolveFinanceSection(route.query, authStore.factoryType));
 watch(() => route.query.section, () => { sectionTab.value = resolveFinanceSection(route.query, authStore.factoryType); });
+
+function uploadLabel(upload: UploadHistoryItem): string {
+  const name = upload.originalFileName || upload.fileName || '未命名文件';
+  return upload.sheetName ? `${name} · ${upload.sheetName}` : name;
+}
+
+// A new generation also invalidates work when the user switches A → B → A.
+let factoryGeneration = 0;
+function captureFactoryGuard() {
+  const generation = factoryGeneration;
+  const factoryId = authStore.factoryId;
+  return () => !isComponentUnmounted && generation === factoryGeneration && factoryId === authStore.factoryId;
+}
+
+async function loadAvailableUploads() {
+  const isCurrent = captureFactoryGuard();
+  uploadsLoading.value = true;
+  uploadsError.value = '';
+  try {
+    const result = await getUploadHistory({ status: 'COMPLETED' });
+    if (!isCurrent()) return;
+    if (!result.success) throw new Error('数据源列表加载失败');
+    availableUploads.value = result.data.filter(item => item.id > 0);
+    if (uploadId.value && !availableUploads.value.some(item => item.id === uploadId.value)) uploadId.value = null;
+  } catch (error) {
+    if (!isCurrent()) return;
+    availableUploads.value = [];
+    uploadsError.value = error instanceof Error ? error.message : '数据源列表加载失败';
+  } finally {
+    if (isCurrent()) uploadsLoading.value = false;
+  }
+}
+
+function clearSourceFilters() {
+  slicerFilters.value = {};
+  activeFilter.value = null;
+  drillDownVisible.value = false;
+  drillBreadcrumb.value = [];
+}
+
+function selectUpload(id: number | null) {
+  clearSourceFilters();
+  uploadId.value = id;
+  uploadIdInput.value = '';
+  isInDemoMode.value = false;
+  dashboardResponse.value = null;
+  availableDimensions.value = [];
+  analysisByType.value = {};
+  analysisExpandedByType.value = {};
+  analysisLoadingByType.value = {};
+  conclusionsText.value = '';
+  followUpsByType.value = {};
+  dataVersion.bump();
+}
 
 // follow-up (fu2): 餐饮租户在 PBI 看板(dashboard)子页 → 自动渲染 Gold 财务全量视图
 // (KPI 卡 + 月度营收趋势 + 门店排行 + 渠道占比), 免上传 / 免手动生成。
@@ -152,15 +211,27 @@ const followUpLoading = ref(false);
 
 // D2: User annotations (persisted in localStorage)
 interface Annotation { text: string; x: number; y: number; chartType: string; color: string; id: number }
-const annotations = ref<Record<string, Annotation[]>>(
-  JSON.parse(localStorage.getItem('financial-dashboard-annotations') || '{}')
-);
+const uploadId = ref<number | null>(null);
+// Legacy notes have no source identity. Leave them untouched and unassigned.
+const annotationKey = computed(() => {
+  const source = isInDemoMode.value ? 'demo' : uploadId.value;
+  return authStore.factoryId && source
+    ? `financial-dashboard-annotations:${authStore.factoryId}:${source}`
+    : null;
+});
+const annotations = ref<Record<string, Annotation[]>>({});
 const annotationDialogVisible = ref(false);
 const annotationForm = ref({ text: '', color: '#e6a23c', chartType: '', x: 0, y: 0 });
 let annotationIdCounter = Date.now();
 
+watch(annotationKey, key => {
+  annotationDialogVisible.value = false;
+  annotationForm.value.text = '';
+  annotations.value = key ? JSON.parse(localStorage.getItem(key) || '{}') : {};
+}, { immediate: true, flush: 'sync' });
+
 function saveAnnotations() {
-  localStorage.setItem('financial-dashboard-annotations', JSON.stringify(annotations.value));
+  if (annotationKey.value) localStorage.setItem(annotationKey.value, JSON.stringify(annotations.value));
 }
 
 function openAnnotationDialog(chartType: string, x: number, y: number) {
@@ -195,8 +266,10 @@ function clearAllAnnotations(chartType: string) {
   if (domEl) renderGenericChart(chartType, domEl);
 }
 
-const uploadId = ref<number | null>(null);
 const uploadIdInput = ref<string>('');
+const availableUploads = ref<UploadHistoryItem[]>([]);
+const uploadsLoading = ref(false);
+const uploadsError = ref('');
 // 默认「全部历史」: type='year' + allHistory 标记 → 后端 period_type='all'
 // (不按年也不按月过滤, 即该数据源全部数据)。
 const periodSelection = ref<PeriodSelection>({
@@ -210,9 +283,24 @@ const periodSelection = ref<PeriodSelection>({
 const isGenerating = ref(false);
 // 期间选择收进一个按钮; 弹层受控 (内部下拉框挂在 body 上, 点它们不能把弹层关掉)
 const periodPopoverOpen = ref(false);
+const periodDraft = ref<PeriodSelection | null>(null);
+const editorPeriod = computed({
+  get: () => periodDraft.value ?? periodSelection.value,
+  set: (value: PeriodSelection) => { periodDraft.value = value; },
+});
+const draftError = computed(() => {
+  const request = periodSelectionToRequest(editorPeriod.value);
+  return 'error' in request ? request.error : null;
+});
+
+function closePeriod() {
+  periodPopoverOpen.value = false;
+  periodDraft.value = null;
+}
 // 条件格式 (收进「更多」后用对话框打开)
 const conditionalFormatOpen = ref(false);
-const dashboardResponse = ref<DashboardResponse | null>(null);
+type LoadedDashboard = DashboardResponse & { period: PeriodInfo };
+const dashboardResponse = ref<LoadedDashboard | null>(null);
 
 // Per-chart AI analysis state
 const analysisByType = ref<Record<string, string>>({});
@@ -336,7 +424,9 @@ const headline = computed(() => dashboardResponse.value?.headline ?? null);
 const ruleFindings = computed(() => findingSections(dashboardResponse.value?.findings));
 
 function applyPeriod() {
-  periodPopoverOpen.value = false;
+  if (draftError.value) return;
+  periodSelection.value = editorPeriod.value;
+  closePeriod();
   // 已经出过看板就按新期间重出, 免得按钮上的期间和图表不是同一期
   if (dashboardResponse.value && !periodRequestError.value) generate();
 }
@@ -461,6 +551,7 @@ function buildFinanceChartWithMeta(chartType: string): ChartWithMeta | null {
 
   return {
     chartType: mapping.chartType,
+    uploadId: uploadId.value ?? undefined,
     title: result.title,
     meta: chartType === 'cashflow_trend'
       ? { ...mapping.meta, seriesMetric: '净现金流', unit: cashflowUnit }
@@ -480,7 +571,7 @@ function buildFinanceChartWithMeta(chartType: string): ChartWithMeta | null {
 // 去掉与其他页面重复的图表:
 // kpi_scorecard → 经营驾驶舱, expense_yoy_budget → 财务分析-成本, gross_margin_trend → 财务分析-利润,
 // product_ranking → 销售分析+驾驶舱, ar_aging → 财务分析-应收, variance_analysis → 财务分析-预算
-const chartTypes = [
+const financialChartTypes = [
  { key: 'budget_achievement', label: '预算达成分析', icon: '', group: '核心财务', order: 1 },
  { key: 'yoy_mom_comparison', label: '同环比分析', icon: '', group: '核心财务', order: 2 },
  { key: 'pnl_waterfall', label: '损益表瀑布图', icon: '', group: '核心财务', order: 3 },
@@ -498,19 +589,49 @@ const chartTypes = [
  { key: 'small_multiples', label: '多维度对比矩阵', icon: '', group: '运营专项', order: 12 },
 ];
 
+// 受限上传只返回数量图，两种看板不互列为「还缺数据」。
+const quantityCopy = computed(() => {
+  const language = new Intl.Locale(i18n.global.locale.value).language;
+  if (language === 'en') return { tab: 'Uploaded quantities', chart: 'Uploaded quantities chart', section: 'Upload details', empty: 'No columns are visible in this upload.' };
+  if (language === 'it') return { tab: 'Quantità caricate', chart: 'Grafico delle quantità caricate', section: 'Dettagli del caricamento', empty: 'Nessuna colonna visibile in questo file.' };
+  return { tab: '上传数量', chart: '上传数量图表', section: '上传明细', empty: '这份上传表没有可显示的列。' };
+});
+const quantityChart = computed(() => ({
+  key: 'upload_quantities', label: quantityCopy.value.tab, icon: '', group: quantityCopy.value.section, order: 1,
+}));
+const findingsCopy = computed(() => {
+  const language = new Intl.Locale(i18n.global.locale.value).language;
+  if (language === 'en') return {
+    source: 'Calculated from the table data.',
+    supplement: ' Below is an AI summary of the charts. You can regenerate it.',
+  };
+  if (language === 'it') return {
+    source: 'Calcolato dai dati della tabella.',
+    supplement: ' Di seguito trovi il riepilogo IA dei grafici. Puoi rigenerarlo.',
+  };
+  return { source: '以上按表内数据算出。', supplement: '下面是 AI 汇总各图后的补充，可以重新生成。' };
+});
+const quantityOnly = computed(() => dashboardResponse.value?.amountsHidden === true || !!getChart(quantityChart.value.key));
+const restrictedEmpty = computed(() => quantityOnly.value && charts.value.length === 0 && !ruleFindings.value.length);
+const chartTypes = computed(() => {
+  if (!quantityOnly.value) return financialChartTypes;
+  return getChart(quantityChart.value.key) ? [quantityChart.value] : [];
+});
+const showConclusions = computed(() => !quantityOnly.value || ruleFindings.value.length > 0);
+
 // 图表切换条: 只列这份数据能出图的图表; 出不了的收进「还缺数据」并带原因
-const chartNav = computed(() => buildChartNav(chartTypes, getChart, dashboardResponse.value?.unavailableCharts ?? []));
+const chartNav = computed(() => buildChartNav(chartTypes.value, getChart, dashboardResponse.value?.unavailableCharts ?? []));
 
 // 当前选中的图这份数据出不了时, 自动切到第一张能出图的 (避免一打开就是空态)
-watch(chartNav, (nav) => {
-  if (activeTab.value === 'conclusions') return;
+watch([chartNav, showConclusions], ([nav, canShowConclusions]) => {
+  if (activeTab.value === 'conclusions' && canShowConclusions) return;
   const available = nav.groups.flatMap(g => g.items.map(i => i.key));
   if (available.length && !available.includes(activeTab.value)) activeTab.value = available[0];
 });
 
 const presentationSlides = computed<Slide[]>(() => {
   const slides: Slide[] = [{ type: 'cover' }];
-  for (const ct of chartTypes) {
+  for (const ct of chartTypes.value) {
     if (getChart(ct.key)) {
       slides.push({ type: 'chart', chartType: ct.key, title: ct.label });
     }
@@ -584,7 +705,7 @@ async function generate(useDemo?: boolean) {
   }
   // If not explicitly passed, use tracked demo mode
   if (useDemo === undefined) useDemo = isInDemoMode.value;
-  if (useDemo) isInDemoMode.value = true;
+  const switchingSource = useDemo !== isInDemoMode.value;
   const id = uploadId.value ?? (uploadIdInput.value ? parseInt(uploadIdInput.value, 10) : null);
   if (!useDemo && !id) {
     ElMessage.warning(t('common.dashboard.analysis.pbi.noData'));
@@ -601,6 +722,7 @@ async function generate(useDemo?: boolean) {
     return;
   }
 
+  const isCurrent = captureFactoryGuard();
   isGenerating.value = true;
   // 新一轮数据: 旧的单图分析、总结论、追问一律作废, 迟到的旧响应按版本号丢弃
   dataVersion.bump();
@@ -610,12 +732,13 @@ async function generate(useDemo?: boolean) {
   conclusionsText.value = '';
   followUpsByType.value = {};
 
-  const payload: FinancialDashboardRequest = {
+  const requestedPeriod = {
     year: currentYear.value,
     period_type: periodType.value,
     start_month: startMonth.value,
     end_month: endMonth.value,
   };
+  const payload: FinancialDashboardRequest = { ...requestedPeriod };
   if (useDemo) {
     payload.raw_data = DEMO_RAW_DATA;
   } else if (id) {
@@ -623,16 +746,25 @@ async function generate(useDemo?: boolean) {
   }
   // Fix 72: Pass slicer filters
   const activeSlicers = Object.entries(slicerFilters.value).filter(([, vals]) => vals.length > 0);
-  if (activeSlicers.length > 0) {
+  if (!switchingSource && activeSlicers.length > 0) {
     (payload as Record<string, unknown>).filters = Object.fromEntries(activeSlicers);
   }
 
   try {
     const resp = await batchGenerate(payload);
-    // Bug #2: bail if the component unmounted while the request was in flight
-    if (isComponentUnmounted) return;
+    if (!isCurrent()) return;
     if (resp.success) {
-      dashboardResponse.value = resp;
+      // Commit the ID actually used by the successful request. This matters
+      // when the source came from uploadIdInput: exports and chart insight
+      // must describe the loaded response, never a stale/unapplied input.
+      uploadId.value = useDemo ? null : id;
+      if (switchingSource) clearSourceFilters();
+      isInDemoMode.value = useDemo;
+      // Quantity-only responses omit period. Keep the request that produced these charts.
+      dashboardResponse.value = {
+        ...resp,
+        period: resp.period ?? { ...requestedPeriod, label: '' },
+      };
       queryHistory.commit(currentQuery());
       // Fix 72: Extract available filter dimensions from response
       if (resp.availableDimensions) {
@@ -657,17 +789,18 @@ async function generate(useDemo?: boolean) {
       // 只给当前查看的图自动生成 AI 分析 (其余图点「AI分析」再生成), 避免一次触发几十个请求
       if (viewMode.value === 'tab') nextTick(() => requestAnalysis(activeTab.value));
     } else {
-      restoreLastApplied();
+      restoreLastApplied({ preserveSource: true });
       ElMessage({ message: resp.error || resp.message || '图表生成失败，请检查数据源', type: 'error', duration: 0, showClose: true });
     }
   } catch (err) {
+    if (!isCurrent()) return;
     console.error('generate failed:', err);
-    restoreLastApplied();
+    restoreLastApplied({ preserveSource: true });
     // 后端给的原因 (如「未找到数据源 / 无权访问其他工厂的数据」) 原样显示, 错误提示不自动消失
     const serverMessage = (err as { serverMessage?: string } | null)?.serverMessage;
     ElMessage({ message: serverMessage || '请求失败，请稍后重试', type: 'error', duration: 0, showClose: true });
   } finally {
-    isGenerating.value = false;
+    if (isCurrent()) isGenerating.value = false;
   }
 }
 
@@ -678,6 +811,8 @@ function forceRequestAnalysis(chartType: string) {
 }
 
 async function requestAnalysis(chartType: string) {
+  // 数量图没有财务分析上下文，自动选中时也不发分析请求。
+  if (chartType === quantityChart.value.key) return;
   // Guard: skip if component has been unmounted (user navigated away)
   // Prevents TypeError: Failed to fetch when pending requests are cancelled.
   if (isComponentUnmounted) return;
@@ -735,8 +870,28 @@ function setChartDomRef(chartType: string, el: Element | null) {
   }
 }
 
-function collectChartImages(): Record<string, string> {
-  return collectExportChartImages(dashboardResponse.value?.charts ?? [], chart => {
+// A pending generation can replace the dashboard during any progress step.
+function captureExportSnapshot(response: LoadedDashboard) {
+  return {
+    isCurrent: captureFactoryGuard(),
+    charts: response.charts,
+    uploadId: uploadId.value ?? undefined,
+    chartAnnotations: safeClone(annotations.value),
+    metadata: {
+      analysis_results: { ...analysisByType.value },
+      headline: response.headline ?? null,
+      findings: response.findings ?? null,
+      company_name: '白垩纪科技',
+      year: response.period.year,
+      period_type: response.period.period_type,
+      start_month: response.period.start_month,
+      end_month: response.period.end_month,
+    },
+  };
+}
+
+function collectChartImages(snapshot: ReturnType<typeof captureExportSnapshot>): Record<string, string> {
+  return collectExportChartImages(snapshot.charts, chart => {
     const container = document.createElement('div');
     container.setAttribute('aria-hidden', 'true');
     Object.assign(container.style, {
@@ -747,7 +902,7 @@ function collectChartImages(): Record<string, string> {
     try {
       const option = safeClone(chart.echartsOption ?? {});
       option.animation = false;
-      instance.setOption(withChartAnnotations(processEChartsOptions(option), annotations.value[chart.chartType] || []));
+      instance.setOption(withChartAnnotations(processEChartsOptions(option), snapshot.chartAnnotations[chart.chartType] || []));
       return instance.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#fff' });
     } finally {
       instance.dispose();
@@ -770,49 +925,50 @@ async function handleExportPPT() {
 
   isExportingPPT.value = true;
   startExportProgress('ppt');
+  const snapshot = captureExportSnapshot(dashboardResponse.value);
   try {
     exportStageText.value = '正在收集图表数据...';
     await advanceExportStep();
+    if (!snapshot.isCurrent()) return;
     await nextTick();
-    const chartImages = collectChartImages();
-    const analysisResults: Record<string, string> = { ...analysisByType.value };
+    if (!snapshot.isCurrent()) return;
+    const chartImages = collectChartImages(snapshot);
 
     await advanceExportStep();
+    if (!snapshot.isCurrent()) return;
     exportStageText.value = '正在生成PPT文件...';
     const blob = await exportPPT({
-      upload_id: uploadId.value ?? undefined,
-      year: currentYear.value,
-      period_type: periodType.value,
-      start_month: startMonth.value,
-      end_month: endMonth.value,
+      ...snapshot.metadata,
+      upload_id: snapshot.uploadId,
       chart_images: chartImages,
-      analysis_results: analysisResults,
-      headline: dashboardResponse.value?.headline ?? null,
-      findings: dashboardResponse.value?.findings ?? null,
-      company_name: '白垩纪科技',
-    });
-
+    }, { isCurrent: snapshot.isCurrent });
+    if (!snapshot.isCurrent()) return;
     await advanceExportStep();
+    if (!snapshot.isCurrent()) return;
     if (blob) {
       exportStageText.value = '正在下载文件...';
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `财务分析看板_${currentYear.value}.pptx`;
+      link.download = `财务分析看板_${snapshot.metadata.year}.pptx`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       await advanceExportStep();
+      if (!snapshot.isCurrent()) return;
       ElMessage.success('PPT导出成功');
     } else {
       ElMessage.error('PPT导出失败，请检查服务状态');
     }
   } catch (err) {
+    if (!snapshot.isCurrent()) return;
     console.error('exportPPT failed:', err);
     ElMessage.error('PPT导出失败');
   } finally {
-    isExportingPPT.value = false;
-    exportStageText.value = '';
-    finishExportProgress();
+    if (snapshot.isCurrent()) {
+      isExportingPPT.value = false;
+      exportStageText.value = '';
+      finishExportProgress();
+    }
   }
 }
 
@@ -823,46 +979,49 @@ async function handleExportPDF() {
   }
   isExportingPDF.value = true;
   startExportProgress('pdf');
+  const snapshot = captureExportSnapshot(dashboardResponse.value);
   try {
     exportStageText.value = '正在收集图表数据...';
     await advanceExportStep();
+    if (!snapshot.isCurrent()) return;
     await nextTick();
-    const chartImages = collectChartImages();
-    const analysisResults: Record<string, string> = { ...analysisByType.value };
+    if (!snapshot.isCurrent()) return;
+    const chartImages = collectChartImages(snapshot);
     await advanceExportStep();
+    if (!snapshot.isCurrent()) return;
     exportStageText.value = '正在生成PDF报告...';
     const blob = await exportPDF({
+      ...snapshot.metadata,
+      upload_id: snapshot.uploadId,
       chart_images: chartImages,
-      analysis_results: analysisResults,
-      headline: dashboardResponse.value?.headline ?? null,
-      findings: dashboardResponse.value?.findings ?? null,
-      company_name: '白垩纪科技',
-      year: currentYear.value,
-      period_type: periodType.value,
-      start_month: startMonth.value,
-      end_month: endMonth.value,
-    });
+    }, { isCurrent: snapshot.isCurrent });
+    if (!snapshot.isCurrent()) return;
     await advanceExportStep();
+    if (!snapshot.isCurrent()) return;
     if (blob) {
       exportStageText.value = '正在下载文件...';
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `财务分析报告_${currentYear.value}.pdf`;
+      link.download = `财务分析报告_${snapshot.metadata.year}.pdf`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       await advanceExportStep();
+      if (!snapshot.isCurrent()) return;
       ElMessage.success('PDF导出成功');
     } else {
       ElMessage.error('PDF导出失败，请检查服务状态');
     }
   } catch (err) {
+    if (!snapshot.isCurrent()) return;
     console.error('exportPDF failed:', err);
     ElMessage.error('PDF导出失败');
   } finally {
-    isExportingPDF.value = false;
-    exportStageText.value = '';
-    finishExportProgress();
+    if (snapshot.isCurrent()) {
+      isExportingPDF.value = false;
+      exportStageText.value = '';
+      finishExportProgress();
+    }
   }
 }
 
@@ -873,50 +1032,51 @@ async function handleExportExcel() {
   }
   isExportingExcel.value = true;
   startExportProgress('excel');
+  const snapshot = captureExportSnapshot(dashboardResponse.value);
   try {
     exportStageText.value = '正在整理数据...';
     await advanceExportStep();
-    const charts = dashboardResponse.value.charts.map(c => ({
+    if (!snapshot.isCurrent()) return;
+    const charts = snapshot.charts.map(c => ({
       chartType: c.chartType,
       title: c.title,
       kpis: c.kpis,
       tableData: c.tableData,
     }));
-    const analysisResults: Record<string, string> = { ...analysisByType.value };
     await advanceExportStep();
+    if (!snapshot.isCurrent()) return;
     exportStageText.value = '正在生成Excel文件...';
     const blob = await exportExcel({
+      ...snapshot.metadata,
       charts,
-      analysis_results: analysisResults,
-      headline: dashboardResponse.value?.headline ?? null,
-      findings: dashboardResponse.value?.findings ?? null,
-      company_name: '白垩纪科技',
-      year: currentYear.value,
-      period_type: periodType.value,
-      start_month: startMonth.value,
-      end_month: endMonth.value,
-    });
+    }, { isCurrent: snapshot.isCurrent });
+    if (!snapshot.isCurrent()) return;
     await advanceExportStep();
+    if (!snapshot.isCurrent()) return;
     if (blob) {
       exportStageText.value = '正在下载文件...';
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `财务分析数据_${currentYear.value}.xlsx`;
+      link.download = `财务分析数据_${snapshot.metadata.year}.xlsx`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       await advanceExportStep();
+      if (!snapshot.isCurrent()) return;
       ElMessage.success('Excel导出成功');
     } else {
       ElMessage.error('Excel导出失败，请检查服务状态');
     }
   } catch (err) {
+    if (!snapshot.isCurrent()) return;
     console.error('exportExcel failed:', err);
     ElMessage.error('Excel导出失败');
   } finally {
-    isExportingExcel.value = false;
-    exportStageText.value = '';
-    finishExportProgress();
+    if (snapshot.isCurrent()) {
+      isExportingExcel.value = false;
+      exportStageText.value = '';
+      finishExportProgress();
+    }
   }
 }
 
@@ -929,6 +1089,9 @@ function getChartEchartsOption(chart: ChartResult | null): Record<string, unknow
 // Render a generic chart with echartsOption from API
 function renderGenericChart(chartType: string, domEl: Element | null, retries = 0) {
   if (!domEl || !(domEl instanceof HTMLElement)) return;
+  // A layout retry may outlive the teleported canvas.
+  if (domEl.classList.contains('spotlight-chart-canvas') &&
+      (spotlightCanvas.value !== domEl || spotlightChart.value !== chartType)) return;
   const chart = getChart(chartType);
   if (!chart?.echartsOption) return;
 
@@ -1069,14 +1232,14 @@ function onFormattingRulesChange(_rules: unknown[]) {
 // ---- Tab navigation ----
 
 async function generateConclusions() {
-  if (isComponentUnmounted) return;
+  if (isComponentUnmounted || quantityOnly.value) return;
   conclusionsLoading.value = true;
   const version = dataVersion.current();
   try {
     const allAnalysis = Object.entries(analysisByType.value)
       .filter(([, text]) => text)
       .map(([type, text]) => {
-        const ct = chartTypes.find(c => c.key === type);
+        const ct = chartTypes.value.find(c => c.key === type);
         return `【${ct?.label || type}】\n${text}`;
       })
       .join('\n\n');
@@ -1439,28 +1602,46 @@ function achievementStatus(rate: number | null | undefined): string {
 
 // ---- Fix 64: Spotlight / Focus mode (Power BI) ----
 const spotlightChart = ref<string | null>(null);
+const spotlightCanvas = ref<HTMLElement | null>(null);
+let originalCanvas: HTMLElement | undefined;
+
+function clearSpotlight() {
+  const type = spotlightChart.value;
+  const canvas = spotlightCanvas.value;
+  spotlightChart.value = null;
+  originalCanvas = undefined;
+  if (!canvas) return;
+  if (type && chartDomRefs.value.get(type) === canvas) chartDomRefs.value.delete(type);
+  echarts.getInstanceByDom(canvas)?.dispose();
+}
 
 function enterSpotlight(chartType: string) {
+  const currentFactory = captureFactoryGuard();
   spotlightChart.value = chartType;
   // After overlay mounts, render chart in the spotlight container
   nextTick(() => {
     nextTick(() => {
-      const domEl = chartDomRefs.value.get(chartType);
-      if (domEl) renderGenericChart(chartType, domEl);
-      // Auto-focus overlay so Escape key works
-      const overlay = document.querySelector('.spotlight-overlay') as HTMLElement;
-      if (overlay) overlay.focus();
+      const canvas = spotlightCanvas.value;
+      if (!currentFactory() || spotlightChart.value !== chartType || !canvas) return;
+      originalCanvas = chartDomRefs.value.get(chartType);
+      setChartDomRef(chartType, canvas);
+      renderGenericChart(chartType, canvas);
+      canvas.closest<HTMLElement>('.spotlight-overlay')?.focus();
     });
   });
 }
 
 function exitSpotlight() {
   const ct = spotlightChart.value;
-  spotlightChart.value = null;
+  const original = originalCanvas;
+  const currentFactory = captureFactoryGuard();
+  clearSpotlight();
   // Re-render chart back in original container after teleport unmounts
   if (ct) {
+    if (original && !chartDomRefs.value.has(ct)) setChartDomRef(ct, original);
     nextTick(() => {
       nextTick(() => {
+        if (!currentFactory() || spotlightChart.value) return;
         const domEl = chartDomRefs.value.get(ct);
         if (domEl) renderGenericChart(ct, domEl);
       });
@@ -1475,6 +1656,17 @@ function handleSpotlightKeydown(e: KeyboardEvent) {
 
 // ---- E4: Data table drawer per chart ----
 const tableVisibleByType = ref<Record<string, boolean>>({});
+
+function chartTableRows(tableData?: Record<string, unknown>) {
+  if (!Array.isArray(tableData?.rows)) return [];
+  return tableData.rows.map((row: unknown) => {
+    // Upload columns are independent fields, not a time series.
+    if (Array.isArray(row)) return { cells: row, trend: null };
+    const item = row as { label?: unknown; values?: unknown } | null;
+    const trend = Array.isArray(item?.values) ? item.values : null;
+    return { cells: [item?.label, ...(trend ?? [])], trend };
+  });
+}
 
 // ---- Resize all charts when container changes (sidebar toggle) ----
 let resizeObserver: ResizeObserver | null = null;
@@ -1505,10 +1697,32 @@ watch(() => charts.value.length, () => {
 // 生成看板, 免手动点「生成看板」。无数据源时保留引导空态 (PBI 看板是 upload 绑定的, 没有
 // upload_id 无法生成 — 餐饮租户默认落 gold「财务数据分析」子页, 见 financeDashboardSection.ts)。
 // Cleanup on unmount
+watch(() => authStore.factoryId, factoryId => {
+  factoryGeneration++;
+  clearSpotlight();
+  selectUpload(null);
+  availableUploads.value = [];
+  uploadsLoading.value = false;
+  uploadsError.value = '';
+  isGenerating.value = false;
+  conclusionsLoading.value = false;
+  followUpLoading.value = false;
+  followUpInput.value = '';
+  isPresentationVisible.value = false;
+  smallMultiplesVisible.value = false;
+  isExportingPDF.value = false;
+  isExportingPPT.value = false;
+  isExportingExcel.value = false;
+  exportStageText.value = '';
+  exportProgress.value.visible = false;
+  if (factoryId) void loadAvailableUploads();
+}, { flush: 'sync' });
+onMounted(loadAvailableUploads);
 onBeforeUnmount(() => {
   // Bug #2: mark unmount so in-flight generate() stops touching reactive state,
   // avoiding "canceled" console noise when the user navigates away mid-request.
   isComponentUnmounted = true;
+  clearSpotlight();
   if (autoRefreshTimer) clearInterval(autoRefreshTimer);
   if (resizeRafId) cancelAnimationFrame(resizeRafId);
   kpiRafIds.forEach((id) => cancelAnimationFrame(id));
@@ -1535,6 +1749,27 @@ onBeforeUnmount(() => {
       <div class="toolbar-inner">
         <div class="toolbar-left">
           <span v-if="isInDemoMode" class="data-source-tag">演示数据</span>
+          <el-select
+            v-model="uploadId"
+            clearable
+            filterable
+            size="small"
+            :loading="uploadsLoading"
+            :disabled="isGenerating"
+            :placeholder="i18n.global.t('common.ask.sourceSelect')"
+            :aria-label="i18n.global.t('common.ask.sourceSelect')"
+            data-testid="financial-upload-select"
+            style="width: 260px; margin-right: 8px"
+            @change="selectUpload"
+          >
+            <el-option
+              v-for="upload in availableUploads"
+              :key="upload.id"
+              :label="uploadLabel(upload)"
+              :value="upload.id"
+            />
+          </el-select>
+          <span v-if="uploadsError" class="data-source-error">{{ uploadsError }}</span>
           <el-popover :visible="periodPopoverOpen" placement="bottom-start" :width="440" popper-class="period-popover">
             <template #reference>
               <el-button
@@ -1543,7 +1778,7 @@ onBeforeUnmount(() => {
                 :class="{ 'is-invalid': periodRequestError }"
                 data-testid="period-trigger"
                 :aria-expanded="periodPopoverOpen"
-                @click="periodPopoverOpen = !periodPopoverOpen"
+                @click="periodPopoverOpen ? closePeriod() : (periodPopoverOpen = true)"
               >
                 <el-icon><Calendar /></el-icon>
                 <span>{{ periodButtonLabel }}</span>
@@ -1551,7 +1786,7 @@ onBeforeUnmount(() => {
               </el-button>
             </template>
             <PeriodSelector
-              v-model="periodSelection"
+              v-model="editorPeriod"
               :show-quick-select="true"
               :show-custom-tab="false"
               :show-all-history="true"
@@ -1560,9 +1795,9 @@ onBeforeUnmount(() => {
               size="small"
             />
             <div class="period-popover__footer">
-              <span v-if="periodRequestError" class="period-popover__error">{{ periodRequestError }}</span>
-              <el-button size="small" @click="periodPopoverOpen = false">取消</el-button>
-              <el-button size="small" type="primary" :disabled="!!periodRequestError" data-testid="period-apply" @click="applyPeriod">确定</el-button>
+              <span v-if="draftError" class="period-popover__error">{{ draftError }}</span>
+              <el-button size="small" @click="closePeriod">取消</el-button>
+              <el-button size="small" type="primary" :disabled="!!draftError" data-testid="period-apply" @click="applyPeriod">确定</el-button>
             </div>
           </el-popover>
           <el-button
@@ -1570,7 +1805,7 @@ onBeforeUnmount(() => {
             size="small"
             :loading="isGenerating"
             style="margin-left: 8px"
-            @click="generate"
+            @click="generate()"
           >
             <el-icon v-if="!isGenerating"><DataAnalysis /></el-icon>
             {{ isGenerating ? '生成中...' : '生成看板' }}
@@ -1714,7 +1949,9 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Charts Grid (grid mode) -->
-    <div v-if="dashboardResponse && !isGenerating && viewMode === 'grid'" class="charts-grid">
+    <SmartBIEmptyState v-if="restrictedEmpty && !isGenerating" type="no-data"
+      :title="quantityCopy.section" :description="quantityCopy.empty" :show-action="false" />
+    <div v-else-if="dashboardResponse && !isGenerating && viewMode === 'grid'" class="charts-grid">
 
       <!-- Chart: Cost Flow Sankey -->
       <el-card
@@ -1812,6 +2049,7 @@ onBeforeUnmount(() => {
                 {{ tableVisibleByType[ct.key] ? '隐藏表格' : '数据表' }}
               </el-button>
               <el-button
+                v-if="ct.key !== quantityChart.key"
                 size="small"
                 text
                 type="primary"
@@ -1884,7 +2122,7 @@ onBeforeUnmount(() => {
           :ref="(el) => setChartDomRef(ct.key, el as Element | null)"
           class="generic-chart-canvas"
           role="img"
-          :aria-label="`${ct.label}图表`"
+          :aria-label="ct.key === quantityChart.key ? quantityCopy.chart : `${ct.label}图表`"
           title="单击: 高亮同名数据 | 双击: 添加标注"
         />
         <ul v-if="chartNotes(getChart(ct.key)).length" class="chart-data-notes" data-testid="chart-data-notes">
@@ -1942,15 +2180,14 @@ onBeforeUnmount(() => {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(row, rIdx) in (getChart(ct.key)!.tableData as Record<string, unknown>)?.rows as Record<string, unknown>[] ?? []" :key="rIdx">
-                <td>{{ (row as Record<string, unknown>).label }}</td>
-                <td v-for="(val, vIdx) in ((row as Record<string, unknown>).values as unknown[] ?? [])" :key="vIdx">{{ val }}</td>
+              <tr v-for="(row, rIdx) in chartTableRows(getChart(ct.key)?.tableData)" :key="rIdx">
+                <td v-for="(val, vIdx) in row.cells" :key="vIdx">{{ val }}</td>
                 <!-- Fix 71: Inline sparkline for each row -->
                 <td>
                   <span
-                    v-if="Array.isArray((row as Record<string, unknown>).values)"
+                    v-if="row.trend"
                     v-html="sparklineSVG(
-                      ((row as Record<string, unknown>).values as unknown[]).map((c: unknown) => parseFloat(String(c)) || 0),
+                      row.trend.map((c: unknown) => parseFloat(String(c)) || 0),
                       -1, 80, 22, '#2D8B57'
                     )"
                   />
@@ -1978,7 +2215,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Tab mode: 图表切换条 (横向, 只列能出图的图表; 出不了的收进「还缺数据」并写明原因) -->
-    <div v-if="dashboardResponse && !isGenerating && viewMode === 'tab'" class="dashboard-layout">
+    <div v-if="dashboardResponse && !restrictedEmpty && !isGenerating && viewMode === 'tab'" class="dashboard-layout">
       <nav class="chart-switcher" aria-label="切换图表" data-testid="chart-switcher">
         <div class="chart-switcher__groups">
           <div v-for="group in chartNav.groups" :key="group.name" class="chart-switcher__group" role="group" :aria-label="group.name">
@@ -2030,6 +2267,7 @@ onBeforeUnmount(() => {
             </div>
           </el-popover>
           <button
+            v-if="showConclusions"
             type="button"
             class="chart-switcher__item chart-switcher__item--primary"
             :class="{ 'is-active': activeTab === 'conclusions' }"
@@ -2045,11 +2283,11 @@ onBeforeUnmount(() => {
       <main class="dash-content">
         <!-- Conclusions tab -->
         <template v-if="activeTab === 'conclusions'">
-          <el-card shadow="hover">
+          <el-card v-if="showConclusions" shadow="hover">
             <template #header>
               <div class="chart-card-header">
  <span> 分析结论与建议</span>
-                <el-button size="small" type="primary" :loading="conclusionsLoading" @click="generateConclusions">
+                <el-button v-if="!quantityOnly" size="small" type="primary" :loading="conclusionsLoading" @click="generateConclusions">
                   {{ conclusionsText ? '重新生成' : '生成结论' }}
                 </el-button>
               </div>
@@ -2062,16 +2300,18 @@ onBeforeUnmount(() => {
                   <li v-for="(item, i) in sec.items" :key="i">{{ item }}</li>
                 </ul>
               </section>
-              <p class="findings__source">以上按表内数据算出。下面是 AI 汇总各图后的补充，可以重新生成。</p>
+              <p class="findings__source">{{ findingsCopy.source }}<span v-if="!quantityOnly">{{ findingsCopy.supplement }}</span></p>
             </div>
             <p v-else class="findings__none" data-testid="findings-none">这份数据算不出规则结论（例如只有一个月的数据）。可以让 AI 汇总各图的分析。</p>
 
-            <h4 class="findings__ai-title">AI 补充</h4>
-            <ChartSkeleton v-if="conclusionsLoading" type="ai" />
-            <div v-else-if="conclusionsText" class="analysis-text ai-answer-markdown" v-html="renderAiMarkdown(conclusionsText)" />
-            <div v-else class="findings__ai-empty">
-              <el-button type="primary" @click="generateConclusions">生成 AI 补充</el-button>
-            </div>
+            <template v-if="!quantityOnly">
+              <h4 class="findings__ai-title">AI 补充</h4>
+              <ChartSkeleton v-if="conclusionsLoading" type="ai" />
+              <div v-else-if="conclusionsText" class="analysis-text ai-answer-markdown" v-html="renderAiMarkdown(conclusionsText)" />
+              <div v-else class="findings__ai-empty">
+                <el-button type="primary" @click="generateConclusions">生成 AI 补充</el-button>
+              </div>
+            </template>
           </el-card>
         </template>
 
@@ -2150,6 +2390,7 @@ onBeforeUnmount(() => {
                     {{ tableVisibleByType[activeTab] ? '隐藏表格' : '数据表' }}
                   </el-button>
                   <el-button
+                    v-if="activeTab !== quantityChart.key"
                     size="small"
                     text
                     type="primary"
@@ -2176,7 +2417,7 @@ onBeforeUnmount(() => {
               class="generic-chart-canvas"
               style="height: 480px"
               role="img"
-              :aria-label="`${chartTypes.find(c => c.key === activeTab)?.label}图表`"
+              :aria-label="activeTab === quantityChart.key ? quantityCopy.chart : `${chartTypes.find(c => c.key === activeTab)?.label}图表`"
               title="单击: 高亮同名数据 | 双击: 添加标注"
             />
             <ul v-if="chartNotes(getChart(activeTab)).length" class="chart-data-notes" data-testid="chart-data-notes">
@@ -2226,14 +2467,13 @@ onBeforeUnmount(() => {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="(row, rIdx) in (getChart(activeTab)!.tableData as Record<string, unknown>)?.rows as Record<string, unknown>[] ?? []" :key="rIdx">
-                    <td>{{ (row as Record<string, unknown>).label }}</td>
-                    <td v-for="(val, vIdx) in ((row as Record<string, unknown>).values as unknown[] ?? [])" :key="vIdx">{{ val }}</td>
+                  <tr v-for="(row, rIdx) in chartTableRows(getChart(activeTab)?.tableData)" :key="rIdx">
+                    <td v-for="(val, vIdx) in row.cells" :key="vIdx">{{ val }}</td>
                     <td>
                       <span
-                        v-if="Array.isArray((row as Record<string, unknown>).values)"
+                        v-if="row.trend"
                         v-html="sparklineSVG(
-                          ((row as Record<string, unknown>).values as unknown[]).map((c: unknown) => parseFloat(String(c)) || 0),
+                          row.trend.map((c: unknown) => parseFloat(String(c)) || 0),
                           -1, 80, 22, '#2D8B57'
                         )"
                       />
@@ -2244,8 +2484,8 @@ onBeforeUnmount(() => {
             </div>
           </el-card>
 
-          <!-- AI Analysis (always visible) + Follow-up conversation -->
-          <el-card shadow="hover" style="margin-top: 16px" class="analysis-card-tab">
+          <!-- Financial analysis + follow-up conversation -->
+          <el-card v-if="activeTab !== quantityChart.key" shadow="hover" style="margin-top: 16px" class="analysis-card-tab">
             <template #header>
               <div class="chart-card-header">
                 <span>AI 分析</span>
@@ -2443,7 +2683,7 @@ onBeforeUnmount(() => {
  <el-button size="small" text @click="exitSpotlight"> 退出聚焦</el-button>
           </div>
           <div
-            :ref="(el) => { if (spotlightChart) setChartDomRef(spotlightChart, el as Element | null) }"
+            ref="spotlightCanvas"
             class="spotlight-chart-canvas"
           />
         </div>

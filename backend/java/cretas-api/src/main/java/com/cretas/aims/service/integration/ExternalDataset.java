@@ -16,6 +16,8 @@ public enum ExternalDataset {
     REPORT_OUTPUT("report_output", "报工",
             Set.of("reportDate", "productCode", "productName", "processName", "unit",
                     "goodQty", "defectQty", "reportCount")),
+    SALES_ORDER("sales_order", "销售订单", "orderDate", "orderNo",
+            Set.of("productName"), Set.of(), Set.of("quantity"), Set.of()),
     PROJECT_COST("project_cost", "工单成本", "costDate", "workOrderCode",
             Set.of("productCode"), Set.of("productName", "outputUnit"), Set.of(),
             Set.of("outputQty", "materialCost", "laborCost", "otherCost", "totalCost", "unitCost")),

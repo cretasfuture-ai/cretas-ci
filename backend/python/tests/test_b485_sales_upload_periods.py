@@ -363,6 +363,51 @@ async def test_generic_amount_requires_sales_sheet(app, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_sync_blank_amount_stays_missing_while_synced_zero_reconciles(app, monkeypatch):
+    """The extractor and dual-database merge must preserve NULL versus zero."""
+    from datetime import datetime
+    from openpyxl import Workbook
+    from smartbi.api.data_sync import _extract_sales
+
+    sales_policy(monkeypatch, True)
+    day = "2026-10-15"
+    workbook = Workbook()
+    workbook.active.title = "销售明细"
+    workbook.active.append(["订单日期", "客户名称", "产品名", "产品分类", "数量", "销售金额"])
+    workbook.active.append([datetime(2026, 10, 15), "C", "真零", "真零", 1, 0])
+    workbook.active.append([datetime(2026, 10, 15), "C", "缺金额", "缺金额", 1, None])
+
+    synced, error = _extract_sales(workbook, "F001")
+    assert error is None
+    assert [row["amount"] for row in synced] == [0.0, None]
+
+    with connection.get_db_context() as db, db.begin():
+        for amount, product in [(0, "真零"), (None, "缺金额")]:
+            payload = {"订单日期": day, "客户名称": "C", "产品名": product,
+                       "产品分类": product, "数量": 1, "销售金额": amount}
+            db.exec_driver_sql("INSERT INTO smart_bi_dynamic_data VALUES ('F001',12,?,'销售明细')",
+                               (json.dumps(payload, ensure_ascii=False),))
+    with connection.get_cretas_db_context() as db, db.begin():
+        db.exec_driver_sql("""
+            INSERT INTO smart_bi_sales_data
+                (factory_id, upload_id, order_date, product_name, product_category,
+                 customer_name, quantity, amount)
+            VALUES ('F001',NULL,?,?,?,?,?,?)
+        """, [(day, product, product, "C", 1, amount)
+               for amount, product in [(0, "真零"), (None, "缺金额")]])
+
+    async with AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/api/mobile/F001/smart-bi/analysis/sales",
+                                    params={"startDate": day, "endDate": day})
+    assert response.status_code == 200
+    data = response.json()["data"]
+    cards = {card["key"]: card["rawValue"] for card in data["overview"]["kpiCards"]}
+    assert cards["SALES_AMOUNT"] == 0
+    assert cards["ORDER_COUNT"] == 1
+    assert data["trendChart"]["data"] == [{"date": day, "amount": 0}]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("layout", ["customer", "sequence", "date-first"])
 @pytest.mark.parametrize("marker", ["合计", " 总计 "])
 @pytest.mark.parametrize("sync", [False, True])

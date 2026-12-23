@@ -325,7 +325,9 @@ setup_repo no_changes
 MOCK_JAVA_OUTCOME=no-op MOCK_WEB_OUTCOME=no-op \
 run_release --phase deploy --base-sha "$BASE_SHA" --confirm-prod YES-PROD \
     || { cat "$CASE_OUTPUT" >&2; fail 'no-change release failed'; }
-assert_log_count 1 'CLICK_VERIFY' "$CASE_LOG"
+assert_log_count 0 'CLICK_VERIFY' "$CASE_LOG"
+assert_contains "$CASE_REPORT" '"web_acceptance": "manual-pending"'
+assert_contains "$CASE_OUTPUT" 'WEB_ACCEPTANCE=manual-pending'
 assert_contains "$CASE_OUTPUT" 'RELEASE_SELECTION=none'
 assert_contains "$CASE_OUTPUT" 'RELEASE_FINAL_STATUS=no-op'
 assert_log_count 1 'JAVA_DEPLOY --env prod' "$CASE_LOG"

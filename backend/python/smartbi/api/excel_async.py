@@ -331,7 +331,7 @@ async def auto_parse_status(upload_id: int, request: Request):
     """
     # Authenticate before opening a DB session or revealing upload existence.
     caller_factory_id = getattr(request.state, "factory_id", None)
-    if not caller_factory_id:
+    if not caller_factory_id or not caller_factory_id.strip():
         raise HTTPException(status_code=401, detail="Authenticated tenant identity required")
 
     if SessionLocal is None:

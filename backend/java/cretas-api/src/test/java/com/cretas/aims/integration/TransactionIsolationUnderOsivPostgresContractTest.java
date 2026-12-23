@@ -380,6 +380,12 @@ class TransactionIsolationUnderOsivPostgresContractTest {
             var binding = TransactionSynchronizationManager.getResource(secondary);
             assertThat(binding).isNotNull();
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
+            // A secondary manager may first obtain the shared request EntityManager.
+            // This registers synchronization on the OSIV holder without making the
+            // primary JPA transaction the owner of the connection.
+            var shared = EntityManagerFactoryUtils.doGetTransactionalEntityManager(entityManagerFactory, true);
+            assertThat(shared).isSameAs(requestHolder.getEntityManager());
+            assertThat(shared.createNativeQuery("SELECT 1").getSingleResult()).isEqualTo(1);
             try {
                 invokeReport();
             } catch (Exception e) {

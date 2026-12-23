@@ -68,7 +68,7 @@ public class OsivSafeIsolationAspect {
                 && "collect".equals(joinPoint.getSignature().getName()) && declaresIsolation(joinPoint)) {
             return collectOutsideRequest(joinPoint);
         }
-        if (TransactionSynchronizationManager.isActualTransactionActive() || !declaresIsolation(joinPoint)) {
+        if (!declaresIsolation(joinPoint) || hasPrimaryTransaction()) {
             return joinPoint.proceed();
         }
         Map<Object, Object> detached = new LinkedHashMap<>();
@@ -89,12 +89,14 @@ public class OsivSafeIsolationAspect {
     // transaction must neither hide an idle OSIV session nor be suspended here.
     private Object collectOutsideRequest(ProceedingJoinPoint call) throws Throwable {
         var factory = primary.getObject();
-        if (!(TransactionSynchronizationManager.getResource(factory) instanceof EntityManagerHolder holder)
-                || holder.isSynchronizedWithTransaction()) {
+        if (!(TransactionSynchronizationManager.getResource(factory) instanceof EntityManagerHolder holder)) {
             return call.proceed();
         }
         var em = holder.getEntityManager();
-        if (em.getTransaction().isActive()) {
+        // Synchronization can be registered by another transaction manager after it
+        // queried through the shared request EntityManager.  That is not the
+        // primary JPA transaction which REQUIRES_NEW must preserve.
+        if (em.getTransaction().isActive() && holder.isSynchronizedWithTransaction()) {
             return call.proceed(); // let REQUIRES_NEW suspend the real outer transaction
         }
         // The request EntityManager may itself be a Spring proxy.
@@ -114,6 +116,25 @@ public class OsivSafeIsolationAspect {
         if (jdbc instanceof LogicalConnectionManagedImpl && jdbc.isPhysicallyConnected()
                 && !jdbc.getResourceRegistry().hasRegisteredResources() && !session.isDirty()) {
             jdbc.manualDisconnect();
+        }
+    }
+
+    /**
+     * A secondary transaction manager also makes Spring report an active
+     * transaction.  Only an active transaction on the primary EntityManager may
+     * prevent us from moving the idle OSIV holder out of the way.
+     */
+    private boolean hasPrimaryTransaction() {
+        var factory = primary.getObject();
+        if (!(TransactionSynchronizationManager.getResource(factory) instanceof EntityManagerHolder holder)) {
+            return false;
+        }
+        try {
+            return holder.getEntityManager().getTransaction().isActive();
+        } catch (IllegalStateException ignored) {
+            // A container-managed proxy may reject getTransaction(); in that
+            // case the holder's synchronization marker is the safe fallback.
+            return holder.isSynchronizedWithTransaction();
         }
     }
 

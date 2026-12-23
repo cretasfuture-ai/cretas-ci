@@ -166,8 +166,8 @@ def build_plan_prompt(question: str, df: pd.DataFrame, *, daily: bool = False, b
 只输出 JSON。无分组无筛选的例子:
 {{"intent":"compute","daily":{{"metric":"原字段名","stat":["mean"],"bucket":"none","filters":[]}}}}
 
-日级统计需要分别分组或限定维度时必须用 daily，不要丢失分组或筛选去计算全表。
-仅在无需分组或维度筛选且日期列、起止日可靠明确时优先使用下方 operation.calendar，否则用 daily。
+日期列、起止日可靠明确且下方 operation.calendar 能完整表达所问统计及筛选时优先用它。
+按月份分别展示日级统计时用 daily 的分组能力。不要丢失分组或筛选去计算全表。
 按月展示每日合计的平均值用 "stat":["mean"],"bucket":"month"，每个月各自按有记录的天数计算，不是月合计的平均。
 维度条件按原字段、原值写 filters。例如车间名称为“全部”时写 [{{"col":"车间","op":"==","value":"全部"}}]。
 不能确认是字段值还是不限范围时返回 intent=none。无法表达的额外限制不得省略。

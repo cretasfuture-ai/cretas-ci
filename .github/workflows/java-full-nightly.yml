@@ -78,7 +78,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     # A matrix child only emits its own non-empty key. No shared last-writer output.
     outputs:
       s0: ${{ steps.measure.outputs.s0 }}
@@ -87,6 +87,16 @@ jobs:
       s3: ${{ steps.measure.outputs.s3 }}
       s4: ${{ steps.measure.outputs.s4 }}
       s5: ${{ steps.measure.outputs.s5 }}
+      s6: ${{ steps.measure.outputs.s6 }}
+      s7: ${{ steps.measure.outputs.s7 }}
+      s8: ${{ steps.measure.outputs.s8 }}
+      s9: ${{ steps.measure.outputs.s9 }}
+      s10: ${{ steps.measure.outputs.s10 }}
+      s11: ${{ steps.measure.outputs.s11 }}
+      s12: ${{ steps.measure.outputs.s12 }}
+      s13: ${{ steps.measure.outputs.s13 }}
+      s14: ${{ steps.measure.outputs.s14 }}
+      s15: ${{ steps.measure.outputs.s15 }}
     env:
       SHARD: ${{ matrix.shard }}
       # Leave headroom on 16 GB hosted runners for Maven, PG and native memory.
@@ -429,6 +439,16 @@ jobs:
           S3: ${{ needs.full-suite.outputs.s3 }}
           S4: ${{ needs.full-suite.outputs.s4 }}
           S5: ${{ needs.full-suite.outputs.s5 }}
+          S6: ${{ needs.full-suite.outputs.s6 }}
+          S7: ${{ needs.full-suite.outputs.s7 }}
+          S8: ${{ needs.full-suite.outputs.s8 }}
+          S9: ${{ needs.full-suite.outputs.s9 }}
+          S10: ${{ needs.full-suite.outputs.s10 }}
+          S11: ${{ needs.full-suite.outputs.s11 }}
+          S12: ${{ needs.full-suite.outputs.s12 }}
+          S13: ${{ needs.full-suite.outputs.s13 }}
+          S14: ${{ needs.full-suite.outputs.s14 }}
+          S15: ${{ needs.full-suite.outputs.s15 }}
         run: |
           # java_nightly delegates to java-test-ratchet.py once for the entire suite.
           set +e

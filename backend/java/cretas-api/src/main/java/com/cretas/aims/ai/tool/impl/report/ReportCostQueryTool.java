@@ -209,7 +209,7 @@ public class ReportCostQueryTool extends AbstractBusinessTool {
             return buildSimpleResult(msg, data);
         }
 
-        if (showAmounts) {
+        if (showAmounts && current.costedBatches > 0) {
             data.put("totals", current.totalsMap());
             data.put("composition", current.compositionList());
             data.put("products", current.productRows(MAX_PRODUCTS));
@@ -268,8 +268,11 @@ public class ReportCostQueryTool extends AbstractBusinessTool {
                 continue;
             }
             agg.batchCount++;
-            if (Boolean.TRUE.equals(b.getCostIncomplete()) || b.getTotalCost() == null) {
+            if (Boolean.TRUE.equals(b.getCostIncomplete()) || b.getTotalCost() == null
+                    || b.getMaterialCost() == null || b.getLaborCost() == null) {
                 agg.incompleteBatches++;
+                if (b.getMaterialCost() == null) agg.missingMaterialBatches++;
+                if (b.getLaborCost() == null) agg.missingLaborBatches++;
                 continue;
             }
             agg.add(b);
@@ -280,15 +283,24 @@ public class ReportCostQueryTool extends AbstractBusinessTool {
     static final class Aggregate {
         int batchCount;
         int incompleteBatches;
+        int missingMaterialBatches;
+        int missingLaborBatches;
         int withheldBatches;
         int costedBatches;
         BigDecimal material = BigDecimal.ZERO, labor = BigDecimal.ZERO, equipment = BigDecimal.ZERO, other = BigDecimal.ZERO, total = BigDecimal.ZERO;
         final Map<String, ProductAgg> byProduct = new LinkedHashMap<>();
 
+        String missingCostNote() {
+            List<String> reasons = new ArrayList<>();
+            if (missingMaterialBatches > 0) reasons.add("直接材料成本缺失 " + missingMaterialBatches + " 批");
+            if (missingLaborBatches > 0) reasons.add("人工成本缺失 " + missingLaborBatches + " 批");
+            return reasons.isEmpty() ? "" : "（" + String.join("，", reasons) + "）";
+        }
+
         void add(ProductionBatch b) {
             costedBatches++;
-            material = material.add(nz(b.getMaterialCost()));
-            labor = labor.add(nz(b.getLaborCost()));
+            material = material.add(b.getMaterialCost());
+            labor = labor.add(b.getLaborCost());
             equipment = equipment.add(nz(b.getEquipmentCost()));
             other = other.add(nz(b.getOtherCost()));
             total = total.add(b.getTotalCost());
@@ -299,7 +311,7 @@ public class ReportCostQueryTool extends AbstractBusinessTool {
             if (p.name == null) p.name = name;
             p.batches++;
             p.total = p.total.add(b.getTotalCost());
-            p.labor = p.labor.add(nz(b.getLaborCost()));
+            p.labor = p.labor.add(b.getLaborCost());
             // 单位成本口径 = 成本分析页 (factory_production_gold.py product-cost-compare):
             // 有成本批次的总成本 ÷ 这些批次的「实际产量」, 按 (产品, 单位) 分开。不用良品数 (页面不用)。
             String unit = b.getUnit() != null ? b.getUnit() : "";
@@ -586,7 +598,8 @@ public class ReportCostQueryTool extends AbstractBusinessTool {
         }
         sb.append("，其中成本齐全的 ").append(cur.costedBatches).append(" 个。");
         if (cur.incompleteBatches > 0) {
-            sb.append("另有 ").append(cur.incompleteBatches).append(" 个批次成本未算全（如原料缺单价），不计入下面的合计。");
+            sb.append("另有 ").append(cur.incompleteBatches).append(" 个批次成本未算全")
+                    .append(cur.missingCostNote()).append("，不计入下面的合计。");
         }
         if (cur.withheldBatches > 0) {
             sb.append(cur.withheldNote());

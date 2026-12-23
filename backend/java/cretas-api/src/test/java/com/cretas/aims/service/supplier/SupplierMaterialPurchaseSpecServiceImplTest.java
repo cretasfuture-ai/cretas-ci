@@ -385,7 +385,7 @@ class SupplierMaterialPurchaseSpecServiceImplTest {
     @Test
     void updateRejectsChangingAnExistingPackageSpecToLengthUnit() {
         SupplierMaterialPurchaseSpec existing = spec(new BigDecimal("120"), "case", "kg", new BigDecimal("10"));
-        stubUpdate(existing);
+        stubUpdateLookup(existing);
 
         assertThatThrownBy(() -> service.update("F006", "sup", "rel", "spec-1", request("cm", "kg", false)))
                 .isInstanceOf(BusinessException.class)
@@ -406,6 +406,11 @@ class SupplierMaterialPurchaseSpecServiceImplTest {
 
     /** update 路径的共用桩 —— 只桩外部 IO。 */
     private void stubUpdate(SupplierMaterialPurchaseSpec existing) {
+        stubUpdateLookup(existing);
+        when(repository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    private void stubUpdateLookup(SupplierMaterialPurchaseSpec existing) {
         when(relationRepository.findByIdAndFactoryId("rel", "F006")).thenReturn(Optional.of(relation(true)));
         when(materialRepository.findById("mat")).thenReturn(Optional.of(material("kg")));
         when(repository.findByIdAndFactoryId("spec-1", "F006")).thenReturn(Optional.of(existing));
@@ -415,7 +420,6 @@ class SupplierMaterialPurchaseSpecServiceImplTest {
         });
         lenient().when(repository.findByFactoryIdAndSupplierMaterialIdAndActiveTrueOrderByCreatedAtAsc("F006", "rel"))
                 .thenReturn(List.of(existing));
-        when(repository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     private SupplierMaterialPurchaseSpec spec(BigDecimal quotedPrice, String packageUnit,

@@ -27,7 +27,7 @@ class QuotePaymentMoneyContractTest {
     final CustomerRepository customers = mock(CustomerRepository.class);
     final ArApService ar = mock(ArApService.class);
     final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    final EntityManager entityManager = mock(EntityManager.class, RETURNS_DEEP_STUBS);
+    final EntityManager entityManager = PaymentRecordNumberConcurrencyContractTest.emptyPaymentSequence();
     final PaymentRecordServiceImpl service = new PaymentRecordServiceImpl(ledger, payments, orders, customers, ar, events, entityManager);
     final SalesOrder order = order();
     static SalesOrder order() {
@@ -36,7 +36,6 @@ class QuotePaymentMoneyContractTest {
         o.setTaxAmount(new BigDecimal("14.27")); o.setPaidAmount(BigDecimal.ZERO); return o;
     }
     void stubRecord() {
-        when(entityManager.createNativeQuery(anyString()).getSingleResult()).thenReturn(0L);
         when(ledger.sumOrderCredits(any(), any())).thenReturn(BigDecimal.ZERO);
         when(ledger.sumArPaymentsBySalesOrderId(any(), any())).thenReturn(BigDecimal.ZERO);
         when(payments.sumForOrder(any(), any(), any())).thenReturn(BigDecimal.ZERO);

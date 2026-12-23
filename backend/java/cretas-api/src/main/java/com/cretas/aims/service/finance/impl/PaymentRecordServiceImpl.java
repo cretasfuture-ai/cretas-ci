@@ -40,7 +40,7 @@ public class PaymentRecordServiceImpl implements PaymentRecordService {
 
     /**
      * Payment numbers are allocated inside the record-payment transaction.  The
-     * advisory lock makes the count-and-insert pair safe across application
+     * advisory lock serializes allocation and insertion across application
      * instances without changing the existing PAY-YYYYMMDD-XXXX contract.
      */
     private final EntityManager entityManager;
@@ -310,17 +310,17 @@ public class PaymentRecordServiceImpl implements PaymentRecordService {
         String dateStr = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
         String lockSeed = "payment-number:" + factoryId + ":" + dateStr;
         entityManager.createNativeQuery(
-                        "SELECT pg_advisory_xact_lock(hashtextextended(CAST(:lockSeed AS text), 0))")
+                        "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(CAST(:lockSeed AS text), 0))")
                 .setParameter("lockSeed", lockSeed)
                 .getSingleResult();
 
+        // A deleted payment still owns its number in the audit history.
         Number existing = (Number) entityManager.createNativeQuery(
                         "SELECT COALESCE(MAX(CAST(SUBSTRING(payment_number FROM 14 FOR 4) AS BIGINT)), 0) "
                                 + "FROM payment_records "
                                 + "WHERE factory_id = :factoryId "
                                 + "AND payment_number LIKE :prefix "
-                                + "AND payment_number ~ :pattern "
-                                + "AND deleted_at IS NULL")
+                                + "AND payment_number ~ :pattern")
                 .setParameter("factoryId", factoryId)
                 .setParameter("prefix", "PAY-" + dateStr + "-%")
                 .setParameter("pattern", "^PAY-" + dateStr + "-[0-9]{4}$")

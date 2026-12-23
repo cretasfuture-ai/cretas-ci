@@ -22,6 +22,13 @@ import static org.mockito.Mockito.when;
  */
 @ExtendWith(MockitoExtension.class)
 class PaymentRecordNumberConcurrencyContractTest {
+    static EntityManager emptyPaymentSequence() {
+        EntityManager manager = org.mockito.Mockito.mock(EntityManager.class);
+        Query query = org.mockito.Mockito.mock(Query.class, org.mockito.Mockito.RETURNS_SELF);
+        when(manager.createNativeQuery(org.mockito.ArgumentMatchers.anyString())).thenReturn(query);
+        when(query.getSingleResult()).thenReturn(0L);
+        return manager;
+    }
 
     @Mock private com.cretas.aims.repository.finance.ArApTransactionRepository ledgerRepository;
     @Mock private com.cretas.aims.repository.PaymentRecordRepository paymentRecordRepository;

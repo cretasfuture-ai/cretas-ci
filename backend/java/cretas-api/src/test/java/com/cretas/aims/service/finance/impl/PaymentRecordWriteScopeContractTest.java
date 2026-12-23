@@ -42,8 +42,7 @@ class PaymentRecordWriteScopeContractTest {
         CustomerRepository customers = mock(CustomerRepository.class);
         ArApService arAp = mock(ArApService.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-        EntityManager entityManager = mock(EntityManager.class, RETURNS_DEEP_STUBS);
-        when(entityManager.createNativeQuery(anyString()).getSingleResult()).thenReturn(0L);
+        EntityManager entityManager = PaymentRecordNumberConcurrencyContractTest.emptyPaymentSequence();
         DataScopeResolver resolver = mock(DataScopeResolver.class);
         var ledger = mock(com.cretas.aims.repository.finance.ArApTransactionRepository.class);
         when(ledger.sumOrderCredits(any(), any())).thenReturn(BigDecimal.ZERO);
@@ -82,8 +81,7 @@ class PaymentRecordWriteScopeContractTest {
         CustomerRepository customers = mock(CustomerRepository.class);
         ArApService arAp = mock(ArApService.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-        EntityManager entityManager = mock(EntityManager.class, RETURNS_DEEP_STUBS);
-        when(entityManager.createNativeQuery(anyString()).getSingleResult()).thenReturn(0L);
+        EntityManager entityManager = PaymentRecordNumberConcurrencyContractTest.emptyPaymentSequence();
         DataScopeResolver resolver = mock(DataScopeResolver.class);
         var ledger = mock(com.cretas.aims.repository.finance.ArApTransactionRepository.class);
         when(ledger.sumOrderCredits(any(), any())).thenReturn(BigDecimal.ZERO);
@@ -120,8 +118,7 @@ class PaymentRecordWriteScopeContractTest {
         CustomerRepository customers = mock(CustomerRepository.class);
         ArApService arAp = mock(ArApService.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-        EntityManager entityManager = mock(EntityManager.class, RETURNS_DEEP_STUBS);
-        when(entityManager.createNativeQuery(anyString()).getSingleResult()).thenReturn(0L);
+        EntityManager entityManager = PaymentRecordNumberConcurrencyContractTest.emptyPaymentSequence();
         DataScopeResolver resolver = mock(DataScopeResolver.class);
         var ledger = mock(com.cretas.aims.repository.finance.ArApTransactionRepository.class);
         when(ledger.sumOrderCredits(any(), any())).thenReturn(BigDecimal.ZERO);

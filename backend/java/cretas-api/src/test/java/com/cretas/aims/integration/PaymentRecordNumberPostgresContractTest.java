@@ -1,85 +1,92 @@
 package com.cretas.aims.integration;
 
+import com.cretas.aims.exception.BusinessException;
+import com.cretas.aims.service.finance.impl.PaymentRecordServiceImpl;
+import org.hibernate.Session;
+import org.hibernate.SessionFactory;
+import org.hibernate.boot.MetadataSources;
+import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
+import org.hibernate.cfg.AvailableSettings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.test.util.ReflectionTestUtils;
 
-import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.Statement;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** B788 real PostgreSQL proof for the lock and tenant/date sequence SQL. */
 @EnabledIfEnvironmentVariable(named = "CRETAS_WORKFLOW_PG_VERIFY", matches = "true")
 class PaymentRecordNumberPostgresContractTest {
-    private static final String DATE = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
-    private static final String PREFIX = "PAY-" + DATE + "-%";
-    private static final String PATTERN = "^PAY-" + DATE + "-[0-9]{4}$";
-
-    private static Connection connect() throws Exception {
-        return DriverManager.getConnection(System.getenv("CRETAS_WORKFLOW_PG_URL"),
-                System.getenv("CRETAS_WORKFLOW_PG_USER"),
-                System.getenv().getOrDefault("CRETAS_WORKFLOW_PG_PASSWORD", ""));
+    private String allocate(Session session, String factory) {
+        var service = new PaymentRecordServiceImpl(null, null, null, null, null, null, session);
+        return ReflectionTestUtils.invokeMethod(service, "generatePaymentNumber", factory);
     }
 
     @Test
     void concurrentAllocationsAreUniqueAndTenantScoped() throws Exception {
-        String table = "payment_number_" + UUID.randomUUID().toString().replace("-", "");
-        try (Connection setup = connect(); Statement statement = setup.createStatement()) {
-            statement.execute("CREATE TABLE " + table + " (id varchar PRIMARY KEY, factory_id varchar NOT NULL, "
-                    + "payment_number varchar NOT NULL, deleted_at timestamp NULL)");
-        }
-        CountDownLatch firstLocked = new CountDownLatch(1);
-        CountDownLatch releaseFirst = new CountDownLatch(1);
-        try (var pool = Executors.newFixedThreadPool(2)) {
-            var first = pool.submit(() -> allocate(table, "F001", firstLocked, releaseFirst));
-            assertTrue(firstLocked.await(15, TimeUnit.SECONDS));
-            var second = pool.submit(() -> allocate(table, "F001", new CountDownLatch(0), releaseFirst));
-            Thread.sleep(250);
-            releaseFirst.countDown();
-            assertThat(first.get()).matches("PAY-\\d{8}-0001");
-            assertThat(second.get()).matches("PAY-\\d{8}-0002");
-            assertThat(allocate(table, "F002", new CountDownLatch(0), new CountDownLatch(0)))
-                    .matches("PAY-\\d{8}-0001");
-        } finally {
-            try (Connection cleanup = connect(); Statement statement = cleanup.createStatement()) {
-                statement.execute("DROP TABLE IF EXISTS " + table);
+        String url = DisposablePostgresTargetGuard.requireSafeUrl(System.getenv("CRETAS_WORKFLOW_PG_URL"));
+        String schema = "payment_number_" + UUID.randomUUID().toString().replace("-", "");
+        String user = System.getenv("CRETAS_WORKFLOW_PG_USER");
+        String password = System.getenv().getOrDefault("CRETAS_WORKFLOW_PG_PASSWORD", "");
+        try (var db = DriverManager.getConnection(url, user, password); var sql = db.createStatement()) {
+            sql.execute("CREATE SCHEMA " + schema);
+            try {
+                sql.execute("CREATE TABLE " + schema + ".payment_records(factory_id varchar(191), payment_number varchar(50), deleted_at timestamp)");
+                var registry = new StandardServiceRegistryBuilder()
+                    .applySetting(AvailableSettings.JAKARTA_JDBC_URL, url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema)
+                    .applySetting(AvailableSettings.JAKARTA_JDBC_USER, user)
+                    .applySetting(AvailableSettings.JAKARTA_JDBC_PASSWORD, password)
+                    .applySetting(AvailableSettings.HBM2DDL_AUTO, "none")
+                    .build();
+                try (SessionFactory sf = new MetadataSources(registry).buildMetadata().buildSessionFactory();
+                     var worker = Executors.newSingleThreadExecutor();
+                     Session first = sf.openSession()) {
+                    var tx = first.beginTransaction();
+                    String number = allocate(first, "F001");
+                    assertTrue(number.matches("PAY-\\d{8}-0001"));
+                    first.createNativeMutationQuery("INSERT INTO payment_records VALUES ('F001', :number, NULL)")
+                            .setParameter("number", number).executeUpdate();
+                    var pid = new CompletableFuture<Integer>();
+                    var second = worker.submit(() -> sf.fromTransaction(s -> {
+                        s.createNativeMutationQuery("SET LOCAL lock_timeout = '12s'").executeUpdate();
+                        pid.complete(s.createNativeQuery("SELECT pg_backend_pid()", Integer.class).getSingleResult());
+                        return allocate(s, "F001");
+                    }));
+                    try {
+                        int backend = pid.get(5, TimeUnit.SECONDS);
+                        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                        boolean waiting = false;
+                        while (System.nanoTime() < deadline && !second.isDone()) {
+                            try (var rows = sql.executeQuery("SELECT cardinality(pg_blocking_pids(" + backend + "))")) {
+                                rows.next();
+                                if (rows.getInt(1) > 0) { waiting = true; break; }
+                            }
+                            Thread.sleep(25);
+                        }
+                        assertTrue(waiting, "second transaction must wait for the first");
+                        String other = sf.fromTransaction(s -> allocate(s, "F002"));
+                        assertEquals(number, other);
+                        tx.commit();
+                    } finally {
+                        if (tx.isActive()) tx.rollback();
+                    }
+                    String prefix = number.substring(0, 13);
+                    assertEquals(prefix + "0002", second.get(5, TimeUnit.SECONDS));
+                    sql.execute("INSERT INTO " + schema + ".payment_records VALUES ('F001', '" + prefix + "0042', now())");
+                    String next = sf.fromTransaction(s -> allocate(s, "F001"));
+                    assertEquals(prefix + "0043", next);
+                    sql.execute("INSERT INTO " + schema + ".payment_records VALUES ('F001', '" + prefix + "9999', NULL)");
+                    assertThrows(BusinessException.class, () -> sf.fromTransaction(s -> allocate(s, "F001")));
+                } finally {
+                    StandardServiceRegistryBuilder.destroy(registry);
+                }
+            } finally {
+                sql.execute("DROP SCHEMA " + schema + " CASCADE");
             }
-        }
-    }
-
-    private static String allocate(String table, String factoryId, CountDownLatch locked,
-                                   CountDownLatch release) throws Exception {
-        try (Connection connection = connect()) {
-            connection.setAutoCommit(false);
-            String seed = "payment-number:" + factoryId + ":" + DATE;
-            try (var lock = connection.prepareStatement(
-                    "SELECT pg_advisory_xact_lock(hashtextextended(CAST(? AS text), 0))")) {
-                lock.setString(1, seed);
-                try (ResultSet ignored = lock.executeQuery()) { ignored.next(); }
-            }
-            locked.countDown();
-            if (release.getCount() > 0) assertTrue(release.await(15, TimeUnit.SECONDS));
-            long max;
-            try (var query = connection.prepareStatement("SELECT COALESCE(MAX(CAST(SUBSTRING(payment_number FROM 14 FOR 4) AS BIGINT)), 0) "
-                    + "FROM " + table + " WHERE factory_id=? AND payment_number LIKE ? AND payment_number ~ ? AND deleted_at IS NULL")) {
-                query.setString(1, factoryId); query.setString(2, PREFIX); query.setString(3, PATTERN);
-                try (ResultSet rows = query.executeQuery()) { rows.next(); max = rows.getLong(1); }
-            }
-            String number = String.format("PAY-%s-%04d", DATE, max + 1);
-            try (var insert = connection.prepareStatement("INSERT INTO " + table + "(id,factory_id,payment_number) VALUES(?,?,?)")) {
-                insert.setString(1, UUID.randomUUID().toString()); insert.setString(2, factoryId); insert.setString(3, number); insert.executeUpdate();
-            }
-            connection.commit();
-            return number;
         }
     }
 }

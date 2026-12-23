@@ -1244,6 +1244,40 @@ async def _factory_analysis_turn(request: FactoryAnalysisRequest, http_request: 
                     scope.pop(native_period.STOCK_KEY, None)
                 return await _scope_clarification(request, http_request, factory_id, context, recommendation_data,
                     subjects, scope, subject_error, subject_error or period_error)
+    elif context.source == 'upload':
+        # Upload turns use the decision model on every request, including
+        # context-bound follow-ups. Reusing the old subject resolver here
+        # loses grouping, metric, and joined-upload decisions on turn two.
+        from common.smartbi_analysis_cache import request_scope
+
+        mode = await conversation.business_scope(
+            request.question, factory_id, explicit_scope, subjects,
+            recommendation_data.get('recommendations') or [], context.history,
+            cache_scope=request_scope(http_request))
+        subject, subject_error, matches = conversation.planned_subject(
+            mode, request.question, subjects, request.analysis_subject)
+        if mode.get('mode') != 'ai':
+            subject, subject_error = None, 'FA_MODEL_ERROR'
+        else:
+            condition = mode.get('requiredFilter', '')
+            items = conversation.metric_items(mode, request.question)
+            if not _scope_excerpt(condition, request.question):
+                subject_error = 'FA_FILTER_TEXT'
+            elif items is None:
+                subject_error = 'FA_METRIC'
+            http_request.state.business_subject = subject
+            http_request.state.business_filter = condition
+            http_request.state.business_metrics = items
+        if subject_error == 'FA_MULTIPLE':
+            http_request.state.matching_products = list(matches.values())
+        period_question = request.question
+        for item in subjects:
+            if str(item.get('id')) == subject:
+                period_question = period_question.replace(str(item.get('label', '')), ' ')
+                break
+        scope, period_error = _natural_analysis_period(
+            request, period_question, explicit_scope, context.source,
+            _exact_day_ranges(http_request, context.source, recommendation_data))
     else:
         subject, subject_error = conversation.resolve_subject(
             request.question, subjects, request.analysis_subject, defer_bare=configured_blacklake)

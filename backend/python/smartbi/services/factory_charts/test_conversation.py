@@ -230,6 +230,66 @@ async def test_upload_analysis_rejects_cross_factory_and_invalid_range_before_mo
     assert not source_calls and not model_calls
 
 
+@pytest.mark.asyncio
+async def test_upload_analysis_context_follow_up_replans_group_and_period(monkeypatch):
+    candidate = _candidate('production.products:line', 'production.products')
+    mode = {'mode': 'ai', 'subjectKind': 'none', 'subjectText': '', 'periodKind': 'inherit',
+            'periodText': '', 'periods': [], 'requiredFilter': '',
+            'metrics': [{'text': '看产量', 'unit': '', 'familyId': 'production.products'}]}
+    app, source_calls, scope_calls, plan_calls = _mock_upload_analysis(
+        monkeypatch, mode, ([candidate['id']], {'mode': 'ai'}), candidates=[candidate])
+    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
+        first = await client.post('/factory-analysis', json={
+            'question': '看产量', 'source': 'upload', 'uploadId': 42,
+        })
+        assert first.status_code == 200
+        context_id = first.json()['data']['contextId']
+        mode.update(subjectKind='group', periodKind='range', periodText='10月',
+                    metrics=[{'text': '按产品分组的10月总产量', 'unit': '',
+                              'familyId': 'production.products'}])
+        follow = await client.post('/factory-analysis', json={
+            'question': '按产品分组的10月总产量', 'source': 'upload', 'uploadId': 42,
+            'contextId': context_id, 'periodType': 'month_range', 'year': 2026,
+            'startMonth': 10, 'endMonth': 10,
+        })
+    assert follow.status_code == 200, follow.text
+    data = follow.json()['data']
+    assert data['status'] == 'answered' and data['analysisSubject'] is None, follow.text
+    assert data['period']['startMonth'] == data['period']['endMonth'] == 10
+    assert len(scope_calls) == len(plan_calls) == 2, (follow.text, len(scope_calls), len(plan_calls))
+    assert scope_calls[1][0] == '按产品分组的10月总产量'
+    assert len(source_calls) >= 3
+
+
+@pytest.mark.asyncio
+async def test_upload_analysis_context_follow_up_preserves_joined_uploads(monkeypatch):
+    candidate = _candidate('production.products:line', 'production.products')
+    mode = {'mode': 'ai', 'subjectKind': 'none', 'subjectText': '', 'periodKind': 'inherit',
+            'periodText': '', 'periods': [], 'requiredFilter': '',
+            'metrics': [{'text': '联合看产量', 'unit': '', 'familyId': 'production.products'}]}
+    app, source_calls, scope_calls, plan_calls = _mock_upload_analysis(
+        monkeypatch, mode, ([candidate['id']], {'mode': 'ai'}), candidates=[candidate])
+    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
+        first = await client.post('/factory-analysis', json={
+            'question': '联合看产量', 'source': 'upload', 'uploadId': 42,
+            'inspectionUploadId': 43, 'costUploadId': 44,
+        })
+        assert first.status_code == 200
+        context_id = first.json()['data']['contextId']
+        mode.update(subjectKind='group', periodKind='range', periodText='10月',
+                    metrics=[{'text': '按产品分组的10月总产量', 'unit': '',
+                              'familyId': 'production.products'}])
+        follow = await client.post('/factory-analysis', json={
+            'question': '按产品分组的10月总产量', 'source': 'upload', 'uploadId': 42,
+            'contextId': context_id, 'periodType': 'month_range', 'year': 2026,
+            'startMonth': 10, 'endMonth': 10,
+        })
+    assert follow.status_code == 200, follow.text
+    assert len(scope_calls) == len(plan_calls) == 2, (follow.text, len(scope_calls), len(plan_calls))
+    assert all((call.inspection_upload_id, call.cost_upload_id) == (43, 44)
+               for call in source_calls)
+
+
 def test_semantic_catalog_keeps_all_chart_kinds_without_values():
     candidates = [_candidate('production.output:line', 'production.output'),
                   _candidate('production.output:bar', 'production.output', 'bar')]

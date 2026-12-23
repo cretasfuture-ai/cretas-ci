@@ -1,5 +1,8 @@
 package com.cretas.aims.ai.tool.impl.finance;
 
+import com.cretas.aims.security.PriceSensitive;
+import com.cretas.aims.service.report.SalesAmountProjection;
+
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
 import com.cretas.aims.service.ReportService;
 import lombok.extern.slf4j.Slf4j;
@@ -71,6 +74,7 @@ public class FinanceSolvencyTool extends AbstractBusinessTool {
         Map<String, Object> finance = FinanceFigures.ratioInputs(
                 reportService.getFinanceReport(factoryId, startDate, endDate),
                 replyShowsPriceSpec(context, com.cretas.aims.security.PriceFieldResponseAdvice.FINANCE_READ_PERMISSION));
+        finance = SalesAmountProjection.project(finance, replyShowsPriceSpec(context, PriceSensitive.SALES));
         result.put("financeData", finance);
         FinanceFigures.sameVisibilityForAmounts(List.of("totalLiabilities", "totalAssets", "totalEquity", "debtRatio", "equityRatio"));
 
@@ -102,6 +106,7 @@ public class FinanceSolvencyTool extends AbstractBusinessTool {
 
         result.put("message", sb.toString());
 
+        SalesAmountProjection.appendNotice(result, finance);
         return result;
     }
 

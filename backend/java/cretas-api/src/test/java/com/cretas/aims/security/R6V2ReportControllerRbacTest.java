@@ -82,7 +82,7 @@ class R6V2ReportControllerRbacTest {
                 ReportController.class.getDeclaredMethod(
                         "getInventoryReport", String.class, LocalDate.class, String.class),
                 ReportController.class.getDeclaredMethod(
-                        "getFinanceReport", String.class, LocalDate.class, LocalDate.class),
+                        "getFinanceReport", String.class, LocalDate.class, LocalDate.class, String.class),
                 ReportController.class.getDeclaredMethod(
                         "getSalesReport", String.class, LocalDate.class, LocalDate.class, String.class),
                 ReportController.class.getDeclaredMethod(

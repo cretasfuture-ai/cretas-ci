@@ -1,5 +1,6 @@
 import re
 
+import pandas as pd
 import pytest
 
 from tests.analysis_cache_fixtures import MemoryCache
@@ -101,6 +102,52 @@ async def test_unrelated_threshold_does_not_authorize_humidity_judgment(monkeypa
     assert f"湿度%: {rows[0]['湿度%']}" in done["answer"]
     assert all("温度上限" not in text and "未超标" not in text and "40" not in text
                for kind, text in events if kind == "chunk")
+
+
+@pytest.mark.parametrize("phrase", [
+    "建议温度控制在 40℃ 左右。", "温度应在 38℃。", "温度偏离工艺区间。", "温度超出工艺范围。",
+    "若温度异常，立即停机检查。", "如果温度超过 40℃，立即停机检查。",
+    "温度控制标准为 35℃ 至 40℃。", "温度不符合标准。", "建议以 38℃ 为上限。",
+    "工艺上限是 37℃。", "温度不能高于 38℃。", "温度应维持在 36℃。",
+])
+def test_grounding_removes_unsourced_temperature_rules_without_threshold(phrase):
+    from smartbi.services.general_analysis_grounding import reconcile_free_answer
+
+    frame = pd.DataFrame([{"Temperature (°C)": 33}, {"Temperature (°C)": 43.2}])
+    answer, changed = reconcile_free_answer(
+        phrase, frame, "zh-CN", query="请解释最高实测温度。", full_source=True,
+    )
+    assert changed and phrase not in answer
+    assert "源表没有该指标的阈值" in answer
+
+
+def test_grounding_keeps_observed_temperature_comparison():
+    from smartbi.services.general_analysis_grounding import reconcile_free_answer
+    frame = pd.DataFrame([{"Temperature (°C)": 33}, {"Temperature (°C)": 43.2}])
+    fact = "第二次实测温度高于第一次。"
+    answer, changed = reconcile_free_answer(fact, frame, "zh-CN", query="比较实测温度", full_source=True)
+    assert answer == fact and not changed
+
+
+def test_grounding_keeps_observation_when_removing_unsupported_peak_verdict():
+    from smartbi.services.general_analysis_grounding import reconcile_free_answer
+
+    frame = pd.DataFrame([{"Temperature (°C)": 33}, {"Temperature (°C)": 43.2}])
+    answer, changed = reconcile_free_answer(
+        "43.2℃ 的峰值偏高。", frame, "zh-CN", query="请解释最高实测温度。", full_source=True,
+    )
+    assert changed and "43.2℃" in answer and "峰值偏高" not in answer
+
+
+def test_grounding_preserves_supported_temperature_limit():
+    from smartbi.services.general_analysis_grounding import reconcile_free_answer
+
+    frame = pd.DataFrame([{"温度℃": 33, "温度上限℃": "≤40℃"}])
+    answer, changed = reconcile_free_answer(
+        "温度不能高于 40℃。", frame, "zh-CN", query="温度是否正常？", full_source=True,
+        include_notes=False,
+    )
+    assert answer == "温度不能高于 40℃。" and not changed
 
 
 @pytest.mark.parametrize(("count", "share", "corrected"), [(553, 46.1, True), (3, 70, True),

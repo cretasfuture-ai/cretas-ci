@@ -1,5 +1,9 @@
 package com.cretas.aims.ai.tool.impl.report;
 
+import com.cretas.aims.security.PriceSensitive;
+import com.cretas.aims.security.PriceSensitiveContext;
+import com.cretas.aims.service.report.SalesAmountProjection;
+
 import com.cretas.aims.dto.finance.report.ShippedGrossProfitDTO;
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
 import com.cretas.aims.entity.ProductType;
@@ -230,7 +234,11 @@ public class SkuGrossMarginTool extends AbstractBusinessTool {
             data.put("charts", List.of(chart));
         }
         data.put("sortOrder", lowestFirst ? "lowest" : "highest");
-        boolean amounts = replyShowsAmounts(context, MARGIN_AMOUNT_KEYS);
+        boolean sales = replyShowsPriceSpec(context, PriceSensitive.SALES);
+        if (sales) {
+            PriceSensitiveContext.recordVisibleKeys(List.of("totalRevenue", "revenue"));
+        }
+        boolean amounts = sales && replyShowsAmounts(context, MARGIN_AMOUNT_KEYS);
         boolean coverage = replyShowsAmount(context, "costCoverage");
         String message = buildMessage(shown, total, start, end, defaultPeriod, secret, amounts, coverage, lowestFirst);
         // execute() also returns the raw map before the chat formatter applies Rule 2b.
@@ -247,7 +255,8 @@ public class SkuGrossMarginTool extends AbstractBusinessTool {
                 }
             }
         }
-        return buildSimpleResult(message, data);
+        if (!sales) data.put(SalesAmountProjection.NOTICE, SalesAmountProjection.notice());
+        return buildSimpleResult(sales ? message : message + "\n" + SalesAmountProjection.notice(), data);
     }
 
     /**

@@ -9,6 +9,7 @@ import com.cretas.aims.dto.report.ProductionByProductDTO;
 import com.cretas.aims.dto.report.SalesProductProfitRowDTO;
 import com.cretas.aims.security.PriceMaskResolver;
 import com.cretas.aims.security.PriceSensitive;
+import com.cretas.aims.service.report.SalesAmountProjection;
 import com.cretas.aims.service.report.ArApReportProjection;
 import com.cretas.aims.service.ReportService;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -269,7 +270,8 @@ public class ReportController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             @Parameter(description = "开始日期，默认30天前") LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            @Parameter(description = "结束日期，默认今天") LocalDate endDate) {
+            @Parameter(description = "结束日期，默认今天") LocalDate endDate,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
         // 默认值: 近30天
         LocalDate effectiveEndDate = endDate != null ? endDate : LocalDate.now();
         LocalDate effectiveStartDate = startDate != null ? startDate : effectiveEndDate.minusDays(30);
@@ -283,7 +285,8 @@ public class ReportController {
             report.put("accountsPayable", null);
             report.put("customerPrepayments", null);
         }
-        return ApiResponse.success(report);
+        return ApiResponse.success(SalesAmountProjection.project(report,
+                !maskSalesAmounts(authorization)));
     }
 
     // quality 和 equipment 报表已移至 ProcessingController
@@ -321,10 +324,8 @@ public class ReportController {
         log.info("获取销售报表: factoryId={}, startDate={}, endDate={}",
                 factoryId, effectiveStartDate, effectiveEndDate);
         Map<String, Object> report = reportService.getSalesReport(factoryId, effectiveStartDate, effectiveEndDate);
-        if (priceMaskResolver.shouldMaskPrice(authorization, PriceSensitive.SALES)) {
-            report = withoutField(report, "averageOrderValue");
-        }
-        return ApiResponse.success(report);
+        return ApiResponse.success(SalesAmountProjection.project(report,
+                !maskSalesAmounts(authorization)));
     }
 
     // cost-analysis 已移至 AIController (通过 Python AI 服务计算)
@@ -492,7 +493,7 @@ public class ReportController {
         Map<String, Object> report = reportService.getCustomReport(factoryId, parameters);
         report = new CustomReportVisibility(maskReportCosts(authorization),
                 priceMaskResolver.shouldMaskPrice(authorization),
-                priceMaskResolver.shouldMaskPrice(authorization, PriceSensitive.SALES)).project(report, String.valueOf(parameters.get("reportType")));
+                maskSalesAmounts(authorization)).project(report, String.valueOf(parameters.get("reportType")));
         return ApiResponse.success(report);
     }
 
@@ -654,7 +655,7 @@ public class ReportController {
         Map<String, Object> project(Map<String, Object> report, String section) {
             var copy = new LinkedHashMap<>(report);
             if (report.containsKey("data")) copy.put("data", projectData(report.get("data"), section));
-            return copy;
+            return SalesAmountProjection.project(copy, !maskSales);
         }
 
         private Object projectData(Object node, String section) {
@@ -670,8 +671,15 @@ public class ReportController {
             if (maskPrice && ("inventory".equalsIgnoreCase(section) || copy.containsKey("totalBatches"))) {
                 copy.remove("totalValue");
             }
-            if (maskSales) copy.remove("averageOrderValue");
             return copy;
+        }
+    }
+
+    private boolean maskSalesAmounts(String authorization) {
+        try {
+            return priceMaskResolver == null || priceMaskResolver.shouldMaskPrice(authorization, PriceSensitive.SALES);
+        } catch (RuntimeException unavailable) {
+            return true;
         }
     }
 

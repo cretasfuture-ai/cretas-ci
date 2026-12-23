@@ -55,7 +55,16 @@ _SAMPLE_ANOMALY = {
 }
 
 
-def test_detect_returns_anomalies(patch_pool, monkeypatch):
+@pytest.fixture
+def granted(monkeypatch):
+    async def grant(request, spec):
+        assert request.state.factory_id == "F006"
+        assert spec == "PURCHASE"
+        return True
+    monkeypatch.setattr(pa, "can_view_insight_prices_for_spec", grant)
+
+
+def test_detect_returns_anomalies(patch_pool, monkeypatch, granted):
     async def fake_detect(pool, factory_id, trailing_n=3, epsilon_pct=5.0, **kw):
         assert factory_id == "F006"
         assert trailing_n == 3
@@ -168,14 +177,15 @@ def test_detect_hides_purchase_prices_for_general_price_roles(role, patch_pool, 
     assert data["trailingAvg"] is None
 
 
-def test_detect_visible_for_price_role(patch_pool, monkeypatch):
+@pytest.mark.parametrize("role", ["procurement_manager", "warehouse_manager"])
+def test_detect_visible_for_price_role(role, patch_pool, monkeypatch, granted):
     async def fake_detect(pool, factory_id, trailing_n=3, epsilon_pct=5.0, **kw):
         return [dict(_SAMPLE_ANOMALY)]
 
     import smartbi.gold.price_anomaly as mod
     monkeypatch.setattr(mod, "detect_price_anomalies", fake_detect)
 
-    client = TestClient(_make_app(role="procurement_manager"))
+    client = TestClient(_make_app(role=role))
     resp = client.get("/api/smartbi/gold/price-anomaly/detect")
     assert resp.json()["data"][0]["newPrice"] == 150.0
 
@@ -274,6 +284,29 @@ def test_ack_rejects_factory_mismatch(patch_pool, monkeypatch):
     )
     assert resp.json()["success"] is False
     assert "mismatch" in resp.json()["message"]
+
+
+@pytest.mark.parametrize("endpoint", ["detect", "acks"])
+@pytest.mark.parametrize("decision", [None, False, True])
+def test_factory_purchase_grant_overrides_admin(endpoint, decision, patch_pool, monkeypatch):
+    import smartbi.gold.price_anomaly as mod
+    import smartbi.services.insight_price_visibility as visibility
+
+    async def grant(request, spec):
+        assert spec == "PURCHASE"
+        assert request.state.role == "factory_super_admin"
+        return decision
+
+    async def rows(*args, **kwargs):
+        return [dict(_SAMPLE_ANOMALY)]
+
+    monkeypatch.setattr(visibility, "insight_price_grant_for_spec", grant)
+    monkeypatch.setattr(mod, "detect_price_anomalies", rows)
+    monkeypatch.setattr(mod, "list_anomaly_acks", rows)
+    row = TestClient(_make_app()).get("/api/smartbi/gold/price-anomaly/" + endpoint).json()["data"][0]
+    for key in ("oldPrice", "newPrice", "trailingAvg"):
+        assert row[key] == (_SAMPLE_ANOMALY[key] if decision else None)
+    assert (row["deltaPct"], row["direction"]) == (36.36, "UP")
 
 
 def test_acks_list_strips_money_for_non_price_role(patch_pool, monkeypatch):

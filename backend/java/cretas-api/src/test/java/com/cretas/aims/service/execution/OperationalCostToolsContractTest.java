@@ -65,6 +65,7 @@ import com.cretas.aims.service.impl.AIContextServiceImpl;
 import com.cretas.aims.service.impl.PermissionServiceImpl;
 import com.cretas.aims.service.processsecret.ProcessSecretLlmCostScope;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.cretas.aims.ai.tool.impl.report.ReportPaymentStatusTool;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.cretas.aims.ai.tool.impl.supplyimpact.SupplyImpactQueryTool;
@@ -317,6 +318,55 @@ class OperationalCostToolsContractTest {
         assertThat(new ResultFormatterServiceImpl().format(response)).contains("当前权限下不显示成本金额");
     }
 
+    @ParameterizedTest
+    @CsvSource({"viewer,true", "viewer,false", "finance_manager,false", "finance_manager,true"})
+    void salesReportRevenueFollowsAmountGrant(String role, boolean visible) throws Exception {
+        reportGrants(false, visible ? role : "");
+        levels.put(role, Map.of("analytics", "r", "sales", "r",
+                "finance", role.equals("finance_manager") ? "rw" : "r"));
+        when(reports.getSalesReport(eq(F), any(), any())).thenReturn(Map.of(
+                "totalOrders", 2, "totalRevenue", 846.52, "averageOrderValue", 423.26));
+        var controller = new ReportController(reports, resolver, null, null, mock(ProcessSecretLlmCostScope.class));
+        var mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(advice)
+                .setMessageConverters(new MappingJackson2HttpMessageConverter(mapper)).build();
+        var response = mvc.perform(get("/api/mobile/" + F + "/reports/sales")
+                .header("Authorization", "Bearer " + role)
+                .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE,
+                        new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, idOf.get(role), F, role)))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        var data = mapper.readTree(response.getContentAsByteArray()).required("data");
+        assertThat(data.required("totalOrders").asInt()).isEqualTo(2);
+        if (visible) {
+            assertThat(data.path("averageOrderValue").asDouble()).isEqualTo(423.26);
+            assertThat(data.path("totalRevenue").asDouble()).isEqualTo(846.52);
+        } else {
+            assertThat(data.hasNonNull("averageOrderValue")).isFalse();
+            assertThat(data.hasNonNull("totalRevenue")).isFalse();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"finance,true", "finance,false", "payment,true", "payment,false"})
+    void financeAiRevenueFollowsAmountGrant(String exit, boolean visible) throws Exception {
+        String role = "finance_manager";
+        reportGrants(false, visible ? role : "");
+        levels.put(role, Map.of("analytics", "r", "sales", "r", "finance", "rw"));
+        when(reports.getFinanceReport(eq(F), any(), any())).thenReturn(Map.of(
+                "totalRevenue", 846.52, "planCount", 8, "totalCost", 771.21));
+        ToolExecutor tool = exit.equals("finance") ? new ReportFinanceTool()
+                : new ReportPaymentStatusTool();
+        ReflectionTestUtils.setField(tool, "reportService", reports);
+        ReflectionTestUtils.setField(tool, "priceMaskResolver", resolver);
+        ReflectionTestUtils.setField(tool, "priceView", advice);
+        bind(role);
+        var response = call(tool, role, Map.of());
+        assertThat(response.getStatus()).isEqualTo("SUCCESS");
+        String tree = mapper.writeValueAsString(response.getResultData());
+        assertThat(tree).contains("planCount", "771.21");
+        if (visible) assertThat(tree).contains("846.52");
+        else assertThat(tree + new ResultFormatterServiceImpl().format(response)).doesNotContain("846.52");
+    }
+
     private void reportGrants(boolean both) {
         reportGrants(both, "");
     }
@@ -433,7 +483,7 @@ class OperationalCostToolsContractTest {
                                     .snapshotUnitPrice(masked ? null : money).build())).build();
         });
         var inventory = Map.<String, Object>of("totalValue", 781.24, "totalBatches", 7);
-        var orders = Map.<String, Object>of("averageOrderValue", 982.56, "totalOrders", 8);
+        var orders = Map.<String, Object>of("averageOrderValue", 982.56, "totalRevenue", 7860.48, "totalOrders", 8);
         var forecast = Map.<String, Object>of("type", "cost", "forecastData", List.of(Map.of("value", 631.41)),
                 "historicalSummary", Map.of("total", 632.42, "average", 633.43), "aiAnalysis", "634.44元",
                 "reasoningContent", "635.45元");
@@ -481,7 +531,10 @@ class OperationalCostToolsContractTest {
         assertThat(responses.get(4)).contains("731.41");
         assertThat(responses.get(5)).contains("137.89", "totalBatches", "totalOrders");
         for (int i : List.of(1, 5)) assertThat(responses.get(i).contains("781.24")).isEqualTo(price);
-        for (int i : List.of(2, 5, 6)) assertThat(responses.get(i).contains("982.56")).isEqualTo(sales);
+        for (int i : List.of(2, 5, 6)) {
+            assertThat(responses.get(i).contains("982.56")).isEqualTo(sales);
+            assertThat(responses.get(i).contains("7860.48")).isEqualTo(sales);
+        }
         for (int i : List.of(3, 5)) {
             for (String value : List.of("631.41", "632.42", "633.43", "634.44", "635.45")) {
                 assertThat(responses.get(i).contains(value)).as(value).isEqualTo(cost);

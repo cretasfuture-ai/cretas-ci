@@ -34,6 +34,7 @@ _MEASUREMENT_FAMILIES = (
 _JUDGMENT = re.compile(
     r"(?:(?:处于|保持在|均在|在|未超出|超出)(?:合理|正常|标准|可接受)范围(?:内|外)?|没有问题|"
     r"未见明显异常波动|未见明显异常|不?符合(?:工艺)?标准|"
+    r"(?:偏离|超出)(?:工艺)?(?:区间|范围)|"
     r"(?:均|都)?(?:无异常|正常|异常值|异常|未达标|达标|未超标|超标|不?合格)(?!率|品|件数|批次|人数|记录)|"
     r"\b(?:within|outside|in) (?:the )?(?:(?:normal|acceptable|specified|expected) )?(?:range|limits?)\b|"
     r"\b(?:no (?:significant )?(?:anomal(?:y|ies)|abnormalities)|abnormal|normal|anomalous|"
@@ -175,6 +176,22 @@ _SCREENING_BOUND = re.compile(
     rf"(?P<value>{_THRESHOLD_NUMBER})\s*(?P<unit>{_SCREENING_UNIT})\s*"
     rf"(?(prefix)|(?={_SUFFIX_PATTERN}))(?P<suffix>{_SUFFIX_PATTERN})?", re.I,
 )
+# A model may turn an observed value into a process rule (or a verdict based
+# on one) even though the upload has no such field.  This is a grounding check,
+# after metric selection; it is not intent routing.  The observation is kept
+# when present (for example, ``43.2℃ 的峰值偏高`` becomes ``43.2℃``).
+_UNSUPPORTED_BOUND_CLAIM = re.compile(
+    r"(?:以|按|工艺)?\s*\d+(?:[.,]\d+)?\s*(?:℃|°[CF]|摄氏度|度|%|％|分钟|小时|minutes?|hours?)?\s*"
+    r"(?:为上限|为下限|作上限|作下限)|"
+    r"(?:建议\s*)?(?:温度|湿度|肉温|temperature|humidity|proofing temperature)\s*"
+    r"(?:控制在|控制标准为|保持在|维持在|应维持在|应在|不能高于|不得高于|不应高于|不能超过|不得超过|不应超过|"
+    r"偏离(?:工艺)?(?:区间|范围)|超出(?:工艺)?(?:区间|范围)|"
+    r"不符合(?:工艺)?标准|(?:符合|达到)标准)"
+    r"(?:\s*\d+(?:[.,]\d+)?\s*(?:℃|°[CF]|摄氏度|度|%|％|分钟|小时|minutes?|hours?)?)?"
+    r"|(?:上限|下限)\s*(?:是|为)\s*\d+(?:[.,]\d+)?\s*(?:℃|°[CF]|摄氏度|度|%|％|分钟|小时|minutes?|hours?)?"
+    r"|(?:若|如果|假如|if)\s*(?:温度|湿度|肉温|temperature|humidity)\s*(?:异常|超出|超过|偏高|abnormal|exceeds?)"
+    r"|(?:峰值|peak)\s*(?:偏高|过高|above|too high)", re.I,
+)
 _OBSERVED_COUNT = re.compile(
     rf"(?:的(?:共)?有|共(?:计)?|共有)\s*{_THRESHOLD_NUMBER}\s*(?:天|次|批|趟|条)"
     rf"|\b(?:on|for|in|per)\s+{_THRESHOLD_NUMBER}\s+(?:days?|times?|batches|giorn[oi]|volte|lotti)\b", re.I,
@@ -234,6 +251,25 @@ def _strip_judgment(sentence: str) -> str:
     return text + (terminal[0] if terminal else "") if text != sentence[:end] else sentence
 
 
+def _strip_unsupported_bound(sentence: str) -> str:
+    """Drop an unsourced limit/verdict while retaining a measured observation."""
+    match = _UNSUPPORTED_BOUND_CLAIM.search(sentence)
+    if match is None:
+        return sentence
+    # ``43.2℃ 的峰值偏高`` contains a usable observation; only remove its
+    # unsupported comparison, rather than throwing away the measured value.
+    if re.search(r"(?:峰值|peak)", match[0], re.I):
+        end = match.start()
+        return sentence[:end].rstrip(" ，,：:的") + sentence[match.end():].lstrip(" 的")
+    # A recommendation/limit after an observed clause must not erase that
+    # clause.  Keep the factual prefix and its sentence terminator.
+    prefix = sentence[:match.start()]
+    if re.search(r"\d", prefix) and re.search(r"[，,；;]", prefix):
+        prefix = re.split(r"[，,；;]", prefix)[0]
+        return prefix.rstrip(" ，,；;") + ("。" if sentence.rstrip().endswith(("。", ".")) else "")
+    return ""
+
+
 class _JudgmentAudit:
     def __init__(self, frame: pd.DataFrame, query: str):
         self.labels = {}
@@ -282,12 +318,15 @@ class _JudgmentAudit:
         return any(_names_column(text, value) for value in self.category_values if len(value) <= len(text))
 
     def rewrite(self, sentence: str, advice_section: bool) -> tuple[str, bool]:
-        if not _JUDGMENT.search(sentence) or _NO_BASIS.search(sentence):
+        unsupported_bound = _UNSUPPORTED_BOUND_CLAIM.search(sentence) is not None
+        if (not _JUDGMENT.search(sentence) and not unsupported_bound) or _NO_BASIS.search(sentence):
             return sentence, False
         metrics = self.mentioned(_QUOTED.sub("", sentence)) or self.asked
         missing = metrics - self.thresholds - self.supplied
-        if not missing or self.protected(sentence, advice_section):
+        if not missing or (self.protected(sentence, advice_section) and not unsupported_bound):
             return sentence, False
+        if unsupported_bound and missing == metrics:
+            return _strip_unsupported_bound(sentence), True
         return (_strip_judgment(sentence) if missing == metrics else sentence), True
 
 
@@ -1134,7 +1173,8 @@ def reconcile_free_answer(answer: str, frame: pd.DataFrame, locale: str, *,
     deadlines = {value for _, values in deadline_values for value in values.unique()}
     day_deadlines = {value.removesuffix(".0") for name, values in deadline_values
                      if re.search(r"天数|days|giorni", name, re.I) for value in values.unique()}
-    judgment = _JudgmentAudit(frame, query) if _JUDGMENT.search(answer) else None
+    judgment = (_JudgmentAudit(frame, query)
+                if _JUDGMENT.search(answer) or _UNSUPPORTED_BOUND_CLAIM.search(answer) else None)
     screening = None
     daily_audit = _DailyAverageAudit(frame, field_meta, query, result) if full_source and daily_average_claim_present(answer) else None
     if full_source and not (result and result.filters_desc) and _DAY_COUNT.search(answer):

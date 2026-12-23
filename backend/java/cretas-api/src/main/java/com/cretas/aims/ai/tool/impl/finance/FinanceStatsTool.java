@@ -2,6 +2,8 @@ package com.cretas.aims.ai.tool.impl.finance;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
 import com.cretas.aims.ai.tool.OperationalCostVisibility;
+import com.cretas.aims.security.PriceSensitive;
+import com.cretas.aims.service.report.SalesAmountProjection;
 import com.cretas.aims.security.PriceMaskResolver;
 import com.cretas.aims.service.ReportService;
 import lombok.extern.slf4j.Slf4j;
@@ -95,7 +97,9 @@ public class FinanceStatsTool extends AbstractBusinessTool {
         result.put("startDate", startDate.toString());
         result.put("endDate", endDate.toString());
         boolean masked = OperationalCostVisibility.masked(priceMaskResolver);
-        result.put("data", masked ? OperationalCostVisibility.publicFinance(finance) : finance);
+        finance = SalesAmountProjection.project(masked ? OperationalCostVisibility.publicFinance(finance) : finance,
+                replyShowsPriceSpec(context, PriceSensitive.SALES));
+        result.put("data", finance);
         result.put("message", finance.getOrDefault(com.cretas.aims.service.report.ArApReportProjection.NOTICE,
                 "财务报表获取成功，周期: " + startDate + " 至 " + endDate));
 
@@ -103,6 +107,7 @@ public class FinanceStatsTool extends AbstractBusinessTool {
             result.put("message", (result.containsKey("message") ? result.get("message") + " " : "")
                     + OperationalCostVisibility.notice());
         }
+        SalesAmountProjection.appendNotice(result, finance);
         return result;
     }
 

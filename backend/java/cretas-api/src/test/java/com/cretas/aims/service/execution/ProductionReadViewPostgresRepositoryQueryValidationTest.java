@@ -492,6 +492,7 @@ class ProductionReadViewPostgresRepositoryQueryValidationTest {
                 user.setFactoryId(actor.factoryId());
                 user.setIsActive(true);
                 when(users.findById(actor.id())).thenReturn(Optional.of(user));
+                when(users.findByIdAndFactoryId(actor.id(), actor.factoryId())).thenReturn(Optional.of(user));
                 if (override != null) {
                     var row = new UserModuleAccess();
                     row.setAccessType(override);

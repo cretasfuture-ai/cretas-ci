@@ -384,9 +384,12 @@ class TradeDocumentPostgresContractTest {
                     .andExpect(jsonPath("$.actionHint").isNotEmpty());
         }
         when(entry.modules.isModuleEnabled("C", "operations")).thenReturn(true);
-        // Legacy userId alone passes the interceptors but cannot authorize a factory write.
+        // A legacy userId without an authenticated actor is rejected by the interceptor as unauthenticated.
         for (var request : List.of(post(url).content(create), post(change).content(close))) {
-            entry.mvc.perform(request).andExpect(status().isForbidden()).andExpect(jsonPath("$.message").value("FACTORY_ONLY"));
+            entry.mvc.perform(request).andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.code").value(401))
+                    .andExpect(jsonPath("$.message").isNotEmpty());
         }
         entry.mvc.perform(entry.signed(post(url).content(create.replace("warehouse_manager", "factory_admin"))))
                 .andExpect(status().isBadRequest());

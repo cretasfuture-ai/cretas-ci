@@ -19,6 +19,35 @@ import static org.mockito.Mockito.*;
 
 class ActorDecisionIdentityContractTest {
     @Test
+    void platformAndMismatchedOrMissingIdsNeverReachTheRepository() {
+        var users = mock(UserRepository.class);
+        var platform = new AuthenticatedActor(AuthenticatedActorType.PLATFORM_ADMIN, 7L, "F001", "auditor");
+        var factory = new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 7L, "F001", "user");
+        assertThat(ActorIdentityGuard.resolveFactoryUser(users, 7L, platform)).isEmpty();
+        assertThat(ActorIdentityGuard.resolveFactoryUser(users, 8L, factory)).isEmpty();
+        assertThat(ActorIdentityGuard.resolveFactoryUser(users, null, factory)).isEmpty();
+        verifyNoInteractions(users);
+    }
+
+    @Test
+    void sameNumberResolvesOnlyWithinEachAuthenticatedFactoryWithoutFallback() {
+        var users = mock(UserRepository.class);
+        var own = new User();
+        own.setId(701L);
+        own.setFactoryId("F001");
+        when(users.findByIdAndFactoryId(701L, "F001")).thenReturn(Optional.of(own));
+        var factory = new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 701L, "F001", "user");
+        var other = new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 701L, "F002", "user");
+        try (var ignored = AuthenticatedActor.trustedAsyncScope(factory)) {
+            assertThat(ActorIdentityGuard.resolveFactoryUser(users, 701L)).containsSame(own);
+            assertThat(ActorIdentityGuard.resolveFactoryUser(users, 701L, other)).isEmpty();
+        }
+        verify(users).findByIdAndFactoryId(701L, "F001");
+        verify(users).findByIdAndFactoryId(701L, "F002");
+        verifyNoMoreInteractions(users);
+    }
+
+    @Test
     void missingActorOrFactoryRejectsBeforeAnyUserLookup() {
         var users = mock(UserRepository.class);
         var withoutFactory = new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 7L, null, "user");

@@ -400,6 +400,12 @@ class OperatingReportNumericSafetyContractTest {
         checkClaim(snapshot, true, "上期销售额约人民币 {{sales.previous}}", "sales.previous", "sales.taxed");
     }
 
+    @Test void unrecognizedAmountLinkFailsClosedInsteadOfSkippingPeriodBinding() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        checkClaim(snapshot, false, "今日销售额约莫 {{sales.previous}}", "sales.previous");
+        checkClaim(snapshot, true, "今日销售额约为 {{sales.taxed}}", "sales.taxed");
+    }
+
     @Test void unsetPriceRequiresEvidenceForTheNamedCategory() {
         var snapshot = report("2026-12-20", "2026-12-20", false, false);
         checkClaim(snapshot, false, "包材单价未设置", "inventory.r.value");
@@ -489,6 +495,8 @@ class OperatingReportNumericSafetyContractTest {
         checkClaim(snapshot, false, "上期销售额{{sales.previous}}和利润{{sales.previous}}", refs);
         checkClaim(snapshot, true, "上期销售额{{sales.previous}}和利润{{profit.previous}}", refs);
         checkClaim(snapshot, true, "销售额较去年同期增长{{sales.yoy}}", refs);
+        checkClaim(snapshot, false, "销售额较去年同期增长{{sales.previous}}", refs);
+        checkClaim(snapshot, false, "利润较去年同期增长{{sales.yoy}}", refs);
     }
 
     @Test void periodEvidenceMustCoverEachNamedMeasure() {

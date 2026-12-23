@@ -172,8 +172,16 @@ function canAccessPage(path: string, meta: RouteMeta, access: PageAccess): boole
     && (factoryType !== 'RESTAURANT' || !restaurantRoles?.length || restaurantRoles.includes(role));
 }
 
+// Same gate as the batch detail cost panel. Purchase prices are masked separately.
+export function allowsYieldCost(factoryType: PageAccess['factoryType'], canViewPrice: boolean): boolean {
+  return factoryType !== 'FACTORY' || canViewPrice === true;
+}
+
 export function canAccessSmartBiSource(router: Router, source: BiSource, access: PageAccess): boolean {
-  return biSources[source].some(path => {
+  const factoryBatch = source === 'yield-cost' && access.factoryType === 'FACTORY';
+  if (factoryBatch && !access.canAccess('finance')) return false;
+  const paths = factoryBatch ? ['/production/batches'] : biSources[source];
+  return paths.some(path => {
     const resolved = router.resolve(path);
     return resolved.matched.at(-1)?.path === path && canAccessPage(path, resolved.meta, access);
   });
@@ -323,7 +331,9 @@ export function setupRouterGuards(router: Router) {
       next('/403');
       return;
     }
-    if (biSections.length && !biSections.some(source => canAccessSmartBiSource(router, source, access))) {
+    if (biSections.length && !biSections.some(source =>
+      (source !== 'yield-cost' || allowsYieldCost(access.factoryType, permissionStore.canViewPrice))
+      && canAccessSmartBiSource(router, source, access))) {
       next('/403');
       return;
     }

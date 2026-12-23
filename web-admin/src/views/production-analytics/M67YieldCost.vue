@@ -1275,7 +1275,7 @@ async function loadEnhancedBatchCost() {
   enhancedCost.value = null;
   const fid = factoryId.value;
   const batchId = data.value?.batches?.[0]?.batchId;
-  if (!fid || !batchId) return;
+  if (!fid || !batchId || cb.value?.priceMasked || permissionStore.canViewPurchasePrice === false) return;
   try {
     const resp = await get<EnhancedCostAnalysis>(`/${fid}/processing/batches/${batchId}/cost-analysis/enhanced`);
     if (resp.success && resp.data) {

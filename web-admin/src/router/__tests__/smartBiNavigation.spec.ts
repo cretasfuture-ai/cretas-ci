@@ -15,6 +15,7 @@ const auth = vi.hoisted(() => ({
   currentRole: 'factory_super_admin', user: { id: 1, username: 'test' },
 }));
 const access = vi.hoisted(() => ({
+  canViewPrice: true, canViewPurchasePrice: true,
   canAccess: vi.fn<(module: string) => boolean>(), getPermissionLevel: vi.fn(() => 'w'), setRole: vi.fn(),
   loadFromDb: vi.fn(), isDbLoaded: true,
   currentPermissions: { sales: 'r', analytics: 'r', production: 'r', quality: 'w' },
@@ -59,6 +60,64 @@ beforeEach(() => {
   access.canAccess.mockReturnValue(true);
 });
 
+
+describe('B867 factory batch cost', () => {
+  const url = '/smart-bi/production-cost?tab=cost-summary&section=yield-cost';
+  beforeEach(() => {
+    Object.assign(auth, { factoryType: 'FACTORY', currentRole: 'finance_manager' });
+    return () => {
+      auth.factoryType = 'CENTRAL_KITCHEN';
+      Object.assign(access, { canViewPrice: true, canViewPurchasePrice: true });
+    };
+  });
+
+  it.each([true, false])('opens only the batch section with purchase visibility %s', async visible => {
+    access.canViewPurchasePrice = visible;
+    access.canAccess.mockImplementation(module => ['finance', 'production', 'analytics'].includes(module));
+    await router.push(url);
+    expect(router.currentRoute.value.fullPath).toBe(url);
+    const wrapper = mount(SmartBiProductionCost, {
+      global: { plugins: [router], stubs: { ElButton: { template: '<button><slot /></button>' }, ElEmpty: true } },
+    });
+    try {
+      await vi.waitFor(() => expect(wrapper.find('[data-test="yield-cost"]').exists()).toBe(true));
+      expect(wrapper.text()).toContain(useT().t('common.smartBiNav.outboundCosting'));
+    } finally {
+      wrapper.unmount();
+    }
+    for (const tab of ['data-analysis', 'process-io']) {
+      await router.push('/smart-bi/production-cost?tab=' + tab);
+      expect(router.currentRoute.value.path).toBe('/403');
+    }
+  });
+
+  it('keeps the viewer summary accessible without advertising batch cost', async () => {
+    auth.currentRole = 'viewer';
+    access.canViewPrice = false;
+    await router.push('/smart-bi/production-cost?tab=cost-summary&section=cost-by-product');
+    expect(router.currentRoute.value.path).toBe('/smart-bi/production-cost');
+    const wrapper = mount(SmartBiProductionCost, {
+      global: { plugins: [router], stubs: { ElButton: { template: '<button><slot /></button>' }, ElEmpty: true, ProductCostByProduct: true } },
+    });
+    try {
+      expect(wrapper.text()).toContain(useT().t('common.smartBiNav.costSummary'));
+      expect(wrapper.text()).not.toContain(useT().t('common.smartBiNav.outboundCosting'));
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it.each(['viewer', 'finance', 'production'])('rejects missing batch access (%s)', async denied => {
+    if (denied === 'viewer') {
+      auth.currentRole = 'viewer';
+      access.canViewPrice = false;
+    }
+    access.canAccess.mockImplementation(module => module !== denied);
+    await router.push('/dashboard');
+    await router.push(url);
+    expect(router.currentRoute.value.path).toBe('/403');
+  });
+});
 
 describe('B504 permissions through the production guard', () => {
   const canonicalEntries = [

@@ -14,12 +14,17 @@ Part of SmartBI Phase 6: AI Chat Deep Integration.
 """
 from common.ai_failures import failure_text
 import asyncio
+import base64
+import binascii
+import hmac
 import hashlib
+import secrets
 from contextlib import AsyncExitStack, aclosing, asynccontextmanager, contextmanager
 from dataclasses import replace
 import json as _json
 import logging
 import math
+import os
 from functools import partial
 import re
 from datetime import date
@@ -34,7 +39,7 @@ from anyio import CancelScope
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, StrictBool
-from smartbi.config import coerce_numeric_columns
+from smartbi.config import coerce_numeric_columns, get_settings
 from smartbi.gold.customer_text import (
     has_displayable_business_result,
     sanitize_customer_ai_text,
@@ -662,6 +667,7 @@ class GeneralAnalysisRequest(BaseModel):
     """Request for general analysis (accepts both Python and Java field names)"""
     sheet_id: Optional[str] = Field(None, description="Sheet identifier (optional for standalone queries)")
     upload_explicitly_selected: bool = Field(False, description="True when the caller explicitly selected sheet_id")
+    upload_selection_token: Optional[str] = Field(None, description="Server-issued proof of a real upload-table click")
     source_scope: Optional[Literal["default_upload"]] = None
     chart_context: Optional[AskChartContext] = None
     auto_select_upload: bool = Field(False, description="Select an upload by model decision after the business lookup")
@@ -838,9 +844,159 @@ async def _require_owned_upload_id(
     return upload_id
 
 
+_UPLOAD_SELECTION_TOKEN_TTL_SECONDS = 300
+
+
+def _gold_upload_selection_error(locale: str) -> HTTPException:
+    messages = {
+        "zh-CN": "请重新点选数据表后再试。",
+        "it-IT": "Seleziona nuovamente la tabella prima di riprovare.",
+    }
+    return HTTPException(status_code=403, headers={"X-SmartBI-Source": "reselect"}, detail={
+        "code": "GOLD_UPLOAD_SELECTION_REQUIRED",
+        "i18nKey": "common.ask.reselectUpload",
+        "message": messages.get(locale, "Please re-select the upload table and try again."),
+    })
+
+
+async def _serves_gold_primary(factory_id: str) -> bool:
+    """Use the same per-factory Gold presence policy as the Gold read APIs."""
+    if os.environ.get("SMARTBI_GOLD_READ_PRIMARY_ENABLED", "false").strip().lower() != "true":
+        return False
+    # Reuse the existing Gold range function; do not fork a second SQL policy.
+    from smartbi.config import get_pg_pool
+    from smartbi.gold.queries import data_range
+    pool = await get_pg_pool()
+    if pool is None:
+        raise HTTPException(status_code=503, detail="GOLD_SOURCE_POLICY_UNAVAILABLE")
+    try:
+        coverage = await data_range(pool, factory_id)
+        return bool(coverage.get("day_count", 0))
+    except Exception as exc:
+        logger.warning("Gold source policy lookup failed for %s", factory_id, exc_info=True)
+        raise HTTPException(status_code=503, detail="GOLD_SOURCE_POLICY_UNAVAILABLE") from exc
+
+
+def _issue_upload_selection_token(factory_id: str, user_id: int, upload_id: int) -> str:
+    secret = (get_settings().jwt_secret or "").strip()
+    if not secret:
+        raise HTTPException(status_code=503, detail="UPLOAD_SELECTION_TOKEN_UNAVAILABLE")
+    now = int(time.time())
+    # Purpose-separated opaque receipt: never reuse the login JWT format or
+    # signing key directly as a bearer token accepted by auth middleware.
+    key = hmac.digest(secret.encode(), b"cretas:smartbi:upload-selection:v1", "sha256")
+    payload = _json.dumps({
+        "n": secrets.token_urlsafe(18), "f": factory_id, "u": user_id,
+        "i": upload_id, "e": now + _UPLOAD_SELECTION_TOKEN_TTL_SECONDS,
+    }, separators=(",", ":"), ensure_ascii=False).encode()
+    encoded = base64.urlsafe_b64encode(payload).rstrip(b"=")
+    signature = hmac.digest(key, encoded, "sha256")
+    return encoded.decode() + "." + base64.urlsafe_b64encode(signature).rstrip(b"=").decode()
+
+
+def _valid_upload_selection_token(token: Optional[str], factory_id: str, user_id: Optional[int], upload_id: int) -> bool:
+    secret = (get_settings().jwt_secret or "").strip()
+    if not secret or not token or user_id is None:
+        return False
+    try:
+        encoded, encoded_signature = token.split(".", 1)
+        padding = "=" * (-len(encoded_signature) % 4)
+        supplied = base64.urlsafe_b64decode((encoded_signature + padding).encode())
+        key = hmac.digest(secret.encode(), b"cretas:smartbi:upload-selection:v1", "sha256")
+        expected = hmac.digest(key, encoded.encode(), "sha256")
+        if not hmac.compare_digest(supplied, expected):
+            return False
+        payload = base64.urlsafe_b64decode((encoded + "=" * (-len(encoded) % 4)).encode())
+        claims = _json.loads(payload)
+        if int(claims.get("e", 0)) < int(time.time()):
+            return False
+    except (ValueError, TypeError, KeyError, UnicodeDecodeError, _json.JSONDecodeError, binascii.Error):
+        return False
+    return (
+        str(claims.get("f")) == factory_id
+        and str(claims.get("u")) == str(user_id)
+        and str(claims.get("i")) == str(upload_id)
+    )
+
+
+async def _enforce_gold_upload_proof(
+        request: GeneralAnalysisRequest,
+        http_request: Request,
+        factory_id: str,
+        upload_id: Optional[int],
+        locale: str,
+) -> GeneralAnalysisRequest:
+    """Single pre-read gate shared by JSON and SSE analysis paths."""
+    has_probe = isinstance(request.context, dict) and "ask_chart_probe" in request.context
+    may_read_upload = (
+        upload_id is not None or request.sheet_id is not None or request.source_scope
+        or request.auto_select_upload or request.chart_context or has_probe
+        or (request.allow_tenant_data_fallback and not request.data)
+    )
+    if not may_read_upload:
+        # Scheduled analysis has no interactive user and must not need a picker.
+        return request
+    if not await _serves_gold_primary(factory_id):
+        return request
+    # Reuse Java's authoritative analytics permission check; amount visibility
+    # (can_view_insight_prices) is deliberately unrelated to this gate.
+    try:
+        authorized = await _has_analytics_read_permission(http_request, factory_id)
+    except Exception:
+        authorized = False
+    if not authorized:
+        raise HTTPException(status_code=403, detail="UPLOAD_SELECTION_UNAVAILABLE")
+    if upload_id is not None:
+        if request.auto_select_upload:
+            raise _gold_upload_selection_error(locale)
+        _, _, trusted_user_id = _trusted_chat_identity(http_request)
+        if not _valid_upload_selection_token(request.upload_selection_token, factory_id, trusted_user_id, upload_id):
+            raise _gold_upload_selection_error(locale)
+        return request.model_copy(update={"upload_explicitly_selected": True, "source_scope": None})
+
+    # Gold must never silently resolve the latest upload, automatic candidate,
+    # or chart probe without a clicked table and its proof.
+    raise _gold_upload_selection_error(locale)
+
+
+async def _has_analytics_read_permission(http_request: Request, factory_id: str) -> bool:
+    """Check only analytics:read/read_write through the existing Java helper."""
+    _, _, user_id = _trusted_chat_identity(http_request)
+    if user_id is None:
+        return False
+    from client_requirement.completeness_calculator import _java_user_has_any_permission
+    return await _java_user_has_any_permission(factory_id, user_id, ["analytics:read", "analytics:read_write"])
+
+
 # ============================================================================
 # Endpoints
 # ============================================================================
+
+@router.post("/upload-source-token")
+async def issue_upload_source_token(http_request: Request):
+    """Issue a short-lived proof only after the authenticated user clicks a table."""
+    factory_id = _require_trusted_factory_id(http_request)
+    _, _, user_id = _trusted_chat_identity(http_request)
+    if user_id is None:
+        raise HTTPException(status_code=403, detail="TRUSTED_USER_REQUIRED")
+    try:
+        if not await _has_analytics_read_permission(http_request, factory_id):
+            raise HTTPException(status_code=403, detail="UPLOAD_SELECTION_UNAVAILABLE")
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=403, detail="UPLOAD_SELECTION_UNAVAILABLE") from None
+    try:
+        body = await http_request.json()
+        upload_id = int(body.get("uploadId"))
+    except (TypeError, ValueError, AttributeError):
+        raise HTTPException(status_code=422, detail="UPLOAD_ID_REQUIRED") from None
+    owned_upload_id = await _require_owned_upload_id(str(upload_id), factory_id)
+    return {
+        "success": True,
+        "uploadSelectionToken": _issue_upload_selection_token(factory_id, user_id, owned_upload_id),
+        "expiresInSeconds": _UPLOAD_SELECTION_TOKEN_TTL_SECONDS,
+    }
 
 @router.post("/drill-down", response_model=DrillDownResponse)
 async def drill_down(
@@ -2044,6 +2200,8 @@ async def _fallback_source(request, http_request, factory_id):
 async def _general_analysis_impl(request: GeneralAnalysisRequest, http_request: Request) -> GeneralAnalysisResponse:
     factory_id = _require_trusted_factory_id(http_request)
     upload_id = await _require_owned_upload_id(request.sheet_id, factory_id)
+    locale = request_ai_locale(http_request)
+    request = await _enforce_gold_upload_proof(request, http_request, factory_id, upload_id, locale)
     probe = (request.context or {}).get("ask_chart_probe")
     upload_probe = isinstance(probe, dict) and probe.get("upload_id") is not None
     # Without a selected sheet, the general analysis can still read the tenant's latest upload.
@@ -2055,7 +2213,6 @@ async def _general_analysis_impl(request: GeneralAnalysisRequest, http_request: 
         source = await _fallback_source(request, http_request, factory_id)
     if request.source_scope and upload_id is None:
         raise HTTPException(status_code=422, detail="Default upload scope requires an owned sheet_id")
-    locale = request_ai_locale(http_request)
     can_view_prices = await can_view_insight_prices(http_request)
     if request.context and "ask_chart_probe" in request.context:
         # Java SSE READ entry (SseStreamingService.resolveAskChart): handled before the
@@ -2642,6 +2799,11 @@ async def general_analysis_stream(request: GeneralAnalysisRequest, http_request:
         request.sheet_id,
         trusted_factory_id,
     )
+    # A client boolean or the historical default-upload scope is not proof of
+    # a user click.  Gold-primary factories must present the short-lived token
+    # before any upload frame is loaded; non-Gold factories retain legacy behavior.
+    request = await _enforce_gold_upload_proof(
+        request, http_request, trusted_factory_id, validated_upload_id, locale)
     if validated_upload_id is not None or request.auto_select_upload or request.data:
         http_request.state.upload_price_scope = True
     if request.source_scope and validated_upload_id is None:
@@ -2701,6 +2863,8 @@ async def general_analysis_stream(request: GeneralAnalysisRequest, http_request:
 
             return _analysis_stream_response(http_request, no_upload_events(), prelocalized=True)
         validated_upload_id = await _require_owned_upload_id(str(automatic_upload.upload_id), trusted_factory_id)
+        if await _serves_gold_primary(trusted_factory_id):
+            raise _gold_upload_selection_error(locale)
         request = request.model_copy(update={"sheet_id": str(validated_upload_id), "upload_explicitly_selected": True})
 
     def auto_source_event():

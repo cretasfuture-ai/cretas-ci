@@ -11,11 +11,21 @@ vi.mock('@/store/modules/platformFactoryContext', () => ({
 
 import {
   buildUploadEntryBody,
+  shouldClearUploadSelection,
   getUploadEntryEnabled,
   streamUploadEntry,
   uploadEntryFromFeatureConfig,
   type UploadEntryCallbacks,
 } from '../uploadEntry';
+
+it('clears an expired unified pick without invalidating a newer click', () => {
+  const failed = { metadata: { reasonCode: 'GOLD_UPLOAD_SELECTION_REQUIRED' } };
+  const code = failed.metadata.reasonCode;
+  expect(shouldClearUploadSelection(code, 5, 5, 1, 1)).toBe(true);
+  expect(shouldClearUploadSelection(code, 5, 5, 1, 2)).toBe(false);
+  expect(shouldClearUploadSelection(code, 5, 6, 1, 1)).toBe(false);
+  expect(shouldClearUploadSelection('OTHER', 5, 5, 1, 1)).toBe(false);
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -106,6 +116,17 @@ describe('streamUploadEntry', () => {
     const init = vi.mocked(fetch).mock.calls[0]?.[1];
     expect(new Headers(init?.headers).get('X-AI-Client-Turn-Id')).toBe(params.turnId);
     expect(JSON.parse(String(init?.body))).toEqual(buildUploadEntryBody(params));
+  });
+
+  it('传递短时上传表 proof，但只放在 Java 请求体，不进入聊天历史', async () => {
+    const params = { userInput: 'q', uploadId: 77, sessionId: 's', uploadSelectionToken: 'opaque-proof' };
+    sse([ev('result', okResult)]);
+    await new Promise<void>(resolve => {
+      streamUploadEntry('F1', params, { onDone: () => resolve() });
+    });
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body))).toMatchObject({
+      uploadSelectionToken: 'opaque-proof', uploadId: 77,
+    });
   });
 
   it('POST 到 Java 流入口, 事件映射, 恰好一个终态 (result 后的 error/第二个 result 忽略)', async () => {

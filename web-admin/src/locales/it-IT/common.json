@@ -365,6 +365,7 @@
   "common.ask.title": "Chiedi all’AI",
   "common.ask.agent": "Assistente per l’analisi dei dati",
   "common.ask.sourceSelect": "Seleziona una fonte dati",
+  "common.ask.reselectUpload": "Seleziona nuovamente la tabella prima di riprovare.",
   "common.ask.allData": "Tutti i dati (tabella automatica)",
   "common.ask.upload": "Caricamento n. {id}",
   "common.ask.clear": "Svuota chat",

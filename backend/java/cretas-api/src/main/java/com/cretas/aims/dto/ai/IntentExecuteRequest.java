@@ -96,6 +96,10 @@ public class IntentExecuteRequest {
     /** 用户当前选中的上传表 id。只是「候选来源」, 归属 / 逾期 / 工厂一律由服务端验, 不是授权。 */
     private Long uploadId;
 
+    /** Opaque proof issued after the user explicitly clicked this upload table. */
+    @lombok.ToString.Exclude
+    private String uploadSelectionToken;
+
     /** 来源范围: current_upload / system / auto。system = 只走系统能力, 不带上传候选。 */
     private String sourceScope;
 

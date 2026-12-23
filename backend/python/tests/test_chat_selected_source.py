@@ -118,6 +118,37 @@ async def post(client, body, *, factory="F006", stream=True, status=200):
     return dict(_parse_sse(response.text))["done"]
 
 
+@pytest.mark.parametrize("stream", [True, False])
+async def test_gold_click_proof_is_rechecked_before_upload_read(route, monkeypatch, stream):
+    client, state, *_ = route
+    monkeypatch.setattr(chat, "_serves_gold_primary", AsyncMock(return_value=True))
+    grant = AsyncMock(return_value=True)
+    monkeypatch.setattr(chat, "_has_analytics_read_permission", grant)
+    monkeypatch.setattr(chat, "get_settings", lambda: SimpleNamespace(jwt_secret=SECRET))
+    proof = chat._issue_upload_selection_token("F006", 42, UPLOAD)
+    body = {**SELECTED, "upload_selection_token": proof}
+    with monkeypatch.context() as clock:
+        old = chat.time.time() - 360
+        clock.setattr(chat.time, "time", lambda: old)
+        expired = chat._issue_upload_selection_token("F006", 42, UPLOAD)
+    for invalid_proof in (expired, chat._issue_upload_selection_token("F006", 43, UPLOAD),
+                          chat._issue_upload_selection_token("F007", 42, UPLOAD),
+                          chat._issue_upload_selection_token("F006", 42, UPLOAD + 1)):
+        await post(client, {**body, "upload_selection_token": invalid_proof}, stream=stream, status=403)
+    for invalid in [{}, {"context": {"ask_chart_probe": {"upload_id": UPLOAD}}},
+                    {"sheet_id": str(UPLOAD), "source_scope": "default_upload"},
+                    SELECTED, {**body, "upload_selection_token": proof + "x"},
+                    {**body, "auto_select_upload": True}]:
+        await post(client, invalid, stream=stream, status=403)
+    grant.return_value = False
+    await post(client, body, stream=stream, status=403)
+    assert not state.reads
+    grant.return_value = True
+    result = await post(client, body, stream=stream)
+    assert result["success"] and state.reads
+    assert {(uid, owner) for uid, owner, *_ in state.reads} == {(UPLOAD, "F006")}
+
+
 @pytest.mark.parametrize("decision", ["table_1", "none", "tie", "unavailable"])
 async def test_auto_upload_sse_obeys_source_decision(route, monkeypatch, decision):
     from common import llm_router

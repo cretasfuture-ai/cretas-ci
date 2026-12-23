@@ -367,6 +367,7 @@
   "common.ask.title": "AI 智能问答",
   "common.ask.agent": "数字专员 · 数据分析",
   "common.ask.sourceSelect": "选择数据源",
+  "common.ask.reselectUpload": "请重新点选数据表后再试。",
   "common.ask.allData": "全部数据（按问题自动选表）",
   "common.ask.upload": "上传#{id}",
   "common.ask.clear": "清空对话",

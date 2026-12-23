@@ -365,6 +365,7 @@
   "common.ask.title": "Ask AI",
   "common.ask.agent": "Data analysis assistant",
   "common.ask.sourceSelect": "Select a data source",
+  "common.ask.reselectUpload": "Please re-select the upload table and try again.",
   "common.ask.allData": "All data (auto-select table)",
   "common.ask.upload": "Upload #{id}",
   "common.ask.clear": "Clear chat",

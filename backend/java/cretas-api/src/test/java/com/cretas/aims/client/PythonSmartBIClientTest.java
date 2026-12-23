@@ -37,6 +37,7 @@ class PythonSmartBIClientTest {
 
     private MockWebServer server;
     private PythonSmartBIClient client;
+    private PythonServiceCircuitBreaker circuitBreaker;
     private final ObjectMapper mapper = new ObjectMapper();
     private AuthenticatedActor.ActorScope actorScope;
 
@@ -68,7 +69,7 @@ class PythonSmartBIClientTest {
         // PythonServiceCircuitBreaker is a plain @Component — instantiate directly.
         // @Value fields use defaults (threshold=5, openDuration=30000) which is fine
         // for unit tests since we never exhaust failure threshold.
-        PythonServiceCircuitBreaker circuitBreaker = new PythonServiceCircuitBreaker();
+        circuitBreaker = new PythonServiceCircuitBreaker();
 
         client = new PythonSmartBIClient(
                 config, baseHttpClient, mapper, circuitBreaker, "test-internal-secret");
@@ -242,6 +243,19 @@ class PythonSmartBIClientTest {
     }
 
     @Test
+    void uploadReselectionSettlesOneHealthyPermitWithoutMaskingRefusal() throws Exception {
+        authenticate("REST-STREAM", 22, "finance_manager");
+        server.enqueue(new MockResponse().setResponseCode(403).setHeader("X-SmartBI-Source", "reselect"));
+        var request = new PythonSmartBIClient.GeneralAnalysisCall(
+                "analyze stream", List.of(Map.of("amount", 10)), "time_range_cost", null, true, 50, false);
+        assertThrows(PythonSmartBIClient.UploadReselectionRequired.class, () ->
+                client.streamGeneralAnalysis("REST-STREAM", "22", "finance_manager", request, event -> fail("unexpected event")));
+        assertEquals(1L, circuitBreaker.getMetrics().get("totalRequests"));
+        assertEquals(0L, circuitBreaker.getMetrics().get("totalFailures"));
+        assertEquals(0L, circuitBreaker.getMetrics().get("staleResultsIgnored"));
+    }
+
+    @Test
     void generalAnalysisStreamUsesFixedRouteAndTypedBoundedEvents() throws Exception {
         authenticate("REST-STREAM", 22, "finance_manager");
         server.enqueue(new MockResponse()
@@ -283,6 +297,24 @@ class PythonSmartBIClientTest {
         assertEquals("analyze stream", body.path("query").asText());
         assertEquals("time_range_cost", body.path("table_type").asText());
         assertFalse(body.path("allow_tenant_data_fallback").asBoolean(true));
+    }
+
+    @Test
+    void selectedUploadProofIsSerializedWithoutLoggingOrRenaming() throws Exception {
+        authenticate("F006", 22, "factory_super_admin");
+        server.enqueue(new MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody("event: done\ndata: {\"success\":true,\"answer\":\"ok\"}\n\n"));
+
+        client.streamGeneralAnalysis("F006", "22", "factory_super_admin",
+                new PythonSmartBIClient.GeneralAnalysisCall(
+                        "read selected upload", null, null, null, "s", false, 0, false,
+                        null, "9001", true, null, "opaque-proof"), event -> { });
+
+        JsonNode body = mapper.readTree(server.takeRequest().getBody().readUtf8());
+        assertEquals("opaque-proof", body.path("upload_selection_token").asText());
+        assertFalse(body.has("uploadSelectionToken"));
     }
 
     @Test

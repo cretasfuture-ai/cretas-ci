@@ -166,7 +166,7 @@ public class UploadAnalysisEntryService {
             PythonSmartBIClient.GeneralAnalysisCall call = new PythonSmartBIClient.GeneralAnalysisCall(
                     request.getUserInput(), null, null, null, request.getSessionId(),
                     Boolean.FALSE, null, Boolean.FALSE, historyContext(factoryId, userId, request, source.getId()),
-                    String.valueOf(source.getId()), Boolean.TRUE);
+                    String.valueOf(source.getId()), Boolean.TRUE, null, request.getUploadSelectionToken());
             smartBi.streamGeneralAnalysis(factoryId, String.valueOf(userId), userRole, call, event -> {
                 JsonNode data = event.data();
                 switch (event.event()) {
@@ -177,6 +177,8 @@ public class UploadAnalysisEntryService {
                     default -> { }
                 }
             });
+        } catch (PythonSmartBIClient.UploadReselectionRequired reselect) {
+            return failure("GOLD_UPLOAD_SELECTION_REQUIRED", "请重新点选数据表后再试。");
         } catch (IOException | RuntimeException e) {
             log.warn("上传分析流失败: factoryId={} uploadId={} err={}", factoryId, uploadId, e.getClass().getSimpleName());
             return failure("UPLOAD_STREAM_FAILED", FAILURE_MESSAGE);

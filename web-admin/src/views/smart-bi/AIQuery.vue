@@ -40,7 +40,7 @@ import { useChartResize } from '@/composables/useChartResize';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { pickDefaultQuickQuestions } from './quickQuestions';
-import { chatAnalysis, chatAnalysisStream, getUploadHistory, deduplicateUploads, logFeedback, type AnalysisResult, type AIInsightData, type ChartConfig, type UploadHistoryItem } from '@/api/smartbi';
+import { chatAnalysis, chatAnalysisStream, getUploadHistory, deduplicateUploads, issueUploadSelectionToken, logFeedback, type AnalysisResult, type AIInsightData, type ChartConfig, type UploadHistoryItem } from '@/api/smartbi';
 import { executeIntent, fetchCachedXlsx, submitIntentFeedback, type IntentExecuteResponse, type PageAction } from '@/api/smartbi/intent-chat';
 import { degradedNotice } from '@/api/smartbi/degradedNotice';
 import AiDegradedNotice from './components/AiDegradedNotice.vue';
@@ -95,7 +95,7 @@ import { historyForSource } from './components/chat/aiChatContext';
 import { sanitizeCustomerAiText } from './components/chat/customerAiText';
 import { buildJavaIntentChartOption } from './components/chat/javaIntentChartAdapter';
 import { canContinueAfterMiss, canContinueAfterPreflight, chooseAiQueryRoute } from './components/chat/aiQueryRoute';
-import { getUploadEntryEnabled, streamUploadEntry, uploadEntryBlockedForViewer, type UploadEntryCallbacks } from '@/api/smartbi/uploadEntry';
+import { getUploadEntryEnabled, shouldClearUploadSelection, streamUploadEntry, uploadEntryBlockedForViewer, type UploadEntryCallbacks } from '@/api/smartbi/uploadEntry';
 import { sanitizeFactoryAiText } from './components/chat/factoryAiText';
 import { attachClosingParenthesis, fitCompactCategoryLabels, isGroupedDailyAverageTitle, localizeAskChartTitle } from './components/chat/askChartLabels';
 import { askPromptLabel } from './components/chat/askPromptLabel';
@@ -478,15 +478,47 @@ const dataSources = ref<UploadHistoryItem[]>([]);
 const dataSourcesLoaded = ref(false);
 const selectedUploadId = ref<number | null>(null);
 const defaultUploadId = ref<number | null>(null);
+// Only a real picker click can populate this proof. Automatic/history source
+// changes explicitly clear it and therefore cannot masquerade as a manual pick.
+const uploadSelectionToken = ref<string | null>(null);
+let uploadSelectionTokenPromise: Promise<string> | null = null;
+let uploadSelectionRequestVersion = 0;
 // Show the automatic source as the placeholder so choosing that same file is an explicit selection.
 const sourcePickerValue = computed({
   get: () => defaultUploadId.value !== null && defaultUploadId.value === selectedUploadId.value
     ? null : selectedUploadId.value,
   set: (uploadId: number | null) => {
+    const requestVersion = ++uploadSelectionRequestVersion;
     defaultUploadId.value = null;
     selectedUploadId.value = uploadId;
+    uploadSelectionToken.value = null;
+    uploadSelectionTokenPromise = uploadId && uploadId !== ALL_DATA_SOURCE_ID
+      ? issueUploadSelectionToken(uploadId).then((token) => {
+        // A slower response for A must never overwrite a newer B selection.
+        if (requestVersion === uploadSelectionRequestVersion && selectedUploadId.value === uploadId) {
+          uploadSelectionToken.value = token;
+        }
+        return token;
+      }).catch((error) => {
+        // Never reject an unobserved picker-side promise. Keep a newer request
+        // intact; the send path will submit no proof and receive the localized
+        // server refusal if this click could not be authorized.
+        if (requestVersion === uploadSelectionRequestVersion) {
+          uploadSelectionTokenPromise = null;
+          uploadSelectionToken.value = null;
+        }
+        console.warn('Upload source proof unavailable', error);
+        return '';
+      })
+      : null;
   },
 });
+function reissueUploadSelectionToken(value: unknown) {
+  if (typeof value === 'number' && value > 0 && value !== ALL_DATA_SOURCE_ID
+      && value === selectedUploadId.value && !uploadSelectionTokenPromise && !uploadSelectionToken.value) {
+    sourcePickerValue.value = value;
+  }
+}
 const defaultUpload = computed(() => dataSources.value.find(d => d.id === defaultUploadId.value));
 const { isRestaurant: isRestaurantTenant } = useBusinessMode();
 /** 实际发给后端的上传 id: 「全部数据」(0) 与未选一样记 null。 */
@@ -1184,6 +1216,9 @@ function resetDataSource(deduped: UploadHistoryItem[]) {
   const chosenId = deduped.length ? pickInitialDataSourceId(deduped, isRestaurantTenant.value) : null;
   defaultUploadId.value = isRestaurantTenant.value ? chosenId : null;
   selectedUploadId.value = chosenId;
+  uploadSelectionToken.value = null;
+  uploadSelectionTokenPromise = null;
+  uploadSelectionRequestVersion++;
 }
 
 onMounted(async () => {
@@ -2116,6 +2151,9 @@ function sendBlockFollowUp(item: FollowUp, message: ChatMessage) {
   if (uploadId && uploadId !== effectiveUploadId.value) {
     defaultUploadId.value = null;
     selectedUploadId.value = uploadId;
+    uploadSelectionToken.value = null;
+    uploadSelectionTokenPromise = null;
+    uploadSelectionRequestVersion++;
   }
   inputQuery.value = item.question;
   void sendMessage(item.label);
@@ -2160,6 +2198,7 @@ async function sendMessage(
   const query = pageRequest ? displayLabel : inputQuery.value.trim();
   if (!query) return;
   const uploadId = effectiveUploadId.value;
+  const selectionAtSend = uploadSelectionRequestVersion;
   const explicitlySelected = hasExplicitUpload.value;
   const defaultSelected = uploadId !== null && uploadId === defaultUploadId.value;
   const automaticSource = selectedUploadId.value === ALL_DATA_SOURCE_ID && dataSources.value.length > 0;
@@ -2268,6 +2307,9 @@ async function sendMessage(
     table_type: autoSelectUpload ? undefined : currentTableType.value || undefined,
     uploadId: !autoSelectUpload && uploadId !== null ? String(uploadId) : undefined,
     uploadExplicitlySelected: !autoSelectUpload && uploadId !== null ? explicitlySelected : undefined,
+    uploadSelectionToken: !autoSelectUpload && uploadId !== null
+      ? (uploadSelectionTokenPromise ? await uploadSelectionTokenPromise : uploadSelectionToken.value ?? undefined)
+      : undefined,
     sourceScope: defaultSelected ? 'default_upload' as const : undefined,
     chartContext,
     // 自动选表需要租户数据读取 (后端否则 422); 其余未绑定来源的放弃轮不读租户数据。
@@ -2278,20 +2320,30 @@ async function sendMessage(
     turnId: createChatSessionId(),
   };
   startAnalysisStream(assistantId, requestParams, unified
-    ? { intentCode: unifiedChoice?.intentCode, context: unifiedChoice?.context } : undefined);
+    ? { intentCode: unifiedChoice?.intentCode, context: unifiedChoice?.context } : undefined, selectionAtSend);
 }
 
 function startAnalysisStream(
   assistantId: string,
   requestParams: NonNullable<ChatMessage['analysisRequest']>,
   unifiedEntry?: UnifiedEntryOptions,
+  sentVersion = uploadSelectionRequestVersion,
 ) {
   const { query } = requestParams;
+  function clearRejectedSelection(reason: unknown) {
+    if (shouldClearUploadSelection(reason, Number(requestParams.uploadId), selectedUploadId.value,
+      sentVersion, uploadSelectionRequestVersion)) {
+      sourcePickerValue.value = null;
+    }
+  }
   // Helper to find the assistant message
   const getMessageIndex = () => chatHistory.value.findIndex(m => m.id === assistantId);
   const assistant = chatHistory.value[getMessageIndex()];
   if (!assistant) return;
-  assistant.analysisRequest = requestParams;
+  // The proof is a short-lived bearer credential for transport only. Keep it
+  // out of chat history/retry snapshots and therefore out of any persistence.
+  const { uploadSelectionToken: _ephemeralProof, ...historySafeRequest } = requestParams;
+  assistant.analysisRequest = historySafeRequest;
   assistant.unifiedEntry = unifiedEntry;
   // 发出这一轮时的页签 (等待选择的 pendingTurn 记它, 不记回复到达时的页签)
   const turnTab = activeAiTab.value;
@@ -2537,6 +2589,18 @@ function startAnalysisStream(
       // W2 / H5: 失败文案一律说明没有执行任何写操作
       friendlyMessage = withNoWriteNote(friendlyMessage);
 
+      if (error === 'GOLD_UPLOAD_SELECTION_REQUIRED') {
+        clearRejectedSelection(error);
+        const idx = getMessageIndex();
+        if (idx !== -1) chatHistory.value[idx] = {
+          id: assistantId, role: 'assistant', content: withNoWriteNote(t('common.ask.reselectUpload')),
+          timestamp: new Date(), loading: false,
+        };
+        isTyping.value = false;
+        activeStreamController = null;
+        scrollToBottom();
+        return;
+      }
       // Fall back to non-streaming
       try {
         const response = await chatAnalysis(requestParams);
@@ -2684,6 +2748,7 @@ function startAnalysisStream(
           msg.content = answeredBySystemIntent(res) ? `${t('common.ask.systemDataNotice')}
 ${answer}`.trim() : answer;
         } else {
+          clearRejectedSelection(unifiedReasonCode(res));
           msg.content = withNoWriteNote(unifiedReasonText(res)
             ?? customerSafeAnswer(res.message || res.formattedText || t('common.ask.analysisFailed')));
           msg.incompleteAnswer = true;
@@ -2696,6 +2761,7 @@ ${answer}`.trim() : answer;
     userInput: query,
     sessionId: requestParams.sessionId,
     uploadId: Number(requestParams.uploadId),
+    uploadSelectionToken: requestParams.uploadSelectionToken,
     turnId: requestParams.turnId,
     intentCode: unifiedEntry.intentCode,
     context: unifiedEntry.context,
@@ -2712,12 +2778,16 @@ function unifiedErrorText(text: string): string {
 
 /** 服务端失败原因码 => 三语词条 (与前端「选择已失效」同一键); 不认识的码返回 undefined, 显示服务端原话。 */
 const UNIFIED_REASON_KEYS: Record<string, string> = {
+  GOLD_UPLOAD_SELECTION_REQUIRED: 'common.ask.reselectUpload',
   UPLOAD_CHOICE_EXPIRED: 'common.ask.choiceExpired',
   UPLOAD_SOURCE_DENIED: 'common.ask.uploadSourceDenied',
   UPLOAD_STREAM_FAILED: 'common.ask.uploadStreamFailed',
 };
+function unifiedReasonCode(res: IntentExecuteResponse): unknown {
+  return (res as { metadata?: { reasonCode?: unknown } }).metadata?.reasonCode;
+}
 function unifiedReasonText(res: IntentExecuteResponse): string | undefined {
-  const code = (res as { metadata?: { reasonCode?: unknown } }).metadata?.reasonCode;
+  const code = unifiedReasonCode(res);
   const key = typeof code === 'string' ? UNIFIED_REASON_KEYS[code] : undefined;
   return key ? t(key) : undefined;
 }
@@ -3331,6 +3401,7 @@ function handleKeydown(event: KeyboardEvent) {
         <el-select
           v-if="dataSources.length > 0 && !false"
           v-model="sourcePickerValue"
+          @change="reissueUploadSelectionToken"
           :placeholder="defaultUpload ? formatDataSourceLabel(defaultUpload) : t('common.ask.sourceSelect')"
           class="data-source-select"
         >

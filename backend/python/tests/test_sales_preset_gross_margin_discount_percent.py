@@ -122,6 +122,21 @@ def test_unbound_pending_counts_shipments_not_candidates(db):
     assert margin_rows()["A"]["grossProfit"] == 120
 
 
+def test_single_live_replacement_pending_then_known_zero_margin(db):
+    add_line(db, "A", 0, 60, qty=1)
+    db.execute("UPDATE sales_order_items SET deleted_at='2026-09-16'")
+    add_line(db, "A", 0, 60, qty=1)
+    db.execute("INSERT INTO pending_lines VALUES (11,NULL,'o1','A')")
+    row = margin_rows()["A"]
+    assert row["revenue"] == 100 and row["pendingProductionCostCount"] == 1
+    assert row["grossProfit"] is None and row["marginRate"] is None
+    db.execute("DELETE FROM pending_lines")
+    assert margin_rows()["A"]["grossProfit"] == 40
+    db.execute("UPDATE sales_order_items SET cost_unit_price=100 WHERE deleted_at IS NULL")
+    row = margin_rows()["A"]
+    assert row["grossProfit"] == 0 and row["marginRate"] == 0
+
+
 def test_pending_shipment_lineage_matches_java_order_date_query():
     from pathlib import Path
     java = (Path(__file__).resolve().parents[2] / "java/cretas-api/src/main/java/com/cretas/aims"

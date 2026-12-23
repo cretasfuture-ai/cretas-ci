@@ -89,6 +89,7 @@ class FactoryRecallServiceContractTest {
     @Mock private LinkArrayService linkArrayService;
     @Spy private ObjectMapper objectMapper = new ObjectMapper();
     @Mock private EntityManager entityManager;
+    @Mock(answer = org.mockito.Answers.RETURNS_SELF) private jakarta.persistence.TypedQuery<String> feedQuery;
     @Mock private FinishedGoodsAdjustmentLogRepository finishedGoodsAdjustmentLogRepository;
     @Mock private DisposalRecordRepository disposalRecordRepository;
     @Mock private UnitContractService unitContractService;
@@ -99,8 +100,19 @@ class FactoryRecallServiceContractTest {
     private FinishedGoodsBatch source;
     private SalesDeliveryRecord delivery;
 
+    private void confirmedFeedSourceWithoutShipments() {
+        var edge = productionEdge(source, BATCH_ID);
+        when(lineage.findByFactoryIdAndSourceIdAndSourceType(FACTORY, "41", "PRODUCTION_BATCH"))
+                .thenReturn(List.of(edge));
+        when(lineage.findByFactoryIdAndTargetIdIn(eq(FACTORY), any())).thenReturn(List.of(edge));
+        when(finishedGoodsBatchRepository.findByFactoryIdAndIdIn(eq(FACTORY), any())).thenReturn(List.of(source));
+        lenient().when(traceabilityService.getFullTrace(FACTORY, "PB-41"))
+                .thenReturn(TraceabilityDTO.FullTraceResponse.builder().shipments(List.of()).build());
+    }
+
     @BeforeEach
     void setUp() {
+        lenient().when(entityManager.createQuery(contains("PRODUCTION_FEED"), eq(String.class))).thenReturn(feedQuery);
         org.springframework.test.util.ReflectionTestUtils.setField(service, "unitContractService", unitContractService);
         org.mockito.Mockito.lenient().when(unitContractService.storageUnit(anyString(), anyString())).thenAnswer(invocation ->
                 com.cretas.aims.service.unit.impl.UnitContractServiceImpl
@@ -294,6 +306,71 @@ class FactoryRecallServiceContractTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "CRETAS_WORKFLOW_PG_VERIFY", matches = "true")
+    void previewNetsOnlySameFactoryFeedAndPositiveReversalsOnPostgres() {
+        String url = com.cretas.aims.integration.DisposablePostgresTargetGuard.requireSafeUrl(
+                System.getenv("CRETAS_WORKFLOW_PG_URL"));
+        try (var factory = new org.hibernate.cfg.Configuration()
+                .addAnnotatedClass(FinishedGoodsAdjustmentLog.class)
+                .setProperty("hibernate.connection.url", url)
+                .setProperty("hibernate.connection.username", System.getenv("CRETAS_WORKFLOW_PG_USER"))
+                .setProperty("hibernate.connection.password", System.getenv().getOrDefault("CRETAS_WORKFLOW_PG_PASSWORD", ""))
+                .setProperty("hibernate.hbm2ddl.auto", "none")
+                .setProperty("hibernate.default_schema", "pg_temp")
+                .buildSessionFactory();
+             var session = factory.openSession()) {
+            var tx = session.beginTransaction();
+            confirmedFeedSourceWithoutShipments();
+            ReflectionTestUtils.setField(service, "entityManager", session);
+            session.createNativeMutationQuery("""
+                    CREATE TEMP TABLE finished_goods_adjustment_log (
+                        factory_id text, batch_id text, reference_type text, adjustment_quantity numeric
+                    ) ON COMMIT DROP
+                    """).executeUpdate();
+            java.util.function.BiConsumer<String, Integer> adjust = (type, quantity) ->
+                    session.createNativeMutationQuery("""
+                            INSERT INTO pg_temp.finished_goods_adjustment_log VALUES (:factory, :batch, :type, :quantity)
+                            """).setParameter("factory", FACTORY).setParameter("batch", source.getId())
+                            .setParameter("type", type).setParameter("quantity", quantity).executeUpdate();
+            session.createNativeMutationQuery("""
+                    INSERT INTO pg_temp.finished_goods_adjustment_log VALUES
+                    ('other', :batch, 'PRODUCTION_FEED', -2), (:factory, 'other', 'PRODUCTION_FEED', -3)
+                    """).setParameter("factory", FACTORY).setParameter("batch", source.getId()).executeUpdate();
+            assertNull(service.preview(FACTORY, BATCH_ID).getTraceWarning());
+            adjust.accept("PRODUCTION_FEED", -2);
+            adjust.accept("OTHER", 3);
+            assertEquals("warning.productionFeed", service.preview(FACTORY, BATCH_ID).getTraceWarningCode());
+            adjust.accept("INTERIM_SETTLE_REVERSAL", 1);
+            assertEquals(Boolean.TRUE, service.preview(FACTORY, BATCH_ID).getScopeIncomplete());
+            adjust.accept("SETTLEMENT_REVERSAL", 1);
+            adjust.accept("SETTLEMENT_REVERSAL", -1);
+            assertNull(service.preview(FACTORY, BATCH_ID).getTraceWarning());
+            tx.rollback();
+        }
+    }
+
+    @Test
+    void outstandingFeedWarnsOnlyInPreviewWithoutChangingScopeOrBlocking() {
+        confirmedFeedSourceWithoutShipments();
+        var baseline = service.preview(FACTORY, BATCH_ID);
+        assertNull(baseline.getTraceWarning());
+        when(feedQuery.getResultList()).thenReturn(List.of(source.getId()));
+        var preview = service.preview(FACTORY, BATCH_ID);
+        assertEquals("warning.productionFeed", preview.getTraceWarningCode());
+        assertTrue(preview.getTraceWarning().contains("下游生产批次"));
+        assertEquals(Boolean.TRUE, preview.getScopeIncomplete());
+        assertEquals(baseline.getOperationBlockedReason(), preview.getOperationBlockedReason());
+        assertEquals(baseline.getScopedBatches(), preview.getScopedBatches());
+        verify(feedQuery, times(2)).setParameter("factoryId", FACTORY);
+        try (var ignored = RequestLocaleContext.bind("en-US")) {
+            assertTrue(service.preview(FACTORY, BATCH_ID).getTraceWarning().contains("downstream"));
+        }
+        try (var ignored = RequestLocaleContext.bind("it-IT")) {
+            assertTrue(service.preview(FACTORY, BATCH_ID).getTraceWarning().contains("lotti successivi"));
+        }
+    }
+
+    @Test
     void tracePreviewKeepsAllConfirmedGoodsAndKeepsSharedPlanCandidatesUnquantified() {
         batch.setProductionPlanId("plan-a");
         source.setProductionPlanId("plan-a");
@@ -321,6 +398,8 @@ class FactoryRecallServiceContractTest {
                 view.getTrace().finishedBatches().stream().map(FactoryRecallDTO.FinishedBatchTrace::batchNumber).toList());
         assertEquals(FactoryRecallDTO.MatchBasis.LINEAGE, view.getTrace().finishedBatches().get(0).basis());
         assertEquals(FactoryRecallDTO.MatchBasis.CANDIDATE, view.getTrace().finishedBatches().get(1).basis());
+        verify(feedQuery).setParameter("batchIds", Set.of("demo", "extra", source.getId()));
+        verify(feedQuery).getResultList();
         assertNull(view.getTrace().finishedBatches().get(1).remainingInventory());
         assertNull(view.getOperationBlockedReason());
         assertNotNull(view.getTraceWarning());
@@ -713,6 +792,13 @@ class FactoryRecallServiceContractTest {
         assertEquals(FactoryRecallDTO.ShipmentCoverage.COMPLETE, last.shipmentCoverage());
         verify(salesDeliveryItemRepository, times(1)).findLegacyShippedLinesForRecall(anyString(), any(), any());
         verify(allocationRepository, times(1)).findByFactoryIdAndFinishedGoodsBatchIdIn(anyString(), any());
+
+        verify(feedQuery).getResultList();
+        when(feedQuery.getResultList()).thenReturn(List.of(child.getId()));
+        var mixed = service.preview(FACTORY, BATCH_ID);
+        assertTrue(mixed.getTraceWarning().contains(preview.getTraceWarning()));
+        assertTrue(mixed.getTraceWarning().contains("再投料"));
+        assertEquals(preview.getTraceWarningCode(), mixed.getTraceWarningCode());
     }
 
     @Test

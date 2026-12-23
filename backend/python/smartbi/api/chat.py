@@ -1626,6 +1626,181 @@ async def _load_upload_field_meta(conn, upload_id, factory_id):
         return []
 
 
+def _matches_record_count(count: str, size: int) -> bool:
+    """Compare the entire count to the authorized row count, never a numeric suffix."""
+    if "," in count or "，" in count:
+        return count.replace("，", ",") == f"{size:,}"
+    if count.isascii() and count.isdecimal():
+        return count.lstrip("0") == str(size)
+    if not 0 < size < 10000:
+        return False
+    digits = "零一二三四五六七八九"
+    expected = ""
+    for divisor, place in ((1000, "千"), (100, "百"), (10, "十"), (1, "")):
+        digit, size = divmod(size, divisor)
+        if digit:
+            expected += digits[digit] + place
+        elif expected and size and not expected.endswith("零"):
+            expected += "零"
+    if expected.startswith("一十"):
+        expected = expected[1:]
+    if count == "两" or count.startswith(("两百", "两千")):
+        count = "二" + count[1:]
+    return count == expected
+
+
+# Keep internal whitespace in the count so unsupported grouping cannot pass as a suffix.
+_TABLE_RECORDS = re.compile(
+    r"(?P<ordinal>第\s*)?(?<![\d零一二两三四五六七八九十百千])"
+    r"([\d零一二两三四五六七八九十百千]+(?:[,，\s]+[\d零一二两三四五六七八九十百千]+)*)"
+    r"\s*[条行份](?:\s*记录)?"
+)
+
+
+def _rollup_quantity(unit):
+    # Bind the complete source unit before consuming a sentence particle.
+    return re.compile(rf"多少\s*{re.escape(unit)}[呢啊呀吗吧嘛]?(?!\w)")
+
+
+def _rollup_retry_fields(outcome, question, frame, fields, locale):
+    """Retry only a generic rollup miss with one explicit, unit-bearing source field."""
+    from smartbi.services.upload_daily_ask import (
+        _ADDITIVE, _UNIT_HEADER, _UNPARSED_SCOPE, _non_additive_metric,
+        upload_rollup_intent, upload_rollup_refusal,
+    )
+
+    if (not outcome or not outcome.native_refusal or frame.empty or not frame.columns.is_unique
+            or upload_rollup_intent(question) != "group" or _UNPARSED_SCOPE.search(question)
+            or outcome != upload_rollup_refusal(question, locale)):
+        return None
+    matches = [col for col in frame if col in question and _ADDITIVE.search(col)]
+    if not matches:
+        return None
+    # A shorter header inside the selected header is not a second mention.
+    column = max(matches, key=len)
+    before, _, after = question.partition(column)
+    if any(col in before or col in after for col in matches):
+        return None
+    suffix = re.fullmatch(r"([^()（）]+)(?:\((\w+)\)|（(\w+)）)", column)
+    if not suffix or _non_additive_metric(column):
+        return None
+    name, unit = suffix[1], suffix[2] or suffix[3]
+    quantity = _rollup_quantity(unit)
+    if any(not quantity.match(question, match.start())
+           for match in re.finditer(r"多少(?=\s*\w)", question)):
+        return None
+    if sum(c in frame for c in (f"{name}({unit})", f"{name}（{unit}）")) != 1:
+        return None
+    units = [col for col in frame if _UNIT_HEADER.fullmatch(col)]
+    if units and (len(units) != 1 or not frame[units[0]].astype(str).str.strip().eq(unit).all()):
+        return None
+    # The planner determines scope. Only compare explicit counts with the source here.
+    if any(not ordinal and not _matches_record_count(count, len(frame))
+           for ordinal, count in _TABLE_RECORDS.findall(question)):
+        return None
+    role = next((f for f in fields or [] if f.get("original_name") == column), {"original_name": column})
+    if role.get("unit") and role["unit"] != unit:
+        return None
+    others = [f for f in fields or [] if f.get("original_name") != column]
+    return [dict(role, unit=unit), *others]
+
+
+def _exact_rollup_sum(plan, column):
+    metrics = plan.get("metrics") if isinstance(plan, dict) else None
+    return (isinstance(metrics, list) and len(metrics) == 1 and isinstance(metrics[0], dict)
+            and not any(plan.get(key) for key in ("operation", "window", "unresolved_condition", "daily"))
+            and metrics[0].get("func") == "sum" and metrics[0].get("col") == column
+            and not plan.get("filters") and not plan.get("group_by"))
+
+
+def _rollup_planner(planner, retry_fields):
+    if not retry_fields:
+        return planner
+
+    from smartbi.services.row_level_qa import parse_plan
+
+    async def checked(prompt, system):
+        # Check the original column before row-level fuzzy resolution can replace it.
+        raw = await planner(prompt + (
+            '\n请在原计划顶层补充范围核验。whole_table 为布尔值，仅当用户要求所有记录的'
+            '单一合计且无需分组、筛选或其他运算时为 true。missing_dimensions 为缺失维度数组，'
+            'unmet_conditions 为该计划未满足的所有要求数组（包括时间、范围、否定或其他计算）。'
+            '无缺失或未满足项时对应数组写 []。无法确定时返回 intent=none。'
+        ), system)
+        plan = parse_plan(raw)
+        if not (_exact_rollup_sum(plan, retry_fields[0]["original_name"])
+                and plan.get("intent") == "compute" and plan.get("whole_table") is True
+                and plan.get("missing_dimensions") == [] and plan.get("unmet_conditions") == []):
+            return ""
+        return raw
+
+    return checked
+
+
+def _accept_rollup_plan(planned, retry_fields, question):
+    if planned.kind != "computed":
+        return False
+    if not retry_fields:
+        return True
+    column = retry_fields[0]["original_name"]
+    result = planned.result
+    if not (_exact_rollup_sum(planned.plan, column) and result
+            and result.mode == "aggregate" and not result.group_by
+            and result.matched_rows == result.total_rows > 0
+            and result.verification_scope is not None
+            and len(result.rows) == 1 and len(result.rows[0]) == 1
+            and result.rows[0][0] is not None and math.isfinite(result.rows[0][0])):
+        return False
+
+    # Check for conditions missing from the scalar result after planning.
+    # The header and the verified record count are already accounted for.
+    frame, metric = result.verification_scope
+    if metric.get("col") != column or len(frame) != result.matched_rows:
+        return False
+    # Independently check observable column and count conflicts.
+    before, _, after = question.partition(column)
+    scope = before + " " + after
+    # A row position is never evidence for an unconditional total.
+    records = _TABLE_RECORDS.findall(scope)
+    if len(records) > 1 or any(ordinal for ordinal, _ in records):
+        return False
+    scope = _TABLE_RECORDS.sub(" ", scope)
+    # A header such as 记录 is only a second field outside the verified count.
+    if any(col and col != column and col in scope for col in frame):
+        return False
+
+    # A scalar has no binding for a residual entity, time, location or
+    # prepositional constraint, even when the source lacks that dimension.
+    # Exclude the verified unit only in the quantity slot.
+    from jieba import posseg
+
+    scope = _rollup_quantity(retry_fields[0]["unit"]).sub(" ", scope, count=1)
+    # Account for the verified table and sum independently. Jieba tags
+    # aggregate operations as nouns, even when used as verbs.
+    scope = re.sub(r"(?:按\s*)?(?:整张表|全表)", " ", scope, count=1)
+    # Bind the complete colloquial sum request without exempting bare 加.
+    scope = scope.replace("加一下", " ", 1)
+    # After binding the row count, a scalar sum cannot consume another
+    # operand or scale factor. Numeric characters may have different POS tags.
+    # Colloquial numerals such as 两 can be embedded in an idiom (翻两番).
+    if any(ch.isnumeric() or ch in "两兩俩倆仨几幾半倍÷×*/+−-％%＋－＊／" for ch in
+           scope.replace("一下", "").replace("一共", "")):
+        return False
+    # A plain sum cannot bind another predicate. Keep request auxiliaries
+    # and the quantity verb, but reject residual verbs even without operands.
+    request_verbs = {"请", "请问", "帮", "帮忙", "能否", "能", "可以", "来", "有"}
+    # Distributive modifiers can be pronouns, adverbs or split classifiers.
+    # Only request participants and scalar modifiers are bound by this plan.
+    scalar_modifiers = {"我", "我们", "你", "你们", "您", "共", "一共", "总共", "总计", "合计"}
+    return not any(token.word in {"分别", "各自", "不", "不要", "不用", "别", "勿", "去掉", "扣除"}
+                   or (token.flag.startswith(("r", "d", "q", "zg")) and token.word not in scalar_modifiers)
+                   or token.flag.startswith(("n", "t", "s", "f", "p", "eng", "i"))
+                   or (token.flag.startswith("m") and token.word not in {"一下", "多少"})
+                   or (token.flag.startswith("v") and token.word not in request_verbs)
+                   for token in posseg.cut(scope, HMM=False)
+                   if token.word not in {"汇总", "合计", "总计", "统计"})
+
+
 async def _bound_upload_json(request, factory_id, upload_id, locale, *, restricted=False, query=None,
                              previous_question=None, authorized_frame=None):
     from smartbi.config import get_pg_pool
@@ -1673,16 +1848,19 @@ async def _bound_upload_json(request, factory_id, upload_id, locale, *, restrict
                         calc_frame = frame.drop(columns=list(frame.attrs.get("restricted_cells") or {}))
                         calc_frame.attrs["source_columns"] = tuple(calc_frame.columns)
                     outcome = None if restricted else answer_upload_aggregate(query, frame, field_meta, locale)
+                    retry_fields = _rollup_retry_fields(outcome, query, frame, field_meta, locale)
                     required_calendar = (outcome.refusal or {}).get("required_calendar") if outcome else None
-                    if outcome is None or required_calendar is not None:
+                    if outcome is None or required_calendar is not None or retry_fields:
                         planned = await asyncio.wait_for(answer_row_level(
-                            query, calc_frame, all_field_names(field_meta, calc_frame), plan,
+                            query, calc_frame, all_field_names(field_meta, calc_frame),
+                            _rollup_planner(plan, retry_fields),
+                            field_meta=retry_fields,
                             daily_locale=locale if daily_request(query) else None,
                             bind_answer=not restricted,
                             previous_question=previous_question,
                             required_calendar=required_calendar,
                         ), _UPLOAD_LLM_SOFT_TIMEOUT_S)
-                        if outcome is None or planned.kind == "computed":
+                        if outcome is None or _accept_rollup_plan(planned, retry_fields, query):
                             outcome = planned
                     bound = await bind_upload_answer(outcome, query, locale, select,
                                                      timeout=_UPLOAD_LLM_SOFT_TIMEOUT_S,
@@ -4045,21 +4223,25 @@ async def general_analysis_stream(request: GeneralAnalysisRequest, http_request:
                             row_cache_fields.update(direct_cache_fields)
                     required_calendar = ((_rl_out.refusal or {}).get("required_calendar")
                                          if _rl_out is not None and upload_grounding else None)
-                    if bound_share is None and (_rl_out is None or required_calendar is not None) and daily_question != "":
+                    retry_fields = _rollup_retry_fields(
+                        _rl_out, request.effective_query, _rl_df, _rl_fm, locale,
+                    ) if upload_grounding and full_source else None
+                    if bound_share is None and (_rl_out is None or required_calendar is not None or retry_fields) and daily_question != "":
                         execution_before = stages["execution"]
                         with measure("planning"):
                             planned = await _rl_answer(
-                                daily_question or request.effective_query, _rl_df, _rl_names(_rl_fm, _rl_df), _rl_llm,
-                                field_meta=_rl_fm,
+                                daily_question or request.effective_query, _rl_df, _rl_names(_rl_fm, _rl_df),
+                                _rollup_planner(_rl_llm, retry_fields),
+                                field_meta=retry_fields or _rl_fm,
                                 upload_key=(trusted_factory_id, _question_chart_upload_id)
-                                if use_legacy_cache and _question_chart_upload_id is not None else None,
+                                if use_legacy_cache and not retry_fields and _question_chart_upload_id is not None else None,
                                 daily_locale=locale if daily_question is not None else None,
                                 execution_timer=lambda: measure("execution"),
                                 bind_answer=upload_grounding,
                                 previous_question=bound_parent_question,
                                 required_calendar=required_calendar,
                             )
-                            if _rl_out is None or planned.kind == "computed":
+                            if _rl_out is None or _accept_rollup_plan(planned, retry_fields, request.effective_query):
                                 _rl_out = planned
                         stages["planning"] -= stages["execution"] - execution_before
                     if daily_question is not None:

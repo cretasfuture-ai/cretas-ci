@@ -23,6 +23,7 @@ Claude 读 `.claude/rules/`, Codex 读 `.codex/rules/`。同一条规则写在�
 import hashlib
 import pathlib
 import sys
+import subprocess
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 CLAUDE_DIR = REPO / ".claude" / "rules"
@@ -32,6 +33,24 @@ CODEX_DIR = REPO / ".codex" / "rules"
 SHARED = [
     "ci-runner-routing.md",
 ]
+
+
+# The three local files contain credentials, never rule pointers. Never read their contents.
+LOCAL_CREDENTIALS = {"aliyun-credentials.md", "db-credentials.md", "test-credentials.md"}
+
+
+def ignored_local_file(path: pathlib.Path) -> bool:
+    if path.is_symlink() or not path.is_file():
+        return False
+    # check-ignore excludes tracked files by default. Any error fails closed.
+    try:
+        result = subprocess.run(
+            ["git", "check-ignore", "-q", "--", path.relative_to(REPO).as_posix()],
+            cwd=REPO, timeout=5, capture_output=True,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
 
 
 def digest(p: pathlib.Path) -> str:
@@ -72,6 +91,10 @@ def main() -> int:
     for b in sorted(CODEX_DIR.glob("*.md")):
         if b.name in SHARED or b.name.endswith(".example.md"):
             continue
+        if b.name in LOCAL_CREDENTIALS:
+            if not ignored_local_file(b):
+                problems.append("%s: 本机凭证必须由 Git 忽略，禁止跟踪或使用链接" % b.name)
+            continue
         text = b.read_text(encoding="utf-8")
         targets = [ln.split(":", 1)[1].strip() for ln in text.splitlines() if ln.startswith("POINTER:")]
         if len(targets) != 1:
@@ -92,13 +115,13 @@ def main() -> int:
         print("shared-rules: FAIL — SHARED 清单为空, 这道闸没有守任何东西")
         return 1
 
-    if problems and not fix:
+    if problems:
         print("shared-rules: FAIL (%d 个问题)" % len(problems))
         for p in problems:
             print("  " + p)
         print("")
-        print("修法: python scripts/ci/check_shared_agent_rules.py --fix")
-        print("  (以 .claude/rules/ 为源覆盖 .codex/rules/)")
+        if not fix:
+            print("--fix 仅同步 SHARED 副本，凭证及指针问题需单独核查。")
         return 1
 
     print("shared-rules: PASS (%d 条共享规则两侧逐字相同, %d 个 .codex 指针目标有效)" % (checked, pointer_checked))

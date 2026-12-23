@@ -3,7 +3,10 @@ package com.cretas.aims.service.finance.impl;
 import com.cretas.aims.entity.finance.PaymentRecord;
 import com.cretas.aims.exception.BusinessException;
 import com.cretas.aims.repository.PaymentRecordRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.Query;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -37,9 +40,21 @@ class PaymentRecordServiceImplCrossTenantTest {
     @Mock private com.cretas.aims.repository.CustomerRepository customerRepository;
     @Mock private com.cretas.aims.service.finance.ArApService arApService;
     @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
+    @Mock private EntityManager entityManager;
+    @Mock private Query paymentNumberQuery;
 
     @InjectMocks
     private PaymentRecordServiceImpl service;
+
+    @BeforeEach
+    void stubPaymentNumberQueries() {
+        org.mockito.Mockito.lenient().when(entityManager.createNativeQuery(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(paymentNumberQuery);
+        org.mockito.Mockito.lenient().when(paymentNumberQuery.setParameter(
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(paymentNumberQuery);
+        org.mockito.Mockito.lenient().when(paymentNumberQuery.getSingleResult()).thenReturn(0L);
+    }
 
     @Test
     void verifyPayment_crossTenant_throws403_andDoesNotSave() {

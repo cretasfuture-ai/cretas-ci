@@ -9,6 +9,7 @@ All heavy logic lives in the sibling modules.
 """
 import json
 import logging
+import re
 from typing import Any, Optional, List, Dict
 
 import pandas as pd
@@ -19,7 +20,7 @@ from services.context_extractor import ContextInfo
 
 from common.llm_router import is_complete_finish_reason, text_with_finish_reason
 from common.smartbi_analysis_cache import analysis_result, cached_response, result_key
-from common.ai_output_language import DEFAULT_AI_LOCALE, output_prompt
+from common.ai_output_language import DEFAULT_AI_LOCALE, _HAN, _LANGUAGE_WORDS, _WORDS
 from .answer_language import AnswerLanguageError, MESSAGES, business_names, require_language
 from . import data_summarizer as ds
 from . import scenario_context as sc
@@ -30,12 +31,109 @@ from common.llm_client import EgressRedactionError, egress_refusal_message
 
 # 洞察失败时给用户的固定说明 (异常细节只进服务端日志; 外发拒绝另有说明)
 ANALYSIS_FAILED_MESSAGE = "分析生成失败，请稍后重试"
+ANALYSIS_FAILED_TRANSLATIONS = {
+    "en-US": "Failed to generate insights. Please try again later.",
+    "it-IT": "Impossibile generare l’analisi. Riprova più tardi.",
+}
 from .statistical import generate_statistical_insights
 from .direction import CheckedStream, Directions
 
 logger = logging.getLogger(__name__)
 INSIGHT_PROMPT_VERSION = "smartbi-insight-v2-direction"
 INSIGHT_MODEL_VERSION = "insights-routing-v1"
+
+
+_SECTION_PHRASE_FIELDS = {
+    "risk_alerts": {"description"},
+    "opportunities": {"description", "potential_impact"},
+    "sensitivity_analysis": {"impact_description"},
+}
+
+
+_TITLE_PATHS = {("title",), ("risk_alerts", "title"), ("opportunities", "title")}
+
+
+def _display_strings(value, *, path, check_phrase=False, phrase_fields=()):
+    if isinstance(value, str):
+        yield value, check_phrase, path in _TITLE_PATHS
+    elif isinstance(value, list):
+        for item in value:
+            yield from _display_strings(
+                item, path=path, check_phrase=check_phrase, phrase_fields=phrase_fields,
+            )
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if key != "severity":  # structured risk level
+                yield from _display_strings(
+                    item, path=(*path, key), check_phrase=(
+                        check_phrase or key in {"title", "mitigation", "action_required"}
+                        or key in phrase_fields
+                    ),
+                )
+
+
+_METRIC_NOUNS = {
+    "it-IT": {"vendite", "ricavi", "fatturato", "costi", "margini", "ordini", "scorte"},
+    "en-US": {"sales", "revenue", "turnover", "costs", "margins", "orders", "inventory"},
+}
+
+_ITALIAN_PERIOD_WORDS = {"trimestre", "mese", "anno", "periodo", "settimana"}
+_ITALIAN_PERIOD_LINKERS = {"nel", "nell", "del", "di", "questo", "ultimo", "scorso"}
+
+
+def _italian_trend_label(prose: str, *, is_title: bool) -> bool:
+    # "in" is also Italian between a metric and a trend. Match the entire
+    # label so extra prose or formatting still goes through strict validation.
+    parts = prose.casefold().split()
+    if len(parts) < 3 or parts[0] not in _METRIC_NOUNS["it-IT"] or parts[1] != "in":
+        return False
+    if len(parts) in (5, 6) and parts[-2] == "del" and re.fullmatch(r"[0-9]+(?:[,.][0-9]+)?%", parts[-1]):
+        parts = parts[:-2]
+    if is_title and len(parts) == 4:
+        return parts[2] in {"forte", "lieve"} and parts[3] in {"crescita", "calo"}
+    if is_title and len(parts) > 3 and parts[2] in {
+        "crescita", "aumento", "calo", "diminuzione", "rialzo", "discesa",
+    }:
+        # A title may add a grammatical period qualifier (for example,
+        # "nel trimestre"). Treat it as part of the Italian label instead of
+        # sending the whole title through the short-word language heuristic.
+        tail = parts[3:]
+        if (_ITALIAN_PERIOD_WORDS & set(tail)
+                and all(word in _ITALIAN_PERIOD_WORDS | _ITALIAN_PERIOD_LINKERS for word in tail)):
+            return True
+    return len(parts) == 3 and parts[2] in {"crescita", "aumento", "calo", "diminuzione", "rialzo", "discesa"}
+
+
+def _check_display_language(insight, locale, names):
+    for field in ("title", "metric", "dimension", "action_items", "risk_alerts",
+                  "opportunities", "sensitivity_analysis"):
+        for text, check_phrase, is_title in _display_strings(
+            insight.get(field), path=(field,), check_phrase=field in {"title", "action_items"},
+            phrase_fields=_SECTION_PHRASE_FIELDS.get(field, ()),
+        ):
+            prose = text
+            for name in names:
+                prose = prose.replace(name, "")
+            if _HAN.search(prose):
+                raise AnswerLanguageError
+            if _italian_trend_label(prose, is_title=is_title):
+                if locale != "it-IT":
+                    raise AnswerLanguageError
+                continue
+            # Short labels, codes and quantities may have no language markers.
+            words = set(_WORDS.findall(prose.casefold()))
+            if any(words & markers for markers in _LANGUAGE_WORDS.values()):
+                require_language(text, locale, names=names)
+            elif check_phrase and locale in _METRIC_NOUNS:
+                # Short phrases may omit function words. Only use metric nouns as
+                # language evidence in phrases, leaving standalone labels alone.
+                # Ignore surrounding punctuation without splitting codes such as SKU-42.
+                parts = (re.sub(r"^\W+|\W+$", "", part) for part in prose.split())
+                terms = {part.casefold() for part in parts if part.isalpha()}
+                if len(terms) >= 2 and any(
+                    terms & nouns for lang, nouns in _METRIC_NOUNS.items() if lang != locale
+                ):
+                    raise AnswerLanguageError
 
 
 def _conclusion_frame(data):
@@ -116,6 +214,8 @@ class InsightGenerator:
         columns = list(dict.fromkeys(key for row in data for key in row)) if scope is not None else None
         # Keep the original upload fingerprint and reuse v2 unless the conclusion lost rows.
         prompt_version = INSIGHT_PROMPT_VERSION
+        if scope is not None and scope.locale != DEFAULT_AI_LOCALE:
+            prompt_version += ":display-language-v2"
         if scope is not None and len(_conclusion_frame(data)) < len(data):
             prompt_version += ":detail-rows-v1"
         return result_key(scope, surface, (data, columns, metrics, types, limit, upload, sheet,
@@ -155,13 +255,14 @@ class InsightGenerator:
 
             insights = insights[:max_insights]
             if locale != DEFAULT_AI_LOCALE:
-                names = business_names(data)
+                names = sorted(business_names(data), key=len, reverse=True)
                 for insight in insights:
                     if insight.get("source") != "llm":
                         raise AnswerLanguageError
                     for field in ("text", "executive_summary", "recommendation"):
                         if insight.get(field):
                             require_language(insight[field], locale, names=names)
+                    _check_display_language(insight, locale, names)
 
             result = {
                 "success": True,
@@ -182,7 +283,8 @@ class InsightGenerator:
         except Exception as e:
             logger.error("Insight generation failed: %s", e, exc_info=True)
             # 不把异常原文回给前端 (复审 L2, 2026-10-29): 只有外发拒绝说明原样带出, 其余一律固定说明, 细节留在日志
-            return {"success": False, "error": ANALYSIS_FAILED_MESSAGE, "insights": []}
+            message = ANALYSIS_FAILED_TRANSLATIONS.get(locale, ANALYSIS_FAILED_MESSAGE)
+            return {"success": False, "error": message, "insights": []}
 
     # ------------------------------------------------------------------
     # Streaming entry point
@@ -514,9 +616,7 @@ class InsightGenerator:
 
             directions = Directions(df)
             prompt += directions.prompt()
-            system_role = pb.build_cacheable_system_prompt(tier, scenario)
-            if locale != DEFAULT_AI_LOCALE:
-                system_role = output_prompt(system_role, locale)
+            system_role = pb.build_cacheable_system_prompt(tier, scenario, locale=locale)
             response, reason = await text_with_finish_reason(llm.call_llm(
                 prompt, system_role,
                 enable_thinking=False,

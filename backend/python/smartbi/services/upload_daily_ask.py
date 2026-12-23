@@ -856,6 +856,12 @@ def _remove_daily_scope(question, filters, frame, roles):
         f = validate_plan({"filters": filters}, frame)["filters"][0]
         matched = _apply_filter(frame, f, strict_values=True, role=role)
     start, end = matches[0].span()
+    # Reuse the existing scope boundary only when its entire literal is the
+    # verified dimension equality. Never derive a filter from this match.
+    scope = _PRODUCT_SCOPE.match(question, start)
+    if (scope and not scope["field"] and scope.end("value") == end
+            and scope["value"].startswith(col) and col not in product_cols):
+        end = scope.end()
     return f"{question[:start]} {question[end:]}", frame.loc[matched], [f"{col} = {value}"]
 
 

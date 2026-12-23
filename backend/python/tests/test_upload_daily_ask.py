@@ -16,6 +16,66 @@ FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "upload_daily_ask.jso
 UPLOAD = 5301
 
 
+def _daily_mean_plan(column, value):
+    return {"intent": "compute", "daily": {
+        "metric": "产量", "stat": ["mean"], "bucket": "month" if value is None else "none",
+        "filters": [] if value is None else [{"col": column, "op": "==", "value": value}],
+    }}
+
+
+@pytest.mark.parametrize("question, value, expected", [
+    ("请按月列出每天的平均产量。", None, ("2026-10: 20.00", "2026-11: 60.00")),
+    ("按月分别计算日均产量", None, ("2026-10: 20.00", "2026-11: 60.00")),
+    ("只看车间为全部的记录，日均产量是多少？", "全部", ("日均产量：60.00", "共 1 天")),
+    ("车间为全部的日均产量", "全部", ("日均产量：60.00", "共 1 天")),
+    ("车间=一车间的日均产量", "一车间", ("日均产量：20.00", "共 2 天")),
+])
+async def test_upload_workshop_daily(monkeypatch, question, value, expected):
+    rows = [{"日期": day, "车间": workshop, "产量": value} for day, workshop, value in [
+        ("2026-10-01", "一车间", 10), ("2026-10-02", "二车间", 20),
+        ("2026-10-03", "一车间", 30), ("2026-11-01", "全部", 60),
+    ]]
+    plan = _daily_mean_plan("车间", value)
+    events, done, narrative, planner = await post(monkeypatch, question, rows, plans=[plan])
+    assert_complete(events, done)
+    assert all(part in done["answer"] for part in expected), done["answer"]
+    assert not narrative
+    if question == "按月分别计算日均产量":
+        assert not planner
+    else:
+        assert len(planner) == 1
+        assert question in planner[0] and "每个月各自按有记录的天数" in planner[0]
+        assert '"op":"==","value":"全部"' in planner[0]
+
+
+async def test_monthly_planner_timeout_does_not_publish_guessed_amounts(monkeypatch):
+    import pandas as pd
+    from smartbi.services.row_level_qa import _run_planner
+    llm = AsyncMock(side_effect=TimeoutError("planner timeout"))
+    frame = pd.DataFrame({"日期": ["2026-10-01", "2026-11-01"], "产量": [20, 60]})
+    result = await _run_planner("请按月列出每天的平均产量。", frame, list(frame), llm,
+                                None, None, None, daily_locale="zh-CN")
+    llm.assert_awaited_once()
+    assert result.kind == "uncomputed" and not result.answer and not result.charts
+
+
+@pytest.mark.parametrize("question, column, value, refusal", [
+    ("只看车间为全部的记录，日均产量是多少？", "车间", "全部", "无法按此条件计算日级统计"),
+    ("只看车间为全部发货的记录，日均产量是多少（仅夜班）？", "车间", "全部发货", "无法按此条件计算日级统计"),
+    ("车间为全部发货的日均产量（仅夜班）", "车间", "全部发货", "无法按此条件计算日级统计"),
+    ("产量为12的日均产量", "产量", "12", "无法按所问口径计算日级统计"),
+])
+async def test_upload_workshop_rejects_unverified_scope(monkeypatch, question, column, value, refusal):
+    rows = [{"日期": "2026-10-01", "车间": "全部发货", "产量": 12},
+            {"日期": "2026-10-02", "车间": "二车间", "产量": 18}]
+    plan = _daily_mean_plan(column, value)
+    events, done, narrative, planner = await post(monkeypatch, question, rows, plans=[plan, plan])
+    assert_complete(events, done)
+    assert planner
+    assert not narrative and refusal in done["answer"]
+    assert "日均产量：" not in done["answer"]
+
+
 @pytest.fixture
 def source_rows():
     # The readback artifact retains margins, not individual rows. Reconstruct

@@ -11,6 +11,7 @@ import com.cretas.aims.repository.finance.ArApPaymentAllocationRepository;
 import com.cretas.aims.repository.inventory.SalesOrderRepository;
 import com.cretas.aims.service.finance.ArApService;
 import com.cretas.aims.exception.BusinessException;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -26,7 +27,8 @@ class QuotePaymentMoneyContractTest {
     final CustomerRepository customers = mock(CustomerRepository.class);
     final ArApService ar = mock(ArApService.class);
     final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    final PaymentRecordServiceImpl service = new PaymentRecordServiceImpl(ledger, payments, orders, customers, ar, events);
+    final EntityManager entityManager = mock(EntityManager.class, RETURNS_DEEP_STUBS);
+    final PaymentRecordServiceImpl service = new PaymentRecordServiceImpl(ledger, payments, orders, customers, ar, events, entityManager);
     final SalesOrder order = order();
     static SalesOrder order() {
         var o = new SalesOrder(); o.setId("SO-1"); o.setFactoryId("TEST-A"); o.setCustomerId("C-1");
@@ -34,6 +36,7 @@ class QuotePaymentMoneyContractTest {
         o.setTaxAmount(new BigDecimal("14.27")); o.setPaidAmount(BigDecimal.ZERO); return o;
     }
     void stubRecord() {
+        when(entityManager.createNativeQuery(anyString()).getSingleResult()).thenReturn(0L);
         when(ledger.sumOrderCredits(any(), any())).thenReturn(BigDecimal.ZERO);
         when(ledger.sumArPaymentsBySalesOrderId(any(), any())).thenReturn(BigDecimal.ZERO);
         when(payments.sumForOrder(any(), any(), any())).thenReturn(BigDecimal.ZERO);
@@ -100,7 +103,7 @@ class QuotePaymentMoneyContractTest {
     }
     private void verifyReceipt(String amount) {
         stubVerify(amount);
-        new PaymentRecordServiceImpl(ledger, payments, orders, customers, postingService(amount), events)
+        new PaymentRecordServiceImpl(ledger, payments, orders, customers, postingService(amount), events, entityManager)
                 .verifyPayment("TEST-A", "P-1", 2L);
     }
     @Test void verification110DoesNotPublishSettlementBeforeGross124() {

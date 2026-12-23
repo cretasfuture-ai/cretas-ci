@@ -14,6 +14,7 @@ import com.cretas.aims.security.AuthenticatedActorType;
 import com.cretas.aims.security.DataScopeResolver;
 import com.cretas.aims.security.DataScopeRouteInterceptor;
 import com.cretas.aims.service.finance.ArApService;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -41,12 +42,14 @@ class PaymentRecordWriteScopeContractTest {
         CustomerRepository customers = mock(CustomerRepository.class);
         ArApService arAp = mock(ArApService.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+        EntityManager entityManager = mock(EntityManager.class, RETURNS_DEEP_STUBS);
+        when(entityManager.createNativeQuery(anyString()).getSingleResult()).thenReturn(0L);
         DataScopeResolver resolver = mock(DataScopeResolver.class);
         var ledger = mock(com.cretas.aims.repository.finance.ArApTransactionRepository.class);
         when(ledger.sumOrderCredits(any(), any())).thenReturn(BigDecimal.ZERO);
         when(ledger.sumArPaymentsBySalesOrderId(any(), any())).thenReturn(BigDecimal.ZERO);
         when(payments.sumForOrder(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-        PaymentRecordServiceImpl service = new PaymentRecordServiceImpl(ledger, payments, orders, customers, arAp, events);
+        PaymentRecordServiceImpl service = new PaymentRecordServiceImpl(ledger, payments, orders, customers, arAp, events, entityManager);
         ReflectionTestUtils.setField(service, "dataScopeResolver", resolver);
         long owner = owned ? 56L : 66L;
         var actor = new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER,56L,"F1","sales_manager");
@@ -79,12 +82,14 @@ class PaymentRecordWriteScopeContractTest {
         CustomerRepository customers = mock(CustomerRepository.class);
         ArApService arAp = mock(ArApService.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+        EntityManager entityManager = mock(EntityManager.class, RETURNS_DEEP_STUBS);
+        when(entityManager.createNativeQuery(anyString()).getSingleResult()).thenReturn(0L);
         DataScopeResolver resolver = mock(DataScopeResolver.class);
         var ledger = mock(com.cretas.aims.repository.finance.ArApTransactionRepository.class);
         when(ledger.sumOrderCredits(any(), any())).thenReturn(BigDecimal.ZERO);
         when(ledger.sumArPaymentsBySalesOrderId(any(), any())).thenReturn(BigDecimal.ZERO);
         when(payments.sumForOrder(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-        PaymentRecordServiceImpl service = new PaymentRecordServiceImpl(ledger, payments, orders, customers, arAp, events);
+        PaymentRecordServiceImpl service = new PaymentRecordServiceImpl(ledger, payments, orders, customers, arAp, events, entityManager);
         ReflectionTestUtils.setField(service, "dataScopeResolver", resolver);
 
         SalesOrder hidden = sourceOrder("SO-HIDDEN", "F1", 66L);
@@ -115,12 +120,14 @@ class PaymentRecordWriteScopeContractTest {
         CustomerRepository customers = mock(CustomerRepository.class);
         ArApService arAp = mock(ArApService.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+        EntityManager entityManager = mock(EntityManager.class, RETURNS_DEEP_STUBS);
+        when(entityManager.createNativeQuery(anyString()).getSingleResult()).thenReturn(0L);
         DataScopeResolver resolver = mock(DataScopeResolver.class);
         var ledger = mock(com.cretas.aims.repository.finance.ArApTransactionRepository.class);
         when(ledger.sumOrderCredits(any(), any())).thenReturn(BigDecimal.ZERO);
         when(ledger.sumArPaymentsBySalesOrderId(any(), any())).thenReturn(BigDecimal.ZERO);
         when(payments.sumForOrder(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-        PaymentRecordServiceImpl service = new PaymentRecordServiceImpl(ledger, payments, orders, customers, arAp, events);
+        PaymentRecordServiceImpl service = new PaymentRecordServiceImpl(ledger, payments, orders, customers, arAp, events, entityManager);
         ReflectionTestUtils.setField(service, "dataScopeResolver", resolver);
 
         SalesOrder owned = sourceOrder("SO-OWN", "F1", 56L);

@@ -1265,6 +1265,13 @@ async def _factory_analysis_turn(request: FactoryAnalysisRequest, http_request: 
                 subject_error = 'FA_FILTER_TEXT'
             elif items is None:
                 subject_error = 'FA_METRIC'
+            # Joint inspection metrics require a single product. A continuation
+            # may reuse the prior selection only if this turn still authorizes it.
+            previous = explicit_scope.get('analysis_subject')
+            if (not subject_error and subject is None and mode.get('subjectKind') == 'none'
+                    and explicit_scope.get('uploadedJoinSelection') and previous in current_subject_ids
+                    and items and all(item['familyId'] == 'production.inspection_fused' for item in items)):
+                subject = previous
             http_request.state.business_subject = subject
             http_request.state.business_filter = condition
             http_request.state.business_metrics = items

@@ -40,6 +40,23 @@ async def test_upload_workshop_daily(monkeypatch, question, value, expected):
     assert_complete(events, done)
     assert all(part in done["answer"] for part in expected), done["answer"]
     assert not narrative
+    if question == "按月分别计算日均产量":
+        assert not planner
+    else:
+        assert len(planner) == 1
+        assert question in planner[0] and "每个月各自按有记录的天数" in planner[0]
+        assert '"op":"==","value":"全部"' in planner[0]
+
+
+async def test_monthly_planner_timeout_does_not_publish_guessed_amounts(monkeypatch):
+    import pandas as pd
+    from smartbi.services.row_level_qa import _run_planner
+    llm = AsyncMock(side_effect=TimeoutError("planner timeout"))
+    frame = pd.DataFrame({"日期": ["2026-10-01", "2026-11-01"], "产量": [20, 60]})
+    result = await _run_planner("请按月列出每天的平均产量。", frame, list(frame), llm,
+                                None, None, None, daily_locale="zh-CN")
+    llm.assert_awaited_once()
+    assert result.kind == "uncomputed" and not result.answer and not result.charts
 
 
 @pytest.mark.parametrize("question, column, value, refusal", [

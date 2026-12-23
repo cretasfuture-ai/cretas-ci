@@ -135,6 +135,18 @@ def test_recall_first_chunk_keeps_announcement_exception(documents, title):
         doc["source"], doc.get("version"), doc.get("metadata"),
     )
     first = chunks[0].content
+    if title == "食品召回管理办法 - 三级召回制度":
+        import hashlib
+        from food_kb.services.knowledge_retriever import _public_regulation_predicate
+
+        params = []
+        _public_regulation_predicate(params)
+        pairs = set(zip(*params))
+        digest = hashlib.sha256(first.encode("utf-8")).hexdigest()
+        assert (42108, digest) in pairs
+        assert (42106, digest) not in pairs
+        assert (42108, hashlib.sha256((first + "字").encode("utf-8")).hexdigest()) not in pairs
+        assert (42109, hashlib.sha256(chunks[1].content.encode("utf-8")).hexdigest()) not in pairs
     assert "第122号" in first
     assert "向社会发布公告" in first
     assert "确认食品未销售至消费者且通过召回通知即可实施召回时，可免于发布社会公告。" in first

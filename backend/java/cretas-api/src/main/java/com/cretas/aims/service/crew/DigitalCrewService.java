@@ -1034,7 +1034,10 @@ public class DigitalCrewService {
 
     private User requireUser(Actor actor) {
         if (actor == null || !actor.factoryUser()) {
-            throw new BusinessException(403, "平台账号不能确认或交办工厂的事，请用本厂账号");
+            throw new BusinessException(403, prompt(
+                    "平台账号不能确认或交办工厂的事，请用本厂账号",
+                    "Platform accounts cannot confirm or delegate factory work. Use a factory account.",
+                    "Gli account della piattaforma non possono confermare o delegare attività della fabbrica. Usa un account della fabbrica."));
         }
         return users.findById(actor.id()).orElseThrow(() -> new BusinessException(401, prompt(
                 "无法识别当前操作人",

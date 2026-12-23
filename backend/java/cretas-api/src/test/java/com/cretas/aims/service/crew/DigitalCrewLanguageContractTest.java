@@ -215,6 +215,23 @@ class DigitalCrewLanguageContractTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "en-US,Platform accounts cannot confirm or delegate factory work. Use a factory account.",
+            "it-IT,Gli account della piattaforma non possono confermare o delegare attività della fabbrica. Usa un account della fabbrica.",
+            "zh-CN,平台账号不能确认或交办工厂的事，请用本厂账号"})
+    void platformActorRefusalUsesRequestLanguage(String locale, String message) {
+        try (var ignored = RequestLocaleContext.bind(locale)) {
+            assertThatThrownBy(() -> service.confirm("F1",
+                    new DigitalCrewService.Actor(AuthenticatedActorType.PLATFORM_ADMIN, 1L, "platform_admin"),
+                    null, null))
+                    .isInstanceOfSatisfying(BusinessException.class, e -> {
+                        assertThat(e.getCode()).isEqualTo(403);
+                        assertThat(e.getMessage()).isEqualTo(message);
+                    });
+        }
+    }
+
     @Test void delegatedNoticeDoesNotTranslateStoredPreviewOrChargeQuota() {
         prepareDelegation();
         when(items.saveAndFlush(any(DigitalCrewWorkItem.class))).thenAnswer(call -> call.getArgument(0));

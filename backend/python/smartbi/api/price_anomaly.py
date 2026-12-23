@@ -22,7 +22,8 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Body, HTTPException, Query, Request
 
-from smartbi_compat._rbac_strip import PURCHASE_PRICE_ROLES, strip_price_for_role
+from smartbi.services.insight_price_visibility import can_view_insight_prices_for_spec
+from smartbi_compat._rbac_strip import strip_price_for_role
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["PriceAnomaly"])
@@ -75,11 +76,9 @@ def _strip_extras(node: Any) -> None:
             _strip_extras(item)
 
 
-def _apply_rbac_strip(data: Any, role: Optional[str]) -> Any:
-    """Null absolute monetary fields for roles outside the purchase price defaults."""
-    if role and role in PURCHASE_PRICE_ROLES:
-        return data
-    if data is None:
+async def _apply_rbac_strip(data: Any, request: Request) -> Any:
+    """Only a confirmed factory purchase grant permits disclosing prices."""
+    if not data or await can_view_insight_prices_for_spec(request, "PURCHASE"):
         return data
     strip_price_for_role(data, None)
     _strip_extras(data)
@@ -140,7 +139,7 @@ async def detect(
         logger.exception("[price-anomaly] detect failed for %s", factory_id)
         return {"success": False, "message": f"detect failed: {e}"}
 
-    _apply_rbac_strip(data, _get_role(request))
+    await _apply_rbac_strip(data, request)
     return {"success": True, "data": data}
 
 
@@ -228,5 +227,5 @@ async def acks(
         logger.exception("[price-anomaly] acks list failed for %s", factory_id)
         return {"success": False, "message": f"query failed: {e}"}
 
-    _apply_rbac_strip(data, _get_role(request))
+    await _apply_rbac_strip(data, request)
     return {"success": True, "data": data}

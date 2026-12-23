@@ -1,5 +1,9 @@
 package com.cretas.aims.ai.tool.impl.report;
 
+import com.cretas.aims.security.PriceSensitive;
+import com.cretas.aims.security.PriceSensitiveContext;
+import com.cretas.aims.service.report.SalesAmountProjection;
+
 import com.cretas.aims.dto.finance.report.ShippedGrossProfitDTO;
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
 import com.cretas.aims.service.processsecret.ProcessSecretLlmCostScope;
@@ -124,7 +128,8 @@ public class ReportSalesMarginSummaryTool extends AbstractBusinessTool {
         if (start.isAfter(end)) {
             throw new IllegalArgumentException("开始日期不能晚于结束日期");
         }
-        boolean showAmounts = replyShowsAmounts(context, SkuGrossMarginTool.MARGIN_AMOUNT_KEYS);
+        boolean sales = replyShowsPriceSpec(context, PriceSensitive.SALES);
+        boolean showAmounts = sales && replyShowsAmounts(context, SkuGrossMarginTool.MARGIN_AMOUNT_KEYS);
         boolean showCoverage = replyShowsAmount(context, "costCoverage");
 
         data.put("period", Map.of("startDate", start.toString(), "endDate", end.toString()));
@@ -136,7 +141,8 @@ public class ReportSalesMarginSummaryTool extends AbstractBusinessTool {
         boolean priceView = replyShowsPriceSpec(context, SkuGrossMarginTool.MARGIN_RATE_SPEC);
         boolean marginHidden = !priceView || !replyShowsAmount(context, "marginRate");
         // 「销售额是多少」也走本工具 (#1853): 看不到毛利的角色, 销售额只要「revenue」本身看得见就照给, 毛利 / 成本 / 覆盖率一个字不写
-        boolean salesOnly = marginHidden && (channel == null || priceView) && replyShowsAmount(context, "revenue");
+        boolean salesOnly = marginHidden && (channel == null || priceView) && sales;
+        if (sales) PriceSensitiveContext.recordVisibleKeys(List.of("revenue"));
         if (marginHidden && !salesOnly) {
             data.put("marginHidden", true);
             return buildSimpleResult(heading + " 的" + SkuGrossMarginTool.MARGIN_RATE_HIDDEN_MESSAGE, data);
@@ -190,6 +196,13 @@ public class ReportSalesMarginSummaryTool extends AbstractBusinessTool {
             data.put("costStatus", ShippedGrossProfitDTO.COST_PENDING);
         }
         if (!showAmounts) {
+            if (sales) {
+                data.put("revenue", money(revenue));
+                heading += " 销售额 ¥" + money(revenue);
+            } else {
+                data.put(SalesAmountProjection.NOTICE, SalesAmountProjection.notice());
+                heading += " " + SalesAmountProjection.notice();
+            }
             return amountsHiddenResult(heading, summary, margin, showCoverage ? coverage : null, excludedProtected, rank, data);
         }
         data.put("revenue", money(revenue));

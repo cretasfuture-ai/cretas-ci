@@ -555,6 +555,17 @@ class ReviewedToolListShapeContractTest {
                 }
             }
         }
+        if (Set.of("finance_stats", "report_finance").contains(tool.getToolName()) && allowed.at("/data/data/totalRevenue").isNumber()) {
+            var source = (ObjectNode) allowed.at("/data/data");
+            var hidden = (ObjectNode) restricted.at("/data/data");
+            assertThat(source.path("totalRevenue").decimalValue()).isEqualByComparingTo(AMOUNT);
+            assertThat(hidden.path("totalRevenue").isNull()).isTrue();
+            source.putNull("totalRevenue");
+            String notice = com.cretas.aims.service.report.SalesAmountProjection.notice();
+            source.put("salesAmountNotice", notice);
+            var payload = (ObjectNode) allowed.at("/data");
+            payload.put("message", (payload.has("message") ? payload.get("message").asText() + "\n" : "") + notice);
+        }
         assertThat(restricted).as("expected restricted shape for %s", label).isEqualTo(allowed);
     }
 

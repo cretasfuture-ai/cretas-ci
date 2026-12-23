@@ -54,3 +54,47 @@ async def test_missing_metric_is_not_invented(monkeypatch):
     )
     assert_complete(events, done)
     assert "416.10" not in done["answer"] and not done["charts"]
+
+
+OCTOBER_ROWS = [
+    {"日期": "2026-10-03", "产品名称": "A", "单位": "公斤", "产量": 120},
+    {"日期": "2026-10-03", "产品名称": "B", "单位": "公斤", "产量": 80},
+    {"日期": "2026-10-04", "产品名称": "A", "单位": "公斤", "产量": 150},
+    {"日期": "2026-10-05", "产品名称": "A", "单位": "公斤", "产量": 50},
+]
+
+
+@pytest.mark.parametrize("question", [
+    "Quale giorno ha avuto il massimo della produzione a ottobre?",
+    "Quale giorno di ottobre ha avuto la produzione più alta?",
+    "In quale giorno di ottobre la produzione è stata più alta?",
+])
+async def test_italian_october_daily_max_sums_same_date_rows(monkeypatch, question):
+    events, done, freeform, planner = await post(
+        monkeypatch, question, OCTOBER_ROWS, locale="it-IT", plans=[MAX_PLAN],
+    )
+    assert_complete(events, done)
+    assert planner and not freeform
+    assert "200,00 kg" in done["answer"]
+    assert "2026-10-03" in done["answer"]
+
+
+async def test_italian_october_max_respects_month_boundaries_and_declared_unit(monkeypatch):
+    rows = [
+        {"Date": "2026-09-30", "Production (kg)": 999},
+        {"Date": "2026-10-01", "Production (kg)": 40},
+        {"Date": "2026-10-01", "Production (kg)": 70},
+        {"Date": "2026-10-31", "Production (kg)": 80},
+        {"Date": "2026-11-01", "Production (kg)": 999},
+    ]
+    question = "Quale giorno di ottobre ha avuto la produzione più alta?"
+    plan = daily_plan("Production (kg)", stats=("max",))
+    events, done, freeform, planner = await post(
+        monkeypatch, question, rows, locale="it-IT", plans=[plan],
+        field_overrides={"Date": ("Date", False, True, True)},
+    )
+    assert_complete(events, done)
+    assert planner and not freeform
+    assert "110,00 kg" in done["answer"]
+    assert "2026-10-01" in done["answer"]
+    assert "999,00" not in done["answer"]

@@ -490,6 +490,13 @@ def _compact_summary(summary: str) -> str:
     return "\n".join(lines)
 
 
+def _join_context_blocks(*blocks: str) -> str:
+    """Remove repeated blocks only. Identical values under different headings
+    can be independent facts, e.g. the same revenue in two months.
+    """
+    return "\n\n".join(dict.fromkeys(block.strip() for block in blocks if block and block.strip()))
+
+
 def build_tiered_prompt(
     *,
     tier: str,
@@ -510,15 +517,15 @@ def build_tiered_prompt(
     :func:`build_cacheable_system_prompt`.  This method returns only the
     DATA portion.
     """
-    data_block = (
-        f"{query_block}\n"
-        f"## 数据概览\n{_compact_summary(data_summary)}\n\n"
-        f"{financial_metrics}\n\n"
-        f"{production_metrics}\n\n"
-        f"{stat_digest}\n\n"
-        f"{f'## 已计算指标{chr(10)}{metrics_summary}' if metrics_summary else ''}\n"
-        f"{excel_context}\n"
-        f"{kb_context}"
+    data_block = _join_context_blocks(
+        query_block,
+        f"## 数据概览\n{_compact_summary(data_summary)}",
+        financial_metrics,
+        production_metrics,
+        stat_digest,
+        f"## 已计算指标\n{metrics_summary}" if metrics_summary else "",
+        excel_context,
+        kb_context,
     )
 
     return f"请分析以下数据并输出JSON：\n\n{data_block}"

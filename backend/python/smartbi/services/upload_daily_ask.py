@@ -649,6 +649,7 @@ _FILTER_VALUE = (
     r'(?:「[^」]+」|«[^»]+»|“[^”]+”|"[^"]+"|'
     r'[\w#.-]+?(?=的(?:日均|每日|每天|平均|记录|商品|产品)|[^\w#.-]|$))'
 )
+_RECORD_SUFFIX = r"(?:\s*的记录(?:算进去|计入)?|\s+records\b)"
 _PRODUCT_SCOPE = re.compile(
     rf"(?:(?:只|仅)(?:把|看|算|计入|限(?:于)?)?\s*|(?:taking|considering|using|counting|for)\s+only\s+|"
     rf"\bonly\s+(?:for\s+)?|\bsolo\s+(?:per\s+(?:il\s+)?)?|"
@@ -658,7 +659,7 @@ _PRODUCT_SCOPE = re.compile(
     rf"(?:(?P<field>{_FILTER_CODE}|{_FILTER_NAME})|(?:产品\s*|(?:product|prodotto)\s+))?"
     rf"\s*(?:=\s*|恰好是\s*|为\s*|是\s*|(?:exact|exactly|esatto)\s+)?"
     rf"(?P<value>{_FILTER_VALUE})"
-    rf"(?:\s*的记录(?:算进去|计入)?|\s*的(?:商品|产品)(?=[，,\s])|\s+records\b)?",
+    rf"(?:{_RECORD_SUFFIX}|\s*的(?:商品|产品)(?=[，,\s]))?",
     re.I,
 )
 _CODE_LITERAL = re.compile(r"#?(?=[A-Za-z0-9_.-]*\d)[A-Za-z0-9][A-Za-z0-9_.-]*")
@@ -856,12 +857,11 @@ def _remove_daily_scope(question, filters, frame, roles):
         f = validate_plan({"filters": filters}, frame)["filters"][0]
         matched = _apply_filter(frame, f, strict_values=True, role=role)
     start, end = matches[0].span()
-    # Reuse the existing scope boundary only when its entire literal is the
-    # verified dimension equality. Never derive a filter from this match.
-    scope = _PRODUCT_SCOPE.match(question, start)
-    if (scope and not scope["field"] and scope.end("value") == end
-            and scope["value"].startswith(col) and col not in product_cols):
-        end = scope.end()
+    # Only consume a record suffix immediately after a verified dimension value.
+    if col not in product_cols and end == matches[0].end("value"):
+        suffix = re.match(_RECORD_SUFFIX, question[end:], flags=re.I)
+        if suffix:
+            end += suffix.end()
     return f"{question[:start]} {question[end:]}", frame.loc[matched], [f"{col} = {value}"]
 
 

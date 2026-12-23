@@ -44,8 +44,8 @@ async def test_upload_workshop_daily(monkeypatch, question, value, expected):
         assert not planner
     else:
         assert len(planner) == 1
-        assert question in planner[0] and "每个月各自按有记录的天数" in planner[0]
-        assert '"op":"==","value":"全部"' in planner[0]
+        assert question in planner[0] and '"bucket":"month"' in planner[0]
+        assert '"stat":["mean"]' in planner[0] and '"op":"=="' in planner[0]
 
 
 async def test_monthly_planner_timeout_does_not_publish_guessed_amounts(monkeypatch):

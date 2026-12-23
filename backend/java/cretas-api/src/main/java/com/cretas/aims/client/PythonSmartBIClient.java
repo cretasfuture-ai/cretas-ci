@@ -81,6 +81,7 @@ public class PythonSmartBIClient {
 
     private final PythonSmartBIConfig config;
     private final OkHttpClient httpClient;
+    private final OkHttpClient factoryAnalysisClient;
     private final ObjectMapper objectMapper;
     private final PythonServiceCircuitBreaker circuitBreaker;
     private final String internalSecret;
@@ -187,6 +188,12 @@ public class PythonSmartBIClient {
                     return chain.proceed(builder.build());
                 })
                 .build();
+        // The foreground planner alone can take 18s before prior-period reads.
+        // Share transport/security and preserve the caller's overall call deadline.
+        int readMs = httpClient.readTimeoutMillis();
+        this.factoryAnalysisClient = readMs > 0 && readMs < 25_000
+                ? httpClient.newBuilder().readTimeout(25, TimeUnit.SECONDS).build()
+                : httpClient;
     }
 
     @PostConstruct
@@ -2776,7 +2783,7 @@ public class PythonSmartBIClient {
 
     private Map<String, Object> executeFactoryChartAnalysisWithPermit(
             Request request, PythonServiceCircuitBreaker.CallPermit permit) throws IOException {
-        try (Response response = httpClient.newCall(request).execute()) {
+        try (Response response = factoryAnalysisClient.newCall(request).execute()) {
             AiLevelRequest.publishResponseTicket(response.header("X-AI-Turn-Id"));
             int status = response.code();
             if (Set.of(403, 409, 410, 422).contains(status)) {

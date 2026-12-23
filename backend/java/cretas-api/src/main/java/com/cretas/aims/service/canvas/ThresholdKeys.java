@@ -94,6 +94,8 @@ public final class ThresholdKeys {
     public static final String PROCUREMENT_PERMISSION_PURCHASE_PRICE_VIEW = "procurement.permission.purchase_price_view";
     /** 信用特批 (超信用额度被拦截时放行) 的岗位 → 默认只有厂长 (空) */
     public static final String CREDIT_PERMISSION_OVERRIDE = "credit.permission.override";
+    /** 新建排班日历班次模板的专用岗位名单。默认 hr_admin,production_manager。 */
+    public static final String HR_PERMISSION_SHIFT_TEMPLATE_WRITE = "production.permission.shift_template_write";
     /**
      * 解除已有消耗原料批次的来源个体挂载 (#1968 M-2) 的岗位 → 默认 warehouse_manager, 厂长恒有。
      * 权限码 PermissionService.SOURCE_INDIVIDUAL_UNLINK_CONSUMED_PERMISSION。
@@ -480,6 +482,7 @@ public final class ThresholdKeys {
             PROCUREMENT_PERMISSION_PRICE_VIEW,
             PROCUREMENT_PERMISSION_PURCHASE_PRICE_VIEW,
             CREDIT_PERMISSION_OVERRIDE,
+            HR_PERMISSION_SHIFT_TEMPLATE_WRITE,
             SALES_ORDER_CANCEL_AFTER_APPROVAL,
             SALES_PERMISSION_AMOUNT_VIEW,
             SALES_PERMISSION_CANCEL_APPROVED_ORDER,
@@ -501,6 +504,7 @@ public final class ThresholdKeys {
             PROCUREMENT_PERMISSION_PRICE_VIEW,
             PROCUREMENT_PERMISSION_PURCHASE_PRICE_VIEW,
             CREDIT_PERMISSION_OVERRIDE,
+            HR_PERMISSION_SHIFT_TEMPLATE_WRITE,
             SALES_PERMISSION_AMOUNT_VIEW,
             SALES_PERMISSION_CANCEL_APPROVED_ORDER,
             INVENTORY_PERMISSION_SOURCE_INDIVIDUAL_UNLINK_CONSUMED,

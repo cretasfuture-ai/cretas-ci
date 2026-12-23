@@ -1,7 +1,7 @@
 {
   "validation.initialPassword.label": "Initial password",
   "validation.initialPassword.required": "Set an initial password",
-  "validation.initialPassword.shared": "Set a different initial password",
+  "validation.initialPassword.advice": "Consider changing your initial password after sign-in.",
   "validation.initialPassword.outerWhitespace": "The password cannot start or end with whitespace",
   "validation.login.account": "Enter your phone number or username",
   "validation.login.password": "Enter your password",

@@ -233,6 +233,114 @@ class ReportCostQueryToolContractTest {
         assertEquals(1, data.get("costIncompleteBatchCount").asInt());
         assertEquals(2, data.get("batchCount").asInt());
         assertTrue(r.get("data").get("message").asText().contains("成本未算全"));
+        String message = r.get("data").get("message").asText();
+        assertFalse(message.contains("缺单价") || message.contains("材料成本缺失") || message.contains("人工成本缺失"), message);
+    }
+
+    @Test
+    void bothComponentsMissingCountOnceAndRespectPriceVisibility() throws Exception {
+        ProductionBatch missing = batch("酱鸭", "100", "50", "0", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false);
+        missing.setMaterialCost(null);
+        missing.setLaborCost(null);
+        thisMonth.add(missing);
+        JsonNode reply = run("{}").get("data");
+        assertEquals(1, reply.get("data").get("costIncompleteBatchCount").asInt());
+        String message = reply.get("message").asText();
+        assertTrue(message.contains("直接材料成本缺失 1 批") && message.contains("人工成本缺失 1 批"), message);
+        assertFalse(reply.get("data").has("totals"));
+        when(priceView.showsKey(any(), any())).thenReturn(false);
+        String hidden = run("{}").toString();
+        assertTrue(hidden.contains("按当前账号权限不显示"), hidden);
+        assertFalse(hidden.contains("材料成本缺失") || hidden.contains("人工成本缺失"), hidden);
+    }
+
+    @Test
+    void missingMaterialDoesNotProduceZeroAmountsOrShares() throws Exception {
+        ProductionBatch missing = batch("酱鸭", "0", "100", "0", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false);
+        missing.setMaterialCost(null);
+        thisMonth.add(missing);
+        JsonNode reply = run("{}").get("data");
+        String message = reply.get("message").asText();
+        assertTrue(message.contains("直接材料成本缺失 1 批"), message);
+        assertFalse(message.contains("人工成本缺失") || message.contains("缺单价"), message);
+        JsonNode data = reply.get("data");
+        assertEquals(1, data.get("costIncompleteBatchCount").asInt());
+        assertTrue(reply.get("message").asText().contains("没有成本齐全的批次"));
+        for (String field : List.of("totals", "composition", "charts", "comparison")) {
+            assertFalse(data.has(field), field);
+        }
+    }
+
+    @Test
+    void recordedZeroMaterialRemainsValidAndMissingMaterialCannotDiluteShares() throws Exception {
+        thisMonth.add(batch("酱鸭", "0", "100", "0", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false));
+        thisMonth.add(batch("卤牛肉", "100", "0", "0", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false));
+        ProductionBatch missing = batch("酱鸭", "0", "100", "0", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false);
+        missing.setMaterialCost(null);
+        thisMonth.add(missing);
+        lastPeriod.add(missing);
+        JsonNode data = run("{}").get("data").get("data");
+        assertEquals(200, data.get("totals").get("totalCost").asInt());
+        assertEquals(50, data.get("composition").get(0).get("sharePct").asInt());
+        assertEquals(1, data.get("previousCostIncompleteBatchCount").asInt());
+        assertEquals(0, data.get("previousCostedBatchCount").asInt());
+    }
+
+    @Test
+    void missingLaborDoesNotProduceZeroAmountsOrShares() throws Exception {
+        ProductionBatch missing = batch("酱鸭", "100", "50", "0", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false);
+        missing.setLaborCost(null);
+        thisMonth.add(missing);
+        JsonNode reply = run("{}").get("data");
+        String message = reply.get("message").asText();
+        assertTrue(message.contains("人工成本缺失 1 批"), message);
+        assertFalse(message.contains("材料成本缺失") || message.contains("缺单价"), message);
+        JsonNode data = reply.get("data");
+        assertEquals(1, data.get("costIncompleteBatchCount").asInt());
+        assertTrue(reply.get("message").asText().contains("没有成本齐全的批次"));
+        for (String field : List.of("totals", "composition", "charts", "comparison", "products")) {
+            assertFalse(data.has(field), field);
+        }
+    }
+
+    @Test
+    void missingLaborIsExcludedFromBothPeriodsAndProductTotals() throws Exception {
+        thisMonth.add(batch("酱鸭", "100", "50", "0", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false));
+        ProductionBatch missing = batch("卤牛肉", "100", "50", "0", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false);
+        missing.setLaborCost(null);
+        thisMonth.add(missing);
+        lastPeriod.add(missing);
+        JsonNode data = run("{}").get("data").get("data");
+        assertEquals(1, data.get("costIncompleteBatchCount").asInt());
+        assertEquals(150, data.get("totals").get("totalCost").asInt());
+        assertEquals(50, data.get("totals").get("laborCost").asInt());
+        assertEquals(33.3, data.get("composition").get(1).get("sharePct").asDouble(), 0.001);
+        assertEquals(1, data.get("products").size());
+        assertEquals(1, data.get("previousCostIncompleteBatchCount").asInt());
+        assertEquals(0, data.get("previousCostedBatchCount").asInt());
+    }
+
+    @Test
+    void reconciledProcessSheetZeroLaborIsCountedInBothPeriods() throws Exception {
+        ProductionBatch allocated = batch("酱鸭", "100", "0", "5", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false);
+        allocated.setLaborCost(null);
+        allocated.setOtherCost(null);
+        thisMonth.add(allocated);
+        lastPeriod.add(allocated);
+        JsonNode data = run("{}").get("data").get("data");
+        assertEquals(105, data.get("totals").get("totalCost").asInt());
+        assertEquals(0, data.get("totals").get("laborCost").asInt(-1));
+        assertEquals(1, data.get("previousCostedBatchCount").asInt());
+        assertEquals(10.5, data.get("products").get(0).get("unitCosts").get(0).get("unitCost").asDouble(), 0.0001);
+    }
+
+    @Test
+    void recordedZeroLaborRemainsValid() throws Exception {
+        thisMonth.add(batch("酱鸭", "100", "0", "0", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false));
+        JsonNode data = run("{}").get("data").get("data");
+        assertEquals(100, data.get("totals").get("totalCost").asInt());
+        assertEquals(0.0, data.get("totals").get("laborCost").asDouble(Double.NaN));
+        assertEquals(0.0, data.get("composition").get(1).get("sharePct").asDouble(Double.NaN));
     }
 
     @Test

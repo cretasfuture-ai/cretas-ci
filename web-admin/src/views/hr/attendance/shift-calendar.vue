@@ -6,6 +6,7 @@ import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Refresh, Calendar } from '@element-plus/icons-vue';
+import ShiftTemplateCreator from './ShiftTemplateCreator.vue';
 import {
   listShifts,
   listAssignments,
@@ -73,6 +74,7 @@ const bulkSubmitting = ref(false);
 
 // 选中员工 (el-table multi-select for bulk apply)
 const selectedRows = ref<EmployeeRow[]>([]);
+
 
 // ===================== Computed =====================
 
@@ -410,6 +412,7 @@ function onSelectionChange(rows: EmployeeRow[]) {
           >
             批量分配 ({{ selectedRows.length }})
           </el-button>
+          <ShiftTemplateCreator :factory-id="factoryId" @created="loadShifts" />
           <el-button :icon="Refresh" @click="loadAssignments">刷新</el-button>
         </div>
       </div>

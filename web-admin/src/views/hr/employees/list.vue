@@ -286,7 +286,7 @@ const isViewMode = computed(() => dialogMode.value === 'view');
 function handleAdd() {
   dialogMode.value = 'add';
   passwordError.value = '';
-  Object.assign(formData, defaultForm);
+  Object.assign(formData, defaultForm, { password: '123456' });
   initialUsername.value = '';
   departmentChanged.value = false; managerChanged.value = false;
   void loadManagers();
@@ -397,8 +397,6 @@ async function handleSubmit() {
     const password = formData.password.trim();
     if (!password) {
       passwordError.value = i18n.global.t('validation.initialPassword.required');
-    } else if (password === '123456') {
-      passwordError.value = i18n.global.t('validation.initialPassword.shared');
     } else if (password !== formData.password) {
       passwordError.value = i18n.global.t('validation.initialPassword.outerWhitespace');
     }
@@ -591,6 +589,7 @@ function getRoleText(role: string) {
             autocomplete="new-password"
             :maxlength="128"
           />
+          <small v-if="formData.password === '123456'">{{ i18n.global.t('validation.initialPassword.advice') }}</small>
         </el-form-item>
         <el-form-item label="手机号" prop="phone">
           <el-input v-model="formData.phone" placeholder="请输入手机号" />

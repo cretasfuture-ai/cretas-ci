@@ -18,7 +18,8 @@ vi.mock('@/api/request', () => ({
   del: vi.fn(),
 }));
 
-it('requires an initial password before submitting the employee add dialog', async () => {
+it.each(['123456', 'Example!Pass9'])('allows an initial password of %s', async (password) => {
+  vi.clearAllMocks();
   const wrapper = mount(EmployeeList, {
     global: {
       plugins: [ElementPlus],
@@ -47,12 +48,14 @@ it('requires an initial password before submitting the employee add dialog', asy
     role.vm.$emit('update:modelValue', 'operator');
     await flushPromises();
 
+    const input = wrapper.get('input[type="password"]');
+    expect((input.element as HTMLInputElement).value).toBe('123456');
+    await input.setValue('');
     await button('确定').trigger('click');
     await flushPromises();
     expect(post).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(wrapper.text()).toContain(i18n.global.t('validation.initialPassword.required')));
 
-    const password = 'Example!Pass9';
     await wrapper.get('input[type="password"]').setValue(` ${password}`);
     await button('确定').trigger('click');
     await flushPromises();

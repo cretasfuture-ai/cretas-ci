@@ -117,7 +117,7 @@
         "usernameRequired": "Inserire il nome utente",
         "usernameMinLength": "Il nome utente deve avere almeno 3 caratteri",
         "passwordRequired": "Imposta una password iniziale",
-        "passwordShared": "Imposta una password iniziale diversa",
+        "passwordAdvice": "Puoi cambiare la password iniziale dopo l’accesso.",
         "passwordOuterWhitespace": "La password non può iniziare o finire con spazi",
         "nameRequired": "Inserire nome e cognome",
         "phoneRequired": "Inserire il numero di cellulare",

@@ -1,0 +1,23 @@
+{
+  "hr.shiftTemplate.createButton": "New shift template",
+  "hr.shiftTemplate.dialogTitle": "New shift template",
+  "hr.shiftTemplate.codeLabel": "Shift code",
+  "hr.shiftTemplate.codePlaceholder": "For example: DAY",
+  "hr.shiftTemplate.nameLabel": "Shift name",
+  "hr.shiftTemplate.namePlaceholder": "For example: Day shift",
+  "hr.shiftTemplate.startLabel": "Start time",
+  "hr.shiftTemplate.endLabel": "End time",
+  "hr.shiftTemplate.timePlaceholder": "Select time (HH:mm)",
+  "hr.shiftTemplate.codeRequired": "Enter a shift code",
+  "hr.shiftTemplate.nameRequired": "Enter a shift name",
+  "hr.shiftTemplate.startRequired": "Select a start time",
+  "hr.shiftTemplate.endRequired": "Select an end time",
+  "hr.shiftTemplate.timeFormat": "Time must use HH:mm format",
+  "hr.shiftTemplate.timeMustDiffer": "Start and end times must be different",
+  "hr.shiftTemplate.permissionDenied": "You cannot create shift templates. Contact an administrator.",
+  "hr.shiftTemplate.created": "Shift template created",
+  "hr.shiftTemplate.refreshFailed": "Saved. Reload the page to refresh the list.",
+  "hr.shiftTemplate.createFailed": "Could not create the shift template. Refresh and try again.",
+  "hr.shiftTemplate.cancel": "Cancel",
+  "hr.shiftTemplate.save": "Save"
+}

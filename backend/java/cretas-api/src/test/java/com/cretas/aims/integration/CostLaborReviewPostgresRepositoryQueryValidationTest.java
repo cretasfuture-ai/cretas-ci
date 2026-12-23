@@ -779,9 +779,13 @@ class CostLaborReviewPostgresRepositoryQueryValidationTest {
             snapshots.saveAndFlush(older);
             snapshots.saveAndFlush(newer);
             assertThat(snapshots.findByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
-                    FACTORY, "blacklake", "project_cost_process"))
-                    .extracting(com.cretas.aims.entity.integration.ExternalSourceSnapshot::getPayload)
-                    .containsExactly(newer.getPayload(), older.getPayload());
+                    FACTORY, "blacklake", "project_cost_process", org.springframework.data.domain.PageRequest.of(0, 1)).getContent())
+                    .singleElement().extracting(com.cretas.aims.entity.integration.ExternalSourceSnapshot::getPayload)
+                    .isEqualTo(newer.getPayload());
+            assertThat(snapshots.findByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
+                    FACTORY, "blacklake", "project_cost_process", org.springframework.data.domain.PageRequest.of(1, 1)).getContent())
+                    .singleElement().extracting(com.cretas.aims.entity.integration.ExternalSourceSnapshot::getPayload)
+                    .isEqualTo(older.getPayload());
         });
     }
 

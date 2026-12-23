@@ -9,6 +9,7 @@ import com.cretas.aims.repository.integration.ExternalSourceSnapshotRepository;
 import com.cretas.aims.service.integration.ExternalIntegrationService;
 import com.cretas.aims.service.integration.ExternalSystem;
 import com.cretas.aims.service.processsecret.ProcessSecretAccessService;
+import org.springframework.data.domain.PageImpl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -48,7 +49,7 @@ class CostLaborReviewBlacklakeContractTest {
     private void snapshot(String factory) {
         when(integrations.hasActiveIntegration("F", ExternalSystem.BLACKLAKE)).thenReturn(true);
         when(snapshots.findByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
-                "F", "blacklake", "project_cost_process")).thenReturn(List.of(ExternalSourceSnapshot.builder()
+                eq("F"), eq("blacklake"), eq("project_cost_process"), any())).thenReturn(new PageImpl<>(List.of(ExternalSourceSnapshot.builder()
                 .factoryId(factory).system("blacklake").dataset("project_cost_process").rowCount(6).payload("""
                 [{"detailId":"1","costDate":"2026-12-01","workOrderCode":"WO","processName":"Pack","laborAmount":"12.45","durationSeconds":60},
                  {"detailId":"3","costDate":"2026-12-01","workOrderCode":"D","processName":"Pack","laborAmount":"9","durationSeconds":60},
@@ -57,6 +58,11 @@ class CostLaborReviewBlacklakeContractTest {
                  {"detailId":"6","costDate":"2026-12-01","workOrderCode":"R","processName":"Pack","laborAmount":"3.335","durationSeconds":null},
                  {"detailId":"2","costDate":"2026-12-02","workOrderCode":"OTHER","processName":"Pack","laborAmount":99,"durationSeconds":60}]
                 """).build()));
+    }
+
+    private ExternalSourceSnapshot snapshotPayload(String payload) {
+        return ExternalSourceSnapshot.builder().factoryId("F").system("blacklake")
+                .dataset("project_cost_process").rowCount(1).payload(payload).build();
     }
 
     @Test void matchesOnlyExactTripleAndTotalsComparableRows() {
@@ -136,7 +142,7 @@ class CostLaborReviewBlacklakeContractTest {
         source(report(1, "WO", "Pack"));
         when(integrations.hasActiveIntegration("F", ExternalSystem.BLACKLAKE)).thenReturn(true);
         when(snapshots.findByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
-                "F", "blacklake", "project_cost_process")).thenReturn(List.of(
+                eq("F"), eq("blacklake"), eq("project_cost_process"), any())).thenReturn(new PageImpl<>(List.of(
                 ExternalSourceSnapshot.builder().factoryId("F").system("blacklake").dataset("project_cost_process")
                         .rowCount(1).payload("""
                                 [{"costDate":"2026-12-01","workOrderCode":"OTHER","processName":"Pack","laborAmount":"9"}]
@@ -150,6 +156,63 @@ class CostLaborReviewBlacklakeContractTest {
 
         assertThat(result.rows().getFirst().externalStatus().name()).isEqualTo("LINKED");
         assertThat(result.rows().getFirst().externalAmount()).isEqualByComparingTo("12.45");
+    }
+
+    @Test void newestWorkOrderSnapshotRemovesProcessesDeletedFromThatSnapshot() {
+        source(report(1, "WO", "Pack"), report(2, "WO", "Cut"));
+        when(integrations.hasActiveIntegration("F", ExternalSystem.BLACKLAKE)).thenReturn(true);
+        when(snapshots.findByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
+                eq("F"), eq("blacklake"), eq("project_cost_process"), any())).thenReturn(new PageImpl<>(List.of(
+                snapshotPayload("""
+                        [{"costDate":"2026-12-01","workOrderCode":"WO","processName":"Pack","laborAmount":"12.45"}]
+                        """),
+                snapshotPayload("""
+                        [{"costDate":"2026-12-01","workOrderCode":"WO","processName":"Pack","laborAmount":"9"},
+                         {"costDate":"2026-12-01","workOrderCode":"WO","processName":"Cut","laborAmount":"4"}]
+                        """))));
+
+        var result = service.review("F", filter, false);
+
+        assertThat(result.rows().get(0).externalAmount()).isEqualByComparingTo("12.45");
+        assertThat(result.rows().get(0).externalStatus().name()).isEqualTo("LINKED");
+        assertThat(result.rows().get(1).externalStatus().name()).isEqualTo("UNLINKABLE");
+        assertThat(result.rows().get(1).externalAmount()).isNull();
+    }
+
+    @Test void newestSameDayCorrectionWinsOverOlderWorkOrderSnapshot() {
+        source(report(1, "WO", "Pack"));
+        when(integrations.hasActiveIntegration("F", ExternalSystem.BLACKLAKE)).thenReturn(true);
+        when(snapshots.findByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
+                eq("F"), eq("blacklake"), eq("project_cost_process"), any())).thenReturn(new PageImpl<>(List.of(
+                snapshotPayload("""
+                        [{"costDate":"2026-12-01","workOrderCode":"WO","processName":"Pack","laborAmount":"12.45"}]
+                        """),
+                snapshotPayload("""
+                        [{"costDate":"2026-12-01","workOrderCode":"WO","processName":"Pack","laborAmount":"9"}]
+                        """))));
+
+        var result = service.review("F", filter, false);
+
+        assertThat(result.rows().getFirst().externalAmount()).isEqualByComparingTo("12.45");
+    }
+
+    @Test void duplicateCurrentWorkOrderDetailDoesNotFallBackToOlderUniqueAmount() {
+        source(report(1, "WO", "Pack"));
+        when(integrations.hasActiveIntegration("F", ExternalSystem.BLACKLAKE)).thenReturn(true);
+        when(snapshots.findByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
+                eq("F"), eq("blacklake"), eq("project_cost_process"), any())).thenReturn(new PageImpl<>(List.of(
+                snapshotPayload("""
+                        [{"costDate":"2026-12-01","workOrderCode":"WO","processName":"Pack","laborAmount":"9"},
+                         {"costDate":"2026-12-01","workOrderCode":"WO","processName":"Pack","laborAmount":"7"}]
+                        """),
+                snapshotPayload("""
+                        [{"costDate":"2026-12-01","workOrderCode":"WO","processName":"Pack","laborAmount":"4"}]
+                        """))));
+
+        var result = service.review("F", filter, false);
+
+        assertThat(result.rows().getFirst().externalStatus().name()).isEqualTo("UNLINKABLE");
+        assertThat(result.rows().getFirst().externalAmount()).isNull();
     }
 
     @Test void noCrossFactoryOrUnauthorizedReadAndNoDuplicateAllocation() {

@@ -46,6 +46,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -53,6 +54,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CostLaborReviewService {
     private static final int MAX_REPORTS = 10_000;
+    private static final int SNAPSHOT_PAGE_SIZE = 32;
 
     private static final BigDecimal MINUTES_PER_HOUR = BigDecimal.valueOf(60);
     // PieceRateRule has no configurable unit. Its persisted rates are documented as CNY per 件.
@@ -121,45 +123,55 @@ public class CostLaborReviewService {
         var system = ExternalSystem.BLACKLAKE;
         if (source.isEmpty() || !integrations.hasActiveIntegration(factoryId, system)) return Optional.empty();
         String dataset = ExternalDataset.PROJECT_COST_PROCESS.code();
+        Set<String> targetOrders = source.stream().map(LaborKey::from).map(LaborKey::order)
+                .filter(order -> !order.isEmpty()).collect(Collectors.toSet());
         Map<LaborKey, BigDecimal> amounts = new HashMap<>();
         var ambiguous = new HashSet<LaborKey>();
-        var snapshotRows = snapshots.findByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
-                factoryId, system.code(), dataset).stream()
-                .filter(s -> factoryId.equals(s.getFactoryId()) && system.code().equals(s.getSystem())
-                        && dataset.equals(s.getDataset()))
-                .toList();
-        if (snapshotRows.isEmpty()) return Optional.empty();
-        boolean hasDetails = false;
-        for (var snapshot : snapshotRows) {
-            List<Map<String, String>> details;
-            try {
-                details = LABOR_ROWS.readValue(snapshot.getPayload());
-            } catch (JsonProcessingException e) {
-                throw new IllegalStateException("Invalid Blacklake process cost snapshot", e);
-            }
-            if (!details.isEmpty()) hasDetails = true;
-            Map<LaborKey, BigDecimal> current = new HashMap<>();
-            var currentAmbiguous = new HashSet<LaborKey>();
-            for (var detail : details) {
-                String order = clean(detail.get("workOrderCode"));
-                String process = clean(detail.get("processName"));
-                if (order.isEmpty() || process.isEmpty() || detail.get("costDate") == null) continue;
-                var key = new LaborKey(order, process, LocalDate.parse(detail.get("costDate")));
-                String value = detail.get("laborAmount");
-                if (currentAmbiguous.contains(key)) continue;
-                if (value == null || current.containsKey(key)) {
-                    current.remove(key);
-                    currentAmbiguous.add(key);
-                } else {
-                    current.put(key, new BigDecimal(value));
+        var resolvedOrders = new HashSet<String>();
+        for (int page = 0; resolvedOrders.size() < targetOrders.size(); page++) {
+            var snapshotPage = snapshots.findByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
+                    factoryId, system.code(), dataset, PageRequest.of(page, SNAPSHOT_PAGE_SIZE));
+            if (snapshotPage.isEmpty()) break;
+            for (var snapshot : snapshotPage.getContent()) {
+                if (!factoryId.equals(snapshot.getFactoryId()) || !system.code().equals(snapshot.getSystem())
+                        || !dataset.equals(snapshot.getDataset())) continue;
+                List<Map<String, String>> details;
+                try {
+                    details = LABOR_ROWS.readValue(snapshot.getPayload());
+                } catch (JsonProcessingException e) {
+                    throw new IllegalStateException("Invalid Blacklake process cost snapshot", e);
+                }
+                Map<String, Map<LaborKey, BigDecimal>> current = new HashMap<>();
+                Map<String, Set<LaborKey>> currentAmbiguous = new HashMap<>();
+                Set<String> presentOrders = new HashSet<>();
+                for (var detail : details) {
+                    String order = clean(detail.get("workOrderCode"));
+                    if (!targetOrders.contains(order) || resolvedOrders.contains(order)) continue;
+                    presentOrders.add(order);
+                    String process = clean(detail.get("processName"));
+                    if (process.isEmpty() || detail.get("costDate") == null) continue;
+                    var key = new LaborKey(order, process, LocalDate.parse(detail.get("costDate")));
+                    String value = detail.get("laborAmount");
+                    var orderRows = current.computeIfAbsent(order, ignored -> new HashMap<>());
+                    var orderAmbiguous = currentAmbiguous.computeIfAbsent(order, ignored -> new HashSet<>());
+                    if (orderAmbiguous.contains(key)) continue;
+                    if (value == null || orderRows.containsKey(key)) {
+                        orderRows.remove(key);
+                        orderAmbiguous.add(key);
+                    } else {
+                        orderRows.put(key, new BigDecimal(value));
+                    }
+                }
+                for (String order : presentOrders) {
+                    resolvedOrders.add(order);
+                    currentAmbiguous.getOrDefault(order, Set.of()).forEach(ambiguous::add);
+                    current.getOrDefault(order, Map.of()).forEach((key, value) -> {
+                        if (!ambiguous.contains(key)) amounts.put(key, value);
+                    });
                 }
             }
-            currentAmbiguous.stream().filter(key -> !amounts.containsKey(key)).forEach(ambiguous::add);
-            current.forEach((key, value) -> {
-                if (!amounts.containsKey(key) && !ambiguous.contains(key)) amounts.put(key, value);
-            });
+            if (!snapshotPage.hasNext()) break;
         }
-        if (!hasDetails) return Optional.empty();
 
         // A narrower filter must never turn a shared cost into a unique allocation.
         amounts.keySet().removeAll(ambiguous);

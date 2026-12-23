@@ -228,6 +228,25 @@ async def test_day_window_quantities_match_across_price_tiers(sales_lines, monke
     assert series_of(chart) == (['2026-11'], {'卤鸡爪': [6], '酱牛肉': [6]})
 
 
+def _chart_business_payload(charts, facts):
+    # UUIDs and expiration microseconds are not sales quantities.
+    clean = []
+    for chart in charts:
+        chart = dict(chart)
+        if isinstance(chart.get('detailContext'), dict):
+            chart['detailContext'] = {k: v for k, v in chart['detailContext'].items()
+                                      if k not in ('id', 'expiresAt')}
+        clean.append(chart)
+    return json.dumps([clean, facts], ensure_ascii=False)
+
+
+def test_detail_expiration_is_not_a_quantity_but_sales_values_still_count():
+    chart = {'detailContext': {'expiresAt': '2026-12-21T21:12:01.710041+00:00', 'id': 'abc100'}}
+    assert '100' not in _chart_business_payload([chart], [])
+    assert '100' in _chart_business_payload([{**chart, 'series': [100]}], [])
+    assert '100' in _chart_business_payload([chart], [100])
+
+
 @pytest.mark.parametrize('role', ['factory_super_admin', 'viewer'])
 async def test_day_window_with_only_unreconciled_orders_shows_no_whole_month_quantity(sales_lines, monkeypatch, role):
     sales_lines['rows']['F006'] = [WINDOW_LINES[0], WINDOW_LINES[3]]
@@ -235,7 +254,7 @@ async def test_day_window_with_only_unreconciled_orders_shows_no_whole_month_qua
     result = await ask('上周各产品的销售量变化', role=role)
     assert (result['period']['startDate'], result['period']['endDate']) == ('2026-11-16', '2026-11-22')
     # The subject catalogue may still list the product; no chart or fact may carry its month total.
-    shown = json.dumps([result['recommendations'], result['facts']], ensure_ascii=False)
+    shown = _chart_business_payload(result['recommendations'], result['facts'])
     assert '酱牛肉' not in shown and '100' not in shown
     assert [series_of(chart) for chart in result['recommendations']] == [(['2026-11'], {'卤鸡爪': [6]})]
 

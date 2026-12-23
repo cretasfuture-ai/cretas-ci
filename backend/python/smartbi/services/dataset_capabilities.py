@@ -96,7 +96,7 @@ _CAPABILITY_KEYWORDS: dict[str, list[str]] = {
         'lirun', 'maoli', 'chengben',
     ],
     'has_inventory': [
-        '库存', '进货', '采购',
+        '库存', '进货', '采购', '入库量', '出库量',
         # English / pinyin
         'inventory', 'stock', 'purchase', 'kucun', 'caigou',
     ],

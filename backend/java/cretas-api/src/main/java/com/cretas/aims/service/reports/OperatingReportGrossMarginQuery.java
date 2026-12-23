@@ -67,9 +67,7 @@ public class OperatingReportGrossMarginQuery {
     // Collapse multiple pending shipments per item before joining, so revenue is counted once.
     private static final String PENDING_JOIN = """
              LEFT JOIN (
-                 SELECT item_id, COUNT(*) AS pending_count
-                 FROM unnest(ARRAY[ :pendingOrderItems ]::bigint[]) AS lines(item_id)
-                 GROUP BY item_id
+                 SELECT * FROM (VALUES :pendingOrderItems) AS lines(item_id, pending_count)
              ) pending ON pending.item_id = soi.id
             """;
     public static final String SQL = SQL_TEMPLATE.formatted("", "?", "?", "?", "", "0", "");
@@ -85,7 +83,7 @@ public class OperatingReportGrossMarginQuery {
         this.pendingProductionCost = pendingProductionCost;
     }
     public Map<String,Object> fetch(String factoryId,LocalDate start,LocalDate end){
-        List<Long> pendingOrderItems = pendingOrderItems(factoryId, start, end);
+        List<Object[]> pendingOrderItems = pendingOrderItems(factoryId, start, end);
         List<Map<String,Object>> rows = pendingOrderItems.isEmpty()
                 ? jdbc.queryForList(SQL, factoryId, Date.valueOf(start), Date.valueOf(end))
                 : new NamedParameterJdbcTemplate(jdbc).queryForList(scopedSql(true, ""),
@@ -104,7 +102,7 @@ public class OperatingReportGrossMarginQuery {
 
     /** Aggregate only the order lines captured for an enabled, explicit sales channel. */
     public Map<String, Object> fetchForChannel(String factoryId, LocalDate start, LocalDate end, String channel) {
-        List<Long> pendingOrderItems = pendingOrderItems(factoryId, start, end);
+        List<Object[]> pendingOrderItems = pendingOrderItems(factoryId, start, end);
         var parameters = new MapSqlParameterSource()
                 .addValue("factoryId", factoryId)
                 .addValue("startDate", start)
@@ -117,10 +115,16 @@ public class OperatingReportGrossMarginQuery {
         return payload(new NamedParameterJdbcTemplate(jdbc).queryForList(sql, parameters), false);
     }
 
-    private List<Long> pendingOrderItems(String factoryId, LocalDate start, LocalDate end) {
-        return pendingProductionCost.findPendingShipmentLinesByOrderDate(factoryId, start, end)
-                .stream().map(PendingProductionCost.PendingShipmentLine::salesOrderItemId)
-                .filter(Objects::nonNull).toList();
+    private List<Object[]> pendingOrderItems(String factoryId, LocalDate start, LocalDate end) {
+        Map<Long, Integer> counts = new LinkedHashMap<>();
+        Set<Long> counted = new HashSet<>();
+        for (var line : pendingProductionCost.findPendingShipmentLinesByOrderDate(factoryId, start, end)) {
+            // All candidates share order, channel and SKU. Zero still masks a stale price.
+            for (Long id : line.affectedItemIds()) {
+                counts.merge(id, counted.add(line.shipmentLineId()) ? 1 : 0, Integer::sum);
+            }
+        }
+        return counts.entrySet().stream().map(e -> new Object[]{e.getKey(), e.getValue()}).toList();
     }
 
     public static int pendingCount(Map<String, Object> row) {

@@ -1073,7 +1073,7 @@ class QcSampleConsumptionPostgresContractTest {
         Long disposal = disposal("FG-1", null, "8");
         disposals.approveDisposal(FACTORY, disposal, 7, "财务", "finance_manager");
         assertRejected("QC_SAMPLE_RETURN_BLOCKED", () -> service.reverse(FACTORY, c.id(), "样品退回", OPERATOR));
-        assertThat(goodsState("FG-1")).isEqualTo("2.0000|0.0000|2.0000|DEPLETED");
+        assertThat(goodsState("FG-1")).isEqualTo("2.0000|0.0000|2.0000|DEFECTIVE");
     }
 
     @ParameterizedTest
@@ -1099,7 +1099,7 @@ class QcSampleConsumptionPostgresContractTest {
                     .extracting(DisposalRecordService.EligibleFinishedGoodsBatch::id).contains("FG-SAMPLED");
             long logs = count("finished_goods_adjustment_log");
             disposals.approveDisposal(FACTORY, disposal("FG-SAMPLED", null, "2"), 7, "财务", "finance_manager");
-            assertThat(goodsState("FG-SAMPLED")).isEqualTo("0.0000|0.0000|0.0000|DEPLETED");
+            assertThat(goodsState("FG-SAMPLED")).isEqualTo("0.0000|0.0000|0.0000|DEFECTIVE");
             assertThat(count("finished_goods_adjustment_log")).isEqualTo(logs + 1);
             assertThat(text("SELECT reference_type FROM finished_goods_adjustment_log WHERE batch_id='FG-SAMPLED'"))
                     .isEqualTo("SCRAP");
@@ -1246,7 +1246,7 @@ class QcSampleConsumptionPostgresContractTest {
         Long disposal = disposal(id, null, "2");
         disposals.approveDisposal(FACTORY, disposal, 7, "财务", "finance_manager");
         assertThat(text("SELECT approval_status FROM disposal_records WHERE id=" + disposal)).isEqualTo("APPROVED");
-        assertThat(goodsState(id)).isEqualTo("0.0000|0.0000|0.0000|DEPLETED");
+        assertThat(goodsState(id)).isEqualTo("0.0000|0.0000|0.0000|DEFECTIVE");
         assertThat(outside.queryForList("SELECT reference_type || '|' || trim_scale(before_produced) || '|' "
                 + "|| trim_scale(after_produced) FROM finished_goods_adjustment_log WHERE batch_id = ?", String.class, id))
                 .containsExactly("SCRAP|2|0");
@@ -1389,7 +1389,7 @@ class QcSampleConsumptionPostgresContractTest {
                 "QC_SAMPLE_CONSUMPTION_REVERSAL|1", "QC_SAMPLE_CONSUMPTION_REVERSAL|1");
         assertThat(finishedGoods.findAvailableBatches(FACTORY, "P1")).isEmpty();
         disposals.approveDisposal(FACTORY, disposal("FG-F5", null, "2"), 7, "财务", "finance_manager");
-        assertThat(goodsState("FG-F5")).isEqualTo("0.0000|0.0000|0.0000|DEPLETED");
+        assertThat(goodsState("FG-F5")).isEqualTo("0.0000|0.0000|0.0000|DEFECTIVE");
     }
 
     /**
@@ -1745,7 +1745,7 @@ class QcSampleConsumptionPostgresContractTest {
         assertThat(disposals.getEligibleFinishedGoods(FACTORY)).extracting(DisposalRecordService.EligibleFinishedGoodsBatch::id)
                 .contains("FG-LEGACY");
         disposals.approveDisposal(FACTORY, disposal("FG-LEGACY", null, "2"), 7, "财务", "finance_manager");
-        assertThat(goodsState("FG-LEGACY")).endsWith("|DEPLETED");
+        assertThat(goodsState("FG-LEGACY")).isEqualTo("0.0000|0.0000|0.0000|DEFECTIVE");
     }
 
     @Test

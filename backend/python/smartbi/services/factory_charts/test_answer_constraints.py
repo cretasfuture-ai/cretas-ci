@@ -146,6 +146,14 @@ async def test_first_group(harness, monkeypatch, mode):
     monkeypatch.setattr(api.configured_blacklake_ask, "answer", configured)
     monkeypatch.setattr(api, "factory_recommendations", catalogue)
     params = dict(source="upload", uploadId=12) if mode == "upload" else {}
+    if mode == "upload":
+        async def upload_scope(question, *args, **kwargs):
+            return {
+                "各产品本月产量": dict(subjectKind="group", subjectText=""),
+                "产品火星果本月产量": dict(subjectKind="named", subjectText="火星果"),
+            }[question] | dict(mode="ai", periods=[], periodKind="inherit", periodText="",
+                               requiredFilter="", metrics=[dict(text=question, unit="", familyId="production.products")])
+        monkeypatch.setattr(conversation, "business_scope", upload_scope)
     result = await ask("各产品本月产量", **params)
     assert result["status"] == "answered", result["answer"]
     assert result["facts"] and result["analysisSubject"] is None

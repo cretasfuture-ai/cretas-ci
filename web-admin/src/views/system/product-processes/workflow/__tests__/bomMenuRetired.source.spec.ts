@@ -85,7 +85,8 @@ describe('阶段 5: 页面真删, 但老地址仍然落地', () => {
     // 改成合并条的公共提示。意图一字未改 —— 仍要求替代路径(指向 cell)真的在。
     const at = EDITOR.indexOf('version-status-hint');
     expect(at).toBeGreaterThan(-1);
-    expect(EDITOR.slice(at, at + 500)).toMatch(/辅料 \/ 包材 cell/);
+    expect(EDITOR.slice(at, at + 500)).toContain('{{ bomVersionHint }}');
+    expect(EDITOR.match(/const bomVersionHint = computed\(\(\) => \{[\s\S]*?\n\}\);/)?.[0]).toMatch(/辅料 \/ 包材 cell/);
   });
 });
 
@@ -103,7 +104,8 @@ describe('BOM 状态就近提示 (2026-08-11)', () => {
     const body = EDITOR.slice(at, EDITOR.indexOf('\n}', at));
     expect(body).toContain("workflowText('production.workflow_apply.bom_not_created')");
     expect(zhProduction['production.workflow_apply.bom_not_created']).toBe('还没建 BOM');
-    expect(body).toMatch(/草稿 v/);
+    expect(body).toContain('bomDraftStatus(line.draftVersion)');
+    expect(EDITOR.match(/function bomDraftStatus\([\s\S]*?\n\}/)?.[0]).toMatch(/草稿 v/);
     expect(body).not.toMatch(/还没配辅料/);
   });
 

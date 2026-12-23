@@ -371,6 +371,15 @@ def build_request(config: dict, cycle: dict, payload: dict) -> dict:
         finished = finished.replace(tzinfo=timezone.utc)
     source = payload.get("data") or {}
     datasets = {DATASET: project_report_output(payload)}
+    # Only explicitly enabled order feeds may add this dataset.
+    if config.get("include_sales_orders") is True:
+        datasets["sales_order"] = [
+            {"orderNo": _text(r.get("orderNo"), "orderNo"),
+             "orderDate": _business_date(r.get("orderDate"), "orderDate"),
+             "productName": _text(r.get("productName"), "productName"),
+             **_amounts(r, {"quantity": "quantity"}, required=("quantity",))}
+            for r in _source_rows(source, "sales_order")
+        ]
     projects = _project_index(source) if "project_cost" in source or "stock_order" in source else {}
     if "project_cost" in source:
         datasets["project_cost"] = project_work_order_cost(source, projects)

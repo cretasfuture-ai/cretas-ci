@@ -342,6 +342,34 @@ class WorkflowBomSynchronizationServiceTest {
     }
 
     @Test
+    void completePreparedDraftWinsEvenWhenActiveFamilyCanMigrate() {
+        stubMultiOutputFamily(List.of(item(1L, main.getId()), item(2L, coProduct.getId())));
+        BomRecipe prepared = draft("D-MAIN", MAIN_PRODUCT, "FAMILY-2");
+        when(recipeRepository.findByFactoryIdAndWorkflowRevisionIdAndStatusOrderByProductTypeIdAsc(
+                FACTORY, target.getId(), BomRecipe.Status.DRAFT))
+                .thenReturn(List.of(prepared, draft("D-CO", CO_PRODUCT, "FAMILY-2")));
+        when(recipeService.activateRecipe(FACTORY, "D-MAIN", 9L, 10L)).thenReturn(prepared);
+
+        assertThat(service.preflight(FACTORY, OWNER, target).getAdoptableDraftRecipeId()).isEqualTo("D-MAIN");
+        assertThat(service.synchronizeForPublish(FACTORY, OWNER, target, 9L)).isSameAs(prepared);
+        verify(recipeService, never()).synchronizeActiveBomToWorkflowRevision(any(), any(), any(), any());
+    }
+
+    @Test
+    void invalidPreparedDraftBlocksInsteadOfDiscardingEdits() {
+        stubMultiOutputFamily(List.of(item(1L, main.getId()), item(2L, coProduct.getId())));
+        when(recipeRepository.findByFactoryIdAndWorkflowRevisionIdAndStatusOrderByProductTypeIdAsc(
+                FACTORY, target.getId(), BomRecipe.Status.DRAFT))
+                .thenReturn(List.of(draft("D-MAIN", MAIN_PRODUCT, "FAMILY-2"), draft("D-CO", CO_PRODUCT, "FAMILY-2")));
+        org.mockito.Mockito.doThrow(new BusinessException(409, "draft invalid"))
+                .when(recipeService).validateDraftForPublish(FACTORY, "D-MAIN", target);
+        var result = service.preflight(FACTORY, OWNER, target);
+        assertThat(result.isCanCompleteAutomatically()).isFalse();
+        assertThat(result.getMissingItems()).extracting(WorkflowBomSyncPreflightResponse.SyncIssue::getCode)
+                .contains("BOM_WORKFLOW_DRAFT_INVALID");
+    }
+
+    @Test
     void incompletePreparedDraftKeepsMissingInputBlocked() {
         stubMultiOutputFamily(List.of(item(1L, main.getId())));
         when(recipeRepository.findByFactoryIdAndWorkflowRevisionIdAndStatusOrderByProductTypeIdAsc(

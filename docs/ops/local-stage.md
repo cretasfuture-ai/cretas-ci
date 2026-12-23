@@ -33,9 +33,11 @@ npm.cmd --prefix "$web" run build
 
 3. 确认每步成功且 JAR 与离线文件就位，运行 `Write-StageJson $receipt (Get-LocalBuild $sha)` 固定摘要，再启动。若健康检查报摘要变化，调查变化来源，禁止直接刷新摘要。
 
-## 本机 stage 的一线 Web 发布前点击检查
+## Web 手动验收与可选的本机诊断
 
-保持 CretasLocalStageFollowMain 禁用。更新由 stage 管理人协调独占时段，先核实目标 ci/main 完整 SHA、备份目录和至少 6 GiB 提交余量。按上文「重建」准备制品（示例中的 origin/main 改用核实过的 ci/main），保留旧目录及验收数据。用 stage-up.ps1 启动，在持有运行目录的工作树执行 `bash scripts/stage/stage-health.sh -Sha <完整提交>`，通过后再跑点击检查。换库需先与样本负责人协调，不能在批次中途清库。失败时停新实例，换回旧目录并按旧 SHA 启动复验。
+发布后由业务人员手动验收。以下本机诊断只在另行明确要求时执行，不作为发布条件。
+
+保持 CretasLocalStageFollowMain 禁用。更新由 stage 管理人协调独占时段，先核实目标 ci/main 完整 SHA、备份目录和至少 6 GiB 提交余量。按上文「重建」准备制品（示例中的 origin/main 改用核实过的 ci/main），保留旧目录及验收数据。用 stage-up.ps1 启动，在持有运行目录的工作树执行 `bash scripts/stage/stage-health.sh -Sha <完整提交>`，通过后方可进行已授权的诊断。换库需先与样本负责人协调，不能在批次中途清库。失败时停新实例，换回旧目录并按旧 SHA 启动复验。
 
 在候选工作树安装 web-admin 依赖和对应的 Playwright Chromium。先用本机 stage 管理脚本启动候选版本，确认 13010 的 `/_stage/health` 返回真实构建提交，Java 11010 就绪，PG 15436 可用。运行机须能用 Git 解析该提交。只在可丢弃的 F006 测试库运行。使用当前 Windows 用户的 stage 私有凭证，PowerShell 示例：
 
@@ -51,4 +53,4 @@ try { bash scripts/e2e/frontline-click-gate.sh } finally { Remove-Item Env:STAGE
 
 后端相同时可加 `--web-only`，从 HEAD 导出 Web，在 tmp/click-web-* 独立安装、构建后监听 127.0.0.1:13051，实测总计约 4 分 15 秒。进程退出时关闭预览，保留构建目录。用 `--mutation` 只在副本逆向应用 B849 的四个运行文件，预期正式确认与批次选择失败（1）。用 `--unreachable` 检查未监听的 13052（2）。两种对照各写独立 JSON，不能放行。最后无参数复跑共享 stage（0）。
 
-Web 发布默认要求同树绿单。仅当审核后的构建加测试用时超过 15 分钟且能用线上首页摘要匹配部署回执、确认生产、仓储、质检和兼容组件目录均无变化时降为警告。完整重建耗时未确认前保持拦截。紧急发布参数 `--emergency-skip-frontline-click "单行原因"` 必须成功追加到 ~/agent-queue/organizer/release-requests.md。离线验证用 `bash tests/e2e-frontline-click/release-test.sh`。
+Web 发布后，团队在 Google Sheet 手动验收。发布脚本不运行点击工具或要求点击回执。含 Web 的发布记录 `manual-pending`，技术验证通过并发布成功后才交付人工验收。构建、制品、主线、部署锁、哈希、健康检查及回滚要求不变。旧参数 `--emergency-skip-frontline-click` 保留兼容，传入时仍须追加审计记录。离线验证用 `bash tests/e2e-frontline-click/release-test.sh`。

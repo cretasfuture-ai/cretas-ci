@@ -642,7 +642,7 @@ public class ExternalIntegrationService {
                                 + " 行字段「" + field + "」缺失或格式错误");
                     }
                 }
-                if (!keys.add(r.get(dataset.keyField()))) {
+                if (dataset != ExternalDataset.SALES_ORDER && !keys.add(r.get(dataset.keyField()))) {
                     throw new BusinessException(400, dataset.code() + " 第 " + (i + 1)
                             + " 行字段「" + dataset.keyField() + "」重复");
                 }

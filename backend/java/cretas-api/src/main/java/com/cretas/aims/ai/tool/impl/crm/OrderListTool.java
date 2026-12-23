@@ -73,9 +73,10 @@ public class OrderListTool extends AbstractBusinessTool {
         properties.put("endDate", TimeRangeFilter.dateProperty("订单日期结束 (含), YYYY-MM-DD"));
         properties.put("groupBy", Map.of(
                 "type", "string",
-                "enum", List.of("customer"),
-                "description", "要按客户比较、排名或汇总订单时填 customer (例如问哪个客户买得最多、各客户各下了多少单); "
-                        + "只是看订单列表、或只看某一个客户的订单时不填"));
+                "enum", List.of("none", "customer"),
+                "description", "none（默认）= 逐笔列出订单。仅指定时间范围、订单状态或单个客户时选 none。"
+                        + "customer = 明确要求按客户分组比较、排名或汇总时才选，例如哪个客户买得最多。"
+                        + "For an order list choose none. Per un elenco di ordini scegli none."));
         return Map.of(
                 "type", "object",
                 "properties", properties,
@@ -354,6 +355,9 @@ public class OrderListTool extends AbstractBusinessTool {
     }
 
     static boolean wantsCustomerSummary(Map<String, Object> params) {
+        if ("none".equals(params.get("groupBy"))) {
+            return false;
+        }
         if ("customer".equals(params.get("groupBy"))) {
             return true;
         }

@@ -111,6 +111,28 @@ class OrderListWorkdeskContractTest {
     }
 
     @Test
+    void modelCanExplicitlySelectIndividualOrdersWithoutTriggeringLegacyGrouping() {
+        Map<?, ?> properties = (Map<?, ?>) tool.getParametersSchema().get("properties");
+        Map<?, ?> grouping = (Map<?, ?>) properties.get("groupBy");
+        assertThat(grouping.get("enum")).isEqualTo(List.of("none", "customer"));
+        assertThat(OrderListTool.wantsCustomerSummary(Map.of("groupBy", "none",
+                "originalUserInput", "列出本月订单，不要按客户汇总"))).isFalse();
+        assertThat(OrderListTool.wantsCustomerSummary(Map.of("groupBy", "customer",
+                "originalUserInput", "Rank customers by order count"))).isTrue();
+    }
+
+    @Test
+    void englishPeriodListWithExplicitNoneKeepsIndividualOrders() {
+        when(salesService.getSalesOrdersFiltered(eq("F"), any(), any(), any(), anyInt(), anyInt()))
+                .thenReturn(page(List.of(order("SO-1", "甲", "2026-11-05", "9876"))));
+        var params = new HashMap<String, Object>(Map.of("startDate", "2026-11-01", "endDate", "2026-11-30",
+                "originalUserInput", "List the orders during this month", "groupBy", "none"));
+        var result = tool.doExecute("F", params, Map.of());
+        assertThat(result).containsEntry("total", 1L).doesNotContainKeys("customerSummary", "groupBy", "rankBy");
+        assertThat(result.get("orders").toString()).contains("SO-1").doesNotContain("9876");
+    }
+
+    @Test
     void plainListSentenceDoesNotSummarize() {
         // 阴性对照: 只问「有哪些订单」不带汇总意思, 仍是订单清单
         when(salesService.getSalesOrders("F", 1, 20)).thenReturn(page(List.of(order("SO-1", "甲", "2026-11-05", "1"))));

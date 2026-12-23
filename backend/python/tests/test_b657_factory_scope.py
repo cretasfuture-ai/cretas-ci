@@ -6,8 +6,12 @@ from unittest.mock import MagicMock
 
 import pytest
 from starlette.requests import Request
+from fastapi import HTTPException
 
 from efficiency_recognition.database.repository import EfficiencyRepository
+from efficiency_recognition.api import tracking_routes
+from efficiency_recognition.services import tracking_service
+from efficiency_recognition.services.tracking_service import TrackingRecord, WorkerFeatures, WorkerTrackingService
 from smartbi import tenant_ctx as ctx
 from smartbi.api import data_sync, financial_ratios, rfm
 from smartbi.database import connection
@@ -558,3 +562,102 @@ def test_db_tracking_write_lookup_never_probes_another_factory(db_repo):
 
     assert statements
     assert all("factory_id" in statement for statement in statements)
+
+
+def test_tracking_routes_are_factory_scoped_in_memory(monkeypatch):
+    """The complete record/trajectory/list/search/stats/topology route chain is tenant keyed."""
+    monkeypatch.setattr(tracking_service, "DATABASE_AVAILABLE", False)
+    tracking_service._tracking_services.clear()
+    now = datetime.utcnow()
+    worker = WorkerFeatures(badge_number="B-001", clothing_upper="blue jacket")
+
+    async def exercise():
+        f001_token = ctx.set_factory_id("F001")
+        try:
+            f001 = tracking_service.get_tracking_service()
+            f001_id = await f001._create_new_track(worker, "cam-1", now)
+            assert tracking_service.get_tracking_service() is f001
+            assert (await tracking_routes.get_tracking_record(f001_id))["tracking_id"] == f001_id
+            assert (await tracking_routes.get_trajectory(f001_id))["point_count"] == 1
+            assert (await tracking_routes.get_all_tracks())["total"] == 1
+            assert (await tracking_routes.search_by_badge("001"))["total"] == 1
+            assert (await tracking_routes.search_by_clothing("blue"))["total"] == 1
+            assert (await tracking_routes.get_tracking_statistics())["total_tracks"] == 1
+            await tracking_routes.set_camera_topology(
+                tracking_routes.TopologyRequest(camera_a_id="cam-1", camera_b_id="cam-2")
+            )
+            assert (await tracking_routes.get_camera_topology())["total_relations"] == 1
+        finally:
+            ctx.reset_factory_id(f001_token)
+
+        f006_token = ctx.set_factory_id("F006")
+        try:
+            f006 = tracking_service.get_tracking_service()
+            assert f006 is not f001
+            f006_id = await f006._create_new_track(worker, "f006-cam", now)
+            assert (await tracking_routes.get_all_tracks())["total"] == 1
+            with pytest.raises(HTTPException) as missing:
+                await tracking_routes.get_tracking_record(f001_id)
+            assert missing.value.status_code == 404
+            assert (await tracking_routes.get_tracking_record(f006_id))["tracking_id"] == f006_id
+        finally:
+            ctx.reset_factory_id(f006_token)
+
+        with pytest.raises(ctx.TenantContextMissingError):
+            tracking_service.get_tracking_service()
+
+    asyncio.run(exercise())
+
+
+def test_tracking_service_db_reads_and_memory_fallback_stay_in_f006(monkeypatch):
+    """DB reads, F006 writes, and a DB-miss cache fallback cannot use another tenant."""
+    token = ctx.set_factory_id("F006")
+    try:
+        service = WorkerTrackingService(factory_id="F006")
+        repo = MagicMock()
+        repo.is_database_enabled = True
+        service._repository = repo
+        row = {
+            "trackingId": "db-track",
+            "workerId": 7,
+            "badgeNumber": "F006-B",
+            "clothingUpper": "red coat",
+            "clothingLower": "black pants",
+            "bodyType": "MEDIUM",
+            "lastSeenCamera": "db-cam",
+            "lastSeenTime": datetime.utcnow().isoformat(),
+            "totalSightings": 2,
+            "featureConfidence": 0.9,
+        }
+        repo.get_tracking_record.return_value = row
+        repo.get_trajectory.return_value = []
+        repo.get_all_tracking_records.return_value = [row]
+        repo.get_tracking_statistics.return_value = {
+            "total_tracks": 1,
+            "total_trajectory_points": 0,
+            "database_enabled": True,
+        }
+        repo.get_camera_topology.return_value = []
+
+        local = TrackingRecord(
+            tracking_id="local-track",
+            features=WorkerFeatures(badge_number="F006-local", clothing_upper="blue shirt"),
+            last_camera_id="local-cam",
+        )
+        service.tracking_records[local.tracking_id] = local
+        service.trajectories[local.tracking_id] = []
+
+        assert service.get_tracking_record("db-track")["worker_id"] == 7
+        assert service.get_trajectory("local-track") == []  # DB miss falls back to this tenant's cache
+        assert service.get_all_tracks()[0]["tracking_id"] == "db-track"
+        assert service.search_by_badge("F006-B")[0]["tracking_id"] == "db-track"
+        assert service.search_by_clothing("red")[0]["tracking_id"] == "db-track"
+        assert service.get_statistics()["database_enabled"] is True
+
+        asyncio.run(service._create_new_track(
+            WorkerFeatures(badge_number="new"), "write-cam", datetime.utcnow()
+        ))
+        assert repo.save_tracking_feature.call_args.kwargs["factory_id"] == "F006"
+        assert repo.save_trajectory_point.call_args.kwargs["factory_id"] == "F006"
+    finally:
+        ctx.reset_factory_id(token)

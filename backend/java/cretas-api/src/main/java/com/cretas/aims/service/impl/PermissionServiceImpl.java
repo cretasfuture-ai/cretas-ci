@@ -551,6 +551,11 @@ public class PermissionServiceImpl implements PermissionService {
             return false;
         }
 
+        // B074 是工厂指定岗位的专用操作，不能由通用 HR 写权、平台身份或个人授权代替。
+        if (SHIFT_TEMPLATE_WRITE_PERMISSION.equals(permissionCode)) {
+            return roleInConfiguredList(user.getFactoryId(), role, permissionCode);
+        }
+
         // 超级管理员拥有所有权限
         if (role == FactoryUserRole.factory_super_admin || role == FactoryUserRole.platform_admin) {
             return true;
@@ -673,6 +678,9 @@ public class PermissionServiceImpl implements PermissionService {
     }
 
     private static final Map<String, ConfigurablePermission> CONFIGURABLE_PERMISSIONS = Map.ofEntries(
+            Map.entry(SHIFT_TEMPLATE_WRITE_PERMISSION, new ConfigurablePermission(
+                    com.cretas.aims.service.canvas.ThresholdKeys.HR_PERMISSION_SHIFT_TEMPLATE_WRITE,
+                    "hr_admin,production_manager")),
             Map.entry(MATERIAL_TYPE_MAINTAIN_PERMISSION, new ConfigurablePermission(
                     com.cretas.aims.service.canvas.ThresholdKeys.INVENTORY_PERMISSION_MATERIAL_TYPE_MAINTAIN,
                     "warehouse_manager")),
@@ -793,6 +801,18 @@ public class PermissionServiceImpl implements PermissionService {
 
     /** 用户路径与角色路径共用的唯一判定: 厂长恒有; 其余角色在配置名单 (或默认名单) 里才有。 */
     private boolean roleInConfiguredList(String factoryId, FactoryUserRole role, String permissionCode) {
+        if (SHIFT_TEMPLATE_WRITE_PERMISSION.equals(permissionCode)) {
+            if (factoryId == null || factoryId.isBlank() || thresholdResolver == null) return false;
+            if (role != FactoryUserRole.hr_admin && role != FactoryUserRole.production_manager
+                    && role != FactoryUserRole.workshop_supervisor) return false;
+            var policy = CONFIGURABLE_PERMISSIONS.get(permissionCode);
+            String roles = thresholdResolver.resolve(factoryId, policy.thresholdKey())
+                    .filter(row -> factoryId.equals(row.getFactoryId()))
+                    .map(row -> row.getThresholdValue())
+                    .orElse(policy.defaultRoles());
+            return java.util.Arrays.stream(roles.split(","))
+                    .map(String::trim).anyMatch(role.name()::equalsIgnoreCase);
+        }
         if (role == FactoryUserRole.factory_super_admin || role == FactoryUserRole.platform_admin) {
             return true;
         }

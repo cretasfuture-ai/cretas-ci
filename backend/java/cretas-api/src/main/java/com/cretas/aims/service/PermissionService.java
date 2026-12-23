@@ -60,6 +60,9 @@ public interface PermissionService {
      */
     String DISPOSAL_APPROVE_PERMISSION = "disposal:approve";
 
+    /** B074 专用班次模板维护，不继承通用 HR 写权限。 */
+    String SHIFT_TEMPLATE_WRITE_PERMISSION = "hr:shift_template:write";
+
     /**
      * 付款执行 (出纳点「已付款」)。默认出纳 + 厂长, 工厂可在阈值设置里改岗位名单
      * (ThresholdKeys.FINANCE_PERMISSION_PAYMENT_DISBURSE)。目前用于「我的待办」按权限聚合付款待办;

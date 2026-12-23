@@ -1,0 +1,23 @@
+{
+  "hr.shiftTemplate.createButton": "新建班次模板",
+  "hr.shiftTemplate.dialogTitle": "新建班次模板",
+  "hr.shiftTemplate.codeLabel": "班次编码",
+  "hr.shiftTemplate.codePlaceholder": "例如：DAY",
+  "hr.shiftTemplate.nameLabel": "班次名称",
+  "hr.shiftTemplate.namePlaceholder": "例如：白班",
+  "hr.shiftTemplate.startLabel": "开始时间",
+  "hr.shiftTemplate.endLabel": "结束时间",
+  "hr.shiftTemplate.timePlaceholder": "选择时间（HH:mm）",
+  "hr.shiftTemplate.codeRequired": "请输入班次编码",
+  "hr.shiftTemplate.nameRequired": "请输入班次名称",
+  "hr.shiftTemplate.startRequired": "请选择开始时间",
+  "hr.shiftTemplate.endRequired": "请选择结束时间",
+  "hr.shiftTemplate.timeFormat": "时间格式必须为 HH:mm",
+  "hr.shiftTemplate.timeMustDiffer": "开始和结束时间不能相同",
+  "hr.shiftTemplate.permissionDenied": "暂无创建班次模板的权限，请联系管理员开通",
+  "hr.shiftTemplate.created": "班次模板已创建",
+  "hr.shiftTemplate.refreshFailed": "已保存，列表刷新失败，请刷新页面查看。",
+  "hr.shiftTemplate.createFailed": "班次模板创建失败，请刷新后重试",
+  "hr.shiftTemplate.cancel": "取消",
+  "hr.shiftTemplate.save": "保存"
+}

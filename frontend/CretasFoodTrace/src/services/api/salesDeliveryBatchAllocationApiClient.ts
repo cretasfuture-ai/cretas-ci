@@ -23,6 +23,7 @@ interface ApiResponse<T> {
 
 /** FIFO 推荐出来的一个候选批次。 */
 export interface FifoBatchCandidate {
+  skippedHolds?: { message: string; hint: string }[];
   batchId?: string;
   finishedGoodsBatchId?: string;
   batchNumber?: string;

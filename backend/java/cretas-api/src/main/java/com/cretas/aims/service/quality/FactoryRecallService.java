@@ -9,6 +9,7 @@ import com.cretas.aims.entity.ProductionBatch;
 import com.cretas.aims.entity.common.BusinessLink;
 import com.cretas.aims.entity.foodsafety.RecallAction;
 import com.cretas.aims.entity.foodsafety.RecallEvent;
+import com.cretas.aims.entity.datacenter.OperationLog;
 import com.cretas.aims.entity.enums.ReturnOrderStatus;
 import com.cretas.aims.entity.enums.ReturnType;
 import com.cretas.aims.entity.enums.SalesDeliveryStatus;
@@ -25,6 +26,7 @@ import com.cretas.aims.exception.BusinessException;
 import com.cretas.aims.repository.ProductionBatchRepository;
 import com.cretas.aims.repository.foodsafety.RecallActionRepository;
 import com.cretas.aims.repository.foodsafety.RecallEventRepository;
+import com.cretas.aims.repository.datacenter.OperationLogRepository;
 import com.cretas.aims.repository.inventory.FinishedGoodsBatchRepository;
 import com.cretas.aims.repository.inventory.FinishedGoodsAdjustmentLogRepository;
 import com.cretas.aims.repository.inventory.ReturnOrderRepository;
@@ -121,6 +123,10 @@ public class FactoryRecallService {
     /** Optional only for lightweight constructor tests; production always has this repository. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private DisposalRecordRepository disposalRecordRepository;
+
+    /** Synchronous audit for an explicitly voided hand-entered customer reply. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private OperationLogRepository operationLogRepository;
 
     /** B325: 召回跟进/关闭列出范围内成品批调出后的去向; required=false 仅为手工构造的单测。 */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -411,6 +417,93 @@ public class FactoryRecallService {
         ackFacts.put("actorId", actorId);
         saveAction(event, "CUSTOMER_REPLY", batch.getId(), actorId, notes(ackFacts), true);
         return eventView(factoryId, event, batch);
+    }
+
+    /**
+     * Voids exactly one hand-entered customer reply. The recall event and its linked
+     * production batch remain untouched; the action is soft-deleted and its original
+     * payload is synchronously copied to the operation audit before returning.
+     */
+    @Transactional
+    public FactoryRecallDTO.RecallView voidCustomerAck(String factoryId, Long eventId, Long actionId,
+                                                        String reason, Long actorId) {
+        if (actionId == null || actorId == null || isBlank(reason)) {
+            throw new BusinessException(400, "客户回复明细、作废原因和操作人不能为空");
+        }
+        RecallEvent event = loadEventForUpdate(factoryId, eventId);
+        ensureOpen(event);
+        ProductionBatch batch = requireBatchForEvent(factoryId, event);
+        RecallAction action = recallActionRepository.findById(actionId)
+                .orElseThrow(this::customerReplyNotFound);
+        if (action.isDeleted()
+                || !Objects.equals(eventId, action.getRecallEventId())
+                || !BATCH_TARGET.equals(action.getTargetEntityType())
+                || !Objects.equals(batch.getId(), action.getTargetEntityId())) {
+            throw customerReplyNotFound();
+        }
+        JsonNode facts = readHandEnteredCustomerReply(action);
+        String shipmentId = facts.get("shipmentId").asText();
+        findShipment(eventScope(factoryId, event, batch), shipmentId, false);
+        if (operationLogRepository == null) {
+            throw new IllegalStateException("客户回复作废缺少同步审计存储");
+        }
+        Map<String, Object> original = recallActionAuditSnapshot(action);
+        action.softDelete();
+        recallActionRepository.saveAndFlush(action);
+        operationLogRepository.save(OperationLog.builder()
+                .factoryId(factoryId)
+                .userId(actorId)
+                .module("QUALITY_RECALL")
+                .action("VOID_CUSTOMER_REPLY")
+                .entityType("RecallAction")
+                .entityId(String.valueOf(actionId))
+                .oldValue(original)
+                .summary(reason.trim())
+                .success(Boolean.TRUE)
+                .build());
+        return eventView(factoryId, event, batch);
+    }
+
+    private JsonNode readHandEnteredCustomerReply(RecallAction action) {
+        if (!"CUSTOMER_REPLY".equals(action.getActionType())
+                || !COMPLETED.equals(action.getStatus())
+                || action.getExecutedAt() == null || isBlank(action.getExecutionNotes())) {
+            throw customerReplyNotFound();
+        }
+        try {
+            JsonNode facts = objectMapper.readTree(action.getExecutionNotes());
+            JsonNode shipment = facts == null ? null : facts.get("shipmentId");
+            JsonNode note = facts == null ? null : facts.get("note");
+            JsonNode actor = facts == null ? null : facts.get("actorId");
+            if (facts == null || !facts.isObject() || facts.size() != 3
+                    || shipment == null || !shipment.isTextual() || isBlank(shipment.asText())
+                    || note == null || !note.isTextual() || isBlank(note.asText())
+                    || actor == null || !actor.isIntegralNumber()) {
+                throw customerReplyNotFound();
+            }
+            return facts;
+        } catch (JsonProcessingException ex) {
+            throw customerReplyNotFound();
+        }
+    }
+
+    private Map<String, Object> recallActionAuditSnapshot(RecallAction action) {
+        Map<String, Object> original = new LinkedHashMap<>();
+        original.put("id", action.getId());
+        original.put("recallEventId", action.getRecallEventId());
+        original.put("actionType", action.getActionType());
+        original.put("targetEntityType", action.getTargetEntityType());
+        original.put("targetEntityId", action.getTargetEntityId());
+        original.put("status", action.getStatus());
+        original.put("executedAt", action.getExecutedAt() == null ? null : action.getExecutedAt().toString());
+        original.put("executionNotes", action.getExecutionNotes());
+        original.put("createdAt", action.getCreatedAt() == null ? null : action.getCreatedAt().toString());
+        original.put("updatedAt", action.getUpdatedAt() == null ? null : action.getUpdatedAt().toString());
+        return original;
+    }
+
+    private BusinessException customerReplyNotFound() {
+        return new BusinessException(404, "客户回复明细不存在或不可作废");
     }
 
     @Transactional

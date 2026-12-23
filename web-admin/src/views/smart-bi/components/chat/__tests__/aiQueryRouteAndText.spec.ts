@@ -43,6 +43,8 @@ describe('sanitizeFactoryAiText (对话标准 V3)', () => {
   });
   it.each([
     'PB-PLAN-1788008667414-B141A9D8-8026', 'PB-PLAN-1787560061105-4E56E10E-88197',
+    'PB-PLAN-20261223-ABCDEF12-12345', 'PB-PLAN-20261223-ABCDEF12-12345-0',
+    'PB-PLAN-20261223-ABCDEF12-12345-999',
     'PB-PLAN-…56643', 'PB-PLAN-...29206', 'CLK-B-20260627-51923', 'CLK-B-1',
     'DEMO-20261105-MB-024-2', 'DEMO-20261105-PB-024', 'QA-SWEEP1210-NO-RECALL-76219',
   ])('保留正式批号 %s，状态码仍需清理', (code) => {
@@ -51,6 +53,7 @@ describe('sanitizeFactoryAiText (对话标准 V3)', () => {
 
   it('不将状态码前后缀当作计划批号', () => {
     expect(sanitizeFactoryAiText('PB-PLAN-ERROR-503')).not.toMatch(/PLAN|ERROR/);
+    expect(sanitizeFactoryAiText('PB-PLAN-20261223-ABCDEF12-12345-ERROR')).not.toContain('PLAN');
   });
 
   it('保留含数字的分段编号，仍移除独立状态码和内部字段', () => {

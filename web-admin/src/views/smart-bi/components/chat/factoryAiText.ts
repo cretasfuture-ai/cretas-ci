@@ -35,7 +35,7 @@ const UPPER_CODE = /\b[A-Z][A-Z_]{3,}\b/g;
 const DATED_BATCH = /^[A-Z0-9]+-\d{8}-(?:PB-\d+|MB-\d+(?:-\d+)?)$/;
 // QA 批号按完整结构识别，单个混合段也可能是 HTTP503 等状态标识。
 const QA_BATCH = /^QA-SWEEP\d+-(?:[A-Z]+-)+\d+$/;
-const PLAN_BATCH = /^PB-PLAN-(?:\d{13}-[A-F0-9]{8}-\d+|(?:…|\.{3})[A-Z0-9]{5})$/;
+const PLAN_BATCH = /^PB-PLAN-(?:(?:\d{8}|\d{13})-[A-F0-9]{8}-\d+(?:-\d{1,3})?|(?:…|\.{3})[A-Z0-9]{5})$/;
 const CLOCK_BATCH = /^CLK-B-\d+(?:-\d+)?$/;
 
 export function sanitizeFactoryAiText(input: string): string {

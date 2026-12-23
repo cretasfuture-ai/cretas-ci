@@ -1,6 +1,8 @@
 package com.cretas.aims.repository.integration;
 
 import com.cretas.aims.entity.integration.ExternalSourceSnapshot;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDateTime;
@@ -11,6 +13,9 @@ public interface ExternalSourceSnapshotRepository extends JpaRepository<External
 
     Optional<ExternalSourceSnapshot> findFirstByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
             String factoryId, String system, String dataset);
+
+    Page<ExternalSourceSnapshot> findByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
+            String factoryId, String system, String dataset, Pageable pageable);
 
     Optional<ExternalSourceSnapshot> findFirstByFactoryIdAndSystemOrderByCollectedAtDesc(String factoryId, String system);
 

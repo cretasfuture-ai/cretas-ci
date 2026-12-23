@@ -5,6 +5,7 @@ import com.cretas.aims.ai.tool.BatchReferenceClarifier;
 import com.cretas.aims.repository.ProductionBatchRepository;
 import com.cretas.aims.dto.traceability.TraceabilityDTO;
 import com.cretas.aims.security.BusinessRowScope;
+import com.cretas.aims.exception.BusinessException;
 import com.cretas.aims.entity.ShipmentRecord;
 import com.cretas.aims.entity.inventory.SalesDeliveryRecord;
 import com.cretas.aims.repository.CustomerRepository;
@@ -132,11 +133,18 @@ public class BatchFullTraceTool extends AbstractBusinessTool {
         log.info("batch_full_trace — factory={} batch={}", factoryId, batchNumber);
 
         // 1. 调 TraceabilityService 拿 full trace (原料 + 供应商 + 加工记录)
-        TraceabilityDTO.FullTraceResponse traceResp = null;
+        TraceabilityDTO.FullTraceResponse traceResp;
         try {
             traceResp = traceabilityService.getFullTrace(factoryId, batchNumber);
-        } catch (Exception ex) {
-            log.warn("getFullTrace failed batch={}: {}", batchNumber, ex.getMessage());
+        } catch (BusinessException ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            log.warn("getFullTrace failed: {}", ex.getClass().getSimpleName());
+            throw new BusinessException(503, "批次追溯查询失败，暂时无法确认出货情况，请稍后重试。");
+        }
+        if (traceResp == null) {
+            return buildSimpleResult("未查到匹配的生产批次或成品批次，请核对批次号：" + batchNumber + "。",
+                    Map.of("batchNumber", batchNumber, "traceStatus", "NOT_FOUND"));
         }
 
         // 2. 反查影响客户 (通过 ShipmentRecord.batchNumber 找出货客户)
@@ -145,7 +153,7 @@ public class BatchFullTraceTool extends AbstractBusinessTool {
 
         Set<String> deliveryIds = new LinkedHashSet<>();
         List<TraceabilityDTO.LineageNode> nodes = new ArrayList<>();
-        if (traceResp != null && traceResp.getLineage() != null) {
+        if (traceResp.getLineage() != null) {
             for (List<TraceabilityDTO.LineageDepthGroup> groups : java.util.Arrays.asList(
                     traceResp.getLineage().getAncestors(), traceResp.getLineage().getDescendants())) {
                 if (groups == null) continue;
@@ -264,10 +272,8 @@ public class BatchFullTraceTool extends AbstractBusinessTool {
     /** 回复正文: 先答「用了哪些原料批次、哪些供应商」, 再说出货影响; ⛔ 不指向内部字段名。 */
     static String traceMessage(String batchNumber, TraceabilityDTO.FullTraceResponse trace, int shipmentCount, int customerCount) {
         StringBuilder sb = new StringBuilder();
-        List<TraceabilityDTO.MaterialInfo> materials = trace == null ? null : trace.getMaterials();
-        if (trace == null) {
-            sb.append("批次 ").append(batchNumber).append(" 暂时没查到追溯记录。");
-        } else if (materials == null || materials.isEmpty()) {
+        List<TraceabilityDTO.MaterialInfo> materials = trace.getMaterials();
+        if (materials == null || materials.isEmpty()) {
             sb.append("批次 ").append(batchNumber).append(" 没有登记投料的原料批次。");
         } else {
             sb.append("批次 ").append(batchNumber).append(" 用了 ").append(materials.size()).append(" 个原料批次：\n");

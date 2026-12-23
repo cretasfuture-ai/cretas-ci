@@ -28,10 +28,14 @@ Spec: docs/superpowers/specs/2026-04-30-phase2a-analysis-sales-foundation-design
 from __future__ import annotations
 
 import asyncio
+import json
+from collections import Counter
+from contextvars import copy_context
 import logging
 import os
 from datetime import date, datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from types import SimpleNamespace
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -1521,7 +1525,7 @@ async def _get_sales_overview(factory_id: str, range_: DateRange) -> dict:
     return await _build_legacy_sales_overview(factory_id, range_)
 
 
-async def _get_salesperson_ranking(factory_id: str, range_: DateRange) -> list:
+async def _get_salesperson_ranking(factory_id: str, range_: DateRange, *, rows=None) -> list:
     """Real impl. Mirror Java SalesAnalysisServiceImpl.getSalespersonRanking line 371-400.
 
     Aggregates SUM(amount) + SUM(monthly_target) per salesperson_name from raw rows,
@@ -1533,7 +1537,8 @@ async def _get_salesperson_ranking(factory_id: str, range_: DateRange) -> list:
     async per foundation §5: sync SQLAlchemy `_query_sales_data` wrapped via
     `await asyncio.to_thread(...)` per foundation Phase B.6 strategy.
     """
-    rows = await _to_thread(_query_sales_data, factory_id, range_)
+    if rows is None:
+        rows = await _to_thread(_query_sales_data, factory_id, range_)
     sales: dict = {}
     targets: dict = {}
     for row in rows:
@@ -1547,7 +1552,7 @@ async def _get_salesperson_ranking(factory_id: str, range_: DateRange) -> list:
     return _build_ranking(sales, target_map=targets)
 
 
-async def _get_product_ranking(factory_id: str, range_: DateRange) -> list:
+async def _get_product_ranking(factory_id: str, range_: DateRange, *, rows=None) -> list:
     """Real impl. Mirror Java SalesAnalysisServiceImpl.getProductRanking line 491-533.
 
     Aggregates SUM(amount) per product_category. completionRate = % of total.
@@ -1555,7 +1560,8 @@ async def _get_product_ranking(factory_id: str, range_: DateRange) -> list:
     Filters null product_category (Java line 499: `getProductCategory() != null`).
     No top_n cap.
     """
-    rows = await _to_thread(_query_sales_data, factory_id, range_)
+    if rows is None:
+        rows = await _to_thread(_query_sales_data, factory_id, range_)
     sales: dict = {}
     for row in rows:
         category = row.product_category
@@ -1566,14 +1572,15 @@ async def _get_product_ranking(factory_id: str, range_: DateRange) -> list:
     return _build_ranking(sales, with_percentage=True)
 
 
-async def _get_customer_ranking(factory_id: str, range_: DateRange) -> list:
+async def _get_customer_ranking(factory_id: str, range_: DateRange, *, rows=None) -> list:
     """Real impl. Mirror Java SalesAnalysisServiceImpl.getCustomerRanking line 550-593.
 
     Aggregates SUM(amount) per customer_name. completionRate = % of total.
     alertLevel hard-coded GREEN (Java line 588).
     Filters null customer_name. Top 10 cap (Java line 574 `.limit(10)`).
     """
-    rows = await _to_thread(_query_sales_data, factory_id, range_)
+    if rows is None:
+        rows = await _to_thread(_query_sales_data, factory_id, range_)
     sales: dict = {}
     for row in rows:
         name = row.customer_name
@@ -1648,7 +1655,7 @@ def _bucket_sales_by_period(rows, period: str) -> dict:
 
 
 async def _get_sales_trend_chart(
-    factory_id: str, range_: DateRange, period: str = "DAY",
+    factory_id: str, range_: DateRange, period: str = "DAY", *, rows=None,
 ) -> dict:
     """Real impl. Mirror Java SalesAnalysisServiceImpl.getSalesTrendChart line 597-607
     + buildSalesTrendChartFromData line 868-906.
@@ -1665,7 +1672,8 @@ async def _get_sales_trend_chart(
             f"used by /analysis/sales composite. See spec §5."
         )
 
-    rows = await _to_thread(_query_sales_data, factory_id, range_)
+    if rows is None:
+        rows = await _to_thread(_query_sales_data, factory_id, range_)
     period_sales = _bucket_sales_by_period(rows, period)
 
     data_points = [
@@ -1691,8 +1699,221 @@ async def _get_sales_trend_chart(
 # ============================================================
 
 
+def _sales_cells(data, headers):
+    # JSONB object order is unrelated to workbook order. data_sync._extract_sales
+    # uses the last column for each role, even when its value is empty.
+    if not isinstance(headers, list):
+        headers = []
+    ordered = dict.fromkeys(h for h in headers if isinstance(h, str))
+    known = set(ordered)
+    ordered.update(dict.fromkeys(data))
+    cells = {}
+    ambiguous = False
+    for key in ordered:
+        h = key.strip()
+        if "日期" in h:
+            role = "date"
+        elif "客户" in h:
+            role = "customer"
+        elif h == "产品" or "产品名" in h:
+            role = "product"
+        elif "数量" in h:
+            role = "quantity"
+        elif any(label in h for label in ("单价", "毛利率", "成本", "利润", "毛利额")):
+            continue
+        elif "金额" in h:
+            role = "amount"
+        elif "区域" in h:
+            continue
+        elif "业务员" in h or "销售" in h:
+            role = "seller"
+        else:
+            continue
+        value = data.get(key)
+        if role in cells and key not in known and cells[role] != value:
+            # With no column order, a conflicting alias cannot prove that an
+            # unlinked transaction is a copy. Preserve the original detail.
+            ambiguous = True
+            if h not in ("订单日期", "销售金额", "客户名称", "产品名称", "数量", "销售员"):
+                continue
+        cells[role] = value
+    return cells, ambiguous
+
+
+# ``smart_bi_sales_data`` stores these fields as NUMERIC(15,2) and
+# NUMERIC(15,4), respectively.  Dynamic upload JSON can retain more source
+# precision, so identity matching must use the values that the production row
+# can actually store (PostgreSQL's NUMERIC assignment rounds HALF_UP here).
+_SALES_AMOUNT_IDENTITY_SCALE = Decimal("0.01")
+_SALES_QUANTITY_IDENTITY_SCALE = Decimal("0.0001")
+
+
+def _sales_identity_decimal(value, scale):
+    if value is None:
+        return None
+    return _to_decimal(value).quantize(scale, rounding=ROUND_HALF_UP)
+
+
+def _uploaded_sales(factory_id: str, range_: DateRange, category: Optional[str]):
+    """Read completed detail sheets in SmartBI, then reconcile with imported Cretas rows."""
+    from smartbi.database.connection import get_db_context, get_cretas_db_context, is_postgres_enabled
+
+    if not is_postgres_enabled():
+        return None
+    with get_db_context() as db:
+        # Older uploads may only have display_order. Never use the order of
+        # JSONB keys in preference to the persisted column sequence.
+        columns = {}
+        for field in db.execute(text("""
+            SELECT f.upload_id, f.original_name
+            FROM smart_bi_pg_field_definitions f
+            JOIN smart_bi_pg_excel_uploads u ON u.id = f.upload_id
+            WHERE u.factory_id = :fid AND u.upload_status = 'COMPLETED'
+              AND u.context_info ->> 'headers' IS NULL
+            ORDER BY f.upload_id, f.display_order, f.id
+        """), {"fid": factory_id}):
+            columns.setdefault(field.upload_id, []).append(field.original_name)
+        records = db.execute(text("""
+            SELECT d.upload_id, CAST(d.row_data AS TEXT) AS row_data,
+                   u.context_info ->> 'headers' AS headers
+            FROM smart_bi_dynamic_data d
+            JOIN smart_bi_pg_excel_uploads u ON u.id = d.upload_id AND u.factory_id = d.factory_id
+            WHERE d.factory_id = :fid AND u.upload_status = 'COMPLETED'
+              AND (COALESCE(d.sheet_name, u.sheet_name) = '销售明细'
+                   OR (d.row_data ->> '订单日期' IS NOT NULL AND d.row_data ->> '销售金额' IS NOT NULL))
+        """), {"fid": factory_id})
+        dynamic = []
+        sequence_totals = []
+        for row in records:
+            try:
+                data = json.loads(row.row_data, parse_float=Decimal)
+                if not isinstance(data, dict):
+                    continue
+                sequence = data.get("序号")
+                is_total = isinstance(sequence, str) and sequence.strip() in ("合计", "总计")
+                if row.upload_id not in columns:
+                    columns[row.upload_id] = json.loads(row.headers) if row.headers else []
+                headers = columns[row.upload_id]
+                cells, ambiguous = _sales_cells(data, headers)
+                day = date.fromisoformat(str(cells.get("date")).strip()[:10])
+                if not range_.start_date <= day <= range_.end_date:
+                    continue
+                amount = Decimal(str(cells.get("amount")).replace(",", ""))
+            except (InvalidOperation, ValueError):
+                continue
+            if amount.is_finite():
+                # _extract_sales skips totals in the first column only.
+                # Without persisted headers JSONB order cannot prove this.
+                if is_total and (ambiguous or (isinstance(headers, list) and headers[:1] == ["序号"])):
+                    continue
+                target = sequence_totals if is_total else dynamic
+                target.append(SimpleNamespace(
+                    upload_id=row.upload_id, order_date=day, amount=amount,
+                    product_category=str(data["产品分类"]) if data.get("产品分类") is not None else None,
+                    customer_name=cells.get("customer"),
+                    product_name=cells.get("product"), quantity=cells.get("quantity"),
+                    salesperson_name=cells.get("seller"), monthly_target=None,
+                    source_amount=cells["amount"], ambiguous=ambiguous,
+                ))
+    if not dynamic and not sequence_totals and not category:
+        return None  # Preserve existing Gold/legacy behavior outside dynamic periods.
+    with get_cretas_db_context() as db:
+        legacy = db.execute(text("""
+            SELECT upload_id, order_date, amount, product_category, customer_name,
+                   salesperson_name, monthly_target, product_name, quantity FROM smart_bi_sales_data
+            WHERE factory_id = :fid AND order_date BETWEEN :start AND :end AND amount IS NOT NULL
+        """), {"fid": factory_id, "start": range_.start_date, "end": range_.end_date}).all()
+    # Match copies one-for-one. A partially imported batch can still have other
+    # details on the same day, including repeated sales of the same amount.
+    def detail_key(row):
+        return (row.upload_id, str(row.order_date),
+                _sales_identity_decimal(row.amount, _SALES_AMOUNT_IDENTITY_SCALE),
+                row.product_category, row.customer_name, row.salesperson_name,
+                _sales_identity_decimal(row.quantity, _SALES_QUANTITY_IDENTITY_SCALE))
+
+    # data_sync omits upload_id and writes the product name as the category.
+    # Match its copies only against details left after explicit batch matches.
+    def sync_identity(row):
+        if hasattr(row, "source_amount"):
+            from smartbi.api.data_sync import _safe_num, _safe_str
+
+            return (str(row.order_date),
+                    _sales_identity_decimal(_safe_num(row.source_amount), _SALES_AMOUNT_IDENTITY_SCALE),
+                    _safe_str(row.customer_name), _safe_str(row.salesperson_name, 100),
+                    _safe_str(row.product_name, 100),
+                    _sales_identity_decimal(_safe_num(row.quantity), _SALES_QUANTITY_IDENTITY_SCALE))
+        return (str(row.order_date),
+                _sales_identity_decimal(row.amount, _SALES_AMOUNT_IDENTITY_SCALE),
+                row.customer_name, row.salesperson_name, row.product_name,
+                _sales_identity_decimal(row.quantity, _SALES_QUANTITY_IDENTITY_SCALE))
+
+    rows = [row for row in legacy if row.upload_id is not None]
+    # Older imports may lack a product name. Infer it only when the other
+    # detail fields identify a single product in this upload.
+    products = {}
+    for row in dynamic:
+        products.setdefault(detail_key(row), set()).add(row.product_name)
+    imported = Counter()
+    for row in rows:
+        key = detail_key(row)
+        product = row.product_name
+        if product is None and len(products.get(key, ())) == 1:
+            product = next(iter(products[key]))
+        imported[key, product] += 1
+    unmatched = Counter()
+    for row in dynamic:
+        key = (detail_key(row), row.product_name)
+        if imported[key]:
+            imported[key] -= 1
+        else:
+            rows.append(row)
+            if not row.ambiguous:
+                unmatched[sync_identity(row)] += 1
+    # Totals never enter the dashboard or consume explicit batch details.
+    # Only cancel a remaining unlinked copy with the full sync identity.
+    totals = Counter(sync_identity(row) for row in sequence_totals)
+    for row in legacy:
+        if row.upload_id is not None:
+            continue
+        key = sync_identity(row)
+        if row.product_category == row.product_name and unmatched[key]:
+            unmatched[key] -= 1  # Keep the uploaded detail with its actual category.
+        elif row.product_category == row.product_name and totals[key]:
+            totals[key] -= 1
+        else:
+            rows.append(row)
+    # A dated total can also have a data_sync copy when the date comes first.
+    # Reconcile both sources before removing standalone labels. Names such as
+    # 联合计算公司 are ordinary transactions.
+    rows = [
+        row for row in rows
+        if not any(isinstance(value, str) and value.strip() in ("合计", "总计")
+                   for value in (row.customer_name, row.product_name, row.salesperson_name))
+    ]
+    if category:
+        labels = {"frozen_meat": "冷冻肉类", "seafood": "海鲜产品", "frozen_food": "速冻食品", "dairy": "乳制品"}
+        rows = [r for r in rows if r.product_category in (category, labels.get(category, category))]
+    return rows
+
+
+def _upload_dashboard(rows, trend, products):
+    if not rows:
+        return _build_empty_dashboard()
+    total = sum(_to_decimal(r.amount) for r in rows)
+    charts = {"销售趋势": trend}
+    if products:
+        charts["产品分布"] = _new_chart_config_dict(
+            "PIE", "产品分布", xaxis_field="category", yaxis_field="amount",
+            data=[{"category": p["name"], "amount": p["value"]} for p in products],
+        )
+    return _new_dashboard_response_dict(kpi_cards=[
+        _new_kpi_card_dict("SALES_AMOUNT", "总销售额", _format_currency(total), _decimal_to_number(total), "元"),
+        _new_kpi_card_dict("ORDER_COUNT", "订单数", str(len(rows)), len(rows), "单"),
+    ], charts=charts)
+
+
 async def _get_comprehensive_sales_analysis(
-    factory_id: str, range_: DateRange,
+    factory_id: str, range_: DateRange, category: Optional[str] = None,
 ) -> dict:
     """Java reference: SmartBIServiceImpl.getComprehensiveAnalysis sales
     branch (line 568-616).
@@ -1710,14 +1931,20 @@ async def _get_comprehensive_sales_analysis(
 
     The Jackson order is what we mirror.
     """
+    # run_in_executor does not propagate the tenant context used by the RLS checkout hook.
+    rows = await _to_thread(copy_context().run, _uploaded_sales, factory_id, range_, category)
+    source = {} if rows is None else {"rows": rows}
+    products = await _get_product_ranking(factory_id, range_, **source)
+    trend = await _get_sales_trend_chart(factory_id, range_, "DAY", **source)
     return {
-        "overview": await _get_sales_overview(factory_id, range_),
-        "customerRanking": await _get_customer_ranking(factory_id, range_),
-        "productRanking": await _get_product_ranking(factory_id, range_),
+        "overview": (await _get_sales_overview(factory_id, range_) if rows is None
+                     else _upload_dashboard(rows, trend, products)),
+        "customerRanking": await _get_customer_ranking(factory_id, range_, **source),
+        "productRanking": products,
         "dateRange":          _new_date_range_dict(range_),
-        "salespersonRanking": await _get_salesperson_ranking(factory_id, range_),
+        "salespersonRanking": await _get_salesperson_ranking(factory_id, range_, **source),
         "generatedAt":        _utc_now_iso(),
-        "trendChart": await _get_sales_trend_chart(factory_id, range_, "DAY"),
+        "trendChart": trend,
     }
 
 
@@ -1732,6 +1959,7 @@ async def get_sales_analysis(
     endDate: date = Query(..., alias="endDate"),
     department: Optional[str] = None,
     dimension: Optional[str] = None,
+    category: Optional[str] = None,
     auth: AuthContext = Depends(require_analytics_read),
 ) -> dict:
     """Java reference: SmartBIAnalysisController.getSalesAnalysis line 98-138.
@@ -1772,5 +2000,6 @@ async def get_sales_analysis(
 
     # Factory branch — unchanged Phase 2A behavior.
     range_ = DateRange.custom(startDate, endDate)
-    result = await _get_comprehensive_sales_analysis(auth.factory_id, range_)
+    filters = {"category": category} if category and category != "all" else {}
+    result = await _get_comprehensive_sales_analysis(auth.factory_id, range_, **filters)
     return wrap_response(strip_price_for_role(result, auth.role))

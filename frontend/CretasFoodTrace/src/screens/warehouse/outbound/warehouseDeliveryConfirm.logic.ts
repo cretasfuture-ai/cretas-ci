@@ -1,3 +1,19 @@
+import type { FifoBatchCandidate } from '../../../services/api/salesDeliveryBatchAllocationApiClient';
+
+export function fifoPreview(rows: FifoBatchCandidate[], gap: number | undefined) {
+  const messages = new Set<string>();
+  for (const row of rows) {
+    if (!Array.isArray(row.skippedHolds)) continue;
+    for (const hold of row.skippedHolds) {
+      for (const text of [hold?.message, hold?.hint]) {
+        if (typeof text === 'string' && text.trim()) messages.add(text.trim());
+      }
+    }
+  }
+  const holdNotice = [...messages].join(' ');
+  return { holdNotice, shortfallQty: holdNotice ? undefined : gap };
+}
+
 /**
  * 发货确认 — 纯逻辑 (无 RN 依赖, 便于单测).
  * 防呆 Rule 1: 实发数量不得超过计划数量 / 不得为负 / 不得为空.

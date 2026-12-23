@@ -57,6 +57,7 @@ import {
 // — see utils/warehouse.ts for the LIUSHANMEN "同仓库多名字" incident.
 import { warehouseNameByCode, type WarehouseCodeNameLike } from '@/utils/warehouse';
 import { allocationEmptyStateDesc, allocationEmptyStateTitle } from './allocationEmptyState';
+import { splitFifo } from './fifoRecommendation';
 import type { TableRow } from '@/types/api';
 import {
   customerMaterialReceivingStatusLabel,
@@ -407,9 +408,9 @@ interface DeliveryAllocationLine {
 }
 // 🔴 G1: sourceWarehouseCode (发货行声明的来源仓, 空=未声明) + stockWarehouses (该产品实际有货的仓库 code,
 // 仅在无推荐批次时查, 用于诚实空态提示「成品在 X 仓」而非误导的「请先生产」)。
-type AllocItem = { deliveryItemId: string; productName: string; productTypeId: string; deliveredQuantity: number; unit: string; sourceWarehouseCode: string; allocations: AllocRow[]; stockWarehouses: string[]; isMaterial: boolean; held: HeldBatch[]; stockHint?: string; ineligibleNotice: string };
-const batchAllocForm = ref<{ deliveryId: string; deliveryNumber: string; items: AllocItem[] }>({
-  deliveryId: '', deliveryNumber: '', items: [],
+type AllocItem = { deliveryItemId: string; productName: string; productTypeId: string; deliveredQuantity: number; unit: string; sourceWarehouseCode: string; allocations: AllocRow[]; stockWarehouses: string[]; isMaterial: boolean; held: HeldBatch[]; stockHint?: string; holdNotice?: string; ineligibleNotice: string };
+const batchAllocForm = ref<{ deliveryId: string; deliveryNumber: string; items: AllocItem[]; hasFifoPrefill: boolean }>({
+  deliveryId: '', deliveryNumber: '', items: [], hasFifoPrefill: false,
 });
 
 // 上传发票 PDF 对话框 (V3 P0-3c)
@@ -1725,6 +1726,7 @@ async function openBatchAllocDialog(deliveryId: string, deliveryNumber: string) 
     if (!rawItems.length) { ElMessage.warning('发货单无明细'); return; }
 
     const items: AllocItem[] = [];
+    let hasFifoPrefill = false;
     for (const it of rawItems) {
       const productTypeId = String(it.productTypeId);
       const deliveredQuantity = Number(it.deliveredQuantity || 0);
@@ -1754,6 +1756,7 @@ async function openBatchAllocDialog(deliveryId: string, deliveryNumber: string) 
       let stockWarehouses: string[] = [];
       let held: HeldBatch[] = [];
       let stockHint: string | undefined;
+      let holdNotice: string | undefined;
       let ineligibleNotice = '';
       // 物料行不查成品批次 —— 查了必然是空, 然后显示一句误导仓管的空态。
       const isMaterial = materialIdSet.value.has(String(productTypeId));
@@ -1794,7 +1797,10 @@ async function openBatchAllocDialog(deliveryId: string, deliveryNumber: string) 
             if ('actionHint' in recRes && typeof recRes.actionHint === 'string') {
               stockHint = recRes.actionHint.trim() || undefined;
             }
-            allocations = recRes.data.map(r => ({
+            const { batches, notice } = splitFifo(recRes.data);
+            if (batches.length > 0) hasFifoPrefill = true;
+            holdNotice = notice;
+            allocations = batches.map(r => ({
               finishedGoodsBatchId: String(r.batchId),
               batchNumber: String(r.batchNumber || ''),
               productionDate: typeof r.productionDate === 'string' ? r.productionDate : undefined,
@@ -1810,7 +1816,7 @@ async function openBatchAllocDialog(deliveryId: string, deliveryNumber: string) 
           }
         }
         // 🔴 G1: 无推荐批次时查该产品实际有货的仓库, 供诚实空态提示 (成品在 X 仓 vs 真的没货).
-        if (allocations.length === 0 && !stockHint) {
+        if (allocations.length === 0 && !stockHint && !holdNotice) {
           try {
             const whRes = await get<string[]>(
               `/${factoryId.value}/sales-deliveries/items/${deliveryItemId}/batch-allocations/stock-warehouses?productTypeId=${productTypeId}`
@@ -1819,9 +1825,9 @@ async function openBatchAllocDialog(deliveryId: string, deliveryNumber: string) 
           } catch { /* 非关键: 查不到就退回通用提示 */ }
         }
       }
-      items.push({ deliveryItemId, productName, productTypeId, deliveredQuantity, unit, sourceWarehouseCode, allocations, stockWarehouses, isMaterial, held, stockHint, ineligibleNotice });
+      items.push({ deliveryItemId, productName, productTypeId, deliveredQuantity, unit, sourceWarehouseCode, allocations, stockWarehouses, isMaterial, held, stockHint, holdNotice, ineligibleNotice });
     }
-    batchAllocForm.value = { deliveryId, deliveryNumber, items };
+    batchAllocForm.value = { deliveryId, deliveryNumber, items, hasFifoPrefill };
     batchAllocDialogVisible.value = true;
   } catch (e) {
     // UX polish (2026-05-20): interceptor handles 4xx/5xx with backend message;
@@ -1844,7 +1850,7 @@ function emptyStateTitle(item: AllocItem): string {
   return allocationEmptyStateTitle(item.stockWarehouses);
 }
 function emptyStateDesc(item: AllocItem): string {
-  return item.stockHint || allocationEmptyStateDesc(
+  return item.holdNotice || item.stockHint || allocationEmptyStateDesc(
     item.stockWarehouses,
     item.sourceWarehouseCode,
     sourceWarehouseLabel,
@@ -3174,6 +3180,7 @@ async function handleQuickPayFull() {
     <!-- ─── 批次分配对话框 (P0-13 强制批次追溯): 提交时会调 ElMessageBox 确认规格换算, Nuxt UI 模态层下点不了, 整弹层保留 Element ─── -->
     <el-dialog v-model="batchAllocDialogVisible" title="成品批次分配" width="880px" destroy-on-close>
       <el-alert
+        v-if="batchAllocForm.hasFifoPrefill"
         type="info"
         :closable="false"
         title="系统已按 FIFO (生产日期升序) 预填推荐批次"
@@ -3244,10 +3251,14 @@ async function handleQuickPayFull() {
           v-else
           :type="item.stockWarehouses.length > 0 ? 'error' : 'warning'"
           :closable="false"
-          :title="emptyStateTitle(item)"
-          :description="emptyStateDesc(item)"
+          :title="item.holdNotice || emptyStateTitle(item)"
+          :description="item.holdNotice && item.stockHint && item.stockHint !== item.holdNotice
+            ? item.stockHint
+            : item.holdNotice ? undefined : emptyStateDesc(item)"
         />
-        <el-alert v-if="item.allocations.length && item.stockHint" type="warning"
+        <el-alert v-if="item.allocations.length && item.holdNotice" type="warning"
+          :closable="false" :title="item.holdNotice" />
+        <el-alert v-if="item.allocations.length && item.stockHint && item.stockHint !== item.holdNotice" type="warning"
           :closable="false" :title="item.stockHint" />
         <HeldBatchLinks :rows="item.held" />
       </div>

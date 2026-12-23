@@ -45,6 +45,15 @@ public final class FactoryRecallDTO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    public static class CustomerAckVoidRequest {
+        @NotBlank
+        private String reason;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class ReturnRequest {
         @NotBlank
         private String shipmentId;

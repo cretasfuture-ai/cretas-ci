@@ -1,5 +1,7 @@
 package com.cretas.aims.service.demo;
 
+import com.cretas.aims.security.AuthenticatedActor;
+import com.cretas.aims.security.AuthenticatedActorType;
 import com.cretas.aims.controller.demo.DemoSandboxController;
 import com.cretas.aims.controller.FormAssistantController;
 import com.cretas.aims.dto.user.UserDTO;
@@ -90,6 +92,7 @@ class F006SandboxGatewayContractTest {
 
     @AfterEach
     void tearDown() throws Exception {
+        RequestContextHolder.resetRequestAttributes();
         manager.shutdown();
     }
 
@@ -280,18 +283,43 @@ class F006SandboxGatewayContractTest {
         assertThat(manager.getRequestCount()).isZero();
     }
 
+    private static void authenticate(jakarta.servlet.http.HttpServletRequest request, long id, String factory) {
+        request.setAttribute(AuthenticatedActor.REQUEST_ATTRIBUTE,
+                new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, id, factory, "factory_super_admin"));
+    }
+
+    private void bindActor() {
+        var request = new MockHttpServletRequest();
+        authenticate(request, actor.getId(), actor.getFactoryId());
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+    }
+
     private MockMvc authenticatedProxy() {
         when(mobileService.getUserFromToken("token")).thenReturn(tokenUser(1309L));
-        when(userRepository.findById(1309L)).thenReturn(Optional.of(actor));
+        when(userRepository.findByIdAndFactoryId(1309L, actor.getFactoryId())).thenReturn(Optional.of(actor));
+        return proxyWithJwtIdentity();
+    }
+
+    private MockMvc proxyWithJwtIdentity() {
         return MockMvcBuilders.standaloneSetup(new DemoSandboxController(gateway, mobileService, userRepository))
                 .setControllerAdvice(new GlobalExceptionHandler())
+                .addInterceptors(new HandlerInterceptor() {
+                    @Override
+                    public boolean preHandle(jakarta.servlet.http.HttpServletRequest request,
+                                             jakarta.servlet.http.HttpServletResponse response, Object handler) {
+                        String token = com.cretas.aims.utils.TokenUtils.extractToken(request.getHeader("Authorization"));
+                        UserDTO dto = mobileService.getUserFromToken(token);
+                        if (dto != null) authenticate(request, dto.getId(), dto.getFactoryId());
+                        return true;
+                    }
+                })
                 .defaultRequest(post("/").header("Authorization", "Bearer token"))
                 .build();
     }
 
     @Test
     void controllerRejectsTokenFactoryEvenWhenCurrentUserRowMatchesRequestedFactory() throws Exception {
-        MockMvc mvc = authenticatedProxy();
+        MockMvc mvc = proxyWithJwtIdentity();
         UserDTO staleToken = tokenUser(1309L);
         staleToken.setFactoryId("LSMDEMO");
         when(mobileService.getUserFromToken("token")).thenReturn(staleToken);
@@ -299,6 +327,7 @@ class F006SandboxGatewayContractTest {
         mvc.perform(post("/api/mobile/F006/demo-sandbox/sessions"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("DEMO_SANDBOX_FACTORY_REQUIRED"));
+        org.mockito.Mockito.verifyNoInteractions(userRepository);
         assertThat(manager.getRequestCount()).isZero();
     }
 
@@ -419,12 +448,26 @@ class F006SandboxGatewayContractTest {
     }
 
     @Test
+    void missingAuthenticatedSubjectCannotUseGatewayOrNodeTokenAlone() {
+        var controller = new DemoSandboxController(gateway, mobileService, userRepository);
+        assertThatThrownBy(() -> controller.create("F006", "Bearer token"))
+                .isInstanceOf(BusinessException.class).extracting("code").isEqualTo(401);
+        var guard = org.mockito.Mockito.mock(DemoSandboxNodeGuard.class);
+        when(guard.ownsFactory("F006")).thenReturn(true);
+        when(nodeGuard.getIfAvailable()).thenReturn(guard);
+        var node = new com.cretas.aims.controller.demo.DemoSandboxNodeController(
+                mobileService, userRepository, nodeGuard);
+        assertThatThrownBy(() -> node.identity("F006", "Bearer token"))
+                .isInstanceOf(BusinessException.class).extracting("errorCode")
+                .isEqualTo("DEMO_SANDBOX_FACTORY_REQUIRED");
+        org.mockito.Mockito.verifyNoInteractions(mobileService, userRepository);
+        assertThat(manager.getRequestCount()).isZero();
+    }
+
+    @Test
     void controllerRechecksAuthenticatedF006Role() {
-        UserDTO tokenUser = new UserDTO();
-        tokenUser.setId(1309L);
-        tokenUser.setFactoryId("F006");
-        when(mobileService.getUserFromToken("token")).thenReturn(tokenUser);
-        when(userRepository.findById(1309L)).thenReturn(Optional.of(actor));
+        bindActor();
+        when(userRepository.findByIdAndFactoryId(1309L, actor.getFactoryId())).thenReturn(Optional.of(actor));
         DemoSandboxController controller = new DemoSandboxController(gateway, mobileService, userRepository);
         ReflectionTestUtils.setField(gateway, "enabled", false);
 
@@ -470,7 +513,8 @@ class F006SandboxGatewayContractTest {
         UserDTO tokenUser = new UserDTO();
         tokenUser.setId(1309L);
         when(mobileService.getUserFromToken("token")).thenReturn(tokenUser);
-        when(userRepository.findById(1309L)).thenReturn(Optional.of(actor));
+        when(userRepository.findByIdAndFactoryId(1309L, actor.getFactoryId())).thenReturn(Optional.of(actor));
+        bindActor();
         DemoSandboxNodeGuard guard = new DemoSandboxNodeGuard(
                 "jdbc:postgresql://postgres:5432/f006_demo_sandbox", "redis", 6379,
                 VALID_JWT_SECRET, sha256("production-secret"));
@@ -530,16 +574,14 @@ class F006SandboxGatewayContractTest {
 
     @Test
     void activeSandboxSessionBlocksOnlyTrustedActorProductionWritesAndFailsClosedOnManagerDown() throws Exception {
-        UserDTO tokenUser = new UserDTO();
-        tokenUser.setId(1309L);
-        when(mobileService.getUserFromToken("token")).thenReturn(tokenUser);
-        when(userRepository.findById(1309L)).thenReturn(Optional.of(actor));
+        when(userRepository.findByIdAndFactoryId(1309L, actor.getFactoryId())).thenReturn(Optional.of(actor));
         manager.enqueue(new MockResponse().setResponseCode(200)
                 .setBody("{\"success\":true,\"data\":{\"sessionId\":\""
                         + UUID.randomUUID() + "\",\"status\":\"READY\"}}"));
         var interceptor = new DemoSandboxWriteGuardConfiguration.DemoSandboxWriteGuardInterceptor(
                 gateway, mobileService, userRepository);
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/mobile/F006/purchase-orders");
+        authenticate(request, 1309L, "F006");
         request.addHeader("Authorization", "Bearer token");
         assertThatThrownBy(() -> interceptor.preHandle(request, new MockHttpServletResponse(), null))
                 .isInstanceOf(BusinessException.class)
@@ -582,9 +624,9 @@ class F006SandboxGatewayContractTest {
         assertThat(interceptor.preHandle(staff, new MockHttpServletResponse(), null)).isTrue();
 
         actor.setFactoryId("F007");
-        when(mobileService.getUserFromToken("other-token")).thenReturn(tokenUser(1309L));
-        when(userRepository.findById(1309L)).thenReturn(Optional.of(actor));
+        when(userRepository.findByIdAndFactoryId(1309L, actor.getFactoryId())).thenReturn(Optional.of(actor));
         MockHttpServletRequest otherFactory = new MockHttpServletRequest("POST", "/api/mobile/F007/orders");
+        authenticate(otherFactory, 1309L, "F007");
         otherFactory.addHeader("Authorization", "Bearer other-token");
         assertThat(interceptor.preHandle(otherFactory, new MockHttpServletResponse(), null)).isTrue();
         assertThat(manager.getRequestCount()).isZero();
@@ -594,9 +636,9 @@ class F006SandboxGatewayContractTest {
     void trustedActorWithoutActiveSessionPassesAndActiveSessionIsFenced() throws Exception {
         var interceptor = new DemoSandboxWriteGuardConfiguration.DemoSandboxWriteGuardInterceptor(
                 gateway, mobileService, userRepository);
-        when(mobileService.getUserFromToken("token")).thenReturn(tokenUser(1309L));
-        when(userRepository.findById(1309L)).thenReturn(Optional.of(actor));
+        when(userRepository.findByIdAndFactoryId(1309L, actor.getFactoryId())).thenReturn(Optional.of(actor));
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/mobile/F006/orders");
+        authenticate(request, 1309L, "F006");
         request.addHeader("Authorization", "Bearer token");
 
         manager.enqueue(new MockResponse().setResponseCode(200)
@@ -612,13 +654,28 @@ class F006SandboxGatewayContractTest {
     }
 
     @Test
+    void configuredTokenWithoutAuthenticatedSubjectCannotPassWriteGuard() {
+        when(mobileService.getUserFromToken("token")).thenReturn(tokenUser(1309L));
+        var guard = new DemoSandboxWriteGuardConfiguration.DemoSandboxWriteGuardInterceptor(
+                gateway, mobileService, userRepository);
+        var request = new MockHttpServletRequest("POST", "/api/mobile/F006/orders");
+        request.addHeader("Authorization", "Bearer token");
+        assertThatThrownBy(() -> guard.preHandle(request, new MockHttpServletResponse(), null))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo("DEMO_SANDBOX_AUTH_REQUIRED");
+        org.mockito.Mockito.verifyNoInteractions(userRepository);
+        assertThat(manager.getRequestCount()).isZero();
+    }
+
+    @Test
     void cookieAuthenticatedActorSetByJwtFilterIsStillFencedWithoutAuthorizationHeader() {
-        when(userRepository.findById(1309L)).thenReturn(Optional.of(actor));
+        when(userRepository.findByIdAndFactoryId(1309L, actor.getFactoryId())).thenReturn(Optional.of(actor));
         manager.enqueue(new MockResponse().setResponseCode(200)
                 .setBody("{\"success\":true,\"data\":{\"status\":\"READY\"}}"));
         var interceptor = new DemoSandboxWriteGuardConfiguration.DemoSandboxWriteGuardInterceptor(
                 gateway, mobileService, userRepository);
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/mobile/F006/orders");
+        authenticate(request, 1309L, "F006");
         request.setAttribute("userId", 1309L);
         request.setCookies(new jakarta.servlet.http.Cookie("access_token", "jwt-from-cookie"));
         try {
@@ -634,7 +691,7 @@ class F006SandboxGatewayContractTest {
 
     @Test
     void embeddedMvcCookieChainRunsJwtIdentityBeforeSandboxGuardAndLeavesLoginUnchanged() throws Exception {
-        when(userRepository.findById(1309L)).thenReturn(Optional.of(actor));
+        when(userRepository.findByIdAndFactoryId(1309L, actor.getFactoryId())).thenReturn(Optional.of(actor));
         manager.enqueue(new MockResponse().setResponseCode(200)
                 .setBody("{\"success\":true,\"data\":{\"status\":\"READY\"}}"));
         var guard = new DemoSandboxWriteGuardConfiguration.DemoSandboxWriteGuardInterceptor(
@@ -644,7 +701,10 @@ class F006SandboxGatewayContractTest {
             public boolean preHandle(jakarta.servlet.http.HttpServletRequest request,
                                      jakarta.servlet.http.HttpServletResponse response,
                                      Object handler) {
-                if (request.getCookies() != null) request.setAttribute("userId", 1309L);
+                if (request.getCookies() != null) {
+                    request.setAttribute("userId", 1309L);
+                    authenticate(request, 1309L, "F006");
+                }
                 return true;
             }
         };
@@ -705,8 +765,8 @@ class F006SandboxGatewayContractTest {
         actor.setId(2001L);
         actor.setUsername("f006_staff");
         actor.setRoleCode("procurement_manager");
-        when(mobileService.getUserFromToken("staff-token")).thenReturn(tokenUser(2001L));
-        when(userRepository.findById(2001L)).thenReturn(Optional.of(actor));
+        bindActor();
+        when(userRepository.findByIdAndFactoryId(2001L, actor.getFactoryId())).thenReturn(Optional.of(actor));
         var controller = new DemoSandboxController(gateway, mobileService, userRepository);
         assertThat(controller.activeSession("F006", "Bearer staff-token").getData()).isNull();
         assertThat(manager.getRequestCount()).isZero();
@@ -715,8 +775,8 @@ class F006SandboxGatewayContractTest {
     @Test
     void disabledActiveSessionEndpointReturnsSuccessWithNullData() {
         ReflectionTestUtils.setField(gateway, "enabled", false);
-        when(mobileService.getUserFromToken("token")).thenReturn(tokenUser(1309L));
-        when(userRepository.findById(1309L)).thenReturn(Optional.of(actor));
+        bindActor();
+        when(userRepository.findByIdAndFactoryId(1309L, actor.getFactoryId())).thenReturn(Optional.of(actor));
         var controller = new DemoSandboxController(gateway, mobileService, userRepository);
         assertThat(controller.activeSession("F006", "Bearer token").getData()).isNull();
         assertThat(manager.getRequestCount()).isZero();
@@ -730,8 +790,7 @@ class F006SandboxGatewayContractTest {
         MockHttpServletRequest parseRequest = new MockHttpServletRequest(
                 "POST", "/api/mobile/F006/form-assistant/parse");
         parseRequest.addHeader("Authorization", "Bearer token");
-        when(mobileService.getUserFromToken("token")).thenReturn(tokenUser(1309L));
-        when(userRepository.findById(1309L)).thenReturn(Optional.of(actor));
+        when(userRepository.findByIdAndFactoryId(1309L, actor.getFactoryId())).thenReturn(Optional.of(actor));
         manager.enqueue(new MockResponse().setResponseCode(200)
                 .setBody("{\"success\":true,\"data\":{\"status\":\"READY\"}}"));
         assertThat(interceptor.preHandle(parseRequest, new MockHttpServletResponse(),
@@ -740,6 +799,7 @@ class F006SandboxGatewayContractTest {
 
         MockHttpServletRequest streamRequest = new MockHttpServletRequest(
                 "POST", "/api/mobile/F006/form-assistant/parse/stream");
+        authenticate(streamRequest, 1309L, "F006");
         streamRequest.addHeader("Authorization", "Bearer token");
         manager.enqueue(new MockResponse().setResponseCode(200)
                 .setBody("{\"success\":true,\"data\":{\"status\":\"READY\"}}"));

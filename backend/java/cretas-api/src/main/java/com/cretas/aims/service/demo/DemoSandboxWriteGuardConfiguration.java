@@ -1,5 +1,6 @@
 package com.cretas.aims.service.demo;
 
+import com.cretas.aims.security.ActorIdentityGuard;
 import com.cretas.aims.controller.FormAssistantController;
 import com.cretas.aims.entity.User;
 import com.cretas.aims.exception.BusinessException;
@@ -103,11 +104,12 @@ public class DemoSandboxWriteGuardConfiguration implements WebMvcConfigurer {
         }
 
         private User currentTrustedActor(HttpServletRequest request) {
-            if (AuthenticatedActor.current(request).filter(AuthenticatedActor::isPlatformAdmin).isPresent()) return null;
-            Long requestUserId = SecurityUtils.currentUserId();
+            var subject = AuthenticatedActor.current(request).orElse(null);
+            if (subject != null && subject.isPlatformAdmin()) return null;
+            Long requestUserId = subject == null ? SecurityUtils.currentUserId() : subject.id();
             if (requestUserId != null) {
                 return gateway.isConfiguredActorId(requestUserId)
-                        ? lookupTrustedActor(requestUserId) : null;
+                        ? lookupTrustedActor(requestUserId, subject) : null;
             }
             String authorization = request.getHeader("Authorization");
             if (authorization == null || authorization.isBlank()) return null;
@@ -116,7 +118,7 @@ public class DemoSandboxWriteGuardConfiguration implements WebMvcConfigurer {
                 if (token == null || token.isBlank()) return null;
                 com.cretas.aims.dto.user.UserDTO tokenUser = mobileService.getUserFromToken(token);
                 if (tokenUser == null || !gateway.isConfiguredActorId(tokenUser.getId())) return null;
-                return lookupTrustedActor(tokenUser.getId());
+                return lookupTrustedActor(tokenUser.getId(), subject);
             } catch (BusinessException e) {
                 throw e;
             } catch (Exception e) {
@@ -124,9 +126,9 @@ public class DemoSandboxWriteGuardConfiguration implements WebMvcConfigurer {
             }
         }
 
-        private User lookupTrustedActor(Long userId) {
+        private User lookupTrustedActor(Long userId, AuthenticatedActor subject) {
             try {
-                User actor = userRepository.findById(userId).orElse(null);
+                User actor = ActorIdentityGuard.resolveFactoryUser(userRepository, userId, subject).orElse(null);
                 if (actor == null) {
                     throw new BusinessException(401, "未授权 — 用户不存在")
                             .withCode("DEMO_SANDBOX_AUTH_REQUIRED");

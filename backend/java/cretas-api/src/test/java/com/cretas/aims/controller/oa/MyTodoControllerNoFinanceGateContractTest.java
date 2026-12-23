@@ -1,5 +1,7 @@
 package com.cretas.aims.controller.oa;
 
+import com.cretas.aims.security.AuthenticatedActor;
+import com.cretas.aims.security.AuthenticatedActorType;
 import com.cretas.aims.config.PermissionInterceptor;
 import com.cretas.aims.dto.oa.TodoItemDTO;
 import com.cretas.aims.entity.User;
@@ -21,7 +23,6 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -66,10 +67,18 @@ class MyTodoControllerNoFinanceGateContractTest {
         user.setId(7L);
         user.setRoleCode("quality_manager");
         user.setFactoryId(factoryId);
-        when(userRepository.findById(anyLong())).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndFactoryId(7L, F)).thenReturn(Optional.of(user));
         when(permissionService.hasAnyPermission(any(User.class), any(String[].class))).thenReturn(false);
         when(permissionService.hasAllPermissions(any(User.class), any(String[].class))).thenReturn(false);
         return user;
+    }
+
+    @Test
+    void numericAttributeWithoutSubjectCannotLoadTodos() throws Exception {
+        mvc().perform(get("/api/mobile/" + F + "/my-todos").requestAttr("userId", 7L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+        org.mockito.Mockito.verifyNoInteractions(userRepository, aggregator);
     }
 
     @Test
@@ -82,6 +91,8 @@ class MyTodoControllerNoFinanceGateContractTest {
 
         mvc().perform(get("/api/mobile/" + F + "/my-todos")
                         .requestAttr("userId", 7L)
+                        .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE,
+                                new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 7L, F, "quality_manager"))
                         .requestAttr("role", "finance_manager"))   // token 里的旧岗位不作数
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
@@ -99,6 +110,8 @@ class MyTodoControllerNoFinanceGateContractTest {
 
         mvc().perform(get("/api/mobile/" + F + "/my-todos/count")
                         .requestAttr("userId", 7L)
+                        .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE,
+                                new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 7L, F, "quality_manager"))
                         .requestAttr("role", "quality_manager"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
@@ -114,6 +127,8 @@ class MyTodoControllerNoFinanceGateContractTest {
 
         mvc().perform(get("/api/mobile/" + F + "/my-todos")
                         .requestAttr("userId", 7L)
+                        .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE,
+                                new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 7L, F, "quality_manager"))
                         .requestAttr("role", "quality_manager"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isEmpty());
@@ -131,6 +146,8 @@ class MyTodoControllerNoFinanceGateContractTest {
 
         mvc().perform(get("/api/mobile/" + F + "/my-todos/types")
                         .requestAttr("userId", 7L)
+                        .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE,
+                                new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 7L, F, "quality_manager"))
                         .requestAttr("role", "finance_manager"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
@@ -147,6 +164,8 @@ class MyTodoControllerNoFinanceGateContractTest {
 
         mvc().perform(get("/api/mobile/" + F + "/my-todos/types")
                         .requestAttr("userId", 7L)
+                        .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE,
+                                new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 7L, F, "quality_manager"))
                         .requestAttr("role", "quality_manager"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isArray())

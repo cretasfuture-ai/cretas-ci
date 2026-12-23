@@ -567,11 +567,17 @@ def test_unavailable_predicate_still_asks(monkeypatch, policy, blocked_by, shape
             baseline = await match_data(client, askPolicy=policy)
             assert baseline["requiresConfirmation"] is True
             assert baseline["timingMs"]["lunaAskP"] == 950
-            holder_count = 4 if blocked_by == "busy" else 1
+            holder_count = (llm_decision_guard.DECISIONS_MAX_INFLIGHT["decision_predicate"]
+                            if blocked_by == "busy" else 1)
             supplier.mode["predicate"] = "hold"
-            pending = [asyncio.create_task(match_data(client, askPolicy=policy)) for _ in range(holder_count)]
+            pending = []
             try:
-                await wait_for_calls(supplier, "predicate", 1 + holder_count)
+                # Fill the predicate lane without simultaneously flooding the
+                # upstream choice lane. Keep every holder live until the probe.
+                for _ in range(holder_count):
+                    pending.append(asyncio.create_task(match_data(client, askPolicy=policy)))
+                    await wait_for_calls(supplier, "predicate", 1 + len(pending))
+                assert all(not task.done() for task in pending)
                 seen = supplier.calls.copy()
                 blocked_before = outcome("predicate", blocked_by)
                 during = await match_data(client, askPolicy=policy)

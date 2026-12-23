@@ -1,16 +1,35 @@
 """Selected upload totals through both authenticated HTTP routes."""
+import re
+
 import pandas as pd
 import pytest
 
 from tests.analysis_cache_fixtures import MemoryCache
 from tests.test_upload_daily_ask import assert_complete, post
-from tests.test_upload_r9_overview_permission import _route
+from tests.test_upload_r9_overview_permission import _route as _raw_route
 from tests.test_weimei_retest_r4 import _clean_agg_cache  # noqa: F401
 
 
 ROWS = [{"产品": "甲", "产量(袋)": 1000, "计划产量(袋)": 10},
         {"产品": "乙", "产量(袋)": 420, "计划产量(袋)": 30}]
 QUESTION = "请按整张表汇总两条记录的产量(袋)，总共多少袋？"
+
+
+def _business_wire(wire):
+    # An opaque cache key and random revision can contain the digits of a total.
+    return re.sub(r'"cacheToken"\s*:\s*"[0-9a-f]{64}\.[0-9a-f]{32}"', '"cacheToken":"<opaque>"', wire)
+
+
+async def _route(*args, **kwargs):
+    answer, calls, wire = await _raw_route(*args, **kwargs)
+    return answer, calls, _business_wire(wire)
+
+
+def test_cache_revision_does_not_mask_totals_in_chunks_or_charts():
+    token = 'a' * 64 + '.01420' + 'b' * 27
+    meta = f'"cacheToken": "{token}"'
+    assert '1420' not in _business_wire(meta)
+    assert _business_wire('data: "1420"\n' + meta + ', "charts":[1420]').count('1420') == 2
 
 
 @pytest.mark.parametrize("stream", [False, True])

@@ -23,7 +23,7 @@
   "trade.amount": "Spesa totale",
   "trade.batches": "Numeri di lotto (separati da virgole, massimo 200)",
   "trade.register": "Registra spesa",
-  "trade.note": "Ripartito per quantità ricevuta confermata. I centesimi residui vanno alle quote con i resti maggiori. Il valore delle scorte resta invariato.",
+  "trade.note": "Ripartizione per peso netto confermato. Per tutti i lotti tranne il più pesante, la quota si arrotonda al centesimo più vicino (mezzo centesimo per difetto), senza superare il saldo disponibile. Il lotto più pesante riceve il saldo. Il valore delle scorte resta invariato.",
   "trade.batch": "Numero lotto",
   "trade.weight": "Quantità ricevuta confermata (kg)",
   "trade.share": "Spesa assegnata",

@@ -30,6 +30,20 @@ def test_sales_only_sheet_keeps_cost_metrics_unavailable() -> None:
     assert rows[0]["gross_margin"] is None
 
 
+def test_sales_blank_amount_remains_missing_while_true_zero_is_preserved() -> None:
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "销售明细"
+    sheet.append(["日期", "产品名", "销售金额"])
+    sheet.append([datetime(2026, 7, 1), "缺金额", None])
+    sheet.append([datetime(2026, 7, 2), "真零", 0])
+
+    rows, error = _extract_sales(workbook, "F006")
+
+    assert error is None
+    assert [row["amount"] for row in rows] == [None, 0.0]
+
+
 def test_explicit_cost_can_derive_profit_and_margin() -> None:
     workbook = _workbook(
         ["日期", "产品名", "销售金额", "成本金额"],

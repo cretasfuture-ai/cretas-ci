@@ -1,5 +1,13 @@
 package com.cretas.aims.controller;
 
+import com.cretas.aims.security.AuthenticatedActor;
+import com.cretas.aims.security.AuthenticatedActorType;
+import com.cretas.aims.security.DataScopeContext;
+import com.cretas.aims.security.DataScopeResolver;
+import com.cretas.aims.entity.enums.DataScope;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import com.cretas.aims.controller.dto.indicator.IndicatorDetailResponse;
 import com.cretas.aims.controller.dto.indicator.IndicatorListResponse;
 import com.cretas.aims.controller.dto.indicator.IndicatorTreeNodeResponse;
@@ -76,7 +84,32 @@ class IndicatorControllerTest {
     @Mock IndicatorThresholdRepository indicatorThresholdRepository;
     @Mock IndicatorVersionRepository indicatorVersionRepository;
     @Mock FactoryIndicatorApplicabilityService applicabilityService;
+    @Mock DataScopeResolver scopes;
     @InjectMocks IndicatorController controller;
+
+    @Test
+    void applicabilityRequiresAllScopeForSameActorAndFactory() {
+        var request = new MockHttpServletRequest();
+        request.setAttribute(AuthenticatedActor.REQUEST_ATTRIBUTE,
+                new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 7L, FACTORY_ID, "user"));
+        var previous = RequestContextHolder.getRequestAttributes();
+        try {
+            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+            when(scopes.resolve(7L)).thenReturn(
+                    DataScopeContext.builder().scope(DataScope.ALL).userId(7L).factoryId("F002").build(),
+                    DataScopeContext.builder().scope(DataScope.ALL).userId(8L).factoryId(FACTORY_ID).build(),
+                    DataScopeContext.builder().scope(DataScope.ALL).userId(7L).factoryId(FACTORY_ID).build());
+            for (int i = 0; i < 2; i++) {
+                assertEquals(403, assertThrows(BusinessException.class,
+                        () -> controller.getApplicability(FACTORY_ID)).getCode());
+            }
+            org.mockito.Mockito.verifyNoInteractions(applicabilityService);
+            controller.getApplicability(FACTORY_ID);
+            verify(applicabilityService).assess(FACTORY_ID);
+        } finally {
+            RequestContextHolder.setRequestAttributes(previous);
+        }
+    }
 
     @Test
     @DisplayName("适用性读取缺少认证 actor → 401，不允许匿名读取全工厂产品配置")

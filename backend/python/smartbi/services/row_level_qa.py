@@ -166,7 +166,9 @@ def build_plan_prompt(question: str, df: pd.DataFrame, *, daily: bool = False, b
 只输出 JSON。无分组无筛选的例子:
 {{"intent":"compute","daily":{{"metric":"原字段名","stat":["mean"],"bucket":"none","filters":[]}}}}
 
-日级统计优先用下方 operation.calendar（日期列、起止日可靠且明确时），否则用 daily。
+日级统计优先用下方 operation.calendar（日期列、起止日可靠且明确并能完整表达所需条件时），否则用 daily。
+daily 参数定义："bucket":"month" 按月分组，"stat":["mean"] 是组内有记录日期的日合计均值。
+filters 为维度等值条件数组 [{{"col":"原字段名","op":"==","value":"原始字段值"}}]，无条件为 []。条件有歧义或无法完整表达时 intent=none。
 前者把时间条件放 window，后者由服务端绑定日期。两者互斥，不要把连接词或统计粒度当作产品筛选值。
 一天可能多行，先对同日明细
 合计，再对有记录的日期求统计量。不要用单行 sort_by + limit，也不要用普通 metrics。
@@ -3575,7 +3577,7 @@ async def _run_planner(question, df, field_names, llm_call, field_meta, upload_k
                        bool(f.get("is_dimension")), bool(f.get("is_measure"))) for f in (field_meta or []))
         cache_key = (upload_key, question.strip(), schema, roles, UPLOAD_CALCULATION_SCHEMA_VERSION)
         if daily_locale is not None:
-            cache_key += ("daily-v2",)
+            cache_key += ("daily-v4",)
         if bind_answer:
             cache_key += ("published-plan-v1", previous_question)
         if (partition := cache_identity()) is not None:

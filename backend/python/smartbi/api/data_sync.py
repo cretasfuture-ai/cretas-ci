@@ -202,7 +202,10 @@ def _extract_sales(wb, factory_id):
         product = _safe_str(vals[col_map['product']] if 'product' in col_map else None, 100)
         quantity = _safe_num(vals[col_map['quantity']] if 'quantity' in col_map else 0)
         unit_price = _safe_num(vals[col_map['unit_price']] if 'unit_price' in col_map else 0)
-        amount = _safe_num(vals[col_map['amount']] if 'amount' in col_map else 0)
+        # A blank amount is missing data, not a real zero. Keep that
+        # distinction through sync so the dual-database reconciliation can
+        # exclude unknown sales without inventing revenue.
+        amount = _optional_num(vals[col_map['amount']] if 'amount' in col_map else None)
         region = _safe_str(vals[col_map['region']] if 'region' in col_map else None, 100)
         salesperson = _safe_str(vals[col_map['salesperson']] if 'salesperson' in col_map else None, 100)
 
@@ -219,15 +222,15 @@ def _extract_sales(wb, factory_id):
         # Only derive one financial field from another value supplied by the
         # workbook. A sales-only sheet has no defensible cost basis, so keep all
         # three fields NULL instead of silently assuming a 67% cost ratio.
-        if cost is not None and profit is None:
+        if amount is not None and cost is not None and profit is None:
             profit = amount - cost
-        elif profit is not None and cost is None:
+        elif amount is not None and profit is not None and cost is None:
             cost = amount - profit
-        elif gross_margin is not None and cost is None and profit is None:
+        elif amount is not None and gross_margin is not None and cost is None and profit is None:
             profit = amount * gross_margin
             cost = amount - profit
 
-        if gross_margin is None and profit is not None and amount != 0:
+        if gross_margin is None and amount not in (None, 0) and profit is not None:
             gross_margin = profit / amount
 
         cost = round(cost, 2) if cost is not None else None
@@ -421,6 +424,11 @@ def _persist_to_db(db_url: str, factory_id: str, sales, ar_rows, dept_rows):
     """Write extracted data to cretas_db system tables."""
     from sqlalchemy import create_engine, text
     from sqlalchemy.orm import sessionmaker
+    from smartbi.database.factory_scope import bind_factory, require_sync_target
+    for rows in (sales, ar_rows, dept_rows):
+        if any(row.get("factory_id") != factory_id for row in rows):
+            raise ValueError("Sync rows must belong to the target factory")
+    require_sync_target(factory_id)
     engine = create_engine(db_url, pool_pre_ping=True)
     Session = sessionmaker(bind=engine)
     session = Session()
@@ -431,6 +439,7 @@ def _persist_to_db(db_url: str, factory_id: str, sales, ar_rows, dept_rows):
     dept_count = 0
 
     try:
+        bind_factory(session, factory_id)
         # Replace only domains for which this workbook produced verified rows.
         # AR synchronization must never erase governed REVENUE/COST records.
         if sales:

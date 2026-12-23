@@ -411,6 +411,51 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
     /** 遍历中当前子树被 {@link PriceSpecOverride} 覆盖成的默认口径 (栈顶)。 */
     private static final ThreadLocal<Deque<String>> SPEC_OVERRIDES = ThreadLocal.withInitial(ArrayDeque::new);
 
+    private static final Set<String> BATCH_AMOUNTS = Set.of("unitPrice", "totalPrice", "totalValue");
+
+    // MaterialBatchDTO annotations are lost when the tool result becomes a page of Maps.
+    // Scope the exception to direct numeric fields on fresh rows in this response only.
+    private static final class MaskWalk {
+        final IdentityHashMap<Object, Boolean> visited;
+        final Set<Object> batchRows = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+
+        MaskWalk(IdentityHashMap<Object, Boolean> visited) {
+            this.visited = visited;
+        }
+
+        MaskWalk(Object body, String factoryId, boolean visible) {
+            this(new IdentityHashMap<>());
+            if (!(body instanceof ApiResponse<?> api)
+                    || !(api.getData() instanceof com.cretas.aims.dto.ai.IntentExecuteResponse reply)
+                    || !"MATERIAL_BATCH_QUERY".equals(reply.getIntentCode())
+                    || !"SUCCESS".equals(reply.getStatus())
+                    || !(reply.getResultData() instanceof Map<?, ?> page)
+                    || !(page.get("content") instanceof List<?> content)) return;
+
+            Map<Object, Object> result = new LinkedHashMap<>(page);
+            List<Object> rows = new java.util.ArrayList<>(content.size());
+            for (Object item : content) {
+                if (!(item instanceof Map<?, ?> row)) {
+                    rows.add(item);
+                    continue;
+                }
+                Map<Object, Object> copy = new LinkedHashMap<>(row);
+                boolean allowed = visible && factoryId != null && !factoryId.isBlank()
+                        && factoryId.equals(row.get("factoryId"))
+                        && row.get("id") instanceof String && row.get("batchNumber") instanceof String;
+                for (String key : BATCH_AMOUNTS) {
+                    if (copy.containsKey(key) && !(allowed && copy.get(key) instanceof Number)) {
+                        copy.put(key, null);
+                    }
+                }
+                rows.add(copy);
+                if (allowed) batchRows.add(copy);
+            }
+            result.put("content", rows);
+            reply.setResultData(result);
+        }
+    }
+
     private static final Set<String> MATERIAL_LINE_AMOUNTS = Set.of("unitPrice", "unitCost", "cost");
     private static final Set<String> MATERIAL_DERIVED_AMOUNTS = Set.of(
             "materialCost", "totalMaterialCost", "rawMaterialCost", "totalCost", "unitCost",
@@ -492,7 +537,7 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
                 // here can make mobile/web clients replay a completed POST. Unknown
                 // authenticated identities receive the same fail-closed field mask as
                 // a resolved user without either permission.
-                stripPriceFields(bodyToStrip, new IdentityHashMap<>(), new ArrayDeque<>(), false, false);
+                stripPriceFields(bodyToStrip, new MaskWalk(bodyToStrip, null, false), new ArrayDeque<>(), false, false);
             } catch (Exception e) {
                 log.warn("PriceFieldResponseAdvice strip failed for unresolved userId: {}", e.getMessage());
             }
@@ -542,18 +587,15 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
         boolean canViewFinance = decision.canViewFinance()
                 || "true".equals(requestAttribute(request, UPLOAD_AMOUNTS_VISIBLE_ATTRIBUTE));
 
-        // Full access — skip all stripping.
-        if (hiddenSpecs.isEmpty() && canViewFinance) {
-            return body;
-        }
-
-        // User lacks at least one permission — strip the relevant fields.
         // 所有价格口径都可见 + canViewFinance=F: only Rule 2b (finance upload columns) fires.
         // 任一价格口径不可见: 按字段口径逐个剥 @PriceSensitive。
         Object bodyToStrip = hiddenSpecs.isEmpty() ? body : copyListSummaryPayload(body);
         FIELD_VISIBILITY.set(visible);
         try {
-            stripPriceFields(bodyToStrip, new IdentityHashMap<>(), new ArrayDeque<>(), canViewPrices, canViewFinance);
+            MaskWalk walk = new MaskWalk(bodyToStrip, currentUser.getFactoryId(),
+                    visible.test(PriceSensitive.PURCHASE_OR_FINANCE));
+            // Full price access still requires factory isolation on material batch rows.
+            stripPriceFields(bodyToStrip, walk, new ArrayDeque<>(), canViewPrices, canViewFinance);
         } catch (Exception e) {
             // Defensive: never fail the response on a stripping error. Log and
             // pass through the body — admin-role parity preserved (no regression).
@@ -906,14 +948,18 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
                                    Deque<String> pathStack,
                                    boolean canViewPrices,
                                    boolean canViewFinance) {
+        stripPriceFields(obj, new MaskWalk(visited), pathStack, canViewPrices, canViewFinance);
+    }
+
+    private void stripPriceFields(Object obj,
+                                   MaskWalk state,
+                                   Deque<String> pathStack,
+                                   boolean canViewPrices,
+                                   boolean canViewFinance) {
         if (obj == null) {
             return;
         }
-        if (obj instanceof com.cretas.aims.dto.ai.IntentExecuteResponse reply && reply.isToolReadPriceVerified()) {
-            // The shared tool reply check sealed the text and data together.
-            return;
-        }
-        if (visited.containsKey(obj)) {
+        if (state.visited.containsKey(obj)) {
             return;
         }
 
@@ -931,7 +977,7 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
         // their contents are what we care about).
         if (obj instanceof Collection<?>) {
             for (Object item : (Collection<?>) obj) {
-                stripPriceFields(item, visited, pathStack, canViewPrices, canViewFinance);
+                stripPriceFields(item, state, pathStack, canViewPrices, canViewFinance);
             }
             return;
         }
@@ -942,7 +988,7 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
         // value-recursion when the key/path combination doesn't match a
         // price-pattern.
         if (obj instanceof Map<?, ?>) {
-            walkMapForKeyPatternStripping((Map<?, ?>) obj, visited, pathStack, canViewPrices, canViewFinance);
+            walkMapForKeyPatternStripping((Map<?, ?>) obj, state, pathStack, canViewPrices, canViewFinance);
             return;
         }
 
@@ -950,7 +996,7 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
         if (clazz.isArray() && !clazz.getComponentType().isPrimitive()) {
             Object[] arr = (Object[]) obj;
             for (Object item : arr) {
-                stripPriceFields(item, visited, pathStack, canViewPrices, canViewFinance);
+                stripPriceFields(item, state, pathStack, canViewPrices, canViewFinance);
             }
             return;
         }
@@ -962,7 +1008,7 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
 
         // Mark visited for project objects (post-container check)
         if (clazz.getName().startsWith(PROJECT_PACKAGE)) {
-            visited.put(obj, Boolean.TRUE);
+            state.visited.put(obj, Boolean.TRUE);
         }
 
         // Project object — locate & null @PriceSensitive fields, then descend.
@@ -987,7 +1033,7 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
         }
         try {
             stripOwnFields(obj, clazz, canViewPrices, overrides.peek());
-            descendChildren(obj, clazz, visited, pathStack, canViewPrices, canViewFinance);
+            descendChildren(obj, clazz, state, pathStack, canViewPrices, canViewFinance);
         } finally {
             if (pushed) overrides.pop();
         }
@@ -1038,7 +1084,7 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
      */
     @SuppressWarnings("unchecked")
     private void walkMapForKeyPatternStripping(Map<?, ?> rawMap,
-                                                IdentityHashMap<Object, Boolean> visited,
+                                                MaskWalk state,
                                                 Deque<String> pathStack,
                                                 boolean canViewPrices,
                                                 boolean canViewFinance) {
@@ -1062,6 +1108,9 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
 
             pathStack.push(key);
             try {
+                if (state.batchRows.contains(rawMap) && BATCH_AMOUNTS.contains(key) && value instanceof Number) {
+                    continue;
+                }
                 java.util.Set<String> approved = APPROVED_SCOPE.get();
                 if (approved != null && approved.contains(key) && isLeafScalar(value)) {
                     continue;
@@ -1112,7 +1161,7 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
                 }
 
                 // Default — recurse normally with the updated path.
-                stripPriceFields(value, visited, pathStack, canViewPrices, canViewFinance);
+                stripPriceFields(value, state, pathStack, canViewPrices, canViewFinance);
             } finally {
                 pathStack.pop();
             }
@@ -1180,7 +1229,7 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
 
     /** Walk reference fields of a project class and recurse into each non-null value. */
     private void descendChildren(Object obj, Class<?> clazz,
-                                  IdentityHashMap<Object, Boolean> visited,
+                                  MaskWalk state,
                                   Deque<String> pathStack,
                                   boolean canViewPrices,
                                   boolean canViewFinance) {
@@ -1205,7 +1254,7 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
                     if (child != null) {
                         pathStack.push(f.getName());
                         try {
-                            stripPriceFields(child, visited, pathStack, canViewPrices, canViewFinance);
+                            stripPriceFields(child, state, pathStack, canViewPrices, canViewFinance);
                         } finally {
                             pathStack.pop();
                         }

@@ -93,6 +93,48 @@ describe('FinanceAnalysis', () => {
 });
 
 describe('SalesAnalysis', () => {
+  it('clears empty periods and ignores late dimension responses after refresh', async () => {
+    const amount = (rawValue: number) => ({ overview: { kpiCards: [{ key: 'SALES_AMOUNT', title: '总销售额', rawValue, unit: '元' }] } });
+    const w = await show(SalesAnalysis, amount(124), {
+      ElButton: { template: '<button><slot /></button>' },
+      ElTable: { props: ['data'], template: '<div>{{ data[0].name }} {{ data[0].sales }}</div>' },
+    });
+    expect(w.get('.kpi-value').text()).toContain('124');
+    const refresh = w.findAll('button').find(b => b.text() === '刷新')!;
+    let release!: () => void;
+    let lateReturned = false;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    mocks.get.mockImplementation(async (_, opts) => {
+      if (opts.params.dimension) await pending;
+      if (opts.params.dimension === 'salesperson') {
+        lateReturned = true;
+        return { success: true, data: { ranking: [{ name: 'Late', value: 30 }] } };
+      }
+      return { success: true, data: amount(30) };
+    });
+    await refresh.trigger('click');
+    await flushPromises();
+    expect(w.get('.kpi-value').text()).toContain('30');
+    expect(lateReturned).toBe(false);
+    mocks.get.mockResolvedValue({ success: true, data: { overview: { kpiCards: [] } } });
+    await refresh.trigger('click');
+    await flushPromises();
+    expect(w.find('.kpi-value').exists()).toBe(false);
+    mocks.get.mockResolvedValue({ success: true, data: {
+      ...amount(0), salespersonRanking: [{ name: 'Current', value: 0 }],
+    } });
+    await refresh.trigger('click');
+    await flushPromises();
+    expect(w.get('.ranking-card').text()).toContain('Current 0');
+    release();
+    await flushPromises();
+    expect(lateReturned).toBe(true);
+    expect(w.get('.kpi-value').text()).toBe('0');
+    expect(w.get('.ranking-card').text()).toContain('Current 0');
+    expect(w.get('.ranking-card').text()).not.toContain('Late');
+    w.unmount();
+  });
+
   const count = { key: 'ORDER_COUNT', title: '订单数', value: '0', rawValue: 0, unit: '单' };
 
   it('reads top-level salespeople separately from the store ranking', async () => {

@@ -182,12 +182,91 @@ class TradeDocumentPostgresContractTest {
     }
 
     @Test
+    void largestBatchAbsorbsTheCentEvenWhenAnotherFractionIsLarger() {
+        tx.executeWithoutResult(s -> fees.register("A", new BatchFeeService.Registration("residual",
+                new BigDecimal("1.07"), List.of("heavy", "small", "unnamed", "medium"))));
+        var detail = fees.detail("A", "residual", false);
+        // 90:3:2:1 kg. The 3 kg line has the largest fractional cent, but not the largest mass.
+        assertThat(detail.lines()).extracting(BatchFeeService.Line::batchNumber)
+                .containsExactly("unnamed", "heavy", "medium", "small");
+        assertThat(detail.lines()).extracting(BatchFeeService.Line::allocated)
+                .containsExactly("1.01", "0.03", "0.02", "0.01");
+        assertThat(detail.lines().stream().map(line -> new BigDecimal(line.allocated()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo(detail.amount());
+    }
+
+    @Test
+    void largestBatchAlsoAbsorbsExcessFromRoundingUp() {
+        tx.executeWithoutResult(s -> fees.register("A", new BatchFeeService.Registration("excess",
+                new BigDecimal("0.85"), List.of("heavy", "medium", "small", "unnamed"))));
+        var detail = fees.detail("A", "excess", false);
+        assertThat(detail.lines()).extracting(BatchFeeService.Line::allocated)
+                .containsExactly("0.79", "0.03", "0.02", "0.01");
+        assertThat(detail.lines().stream().map(line -> new BigDecimal(line.allocated()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo(detail.amount());
+    }
+
+    @Test
+    void negativeResidualCanReduceLargestBatchBelowItsWholeCentShare() {
+        for (int kg : List.of(30, 13, 8, 4)) {
+            String id = "mass" + kg;
+            db.update("INSERT INTO material_batches VALUES (?,'A',?,1,25,null)", id, id);
+            db.update("INSERT INTO purchase_receive_items VALUES ('r',?,?,'kg',null)", id, kg);
+        }
+        tx.executeWithoutResult(s -> fees.register("A", new BatchFeeService.Registration("eleven-cents",
+                new BigDecimal("0.11"), List.of("mass4", "mass8", "mass13", "mass30"))));
+        var detail = fees.detail("A", "eleven-cents", false);
+        assertThat(detail.lines()).extracting(BatchFeeService.Line::batchNumber)
+                .containsExactly("mass30", "mass13", "mass8", "mass4");
+        assertThat(detail.lines()).extracting(BatchFeeService.Line::allocated)
+                .containsExactly("0.05", "0.03", "0.02", "0.01");
+        assertThat(detail.lines().stream().map(line -> new BigDecimal(line.allocated()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo(detail.amount());
+    }
+
+    @Test
+    void roundedSharesCanExhaustTheFeeBeforeTheLargestBatch() {
+        for (int i = 1; i <= 5; i++) {
+            String id = "extra" + i;
+            db.update("INSERT INTO material_batches VALUES (?,'A',?,1,25,null)", id, id);
+            db.update("INSERT INTO purchase_receive_items VALUES ('r',?,1,'kg',null)", id);
+        }
+        tx.executeWithoutResult(s -> fees.register("A", new BatchFeeService.Registration("five-cents",
+                new BigDecimal("0.05"), List.of("small", "extra1", "extra2", "extra3", "extra4", "extra5", "medium"))));
+        var detail = fees.detail("A", "five-cents", false);
+        assertThat(detail.lines().getFirst().batchNumber()).isEqualTo("medium");
+        assertThat(detail.lines()).extracting(BatchFeeService.Line::allocated)
+                .containsExactly("0.00", "0.01", "0.01", "0.01", "0.01", "0.01", "0.00");
+        assertThat(detail.lines().stream().map(line -> new BigDecimal(line.allocated()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo(detail.amount());
+    }
+
+    @Test
     void smallFeesBreakEqualRemaindersByActualMass() {
         tx.executeWithoutResult(s -> fees.register("A", new BatchFeeService.Registration("tiny",
                 new BigDecimal("0.03"), List.of("small", "medium", "heavy"))));
         // Exact shares in cents are 1.5, 1 and 0.5. The tied cent goes to heavy.
         assertThat(fees.detail("A", "tiny", false).lines()).extracting(BatchFeeService.Line::allocated)
                 .containsExactly("0.02", "0.01", "0.00");
+    }
+
+    @Test
+    void roundedSharesMayExhaustTheFeeBeforeTheLargestBatch() {
+        db.update("INSERT INTO material_batches VALUES ('four-kg','A','four-kg',1,25,null),"
+                + "('three-kg-a','A','three-kg-a',1,25,null),('three-kg-b','A','three-kg-b',1,25,null)");
+        db.update("INSERT INTO purchase_receive_items VALUES ('r','four-kg',4,'kg',null),"
+                + "('r','three-kg-a',3,'kg',null),('r','three-kg-b',3,'kg',null)");
+        tx.executeWithoutResult(s -> fees.register("A", new BatchFeeService.Registration("two-cents",
+                new BigDecimal("0.02"), List.of("three-kg-b", "four-kg", "three-kg-a"))));
+
+        var detail = fees.detail("A", "two-cents", false);
+
+        assertThat(detail.lines()).extracting(BatchFeeService.Line::batchNumber)
+                .containsExactly("four-kg", "three-kg-a", "three-kg-b");
+        assertThat(detail.lines()).extracting(BatchFeeService.Line::allocated)
+                .containsExactly("0.00", "0.01", "0.01");
+        assertThat(detail.lines().stream().map(line -> new BigDecimal(line.allocated()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo(detail.amount());
     }
 
     @Test
@@ -305,9 +384,12 @@ class TradeDocumentPostgresContractTest {
                     .andExpect(jsonPath("$.actionHint").isNotEmpty());
         }
         when(entry.modules.isModuleEnabled("C", "operations")).thenReturn(true);
-        // Legacy userId alone passes the interceptors but cannot authorize a factory write.
+        // A legacy userId without an authenticated actor is rejected by the interceptor as unauthenticated.
         for (var request : List.of(post(url).content(create), post(change).content(close))) {
-            entry.mvc.perform(request).andExpect(status().isForbidden()).andExpect(jsonPath("$.message").value("FACTORY_ONLY"));
+            entry.mvc.perform(request).andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.code").value(401))
+                    .andExpect(jsonPath("$.message").isNotEmpty());
         }
         entry.mvc.perform(entry.signed(post(url).content(create.replace("warehouse_manager", "factory_admin"))))
                 .andExpect(status().isBadRequest());

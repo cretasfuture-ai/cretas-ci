@@ -400,6 +400,12 @@ class OperatingReportNumericSafetyContractTest {
         checkClaim(snapshot, true, "上期销售额约人民币 {{sales.previous}}", "sales.previous", "sales.taxed");
     }
 
+    @Test void unrecognizedAmountLinkFailsClosedInsteadOfSkippingPeriodBinding() {
+        var snapshot = report("2026-12-20", "2026-12-20", false, true);
+        checkClaim(snapshot, false, "今日销售额约莫 {{sales.previous}}", "sales.previous");
+        checkClaim(snapshot, true, "今日销售额约为 {{sales.taxed}}", "sales.taxed");
+    }
+
     @Test void unsetPriceRequiresEvidenceForTheNamedCategory() {
         var snapshot = report("2026-12-20", "2026-12-20", false, false);
         checkClaim(snapshot, false, "包材单价未设置", "inventory.r.value");

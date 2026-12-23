@@ -352,7 +352,8 @@ public class OperatingReportCodec {
         while (tokens.find()) {
             String token = tokens.group();
             if (tokens.group(1) != null) {
-                if (period != null && VALUE_LINK.matcher(text.substring(end, tokens.start())).matches()) {
+                if (period != null) {
+                    if (!VALUE_LINK.matcher(text.substring(end, tokens.start())).matches()) return false;
                     String id = tokens.group(1).trim();
                     var metric = cited.stream().filter(m -> id.equals(m.id())).findFirst().orElse(null);
                     if (metric == null) return false;

@@ -109,8 +109,12 @@ describe('FIFO allocation and hold notices', () => {
       if (actionHint) {
         const hints = dialog!.findAll('.el-alert__title').map(node => node.text());
         const expected = notice ? ['Batch A unknown. Check unit.'] : [];
-        if (prefilled && actionHint.startsWith('Reserved')) expected.push(actionHint);
+        const normalizedHint = actionHint.trim();
+        if (prefilled && normalizedHint && normalizedHint !== 'Batch A unknown. Check unit.') expected.push(normalizedHint);
         expect(hints.filter(title => !title.includes('预填推荐批次'))).toEqual(expected);
+        if (!prefilled && normalizedHint && normalizedHint !== 'Batch A unknown. Check unit.') {
+          expect(dialog!.text()).toContain(normalizedHint);
+        }
         expect(page.findAllComponents({ name: 'HeldBatchLinks' }).map(link => link.props('rows'))).toEqual([[]]);
       }
       if (prefilled) {

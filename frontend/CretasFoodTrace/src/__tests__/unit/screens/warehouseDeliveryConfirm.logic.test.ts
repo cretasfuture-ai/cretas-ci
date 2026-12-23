@@ -43,7 +43,7 @@ describe('FIFO preview', () => {
       expect(page.getByText(/B1 2 kg/)).toBeTruthy();
       expect(page.getByText('Batch A unknown. Check unit.')).toBeTruthy();
       expect(page.queryAllByText(/^Reserved/).map(node => node.props.children))
-        .toEqual(actionHint?.startsWith('Reserved') ? [actionHint] : []);
+        .toEqual(actionHint?.trim().startsWith('Reserved') ? [actionHint.trim()] : []);
       expect(box.findAll((node: { props: { rows?: unknown } }) => node.props.rows === heldBatches)).toHaveLength(1);
       expect(page.queryByTestId('wh-shortfall-I1')).toBeNull();
       expect(page.queryByTestId('wh-shortfall-go-transfer-I1')).toBeNull();
@@ -56,7 +56,7 @@ describe('FIFO preview', () => {
     const page = render(React.createElement(WHDeliveryConfirmScreen));
     await page.findByTestId('wh-hold-notice-I1');
     expect(page.getByText('Batch A unknown. Check unit.')).toBeTruthy();
-    expect(page.queryByText('Reserved X')).toBeNull();
+    expect(page.getByText('Reserved X')).toBeTruthy();
     expect(page.queryByTestId('wh-shortfall-I1')).toBeNull();
   });
   it('keeps the transfer action and hint for a real shortage', async () => {

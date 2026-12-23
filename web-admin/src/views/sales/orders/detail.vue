@@ -3252,7 +3252,9 @@ async function handleQuickPayFull() {
           :type="item.stockWarehouses.length > 0 ? 'error' : 'warning'"
           :closable="false"
           :title="item.holdNotice || emptyStateTitle(item)"
-          :description="item.holdNotice ? undefined : emptyStateDesc(item)"
+          :description="item.holdNotice && item.stockHint && item.stockHint !== item.holdNotice
+            ? item.stockHint
+            : item.holdNotice ? undefined : emptyStateDesc(item)"
         />
         <el-alert v-if="item.allocations.length && item.holdNotice" type="warning"
           :closable="false" :title="item.holdNotice" />

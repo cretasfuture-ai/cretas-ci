@@ -1084,6 +1084,15 @@ async def factory_analysis(request: FactoryAnalysisRequest, http_request: Reques
                 mode, request.question, subjects, request.analysis_subject)
             if mode.get('mode') != 'ai':
                 resolved_subject, subject_error = None, 'FA_MODEL_ERROR'
+            else:
+                condition = mode.get('requiredFilter', '')
+                items = conversation.metric_items(mode, request.question)
+                if not _scope_excerpt(condition, request.question):
+                    subject_error = 'FA_FILTER_TEXT'
+                elif items is None:
+                    subject_error = 'FA_METRIC'
+                http_request.state.business_filter = condition
+                http_request.state.business_metrics = items
             if subject_error == 'FA_MULTIPLE':
                 http_request.state.matching_products = list(matches.values())
         else:

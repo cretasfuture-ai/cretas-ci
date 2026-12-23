@@ -538,8 +538,24 @@ java_manifest_has_stale_commit() {
     local build_commit
     [ -f "$manifest" ] || return 1
     build_commit=$(manifest_field "$manifest" build_commit)
+    # Never accept a selector change. A reviewed pre-merge build may be
+    # reused at deploy time only if the entire Git tree (including external
+    # Maven resources and build scripts) is identical. Keep its true SHA.
+    if [ -n "$TESTS" ] && [ "$(manifest_field "$manifest" target_tests)" != "$TESTS" ]; then
+        echo "WARN: Java manifest test selector changed" >&2
+        return 0
+    fi
     [ "$build_commit" = "$HEAD_SHA" ] && return 1
-    printf 'WARN: Java manifest build_commit=%s differs from HEAD=%s\n' "${build_commit:-missing}" "$HEAD_SHA" >&2
+    local built_tree head_tree
+    if [ "$PHASE" = deploy ] && [[ "$build_commit" =~ ^[0-9a-f]{40}$ ]] &&
+        git -C "$PROJECT_ROOT" cat-file -e "$build_commit^{commit}" 2>/dev/null &&
+        built_tree=$(git -C "$PROJECT_ROOT" rev-parse "$build_commit^{tree}" 2>/dev/null) &&
+        head_tree=$(git -C "$PROJECT_ROOT" rev-parse "$HEAD_SHA^{tree}") &&
+        [ "$built_tree" = "$head_tree" ]; then
+        echo "Java manifest equivalent tree=$head_tree build_commit=$build_commit release_commit=$HEAD_SHA; verifying artifact" >&2
+        return 1
+    fi
+    echo "WARN: Java manifest build commit missing or source tree changed" >&2
     return 0
 }
 
@@ -715,7 +731,7 @@ detect_parallel_risk() {
 #      新 main】, 前进过去会静默丢掉本次发布的内容, 这种情况必须让人来处理。
 #   4. 重试次数有界 (CRETAS_RELEASE_DRIFT_RETRIES, 默认 2), 防止和高频推送方互相追。
 #
-# 前进后重新执行整个入口。Java 本地制品要求 build_commit 匹配新 HEAD，
+# 前进后重新执行整个入口。Java 本地制品要求完整源码树与测试选择器匹配，
 # Web 制品继续按 tree 校验和复用。
 recover_from_main_drift() {
     local label=$1 origin_sha=$2 dirty=$3
@@ -737,7 +753,7 @@ recover_from_main_drift() {
     echo ""
     echo "⚠️  origin/main 在 $label 期间前进: $HEAD_SHA → $origin_sha"
     echo "   本次发布的提交已确认在新 main 中; 自动前进并重新执行 (第 $((DRIFT_ATTEMPT + 1))/$DRIFT_RETRY_BUDGET 次)"
-    echo "   按新 main 重新校验制品: 本地 Java manifest 核对 build_commit, Web manifest 核对 tree"
+    echo "   按新 main 重新校验制品: 本地 Java manifest 核对完整源码树与测试选择器, Web manifest 核对 tree"
     git -C "$PROJECT_ROOT" checkout --detach --quiet "$origin_sha" || {
         echo "ERROR: 无法前进到 $origin_sha" >&2
         return 1

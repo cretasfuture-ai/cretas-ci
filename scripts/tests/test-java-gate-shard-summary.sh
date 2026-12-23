@@ -16,12 +16,14 @@ for a in "$@"; do url=$a; done
 echo "$url" >> "$FAKE_DIR/calls"
 [ -e "$FAKE_DIR/api-fail" ] && exit 22
 case "$url" in
+  */actions/runs/*/jobs*) cat "$FAKE_DIR/jobs.json" ;;
   */actions/runs/*) cat "$FAKE_DIR/run.json" ;;
   */actions/workflows/*/runs*) cat "$FAKE_DIR/runs.json" ;;
   *) exit 22 ;;
 esac
 EOF
 chmod +x "$T/curl"
+echo '{"jobs":[{"name":"fast-contracts","status":"queued"}]}' > "$T/jobs.json"
 
 # case <名> <期望 rc> <result> <event> <runs.json 里的 id 列表> [api-fail]
 case_() {
@@ -45,6 +47,12 @@ case_ "cancelled + API 失败 ⇒ 红"              1 cancelled pull_request "10
 case_ "cancelled + merge_group ⇒ 红"           1 cancelled merge_group  "1001"
 grep -q '^SUPERSEDED: run 1000 .* run 1001' <(case_ "放行时打 SUPERSEDED 行" 0 cancelled pull_request "1001" >/dev/null; cat "$T/out.log") \
   && { echo "PASS SUPERSEDED 行带两个 run id"; n=$((n+1)); } || { echo "FAIL 放行时没打 SUPERSEDED 行"; fail=1; }
+
+echo '{"jobs":[{"name":"fast-contracts (ignored label)","conclusion":"success"}]}' > "$T/jobs.json"
+case_ "full-only 不接替普通闸" 1 cancelled pull_request "1001"
+echo '{"jobs":[{"name":"fast-contracts","conclusion":"skipped"}]}' > "$T/jobs.json"
+case_ "跳过不接替普通闸" 1 cancelled pull_request "1001"
+echo '{"jobs":[{"name":"fast-contracts","conclusion":"success"}]}' > "$T/jobs.json"
 
 # 变异对照: 把「id 更大」改成「id 不等于自己」, 「只有更旧的 run」那条必须由红变绿 ⇒ 证明上面那条断言守得住比较方向。
 sed 's/select(.id > \$me)/select(.id != $me)/' "$SUT" > "$T/mut.sh"

@@ -88,6 +88,11 @@ class JavaPrGateTieringContractTest {
         assertThat(evaluate(fastShard, pr("synchronize", FULL_READY, 21, "102")))
                 .as("the fast shards are covered by the final-candidate full suite").isEqualTo(false);
 
+        String pgShard = scalar(field(field(jobs, "postgres-reversal-concurrency-shard"), "if"));
+        assertThat(evaluate(pgShard, pr("labeled", FULL_READY, 21, "105"))).isEqualTo(false);
+        assertThat(evaluate(pgShard, pr("synchronize", FULL_READY, 21, "106"))).isEqualTo(true);
+        assertThat(evaluate(pgShard, pr("labeled", "ci-hosted", 21, "107"))).isEqualTo(true);
+
         // class lists live in files (sharded since 2026-11-10); the gate classes must stay on them
         assertThat(read(REPO_ROOT.resolve("scripts/ci/java-gate-fast-patterns.txt")))
                 .contains("*ContractTest", "*RepositoryQueryValidationTest", "FlywayVersionUniquenessTest",
@@ -132,6 +137,10 @@ class JavaPrGateTieringContractTest {
 
         assertThatThrownBy(() -> assertConcurrencyPolicy(group, "false", changes))
                 .isInstanceOf(AssertionError.class).hasMessageContaining("must cancel superseded");
+        String collision = group.replace("format('full-{0}', github.event.pull_request.number)",
+                "github.event.pull_request.number");
+        assertThatThrownBy(() -> assertConcurrencyPolicy(collision, "true", changes))
+                .isInstanceOf(AssertionError.class).hasMessageContaining("full run must not cancel");
         String sharedGroup = "java-pr-gate-${{ github.event.pull_request.number || github.ref }}";
         assertThatThrownBy(() -> assertConcurrencyPolicy(sharedGroup, "true", changes))
                 .isInstanceOf(AssertionError.class).hasMessageContaining("unrelated labels must not share");
@@ -141,7 +150,7 @@ class JavaPrGateTieringContractTest {
         var opened = pr("opened", "", 21, "101");
         String prGroup = groupKey(group, opened);
         for (var event : List.of(opened, pr("synchronize", "", 21, "102"), pr("reopened", "", 21, "103"),
-                pr("labeled", "ci-hosted", 21, "104"), pr("labeled", FULL_READY, 21, "105"))) {
+                pr("labeled", "ci-hosted", 21, "104"))) {
             assertThat(groupKey(group, event)).as("same PR gate concurrency key for %s", event).isEqualTo(prGroup);
             assertThat(evaluate(cancel, event)).as("new PR runs must cancel superseded runs").isEqualTo(true);
             assertThat(evaluate(changes, event)).as("eligible PR events must run changes").isEqualTo(true);
@@ -152,6 +161,9 @@ class JavaPrGateTieringContractTest {
                 .isNotEqualTo(prGroup)
                 .isNotEqualTo(groupKey(group, pr("labeled", "triaged", 21, "108")));
         assertThat(evaluate(changes, unrelated)).as("unrelated labels must skip changes").isEqualTo(false);
+        var finalLabel = pr("labeled", FULL_READY, 21, "105");
+        assertThat(groupKey(group, finalLabel)).as("full run must not cancel required checks").isNotEqualTo(prGroup);
+        assertThat(evaluate(changes, finalLabel)).isEqualTo(true);
         var unrelatedOnCandidate = with(unrelated, LABEL_NAMES, List.of(FULL_READY, "documentation"));
         assertThat(groupKey(group, unrelatedOnCandidate)).isNotEqualTo(prGroup);
         assertThat(evaluate(changes, unrelatedOnCandidate)).isEqualTo(false);
@@ -221,7 +233,17 @@ class JavaPrGateTieringContractTest {
             boolean fast = check.id().equals("fast-contracts");
             assertRequiredCheck(check, changed, "changed PR", true);
             assertRequiredCheck(check, unchanged, "run=false PR", false);
-            assertRequiredCheck(check, fullReady, "java-full-ready label event", !fast);
+            boolean javaGate = fast || check.id().equals("postgres-reversal-concurrency");
+            assertThat(evaluate(check.changesIf(), fullReady)).isEqualTo(javaGate);
+            var labelEvent = javaGate ? fullReady : with(fullReady, "needs.changes.result", "skipped");
+            assertThat(reportedName(check.jobIf(), check.name(), labelEvent)).isNotEqualTo(check.id());
+            if (javaGate) {
+                for (Node step : check.steps().subList(1, check.steps().size())) {
+                    assertThat(evaluate(scalar(field(step, "if")), labelEvent)).isEqualTo(false);
+                }
+            } else {
+                assertThat(evaluate(check.jobIf(), labelEvent)).isEqualTo(false);
+            }
             assertRequiredCheck(check, with(changed, LABEL_NAMES, List.of(FULL_READY)),
                     "new head retaining java-full-ready", !fast);
             assertRequiredCheck(check, hosted, "ci-hosted label event", true);
@@ -240,7 +262,7 @@ class JavaPrGateTieringContractTest {
     @Test
     @DisplayName("required checks fail when changes fails, even if work would otherwise be skipped")
     void requiredChecksFailClosedOnChangeDetectionFailure() throws IOException {
-        var fullReady = pr("labeled", FULL_READY, 21, "125");
+        var fullReady = pr("synchronize", FULL_READY, 21, "125");
         var failed = with(fullReady, "needs.changes.result", "failure");
         for (RequiredCheck check : requiredChecks()) {
             Node guard = check.steps().getFirst();
@@ -260,7 +282,7 @@ class JavaPrGateTieringContractTest {
     @DisplayName("negative control: the old job-level path and full-ready filters lose the required names")
     void requiredCheckNameAssertionsRejectOldJobFilters() throws IOException {
         var unchanged = with(pr("synchronize", "", 21, "126"), "needs.changes.outputs.run", "false");
-        var fullReady = pr("labeled", FULL_READY, 21, "127");
+        var fullReady = pr("synchronize", FULL_READY, 21, "127");
         for (RequiredCheck check : requiredChecks()) {
             boolean java = check.id().equals("fast-contracts") || check.id().equals("postgres-reversal-concurrency");
             String oldCondition = "${{ " + (java ? "always()" : "!cancelled()")

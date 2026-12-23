@@ -64,11 +64,12 @@ PATH_GUARD = "needs.changes.outputs.run != 'false'"
 SKIPPED_CHANGES = "needs.changes.result != 'skipped'"
 FAILED_CHANGES = "needs.changes.result != 'success'"
 FULL_READY = "!contains(github.event.pull_request.labels.*.name, 'java-full-ready')"
+NOT_FULL_EVENT = "github.event.label.name != 'java-full-ready'"
 CLI_JOB = "factory-restore-cli"
 CLI_PATH_GUARD = "needs.changes.outputs.restore_cli != 'false'"
 STEP_FILTERED = {
     ("java-gate-pr", "fast-contracts"): ("always()", [PATH_GUARD, FULL_READY]),
-    ("java-gate-pr", "postgres-reversal-concurrency"): ("always()", [PATH_GUARD]),
+    ("java-gate-pr", "postgres-reversal-concurrency"): ("always()", [PATH_GUARD, NOT_FULL_EVENT]),
     ("rn-gate", "jest"): ("!cancelled()", [PATH_GUARD]),
     ("web-admin-gate", "vitest"): ("!cancelled()", [PATH_GUARD]),
 }
@@ -190,7 +191,7 @@ def filtered_problems(name, doc, patterns_file_text=None):
             bad.append("%s/%s: if 缺 !cancelled()/always() —— changes 失败时下游会被跳过 (=必需检查通过)" % (name, jn))
     if name == "java-gate-pr":
         job = jobs.get(CLI_JOB) or {}
-        if job.get("name") != CLI_JOB or if_terms(job.get("if")) != sorted(["!cancelled()", SKIPPED_CHANGES, CLI_PATH_GUARD]):
+        if job.get("name") != CLI_JOB or if_terms(job.get("if")) != sorted(["!cancelled()", SKIPPED_CHANGES, CLI_PATH_GUARD, NOT_FULL_EVENT]):
             bad.append(f"{name}/{CLI_JOB}: 作业必须使用固定名称和独立的 fail-safe 路径判定")
         changes = ch or {}
         path_step = next((s for s in changes.get("steps", []) if s.get("id") == "restore-paths"), {})

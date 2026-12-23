@@ -115,7 +115,7 @@
         "usernameRequired": "请填写登录用户名",
         "usernameMinLength": "登录用户名至少 3 个字符",
         "passwordRequired": "请设置初始密码",
-        "passwordShared": "请设置一个不同的初始密码",
+        "passwordAdvice": "建议登录后修改初始密码，可稍后处理",
         "passwordOuterWhitespace": "密码开头和结尾不能有空格",
         "nameRequired": "请填写姓名",
         "phoneRequired": "请填写手机号",

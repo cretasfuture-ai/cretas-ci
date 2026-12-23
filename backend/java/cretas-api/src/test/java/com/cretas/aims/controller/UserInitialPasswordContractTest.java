@@ -13,7 +13,6 @@ import com.cretas.aims.service.impl.UserServiceImpl;
 import com.cretas.aims.utils.ExcelUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -56,18 +55,13 @@ class UserInitialPasswordContractTest {
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"   "})
-    void requiresAnExplicitInitialPassword(String password) throws Exception {
+    void rejectsMissingPassword(String password) throws Exception {
         assertRejected(password, "INITIAL_PASSWORD_REQUIRED", "user.initialPasswordRequired");
     }
 
-    @Test
-    void rejectsTheRetiredSharedPassword() throws Exception {
-        assertRejected("123456", "INITIAL_PASSWORD_SHARED", "user.initialPasswordShared");
-    }
-
-    @Test
-    void storesTheHashOfTheSuppliedPassword() throws Exception {
-        String password = "Example!Pass9";
+    @ParameterizedTest
+    @ValueSource(strings = {"123456", "Example!Pass9"})
+    void storesOnlyTheHashOfTheInitialPassword(String password) throws Exception {
         when(users.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
         mvc.perform(post("/api/mobile/F006/users").requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE, HR)
                         .contentType(MediaType.APPLICATION_JSON)

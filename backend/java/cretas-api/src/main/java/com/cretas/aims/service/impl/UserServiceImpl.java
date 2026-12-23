@@ -90,10 +90,6 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException(400, ErrorMessages.text("user.initialPasswordRequired"))
                     .withCode("INITIAL_PASSWORD_REQUIRED").withHintTarget("password");
         }
-        if ("123456".equals(password.strip())) {
-            throw new BusinessException(400, ErrorMessages.text("user.initialPasswordShared"))
-                    .withCode("INITIAL_PASSWORD_SHARED").withHintTarget("password");
-        }
         // 检查用户名是否已存在（用户名全局唯一）
         if (userRepository.countByUsernameIncludingDeleted(request.getUsername()) > 0) {
             throw new BusinessException(409, "用户名已存在")

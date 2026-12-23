@@ -64,7 +64,7 @@ on:
 
 concurrency:
   # An unrelated label must never cancel a queued or running gate for this PR.
-  group: rn-gate-${{ (github.event.action == 'labeled' && github.event.label.name != 'ci-hosted' && github.event.label.name != 'java-full-ready' && format('ignored-label-{0}', github.run_id)) || github.ref }}
+  group: rn-gate-${{ (github.event.action == 'labeled' && github.event.label.name != 'ci-hosted' && format('ignored-label-{0}', github.run_id)) || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -76,7 +76,7 @@ jobs:
   # 2026-11-19 (Steve「其他检查也上 mini」): 本作业兼做 mini 路由, ⛔ 必须留在托管机上 (放 mini 上 mini 一满它自己也排队)。
   # 可信 base 路由验证合并组来源、心跳、空闲槽与队列，再输出 runner。
   changes:
-    if: ${{ github.event.action != 'labeled' || github.event.label.name == 'ci-hosted' || github.event.label.name == 'java-full-ready' }}
+    if: ${{ github.event.action != 'labeled' || github.event.label.name == 'ci-hosted' }}
     runs-on: ${{ (vars.CI_RUNNER_ALL_MINI == '1' && github.event_name != 'merge_group' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !contains(github.event.pull_request.labels.*.name, 'ci-hosted')) && 'cretas-mini' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
@@ -128,7 +128,7 @@ jobs:
 
   jest:
     # GitHub 不展开 skipped job 的 name 表达式。run=false 时仅跳过实际工作步骤。
-    name: ${{ (github.event.action == 'labeled' && github.event.label.name != 'ci-hosted' && github.event.label.name != 'java-full-ready') && 'jest (ignored label)' || 'jest' }}
+    name: ${{ (github.event.action == 'labeled' && github.event.label.name != 'ci-hosted') && 'jest (ignored label)' || 'jest' }}
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' }}
     # 2026-08-26: 组织 Actions 免费额度(2000 分钟/月)用尽后, 托管 runner 起不来

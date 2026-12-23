@@ -545,6 +545,20 @@ run_commit_reuse_release() {
         run_release --phase deploy --base-sha "$BASE_SHA" --tests StartupTest \
             --confirm-prod YES-PROD --no-prefer-ci-artifact
 }
+run_commit_reuse_release || { cat "$CASE_OUTPUT"; fail 'equivalent tree not reused'; }
+assert_contains "$manifest" "build_commit=$old_commit"
+assert_log_count 0 "FIXTURE_MAVEN $current_commit" "$CASE_LOG"
+assert_log_count 1 'JAVA_DEPLOY --env prod' "$CASE_LOG"
+assert_contains "$CASE_OUTPUT" 'RELEASE_JAVA_STATUS=build:reused,deploy:success'
+[ "$(unzip -p "$installed" build-commit.txt)" = "$old_commit" ] || fail 'JAR provenance changed'
+echo 'ok - identical source tree across merge reuses reviewed JAR without Maven'
+
+# A change outside the backend subtree can still alter packaged resources.
+mkdir -p "$CASE_REPO/backend/python/common"
+commit_change backend/python/common/locales.json
+publish_head
+current_commit=$(git -C "$CASE_REPO" rev-parse HEAD)
+: >"$CASE_LOG"
 run_commit_reuse_release || { cat "$CASE_OUTPUT"; fail 'release did not rebuild the stale manifest'; }
 assert_contains "$manifest" "build_commit=$current_commit"
 assert_log_count 1 "FIXTURE_MAVEN $current_commit" "$CASE_LOG"
@@ -560,6 +574,19 @@ assert_log_count 0 'FIXTURE_MAVEN' "$CASE_LOG"
 assert_log_count 1 'JAVA_DEPLOY --env prod' "$CASE_LOG"
 assert_contains "$CASE_OUTPUT" 'RELEASE_JAVA_STATUS=build:reused,deploy:success'
 [ "$(unzip -p "$installed" build-commit.txt)" = "$current_commit" ] || fail 'deployment did not reuse the current JAR'
+for invalid in selector corrupt; do
+    : >"$CASE_LOG"
+    if [ "$invalid" = selector ]; then
+        sed -i 's/^target_tests=.*/target_tests=WrongTest/' "$manifest"
+    else
+        printf broken >"$(dirname "$manifest")/$(sed -n 's/^jar_path=//p' "$manifest")"
+    fi
+    run_commit_reuse_release || { cat "$CASE_OUTPUT"; fail "bad $invalid fallback"; }
+    assert_log_count 1 'FIXTURE_MAVEN' "$CASE_LOG"
+    assert_contains "$manifest" 'target_tests=StartupTest'
+    unzip -tqq "$installed" || fail 'invalid installed jar'
+done
+
 echo 'ok - matching manifest reuses the current JAR without rebuilding'
 
 # origin/main 在制品校验/回退构建期间前进, 且本次发布的提交【已在】新 main 里:

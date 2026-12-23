@@ -94,15 +94,15 @@ class StageModelGuardTest(unittest.TestCase):
             self.assertEqual(router._refuse_reason("aliyun_c_vl", banned), "stage_model_not_approved")
         self.assertEqual(router._refuse_reason("aliyun_c_vl", "qwen-max"), "stage_model_not_approved")
 
-    def test_stage_glm_requires_cap_and_decision_slot(self):
-        os.environ.update(STAGE_DECISION_PROVIDER='aliyun_c_vl/glm-5.4', STAGE_DECISION_CAP='60',
+    def test_stage_glm_requires_counter_and_decision_slot(self):
+        os.environ.update(STAGE_DECISION_PROVIDER='aliyun_c_vl/glm-5.4',
                           STAGE_DECISION_COUNTER='fixture', AI_DECISION_GLM_ENABLED='1')
         token = router._CHOICE_PAIR.set(('aliyun_c_vl', 'glm-5.4'))
         try:
             self.configure()
             self.assertIsNone(router._refuse_reason('aliyun_c_vl', 'glm-5.4', fallback_slot='decision'))
             self.assertEqual(router._refuse_reason('aliyun_c_vl', 'glm-5.4', fallback_slot='chat'), 'stage_model_not_approved')
-            os.environ.pop('STAGE_DECISION_CAP')
+            os.environ.pop('STAGE_DECISION_COUNTER')
             self.assertEqual(router._refuse_reason('aliyun_c_vl', 'glm-5.4', fallback_slot='decision'), 'stage_model_not_approved')
         finally:
             router._CHOICE_PAIR.reset(token)

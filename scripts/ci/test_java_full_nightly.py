@@ -16,8 +16,20 @@ AGG = FLOW["jobs"]["aggregate"]
 SUMMARY, UPLOAD = JOB["steps"][-2:]
 
 
+@pytest.mark.parametrize("job, count", [
+    ("fast-contracts-shard", 8),
+    ("postgres-reversal-concurrency-shard", 7),
+])
+def test_pr_shards_can_run_in_one_wave(job, count):
+    flow = yaml.safe_load(WORKFLOW.with_name("java-gate-pr.yml").read_text(encoding="utf-8"))
+    strategy = flow["jobs"][job]["strategy"]
+    assert strategy["fail-fast"] is False
+    assert strategy["matrix"]["shard"] == list(range(count))
+    assert strategy["max-parallel"] == count
+
+
 def test_call_and_matrix():
-    assert nightly.N == 16
+    assert nightly.N == 32
     assert FLOW[True]["workflow_call"] == {"inputs": {"write_baseline": {"type": "boolean", "default": False}}}
     assert JOB["strategy"] == {"fail-fast": False, "matrix": {"shard": list(range(nightly.N))}}
     assert AGG["needs"] == "full-suite" and AGG["if"] == "always()"

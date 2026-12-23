@@ -1,13 +1,14 @@
-"""Stage-only decision quota. SQLite serializes reservations across workers."""
+"""Stage-only decision usage meter. SQLite serializes reservations across workers."""
 import datetime
 import math
 import os
 import sqlite3
+import threading
 from contextlib import closing, contextmanager
 from contextvars import ContextVar
 from time import monotonic
 
-LIMIT = 60
+_meter_lock = threading.Lock()
 _deadline = ContextVar("stage_decision_deadline", default=None)
 
 
@@ -53,7 +54,7 @@ def requested():
 
 
 def enabled():
-    return (requested() and os.environ.get("STAGE_DECISION_CAP") == "60"
+    return (requested()
             and bool(os.environ.get("STAGE_DECISION_COUNTER"))
             and os.environ.get("AI_DECISION_GLM_ENABLED") == "1")
 
@@ -63,19 +64,22 @@ def reserve():
     if not enabled():
         raise RuntimeError("stage_decision_not_configured")
     day = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)).date().isoformat()
+    # Queue local writers before opening SQLite. Other processes still use BEGIN IMMEDIATE.
+    if not _meter_lock.acquire(timeout=remaining_s(timeout_s())):
+        raise RuntimeError("stage_decision_counter_unavailable")
     try:
-        with closing(sqlite3.connect(os.environ["STAGE_DECISION_COUNTER"], timeout=remaining_s(5))) as db, db:
+        with closing(sqlite3.connect(os.environ["STAGE_DECISION_COUNTER"], timeout=remaining_s(timeout_s()))) as db, db:
             db.execute("BEGIN IMMEDIATE")
             db.execute("CREATE TABLE IF NOT EXISTS calls (day TEXT PRIMARY KEY, count INTEGER NOT NULL)")
             row = db.execute("SELECT count FROM calls WHERE day = ?", (day,)).fetchone()
             count = row[0] if row else 0
-            if not isinstance(count, int) or count < 0 or count > LIMIT:
+            if not isinstance(count, int) or count < 0:
                 raise ValueError("invalid counter")
-            if count >= LIMIT:
-                raise RuntimeError("decision_cap_hit")
             remaining_s(5)  # Lock contention may have consumed the remaining turn.
             db.execute("INSERT OR REPLACE INTO calls VALUES (?, ?)", (day, count + 1))
     except RuntimeError:
         raise
     except Exception as exc:
         raise RuntimeError("stage_decision_counter_unavailable") from exc
+    finally:
+        _meter_lock.release()

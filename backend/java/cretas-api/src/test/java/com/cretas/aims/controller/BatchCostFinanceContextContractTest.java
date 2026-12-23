@@ -64,6 +64,7 @@ class BatchCostFinanceContextContractTest {
     }
     @Autowired WebApplicationContext context;
     @MockBean FormalFinishedOutputScope scope;
+    @MockBean com.cretas.aims.service.production.PendingProductionCost pendingProductionCost;
     @MockBean com.cretas.aims.service.quality.QualityDefectItemService defectItems;
     @MockBean com.cretas.aims.service.OssEvidencePreview evidencePreview;
     @Autowired MobileService mobile;

@@ -19,6 +19,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import jakarta.persistence.EntityManager;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -36,6 +37,13 @@ public class PaymentRecordServiceImpl implements PaymentRecordService {
     private final CustomerRepository customerRepository;
     private final ArApService arApService;
     private final ApplicationEventPublisher eventPublisher;
+
+    /**
+     * Payment numbers are allocated inside the record-payment transaction.  The
+     * advisory lock serializes allocation and insertion across application
+     * instances without changing the existing PAY-YYYYMMDD-XXXX contract.
+     */
+    private final EntityManager entityManager;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private FinanceRowScopeQuery financeRowScopeQuery;
@@ -78,7 +86,7 @@ public class PaymentRecordServiceImpl implements PaymentRecordService {
 
         PaymentRecord record = new PaymentRecord();
         record.setFactoryId(factoryId);
-        record.setPaymentNumber(generatePaymentNumber());
+        record.setPaymentNumber(generatePaymentNumber(factoryId));
         record.setSalesOrderId(salesOrderId);
         record.setCustomerId(so.getCustomerId());
         record.setCustomerName(so.getCustomerId() != null ?
@@ -166,7 +174,7 @@ public class PaymentRecordServiceImpl implements PaymentRecordService {
         if (financeRowScopeQuery != null) financeRowScopeQuery.requireOwner(factoryId, recordedBy);
         PaymentRecord record = new PaymentRecord();
         record.setFactoryId(factoryId);
-        record.setPaymentNumber(generatePaymentNumber());
+        record.setPaymentNumber(generatePaymentNumber(factoryId));
         // SO/customer fields 留 null (AP, 不关联销售订单)
         record.setAmount(amount);
         record.setPaymentDate(LocalDate.now());
@@ -298,9 +306,30 @@ public class PaymentRecordServiceImpl implements PaymentRecordService {
         return financeRowScopeQuery == null ? null : financeRowScopeQuery.recordCreators(factoryId);
     }
 
-    private String generatePaymentNumber() {
+    private String generatePaymentNumber(String factoryId) {
         String dateStr = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        long count = paymentRecordRepository.count() + 1;
+        String lockSeed = "payment-number:" + factoryId + ":" + dateStr;
+        entityManager.createNativeQuery(
+                        "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(CAST(:lockSeed AS text), 0))")
+                .setParameter("lockSeed", lockSeed)
+                .getSingleResult();
+
+        // A deleted payment still owns its number in the audit history.
+        Number existing = (Number) entityManager.createNativeQuery(
+                        "SELECT COALESCE(MAX(CAST(SUBSTRING(payment_number FROM 14 FOR 4) AS BIGINT)), 0) "
+                                + "FROM payment_records "
+                                + "WHERE factory_id = :factoryId "
+                                + "AND payment_number LIKE :prefix "
+                                + "AND payment_number ~ :pattern")
+                .setParameter("factoryId", factoryId)
+                .setParameter("prefix", "PAY-" + dateStr + "-%")
+                .setParameter("pattern", "^PAY-" + dateStr + "-[0-9]{4}$")
+                .getSingleResult();
+        long count = existing.longValue() + 1;
+        if (count > 9999) {
+            throw new com.cretas.aims.exception.BusinessException(409,
+                    "当日收款编号已达到上限，请联系管理员处理");
+        }
         return String.format("PAY-%s-%04d", dateStr, count);
     }
 }

@@ -286,7 +286,7 @@ public class ReportController {
             report.put("customerPrepayments", null);
         }
         return ApiResponse.success(SalesAmountProjection.project(report,
-                !priceMaskResolver.shouldMaskPrice(authorization, PriceSensitive.SALES)));
+                !maskSalesAmounts(authorization)));
     }
 
     // quality 和 equipment 报表已移至 ProcessingController
@@ -325,7 +325,7 @@ public class ReportController {
                 factoryId, effectiveStartDate, effectiveEndDate);
         Map<String, Object> report = reportService.getSalesReport(factoryId, effectiveStartDate, effectiveEndDate);
         return ApiResponse.success(SalesAmountProjection.project(report,
-                !priceMaskResolver.shouldMaskPrice(authorization, PriceSensitive.SALES)));
+                !maskSalesAmounts(authorization)));
     }
 
     // cost-analysis 已移至 AIController (通过 Python AI 服务计算)
@@ -493,7 +493,7 @@ public class ReportController {
         Map<String, Object> report = reportService.getCustomReport(factoryId, parameters);
         report = new CustomReportVisibility(maskReportCosts(authorization),
                 priceMaskResolver.shouldMaskPrice(authorization),
-                priceMaskResolver.shouldMaskPrice(authorization, PriceSensitive.SALES)).project(report, String.valueOf(parameters.get("reportType")));
+                maskSalesAmounts(authorization)).project(report, String.valueOf(parameters.get("reportType")));
         return ApiResponse.success(report);
     }
 
@@ -672,6 +672,14 @@ public class ReportController {
                 copy.remove("totalValue");
             }
             return copy;
+        }
+    }
+
+    private boolean maskSalesAmounts(String authorization) {
+        try {
+            return priceMaskResolver == null || priceMaskResolver.shouldMaskPrice(authorization, PriceSensitive.SALES);
+        } catch (RuntimeException unavailable) {
+            return true;
         }
     }
 

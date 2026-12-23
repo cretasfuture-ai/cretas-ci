@@ -316,6 +316,9 @@ class ArApAmountScopePostgresContractTest {
         var writer = new com.cretas.aims.dto.user.UserDTO();
         writer.setId(priceHidden.id());
         when(mobile.getUserFromToken("fixture")).thenReturn(writer);
+        var financeReader = new com.cretas.aims.dto.user.UserDTO();
+        financeReader.setId(finance.id());
+        when(mobile.getUserFromToken("sales-fixture")).thenReturn(financeReader);
         var arApController = new ArApController(ledger, mapper, mobile, null, null);
         ReflectionTestUtils.setField(arApController, "amountAccess", amountAccess);
         ReflectionTestUtils.setField(arApController, "financeRowScopeQuery", financeScope);
@@ -467,9 +470,15 @@ class ArApAmountScopePostgresContractTest {
 
     @Test
     void jsonAndCustomReportsUsePagePolicyAndPreserveOperatingReceipts() throws Exception {
+        // Revenue requires an independent sales grant and an authenticated report request.
+        var overrides = new java.util.HashMap<>(grants.getRoleModuleOverride());
+        overrides.put("finance_manager", Map.of("finance", "rw", "analytics", "r", "sales", "r"));
+        grants.setRoleModuleOverride(overrides);
+        grants = configs.save(grants);
+        permissions.invalidateCache();
         for (AuthenticatedActor actor : List.of(finance, priceHidden, noLedger, platform)) {
             boolean visible = actor == finance;
-            JsonNode report = getData(actor, "reports/finance");
+            JsonNode report = actor == finance ? salesAuthorizedReport(actor) : getData(actor, "reports/finance");
             assertFinanceEndpoint(report, visible);
             if (actor == platform) {
                 // B646 (Steve 12-09): 平台账号跨厂看应收/应付总览、账龄金额遮盖并带提示, 笔数照常。
@@ -550,9 +559,11 @@ class ArApAmountScopePostgresContractTest {
             assertBalances(response.path("data").path("data"), visible);
         }
         setFinanceLevel("r");
-        JsonNode readOnlyFinance = getData(finance, "reports/finance");
+        JsonNode readOnlyFinance = salesAuthorizedReport(finance);
         assertFinanceEndpoint(readOnlyFinance, false);
-        assertThat(readOnlyFinance.get("totalRevenue").isNull()).isTrue();
+        // A ledger downgrade must not revoke this user's independent sales grant.
+        assertThat(readOnlyFinance.get("totalRevenue").decimalValue()).isEqualByComparingTo("710.15");
+        assertThat(getData(finance, "reports/finance").get("totalRevenue").isNull()).isTrue();
         // Same account retains report entry via the original price grant but loses the finance page grant.
         grants.setRoleModuleOverride(Map.of("finance_manager", Map.of("finance", "-", "analytics", "r"),
                 "viewer", Map.of("finance", "r", "analytics", "r", "sales", "r")));
@@ -761,12 +772,13 @@ class ArApAmountScopePostgresContractTest {
 
     @Test
     void denialNoticeDoesNotReplaceAnAllowedOperatingRevenueReply() throws Exception {
-        grants.setRoleModuleOverride(Map.of("viewer", Map.of("finance", "rw", "analytics", "r"),
+        grants.setRoleModuleOverride(Map.of("viewer", Map.of("finance", "rw", "sales", "r", "analytics", "r"),
                 "procurement_manager", Map.of("finance", "-", "analytics", "r", "procurement", "rw"),
-                "finance_manager", Map.of("finance", "rw", "analytics", "r")));
+                "finance_manager", Map.of("finance", "rw", "sales", "r", "analytics", "r")));
         configs.save(grants);
         permissions.invalidateCache();
         var tool = new ReportFinanceTool();
+        ReflectionTestUtils.setField(tool, "priceView", advice);
         ReflectionTestUtils.setField(tool, "objectMapper", mapper);
         ReflectionTestUtils.setField(tool, "reportService", reports);
         var intent = AIIntentConfig.builder().intentCode("REPORT_FINANCE").intentName("Report")
@@ -782,8 +794,14 @@ class ArApAmountScopePostgresContractTest {
         var realFormatter = formatter;
         var realPrices = (PriceVisibility) ReflectionTestUtils.getField(amountAccess, "prices");
         var deniedPrices = mock(PriceVisibility.class);
-        // Under the 12-09 policy no real role can see revenue while being denied AR/AP amounts.
+        // The viewer is granted sales amounts independently of the ledger decision.
+        var originalThresholds = ReflectionTestUtils.getField(permissions, "thresholdResolver");
+        var thresholds = mock(com.cretas.aims.service.canvas.ThresholdResolverService.class);
+        when(thresholds.getString(FACTORY,
+                com.cretas.aims.service.canvas.ThresholdKeys.SALES_PERMISSION_AMOUNT_VIEW, null))
+                .thenReturn("finance_manager,viewer");
         try {
+        ReflectionTestUtils.setField(permissions, "thresholdResolver", thresholds);
         for (String entry : List.of("ordinary", "sse")) {
             for (ReplyCase shape : cases) {
                 var actor = shape.visible() ? finance : priceHidden;
@@ -826,6 +844,7 @@ class ArApAmountScopePostgresContractTest {
             ReflectionTestUtils.setField(amountAccess, "prices", realPrices);
             formatter = realFormatter;
         }
+        try {
         for (String entry : List.of("ordinary", "sse")) {
             var response = entry.equals("sse") ? stream(tool, intent, UUID.randomUUID().toString(), noLedger, null)
                     : ordinary(tool, intent, noLedger, null);
@@ -833,6 +852,9 @@ class ArApAmountScopePostgresContractTest {
             String json = mapper.writeValueAsString(response);
             assertThat(json).contains(DENIED).doesNotContain("710.15");
             AMOUNTS.values().forEach(amount -> assertThat(json).doesNotContain(amount));
+        }
+        } finally {
+            ReflectionTestUtils.setField(permissions, "thresholdResolver", originalThresholds);
         }
     }
 
@@ -1282,6 +1304,13 @@ class ArApAmountScopePostgresContractTest {
         customer.setCreditLimit(new BigDecimal("10000"));
         when(customers.findByIdAndFactoryId("CREDIT", FACTORY)).thenReturn(Optional.of(customer));
         return customers;
+    }
+
+    private JsonNode salesAuthorizedReport(AuthenticatedActor actor) throws Exception {
+        return mapper.readTree(http.perform(get("/api/mobile/{factoryId}/reports/finance", FACTORY)
+                        .header("Authorization", "Bearer sales-fixture")
+                        .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE, actor).requestAttr("userId", actor.id()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray()).required("data");
     }
 
     private JsonNode getData(AuthenticatedActor actor, String path) throws Exception {

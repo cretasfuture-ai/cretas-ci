@@ -90,6 +90,15 @@ class PushRetryTest(unittest.TestCase):
 
 
 class ProjectionTest(unittest.TestCase):
+    def test_authorized_order_lines(self):
+        payload = json.loads(json.dumps(PAYLOAD))
+        rows = [dict(orderNo="QA1", orderDate="2026-12-21", productName=n, quantity="3") for n in ("A", "B")]
+        payload["data"].update(sales_order=[dict(r, amount="91") for r in rows], invoice=[{"id": "INV"}])
+        body = p.build_request({"source_factory_id": "local", "include_sales_orders": True},
+                               {"id": "qa", "finished": "2026-12-21T10:00:00+08:00"}, payload)
+        self.assertEqual(body["datasets"]["sales_order"], rows)
+        self.assertNotIn("invoice", body["datasets"])
+
     def test_report_snapshot_excludes_order_amounts_and_financial_documents(self):
         cycle = {"id": "fixture", "finished": "2026-11-15T00:01:00+00:00"}
 

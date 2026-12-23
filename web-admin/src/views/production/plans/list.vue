@@ -4555,6 +4555,8 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
         stripe
         border
         class="wide-table business-list-table"
+        tabindex="0"
+        :aria-label="t('production.plans_list.text_7f75c8c59ed2')"
         style="width: 100%"
         :row-class-name="planRowClassName"
         @selection-change="handleSelectionChange"
@@ -4644,7 +4646,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
         <CompatTableColumn
           prop="status"
           :label="t('production.plans_list.label_6320b4a8722a')"
-          width="100"
+          width="130"
           align="center"
           :filters="productionStatusFilters"
           :filter-method="filterProductionStatus"
@@ -7041,7 +7043,6 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.wide-table :deep(.el-scrollbar__bar.is-horizontal) { opacity: 1; }
 // 缺陷 51: 多成品批次时的「分配工序操作员」选择框。
 .assign-operator-picker-hint {
   margin: 0 0 12px;
@@ -7134,8 +7135,29 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
   flex-wrap: wrap;
 }
 
-.business-list-table {
+.page-wrapper :deep(.business-list-table) {
   flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  container-type: inline-size;
+}
+
+// ProductionTable uses fixed layout, which can collapse min-width-only columns to zero.
+.page-wrapper :deep(.business-list-table > table) {
+  table-layout: auto;
+}
+
+.page-wrapper :deep(.business-list-table :is(th, td)) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+// Keep the plan number and product visible even with the sidebar open.
+@container (max-width: 1150px) {
+  .page-wrapper :deep(.business-list-table__actions) {
+    position: static;
+    box-shadow: none;
+  }
 }
 
 :deep(tbody tr.plan-row-pending > td) {
@@ -7221,12 +7243,11 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
 .plan-number-link {
   display: inline-flex;
   max-width: 100%;
-  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
 
   :deep(span) {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
   }
 }
 
@@ -7683,11 +7704,11 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
 }
 
 .plan-product-name {
-  overflow: hidden;
   min-width: 0;
+  max-width: 24rem;
   color: var(--text-color-primary, var(--cs-text));
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .workflow-preview-trigger {

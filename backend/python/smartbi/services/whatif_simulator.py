@@ -30,10 +30,37 @@ class MissingCostError(ValueError):
     """The upload has no cost figure, so profit cannot be simulated (B676-R2)."""
 
 
-# Columns whose name says money goes out never count as revenue (B676-R2): a generic
-# 金额/合计 column such as 采购金额 or 成本合计 used to be summed as income.
-_COST_WORDS = ('成本', '采购', '费用', '支出', '工资', '租金', '房租', '进货',
-               'cost', 'cogs', 'purchase', 'expense', 'wage', 'rent')
+# Match quantity units as separate labels, so 配件销售额 stays valid.
+_QUANTITY_UNIT = re.compile(
+    r"(?<![^\W_])(?:[千万]?[件吨箱斤个台瓶袋包盒套克升双只]|订单[数量]|台数|箱数|瓶数|毫升|打|"
+    r"orders|bottles?|bags?|packs?|pairs?|sets?|pallets?|oz|cartons?|dozens?|lbs?|ml|[lg])(?![^\W_])"
+)
+
+# Bare Sales (including Net Sales) is a revenue label. An explicit suffix
+# needs monetary meaning because uploaders can supply arbitrary count units.
+_SALES_COUNT_PREFIX = re.compile(
+    r"#[a-z\s_-]*\Z|(?<![a-z])(?:(?:number|no)[\s_-]+|(?:no\.|#)[\s_-]*)of(?![a-z])"
+)
+_SALES_SUFFIX = re.compile(r"(?<![a-z])(?:sales|revenue)(?![a-z])(.*)$")
+_MONEY_UNIT = r"(?:usd|cad|aud|nzd|cny|rmb|eur|gbp|hkd|sgd|jpy|inr|[$¥￥€£₹]|[千万亿]?元|人民币|美元|港元|欧元)"
+_SALES_MONEY = re.compile(
+    r"(?:amount|value|revenue|total|金额|合计)?[\s_:/-]*"
+    rf"(?:[(（\[]?\s*{_MONEY_UNIT}\s*[)）\]]?)?"
+)
+
+_NON_REVENUE_WORDS = (
+    '成本', '采购', '费用', '支出', '工资', '租金', '房租', '进货',
+    '退款', '退货', '库存', '数量', '销量', '占比', '增长率',
+    '同比', '环比', '增幅', '增速', 'growth',
+    'share', 'ratio', 'percentage', 'percent', 'pct', 'proportion',
+    'yoy', 'mom', 'yo y', 'mo m',  # _header_text splits YoY and MoM at the last capital.
+    'cost', 'cogs', 'purchase', 'expense', 'wage', 'rent',
+    'refund', 'refunds', 'refunded', 'return', 'returns', 'returned', 'inventory', 'stock',
+    'unit', 'units', 'quantity', 'qty', 'count', 'volume',
+    'pc', 'pcs', 'piece', 'pieces', 'box', 'boxes', 'case', 'cases', '件数',
+    'kg', 'kgs', 'kilogram', 'kilograms', '公斤', '千克', 'ton', 'tons',
+    'liter', 'liters', 'litre', 'litres',
+)
 
 
 @dataclass
@@ -159,18 +186,31 @@ class WhatIfSimulator:
 
         B676 (2026-12-11): no revenue -> MissingRevenueError (was a synthetic 1,000,000).
         B676-R2: no cost column -> MissingCostError (cost was 75% of revenue from
-        default ratios); generic 金额/合计 columns that name a cost are never revenue;
+        default ratios); only standalone amount labels qualify as a fallback;
         the columns actually used are returned so the caller can see the basis.
         """
         cs = CostStructure()
         cols_lower = {c: self._header_text(c) for c in df.columns}
 
-        revenue_col = self._find_column(cols_lower, [
-            '营业收入', '收入', '销售额', '销售收入', 'revenue', 'sales',
+        revenue_candidates = {}
+        for col, label in cols_lower.items():
+            if '%' in label or '％' in label or _QUANTITY_UNIT.search(label):
+                continue
+            sales = _SALES_SUFFIX.search(label)
+            if sales and _SALES_COUNT_PREFIX.search(label, 0, sales.start()):
+                continue
+            if sales and not _SALES_MONEY.fullmatch(sales.group(1).strip(" _:-")):
+                continue
+            revenue_candidates[col] = label
+        revenue_col = self._find_column(revenue_candidates, [
+            '营业收入', '收入', '销售额', '销售收入', '销售金额', 'revenue', 'sales',
             '总收入', '营收',
-        ], exclude=_COST_WORDS)
+        ], exclude=_NON_REVENUE_WORDS)
         if not revenue_col:
-            revenue_col = self._find_column(cols_lower, ['金额', 'amount', '合计'], exclude=_COST_WORDS)
+            # A total has no implied unit, and qualified amounts may be refunds.
+            revenue_col = next((col for col, label in cols_lower.items()
+                                if label.strip() in ('金额', '金额（元）', '金额(元)', 'amount')
+                                or re.fullmatch(rf"amount\s*\(\s*{_MONEY_UNIT}\s*\)", label.strip())), None)
         if not revenue_col:
             raise MissingRevenueError(
                 "上传表中未找到收入列（如营业收入、销售额），无法进行价格模拟")

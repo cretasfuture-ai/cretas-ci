@@ -21,7 +21,6 @@ def stage_env(monkeypatch, tmp_path, aliyun_enabled_offline):
     monkeypatch.delenv('STAGE_DECISION_TIMEOUT_S', raising=False)
     monkeypatch.delenv('STAGE_DECISION_TURN_BUDGET_S', raising=False)
     monkeypatch.setenv('STAGE_DECISION_PROVIDER', 'aliyun_c_vl/glm-5.4')
-    monkeypatch.setenv('STAGE_DECISION_CAP', '60')
     monkeypatch.setenv('STAGE_DECISION_COUNTER', str(tmp_path / 'counter.db'))
     monkeypatch.setenv('AI_DECISION_GLM_ENABLED', '1')
     monkeypatch.setenv('LLM_ALIYUN_DECISION_ENABLED', '0')
@@ -133,9 +132,10 @@ async def test_stage_choice_overrides_short_caller_timeout(transport):
 
 
 @pytest.mark.asyncio
-async def test_shortlist_timeout_spends_last_reservation(stage_env, transport, monkeypatch):
-    for _ in range(59):
-        stage.reserve()
+async def test_shortlist_timeout_continues_after_sixty(stage_env, transport, monkeypatch):
+    stage.reserve()
+    with closing(sqlite3.connect(stage_env)) as db, db:
+        db.execute('UPDATE calls SET count=59')
 
     async def timeout(*args, **kwargs):
         transport.append(kwargs['json']['model'])
@@ -148,23 +148,27 @@ async def test_shortlist_timeout_spends_last_reservation(stage_env, transport, m
     with closing(sqlite3.connect(stage_env)) as db:
         assert db.execute('SELECT count FROM calls').fetchall() == [(60,)]
     assert await matcher.shortlist('test', 'role', ROWS) is None
-    with pytest.raises(router.LLMChainExhausted, match='decision_cap_hit'):
-        await router.call_aliyun_decision_choice('test', [('A', 'a')])
-    assert transport == ['glm-5.4']
+    assert transport == ['glm-5.4'] * 2
+    with closing(sqlite3.connect(stage_env)) as db:
+        assert db.execute('SELECT count FROM calls').fetchall() == [(61,)]
 
 
 @pytest.mark.asyncio
 async def test_incomplete_stage_refuses_shortlist(stage_env, transport, monkeypatch):
-    monkeypatch.delenv('STAGE_DECISION_CAP')
+    monkeypatch.delenv('STAGE_DECISION_COUNTER')
     assert await DecisionMatcher().shortlist('test', 'role', ROWS) is None
     assert transport == [] and not stage_env.exists()
 
 
-def test_counter_limit_reset_and_failure(stage_env, monkeypatch):
-    for _ in range(60):
-        stage.reserve()
-    with pytest.raises(RuntimeError, match='decision_cap_hit'):
-        stage.reserve()
+def test_counter_usage_reset_and_failure(stage_env, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    stage.reserve()
+    with closing(sqlite3.connect(stage_env)) as db, db:
+        db.execute('UPDATE calls SET count=60')
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(pool.map(lambda _: stage.reserve(), range(12)))
+    with closing(sqlite3.connect(stage_env)) as db:
+        assert db.execute('SELECT count FROM calls').fetchone() == (72,)
     with sqlite3.connect(stage_env) as db:
         db.execute("UPDATE calls SET day='2000-01-01'")
     stage.reserve()
@@ -180,7 +184,7 @@ def test_accounts_and_router_guard(stage_env, monkeypatch):
     token = router._CHOICE_PAIR.set(('aliyun_c_vl', 'glm-5.4'))
     try:
         assert router._request_chain(router.SLOT.DECISION, None) == [('aliyun_c_vl', 'glm-5.4')]
-        monkeypatch.delenv('STAGE_DECISION_CAP')
+        monkeypatch.delenv('STAGE_DECISION_COUNTER')
         assert router._request_chain(router.SLOT.DECISION, None) == []
         assert router._glm_accounts() == []
     finally:
@@ -189,9 +193,8 @@ def test_accounts_and_router_guard(stage_env, monkeypatch):
     assert router._glm_accounts() == ['aliyun_a_vl', 'aliyun_c_vl', 'aliyun_b_vl']
 
 
-def test_cap_hit_has_no_fallback(stage_env, monkeypatch):
-    for _ in range(60):
-        stage.reserve()
+def test_meter_failure_has_no_fallback(stage_env, monkeypatch):
+    monkeypatch.setenv('STAGE_DECISION_COUNTER', str(stage_env / 'bad'))
     async def forbidden(*args, **kwargs):
         pytest.fail('another provider was called')
     monkeypatch.setattr(router, '_typed_choice', forbidden)
@@ -201,7 +204,7 @@ def test_cap_hit_has_no_fallback(stage_env, monkeypatch):
         return await router.call_aliyun_decision_choice('state', [('a', 'A')])
     monkeypatch.setattr(fallback, 'aliyun_intent', intent)
     result = asyncio.run(fallback.run_fallback(None, 'query', 'role', [], [], {}, fallback.FallbackThresholds()))
-    assert result.reason == 'decision_cap_hit'
+    assert result.reason == 'no_model_signal'
     assert result.intent is None
 
 
@@ -220,7 +223,7 @@ def test_registry_assert_rejects_always_on_glm(monkeypatch):
 
 def test_incomplete_stage_config_blocks_purpose_even_with_cloud(stage_env, monkeypatch):
     from ai.matcher.decision import DecisionMatcher
-    monkeypatch.delenv('STAGE_DECISION_CAP')
+    monkeypatch.delenv('STAGE_DECISION_COUNTER')
     assert stage.requested() and not stage.enabled()
     for name in ('decision_cloud_enabled', 'decision_choice_available', 'aliyun_decision_enabled'):
         monkeypatch.setattr(router, name, lambda: True)

@@ -124,7 +124,7 @@ public class OrderCostBreakdownService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cretas.aims.repository.bom.BomSeasoningItemRepository bomSeasoningItemRepository;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.beans.factory.annotation.Autowired
     private com.cretas.aims.service.production.PendingProductionCost pendingProductionCost;
 
     private static final BigDecimal HUNDRED = new BigDecimal("100");

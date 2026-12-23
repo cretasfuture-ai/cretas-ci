@@ -535,7 +535,8 @@ public class DisposalRecordService implements IDisposalRecordService {
 
             BigDecimal beforeProduced = fgBatch.getProducedQuantity() != null
                     ? fgBatch.getProducedQuantity() : BigDecimal.ZERO;
-            BigDecimal afterProduced = beforeProduced.subtract(disposalQty);
+            BigDecimal delta = disposalQty.negate();
+            BigDecimal afterProduced = beforeProduced.add(delta);
 
             BigDecimal priorUnitCost = fgBatch.getUnitCost();
             BigDecimal unitCost = priorUnitCost;
@@ -550,7 +551,7 @@ public class DisposalRecordService implements IDisposalRecordService {
                 finishedGoodsAdjustmentLogRepository.save(FinishedGoodsAdjustmentLog.builder()
                         .factoryId(fgBatch.getFactoryId())
                         .batchId(fgBatch.getId())
-                        .adjustmentQuantity(disposalQty.negate())
+                        .adjustmentQuantity(delta)
                         .beforeProduced(beforeProduced)
                         .afterProduced(afterProduced)
                         .reason(reason)
@@ -558,7 +559,7 @@ public class DisposalRecordService implements IDisposalRecordService {
                                 ? RETURN_TO_CUSTOMER : "SCRAP")
                         .operatorId(approverId != null ? approverId.longValue() : null)
                         .build());
-                deductFinishedGoods(fgBatch, afterProduced);
+                deductFinishedGoods(fgBatch, afterProduced, delta);
                 return BigDecimal.ZERO;
             }
             if (unitCost == null && returnedGoodsCostResolver != null) {
@@ -592,7 +593,7 @@ public class DisposalRecordService implements IDisposalRecordService {
             FinishedGoodsAdjustmentLog logEntry = FinishedGoodsAdjustmentLog.builder()
                     .factoryId(fgBatch.getFactoryId())
                     .batchId(fgBatch.getId())
-                    .adjustmentQuantity(disposalQty.negate()) // 负数
+                    .adjustmentQuantity(delta)
                     .beforeProduced(beforeProduced)
                     .afterProduced(afterProduced)
                     .reason(reason)
@@ -600,7 +601,7 @@ public class DisposalRecordService implements IDisposalRecordService {
                     .operatorId(approverId != null ? approverId.longValue() : null)
                     .build();
             finishedGoodsAdjustmentLogRepository.save(logEntry);
-            deductFinishedGoods(fgBatch, afterProduced);
+            deductFinishedGoods(fgBatch, afterProduced, delta);
             return valuateFinishedGoodsCost(disposalQty, unitCost);
         }
 
@@ -677,12 +678,10 @@ public class DisposalRecordService implements IDisposalRecordService {
         return qty.multiply(unitCost).setScale(2, RoundingMode.HALF_UP);
     }
 
-    /** 扣 producedQuantity; 可用为 0 标 DEPLETED (预留量仍在实物上, 不能因为可用为 0 就藏起来)。 */
-    private void deductFinishedGoods(FinishedGoodsBatch fgBatch, BigDecimal afterProduced) {
+    /** 只有可售批实物扣空才标耗尽，保留质量和冻结状态。 */
+    private void deductFinishedGoods(FinishedGoodsBatch fgBatch, BigDecimal afterProduced, BigDecimal delta) {
         fgBatch.setProducedQuantity(afterProduced);
-        if (fgBatch.physicalBalance().signum() <= 0) {
-            fgBatch.setStatus(FinishedGoodsBatch.Status.DEPLETED);
-        }
+        fgBatch.reconcileQuantityStatus(delta);
         finishedGoodsBatchRepository.save(fgBatch);
     }
 

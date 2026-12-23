@@ -68,6 +68,9 @@ class MaterialBatchAiPriceContractTest {
         other.put("factoryId", "OTHER");
         var reply = IntentExecuteResponse.builder().intentCode("MATERIAL_BATCH_QUERY").status("SUCCESS")
                 .resultData(Map.of("content", List.of(local, Map.copyOf(other)))).build();
+        // ToolReadPriceGuard marks a response verified after the permission recheck;
+        // factory isolation must still be applied row by row before publication.
+        reply.setToolReadPriceVerified(true);
         var content = response(reply, request).at("/resultData/content");
         assertThat(content.get(0)).isEqualTo(mapper.valueToTree(local));
         for (String key : List.of("unitPrice", "totalPrice", "totalValue")) {

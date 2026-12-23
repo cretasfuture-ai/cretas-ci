@@ -427,7 +427,6 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
             this(new IdentityHashMap<>());
             if (!(body instanceof ApiResponse<?> api)
                     || !(api.getData() instanceof com.cretas.aims.dto.ai.IntentExecuteResponse reply)
-                    || reply.isToolReadPriceVerified()
                     || !"MATERIAL_BATCH_QUERY".equals(reply.getIntentCode())
                     || !"SUCCESS".equals(reply.getStatus())
                     || !(reply.getResultData() instanceof Map<?, ?> page)
@@ -596,7 +595,6 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
             MaskWalk walk = new MaskWalk(bodyToStrip, currentUser.getFactoryId(),
                     visible.test(PriceSensitive.PURCHASE_OR_FINANCE));
             // Full price access still requires factory isolation on material batch rows.
-            if (hiddenSpecs.isEmpty() && canViewFinance) return body;
             stripPriceFields(bodyToStrip, walk, new ArrayDeque<>(), canViewPrices, canViewFinance);
         } catch (Exception e) {
             // Defensive: never fail the response on a stripping error. Log and
@@ -959,10 +957,6 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
                                    boolean canViewPrices,
                                    boolean canViewFinance) {
         if (obj == null) {
-            return;
-        }
-        if (obj instanceof com.cretas.aims.dto.ai.IntentExecuteResponse reply && reply.isToolReadPriceVerified()) {
-            // The shared tool reply check sealed the text and data together.
             return;
         }
         if (state.visited.containsKey(obj)) {

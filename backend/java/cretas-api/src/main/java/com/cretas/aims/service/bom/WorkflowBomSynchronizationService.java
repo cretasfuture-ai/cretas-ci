@@ -306,17 +306,16 @@ public class WorkflowBomSynchronizationService {
         //    出路: 只要有一个钉在目标修订上的 DRAFT family 覆盖了全部终端, 就当它是要收编的那份,
         //    发布时由 synchronizeForPublish 整体激活(publishingWorkflowId 让 lineage 闸放行)。
         String adoptableDraftRecipeId = null;
-        // 只要缺的是「终端没有生效 BOM」且没有冲突, 就找可收编的草稿 family; 收编成立时旧 family 上的
-        // 其它缺项(它的行怎么映射到新端口)一并作废 —— 那些行不会被迁移, 迁移结果就是这个 DRAFT family 本身。
-        // A prepared target-revision draft also resolves a newly-added input.
-        // Looking only at the old ACTIVE recipe would otherwise make an upgrade
-        // impossible even after the operator completed the new draft's BOM.
+        // A complete draft pinned to this exact revision is the prepared publication family.
+        // Even if the ACTIVE family can be migrated, cloning it would discard newly edited
+        // branch seasoning and packaging rows in the prepared draft.
         if (conflicts.isEmpty()
-                && missing.stream().anyMatch(item -> "BOM_FAMILY_OUTPUTS_INCOMPLETE".equals(item.getCode())
+                && (missing.isEmpty() || missing.stream().anyMatch(item -> "BOM_FAMILY_OUTPUTS_INCOMPLETE".equals(item.getCode())
                         || "BOM_WORKFLOW_INPUT_ITEM_MISSING".equals(item.getCode())
-                        || requiresSeasoningInput(item))) {
+                        || requiresSeasoningInput(item)))) {
+            List<WorkflowBomSyncPreflightResponse.SyncIssue> draftIssues = new ArrayList<>();
             List<String> adoptable = findAdoptableDraftFamilies(
-                    factoryId, target, active.getProductTypeId(), targetOutputProductIds);
+                    factoryId, target, active.getProductTypeId(), targetOutputProductIds, draftIssues);
             if (adoptable.size() > 1) {
                 // 终审 #509: 两个都合格时 ⛔ 不按 OrderByProductTypeIdAsc 静默择一 —— 报冲突让人选
                 conflicts.add(issue(
@@ -328,6 +327,8 @@ public class WorkflowBomSynchronizationService {
             } else if (adoptable.size() == 1) {
                 adoptableDraftRecipeId = adoptable.getFirst();
                 missing.clear();
+            } else if (missing.isEmpty()) {
+                missing.addAll(draftIssues);
             }
         }
         WorkflowBomSyncPreflightResponse.Classification classification =
@@ -424,6 +425,15 @@ public class WorkflowBomSynchronizationService {
             return recipeService.activateRecipe(
                     factoryId, preflight.getAdoptableDraftRecipeId(), operatorId, targetRevision.getWorkflowId());
         }
+        if (!preflight.isCanCompleteAutomatically()) {
+            var issues = preflight.getConflicts().isEmpty() ? preflight.getMissingItems() : preflight.getConflicts();
+            var firstIssue = issues.isEmpty() ? null : issues.getFirst();
+            throw new BusinessException(409, firstIssue == null
+                    ? ErrorMessages.text("bom.syncUnavailable") : firstIssue.getMessage())
+                    .withCode("WORKFLOW_BOM_SYNC_" + preflight.getClassification().name())
+                    .withHint(firstIssue == null ? ErrorMessages.text("bom.syncUnavailableHint") : firstIssue.getAction())
+                    .withHintTarget(firstIssue == null ? "bom" : firstIssue.getField());
+        }
         return recipeService.synchronizeActiveBomToWorkflowRevision(
                 factoryId, productTypeId, targetRevision, operatorId);
     }
@@ -436,7 +446,8 @@ public class WorkflowBomSynchronizationService {
             String factoryId,
             ProductProcessWorkflowRevision target,
             String anchorProductTypeId,
-            Set<String> requiredProductTypeIds) {
+            Set<String> requiredProductTypeIds,
+            List<WorkflowBomSyncPreflightResponse.SyncIssue> draftIssues) {
         List<BomRecipe> drafts = recipeRepository
                 .findByFactoryIdAndWorkflowRevisionIdAndStatusOrderByProductTypeIdAsc(
                         factoryId, target.getId(), BomRecipe.Status.DRAFT);
@@ -455,15 +466,18 @@ public class WorkflowBomSynchronizationService {
                     .filter(d -> Objects.equals(d.getProductTypeId(), anchorProductTypeId))
                     .findFirst().orElse(family.getFirst()).getId();
             BomRecipe anchor = family.stream().filter(member -> anchorId.equals(member.getId())).findFirst().orElseThrow();
-            if (!recipeService.findRetainedCostIssues(factoryId, anchor, target.getId()).isEmpty()) {
+            var retainedIssues = recipeService.findRetainedCostIssues(factoryId, anchor, target.getId());
+            if (!retainedIssues.isEmpty()) {
+                draftIssues.addAll(retainedIssues);
                 continue;
             }
             try {
                 recipeService.validateDraftForPublish(factoryId, anchorId, target);
                 hits.add(anchorId);
             } catch (BusinessException invalidDraft) {
-                // Keep the original missing-input/output result. A header-only
-                // draft is not evidence that publication can complete.
+                draftIssues.add(issue(
+                        invalidDraft.getErrorCode() == null ? "BOM_WORKFLOW_DRAFT_INVALID" : invalidDraft.getErrorCode(),
+                        null, null, null, "bomFamily", invalidDraft.getMessage(), invalidDraft.getActionHint()));
             }
         }
         return hits;

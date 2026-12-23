@@ -1074,14 +1074,36 @@ async def factory_analysis(request: FactoryAnalysisRequest, http_request: Reques
             request, http_request, factory_id, base_scope, recommendation_data)
         resolved_subject = natural_scope.get('analysis_subject')
     else:
-        from smartbi.services.factory_charts import cross_dimension
-        by_product_charts = any(
-            item["familyId"].endswith((cross_dimension.SALES_QUANTITY, cross_dimension.SALES_AMOUNT,
-                                       "production.products", "production.product-share"))
-            for item in conversation.semantic_catalog(recommendation_data.get('recommendations') or []))
-        resolved_subject, subject_error = conversation.resolve_subject(
-            request.question, subjects, request.analysis_subject, defer_bare=configured_blacklake,
-            grouping_ok=by_product_charts)
+        if source == 'upload':
+            from common.smartbi_analysis_cache import request_scope
+
+            mode = await conversation.business_scope(
+                request.question, factory_id, base_scope, subjects,
+                recommendation_data.get('recommendations') or [], (), cache_scope=request_scope(http_request))
+            resolved_subject, subject_error, matches = conversation.planned_subject(
+                mode, request.question, subjects, request.analysis_subject)
+            if mode.get('mode') != 'ai':
+                resolved_subject, subject_error = None, 'FA_MODEL_ERROR'
+            else:
+                condition = mode.get('requiredFilter', '')
+                items = conversation.metric_items(mode, request.question)
+                if not _scope_excerpt(condition, request.question):
+                    subject_error = 'FA_FILTER_TEXT'
+                elif items is None:
+                    subject_error = 'FA_METRIC'
+                http_request.state.business_filter = condition
+                http_request.state.business_metrics = items
+            if subject_error == 'FA_MULTIPLE':
+                http_request.state.matching_products = list(matches.values())
+        else:
+            from smartbi.services.factory_charts import cross_dimension
+            by_product_charts = any(
+                item["familyId"].endswith((cross_dimension.SALES_QUANTITY, cross_dimension.SALES_AMOUNT,
+                                           "production.products", "production.product-share"))
+                for item in conversation.semantic_catalog(recommendation_data.get('recommendations') or []))
+            resolved_subject, subject_error = conversation.resolve_subject(
+                request.question, subjects, request.analysis_subject, defer_bare=configured_blacklake,
+                grouping_ok=by_product_charts)
         period_question = request.question
         for item in subjects:
             if str(item.get('id')) == resolved_subject:
@@ -1089,7 +1111,8 @@ async def factory_analysis(request: FactoryAnalysisRequest, http_request: Reques
                 break
         natural_scope, natural_error = (planned_scope, None) if planned_scope is not None else _natural_analysis_period(
             request, period_question, base_scope, source, _exact_day_ranges(http_request, source, recommendation_data))
-    if natural_error or (business_plan and subject_error):
+    model_subject_error = source == 'upload' and bool(subject_error)
+    if natural_error or model_subject_error or (business_plan and subject_error):
         scope = natural_scope if business_plan else base_scope
         try:
             context = await conversation.create_shared_context(owner, source, upload_id, scope)
@@ -1098,7 +1121,7 @@ async def factory_analysis(request: FactoryAnalysisRequest, http_request: Reques
                 raise HTTPException(exc.status_code, exc.detail) from None
             raise
         try:
-            if business_plan:
+            if business_plan or model_subject_error:
                 response = await _scope_clarification(request, http_request, factory_id, context, recommendation_data,
                                                 subjects, scope, subject_error, subject_error or natural_error)
             else:
@@ -1221,6 +1244,51 @@ async def _factory_analysis_turn(request: FactoryAnalysisRequest, http_request: 
                     scope.pop(native_period.STOCK_KEY, None)
                 return await _scope_clarification(request, http_request, factory_id, context, recommendation_data,
                     subjects, scope, subject_error, subject_error or period_error)
+    elif context.source == 'upload':
+        # Upload turns use the decision model on every request, including
+        # context-bound follow-ups. Reusing the old subject resolver here
+        # loses grouping, metric, and joined-upload decisions on turn two.
+        from common.smartbi_analysis_cache import request_scope
+
+        mode = await conversation.business_scope(
+            request.question, factory_id, explicit_scope, subjects,
+            recommendation_data.get('recommendations') or [], context.history,
+            cache_scope=request_scope(http_request))
+        subject, subject_error, matches = conversation.planned_subject(
+            mode, request.question, subjects, request.analysis_subject)
+        if mode.get('mode') != 'ai':
+            subject, subject_error = None, 'FA_MODEL_ERROR'
+        else:
+            condition = mode.get('requiredFilter', '')
+            items = conversation.metric_items(mode, request.question)
+            if not _scope_excerpt(condition, request.question):
+                subject_error = 'FA_FILTER_TEXT'
+            elif items is None:
+                subject_error = 'FA_METRIC'
+            # Joint inspection metrics require a single product. A continuation
+            # may reuse the prior selection only if this turn still authorizes it.
+            previous = explicit_scope.get('analysis_subject')
+            if (not subject_error and subject is None and mode.get('subjectKind') == 'none'
+                    and explicit_scope.get('uploadedJoinSelection') and previous in current_subject_ids
+                    and items and all(item['familyId'] == 'production.inspection_fused' for item in items)):
+                subject = previous
+            http_request.state.business_subject = subject
+            http_request.state.business_filter = condition
+            http_request.state.business_metrics = items
+        if subject_error == 'FA_MULTIPLE':
+            http_request.state.matching_products = list(matches.values())
+        period_question = request.question
+        for item in subjects:
+            if str(item.get('id')) == subject:
+                period_question = period_question.replace(str(item.get('label', '')), ' ')
+                break
+        scope, period_error = _natural_analysis_period(
+            request, period_question, explicit_scope, context.source,
+            _exact_day_ranges(http_request, context.source, recommendation_data))
+        # A follow-up's model decision owns the subject for this turn.  Never
+        # let the context's previous product leak into a new named, grouped,
+        # or all-products question.
+        scope['analysis_subject'] = subject
     else:
         subject, subject_error = conversation.resolve_subject(
             request.question, subjects, request.analysis_subject, defer_bare=configured_blacklake)

@@ -10,6 +10,14 @@ import com.cretas.aims.repository.CostLaborRateRuleRepository;
 import com.cretas.aims.repository.PieceRateRuleRepository;
 import com.cretas.aims.repository.ProductionReportRepository;
 import com.cretas.aims.repository.config.FactoryCostSettingsRepository;
+import com.cretas.aims.repository.integration.ExternalSourceSnapshotRepository;
+import com.cretas.aims.service.integration.ExternalDataset;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
+import com.cretas.aims.service.integration.ExternalSystem;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
 import com.cretas.aims.service.PieceRateRuleSelection;
 import com.cretas.aims.service.processsecret.ProcessSecretAccessService;
 import com.cretas.aims.service.processsecret.ProcessSecretAggregateExclusions;
@@ -33,10 +41,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -44,6 +54,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CostLaborReviewService {
     private static final int MAX_REPORTS = 10_000;
+    private static final int SNAPSHOT_PAGE_SIZE = 32;
+
     private static final BigDecimal MINUTES_PER_HOUR = BigDecimal.valueOf(60);
     // PieceRateRule has no configurable unit. Its persisted rates are documented as CNY per 件.
     private static final CanonicalUnit PIECE_UNIT = UnitContractServiceImpl.describeBuiltIn("件").orElseThrow();
@@ -55,13 +67,16 @@ public class CostLaborReviewService {
     private final ProcessSecretAggregateExclusions secretExclusions;
     private final CostLaborRateRuleRepository costRules;
     private final UnitContractService units;
+    private final ExternalIntegrationService integrations;
+    private final ExternalSourceSnapshotRepository snapshots;
+    private final jakarta.persistence.EntityManager entityManager;
 
     public enum Status {
         MATCHED, UNMATCHED_RULE, MISSING_HOURS, MISSING_UNIT, INCOMPARABLE_UNIT, MISSING_QUANTITY,
         INVALID_QUANTITY, RULE_DISABLED, RULE_REVOKED
     }
 
-    public enum ExternalStatus { NO_EXTERNAL_DATA }
+    public enum ExternalStatus { NO_EXTERNAL_DATA, LINKED, UNLINKABLE }
 
     public enum Basis { PIECE, TIME }
 
@@ -92,6 +107,130 @@ public class CostLaborReviewService {
                          BigDecimal externalTotal, BigDecimal differenceTotal, List<Row> rows) {}
 
     private record RuleKey(String stage, String productId, LocalDate date) {}
+
+    private record LaborKey(String order, String process, LocalDate date) {
+        static LaborKey from(CostLaborReport report) {
+            return new LaborKey(clean(report.orderNumber()), clean(report.processName()), report.reportDate());
+        }
+    }
+
+    private static final ObjectReader LABOR_ROWS = new ObjectMapper()
+            .readerFor(new TypeReference<List<Map<String, String>>>() {});
+
+    // An absent snapshot differs from a snapshot with no verifiable one-to-one link.
+    private Optional<Map<LaborKey, BigDecimal>> externalLabor(String factoryId, Filter filter,
+            List<CostLaborReport> source, ProcessSecretAggregateExclusions.Scope scope) {
+        var system = ExternalSystem.BLACKLAKE;
+        if (source.isEmpty() || !integrations.hasActiveIntegration(factoryId, system)) return Optional.empty();
+        String dataset = ExternalDataset.PROJECT_COST_PROCESS.code();
+        Set<String> targetOrders = source.stream().map(LaborKey::from).map(LaborKey::order)
+                .filter(order -> !order.isEmpty()).collect(Collectors.toSet());
+        Map<LaborKey, BigDecimal> amounts = new HashMap<>();
+        var ambiguous = new HashSet<LaborKey>();
+        var resolvedOrders = new HashSet<String>();
+        for (int page = 0; resolvedOrders.size() < targetOrders.size(); page++) {
+            var snapshotPage = snapshots.findByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
+                    factoryId, system.code(), dataset, PageRequest.of(page, SNAPSHOT_PAGE_SIZE));
+            if (snapshotPage.isEmpty()) break;
+            for (var snapshot : snapshotPage.getContent()) {
+                if (!factoryId.equals(snapshot.getFactoryId()) || !system.code().equals(snapshot.getSystem())
+                        || !dataset.equals(snapshot.getDataset())) continue;
+                List<Map<String, String>> details;
+                try {
+                    details = LABOR_ROWS.readValue(snapshot.getPayload());
+                } catch (JsonProcessingException e) {
+                    throw new IllegalStateException("Invalid Blacklake process cost snapshot", e);
+                }
+                Map<String, Map<LaborKey, BigDecimal>> current = new HashMap<>();
+                Map<String, Set<LaborKey>> currentAmbiguous = new HashMap<>();
+                Set<String> presentOrders = new HashSet<>();
+                for (var detail : details) {
+                    String order = clean(detail.get("workOrderCode"));
+                    if (!targetOrders.contains(order) || resolvedOrders.contains(order)) continue;
+                    presentOrders.add(order);
+                    String process = clean(detail.get("processName"));
+                    if (process.isEmpty() || detail.get("costDate") == null) continue;
+                    var key = new LaborKey(order, process, LocalDate.parse(detail.get("costDate")));
+                    String value = detail.get("laborAmount");
+                    var orderRows = current.computeIfAbsent(order, ignored -> new HashMap<>());
+                    var orderAmbiguous = currentAmbiguous.computeIfAbsent(order, ignored -> new HashSet<>());
+                    if (orderAmbiguous.contains(key)) continue;
+                    if (value == null || orderRows.containsKey(key)) {
+                        orderRows.remove(key);
+                        orderAmbiguous.add(key);
+                    } else {
+                        orderRows.put(key, new BigDecimal(value));
+                    }
+                }
+                for (String order : presentOrders) {
+                    resolvedOrders.add(order);
+                    currentAmbiguous.getOrDefault(order, Set.of()).forEach(ambiguous::add);
+                    current.getOrDefault(order, Map.of()).forEach((key, value) -> {
+                        if (!ambiguous.contains(key)) amounts.put(key, value);
+                    });
+                }
+            }
+            if (!snapshotPage.hasNext()) break;
+        }
+
+        // A narrower filter must never turn a shared cost into a unique allocation.
+        amounts.keySet().removeAll(ambiguous);
+        amounts.keySet().retainAll(source.stream().map(LaborKey::from).collect(Collectors.toSet()));
+        removeProtectedCollisions(factoryId, filter, scope, amounts);
+        boolean filtered = !filter.process().isEmpty() || !filter.productId().isEmpty() || !filter.order().isEmpty();
+        var seen = new HashSet<LaborKey>();
+        // The display limit applies to source only. Check later pages for hidden duplicates.
+        for (int page = 0; !amounts.isEmpty(); page++) {
+            var candidates = filtered
+                    ? reports.findForLaborReview(factoryId, filter.startDate(), filter.endDate(),
+                            "", "", "", scope.productTypeIdsOrSentinel(), scope.planIdsOrSentinel(),
+                            PageRequest.of(page, MAX_REPORTS))
+                    : source;
+            for (var candidate : candidates) {
+                var key = LaborKey.from(candidate);
+                if (amounts.containsKey(key) && !seen.add(key)) amounts.remove(key);
+            }
+            if (!filtered || candidates.size() < MAX_REPORTS) break;
+        }
+        amounts.keySet().retainAll(seen);
+        return Optional.of(amounts);
+    }
+
+    // Mirror findForLaborReview eligibility, projecting only collision keys from excluded reports.
+    // Never load protected report details into the review or workbook.
+    private void removeProtectedCollisions(String factoryId, Filter filter,
+            ProcessSecretAggregateExclusions.Scope scope, Map<LaborKey, BigDecimal> amounts) {
+        if (amounts.isEmpty() || (scope.productTypeIds().isEmpty() && scope.planIds().isEmpty())) return;
+        var query = entityManager.createQuery("""
+                select distinct p.planNumber,
+                    coalesce(cast(function('jsonb_extract_path_text', r.customFields, 'processEntryProcessName') as string),
+                        wp.processName, nullif(r.processCategory, '')), r.reportDate
+                from ProductionReport r
+                left join WorkProcessTask t on t.id = r.workProcessTaskId and t.factoryId = r.factoryId
+                left join WorkProcess wp on wp.id = t.workProcessId and wp.factoryId = r.factoryId
+                join ProductionBatch b on b.id = coalesce(r.batchId, t.productionBatchId) and b.factoryId = r.factoryId
+                join ProductionPlan p on p.id = b.productionPlanId and p.factoryId = r.factoryId
+                where r.factoryId = :factoryId and r.deletedAt is null
+                  and r.reportDate between :startDate and :endDate
+                  and r.status in (SUBMITTED, APPROVED)
+                  and r.reportType in ('HOURS', 'PROGRESS', 'YIELD')
+                  and coalesce(r.reportKind, '') <> 'INPUT'
+                  and (r.reportType <> 'YIELD' or r.reportKind is not null or r.outputQuantity is not null
+                       or r.totalWorkMinutes is not null)
+                  and (r.productTypeId in (:products) or t.productTypeId in (:products)
+                       or b.productTypeId in (:products) or p.productTypeId in (:products)
+                       or b.productionPlanId in (:plans))
+                """, Object[].class)
+                .setParameter("factoryId", factoryId)
+                .setParameter("startDate", filter.startDate())
+                .setParameter("endDate", filter.endDate())
+                .setParameter("products", scope.productTypeIdsOrSentinel())
+                .setParameter("plans", scope.planIdsOrSentinel());
+        try (var keys = query.getResultStream()) {
+            keys.forEach(key -> amounts.remove(new LaborKey(clean((String) key[0]),
+                    clean((String) key[1]), (LocalDate) key[2])));
+        }
+    }
 
     private record CostRuleKey(String processId, String stage, String productId, LocalDate date, Basis basis) {
         private int selectionStep(CostLaborRateRule rule) {
@@ -163,6 +302,11 @@ public class CostLaborReviewService {
         for (Status status : Status.values()) counts.put(status, 0L);
         List<Row> rows = new ArrayList<>(source.size());
         BigDecimal ruleTotal = null;
+        var external = externalLabor(factoryId, filter, source, scope);
+        EnumMap<ExternalStatus, Long> externalCounts = new EnumMap<>(ExternalStatus.class);
+        for (ExternalStatus status : ExternalStatus.values()) externalCounts.put(status, 0L);
+        BigDecimal externalTotal = null;
+        BigDecimal differenceTotal = null;
         for (CostLaborReport report : source) {
             Basis basis = "HOURS".equals(report.reportType()) || "SEGMENT".equals(report.reportKind())
                     ? Basis.TIME : Basis.PIECE;
@@ -193,23 +337,27 @@ public class CostLaborReviewService {
                 ruleSource = RuleSource.PAYROLL_FALLBACK;
             }
             counts.merge(rule.status(), 1L, Long::sum);
-            // Blacklake's existing evidence is keyed by external project/task and has no verified
-            // Java production-report ID mapping. A local recorded cost is not Blacklake evidence.
-            ExternalStatus externalStatus = ExternalStatus.NO_EXTERNAL_DATA;
+            BigDecimal linked = external.map(values -> values.get(LaborKey.from(report))).orElse(null);
+            ExternalStatus externalStatus = external.isEmpty() ? ExternalStatus.NO_EXTERNAL_DATA
+                    : linked == null ? ExternalStatus.UNLINKABLE : ExternalStatus.LINKED;
+            externalCounts.merge(externalStatus, 1L, Long::sum);
+            BigDecimal externalAmount = maskAmounts || linked == null ? null : linked.setScale(2, RoundingMode.HALF_UP);
             BigDecimal amount = maskAmounts ? null : rule.amount();
+            BigDecimal difference = amount == null || externalAmount == null ? null : amount.subtract(externalAmount);
+            if (externalAmount != null) externalTotal = externalTotal == null ? externalAmount : externalTotal.add(externalAmount);
+            if (difference != null) differenceTotal = differenceTotal == null ? difference : differenceTotal.add(difference);
             if (amount != null) ruleTotal = ruleTotal == null ? amount : ruleTotal.add(amount);
             rows.add(new Row(report.id(), report.reportDate(), report.processId(), report.processName(),
                     report.productId(), report.productName(), report.orderId(), report.orderNumber(),
                     report.reporterId(), report.reporterName(), basis, report.goodQuantity(), report.outputUnit(),
-                    report.workMinutes(), hours, rule.status(), externalStatus, amount, null, null,
+                    report.workMinutes(), hours, rule.status(), externalStatus, amount, externalAmount, difference,
                     ruleSource, costRule == null ? null : costRule.getRuleId(),
                     costRule == null ? null : costRule.getRevision(),
                     revokedRule == null ? null : revokedRule.getRevocationReason(),
                     revokedRule == null ? null : revokedRule.getRevocationDetail()));
         }
         return new Result(filter, dataAsOf, "CNY", maskAmounts, !protectedIds.isEmpty(), counts,
-                Map.of(ExternalStatus.NO_EXTERNAL_DATA, (long) rows.size()), ruleTotal,
-                null, null, List.copyOf(rows));
+                externalCounts, ruleTotal, externalTotal, differenceTotal, List.copyOf(rows));
     }
 
     ProcessSecretAggregateExclusions.Scope hiddenScope(String factoryId) {

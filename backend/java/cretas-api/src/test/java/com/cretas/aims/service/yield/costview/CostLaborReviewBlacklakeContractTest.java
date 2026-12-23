@@ -57,7 +57,7 @@ class CostLaborReviewBlacklakeContractTest {
                  {"detailId":"5","costDate":"2026-12-01","workOrderCode":"Z","processName":"Pack","laborAmount":0,"durationSeconds":0},
                  {"detailId":"6","costDate":"2026-12-01","workOrderCode":"R","processName":"Pack","laborAmount":"3.335","durationSeconds":null},
                  {"detailId":"2","costDate":"2026-12-02","workOrderCode":"OTHER","processName":"Pack","laborAmount":99,"durationSeconds":60}]
-                """).build()));
+                """).build())));
     }
 
     private ExternalSourceSnapshot snapshotPayload(String payload) {
@@ -150,7 +150,7 @@ class CostLaborReviewBlacklakeContractTest {
                 ExternalSourceSnapshot.builder().factoryId("F").system("blacklake").dataset("project_cost_process")
                         .rowCount(1).payload("""
                                 [{"costDate":"2026-12-01","workOrderCode":"WO","processName":"Pack","laborAmount":"12.45"}]
-                                """).build()));
+                                """).build())));
 
         var result = service.review("F", filter, false);
 

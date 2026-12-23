@@ -39,7 +39,11 @@ class ProductionBatchCostMaskContractTest {
                 .sources(List.of(OrderCostBreakdownDTO.SourceCost.builder().batchName("RAW")
                         .quantity(BigDecimal.valueOf(2)).unitPrice(price).cost(amount)
                         .weightSharePct(BigDecimal.TEN).costSharePct(new BigDecimal("25")).build()))
-                .laborCost(BigDecimal.ONE).totalCost(new BigDecimal("99")).build();
+                .laborCost(BigDecimal.ONE).semiFeedCost(new BigDecimal("7"))
+                .semiTransferredCost(new BigDecimal("6")).totalCost(new BigDecimal("99"))
+                .perBoxCost(new BigDecimal("9.9")).knownCostSubtotal(new BigDecimal("88"))
+                .knownPerBoxCost(new BigDecimal("8.8")).netTotalCost(new BigDecimal("90"))
+                .netPerBoxCost(new BigDecimal("9")).sellablePerBoxCost(new BigDecimal("10")).build();
         when(service.computeByBatch("FACT", "PB", false)).thenReturn(dto);
 
         var response = MockMvcBuilders.standaloneSetup(controller).build()
@@ -49,13 +53,21 @@ class ProductionBatchCostMaskContractTest {
         assertThat(data.at("/rawMaterialDetails/0/quantity").asInt()).isEqualTo(2);
         assertThat(data.at("/sources/0/weightSharePct").asInt()).isEqualTo(10);
         assertThat(data.path("laborCost").asInt()).isEqualTo(1);
-        assertThat(data.path("totalCost").asInt()).isEqualTo(99);
         if (revoked) {
             assertThat(data.path("rawMaterialCost").isNull()).isTrue();
-            assertThat(data.toString()).doesNotContain("12.34", "24.68");
+            for (String path : List.of("/semiFeedCost", "/semiTransferredCost", "/totalCost",
+                    "/perBoxCost", "/knownCostSubtotal", "/knownPerBoxCost", "/netTotalCost",
+                    "/netPerBoxCost", "/sellablePerBoxCost")) {
+                assertThat(data.at(path).isNull()).as(path).isTrue();
+            }
+            assertThat(data.path("priceMasked").asBoolean()).isTrue();
+            assertThat(data.toString()).doesNotContain("12.34", "24.68", "99", "88");
             assertThat(data.at("/sources/0/costSharePct").isNumber()).isFalse();
         } else {
             assertThat(data.path("rawMaterialCost").decimalValue()).isEqualByComparingTo(amount);
+            assertThat(data.path("totalCost").decimalValue()).isEqualByComparingTo("99");
+            assertThat(data.path("knownCostSubtotal").decimalValue()).isEqualByComparingTo("88");
+            assertThat(data.path("priceMasked").asBoolean()).isFalse();
             for (String path : List.of("/rawMaterialDetails/0/unitPrice", "/sources/0/unitPrice")) {
                 assertThat(data.at(path).decimalValue()).isEqualByComparingTo(price);
             }

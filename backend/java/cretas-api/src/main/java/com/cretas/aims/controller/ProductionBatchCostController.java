@@ -84,23 +84,41 @@ public class ProductionBatchCostController {
         OrderCostBreakdownDTO result = orderCostBreakdownService.computeByBatch(factoryId, batchNumber, maskPrice);
         if (!maskPrice && priceMaskResolver.shouldMaskPrice(authorization, PriceSensitive.PURCHASE_PRICE)) {
             // 单一外购原料的汇总金额除以投料量即可还原采购单价。
-            result.setRawMaterialCost(null);
-            if (result.getRawMaterialDetails() != null) {
-                result.getRawMaterialDetails().forEach(detail -> {
-                    detail.setUnitPrice(null);
-                    detail.setAmount(null);
-                });
-            }
-            // M67 also displays and copies upstream sources when consumption rows are absent.
-            if (result.getSources() != null) {
-                result.getSources().forEach(source -> {
-                    source.setUnitPrice(null);
-                    source.setCost(null);
-                    source.setCostSharePct(null);
-                });
-            }
+            maskPurchaseDerivedAmounts(result);
         }
         return ApiResponse.success(result);
+    }
+
+    /**
+     * Finance users may retain the non-material cost buckets, but no aggregate that
+     * includes the hidden purchase-price bucket may remain available for subtraction.
+     */
+    private static void maskPurchaseDerivedAmounts(OrderCostBreakdownDTO result) {
+        result.setPriceMasked(true);
+        result.setSemiTransferredCost(null);
+        result.setRawMaterialCost(null);
+        result.setSemiFeedCost(null);
+        result.setTotalCost(null);
+        result.setPerBoxCost(null);
+        result.setKnownCostSubtotal(null);
+        result.setKnownPerBoxCost(null);
+        result.setNetTotalCost(null);
+        result.setNetPerBoxCost(null);
+        result.setSellablePerBoxCost(null);
+        if (result.getRawMaterialDetails() != null) {
+            result.getRawMaterialDetails().forEach(detail -> {
+                detail.setUnitPrice(null);
+                detail.setAmount(null);
+            });
+        }
+        // M67 also displays and copies upstream sources when consumption rows are absent.
+        if (result.getSources() != null) {
+            result.getSources().forEach(source -> {
+                source.setUnitPrice(null);
+                source.setCost(null);
+                source.setCostSharePct(null);
+            });
+        }
     }
 
     /**

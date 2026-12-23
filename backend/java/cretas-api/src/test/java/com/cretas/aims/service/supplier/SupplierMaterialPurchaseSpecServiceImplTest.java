@@ -9,6 +9,8 @@ import com.cretas.aims.repository.RawMaterialTypeRepository;
 import com.cretas.aims.repository.SupplierMaterialPurchaseSpecRepository;
 import com.cretas.aims.repository.SupplierMaterialRepository;
 import com.cretas.aims.service.unit.UnitContractService;
+import com.cretas.aims.service.unit.CanonicalUnit;
+import com.cretas.aims.service.unit.UnitDimension;
 import com.cretas.aims.service.unit.UnitNormalizationResult;
 import com.cretas.aims.service.material.MaterialReferenceWriteGuard;
 import jakarta.persistence.EntityManager;
@@ -57,7 +59,7 @@ class SupplierMaterialPurchaseSpecServiceImplTest {
         when(unitContractService.normalize(eq("F006"), anyString())).thenAnswer(invocation -> {
             String raw = invocation.getArgument(1);
             String code = "箱".equals(raw) ? "case" : raw;
-            return new UnitNormalizationResult(raw, code, mock(com.cretas.aims.service.unit.CanonicalUnit.class));
+            return normalized(raw, code);
         });
         when(repository.findByFactoryIdAndSupplierMaterialIdAndActiveTrueOrderByCreatedAtAsc("F006", "rel"))
                 .thenReturn(List.of(previous));
@@ -79,7 +81,7 @@ class SupplierMaterialPurchaseSpecServiceImplTest {
         when(materialRepository.findById("mat")).thenReturn(Optional.of(material("kg")));
         when(unitContractService.normalize(eq("F006"), anyString())).thenAnswer(invocation -> {
             String raw = invocation.getArgument(1);
-            return new UnitNormalizationResult(raw, raw, mock(com.cretas.aims.service.unit.CanonicalUnit.class));
+            return normalized(raw, raw);
         });
 
         assertThatThrownBy(() -> service.create("F006", "sup", "rel", request("case", "g", false)))
@@ -118,12 +120,41 @@ class SupplierMaterialPurchaseSpecServiceImplTest {
         when(materialRepository.findById("mat")).thenReturn(Optional.of(material("kg")));
         when(unitContractService.normalize(eq("F006"), anyString())).thenAnswer(invocation -> {
             String raw = invocation.getArgument(1);
-            return new UnitNormalizationResult(raw, raw, mock(com.cretas.aims.service.unit.CanonicalUnit.class));
+            return normalized(raw, raw);
         });
-        when(unitContractService.supportsUsage("F006", "minute",
+        assertThatThrownBy(() -> service.create("F006", "sup", "rel", request("minute", "kg", false)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("仅支持 COUNT/PACKAGE 量纲");
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void rejectsLengthUnitForNewPurchasePackage() {
+        when(relationRepository.findByIdAndFactoryId("rel", "F006")).thenReturn(Optional.of(relation(true)));
+        when(materialRepository.findById("mat")).thenReturn(Optional.of(material("kg")));
+        when(unitContractService.normalize(eq("F006"), anyString())).thenAnswer(invocation -> {
+            String raw = invocation.getArgument(1);
+            return normalized(raw, raw);
+        });
+
+        assertThatThrownBy(() -> service.create("F006", "sup", "rel", request("cm", "kg", false)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("仅支持 COUNT/PACKAGE 量纲");
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void rejectsPackageUnitOutsidePurchaseQuantityScope() {
+        when(relationRepository.findByIdAndFactoryId("rel", "F006")).thenReturn(Optional.of(relation(true)));
+        when(materialRepository.findById("mat")).thenReturn(Optional.of(material("kg")));
+        when(unitContractService.normalize(eq("F006"), anyString())).thenAnswer(invocation -> {
+            String raw = invocation.getArgument(1);
+            return normalized(raw, "箱".equals(raw) ? "case" : raw);
+        });
+        when(unitContractService.supportsUsage("F006", "case",
                 com.cretas.aims.service.unit.UnitUsageScope.PURCHASE_QUANTITY)).thenReturn(false);
 
-        assertThatThrownBy(() -> service.create("F006", "sup", "rel", request("minute", "kg", false)))
+        assertThatThrownBy(() -> service.create("F006", "sup", "rel", request("箱", "kg", false)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("不允许用于当前采购规格字段");
         verify(repository, never()).saveAndFlush(any());
@@ -135,7 +166,7 @@ class SupplierMaterialPurchaseSpecServiceImplTest {
         when(materialRepository.findById("mat")).thenReturn(Optional.of(material("kg")));
         when(unitContractService.normalize(eq("F006"), anyString())).thenAnswer(invocation -> {
             String raw = invocation.getArgument(1);
-            return new UnitNormalizationResult(raw, raw, mock(com.cretas.aims.service.unit.CanonicalUnit.class));
+            return normalized(raw, raw);
         });
         SupplierMaterialPurchaseSpecRequest request = request("case", "kg", false);
         request.setQuotedPrice(BigDecimal.ZERO);
@@ -152,7 +183,7 @@ class SupplierMaterialPurchaseSpecServiceImplTest {
         when(materialRepository.findById("mat")).thenReturn(Optional.of(material("kg")));
         when(unitContractService.normalize(eq("F006"), anyString())).thenAnswer(invocation -> {
             String raw = invocation.getArgument(1);
-            return new UnitNormalizationResult(raw, raw, mock(com.cretas.aims.service.unit.CanonicalUnit.class));
+            return normalized(raw, raw);
         });
         when(repository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -351,6 +382,28 @@ class SupplierMaterialPurchaseSpecServiceImplTest {
                 .isTrue();
     }
 
+    @Test
+    void updateRejectsChangingAnExistingPackageSpecToLengthUnit() {
+        SupplierMaterialPurchaseSpec existing = spec(new BigDecimal("120"), "case", "kg", new BigDecimal("10"));
+        stubUpdate(existing);
+
+        assertThatThrownBy(() -> service.update("F006", "sup", "rel", "spec-1", request("cm", "kg", false)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("仅支持 COUNT/PACKAGE 量纲");
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void updateKeepsTheOriginalLegacyPackageUnitEditable() {
+        SupplierMaterialPurchaseSpec existing = spec(new BigDecimal("120"), "cm", "kg", new BigDecimal("10"));
+        stubUpdate(existing);
+
+        service.update("F006", "sup", "rel", "spec-1", request("cm", "kg", false));
+
+        assertThat(existing.getPurchasePackageUnit()).isEqualTo("cm");
+        verify(repository).saveAndFlush(existing);
+    }
+
     /** update 路径的共用桩 —— 只桩外部 IO。 */
     private void stubUpdate(SupplierMaterialPurchaseSpec existing) {
         when(relationRepository.findByIdAndFactoryId("rel", "F006")).thenReturn(Optional.of(relation(true)));
@@ -358,7 +411,7 @@ class SupplierMaterialPurchaseSpecServiceImplTest {
         when(repository.findByIdAndFactoryId("spec-1", "F006")).thenReturn(Optional.of(existing));
         when(unitContractService.normalize(eq("F006"), anyString())).thenAnswer(invocation -> {
             String raw = invocation.getArgument(1);
-            return new UnitNormalizationResult(raw, raw, mock(com.cretas.aims.service.unit.CanonicalUnit.class));
+            return normalized(raw, raw);
         });
         lenient().when(repository.findByFactoryIdAndSupplierMaterialIdAndActiveTrueOrderByCreatedAtAsc("F006", "rel"))
                 .thenReturn(List.of(existing));
@@ -374,5 +427,16 @@ class SupplierMaterialPurchaseSpecServiceImplTest {
         spec.setConversionFactor(factor); spec.setQuotedPrice(quotedPrice);
         spec.setActive(true);
         return spec;
+    }
+
+    private UnitNormalizationResult normalized(String raw, String code) {
+        UnitDimension dimension = switch (raw) {
+            case "kg", "g" -> UnitDimension.MASS;
+            case "cm", "m" -> UnitDimension.LENGTH;
+            case "minute" -> UnitDimension.TIME;
+            default -> UnitDimension.PACKAGE;
+        };
+        return new UnitNormalizationResult(raw, code,
+                new CanonicalUnit(code, dimension, code, BigDecimal.ONE, raw, 2));
     }
 }

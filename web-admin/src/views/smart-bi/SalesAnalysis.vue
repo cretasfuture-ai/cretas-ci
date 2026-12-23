@@ -383,6 +383,12 @@ async function loadSalesData() {
   trendLoading.value = true;
   pieLoading.value = true;
   overviewFailed.value = false;
+  kpiCards.value = [];
+  salesPersonRanking.value = [];
+  trendChartConfig.value = null;
+  pieChartConfig.value = null;
+  trendChart?.clear();
+  pieChart?.clear();
 
   if (!factoryId.value) {
     loadError.value = '未找到工厂ID，请重新登录';
@@ -411,12 +417,12 @@ async function loadSalesData() {
         rankingLoading.value = false;
       }
       if (!trendChartConfig.value) {
-        tasks.push(loadTrendData());
+        tasks.push(loadTrendData(signal));
       } else {
         trendLoading.value = false;
       }
       if (!pieChartConfig.value) {
-        tasks.push(loadProductData());
+        tasks.push(loadProductData(signal));
       } else {
         pieLoading.value = false;
       }
@@ -526,9 +532,11 @@ async function loadOverviewData(signal?: AbortSignal) {
     const params: Record<string, string> = {
       startDate: formatDate(dateRange.value[0]),
       endDate: formatDate(dateRange.value[1]),
+      ...(categoryFilter.value !== 'all' ? { category: categoryFilter.value } : {}),
       groupBy: dimensionType.value, // daily/weekly/monthly
     };
     const response = await get(`/${factoryId.value}/smart-bi/analysis/sales`, { params, signal });
+    if (signal?.aborted) return;
     if (response.success && response.data) {
       // Handle double-wrapped response: interceptor wraps {code,data:{...}} into {success,data:{code,data:{...}}}
       const raw = response.data as TableRow;
@@ -556,7 +564,7 @@ async function loadOverviewData(signal?: AbortSignal) {
     overviewFailed.value = true;
     console.warn('加载销售概览失败:', error);
   } finally {
-    kpiLoading.value = false;
+    if (!signal?.aborted) kpiLoading.value = false;
   }
 }
 
@@ -588,6 +596,7 @@ async function loadRankingData(signal: AbortSignal) {
     const params = {
       startDate: formatDate(dateRange.value[0]),
       endDate: formatDate(dateRange.value[1]),
+      ...(categoryFilter.value !== 'all' ? { category: categoryFilter.value } : {}),
       dimension: 'salesperson'
     };
     const response = await get(`/${factoryId.value}/smart-bi/analysis/sales`, { params, signal, _silent: true } as never);
@@ -606,16 +615,17 @@ async function loadRankingData(signal: AbortSignal) {
  * Load trend chart data (dimension-specific fallback).
  * API: GET /{factoryId}/smart-bi/analysis/sales?dimension=trend
  */
-async function loadTrendData() {
+async function loadTrendData(signal: AbortSignal) {
   if (!factoryId.value || !dateRange.value) return;
   try {
     const params = {
       startDate: formatDate(dateRange.value[0]),
       endDate: formatDate(dateRange.value[1]),
+      ...(categoryFilter.value !== 'all' ? { category: categoryFilter.value } : {}),
       dimension: 'trend'
     };
-    const response = await get(`/${factoryId.value}/smart-bi/analysis/sales`, { params, _silent: true } as never);
-    if (response.success && response.data) {
+    const response = await get(`/${factoryId.value}/smart-bi/analysis/sales`, { params, signal, _silent: true } as never);
+    if (!signal.aborted && !amountsHidden.value && response.success && response.data) {
       const data = response.data as TableRow;
       if (data.chart) {
         trendChartConfig.value = data.chart as ChartConfig;
@@ -628,7 +638,7 @@ async function loadTrendData() {
   } catch (error) {
     console.warn('加载趋势图失败:', error);
   } finally {
-    trendLoading.value = false;
+    if (!signal?.aborted) trendLoading.value = false;
   }
 }
 
@@ -636,16 +646,17 @@ async function loadTrendData() {
  * Load product distribution chart (dimension-specific fallback).
  * API: GET /{factoryId}/smart-bi/analysis/sales?dimension=product
  */
-async function loadProductData() {
+async function loadProductData(signal: AbortSignal) {
   if (!factoryId.value || !dateRange.value) return;
   try {
     const params = {
       startDate: formatDate(dateRange.value[0]),
       endDate: formatDate(dateRange.value[1]),
+      ...(categoryFilter.value !== 'all' ? { category: categoryFilter.value } : {}),
       dimension: 'product'
     };
-    const response = await get(`/${factoryId.value}/smart-bi/analysis/sales`, { params, _silent: true } as never);
-    if (response.success && response.data) {
+    const response = await get(`/${factoryId.value}/smart-bi/analysis/sales`, { params, signal, _silent: true } as never);
+    if (!signal.aborted && !amountsHidden.value && response.success && response.data) {
       const data = response.data as TableRow;
       if (data.chart) {
         pieChartConfig.value = data.chart as ChartConfig;
@@ -670,7 +681,7 @@ async function loadProductData() {
   } catch (error) {
     console.warn('加载产品分布图失败:', error);
   } finally {
-    pieLoading.value = false;
+    if (!signal?.aborted) pieLoading.value = false;
   }
 }
 

@@ -26,6 +26,8 @@ final class NumberSourceUnits {
     private static final Pattern PREFIX = Pattern.compile(
             "(?:(?<!\\p{IsLatin})(?:yuan|rmb|cny|euros?|eur)|人民币|[¥￥€])" + GAP + "$", UNIT_FLAGS);
     private static final Pattern COMPOUND = Pattern.compile(GAP + "(?:[/／]|每|(?:per|al|a)\\b)", UNIT_FLAGS);
+    private static final Pattern PER_PACKAGE = Pattern.compile(
+            GAP + "per[\\p{Zs}\\t]+(?:scatola|confezione)\\b", UNIT_FLAGS);
     private static final Pattern COUNT_TIME = Pattern.compile(GAP + "(?:月|小时|工作日|星期|季度)");
     private static final Pattern WEIGHT_UNIT = Pattern.compile(WEIGHT, UNIT_FLAGS);
     private static final Pattern MONEY_UNIT = Pattern.compile(MONEY, UNIT_FLAGS);
@@ -52,8 +54,18 @@ final class NumberSourceUnits {
         int from = Math.max(0, token.start() - 24);
         Matcher prefix = PREFIX.matcher(answer).region(from, token.start()).useTransparentBounds(true);
         boolean hasCurrencyPrefix = prefix.find() && prefix.end() == token.start();
-        if (kind == Kind.WEIGHT && hasCurrencyPrefix
-                || COMPOUND.matcher(answer).region(unitEnd, answer.length()).lookingAt()) {
+        if (kind == Kind.WEIGHT && hasCurrencyPrefix) {
+            return Kind.UNKNOWN;
+        }
+        if (hasCurrencyPrefix && unitEnd == token.end()) {
+            kind = Kind.MONEY;
+        }
+        // A package denominator preserves the stated weight or money dimension.
+        if ((kind == Kind.WEIGHT || kind == Kind.MONEY)
+                && PER_PACKAGE.matcher(answer).region(unitEnd, answer.length()).lookingAt()) {
+            return kind;
+        }
+        if (COMPOUND.matcher(answer).region(unitEnd, answer.length()).lookingAt()) {
             return Kind.UNKNOWN;
         }
         return hasCurrencyPrefix ? Kind.MONEY : kind;
@@ -170,8 +182,12 @@ final class NumberSourceUnits {
     }
 
     private static Kind quantityKind(Object unit) {
-        // Bare 块 is ambiguous in prose. In a structured quantity it counts pieces.
-        return unit instanceof String s && s.strip().equals("块") ? Kind.COUNT : unitKind(unit);
+        if (!(unit instanceof String s)) return Kind.UNKNOWN;
+        // Keep these classifiers scoped to structured quantities, especially ambiguous 块.
+        return switch (s.strip()) {
+            case "块", "件", "袋", "盒", "包" -> Kind.COUNT;
+            default -> unitKind(s);
+        };
     }
 
     private static boolean hasUnit(Object unit) {

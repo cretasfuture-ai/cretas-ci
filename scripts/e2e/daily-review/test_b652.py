@@ -84,6 +84,20 @@ class AnswerSources(unittest.TestCase):
         unrelated = STOCK.splitlines()[0] + "\n" + detail + "\n" + source
         self.assertEqual(check.inspect_answer("stock", unrelated), "inconclusive")
 
+    def test_replenishment_detail_accepts_supplier_and_lead_time_suffix(self):
+        header = "共 1 种物料需要补货, 已附推荐补货量 + 缺口排序。\n"
+        detail = ("1. 示例面粉 — 当前 2kg, 安全线 4kg, 缺 2kg, 建议补货 3kg (含 50% 冗余), "
+                  "推荐供应商 面粉供应商 (首选), 交期约 7 天")
+        source = STOCK.splitlines()[-1]
+        self.write("feature-purchaser", header + detail + "\n" + source)
+        expected = dict.fromkeys(self.answers, "match")
+        self.assertEqual(check.audit(self.root), (0, expected))
+
+        malformed = detail.replace("交期约 7 天", "交期约 七天")
+        self.write("feature-purchaser", header + malformed + "\n" + source)
+        expected["feature-purchaser"] = "inconclusive"
+        self.assertEqual(check.audit(self.root), (2, expected))
+
     def test_valid_source_cannot_turn_prompts_or_errors_into_results(self):
         stock_source = "来源：当前可见原料库存与安全库存设置，快照 2026-12-20T00:00:00Z"
         for case, body, source in (

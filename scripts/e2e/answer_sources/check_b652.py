@@ -49,7 +49,8 @@ QUANTITY = r"\d+(?:\.\d+)?"
 REPLENISHMENT_PREFIX = re.compile(
     rf"^([1-3]\. )示例(?={STOCK_MATERIAL_NAME} — 当前 {QUANTITY}(?P<unit>[^\W\d_]*)"
     rf", 安全线 {QUANTITY}(?P=unit), 缺 {QUANTITY}(?P=unit)"
-    rf", 建议补货 {QUANTITY}(?P=unit) \(含 50% 冗余\)$)", re.MULTILINE
+    rf", 建议补货 {QUANTITY}(?P=unit) \(含 50% 冗余\)"
+    rf"(?:, 推荐供应商 [^,\n]+(?: \(首选\))?(?:, 交期约 \d+ 天)?)?$)", re.MULTILINE
 )
 
 SOURCE_MARKER = r"(?:数据)?来源[^\S\n]*(?:[:：于为是]|包括)"

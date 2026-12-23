@@ -39,7 +39,7 @@ MAX_CONTEXTS = 128
 MAX_HISTORY = 8
 MAX_SELECTED_CHARTS = 4
 MAX_PLANNER_CATALOG = 512
-PLANNER_PROMPT_VERSION = "factory-chart-planner-v9"
+PLANNER_PROMPT_VERSION = "factory-chart-planner-v10"
 SUBJECT_KINDS = ("none", "group", "named", "unknown")
 PLANNER_MODEL_VERSION = "factory-chart-routing-v1"
 PLANNER_DEADLINE_SECONDS = 20.0
@@ -595,7 +595,11 @@ async def _plan_once(question, catalog, history, factory_id, authorized_subjects
             '"periodKind":"inherit","periodText":"","requiredFilter":"","periods":[],"metrics":[{"text":"原文片段","unit":"","familyId":null}]}。'
             "subjectKind只能是以下四个英文值。named：限定了具体商品或物料名称、品类名或SKU，"
             "无论目录是否有该商品，subjectText逐字摘录名称。group：按产品或物料分别统计、排名。"
-            "none：未限定具体对象的总体指标、计数、库存或时间趋势。unknown：歧义或多个具名对象。"
+            "none：未限定具体对象的总体指标、计数、库存或时间趋势。"
+            "unknown：明确指向具体对象但指代有歧义，或涉及多个具名对象。"
+            "独立判断主体、期间与每个指标。多个指标不代表多个对象。未指定对象且未要求分组的总体查询，"
+            "即使指标或计量单位无法支持，也填subjectKind=none，保留期间，逐项列出所求指标和单位，"
+            "无法支持的指标填familyId=null。"
             "分组维度、泛称、规格条件都不是名称。非named时subjectText必须为空串。"
             "periodText独立逐字摘录本问的时间表达，任何语言都要保留原文，只有无时间表达才填空串。"
             "requiredFilter逐字摘录产品名称、期间、指标和单位之外的筛选条件（包括规格范围），没有才填空串。"

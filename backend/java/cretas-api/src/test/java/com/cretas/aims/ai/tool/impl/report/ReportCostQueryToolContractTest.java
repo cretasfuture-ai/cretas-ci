@@ -321,6 +321,20 @@ class ReportCostQueryToolContractTest {
     }
 
     @Test
+    void reconciledProcessSheetZeroLaborIsCountedInBothPeriods() throws Exception {
+        ProductionBatch allocated = batch("酱鸭", "100", "0", "5", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false);
+        allocated.setLaborCost(null);
+        allocated.setOtherCost(null);
+        thisMonth.add(allocated);
+        lastPeriod.add(allocated);
+        JsonNode data = run("{}").get("data").get("data");
+        assertEquals(105, data.get("totals").get("totalCost").asInt());
+        assertEquals(0, data.get("totals").get("laborCost").asInt(-1));
+        assertEquals(1, data.get("previousCostedBatchCount").asInt());
+        assertEquals(10.5, data.get("products").get(0).get("unitCosts").get(0).get("unitCost").asDouble(), 0.0001);
+    }
+
+    @Test
     void recordedZeroLaborRemainsValid() throws Exception {
         thisMonth.add(batch("酱鸭", "100", "0", "0", "0", "10", "盒", ProductionBatchStatus.COMPLETED, false));
         JsonNode data = run("{}").get("data").get("data");

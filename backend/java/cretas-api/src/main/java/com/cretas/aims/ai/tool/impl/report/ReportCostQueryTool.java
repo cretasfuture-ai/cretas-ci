@@ -269,15 +269,24 @@ public class ReportCostQueryTool extends AbstractBusinessTool {
             }
             agg.batchCount++;
             if (Boolean.TRUE.equals(b.getCostIncomplete()) || b.getTotalCost() == null
-                    || b.getMaterialCost() == null || b.getLaborCost() == null) {
+                    || b.getMaterialCost() == null || !hasKnownLabor(b)) {
                 agg.incompleteBatches++;
                 if (b.getMaterialCost() == null) agg.missingMaterialBatches++;
-                if (b.getLaborCost() == null) agg.missingLaborBatches++;
+                if (!hasKnownLabor(b)) agg.missingLaborBatches++;
                 continue;
             }
             agg.add(b);
         }
         return agg;
+    }
+
+    // ProcessSheetServiceImpl stores zero labor as null on a completed allocation.
+    // Only infer zero when the other recorded components reconcile to the total.
+    private static boolean hasKnownLabor(ProductionBatch b) {
+        return b.getLaborCost() != null || (Boolean.FALSE.equals(b.getCostIncomplete())
+                && b.getTotalCost() != null && b.getMaterialCost() != null
+                && b.getTotalCost().compareTo(b.getMaterialCost()
+                        .add(nz(b.getEquipmentCost())).add(nz(b.getOtherCost()))) == 0);
     }
 
     static final class Aggregate {
@@ -300,7 +309,7 @@ public class ReportCostQueryTool extends AbstractBusinessTool {
         void add(ProductionBatch b) {
             costedBatches++;
             material = material.add(b.getMaterialCost());
-            labor = labor.add(b.getLaborCost());
+            labor = labor.add(nz(b.getLaborCost()));
             equipment = equipment.add(nz(b.getEquipmentCost()));
             other = other.add(nz(b.getOtherCost()));
             total = total.add(b.getTotalCost());
@@ -311,7 +320,7 @@ public class ReportCostQueryTool extends AbstractBusinessTool {
             if (p.name == null) p.name = name;
             p.batches++;
             p.total = p.total.add(b.getTotalCost());
-            p.labor = p.labor.add(b.getLaborCost());
+            p.labor = p.labor.add(nz(b.getLaborCost()));
             // 单位成本口径 = 成本分析页 (factory_production_gold.py product-cost-compare):
             // 有成本批次的总成本 ÷ 这些批次的「实际产量」, 按 (产品, 单位) 分开。不用良品数 (页面不用)。
             String unit = b.getUnit() != null ? b.getUnit() : "";

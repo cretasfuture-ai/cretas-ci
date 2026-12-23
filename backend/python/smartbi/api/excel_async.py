@@ -25,10 +25,13 @@ Scope NOT included (future iterations):
 
 from __future__ import annotations
 
+from asyncio import CancelledError
 import logging
 import os
+import tempfile
 import time
 import uuid
+from contextlib import closing, suppress
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Request, UploadFile
@@ -44,7 +47,7 @@ from smartbi.services.materialized_analytics.hooks import schedule_materializati
 router = APIRouter(prefix="/api/smartbi/excel", tags=["Excel Async"])
 logger = logging.getLogger(__name__)
 
-ASYNC_TMP_DIR = "/tmp/smartbi_async_uploads"
+ASYNC_TMP_DIR = os.path.join(tempfile.gettempdir(), "smartbi_async_uploads")
 # Self-call target; the running Python service accepts localhost without auth
 # for /api/smartbi/excel/auto-parse per config.
 _SYNC_PARSE_URL = "http://127.0.0.1:{port}/api/excel/auto-parse"
@@ -194,6 +197,10 @@ async def auto_parse_async(
                     break
                 tmp_f.write(chunk)
                 total_bytes += len(chunk)
+    except CancelledError:
+        with suppress(OSError):
+            os.remove(tmp_path)
+        raise
     except Exception as e:
         # Cleanup partial file on failure
         try:
@@ -204,27 +211,27 @@ async def auto_parse_async(
         raise HTTPException(status_code=500, detail=f"File save failed: {e}")
 
     # 2. Create placeholder row (PENDING) to hand caller a trackable uploadId.
-    db = SessionLocal()
     try:
-        upload = SmartBiPgExcelUpload(
-            factory_id=factory_id,
-            file_name=safe_suffix,
-            upload_status="PENDING",
-        )
-        db.add(upload)
-        db.commit()
-        db.refresh(upload)
-        upload_id = upload.id
-    except Exception as e:
-        db.rollback()
-        try:
+        with closing(SessionLocal()) as db:
+            try:
+                upload = SmartBiPgExcelUpload(
+                    factory_id=factory_id,
+                    file_name=safe_suffix,
+                    upload_status="PENDING",
+                )
+                db.add(upload)
+                db.commit()
+                db.refresh(upload)
+                upload_id = upload.id
+            except Exception as e:
+                db.rollback()
+                logger.exception("[async-upload] DB insert failed")
+                raise HTTPException(status_code=500, detail=f"DB insert failed: {e}")
+    except Exception:
+        # No worker owns the file if opening, rolling back or closing failed.
+        with suppress(OSError):
             os.remove(tmp_path)
-        except OSError:
-            pass
-        logger.exception("[async-upload] DB insert failed")
-        raise HTTPException(status_code=500, detail=f"DB insert failed: {e}")
-    finally:
-        db.close()
+        raise
 
     # 3. Schedule the BG task. httpx self-call runs in the worker's event loop.
     # FastAPI BackgroundTasks awaits async callables on the main event loop.
@@ -324,7 +331,7 @@ async def auto_parse_status(upload_id: int, request: Request):
     """
     # Authenticate before opening a DB session or revealing upload existence.
     caller_factory_id = getattr(request.state, "factory_id", None)
-    if not caller_factory_id:
+    if not caller_factory_id or not caller_factory_id.strip():
         raise HTTPException(status_code=401, detail="Authenticated tenant identity required")
 
     if SessionLocal is None:
@@ -447,10 +454,11 @@ async def _async_worker_impl(
     in memory at a time and psycopg2 execute_values streams to DB.
     """
     start = time.time()
-    db = SessionLocal()
+    db = None
     upload = None
     total_rows = 0
     try:
+        db = SessionLocal()
         upload = db.query(SmartBiPgExcelUpload).filter_by(id=upload_id).first()
         if not upload:
             logger.error(f"[stream-worker] upload_id={upload_id} not found, bailing")
@@ -698,32 +706,33 @@ async def _async_worker_impl(
                 read_kwargs["encoding"] = "gbk"
                 chunks_iter = pd.read_csv(**read_kwargs)
 
-        for chunk_df in chunks_iter:
-            # NaN → None so JSON serialization writes null not NaN
-            chunk_df = chunk_df.replace({np.nan: None})
+        with closing(chunks_iter):
+            for chunk_df in chunks_iter:
+                # NaN → None so JSON serialization writes null not NaN
+                chunk_df = chunk_df.replace({np.nan: None})
 
-            # Build row records. Use itertuples(index=False) for speed —
-            # 3-4× faster than iterrows on wide dfs.
-            chunk_cols = list(chunk_df.columns)
-            # Pre-compute col→index for period/category extraction (γ-1b)
-            time_idx = chunk_cols.index(time_col) if time_col and time_col in chunk_cols else -1
-            cat_idx = chunk_cols.index(category_col) if category_col and category_col in chunk_cols else -1
-            records = []
-            for tpl in chunk_df.itertuples(index=False, name=None):
-                row_dict = {chunk_cols[j]: tpl[j] for j in range(len(chunk_cols))}
-                period_val = _fmt_period(tpl[time_idx]) if time_idx >= 0 else None
-                category_val = _fmt_category(tpl[cat_idx]) if cat_idx >= 0 else None
-                records.append((
-                    factory_id, upload_id, "Sheet1", row_index, Json(row_dict),
-                    period_val, category_val,
-                ))
-                row_index += 1
+                # Build row records. Use itertuples(index=False) for speed —
+                # 3-4× faster than iterrows on wide dfs.
+                chunk_cols = list(chunk_df.columns)
+                # Pre-compute col→index for period/category extraction (γ-1b)
+                time_idx = chunk_cols.index(time_col) if time_col and time_col in chunk_cols else -1
+                cat_idx = chunk_cols.index(category_col) if category_col and category_col in chunk_cols else -1
+                records = []
+                for tpl in chunk_df.itertuples(index=False, name=None):
+                    row_dict = {chunk_cols[j]: tpl[j] for j in range(len(chunk_cols))}
+                    period_val = _fmt_period(tpl[time_idx]) if time_idx >= 0 else None
+                    category_val = _fmt_category(tpl[cat_idx]) if cat_idx >= 0 else None
+                    records.append((
+                        factory_id, upload_id, "Sheet1", row_index, Json(row_dict),
+                        period_val, category_val,
+                    ))
+                    row_index += 1
 
-            with raw_conn.cursor() as cur:
-                execute_values(cur, INSERT_SQL, records, page_size=500)
-            raw_conn.commit()
-            total_rows += len(records)
-            logger.info(f"[stream-worker] upload {upload_id}: {total_rows} rows persisted")
+                with raw_conn.cursor() as cur:
+                    execute_values(cur, INSERT_SQL, records, page_size=500)
+                raw_conn.commit()
+                total_rows += len(records)
+                logger.info(f"[stream-worker] upload {upload_id}: {total_rows} rows persisted")
 
         # --- Step 4: finalize ---
         # Keep the storage map for downstream consumers. The status route serializes it.
@@ -919,6 +928,8 @@ async def _async_worker_impl(
             )
     except Exception as e:
         logger.exception(f"[stream-worker] upload_id={upload_id} crashed after {total_rows} rows")
+        if db is None:
+            raise
         try:
             if upload is None:
                 upload = db.query(SmartBiPgExcelUpload).filter_by(id=upload_id).first()
@@ -930,8 +941,9 @@ async def _async_worker_impl(
         except Exception:
             db.rollback()
     finally:
-        db.close()
         try:
-            os.remove(tmp_path)
-        except OSError:
-            pass
+            if db is not None:
+                db.close()
+        finally:
+            with suppress(OSError):
+                os.remove(tmp_path)

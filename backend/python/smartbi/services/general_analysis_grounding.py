@@ -11,7 +11,9 @@ from fractions import Fraction
 import pandas as pd
 
 from smartbi.services.llm_guard import _MONEY_CLAIM
-from smartbi.services.row_level_qa import MONTH_SCOPE_COL, ExecResult, _date_column, _to_num, append_program_correction
+from smartbi.services.row_level_qa import (
+    MONTH_SCOPE_COL, ExecResult, _date_column, _fmt, _to_num, append_program_correction,
+)
 
 
 ANSWER_RULES = (
@@ -122,18 +124,17 @@ _NEGATED_HALF = re.compile(
     r"(?:没有|并未|并没有)\s*(?:超过一半|过半)|\b(?:not exceeding|no more than) half\b", re.I,
 )
 _AGGREGATE = re.compile(r"(?:合计|总计|共计|一共|总共|小计|共|累计|\b(?:total(?:led|ed)?|subtotal|in tutto|totale)\b)", re.I)
-_EXPLICIT_COUNT_TOTAL = re.compile(r"^\s*\**\s*(?:共有|共计|一共|总计|\btotal\s*[:=]|\bin tutto\b)\s*\**", re.I)
+_EXPLICIT_COUNT_TOTAL = re.compile(
+    r"^\s*\**\s*(?:(?:共有|共计|一共|总计|\bin tutto\b)(?:\s*[:：])?|\btotal\s*[:=])\s*\**", re.I
+)
 _ROLLUP = re.compile(rf"(?P<n>{_NUMBER})\s*\**\s*(?P<unit>kg|公斤|吨|分钟|小时|元|欧元|"
                      r"(?:minutes?|hours?|euros?|tonnes?|chilogrammi|minuti|ore)\b)", re.I)
 _TEXT = {
     "zh-CN": ("源表没有该指标的阈值，以上只描述范围与极值。",
-              "分组数量、占比或合计已按源表核对更正。",
               "源表缺少可绘制所问指标的数据，本次未出图。", "作业人数"),
     "en-US": ("The source has no threshold for this metric. The answer describes only its range and extremes.",
-              "Group counts, shares, or totals were corrected using the source.",
               "The requested metric cannot be charted from the available source columns.", "staff count"),
     "it-IT": ("La fonte non indica soglie per questa metrica. La risposta descrive solo l'intervallo e gli estremi.",
-              "I conteggi, le quote o i totali sono stati corretti in base alla fonte.",
               "Le colonne disponibili non consentono di tracciare la metrica richiesta.", "numero di addetti"),
 }
 _UNCONFIRMED_VERDICT = {
@@ -690,22 +691,242 @@ class _GroupClaimAudit:
         return sentence
 
 
-def _correct_explicit_count_total(sentence: str, result: ExecResult | None, query: str) -> str:
-    if result is None or not _EXPLICIT_COUNT_TOTAL.match(sentence):
-        return sentence
+def _is_complete_count_breakdown(suffix: str, result: ExecResult, column: str, unit: str) -> bool:
+    """Verify a distribution summary or list against the complete grouping."""
+    if (not suffix.startswith(("，", ",")) or result.mode != "grouped" or len(result.group_by) != 1
+            or not result.rows or result.group_count != len(result.rows)):
+        return False
+    index = result.columns.index(column)
+    if sum(row[index] for row in result.rows) != result.totals[column]:
+        return False
+    if re.fullmatch(rf"\s*分布在\s*{result.group_count}\s*个\s*{re.escape(result.group_by[0])}", suffix[1:]):
+        return True
+    details = [part.strip() for part in re.split(r"[、，,]", suffix[1:])]
+    if len(details) != len(result.rows):
+        return False
+    expected = {f"{str(row[0]).strip()}{_fmt(row[index])}{unit}" for row in result.rows}
+    return len(expected) == len(details) and expected == set(details)
+
+
+_GROUP_LIST_NUMBER = re.compile(r"^(?:\d+(?:[.．](?!\d)|[、)）])|[(（]\d+[)）])")
+_GROUP_UNDERSCORE_BOLD = re.compile(r"__((?!\s)(?:(?!__).)+(?<!\s))__")
+
+
+def _group_label_text(text: str, labels: set[str]) -> str:
+    # Preserve literal underscores. Only unwrap italics for a known group.
+    if text in labels:
+        return text
+    match = _GROUP_UNDERSCORE_BOLD.fullmatch(text)
+    if match:
+        return match[1]
+    italic = re.fullmatch(r"_([^\s_](?:.*[^\s_])?)_", text)
+    return italic[1] if italic and italic[1] in labels else text
+
+
+_DETAIL_SUFFIXES = ("（明细）", "(明细)")
+_MARKDOWN_DETAIL_SUFFIXES = (*_DETAIL_SUFFIXES, "明细")
+
+
+def _detail_group(text: str, labels: set[str], suffixes: tuple[str, ...] = _DETAIL_SUFFIXES) -> str | None:
+    for suffix in suffixes:
+        if not text.endswith(suffix):
+            continue
+        raw = text.removesuffix(suffix).rstrip()
+        group = _group_label_text(raw, labels)
+        # Heading normalization may already have removed the opening emphasis.
+        if group not in labels:
+            group = _group_label_text(raw.strip(" *\t"), labels)
+        if group and group in labels:
+            return group
+    return None
+
+
+def _is_counted_group_title(title: str, labels: set[str], dimensions: set[str] | None) -> bool:
+    count = rf"共?[ \t]*\d+[ \t]*(?:条记录|{_ROW_UNIT})"
+    count += r"(?:[ \t]*[，,][ \t]*占[ \t]*\d+(?:\.\d+)?[ \t]*[%％])?"
+    counted = re.fullmatch(rf"(.+)(?:（{count}）|\({count}\))", title)
+    if not counted:
+        return False
+    group_title = counted[1].rstrip()
+    if _group_label_text(group_title, labels) in labels:
+        return True
+    bold = re.fullmatch(r"\*\*([^*\n]+)\*\*", group_title)
+    if bold and bold[1] in labels:
+        return True
+    unnumbered, numbered = _GROUP_LIST_NUMBER.subn("", group_title)
+    if numbered and _group_label_text(unnumbered.strip(" *\t"), labels) in labels:
+        return True
+    parts = re.split(r"[:：]", unnumbered, maxsplit=1)
+    return (dimensions is not None and len(parts) == 2 and parts[0].strip(" *\t") in dimensions
+            and _group_label_text(parts[1].strip(" *\t"), labels) in labels)
+
+
+def _count_group_level(line: str, labels: set[str], level: int | None,
+                       dimensions: set[str] | None = None,
+                       groups: set[frozenset[tuple[str, str]]] | None = None) -> int | None:
+    """Keep a group's scope through nested headings until a peer or parent starts."""
+    title, bulleted = re.subn(r"^[-+*][ \t]+", "", line.strip())
+    depth = len(title) - len(title.lstrip("#"))
+    bold_heading = None
+    colon_heading = title.endswith((":", "："))
+    if not depth:
+        # Below the six Markdown heading levels, compare indentation in columns.
+        indent = line[:len(line) - len(line.lstrip(" \t"))]
+        depth = 7 + len(indent.expandtabs(4))
+        content, numbered = _GROUP_LIST_NUMBER.subn("", title)
+        bold_heading = _BOLD_HEADING.fullmatch(content) or _GROUP_UNDERSCORE_BOLD.fullmatch(content.strip())
+        if not (bold_heading or colon_heading):
+            heading = content.strip().casefold()
+            summaries = {"总览", "概览", "汇总", "总计"}
+            # Standalone italics in prose are not headings. Lists may style a bare label.
+            listed = bulleted or numbered
+            if listed and (italic := re.fullmatch(r"\*([^\s*](?:[^*]*[^\s*])?)\*", heading)):
+                # Match literal labels before interpreting the stars as emphasis.
+                if heading in labels or italic[1] in labels:
+                    return min(level, depth) if level is not None else depth
+                if italic[1] in summaries:
+                    return level if level is not None and depth > level else None
+            label = _group_label_text(heading, labels) if listed else heading
+            if label not in labels and (group := _detail_group(label, labels)):
+                title = label = group
+            summary = _group_label_text(heading, summaries) if listed else heading
+            # A known label may introduce details without a dimension prefix.
+            if label not in labels and (detail := re.fullmatch(r"(.+)[:：][ *\t]*明细", heading)):
+                label = _group_label_text(detail[1].strip(" *\t"), labels)
+                if label in labels:
+                    title = label
+            if label not in labels and summary not in summaries:
+                if listed and _is_counted_group_title(title.casefold(), labels, dimensions):
+                    return min(level, depth) if level is not None else depth
+                # Require the grouping dimension before a qualified label.
+                parts = re.split(r"[:：]", heading, maxsplit=1)
+                if len(parts) != 2:
+                    return level
+                dimension, value = (part.strip(" *\t") for part in parts)
+                if not dimension or (dimensions is not None and dimension not in dimensions):
+                    return level
+                # Prefer literal labels containing colons. Only a detail heading may follow a label.
+                if _group_label_text(value, labels) not in labels and not _detail_group(value, labels):
+                    detail = re.fullmatch(r"(.+)[:：][ *\t]*明细", value)
+                    if not detail:
+                        return level
+                    value = detail[1].rstrip(" *\t")
+                    if _group_label_text(value, labels) not in labels:
+                        return level
+                title = value
+    if level is not None and depth > level:
+        return level
+    # Keep emphasis around just the label intact when the count sits outside it.
+    heading = title.strip("# \t:：").casefold()
+    title = title.strip("# *\t:：").casefold()
+    title = _group_label_text(title, labels)
+    suffixes = _MARKDOWN_DETAIL_SUFFIXES if depth <= 6 else _DETAIL_SUFFIXES
+    if title in labels or _detail_group(title, labels, suffixes):
+        return depth
+    counted_title = heading if heading.endswith(("）", ")")) else title
+    if (depth <= 6 or bold_heading or colon_heading) and _is_counted_group_title(counted_title, labels, dimensions):
+        return depth
+    if depth <= 6 and title.endswith(suffixes):
+        unnumbered, numbered = _GROUP_LIST_NUMBER.subn("", title)
+        if numbered and _detail_group(unnumbered.strip(" *\t"), labels, suffixes):
+            return depth
+        for candidate in ((title, unnumbered) if numbered else (title,)):
+            parts = re.split(r"[:：]", candidate, maxsplit=1)
+            if (dimensions and len(parts) == 2 and parts[0].strip(" *\t") in dimensions
+                    and _detail_group(parts[1].strip(" *\t"), labels, suffixes)):
+                return depth
+    # A label can sit between a dimension and a detail heading (城市：上海：明细).
+    unnumbered = _GROUP_LIST_NUMBER.sub("", title).strip(" *\t")
+    if groups and dimensions and len(dimensions) > 1 and ("/" in unnumbered or "／" in unnumbered):
+        # A slash in a product or specification belongs to the value unless
+        # the next component begins with an actual grouping column.
+        keys = "|".join(map(re.escape, dimensions))
+        parts = re.split(rf"[/／](?=[ *\t]*(?:{keys})[ *\t]*[:：])", unnumbered)
+        pairs = [re.split(r"[:：]", part, maxsplit=1) for part in parts]
+        if len(pairs) == len(dimensions) and all(len(pair) == 2 for pair in pairs):
+            group = frozenset((key.strip(" *\t"), _group_label_text(value.strip(" *\t"), labels))
+                              for key, value in pairs)
+            if group in groups:
+                return depth
+    for candidate in (title, unnumbered):
+        if _group_label_text(candidate, labels) in labels:
+            return depth
+        parts = re.split(r"[:：]", candidate, maxsplit=1)
+        if len(parts) == 2 and dimensions is not None and parts[0].strip(" *\t") in dimensions:
+            candidate = parts[1].strip(" *\t")
+            if _group_label_text(candidate, labels) in labels:
+                return depth
+        detail = re.fullmatch(r"(.+)[:：][ *\t]*明细", candidate)
+        if detail and _group_label_text(detail[1].rstrip(" *\t"), labels) in labels:
+            return depth
+    # A bold count is body text within a group. Actual group headings take precedence.
+    if level is not None and line.rstrip().endswith(("**", "__")) and (
+        bold := _BOLD_HEADING.fullmatch(line) or _GROUP_UNDERSCORE_BOLD.fullmatch(line.strip())
+    ):
+        statement = bold[1].rstrip(" \t。.!！；;")
+        if prefix := _EXPLICIT_COUNT_TOTAL.match(statement):
+            count = _COUNT.match(statement, prefix.end())
+            if count and _COUNTING_UNIT.fullmatch(count["unit"]):
+                suffix = statement[count.end():].lstrip()
+                if count["unit"] == "条":
+                    suffix = suffix.removeprefix("记录").lstrip()
+                if not suffix or re.match(r"[，,；;。.!！?？]\s*其中", suffix):
+                    return level
+    return None
+
+
+def _correct_explicit_count_total(sentence: str, result: ExecResult | None, query: str) -> tuple[str, str | None]:
+    if result is None or not (prefix := _EXPLICIT_COUNT_TOTAL.match(sentence)):
+        return sentence, None
     counts = [column for column, func in result.metric_functions.items() if func == "count"]
     if len(counts) != 1:
-        return sentence
+        return sentence, None
     column = counts[0]
     total = result.totals.get(column)
     if total is None and result.mode == "aggregate" and result.rows:
         total = result.rows[0][result.columns.index(column)]
     claim = _COUNT.search(sentence)
     if (total is None or claim is None or not _COUNTING_UNIT.fullmatch(claim["unit"])
-            or not _unit_matches(claim["unit"], f"{column} {query}") or _matches(total, claim)):
-        return sentence
+            or not _unit_matches(claim["unit"], f"{column} {query}")):
+        return sentence, None
+    # A qualifier on either side of the count may describe only a subset.
+    if sentence[prefix.end():claim.start()].strip():
+        return sentence, None
+    suffix = sentence[claim.end():].strip(" \t*。.!！；;")
+    if claim["unit"] == "条":
+        suffix = suffix.removeprefix("记录").lstrip()
+    # Only the matching status filter establishes that 未登记 covers the aggregate.
+    missing_status = (result.mode == "aggregate" and suffix == "未登记"
+                      and any(f in {"状态 == 缺失", "状态 == '缺失'", "状态 == '未登记'", "状态 == 未登记"}
+                              for f in result.filters_desc))
+    if (suffix and not missing_status and not re.match(r"[，,]\s*其中", suffix)
+            and not _is_complete_count_breakdown(suffix, result, column, claim["unit"])):
+        return sentence, None
+    if _matches(total, claim):
+        return sentence, column
     start, end = claim.span("n")
-    return f"{sentence[:start]}{int(total)}{sentence[end:]}"
+    return f"{sentence[:start]}{int(total)}{sentence[end:]}", column
+
+
+def _deduplicate_count_note(answer: str, result: ExecResult, column: str, locale: str) -> str:
+    """Remove only the verified count from the trailing row-level totals note."""
+    if not result.asks_total or column not in result.totals:
+        return answer
+    heading = append_program_correction("", "", locale)
+    body, marker, note = answer.rpartition("\n\n" + heading)
+    if not marker:
+        return answer
+    total = result.totals[column]
+    line = {
+        "zh-CN": f"全表 {column} = {_fmt(total)}。",
+        "en-US": f"Source total ({column}) = {total:.15g}.",
+        "it-IT": f"Totale della fonte ({column}) = {total:.15g}.",
+    }[locale]
+    lines = note.split("\n")
+    if line not in lines:
+        return answer
+    lines.remove(line)
+    return body + marker + "\n".join(lines) if lines else body
 
 
 def _rewrite_vague_share(sentence: str, result: ExecResult | None, locale: str, window: tuple | None) -> str:
@@ -893,7 +1114,20 @@ def reconcile_free_answer(answer: str, frame: pd.DataFrame, locale: str, *,
                           query: str = "", result: ExecResult | None = None,
                           missing_chart: bool = False, full_source: bool = False,
                           include_notes: bool = True, field_meta=None) -> tuple[str, bool]:
-    threshold_note, group_note, chart_note, staff = _TEXT[locale]
+    threshold_note, chart_note, staff = _TEXT[locale]
+    verified_count = None
+    count_group_level = None
+    count_labels = set()
+    count_dimensions = set()
+    count_groups = set()
+    if result and result.mode == "grouped" and "count" in result.metric_functions.values():
+        count_dimensions = {str(name).strip().casefold() for name in result.group_by}
+        if len(count_dimensions) > 1:
+            count_groups = {frozenset((str(key).strip().casefold(), str(value).strip().casefold())
+                                      for key, value in zip(result.group_by, row)) for row in result.rows}
+        count_labels = {str(value).strip().casefold() for row in result.rows for value in row[:len(result.group_by)]}
+        count_labels.update(str(value).strip().casefold() for value in result.all_group_labels or [])
+        count_labels.discard("")
     factory = any(_FACTORY.search(str(name).replace("_", " ")) for name in frame)
     use_staff_term = factory and not any(_TRAFFIC.search(str(name)) for name in frame)
     deadline_values = list(_source_values(frame, _DEADLINE_FIELD))
@@ -909,9 +1143,11 @@ def reconcile_free_answer(answer: str, frame: pd.DataFrame, locale: str, *,
     share_window = (_verified_query_window(frame, field_meta, query, result, full_source)
                     if _VAGUE_SHARE.search(answer) else None)
     parts = []
-    needs_threshold_note = corrected_group = corrected_total = in_advice = deadline_section = advice_section = False
+    needs_threshold_note = in_advice = deadline_section = advice_section = False
     retained_verdict = removed_deadline_item = False
     for line in answer.splitlines(keepends=True):
+        if count_labels:
+            count_group_level = _count_group_level(line, count_labels, count_group_level, count_dimensions, count_groups)
         if line.lstrip().startswith("#"):
             deadline_section = bool(re.search(_DEADLINE_LABEL, line, re.I))
             in_advice = deadline_section or bool(_ADVICE.search(line))
@@ -943,21 +1179,25 @@ def reconcile_free_answer(answer: str, frame: pd.DataFrame, locale: str, *,
                 parts.append(_DAILY_CORRECTION[locale] + (" " if sentence.endswith(" ") else ""))
                 continue
             sentence = _rewrite_vague_share(sentence, result, locale, share_window)
-            corrected = _correct_explicit_count_total(sentence, result, query)
-            corrected_total |= corrected != sentence
-            sentence = corrected
+            # Verified values replace the claims in place, including in the final response.
+            count_column = None
+            if count_group_level is None:
+                sentence, count_column = _correct_explicit_count_total(sentence, result, query)
+            count_sentence = sentence
             if audit is not None:
-                checked = audit.rewrite(sentence)
-                corrected_group |= checked != sentence
-                sentence = checked
+                sentence = audit.rewrite(sentence)
             if screening is not None:
                 sentence = screening.rewrite(sentence)
             if judgment is not None:
                 sentence, missing = judgment.rewrite(sentence, advice_section)
                 needs_threshold_note |= missing
                 retained_verdict |= missing and _JUDGMENT.search(sentence) is not None
+            if count_column and sentence == count_sentence:
+                verified_count = count_column
             parts.append(sentence)
     cleaned = "".join(parts)
+    if verified_count and result is not None:
+        cleaned = _deduplicate_count_note(cleaned, result, verified_count, locale)
     if removed_deadline_item:
         cleaned = re.sub(rf"(?mi)^#{{1,6}}[ \t*]*(?:{_DEADLINE_LABEL})[ \t*]*\n(?:[ \t]*\n)*(?=^#{{1,6}}\s|\Z)",
                          "", cleaned)
@@ -967,12 +1207,6 @@ def reconcile_free_answer(answer: str, frame: pd.DataFrame, locale: str, *,
         threshold_note = _UNCONFIRMED_VERDICT[locale]
     if needs_threshold_note and threshold_note not in cleaned:
         cleaned = f"{cleaned.rstrip()}\n\n{threshold_note}".lstrip()
-    if corrected_group:
-        cleaned = append_program_correction(cleaned, group_note, locale)
-    elif corrected_total:
-        notice = {"zh-CN": "合计已按源表重新计算。", "en-US": "The total was recalculated from the source.",
-                  "it-IT": "Il totale è stato ricalcolato usando i dati della fonte."}[locale]
-        cleaned = append_program_correction(cleaned, notice, locale)
     if missing_chart:
         cleaned = f"{cleaned.rstrip()}\n\n{chart_note}".lstrip()
     return cleaned, cleaned != answer

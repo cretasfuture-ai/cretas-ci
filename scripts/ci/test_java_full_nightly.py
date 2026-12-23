@@ -17,6 +17,7 @@ SUMMARY, UPLOAD = JOB["steps"][-2:]
 
 
 def test_call_and_matrix():
+    assert nightly.N == 16
     assert FLOW[True]["workflow_call"] == {"inputs": {"write_baseline": {"type": "boolean", "default": False}}}
     assert JOB["strategy"] == {"fail-fast": False, "matrix": {"shard": list(range(nightly.N))}}
     assert AGG["needs"] == "full-suite" and AGG["if"] == "always()"
@@ -246,11 +247,11 @@ def test_new_red(rows, index, capsys):
     assert "b.T.new" in capsys.readouterr().out
     assert combine(rows, write=True) == 0
     assert nightly.ratchet.read_baseline(nightly.BASELINE) == {"a.T.old", "b.T.new"}
-    assert nightly.ratchet.read_baseline_total(nightly.BASELINE) == 120
+    assert nightly.ratchet.read_baseline_total(nightly.BASELINE) == 20 * nightly.N
 
 
 def test_global_minimum(rows):
-    nightly.BASELINE.write_text("# 本次共跑 200 个测试\n", encoding="utf8")
+    nightly.BASELINE.write_text(f"# 本次共跑 {40 * nightly.N} 个测试\n", encoding="utf8")
     assert combine(rows) == 2
 
 
@@ -304,7 +305,7 @@ def test_cli_round_trip(tmp_path, monkeypatch, capsys):
         monkeypatch.setenv(key.upper(), value)
     monkeypatch.setattr(sys, "argv", ["nightly", "aggregate"])
     assert nightly.main() == 0
-    assert "Total 121" in summary.read_text(encoding="utf8")
-    monkeypatch.delenv("S2")
+    assert f"Total {20 * nightly.N + 1} " in summary.read_text(encoding="utf8")
+    monkeypatch.delenv(f"S{nightly.N - 1}")
     assert nightly.main() == 2
-    assert "missing shard 2" in summary.read_text(encoding="utf8")
+    assert f"missing shard {nightly.N - 1}" in summary.read_text(encoding="utf8")

@@ -159,7 +159,7 @@ class TransferInRecallStocktakePostgresContractTest {
 
     /**
      * 召回: 来源批在途时来源厂发起真实召回 → 调入批 DEFECTIVE, 召回跟进列出这条调出去向 (在途→已调入);
-     * 报损扣空 → DEPLETED; 盘盈 3 → 仍 DEFECTIVE, 三个可售池都不含它。
+     * 报损扣空和盘盈 3 后均保持 DEFECTIVE, 三个可售池都不含它。
      * 对照 (未召回): 同一条链 → 调入批 AVAILABLE, 扣空 DEPLETED, 盘盈后回到 AVAILABLE, 可用量恰好 3。
      */
     @ParameterizedTest
@@ -217,7 +217,8 @@ class TransferInRecallStocktakePostgresContractTest {
         disposals.approveDisposal(to, disposalId, 1, "测试审批", "platform_super_admin");
         FinishedGoodsBatch emptied = batches.findById(targetId).orElseThrow();
         assertThat(emptied.getProducedQuantity()).isEqualByComparingTo("0");
-        assertThat(emptied.getStatus()).as("报损扣空后状态").isEqualTo(FinishedGoodsBatch.Status.DEPLETED);
+        assertThat(emptied.getStatus()).as("报损扣空后状态").isEqualTo(recalled
+                ? FinishedGoodsBatch.Status.DEFECTIVE : FinishedGoodsBatch.Status.DEPLETED);
 
         // 盘盈: 真实盘点生效入口
         String stocktakeId = transaction.execute(status -> {

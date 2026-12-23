@@ -135,6 +135,11 @@ class ExternalIntegrationJpaContractTest {
         return row;
     }
 
+    private static Map<String, Object> salesOrder(String orderNo, String productName, String quantity) {
+        return Map.of("orderNo", orderNo, "orderDate", "2026-11-14",
+                "productName", productName, "quantity", quantity);
+    }
+
     private static ExternalIntegrationService.PushRequest costRequest(String dataset, List<Map<String, Object>> rows) {
         return new ExternalIntegrationService.PushRequest("blacklake", ORG, "2026-11-15T00:01:00Z",
                 "run-cost", Map.of(dataset, rows));
@@ -207,6 +212,26 @@ class ExternalIntegrationJpaContractTest {
                 .isInstanceOf(BusinessException.class).hasMessageContaining("detailId");
         assertThat(snapshots.findAll()).singleElement()
                 .satisfies(snapshot -> assertThat(snapshot.getDataset()).isEqualTo("project_cost_process"));
+    }
+
+    @Test
+    void salesOrderDatasetPersistsMultipleLinesWithoutFinancialFields() throws Exception {
+        String token = authorize(LSM);
+        var rows = List.of(salesOrder("SO-01", "牛肉", "12"), salesOrder("SO-01", "鸡翅", "3"));
+        assertThat(service.push(token, costRequest("sales_order", rows)).datasets())
+                .singleElement().satisfies(result -> {
+                    assertThat(result.dataset()).isEqualTo("sales_order");
+                    assertThat(result.rowCount()).isEqualTo(2);
+                });
+        em.clear();
+        var saved = snapshots.findByFactoryIdAndSystemAndDatasetAndCollectedAt(
+                LSM, "blacklake", "sales_order", java.time.LocalDateTime.of(2026, 11, 15, 0, 1)).orElseThrow();
+        assertThat(new ObjectMapper().readTree(saved.getPayload())).isEqualTo(new ObjectMapper().valueToTree(rows));
+
+        var withAmount = new HashMap<>(rows.getFirst());
+        withAmount.put("amount", "91");
+        assertThatThrownBy(() -> service.push(token, costRequest("sales_order", List.of(withAmount))))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("amount");
     }
 
     @Test

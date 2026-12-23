@@ -72,6 +72,7 @@ export interface DashboardHeadline {
 
 export interface DashboardResponse {
   success: boolean;
+  amountsHidden?: boolean;
   headline?: DashboardHeadline | null;
   /** 规则算出来的 好的 / 需要关注 / 建议; 说不出任何一条时为 null */
   findings?: { good: string[]; attention: string[]; suggestions: string[] } | null;
@@ -79,7 +80,7 @@ export interface DashboardResponse {
   availableTypes: AvailableChartType[];
   /** 这份数据出不了的图: 缺哪一列 (column) / 要另一张表 (statement) */
   unavailableCharts?: { chartType: string; displayName: string; reason: string; gapKind: 'column' | 'statement' }[];
-  period: PeriodInfo;
+  period?: PeriodInfo;
   totalCharts: number;
   successCount: number;
   availableDimensions?: { name: string; values: string[] }[]; // Fix 72: Slicer dimensions
@@ -175,16 +176,18 @@ export async function listTemplates(): Promise<TemplatesResponse> {
  * chart images can take 30-90s server-side; prior version had no timeout
  * so a hung server connection locked the loading spinner forever.
  */
-export async function exportPPT(data: PPTExportRequest): Promise<Blob | null> {
+export async function exportPPT(data: PPTExportRequest, { isCurrent }: { isCurrent?: () => boolean } = {}): Promise<Blob | null> {
   const EXPORT_TIMEOUT_MS = 180000; // 3 min
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), EXPORT_TIMEOUT_MS);
   try {
     const { PYTHON_SMARTBI_URL, getPythonAuthHeaders } = await import('./common');
+    const headers = await getPythonAuthHeaders();
+    if (isCurrent && !isCurrent()) return null;
     const response = await fetch(`${PYTHON_SMARTBI_URL}/api/smartbi/financial-dashboard/export-ppt`, {
       method: 'POST',
       headers: {
-        ...await getPythonAuthHeaders(),
+        ...headers,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(data),
@@ -222,6 +225,8 @@ export interface ExcelExportRequest {
 export interface PDFExportRequest {
   headline?: DashboardHeadline | null;
   findings?: DashboardResponse['findings'];
+  /** Source upload used to produce the dashboard; retained for PDF provenance. */
+  upload_id?: number;
   chart_images: Record<string, string>;
   analysis_results: Record<string, string>;
   company_name?: string;
@@ -236,16 +241,18 @@ export interface PDFExportRequest {
  * Export dashboard as Excel — returns a Blob via raw fetch (binary response).
  * Bug #13: added 3 min timeout via AbortController.
  */
-export async function exportExcel(data: ExcelExportRequest): Promise<Blob | null> {
+export async function exportExcel(data: ExcelExportRequest, { isCurrent }: { isCurrent?: () => boolean } = {}): Promise<Blob | null> {
   const EXPORT_TIMEOUT_MS = 180000;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), EXPORT_TIMEOUT_MS);
   try {
     const { PYTHON_SMARTBI_URL, getPythonAuthHeaders } = await import('./common');
+    const headers = await getPythonAuthHeaders();
+    if (isCurrent && !isCurrent()) return null;
     const response = await fetch(`${PYTHON_SMARTBI_URL}/api/smartbi/financial-dashboard/export-excel`, {
       method: 'POST',
       headers: {
-        ...await getPythonAuthHeaders(),
+        ...headers,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(data),
@@ -276,16 +283,18 @@ export async function exportExcel(data: ExcelExportRequest): Promise<Blob | null
  * Export dashboard as PDF — returns a Blob via raw fetch (binary response).
  * Bug #13: added 3 min timeout via AbortController.
  */
-export async function exportPDF(data: PDFExportRequest): Promise<Blob | null> {
+export async function exportPDF(data: PDFExportRequest, { isCurrent }: { isCurrent?: () => boolean } = {}): Promise<Blob | null> {
   const EXPORT_TIMEOUT_MS = 180000;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), EXPORT_TIMEOUT_MS);
   try {
     const { PYTHON_SMARTBI_URL, getPythonAuthHeaders } = await import('./common');
+    const headers = await getPythonAuthHeaders();
+    if (isCurrent && !isCurrent()) return null;
     const response = await fetch(`${PYTHON_SMARTBI_URL}/api/smartbi/financial-dashboard/export-pdf`, {
       method: 'POST',
       headers: {
-        ...await getPythonAuthHeaders(),
+        ...headers,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(data),

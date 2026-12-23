@@ -37,6 +37,7 @@ class PythonSmartBIClientTest {
 
     private MockWebServer server;
     private PythonSmartBIClient client;
+    private PythonServiceCircuitBreaker circuitBreaker;
     private final ObjectMapper mapper = new ObjectMapper();
     private AuthenticatedActor.ActorScope actorScope;
 
@@ -68,7 +69,7 @@ class PythonSmartBIClientTest {
         // PythonServiceCircuitBreaker is a plain @Component — instantiate directly.
         // @Value fields use defaults (threshold=5, openDuration=30000) which is fine
         // for unit tests since we never exhaust failure threshold.
-        PythonServiceCircuitBreaker circuitBreaker = new PythonServiceCircuitBreaker();
+        circuitBreaker = new PythonServiceCircuitBreaker();
 
         client = new PythonSmartBIClient(
                 config, baseHttpClient, mapper, circuitBreaker, "test-internal-secret");
@@ -239,6 +240,19 @@ class PythonSmartBIClientTest {
         assertFalse(body.path("allow_tenant_data_fallback").asBoolean(true));
         assertFalse(body.has("factory_id"));
         assertFalse(body.has("user_id"));
+    }
+
+    @Test
+    void uploadReselectionSettlesOneHealthyPermitWithoutMaskingRefusal() throws Exception {
+        authenticate("REST-STREAM", 22, "finance_manager");
+        server.enqueue(new MockResponse().setResponseCode(403).setHeader("X-SmartBI-Source", "reselect"));
+        var request = new PythonSmartBIClient.GeneralAnalysisCall(
+                "analyze stream", List.of(Map.of("amount", 10)), "time_range_cost", null, true, 50, false);
+        assertThrows(PythonSmartBIClient.UploadReselectionRequired.class, () ->
+                client.streamGeneralAnalysis("REST-STREAM", "22", "finance_manager", request, event -> fail("unexpected event")));
+        assertEquals(1L, circuitBreaker.getMetrics().get("totalRequests"));
+        assertEquals(0L, circuitBreaker.getMetrics().get("totalFailures"));
+        assertEquals(0L, circuitBreaker.getMetrics().get("staleResultsIgnored"));
     }
 
     @Test

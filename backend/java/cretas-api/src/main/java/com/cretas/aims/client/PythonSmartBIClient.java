@@ -729,17 +729,15 @@ public class PythonSmartBIClient {
         try {
             executeGeneralAnalysisStream(call, consumer);
             if (cancellation == null || !cancellation.isCancelled()) circuitBreaker.recordSuccess(permit);
-        } catch (UploadReselectionRequired reselect) {
-            // A source-policy refusal is a valid response, not a transport failure.
-            if (cancellation == null || !cancellation.isCancelled()) circuitBreaker.recordSuccess(permit);
-            throw reselect;
-        } catch (GeneralAnalysisConsumerException disconnectedConsumer) {
+        } catch (UploadReselectionRequired | GeneralAnalysisConsumerException healthyResponse) {
+            // A source-policy refusal also proves the Python transport responded.
             // The Python transport may be healthy while the browser/client has
             // disconnected from Java's SseEmitter. Do not poison the Python
             // service circuit breaker with a downstream delivery failure. A
             // successful Python event also resolves the probe acquired by
             // acquireCallPermit(), which is essential in HALF_OPEN.
             if (cancellation == null || !cancellation.isCancelled()) circuitBreaker.recordSuccess(permit);
+            if (healthyResponse instanceof UploadReselectionRequired reselect) throw reselect;
             throw new IOException("General analysis stream delivery was interrupted");
         } catch (IOException | RuntimeException failure) {
             if (cancellation != null && cancellation.isCancelled()) {

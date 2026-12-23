@@ -89,6 +89,9 @@ class SupplierMaterialReferenceWritePostgresContractTest {
         var kg = new CanonicalUnit("kg", UnitDimension.MASS, "g", new BigDecimal("1000"), "kg", 3);
         when(units.normalize(anyString(), eq("kg"))).thenReturn(new UnitNormalizationResult("kg", "kg", kg));
         when(units.supportsUsage(anyString(), eq("kg"), any())).thenReturn(true);
+        var carton = new CanonicalUnit("case", UnitDimension.PACKAGE, "case", BigDecimal.ONE, "箱", 0);
+        when(units.normalize(anyString(), eq("case"))).thenReturn(new UnitNormalizationResult("case", "case", carton));
+        when(units.supportsUsage(anyString(), eq("case"), any())).thenReturn(true);
     }
 
     @ParameterizedTest
@@ -270,7 +273,7 @@ class SupplierMaterialReferenceWritePostgresContractTest {
         String relationId = service.create(f.factory, f.supplier, request(f.material)).getId();
         SupplierMaterialPurchaseSpecRequest specRequest = new SupplierMaterialPurchaseSpecRequest();
         specRequest.setName("10kg/箱");
-        specRequest.setPurchasePackageUnit("kg");
+        specRequest.setPurchasePackageUnit("case");
         specRequest.setInventoryBaseUnit("kg");
         specRequest.setFactor(new BigDecimal("10"));
         specRequest.setQuotedPrice(new BigDecimal("120"));
@@ -324,7 +327,7 @@ class SupplierMaterialReferenceWritePostgresContractTest {
     }
     private SupplierMaterialPurchaseSpecRequest purchaseSpecRequest() {
         SupplierMaterialPurchaseSpecRequest r = new SupplierMaterialPurchaseSpecRequest();
-        r.setName("10kg/箱"); r.setPurchasePackageUnit("kg"); r.setInventoryBaseUnit("kg");
+        r.setName("10kg/箱"); r.setPurchasePackageUnit("case"); r.setInventoryBaseUnit("kg");
         r.setFactor(new BigDecimal("10")); r.setQuotedPrice(new BigDecimal("120")); r.setActive(true);
         return r;
     }

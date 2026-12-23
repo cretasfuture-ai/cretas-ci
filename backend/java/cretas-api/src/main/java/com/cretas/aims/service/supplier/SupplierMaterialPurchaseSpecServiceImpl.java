@@ -10,6 +10,7 @@ import com.cretas.aims.repository.RawMaterialTypeRepository;
 import com.cretas.aims.repository.SupplierMaterialPurchaseSpecRepository;
 import com.cretas.aims.repository.SupplierMaterialRepository;
 import com.cretas.aims.service.unit.UnitContractService;
+import com.cretas.aims.service.unit.UnitDimension;
 import com.cretas.aims.service.unit.UnitUsageScope;
 import com.cretas.aims.service.material.MaterialReferenceWriteGuard;
 import jakarta.persistence.EntityManager;
@@ -89,7 +90,7 @@ public class SupplierMaterialPurchaseSpecServiceImpl implements SupplierMaterial
         spec.setFactoryId(factoryId);
         spec.setSupplierMaterialId(relationId);
         spec.setMaterialTypeId(material.getId());
-        apply(factoryId, material, spec, request);
+        apply(factoryId, material, spec, request, null);
         String name = spec.getName();
         boolean activeNameExists = repository.findByFactoryIdAndSupplierMaterialIdAndActiveTrue(factoryId, relationId)
                 .stream().anyMatch(existing -> name.equals(existing.getName()));
@@ -105,7 +106,7 @@ public class SupplierMaterialPurchaseSpecServiceImpl implements SupplierMaterial
             restored.setFactoryId(factoryId);
             restored.setSupplierMaterialId(relationId);
             restored.setMaterialTypeId(material.getId());
-            apply(factoryId, material, restored, request);
+            apply(factoryId, material, restored, request, null);
             enforceDefault(factoryId, relationId, restored);
             return toDto(repository.saveAndFlush(restored));
         }
@@ -127,7 +128,8 @@ public class SupplierMaterialPurchaseSpecServiceImpl implements SupplierMaterial
         if (request.getVersion() != null && !request.getVersion().equals(spec.getVersion())) {
             throw new ObjectOptimisticLockingFailureException(SupplierMaterialPurchaseSpec.class, specId);
         }
-        apply(factoryId, ownedMaterial(factoryId, relation.getMaterialTypeId()), spec, request);
+        apply(factoryId, ownedMaterial(factoryId, relation.getMaterialTypeId()), spec, request,
+                spec.getPurchasePackageUnit());
         enforceDefault(factoryId, relationId, spec);
         return toDto(repository.saveAndFlush(spec));
     }
@@ -147,9 +149,8 @@ public class SupplierMaterialPurchaseSpecServiceImpl implements SupplierMaterial
     }
 
     private void apply(String factoryId, RawMaterialType material, SupplierMaterialPurchaseSpec spec,
-                       SupplierMaterialPurchaseSpecRequest request) {
-        String packageUnit = canonical(factoryId, request.getPurchasePackageUnit(),
-                UnitUsageScope.PURCHASE_QUANTITY, "purchasePackageUnit");
+                       SupplierMaterialPurchaseSpecRequest request, String existingPackageUnit) {
+        String packageUnit = canonicalPackageUnit(factoryId, request.getPurchasePackageUnit(), existingPackageUnit);
         String inventoryUnit = canonical(factoryId, request.getInventoryBaseUnit(),
                 UnitUsageScope.INVENTORY_QUANTITY, "inventoryBaseUnit");
         String materialUnit = canonical(factoryId, material.getUnit(),
@@ -258,6 +259,34 @@ public class SupplierMaterialPurchaseSpecServiceImpl implements SupplierMaterial
                     .withHintTarget(hintTarget);
         }
         return normalized.code();
+    }
+    /**
+     * 供应商采购规格的包装侧是「几箱/几袋」的数量，不是任意可用于采购数量的单位。
+     * 新规格只接受 COUNT/PACKAGE；编辑历史记录时保留其原规范单位，以免旧的长度等单位
+     * 因这条收紧规则无法保存其它字段。换成新的单位时仍必须满足当前的 COUNT/PACKAGE 契约。
+     */
+    private String canonicalPackageUnit(String factoryId, String unit, String existingPackageUnit) {
+        var normalized = unitContractService.normalize(factoryId, unit);
+        if (!normalized.recognized()) throw new BusinessException(400, "未登记的计量单位: " + unit);
+        boolean sameAsExisting = existingPackageUnit != null
+                && sameCanonicalUnit(factoryId, normalized.code(), existingPackageUnit);
+        boolean packageDimension = normalized.unit().dimension() == UnitDimension.COUNT
+                || normalized.unit().dimension() == UnitDimension.PACKAGE;
+        if (!packageDimension && !sameAsExisting) {
+            throw new BusinessException(400, "采购包装单位仅支持 COUNT/PACKAGE 量纲: " + normalized.code())
+                    .withCode("PURCHASE_SPEC_UNIT_SCOPE_INVALID")
+                    .withHintTarget("purchasePackageUnit");
+        }
+        if (!unitContractService.supportsUsage(factoryId, normalized.code(), UnitUsageScope.PURCHASE_QUANTITY)) {
+            throw new BusinessException(400, "该计量单位不允许用于当前采购规格字段: " + normalized.code())
+                    .withCode("PURCHASE_SPEC_UNIT_SCOPE_INVALID")
+                    .withHintTarget("purchasePackageUnit");
+        }
+        return normalized.code();
+    }
+    private boolean sameCanonicalUnit(String factoryId, String canonicalCode, String existingUnit) {
+        var existing = unitContractService.normalize(factoryId, existingUnit);
+        return existing.recognized() && canonicalCode.equals(existing.code());
     }
     private SupplierMaterialPurchaseSpecDTO toDto(SupplierMaterialPurchaseSpec s) {
         return SupplierMaterialPurchaseSpecDTO.builder().id(s.getId()).supplierMaterialId(s.getSupplierMaterialId())

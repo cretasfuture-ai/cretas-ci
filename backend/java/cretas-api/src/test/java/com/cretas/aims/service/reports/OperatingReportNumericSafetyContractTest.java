@@ -495,6 +495,8 @@ class OperatingReportNumericSafetyContractTest {
         checkClaim(snapshot, false, "上期销售额{{sales.previous}}和利润{{sales.previous}}", refs);
         checkClaim(snapshot, true, "上期销售额{{sales.previous}}和利润{{profit.previous}}", refs);
         checkClaim(snapshot, true, "销售额较去年同期增长{{sales.yoy}}", refs);
+        checkClaim(snapshot, false, "销售额较去年同期增长{{sales.previous}}", refs);
+        checkClaim(snapshot, false, "利润较去年同期增长{{sales.yoy}}", refs);
     }
 
     @Test void periodEvidenceMustCoverEachNamedMeasure() {

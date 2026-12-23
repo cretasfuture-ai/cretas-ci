@@ -353,19 +353,23 @@ public class OperatingReportCodec {
             String token = tokens.group();
             if (tokens.group(1) != null) {
                 if (period != null) {
-                    if (!VALUE_LINK.matcher(text.substring(end, tokens.start())).matches()) return false;
+                    String link = text.substring(end, tokens.start()).strip();
+                    boolean comparingGrowth = link.equals("增长");
+                    if (!comparingGrowth && !VALUE_LINK.matcher(link).matches()) return false;
                     String id = tokens.group(1).trim();
                     var metric = cited.stream().filter(m -> id.equals(m.id())).findFirst().orElse(null);
                     if (metric == null) return false;
-                    if (period.equals("current")) {
-                        if (id.endsWith(".previous") || id.endsWith(".lastYear")
-                                || id.endsWith(".mom") || id.endsWith(".yoy")) return false;
-                    } else if (!id.endsWith(period)) return false;
                     String growth = switch (period) {
                         case ".previous" -> ".mom";
                         case ".lastYear" -> ".yoy";
                         default -> null;
                     };
+                    if (comparingGrowth) {
+                        if (growth == null || !id.endsWith(growth)) return false;
+                    } else if (period.equals("current")) {
+                        if (id.endsWith(".previous") || id.endsWith(".lastYear")
+                                || id.endsWith(".mom") || id.endsWith(".yoy")) return false;
+                    } else if (!id.endsWith(period)) return false;
                     if (measure != null && !matchesMeasure(metric, measure, growth)) return false;
                 }
             } else if (PERIOD_MEASURE.matcher(token).matches()) {
@@ -385,7 +389,9 @@ public class OperatingReportCodec {
                     case "去年同期" -> ".lastYear";
                     default -> null;
                 };
-                measure = null;
+                if (measure == null || !text.substring(measureEnd, tokens.start()).strip().equals("较")) {
+                    measure = null;
+                }
             }
             end = tokens.end();
         }

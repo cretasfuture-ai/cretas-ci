@@ -376,7 +376,7 @@ class FactoryRecallLineageWritePostgresContractTest {
         long disposalId = disposals.createDisposalRecord(record).getId();
         assertThat(disposals.approveDisposal(FACTORY, disposalId, 7, "财务", "finance_manager").getStatus())
                 .isEqualTo("APPROVED");
-        assertThat(stockStatus(f.second())).isEqualTo("DEPLETED");
+        assertThat(stockStatus(f.second())).as("召回子批报损扣空仍隔离").isEqualTo("DEFECTIVE");
         assertRestored(f.second(), "SCRAP", "-5", "2");
 
         feed.restoreForFeed(FACTORY, f.secondNumber(), used, 7L);

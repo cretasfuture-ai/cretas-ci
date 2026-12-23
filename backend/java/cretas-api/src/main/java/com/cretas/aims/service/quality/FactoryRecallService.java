@@ -165,7 +165,42 @@ public class FactoryRecallService {
         setTraceWarning(view, scope == null || scope.legacy() || trace.transfer() != null && trace.transfer().affectsCoverage()
                 ? traceWarning(factoryId, batch, trace, view.getShipments())
                 : Boolean.TRUE.equals(view.getScopeIncomplete()) ? RecallMessages.notice("scope.incomplete") : null);
+        appendProductionFeedWarning(factoryId, view);
         return view;
+    }
+
+    // Preview only. Downstream production is evidence to investigate, never an extra freeze target.
+    private void appendProductionFeedWarning(String factoryId, FactoryRecallDTO.RecallView view) {
+        Set<String> ids = new HashSet<>();
+        nullSafe(view.getScopedBatches()).forEach(batch -> ids.add(batch.id()));
+        nullSafe(view.getTrace().finishedBatches()).stream()
+                .filter(batch -> batch.basis() != FactoryRecallDTO.MatchBasis.CANDIDATE)
+                .forEach(batch -> ids.add(batch.id()));
+        if (ids.isEmpty()) return;
+
+        // Same netting rule as hasOutstandingProductionFeed, grouped so one batch cannot offset another.
+        var outstanding = entityManager.createQuery("""
+                SELECT a.batchId FROM FinishedGoodsAdjustmentLog a
+                WHERE a.factoryId = :factoryId AND a.batchId IN :batchIds
+                  AND (a.referenceType = 'PRODUCTION_FEED'
+                       OR (a.referenceType IN ('INTERIM_SETTLE_REVERSAL', 'SETTLEMENT_REVERSAL')
+                           AND a.adjustmentQuantity > 0))
+                GROUP BY a.batchId
+                HAVING SUM(a.adjustmentQuantity) < 0
+                """, String.class)
+                .setParameter("factoryId", factoryId)
+                .setParameter("batchIds", ids)
+                .setMaxResults(1)
+                .getResultList();
+        if (outstanding.isEmpty()) return;
+
+        view.setScopeIncomplete(true);
+        var warning = RecallMessages.notice("warning.productionFeed");
+        if (view.getTraceWarning() == null) {
+            setTraceWarning(view, warning);
+        } else {
+            view.setTraceWarning(view.getTraceWarning() + " " + warning.message());
+        }
     }
 
     @Transactional(readOnly = true)

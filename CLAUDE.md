@@ -57,7 +57,7 @@ API 基础路径：Java `/api/mobile/*`（业务 `/api/mobile/{factoryId}/*`）�
 ## 规则（`.claude/rules/`）
 
 **常驻**（每 session 加载）：
-- `execution-and-verification.md` - Claude Code / Codex 共用的 DIRECT 默认、按风险验证、证据复用与简短交接；先按此规则确定执行方式
+- `execution-and-verification.md` - 执行与验证。先查[快速开发](docs/agent-rules/development-integration.md)路由。
 - `standing-authorization-and-visual-acceptance.md` - 🔴 已授权范围内直接做完，⛔ 不要再问「要不要 / 可不可以」，不可逆动作**宣告而非请示**；保留安全与验证门禁；涉及 UI 行为的完成条件须有真实界面、截图和必要对照，验收范围及证据复用见 execution-and-verification.md
 - `concurrent-edit-safety.md` - 并发编辑安全（共享文件修改前必读）
 - `worktree-and-main-only-deploy.md` - worktree 隔离 + prod 只从 main 部署（发布命令/fastlane 分档/离线部署在 `deploy-backend` skill 的 `references/main-only-deploy-details.md`）

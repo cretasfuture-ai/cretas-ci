@@ -21,6 +21,7 @@ vi.mock('@/api/smartbi/intent-chat', () => ({
   submitIntentFeedback: vi.fn(async () => true),
 }));
 vi.mock('@/api/smartbi', () => ({
+  issueUploadSelectionToken: vi.fn(async (id: number) => `proof-${id}`),
   chatAnalysis: (...args: unknown[]) => chatAnalysisMock(...(args as [])),
   chatAnalysisStream: (...args: unknown[]) => chatAnalysisStreamMock(...(args as [])),
   getUploadHistory: vi.fn(async () => []),

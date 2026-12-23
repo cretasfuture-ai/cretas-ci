@@ -99,6 +99,7 @@ vi.mock('@/api/smartbi/intent-chat', () => ({
   submitIntentFeedback: vi.fn(async () => true),
 }));
 vi.mock('@/api/smartbi', () => ({
+  issueUploadSelectionToken: vi.fn(async (id: number) => `proof-${id}`),
   chatAnalysis: vi.fn(async () => ({ success: false })),
   chatAnalysisStream: (p: unknown, cb: StreamCallbacks) => chatAnalysisStreamMock(p, cb),
   getUploadHistory: vi.fn(async () => []),
@@ -393,6 +394,7 @@ it('reasks the same question for the clicked upload ID even when sheets share a 
     await flushPromises();
     expect(chatAnalysisStreamMock).toHaveBeenCalledOnce();
     expect(chatAnalysisStreamMock.mock.lastCall?.[0]).toMatchObject({ query: question, autoSelectUpload: true });
+    expect(chatAnalysisStreamMock.mock.lastCall?.[0]?.uploadSelectionToken).toBeFalsy();
     const buttons = wrapper.findAll('button.upload-choice');
     expect(buttons.map(button => button.text())).toEqual(['11月.xlsx · 日汇总', '10月.xlsx · 日汇总']);
     replySuccess = true;
@@ -402,7 +404,7 @@ it('reasks the same question for the clicked upload ID even when sheets share a 
     await flushPromises();
     expect(chatAnalysisStreamMock).toHaveBeenCalledTimes(2);
     expect(chatAnalysisStreamMock.mock.lastCall?.[0]).toMatchObject({
-      query: question, uploadId: '5555', uploadExplicitlySelected: true,
+      query: question, uploadId: '5555', uploadExplicitlySelected: true, uploadSelectionToken: 'proof-5555',
     });
     expect(chatAnalysisStreamMock.mock.lastCall?.[0]).not.toHaveProperty('autoSelectUpload');
     expect(wrapper.findAll('button.upload-choice')).toHaveLength(0);

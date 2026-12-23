@@ -54,7 +54,8 @@ describe('画布 BOM 抽屉已下线(真删除, 不是开关)', () => {
     // 同上: 只禁按钮, 不禁注释里提到这四个字
     expect(block).not.toMatch(/>\s*查看 BOM/);
     // ⛔ 替代路径: 必须指向 cell, 否则用户读完横幅不知道下一步
-    expect(block).toMatch(/辅料 \/ 包材 cell/);
+    expect(block).toContain('{{ bomVersionHint }}');
+    expect(source.match(/const bomVersionHint = computed\(\(\) => \{[\s\S]*?\n\}\);/)?.[0]).toMatch(/辅料 \/ 包材 cell/);
   });
 
   it('物料节点不再声明 configBom 事件 —— 事件线和按钮要一起走, 不留哑事件', () => {

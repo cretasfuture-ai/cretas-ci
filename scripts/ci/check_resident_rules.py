@@ -9,7 +9,8 @@
 3. Codex 常驻 AGENTS.md 字节预算（2026-11-13）：仓库根 AGENTS.md 每个 Codex 会话整份加载，
    默认预算 2682 字节（2026-12-15 发布、合并、提交规则移至专题后实测 2382 +300）；`--agents-budget` 可覆盖。文件不存在 => rc=2（没量到）。
    超了把内容挪到 docs/ops/codex-agents-reference.md、skill reference 或案例库，不要硬压。
-4. 可执行位（--exec-bit-base <ref>）：比较 <ref> 与 HEAD 的树，任何文件 100755 -> 100644 报红。
+4. 开发路由：两个常驻入口都必须链接到共用的开发与验收说明，并保留暂停方式。
+5. 可执行位（--exec-bit-base <ref>）：比较 <ref> 与 HEAD 的树，任何文件 100755 -> 100644 报红。
    `git commit -- <paths>` 在 core.fileMode=false 下会静默丢掉暂存的 +x，本机绿、CI 才红。
    有意去掉可执行位的路径写进 scripts/ci/exec-bit-allowlist.txt（一行一个）。
 
@@ -71,6 +72,31 @@ def check_agents(root: Path, budget: int):
     return size, problems
 
 
+def check_development_route(root: Path):
+    """Keep both session entry points connected to one operational guide."""
+    rel = "docs/agent-rules/development-integration.md"
+    guide = root / rel
+    problems = []
+
+    def visible(path):
+        text = path.read_text(encoding="utf-8")
+        text = re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.S)
+        return re.sub(r"^`{3}[^\n]*\n.*?(?:^`{3}\s*$|\Z)", "", text, flags=re.M | re.S)
+
+    link = re.compile(r"(?m)^- [^\n]*?(?<![!\\])\[[^\]\n]+\]\(" + re.escape(rel) + r"\)")
+    for name in ("CLAUDE.md", "AGENTS.md"):
+        if not link.search(visible(root / name)):
+            problems.append(f"{name} 缺少快速开发入口 {rel}")
+    if not guide.is_file() or guide.resolve() != guide.absolute():
+        problems.append(f"快速开发说明缺失或非本地文件 {rel}")
+    else:
+        body = visible(guide)
+        for term in ("`codex/dev`", "Stage", "验收", "`DEV_PAUSE`"):
+            if term not in body:
+                problems.append(f"{rel} 缺少开发路由要素 {term}")
+    return problems
+
+
 def check_registry(root: Path):
     claude_text = (root / "CLAUDE.md").read_text(encoding="utf-8")
     problems = []
@@ -122,7 +148,7 @@ def main(argv=None):
             total, rows, p1 = check_budget(root, a.budget)
             names, p2 = check_registry(root)
             asize, p4 = check_agents(root, a.agents_budget)
-            problems += p1 + p2 + p4
+            problems += p1 + p2 + p4 + check_development_route(root)
             print("agents-md: %d 字节 / 预算 %d" % (asize, a.agents_budget))
             print("resident-rules: 常驻 %d 字节 / 预算 %d（%d 项）；规则文件 %d 个均检查登记" % (total, a.budget, len(rows), len(names)))
         if a.exec_bit_base:

@@ -1373,6 +1373,9 @@ class WarehouseInventoryLedgerPostgresContractTest {
         var third = today.withDayOfMonth(1);
         var first = third.minusMonths(2);
         var second = third.minusMonths(1);
+        // The shared transfer source arrives today - 50 days, sometimes in period two.
+        // Record the opening receipt so period flows and physical balances count it once.
+        em.find(MaterialBatch.class, "LEDGER-A").setSourceDocType("OPENING");
         var stock = batch("REV-RAW", SOURCE, first.minusDays(1), "20",
                 order.equals("TIE") ? "8" : order.equals("AMBIGUOUS") ? "11" : "6", material.getCreatedBy());
         var reported = swap ? batch("ORIGINAL", SOURCE, first.minusDays(1), "10", "5", material.getCreatedBy()) : stock;

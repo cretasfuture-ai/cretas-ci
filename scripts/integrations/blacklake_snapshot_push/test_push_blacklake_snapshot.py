@@ -90,6 +90,39 @@ class PushRetryTest(unittest.TestCase):
 
 
 class ProjectionTest(unittest.TestCase):
+    def test_authorized_order_lines(self):
+        payload = json.loads(json.dumps(PAYLOAD))
+        rows = [dict(orderNo="QA1", orderDate="2026-12-21", productName=n, quantity="3") for n in ("A", "B")]
+        payload["data"].update(sales_order=[dict(r, amount="91") for r in rows], invoice=[{"id": "INV"}])
+        body = p.build_request({"source_factory_id": "local", "include_sales_orders": True},
+                               {"id": "qa", "finished": "2026-12-21T10:00:00+08:00"}, payload)
+        self.assertEqual(body["datasets"]["sales_order"], rows)
+        self.assertNotIn("invoice", body["datasets"])
+
+    def test_report_snapshot_excludes_order_amounts_and_financial_documents(self):
+        cycle = {"id": "fixture", "finished": "2026-11-15T00:01:00+00:00"}
+
+        def serialized(payload):
+            body = p.build_request({"source_factory_id": "local"}, cycle, payload)
+            return json.loads(p.encode_body(body))
+
+        expected = serialized(PAYLOAD)
+        self.assertEqual(len(expected["datasets"]["report_output"]), 2)
+        # Only report output is projected here. Exercise both source and row metadata.
+        for key, record in (
+            ("sales_order", {"orderNo": "SO-1", "orderDate": "2026-11-14",
+                             "productName": "牛肉", "quantity": "15", "amount": "9182.37"}),
+            ("invoice", {"invoiceNo": "INV-PRIVATE", "totalAmount": "3921.06"}),
+        ):
+            for location in ("source_only", "row_only", "both"):
+                with self.subTest(source=key, location=location):
+                    payload = json.loads(json.dumps(PAYLOAD))
+                    if location in ("source_only", "both"):
+                        payload["data"][key] = [record.copy()]
+                    if location in ("row_only", "both"):
+                        payload["data"]["output"][0].update(record)
+                    self.assertEqual(serialized(payload), expected)
+
     def test_push_skips_all_rows_with_duplicate_cost_keys_and_still_posts_reports(self):
         payload = json.loads(json.dumps(PAYLOAD))
         cost = {"productCode": "CP1", "createdAt": "2026-11-14", "totalActualCost": "12.25"}

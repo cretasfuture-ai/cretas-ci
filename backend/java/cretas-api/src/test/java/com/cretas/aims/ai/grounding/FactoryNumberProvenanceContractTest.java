@@ -30,6 +30,48 @@ class FactoryNumberProvenanceContractTest {
         assertUnitConflict("金额 3 元。", "3", rows);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"件", "袋", "盒", "包"})
+    void packagedQuantityCannotGroundAnAmount(String unit) {
+        assertUnitConflict("金额为 38 元。", "38", Map.of("quantity", 38, "unit", unit));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"件", "袋", "盒", "包"})
+    void packagedQuantityAllowsRestatementAndIndependentlySourcedAmount(String unit) {
+        var quantity = Map.of("quantity", 38, "unit", unit);
+        assertUnitsPass("数量为 38 " + unit + "。", "zh-CN", quantity);
+        assertUnitsPass("金额为 38 元。", "zh-CN", List.of(quantity, Map.of("totalAmount", 38)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"克", "g"})
+    void gramQuantityCannotGroundAnAmount(String unit) {
+        assertUnitConflict("金额为 38 元。", "38", Map.of("quantity", 38, "unit", unit));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"克", "g"})
+    void gramQuantityAllowsWeightAndIndependentlySourcedAmount(String unit) {
+        assertUnitsPass("重量为 38 " + unit + "。", "zh-CN", Map.of("quantity", 38, "unit", unit));
+        assertUnitsPass("金额为 38 元。", "zh-CN",
+                Map.of("quantity", 38, "unit", unit, "totalAmount", 38));
+    }
+
+    @Test
+    void explicitPieceQuantityCannotGroundAnAmount() {
+        for (var row : List.of(Map.of("quantity", 360, "unit", "块"),
+                Map.of("quantity", 360, "quantityUnit", " 块 "),
+                Map.of("shipped_qty", 360, "shipped_qty_unit", "块"))) {
+            assertUnitConflict("本次合计 360 元。", "360", row);
+            assertUnitConflict("本次合计 360 块钱。", "360", row);
+            assertUnitsPass("切成 360 块。", "zh-CN", row);
+        }
+        assertUnitsPass("本次合计 360 元。", "zh-CN",
+                Map.of("quantity", 360, "unit", "块", "totalAmount", 360));
+        assertUnitsPass("价格 360 块钱。", "zh-CN", Map.of("quantity", 360, "unit", "块钱"));
+    }
+
     @Test
     void bareKuaiIsAmbiguousButKuaiQianIsMoney() {
         var counts = Map.of("itemCount", 38);
@@ -221,6 +263,42 @@ class FactoryNumberProvenanceContractTest {
         assertThat(gate.enforceWithUnits("workdesk", "实际出库金额为 38 元。", "zh-CN", null,
                 Map.of("netWeight", 38, "rows", java.util.Collections.nCopies(38, Map.of())))
                 .audit().unsourced()).hasSize(1);
+    }
+
+    @Test
+    void perBoxWeightRequiresWeightEvidence() {
+        String answer = "Peso 38 kg per scatola.";
+        var money = Map.of("totalAmount", 38);
+        var weight = Map.of("netWeight", 38);
+        assertUnitsPass(answer, "it-IT", weight);
+        assertUnitsPass(answer, "it-IT", List.of(money, weight));
+        assertThat(gate.enforceWithUnits("workdesk", answer, "it-IT", null, money).decision())
+                .isEqualTo(Decision.REDACTED);
+    }
+
+    @Test
+    void perPackagePriceRequiresMoneyEvidence() {
+        String answer = "Prezzo 38 euro per confezione.";
+        var money = Map.of("totalAmount", 38);
+        var weight = Map.of("netWeight", 38);
+        assertUnitsPass(answer, "it-IT", money);
+        assertUnitsPass(answer, "it-IT", List.of(weight, money));
+        assertUnitsPass("Prezzo 38 euro al kg.", "it-IT", weight);
+        assertThat(gate.enforceWithUnits("workdesk", answer, "it-IT", null, weight).decision())
+                .isEqualTo(Decision.REDACTED);
+    }
+
+    @Test
+    void currencyPrefixPerPackageRequiresMoneyEvidence() {
+        var money = Map.of("totalAmount", 38);
+        var weight = Map.of("netWeight", 38);
+        assertUnitsPass("Prezzo €38 al kg.", "it-IT", weight);
+        for (String answer : List.of("Prezzo €38 per confezione.", "Prezzo EUR 38 per scatola.")) {
+            assertUnitsPass(answer, "it-IT", money);
+            assertUnitsPass(answer, "it-IT", List.of(weight, money));
+            assertThat(gate.enforceWithUnits("workdesk", answer, "it-IT", null, weight).decision())
+                    .as(answer).isEqualTo(Decision.REDACTED);
+        }
     }
 
     @Test

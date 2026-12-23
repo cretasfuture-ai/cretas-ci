@@ -533,3 +533,28 @@ def test_db_write_guard(db_repo, maintenance, target, feature):
         assert len(db_repo.get_trajectory("B")) == 2
         db_repo.save_tracking_feature("B", "B", {}, "updated", datetime.utcnow())
         assert db_repo.get_tracking_record("B")["totalSightings"] == 2
+
+
+def test_db_tracking_write_lookup_never_probes_another_factory(db_repo):
+    """A missing scoped row must not reveal whether another factory owns its ID."""
+    from sqlalchemy import event
+    from smartbi.database.factory_scope import tracking_sync_maintenance
+
+    statements = []
+    engine = db_repo.SessionLocal.kw["bind"]
+
+    def capture(_conn, _cursor, statement, _parameters, _context, _executemany):
+        if "worker_tracking_features" in statement.lower():
+            statements.append(statement.lower())
+
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        with tracking_sync_maintenance():
+            for tracking_id in ("B", "missing"):
+                with pytest.raises(ctx.TenantContextMissingError):
+                    db_repo.save_trajectory_point(tracking_id, "A", "wrong", datetime.utcnow())
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+
+    assert statements
+    assert all("factory_id" in statement for statement in statements)

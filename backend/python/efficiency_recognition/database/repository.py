@@ -21,12 +21,16 @@ logger = logging.getLogger(__name__)
 # Try to import database dependencies
 try:
     from sqlalchemy import create_engine, text  # noqa: F401 — re-exported for downstream usage
+    from sqlalchemy.exc import IntegrityError
     from sqlalchemy.orm import sessionmaker, Session  # noqa: F401 — re-exported for downstream usage
     from sqlalchemy.pool import QueuePool
     SQLALCHEMY_AVAILABLE = True
 except ImportError:
     SQLALCHEMY_AVAILABLE = False
     logger.warning("SQLAlchemy not available, using in-memory storage")
+
+    class IntegrityError(Exception):
+        """Fallback exception type for the optional SQLAlchemy dependency."""
 
 from .models import (  # noqa: E402
     Base,
@@ -171,15 +175,9 @@ class EfficiencyRepository:
         return query
 
     def _tracking_for_write(self, session, tracking_id, factory_id):
-        record = self._tracking_query(session, WorkerTrackingFeature, factory_id).filter_by(
+        return self._tracking_query(session, WorkerTrackingFeature, factory_id).filter_by(
             tracking_id=tracking_id
         ).first()
-        if record is None:
-            # IDs are globally unique. Check for a collision without loading another factory's data.
-            occupied = session.query(WorkerTrackingFeature).filter_by(tracking_id=tracking_id).exists()
-            if session.query(occupied).scalar():
-                raise tenant_ctx.TenantContextMissingError("Tracking factory mismatch")
-        return record
 
     def save_tracking_feature(
         self,
@@ -210,7 +208,8 @@ class EfficiencyRepository:
                     existing.feature_confidence = confidence
                     existing.updated_at = datetime.utcnow()
                 else:
-                    # Create new
+                    # Create new. A globally unique ID collision is converted
+                    # to the same tenant-safe rejection as a scoped mismatch.
                     record = WorkerTrackingFeature(
                         id=str(uuid.uuid4()),
                         factory_id=factory_id,
@@ -228,6 +227,12 @@ class EfficiencyRepository:
                         feature_confidence=confidence
                     )
                     session.add(record)
+                    try:
+                        session.flush()
+                    except IntegrityError as exc:
+                        raise tenant_ctx.TenantContextMissingError(
+                            "Tracking factory mismatch"
+                        ) from exc
 
                 return tracking_id
         else:

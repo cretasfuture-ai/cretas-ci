@@ -18,7 +18,7 @@
 2. **闸的命名**：新写的闸必须以 `*ContractTest` 或 `*StartupGuardTest` 结尾，否则只被编译不被执行（`GateSelectorCoverageContractTest` 钉住）。说「进 CI 了」前先找到执行它的 `run:` 行及其 `if:`/触发事件。
 3. **发布**：统一入口 `./scripts/deploy/release-cretas.sh`。预期合并后立即部署时，合并前在候选 worktree 跑 `--phase build --base-sha '<dispatch Base SHA>' --tests '<tests>' --stage-backend YES-STAGE`；合并后在 clean exact `origin/main` 跑 `--phase deploy --tests '<同一选择器>' --no-prefer-ci-artifact --confirm-prod YES-PROD`。⛔ 不跑 `prewarm-main-artifact.sh`（CI 制品车道不通）。成败判据只看 `DEPLOY_EXIT=0` 且 `RELEASE_FINAL_STATUS` 恰好出现 1 次。发布期间不合入无关 PR。
 4. **不要手工拼发布**：manifest / tree-cache 复用、SHA-256 与 JAR 完整性、exact-main 复检、Web dist 缓存与四方哈希、蓝绿切流观察与自动回滚都由脚本强制：不复制、不削弱、不手工重做。单组件脚本只作排查入口；缓存/校验失败只回退一次本地构建，不 retry；并行发布仅限两侧顺序任意切换都 API 兼容的独立发布，且显式 `--parallel-if-independent YES-INDEPENDENT-SERVICES`；跨端接口、迁移、认证契约串行。
-5. **蓝绿槽位**：检查/部署前读 139 网关真实 upstream（`_upstream_cretas.conf`），禁止按固定槽位判断 active；相同制品 no-op 仍要读 upstream 并验证 systemd 与健康。
+5. **蓝绿槽位**：检查/部署前读 47 网关真实 upstream（`_upstream_cretas.conf`），禁止按固定槽位判断 active；相同制品 no-op 仍要读 upstream 并验证 systemd 与健康。
 6. **部署锁**：⛔ 任何情况下都不 `rm` 锁文件（造出第二把互不可见的锁）。被拒时区分真并发（等）与孤儿子进程占 fd 200（按拒绝信息复核 PID 后 kill），详见 `.claude/skills/deploy-backend/references/lock-and-history.md`。
 7. **证据复用**：`verify-release.sh` 回执完整成功时，不重复手工 upstream/systemd/健康/Web 哈希检查，只补回执未覆盖的任务特有断言；不得以脚本退出码替代真实线上验证。
 8. **无 PR 快速通道**：PR 是默认；仅用户明确要求直发 main、单协调者、clean `codex/*` worktree、已完成 scope 审查与目标验证时才用 `scripts/deploy/publish-main-fastlane.sh`；非 docs 批次必须传准确 `--task-id`；任一门禁失败回退一次 PR，禁止 force push，不手工绕过；高风险 scope 默认仍走 PR。

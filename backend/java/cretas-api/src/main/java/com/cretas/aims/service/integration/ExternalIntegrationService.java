@@ -4,6 +4,8 @@ import com.cretas.aims.entity.ProductionReport;
 import com.cretas.aims.entity.WorkProcess;
 import com.cretas.aims.entity.integration.ExternalSourceSnapshot;
 import com.cretas.aims.entity.integration.FactoryExternalIntegration;
+import com.cretas.aims.dto.integration.ExternalSalesOrderItemDTO;
+import com.cretas.aims.dto.integration.ExternalSalesOrderPageDTO;
 import com.cretas.aims.entity.workprocess.WorkProcessTask;
 import com.cretas.aims.exception.BusinessException;
 import com.cretas.aims.repository.ProductionReportRepository;
@@ -14,6 +16,8 @@ import com.cretas.aims.repository.workprocess.WorkProcessTaskRepository;
 import com.cretas.aims.security.ActorRef;
 import com.cretas.aims.service.unit.UnitContractService;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -323,6 +327,91 @@ public class ExternalIntegrationService {
         }
         return new DataIssues(row.getSystem(), system.label(), true, null, beijingMinute(s.getCollectedAt()),
                 isStale(s.getCollectedAt()), from, to, issues.size(), counts, issues);
+    }
+
+    /**
+     * Return only the four non-financial fields allowed for the external sales-order dataset.
+     * The latest snapshot is immutable, so pagination is performed against one fixed payload;
+     * the explicit sort plus source index keeps page boundaries deterministic and preserves
+     * separate lines belonging to the same order number.
+     */
+    @Transactional(readOnly = true)
+    public ExternalSalesOrderPageDTO salesOrders(String factoryId, String systemCode, int page, int size) {
+        if (page < 1 || size < 1 || size > 100) {
+            throw new BusinessException(409, "page 必须大于等于 1，size 必须在 1 到 100 之间")
+                    .withCode("EXTERNAL_SALES_ORDER_PAGE_INVALID")
+                    .withHint("请使用 page>=1 且 size 在 1 到 100 之间后重试");
+        }
+        FactoryExternalIntegration row = requireActive(factoryId, systemCode);
+        Optional<ExternalSourceSnapshot> snapshot = snapshots
+                .findFirstByFactoryIdAndSystemAndDatasetOrderByCollectedAtDesc(
+                        factoryId, row.getSystem(), ExternalDataset.SALES_ORDER.code());
+        if (snapshot.isEmpty()) {
+            return new ExternalSalesOrderPageDTO(List.of(), 0, page, size, null, null);
+        }
+        ExternalSourceSnapshot current = snapshot.get();
+        if (!factoryId.equals(current.getFactoryId())) {
+            return new ExternalSalesOrderPageDTO(List.of(), 0, page, size, null, null);
+        }
+
+        List<SalesOrderSnapshotRow> rows = readSalesOrderRows(current);
+        rows.sort(Comparator
+                .comparing(SalesOrderSnapshotRow::orderDate, Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(SalesOrderSnapshotRow::orderNo,
+                        Comparator.nullsFirst(Comparator.naturalOrder()))
+                .thenComparing(SalesOrderSnapshotRow::productName,
+                        Comparator.nullsFirst(Comparator.naturalOrder()))
+                .thenComparingInt(SalesOrderSnapshotRow::sourceIndex));
+        long total = rows.size();
+        long offset = (long) (page - 1) * size;
+        List<ExternalSalesOrderItemDTO> items = offset >= total
+                ? List.of()
+                : rows.subList((int) offset, (int) Math.min(total, offset + size)).stream()
+                        .map(SalesOrderSnapshotRow::item).toList();
+        return new ExternalSalesOrderPageDTO(items, total, page, size, beijingMinute(current.getCollectedAt()),
+                String.valueOf(current.getId()));
+    }
+
+    private record SalesOrderSnapshotRow(ExternalSalesOrderItemDTO item, LocalDate orderDate,
+                                         String orderNo, String productName, int sourceIndex) {
+    }
+
+    private List<SalesOrderSnapshotRow> readSalesOrderRows(ExternalSourceSnapshot snapshot) {
+        try {
+            ObjectMapper exactMapper = objectMapper.copy()
+                    .setNodeFactory(JsonNodeFactory.withExactBigDecimals(true));
+            JsonNode root = exactMapper.readTree(snapshot.getPayload());
+            if (!root.isArray()) {
+                throw new IllegalArgumentException("sales_order payload is not an array");
+            }
+            List<SalesOrderSnapshotRow> rows = new ArrayList<>();
+            for (int i = 0; i < root.size(); i++) {
+                JsonNode row = root.get(i);
+                if (!row.isObject()) {
+                    throw new IllegalArgumentException("sales_order row is not an object");
+                }
+                String orderNo = exactText(row.get("orderNo"));
+                String orderDate = exactText(row.get("orderDate"));
+                String productName = exactText(row.get("productName"));
+                String quantity = exactText(row.get("quantity"));
+                rows.add(new SalesOrderSnapshotRow(
+                        new ExternalSalesOrderItemDTO(orderNo, orderDate, productName, quantity),
+                        orderDate == null ? null : LocalDate.parse(orderDate), orderNo, productName, i));
+            }
+            return rows;
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(500, "外部销售订单快照读取失败（快照 " + snapshot.getId() + "）");
+        }
+    }
+
+    private static String exactText(JsonNode node) {
+        if (node == null || node.isNull()) return null;
+        if (!node.isValueNode()) {
+            throw new BusinessException(500, "外部销售订单快照含非标量字段，已拒绝读取");
+        }
+        return node.isTextual() ? node.textValue() : node.toString();
     }
 
     private Map<Long, String> processNames(String factoryId, List<ProductionReport> list) {

@@ -329,6 +329,130 @@ async def test_model_rejections_keep_cost_and_record_failed_attempts(monkeypatch
     ]
 
 
+@pytest.mark.asyncio
+async def test_default_short_decision_reserves_time_for_local_after_cloud_timeout(monkeypatch, upstream):
+    import asyncio
+
+    router = llm_router
+    slot = router.SLOT.DECISION
+    monkeypatch.setattr(router, "_FREE_QUOTA_ACCOUNTS", {"test"})
+    monkeypatch.setattr(router, "_refuse_reason", lambda *args, **kwargs: None)
+    monkeypatch.setattr(router, "_cloud_enabled", lambda _: True)
+    monkeypatch.setattr(router, "SLOT_MODELS", {slot: [("test", "slow"), ("test", "slow2"), router._LOCAL_PAIR]})
+    client = router.get_llm_http_client()
+    post = client.post
+    attempts = []
+
+    async def delayed(*args, **kwargs):
+        model = kwargs["json"]["model"]
+        attempts.append(model)
+        if model.startswith("slow"):
+            await asyncio.sleep(2)
+        return await post(*args, **kwargs)
+
+    monkeypatch.setattr(client, "post", delayed)
+    result = await router.call_chain(slot, REQUEST, timeout=1, total_timeout=0.6,
+                                     content_validator=lambda value: None if value == "ready" else "invalid")
+    assert result["choices"][0]["message"]["content"] == "ready"
+    assert attempts == ["slow", router._LOCAL_PAIR[1]]
+
+
+@pytest.mark.parametrize("slot", ["VL", "WAREHOUSE_VL", "REASONING", "DECISION"])
+def test_no_implicit_text_tail_for_incompatible_or_unvalidated_requests(slot):
+    pair = ("test", "pinned")
+    assert llm_router._request_chain(getattr(llm_router.SLOT, slot), (pair,)) == [pair]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("validate,logprobs,allowed", [(True, False, True), (False, False, False), (True, True, False)])
+async def test_level_decision_only_validated_json_can_reach_local(monkeypatch, upstream, validate, logprobs, allowed):
+    from common.ai_level_context import LevelRoute
+
+    monkeypatch.setattr(llm_router, "_refuse_reason", lambda *args, **kwargs: None)
+    monkeypatch.setattr(llm_router, "_cloud_enabled", lambda _: True)
+    with enrolled() as turn:
+        turn.route = LevelRoute("fixture", "fixture", (("test", "upstream-error"),), (("test", "generation"),))
+        call = llm_router.call_chain(
+            llm_router.SLOT.DECISION, dict(REQUEST, logprobs=logprobs),
+            content_validator=(lambda content: None if content == "ready" else "invalid") if validate else None,
+        )
+        if allowed:
+            result = await call
+            assert result["choices"][0]["message"]["content"] == "ready"
+        else:
+            with pytest.raises(llm_router.LLMChainExhausted):
+                await call
+    assert [json.loads(body)["model"] for body in upstream] == (
+        ["upstream-error", llm_router._LOCAL_PAIR[1]] if allowed else ["upstream-error"]
+    )
+
+
+def test_unknown_review_route_does_not_enable_local():
+    pair = ("unknown-provider", "unknown-model")
+    assert llm_router._request_chain(llm_router.SLOT.REVIEW, (pair,)) == [pair]
+
+
+@pytest.mark.parametrize("reason", ["expired", "not_allowlisted", "capability_mismatch"])
+def test_rejected_route_does_not_enable_local(monkeypatch, reason):
+    pair = ("test", "blocked")
+    monkeypatch.setattr(llm_router, "_slot_refuse_reason", lambda *_: reason)
+    assert llm_router._request_chain(llm_router.SLOT.REVIEW, (pair,)) == [pair]
+
+
+def test_configured_generation_route_keeps_one_local_fallback(upstream):
+    """A level route may narrow cloud candidates, but must not remove the trusted local tail."""
+    from common.ai_level_context import LevelRoute, configured_chain
+
+    with enrolled() as turn:
+        pair = ("test", "generation-v1")
+        turn.route = LevelRoute("fixture", "fixture", (("test", "decision"),),
+                                (pair, pair))
+        chain = llm_router._request_chain(llm_router.SLOT.CHAT, configured_chain("chat"))
+
+    assert chain.count(pair) == 1
+    assert chain[-1] in {llm_router._LOCAL_PAIR, llm_router._LOCAL_27B_PAIR}
+
+
+def test_configured_route_does_not_change_local_first_slots():
+    from common.ai_level_context import LevelRoute, configured_chain
+
+    with enrolled() as turn:
+        pair = ("test", "generation-v1")
+        turn.route = LevelRoute("fixture", "fixture", (("test", "decision"),), (pair,))
+        chain = llm_router._request_chain(llm_router.SLOT.SIMPLE_TEXT, configured_chain("simple_text"))
+
+    assert chain == [pair]
+
+
+@pytest.mark.asyncio
+async def test_configured_route_falls_back_to_local_after_candidate_exhaustion(monkeypatch, upstream):
+    from common.ai_level_context import LevelRoute
+
+    with enrolled() as turn:
+        turn.route = LevelRoute("fixture", "fixture", (("test", "decision"),),
+                                (("test", "invalid-output"),))
+        result = await llm_router.call_chain(llm_router.SLOT.CHAT, REQUEST)
+
+    assert result["choices"][0]["message"]["content"] == "ready"
+    assert [json.loads(body)["model"] for body in upstream] == [
+        "invalid-output", llm_router._LOCAL_PAIR[1],
+    ]
+
+
+@pytest.mark.asyncio
+async def test_configured_route_stream_falls_back_to_local_after_empty_stream(monkeypatch, upstream):
+    from common.ai_level_context import LevelRoute
+
+    with enrolled() as turn:
+        turn.route = LevelRoute("fixture", "fixture", (('test', 'decision'),),
+                                (('test', 'upstream-error'), ('test', 'upstream-error')))
+        assert await stream_text() == "ready"
+
+    assert [json.loads(body)["model"] for body in upstream] == [
+        "upstream-error", llm_router._LOCAL_PAIR[1],
+    ]
+
+
 @pytest.mark.parametrize(("body", "failed"), [
     (b'event: done\ndata: {"success":false}\n\n', True),
     (b'event: final\ndata: {"success": false}\n\n', True),

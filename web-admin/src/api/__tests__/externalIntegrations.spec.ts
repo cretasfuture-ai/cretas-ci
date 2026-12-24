@@ -1,6 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+const request = vi.hoisted(() => ({
+  get: vi.fn(),
+  adminGet: vi.fn(),
+  adminPost: vi.fn(),
+  adminPut: vi.fn(),
+}));
+vi.mock('../request', () => request);
 import {
   externalHiddenMenuPaths,
+  getExternalSalesOrders,
   integrationsFromFeatureConfig,
   isExternalAuthorized,
   suspendConfirmMessage,
@@ -54,5 +62,22 @@ describe('外部软件接口授权（P10，feature-config 只读行）', () => {
     expect(text).toContain('F-LSM');
     expect(text).toContain('当前推送凭证同时作废');
     expect(text).toContain('重新授权需重新签发凭证');
+  });
+
+  it('销售单明细按工厂和页码读取，数量保留精确字符串', async () => {
+    request.get.mockResolvedValue({
+      success: true,
+      data: {
+        items: [{ orderNo: 'SO-001', orderDate: '2026-12-24', productName: '牛肉', quantity: '0.3333333333' }],
+        total: 1,
+        page: 2,
+        size: 20,
+        collectedAt: '2026-12-24 09:00',
+      },
+    });
+
+    const response = await getExternalSalesOrders('F/006', 'blacklake', 2, 20);
+    expect(request.get).toHaveBeenCalledWith('/F%2F006/external-integrations/blacklake/sales-orders?page=2&size=20');
+    expect(response.data?.items[0].quantity).toBe('0.3333333333');
   });
 });

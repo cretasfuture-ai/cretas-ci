@@ -187,6 +187,34 @@ export function getDataIssues(factoryId: string, system: ExternalSystemCode) {
   return get<DataIssues>(`/${encodeURIComponent(factoryId)}/external-integrations/${system}/data-issues`);
 }
 
+export interface ExternalSalesOrderRow {
+  orderNo: string;
+  orderDate: string;
+  productName: string;
+  /** 数量保持后端精确字符串，前端不得转成 number 或格式化舍入。 */
+  quantity: string;
+}
+
+export interface ExternalSalesOrders {
+  snapshotId: string | null;
+  items: ExternalSalesOrderRow[];
+  total: number;
+  page: number;
+  size: number;
+  collectedAt: string | null;
+}
+
+export function getExternalSalesOrders(
+  factoryId: string,
+  system: ExternalSystemCode,
+  page = 1,
+  size = 20,
+) {
+  return get<ExternalSalesOrders>(
+    `/${encodeURIComponent(factoryId)}/external-integrations/${system}/sales-orders?page=${page}&size=${size}`,
+  );
+}
+
 // ------------------------------------------------------------------ 平台
 
 export interface PlatformIntegrationRow {

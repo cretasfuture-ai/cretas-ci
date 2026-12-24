@@ -8,6 +8,7 @@ import { nuxtUiStubs } from '@/__tests__/helpers/nuxtUiStubs';
 
 const api = vi.hoisted(() => ({
   listFactoryIntegrations: vi.fn(),
+  getExternalSalesOrders: vi.fn(),
   getReportComparison: vi.fn(),
   getDataIssues: vi.fn(),
 }));
@@ -54,6 +55,10 @@ beforeEach(() => {
     success: true,
     data: [{ system: 'blacklake', label: '黑湖', status: 'ACTIVE', authorizedAt: '2026-11-15 10:00',
       lastCollectedAt: '2026-11-18 23:09', stale: false, connected: true, reason: null, datasets: [] }],
+  });
+  api.getExternalSalesOrders.mockResolvedValue({
+    success: true,
+    data: { items: [], total: 0, page: 1, size: 20, collectedAt: '2026-11-18 23:09', snapshotId: 'snapshot-1' },
   });
   api.getReportComparison.mockResolvedValue({
     success: true,
@@ -148,5 +153,101 @@ describe('黑湖数据需修正清单', () => {
     expect(w.text()).not.toContain('共 0 条');
     // 对照表区块不受影响
     expect(w.find('[data-testid="comparison-card"]').exists()).toBe(true);
+  });
+
+  it('销售单明细保留同单多行、精确数量并支持分页', async () => {
+    api.getExternalSalesOrders
+      .mockResolvedValueOnce({
+        success: true,
+        data: {
+          items: [
+            { orderNo: 'SO-001', orderDate: '2026-12-24', productName: '牛肉', quantity: '0.3333333333' },
+            { orderNo: 'SO-001', orderDate: '2026-12-24', productName: '鸡爪', quantity: '12.5000000001' },
+          ],
+          total: 21, page: 1, size: 20, collectedAt: '2026-12-24 09:00', snapshotId: 'snapshot-1',
+        },
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        data: {
+          items: [{ orderNo: 'SO-002', orderDate: '2026-12-23', productName: '鱼丸', quantity: '3.0000000001' }],
+          total: 21, page: 2, size: 20, collectedAt: '2026-12-24 09:00', snapshotId: 'snapshot-1',
+        },
+      });
+
+    const w = await mountPage();
+    const table = w.get('[data-testid="sales-orders-table"]');
+    expect(table.text()).toContain('SO-001');
+    expect(table.text()).toContain('牛肉');
+    expect(table.text()).toContain('鸡爪');
+    expect(table.text()).toContain('0.3333333333');
+    expect(table.text()).toContain('12.5000000001');
+    expect(w.get('[data-testid="sales-orders-card"]').text()).toContain('外部数据采集于 2026-12-24 09:00');
+    expect(w.get('[data-testid="sales-orders-pager"]').text()).toContain('第 1 / 2 页');
+
+    await w.get('[data-testid="sales-orders-next"]').trigger('click');
+    await flushPromises();
+    expect(api.getExternalSalesOrders).toHaveBeenLastCalledWith('LIUSHANMEN', 'blacklake', 2, 20);
+    expect(w.get('[data-testid="sales-orders-table"]').text()).toContain('SO-002');
+  });
+
+  it('销售单明细接口失败时只显示错误态，不伪装成空数据', async () => {
+    api.getExternalSalesOrders.mockRejectedValue(new Error('销售单快照读取失败'));
+    const w = await mountPage();
+    expect(w.get('[data-testid="sales-orders-error"]').text()).toContain('销售单快照读取失败');
+    expect(w.find('[data-testid="sales-orders-empty"]').exists()).toBe(false);
+  });
+
+  it('没有快照时显示尚未采集，不能误报为空数据', async () => {
+    api.getExternalSalesOrders.mockResolvedValue({
+      success: true,
+      data: { items: [], total: 0, page: 1, size: 20, collectedAt: null, snapshotId: null },
+    });
+    const w = await mountPage();
+    expect(w.get('[data-testid="sales-orders-not-collected"]').text()).toBe('销售单数据尚未采集');
+    expect(w.find('[data-testid="sales-orders-empty"]').exists()).toBe(false);
+  });
+
+  it('有采集时间的真实空快照才显示空态', async () => {
+    api.getExternalSalesOrders.mockResolvedValue({
+      success: true,
+      data: { items: [], total: 0, page: 1, size: 20, collectedAt: '2026-12-24 09:00', snapshotId: 'snapshot-empty' },
+    });
+    const w = await mountPage();
+    expect(w.get('[data-testid="sales-orders-empty"]').text()).toBe('暂时没有销售单明细');
+    expect(w.find('[data-testid="sales-orders-not-collected"]').exists()).toBe(false);
+  });
+
+  it('分页发现 snapshotId 变化时回到第一页并提示', async () => {
+    api.getExternalSalesOrders
+      .mockResolvedValueOnce({
+        success: true,
+        data: {
+          items: [{ orderNo: 'SO-001', orderDate: '2026-12-24', productName: '牛肉', quantity: '1' }],
+          total: 21, page: 1, size: 20, collectedAt: '2026-12-24 09:00', snapshotId: 'snapshot-old',
+        },
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        data: {
+          items: [{ orderNo: 'SO-002', orderDate: '2026-12-23', productName: '鸡爪', quantity: '2' }],
+          total: 21, page: 2, size: 20, collectedAt: '2026-12-24 09:05', snapshotId: 'snapshot-new',
+        },
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        data: {
+          items: [{ orderNo: 'SO-003', orderDate: '2026-12-22', productName: '鱼丸', quantity: '3' }],
+          total: 21, page: 1, size: 20, collectedAt: '2026-12-24 09:05', snapshotId: 'snapshot-new',
+        },
+      });
+
+    const w = await mountPage();
+    await w.get('[data-testid="sales-orders-next"]').trigger('click');
+    await flushPromises();
+    await flushPromises();
+    expect(api.getExternalSalesOrders).toHaveBeenLastCalledWith('LIUSHANMEN', 'blacklake', 1, 20);
+    expect(w.get('[data-testid="sales-orders-notice"]').text()).toContain('已更新');
+    expect(w.get('[data-testid="sales-orders-table"]').text()).toContain('SO-003');
   });
 });

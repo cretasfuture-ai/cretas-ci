@@ -3523,7 +3523,7 @@ async def call_chain(
         reset_prefetched_names(names_token)
 
 
-def _request_chain(slot, level_chain):
+def _request_chain(slot, level_chain, *, validated_decision=False):
     from common.stage_decision import requested, enabled
     if slot is SLOT.DECISION and requested():
         return ([("aliyun_c_vl", "glm-5.4")]
@@ -3544,7 +3544,26 @@ def _request_chain(slot, level_chain):
         return SLOT_MODELS.get(slot, [])
     if not _cloud_enabled(slot.value) and any(a.startswith("aliyun") for a, _ in level_chain):
         return _build_chain(slot)
-    return list(level_chain)
+    # A level route is an ordered cloud policy, not a replacement for the
+    # router's trusted local safety net.  Keep the configured order and append
+    # only local candidates already admitted for this slot.  Vision slots are
+    # deliberately excluded: a text model is not a compatible image fallback.
+    configured = list(level_chain)
+    # Keep a route that is entirely rejected by the existing policy gates
+    # fail-closed (for example, paid generation disabled).  The local tail is
+    # for candidates that were admitted but then fail at request time.
+    has_admitted_candidate = any(
+        model and _configured_candidate_refusal(slot, account, model) is None
+        and _slot_refuse_reason(slot, account, model) is None
+        for account, model in configured
+    )
+    compatible = slot in (SLOT.CHAT, SLOT.EXTRACTION, SLOT.INSIGHTS, SLOT.REVIEW)
+    if has_admitted_candidate and (compatible or (slot is SLOT.DECISION and validated_decision)):
+        configured.extend(
+            pair for pair in _build_chain(slot)
+            if pair[0] in {_LOCAL_ACCOUNT, _AURORA_ACCOUNT}
+        )
+    return _dedup_chain(configured)
 
 
 async def _call_chain_attempts(
@@ -3595,7 +3614,10 @@ async def _call_chain_attempts(
     from common.ai_level_context import configured_chain
     from common.llm_metrics import begin_level_candidate, finish_level_candidate
     level_chain = configured_chain(slot.value)
-    slot_chain = _request_chain(slot, level_chain)
+    if slot is SLOT.DECISION and content_validator is not None and level_chain is not None:
+        slot_chain = _request_chain(slot, level_chain, validated_decision=True)
+    else:
+        slot_chain = _request_chain(slot, level_chain)
     has_media = any(
         isinstance(message, dict) and isinstance(message.get("content"), list)
         for message in payload.get("messages", [])
@@ -3650,6 +3672,10 @@ async def _call_chain_attempts(
     if slot is SLOT.DECISION and payload.get("logprobs") and not _ACTION_LOGPROB_CONTEXT.get():
         # 35B 只是短 JSON 的免费尾巴(DECISION-JSON-FREE-1211); 读首 token 概率的调用(choose_qwen)不收。
         slot_chain = [p for p in slot_chain if p not in _QWEN4_35B_PAIRS]
+    # Dynamic level routes and callers can repeat a pair.  Never spend a
+    # request twice on the same (account, model); same model on different
+    # accounts remains distinct because their quota/credentials are separate.
+    slot_chain = _dedup_chain(slot_chain)
     if not slot_chain:
         # 没有任何通道可试 —— 明确失败, ⛔ 不返回空结构、不静默降级(见 _no_candidates_reason)。
         raise _exhausted(slot, [_no_candidates_reason(slot, chain, "llm_router")], empty_chain=True)
@@ -3683,6 +3709,19 @@ async def _call_chain_attempts(
                 break
             if not model:
                 continue
+            # A validated short decision may have several slow cloud candidates.
+            # Reserving a fraction of *each remaining* timeout alone shrinks the
+            # local tail to almost zero. Keep one reserve from the original SLA.
+            cloud_budget = None
+            if (slot is SLOT.DECISION and remaining is not None
+                    and account in _FREE_QUOTA_ACCOUNTS
+                    and retry_chain[-1] == _LOCAL_PAIR
+                    and _has_callable_fallback(slot, [_LOCAL_PAIR], 0)):
+                reserve = min(_FAST_SLOT_RESERVE_CAP_SECONDS, total_timeout * _FAST_SLOT_RESERVE_RATIO)
+                cloud_budget = remaining - reserve
+                if cloud_budget < _MIN_ATTEMPT_TIMEOUT_SECONDS:
+                    errors.append(f"{account}/{model}: reserved_for_local")
+                    continue
             attempt_27b = None
             if account == _AURORA_ACCOUNT or (account, model) == _LOCAL_27B_PAIR:
                 attempt_27b = _local_27b_attempt_budget(
@@ -3781,6 +3820,8 @@ async def _call_chain_attempts(
                         candidate_index + 1,
                     ),
                 )
+                if cloud_budget is not None:
+                    request_timeout = min(request_timeout, cloud_budget)
                 if holds_local and not is_factory_chart_plan and not _requires_27b(slot):
                     request_timeout = min(request_timeout, _LOCAL_ATTEMPT_TIMEOUT_S)
                 if attempt_27b is not None:
@@ -4738,6 +4779,9 @@ async def _call_chain_stream_attempts(
     slot_chain = _request_chain(slot, level_chain)
     if chain is not None:
         slot_chain = [(ac, m) for (ac, m) in slot_chain if ac in chain]
+    # Keep streaming fallback bounded as well: an externally configured level
+    # route must not cause the same (account, model) to be requested twice.
+    slot_chain = _dedup_chain(slot_chain)
     if not slot_chain:
         if _requires_27b(slot):
             raise _exhausted(slot, ["no_candidates"], empty_chain=True)

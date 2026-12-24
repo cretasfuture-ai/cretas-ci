@@ -6,7 +6,7 @@
  * 有授权但没数据：写「外部数据未接入（找平台）」，⛔ 不显示 0。超过 36 小时没新采集：页头标出。
  * 组件: Nuxt UI (UTable / UBadge / UAlert / UButton) + --cs-*。
  */
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useT } from '@/i18n-pilot/useT';
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { badgeColor, type ElementTagType } from '@/utils/csBadge';
@@ -14,6 +14,7 @@ import { useAuthStore } from '@/store/modules/auth';
 import { usePlatformFactoryContextStore } from '@/store/modules/platformFactoryContext';
 import {
   getDataIssues,
+  getExternalSalesOrders,
   getReportComparison,
   listFactoryIntegrations,
   type ComparisonRow,
@@ -21,6 +22,8 @@ import {
   type DataIssues,
   type DataIssueType,
   type ExternalIntegrationView,
+  type ExternalSalesOrderRow,
+  type ExternalSalesOrders,
   type MatchState,
   type ReportComparison,
 } from '@/api/externalIntegrations';
@@ -53,6 +56,14 @@ const stateFilter = ref<'ALL' | MatchState>('ALL');
 const dataIssues = ref<DataIssues | null>(null);
 const issueError = ref('');
 const issueFilter = ref<'ALL' | DataIssueType>('ALL');
+const salesOrders = ref<ExternalSalesOrders | null>(null);
+const salesOrdersLoading = ref(false);
+const salesOrdersError = ref('');
+const salesOrdersNotice = ref('');
+const salesOrderPage = ref(1);
+const SALES_ORDER_PAGE_SIZE = 20;
+let loadRequestId = 0;
+let salesOrdersRequestId = 0;
 const visibleIssues = computed(() => (dataIssues.value?.issues ?? [])
   .filter((i) => issueFilter.value === 'ALL' || i.type === issueFilter.value));
 const issueColumns: TableColumn<DataIssue>[] = [
@@ -64,6 +75,12 @@ const issueColumns: TableColumn<DataIssue>[] = [
   { accessorKey: 'suggestion', header: '怎么改' },
   { accessorKey: 'owner', header: '找谁改' },
 ];
+const salesOrderColumns = computed<TableColumn<ExternalSalesOrderRow>[]>(() => [
+  { accessorKey: 'orderNo', header: t('common.externalSoftware.salesOrders.no') },
+  { accessorKey: 'orderDate', header: t('common.externalSoftware.salesOrders.date') },
+  { accessorKey: 'productName', header: t('common.externalSoftware.salesOrders.product') },
+  { accessorKey: 'quantity', header: t('common.externalSoftware.salesOrders.quantity') },
+]);
 
 const blacklake = computed(() => integrations.value.find((i) => i.system === 'blacklake') ?? null);
 const label = computed(() => blacklake.value?.label ?? '外部');
@@ -109,39 +126,104 @@ function errorText(e: unknown, fallback: string) {
 }
 
 // 需修正清单单独读: 读不到只在清单区块报错, 不拖垮上面的对照表, 也不显示成「0 条」
-async function loadIssues() {
+async function loadIssues(isCurrent: () => boolean = () => true, requestedFactoryId = factoryId.value) {
+  if (!isCurrent()) return;
   issueError.value = '';
   dataIssues.value = null;
   try {
-    const r = await getDataIssues(factoryId.value, 'blacklake');
+    const r = await getDataIssues(requestedFactoryId, 'blacklake');
+    if (!isCurrent()) return;
     if (!r.success) throw new Error(r.message || '数据需修正清单读取失败');
     dataIssues.value = r.data;
   } catch (e) {
-    issueError.value = errorText(e, '数据需修正清单读取失败，请稍后重试');
+    if (isCurrent()) issueError.value = errorText(e, '数据需修正清单读取失败，请稍后重试');
   }
+}
+
+// 销售单明细与对照表分开读取：销售单权限/接口失败只影响本区块，不把已可用的对照数据伪装成失败。
+async function loadSalesOrders(preserveNotice = false) {
+  if (!factoryId.value || !blacklake.value) return;
+  const requestId = ++salesOrdersRequestId;
+  const requestedFactoryId = factoryId.value;
+  const requestedPage = salesOrderPage.value;
+  const isCurrentRequest = () => requestId === salesOrdersRequestId && factoryId.value === requestedFactoryId;
+  const isCurrent = () => isCurrentRequest() && salesOrderPage.value === requestedPage;
+  salesOrdersLoading.value = true;
+  salesOrdersError.value = '';
+  if (!preserveNotice) salesOrdersNotice.value = '';
+  try {
+    const r = await getExternalSalesOrders(requestedFactoryId, 'blacklake', requestedPage, SALES_ORDER_PAGE_SIZE);
+    if (!isCurrent()) return;
+    if (!r.success) throw new Error(r.message || t('common.externalSoftware.salesOrders.failed'));
+    if (!r.data) throw new Error(t('common.externalSoftware.salesOrders.failed'));
+    const collectionChanged = requestedPage > 1
+      && salesOrders.value !== null
+      && salesOrders.value.snapshotId !== r.data.snapshotId;
+    if (collectionChanged) {
+      salesOrdersNotice.value = r.data.collectedAt
+        ? t('common.externalSoftware.salesOrders.updated', { time: r.data.collectedAt })
+        : t('common.externalSoftware.salesOrders.changed');
+      salesOrderPage.value = 1;
+      void loadSalesOrders(true);
+      return;
+    }
+    salesOrders.value = r.data;
+    salesOrderPage.value = r.data.page;
+  } catch (e) {
+    if (isCurrent()) salesOrdersError.value = errorText(e, t('common.externalSoftware.salesOrders.failed'));
+  } finally {
+    if (isCurrentRequest()) salesOrdersLoading.value = false;
+  }
+}
+
+const salesOrderPages = computed(() => {
+  const pageSize = salesOrders.value?.size || SALES_ORDER_PAGE_SIZE;
+  return salesOrders.value ? Math.max(1, Math.ceil(salesOrders.value.total / pageSize)) : 0;
+});
+const salesOrdersNotCollected = computed(() => !!salesOrders.value
+  && !salesOrders.value.collectedAt
+  && salesOrders.value.items.length === 0);
+
+function goSalesOrderPage(page: number) {
+  if (page < 1 || page > salesOrderPages.value || page === salesOrderPage.value || salesOrdersLoading.value) return;
+  salesOrderPage.value = page;
+  void loadSalesOrders();
 }
 
 async function load() {
   if (!factoryId.value) return;
+  const requestId = ++loadRequestId;
+  const requestedFactoryId = factoryId.value;
+  const isCurrent = () => requestId === loadRequestId && factoryId.value === requestedFactoryId;
+  // A refresh or factory switch invalidates any in-flight sales-order request.
+  ++salesOrdersRequestId;
   loading.value = true;
   error.value = '';
   try {
-    const list = await listFactoryIntegrations(factoryId.value);
+    const list = await listFactoryIntegrations(requestedFactoryId);
+    if (!isCurrent()) return;
     if (!list.success) throw new Error(list.message || '外部软件授权读取失败');
     integrations.value = list.data ?? [];
     if (blacklake.value) {
+      salesOrderPage.value = 1;
+      await loadSalesOrders();
+      if (!isCurrent()) return;
       const c = await getReportComparison(factoryId.value, 'blacklake');
+      if (!isCurrent()) return;
       if (!c.success) throw new Error(c.message || '报工对照读取失败');
       comparison.value = c.data;
-      await loadIssues();
+      await loadIssues(isCurrent, requestedFactoryId);
     } else {
       comparison.value = null;
       dataIssues.value = null;
+      salesOrders.value = null;
+      salesOrdersError.value = '';
+      salesOrdersNotice.value = '';
     }
   } catch (e) {
-    error.value = errorText(e, '外部软件对照读取失败，请稍后重试');
+    if (isCurrent()) error.value = errorText(e, '外部软件对照读取失败，请稍后重试');
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
 
@@ -154,6 +236,20 @@ usePageAiContexts('外部软件对照', computed(() => buildExternalSoftwareAiCo
   issueError: issueError.value,
   stateLabels: STATE_LABEL,
 })));
+
+watch(factoryId, () => {
+  // Clear the previous tenant synchronously; an old response must never remain visible during a switch.
+  integrations.value = [];
+  comparison.value = null;
+  dataIssues.value = null;
+  salesOrders.value = null;
+  error.value = '';
+  issueError.value = '';
+  salesOrdersError.value = '';
+  salesOrdersNotice.value = '';
+  salesOrderPage.value = 1;
+  void load();
+}, { flush: 'sync' });
 
 onMounted(load);
 </script>
@@ -198,6 +294,50 @@ onMounted(load);
           <p v-for="d in blacklake.datasets" :key="d.dataset" class="muted">
             {{ d.label }}：{{ d.rowCount }} 行汇总，采集于 {{ d.collectedAt }}（北京时间）
           </p>
+        </div>
+      </section>
+
+      <section class="cs-card sales-orders-card" data-testid="sales-orders-card">
+        <header class="cs-card-head">
+          <span>{{ t('common.externalSoftware.salesOrders.title') }}</span>
+          <span v-if="salesOrders?.collectedAt" class="muted">{{ t('common.externalSoftware.salesOrders.time', { time: salesOrders.collectedAt }) }}</span>
+        </header>
+        <UAlert
+          v-if="salesOrdersNotice"
+          color="warning"
+          variant="subtle"
+          :title="salesOrdersNotice"
+          data-testid="sales-orders-notice"
+        />
+        <UAlert
+          v-if="salesOrdersError"
+          color="error"
+          variant="subtle"
+          :title="salesOrdersError"
+          :description="t('common.externalSoftware.salesOrders.warning')"
+          class="m-3"
+          data-testid="sales-orders-error"
+        />
+        <div v-else class="table-scroll">
+          <UTable
+            v-if="!salesOrdersNotCollected"
+            :data="salesOrders?.items ?? []"
+            :columns="salesOrderColumns"
+            :loading="salesOrdersLoading"
+            class="cs-table"
+            data-testid="sales-orders-table"
+          />
+          <p v-if="!salesOrdersLoading && salesOrdersNotCollected" class="body muted" data-testid="sales-orders-not-collected">
+            {{ t('common.externalSoftware.salesOrders.missing') }}
+          </p>
+          <p v-else-if="!salesOrdersLoading && salesOrders && salesOrders.items.length === 0" class="body muted" data-testid="sales-orders-empty">
+            {{ t('common.externalSoftware.salesOrders.empty') }}
+          </p>
+          <div v-if="salesOrders && salesOrderPages > 1" class="sales-orders-pager" data-testid="sales-orders-pager">
+            <span class="muted">{{ t('common.externalSoftware.salesOrders.page', { total: salesOrders.total, page: salesOrders.page, pages: salesOrderPages }) }}</span>
+            <UButton size="sm" variant="outline" color="neutral" :disabled="salesOrdersLoading || salesOrders.page <= 1" data-testid="sales-orders-prev" @click="goSalesOrderPage(salesOrders.page - 1)">{{ t('common.externalSoftware.salesOrders.prev') }}</UButton>
+            <UButton size="sm" variant="outline" color="neutral" :disabled="salesOrdersLoading || salesOrders.page >= salesOrderPages" data-testid="sales-orders-next" @click="goSalesOrderPage(salesOrders.page + 1)">{{ t('common.externalSoftware.salesOrders.next') }}</UButton>
+          </div>
         </div>
       </section>
 
@@ -290,4 +430,7 @@ onMounted(load);
 .muted { color: var(--cs-muted); font-weight: 400; }
 .filters { display: flex; flex-wrap: wrap; gap: var(--cs-space-2); padding: var(--cs-space-3) var(--cs-space-5) 0; }
 .missing { color: var(--cs-muted); }
+.table-scroll { overflow-x: auto; }
+.sales-orders-card .cs-table { min-width: 560px; }
+.sales-orders-pager { display: flex; align-items: center; flex-wrap: wrap; gap: var(--cs-space-2); padding: var(--cs-space-3) var(--cs-space-5); }
 </style>

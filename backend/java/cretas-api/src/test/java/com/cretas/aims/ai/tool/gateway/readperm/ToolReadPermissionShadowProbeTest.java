@@ -144,8 +144,10 @@ class ToolReadPermissionShadowProbeTest {
         org.springframework.test.util.ReflectionTestUtils.setField(permissions, "platformRepo",
                 mock(com.cretas.aims.repository.permission.PlatformRolePermissionRepository.class));
         ReadPermModeResolver shadow = new ReadPermModeResolver(null, null);
-        return new ToolReadPermissionGate(shadow, new WriteGuardService(), users, permissions,
+        var gate = new ToolReadPermissionGate(shadow, new WriteGuardService(), users, permissions,
                 new PriceVisibility(permissions), new StatementAmountAccess(permissions, users), new ObjectMapper());
+        gate.setRolePolicy(new ToolRolePolicy(mock(com.cretas.aims.repository.FactoryFeatureConfigRepository.class)));
+        return gate;
     }
 
     static List<ToolExecutor> readTools() throws Exception {

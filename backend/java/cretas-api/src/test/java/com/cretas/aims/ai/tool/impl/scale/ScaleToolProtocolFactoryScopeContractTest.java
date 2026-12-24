@@ -44,6 +44,10 @@ class ScaleToolProtocolFactoryScopeContractTest {
 
         verify(adapter).dryRunParse("F_A", "P_B", HEX);
         verify(adapter, never()).dryRunParse(anyString(), anyString());
+        when(adapter.dryRunParse("F_A", "P_B", HEX)).thenReturn(ScaleDataParseResult.builder()
+                .success(true).weight(new java.math.BigDecimal("0.01234")).unit("kg").build());
+        org.assertj.core.api.Assertions.assertThat(tool.doExecute("F_A", params, new HashMap<>()).get("message").toString())
+                .contains("0.01234 kg", "未提供稳定状态").doesNotContain("不稳定");
     }
 
     @Test

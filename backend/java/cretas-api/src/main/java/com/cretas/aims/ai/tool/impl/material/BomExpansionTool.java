@@ -76,6 +76,23 @@ public class BomExpansionTool extends AbstractBusinessTool {
     }
 
     @Override
+    public boolean requiresPermission() {
+        return true;
+    }
+
+    @Override
+    public Set<String> getRequiredRoles() {
+        return Set.of("factory_super_admin", "production_manager", "workshop_supervisor", "dispatcher",
+                "warehouse_manager");
+    }
+
+    @Override
+    public boolean hasPermission(String userRole) {
+        return userRole != null && (getRequiredRoles().contains(userRole)
+                || com.cretas.aims.ai.tool.ToolRbacEnforcer.PLATFORM_ADMIN_ROLES.contains(userRole));
+    }
+
+    @Override
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params,
                                             Map<String, Object> context) throws Exception {
         String productTypeId = getString(params, "productTypeId");

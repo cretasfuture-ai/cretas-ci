@@ -136,7 +136,12 @@ class ToolDescriptorCatalogTest {
         // re-review: lineage_query opens again (traceability parity) and the 2 HACCP tools move to codes (-3).
         // 2026-11-03 strict sweep (follow-up of #1316): role gates where the data is only served by role-gated endpoints;
         // after the organizer's rulings (quality / cold chain / procurement / not-stricter) most became permission codes.
-        assertThat(statistics.requiresPermission()).isEqualTo(90);
+        // B567 adds five role-gated read tools; no change to governance approval status.
+        assertThat(statistics.requiresPermission()).isEqualTo(95);
+        assertThat(catalog.inventory().descriptors().stream().filter(ToolDescriptorInventoryEntry::requiresPermission)
+                .map(ToolDescriptorInventoryEntry::toolName).toList())
+                .contains("business_link_query", "bom_expansion_calculate", "material_worker_count",
+                        "print_document", "scale_protocol_detect");
         // governanceStatus: REVIEW_REQUIRED 553 → 558 (+5), #815 再增 1 → 559;
         //   Factory analysis adds one APPROVED tool; REVIEW_REQUIRED_P0 remains unchanged.
         assertThat(statistics.governanceStatuses()).containsExactlyInAnyOrderEntriesOf(Map.of(

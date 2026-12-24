@@ -147,4 +147,20 @@ public class ScaleProtocolDetectTool extends AbstractBusinessTool {
     public AccessMode getAccessMode() {
         return AccessMode.READ;
     }
+
+    @Override
+    public boolean requiresPermission() {
+        return true;
+    }
+
+    @Override
+    public Set<String> getRequiredRoles() {
+        return Set.of("factory_super_admin", "equipment_admin");
+    }
+
+    @Override
+    public boolean hasPermission(String userRole) {
+        return userRole != null && (getRequiredRoles().contains(userRole)
+                || com.cretas.aims.ai.tool.ToolRbacEnforcer.PLATFORM_ADMIN_ROLES.contains(userRole));
+    }
 }

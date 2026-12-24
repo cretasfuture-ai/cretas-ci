@@ -204,6 +204,7 @@ public class ToolRegistry {
     public List<Tool> getToolDefinitionsForRole(String userRole) {
         List<Tool> tools = new ArrayList<>();
         for (ToolExecutor executor : toolMap.values()) {
+            if (requiresFactory(executor)) continue;
             // 如果工具不需要权限，或用户有权限，则包含此工具
             if (!executor.requiresPermission() || executor.hasPermission(userRole)) {
                 Tool tool = Tool.of(
@@ -225,7 +226,14 @@ public class ToolRegistry {
     private boolean visible(ToolExecutor executor, Map<String, Object> context, boolean includeAllWithoutRole) {
         String role = Objects.toString(context.get("userRole"), null);
         String factory = Objects.toString(context.get("factoryId"), null);
-        boolean legacy = (includeAllWithoutRole && role == null) || !executor.requiresPermission() || executor.hasPermission(role);
+        boolean rolePolicyDriven = requiresFactory(executor);
+        // Role-policy-driven read tools defer admission to the factory-aware RBAC/read gate;
+        // static hasPermission() is only a discovery hint and cannot veto a factory grant.
+        if (rolePolicyDriven && (rbacEnforcer == null || !rbacEnforcer.check(executor, context).isAllowed())) {
+            return false;
+        }
+        boolean legacy = (includeAllWithoutRole && role == null) || rolePolicyDriven
+                || !executor.requiresPermission() || executor.hasPermission(role);
         // A slice without the resolver has SHADOW visibility without the comparison logs.
         if (readPermModes == null) return legacy;
 
@@ -236,7 +244,7 @@ public class ToolRegistry {
         // The shared gate checks an immutable set of platform admin roles, so use an empty role when absent.
         if (ToolPermissionChain.legacyRoleDenied(executor, Objects.toString(role, ""))) {
             denyReason = "legacy_role_denied";
-        } else if (!rbacEnforcer.check(executor, context).isAllowed()) {
+        } else if (!rolePolicyDriven && !rbacEnforcer.check(executor, context).isAllowed()) {
             denyReason = "rbac_denied";
         } else if (!writeGuard.isWriteTool(executor)) {
             denyReason = readPermissionGate.denyReason(executor, context).map(Enum::name).orElse(null);
@@ -299,6 +307,7 @@ public class ToolRegistry {
             String userRole) {
         List<Tool> tools = new ArrayList<>();
         for (ToolExecutor executor : toolMap.values()) {
+            if (requiresFactory(executor)) continue;
             // 权限检查
             if (executor.requiresPermission() && !executor.hasPermission(userRole)) {
                 continue;
@@ -699,5 +708,9 @@ public class ToolRegistry {
         riskLevelIndex.clear();
         domainTagIndex.clear();
         log.warn("⚠️  Tool Registry 已清空");
+    }
+    private static boolean requiresFactory(ToolExecutor tool) {
+        return tool.getToolName() != null && com.cretas.aims.ai.tool.gateway.readperm.ToolReadPermissionRegistry
+                .ROLE_DECLARATIONS.containsKey(tool.getToolName());
     }
 }

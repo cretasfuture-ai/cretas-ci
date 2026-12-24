@@ -89,12 +89,10 @@ class B567FirstBatchContractTest {
     void allReadToolsWithEffectiveRbacCodesAgreeWithTheRegistry() throws Exception {
         var enforcer = new com.cretas.aims.ai.tool.ToolRbacEnforcer();
         int checked = 0;
-        Set<String> pending = Set.of("bom_expansion_calculate", "business_link_query", "material_worker_count",
-                "print_document", "scale_protocol_detect");
         for (ToolExecutor tool : ToolReadPermissionShadowProbeTest.readTools()) {
             String name = tool.getToolName();
             assertThat(ToolReadPermissionRegistry.resolve(tool).isPresent()).as(name)
-                    .isEqualTo(!pending.contains(name));
+                    .isTrue();
             if (ToolReadPermissionRegistry.ROLE_TOOLS.contains(name)) {
                 assertThat(tool.requiresPermission()).as(name).isTrue();
                 assertThat(tool.hasPermission("viewer")).as(name).isFalse();

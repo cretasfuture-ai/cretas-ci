@@ -3,6 +3,7 @@ package com.cretas.aims.ai.tool;
 import com.cretas.aims.security.AuthenticatedActor;
 import com.cretas.aims.security.BusinessRowScope;
 import com.cretas.aims.service.intent.FrontlineAiWriteGrantService;
+import com.cretas.aims.ai.tool.gateway.readperm.ToolRolePolicy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -58,6 +59,9 @@ public class ToolRbacEnforcer {
     /** 缺失时全厂写工具一律拒绝 (fail-closed), 其余工具不受影响。 */
     @Autowired(required = false)
     private BusinessRowScope businessRowScope;
+
+    @Autowired(required = false)
+    private ToolRolePolicy toolRolePolicy;
 
     /**
      * 内置 工具名→所需权限 映射 (任一权限即可)。权限码与 controller {@code @RequirePermission} 同源。
@@ -335,10 +339,19 @@ public class ToolRbacEnforcer {
                 return Decision.deny(denial.get(), Set.of());
             }
         }
+        boolean roleScoped = tool.getToolName() != null && com.cretas.aims.ai.tool.gateway.readperm.ToolReadPermissionRegistry.ROLE_DECLARATIONS
+                .containsKey(tool.getToolName());
         Set<String> roles = tool.getRequiredRoles();
+        if (roleScoped) {
+            roles = toolRolePolicy == null ? Set.of() : toolRolePolicy.roles(context == null ? null : java.util.Objects.toString(context.get("factoryId"), null),
+                    tool.getToolName());
+        }
+        if (roleScoped && (roles == null || roles.isEmpty())) {
+            return Decision.deny(rbacGuard.denyMessage(context, tool.getToolName()), Set.of());
+        }
         if (roles != null && !roles.isEmpty()) {
             String role = rbacGuard.roleOf(context);
-            if (role == null || !(roles.contains(role) || PLATFORM_ADMIN_ROLES.contains(role))) {
+            if (role == null || !(roles.contains(role) || (!roleScoped && PLATFORM_ADMIN_ROLES.contains(role)))) {
                 log.warn("S6 AI-RBAC 角色拒绝: tool={}, requiredRoles={}, userId={}", tool.getToolName(), roles,
                         context != null ? context.get("userId") : null);
                 return Decision.deny(rbacGuard.denyMessage(context, tool.getToolName()), Set.of());

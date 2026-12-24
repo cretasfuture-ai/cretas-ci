@@ -1,6 +1,9 @@
 package com.cretas.aims.controller;
 
 import com.cretas.aims.config.RequireRole;
+import com.cretas.aims.ai.tool.gateway.readperm.ToolReadPermissionRegistry;
+import com.cretas.aims.ai.tool.gateway.readperm.ToolRolePolicy;
+import com.cretas.aims.entity.enums.FactoryUserRole;
 import com.cretas.aims.dto.common.ApiResponse;
 import com.cretas.aims.entity.FactoryFeatureConfig;
 import com.cretas.aims.repository.FactoryFeatureConfigRepository;
@@ -162,6 +165,12 @@ public class FeatureConfigController {
         writeLock.lock(factoryId);
         var existing = featureConfigRepository
                 .findByFactoryIdAndModuleIdAndDeletedAtIsNull(factoryId, moduleId);
+        if (ToolRolePolicy.MODULE_ID.equals(moduleId)) {
+            FactoryFeatureConfig cfg = existing.orElseGet(() -> FactoryFeatureConfig.builder()
+                    .factoryId(factoryId).moduleId(moduleId).moduleName("AI 工具岗位权限").build());
+            mergeToolRoles(cfg, config);
+            return ApiResponse.success(featureConfigRepository.save(cfg));
+        }
         if (existing.isEmpty()) {
             throw new BusinessException(400, "未找到该模块的功能配置: " + moduleId)
                     .withHint("请确认模块 ID 是否正确，或该模块是否已在本工厂启用");
@@ -178,5 +187,50 @@ public class FeatureConfigController {
         cfg.setConfig(merged);
         featureConfigRepository.save(cfg);
         return ApiResponse.success(cfg);
+    }
+
+    // Update only the named tools. Omitting a tool must never undo an earlier revocation.
+    private static void mergeToolRoles(FactoryFeatureConfig cfg, Map<String, Object> body) {
+        if (body == null || body.size() != 1 || !(body.get("toolRoles") instanceof Map<?, ?> patch)
+                || patch.isEmpty()) {
+            throw new BusinessException(400, "请指定要调整的工具和岗位列表");
+        }
+        Map<String, Object> merged = cfg.getConfig() == null
+                ? new LinkedHashMap<>() : new LinkedHashMap<>(cfg.getConfig());
+        Map<String, Object> roles = new LinkedHashMap<>();
+        Object current = merged.get("toolRoles");
+        if (current != null && !(current instanceof Map<?, ?>)) {
+            throw new BusinessException(409, "原工具岗位配置异常，请先核对")
+                    .withHint("请联系工厂权限管理员核对原有工具与岗位列表，修正配置后再保存。");
+        }
+        if (current instanceof Map<?, ?> previous) {
+            previous.forEach((name, value) -> roles.put(name.toString(), value));
+        }
+        for (var entry : patch.entrySet()) {
+            if (!(entry.getKey() instanceof String tool)
+                    || !ToolReadPermissionRegistry.ROLE_DECLARATIONS.containsKey(tool)
+                    || !(entry.getValue() instanceof List<?> grants)) {
+                throw new BusinessException(400, "工具或岗位列表无效");
+            }
+            List<String> validated = new ArrayList<>();
+            for (Object grant : grants) {
+                if (!(grant instanceof String name) || !isAssignableToolRole(name)) {
+                    throw new BusinessException(400, "请选择有效的工厂岗位");
+                }
+                if (!validated.contains(name)) validated.add(name);
+            }
+            roles.put(tool, validated);
+        }
+        merged.put("toolRoles", roles);
+        cfg.setConfig(merged);
+    }
+
+    private static boolean isAssignableToolRole(String name) {
+        try {
+            FactoryUserRole role = FactoryUserRole.valueOf(name);
+            return role != FactoryUserRole.platform_admin && role != FactoryUserRole.unactivated;
+        } catch (IllegalArgumentException unknown) {
+            return false;
+        }
     }
 }

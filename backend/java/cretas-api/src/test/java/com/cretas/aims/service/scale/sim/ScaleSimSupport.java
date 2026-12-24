@@ -93,6 +93,7 @@ public final class ScaleSimSupport {
         when(repo.findByProtocolCode(anyString())).thenReturn(Optional.empty());
         for (ScaleProtocolConfig c : configs) {
             when(repo.findByProtocolCode(c.getProtocolCode())).thenReturn(Optional.of(c));
+            when(repo.findById(c.getId())).thenReturn(Optional.of(c));
         }
         return new ScaleProtocolAdapterServiceImpl(repo, mock(ScaleBrandModelRepository.class),
                 mock(ScaleProtocolTestCaseRepository.class), MAPPER);

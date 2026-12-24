@@ -7,11 +7,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
+import com.cretas.aims.ai.tool.ToolRbacGuard;
 
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @DisplayName("PrintDocumentTool")
 class PrintDocumentToolTest {
@@ -23,6 +26,10 @@ class PrintDocumentToolTest {
     void setUp() {
         tool = new PrintDocumentTool();
         ReflectionTestUtils.setField(tool, "objectMapper", objectMapper);
+        ToolRbacGuard guard = mock(ToolRbacGuard.class);
+        when(guard.hasAnyPermission(org.mockito.ArgumentMatchers.anyMap(), org.mockito.ArgumentMatchers.any(String[].class)))
+                .thenReturn(true);
+        ReflectionTestUtils.setField(tool, "rbacGuard", guard);
     }
 
     @Test

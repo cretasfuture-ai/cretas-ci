@@ -1904,6 +1904,99 @@
         "warehouse_worker",
         "workshop_supervisor"
       ]
+    },
+    {
+      "tools": [
+        "bom_expansion_calculate"
+      ],
+      "granted": [
+        "dispatcher",
+        "factory_super_admin",
+        "production_manager",
+        "warehouse_manager",
+        "workshop_supervisor"
+      ],
+      "original": [],
+      "restricted": [
+        "dispatcher",
+        "production_manager",
+        "warehouse_manager",
+        "workshop_supervisor"
+      ]
+    },
+    {
+      "tools": [
+        "business_link_query"
+      ],
+      "granted": [
+        "factory_super_admin",
+        "finance_manager",
+        "procurement_manager",
+        "production_manager",
+        "sales_manager",
+        "warehouse_manager"
+      ],
+      "original": [],
+      "restricted": [
+        "procurement_manager",
+        "production_manager",
+        "sales_manager",
+        "warehouse_manager"
+      ]
+    },
+    {
+      "tools": [
+        "material_worker_count"
+      ],
+      "granted": [
+        "factory_super_admin",
+        "hr_admin",
+        "production_manager",
+        "workshop_supervisor"
+      ],
+      "original": [],
+      "restricted": [
+        "hr_admin",
+        "production_manager",
+        "workshop_supervisor"
+      ]
+    },
+    {
+      "tools": [
+        "print_document"
+      ],
+      "granted": [
+        "factory_super_admin",
+        "finance_manager",
+        "procurement_manager",
+        "production_clerk",
+        "production_manager",
+        "sales_manager",
+        "warehouse_manager",
+        "workshop_supervisor"
+      ],
+      "original": [],
+      "restricted": [
+        "procurement_manager",
+        "production_clerk",
+        "production_manager",
+        "sales_manager",
+        "warehouse_manager",
+        "workshop_supervisor"
+      ]
+    },
+    {
+      "tools": [
+        "scale_protocol_detect"
+      ],
+      "granted": [
+        "equipment_admin",
+        "factory_super_admin"
+      ],
+      "original": [],
+      "restricted": [
+        "equipment_admin"
+      ]
     }
   ]
 }

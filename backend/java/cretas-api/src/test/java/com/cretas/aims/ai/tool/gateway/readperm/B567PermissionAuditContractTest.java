@@ -3,7 +3,6 @@ package com.cretas.aims.ai.tool.gateway.readperm;
 import com.cretas.aims.ai.tool.ToolExecutor;
 import com.cretas.aims.ai.tool.ToolRbacEnforcer;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
@@ -28,9 +27,15 @@ class B567PermissionAuditContractTest {
     }
 
     @Test
-    @EnabledIfSystemProperty(named = "b567.requireMappings", matches = "true")
     void requireExplicitMappingsBeforeEnforcement() throws Exception {
-        var findings = audit(REVIEW, reviewTools(), new ToolRbacEnforcer());
+        var tools = reviewTools();
+        assertThat(ToolReadPermissionRegistry.ROLE_DECLARATIONS.keySet()).containsExactlyInAnyOrderElementsOf(REVIEW);
+        tools.forEach((name, tool) -> {
+            assertThat(tool.requiresPermission()).as(name).isTrue();
+            assertThat(tool.getRequiredRoles()).as(name).isEqualTo(ToolReadPermissionRegistry.ROLE_DECLARATIONS.get(name));
+            assertThat(tool.hasPermission("operator")).as(name).isFalse();
+        });
+        var findings = audit(REVIEW, tools, new ToolRbacEnforcer());
         System.out.println("B567 permission gaps: " + findings);
         assertThat(findings).as("B567 unresolved permissions").isEmpty();
     }

@@ -739,6 +739,26 @@ def test_glm_workspace_off_other_choices_stay_local(monkeypatch, name):
     assert asyncio.run(llm_router.call_aliyun_decision_choice("s", [("A", "a")], name=name)) == {name: 2}
 
 
+def test_glm_short_budget_does_not_grow_at_large_clock_offsets(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "0")
+    monkeypatch.setenv("AI_DECISION_GLM_ENABLED", "1")
+    monkeypatch.setattr(llm_router, "_glm_accounts", lambda: ["aliyun_a_vl"])
+    # Only freeze the router's clock. asyncio still uses its own real clock.
+    monkeypatch.setattr(llm_router, "time", SimpleNamespace(monotonic=lambda: 500_000.0))
+    calls = []
+
+    async def choice(state, choices, name, timeout, account):
+        calls.append(timeout)
+        return {"A": 1}
+
+    monkeypatch.setattr(llm_router, "_typed_choice", choice)
+    request = llm_router.call_aliyun_decision_choice("s", [("A", "a")], timeout=0.4)
+    assert asyncio.run(request) == {"A": 1}
+    assert calls == [0.2]
+
+
 @pytest.mark.parametrize("budget, local_slow", [(5.0, False), (0.4, True)])
 def test_glm_slow_a_reserves_local_and_classifies_timeout(monkeypatch, budget, local_slow):
     monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "0")

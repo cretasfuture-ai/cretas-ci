@@ -75,12 +75,12 @@ const issueColumns: TableColumn<DataIssue>[] = [
   { accessorKey: 'suggestion', header: '怎么改' },
   { accessorKey: 'owner', header: '找谁改' },
 ];
-const salesOrderColumns: TableColumn<ExternalSalesOrderRow>[] = [
-  { accessorKey: 'orderNo', header: '销售单号' },
-  { accessorKey: 'orderDate', header: '下单日期' },
-  { accessorKey: 'productName', header: '产品' },
-  { accessorKey: 'quantity', header: '数量' },
-];
+const salesOrderColumns = computed<TableColumn<ExternalSalesOrderRow>[]>(() => [
+  { accessorKey: 'orderNo', header: t('common.externalSoftware.salesOrders.no') },
+  { accessorKey: 'orderDate', header: t('common.externalSoftware.salesOrders.date') },
+  { accessorKey: 'productName', header: t('common.externalSoftware.salesOrders.product') },
+  { accessorKey: 'quantity', header: t('common.externalSoftware.salesOrders.quantity') },
+]);
 
 const blacklake = computed(() => integrations.value.find((i) => i.system === 'blacklake') ?? null);
 const label = computed(() => blacklake.value?.label ?? '外部');
@@ -154,15 +154,15 @@ async function loadSalesOrders(preserveNotice = false) {
   try {
     const r = await getExternalSalesOrders(requestedFactoryId, 'blacklake', requestedPage, SALES_ORDER_PAGE_SIZE);
     if (!isCurrent()) return;
-    if (!r.success) throw new Error(r.message || '销售单明细读取失败');
-    if (!r.data) throw new Error('销售单明细读取失败');
+    if (!r.success) throw new Error(r.message || t('common.externalSoftware.salesOrders.failed'));
+    if (!r.data) throw new Error(t('common.externalSoftware.salesOrders.failed'));
     const collectionChanged = requestedPage > 1
       && salesOrders.value !== null
       && salesOrders.value.snapshotId !== r.data.snapshotId;
     if (collectionChanged) {
       salesOrdersNotice.value = r.data.collectedAt
-        ? `外部销售单数据已更新（${r.data.collectedAt}），已回到第 1 页。`
-        : '外部销售单数据采集状态已变化，已回到第 1 页。';
+        ? t('common.externalSoftware.salesOrders.updated', { time: r.data.collectedAt })
+        : t('common.externalSoftware.salesOrders.changed');
       salesOrderPage.value = 1;
       void loadSalesOrders(true);
       return;
@@ -170,7 +170,7 @@ async function loadSalesOrders(preserveNotice = false) {
     salesOrders.value = r.data;
     salesOrderPage.value = r.data.page;
   } catch (e) {
-    if (isCurrent()) salesOrdersError.value = errorText(e, '销售单明细读取失败，请稍后重试');
+    if (isCurrent()) salesOrdersError.value = errorText(e, t('common.externalSoftware.salesOrders.failed'));
   } finally {
     if (isCurrentRequest()) salesOrdersLoading.value = false;
   }
@@ -299,8 +299,8 @@ onMounted(load);
 
       <section class="cs-card sales-orders-card" data-testid="sales-orders-card">
         <header class="cs-card-head">
-          <span>销售单明细</span>
-          <span v-if="salesOrders?.collectedAt" class="muted">外部数据采集于 {{ salesOrders.collectedAt }}（北京时间）</span>
+          <span>{{ t('common.externalSoftware.salesOrders.title') }}</span>
+          <span v-if="salesOrders?.collectedAt" class="muted">{{ t('common.externalSoftware.salesOrders.time', { time: salesOrders.collectedAt }) }}</span>
         </header>
         <UAlert
           v-if="salesOrdersNotice"
@@ -314,7 +314,7 @@ onMounted(load);
           color="error"
           variant="subtle"
           :title="salesOrdersError"
-          description="销售单明细没有加载成功，下面不代表没有销售单。"
+          :description="t('common.externalSoftware.salesOrders.warning')"
           class="m-3"
           data-testid="sales-orders-error"
         />
@@ -328,15 +328,15 @@ onMounted(load);
             data-testid="sales-orders-table"
           />
           <p v-if="!salesOrdersLoading && salesOrdersNotCollected" class="body muted" data-testid="sales-orders-not-collected">
-            销售单数据尚未采集
+            {{ t('common.externalSoftware.salesOrders.missing') }}
           </p>
           <p v-else-if="!salesOrdersLoading && salesOrders && salesOrders.items.length === 0" class="body muted" data-testid="sales-orders-empty">
-            暂时没有销售单明细
+            {{ t('common.externalSoftware.salesOrders.empty') }}
           </p>
           <div v-if="salesOrders && salesOrderPages > 1" class="sales-orders-pager" data-testid="sales-orders-pager">
-            <span class="muted">共 {{ salesOrders.total }} 条，第 {{ salesOrders.page }} / {{ salesOrderPages }} 页</span>
-            <UButton size="sm" variant="outline" color="neutral" :disabled="salesOrdersLoading || salesOrders.page <= 1" data-testid="sales-orders-prev" @click="goSalesOrderPage(salesOrders.page - 1)">上一页</UButton>
-            <UButton size="sm" variant="outline" color="neutral" :disabled="salesOrdersLoading || salesOrders.page >= salesOrderPages" data-testid="sales-orders-next" @click="goSalesOrderPage(salesOrders.page + 1)">下一页</UButton>
+            <span class="muted">{{ t('common.externalSoftware.salesOrders.page', { total: salesOrders.total, page: salesOrders.page, pages: salesOrderPages }) }}</span>
+            <UButton size="sm" variant="outline" color="neutral" :disabled="salesOrdersLoading || salesOrders.page <= 1" data-testid="sales-orders-prev" @click="goSalesOrderPage(salesOrders.page - 1)">{{ t('common.externalSoftware.salesOrders.prev') }}</UButton>
+            <UButton size="sm" variant="outline" color="neutral" :disabled="salesOrdersLoading || salesOrders.page >= salesOrderPages" data-testid="sales-orders-next" @click="goSalesOrderPage(salesOrders.page + 1)">{{ t('common.externalSoftware.salesOrders.next') }}</UButton>
           </div>
         </div>
       </section>

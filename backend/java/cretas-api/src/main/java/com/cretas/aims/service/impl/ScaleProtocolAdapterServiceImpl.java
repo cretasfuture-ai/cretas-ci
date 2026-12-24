@@ -28,6 +28,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ScaleProtocolAdapterServiceImpl implements ScaleProtocolAdapterService {
 
+    private static final String YAOHUA_SEED_FRAME_FORMAT = "{\"frameType\":\"ASCII_FIXED\",\"encoding\":\"US-ASCII\",\"frameLength\":14,\"startMarker\":\"=\",\"endMarker\":\"\\r\\n\",\"fields\":[{\"name\":\"sign\",\"start\":1,\"length\":1,\"type\":\"CHAR\",\"description\":\"符号\"},{\"name\":\"weight\",\"start\":2,\"length\":7,\"type\":\"DECIMAL\",\"decimalPlaces\":2,\"description\":\"重量值\"},{\"name\":\"unit\",\"start\":9,\"length\":2,\"type\":\"STRING\",\"trim\":true,\"description\":\"单位\"},{\"name\":\"stable\",\"start\":11,\"length\":1,\"type\":\"ENUM\",\"mapping\":{\"S\":true,\"M\":false},\"description\":\"稳定标志S/M\"}]}";
+    private static final String TOLEDO_SEED_FRAME_FORMAT = "{\"frameType\":\"ASCII_VARIABLE\",\"encoding\":\"US-ASCII\",\"startMarker\":\"STX\",\"endMarker\":\"ETX\",\"fields\":[{\"name\":\"status\",\"start\":1,\"length\":2,\"type\":\"HEX\",\"description\":\"状态字节\"},{\"name\":\"weight\",\"start\":3,\"length\":8,\"type\":\"DECIMAL\",\"decimalPlaces\":2},{\"name\":\"unit\",\"start\":11,\"length\":3,\"type\":\"STRING\",\"trim\":true}],\"stableCheck\":{\"field\":\"status\",\"bit\":0,\"value\":1}}";
+
     private final ScaleProtocolConfigRepository protocolRepository;
     private final ScaleBrandModelRepository brandModelRepository;
     private final ScaleProtocolTestCaseRepository testCaseRepository;
@@ -145,7 +148,8 @@ public class ScaleProtocolAdapterServiceImpl implements ScaleProtocolAdapterServ
         Optional<ScaleProtocolConfig> usable = protocolId == null || protocolId.isBlank()
                 ? Optional.empty()
                 : protocolRepository.findById(protocolId)
-                    .filter(p -> isUsableBy(p, factoryId) && Boolean.TRUE.equals(p.getIsActive()));
+                    .filter(p -> isUsableBy(p, factoryId)
+                            && (Boolean.TRUE.equals(p.getIsActive()) || isLegacyBuiltinWithNullState(p)));
         if (usable.isEmpty()) {
             return ScaleDataParseResult.error("PROTOCOL_NOT_FOUND", "协议不存在: " + protocolId);
         }
@@ -157,11 +161,52 @@ public class ScaleProtocolAdapterServiceImpl implements ScaleProtocolAdapterServ
         return protocol.getFactoryId() == null || protocol.getFactoryId().equals(factoryId);
     }
 
+    /** Only the two known shipped rows with all three legacy flags NULL get this
+     * narrow manual dry-run exception.  False remains disabled; tenant protocols
+     * and every other global protocol keep the normal active-state gate. */
+    private boolean isLegacyBuiltinWithNullState(ScaleProtocolConfig protocol) {
+        return protocol.getFactoryId() == null
+                && protocol.getIsActive() == null
+                && protocol.getIsVerified() == null
+                && protocol.getIsBuiltin() == null
+                && (("proto-yaohua-xk3190-ascii".equals(protocol.getId())
+                    && "YAOHUA_XK3190_ASCII".equals(protocol.getProtocolCode())
+                    && isOriginalBuiltinConfig(protocol, "YAOHUA_XK3190_ASCII", "proto-yaohua-xk3190-ascii", YAOHUA_SEED_FRAME_FORMAT))
+                    || ("proto-toledo-ind570".equals(protocol.getId())
+                    && "TOLEDO_IND570_ASCII".equals(protocol.getProtocolCode())
+                    && isOriginalBuiltinConfig(protocol, "TOLEDO_IND570_ASCII", "proto-toledo-ind570", TOLEDO_SEED_FRAME_FORMAT)));
+    }
+
+    private boolean isOriginalBuiltinConfig(ScaleProtocolConfig config, String code, String id, String seedFormat) {
+        if (config.getFactoryId() != null || !code.equals(config.getProtocolCode()) || !id.equals(config.getId())) return false;
+        try {
+            JsonNode actual = objectMapper.readTree(config.getFrameFormat());
+            // Converted SQL retains literal backslashes; existing rows may store CR/LF bytes.
+            if (actual instanceof com.fasterxml.jackson.databind.node.ObjectNode obj
+                    && "YAOHUA_XK3190_ASCII".equals(code) && "\\r\\n".equals(obj.path("endMarker").asText())) {
+                obj.put("endMarker", "\r\n");
+            }
+            return objectMapper.readTree(seedFormat).equals(actual);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     /**
      * 根据协议配置解析数据
      */
     private ScaleDataParseResult parseWithConfig(ScaleProtocolConfig config, byte[] rawData) {
         try {
+            // These two built-ins were shipped with frame JSON copied from neither
+            // instrument's manual.  Keep the repair in the parser so existing rows
+            // (including rows already deployed with the old JSON) are corrected
+            // without rewriting tenant or seed configuration.
+            if (isOriginalBuiltinConfig(config, "YAOHUA_XK3190_ASCII", "proto-yaohua-xk3190-ascii", YAOHUA_SEED_FRAME_FORMAT)) {
+                return decorateBuiltinResult(config, parseYaohuaXk3190(rawData));
+            }
+            if (isOriginalBuiltinConfig(config, "TOLEDO_IND570_ASCII", "proto-toledo-ind570", TOLEDO_SEED_FRAME_FORMAT)) {
+                return decorateBuiltinResult(config, parseInd570Continuous(rawData));
+            }
             String frameFormat = config.getFrameFormat();
             if (frameFormat == null || frameFormat.isEmpty()) {
                 return ScaleDataParseResult.error("INVALID_CONFIG", "协议帧格式未配置");
@@ -206,6 +251,105 @@ public class ScaleProtocolAdapterServiceImpl implements ScaleProtocolAdapterServ
             log.error("Parse error for protocol {}: {}", config.getProtocolCode(), e.getMessage(), e);
             return ScaleDataParseResult.error("PARSE_EXCEPTION", e.getMessage());
         }
+    }
+
+    private ScaleDataParseResult decorateBuiltinResult(ScaleProtocolConfig config, ScaleDataParseResult result) {
+        if (result.isSuccess()) {
+            result.setProtocolId(config.getId());
+            result.setProtocolName(config.getProtocolName());
+        }
+        return result;
+    }
+
+    /** XK3190-A12 RS232 continuous output: ww/wn/wt + 7-character weight + kg/lb + CRLF. */
+    private ScaleDataParseResult parseYaohuaXk3190(byte[] rawData) {
+        // Strict compatibility with the existing S/M demo frame. Never infer stability for A12.
+        if (rawData != null && rawData.length == 17) {
+            String demo = new String(rawData, StandardCharsets.US_ASCII);
+            if (demo.matches("=[+-][0-9]{5}[.][0-9]{2} (kg|lb) [SM]\\r\\n")) {
+                return ScaleDataParseResult.builder().success(true).weight(new BigDecimal(demo.substring(1,10)))
+                        .unit(demo.substring(11,13)).stable(demo.charAt(14)=='S')
+                        .frameLength(rawData.length).timestamp(LocalDateTime.now()).rawDataHex(bytesToHex(rawData)).build();
+            }
+        }
+        if (rawData == null || (rawData.length != 11 && rawData.length != 13)) {
+            return ScaleDataParseResult.error("FRAME_TOO_SHORT", "XK3190-A12 帧必须是 11 字节或带 CRLF 的 13 字节");
+        }
+        int end = rawData.length;
+        if (rawData.length == 13) {
+            if (rawData[11] != 0x0D || rawData[12] != 0x0A) {
+                return ScaleDataParseResult.error("FRAME_MARKER", "XK3190-A12 帧结尾必须是 CRLF");
+            }
+            end = 11;
+        }
+        String s = new String(rawData, 0, end, StandardCharsets.US_ASCII);
+        if (!(s.startsWith("ww") || s.startsWith("wn") || s.startsWith("wt"))) {
+            return ScaleDataParseResult.error("FRAME_MARKER", "XK3190-A12 帧缺少 ww/wn/wt 类型");
+        }
+        String weightText = s.substring(2, 9);
+        String unit = s.substring(9, 11).trim().toLowerCase(Locale.ROOT);
+        if (!weightText.matches("[+-]?[0-9]+(?:[.][0-9]+)?")) {
+            return ScaleDataParseResult.error("INVALID_WEIGHT", "无法解析 XK3190-A12 重量: '" + weightText + "'");
+        }
+        if (!(unit.equals("kg") || unit.equals("lb"))) {
+            return ScaleDataParseResult.error("INVALID_UNIT", "不支持 XK3190-A12 单位: '" + unit + "'");
+        }
+        BigDecimal value = new BigDecimal(weightText);
+        if (s.startsWith("wt")) {
+            var result = ScaleDataParseResult.error("TARE_ONLY", "仅皮重帧，不能作为称重读数");
+            result.setTareWeight(value);
+            result.setUnit(unit);
+            return result;
+        }
+        return ScaleDataParseResult.builder().success(true).weight(value)
+                .grossWeight(s.startsWith("ww") ? value : null).netWeight(s.startsWith("wn") ? value : null)
+                .unit(unit).stable(null).timestamp(LocalDateTime.now()).rawDataHex(bytesToHex(rawData)).build();
+    }
+
+    /** IND570 standard MT Continuous output (17 bytes, or 18 with checksum). */
+    private ScaleDataParseResult parseInd570Continuous(byte[] rawData) {
+        if (rawData == null || (rawData.length != 17 && rawData.length != 18)) {
+            return ScaleDataParseResult.error("FRAME_TOO_SHORT", "IND570 MT Continuous 帧必须是 17 或 18 字节");
+        }
+        if ((rawData[0] & 0xff) != 0x02 || rawData[16] != 0x0D) {
+            return ScaleDataParseResult.error("FRAME_MARKER", "IND570 帧必须以 STX 开始并以 CR 结束");
+        }
+        if (rawData.length == 18) {
+            int sum = 0;
+            for (int i = 0; i <= 16; i++) sum += rawData[i] & 0x7f;
+            if ((rawData[17] & 0x7f) != ((-sum) & 0x7f)) {
+                return ScaleDataParseResult.error("CHECKSUM_FAILED", "IND570 校验和错误");
+            }
+        }
+        int statusA = rawData[1] & 0x7f;
+        int statusB = rawData[2] & 0x7f;
+        int statusC = rawData[3] & 0x7f;
+        if ((statusA & 0x60) != 0x20 || (statusA & 0x18) == 0 || (statusB & 0x20) == 0 || (statusC & 0x60) != 0x20) {
+            return ScaleDataParseResult.error("INVALID_STATUS", "IND570 状态字节固定位错误");
+        }
+        if ((statusB & 0x40) != 0) return ScaleDataParseResult.error("INVALID_STATUS", "IND570 未捕获零点");
+        if ((statusB & 0x04) != 0) return ScaleDataParseResult.error("OVERRANGE", "IND570 报告超量程/零点下溢");
+        String display = new String(rawData, 4, 6, StandardCharsets.US_ASCII);
+        String tare = new String(rawData, 10, 6, StandardCharsets.US_ASCII);
+        if (!tare.matches(" *[0-9]+")) return ScaleDataParseResult.error("INVALID_TARE", "IND570 去皮字段不是数字: '" + tare + "'");
+        String digits = display.trim();
+        if (!display.matches(" *[0-9]+")) return ScaleDataParseResult.error("INVALID_WEIGHT", "IND570 重量字段不是数字: '" + display + "'");
+        int decimals = switch (statusA & 0x07) {
+            case 0 -> -2; case 1 -> -1; case 2 -> 0; case 3 -> 1; case 4 -> 2; case 5 -> 3; case 6 -> 4; default -> 5;
+        };
+        BigDecimal weight = new BigDecimal(digits).movePointLeft(decimals);
+        if ((statusB & 0x02) != 0) weight = weight.negate();
+        int unitCode = statusC & 0x07;
+        if (unitCode > 6) return ScaleDataParseResult.error("INVALID_UNIT", "IND570 单位代码不支持: " + unitCode);
+        String unit = switch (unitCode) {
+            case 1 -> "g"; case 2 -> "t"; case 3 -> "oz"; case 4 -> "ozt"; case 5 -> "dwt"; case 6 -> "ton";
+            default -> (statusB & 0x10) != 0 ? "kg" : "lb";
+        };
+        return ScaleDataParseResult.builder().success(true).weight(weight).unit(unit)
+                .tareWeight(new BigDecimal(tare.trim()).movePointLeft(decimals))
+                .grossWeight((statusB & 1) == 0 ? weight : null).netWeight((statusB & 1) != 0 ? weight : null)
+                .stable((statusB & 0x08) == 0).checksumValid(rawData.length == 18 ? Boolean.TRUE : null)
+                .frameLength(rawData.length).timestamp(LocalDateTime.now()).rawDataHex(bytesToHex(rawData)).build();
     }
 
     /**

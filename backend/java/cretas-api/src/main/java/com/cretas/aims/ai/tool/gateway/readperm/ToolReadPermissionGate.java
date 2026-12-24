@@ -58,6 +58,7 @@ public class ToolReadPermissionGate implements ToolInvocationEntry.ReadPermissio
     private final PriceVisibility priceVisibility;
     private final StatementAmountAccess statementAmounts;
     private final ObjectMapper objectMapper;
+    private ToolRolePolicy rolePolicy;
 
     public ToolReadPermissionGate(ReadPermModeResolver modes, WriteGuardService writeGuard, UserRepository users,
                                   PermissionService permissions, PriceVisibility priceVisibility,
@@ -69,6 +70,11 @@ public class ToolReadPermissionGate implements ToolInvocationEntry.ReadPermissio
         this.priceVisibility = priceVisibility;
         this.statementAmounts = statementAmounts;
         this.objectMapper = objectMapper;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setRolePolicy(ToolRolePolicy rolePolicy) {
+        this.rolePolicy = rolePolicy;
     }
 
     @PostConstruct
@@ -215,7 +221,15 @@ public class ToolReadPermissionGate implements ToolInvocationEntry.ReadPermissio
         if (actor.user() == null) {
             return Optional.of(DenyReason.UNKNOWN_ACTOR);
         }
-        if (ToolReadPermissionRegistry.ROLE_TOOLS.contains(tool.getToolName())
+        Set<String> declaredRoles = ToolReadPermissionRegistry.ROLE_DECLARATIONS.containsKey(tool.getToolName())
+                ? (rolePolicy == null ? Set.of()
+                : rolePolicy.roles(actor.factoryId(), tool.getToolName())) : null;
+        if (declaredRoles != null) {
+            String role = actor.user().getRoleCode();
+            if (role == null || !declaredRoles.contains(role)) {
+                return Optional.of(DenyReason.MISSING_PERMISSION);
+            }
+        } else if (ToolReadPermissionRegistry.ROLE_TOOLS.contains(tool.getToolName())
                 && (!tool.requiresPermission() || !tool.hasPermission(actor.user().getRoleCode()))) {
             return Optional.of(DenyReason.MISSING_PERMISSION);
         }

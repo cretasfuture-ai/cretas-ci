@@ -126,10 +126,11 @@ public class ScaleTestParseTool extends AbstractBusinessTool {
 
         String resultMessage;
         if (parseResult.isSuccess()) {
-            resultMessage = String.format("解析成功! 重量: %.2f %s%s",
-                    parseResult.getWeight(),
-                    parseResult.getUnit() != null ? parseResult.getUnit() : "kg",
-                    parseResult.isStable() ? " (稳定)" : " (不稳定)");
+            resultMessage = String.format("解析成功! 重量: %s %s%s",
+                    parseResult.getWeight() == null ? "-" : parseResult.getWeight().toPlainString(),
+                    parseResult.getUnit() != null ? parseResult.getUnit() : "单位未知",
+                    parseResult.getStable() == null ? " (未提供稳定状态)" :
+                            parseResult.isStable() ? " (稳定)" : " (不稳定)");
         } else {
             resultMessage = "解析失败: " + (parseResult.getErrorMessage() != null ?
                     parseResult.getErrorMessage() : "未知错误");

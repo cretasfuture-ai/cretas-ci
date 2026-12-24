@@ -48,6 +48,14 @@ public class ToolPermissionChain {
      * 2026-07-24 起声明了 {@code getRequiredPermissions()} 的工具不走这里, 交给 RBAC。
      */
     public static boolean legacyRoleDenied(ToolExecutor tool, String userRole) {
+        // B567 role-scoped read tools are evaluated by ToolRbacEnforcer, which has the
+        // factory-specific role policy and must be the sole role decision point. Running the
+        // legacy static hasPermission check first would prevent a factory grant from taking
+        // effect (or let a platform role bypass a factory disable).
+        if (tool != null && com.cretas.aims.ai.tool.gateway.readperm.ToolReadPermissionRegistry.ROLE_DECLARATIONS
+                .containsKey(tool.getToolName())) {
+            return false;
+        }
         return tool != null
                 && tool.requiresPermission()
                 && tool.getRequiredPermissions().isEmpty()

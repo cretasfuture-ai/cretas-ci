@@ -173,9 +173,9 @@ class ToolReadPermissionUsabilityContractTest {
         }
         System.out.printf("R6 pairs=%d granted=%d original=%d extended=%d%n", pairs, granted, original, restricted);
         assertThat(pairs).isEqualTo(17284);
-        assertThat(granted).isEqualTo(10216);
+        assertThat(granted).isEqualTo(10266); // 25 new role/tool grants per factory
         assertThat(original).isEqualTo(210);
-        assertThat(restricted).isEqualTo(8312);
+        assertThat(restricted).isEqualTo(8348); // 18 additional masked combinations per factory
     }
 
     private static boolean changedProseOrCount(JsonNode before, JsonNode after) {

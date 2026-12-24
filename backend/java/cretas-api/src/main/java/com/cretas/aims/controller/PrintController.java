@@ -16,14 +16,19 @@ import com.cretas.aims.entity.factory.FactoryMaterialRequisition;
 import com.cretas.aims.entity.factory.FactoryMaterialRequisitionItem;
 import com.cretas.aims.entity.inventory.InternalTransfer;
 import com.cretas.aims.entity.inventory.InternalTransferItem;
+import com.cretas.aims.entity.inventory.PurchaseOrder;
+import com.cretas.aims.entity.inventory.PurchaseOrderItem;
+import com.cretas.aims.entity.rd.QuotationTask;
 import com.cretas.aims.exception.BusinessException;
 import com.cretas.aims.repository.ProductionBatchRepository;
 import com.cretas.aims.repository.WorkProcessRepository;
 import com.cretas.aims.repository.bom.BomRecipeItemRepository;
 import com.cretas.aims.repository.bom.BomRecipeRepository;
 import com.cretas.aims.repository.bom.BomSeasoningItemRepository;
+import com.cretas.aims.repository.rd.QuotationTaskRepository;
 import com.cretas.aims.security.PriceMaskResolver;
 import com.cretas.aims.service.ProductionPlanService;
+import com.cretas.aims.service.inventory.PurchaseService;
 import com.cretas.aims.service.factory.FactoryMaterialRequisitionService;
 import com.cretas.aims.service.inventory.TransferService;
 import com.cretas.aims.service.workprocess.WorkProcessTaskService;
@@ -136,6 +141,22 @@ public class PrintController {
     /** Optional: 生产计划服务 (SP12 T8 公单打印取数). */
     @Autowired(required = false)
     private ProductionPlanService productionPlanService;
+
+    @Autowired(required = false)
+    private PurchaseService purchaseService;
+
+    @Autowired(required = false)
+    private QuotationTaskRepository quotationTaskRepository;
+
+    @Autowired
+    private com.cretas.aims.security.BusinessRowScope printScope;
+
+    private void requireVisibleRecord(String factoryId, Long creator) {
+        List<Long> creators = com.cretas.aims.security.BusinessRowScope.recordCreators(printScope, factoryId);
+        if (creators != null && (creator == null || !creators.contains(creator))) {
+            throw new BusinessException(404, "单据不存在或不可访问");
+        }
+    }
 
     /** Optional: 物料需求单服务 (SP12 T8 汇总领料单取数). */
     @Autowired(required = false)
@@ -803,7 +824,7 @@ public class PrintController {
         if (!hasMonetaryFields) {
             return;
         }
-        boolean mask = "sales-order".equals(docType) || "PRINT_SALES_ORDER".equals(docType)
+        boolean mask = "sales-order".equals(docType) || "PRINT_SALES_ORDER".equals(docType) || "quotation".equals(docType)
                 ? priceMaskResolver.shouldMaskPrice(authorization, com.cretas.aims.security.PriceSensitive.SALES)
                 : priceMaskResolver.shouldMaskPrice(authorization);
         log.info("Print {} payload masking decision: docType={}, mask={}", docType, docType, mask);
@@ -920,52 +941,69 @@ public class PrintController {
 
     // ==================== Payload builders ====================
     //
-    // TODO 后续 PR 把以下 stub 替换为真实 Service 调用:
-    //   - PurchaseOrderService.getById(factoryId, id) → DTO → Map
-    //   - QuotationService / ProductionTaskService / MaterialRequisitionService
-    // 当前 MVP 接受 query overrides 作为占位数据, 适合 demo + AIChat smoke 测.
+    // Render stored records only, never caller-supplied document data.
 
     private Map<String, Object> buildPurchaseOrderPayload(String factoryId, String id, Map<String, String> overrides) {
+        if (purchaseService == null) throw new BusinessException(503, "采购单服务不可用");
+        PurchaseOrder order = purchaseService.getPurchaseOrderById(factoryId, id);
         Map<String, Object> p = new HashMap<>();
-        p.put("factoryName", or(overrides, "factoryName", "白垩纪食品 — " + factoryId));
-        p.put("orderNumber", or(overrides, "orderNumber", id));
-        p.put("orderDate", or(overrides, "orderDate", java.time.LocalDate.now().toString()));
-        p.put("supplierName", or(overrides, "supplierName", "(供应商)"));
-        p.put("expectedDeliveryDate", or(overrides, "expectedDeliveryDate", "-"));
-        p.put("totalAmount", or(overrides, "totalAmount", "0"));
-        p.put("remark", or(overrides, "remark", null));
-        // 二维码: 仓管员扫码进入入库流程 (客户原话 May7 part2 行 156-160)
+        p.put("factoryName", "白垩纪食品 — " + factoryId);
+        p.put("orderNumber", order.getOrderNumber());
+        p.put("orderDate", order.getOrderDate());
+        p.put("supplierName", order.getSupplierName());
+        p.put("expectedDeliveryDate", order.getExpectedDeliveryDate());
+        p.put("totalAmount", order.getTotalAmount());
+        p.put("taxAmount", order.getTaxAmount());
+        p.put("remark", order.getRemark());
         p.put("qrPayload", "PO:" + factoryId + ":" + id);
-        p.put("items", java.util.List.of());
+        p.put("items", order.getItems() == null ? List.of() : order.getItems().stream()
+                .map(this::purchaseLine).toList());
         return p;
     }
 
+    private Map<String, Object> purchaseLine(PurchaseOrderItem item) {
+        Map<String, Object> row = new HashMap<>();
+        row.put("name", item.getMaterialName());
+        row.put("qty", item.getQuantity());
+        row.put("unit", item.getUnit());
+        row.put("unitPrice", item.getUnitPrice());
+        row.put("subtotal", item.getLineAmount());
+        return row;
+    }
+
     private Map<String, Object> buildQuotationPayload(String factoryId, String id, Map<String, String> overrides) {
+        if (quotationTaskRepository == null) throw new BusinessException(503, "报价单服务不可用");
+        QuotationTask quote = quotationTaskRepository.findById(id)
+                .filter(row -> factoryId.equals(row.getFactoryId()))
+                .orElseThrow(() -> new BusinessException(404, "报价单不存在或不可访问"));
+        requireVisibleRecord(factoryId, quote.getQuotedBy());
         Map<String, Object> p = new HashMap<>();
-        p.put("factoryName", or(overrides, "factoryName", "白垩纪食品 — " + factoryId));
-        p.put("quotationNumber", or(overrides, "quotationNumber", id));
-        p.put("quotationDate", or(overrides, "quotationDate", java.time.LocalDate.now().toString()));
-        p.put("customerName", or(overrides, "customerName", "(客户)"));
-        p.put("validUntil", or(overrides, "validUntil", "-"));
-        p.put("salesperson", or(overrides, "salesperson", "-"));
-        p.put("totalAmount", or(overrides, "totalAmount", "0"));
-        p.put("remark", or(overrides, "remark", null));
-        p.put("items", java.util.List.of());
+        p.put("factoryName", "白垩纪食品 — " + factoryId);
+        p.put("quotationNumber", quote.getTaskNumber());
+        p.put("quotationDate", quote.getCreatedAt());
+        p.put("customerName", "-");
+        p.put("validUntil", "-");
+        p.put("salesperson", "-");
+        p.put("totalAmount", quote.getFinalPrice() != null ? quote.getFinalPrice() : quote.getSuggestedPrice());
+        p.put("items", List.of());
         return p;
     }
 
     private Map<String, Object> buildProductionTaskPayload(String factoryId, String id, Map<String, String> overrides) {
+        if (productionPlanService == null) throw new BusinessException(503, "生产计划服务不可用");
+        ProductionPlanDTO plan = productionPlanService.getProductionPlanById(factoryId, id);
+        requireVisibleRecord(factoryId, plan.getCreatedBy());
         Map<String, Object> p = new HashMap<>();
-        p.put("factoryName", or(overrides, "factoryName", "白垩纪食品 — " + factoryId));
-        p.put("taskNumber", or(overrides, "taskNumber", id));
-        p.put("productName", or(overrides, "productName", "(产品)"));
-        p.put("plannedQuantity", or(overrides, "plannedQuantity", "0"));
-        p.put("unit", or(overrides, "unit", "kg"));
-        p.put("startDate", or(overrides, "startDate", "-"));
-        p.put("endDate", or(overrides, "endDate", "-"));
-        p.put("workshopName", or(overrides, "workshopName", "(车间)"));
-        p.put("supervisor", or(overrides, "supervisor", "-"));
-        p.put("processes", java.util.List.of());
+        p.put("factoryName", "白垩纪食品 — " + factoryId);
+        p.put("taskNumber", plan.getPlanNumber());
+        p.put("productName", plan.getProductName());
+        p.put("plannedQuantity", plan.getPlannedQuantity());
+        p.put("unit", plan.getPlannedUnit());
+        p.put("startDate", plan.getPlannedDate());
+        p.put("endDate", plan.getExpectedCompletionDate());
+        p.put("workshopName", "-");
+        p.put("supervisor", plan.getAssignedSupervisorName());
+        p.put("processes", List.of());
         return p;
     }
 
@@ -986,7 +1024,7 @@ public class PrintController {
     private Map<String, Object> buildMaterialRequisitionPayload(
             String factoryId, String id, Map<String, String> overrides) {
         Map<String, Object> p = new HashMap<>();
-        p.put("factoryName", or(overrides, "factoryName", "白垩纪食品 — " + factoryId));
+        p.put("factoryName", factoryId);
 
         if (factoryMaterialRequisitionService == null) {
             throw new BusinessException(503, "领料单服务不可用 — 无法生成真实领料单");
@@ -1003,10 +1041,11 @@ public class PrintController {
             throw new BusinessException(404, "领料单不存在或不可访问 — 无法生成领料单: " + id);
         }
 
+        requireVisibleRecord(factoryId, req.getRequestedBy());
         p.put("requisitionNumber", req.getRequisitionNo() != null && !req.getRequisitionNo().isBlank()
                 ? req.getRequisitionNo() : id);
         p.put("productName", req.getProductName() != null && !req.getProductName().isBlank()
-                ? req.getProductName() : or(overrides, "productName", "(产品)"));
+                ? req.getProductName() : "-");
 
         // 计划产量 + 单位取自关联生产计划 (需求单实体本身不落这两个字段) — 与
         // buildProductionWorkOrderPayload / buildBatchingSheetPayload 同一取数路径.
@@ -1025,13 +1064,13 @@ public class PrintController {
             }
         }
         p.put("plannedQuantity", plannedQuantity != null && plannedQuantity.compareTo(BigDecimal.ZERO) > 0
-                ? formatQty(plannedQuantity) : or(overrides, "plannedQuantity", "-"));
-        p.put("unit", unit != null ? unit : or(overrides, "unit", "kg"));
+                ? formatQty(plannedQuantity) : "-");
+        p.put("unit", unit != null ? unit : "-");
 
         p.put("requestDate", req.getRequiredDate() != null
-                ? req.getRequiredDate().toString() : or(overrides, "requestDate", "-"));
+                ? req.getRequiredDate().toString() : "-");
         // 需求单实体无车间字段 — 诚实空, 不伪造.
-        p.put("workshop", or(overrides, "workshop", "-"));
+        p.put("workshop", "-");
         // 需求单实体只存 requestedBy(用户ID 快照), 无姓名 — 与调拨指示单 requestedBy
         // 同一口径 (buildTransferInstructionPayload:1776-1777 同样打印数字 ID).
         p.put("requester", req.getRequestedBy() != null ? req.getRequestedBy().toString() : "-");

@@ -1,7 +1,10 @@
 package com.cretas.aims.ai.tool.impl.print;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.ToolRbacGuard;
+import com.cretas.aims.exception.BusinessException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
@@ -26,6 +29,9 @@ import java.util.*;
 @Component
 public class PrintDocumentTool extends AbstractBusinessTool {
 
+    @Autowired
+    private ToolRbacGuard rbacGuard;
+
     /** documentType → endpoint path 段映射. */
     private static final Map<String, String> TYPE_TO_PATH = Map.of(
             "SALES_ORDER", "sales-order",
@@ -43,6 +49,15 @@ public class PrintDocumentTool extends AbstractBusinessTool {
             "PRODUCTION_TASK", "生产任务单",
             "PRODUCTION_WORK_ORDER", "生产工单",
             "MATERIAL_REQUISITION", "领料单"
+    );
+
+    private static final Map<String, String[]> TYPE_PERMISSIONS = Map.ofEntries(
+            Map.entry("SALES_ORDER", new String[]{"sales:read", "sales:read_write"}),
+            Map.entry("PURCHASE_ORDER", new String[]{"procurement:read", "procurement:read_write"}),
+            Map.entry("QUOTATION", new String[]{"sales:read", "sales:read_write"}),
+            Map.entry("PRODUCTION_TASK", new String[]{"production:read", "production:read_write"}),
+            Map.entry("PRODUCTION_WORK_ORDER", new String[]{"production:read", "production:read_write"}),
+            Map.entry("MATERIAL_REQUISITION", new String[]{"warehouse:read", "warehouse:read_write", "procurement:read", "procurement:read_write"})
     );
 
     @Override
@@ -114,10 +129,15 @@ public class PrintDocumentTool extends AbstractBusinessTool {
             err.put("supportedTypes", new ArrayList<>(TYPE_TO_PATH.keySet()));
             return err;
         }
-        if (id == null || id.isBlank()) {
+        if (id == null || !id.matches("[\\p{L}\\p{N}_-]+")) {
             Map<String, Object> err = new HashMap<>();
-            err.put("error", "documentId 缺失");
+            err.put("error", id == null || id.isBlank() ? "documentId 缺失" : "documentId 格式错误");
             return err;
+        }
+
+        String[] permissions = TYPE_PERMISSIONS.get(type);
+        if (rbacGuard == null || !rbacGuard.hasAnyPermission(context, permissions)) {
+            throw new BusinessException(403, "没有权限查看或下载该单据");
         }
 
         String pathSegment = TYPE_TO_PATH.get(type);
@@ -141,5 +161,22 @@ public class PrintDocumentTool extends AbstractBusinessTool {
     @Override
     public AccessMode getAccessMode() {
         return AccessMode.READ;
+    }
+
+    @Override
+    public boolean requiresPermission() {
+        return true;
+    }
+
+    @Override
+    public Set<String> getRequiredRoles() {
+        return Set.of("factory_super_admin", "production_manager", "production_clerk", "workshop_supervisor",
+                "procurement_manager", "sales_manager", "finance_manager", "warehouse_manager");
+    }
+
+    @Override
+    public boolean hasPermission(String userRole) {
+        return userRole != null && (getRequiredRoles().contains(userRole)
+                || com.cretas.aims.ai.tool.ToolRbacEnforcer.PLATFORM_ADMIN_ROLES.contains(userRole));
     }
 }

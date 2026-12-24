@@ -72,9 +72,31 @@ public final class ToolReadPermissionRegistry {
             "worker_realtime_count", "processing_capacity_today", "report_batch_yield_rank");
 
     // @RequireRole counterparts. These require the tool's existing role check as well as an active account.
+    // B567: read tools whose business read surface is role-scoped rather than represented by a
+    // single module permission. Keep the role defaults here so discovery and every execution
+    // site consume the same declaration.
     static final Set<String> ROLE_TOOLS = Set.of("pricing_strategy_list", "pricing_test_calculate",
             "alert_event_query", "notify_log_query", "operation_log_query", "rule_test_evaluate",
-            "canvas_product_work_process_draft_preview", "supplier_delivery_eta");
+            "canvas_product_work_process_draft_preview", "supplier_delivery_eta",
+            "bom_expansion_calculate", "business_link_query", "material_worker_count",
+            "print_document", "scale_protocol_detect");
+
+    public static final Map<String, Set<String>> ROLE_DECLARATIONS = Map.of(
+            // BOM and stock planning are management/read-planning surfaces. dispatcher is the
+            // persisted role used for the production-planner workdesk in this schema.
+            "bom_expansion_calculate", Set.of("factory_super_admin", "production_manager",
+                    "workshop_supervisor", "dispatcher", "warehouse_manager"),
+            "business_link_query", Set.of("factory_super_admin", "production_manager",
+                    "procurement_manager", "sales_manager", "finance_manager", "warehouse_manager"),
+            "material_worker_count", Set.of("factory_super_admin", "production_manager",
+                    "workshop_supervisor", "hr_admin"),
+            // The PDF endpoint remains the source of truth for document-specific view permission;
+            // this tool only returns its URL. The union is intentionally limited to document-view
+            // roles and excludes ordinary operators by default.
+            "print_document", Set.of("factory_super_admin", "production_manager", "production_clerk",
+                    "workshop_supervisor", "procurement_manager", "sales_manager", "finance_manager",
+                    "warehouse_manager"),
+            "scale_protocol_detect", Set.of("factory_super_admin", "equipment_admin"));
     static final Map<String, Set<String>> TOOL_DECLARATIONS = Map.ofEntries(
             Map.entry("customer_crm_status_query", CUSTOMER_READ),
             Map.entry("customer_price_memory_query", CUSTOMER_READ),

@@ -9,22 +9,15 @@ import java.util.HexFormat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 种子 SQL (V2026_01_04_11) 里的内置协议配置对不对得上它自己的样例帧。
- *
- * <p>柯力种子已修好, 有阳性测试; 耀华 / 托利多是「已知缺陷的棘轮」, 不是通过证明: 它们的种子配置现在仍读不对自己的样例帧
- * (见 docs/integrations/scale/scale-integration-current-state.md §4)。这几条断言钉住「现在仍是坏的」,
- * 哪天有人用迁移修好了种子, 这里会红, 提醒他把模拟器测试切回种子配置并删掉本类对应断言。
- * 修种子必须等真秤抓到真实帧再改, 照样例帧猜着改没有意义。
- */
 class ScaleSeedConformanceContractTest {
 
     private static final String KELI_SAMPLE_HEX = "2B303031323430206B6720530D0A";      // 种子 sample_data_hex
-    private static final String YAOHUA_SAMPLE_HEX = "3D2B30303132352E3430206B6720530D0A";
+    private static final String YAOHUA_SAMPLE_HEX = "7777303132352E34306B670D0A"; // ww0125.40kg\r\n (A12 manual)
 
     private ScaleDataParseResult parseWithSeed(String code, String protocolId, String hex) {
-        ScaleProtocolAdapterServiceImpl a = ScaleSimSupport.adapter(
-                ScaleSimSupport.config(code, ScaleSimSupport.seedFrameFormat(protocolId)));
+        var config = ScaleSimSupport.config(code, ScaleSimSupport.seedFrameFormat(protocolId));
+        config.setId(protocolId);
+        ScaleProtocolAdapterServiceImpl a = ScaleSimSupport.adapter(config);
         return a.parseScaleDataByCode(code, HexFormat.of().parseHex(hex));
     }
 
@@ -36,27 +29,86 @@ class ScaleSeedConformanceContractTest {
         assertThat(r.getWeight()).isEqualByComparingTo(new BigDecimal("124.0"));
         assertThat(r.getUnit()).isEqualTo("kg");
         assertThat(r.getStable()).isTrue();
+
     }
 
     @Test
-    void yaohuaSeedMisreadsItsOwnSampleWithoutAnyError() {
+    void yaohuaBuiltinReadsManualContinuousGrossFrame() {
         ScaleDataParseResult r = parseWithSeed("YAOHUA_XK3190_ASCII", "proto-yaohua-xk3190-ascii", YAOHUA_SAMPLE_HEX);
-        // 种子字段下标对不上样例: 要么拒绝, 要么读出不是 125.40 的值; 不得是对的 (对了说明种子被修了)
-        boolean correct = Boolean.TRUE.equals(r.getSuccess()) && r.getWeight() != null
-                && r.getWeight().compareTo(new BigDecimal("125.40")) == 0
-                && "kg".equals(r.getUnit()) && Boolean.TRUE.equals(r.getStable());
-        assertThat(correct).as("种子仍有缺陷: 修好后请删本断言并把模拟器测试切回种子配置").isFalse();
+        assertThat(r.getSuccess()).as(r.getErrorMessage()).isTrue();
+        assertThat(r.getWeight()).isEqualByComparingTo(new BigDecimal("125.40"));
+        assertThat(r.getUnit()).isEqualTo("kg");
+        assertThat(r.getStable()).isNull(); // A12 continuous output has no stable flag.
+        assertThat(parseWithSeed("YAOHUA_XK3190_ASCII", "proto-yaohua-xk3190-ascii",
+                "7777203132352E34306B670D0A").getSuccess()).isFalse();
     }
 
     @Test
-    void toledoSeedCannotProduceAReadingFromAnyFrame() {
-        ScaleProtocolAdapterServiceImpl a = ScaleSimSupport.adapter(ScaleSimSupport.config(
-                "TOLEDO_IND570_ASCII", ScaleSimSupport.seedFrameFormat("proto-toledo-ind570")));
-        // 种子是 ASCII_VARIABLE 却用 start/length 字段 (没有 delimiter/index): 任何输入都不会有重量,
-        // 此前这种情况会返回 success=true + weight=null, 现在必须是明确失败。
-        byte[] stxFrame = new byte[]{0x02, 'A', 'B', '0', '0', '1', '2', '5', '.', '4', '0', ' ', 'k', 'g', 0x03};
+    void toledoBuiltinReadsManualMtContinuousFrameAndRejectsBadChecksum() {
+        var config = ScaleSimSupport.config("TOLEDO_IND570_ASCII", ScaleSimSupport.seedFrameFormat("proto-toledo-ind570"));
+        config.setId("proto-toledo-ind570");
+        ScaleProtocolAdapterServiceImpl a = ScaleSimSupport.adapter(config);
+        byte[] stxFrame = new byte[]{0x02, 0x2c, 0x30, 0x20, '0', '0', '1', '2', '3', '4',
+                '0', '0', '0', '0', '0', '0', 0x0D};
         ScaleDataParseResult r = a.parseScaleDataByCode("TOLEDO_IND570_ASCII", stxFrame);
-        assertThat(r.getSuccess()).isFalse();
-        assertThat(r.getWeight()).isNull();
+        assertThat(r.getSuccess()).as(r.getErrorMessage()).isTrue();
+        assertThat(r.getWeight()).isEqualByComparingTo(new BigDecimal("12.34"));
+        assertThat(r.getUnit()).isEqualTo("kg");
+        assertThat(r.getStable()).isTrue();
+
+        String[] expected = {"123400","12340","1234","123.4","12.34","1.234","0.1234","0.01234"};
+        for (int n = 0; n < expected.length; n++) {
+            byte[] frame = stxFrame.clone();
+            frame[1] = (byte) (0x28 | n);
+            assertThat(a.parseScaleDataByCode("TOLEDO_IND570_ASCII", frame).getWeight())
+                    .isEqualByComparingTo(new BigDecimal(expected[n]));
+        }
+        byte[] badChecksum = java.util.Arrays.copyOf(stxFrame, 18);
+        badChecksum[17] = 0x2B;
+        var checked = a.parseScaleDataByCode("TOLEDO_IND570_ASCII", badChecksum);
+        assertThat(checked.getSuccess()).isTrue();
+        assertThat(checked.getChecksumValid()).isTrue();
+        assertThat(r.getChecksumValid()).isNull();
+        badChecksum[17] = 0x01;
+        assertThat(a.parseScaleDataByCode("TOLEDO_IND570_ASCII", badChecksum).getSuccess()).isFalse();
+    }
+
+    @Test
+    void tareOnlyIsNeverAWeighingAndLegacyDemoKeepsItsOwnStatus() {
+        String code = "YAOHUA_XK3190_ASCII", id = "proto-yaohua-xk3190-ascii";
+        var tare = parseWithSeed(code, id, "7774" + YAOHUA_SAMPLE_HEX.substring(4));
+        assertThat(tare.getWeight()).isNull();
+        assertThat(tare.getTareWeight()).isEqualByComparingTo("125.40");
+        var demo = parseWithSeed(code, id, "3D2B30303132352E3430206B6720530D0A");
+        assertThat(demo.getWeight()).isEqualByComparingTo("125.40");
+        assertThat(demo.getStable()).isTrue();
+        assertThat(parseWithSeed(code, id, "3D2B30303132352E3432206B67204D0D0A").getStable()).isFalse();
+    }
+
+    @Test
+    void legacyNullFlagsAreAllowedOnlyThroughScopedDryRun() {
+        var config = ScaleSimSupport.config("YAOHUA_XK3190_ASCII", ScaleSimSupport.seedFrameFormat("proto-yaohua-xk3190-ascii"));
+        config.setId("proto-yaohua-xk3190-ascii");
+        config.setIsActive(null);
+        config.setIsVerified(null);
+        config.setIsBuiltin(null);
+        var a = ScaleSimSupport.adapter(config);
+
+        assertThat(a.dryRunParse("F006", "proto-yaohua-xk3190-ascii", YAOHUA_SAMPLE_HEX).getSuccess()).isTrue();
+        assertThat(a.dryRunParse("F006", "other-id", YAOHUA_SAMPLE_HEX).getErrorCode()).isEqualTo("PROTOCOL_NOT_FOUND");
+
+        config.setIsActive(false);
+        assertThat(a.dryRunParse("F006", "proto-yaohua-xk3190-ascii", YAOHUA_SAMPLE_HEX).getErrorCode())
+                .isEqualTo("PROTOCOL_NOT_FOUND");
+    }
+
+    @Test
+    void sameCodeWithCustomFrameDoesNotUseBuiltinRepair() {
+        var config = ScaleSimSupport.config("YAOHUA_XK3190_ASCII", "{}");
+        config.setId("proto-yaohua-xk3190-ascii");
+        var a = ScaleSimSupport.adapter(config);
+        var result = a.parseScaleDataByCode("YAOHUA_XK3190_ASCII", HexFormat.of().parseHex(YAOHUA_SAMPLE_HEX));
+        assertThat(result.getSuccess()).isFalse();
+        assertThat(result.getWeight()).isNull();
     }
 }

@@ -3614,7 +3614,10 @@ async def _call_chain_attempts(
     from common.ai_level_context import configured_chain
     from common.llm_metrics import begin_level_candidate, finish_level_candidate
     level_chain = configured_chain(slot.value)
-    slot_chain = _request_chain(slot, level_chain, validated_decision=content_validator is not None)
+    if slot is SLOT.DECISION and content_validator is not None and level_chain is not None:
+        slot_chain = _request_chain(slot, level_chain, validated_decision=True)
+    else:
+        slot_chain = _request_chain(slot, level_chain)
     has_media = any(
         isinstance(message, dict) and isinstance(message.get("content"), list)
         for message in payload.get("messages", [])

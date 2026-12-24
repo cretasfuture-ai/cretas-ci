@@ -1339,5 +1339,13 @@
   "common.compatTable.selectRow": "ed2b49c6a73e42788a2b30934ece243d7cf7e14d1fd3864a47d5dcfb5b5a05bb",
   "common.semiCost.ambiguous": "931b9c982254e492e16fc3e6821967b138c3ee2742edf0a9d130593155e4513a",
   "common.semiCost.ambiguousHint": "b774d1603c7773c36602f8bb7e22f87cc2456eae85eb45a45470eed27c8a2376",
-  "common.semiCost.reviewOnly": "9cd2beaf4d3d03c99a09a21f151c031d1317e8f10b68acde3f40049770e0a950"
+  "common.semiCost.reviewOnly": "9cd2beaf4d3d03c99a09a21f151c031d1317e8f10b68acde3f40049770e0a950",
+  "common.factoryConfigAssistant.examples": "860c7ec32b82fa1507d774022f239592a8699ae84214151d2bf08a669b5a3f8a",
+  "common.factoryConfigAssistant.revenueLabel": "a240935f3e11422996dd5f6fa37b233539d199cfd4bb93b4023c57f18d2257de",
+  "common.factoryConfigAssistant.revenueGross": "54ba17217c959f495ff2a2a25827040c71b0c9bf249431c1e74de65f535bef15",
+  "common.factoryConfigAssistant.revenueNet": "0aeca920b226fe9b36e1623f6640bbc758fca94fb603245225271836c288be04",
+  "common.factoryConfigAssistant.timeLimitLabel": "d4c873d5dedb009fa0b9254a07a57d17eff89a13fefd81a83504ddf97cdba11b",
+  "common.factoryConfigAssistant.askPolicyLabel": "47b4bad67ec4c98b1852f6dab472ef6327deabff15dd3b1ac9341a8856e28957",
+  "common.factoryConfigAssistant.askConservative": "7f9554dc2342ac51ef8be6faa7690b25a2c550e8269ce6cee7f071b5747c43b5",
+  "common.factoryConfigAssistant.askAggressive": "33fb956072706c4c407b47ea892b55b2170430dec93e8952b0a7defc17cace76"
 }

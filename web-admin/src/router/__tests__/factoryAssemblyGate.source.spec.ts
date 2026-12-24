@@ -9,13 +9,14 @@ const sidebar = readFileSync(resolve(__dirname, '..', '..', 'components', 'layou
 const capabilities = readFileSync(resolve(__dirname, '..', '..', 'api', 'factoryAssemblyCapabilities.ts'), 'utf8')
 
 describe('platform factory assembly access gate', () => {
-  it('keeps both routes platform-only and backend gated', () => {
+  it('keeps conversational assembly platform-only while exposing policy editing to factory admins', () => {
     expect(router).toContain("path: 'factory-onboarding'")
     expect(router).toContain("path: 'factory-review'")
     expect(router).toContain('assemblyFeature: true')
     expect(router).toContain("const factoryAssemblyRoles = ['platform_admin']")
     expect(router.match(/roles: factoryAssemblyRoles/g)).toHaveLength(2)
-    expect(router).not.toContain("roles: ['factory_super_admin', 'platform_admin']")
+    expect(router).toContain("path: 'factory-policy'")
+    expect(router.split("path: 'factory-policy'")[1].split('},')[0]).toContain("roles: ['factory_super_admin']")
     expect(guards).toContain("getFactoryAssemblyEnabled()")
     expect(guards).toContain("next('/404')")
   })

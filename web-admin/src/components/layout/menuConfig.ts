@@ -580,6 +580,8 @@ const rawMenuConfig: MenuItem[] = [
         roles: PLATFORM_ADMIN_ONLY },
       { path: '/factory-onboarding', title: '对话建厂', icon: 'ChatDotRound', module: 'system',
         roles: FACTORY_ASSEMBLY_ROLES, assemblyFeature: true, groupLabel: '平台建厂' },
+      { path: '/factory-policy', title: useT().zh('factory.onboardingPolicy.title'), icon: 'Setting', module: 'system',
+        roles: ['factory_super_admin'] },
       { path: '/factory-review', title: '建厂复核', icon: 'DocumentChecked', module: 'system',
         roles: FACTORY_ASSEMBLY_ROLES, assemblyFeature: true },
       // The factory's own read-only readiness. No assemblyFeature: the sidebar enables that flag for

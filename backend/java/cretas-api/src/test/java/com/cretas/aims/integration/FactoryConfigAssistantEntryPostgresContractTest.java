@@ -188,7 +188,8 @@ class FactoryConfigAssistantEntryPostgresContractTest {
     private static final String SWITCHED_OFF = "本厂尚未开放 AI 配置助手";
     private static final Set<String> TABLES = Set.of("factories", "users", "factory_settings",
             "factory_feature_config", "factory_tool_configs", "factory_module_configs", "platform_role_permissions",
-            "intent_preview_tokens", "tool_execution_idempotency", "tool_execution_audit_events", "operation_logs");
+            "intent_preview_tokens", "tool_execution_idempotency", "tool_execution_audit_events", "operation_logs",
+            "factory_thresholds", "product_cost_variance_configs");
 
     /** Same sentences a factory admin would type; the argument JSON is the tool call a model returns for them. */
     private enum Contract {
@@ -235,7 +236,7 @@ class FactoryConfigAssistantEntryPostgresContractTest {
             + "|UserModuleAccessRepository|ModuleSchemaRepository|FactoryConfigurationRepository"
             + "|ConfigChangeLogRepository|CanvasDynamicFieldRepository|CanvasDDLLogRepository"
             + "|PlatformRolePermissionRepository|IntentPreviewTokenRepository|ToolExecutionIdempotencyRepository"
-            + "|ToolExecutionAuditEventRepository|OperationLogRepository)"))
+            + "|ToolExecutionAuditEventRepository|OperationLogRepository|FactoryThresholdRepository|ProductCostVarianceConfigRepository)"))
     @Import({FactoryConfigAssistantController.class, AIIntentConfigController.class, ToolDispatchService.class,
             IntentPermissionGate.class, ToolRbacGuard.class,
             PaymentWritePermission.class, FactoryModuleAccess.class, UserModuleAccessServiceImpl.class,
@@ -243,6 +244,12 @@ class FactoryConfigAssistantEntryPostgresContractTest {
             com.cretas.aims.security.PriceFieldResponseAdvice.class,
             FactoryConfigAgentTool.class, WriteGuardService.class,
             FactoryConfigAssistantPilot.class, FactoryConfigAssistantPreview.class,
+            com.cretas.aims.service.config.aiconfig.FactoryPolicyConfigService.class,
+            com.cretas.aims.service.canvas.FactoryThresholdValueWriter.class,
+            com.cretas.aims.controller.OnboardingPolicyController.class,
+            com.cretas.aims.controller.ProductCostVarianceConfigController.class,
+            com.cretas.aims.service.onboarding.OnboardingPolicyService.class,
+            com.cretas.aims.service.bom.impl.CostVarianceServiceImpl.class,
             FactoryShortageConfigService.class, FactoryShortageConfigStore.class, FactoryShortageConfigTool.class,
             FactoryTradeCaliberConfigService.class, FactoryTradeCaliberConfigStore.class,
             FactoryTradeCaliberConfigTool.class, FactoryTradeCaliberRecognizer.class, TradeCaliberSettings.class,
@@ -405,6 +412,130 @@ class FactoryConfigAssistantEntryPostgresContractTest {
     @Test
     void languageSentenceIsPreviewedConfirmedReadBackAndUndoneThroughTheHttpEntries() throws Exception {
         roundTrip(Contract.LANGUAGE);
+    }
+
+    @MockBean private com.cretas.aims.service.canvas.ThresholdResolverService thresholdResolver;
+    @Autowired private com.cretas.aims.repository.canvas.FactoryThresholdRepository thresholdRows;
+    @Autowired private com.cretas.aims.service.onboarding.OnboardingPolicyService policies;
+    @Autowired private com.cretas.aims.service.bom.CostVarianceService costRules;
+    @Autowired private com.cretas.aims.repository.bom.ProductCostVarianceConfigRepository costRows;
+
+    @Test
+    void onboardingUsesRealFactoryThresholdsAndKeepsProductOverrides() throws Exception {
+        var f = fixture(false);
+        String base = "/api/mobile/" + f.factory() + "/onboarding/policy";
+        String ccp = "quality.ccp_deviation.hold_scope";
+        thresholdRows.saveAndFlush(com.cretas.aims.entity.canvas.FactoryThreshold.builder()
+                .factoryId("*").thresholdKey(ccp)
+                .category(com.cretas.aims.service.canvas.ThresholdKeyCatalog.categoryOf(ccp))
+                .valueType(com.cretas.aims.entity.canvas.ThresholdValueType.STRING)
+                .thresholdValue("WHOLE_PLAN").defaultValue("WHOLE_PLAN").build());
+        policies.ensureDefault(f.factory());
+        assertThat(policies.blendTolerance(f.factory())).isEqualByComparingTo("2");
+        assertThat(costRules.resolveThreshold(f.factory(), null)).isEqualByComparingTo("10");
+        assertThat(thresholdRows.findByFactoryIdAndThresholdKey(f.factory(), ccp).orElseThrow().getThresholdValue())
+                .isEqualTo("AFFECTED_BATCH_ONLY");
+        costRows.saveAndFlush(com.cretas.aims.entity.bom.ProductCostVarianceConfig.builder()
+                .factoryId(f.factory()).productTypeId("S1").varianceThreshold(java.math.BigDecimal.ONE).build());
+        var payload = Map.of("costVariancePercent", 12, "blendTolerancePp", 3);
+        var platform = new Account(987L, jwt.generatePlatformToken(987L, "platform-cfg", "platform_admin"));
+        call(platform, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(base), Map.of("blendTolerancePp", 4), 200);
+        assertThat(policies.blendTolerance(f.factory())).isEqualByComparingTo("4");
+        String legacy = "/api/mobile/" + f.factory() + "/bom/variance-configs";
+        String existing = legacy + "/" + costRows.findByFactoryIdAndProductTypeIdIsNullAndIsActiveTrueAndDeletedAtIsNull(f.factory()).orElseThrow().getId();
+        var limited = account(f.factory(), "permission_admin");
+        call(limited, post(legacy), Map.of("varianceThreshold", 15), 403);
+        call(limited, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(existing), Map.of("varianceThreshold", 15), 403);
+        call(limited, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(existing), null, 403);
+        call(f.admin(), post(legacy), Map.of("varianceThreshold", 15), 409);
+        call(platform, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(existing), Map.of("varianceThreshold", 15), 200);
+        assertThat(costRules.resolveThreshold(f.factory(), null)).isEqualByComparingTo("15");
+        call(account(f.factory(), "permission_admin"), org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(base), payload, 403);
+        call(account(f.other(), "factory_super_admin"), org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(base), payload, 403);
+        call(f.admin(), org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(base), Map.of("ccpAffectedBatchImmutable", false), 400);
+        call(f.admin(), org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(base), payload, 200);
+        policies.ensureDefault(f.factory());
+        assertThat(policies.blendTolerance(f.factory())).isEqualByComparingTo("3");
+        assertThat(costRules.resolveThreshold(f.factory(), null)).isEqualByComparingTo("12");
+        assertThat(costRules.resolveThreshold(f.factory(), "S1")).isEqualByComparingTo("1");
+        assertThat(thresholdRows.findByFactoryIdAndThresholdKey("*", ccp).orElseThrow().getThresholdValue()).isEqualTo("WHOLE_PLAN");
+    }
+
+    @Test
+    void policyTokenRequiresOriginalOwnerAndActivePilotEvenAfterPreview() throws Exception {
+        var f = fixture(true);
+        var readOnly = account(f.factory(), "permission_admin");
+        moduleConfigs.saveAndFlush(FactoryModuleConfig.builder().factoryId(f.factory()).moduleCode("system")
+                .roleModuleOverride(Map.of("permission_admin", Map.of("system", "r"))).build());
+        var path = assistant(f.factory()) + "/shipped-revenue-basis";
+        String header = "X-Cretas-Confirmation-Token";
+        String sentence = "发货收入扣除折扣和已完成退货";
+        modelReturns("{\"action\":\"shipped-revenue-basis\",\"policyValue\":\"NET\"}");
+        String token = execute(f.admin(), f.factory(), sentence, 200).at("/data/confirmableAction/confirmToken").asText();
+        call(readOnly, post(path + "/confirm").header(header, token), null, 403);
+        call(account(f.factory(), "warehouse_worker"), post(path + "/confirm").header(header, token), null, 403);
+        call(account(f.other(), "factory_super_admin"), post(path + "/confirm").header(header, token), null, 403);
+        call(account(f.factory(), "factory_super_admin"), post(path + "/confirm").header(header, token), null, 409);
+        call(f.admin(), post(assistant(f.factory()) + "/ask-policy/cancel").header(header, token), null, 409);
+        var flag = featureConfigs.findByFactoryIdAndModuleIdAndDeletedAtIsNull(f.factory(), FactoryConfigAssistantPilot.FEATURE_ID).orElseThrow();
+        flag.setEnabled(false);
+        flag = featureConfigs.saveAndFlush(flag);
+        call(f.admin(), post(path + "/confirm").header(header, token), null, 404);
+        flag.setEnabled(true);
+        featureConfigs.saveAndFlush(flag);
+        assertThat(call(f.admin(), post(path + "/cancel").header(header, token), null, 200).at("/data/cancelled").asBoolean()).isTrue();
+        call(f.admin(), post(path + "/confirm").header(header, token), null, 409);
+        assertThat(settings.findByFactoryId(f.factory()).orElseThrow().getProductionSettings()).doesNotContain("shippedRevenueBasis");
+    }
+
+    @Test
+    void boundPolicyChangesCanOnlyBeAppliedAndReversedOnce() throws Exception {
+        for (var c : List.of(
+                List.of("shipped-revenue-basis", "shippedRevenueBasis", "GROSS", "NET", "发货收入扣除折扣和已完成退货"),
+                List.of("time-limit-block", "production.time_limit.block_on_exceed", "0", "1", "开启工序超时拦截"),
+                List.of("ask-policy", "ai.intent.ask_policy", "AGGRESSIVE", "CONSERVATIVE", "AI 不确定时先多问"))) {
+            var f = fixture(true);
+            var path = assistant(f.factory()) + "/" + c.get(0);
+            if (!c.get(0).equals("shipped-revenue-basis")) {
+                thresholdRows.saveAndFlush(com.cretas.aims.entity.canvas.FactoryThreshold.builder()
+                        .factoryId("*").thresholdKey(c.get(1))
+                        .category(com.cretas.aims.service.canvas.ThresholdKeyCatalog.categoryOf(c.get(1)))
+                        .valueType(com.cretas.aims.entity.canvas.ThresholdValueType.valueOf(
+                                c.get(0).equals("ask-policy") ? "STRING" : "INTEGER"))
+                        .thresholdValue(c.get(2)).defaultValue(c.get(2)).build());
+            }
+            modelReturns(json.writeValueAsString(c.get(0).equals("time-limit-block")
+                    ? Map.of("action", c.get(0), "timeLimitEnabled", true)
+                    : Map.of("action", c.get(0), "policyValue", c.get(3))));
+            var preview = execute(f.admin(), f.factory(), c.get(4), 200).at("/data/confirmableAction");
+            assertThat(preview.path("currentValues").path(c.get(1)).asText()).isEqualTo(c.get(2));
+            String header = "X-Cretas-Confirmation-Token";
+            String token = preview.path("confirmToken").asText();
+            var receipt = call(f.admin(), post(path + "/confirm").header(header, token), null, 200);
+            assertThat(receipt.at("/data/current").asText()).isEqualTo(c.get(3));
+            call(f.admin(), post(path + "/confirm").header(header, token), null, 409);
+            var op = receipt.at("/data/operationId").asText();
+            var undo = call(f.admin(), post(path + "/receipts/" + op + "/undo"), null, 200);
+            var restored = call(f.admin(), post(path + "/confirm").header(header,
+                    undo.at("/data/confirmableAction/confirmToken").asText()), null, 200);
+            assertThat(restored.at("/data/current").asText()).isEqualTo(c.get(2));
+            assertThat(restored.at("/data/undoOf").asText()).isEqualTo(op);
+            var reverse = restored.at("/data/operationId").asText();
+            call(f.admin(), post(path + "/receipts/" + reverse + "/undo"), null, 409);
+            call(f.admin(), post(path + "/receipts/" + op + "/undo"), null, 409);
+            assertThat(jdbc.queryForObject("select count(*) from operation_logs where factory_id=? and user_id=? "
+                    + "and entity_type='FACTORY_POLICY_CONFIG' and entity_id=? and new_value->>'undoOf'=? "
+                    + "and old_value->>cast(? as text)=? and new_value->>cast(? as text)=?", Integer.class,
+                    f.factory(), f.admin().id(), reverse, op, c.get(1), c.get(3), c.get(1), c.get(2))).isEqualTo(1);
+            if (c.get(0).equals("shipped-revenue-basis")) {
+                var restoredSettings = json.readTree(settings.findByFactoryId(f.factory()).orElseThrow().getProductionSettings());
+                assertThat(restoredSettings.has("shippedRevenueBasis")).isFalse();
+                assertThat(restoredSettings.path("retained").asBoolean()).isTrue();
+            } else {
+                assertThat(thresholdRows.findByFactoryIdAndThresholdKey(f.factory(), c.get(1))).isEmpty();
+                assertThat(thresholdRows.findByFactoryIdAndThresholdKey("*", c.get(1)).orElseThrow().getThresholdValue()).isEqualTo(c.get(2));
+            }
+        }
     }
 
     private void roundTrip(Contract contract) throws Exception {

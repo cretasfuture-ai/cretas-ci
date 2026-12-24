@@ -2561,6 +2561,19 @@ meta: { requiresAuth: true, title: '校准列表', module: 'system', roles: plat
         },
       },
       {
+        path: 'factory-policy',
+        name: 'FactoryOnboardingPolicy',
+        component: () => import('@/views/platform/factory-onboarding/FactoryOnboardingPolicyEditor.vue'),
+        meta: {
+          title: i18n.global.t('factory.onboardingPolicy.title'),
+          icon: 'Setting',
+          requiresAuth: true,
+          showInMenu: true,
+          module: 'system',
+          roles: ['factory_super_admin'],
+        },
+      },
+      {
         // S6-01 saved views: any signed-in factory account; the server decides per entity / field.
         path: 'saved-views',
         name: 'SavedViews',

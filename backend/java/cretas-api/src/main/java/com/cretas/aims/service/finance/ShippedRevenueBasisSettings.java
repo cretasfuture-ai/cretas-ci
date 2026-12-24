@@ -26,6 +26,21 @@ public final class ShippedRevenueBasisSettings {
         return basis == null ? ShippedRevenueBasis.DEFAULT : basis;
     }
 
+    public static boolean inheritsBasis(String settings) {
+        ObjectNode obj = parse(settings);
+        if (obj == null || (obj.hasNonNull(KEY) && knownBasis(obj.path(KEY).textValue()) == null)) {
+            throw new BusinessException(409, "生产设置中的发货收入口径无效").withHint("请先在生产设置中核对发货收入口径");
+        }
+        return !obj.hasNonNull(KEY);
+    }
+
+    public static void restoreInheritedBasis(FactorySettings settings) {
+        ObjectNode obj = parse(settings.getProductionSettings());
+        if (obj == null) throw new BusinessException(409, "生产设置无法读回").withHint("请先核对本厂生产设置");
+        obj.remove(KEY);
+        settings.setProductionSettings(obj.toString());
+    }
+
     public static void write(FactorySettings settings, ShippedRevenueBasis basis) {
         settings.setProductionSettings(withBasis(settings.getProductionSettings(), basis));
     }

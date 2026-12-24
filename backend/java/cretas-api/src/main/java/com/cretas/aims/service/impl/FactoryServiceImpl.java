@@ -10,6 +10,7 @@ import com.cretas.aims.exception.BusinessException;
 import com.cretas.aims.exception.ResourceNotFoundException;
 import com.cretas.aims.repository.DroolsRuleRepository;
 import com.cretas.aims.repository.FactoryRepository;
+import com.cretas.aims.service.onboarding.OnboardingPolicyService;
 import com.cretas.aims.service.FactoryService;
 import com.cretas.aims.service.indicator.FactoryIndicatorProvisioner;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +44,8 @@ public class FactoryServiceImpl implements FactoryService {
     private final FactoryRepository factoryRepository;
     private final DroolsRuleRepository droolsRuleRepository;
     private final FactoryIndicatorProvisioner factoryIndicatorProvisioner;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private OnboardingPolicyService onboardingPolicyService;
 
     /**
      * 获取所有工厂列表（不推荐，使用分页版本）
@@ -111,6 +114,7 @@ public class FactoryServiceImpl implements FactoryService {
         // R34 P2 — close R33 reviewer P0-2: @Value default 改 false 后, 新工厂 fallback false silent OFF
         // 显式 seed scheduling.auto_trigger_enabled=true 保留旧行为. 客户后续可在 /scheduling/settings UI 关闭.
         seedDefaultSchedulingRule(savedFactory.getId());
+        if (onboardingPolicyService != null) onboardingPolicyService.ensureDefault(savedFactory.getId());
 
         return convertToDTO(savedFactory);
     }

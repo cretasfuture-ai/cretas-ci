@@ -60,6 +60,7 @@ public class FeatureConfigController {
     /** 只读的上传表单一入口开关伪模块 (工厂阈值, 工厂端 feature-config 写不了)。 */
     public static final String UPLOAD_ENTRY_MODULE_ID = "ai_upload_entry";
     public static final String UPLOAD_ENTRY_KEY = "uploadEntry";
+    public static final String ONBOARDING_POLICY_MODULE_ID = "onboarding_policy";
     private static final java.util.Set<String> READ_ONLY_MODULES =
             java.util.Set.of(SECRECY_MODULE_ID, INTEGRATIONS_MODULE_ID, UPLOAD_ENTRY_MODULE_ID);
 
@@ -73,7 +74,8 @@ public class FeatureConfigController {
     public ApiResponse<List<Object>> getAll(@PathVariable String factoryId) {
         List<Object> out = new ArrayList<>();
         for (FactoryFeatureConfig config : featureConfigRepository.findByFactoryIdAndDeletedAtIsNull(factoryId)) {
-            if (!READ_ONLY_MODULES.contains(config.getModuleId())) out.add(config);
+            if (!READ_ONLY_MODULES.contains(config.getModuleId())
+                    && !ONBOARDING_POLICY_MODULE_ID.equals(config.getModuleId())) out.add(config);
         }
         out.add(secrecyRow(factoryId));
         out.add(integrationsRow(factoryId));
@@ -136,6 +138,9 @@ public class FeatureConfigController {
         if (UPLOAD_ENTRY_MODULE_ID.equals(moduleId)) {
             return ApiResponse.success(uploadEntryRow(factoryId));
         }
+        if (ONBOARDING_POLICY_MODULE_ID.equals(moduleId)) {
+            throw new BusinessException(403, "请通过入驻策略接口访问此配置");
+        }
         return featureConfigRepository
                 .findByFactoryIdAndModuleIdAndDeletedAtIsNull(factoryId, moduleId)
                 .map(cfg -> ApiResponse.<Object>success(cfg))
@@ -161,6 +166,9 @@ public class FeatureConfigController {
         }
         if (UPLOAD_ENTRY_MODULE_ID.equals(moduleId) || (config != null && config.containsKey(UPLOAD_ENTRY_KEY))) {
             throw new BusinessException(403, "问数据入口开关在此只读");
+        }
+        if (com.cretas.aims.service.onboarding.OnboardingPolicyService.MODULE_ID.equals(moduleId)) {
+            throw new BusinessException(403, "入驻策略只能由工厂负责人或获授权的平台管理员修改");
         }
         writeLock.lock(factoryId);
         var existing = featureConfigRepository

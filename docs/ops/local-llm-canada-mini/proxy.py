@@ -65,16 +65,24 @@ SLOT_GATE = os.environ.get("CRETAS_LLM_SLOT_GATE", "1").strip() != "0"
 DROP = {"enable_thinking", "thinking_budget", "logprobs", "top_logprobs", "response_format_ext"}
 
 
-def _resident_models():
-    conn = http.client.HTTPConnection(*OLLAMA, timeout=0.5)
+def _model_names(path):
+    conn = http.client.HTTPConnection(*OLLAMA, timeout=0.5 if path == "/api/ps" else 3)
     try:
-        conn.request("GET", "/api/ps")
+        conn.request("GET", path)
         response = conn.getresponse()
         if response.status != 200:
-            raise OSError(f"ollama /api/ps returned {response.status}")
+            raise OSError(f"ollama {path} returned {response.status}")
         return {model["name"] for model in json.loads(response.read())["models"]}
     finally:
         conn.close()
+
+
+def _resident_models():
+    return _model_names("/api/ps")
+
+
+def _installed_models():
+    return _model_names("/api/tags")
 
 
 def _warm_model(model):
@@ -100,7 +108,9 @@ def _warm():
                 resident = _resident_models()
                 if resident <= {MODEL, WARM_EXTRA_MODEL}:
                     _warm_model(MODEL)
-                    _warm_model(WARM_EXTRA_MODEL)
+                    # Maintenance may remove the optional alias. Never wake a different model.
+                    if WARM_EXTRA_MODEL in _installed_models():
+                        _warm_model(WARM_EXTRA_MODEL)
                 else:
                     # Refresh resident models without loading a third runner.
                     for model in (MODEL, WARM_EXTRA_MODEL):

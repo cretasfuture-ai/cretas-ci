@@ -78,14 +78,36 @@ class SseStreamingClarificationOptionsContractTest {
     }
 
     @org.junit.jupiter.api.Test
+    void skillRejectsMissingOrUntrustedIdentityBeforeRecognition() {
+        var intents = mock(AIIntentService.class);
+        var router = mock(com.cretas.aims.service.ToolRouterService.class);
+        var skill = new com.cretas.aims.service.skill.impl.SkillRouterServiceImpl(
+                mock(com.cretas.aims.service.skill.SkillRegistry.class),
+                mock(com.cretas.aims.service.skill.SkillExecutor.class), intents, router);
+        var denied = com.cretas.aims.exception.BusinessException.class;
+        org.junit.jupiter.api.Assertions.assertThrows(denied, () -> skill.processQuery("inventory", FACTORY, null));
+        org.junit.jupiter.api.Assertions.assertThrows(denied, () -> skill.processQuery("inventory", FACTORY, "7"));
+        try (var ignored = AuthenticatedActor.trustedAsyncScope(
+                new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 7L, FACTORY, "manager"))) {
+            org.junit.jupiter.api.Assertions.assertThrows(denied, () -> skill.processQuery("inventory", "F999", "7"));
+            org.junit.jupiter.api.Assertions.assertThrows(denied, () -> skill.processQuery("inventory", FACTORY, "8"));
+        }
+        verifyNoInteractions(intents, router);
+    }
+
+    @org.junit.jupiter.api.Test
     void skillStopsBeforeDynamicSelection() {
         var intents = mock(AIIntentService.class);
         var router = mock(com.cretas.aims.service.ToolRouterService.class);
         var skill = new com.cretas.aims.service.skill.impl.SkillRouterServiceImpl(
                 mock(com.cretas.aims.service.skill.SkillRegistry.class),
                 mock(com.cretas.aims.service.skill.SkillExecutor.class), intents, router);
-        when(intents.recognizeIntentWithConfidence("inventory", 3)).thenReturn(heldDecision());
-        var response = skill.processQuery("inventory", FACTORY, "7");
+        when(intents.recognizeIntentWithConfidence("inventory", FACTORY, 3, 7L, "manager", null)).thenReturn(heldDecision());
+        Object response;
+        try (var ignored = AuthenticatedActor.trustedAsyncScope(
+                new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 7L, FACTORY, "manager"))) {
+            response = skill.processQuery("inventory", FACTORY, "7");
+        }
         verifyNoInteractions(router);
         assertThat(response).isInstanceOf(IntentExecuteResponse.class);
         assertThat(((IntentExecuteResponse) response).getStatus()).isEqualTo("NEED_CLARIFICATION");
@@ -151,7 +173,7 @@ class SseStreamingClarificationOptionsContractTest {
                     mock(com.cretas.aims.service.skill.SkillRegistry.class),
                     mock(com.cretas.aims.service.skill.SkillExecutor.class), intents, router);
             ReflectionTestUtils.setField(skill, "clarificationCandidates", candidates);
-            when(intents.recognizeIntentWithConfidence("inventory", 3)).thenReturn(decision);
+            when(intents.recognizeIntentWithConfidence("inventory", factory, 3, 7L, role, null)).thenReturn(decision);
             try (var ignored = AuthenticatedActor.trustedAsyncScope(
                     new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 7L, factory, role))) {
                 response = (IntentExecuteResponse) skill.processQuery("inventory", factory, "7");

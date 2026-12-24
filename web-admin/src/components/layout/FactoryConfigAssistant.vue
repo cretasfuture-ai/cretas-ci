@@ -12,7 +12,8 @@ import {
 
 const { t } = useT();
 const props = defineProps<{ factoryId: string }>();
-type Contract = 'shortage' | 'trade-calibers' | 'language';
+type Contract = 'shortage' | 'trade-calibers' | 'language'
+  | 'shipped-revenue-basis' | 'time-limit-block' | 'ask-policy';
 type Value = boolean | string;
 type Preview = {
   status: string;
@@ -209,7 +210,26 @@ function undo(): Promise<void> {
 
 function display(value: Value | undefined): string | undefined {
   if (typeof value === 'boolean') return value ? t('common.factoryConfigAssistant.enabled') : t('common.factoryConfigAssistant.disabled');
+  if (value === 'GROSS') return t('common.factoryConfigAssistant.revenueGross');
+  if (value === 'NET') return t('common.factoryConfigAssistant.revenueNet');
+  if (value === '1') return t('common.factoryConfigAssistant.enabled');
+  if (value === '0') return t('common.factoryConfigAssistant.disabled');
+  if (value === 'CONSERVATIVE') return t('common.factoryConfigAssistant.askConservative');
+  if (value === 'AGGRESSIVE') return t('common.factoryConfigAssistant.askAggressive');
   return value;
+}
+
+function displayLabel(label: string, contract: Contract | undefined): string {
+  if (contract === 'shipped-revenue-basis' || label === 'shippedRevenueBasis') {
+    return t('common.factoryConfigAssistant.revenueLabel');
+  }
+  if (contract === 'time-limit-block' || label === 'production.time_limit.block_on_exceed') {
+    return t('common.factoryConfigAssistant.timeLimitLabel');
+  }
+  if (contract === 'ask-policy' || label === 'ai.intent.ask_policy') {
+    return t('common.factoryConfigAssistant.askPolicyLabel');
+  }
+  return label;
 }
 </script>
 
@@ -233,7 +253,7 @@ function display(value: Value | undefined): string | undefined {
       <section v-if="card?.confirmableAction" :aria-label="t('common.factoryConfigAssistant.changePreview')">
         <dl>
           <template v-for="(value, label) in card.confirmableAction.newValues" :key="label">
-            <dt>{{ label }}</dt>
+            <dt>{{ displayLabel(label, card.resultData?.configurationContract) }}</dt>
             <dd>{{ t('common.factoryConfigAssistant.current') }} {{ display(card.confirmableAction.currentValues[label]) }}</dd>
             <dd>{{ t('common.factoryConfigAssistant.afterConfirmation') }} {{ display(value) }}</dd>
           </template>
@@ -242,7 +262,7 @@ function display(value: Value | undefined): string | undefined {
         <el-button :disabled="busy" @click="cancel">{{ t('common.action.cancel') }}</el-button>
       </section>
       <section v-else-if="receipt" :aria-label="t('common.factoryConfigAssistant.readback')">
-        <p>{{ receipt.label }} · {{ display(receipt.current) }}</p>
+        <p>{{ displayLabel(receipt.label, receipt.contract) }} · {{ display(receipt.current) }}</p>
         <el-button v-if="!receipt.undoOf" :loading="busy" @click="undo">{{ t('common.factoryConfigAssistant.undoPreview') }}</el-button>
       </section>
     </el-drawer>

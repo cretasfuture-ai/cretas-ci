@@ -200,7 +200,8 @@ public class FeatureConfigController {
         Map<String, Object> roles = new LinkedHashMap<>();
         Object current = merged.get("toolRoles");
         if (current != null && !(current instanceof Map<?, ?>)) {
-            throw new BusinessException(409, "原工具岗位配置异常，请先核对");
+            throw new BusinessException(409, "原工具岗位配置异常，请先核对")
+                    .withHint("请联系工厂权限管理员核对原有工具与岗位列表，修正配置后再保存。");
         }
         if (current instanceof Map<?, ?> previous) {
             previous.forEach((name, value) -> roles.put(name.toString(), value));

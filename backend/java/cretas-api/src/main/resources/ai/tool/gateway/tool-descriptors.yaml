@@ -3260,7 +3260,7 @@ descriptors:
     actionType: READ
     riskLevel: LOW
     supportsPreview: false
-    requiresPermission: false
+    requiresPermission: true
     requiredPermissions: []
     version: "1.0.0"
     domainTags: ["scale"]
@@ -3268,8 +3268,8 @@ descriptors:
       actionType: false
       riskLevel: false
       supportsPreview: false
-      requiresPermission: false
-      hasPermission: false
+      requiresPermission: true
+      hasPermission: true
       requiredPermissions: false
       version: false
       domainTags: false
@@ -6424,7 +6424,7 @@ descriptors:
     actionType: READ
     riskLevel: LOW
     supportsPreview: false
-    requiresPermission: false
+    requiresPermission: true
     requiredPermissions: []
     version: "1.0.0"
     domainTags: ["business"]
@@ -6432,8 +6432,8 @@ descriptors:
       actionType: false
       riskLevel: false
       supportsPreview: false
-      requiresPermission: false
-      hasPermission: false
+      requiresPermission: true
+      hasPermission: true
       requiredPermissions: false
       version: false
       domainTags: false
@@ -7134,7 +7134,7 @@ descriptors:
     actionType: READ
     riskLevel: LOW
     supportsPreview: false
-    requiresPermission: false
+    requiresPermission: true
     requiredPermissions: []
     version: "1.0.0"
     domainTags: ["material"]
@@ -7142,8 +7142,8 @@ descriptors:
       actionType: false
       riskLevel: false
       supportsPreview: false
-      requiresPermission: false
-      hasPermission: false
+      requiresPermission: true
+      hasPermission: true
       requiredPermissions: false
       version: false
       domainTags: false
@@ -7657,7 +7657,7 @@ descriptors:
     actionType: ANALYZE
     riskLevel: LOW
     supportsPreview: false
-    requiresPermission: false
+    requiresPermission: true
     requiredPermissions: []
     version: "1.0.0"
     domainTags: ["material", "bom", "production"]
@@ -7665,8 +7665,8 @@ descriptors:
       actionType: true
       riskLevel: false
       supportsPreview: false
-      requiresPermission: false
-      hasPermission: false
+      requiresPermission: true
+      hasPermission: true
       requiredPermissions: false
       version: false
       domainTags: true
@@ -8439,7 +8439,7 @@ descriptors:
     actionType: READ
     riskLevel: LOW
     supportsPreview: false
-    requiresPermission: false
+    requiresPermission: true
     requiredPermissions: []
     version: "1.0.0"
     domainTags: ["print"]
@@ -8447,8 +8447,8 @@ descriptors:
       actionType: false
       riskLevel: false
       supportsPreview: false
-      requiresPermission: false
-      hasPermission: false
+      requiresPermission: true
+      hasPermission: true
       requiredPermissions: false
       version: false
       domainTags: false

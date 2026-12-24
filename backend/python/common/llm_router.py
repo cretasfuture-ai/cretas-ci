@@ -4528,9 +4528,11 @@ async def call_aliyun_decision_choice(
     if not values or len(set(values)) != len(values):
         raise ValueError("decision choices must be non-empty and unique")
     errors: List[str] = []
-    deadline = time.monotonic() + timeout
+    # Subtract clock readings before applying the small budget. Adding timeout
+    # to a large uptime first can round a 0.4s budget above its hard limit.
+    started = time.monotonic()
     for pair in ALIYUN_DECISION_PAIRS if cloud else ():
-        left = deadline - time.monotonic()
+        left = timeout - (time.monotonic() - started)
         if left <= 0:
             errors.append(f"{pair[0]}/{pair[1]}: timeout")
             break
@@ -4548,7 +4550,7 @@ async def call_aliyun_decision_choice(
         # Preserve half of short budgets (the default is 2s), up to 2s for local.
         reserve = min(2.0, timeout / 2)
         for account in _glm_accounts():
-            left = deadline - time.monotonic()
+            left = timeout - (time.monotonic() - started)
             hop = min(left / 2, left - reserve)
             if hop <= 0:
                 break
@@ -4558,7 +4560,7 @@ async def call_aliyun_decision_choice(
                 errors.extend(ex.errors)
             except asyncio.TimeoutError:
                 errors.append(f"{account}: timeout")
-        left = deadline - time.monotonic()
+        left = timeout - (time.monotonic() - started)
         if left > 0:
             try:
                 return await asyncio.wait_for(local_choice(state, choices, name=name, timeout=left), left)

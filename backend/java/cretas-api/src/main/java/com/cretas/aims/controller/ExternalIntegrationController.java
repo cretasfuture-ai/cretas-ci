@@ -2,11 +2,17 @@ package com.cretas.aims.controller;
 
 import com.cretas.aims.annotation.RequirePermission;
 import com.cretas.aims.dto.common.ApiResponse;
+import com.cretas.aims.dto.integration.ExternalSalesOrderPageDTO;
+import com.cretas.aims.exception.BusinessException;
+import com.cretas.aims.security.BusinessRowScope;
+import com.cretas.aims.security.DataScopeRouteInterceptor;
 import com.cretas.aims.service.integration.ExternalIntegrationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -22,6 +28,10 @@ import java.util.List;
 public class ExternalIntegrationController {
 
     private final ExternalIntegrationService service;
+
+    /** Optional for direct controller contract tests; production supplies the row-scope guard. */
+    @Autowired(required = false)
+    private BusinessRowScope businessRowScope;
 
     @GetMapping
     @RequirePermission({"production:read"})
@@ -41,5 +51,28 @@ public class ExternalIntegrationController {
     public ApiResponse<ExternalIntegrationService.DataIssues> dataIssues(@PathVariable String factoryId,
                                                                          @PathVariable String system) {
         return ApiResponse.success(service.dataIssues(factoryId, system));
+    }
+
+    @GetMapping("/{system}/sales-orders")
+    @RequirePermission({"sales:read_write", "sales:read"})
+    public ApiResponse<ExternalSalesOrderPageDTO> salesOrders(@PathVariable String factoryId,
+                                                               @PathVariable String system,
+                                                               @RequestParam(defaultValue = "1") int page,
+                                                               @RequestParam(defaultValue = "20") int size) {
+        requireFactoryWideScope(factoryId);
+        return ApiResponse.success(service.salesOrders(factoryId, system, page, size));
+    }
+
+    private void requireFactoryWideScope(String factoryId) {
+        if (businessRowScope == null) {
+            throw new BusinessException(503, "数据范围组件未就绪，访问已停止")
+                    .withHint("请稍后重试；若持续失败请联系管理员");
+        }
+        List<Long> creatorIds = BusinessRowScope.recordCreators(businessRowScope, factoryId);
+        if (creatorIds != null) {
+            throw new BusinessException(403, "当前数据范围不是全工厂，不能查看外部销售订单快照")
+                    .withCode(DataScopeRouteInterceptor.DATA_SCOPE_UNSUPPORTED)
+                    .withHint("请工厂总监在网页后台「角色权限 → 数据范围」调整本岗位");
+        }
     }
 }

@@ -7,6 +7,7 @@ import { ElMessage } from 'element-plus';
 import { Setting, Bell, Lock, Monitor, Coin, Odometer, Stamp } from '@element-plus/icons-vue';
 import ApprovalPolicySettings from '@/components/approval/ApprovalPolicySettings.vue';
 import ApprovalPermissionMatrix from '@/components/approval/ApprovalPermissionMatrix.vue';
+import FactoryOnboardingPolicyEditor from '@/views/platform/factory-onboarding/FactoryOnboardingPolicyEditor.vue';
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -501,6 +502,10 @@ async function saveCostSettings() {
               </el-form-item>
             </el-form>
           </div>
+          <FactoryOnboardingPolicyEditor
+            v-if="activeTab === 'production' && factoryId && authStore.currentRole === 'factory_super_admin'"
+            :factory-id="factoryId"
+          />
         </el-tab-pane>
 
         <!-- 审批规则 (纪律排查 B1–B3 / B11 / B15) -->

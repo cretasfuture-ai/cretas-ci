@@ -47,8 +47,9 @@ public class OnboardingPolicyController {
 
     static void requireAdmin(String factoryId) {
         AuthenticatedActor actor = AuthenticatedActor.fromCurrentRequest().orElse(null);
-        boolean authorizedPlatformAdmin = actor != null && actor.isPlatformAdmin()
-                && ("super_admin".equalsIgnoreCase(actor.role()) || "platform_admin".equalsIgnoreCase(actor.role()));
+        boolean authorizedPlatformAdmin = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
+                instanceof org.springframework.web.context.request.ServletRequestAttributes context
+                && com.cretas.aims.security.PlatformRoleBoundary.hasCrossFactoryAuthority(context.getRequest());
         if (actor == null || (!authorizedPlatformAdmin
                 && !(actor.type() == com.cretas.aims.security.AuthenticatedActorType.FACTORY_USER
                 && "factory_super_admin".equals(actor.role()) && factoryId.equals(actor.factoryId())))) {

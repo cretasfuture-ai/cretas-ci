@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const editor = readFileSync(resolve(here, '..', 'FactoryOnboardingPolicyEditor.vue'), 'utf8')
 const api = readFileSync(resolve(here, '..', '..', '..', '..', 'api', 'onboardingPolicy.ts'), 'utf8')
-const router = readFileSync(resolve(here, '..', '..', '..', '..', 'router', 'index.ts'), 'utf8')
+const settings = readFileSync(resolve(here, '..', '..', '..', 'system', 'settings', 'index.vue'), 'utf8')
+const onboarding = readFileSync(resolve(here, '..', 'index.vue'), 'utf8')
 
 describe('factory onboarding policy editor contract', () => {
   it('reads and updates the factory-scoped policy through the dedicated API', () => {
@@ -29,8 +30,9 @@ describe('factory onboarding policy editor contract', () => {
     expect(editor).toContain(':precision="2"')
   })
 
-  it('exposes a factory-admin route as well as the platform onboarding page', () => {
-    expect(router).toContain("path: 'factory-policy'")
-    expect(router.split("path: 'factory-policy'")[1].split('},')[0]).toContain("roles: ['factory_super_admin']")
+  it('exposes the editor in factory admin production settings and platform onboarding', () => {
+    expect(settings).toContain('<FactoryOnboardingPolicyEditor')
+    expect(settings).toContain("activeTab === 'production' && factoryId && authStore.currentRole === 'factory_super_admin'")
+    expect(onboarding).toContain('<FactoryOnboardingPolicyEditor v-if="factoryId"')
   })
 })

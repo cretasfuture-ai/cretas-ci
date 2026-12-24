@@ -5,6 +5,7 @@ import com.cretas.aims.ai.tool.impl.TestIntentMatchingTool;
 import com.cretas.aims.cache.IntentResultCache;
 import com.cretas.aims.client.PythonAiMatcherClient;
 import com.cretas.aims.dto.intent.IntentMatchResult;
+import com.cretas.aims.exception.BusinessException;
 import com.cretas.aims.exception.GlobalExceptionHandler;
 import com.cretas.aims.service.IntentExecutorService;
 import com.cretas.aims.service.KeywordEffectivenessService;
@@ -41,6 +42,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -225,18 +227,15 @@ class AIIntentRecognizeUserIdWireTest {
     }
 
     @Test
-    @DisplayName("服务层: 没有 userId 时跳过 Python 走旧路径并计数; 有 userId 时照常调 Python")
-    void service_withoutUserId_skipsPython_withUserId_callsPython() throws Exception {
-        // 没有调用者身份 (别的入口以后再漏传也一样): 不发必 422 的请求
-        IntentMatchResult noUser = intentService.recognizeIntentWithConfidence(
-                "查库存", FACTORY, 1, null, "FACTORY_ADMIN");
+    @DisplayName("服务层: 没有 userId 时拒绝且不走旧路径; 有 userId 时照常调 Python")
+    void service_withoutUserId_isRejected_withUserId_callsPython() throws Exception {
+        // 工厂范围识别没有调用者就拒绝，不能降级到无身份的旧路径。
+        assertThrows(BusinessException.class, () -> intentService.recognizeIntentWithConfidence(
+                "查库存", FACTORY, 1, null, "FACTORY_ADMIN"));
         assertEquals(0, pythonBodies.size(), "userId=null 不得发请求给 Python");
         assertEquals(0, python422Count);
-        verify(pipeline, times(1)).recognizeIntentWithConfidence(
+        verify(pipeline, never()).recognizeIntentWithConfidence(
                 anyString(), any(), anyInt(), any(), any(), any());
-        assertEquals(1.0, meters.counter("intent.match.stage.hit", "stage", "PYTHON_SKIPPED_NO_USER").count(),
-                "跳过必须可观测, 不是静默");
-        assertFalse(noUser.hasMatch());
 
         // 配对的「一定发生」: 有 userId 的同一调用会到 Python, 且带着 userId
         intentService.recognizeIntentWithConfidence("查库存", FACTORY, 1, 22L, "FACTORY_ADMIN");

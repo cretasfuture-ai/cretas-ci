@@ -10,6 +10,7 @@ import com.cretas.aims.service.config.aiconfig.FactoryConfigAssistantPreview;
 import com.cretas.aims.service.config.aiconfig.FactoryLanguageConfigService;
 import com.cretas.aims.service.config.aiconfig.FactoryShortageConfigService;
 import com.cretas.aims.service.config.aiconfig.FactoryTradeCaliberConfigService;
+import com.cretas.aims.service.config.aiconfig.FactoryPolicyConfigService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -34,6 +35,7 @@ public class FactoryConfigAssistantController {
     private final FactoryShortageConfigService shortage;
     private final FactoryTradeCaliberConfigService trade;
     private final FactoryLanguageConfigService language;
+    private final ObjectProvider<FactoryPolicyConfigService> policy;
 
     @GetMapping("/capability")
     public ApiResponse<Capability> capability(@PathVariable String factoryId) {
@@ -63,6 +65,11 @@ public class FactoryConfigAssistantController {
                 var receipt = language.confirm(factoryId, token);
                 yield new Readback(receipt.operationId(), "工厂默认语言", receipt.current().language(), receipt.undoOf());
             }
+            case "shipped-revenue-basis", "time-limit-block", "ask-policy" -> {
+                var actor = AuthenticatedActor.fromCurrentRequest().orElseThrow(() -> new BusinessException(403, "无权访问本厂配置"));
+                var receipt = policy.getObject().confirm(factoryId, contract, token, actor.id());
+                yield new Readback(receipt.operationId(), contract, receipt.current().values().iterator().next(), receipt.undoOf());
+            }
             default -> throw unknown();
         };
         return ApiResponse.success("已读回本厂当前设置", response);
@@ -76,6 +83,10 @@ public class FactoryConfigAssistantController {
             case "shortage" -> shortage.cancel(factoryId, token);
             case "trade-calibers" -> trade.cancel(factoryId, token);
             case "language" -> language.cancel(factoryId, token).cancelled();
+            case "shipped-revenue-basis", "time-limit-block", "ask-policy" -> {
+                var actor = AuthenticatedActor.fromCurrentRequest().orElseThrow(() -> new BusinessException(403, "无权访问本厂配置"));
+                yield policy.getObject().cancel(factoryId, contract, token, actor.id());
+            }
             default -> throw unknown();
         };
         return ApiResponse.success(new Cancellation(cancelled));
@@ -90,6 +101,9 @@ public class FactoryConfigAssistantController {
             case "shortage" -> FactoryConfigAssistantPreview.shortage(shortage.previewUndo(factoryId, operationId, utterance));
             case "trade-calibers" -> FactoryConfigAssistantPreview.trade(trade.previewUndo(factoryId, operationId, utterance));
             case "language" -> FactoryConfigAssistantPreview.language(language.previewUndo(factoryId, operationId, utterance));
+            case "shipped-revenue-basis", "time-limit-block", "ask-policy" -> FactoryConfigAssistantPreview.policy(contract,
+                    policy.getObject().previewUndo(factoryId, contract, operationId,
+                            AuthenticatedActor.fromCurrentRequest().orElseThrow().id(), utterance));
             default -> throw unknown();
         };
         return ApiResponse.success(result.getMessage(), result);

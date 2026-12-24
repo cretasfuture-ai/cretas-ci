@@ -77,6 +77,7 @@ class ProcessSecretDataLayerContractTest {
      * 将来新加的配方字段一起吞掉。
      */
     static final Set<String> NOT_RECIPE_FIELDS = Set.of(
+            "costVariancePercent", // B076 工厂成本超支预警线，仅用于金额偏差比较，不是产品配方用量
             "percent", // 影响分析: 用户输入的原料涨价假设百分比, 不是配方份额
             "metricPct", "thresholdPct", // 成本损耗异常: 差异率读数与告警阈值, 不是配方份额
             "deviationRate", // 工艺参数偏离汇总: 偏离次数 / 填了该参数的次数, 是质量读数不是配方份额

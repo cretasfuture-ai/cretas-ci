@@ -90,7 +90,7 @@ public class SkillRouterServiceImpl implements SkillRouterService {
         // 检查Skills是否启用
         if (!skillsEnabled) {
             log.debug("Skills disabled, falling back to ToolRouter");
-            return fallbackToToolRouter(userQuery, factoryId);
+            return fallbackToToolRouter(context);
         }
 
         // 1. 查找匹配的Skills
@@ -111,7 +111,7 @@ public class SkillRouterServiceImpl implements SkillRouterService {
             if (matchScore < minSkillConfidence) {
                 log.info("Skill match score too low ({} < {}), falling back to ToolRouter",
                         matchScore, minSkillConfidence);
-                return fallbackToToolRouter(userQuery, factoryId);
+                return fallbackToToolRouter(context);
             }
 
             // 3. 执行Skill
@@ -136,7 +136,7 @@ public class SkillRouterServiceImpl implements SkillRouterService {
         }
 
         // 5. 没有匹配的Skill或执行失败，fallback到ToolRouter
-        return fallbackToToolRouter(userQuery, factoryId);
+        return fallbackToToolRouter(context);
     }
 
     @Override
@@ -212,22 +212,28 @@ public class SkillRouterServiceImpl implements SkillRouterService {
     /**
      * Fallback到ToolRouter处理
      */
-    private Object fallbackToToolRouter(String userQuery, String factoryId) {
+    private Object fallbackToToolRouter(SkillContext skillContext) {
+        String userQuery = skillContext.getUserQuery();
+        String factoryId = skillContext.getFactoryId();
         toolRouterFallbacks.incrementAndGet();
 
         log.debug("Falling back to ToolRouter for query: '{}'", intentInputSummary(userQuery));
 
         try {
             // 1. 使用意图服务识别意图
-            IntentMatchResult intentResult = intentService.recognizeIntentWithConfidence(userQuery, 3);
+            long userId = parseRequiredUserId(skillContext.getUserId());
+            var actor = com.cretas.aims.security.AuthenticatedActor.fromCurrentExecution()
+                    .filter(a -> a.type() == com.cretas.aims.security.AuthenticatedActorType.FACTORY_USER
+                            && factoryId != null && !factoryId.isBlank() && factoryId.equals(a.factoryId())
+                            && java.util.Objects.equals(a.id(), userId) && a.role() != null && !a.role().isBlank())
+                    .orElseThrow(() -> new com.cretas.aims.exception.BusinessException(403, "当前身份未获本厂工具权限"));
+            IntentMatchResult intentResult = intentService.recognizeIntentWithConfidence(
+                    userQuery, factoryId, 3, userId, actor.role(), skillContext.getSessionId());
 
             if (intentResult.asksForClarification()) {
-                var actor = com.cretas.aims.security.AuthenticatedActor.fromCurrentExecution()
-                        .filter(a -> a.type() == com.cretas.aims.security.AuthenticatedActorType.FACTORY_USER
-                                && factoryId != null && factoryId.equals(a.factoryId())).orElse(null);
                 return com.cretas.aims.service.execution.RecognitionClarification.readOnly(
                         clarificationCandidates, intentResult, factoryId,
-                        actor == null ? null : actor.id(), actor == null ? null : actor.role(), null);
+                        userId, actor.role(), null);
             }
 
             // 2. 检查是否需要动态工具选择
@@ -246,6 +252,8 @@ public class SkillRouterServiceImpl implements SkillRouterService {
                     // 5. 执行工具链
                     Map<String, Object> context = new HashMap<>();
                     context.put("factoryId", factoryId);
+                    context.put("userId", userId);
+                    context.put("userRole", actor.role());
                     context.put("userQuery", userQuery);
 
                     return toolRouter.executeToolChain(selectedTools, context);
@@ -255,9 +263,28 @@ public class SkillRouterServiceImpl implements SkillRouterService {
             // 如果不需要动态选择或没有候选工具，返回意图结果
             return intentResult;
 
+        } catch (com.cretas.aims.exception.BusinessException e) {
+            // Preserve authentication/authorization rejection for interactive callers;
+            // do not turn a missing identity into a generic tool-router result.
+            throw e;
         } catch (Exception e) {
             log.error("ToolRouter fallback failed", e);
             return createErrorResult("Processing failed: " + e.getMessage());
+        }
+    }
+
+    private static Long parseRequiredUserId(String rawUserId) {
+        if (rawUserId == null || rawUserId.isBlank()) {
+            throw new com.cretas.aims.exception.BusinessException(401,
+                    "无法确定当前登录用户，工具路由已取消").withHint("请重新登录后再试");
+        }
+        try {
+            long userId = Long.parseLong(rawUserId);
+            if (userId <= 0) throw new NumberFormatException("non-positive");
+            return userId;
+        } catch (NumberFormatException e) {
+            throw new com.cretas.aims.exception.BusinessException(401,
+                    "当前登录用户身份无效，工具路由已取消").withHint("请重新登录后再试");
         }
     }
 

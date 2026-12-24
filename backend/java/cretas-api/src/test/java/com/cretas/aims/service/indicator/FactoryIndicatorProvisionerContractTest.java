@@ -100,11 +100,14 @@ class FactoryIndicatorProvisionerContractTest {
         DroolsRuleRepository rules = mock(DroolsRuleRepository.class);
         FactoryIndicatorProvisioner provisioner = mock(FactoryIndicatorProvisioner.class);
         FactoryServiceImpl factoryService = new FactoryServiceImpl(factories, rules, provisioner);
+        var policies = mock(com.cretas.aims.service.onboarding.OnboardingPolicyService.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(factoryService, "onboardingPolicyService", policies);
         when(factories.save(any())).thenAnswer(call -> call.getArgument(0));
         CreateFactoryRequest request = CreateFactoryRequest.builder()
                 .name("新厂验收").industryCode("FOOD").regionCode("2026").build();
         var result = factoryService.createFactory(request);
         verify(provisioner).provision(result.getId());
+        verify(policies).ensureDefault(result.getId());
         doThrow(new IllegalStateException("写入失败")).when(provisioner).provision(anyString());
         assertThatThrownBy(() -> factoryService.createFactory(request))
                 .isInstanceOf(IllegalStateException.class).hasMessage("写入失败");

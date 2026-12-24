@@ -401,6 +401,14 @@ public class AIIntentServiceImpl implements AIIntentService {
                                                             String mode, java.util.Set<String> userPermissions,
                                                             List<Map<String, String>> history,
                                                             Map<String, Object> taskState) {
+        // Factory-scoped recognition is an interactive, permissioned operation.  Do not
+        // silently downgrade an unauthenticated caller to the legacy matcher: that path
+        // has no caller identity and can therefore not apply per-user authorization.
+        // Background jobs must enter through an explicit service identity instead.
+        if (factoryId != null && !factoryId.isBlank() && userId == null) {
+            throw new com.cretas.aims.exception.BusinessException(401,
+                    "无法确定当前登录用户，意图识别已取消").withHint("请重新登录后再试");
+        }
         List<Map<String, String>> turns = history == null ? Collections.emptyList() : history;
         Map<String, Object> taskSummary = taskState == null ? Map.of() : taskState;
         boolean contextual = !turns.isEmpty() || !taskSummary.isEmpty();
@@ -416,14 +424,6 @@ public class AIIntentServiceImpl implements AIIntentService {
         String legacyReason = pythonCandidate ? "python_empty" : "python_disabled";
         Map<?, ?> fallbackLevelEvidence = null;
         String rejectedExactCode = null;
-        // 2026-10-07: Python /api/ai/intent/match 的 userId 是必填项。没有调用者身份时发出去的请求
-        // 必然 422, 而且会被熔断器记成一次失败 (拖累其它租户的正常识别)。⛔ 不用 0 / 空串顶替身份 ——
-        // 明确选择: 不调 Python, 走权威的旧路径, 并留一条可观测的告警 + 计数。
-        if (pythonCandidate && userId == null) {
-            log.warn("识别请求没有调用者 userId, 跳过 Python 匹配直接走旧路径: factoryId={}", factoryId);
-            recordStageHit("PYTHON_SKIPPED_NO_USER");
-            legacyReason = "no_user";
-        }
         if (pythonCandidate && userId != null) {
             String role = userRole != null ? userRole : "";
             String businessType;

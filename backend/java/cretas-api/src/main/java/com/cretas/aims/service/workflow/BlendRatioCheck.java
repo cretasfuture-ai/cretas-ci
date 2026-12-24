@@ -59,6 +59,9 @@ import java.util.stream.Collectors;
 @Component
 public class BlendRatioCheck {
 
+    @Autowired(required = false)
+    private com.cretas.aims.service.onboarding.OnboardingPolicyService onboardingPolicyService;
+
     public static final String ERROR_CODE = "BLEND_RATIO_REASON_REQUIRED";
     public static final String INVALID_REASON_CODE = "BLEND_RATIO_REASON_INVALID";
     /** 全厂默认容差 (百分点, 绝对差)。 */
@@ -155,7 +158,8 @@ public class BlendRatioCheck {
      * 容差查找点 (百分点)。现在恒为全厂默认; 按产品覆盖时在这里接配置, 两个写入口自动生效。
      */
     public BigDecimal tolerancePp(String factoryId, String productTypeId) {
-        return DEFAULT_TOLERANCE_PP;
+        return onboardingPolicyService == null ? DEFAULT_TOLERANCE_PP
+                : onboardingPolicyService.blendTolerance(factoryId);
     }
 
     // ------------------------------------------------------------------

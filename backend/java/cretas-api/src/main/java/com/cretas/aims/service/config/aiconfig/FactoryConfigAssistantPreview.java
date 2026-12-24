@@ -25,6 +25,7 @@ public class FactoryConfigAssistantPreview {
     private final ObjectProvider<FactoryShortageConfigService> shortage;
     private final ObjectProvider<FactoryTradeCaliberConfigService> trade;
     private final ObjectProvider<FactoryLanguageConfigService> language;
+    private final ObjectProvider<FactoryPolicyConfigService> policy;
 
     public void requireAccess(String factoryId) {
         var pilot = FactoryConfigAssistantPilot.require(pilots);
@@ -37,8 +38,8 @@ public class FactoryConfigAssistantPreview {
                 .map(TradeCaliberChoice.Policy::definition).toList();
         return Map.of("type", "object", "additionalProperties", false, "required", List.of("action"),
                 "properties", Map.of(
-                        "action", Map.of("type", "string", "enum", List.of("shortage", "trade-calibers", "language", "clarify"),
-                                "description", "仅当用户明确要修改本厂的一项设置时选对应操作：shortage 缺料开工，trade-calibers 交易口径，language 工厂默认语言。问询、否定、跨厂、多个设置或目标不明确时选 clarify。"),
+                        "action", Map.of("type", "string", "enum", List.of("shortage", "trade-calibers", "language", "shipped-revenue-basis", "time-limit-block", "ask-policy", "clarify"),
+                                "description", "仅当用户明确要修改本厂的一项设置时选对应操作。发货收入口径仅有 GROSS（折扣前未扣退货）或 NET（扣折扣与已完成退货）；只说扣折扣必须 clarify。"),
                         "shortageEnabled", Map.of("type", "boolean",
                                 "description", "仅 shortage，缺料时应拦截开工为 true，允许开工为 false，只取用户明确指定的目标。"),
                         "tradeKey", Map.of("type", "string", "enum", policies.stream()
@@ -47,7 +48,10 @@ public class FactoryConfigAssistantPreview {
                                 .flatMap(policy -> policy.allowedValues().stream()).toList(),
                                 "description", "仅 trade-calibers，取所选设置目录中的目标枚举。"),
                         "targetLanguage", Map.of("type", "string", "enum", List.of("zh-CN", "en-US", "it-IT"),
-                                "description", "仅 language，目标工厂默认语言。中文 zh-CN，英语 en-US，意大利语 it-IT。")));
+                                "description", "仅 language，目标工厂默认语言。中文 zh-CN，英语 en-US，意大利语 it-IT。"),
+                        "timeLimitEnabled", Map.of("type", "boolean", "description", "仅 time-limit-block，工序超时拦截开启为 true，关闭为 false。"),
+                        "policyValue", Map.of("type", "string", "enum", List.of("GROSS", "NET", "CONSERVATIVE", "AGGRESSIVE"),
+                                "description", "仅取用户明确指定的目标值。AI先问程度 ask-policy 多问为CONSERVATIVE，少问为AGGRESSIVE。发货收入口径 shipped-revenue-basis 只选 GROSS 或 NET。缺目标或要求多项一律 clarify。")));
     }
 
     public IntentExecuteResponse preview(String factoryId, String utterance, Map<String, Object> arguments) {
@@ -72,11 +76,30 @@ public class FactoryConfigAssistantPreview {
                         return language(language.getObject().preview(factoryId, value, utterance));
                     }
                 }
+                case "shipped-revenue-basis", "time-limit-block", "ask-policy" -> {
+                    boolean timeLimit = FactoryPolicyConfigService.TIME_LIMIT.equals(action);
+                    if (arguments.get(timeLimit ? "policyValue" : "timeLimitEnabled") != null) break;
+                    Object value = arguments.get(timeLimit ? "timeLimitEnabled" : "policyValue");
+                    var choice = FactoryConfigChoiceRecognizer.recognize(action, value);
+                    if (choice.selected() && arguments.entrySet().stream().noneMatch(e ->
+                            List.of("shortageEnabled", "tradeKey", "tradeValue", "targetLanguage").contains(e.getKey())
+                                    && e.getValue() != null)) {
+                        requireAccess(factoryId);
+                        return policy(action, policy.getObject().preview(factoryId, action, choice.value(), utterance,
+                                com.cretas.aims.security.AuthenticatedActor.fromCurrentRequest().orElseThrow().id()));
+                    }
+                }
                 default -> { }
             }
         }
         return IntentExecuteResponse.builder().status("NEED_MORE_INFO")
                 .message("请明确要修改的本厂设置与目标值，每次修改一项。").build();
+    }
+
+    public static IntentExecuteResponse policy(String action, FactoryPolicyConfigService.Preview preview) {
+        String key = preview.target().keySet().iterator().next();
+        return result(action, key, preview.current().get(key), preview.target().get(key),
+                preview.message(), preview.operationId(), preview.confirmationToken(), preview.expiresAt());
     }
 
     public static IntentExecuteResponse shortage(FactoryShortageConfigService.Preview preview) {

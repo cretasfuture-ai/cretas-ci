@@ -27,6 +27,7 @@ class ShippedRevenueBasisSettingsContractTest {
 
     @Test
     void unsetBasisDefaultsWithoutWarningAndValidLegacyBasisIsPreserved(CapturedOutput output) {
+        assertThat(ShippedRevenueBasisSettings.inheritsBasis("{\"shippedRevenueBasis\":null}")).isTrue();
         assertThat(ShippedRevenueBasisSettings.read("UNSET", "{\"shippedRevenueBasis\":null}"))
                 .isEqualTo(ShippedRevenueBasis.GROSS);
         assertThat(output.getAll()).doesNotContain("factoryId=UNSET");

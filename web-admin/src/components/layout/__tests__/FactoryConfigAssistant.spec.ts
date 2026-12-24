@@ -206,6 +206,38 @@ describe('factory configuration assistant', () => {
     panel.unmount();
   });
 
+  it('renders the shipped revenue, process timeout and AI ask policy values as business labels', async () => {
+    get.mockResolvedValue({ data: { enabled: true } });
+    post.mockResolvedValue({ data: {
+      status: 'PREVIEW', message: '预览',
+      resultData: { configurationContract: 'ask-policy', operationId: 'op-policy' },
+      confirmableAction: {
+        confirmToken: 'policy', expiresAt: new Date(Date.now() + 60000).toISOString(),
+        currentValues: { 'ai.intent.ask_policy': 'CONSERVATIVE' },
+        newValues: { 'ai.intent.ask_policy': 'AGGRESSIVE' },
+      },
+    } });
+    const panel = openPanel();
+    await flushPromises();
+    await panel.findAll('button').find(item => item.text() === 'AI 配置助手')!.trigger('click');
+    await panel.get('textarea').setValue('AI 少追问');
+    await panel.get('form').trigger('submit');
+    await flushPromises();
+
+    expect(panel.text()).toContain('AI 先问程度');
+    expect(panel.text()).toContain('保守（多问）');
+    expect(panel.text()).toContain('积极（少问）');
+    post.mockResolvedValueOnce({ data: { label: 'ask-policy', operationId: 'op-policy', current: 'AGGRESSIVE' } });
+    await panel.findAll('button').find(item => item.text() === '确认变更')!.trigger('click');
+    await flushPromises();
+    expect(panel.text()).toContain('AI 先问程度 · 积极（少问）');
+    expect(panel.text()).not.toContain('ask-policy');
+    expect(assistantSource).toContain("value === 'GROSS'");
+    expect(assistantSource).toContain("value === '1'");
+    expect(assistantSource).toContain("value === 'CONSERVATIVE'");
+    panel.unmount();
+  });
+
   it('does not replace the sentence while a preview request is in flight', async () => {
     get.mockResolvedValue({ data: { enabled: true } });
     let resolvePreview!: (value: unknown) => void;

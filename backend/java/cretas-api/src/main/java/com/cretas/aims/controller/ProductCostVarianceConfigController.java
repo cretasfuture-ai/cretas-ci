@@ -30,6 +30,23 @@ import java.util.List;
 public class ProductCostVarianceConfigController {
 
     private final ProductCostVarianceConfigRepository configRepo;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    private void lockFactory(String factoryId) {
+        jdbc.queryForObject("select id from factories where id=? for update", String.class, factoryId);
+    }
+
+    private void checkDefault(String factoryId, Long editing, java.math.BigDecimal value, boolean active) {
+        OnboardingPolicyController.requireAdmin(factoryId);
+        if (value != null && (value.signum() <= 0 || value.stripTrailingZeros().scale() > 2)) {
+            throw new com.cretas.aims.exception.BusinessException(400, "工厂成本差异阈值必须为正数且最多两位小数");
+        }
+        if (active && configRepo.findByFactoryIdAndProductTypeIdIsNullAndIsActiveTrueAndDeletedAtIsNull(factoryId)
+                .filter(existing -> !existing.getId().equals(editing)).isPresent()) {
+            throw new com.cretas.aims.exception.BusinessException(409, "本厂已有成本差异默认值")
+                    .withHint("请在工厂入驻策略中修改已有阈值");
+        }
+    }
 
     @GetMapping
     @Operation(summary = "列出工厂全部超支阈值配置")
@@ -55,6 +72,11 @@ public class ProductCostVarianceConfigController {
     public ApiResponse<ProductCostVarianceConfig> createConfig(
             @PathVariable String factoryId,
             @Valid @RequestBody CreateProductCostVarianceConfigRequest req) {
+        if (req.getProductTypeId() == null) {
+            OnboardingPolicyController.requireAdmin(factoryId);
+            lockFactory(factoryId);
+            checkDefault(factoryId, null, req.getVarianceThreshold(), !Boolean.FALSE.equals(req.getIsActive()));
+        }
         var config = ProductCostVarianceConfig.builder()
                 .factoryId(factoryId)
                 .productTypeId(req.getProductTypeId())
@@ -75,9 +97,14 @@ public class ProductCostVarianceConfigController {
             @PathVariable String factoryId,
             @PathVariable Long id,
             @Valid @RequestBody UpdateProductCostVarianceConfigRequest req) {
+        lockFactory(factoryId);
         var config = configRepo.findById(id)
                 .filter(c -> factoryId.equals(c.getFactoryId()))
                 .orElseThrow(() -> new ResourceNotFoundException("超支配置不存在: " + id));
+        if (config.getProductTypeId() == null) {
+            checkDefault(factoryId, id, req.getVarianceThreshold() == null ? config.getVarianceThreshold() : req.getVarianceThreshold(),
+                    Boolean.TRUE.equals(req.getIsActive() == null ? config.getIsActive() : req.getIsActive()));
+        }
         if (req.getVarianceThreshold() != null) {
             config.setVarianceThreshold(req.getVarianceThreshold());
         }
@@ -101,6 +128,10 @@ public class ProductCostVarianceConfigController {
         var config = configRepo.findById(id)
                 .filter(c -> factoryId.equals(c.getFactoryId()))
                 .orElseThrow(() -> new ResourceNotFoundException("超支配置不存在: " + id));
+        if (config.getProductTypeId() == null) {
+            OnboardingPolicyController.requireAdmin(factoryId);
+            lockFactory(factoryId);
+        }
         configRepo.delete(config); // BaseEntity @SQLDelete → sets deleted_at
         log.info("[SP3] 软删除超支配置: id={}, factoryId={}", id, factoryId);
         return ApiResponse.success(null);

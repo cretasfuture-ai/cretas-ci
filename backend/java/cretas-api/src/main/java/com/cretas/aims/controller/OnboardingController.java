@@ -14,6 +14,7 @@ import com.cretas.aims.service.FactoryService;
 import com.cretas.aims.service.FieldVisibilityService;
 import com.cretas.aims.service.FormTemplateService;
 import com.cretas.aims.service.UserService;
+import com.cretas.aims.service.onboarding.OnboardingPolicyService;
 import com.cretas.aims.util.ErrorSanitizer;
 import com.cretas.aims.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
@@ -107,6 +108,10 @@ public class OnboardingController {
             int configCount = 0;
             if (request.getModuleConfigs() != null) {
                 for (var mc : request.getModuleConfigs()) {
+                    if (OnboardingPolicyService.MODULE_ID.equals(mc.getModuleId())) {
+                        log.warn("Onboarding: reserved onboarding_policy module cannot be overridden");
+                        continue;
+                    }
                     try {
                         FactoryFeatureConfig config = FactoryFeatureConfig.builder()
                                 .factoryId(factoryId)

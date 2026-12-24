@@ -184,16 +184,18 @@ def test_proxy_default_and_extra(monkeypatch):
     h.path = '/v1/models'; h._send = mock.Mock(); h.do_GET()
     assert [x['id'] for x in h._send.call_args.args[1]['data']] == [mod.MODEL, P27[1]]
 
-@pytest.mark.parametrize('enabled, resident, expected', [
-    (False, set(), [P8[1]]),
-    (True, {P8[1]}, [P8[1], P27[1]]),
-    (True, {P8[1], 'qwen3:14b'}, [P8[1]]),
+@pytest.mark.parametrize('enabled, resident, installed, expected', [
+    (False, set(), set(), [P8[1]]),
+    (True, {P8[1]}, {P8[1], P27[1]}, [P8[1], P27[1]]),
+    (True, {P8[1]}, {P8[1], 'qwen3.8:27b'}, [P8[1]]),
+    (True, {P8[1], 'qwen3:14b'}, {P8[1], P27[1]}, [P8[1]]),
 ])
-def test_warm_respects_two_model_capacity(monkeypatch, enabled, resident, expected):
+def test_warm_respects_two_model_capacity(monkeypatch, enabled, resident, installed, expected):
     mod = load_proxy(monkeypatch, P27[1] if enabled else '')
     conn = mock.Mock()
     conn.getresponse.return_value.status = 200
     monkeypatch.setattr(mod, '_resident_models', lambda: resident)
+    monkeypatch.setattr(mod, '_installed_models', lambda: installed)
     monkeypatch.setattr(mod.time, 'sleep', mock.Mock(side_effect=KeyboardInterrupt))
     with mock.patch.object(mod.http.client, 'HTTPConnection', return_value=conn):
         with pytest.raises(KeyboardInterrupt):

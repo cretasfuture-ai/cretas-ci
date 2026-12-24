@@ -62,6 +62,8 @@
       </div>
     </div>
 
+    <FactoryOnboardingPolicyEditor v-if="factoryId" :factory-id="factoryId" />
+
     <FactoryInterviewArchive v-if="progress && factoryId" :progress="progress" />
 
     <!-- Rule 5: 没有工厂时不是死路 —— 页面自带选择器。
@@ -1131,6 +1133,7 @@ import { PLAN_STALE_MESSAGE, isPlanStale } from './planStaleness'
 import { moduleConfigProblems } from './interviewModuleCatalog'
 import FactoryReadiness from '../factory-review/components/FactoryReadiness.vue'
 import FactoryBasicsHandoff from './components/FactoryBasicsHandoff.vue'
+import FactoryOnboardingPolicyEditor from './FactoryOnboardingPolicyEditor.vue'
 import type { FormalCapability, FormalExecution } from '@/api/factoryBlueprintActivationApi'
 import { formalRuntimeCounts } from './factoryBlueprintFormalState'
 import { selectedMetricInterviewAnswer } from './metricInterviewAnswer'

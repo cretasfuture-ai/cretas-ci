@@ -3,6 +3,7 @@ import { h } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import FactoryConfigAssistant from '../FactoryConfigAssistant.vue';
 import assistantSource from '../FactoryConfigAssistant.vue?raw';
+import { requestFactoryConfigHandoff } from '@/composables/factoryConfigHandoff';
 
 const { get, post, setFactoryLocale } = vi.hoisted(() => ({
   get: vi.fn(), post: vi.fn(), setFactoryLocale: vi.fn(),
@@ -175,6 +176,50 @@ describe('factory configuration assistant', () => {
     await panel.get('form').trigger('submit');
     await flushPromises();
     expect(post).not.toHaveBeenCalled();
+    panel.unmount();
+  });
+
+  it('opens from an explicit main-assistant handoff with the original sentence, without previewing', async () => {
+    get.mockResolvedValue({ data: { enabled: true } });
+    const panel = openPanel();
+    await flushPromises();
+
+    requestFactoryConfigHandoff({ factoryId: 'QA-F1', input: '  缺料时不允许开工  ' });
+    await flushPromises();
+
+    expect(panel.get('textarea').element.value).toBe('缺料时不允许开工');
+    expect(panel.find('form').exists()).toBe(true);
+    expect(post).not.toHaveBeenCalled();
+    panel.unmount();
+  });
+
+  it('does not accept a handoff from another factory', async () => {
+    get.mockResolvedValue({ data: { enabled: true } });
+    const panel = openPanel();
+    await flushPromises();
+
+    requestFactoryConfigHandoff({ factoryId: 'OTHER', input: '把默认语言改成意大利语' });
+    await flushPromises();
+
+    expect(panel.find('textarea').exists()).toBe(false);
+    expect(panel.find('form').exists()).toBe(false);
+    panel.unmount();
+  });
+
+  it('does not replace the sentence while a preview request is in flight', async () => {
+    get.mockResolvedValue({ data: { enabled: true } });
+    let resolvePreview!: (value: unknown) => void;
+    post.mockImplementationOnce(() => new Promise(resolve => { resolvePreview = resolve; }));
+    const panel = openPanel();
+    await flushPromises();
+    await panel.findAll('button').find(item => item.text() === 'AI 配置助手')!.trigger('click');
+    await panel.get('textarea').setValue('原始配置请求');
+    await panel.get('form').trigger('submit');
+
+    requestFactoryConfigHandoff({ factoryId: 'QA-F1', input: '不应覆盖的配置请求' });
+    expect(panel.get('textarea').element.value).toBe('原始配置请求');
+    resolvePreview({ data: { status: 'NEED_MORE_INFO', message: '请补充配置项' } });
+    await flushPromises();
     panel.unmount();
   });
 });

@@ -3,6 +3,12 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import request from '@/api/request';
 import { useT } from '@/i18n-pilot/useT';
 import { setFactoryLocale } from '@/i18n/preferences';
+import {
+  clearFactoryConfigAvailability,
+  FACTORY_CONFIG_HANDOFF_EVENT,
+  setFactoryConfigAvailability,
+  type FactoryConfigHandoff,
+} from '@/composables/factoryConfigHandoff';
 
 const { t } = useT();
 const props = defineProps<{ factoryId: string }>();
@@ -85,16 +91,37 @@ function openLauncher(): void {
   open.value = true;
 }
 
+function receiveHandoff(event: Event): void {
+  const detail = (event as CustomEvent<FactoryConfigHandoff>).detail;
+  const utterance = detail?.input?.trim();
+  if (!enabled.value || busy.value || detail?.factoryId !== props.factoryId || !utterance) return;
+  input.value = utterance;
+  card.value = undefined;
+  receipt.value = undefined;
+  message.value = '';
+  open.value = true;
+}
+
 onMounted(async () => {
+  window.addEventListener(FACTORY_CONFIG_HANDOFF_EVENT, receiveHandoff);
+  setFactoryConfigAvailability(props.factoryId, false);
   try {
     const options = { _silent: true, signal: abort.signal };
     const response = await request.get<{ enabled: boolean }>(endpoint + '/capability', options);
-    enabled.value = !abort.signal.aborted && response.data?.enabled === true;
+    if (!abort.signal.aborted) {
+      enabled.value = response.data?.enabled === true;
+      setFactoryConfigAvailability(props.factoryId, enabled.value);
+    }
   } catch {
     // The flag is unavailable. Keep the pilot entry closed.
+    if (!abort.signal.aborted) setFactoryConfigAvailability(props.factoryId, false);
   }
 });
-onBeforeUnmount(() => abort.abort());
+onBeforeUnmount(() => {
+  abort.abort();
+  window.removeEventListener(FACTORY_CONFIG_HANDOFF_EVENT, receiveHandoff);
+  clearFactoryConfigAvailability(props.factoryId);
+});
 
 async function run(action: () => Promise<void>): Promise<void> {
   if (busy.value) return;

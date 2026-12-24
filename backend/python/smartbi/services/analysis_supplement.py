@@ -11,9 +11,11 @@ import re
 from datetime import datetime,timezone,timedelta
 
 from .analysis_evidence import build
+from .alert_actions import COST_ALLOWED
 from . import local_analyst as analyst
 
 SCHEMA='smartbi-analysis-supplement/1'
+_BINDING_VERSION_KEYS=('checkOptions','validationVersion')
 SUPPLEMENT_FACT_FIELDS={'factId','whatItMeans','nextStep','cannotConclude','owner'}
 KINDS={
     'weighted_unit_cost':'同一单位下的账面材料加人工成本；不是完整制造成本，也不能跨产品规格直接比较。',
@@ -53,10 +55,53 @@ def plan(job,facts,*,exhaustive=False):
     full=build(context['costAlerts'],context,include_all=True)
     selected={f['id'] for f in base['facts']}
     missing=full['facts'] if exhaustive else [f for f in full['facts'] if f['id'] not in selected]
+    # Keep the review contract explicit in the durable binding.  evidenceDigest
+    # also covers these values today, but an explicit field prevents a future
+    # evidence projection from silently reusing reviews with different checks.
+    options_by_kind={}
+    for item in context['costAlerts'].get('items',[]):
+        options=item.get('checkOptions') or COST_ALLOWED.get(item.get('type'),['CHECK_SOURCE_VALUES'])
+        options_by_kind.setdefault(item.get('type'),set()).update(options)
+    check_options={f['id']:sorted(options_by_kind.get(f['kind'],{'CHECK_SOURCE_VALUES'})) for f in full['facts']}
     return full,missing,{'schema':SCHEMA,'reportId':job['id'],'fingerprint':job['fingerprint'],
         'baseInputFingerprint':job['result']['ai'].get('inputFingerprint'),
         'evidenceDigest':digest(full),'totalFacts':len(full['facts']),'baseProvided':len(base['facts']),
-        'unrepresentedGroups':full['omittedFacts']}
+        'unrepresentedGroups':full['omittedFacts'],'checkOptions':check_options,
+        'validationVersion':full['version']}
+
+
+def _binding_state(state,binding):
+    """Return match, legacy, or mismatch without weakening tenant checks."""
+    if state.get('scope') is None:
+        return 'mismatch'
+    if any(key not in state for key in _BINDING_VERSION_KEYS):
+        return 'legacy'
+    return 'match' if all(state.get(key)==value for key,value in binding.items()) else 'mismatch'
+
+
+def _fresh_checkpoint(binding,scope,previous=None):
+    # A legacy checkpoint is readable but its accepted text cannot be trusted
+    # against the new review contract.  Preserve usage accounting, not claims.
+    return {**binding,'scope':scope,'accepted':{},
+            'calls':list((previous or {}).get('calls') or []),'rejections':[],
+            'status':'running'}
+
+
+def _clear_stale_supplement(job):
+    """Keep the immutable report readable without exposing stale overlays."""
+    updated=deepcopy(job)
+    result=updated.get('result')
+    if not isinstance(result,dict):return updated
+    ai=result.get('ai')
+    if isinstance(ai,dict):
+        for key in ('supplementalReviews','omittedAnalysisFacts','analysisFactCoverage'):
+            ai.pop(key,None)
+        ai.update(status='partial',message='逐事实补充结果已失效，等待重新核验；原始报告仍保留。',
+            analysisStage={'phase':'retrying','message':'逐事实补充校验版本已变化，等待重新核验。',
+                           'code':'SUPPLEMENT_PUBLICATION_BINDING'})
+    for section in result.get('sectionInsights',[]):
+        if isinstance(section,dict):section.pop('supplementalReviews',None)
+    return updated
 
 
 def validate_review(raw,fact,full):
@@ -151,10 +196,13 @@ async def complete(job,facts,scope,path,requester,*,batch_size=8,exhaustive=Fals
     full,missing,binding=plan(job,facts,exhaustive=exhaustive)
     config=provider.provider_config()
     if config['transport']=='disabled':raise ValueError('SUPPLEMENT_LOCAL_MODEL_REQUIRED')
-    state=json.loads(Path(path).read_text(encoding='utf8')) if Path(path).exists() else {
-        **binding,'scope':scope,'accepted':{},'calls':[],'rejections':[],'status':'running'}
-    if any(state.get(k)!=v for k,v in binding.items()) or state.get('scope')!=scope:
+    state=json.loads(Path(path).read_text(encoding='utf8')) if Path(path).exists() else None
+    if state is None:
+        state=_fresh_checkpoint(binding,scope)
+    elif state.get('scope')!=scope:
         raise ValueError('SUPPLEMENT_CHECKPOINT_BINDING')
+    elif _binding_state(state,binding)!='match':
+        state=_fresh_checkpoint(binding,scope,state)
     by_id={f['id']:f for f in missing}
     if exhaustive:state['mode']='all_facts'
     for id,raw in list(state['accepted'].items()):
@@ -243,8 +291,12 @@ def attach(job,facts,scope,path):
     state=json.loads(Path(path).read_text(encoding='utf8'))
     exhaustive=state.get('mode')=='all_facts'
     full,missing,binding=plan(job,facts,exhaustive=exhaustive)
-    if any(state.get(k)!=v for k,v in binding.items()) or state.get('scope')!=scope:
+    if state.get('scope')!=scope:
         raise ValueError('SUPPLEMENT_PUBLICATION_BINDING')
+    if _binding_state(state,binding)!='match':
+        # Historical reports remain readable, but a legacy/stale supplement
+        # must not be presented as a current cache hit.
+        return _clear_stale_supplement(job)
     by_id={f['id']:f for f in missing}
     accepted=[]
     for id,raw in state['accepted'].items():

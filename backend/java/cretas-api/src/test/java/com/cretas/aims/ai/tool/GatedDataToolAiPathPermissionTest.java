@@ -468,7 +468,9 @@ public class GatedDataToolAiPathPermissionTest {
     @DisplayName("登记表没有过期条目, 每条都有理由")
     void registrationsAreCurrentAndReasoned() {
         List<String> stale = new ArrayList<>();
-        for (Map.Entry<String, String[]> entry : registrations.entrySet()) {
+        // NODE_HANDLER temporarily removes its registration to check necessity.
+        // Iterate a snapshot so subsequent rulings are checked regardless of file order.
+        for (Map.Entry<String, String[]> entry : new LinkedHashMap<>(registrations).entrySet()) {
             String tool = entry.getKey();
             String kind = entry.getValue()[0];
             assertThat(entry.getValue()[1]).as("reason for %s", tool).hasSizeGreaterThan(20);

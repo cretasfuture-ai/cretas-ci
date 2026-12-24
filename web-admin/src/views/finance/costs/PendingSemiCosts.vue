@@ -6,7 +6,9 @@ import { useT } from '@/i18n-pilot/useT';
 
 interface Pool {
   stockId: number | string;
-  planId?: string;
+  planId?: string | null;
+  ambiguous?: boolean;
+  plans?: { planId: string; period: string }[];
   batch: string;
   product: string;
   unit: string;
@@ -163,9 +165,16 @@ onMounted(load);
         </tr></thead>
         <tbody>
           <tr v-for="row in pools" :key="row.stockId">
-            <td>{{ row.product }}<br>{{ row.batch }}</td><td v-if="!finished">{{ row.planId }}</td>
+            <td>{{ row.product }}<br>{{ row.batch }}</td><td v-if="!finished">
+              <template v-if="row.ambiguous">
+                <strong>{{ t('common.semiCost.ambiguous') }}</strong>
+                <small v-for="plan in row.plans || []" :key="plan.planId + ':' + plan.period"><br>{{ plan.planId }} · {{ plan.period }}</small>
+                <small class="ambiguous-hint"><br>{{ t('common.semiCost.ambiguousHint') }}</small>
+              </template>
+              <template v-else>{{ row.planId }}</template>
+            </td>
             <td>{{ row.quantity }} {{ row.unit }}</td><td><template v-if="!finished">{{ row.outputs }} / </template>{{ row.shipments }}</td>
-            <td><UButton :disabled="busy || !!selected" @click="edit(row)">{{ t('common.semiCost.enter') }}</UButton></td>
+            <td><UButton :disabled="busy || !!selected || !!row.ambiguous" @click="edit(row)">{{ row.ambiguous ? t('common.semiCost.reviewOnly') : t('common.semiCost.enter') }}</UButton></td>
           </tr>
         </tbody>
       </table>

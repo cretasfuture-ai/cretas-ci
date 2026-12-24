@@ -70,6 +70,7 @@ vi.mock('@/api/smartbi/materialized', () => ({
 }));
 
 import AIQuery from '../AIQuery.vue';
+import { clearFactoryConfigAvailability, FACTORY_CONFIG_HANDOFF_EVENT, setFactoryConfigAvailability } from '@/composables/factoryConfigHandoff';
 
 const globalStubs = {
   'el-button': {
@@ -132,6 +133,40 @@ const successResponse = {
   sessionId: 's1',
 };
 
+it('hands a selected factory config intent to the existing assistant only after an explicit click', async () => {
+  executeIntentMock.mockResolvedValue({
+    status: 'READ_MODE_WRITE_BLOCKED',
+    intentRecognized: true,
+    intentCode: 'FACTORY_CONFIG_AGENT',
+    message: '请在配置助手中预览并确认',
+  });
+  setFactoryConfigAvailability('F001', true);
+  const handoff = vi.fn();
+  const listener = (event: Event) => handoff((event as CustomEvent).detail);
+  window.addEventListener(FACTORY_CONFIG_HANDOFF_EVENT, listener);
+  const w = await mountPage('FACTORY');
+  await send(w, '  缺料时不允许开工  ');
+
+  const button = w.get('[data-testid="factory-config-handoff"]');
+  expect(handoff).not.toHaveBeenCalled();
+  await button.trigger('click');
+  expect(handoff).toHaveBeenCalledWith({ factoryId: 'F001', input: '缺料时不允许开工' });
+  expect(executeIntentMock).toHaveBeenCalledTimes(1);
+  window.removeEventListener(FACTORY_CONFIG_HANDOFF_EVENT, listener);
+  w.unmount();
+});
+
+it('does not render a config handoff when the existing assistant has no capability', async () => {
+  executeIntentMock.mockResolvedValue({
+    status: 'READ_MODE_WRITE_BLOCKED', intentRecognized: true,
+    intentCode: 'FACTORY_CONFIG_AGENT', message: '配置助手不可用',
+  });
+  const w = await mountPage('FACTORY');
+  await send(w, '把默认语言改成意大利语');
+  expect(w.find('[data-testid="factory-config-handoff"]').exists()).toBe(false);
+  w.unmount();
+});
+
 it('B318 keeps long mobile answers scrollable and report exports inside the dialog', () => {
   const mobile = cssBlock(AIQUERY_SRC, '@media (max-width: 540px)');
   expect(mobile).toContain('repeat(3, minmax(0, 1fr))');
@@ -175,6 +210,7 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.innerHTML = '';
+  clearFactoryConfigAvailability('F001');
   vi.useRealTimers();
 });
 

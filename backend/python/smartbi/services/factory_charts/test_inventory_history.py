@@ -1,6 +1,7 @@
 """HTTP contracts backed by isolated PostgreSQL temporary tables."""
 import json
 import os
+import re
 from pathlib import Path
 
 import asyncpg
@@ -15,20 +16,58 @@ from .test_cashflow_permissions import (
 )
 
 
-@pytest.mark.parametrize('role,factory', [
-    ('procurement_manager', 'F006'),
-    ('cashier', 'F006'),
-    ('warehouse_manager', 'F006'),
-    ('finance_manager', 'other'),
-])
-async def test_snapshot_skips_require_analytics_and_same_factory(role, factory, monkeypatch):
-    async def unexpected_read(_factory):
-        pytest.fail('denied snapshot list must not reach storage')
+def _skip_query_fingerprint(sql):
+    """Compare every safety guard shared by the Python and Java skip queries."""
+    normalized = re.sub(r'\s+', ' ', sql).strip().lower().replace('$1', '?')
+    normalized = re.sub(r'\s*([=<>])\s*', r'\1', normalized)
+    normalized = re.sub(r'\s*,\s*', ',', normalized)
+    normalized = re.sub(r"(?<!p\.)status='closed'", "p.status='closed'", normalized)
+    normalized = normalized.replace('o.factory_id=?', 'o.factory_id=p.factory_id')
+    normalized = normalized.replace('live.factory_id=?', 'live.factory_id=p.factory_id')
+    scope = tuple(term for term in (
+        'p.factory_id=?', "p.status='closed'", 'p.deleted_at is null',
+    ) if term in normalized)
+    audit_start = normalized.index('cross join lateral ( select o.new_value')
+    audit_end = normalized.index(') audit', audit_start) + len(') audit')
+    audit = normalized[audit_start:audit_end]
+    item_join = 'cross join lateral jsonb_each_text(audit.new_value->\'skippedmaterials\') item'
+    assert item_join in normalized
+    match = re.search(
+        r'not exists \( select 1 from inventory_ledger_snapshots live where (.*?) \)',
+        normalized,
+    )
+    assert match, 'inventory snapshot absence guard is missing'
+    predicates = tuple(sorted(re.split(r' and ', match.group(1))))
+    limits = tuple(re.findall(r'limit \d+', normalized))
+    return scope, audit, item_join, predicates, limits
 
-    monkeypatch.setattr(finance_sources, 'snapshot_skips', unexpected_read)
-    async with caller(role=role) as client:
-        response = await client.get('/inventory-snapshot-skips', params={'factory_id': factory})
-        assert response.status_code == 403
+
+def test_snapshot_skip_sql_matches_java_query_core():
+    java_source = (Path(__file__).parents[5] / 'backend/java/cretas-api/src/main/java/'
+                   'com/cretas/aims/service/finance/InventorySnapshotSkipQuery.java')
+    java_sql = re.search(r'private static final String SQL = """(.*?)""";',
+                         java_source.read_text(encoding='utf-8'), re.S)
+    assert java_sql, 'Java InventorySnapshotSkipQuery SQL text block is missing'
+    assert _skip_query_fingerprint(finance_sources.SKIPS_SQL) == _skip_query_fingerprint(java_sql.group(1))
+
+
+@pytest.mark.parametrize('needle,replacement', [
+    ('p.factory_id = ?', 'TRUE'),
+    ("p.status = 'CLOSED'", 'TRUE'),
+    ('p.deleted_at IS NULL', 'TRUE'),
+    ('ORDER BY o.created_at DESC, o.id DESC LIMIT 1', 'ORDER BY o.created_at DESC LIMIT 1'),
+    ('AND live.material_type_id = item.key', 'AND TRUE'),
+    ('LIMIT 10001', 'LIMIT 10000'),
+])
+def test_snapshot_skip_sql_parity_rejects_guard_mutations(needle, replacement):
+    java_source = (Path(__file__).parents[5] / 'backend/java/cretas-api/src/main/java/'
+                   'com/cretas/aims/service/finance/InventorySnapshotSkipQuery.java')
+    java_sql = re.search(r'private static final String SQL = """(.*?)""";',
+                         java_source.read_text(encoding='utf-8'), re.S)
+    assert java_sql, 'Java InventorySnapshotSkipQuery SQL text block is missing'
+    mutated = java_sql.group(1).replace(needle, replacement, 1)
+    assert mutated != java_sql.group(1)
+    assert _skip_query_fingerprint(mutated) != _skip_query_fingerprint(java_sql.group(1))
 
 
 @pytest_asyncio.fixture
@@ -138,12 +177,6 @@ async def test_history_details(snapshots):
 async def test_close_warnings_and_all_skipped(snapshots):
     await snapshots.execute('DELETE FROM pg_temp.inventory_ledger_snapshots')
     async with caller() as client:
-        path = '/inventory-snapshot-skips?factory_id='
-        assert (await client.get(path + 'other')).status_code == 403
-        result = await client.get(path + 'F006')
-        assert result.json()['data'] == [
-            {'periodId': 'feb', 'materialId': 'B', 'reason': 'INVALID_SETTLEMENT_REVERSAL'},
-            {'periodId': 'feb', 'materialId': 'C', 'reason': 'OWNERSHIP_UNRESOLVED'}]
         data = await recommendations(client)
         assert not cards_for(data, 'historical-inventory')
         assert '2 个物料未计入' in str(data['unavailable'])

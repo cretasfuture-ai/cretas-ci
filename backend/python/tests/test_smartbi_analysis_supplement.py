@@ -52,6 +52,114 @@ def test_publication_revalidates_scope_and_preserves_base_report(monkeypatch,tmp
     with pytest.raises(ValueError):supplement.attach(job,context,scope,path)
 
 
+def test_binding_records_fact_check_options_and_validation_version(monkeypatch,tmp_path):
+    job,context,full,missing=fixture(monkeypatch)
+    _,_,binding=supplement.plan(job,context)
+    assert binding['validationVersion']==full['version']
+    assert binding['checkOptions'][full['facts'][0]['id']]
+    scope={'tenant_id':'T','source_factory_id':'F','connector':'blacklake'}
+    stale=deepcopy(binding);stale['checkOptions'][full['facts'][0]['id']]=['CHECK_CHANGED']
+    path=tmp_path/'changed-options.json'
+    supplement.save(path,{**stale,'scope':scope,'accepted':{f['id']:review(f) for f in missing},'calls':[]})
+    sanitized=supplement.attach(job,context,scope,path)
+    assert sanitized['result']['ai']['status']=='partial'
+    assert 'supplementalReviews' not in sanitized['result']['ai']
+
+
+def test_legacy_supplement_is_readable_but_not_a_current_hit(monkeypatch,tmp_path):
+    job,context,_,missing=fixture(monkeypatch)
+    scope={'tenant_id':'T','source_factory_id':'F','connector':'blacklake'}
+    _,_,binding=supplement.plan(job,context)
+    enriched_path=tmp_path/'enriched.json'
+    supplement.save(enriched_path,{**binding,'scope':scope,'accepted':{f['id']:review(f) for f in missing},'calls':[],'status':'ready'})
+    enriched=supplement.attach(job,context,scope,enriched_path)
+    assert enriched['result']['ai']['status']=='complete'
+    assert enriched['result']['sectionInsights'][0]['supplementalReviews']
+    legacy={key:value for key,value in binding.items()
+            if key not in ('checkOptions','validationVersion')}
+    path=tmp_path/'legacy.json'
+    supplement.save(path,{**legacy,'scope':scope,'accepted':{f['id']:review(f) for f in missing},'calls':[],'status':'ready'})
+    stale=supplement.attach(enriched,context,scope,path)
+    assert stale['result']['ai']['status']=='partial'
+    assert stale['result']['ai']['analysisStage']['phase']=='retrying'
+    assert 'supplementalReviews' not in stale['result']['ai']
+    assert 'analysisFactCoverage' not in stale['result']['ai']
+    assert 'supplementalReviews' not in stale['result']['sectionInsights'][0]
+    assert enriched['result']['ai']['status']=='complete'
+
+
+def test_attach_saved_clears_stale_enriched_result_without_writing_archive(monkeypatch,tmp_path):
+    job,context,_,missing=fixture(monkeypatch)
+    scope={'tenant_id':'T','source_factory_id':'F','connector':'blacklake'}
+    _,_,binding=supplement.plan(job,context)
+    supplement_path=tmp_path/'analysis-supplements'/(job['id']+'.json')
+    supplement.save(supplement_path,{**binding,'scope':scope,'accepted':{f['id']:review(f) for f in missing},'calls':[],'status':'ready'})
+    enriched=supplement.attach(job,context,scope,supplement_path)
+    legacy={key:value for key,value in binding.items()
+            if key not in ('checkOptions','validationVersion')}
+    supplement.save(supplement_path,{**legacy,'scope':scope,'accepted':{f['id']:review(f) for f in missing},'calls':[],'status':'ready'})
+    db_path=tmp_path/'reports.sqlite3'
+    with sqlite3.connect(db_path) as db:
+        db.execute('CREATE TABLE period_reports(id TEXT,scope_key TEXT,facts_json TEXT)')
+        db.execute('INSERT INTO period_reports VALUES(?,?,?)',(job['id'],json.dumps(scope,sort_keys=True,separators=(',',':')),json.dumps(context)))
+    stale=supplement.attach_saved(enriched,scope,db_path)
+    assert stale['result']['ai']['status']=='partial'
+    assert 'supplementalReviews' not in stale['result']['ai']
+    assert supplement_path.read_text(encoding='utf8')
+
+
+@pytest.mark.asyncio
+async def test_history_entry_does_not_reexpose_stale_enriched_supplement(monkeypatch,tmp_path):
+    from blacklake import period_api
+    from unittest.mock import AsyncMock
+    job,context,_,missing=fixture(monkeypatch)
+    scope={'tenant_id':'T','source_factory_id':'F','connector':'blacklake'}
+    _,_,binding=supplement.plan(job,context)
+    supplement_path=tmp_path/'analysis-supplements'/(job['id']+'.json')
+    supplement.save(supplement_path,{**binding,'scope':scope,'accepted':{f['id']:review(f) for f in missing},'calls':[],'status':'ready'})
+    enriched=supplement.attach(job,context,scope,supplement_path)
+    legacy={key:value for key,value in binding.items()
+            if key not in ('checkOptions','validationVersion')}
+    supplement.save(supplement_path,{**legacy,'scope':scope,'accepted':{f['id']:review(f) for f in missing},'calls':[],'status':'ready'})
+    db_path=tmp_path/'reports.sqlite3'
+    with sqlite3.connect(db_path) as db:
+        db.execute('CREATE TABLE period_reports(id TEXT,scope_key TEXT,facts_json TEXT)')
+        db.execute('INSERT INTO period_reports VALUES(?,?,?)',(job['id'],json.dumps(scope,sort_keys=True,separators=(',',':')),json.dumps(context)))
+    monkeypatch.setattr(period_api,'context',AsyncMock(return_value=scope))
+    monkeypatch.setenv('BLACKLAKE_PERIOD_REPORT_DB',str(db_path))
+    monkeypatch.setattr(period_api.runtime,'store',lambda:SimpleNamespace(list=lambda *args:[enriched]))
+    response=await period_api.history(object())
+    result=response['data'][0]['result']
+    assert result['ai']['status']=='partial'
+    assert 'supplementalReviews' not in result['ai']
+    assert 'supplementalReviews' not in result['sectionInsights'][0]
+
+
+@pytest.mark.asyncio
+async def test_legacy_checkpoint_restarts_without_reusing_unversioned_reviews(monkeypatch,tmp_path):
+    from smartbi.services import alert_local_ai,alert_ai_coordination
+    job,context,_,missing=fixture(monkeypatch)
+    scope={'tenant_id':'T','source_factory_id':'F','connector':'blacklake'}
+    _,_,binding=supplement.plan(job,context)
+    legacy={key:value for key,value in binding.items()
+            if key not in ('checkOptions','validationVersion')}
+    path=tmp_path/'legacy-recovery.json'
+    supplement.save(path,{**legacy,'scope':scope,'accepted':{missing[0]['id']:review(missing[0])},
+                          'calls':[],'rejections':[],'status':'ready'})
+    monkeypatch.setattr(alert_local_ai,'provider_config',lambda:{'transport':'ssh','model':'local'})
+    calls=[]
+    def infer(_infer,payload,*args):
+        facts=json.loads(payload['messages'][1]['content'])['facts']
+        calls.append([fact['id'] for fact in facts])
+        return {'reviews':[review(fact) for fact in facts]}
+    monkeypatch.setattr(alert_ai_coordination,'run',infer)
+    result=await supplement.complete(job,context,scope,path,1,batch_size=20)
+    assert calls==[[fact['id'] for fact in missing]]
+    assert result['result']['ai']['analysisFactCoverage']['remaining']==0
+    state=json.loads(path.read_text(encoding='utf8'))
+    assert state['validationVersion']==binding['validationVersion']
+
+
 def test_saved_overlay_cannot_load_another_factorys_facts(monkeypatch,tmp_path):
     job,context,_,missing=fixture(monkeypatch);scope={'tenant_id':'T','source_factory_id':'F','connector':'blacklake'}
     _,_,binding=supplement.plan(job,context)

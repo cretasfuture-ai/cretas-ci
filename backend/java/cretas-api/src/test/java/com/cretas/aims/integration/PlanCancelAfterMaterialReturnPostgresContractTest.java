@@ -129,6 +129,7 @@ import static org.mockito.Mockito.when;
 class PlanCancelAfterMaterialReturnPostgresContractTest {
 
     private static final String F = "PCMR-PG";
+    private static final String OTHER = "PCMR-PG-OTHER";
     /** 与 FactoryMaterialRequisitionServiceImpl 写入的退料流水来源同值 (字面量: 流水落库的就是这个串)。 */
     private static final String MATERIAL_RETURN = "MATERIAL_RETURN";
 
@@ -709,6 +710,24 @@ class PlanCancelAfterMaterialReturnPostgresContractTest {
                 var pending = controller.enter(F,stock,entry).getData();
                 assertThat(pending.workflowId()).isNotBlank();
                 assertThat(pending.updatedBatches()).isZero();
+                // A second plan claims the same source between entry and approval.
+                assertThat(jdbc.update("""
+                        UPDATE production_interim_settlement SET summary=summary ||
+                            jsonb_build_object('stopCostPending',true,'stopCostPendingSemiAnchors',jsonb_build_array(?::text))
+                        WHERE factory_id=? AND production_plan_id<>? AND deleted_at IS NULL
+                          AND production_plan_id IN (SELECT production_plan_id FROM pending_semi_outputs
+                              WHERE factory_id=? AND anchor=?)
+                        """, anchor, F, pool.planId(), F, anchor)).isPositive();
+                assertThat(jdbc.update("UPDATE approval_workflow_instances SET status='APPROVED' WHERE factory_id=? AND id=?",
+                        F, pending.workflowId())).isOne();
+                assertCostConflict(() -> costEntry.approve(F,pending.entryId(),pending.workflowId(),7L,97L),
+                        "SEMI_COST_STALE");
+                assertThat(jdbc.queryForObject("SELECT version FROM semi_finished_inventory WHERE factory_id=? AND id=? AND unit_cost IS NULL",
+                        Long.class,F,stock)).isEqualTo(pool.version());
+                assertThat(jdbc.queryForObject("SELECT count(*) FROM pending_semi_cost_effects WHERE entry_id=?",
+                        Integer.class,pending.entryId())).isZero();
+                assertThat(jdbc.queryForObject("SELECT count(*) FROM pending_semi_cost_entries WHERE factory_id=? AND stock_id=?",
+                        Integer.class,F,stock)).isOne();
                 assertThat(jdbc.queryForObject("""
                         SELECT count(*) FROM pending_semi_outputs o JOIN finished_goods_batches f
                         ON f.factory_id=o.factory_id AND f.id=o.batch_id
@@ -1375,6 +1394,73 @@ class PlanCancelAfterMaterialReturnPostgresContractTest {
                     .producedQuantity(BigDecimal.ONE).availableQuantity(BigDecimal.ONE).build());
             semiLedger.save(WipLedgerEntries.clerkProductionRow(factoryId, stock, BigDecimal.ONE, null, 7L));
         });
+    }
+
+    @Test
+    void pendingSemiCostListShowsMultiPlanAttributionButKeepsEntryFailClosed() {
+        if (!Boolean.TRUE.equals(jdbc.queryForObject(
+                "select to_regclass('pending_semi_cost_entries') is not null", Boolean.class))) {
+            new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                    new org.springframework.core.io.ClassPathResource("db/flyway/V20261215_6791__pending_semi_cost_entry.sql"))
+                    .execute(jdbc.getDataSource());
+        }
+        String anchor = "B848-SHARED-" + UUID.randomUUID();
+        java.util.function.BinaryOperator<String> sharedAnchor = (ignoredPlan, ignoredProduct) -> anchor;
+        Fixture first = postedStockPlan(false, Map.of("finishedQuantity", 0), F,
+                UUID.randomUUID().toString(), sharedAnchor);
+        Fixture second = postedStockPlan(false, Map.of("finishedQuantity", 0), F,
+                UUID.randomUUID().toString(), sharedAnchor);
+        Fixture single = postedStockPlan(false, Map.of("finishedQuantity", 0), F,
+                UUID.randomUUID().toString(), (plan, product) -> "B848-SINGLE-" + plan);
+        pendingCostPool(F, anchor);
+        String singleAnchor = "B848-SINGLE-" + single.planId();
+        pendingCostPool(F, singleAnchor);
+        jdbc.update("""
+                UPDATE production_interim_settlement
+                SET summary = summary || jsonb_build_object('stopCostPending', true,
+                    'stopCostPendingSemiAnchors', jsonb_build_array(CASE WHEN production_plan_id=? THEN ? ELSE ? END))
+                WHERE factory_id=? AND production_plan_id IN (?, ?, ?)
+                """, single.planId(), singleAnchor, anchor, F, first.planId(), second.planId(), single.planId());
+        jdbc.update("UPDATE production_plans SET status='COMPLETED' WHERE id IN (?, ?, ?)",
+                first.planId(), second.planId(), single.planId());
+
+        var account = new com.cretas.aims.entity.User();
+        account.setId(7L);
+        account.setFactoryId(F);
+        account.setIsActive(true);
+        account.setRoleCode("finance_manager");
+        doReturn(java.util.Optional.of(account)).when(users).findByIdAndFactoryId(7L, F);
+        when(permissions.hasPermission(account, "finance:read_write")).thenReturn(true);
+        var actor = new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 7L, F, "finance_manager");
+        try (var ignored = AuthenticatedActor.trustedAsyncScope(actor)) {
+            var rows = costEntry.list(F);
+            var shared = rows.stream().filter(p -> anchor.equals(p.batch())).findFirst().orElseThrow();
+            assertThat(shared.ambiguous()).isTrue();
+            assertThat(shared.planId()).isNull();
+            assertThat(shared.plans()).extracting(PendingSemiCostService.PlanOption::planId)
+                    .containsExactlyInAnyOrder(first.planId(), second.planId());
+            assertThat(shared.plans()).allSatisfy(plan -> assertThat(plan.period()).isEqualTo("2026-11"));
+            var ordinary = rows.stream().filter(p -> singleAnchor.equals(p.batch())).findFirst().orElseThrow();
+            assertThat(ordinary.ambiguous()).isFalse();
+            assertThat(ordinary.planId()).isEqualTo(single.planId());
+            assertThatThrownBy(() -> costEntry.enter(F, shared.stockId(),
+                    new PendingSemiCostService.Entry(BigDecimal.ONE, "B848", null,
+                            shared.version(), "B848", "kg")))
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            ex -> assertThat(ex.getErrorCode()).isEqualTo("SEMI_COST_STALE"));
+        }
+
+        var other = new com.cretas.aims.entity.User();
+        other.setId(8L);
+        other.setFactoryId(OTHER);
+        other.setIsActive(true);
+        other.setRoleCode("finance_manager");
+        doReturn(java.util.Optional.of(other)).when(users).findByIdAndFactoryId(8L, OTHER);
+        when(permissions.hasPermission(other, "finance:read_write")).thenReturn(true);
+        try (var ignored = AuthenticatedActor.trustedAsyncScope(
+                new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 8L, OTHER, "finance_manager"))) {
+            assertThat(costEntry.list(OTHER)).isEmpty();
+        }
     }
 
     private void assertStopBlocked(Fixture f, String code, String expectedText) {

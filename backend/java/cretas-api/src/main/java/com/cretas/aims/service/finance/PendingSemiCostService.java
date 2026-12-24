@@ -34,8 +34,10 @@ public class PendingSemiCostService {
     @org.springframework.context.annotation.Lazy
     private com.cretas.aims.service.voucher.VoucherService vouchers;
 
+    public record PlanOption(String planId, String period) {}
     public record Pool(long stockId, String planId, String batch, String product, BigDecimal quantity,
-                       String unit, long version, long outputs, long shipments) {}
+                       String unit, long version, long outputs, long shipments,
+                       boolean ambiguous, List<PlanOption> plans) {}
     public record Entry(@NotNull @DecimalMin(value="0", inclusive=false) @Digits(integer=10, fraction=4) BigDecimal unitCost,
                         @NotBlank @Size(max=200) String documentRef, @Size(max=500) String attachmentRef,
                         @NotNull @PositiveOrZero Long version, @NotBlank @Size(max=100) String idempotencyKey,
@@ -47,16 +49,17 @@ public class PendingSemiCostService {
 
     private static final String POOL = """
             SELECT i.id, p.id plan, i.intermediate_batch_no anchor, i.product_type_id, i.produced_quantity,
-                   i.unit, i.version,
+                   i.unit, i.version, candidates.plan_count, candidates.period,
                    (SELECT count(DISTINCT o.batch_id) FROM pending_semi_outputs o
                     WHERE o.factory_id=i.factory_id AND o.anchor=i.intermediate_batch_no) outputs,
                    (SELECT count(DISTINCT m.line_id) FROM pending_semi_outputs o
                     JOIN semi_cost_shipments m ON m.factory_id=o.factory_id AND m.batch_id=o.batch_id
                     WHERE o.factory_id=i.factory_id AND o.anchor=i.intermediate_batch_no) shipments
             FROM semi_finished_inventory i
-            JOIN production_interim_settlement s ON s.factory_id=i.factory_id AND s.deleted_at IS NULL
-                AND CAST(s.id AS text)=(
-                  SELECT min(CAST(src.id AS text)) FROM production_interim_settlement src
+            JOIN LATERAL (
+                  SELECT min(CAST(src.id AS text)) settlement_id, count(*) OVER () plan_count,
+                         to_char(min(src.posted_at),'YYYY-MM') period
+                  FROM production_interim_settlement src
                   WHERE src.factory_id=i.factory_id AND src.deleted_at IS NULL AND (
                     (src.summary->>'stopCostPending'='true'
                      AND jsonb_exists(src.summary->'stopCostPendingSemiAnchors',i.intermediate_batch_no))
@@ -73,10 +76,16 @@ public class PendingSemiCostService {
                         WHERE r.factory_id=src.factory_id AND r.plan_id=src.production_plan_id
                           AND r.interim_settled_at=src.posted_at AND r.deleted_at IS NULL
                           AND r.batch_number=i.intermediate_batch_no AND r.row_payload->>'finished'='false')))
-                  ) HAVING count(DISTINCT src.production_plan_id)=1)
+                  ) GROUP BY src.production_plan_id
+            ) candidates ON true
+            JOIN production_interim_settlement s ON s.factory_id=i.factory_id
+                AND CAST(s.id AS text)=candidates.settlement_id AND s.deleted_at IS NULL
             JOIN production_plans p ON p.id=s.production_plan_id AND p.factory_id=i.factory_id
                 AND p.status='COMPLETED' AND p.deleted_at IS NULL
-            WHERE i.factory_id=? AND i.deleted_at IS NULL AND i.unit_cost IS NULL
+            WHERE i.factory_id=? AND i.deleted_at IS NULL
+            """;
+    private static final String NOT_ENTERED = """
+                AND i.unit_cost IS NULL
                 AND NOT EXISTS (SELECT 1 FROM pending_semi_cost_entries a
                                 WHERE a.factory_id=i.factory_id AND a.stock_id=i.id)
             """;
@@ -108,10 +117,16 @@ public class PendingSemiCostService {
     }
 
     private List<Pool> pools(String factory, Long id) {
-        return jdbc.query(POOL + (id == null ? " ORDER BY i.id" : " AND i.id=? FOR UPDATE OF i,s,p"),
+        return attribution(factory, id, NOT_ENTERED);
+    }
+
+    private List<Pool> attribution(String factory, Long id, String availability) {
+        return jdbc.query(POOL + availability + (id == null ? " ORDER BY i.id,p.id" : " AND i.id=? ORDER BY p.id FOR UPDATE OF i,s,p"),
                 (rs, n) -> new Pool(rs.getLong("id"), rs.getString("plan"), rs.getString("anchor"),
                         rs.getString("product_type_id"), rs.getBigDecimal("produced_quantity"), rs.getString("unit"),
-                        rs.getLong("version"), rs.getLong("outputs"), rs.getLong("shipments")),
+                        rs.getLong("version"), rs.getLong("outputs"), rs.getLong("shipments"),
+                        rs.getLong("plan_count") > 1,
+                        List.of(new PlanOption(rs.getString("plan"), rs.getString("period")))),
                 id == null ? new Object[]{factory} : new Object[]{factory,id});
     }
 
@@ -119,7 +134,17 @@ public class PendingSemiCostService {
     @Transactional(readOnly = true)
     public List<Pool> list(String factory) {
         actor(factory);
-        return pools(factory, null);
+        var grouped = new LinkedHashMap<Long,Pool>();
+        for (var row : pools(factory, null)) {
+            if (!row.ambiguous()) {
+                grouped.put(row.stockId(), row);
+                continue;
+            }
+            grouped.computeIfAbsent(row.stockId(), key -> new Pool(key, null, row.batch(), row.product(),
+                    row.quantity(), row.unit(), row.version(), row.outputs(), row.shipments(), true,
+                    new ArrayList<>())).plans().addAll(row.plans());
+        }
+        return List.copyOf(grouped.values());
     }
 
     @Transactional
@@ -131,7 +156,8 @@ public class PendingSemiCostService {
                     WHERE factory_id=? AND stock_id=? AND idempotency_key=?)
                 """, Boolean.class, factory, stock, input.idempotencyKey().trim()))) throw conflict("DUPLICATE");
         var candidates = pools(factory, stock);
-        if (candidates.size()!=1 || candidates.getFirst().version()!=input.version()) throw conflict("STALE");
+        if (candidates.size()!=1 || candidates.getFirst().ambiguous()
+                || candidates.getFirst().version()!=input.version()) throw conflict("STALE");
         Pool pool = candidates.getFirst();
         if (pool.unit()==null || pool.unit().isBlank() || pool.quantity()==null || pool.quantity().signum()<=0)
             throw conflict("INCOMPLETE");
@@ -173,11 +199,16 @@ public class PendingSemiCostService {
                 WHERE a.factory_id=? AND a.id=? AND a.workflow_id=? AND a.entered_by=?
                     AND (i.unit_cost IS NULL OR i.unit_cost=a.unit_cost) FOR UPDATE OF a,i
                 """,(rs,n) -> new Review(new Pool(rs.getLong(1),rs.getString(2),rs.getString(3),null,
-                rs.getBigDecimal(5),rs.getString(4),rs.getLong(6),0,0),rs.getBigDecimal(7)),
+                rs.getBigDecimal(5),rs.getString(4),rs.getLong(6),0,0,false,List.of()),rs.getBigDecimal(7)),
                 factory,entry,workflowId,author);
         if (reviews.size()!=1 || reviewer==author) throw conflict("STALE");
         var review = reviews.getFirst();
         var pool = review.pool();
+        // The entry already exists and its stock may be priced. Recheck the
+        // current source plans under the factory lock before replaying costs.
+        var sources = attribution(factory, pool.stockId(), "");
+        if (sources.size()!=1 || sources.getFirst().ambiguous()
+                || !sources.getFirst().planId().equals(pool.planId())) throw conflict("STALE");
         replay(factory,pool.stockId(),new Entry(review.cost(),null,null,pool.version(),null,pool.unit()),
                 pool,entry,pool.version()+1,author,reviewer);
     }

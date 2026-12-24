@@ -102,6 +102,7 @@ import { askPromptLabel } from './components/chat/askPromptLabel';
 import FactoryAnalysisChat from './FactoryAnalysisChat.vue';
 import { markAnalysisUnhelpful } from '@/api/smartbi/analysis-feedback';
 import { readAskHistory, saveAskHistoryMessage } from '@/api/smartbi/askHistory';
+import { isFactoryConfigAvailable, requestFactoryConfigHandoff } from '@/composables/factoryConfigHandoff';
 import { fromStoredMessage, storedSignature, toStoredMessage } from './askAnswerHistory';
 import AnswerBlocksView from './components/chat/AnswerBlocksView.vue';
 import { answerTable, chartForAnswerTable, excelTableRows, isTimeSeries, parseAnswerBlocks, SHORT_TIME_SERIES_LIMIT, tableChartView, type AnswerBlocks, type AnswerTable, type FollowUp } from './components/chat/answerBlocks';
@@ -111,6 +112,7 @@ const { t, locale } = i18n.global;
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
+const factoryConfigAvailable = computed(() => isFactoryConfigAvailable(factoryId.value));
 
 /**
  * 图下「一图一分析」的金额/占比可见性 (问题 51 余项, LSM-COSTBI-Q51-SHARE-TEXT)。
@@ -234,6 +236,8 @@ interface ChatMessage {
   // PREVIEW / DEMO_WRITE_BLOCKED / PENDING_APPROVAL / NO_PERMISSION / PERMISSION_DENIED)
   // 的完整响应挂到消息上, 模板据此渲染 AiOperationCard / 咨询 tab 拦截卡, 取代默认气泡.
   operationResponse?: IntentExecuteResponse;
+  /** Explicit handoff to the existing, capability-gated factory config drawer. */
+  factoryConfigHandoff?: { factoryId: string; input: string };
 }
 
 interface RestaurantConversationContext {
@@ -1413,6 +1417,12 @@ function handleJumpToOperate(message: ChatMessage) {
   }
 }
 
+function handoffFactoryConfig(message: ChatMessage): void {
+  const handoff = message.factoryConfigHandoff;
+  if (!handoff) return;
+  requestFactoryConfigHandoff(handoff);
+}
+
 function openOperateDraft(message: ChatMessage) {
   if (!hasAnyWrite.value) return;
   activeAiTab.value = 'operate';
@@ -1554,6 +1564,9 @@ async function tryJavaIntentChat(
     if (i === -1) return 'handled';
     const msg = chatHistory.value[i];
     msg.degradedNotice = degradedNotice(res);
+    if (res.intentCode === 'FACTORY_CONFIG_AGENT' && query.trim() && factoryId) {
+      msg.factoryConfigHandoff = { factoryId, input: query.trim() };
+    }
     const responseStatus = String(res.status || '').toUpperCase();
     if (responseStatus === 'PAGINATION_REFUSED' ||
         (pageRequest && responseStatus !== 'SUCCESS' && responseStatus !== 'COMPLETED')) {
@@ -3505,6 +3518,17 @@ function handleKeydown(event: KeyboardEvent) {
                 <el-button type="primary" :size="uiBtnSize" :icon="Refresh" @click="handleIncompleteRetry(message)">{{ t('common.ask.retry') }}</el-button>
               </div>
               <template v-else>
+                <div
+                  v-if="message.role === 'assistant' && factoryConfigAvailable && message.factoryConfigHandoff && !message.loading && !message.streaming"
+                  class="factory-config-handoff"
+                >
+                  <el-button
+                    type="primary"
+                    :size="uiBtnSize"
+                    data-testid="factory-config-handoff"
+                    @click="handoffFactoryConfig(message)"
+                  >{{ t('common.factoryConfigAssistant.title') }}</el-button>
+                </div>
                 <!-- AI 读写分离: 咨询 tab 撞写意图 → 拦截卡 (前往操作页 / 只读提示) -->
                 <AiReadOnlyWriteNotice
                   v-if="message.role === 'assistant' && message.operationResponse?.writeNotAllowed?.type === 'WRITE_NOT_ALLOWED_HERE'"

@@ -1336,5 +1336,8 @@
   "common.attachmentUpload.add": "c8a47d0018480abe1867d4b1248d830a7d3ce6d01a70411bf331e7c7d43e87e5",
   "common.attachmentUpload.sizeLimit": "155179d3cb5e3826244607a5b11e73486ce171761f13381d9a276b0dfa0fe20c",
   "common.compatTable.selectAll": "3a5040b68abf75f96f27ffe441fe8876250befeb6b51b0232c347e58fc42bb28",
-  "common.compatTable.selectRow": "ed2b49c6a73e42788a2b30934ece243d7cf7e14d1fd3864a47d5dcfb5b5a05bb"
+  "common.compatTable.selectRow": "ed2b49c6a73e42788a2b30934ece243d7cf7e14d1fd3864a47d5dcfb5b5a05bb",
+  "common.semiCost.ambiguous": "931b9c982254e492e16fc3e6821967b138c3ee2742edf0a9d130593155e4513a",
+  "common.semiCost.ambiguousHint": "b774d1603c7773c36602f8bb7e22f87cc2456eae85eb45a45470eed27c8a2376",
+  "common.semiCost.reviewOnly": "9cd2beaf4d3d03c99a09a21f151c031d1317e8f10b68acde3f40049770e0a950"
 }

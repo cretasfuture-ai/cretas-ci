@@ -105,7 +105,7 @@ async def run_refresh(factory_ids: list[str] | None) -> int:
             for enabled, name, run in (
                 (row["has_production"], "factory_production", run_factory_etl_with_retry),
                 (row["has_external_cost"], "external_cost", sync_external_cost),
-                (row["has_external_ops"], "external_ops", sync_external_ops),
+                (bool(row["has_external_ops"]) if "has_external_ops" in row else False, "external_ops", sync_external_ops),
                 (row["has_material_batches"], "supplier_price", run_supplier_price_ingest),
             ):
                 if enabled:

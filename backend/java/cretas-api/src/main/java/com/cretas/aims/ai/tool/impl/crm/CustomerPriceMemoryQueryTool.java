@@ -1,16 +1,22 @@
 package com.cretas.aims.ai.tool.impl.crm;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.dto.customer.CustomerDTO;
 import com.cretas.aims.entity.CustomerPriceHistory;
 import com.cretas.aims.entity.ProductType;
 import com.cretas.aims.repository.ProductTypeRepository;
+import com.cretas.aims.security.PriceSensitive;
 import com.cretas.aims.service.CustomerPriceMemoryService;
 import com.cretas.aims.service.CustomerService;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
+import com.cretas.aims.service.integration.ExternalSystem;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.util.*;
 
 /**
@@ -40,6 +46,12 @@ public class CustomerPriceMemoryQueryTool extends AbstractBusinessTool {
 
     @Autowired
     private ProductTypeRepository productTypeRepository;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -94,6 +106,23 @@ public class CustomerPriceMemoryQueryTool extends AbstractBusinessTool {
 
         log.info("S-PRICE-1 记忆价查询 - 工厂={}, customerId={}, customerName={}, productTypeId={}",
                 factoryId, customerId, customerName, productTypeId);
+
+        if (externalIntegrationService != null
+                && externalIntegrationService.hasActiveIntegration(factoryId, ExternalSystem.BLACKLAKE)) {
+            if (context == null || !replyShowsPriceSpec(context, PriceSensitive.SALES_OR_FINANCE)) {
+                throw new com.cretas.aims.exception.BusinessException(403,
+                        "协议价格属于敏感商业数据，当前账号暂无销售价格查看权限。");
+            }
+            String blKeyword = (customerName != null && !customerName.isBlank()) ? customerName.trim()
+                    : ((productTypeId != null && !productTypeId.isBlank()) ? productTypeId.trim() : "customer");
+            LocalDate today = LocalDate.now();
+            Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                    externalIntegrationService, blacklakeMetricClient, factoryId,
+                    "partner_price", null, blKeyword, today, today, "客户协议价");
+            if (blacklake != null) {
+                return blacklake;
+            }
+        }
 
         // 解析客户 (优先 ID, 否则走实体解析公共能力: 本厂客户全名精确匹配; 同名全部列出, 零命中给候选, 都不自动选)
         List<CustomerDTO> visible = customerService.searchCustomersInActorScope(factoryId, null);

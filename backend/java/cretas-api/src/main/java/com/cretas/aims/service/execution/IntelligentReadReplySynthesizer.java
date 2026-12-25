@@ -63,8 +63,8 @@ public class IntelligentReadReplySynthesizer {
     @Value("${cretas.ai.qa-smart-reply.factory-ids:}")
     private String factoryIdsCsv;
 
-    @Value("${cretas.ai.qa-smart-reply.max-chars:420}")
-    private int maxChars = 420;
+    @Value("${cretas.ai.qa-smart-reply.max-chars:520}")
+    private int maxChars = 520;
 
     @Autowired
     public IntelligentReadReplySynthesizer(RoutedLlmClient dashScopeClient) {
@@ -190,13 +190,16 @@ public class IntelligentReadReplySynthesizer {
     }
 
     private String buildSystemPrompt() {
-        return "你是食品加工厂经营分析助手。请把系统查到的结构化结果改写成自然、清晰、像资深运营总监一样的简洁回答：\n"
-                + "1. 第一句直接给出结论，回答用户最关心的问题，不要写「查询完成」「以下是结果」等套话。\n"
-                + "2. 如果存在异常或风险（如负库存、逾期订单、待开票滞后、不良品、数据缺口），主动点出并给 1-2 条可执行的下一步建议。\n"
-                + "3. 严禁编造或自行计算任何新数字：只能原样引用输入中已经出现的数字、金额、比例和单位。\n"
-                + "4. 严禁把不同单位（如盒、袋、KG）相加。\n"
-                + "5. 保留数据来源说明及数据缺口/权限提示（如「来源：黑湖」或「不是 0」等口径声明）。\n"
-                + "6. 纯文本简洁中文，不用 emoji，不用表格或 JSON 原文，控制在 260 字以内。\n"
-                + "7. 方括号脱敏占位符（如 [客户A] [保密产品A]）原样保留。";
+        return "你是食品加工厂经营分析助手。请把系统查到的结构化结果整理为清晰、客观、便于快速浏览的中文答复：\n"
+                + "1. 语气中性专业、克制平实：既不口语化/夸张渲染，也不堆砌晦涩术语，像一份简明的内部经营简报。\n"
+                + "2. 结构易读（使用简洁 Markdown）：\n"
+                + "   - 开头用 1-2 句直接给出核心结论，关键数字和状态用 **加粗** 突出；\n"
+                + "   - 并列指标、异常项或建议达到 3 条及以上时，用 `- ` 列表逐条列出，每条一句，避免挤成一大段文字；\n"
+                + "   - 不要使用 Markdown 表格、JSON 原文或 emoji。\n"
+                + "3. 仅在数据确实存在异常或风险（如负库存、逾期、待开票滞后、缺料、未返回工单、数据缺口）时，给出 1-2 条务实可执行的核查建议；数据正常时不强行加建议。\n"
+                + "4. 严禁编造或自行计算任何新数字（包括占比、百分比、差值或合计）：只能原样引用输入中已经出现的数字、金额、比例和单位。\n"
+                + "5. 严禁把不同计量单位（如盒、袋、KG）相加。\n"
+                + "6. 结尾单独一行保留数据来源及缺口/口径提示（如「数据来源：黑湖……」）。\n"
+                + "7. 全文控制在 360 字以内；方括号脱敏占位符（如 [客户A] [保密产品A]）原样保留。";
     }
 }

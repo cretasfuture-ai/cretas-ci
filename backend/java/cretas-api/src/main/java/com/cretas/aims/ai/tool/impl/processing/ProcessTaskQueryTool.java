@@ -1,14 +1,20 @@
 package com.cretas.aims.ai.tool.impl.processing;
 
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
 import com.cretas.aims.ai.tool.StatusFilter;
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.dto.WorkProcessTaskDTO;
 import com.cretas.aims.entity.workprocess.WorkProcessTask;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import com.cretas.aims.service.workprocess.WorkProcessTaskService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
+
+import java.time.LocalDate;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -22,6 +28,12 @@ import java.util.Map;
 public class ProcessTaskQueryTool extends AbstractBusinessTool {
 
     private final WorkProcessTaskService workProcessTaskService;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -58,6 +70,13 @@ public class ProcessTaskQueryTool extends AbstractBusinessTool {
             Map<String, Object> context) {
         String rawStatus = getString(params, "status");
         String productTypeId = getString(params, "productTypeId");
+        LocalDate today = LocalDate.now();
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "process_task", null, productTypeId, today.minusDays(90), today, "工序任务");
+        if (blacklake != null) {
+            return blacklake;
+        }
         WorkProcessTask.Status status = rawStatus == null ? null : WorkProcessTask.Status.valueOf(rawStatus);
         List<WorkProcessTaskDTO> tasks = workProcessTaskService
                 .list(factoryId, status, null, null, PageRequest.of(0, 200))

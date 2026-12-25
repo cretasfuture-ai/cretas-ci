@@ -172,10 +172,10 @@ class ToolReadPermissionUsabilityContractTest {
             assertThat(admins).isPositive();
         }
         System.out.printf("R6 pairs=%d granted=%d original=%d extended=%d%n", pairs, granted, original, restricted);
-        assertThat(pairs).isEqualTo(17342); // 2026-12-25 P2.3: +1 READ tool accounts_payable_query (+2*29=58)
-        assertThat(granted).isEqualTo(10238); // bom_recipe_query (-22/factory); +1 accounts_payable_query (+8/factory)
-        assertThat(original).isEqualTo(216); // +1 accounts_payable_query (+3/factory)
-        assertThat(restricted).isEqualTo(8316); // -21/factory; +1 accounts_payable_query (+5/factory)
+        assertThat(pairs).isEqualTo(17400); // 2026-12-26 P2.4: +1 READ tool outsource_task_query (+2*29=58)
+        assertThat(granted).isEqualTo(10276); // +1 outsource_task_query (+19*2=38)
+        assertThat(original).isEqualTo(216); // +1 outsource_task_query (+0)
+        assertThat(restricted).isEqualTo(8348); // +1 outsource_task_query (+16*2=32)
     }
 
     private static boolean changedProseOrCount(JsonNode before, JsonNode after) {

@@ -106,9 +106,18 @@ public class AccountsReceivableAgingTool extends AbstractBusinessTool {
         }
         if (access.wholeFactory()) {
             LocalDate today = LocalDate.now();
+            String view = getString(params, "view");
+            String intentCode = context != null && context.get("intentCode") != null
+                    ? String.valueOf(context.get("intentCode")) : "";
+            boolean wantDocuments = "receipt".equalsIgnoreCase(view)
+                    || "document".equalsIgnoreCase(view)
+                    || "CUSTOMER_RECEIPT_QUERY".equalsIgnoreCase(intentCode);
+            String blMetric = wantDocuments ? "ar_document" : "partner_ledger";
+            String blKeyword = wantDocuments ? getString(params, "customerName") : "customer";
+            String blWhat = wantDocuments ? "收款单与应收单据" : "客户应收与待开票";
             Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
                     externalIntegrationService, blacklakeMetricClient, factoryId,
-                    "partner_ledger", null, "customer", today, today, "客户应收与待开票");
+                    blMetric, null, blKeyword, today, today, blWhat);
             if (blacklake != null) {
                 return blacklake;
             }

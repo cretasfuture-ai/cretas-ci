@@ -110,6 +110,8 @@ class ExternalIntegrationMigrationPostgresContractTest {
                     List.of("report_output", "project_cost", "production_issue", "project_cost_process", "sales_order"));
             statement.execute(new String(new ClassPathResource("db/flyway/V20261225_02__external_snapshot_full_operations.sql").getInputStream().readAllBytes(),
                     StandardCharsets.UTF_8));
+            statement.execute(new String(new ClassPathResource("db/flyway/V20261226_01__external_snapshot_aux_datasets.sql").getInputStream().readAllBytes(),
+                    StandardCharsets.UTF_8));
             assertCheckListsExactly(connection, schema, "ck_ess_dataset", datasets);
             assertDoesNotThrow(() -> statement.execute(snap + "('F1', 'blacklake', 'project_cost_process',"
                     + " '2026-11-15 00:01', 1, '[]', '" + HASH_A + "')"));

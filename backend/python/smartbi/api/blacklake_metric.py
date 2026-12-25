@@ -41,6 +41,12 @@ class MetricBody(BaseModel):
         "partner_ledger",
         "process_cost",
         "overview",
+        "invoicing_detail",
+        "process_task",
+        "purchase_requirement",
+        "outsource",
+        "partner_price",
+        "ar_document",
     ]
     start_date: date = Field(alias="startDate")
     end_date: date = Field(alias="endDate")
@@ -83,14 +89,17 @@ async def query_metric(body: MetricBody, request: Request):
         return _fail(503, "SOURCE_UNAVAILABLE", "黑湖快照读取失败")
     if result.status == "not_configured":
         return _fail(409, "NOT_CONFIGURED", result.text)
+    data = {
+        "answer": result.text, "status": result.status, "metric": body.metric, "scope": result.scope,
+        "startDate": body.start_date.isoformat(), "endDate": body.end_date.isoformat(),
+        "source": "blacklake", "collectedAt": result.collected_at, "stale": result.stale,
+    }
+    if result.chart_config:
+        data["chartConfig"] = result.chart_config
     return {
         "success": True,
         "message": None,
-        "data": {
-            "answer": result.text, "status": result.status, "metric": body.metric, "scope": result.scope,
-            "startDate": body.start_date.isoformat(), "endDate": body.end_date.isoformat(),
-            "source": "blacklake", "collectedAt": result.collected_at, "stale": result.stale,
-        },
+        "data": data,
     }
 
 
@@ -139,5 +148,10 @@ async def query_operational_summary(body: OperationalSummaryBody, request: Reque
             "salesFulfillment": res.sales_fulfillment,
             "bom": res.bom,
             "partnerLedger": res.partner_ledger,
+            "purchaseRequirementShortageCount": res.purchase_requirement_shortage_count,
+            "outsourceTaskCount": res.outsource_task_count,
+            "outsourceOpenCount": res.outsource_open_count,
+            "unreturnedWorkOrderCount": res.unreturned_work_order_count,
+            "overdueReceivableCount": res.overdue_receivable_count,
         },
     }

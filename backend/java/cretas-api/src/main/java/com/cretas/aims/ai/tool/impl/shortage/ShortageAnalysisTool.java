@@ -1,7 +1,10 @@
 package com.cretas.aims.ai.tool.impl.shortage;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.entity.inventory.SalesOrder;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import com.cretas.aims.service.shortage.ShortageAnalysisService;
 import com.cretas.aims.service.shortage.dto.ProcurementSuggestion;
 import com.cretas.aims.service.shortage.dto.ProductionPlanSuggestion;
@@ -10,6 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
+
+import java.time.LocalDate;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -49,6 +54,12 @@ public class ShortageAnalysisTool extends AbstractBusinessTool {
     @Autowired
     @Lazy
     private com.cretas.aims.service.PermissionService permissionService;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     /** 全厂缺料总览最多分析的在途订单数 (按交期最近的先查)。 */
     static final int OVERVIEW_ORDER_LIMIT = 20;
@@ -96,6 +107,13 @@ public class ShortageAnalysisTool extends AbstractBusinessTool {
         if (salesOrderId == null || salesOrderId.isBlank()) {
             if (!canSeeOverview(factoryId, context)) {
                 return overviewDenied();
+            }
+            LocalDate today = LocalDate.now();
+            Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                    externalIntegrationService, blacklakeMetricClient, factoryId,
+                    "purchase_requirement", null, null, today, today, "采购需求与缺料");
+            if (blacklake != null) {
+                return blacklake;
             }
             var owners = businessRowScope.recordAccessForExecution(factoryId, getUserId(context), getUserRole(context)).creatorIds();
             List<Long> nameOwners = com.cretas.aims.ai.tool.PersonalViewGrants.customerNameOwners(personalViewGrants, owners, context);

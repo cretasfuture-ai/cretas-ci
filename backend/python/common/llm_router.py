@@ -2461,8 +2461,9 @@ def _apply_slot_params(slot: SLOT, account: str, model: str,
                 and isinstance(schema, dict) and schema.get("name") == "factory_business_scope"
                 and fmt.get("type") == "json_schema"):
             p["response_format"] = {"type": "json_object"}
-        p.pop("max_tokens", None)
-        p.pop("max_completion_tokens", None)
+        if account != "local_canada":
+            p.pop("max_tokens", None)
+            p.pop("max_completion_tokens", None)
     if "temperature" in prof:
         p["temperature"] = prof["temperature"]
     if is_aliyun and model in _NO_JSON_MODE_MODELS:

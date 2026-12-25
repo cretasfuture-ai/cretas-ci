@@ -44,16 +44,8 @@ CONFIDENCE_SCORES: Dict[str, float] = {
 }
 
 UNIFIED_SYSTEM_PROMPT = """你是食品加工厂 ERP 与 SmartBI 系统的统一意图路由器。
-严格只输出一个合法 JSON 对象，不要输出任何额外说明或多余文字：
-{
-  "purpose": "CURRENT|CONSULTATION|SOCIAL|INFORMATION_ONLY|WRITE_REQUEST|UNRESOLVED",
-  "read_or_write": "READ|WRITE|AMBIGUOUS",
-  "selected_intents": ["CODE1"],
-  "confidence": "HIGH|MEDIUM|LOW",
-  "need_clarify": false,
-  "clarify_question": null,
-  "reason": "简短原因"
-}
+严格只输出一行紧凑合法 JSON，不要输出任何额外说明或多余字段：
+{"purpose":"CURRENT|CONSULTATION|SOCIAL|INFORMATION_ONLY|WRITE_REQUEST|UNRESOLVED","read_or_write":"READ|WRITE|AMBIGUOUS","selected_intents":["CODE1"],"confidence":"HIGH|MEDIUM|LOW","need_clarify":false,"clarify_question":null}
 决策准则（基于语义理解）：
 1. 严格区分只读查询(READ: 查看/统计/报表/查询/汇总/排名/分析)与写入操作(WRITE: 新建/提交/报工写入/完成/修改/删除/审批)。绝对不要把查询报工产量、查询生产进度误判为写入完成意图。
 2. 仅询问操作教程、概念解释、闲聊、或明确表示不要执行时，purpose 设为 CONSULTATION / SOCIAL / INFORMATION_ONLY，selected_intents 设为 []，need_clarify 设为 false。
@@ -182,7 +174,7 @@ def format_candidate_table(candidates: Sequence[Dict[str, Any]]) -> str:
         prefix = f"{name}："
         if desc.startswith(prefix):
             desc = desc[len(prefix) :]
-        desc = " ".join(desc.split())[:48]
+        desc = " ".join(desc.split())[:32]
         lines.append(f"{code}|{name}|{rw}|{desc}" if desc else f"{code}|{name}|{rw}")
     return "\n".join(lines)
 
@@ -229,6 +221,8 @@ def should_escalate(
         return False, "escalation_disabled"
     if parsed.purpose in ("CONSULTATION", "SOCIAL", "INFORMATION_ONLY"):
         return False, "non_action_purpose"
+    if parsed.need_clarify and parsed.clarify_question:
+        return False, "already_clarifying"
     if parsed.confidence != "HIGH":
         return True, "low_or_medium_confidence"
     if parsed.read_or_write == "AMBIGUOUS":
@@ -295,7 +289,7 @@ async def decide_unified(
     fast_payload = {
         "messages": build_messages(query, role, candidates, history, locale=locale, escalation=False),
         "temperature": 0,
-        "max_tokens": 256,
+        "max_tokens": 160,
         "reasoning_effort": "none",
         "response_format": {"type": "json_object"},
     }
@@ -334,7 +328,7 @@ async def decide_unified(
     esc_payload = {
         "messages": build_messages(query, role, candidates, history, locale=locale, escalation=True),
         "temperature": 0,
-        "max_tokens": 512,
+        "max_tokens": 384,
         "reasoning_effort": "low",
         "response_format": {"type": "json_object"},
     }

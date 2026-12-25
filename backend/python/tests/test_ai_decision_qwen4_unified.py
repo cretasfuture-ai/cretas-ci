@@ -85,6 +85,7 @@ async def test_fast_path_single_call_clear_read():
         res = await orch.match("毛利最低的产品有哪些", "LIUSHANMEN", "FACTORY", "u1", "factory_super_admin", VISIBLE, [], 0.5)
     assert call_mock.call_count == 1
     assert call_mock.call_args[0][1]["reasoning_effort"] == "none"
+    assert call_mock.call_args[0][1]["max_tokens"] == 160
     assert res.bestMatch is not None and res.bestMatch.intentCode == "SKU_GROSS_MARGIN"
     assert res.matchMethod == MatchMethod.LLM
     assert res.timingMs["unifiedDecision"] == 1
@@ -120,7 +121,9 @@ async def test_escalation_on_write_vs_read_competition_b883():
         res = await orch.match("查今天报工产量", "LIUSHANMEN", "FACTORY", "u1", "factory_super_admin", VISIBLE, [], 0.5)
     assert call_mock.call_count == 2
     assert call_mock.call_args_list[0][0][1]["reasoning_effort"] == "none"
+    assert call_mock.call_args_list[0][0][1]["max_tokens"] == 160
     assert call_mock.call_args_list[1][0][1]["reasoning_effort"] == "low"
+    assert call_mock.call_args_list[1][0][1]["max_tokens"] == 384
     assert res.bestMatch is not None and res.bestMatch.intentCode == "REPORT_PRODUCTION"
     assert res.timingMs["unifiedDecisionEscalated"] == 1
 
@@ -219,3 +222,55 @@ def test_unified_enabled_for_factory_canary_scope():
     assert scoped.unified_enabled_for("F001") is False
     assert scoped.unified_enabled_for("F006") is False
     assert scoped.unified_enabled_for(None) is False
+
+
+def test_should_escalate_skips_when_already_clarifying():
+    by_code = {r["intent_code"]: r for r in VISIBLE}
+    clarify_with_q = qwen4_unified.ParsedUnifiedDecision(
+        "UNRESOLVED", "AMBIGUOUS", [], "LOW", True, "请问是哪个单据？", ""
+    )
+    clarify_no_q = qwen4_unified.ParsedUnifiedDecision(
+        "UNRESOLVED", "AMBIGUOUS", [], "LOW", True, None, ""
+    )
+    assert qwen4_unified.should_escalate(clarify_with_q, by_code, VISIBLE) == (False, "already_clarifying")
+    assert qwen4_unified.should_escalate(clarify_no_q, by_code, VISIBLE) == (True, "low_or_medium_confidence")
+
+
+def test_apply_slot_params_preserves_max_tokens_only_for_local_canada():
+    from common import llm_router
+
+    payload = {"messages": [{"role": "user", "content": "输出 JSON"}], "max_tokens": 160, "temperature": 0}
+    local_out = llm_router._apply_slot_params(llm_router.SLOT.MAPPER, "local_canada", "qwen3:8b", payload)
+    assert local_out.get("max_tokens") == 160
+
+    cloud_out = llm_router._apply_slot_params(llm_router.SLOT.MAPPER, "aliyun_c_vl", "test-cloud-model", payload)
+    assert "max_tokens" not in cloud_out
+
+
+@pytest.mark.asyncio
+async def test_orchestrator_respects_unified_top_k():
+    many_intents = [
+        {"id": str(i), "intent_code": f"INTENT_{i}", "intent_name": f"意图{i}", "intent_category": "QUERY", "required_permission": "sales:read", "description": f"描述{i}"}
+        for i in range(20)
+    ]
+    cfg = AIConfig(decision_business_types="FACTORY", decision_unified=True, unified_top_k=10, decision_candidates="shortlist")
+    assert cfg.unified_top_k == 10
+    sem = SimpleNamespace(match=AsyncMock(return_value=[
+        CandidateIntentDto(intentCode=r["intent_code"], intentName=r["intent_name"], confidence=0.8) for r in many_intents
+    ]))
+    dm = SimpleNamespace(
+        shortlist=AsyncMock(return_value=[r["intent_code"] for r in many_intents]),
+        choose_luna=AsyncMock(return_value={}),
+        choose=AsyncMock(return_value={}),
+        request_purpose=AsyncMock(return_value=None),
+    )
+    orch = Orchestrator(semantic_matcher=sem, classifier_matcher=None, llm_matcher=None, decision_matcher=dm, config=cfg)
+    captured = {}
+
+    async def fake_decide(**kwargs):
+        captured["count"] = len(kwargs["candidates"])
+        return None
+
+    with patch("ai.matcher.qwen4_unified.decide_unified", side_effect=fake_decide):
+        await orch.match("查询", "LIUSHANMEN", "FACTORY", "u1", "factory_super_admin", many_intents, [], 0.5)
+    assert captured["count"] == 10

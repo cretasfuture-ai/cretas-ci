@@ -95,7 +95,7 @@ class AIConfig:
     decision_unified: bool = False
     unified_factories: str = ""
     unified_escalation: bool = True
-    unified_top_k: int = 12
+    unified_top_k: int = 10
     unified_rerank_margin: float = 0.0
     unified_timeout_s: float = 8.0
 
@@ -164,7 +164,7 @@ class AIConfig:
             unified_factories=os.environ.get("AI_DECISION_UNIFIED_FACTORIES", "").strip(),
             unified_escalation=os.environ.get("AI_DECISION_UNIFIED_ESCALATE", "1").strip().lower()
             not in ("0", "false", "no", "off"),
-            unified_top_k=int(os.environ.get("AI_DECISION_UNIFIED_TOP_K", "12")),
+            unified_top_k=int(os.environ.get("AI_DECISION_UNIFIED_TOP_K", "10")),
             unified_rerank_margin=float(os.environ.get("AI_DECISION_UNIFIED_RERANK_MARGIN", "0.0")),
             unified_timeout_s=float(os.environ.get("AI_DECISION_UNIFIED_TIMEOUT_S", "8.0")),
         )

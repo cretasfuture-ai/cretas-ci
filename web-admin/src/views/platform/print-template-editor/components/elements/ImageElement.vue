@@ -2,7 +2,7 @@
   <div class="el-print-image" :style="containerStyle">
     <img v-if="element.src" :src="element.src" alt="image" class="img" />
     <div v-else class="placeholder">
-      <el-icon><Picture /></el-icon>
+      <CompatIcon icon="i-lucide-image" />
       <span>(图片占位)</span>
     </div>
   </div>
@@ -10,7 +10,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Picture } from '@element-plus/icons-vue'
+import { CompatIcon } from '@/components/compat'
 import type { ImageElement } from '../../utils/printSchemaTypes'
 import { ptToPx } from '../../utils/a4Coords'
 

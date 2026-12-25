@@ -32,7 +32,7 @@
 -->
 <template>
   <div class="review-page">
-    <el-card shadow="never" class="head-card">
+    <UCard class="head-card" :ui="{ body: 'p-5 sm:p-5' }">
       <div class="head">
         <div>
           <h2 class="title">建厂复核</h2>
@@ -42,29 +42,29 @@
           </p>
         </div>
         <div class="head-right">
-          <el-select v-if="canSelectFactory" v-model="factoryId" placeholder="选择工厂" filterable
+          <CompatSelect v-if="canSelectFactory" v-model="factoryId" placeholder="选择工厂" filterable
                      class="factory-select" @change="load">
-            <el-option v-for="f in factories" :key="f.id" :label="`${f.name}（${f.id}）`"
+            <CompatOption v-for="f in factories" :key="f.id" :label="`${f.name}（${f.id}）`"
                        :value="f.id" />
-          </el-select>
+          </CompatSelect>
           <div v-else class="factory-context">
             <span>{{ authStore.factoryName || '当前工厂' }}</span>
             <code>{{ factoryId || authStore.factoryId }}</code>
           </div>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
-    <el-alert v-if="loadError" type="error" :closable="false" show-icon
+    <CompatAlert v-if="loadError" type="error" :closable="false" show-icon
               class="block" :title="loadError" />
 
     <!-- ⚠️ result=null 的两种情况必须分开说 —— 都不是「建厂什么都没写」 -->
-    <el-alert v-else-if="loaded && !review?.planned?.length" type="info" :closable="false"
+    <CompatAlert v-else-if="loaded && !review?.planned?.length" type="info" :closable="false"
               show-icon class="block"
               title="这个工厂还没有成功建过厂的记录 —— 复核没有可看的内容"
               description="先到「对话建厂」把配置写进去，再回来逐屏复核。" />
 
-    <el-alert v-else-if="loaded && review && review.result === null" type="warning"
+    <CompatAlert v-else-if="loaded && review && review.result === null" type="warning"
               :closable="false" show-icon class="block"
               title="这次建厂只留下了「你说要什么」，没留下「我做了什么」"
               description="要么这份快照是在系统补上回执存档之前存的（老记录），要么那次落库没有成功。
@@ -75,12 +75,12 @@
       :actor-key="String(authStore.user?.id ?? '')" />
 
     <template v-if="loaded && review?.planned?.length">
-      <el-steps :active="idx" align-center finish-status="success" class="steps">
-        <el-step v-for="c in REVIEW_CLASSES" :key="c.key" :title="c.title" />
-      </el-steps>
+      <CompatSteps :active="idx" align-center finish-status="success" class="steps">
+        <CompatStep v-for="c in REVIEW_CLASSES" :key="c.key" :title="c.title" />
+      </CompatSteps>
 
       <Transition name="review-panel" mode="out-in">
-      <el-card :key="current.key" shadow="never" class="content-card">
+      <UCard :key="current.key" class="content-card" :ui="{ body: 'p-5 sm:p-5' }">
         <div class="cls-head">
           <h3 class="cls-title">{{ current.title }}</h3>
           <span class="cls-hint">{{ current.what }}</span>
@@ -105,9 +105,9 @@
             <ul class="col-list">
               <li v-for="p in plannedItems" :key="p.key">
                 <span class="k">{{ p.detail || p.key }}</span>
-                <el-tag size="small" :type="p.action === '跳过' ? 'info' : 'success'">
+                <CompatTag size="small" :type="p.action === '跳过' ? 'info' : 'success'">
                   {{ p.action }}
-                </el-tag>
+                </CompatTag>
               </li>
               <li v-if="!plannedItems.length" class="none">这一类当时没有内容</li>
             </ul>
@@ -155,11 +155,11 @@
             <ul class="col-list">
               <!-- ⛔ 回执清单整列都是编码, 显示前查表换成客户说的名字(humanizeKeys) -->
               <li v-for="w in writtenItems" :key="'w' + w">
-                <el-tag size="small" type="success">写入</el-tag><span class="k">{{ human(w) }}</span>
+                <CompatTag size="small" type="success">写入</CompatTag><span class="k">{{ human(w) }}</span>
               </li>
               <!-- ⛔ 跳过的必须带原因 —— 「跳过了 N 条」不构成交代 -->
               <li v-for="s in skippedItems" :key="'s' + s">
-                <el-tag size="small" type="info">跳过</el-tag><span class="k">{{ human(s) }}</span>
+                <CompatTag size="small" type="info">跳过</CompatTag><span class="k">{{ human(s) }}</span>
               </li>
               <li v-if="!writtenItems.length && !skippedItems.length" class="none">
                 这一类这次没有写入记录
@@ -188,9 +188,9 @@
         </div>
 
         <!-- ============ 对账 ============ -->
-        <el-alert v-if="reconcile.bad" type="warning" :closable="false" show-icon
+        <CompatAlert v-if="reconcile.bad" type="warning" :closable="false" show-icon
                   class="block" :title="reconcile.title" :description="reconcile.detail" />
-        <el-alert v-else type="success" :closable="false" show-icon class="block"
+        <CompatAlert v-else type="success" :closable="false" show-icon class="block"
                   :title="reconcile.title" :description="reconcile.detail" />
 
         <!-- ============ 去修改 ============ -->
@@ -201,23 +201,23 @@
           factoryId。跳转档位(DIRECT/LIST_ONLY)判的是「读不读 route.query」, 判不到这一层。
           ⇒ 复核的厂 ≠ 你登录的厂时**当场说清楚**, ⛔ 不让客户跳到一个空列表上自己猜。
         -->
-        <el-alert v-if="crossFactory" type="warning" :closable="false" show-icon class="block"
+        <CompatAlert v-if="crossFactory" type="warning" :closable="false" show-icon class="block"
                   title="你登录的不是正在复核的这家工厂 —— 跳过去会是空的"
                   :description="crossFactoryNote" />
         <div class="jump">
           <template v-if="current.jumpKind === 'DIRECT'">
-            <el-button type="primary" @click="jump(current)">去修改「{{ current.title }}」</el-button>
+            <CompatButton type="primary" @click="jump(current)">去修改「{{ current.title }}」</CompatButton>
             <span class="jump-note">会直接打开这一类的维护页。</span>
           </template>
           <template v-else-if="current.jumpKind === 'LIST_ONLY'">
-            <el-button type="primary" @click="jump(current)">打开「{{ current.title }}」列表</el-button>
+            <CompatButton type="primary" @click="jump(current)">打开「{{ current.title }}」列表</CompatButton>
             <!-- ⛔ 照实说: 这个页面不读 query, 定位不到那一条。假装跳准了比不跳更糟。 -->
             <span class="jump-note">
               这个页面不支持直接定位到某一条，跳过去之后请在列表里自己找上面列出的那几条。
             </span>
           </template>
           <template v-else>
-            <el-button disabled>网页端改不了</el-button>
+            <CompatButton disabled>网页端改不了</CompatButton>
             <span class="jump-note">{{ current.jumpNote }}</span>
           </template>
         </div>
@@ -230,19 +230,19 @@
             ⚠️ 从维护页用浏览器返回时这一页会重新挂载、自动重读;
                这个按钮是给「在另一个标签页改完」的情况, 以及给他一个明确的抓手。
           -->
-          <el-button :loading="!loaded" @click="load">我改完了，重新对一遍</el-button>
+          <CompatButton :loading="!loaded" @click="load">我改完了，重新对一遍</CompatButton>
           <span class="acts-spacer" />
-          <el-button :disabled="idx === 0" @click="idx--">上一类</el-button>
-          <el-button v-if="idx < REVIEW_CLASSES.length - 1" type="primary" @click="idx++">
+          <CompatButton :disabled="idx === 0" @click="idx--">上一类</CompatButton>
+          <CompatButton v-if="idx < REVIEW_CLASSES.length - 1" type="primary" @click="idx++">
             下一类（{{ idx + 1 }}/{{ REVIEW_CLASSES.length }}）
-          </el-button>
-          <el-button v-else type="success" @click="finish">复核完了</el-button>
+          </CompatButton>
+          <CompatButton v-else type="success" @click="finish">复核完了</CompatButton>
         </div>
-      </el-card>
+      </UCard>
       </Transition>
 
       <div v-if="idx === REVIEW_CLASSES.length - 1" ref="acceptanceSection" class="acceptance-section">
-        <el-alert
+        <CompatAlert
           v-if="blueprintLoadError"
           type="error"
           :closable="false"
@@ -256,7 +256,7 @@
           :loading="acceptanceLoading"
           @submit="submitCapabilityAcceptance"
         />
-        <el-alert
+        <CompatAlert
           v-else
           type="warning"
           :closable="false"
@@ -272,7 +272,16 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatOption,
+  CompatSelect,
+  CompatStep,
+  CompatSteps,
+  CompatTag,
+} from '@/components/compat'
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback'
 import { useAuthStore } from '@/store/modules/auth'
 import {
   getFactoryBuildReview,
@@ -425,6 +434,7 @@ const REVIEW_CLASSES: ReviewClass[] = [
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const { notify, confirmBox } = usePlatformBFeedback()
 // currentRole normalizes a platform super_admin to platform_admin (store/modules/auth.ts).
 const canSelectFactory = computed(() => authStore.hasRole('platform_admin'))
 
@@ -614,20 +624,20 @@ function jump(c: ReviewClass) {
 async function finish() {
   const blueprint = canonicalBlueprint.value
   if (!blueprint || blueprint.lifecycleState !== 'APPLIED') {
-    ElMessage.warning('逐屏复核已到最后一类，但当前权威 Blueprint 尚不可验收')
+    notify.warning('逐屏复核已到最后一类，但当前权威 Blueprint 尚不可验收')
     await nextTick()
     acceptanceSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     return
   }
   if (blueprint.acceptanceState !== 'ACCEPTED') {
-    ElMessage.warning(blueprint.acceptanceState === 'REJECTED'
+    notify.warning(blueprint.acceptanceState === 'REJECTED'
       ? '存在需要调整的能力，请修正来源配置并创建新的 Blueprint 版本'
       : '请在下方逐能力记录人工验收决定')
     await nextTick()
     acceptanceSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     return
   }
-  ElMessage.success('逐屏复核与能力验收均已完成；Workflow 仍需单独仿真、核对和发布')
+  notify.success('逐屏复核与能力验收均已完成；Workflow 仍需单独仿真、核对和发布')
   router.push({ path: '/factory-onboarding' })
 }
 
@@ -646,7 +656,7 @@ async function submitCapabilityAcceptance(decisions: CanonicalCapabilityAcceptan
   const accepted = decisions.filter((item) => item.decision === 'ACCEPTED').length
   const rejected = decisions.length - accepted
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `本次记录 ${decisions.length} 项：验收通过 ${accepted} 项，需要调整 ${rejected} 项。只追加验收回执，不重写配置、不发布 Workflow。`,
       `提交能力验收 — ${blueprint.factoryName}（${blueprint.factoryId}）`,
       { type: rejected ? 'warning' : 'info', confirmButtonText: '确认提交回执', cancelButtonText: '继续核对' },
@@ -667,11 +677,11 @@ async function submitCapabilityAcceptance(decisions: CanonicalCapabilityAcceptan
     )
     canonicalBlueprint.value = response.data
     acceptanceAttempt.value = null
-    ElMessage.success(rejected
+    notify.success(rejected
       ? '验收回执已记录；需调整项不会被伪装成通过'
       : '验收回执已记录；业务配置写入为 0，Workflow 仍未发布')
   } catch (error) {
-    ElMessage.error((error as { message?: string })?.message || '能力验收回执没有提交成功')
+    notify.error((error as { message?: string })?.message || '能力验收回执没有提交成功')
     await loadCanonicalBlueprint()
   } finally {
     acceptanceLoading.value = false
@@ -708,7 +718,7 @@ onMounted(async () => {
 .head-card,
 .content-card { border: 1px solid #edf2f7; border-radius: 10px; box-shadow: 0 2px 12px rgba(27, 101, 168, .06); }
 .head-card { overflow: hidden; }
-.head-card :deep(.el-card__body) { padding: 20px 22px; }
+.head-card :deep([data-slot="body"]) { padding: 20px 22px; }
 .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .head > div:first-child { min-width: 0; }
 .head-right { flex: none; }
@@ -722,7 +732,7 @@ onMounted(async () => {
 .steps { margin: 18px 6px; }
 .content-card { margin-top: 8px; overflow: hidden; }
 .acceptance-section { scroll-margin-top: 16px; }
-.content-card :deep(.el-card__body) { padding: 20px; }
+.content-card :deep([data-slot="body"]) { padding: 20px; }
 .cls-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
 .cls-title { margin: 0; color: #1a2332; font-size: 18px; letter-spacing: -.01em; }
 .cls-hint { color: #888; font-size: 13px; }
@@ -759,22 +769,21 @@ onMounted(async () => {
 .review-panel-leave-active { transition: opacity 180ms var(--review-ease-out), transform 180ms var(--review-ease-out); }
 .review-panel-enter-from { opacity: 0; transform: translateX(8px); }
 .review-panel-leave-to { opacity: 0; transform: translateX(-6px); }
-.review-page :deep(.el-button):focus-visible,
-.review-page :deep(.el-select__wrapper):focus-visible { outline: 2px solid #1b65a8; outline-offset: 2px; }
+.review-page :deep(button):focus-visible { outline: 2px solid #1b65a8; outline-offset: 2px; }
 @media (max-width: 560px) {
   .review-page { padding: 12px; }
-  .head-card :deep(.el-card__body) { padding: 16px; }
+  .head-card :deep([data-slot="body"]) { padding: 16px; }
   .head, .cls-head { align-items: stretch; flex-direction: column; }
   .head-right, .factory-select, .factory-context { width: 100%; min-width: 0; }
   .factory-context { align-items: flex-start; }
-  .steps :deep(.el-step__title) { display: none; }
-  .content-card :deep(.el-card__body) { padding: 14px; }
+  .steps :deep([data-slot="title"]) { display: none; }
+  .content-card :deep([data-slot="body"]) { padding: 14px; }
   .col { min-width: 0; padding: 10px; }
   .col-num { margin-left: 33px; }
   .col-list .k, .col-list .d { min-width: 0; overflow-wrap: anywhere; }
   .acts { align-items: stretch; flex-direction: column; }
   .acts-spacer { display: none; }
-  .acts .el-button { width: 100%; margin-left: 0; }
+  .acts button { width: 100%; margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .review-panel-enter-active,

@@ -7,7 +7,7 @@
         <p>这里只读展示编译结果和缺口；不会创建、应用或发布 Workflow。</p>
       </div>
       <div class="route-compiler__state">
-        <el-tag type="info" effect="plain">预览专用</el-tag>
+        <CompatTag type="info" effect="plain">预览专用</CompatTag>
         <strong>未发布 Workflow</strong>
       </div>
     </header>
@@ -25,9 +25,9 @@
           <span>产品 {{ String(preview.productIndex).padStart(2, '0') }}</span>
           <h4>{{ preview.productName || `第 ${preview.productIndex} 个成品（待命名）` }}</h4>
         </div>
-        <el-tag :type="routePreviewStatus(preview).tone" effect="plain">
+        <CompatTag :type="routePreviewStatus(preview).tone" effect="plain">
           {{ routePreviewStatus(preview).label }}
-        </el-tag>
+        </CompatTag>
       </div>
 
       <div class="route-facts">
@@ -72,7 +72,7 @@
         <div v-for="(edge, index) in preview.edgeIntents" :key="`${edge.fromNodeId}-${edge.toNodeId}-${edge.type}`" class="edge-ledger__row">
           <span>{{ String(index + 1).padStart(2, '0') }}</span>
           <strong>{{ edge.fromLabel }} → {{ edge.toLabel }}</strong>
-          <el-tag size="small" effect="plain">{{ edgeLabel(edge.type) }}</el-tag>
+          <CompatTag size="small" effect="plain">{{ edgeLabel(edge.type) }}</CompatTag>
           <em>{{ edge.condition || '无额外条件' }}</em>
           <small v-if="edge.type === 'REWORK'">放行出口：{{ edge.reworkExit }}</small>
         </div>
@@ -101,6 +101,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { CompatTag } from '@/components/compat'
 import type { FactoryRouteCompilation } from '@/api/factoryOnboardingApi'
 import { routePreviewStatus, summarizeRoutePreviews } from '../factoryRoutePreview'
 

@@ -26,14 +26,14 @@ describe('an empty module row is flagged before save (D-S2-17 follow-up)', () =>
 describe('a failed save/validate is always visible (not only the far-away top banner)', () => {
   it('every flow issue also raises a sticky error toast and scrolls the banner into view', () => {
     const show = page.slice(page.indexOf('function showFlowIssue('), page.indexOf('async function retryFlowIssue'))
-    expect(show).toContain('ElMessage.error(')
-    expect(show).toContain('duration: 0')
+    expect(show).toContain("color: 'error'")
+    expect(show).toContain('duration: Infinity')
     expect(show).toContain("scrollIntoView({ block: 'center'")
   })
 
   it('clearing the issue closes the toast so a stale error never lingers', () => {
     const clear = page.slice(page.indexOf('function clearFlowIssue'), page.indexOf('function showFlowIssue('))
-    expect(clear).toContain('flowToast?.close()')
+    expect(clear).toContain('toast.remove(flowToastId)')
   })
 
   it('every catch in the save/validate/simulate/publish paths reports through showFlowIssue', () => {

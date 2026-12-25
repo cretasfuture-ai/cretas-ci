@@ -1,20 +1,20 @@
 <template>
   <div class="toolbar">
     <div class="left">
-      <el-select
+      <CompatSelect
         :model-value="editor.entityType.value"
         placeholder="选择单据类型"
         style="width: 200px"
         @update:model-value="onEntityChange"
       >
-        <el-option
+        <CompatOption
           v-for="et in ENTITY_TYPES"
           :key="et.code"
           :label="et.label"
           :value="et.code"
         />
-      </el-select>
-      <el-input
+      </CompatSelect>
+      <CompatInput
         :model-value="editor.templateName.value"
         placeholder="模板名称"
         style="width: 260px"
@@ -23,21 +23,19 @@
       <span class="dirty-tag" v-if="editor.dirty.value">未保存</span>
     </div>
     <div class="right">
-      <el-button size="default" @click="$emit('preview')" :disabled="!canPreview">
-        <el-icon><View /></el-icon>
-        <span style="margin-left: 4px">预览 PDF</span>
-      </el-button>
-      <el-button type="primary" size="default" @click="$emit('save')" :loading="saving" :disabled="!canSave">
-        <el-icon><DocumentChecked /></el-icon>
-        <span style="margin-left: 4px">保存</span>
-      </el-button>
+      <CompatButton size="default" icon="i-lucide-eye" @click="$emit('preview')" :disabled="!canPreview">
+        预览 PDF
+      </CompatButton>
+      <CompatButton type="primary" size="default" icon="i-lucide-file-check" @click="$emit('save')" :loading="saving" :disabled="!canSave">
+        保存
+      </CompatButton>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { View, DocumentChecked } from '@element-plus/icons-vue'
+import { CompatSelect, CompatOption, CompatInput, CompatButton } from '@/components/compat'
 import type { PrintEntityType } from '../utils/printSchemaTypes'
 import { ENTITY_TYPES } from '../utils/printSchemaTypes'
 import type { PrintEditorState } from '../composables/usePrintEditor'
@@ -61,8 +59,8 @@ const canSave = computed(() => {
   return !!props.editor.entityType.value && !!props.editor.templateName.value.trim() && props.editor.dirty.value
 })
 
-function onEntityChange(v: PrintEntityType) {
-  emit('change-entity', v)
+function onEntityChange(v: PrintEntityType | '' | undefined) {
+  if (v) emit('change-entity', v)
 }
 </script>
 

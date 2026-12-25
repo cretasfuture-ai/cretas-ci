@@ -17,53 +17,53 @@
 -->
 <template>
   <div class="food-safety-hub-editor">
-    <el-card class="summary-card" shadow="never">
+    <UCard class="summary-card">
       <template #header>
         <div class="summary-header">
           <span>食品安全中心 — 数据概览</span>
-          <el-button text type="primary" @click="loadSummary">刷新</el-button>
+          <CompatButton text type="primary" @click="loadSummary">刷新</CompatButton>
         </div>
       </template>
       <div class="summary-grid">
-        <el-statistic
+        <CompatStatistic
           :value="summary.haccpCheckpointsActive"
           title="启用 CCP 数"
         />
-        <el-statistic
+        <CompatStatistic
           :value="summary.haccpDeviations"
           title="累计偏离记录"
           :value-style="summary.haccpDeviations > 0 ? { color: '#f56c6c' } : {}"
         />
-        <el-statistic
+        <CompatStatistic
           :value="summary.recallsOpen"
           title="未闭环召回"
           :value-style="summary.recallsOpen > 0 ? { color: '#e6a23c' } : {}"
         />
-        <el-statistic
+        <CompatStatistic
           :value="summary.additiveLimitsTotal"
           title="国标添加剂条目"
         />
       </div>
-    </el-card>
+    </UCard>
 
-    <el-tabs v-model="subTab" type="card" class="sub-tabs">
-      <el-tab-pane label="HACCP 检查点" name="haccp">
+    <CompatTabs v-model="subTab" type="card" class="sub-tabs">
+      <CompatTabPane label="HACCP 检查点" name="haccp">
         <HaccpCheckpointsList v-if="subTab === 'haccp'" :factory-id="factoryId" />
-      </el-tab-pane>
+      </CompatTabPane>
 
-      <el-tab-pane label="HACCP 监控记录" name="monitoring">
+      <CompatTabPane label="HACCP 监控记录" name="monitoring">
         <HaccpMonitoringList v-if="subTab === 'monitoring'" :factory-id="factoryId" />
-      </el-tab-pane>
+      </CompatTabPane>
 
-      <el-tab-pane label="食品添加剂 GB 2760" name="additive">
+      <CompatTabPane label="食品添加剂 GB 2760" name="additive">
         <AdditiveLimitsList v-if="subTab === 'additive'" :factory-id="factoryId" />
-      </el-tab-pane>
+      </CompatTabPane>
 
-      <el-tab-pane label="召回事件" name="recall">
+      <CompatTabPane label="召回事件" name="recall">
         <RecallEventsList v-if="subTab === 'recall'" :factory-id="factoryId" />
-      </el-tab-pane>
+      </CompatTabPane>
 
-      <el-tab-pane label="留样追踪 (GB 31654)" name="sample">
+      <CompatTabPane label="留样追踪 (GB 31654)" name="sample">
         <PlaceholderTab
           v-if="subTab === 'sample'"
           title="留样追踪 — 敬请期待"
@@ -71,9 +71,9 @@
           regulation="GB 31654-2021 餐饮服务通用卫生规范 §6.1"
           branch="sprint9/p2a-sample-retention-gb31654"
         />
-      </el-tab-pane>
+      </CompatTabPane>
 
-      <el-tab-pane label="营养标签 (GB 28050)" name="nutrition">
+      <CompatTabPane label="营养标签 (GB 28050)" name="nutrition">
         <PlaceholderTab
           v-if="subTab === 'nutrition'"
           title="营养标签合规 — 敬请期待"
@@ -81,9 +81,9 @@
           regulation="GB 28050-2011 预包装食品营养标签通则"
           branch="sprint9/p2b-nutrition-label-gb28050"
         />
-      </el-tab-pane>
+      </CompatTabPane>
 
-      <el-tab-pane label="供应商 / 冷链 / SSOP" name="sprint9">
+      <CompatTabPane label="供应商 / 冷链 / SSOP" name="sprint9">
         <PlaceholderTab
           v-if="subTab === 'sprint9'"
           title="供应商食品资质 / 冷链温控 / SSOP — 敬请期待"
@@ -91,13 +91,19 @@
           regulation="食品安全法 + GB 14881-2013 + SSOP 八项作业程序"
           branch="sprint9/p2c, sprint9/p2d, sprint9/p2e"
         />
-      </el-tab-pane>
-    </el-tabs>
+      </CompatTabPane>
+    </CompatTabs>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import {
+  CompatButton,
+  CompatStatistic,
+  CompatTabPane,
+  CompatTabs,
+} from '@/components/compat'
 import { useAuthStore } from '@/store/modules/auth'
 import { getSummary, type FoodSafetySummary } from '@/api/foodSafetyHub'
 import HaccpCheckpointsList from './components/HaccpCheckpointsList.vue'
@@ -170,7 +176,7 @@ onMounted(() => {
   grid-template-columns: repeat(4, 1fr);
   gap: 16px;
 }
-.sub-tabs :deep(.el-tabs__header) {
+.sub-tabs :deep([role="tablist"]) {
   margin-bottom: 12px;
 }
 </style>

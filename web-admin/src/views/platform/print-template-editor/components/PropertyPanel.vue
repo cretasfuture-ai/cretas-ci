@@ -1,170 +1,175 @@
 <template>
   <div class="property-panel">
     <div v-if="!el" class="empty">
-      <el-empty description="点击画布元素编辑属性" :image-size="60" />
+      <CompatEmpty description="点击画布元素编辑属性" :image-size="60" />
     </div>
     <template v-else>
       <div class="panel-title">{{ TYPE_LABELS[el.type] }}</div>
 
       <!-- Common: position + size -->
-      <el-form label-position="top" label-width="auto" size="small">
+      <CompatForm label-position="top" label-width="auto" size="small">
         <div class="row-pair">
-          <el-form-item label="X (pt)">
-            <el-input-number :model-value="el.x" :min="0" :step="1" controls-position="right"
-              @update:model-value="(v: number) => patch({ x: v ?? 0 })" />
-          </el-form-item>
-          <el-form-item label="Y (pt)">
-            <el-input-number :model-value="el.y" :min="0" :step="1" controls-position="right"
-              @update:model-value="(v: number) => patch({ y: v ?? 0 })" />
-          </el-form-item>
+          <CompatFormItem label="X (pt)">
+            <CompatInputNumber :model-value="el.x" :min="0" :step="1" controls-position="right"
+              @update:model-value="(v: number | undefined) => patch({ x: v ?? 0 })" />
+          </CompatFormItem>
+          <CompatFormItem label="Y (pt)">
+            <CompatInputNumber :model-value="el.y" :min="0" :step="1" controls-position="right"
+              @update:model-value="(v: number | undefined) => patch({ y: v ?? 0 })" />
+          </CompatFormItem>
         </div>
         <div class="row-pair" v-if="hasSize(el)">
-          <el-form-item label="宽 (pt)">
-            <el-input-number :model-value="el.width ?? 100" :min="10" :step="5" controls-position="right"
-              @update:model-value="(v: number) => patch({ width: v ?? 100 })" />
-          </el-form-item>
-          <el-form-item label="高 (pt)">
-            <el-input-number :model-value="el.height ?? 20" :min="10" :step="5" controls-position="right"
-              @update:model-value="(v: number) => patch({ height: v ?? 20 })" />
-          </el-form-item>
+          <CompatFormItem label="宽 (pt)">
+            <CompatInputNumber :model-value="el.width ?? 100" :min="10" :step="5" controls-position="right"
+              @update:model-value="(v: number | undefined) => patch({ width: v ?? 100 })" />
+          </CompatFormItem>
+          <CompatFormItem label="高 (pt)">
+            <CompatInputNumber :model-value="el.height ?? 20" :min="10" :step="5" controls-position="right"
+              @update:model-value="(v: number | undefined) => patch({ height: v ?? 20 })" />
+          </CompatFormItem>
         </div>
 
         <!-- Text-specific -->
         <template v-if="el.type === 'text'">
-          <el-form-item label="文本内容">
-            <el-input type="textarea" :rows="2" :model-value="el.text"
+          <CompatFormItem label="文本内容">
+            <CompatInput type="textarea" :rows="2" :model-value="el.text"
               @update:model-value="(v: string) => patch({ text: v })" />
-          </el-form-item>
+          </CompatFormItem>
           <div class="row-pair">
-            <el-form-item label="字号 (pt)">
-              <el-input-number :model-value="el.fontSize" :min="6" :max="48"
-                @update:model-value="(v: number) => patch({ fontSize: v ?? 12 })" />
-            </el-form-item>
-            <el-form-item label="颜色">
-              <el-color-picker :model-value="el.color ?? '#1f2937'"
-                @update:model-value="(v: string) => patch({ color: v })" />
-            </el-form-item>
+            <CompatFormItem label="字号 (pt)">
+              <CompatInputNumber :model-value="el.fontSize" :min="6" :max="48"
+                @update:model-value="(v: number | undefined) => patch({ fontSize: v ?? 12 })" />
+            </CompatFormItem>
+            <CompatFormItem label="颜色">
+              <input
+                type="color"
+                class="h-7 w-9 cursor-pointer rounded border border-default bg-transparent p-0.5"
+                :value="el.color ?? '#1f2937'"
+                @input="onColorChange"
+                @change="onColorChange"
+              />
+            </CompatFormItem>
           </div>
           <div class="row-pair">
-            <el-form-item label="对齐">
-              <el-select :model-value="el.align ?? 'left'" @update:model-value="(v: any) => patch({ align: v })">
-                <el-option label="左" value="left" />
-                <el-option label="中" value="center" />
-                <el-option label="右" value="right" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="加粗">
-              <el-switch :model-value="!!el.bold" @update:model-value="(v: boolean) => patch({ bold: v })" />
-            </el-form-item>
+            <CompatFormItem label="对齐">
+              <CompatSelect :model-value="el.align ?? 'left'" @update:model-value="(v: any) => patch({ align: v })">
+                <CompatOption label="左" value="left" />
+                <CompatOption label="中" value="center" />
+                <CompatOption label="右" value="right" />
+              </CompatSelect>
+            </CompatFormItem>
+            <CompatFormItem label="加粗">
+              <CompatSwitch :model-value="!!el.bold" @update:model-value="(v: string | number | boolean) => patch({ bold: Boolean(v) })" />
+            </CompatFormItem>
           </div>
         </template>
 
         <!-- Field-specific -->
         <template v-if="el.type === 'field'">
-          <el-form-item label="绑定表达式">
-            <el-input :model-value="el.binding"
+          <CompatFormItem label="绑定表达式">
+            <CompatInput :model-value="el.binding"
               placeholder="{{entity.field}} 或 {{format.currency(entity.amount)}}"
               @update:model-value="(v: string) => patch({ binding: v })" />
-          </el-form-item>
+          </CompatFormItem>
           <div class="row-pair">
-            <el-form-item label="字号 (pt)">
-              <el-input-number :model-value="el.fontSize" :min="6" :max="48"
-                @update:model-value="(v: number) => patch({ fontSize: v ?? 12 })" />
-            </el-form-item>
-            <el-form-item label="对齐">
-              <el-select :model-value="el.align ?? 'left'" @update:model-value="(v: any) => patch({ align: v })">
-                <el-option label="左" value="left" />
-                <el-option label="中" value="center" />
-                <el-option label="右" value="right" />
-              </el-select>
-            </el-form-item>
+            <CompatFormItem label="字号 (pt)">
+              <CompatInputNumber :model-value="el.fontSize" :min="6" :max="48"
+                @update:model-value="(v: number | undefined) => patch({ fontSize: v ?? 12 })" />
+            </CompatFormItem>
+            <CompatFormItem label="对齐">
+              <CompatSelect :model-value="el.align ?? 'left'" @update:model-value="(v: any) => patch({ align: v })">
+                <CompatOption label="左" value="left" />
+                <CompatOption label="中" value="center" />
+                <CompatOption label="右" value="right" />
+              </CompatSelect>
+            </CompatFormItem>
           </div>
-          <el-form-item label="无值时显示">
-            <el-input :model-value="el.emptyText ?? ''" placeholder="-"
+          <CompatFormItem label="无值时显示">
+            <CompatInput :model-value="el.emptyText ?? ''" placeholder="-"
               @update:model-value="(v: string) => patch({ emptyText: v })" />
-          </el-form-item>
+          </CompatFormItem>
         </template>
 
         <!-- QR -->
         <template v-if="el.type === 'qr'">
-          <el-form-item label="二维码内容">
-            <el-input :model-value="el.content" placeholder="PO:{{factoryId}}:{{order.id}}"
+          <CompatFormItem label="二维码内容">
+            <CompatInput :model-value="el.content" placeholder="PO:{{factoryId}}:{{order.id}}"
               @update:model-value="(v: string) => patch({ content: v })" />
-          </el-form-item>
-          <el-form-item label="大小 (pt)">
-            <el-input-number :model-value="el.size" :min="20" :step="5"
-              @update:model-value="(v: number) => patch({ size: v ?? 80 })" />
-          </el-form-item>
+          </CompatFormItem>
+          <CompatFormItem label="大小 (pt)">
+            <CompatInputNumber :model-value="el.size" :min="20" :step="5"
+              @update:model-value="(v: number | undefined) => patch({ size: v ?? 80 })" />
+          </CompatFormItem>
         </template>
 
         <!-- Barcode -->
         <template v-if="el.type === 'barcode'">
-          <el-form-item label="条码内容">
-            <el-input :model-value="el.content"
+          <CompatFormItem label="条码内容">
+            <CompatInput :model-value="el.content"
               @update:model-value="(v: string) => patch({ content: v })" />
-          </el-form-item>
-          <el-form-item label="格式">
-            <el-select :model-value="el.format ?? 'CODE128'"
+          </CompatFormItem>
+          <CompatFormItem label="格式">
+            <CompatSelect :model-value="el.format ?? 'CODE128'"
               @update:model-value="(v: any) => patch({ format: v })">
-              <el-option label="CODE128" value="CODE128" />
-              <el-option label="EAN13" value="EAN13" />
-            </el-select>
-          </el-form-item>
+              <CompatOption label="CODE128" value="CODE128" />
+              <CompatOption label="EAN13" value="EAN13" />
+            </CompatSelect>
+          </CompatFormItem>
         </template>
 
         <!-- Image -->
         <template v-if="el.type === 'image'">
-          <el-form-item label="图片 URL / Data URI">
-            <el-input :model-value="el.src" placeholder="/logos/factory-1.png 或 data:image/..."
+          <CompatFormItem label="图片 URL / Data URI">
+            <CompatInput :model-value="el.src" placeholder="/logos/factory-1.png 或 data:image/..."
               @update:model-value="(v: string) => patch({ src: v })" />
-          </el-form-item>
+          </CompatFormItem>
         </template>
 
         <!-- Stamp -->
         <template v-if="el.type === 'stamp'">
-          <el-form-item label="印章 ID">
-            <el-input :model-value="el.stampId" placeholder="default"
+          <CompatFormItem label="印章 ID">
+            <CompatInput :model-value="el.stampId" placeholder="default"
               @update:model-value="(v: string) => patch({ stampId: v })" />
-          </el-form-item>
+          </CompatFormItem>
           <div class="row-pair">
-            <el-form-item label="大小 (pt)">
-              <el-input-number :model-value="el.size" :min="30" :step="5"
-                @update:model-value="(v: number) => patch({ size: v ?? 100 })" />
-            </el-form-item>
-            <el-form-item label="透明度">
-              <el-slider :model-value="el.opacity ?? 0.8" :min="0.1" :max="1" :step="0.1"
-                @update:model-value="(v: any) => patch({ opacity: Number(v) })" />
-            </el-form-item>
+            <CompatFormItem label="大小 (pt)">
+              <CompatInputNumber :model-value="el.size" :min="30" :step="5"
+                @update:model-value="(v: number | undefined) => patch({ size: v ?? 100 })" />
+            </CompatFormItem>
+            <CompatFormItem label="透明度">
+              <USlider :model-value="el.opacity ?? 0.8" :min="0.1" :max="1" :step="0.1"
+                @update:model-value="onOpacityChange" />
+            </CompatFormItem>
           </div>
         </template>
 
         <!-- Table -->
         <template v-if="el.type === 'table'">
-          <el-form-item label="数组绑定">
-            <el-input :model-value="el.binding" placeholder="{{entity.items}}"
+          <CompatFormItem label="数组绑定">
+            <CompatInput :model-value="el.binding" placeholder="{{entity.items}}"
               @update:model-value="(v: string) => patch({ binding: v })" />
-          </el-form-item>
-          <el-form-item label="行高 (pt)">
-            <el-input-number :model-value="el.rowHeight" :min="14" :step="2"
-              @update:model-value="(v: number) => patch({ rowHeight: v ?? 24 })" />
-          </el-form-item>
-          <el-divider>列</el-divider>
+          </CompatFormItem>
+          <CompatFormItem label="行高 (pt)">
+            <CompatInputNumber :model-value="el.rowHeight" :min="14" :step="2"
+              @update:model-value="(v: number | undefined) => patch({ rowHeight: v ?? 24 })" />
+          </CompatFormItem>
+          <CompatDivider>列</CompatDivider>
           <div v-for="(col, i) in el.columns" :key="i" class="col-row">
-            <el-input :model-value="col.header" placeholder="表头"
+            <CompatInput :model-value="col.header" placeholder="表头"
               @update:model-value="(v: string) => patchCol(i, { header: v })" />
-            <el-input :model-value="col.binding" placeholder="{{item.field}}"
+            <CompatInput :model-value="col.binding" placeholder="{{item.field}}"
               @update:model-value="(v: string) => patchCol(i, { binding: v })" />
-            <el-input-number :model-value="col.width" :min="20" :step="5" controls-position="right"
-              @update:model-value="(v: number) => patchCol(i, { width: v ?? 100 })" />
-            <el-button link size="small" type="danger" @click="removeCol(i)">×</el-button>
+            <CompatInputNumber :model-value="col.width" :min="20" :step="5" controls-position="right"
+              @update:model-value="(v: number | undefined) => patchCol(i, { width: v ?? 100 })" />
+            <CompatButton link size="small" type="danger" @click="removeCol(i)">×</CompatButton>
           </div>
-          <el-button size="small" plain @click="addCol">+ 加列</el-button>
+          <CompatButton size="small" plain @click="addCol">+ 加列</CompatButton>
         </template>
-      </el-form>
+      </CompatForm>
 
       <div class="actions">
-        <el-button size="small" plain @click="editor.duplicateElement(el.id)">复制</el-button>
-        <el-button size="small" plain type="danger" @click="editor.removeElement(el.id)">删除</el-button>
+        <CompatButton size="small" plain @click="editor.duplicateElement(el.id)">复制</CompatButton>
+        <CompatButton size="small" plain type="danger" @click="editor.removeElement(el.id)">删除</CompatButton>
       </div>
     </template>
   </div>
@@ -172,6 +177,18 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import {
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInputNumber,
+  CompatInput,
+  CompatSelect,
+  CompatOption,
+  CompatSwitch,
+  CompatDivider,
+  CompatButton,
+} from '@/components/compat'
 import type { PrintElement, TableElement, TableColumn } from '../utils/printSchemaTypes'
 import type { PrintEditorState } from '../composables/usePrintEditor'
 
@@ -196,6 +213,16 @@ function hasSize(e: PrintElement): boolean {
 function patch(p: Partial<PrintElement>) {
   if (!el.value) return
   props.editor.updateElement(el.value.id, p)
+}
+
+function onColorChange(e: Event) {
+  const value = (e.target as HTMLInputElement).value
+  patch({ color: value })
+}
+
+function onOpacityChange(v: number | number[] | undefined) {
+  const next = Array.isArray(v) ? v[0] : v
+  patch({ opacity: Number(next ?? 0.8) })
 }
 
 function patchCol(i: number, p: Partial<TableColumn>) {

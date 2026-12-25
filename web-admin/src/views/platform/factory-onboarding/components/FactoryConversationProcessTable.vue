@@ -6,9 +6,9 @@
         <h3 id="process-block-title">这是我从样例里理解出的生产流程</h3>
         <p>直接在表格里改，不用重新组织一大段文字。空白处代表还没确认，Agent 后面会继续追问。</p>
       </div>
-      <el-tag :type="confirmed ? 'success' : (suggestedFieldCount ? 'warning' : 'info')" effect="plain">
+      <CompatTag :type="confirmed ? 'success' : (suggestedFieldCount ? 'warning' : 'info')" effect="plain">
         {{ confirmed ? '已返回 Agent' : (suggestedFieldCount ? `参考预填 ${suggestedFieldCount} 项 · 待确认` : '待你确认') }}
-      </el-tag>
+      </CompatTag>
     </div>
 
     <div class="process-table" role="table" aria-label="AI 理解的生产流程">
@@ -23,15 +23,15 @@
         <span class="sequence" role="cell"><b>{{ String(row.sequence).padStart(2, '0') }}</b></span>
         <label role="cell">
           <small>工序</small>
-          <el-input :model-value="row.name" :aria-label="`第 ${row.sequence} 道工序名称`" placeholder="待确认" @update:model-value="update(row.sequence, 'name', $event)" />
+          <CompatInput :model-value="row.name" :aria-label="`第 ${row.sequence} 道工序名称`" placeholder="待确认" @update:model-value="update(row.sequence, 'name', $event)" />
         </label>
         <label role="cell">
           <small>主要投入</small>
-          <el-input :model-value="row.inputMaterial" :aria-label="`第 ${row.sequence} 道主要投入`" placeholder="可稍后补充" @update:model-value="update(row.sequence, 'inputMaterial', $event)" />
+          <CompatInput :model-value="row.inputMaterial" :aria-label="`第 ${row.sequence} 道主要投入`" placeholder="可稍后补充" @update:model-value="update(row.sequence, 'inputMaterial', $event)" />
         </label>
         <label role="cell">
           <small>主要产出</small>
-          <el-input :model-value="row.output" :aria-label="`第 ${row.sequence} 道主要产出`" placeholder="可稍后补充" @update:model-value="update(row.sequence, 'output', $event)" />
+          <CompatInput :model-value="row.output" :aria-label="`第 ${row.sequence} 道主要产出`" placeholder="可稍后补充" @update:model-value="update(row.sequence, 'output', $event)" />
         </label>
         <span class="row-status" role="cell">
           <i :class="rowSuggestedCount(row) ? 'suggested' : (row.name.trim() ? 'understood' : 'missing')" />
@@ -42,15 +42,16 @@
 
     <div class="block-actions">
       <span><b>结构化返回</b> · 提交后 Agent 会按这张表继续，不再猜你的文字含义。</span>
-      <el-button type="primary" :loading="sending" :disabled="confirmed || !hasContent" @click="$emit('submit')">
+      <CompatButton class="process-submit-btn" type="primary" :loading="sending" :disabled="confirmed || !hasContent" @click="$emit('submit')">
         {{ confirmed ? '这张表已交给 Agent' : '确认这张表并继续' }}
-      </el-button>
+      </CompatButton>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { CompatButton, CompatInput, CompatTag } from '@/components/compat'
 import type { ProcessSkeletonRow } from '../factoryConversationBlocks'
 
 const props = defineProps<{
@@ -120,6 +121,6 @@ p { margin: 6px 0 0; color: #66758a; font-size: 12px; line-height: 1.55; }
   .process-row label { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 4px; }
   .process-row label small { display: block; color: #66758a; font-size: 11px; font-weight: 700; }
   .row-status { grid-column: 2; }
-  .block-actions .el-button { width: 100%; }
+  .block-actions .process-submit-btn { width: 100%; }
 }
 </style>

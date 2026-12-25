@@ -14,154 +14,202 @@
     <div class="panel-header">
       <h3>五险一金费率</h3>
       <div class="panel-actions">
-        <el-tag size="small" type="info">factoryId: {{ factoryId }}</el-tag>
-        <el-button size="small" @click="loadList" :disabled="loading">刷新</el-button>
-        <el-button type="primary" size="small" @click="onCreate">新建配置</el-button>
+        <CompatTag size="small" type="info">factoryId: {{ factoryId }}</CompatTag>
+        <CompatButton size="small" @click="loadList" :disabled="loading">刷新</CompatButton>
+        <CompatButton type="primary" size="small" @click="onCreate">新建配置</CompatButton>
       </div>
     </div>
 
-    <el-alert v-if="hasActive" type="success" :closable="false" style="margin-bottom: 12px">
+    <CompatAlert v-if="hasActive" type="success" :closable="false" style="margin-bottom: 12px">
       当前生效配置: 自 {{ activeConfig?.effectiveFrom }} 起
       ({{ activeConfig?.remark || '默认' }})
-    </el-alert>
-    <el-alert v-else type="warning" :closable="false" style="margin-bottom: 12px">
+    </CompatAlert>
+    <CompatAlert v-else type="warning" :closable="false" style="margin-bottom: 12px">
       尚未配置费率, 请点击 "新建配置" 进行初始化
-    </el-alert>
+    </CompatAlert>
 
-    <el-table v-loading="loading" :data="configs" stripe style="width: 100%"
+    <CompatTable :loading="loading" :data="configs" stripe style="width: 100%"
               empty-text="暂无配置">
-      <el-table-column prop="effectiveFrom" label="生效起始月" min-width="120" />
-      <el-table-column prop="status" label="状态" width="100">
+      <CompatTableColumn prop="effectiveFrom" label="生效起始月" min-width="120" />
+      <CompatTableColumn prop="status" label="状态" width="100">
         <template #default="{ row }">
-          <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">
+          <CompatTag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">
             {{ row.status === 'ACTIVE' ? '当前生效' : '已归档' }}
-          </el-tag>
+          </CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column label="个人养老" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn label="个人养老" width="100">
         <template #default="{ row }">{{ formatPct(row.employeePensionRate) }}</template>
-      </el-table-column>
-      <el-table-column label="单位养老" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn label="单位养老" width="100">
         <template #default="{ row }">{{ formatPct(row.employerPensionRate) }}</template>
-      </el-table-column>
-      <el-table-column label="个人医疗" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn label="个人医疗" width="100">
         <template #default="{ row }">{{ formatPct(row.employeeMedicalRate) }}</template>
-      </el-table-column>
-      <el-table-column label="单位医疗" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn label="单位医疗" width="100">
         <template #default="{ row }">{{ formatPct(row.employerMedicalRate) }}</template>
-      </el-table-column>
-      <el-table-column label="个人公积金" width="110">
+      </CompatTableColumn>
+      <CompatTableColumn label="个人公积金" width="110">
         <template #default="{ row }">{{ formatPct(row.employeeProvidentFundRate) }}</template>
-      </el-table-column>
-      <el-table-column label="单位公积金" width="110">
+      </CompatTableColumn>
+      <CompatTableColumn label="单位公积金" width="110">
         <template #default="{ row }">{{ formatPct(row.employerProvidentFundRate) }}</template>
-      </el-table-column>
-      <el-table-column prop="remark" label="备注" min-width="160" show-overflow-tooltip />
-      <el-table-column label="操作" width="160" fixed="right">
+      </CompatTableColumn>
+      <CompatTableColumn prop="remark" label="备注" min-width="160" show-overflow-tooltip />
+      <CompatTableColumn label="操作" width="160" fixed="right">
         <template #default="{ row }">
-          <el-button size="small" type="primary" link @click="onEdit(row)">查看/编辑</el-button>
-          <el-tooltip v-if="row.status === 'ACTIVE'" content="不能删除当前生效配置" placement="top">
+          <CompatButton size="small" type="primary" link @click="onEdit(row)">查看/编辑</CompatButton>
+          <CompatTooltip v-if="row.status === 'ACTIVE'" content="不能删除当前生效配置" placement="top">
             <span>
-              <el-button size="small" type="danger" link disabled>删除</el-button>
+              <CompatButton size="small" type="danger" link disabled>删除</CompatButton>
             </span>
-          </el-tooltip>
-          <el-button v-else size="small" type="danger" link @click="onDelete(row)">删除</el-button>
+          </CompatTooltip>
+          <CompatButton v-else size="small" type="danger" link @click="onDelete(row)">删除</CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
     <!-- Edit / Create Dialog -->
-    <el-dialog v-model="dialogVisible"
+    <CompatDialog v-model="dialogVisible"
                :title="dialogMode === 'create' ? '新建费率配置' : '编辑费率配置'"
                width="700px" :close-on-click-modal="false">
-      <el-alert v-if="dialogMode === 'create' && hasActive"
+      <CompatAlert v-if="dialogMode === 'create' && hasActive"
                 type="warning" :closable="false" style="margin-bottom: 12px">
         新建会把当前生效配置自动改为 ARCHIVED (factory 最多 1 条 ACTIVE)
-      </el-alert>
-      <el-form :model="editForm" :rules="formRules" ref="formRef" label-width="140px">
-        <el-form-item label="生效起始月" prop="effectiveFrom">
-          <el-date-picker v-model="editForm.effectiveFrom" type="date" value-format="YYYY-MM-DD"
+      </CompatAlert>
+      <CompatForm :model="editForm" :rules="formRules" ref="formRef" label-width="140px">
+        <CompatFormItem label="生效起始月" prop="effectiveFrom">
+          <CompatDatePicker v-model="editForm.effectiveFrom" type="date" value-format="YYYY-MM-DD"
                           placeholder="选择月初日期" style="width: 100%" />
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-divider content-position="left">养老保险 (范围 0-30%)</el-divider>
-        <el-form-item label="个人养老" prop="employeePensionRate">
-          <el-input-number v-model="editForm.employeePensionRate" :min="0" :max="0.30"
-                           :step="0.005" :precision="4" />
+        <CompatDivider content-position="left">养老保险 (范围 0-30%)</CompatDivider>
+        <CompatFormItem label="个人养老" prop="employeePensionRate">
+          <CompatInputNumber
+            :model-value="editForm.employeePensionRate == null ? undefined : Number(editForm.employeePensionRate)"
+            :min="0" :max="0.30" :step="0.005" :precision="4"
+            @update:model-value="editForm.employeePensionRate = $event"
+          />
           <span class="form-hint">{{ formatPct(editForm.employeePensionRate) }}</span>
-        </el-form-item>
-        <el-form-item label="单位养老" prop="employerPensionRate">
-          <el-input-number v-model="editForm.employerPensionRate" :min="0" :max="0.30"
-                           :step="0.005" :precision="4" />
+        </CompatFormItem>
+        <CompatFormItem label="单位养老" prop="employerPensionRate">
+          <CompatInputNumber
+            :model-value="editForm.employerPensionRate == null ? undefined : Number(editForm.employerPensionRate)"
+            :min="0" :max="0.30" :step="0.005" :precision="4"
+            @update:model-value="editForm.employerPensionRate = $event"
+          />
           <span class="form-hint">{{ formatPct(editForm.employerPensionRate) }}</span>
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-divider content-position="left">医疗保险 (范围 0-30%)</el-divider>
-        <el-form-item label="个人医疗" prop="employeeMedicalRate">
-          <el-input-number v-model="editForm.employeeMedicalRate" :min="0" :max="0.30"
-                           :step="0.005" :precision="4" />
+        <CompatDivider content-position="left">医疗保险 (范围 0-30%)</CompatDivider>
+        <CompatFormItem label="个人医疗" prop="employeeMedicalRate">
+          <CompatInputNumber
+            :model-value="editForm.employeeMedicalRate == null ? undefined : Number(editForm.employeeMedicalRate)"
+            :min="0" :max="0.30" :step="0.005" :precision="4"
+            @update:model-value="editForm.employeeMedicalRate = $event"
+          />
           <span class="form-hint">{{ formatPct(editForm.employeeMedicalRate) }}</span>
-        </el-form-item>
-        <el-form-item label="单位医疗" prop="employerMedicalRate">
-          <el-input-number v-model="editForm.employerMedicalRate" :min="0" :max="0.30"
-                           :step="0.005" :precision="4" />
-        </el-form-item>
+        </CompatFormItem>
+        <CompatFormItem label="单位医疗" prop="employerMedicalRate">
+          <CompatInputNumber
+            :model-value="editForm.employerMedicalRate == null ? undefined : Number(editForm.employerMedicalRate)"
+            :min="0" :max="0.30" :step="0.005" :precision="4"
+            @update:model-value="editForm.employerMedicalRate = $event"
+          />
+        </CompatFormItem>
 
-        <el-divider content-position="left">失业保险</el-divider>
-        <el-form-item label="个人失业" prop="employeeUnemploymentRate">
-          <el-input-number v-model="editForm.employeeUnemploymentRate" :min="0" :max="0.30"
-                           :step="0.001" :precision="4" />
-        </el-form-item>
-        <el-form-item label="单位失业" prop="employerUnemploymentRate">
-          <el-input-number v-model="editForm.employerUnemploymentRate" :min="0" :max="0.30"
-                           :step="0.001" :precision="4" />
-        </el-form-item>
+        <CompatDivider content-position="left">失业保险</CompatDivider>
+        <CompatFormItem label="个人失业" prop="employeeUnemploymentRate">
+          <CompatInputNumber
+            :model-value="editForm.employeeUnemploymentRate == null ? undefined : Number(editForm.employeeUnemploymentRate)"
+            :min="0" :max="0.30" :step="0.001" :precision="4"
+            @update:model-value="editForm.employeeUnemploymentRate = $event"
+          />
+        </CompatFormItem>
+        <CompatFormItem label="单位失业" prop="employerUnemploymentRate">
+          <CompatInputNumber
+            :model-value="editForm.employerUnemploymentRate == null ? undefined : Number(editForm.employerUnemploymentRate)"
+            :min="0" :max="0.30" :step="0.001" :precision="4"
+            @update:model-value="editForm.employerUnemploymentRate = $event"
+          />
+        </CompatFormItem>
 
-        <el-divider content-position="left">公积金 (城市 5%-12%)</el-divider>
-        <el-form-item label="个人公积金" prop="employeeProvidentFundRate">
-          <el-input-number v-model="editForm.employeeProvidentFundRate" :min="0" :max="0.30"
-                           :step="0.005" :precision="4" />
+        <CompatDivider content-position="left">公积金 (城市 5%-12%)</CompatDivider>
+        <CompatFormItem label="个人公积金" prop="employeeProvidentFundRate">
+          <CompatInputNumber
+            :model-value="editForm.employeeProvidentFundRate == null ? undefined : Number(editForm.employeeProvidentFundRate)"
+            :min="0" :max="0.30" :step="0.005" :precision="4"
+            @update:model-value="editForm.employeeProvidentFundRate = $event"
+          />
           <span class="form-hint">{{ formatPct(editForm.employeeProvidentFundRate) }}</span>
-        </el-form-item>
-        <el-form-item label="单位公积金" prop="employerProvidentFundRate">
-          <el-input-number v-model="editForm.employerProvidentFundRate" :min="0" :max="0.30"
-                           :step="0.005" :precision="4" />
-        </el-form-item>
+        </CompatFormItem>
+        <CompatFormItem label="单位公积金" prop="employerProvidentFundRate">
+          <CompatInputNumber
+            :model-value="editForm.employerProvidentFundRate == null ? undefined : Number(editForm.employerProvidentFundRate)"
+            :min="0" :max="0.30" :step="0.005" :precision="4"
+            @update:model-value="editForm.employerProvidentFundRate = $event"
+          />
+        </CompatFormItem>
 
-        <el-divider content-position="left">缴费基数 (可选)</el-divider>
-        <el-form-item label="基数下限">
-          <el-input-number v-model="editForm.baseSalaryLowerBound" :min="0" :precision="2"
-                           placeholder="留空 = 不限制" />
+        <CompatDivider content-position="left">缴费基数 (可选)</CompatDivider>
+        <CompatFormItem label="基数下限">
+          <CompatInputNumber
+            :model-value="editForm.baseSalaryLowerBound == null ? undefined : Number(editForm.baseSalaryLowerBound)"
+            :min="0" :precision="2" placeholder="留空 = 不限制"
+            @update:model-value="editForm.baseSalaryLowerBound = $event ?? null"
+          />
           <span class="form-hint">通常城市最低工资 60%</span>
-        </el-form-item>
-        <el-form-item label="基数上限">
-          <el-input-number v-model="editForm.baseSalaryUpperBound" :min="0" :precision="2"
-                           placeholder="留空 = 不限制" />
+        </CompatFormItem>
+        <CompatFormItem label="基数上限">
+          <CompatInputNumber
+            :model-value="editForm.baseSalaryUpperBound == null ? undefined : Number(editForm.baseSalaryUpperBound)"
+            :min="0" :precision="2" placeholder="留空 = 不限制"
+            @update:model-value="editForm.baseSalaryUpperBound = $event ?? null"
+          />
           <span class="form-hint">通常城市平均工资 3 倍</span>
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="备注">
-          <el-input v-model="editForm.remark" type="textarea" :rows="2"
+        <CompatFormItem label="备注">
+          <CompatInput v-model="editForm.remark" type="textarea" :rows="2"
                     maxlength="500" show-word-limit />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="onSubmit">保存</el-button>
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="saving" @click="onSubmit">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatDivider,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatTooltip,
+  type CompatFormInstance,
+  type CompatFormRules,
+} from '@/components/compat'
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback'
 import { canvasHrInsuranceApi, type HrInsuranceConfig } from '@/api/canvasHrInsurance'
 
 interface Props {
   factoryId: string
 }
 const props = defineProps<Props>()
+const { notify, confirmBox } = usePlatformBFeedback()
 
 const loading = ref(false)
 const saving = ref(false)
@@ -172,12 +220,12 @@ const hasActive = computed(() => activeConfig.value !== undefined)
 
 const dialogVisible = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
-const formRef = ref<FormInstance>()
+const formRef = ref<CompatFormInstance>()
 const editForm = ref<Partial<HrInsuranceConfig>>(blankForm())
 const currentEditId = ref<string | null>(null)
 const currentEditVersion = ref<number | undefined>(undefined)
 
-const formRules: FormRules = {
+const formRules: CompatFormRules = {
   effectiveFrom: [{ required: true, message: '请选择生效起始月', trigger: 'change' }],
   employeePensionRate: [{ required: true, message: '必填', trigger: 'change' }],
   employerPensionRate: [{ required: true, message: '必填', trigger: 'change' }],
@@ -217,9 +265,9 @@ async function loadList() {
     const resp = await canvasHrInsuranceApi.list(props.factoryId)
     configs.value = resp.data || []
   } catch (e: any) {
-    ElMessage({
+    notify.error({
       message: e?.response?.data?.message || '加载失败',
-      type: 'error', duration: 0, showClose: true,
+      duration: 0, showClose: true,
     })
   } finally {
     loading.value = false
@@ -262,20 +310,20 @@ async function onSubmit() {
     try {
       if (dialogMode.value === 'create') {
         await canvasHrInsuranceApi.create(props.factoryId, editForm.value)
-        ElMessage.success('费率配置已创建')
+        notify.success('费率配置已创建')
       } else if (currentEditId.value) {
         await canvasHrInsuranceApi.update(props.factoryId, currentEditId.value, {
           ...editForm.value,
           version: currentEditVersion.value,
         })
-        ElMessage.success('费率配置已更新')
+        notify.success('费率配置已更新')
       }
       dialogVisible.value = false
       await loadList()
     } catch (e: any) {
-      ElMessage({
+      notify.error({
         message: e?.response?.data?.message || '保存失败',
-        type: 'error', duration: 0, showClose: true,
+        duration: 0, showClose: true,
       })
     } finally {
       saving.value = false
@@ -285,7 +333,7 @@ async function onSubmit() {
 
 async function onDelete(row: HrInsuranceConfig) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认删除 ${row.effectiveFrom} 生效的归档配置 ?`,
       '提示',
       { type: 'warning' },
@@ -295,12 +343,12 @@ async function onDelete(row: HrInsuranceConfig) {
   }
   try {
     await canvasHrInsuranceApi.remove(props.factoryId, row.id)
-    ElMessage.success('已删除')
+    notify.success('已删除')
     await loadList()
   } catch (e: any) {
-    ElMessage({
+    notify.error({
       message: e?.response?.data?.message || '删除失败',
-      type: 'error', duration: 0, showClose: true,
+      duration: 0, showClose: true,
     })
   }
 }
@@ -316,5 +364,5 @@ onMounted(loadList)
 }
 .panel-header h3 { margin: 0; }
 .panel-actions { display: flex; gap: 8px; align-items: center; }
-.form-hint { font-size: 12px; color: #909399; margin-left: 8px; }
+.form-hint { font-size: 12px; color: var(--cs-muted); margin-left: 8px; }
 </style>

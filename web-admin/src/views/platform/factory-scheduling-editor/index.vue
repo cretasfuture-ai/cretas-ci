@@ -14,63 +14,68 @@
   Backend: /api/mobile/{factoryId}/canvas-factory-scheduling
 -->
 <template>
-  <div class="factory-scheduling-editor">
+  <div class="factory-scheduling-editor" :aria-busy="loading">
     <!-- Header -->
-    <el-card shadow="never" class="header-card">
+    <UCard class="header-card">
       <div class="header-row">
         <div class="header-left">
           <h3 class="hub-title">排班配置</h3>
-          <el-tag v-if="currentConfig" type="success" size="small">已配置</el-tag>
-          <el-tag v-else type="info" size="small">未配置</el-tag>
-          <el-tag v-if="currentConfig?.version !== undefined" type="info" size="small">
+          <CompatTag v-if="currentConfig" type="success" size="small">已配置</CompatTag>
+          <CompatTag v-else type="info" size="small">未配置</CompatTag>
+          <CompatTag v-if="currentConfig?.version !== undefined" type="info" size="small">
             v{{ currentConfig.version }}
-          </el-tag>
+          </CompatTag>
         </div>
         <div class="header-actions">
-          <el-button :icon="Refresh" @click="loadConfig">刷新</el-button>
-          <el-button
+          <CompatButton icon="i-lucide-refresh-cw" @click="loadConfig">刷新</CompatButton>
+          <CompatButton
             v-if="!currentConfig"
             type="primary"
-            :icon="Plus"
+            icon="i-lucide-plus"
             @click="createDefault"
           >
             创建默认配置
-          </el-button>
-          <el-button
+          </CompatButton>
+          <CompatButton
             v-else
             type="primary"
-            :icon="Check"
+            icon="i-lucide-check"
             :disabled="!dirty"
             @click="saveChanges"
           >
             保存修改
-          </el-button>
-          <el-button
+          </CompatButton>
+          <CompatButton
             v-if="currentConfig"
             type="danger"
-            :icon="Delete"
+            icon="i-lucide-trash-2"
             @click="deleteConfig"
           >
             删除
-          </el-button>
+          </CompatButton>
         </div>
       </div>
-    </el-card>
+    </UCard>
+
+    <!-- Loading state -->
+    <div v-if="loading && !currentConfig" class="flex items-center justify-center py-10">
+      <UIcon name="i-lucide-loader-circle" class="size-6 animate-spin text-muted" />
+    </div>
 
     <!-- Empty state -->
-    <el-empty
+    <CompatEmpty
       v-if="!currentConfig && !loading"
       description="此工厂尚未配置排班参数 — 点'创建默认配置'使用系统默认值"
     >
-      <el-button type="primary" :icon="Plus" @click="createDefault">
+      <CompatButton type="primary" icon="i-lucide-plus" @click="createDefault">
         创建默认配置
-      </el-button>
-    </el-empty>
+      </CompatButton>
+    </CompatEmpty>
 
     <!-- Editor -->
-    <el-scrollbar v-if="currentConfig" class="editor-scrollbar">
-      <el-collapse v-model="activeGroups">
-        <el-collapse-item
+    <div v-if="currentConfig" class="editor-scrollbar overflow-y-auto">
+      <CompatCollapse v-model="activeGroups">
+        <CompatCollapseItem
           v-for="(group, groupKey) in FIELD_GROUPS"
           :key="groupKey"
           :name="groupKey"
@@ -78,29 +83,30 @@
           <template #title>
             <span class="group-title">{{ group.title }}</span>
           </template>
-          <el-form label-width="200px" label-position="right" size="small">
-            <el-form-item
+          <CompatForm label-width="200px" label-position="right" size="small">
+            <CompatFormItem
               v-for="field in group.fields"
               :key="field"
               :label="FIELD_LABELS[field as keyof typeof FIELD_LABELS] || field"
             >
               <!-- Boolean fields → switch -->
-              <el-switch
+              <CompatSwitch
                 v-if="isBooleanField(field)"
                 :model-value="getValue(field) as boolean"
-                @update:model-value="(v: boolean) => setValue(field, v)"
+                @update:model-value="(v: string | number | boolean) => setValue(field, Boolean(v))"
               />
               <!-- Weight fields → slider 0-1 -->
               <div v-else-if="isWeightField(field as keyof FactorySchedulingConfig)" class="weight-input">
-                <el-slider
-                  :model-value="getValue(field) as number"
+                <USlider
+                  :model-value="Number(getValue(field) ?? 0)"
                   :min="0"
                   :max="1"
                   :step="0.05"
-                  :show-tooltip="true"
-                  @update:model-value="(v: number | number[]) => setValue(field, v as number)"
+                  tooltip
+                  class="flex-1 min-w-0"
+                  @update:model-value="(v: number | number[] | undefined) => setValue(field, Array.isArray(v) ? v[0] : v)"
                 />
-                <el-input-number
+                <CompatInputNumber
                   :model-value="getValue(field) as number"
                   :min="0"
                   :max="1"
@@ -111,7 +117,7 @@
                 />
               </div>
               <!-- Number fields -->
-              <el-input-number
+              <CompatInputNumber
                 v-else
                 :model-value="getValue(field) as number"
                 :min="0"
@@ -119,18 +125,28 @@
                 style="width: 180px"
                 @update:model-value="(v: number | undefined) => setValue(field, v)"
               />
-            </el-form-item>
-          </el-form>
-        </el-collapse-item>
-      </el-collapse>
-    </el-scrollbar>
+            </CompatFormItem>
+          </CompatForm>
+        </CompatCollapseItem>
+      </CompatCollapse>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { Check, Delete, Plus, Refresh } from '@element-plus/icons-vue'
+import {
+  CompatButton,
+  CompatCollapse,
+  CompatCollapseItem,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInputNumber,
+  CompatSwitch,
+  CompatTag,
+} from '@/components/compat'
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback'
 import {
   factorySchedulingApi,
   FIELD_GROUPS,
@@ -143,6 +159,7 @@ interface Props {
   factoryId: string
 }
 const props = defineProps<Props>()
+const { notify, confirmBox } = usePlatformBFeedback()
 
 const currentConfig = ref<FactorySchedulingConfig | null>(null)
 const editedFields = reactive<Partial<FactorySchedulingConfig>>({})
@@ -199,7 +216,7 @@ async function createDefault() {
     Object.keys(editedFields).forEach((k) => {
       delete (editedFields as Record<string, unknown>)[k]
     })
-    ElMessage.success('默认排班配置已创建')
+    notify.success('默认排班配置已创建')
   } catch (err) {
     console.error('createDefault failed', err)
   }
@@ -221,7 +238,7 @@ async function saveChanges() {
     Object.keys(editedFields).forEach((k) => {
       delete (editedFields as Record<string, unknown>)[k]
     })
-    ElMessage.success('排班配置已保存')
+    notify.success('排班配置已保存')
   } catch (err) {
     console.error('saveChanges failed', err)
   }
@@ -230,7 +247,7 @@ async function saveChanges() {
 async function deleteConfig() {
   if (!currentConfig.value) return
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       '确定删除此工厂的排班配置? 删除后系统将使用全局默认参数.',
       '删除排班配置',
       {
@@ -244,7 +261,7 @@ async function deleteConfig() {
     Object.keys(editedFields).forEach((k) => {
       delete (editedFields as Record<string, unknown>)[k]
     })
-    ElMessage.success('排班配置已删除')
+    notify.success('排班配置已删除')
   } catch (err: unknown) {
     if (err !== 'cancel') {
       console.error('deleteConfig failed', err)
@@ -287,7 +304,7 @@ onMounted(() => {
   margin: 0;
   font-size: 16px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--cs-text);
 }
 
 .header-actions {
@@ -299,8 +316,8 @@ onMounted(() => {
 .editor-scrollbar {
   flex: 1 1 auto;
   min-height: 0;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
+  background: var(--cs-surface);
+  border: 1px solid var(--cs-border);
   border-radius: 6px;
   padding: 12px;
 }
@@ -308,7 +325,7 @@ onMounted(() => {
 .group-title {
   font-weight: 500;
   font-size: 14px;
-  color: var(--el-text-color-primary);
+  color: var(--cs-text);
 }
 
 .weight-input {
@@ -317,9 +334,5 @@ onMounted(() => {
   align-items: center;
   width: 100%;
   max-width: 480px;
-}
-
-.weight-input :deep(.el-slider) {
-  flex: 1 1 auto;
 }
 </style>

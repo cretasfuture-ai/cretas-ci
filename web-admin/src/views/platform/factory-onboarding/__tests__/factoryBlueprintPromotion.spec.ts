@@ -23,6 +23,7 @@ vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }))
 vi.mock('@/api/factoryBlueprintDraftApi', () => draftApi)
 vi.mock('@/api/factoryBlueprintPromotionApi', () => promoApi)
 vi.mock('element-plus', () => ({ ElMessageBox: messageBox }))
+vi.mock('@/views/platform/platformBFeedback', () => ({ usePlatformBFeedback: () => ({ confirmBox: messageBox.confirm, alertBox: vi.fn(), promptBox: vi.fn(), notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }) }))
 vi.mock('@/views/platform/platformAFeedback', () => ({
   usePlatformAFeedback: () => ({
     notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
@@ -33,8 +34,10 @@ vi.mock('@/views/platform/platformAFeedback', () => ({
 }))
 
 import FactoryBlueprintDraftsPanel from '../components/FactoryBlueprintDraftsPanel.vue'
+import { nuxtPilotStubs } from '@/components/compat/testStubs'
 
 const stubs = {
+  ...nuxtPilotStubs,
   'el-input-number': { props: ['modelValue'], emits: ['update:modelValue', 'change'], template: '<input type="number" :value="modelValue" @input="$emit(\'update:modelValue\', Number($event.target.value))" @change="$emit(\'change\')" />' },
   'el-alert': { props: ['title', 'description'], template: '<div class="alert">{{ title }} {{ description }}</div>' },
   'el-tag': { template: '<span class="tag"><slot /></span>' },

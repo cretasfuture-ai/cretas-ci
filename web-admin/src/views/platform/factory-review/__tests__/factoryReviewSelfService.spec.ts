@@ -20,7 +20,7 @@ describe('建厂写后复核的同厂权限与移动端布局', () => {
   it('手机宽度收起并排头部、步骤标题和横排操作，内容保留完整宽度', () => {
     expect(page).toContain('@media (max-width: 560px)')
     expect(page).toContain('.head, .cls-head { align-items: stretch; flex-direction: column; }')
-    expect(page).toContain('.steps :deep(.el-step__title) { display: none; }')
+    expect(page).toContain('.steps :deep([data-slot="title"]) { display: none; }')
     expect(page).toContain('.acts { align-items: stretch; flex-direction: column; }')
     expect(page).toContain('.col { min-width: 0; padding: 10px; }')
   })
@@ -42,7 +42,7 @@ describe('建厂写后复核的同厂权限与移动端布局', () => {
     expect(page).toContain('acceptCanonicalFactoryBlueprintCapabilities')
     expect(page).toContain("canonicalBlueprint?.lifecycleState === 'APPLIED'")
     expect(page).toContain('expectedRowVersion: blueprint.rowVersion')
-    expect(page).toContain('ElMessageBox.confirm(')
+    expect(page).toContain('confirmBox(')
     expect(page).toContain("blueprint.acceptanceState !== 'ACCEPTED'")
     expect(acceptance).toContain('配置写入成功不等于已经验收')
     expect(acceptance).toContain('不会重写配置，也不会发布 Workflow')

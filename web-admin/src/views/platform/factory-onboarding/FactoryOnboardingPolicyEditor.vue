@@ -1,30 +1,30 @@
 <template>
-  <el-card shadow="never" class="policy-card" data-testid="factory-onboarding-policy-editor">
+  <UCard variant="outline" class="policy-card" data-testid="factory-onboarding-policy-editor">
     <template #header>
       <div class="policy-head">
         <div>
           <strong>{{ t('factory.onboardingPolicy.title') }}</strong>
           <small>{{ t('factory.onboardingPolicy.subtitle') }} <code v-if="factoryId">{{ factoryId }}</code></small>
         </div>
-        <el-tag v-if="loaded" :type="canEdit ? 'warning' : 'info'" effect="plain">
+        <CompatTag v-if="loaded" :type="canEdit ? 'warning' : 'info'" effect="plain">
           {{ canEdit ? t('factory.onboardingPolicy.editorRole') : t('factory.onboardingPolicy.readOnlyRole') }}
-        </el-tag>
+        </CompatTag>
       </div>
     </template>
 
-    <el-alert v-if="error" type="error" :closable="false" show-icon data-testid="policy-load-error"
+    <CompatAlert v-if="error" type="error" :closable="false" show-icon data-testid="policy-load-error"
       :title="error" />
     <div v-if="!loaded && !error" class="policy-loading">{{ t('factory.onboardingPolicy.loading') }}</div>
     <template v-if="loaded && policy">
       <div class="policy-grid">
         <label>
           <span>{{ t('factory.onboardingPolicy.blendTolerance') }}</span>
-          <el-input-number v-model="draft.blendTolerancePp" :disabled="!editing || busy" :min="0.0001" :max="100" :precision="4" :controls="false" />
+          <CompatInputNumber v-model="draft.blendTolerancePp" :disabled="!editing || busy" :min="0.0001" :max="100" :precision="4" :controls="false" />
           <small>{{ t('factory.onboardingPolicy.percentagePoints') }}</small>
         </label>
         <label>
           <span>{{ t('factory.onboardingPolicy.costDeviation') }}</span>
-          <el-input-number v-model="draft.costVariancePercent" :disabled="!editing || busy" :min="0.01" :max="1000" :precision="2" :controls="false" />
+          <CompatInputNumber v-model="draft.costVariancePercent" :disabled="!editing || busy" :min="0.01" :max="1000" :precision="2" :controls="false" />
           <small>%</small>
         </label>
         <div class="policy-fixed">
@@ -34,22 +34,23 @@
         </div>
       </div>
       <div class="policy-actions">
-        <el-button v-if="canEdit && !editing" type="primary" plain data-testid="policy-edit" @click="beginEdit">
+        <CompatButton v-if="canEdit && !editing" type="primary" plain data-testid="policy-edit" @click="beginEdit">
           {{ t('factory.onboardingPolicy.edit') }}
-        </el-button>
+        </CompatButton>
         <template v-if="editing">
-          <el-button :disabled="busy" @click="cancelEdit">{{ t('factory.onboardingPolicy.cancel') }}</el-button>
-          <el-button type="primary" :loading="busy" data-testid="policy-save" @click="save">{{ t('factory.onboardingPolicy.save') }}</el-button>
+          <CompatButton :disabled="busy" @click="cancelEdit">{{ t('factory.onboardingPolicy.cancel') }}</CompatButton>
+          <CompatButton type="primary" :loading="busy" data-testid="policy-save" @click="save">{{ t('factory.onboardingPolicy.save') }}</CompatButton>
         </template>
         <span v-if="savedMessage" role="status" class="policy-saved">{{ savedMessage }}</span>
       </div>
     </template>
-  </el-card>
+  </UCard>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { CompatAlert, CompatButton, CompatInputNumber, CompatTag } from '@/components/compat'
 import { useT } from '@/i18n-pilot/useT'
 import { useAuthStore } from '@/store/modules/auth'
 import { getOnboardingPolicy, updateOnboardingPolicy, type OnboardingPolicy } from '@/api/onboardingPolicy'

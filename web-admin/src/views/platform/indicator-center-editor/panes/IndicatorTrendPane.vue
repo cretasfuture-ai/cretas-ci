@@ -6,20 +6,27 @@
 <template>
   <div class="pane">
     <div class="toolbar">
-      <el-date-picker
+      <CompatDatePicker
         v-model="dateRange"
         type="daterange"
         range-separator="至"
         start-placeholder="开始日期"
         end-placeholder="结束日期"
-        :shortcuts="dateShortcuts"
         format="YYYY-MM-DD"
         value-format="YYYY-MM-DD"
       />
-      <el-button :icon="Refresh" @click="loadData">刷新</el-button>
+      <CompatButton
+        v-for="shortcut in dateShortcuts"
+        :key="shortcut.text"
+        size="small"
+        @click="applyShortcut(shortcut.value)"
+      >
+        {{ shortcut.text }}
+      </CompatButton>
+      <CompatButton icon="i-lucide-refresh-cw" @click="loadData">刷新</CompatButton>
     </div>
 
-    <el-empty
+    <CompatEmpty
       v-if="!loading && measurements.length === 0"
       description="时间窗内无快照数据"
     />
@@ -27,40 +34,47 @@
     <div v-show="measurements.length > 0" ref="chartRef" class="chart-container" />
     <ChartInsight :insight="indicatorTrendInsight" :loading="indicatorTrendInsightLoading" depth="detailed" />
 
-    <el-table
+    <CompatTable
       v-if="measurements.length > 0"
       :data="measurements"
       border
       style="margin-top: 16px"
       max-height="240"
     >
-      <el-table-column prop="computedAt" label="计算时刻" min-width="180">
+      <CompatTableColumn prop="computedAt" label="计算时刻" min-width="180">
         <template #default="{ row }">
           {{ formatTs(row.computedAt) }}
         </template>
-      </el-table-column>
-      <el-table-column prop="value" label="值" min-width="120">
+      </CompatTableColumn>
+      <CompatTableColumn prop="value" label="值" min-width="120">
         <template #default="{ row }">
           <strong>{{ row.value }}</strong>
           <span class="unit">{{ detail.unit || '' }}</span>
         </template>
-      </el-table-column>
-      <el-table-column prop="alertLevel" label="告警级别" min-width="120">
+      </CompatTableColumn>
+      <CompatTableColumn prop="alertLevel" label="告警级别" min-width="120">
         <template #default="{ row }">
-          <el-tag v-if="row.alertLevel" :type="levelType(row.alertLevel)" size="small">
+          <CompatTag v-if="row.alertLevel" :type="levelType(row.alertLevel)" size="small">
             {{ levelLabel(row.alertLevel) }}
-          </el-tag>
+          </CompatTag>
           <span v-else class="muted">—</span>
         </template>
-      </el-table-column>
-      <el-table-column prop="computeSource" label="计算源" min-width="200" show-overflow-tooltip />
-    </el-table>
+      </CompatTableColumn>
+      <CompatTableColumn prop="computeSource" label="计算源" min-width="200" show-overflow-tooltip />
+    </CompatTable>
   </div>
 </template>
 
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Refresh } from '@element-plus/icons-vue'
+import {
+  CompatButton,
+  CompatDatePicker,
+  CompatEmpty,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat'
 import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
 import {
@@ -116,6 +130,18 @@ function last(days: number): [Date, Date] {
   const start = new Date()
   start.setDate(end.getDate() - days)
   return [start, end]
+}
+
+function formatDate(d: Date): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+function applyShortcut(getRange: () => [Date, Date]) {
+  const [start, end] = getRange()
+  dateRange.value = [formatDate(start), formatDate(end)]
 }
 
 async function loadData() {

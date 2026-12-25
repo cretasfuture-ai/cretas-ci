@@ -6,21 +6,40 @@
       <span v-if="loadingSchema" class="loading-hint">（加载中…）</span>
       <span v-else-if="dynamicSchema" class="live-hint">（实时）</span>
     </div>
-    <el-tree
-      :data="treeData"
-      :props="{ children: 'children', label: 'label' }"
-      node-key="path"
-      :draggable="true"
-      :allow-drop="() => false"
-      @node-drag-start="onDragStart"
-    >
-      <template #default="{ node, data }">
-        <div class="node-row" :draggable="true" @dragstart="onItemDragStart(data, $event)">
-          <span class="node-label">{{ node.label }}</span>
-          <span v-if="data.type" class="node-type">{{ data.type }}</span>
+    <ul class="tree-list" role="tree">
+      <li
+        v-for="item in flatNodes"
+        :key="item.node.path"
+        role="treeitem"
+        :aria-level="item.depth + 1"
+        :aria-expanded="item.hasChildren ? isExpanded(item.node.path) : undefined"
+        class="tree-item"
+        :style="{ paddingLeft: `${item.depth * 14}px` }"
+      >
+        <div
+          class="node-row"
+          :draggable="true"
+          @dragstart="onItemDragStart(item.node, $event)"
+        >
+          <button
+            v-if="item.hasChildren"
+            type="button"
+            class="toggle-btn"
+            :aria-expanded="isExpanded(item.node.path)"
+            @click.stop="toggleExpand(item.node.path)"
+          >
+            <UIcon
+              name="i-lucide-chevron-right"
+              class="toggle-icon"
+              :class="{ expanded: isExpanded(item.node.path) }"
+            />
+          </button>
+          <span v-else class="toggle-spacer" />
+          <span class="node-label">{{ item.node.label }}</span>
+          <span v-if="item.node.type" class="node-type">{{ item.node.type }}</span>
         </div>
-      </template>
-    </el-tree>
+      </li>
+    </ul>
   </div>
 </template>
 
@@ -34,6 +53,12 @@ interface FieldNode {
   path: string             // dotted path used to build {{path}}
   type?: string            // 'string' | 'number' | 'array' | 'date'
   children?: FieldNode[]
+}
+
+interface FlatTreeNode {
+  node: FieldNode
+  depth: number
+  hasChildren: boolean
 }
 
 const props = defineProps<{
@@ -53,6 +78,7 @@ const props = defineProps<{
  */
 const dynamicSchema = ref<FieldNode[] | null>(null)
 const loadingSchema = ref(false)
+const collapsedPaths = ref<Set<string>>(new Set())
 
 async function fetchFromBackend(entityType: string, factoryId: string) {
   if (!entityType || !factoryId) return
@@ -80,6 +106,7 @@ watch(
   () => [props.entityType, props.factoryId] as [string, string | undefined],
   ([et, fid]) => {
     dynamicSchema.value = null
+    collapsedPaths.value = new Set()
     if (et && fid) fetchFromBackend(et, fid)
   },
   { immediate: true }
@@ -183,14 +210,35 @@ const treeData = computed<FieldNode[]>(() => {
   return dynamicSchema.value ?? FIELD_SCHEMA_FALLBACK[props.entityType] ?? []
 })
 
+function isExpanded(path: string): boolean {
+  return !collapsedPaths.value.has(path)
+}
+
+function toggleExpand(path: string) {
+  const next = new Set(collapsedPaths.value)
+  if (next.has(path)) next.delete(path)
+  else next.add(path)
+  collapsedPaths.value = next
+}
+
+function flatten(nodes: FieldNode[], depth = 0, out: FlatTreeNode[] = []): FlatTreeNode[] {
+  for (const node of nodes) {
+    const hasChildren = Array.isArray(node.children) && node.children.length > 0
+    out.push({ node, depth, hasChildren })
+    if (hasChildren && isExpanded(node.path)) {
+      flatten(node.children!, depth + 1, out)
+    }
+  }
+  return out
+}
+
+const flatNodes = computed<FlatTreeNode[]>(() => flatten(treeData.value))
+
 function onItemDragStart(node: FieldNode, e: DragEvent) {
   if (!e.dataTransfer) return
   e.dataTransfer.setData('application/x-entity-field', node.path)
   e.dataTransfer.effectAllowed = 'copy'
 }
-
-// el-tree's built-in drag — block it; we manage drag via native drag on row.
-function onDragStart() { /* noop */ }
 </script>
 
 <style scoped>
@@ -223,18 +271,58 @@ function onDragStart() { /* noop */ }
   color: #9ca3af;
   margin-bottom: 8px;
 }
+.tree-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+}
+.tree-item {
+  list-style: none;
+}
 .node-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
   width: 100%;
+  padding: 4px 6px;
+  border-radius: 4px;
   cursor: grab;
+}
+.node-row:hover {
+  background: var(--cs-surface-subtle);
 }
 .node-row:active {
   cursor: grabbing;
 }
+.toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--cs-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.toggle-icon {
+  width: 12px;
+  height: 12px;
+  transition: transform 0.15s ease;
+}
+.toggle-icon.expanded {
+  transform: rotate(90deg);
+}
+.toggle-spacer {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
 .node-label {
+  flex: 1;
   font-size: 12px;
   color: #374151;
 }

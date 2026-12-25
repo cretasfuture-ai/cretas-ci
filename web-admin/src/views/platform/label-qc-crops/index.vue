@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import {
+  CompatButton,
+  CompatEmpty,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+} from '@/components/compat';
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import {
   listLabelQcTrayCrops,
@@ -14,6 +21,7 @@ import {
 } from '@/api/labelQc';
 
 const auth = useAuthStore();
+const { notify } = usePlatformBFeedback();
 const DEFAULT_PLATFORM_FACTORY_ID = 'LIUSHANMEN';
 const targetFactoryId = computed(() => auth.factoryId || DEFAULT_PLATFORM_FACTORY_ID);
 const status = ref<LabelQcTrayCropStatus>('PENDING');
@@ -123,7 +131,7 @@ async function saveCurrent(): Promise<boolean> {
   if (!selected.value || !draft.value) return false;
   const error = validateReview(draft.value);
   if (error) {
-    ElMessage.warning(`${error}，请修正后再切换`);
+    notify.warning(`${error}，请修正后再切换`);
     return false;
   }
   saving.value = true;
@@ -139,7 +147,7 @@ async function saveCurrent(): Promise<boolean> {
       if (index >= 0) crops.value[index] = response.data;
     }
     dirty.value = false;
-    ElMessage.success('当前单盒标签已保存');
+    notify.success('当前单盒标签已保存');
     return true;
   } catch {
     return false;
@@ -209,16 +217,19 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="crop-workbench" v-loading="loading">
+  <section class="crop-workbench" :aria-busy="loading ? 'true' : undefined">
+    <div v-if="loading" class="loading-overlay">
+      <UIcon name="i-lucide-loader-circle" class="h-6 w-6 animate-spin" />
+    </div>
     <header>
       <div><p>平台标注 · {{ targetFactoryId }}</p><h1>单盒标签精修</h1><span>待办 {{ total }} 个；每页 {{ pageSize }} 个，切页前自动保存当前草稿。</span></div>
       <div class="filters">
-        <el-select :model-value="status" @change="changeStatus">
-          <el-option label="待精修" value="PENDING" />
-          <el-option label="已完成" value="REVIEWED" />
-          <el-option label="无法判断" value="UNJUDGEABLE" />
-        </el-select>
-        <el-button :loading="saving" type="primary" @click="saveCurrent">保存当前</el-button>
+        <CompatSelect :model-value="status" style="width: 130px" @change="changeStatus">
+          <CompatOption label="待精修" value="PENDING" />
+          <CompatOption label="已完成" value="REVIEWED" />
+          <CompatOption label="无法判断" value="UNJUDGEABLE" />
+        </CompatSelect>
+        <CompatButton :loading="saving" type="primary" @click="saveCurrent">保存当前</CompatButton>
       </div>
     </header>
 
@@ -286,8 +297,8 @@ onBeforeUnmount(() => {
         <p class="hint">切换队列项即保存当前精修；工厂整图盒子真值不会被这里覆盖。</p>
       </main>
     </div>
-    <el-empty v-else description="当前没有单盒标签精修任务" />
-    <el-pagination
+    <CompatEmpty v-else description="当前没有单盒标签精修任务" />
+    <CompatPagination
       v-if="total > pageSize"
       class="queue-pagination"
       layout="prev, pager, next, total"
@@ -300,10 +311,11 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.crop-workbench { min-height: calc(100vh - 92px); padding: 24px; color: #17251f; background: #f4f6f4; }
+.crop-workbench { position: relative; min-height: calc(100vh - 92px); padding: 24px; color: #17251f; background: #f4f6f4; }
+.loading-overlay { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(255, 255, 255, 0.65); }
 header { display: flex; align-items: end; justify-content: space-between; margin-bottom: 18px; }
 header p { margin: 0; color: #66756f; font-size: 12px; letter-spacing: .12em; } h1 { margin: 3px 0 0; font-size: 28px; }
-.filters { display: flex; gap: 10px; }.filters .el-select { width: 130px; }
+.filters { display: flex; gap: 10px; }
 .workspace { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; min-height: 640px; }
 .queue { display: flex; flex-direction: column; gap: 8px; overflow: auto; }
 .queue button { min-height: 64px; padding: 10px 12px; border: 1px solid #d5ded9; border-radius: 10px; text-align: left; background: #fff; cursor: pointer; }

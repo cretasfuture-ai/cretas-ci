@@ -25,7 +25,8 @@ const global = {
   stubs: {
     UCard: slot, UBadge: true, UButton: true, UEmpty: true,
     RouterLink: true, ElImage: true, ElTableColumn: true, ElTable: true, ElOption: true, ElSelect: true, ElCard: slot,
-    ElTimeline: slot, ElTimelineItem: slot, CompatDescriptions: slot, CompatDescriptionsItem: slot,
+    ElTimeline: slot, ElTimelineItem: slot, CompatTimeline: slot, CompatTimelineItem: slot,
+    CompatDescriptions: slot, CompatDescriptionsItem: slot,
     CompatRow: slot, CompatCol: slot, CompatTabs: slot, CompatTabPane: slot, CompatTag: slot,
     CompatTable: defineComponent({
       props: ['data'],

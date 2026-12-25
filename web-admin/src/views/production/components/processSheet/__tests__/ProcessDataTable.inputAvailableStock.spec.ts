@@ -1,3 +1,4 @@
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import ElementPlus, { ElMessageBox } from 'element-plus';
@@ -7,6 +8,15 @@ const getInputAvailability = vi.fn();
 const listWarehouses = vi.fn();
 const submitRow = vi.fn();
 
+const feedbackMock = vi.hoisted(() => ({
+  notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+  confirmBox: vi.fn().mockResolvedValue('confirm'),
+  alertBox: vi.fn().mockResolvedValue('confirm'),
+  promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+}));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => feedbackMock,
+}));
 vi.mock('@/api/processSheet', async () => {
   const actual = await vi.importActual<typeof import('@/api/processSheet')>('@/api/processSheet');
   return {
@@ -64,7 +74,7 @@ function mountTable(context: unknown = workflowContext) {
       isFirstProcess: true, initialRows: [], upstreamItems: [], ownInventoryItems: [],
       viewMode: 'card', workflowContext: context,
     },
-    global: { plugins: [ElementPlus], stubs: { teleport: true, transition: false } },
+    global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs,  teleport: true, transition: false } },
   });
 }
 
@@ -92,7 +102,7 @@ describe('投入行「生产仓可用」: 显示后端权威值', () => {
       success: true,
       data: { submissionStatus: 'SUBMITTED', materialized: true, batchNumber: 'WIP-1' },
     });
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    feedbackMock.confirmBox.mockResolvedValue('confirm');
     listWarehouses.mockResolvedValue({
       success: true,
       data: [{ id: 'WH-WKS-1', code: 'WH-WKS', name: '生产仓', type: 'WORKSHOP', isActive: true }],
@@ -233,7 +243,7 @@ describe('投入行「生产仓可用」: 显示后端权威值', () => {
     await addRow(wrapper);
 
     wrapper.find('[data-testid="material-input-total"]')
-      .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 99);
+      .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 99);
     await flushPromises();
 
     expect(wrapper.find('.sp-in-stock-over').exists()).toBe(false);
@@ -252,9 +262,9 @@ describe('投入行「生产仓可用」: 显示后端权威值', () => {
     await addRow(wrapper);
 
     wrapper.find('[data-testid="material-input-total"]')
-      .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 99);
+      .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 99);
     wrapper.find('[data-testid="output-quantity"]')
-      .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 8);
+      .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 8);
     await flushPromises();
 
     await wrapper.findAll('button').find((b) => b.text().includes('正式报工'))!.trigger('click');

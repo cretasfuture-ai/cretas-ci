@@ -8,7 +8,7 @@
 -->
 <template>
   <div class="haccp-monitoring-list">
-    <el-alert
+    <CompatAlert
       title="HACCP 监控记录只读"
       type="info"
       :closable="false"
@@ -16,10 +16,10 @@
       class="info-banner"
     >
       监控记录由生产端实时录入 (移动端 / IoT). 此页面用于食品安全主管追溯偏离事件.
-    </el-alert>
+    </CompatAlert>
 
     <div class="toolbar">
-      <el-input
+      <CompatInput
         v-model="batchNumber"
         placeholder="按批次号查询全部监控 (留空则只看偏离)"
         clearable
@@ -27,51 +27,60 @@
         @clear="reload"
         @keyup.enter="reload"
       />
-      <el-button type="primary" @click="reload" style="margin-left: 12px;">
+      <CompatButton type="primary" @click="reload" style="margin-left: 12px;">
         查询
-      </el-button>
-      <el-text type="info" size="small" style="margin-left: 12px;">
+      </CompatButton>
+      <CompatText type="info" size="small" style="margin-left: 12px;">
         共 {{ rows.length }} 条
-      </el-text>
+      </CompatText>
     </div>
 
-    <el-table
-      v-loading="loading"
+    <CompatTable
+      :loading="loading"
       :data="rows"
       class="table"
       empty-text="暂无监控记录"
       stripe
     >
-      <el-table-column prop="batchNumber" label="批次号" min-width="160" show-overflow-tooltip />
-      <el-table-column prop="checkpointId" label="CCP ID" width="100" />
-      <el-table-column label="监控时间" width="170">
+      <CompatTableColumn prop="batchNumber" label="批次号" min-width="160" show-overflow-tooltip />
+      <CompatTableColumn prop="checkpointId" label="CCP ID" width="100" />
+      <CompatTableColumn label="监控时间" width="170">
         <template #default="{ row }">
           {{ formatDate(row.monitoringTime) }}
         </template>
-      </el-table-column>
-      <el-table-column label="实测值" width="120">
+      </CompatTableColumn>
+      <CompatTableColumn label="实测值" width="120">
         <template #default="{ row }">
           {{ row.measuredValue }}
         </template>
-      </el-table-column>
-      <el-table-column label="偏离" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn label="偏离" width="100">
         <template #default="{ row }">
-          <el-tag v-if="row.isDeviation" type="danger" size="small">偏离</el-tag>
-          <el-tag v-else type="success" size="small">合格</el-tag>
+          <CompatTag v-if="row.isDeviation" type="danger" size="small">偏离</CompatTag>
+          <CompatTag v-else type="success" size="small">合格</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column prop="operatorUserId" label="操作员 ID" width="120" />
-      <el-table-column label="录入时间" width="170">
+      </CompatTableColumn>
+      <CompatTableColumn prop="operatorUserId" label="操作员 ID" width="120" />
+      <CompatTableColumn label="录入时间" width="170">
         <template #default="{ row }">
           {{ formatDate(row.createdAt) }}
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatInput,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatText,
+} from '@/components/compat'
 import { listMonitoring, type HaccpMonitoringRecord } from '@/api/foodSafetyHub'
 
 interface Props {

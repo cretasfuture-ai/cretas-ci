@@ -1,3 +1,4 @@
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 // 2B Task F2 regression coverage (product-process-workflow runtime 2B, clerk-sheet):
 //
 // ProcessDataTable.vue renders a read-only "planned output / required inputs" banner whenever
@@ -27,6 +28,15 @@ const getFinishedGoodsInventory = vi.fn();
 const getAvailableRawBatches = vi.fn();
 const saveRow = vi.fn();
 
+const feedbackMock = vi.hoisted(() => ({
+  notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+  confirmBox: vi.fn().mockResolvedValue('confirm'),
+  alertBox: vi.fn().mockResolvedValue('confirm'),
+  promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+}));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => feedbackMock,
+}));
 vi.mock('@/api/processSheet', async () => {
   const actual = await vi.importActual<typeof import('@/api/processSheet')>('@/api/processSheet');
   return {
@@ -68,7 +78,7 @@ function mountTable(workflowContext: unknown) {
     },
     global: {
       plugins: [ElementPlus],
-      stubs: { teleport: true, transition: false },
+      stubs: { ...nuxtPilotStubs,  teleport: true, transition: false },
     },
   });
 }
@@ -125,7 +135,7 @@ function mountChaoshuiTable({
     },
     global: {
       plugins: [ElementPlus],
-      stubs: { teleport: true, transition: false },
+      stubs: { ...nuxtPilotStubs,  teleport: true, transition: false },
     },
   });
 }
@@ -133,7 +143,7 @@ function mountChaoshuiTable({
 async function setPotCount(wrapper: ReturnType<typeof mountChaoshuiTable>, value: number) {
   const field = wrapper.find('[data-testid="seasoning-pot-count"]');
   if (!field.exists()) throw new Error('找不到锅数字段');
-  field.findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', value);
+  field.findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', value);
   await flushPromises();
 }
 
@@ -153,7 +163,7 @@ async function clickAddRow(wrapper: ReturnType<typeof mountChaoshuiTable>) {
  * 这一行的来源批次必须落到 compositeKey 指的那一批。
  */
 async function selectUpstreamSource(wrapper: ReturnType<typeof mountChaoshuiTable>, compositeKey: string) {
-  const select = wrapper.findComponent({ name: 'ElSelect' });
+  const select = wrapper.findComponent({ name: 'CompatSelect' });
   if (select.exists()) {
     select.vm.$emit('change', compositeKey);
     await flushPromises();
@@ -171,7 +181,7 @@ async function setNumberField(wrapper: ReturnType<typeof mountChaoshuiTable>, la
     const workflowOutput = wrapper.find('[data-testid="workflow-output-line"]');
     if (workflowOutput.exists()) {
       const outputInput = workflowOutput.find('[data-testid="output-quantity"]')
-        .findComponent({ name: 'ElInputNumber' });
+        .findComponent({ name: 'CompatInputNumber' });
       if (!outputInput.exists()) throw new Error('Workflow 产出行内找不到产出数量输入框');
       outputInput.vm.$emit('update:model-value', value);
       await wrapper.vm.$nextTick();
@@ -180,7 +190,7 @@ async function setNumberField(wrapper: ReturnType<typeof mountChaoshuiTable>, la
   }
   const field = wrapper.findAll('.sp-card-field').find((f) => f.text().includes(labelText));
   if (!field) throw new Error(`找不到字段: ${labelText}`);
-  const input = field.findComponent({ name: 'ElInputNumber' });
+  const input = field.findComponent({ name: 'CompatInputNumber' });
   if (!input.exists()) throw new Error(`字段 ${labelText} 内找不到 ElInputNumber`);
   input.vm.$emit('update:model-value', value);
   await flushPromises();
@@ -334,7 +344,7 @@ describe('ProcessDataTable.vue buildRequest sources finished/unit from the workf
       success: true,
       data: { clientRowId: 'CR-1', batchNumber: 'WIP-NEW-1', materialized: true, warnings: [] },
     });
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    feedbackMock.confirmBox.mockResolvedValue('confirm');
   });
 
   afterEach(() => setExplicitLocale('zh-CN'));

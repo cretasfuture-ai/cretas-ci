@@ -31,7 +31,7 @@
         <!-- Selection chrome (only shown when selected) -->
         <div v-if="editor.selectedElementId.value === el.id" class="selection-chrome">
           <button class="action-btn delete" title="删除 (Del)" @click.stop="editor.removeElement(el.id)">
-            <el-icon><Delete /></el-icon>
+            <CompatIcon icon="i-lucide-trash-2" />
           </button>
         </div>
       </div>
@@ -46,7 +46,7 @@
 
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted } from 'vue'
-import { Delete } from '@element-plus/icons-vue'
+import { CompatIcon } from '@/components/compat'
 import TextElement from './elements/TextElement.vue'
 import FieldElement from './elements/FieldElement.vue'
 import TableElement from './elements/TableElement.vue'

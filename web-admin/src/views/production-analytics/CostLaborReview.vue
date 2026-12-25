@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CompatAlert, CompatButton, CompatDatePicker, CompatDialog, CompatForm, CompatFormItem, CompatInput, CompatPagination, CompatTable, CompatTableColumn } from '@/components/compat';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { effectiveLocale } from '@/i18n/preferences';
 import { useT } from '@/i18n-pilot/useT';
@@ -210,31 +211,31 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="labor-review" :aria-label="tx('title')" v-loading="busy">
-    <el-form class="review-filters" inline @submit.prevent="load">
-      <el-form-item :label="tx('dateRange')">
-        <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD"
+  <section class="labor-review" :aria-label="tx('title')" :aria-busy="busy ? 'true' : undefined">
+    <CompatForm class="review-filters" inline @submit.prevent="load">
+      <CompatFormItem :label="tx('dateRange')">
+        <CompatDatePicker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD"
           :start-placeholder="tx('startDate')" :end-placeholder="tx('endDate')" :range-separator="tx('dateSeparator')" />
-      </el-form-item>
-      <el-form-item :label="tx('process')">
-        <el-input v-model="process" clearable :placeholder="tx('processFilter')" />
-      </el-form-item>
-      <el-form-item :label="tx('product')">
-        <el-input v-model="productId" clearable :placeholder="tx('productFilter')" />
-      </el-form-item>
-      <el-form-item :label="tx('order')">
-        <el-input v-model="order" clearable :placeholder="tx('orderFilter')" />
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" native-type="submit" :disabled="!dateRange" :loading="busy">{{ tx('search') }}</el-button>
-        <el-button :disabled="!canExport || busy" :loading="exporting" @click="downloadReview()">{{ tx('export') }}</el-button>
+      </CompatFormItem>
+      <CompatFormItem :label="tx('process')">
+        <CompatInput v-model="process" clearable :placeholder="tx('processFilter')" />
+      </CompatFormItem>
+      <CompatFormItem :label="tx('product')">
+        <CompatInput v-model="productId" clearable :placeholder="tx('productFilter')" />
+      </CompatFormItem>
+      <CompatFormItem :label="tx('order')">
+        <CompatInput v-model="order" clearable :placeholder="tx('orderFilter')" />
+      </CompatFormItem>
+      <CompatFormItem>
+        <CompatButton type="primary" native-type="submit" :disabled="!dateRange" :loading="busy">{{ tx('search') }}</CompatButton>
+        <CompatButton :disabled="!canExport || busy" :loading="exporting" @click="downloadReview()">{{ tx('export') }}</CompatButton>
         <template v-if="canImport">
-          <el-button :disabled="!canExport || busy || exporting" @click="downloadReview(true)">{{ tx('importTemplate') }}</el-button>
-          <el-button @click="importOpen = true">{{ tx('importOpen') }}</el-button>
+          <CompatButton :disabled="!canExport || busy || exporting" @click="downloadReview(true)">{{ tx('importTemplate') }}</CompatButton>
+          <CompatButton @click="importOpen = true">{{ tx('importOpen') }}</CompatButton>
         </template>
-      </el-form-item>
-    </el-form>
-    <el-alert v-if="queryError || exportError" :title="queryError || exportError" type="error" :closable="false" show-icon />
+      </CompatFormItem>
+    </CompatForm>
+    <CompatAlert v-if="queryError || exportError" :title="queryError || exportError" type="error" :closable="false" show-icon />
     <template v-if="result">
       <p class="review-note">{{ tx('basisNote') }} {{ tx('sourceNote') }}</p>
       <p v-if="result.protectedReportsExcluded" class="review-note">{{ tx('protectedNote') }}</p>
@@ -242,19 +243,19 @@ onBeforeUnmount(() => {
       <section :aria-label="tx('ruleStatus')">
         <h3 class="review-group-title">{{ tx('ruleStatus') }}</h3>
         <div class="review-metrics">
-          <el-card v-for="status in laborReviewStatuses" :key="status" shadow="never">
+          <UCard v-for="status in laborReviewStatuses" :key="status">
             <div class="review-label">{{ statusLabel(status) }}</div>
             <strong>{{ number(result.statusCounts[status]) }}</strong>
-          </el-card>
+          </UCard>
         </div>
       </section>
       <section :aria-label="tx('externalStatus')">
         <h3 class="review-group-title">{{ tx('externalStatus') }}</h3>
         <div class="review-metrics">
-          <el-card v-for="status in laborExternalStatuses" :key="status" shadow="never">
+          <UCard v-for="status in laborExternalStatuses" :key="status">
             <div class="review-label">{{ statusLabel(status) }}</div>
             <strong>{{ number(result.externalStatusCounts[status]) }}</strong>
-          </el-card>
+          </UCard>
         </div>
       </section>
       <dl class="review-totals">
@@ -263,37 +264,37 @@ onBeforeUnmount(() => {
           <dd>{{ amount(value) }}</dd>
         </div>
       </dl>
-      <el-table :data="rows" row-key="reportId" :empty-text="tx('empty')" stripe>
-        <el-table-column :label="tx('report')" min-width="120">
+      <CompatTable :data="rows" row-key="reportId" :empty-text="tx('empty')" stripe>
+        <CompatTableColumn :label="tx('report')" min-width="120">
           <template #default="{ row }">{{ row.reportDate }}<br><small>#{{ row.reportId }}</small></template>
-        </el-table-column>
-        <el-table-column :label="tx('process')" min-width="115" show-overflow-tooltip>
+        </CompatTableColumn>
+        <CompatTableColumn :label="tx('process')" min-width="115" show-overflow-tooltip>
           <template #default="{ row }">{{ row.processName || row.processId || '—' }}</template>
-        </el-table-column>
-        <el-table-column :label="tx('product')" min-width="115" show-overflow-tooltip>
+        </CompatTableColumn>
+        <CompatTableColumn :label="tx('product')" min-width="115" show-overflow-tooltip>
           <template #default="{ row }">{{ row.productName || row.productId || '—' }}</template>
-        </el-table-column>
-        <el-table-column :label="tx('order')" min-width="115" show-overflow-tooltip>
+        </CompatTableColumn>
+        <CompatTableColumn :label="tx('order')" min-width="115" show-overflow-tooltip>
           <template #default="{ row }">{{ row.orderNumber || row.orderId || '—' }}</template>
-        </el-table-column>
-        <el-table-column :label="tx('reporter')" min-width="110" show-overflow-tooltip>
+        </CompatTableColumn>
+        <CompatTableColumn :label="tx('reporter')" min-width="110" show-overflow-tooltip>
           <template #default="{ row }">{{ row.reporterName || row.reporterId || '—' }}</template>
-        </el-table-column>
-        <el-table-column :label="tx('basis')" min-width="90">
+        </CompatTableColumn>
+        <CompatTableColumn :label="tx('basis')" min-width="90">
           <template #default="{ row }">{{ tx(row.basis) }}</template>
-        </el-table-column>
-        <el-table-column :label="tx('quantity')" min-width="95" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn :label="tx('quantity')" min-width="95" align="right">
           <template #default="{ row }">{{ number(row.goodQuantity) }} {{ row.outputUnit }}</template>
-        </el-table-column>
-        <el-table-column :label="tx('personHours')" min-width="100" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn :label="tx('personHours')" min-width="100" align="right">
           <template #default="{ row }">
             <div>{{ number(row.personHours) }}</div>
             <small v-if="row.workMinutes != null">
               {{ t('production.costLaborReview.duration', { minutes: number(row.workMinutes) }) }}
             </small>
           </template>
-        </el-table-column>
-        <el-table-column :label="tx('ruleAmount')" min-width="145">
+        </CompatTableColumn>
+        <CompatTableColumn :label="tx('ruleAmount')" min-width="145">
           <template #default="{ row }">
             <div>{{ amount(row.ruleAmount) }}</div>
             <small>{{ statusLabel(row.ruleStatus) }}</small>
@@ -302,87 +303,87 @@ onBeforeUnmount(() => {
                 v-if="row.revocationDetail"> · {{ row.revocationDetail }}</span>
             </small>
           </template>
-        </el-table-column>
-        <el-table-column :label="tx('ruleSource')" min-width="205">
+        </CompatTableColumn>
+        <CompatTableColumn :label="tx('ruleSource')" min-width="205">
           <template #default="{ row }">{{ ruleSourceLabel(row) }}</template>
-        </el-table-column>
-        <el-table-column :label="tx('externalAmount')" min-width="145">
+        </CompatTableColumn>
+        <CompatTableColumn :label="tx('externalAmount')" min-width="145">
           <template #default="{ row }">
             <div>{{ amount(row.externalAmount) }}</div>
             <small>{{ statusLabel(row.externalStatus) }}</small>
           </template>
-        </el-table-column>
-        <el-table-column :label="tx('difference')" min-width="105" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn :label="tx('difference')" min-width="105" align="right">
           <template #default="{ row }">{{ amount(row.difference) }}</template>
-        </el-table-column>
-      </el-table>
-      <el-pagination v-if="result.rows.length > pageSize" v-model:current-page="page"
+        </CompatTableColumn>
+      </CompatTable>
+      <CompatPagination v-if="result.rows.length > pageSize" v-model:current-page="page"
         class="review-pagination" layout="prev, pager, next" :page-size="pageSize" :total="result.rows.length" />
     </template>
-    <el-dialog v-model="importOpen" :title="tx('importOpen')" width="min(840px, 94vw)"
+    <CompatDialog v-model="importOpen" :title="tx('importOpen')" width="min(840px, 94vw)"
       :show-close="!importBusy" :close-on-click-modal="false" :close-on-press-escape="!importBusy"
       @closed="resetImport">
       <p class="review-note">{{ tx('importScope') }}</p>
       <div v-if="!imported" class="import-file">
         <input ref="fileInput" type="file" accept=".xlsx" hidden @change="selectFile">
-        <el-button :disabled="importBusy" @click="fileInput?.click()">{{ tx('importFile') }}</el-button>
+        <CompatButton :disabled="importBusy" @click="fileInput?.click()">{{ tx('importFile') }}</CompatButton>
         <span v-if="selectedFile">{{ selectedFile.name }}</span>
-        <el-button :type="preview?.token ? 'default' : 'primary'"
+        <CompatButton :type="preview?.token ? 'default' : 'primary'"
           :disabled="!selectedFile || importBusy" :loading="importBusy && !preview" @click="validateFile">
           {{ tx('importValidate') }}
-        </el-button>
+        </CompatButton>
       </div>
-      <el-alert v-if="importError" :title="importError" type="error" :closable="false" show-icon />
+      <CompatAlert v-if="importError" :title="importError" type="error" :closable="false" show-icon />
       <template v-if="preview && !imported">
-        <el-alert v-if="!preview.token" :title="tx('importInvalid')" type="warning" :closable="false" show-icon />
-        <el-table :data="preview.rows" row-key="line" :row-class-name="previewRowClass" max-height="360">
-          <el-table-column prop="line" :label="tx('importLine')" width="86" />
-          <el-table-column :label="tx('order')" min-width="120">
+        <CompatAlert v-if="!preview.token" :title="tx('importInvalid')" type="warning" :closable="false" show-icon />
+        <CompatTable :data="preview.rows" row-key="line" :row-class-name="previewRowClass" max-height="360">
+          <CompatTableColumn prop="line" :label="tx('importLine')" width="86" />
+          <CompatTableColumn :label="tx('order')" min-width="120">
             <template #default="{ row }">{{ row.planNumber || row.planId || '—' }}</template>
-          </el-table-column>
-          <el-table-column :label="tx('importBefore')" min-width="130" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn :label="tx('importBefore')" min-width="130" align="right">
             <template #default="{ row }">{{ amount(row.before) }}</template>
-          </el-table-column>
-          <el-table-column :label="tx('importAfter')" min-width="130" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn :label="tx('importAfter')" min-width="130" align="right">
             <template #default="{ row }">{{ amount(row.after) }}</template>
-          </el-table-column>
-          <el-table-column :label="tx('importIssues')" min-width="220">
+          </CompatTableColumn>
+          <CompatTableColumn :label="tx('importIssues')" min-width="220">
             <template #default="{ row }">
               <template v-if="row.error"><strong>{{ row.error }}</strong><br>{{ row.hint }}</template>
               <template v-else>—</template>
             </template>
-          </el-table-column>
-        </el-table>
+          </CompatTableColumn>
+        </CompatTable>
       </template>
       <template v-if="imported">
-        <el-alert :title="t('production.costLaborReview.importSaved', { count: imported.rows.length })"
+        <CompatAlert :title="t('production.costLaborReview.importSaved', { count: imported.rows.length })"
           type="success" :closable="false" show-icon />
-        <el-table :data="imported.rows" row-key="line" max-height="360">
-          <el-table-column prop="line" :label="tx('importLine')" width="86" />
-          <el-table-column :label="tx('order')" min-width="140">
+        <CompatTable :data="imported.rows" row-key="line" max-height="360">
+          <CompatTableColumn prop="line" :label="tx('importLine')" width="86" />
+          <CompatTableColumn :label="tx('order')" min-width="140">
             <template #default="{ row }">{{ preview?.rows.find(entry => entry.line === row.line)?.planNumber || row.planId }}</template>
-          </el-table-column>
-          <el-table-column :label="tx('importSavedAmount')" min-width="130" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn :label="tx('importSavedAmount')" min-width="130" align="right">
             <template #default="{ row }">{{ amount(row.actualLaborCost) }}</template>
-          </el-table-column>
-        </el-table>
+          </CompatTableColumn>
+        </CompatTable>
       </template>
       <template #footer>
-        <el-button :disabled="importBusy" @click="importOpen = false">{{ tx('importClose') }}</el-button>
-        <el-button v-if="!imported" type="primary" :disabled="!preview?.token || importBusy || !canImport"
-          @click="confirmOpen = true">{{ tx('importConfirm') }}</el-button>
+        <CompatButton :disabled="importBusy" @click="importOpen = false">{{ tx('importClose') }}</CompatButton>
+        <CompatButton v-if="!imported" type="primary" :disabled="!preview?.token || importBusy || !canImport"
+          @click="confirmOpen = true">{{ tx('importConfirm') }}</CompatButton>
       </template>
-    </el-dialog>
-    <el-dialog v-model="confirmOpen" :title="tx('importConfirm')" width="min(480px, 94vw)" append-to-body>
+    </CompatDialog>
+    <CompatDialog v-model="confirmOpen" :title="tx('importConfirm')" width="min(480px, 94vw)" append-to-body>
       <p v-if="preview">{{ t('production.costLaborReview.importConfirmSummary', {
         count: preview.changeCount, total: amount(preview.total),
       }) }}</p>
       <p class="review-note">{{ tx('importScope') }}</p>
       <template #footer>
-        <el-button @click="confirmOpen = false">{{ tx('importBack') }}</el-button>
-        <el-button type="primary" @click="saveImport">{{ tx('importApply') }}</el-button>
+        <CompatButton @click="confirmOpen = false">{{ tx('importBack') }}</CompatButton>
+        <CompatButton type="primary" @click="saveImport">{{ tx('importApply') }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </section>
 </template>
 

@@ -8,6 +8,15 @@ import { ApiError } from '@/types/api';
 const saveDraftRow = vi.fn();
 const submitRow = vi.fn();
 
+const feedbackMock = vi.hoisted(() => ({
+  notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+  confirmBox: vi.fn().mockResolvedValue('confirm'),
+  alertBox: vi.fn().mockResolvedValue('confirm'),
+  promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+}));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => feedbackMock,
+}));
 vi.mock('@/api/processSheet', async () => {
   const actual = await vi.importActual<typeof import('@/api/processSheet')>('@/api/processSheet');
   return {
@@ -70,7 +79,7 @@ describe('ProcessDataTable production-store automatic allocation', () => {
     submitRow.mockReset();
     saveDraftRow.mockResolvedValue({ success: true, data: { submissionStatus: 'DRAFT', materialized: false } });
     submitRow.mockResolvedValue({ success: true, data: { submissionStatus: 'SUBMITTED', materialized: true, batchNumber: 'WIP-1' } });
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    feedbackMock.confirmBox.mockResolvedValue('confirm');
   });
 
   it('asks for material totals without a source batch and exposes separate draft and submit actions', async () => {
@@ -91,9 +100,9 @@ describe('ProcessDataTable production-store automatic allocation', () => {
     await flushPromises();
     await addRow(wrapper);
 
-    wrapper.find('[data-testid="material-input-total"]').findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 10);
+    wrapper.find('[data-testid="material-input-total"]').findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 10);
     wrapper.find('[data-testid="output-quantity"]')
-      .findComponent({ name: 'ElInputNumber' })
+      .findComponent({ name: 'CompatInputNumber' })
       .vm.$emit('update:model-value', 8);
     await flushPromises();
 
@@ -142,9 +151,9 @@ describe('ProcessDataTable production-store automatic allocation', () => {
     const wrapper = mountTable();
     await flushPromises();
     await addRow(wrapper);
-    wrapper.find('[data-testid="material-input-total"]').findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 10);
+    wrapper.find('[data-testid="material-input-total"]').findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 10);
     wrapper.find('[data-testid="output-quantity"]')
-      .findComponent({ name: 'ElInputNumber' })
+      .findComponent({ name: 'CompatInputNumber' })
       .vm.$emit('update:model-value', 8);
     await flushPromises();
 
@@ -187,9 +196,9 @@ describe('ProcessDataTable production-store automatic allocation', () => {
     const wrapper = mountTable();
     await flushPromises();
     await addRow(wrapper);
-    wrapper.find('[data-testid="material-input-total"]').findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 10);
+    wrapper.find('[data-testid="material-input-total"]').findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 10);
     wrapper.find('[data-testid="output-quantity"]')
-      .findComponent({ name: 'ElInputNumber' })
+      .findComponent({ name: 'CompatInputNumber' })
       .vm.$emit('update:model-value', 8);
     await flushPromises();
 

@@ -20,17 +20,16 @@ const compatTimeSelectSource = readFileSync(resolve(__dirname, '../../../../../c
  * 将来加第三个时间输入框, 漏配同样会红。
  */
 describe('报工时间输入不能让工人手打冒号 (Sheet 第 42 行)', () => {
-  it('ProcessOutputTable 的每个 el-time-picker 都关掉手输', () => {
-    const pickers = outputTableSource.match(/<el-time-picker[\s\S]*?\/>/g) || [];
-    expect(pickers.length).toBeGreaterThan(0);
-    for (const picker of pickers) {
-      expect(picker).toContain(':editable="false"');
-    }
+  it('ProcessOutputTable 使用只能选不能打的时间下拉，不要改回可手输的控件', () => {
+    const pickers = outputTableSource.match(/<CompatTimeSelect\b/g) || [];
+    expect(pickers).toHaveLength(2);
+    expect(outputTableSource).not.toContain('<el-time-picker');
   });
 
-  it('值与展示格式仍然是 HH:mm —— 关手输不能顺手改掉存进去的口径', () => {
-    expect(outputTableSource.match(/value-format="HH:mm"/g)).toHaveLength(2);
-    expect(outputTableSource.match(/format="HH:mm"/g)).toHaveLength(4); // value-format 各含一次
+  it('值与展示格式仍然是 HH:mm —— step 00:05 覆盖全天且不含秒', () => {
+    expect(outputTableSource.match(/start="00:00"/g)).toHaveLength(2);
+    expect(outputTableSource.match(/end="23:55"/g)).toHaveLength(2);
+    expect(outputTableSource.match(/step="00:05"/g)).toHaveLength(2);
   });
 
   it('工时表使用只能选不能打的时间下拉，不要改回可手输的控件', () => {

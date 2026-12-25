@@ -16,8 +16,8 @@ async function renderRows(data: object[]) {
   const page = shallowMount(ThreePriceComparison, {
     global: {
       stubs: {
-        ElAlert: true, ElTable: true, ElTableColumn: true, ElTag: true, ElTooltip: true,
-        ElEmpty: true, ElButton: true, ElSelect: true, ElOption: true, ElCheckbox: true,
+        CompatAlert: true, CompatTable: true, CompatTableColumn: true, CompatTag: true, CompatTooltip: true,
+        CompatEmpty: true, CompatButton: true, CompatSelect: true, CompatOption: true, CompatCheckbox: true,
       },
     },
   });
@@ -33,16 +33,16 @@ it.each([
   ['masked', [{ ...incomplete, overheadStatus: 'HIDDEN_BY_PERMISSION', overBudget: true }], '共 1 个 SKU，标记超支 1 个，成本已隐藏，无法确认可比较数量'],
 ] as const)('%s', async (_, data, title) => {
   const page = await renderRows([...data]);
-  expect(page.get('el-alert-stub').attributes('title')).toBe(title);
+  expect(page.get('compat-alert-stub').attributes('title')).toBe(title);
 });
 
 it('does not infer a budget verdict from an empty filtered response', async () => {
   const page = await renderRows([incomplete]);
   vi.mocked(get).mockResolvedValue({ success: true, data: [] });
-  const checkbox = page.getComponent({ name: 'ElCheckbox' });
+  const checkbox = page.getComponent({ name: 'CompatCheckbox' });
   checkbox.vm.$emit('update:modelValue', true);
   checkbox.vm.$emit('change', true);
   await flushPromises();
   expect(get).toHaveBeenLastCalledWith(expect.stringContaining('overBudgetOnly=true'));
-  expect(page.get('el-empty-stub').attributes('description')).toBe('没有符合筛选条件的 SKU');
+  expect(page.get('compat-empty-stub').attributes('description')).toBe('没有符合筛选条件的 SKU');
 });

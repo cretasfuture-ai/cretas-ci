@@ -151,10 +151,11 @@ describe('ProcessIOComparison 工序汇总 —— 真实挂载', () => {
     wrapper.unmount();
   });
 
+  const stubs = { ...nuxtPilotStubs, UProgress: { props: ['modelValue'], template: '<div class="progress-stub" role="progressbar" :aria-valuenow="modelValue" />' } };
   it('列出仅有投入、无重量及本期无记录的工序，缺值画横线且不画进度条', async () => {
     apiGet.mockImplementation((url: string) =>
       Promise.resolve({ success: true, data: url.endsWith('/by-process') ? ALL_STAGES : [] }));
-    const wrapper = mount(ProcessIOComparison, { global: { plugins: [ElementPlus, router], stubs: nuxtPilotStubs } });
+    const wrapper = mount(ProcessIOComparison, { global: { plugins: [ElementPlus, router], stubs } });
     await flushPromises();
     expect(apiGet).toHaveBeenCalledWith('/F006/production/yield/by-process', { params: {} });
     expect(wrapper.get('[data-testid="kpi-process-count"]').text()).toBe('4 道（1 道可计算）');
@@ -162,7 +163,7 @@ describe('ProcessIOComparison 工序汇总 —— 真实挂载', () => {
     expect(wrapper.get('[data-testid="kpi-scope-note"]').text()).toBe('按 1 道可计算工序平均');
     const rows = wrapper.findAll('tbody tr');
     expect(rows).toHaveLength(4);
-    expect(rows[0].find('.el-progress').exists()).toBe(true);
+    expect(rows[0].find('[role="progressbar"]').exists()).toBe(true);
     expect(rows[1].text()).toContain('缺产出重量（91 条只有投入）');
     expect(rows[2].text()).toContain('缺投入和产出重量');
     expect(rows[3].text()).toContain('本期无记录');
@@ -170,7 +171,7 @@ describe('ProcessIOComparison 工序汇总 —— 真实挂载', () => {
     for (const row of rows.slice(1)) {
       expect(row.text()).toContain('无法计算');
       expect(row.text()).not.toContain('0%');
-      expect(row.find('.el-progress').exists()).toBe(false);
+      expect(row.find('[role="progressbar"]').exists()).toBe(false);
     }
     expect(rows[2].findAll('td')[1].text()).toBe('—');
     wrapper.unmount();

@@ -5,7 +5,7 @@ import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
-import { useCompatMessages } from '@/components/compat/messages';
+import { useProductionFeedback } from '../productionFeedback';
 import { useT } from '@/i18n-pilot/useT';
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { badgeColor } from '@/utils/csBadge';
@@ -19,7 +19,7 @@ import { isSelfApproval, validateSelfApprovalReason } from '@/utils/selfApproval
 
 const router = useRouter();
 const { t } = useT();
-const { ElMessage } = useCompatMessages();
+const { notify } = useProductionFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
@@ -173,16 +173,16 @@ async function confirmApproval() {
       if (isSelfApprove.value) {
         const invalid = validateSelfApprovalReason(selfApprovalReason.value);
         if (invalid) {
-          ElMessage({ message: invalid, type: 'error', duration: 0, showClose: true });
+          notify.error({ message: invalid, duration: 0, showClose: true });
           return;
         }
       }
       await put(`/${factoryId.value}/reversals/${logId}/approve`,
         isSelfApprove.value ? { selfApprovalReason: selfApprovalReason.value.trim() } : {});
-      ElMessage.success(t('production.reversals_list.display_f7ba27f8ffd1'));
+      notify.success(t('production.reversals_list.display_f7ba27f8ffd1'));
     } else {
       await put(`/${factoryId.value}/reversals/${logId}/reject`, { reason: finalReason });
-      ElMessage.success(t('production.reversals_list.display_5037dcae0a08'));
+      notify.success(t('production.reversals_list.display_5037dcae0a08'));
     }
     approvalDialogVisible.value = false;
     loadData();
@@ -204,7 +204,7 @@ async function confirmCancellation() {
   try {
     await put(`/${factoryId.value}/reversals/${cancelTarget.value.id}/cancel`, {});
     cancelDialogVisible.value = false;
-    ElMessage.success(t('production.reversals.cancelled'));
+    notify.success(t('production.reversals.cancelled'));
     await loadData();
   } catch (error) {
     handleCatchError(error, t('production.reversals.cancel_error'));

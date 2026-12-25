@@ -1,3 +1,4 @@
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 // 缺口 04「按工艺图开工」—— Steve 2026-10-25 裁定: 上游产出的料够了就解锁。
 //
 // Workflow 计划的「这一道能不能正式报」以后端 workflow-config 里每道的 unlocked 为准 (与正式录入时
@@ -11,6 +12,14 @@ const getInventory = vi.fn();
 const getRows = vi.fn();
 const getWorkflowSheetConfig = vi.fn();
 
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/api/processSheet', () => ({
   getInventory: (...args: unknown[]) => getInventory(...args),
   getRows: (...args: unknown[]) => getRows(...args),
@@ -98,7 +107,7 @@ function mountSheet() {
     props: { factoryId: 'F006', planId: 'PLAN-WF-1', productTypeId: 'PT-1', productName: '猪蹄' },
     global: {
       plugins: [ElementPlus],
-      stubs: {
+      stubs: { ...nuxtPilotStubs, 
         ProcessDataTable: ProcessDataTableStub,
         InventoryTable: true,
         YieldCardTable: true,

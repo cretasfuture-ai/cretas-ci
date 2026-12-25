@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ElementPlus from 'element-plus';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -19,7 +20,7 @@ it('uses all-time totals and divides monthly costs separately by output unit', a
       { workOrderCode: 'C', productCode: 'P', costDate: '2026-11-11', outputUnit: 'KG', outputQty: 100, totalCost: null },
     ],
   } });
-  const page = mount(BlacklakeCostOverview, { props: { factoryId: 'LIUSHANMEN', canViewPrice: true }, global: { plugins: [ElementPlus] } });
+  const page = mount(BlacklakeCostOverview, { props: { factoryId: 'LIUSHANMEN', canViewPrice: true }, global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
   await flushPromises();
   expect(api.getExternalCost).toHaveBeenCalledWith({ factoryId: 'LIUSHANMEN' }, true);
   expect(page.text()).toContain('7,458,221.97');
@@ -47,7 +48,7 @@ it.skipIf(!process.env.BLACKLAKE_LOCAL_SNAPSHOT)('renders the local read-only sn
     workOrders: snapshot.cost.map(row => ({ workOrderCode: row.work_order_code, productCode: row.product_code,
       costDate: row.cost_date, outputUnit: row.output_unit, outputQty: row.output_qty, totalCost: row.total_cost })),
   } });
-  const page = mount(BlacklakeCostOverview, { props: { factoryId: 'LIUSHANMEN', canViewPrice: true }, global: { plugins: [ElementPlus] } });
+  const page = mount(BlacklakeCostOverview, { props: { factoryId: 'LIUSHANMEN', canViewPrice: true }, global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
   await flushPromises();
   expect(page.text()).toContain('7,458,221.97');
   expect(page.text()).toContain('工单 300');

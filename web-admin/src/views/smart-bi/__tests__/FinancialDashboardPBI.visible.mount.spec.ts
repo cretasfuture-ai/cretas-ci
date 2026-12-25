@@ -23,6 +23,14 @@ vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
     promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
   }),
 }));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/request', async original => ({ ...(await original<typeof import('@/api/request')>()), get: h.get }));
 vi.mock('@/api/smartbi/financial-dashboard', async original => ({
   ...(await original<typeof import('@/api/smartbi/financial-dashboard')>()),

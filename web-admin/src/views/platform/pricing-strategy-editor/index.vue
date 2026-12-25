@@ -13,14 +13,14 @@
     <div class="panel-header">
       <h3>价格策略</h3>
       <div class="panel-actions">
-        <el-button type="primary" size="small" @click="openCreateDialog">
+        <CompatButton type="primary" size="small" @click="openCreateDialog">
           + 新建策略
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
-    <el-tabs v-model="activeSubTab" class="sub-tabs">
-      <el-tab-pane label="策略列表" name="strategies">
+    <CompatTabs v-model="activeSubTab" class="sub-tabs">
+      <CompatTabPane label="策略列表" name="strategies">
         <StrategiesList
           :factory-id="factoryId"
           :strategies="strategies"
@@ -30,16 +30,16 @@
           @delete="onDeleteStrategy"
           @reload="loadStrategies"
         />
-      </el-tab-pane>
+      </CompatTabPane>
 
-      <el-tab-pane label="模拟计算" name="simulator">
+      <CompatTabPane label="模拟计算" name="simulator">
         <SimulatorTab :factory-id="factoryId" />
-      </el-tab-pane>
+      </CompatTabPane>
 
-      <el-tab-pane label="应用日志" name="logs">
+      <CompatTabPane label="应用日志" name="logs">
         <LogsList :factory-id="factoryId" />
-      </el-tab-pane>
-    </el-tabs>
+      </CompatTabPane>
+    </CompatTabs>
 
     <!-- Create/Edit Form Dialog -->
     <StrategyFormDialog
@@ -55,7 +55,8 @@
 
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { CompatButton, CompatTabs, CompatTabPane } from '@/components/compat';
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback';
 import StrategiesList from './components/StrategiesList.vue';
 import StrategyFormDialog from './components/StrategyFormDialog.vue';
 import SimulatorTab from './components/SimulatorTab.vue';
@@ -66,6 +67,8 @@ import {
   deleteStrategy,
   type PricingStrategy,
 } from '@/api/pricingStrategyApi';
+
+const { notify, confirmBox } = usePlatformBFeedback();
 
 const props = defineProps<{
   factoryId: string;
@@ -104,7 +107,7 @@ function openEditDialog(strategy: PricingStrategy) {
 async function onToggleStrategy(strategy: PricingStrategy) {
   try {
     const updated = await toggleStrategy(props.factoryId, strategy.id);
-    ElMessage.success(updated.enabled ? '策略已启用' : '策略已禁用');
+    notify.success(updated.enabled ? '策略已启用' : '策略已禁用');
     await loadStrategies();
   } catch (e) {
     console.error('Toggle failed:', e);
@@ -113,7 +116,7 @@ async function onToggleStrategy(strategy: PricingStrategy) {
 
 async function onDeleteStrategy(strategy: PricingStrategy) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认删除策略 "${strategy.strategyName || strategy.strategyCode}"?`,
       '删除确认',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
@@ -123,7 +126,7 @@ async function onDeleteStrategy(strategy: PricingStrategy) {
   }
   try {
     await deleteStrategy(props.factoryId, strategy.id);
-    ElMessage.success('策略已删除');
+    notify.success('策略已删除');
     await loadStrategies();
   } catch (e) {
     console.error('Delete failed:', e);
@@ -160,7 +163,7 @@ onMounted(() => {
 .panel-header h3 {
   margin: 0;
   font-size: 16px;
-  color: var(--el-text-color-primary);
+  color: var(--cs-text);
 }
 .panel-actions {
   display: flex;
@@ -168,12 +171,8 @@ onMounted(() => {
 }
 .sub-tabs {
   flex: 1;
-  overflow: hidden;
+  overflow: auto;
   display: flex;
   flex-direction: column;
-}
-.sub-tabs :deep(.el-tabs__content) {
-  flex: 1;
-  overflow: auto;
 }
 </style>

@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ElementPlus from 'element-plus';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nuxtPilotStubs } from '@/components/compat/testStubs';
@@ -13,6 +14,14 @@ vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
     confirmBox: vi.fn(async () => 'confirm'),
     alertBox: vi.fn(async () => 'confirm'),
     promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
   }),
 }));
 vi.mock('@/api/request', async original => ({

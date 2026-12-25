@@ -1,3 +1,4 @@
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 // 2B Task F1/F2 regression coverage (product-process-workflow runtime 2B, clerk-sheet):
 //
 // ProcessSheet.vue's resolveProcesses() now probes GET .../process-sheet/workflow-config
@@ -20,6 +21,14 @@ const getInventory = vi.fn();
 const getRows = vi.fn();
 const getWorkflowSheetConfig = vi.fn();
 
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/api/processSheet', () => ({
   getInventory: (...args: unknown[]) => getInventory(...args),
   getRows: (...args: unknown[]) => getRows(...args),
@@ -66,7 +75,7 @@ function mountSheet(plan: { plannedQuantity?: number; plannedUnit?: string | nul
     },
     global: {
       plugins: [ElementPlus],
-      stubs: {
+      stubs: { ...nuxtPilotStubs, 
         ProcessDataTable: ProcessDataTableStub,
         InventoryTable: true,
         YieldCardTable: true,

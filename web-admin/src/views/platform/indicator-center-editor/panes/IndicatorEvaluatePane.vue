@@ -6,7 +6,7 @@
 -->
 <template>
   <div class="pane">
-    <el-alert
+    <CompatAlert
       type="info"
       :closable="false"
       title="公式 dry-run (SpEL Sandbox)"
@@ -15,9 +15,9 @@
       style="margin-bottom: 12px"
     />
 
-    <el-form :model="form" label-width="100px">
-      <el-form-item label="公式 (SpEL)">
-        <el-input
+    <CompatForm :model="form" label-width="100px">
+      <CompatFormItem label="公式 (SpEL)">
+        <CompatInput
           v-model="form.formula"
           type="textarea"
           :rows="3"
@@ -25,54 +25,61 @@
           maxlength="2000"
           show-word-limit
         />
-      </el-form-item>
-      <el-form-item label="样本变量">
+      </CompatFormItem>
+      <CompatFormItem label="样本变量">
         <div class="variables-editor">
           <div v-for="(v, idx) in form.variables" :key="idx" class="variable-row">
-            <el-input v-model="v.name" placeholder="变量名 (例 yield)" style="width: 180px" />
+            <CompatInput v-model="v.name" placeholder="变量名 (例 yield)" style="width: 180px" />
             <span class="eq">=</span>
-            <el-input v-model="v.value" placeholder="值 (数字或字符串)" style="flex: 1" />
-            <el-button :icon="Delete" link type="danger" @click="removeVar(idx)" />
+            <CompatInput v-model="v.value" placeholder="值 (数字或字符串)" style="flex: 1" />
+            <CompatButton icon="i-lucide-trash-2" link type="danger" @click="removeVar(idx)" />
           </div>
-          <el-button :icon="Plus" link type="primary" @click="addVar">添加变量</el-button>
+          <CompatButton icon="i-lucide-plus" link type="primary" @click="addVar">添加变量</CompatButton>
         </div>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Right" :loading="loading" @click="onEvaluate">
+      </CompatFormItem>
+      <CompatFormItem>
+        <CompatButton type="primary" icon="i-lucide-arrow-right" :loading="loading" @click="onEvaluate">
           求值
-        </el-button>
-        <el-button @click="onClear">清空</el-button>
-        <el-button @click="onLoadSample" link type="primary">加载示例</el-button>
-      </el-form-item>
-    </el-form>
+        </CompatButton>
+        <CompatButton @click="onClear">清空</CompatButton>
+        <CompatButton @click="onLoadSample" link type="primary">加载示例</CompatButton>
+      </CompatFormItem>
+    </CompatForm>
 
-    <el-card v-if="result" shadow="never" class="result-card">
+    <UCard v-if="result" class="result-card">
       <template #header>
         <div class="result-header">
           <span>求值结果</span>
-          <el-tag :type="result.status === 'OK' ? 'success' : 'danger'" effect="dark">
+          <CompatTag :type="result.status === 'OK' ? 'success' : 'danger'" effect="dark">
             {{ result.status === 'OK' ? '成功' : '失败' }}
-          </el-tag>
+          </CompatTag>
         </div>
       </template>
       <div v-if="result.status === 'OK'">
         <p>
           <strong>结果:</strong>
           <code class="result-value">{{ formatResult(result.result) }}</code>
-          <el-tag size="small" style="margin-left: 8px">{{ result.resultType }}</el-tag>
+          <CompatTag size="small" style="margin-left: 8px">{{ result.resultType }}</CompatTag>
         </p>
       </div>
       <div v-else>
-        <el-alert type="error" :closable="false" :title="result.error || '未知错误'" show-icon />
+        <CompatAlert type="error" :closable="false" :title="result.error || '未知错误'" show-icon />
       </div>
-    </el-card>
+    </UCard>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Delete, Plus, Right } from '@element-plus/icons-vue'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatTag,
+} from '@/components/compat'
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback'
 import {
   indicatorsApi,
   type IndicatorDetail,
@@ -84,6 +91,7 @@ interface Props {
   detail: IndicatorDetail
 }
 const props = defineProps<Props>()
+const { notify } = usePlatformBFeedback()
 
 interface VarRow {
   name: string
@@ -124,7 +132,7 @@ function onLoadSample() {
 
 async function onEvaluate() {
   if (!form.value.formula?.trim()) {
-    ElMessage.warning('请填写公式')
+    notify.warning('请填写公式')
     return
   }
   // Convert string values to number when possible

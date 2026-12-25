@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CompatAlert, CompatButton, CompatCol, CompatDatePicker, CompatDescriptions, CompatDescriptionsItem, CompatDrawer, CompatForm, CompatFormItem, CompatOption, CompatRow, CompatSelect, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useProductionFeedback } from '../productionFeedback';
+const { notify } = useProductionFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -19,7 +19,6 @@ import { useAuthStore } from '@/store/modules/auth';
 
 import DateWindowFallbackNotice from '@/components/common/DateWindowFallbackNotice.vue';
 import { resolveWindowWithFallback, type DateWindow } from '@/utils/dateWindowFallback';
-import { Search } from '@element-plus/icons-vue';
 import {
   getLaborAchievementSummary,
   getLaborStepBreakdown,
@@ -104,7 +103,7 @@ async function fetchSummary(w: DateWindow): Promise<LaborAchievementSummaryDTO[]
 async function loadData(opts: { fallback?: boolean } = {}) {
   if (!factoryId.value) return;
   if (!dateRange.value?.[0] || !dateRange.value?.[1]) {
-    ElMessage({ message: t('production.labor_efficiency_dashboard.message_4942666cbc6f'), type: 'warning', duration: 3000 });
+    notify.warning({ message: t('production.labor_efficiency_dashboard.message_4942666cbc6f'), duration: 3000 });
     return;
   }
   loading.value = true;
@@ -131,7 +130,7 @@ async function loadData(opts: { fallback?: boolean } = {}) {
     renderCharts();
   } catch (e) {
     summaryList.value = [];
-    ElMessage({ message: e instanceof Error && e.message ? e.message : t('production.labor_efficiency_dashboard.text_d1d044826a45'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: e instanceof Error && e.message ? e.message : t('production.labor_efficiency_dashboard.text_d1d044826a45'), duration: 0, showClose: true });
   } finally {
     loading.value = false;
   }
@@ -304,10 +303,10 @@ async function openStepBreakdown(batchId: number, batchNumber: string) {
       await nextTick();
       renderStepChart();
     } else {
-      ElMessage({ message: res.message || t('production.labor_efficiency_dashboard.text_d1d044826a45'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('production.labor_efficiency_dashboard.text_d1d044826a45'), duration: 0, showClose: true });
     }
   } catch {
-    ElMessage({ message: t('production.labor_efficiency_dashboard.message_88c035ff99b6'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: t('production.labor_efficiency_dashboard.message_88c035ff99b6'), duration: 0, showClose: true });
   } finally {
     stepBreakdownLoading.value = false;
   }
@@ -455,7 +454,7 @@ onMounted(async () => {
           </CompatSelect>
         </CompatFormItem>
         <CompatFormItem>
-          <CompatButton type="primary" :icon="Search" :loading="loading" @click="loadData()">
+          <CompatButton type="primary" icon="i-lucide-search" :loading="loading" @click="loadData()">
             {{ t('production.labor_efficiency_dashboard.action_bcd6771e08ec') }}
           </CompatButton>
         </CompatFormItem>
@@ -463,7 +462,7 @@ onMounted(async () => {
     </UCard>
 
     <!-- 汇总卡片 -->
-    <CompatRow :gutter="12" v-loading="loading" style="margin-bottom: 16px">
+    <CompatRow :gutter="12" :aria-busy="loading ? 'true' : undefined" style="margin-bottom: 16px">
       <CompatCol
         v-for="row in summaryList"
         :key="row.productTypeId ?? 'overall'"
@@ -521,7 +520,7 @@ onMounted(async () => {
     </CompatRow>
 
     <!-- 批次明细表 -->
-    <UCard v-loading="loading" class="data-card">
+    <UCard :aria-busy="loading ? 'true' : undefined" class="data-card">
       <template #header>
         <span>{{ t('production.labor_efficiency_dashboard.text_3c6e65d7fb94') }}</span>
       </template>
@@ -573,7 +572,7 @@ onMounted(async () => {
       size="640px"
       direction="rtl"
     >
-      <div v-loading="stepBreakdownLoading">
+      <div :aria-busy="stepBreakdownLoading ? 'true' : undefined">
         <template v-if="currentStepBreakdown">
           <div class="drawer-subtitle">
             {{ t('production.labor_efficiency_dashboard.text_efa545ae17e8') }} {{ currentStepBreakdown.batchNumber }} — {{ currentStepBreakdown.productName }}

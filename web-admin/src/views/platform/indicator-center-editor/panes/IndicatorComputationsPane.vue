@@ -8,7 +8,7 @@
 -->
 <template>
   <div class="pane">
-    <el-alert
+    <CompatAlert
       v-if="detail.computations.length === 0"
       type="info"
       :closable="false"
@@ -18,40 +18,40 @@
     />
 
     <template v-else>
-      <el-table :data="detail.computations" border style="width: 100%">
-        <el-table-column label="优先级" width="80">
+      <CompatTable :data="detail.computations" border style="width: 100%">
+        <CompatTableColumn label="优先级" width="80">
           <template #default="{ row }">
-            <el-tag size="small" :type="row.priority === 1 ? 'primary' : 'info'">
+            <CompatTag size="small" :type="row.priority === 1 ? 'primary' : 'info'">
               {{ row.priority === 1 ? '主' : `备 ${row.priority}` }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="类型" width="160">
+        </CompatTableColumn>
+        <CompatTableColumn label="类型" width="160">
           <template #default="{ row }">
-            <el-tag :type="typeTagType(row.computeType)">{{ typeLabel(row.computeType) }}</el-tag>
+            <CompatTag :type="typeTagType(row.computeType)">{{ typeLabel(row.computeType) }}</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="源" min-width="320">
+        </CompatTableColumn>
+        <CompatTableColumn label="源" min-width="320">
           <template #default="{ row }">
             <code class="compute-source">{{ row.computeSource }}</code>
           </template>
-        </el-table-column>
-        <el-table-column label="参数" min-width="180">
+        </CompatTableColumn>
+        <CompatTableColumn label="参数" min-width="180">
           <template #default="{ row }">
             <code v-if="row.params && Object.keys(row.params).length > 0" class="params">
               {{ formatParams(row.params) }}
             </code>
             <span v-else class="empty">—</span>
           </template>
-        </el-table-column>
-        <el-table-column label="状态" width="80">
+        </CompatTableColumn>
+        <CompatTableColumn label="状态" width="80">
           <template #default="{ row }">
-            <el-tag size="small" :type="row.isActive ? 'success' : 'info'">
+            <CompatTag size="small" :type="row.isActive ? 'success' : 'info'">
               {{ row.isActive ? '启用' : '停用' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="hint">
         <p class="hint-title">计算策略类型说明</p>
@@ -77,6 +77,7 @@
 </template>
 
 <script setup lang="ts">
+import { CompatAlert, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat'
 import { type IndicatorDetail } from '@/api/canvasIndicators'
 
 interface Props {

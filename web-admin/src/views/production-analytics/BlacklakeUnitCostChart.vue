@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CompatRadioButton, CompatRadioGroup } from '@/components/compat';
 import { computed, ref } from 'vue';
 import type { ExternalCostData, ExternalCostMetrics } from '@/api/smartbi/factoryGold';
 import { useT } from '@/i18n-pilot/useT';
@@ -74,12 +75,12 @@ const productAnalysisPoints = computed(() => {
 </script>
 
 <template>
-  <el-card v-if="data.products.length && !data.permissionMessage" shadow="never">
+  <UCard v-if="data.products.length && !data.permissionMessage">
     <template #header><h3>{{ unitCostTitle }}</h3></template>
-    <el-radio-group v-if="unitGroups.length > 1" v-model="pickedUnit" size="small" class="unit-switch"
+    <CompatRadioGroup v-if="unitGroups.length > 1" v-model="pickedUnit" size="small" class="unit-switch"
         :aria-label="t('common.blacklakeCost.unitSwitchLabel')">
-      <el-radio-button v-for="group in unitGroups" :key="group.unit" :value="group.unit">{{ group.unit }}</el-radio-button>
-    </el-radio-group>
+      <CompatRadioButton v-for="group in unitGroups" :key="group.unit" :value="group.unit">{{ group.unit }}</CompatRadioButton>
+    </CompatRadioGroup>
     <p v-if="unitGroups.length > 1" class="basis">{{ t('common.blacklakeCost.unitSwitchHint') }}</p>
     <p v-if="unitCostMissingProducts" class="basis">
       {{ t('common.blacklakeCost.missingUnitCost', { count: unitCostMissingProducts }) }}
@@ -92,7 +93,7 @@ const productAnalysisPoints = computed(() => {
       :factory-id="factoryId"
       :basis="`${t('common.blacklakeCost.sourceBasis')} ${unitBasis}`"
       :data-version="unitDataVersion" cost />
-  </el-card>
+  </UCard>
 </template>
 
 <style scoped>

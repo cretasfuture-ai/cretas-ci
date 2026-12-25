@@ -7,6 +7,14 @@ const state = vi.hoisted(() => ({ get: vi.fn(), push: vi.fn() }));
 const auth = reactive({ factoryId: 'NEW-FACTORY', user: { id: 2 }, currentRole: 'factory_super_admin' });
 const route = reactive({ params: { id: '17' }, query: {} });
 const access = reactive({ canViewPurchasePrice: true, canViewPrice: true, canWrite: false });
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: state.push }) }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({

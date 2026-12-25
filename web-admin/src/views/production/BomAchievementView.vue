@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CompatButton, CompatDatePicker, CompatEmpty, CompatPagination, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useProductionFeedback } from './productionFeedback';
+const { notify } = useProductionFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -9,7 +9,6 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
 
-import { Search, Refresh } from '@element-plus/icons-vue';
 import { formatDateTimeCell } from '@/utils/tableFormatters';
 import {
   summarizeBatch, toMaterialDetail, fetchAllPages, mapWithConcurrency, KPI_BATCH_CAP, type MaterialDetail,
@@ -143,7 +142,7 @@ async function loadData() {
   } catch (error: any) {
     console.error('Failed to load batches:', error);
     bomLoadError.value = error?.message || t('production.production_bomachievementview.text_dc12730005d8');
-    if (!error?.actionHint) ElMessage.error(t('production.bomachievementview.message_dc12730005d8'));
+    if (!error?.actionHint) notify.error(t('production.bomachievementview.message_dc12730005d8'));
   } finally {
     loading.value = false;
     bomLoaded.value = true;
@@ -252,7 +251,7 @@ function getRateTagType(rate: number | undefined): string {
 }
 
 function getRateColor(rate: number | undefined): string {
-  if (rate == null) return '#909399';
+  if (rate == null) return 'var(--cs-muted)';
   if (rate >= 95) return '#67C23A';
   if (rate >= 85) return '#E6A23C';
   return '#F56C6C';
@@ -363,14 +362,14 @@ function handleSizeChange(size: number) {
 
       <!-- Search bar -->
       <div class="search-bar">
-        <CompatButton type="primary" :icon="Search" @click="handleSearch">{{ t('production.bomachievementview.action_44ce7ae909bb') }}</CompatButton>
-        <CompatButton :icon="Refresh" @click="handleReset">{{ t('production.bomachievementview.action_cb5d682bac3d') }}</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">{{ t('production.bomachievementview.action_44ce7ae909bb') }}</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleReset">{{ t('production.bomachievementview.action_cb5d682bac3d') }}</CompatButton>
       </div>
 
       <!-- Main Table -->
       <CompatTable
         :data="tableData"
-        v-loading="loading"
+        :loading="loading"
         :empty-text="t('production.bomachievementview.empty_text_d4af3cc27d3b')"
         stripe
         border
@@ -380,7 +379,7 @@ function handleSizeChange(size: number) {
       >
         <CompatTableColumn type="expand">
           <template #default="{ row }">
-            <div class="expand-content" v-loading="expandLoading[row.id]">
+            <div class="expand-content" :aria-busy="expandLoading[row.id] ? 'true' : undefined">
               <CompatTable
                 v-if="expandedDetails[row.id] && expandedDetails[row.id].length > 0"
                 :data="expandedDetails[row.id]"

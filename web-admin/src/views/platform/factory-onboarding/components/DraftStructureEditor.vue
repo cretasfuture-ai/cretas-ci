@@ -32,14 +32,14 @@
             bare
             @update="(a: DraftAnswer | undefined) => emit('update', draftStructSetAnswer(state, row.id, valueField!.input.path, a))"
           />
-          <el-button
+          <CompatButton
             size="small"
             text
             type="danger"
             :disabled="!canRemove.ok"
             :data-testid="`draft-row-remove-${absPath}[${index}]`"
             @click="emit('update', draftStructRemoveRow(spec, state, row.id))"
-          >删除</el-button>
+          >删除</CompatButton>
         </div>
       </template>
 
@@ -51,14 +51,14 @@
       >
         <header class="draft-structure-row-head">
           <strong>{{ draftStructRowTitle(spec, index) }}</strong>
-          <el-button
+          <CompatButton
             size="small"
             text
             type="danger"
             :disabled="!canRemove.ok"
             :data-testid="`draft-row-remove-${absPath}[${index}]`"
             @click="emit('update', draftStructRemoveRow(spec, state, row.id))"
-          >删除</el-button>
+          >删除</CompatButton>
         </header>
         <div class="draft-structure-fields">
           <DraftFieldControl
@@ -78,14 +78,14 @@
       </section>
 
       <div class="draft-structure-actions">
-        <el-button
+        <CompatButton
           size="small"
           type="primary"
           plain
           :disabled="!canAdd.ok"
           :data-testid="`draft-row-add-${absPath}`"
           @click="emit('update', draftStructAddRow(spec, state))"
-        >添加一行</el-button>
+        >添加一行</CompatButton>
         <small v-if="!canAdd.ok" class="draft-structure-reason" data-testid="draft-row-add-reason">{{ canAdd.reason }}</small>
         <small v-if="state.rows.length > 0 && !canRemove.ok" class="draft-structure-reason"
                data-testid="draft-row-remove-reason">不能再删：{{ canRemove.reason }}</small>
@@ -121,6 +121,7 @@
  * 子字段若又是 STRUCTURE 会再回到这里(递归)。状态不可变更新, 每次改动向上抛整个新状态。
  */
 import { computed } from 'vue'
+import { CompatButton } from '@/components/compat'
 import type { DraftRequiredInput } from '@/api/factoryBlueprintDraftApi'
 import {
   draftBoundText,

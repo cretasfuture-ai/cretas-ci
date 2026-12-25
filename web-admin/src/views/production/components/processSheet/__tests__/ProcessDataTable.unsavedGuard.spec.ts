@@ -1,9 +1,19 @@
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import ElementPlus, { ElMessageBox } from 'element-plus';
 
 const saveDraftRow = vi.fn();
 
+const feedbackMock = vi.hoisted(() => ({
+  notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+  confirmBox: vi.fn().mockResolvedValue('confirm'),
+  alertBox: vi.fn().mockResolvedValue('confirm'),
+  promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+}));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => feedbackMock,
+}));
 vi.mock('@/api/processSheet', async () => {
   const actual = await vi.importActual<typeof import('@/api/processSheet')>('@/api/processSheet');
   return {
@@ -50,7 +60,7 @@ function mountTable(initialRows: Record<string, unknown>[] = []) {
       isFirstProcess: true, initialRows, upstreamItems: [], ownInventoryItems: [],
       viewMode: 'card', workflowContext,
     },
-    global: { plugins: [ElementPlus], stubs: { teleport: true, transition: false } },
+    global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs,  teleport: true, transition: false } },
   });
 }
 
@@ -62,7 +72,7 @@ async function addRow(w: ReturnType<typeof mountTable>) {
 }
 
 function setInput(w: ReturnType<typeof mountTable>, testid: string, value: number) {
-  w.find(`[data-testid="${testid}"]`).findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', value);
+  w.find(`[data-testid="${testid}"]`).findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', value);
 }
 
 /**
@@ -80,7 +90,7 @@ describe('关闭前的未保存拦截 (客户 2026-07-31)', () => {
       data: { submissionStatus: 'DRAFT', materialized: false },
     });
     vi.restoreAllMocks();
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    feedbackMock.confirmBox.mockResolvedValue('confirm');
   });
 
   it('刚打开、一行都没有 → 不拦', async () => {

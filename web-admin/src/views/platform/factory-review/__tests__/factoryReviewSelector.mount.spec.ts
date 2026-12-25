@@ -2,10 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus from 'element-plus'
+import { nuxtPilotStubs } from '@/components/compat/testStubs'
 import type { FactoryUser, PlatformUser } from '@/types/auth'
 import { useAuthStore } from '@/store/modules/auth'
 import { getFactoryBuildReview, listFactories } from '@/api/factoryOnboardingApi'
 import FactoryReview from '../index.vue'
+
+vi.mock('@/views/platform/platformBFeedback', () => ({
+  usePlatformBFeedback: () => ({
+    confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn(),
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+  }),
+}))
 
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: vi.fn() }) }))
 vi.mock('@/api/factoryOnboardingApi', async (importOriginal) => ({
@@ -32,7 +40,7 @@ const factoryAdmin: FactoryUser = {
 const wrappers: VueWrapper[] = []
 function render() {
   const wrapper = mount(FactoryReview, {
-    global: { plugins: [ElementPlus], stubs: { FactoryReadiness: true, FactoryBlueprintAcceptance: true } },
+    global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, UStepper: true, FactoryReadiness: true, FactoryBlueprintAcceptance: true } },
   })
   wrappers.push(wrapper)
   return wrapper

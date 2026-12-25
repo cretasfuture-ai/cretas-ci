@@ -5,24 +5,26 @@
       <span>按写入顺序完成草稿和转正；配置应用与 Workflow 发布分别确认。</span>
     </header>
 
-    <el-alert
+    <CompatAlert
       v-if="!canConfirm"
+      class="drafts-alert"
       type="info" :closable="false" show-icon
       data-testid="drafts-factory-only"
       title="当前账号没有建厂确认权限"
       description="请使用本厂工厂超级管理员或具有权限的平台管理员账号。服务端会重新核对当前权限。"
     />
-    <el-alert
+    <CompatAlert
       v-if="hasWrittenDrafts"
+      class="drafts-alert"
       type="warning" :closable="false" show-icon
       data-testid="drafts-lineage-warning"
       title="修改并重新保存蓝图后，已写入的草稿将不再属于当前版本"
     />
-    <el-alert v-if="writeOrderError" type="error" :closable="false" show-icon data-testid="drafts-write-order-error"
+    <CompatAlert v-if="writeOrderError" class="drafts-alert" type="error" :closable="false" show-icon data-testid="drafts-write-order-error"
               :title="`读不到写入顺序：${writeOrderError}`" description="刷新页面重试；仍失败请联系管理员。" />
-    <el-alert v-if="writtenError" type="warning" :closable="false" show-icon data-testid="drafts-written-error"
+    <CompatAlert v-if="writtenError" class="drafts-alert" type="warning" :closable="false" show-icon data-testid="drafts-written-error"
               :title="`读不到已写入的草稿：${writtenError}`" description="下面不显示「已写入 / 未写入」，以免误判。" />
-    <el-alert v-if="promotionsError" type="warning" :closable="false" show-icon data-testid="drafts-promotions-error"
+    <CompatAlert v-if="promotionsError" class="drafts-alert" type="warning" :closable="false" show-icon data-testid="drafts-promotions-error"
               :title="`读不到转正记录：${promotionsError}`"
               description="下面无法标出哪些草稿已经转正；点「转正」时服务端仍会拦下重复转正。" />
 
@@ -37,21 +39,21 @@
             <strong>{{ labelOf(row.capabilityId) }}</strong>
             <code>{{ row.capabilityId }}</code>
           </div>
-          <el-tag :type="tagType(stateOf(row).tone)" size="small" disable-transitions data-testid="draft-row-state">
+          <CompatTag :type="tagType(stateOf(row).tone)" size="small" data-testid="draft-row-state">
             {{ stateOf(row).label }}
-          </el-tag>
-          <el-tag v-if="writtenLabelOf(row)" :type="tagType(writtenLabelOf(row)!.tone)" size="small"
-                  effect="plain" disable-transitions data-testid="draft-row-written">
+          </CompatTag>
+          <CompatTag v-if="writtenLabelOf(row)" :type="tagType(writtenLabelOf(row)!.tone)" size="small"
+                  effect="plain" data-testid="draft-row-written">
             {{ writtenLabelOf(row)!.label }}
-          </el-tag>
-          <el-button
+          </CompatTag>
+          <CompatButton
             v-if="stateOf(row).actionable"
             size="small"
             text
             type="primary"
             :data-testid="`draft-row-toggle-${row.capabilityId}`"
             @click="toggle(row.capabilityId)"
-          >{{ expanded[row.capabilityId] ? '收起' : '展开填写' }}</el-button>
+          >{{ expanded[row.capabilityId] ? '收起' : '展开填写' }}</CompatButton>
         </div>
         <p v-if="stateOf(row).detail" class="drafts-row-detail" data-testid="draft-row-detail">{{ stateOf(row).detail }}</p>
 
@@ -101,6 +103,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { CompatAlert, CompatButton, CompatTag } from '@/components/compat'
 import { useAuthStore } from '@/store/modules/auth'
 import {
   getDraftProposal,
@@ -307,7 +310,7 @@ watch(() => [props.factoryId, props.blueprint.id, props.blueprint.lifecycleState
 .drafts-panel { border: 1px solid var(--el-border-color-light); border-radius: 8px; padding: 14px 16px; margin: 16px 0; }
 .drafts-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
 .drafts-head span, .drafts-muted { color: var(--el-text-color-secondary); font-size: 12px; }
-.drafts-panel :deep(.el-alert) { margin-bottom: 10px; }
+.drafts-panel .drafts-alert { margin-bottom: 10px; }
 .drafts-rows { list-style: none; margin: 0; padding: 0; }
 .drafts-row { border-top: 1px solid var(--el-border-color-lighter); padding: 8px 0; }
 .drafts-row-main { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

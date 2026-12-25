@@ -5,6 +5,7 @@
  *     抽屉里的上下文只含所选产品且写明筛选；清空 → 回到全部。阴性：外部来源时不出入口。
  */
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ElementPlus from 'element-plus';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
@@ -25,6 +26,14 @@ const product = (id: string, name: string, qty: number, batches: number): Produc
 });
 const PRODUCTS = [product('PT-A', '卤猪蹄', 1200, 6), product('PT-B', '酱牛肉', 800, 4), product('PT-C', '鸭脖', 300, 2)];
 
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006' }) }));
 vi.mock('@/api/productionAnalytics', () => ({
   getProductionDashboard: vi.fn().mockResolvedValue({ success: true, data: { kpis: [], dailyTrend: [], byProcess: [] } }),
@@ -76,12 +85,19 @@ let w: VueWrapper | null = null;
 beforeEach(() => { s.setOption.mockClear(); s.panel.length = 0; s.externalData = null; });
 afterEach(() => { w?.unmount(); w = null; document.body.innerHTML = ''; });
 
+const safeSelectMenu = {
+  props: ['items', 'modelValue', 'disabled', 'multiple'],
+  emits: ['update:modelValue'],
+  template: '<select :value="modelValue" :multiple="multiple" :disabled="disabled"><option v-for="item in items" :key="item.value" :value="item.value">{{ item.label }}</option><slot :model-value="modelValue" /></select>',
+};
 async function mountPage() {
   const Wrapped = defineComponent({ setup: () => () => h(PageAiChatHost, null, { default: () => h(ProductionAnalysis) }) });
   w = mount(Wrapped, {
     global: {
       plugins: [ElementPlus],
       stubs: {
+        ...nuxtPilotStubs,
+        USelectMenu: safeSelectMenu,
         ChartInsight: true,
         BlacklakeProductionAnalysis: true,
         CompatButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' },
@@ -96,7 +112,7 @@ async function mountPage() {
   return w;
 }
 
-const tableProducts = () => w!.findAll('.detail-section .el-table__body tr').map((tr) => tr.findAll('td')[1]?.text());
+const tableProducts = () => w!.findAll('.detail-section tbody tr').map((tr) => tr.findAll('td')[1]?.text());
 const lastProductBars = () => [...s.setOption.mock.calls].reverse()
   .find(([opt]) => opt.yAxis?.name === '实际产出(kg)');
 const lastContexts = () => s.panel[s.panel.length - 1].contexts;
@@ -107,7 +123,7 @@ describe('生产数据分析：产品筛选 (B526) + 问 AI 上下文 (B525)', (
     expect(tableProducts()).toEqual(['卤猪蹄', '酱牛肉', '鸭脖']);
     expect(w!.find('[data-testid="product-filter-note"]').exists()).toBe(false);
 
-    const select = w!.findComponent({ name: 'ElSelect' });
+    const select = w!.findComponent({ name: 'CompatSelect' });
     expect(select.exists()).toBe(true);
     select.vm.$emit('update:modelValue', ['PT-A', 'PT-C']);
     await nextTick();
@@ -153,17 +169,19 @@ describe('纯函数', () => {
     try {
       const Wrapped = defineComponent({ setup: () => () => h(PageAiChatHost, null, { default: () => h(ProductionAnalysis) }) });
       w = mount(Wrapped, {
-    global: {
-      plugins: [ElementPlus],
-      stubs: {
-        ChartInsight: true,
-        BlacklakeProductionAnalysis: true,
-        CompatButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' },
-        CompatDrawer: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' },
-      },
-    },
-    attachTo: document.body,
-  });
+        global: {
+          plugins: [ElementPlus],
+          stubs: {
+            ...nuxtPilotStubs,
+            USelectMenu: safeSelectMenu,
+            ChartInsight: true,
+            BlacklakeProductionAnalysis: true,
+            CompatButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' },
+            CompatDrawer: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' },
+          },
+        },
+        attachTo: document.body,
+      });
       w.unmount();
       w = null;
       await new Promise((r) => setTimeout(r, 260));

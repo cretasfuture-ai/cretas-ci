@@ -11,7 +11,7 @@
     <div class="editor-body">
       <div class="left-pane">
         <ElementPalette />
-        <el-divider style="margin: 0" />
+        <CompatDivider style="margin: 0" />
         <EntityFieldTree :entity-type="editor.entityType.value" class="entity-tree-pane" />
       </div>
 
@@ -25,7 +25,7 @@
     </div>
 
     <!-- PDF preview modal -->
-    <el-dialog
+    <CompatDialog
       v-model="previewVisible"
       title="PDF 预览"
       width="80%"
@@ -34,23 +34,23 @@
       destroy-on-close
     >
       <div v-if="previewLoading" class="preview-loading">
-        <el-icon class="is-loading"><Loading /></el-icon>
+        <UIcon name="i-lucide-loader-circle" class="animate-spin" />
         <span>生成 PDF 中...</span>
       </div>
       <iframe v-else-if="previewUrl" :src="previewUrl" class="preview-iframe"></iframe>
       <div v-else class="preview-error">预览失败</div>
       <template #footer>
-        <el-button v-if="previewUrl" @click="downloadPdf">下载 PDF</el-button>
-        <el-button @click="previewVisible = false">关闭</el-button>
+        <CompatButton v-if="previewUrl" @click="downloadPdf">下载 PDF</CompatButton>
+        <CompatButton @click="previewVisible = false">关闭</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { Loading } from '@element-plus/icons-vue'
+import { CompatDivider, CompatDialog, CompatButton } from '@/components/compat'
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback'
 import PrintTemplateToolbar from './components/PrintTemplateToolbar.vue'
 import ElementPalette from './components/ElementPalette.vue'
 import EntityFieldTree from './components/EntityFieldTree.vue'
@@ -65,6 +65,7 @@ import {
 } from '@/api/printTemplateApi'
 import { useAuthStore } from '@/store/modules/auth'
 
+const { notify, confirmBox } = usePlatformBFeedback()
 const authStore = useAuthStore()
 const editor = usePrintEditor()
 
@@ -85,7 +86,7 @@ const currentMockData = computed<Record<string, unknown> | undefined>(() => {
 async function onChangeEntity(et: PrintEntityType) {
   if (editor.dirty.value) {
     try {
-      await ElMessageBox.confirm('当前模板未保存, 切换会丢失修改. 是否继续?', '提示', {
+      await confirmBox('当前模板未保存, 切换会丢失修改. 是否继续?', '提示', {
         type: 'warning',
         confirmButtonText: '丢弃',
         cancelButtonText: '取消',
@@ -104,7 +105,7 @@ async function loadExisting(et: PrintEntityType) {
     const existing = await getPrintTemplate(factoryId.value, et)
     if (existing) {
       editor.loadSchema(existing.schema, existing.id, existing.name)
-      ElMessage.success(`已加载模板: ${existing.name} (v${existing.version})`)
+      notify.success(`已加载模板: ${existing.name} (v${existing.version})`)
     }
   } catch (e) {
     // 404 from request layer is handled in printTemplateApi; only log here.
@@ -115,15 +116,15 @@ async function loadExisting(et: PrintEntityType) {
 async function onSave() {
   const et = editor.entityType.value
   if (!et || !isValidEntityType(et)) {
-    ElMessage.warning('请先选择单据类型')
+    notify.warning('请先选择单据类型')
     return
   }
   if (!editor.templateName.value.trim()) {
-    ElMessage.warning('请填写模板名称')
+    notify.warning('请填写模板名称')
     return
   }
   if (!factoryId.value) {
-    ElMessage.error('未识别工厂 — 请重新登录')
+    notify.error('未识别工厂 — 请重新登录')
     return
   }
 
@@ -137,7 +138,7 @@ async function onSave() {
     )
     editor.templateId.value = saved.id
     editor.markClean()
-    ElMessage.success(`模板已保存 (v${saved.version})`)
+    notify.success(`模板已保存 (v${saved.version})`)
   } catch (e) {
     // Issue #721: surface the backend's actual message (e.g. validation
     // detail "name 已存在 / schemaJson 过大") instead of a generic fallback.
@@ -146,9 +147,8 @@ async function onSave() {
     const msg = err?.response?.data?.message
       || err?.message
       || '保存失败 — 请检查模板内容'
-    ElMessage({
+    notify.error({
       message: msg,
-      type: 'error',
       duration: 0,
       showClose: true,
     })
@@ -160,11 +160,11 @@ async function onSave() {
 async function onPreview() {
   const et = editor.entityType.value
   if (!et || !isValidEntityType(et)) {
-    ElMessage.warning('请先选择单据类型')
+    notify.warning('请先选择单据类型')
     return
   }
   if (!factoryId.value) {
-    ElMessage.error('未识别工厂 — 请重新登录')
+    notify.error('未识别工厂 — 请重新登录')
     return
   }
   previewVisible.value = true

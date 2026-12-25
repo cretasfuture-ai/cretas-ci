@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ElementPlus from 'element-plus';
 import type { ComputedRef } from 'vue';
 import M67 from '../M67CostSummary.vue';
@@ -15,7 +16,7 @@ vi.mock('@/views/smart-bi/components/analysis/pageAiChat', async importOriginal 
   ...await importOriginal<object>(),
   usePageAiContexts: (_: unknown, value: typeof contexts) => { contexts = value; },
 }));
-const global = { plugins: [ElementPlus], stubs: { ElDatePicker: true } };
+const global = { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, CompatDatePicker: true } };
 
 it.each(['mixed', 'complete', 'masked'])('M67 footer and AI: %s', async mode => {
   permission.canViewPrice = mode !== 'masked';
@@ -24,7 +25,7 @@ it.each(['mixed', 'complete', 'masked'])('M67 footer and AI: %s', async mode => 
   vi.mocked(get).mockResolvedValue({ success: true, data: [{ totalCost: 20, costComplete: true }, second] });
   const w = mount(M67, { global });
   await flushPromises();
-  const footer = w.get('.el-table__footer').text();
+  const footer = w.get('.cost-summary-footer').text();
   const ai = contexts.value[0]!.dataSummary;
   if (mode === 'mixed') {
     expect(footer).toContain('¥20.00（含 1 单待补成本，人工成本未知，Batch B2）');
@@ -52,12 +53,12 @@ it.each(['mixed', 'complete', 'masked', 'page-only'])('product group, page and A
   await flushPromises();
   const ai = contexts.value[0]!.dataSummary;
   if (mode === 'mixed') {
-    expect(w.get('.el-alert').text()).toContain('成本不完整 · 缺少原料价格');
+    expect(w.get('.alert').text()).toContain('成本不完整 · 缺少原料价格');
     expect(w.get('.cost-warning').text()).toContain('缺少原料价格');
     expect(ai).toContain('B: ¥5.00 · costComplete=false · 成本不完整 · 缺少原料价格');
     expect(ai.startsWith('costComplete=false')).toBe(true);
   } else if (mode === 'page-only') {
-    expect(w.get('.el-alert').text()).toContain('Batch P1');
+    expect(w.get('.alert').text()).toContain('Batch P1');
     expect(ai).toContain('costComplete=false · 成本不完整 · Batch P1');
   } else {
     expect(w.text() + ai).not.toMatch(/成本不完整|costComplete=false/);

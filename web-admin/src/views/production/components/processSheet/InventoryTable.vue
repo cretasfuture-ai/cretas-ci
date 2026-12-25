@@ -78,7 +78,7 @@ defineExpose({ refresh });
   </CompatAlert>
   <CompatTable class="cs-table"
     :data="displayRows"
-    v-loading="loading"
+    :loading="loading"
     size="small"
     border
     :empty-text="t('production.inventory_table.empty_text_02be53f8627b')"

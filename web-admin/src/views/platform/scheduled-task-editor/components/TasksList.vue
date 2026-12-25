@@ -9,7 +9,7 @@
 
   Per fool-proof Rule 2: action button labels include task_name in confirm
   dialogs so user knows exactly what they're operating on.
-  Per fool-proof Rule 4: 立即执行 / 删除 use ElMessageBox.confirm to prevent
+  Per fool-proof Rule 4: 立即执行 / 删除 use confirmBox to prevent
   double-click misfire.
 -->
 <template>
@@ -17,95 +17,95 @@
     <!-- Header -->
     <div class="list-header">
       <div class="filters">
-        <el-select v-model="filterEnabled" placeholder="启用状态" size="small" clearable style="width: 130px">
-          <el-option label="全部" :value="null" />
-          <el-option label="启用" :value="true" />
-          <el-option label="禁用" :value="false" />
-        </el-select>
-        <el-select v-model="filterScope" placeholder="范围" size="small" style="width: 150px">
-          <el-option label="全部" value="all" />
-          <el-option label="全局任务" value="global" />
-          <el-option label="工厂任务" value="factory" />
-        </el-select>
-        <el-input
+        <CompatSelect v-model="filterEnabled" placeholder="启用状态" size="small" clearable style="width: 130px">
+          <CompatOption label="全部" value="" />
+          <CompatOption label="启用" :value="true" />
+          <CompatOption label="禁用" :value="false" />
+        </CompatSelect>
+        <CompatSelect v-model="filterScope" placeholder="范围" size="small" style="width: 150px">
+          <CompatOption label="全部" value="all" />
+          <CompatOption label="全局任务" value="global" />
+          <CompatOption label="工厂任务" value="factory" />
+        </CompatSelect>
+        <CompatInput
           v-model="searchText"
           placeholder="搜索 任务代码 / 名称"
           size="small"
           clearable
           style="width: 220px"
         />
-        <el-button size="small" @click="loadTasks" :loading="loading">刷新</el-button>
-        <el-button size="small" @click="onRefreshScheduler" :loading="reloading">
+        <CompatButton size="small" @click="loadTasks" :loading="loading">刷新</CompatButton>
+        <CompatButton size="small" @click="onRefreshScheduler" :loading="reloading">
           重新加载调度器
-        </el-button>
+        </CompatButton>
       </div>
-      <el-button type="primary" size="small" @click="openCreateDialog">
+      <CompatButton type="primary" size="small" @click="openCreateDialog">
         + 新建定时任务
-      </el-button>
+      </CompatButton>
     </div>
 
     <!-- Table -->
-    <el-table
+    <CompatTable
       :data="filteredTasks"
-      v-loading="loading"
+      :loading="loading"
       empty-text="暂无定时任务"
       stripe
       border
       size="small"
       style="margin-top: 12px"
     >
-      <el-table-column prop="taskCode" label="任务代码" min-width="160" show-overflow-tooltip />
-      <el-table-column prop="taskName" label="任务名称" min-width="180" show-overflow-tooltip>
+      <CompatTableColumn prop="taskCode" label="任务代码" min-width="160" show-overflow-tooltip />
+      <CompatTableColumn prop="taskName" label="任务名称" min-width="180" show-overflow-tooltip>
         <template #default="{ row }">
           {{ row.taskName || '—' }}
         </template>
-      </el-table-column>
-      <el-table-column label="Cron 表达式" min-width="220">
+      </CompatTableColumn>
+      <CompatTableColumn label="Cron 表达式" min-width="220">
         <template #default="{ row }">
           <code class="cron-expr">{{ row.cronExpression }}</code>
           <div class="cron-hint">{{ describeCron(row.cronExpression) }}</div>
         </template>
-      </el-table-column>
-      <el-table-column prop="handlerBeanName" label="处理器 Bean" min-width="180" show-overflow-tooltip />
-      <el-table-column label="范围" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn prop="handlerBeanName" label="处理器 Bean" min-width="180" show-overflow-tooltip />
+      <CompatTableColumn label="范围" width="100">
         <template #default="{ row }">
-          <el-tag :type="row.factoryId ? 'primary' : 'success'" size="small">
+          <CompatTag :type="row.factoryId ? 'primary' : 'success'" size="small">
             {{ row.factoryId ? row.factoryId : '全局' }}
-          </el-tag>
+          </CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column label="启用" width="80" align="center">
+      </CompatTableColumn>
+      <CompatTableColumn label="启用" width="80" align="center">
         <template #default="{ row }">
-          <el-switch
+          <CompatSwitch
             :model-value="row.enabled"
             size="small"
-            @change="(v: boolean) => onToggle(row, v)"
+            @change="(v) => onToggle(row, Boolean(v))"
           />
         </template>
-      </el-table-column>
-      <el-table-column label="最近执行" min-width="160">
+      </CompatTableColumn>
+      <CompatTableColumn label="最近执行" min-width="160">
         <template #default="{ row }">
           <div v-if="row.lastRunAt">
             <div>{{ formatDateTime(row.lastRunAt) }}</div>
-            <el-tag
+            <CompatTag
               v-if="row.lastRunStatus"
               :type="statusTagType(row.lastRunStatus)"
               size="small"
               effect="plain"
-            >{{ row.lastRunStatus }}</el-tag>
+            >{{ row.lastRunStatus }}</CompatTag>
           </div>
           <span v-else class="muted">尚未执行</span>
         </template>
-      </el-table-column>
-      <el-table-column label="操作" width="280" fixed="right">
+      </CompatTableColumn>
+      <CompatTableColumn label="操作" width="280" fixed="right">
         <template #default="{ row }">
-          <el-button type="primary" link size="small" @click="openEditDialog(row)">编辑</el-button>
-          <el-button type="success" link size="small" @click="onRunNow(row)">立即执行</el-button>
-          <el-button type="info" link size="small" @click="$emit('view-logs', row.id)">查看历史</el-button>
-          <el-button type="danger" link size="small" @click="onDelete(row)">删除</el-button>
+          <CompatButton type="primary" link size="small" @click="openEditDialog(row)">编辑</CompatButton>
+          <CompatButton type="success" link size="small" @click="onRunNow(row)">立即执行</CompatButton>
+          <CompatButton type="info" link size="small" @click="$emit('view-logs', row.id)">查看历史</CompatButton>
+          <CompatButton type="danger" link size="small" @click="onDelete(row)">删除</CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
     <!-- Create/Edit Dialog -->
     <TaskFormDialog
@@ -120,7 +120,17 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  CompatButton,
+  CompatInput,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat'
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback'
 import {
   listScheduledTasks,
   deleteScheduledTask,
@@ -138,10 +148,12 @@ defineEmits<{
   (e: 'view-logs', taskId: string): void
 }>()
 
+const { notify, confirmBox } = usePlatformBFeedback()
+
 const loading = ref(false)
 const reloading = ref(false)
 const tasks = ref<ScheduledTask[]>([])
-const filterEnabled = ref<boolean | null>(null)
+const filterEnabled = ref<boolean | ''>('')
 const filterScope = ref<'all' | 'global' | 'factory'>('all')
 const searchText = ref('')
 const showFormDialog = ref(false)
@@ -149,7 +161,7 @@ const editingTask = ref<ScheduledTask | null>(null)
 
 const filteredTasks = computed(() => {
   let rows = tasks.value
-  if (filterEnabled.value !== null) {
+  if (filterEnabled.value !== '' && filterEnabled.value != null) {
     rows = rows.filter(t => t.enabled === filterEnabled.value)
   }
   if (filterScope.value === 'global') {
@@ -201,7 +213,7 @@ async function onToggle(task: ScheduledTask, nextEnabled: boolean) {
   try {
     await toggleScheduledTask(task.id, nextEnabled)
     task.enabled = nextEnabled
-    ElMessage.success(`${task.taskCode} 已${nextEnabled ? '启用' : '禁用'}`)
+    notify.success(`${task.taskCode} 已${nextEnabled ? '启用' : '禁用'}`)
   } catch (e) {
     console.error('[TasksList] toggle failed', e)
     // Revert UI on failure — interceptor showed error toast.
@@ -212,7 +224,7 @@ async function onRunNow(task: ScheduledTask) {
   if (!task.id) return
   // Rule 2 + Rule 4: confirm dialog with full task name to prevent misfire.
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `立即执行定时任务 "${task.taskName || task.taskCode}"？ 此操作将绕过分布式锁，仅本实例执行一次。`,
       '确认立即执行',
       { type: 'warning', confirmButtonText: '立即执行', cancelButtonText: '取消' },
@@ -224,9 +236,9 @@ async function onRunNow(task: ScheduledTask) {
     const res = await runScheduledTaskNow(task.id)
     const log = res.data
     if (log.status === TaskRunStatus.SUCCESS) {
-      ElMessage.success(`执行成功 (耗时 ${log.durationMs ?? 0} ms)`)
+      notify.success(`执行成功 (耗时 ${log.durationMs ?? 0} ms)`)
     } else {
-      ElMessage.warning(`执行结果: ${log.status}${log.errorMsg ? ' — ' + log.errorMsg : ''}`)
+      notify.warning(`执行结果: ${log.status}${log.errorMsg ? ' — ' + log.errorMsg : ''}`)
     }
     await loadTasks()
   } catch (e) {
@@ -237,7 +249,7 @@ async function onRunNow(task: ScheduledTask) {
 async function onDelete(task: ScheduledTask) {
   if (!task.id) return
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `删除定时任务 "${task.taskName || task.taskCode}"？ 任务将停止调度（软删除，历史执行记录保留）。`,
       '确认删除',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
@@ -247,7 +259,7 @@ async function onDelete(task: ScheduledTask) {
   }
   try {
     await deleteScheduledTask(task.id)
-    ElMessage.success(`${task.taskCode} 已删除`)
+    notify.success(`${task.taskCode} 已删除`)
     await loadTasks()
   } catch (e) {
     console.error('[TasksList] delete failed', e)
@@ -258,7 +270,7 @@ async function onRefreshScheduler() {
   reloading.value = true
   try {
     await refreshScheduledTasks()
-    ElMessage.success('调度器已重新加载 DB 配置')
+    notify.success('调度器已重新加载 DB 配置')
     await loadTasks()
   } catch (e) {
     console.error('[TasksList] refresh failed', e)
@@ -312,15 +324,15 @@ onMounted(loadTasks)
 .filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .cron-expr {
   font-family: 'Courier New', monospace;
-  background: var(--el-fill-color-light);
+  background: var(--cs-surface-subtle);
   padding: 2px 6px;
   border-radius: 3px;
   font-size: 12px;
 }
 .cron-hint {
   font-size: 11px;
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   margin-top: 2px;
 }
-.muted { color: var(--el-text-color-placeholder); }
+.muted { color: var(--cs-muted); }
 </style>

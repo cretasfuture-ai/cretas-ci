@@ -17,67 +17,67 @@
     <div class="panel-header">
       <h3>阈值参数中心</h3>
       <div class="panel-actions">
-        <el-tag size="small" type="info">factoryId: {{ factoryId }}</el-tag>
-        <el-button type="warning" size="small" @click="onResetCurrentCategory" :disabled="loading">
+        <CompatTag size="small" type="info">factoryId: {{ factoryId }}</CompatTag>
+        <CompatButton type="warning" size="small" @click="onResetCurrentCategory" :disabled="loading">
           重置当前类别为默认
-        </el-button>
-        <el-button size="small" @click="loadCurrent" :disabled="loading">刷新</el-button>
+        </CompatButton>
+        <CompatButton size="small" @click="loadCurrent" :disabled="loading">刷新</CompatButton>
       </div>
     </div>
 
-    <el-tabs v-model="activeCategory" class="category-tabs" @tab-change="loadCurrent">
-      <el-tab-pane
+    <CompatTabs v-model="activeCategory" class="category-tabs" @tab-change="loadCurrent">
+      <CompatTabPane
         v-for="cat in CATEGORY_ORDER"
         :key="cat"
         :label="ThresholdCategoryLabels[cat]"
         :name="cat"
       >
-        <el-table
-          v-loading="loading"
+        <CompatTable
+          :loading="loading"
           :data="rows"
           stripe
           style="width: 100%"
           empty-text="此类别尚无阈值配置 (按需新增, 或全局默认 '*' 中已有)"
         >
-          <el-table-column prop="thresholdKey" label="键 (key)" min-width="220">
+          <CompatTableColumn prop="thresholdKey" label="键 (key)" min-width="220">
             <template #default="{ row }">
               <code class="key-cell">{{ row.thresholdKey }}</code>
             </template>
-          </el-table-column>
-          <el-table-column label="当前值" min-width="120">
+          </CompatTableColumn>
+          <CompatTableColumn label="当前值" min-width="120">
             <template #default="{ row }">
               <span :class="{ 'value-overridden': row.thresholdValue !== row.defaultValue }">
                 {{ row.thresholdValue }}
               </span>
               <span class="unit-text" v-if="row.unit"> {{ row.unit }}</span>
             </template>
-          </el-table-column>
-          <el-table-column prop="defaultValue" label="默认值" min-width="100">
+          </CompatTableColumn>
+          <CompatTableColumn prop="defaultValue" label="默认值" min-width="100">
             <template #default="{ row }">
               <span class="default-text">{{ row.defaultValue }}</span>
             </template>
-          </el-table-column>
-          <el-table-column prop="valueType" label="类型" width="100">
+          </CompatTableColumn>
+          <CompatTableColumn prop="valueType" label="类型" width="100">
             <template #default="{ row }">
-              <el-tag size="small" :type="valueTypeTagType(row.valueType)">
+              <CompatTag size="small" :type="valueTypeTagType(row.valueType)">
                 {{ row.valueType }}
-              </el-tag>
+              </CompatTag>
             </template>
-          </el-table-column>
-          <el-table-column prop="description" label="描述" min-width="180" />
-          <el-table-column label="状态" width="80">
+          </CompatTableColumn>
+          <CompatTableColumn prop="description" label="描述" min-width="180" />
+          <CompatTableColumn label="状态" width="80">
             <template #default="{ row }">
-              <el-tag size="small" :type="row.enabled ? 'success' : 'info'">
+              <CompatTag size="small" :type="row.enabled ? 'success' : 'info'">
                 {{ row.enabled ? '启用' : '禁用' }}
-              </el-tag>
+              </CompatTag>
             </template>
-          </el-table-column>
-          <el-table-column label="操作" width="180" fixed="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="操作" width="180" fixed="right">
             <template #default="{ row }">
-              <el-button size="small" type="primary" link @click="openEditDialog(row)">
+              <CompatButton size="small" type="primary" link @click="openEditDialog(row)">
                 编辑
-              </el-button>
-              <el-button
+              </CompatButton>
+              <CompatButton
                 size="small"
                 type="warning"
                 link
@@ -85,48 +85,50 @@
                 :disabled="row.thresholdValue === row.defaultValue"
               >
                 重置
-              </el-button>
-              <el-button size="small" type="danger" link @click="onDeleteRow(row)">
+              </CompatButton>
+              <CompatButton size="small" type="danger" link @click="onDeleteRow(row)">
                 删除
-              </el-button>
+              </CompatButton>
             </template>
-          </el-table-column>
-        </el-table>
-      </el-tab-pane>
-    </el-tabs>
+          </CompatTableColumn>
+        </CompatTable>
+      </CompatTabPane>
+    </CompatTabs>
 
     <!-- Edit Dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="editDialogVisible"
       :title="`编辑阈值: ${editingRow?.thresholdKey ?? ''}`"
       width="540px"
       :close-on-click-modal="false"
     >
-      <el-form
+      <CompatForm
         v-if="editingRow"
         ref="editFormRef"
         :model="editForm"
         :rules="editRules"
         label-width="110px"
       >
-        <el-form-item label="thresholdKey">
-          <el-input :value="editingRow.thresholdKey" disabled />
-        </el-form-item>
-        <el-form-item label="分类">
-          <el-tag>{{ ThresholdCategoryLabels[editingRow.category] }}</el-tag>
-        </el-form-item>
-        <el-form-item label="类型">
-          <el-tag :type="valueTypeTagType(editingRow.valueType)">
+        <CompatFormItem label="thresholdKey">
+          <CompatInput :model-value="editingRow.thresholdKey" disabled />
+        </CompatFormItem>
+        <CompatFormItem label="分类">
+          <CompatTag>{{ ThresholdCategoryLabels[editingRow.category] }}</CompatTag>
+        </CompatFormItem>
+        <CompatFormItem label="类型">
+          <CompatTag :type="valueTypeTagType(editingRow.valueType)">
             {{ editingRow.valueType }}
-          </el-tag>
-        </el-form-item>
-        <el-form-item label="当前值" prop="thresholdValue">
-          <el-input
+          </CompatTag>
+        </CompatFormItem>
+        <CompatFormItem label="当前值" prop="thresholdValue">
+          <CompatInput
             v-model="editForm.thresholdValue"
             :placeholder="`默认 ${editingRow.defaultValue}${editingRow.unit ? ' ' + editingRow.unit : ''}`"
           >
-            <template v-if="editingRow.unit" #append>{{ editingRow.unit }}</template>
-          </el-input>
+            <template v-if="editingRow.unit" #append>
+              <span class="input-append">{{ editingRow.unit }}</span>
+            </template>
+          </CompatInput>
           <div class="form-hint" v-if="editingRow.minValue || editingRow.maxValue">
             合法范围:
             <span v-if="editingRow.minValue">≥ {{ editingRow.minValue }}</span>
@@ -134,28 +136,43 @@
             <span v-if="editingRow.maxValue">≤ {{ editingRow.maxValue }}</span>
           </div>
           <div class="form-hint" v-else>无范围限制</div>
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input v-model="editForm.description" type="textarea" :rows="2" />
-        </el-form-item>
-        <el-form-item label="启用">
-          <el-switch v-model="editForm.enabled" />
+        </CompatFormItem>
+        <CompatFormItem label="描述">
+          <CompatInput v-model="editForm.description" type="textarea" :rows="2" />
+        </CompatFormItem>
+        <CompatFormItem label="启用">
+          <CompatSwitch v-model="editForm.enabled" />
           <span class="form-hint" style="margin-left: 12px;">
             禁用时此阈值不生效, service 回退到全局默认或 hard-coded fallback.
           </span>
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="editDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="onSaveEdit">保存</el-button>
+        <CompatButton @click="editDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="saving" @click="onSaveEdit">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, watch } from 'vue';
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
+import {
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatSwitch,
+  CompatTabPane,
+  CompatTable,
+  CompatTableColumn,
+  CompatTabs,
+  CompatTag,
+  type CompatFormInstance,
+  type CompatFormRules,
+} from '@/components/compat';
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback';
 import {
   listThresholds,
   updateThreshold,
@@ -171,6 +188,8 @@ import {
 const props = defineProps<{
   factoryId: string;
 }>();
+
+const { notify, confirmBox } = usePlatformBFeedback();
 
 const CATEGORY_ORDER: ThresholdCategory[] = [
   'INVENTORY', 'IOT', 'CREDIT', 'BOM', 'SHORTAGE', 'AI',
@@ -190,9 +209,9 @@ const editForm = reactive<{ thresholdValue: string; description: string; enabled
   description: '',
   enabled: true,
 });
-const editFormRef = ref<FormInstance | null>(null);
+const editFormRef = ref<CompatFormInstance | null>(null);
 
-const editRules: FormRules = {
+const editRules: CompatFormRules = {
   thresholdValue: [
     { required: true, message: '请输入阈值', trigger: 'blur' },
     { validator: validateValueByType, trigger: 'blur' },
@@ -200,22 +219,24 @@ const editRules: FormRules = {
   ],
 };
 
-function validateValueByType(_rule: unknown, value: string, callback: (err?: Error) => void) {
-  if (!value || !editingRow.value) return callback();
+function validateValueByType(_rule: unknown, value: unknown, callback: (err?: Error) => void) {
+  const str = String(value ?? '');
+  if (!str || !editingRow.value) return callback();
   const type = editingRow.value.valueType;
   if (type === 'INTEGER') {
-    if (!/^-?\d+$/.test(value)) return callback(new Error('必须是整数'));
+    if (!/^-?\d+$/.test(str)) return callback(new Error('必须是整数'));
   } else if (type === 'DECIMAL' || type === 'DOUBLE') {
-    if (!/^-?\d+(\.\d+)?$/.test(value)) return callback(new Error(`必须是 ${type === 'DECIMAL' ? '十进制数' : '浮点数'}`));
+    if (!/^-?\d+(\.\d+)?$/.test(str)) return callback(new Error(`必须是 ${type === 'DECIMAL' ? '十进制数' : '浮点数'}`));
   }
   callback();
 }
 
-function validateRange(_rule: unknown, value: string, callback: (err?: Error) => void) {
-  if (!value || !editingRow.value) return callback();
+function validateRange(_rule: unknown, value: unknown, callback: (err?: Error) => void) {
+  const str = String(value ?? '');
+  if (!str || !editingRow.value) return callback();
   const row = editingRow.value;
   if (row.valueType === 'STRING') return callback();
-  const num = Number(value);
+  const num = Number(str);
   if (isNaN(num)) return callback(); // already caught by validateValueByType
   if (row.minValue && num < Number(row.minValue)) {
     return callback(new Error(`不能小于 ${row.minValue}`));
@@ -268,7 +289,7 @@ async function onSaveEdit() {
       version: editingRow.value.version,
     };
     await updateThreshold(props.factoryId, editingRow.value.id, payload);
-    ElMessage.success('阈值已更新');
+    notify.success('阈值已更新');
     editDialogVisible.value = false;
     await loadCurrent();
   } catch (e) {
@@ -281,7 +302,7 @@ async function onSaveEdit() {
 
 async function onResetRow(row: FactoryThreshold) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `将 "${row.thresholdKey}" 重置为默认值 ${row.defaultValue}${row.unit ?? ''}?`,
       '确认重置',
       { type: 'warning', confirmButtonText: '重置', cancelButtonText: '取消' },
@@ -294,7 +315,7 @@ async function onResetRow(row: FactoryThreshold) {
       thresholdValue: row.defaultValue,
       version: row.version,
     });
-    ElMessage.success('已重置到默认值');
+    notify.success('已重置到默认值');
     await loadCurrent();
   } catch (e) {
     console.error('[ThresholdsHub] reset row failed:', e);
@@ -304,7 +325,7 @@ async function onResetRow(row: FactoryThreshold) {
 async function onResetCurrentCategory() {
   const label = ThresholdCategoryLabels[activeCategory.value];
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `将 [${label}] 类别下所有阈值重置为默认值? 此操作不可撤销.`,
       '批量重置确认',
       { type: 'warning', confirmButtonText: '批量重置', cancelButtonText: '取消' },
@@ -314,7 +335,7 @@ async function onResetCurrentCategory() {
   }
   try {
     const updated = await resetCategoryToDefault(props.factoryId, activeCategory.value);
-    ElMessage.success(`已重置 ${updated} 个阈值`);
+    notify.success(`已重置 ${updated} 个阈值`);
     await loadCurrent();
   } catch (e) {
     console.error('[ThresholdsHub] batch reset failed:', e);
@@ -323,7 +344,7 @@ async function onResetCurrentCategory() {
 
 async function onDeleteRow(row: FactoryThreshold) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `删除阈值 "${row.thresholdKey}"? 删除后 service 将回退到全局默认或 hard-coded fallback.`,
       '删除确认',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
@@ -333,7 +354,7 @@ async function onDeleteRow(row: FactoryThreshold) {
   }
   try {
     await deleteThreshold(props.factoryId, row.id);
-    ElMessage.success('阈值已删除');
+    notify.success('阈值已删除');
     await loadCurrent();
   } catch (e) {
     console.error('[ThresholdsHub] delete failed:', e);
@@ -367,7 +388,7 @@ onMounted(() => {
 .panel-header h3 {
   margin: 0;
   font-size: 16px;
-  color: var(--el-text-color-primary);
+  color: var(--cs-text);
 }
 .panel-actions {
   display: flex;
@@ -380,32 +401,44 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
 }
-.category-tabs :deep(.el-tabs__content) {
+.category-tabs :deep([role="tabpanel"]) {
   flex: 1;
   overflow: auto;
 }
 .key-cell {
-  font-family: var(--el-font-family-mono, ui-monospace, monospace);
+  font-family: ui-monospace, monospace;
   font-size: 12px;
-  background: var(--el-fill-color-light);
+  background: var(--cs-surface-subtle);
   padding: 2px 6px;
   border-radius: 3px;
 }
 .value-overridden {
   font-weight: 600;
-  color: var(--el-color-warning);
+  color: var(--cs-warning);
 }
 .default-text {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
 }
 .unit-text {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 12px;
   margin-left: 4px;
 }
+.input-append {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--cs-border);
+  border-left: 0;
+  border-radius: 0 var(--cs-radius-sm) var(--cs-radius-sm) 0;
+  background: var(--cs-surface-subtle);
+  color: var(--cs-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
 .form-hint {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   margin-top: 4px;
 }
 </style>

@@ -10,27 +10,28 @@
 -->
 <template>
   <div class="scheduled-task-editor">
-    <el-tabs v-model="activeSubTab" class="task-subtabs">
-      <el-tab-pane label="任务列表" name="tasks">
+    <CompatTabs v-model="activeSubTab" class="task-subtabs">
+      <CompatTabPane label="任务列表" name="tasks">
         <TasksList
           ref="tasksListRef"
           :factory-id="factoryId"
           @view-logs="onViewLogs"
         />
-      </el-tab-pane>
-      <el-tab-pane label="执行历史" name="logs">
+      </CompatTabPane>
+      <CompatTabPane label="执行历史" name="logs">
         <RunLogsList
           :factory-id="factoryId"
           :focus-task-id="focusedTaskId"
           @clear-focus="focusedTaskId = null"
         />
-      </el-tab-pane>
-    </el-tabs>
+      </CompatTabPane>
+    </CompatTabs>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { CompatTabPane, CompatTabs } from '@/components/compat'
 import TasksList from './components/TasksList.vue'
 import RunLogsList from './components/RunLogsList.vue'
 
@@ -53,7 +54,7 @@ function onViewLogs(taskId: string) {
   height: 100%;
   overflow: auto;
 }
-.task-subtabs :deep(.el-tabs__content) {
+.task-subtabs :deep([role="tabpanel"]) {
   padding-top: 8px;
 }
 </style>

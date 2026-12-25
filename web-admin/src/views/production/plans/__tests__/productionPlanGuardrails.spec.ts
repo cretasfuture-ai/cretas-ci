@@ -65,7 +65,7 @@ describe('production plan operator guardrails', () => {
   });
 
   it('submits an independent local-date batchDate for sales-derived plans', () => {
-    expect(source).toContain("ElMessage.warning('请选择批次日期')");
+    expect(source).toContain("notify.warning('请选择批次日期')");
     expect(source).toContain('batchDate: planForm.value.batchDate');
     expect(source).toContain('plannedDate: planForm.value.plannedDate');
     expect(source).toContain('value-format="YYYY-MM-DD"');

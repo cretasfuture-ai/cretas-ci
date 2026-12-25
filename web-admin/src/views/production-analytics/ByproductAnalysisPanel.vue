@@ -1,30 +1,30 @@
 <template>
-  <el-card class="analysis-card" shadow="never" v-loading="busy">
+  <UCard class="analysis-card" :aria-busy="busy ? 'true' : undefined">
     <template #header>
       <div class="analysis-toolbar">
         <strong>{{ t('production.byproductAnalysis.title') }}</strong>
         <div class="analysis-controls">
-          <el-select
+          <CompatSelect
             v-model="selectedVersion"
             :aria-label="t('production.byproductAnalysis.version')"
             :disabled="busy || policies.length === 0"
             @change="loadAllocation"
           >
-            <el-option
+            <CompatOption
               v-for="policy in policies"
               :key="policy.version"
               :label="policyLabel(policy)"
               :value="policy.version"
             />
-          </el-select>
-          <el-button :disabled="busy" @click="load">{{ t('production.byproductAnalysis.refresh') }}</el-button>
-          <el-button v-if="canEdit && current" :disabled="busy" @click="openEditor">
+          </CompatSelect>
+          <CompatButton :disabled="busy" @click="load">{{ t('production.byproductAnalysis.refresh') }}</CompatButton>
+          <CompatButton v-if="canEdit && current" :disabled="busy" @click="openEditor">
             {{ t('production.byproductAnalysis.edit') }}
-          </el-button>
+          </CompatButton>
         </div>
       </div>
     </template>
-    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
+    <CompatAlert v-if="error" :title="error" type="error" show-icon :closable="false" />
     <template v-if="result">
       <dl class="analysis-summary">
         <div><dt>{{ t('production.byproductAnalysis.applied') }}</dt><dd>{{ policyLabel(result.policy) }}</dd></div>
@@ -33,25 +33,25 @@
         <div><dt>{{ t('production.byproductAnalysis.total') }}</dt><dd>{{ money(result.totalCost) }}</dd></div>
         <div><dt>{{ t('production.byproductAnalysis.perKg') }}</dt><dd>{{ money(result.mainCostPerKg, 4) }}</dd></div>
       </dl>
-      <el-alert
+      <CompatAlert
         v-if="result.unknownReason"
         :title="t(`production.byproductAnalysis.reasons.${result.unknownReason}`)"
         type="info"
         show-icon
         :closable="false"
       />
-      <el-table :data="rows" size="small">
-        <el-table-column prop="name" :label="t('production.byproductAnalysis.product')" min-width="150" />
-        <el-table-column :label="t('production.byproductAnalysis.weight')" min-width="120">
+      <CompatTable :data="rows" size="small">
+        <CompatTableColumn prop="name" :label="t('production.byproductAnalysis.product')" min-width="150" />
+        <CompatTableColumn :label="t('production.byproductAnalysis.weight')" min-width="120">
           <template #default="{ row }">{{ kg(row.weightKg) }}</template>
-        </el-table-column>
-        <el-table-column :label="t('production.byproductAnalysis.amount')" min-width="120">
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('production.byproductAnalysis.amount')" min-width="120">
           <template #default="{ row }">{{ money(row.amount) }}</template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
     </template>
-  </el-card>
-  <el-dialog
+  </UCard>
+  <CompatDialog
     v-model="editing"
     :title="t('production.byproductAnalysis.edit')"
     width="min(440px, 95vw)"
@@ -60,14 +60,14 @@
     :show-close="!saving"
   >
     <p>{{ t('production.byproductAnalysis.factoryScope', { factory: factoryId }) }}</p>
-    <el-form label-position="top" @submit.prevent="save">
-      <el-form-item :label="t('production.byproductAnalysis.applied')">
-        <el-select v-model="draftMode" :disabled="saving">
-          <el-option v-for="mode in modes" :key="mode" :value="mode" :label="modeLabel(mode)" />
-        </el-select>
-      </el-form-item>
-      <el-form-item v-if="draftMode === 'FIXED_RATIO'" :label="t('production.byproductAnalysis.mainShare')">
-        <el-input-number
+    <CompatForm label-position="top" @submit.prevent="save">
+      <CompatFormItem :label="t('production.byproductAnalysis.applied')">
+        <CompatSelect v-model="draftMode" :disabled="saving">
+          <CompatOption v-for="mode in modes" :key="mode" :value="mode" :label="modeLabel(mode)" />
+        </CompatSelect>
+      </CompatFormItem>
+      <CompatFormItem v-if="draftMode === 'FIXED_RATIO'" :label="t('production.byproductAnalysis.mainShare')">
+        <CompatInputNumber
           v-model="draftShare"
           :precision="2"
           :step="0.01"
@@ -75,16 +75,17 @@
           :max="100"
           :disabled="saving"
         />
-      </el-form-item>
-      <el-button :disabled="saving" @click="editing = false">{{ t('production.byproductAnalysis.cancel') }}</el-button>
-      <el-button type="primary" native-type="submit" :loading="saving" :disabled="!canSave">
+      </CompatFormItem>
+      <CompatButton :disabled="saving" @click="editing = false">{{ t('production.byproductAnalysis.cancel') }}</CompatButton>
+      <CompatButton type="primary" native-type="submit" :loading="saving" :disabled="!canSave">
         {{ t('production.byproductAnalysis.save') }}
-      </el-button>
-    </el-form>
-  </el-dialog>
+      </CompatButton>
+    </CompatForm>
+  </CompatDialog>
 </template>
 
 <script setup lang="ts">
+import { CompatAlert, CompatButton, CompatDialog, CompatForm, CompatFormItem, CompatInputNumber, CompatOption, CompatSelect, CompatTable, CompatTableColumn } from '@/components/compat';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { get, put } from '@/api/request';

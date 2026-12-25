@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ElementPlus from 'element-plus';
 import { describe, expect, it, vi } from 'vitest';
 import { i18n, loadLocaleModule, whenLocaleReady } from '@/i18n';
@@ -12,7 +13,7 @@ vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006
 describe('按产品成本页面', () => {
   it('loads the production catalog and updates visible labels when the locale changes', async () => {
     api.get.mockResolvedValue({ success: true, data: { basisLabel: '', totalOrders: 0, includedOrders: 0, truncated: false, priceMasked: false, groups: [] } });
-    const page = mount(ProductCostByProduct, { global: { plugins: [i18n, ElementPlus] } });
+    const page = mount(ProductCostByProduct, { global: { plugins: [i18n, ElementPlus], stubs: nuxtPilotStubs } });
     try {
       await loadLocaleModule('production');
       await flushPromises();
@@ -39,7 +40,7 @@ describe('按产品成本页面', () => {
         sumLaborCost: masked ? null : 23.45, sumOutputQuantity: 10, weightedUnitCost: masked ? null : 14.69,
         eligibleCount: 1, priceMasked: masked, secretMasked: false, orders: [], signals: [] }],
     } });
-    const page = mount(ProductCostByProduct, { global: { plugins: [i18n, ElementPlus] } });
+    const page = mount(ProductCostByProduct, { global: { plugins: [i18n, ElementPlus], stubs: nuxtPilotStubs } });
     await flushPromises();
     expect(api.get).toHaveBeenCalledWith('/F006/production/cost-summary/by-product', expect.any(Object));
     expect(page.text()).toContain('测试产品');

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import { CompatEmpty, CompatPagination } from '@/components/compat';
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import {
   listLabelQcPlatformCandidates,
@@ -12,6 +13,7 @@ import {
 } from '@/api/labelQc';
 
 const auth = useAuthStore();
+const { notify } = usePlatformBFeedback();
 const DEFAULT_PLATFORM_FACTORY_ID = 'LIUSHANMEN';
 const targetFactoryId = computed(() => auth.factoryId || DEFAULT_PLATFORM_FACTORY_ID);
 const reviewed = ref(false);
@@ -166,7 +168,7 @@ async function saveCurrent(advance = false): Promise<boolean> {
       candidates.value[index] = response.data;
       resetDraft(response.data);
     }
-    ElMessage.success(advance ? '已保存，继续下一项' : '诊断结果已保存');
+    notify.success(advance ? '已保存，继续下一项' : '诊断结果已保存');
     return true;
   } catch {
     return false;
@@ -229,7 +231,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="page-container" v-loading="loading">
+  <section class="page-container" :aria-busy="loading ? 'true' : undefined">
+    <div v-if="loading" class="loading-overlay">
+      <UIcon name="i-lucide-loader-circle" class="h-6 w-6 animate-spin" />
+    </div>
     <header class="page-header">
       <div>
         <p class="eyebrow">平台专用 · 六扇门 · 不进入工厂审核量</p>
@@ -295,13 +300,14 @@ onUnmounted(() => {
         </div>
       </main>
     </div>
-    <el-empty v-else :description="reviewed ? '还没有已完成的诊断' : '当前没有待判断项，工厂无需为这些技术问题做审核'" />
-    <el-pagination v-if="total > pageSize" class="queue-pagination" layout="prev, pager, next, total" :current-page="page" :page-size="pageSize" :total="total" @current-change="changePage" />
+    <CompatEmpty v-else :description="reviewed ? '还没有已完成的诊断' : '当前没有待判断项，工厂无需为这些技术问题做审核'" />
+    <CompatPagination v-if="total > pageSize" class="queue-pagination" layout="prev, pager, next, total" :current-page="page" :page-size="pageSize" :total="total" @current-change="changePage" />
   </section>
 </template>
 
 <style scoped lang="scss">
-.page-container { min-height: calc(100vh - 92px); padding: 20px; color: #1a2332; background: #f4f6f9; }
+.page-container { position: relative; min-height: calc(100vh - 92px); padding: 20px; color: #1a2332; background: #f4f6f9; }
+.loading-overlay { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(255, 255, 255, 0.65); }
 .page-header { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 16px; }
 .eyebrow { margin: 0 0 4px; color: #1b65a8; font-size: 12px; font-weight: 700; letter-spacing: .08em; }
 h1 { margin: 0; font-size: 28px; line-height: 1.25; }.subtitle { margin: 6px 0 0; color: #7a8599; font-size: 13px; }

@@ -7,8 +7,8 @@ import { CompatTimeline, CompatTimelineItem } from '@/components/compat';
 import { CompatButton, CompatCheckbox, CompatCheckboxGroup, CompatCol, CompatDivider, CompatDrawer, CompatDropdown, CompatDropdownItem, CompatDropdownMenu, CompatEmpty, CompatInput, CompatInputNumber, CompatLink, CompatPopover, CompatRadio, CompatRadioGroup, CompatRow, CompatSwitch, CompatTabPane, CompatTabs, CompatTag, CompatTooltip } from '@/components/compat';
 
 import { CompatAlert, CompatDatePicker, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatForm, CompatFormItem, CompatOption, CompatPagination, CompatSelect, CompatTable, CompatTableColumn } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useProductionFeedback } from '../productionFeedback';
+const { notify, confirmBox, alertBox, promptBox } = useProductionFeedback();
 import { useT } from '@/i18n-pilot/useT';
 import { requestLanguage } from '@/i18n/network';
 const { t, zh } = useT();
@@ -34,7 +34,6 @@ import {
   overReceiveHelp,
   overReceiveMax,
 } from '@/utils/overReceiveRule';
-import { Plus, Search, Refresh, VideoPause, CircleCheck, Download, ChatDotRound, Printer, Warning, ArrowDown } from '@element-plus/icons-vue';
 import { formatDateTimeCell } from '@/utils/tableFormatters';
 import { handleCatchError } from '@/utils/errorToast';
 import { confirmDiscardIfDirty } from '@/utils/confirmDiscardChanges';
@@ -252,7 +251,7 @@ function handleWorkflowNodeClick(nodeId: string) {
   searchForm.value.status = primary;
   pagination.value.page = 1;
   loadData();
-  ElMessage.success(t('production.plans_list.text_d4bef3dc7e35', { value1: String(getBucketLabel('production', nodeId)), value2: String(primary) }));
+  notify.success(t('production.plans_list.text_d4bef3dc7e35', { value1: String(getBucketLabel('production', nodeId)), value2: String(primary) }));
 }
 
 const loading = ref(false);
@@ -478,7 +477,7 @@ type ProductionDocumentCommand =
 
 function handleProductionDocumentCommand(command: ProductionDocumentCommand, row: TableRow) {
   if (!canPrintPlanDocuments(String(row.status || ''))) {
-    ElMessage.warning(t('production.plans_list.message_e2bbf9412240'));
+    notify.warning(t('production.plans_list.message_e2bbf9412240'));
     return;
   }
   if (command === 'document-pack') {
@@ -508,6 +507,7 @@ async function submitProductionDocumentPack() {
       String(row.id),
       String(row.planNumber || row.id),
       selectedDocumentChapters.value,
+      notify,
     );
     documentPackVisible.value = false;
   } catch {
@@ -529,12 +529,12 @@ function handleTraceAndCostCommand(command: TraceAndCostCommand, row: TableRow) 
     return;
   }
   if (String(row.status || '').toUpperCase() !== 'COMPLETED') {
-    ElMessage.info(t('production.plans_list.message_8641705852fa'));
+    notify.info(t('production.plans_list.message_8641705852fa'));
     return;
   }
   const orderNumberOrId = sourceOrderBusinessNumber(row) || String(row.sourceOrderId || '').trim();
   if (!orderNumberOrId) {
-    ElMessage.warning(t('production.plans_list.message_0182abc884f5'));
+    notify.warning(t('production.plans_list.message_0182abc884f5'));
     return;
   }
   void router.push({
@@ -753,7 +753,7 @@ function handleProductionActionCommand(command: ProductionActionCommand, row: Ta
       void handleCancel(row);
       break;
     default:
-      ElMessage.error(t('production.plans_list.message_adbaddeb4e8e'));
+      notify.error(t('production.plans_list.message_adbaddeb4e8e'));
   }
 }
 
@@ -846,7 +846,7 @@ async function handleCreateSecondary() {
     if (res.success && Array.isArray(res.data)) {
       wipList.value = res.data;
     } else {
-      ElMessage({ message: res.message || t('production.plans_list.text_1deef167bdb4'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('production.plans_list.text_1deef167bdb4'), duration: 0, showClose: true });
     }
   } catch (e) {
     handleCatchError(e, t('production.plans_list.text_1deef167bdb4'));
@@ -871,25 +871,23 @@ async function submitSecondaryPlan() {
   if (!factoryId.value) return;
   const form = secondaryForm.value;
   if (!form.wipId) {
-    ElMessage.warning(t('production.plans_list.message_1686d8866413'));
+    notify.warning(t('production.plans_list.message_1686d8866413'));
     return;
   }
   if (form.quantity <= 0) {
-    ElMessage.warning(t('production.plans_list.message_218063ec8988'));
+    notify.warning(t('production.plans_list.message_218063ec8988'));
     return;
   }
   if (!form.productTypeId) {
-    ElMessage.warning(t('production.plans_list.message_7c7a6ba5ffd9'));
+    notify.warning(t('production.plans_list.message_7c7a6ba5ffd9'));
     return;
   }
   const wip = selectedWip.value;
   if (wip && form.quantity > Number(wip.availableQuantity)) {
-    ElMessage({
+    notify.error({
       message: t('production.plans_list.text_b0c843cc760e', { value1: String(form.quantity), value2: String(wip.availableQuantity) }),
-      type: 'error',
       duration: 0,
-      showClose: true,
-    });
+      showClose: true });
     return;
   }
   secondaryDialogLoading.value = true;
@@ -901,11 +899,11 @@ async function submitSecondaryPlan() {
       plannedDate: form.plannedDate || undefined,
     });
     if (res.success) {
-      ElMessage.success(t('production.plans_list.message_0a4d1f428845'));
+      notify.success(t('production.plans_list.message_0a4d1f428845'));
       secondaryDialogVisible.value = false;
       loadData();
     } else {
-      ElMessage({ message: res.message || t('production.plans_list.text_7e6a71efbf63'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('production.plans_list.text_7e6a71efbf63'), duration: 0, showClose: true });
     }
   } catch (e) {
     handleCatchError(e, t('production.plans_list.text_b25c3482eba7'));
@@ -1075,7 +1073,7 @@ async function loadSelectableSalesOrders() {
       if (res.success && Array.isArray(res.data)) {
         selectableSalesOrders.value = res.data;
       } else if (res.success === false) {
-        ElMessage.error(res.message || t('production.plans_list.message_537cbf7820e8'));
+        notify.error(res.message || t('production.plans_list.message_537cbf7820e8'));
       }
     } catch (e) {
       // UX polish (2026-05-20): interceptor handles 4xx/5xx with backend message;
@@ -1201,7 +1199,7 @@ async function loadData() {
       void loadMaterialAdvisories(tableData.value);
       void loadSettlementStatuses(tableData.value);
     } else if (response.success === false) {
-      ElMessage.error(response.message || t('production.plans_list.message_970c2379228e'));
+      notify.error(response.message || t('production.plans_list.message_970c2379228e'));
     }
   } catch (error: any) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -1241,7 +1239,7 @@ async function loadMaterialAdvisories(rows: TableRow[]) {
   });
   materialAdvisoryMap.value = next;
   if (failed) {
-    ElMessage({ message: t('production.plans_list.message_4c1cafa09e3c'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: t('production.plans_list.message_4c1cafa09e3c'), duration: 0, showClose: true });
   }
 }
 
@@ -1316,16 +1314,14 @@ async function loadProductTypes() {
     if (response.success && response.data) {
       productTypes.value = response.data.content || response.data || [];
     } else if (response.success === false) {
-      ElMessage.error(response.message || t('production.plans_list.message_781dfe4b709b'));
+      notify.error(response.message || t('production.plans_list.message_781dfe4b709b'));
     }
   } catch (error: any) {
     console.error('加载产品类型失败:', error);
     // 不再吞掉: 目录没拿到时页面会把没有服务端名称的产出写成「未知产品」, 用户必须知道那是因为目录没加载, 而不是产品真的不存在。
     productCatalogError.value = error?.message || t('production.plans_list.text_c12a496b5f53');
-    ElMessage({
-      message: t('production.plans_list.text_91a3e40e92fd', { value1: String(productCatalogError.value) }),
-      type: 'error', duration: 0, showClose: true,
-    });
+    notify.error({
+      message: t('production.plans_list.text_91a3e40e92fd', { value1: String(productCatalogError.value) }), duration: 0, showClose: true });
   } finally {
     productTypesSettled.value = true;
   }
@@ -1458,7 +1454,7 @@ async function applyResolvedWorkflowCandidate(candidate: WorkflowResolutionCandi
     planForm.value.productTypeId = '';
     hasActiveWorkflow.value = false;
     productWorkProcessList.value = [];
-    ElMessage.error(t('production.plans_list.message_3a9dad51dbf7'));
+    notify.error(t('production.plans_list.message_3a9dad51dbf7'));
     return;
   }
   planForm.value.productTypeId = bindingProductTypeId;
@@ -1488,7 +1484,7 @@ async function confirmWorkflowCandidateSelection() {
     (item) => item.workflowId === pendingCandidateWorkflowId.value,
   );
   if (!candidate) {
-    ElMessage.warning(t('production.plans_list.message_674fd2581546'));
+    notify.warning(t('production.plans_list.message_674fd2581546'));
     return;
   }
   const completeOutputs = workflowCandidateOutputIds(candidate);
@@ -1504,7 +1500,7 @@ async function confirmWorkflowCandidateSelection() {
     };
     workflowCandidateDialogVisible.value = false;
     planForm.value.targetFinishedGoodIds = completeOutputs;
-    ElMessage.success(t('production.plans_list.message_60b787dd8aba'));
+    notify.success(t('production.plans_list.message_60b787dd8aba'));
     return;
   }
   confirmingWorkflowCandidate.value = true;
@@ -1720,7 +1716,7 @@ async function maybeOpenFromReadiness(): Promise<boolean> {
   handleCreate();
   await loadProductTypes();
   if (!pickPrefilled(productTypes.value, prefill.productTypeId)) {
-    ElMessage.warning(t('production.plans_list.message_e919d0761c9b'));
+    notify.warning(t('production.plans_list.message_e919d0761c9b'));
   } else {
     planForm.value.productTypeId = String(prefill.productTypeId);
     handleProductChange(String(prefill.productTypeId));
@@ -1750,7 +1746,7 @@ async function maybeReopenFromQuery() {
 
 async function submitPlan() {
   if (!planForm.value.plannedDate) {
-    ElMessage.warning(t('production.plans_list.message_4cd57edb4325'));
+    notify.warning(t('production.plans_list.message_4cd57edb4325'));
     return;
   }
   if (!factoryId.value) return;
@@ -1763,15 +1759,15 @@ async function submitPlan() {
       // 防呆: 红框锚定 + 自动聚焦空字段 + sticky 可关闭错误提示 (不是 3 秒自动消失的 toast)。
       sourceOrderIdError.value = true;
       void nextTick(() => sourceOrderSelectRef.value?.focus());
-      ElMessage({ message: t('production.plans_list.message_c802f7260f7a'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: t('production.plans_list.message_c802f7260f7a'), duration: 0, showClose: true });
       return;
     }
     if (!planForm.value.sourceOrderItemIds || planForm.value.sourceOrderItemIds.length === 0) {
-      ElMessage.warning(t('production.plans_list.message_9c66a18999f9'));
+      notify.warning(t('production.plans_list.message_9c66a18999f9'));
       return;
     }
     if (!planForm.value.batchDate) {
-      ElMessage.warning(t('production.plans_list.message_12b4d83680a7'));
+      notify.warning(t('production.plans_list.message_12b4d83680a7'));
       return;
     }
     dialogLoading.value = true;
@@ -1820,7 +1816,7 @@ async function submitPlan() {
         if (status !== 409 || code !== 'POTENTIAL_DUPLICATE_PRODUCTION_PLAN') {
           throw error;
         }
-        await ElMessageBox.confirm(
+        await confirmBox(
           duplicate.response?.data?.message || duplicate.message || t('production.plans_list.message_a13b21ebc75a'),
           t('production.plans_list.message_6af3054656fe'),
           {
@@ -1837,11 +1833,11 @@ async function submitPlan() {
       }
       if (response.success) {
         const n = Array.isArray(response.data) ? response.data.length : planForm.value.sourceOrderItemIds.length;
-        ElMessage.success(t('production.plans_list.text_acca5f323e43', { value1: String(n) }));
+        notify.success(t('production.plans_list.text_acca5f323e43', { value1: String(n) }));
         dialogVisible.value = false;
         loadData();
       } else {
-        ElMessage.error(response.message || t('production.plans_list.message_7e6a71efbf63'));
+        notify.error(response.message || t('production.plans_list.message_7e6a71efbf63'));
       }
     } catch (error: any) {
       console.error('[以销定产批量建计划失败]', error);
@@ -1853,24 +1849,24 @@ async function submitPlan() {
 
   // 非 SO 来源：完全匹配优先；无完全匹配时允许最小联产超集并要求确认完整产出。
   if (planForm.value.targetFinishedGoodIds.length === 0) {
-    ElMessage.warning(t('production.plans_list.message_4ac660bdcdf9'));
+    notify.warning(t('production.plans_list.message_4ac660bdcdf9'));
     return;
   }
   if (nonSoSubmitBlocked.value) {
     if (planForm.value.resolutionMode === 'NONE') {
       const hint = jointSupersetHint.value;
-      ElMessage.warning(hint
+      notify.warning(hint
         ? t('production.plans_list.text_98f6b2064548', { value1: String(hint.extraNames.join('、')) })
         : planForm.value.targetFinishedGoodIds.length === 1
           ? t('production.plans_list.message_8360d3c955d9')
           : t('production.plans_list.message_9a65c5b389c0'));
     } else {
-      ElMessage.warning(t('production.plans_list.message_25c17fc65350'));
+      notify.warning(t('production.plans_list.message_25c17fc65350'));
     }
     return;
   }
   if (!planForm.value.productTypeId || !resolvedWorkflowCandidate.value) {
-    ElMessage.warning(t('production.plans_list.message_2862d71a4a31'));
+    notify.warning(t('production.plans_list.message_2862d71a4a31'));
     return;
   }
   // 存货生产按实际报工/小结确认产量，计划数量仅作可选参考；其他来源继续严格要求正数。
@@ -1882,7 +1878,7 @@ async function submitPlan() {
     !Number.isFinite(planForm.value.plannedQuantity)
     || Number(planForm.value.plannedQuantity) <= 0
   )) {
-    ElMessage.warning(t('production.plans_list.message_c11365d8764e'));
+    notify.warning(t('production.plans_list.message_c11365d8764e'));
     return;
   }
   dialogLoading.value = true;
@@ -1943,7 +1939,7 @@ async function submitPlan() {
       if (status !== 409 || code !== 'POTENTIAL_DUPLICATE_PRODUCTION_PLAN') {
         throw error;
       }
-      await ElMessageBox.confirm(
+      await confirmBox(
         duplicate.response?.data?.message || duplicate.message || t('production.plans_list.message_a13b21ebc75a'),
         t('production.plans_list.message_6af3054656fe'),
         {
@@ -1961,11 +1957,11 @@ async function submitPlan() {
     }
     if (response.success) {
       const createdPlanNumber = (response.data as { planNumber?: string } | undefined)?.planNumber;
-      ElMessage.success(createdPlanNumber ? t('production.plans_list.text_fe5f5a9ad918', { value1: String(createdPlanNumber) }) : t('production.plans_list.message_1ab62884f4ee'));
+      notify.success(createdPlanNumber ? t('production.plans_list.text_fe5f5a9ad918', { value1: String(createdPlanNumber) }) : t('production.plans_list.message_1ab62884f4ee'));
       dialogVisible.value = false;
       loadData();
     } else {
-      ElMessage.error(response.message || t('production.plans_list.message_7e6a71efbf63'));
+      notify.error(response.message || t('production.plans_list.message_7e6a71efbf63'));
     }
   } catch (error: unknown) {
     // 409 WORKFLOW_RESOLUTION_NOT_COVERED: 双保险 — interceptor 已弹 sticky toast,
@@ -1973,7 +1969,7 @@ async function submitPlan() {
     const err = error as { status?: number; code?: string; message?: string };
     if (err?.status === 409 && err?.code === 'WORKFLOW_SELECTED_VERSION_CHANGED') {
       resetWorkflowResolutionState();
-      ElMessageBox.alert(
+      alertBox(
         err.message || t('production.plans_list.message_7a00e1deb798'),
         t('production.plans_list.message_4cc14707b3f1'),
         { confirmButtonText: t('production.plans_list.confirmbuttontext_52332b5bd714'), type: 'warning' },
@@ -1981,7 +1977,7 @@ async function submitPlan() {
         void resolveTargetFinishedGoods(planForm.value.targetFinishedGoodIds.slice());
       }).catch(() => { /* 用户关闭，保持提交阻塞 */ });
     } else if (err?.status === 409 && err?.code === 'WORKFLOW_RESOLUTION_NOT_COVERED') {
-      ElMessageBox.confirm(
+      confirmBox(
         err.message || (planForm.value.targetFinishedGoodIds.length === 1
           ? t('production.plans_list.message_8360d3c955d9')
           : t('production.plans_list.message_9a65c5b389c0')),
@@ -2002,14 +1998,14 @@ async function submitPlan() {
 async function handleStart(row: TableRow) {
   if (actionLoading.value) return;
   try {
-    await ElMessageBox.confirm(t('production.plans_list.message_01ad7eab1416'), t('production.plans_list.message_f56c6c82203b'), { type: 'warning' });
+    await confirmBox(t('production.plans_list.message_01ad7eab1416'), t('production.plans_list.message_f56c6c82203b'), { type: 'warning' });
     actionLoading.value = true;
     const response = await post(`/${factoryId.value}/production-plans/${row.id}/start`, undefined, SHORTAGE_HANDLED);
     if (response.success) {
-      ElMessage.success(t('production.plans_list.message_e15a89c1dbfa'));
+      notify.success(t('production.plans_list.message_e15a89c1dbfa'));
       loadData();
     } else {
-      ElMessage.error(response.message || t('production.plans_list.message_0c3b4cf7aa25'));
+      notify.error(response.message || t('production.plans_list.message_0c3b4cf7aa25'));
     }
   } catch (error: any) {
     // S4-08: 工厂开了「缺料时拦开工」, 后端以 SHORTAGE_CASE_OPEN 拦下 —— 由强制开工对话框一处说明缺什么,
@@ -2038,7 +2034,7 @@ const SHORTAGE_HANDLED = { _handledErrorCodes: ['SHORTAGE_CASE_OPEN'] };
  */
 async function askForceStartReason(detail?: string): Promise<string | null> {
   try {
-    const r = await ElMessageBox.prompt(
+    const r = await promptBox(
       (detail ? `${detail}\n\n` : '')
         + t('production.plans_list.text_f1ed2054505a'),
       t('production.plans_list.message_eac9e9af1715'),
@@ -2078,10 +2074,10 @@ async function forceStart(row: TableRow, detail?: string) {
   try {
     const response = await post(`/${factoryId.value}/production-plans/${row.id}/start`, { forceStartReason: reason });
     if (response.success) {
-      ElMessage.success(t('production.plans_list.message_8dc911e41419'));
+      notify.success(t('production.plans_list.message_8dc911e41419'));
       loadData();
     } else {
-      ElMessage.error(response.message || t('production.plans_list.message_0c3b4cf7aa25'));
+      notify.error(response.message || t('production.plans_list.message_0c3b4cf7aa25'));
     }
   } catch (error: any) {
     if (error !== 'cancel') console.error('[强制开工失败]', error);
@@ -2171,7 +2167,7 @@ async function maybeOpenProcessEntryFromQuery() {
     if (res.success && res.data) {
       openProcessEntry(res.data);
     } else {
-      ElMessage.error(t('production.plans_list.message_058c479fd70b'));
+      notify.error(t('production.plans_list.message_058c479fd70b'));
     }
   } catch {
     // Interceptor already shows sticky toast for ApiError.
@@ -2620,7 +2616,7 @@ async function openSettlementManualWip() {
       wipList.value = res.data.filter((wip) => Number(wip.availableQuantity || 0) > 0);
     } else {
       wipList.value = [];
-      ElMessage({ message: res.message || t('production.plans_list.text_6b8dd063f174'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('production.plans_list.text_6b8dd063f174'), duration: 0, showClose: true });
     }
   } catch (error: unknown) {
     handleCatchError(error, t('production.plans_list.text_e4a7dfb6f4cc'));
@@ -2653,13 +2649,13 @@ async function ensureSettlementEligibleWarehouses(): Promise<FactoryWarehouseOpt
   if (!factoryId.value) return [];
   const res = await get<unknown>(`/${factoryId.value}/factory/warehouses`);
   if (!res.success || !Array.isArray(res.data)) {
-    ElMessage({ message: res.message || t('production.plans_list.text_0be04934dce7'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: res.message || t('production.plans_list.text_0be04934dce7'), duration: 0, showClose: true });
     return [];
   }
   const warehouses = res.data.filter(isFactoryWarehouseOption);
   const eligible = pickSettlementEligibleWarehouses(warehouses);
   if (eligible.length === 0) {
-    ElMessage({ message: t('production.plans_list.message_db514a5e5ffd'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: t('production.plans_list.message_db514a5e5ffd'), duration: 0, showClose: true });
     return [];
   }
   settlementEligibleWarehouses.value = eligible;
@@ -2722,13 +2718,13 @@ async function loadSettlementInventoryOptions(row: TableRow) {
         .filter((batch) => !!batch.warehouseId && eligibleWarehouseIds.has(batch.warehouseId));
     } else {
       materialBatchOptions.value = [];
-      ElMessage({ message: t('production.plans_list.message_0022ca25bf9c'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: t('production.plans_list.message_0022ca25bf9c'), duration: 0, showClose: true });
     }
     if (wipRes.status === 'fulfilled' && wipRes.value.success && Array.isArray(wipRes.value.data)) {
       wipList.value = wipRes.value.data.filter((wip) => Number(wip.availableQuantity || 0) > 0);
     } else {
       wipList.value = [];
-      ElMessage({ message: t('production.plans_list.message_6b8dd063f174'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: t('production.plans_list.message_6b8dd063f174'), duration: 0, showClose: true });
     }
     // 防呆 Rule 1: BOM 预过滤加载失败时不阻塞结单 —— 回退为不限制显示全部批次，
     // 后端结单提交守卫仍会 409 兜底校验 BOM (defense in depth)，只是失去"预先显示边界"的效果。
@@ -2737,12 +2733,10 @@ async function loadSettlementInventoryOptions(row: TableRow) {
     } else {
       settlementBomEligibility.value = null;
       if (planId) {
-        ElMessage({
+        notify.warning({
           message: t('production.plans_list.message_ce279c94993f'),
-          type: 'warning',
           duration: 0,
-          showClose: true,
-        });
+          showClose: true });
       }
     }
   } finally {
@@ -2960,12 +2954,10 @@ async function handleCompleteDialogBeforeClose(done: () => void) {
 async function submitComplete() {
   if (!completeRow.value) return;
   if (!completeCanSubmit.value) {
-    ElMessage({
+    notify.error({
       message: completeSubmitDisabledReason.value || t('production.plans_list.text_e68193172f2e'),
-      type: 'error',
       duration: 0,
-      showClose: true,
-    });
+      showClose: true });
     return;
   }
   actionLoading.value = true;
@@ -3019,7 +3011,7 @@ async function submitComplete() {
     const response = await submitWithInspectionConfirmation(
       payload,
       (body) => post(url, body, { _handledErrorCodes: [INSPECTION_CONFIRM_CODE] }),
-      (message) => ElMessageBox.confirm(message, t('production.inspectionConfirm.title'), {
+      (message) => confirmBox(message, t('production.inspectionConfirm.title'), {
         type: 'warning',
         confirmButtonText: t('production.inspectionConfirm.continue'),
         cancelButtonText: t('production.inspectionConfirm.inspectFirst'),
@@ -3035,16 +3027,16 @@ async function submitComplete() {
     if (!response) return;
     if (response.success) {
       completedHolds.value = heldBatches(response);
-      ElMessage.success(response.message || t('production.plans_list.message_ae2de9f9d059'));
+      notify.success(response.message || t('production.plans_list.message_ae2de9f9d059'));
       completeDialogVisible.value = false;
       searchForm.value.status = 'COMPLETED';
       loadData();
     } else {
-      ElMessage({ message: response.message || t('production.plans_list.text_3d94fb969542'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: response.message || t('production.plans_list.text_3d94fb969542'), duration: 0, showClose: true });
     }
   } catch (error: unknown) {
     if ((error as { code?: string })?.code === INSPECTION_CONFIRM_CODE) {
-      ElMessage({ message: (error as Error).message, type: 'error', duration: 0, showClose: true });
+      notify.error({ message: (error as Error).message, duration: 0, showClose: true });
       return;
     }
     if (error !== 'cancel') console.error('[提交失败]', error);
@@ -3162,7 +3154,7 @@ function canRecalculateSettledCost(row: TableRow): boolean {
 async function handleRecalculateSettledCost(row: TableRow) {
   const planId = String(row.id || '');
   if (!planId || !factoryId.value) return;
-  await ElMessageBox.confirm(
+  await confirmBox(
     t('production.plans_list.message_edd7ceb5fb7c'),
     t('production.plans_list.message_10382eb89660'),
     { type: 'warning', confirmButtonText: t('production.plans_list.confirmbuttontext_62481d7e7a11'), cancelButtonText: t('production.plans_list.cancelbuttontext_2cd0f3be8738') },
@@ -3171,7 +3163,7 @@ async function handleRecalculateSettledCost(row: TableRow) {
   try {
     const res = await recalculateSettledPlanCosts(factoryId.value, planId);
     if (!res.success || !res.data) {
-      ElMessage({ message: res.message || t('production.plans_list.text_c5ec564df5e8'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('production.plans_list.text_c5ec564df5e8'), duration: 0, showClose: true });
       return;
     }
     const d = res.data;
@@ -3192,7 +3184,7 @@ async function handleRecalculateSettledCost(row: TableRow) {
       successMessage += `；${d.estimatedAuxNote}`;
     }
     const hasCaveat = Boolean(d.customerSuppliedNote || d.estimatedAuxNote);
-    ElMessage({ message: successMessage, type: 'success', duration: hasCaveat ? 8000 : 3000, showClose: true });
+    notify.success({ message: successMessage, duration: hasCaveat ? 8000 : 3000, showClose: true });
     await loadSettlementStatuses([row]);
   } catch (error) {
     if (String(error).includes('cancel')) return;
@@ -3319,18 +3311,16 @@ async function handleWarehouseReceipt(row: TableRow) {
   try {
     const res = await getProductionSettlement(factoryId.value, String(row.id));
     if (!res.success || !res.data) {
-      ElMessage({ message: res.message || t('production.plans_list.text_e4e097972320'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('production.plans_list.text_e4e097972320'), duration: 0, showClose: true });
       receiptDialogVisible.value = false;
       return;
     }
     // ⛔ 没有仓库确认单时不要打开一个空对话框 —— 如实说清为什么, 而不是让用户对着空表单。
     if (isNotSettledPayload(res.data)) {
-      ElMessage({
+      notify.info({
         message: t('production.plans_list.message_1cb23bcb1c53'),
-        type: 'info',
         duration: 0,
-        showClose: true,
-      });
+        showClose: true });
       receiptDialogVisible.value = false;
       return;
     }
@@ -3371,7 +3361,7 @@ async function handleWarehouseReceipt(row: TableRow) {
 async function submitWarehouseReceipt() {
   if (!factoryId.value || !receiptRow.value || !receiptSettlement.value) return;
   if (!receiptCanSubmit.value) {
-    ElMessage({ message: receiptSubmitDisabledReason.value, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: receiptSubmitDisabledReason.value, duration: 0, showClose: true });
     return;
   }
   actionLoading.value = true;
@@ -3399,11 +3389,11 @@ async function submitWarehouseReceipt() {
     });
     if (res.success) {
       completedHolds.value = heldBatches(res);
-      ElMessage.success(completedHolds.value.length ? res.message : res.data?.message || res.message || t('production.plans_list.message_2ad844012176'));
+      notify.success(completedHolds.value.length ? res.message : res.data?.message || res.message || t('production.plans_list.message_2ad844012176'));
       receiptDialogVisible.value = false;
       await loadData();
     } else {
-      ElMessage({ message: res.message || t('production.plans_list.text_917e06d16983'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('production.plans_list.text_917e06d16983'), duration: 0, showClose: true });
     }
   } catch (error) {
     handleCatchError(error, t('production.plans_list.text_917e06d16983'));
@@ -3426,29 +3416,25 @@ async function handleTransitClearing(row: TableRow) {
   try {
     const res = await getProductionSettlement(factoryId.value, String(row.id));
     if (!res.success || !res.data) {
-      ElMessage({ message: res.message || t('production.plans_list.text_c30467caa0e9'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('production.plans_list.text_c30467caa0e9'), duration: 0, showClose: true });
       clearingDialogVisible.value = false;
       return;
     }
     // 同上: 没有结单行就没有中转挂账, ⛔ 不要落到「当前状态为 undefined」那句话上。
     if (isNotSettledPayload(res.data)) {
-      ElMessage({
+      notify.info({
         message: t('production.plans_list.message_db8b82a03125'),
-        type: 'info',
         duration: 0,
-        showClose: true,
-      });
+        showClose: true });
       clearingDialogVisible.value = false;
       return;
     }
     clearingSettlement.value = res.data;
     if (res.data.postingStatus !== 'PENDING_CLEARING') {
-      ElMessage({
+      notify.warning({
         message: t('production.plans_list.text_7efe31fa61f6', { value1: String(postingStatusText(res.data.postingStatus)) }),
-        type: 'warning',
         duration: 0,
-        showClose: true,
-      });
+        showClose: true });
       clearingDialogVisible.value = false;
     }
   } catch (error) {
@@ -3462,7 +3448,7 @@ async function handleTransitClearing(row: TableRow) {
 async function submitTransitClearing() {
   if (!factoryId.value || !clearingRow.value || !clearingSettlement.value) return;
   if (!clearingCanSubmit.value) {
-    ElMessage({ message: clearingDisabledReason.value, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: clearingDisabledReason.value, duration: 0, showClose: true });
     return;
   }
   actionLoading.value = true;
@@ -3475,7 +3461,7 @@ async function submitTransitClearing() {
       clearingNote: clearingForm.value.clearingNote || null,
     });
     if (res.success) {
-      ElMessage.success(res.data?.message || res.message || t('production.plans_list.message_68ba15729a1d'));
+      notify.success(res.data?.message || res.message || t('production.plans_list.message_68ba15729a1d'));
       const rowId = String(clearingRow.value.id);
       if (settlementStatusMap.value[rowId]) {
         settlementStatusMap.value[rowId] = {
@@ -3487,7 +3473,7 @@ async function submitTransitClearing() {
       clearingDialogVisible.value = false;
       await loadData();
     } else {
-      ElMessage({ message: res.message || t('production.plans_list.text_c9ee7c2818b6'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('production.plans_list.text_c9ee7c2818b6'), duration: 0, showClose: true });
     }
   } catch (error) {
     handleCatchError(error, t('production.plans_list.text_c9ee7c2818b6'));
@@ -3531,14 +3517,14 @@ async function submitCancel() {
   if (!cancelRow.value) return;
   const opt = cancelForm.value.reasonOption;
   if (!opt) {
-    ElMessage.warning(t('production.plans_list.message_59e5542fcb33'));
+    notify.warning(t('production.plans_list.message_59e5542fcb33'));
     return;
   }
   let reason = opt;
   if (opt === '其他') {
     const other = (cancelForm.value.otherReason || '').trim();
     if (!other) {
-      ElMessage.warning(t('production.plans_list.message_cce33ca648e3'));
+      notify.warning(t('production.plans_list.message_cce33ca648e3'));
       return;
     }
     reason = `其他: ${other}`;
@@ -3547,11 +3533,11 @@ async function submitCancel() {
   try {
     const response = await post(`/${factoryId.value}/production-plans/${cancelRow.value.id}/cancel?reason=${encodeURIComponent(reason)}`);
     if (response.success) {
-      ElMessage.success(t('production.plans_list.message_393d64e96681'));
+      notify.success(t('production.plans_list.message_393d64e96681'));
       cancelDialogVisible.value = false;
       loadData();
     } else {
-      ElMessage.error(response.message || t('production.plans_list.message_0c3b4cf7aa25'));
+      notify.error(response.message || t('production.plans_list.message_0c3b4cf7aa25'));
     }
   } catch (error: any) {
     if (error !== 'cancel') console.error('[提交失败]', error);
@@ -3624,7 +3610,7 @@ async function handleEditPlan(row: TableRow) {
   // Rule 1 (防呆): 先用列表已有的行数据快速判断, 不等网络往返就能挡掉明显不可编辑的行。
   const scope = planEditScope(row);
   if (scope === null) {
-    ElMessageBox.alert(blockedEditMessage(status, rowLocked, row.lockReason ? String(row.lockReason) : undefined), t('production.plans_list.message_6a45521e14f6'), {
+    alertBox(blockedEditMessage(status, rowLocked, row.lockReason ? String(row.lockReason) : undefined), t('production.plans_list.message_6a45521e14f6'), {
       confirmButtonText: t('production.plans_list.confirmbuttontext_348f1cf1243e'),
     }).catch(() => { /* dismiss */ });
     return;
@@ -3635,7 +3621,7 @@ async function handleEditPlan(row: TableRow) {
   try {
     const response = await get(`/${factoryId.value}/production-plans/${row.id}`);
     if (!response.success || !response.data) {
-      ElMessage({ message: response.message || t('production.plans_list.text_a03ddd8bfdb4'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: response.message || t('production.plans_list.text_a03ddd8bfdb4'), duration: 0, showClose: true });
       return;
     }
     const plan = response.data as TableRow;
@@ -3645,7 +3631,7 @@ async function handleEditPlan(row: TableRow) {
     const freshLocked = Boolean(plan.isLocked);
     const freshScope = planEditScope(plan);
     if (freshScope === null) {
-      ElMessageBox.alert(
+      alertBox(
         blockedEditMessage(freshStatus, freshLocked, plan.lockReason ? String(plan.lockReason) : undefined),
         t('production.plans_list.message_6a45521e14f6'),
         { confirmButtonText: t('production.plans_list.confirmbuttontext_348f1cf1243e') }
@@ -3692,11 +3678,11 @@ async function submitEditPlan() {
         },
       );
       if (response.success) {
-        ElMessage.success(t('production.plans_list.message_d6a6a47e0eec'));
+        notify.success(t('production.plans_list.message_d6a6a47e0eec'));
         editDialogVisible.value = false;
         loadData();
       } else {
-        ElMessage({ message: response.message || t('production.plans_list.text_ec99e5c45d64'), type: 'error', duration: 0, showClose: true });
+        notify.error({ message: response.message || t('production.plans_list.text_ec99e5c45d64'), duration: 0, showClose: true });
       }
     } catch (e) {
       handleCatchError(e, t('production.plans_list.text_74f20361c3c1'));
@@ -3706,11 +3692,11 @@ async function submitEditPlan() {
     return;
   }
   if (!editForm.value.plannedDate) {
-    ElMessage.warning(t('production.plans_list.message_4cd57edb4325'));
+    notify.warning(t('production.plans_list.message_4cd57edb4325'));
     return;
   }
   if (!editForm.value.plannedQuantity && editingPlanDetail.sourceType !== 'SAFETY_STOCK') {
-    ElMessage.warning(t('production.plans_list.message_c11365d8764e'));
+    notify.warning(t('production.plans_list.message_c11365d8764e'));
     return;
   }
   editDialogLoading.value = true;
@@ -3749,11 +3735,11 @@ async function submitEditPlan() {
     };
     const response = await put(`/${factoryId.value}/production-plans/${editingPlanId.value}`, payload);
     if (response.success) {
-      ElMessage.success(t('production.plans_list.message_383f9a32cd4f'));
+      notify.success(t('production.plans_list.message_383f9a32cd4f'));
       editDialogVisible.value = false;
       loadData();
     } else {
-      ElMessage({ message: response.message || t('production.plans_list.text_ec99e5c45d64'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: response.message || t('production.plans_list.text_ec99e5c45d64'), duration: 0, showClose: true });
     }
   } catch (e) {
     handleCatchError(e, t('production.plans_list.text_00d817a9e660'));
@@ -3768,7 +3754,7 @@ async function submitEditPlan() {
 async function handleCopyPlan(row: TableRow): Promise<void> {
   const planNumber = String(row.planNumber || row.id || '');
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('production.plans_list.text_bebb7992f92d', { value1: String(planNumber) }),
       t('production.plans_list.message_401937123a39'),
       { confirmButtonText: t('production.plans_list.confirmbuttontext_63d90d977348'), cancelButtonText: t('production.plans_list.cancelbuttontext_2cd0f3be8738'), type: 'info' }
@@ -3778,7 +3764,7 @@ async function handleCopyPlan(row: TableRow): Promise<void> {
   }
   const res = await copyProductionPlan(factoryId.value, String(row.id));
   if (res?.success && res.data) {
-    ElMessage.success(t('production.plans_list.text_43bcef525fff', { value1: String(res.data.planNumber) }));
+    notify.success(t('production.plans_list.text_43bcef525fff', { value1: String(res.data.planNumber) }));
     await loadData();
   }
 }
@@ -3801,7 +3787,7 @@ async function handleRepinAuthority(row: TableRow) {
   const planId = String(row.id)
   const planNumberLabel = String(row.planNumber || planId)
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('production.plans_list.text_a58e9888b6ab', { value1: String(planNumberLabel) }),
       t('production.plans_list.message_d081b003835b'),
       { type: 'warning', confirmButtonText: t('production.plans_list.confirmbuttontext_3055a035f0eb'), cancelButtonText: t('production.plans_list.cancelbuttontext_2cd0f3be8738') }
@@ -3812,13 +3798,13 @@ async function handleRepinAuthority(row: TableRow) {
   try {
     const res = await repinPlanAuthority(factoryId.value, planId)
     if (res.success) {
-      ElMessage.success(res.message || t('production.plans_list.message_0f90bf8cb457'))
+      notify.success(res.message || t('production.plans_list.message_0f90bf8cb457'))
       await loadData()
     } else {
-      ElMessage.error(res.message || t('production.plans_list.message_ec99e5c45d64'))
+      notify.error(res.message || t('production.plans_list.message_ec99e5c45d64'))
     }
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : t('production.plans_list.message_ec99e5c45d64'))
+    notify.error(error instanceof Error ? error.message : t('production.plans_list.message_ec99e5c45d64'))
   }
 }
 
@@ -3832,7 +3818,7 @@ async function handleInterimSettle(row: TableRow) {
   const planLabel = productLabel ? `${productLabel} (${planNumberLabel})` : planNumberLabel;
   let note = '';
   try {
-    const promptResult = await ElMessageBox.prompt(
+    const promptResult = await promptBox(
       t('production.plans_list.text_a8b521761279', { value1: String(planLabel) }),
       t('production.plans_list.message_da701d8a08fc'),
       {
@@ -3852,14 +3838,14 @@ async function handleInterimSettle(row: TableRow) {
   try {
     const res = await interimSettle(factoryId.value, planId, note);
     if (res.success) {
-      ElMessage.success(res.data?.message as string || res.message || t('production.plans_list.message_7b83c0403051'));
+      notify.success(res.data?.message as string || res.message || t('production.plans_list.message_7b83c0403051'));
       loadData();
     } else {
-      ElMessage({ message: res.message || t('production.plans_list.text_078020a80cef'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('production.plans_list.text_078020a80cef'), duration: 0, showClose: true });
     }
   } catch (e: unknown) {
     const errMsg = (e as any)?.response?.data?.message || t('production.plans_list.text_078020a80cef');
-    ElMessage({ message: errMsg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: errMsg, duration: 0, showClose: true });
   } finally {
     interimSettleLoadingId.value = null;
   }
@@ -3879,7 +3865,7 @@ async function handleReverseInterimSettle(row: TableRow) {
   const planLabel = productLabel ? `${productLabel} (${planNumberLabel})` : planNumberLabel;
   let reason = '';
   try {
-    const { value } = await ElMessageBox.prompt(
+    const { value } = await promptBox(
       t('production.plans_list.text_3fc613c694fb', { value1: String(planLabel) }),
       t('production.plans_list.message_220f14c4c9d7'),
       {
@@ -3899,15 +3885,15 @@ async function handleReverseInterimSettle(row: TableRow) {
   try {
     const res = await requestReverseInterimSettle(factoryId.value, planId, reason);
     if (res.success) {
-      ElMessage.success(res.message || t('production.plans_list.message_4bc2b064293c'));
+      notify.success(res.message || t('production.plans_list.message_4bc2b064293c'));
       loadData();
     } else {
       // sticky + 后端原样 message (含超时 WINDOW_EXPIRED / 下游已消耗 blocking 引用)
-      ElMessage({ message: res.message || t('production.plans_list.text_4269ea423cdc'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('production.plans_list.text_4269ea423cdc'), duration: 0, showClose: true });
     }
   } catch (e: unknown) {
     const errMsg = (e as any)?.response?.data?.message || t('production.plans_list.text_4269ea423cdc');
-    ElMessage({ message: errMsg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: errMsg, duration: 0, showClose: true });
   } finally {
     reverseInterimSettleLoadingId.value = null;
   }
@@ -3942,16 +3928,16 @@ async function handleApproveReversal(reqRow: InterimSettleReversalRequest) {
   try {
     const res = await approveReversalRequest(factoryId.value, reqRow.id);
     if (res.success) {
-      ElMessage.success(res.message || t('production.plans_list.message_8a4ff37d266c'));
+      notify.success(res.message || t('production.plans_list.message_8a4ff37d266c'));
       await loadReversalRequests();
       loadData();
     } else {
-      ElMessage({ message: res.message || t('production.plans_list.text_b3aff95e48b0'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('production.plans_list.text_b3aff95e48b0'), duration: 0, showClose: true });
     }
   } catch (e: unknown) {
     // 执行侧下游已消耗 / 超时 → sticky 显示后端 blocking message
     const errMsg = (e as any)?.response?.data?.message || t('production.plans_list.text_b3aff95e48b0');
-    ElMessage({ message: errMsg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: errMsg, duration: 0, showClose: true });
   } finally {
     reversalActingId.value = null;
   }
@@ -3960,7 +3946,7 @@ async function handleApproveReversal(reqRow: InterimSettleReversalRequest) {
 async function handleRejectReversal(reqRow: InterimSettleReversalRequest) {
   let reason = '';
   try {
-    const { value } = await ElMessageBox.prompt(t('production.plans_list.message_1fa8eafb4592'), t('production.plans_list.message_f7d7443f0094'), {
+    const { value } = await promptBox(t('production.plans_list.message_1fa8eafb4592'), t('production.plans_list.message_f7d7443f0094'), {
       confirmButtonText: t('production.plans_list.confirmbuttontext_089e6ed3f55f'), cancelButtonText: t('production.plans_list.cancelbuttontext_2cd0f3be8738'),
       inputValidator: (v: string) => (v && v.trim() ? true : t('production.plans_list.text_4efc016dbc36')),
     });
@@ -3973,14 +3959,14 @@ async function handleRejectReversal(reqRow: InterimSettleReversalRequest) {
   try {
     const res = await rejectReversalRequest(factoryId.value, reqRow.id, reason);
     if (res.success) {
-      ElMessage.success(res.message || t('production.plans_list.message_5279c5fed6dd'));
+      notify.success(res.message || t('production.plans_list.message_5279c5fed6dd'));
       await loadReversalRequests();
     } else {
-      ElMessage({ message: res.message || t('production.plans_list.text_188fc644b59d'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('production.plans_list.text_188fc644b59d'), duration: 0, showClose: true });
     }
   } catch (e: unknown) {
     const errMsg = (e as any)?.response?.data?.message || t('production.plans_list.text_188fc644b59d');
-    ElMessage({ message: errMsg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: errMsg, duration: 0, showClose: true });
   } finally {
     reversalActingId.value = null;
   }
@@ -3993,7 +3979,7 @@ async function handleStopProduction(row: TableRow) {
   const planNumberLabel = String(row.planNumber || planId);
   const planLabel = productLabel ? `${productLabel} (${planNumberLabel})` : planNumberLabel;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('production.plans_list.text_fbe6b3cfa8dc', { value1: String(planLabel) }),
       t('production.plans_list.message_d13744a4c074'),
       { type: 'warning', confirmButtonText: t('production.plans_list.confirmbuttontext_37a9ba378c9f'), cancelButtonText: t('production.plans_list.cancelbuttontext_2cd0f3be8738') }
@@ -4006,14 +3992,14 @@ async function handleStopProduction(row: TableRow) {
   try {
     const res = await stopProduction(factoryId.value, planId);
     if (res.success) {
-      ElMessage.success(res.data?.message as string || res.message || t('production.plans_list.message_aa81ab58eef2'));
+      notify.success(res.data?.message as string || res.message || t('production.plans_list.message_aa81ab58eef2'));
       loadData();
     } else {
-      ElMessage({ message: res.message || t('production.plans_list.text_8746b445aa24'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('production.plans_list.text_8746b445aa24'), duration: 0, showClose: true });
     }
   } catch (e: unknown) {
     const errMsg = (e as any)?.response?.data?.message || t('production.plans_list.text_8746b445aa24');
-    ElMessage({ message: errMsg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: errMsg, duration: 0, showClose: true });
   } finally {
     stopProductionLoadingId.value = null;
   }
@@ -4024,7 +4010,7 @@ async function handleCreateBatch(row: TableRow) {
   if (actionLoading.value) return;
   try {
     // #748: 加流程决策提示 (基于 May10 六扇门会议确认)
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('production.plans_list.convert_confirmation_3afd1530b372', { value1: String(row.planNumber) }),
       t('production.plans_list.message_b14b74f16e53'),
       { type: 'warning', confirmButtonText: t('production.plans_list.confirmbuttontext_dc9ae8c72ab6'), cancelButtonText: t('production.plans_list.cancelbuttontext_2cd0f3be8738') }
@@ -4034,10 +4020,10 @@ async function handleCreateBatch(row: TableRow) {
     if (response === null) return; // 缺料未解决且用户放弃强制开工
     if (response.success) {
       const batch = response.data;
-      ElMessage.success(t('production.plans_list.text_fe8fc593ac5e', { value1: String(batch?.batchNumber || '') }));
+      notify.success(t('production.plans_list.text_fe8fc593ac5e', { value1: String(batch?.batchNumber || '') }));
       loadData();
     } else {
-      ElMessage.error(response.message || t('production.plans_list.message_0567fe6493c4'));
+      notify.error(response.message || t('production.plans_list.message_0567fe6493c4'));
     }
   } catch (error: any) {
     // Interceptor already shows specific sticky toast for ApiError (request.ts).
@@ -4051,7 +4037,7 @@ async function handleCreateBatch(row: TableRow) {
 async function handleGenerateTransfer(row: TableRow) {
   if (actionLoading.value) return;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('production.plans_list.text_9cd6e7b526a4', { value1: String(row.planNumber) }),
       t('production.plans_list.message_4712399e10b3'),
       { type: 'info', confirmButtonText: t('production.plans_list.confirmbuttontext_1ad1463fe16f'), cancelButtonText: t('production.plans_list.cancelbuttontext_2cd0f3be8738') }
@@ -4326,11 +4312,11 @@ async function loadReferenceData() {
     if (supsRes?.data) {
       supervisors.value = Array.isArray(supsRes.data) ? supsRes.data : (supsRes.data as TableRow).content || [];
     } else if (supsRes && !supsRes.success) {
-      ElMessage.error(supsRes.message || t('production.plans_list.message_fea90ae91fee'));
+      notify.error(supsRes.message || t('production.plans_list.message_fea90ae91fee'));
     }
   } catch (e: any) {
     console.warn('Failed to load reference data:', e);
-    if (!e?.actionHint) ElMessage.error(t('production.plans_list.message_c940365a6808'));
+    if (!e?.actionHint) notify.error(t('production.plans_list.message_c940365a6808'));
   }
 }
 
@@ -4349,7 +4335,7 @@ async function handleDownloadTemplate() {
     a.download = 'production-plan-template.xlsx';
     a.click();
     URL.revokeObjectURL(url);
-    ElMessage.success(t('production.plans_list.message_98f984d8f02c'));
+    notify.success(t('production.plans_list.message_98f984d8f02c'));
   } catch (e: any) {
     // Interceptor shows specific toast; dedupe fallback
     console.error('[失败]', e);
@@ -4361,7 +4347,7 @@ async function handleImportFile(uploadFile: { raw?: File }) {
 
   const file = uploadFile.raw;
   if (file.size > 10 * 1024 * 1024) {
-    ElMessage.warning(t('production.plans_list.message_c82cc48eb707'));
+    notify.warning(t('production.plans_list.message_c82cc48eb707'));
     return;
   }
 
@@ -4376,7 +4362,7 @@ async function handleImportFile(uploadFile: { raw?: File }) {
       const failureInfo = r.failureDetails?.length
         ? t('production.plans_list.import_error_details_dfa12e745335', { details: r.failureDetails.map((f) => t('production.plans_list.import_error_line_b29276fc3d93', { value1: f.rowNumber, value2: f.reason })).join('\n') })
         : '';
-      ElMessageBox.alert(
+      alertBox(
         t('production.plans_list.import_result_0c94064a3d39', { total: r.totalCount, success: r.successCount, failed: r.failureCount, details: failureInfo }),
         t('production.plans_list.message_e4039a1684cb'),
         { confirmButtonText: t('production.plans_list.confirmbuttontext_fac2a67ad878'), callback: () => loadData() }
@@ -4384,7 +4370,7 @@ async function handleImportFile(uploadFile: { raw?: File }) {
     }
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : t('production.plans_list.text_d2bfe13141e5');
-    if (!(e as { actionHint?: unknown })?.actionHint) ElMessage.error(t('production.plans_list.import_failed_daba46ff5114', { error: msg }));
+    if (!(e as { actionHint?: unknown })?.actionHint) notify.error(t('production.plans_list.import_failed_daba46ff5114', { error: msg }));
   }
 }
 
@@ -4405,7 +4391,7 @@ async function handleExport() {
     a.download = t('production.plans_list.text_b4c91832403e', [toDateString(new Date())]);
     a.click();
     URL.revokeObjectURL(url);
-    ElMessage.success(t('production.plans_list.message_5603e0105824'));
+    notify.success(t('production.plans_list.message_5603e0105824'));
   } catch (e: any) {
     // Interceptor shows specific toast; dedupe fallback
     console.error('[失败]', e);
@@ -4434,7 +4420,7 @@ function isPlanFormDirty(): boolean {
 async function handleDialogClose() {
   if (isPlanFormDirty()) {
     try {
-      await ElMessageBox.confirm(t('production.plans_list.message_e096c0566603'), t('production.plans_list.message_f56c6c82203b'), {
+      await confirmBox(t('production.plans_list.message_e096c0566603'), t('production.plans_list.message_f56c6c82203b'), {
         confirmButtonText: t('production.plans_list.confirmbuttontext_6be15072fb5a'),
         cancelButtonText: t('production.plans_list.cancelbuttontext_fd4b9e3b6c68'),
         type: 'warning',
@@ -4526,8 +4512,8 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
             >
             <!-- @vue-generic {"import" | "export" | "template"} -->
             <CompatDropdown trigger="click" @command="handleDataCommand">
-              <CompatButton :icon="Download">
-                {{ t('production.plans_list.action_1e875ae1f22f') }}<span class="el-icon--right"><ArrowDown /></span>
+              <CompatButton icon="i-lucide-download">
+                {{ t('production.plans_list.action_1e875ae1f22f') }}<span class="el-icon--right"><UIcon name="i-lucide-chevron-down" /></span>
               </CompatButton>
               <template #dropdown>
                 <CompatDropdownMenu>
@@ -4543,8 +4529,8 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
               style="margin-left: 8px;"
               @command="(command) => { if (command === 'print-work-orders') handleBatchCommand(command); }"
             >
-              <CompatButton plain :icon="Printer">
-                {{ t('production.plans_list.action_c16ea1167b2f') }}{{ selectedPlans.length }})<span class="el-icon--right"><ArrowDown /></span>
+              <CompatButton plain icon="i-lucide-printer">
+                {{ t('production.plans_list.action_c16ea1167b2f') }}{{ selectedPlans.length }})<span class="el-icon--right"><UIcon name="i-lucide-chevron-down" /></span>
               </CompatButton>
               <template #dropdown>
                 <CompatDropdownMenu>
@@ -4554,17 +4540,17 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
                 </CompatDropdownMenu>
               </template>
             </CompatDropdown>
-            <CompatButton v-if="canWrite" plain :icon="ChatDotRound" @click="aiEntryVisible = true" style="margin-left: 8px;">
+            <CompatButton v-if="canWrite" plain icon="i-lucide-message-circle" @click="aiEntryVisible = true" style="margin-left: 8px;">
               {{ t('production.plans_list.action_8fc27d018366') }}
             </CompatButton>
-            <CompatButton v-if="canWrite" plain :icon="Plus" @click="handleCreateSecondary" style="margin-left: 8px;">
+            <CompatButton v-if="canWrite" plain icon="i-lucide-plus" @click="handleCreateSecondary" style="margin-left: 8px;">
               {{ t('production.plans_list.action_c863e40ebcc5') }}
             </CompatButton>
             <UButton v-if="canWrite" color="neutral" variant="outline" @click="openReversalApproval" style="margin-left: 8px;"
               :title="t('production.plans_list.title_7968cac02ecd')">
               {{ t('production.plans_list.action_e975f9f0b213') }}
             </UButton>
-            <CompatButton data-tour="production.create" data-tour-action="click" data-testid="production-plan-open-create" v-if="canWrite" type="primary" :icon="Plus" @click="handleCreate" style="margin-left: 8px;">
+            <CompatButton data-tour="production.create" data-tour-action="click" data-testid="production-plan-open-create" v-if="canWrite" type="primary" icon="i-lucide-plus" @click="handleCreate" style="margin-left: 8px;">
               {{ t('production.plans_list.action_87bb612bfa59') }}
             </CompatButton>
           </div>
@@ -4576,7 +4562,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
           data-tour="production.plan-search"
           v-model="searchForm.keyword"
           :placeholder="t('production.plans_list.placeholder_83692df06975')"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           clearable
           style="width: 280px"
           @keyup.enter="handleSearch"
@@ -4594,12 +4580,12 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
           <CompatOption :label="t('production.plans_list.label_8c09bfd463a1')" value="COMPLETED" />
           <CompatOption :label="t('production.plans_list.label_a37778f17c5f')" value="CANCELLED" />
         </CompatSelect>
-        <CompatButton type="primary" :icon="Search" @click="handleSearch">{{ t('production.plans_list.action_44ce7ae909bb') }}</CompatButton>
-        <CompatButton :icon="Refresh" @click="handleRefresh">{{ t('production.plans_list.action_cb5d682bac3d') }}</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">{{ t('production.plans_list.action_44ce7ae909bb') }}</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">{{ t('production.plans_list.action_cb5d682bac3d') }}</CompatButton>
         <CompatButton
           :type="productionBatchMode ? 'primary' : 'default'"
           plain
-          :icon="Printer"
+          icon="i-lucide-printer"
           @click="toggleProductionBatchMode"
         >
           {{ productionBatchMode ? t('production.plans_list.text_e4015df34b5b') : t('production.plans_list.text_9fc37904e840') }}
@@ -4659,7 +4645,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
                     :aria-label="t('production.plans_list.aria_label_1f59eb7105b7')"
                   >{{ t('production.plans_list.action_14d84871122a') }}</UButton>
                 </template>
-                <div v-loading="rowWorkflowPreviews[String(row.id || '')]?.loading" class="plan-workflow-preview">
+                <div :aria-busy="rowWorkflowPreviews[String(row.id || '')]?.loading ? 'true' : undefined" class="plan-workflow-preview">
                   <WorkflowRoutePreview
                     v-if="rowWorkflowPreviews[String(row.id || '')]?.candidate"
                     :nodes="rowWorkflowPreviews[String(row.id || '')]?.candidate?.previewNodes"
@@ -4774,7 +4760,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
               :content="getPlanAdvisorySummary(row)"
               placement="top"
             >
-              <CompatTag type="danger" size="small" :icon="Warning">{{ t('production.plans_list.text_a0323f11cfe5') }}</CompatTag>
+              <CompatTag type="danger" size="small" icon="i-lucide-triangle-alert">{{ t('production.plans_list.text_a0323f11cfe5') }}</CompatTag>
             </CompatTooltip>
             <CompatTooltip
               v-else-if="getPlanAdvisory(row)"
@@ -4964,7 +4950,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
               @visible-change="(visible: boolean) => visible && ensureAssignOperatorCandidates(row)"
             >
               <UButton color="info" variant="link" size="sm">
-                {{ t('production.plans_list.action_38844b135cf7') }}<span class="el-icon--right"><ArrowDown /></span>
+                {{ t('production.plans_list.action_38844b135cf7') }}<span class="el-icon--right"><UIcon name="i-lucide-chevron-down" /></span>
               </UButton>
               <template #dropdown>
                 <CompatDropdownMenu>
@@ -5053,7 +5039,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
         :stats="footerSummary?.stats ?? []"
         :loading="footerLoading"
         :show-export="false"
-        @ai-analyze="() => ElMessage.info({ message: t('production.plans_list.text_c80ac4741f14', [formatSummaryForAI(footerSummary, { filter: { status: searchForm.status, keyword: searchForm.keyword } })]), duration: 8000, showClose: true })"
+        @ai-analyze="() => notify.info({ message: t('production.plans_list.text_c80ac4741f14', [formatSummaryForAI(footerSummary, { filter: { status: searchForm.status, keyword: searchForm.keyword } })]), duration: 8000, showClose: true })"
       />
 
       <div class="pagination-wrapper">
@@ -5256,7 +5242,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
     </CompatDialog>
 
     <CompatDrawer v-model="documentTraceVisible" :title="t('production.plans_list.title_79613a048f62')" size="620px">
-      <div v-loading="documentTraceLoading" class="document-trace">
+      <div :aria-busy="documentTraceLoading ? 'true' : undefined" class="document-trace">
         <template v-if="documentTrace">
           <CompatDescriptions :column="2" border style="margin-bottom: 16px">
             <CompatDescriptionsItem :label="t('production.plans_list.label_d8393f4287a5')">{{ documentTrace.planNumber }}</CompatDescriptionsItem>
@@ -5427,7 +5413,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
             <span v-else-if="viewProcessList.length > 0" class="detail-section-hint">{{ viewProcessList.length }} {{ t('production.plans_list.text_00a9d5bd97c2') }}</span>
           </div>
           <div v-if="viewProcessLoading" class="process-list-loading">
-            <span class="is-loading"><Refresh /></span>
+            <span class="is-loading"><UIcon name="i-lucide-refresh-cw" /></span>
             <span>{{ t('production.plans_list.text_6ff7c948d398') }}</span>
           </div>
           <ol v-else-if="viewProcessList.length > 0" class="process-list">
@@ -6296,7 +6282,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
                 {{ wipLineDisabledReason(line, index) }}
               </div>
             </div>
-            <CompatButton size="small" :icon="Plus" @click="addWipConsumptionLine">{{ t('production.plans_list.action_7d122a5dd5da') }}</CompatButton>
+            <CompatButton size="small" icon="i-lucide-plus" @click="addWipConsumptionLine">{{ t('production.plans_list.action_7d122a5dd5da') }}</CompatButton>
           </template>
         </template>
         <template v-else>
@@ -6437,7 +6423,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
               style="margin-left: 6px"
             >{{ t('production.plans_list.text_ea1b2f687b8c') }}</UBadge>
           </span>
-          <CompatButton size="small" :icon="Plus" @click="addRawConsumptionLine">{{ t('production.plans_list.action_8729b2a7eae9') }}</CompatButton>
+          <CompatButton size="small" icon="i-lucide-plus" @click="addRawConsumptionLine">{{ t('production.plans_list.action_8729b2a7eae9') }}</CompatButton>
         </div>
         <div
           v-if="bomFilterBlockedMessage && !materialBatchListLoading"
@@ -6495,7 +6481,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
         </div>
         <div class="settlement-line-header">
           <span>{{ t('production.plans_list.text_c306310c10e0') }}</span>
-          <CompatButton size="small" :icon="Plus" @click="addWipConsumptionLine">{{ t('production.plans_list.action_7d122a5dd5da') }}</CompatButton>
+          <CompatButton size="small" icon="i-lucide-plus" @click="addWipConsumptionLine">{{ t('production.plans_list.action_7d122a5dd5da') }}</CompatButton>
         </div>
         <div class="settlement-help">
           {{ t('production.plans_list.text_04dd4031aa75') }}
@@ -6631,7 +6617,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
       destroy-on-close
       append-to-body
     >
-      <CompatForm data-testid="finished-goods-receive-dialog" v-loading="receiptLoading" label-width="124px" class="settlement-form">
+      <CompatForm data-testid="finished-goods-receive-dialog" :aria-busy="receiptLoading ? 'true' : undefined" label-width="124px" class="settlement-form">
         <div v-if="!receiptHasOutputLines" class="settlement-context">
           <div>
             <div class="settlement-context-label">{{ t('production.plans_list.text_167b0c9adcd9') }}</div>
@@ -6823,7 +6809,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
       destroy-on-close
       append-to-body
     >
-      <CompatForm v-loading="clearingLoading" label-width="112px" class="settlement-form">
+      <CompatForm :aria-busy="clearingLoading ? 'true' : undefined" label-width="112px" class="settlement-form">
         <div class="settlement-context">
           <div>
             <div class="settlement-context-label">{{ t('production.plans_list.text_167b0c9adcd9') }}</div>
@@ -6952,7 +6938,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
       destroy-on-close
       append-to-body
     >
-      <CompatForm v-loading="editDialogLoading" :model="editForm" label-width="120px">
+      <CompatForm :aria-busy="editDialogLoading ? 'true' : undefined" :model="editForm" label-width="120px">
         <!--
           防呆 Rule 1: 已开工的计划能改什么, 打开就看得见 —— 两个硬字段灰显并写明原因,
           而不是让用户改完点保存才被 409 弹回来。
@@ -7028,7 +7014,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
       destroy-on-close
       append-to-body
     >
-      <CompatForm :model="secondaryForm" label-width="110px" v-loading="wipListLoading">
+      <CompatForm :model="secondaryForm" label-width="110px" :aria-busy="wipListLoading ? 'true' : undefined">
         <!-- 防呆 Rule 1: 源 WIP 可用量前置显示，不等提交才报错 -->
         <CompatFormItem :label="t('production.plans_list.label_67dc6c1da241')" required>
           <CompatSelect
@@ -7160,7 +7146,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
       <div style="margin-bottom:8px;color:var(--cs-muted);font-size:13px;">
         {{ t('production.plans_list.text_b31c6ccc8368') }}
       </div>
-      <CompatTable :data="reversalRequests" v-loading="reversalApprovalLoading" size="small" border>
+      <CompatTable :data="reversalRequests" :loading="reversalApprovalLoading" size="small" border>
         <CompatTableColumn prop="productionPlanId" :label="t('production.plans_list.label_0f6b1949b093')" min-width="120" show-overflow-tooltip />
         <CompatTableColumn prop="sessionSeq" :label="t('production.plans_list.label_b3a43d2ab02a')" width="90" align="center" />
         <CompatTableColumn prop="reason" :label="t('production.plans_list.label_258f2558689d')" min-width="150" show-overflow-tooltip />

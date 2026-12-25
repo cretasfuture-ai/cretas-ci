@@ -278,7 +278,8 @@ public class SmartBIDashboardController {
             return ResponseEntity.ok(ApiResponse.success(
                     smartBIService.getDashboardLLMInsightsCustomRange(factoryId, startDate, endDate)));
         } catch (RuntimeException e) {
-            log.warn("Agent insights custom failed for factory={}: {}", factoryId, e.getMessage());
+            log.warn("Agent insights custom failed for factory={} range={}..{}: {} ({})",
+                    factoryId, startDate, endDate, e.getClass().getSimpleName(), ErrorSanitizer.sanitize(e));
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(ApiResponse.error(503, insightsUnavailableMessage()));
         }

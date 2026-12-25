@@ -68,6 +68,17 @@ public class GoldDashboardBuilder {
 
     private final GoldFinanceClient goldFinanceClient;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cretas.aims.repository.FactoryRepository factoryRepository;
+
+    private boolean isRestaurantTenant(String factoryId) {
+        if (factoryRepository == null || factoryId == null) return false;
+        return factoryRepository.findById(factoryId)
+                .map(f -> f.getType() == com.cretas.aims.entity.enums.FactoryType.RESTAURANT
+                        || f.getType() == com.cretas.aims.entity.enums.FactoryType.BRANCH)
+                .orElse(false);
+    }
+
     /**
      * LSMDEMO-SALES-TREND-1203: Gold-primary is per factory. The global flag is on in prod, but agg_daily only has
      * rows for a few factories; the others must keep the legacy dashboard instead of an empty Gold one.
@@ -193,21 +204,22 @@ public class GoldDashboardBuilder {
             return null;
         }
 
+        boolean restaurant = isRestaurantTenant(factoryId);
         List<KPICard> kpiCards = new ArrayList<>();
         kpiCards.add(KPICard.builder()
                 .key("total_revenue").title("总营收")
                 .value(formatKpiValue(revenue, "元")).rawValue(revenue).unit("元")
                 .status("green").build());
         kpiCards.add(KPICard.builder()
-                .key("bill_count").title("账单数")
+                .key("bill_count").title(restaurant ? "账单数" : "订单数")
                 .value(formatKpiValue(bills, "单")).rawValue(bills).unit("单")
                 .status("green").build());
         kpiCards.add(KPICard.builder()
-                .key("avg_bill_value").title("客单价")
+                .key("avg_bill_value").title(restaurant ? "客单价" : "笔均金额")
                 .value(formatKpiValue(avgBill, "元")).rawValue(avgBill).unit("元")
                 .status("green").build());
         kpiCards.add(KPICard.builder()
-                .key("store_count").title("门店数")
+                .key("store_count").title(restaurant ? "门店数" : "销售网点数")
                 .value(formatKpiValue(stores, "家")).rawValue(stores).unit("家")
                 .status("green").build());
 

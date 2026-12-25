@@ -112,6 +112,29 @@ public class PurchaseOrder extends BaseEntity {
     @Column(name = "tax_amount", precision = 15, scale = 2)
     private BigDecimal taxAmount = BigDecimal.ZERO;
 
+    // ==================== B039: 费用分摊（按重量） ====================
+
+    @PriceSensitive(permission = PriceSensitive.PURCHASE)
+    @Column(name = "freight_cost", nullable = false, precision = 15, scale = 2)
+    private BigDecimal freightCost = BigDecimal.ZERO;
+
+    @PriceSensitive(permission = PriceSensitive.PURCHASE)
+    @Column(name = "misc_cost", nullable = false, precision = 15, scale = 2)
+    private BigDecimal miscCost = BigDecimal.ZERO;
+
+    @PriceSensitive(permission = PriceSensitive.PURCHASE)
+    @Column(name = "allocated_cost_total", nullable = false, precision = 15, scale = 2)
+    private BigDecimal allocatedCostTotal = BigDecimal.ZERO;
+
+    @Column(name = "allocation_basis", length = 32)
+    private String allocationBasis;
+
+    @Column(name = "cost_allocated_at")
+    private java.time.LocalDateTime costAllocatedAt;
+
+    @Column(name = "cost_allocated_by")
+    private Long costAllocatedBy;
+
     @NotNull(message = "订单状态不能为空")
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 32)

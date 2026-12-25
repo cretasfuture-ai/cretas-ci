@@ -182,12 +182,20 @@ public class PurchaseOrderPdfServiceImpl implements PurchaseOrderPdfService {
             itemsHeader.setSpacingAfter(4);
             document.add(itemsHeader);
 
-            PdfPTable itemsTable = new PdfPTable(externalVersion ? 5 : 8);
+            // B039: 仅在内部未脱敏版本且已完成费用分摊时展示分摊列与汇总，对外版/脱敏版严格不泄露。
+            boolean showAllocation = !externalVersion && !hidePrice && order.getCostAllocatedAt() != null;
+
+            PdfPTable itemsTable = new PdfPTable(externalVersion ? 5 : (showAllocation ? 10 : 8));
             itemsTable.setWidthPercentage(100);
             if (externalVersion) {
                 itemsTable.setWidths(new float[]{1, 5, 2, 1.5f, 2});
                 addTableHeader(itemsTable, new String[]{
                         "序号", "原料名称 / 规格", "数量", "单位", "件数"
+                }, boldFont);
+            } else if (showAllocation) {
+                itemsTable.setWidths(new float[]{0.8f, 3.0f, 1.3f, 1.0f, 0.9f, 1.0f, 1.4f, 1.4f, 1.5f, 1.5f});
+                addTableHeader(itemsTable, new String[]{
+                        "序号", "原料名称 / 规格", "数量", "单位", "件数", "税率", "单价", "小计", "分摊费用", "落地单价"
                 }, boldFont);
             } else {
                 itemsTable.setWidths(new float[]{1, 3.6f, 1.6f, 1.2f, 1.1f, 1.2f, 1.8f, 1.8f});
@@ -237,6 +245,16 @@ public class PurchaseOrderPdfServiceImpl implements PurchaseOrderPdfService {
                                         : (lineAmount == null ? UNPRICED_PLACEHOLDER
                                                 : formatDecimal(lineAmount)),
                                 normalFont, Element.ALIGN_RIGHT);
+                        if (showAllocation) {
+                            addBodyCell(itemsTable,
+                                    item.getAllocatedCostTotal() != null
+                                            ? formatDecimal(item.getAllocatedCostTotal()) : "0",
+                                    normalFont, Element.ALIGN_RIGHT);
+                            addBodyCell(itemsTable,
+                                    item.getLandedUnitCost() != null
+                                            ? formatUnitCost(item.getLandedUnitCost()) : UNPRICED_PLACEHOLDER,
+                                    normalFont, Element.ALIGN_RIGHT);
+                        }
                         if (!hidePrice) {
                             // 🔴 NPE: 原来是无条件 `grandTotal.add(lineAmount)`。lineAmount 为 null
                             // 时当场抛 NullPointerException, 整个 PDF 下载 500。
@@ -278,10 +296,39 @@ public class PurchaseOrderPdfServiceImpl implements PurchaseOrderPdfService {
                 totalValueCell.setPadding(5);
                 totalValueCell.setBackgroundColor(new BaseColor(240, 240, 240));
                 itemsTable.addCell(totalValueCell);
+                if (showAllocation) {
+                    PdfPCell allocTotalCell = new PdfPCell(new Phrase(
+                            formatDecimal(order.getAllocatedCostTotal()), boldFont));
+                    allocTotalCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
+                    allocTotalCell.setPadding(5);
+                    allocTotalCell.setBackgroundColor(new BaseColor(240, 240, 240));
+                    itemsTable.addCell(allocTotalCell);
+
+                    PdfPCell landedPlaceholderCell = new PdfPCell(new Phrase("-", boldFont));
+                    landedPlaceholderCell.setHorizontalAlignment(Element.ALIGN_CENTER);
+                    landedPlaceholderCell.setPadding(5);
+                    landedPlaceholderCell.setBackgroundColor(new BaseColor(240, 240, 240));
+                    itemsTable.addCell(landedPlaceholderCell);
+                }
             }
 
             itemsTable.setSpacingAfter(10);
             document.add(itemsTable);
+
+            if (showAllocation) {
+                Paragraph allocHeader = new Paragraph("费用分摊汇总（按重量）", subTitleFont);
+                allocHeader.setSpacingAfter(4);
+                document.add(allocHeader);
+
+                PdfPTable allocTable = new PdfPTable(6);
+                allocTable.setWidthPercentage(100);
+                allocTable.setWidths(new float[]{1.2f, 2f, 1.2f, 2f, 1.6f, 2f});
+                addKVCell(allocTable, "运费", formatDecimal(order.getFreightCost()), boldFont, normalFont);
+                addKVCell(allocTable, "杂费", formatDecimal(order.getMiscCost()), boldFont, normalFont);
+                addKVCell(allocTable, "附加费用合计", formatDecimal(order.getAllocatedCostTotal()), boldFont, normalFont);
+                allocTable.setSpacingAfter(10);
+                document.add(allocTable);
+            }
 
             // 有未定价的行时, 在表格正下方独立成行说明合计不完整。
             // ⛔ 不放进合计格 —— 那格宽度只够放金额, 长文案会被折成三行读不出来(实测)。
@@ -365,6 +412,11 @@ public class PurchaseOrderPdfServiceImpl implements PurchaseOrderPdfService {
     private static String formatDecimal(BigDecimal value) {
         if (value == null) return "0.00";
         return value.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+    }
+
+    private static String formatUnitCost(BigDecimal value) {
+        if (value == null) return "-";
+        return value.setScale(4, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
     }
 
     private static String formatTaxRate(BigDecimal value) {

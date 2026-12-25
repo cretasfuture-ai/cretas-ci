@@ -337,6 +337,7 @@ public class PurchaseController {
             @PathVariable @NotBlank String factoryId,
             @PathVariable @NotBlank String orderId,
             @RequestParam(defaultValue = "false") boolean external,
+            @RequestParam(defaultValue = "false") boolean inline,
             @RequestHeader("Authorization") String authorization) {
         PurchaseOrder order = purchaseService.getPurchaseOrderById(factoryId, orderId);
 
@@ -358,13 +359,30 @@ public class PurchaseController {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_PDF);
+        String disposition = inline ? "inline" : "attachment";
         headers.add(HttpHeaders.CONTENT_DISPOSITION,
-                "attachment; filename=\"order.pdf\"; filename*=UTF-8''" + encoded);
+                disposition + "; filename=\"order.pdf\"; filename*=UTF-8''" + encoded);
         headers.setContentLength(pdfBytes.length);
-        log.info("下载采购订单 PDF: factoryId={}, orderId={}, bytes={}, external={}, maskPrice={}, userId={}",
-                factoryId, orderId, pdfBytes.length, external, maskPrice,
+        log.info("下载采购订单 PDF: factoryId={}, orderId={}, bytes={}, external={}, inline={}, maskPrice={}, userId={}",
+                factoryId, orderId, pdfBytes.length, external, inline, maskPrice,
                 currentUser != null ? currentUser.getId() : null);
         return ResponseEntity.ok().headers(headers).body(pdfBytes);
+    }
+
+    @RequireModule("purchase_order")
+    @PostMapping("/orders/{orderId}/allocate-costs")
+    @Operation(summary = "采购订单按重量分摊费用")
+    @RequirePermission("procurement:read_write")
+    @com.cretas.aims.security.PriceScope(value = com.cretas.aims.security.PriceSensitive.PURCHASE_PRICE, purchase = com.cretas.aims.security.PriceSensitive.PURCHASE_PRICE)
+    public ApiResponse<PurchaseOrder> allocateOrderCosts(
+            @PathVariable @NotBlank String factoryId,
+            @PathVariable @NotBlank String orderId,
+            @RequestHeader("Authorization") String authorization,
+            @Valid @RequestBody com.cretas.aims.dto.inventory.AllocatePurchaseOrderCostRequest request) {
+        Long userId = extractUserId(authorization);
+        log.info("采购订单费用分摊: factoryId={}, orderId={}, userId={}", factoryId, orderId, userId);
+        PurchaseOrder order = purchaseService.allocateOrderCosts(factoryId, orderId, request, userId);
+        return ApiResponse.success("费用分摊已保存", order);
     }
 
     @RequireModule("purchase_order")

@@ -3008,7 +3008,7 @@
   "common.brand.factorySubtitle": "Cretas AI",
   "common.operatingReport.failure.SOURCE_UNAVAILABLE": "Impossibile recuperare i dati operativi. Riprova o contatta l'amministratore.",
   "common.operatingReport.failure.MODEL_UNAVAILABLE": "Impossibile generare l'analisi AI. Riprova più tardi.",
-  "common.operatingReport.failure.MODEL_BUSY": "L’IA è occupata. Riprova più tardi.",
+  "common.operatingReport.failure.MODEL_BUSY": "L'AI è occupata. Riprova più tardi.",
   "common.operatingReport.failure.MODEL_OUTPUT_INVALID": "L'analisi AI non ha superato la verifica del formato e dei riferimenti agli indicatori. Genera di nuovo il report.",
   "common.operatingReport.failure.INVALID_SNAPSHOT": "Impossibile leggere il report. Generalo di nuovo.",
   "common.operatingReport.failure.GENERATION_FAILED": "Impossibile generare il report operativo. Riprova più tardi.",

@@ -160,11 +160,11 @@ function stripComments(source: string): string {
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1 '); // JS 行注释 (放过 https:// 里的 //)
 }
 
-/** 抽出 `v-model="countDialogVisible"` 那个 el-dialog 的整段模板。 */
+/** 抽出 `v-model="countDialogVisible"` 那个 CompatDialog 的整段模板。 */
 function extractCountDialog(source: string): string {
   const start = source.indexOf('v-model="countDialogVisible"');
   if (start < 0) throw new Error('找不到录入对话框 —— 闸失去了被测对象, 不要当成通过');
-  const end = source.indexOf('</el-dialog>', start);
+  const end = source.indexOf('</CompatDialog>', start);
   if (end < 0) throw new Error('录入对话框没有闭合标签 —— 抽取失败');
   return source.slice(start, end);
 }

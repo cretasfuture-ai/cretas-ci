@@ -10,6 +10,7 @@ vi.mock('@/api/smartbi/factoryGold', () => ({ getExternalCost: externalMock }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006' }) }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => perm }));
 vi.mock('@/utils/echarts', () => ({ default: { init: () => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn(), isDisposed: () => false }) } }));
+vi.mock('@nuxt/ui/composables/useToast', () => ({ useToast: () => ({ add: vi.fn() }) }));
 
 import { ElTable, ElTableColumn, ElCard, ElTag, ElInput, ElButton, ElEmpty } from 'element-plus';
 import { nuxtPilotStubs } from '@/components/compat/testStubs';

@@ -7,9 +7,11 @@ import { useAuthStore } from '@/store/modules/auth';
 import { localizedUnit } from '@/utils/localizedUnit';
 import { SALES_DELIVERY_STATUS_LABELS } from '@/utils/enumDisplay';
 import { exportTableToExcel } from '@/utils/tableFormatters';
-import { ElMessage } from 'element-plus';
+import { CompatAlert, CompatButton, CompatDatePicker, CompatOption, CompatSelect } from '@/components/compat';
+import { useWarehouseFeedback } from '../warehouseFeedback';
 import { useT } from '@/i18n-pilot/useT';
 
+const { notify } = useWarehouseFeedback();
 const { t } = useT();
 
 interface DocumentRow {
@@ -126,7 +128,7 @@ watch(() => auth.factoryId, async (factoryId) => {
     if (!response.success || !response.data) throw new Error(t('warehouse.documents.warehouseListFailed'));
     warehouses.value = response.data;
   } catch {
-    if (factoryId === auth.factoryId) ElMessage.error(t('warehouse.documents.warehouseListFailed'));
+    if (factoryId === auth.factoryId) notify.error(t('warehouse.documents.warehouseListFailed'));
   }
 }, { immediate: true });
 
@@ -187,9 +189,9 @@ async function exportDocuments() {
         return;
       }
     }
-    ElMessage.error(t('warehouse.documents.exportLimit'));
+    notify.error(t('warehouse.documents.exportLimit'));
   } catch {
-    ElMessage.error(t('warehouse.documents.exportFailed'));
+    notify.error(t('warehouse.documents.exportFailed'));
   } finally {
     exporting.value = false;
   }
@@ -198,32 +200,33 @@ async function exportDocuments() {
 
 <template>
   <section class="document-query" :aria-label="t('warehouse.documents.title')">
-    <el-card shadow="never">
+    <UCard>
       <form class="filters" @submit.prevent="search">
         <div class="filter">
           <label for="document-warehouse">{{ t('warehouse.documents.warehouse') }}</label>
-          <el-select id="document-warehouse" v-model="warehouseId" :placeholder="t('warehouse.documents.allWarehouses')" clearable>
-            <el-option v-for="warehouse in warehouses" :key="warehouse.id"
+          <CompatSelect id="document-warehouse" v-model="warehouseId" :placeholder="t('warehouse.documents.allWarehouses')" clearable class="w-full">
+            <CompatOption v-for="warehouse in warehouses" :key="warehouse.id"
               :label="warehouse.name" :value="warehouse.id" />
-          </el-select>
+          </CompatSelect>
         </div>
         <div class="filter">
           <label for="document-from">{{ t('warehouse.documents.startDate') }}</label>
-          <el-date-picker id="document-from" v-model="from" type="date" value-format="YYYY-MM-DD" :placeholder="t('warehouse.documents.anyDate')" />
+          <CompatDatePicker id="document-from" v-model="from" type="date" value-format="YYYY-MM-DD" :placeholder="t('warehouse.documents.anyDate')" />
         </div>
         <div class="filter">
           <label for="document-to">{{ t('warehouse.documents.endDate') }}</label>
-          <el-date-picker id="document-to" v-model="to" type="date" value-format="YYYY-MM-DD" :placeholder="t('warehouse.documents.anyDate')" />
+          <CompatDatePicker id="document-to" v-model="to" type="date" value-format="YYYY-MM-DD" :placeholder="t('warehouse.documents.anyDate')" />
         </div>
         <div class="actions">
-          <el-button type="primary" native-type="submit" :disabled="invalidPeriod" :loading="loading">{{ t('warehouse.documents.search') }}</el-button>
-          <el-button :disabled="loading" @click="clearFilters">{{ t('warehouse.documents.reset') }}</el-button>
-          <el-button :loading="exporting" :disabled="loading || !result?.rows.length" @click="exportDocuments">{{ t('warehouse.documents.exportExcel') }}</el-button>
+          <CompatButton type="primary" native-type="submit" :disabled="invalidPeriod" :loading="loading">{{ t('warehouse.documents.search') }}</CompatButton>
+          <CompatButton :disabled="loading" @click="clearFilters">{{ t('warehouse.documents.reset') }}</CompatButton>
+          <CompatButton :loading="exporting" :disabled="loading || !result?.rows.length" @click="exportDocuments">{{ t('warehouse.documents.exportExcel') }}</CompatButton>
         </div>
       </form>
-      <el-alert v-if="invalidPeriod" :title="t('warehouse.documents.invalidPeriod')" type="error" :closable="false" show-icon />
-      <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
-      <div v-loading="loading" class="document-table-scroll" role="region" :aria-label="t('warehouse.documents.list')" tabindex="0">
+      <CompatAlert v-if="invalidPeriod" class="doc-alert" :title="t('warehouse.documents.invalidPeriod')" type="error" :closable="false" show-icon />
+      <CompatAlert v-if="error" class="doc-alert" :title="error" type="error" :closable="false" show-icon />
+      <div :aria-busy="loading ? 'true' : undefined" class="document-table-scroll" role="region" :aria-label="t('warehouse.documents.list')" tabindex="0">
+        <div v-if="loading" class="document-loading"><UIcon name="i-lucide-loader-circle" class="animate-spin" /></div>
         <table class="document-table" :style="{ minWidth: `${tableWidth}px` }">
           <colgroup>
             <col v-for="column in visibleColumns" :key="column.field" :style="{ width: `${column.width}px` }" />
@@ -244,13 +247,13 @@ async function exportDocuments() {
         </table>
       </div>
       <div v-if="result?.hasNext || currentPage > 0" class="page-controls">
-        <el-button :disabled="loading || !applied || currentPage === 0"
-          @click="applied && load(applied, currentPage - 1)">{{ t('warehouse.documents.previousPage') }}</el-button>
+        <CompatButton :disabled="loading || !applied || currentPage === 0"
+          @click="applied && load(applied, currentPage - 1)">{{ t('warehouse.documents.previousPage') }}</CompatButton>
         <span>{{ t('warehouse.documents.page', { page: currentPage + 1 }) }}</span>
-        <el-button :disabled="loading || !applied || !result?.hasNext"
-          @click="applied && load(applied, currentPage + 1)">{{ t('warehouse.documents.nextPage') }}</el-button>
+        <CompatButton :disabled="loading || !applied || !result?.hasNext"
+          @click="applied && load(applied, currentPage + 1)">{{ t('warehouse.documents.nextPage') }}</CompatButton>
       </div>
-    </el-card>
+    </UCard>
   </section>
 </template>
 
@@ -258,24 +261,23 @@ async function exportDocuments() {
 .document-query { min-width: 0; }
 .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
 .filter { display: grid; gap: 4px; width: 160px; min-width: 0; }
-.filter :deep(.el-date-editor) { width: 100%; }
 .actions, .page-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.actions :deep(.el-button + .el-button), .page-controls :deep(.el-button + .el-button) { margin-left: 0; }
 .page-controls { margin-top: 12px; justify-content: flex-end; }
-.el-alert { margin-bottom: 12px; }
-.document-table-scroll { overflow-x: auto; }
+.doc-alert { margin-bottom: 12px; }
+.document-table-scroll { position: relative; overflow-x: auto; }
+.document-loading { display: flex; justify-content: center; padding: 16px 0; color: var(--cs-muted); }
 .document-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .document-table th, .document-table td {
   padding: 12px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
+  border-bottom: 1px solid var(--cs-border);
   text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.document-table th { color: var(--el-text-color-secondary); background: var(--el-fill-color-light); }
-.document-table tbody tr:nth-child(even) { background: var(--el-fill-color-lighter); }
-.document-table .document-empty { text-align: center; color: var(--el-text-color-secondary); }
+.document-table th { color: var(--cs-muted); background: var(--cs-surface-subtle); }
+.document-table tbody tr:nth-child(even) { background: var(--cs-surface-subtle); }
+.document-table .document-empty { text-align: center; color: var(--cs-muted); }
 @media (max-width: 600px) {
   .filter { width: calc(50% - 6px); }
   .filter:first-child { width: 100%; }

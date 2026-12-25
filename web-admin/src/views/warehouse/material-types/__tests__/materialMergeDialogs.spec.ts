@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   addMaterialAlias: vi.fn(),
   deleteMaterialAlias: vi.fn(),
   success: vi.fn(),
+  warning: vi.fn(),
 }));
 
 vi.mock('@/api/request', () => ({ get: h.get }));
@@ -27,10 +28,14 @@ vi.mock('@/api/materialAliasMerge', () => ({
   addMaterialAlias: h.addMaterialAlias,
   deleteMaterialAlias: h.deleteMaterialAlias,
 }));
-vi.mock('element-plus', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('element-plus')>();
-  return { ...actual, ElMessage: Object.assign(vi.fn(), { success: h.success, error: vi.fn() }) };
-});
+vi.mock('../../warehouseFeedback', () => ({
+  useWarehouseFeedback: () => ({
+    notify: { success: h.success, error: vi.fn(), warning: h.warning, info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 const material = { id: 'm1', code: 'RM-001', name: '海天酱油', unit: 'kg', category: '调味料' };
 const master = { id: 'm2', code: 'RM-002', name: '生抽', unit: 'kg', category: '调味料' };
@@ -188,10 +193,8 @@ describe('合并重复物料弹窗', () => {
     await chooseReason(w, '重复录入');
     await confirmBtn(w).trigger('click');
     await flushPromises();
-    const { ElMessage } = await import('element-plus');
-    expect(ElMessage).toHaveBeenCalledWith({
+    expect(h.warning).toHaveBeenCalledWith({
       message: '「张记调料」已在供主物料，沿用主物料的价格，旧的供货关系已停用',
-      type: 'warning',
       duration: 0,
       showClose: true,
     });

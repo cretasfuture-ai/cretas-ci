@@ -19,6 +19,14 @@ vi.mock('element-plus', async () => {
   const actual = await vi.importActual<typeof import('element-plus')>('element-plus');
   return { ...actual, ElMessageBox: { ...actual.ElMessageBox, confirm } };
 });
+vi.mock('../../warehouseFeedback', () => ({
+  useWarehouseFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 type Vm = {
   confirmingDelivery: { id: string } | null;

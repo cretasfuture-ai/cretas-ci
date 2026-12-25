@@ -4,7 +4,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
-import { ElMessage } from 'element-plus';
+import { useWarehouseFeedback } from '../warehouseFeedback';
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { formatDateTime } from '@/utils/dateFormat';
 import type { TableRow } from '@/types/api';
@@ -21,6 +21,7 @@ import type { TableRow } from '@/types/api';
  *
  * 组件全部是 Nuxt UI (UTable / UAlert / UButton) + --cs-*。
  */
+const { notify } = useWarehouseFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
@@ -54,7 +55,7 @@ async function loadData() {
     if (response.success && response.data) {
       tableData.value = Array.isArray(response.data) ? response.data : [];
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载在制品列表失败');
+      notify.error(response.message || '加载在制品列表失败');
     }
   } catch (error) {
     console.error('加载在制品失败:', error);

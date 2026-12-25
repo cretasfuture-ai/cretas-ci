@@ -36,6 +36,7 @@ vi.mock('@/api/request', () => ({
   post: vi.fn(),
   put: vi.fn(),
 }));
+vi.mock('@nuxt/ui/composables/useToast', () => ({ useToast: () => ({ add: vi.fn() }) }));
 
 import ListVue from '../list.vue';
 

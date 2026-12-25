@@ -1,11 +1,37 @@
 <script setup lang="ts">
 import { useWorkspaceListRefresh } from '@/composables/useWorkspaceListRefresh';
 import { useT } from '@/i18n-pilot/useT';
+const { notify, confirmBox } = useWarehouseFeedback();
 const { t, zh } = useT();
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
-import { Refresh, WarningFilled } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCol,
+  CompatDatePicker,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatDivider,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatRow,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatTooltip,
+  type CompatFormInstance as FormInstance,
+  type CompatFormRules as FormRules,
+} from '@/components/compat';
+import { useWarehouseFeedback } from '../warehouseFeedback';
 import { get, post, put } from '@/api/request';
 import {
   createCustomerSuppliedReceipt,
@@ -394,7 +420,7 @@ async function loadExistingReceipt(receiptId: string) {
 async function openReceive(task: PurchaseReceivingTask) {
   if (openingTaskId.value) return;
   if (task.receiptConflict) {
-    ElMessage.error(task.activeReceiptCount > 1
+    notify.error(task.activeReceiptCount > 1
       ? t('warehouse.pendingpurchasereceivingpanel.message_6c9ec74467fe', { value1: String(task.activeReceiptCount) })
       : t('warehouse.pendingpurchasereceivingpanel.text_bcbbd3c2a22c'));
     return;
@@ -461,7 +487,7 @@ async function openReceive(task: PurchaseReceivingTask) {
     if (task.activeReceiptId) await loadExistingReceipt(task.activeReceiptId);
     dialogVisible.value = true;
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : t('warehouse.pendingpurchasereceivingpanel.text_7af68a5f30d8'));
+    notify.error(error instanceof Error ? error.message : t('warehouse.pendingpurchasereceivingpanel.text_7af68a5f30d8'));
     selectedTask.value = null;
     receipt.value = null;
   } finally {
@@ -560,7 +586,7 @@ async function createReceipt() {
   if (!formRef.value || !await formRef.value.validate().catch(() => false)) return;
   const invalidLine = firstInvalidQuantityLine(form.value.items);
   if (invalidLine) {
-    ElMessage.error(t('warehouse.pendingpurchasereceivingpanel.message_16ed31d93a3e', { value1: String(invalidLine.materialName) }));
+    notify.error(t('warehouse.pendingpurchasereceivingpanel.message_16ed31d93a3e', { value1: String(invalidLine.materialName) }));
     return;
   }
   submitting.value = true;
@@ -569,7 +595,7 @@ async function createReceipt() {
     const response = await post<PurchaseReceiptDetail>(`/${props.factoryId}/warehouse/receiving/receipts`, payload);
     if (response.success && response.data) {
       receipt.value = response.data;
-      ElMessage.success(t('warehouse.pendingpurchasereceivingpanel.text_f86a00504353'));
+      notify.success(t('warehouse.pendingpurchasereceivingpanel.text_f86a00504353'));
       await loadTasks();
     }
   } finally {
@@ -584,10 +610,15 @@ async function doConfirmReceive(): Promise<void> {
   const lines = (receipt.value.items || [])
     .map((item) => `• ${item.materialName}：${fmtQty(item.receivedQuantity)}${localizedUnit(item.unit)}`)
     .join('\n');
-  await ElMessageBox.confirm(
+  await confirmBox(
     t('warehouse.pendingpurchasereceivingpanel.message_97a66b297d4d', { value1: String(lines) }),
     t('warehouse.pendingpurchasereceivingpanel.message_f435a1c9475b', { value1: String(receipt.value.receiveNumber) }),
-    { type: 'warning', confirmButtonText: t('warehouse.pendingpurchasereceivingpanel.text_36b5983ac355'), cancelButtonText: t('warehouse.pendingpurchasereceivingpanel.text_d2bd032084bf') },
+    {
+      type: 'warning',
+      confirmButtonText: t('warehouse.pendingpurchasereceivingpanel.text_36b5983ac355'),
+      cancelButtonText: t('warehouse.pendingpurchasereceivingpanel.text_d2bd032084bf'),
+      confirmButtonClass: 'warehouse-receive-confirm-btn',
+    },
   );
   const confirmedOrderId = selectedTask.value?.purchaseOrderId;
   await post(`/${props.factoryId}/warehouse/receiving/receipts/${receipt.value.id}/confirm`);
@@ -596,7 +627,7 @@ async function doConfirmReceive(): Promise<void> {
   const automaticallyCompleted = Boolean(confirmedOrderId
     && !tasks.value.some((task) =>
       isPurchaseTask(task) && task.purchaseOrderId === confirmedOrderId));
-  ElMessage.success(automaticallyCompleted
+  notify.success(automaticallyCompleted
     ? t('warehouse.pendingpurchasereceivingpanel.text_3f831efee8c1')
     : t('warehouse.pendingpurchasereceivingpanel.text_7c1a8c4fa1bd'));
   notifyTaskDataChanged();
@@ -614,11 +645,11 @@ async function createAndConfirmReceipt(): Promise<void> {
   if (!formRef.value || !await formRef.value.validate().catch(() => false)) return;
   const invalidLine = firstInvalidQuantityLine(form.value.items);
   if (invalidLine) {
-    ElMessage.error(t('warehouse.pendingpurchasereceivingpanel.message_16ed31d93a3e', { value1: String(invalidLine.materialName) }));
+    notify.error(t('warehouse.pendingpurchasereceivingpanel.message_16ed31d93a3e', { value1: String(invalidLine.materialName) }));
     return;
   }
   if (stagingQueue.value.total <= 0) {
-    ElMessage.warning(t('warehouse.pendingpurchasereceivingpanel.text_bd3f3f5a235e'));
+    notify.warning(t('warehouse.pendingpurchasereceivingpanel.text_bd3f3f5a235e'));
     return;
   }
   if (confirming.value) return;
@@ -635,7 +666,7 @@ async function createAndConfirmReceipt(): Promise<void> {
       receipt.value = created;
       attachmentCount.value = uploadResult?.succeeded ?? 0;
       await loadTasks();
-      ElMessage.error(t('warehouse.pendingpurchasereceivingpanel.text_422d16fd588b'));
+      notify.error(t('warehouse.pendingpurchasereceivingpanel.text_422d16fd588b'));
       return;
     }
     receipt.value = created;
@@ -655,7 +686,7 @@ async function updateAndConfirmReceipt(): Promise<void> {
   if (!receipt.value || confirming.value) return;
   const invalidLine = firstInvalidQuantityLine(receipt.value.items);
   if (invalidLine) {
-    ElMessage.error(t('warehouse.pendingpurchasereceivingpanel.message_16ed31d93a3e', { value1: String(invalidLine.materialName) }));
+    notify.error(t('warehouse.pendingpurchasereceivingpanel.message_16ed31d93a3e', { value1: String(invalidLine.materialName) }));
     return;
   }
   confirming.value = true;
@@ -695,7 +726,7 @@ useNativeDemoAdapters('pending-purchase-receiving', [
     await ui.until(() => attachmentCount.value > 0 && String(receipt.value?.id) === String(state.entities.purchaseReceipt?.id), '本轮收货凭证上传并真实回读', 90000);
     const response = await ui.capture({ method: 'POST', path: /\/warehouse\/receiving\/receipts\/[^/]+\/confirm/ }, async () => {
       await ui.click('[data-testid="purchase-receive-confirm"]', '原生确认收货入库');
-      await ui.click('.el-message-box__btns .el-button--primary', '确认收货入库');
+      await ui.click('.warehouse-receive-confirm-btn', '确认收货入库');
     });
     await ui.hold('收货确认后');
     const confirmed = entityFromResponse(response);
@@ -721,7 +752,7 @@ async function cancelDraftReceipt(): Promise<void> {
   if (!receipt.value || cancelling.value) return;
   const receiptToCancel = receipt.value;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('warehouse.pendingpurchasereceivingpanel.message_0688126d3bba', { value1: String(receiptToCancel.receiveNumber) }),
       t('warehouse.pendingpurchasereceivingpanel.text_3d3492370d40'),
       { type: 'warning', confirmButtonText: t('warehouse.pendingpurchasereceivingpanel.text_663d9eca3ea4'), cancelButtonText: t('warehouse.pendingpurchasereceivingpanel.text_0eb66cb4283f') },
@@ -734,7 +765,7 @@ async function cancelDraftReceipt(): Promise<void> {
     const response = await post<PurchaseReceiptDetail>(
       `/${props.factoryId}/warehouse/receiving/receipts/${receiptToCancel.id}/cancel`);
     if (!response.success) return;
-    ElMessage.success(t('warehouse.pendingpurchasereceivingpanel.text_d3592c17ad20'));
+    notify.success(t('warehouse.pendingpurchasereceivingpanel.text_d3592c17ad20'));
     dialogVisible.value = false;
     await loadTasks();
     notifyTaskDataChanged();
@@ -745,7 +776,7 @@ async function cancelDraftReceipt(): Promise<void> {
 
 function openShortClose(task: PurchaseReceivingTask) {
   if (task.activeReceiptCount > 0 || task.activeReceiptId) {
-    ElMessage.warning(t('warehouse.pendingpurchasereceivingpanel.text_e0efeffddc08'));
+    notify.warning(t('warehouse.pendingpurchasereceivingpanel.text_e0efeffddc08'));
     return;
   }
   selectedCloseTask.value = task;
@@ -757,12 +788,12 @@ async function submitShortClose() {
   const task = selectedCloseTask.value;
   if (!task || closingTask.value) return;
   if (!closeForm.value.reasonCode) {
-    ElMessage.warning(t('warehouse.pendingpurchasereceivingpanel.text_5972925b0401'));
+    notify.warning(t('warehouse.pendingpurchasereceivingpanel.text_5972925b0401'));
     return;
   }
   const notes = closeForm.value.notes.trim();
   if (closeForm.value.reasonCode === 'OTHER' && !notes) {
-    ElMessage.warning(t('warehouse.pendingpurchasereceivingpanel.text_fcd8d39943f4'));
+    notify.warning(t('warehouse.pendingpurchasereceivingpanel.text_fcd8d39943f4'));
     return;
   }
   closingTask.value = true;
@@ -775,7 +806,7 @@ async function submitShortClose() {
     closeDialogVisible.value = false;
     selectedCloseTask.value = null;
     await loadTasks();
-    ElMessage.success(response.message || t('warehouse.pendingpurchasereceivingpanel.text_012286a7a777'));
+    notify.success(response.message || t('warehouse.pendingpurchasereceivingpanel.text_012286a7a777'));
     notifyTaskDataChanged();
   } finally {
     closingTask.value = false;
@@ -790,11 +821,11 @@ async function openCustomerReceive(task: CustomerSuppliedReceivingTask) {
   if (openingTaskId.value) return;
   const line = customerTaskItem(task);
   if (!line) {
-    ElMessage.error(t('warehouse.pendingpurchasereceivingpanel.text_953881078188'));
+    notify.error(t('warehouse.pendingpurchasereceivingpanel.text_953881078188'));
     return;
   }
   if (!(Number(line.remainingReceivableQuantity) > 0)) {
-    ElMessage.warning(t('warehouse.pendingpurchasereceivingpanel.text_07fa8339452c'));
+    notify.warning(t('warehouse.pendingpurchasereceivingpanel.text_07fa8339452c'));
     return;
   }
   openingTaskId.value = task.taskId;
@@ -824,7 +855,7 @@ async function openCustomerReceive(task: CustomerSuppliedReceivingTask) {
     };
     customerDialogVisible.value = true;
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : t('warehouse.pendingpurchasereceivingpanel.text_236e14eda661'));
+    notify.error(error instanceof Error ? error.message : t('warehouse.pendingpurchasereceivingpanel.text_236e14eda661'));
     selectedCustomerTask.value = null;
   } finally {
     openingTaskId.value = '';
@@ -836,23 +867,23 @@ async function confirmCustomerReceipt() {
   const line = task ? customerTaskItem(task) : null;
   if (!task || !line || customerConfirming.value) return;
   const quantity = Number(customerForm.value.receivedQuantity);
-  if (!(quantity > 0)) return ElMessage.warning(t('warehouse.pendingpurchasereceivingpanel.text_0ccebaad05bb'));
+  if (!(quantity > 0)) return notify.warning(t('warehouse.pendingpurchasereceivingpanel.text_0ccebaad05bb'));
   if (quantity > Number(line.remainingReceivableQuantity)) {
-    return ElMessage.error(t('warehouse.pendingpurchasereceivingpanel.message_ec932c33b928', { value1: String(fmtQty(line.remainingReceivableQuantity)), value2: String(localizedUnit(line.unit)) }));
+    return notify.error(t('warehouse.pendingpurchasereceivingpanel.message_ec932c33b928', { value1: String(fmtQty(line.remainingReceivableQuantity)), value2: String(localizedUnit(line.unit)) }));
   }
   if (customerAttachmentQueue.value.pending > 0) {
-    ElMessage.warning(t('warehouse.pendingpurchasereceivingpanel.text_456ea8d7f23e'));
+    notify.warning(t('warehouse.pendingpurchasereceivingpanel.text_456ea8d7f23e'));
     return;
   }
   if (customerAttachmentQueue.value.failed > 0) {
-    ElMessage.error(t('warehouse.pendingpurchasereceivingpanel.text_9cc1bc19a516'));
+    notify.error(t('warehouse.pendingpurchasereceivingpanel.text_9cc1bc19a516'));
     return;
   }
   customerExpiredTouched.value = true;
-  if (customerExpiredErr.value) return ElMessage.warning(customerExpiredErr.value);
+  if (customerExpiredErr.value) return notify.warning(customerExpiredErr.value);
   customerConfirming.value = true;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('warehouse.pendingpurchasereceivingpanel.message_daa171703d15', { value1: String(task.salesOrderNo), value2: String(task.customerName), value3: String(line.materialName), value4: String(fmtQty(quantity)), value5: String(localizedUnit(line.unit)), value6: String(expiredConfirmLine(customerForm.value)) }),
       t('warehouse.pendingpurchasereceivingpanel.text_420cd1a45c65'),
       { type: 'warning', confirmButtonText: t('warehouse.pendingpurchasereceivingpanel.text_420cd1a45c65'), cancelButtonText: t('warehouse.pendingpurchasereceivingpanel.text_d2bd032084bf') },
@@ -864,7 +895,7 @@ async function confirmCustomerReceipt() {
       idempotencyKey: customerIdempotencyKey.value,
     });
     if (!response.success) return;
-    ElMessage.success(t('warehouse.pendingpurchasereceivingpanel.text_23941bcb9468'));
+    notify.success(t('warehouse.pendingpurchasereceivingpanel.text_23941bcb9468'));
     customerDialogVisible.value = false;
     await loadTasks();
     notifyTaskDataChanged();
@@ -943,14 +974,14 @@ function arrivalOwnershipLabel(task: CustomerMaterialArrivalTask): string {
 async function confirmArrivalReceipt() {
   const task = selectedArrivalTask.value;
   if (!task || arrivalConfirming.value) return;
-  if (!arrivalForm.value.materialTypeId) return ElMessage.warning(t('warehouse.pendingpurchasereceivingpanel.text_8dfcfb3c73c0'));
-  if (!arrivalForm.value.warehouseId) return ElMessage.warning(t('warehouse.pendingpurchasereceivingpanel.text_91684156f375'));
-  if (!(Number(arrivalForm.value.receivedQuantity) > 0)) return ElMessage.warning(t('warehouse.pendingpurchasereceivingpanel.text_0ccebaad05bb'));
+  if (!arrivalForm.value.materialTypeId) return notify.warning(t('warehouse.pendingpurchasereceivingpanel.text_8dfcfb3c73c0'));
+  if (!arrivalForm.value.warehouseId) return notify.warning(t('warehouse.pendingpurchasereceivingpanel.text_91684156f375'));
+  if (!(Number(arrivalForm.value.receivedQuantity) > 0)) return notify.warning(t('warehouse.pendingpurchasereceivingpanel.text_0ccebaad05bb'));
   arrivalExpiredTouched.value = true;
-  if (arrivalExpiredErr.value) return ElMessage.warning(arrivalExpiredErr.value);
+  if (arrivalExpiredErr.value) return notify.warning(arrivalExpiredErr.value);
   arrivalConfirming.value = true;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('warehouse.pendingpurchasereceivingpanel.message_5e01d84f269e', { value1: String(task.sourceNumber), value2: String(arrivalReasonLabel(task)), value3: String(task.customerName || t('warehouse.pendingpurchasereceivingpanel.text_d2be53d837ba')), value4: String(arrivalForm.value.materialName), value5: String(fmtQty(arrivalForm.value.receivedQuantity)), value6: String(localizedUnit(arrivalForm.value.unit)), value7: String(arrivalOwnershipLabel(task)), value8: String(expiredConfirmLine(arrivalForm.value)) }),
       t('warehouse.pendingpurchasereceivingpanel.text_cd7341373ad3'),
       { type: 'warning', confirmButtonText: t('warehouse.pendingpurchasereceivingpanel.text_f1f3965f6080'), cancelButtonText: t('warehouse.pendingpurchasereceivingpanel.text_d2bd032084bf') },
@@ -965,7 +996,7 @@ async function confirmArrivalReceipt() {
       expiredReason: expiredReasonToSend(arrivalForm.value),
     });
     if (!response.success) return;
-    ElMessage.success(arrivalForm.value.completeNotice
+    notify.success(arrivalForm.value.completeNotice
       ? t('warehouse.pendingpurchasereceivingpanel.text_8a9bfefaf65e')
       : t('warehouse.pendingpurchasereceivingpanel.text_e974bac873eb'));
     arrivalDialogVisible.value = false;
@@ -1046,10 +1077,10 @@ defineExpose({ loadTasks });
         <h3>{{ t('warehouse.pendingpurchasereceivingpanel.text_f7b55466c6de') }}</h3>
         <p>{{ t('warehouse.pendingpurchasereceivingpanel.text_f12168272c0d') }}</p>
       </div>
-      <el-button :icon="Refresh" :loading="loading" @click="loadTasks">{{ t('warehouse.pendingpurchasereceivingpanel.text_9ce0f4560e24') }}</el-button>
+      <CompatButton icon="i-lucide-refresh-cw" :loading="loading" @click="loadTasks">{{ t('warehouse.pendingpurchasereceivingpanel.text_9ce0f4560e24') }}</CompatButton>
     </div>
 
-    <el-alert
+    <CompatAlert
       v-if="highlightedSource && tasks.length === 0 && !loading"
       type="warning"
       :closable="false"
@@ -1058,152 +1089,152 @@ defineExpose({ loadTasks });
       :description="t('warehouse.pendingpurchasereceivingpanel.description_d794d2487251')"
     />
 
-    <el-table
+    <CompatTable
       :data="filteredTasks"
-      v-loading="loading"
+      :loading="loading"
       :row-class-name="taskRowClass"
       :empty-text="t('warehouse.pendingpurchasereceivingpanel.empty_text_7c0142d0778c')"
       border
       row-key="taskId"
     >
-      <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_6320b4a8722a')" width="115" fixed="left">
+      <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_6320b4a8722a')" width="115" fixed="left">
         <template #default="{ row }">
-          <el-tag type="danger" effect="dark">{{ row.receiptConflict ? t('warehouse.pendingpurchasereceivingpanel.text_19d8f821d1d5') : receivingLifecycleLabel(row) }}</el-tag>
+          <CompatTag type="danger" effect="dark">{{ row.receiptConflict ? t('warehouse.pendingpurchasereceivingpanel.text_19d8f821d1d5') : receivingLifecycleLabel(row) }}</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_a488e93d69cc')" width="105"><template #default="{ row }">{{ sourceLabel(row) }}</template></el-table-column>
-      <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_1f71a4db5d58')" min-width="175" show-overflow-tooltip>
+      </CompatTableColumn>
+      <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_a488e93d69cc')" width="105"><template #default="{ row }">{{ sourceLabel(row) }}</template></CompatTableColumn>
+      <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_1f71a4db5d58')" min-width="175" show-overflow-tooltip>
         <template #default="{ row }">{{ sourceNumber(row) }}</template>
-      </el-table-column>
-      <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_3b5cb3875aeb')" min-width="170" show-overflow-tooltip>
+      </CompatTableColumn>
+      <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_3b5cb3875aeb')" min-width="170" show-overflow-tooltip>
         <template #default="{ row }">{{ counterparty(row) }}</template>
-      </el-table-column>
-      <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_7abda9467319')" width="125">
+      </CompatTableColumn>
+      <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_7abda9467319')" width="125">
         <template #default="{ row }">
           <span :class="{ overdue: isPurchaseTask(row) && isOverdue(row) }">{{ expectedArrival(row) }}</span>
         </template>
-      </el-table-column>
-      <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_750506b1d100')" min-width="260" show-overflow-tooltip>
+      </CompatTableColumn>
+      <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_750506b1d100')" min-width="260" show-overflow-tooltip>
         <template #default="{ row }">{{ taskMaterialSummary(row) }}</template>
-      </el-table-column>
-      <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_19a908ffd1ae')" min-width="120">
+      </CompatTableColumn>
+      <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_19a908ffd1ae')" min-width="120">
         <template #default="{ row }">{{ plannedQuantity(row) }}</template>
-      </el-table-column>
-      <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_b996e89ae522')" min-width="120">
+      </CompatTableColumn>
+      <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_b996e89ae522')" min-width="120">
         <template #default="{ row }">{{ receivedQuantity(row) }}</template>
-      </el-table-column>
-      <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_1e3679dec639')" min-width="120">
+      </CompatTableColumn>
+      <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_1e3679dec639')" min-width="120">
         <template #default="{ row }">{{ draftQuantity(row) }}</template>
-      </el-table-column>
-      <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_a28b8e374aff')" min-width="120">
+      </CompatTableColumn>
+      <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_a28b8e374aff')" min-width="120">
         <template #default="{ row }"><strong>{{ remainingQuantity(row) }}</strong></template>
-      </el-table-column>
-      <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_89b2ecbe1f09')" min-width="130">
+      </CompatTableColumn>
+      <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_89b2ecbe1f09')" min-width="130">
         <template #default="{ row }">{{ taskWarehouse(row) }}</template>
-      </el-table-column>
-      <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_756122ee6296')" width="125">
+      </CompatTableColumn>
+      <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_756122ee6296')" width="125">
         <template #default="{ row }">{{ row.responsibleName || t('warehouse.pendingpurchasereceivingpanel.text_85274ef9ddb2') }}</template>
-      </el-table-column>
-      <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_ed31fbb483ee')" width="205" fixed="right">
+      </CompatTableColumn>
+      <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_ed31fbb483ee')" width="205" fixed="right">
         <template #default="{ row }">
           <div v-if="canWrite && isPurchaseTask(row)" class="task-actions">
-            <el-button type="danger" :disabled="row.receiptConflict || Boolean(openingTaskId)"
+            <CompatButton type="danger" :disabled="row.receiptConflict || Boolean(openingTaskId)"
               :loading="openingTaskId === row.purchaseOrderId" @click="openReceive(row)">
               {{ row.activeReceiptId ? t('warehouse.pendingpurchasereceivingpanel.text_1fe4806d36b5') : t('warehouse.pendingpurchasereceivingpanel.text_f4c5c6e23dd4') }}
-            </el-button>
-            <el-tooltip
+            </CompatButton>
+            <CompatTooltip
               :content="row.activeReceiptCount > 0 ? t('warehouse.pendingpurchasereceivingpanel.text_1410c4f54799') : t('warehouse.pendingpurchasereceivingpanel.text_fc8977a57aeb')"
               placement="top"
             >
               <span>
-                <el-button
+                <CompatButton
                   link
                   type="danger"
                   :disabled="row.activeReceiptCount > 0 || Boolean(openingTaskId)"
                   @click="openShortClose(row)"
                 >
                   {{ t('warehouse.pendingpurchasereceivingpanel.text_dae985dfd1fa') }}
-                </el-button>
+                </CompatButton>
               </span>
-            </el-tooltip>
+            </CompatTooltip>
           </div>
-          <el-button v-else-if="canWrite && isCustomerSuppliedTask(row)" type="danger" :disabled="row.receiptConflict || Boolean(openingTaskId)"
+          <CompatButton v-else-if="canWrite && isCustomerSuppliedTask(row)" type="danger" :disabled="row.receiptConflict || Boolean(openingTaskId)"
             :loading="openingTaskId === row.taskId" @click="openCustomerReceive(row)">
             {{ row.activeReceiptId ? t('warehouse.pendingpurchasereceivingpanel.text_1fe4806d36b5') : t('warehouse.pendingpurchasereceivingpanel.text_f4c5c6e23dd4') }}
-          </el-button>
-          <el-button v-else-if="canWrite && isCustomerMaterialArrivalTask(row)" type="danger"
+          </CompatButton>
+          <CompatButton v-else-if="canWrite && isCustomerMaterialArrivalTask(row)" type="danger"
             :disabled="Boolean(openingTaskId)" :loading="openingTaskId === row.taskId"
             @click="openArrivalReceive(row)">
             {{ t('warehouse.pendingpurchasereceivingpanel.text_b6c1f6ad1426') }}
-          </el-button>
+          </CompatButton>
           <span v-else>{{ t('warehouse.pendingpurchasereceivingpanel.text_3b5ec3533b0e') }}</span>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
-    <el-dialog v-model="dialogVisible" :title="t('warehouse.pendingpurchasereceivingpanel.message_ae119f3a5f5a', { value1: String(selectedTask?.orderNumber || '') })"
+    <CompatDialog v-model="dialogVisible" :title="t('warehouse.pendingpurchasereceivingpanel.message_ae119f3a5f5a', { value1: String(selectedTask?.orderNumber || '') })"
       width="min(920px, calc(100vw - 32px))" :close-on-click-modal="false">
       <template v-if="selectedTask">
-        <el-descriptions :column="3" border>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_a488e93d69cc')">{{ t('warehouse.pendingpurchasereceivingpanel.text_f000dd828332') }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_0e1e9a37fb35')">{{ selectedTask.orderNumber }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_033ed5945254')">{{ selectedTask.supplierName || selectedTask.supplierId }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_7abda9467319')">{{ selectedTask.expectedDeliveryDate || t('warehouse.pendingpurchasereceivingpanel.text_071dc4c4f73b') }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_d1c248c2c30e')">{{ unitGroups(selectedTask, 'receivedQuantity') }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_4370b301672e')">{{ unitGroups(selectedTask, 'remainingReceivableQuantity') }}</el-descriptions-item>
+        <CompatDescriptions :column="3" border>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_a488e93d69cc')">{{ t('warehouse.pendingpurchasereceivingpanel.text_f000dd828332') }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_0e1e9a37fb35')">{{ selectedTask.orderNumber }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_033ed5945254')">{{ selectedTask.supplierName || selectedTask.supplierId }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_7abda9467319')">{{ selectedTask.expectedDeliveryDate || t('warehouse.pendingpurchasereceivingpanel.text_071dc4c4f73b') }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_d1c248c2c30e')">{{ unitGroups(selectedTask, 'receivedQuantity') }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_4370b301672e')">{{ unitGroups(selectedTask, 'remainingReceivableQuantity') }}</CompatDescriptionsItem>
           <!--
             超收上限直接印后端 label ("不限制" / "30%")。⛔ 不许在这里写死百分比 ——
             展示写死 30% 而执行侧按别的值拦, 就是仓管员点确认吃 409、货堵在门口那个缺陷。
           -->
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_08c5d1b46cfa')">{{ selectedTask.overReceiveLimitLabel || t('warehouse.pendingpurchasereceivingpanel.text_65feea2c2ba2') }}</el-descriptions-item>
-        </el-descriptions>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_08c5d1b46cfa')">{{ selectedTask.overReceiveLimitLabel || t('warehouse.pendingpurchasereceivingpanel.text_65feea2c2ba2') }}</CompatDescriptionsItem>
+        </CompatDescriptions>
 
         <template v-if="!receipt">
-          <el-form ref="formRef" :model="form" :rules="rules" label-width="110px" class="receive-form">
-            <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_da285e139994')" prop="receiveDate">
-              <el-date-picker v-model="form.receiveDate" type="date" value-format="YYYY-MM-DD" />
-            </el-form-item>
-            <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_0f3f56c19ccd')" prop="warehouseId">
-              <el-select v-model="form.warehouseId" filterable :placeholder="t('warehouse.pendingpurchasereceivingpanel.placeholder_d78bda05fffb')" style="width:100%">
-                <el-option v-for="warehouse in warehouseOptions" :key="warehouse.id"
+          <CompatForm ref="formRef" :model="form" :rules="rules" label-width="110px" class="receive-form">
+            <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_da285e139994')" prop="receiveDate">
+              <CompatDatePicker v-model="form.receiveDate" type="date" value-format="YYYY-MM-DD" />
+            </CompatFormItem>
+            <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_0f3f56c19ccd')" prop="warehouseId">
+              <CompatSelect v-model="form.warehouseId" filterable :placeholder="t('warehouse.pendingpurchasereceivingpanel.placeholder_d78bda05fffb')" style="width:100%">
+                <CompatOption v-for="warehouse in warehouseOptions" :key="warehouse.id"
                   :label="`${warehouse.name} (${warehouse.code}) · ${WAREHOUSE_TYPE_LABELS[warehouse.type]}`" :value="warehouse.id" />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_daede9881787')"><el-input v-model="form.remark" type="textarea" :rows="2" /></el-form-item>
-          </el-form>
-          <el-table :data="form.items" border>
-            <el-table-column prop="materialName" :label="t('warehouse.pendingpurchasereceivingpanel.label_6446454e8e36')" min-width="210" />
-            <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_da95a64c0c69')" min-width="255">
+              </CompatSelect>
+            </CompatFormItem>
+            <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_daede9881787')"><CompatInput v-model="form.remark" type="textarea" :rows="2" /></CompatFormItem>
+          </CompatForm>
+          <CompatTable :data="form.items" border>
+            <CompatTableColumn prop="materialName" :label="t('warehouse.pendingpurchasereceivingpanel.label_6446454e8e36')" min-width="210" />
+            <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_da95a64c0c69')" min-width="255">
               <template #default="{ row }">
-                <el-select v-model="row.packagingKey" style="width:100%" @change="onPackagingChange(row)">
-                  <el-option
+                <CompatSelect v-model="row.packagingKey" style="width:100%" @change="onPackagingChange(row)">
+                  <CompatOption
                     v-for="option in row.packagingOptions"
                     :key="option.key"
                     :label="`${option.name} · 1${localizedUnit(option.packageUnit)}=${fmtQty(option.factor)}${localizedUnit(option.baseUnit)}`"
                     :value="option.key"
                   />
-                </el-select>
+                </CompatSelect>
               </template>
-            </el-table-column>
-            <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_885e8b8750b6')" width="190">
+            </CompatTableColumn>
+            <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_885e8b8750b6')" width="190">
               <template #default="{ row }">
-                <el-input-number v-model="row.receivedQuantity" :min="0.001" :max="remainingLimit(row)"
+                <CompatInputNumber v-model="row.receivedQuantity" :min="0.001" :max="remainingLimit(row)"
                   :precision="3" :controls="false" style="width:120px" />
                 <span class="unit-suffix">{{ localizedUnit(row.unit) }}</span>
               </template>
-            </el-table-column>
-            <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_def5aa735612')" width="150">
+            </CompatTableColumn>
+            <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_def5aa735612')" width="150">
               <template #default="{ row }">{{ baseQuantityPreview(row) }}</template>
-            </el-table-column>
-          </el-table>
+            </CompatTableColumn>
+          </CompatTable>
           <!--
             M-14 (2026-08-20): 一屏做完 —— 凭证在这里先暂存(auto-upload=false, 不带 entity-id,
             文件只留在浏览器里), 点「确认收货入库」时才连续调 create -> uploadQueued(新 receiptId)
             -> confirm。「仅保存草稿」按钮仍走老的两步流程, 作为可选的中途退出出口。
           -->
-          <el-divider content-position="left">
+          <CompatDivider content-position="left">
             <span class="required-field-label"><span class="required-marker">*</span>{{ t('warehouse.pendingpurchasereceivingpanel.text_2c9f223496fa') }}</span>
-          </el-divider>
+          </CompatDivider>
           <AttachmentDropZone
             v-if="canWrite"
             ref="stagingAttachmentRef"
@@ -1217,13 +1248,13 @@ defineExpose({ loadTasks });
             @queue-change="stagingQueue = { total: $event.total, pending: $event.pending, failed: $event.failed }"
           />
           <p v-if="createBlockReason" class="receipt-block-hint" role="alert">
-            <el-icon><WarningFilled /></el-icon>
+            <CompatIcon icon="i-lucide-triangle-alert" class="block-hint-icon" />
             <span>{{ createBlockReason }}</span>
           </p>
         </template>
 
         <template v-else>
-          <el-alert type="warning" :closable="false" show-icon
+          <CompatAlert type="warning" :closable="false" show-icon
             :title="t('warehouse.pendingpurchasereceivingpanel.message_98f3d1f3647a', { value1: String(receipt.receiveNumber), value2: String(receipt.status === 'DRAFT' ? t('warehouse.pendingpurchasereceivingpanel.text_a8b0bd9c65f7') : t('warehouse.pendingpurchasereceivingpanel.text_15fef04b7d3b')) })"
             :description="t('warehouse.pendingpurchasereceivingpanel.description_0c1cc9e06ee5')" />
           <!--
@@ -1231,22 +1262,22 @@ defineExpose({ loadTasks });
             纯文本, 分批收货想改小/改大都做不到, 只能删了重建, 而删除入口又不存在, 三条叠成死锁。
             这里改数量, 点「确认收货入库」时会先 PUT .../items 落到后端再确认(见 updateAndConfirmReceipt)。
           -->
-          <el-table :data="receipt.items" border class="receipt-lines">
-            <el-table-column prop="materialName" :label="t('warehouse.pendingpurchasereceivingpanel.label_6446454e8e36')" min-width="220" />
-            <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_885e8b8750b6')" width="200">
+          <CompatTable :data="receipt.items" border class="receipt-lines">
+            <CompatTableColumn prop="materialName" :label="t('warehouse.pendingpurchasereceivingpanel.label_6446454e8e36')" min-width="220" />
+            <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_885e8b8750b6')" width="200">
               <template #default="{ row }">
-                <el-input-number v-model="row.receivedQuantity" :min="0.001" :max="remainingLimitForReceiptRow(row)"
+                <CompatInputNumber v-model="row.receivedQuantity" :min="0.001" :max="remainingLimitForReceiptRow(row)"
                   :precision="3" :controls="false" style="width:120px" />
                 <span class="unit-suffix">{{ localizedUnit(row.unit) }}</span>
               </template>
-            </el-table-column>
-          </el-table>
+            </CompatTableColumn>
+          </CompatTable>
           <p class="draft-editable-hint">
             {{ t('warehouse.pendingpurchasereceivingpanel.text_eb744e405eec') }}
           </p>
-          <el-divider content-position="left">
+          <CompatDivider content-position="left">
             <span class="required-field-label"><span class="required-marker">*</span>{{ t('warehouse.pendingpurchasereceivingpanel.text_2c9f223496fa') }}</span>
-          </el-divider>
+          </CompatDivider>
           <AttachmentList entity-type="PURCHASE_RECEIPT" :entity-id="receipt.id" :factory-id="factoryId"
             :refresh-key="attachmentRefreshKey" :empty-text="t('warehouse.pendingpurchasereceivingpanel.empty_text_3265009e9d20')"
             @count-change="attachmentCount = $event" />
@@ -1259,164 +1290,164 @@ defineExpose({ loadTasks });
             这里把同一份 receiptBlockReason 显式渲染出来 —— 一处来源, 不会与按钮的判据漂开。
           -->
           <p v-if="receiptBlockReason" class="receipt-block-hint" role="alert">
-            <el-icon><WarningFilled /></el-icon>
+            <CompatIcon icon="i-lucide-triangle-alert" class="block-hint-icon" />
             <span>{{ receiptBlockReason }}</span>
           </p>
         </template>
       </template>
 
       <template #footer>
-        <el-button @click="dialogVisible = false">{{ t('warehouse.pendingpurchasereceivingpanel.text_3fd47edce45b') }}</el-button>
+        <CompatButton @click="dialogVisible = false">{{ t('warehouse.pendingpurchasereceivingpanel.text_3fd47edce45b') }}</CompatButton>
         <template v-if="!receipt">
           <!-- M-14: 「仅保存草稿」是可选的中途退出出口, 不是必经之路 -->
-          <el-button data-testid="purchase-receive-save" link :disabled="confirming" :loading="submitting" @click="createReceipt">{{ t('warehouse.pendingpurchasereceivingpanel.text_232bdad3b1f6') }}</el-button>
-          <el-button type="primary" :loading="confirming" :disabled="!!createBlockReason"
+          <CompatButton data-testid="purchase-receive-save" link :disabled="confirming" :loading="submitting" @click="createReceipt">{{ t('warehouse.pendingpurchasereceivingpanel.text_232bdad3b1f6') }}</CompatButton>
+          <CompatButton type="primary" :loading="confirming" :disabled="!!createBlockReason"
                 :title="createBlockReason || undefined"
-                @click="createAndConfirmReceipt">{{ t('warehouse.pendingpurchasereceivingpanel.text_36b5983ac355') }}</el-button>
+                @click="createAndConfirmReceipt">{{ t('warehouse.pendingpurchasereceivingpanel.text_36b5983ac355') }}</CompatButton>
         </template>
         <template v-else-if="receipt.status === 'DRAFT'">
           <!-- M-15: 建错的草稿不再是死胡同, 可以作废后重新收货 -->
-          <el-button type="danger" link :loading="cancelling" :disabled="confirming" @click="cancelDraftReceipt">{{ t('warehouse.pendingpurchasereceivingpanel.text_3d3492370d40') }}</el-button>
-            <el-button data-testid="purchase-receive-confirm" type="success" :loading="confirming"
+          <CompatButton type="danger" link :loading="cancelling" :disabled="confirming" @click="cancelDraftReceipt">{{ t('warehouse.pendingpurchasereceivingpanel.text_3d3492370d40') }}</CompatButton>
+            <CompatButton data-testid="purchase-receive-confirm" type="success" :loading="confirming"
                 :disabled="!!receiptBlockReason" :title="receiptBlockReason || undefined"
-                @click="updateAndConfirmReceipt">{{ t('warehouse.pendingpurchasereceivingpanel.text_36b5983ac355') }}</el-button>
+                @click="updateAndConfirmReceipt">{{ t('warehouse.pendingpurchasereceivingpanel.text_36b5983ac355') }}</CompatButton>
         </template>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
-    <el-dialog
+    <CompatDialog
       v-model="arrivalDialogVisible"
       :title="t('warehouse.pendingpurchasereceivingpanel.message_2767ac1c7689', { value1: String(selectedArrivalTask?.sourceNumber || '') })"
       width="min(760px, calc(100vw - 32px))"
       :close-on-click-modal="false"
     >
       <template v-if="selectedArrivalTask">
-        <el-alert
+        <CompatAlert
           type="info"
           :closable="false"
           show-icon
           :title="t('warehouse.pendingpurchasereceivingpanel.title_192cbfda0c7f')"
         />
-        <el-descriptions :column="2" border class="customer-task-context">
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_ef8e791a45ca')">{{ selectedArrivalTask.sourceNumber }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_13398c19a285')">{{ arrivalReasonLabel(selectedArrivalTask) }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_911d6bb9fd90')">{{ selectedArrivalTask.customerName || t('warehouse.pendingpurchasereceivingpanel.text_d2be53d837ba') }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_26b31ccc8041')">{{ arrivalOwnershipLabel(selectedArrivalTask) }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_b97972ddb778')">{{ expectedArrival(selectedArrivalTask) }}</el-descriptions-item>
-        </el-descriptions>
-        <el-form label-width="112px" class="receive-form">
-          <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_fcc6b7d90d73')" required>
-            <el-select v-model="arrivalForm.materialTypeId" filterable :placeholder="t('warehouse.pendingpurchasereceivingpanel.placeholder_991b791e12bf')" style="width: 100%" @change="onArrivalMaterialChange">
-              <el-option
+        <CompatDescriptions :column="2" border class="customer-task-context">
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_ef8e791a45ca')">{{ selectedArrivalTask.sourceNumber }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_13398c19a285')">{{ arrivalReasonLabel(selectedArrivalTask) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_911d6bb9fd90')">{{ selectedArrivalTask.customerName || t('warehouse.pendingpurchasereceivingpanel.text_d2be53d837ba') }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_26b31ccc8041')">{{ arrivalOwnershipLabel(selectedArrivalTask) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_b97972ddb778')">{{ expectedArrival(selectedArrivalTask) }}</CompatDescriptionsItem>
+        </CompatDescriptions>
+        <CompatForm label-width="112px" class="receive-form">
+          <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_fcc6b7d90d73')" required>
+            <CompatSelect v-model="arrivalForm.materialTypeId" filterable :placeholder="t('warehouse.pendingpurchasereceivingpanel.placeholder_991b791e12bf')" style="width: 100%" @change="onArrivalMaterialChange">
+              <CompatOption
                 v-for="material in materialOptions"
                 :key="material.id"
                 :label="`${material.name} (${material.code || t('warehouse.pendingpurchasereceivingpanel.text_c9b09ed0e611')})`"
                 :value="material.id"
               />
-            </el-select>
-          </el-form-item>
-          <el-row :gutter="12">
-            <el-col :span="12">
-              <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_885e8b8750b6')" required>
-                <el-input-number v-model="arrivalForm.receivedQuantity" :min="0.01" :precision="2" :controls="false" style="width: 100%" />
+            </CompatSelect>
+          </CompatFormItem>
+          <CompatRow :gutter="12">
+            <CompatCol :span="12">
+              <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_885e8b8750b6')" required>
+                <CompatInputNumber v-model="arrivalForm.receivedQuantity" :min="0.01" :precision="2" :controls="false" style="width: 100%" />
                 <span class="unit-suffix">{{ localizedUnit(arrivalForm.unit) || t('warehouse.pendingpurchasereceivingpanel.text_ec978b4daaaa') }}</span>
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_f1cf819c956d')" required>
-                <el-select v-model="arrivalForm.warehouseId" filterable :placeholder="t('warehouse.pendingpurchasereceivingpanel.placeholder_cf2c462fe3d8')" style="width: 100%">
-                  <el-option
+              </CompatFormItem>
+            </CompatCol>
+            <CompatCol :span="12">
+              <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_f1cf819c956d')" required>
+                <CompatSelect v-model="arrivalForm.warehouseId" filterable :placeholder="t('warehouse.pendingpurchasereceivingpanel.placeholder_cf2c462fe3d8')" style="width: 100%">
+                  <CompatOption
                     v-for="warehouse in warehouseOptions"
                     :key="warehouse.id"
                     :label="`${warehouse.name} (${warehouse.code})`"
                     :value="warehouse.id"
                   />
-                </el-select>
-              </el-form-item>
-            </el-col>
-          </el-row>
-          <el-row :gutter="12">
-            <el-col :span="12"><el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_5f7ee6022bd9')"><el-date-picker v-model="arrivalForm.productionDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item></el-col>
-            <el-col :span="12"><el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_7589d263a38d')"><el-date-picker v-model="arrivalForm.expireDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item></el-col>
-          </el-row>
+                </CompatSelect>
+              </CompatFormItem>
+            </CompatCol>
+          </CompatRow>
+          <CompatRow :gutter="12">
+            <CompatCol :span="12"><CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_5f7ee6022bd9')"><CompatDatePicker v-model="arrivalForm.productionDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></CompatFormItem></CompatCol>
+            <CompatCol :span="12"><CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_7589d263a38d')"><CompatDatePicker v-model="arrivalForm.expireDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></CompatFormItem></CompatCol>
+          </CompatRow>
           <template v-if="expiredDays(arrivalForm.expireDate, new Date()) > 0">
             <p class="expired-hint" data-testid="arrivalForm-expired-hint">{{ expiredHint(arrivalForm.expireDate, new Date()) }}</p>
-            <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_3e627bd06eff')" :error="arrivalExpiredErr" required>
-              <el-select v-model="arrivalForm.expiredReason" filterable allow-create default-first-option :placeholder="t('warehouse.pendingpurchasereceivingpanel.placeholder_706968e9dd7f')" style="width: 100%" data-testid="arrivalForm-expired-reason">
-                <el-option v-for="key in expiredReasonKeys" :key="key" :label="t(key)" :value="zh(key)" />
-              </el-select>
-            </el-form-item>
+            <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_3e627bd06eff')" :error="arrivalExpiredErr" required>
+              <CompatSelect v-model="arrivalForm.expiredReason" filterable allow-create default-first-option :placeholder="t('warehouse.pendingpurchasereceivingpanel.placeholder_706968e9dd7f')" style="width: 100%" data-testid="arrivalForm-expired-reason">
+                <CompatOption v-for="key in expiredReasonKeys" :key="key" :label="t(key)" :value="zh(key)" />
+              </CompatSelect>
+            </CompatFormItem>
           </template>
-          <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_160ed1ca9f14')"><el-input v-model="arrivalForm.externalBatchNumber" maxlength="100" /></el-form-item>
-          <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_a9d0edf1196c')"><el-input v-model="arrivalForm.contractNumber" maxlength="100" /></el-form-item>
-          <el-row :gutter="12">
-            <el-col :span="12"><el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_3b1242372913')"><el-input v-model="arrivalForm.factoryNumber" maxlength="100" /></el-form-item></el-col>
-            <el-col :span="12"><el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_bcd81d712b77')"><el-input-number v-model="arrivalForm.boxCount" :min="0" :precision="0" :controls="false" style="width:100%" /></el-form-item></el-col>
-          </el-row>
-          <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_f4807f3dc756')"><el-input v-model="arrivalForm.originPlace" maxlength="200" /></el-form-item>
-          <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_daede9881787')"><el-input v-model="arrivalForm.notes" type="textarea" :rows="2" maxlength="500" /></el-form-item>
-          <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_6b0607d22a1a')">
-            <el-radio-group v-model="arrivalForm.completeNotice">
-              <el-radio-button :value="true">{{ t('warehouse.pendingpurchasereceivingpanel.text_ddde8bc2eca0') }}</el-radio-button>
-              <el-radio-button :value="false">{{ t('warehouse.pendingpurchasereceivingpanel.text_64383803c074') }}</el-radio-button>
-            </el-radio-group>
-          </el-form-item>
-        </el-form>
+          <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_160ed1ca9f14')"><CompatInput v-model="arrivalForm.externalBatchNumber" maxlength="100" /></CompatFormItem>
+          <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_a9d0edf1196c')"><CompatInput v-model="arrivalForm.contractNumber" maxlength="100" /></CompatFormItem>
+          <CompatRow :gutter="12">
+            <CompatCol :span="12"><CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_3b1242372913')"><CompatInput v-model="arrivalForm.factoryNumber" maxlength="100" /></CompatFormItem></CompatCol>
+            <CompatCol :span="12"><CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_bcd81d712b77')"><CompatInputNumber v-model="arrivalForm.boxCount" :min="0" :precision="0" :controls="false" style="width:100%" /></CompatFormItem></CompatCol>
+          </CompatRow>
+          <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_f4807f3dc756')"><CompatInput v-model="arrivalForm.originPlace" maxlength="200" /></CompatFormItem>
+          <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_daede9881787')"><CompatInput v-model="arrivalForm.notes" type="textarea" :rows="2" maxlength="500" /></CompatFormItem>
+          <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_6b0607d22a1a')">
+            <CompatRadioGroup v-model="arrivalForm.completeNotice">
+              <CompatRadioButton :value="true">{{ t('warehouse.pendingpurchasereceivingpanel.text_ddde8bc2eca0') }}</CompatRadioButton>
+              <CompatRadioButton :value="false">{{ t('warehouse.pendingpurchasereceivingpanel.text_64383803c074') }}</CompatRadioButton>
+            </CompatRadioGroup>
+          </CompatFormItem>
+        </CompatForm>
       </template>
       <template #footer>
-        <el-button @click="arrivalDialogVisible = false">{{ t('warehouse.pendingpurchasereceivingpanel.text_3fd47edce45b') }}</el-button>
-        <el-button type="success" :loading="arrivalConfirming" @click="confirmArrivalReceipt">{{ t('warehouse.pendingpurchasereceivingpanel.text_f1f3965f6080') }}</el-button>
+        <CompatButton @click="arrivalDialogVisible = false">{{ t('warehouse.pendingpurchasereceivingpanel.text_3fd47edce45b') }}</CompatButton>
+        <CompatButton type="success" :loading="arrivalConfirming" @click="confirmArrivalReceipt">{{ t('warehouse.pendingpurchasereceivingpanel.text_f1f3965f6080') }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
-    <el-dialog
+    <CompatDialog
       v-model="closeDialogVisible"
       :title="t('warehouse.pendingpurchasereceivingpanel.message_cebbb7bbc9c6', { value1: String(selectedCloseTask?.orderNumber || '') })"
       width="min(760px, calc(100vw - 32px))"
       :close-on-click-modal="false"
     >
       <template v-if="selectedCloseTask">
-        <el-alert
+        <CompatAlert
           type="warning"
           :closable="false"
           show-icon
           :title="t('warehouse.pendingpurchasereceivingpanel.title_9d2a639f38a3')"
           :description="t('warehouse.pendingpurchasereceivingpanel.description_27934c303d79')"
         />
-        <el-descriptions :column="2" border class="short-close-context">
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_0e1e9a37fb35')">{{ selectedCloseTask.orderNumber }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_033ed5945254')">{{ selectedCloseTask.supplierName || selectedCloseTask.supplierId }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_19a908ffd1ae')">{{ plannedQuantity(selectedCloseTask) }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_b996e89ae522')">{{ receivedQuantity(selectedCloseTask) }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_2780febb2832')" :span="2">
+        <CompatDescriptions :column="2" border class="short-close-context">
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_0e1e9a37fb35')">{{ selectedCloseTask.orderNumber }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_033ed5945254')">{{ selectedCloseTask.supplierName || selectedCloseTask.supplierId }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_19a908ffd1ae')">{{ plannedQuantity(selectedCloseTask) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_b996e89ae522')">{{ receivedQuantity(selectedCloseTask) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_2780febb2832')" :span="2">
             <strong class="shortfall-value">{{ remainingQuantity(selectedCloseTask) }}</strong>
-          </el-descriptions-item>
-        </el-descriptions>
-        <el-table :data="selectedCloseTask.items" border class="short-close-lines">
-          <el-table-column prop="materialName" :label="t('warehouse.pendingpurchasereceivingpanel.label_6446454e8e36')" min-width="220" />
-          <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_0f6b1949b093')" width="130">
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
+        <CompatTable :data="selectedCloseTask.items" border class="short-close-lines">
+          <CompatTableColumn prop="materialName" :label="t('warehouse.pendingpurchasereceivingpanel.label_6446454e8e36')" min-width="220" />
+          <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_0f6b1949b093')" width="130">
             <template #default="{ row }">{{ fmtQty(row.orderedQuantity) }}{{ localizedUnit(row.unit) }}</template>
-          </el-table-column>
-          <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_d56a511f498f')" width="130">
+          </CompatTableColumn>
+          <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_d56a511f498f')" width="130">
             <template #default="{ row }">{{ fmtQty(row.receivedQuantity) }}{{ localizedUnit(row.unit) }}</template>
-          </el-table-column>
-          <el-table-column :label="t('warehouse.pendingpurchasereceivingpanel.label_38ef496a2b55')" width="130">
+          </CompatTableColumn>
+          <CompatTableColumn :label="t('warehouse.pendingpurchasereceivingpanel.label_38ef496a2b55')" width="130">
             <template #default="{ row }"><strong>{{ fmtQty(shortfallForItem(row)) }}{{ localizedUnit(row.unit) }}</strong></template>
-          </el-table-column>
-        </el-table>
-        <el-form label-width="110px" class="short-close-form">
-          <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_56ab35a1d421')" required>
-            <el-select v-model="closeForm.reasonCode" :placeholder="t('warehouse.pendingpurchasereceivingpanel.placeholder_1654ec1d7d00')" style="width: 100%">
-              <el-option
+          </CompatTableColumn>
+        </CompatTable>
+        <CompatForm label-width="110px" class="short-close-form">
+          <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_56ab35a1d421')" required>
+            <CompatSelect v-model="closeForm.reasonCode" :placeholder="t('warehouse.pendingpurchasereceivingpanel.placeholder_1654ec1d7d00')" style="width: 100%">
+              <CompatOption
                 v-for="option in closeReasonOptions"
                 :key="option.value"
                 :label="option.label"
                 :value="option.value"
               />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_6f3ebd2d3e87')" :required="closeForm.reasonCode === 'OTHER'">
-            <el-input
+            </CompatSelect>
+          </CompatFormItem>
+          <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_6f3ebd2d3e87')" :required="closeForm.reasonCode === 'OTHER'">
+            <CompatInput
               v-model="closeForm.notes"
               type="textarea"
               :rows="3"
@@ -1424,47 +1455,47 @@ defineExpose({ loadTasks });
               show-word-limit
               :placeholder="t('warehouse.pendingpurchasereceivingpanel.placeholder_6cff4fd6badc')"
             />
-          </el-form-item>
-        </el-form>
+          </CompatFormItem>
+        </CompatForm>
       </template>
       <template #footer>
-        <el-button :disabled="closingTask" @click="closeDialogVisible = false">{{ t('warehouse.pendingpurchasereceivingpanel.text_2cd0f3be8738') }}</el-button>
-        <el-button type="danger" :loading="closingTask" @click="submitShortClose">
+        <CompatButton :disabled="closingTask" @click="closeDialogVisible = false">{{ t('warehouse.pendingpurchasereceivingpanel.text_2cd0f3be8738') }}</CompatButton>
+        <CompatButton type="danger" :loading="closingTask" @click="submitShortClose">
           {{ t('warehouse.pendingpurchasereceivingpanel.text_f3295933bd45') }}
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
-    <el-dialog
+    <CompatDialog
       v-model="customerDialogVisible"
       :title="t('warehouse.pendingpurchasereceivingpanel.message_db220c7891ce', { value1: String(selectedCustomerTask?.salesOrderNo || '') })"
       width="min(820px, calc(100vw - 32px))"
       :close-on-click-modal="false"
     >
       <template v-if="selectedCustomerTask && selectedCustomerLine">
-        <el-alert
+        <CompatAlert
           type="warning"
           :closable="false"
           show-icon
           :title="t('warehouse.pendingpurchasereceivingpanel.title_144c61326068')"
         />
-        <el-descriptions :column="2" border class="customer-task-context">
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_a488e93d69cc')">{{ t('warehouse.pendingpurchasereceivingpanel.text_4478d9d5afd5') }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_68bd4b5a1bf2')">{{ selectedCustomerTask.salesOrderNo }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_ad4af312dbc2')">{{ selectedCustomerTask.customerName }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_26b31ccc8041')">{{ t('warehouse.pendingpurchasereceivingpanel.text_0c5f3f6ccd45') }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_6446454e8e36')">{{ selectedCustomerLine.materialName }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_0f3f56c19ccd')">{{ taskWarehouse(selectedCustomerTask) }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_a433acb2fcb5')">{{ fmtQty(selectedCustomerLine.orderedQuantity) }}{{ localizedUnit(selectedCustomerLine.unit) }}</el-descriptions-item>
-          <el-descriptions-item :label="t('warehouse.pendingpurchasereceivingpanel.label_b5a4d6618a16')">
+        <CompatDescriptions :column="2" border class="customer-task-context">
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_a488e93d69cc')">{{ t('warehouse.pendingpurchasereceivingpanel.text_4478d9d5afd5') }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_68bd4b5a1bf2')">{{ selectedCustomerTask.salesOrderNo }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_ad4af312dbc2')">{{ selectedCustomerTask.customerName }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_26b31ccc8041')">{{ t('warehouse.pendingpurchasereceivingpanel.text_0c5f3f6ccd45') }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_6446454e8e36')">{{ selectedCustomerLine.materialName }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_0f3f56c19ccd')">{{ taskWarehouse(selectedCustomerTask) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_a433acb2fcb5')">{{ fmtQty(selectedCustomerLine.orderedQuantity) }}{{ localizedUnit(selectedCustomerLine.unit) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('warehouse.pendingpurchasereceivingpanel.label_b5a4d6618a16')">
             {{ fmtQty(selectedCustomerLine.receivedQuantity) }}{{ localizedUnit(selectedCustomerLine.unit) }} /
             {{ fmtQty(selectedCustomerLine.remainingReceivableQuantity) }}{{ localizedUnit(selectedCustomerLine.unit) }}
-          </el-descriptions-item>
-        </el-descriptions>
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
 
-        <el-form label-width="112px" class="receive-form">
-          <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_885e8b8750b6')" required>
-            <el-input-number
+        <CompatForm label-width="112px" class="receive-form">
+          <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_885e8b8750b6')" required>
+            <CompatInputNumber
               v-model="customerForm.receivedQuantity"
               :min="0.0001"
               :max="Number(selectedCustomerLine.remainingReceivableQuantity)"
@@ -1474,18 +1505,18 @@ defineExpose({ loadTasks });
             />
             <span class="unit-suffix">{{ localizedUnit(selectedCustomerLine.unit) }}</span>
             <span class="quantity-limit">{{ t('warehouse.pendingpurchasereceivingpanel.text_89e1ff33ec9c') }} {{ fmtQty(selectedCustomerLine.remainingReceivableQuantity) }}{{ localizedUnit(selectedCustomerLine.unit) }}</span>
-          </el-form-item>
-          <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_c253b2d509e0')">
-            <el-input v-model="customerForm.externalBatchNumber" maxlength="100" :placeholder="t('warehouse.pendingpurchasereceivingpanel.placeholder_01cfb824501b')" />
-          </el-form-item>
+          </CompatFormItem>
+          <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_c253b2d509e0')">
+            <CompatInput v-model="customerForm.externalBatchNumber" maxlength="100" :placeholder="t('warehouse.pendingpurchasereceivingpanel.placeholder_01cfb824501b')" />
+          </CompatFormItem>
           <!-- 与采购收货同一套可追溯字段, 客户台账不区分来料是买的还是客户送的 -->
-          <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_a9d0edf1196c')">
-            <el-input v-model="customerForm.contractNumber" maxlength="100" :placeholder="t('warehouse.pendingpurchasereceivingpanel.placeholder_51865d825991')" />
-          </el-form-item>
-          <el-row :gutter="12">
-            <el-col :span="12">
-              <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_3b1242372913')">
-                <el-select
+          <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_a9d0edf1196c')">
+            <CompatInput v-model="customerForm.contractNumber" maxlength="100" :placeholder="t('warehouse.pendingpurchasereceivingpanel.placeholder_51865d825991')" />
+          </CompatFormItem>
+          <CompatRow :gutter="12">
+            <CompatCol :span="12">
+              <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_3b1242372913')">
+                <CompatSelect
                   v-model="customerForm.factoryNumber"
                   filterable
                   allow-create
@@ -1495,38 +1526,38 @@ defineExpose({ loadTasks });
                   style="width: 100%"
                   @change="onCustomerFactoryNumberChange"
                 >
-                  <el-option
+                  <CompatOption
                     v-for="m in manufacturerOptions"
                     :key="m.code"
                     :label="`${m.code}${m.name ? ' ' + m.name : ''}`"
                     :value="m.code"
                   />
-                </el-select>
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_bcd81d712b77')">
-                <el-input-number v-model="customerForm.boxCount" :min="0" :precision="0" :controls="false" style="width: 100%" />
-              </el-form-item>
-            </el-col>
-          </el-row>
-          <el-row :gutter="12">
-            <el-col :span="12"><el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_5f7ee6022bd9')"><el-date-picker v-model="customerForm.productionDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item></el-col>
-            <el-col :span="12"><el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_7589d263a38d')"><el-date-picker v-model="customerForm.expireDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item></el-col>
-          </el-row>
+                </CompatSelect>
+              </CompatFormItem>
+            </CompatCol>
+            <CompatCol :span="12">
+              <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_bcd81d712b77')">
+                <CompatInputNumber v-model="customerForm.boxCount" :min="0" :precision="0" :controls="false" style="width: 100%" />
+              </CompatFormItem>
+            </CompatCol>
+          </CompatRow>
+          <CompatRow :gutter="12">
+            <CompatCol :span="12"><CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_5f7ee6022bd9')"><CompatDatePicker v-model="customerForm.productionDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></CompatFormItem></CompatCol>
+            <CompatCol :span="12"><CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_7589d263a38d')"><CompatDatePicker v-model="customerForm.expireDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></CompatFormItem></CompatCol>
+          </CompatRow>
           <template v-if="expiredDays(customerForm.expireDate, new Date()) > 0">
             <p class="expired-hint" data-testid="customerForm-expired-hint">{{ expiredHint(customerForm.expireDate, new Date()) }}</p>
-            <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_3e627bd06eff')" :error="customerExpiredErr" required>
-              <el-select v-model="customerForm.expiredReason" filterable allow-create default-first-option :placeholder="t('warehouse.pendingpurchasereceivingpanel.placeholder_706968e9dd7f')" style="width: 100%" data-testid="customerForm-expired-reason">
-                <el-option v-for="key in expiredReasonKeys" :key="key" :label="t(key)" :value="zh(key)" />
-              </el-select>
-            </el-form-item>
+            <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_3e627bd06eff')" :error="customerExpiredErr" required>
+              <CompatSelect v-model="customerForm.expiredReason" filterable allow-create default-first-option :placeholder="t('warehouse.pendingpurchasereceivingpanel.placeholder_706968e9dd7f')" style="width: 100%" data-testid="customerForm-expired-reason">
+                <CompatOption v-for="key in expiredReasonKeys" :key="key" :label="t(key)" :value="zh(key)" />
+              </CompatSelect>
+            </CompatFormItem>
           </template>
-          <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_f4807f3dc756')"><el-input v-model="customerForm.originPlace" maxlength="200" /></el-form-item>
-          <el-form-item :label="t('warehouse.pendingpurchasereceivingpanel.label_daede9881787')"><el-input v-model="customerForm.notes" type="textarea" :rows="2" maxlength="500" /></el-form-item>
-        </el-form>
+          <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_f4807f3dc756')"><CompatInput v-model="customerForm.originPlace" maxlength="200" /></CompatFormItem>
+          <CompatFormItem :label="t('warehouse.pendingpurchasereceivingpanel.label_daede9881787')"><CompatInput v-model="customerForm.notes" type="textarea" :rows="2" maxlength="500" /></CompatFormItem>
+        </CompatForm>
 
-        <el-divider content-position="left">{{ t('warehouse.pendingpurchasereceivingpanel.text_435eec1873f7') }}</el-divider>
+        <CompatDivider content-position="left">{{ t('warehouse.pendingpurchasereceivingpanel.text_435eec1873f7') }}</CompatDivider>
         <AttachmentList entity-type="CUSTOMER_SUPPLIED_RECEIPT" :entity-id="selectedCustomerTask.taskId" :factory-id="factoryId"
           :refresh-key="customerAttachmentRefreshKey" :empty-text="t('warehouse.pendingpurchasereceivingpanel.empty_text_17ec0784885a')" />
         <AttachmentDropZone v-if="canWrite" entity-type="CUSTOMER_SUPPLIED_RECEIPT" :entity-id="selectedCustomerTask.taskId" :factory-id="factoryId"
@@ -1536,10 +1567,10 @@ defineExpose({ loadTasks });
       </template>
 
       <template #footer>
-        <el-button @click="customerDialogVisible = false">{{ t('warehouse.pendingpurchasereceivingpanel.text_3fd47edce45b') }}</el-button>
-        <el-button type="success" :loading="customerConfirming" @click="confirmCustomerReceipt">{{ t('warehouse.pendingpurchasereceivingpanel.text_420cd1a45c65') }}</el-button>
+        <CompatButton @click="customerDialogVisible = false">{{ t('warehouse.pendingpurchasereceivingpanel.text_3fd47edce45b') }}</CompatButton>
+        <CompatButton type="success" :loading="customerConfirming" @click="confirmCustomerReceipt">{{ t('warehouse.pendingpurchasereceivingpanel.text_420cd1a45c65') }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </section>
 </template>
 
@@ -1548,21 +1579,21 @@ defineExpose({ loadTasks });
 .receiving-task-panel { margin-bottom: 18px; }
 .task-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
 .task-heading h3 { margin: 0 0 4px; font-size: 17px; }
-.task-heading p { margin: 0; color: #606266; }
-:deep(.pending-receive-row > td.el-table__cell) { background: #fff1f0 !important; }
-:deep(.pending-receive-row:hover > td.el-table__cell) { background: #ffe5e3 !important; }
-:deep(.pending-receive-row--focused > td.el-table__cell) { box-shadow: inset 0 2px #d93025, inset 0 -2px #d93025; }
-.overdue { color: #b42318; font-weight: 700; }
+.task-heading p { margin: 0; color: var(--cs-muted); }
+:deep(.pending-receive-row > td) { background: var(--cs-danger-soft) !important; }
+:deep(.pending-receive-row:hover > td) { background: color-mix(in srgb, var(--cs-danger) 14%, var(--cs-surface)) !important; }
+:deep(.pending-receive-row--focused > td) { box-shadow: inset 0 2px var(--cs-danger), inset 0 -2px var(--cs-danger); }
+.overdue { color: var(--cs-danger); font-weight: 700; }
 .receive-form { margin-top: 16px; }
-.unit-suffix { margin-left: 8px; color: #606266; }
+.unit-suffix { margin-left: 8px; color: var(--cs-muted); }
 .receipt-lines { margin: 12px 0; }
 .task-actions { display: flex; align-items: center; gap: 4px; }
 .short-close-context { margin-top: 12px; }
 .short-close-lines { margin-top: 12px; }
 .short-close-form { margin-top: 16px; }
-.shortfall-value { color: #b42318; }
+.shortfall-value { color: var(--cs-danger); }
 .customer-task-context { margin-top: 12px; }
-.quantity-limit { margin-left: 12px; color: #606266; font-size: 12px; }
+.quantity-limit { margin-left: 12px; color: var(--cs-muted); font-size: 12px; }
 /* M-8: 禁用原因不再只靠 hover title, 在按钮上方常驻可见 */
 .receipt-block-hint {
   display: flex;
@@ -1570,18 +1601,17 @@ defineExpose({ loadTasks });
   gap: 6px;
   margin: 10px 0 0;
   padding: 8px 10px;
-  background: #fdf6ec;
-  border: 1px solid #f5dab1;
+  background: var(--cs-warning-soft);
+  border: 1px solid color-mix(in srgb, var(--cs-warning) 35%, var(--cs-surface));
   border-radius: 4px;
-  color: #b88230;
+  color: var(--cs-warning);
   font-size: 13px;
 }
-.receipt-block-hint .el-icon { color: #e6a23c; flex-shrink: 0; }
+.block-hint-icon { color: var(--cs-warning); flex-shrink: 0; }
 .required-field-label { font-weight: 600; }
-.required-marker { color: #f56c6c; margin-right: 2px; }
-.draft-editable-hint { margin: 4px 0 12px; color: #606266; font-size: 12px; }
+.required-marker { color: var(--cs-danger); margin-right: 2px; }
+.draft-editable-hint { margin: 4px 0 12px; color: var(--cs-muted); font-size: 12px; }
 @media (max-width: 720px) {
   .task-heading { flex-direction: column; }
-  :deep(.el-dialog__body) { padding: 12px; overflow-x: auto; }
 }
 </style>

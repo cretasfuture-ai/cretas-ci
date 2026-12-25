@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import router from '@/router';
+
+vi.mock('@nuxt/ui/composables/useToast', () => ({ useToast: () => ({ add: vi.fn() }) }));
 
 // 预热: 静态 import 两个 hub 组件, 让 vitest 在**文件加载阶段**(不计入单条测试的
 // timeout)就转译完它们及其内嵌的 4/2 个真实大页面 (stocktakes/index.vue 2226 行

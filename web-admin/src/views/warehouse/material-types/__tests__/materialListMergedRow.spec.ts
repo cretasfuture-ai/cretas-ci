@@ -29,6 +29,7 @@ vi.mock('@/api/request', () => ({
   del: vi.fn(),
   patch: vi.fn(),
 }));
+vi.mock('@nuxt/ui/composables/useToast', () => ({ useToast: () => ({ add: vi.fn() }) }));
 
 const rows = [
   { id: 'a', code: 'RM-1', name: '生抽', category: '调味料', unit: 'kg', aliases: ['海天酱油', '酱油'] },
@@ -48,7 +49,7 @@ async function mountList() {
         ConceptDisambiguationAlert: true,
         UpstreamMissingHint: true,
         UnitSelect: true,
-        'el-dialog': true,
+        CompatDialog: true,
       },
     },
   });

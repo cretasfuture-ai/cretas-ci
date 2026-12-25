@@ -5,6 +5,7 @@ import echarts from '@/utils/echarts';
 import type { ExternalMaterialIssue } from '@/api/smartbi/factoryGold';
 import { buildPriceTrendInsight } from '@/utils/chartPageInsights';
 import ChartInsight from '@/views/smart-bi/components/ChartInsight.vue';
+import { CompatAlert } from '@/components/compat';
 import { useT } from '@/i18n-pilot/useT';
 const props = defineProps<{ name: string; unit: string; points: ExternalMaterialIssue[]; warning: boolean }>();
 const { t } = useT();
@@ -26,7 +27,7 @@ onBeforeUnmount(() => { observer?.disconnect(); chart?.dispose(); });
 <template>
   <div>
     <div ref="container" style="height: 260px" role="img" :aria-label="name" />
-    <el-alert v-if="warning" type="warning" :closable="false" :title="t('warehouse.blacklakeMaterial.warning')" />
+    <CompatAlert v-if="warning" type="warning" :closable="false" :title="t('warehouse.blacklakeMaterial.warning')" />
     <ChartInsight v-else :insight="buildPriceTrendInsight(name, points.map(p => ({ date: p.issueDate, price: p.effectiveUnitPrice! })), { unit })" depth="detailed" />
   </div>
 </template>

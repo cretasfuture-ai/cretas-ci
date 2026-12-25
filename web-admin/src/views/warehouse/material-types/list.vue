@@ -3,9 +3,9 @@ import { enumLabel } from '@/utils/enumDisplay';
 import { CompatAlert, CompatButton, CompatInput, CompatInputNumber, CompatRadio, CompatRadioGroup, CompatSwitch, CompatTag, CompatTooltip } from '@/components/compat';
 
 import { CompatDialog, CompatForm, CompatFormItem, CompatOption, CompatPagination, CompatSelect, CompatTable, CompatTableColumn } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useWarehouseFeedback } from '../warehouseFeedback';
 import { useT } from '@/i18n-pilot/useT';
+const { notify, confirmBox } = useWarehouseFeedback();
 const { t } = useT();
 
 /**
@@ -42,7 +42,6 @@ import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post, put, del } from '@/api/request';
 
-import { Plus, Edit, Delete as DeleteIcon, Search, Refresh, Lock, View } from '@element-plus/icons-vue';
 import { formatAmount } from '@/utils/tableFormatters';
 import { bigCategoryOf, MATERIAL_CATEGORY_ENUM_VALUES, MATERIAL_STORAGE_TYPE_ENUM_VALUES } from '@/utils/materialCategory';
 import { getWarehouseLayout } from '@/api/warehouseLayout';
@@ -688,13 +687,13 @@ function rematchTaxonomy(): void {
 
 async function handleCreateL3(): Promise<void> {
   if (!canManageClassification.value) {
-    ElMessage.error(t('warehouse.material_types_list.message_7e516c582c13'));
+    notify.error(t('warehouse.material_types_list.message_7e516c582c13'));
     createL3DialogVisible.value = false;
     return;
   }
   const label = createL3Form.value.label.trim();
-  if (!segmentL2.value) { ElMessage.warning(t('warehouse.material_types_list.message_a28c9868147d')); return; }
-  if (!label) { ElMessage.warning(t('warehouse.material_types_list.message_4458a60da3e0')); return; }
+  if (!segmentL2.value) { notify.warning(t('warehouse.material_types_list.message_a28c9868147d')); return; }
+  if (!label) { notify.warning(t('warehouse.material_types_list.message_4458a60da3e0')); return; }
   if (!factoryId.value) return;
 
   const normalizedLabel = label.toLocaleLowerCase();
@@ -705,7 +704,7 @@ async function handleCreateL3(): Promise<void> {
     segmentL3.value = existing.id;
     l3ManuallyEdited.value = true;
     createL3DialogVisible.value = false;
-    ElMessage.success(t('warehouse.material_types_list.message_87917d588aeb', { value1: String(existing.segmentLabel) }));
+    notify.success(t('warehouse.material_types_list.message_87917d588aeb', { value1: String(existing.segmentLabel) }));
     return;
   }
 
@@ -725,7 +724,7 @@ async function handleCreateL3(): Promise<void> {
     segmentL3.value = response.data.id;
     l3ManuallyEdited.value = true;
     createL3DialogVisible.value = false;
-    ElMessage.success(t('warehouse.material_types_list.message_ce6dea30227c', { value1: String(response.data.segmentLabel) }));
+    notify.success(t('warehouse.material_types_list.message_ce6dea30227c', { value1: String(response.data.segmentLabel) }));
   } catch (error) {
     handleCatchError(error, t('warehouse.material_types_list.text_9500e648978d'));
   } finally {
@@ -789,7 +788,7 @@ async function refreshCodeSuggestion(notifyError = true): Promise<boolean> {
   const hasPartialClassification = Boolean(segmentL1.value || segmentL2.value || segmentL3.value);
   if (hasPartialClassification && (!segmentL1.value || !segmentL2.value || !segmentL3.value)) {
     codeSuggestionError.value = t('warehouse.material_types_list.text_d03d8f031451');
-    if (notifyError) ElMessage.warning(codeSuggestionError.value);
+    if (notifyError) notify.warning(codeSuggestionError.value);
     return false;
   }
   if (!factoryId.value) return false;
@@ -818,7 +817,7 @@ async function refreshCodeSuggestion(notifyError = true): Promise<boolean> {
     } else {
       resetCodeContractPreview();
       codeSuggestionError.value = res.message || t('warehouse.material_types_list.text_7a79570685d1');
-      if (notifyError) ElMessage.error(codeSuggestionError.value);
+      if (notifyError) notify.error(codeSuggestionError.value);
       return false;
     }
   } catch (error) {
@@ -1200,18 +1199,18 @@ const submitting = ref(false);
  */
 const showSegmentEditor = computed(() => hasSegmentDictionary.value);
 async function handleSave() {
-  if (!form.value.name) return ElMessage.warning(t('warehouse.material_types_list.message_ec004968c37b'));
-  if (!form.value.category) return ElMessage.warning(t('warehouse.material_types_list.message_64a754862807'));
+  if (!form.value.name) return notify.warning(t('warehouse.material_types_list.message_ec004968c37b'));
+  if (!form.value.category) return notify.warning(t('warehouse.material_types_list.message_64a754862807'));
   const unit = form.value.unit?.trim();
-  if (!unit) return ElMessage.warning(t('warehouse.material_types_list.message_164cb209d751'));
-  if (!isPackagingMaterial.value && !form.value.storageType) return ElMessage.warning(t('warehouse.material_types_list.message_38115dfa60c6'));
+  if (!unit) return notify.warning(t('warehouse.material_types_list.message_164cb209d751'));
+  if (!isPackagingMaterial.value && !form.value.storageType) return notify.warning(t('warehouse.material_types_list.message_38115dfa60c6'));
   if (canViewPrice.value) {
-    if (form.value.taxTreatment === 'TAXABLE' && !form.value.taxRate) return ElMessage.warning(t('warehouse.material_types_list.message_dda4ec5efe8b'));
+    if (form.value.taxTreatment === 'TAXABLE' && !form.value.taxRate) return notify.warning(t('warehouse.material_types_list.message_dda4ec5efe8b'));
     if (form.value.taxTreatment === 'EXEMPT' && !form.value.taxExemptionReason.trim()) {
-      return ElMessage.warning(t('warehouse.material_types_list.message_6fd577f5e809'));
+      return notify.warning(t('warehouse.material_types_list.message_6fd577f5e809'));
     }
     if (form.value.taxIncludedUnitPrice != null && Number(form.value.taxIncludedUnitPrice) <= 0) {
-      return ElMessage.warning(isPackagingMaterial.value
+      return notify.warning(isPackagingMaterial.value
         ? t('warehouse.material_types_list.message_65a4ac45c31e')
         : t('warehouse.material_types_list.message_1a70018c2c6e'));
     }
@@ -1224,12 +1223,12 @@ async function handleSave() {
     // 这里先拦一道并说清原因, 免得用户按界面说的做了却存不进去。
     if (isPackagingMaterial.value
       && (form.value.taxIncludedUnitPrice == null || Number(form.value.taxIncludedUnitPrice) <= 0)) {
-      return ElMessage.warning(t('warehouse.material_types_list.message_c13f5aa57ea9'));
+      return notify.warning(t('warehouse.material_types_list.message_c13f5aa57ea9'));
     }
   }
   const hasPartialClassification = Boolean(segmentL1.value || segmentL2.value || segmentL3.value);
   if (hasPartialClassification && (!segmentL1.value || !segmentL2.value || !segmentL3.value)) {
-    return ElMessage.error(t('warehouse.material_types_list.message_6889d00b46e6'));
+    return notify.error(t('warehouse.material_types_list.message_6889d00b46e6'));
   }
   if (!editingId.value && !String(form.value.code || '').trim()) {
     if (!codeSuggestionError.value) await refreshCodeSuggestion(true);
@@ -1254,8 +1253,7 @@ async function handleSave() {
   const packagingSplit = splitPackagingRules(packagingRules.value);
   packagingRuleErrors.value = packagingSplit.problems;
   if (Object.keys(packagingSplit.problems).length) {
-    ElMessage({
-      type: 'warning',
+    notify.warning({
       message: packagingProblemSummary(packagingSplit.problems),
       duration: 0,
       showClose: true,
@@ -1278,11 +1276,11 @@ async function handleSave() {
   const repeatedUnits = submittedPackagingRules.some((rule, index, all) =>
     all.findIndex(candidate =>
       candidate.packageUnit.trim().toLowerCase() === rule.packageUnit.trim().toLowerCase()) !== index);
-  if (repeatedUnits) return ElMessage.warning(t('warehouse.material_types_list.message_3ba07ac3ad28'));
+  if (repeatedUnits) return notify.warning(t('warehouse.material_types_list.message_3ba07ac3ad28'));
   // 用 sameUnit 而不是字面比较: `kg` 与 `公斤`、`pcs` 与 `件` 是同一个单位的两种写法,
   // 字面比较放得过去, 存进去就是一条恒等换算(1公斤=1kg), 与不填没区别却更容易误导。
   if (submittedPackagingRules.some(rule => sameUnit(rule.packageUnit, unit))) {
-    return ElMessage.warning(t('warehouse.material_types_list.message_dbd26d87cc24'));
+    return notify.warning(t('warehouse.material_types_list.message_dbd26d87cc24'));
   }
 
   submitting.value = true;
@@ -1316,7 +1314,7 @@ async function handleSave() {
       });
       if (!res.success) throw new Error(res.message || '更新失败');
       materialId = editingId.value;
-      ElMessage.success(t('warehouse.material_types_list.message_7c0d2664869c'));
+      notify.success(t('warehouse.material_types_list.message_7c0d2664869c'));
     } else {
       const payload = {
         ...materialPayload,
@@ -1325,7 +1323,7 @@ async function handleSave() {
       const res = await post<{ id: string }>(`/${factoryId.value}/raw-material-types`, payload);
       if (!res.success) throw new Error(res.message || '创建失败');
       materialId = res.data?.id || '';
-      ElMessage.success(t('warehouse.material_types_list.message_1ab62884f4ee'));
+      notify.success(t('warehouse.material_types_list.message_1ab62884f4ee'));
     }
 
     // 动态包装规则 upsert / delete；后端同时投影旧层级字段，兼容历史调用方。
@@ -1419,7 +1417,7 @@ async function openSuppliersForMaterial(row: TableRow) {
   const materialId = String(row.id || '').trim();
   const materialName = String(row.name || '').trim();
   if (!materialId || !materialName) {
-    ElMessage.warning(t('warehouse.material_types_list.message_39fe42c318e9'));
+    notify.warning(t('warehouse.material_types_list.message_39fe42c318e9'));
     return;
   }
   suppliersDialogMaterialName.value = materialName;
@@ -1494,9 +1492,9 @@ async function openMaterialRelationEdit(row: SupplierMaterialRelation): Promise<
 async function saveMaterialRelation(): Promise<void> {
   const material = suppliersDialogMaterial.value;
   if (!material) return;
-  if (!relationForm.supplierId) return void ElMessage.warning(t('warehouse.material_types_list.message_ade9f5ce860c'));
-  if (materialRelationUnitReason.value) return void ElMessage.warning(materialRelationUnitReason.value);
-  if (!relationForm.currency.trim()) return void ElMessage.warning(t('warehouse.material_types_list.message_3ea9ca010e1e'));
+  if (!relationForm.supplierId) return void notify.warning(t('warehouse.material_types_list.message_ade9f5ce860c'));
+  if (materialRelationUnitReason.value) return void notify.warning(materialRelationUnitReason.value);
+  if (!relationForm.currency.trim()) return void notify.warning(t('warehouse.material_types_list.message_3ea9ca010e1e'));
   const payload: SupplierMaterialPayload = {
     materialTypeId: material.id,
     supplierMaterialCode: relationForm.supplierMaterialCode.trim() || undefined,
@@ -1518,7 +1516,7 @@ async function saveMaterialRelation(): Promise<void> {
     }
     await reloadMaterialSuppliers();
     relationDialogVisible.value = false;
-    ElMessage.success(t('warehouse.material_types_list.message_3814643a77f1'));
+    notify.success(t('warehouse.material_types_list.message_3814643a77f1'));
   } finally {
     relationSaving.value = false;
   }
@@ -1526,15 +1524,15 @@ async function saveMaterialRelation(): Promise<void> {
 
 async function deactivateMaterialRelation(row: SupplierMaterialRelation): Promise<void> {
   const supplierId = String(row.supplierId || '');
-  if (!supplierId) return void ElMessage.warning(t('warehouse.material_types_list.message_319c64d9de4b'));
-  await ElMessageBox.confirm(
+  if (!supplierId) return void notify.warning(t('warehouse.material_types_list.message_319c64d9de4b'));
+  await confirmBox(
     t('warehouse.material_types_list.message_a0a1ba41d257', { value1: String(row.supplierName || supplierId) }),
     t('warehouse.material_types_list.message_e1d90e216041'),
     { type: 'warning', confirmButtonText: t('warehouse.material_types_list.confirmbuttontext_4e6fd0e28c55'), cancelButtonText: t('warehouse.material_types_list.cancelbuttontext_2cd0f3be8738') },
   );
   await deleteSupplierMaterial(factoryId.value, supplierId, row.id, row.version);
   await reloadMaterialSuppliers();
-  ElMessage.success(t('warehouse.material_types_list.message_1db08ede06a3'));
+  notify.success(t('warehouse.material_types_list.message_1db08ede06a3'));
 }
 
 // ==================== 别名 / 合并重复物料 ====================
@@ -1563,14 +1561,14 @@ function openMergeDialog(row: TableRow): void {
 
 async function handleDelete(row: TableRow) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('warehouse.material_types_list.message_540785d7df5a', { value1: String(row.name) }),
       t('warehouse.material_types_list.message_fe43bc43c294'),
       { type: 'warning' },
     );
     const res = await del(`/${factoryId.value}/raw-material-types/${row.id}`);
     if (res.success) {
-      ElMessage.success(t('warehouse.material_types_list.message_5223f91b9670'));
+      notify.success(t('warehouse.material_types_list.message_5223f91b9670'));
       loadData();
     }
   } catch { /* user cancelled or interceptor toasted */ }
@@ -1631,9 +1629,9 @@ function handleSizeChange(size: number) {
               :content="t('warehouse.material_types_list.content_584cace5ed32')"
               placement="top"
             >
-              <CompatButton type="primary" :icon="Plus" disabled>{{ t('warehouse.material_types_list.action_1285895aeb88') }}</CompatButton>
+              <CompatButton type="primary" icon="i-lucide-plus" disabled>{{ t('warehouse.material_types_list.action_1285895aeb88') }}</CompatButton>
             </CompatTooltip>
-            <CompatButton v-else-if="canWrite" type="primary" :icon="Plus" @click="openCreate">
+            <CompatButton v-else-if="canWrite" type="primary" icon="i-lucide-plus" @click="openCreate">
               {{ t('warehouse.material_types_list.action_1285895aeb88') }}
             </CompatButton>
           </div>
@@ -1695,11 +1693,11 @@ function handleSizeChange(size: number) {
           style="width: 280px"
           @keyup.enter="handleSearch"
         />
-        <CompatButton :icon="Search" @click="handleSearch">{{ t('warehouse.material_types_list.action_44ce7ae909bb') }}</CompatButton>
-        <CompatButton :icon="Refresh" @click="handleRefresh">{{ t('warehouse.material_types_list.action_cb5d682bac3d') }}</CompatButton>
+        <CompatButton icon="i-lucide-search" @click="handleSearch">{{ t('warehouse.material_types_list.action_44ce7ae909bb') }}</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">{{ t('warehouse.material_types_list.action_cb5d682bac3d') }}</CompatButton>
       </div>
 
-      <CompatTable v-loading="loading" :data="tableData" stripe>
+      <CompatTable :loading="loading" :data="tableData" stripe>
         <CompatTableColumn :label="t('warehouse.material_types_list.label_7033b8a7afc4')" min-width="180">
           <template #default="{ row }">
             <div class="material-code-cell">
@@ -1735,13 +1733,13 @@ function handleSizeChange(size: number) {
         <CompatTableColumn v-if="canViewPrice" prop="movingAvgPrice" :label="t('warehouse.material_types_list.label_bd201c58efe5')" width="120" align="right">
           <template #default="{ row }">
             <span v-if="row.movingAvgPrice != null">{{ formatAmount(row.movingAvgPrice) }}</span>
-            <span v-else style="color: #c0c4cc">-</span>
+            <span v-else style="color: var(--cs-muted)">-</span>
           </template>
         </CompatTableColumn>
         <CompatTableColumn :label="t('warehouse.material_types_list.label_ed31fbb483ee')" width="360" fixed="right">
           <template #default="{ row }">
             <!-- Issue #779: 反查供应商入口 -->
-            <CompatButton link type="primary" :icon="View" @click="openSuppliersForMaterial(row)">{{ t('warehouse.material_types_list.action_033ed5945254') }}</CompatButton>
+            <CompatButton link type="primary" icon="i-lucide-eye" @click="openSuppliersForMaterial(row)">{{ t('warehouse.material_types_list.action_033ed5945254') }}</CompatButton>
             <UButton variant="link" color="primary" data-test="row-supply-impact" @click="openImpact(row)">{{ t('warehouse.material_types_list.action_b2a3fc7add19') }}</UButton>
             <!-- 别名 / 合并: 与编辑同一道写门禁; 已合并的行不再允许编辑 / 合并 / 加别名 -->
             <UButton
@@ -1764,7 +1762,7 @@ function handleSizeChange(size: number) {
               v-if="canWrite && !row.mergedIntoId"
               link
               type="primary"
-              :icon="Edit"
+              icon="i-lucide-pencil"
               :disabled="!canManageMaterialTypeDictionary"
               @click="openEdit(row)"
             >{{ t('warehouse.material_types_list.action_051836569928') }}</CompatButton>
@@ -1772,7 +1770,7 @@ function handleSizeChange(size: number) {
               v-if="canWrite"
               link
               type="danger"
-              :icon="DeleteIcon"
+              icon="i-lucide-trash-2"
               :disabled="!canManageMaterialTypeDictionary"
               @click="handleDelete(row)"
             >{{ t('warehouse.material_types_list.action_2f9daa828907') }}</CompatButton>
@@ -1817,7 +1815,7 @@ function handleSizeChange(size: number) {
       <CompatForm :model="form" label-width="120px">
 
         <CompatFormItem v-if="editingId" :label="t('warehouse.material_types_list.label_7033b8a7afc4')">
-          <CompatInput :model-value="editingDisplayCode" disabled :prefix-icon="Lock" />
+          <CompatInput :model-value="editingDisplayCode" disabled prefix-icon="i-lucide-lock" />
           <div class="field-hint">{{ t('warehouse.material_types_list.text_41c942cb4793') }}</div>
         </CompatFormItem>
         <CompatFormItem v-else :label="t('warehouse.material_types_list.label_7033b8a7afc4')" required>
@@ -2229,12 +2227,12 @@ function handleSizeChange(size: number) {
         <CompatButton
           v-if="canManageSupplierRelations"
           type="primary"
-          :icon="Plus"
+          icon="i-lucide-plus"
           @click="openMaterialRelationCreate"
         >{{ t('warehouse.material_types_list.action_e5e52edd6e06') }}</CompatButton>
       </div>
       <CompatTable
-        v-loading="suppliersLoading"
+        :loading="suppliersLoading"
         :data="suppliersForMaterial"
         :empty-text="t('warehouse.material_types_list.empty_text_37527c505ba8')"
         stripe
@@ -2496,12 +2494,12 @@ function handleSizeChange(size: number) {
   color: var(--cs-warning);
 }
 .spec-rule-error {
-  color: var(--el-color-danger);
+  color: var(--cs-danger);
 }
 .add-packaging-rule-button {
   width: 100%;
-  color: var(--el-color-primary);
-  border-color: var(--el-color-primary-light-5);
+  color: var(--cs-primary);
+  border-color: color-mix(in srgb, var(--cs-primary) 45%, var(--cs-border));
 }
 @media (max-width: 760px) {
   .spec-conversion-row {

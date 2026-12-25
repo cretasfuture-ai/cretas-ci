@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CompatAlert, CompatDialog } from '@/components/compat';
-import { ElMessage } from 'element-plus';
+import { useWarehouseFeedback } from '../warehouseFeedback';
 
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
@@ -34,6 +34,7 @@ const emit = defineEmits<{
 
 const ALIAS_MAX_LEN = 100;
 
+const { notify } = useWarehouseFeedback();
 const visible = computed({
   get: () => props.modelValue,
   set: (v: boolean) => emit('update:modelValue', v),
@@ -85,7 +86,7 @@ async function handleAdd(): Promise<void> {
   try {
     await addMaterialAlias(props.factoryId, props.material.id, trimmed.value);
     newAlias.value = '';
-    ElMessage.success(t('warehouse.materialaliasdialog.text_e1bc98c89c5e'));
+    notify.success(t('warehouse.materialaliasdialog.text_e1bc98c89c5e'));
     await load();
     emit('changed');
   } catch (e) {
@@ -100,7 +101,7 @@ async function handleDelete(item: MaterialAliasItem): Promise<void> {
   errorText.value = '';
   try {
     await deleteMaterialAlias(props.factoryId, props.material.id, item.id);
-    ElMessage.success(t('warehouse.materialaliasdialog.text_28ef223c004f'));
+    notify.success(t('warehouse.materialaliasdialog.text_28ef223c004f'));
     await load();
     emit('changed');
   } catch (e) {
@@ -126,7 +127,8 @@ async function handleDelete(item: MaterialAliasItem): Promise<void> {
       :title="errorText"
     />
 
-    <div v-loading="loading" class="alias-list">
+    <div class="alias-list" :aria-busy="loading ? 'true' : undefined">
+      <div v-if="loading" class="alias-loading"><UIcon name="i-lucide-loader-circle" class="animate-spin" /></div>
       <div v-if="!loading && aliases.length === 0" class="alias-empty">{{ t('warehouse.materialaliasdialog.text_939c4449883b') }}</div>
       <div v-for="item in aliases" :key="item.id" class="alias-row">
         <span class="alias-text">{{ item.alias }}</span>
@@ -160,7 +162,8 @@ async function handleDelete(item: MaterialAliasItem): Promise<void> {
 .alias-error { margin-top: 8px; }
 .alias-list { margin: 12px 0; min-height: 48px; }
 .alias-empty { color: var(--cs-muted); padding: 8px 0; }
-.alias-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid #f0f0f0; }
+.alias-loading { display: flex; justify-content: center; padding: 12px 0; color: var(--cs-muted); }
+.alias-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--cs-border); }
 .alias-text { flex: 1; }
 .alias-add { display: flex; gap: 8px; }
 .alias-too-long { color: var(--cs-danger); font-size: 12px; margin-top: 4px; }

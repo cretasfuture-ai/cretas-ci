@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
-import ElementPlus, { ElDatePicker, ElInputNumber, ElOption, ElSelect } from 'element-plus';
+import { CompatDatePicker, CompatInputNumber, CompatSelect } from '@/components/compat';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { i18n, loadLocaleModule } from '@/i18n';
 import type { CustomerMaterialArrivalTask, CustomerSuppliedReceivingTask } from '@/api/purchaseReceive';
 import PendingPurchaseReceivingPanel from '../PendingPurchaseReceivingPanel.vue';
@@ -30,10 +31,13 @@ vi.mock('@/api/purchaseReceive', () => ({
   getPurchaseInboundDefaultWarehouse: async () => ({ success: true, data: null }),
 }));
 vi.mock('@/demo/f006NativeBridge', () => ({ useNativeDemoAdapters: vi.fn() }));
-vi.mock('element-plus', async (importOriginal) => ({
-  ...await importOriginal<typeof import('element-plus')>(),
-  ElMessageBox: { confirm: mocks.confirm },
-  ElMessage: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
+vi.mock('../../warehouseFeedback', () => ({
+  useWarehouseFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: mocks.confirm,
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 
 const Dialog = defineComponent({
@@ -110,8 +114,7 @@ describe('receiving locale and submitted values', () => {
     const wrapper = mount(PendingPurchaseReceivingPanel, {
       props: { factoryId: 'F1', canWrite: true },
       global: {
-        plugins: [ElementPlus],
-        stubs: { ElDialog: Dialog, AttachmentList: true, AttachmentDropZone: true },
+        stubs: { ...nuxtPilotStubs, CompatDialog: Dialog, AttachmentList: true, AttachmentDropZone: true },
       },
     });
     try {
@@ -121,22 +124,22 @@ describe('receiving locale and submitted values', () => {
       await receive!.trigger('click');
       await flushPromises();
       if (flow === 'arrival') {
-        const material = wrapper.findAllComponents(ElSelect).find(node => node.findAllComponents(ElOption).some(option => option.props('value') === 'M-100'));
+        const material = wrapper.findAllComponents(CompatSelect).find(node => node.findAll('option').some(option => option.attributes('value') === 'M-100'));
         expect(material).toBeDefined();
         material!.vm.$emit('update:modelValue', 'M-100');
         material!.vm.$emit('change', 'M-100');
-        wrapper.getComponent(ElInputNumber).vm.$emit('update:modelValue', 2);
+        wrapper.getComponent(CompatInputNumber).vm.$emit('update:modelValue', 2);
         await flushPromises();
       }
-      const date = wrapper.findAllComponents(ElDatePicker).at(-1);
+      const date = wrapper.findAllComponents(CompatDatePicker).at(-1);
       expect(date).toBeDefined();
       date!.vm.$emit('update:modelValue', '2000-01-01');
       await flushPromises();
-      const select = wrapper.findAllComponents(ElSelect).find(node => node.attributes('data-testid') === formId + '-expired-reason');
+      const select = wrapper.findAllComponents(CompatSelect).find(node => node.attributes('data-testid') === formId + '-expired-reason');
       expect(select).toBeDefined();
-      const option = select!.findAllComponents(ElOption).find(node => node.props('label') === label);
+      const option = select!.findAll('option').find(node => node.text() === label);
       expect(option, label).toBeDefined();
-      select!.vm.$emit('update:modelValue', option!.props('value'));
+      select!.vm.$emit('update:modelValue', option!.attributes('value'));
       await flushPromises();
       const confirm = wrapper.findAll('button').find(node => node.text() === confirmLabel);
       expect(confirm).toBeDefined();

@@ -6,10 +6,10 @@ import { addInventoryQuantities } from './inventoryQuantity';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post } from '@/api/request';
-import { ElMessage } from 'element-plus';
+import { useWarehouseFeedback } from '../warehouseFeedback';
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { badgeColor, type ElementTagType } from '@/utils/csBadge';
-/* 组件全部是 Nuxt UI (UTable / UModal / UFormField / UInput / USelectMenu / UTextarea / UBadge / UPagination) + --cs-*；弹窗里不放 Element 控件。提示仍用 ElMessage；附件列头提示用原生 title（UTooltip 需 UApp）。 */
+/* 组件全部是 Nuxt UI (UTable / UModal / UFormField / UInput / USelectMenu / UTextarea / UBadge / UPagination) + --cs-*；弹窗里不放 Element 控件。提示使用 useWarehouseFeedback；附件列头提示用原生 title（UTooltip 需 UApp）。 */
 // Sprint 6 W3-A — inline 3-chip link counter (文件 / 图片 / 合同).
 import LinkChipCell from '@/components/list/LinkChipCell.vue';
 import { useLinkChipCounts } from '@/composables/useLinkChipCounts';
@@ -25,6 +25,7 @@ import AiEntryDrawer from '@/components/ai-entry/AiEntryDrawer.vue';
 import { STOCKTAKING_CONFIG } from '@/components/ai-entry/types';
 import { toDateString } from '@/utils/dateFormat';
 
+const { notify } = useWarehouseFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
@@ -43,7 +44,7 @@ function handleWorkflowNodeClick(nodeId: string) {
   statusFilter.value = primary;
   pagination.value.page = 1;
   loadData();
-  ElMessage.success(`已切到 "${getBucketLabel('inventory', nodeId)}" (显示状态: ${primary}). bucket 含多个状态, 想看其他请打开状态下拉切换.`);
+  notify.success(`已切到 "${getBucketLabel('inventory', nodeId)}" (显示状态: ${primary}). bucket 含多个状态, 想看其他请打开状态下拉切换.`);
 }
 // AI 盘点调整 (Day 7) — Issue #780.1
 const aiEntryVisible = ref(false);
@@ -72,7 +73,7 @@ async function handleAiFill(params: Record<string, unknown>) {
   }
   // 3) 仍未找到 → 不开弹窗(避免畸形请求 405), 给可执行提示
   if (!matched) {
-    ElMessage.warning(
+    notify.warning(
       `批次 ${batchNumber} 不在库存中，无法调整。请确认批次号，或改用「采购入库」新建该批次(期初入库走采购入库)。`
     );
     return;
@@ -232,7 +233,7 @@ async function loadData() {
       // EntityType=INVENTORY → 库存批次附件 (入库单据 / 抄码单 / 质检证明).
       void fetchLinkChipCounts(rows.map((r: TableRow) => String(r.id)).filter(Boolean));
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载数据失败');
+      notify.error(response.message || '加载数据失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -249,7 +250,7 @@ async function loadStatistics() {
     if (response.success && response.data) {
       statistics.value = response.data;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载统计数据失败');
+      notify.error(response.message || '加载统计数据失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -299,16 +300,16 @@ function handleAdjust(row: TableRow) {
 async function submitAdjust() {
   // 修复 405: batchId 为空时禁止提交 (否则 POST /material-batches//adjust → 405)。
   if (!adjustForm.value.batchId) {
-    ElMessage.error('未匹配到该批次的库存记录，无法调整。请确认批次号，或改用「采购入库」新建该批次。');
+    notify.error('未匹配到该批次的库存记录，无法调整。请确认批次号，或改用「采购入库」新建该批次。');
     return;
   }
   if (!adjustForm.value.adjustQuantity || !adjustForm.value.reason) {
-    ElMessage.warning('请填写调整数量和原因');
+    notify.warning('请填写调整数量和原因');
     return;
   }
   // Bug 5 (fool-proof Rule 3): 选"其他"必须补充说明, 否则后端/审计看到的只有一个"其他"无信息量
   if (adjustForm.value.reason === 'OTHER' && !adjustForm.value.reasonOther.trim()) {
-    ElMessage.warning('请填写具体的调整原因');
+    notify.warning('请填写具体的调整原因');
     return;
   }
 
@@ -322,7 +323,7 @@ async function submitAdjust() {
   const current = Number(adjustForm.value.currentQuantity) || 0;
   const newQuantity = addInventoryQuantities(current, delta);
   if (newQuantity < 0) {
-    ElMessage.warning(`调整后数量不能为负 (当前 ${current}, 调整 ${delta}, 结果 ${newQuantity})`);
+    notify.warning(`调整后数量不能为负 (当前 ${current}, 调整 ${delta}, 结果 ${newQuantity})`);
     return;
   }
 
@@ -340,15 +341,15 @@ async function submitAdjust() {
       reason: finalReason
     });
     if (response.success) {
-      ElMessage.success('调整成功');
+      notify.success('调整成功');
       adjustDialogVisible.value = false;
       loadData();
       loadStatistics();
     } else {
-      ElMessage.error(response.message || '调整失败');
+      notify.error(response.message || '调整失败');
     }
   } catch (error) {
-    ElMessage.error('调整失败');
+    notify.error('调整失败');
   } finally {
     adjustLoading.value = false;
   }
@@ -364,11 +365,11 @@ async function handleViewDetail(row: TableRow) {
     if (response.success && response.data) {
       adjustHistory.value = Array.isArray(response.data) ? response.data : (response.data.content || []);
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载使用记录失败');
+      notify.error(response.message || '加载使用记录失败');
     }
   } catch (error) {
     console.error('加载使用记录失败:', error);
-    ElMessage.error('加载使用记录失败');
+    notify.error('加载使用记录失败');
   } finally {
     detailLoading.value = false;
   }
@@ -392,7 +393,7 @@ async function handleExport() {
     a.click();
     document.body.removeChild(a);
     window.URL.revokeObjectURL(url);
-    ElMessage.success('导出成功');
+    notify.success('导出成功');
   } catch (e) {
     // Interceptor shows specific toast; dedupe fallback
     console.error('[失败]', e);
@@ -560,7 +561,7 @@ function getStatusText(status: string) {
         :stats="footerSummary?.stats ?? []"
         :loading="footerLoading"
         :show-export="false"
-        @ai-analyze="() => ElMessage.info({ message: `AI 分析 (待接 SmartBI): 分析当前库存${formatSummaryForAI(footerSummary)}`, duration: 8000, showClose: true })"
+        @ai-analyze="() => notify.info({ message: `AI 分析 (待接 SmartBI): 分析当前库存${formatSummaryForAI(footerSummary)}`, duration: 8000, showClose: true })"
       />
 
       <div class="pagination-wrapper">

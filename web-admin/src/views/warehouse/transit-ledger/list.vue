@@ -3,7 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { localizedUnit } from '@/utils/localizedUnit';
 import { useAuthStore } from '@/store/modules/auth';
-import { ElMessage } from 'element-plus';
+import { useWarehouseFeedback } from '../warehouseFeedback';
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { badgeColor } from '@/utils/csBadge';
 import {
@@ -11,7 +11,8 @@ import {
   type ProductionTransitLedgerItem,
 } from '@/api/productionPlan';
 
-// 组件全部是 Nuxt UI (UTable / USelect / UInput / UBadge / UButton) + --cs-*；提示仍用 ElMessage（命令式服务）。
+// 组件全部是 Nuxt UI (UTable / USelect / UInput / UBadge / UButton) + --cs-*；提示使用 useWarehouseFeedback。
+const { notify } = useWarehouseFeedback();
 
 // ────────────────────────────────────────────────────────────────────────────
 // Auth
@@ -123,9 +124,8 @@ async function loadData() {
       allLedgers.value = [];
     }
   } catch (e) {
-    ElMessage({
+    notify.error({
       message: String((e as Error).message || '加载中转挂账失败'),
-      type: 'error',
       duration: 0,
       showClose: true,
     });

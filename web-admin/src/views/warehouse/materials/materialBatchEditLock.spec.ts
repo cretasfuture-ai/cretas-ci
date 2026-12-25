@@ -148,7 +148,7 @@ describe('入库日期: 锁了必须同时给正路 (owner 2026-08-20 第二轮)
   it('原因必填, 且限长与后端 @Size(max=255) 一致', () => {
     expect(SOURCE).toContain('const CORRECTION_REASON_MAX_LENGTH = 255');
     // 空原因当场拦下, ⛔ 不是发上去让后端 400
-    expect(SOURCE).toContain("if (!reason) { ElMessage.warning('请填写更正原因，它会写入审计记录'); return; }");
+    expect(SOURCE).toContain("if (!reason) { notify.warning('请填写更正原因，它会写入审计记录'); return; }");
     // 输入框自己也要有硬上限, 否则用户打完 300 字才被告知超长
     expect(SOURCE).toContain(':maxlength="CORRECTION_REASON_MAX_LENGTH"');
   });
@@ -198,8 +198,8 @@ describe('批次估值: 锁了必须走带新旧值审计的正路', () => {
 
   it('空原因、非正价格与未变化价格都在发送前拦截', () => {
     expect(SOURCE).toContain("if (!Number.isFinite(price) || price <= 0)");
-    expect(SOURCE).toContain("ElMessage.warning('估值单价没有变化，无需更正')");
-    expect(SOURCE).toContain("if (!reason) { ElMessage.warning('请填写估值依据，它会写入审计台账'); return; }");
+    expect(SOURCE).toContain("notify.warning('估值单价没有变化，无需更正')");
+    expect(SOURCE).toContain("if (!reason) { notify.warning('请填写估值依据，它会写入审计台账'); return; }");
   });
 });
 

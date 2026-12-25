@@ -15,6 +15,7 @@ vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }));
 vi.mock('@/store/modules/permission', () => ({
   usePermissionStore: () => ({ canWrite: () => true, canViewPrice: true }),
 }));
+vi.mock('@nuxt/ui/composables/useToast', () => ({ useToast: () => ({ add: vi.fn() }) }));
 
 // 渲染真实页面提供的表格单元格和确认框内容。
 const stubs = {

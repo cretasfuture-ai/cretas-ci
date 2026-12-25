@@ -1,7 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import ElementPlus, { ElMessage } from 'element-plus';
+import ElementPlus from 'element-plus';
 import { nuxtPilotStubs } from '@/components/compat/testStubs';
+
+const toastAdd = vi.hoisted(() => vi.fn());
+vi.mock('@nuxt/ui/composables/useToast', () => ({
+  useToast: () => ({ add: toastAdd }),
+}));
 
 /**
  * 缺陷 B / A / C —— 批次编辑弹窗 (LIUSHANMEN 客户真实批次 MT-20260901-3312 实测)
@@ -112,6 +117,7 @@ const MATERIAL_TYPE_NO_MASTER_PRICE = {
 // 上一条测试失败时留下的活 spy 会把调用计数带进下一条, 红一条变红两条 (实测踩过)。
 // 放 afterEach 保证不管前一条测试是否失败, 都会清干净。
 afterEach(() => {
+  toastAdd.mockClear();
   vi.restoreAllMocks();
 });
 
@@ -124,10 +130,8 @@ function mountList() {
         teleport: true,
         transition: false,
         // 与本仓 SeasoningBindingDialog.spec.ts / PackagingBindingDialog.spec.ts 同一配方:
-        // 真实 el-dialog 在 vue-test-utils 的 teleport 桩下不会同步渲染内容(即便 flushPromises
-        // 多次也找不到 .el-dialog), 用一个按 modelValue 直接渲染 slot 的桩绕开——
-        // 弹窗本身的挂载时机不是本轮要测的行为, 里面的 ElInputNumber/ElForm 才是。
-        ElDialog: {
+        // 用一个按 modelValue 直接渲染 slot 的桩绕开 teleport/modal 异步挂载。
+        CompatDialog: {
           props: ['modelValue', 'title'],
           template: '<div class="dialog-stub" :data-title="title" v-if="modelValue"><slot /><slot name="footer" /></div>',
         },
@@ -306,20 +310,17 @@ describe('批次编辑弹窗缺陷 A: "未配置单价"提示在编辑态下不�
   });
 
   it('编辑 LIUSHANMEN 批次(主数据未配置单价, 但批次自己 unitPrice=8.85) -> 提示不再弹出', async () => {
-    const infoSpy = vi.spyOn(ElMessage, 'info').mockImplementation(() => ({}) as never);
     const wrapper = mountList();
     await flushPromises();
     await openEditDialog(wrapper, LIUSHANMEN_ROW.id);
 
-    const priceToasts = infoSpy.mock.calls.filter((c) => JSON.stringify(c).includes('未配置单价'));
+    const priceToasts = toastAdd.mock.calls.filter((c) => JSON.stringify(c).includes('未配置单价'));
     expect(priceToasts, '编辑态下仍然弹出了"请手动输入总价值"——而总价值字段在编辑态是 disabled 的, 这条指令不可能被执行').toEqual([]);
 
-    infoSpy.mockRestore();
     wrapper.unmount();
   });
 
   it('阳性对照: 新增模式下, 真的价格缺失的原料仍然会提示 (证明修复没有把整个提示机制关闭, 只是编辑态跳过)', async () => {
-    const infoSpy = vi.spyOn(ElMessage, 'info').mockImplementation(() => ({}) as never);
     const wrapper = mountList();
     await flushPromises();
 
@@ -334,10 +335,9 @@ describe('批次编辑弹窗缺陷 A: "未配置单价"提示在编辑态下不�
     await flushPromises();
     await flushPromises();
 
-    const priceToasts = infoSpy.mock.calls.filter((c) => JSON.stringify(c).includes('未配置单价'));
+    const priceToasts = toastAdd.mock.calls.filter((c) => JSON.stringify(c).includes('未配置单价'));
     expect(priceToasts.length, '新增模式下价格缺失的原料应该仍然提示——修复不应该把提示机制整个关掉').toBeGreaterThan(0);
 
-    infoSpy.mockRestore();
     wrapper.unmount();
   });
 });
@@ -345,28 +345,20 @@ describe('批次编辑弹窗缺陷 A: "未配置单价"提示在编辑态下不�
 describe('批次编辑弹窗缺陷 C: 同一句提示不再弹两次', () => {
   it('编辑 LIUSHANMEN 批次: 未配置单价提示总调用次数为 0 (缺陷 A 的修复本身消灭了编辑态的重复)', async () => {
     mockApiGet([LIUSHANMEN_ROW]);
-    const infoSpy = vi.spyOn(ElMessage, 'info').mockImplementation(() => ({}) as never);
     const wrapper = mountList();
     await flushPromises();
     await openEditDialog(wrapper, LIUSHANMEN_ROW.id);
 
-    const priceToasts = infoSpy.mock.calls.filter((c) => JSON.stringify(c).includes('未配置单价'));
+    const priceToasts = toastAdd.mock.calls.filter((c) => JSON.stringify(c).includes('未配置单价'));
     expect(priceToasts.length).toBe(0);
 
-    infoSpy.mockRestore();
     wrapper.unmount();
   });
 
-  it('🔴 新增模式: materialTypeId 与 receiptQuantity 两个 watch 同时触发时, 提示只弹一次 (缺陷 C 的核心: ElMessage.info 重入)', async () => {
+  it('🔴 新增模式: materialTypeId 与 receiptQuantity 两个 watch 同时触发时, 提示只弹一次 (缺陷 C)', async () => {
     mockApiGet([LIUSHANMEN_ROW]);
-    // ⚠️ 这里刻意**不** .mockImplementation() —— 必须是 spy-through(真实实现照跑,
-    // 只是顺便记调用)。缺陷 C 的重入机制本身就是"真实 ElMessage.info() 内部挂载消息
-    // 组件时, 会在返回调用方之前重入调度器, 让仍在等待执行的另一个 watch 提前跑到判断分支"。
-    // 实测: 换成 `.mockImplementation(() => ({}) as never)` 之后, 这条断言在 mutation M3
-    // (把"先置位再弹"改回"先弹再置位")下**纹丝不动仍然是 1**——因为桩掉的 ElMessage.info
-    // 是纯同步空函数, 根本不会重入, 等于把本条要守的那个行为一起桩没了(见 C″/C⁗)。
-    // 只有 spy-through 才能让这条断言在 mutation 下真的变红。
-    const infoSpy = vi.spyOn(ElMessage, 'info');
+    // 迁移到 @nuxt/ui useToast 后，vitest 环境中真实 useToast 依赖 Nuxt `#imports` 无法直接运行，
+    // 这里 mock useToast().add 仍完整走过 useWarehouseFeedback().notify.info 的守卫路径。
     const wrapper = mountList();
     await flushPromises();
 
@@ -381,10 +373,9 @@ describe('批次编辑弹窗缺陷 C: 同一句提示不再弹两次', () => {
     await flushPromises();
     await flushPromises();
 
-    const priceToasts = infoSpy.mock.calls.filter((c) => JSON.stringify(c).includes('未配置单价'));
+    const priceToasts = toastAdd.mock.calls.filter((c) => JSON.stringify(c).includes('未配置单价'));
     expect(priceToasts.length, `提示弹了 ${priceToasts.length} 次——应该恰好 1 次`).toBe(1);
 
-    infoSpy.mockRestore();
     wrapper.unmount();
   });
 });

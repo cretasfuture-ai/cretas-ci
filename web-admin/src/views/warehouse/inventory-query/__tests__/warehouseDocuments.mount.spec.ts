@@ -3,12 +3,14 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { loadLocaleModule, whenLocaleReady } from '@/i18n';
 import { setExplicitLocale } from '@/i18n/preferences';
 import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { utils } from 'xlsx';
 import WarehouseDocuments from '../WarehouseDocuments.vue';
 
 const { get, writeFile } = vi.hoisted(() => ({ get: vi.fn(), writeFile: vi.fn() }));
 vi.mock('@/api/request', () => ({ get }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F1' }) }));
+vi.mock('@nuxt/ui/composables/useToast', () => ({ useToast: () => ({ add: vi.fn() }) }));
 vi.mock('xlsx', async (importOriginal) => ({
   ...await importOriginal<typeof import('xlsx')>(), writeFile,
 }));
@@ -24,7 +26,7 @@ it('keeps receipt and quality status together', async () => {
     rows: [{ ...purchase, documentType: 'PRODUCTION_RECEIPT', status: 'RECEIVED', qualityStatuses: ['PENDING_INSPECTION'] }],
     hasNext: false, showAmount: false,
   } }));
-  const page = mount(WarehouseDocuments, { global: { plugins: [ElementPlus] } });
+  const page = mount(WarehouseDocuments, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
   try {
     await flushPromises();
     expect(page.text()).toContain('已收货 · 待质检放行');
@@ -41,7 +43,7 @@ it('localizes pending sales shipments in the table and export', async () => {
   get.mockImplementation(async (url: string) => ({
     success: true, data: url.endsWith('/warehouses') ? [] : { rows: [row], hasNext: false, showAmount: false },
   }));
-  const wrapper = mount(WarehouseDocuments, { global: { plugins: [ElementPlus] } });
+  const wrapper = mount(WarehouseDocuments, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
   try {
     await flushPromises();
     expect(wrapper.text()).toContain('待仓库确认');
@@ -82,7 +84,7 @@ it.each([
       data: { rows: [first ? purchase : transfer], hasNext: first, showAmount: visibility.export },
     };
   });
-  const wrapper = mount(WarehouseDocuments, { global: { plugins: [ElementPlus] } });
+  const wrapper = mount(WarehouseDocuments, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
   try {
     await flushPromises();
     expect(wrapper.text()).toContain('采购入库');

@@ -2,8 +2,7 @@
 import { CompatButton, CompatInput, CompatInputNumber, CompatRadioButton, CompatRadioGroup, CompatTabPane, CompatTabs, CompatTag, CompatTooltip } from '@/components/compat';
 
 import { CompatDatePicker, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatForm, CompatFormItem, CompatOption, CompatPagination, CompatSelect, CompatTable, CompatTableColumn } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessageBox } = useCompatMessages();
+import { useWarehouseFeedback } from '../warehouseFeedback';
 import { useT } from '@/i18n-pilot/useT';
 import PrintDocumentButton from '@/components/common/PrintDocumentButton.vue';
 import type { PrintableDocument } from '@/components/common/printDocument';
@@ -20,14 +19,12 @@ import { listManufacturers, type ManufacturerRegistry } from '@/api/manufacturer
 
 import CanvasAwareWrapper from '@/components/canvas/CanvasAwareWrapper.vue';
 import UpstreamMissingHint from '@/components/common/UpstreamMissingHint.vue';
-import { Search, Refresh } from '@element-plus/icons-vue';
 import { formatDateTimeCell, fmtQty, formatAmount } from '@/utils/tableFormatters';
 import { batchStatusDisplay, formatDateTimeMinute, isDepletedAvailableBatch } from './batchDisplay';
 import { enumLabel, MATERIAL_BATCH_STATUS_LABELS } from '@/utils/enumDisplay';
 import type { CompatFormInstance as FormInstance } from '@/components/compat';
 // The synchronous stock-price notice is covered by the existing scheduler
-// re-entry regression. Keep that call path for the compatibility pilot.
-import { ElMessage } from 'element-plus';
+// re-entry regression. Keep the guard flag set before notifying.
 import type { TableRow } from '@/types/api';
 import { useCreateAndReturn } from '@/composables/useCreateAndReturn';
 import PendingPurchaseReceivingPanel from './PendingPurchaseReceivingPanel.vue';
@@ -38,6 +35,7 @@ import { groupBatchesBySourceDocument, type DocumentBatchGroup } from './groupBy
 import { getSourceIndividual } from '@/api/sourceIndividual';
 import { UNLINK_REASON_MAX_LENGTH, unlinkSourceIndividualPath, validateUnlinkReason } from './sourceIndividualUnlink';
 
+const { notify, confirmBox, promptBox } = useWarehouseFeedback();
 const router = useRouter();
 const route = useRoute();
 const authStore = useAuthStore();
@@ -139,12 +137,12 @@ async function loadSummaryData() {
       const total = Number(response.data.totalElements) || 0;
       summaryTruncated.value = total > summaryRows.value.length;
     } else if (response.success === false) {
-      ElMessage.error(response.message || t('warehouse.materials_list.message_c5d3b62a97ea'));
+      notify.error(response.message || t('warehouse.materials_list.message_c5d3b62a97ea'));
       summaryRows.value = [];
     }
   } catch (error) {
     console.error('加载汇总失败:', error);
-    ElMessage.error(t('warehouse.materials_list.message_4fc332c7bd23'));
+    notify.error(t('warehouse.materials_list.message_4fc332c7bd23'));
     summaryRows.value = [];
   } finally {
     summaryLoading.value = false;
@@ -272,7 +270,7 @@ async function loadData() {
       tableData.value = response.data.content || [];
       pagination.value.total = response.data.totalElements || 0;
     } else if (response.success === false) {
-      ElMessage.error(response.message || t('warehouse.materials_list.message_872a8fd7056a'));
+      notify.error(response.message || t('warehouse.materials_list.message_872a8fd7056a'));
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -410,7 +408,7 @@ const scanResultVisible = computed({
 async function handleScanQuery() {
   const code = scanCode.value.trim();
   if (!code) {
-    ElMessage.warning(t('warehouse.materials_list.message_bdf6a2c9cc90'));
+    notify.warning(t('warehouse.materials_list.message_bdf6a2c9cc90'));
     return;
   }
   scanLoading.value = true;
@@ -420,10 +418,10 @@ async function handleScanQuery() {
     if (res.success && res.data) {
       scanResult.value = res.data as Record<string, unknown>;
     } else {
-      ElMessage({ message: res.message || t('warehouse.materials_list.text_0152f12e3e57'), type: 'warning', duration: 0, showClose: true });
+      notify.warning({ message: res.message || t('warehouse.materials_list.text_0152f12e3e57'), duration: 0, showClose: true });
     }
   } catch {
-    ElMessage({ message: t('warehouse.materials_list.message_fbc1dd005b6b'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: t('warehouse.materials_list.message_fbc1dd005b6b'), duration: 0, showClose: true });
   } finally {
     scanLoading.value = false;
   }
@@ -504,14 +502,14 @@ function autoCalcWeightAndValue() {
     // ⛔ 不回退成 qty —— 那正是被修的那个毛病。留空 + 说明为什么，让用户自己录。
     formData.totalWeight = null;
     if (!weightHintShown) {
-      // 缺陷 C (2026-09-01 实测): 守卫必须在 ElMessage.info() **之前**置位。
-      // 实测 ElMessage.info() 会在同一个 Vue watcher flush 周期内重入调度器,
+      // 缺陷 C (2026-09-01 实测): 守卫必须在 notify.info() **之前**置位。
+      // 实测通知挂载可能在同一个 Vue watcher flush 周期内重入调度器,
       // 让"仍在等待执行"的另一个 watch(本文件 materialTypeId / receiptQuantity
       // 两个 watch 在同一次 Object.assign 后同时挂起)在守卫真正落地之前
       // 就跑到这一行, 读到的仍是旧值——同一句提示因此弹两次。
       // 先置位再弹, 第二个 watch 进来时守卫已经是 true, 重入也不会再穿透。
       weightHintShown = true;
-      ElMessage.info({ message: autoWeightSkippedHint(formData.quantityUnit), duration: 5000 });
+      notify.info({ message: autoWeightSkippedHint(formData.quantityUnit), duration: 5000 });
     }
   }
   // totalValue = quantity * unitPrice
@@ -521,9 +519,9 @@ function autoCalcWeightAndValue() {
     w02HintShown = false;
   } else if (!w02HintShown) {
     // Show hint once per dialog session so user knows why totalValue wasn't auto-filled
-    // 同上: 守卫先置位, 再弹提示, 堵住 ElMessage.info() 的重入窗口(缺陷 C)。
+    // 同上: 守卫先置位, 再弹提示, 堵住通知重入窗口(缺陷 C)。
     w02HintShown = true;
-    ElMessage.info({ message: t('warehouse.materials_list.message_3a0fb8b4df80', { value1: String(mat.name || t('warehouse.materials_list.text_331bd3e7210a')) }), duration: 4000 });
+    notify.info({ message: t('warehouse.materials_list.message_3a0fb8b4df80', { value1: String(mat.name || t('warehouse.materials_list.text_331bd3e7210a')) }), duration: 4000 });
   }
 }
 
@@ -588,7 +586,7 @@ async function handleUnlinkSourceIndividual() {
   if (!batchId || !editingSourceIndividualId.value) return;
   let reason: string;
   try {
-    const result = await ElMessageBox.prompt(
+    const result = await promptBox(
       t('warehouse.materials_list.message_83584b26616a'),
       t('warehouse.materials_list.message_c77b8d95ba13'),
       {
@@ -607,17 +605,17 @@ async function handleUnlinkSourceIndividual() {
   try {
     const res = await post(unlinkSourceIndividualPath(factoryId.value, batchId), { reason });
     if (res.success) {
-      ElMessage.success(t('warehouse.materials_list.message_54ae0ab603e4'));
+      notify.success(t('warehouse.materials_list.message_54ae0ab603e4'));
       editingSourceIndividualId.value = null;
       editingSourceIndividualCode.value = null;
       loadData();
     } else {
       // ⛔ 不吞后端文案: 409「没挂个体」/ 403「无权」各有含义。
-      ElMessage({ message: res.message || t('warehouse.materials_list.text_f6b85c727838'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('warehouse.materials_list.text_f6b85c727838'), duration: 0, showClose: true });
     }
   } catch (error) {
     console.error('解除来源个体挂载失败:', error);
-    ElMessage({ message: t('warehouse.materials_list.message_25e72cc5e030'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: t('warehouse.materials_list.message_25e72cc5e030'), duration: 0, showClose: true });
   } finally {
     unlinkingSourceIndividual.value = false;
   }
@@ -729,12 +727,12 @@ async function submitCostCorrection() {
   const price = Number(costCorrectionForm.unitPrice);
   const reason = costCorrectionForm.reason.trim();
   if (!batchId) return;
-  if (!Number.isFinite(price) || price <= 0) { ElMessage.warning(t('warehouse.materials_list.message_f3355c533db1')); return; }
+  if (!Number.isFinite(price) || price <= 0) { notify.warning(t('warehouse.materials_list.message_f3355c533db1')); return; }
   if (costCorrectionOriginal.value != null && Math.abs(price - costCorrectionOriginal.value) < 0.000001) {
-    ElMessage.warning(t('warehouse.materials_list.message_47a14c95e281')); return;
+    notify.warning(t('warehouse.materials_list.message_47a14c95e281')); return;
   }
-  if (!reason) { ElMessage.warning(t('warehouse.materials_list.message_1fa994cae9b0')); return; }
-  if (reason.length > CORRECTION_REASON_MAX_LENGTH) { ElMessage.warning(t('warehouse.materials_list.message_6b0e81ecf61c')); return; }
+  if (!reason) { notify.warning(t('warehouse.materials_list.message_1fa994cae9b0')); return; }
+  if (reason.length > CORRECTION_REASON_MAX_LENGTH) { notify.warning(t('warehouse.materials_list.message_6b0e81ecf61c')); return; }
   costCorrectionSaving.value = true;
   try {
     const res = await post(`/${factoryId.value}/material-batches/${batchId}/cost-correction`, {
@@ -742,10 +740,10 @@ async function submitCostCorrection() {
       reason,
     });
     if (!res.success) {
-      ElMessage({ message: res.message || t('warehouse.materials_list.text_e354c2277f82'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('warehouse.materials_list.text_e354c2277f82'), duration: 0, showClose: true });
       return;
     }
-    ElMessage.success(t('warehouse.materials_list.message_911788e724b3'));
+    notify.success(t('warehouse.materials_list.message_911788e724b3'));
     costCorrectionDialogVisible.value = false;
     if (formData.receiptQuantity != null) {
       formData.totalValue = Number((formData.receiptQuantity * price).toFixed(2));
@@ -755,7 +753,7 @@ async function submitCostCorrection() {
     if (isAggregateView()) await loadSummaryData();
   } catch (error) {
     console.error('更正批次估值失败:', error);
-    ElMessage({ message: t('warehouse.materials_list.message_507bb61d5934'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: t('warehouse.materials_list.message_507bb61d5934'), duration: 0, showClose: true });
   } finally {
     costCorrectionSaving.value = false;
   }
@@ -767,12 +765,12 @@ async function submitCorrectReceiptDate() {
   const newDate = String(correctDateForm.receiptDate || '');
   const reason = correctDateForm.reason.trim();
   // 三条前置判据与后端逐条对应。在这里拦是为了少一次往返, ⛔ 不是"前端拦了后端就可以不拦"。
-  if (!newDate) { ElMessage.warning(t('warehouse.materials_list.message_5e44ec7956e4')); return; }
-  if (newDate === correctDateOriginal.value) { ElMessage.warning(t('warehouse.materials_list.message_361b35746274')); return; }
-  if (newDate > todayIso) { ElMessage.warning(t('warehouse.materials_list.message_c4d210173c74')); return; }
-  if (!reason) { ElMessage.warning(t('warehouse.materials_list.message_af8329e9763d')); return; }
+  if (!newDate) { notify.warning(t('warehouse.materials_list.message_5e44ec7956e4')); return; }
+  if (newDate === correctDateOriginal.value) { notify.warning(t('warehouse.materials_list.message_361b35746274')); return; }
+  if (newDate > todayIso) { notify.warning(t('warehouse.materials_list.message_c4d210173c74')); return; }
+  if (!reason) { notify.warning(t('warehouse.materials_list.message_af8329e9763d')); return; }
   if (reason.length > CORRECTION_REASON_MAX_LENGTH) {
-    ElMessage.warning(t('warehouse.materials_list.message_d04ce898a3d6', { value1: String(CORRECTION_REASON_MAX_LENGTH) }));
+    notify.warning(t('warehouse.materials_list.message_d04ce898a3d6', { value1: String(CORRECTION_REASON_MAX_LENGTH) }));
     return;
   }
 
@@ -783,7 +781,7 @@ async function submitCorrectReceiptDate() {
       { receiptDate: newDate, reason },
     );
     if (res.success) {
-      ElMessage.success(t('warehouse.materials_list.message_6bd96efb5c08'));
+      notify.success(t('warehouse.materials_list.message_6bd96efb5c08'));
       correctDateDialogVisible.value = false;
       formData.receiptDate = newDate;
       correctDateOriginal.value = newDate;
@@ -791,11 +789,11 @@ async function submitCorrectReceiptDate() {
       if (isAggregateView()) loadSummaryData();
     } else {
       // ⛔ 不吞后端文案: 403 的时候它说的是"该找谁", 比一句通用"操作失败"有用得多。
-      ElMessage({ message: res.message || t('warehouse.materials_list.text_80e1d7e6f8ed'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('warehouse.materials_list.text_80e1d7e6f8ed'), duration: 0, showClose: true });
     }
   } catch (error) {
     console.error('更正入库日期失败:', error);
-    ElMessage({ message: t('warehouse.materials_list.message_53e76e3b3eaf'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: t('warehouse.materials_list.message_53e76e3b3eaf'), duration: 0, showClose: true });
   } finally {
     correctDateSaving.value = false;
   }
@@ -821,16 +819,16 @@ async function handleFormSubmit() {
       response = await post(`/${factoryId.value}/material-batches`, payload);
     }
     if (response.success) {
-      ElMessage.success(editingId.value ? t('warehouse.materials_list.message_7c0d2664869c') : t('warehouse.materials_list.message_7c354a9b24e6'));
+      notify.success(editingId.value ? t('warehouse.materials_list.message_7c0d2664869c') : t('warehouse.materials_list.message_7c354a9b24e6'));
       formDialogVisible.value = false;
       loadData();
       if (isAggregateView()) loadSummaryData();
     } else {
-      ElMessage.error(response.message || t('warehouse.materials_list.message_0c3b4cf7aa25'));
+      notify.error(response.message || t('warehouse.materials_list.message_0c3b4cf7aa25'));
     }
   } catch (error) {
     console.error('保存失败:', error);
-    ElMessage.error(t('warehouse.materials_list.message_f42a1238b44a'));
+    notify.error(t('warehouse.materials_list.message_f42a1238b44a'));
   } finally {
     formSaving.value = false;
   }
@@ -841,9 +839,9 @@ const labelGenerating = ref<string | null>(null); // batchId 正在生成中
 
 async function handleGenerateLabel(row: TableRow) {
   const batchId = String(row.id || '');
-  if (!batchId) { ElMessage.warning(t('warehouse.materials_list.message_1b204332830f')); return; }
+  if (!batchId) { notify.warning(t('warehouse.materials_list.message_1b204332830f')); return; }
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('warehouse.materials_list.message_c441bc24e2e4', { value1: String(row.batchNumber || batchId) }),
       t('warehouse.materials_list.message_04a517d29df3'),
       { confirmButtonText: t('warehouse.materials_list.confirmbuttontext_1ad1463fe16f'), cancelButtonText: t('warehouse.materials_list.cancelbuttontext_2cd0f3be8738'), type: 'info' }
@@ -855,13 +853,13 @@ async function handleGenerateLabel(row: TableRow) {
     const res = await post(`/${factoryId.value}/labels/material-batch/${batchId}`, {});
     if (res.success && res.data) {
       const code = (res.data as { labelCode?: string }).labelCode || '—';
-      ElMessage({ message: t('warehouse.materials_list.message_b95ed9486d98', { value1: String(code) }), type: 'success', duration: 5000, showClose: true });
+      notify.success({ message: t('warehouse.materials_list.message_b95ed9486d98', { value1: String(code) }), duration: 5000, showClose: true });
     } else {
-      ElMessage({ message: res.message || t('warehouse.materials_list.text_470f92db3d64'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('warehouse.materials_list.text_470f92db3d64'), duration: 0, showClose: true });
     }
   } catch (err: unknown) {
     const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-    ElMessage({ message: msg || t('warehouse.materials_list.text_308704ecef6e'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: msg || t('warehouse.materials_list.text_308704ecef6e'), duration: 0, showClose: true });
   } finally {
     labelGenerating.value = null;
   }
@@ -926,13 +924,13 @@ async function handleGenerateLabel(row: TableRow) {
         <CompatInput
           v-model="searchKeyword"
           :placeholder="t('warehouse.materials_list.placeholder_e776c01c6e12')"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           clearable
           style="width: 280px"
           @keyup.enter="handleSearch"
         />
-        <CompatButton type="primary" :icon="Search" @click="handleSearch">{{ t('warehouse.materials_list.action_44ce7ae909bb') }}</CompatButton>
-        <CompatButton :icon="Refresh" @click="handleRefresh">{{ t('warehouse.materials_list.action_cb5d682bac3d') }}</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">{{ t('warehouse.materials_list.action_44ce7ae909bb') }}</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">{{ t('warehouse.materials_list.action_cb5d682bac3d') }}</CompatButton>
       </div>
 
       <!-- 按物料汇总视图 (F006 客户原话痛点: 同一原料入库多次, 看着一堆散批次) -->
@@ -945,7 +943,8 @@ async function handleGenerateLabel(row: TableRow) {
         </div>
         <CompatTable
           :data="groupedSummary"
-          v-loading="summaryLoading"
+          :loading="summaryLoading"
+          class="materials-table"
           :empty-text="t('warehouse.materials_list.empty_text_b6185aa71e19')"
           stripe
           border
@@ -1019,7 +1018,8 @@ async function handleGenerateLabel(row: TableRow) {
         </div>
         <CompatTable
           :data="groupedByDocument"
-          v-loading="summaryLoading"
+          :loading="summaryLoading"
+          class="materials-table"
           :empty-text="t('warehouse.materials_list.empty_text_b6185aa71e19')"
           stripe
           border
@@ -1095,7 +1095,7 @@ async function handleGenerateLabel(row: TableRow) {
         </CompatTable>
       </template>
 
-      <CompatTable v-if="viewMode === 'detail'" :data="tableData" v-loading="loading" stripe border style="width: 100%">
+      <CompatTable v-if="viewMode === 'detail'" :data="tableData" :loading="loading" class="materials-table" stripe border style="width: 100%">
         <template #empty><ListEmptyExplain illustration="warehouse" :empty-title="t('warehouse.materials_list.empty_title_1344e5dc7af8')" :empty-hint="batchesOnly ? undefined : t('warehouse.materials_list.empty_hint_b3c79666f0f1')" /></template>
         <CompatTableColumn prop="batchNumber" :label="t('warehouse.materials_list.label_cb5386f1a98a')" width="160" />
         <CompatTableColumn :label="t('warehouse.materials_list.label_1eab99853e63')" min-width="150" show-overflow-tooltip>
@@ -1476,13 +1476,13 @@ async function handleGenerateLabel(row: TableRow) {
   margin-bottom: 16px;
   padding: 10px 12px;
   border-radius: 4px;
-  background: var(--el-color-warning-light-9, var(--cs-warning-soft));
-  border: 1px solid var(--el-color-warning-light-7, #f5dab1);
+  background: var(--cs-warning-soft);
+  border: 1px solid color-mix(in srgb, var(--cs-warning) 35%, var(--cs-border));
 
   .locked-hint__title {
     font-size: 13px;
     font-weight: 600;
-    color: var(--el-color-warning, var(--cs-warning));
+    color: var(--cs-warning);
     margin-bottom: 4px;
   }
 
@@ -1496,7 +1496,7 @@ async function handleGenerateLabel(row: TableRow) {
   .locked-hint__aside {
     margin-top: 6px;
     padding-top: 6px;
-    border-top: 1px dashed var(--el-color-warning-light-7, #f5dab1);
+    border-top: 1px dashed color-mix(in srgb, var(--cs-warning) 35%, var(--cs-surface));
   }
 }
 
@@ -1504,18 +1504,6 @@ async function handleGenerateLabel(row: TableRow) {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, var(--cs-border));
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
-  }
 }
 
 .card-header {
@@ -1570,7 +1558,7 @@ async function handleGenerateLabel(row: TableRow) {
 }
 
 .summary-warning {
-  color: var(--el-color-warning, var(--cs-warning));
+  color: var(--cs-warning);
 }
 
 .nested-batch-table {
@@ -1586,7 +1574,7 @@ async function handleGenerateLabel(row: TableRow) {
   line-height: 1.6;
 }
 
-.el-table {
+.materials-table {
   flex: 1;
 }
 

@@ -8,6 +8,7 @@ import {
   CompatIcon,
   CompatProgress,
   CompatRow,
+  CompatSkeleton,
   CompatTable,
   CompatTableColumn,
   CompatTag,
@@ -32,20 +33,7 @@ import type {
   CalibrationSession,
   CalibrationHistoryItem
 } from '@/types/calibration';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import {
-  ArrowLeft,
-  Refresh,
-  Timer,
-  Check,
-  Close,
-  Warning,
-  CircleCheck,
-  TrendCharts,
-  Histogram,
-  Document,
-  InfoFilled
-} from '@element-plus/icons-vue';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import echarts from '@/utils/echarts';
 // chart-insight: LINE trend → TREND; RADAR is exotic → SKIP
 import ChartInsight from '@/views/smart-bi/components/ChartInsight.vue';
@@ -56,6 +44,7 @@ import { useT } from '@/i18n-pilot/useT';
 const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
+const { notify, confirmBox } = useFinanceFeedback();
 const { t } = useT();
 
 const sessionId = computed(() => route.params.id as string);
@@ -274,7 +263,7 @@ function updateTrendChart() {
       subtext: '后端尚未提供每日评分趋势接口',
       left: 'center',
       top: 'center',
-      textStyle: { color: '#909399', fontSize: 14, fontWeight: 'normal' },
+      textStyle: { color: '#526278', fontSize: 14, fontWeight: 'normal' },
       subtextStyle: { color: '#C0C4CC', fontSize: 12 }
     }
   }, true);
@@ -295,7 +284,7 @@ async function handleStart() {
   if (!session.value) return;
 
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       '确认要开始此校准会话吗？',
       '开始校准',
       { type: 'info' }
@@ -304,7 +293,7 @@ async function handleStart() {
     loading.value = true;
     const response = await updateCalibrationSessionStatus(session.value.id, 'in_progress');
     if (response.success) {
-      ElMessage.success('会话已开始');
+      notify.success('会话已开始');
       loadData();
 
       // 开始自动刷新
@@ -326,7 +315,7 @@ async function handleEvaluate() {
   if (!session.value) return;
 
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       '确认要执行校准评估吗？这可能需要几分钟时间。',
       '执行评估',
       { type: 'warning' }
@@ -335,13 +324,13 @@ async function handleEvaluate() {
     loading.value = true;
     const response = await executeCalibrationEvaluation(session.value.id);
     if (response.success) {
-      ElMessage.success('评估已开始');
+      notify.success('评估已开始');
       loadData();
     }
   } catch (error) {
     if (error !== 'cancel') {
       console.error('评估失败:', error);
-      ElMessage.error('评估失败');
+      notify.error('评估失败');
     }
   } finally {
     loading.value = false;
@@ -352,7 +341,7 @@ async function handleComplete() {
   if (!session.value) return;
 
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       '确认要完成此校准会话吗？',
       '完成校准',
       { type: 'warning' }
@@ -361,7 +350,7 @@ async function handleComplete() {
     loading.value = true;
     const response = await updateCalibrationSessionStatus(session.value.id, 'completed');
     if (response.success) {
-      ElMessage.success('会话已完成');
+      notify.success('会话已完成');
 
       // 停止自动刷新
       if (refreshInterval.value) {
@@ -383,7 +372,7 @@ async function handleCancel() {
   if (!session.value) return;
 
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       '确认要取消此校准会话吗？',
       '取消校准',
       { type: 'warning' }
@@ -392,7 +381,7 @@ async function handleCancel() {
     loading.value = true;
     const response = await updateCalibrationSessionStatus(session.value.id, 'cancelled');
     if (response.success) {
-      ElMessage.success('会话已取消');
+      notify.success('会话已取消');
 
       // 停止自动刷新
       if (refreshInterval.value) {
@@ -467,11 +456,11 @@ function formatDate(dateStr?: string) {
 }
 
 function getScoreColor(score?: number) {
-  if (!score) return '#909399';
+  if (!score) return '#526278';
   if (score >= 90) return '#67C23A';
   if (score >= 70) return '#E6A23C';
   if (score >= 50) return '#F56C6C';
-  return '#909399';
+  return '#526278';
 }
 
 function getSeverityType(severity: string) {
@@ -496,22 +485,23 @@ function getSeverityText(severity: string) {
 </script>
 
 <template>
-  <div class="detail-page" v-loading="loading">
+  <div class="detail-page">
+    <CompatSkeleton v-if="loading && !session" :rows="6" animated />
     <!-- 页面头部 -->
     <div class="page-header">
       <div class="header-left">
-        <CompatButton :icon="ArrowLeft" @click="goBack">返回</CompatButton>
+        <CompatButton icon="i-lucide-arrow-left" @click="goBack">返回</CompatButton>
         <h1>{{ session?.sessionName || '校准会话详情' }}</h1>
         <CompatTag v-if="session" :type="getStatusType(session.status)" size="large">
           {{ getStatusText(session.status) }}
         </CompatTag>
       </div>
       <div class="header-right">
-        <CompatButton :icon="Refresh" @click="loadData(false)">刷新</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="loadData(false)">刷新</CompatButton>
         <CompatButton
           v-if="session?.status === 'pending'"
           type="primary"
-          :icon="Check"
+          icon="i-lucide-check"
           @click="handleStart"
         >
           开始校准
@@ -519,7 +509,7 @@ function getSeverityText(severity: string) {
         <CompatButton
           v-if="session?.status === 'in_progress'"
           type="warning"
-          :icon="TrendCharts"
+          icon="i-lucide-trending-up"
           @click="handleEvaluate"
         >
           执行评估
@@ -527,7 +517,7 @@ function getSeverityText(severity: string) {
         <CompatButton
           v-if="session?.status === 'in_progress'"
           type="success"
-          :icon="Check"
+          icon="i-lucide-check"
           @click="handleComplete"
         >
           完成
@@ -535,7 +525,7 @@ function getSeverityText(severity: string) {
         <CompatButton
           v-if="session?.status === 'pending' || session?.status === 'in_progress'"
           type="info"
-          :icon="Close"
+          icon="i-lucide-x"
           @click="handleCancel"
         >
           取消
@@ -550,7 +540,7 @@ function getSeverityText(severity: string) {
       <UCard class="info-card">
         <template #header>
           <div class="card-title">
-            <CompatIcon><Document /></CompatIcon>
+            <CompatIcon icon="i-lucide-file-text" />
             <span>基本信息</span>
           </div>
         </template>
@@ -585,7 +575,7 @@ function getSeverityText(severity: string) {
     <UCard v-if="session?.status === 'in_progress'" class="progress-card">
       <template #header>
         <div class="card-title">
-          <CompatIcon><Timer /></CompatIcon>
+          <CompatIcon icon="i-lucide-timer" />
           <span>校准进度</span>
         </div>
       </template>
@@ -611,7 +601,7 @@ function getSeverityText(severity: string) {
           <UCard class="score-card">
             <template #header>
               <div class="card-title">
-                <CompatIcon><Histogram /></CompatIcon>
+                <CompatIcon icon="i-lucide-bar-chart-3" />
                 <span>评估得分</span>
               </div>
             </template>
@@ -650,7 +640,7 @@ function getSeverityText(severity: string) {
           <UCard class="chart-card">
             <template #header>
               <div class="card-title">
-                <CompatIcon><TrendCharts /></CompatIcon>
+                <CompatIcon icon="i-lucide-trending-up" />
                 <span>能力雷达</span>
               </div>
             </template>
@@ -663,7 +653,7 @@ function getSeverityText(severity: string) {
           <UCard class="chart-card">
             <template #header>
               <div class="card-title">
-                <CompatIcon><TrendCharts /></CompatIcon>
+                <CompatIcon icon="i-lucide-trending-up" />
                 <span>得分趋势</span>
               </div>
             </template>
@@ -680,7 +670,7 @@ function getSeverityText(severity: string) {
     <UCard v-if="session?.results?.issues?.length" class="issues-card">
       <template #header>
         <div class="card-title">
-          <CompatIcon><Warning /></CompatIcon>
+          <CompatIcon icon="i-lucide-triangle-alert" />
           <span>发现的问题 ({{ session.results.issues.length }})</span>
         </div>
       </template>
@@ -724,7 +714,7 @@ function getSeverityText(severity: string) {
     <UCard v-if="session?.results?.recommendations?.length" class="recommendations-card">
       <template #header>
         <div class="card-title">
-          <CompatIcon><CircleCheck /></CompatIcon>
+          <CompatIcon icon="i-lucide-circle-check" />
           <span>改进建议</span>
         </div>
       </template>
@@ -734,7 +724,7 @@ function getSeverityText(severity: string) {
           :key="index"
           class="recommendation-item"
         >
-          <CompatIcon class="rec-icon"><InfoFilled /></CompatIcon>
+          <CompatIcon class="rec-icon" icon="i-lucide-info" />
           <span>{{ rec }}</span>
         </div>
       </div>
@@ -744,7 +734,7 @@ function getSeverityText(severity: string) {
     <UCard class="history-card">
       <template #header>
         <div class="card-title">
-          <CompatIcon><Timer /></CompatIcon>
+          <CompatIcon icon="i-lucide-timer" />
           <span>操作历史</span>
         </div>
       </template>
@@ -773,7 +763,7 @@ function getSeverityText(severity: string) {
 <style lang="scss" scoped>
 .detail-page {
   padding: 20px;
-  background: #f5f7fa;
+  background: var(--cs-bg);
   min-height: 100%;
 }
 
@@ -834,7 +824,7 @@ function getSeverityText(severity: string) {
       justify-content: space-between;
       margin-top: 12px;
       font-size: 13px;
-      color: #909399;
+      color: var(--cs-muted);
     }
   }
 }
@@ -864,7 +854,7 @@ function getSeverityText(severity: string) {
 
     .score-label {
       font-size: 14px;
-      color: #909399;
+      color: var(--cs-muted);
       margin-top: 4px;
     }
 
@@ -876,7 +866,7 @@ function getSeverityText(severity: string) {
       .improvement-label {
         font-size: 12px;
         font-weight: normal;
-        color: #909399;
+        color: var(--cs-muted);
         margin-left: 4px;
       }
     }
@@ -914,7 +904,7 @@ function getSeverityText(severity: string) {
     align-items: flex-start;
     gap: 12px;
     padding: 12px;
-    background: #f5f7fa;
+    background: var(--cs-bg);
     border-radius: 8px;
     margin-bottom: 12px;
 
@@ -947,7 +937,7 @@ function getSeverityText(severity: string) {
 
     .history-user {
       font-size: 12px;
-      color: #909399;
+      color: var(--cs-muted);
     }
   }
 }

@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { CompatButton, CompatTag } from '@/components/compat';
-
-import { CompatOption, CompatPagination, CompatSelect, CompatTable, CompatTableColumn } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { CompatButton, CompatOption, CompatPagination, CompatSelect, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
+const { notify, confirmBox } = useSalesFeedback();
 
 /**
  * 销售退货管理 — T-RTA (issue #531) frontend MVP.
@@ -29,8 +27,6 @@ import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
 import { submitReturnOrder, approveReturnOrder, rejectReturnOrder } from '@/api/returnOrder';
-
-import { Refresh, Search, View } from '@element-plus/icons-vue';
 import { formatAmount } from '@/utils/tableFormatters';
 import { formatDateTime } from '@/utils/dateFormat';
 import type { TableRow } from '@/types/api';
@@ -73,7 +69,7 @@ async function runRowAction(
   fn: (factoryId: string, returnOrderId: string) => Promise<unknown>,
 ) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('sales.returns_list.message_69cd804eea11', { value1: row.returnNumber || '-', value2: row.totalAmount ?? '-', value3: confirmText }),
       `${actionLabel}`,
       { type: 'warning' },
@@ -84,13 +80,13 @@ async function runRowAction(
   submittingAction.value = true;
   try {
     await fn(factoryId.value, String(row.id));
-    ElMessage.success(t('sales.returns_list.message_b0512b6d34b3', { value1: String(actionLabel) }));
+    notify.success(t('sales.returns_list.message_b0512b6d34b3', { value1: String(actionLabel) }));
     await loadData();
   } catch (err: unknown) {
     // 4位一体: 原样透传后端 message (含状态机/防呆 hint), sticky 不自动消失.
     const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
       || (err as Error)?.message || t('sales.returns_list.message_4e76f5cc2546', { value1: String(actionLabel) });
-    ElMessage({ message: msg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: msg, duration: 0, showClose: true });
   } finally {
     submittingAction.value = false;
   }
@@ -105,25 +101,25 @@ function handleRowActionClick(actionId: string, row: TableRow) {
       void runRowAction(row, t('sales.returns_list.text_034829aca81d'), t('sales.returns_list.text_8c03bb72d5ca'), submitReturnOrder);
       break;
     case 'approve':
-      if (!canApprove.value) { ElMessage({ message: t('sales.returns_list.message_1f0fb0613229'), type: 'error', duration: 0, showClose: true }); break; }
+      if (!canApprove.value) { notify.error({ message: t('sales.returns_list.message_1f0fb0613229'), duration: 0, showClose: true }); break; }
       void runRowAction(row, t('sales.returns_list.text_642cfa74e9d8'), t('sales.returns_list.text_4a0af93e5fa7'), approveReturnOrder);
       break;
     case 'reject':
-      if (!canApprove.value) { ElMessage({ message: t('sales.returns_list.message_1f0fb0613229'), type: 'error', duration: 0, showClose: true }); break; }
+      if (!canApprove.value) { notify.error({ message: t('sales.returns_list.message_1f0fb0613229'), duration: 0, showClose: true }); break; }
       void runRowAction(row, t('sales.returns_list.text_089e6ed3f55f'), t('sales.returns_list.text_ef4d1eb48c1a'), rejectReturnOrder);
       break;
     // 'edit'/'delete' (DRAFT/REJECTED 状态可配置项): 后端暂无对应写接口 — Rule 5
     // (dead-end 改导航) 引导用户到详情页处理, 不留静默无效按钮.
     case 'edit':
     case 'delete':
-      ElMessage.info(t('sales.returns_list.message_b91294ca2bff'));
+      notify.info(t('sales.returns_list.message_b91294ca2bff'));
       router.push(`/sales/returns/${row.id}`);
       break;
-    default: ElMessage.warning(t('sales.returns_list.message_c90f01ece7d1', { value1: String(actionId) }));
+    default: notify.warning(t('sales.returns_list.message_c90f01ece7d1', { value1: String(actionId) }));
   }
 }
 function openAiForRow(row: TableRow) {
-  ElMessage.info(t('sales.returns_list.message_5a321d89d06c', { value1: String(row.returnNumber || row.id) }));
+  notify.info(t('sales.returns_list.message_5a321d89d06c', { value1: String(row.returnNumber || row.id) }));
 }
 
 const loading = ref(false);
@@ -196,7 +192,7 @@ async function loadData() {
     } else if (res.success === false) {
       tableData.value = [];
       loadError.value = res.message || t('sales.returns_list.text_1d9a72d15ccf');
-      ElMessage.error(loadError.value);
+      notify.error(loadError.value);
     }
   } catch (e) { tableData.value = []; loadError.value = loadErrorText(e, t('sales.returns_list.text_1d9a72d15ccf')); /* interceptor 已弹 toast */ }
   finally { loading.value = false; }
@@ -210,7 +206,7 @@ function viewDetail(row: TableRow) { router.push(`/sales/returns/${row.id}`); }
 
 <template>
   <div class="page-wrapper">
-    <UCard class="page-card" >
+    <UCard class="page-card" :ui="{ header: 'px-5 py-4 border-b border-[var(--cs-border)]', body: 'flex-1 flex flex-col p-5' }">
       <template #header>
         <div class="card-header">
           <div class="header-left">
@@ -221,13 +217,13 @@ function viewDetail(row: TableRow) { router.push(`/sales/returns/${row.id}`); }
             <CompatSelect v-model="filterStatus" :placeholder="t('sales.returns_list.placeholder_9a9acd39e536')" clearable style="width: 160px" @change="handleSearch">
               <CompatOption v-for="opt in STATUS_OPTIONS" :key="opt.value" :label="opt.label" :value="opt.value" />
             </CompatSelect>
-            <CompatButton :icon="Search" type="primary" @click="handleSearch">{{ t('sales.returns_list.action_bcd6771e08ec') }}</CompatButton>
-            <CompatButton :icon="Refresh" @click="loadData">{{ t('sales.returns_list.action_aee887434131') }}</CompatButton>
+            <CompatButton icon="i-lucide-search" type="primary" @click="handleSearch">{{ t('sales.returns_list.action_bcd6771e08ec') }}</CompatButton>
+            <CompatButton icon="i-lucide-refresh-cw" @click="loadData">{{ t('sales.returns_list.action_aee887434131') }}</CompatButton>
           </div>
         </div>
       </template>
 
-      <CompatTable :data="tableData" v-loading="loading" stripe border class="sales-list-scroll">
+      <CompatTable :data="tableData" :loading="loading" stripe border class="sales-list-scroll">
         <template #empty>
           <ListEmptyExplain
             class="sales-list-empty"
@@ -263,7 +259,7 @@ function viewDetail(row: TableRow) { router.push(`/sales/returns/${row.id}`); }
         </CompatTableColumn>
         <CompatTableColumn :label="t('sales.returns_list.label_ed31fbb483ee')" width="180" align="center" fixed="right">
           <template #default="{ row }">
-            <CompatButton :icon="View" link type="primary" @click="viewDetail(row)">{{ t('sales.returns_list.action_db8db0530432') }}</CompatButton>
+            <CompatButton icon="i-lucide-eye" link type="primary" @click="viewDetail(row)">{{ t('sales.returns_list.action_db8db0530432') }}</CompatButton>
             <RowActionMenu
               :actions="rowActionsFor(row)"
               :button-label="t('sales.returns_list.button_label_38844b135cf7')"
@@ -279,7 +275,7 @@ function viewDetail(row: TableRow) { router.push(`/sales/returns/${row.id}`); }
         :stats="footerSummary?.stats ?? []"
         :loading="footerLoading"
         :show-export="false"
-        @ai-analyze="() => ElMessage.info({ message: `AI 分析 (待接 SmartBI): 分析当前退货单${formatSummaryForAI(footerSummary)}`, duration: 8000, showClose: true })"
+        @ai-analyze="() => notify.info({ message: `AI 分析 (待接 SmartBI): 分析当前退货单${formatSummaryForAI(footerSummary)}`, duration: 8000, showClose: true })"
       />
 
       <div class="pagination-wrapper">
@@ -296,16 +292,13 @@ function viewDetail(row: TableRow) { router.push(`/sales/returns/${row.id}`); }
 
 <style lang="scss" scoped>
 .page-wrapper { height: 100%; width: 100%; display: flex; flex-direction: column; }
-.page-card { flex: 1; display: flex; flex-direction: column;
-  :deep(.el-card__header) { padding: 16px 20px; border-bottom: 1px solid #ebeef5; }
-  :deep(.el-card__body) { flex: 1; display: flex; flex-direction: column; padding: 20px; }
-}
+.page-card { flex: 1; display: flex; flex-direction: column; }
 .card-header { display: flex; justify-content: space-between; align-items: center;
   .header-left { display: flex; align-items: baseline; gap: 12px;
     .page-title { font-size: 16px; font-weight: 600; color: #303133; }
-    .data-count { font-size: 13px; color: #909399; }
+    .data-count { font-size: 13px; color: var(--cs-muted); }
   }
   .header-right { display: flex; gap: 8px; align-items: center; }
 }
-.pagination-wrapper { display: flex; justify-content: flex-end; padding-top: 16px; border-top: 1px solid #ebeef5; margin-top: 16px; }
+.pagination-wrapper { display: flex; justify-content: flex-end; padding-top: 16px; border-top: 1px solid var(--cs-border); margin-top: 16px; }
 </style>

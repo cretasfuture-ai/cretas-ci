@@ -8,6 +8,14 @@ const { getFinanceSummary, get } = vi.hoisted(() => ({
   get: vi.fn(async () => ({ data: [] })),
 }));
 
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/smartbi/gold', () => ({ getFinanceSummary }));
 vi.mock('@/api/request', () => ({ default: { get }, get, post: vi.fn(), put: vi.fn(), del: vi.fn() }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'POS', factoryType: 'RESTAURANT' }) }));

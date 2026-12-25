@@ -29,8 +29,7 @@ import { usePermissionStore } from '@/store/modules/permission';
 import { useT } from '@/i18n-pilot/useT';
 import { useBusinessMode } from '@/composables/useBusinessMode';
 import { get, post } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { ArrowLeft, Plus, Refresh } from '@element-plus/icons-vue';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import { formatAmount } from '@/utils/tableFormatters';
 import ConceptDisambiguationAlert from '@/components/common/ConceptDisambiguationAlert.vue';
 import UpstreamMissingHint from '@/components/common/UpstreamMissingHint.vue';
@@ -64,6 +63,7 @@ import { toDateString } from '@/utils/dateFormat';
 const router = useRouter();
 const route = useRoute();
 const authStore = useAuthStore();
+const { notify, confirmBox } = useFinanceFeedback();
 const permissionStore = usePermissionStore();
 const { t } = useT();
 const { label } = useBusinessMode();
@@ -264,7 +264,7 @@ async function loadData() {
     } else if (res.success === false) {
       tableData.value = [];
       loadError.value = res.message || '加载调拨单失败';
-      ElMessage.error(loadError.value);
+      notify.error(loadError.value);
     }
   } catch (e) {
     if (revision === draftRevision) { tableData.value = []; loadError.value = loadErrorText(e, '加载调拨单失败'); }
@@ -670,7 +670,7 @@ async function submitCreate() {
   if (!valid) { logActivityBlock('transfer.create.form-invalid'); return; }
   if (form.value.items.length === 0) {
     logActivityBlock('transfer.create.empty-items', 'items');
-    ElMessage.warning('请至少添加一行调拨物料');
+    notify.warning('请至少添加一行调拨物料');
     return;
   }
   // 同一物料重复行 (TRF-20260809-1790): 逐行库存校验对它完全沉默 —— 两行各自 ≤ 库存,
@@ -678,36 +678,36 @@ async function submitCreate() {
   const duplicate = findDuplicateTransferRow(form.value.items);
   if (duplicate) {
     logActivityBlock('transfer.create.duplicate-item', 'items');
-    ElMessage({
+    notify.error({
       message: `「${duplicate.name}」在本单里重复出现 ${duplicate.rows.length} 行`
         + `（合计 ${formatStock(duplicate.totalBaseQuantity)} ${localizedUnit(duplicate.baseUnit)}）,`
         + ` 同一物料请合并成一行 —— 多行会各自去扣同一批库存, 看着每行都够, 审批通过后确认入库才会失败`,
-      type: 'error', duration: 0, showClose: true,
+      duration: 0, showClose: true,
     });
     return;
   }
   for (const it of form.value.items) {
     if (!it.selectionCategory) {
       logActivityBlock('transfer.create.missing-category', 'selectionCategory');
-      ElMessage.warning('请为每行选择与建品一致的基本类型'); return;
+      notify.warning('请为每行选择与建品一致的基本类型'); return;
     }
     if (!it.selectedItemId || (it.itemType === 'FINISHED_GOODS' ? !it.productTypeId : !it.materialTypeId)) {
       logActivityBlock('transfer.create.missing-item', 'selectedItemId');
-      ElMessage.warning('请为每行选择与基本类型匹配的物料或成品'); return;
+      notify.warning('请为每行选择与基本类型匹配的物料或成品'); return;
     }
-    if (!it.quantity || it.quantity <= 0) { logActivityBlock('transfer.create.invalid-quantity', 'quantity'); ElMessage.warning('每行数量必须大于 0'); return; }
-    if (!it.unit) { logActivityBlock('transfer.create.missing-unit', 'unit'); ElMessage.warning('每行必须有单位'); return; }
+    if (!it.quantity || it.quantity <= 0) { logActivityBlock('transfer.create.invalid-quantity', 'quantity'); notify.warning('每行数量必须大于 0'); return; }
+    if (!it.unit) { logActivityBlock('transfer.create.missing-unit', 'unit'); notify.warning('每行必须有单位'); return; }
     if (it.itemType !== 'FINISHED_GOODS'
         && (it.packagingOptions?.length || 0) > 0
         && !it.materialPackagingSpecId) {
       logActivityBlock('transfer.create.missing-packaging', 'materialPackagingSpecId');
-      ElMessage.warning(`请为「${it.itemName}」选择调拨包装规格`); return;
+      notify.warning(`请为「${it.itemName}」选择调拨包装规格`); return;
     }
     // F-FP-3 Rule1: 超过现有库存时阻止提交，边界前置
     const stock = (it as any)._currentStock;
     if (stock != null && stock !== '' && transferBaseQuantity(it) > Number(stock)) {
       logActivityBlock('transfer.create.insufficient-stock', 'quantity');
-      ElMessage({ message: `折合基本量 ${transferBaseQuantity(it)} ${localizedUnit(it._inventoryUnit)} 超过现有库存 ${stock}（物料：${it.itemName || it.materialTypeId}），请调整数量`, type: 'error', duration: 0, showClose: true });
+      notify.error({ message: `折合基本量 ${transferBaseQuantity(it)} ${localizedUnit(it._inventoryUnit)} 超过现有库存 ${stock}（物料：${it.itemName || it.materialTypeId}），请调整数量`, duration: 0, showClose: true });
       return;
     }
   }
@@ -727,7 +727,7 @@ async function submitCreate() {
     const res = await post(`/${factoryId.value}/transfers`, payload);
     if (revision !== draftRevision) return;
     if (res.success && res.data) {
-      ElMessage.success('调拨单已创建 (DRAFT)，可在详情页继续走 申请→审批→发货→签收 流程');
+      notify.success('调拨单已创建 (DRAFT)，可在详情页继续走 申请→审批→发货→签收 流程');
       const created = res.data as { id?: string | number };
       initializeCreateForm();
       draftInitialized = false;
@@ -743,7 +743,7 @@ async function submitCreate() {
     if (e === 'cancel') return;
     const err = e as { status?: number; message?: string; actionHint?: string | null } | undefined;
     if (!err || (err.status !== 409 && !err.actionHint)) {
-      ElMessage.error(err?.message || '创建调拨单失败');
+      notify.error(err?.message || '创建调拨单失败');
     }
   } finally {
     if (revision === draftRevision) submitting.value = false;
@@ -755,7 +755,7 @@ function goDetail(id: string) { router.push(`/transfer/${id}`); }
 async function submitForApproval(row: TableRow) {
   if (submittingTransferId.value || row.status !== 'DRAFT') return;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `提交调拨单「${row.transferNumber || row.id}」到统一 OA 审批？提交后请在个人 OA 查看进度。`,
       '提交 OA 审批',
       { confirmButtonText: '确认提交', cancelButtonText: '取消', type: 'warning' },
@@ -767,11 +767,11 @@ async function submitForApproval(row: TableRow) {
   try {
     const res = await post(`/${factoryId.value}/transfers/${row.id}/request`);
     if (!res.success) throw new Error(res.message || '提交 OA 审批失败');
-    ElMessage.success('已提交统一 OA 审批');
+    notify.success('已提交统一 OA 审批');
     await loadData();
   } catch (error) {
     const message = error instanceof Error ? error.message : '提交 OA 审批失败';
-    ElMessage.error(message);
+    notify.error(message);
   } finally {
     submittingTransferId.value = '';
   }
@@ -800,11 +800,11 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
             <span class="data-count">共 {{ pagination.total }} 条</span>
           </div>
           <div class="header-right">
-            <CompatButton data-activity-action="transfer.list.refresh" :icon="Refresh" @click="loadData">刷新</CompatButton>
+            <CompatButton data-activity-action="transfer.list.refresh" icon="i-lucide-refresh-cw" @click="loadData">刷新</CompatButton>
             <CompatButton
               v-if="canCreateDraft"
               data-activity-action="transfer.create.open"
-              type="primary" :icon="Plus"
+              type="primary" icon="i-lucide-plus"
               @click="openCreateWorkspace"
             >手动新建调拨单</CompatButton>
           </div>
@@ -877,7 +877,7 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
         :stats="footerSummary?.stats ?? []"
         :loading="footerLoading"
         :show-export="false"
-        @ai-analyze="() => ElMessage.info({ message: `AI 分析 (待接 SmartBI): 分析当前调拨${formatSummaryForAI(footerSummary)}`, duration: 8000, showClose: true })"
+        @ai-analyze="() => notify.info({ message: `AI 分析 (待接 SmartBI): 分析当前调拨${formatSummaryForAI(footerSummary)}`, duration: 8000, showClose: true })"
       />
 
       <div class="pagination-wrapper">
@@ -892,7 +892,7 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
     <section v-else-if="isCreateWorkspace" class="create-workspace" aria-labelledby="transfer-create-title">
       <header class="workspace-header">
         <div class="workspace-heading">
-          <CompatButton data-activity-action="transfer.create.back" :icon="ArrowLeft" text class="back-button" @click="cancelCreate">返回调拨单列表</CompatButton>
+          <CompatButton data-activity-action="transfer.create.back" icon="i-lucide-arrow-left" text class="back-button" @click="cancelCreate">返回调拨单列表</CompatButton>
           <div class="title-line">
             <div>
               <h1 id="transfer-create-title">手动新建调拨单</h1>
@@ -1054,7 +1054,7 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
           style="margin-bottom: 8px"
         />
         <UpstreamMissingHint v-else-if="sourceInventoryLoaded && sourceMaterialOptions.length === 0 && finishedGoodsOptions.length === 0" description="所选调出仓库暂无可调拨物料或成品库存" target-module="warehouse" require-write action-text="去创建物料类型" contact-text="请联系仓库管理员核对库存" @action="goCreate('/warehouse/material-types')" />
-        <CompatButton data-activity-action="transfer.item.add" size="small" :icon="Plus" @click="addItem" style="margin-bottom:8px">添加物料</CompatButton>
+        <CompatButton data-activity-action="transfer.item.add" size="small" icon="i-lucide-plus" @click="addItem" style="margin-bottom:8px">添加物料</CompatButton>
         <div class="material-table-scroll" role="region" aria-label="调拨物料明细" tabindex="0">
         <CompatTable :data="form.items" border empty-text="点击「添加物料」开始">
           <CompatTableColumn label="基本类型" width="160">

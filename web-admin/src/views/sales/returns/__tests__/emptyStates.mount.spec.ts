@@ -18,11 +18,14 @@ vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'LSMDEMO' }) }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canViewPrice: true, canWrite: () => true }) }));
 vi.mock('@/composables/useListSummary', () => ({ useListSummary: () => ({ summary: ref({ stats: [] }), loading: ref(false) }) }));
-vi.mock('element-plus', async (orig) => ({ ...(await orig<Record<string, unknown>>()), ElMessage: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
-vi.mock('@/components/compat/messages', async () => {
-  const { ElMessage, ElMessageBox } = await import('element-plus');
-  return { useCompatMessages: () => ({ ElMessage, ElMessageBox }) };
-});
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { error: vi.fn(), info: vi.fn(), success: vi.fn(), warning: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 // 表格桩：行数 + #empty 插槽，其余子列不渲染
 const stubs = {

@@ -4,38 +4,46 @@
   (所有 tab dialog 可读取此 context 渲染 header).
 -->
 <template>
-  <el-card class="customer-header" v-loading="loading" shadow="never">
+  <UCard class="customer-header" :aria-busy="loading">
     <div v-if="customer" class="header-grid">
       <div class="primary">
         <h2 class="name">{{ customer.name }}</h2>
         <div class="meta">
-          <el-tag size="small">{{ customer.customerCode }}</el-tag>
-          <el-tag v-if="customer.customerType || customer.type" size="small" type="info">
+          <CompatTag size="small">{{ customer.customerCode }}</CompatTag>
+          <CompatTag v-if="customer.customerType || customer.type" size="small" type="info">
             {{ customerTypeLabel(customer.customerType || customer.type) }}
-          </el-tag>
-          <el-tag v-if="customer.industry" size="small" effect="plain">
+          </CompatTag>
+          <CompatTag v-if="customer.industry" size="small" effect="plain">
             {{ customer.industry }}
-          </el-tag>
-          <el-rate
+          </CompatTag>
+          <div
             v-if="customer.rating"
-            :model-value="customer.rating"
-            disabled
-            size="small"
-          />
+            class="inline-flex items-center gap-0.5 text-warning"
+            role="img"
+            :aria-label="String(customer.rating)"
+          >
+            <UIcon
+              v-for="n in 5"
+              :key="n"
+              name="i-lucide-star"
+              class="size-3.5"
+              :class="n <= Math.round(customer.rating) ? 'opacity-100' : 'opacity-25'"
+            />
+          </div>
         </div>
       </div>
 
       <div class="contact">
         <div>
-          <el-icon><User /></el-icon>
+          <UIcon name="i-lucide-user" class="size-4" />
           <span>{{ customer.contactName || customer.contactPerson || '—' }}</span>
         </div>
         <div>
-          <el-icon><Phone /></el-icon>
+          <UIcon name="i-lucide-phone" class="size-4" />
           <span>{{ customer.contactPhone || customer.phone || '—' }}</span>
         </div>
         <div>
-          <el-icon><Message /></el-icon>
+          <UIcon name="i-lucide-mail" class="size-4" />
           <span>{{ customer.contactEmail || customer.email || '—' }}</span>
         </div>
       </div>
@@ -58,20 +66,20 @@
           </template>
           <template v-else>
             <span class="label">最近订单业务员:</span>
-            <el-tooltip content="客户档案尚未分配业务员；这是该客户最近一张销售单上填写的业务员，两者是不同的数据" placement="top">
+            <CompatTooltip content="客户档案尚未分配业务员；这是该客户最近一张销售单上填写的业务员，两者是不同的数据" placement="top">
               <strong data-testid="latest-order-salesperson">{{ latestOrderSalesperson }}</strong>
-            </el-tooltip>
+            </CompatTooltip>
           </template>
         </div>
       </div>
     </div>
-    <el-skeleton v-else :rows="3" animated />
-  </el-card>
+    <CompatSkeleton v-else :rows="3" animated />
+  </UCard>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { User, Phone, Message } from '@element-plus/icons-vue';
+import { CompatSkeleton, CompatTag, CompatTooltip } from '@/components/compat';
 import { usePermissionStore } from '@/store/modules/permission';
 import { storeToRefs } from 'pinia';
 import type { Customer } from '@/api/customer';
@@ -119,7 +127,7 @@ function formatMoney(v: number | null | undefined): string {
   position: sticky;
   top: 0;
   z-index: 9;
-  background: var(--el-bg-color);
+  background: var(--cs-surface);
 }
 .header-grid {
   display: grid;
@@ -145,10 +153,10 @@ function formatMoney(v: number | null | undefined): string {
   font-size: 13px;
 }
 .label {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
 }
 .masked {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-family: monospace;
   letter-spacing: 2px;
   user-select: none;

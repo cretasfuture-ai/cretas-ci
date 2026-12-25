@@ -7,7 +7,7 @@ const stockNotices = ref<HeldBatch[]>([]);
 /**
  * Issue #761 (P3 follow-up #752): 成品库存批次详情页.
  *
- * PR #756 把 list.vue 的 view-detail dead-stub 接成 ElMessageBox.alert,
+ * PR #756 把 list.vue 的 view-detail dead-stub 接成 alert dialog,
  * 客户反馈仍想要独立 detail route. 本页提供:
  *   - 基础字段 (batchNumber / product / 数量 / 库位 / 日期)
  *   - 价格信息 (canViewPrice 网控)
@@ -25,8 +25,24 @@ import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { ArrowLeft, Refresh } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
 import { formatAmount } from '@/utils/tableFormatters';
 import type { TableRow } from '@/types/api';
 import { ApiError } from '@/types/api';
@@ -39,6 +55,8 @@ import {
   type FgAdjustmentReferenceType,
 } from '@/api/finishedGoods';
 import { useFinishedGoodsOwnership } from './useFinishedGoodsOwnership';
+
+const { notify, confirmBox } = useSalesFeedback();
 
 const route = useRoute();
 const router = useRouter();
@@ -85,13 +103,13 @@ async function loadBatch() {
       seedPriceHistory();
     } else {
       batch.value = null;
-      ElMessage.warning('未找到该成品批次 (可能已被删除)');
+      notify.warning('未找到该成品批次 (可能已被删除)');
     }
   } catch (e) {
     batch.value = null;
     // 404 → 友好提示 (interceptor 已抛 ApiError, NOT_FOUND code)
     if (e instanceof ApiError && e.status === 404) {
-      ElMessage.warning('未找到该成品批次 (可能已被删除)');
+      notify.warning('未找到该成品批次 (可能已被删除)');
     }
     /* 其他错误已由 interceptor 处理 */
   } finally {
@@ -195,8 +213,8 @@ function adjustAvailableQty(): number {
 
 async function submitAdjust() {
   if (!factoryId.value || !batch.value) return;
-  if (adjustForm.value.adjustmentQuantity === 0) { ElMessage.warning('调整数量不能为 0'); return; }
-  if (!adjustForm.value.reason.trim()) { ElMessage.warning('请填写调整原因'); return; }
+  if (adjustForm.value.adjustmentQuantity === 0) { notify.warning('调整数量不能为 0'); return; }
+  if (!adjustForm.value.reason.trim()) { notify.warning('请填写调整原因'); return; }
 
   adjustSubmitting.value = true;
   try {
@@ -209,11 +227,11 @@ async function submitAdjust() {
       }
     );
     if (res.success) {
-      ElMessage.success('库存调整成功');
+      notify.success('库存调整成功');
       adjustDialogVisible.value = false;
       void loadBatch();
     } else {
-      ElMessage({ message: res.message || '库存调整失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '库存调整失败', duration: 0, showClose: true });
     }
   } catch (e: unknown) {
     const err = e as {
@@ -226,7 +244,7 @@ async function submitAdjust() {
       const fullMsg = msg
         ? `${msg}${hint ? `\n提示: ${hint}` : ''}`
         : '库存调整失败';
-      ElMessage({ message: fullMsg, type: 'error', duration: 0, showClose: true });
+      notify.error({ message: fullMsg, duration: 0, showClose: true });
     }
   } finally {
     adjustSubmitting.value = false;
@@ -246,14 +264,13 @@ async function handleVoidBatch() {
 
   try {
     // fool-proof Rule 2: context header
-    await ElMessageBox.confirm(
+    await confirmBox(
       '作废后该批次将不可恢复，且无法再出库或预留。请确认操作。',
       `作废批次 — ${batchLabel} (${productLabel})`,
       {
         confirmButtonText: '确认作废',
         cancelButtonText: '取消',
         type: 'warning',
-        confirmButtonClass: 'el-button--danger',
       }
     );
   } catch {
@@ -263,12 +280,12 @@ async function handleVoidBatch() {
   try {
     const res = await voidFgBatch(factoryId.value, batchId.value);
     if (res === undefined || res === null || (res as { success?: boolean }).success !== false) {
-      ElMessage.success(`批次 ${batchLabel} 已作废`);
+      notify.success(`批次 ${batchLabel} 已作废`);
       // Navigate back to list after void
       router.push('/sales/finished-goods');
     } else {
       const msg = (res as { message?: string }).message;
-      ElMessage({ message: msg || '作废失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: msg || '作废失败', duration: 0, showClose: true });
     }
   } catch (e: unknown) {
     const err = e as {
@@ -283,132 +300,135 @@ async function handleVoidBatch() {
       const fullMsg = msg
         ? `${msg}${hint ? `\n提示: ${hint}` : ''}`
         : `批次 ${batchLabel} 已有出库或预留记录，无法作废`;
-      ElMessage({ message: fullMsg, type: 'error', duration: 0, showClose: true });
+      notify.error({ message: fullMsg, duration: 0, showClose: true });
     } else if (!err?.actionHint) {
-      ElMessage({ message: msg || '作废失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: msg || '作废失败', duration: 0, showClose: true });
     }
   }
 }
 </script>
 
 <template>
-  <div class="page-wrapper" v-loading="loading">
-    <el-card v-if="!loading && !batch" shadow="never">
-      <el-empty description="成品批次数据不存在">
-        <el-button @click="goBack">返回列表</el-button>
-      </el-empty>
-    </el-card>
+  <div class="page-wrapper" :aria-busy="loading">
+    <div v-if="loading" class="loading-indicator">
+      <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+    </div>
+    <UCard v-if="!loading && !batch">
+      <CompatEmpty description="成品批次数据不存在">
+        <CompatButton @click="goBack">返回列表</CompatButton>
+      </CompatEmpty>
+    </UCard>
 
     <template v-if="batch">
       <div class="detail-header">
         <div class="header-left">
-          <el-button :icon="ArrowLeft" @click="goBack">返回</el-button>
+          <CompatButton icon="i-lucide-arrow-left" @click="goBack">返回</CompatButton>
           <h2 class="page-title">{{ batch.batchNumber || batch.id }}</h2>
-          <el-tag :type="statusType(batch)" size="large">{{ statusText(batch) }}</el-tag>
+          <CompatTag :type="statusType(batch)" size="large">{{ statusText(batch) }}</CompatTag>
           <span>{{ stockHelp(batch.status) }}</span>
           <HeldBatchLinks :rows="stockNotices" />
-          <el-tag
+          <CompatTag
             :type="ownershipPresentation(batch).tagType"
             size="large"
             effect="plain"
-          >{{ ownershipPresentation(batch).ownershipLabel }}</el-tag>
+          >{{ ownershipPresentation(batch).ownershipLabel }}</CompatTag>
         </div>
         <div class="header-actions">
-          <el-button :icon="Refresh" @click="loadBatch">刷新</el-button>
-          <el-button
+          <CompatButton icon="i-lucide-refresh-cw" @click="loadBatch">刷新</CompatButton>
+          <CompatButton
             v-if="canEdit"
             type="primary"
             @click="openAdjustDialog"
-          >调整库存</el-button>
-          <el-button
+          >调整库存</CompatButton>
+          <CompatButton
             v-if="canEdit"
             type="danger"
             @click="handleVoidBatch"
-          >作废批次</el-button>
+          >作废批次</CompatButton>
         </div>
       </div>
 
       <!-- 基础信息 -->
-      <el-card class="section-card" shadow="never">
+      <UCard class="section-card">
         <template #header>
           <span class="section-title">基本信息</span>
         </template>
-        <el-descriptions :column="2" border>
-          <el-descriptions-item label="批次号">{{ batch.batchNumber || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="产品">
+        <CompatDescriptions :column="2" border>
+          <CompatDescriptionsItem label="批次号">{{ batch.batchNumber || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="产品">
             {{ batch.productName || batch.productType?.name || batch.productTypeId || '-' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="库存归属">
-            <el-tag
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="库存归属">
+            <CompatTag
               :type="ownershipPresentation(batch).tagType"
               size="small"
               effect="plain"
-            >{{ ownershipPresentation(batch).ownershipLabel }}</el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="归属客户">
+            >{{ ownershipPresentation(batch).ownershipLabel }}</CompatTag>
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="归属客户">
             <span :class="{ 'owner-customer-error': ownershipPresentation(batch).tagType === 'danger' }">
               {{ ownershipPresentation(batch).customerLabel }}
             </span>
-          </el-descriptions-item>
-          <el-descriptions-item label="生产数量">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="生产数量">
             {{ batch.producedQuantity ?? '-' }} {{ batch.unit || '' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="已发货">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="已发货">
             {{ batch.shippedQuantity ?? 0 }} {{ batch.unit || '' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="已预留">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="已预留">
             {{ batch.reservedQuantity ?? 0 }} {{ batch.unit || '' }}
-          </el-descriptions-item>
-          <el-descriptions-item v-if="sampledQuantity(batch) > 0" :label="i18n.global.t('common.inventory.sampleConsumption')">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="sampledQuantity(batch) > 0" :label="i18n.global.t('common.inventory.sampleConsumption')">
             {{ sampledQuantity(batch) }} {{ batch.unit || '' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="可用库存">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="可用库存">
             <span :style="{ fontWeight: 600, color: availableQty(batch) <= 0 ? '#f56c6c' : '#303133' }">
               {{ availableQty(batch) }} {{ batch.unit || '' }}
             </span>
-          </el-descriptions-item>
-          <el-descriptions-item label="生产日期">{{ batch.productionDate || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="过期日期">{{ batch.expireDate || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="库位">{{ batch.storageLocation || '-' }}</el-descriptions-item>
-          <el-descriptions-item v-if="canViewPrice" label="成本单价">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="生产日期">{{ batch.productionDate || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="过期日期">{{ batch.expireDate || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="库位">{{ batch.storageLocation || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="canViewPrice" label="成本单价">
             {{ batch.unitPrice != null ? formatAmount(batch.unitPrice) : '-' }}
-          </el-descriptions-item>
-        </el-descriptions>
-      </el-card>
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
+      </UCard>
 
       <!-- 调整历史 -->
-      <el-card class="section-card" shadow="never">
+      <UCard class="section-card">
         <template #header>
           <div class="section-header">
             <span class="section-title">{{ t('sales.finishedGoods.adjustmentHistory') }}</span>
           </div>
         </template>
-        <el-alert
+        <CompatAlert
           v-if="adjustmentsFailed"
           type="error"
           :closable="false"
           show-icon
           :title="t('sales.finishedGoods.adjustmentHistoryFailed')"
         />
-        <el-table v-else v-loading="adjustmentsLoading" :data="adjustments"
+        <CompatTable v-else :loading="adjustmentsLoading" :data="adjustments"
           :empty-text="adjustmentsLoading ? '' : t('sales.finishedGoods.adjustmentHistoryEmpty')" row-key="id">
-          <el-table-column prop="createdAt" :label="t('sales.finishedGoods.adjustedAt')" min-width="160" />
-          <el-table-column prop="adjustmentQuantity" :label="t('sales.finishedGoods.adjustmentQuantity')" align="right" />
-          <el-table-column prop="beforeProduced" :label="t('sales.finishedGoods.beforeAdjustment')" align="right" />
-          <el-table-column prop="afterProduced" :label="t('sales.finishedGoods.afterAdjustment')" align="right" />
-          <el-table-column prop="reason" :label="t('sales.finishedGoods.adjustmentReason')" min-width="140" />
-        </el-table>
-      </el-card>
+          <CompatTableColumn prop="createdAt" :label="t('sales.finishedGoods.adjustedAt')" min-width="160" />
+          <CompatTableColumn prop="adjustmentQuantity" :label="t('sales.finishedGoods.adjustmentQuantity')" align="right" />
+          <CompatTableColumn prop="beforeProduced" :label="t('sales.finishedGoods.beforeAdjustment')" align="right" />
+          <CompatTableColumn prop="afterProduced" :label="t('sales.finishedGoods.afterAdjustment')" align="right" />
+          <CompatTableColumn prop="reason" :label="t('sales.finishedGoods.adjustmentReason')" min-width="140" />
+        </CompatTable>
+      </UCard>
 
       <!-- 价格历史 (canViewPrice gated) -->
-      <el-card v-if="canViewPrice" class="section-card" shadow="never">
+      <UCard v-if="canViewPrice" class="section-card">
         <template #header>
           <div class="section-header">
             <span class="section-title">价格历史</span>
-            <el-tag size="small" type="info">{{ priceHistory.length }} 条</el-tag>
+            <CompatTag size="small" type="info">{{ priceHistory.length }} 条</CompatTag>
           </div>
         </template>
-        <el-alert
+        <CompatAlert
           type="info"
           :closable="false"
           show-icon
@@ -416,8 +436,8 @@ async function handleVoidBatch() {
           title="价格历史 API 待接"
           description="当前只显示批次记录的单价。完整价格变更轨迹 (生产记账 / 调价 / 退货返还) 接 /finance/price-history/{batchId} 后呈现。"
         />
-        <el-table
-          v-loading="priceHistoryLoading"
+        <CompatTable
+          :loading="priceHistoryLoading"
           :data="priceHistory"
           empty-text="暂无价格历史"
           stripe
@@ -425,18 +445,18 @@ async function handleVoidBatch() {
           size="small"
           style="width: 100%"
         >
-          <el-table-column prop="date" label="日期" width="160" />
-          <el-table-column label="价格" width="140" align="right">
+          <CompatTableColumn prop="date" label="日期" width="160" />
+          <CompatTableColumn label="价格" width="140" align="right">
             <template #default="{ row }">{{ formatAmount(row.price) }}</template>
-          </el-table-column>
-          <el-table-column prop="source" label="来源" min-width="160" />
-        </el-table>
-      </el-card>
+          </CompatTableColumn>
+          <CompatTableColumn prop="source" label="来源" min-width="160" />
+        </CompatTable>
+      </UCard>
     </template>
   </div>
 
   <!-- ===== 调整库存 Dialog ===== -->
-  <el-dialog
+  <CompatDialog
     v-if="batch"
     v-model="adjustDialogVisible"
     :title="`调整库存 — ${batch.batchNumber || batchId} (${batch.productName || batch.productTypeId || '-'})`"
@@ -445,71 +465,75 @@ async function handleVoidBatch() {
     destroy-on-close
   >
     <!-- fool-proof Rule 1: 预先显示当前库存边界 -->
-    <el-descriptions :column="3" border size="small" style="margin-bottom: 16px;">
-      <el-descriptions-item label="可用库存">
+    <CompatDescriptions :column="3" border size="small" style="margin-bottom: 16px;">
+      <CompatDescriptionsItem label="可用库存">
         <span :style="{ fontWeight: 600, color: adjustAvailableQty() <= 0 ? '#f56c6c' : '#303133' }">
           {{ adjustAvailableQty() }} {{ batch.unit || '' }}
         </span>
-      </el-descriptions-item>
-      <el-descriptions-item label="已发货">
+      </CompatDescriptionsItem>
+      <CompatDescriptionsItem label="已发货">
         {{ Number(batch.shippedQuantity) || 0 }} {{ batch.unit || '' }}
-      </el-descriptions-item>
-      <el-descriptions-item label="已预留">
+      </CompatDescriptionsItem>
+      <CompatDescriptionsItem label="已预留">
         {{ Number(batch.reservedQuantity) || 0 }} {{ batch.unit || '' }}
-      </el-descriptions-item>
-    </el-descriptions>
+      </CompatDescriptionsItem>
+    </CompatDescriptions>
 
-    <el-form label-width="90px">
-      <el-form-item label="调整数量" required>
-        <el-input-number
+    <CompatForm label-width="90px">
+      <CompatFormItem label="调整数量" required>
+        <CompatInputNumber
           v-model="adjustForm.adjustmentQuantity"
           :precision="2"
           placeholder="正数增加，负数减少"
           style="width: 180px;"
         />
-        <span style="margin-left: 8px; font-size: 12px; color: #909399;">
+        <span style="margin-left: 8px; font-size: 12px; color: var(--cs-muted);">
           调整后可用:
           <strong :style="{ color: (adjustAvailableQty() + adjustForm.adjustmentQuantity) < 0 ? '#f56c6c' : '#303133' }">
             {{ (adjustAvailableQty() + adjustForm.adjustmentQuantity).toFixed(2) }}
           </strong>
           {{ batch.unit || '' }}
         </span>
-      </el-form-item>
-      <el-form-item label="原因类型" required>
-        <el-select v-model="adjustForm.referenceType" style="width: 100%">
-          <el-option
+      </CompatFormItem>
+      <CompatFormItem label="原因类型" required>
+        <CompatSelect v-model="adjustForm.referenceType" style="width: 100%">
+          <CompatOption
             v-for="opt in ADJUST_REF_TYPES"
             :key="opt.value"
             :label="opt.label"
             :value="opt.value"
           />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="调整原因" required>
-        <el-input
+        </CompatSelect>
+      </CompatFormItem>
+      <CompatFormItem label="调整原因" required>
+        <CompatInput
           v-model="adjustForm.reason"
           type="textarea"
           :rows="2"
           placeholder="请说明调整原因"
           clearable
         />
-      </el-form-item>
-    </el-form>
+      </CompatFormItem>
+    </CompatForm>
     <template #footer>
-      <el-button @click="adjustDialogVisible = false">取消</el-button>
-      <el-button
+      <CompatButton @click="adjustDialogVisible = false">取消</CompatButton>
+      <CompatButton
         type="primary"
         :loading="adjustSubmitting"
         :disabled="adjustForm.adjustmentQuantity === 0"
         @click="submitAdjust"
-      >确认调整</el-button>
+      >确认调整</CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <style scoped>
 .page-wrapper {
   padding: 16px 20px;
+}
+.loading-indicator {
+  color: var(--cs-muted);
+  margin-bottom: 12px;
 }
 .detail-header {
   display: flex;

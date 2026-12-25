@@ -2,8 +2,16 @@
 import { ref, onMounted, computed } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Refresh, Delete } from '@element-plus/icons-vue';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
+import {
+  CompatButton,
+  CompatInput,
+  CompatPagination,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatTable,
+  CompatTableColumn,
+} from '@/components/compat';
 import {
   type CustomerTrackingRecord,
   listTrackingRecords,
@@ -12,6 +20,7 @@ import {
 import CreateDialog from './create-dialog.vue';
 import TimelineView from './timeline.vue';
 
+const { notify, confirmBox } = useSalesFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId || '');
@@ -39,7 +48,7 @@ async function load(): Promise<void> {
     totalElements.value = res.totalElements;
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : '加载失败';
-    ElMessage.error(msg);
+    notify.error(msg);
   } finally {
     loading.value = false;
   }
@@ -60,18 +69,18 @@ function handleSizeChange(s: number): void {
 
 async function handleDelete(record: CustomerTrackingRecord): Promise<void> {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认删除 ${record.recordTime?.slice(0, 10)} 的跟踪记录?`,
       '删除确认',
       { type: 'warning' }
     );
     await deleteTrackingRecord(factoryId.value, record.id);
-    ElMessage.success('已删除');
+    notify.success('已删除');
     await load();
   } catch (e: unknown) {
     if (e === 'cancel' || (e as Error)?.message === 'cancel') return;
     const msg = e instanceof Error ? e.message : '删除失败';
-    ElMessage.error(msg);
+    notify.error(msg);
   }
 }
 
@@ -84,70 +93,70 @@ function onCreated(): void {
 
 <template>
   <div class="customer-tracking-list">
-    <el-card shadow="never">
+    <UCard>
       <template #header>
         <div class="card-header">
           <span class="page-title">客户跟踪记录</span>
           <span class="data-count">共 {{ totalElements }} 条</span>
-          <el-button
+          <CompatButton
             v-if="canEdit"
             type="primary"
-            :icon="Plus"
+            icon="i-lucide-plus"
             style="margin-left: auto"
             @click="createDialogVisible = true"
           >
             新建跟踪记录
-          </el-button>
+          </CompatButton>
         </div>
       </template>
 
       <div class="search-bar">
-        <el-input
+        <CompatInput
           v-model="customerIdFilter"
           placeholder="按客户 ID 筛选 (留空看全部)"
           clearable
           style="width: 280px"
           @keyup.enter="page = 0; load()"
         />
-        <el-button :icon="Refresh" @click="page = 0; load()">刷新</el-button>
-        <el-radio-group v-model="viewMode" size="default" style="margin-left: auto">
-          <el-radio-button value="table">表格</el-radio-button>
-          <el-radio-button value="timeline">时间线</el-radio-button>
-        </el-radio-group>
+        <CompatButton icon="i-lucide-refresh-cw" @click="page = 0; load()">刷新</CompatButton>
+        <CompatRadioGroup v-model="viewMode" size="default" style="margin-left: auto">
+          <CompatRadioButton value="table">表格</CompatRadioButton>
+          <CompatRadioButton value="timeline">时间线</CompatRadioButton>
+        </CompatRadioGroup>
       </div>
 
       <TimelineView v-if="viewMode === 'timeline'" :records="records" />
-      <el-table
+      <CompatTable
         v-else
         :data="records"
-        v-loading="loading"
+        :loading="loading"
         empty-text="暂无跟踪记录"
         stripe
         border
         style="width: 100%"
       >
-        <el-table-column prop="recordTime" label="跟踪时间" width="170" />
-        <el-table-column prop="customerId" label="客户 ID" width="220" show-overflow-tooltip />
-        <el-table-column prop="recorderName" label="记录人" width="120" />
-        <el-table-column prop="contactPerson" label="联系人" width="120" />
-        <el-table-column prop="contactPhone" label="联系电话" width="140" />
-        <el-table-column prop="content" label="内容" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
-        <el-table-column label="操作" width="80" fixed="right">
+        <CompatTableColumn prop="recordTime" label="跟踪时间" width="170" />
+        <CompatTableColumn prop="customerId" label="客户 ID" width="220" show-overflow-tooltip />
+        <CompatTableColumn prop="recorderName" label="记录人" width="120" />
+        <CompatTableColumn prop="contactPerson" label="联系人" width="120" />
+        <CompatTableColumn prop="contactPhone" label="联系电话" width="140" />
+        <CompatTableColumn prop="content" label="内容" min-width="200" show-overflow-tooltip />
+        <CompatTableColumn prop="remark" label="备注" min-width="120" show-overflow-tooltip />
+        <CompatTableColumn label="操作" width="80" fixed="right">
           <template #default="{ row }">
-            <el-button
+            <CompatButton
               v-if="canEdit"
               link
               type="danger"
-              :icon="Delete"
+              icon="i-lucide-trash-2"
               @click="handleDelete(row)"
             />
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="pagination-wrapper">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="page"
           v-model:page-size="size"
           :page-sizes="[10, 20, 50]"
@@ -157,7 +166,7 @@ function onCreated(): void {
           @size-change="handleSizeChange"
         />
       </div>
-    </el-card>
+    </UCard>
 
     <CreateDialog
       v-model="createDialogVisible"

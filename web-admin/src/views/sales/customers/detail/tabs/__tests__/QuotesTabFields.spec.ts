@@ -4,6 +4,14 @@ import { ref } from 'vue';
 import { customerTabStubs } from './customerTabStubs';
 import QuotesTab from '../QuotesTab.vue';
 
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/request', () => ({ get: vi.fn(async () => ({ success:true, data:{
   content:[{id:'Q1',quoteNo:'QT-20261016-0001',customerId:'C1',productTypeId:'PRODUCT-1',unitPrice:62,unit:'个',status:'APPROVED'}],
   totalElements:1,totalPages:1,page:1,size:20,

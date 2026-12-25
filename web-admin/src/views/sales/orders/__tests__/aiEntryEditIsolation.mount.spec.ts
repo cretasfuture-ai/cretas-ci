@@ -8,11 +8,14 @@ vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'WHOL
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canWrite: () => true, canRead: () => true, canAccess: () => true, hasPermission: () => true }) }));
 vi.mock('@/composables/useBusinessMode', () => ({ useBusinessMode: () => ({ label: (value: string) => value }) }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ path: '/sales/orders', query: {} }), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
-vi.mock('element-plus', () => ({ ElMessage: Object.assign(vi.fn(), { warning: vi.fn(), success: vi.fn(), error: vi.fn() }), ElMessageBox: { confirm: vi.fn().mockResolvedValue('confirm') } }));
-vi.mock('@/components/compat/messages', async () => {
-  const { ElMessage, ElMessageBox } = await import('element-plus');
-  return { useCompatMessages: () => ({ ElMessage, ElMessageBox }) };
-});
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { warning: vi.fn(), success: vi.fn(), error: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 import SalesOrderList from '../list.vue';
 

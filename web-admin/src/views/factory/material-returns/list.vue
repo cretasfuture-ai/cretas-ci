@@ -5,7 +5,6 @@ import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
 import { computed, onMounted, ref } from 'vue';
-import { Refresh } from '@element-plus/icons-vue';
 import { get } from '@/api/request';
 import { useAuthStore } from '@/store/modules/auth';
 import { handleCatchError } from '@/utils/errorToast';
@@ -98,7 +97,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
       <div class="header-actions">
         <CompatInput v-model="requisitionNo" clearable :placeholder="t('factory.material_returns_list.placeholder_45fee489efa5')" class="filter-input" @keyup.enter="handleSearch" />
         <UButton color="primary" @click="handleSearch">{{ t('factory.material_returns_list.action_bcd6771e08ec') }}</UButton>
-        <CompatButton :icon="Refresh" @click="loadData">{{ t('factory.material_returns_list.action_aee887434131') }}</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="loadData">{{ t('factory.material_returns_list.action_aee887434131') }}</CompatButton>
       </div>
     </div>
 

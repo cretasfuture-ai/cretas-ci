@@ -2,16 +2,27 @@
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  Plus,
-  Search,
-  Refresh,
-  Edit,
-  Delete,
-  View,
-  Back
-} from '@element-plus/icons-vue';
+  CompatAlert,
+  CompatButton,
+  CompatCol,
+  CompatDialog,
+  CompatDivider,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatPagination,
+  CompatRow,
+  CompatSelect,
+  CompatSkeleton,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import {
   getChartTemplates,
   createChartTemplate,
@@ -26,6 +37,7 @@ import {
 
 const router = useRouter();
 const authStore = useAuthStore();
+const { notify, confirmBox } = useFinanceFeedback();
 const factoryId = computed(() => authStore.factoryId);
 
 // 数据状态
@@ -141,7 +153,7 @@ async function loadData() {
       const start = (pagination.value.page - 1) * pagination.value.size;
       tableData.value = all.slice(start, start + pagination.value.size);
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载图表模板失败');
+      notify.error(response.message || '加载图表模板失败');
     }
   } catch (error) {
     // Apr 18 2026 bug #55: axios interceptor 已吐精确错误, 这里 fallback toast
@@ -208,11 +220,11 @@ async function handleSubmit() {
     }
 
     if (response.success) {
-      ElMessage.success(editForm.value.id ? '更新成功' : '创建成功');
+      notify.success(editForm.value.id ? '更新成功' : '创建成功');
       dialogVisible.value = false;
       loadData();
     } else {
-      ElMessage.error(response.message || '保存失败');
+      notify.error(response.message || '保存失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -225,7 +237,7 @@ async function handleSubmit() {
 // ============ 删除 ============
 async function handleDelete(row: ChartTemplate) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确定要删除图表模板 "${row.templateName}" 吗？删除后无法恢复。`,
       '确认删除',
       {
@@ -237,10 +249,10 @@ async function handleDelete(row: ChartTemplate) {
 
     const response = await deleteChartTemplate(row.id);
     if (response.success) {
-      ElMessage.success('删除成功');
+      notify.success('删除成功');
       loadData();
     } else {
-      ElMessage.error(response.message || '删除失败');
+      notify.error(response.message || '删除失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -342,126 +354,126 @@ function goBack() {
   <div class="page-container">
     <!-- 面包屑导航 -->
     <div class="page-breadcrumb">
-      <el-button :icon="Back" link @click="goBack">返回配置中心</el-button>
-      <el-divider direction="vertical" />
+      <CompatButton icon="i-lucide-arrow-left" link @click="goBack">返回配置中心</CompatButton>
+      <CompatDivider direction="vertical" />
       <span class="breadcrumb-current">图表模板配置</span>
     </div>
 
     <!-- 搜索栏 -->
-    <el-card class="search-card">
-      <el-form :model="searchForm" inline>
-        <el-form-item label="关键词">
-          <el-input
+    <UCard class="search-card">
+      <CompatForm :model="searchForm" inline>
+        <CompatFormItem label="关键词">
+          <CompatInput
             v-model="searchForm.keyword"
             placeholder="名称/代码"
             clearable
             style="width: 180px"
             @keyup.enter="handleSearch"
           />
-        </el-form-item>
-        <el-form-item label="图表类型">
-          <el-select v-model="searchForm.type" placeholder="全部类型" clearable style="width: 130px">
-            <el-option
+        </CompatFormItem>
+        <CompatFormItem label="图表类型">
+          <CompatSelect v-model="searchForm.type" placeholder="全部类型" clearable style="width: 130px">
+            <CompatOption
               v-for="option in chartTypeOptions"
               :key="option.value"
               :label="option.label"
               :value="option.value"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="分类">
-          <el-select v-model="searchForm.category" placeholder="全部分类" clearable style="width: 130px">
-            <el-option
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="分类">
+          <CompatSelect v-model="searchForm.category" placeholder="全部分类" clearable style="width: 130px">
+            <CompatOption
               v-for="option in categoryOptions"
               :key="option.value"
               :label="option.label"
               :value="option.value"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="searchForm.isActive" placeholder="全部" clearable style="width: 100px">
-            <el-option label="启用" value="true" />
-            <el-option label="禁用" value="false" />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-          <el-button :icon="Refresh" @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="状态">
+          <CompatSelect v-model="searchForm.isActive" placeholder="全部" clearable style="width: 100px">
+            <CompatOption label="启用" value="true" />
+            <CompatOption label="禁用" value="false" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem>
+          <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">搜索</CompatButton>
+          <CompatButton icon="i-lucide-refresh-cw" @click="handleReset">重置</CompatButton>
+        </CompatFormItem>
+      </CompatForm>
+    </UCard>
 
     <!-- 数据表格 -->
-    <el-card>
+    <UCard>
       <template #header>
         <div class="card-header">
           <span>图表模板列表</span>
-          <el-button type="primary" :icon="Plus" @click="handleAdd">
+          <CompatButton type="primary" icon="i-lucide-plus" @click="handleAdd">
             新建模板
-          </el-button>
+          </CompatButton>
         </div>
       </template>
 
-      <el-table :data="tableData" v-loading="loading" empty-text="暂无数据" stripe border>
-        <el-table-column prop="templateCode" label="模板代码" width="180">
+      <CompatTable :data="tableData" :loading="loading" empty-text="暂无数据" stripe border>
+        <CompatTableColumn prop="templateCode" label="模板代码" width="180">
           <template #default="{ row }">
             <code class="template-code">{{ row.templateCode }}</code>
           </template>
-        </el-table-column>
-        <el-table-column prop="templateName" label="模板名称" min-width="160" show-overflow-tooltip />
-        <el-table-column prop="chartType" label="图表类型" width="110" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="templateName" label="模板名称" min-width="160" show-overflow-tooltip />
+        <CompatTableColumn prop="chartType" label="图表类型" width="110" align="center">
           <template #default="{ row }">
-            <el-tag :type="getTypeTagType(row.chartType)" size="small">
+            <CompatTag :type="getTypeTagType(row.chartType)" size="small">
               {{ getTypeLabel(row.chartType) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="category" label="分类" width="110" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="category" label="分类" width="110" align="center">
           <template #default="{ row }">
-            <el-tag type="info" size="small">
+            <CompatTag type="info" size="small">
               {{ getCategoryLabel(row.category) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="factoryId" label="工厂" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn prop="factoryId" label="工厂" width="120">
           <template #default="{ row }">
             {{ row.factoryId || '全局' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="description" label="描述" min-width="180" show-overflow-tooltip>
+        </CompatTableColumn>
+        <CompatTableColumn prop="description" label="描述" min-width="180" show-overflow-tooltip>
           <template #default="{ row }">
             {{ row.description || '-' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="isActive" label="状态" width="80" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="isActive" label="状态" width="80" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.isActive ? 'success' : 'info'" size="small">
+            <CompatTag :type="row.isActive ? 'success' : 'info'" size="small">
               {{ row.isActive ? '启用' : '禁用' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="updatedAt" label="更新时间" width="170">
+        </CompatTableColumn>
+        <CompatTableColumn prop="updatedAt" label="更新时间" width="170">
           <template #default="{ row }">
             {{ formatDate(row.updatedAt) }}
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="200" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button type="primary" link :icon="View" @click="handlePreview(row)">
+            <CompatButton type="primary" link icon="i-lucide-eye" @click="handlePreview(row)">
               预览
-            </el-button>
-            <el-button type="primary" link :icon="Edit" @click="handleEdit(row)">
+            </CompatButton>
+            <CompatButton type="primary" link icon="i-lucide-pencil" @click="handleEdit(row)">
               编辑
-            </el-button>
-            <el-button type="danger" link :icon="Delete" @click="handleDelete(row)">
+            </CompatButton>
+            <CompatButton type="danger" link icon="i-lucide-trash-2" @click="handleDelete(row)">
               删除
-            </el-button>
+            </CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
-      <el-pagination
+      <CompatPagination
         v-if="pagination.total > 0"
         v-model:current-page="pagination.page"
         :page-size="pagination.size"
@@ -472,85 +484,85 @@ function goBack() {
       />
 
       <div v-if="tableData.length === 0 && !loading" class="empty-state">
-        <el-empty description="暂无图表模板">
-          <el-button type="primary" @click="handleAdd">创建模板</el-button>
-        </el-empty>
+        <CompatEmpty description="暂无图表模板">
+          <CompatButton type="primary" @click="handleAdd">创建模板</CompatButton>
+        </CompatEmpty>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 编辑对话框 -->
-    <el-dialog
+    <CompatDialog
       v-model="dialogVisible"
       :title="dialogTitle"
       width="700px"
       destroy-on-close
     >
-      <el-form
+      <CompatForm
         ref="formRef"
         :model="editForm"
         :rules="formRules"
         label-width="100px"
         style="padding-right: 20px"
       >
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="模板名称" prop="templateName">
-              <el-input v-model="editForm.templateName" placeholder="请输入模板名称" maxlength="50" show-word-limit />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="模板代码" prop="templateCode">
-              <el-input
+        <CompatRow :gutter="20">
+          <CompatCol :span="12">
+            <CompatFormItem label="模板名称" prop="templateName">
+              <CompatInput v-model="editForm.templateName" placeholder="请输入模板名称" maxlength="50" show-word-limit />
+            </CompatFormItem>
+          </CompatCol>
+          <CompatCol :span="12">
+            <CompatFormItem label="模板代码" prop="templateCode">
+              <CompatInput
                 v-model="editForm.templateCode"
                 placeholder="如: SALES_TREND_LINE"
                 :disabled="!!editForm.id"
                 maxlength="50"
               />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="图表类型" prop="chartType">
-              <el-select
+            </CompatFormItem>
+          </CompatCol>
+        </CompatRow>
+        <CompatRow :gutter="20">
+          <CompatCol :span="12">
+            <CompatFormItem label="图表类型" prop="chartType">
+              <CompatSelect
                 v-model="editForm.chartType"
                 placeholder="请选择图表类型"
                 style="width: 100%"
                 @change="handleTypeChange"
               >
-                <el-option
+                <CompatOption
                   v-for="option in chartTypeOptions"
                   :key="option.value"
                   :label="option.label"
                   :value="option.value"
                 />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="分类" prop="category">
-              <el-select v-model="editForm.category" placeholder="请选择分类" style="width: 100%">
-                <el-option
+              </CompatSelect>
+            </CompatFormItem>
+          </CompatCol>
+          <CompatCol :span="12">
+            <CompatFormItem label="分类" prop="category">
+              <CompatSelect v-model="editForm.category" placeholder="请选择分类" style="width: 100%">
+                <CompatOption
                   v-for="option in categoryOptions"
                   :key="option.value"
                   :label="option.label"
                   :value="option.value"
                 />
-              </el-select>
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-form-item label="工厂ID">
-          <el-input
+              </CompatSelect>
+            </CompatFormItem>
+          </CompatCol>
+        </CompatRow>
+        <CompatFormItem label="工厂ID">
+          <CompatInput
             v-model="editForm.factoryId"
             placeholder="留空 = 全局模板; 或填工厂代码 (如 F001)"
             clearable
             maxlength="32"
           />
           <div class="form-tip">全局模板对所有工厂可见; 工厂级模板覆盖同名全局模板</div>
-        </el-form-item>
-        <el-form-item label="图表配置">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="图表配置">
+          <CompatInput
             v-model="editForm.chartOptions"
             type="textarea"
             :rows="8"
@@ -558,9 +570,9 @@ function goBack() {
             class="config-textarea"
           />
           <div class="form-tip">请输入有效的 JSON 格式配置，将作为 ECharts option 使用</div>
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="描述">
+          <CompatInput
             v-model="editForm.description"
             type="textarea"
             :rows="2"
@@ -568,37 +580,38 @@ function goBack() {
             maxlength="200"
             show-word-limit
           />
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-switch v-model="editForm.isActive" active-text="启用" inactive-text="禁用" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="状态">
+          <CompatSwitch v-model="editForm.isActive" active-text="启用" inactive-text="禁用" />
+        </CompatFormItem>
+      </CompatForm>
 
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="dialogLoading" @click="handleSubmit">
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="dialogLoading" @click="handleSubmit">
           确定
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- 预览对话框 -->
-    <el-dialog
+    <CompatDialog
       v-model="previewVisible"
       title="图表预览"
       width="min(800px, 92vw)"
       destroy-on-close
     >
-      <div v-loading="previewLoading" class="preview-container">
-        <div v-if="previewData" class="preview-content">
-          <el-alert type="info" :closable="false">
+      <div class="preview-container">
+        <CompatSkeleton v-if="previewLoading" :rows="6" animated />
+        <div v-else-if="previewData" class="preview-content">
+          <CompatAlert type="info" :closable="false">
             预览功能需要后端返回实际数据和图表配置，当前显示配置信息。
-          </el-alert>
+          </CompatAlert>
           <pre class="preview-json">{{ JSON.stringify(previewData, null, 2) }}</pre>
         </div>
-        <el-empty v-else-if="!previewLoading" description="无法获取预览数据" />
+        <CompatEmpty v-else description="无法获取预览数据" />
       </div>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 

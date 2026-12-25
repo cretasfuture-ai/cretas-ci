@@ -19,27 +19,34 @@ vi.mock('@/api/smartbi/common', () => ({
   getFactoryId: () => 'F006',
 }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: routerPush }) }));
-vi.mock('element-plus', () => ({ ElMessageBox: { confirm: vi.fn().mockRejectedValue('cancel') } }));
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockRejectedValue('cancel'),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 import { money, pct, signedPct, reportErrorText } from '../reportFormat';
 import GrossMargin from '../gross-margin.vue';
 import Dashboard from '../dashboard.vue';
 
 const stubs = {
-  'el-card': { template: '<div class="el-card"><slot /></div>' },
-  'el-alert': {
+  UCard: { template: '<div class="el-card"><slot /></div>' },
+  CompatAlert: {
     props: ['title', 'type', 'description'],
     template: '<div class="el-alert" :data-type="type">{{ title }} {{ description }}<slot /></div>',
   },
-  'el-button': { template: '<button><slot /></button>' },
-  'el-radio-group': { template: '<div><slot /></div>' },
-  'el-radio-button': { template: '<span><slot /></span>' },
-  'el-date-picker': { template: '<input />' },
-  'el-tag': { template: '<span class="el-tag"><slot /></span>' },
-  'el-tooltip': { template: '<span><slot /></span>' },
+  UButton: { template: '<button><slot /></button>' },
+  CompatRadioGroup: { template: '<div><slot /></div>' },
+  CompatRadioButton: { template: '<span><slot /></span>' },
+  CompatDatePicker: { template: '<input />' },
+  CompatTag: { template: '<span class="el-tag"><slot /></span>' },
+  CompatTooltip: { template: '<span><slot /></span>' },
   // 表格内容是作用域插槽, 本 spec 不断言表格行, 不渲染
-  'el-table': { template: '<div class="el-table" />' },
-  'el-table-column': { template: '<div />' },
+  CompatTable: { template: '<div class="el-table" />' },
+  CompatTableColumn: { template: '<div />' },
 };
 
 describe('reportFormat: null 与 0 分得开', () => {

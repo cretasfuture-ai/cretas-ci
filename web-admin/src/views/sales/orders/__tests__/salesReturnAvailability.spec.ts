@@ -5,6 +5,14 @@ import { get, post } from '@/api/request';
 import { loadLocaleModule } from '@/i18n';
 import SalesOrderDetail from '../detail.vue';
 
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/request', () => ({
   get: vi.fn(), post: vi.fn(), put: vi.fn(),
   default: { get: vi.fn(), post: vi.fn() },

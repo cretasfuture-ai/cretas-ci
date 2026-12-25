@@ -93,4 +93,36 @@ class BlacklakeMetricClientContractTest {
                 LocalDate.of(2026, 11, 22), null)).isInstanceOf(IOException.class);
         assertThat(server.getRequestCount()).isZero();
     }
+
+    @Test
+    void operationalSummarySupportsJobSystemIdentityAndParsesUnits() throws Exception {
+        RequestContextHolder.resetRequestAttributes();
+        server.enqueue(new MockResponse().setBody("""
+                {"success":true,"data":{
+                  "source":"blacklake","status":"answered",
+                  "collectedAt":"2026-12-25T00:04:50+00:00","stale":false,
+                  "reportDays":8,"reportCount":299,"processCount":14,"productCount":33,
+                  "rowCount":241,"nonzeroDefectRows":0,"defectRatePct":"0",
+                  "unitTotals":[
+                    {"unit":"KG","goodQty":"73402.07","defectQty":"0"},
+                    {"unit":"盒","goodQty":"67812.5","defectQty":"0"}
+                  ]
+                }}
+                """));
+
+        var res = client.operationalSummary("LIUSHANMEN", LocalDate.of(2026, 12, 15), LocalDate.of(2026, 12, 24));
+        assertThat(res.status()).isEqualTo("answered");
+        assertThat(res.reportCount()).isEqualTo(299L);
+        assertThat(res.defectRatePct()).isEqualByComparingTo("0");
+        assertThat(res.unitTotals()).hasSize(2);
+        assertThat(res.unitTotals().get(0).unit()).isEqualTo("KG");
+        assertThat(res.unitTotals().get(0).goodQty()).isEqualByComparingTo("73402.07");
+
+        RecordedRequest sent = server.takeRequest();
+        assertThat(sent.getPath()).isEqualTo(BlacklakeMetricClient.OPERATIONAL_SUMMARY_PATH);
+        assertThat(sent.getHeader("X-Internal-Secret")).isEqualTo("secret-b476");
+        assertThat(sent.getHeader("X-Factory-Id")).isEqualTo("LIUSHANMEN");
+        assertThat(sent.getHeader("X-User-Role")).isEqualTo("system");
+        assertThat(sent.getHeader("X-User-Id")).isNull();
+    }
 }

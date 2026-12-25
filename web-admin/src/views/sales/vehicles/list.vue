@@ -8,7 +8,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post, put, del } from '@/api/request';
-import { ElMessage } from 'element-plus';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
 import type { TableRow } from '@/types/api';
 import type { CsTableColumn } from '@/types/csTable';
 import SalesConfirmModal from '../components/SalesConfirmModal.vue';
@@ -17,6 +17,7 @@ import PersonalListViews from '@/components/common/PersonalListViews.vue';
 import type { ListViewState } from '@/components/common/personalListViews';
 import { useT } from '@/i18n-pilot/useT';
 
+const { notify } = useSalesFeedback();
 const authStore = useAuthStore();
 const { t } = useT();
 const permissionStore = usePermissionStore();
@@ -76,15 +77,15 @@ function openEdit(row: TableRow) {
 }
 
 async function handleSave() {
-  if (!form.value.plateNumber) return ElMessage.warning('请填写车牌号');
+  if (!form.value.plateNumber) return notify.warning('请填写车牌号');
   submitting.value = true;
   try {
     if (editingId.value) {
       const res = await put(`/${factoryId.value}/vehicles/${editingId.value}`, form.value);
-      if (res.success) ElMessage.success('更新成功');
+      if (res.success) notify.success('更新成功');
     } else {
       const res = await post(`/${factoryId.value}/vehicles`, form.value);
-      if (res.success) ElMessage.success('创建成功');
+      if (res.success) notify.success('创建成功');
     }
     dialogVisible.value = false;
     loadData();
@@ -97,7 +98,7 @@ async function handleDelete(row: TableRow) {
   if (ok === null) return;
   try {
     const res = await del(`/${factoryId.value}/vehicles/${row.id}`);
-    if (res.success) { ElMessage.success('删除成功'); loadData(); }
+    if (res.success) { notify.success('删除成功'); loadData(); }
   } catch (e) { console.error(e); }
 }
 

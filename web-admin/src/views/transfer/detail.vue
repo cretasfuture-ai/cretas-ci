@@ -14,6 +14,7 @@ import {
   CompatRadio,
   CompatRadioGroup,
   CompatSelect,
+  CompatSkeleton,
   CompatStep,
   CompatSteps,
   CompatTable,
@@ -29,8 +30,7 @@ import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useBusinessMode } from '@/composables/useBusinessMode';
 import { get, post, put } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { ArrowLeft, InfoFilled } from '@element-plus/icons-vue';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import { formatAmount } from '@/utils/tableFormatters';
 import { localizedUnit } from '@/utils/localizedUnit';
 import { handleCatchError } from '@/utils/errorToast';
@@ -50,6 +50,7 @@ const { t } = useT();
 const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
+const { notify, confirmBox } = useFinanceFeedback();
 const permissionStore = usePermissionStore();
 const { label } = useBusinessMode();
 const factoryId = computed(() => authStore.factoryId);
@@ -241,7 +242,7 @@ async function handleAction(action: string) {
     ? `<div style="margin-top:4px">${warehouseName(t?.sourceWarehouseId)} → ${warehouseName(t?.targetWarehouseId)}</div>`
     : '';
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `<div>调拨单号：<b>${t?.transferNumber || ''}</b></div>` +
         routeLine +
         buildTransferItemsSummaryHtml(),
@@ -252,8 +253,8 @@ async function handleAction(action: string) {
   submitting.value = true;
   try {
     const res = await post(a.url);
-    if (res.success) { ElMessage.success(`${a.label}成功`); loadTransfer(); }
-    else { ElMessage.error(res.message || `${a.label}失败，请重试`); }
+    if (res.success) { notify.success(`${a.label}成功`); loadTransfer(); }
+    else { notify.error(res.message || `${a.label}失败，请重试`); }
   } catch (e) { handleCatchError(e, `${a.label}失败，请检查网络`); }
   finally { submitting.value = false; }
 }
@@ -261,11 +262,11 @@ async function handleAction(action: string) {
 // 取消调拨需记录原因；审批拒绝在 OA 审批中心完成。
 async function submitReasonAction() {
   if (!reasonSelect.value) {
-    ElMessage.warning('请选择原因');
+    notify.warning('请选择原因');
     return;
   }
   if (reasonSelect.value === '_other' && !reasonOtherText.value.trim()) {
-    ElMessage.warning('请填写具体原因');
+    notify.warning('请填写具体原因');
     return;
   }
   const reason =
@@ -278,8 +279,8 @@ async function submitReasonAction() {
   submitting.value = true;
   try {
     const res = await post(url, {});
-    if (res.success) { ElMessage.success(`${actionLabel}成功`); loadTransfer(); }
-    else { ElMessage({ message: res.message || `${actionLabel}失败，请重试`, type: 'error', duration: 0, showClose: true }); }
+    if (res.success) { notify.success(`${actionLabel}成功`); loadTransfer(); }
+    else { notify.error({ message: res.message || `${actionLabel}失败，请重试`, duration: 0, showClose: true }); }
   } catch (e) { handleCatchError(e, `${actionLabel}失败，请检查网络`); }
   finally { submitting.value = false; }
 }
@@ -378,10 +379,10 @@ async function onBatchChange(itemId: string | number, sourceBatchId: string | nu
       { sourceBatchId },
     );
     if (res.success) {
-      ElMessage.success(sourceBatchId ? '已锁定批次' : '已切换为默认 FEFO');
+      notify.success(sourceBatchId ? '已锁定批次' : '已切换为默认 FEFO');
       loadTransfer(); // refresh to show updated sourceBatchId
     } else {
-      ElMessage.error(res.message || '批次保存失败');
+      notify.error(res.message || '批次保存失败');
     }
   } catch (e) { handleCatchError(e, '批次保存失败, 请重试'); }
 }
@@ -395,10 +396,10 @@ async function updateItemQuantity(itemId: string | number, quantity: unknown) {
       { quantity: normalizedQuantity },
     );
     if (res.success) {
-      ElMessage.success('调拨数量已保存');
+      notify.success('调拨数量已保存');
       await loadTransfer();
     } else {
-      ElMessage.error(res.message || '调拨数量保存失败');
+      notify.error(res.message || '调拨数量保存失败');
     }
   } catch (e) { handleCatchError(e, '调拨数量保存失败'); }
 }
@@ -474,7 +475,7 @@ function openDecideDialog(diff: DiffRecord) {
 
 async function submitDecide() {
   if (!decidingDiff.value || !decideForm.value.decision) {
-    ElMessage.error('请选择处理方式');
+    notify.error('请选择处理方式');
     return;
   }
   decideSubmitting.value = true;
@@ -484,11 +485,11 @@ async function submitDecide() {
       { decision: decideForm.value.decision, notes: decideForm.value.notes || null },
     );
     if (res.success) {
-      ElMessage.success('差异单已处理');
+      notify.success('差异单已处理');
       decideDialogVisible.value = false;
       loadDiffs();
     } else {
-      ElMessage({ message: res.message || '操作失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '操作失败', duration: 0, showClose: true });
     }
   } catch (e) { handleCatchError(e, '提交失败，请检查网络'); }
   finally { decideSubmitting.value = false; }
@@ -501,12 +502,13 @@ async function submitDecide() {
   <NotFoundEmpty v-if="notFound"
     :description="notFoundMessage"
     return-path="/transfer/list" />
-  <div v-else class="page-wrapper" v-loading="loading">
+  <div v-else class="page-wrapper">
+    <CompatSkeleton v-if="loading && !transfer" :rows="6" animated />
     <UCard class="page-card">
       <template #header>
         <div class="card-header">
           <div class="header-left">
-            <CompatButton data-activity-action="transfer.detail.back" :icon="ArrowLeft" @click="router.push('/transfer/list')">返回</CompatButton>
+            <CompatButton data-activity-action="transfer.detail.back" icon="i-lucide-arrow-left" @click="router.push('/transfer/list')">返回</CompatButton>
             <span class="page-title">{{ label('transfer') }}详情</span>
             <CompatButton v-if="transfer" data-activity-action="transfer.trace.open" plain @click="documentTraceVisible = true">单据追溯</CompatButton>
             <CompatTag v-if="transfer" :type="(statusMap[transfer.status]?.type) || 'info'" size="large">
@@ -644,7 +646,7 @@ async function submitDecide() {
           <CompatTableColumn label="现有库存" width="150" align="right">
             <template #header>
               <CompatTooltip content="调出方当前可用库存 (实时查询)" placement="top">
-                <span>现有库存 <CompatIcon style="vertical-align: -2px"><InfoFilled /></CompatIcon></span>
+                <span>现有库存 <CompatIcon icon="i-lucide-info" style="vertical-align: -2px" /></span>
               </CompatTooltip>
             </template>
             <template #default="{ row }">
@@ -671,7 +673,7 @@ async function submitDecide() {
               <CompatTooltip
                 content="留空 = 默认按 FEFO (最早过期) 扣减; 选具体批次 = 优先扣该批次. 卤味业务建议选新货."
                 placement="top">
-                <span>发货批次 <CompatIcon style="vertical-align: -2px"><InfoFilled /></CompatIcon></span>
+                <span>发货批次 <CompatIcon icon="i-lucide-info" style="vertical-align: -2px" /></span>
               </CompatTooltip>
             </template>
             <template #default="{ row }">

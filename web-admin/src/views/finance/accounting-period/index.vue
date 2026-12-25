@@ -15,7 +15,7 @@ import { ref, computed, watch, onMounted, onActivated, onDeactivated } from 'vue
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useRoute, useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import { get, post } from '@/api/request';
 import { i18n } from '@/i18n';
 import { badgeColor } from '@/utils/csBadge';
@@ -83,6 +83,7 @@ interface MonthCloseReconciliation {
 // Store / route
 // ============================================================
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const permissionStore = usePermissionStore();
 const route = useRoute();
 const router = useRouter();
@@ -294,7 +295,7 @@ async function handleOpenPeriod() {
       { year: openForm.value.year, month: openForm.value.month }
     );
     if (isCurrentAction(context) && res.success) {
-      ElMessage.success('期间已打开');
+      notify.success('期间已打开');
       openDialogVisible.value = false;
       await loadPeriods();
     } else if (isCurrentAction(context) && res.success === false) {
@@ -327,7 +328,7 @@ async function handleRequestClose(period: AccountingPeriod) {
       { year: period.year, month: period.month }
     );
     if (isCurrentAction(context) && res.success) {
-      ElMessage.success('结账请求已提交, 等待财务负责人审批');
+      notify.success('结账请求已提交, 等待财务负责人审批');
       await loadPeriods();
     } else if (isCurrentAction(context) && res.success === false) {
       periodError.value = res.message || '发起结账失败，请重试';
@@ -362,7 +363,7 @@ async function handleConfirmClose(period: AccountingPeriod) {
       { year: period.year, month: period.month }
     );
     if (isCurrentAction(context) && res.success) {
-      ElMessage.success('期间已结账, 凭证写入已锁定');
+      notify.success('期间已结账, 凭证写入已锁定');
       await loadPeriods();
     } else if (isCurrentAction(context) && res.success === false) {
       periodError.value = res.message || '确认结账失败，请重试';
@@ -396,12 +397,12 @@ async function handleReopen() {
   let reason = form.reasonType;
   if (form.reasonType === '其他') {
     if (!form.reasonExtra.trim()) {
-      ElMessage.error('选择"其他"时, 必须填写具体原因');
+      notify.error('选择"其他"时, 必须填写具体原因');
       return;
     }
     reason = form.reasonExtra.trim();
   } else if (!form.reasonType) {
-    ElMessage.error('请选择反结账原因');
+    notify.error('请选择反结账原因');
     return;
   }
 
@@ -416,7 +417,7 @@ async function handleReopen() {
       }
     );
     if (isCurrentAction(context) && res.success) {
-      ElMessage.success('期间已反结账, 凭证可继续修改');
+      notify.success('期间已反结账, 凭证可继续修改');
       reopenDialogVisible.value = false;
       await loadPeriods();
       if (returnTarget && isCurrentAction(context)) await router.push(returnTarget);
@@ -440,7 +441,7 @@ async function handleMonthClose(period: AccountingPeriod) {
   if (!canWrite.value || !factoryId.value || mutationBusy.value || period.factoryId !== factoryId.value) return;
   // 幂等防呆 R4: 已 CLOSED 不应到这 (按钮已隐藏), 防御性再挡一次
   if (period.status === 'CLOSED') {
-    ElMessage.warning('该期间已结账, 不能重复结账');
+    notify.warning('该期间已结账, 不能重复结账');
     return;
   }
   const context = captureActionContext();
@@ -485,7 +486,7 @@ async function confirmMonthClose() {
   if (!target || !canWrite.value || mutationBusy.value || target.factoryId !== factoryId.value
     || target.actorId !== authStore.user?.id || target.generation !== lifecycleGeneration) return;
   if (!monthClosePreview.value?.canClose) {
-    ElMessage.error('对账校验未通过, 无法结账');
+    notify.error('对账校验未通过, 无法结账');
     return;
   }
   const context = captureActionContext();

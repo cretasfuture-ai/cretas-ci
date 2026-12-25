@@ -9,8 +9,24 @@ import { useT } from '@/i18n-pilot/useT';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { ArrowLeft, Refresh } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatText,
+} from '@/components/compat';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
 import { formatAmount } from '@/utils/tableFormatters';
 import { knownUnitPrice } from '@/views/sales/orders/deliveryPricePayload';
 import { formatDateTime } from '@/utils/dateFormat';
@@ -42,6 +58,7 @@ import {
 const route = useRoute();
 const router = useRouter();
 const { t } = useT();
+const { notify, confirmBox, promptBox } = useSalesFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
@@ -345,7 +362,7 @@ async function loadData() {
         }
       }
     } else if (res.success === false) {
-      ElMessage.error(res.message || '加载退货单失败');
+      notify.error(res.message || '加载退货单失败');
     }
   } catch { /* interceptor */ }
   finally { if (isCurrent()) loading.value = false; }
@@ -445,7 +462,7 @@ async function submitRefundReversal() {
     await requestReturnRefundReversal(context.factoryId, context.returnOrderId, request.id, paymentReference, reason);
     if (!isCurrentRefundContext(context)) return;
     reversalDialogVisible.value = false;
-    ElMessage.success('撤销退款申请已提交，等待独立财务确认');
+    notify.success('撤销退款申请已提交，等待独立财务确认');
     await loadData();
   } catch (error) {
     if (isCurrentRefundContext(context)) refundError.value = error instanceof Error ? error.message : '申请撤销退款失败，请重试';
@@ -463,14 +480,14 @@ async function approveRefundReversal() {
   let selfReason: string | undefined;
   try {
     if (isSelfReversalReview.value) {
-      const { value } = await ElMessageBox.prompt(
+      const { value } = await promptBox(
         `这是你自己提交的撤销申请（${request.requestNumber}）。本厂已允许本人审批，确认款项已收回后会生成反向应收调整并更新余额，审批记录标注为本人审批。`,
         '本人确认款项已收回并撤销',
         { confirmButtonText: '确认撤销', cancelButtonText: '取消', type: 'warning', ...SELF_REASON_PROMPT },
       );
       selfReason = value.trim();
     } else {
-      await ElMessageBox.confirm(
+      await confirmBox(
         `确认款项已收回并撤销退款申请 ${request.requestNumber}？审批后会生成反向应收调整并更新余额。`,
         '确认款项已收回并撤销',
         { confirmButtonText: '确认撤销', cancelButtonText: '取消', type: 'warning' },
@@ -485,7 +502,7 @@ async function approveRefundReversal() {
     await approveReturnRefundReversal(context.factoryId, context.returnOrderId, request.id, reversal.ledger.id,
       { silent: true, selfApprovalReason: selfReason });
     if (!isCurrentRefundContext(context)) return;
-    ElMessage.success('已确认款项收回，退款已撤销');
+    notify.success('已确认款项收回，退款已撤销');
     await loadData();
   } catch (error) {
     if (isCurrentRefundContext(context)) {
@@ -512,7 +529,7 @@ async function rejectRefundReversal() {
   const context = captureRefundContext();
   refundPromptOpen.value = true;
   try {
-    const { value } = await ElMessageBox.prompt(
+    const { value } = await promptBox(
       '驳回后不会撤销退款，请填写核对原因。',
       '驳回撤销退款申请',
       { inputPlaceholder: '驳回原因（必填，80字以内）', inputValidator: (input: string) => {
@@ -525,7 +542,7 @@ async function rejectRefundReversal() {
     refundError.value = '';
     await rejectReturnRefundReversal(context.factoryId, context.returnOrderId, request.id, reversal.ledger.id, value.trim());
     if (!isCurrentRefundContext(context)) return;
-    ElMessage.success('撤销退款申请已驳回');
+    notify.success('撤销退款申请已驳回');
     await loadData();
   } catch (error) {
     if (isCurrentRefundContext(context) && error !== 'cancel' && error !== 'close') {
@@ -565,7 +582,7 @@ async function submitRefundCreate() {
     if (!isCurrentRefundContext(context)) return;
     refundCreateVisible.value = false;
     refundSubmitting.value = false;
-    ElMessage.success('退款申请已创建，请提交后等待财务审核');
+    notify.success('退款申请已创建，请提交后等待财务审核');
     if (route.query.refundRequestId != null || route.query.ledgerId != null) {
       const nextQuery = { ...route.query };
       delete nextQuery.refundRequestId;
@@ -589,7 +606,7 @@ async function submitRefundRequest() {
     await submitReturnRefund(context.factoryId, context.returnOrderId);
     if (!isCurrentRefundContext(context)) return;
     refundSubmitting.value = false;
-    ElMessage.success('退款申请已提交，等待财务审核');
+    notify.success('退款申请已提交，等待财务审核');
     await loadData();
   } catch (error) {
     if (isCurrentRefundContext(context)) refundError.value = error instanceof Error ? error.message : '提交退款申请失败，请重试';
@@ -607,12 +624,12 @@ async function approveRefundRequest() {
   refundPromptOpen.value = true;
   try {
     const { value } = self
-      ? await ElMessageBox.prompt(
+      ? await promptBox(
         '这是你自己提交的退款申请。本厂已允许本人审批：请先核对退货应收冲减和收款证据，并写明本人审批原因，审批记录会标注为本人审批。',
         '本人批准客户退款',
         { confirmButtonText: '确认批准', cancelButtonText: '取消', ...SELF_REASON_PROMPT },
       )
-      : await ElMessageBox.prompt(
+      : await promptBox(
         '请先核对退货应收冲减和收款证据，再批准退款。',
         '批准客户退款',
         { inputPlaceholder: '可填写核对说明', confirmButtonText: '确认批准', cancelButtonText: '取消' },
@@ -628,7 +645,7 @@ async function approveRefundRequest() {
     if (!isCurrentRefundContext(context)) return;
     refundPromptOpen.value = false;
     refundSubmitting.value = false;
-    ElMessage.success('退款申请已批准，可登记实际退款');
+    notify.success('退款申请已批准，可登记实际退款');
     await loadData();
   } catch (error) {
     if (isCurrentRefundContext(context) && error !== 'cancel' && error !== 'close') {
@@ -685,7 +702,7 @@ async function submitRefundPaid() {
     if (!isCurrentRefundContext(context)) return;
     refundPayVisible.value = false;
     refundSubmitting.value = false;
-    ElMessage.success('已登记人工退款；不会发起转账');
+    notify.success('已登记人工退款；不会发起转账');
     await loadData();
   } catch (error) {
     if (isCurrentRefundContext(context)) refundError.value = error instanceof Error ? error.message : '登记退款失败，请重试';
@@ -700,7 +717,7 @@ async function rejectRefundRequest() {
   const context = captureRefundContext();
   refundPromptOpen.value = true;
   try {
-    const { value } = await ElMessageBox.prompt(
+    const { value } = await promptBox(
       '驳回后不会登记退款，请填写核对原因。',
       '驳回客户退款',
       { inputPlaceholder: '驳回原因（必填）', inputValidator: (input: string) => Boolean(input?.trim()) || '请填写驳回原因', confirmButtonText: '确认驳回', cancelButtonText: '取消' },
@@ -712,7 +729,7 @@ async function rejectRefundRequest() {
     if (!isCurrentRefundContext(context)) return;
     refundPromptOpen.value = false;
     refundSubmitting.value = false;
-    ElMessage.success('退款申请已驳回');
+    notify.success('退款申请已驳回');
     await loadData();
   } catch (error) {
     if (isCurrentRefundContext(context) && error !== 'cancel' && error !== 'close') {
@@ -765,7 +782,7 @@ async function handleAction(action: 'submit' | 'approve' | 'finance-approve' | '
     complete: completeMsg,
   };
   try {
-    await ElMessageBox.confirm(ctx + messages[action], '退货单操作', { type: 'warning' });
+    await confirmBox(ctx + messages[action], '退货单操作', { type: 'warning' });
   } catch { return; }
   if (sourceOrder !== returnOrderId.value || sourceFactory !== factoryId.value
     || sourceActor !== authStore.user?.id || order.value?.id !== sourceOrder) return;
@@ -778,9 +795,8 @@ async function handleAction(action: 'submit' | 'approve' | 'finance-approve' | '
       // Bug 1 follow-through: 后端 completeReturnOrder 会算出 completionHint (如"余额冲减待
       // 财务审批")但此前前端从未展示过 —— 补上, 避免 4 位一体铁律 (b) "toast 文案含真实业务提示"缺失.
       const hint = (res.data as TableRow | undefined)?.completionHint;
-      ElMessage({
+      notify.success({
         message: hint ? `操作成功. ${hint}` : '操作成功',
-        type: 'success',
         duration: hint ? 6000 : 3000,
         showClose: !!hint,
       });
@@ -811,7 +827,7 @@ async function resubmitAdjustment() {
     && order.value?.id === sourceOrder;
   resubmitPromptOpen.value = true;
   try {
-    const { value } = await ElMessageBox.prompt(
+    const { value } = await promptBox(
       `退货单 ${financial.value.returnNumber}：按原退货金额重新提交应收调整。不会再次入库，也不会退款；仍需另一位财务人员审批。`,
       '重新提交应收调整', { inputPlaceholder: '填写核对结果或重提原因', confirmButtonText: '确认重提', cancelButtonText: '取消',
         inputValidator: (value: string) => Boolean(value?.trim()) && value.length <= 200 || '请填写200字以内的重提原因' },
@@ -820,10 +836,10 @@ async function resubmitAdjustment() {
     submitting.value = true;
     await resubmitReturnAdjustment(sourceFactory, sourceOrder, value.trim());
     if (!isCurrentResubmitContext()) return;
-    ElMessage.success('已重新提交，等待独立财务审批；库存和余额未改变');
+    notify.success('已重新提交，等待独立财务审批；库存和余额未改变');
     await loadData();
   } catch (error) {
-    if (isCurrentResubmitContext() && error !== 'cancel' && error !== 'close' && error instanceof Error) ElMessage.error(error.message);
+    if (isCurrentResubmitContext() && error !== 'cancel' && error !== 'close' && error instanceof Error) notify.error(error.message);
   } finally {
     resubmitPromptOpen.value = false;
     submitting.value = false;
@@ -840,121 +856,124 @@ function goBack() {
 </script>
 
 <template>
-  <div class="page-wrapper" v-loading="loading">
-    <el-card v-if="!loading && !order" shadow="never">
-      <el-empty description="退货单不存在">
-        <el-button @click="goBack">返回列表</el-button>
-      </el-empty>
-    </el-card>
+  <div class="page-wrapper" :aria-busy="loading">
+    <div v-if="loading" class="page-loading">
+      <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+    </div>
+    <UCard v-if="!loading && !order">
+      <CompatEmpty description="退货单不存在">
+        <CompatButton @click="goBack">返回列表</CompatButton>
+      </CompatEmpty>
+    </UCard>
 
     <template v-if="order">
       <div class="detail-header">
         <div class="header-left">
-          <el-button :icon="ArrowLeft" @click="goBack">{{ recallContext ? '返回批次召回' : '返回' }}</el-button>
+          <CompatButton icon="i-lucide-arrow-left" @click="goBack">{{ recallContext ? '返回批次召回' : '返回' }}</CompatButton>
           <h2 class="title">{{ order.returnNumber || '-' }}</h2>
-          <el-tag :type="statusType(order.status)" size="large">{{ statusLabel(order.status) }}</el-tag>
+          <CompatTag :type="statusType(order.status)" size="large">{{ statusLabel(order.status) }}</CompatTag>
         </div>
         <div style="display: flex; gap: 8px;">
-          <el-button :icon="Refresh" @click="loadData">刷新</el-button>
-          <el-button v-if="order.status === 'DRAFT'" type="primary"
-                     :disabled="!canApprove || submitting" :loading="submitting" @click="handleAction('submit')">提交审批</el-button>
+          <CompatButton icon="i-lucide-refresh-cw" @click="loadData">刷新</CompatButton>
+          <CompatButton v-if="order.status === 'DRAFT'" type="primary"
+                     :disabled="!canApprove || submitting" :loading="submitting" @click="handleAction('submit')">提交审批</CompatButton>
           <template v-if="order.status === 'SUBMITTED' && canApprove">
-            <el-button type="success" :loading="submitting" @click="handleAction('approve')">审批通过</el-button>
-            <el-button type="danger" :loading="submitting" @click="handleAction('reject')">驳回</el-button>
+            <CompatButton type="success" :loading="submitting" @click="handleAction('approve')">审批通过</CompatButton>
+            <CompatButton type="danger" :loading="submitting" @click="handleAction('reject')">驳回</CompatButton>
           </template>
           <!-- 六扇门 Tier0 #16: APPROVED 必须先财务审批 (仅财务角色) 才能完成. -->
-          <el-button v-if="order.status === 'APPROVED' && canFinanceApprove" type="primary"
-                     :loading="submitting" @click="handleAction('finance-approve')">财务审批</el-button>
-          <el-tag v-else-if="order.status === 'APPROVED'" type="info" size="large">等待财务审批</el-tag>
+          <CompatButton v-if="order.status === 'APPROVED' && canFinanceApprove" type="primary"
+                     :loading="submitting" @click="handleAction('finance-approve')">财务审批</CompatButton>
+          <CompatTag v-else-if="order.status === 'APPROVED'" type="info" size="large">等待财务审批</CompatTag>
           <!-- FINANCE_APPROVED / PROCESSING: 财务已审, 仓管可完成出货. -->
-          <el-button v-if="canApprove && (order.status === 'FINANCE_APPROVED' || order.status === 'PROCESSING')"
-                     type="primary" :loading="submitting" @click="handleAction('complete')">{{ order.returnType === 'SALES_RETURN' && order.withGoods !== false ? '确认退货收货' : '标记完成' }}</el-button>
+          <CompatButton v-if="canApprove && (order.status === 'FINANCE_APPROVED' || order.status === 'PROCESSING')"
+                     type="primary" :loading="submitting" @click="handleAction('complete')">{{ order.returnType === 'SALES_RETURN' && order.withGoods !== false ? '确认退货收货' : '标记完成' }}</CompatButton>
         </div>
       </div>
 
-      <el-card v-if="order.returnType === 'SALES_RETURN' && canReadFinance" shadow="never" class="detail-card">
+      <UCard v-if="order.returnType === 'SALES_RETURN' && canReadFinance" class="detail-card" :ui="{ header: 'px-[18px] py-[14px] border-b border-[var(--cs-border)]' }">
         <template #header><span class="section-title">退货后的应收处理</span></template>
-        <el-alert v-if="financialError" :title="financialError" type="error" :closable="false" />
+        <CompatAlert v-if="financialError" :title="financialError" type="error" :closable="false" />
         <template v-if="financial">
           <p>{{ financialStatusText(financial.status) }}</p>
           <p>退货会计凭证：
-            <el-button v-if="financial.voucher" link type="primary" @click="openRefundVoucher(financial.voucher.id)">
+            <CompatButton v-if="financial.voucher" link type="primary" @click="openRefundVoucher(financial.voucher.id)">
               {{ financial.voucher.voucherNumber }} · {{ financial.voucher.status === 'POSTED' ? '已过账' : financial.voucher.status === 'DRAFT' ? '草稿，尚未过账' : '待财务处理' }}
-            </el-button>
+            </CompatButton>
             <span v-else>尚未生成凭证</span>。应收冲减、现金退款和凭证过账分别办理。
           </p>
-          <el-button @click="openReturnFinance(false)">查看退货应收调整</el-button>
-          <el-button v-if="financial.status === 'PENDING' && canFinanceApprove" type="primary" @click="openReturnFinance(true)">去审批本单调整</el-button>
-          <el-button v-if="financial.canResubmit && financial.status !== 'PENDING' && canFinanceApprove" type="warning" :disabled="resubmitPromptOpen" :loading="submitting" @click="resubmitAdjustment">核对后重新提交</el-button>
+          <CompatButton @click="openReturnFinance(false)">查看退货应收调整</CompatButton>
+          <CompatButton v-if="financial.status === 'PENDING' && canFinanceApprove" type="primary" @click="openReturnFinance(true)">去审批本单调整</CompatButton>
+          <CompatButton v-if="financial.canResubmit && financial.status !== 'PENDING' && canFinanceApprove" type="warning" :disabled="resubmitPromptOpen" :loading="submitting" @click="resubmitAdjustment">核对后重新提交</CompatButton>
         </template>
-      </el-card>
+      </UCard>
 
-      <el-card v-if="order.returnType === 'SALES_RETURN'" shadow="never" class="detail-card">
+      <UCard v-if="order.returnType === 'SALES_RETURN'" class="detail-card" :ui="{ header: 'px-[18px] py-[14px] border-b border-[var(--cs-border)]' }">
         <template #header><span class="section-title">{{ t('sales.returnDetail.refundTitle') }}</span></template>
-        <el-alert v-if="!canReadRefund" :title="t('sales.returnDetail.refundFinanceOnly')" type="info" :closable="false" />
-        <el-alert v-if="canReadRefund && refundError" :title="refundError" type="error" :closable="false" />
+        <CompatAlert v-if="!canReadRefund" :title="t('sales.returnDetail.refundFinanceOnly')" type="info" :closable="false" />
+        <CompatAlert v-if="canReadRefund && refundError" :title="refundError" type="error" :closable="false" />
         <div v-if="canReadRefund && refundError && refundPeriodRecovery" class="refund-note">
           <p>本次撤销未生效，余额、流水和凭证保持原状。请由财务核对原退款所属期间，反结账后返回本单重新审批。</p>
-          <el-button type="primary" @click="openRefundPeriodRecovery">处理锁账并返回本单</el-button>
+          <CompatButton type="primary" @click="openRefundPeriodRecovery">处理锁账并返回本单</CompatButton>
         </div>
         <template v-if="canReadRefund && refund">
           <p class="refund-note">退货冲减货款与登记已退款分别办理。退款会结清已退货的多付款项，不再冲减销售额；人工登记已退款，不会发起转账。</p>
           <div ref="refundLedgerElement" class="refund-ledger-anchor">
-          <el-descriptions :column="3" border>
-            <el-descriptions-item label="退款资格">{{ refundEligibilityLabel(refund.eligibilityStatus, refund.refundableAmount) }}</el-descriptions-item>
-            <el-descriptions-item label="当前可退金额">{{ refundableAmountLabel(refund.refundableAmount) }}</el-descriptions-item>
-            <el-descriptions-item v-if="refund.reason" label="处理说明">{{ refund.reason }}</el-descriptions-item>
+          <CompatDescriptions :column="3" border>
+            <CompatDescriptionsItem label="退款资格">{{ refundEligibilityLabel(refund.eligibilityStatus, refund.refundableAmount) }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="当前可退金额">{{ refundableAmountLabel(refund.refundableAmount) }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem v-if="refund.reason" label="处理说明">{{ refund.reason }}</CompatDescriptionsItem>
             <template v-if="refund.request">
-              <el-descriptions-item label="退款申请号">{{ refund.request.requestNumber }}</el-descriptions-item>
-              <el-descriptions-item label="申请状态">{{ refundRequestStatusLabel(refund.request.status) }}</el-descriptions-item>
-              <el-descriptions-item label="申请金额">{{ moneyLabel(refund.request.amount) }}</el-descriptions-item>
-              <el-descriptions-item v-if="refund.request.paymentMethod" label="付款方式">{{ refund.request.paymentMethod === 'CASH' ? '现金' : refund.request.paymentMethod === 'BANK_TRANSFER' ? '银行转账' : refund.request.paymentMethod }}</el-descriptions-item>
-              <el-descriptions-item v-if="refund.request.paymentReference" label="付款凭证号">{{ refund.request.paymentReference }}</el-descriptions-item>
-              <el-descriptions-item v-if="refund.request.voucher" label="退款凭证">
-                <el-button link type="primary" @click="openRefundVoucher(refund.request.voucher.id)">
+              <CompatDescriptionsItem label="退款申请号">{{ refund.request.requestNumber }}</CompatDescriptionsItem>
+              <CompatDescriptionsItem label="申请状态">{{ refundRequestStatusLabel(refund.request.status) }}</CompatDescriptionsItem>
+              <CompatDescriptionsItem label="申请金额">{{ moneyLabel(refund.request.amount) }}</CompatDescriptionsItem>
+              <CompatDescriptionsItem v-if="refund.request.paymentMethod" label="付款方式">{{ refund.request.paymentMethod === 'CASH' ? '现金' : refund.request.paymentMethod === 'BANK_TRANSFER' ? '银行转账' : refund.request.paymentMethod }}</CompatDescriptionsItem>
+              <CompatDescriptionsItem v-if="refund.request.paymentReference" label="付款凭证号">{{ refund.request.paymentReference }}</CompatDescriptionsItem>
+              <CompatDescriptionsItem v-if="refund.request.voucher" label="退款凭证">
+                <CompatButton link type="primary" @click="openRefundVoucher(refund.request.voucher.id)">
                   {{ refund.request.voucher.voucherNumber }}（{{ voucherStatusLabel(refund.request.voucher.status) }}）
-                </el-button>
-              </el-descriptions-item>
+                </CompatButton>
+              </CompatDescriptionsItem>
               <template v-if="refund.request.ledger">
-                <el-descriptions-item label="资金流水号">{{ refund.request.ledger.transactionNumber }}</el-descriptions-item>
-                <el-descriptions-item label="流水类型">{{ refundLedgerTypeLabel(refund.request.ledger.transactionType) }}</el-descriptions-item>
-                <el-descriptions-item label="流水金额">{{ moneyLabel(refund.request.ledger.amount) }}</el-descriptions-item>
-                <el-descriptions-item label="客户余额（登记前）">{{ moneyLabel(refund.request.ledger.balanceBefore) }}</el-descriptions-item>
-                <el-descriptions-item label="客户余额（登记后）">{{ moneyLabel(refund.request.ledger.balanceAfter) }}</el-descriptions-item>
-                <el-descriptions-item label="付款凭据号">{{ refund.request.ledger.paymentReference || '待核对' }}</el-descriptions-item>
-                <el-descriptions-item label="批准人">{{ refund.request.ledger.approvedByName ? `${refund.request.ledger.approvedByName}（${actorLabel(refund.request.ledger.approvedBy)}）` : actorLabel(refund.request.ledger.approvedBy) }}</el-descriptions-item>
-                <el-descriptions-item label="批准时间">{{ refund.request.ledger.approvedAt || '待核对' }}</el-descriptions-item>
-                <el-descriptions-item label="登记人">{{ refund.request.ledger.operatedByName ? `${refund.request.ledger.operatedByName}（${actorLabel(refund.request.ledger.operatedBy)}）` : actorLabel(refund.request.ledger.operatedBy) }}</el-descriptions-item>
-                <el-descriptions-item label="登记日期">{{ refund.request.ledger.transactionDate || '待核对' }}</el-descriptions-item>
+                <CompatDescriptionsItem label="资金流水号">{{ refund.request.ledger.transactionNumber }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="流水类型">{{ refundLedgerTypeLabel(refund.request.ledger.transactionType) }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="流水金额">{{ moneyLabel(refund.request.ledger.amount) }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="客户余额（登记前）">{{ moneyLabel(refund.request.ledger.balanceBefore) }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="客户余额（登记后）">{{ moneyLabel(refund.request.ledger.balanceAfter) }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="付款凭据号">{{ refund.request.ledger.paymentReference || '待核对' }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="批准人">{{ refund.request.ledger.approvedByName ? `${refund.request.ledger.approvedByName}（${actorLabel(refund.request.ledger.approvedBy)}）` : actorLabel(refund.request.ledger.approvedBy) }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="批准时间">{{ refund.request.ledger.approvedAt || '待核对' }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="登记人">{{ refund.request.ledger.operatedByName ? `${refund.request.ledger.operatedByName}（${actorLabel(refund.request.ledger.operatedBy)}）` : actorLabel(refund.request.ledger.operatedBy) }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="登记日期">{{ refund.request.ledger.transactionDate || '待核对' }}</CompatDescriptionsItem>
               </template>
               <template v-if="refund.request.reversal">
-                <el-descriptions-item label="退款撤销状态">
-                  <el-tag :type="refund.request.reversal.status === 'APPROVED' ? 'success' : refund.request.reversal.status === 'PENDING' ? 'warning' : 'info'" size="small">
+                <CompatDescriptionsItem label="退款撤销状态">
+                  <CompatTag :type="refund.request.reversal.status === 'APPROVED' ? 'success' : refund.request.reversal.status === 'PENDING' ? 'warning' : 'info'" size="small">
                     {{ reversalStatusLabel(refund.request.reversal.status) }}
-                  </el-tag>
-                </el-descriptions-item>
-                <el-descriptions-item label="撤销申请日期">{{ formatDateTime(refund.request.reversal.requestedAt) }}</el-descriptions-item>
-                <el-descriptions-item v-if="refund.request.reversal.reason" label="撤销原因" :span="2">{{ refund.request.reversal.reason }}</el-descriptions-item>
-                <el-descriptions-item label="收回款项凭据">{{ refund.request.reversal.ledger.paymentReference || '待核对' }}</el-descriptions-item>
-                <el-descriptions-item label="撤销流水号">{{ refund.request.reversal.ledger.transactionNumber || refund.request.reversal.ledger.id }}</el-descriptions-item>
-                <el-descriptions-item label="撤销流水类型">{{ refundLedgerTypeLabel(refund.request.reversal.ledger.transactionType) }}</el-descriptions-item>
-                <el-descriptions-item label="撤销金额">{{ moneyLabel(refund.request.reversal.ledger.amount) }}</el-descriptions-item>
-                <el-descriptions-item label="客户余额（撤销前）">{{ reversalBalanceLabel(refund.request.reversal.ledger.balanceBefore) }}</el-descriptions-item>
-                <el-descriptions-item label="客户余额（撤销后）">{{ reversalBalanceLabel(refund.request.reversal.ledger.balanceAfter) }}</el-descriptions-item>
-                <el-descriptions-item label="发起人">{{ refund.request.reversal.ledger.operatedByName ? `${refund.request.reversal.ledger.operatedByName}（${actorLabel(refund.request.reversal.ledger.operatedBy)}）` : actorLabel(refund.request.reversal.ledger.operatedBy) }}</el-descriptions-item>
-                <el-descriptions-item label="批准人">{{ refund.request.reversal.ledger.approvedByName ? `${refund.request.reversal.ledger.approvedByName}（${actorLabel(refund.request.reversal.ledger.approvedBy)}）` : actorLabel(refund.request.reversal.ledger.approvedBy) }}</el-descriptions-item>
-                <el-descriptions-item label="批准时间">{{ refund.request.reversal.ledger.approvedAt || '待审批' }}</el-descriptions-item>
-                <el-descriptions-item label="撤销流水日期">{{ refund.request.reversal.ledger.transactionDate || '待核对' }}</el-descriptions-item>
-                <el-descriptions-item v-if="refund.request.reversal.voucher" label="撤销凭证">
-                  <el-button link type="primary" @click="openRefundVoucher(refund.request.reversal.voucher.id)">
+                  </CompatTag>
+                </CompatDescriptionsItem>
+                <CompatDescriptionsItem label="撤销申请日期">{{ formatDateTime(refund.request.reversal.requestedAt) }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem v-if="refund.request.reversal.reason" label="撤销原因" :span="2">{{ refund.request.reversal.reason }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="收回款项凭据">{{ refund.request.reversal.ledger.paymentReference || '待核对' }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="撤销流水号">{{ refund.request.reversal.ledger.transactionNumber || refund.request.reversal.ledger.id }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="撤销流水类型">{{ refundLedgerTypeLabel(refund.request.reversal.ledger.transactionType) }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="撤销金额">{{ moneyLabel(refund.request.reversal.ledger.amount) }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="客户余额（撤销前）">{{ reversalBalanceLabel(refund.request.reversal.ledger.balanceBefore) }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="客户余额（撤销后）">{{ reversalBalanceLabel(refund.request.reversal.ledger.balanceAfter) }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="发起人">{{ refund.request.reversal.ledger.operatedByName ? `${refund.request.reversal.ledger.operatedByName}（${actorLabel(refund.request.reversal.ledger.operatedBy)}）` : actorLabel(refund.request.reversal.ledger.operatedBy) }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="批准人">{{ refund.request.reversal.ledger.approvedByName ? `${refund.request.reversal.ledger.approvedByName}（${actorLabel(refund.request.reversal.ledger.approvedBy)}）` : actorLabel(refund.request.reversal.ledger.approvedBy) }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="批准时间">{{ refund.request.reversal.ledger.approvedAt || '待审批' }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem label="撤销流水日期">{{ refund.request.reversal.ledger.transactionDate || '待核对' }}</CompatDescriptionsItem>
+                <CompatDescriptionsItem v-if="refund.request.reversal.voucher" label="撤销凭证">
+                  <CompatButton link type="primary" @click="openRefundVoucher(refund.request.reversal.voucher.id)">
                     {{ refund.request.reversal.voucher.voucherNumber }}（{{ voucherStatusLabel(refund.request.reversal.voucher.status) }}）
-                  </el-button>
-                </el-descriptions-item>
+                  </CompatButton>
+                </CompatDescriptionsItem>
               </template>
             </template>
-          </el-descriptions>
+          </CompatDescriptions>
           </div>
-          <el-alert
+          <CompatAlert
             v-if="refund.request?.status === 'PAID' && !refund.request.ledger"
             title="已登记退款，资金流水待核对"
             type="warning"
@@ -962,223 +981,222 @@ function goBack() {
             class="refund-ledger-warning"
           />
           <div class="refund-actions">
-            <el-button
+            <CompatButton
               v-if="canRefundCreate && (!refund.request || refund.request.status === 'REJECTED' || refund.request.status === 'CANCELLED') && ['ELIGIBLE', 'REVERSED'].includes(refund.eligibilityStatus)"
               type="primary"
               :disabled="!hasRefundableAmount || refundSubmitting"
               @click="openRefundCreate"
-            >新建退款申请</el-button>
-            <el-button
+            >新建退款申请</CompatButton>
+            <CompatButton
               v-if="canRefundCreate && refund.request?.status === 'PENDING'"
               type="primary"
               :disabled="refundSubmitting"
               :loading="refundSubmitting"
               @click="submitRefundRequest"
-            >提交退款申请</el-button>
-            <el-button
+            >提交退款申请</CompatButton>
+            <CompatButton
               v-if="canApproveRefund && refund.request?.status === 'FINANCE_REVIEW'"
               type="success"
               :disabled="refundSelfBlocked || refundSubmitting || refundPromptOpen"
               :loading="refundSubmitting"
               @click="approveRefundRequest"
-            >批准退款</el-button>
-            <el-button
+            >批准退款</CompatButton>
+            <CompatButton
               v-if="canApproveRefund && (refund.request?.status === 'PENDING' || refund.request?.status === 'FINANCE_REVIEW')"
               type="danger"
               plain
               :disabled="refundSelfBlocked || refundSubmitting || refundPromptOpen"
               @click="rejectRefundRequest"
-            >驳回退款</el-button>
-            <el-button
+            >驳回退款</CompatButton>
+            <CompatButton
               v-if="canRegisterRefundPayment && refund.request?.status === 'APPROVED'"
               type="primary"
               :disabled="refundSelfBlocked || refundSubmitting"
               @click="openRefundPay"
-            >登记已退款</el-button>
-            <el-button
+            >登记已退款</CompatButton>
+            <CompatButton
               v-if="canRequestRefundReversal"
               type="warning"
               plain
               :disabled="refundSubmitting || reversalDialogVisible"
               @click="openRefundReversal"
-            >申请撤销退款</el-button>
-            <el-button
+            >申请撤销退款</CompatButton>
+            <CompatButton
               v-if="canApproveRefund && refund.request?.reversal?.status === 'PENDING'"
               type="success"
               :disabled="!canReviewRefundReversal || refundSubmitting || refundPromptOpen"
               :loading="refundSubmitting"
               @click="approveRefundReversal"
-            >确认款项已收回并撤销</el-button>
-            <el-button
+            >确认款项已收回并撤销</CompatButton>
+            <CompatButton
               v-if="canApproveRefund && refund.request?.reversal?.status === 'PENDING'"
               type="danger"
               plain
               :disabled="!canReviewRefundReversal || refundSubmitting || refundPromptOpen"
               @click="rejectRefundReversal"
-            >驳回</el-button>
-            <el-text v-if="!canSeeRefundAmount && !refund.request" type="info">需要价格查看权限才能查看核定退款金额</el-text>
-            <el-text v-else-if="!hasRefundableAmount && !refund.request && refund.refundableAmount === 0" type="warning">当前没有可退金额，请先核对原销售单收款和应收调整</el-text>
+            >驳回</CompatButton>
+            <CompatText v-if="!canSeeRefundAmount && !refund.request" type="info">需要价格查看权限才能查看核定退款金额</CompatText>
+            <CompatText v-else-if="!hasRefundableAmount && !refund.request && refund.refundableAmount === 0" type="warning">当前没有可退金额，请先核对原销售单收款和应收调整</CompatText>
           </div>
         </template>
-        <el-empty v-else-if="canReadRefund" description="退款信息暂不可用，请刷新后重试" :image-size="60" />
-      </el-card>
+        <CompatEmpty v-else-if="canReadRefund" description="退款信息暂不可用，请刷新后重试" :image-size="60" />
+      </UCard>
 
-      <el-card v-if="order.returnType === 'SALES_RETURN'" shadow="never" class="detail-card">
+      <UCard v-if="order.returnType === 'SALES_RETURN'" class="detail-card" :ui="{ header: 'px-[18px] py-[14px] border-b border-[var(--cs-border)]' }">
         <template #header><span class="section-title">多行来源与退回入库</span></template>
-        <el-alert v-if="stockLineageError" :title="stockLineageError" type="error" :closable="false" />
-        <el-table v-if="stockLineage" :data="stockLineage.lines" border stripe>
-          <el-table-column prop="sourceBatchNumber" label="来源批次" min-width="160" show-overflow-tooltip>
+        <CompatAlert v-if="stockLineageError" :title="stockLineageError" type="error" :closable="false" />
+        <CompatTable v-if="stockLineage" :data="stockLineage.lines" border stripe>
+          <CompatTableColumn prop="sourceBatchNumber" label="来源批次" min-width="160" show-overflow-tooltip>
             <template #default="{ row }">{{ row.sourceBatchNumber || '待核对' }}</template>
-          </el-table-column>
-          <el-table-column label="来源状态" width="140">
+          </CompatTableColumn>
+          <CompatTableColumn label="来源状态" width="140">
             <template #default="{ row }">{{ sourceStatusLabel(row.sourceStatus) }}</template>
-          </el-table-column>
-          <el-table-column label="退货数量" width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="退货数量" width="120" align="right">
             <template #default="{ row }">{{ row.quantity == null ? '待核对' : `${row.quantity} ${row.unit || ''}` }}</template>
-          </el-table-column>
-          <el-table-column label="对应退回入库" min-width="260" show-overflow-tooltip>
+          </CompatTableColumn>
+          <CompatTableColumn label="对应退回入库" min-width="260" show-overflow-tooltip>
             <template #default="{ row }">{{ returnedStockLabel(row) }}</template>
-          </el-table-column>
-        </el-table>
-        <el-empty v-else-if="!stockLineageError" description="暂无可靠来源记录，不能按列表顺序推测" :image-size="60" />
-      </el-card>
+          </CompatTableColumn>
+        </CompatTable>
+        <CompatEmpty v-else-if="!stockLineageError" description="暂无可靠来源记录，不能按列表顺序推测" :image-size="60" />
+      </UCard>
 
-      <el-card shadow="never" class="detail-card">
+      <UCard class="detail-card" :ui="{ header: 'px-[18px] py-[14px] border-b border-[var(--cs-border)]' }">
         <template #header><span class="section-title">基本信息</span></template>
-        <el-alert v-if="recallContext" :title="`召回批次：${recallContext.batchNumber}；本单数量单位：${recallContext.unit}`" type="info" :closable="false" />
-        <el-descriptions :column="3" border>
-          <el-descriptions-item label="退货类型">{{ order.returnType === 'SALES_RETURN' ? '销售退货' : '采购退货' }}</el-descriptions-item>
+        <CompatAlert v-if="recallContext" :title="`召回批次：${recallContext.batchNumber}；本单数量单位：${recallContext.unit}`" type="info" :closable="false" />
+        <CompatDescriptions :column="3" border>
+          <CompatDescriptionsItem label="退货类型">{{ order.returnType === 'SALES_RETURN' ? '销售退货' : '采购退货' }}</CompatDescriptionsItem>
           <!-- T-RTA business logic (#571): 有食物/无食物 drives 审批/完成 时机 + 库存动作. -->
-          <el-descriptions-item label="退货分支">
-            <el-tag :type="order.withGoods === false ? 'info' : 'warning'" size="small">
+          <CompatDescriptionsItem label="退货分支">
+            <CompatTag :type="order.withGoods === false ? 'info' : 'warning'" size="small">
               {{ order.withGoods === false ? '仅退款（无实物）' : '实物退货（隔离入库）' }}
-            </el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="客户/对方">{{ order.counterpartyName || order.counterpartyId || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="源订单号">{{ order.sourceOrderNumber || order.sourceOrderId || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="退货日期">{{ order.returnDate || '-' }}</el-descriptions-item>
-          <el-descriptions-item v-if="canViewPrice" label="退货金额(未税)">{{ formatAmount(order.totalAmount) }}</el-descriptions-item>
-          <el-descriptions-item v-if="canViewPrice && Number(order.taxAmount) > 0" label="销项税额">{{ formatAmount(order.taxAmount) }}</el-descriptions-item>
-          <el-descriptions-item v-if="canViewPrice && Number(order.taxAmount) > 0" label="应收冲减(含税)">{{ formatAmount(order.receivableAmount) }}</el-descriptions-item>
-          <el-descriptions-item label="审批人">{{ order.approvedByName || (order.approvedBy != null ? `编号 #${order.approvedBy}` : '-') }}</el-descriptions-item>
-          <el-descriptions-item label="原因" :span="3">{{ order.reason || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="备注" :span="3">{{ remarkDisplay }}</el-descriptions-item>
-          <el-descriptions-item label="创建时间">{{ formatDateTime(order.createdAt) }}</el-descriptions-item>
-          <el-descriptions-item label="更新时间">{{ formatDateTime(order.updatedAt) }}</el-descriptions-item>
-        </el-descriptions>
-      </el-card>
+            </CompatTag>
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="客户/对方">{{ order.counterpartyName || order.counterpartyId || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="源订单号">{{ order.sourceOrderNumber || order.sourceOrderId || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="退货日期">{{ order.returnDate || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="canViewPrice" label="退货金额(未税)">{{ formatAmount(order.totalAmount) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="canViewPrice && Number(order.taxAmount) > 0" label="销项税额">{{ formatAmount(order.taxAmount) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="canViewPrice && Number(order.taxAmount) > 0" label="应收冲减(含税)">{{ formatAmount(order.receivableAmount) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="审批人">{{ order.approvedByName || (order.approvedBy != null ? `编号 #${order.approvedBy}` : '-') }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="原因" :span="3">{{ order.reason || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="备注" :span="3">{{ remarkDisplay }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="创建时间">{{ formatDateTime(order.createdAt) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="更新时间">{{ formatDateTime(order.updatedAt) }}</CompatDescriptionsItem>
+        </CompatDescriptions>
+      </UCard>
 
-      <el-card shadow="never" class="detail-card">
+      <UCard class="detail-card" :ui="{ header: 'px-[18px] py-[14px] border-b border-[var(--cs-border)]' }">
         <template #header><span class="section-title">退货明细</span></template>
-        <el-table :data="order.items || []" border stripe>
-          <el-table-column label="品名" min-width="180" show-overflow-tooltip>
+        <CompatTable :data="order.items || []" border stripe>
+          <CompatTableColumn label="品名" min-width="180" show-overflow-tooltip>
             <template #default="{ row }">{{ row.itemName || row.productName || row.materialName || '-' }}</template>
-          </el-table-column>
-          <el-table-column prop="batchNumber" label="批次号" min-width="140" show-overflow-tooltip>
+          </CompatTableColumn>
+          <CompatTableColumn prop="batchNumber" label="批次号" min-width="140" show-overflow-tooltip>
             <template #default="{ row }">{{ row.batchNumber || '-' }}</template>
-          </el-table-column>
-          <el-table-column label="实际来源" min-width="170" show-overflow-tooltip>
+          </CompatTableColumn>
+          <CompatTableColumn label="实际来源" min-width="170" show-overflow-tooltip>
             <template #default="{ row }">
               <template v-if="lineageForItem(row)">
                 {{ lineageForItem(row)?.sourceBatchNumber || '待核对' }}（{{ sourceStatusLabel(lineageForItem(row)?.sourceStatus) }}）
               </template>
               <span v-else>待核对</span>
             </template>
-          </el-table-column>
-          <el-table-column label="退回入库对应" min-width="220" show-overflow-tooltip>
+          </CompatTableColumn>
+          <CompatTableColumn label="退回入库对应" min-width="220" show-overflow-tooltip>
             <template #default="{ row }">{{ returnedStockLabel(lineageForItem(row)) }}</template>
-          </el-table-column>
-          <el-table-column label="退货数量" width="130" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="退货数量" width="130" align="right">
             <template #default="{ row }">{{ row.quantity ?? '-' }} {{ lineageForItem(row)?.unit || row.unit || '' }}</template>
-          </el-table-column>
-          <el-table-column v-if="canViewPrice" prop="unitPrice" label="单价" width="110" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn v-if="canViewPrice" prop="unitPrice" label="单价" width="110" align="right">
             <template #default="{ row }">{{ formatAmount(row.unitPrice) }}</template>
-          </el-table-column>
-          <el-table-column v-if="canViewPrice" label="小计" width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn v-if="canViewPrice" label="小计" width="120" align="right">
             <template #default="{ row }">{{ formatAmount(returnLineSubtotal(row)) }}</template>
-          </el-table-column>
-          <el-table-column label="行原因" min-width="160" show-overflow-tooltip>
+          </CompatTableColumn>
+          <CompatTableColumn label="行原因" min-width="160" show-overflow-tooltip>
             <template #default="{ row }">{{ row.reason || '-' }}</template>
-          </el-table-column>
-        </el-table>
-      </el-card>
+          </CompatTableColumn>
+        </CompatTable>
+      </UCard>
 
-      <el-dialog v-if="canRefundCreate" v-model="refundCreateVisible" title="新建客户退款申请" width="520px" :close-on-click-modal="false">
-        <el-alert v-if="refundError" :title="refundError" type="error" :closable="false" />
-        <el-alert title="先核对退货应收冲减和已收款证据。退款会结清已退货多付款项，不再冲减销售额。" type="info" :closable="false" />
-        <el-form label-position="top" class="refund-form">
-          <el-form-item label="退款金额（元，核定额）" required>
-            <el-input :model-value="refundAmount == null ? '' : formatAmount(refundAmount)" readonly />
+      <CompatDialog v-if="canRefundCreate" v-model="refundCreateVisible" title="新建客户退款申请" width="520px" :close-on-click-modal="false">
+        <CompatAlert v-if="refundError" :title="refundError" type="error" :closable="false" />
+        <CompatAlert title="先核对退货应收冲减和已收款证据。退款会结清已退货多付款项，不再冲减销售额。" type="info" :closable="false" />
+        <CompatForm label-position="top" class="refund-form">
+          <CompatFormItem label="退款金额（元，核定额）" required>
+            <CompatInput :model-value="refundAmount == null ? '' : formatAmount(refundAmount)" readonly />
             <div class="refund-form-hint">按核定金额一次结清，不能拆分付款。</div>
-          </el-form-item>
-          <el-form-item label="退款说明" required>
-            <el-input v-model="refundRemark" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="填写退货冲减货款的核对说明" />
-          </el-form-item>
-        </el-form>
+          </CompatFormItem>
+          <CompatFormItem label="退款说明" required>
+            <CompatInput v-model="refundRemark" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="填写退货冲减货款的核对说明" />
+          </CompatFormItem>
+        </CompatForm>
         <template #footer>
-          <el-button @click="refundCreateVisible = false">取消</el-button>
-          <el-button type="primary" :loading="refundSubmitting" @click="submitRefundCreate">创建申请</el-button>
+          <CompatButton @click="refundCreateVisible = false">取消</CompatButton>
+          <CompatButton type="primary" :loading="refundSubmitting" @click="submitRefundCreate">创建申请</CompatButton>
         </template>
-      </el-dialog>
+      </CompatDialog>
 
-      <el-dialog v-if="canRegisterRefundPayment" v-model="refundPayVisible" title="登记客户已退款" width="520px" :close-on-click-modal="false">
-        <el-alert v-if="refundError" :title="refundError" type="error" :closable="false" />
-        <el-alert title="这里登记人工已完成的退款，不会发起转账。付款凭证号必填；本地演练请注明模拟。" type="info" :closable="false" />
-        <el-form label-position="top" class="refund-form">
-          <el-form-item label="付款方式" required>
-            <el-select v-model="refundPaymentMethod" style="width: 100%">
-              <el-option label="现金" value="CASH" />
-              <el-option label="银行转账" value="BANK_TRANSFER" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="付款凭证号" required>
-            <el-input v-model="refundPaymentReference" maxlength="100" placeholder="填写人工退款凭据编号" />
-          </el-form-item>
-          <el-form-item label="付款说明" required>
-            <el-input v-model="refundPaymentRemark" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="填写实际退款说明" />
-          </el-form-item>
-        </el-form>
+      <CompatDialog v-if="canRegisterRefundPayment" v-model="refundPayVisible" title="登记客户已退款" width="520px" :close-on-click-modal="false">
+        <CompatAlert v-if="refundError" :title="refundError" type="error" :closable="false" />
+        <CompatAlert title="这里登记人工已完成的退款，不会发起转账。付款凭证号必填；本地演练请注明模拟。" type="info" :closable="false" />
+        <CompatForm label-position="top" class="refund-form">
+          <CompatFormItem label="付款方式" required>
+            <CompatSelect v-model="refundPaymentMethod" style="width: 100%">
+              <CompatOption label="现金" value="CASH" />
+              <CompatOption label="银行转账" value="BANK_TRANSFER" />
+            </CompatSelect>
+          </CompatFormItem>
+          <CompatFormItem label="付款凭证号" required>
+            <CompatInput v-model="refundPaymentReference" maxlength="100" placeholder="填写人工退款凭据编号" />
+          </CompatFormItem>
+          <CompatFormItem label="付款说明" required>
+            <CompatInput v-model="refundPaymentRemark" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="填写实际退款说明" />
+          </CompatFormItem>
+        </CompatForm>
         <SelfApprovalReasonField v-if="isRefundCreator" v-model="refundSelfPaidReason" action-label="登记付款" />
         <template #footer>
-          <el-button @click="refundPayVisible = false">取消</el-button>
-          <el-button type="primary" :loading="refundSubmitting" @click="submitRefundPaid">确认登记</el-button>
+          <CompatButton @click="refundPayVisible = false">取消</CompatButton>
+          <CompatButton type="primary" :loading="refundSubmitting" @click="submitRefundPaid">确认登记</CompatButton>
         </template>
-      </el-dialog>
+      </CompatDialog>
 
-      <el-dialog v-if="canRefundCreate" v-model="reversalDialogVisible" title="申请撤销退款" width="520px" :close-on-click-modal="false">
-        <el-alert v-if="refundError" :title="refundError" type="error" :closable="false" />
-        <el-alert title="请先确认款项已经收回。提交后由另一位财务人员审批，审批前不会改变客户余额。" type="info" :closable="false" />
-        <el-form label-position="top" class="refund-form">
-          <el-form-item label="款项收回凭据" required>
-            <el-input v-model="reversalPaymentReference" maxlength="100" placeholder="银行流水号、现金收据号或其他收回凭据" />
-          </el-form-item>
-          <el-form-item label="撤销原因" required>
-            <el-input v-model="reversalReason" type="textarea" :rows="3" maxlength="400" show-word-limit placeholder="填写退款撤销原因及核对说明（400字以内）" />
-          </el-form-item>
-        </el-form>
+      <CompatDialog v-if="canRefundCreate" v-model="reversalDialogVisible" title="申请撤销退款" width="520px" :close-on-click-modal="false">
+        <CompatAlert v-if="refundError" :title="refundError" type="error" :closable="false" />
+        <CompatAlert title="请先确认款项已经收回。提交后由另一位财务人员审批，审批前不会改变客户余额。" type="info" :closable="false" />
+        <CompatForm label-position="top" class="refund-form">
+          <CompatFormItem label="款项收回凭据" required>
+            <CompatInput v-model="reversalPaymentReference" maxlength="100" placeholder="银行流水号、现金收据号或其他收回凭据" />
+          </CompatFormItem>
+          <CompatFormItem label="撤销原因" required>
+            <CompatInput v-model="reversalReason" type="textarea" :rows="3" maxlength="400" show-word-limit placeholder="填写退款撤销原因及核对说明（400字以内）" />
+          </CompatFormItem>
+        </CompatForm>
         <template #footer>
-          <el-button @click="reversalDialogVisible = false">取消</el-button>
-          <el-button type="warning" :loading="refundSubmitting" @click="submitRefundReversal">提交撤销申请</el-button>
+          <CompatButton @click="reversalDialogVisible = false">取消</CompatButton>
+          <CompatButton type="warning" :loading="refundSubmitting" @click="submitRefundReversal">提交撤销申请</CompatButton>
         </template>
-      </el-dialog>
+      </CompatDialog>
     </template>
   </div>
 </template>
 
 <style lang="scss" scoped>
-.page-wrapper { padding: 20px; height: 100%; overflow-y: auto; }
+.page-wrapper { padding: 20px; height: 100%; overflow-y: auto; position: relative; }
+.page-loading { display: flex; justify-content: center; padding: 24px 0; color: var(--cs-muted); }
 .detail-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;
   .header-left { display: flex; align-items: center; gap: 12px;
     .title { font-size: 18px; font-weight: 600; margin: 0; color: #303133; }
   }
 }
-.detail-card { margin-bottom: 16px;
-  :deep(.el-card__header) { padding: 14px 18px; border-bottom: 1px solid #ebeef5; }
-}
+.detail-card { margin-bottom: 16px; }
 .section-title { font-size: 15px; font-weight: 600; color: #303133; }
 .refund-note { color: #606266; font-size: 13px; line-height: 1.6; margin: 0 0 14px; }
 .refund-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
 .refund-ledger-warning { margin-top: 12px; }
 .refund-form { margin-top: 16px; }
-.refund-form-hint { color: #909399; font-size: 12px; line-height: 1.5; margin-top: 4px; }
+.refund-form-hint { color: var(--cs-muted); font-size: 12px; line-height: 1.5; margin-top: 4px; }
 </style>

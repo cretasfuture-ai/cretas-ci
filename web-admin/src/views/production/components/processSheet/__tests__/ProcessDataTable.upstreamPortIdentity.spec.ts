@@ -6,6 +6,15 @@ import type { ProcessSheetRowRequest, WorkflowProcessDescriptor } from '@/api/pr
 
 const submitRow = vi.fn();
 
+const feedbackMock = vi.hoisted(() => ({
+  notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+  confirmBox: vi.fn().mockResolvedValue('confirm'),
+  alertBox: vi.fn().mockResolvedValue('confirm'),
+  promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+}));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => feedbackMock,
+}));
 vi.mock('@/api/processSheet', async () => {
   const actual = await vi.importActual<typeof import('@/api/processSheet')>('@/api/processSheet');
   return {
@@ -78,7 +87,7 @@ async function fillAndSubmit(wrapper: ReturnType<typeof mountTable>) {
   sources[1].findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 1000);
   const outputs = wrapper.findAll('[data-testid="workflow-output-line"]');
   outputs.forEach((output, index) => {
-    output.find('[data-testid="output-quantity"]').findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', index + 1);
+    output.find('[data-testid="output-quantity"]').findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', index + 1);
   });
   await flushPromises();
   await wrapper.findAll('button').find((button) => button.text().includes('正式报工'))!.trigger('click');
@@ -90,7 +99,7 @@ describe('ProcessDataTable workflow upstream port identity', () => {
   beforeEach(() => {
     submitRow.mockReset();
     vi.restoreAllMocks();
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    feedbackMock.confirmBox.mockResolvedValue('confirm');
     submitRow.mockResolvedValue({ success: true, data: { submissionStatus: 'SUBMITTED', materialized: true, outputs: [] } });
   });
 

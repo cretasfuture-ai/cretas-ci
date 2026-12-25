@@ -15,8 +15,11 @@ const { prompt, decide, list, detail, checks } = vi.hoisted(() => ({
   checks: vi.fn(),
 }));
 
-vi.mock('@/components/compat/messages', () => ({
-  useCompatMessages: () => ({ ElMessageBox: { prompt } }),
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: prompt,
+  }),
 }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F-TEST' }) }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canWrite: () => true }) }));

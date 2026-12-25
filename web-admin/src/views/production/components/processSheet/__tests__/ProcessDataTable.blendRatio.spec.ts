@@ -15,6 +15,15 @@ import { blendReasonBlockedReason, evaluateBlend, BLEND_REASONS } from '../blend
 const saveDraftRow = vi.fn();
 const submitRow = vi.fn();
 
+const feedbackMock = vi.hoisted(() => ({
+  notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+  confirmBox: vi.fn().mockResolvedValue('confirm'),
+  alertBox: vi.fn().mockResolvedValue('confirm'),
+  promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+}));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => feedbackMock,
+}));
 vi.mock('@/api/processSheet', async () => {
   const actual = await vi.importActual<typeof import('@/api/processSheet')>('@/api/processSheet');
   return {
@@ -157,12 +166,12 @@ async function fillInputs(wrapper: ReturnType<typeof mountTable>, quantities: nu
   const lines = wrapper.findAll('[data-testid="material-input-total"]');
   quantities.forEach((q, i) => fillQuantity(lines[i], q));
   wrapper.find('[data-testid="workflow-output-line"] [data-testid="output-quantity"]')
-    .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 95);
+    .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 95);
   await flushPromises();
 }
 
 function fillQuantity(line: DOMWrapper<Element>, value: number) {
-  line.findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', value);
+  line.findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', value);
 }
 
 function button(wrapper: ReturnType<typeof mountTable>, text: string) {
@@ -174,7 +183,7 @@ describe('ProcessDataTable 配比核对', () => {
     saveDraftRow.mockReset();
     submitRow.mockReset();
     vi.restoreAllMocks();
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    feedbackMock.confirmBox.mockResolvedValue('confirm');
     saveDraftRow.mockResolvedValue({ success: true, data: { submissionStatus: 'DRAFT', materialized: false } });
     submitRow.mockResolvedValue({ success: true, data: { submissionStatus: 'SUBMITTED', materialized: true, outputs: [] } });
   });
@@ -197,7 +206,7 @@ describe('ProcessDataTable 配比核对', () => {
 
     // 正式报工: 按钮置灰, 原因写在 tooltip 里
     expect(button(wrapper, '正式报工').attributes('disabled')).toBeDefined();
-    const tooltip = wrapper.findAllComponents({ name: 'ElTooltip' })
+    const tooltip = wrapper.findAllComponents({ name: 'CompatTooltip' })
       .find((c) => String(c.props('content') ?? '').includes('配比'));
     expect(tooltip, '拦截原因要说清楚是配比').toBeTruthy();
 

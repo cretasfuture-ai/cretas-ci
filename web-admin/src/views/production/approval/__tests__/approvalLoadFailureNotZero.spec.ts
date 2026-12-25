@@ -21,6 +21,14 @@ import { ApiError } from '@/types/api';
 const getPendingApprovalsMock = vi.fn();
 const getCorrectableReportsMock = vi.fn();
 
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/api/processProduction', () => ({
   getPendingApprovals: (...args: unknown[]) => getPendingApprovalsMock(...args),
   approveReport: vi.fn(),

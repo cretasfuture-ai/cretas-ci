@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import ProductionTable from '../ProductionTable';
 import { CompatButton, CompatTableColumn, CompatInput, CompatOption, CompatPagination, CompatSelect, CompatTag } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useProductionFeedback } from '../productionFeedback';
+const { notify } = useProductionFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t, zh } = useT();
 
@@ -12,7 +12,6 @@ import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
 
-import { Plus, Search, Refresh } from '@element-plus/icons-vue';
 import { formatDateTimeCell } from '@/utils/tableFormatters';
 import ConceptDisambiguationAlert from '@/components/common/ConceptDisambiguationAlert.vue';
 import type { TableRow } from '@/types/api';
@@ -71,9 +70,9 @@ function handleRowActionClick(actionId: string, row: TableRow) {
     case 'print-pdf': void safePrint('production-task', factoryId.value, String(row.id), { fileName: `生产批次_${row.batchNumber || row.id}` }); break;
     case 'lock':
       // 'lock' 已在 rowActionsFor() 用 forceDisabled 灰显; 保留仅作防御。
-      ElMessage.info(t('production.batches_list.message_461f4ba2b59e'));
+      notify.info(t('production.batches_list.message_461f4ba2b59e'));
       break;
-    default: ElMessage.warning(t('production.batches_list.text_c90f01ece7d1', { value1: String(actionId) }));
+    default: notify.warning(t('production.batches_list.text_c90f01ece7d1', { value1: String(actionId) }));
   }
 }
 const loading = ref(false);
@@ -318,7 +317,7 @@ async function loadData() {
       tableData.value = response.data.content || [];
       pagination.value.total = response.data.totalElements || 0;
     } else if (response.success === false) {
-      ElMessage.error(response.message || t('production.batches_list.message_d1abfa54a4ac'));
+      notify.error(response.message || t('production.batches_list.message_d1abfa54a4ac'));
     }
   } catch (error: any) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -403,7 +402,7 @@ function getStatusText(status: string) {
             <UButton v-if="hasStoredColumnWidths" variant="link" color="primary" @click="resetColumnWidths">
               {{ t('production.batches_list.action_95902143ec62') }}
             </UButton>
-            <CompatButton v-if="canWrite" type="primary" :icon="Plus" @click="router.push('/production/plans')">
+            <CompatButton v-if="canWrite" type="primary" icon="i-lucide-plus" @click="router.push('/production/plans')">
               {{ t('production.batches_list.createFromPlan') }}
             </CompatButton>
           </div>
@@ -429,8 +428,8 @@ function getStatusText(status: string) {
           <CompatOption :label="t('production.batches_list.label_f28461bb49c8')" value="COMPLETED" />
           <CompatOption :label="t('production.batches_list.label_a37778f17c5f')" value="CANCELLED" />
         </CompatSelect>
-        <CompatButton type="primary" :icon="Search" @click="handleSearch">{{ t('production.batches_list.action_44ce7ae909bb') }}</CompatButton>
-        <CompatButton :icon="Refresh" @click="handleReset">{{ t('production.batches_list.action_cb5d682bac3d') }}</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">{{ t('production.batches_list.action_44ce7ae909bb') }}</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleReset">{{ t('production.batches_list.action_cb5d682bac3d') }}</CompatButton>
       </div>
 
       <!-- 数据表格 -->

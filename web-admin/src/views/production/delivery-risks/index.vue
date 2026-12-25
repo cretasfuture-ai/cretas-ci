@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useProductionFeedback } from '../productionFeedback';
+const { notify } = useProductionFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -92,11 +92,11 @@ async function load() {
       rows.value = res.data ?? [];
     } else {
       loadFailed.value = true;
-      ElMessage.error(res.message || t('production.delivery_risks_index.message_25f3652aa992'));
+      notify.error(res.message || t('production.delivery_risks_index.message_25f3652aa992'));
     }
   } catch (e) {
     loadFailed.value = true;
-    ElMessage.error(errorText(e, t('production.delivery_risks_index.text_acdb109582f1')));
+    notify.error(errorText(e, t('production.delivery_risks_index.text_acdb109582f1')));
   } finally {
     loading.value = false;
   }
@@ -110,10 +110,10 @@ async function runScan() {
       scan.value = res.data;
       await load();
     } else {
-      ElMessage.error(res.message || t('production.delivery_risks_index.message_b1ca0741b05c'));
+      notify.error(res.message || t('production.delivery_risks_index.message_b1ca0741b05c'));
     }
   } catch (e) {
-    ElMessage.error(errorText(e, t('production.delivery_risks_index.text_805fd2b7f565')));
+    notify.error(errorText(e, t('production.delivery_risks_index.text_805fd2b7f565')));
   } finally {
     scanning.value = false;
   }
@@ -131,10 +131,10 @@ async function openDetail(row: DeliveryRiskCase) {
       detail.value = d.data;
       // 负责人以服务端最新值为准: 传进来的 row 可能是指派之前的
       ownerUserId.value = d.data.case.ownerUserId;
-    } else ElMessage.error(d.message || t('production.delivery_risks_index.message_19a7ca44a09a'));
+    } else notify.error(d.message || t('production.delivery_risks_index.message_19a7ca44a09a'));
     assignees.value = a.success ? a.data ?? [] : [];
   } catch (e) {
-    ElMessage.error(errorText(e, t('production.delivery_risks_index.text_19a7ca44a09a')));
+    notify.error(errorText(e, t('production.delivery_risks_index.text_19a7ca44a09a')));
   }
 }
 
@@ -145,13 +145,13 @@ async function act(run: () => Promise<{ success: boolean; message?: string }>, d
   try {
     const res = await run();
     if (res.success) {
-      ElMessage.success(done);
+      notify.success(done);
       await Promise.all([openDetail(current), load()]);
     } else {
-      ElMessage.error(res.message || t('production.delivery_risks_index.message_0c3b4cf7aa25'));
+      notify.error(res.message || t('production.delivery_risks_index.message_0c3b4cf7aa25'));
     }
   } catch (e) {
-    ElMessage.error(errorText(e, t('production.delivery_risks_index.text_b10d00fcbb77')));
+    notify.error(errorText(e, t('production.delivery_risks_index.text_b10d00fcbb77')));
   } finally {
     busy.value = false;
   }

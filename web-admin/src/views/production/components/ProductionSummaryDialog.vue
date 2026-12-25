@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useProductionFeedback } from '../productionFeedback';
+const { notify } = useProductionFeedback();
 
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
@@ -47,7 +47,7 @@ async function loadSummary() {
     if (res.success && res.data) {
       summary.value = res.data
     } else {
-      ElMessage({ message: res.message || t('production.production_summary_dialog.text_281fac41cc29'), type: 'error', duration: 0, showClose: true })
+      notify.error({ message: res.message || t('production.production_summary_dialog.text_281fac41cc29'), duration: 0, showClose: true })
     }
   } catch (e) {
     handleCatchError(e, t('production.production_summary_dialog.text_281fac41cc29'))
@@ -121,7 +121,7 @@ function hasProcessData(): boolean {
     append-to-body
     @close="handleClose"
   >
-    <div v-loading="loading" style="min-height: 120px;">
+    <div :aria-busy="loading ? 'true' : undefined" style="min-height: 120px;">
       <template v-if="!loading && summary">
 
         <!-- Fix 6: empty state when no 逐道录入 data (no batches + no raw input) -->

@@ -14,7 +14,7 @@ import { useT } from '@/i18n-pilot/useT';
  * 表单校验和既有测试找到 (per ProcessDataTable.portReporting.spec.ts)。
  */
 import { ref } from 'vue';
-import { ArrowDown, ArrowRight, Warning } from '@element-plus/icons-vue';
+import { CompatButton, CompatCheckbox, CompatIcon, CompatInputNumber, CompatTag, CompatTimeSelect } from '@/components/compat';
 import { boundOutputRoleLabel, outputGridTemplate, type MultiOutputLine, type OutputLineView } from './processSheetOutputs';
 
 const { t } = useT();
@@ -71,7 +71,7 @@ function gridStyle(): Record<string, string> {
     </div>
 
     <div v-if="orphanByproductNotice" class="sp-io-orphan" data-testid="byproduct-orphan-notice">
-      <el-icon><Warning /></el-icon>
+      <CompatIcon icon="i-lucide-triangle-alert" />
       <span>{{ orphanByproductNotice }}</span>
     </div>
 
@@ -97,13 +97,13 @@ function gridStyle(): Record<string, string> {
       >
         <div class="sp-io-row" :style="gridStyle()">
           <span v-if="withSelector()" class="sp-io-cell">
-            <el-checkbox
+            <CompatCheckbox
               v-if="view.selectorVisible"
               :model-value="view.line.selected"
               :disabled="view.selectorDisabled"
               data-testid="port-selected"
               :aria-label="t('production.process_output_table.text_089b06fbebfd', { value1: String(view.line.materialName) })"
-              @change="(selected: boolean) => emit('toggle-select', view.line.workflowPortId, selected)"
+              @change="(selected: boolean | string | number) => emit('toggle-select', view.line.workflowPortId, Boolean(selected))"
             />
           </span>
 
@@ -119,19 +119,19 @@ function gridStyle(): Record<string, string> {
               kind, 副产与材质分类正交), 所以 `finished` 一个人回答不了「这是不是副产」——
               只按它渲染就会把画布上标成副产的物料显示成「半成品」, 那正是本次要修的缺陷。
             -->
-            <el-tag
+            <CompatTag
               size="small"
               data-testid="output-role-tag"
               :type="view.line.isByproduct ? 'info' : (view.line.finished ? 'success' : 'warning')"
             >
               {{ view.line.isByproduct ? t('production.process_output_table.text_45102696658e') : (view.line.finished ? t('production.process_output_table.text_55bf161cae0a') : t('production.process_output_table.text_763f1c2543bd')) }}
-            </el-tag>
+            </CompatTag>
             <span v-if="view.line.batchNumber" class="sp-batch-num">{{ view.line.batchNumber }}</span>
           </span>
 
           <span class="sp-io-cell" data-testid="output-quantity">
             <span class="sp-inline-input" role="group" :aria-label="t('production.process_output_table.aria_label_0d7143fb4db2')">
-              <el-input-number
+              <CompatInputNumber
                 v-model="view.line.quantity"
                 :min="0"
                 :precision="view.quantityPrecision"
@@ -152,33 +152,31 @@ function gridStyle(): Record<string, string> {
           <span class="sp-io-cell sp-io-exec" data-testid="workflow-execution-line">
             <span class="sp-io-exec-field" data-testid="output-start-time">
               <!--
-                :editable="false" —— 客户 2026-07-31 (Sheet 第 42 行): 工人能把时间里的
-                冒号删掉、或打成全角「：」, 提交后被后端 400 拒。冒号只由选择面板生成,
-                和隔壁 WorkHoursTable 的 el-time-select 行为一致。
+                仅允许下拉选择 (HH:mm)，避免手打删除或输入全角冒号；与 WorkHoursTable 一致。
               -->
-              <el-time-picker
+              <CompatTimeSelect
                 v-model="view.line.startTime"
-                value-format="HH:mm"
-                format="HH:mm"
-                :editable="false"
+                start="00:00"
+                end="23:55"
+                step="00:05"
                 :placeholder="t('production.process_output_table.placeholder_df0452285a58')"
                 size="small"
                 :aria-label="t('production.process_output_table.text_a7204aabe2f5', { value1: String(view.line.materialName) })"
               />
             </span>
             <span class="sp-io-exec-field" data-testid="output-end-time">
-              <el-time-picker
+              <CompatTimeSelect
                 v-model="view.line.endTime"
-                value-format="HH:mm"
-                format="HH:mm"
-                :editable="false"
+                start="00:00"
+                end="23:55"
+                step="00:05"
                 :placeholder="t('production.process_output_table.placeholder_7ba2b7fb0c63')"
                 size="small"
                 :aria-label="t('production.process_output_table.text_bd4987cdb37b', { value1: String(view.line.materialName) })"
               />
             </span>
             <span class="sp-io-exec-field" data-testid="output-worker-count">
-              <el-input-number
+              <CompatInputNumber
                 v-model="view.line.workerCount"
                 :min="1"
                 :precision="0"
@@ -191,16 +189,16 @@ function gridStyle(): Record<string, string> {
           </span>
 
           <span class="sp-io-cell sp-io-more">
-            <el-button
+            <CompatButton
               link
               size="small"
+              :icon="detailOpen(view.line.workflowPortId) ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
               :aria-expanded="detailOpen(view.line.workflowPortId)"
               :title="t('production.process_output_table.text_f99a5bd94765', { value1: String(view.line.materialName) })"
               @click="toggleDetail(view.line.workflowPortId)"
             >
-              <el-icon><component :is="detailOpen(view.line.workflowPortId) ? ArrowDown : ArrowRight" /></el-icon>
               {{ t('production.process_output_table.text_45102696658e') }}
-            </el-button>
+            </CompatButton>
           </span>
         </div>
 
@@ -209,9 +207,9 @@ function gridStyle(): Record<string, string> {
           只显示「—」会让人以为是系统坏了, 而实际是缺一个可以当场填的数。
         -->
         <div v-if="view.blocker" class="sp-yield-blocked">
-          <el-icon><Warning /></el-icon>
+          <CompatIcon icon="i-lucide-triangle-alert" />
           <span>{{ view.blocker }}</span>
-          <el-button link type="primary" size="small" @click="emit('open-spec', view.line)">{{ t('production.process_output_table.text_93112c231d6a') }}</el-button>
+          <CompatButton link type="primary" size="small" @click="emit('open-spec', view.line)">{{ t('production.process_output_table.text_93112c231d6a') }}</CompatButton>
         </div>
 
         <div v-show="detailOpen(view.line.workflowPortId)" class="sp-io-detail">
@@ -239,16 +237,16 @@ function gridStyle(): Record<string, string> {
                 ⛔ tag 文字不许写成「判废」「不入库」—— 不良品是要入库存着的。
               -->
               <span class="sp-byproduct-name" data-testid="byproduct-bound-name">
-                <el-tag
+                <CompatTag
                   size="small"
                   :type="bp.role === 'DEFECTIVE' ? 'danger' : 'info'"
                   :data-testid="`byproduct-bound-role-${bp.role}`"
-                >{{ boundOutputRoleLabel(bp.role) }}</el-tag>
+                >{{ boundOutputRoleLabel(bp.role) }}</CompatTag>
                 <strong>{{ bp.materialName }}</strong>
               </span>
               <label>{{ t('production.process_output_table.text_5e29d121dda0') }}
                 <span class="sp-inline-input" role="group" :aria-label="t('production.process_output_table.text_90357c433479', { value1: String(bp.materialName), value2: String(boundOutputRoleLabel(bp.role)) })">
-                  <el-input-number
+                  <CompatInputNumber
                     v-model="bp.quantity"
                     :min="0"
                     :precision="6"
@@ -260,7 +258,7 @@ function gridStyle(): Record<string, string> {
                 </span>
               </label>
               <label>{{ t('production.process_output_table.text_dc74ff35d468') }}
-                <el-input-number
+                <CompatInputNumber
                   v-model="bp.unitPrice"
                   :min="0"
                   :precision="4"
@@ -274,7 +272,7 @@ function gridStyle(): Record<string, string> {
           <div v-else class="sp-io-detail-fields">
             <label data-testid="byproduct-quantity">{{ t('production.process_output_table.text_31b3bdd7a791') }}
               <span class="sp-inline-input" role="group" :aria-label="t('production.process_output_table.aria_label_c1f8b5aa42ce')">
-                <el-input-number
+                <CompatInputNumber
                   v-model="view.line.byproductQuantity"
                   :min="0"
                   :precision="6"
@@ -285,7 +283,7 @@ function gridStyle(): Record<string, string> {
               </span>
             </label>
             <label data-testid="byproduct-unit-price">{{ t('production.process_output_table.text_0b412ad1cd83') }}
-              <el-input-number
+              <CompatInputNumber
                 v-model="view.line.byproductUnitPrice"
                 :min="0"
                 :precision="4"
@@ -320,21 +318,21 @@ function gridStyle(): Record<string, string> {
                 14c (2026-11-14): 回料与主产出同在「至少选一个」组时它默认不选用; 原来这里不渲染
                 复选框, 填了数量也随 selected=false 被提交过滤掉, 报工成功却不入账。
               -->
-              <el-checkbox
+              <CompatCheckbox
                 v-if="rw.selectorVisible"
                 :model-value="rw.line.selected"
                 :disabled="rw.selectorDisabled"
                 :data-testid="`rework-inline-selected-${rw.line.workflowPortId}`"
                 :aria-label="t('production.process_output_table.text_089b06fbebfd', { value1: String(rw.line.materialName) })"
-                @change="(selected: boolean) => emit('toggle-select', rw.line.workflowPortId, selected)"
+                @change="(selected: boolean | string | number) => emit('toggle-select', rw.line.workflowPortId, Boolean(selected))"
               />
               <span class="sp-byproduct-name">
-                <el-tag size="small" type="warning" data-testid="rework-inline-role">{{ t('production.process_output_table.text_850cad59392d') }}</el-tag>
+                <CompatTag size="small" type="warning" data-testid="rework-inline-role">{{ t('production.process_output_table.text_850cad59392d') }}</CompatTag>
                 <strong>{{ rw.line.materialName }}</strong>
               </span>
               <label>{{ t('production.process_output_table.text_5e29d121dda0') }}
                 <span class="sp-inline-input" role="group" :aria-label="t('production.process_output_table.text_f58ebcf02c68', { value1: String(rw.line.materialName) })">
-                  <el-input-number
+                  <CompatInputNumber
                     v-model="rw.line.quantity"
                     :min="0"
                     :precision="rw.quantityPrecision"
@@ -363,7 +361,7 @@ function gridStyle(): Record<string, string> {
                 data-testid="cost-allocation-workflow-share"
               >{{ t('production.process_output_table.copy_40517bd4b1f8', { ratio: view.line.workflowFixedCostShare }) }}{{ view.line.costAllocationRatio != null
                 && Math.abs(view.line.costAllocationRatio - view.line.workflowFixedCostShare) > 0.01 ? t('production.process_output_table.text_deb85a06fe13') : '' }}</span>
-              <el-input-number
+              <CompatInputNumber
                 v-model="view.line.costAllocationRatio"
                 :min="0"
                 :max="100"
@@ -410,7 +408,7 @@ function gridStyle(): Record<string, string> {
   font-size: 12px;
   line-height: 1.5;
 }
-.sp-io-orphan .el-icon { flex: none; }
+.sp-io-orphan :deep(svg) { flex: none; }
 
 .sp-io-table {
   border: 1px solid var(--cs-border);
@@ -483,7 +481,7 @@ function gridStyle(): Record<string, string> {
   line-height: 1.5;
   color: var(--el-color-warning-dark-2);
 }
-.sp-yield-blocked .el-icon { flex: none; }
+.sp-yield-blocked :deep(svg) { flex: none; }
 
 .sp-io-detail {
   padding: 8px 10px 10px;

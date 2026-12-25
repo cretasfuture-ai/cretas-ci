@@ -12,6 +12,14 @@ import { nuxtPilotStubs } from '@/components/compat/testStubs';
 const state = vi.hoisted(() => ({ get: vi.fn(), tasks: vi.fn() }));
 const auth = reactive({ factoryId: 'FOOD_X' });
 const route = reactive({ params: { id: '15' }, query: {} });
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({

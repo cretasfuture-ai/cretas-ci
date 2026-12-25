@@ -4,6 +4,14 @@ import { mount, flushPromises } from '@vue/test-utils';
 
 const summary = vi.hoisted(() => vi.fn());
 const stepBreakdown = vi.hoisted(() => vi.fn());
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/api/laborEfficiency', () => ({
   getLaborAchievementSummary: summary,
   getLaborStepBreakdown: stepBreakdown,

@@ -7,6 +7,15 @@ const saveDraftRow = vi.fn();
 const submitRow = vi.fn();
 const getSemiFinishedInventory = vi.fn();
 
+const feedbackMock = vi.hoisted(() => ({
+  notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+  confirmBox: vi.fn().mockResolvedValue('confirm'),
+  alertBox: vi.fn().mockResolvedValue('confirm'),
+  promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+}));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => feedbackMock,
+}));
 vi.mock('@/api/processSheet', async () => {
   const actual = await vi.importActual<typeof import('@/api/processSheet')>('@/api/processSheet');
   return {
@@ -87,7 +96,7 @@ async function addRow(wrapper: ReturnType<typeof mountTable>) {
 
 function setPrimaryOutput(wrapper: ReturnType<typeof mountTable>, quantity: number) {
   wrapper.find('[data-testid="workflow-output-line"] [data-testid="output-quantity"]')
-    .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', quantity);
+    .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', quantity);
 }
 
 /**
@@ -123,7 +132,7 @@ describe('ProcessDataTable finished-goods reporting contract', () => {
     saveDraftRow.mockResolvedValue({ success: true, data: { submissionStatus: 'DRAFT', materialized: false } });
     submitRow.mockResolvedValue({ success: true, data: { batchNumber: 'FG-1', submissionStatus: 'SUBMITTED', materialized: true } });
     getSemiFinishedInventory.mockResolvedValue({ success: true, data: [] });
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    feedbackMock.confirmBox.mockResolvedValue('confirm');
   });
 
   it('uses the Workflow-fixed finished output and derives weight from SKU net weight', async () => {
@@ -229,7 +238,7 @@ describe('ProcessDataTable finished-goods reporting contract', () => {
       await wrapper.findAll('button').find((item) => item.text().includes('正式报工'))!.trigger('click');
       await flushPromises();
 
-      const preview = vi.mocked(ElMessageBox.confirm).mock.calls.at(-1)?.[0];
+      const preview = feedbackMock.confirmBox.mock.calls.at(-1)?.[0];
       expect(String(preview)).toContain('CLK-W-20260720-9232 4.5kg');
       const request = submitRow.mock.calls.at(-1)?.[2] as Record<string, unknown>;
       expect(request.inputQuantity).toBe(4.5);
@@ -266,7 +275,7 @@ describe('ProcessDataTable finished-goods reporting contract', () => {
     await wrapper.findAll('button').find((item) => item.text().includes('正式报工'))!.trigger('click');
     await flushPromises();
 
-    expect(String(vi.mocked(ElMessageBox.confirm).mock.calls.at(-1)?.[0])).toContain('SFI-PUBLIC-1 3.25kg');
+    expect(String(feedbackMock.confirmBox.mock.calls.at(-1)?.[0])).toContain('SFI-PUBLIC-1 3.25kg');
     const request = submitRow.mock.calls.at(-1)?.[2] as Record<string, unknown>;
     expect(request.inputQuantity).toBe(3.25);
     expect(request.upstreamSources).toEqual([expect.objectContaining({
@@ -283,7 +292,7 @@ describe('ProcessDataTable finished-goods reporting contract', () => {
     await flushPromises();
     await addRow(wrapper);
 
-    const picker = wrapper.findComponent({ name: 'ElSelect' });
+    const picker = wrapper.findComponent({ name: 'CompatSelect' });
     expect(picker.exists()).toBe(true);
     picker.vm.$emit('change', 'wip::STALE-BATCH');
     setPrimaryOutput(wrapper, 50);

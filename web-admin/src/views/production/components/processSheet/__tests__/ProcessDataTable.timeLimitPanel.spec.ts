@@ -4,6 +4,14 @@ import ElementPlus from 'element-plus';
 
 /** 缺口 14: 时限面板真的接在逐道录入上 (workflow 计划才读, 保存后跟着刷新)。 */
 const getPlanTimeLimits = vi.fn();
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/api/processTimeLimit', async () => {
   const actual = await vi.importActual<typeof import('@/api/processTimeLimit')>('@/api/processTimeLimit');
   return { ...actual, getPlanTimeLimits: (...args: unknown[]) => getPlanTimeLimits(...args) };

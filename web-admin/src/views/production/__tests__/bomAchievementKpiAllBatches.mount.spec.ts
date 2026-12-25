@@ -7,6 +7,14 @@ import ElementPlus from 'element-plus';
  * 味美 96 个批次, 页面每页 10 条。真实入口: BomAchievementView 挂载 + 真实分页接口替身。
  */
 const apiGet = vi.fn();
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'FOOD_X' }) }));
 vi.mock('@/api/request', () => ({ get: (...args: unknown[]) => apiGet(...args) }));
 import { nuxtPilotStubs } from '@/components/compat/testStubs';

@@ -1,3 +1,4 @@
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 /**
  * 缺口 11/13 审查 —— 逐工序表 (ProcessDataTable) 真挂载:
  *  - 中 7: 挂了关键控制点的工序, 正式报工把 CCP 实测值放进 submitRow 请求 (后端同一事务落库),
@@ -19,6 +20,15 @@ const loadHeldBatchNumbers = vi.fn();
 const recordCcp = vi.fn();
 const collect = vi.fn();
 
+const feedbackMock = vi.hoisted(() => ({
+  notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+  confirmBox: vi.fn().mockResolvedValue('confirm'),
+  alertBox: vi.fn().mockResolvedValue('confirm'),
+  promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+}));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => feedbackMock,
+}));
 vi.mock('@/api/processSheet', async () => {
   const actual = await vi.importActual<typeof import('@/api/processSheet')>('@/api/processSheet');
   return {
@@ -86,10 +96,10 @@ function wip(batchNumber: string, remaining = 10) {
 
 /** 选项挂在下拉弹层里 (未打开时不渲染); 看选项时把下拉换成直出 (同 blendRatio.spec 的做法)。 */
 const INLINE_SELECT_STUBS = {
-  ElSelect: { template: '<div class="stub-select"><slot /></div>' },
-  ElOptionGroup: { props: ['label'], template: '<div class="stub-group"><slot /></div>' },
-  ElOption: {
-    name: 'ElOption',
+  CompatSelect: { template: '<div class="stub-select"><slot /></div>' },
+  CompatOptionGroup: { props: ['label'], template: '<div class="stub-group"><slot /></div>' },
+  CompatOption: {
+    name: 'CompatOption',
     props: ['label', 'value', 'disabled'],
     template: '<span class="stub-option">{{ label }}</span>',
   },
@@ -106,7 +116,7 @@ function mountTable(ccp: CcpStepCheckpoint[], upstreamItems = [wip('UP-ONLY')],
     },
     global: {
       plugins: [ElementPlus],
-      stubs: { teleport: true, transition: false, CcpEntryDialog: CcpEntryDialogStub, ...extraStubs },
+      stubs: { ...nuxtPilotStubs,  teleport: true, transition: false, CcpEntryDialog: CcpEntryDialogStub, ...extraStubs },
     },
   });
 }
@@ -116,9 +126,9 @@ async function addFilledRow(wrapper: ReturnType<typeof mountTable>) {
   await wrapper.findAll('button').find((b) => b.text().includes('新增行'))!.trigger('click');
   await flushPromises();
   wrapper.findAll('.sp-card-field').find((f) => f.text().includes('投入(kg)'))!
-    .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 8);
+    .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 8);
   wrapper.find('[data-testid="output-quantity"]')
-    .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 7);
+    .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 7);
   await flushPromises();
 }
 
@@ -139,7 +149,7 @@ beforeEach(() => {
   submitRow.mockResolvedValue({
     success: true, data: { submissionStatus: 'SUBMITTED', materialized: true, batchNumber: 'WIP-OUT-1', warnings: [] },
   });
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+  feedbackMock.confirmBox.mockResolvedValue('confirm');
 });
 
 describe('审查中 7: CCP 实测值随正式报工一起提交', () => {
@@ -212,7 +222,7 @@ describe('审查低 11: 待检状态', () => {
     await wrapper.findAll('button').find((b) => b.text().includes('新增行'))!.trigger('click');
     await flushPromises();
 
-    const options = wrapper.findAllComponents({ name: 'ElOption' });
+    const options = wrapper.findAllComponents({ name: 'CompatOption' });
     const byBatch = (no: string) => options.find((o) => String(o.props('label') ?? '').includes(no));
     const part = byBatch('SFI-PART');
     const all = byBatch('SFI-ALL');

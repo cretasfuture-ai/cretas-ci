@@ -13,23 +13,23 @@
         <p class="sub">每 SKU 一行: 标准BOM成本 · 销售价 · 实际成本 — 与超支报警引擎同一口径</p>
       </div>
       <div class="ctrls">
-        <el-checkbox v-model="overBudgetOnly" @change="load">只看超支</el-checkbox>
-        <el-select
+        <CompatCheckbox v-model="overBudgetOnly" @change="load">只看超支</CompatCheckbox>
+        <CompatSelect
           v-model="category"
           clearable
           placeholder="按分类过滤 (全部)"
           style="width: 160px"
           @change="load"
         >
-          <el-option v-for="c in categoryOptions" :key="c" :label="c" :value="c" />
-        </el-select>
-        <el-button type="primary" :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
+          <CompatOption v-for="c in categoryOptions" :key="c" :label="c" :value="c" />
+        </CompatSelect>
+        <CompatButton type="primary" icon="i-lucide-refresh-cw" :loading="loading" @click="load">刷新</CompatButton>
       </div>
     </div>
 
-    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="mb" />
+    <CompatAlert v-if="error" :title="error" type="error" show-icon :closable="false" class="mb" />
 
-    <el-alert
+    <CompatAlert
       v-if="!canViewPrice"
       type="warning"
       :closable="false"
@@ -37,7 +37,7 @@
       class="mb"
     />
 
-    <el-alert
+    <CompatAlert
       v-if="rows.length"
       type="info"
       :closable="false"
@@ -45,7 +45,7 @@
       :title="summaryText"
     />
 
-    <el-table
+    <CompatTable
       v-if="rows.length"
       :data="rows"
       border
@@ -53,16 +53,16 @@
       size="default"
       :row-class-name="rowClass"
     >
-      <el-table-column label="产品" min-width="200">
+      <CompatTableColumn label="产品" min-width="200">
         <template #default="{ row }">
           <div class="prod-cell">
             <span class="prod-name">{{ row.productName }}</span>
             <span class="prod-meta">{{ row.productCode }}<template v-if="row.productCategory"> · {{ row.productCategory }}</template></span>
           </div>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="标准BOM成本" width="230" align="right">
+      <CompatTableColumn label="标准BOM成本" width="230" align="right">
         <template #default="{ row }">
           <span class="price-std">{{ money(row.standardCost, row.unit) }}</span>
           <div
@@ -70,45 +70,45 @@
             :class="overheadNote(row)?.tone === 'warn' ? 'overhead-warn' : 'as-of'"
           >{{ overheadNote(row)?.text }}</div>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="销售价" width="140" align="right">
+      <CompatTableColumn label="销售价" width="140" align="right">
         <template #default="{ row }">
           <span class="price-sales">{{ money(row.salesPrice, row.unit) }}</span>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="实际成本" width="150" align="right">
+      <CompatTableColumn label="实际成本" width="150" align="right">
         <template #default="{ row }">
           <span class="price-actual">{{ money(row.actualCost, row.unit) }}</span>
           <div v-if="row.actualCostAsOfBatchNumber" class="as-of">批次 {{ row.actualCostAsOfBatchNumber }}</div>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="毛利率" width="100" align="right">
+      <CompatTableColumn label="毛利率" width="100" align="right">
         <template #default="{ row }">
           <span :class="marginClass(row.grossMargin)">{{ pct(row.grossMargin) }}</span>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="偏差%" width="110" align="right">
+      <CompatTableColumn label="偏差%" width="110" align="right">
         <template #default="{ row }">
           <span :class="row.overBudget ? 'variance-bad' : 'variance-ok'">{{ pct(row.variancePct) }}</span>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="状态" width="120" align="center">
+      <CompatTableColumn label="状态" width="120" align="center">
         <template #default="{ row }">
-          <el-tag v-if="row.overBudget" type="danger" effect="dark" size="small">超支</el-tag>
-          <el-tag v-else-if="row.variancePct != null" type="success" size="small">正常</el-tag>
-          <el-tooltip v-else :content="row.caliberHint || '标准成本口径不全，未参与超支判定'" placement="top">
-            <el-tag type="info" size="small">口径不全</el-tag>
-          </el-tooltip>
+          <CompatTag v-if="row.overBudget" type="danger" effect="dark" size="small">超支</CompatTag>
+          <CompatTag v-else-if="row.variancePct != null" type="success" size="small">正常</CompatTag>
+          <CompatTooltip v-else :content="row.caliberHint || '标准成本口径不全，未参与超支判定'" placement="top">
+            <CompatTag type="info" size="small">口径不全</CompatTag>
+          </CompatTooltip>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
-    <el-empty v-else-if="!loading && !error" :description="emptyText" />
+    <CompatEmpty v-else-if="!loading && !error" :description="emptyText" />
 
     <div v-if="rows.length" class="footnote">
       超阈值 SKU 已在生产完工时自动推送 App 通知给销售主管/工厂总监；本页可主动查看全量 SKU 当前状态。
@@ -117,8 +117,8 @@
 </template>
 
 <script setup lang="ts">
+import { CompatAlert, CompatButton, CompatCheckbox, CompatEmpty, CompatOption, CompatSelect, CompatTable, CompatTableColumn, CompatTag, CompatTooltip } from '@/components/compat';
 import { ref, computed, onMounted } from 'vue';
-import { Refresh } from '@element-plus/icons-vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';

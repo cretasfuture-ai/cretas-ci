@@ -4,6 +4,7 @@
  * (material BCP2026100002 issued at -70.911485, work-order material cost -7091.1485).
  */
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ElementPlus from 'element-plus';
 import { describe, expect, it, vi } from 'vitest';
 import type { ExternalCostData, ExternalCostMetrics, ExternalWorkOrderCost } from '@/api/smartbi/factoryGold';
@@ -50,15 +51,20 @@ const data: ExternalCostData = {
     materialCode: 'BCP2026100002', materialName: '叮咚牛肋条（真空包）', unit: '包', quantity: 100, unitPrice: -70.911485 }],
 };
 const overlay = { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' };
+const clickableUTable = {
+  props: ['data', 'columns'],
+  emits: ['select'],
+  template: '<table><tbody><tr v-for="(row, i) in data" :key="i" @click="$emit(\'select\', $event, { original: row, index: i })"><td v-for="(col, ci) in columns" :key="ci"><component :is="{ render: () => col.cell ? col.cell({ row: { original: row, index: i, id: String(i), getIsExpanded: () => false, toggleExpanded: () => {} }, getValue: () => col.accessorFn ? col.accessorFn(row) : undefined }) : null }" /></td></tr></tbody></table>',
+};
 function mountPage(askAi?: (request: AskAiRequest) => void) {
   return mount(BlacklakeCostAnalysis, {
     props: { data, factoryId: 'LIUSHANMEN', canViewPrice: true },
     global: { plugins: [ElementPlus], provide: askAi ? { [askAiKey as symbol]: askAi } : {},
-      stubs: { RouterLink: RouterLinkStub, BlacklakeCostOverview: true, BlacklakeUnitCostChart: true, BlacklakeChartAnalysis: true,
-        ChartInsight: true, ChartInsightProvider: true, teleport: true, 'el-drawer': overlay } },
+      stubs: { ...nuxtPilotStubs, UTable: clickableUTable, RouterLink: RouterLinkStub, BlacklakeCostOverview: true, BlacklakeUnitCostChart: true, BlacklakeChartAnalysis: true,
+        ChartInsight: true, ChartInsightProvider: true, teleport: true, CompatDrawer: overlay } },
   });
 }
-const orderCodes = (page: ReturnType<typeof mountPage>) => page.findAll('[data-testid="blacklake-cost-orders"] .el-table__body tr')
+const orderCodes = (page: ReturnType<typeof mountPage>) => page.findAll('[data-testid="blacklake-cost-orders"] tbody tr')
   .map(row => row.findAll('td')[2]?.text().split(' ')[0]);
 
 describe('B531 entry alert + withheld cost', () => {
@@ -142,7 +148,7 @@ describe('B532 成本损耗异常 page', () => {
     const askAi = vi.fn<(request: AskAiRequest) => void>();
     const page = mountPage(askAi);
     await flushPromises();
-    await page.findAll('[data-testid="blacklake-cost-orders"] .el-table__body tr')[0].trigger('click');
+    await page.findAll('[data-testid="blacklake-cost-orders"] tbody tr')[0].trigger('click');
     await flushPromises();
     expect(page.find('[data-testid="blacklake-cost-drawer-unreliable"]').exists()).toBe(true);
     expect(page.findAll('[data-testid="blacklake-cost-drawer-issue"]').map(row => row.text()).join(' ')).toContain('L-BAD');
@@ -158,7 +164,7 @@ describe('B532 成本损耗异常 page', () => {
   it('without a page 问 AI host the drawer has no AI button', async () => {
     const page = mountPage();
     await flushPromises();
-    await page.findAll('[data-testid="blacklake-cost-orders"] .el-table__body tr')[1].trigger('click');
+    await page.findAll('[data-testid="blacklake-cost-orders"] tbody tr')[1].trigger('click');
     await flushPromises();
     expect(page.find('[data-testid="blacklake-cost-drawer-ask"]').exists()).toBe(false);
     page.unmount();

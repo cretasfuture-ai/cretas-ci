@@ -3,48 +3,49 @@
     <div class="header">
       <h2>{{ t('production.productCost.title') }}</h2>
       <div class="controls">
-        <el-date-picker v-model="range" type="daterange" value-format="YYYY-MM-DD" :clearable="false" />
-        <el-button type="primary" :loading="loading" @click="load">{{ t('production.productCost.refresh') }}</el-button>
+        <CompatDatePicker v-model="range" type="daterange" value-format="YYYY-MM-DD" :clearable="false" />
+        <CompatButton type="primary" :loading="loading" @click="load">{{ t('production.productCost.refresh') }}</CompatButton>
       </div>
     </div>
-    <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
+    <CompatAlert v-if="error" :title="error" type="error" :closable="false" show-icon />
     <template v-else-if="result">
       <p>{{ result.basisLabel }} · {{ t('production.productCost.orderCount', { count: result.totalOrders }) }}</p>
-      <el-alert v-if="result.truncated" :title="t('production.productCost.truncated', { count: result.includedOrders })" type="warning" :closable="false" show-icon />
-      <el-alert v-if="pageWarning" :title="pageWarning" type="warning" :closable="false" show-icon />
-      <el-table v-if="result.groups.length" :data="result.groups" border stripe scrollbar-always-on>
-        <el-table-column type="expand">
+      <CompatAlert v-if="result.truncated" :title="t('production.productCost.truncated', { count: result.includedOrders })" type="warning" :closable="false" show-icon />
+      <CompatAlert v-if="pageWarning" :title="pageWarning" type="warning" :closable="false" show-icon />
+      <CompatTable v-if="result.groups.length" :data="result.groups" border stripe scrollbar-always-on>
+        <CompatTableColumn type="expand">
           <template #default="{ row }">
-            <el-table :data="row.orders" border>
-              <el-table-column prop="orderNumber" :label="t('production.productCost.order')" min-width="150" />
-              <el-table-column :label="t('production.productCost.material')" min-width="130"><template #default="scope">{{ cell(scope.row.materialCost, row) }}</template></el-table-column>
-              <el-table-column :label="t('production.productCost.labor')" min-width="130"><template #default="scope">{{ cell(scope.row.laborCost, row) }}</template></el-table-column>
-              <el-table-column prop="outputQuantity" :label="t('production.productCost.output')" min-width="120" />
-              <el-table-column :label="t('production.productCost.unitCost')" min-width="140"><template #default="scope">{{ cell(scope.row.unitCost, row, true) }}</template></el-table-column>
-              <el-table-column :label="t('production.productCost.exclusionReason')" min-width="180"><template #default="scope">{{ codeLabel('reason', scope.row.ineligibleReason) }}</template></el-table-column>
-            </el-table>
+            <CompatTable :data="row.orders" border>
+              <CompatTableColumn prop="orderNumber" :label="t('production.productCost.order')" min-width="150" />
+              <CompatTableColumn :label="t('production.productCost.material')" min-width="130"><template #default="scope">{{ cell(scope.row.materialCost, row) }}</template></CompatTableColumn>
+              <CompatTableColumn :label="t('production.productCost.labor')" min-width="130"><template #default="scope">{{ cell(scope.row.laborCost, row) }}</template></CompatTableColumn>
+              <CompatTableColumn prop="outputQuantity" :label="t('production.productCost.output')" min-width="120" />
+              <CompatTableColumn :label="t('production.productCost.unitCost')" min-width="140"><template #default="scope">{{ cell(scope.row.unitCost, row, true) }}</template></CompatTableColumn>
+              <CompatTableColumn :label="t('production.productCost.exclusionReason')" min-width="180"><template #default="scope">{{ codeLabel('reason', scope.row.ineligibleReason) }}</template></CompatTableColumn>
+            </CompatTable>
             <p v-for="(signal, i) in row.signals" :key="i">{{ codeLabel('signal', signal.code) }} · {{ signal.orderNumber || '' }} {{ signal.value == null ? '' : `${(signal.value * 100).toFixed(1)}%` }} {{ signal.detail || '' }}</p>
           </template>
-        </el-table-column>
-        <el-table-column prop="productName" :label="t('production.productCost.product')" min-width="180">
+        </CompatTableColumn>
+        <CompatTableColumn prop="productName" :label="t('production.productCost.product')" min-width="180">
           <template #default="{ row }">
             {{ row.productName }}
             <div v-if="groupWarning(row)" class="cost-warning">{{ groupWarning(row) }}</div>
           </template>
-        </el-table-column>
-        <el-table-column prop="unit" :label="t('production.productCost.unit')" min-width="100" />
-        <el-table-column :label="t('production.productCost.material')" min-width="140"><template #default="{ row }">{{ cell(row.sumMaterialCost, row) }}</template></el-table-column>
-        <el-table-column :label="t('production.productCost.labor')" min-width="140"><template #default="{ row }">{{ cell(row.sumLaborCost, row) }}</template></el-table-column>
-        <el-table-column prop="sumOutputQuantity" :label="t('production.productCost.output')" min-width="140" />
-        <el-table-column :label="t('production.productCost.unitCost')" min-width="150"><template #default="{ row }">{{ cell(row.weightedUnitCost, row) }}</template></el-table-column>
-        <el-table-column prop="eligibleCount" :label="t('production.productCost.eligible')" min-width="130" />
-      </el-table>
-      <el-empty v-else :description="t('production.productCost.empty')" />
+        </CompatTableColumn>
+        <CompatTableColumn prop="unit" :label="t('production.productCost.unit')" min-width="100" />
+        <CompatTableColumn :label="t('production.productCost.material')" min-width="140"><template #default="{ row }">{{ cell(row.sumMaterialCost, row) }}</template></CompatTableColumn>
+        <CompatTableColumn :label="t('production.productCost.labor')" min-width="140"><template #default="{ row }">{{ cell(row.sumLaborCost, row) }}</template></CompatTableColumn>
+        <CompatTableColumn prop="sumOutputQuantity" :label="t('production.productCost.output')" min-width="140" />
+        <CompatTableColumn :label="t('production.productCost.unitCost')" min-width="150"><template #default="{ row }">{{ cell(row.weightedUnitCost, row) }}</template></CompatTableColumn>
+        <CompatTableColumn prop="eligibleCount" :label="t('production.productCost.eligible')" min-width="130" />
+      </CompatTable>
+      <CompatEmpty v-else :description="t('production.productCost.empty')" />
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
+import { CompatAlert, CompatButton, CompatDatePicker, CompatEmpty, CompatTable, CompatTableColumn } from '@/components/compat';
 import { computed, onMounted, ref } from 'vue';
 import { useT } from '@/i18n-pilot/useT';
 import { get } from '@/api/request';

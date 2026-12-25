@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CompatAlert, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
 import { computed, ref, watch } from 'vue';
 import { getExternalCost, type ExternalCostData } from '@/api/smartbi/factoryGold';
 import { useT } from '@/i18n-pilot/useT';
@@ -45,7 +46,7 @@ const unitCosts = computed(() => {
 
 <template>
   <section v-if="canViewPrice" data-testid="blacklake-overview">
-    <el-alert v-if="error" :title="t('common.blacklakeCost.overviewError')" type="warning" :closable="false" />
+    <CompatAlert v-if="error" :title="t('common.blacklakeCost.overviewError')" type="warning" :closable="false" />
     <template v-else-if="data && data.summary">
       <h3>{{ t('common.blacklakeCost.overview') }}</h3>
       <p>{{ t('common.blacklakeCost.overviewTotals', { cost: fmtMoney(data.summary.totalCost, 2), orders: data.summary.workOrderCount, products: data.products.length }) }}</p>
@@ -56,21 +57,21 @@ const unitCosts = computed(() => {
       </p>
       <p>{{ t('common.blacklakeCost.overheadExcluded') }}</p>
       <h3 v-if="showUnitCosts">{{ t('common.blacklakeCost.monthUnits', { month }) }}</h3>
-      <el-table v-if="showUnitCosts" :data="unitCosts" data-testid="blacklake-unit-summary">
-        <el-table-column prop="unit" :label="t('common.blacklakeCost.unitFallback')" />
-        <el-table-column :label="t('common.blacklakeCost.detail.unitCost')">
+      <CompatTable v-if="showUnitCosts" :data="unitCosts" data-testid="blacklake-unit-summary">
+        <CompatTableColumn prop="unit" :label="t('common.blacklakeCost.unitFallback')" />
+        <CompatTableColumn :label="t('common.blacklakeCost.detail.unitCost')">
           <template #default="{ row }">{{ fmtMoney(row.cost, 4) }}</template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
       <h3>{{ t('common.blacklakeCost.productDetails') }}</h3>
-      <el-table :data="products" data-testid="blacklake-overview-products">
-        <el-table-column prop="productName" :label="t('common.blacklakeCost.productDetails')">
-          <template #default="{ row }">{{ row.productName || row.productCode }} <el-tag v-if="testProductCodes.has(row.productCode)" type="warning">{{ t('common.blacklakeCost.testOrder') }}</el-tag></template>
-        </el-table-column>
-        <el-table-column :label="t('common.blacklakeCost.detail.totalCost')">
+      <CompatTable :data="products" data-testid="blacklake-overview-products">
+        <CompatTableColumn prop="productName" :label="t('common.blacklakeCost.productDetails')">
+          <template #default="{ row }">{{ row.productName || row.productCode }} <CompatTag v-if="testProductCodes.has(row.productCode)" type="warning">{{ t('common.blacklakeCost.testOrder') }}</CompatTag></template>
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('common.blacklakeCost.detail.totalCost')">
           <template #default="{ row }">{{ fmtMoney(row.totalCost, 2) }}</template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
     </template>
   </section>
 </template>

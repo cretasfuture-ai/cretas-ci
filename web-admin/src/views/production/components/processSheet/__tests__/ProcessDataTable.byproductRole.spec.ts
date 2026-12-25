@@ -1,3 +1,4 @@
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 /**
  * 画布上标成「副产」的物料, 在报工界面必须按副产渲染 —— 产品负责人 2026-08-17 当面报障。
  *
@@ -24,6 +25,15 @@ import {
 const saveDraftRow = vi.fn();
 const submitRow = vi.fn();
 
+const feedbackMock = vi.hoisted(() => ({
+  notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+  confirmBox: vi.fn().mockResolvedValue('confirm'),
+  alertBox: vi.fn().mockResolvedValue('confirm'),
+  promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+}));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => feedbackMock,
+}));
 vi.mock('@/api/processSheet', async () => {
   const actual = await vi.importActual<typeof import('@/api/processSheet')>('@/api/processSheet');
   return {
@@ -149,7 +159,7 @@ function mountTable(context: ReturnType<typeof contextWith>) {
       initialRows: [], upstreamItems: [], ownInventoryItems: [],
       viewMode: 'card', workflowContext: context,
     },
-    global: { plugins: [ElementPlus], stubs: { teleport: true, transition: false } },
+    global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs,  teleport: true, transition: false } },
   });
 }
 
@@ -163,7 +173,7 @@ describe('ProcessDataTable 副产角色渲染 (F006 黄油鸡实测形状)', () 
     saveDraftRow.mockReset();
     submitRow.mockReset();
     vi.restoreAllMocks();
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    feedbackMock.confirmBox.mockResolvedValue('confirm');
     submitRow.mockResolvedValue({
       success: true,
       data: { submissionStatus: 'SUBMITTED', materialized: true, batchNumber: 'B-1', outputs: [] },
@@ -196,7 +206,7 @@ describe('ProcessDataTable 副产角色渲染 (F006 黄油鸡实测形状)', () 
     expect(bound[0].find('[data-testid="byproduct-bound-name"]').text())
       .toContain('SOP-20260817-01-黄油鸡-肥油');
     // 品名是画布配的, 界面上不给选 —— fool-proof: 操作员不能自由选产品。
-    expect(bound[0].findComponent({ name: 'ElSelect' }).exists()).toBe(false);
+    expect(bound[0].findComponent({ name: 'CompatSelect' }).exists()).toBe(false);
   });
 
   it('🔴 二选一: 绑定模式下手填的「副产数量/副产回收单价」不再出现', async () => {
@@ -255,14 +265,14 @@ describe('ProcessDataTable 副产角色渲染 (F006 黄油鸡实测形状)', () 
     await addRow(wrapper);
 
     wrapper.find('[data-testid="material-input-total"]')
-      .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 100);
+      .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 100);
     wrapper.find('[data-testid="production-date"]')
-      .findComponent({ name: 'ElDatePicker' }).vm.$emit('update:model-value', '2026-08-17');
+      .findComponent({ name: 'CompatDatePicker' }).vm.$emit('update:model-value', '2026-08-17');
     wrapper.find('[data-testid="output-quantity"]')
-      .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 64);
+      .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 64);
 
     const bound = wrapper.find('[data-testid="byproduct-bound-item"]');
-    const numbers = bound.findAllComponents({ name: 'ElInputNumber' });
+    const numbers = bound.findAllComponents({ name: 'CompatInputNumber' });
     numbers[0].vm.$emit('update:model-value', 3.5);   // 副产数量
     numbers[1].vm.$emit('update:model-value', 12.5);  // 副产回收单价
     await flushPromises();
@@ -286,13 +296,13 @@ describe('ProcessDataTable 副产角色渲染 (F006 黄油鸡实测形状)', () 
     await addRow(wrapper);
 
     wrapper.find('[data-testid="material-input-total"]')
-      .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 100);
+      .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 100);
     wrapper.find('[data-testid="production-date"]')
-      .findComponent({ name: 'ElDatePicker' }).vm.$emit('update:model-value', '2026-08-17');
+      .findComponent({ name: 'CompatDatePicker' }).vm.$emit('update:model-value', '2026-08-17');
     wrapper.find('[data-testid="output-quantity"]')
-      .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 64);
+      .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 64);
     wrapper.find('[data-testid="byproduct-quantity"]')
-      .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 2);
+      .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 2);
     await flushPromises();
 
     await wrapper.findAll('button').find((item) => item.text().includes('正式报工'))!.trigger('click');
@@ -307,11 +317,11 @@ describe('ProcessDataTable 副产角色渲染 (F006 黄油鸡实测形状)', () 
     await addRow(wrapper);
 
     wrapper.find('[data-testid="material-input-total"]')
-      .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 100);
+      .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 100);
     wrapper.find('[data-testid="production-date"]')
-      .findComponent({ name: 'ElDatePicker' }).vm.$emit('update:model-value', '2026-08-17');
+      .findComponent({ name: 'CompatDatePicker' }).vm.$emit('update:model-value', '2026-08-17');
     wrapper.find('[data-testid="output-quantity"]')
-      .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 64);
+      .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 64);
     await flushPromises();
 
     await wrapper.findAll('button').find((item) => item.text().includes('正式报工'))!.trigger('click');

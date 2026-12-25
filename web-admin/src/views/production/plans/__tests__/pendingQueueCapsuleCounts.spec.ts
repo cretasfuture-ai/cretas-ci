@@ -28,12 +28,17 @@ vi.mock('@/store/modules/auth', () => ({
 }));
 vi.mock('@/api/request', () => ({ get: (...args: unknown[]) => apiGet(...args) }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('@/components/compat/messages', () => ({ useCompatMessages: () => ({
-  ElMessage: Object.assign(
-    (...a: unknown[]) => elMessage(...a),
-    { error: (...a: unknown[]) => elMessage(...a) },
-  ),
-}) }));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: {
+      success: (...a: unknown[]) => elMessage(...a),
+      warning: (...a: unknown[]) => elMessage(...a),
+      error: (...a: unknown[]) => elMessage(...a),
+      info: (...a: unknown[]) => elMessage(...a),
+    },
+    confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn(),
+  }),
+}));
 const elMessage = vi.fn();
 
 import PendingQueue from '../PendingQueue.vue';

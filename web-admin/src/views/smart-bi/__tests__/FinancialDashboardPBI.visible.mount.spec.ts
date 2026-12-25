@@ -4,6 +4,7 @@
  * 也不再有手敲「上传记录编号」的输入框, 旧书签 ?upload_id= 不会自动加载某个上传文件。
  */
 import { flushPromises, mount } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ElementPlus from 'element-plus';
 import { describe, expect, it, vi } from 'vitest';
 import { i18n } from '@/i18n';
@@ -13,6 +14,14 @@ const h = vi.hoisted(() => ({
   canViewPrice: true,
   analyzeChart: vi.fn().mockResolvedValue({ success: true, analysis: '' }),
   get: vi.fn(), batchGenerate: vi.fn(), exportPDF: vi.fn(), exportPPT: vi.fn(), exportExcel: vi.fn(), render: vi.fn(),
+}));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 vi.mock('@/api/request', async original => ({ ...(await original<typeof import('@/api/request')>()), get: h.get }));
 vi.mock('@/api/smartbi/financial-dashboard', async original => ({
@@ -48,7 +57,7 @@ vi.mock('@/utils/echarts', () => ({
 describe('FinancialDashboardPBI', () => {
   it('toolbar is real DOM (not inside a native template), no upload-id box, old ?upload_id is ignored', async () => {
     h.get.mockResolvedValue({ success: true, data: [] });
-    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus] } });
+    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
     await flushPromises();
     const trigger = view.get('[data-testid="period-trigger"]');
     expect(trigger.element.closest('template')).toBeNull();
@@ -74,7 +83,7 @@ describe('FinancialDashboardPBI', () => {
       id: 705, fileName: '财务报表.xlsx', originalFileName: '财务报表.xlsx', sheetName: '利润表',
       tableType: 'FINANCE', rowCount: 12, columnCount: 4, status: 'COMPLETED', createdAt: '2026-12-18T00:00:00Z',
     }, { id: 706, fileName: '另一份.xlsx', originalFileName: '另一份.xlsx', sheetName: '余额表' }] });
-    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus] } });
+    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
     await flushPromises();
     const sourceSelect = view.get('[data-testid="financial-upload-select"]');
     const label = i18n.global.t('common.ask.sourceSelect');
@@ -191,7 +200,7 @@ describe('FinancialDashboardPBI', () => {
     h.get.mockResolvedValue({ success: true, data: [] });
     const view = mount(FinancialDashboardPBI, { global: {
       plugins: [ElementPlus],
-      stubs: { ElPopover: { template: '<div><slot name="reference"/><slot/></div>' }, PeriodSelector: true },
+      stubs: { ...nuxtPilotStubs, ElPopover: { template: '<div><slot name="reference"/><slot/></div>' }, PeriodSelector: true },
     } });
     const downloads: string[] = [];
     vi.stubGlobal('IntersectionObserver', class {
@@ -325,7 +334,7 @@ describe('FinancialDashboardPBI', () => {
     }
     h.batchGenerate.mockResolvedValueOnce(quantity);
     h.batchGenerate.mockResolvedValueOnce({ ...quantity, headline: null, charts: [], unavailableCharts: [] });
-    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus] } });
+    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
     onTestFinished(() => {
       view.unmount();
       h.canViewPrice = true;
@@ -418,7 +427,7 @@ describe('FinancialDashboardPBI', () => {
         tableData: { headers: ['科目', '数量'], rows: [['收入', 100], ['零值', 0], { label: '对象行', values: [12] }] },
         echartsOption: { series: [{ type: 'bar', name: '数量', data: [12] }] } }],
     });
-    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus] } });
+    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
     onTestFinished(() => view.unmount());
     await flushPromises();
     await view.get('[data-testid="financial-upload-select"]').trigger('click');
@@ -485,7 +494,7 @@ describe('FinancialDashboardPBI', () => {
       disconnect() {}
     });
     h.get.mockResolvedValue({ success: true, data: [] });
-    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus] } });
+    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
     onTestFinished(() => {
       view.unmount();
       for (const instance of init.mock.results) {
@@ -585,7 +594,7 @@ describe('FinancialDashboardPBI', () => {
     });
     h.exportPDF.mockImplementation(api.exportPDF);
     h.get.mockResolvedValue({ success: true, data: [] });
-    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus] } });
+    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
     onTestFinished(() => {
       view.unmount();
       headers.mockRestore();

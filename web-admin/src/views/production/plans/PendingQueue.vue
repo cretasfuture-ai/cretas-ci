@@ -2,8 +2,8 @@
 import { ListColumnSelector, useBusinessTableColumns } from '@/components/list';
 import { CompatTable, CompatTableColumn } from '@/components/compat';
 import { CompatButton, CompatEmpty, CompatInput, CompatTag, CompatTooltip } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useProductionFeedback } from '../productionFeedback';
+const { notify } = useProductionFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -22,7 +22,6 @@ import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
 
-import { Refresh, Search, WarningFilled } from '@element-plus/icons-vue';
 import type { TableRow } from '@/types/api';
 
 const router = useRouter();
@@ -140,14 +139,14 @@ async function loadData() {
     });
 
     if (pendingList === null || inProgressList === null) {
-      ElMessage({ message: t('production.plans_pendingqueue.message_32ce6dacdc02'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: t('production.plans_pendingqueue.message_32ce6dacdc02'), duration: 0, showClose: true });
     }
   } catch (e) {
     console.error('[未完成队列] 加载失败', e);
     pendingLoaded.value = false;
     inProgressLoaded.value = false;
     planRows.value = [];
-    ElMessage({ message: t('production.plans_pendingqueue.message_361127153943'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: t('production.plans_pendingqueue.message_361127153943'), duration: 0, showClose: true });
   } finally {
     loading.value = false;
   }
@@ -368,7 +367,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
         <span class="queue-subtitle">{{ t('production.plans_pendingqueue.text_125555adaf65') }}</span>
       </div>
       <div class="queue-header-right">
-        <CompatButton :icon="Refresh" :loading="loading" @click="loadData">{{ t('production.plans_pendingqueue.action_aee887434131') }}</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" :loading="loading" @click="loadData">{{ t('production.plans_pendingqueue.action_aee887434131') }}</CompatButton>
         <UButton color="info" variant="link" @click="goToPlanList">{{ t('production.plans_pendingqueue.action_ec8f3ce6b076') }}</UButton>
       </div>
     </div>
@@ -427,7 +426,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
       <CompatInput
         v-model="keyword"
         :placeholder="t('production.plans_pendingqueue.placeholder_3069b97f54bd')"
-        :prefix-icon="Search"
+        prefix-icon="i-lucide-search"
         clearable
         style="width: 320px"
       />
@@ -541,7 +540,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
             placement="top"
           >
             <UBadge color="error" size="sm" variant="outline">
-              <span><WarningFilled /></span>
+              <span><UIcon name="i-lucide-triangle-alert" /></span>
               {{ t('production.plans_pendingqueue.text_7a543bdcde25') }}
             </UBadge>
           </CompatTooltip>

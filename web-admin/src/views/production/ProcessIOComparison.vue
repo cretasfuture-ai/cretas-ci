@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CompatButton, CompatDatePicker, CompatOption, CompatSelect, CompatTabPane, CompatTable, CompatTableColumn, CompatTabs, CompatTag } from '@/components/compat';
+import { CompatButton, CompatDatePicker, CompatOption, CompatProgress, CompatSelect, CompatTabPane, CompatTable, CompatTableColumn, CompatTabs, CompatTag } from '@/components/compat';
 
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
@@ -9,7 +9,6 @@ import { isRoleAllowedForRoute } from '@/router/guards';
 import { isRouteReachable } from '@/views/workflow/approvalDocReach';
 import { get } from '@/api/request';
 import { useT } from '@/i18n-pilot/useT';
-import { Search, Refresh } from '@element-plus/icons-vue';
 import { balanceProcessLabel } from './balanceProcessLabel';
 import { displayProcessUnit } from '@/utils/processSheetUnits';
 import {
@@ -236,9 +235,15 @@ function getConversionTagType(rate: number): string {
 }
 
 function getConversionColor(rate: number): string {
-  if (rate >= 90) return '#67C23A';
-  if (rate >= 80) return '#E6A23C';
-  return '#F56C6C';
+  if (rate >= 90) return 'var(--cs-success)';
+  if (rate >= 80) return 'var(--cs-warning)';
+  return 'var(--cs-danger)';
+}
+
+function getConversionStatus(rate: number): 'success' | 'warning' | 'exception' {
+  if (rate >= 90) return 'success';
+  if (rate >= 80) return 'warning';
+  return 'exception';
 }
 
 function getWastageTagType(rate: number): string {
@@ -330,14 +335,14 @@ function handleReset() {
             :value="item.id"
           />
         </CompatSelect>
-        <CompatButton type="primary" :icon="Search" @click="handleSearch">{{ t('production.processiocomparison.text_44ce7ae909bb') }}</CompatButton>
-        <CompatButton :icon="Refresh" @click="handleReset">{{ t('production.processiocomparison.text_cb5d682bac3d') }}</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">{{ t('production.processiocomparison.text_44ce7ae909bb') }}</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleReset">{{ t('production.processiocomparison.text_cb5d682bac3d') }}</CompatButton>
       </div>
 
       <!-- Main Table -->
       <CompatTable
         :data="tableData"
-        v-loading="loading"
+        :loading="loading"
         :empty-text="t('production.processiocomparison.empty_text_8fad63e27afb')"
         stripe
         border
@@ -383,8 +388,8 @@ function handleReset() {
         <CompatTableColumn :label="t('production.processiocomparison.label_f5b843d4c9cf')" min-width="180">
           <template #default="{ row }">
             <span v-if="!canCalculate(row)">—</span>
-            <el-progress v-else :percentage="Math.min(row.conversionRate, 100)"
-              :color="getConversionColor(row.conversionRate)" :stroke-width="10" :show-text="false" />
+            <CompatProgress v-else :percentage="Math.min(row.conversionRate, 100)"
+              :status="getConversionStatus(row.conversionRate)" :stroke-width="10" :show-text="false" />
           </template>
         </CompatTableColumn>
         <CompatTableColumn prop="batchCount" :label="t('production.processiocomparison.label_3a4078aa4cc1')" width="90" align="center" />
@@ -428,12 +433,12 @@ function handleReset() {
             data-testid="balance-date"
             @change="loadBalance"
           />
-          <CompatButton type="primary" :icon="Refresh" @click="loadBalance">{{ t('production.processiocomparison.text_aee887434131') }}</CompatButton>
+          <CompatButton type="primary" icon="i-lucide-refresh-cw" @click="loadBalance">{{ t('production.processiocomparison.text_aee887434131') }}</CompatButton>
           <span class="balance-hint">
             {{ t('production.processiocomparison.balance_formula_13a7b9fc72a3', { warn: balance.warnPct, red: balance.redPct }) }}
           </span>
         </div>
-        <div v-loading="balanceLoading" data-testid="balance-tables">
+        <div :aria-busy="balanceLoading ? 'true' : undefined" data-testid="balance-tables">
           <UEmpty v-if="!balanceLoading && balance.plans.length === 0"
             :description="t('production.processiocomparison.description_f8c84eb51729')" />
           <div v-for="plan in balance.plans" :key="plan.planId ?? 'none'" class="balance-plan">

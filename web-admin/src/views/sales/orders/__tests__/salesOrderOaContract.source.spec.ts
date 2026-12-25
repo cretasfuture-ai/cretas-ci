@@ -29,7 +29,8 @@ describe('sales order OA web contract', () => {
   });
 
   it('keeps approval actions inside the unified OA workbench', () => {
-    expect(detail).toContain('前往 OA 审批中心');
+    expect(detail).toContain("t('sales.orderDetail.goOaCenter')");
+    expect(salesChinese['sales.orderDetail.goOaCenter']).toBe('前往 OA 审批中心');
     expect(detail).not.toContain('/finance-approve');
     expect(detail).not.toContain('/finance-reject');
     expect(detail).not.toContain('openFinanceReview');

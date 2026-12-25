@@ -457,5 +457,7 @@
   "smartbi.skuMargin.noSKUDetailsToDisplayIn": "返回内容里没有可展示的 SKU 明细",
   "smartbi.skuMargin.unnamedProduct": "(未命名产品)",
   "smartbi.skuMargin.period": "统计期间 {start} 至 {end}{note}。",
-  "smartbi.skuMargin.line": "第 {line} 行"
+  "smartbi.skuMargin.line": "第 {line} 行",
+  "smartbi.dashboard.range.last7Days": "最近7天",
+  "smartbi.dashboard.range.last30Days": "最近一个月"
 }

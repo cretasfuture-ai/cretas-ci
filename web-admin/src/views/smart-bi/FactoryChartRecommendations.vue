@@ -14,6 +14,7 @@ import {
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '@/store/modules/auth';
+import { enrichPlanFindingWithVariance } from './components/planVariance';
 import PeriodSelector, { type PeriodSelection } from '@/components/smartbi/PeriodSelector.vue';
 import {
   getFactoryChartRecommendations,
@@ -354,9 +355,11 @@ onMounted(() => {
 });
 
 function findingsFor(item: FactoryRecommendation) {
+  const isPlanChart = item.id?.startsWith('production.plan@') || item.title === '计划与实际产量';
+  const formatFinding = (text: string) => isPlanChart ? enrichPlanFindingWithVariance(text, item.unit) : text;
   return [
-    { key: 'good', title: '做得好的', items: item.findings?.good ?? [], type: 'success' },
-    { key: 'attention', title: '需要关注', items: item.findings?.attention ?? [], type: 'warning' },
+    { key: 'good', title: '做得好的', items: (item.findings?.good ?? []).map(formatFinding), type: 'success' },
+    { key: 'attention', title: '需要关注', items: (item.findings?.attention ?? []).map(formatFinding), type: 'warning' },
     { key: 'suggestions', title: '建议', items: item.findings?.suggestions ?? [], type: 'info' },
   ].filter(section => section.items.length > 0);
 }

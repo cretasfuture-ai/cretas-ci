@@ -64,7 +64,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent, ref } from 'vue';
 import { CompatButton, CompatIcon, CompatSkeleton } from '@/components/compat';
-import type { UploadFile, UploadRawFile, UploadUserFile } from 'element-plus';
+import type { SmartBIUploadFile, SmartBIUploadRawFile, SmartBIUploadUserFile } from './uploadTypes';
 
 const SmartBIEmptyState = defineAsyncComponent(() => import('@/components/smartbi/SmartBIEmptyState.vue'));
 
@@ -72,9 +72,9 @@ const props = defineProps<{
   historyLoading: boolean;
   historyLoadingLong: boolean;
   canUpload: boolean;
-  fileList: UploadUserFile[];
+  fileList: SmartBIUploadUserFile[];
   uploading: boolean;
-  onFileChange: (file: UploadFile) => void;
+  onFileChange: (file: SmartBIUploadFile) => void;
 }>();
 
 defineEmits<{
@@ -85,8 +85,8 @@ const fileInputRef = ref<HTMLInputElement | null>(null);
 const isDragging = ref(false);
 
 function emitSelectedFile(raw: File) {
-  const uploadRaw = Object.assign(raw, { uid: Date.now() }) as UploadRawFile;
-  const uploadFile: UploadFile = {
+  const uploadRaw = Object.assign(raw, { uid: Date.now() }) as SmartBIUploadRawFile;
+  const uploadFile: SmartBIUploadFile = {
     name: raw.name,
     size: raw.size,
     status: 'ready',

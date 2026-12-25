@@ -9,7 +9,9 @@ import { useAuthStore } from '@/store/modules/auth';
 import { crewApi, LEVEL_CN, MODULE_CN, type CrewMember } from '@/api/digitalCrew';
 import ClayIllustration from '@/components/common/ClayIllustration.vue';
 import { digitalSpecialistTitles } from '@/components/workdesk/digitalSpecialistRoles';
+import { useT } from '@/i18n-pilot/useT';
 
+const { t } = useT();
 const auth = useAuthStore();
 const members = ref<CrewMember[]>([]);
 const error = ref('');
@@ -18,7 +20,7 @@ async function load() {
   if (!auth.factoryId) return;
   loading.value = true; error.value = '';
   try { members.value = await crewApi.members(auth.factoryId); }
-  catch (e) { members.value = []; error.value = e instanceof Error ? e.message : '读取失败'; }
+  catch (e) { members.value = []; error.value = e instanceof Error ? e.message : t('common.crew.loadFailed'); }
   finally { loading.value = false; }
 }
 onMounted(load);
@@ -30,34 +32,34 @@ const levelTone = (l: string) => (l === 'rw' ? 'success' : l === 'r' ? 'info' : 
   <div class="crew-home" data-testid="crew-home">
     <header class="head">
       <div>
-        <h1>数字班组</h1>
-        <p class="why">五位数字员工各管一摊：查询直接回答；要办的事先整理成预览，交给有权限的人确认后才执行。只有确认执行、回读核实办成的事才扣额度。</p>
+        <h1>{{ t('common.crew.home.title') }}</h1>
+        <p class="why">{{ t('common.crew.home.subtitle') }}</p>
       </div>
       <div class="jumps" data-tour="crew.links">
-        <UButton to="/todo?tab=confirm" variant="outline" color="neutral">等我确认</UButton>
-        <UButton data-tour="crew.ledger-link" to="/crew/ledger" variant="outline" color="neutral">工作记录与额度</UButton>
-        <UButton to="/issues" variant="outline" color="neutral">发现的问题</UButton>
-        <UButton to="/crew/settings" variant="ghost" color="neutral">数字班组配置</UButton>
+        <UButton to="/todo?tab=confirm" variant="outline" color="neutral">{{ t('common.crew.home.confirmQueue') }}</UButton>
+        <UButton data-tour="crew.ledger-link" to="/crew/ledger" variant="outline" color="neutral">{{ t('common.crew.ledger.title') }}</UButton>
+        <UButton to="/issues" variant="outline" color="neutral">{{ t('common.crew.home.issues') }}</UButton>
+        <UButton to="/crew/settings" variant="ghost" color="neutral">{{ t('common.crew.home.settings') }}</UButton>
       </div>
     </header>
-    <UAlert v-if="error" color="error" variant="soft" title="数字员工没读到" :description="error">
-      <template #actions><UButton color="error" variant="outline" @click="load">再试一次</UButton></template>
+    <UAlert v-if="error" color="error" variant="soft" :title="t('common.crew.home.loadErrorTitle')" :description="error">
+      <template #actions><UButton color="error" variant="outline" @click="load">{{ t('common.crew.retry') }}</UButton></template>
     </UAlert>
-    <p v-else-if="loading" class="muted">读取中…</p>
+    <p v-else-if="loading" class="muted">{{ t('common.crew.loading') }}</p>
     <div class="grid" data-tour="crew.members" :data-tour-data="loading ? 'loading' : members.length ? 'ready' : 'empty'">
       <article v-for="m in members" :key="m.key" class="card" :data-testid="`crew-member-${m.key}`" :data-enabled="m.enabled">
         <header>
           <ClayIllustration :name="`crew-${m.key}`" :width="48" :height="48" />
           <div class="who"><h2>{{ m.name }}</h2><small data-tour="crew.member-duty">{{ m.duty }}</small></div>
-          <UBadge v-if="!m.enabled" label="本厂未启用" color="neutral" variant="soft" />
+          <UBadge v-if="!m.enabled" :label="t('common.crew.home.disabled')" color="neutral" variant="soft" />
           <UBadge v-else :label="LEVEL_CN[m.level]" :color="levelTone(m.level)" variant="soft" />
         </header>
         <p class="mods">{{ m.modules.map((k) => `${MODULE_CN[k] || k}：${LEVEL_CN[m.moduleLevels[k] || '-'] || m.moduleLevels[k]}`).join('、') }}</p>
         <ul><li v-for="c in m.capabilities" :key="c.label">{{ c.label }}</li></ul>
         <footer>
-          <UButton v-if="m.enabled && m.level !== '-'" :to="`/crew/member/${m.key}`" color="primary" :data-testid="`crew-talk-${m.key}`">和{{ m.shortName }}说</UButton>
-          <span v-else-if="!m.enabled" class="muted">停用了：请管理员到「数字班组配置」启用</span>
-          <span v-else class="muted">你在这几个模块都没有权限，请联系管理员开通</span>
+          <UButton v-if="m.enabled && m.level !== '-'" :to="`/crew/member/${m.key}`" color="primary" :data-testid="`crew-talk-${m.key}`">{{ t('common.crew.talkTo', { name: m.shortName }) }}</UButton>
+          <span v-else-if="!m.enabled" class="muted">{{ t('common.crew.home.disabledHint') }}</span>
+          <span v-else class="muted">{{ t('common.crew.home.noPermHint') }}</span>
           <UButton v-for="p in m.workdesks" :key="p" :to="p" variant="link" color="neutral">{{ digitalSpecialistTitles[p] || p }}</UButton>
         </footer>
       </article>

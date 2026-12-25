@@ -25,6 +25,18 @@ def _short_label(label: str) -> str:
     return match.group(1) if match else str(label)
 
 
+def plan_variance_text(achieved, target, unit) -> str:
+    """Concise deficit/surplus readout when actual != planned and unit is uniform."""
+    if achieved is None or target is None:
+        return ''
+    diff = achieved - target
+    if abs(diff) < 1e-9:
+        return ''
+    clean_unit = str(unit).strip() if unit is not None else ''
+    suffix = f' {clean_unit}' if clean_unit else ''
+    return f'还差 {display(abs(diff))}{suffix}' if diff < 0 else f'超出 {display(diff)}{suffix}'
+
+
 def plan_alert(rate, target, achieved, unit) -> Optional[dict]:
     if rate is None or target is None or achieved is None or rate >= PLAN_ACHIEVEMENT_WARN_BELOW:
         return None

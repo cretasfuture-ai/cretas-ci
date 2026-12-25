@@ -37,10 +37,10 @@ export function getOrCreateScopedChatSessionId(
 import { ref, computed, onMounted, onUnmounted, onBeforeUnmount, nextTick, watch } from 'vue';
 import { displayWeimeiMaterialAnswer, displayWeimeiMaterialData } from '@/utils/weimeiMaterialDisplay';
 import { useChartResize } from '@/composables/useChartResize';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { pickDefaultQuickQuestions } from './quickQuestions';
-import { chatAnalysis, chatAnalysisStream, getUploadHistory, deduplicateUploads, issueUploadSelectionToken, logFeedback, type AnalysisResult, type AIInsightData, type ChartConfig, type UploadHistoryItem } from '@/api/smartbi';
+import { chatAnalysis, chatAnalysisStream, getUploadHistory, deduplicateUploads, issueUploadSelectionToken, logFeedback, uploadAndAnalyze, type AnalysisResult, type AIInsightData, type ChartConfig, type UploadHistoryItem } from '@/api/smartbi';
 import { executeIntent, fetchCachedXlsx, submitIntentFeedback, type IntentExecuteResponse, type PageAction } from '@/api/smartbi/intent-chat';
 import { degradedNotice } from '@/api/smartbi/degradedNotice';
 import AiDegradedNotice from './components/AiDegradedNotice.vue';
@@ -102,6 +102,9 @@ import { readAskHistory, saveAskHistoryMessage } from '@/api/smartbi/askHistory'
 import { isFactoryConfigAvailable, requestFactoryConfigHandoff } from '@/composables/factoryConfigHandoff';
 import { fromStoredMessage, storedSignature, toStoredMessage } from './askAnswerHistory';
 import AnswerBlocksView from './components/chat/AnswerBlocksView.vue';
+import KbCitations from './components/chat/KbCitations.vue';
+import { normalizeKbCitations } from './components/chat/kbCitations';
+import type { KbCitation } from '@/api/smartbi/intent-chat';
 import { answerTable, chartForAnswerTable, excelTableRows, isTimeSeries, parseAnswerBlocks, SHORT_TIME_SERIES_LIMIT, tableChartView, type AnswerBlocks, type AnswerTable, type FollowUp } from './components/chat/answerBlocks';
 
 const TEMPLATE_ICON_MAP: Record<string, string> = {
@@ -120,6 +123,7 @@ const TEMPLATE_ICON_MAP: Record<string, string> = {
 };
 
 const route = useRoute();
+const router = useRouter();
 const { t, locale } = i18n.global;
 const { notify, promptBox } = useSmartBiAFeedback();
 const authStore = useAuthStore();
@@ -244,6 +248,7 @@ interface ChatMessage {
   clarifyActions?: string[];
   glossary?: Record<string, string>;
   chartGuide?: string;
+  citations?: KbCitation[];
   // UI local state for the expandable 字段说明/怎么看图 block.
   depthExpanded?: boolean;
   // AI 读写分离 (2026-07-23): 操作类状态 (READ_MODE_WRITE_BLOCKED / WRITE_CONFIRM_REQUIRED /
@@ -1239,32 +1244,67 @@ function resetDataSource(deduped: UploadHistoryItem[]) {
   uploadSelectionRequestVersion++;
 }
 
-onMounted(async () => {
-  // Factory free-question mode owns its own scoped client and must not start
-  // the legacy upload/template/chat pipeline behind the child view.
-  if (isFactoryAnalysisMode.value) return;
-  // 加载可用数据源列表，去重 + 智能默认选择
+const canUploadInChat = computed(() => permissionStore.canWrite('analytics'));
+const askUploadInputRef = ref<HTMLInputElement | null>(null);
+const askUploading = ref(false);
+
+function triggerAskUpload() {
+  if (!canUploadInChat.value || askUploading.value) return;
+  askUploadInputRef.value?.click();
+}
+
+async function refreshDataSources(selectUploadId?: number) {
   try {
     const res = await getUploadHistory({ status: 'COMPLETED' });
     if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-      // 味美 11-19 (B2): 保存失败的上传不进下拉
       const deduped = deduplicateUploads(onlyCompletedUploads(res.data));
       dataSources.value = deduped;
-
-      // #8 (2026-06-02): 默认数据源选择. 之前的逻辑会在最新非评价上传超过 1 小时时
-      // "回退"到最近的评价文件 (评价下载...xlsx) → 对青花椒等餐饮租户, AI 问答默认选中
-      // 评价文件 (只有评分/口碑, 无营收/时间序列), 销售/营收/趋势问题就跑错数据集.
-      //
-      // 修复: pickDefaultDataSource 永远优先非评价、完整的上传 (POS/销售/财务数据),
-      // 仅在完全没有非评价上传时才回退评价文件; 同名文件优先完整文件 (避开 _part1/(1)
-      // 等分卷). 详见 composables/useDataSourceSelect.ts.
-      // 味美 11-19 (B3): 工厂默认「全部数据」(后端按问题选表), 餐饮仍按 #8 规则选默认文件。
-      resetDataSource(deduped);
+      if (selectUploadId && deduped.some(d => d.id === selectUploadId)) {
+        sourcePickerValue.value = selectUploadId;
+      } else {
+        resetDataSource(deduped);
+      }
     }
     if (res.success && Array.isArray(res.data)) dataSourcesLoaded.value = true;
   } catch (e) {
     console.warn('加载上传列表失败:', e);
   }
+}
+
+async function handleAskUploadFile(event: Event) {
+  const input = event.target as HTMLInputElement | null;
+  const file = input?.files?.[0];
+  if (input) input.value = '';
+  if (!file || askUploading.value) return;
+  if (!/\.(xlsx|xls|csv)$/i.test(file.name)) {
+    notify.warning(t('common.ask.uploadUnsupportedType'));
+    return;
+  }
+  askUploading.value = true;
+  try {
+    const result = await uploadAndAnalyze(file, { autoConfirm: true });
+    if (result.success && result.uploadId) {
+      await refreshDataSources(result.uploadId);
+      notify.success(t('common.ask.uploadSuccess', { name: file.name }));
+    } else if (result.requiresConfirmation) {
+      notify.info(t('common.ask.uploadNeedsConfirm'));
+      await router.push('/smart-bi/upload');
+    } else {
+      notify.error(result.error || t('common.ask.uploadFailed'));
+    }
+  } catch (e) {
+    notify.error(e instanceof Error ? e.message : t('common.ask.uploadFailed'));
+  } finally {
+    askUploading.value = false;
+  }
+}
+
+onMounted(async () => {
+  // Factory free-question mode owns its own scoped client and must not start
+  // the legacy upload/template/chat pipeline behind the child view.
+  if (isFactoryAnalysisMode.value) return;
+  // 加载可用数据源列表，去重 + 智能默认选择
+  await refreshDataSources();
 
   // 添加欢迎消息
   if (chatHistory.value.length === 0) {
@@ -1750,6 +1790,10 @@ async function tryJavaIntentChat(
       const _chartGuide = _rd?.chartGuide ?? _td?.chartGuide;
       if (typeof _chartGuide === 'string' && _chartGuide.trim()) {
         msg.chartGuide = _chartGuide;
+      }
+      const _citations = normalizeKbCitations(_rd?.citations ?? _td?.citations);
+      if (_citations.length) {
+        msg.citations = _citations;
       }
       if (isOwnerActionResponse && Array.isArray(resultDataAny.followUpSuggestions)) {
         msg.suggestedFollowups = ownerActionFollowups(resultDataAny.followUpSuggestions, resultDataAny.scenario);
@@ -3688,6 +3732,10 @@ function handleKeydown(event: KeyboardEvent) {
                 </AnswerBlocksView>
                 <div v-else-if="message.role === 'assistant'" class="message-text markdown-body ai-answer-markdown" v-html="renderAiMarkdown(displayWeimeiMaterialAnswer(customerSafeAnswer(message.content), factoryId))"></div>
                 <div v-else class="message-text">{{ message.content }}</div>
+                <KbCitations
+                  v-if="message.role === 'assistant' && !message.loading && !message.streaming && message.citations?.length"
+                  :citations="message.citations"
+                />
                 <!-- 「全部数据」问答的来源元数据 -->
                 <div
                   v-if="message.role === 'assistant' && !message.loading && message.autoSourceLabel"
@@ -4051,6 +4099,28 @@ function handleKeydown(event: KeyboardEvent) {
 
       <!-- 输入区域 -->
       <div class="input-area" :class="{ 'ai-std-input': !false }" data-testid="aiq-input-area" data-tour="ask.input">
+        <template v-if="canUploadInChat">
+          <input
+            ref="askUploadInputRef"
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            class="hidden"
+            data-testid="aiq-upload-input"
+            @change="handleAskUploadFile"
+          />
+          <CompatTooltip :content="t('common.ask.uploadSpreadsheet')" placement="top">
+            <CompatButton
+              circle
+              :size="false ? 'default' : 'large'"
+              icon="i-lucide-paperclip"
+              :loading="askUploading"
+              :disabled="isTyping || askUploading"
+              :aria-label="t('common.ask.uploadSpreadsheet')"
+              data-testid="aiq-upload-btn"
+              @click="triggerAskUpload"
+            />
+          </CompatTooltip>
+        </template>
         <div class="query-autocomplete relative">
           <CompatInput
             data-tour="ask.question"

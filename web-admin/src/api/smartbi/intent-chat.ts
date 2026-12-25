@@ -8,6 +8,16 @@
 import request from '../request';
 import type { ReplyHealth } from './degradedNotice';
 
+export interface KbCitation {
+  id?: string | number;
+  n?: number;
+  title?: string;
+  source?: string;
+  sourceUrl?: string;
+  articles?: string[] | string;
+  excerpt?: string;
+}
+
 export interface WriteNotAllowed {
   type: 'WRITE_NOT_ALLOWED_HERE';
   intentCode: string | null;
@@ -70,8 +80,10 @@ export interface IntentExecuteResponse extends ReplyHealth {
     data?: {
       download_url?: string;
       summary?: Record<string, unknown>;
+      citations?: KbCitation[];
       [key: string]: unknown;
     };
+    citations?: KbCitation[];
     [key: string]: unknown;
   } | null;
 }

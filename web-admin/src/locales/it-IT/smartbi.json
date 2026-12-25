@@ -457,5 +457,7 @@
   "smartbi.skuMargin.skusWithOrderMargins": "{v0} / {v1} SKU con margine lordo percentuale ordini",
   "smartbi.skuMargin.top10ProductsByOrderMargin": "Primi 10 prodotti per margine lordo percentuale ordini",
   "smartbi.skuMargin.skuMarginDetails": "Dettaglio margine lordo percentuale SKU",
-  "smartbi.skuMargin.noSKUMarginData": "Nessun dato sul margine lordo percentuale SKU"
+  "smartbi.skuMargin.noSKUMarginData": "Nessun dato sul margine lordo percentuale SKU",
+  "smartbi.dashboard.range.last7Days": "Ultimi 7 giorni",
+  "smartbi.dashboard.range.last30Days": "Ultimi 30 giorni"
 }

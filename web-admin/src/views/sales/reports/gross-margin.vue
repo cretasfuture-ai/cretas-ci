@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CompatAlert, CompatDatePicker, CompatRadioButton, CompatRadioGroup, CompatTable, CompatTableColumn, CompatTag, CompatTooltip } from '@/components/compat';
 import { ref, onMounted } from 'vue';
 import { useT } from '@/i18n-pilot/useT';
 
@@ -39,6 +40,11 @@ function marginTagType(rate: number): 'success' | 'warning' | 'danger' {
   return 'danger';
 }
 
+function setOrder(value: unknown): void {
+  order.value = value as 'desc' | 'asc';
+  load();
+}
+
 onMounted(load);
 </script>
 
@@ -47,11 +53,11 @@ onMounted(load);
     <div class="header">
       <h2>销售毛利率 by 产品</h2>
       <div class="filter">
-        <el-radio-group v-model="order" @change="load">
-          <el-radio-button value="desc">高毛利在前</el-radio-button>
-          <el-radio-button value="asc">低毛利在前</el-radio-button>
-        </el-radio-group>
-        <el-date-picker
+        <CompatRadioGroup :model-value="order" @change="setOrder">
+          <CompatRadioButton value="desc">高毛利在前</CompatRadioButton>
+          <CompatRadioButton value="asc">低毛利在前</CompatRadioButton>
+        </CompatRadioGroup>
+        <CompatDatePicker
           v-model="dateRange"
           type="daterange"
           value-format="YYYY-MM-DD"
@@ -59,7 +65,7 @@ onMounted(load);
           start-placeholder="开始日期"
           end-placeholder="结束日期"
         />
-        <el-button type="primary" :loading="loading" @click="load">查询</el-button>
+        <UButton color="primary" :loading="loading" @click="load">查询</UButton>
       </div>
     </div>
 
@@ -67,11 +73,11 @@ onMounted(load);
       毛利 = 折后未税收入 − 未税成本。成本取订单明细上回填的实际成本单价;没有回填成本的明细不计入毛利,「成本覆盖」列表示这个毛利率覆盖了多少收入。
     </p>
 
-    <el-alert v-if="amountsHidden" :title="amountsNote" type="info" :closable="false" show-icon style="margin-bottom: 16px" />
-    <el-alert v-if="errorText" :title="errorText" type="error" show-icon :closable="false" class="block" />
+    <CompatAlert v-if="amountsHidden" :title="amountsNote" type="info" :closable="false" show-icon style="margin-bottom: 16px" />
+    <CompatAlert v-if="errorText" :title="errorText" type="error" show-icon :closable="false" class="block" />
 
     <template v-if="data">
-      <el-alert
+      <CompatAlert
         v-if="!amountsHidden && data.summary.costStatus === 'COST_PENDING' && data.summary.pendingProductionCostCount"
         type="warning"
         show-icon
@@ -79,7 +85,7 @@ onMounted(load);
         class="block"
         :title="t('smartbi.salesMargin.pending', { count: data.summary.pendingProductionCostCount })"
       />
-      <el-alert
+      <CompatAlert
         v-else-if="!amountsHidden && data.summary.costCoverage !== null && data.summary.costCoverage < 1"
         type="warning"
         show-icon
@@ -92,46 +98,46 @@ onMounted(load);
       />
 
       <div class="kpi-grid">
-        <el-card><div class="label">折后未税收入</div><div class="value">{{ money(data.summary.revenue) }}</div></el-card>
-        <el-card><div class="label">有成本的收入</div><div class="value">{{ money(data.summary.costedRevenue) }}</div></el-card>
-        <el-card><div class="label">成本</div><div class="value">{{ money(data.summary.cost) }}</div></el-card>
-        <el-card><div class="label">毛利</div><div class="value primary">{{ money(data.summary.grossProfit) }}</div></el-card>
-        <el-card><div class="label">综合毛利率</div><div class="value primary">{{ pct(data.summary.marginRate) }}</div></el-card>
+        <UCard><div class="label">折后未税收入</div><div class="value">{{ money(data.summary.revenue) }}</div></UCard>
+        <UCard><div class="label">有成本的收入</div><div class="value">{{ money(data.summary.costedRevenue) }}</div></UCard>
+        <UCard><div class="label">成本</div><div class="value">{{ money(data.summary.cost) }}</div></UCard>
+        <UCard><div class="label">毛利</div><div class="value primary">{{ money(data.summary.grossProfit) }}</div></UCard>
+        <UCard><div class="label">综合毛利率</div><div class="value primary">{{ pct(data.summary.marginRate) }}</div></UCard>
       </div>
 
-      <el-table v-loading="loading" :data="data.rank" stripe empty-text="所选期间没有销售明细">
-        <el-table-column prop="rank" label="排名" width="70" />
-        <el-table-column label="产品" min-width="180">
+      <CompatTable class="cs-table" :loading="loading" :data="data.rank" stripe empty-text="所选期间没有销售明细">
+        <CompatTableColumn prop="rank" label="排名" width="70" />
+        <CompatTableColumn label="产品" min-width="180">
           <template #default="{ row }">{{ row.productName ?? row.productTypeId }}</template>
-        </el-table-column>
-        <el-table-column label="销量" width="130">
+        </CompatTableColumn>
+        <CompatTableColumn label="销量" width="130">
           <template #default="{ row }">{{ row.totalQty.toLocaleString() }} {{ row.unit ?? '' }}</template>
-        </el-table-column>
-        <el-table-column label="折后未税收入" width="150">
+        </CompatTableColumn>
+        <CompatTableColumn label="折后未税收入" width="150">
           <template #default="{ row }">{{ money(row.revenue) }}</template>
-        </el-table-column>
-        <el-table-column label="成本" width="140">
+        </CompatTableColumn>
+        <CompatTableColumn label="成本" width="140">
           <template #default="{ row }">{{ money(row.cost) }}</template>
-        </el-table-column>
-        <el-table-column label="毛利" width="140">
+        </CompatTableColumn>
+        <CompatTableColumn label="毛利" width="140">
           <template #default="{ row }">{{ money(row.grossProfit) }}</template>
-        </el-table-column>
-        <el-table-column label="毛利率" width="110">
+        </CompatTableColumn>
+        <CompatTableColumn label="毛利率" width="110">
           <template #default="{ row }">
             <span v-if="amountsHidden">{{ pct(row.marginRate) }}</span>
-            <el-tag v-else-if="row.marginRate !== null" :type="marginTagType(row.marginRate)" size="small">{{ pct(row.marginRate) }}</el-tag>
+            <CompatTag v-else-if="row.marginRate !== null" :type="marginTagType(row.marginRate)" size="small">{{ pct(row.marginRate) }}</CompatTag>
             <span v-else-if="row.costStatus === 'COST_PENDING'" class="muted">
               {{ t('smartbi.salesMargin.pending', { count: row.pendingProductionCostCount }) }}
             </span>
-            <el-tooltip v-else content="这个产品的订单明细还没有回填成本" placement="top">
+            <CompatTooltip v-else content="这个产品的订单明细还没有回填成本" placement="top">
               <span class="muted">无成本</span>
-            </el-tooltip>
+            </CompatTooltip>
           </template>
-        </el-table-column>
-        <el-table-column label="成本覆盖" width="100">
+        </CompatTableColumn>
+        <CompatTableColumn label="成本覆盖" width="100">
           <template #default="{ row }">{{ pct(row.costCoverage) }}</template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
     </template>
   </div>
 </template>
@@ -140,10 +146,10 @@ onMounted(load);
 .gross-margin-report {
   padding: 16px;
   .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; h2 { margin: 0; } .filter { display: flex; gap: 12px; flex-wrap: wrap; } }
-  .hint { color: #909399; font-size: 12px; margin: 0 0 16px; }
+  .hint { color: var(--cs-muted); font-size: 12px; margin: 0 0 16px; }
   .block { margin-bottom: 16px; }
   .kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
-  .label { font-size: 12px; color: #909399; }
+  .label { font-size: 12px; color: var(--cs-muted); }
   .value { font-size: 20px; font-weight: 600; margin-top: 4px; &.primary { color: var(--el-color-primary); } }
   .muted { color: #c0c4cc; font-size: 12px; }
 }

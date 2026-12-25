@@ -8,12 +8,20 @@ import { useWorkspaceListRefresh } from '@/composables/useWorkspaceListRefresh';
 import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
-import { ElMessage } from 'element-plus';
-import { Refresh } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatPagination,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
 import {
   listPendingFinanceReview,
   type SalesOrderSummary,
 } from '@/api/salesFinanceReview';
+
+const { notify } = useSalesFeedback();
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -25,7 +33,7 @@ const pagination = ref({ page: 1, size: 20, total: 0 });
 
 async function load() {
   if (!factoryId.value) {
-    ElMessage.warning('未登录或缺少工厂上下文');
+    notify.warning('未登录或缺少工厂上下文');
     return;
   }
   loading.value = true;
@@ -71,48 +79,48 @@ useWorkspaceListRefresh(load);
         <p class="subtitle">此处仅作待审订单索引；审批通过、驳回等操作统一在个人 OA 中处理</p>
       </div>
       <div class="actions">
-        <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
+        <CompatButton icon="i-lucide-refresh-cw" :loading="loading" @click="load">刷新</CompatButton>
       </div>
     </div>
 
-    <el-table
-      v-loading="loading"
+    <CompatTable
+      :loading="loading"
       :data="rows"
       stripe
       style="width: 100%"
       empty-text="暂无待审销售单"
       @row-click="goToUnifiedOa"
     >
-      <el-table-column prop="orderNumber" label="订单号" min-width="180" />
-      <el-table-column prop="customerName" label="客户" min-width="180">
+      <CompatTableColumn prop="orderNumber" label="订单号" min-width="180" />
+      <CompatTableColumn prop="customerName" label="客户" min-width="180">
         <template #default="{ row }">
           {{ row.customerName || row.customerId }}
         </template>
-      </el-table-column>
-      <el-table-column prop="totalAmount" label="总金额" min-width="140" align="right">
+      </CompatTableColumn>
+      <CompatTableColumn prop="totalAmount" label="总金额" min-width="140" align="right">
         <template #default="{ row }">
           {{ formatAmount(row.totalAmount) }}
         </template>
-      </el-table-column>
-      <el-table-column prop="orderDate" label="下单日期" min-width="120" />
-      <el-table-column prop="salesperson" label="业务员" min-width="120">
+      </CompatTableColumn>
+      <CompatTableColumn prop="orderDate" label="下单日期" min-width="120" />
+      <CompatTableColumn prop="salesperson" label="业务员" min-width="120">
         <template #default="{ row }">
           {{ row.salesperson || '-' }}
         </template>
-      </el-table-column>
-      <el-table-column label="状态" min-width="120">
+      </CompatTableColumn>
+      <CompatTableColumn label="状态" min-width="120">
         <template #default>
-          <el-tag type="warning" effect="light">待 OA 审批</el-tag>
+          <CompatTag type="warning" effect="light">待 OA 审批</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column label="操作" width="120" align="center" fixed="right">
+      </CompatTableColumn>
+      <CompatTableColumn label="操作" width="120" align="center" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click.stop="goToUnifiedOa">前往 OA</el-button>
+          <CompatButton link type="primary" @click.stop="goToUnifiedOa">前往 OA</CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
-    <el-pagination
+    <CompatPagination
       v-if="pagination.total > 0"
       class="pagination"
       :current-page="pagination.page"
@@ -143,14 +151,14 @@ useWorkspaceListRefresh(load);
 }
 .page-header .subtitle {
   font-size: 13px;
-  color: #909399;
+  color: var(--cs-muted);
   margin: 0;
 }
 .pagination {
   margin-top: 16px;
   justify-content: flex-end;
 }
-:deep(.el-table__row) {
+:deep(tbody tr) {
   cursor: pointer;
 }
 </style>

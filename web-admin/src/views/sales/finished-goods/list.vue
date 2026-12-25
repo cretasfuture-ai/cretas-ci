@@ -18,8 +18,25 @@ import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useBusinessMode } from '@/composables/useBusinessMode';
 import { get } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Refresh, Search, Plus } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
 import { formatAmount } from '@/utils/tableFormatters';
 import type { PageResponse, TableRow } from '@/types/api';
 import { RowActionMenu } from '@/components/list';
@@ -34,6 +51,8 @@ import {
   type FgAdjustmentReferenceType,
 } from '@/api/finishedGoods';
 import { useFinishedGoodsOwnership } from './useFinishedGoodsOwnership';
+
+const { notify, confirmBox } = useSalesFeedback();
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -69,7 +88,7 @@ function rowActionsFor(row: TableRow) {
   );
 }
 
-// Issue #752 / #761 follow-up: view-detail 之前用 ElMessageBox.alert 占位,
+// Issue #752 / #761 follow-up: view-detail 之前用 alert dialog 占位,
 // 现在跳独立 detail route (views/sales/finished-goods/detail.vue, router.name=SalesFinishedGoodsDetail).
 //
 // 2026-05-18 (#860 follow-up): view-price-history 接 GET /customer-price-history
@@ -90,7 +109,7 @@ function openPriceHistory(row: TableRow) {
     || ''
   );
   if (!ptid) {
-    ElMessage.warning('当前行缺少产品类型 ID, 无法查询价格历史');
+    notify.warning('当前行缺少产品类型 ID, 无法查询价格历史');
     return;
   }
   const lbl = String(
@@ -203,7 +222,7 @@ async function onOpeningProductChange(productTypeId: string) {
     if (requestSeq !== openingPackagingLoadSeq
       || openingForm.value.productTypeId !== productTypeId) return;
     openingPackagingLoadFailed.value = true;
-    ElMessage.error('包装规格加载失败，请重试后再入库');
+    notify.error('包装规格加载失败，请重试后再入库');
   }
 }
 
@@ -224,19 +243,19 @@ function openOpeningDialog() {
 
 async function submitOpening() {
   if (!factoryId.value) return;
-  if (!openingForm.value.productTypeId) { ElMessage.warning('请选择产品类型'); return; }
-  if (!openingForm.value.batchNumber.trim()) { ElMessage.warning('请输入批次号'); return; }
+  if (!openingForm.value.productTypeId) { notify.warning('请选择产品类型'); return; }
+  if (!openingForm.value.batchNumber.trim()) { notify.warning('请输入批次号'); return; }
   if (!openingForm.value.producedQuantity || openingForm.value.producedQuantity <= 0) {
-    ElMessage.warning('请输入有效的期初数量'); return;
+    notify.warning('请输入有效的期初数量'); return;
   }
-  if (!openingForm.value.unit.trim()) { ElMessage.warning('请输入单位'); return; }
+  if (!openingForm.value.unit.trim()) { notify.warning('请输入单位'); return; }
   if (openingPackagingLoadFailed.value) {
-    ElMessage.warning('包装规格加载失败，请重试后再入库'); return;
+    notify.warning('包装规格加载失败，请重试后再入库'); return;
   }
   if (openingPackagingOptions.value.length > 1 && !openingForm.value.packagingSpecId) {
-    ElMessage.warning('该产品有多个装箱规格，请选择本次入库使用的箱规'); return;
+    notify.warning('该产品有多个装箱规格，请选择本次入库使用的箱规'); return;
   }
-  if (!openingForm.value.productionDate) { ElMessage.warning('请选择生产日期'); return; }
+  if (!openingForm.value.productionDate) { notify.warning('请选择生产日期'); return; }
 
   openingSubmitting.value = true;
   try {
@@ -248,11 +267,11 @@ async function submitOpening() {
       remark: openingForm.value.remark?.trim() || undefined,
     });
     if (res.success) {
-      ElMessage.success('期初入库成功');
+      notify.success('期初入库成功');
       openingDialogVisible.value = false;
       void loadData();
     } else {
-      ElMessage({ message: res.message || '期初入库失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '期初入库失败', duration: 0, showClose: true });
     }
   } catch (e: unknown) {
     const err = e as {
@@ -267,7 +286,7 @@ async function submitOpening() {
       // 批次号重复 — fool-proof: offer to view existing
       const displayMsg = msg || `批次号 "${openingForm.value.batchNumber}" 已存在`;
       try {
-        await ElMessageBox.confirm(
+        await confirmBox(
           `${displayMsg}${hint ? `\n提示: ${hint}` : ''}`,
           '批次号重复',
           { confirmButtonText: '查看现有批次', cancelButtonText: '重新填写', type: 'warning' }
@@ -280,7 +299,7 @@ async function submitOpening() {
         // user chose to re-fill — keep dialog open
       }
     } else if (!err?.actionHint) {
-      ElMessage({ message: msg || '期初入库失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: msg || '期初入库失败', duration: 0, showClose: true });
     }
   } finally {
     openingSubmitting.value = false;
@@ -321,8 +340,8 @@ function adjustAvailableQty(row: TableRow): number {
 
 async function submitAdjust() {
   if (!factoryId.value || !adjustTargetRow.value) return;
-  if (adjustForm.value.adjustmentQuantity === 0) { ElMessage.warning('调整数量不能为 0'); return; }
-  if (!adjustForm.value.reason.trim()) { ElMessage.warning('请填写调整原因'); return; }
+  if (adjustForm.value.adjustmentQuantity === 0) { notify.warning('调整数量不能为 0'); return; }
+  if (!adjustForm.value.reason.trim()) { notify.warning('请填写调整原因'); return; }
 
   adjustSubmitting.value = true;
   try {
@@ -335,11 +354,11 @@ async function submitAdjust() {
       }
     );
     if (res.success) {
-      ElMessage.success('库存调整成功');
+      notify.success('库存调整成功');
       adjustDialogVisible.value = false;
       void loadData();
     } else {
-      ElMessage({ message: res.message || '库存调整失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '库存调整失败', duration: 0, showClose: true });
     }
   } catch (e: unknown) {
     const err = e as {
@@ -352,7 +371,7 @@ async function submitAdjust() {
       const fullMsg = msg
         ? `${msg}${hint ? `\n提示: ${hint}` : ''}`
         : '库存调整失败';
-      ElMessage({ message: fullMsg, type: 'error', duration: 0, showClose: true });
+      notify.error({ message: fullMsg, duration: 0, showClose: true });
     }
   } finally {
     adjustSubmitting.value = false;
@@ -372,14 +391,13 @@ async function handleVoidBatch(row: TableRow) {
 
   try {
     // fool-proof Rule 2: context header with 批次号 + 产品名
-    await ElMessageBox.confirm(
+    await confirmBox(
       '作废后该批次将不可恢复，且无法再出库或预留。请确认操作。',
       `作废批次 — ${batchLabel} (${productLabel})`,
       {
         confirmButtonText: '确认作废',
         cancelButtonText: '取消',
         type: 'warning',
-        confirmButtonClass: 'el-button--danger',
       }
     );
   } catch {
@@ -391,11 +409,11 @@ async function handleVoidBatch(row: TableRow) {
     const res = await voidFgBatch(factoryId.value, String(row.id));
     // 204 returns null data — success if no error thrown
     if (res === undefined || res === null || (res as { success?: boolean }).success !== false) {
-      ElMessage.success(`批次 ${batchLabel} 已作废`);
+      notify.success(`批次 ${batchLabel} 已作废`);
       void loadData();
     } else {
       const msg = (res as { message?: string }).message;
-      ElMessage({ message: msg || '作废失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: msg || '作废失败', duration: 0, showClose: true });
     }
   } catch (e: unknown) {
     const err = e as {
@@ -411,9 +429,9 @@ async function handleVoidBatch(row: TableRow) {
       const fullMsg = msg
         ? `${msg}${hint ? `\n提示: ${hint}` : ''}`
         : `批次 ${batchLabel} 已有出库或预留记录，无法作废`;
-      ElMessage({ message: fullMsg, type: 'error', duration: 0, showClose: true });
+      notify.error({ message: fullMsg, duration: 0, showClose: true });
     } else if (!err?.actionHint) {
-      ElMessage({ message: msg || '作废失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: msg || '作废失败', duration: 0, showClose: true });
     }
   }
 }
@@ -430,7 +448,7 @@ async function handleRowActionClick(actionId: string, row: TableRow): Promise<vo
     }
     case 'transfer': {
       try {
-        await ElMessageBox.confirm(
+        await confirmBox(
           `批次 ${batchLabel} 的调拨工作流尚未配置. 是否前去工作流设计器配置 TRANSFER 流程?`,
           '调拨工作流未配置',
           { confirmButtonText: '去配置', cancelButtonText: '取消', type: 'info' }
@@ -454,11 +472,11 @@ async function handleRowActionClick(actionId: string, row: TableRow): Promise<vo
       break;
     }
     default:
-      ElMessage.warning(`该操作暂不支持: ${actionId}`);
+      notify.warning(`该操作暂不支持: ${actionId}`);
   }
 }
 function openAiForRow(row: TableRow) {
-  ElMessage.info(`AIChat: inventory/${row.batchNumber || row.id} — 接 AiEntryDrawer 待 Day 9`);
+  notify.info(`AIChat: inventory/${row.batchNumber || row.id} — 接 AiEntryDrawer 待 Day 9`);
 }
 
 const loading = ref(false);
@@ -489,7 +507,7 @@ async function loadData() {
       tableData.value = rows;
       pagination.value.total = res.data.totalElements || 0;
     } else if (res.success === false) {
-      ElMessage.error(res.message || '加载成品数据失败');
+      notify.error(res.message || '加载成品数据失败');
     }
   } catch { /* axios interceptor already displayed error toast */ }
   finally { loading.value = false; }
@@ -539,7 +557,7 @@ function statusLabel(row: TableRow) {
 
 <template>
   <div class="page-wrapper">
-    <el-card class="page-card" shadow="never">
+    <UCard class="page-card" :ui="{ header: 'px-5 py-4 border-b border-default', body: 'flex-1 flex flex-col p-5' }">
       <template #header>
         <div class="card-header">
           <div class="header-left">
@@ -547,29 +565,29 @@ function statusLabel(row: TableRow) {
             <span class="data-count">共 {{ pagination.total }} 批</span>
           </div>
           <div class="header-right">
-            <el-input
+            <CompatInput
               v-model="searchKeyword"
               placeholder="搜索批次号 / 产品名"
               clearable
-              :prefix-icon="Search"
+              prefix-icon="i-lucide-search"
               style="width: 240px; margin-right: 12px;"
               @keyup.enter="handleSearch"
               @clear="handleSearchClear"
             />
-            <el-button type="primary" @click="handleSearch">搜索</el-button>
-            <el-button :icon="Refresh" @click="loadData">刷新</el-button>
-            <el-button
+            <CompatButton type="primary" @click="handleSearch">搜索</CompatButton>
+            <CompatButton icon="i-lucide-refresh-cw" @click="loadData">刷新</CompatButton>
+            <CompatButton
               v-if="canEdit"
               type="success"
-              :icon="Plus"
+              icon="i-lucide-plus"
               @click="openOpeningDialog"
-            >期初入库</el-button>
+            >期初入库</CompatButton>
           </div>
         </div>
       </template>
 
       <!-- fool-proof: explain when 期初入库 is appropriate -->
-      <el-alert
+      <CompatAlert
         type="info"
         :closable="false"
         show-icon
@@ -578,63 +596,63 @@ function statusLabel(row: TableRow) {
         description="正常入库来自「生产完工确认」自动写入。期初入库仅用于系统上线初始化 / Excel 结存导入，请勿日常使用。"
       />
 
-      <el-table :data="tableData" v-loading="loading" empty-text="暂无数据" stripe border style="width: 100%">
-        <el-table-column prop="batchNumber" label="批次号" width="170" />
-        <el-table-column label="产品" min-width="150" show-overflow-tooltip>
+      <CompatTable :data="tableData" :loading="loading" empty-text="暂无数据" stripe border style="width: 100%">
+        <CompatTableColumn prop="batchNumber" label="批次号" width="170" />
+        <CompatTableColumn label="产品" min-width="150" show-overflow-tooltip>
           <template #default="{ row }">{{ row.productName || row.productType?.name || row.productTypeId || '-' }}</template>
-        </el-table-column>
-        <el-table-column label="库存归属" min-width="230">
+        </CompatTableColumn>
+        <CompatTableColumn label="库存归属" min-width="230">
           <template #default="{ row }">
             <div class="ownership-cell">
-              <el-tag
+              <CompatTag
                 :type="ownershipPresentation(row).tagType"
                 size="small"
                 effect="plain"
-              >{{ ownershipPresentation(row).ownershipLabel }}</el-tag>
+              >{{ ownershipPresentation(row).ownershipLabel }}</CompatTag>
               <span
                 class="ownership-customer"
                 :class="{ 'is-error': ownershipPresentation(row).tagType === 'danger' }"
               >{{ ownershipPresentation(row).customerLabel }}</span>
             </div>
           </template>
-        </el-table-column>
-        <el-table-column prop="producedQuantity" label="生产数量" width="110" align="right" />
-        <el-table-column prop="shippedQuantity" label="已发货" width="100" align="right" />
-        <el-table-column prop="reservedQuantity" label="已预留" width="100" align="right" />
-        <el-table-column label="可用库存" width="110" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="producedQuantity" label="生产数量" width="110" align="right" />
+        <CompatTableColumn prop="shippedQuantity" label="已发货" width="100" align="right" />
+        <CompatTableColumn prop="reservedQuantity" label="已预留" width="100" align="right" />
+        <CompatTableColumn label="可用库存" width="110" align="right">
           <template #default="{ row }">
             <span :style="{ color: availableQty(row) <= 0 ? '#f56c6c' : '#303133', fontWeight: 600 }">
               {{ availableQty(row) }}
             </span>
           </template>
-        </el-table-column>
-        <el-table-column :label="t('warehouse.fgStock.quarantinedStock')" width="130" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('warehouse.fgStock.quarantinedStock')" width="130" align="right">
           <template #default="{ row }">
             <span
               data-testid="fg-quarantined-qty"
-              :style="{ color: quarantinedQty(row) > 0 ? '#e6a23c' : '#909399', fontWeight: quarantinedQty(row) > 0 ? 600 : 400 }"
+              :style="{ color: quarantinedQty(row) > 0 ? '#e6a23c' : 'var(--cs-muted)', fontWeight: quarantinedQty(row) > 0 ? 600 : 400 }"
             >
               {{ quarantinedQty(row) }}
             </span>
           </template>
-        </el-table-column>
-        <el-table-column prop="unit" label="单位" width="70" align="center" />
-        <el-table-column v-if="canViewPrice" prop="unitPrice" label="成本单价" width="110" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="unit" label="单位" width="70" align="center" />
+        <CompatTableColumn v-if="canViewPrice" prop="unitPrice" label="成本单价" width="110" align="right">
           <template #default="{ row }">{{ formatAmount(row.unitPrice) }}</template>
-        </el-table-column>
-        <el-table-column prop="productionDate" label="生产日期" width="120" />
-        <el-table-column prop="expireDate" label="过期日期" width="120" />
-        <el-table-column prop="storageLocation" label="库位" width="120" />
-        <el-table-column label="状态" min-width="200">
+        </CompatTableColumn>
+        <CompatTableColumn prop="productionDate" label="生产日期" width="120" />
+        <CompatTableColumn prop="expireDate" label="过期日期" width="120" />
+        <CompatTableColumn prop="storageLocation" label="库位" width="120" />
+        <CompatTableColumn label="状态" min-width="200">
           <template #default="{ row }">
-            <el-tag :type="statusType(row)" size="small">
+            <CompatTag :type="statusType(row)" size="small">
               {{ statusLabel(row) }}
-            </el-tag>
+            </CompatTag>
             <div>{{ stockHelp(row.status) }}</div>
             <HeldBatchLinks :rows="stockNotices.filter(b => b.batchId === row.id)" />
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="120" align="center" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="120" align="center" fixed="right">
           <template #default="{ row }">
             <RowActionMenu
               :actions="rowActionsFor(row)"
@@ -643,16 +661,16 @@ function statusLabel(row: TableRow) {
               @ai-trigger="() => openAiForRow(row)"
             />
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="pagination-wrapper">
-        <el-pagination v-model:current-page="pagination.page" v-model:page-size="pagination.size"
+        <CompatPagination v-model:current-page="pagination.page" v-model:page-size="pagination.size"
           :page-sizes="[10, 20, 50]" :total="pagination.total"
           layout="total, sizes, prev, pager, next, jumper"
           @current-change="handlePageChange" @size-change="handleSizeChange" />
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 价格历史 Dialog — #860 follow-up, 接 GET /customer-price-history -->
     <PriceHistoryDialog
@@ -662,14 +680,14 @@ function statusLabel(row: TableRow) {
     />
 
     <!-- ===== 期初入库 Dialog ===== -->
-    <el-dialog
+    <CompatDialog
       v-model="openingDialogVisible"
       title="期初入库"
       width="520px"
       :close-on-click-modal="false"
       destroy-on-close
     >
-      <el-alert
+      <CompatAlert
         type="warning"
         :closable="false"
         show-icon
@@ -677,9 +695,9 @@ function statusLabel(row: TableRow) {
         title="仅限期初导入"
         description="期初入库仅用于系统上线 / Excel 结存导入。批次号工厂内唯一，多 SKU 建议加后缀区分（如 46173-ZS / 46173-NJ / 46173-ZZB）。"
       />
-      <el-form label-width="90px">
-        <el-form-item label="产品" required>
-          <el-select
+      <CompatForm label-width="90px">
+        <CompatFormItem label="产品" required>
+          <CompatSelect
             v-model="openingForm.productTypeId"
             placeholder="请选择产品类型"
             filterable
@@ -688,91 +706,91 @@ function statusLabel(row: TableRow) {
             style="width: 100%"
             @change="onOpeningProductChange"
           >
-            <el-option
+            <CompatOption
               v-for="pt in productTypes"
               :key="pt.id"
               :label="pt.name"
               :value="pt.id"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="批次号" required>
-          <el-input
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="批次号" required>
+          <CompatInput
             v-model="openingForm.batchNumber"
             placeholder="如 OPN-20260101-001 或 OPN-001-ZS"
             clearable
           />
-        </el-form-item>
-        <el-form-item label="期初数量" required>
-          <el-input-number
+        </CompatFormItem>
+        <CompatFormItem label="期初数量" required>
+          <CompatInputNumber
             v-model="openingForm.producedQuantity"
             :min="0.01"
             :precision="2"
             :disabled="!openingForm.productTypeId"
             style="width: 160px;"
           />
-          <el-select
+          <CompatSelect
             v-model="openingForm.unit"
             placeholder="单位"
             :disabled="!openingForm.productTypeId"
             style="width: 100px; margin-left: 8px;"
             @change="onOpeningUnitChange"
           >
-            <el-option v-for="unit in openingUnitOptions" :key="unit" :label="unit" :value="unit" />
-          </el-select>
-        </el-form-item>
-        <el-alert
+            <CompatOption v-for="unit in openingUnitOptions" :key="unit" :label="unit" :value="unit" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatAlert
           v-if="openingPackagingLoadFailed"
           title="包装规格加载失败，请重试后再入库"
           type="error"
           :closable="false"
           show-icon
         >
-          <el-button link type="primary" @click="onOpeningProductChange(openingForm.productTypeId)">重新加载包装规格</el-button>
-        </el-alert>
-        <el-form-item v-if="openingPackagingOptions.length > 0" label="包装规格"
+          <CompatButton link type="primary" @click="onOpeningProductChange(openingForm.productTypeId)">重新加载包装规格</CompatButton>
+        </CompatAlert>
+        <CompatFormItem v-if="openingPackagingOptions.length > 0" label="包装规格"
           :required="openingPackagingOptions.length > 1">
-          <el-select
+          <CompatSelect
             v-model="openingForm.packagingSpecId"
             :placeholder="openingPackagingOptions.length > 1 ? '请选择本次箱规' : '默认箱规'"
             style="width: 100%"
           >
-            <el-option
+            <CompatOption
               v-for="spec in openingPackagingOptions"
               :key="spec.id"
               :label="`1${spec.packageUnit}=${Number(spec.conversionFactor)}${spec.baseUnit}`"
               :value="spec.id"
             />
-          </el-select>
+          </CompatSelect>
           <div class="form-tip">同一 SKU 有多种装箱数量时，本次按哪一种入库必须明确选择</div>
-        </el-form-item>
-        <el-form-item label="生产日期" required>
-          <el-date-picker
+        </CompatFormItem>
+        <CompatFormItem label="生产日期" required>
+          <CompatDatePicker
             v-model="openingForm.productionDate"
             type="date"
             placeholder="选择生产日期"
             value-format="YYYY-MM-DD"
             style="width: 100%"
           />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput
             v-model="openingForm.remark"
             type="textarea"
             :rows="2"
             placeholder="可选备注"
             clearable
           />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="openingDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="openingSubmitting" @click="submitOpening">确认入库</el-button>
+        <CompatButton @click="openingDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="openingSubmitting" @click="submitOpening">确认入库</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- ===== 调整库存 Dialog ===== -->
-    <el-dialog
+    <CompatDialog
       v-model="adjustDialogVisible"
       :title="`调整库存 — ${adjustTargetRow?.batchNumber || ''} (${adjustTargetRow?.productName || adjustTargetRow?.productTypeId || '-'})`"
       width="480px"
@@ -780,82 +798,79 @@ function statusLabel(row: TableRow) {
       destroy-on-close
     >
       <!-- fool-proof Rule 1: 预先显示当前库存边界 -->
-      <el-descriptions v-if="adjustTargetRow" :column="3" border size="small" style="margin-bottom: 16px;">
-        <el-descriptions-item label="可用库存">
+      <CompatDescriptions v-if="adjustTargetRow" :column="3" border size="small" style="margin-bottom: 16px;">
+        <CompatDescriptionsItem label="可用库存">
           <span :style="{ fontWeight: 600, color: adjustAvailableQty(adjustTargetRow) <= 0 ? '#f56c6c' : '#303133' }">
             {{ adjustAvailableQty(adjustTargetRow) }} {{ adjustTargetRow.unit || '' }}
           </span>
-        </el-descriptions-item>
-        <el-descriptions-item label="已发货">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="已发货">
           {{ Number(adjustTargetRow.shippedQuantity) || 0 }} {{ adjustTargetRow.unit || '' }}
-        </el-descriptions-item>
-        <el-descriptions-item label="已预留">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="已预留">
           {{ Number(adjustTargetRow.reservedQuantity) || 0 }} {{ adjustTargetRow.unit || '' }}
-        </el-descriptions-item>
-      </el-descriptions>
+        </CompatDescriptionsItem>
+      </CompatDescriptions>
 
-      <el-form label-width="90px">
-        <el-form-item label="调整数量" required>
-          <el-input-number
+      <CompatForm label-width="90px">
+        <CompatFormItem label="调整数量" required>
+          <CompatInputNumber
             v-model="adjustForm.adjustmentQuantity"
             :precision="2"
             placeholder="正数增加，负数减少"
             style="width: 180px;"
           />
-          <span v-if="adjustTargetRow" style="margin-left: 8px; font-size: 12px; color: #909399;">
+          <span v-if="adjustTargetRow" style="margin-left: 8px; font-size: 12px; color: var(--cs-muted);">
             调整后可用:
             <strong :style="{ color: (adjustAvailableQty(adjustTargetRow) + adjustForm.adjustmentQuantity) < 0 ? '#f56c6c' : '#303133' }">
               {{ (adjustAvailableQty(adjustTargetRow) + adjustForm.adjustmentQuantity).toFixed(2) }}
             </strong>
             {{ adjustTargetRow.unit || '' }}
           </span>
-        </el-form-item>
-        <el-form-item label="原因类型" required>
-          <el-select v-model="adjustForm.referenceType" style="width: 100%">
-            <el-option
+        </CompatFormItem>
+        <CompatFormItem label="原因类型" required>
+          <CompatSelect v-model="adjustForm.referenceType" style="width: 100%">
+            <CompatOption
               v-for="opt in ADJUST_REF_TYPES"
               :key="opt.value"
               :label="opt.label"
               :value="opt.value"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="调整原因" required>
-          <el-input
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="调整原因" required>
+          <CompatInput
             v-model="adjustForm.reason"
             type="textarea"
             :rows="2"
             placeholder="请说明调整原因"
             clearable
           />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="adjustDialogVisible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="adjustDialogVisible = false">取消</CompatButton>
+        <CompatButton
           type="primary"
           :loading="adjustSubmitting"
           :disabled="adjustForm.adjustmentQuantity === 0"
           @click="submitAdjust"
-        >确认调整</el-button>
+        >确认调整</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <style lang="scss" scoped>
 .page-wrapper { height: 100%; width: 100%; display: flex; flex-direction: column; }
-.page-card { flex: 1; display: flex; flex-direction: column;
-  :deep(.el-card__header) { padding: 16px 20px; border-bottom: 1px solid #ebeef5; }
-  :deep(.el-card__body) { flex: 1; display: flex; flex-direction: column; padding: 20px; }
-}
+.page-card { flex: 1; display: flex; flex-direction: column; }
 .card-header { display: flex; justify-content: space-between; align-items: center;
   .header-left { display: flex; align-items: baseline; gap: 12px;
     .page-title { font-size: 16px; font-weight: 600; color: #303133; }
-    .data-count { font-size: 13px; color: #909399; }
+    .data-count { font-size: 13px; color: var(--cs-muted); }
   }
 }
-.pagination-wrapper { display: flex; justify-content: flex-end; padding-top: 16px; border-top: 1px solid #ebeef5; margin-top: 16px; }
+.pagination-wrapper { display: flex; justify-content: flex-end; padding-top: 16px; border-top: 1px solid var(--cs-border); margin-top: 16px; }
 .ownership-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; line-height: 1.3; }
 .ownership-customer { color: #606266; white-space: normal; word-break: break-word; }
 .ownership-customer.is-error { color: #f56c6c; font-weight: 600; }

@@ -73,7 +73,7 @@ onMounted(load);
         <UCard><div class="label">{{ t('sales.reports_salesperson_performance.text_25f879d50e33') }}</div><div class="value">{{ data.rank.length }}</div></UCard>
       </div>
 
-      <CompatTable class="cs-table" v-loading="loading" :data="data.rank" stripe :empty-text="t('sales.reports_salesperson_performance.empty_text_82c0f7c2d1b0')">
+      <CompatTable class="cs-table" :loading="loading" :data="data.rank" stripe :empty-text="t('sales.reports_salesperson_performance.empty_text_82c0f7c2d1b0')">
         <CompatTableColumn prop="rank" :label="t('sales.reports_salesperson_performance.label_6570a98f2850')" width="70" />
         <CompatTableColumn :label="t('sales.reports_salesperson_performance.label_5403222964c4')" min-width="140">
           <template #default="{ row }">{{ row.salespersonName ?? '—' }}</template>
@@ -106,7 +106,7 @@ onMounted(load);
   .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; h2 { margin: 0; } .filter { display: flex; gap: 12px; } }
   .block { margin-bottom: 16px; }
   .kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
-  .label { font-size: 12px; color: #909399; }
+  .label { font-size: 12px; color: var(--cs-muted); }
   .value { font-size: 20px; font-weight: 600; margin-top: 4px; &.primary { color: var(--el-color-primary); } }
   .warn { color: var(--el-color-warning); }
 }

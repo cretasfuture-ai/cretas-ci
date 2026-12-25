@@ -17,66 +17,77 @@
         <span>工厂级权限覆盖 (Layer 2 · 仅影响 <code>{{ factoryId }}</code>)</span>
       </div>
       <div class="actions">
-        <el-tag v-if="dirty.size === 0" type="info" size="small">已同步</el-tag>
-        <el-tag v-else type="warning" size="small">{{ dirty.size }} 处未保存</el-tag>
-        <el-button
+        <CompatTag v-if="dirty.size === 0" type="info" size="small">已同步</CompatTag>
+        <CompatTag v-else type="warning" size="small">{{ dirty.size }} 处未保存</CompatTag>
+        <CompatButton
           :disabled="dirty.size === 0"
           :loading="saving"
           type="primary"
           size="small"
           @click="save"
           style="margin-left: 8px"
-        >保存 {{ dirty.size > 0 ? '(' + dirty.size + ')' : '' }}</el-button>
-        <el-button size="small" @click="load">刷新</el-button>
+        >保存 {{ dirty.size > 0 ? '(' + dirty.size + ')' : '' }}</CompatButton>
+        <CompatButton size="small" @click="load">刷新</CompatButton>
       </div>
     </div>
 
-    <el-alert type="info" :closable="false" show-icon style="margin: 8px 0">
+    <CompatAlert type="info" :closable="false" show-icon style="margin: 8px 0">
  <strong>灰斜体</strong> = 继承平台默认 (L1) · <strong>加粗</strong> = 本工厂覆盖 (L2) · 点 清除覆盖, 恢复 L1.
       全平台默认权限由平台管理员在 <a href="#/system/role-permissions" target="_blank">/system/role-permissions</a> 维护.
-    </el-alert>
+    </CompatAlert>
 
-    <el-table v-loading="loading" :data="rows" border size="small" max-height="520" stripe>
-      <el-table-column prop="role" label="角色" width="180" fixed>
+    <CompatTable :loading="loading" :data="rows" border size="small" max-height="520" stripe>
+      <CompatTableColumn prop="role" label="角色" width="180" fixed>
         <template #default="{ row }">
-          <el-tag v-if="row.role === 'platform_admin' || row.role === 'factory_super_admin'" type="danger" size="small">{{ row.role }}</el-tag>
-          <el-tag v-else-if="row.role === 'unactivated'" type="info" size="small">{{ row.role }}</el-tag>
+          <CompatTag v-if="row.role === 'platform_admin' || row.role === 'factory_super_admin'" type="danger" size="small">{{ row.role }}</CompatTag>
+          <CompatTag v-else-if="row.role === 'unactivated'" type="info" size="small">{{ row.role }}</CompatTag>
           <span v-else>{{ row.role }}</span>
         </template>
-      </el-table-column>
-      <el-table-column v-for="m in modules" :key="m" :label="m" align="center" width="110">
+      </CompatTableColumn>
+      <CompatTableColumn v-for="m in modules" :key="m" :label="m" align="center" width="110">
         <template #default="{ row }">
           <div class="cell">
-            <el-select
+            <CompatSelect
               :model-value="row.effective[m]"
               size="small"
               style="width: 64px"
               :class="{ overridden: isOverridden(row.role, m), inherited: !isOverridden(row.role, m) }"
               @change="(val: string) => setOverride(row.role, m, val)"
             >
-              <el-option label="rw" value="rw" />
-              <el-option label="r" value="r" />
-              <el-option label="w" value="w" />
-              <el-option label="-" value="-" />
-            </el-select>
-            <el-button
+              <CompatOption label="rw" value="rw" />
+              <CompatOption label="r" value="r" />
+              <CompatOption label="w" value="w" />
+              <CompatOption label="-" value="-" />
+            </CompatSelect>
+            <CompatButton
               v-if="isOverridden(row.role, m)"
               link
               size="small"
               title="清除覆盖, 恢复 L1 默认"
               @click="resetOverride(row.role, m)"
- ></el-button>
+ ></CompatButton>
           </div>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatOption,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback';
 import { get } from '@/api/request';
+
+const { notify } = usePlatformAFeedback();
 import {
   getPlatformPermissions,
   getFactoryOverride,
@@ -166,7 +177,7 @@ async function load() {
       return { role: roleCode, l1, l2, effective };
     });
   } catch (e: any) {
-    if (current()) ElMessage.error('加载权限矩阵失败: ' + (e?.message || 'unknown'));
+    if (current()) notify.error('加载权限矩阵失败: ' + (e?.message || 'unknown'));
   } finally {
     if (current()) loading.value = false;
   }
@@ -214,11 +225,11 @@ async function save() {
     }
     if (!current()) return;
     if (failed.length === 0) {
-      ElMessage.success(`已保存 ${succeeded.length} 处覆盖`);
+      notify.success(`已保存 ${succeeded.length} 处覆盖`);
       dirty.value.clear();
       dirty.value = new Map();
     } else {
-      ElMessage.warning(`部分失败: 成功 ${succeeded.length} / 失败 ${failed.length}. 失败项保留, 请查看 console.`);
+      notify.warning(`部分失败: 成功 ${succeeded.length} / 失败 ${failed.length}. 失败项保留, 请查看 console.`);
       const newDirty = new Map<string, DirtyCell>();
       for (const f of failed) newDirty.set(key(f.role, f.module), f);
       dirty.value = newDirty;
@@ -242,11 +253,11 @@ onMounted(load);
 .title code { background: var(--el-fill-color-light); padding: 1px 6px; border-radius: 3px; }
 .actions { display: flex; align-items: center; }
 .cell { display: flex; align-items: center; gap: 4px; justify-content: center; }
-:deep(.el-select.inherited .el-input__inner) {
+:deep(.inherited button) {
   color: var(--el-text-color-placeholder);
   font-style: italic;
 }
-:deep(.el-select.overridden .el-input__inner) {
+:deep(.overridden button) {
   color: var(--el-color-primary);
   font-weight: bold;
 }

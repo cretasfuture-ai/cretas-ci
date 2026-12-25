@@ -1,6 +1,7 @@
 import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import type { SourceIndividual } from '@/api/sourceIndividual';
 
 /**
@@ -14,6 +15,14 @@ import type { SourceIndividual } from '@/api/sourceIndividual';
  */
 
 const routeMock: { query: Record<string, string> } = { query: {} };
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('vue-router', () => ({
   useRoute: () => routeMock,
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -45,7 +54,7 @@ async function mountPage() {
     data: { content: [ROW], page: 1, size: 20, totalElements: 1, totalPages: 1 },
     message: '',
   });
-  const wrapper = mount(SourceIndividualsPage, { global: { plugins: [ElementPlus] }, attachTo: document.body });
+  const wrapper = mount(SourceIndividualsPage, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs }, attachTo: document.body });
   await flushPromises();
   return wrapper;
 }

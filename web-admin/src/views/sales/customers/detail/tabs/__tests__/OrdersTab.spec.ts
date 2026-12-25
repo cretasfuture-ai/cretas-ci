@@ -9,6 +9,14 @@ import { ref, defineComponent, h } from 'vue';
 import OrdersTab from '../OrdersTab.vue';
 
 const mockGet = vi.fn();
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/request', () => ({
   get: (...args: any[]) => mockGet(...args),
 }));

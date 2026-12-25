@@ -86,7 +86,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import { useRoute } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import { getIncomeStatement, type IncomeStatementDTO } from '@/api/financeReport';
 import { readIncomeMonthRange, readMonthRange } from '@/utils/financeReportPeriod';
@@ -102,6 +102,7 @@ const STATEMENT_COLUMNS = [
 ];
 
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const factoryId = computed(() => authStore.factoryId);
 const route = useRoute();
 
@@ -210,7 +211,7 @@ async function load() {
     if (current !== requestSequence) return;
     const msg = e instanceof Error ? e.message : String(e);
     errorMessage.value = msg;
-    ElMessage({ message: msg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: msg, duration: 0, showClose: true });
   } finally {
     if (current === requestSequence) loading.value = false;
   }

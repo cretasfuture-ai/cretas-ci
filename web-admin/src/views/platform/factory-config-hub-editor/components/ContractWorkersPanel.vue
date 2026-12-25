@@ -6,72 +6,93 @@
 <template>
   <div class="temp-workers-panel">
     <div class="toolbar">
-      <el-button type="primary" @click="openCreate">新增临时工</el-button>
-      <el-button @click="loadData">刷新</el-button>
+      <CompatButton type="primary" @click="openCreate">新增临时工</CompatButton>
+      <CompatButton @click="loadData">刷新</CompatButton>
     </div>
 
-    <el-table v-loading="loading" :data="rows" stripe>
-      <el-table-column prop="workerId" label="员工ID" width="100" />
-      <el-table-column prop="hireDate" label="入职日期" width="120" />
-      <el-table-column prop="expectedEndDate" label="预计结束" width="120" />
-      <el-table-column label="状态" width="120">
+    <CompatTable :loading="loading" :data="rows" stripe>
+      <CompatTableColumn prop="workerId" label="员工ID" width="100" />
+      <CompatTableColumn prop="hireDate" label="入职日期" width="120" />
+      <CompatTableColumn prop="expectedEndDate" label="预计结束" width="120" />
+      <CompatTableColumn label="状态" width="120">
         <template #default="{ row }">
-          <el-tag v-if="row.convertedToPermanent" type="success">已转正</el-tag>
-          <el-tag v-else type="warning">临时工</el-tag>
+          <CompatTag v-if="row.convertedToPermanent" type="success">已转正</CompatTag>
+          <CompatTag v-else type="warning">临时工</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column prop="currentSkillLevel" label="技能等级" width="100" />
-      <el-table-column prop="avgEfficiency" label="平均效率" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn prop="currentSkillLevel" label="技能等级" width="100" />
+      <CompatTableColumn prop="avgEfficiency" label="平均效率" width="100">
         <template #default="{ row }">
           {{ (row.avgEfficiency * 100).toFixed(1) }}%
         </template>
-      </el-table-column>
-      <el-table-column prop="reliabilityScore" label="可靠性" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn prop="reliabilityScore" label="可靠性" width="100">
         <template #default="{ row }">
           {{ (row.reliabilityScore * 100).toFixed(1) }}%
         </template>
-      </el-table-column>
-      <el-table-column prop="daysEmployed" label="在职天" width="100" />
-      <el-table-column label="操作" width="150" fixed="right">
+      </CompatTableColumn>
+      <CompatTableColumn prop="daysEmployed" label="在职天" width="100" />
+      <CompatTableColumn label="操作" width="150" fixed="right">
         <template #default="{ row }">
-          <el-button
+          <CompatButton
             v-if="!row.convertedToPermanent"
             type="success"
             size="small"
             @click="onConvert(row)"
           >
             转正
-          </el-button>
+          </CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
-    <el-dialog v-model="createOpen" title="新增临时工记录" width="500px">
-      <el-form :model="createForm" label-width="120px">
-        <el-form-item label="员工 ID" required>
-          <el-input-number v-model="createForm.workerId" :min="1" />
-        </el-form-item>
-        <el-form-item label="入职日期" required>
-          <el-date-picker v-model="createForm.hireDate" type="date" value-format="YYYY-MM-DD" />
-        </el-form-item>
-        <el-form-item label="预计结束日期">
-          <el-date-picker v-model="createForm.expectedEndDate" type="date" value-format="YYYY-MM-DD" />
-        </el-form-item>
-        <el-form-item label="初始技能等级">
-          <el-input-number v-model="createForm.initialSkillLevel" :min="1" :max="10" />
-        </el-form-item>
-      </el-form>
+    <CompatDialog v-model="createOpen" title="新增临时工记录" width="500px">
+      <CompatForm :model="createForm" label-width="120px">
+        <CompatFormItem label="员工 ID" required>
+          <CompatInputNumber v-model="createForm.workerId" :min="1" />
+        </CompatFormItem>
+        <CompatFormItem label="入职日期" required>
+          <CompatDatePicker
+            :model-value="createForm.hireDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            @update:model-value="(v) => { createForm.hireDate = typeof v === 'string' ? v : undefined }"
+          />
+        </CompatFormItem>
+        <CompatFormItem label="预计结束日期">
+          <CompatDatePicker
+            :model-value="createForm.expectedEndDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            @update:model-value="(v) => { createForm.expectedEndDate = typeof v === 'string' ? v : undefined }"
+          />
+        </CompatFormItem>
+        <CompatFormItem label="初始技能等级">
+          <CompatInputNumber v-model="createForm.initialSkillLevel" :min="1" :max="10" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="createOpen = false">取消</el-button>
-        <el-button type="primary" :loading="creating" @click="onCreate">创建</el-button>
+        <CompatButton @click="createOpen = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="creating" @click="onCreate">创建</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInputNumber,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import {
   listTempWorkers,
   createTempWorker,
@@ -79,6 +100,8 @@ import {
   type TempWorker,
 } from '@/api/factoryConfigHub'
 import { toDateString } from '@/utils/dateFormat'
+
+const { notify, confirmBox } = usePlatformAFeedback()
 
 interface Props {
   factoryId: string
@@ -117,18 +140,18 @@ function openCreate() {
 
 async function onCreate() {
   if (!createForm.workerId) {
-    ElMessage.warning('请填写员工 ID')
+    notify.warning('请填写员工 ID')
     return
   }
   if (!createForm.hireDate) {
-    ElMessage.warning('请选择入职日期')
+    notify.warning('请选择入职日期')
     return
   }
   creating.value = true
   try {
     const res = await createTempWorker(props.factoryId, createForm)
     if (res.success) {
-      ElMessage.success('已新增临时工记录')
+      notify.success('已新增临时工记录')
       createOpen.value = false
       await loadData()
     }
@@ -138,7 +161,7 @@ async function onCreate() {
 }
 
 async function onConvert(row: TempWorker) {
-  await ElMessageBox.confirm(
+  await confirmBox(
     `确认将员工 ${row.workerId} 转为正式工?`,
     '转正确认',
     { type: 'warning' },
@@ -152,12 +175,12 @@ async function onConvert(row: TempWorker) {
         convertedToPermanent: true,
         conversionDate: today,
       })
-      ElMessage.success('已转正')
+      notify.success('已转正')
       await loadData()
     } catch (e: any) {
       const errorCode = e?.response?.data?.errorCode
       if (errorCode === 'VERSION_CONFLICT') {
-        ElMessage.warning('记录被他人修改, 刷新后重试')
+        notify.warning('记录被他人修改, 刷新后重试')
         await loadData()
       }
     }

@@ -1,5 +1,4 @@
 import { flushPromises, shallowMount } from '@vue/test-utils';
-import { ElMessageBox } from 'element-plus';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { STEP_LIST_FALLBACK_TEXT } from '../../lib/stepGraph';
 
@@ -39,6 +38,19 @@ const api = vi.hoisted(() => ({
 
 vi.mock('@/store/modules/auth', () => ({
   useAuthStore: () => ({ factoryId: 'F006' }),
+}));
+const feedback = vi.hoisted(() => ({
+  confirmBox: vi.fn(),
+  alertBox: vi.fn(),
+  promptBox: vi.fn(),
+}));
+vi.mock('@/views/platform/platformAFeedback', () => ({
+  usePlatformAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: feedback.confirmBox,
+    alertBox: feedback.alertBox,
+    promptBox: feedback.promptBox,
+  }),
 }));
 vi.mock('@/api/approvalWorkflow', () => api);
 
@@ -127,7 +139,7 @@ describe('退回画布的横幅文案 —— 每种原因都必须精确匹配�
   });
 
   it('主动切换画布后的返回提示同样独占一行，不遮挡画布操作', async () => {
-    const confirmation = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    feedback.confirmBox.mockResolvedValueOnce('confirm');
     const wrapper = await mountWithDto(makeDto(LINEAR_NODES, LINEAR_EDGES));
     await wrapper.get('[data-testid="switch-to-graph"]').trigger('click');
     await flushPromises();
@@ -137,7 +149,6 @@ describe('退回画布的横幅文案 —— 每种原因都必须精确匹配�
     expect(wrapper.find('.editor-body .graph-mode-back').exists()).toBe(false);
     expect(wrapper.get('[data-testid="switch-to-step-list"]').exists()).toBe(true);
     wrapper.unmount();
-    confirmation.mockRestore();
   });
 
   it('unknown-node（悬空连线，端点不存在）：横幅精确等于该原因的文案，⛔ 不是静默丢配置', async () => {

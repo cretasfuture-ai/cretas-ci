@@ -48,7 +48,7 @@ const input = defineComponent({
 it('opens with today, provides missing-field feedback, and sends keyboard-entered dates', async () => {
   const wrapper = shallowMount(PriceList, {
     global: { stubs: { UModal: modal, UFormField: pass, UButton: button, UInput: input,
-      OrderDeliveryDatePicker: false, ElInput: input, ElDatePicker: true } },
+      OrderDeliveryDatePicker: false, CompatInput: input, CompatDatePicker: true } },
   });
   const open = wrapper.findAll('button').find(candidate => candidate.text() === '新建价格表')!;
   await open.trigger('click');

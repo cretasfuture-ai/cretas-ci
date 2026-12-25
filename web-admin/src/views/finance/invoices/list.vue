@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post } from '@/api/request';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import { formatAmount } from '@/utils/tableFormatters';
 import { formatDateTime } from '@/utils/dateFormat';
 import { handleCatchError } from '@/utils/errorToast';
@@ -26,6 +26,7 @@ import SalesConfirmModal from '@/views/sales/components/SalesConfirmModal.vue';
 import { financeStatusColor } from '../financeDisplay';
 
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const permissionStore = usePermissionStore();
 const route = useRoute();
 const factoryId = computed(() => authStore.factoryId);
@@ -42,10 +43,10 @@ function handleWorkflowNodeClick(nodeId: string) {
   statusFilter.value = primary;
   pagination.value.page = 0;
   loadData();
-  ElMessage.success(`已切到 "${getBucketLabel('finance', nodeId)}" (显示状态: ${enumLabel(primary, INVOICE_STATUS_LABELS)}). finance 是 Invoice+Payment 复合, done 节点实为 payment.VERIFIED 但本表仅 invoice — 详情请去收款管理.`);
+  notify.success(`已切到 "${getBucketLabel('finance', nodeId)}" (显示状态: ${enumLabel(primary, INVOICE_STATUS_LABELS)}). finance 是 Invoice+Payment 复合, done 节点实为 payment.VERIFIED 但本表仅 invoice — 详情请去收款管理.`);
 }
 function handleWorkflowAITrigger() {
-  ElMessage.info('AI 入口待 Day 7 接入');
+  notify.info('AI 入口待 Day 7 接入');
 }
 
 const loading = ref(false);
@@ -101,7 +102,7 @@ async function retryFailedTodo(todo: FailedInvoiceTodo) {
   if (ok === null) return;
   try {
     await post(`/${factoryId.value}/finance/invoice-todos/${todo.salesOrderId}/retry`, {});
-    ElMessage.success('已重新排队，系统将自动重试');
+    notify.success('已重新排队，系统将自动重试');
     await loadFailedTodos();
   } catch (error) {
     handleCatchError(error, '重新排队失败');
@@ -172,7 +173,7 @@ async function handleAction(id: string, action: 'approve' | 'reject' | 'issue') 
       if (ok === null) return;
       await post(`/${factoryId.value}/finance/invoices/${id}/${action}`);
     }
-    ElMessage.success(`${labels[action]}成功`);
+    notify.success(`${labels[action]}成功`);
     loadData();
   } catch (e) {
     // R26 follow-up: handleCatchError gates on !err.status — only fires fallback for true network errors,
@@ -203,7 +204,7 @@ interface IssueResponse {
 }
 
 async function submitIssue() {
-  if (!issuePdfFile.value) { ElMessage.warning('请选择发票 PDF 文件'); return; }
+  if (!issuePdfFile.value) { notify.warning('请选择发票 PDF 文件'); return; }
   issuing.value = true;
   try {
     const formData = new FormData();
@@ -213,7 +214,7 @@ async function submitIssue() {
       formData,
       { headers: { 'Content-Type': 'multipart/form-data' } }
     );
-    ElMessage.success('开具发票成功');
+    notify.success('开具发票成功');
     issueDialogVisible.value = false;
     surfaceOcrResult(res.data);
     loadData();
@@ -230,9 +231,8 @@ function surfaceOcrResult(data?: IssueResponse['data']) {
   //   a. backend message → b. UI 同文 → c. sticky (duration:0+showClose) → d. next action
   // OCR 失败 / 金额不一致 都是 financier 不能错过的关键信息, 必 sticky.
   if (data.ocrErrorMessage) {
-    ElMessage({
+    notify.warning({
       message: `发票已开具,但 OCR 识别失败: ${data.ocrErrorMessage} — 请打开 发票PDF 人工核对金额`,
-      type: 'warning',
       duration: 0,
       showClose: true,
     });
@@ -243,19 +243,17 @@ function surfaceOcrResult(data?: IssueResponse['data']) {
     const mismatch = data.ocrAmount != null && data.amount != null
         && Math.abs(Number(data.ocrAmount) - Number(data.amount)) > 0.01;
     if (mismatch) {
-      ElMessage({
+      notify.warning({
         message: `OCR 金额 ¥${data.ocrAmount} 与申请金额 ¥${data.amount} 不一致 ` +
           `(发票号 ${data.ocrInvoiceNumber || '?'}, 置信度 ${conf}%) — ` +
           `请人工核对 PDF 后决定是否驳回重开`,
-        type: 'warning',
         duration: 0,         // sticky — 不能错过
         showClose: true,
       });
     } else {
-      ElMessage({
+      notify.success({
         message: `OCR 识别: 发票号 ${data.ocrInvoiceNumber || '?'}, ` +
           `金额 ¥${data.ocrAmount} (置信度 ${conf}%) — 与申请金额一致`,
-        type: 'success',
         duration: 5000,
       });
     }
@@ -282,7 +280,7 @@ function handlePdfInput(e: Event) {
   const input = e.target as HTMLInputElement;
   const raw = input.files?.[0] ?? null;
   if (raw && !raw.name.toLowerCase().endsWith('.pdf')) {
-    ElMessage.warning('仅支持 PDF 文件');
+    notify.warning('仅支持 PDF 文件');
     issuePdfFile.value = null;
     input.value = '';
     return;

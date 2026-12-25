@@ -23,7 +23,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import type { CsTableColumn } from '@/types/csTable';
 import { maskedAmount } from '../financeDisplay';
 import { get } from '@/api/request';
@@ -95,6 +95,7 @@ interface InventoryLedgerDTO {
 // Stores
 // ============================================================
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId ?? '');
 const canViewPrice = computed(() => permissionStore.canViewPrice);
@@ -158,7 +159,7 @@ async function loadMaterialOptions() {
     const d = res.data;
     materialOptions.value = Array.isArray(d) ? d : (d?.content ?? []);
   } catch {
-    ElMessage.error('物料选项加载失败，可先不选物料直接查询');
+    notify.error('物料选项加载失败，可先不选物料直接查询');
   }
 }
 
@@ -244,7 +245,7 @@ function ledgerParams(startDate: string, endDate: string) {
 
 async function loadData() {
   if (!canQuery.value) {
-    ElMessage({ message: '请先选择日期范围', type: 'warning', duration: 3000 });
+    notify.warning({ message: '请先选择日期范围', duration: 3000 });
     return;
   }
   if (!factoryId.value) return;
@@ -285,7 +286,7 @@ async function loadData() {
 // ============================================================
 async function handleExport() {
   if (!canQuery.value) {
-    ElMessage({ message: '请先选择日期范围再导出', type: 'warning', duration: 3000 });
+    notify.warning({ message: '请先选择日期范围再导出', duration: 3000 });
     return;
   }
   if (!factoryId.value) return;
@@ -318,7 +319,7 @@ async function handleExport() {
     a.click();
     URL.revokeObjectURL(url);
 
-    ElMessage({ message: '台账已导出', type: 'success', duration: 3000 });
+    notify.success({ message: '台账已导出', duration: 3000 });
   } catch {
     // 拦截器已 toast
   } finally {

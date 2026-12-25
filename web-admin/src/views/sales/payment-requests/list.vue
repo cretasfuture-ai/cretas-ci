@@ -54,7 +54,7 @@
     <!-- 数据表格 -->
     <UCard class="data-card" >
       <CompatTable
-        v-loading="loading"
+        :loading="loading"
         :data="tableData"
         stripe
         row-key="id"
@@ -188,7 +188,7 @@
           >
             <CompatOption v-for="c in customerOptions" :key="c.id" :label="c.name" :value="c.id" />
             <template #empty>
-              <div style="padding:8px 12px;color:#909399">{{ t('sales.payment_requests_list.text_cac2886c1596') }}</div>
+              <div style="padding:8px 12px;color:var(--cs-muted)">{{ t('sales.payment_requests_list.text_cac2886c1596') }}</div>
             </template>
           </CompatSelect>
         </CompatFormItem>
@@ -207,7 +207,7 @@
               :label="o.customerName ? `${o.orderNumber} · ${o.customerName}` : o.orderNumber"
             />
             <template #empty>
-              <div style="padding:8px 12px;color:#909399">{{ t('sales.payment_requests_list.text_6d169952d4a7') }}</div>
+              <div style="padding:8px 12px;color:var(--cs-muted)">{{ t('sales.payment_requests_list.text_6d169952d4a7') }}</div>
             </template>
           </CompatSelect>
         </CompatFormItem>
@@ -410,8 +410,8 @@
 import { CompatAlert, CompatButton, CompatInput, CompatInputNumber, CompatRadio, CompatRadioGroup, CompatTag } from '@/components/compat';
 
 import { CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatForm, CompatFormItem, CompatOption, CompatPagination, CompatSelect, CompatTable, CompatTableColumn } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
+const { notify } = useSalesFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -687,15 +687,15 @@ async function doCreate() {
 
       const res = await post(`/${factoryId.value}/payment-requests/sales`, body)
       if (res.success) {
-        ElMessage({ message: t('sales.payment_requests_list.message_3f23513934d2'), type: 'success', duration: 3000 })
+        notify.success({ message: t('sales.payment_requests_list.message_3f23513934d2'), duration: 3000 })
         createDialogVisible.value = false
         fetchData()
       } else {
-        ElMessage({ message: res.message || t('sales.payment_requests_list.text_7e6a71efbf63'), type: 'error', duration: 0, showClose: true })
+        notify.error({ message: res.message || t('sales.payment_requests_list.text_7e6a71efbf63'), duration: 0, showClose: true })
       }
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || t('sales.payment_requests_list.text_7e6a71efbf63')
-      ElMessage({ message: msg, type: 'error', duration: 0, showClose: true })
+      notify.error({ message: msg, duration: 0, showClose: true })
     } finally {
       createSubmitting.value = false
     }
@@ -715,15 +715,15 @@ async function doSubmit() {
     // 后端端点: PUT /api/mobile/{factoryId}/payment-requests/{id}/submit
     const res = await put(`/${factoryId.value}/payment-requests/${currentRow.value.id}/submit`, {})
     if (res.success) {
-      ElMessage({ message: t('sales.payment_requests_list.message_feebf68541dd'), type: 'success', duration: 3000 })
+      notify.success({ message: t('sales.payment_requests_list.message_feebf68541dd'), duration: 3000 })
       submitDialogVisible.value = false
       fetchData()
     } else {
-      ElMessage({ message: res.message || t('sales.payment_requests_list.text_1440c7e23865'), type: 'error', duration: 0, showClose: true })
+      notify.error({ message: res.message || t('sales.payment_requests_list.text_1440c7e23865'), duration: 0, showClose: true })
     }
   } catch (err: unknown) {
     const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || t('sales.payment_requests_list.text_1440c7e23865')
-    ElMessage({ message: msg, type: 'error', duration: 0, showClose: true })
+    notify.error({ message: msg, duration: 0, showClose: true })
   } finally {
     submitting.value = false
   }
@@ -761,19 +761,18 @@ async function doApprove() {
         )
       }
       if (res.success) {
-        ElMessage({
+        notify.success({
           message: approveForm.value.action === 'approve' ? t('sales.payment_requests_list.text_6a47b8b47db3') : t('sales.payment_requests_list.text_3f48b0fc1068'),
-          type: 'success',
           duration: 3000
         })
         approveDialogVisible.value = false
         fetchData()
       } else {
-        ElMessage({ message: res.message || t('sales.payment_requests_list.text_0c3b4cf7aa25'), type: 'error', duration: 0, showClose: true })
+        notify.error({ message: res.message || t('sales.payment_requests_list.text_0c3b4cf7aa25'), duration: 0, showClose: true })
       }
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || t('sales.payment_requests_list.text_0c3b4cf7aa25')
-      ElMessage({ message: msg, type: 'error', duration: 0, showClose: true })
+      notify.error({ message: msg, duration: 0, showClose: true })
     } finally {
       submitting.value = false
     }
@@ -800,15 +799,15 @@ async function doMarkPaid() {
         { evidence: markPaidForm.value.evidence }
       )
       if (res.success) {
-        ElMessage({ message: t('sales.payment_requests_list.message_93db8147f29e'), type: 'success', duration: 3000 })
+        notify.success({ message: t('sales.payment_requests_list.message_93db8147f29e'), duration: 3000 })
         markPaidDialogVisible.value = false
         fetchData()
       } else {
-        ElMessage({ message: res.message || t('sales.payment_requests_list.text_3b3fc4c1e7c3'), type: 'error', duration: 0, showClose: true })
+        notify.error({ message: res.message || t('sales.payment_requests_list.text_3b3fc4c1e7c3'), duration: 0, showClose: true })
       }
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || t('sales.payment_requests_list.text_3b3fc4c1e7c3')
-      ElMessage({ message: msg, type: 'error', duration: 0, showClose: true })
+      notify.error({ message: msg, duration: 0, showClose: true })
     } finally {
       submitting.value = false
     }
@@ -845,7 +844,7 @@ onMounted(fetchData)
 
 .page-subtitle {
   font-size: 13px;
-  color: #909399;
+  color: var(--cs-muted);
   margin: 0;
 }
 

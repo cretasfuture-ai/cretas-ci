@@ -1,11 +1,25 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
-import { ElMessage } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDialog,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatSkeleton,
+  CompatTable,
+  CompatTableColumn,
+} from '@/components/compat';
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import { importRuntimeCorpus, listEvalSets } from '@/api/agent-ops';
 import type { EvalSetSummary, ImportRuntimeCorpusRequest } from '@/api/agent-ops';
 import { InMemoryIdempotencyAttempts, stableBusinessSignature } from './idempotency';
 
+const { notify } = usePlatformAFeedback();
 const auth = useAuthStore();
 const items = ref<EvalSetSummary[]>([]);
 const loading = ref(false);
@@ -33,7 +47,7 @@ async function load() {
 
 async function save() {
   if (!auth.factoryId || !form.name.trim()) {
-    ElMessage.warning('请填写 Eval Set 名称');
+    notify.warning('请填写 Eval Set 名称');
     return;
   }
   saving.value = true;
@@ -53,10 +67,10 @@ async function save() {
     await importRuntimeCorpus(auth.factoryId, { ...businessBody, requestId });
     idempotency.complete(action, requestId);
     createOpen.value = false;
-    ElMessage.success('已从可信 Runtime runs 导入并冻结 Eval Set');
+    notify.success('已从可信 Runtime runs 导入并冻结 Eval Set');
     await load();
   } catch (reason) {
-    ElMessage.error(reason instanceof Error ? reason.message : '创建失败');
+    notify.error(reason instanceof Error ? reason.message : '创建失败');
   } finally {
     saving.value = false;
   }
@@ -72,31 +86,31 @@ onMounted(load);
         <h2>版本化 Eval Sets</h2>
         <p>从当前餐饮租户的可信 durable runs 自动冻结输入、轨迹、数值真值与证据摘要。</p>
       </div>
-      <el-button type="primary" @click="createOpen = true">导入 Runtime Corpus</el-button>
+      <CompatButton type="primary" @click="createOpen = true">导入 Runtime Corpus</CompatButton>
     </div>
 
-    <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon data-testid="eval-error" />
-    <el-skeleton v-else-if="loading" :rows="4" animated />
-    <el-empty v-else-if="items.length === 0" description="尚无 Eval Set。先从可信 Runtime runs 导入基准 Case。" data-testid="eval-empty" />
-    <el-table v-else :data="items" stripe>
-      <el-table-column prop="name" label="名称" min-width="180" />
-      <el-table-column prop="version" label="版本" width="90"><template #default="scope">v{{ scope.row.version }}</template></el-table-column>
-      <el-table-column prop="caseCount" label="Cases" width="90" />
-      <el-table-column label="内容摘要" min-width="210"><template #default="scope"><code>{{ scope.row.contentDigest.slice(0, 16) }}</code></template></el-table-column>
-      <el-table-column prop="createdAt" label="冻结时间" min-width="180" />
-    </el-table>
+    <CompatAlert v-if="error" :title="error" type="error" :closable="false" show-icon data-testid="eval-error" />
+    <CompatSkeleton v-else-if="loading" :rows="4" animated />
+    <CompatEmpty v-else-if="items.length === 0" description="尚无 Eval Set。先从可信 Runtime runs 导入基准 Case。" data-testid="eval-empty" />
+    <CompatTable v-else :data="items" stripe>
+      <CompatTableColumn prop="name" label="名称" min-width="180" />
+      <CompatTableColumn prop="version" label="版本" width="90"><template #default="scope">v{{ scope.row.version }}</template></CompatTableColumn>
+      <CompatTableColumn prop="caseCount" label="Cases" width="90" />
+      <CompatTableColumn label="内容摘要" min-width="210"><template #default="scope"><code>{{ scope.row.contentDigest.slice(0, 16) }}</code></template></CompatTableColumn>
+      <CompatTableColumn prop="createdAt" label="冻结时间" min-width="180" />
+    </CompatTable>
 
-    <el-dialog v-model="createOpen" title="导入不可变 Runtime Eval Set" width="620px">
-      <el-form label-position="top">
+    <CompatDialog v-model="createOpen" title="导入不可变 Runtime Eval Set" width="620px">
+      <CompatForm label-position="top">
         <div class="form-grid">
-          <el-form-item label="名称"><el-input v-model="form.name" maxlength="96" /></el-form-item>
-          <el-form-item label="版本"><el-input-number v-model="form.version" :min="1" :max="1000000" /></el-form-item>
+          <CompatFormItem label="名称"><CompatInput v-model="form.name" maxlength="96" /></CompatFormItem>
+          <CompatFormItem label="版本"><CompatInputNumber :model-value="form.version" :min="1" :max="1000000" @update:model-value="(v) => (form.version = v ?? 1)" /></CompatFormItem>
         </div>
-        <el-form-item label="说明"><el-input v-model="form.description" maxlength="500" /></el-form-item>
-        <el-form-item label="最多导入 Cases（1-20）"><el-input-number data-testid="import-max-cases" v-model="form.maxCases" :min="1" :max="20" /></el-form-item>
-      </el-form>
-      <template #footer><el-button @click="createOpen = false">取消</el-button><el-button data-testid="import-runtime-corpus" type="primary" :loading="saving" @click="save">导入并冻结</el-button></template>
-    </el-dialog>
+        <CompatFormItem label="说明"><CompatInput v-model="form.description" maxlength="500" /></CompatFormItem>
+        <CompatFormItem label="最多导入 Cases（1-20）"><CompatInputNumber data-testid="import-max-cases" :model-value="form.maxCases" :min="1" :max="20" @update:model-value="(v) => (form.maxCases = v ?? 1)" /></CompatFormItem>
+      </CompatForm>
+      <template #footer><CompatButton @click="createOpen = false">取消</CompatButton><CompatButton data-testid="import-runtime-corpus" type="primary" :loading="saving" @click="save">导入并冻结</CompatButton></template>
+    </CompatDialog>
   </div>
 </template>
 

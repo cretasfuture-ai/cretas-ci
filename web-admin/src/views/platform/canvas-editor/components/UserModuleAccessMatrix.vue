@@ -6,7 +6,7 @@
         <code>{{ factoryId }}</code>
       </div>
       <div class="actions">
-        <el-select
+        <CompatSelect
           v-model="selectedUserId"
           filterable
           placeholder="选择账号"
@@ -14,67 +14,68 @@
           style="width: 260px"
           @change="loadAccess"
         >
-          <el-option
+          <CompatOption
             v-for="user in users"
             :key="String(user.id)"
             :label="`${user.username || user.fullName || user.id} · ${user.roleCode || '-'}`"
             :value="String(user.id)"
           />
-        </el-select>
-        <el-button size="small" :loading="loadingUsers || loadingAccess" @click="reload">刷新</el-button>
+        </CompatSelect>
+        <CompatButton size="small" :loading="loadingUsers || loadingAccess" @click="reload">刷新</CompatButton>
       </div>
     </div>
 
-    <el-alert type="warning" :closable="false" show-icon style="margin: 8px 0">
+    <CompatAlert type="warning" :closable="false" show-icon style="margin: 8px 0">
       DENY/GRANT 覆盖账号默认角色权限；继承表示恢复角色默认。后端会在 @RequireModule 接口再次拦截。
-    </el-alert>
+    </CompatAlert>
 
-    <el-table v-loading="loadingUsers || loadingAccess" :data="rows" border size="small" max-height="520" stripe>
-      <el-table-column prop="category" label="分类" width="100" />
-      <el-table-column prop="displayName" label="模块" min-width="150">
+    <CompatTable :loading="loadingUsers || loadingAccess" :data="rows" border size="small" max-height="520" stripe>
+      <CompatTableColumn prop="category" label="分类" width="100" />
+      <CompatTableColumn prop="displayName" label="模块" min-width="150">
         <template #default="{ row }">
           <div class="module-name">
             <span>{{ row.displayName }}</span>
             <code>{{ row.moduleCode }}</code>
           </div>
         </template>
-      </el-table-column>
-      <el-table-column prop="permissionModule" label="角色矩阵" width="110" />
-      <el-table-column label="角色默认" width="100" align="center">
+      </CompatTableColumn>
+      <CompatTableColumn prop="permissionModule" label="角色矩阵" width="110" />
+      <CompatTableColumn label="角色默认" width="100" align="center">
         <template #default="{ row }">
-          <el-tag :type="row.roleDefaultAllowed ? 'success' : 'info'" size="small">
+          <CompatTag :type="row.roleDefaultAllowed ? 'success' : 'info'" size="small">
             {{ row.roleDefaultAllowed ? '允许' : '拒绝' }}
-          </el-tag>
+          </CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column label="账号覆盖" width="220" align="center">
+      </CompatTableColumn>
+      <CompatTableColumn label="账号覆盖" width="220" align="center">
         <template #default="{ row }">
-          <el-radio-group
+          <CompatRadioGroup
             :model-value="row.override || 'INHERIT'"
             size="small"
             :disabled="!selectedUserId || savingKey === row.moduleCode"
             @change="(value: string | number | boolean | undefined) => updateOverride(row, String(value))"
           >
-            <el-radio-button label="INHERIT">继承</el-radio-button>
-            <el-radio-button label="GRANT">开通</el-radio-button>
-            <el-radio-button label="DENY">关闭</el-radio-button>
-          </el-radio-group>
+            <CompatRadioButton label="INHERIT">继承</CompatRadioButton>
+            <CompatRadioButton label="GRANT">开通</CompatRadioButton>
+            <CompatRadioButton label="DENY">关闭</CompatRadioButton>
+          </CompatRadioGroup>
         </template>
-      </el-table-column>
-      <el-table-column label="最终" width="90" align="center">
+      </CompatTableColumn>
+      <CompatTableColumn label="最终" width="90" align="center">
         <template #default="{ row }">
-          <el-tag :type="row.effectiveAllowed ? 'success' : 'danger'" size="small">
+          <CompatTag :type="row.effectiveAllowed ? 'success' : 'danger'" size="small">
             {{ row.effectiveAllowed ? '可访问' : '不可访问' }}
-          </el-tag>
+          </CompatTag>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
   </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { ElMessage } from 'element-plus';
+import { CompatAlert, CompatButton, CompatOption, CompatRadioButton, CompatRadioGroup, CompatSelect, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback';
 import { get } from '@/api/request';
 import {
   clearUserModuleAccess,
@@ -90,6 +91,8 @@ interface UserOption {
   fullName?: string;
   roleCode?: string;
 }
+
+const { notify } = usePlatformAFeedback();
 
 const props = defineProps<{ factoryId: string }>();
 
@@ -117,7 +120,7 @@ async function loadUsers() {
       await loadAccess();
     }
   } catch (e: any) {
-    ElMessage.error('加载账号列表失败: ' + (e?.message || 'unknown'));
+    notify.error('加载账号列表失败: ' + (e?.message || 'unknown'));
   } finally {
     loadingUsers.value = false;
   }
@@ -132,7 +135,7 @@ async function loadAccess() {
   try {
     rows.value = await getUserModuleAccess(props.factoryId, selectedUserId.value);
   } catch (e: any) {
-    ElMessage.error('加载账号模块权限失败: ' + (e?.message || 'unknown'));
+    notify.error('加载账号模块权限失败: ' + (e?.message || 'unknown'));
   } finally {
     loadingAccess.value = false;
   }
@@ -148,9 +151,9 @@ async function updateOverride(row: UserModuleAccessView, value: string) {
       await updateUserModuleAccess(props.factoryId, selectedUserId.value, row.moduleCode, value as UserModuleAccessType);
     }
     await loadAccess();
-    ElMessage.success('账号模块权限已更新');
+    notify.success('账号模块权限已更新');
   } catch (e: any) {
-    ElMessage.error('保存失败: ' + (e?.message || 'unknown'));
+    notify.error('保存失败: ' + (e?.message || 'unknown'));
   } finally {
     savingKey.value = '';
   }

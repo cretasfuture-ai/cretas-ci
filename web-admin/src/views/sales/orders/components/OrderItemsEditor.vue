@@ -1,5 +1,14 @@
 <!-- web-admin/src/views/sales/orders/components/OrderItemsEditor.vue -->
 <script setup lang="ts">
+import {
+  CompatButton,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+} from '@/components/compat';
 import OrderQuantityField from '@/views/procurement/orders/OrderQuantityField.vue';
 import { useT } from '@/i18n-pilot/useT';
 import { isGramSalesUnit } from '../salesOrderEntryFields';
@@ -144,66 +153,66 @@ defineExpose({ productOptionLabel, derivedUntaxedUnitPrice, patchTaxIncludedPric
 <template>
   <div class="order-items-editor">
     <slot v-if="!hasProducts" name="empty-products" />
-    <el-table v-else :data="rows" border size="small">
-      <el-table-column label="产品" min-width="160">
+    <CompatTable v-else :data="rows" border size="small">
+      <CompatTableColumn label="产品" min-width="160">
         <template #default="{ row, $index }">
-          <el-select v-if="row" :model-value="row.productTypeId" placeholder="选择产品"
+          <CompatSelect v-if="row" :model-value="row.productTypeId" placeholder="选择产品"
             filterable
             clearable
-            @update:model-value="(v: string) => onProductChange($index, v)">
-            <el-option v-for="p in products" :key="p.id" :label="productOptionLabel(p)" :value="p.id" />
-          </el-select>
+            @update:model-value="(v: string | number | boolean | undefined) => onProductChange($index, String(v ?? ''))">
+            <CompatOption v-for="p in products" :key="p.id" :label="productOptionLabel(p)" :value="p.id" />
+          </CompatSelect>
         </template>
-      </el-table-column>
-      <el-table-column label="数量" width="120">
+      </CompatTableColumn>
+      <CompatTableColumn label="数量" width="120">
         <template #default="{ row, $index }">
           <OrderQuantityField v-if="row" :model-value="row.quantity" :show-error="Boolean(row.productTypeId)"
             @update:model-value="(v: number) => patch($index, 'quantity', v)" />
         </template>
-      </el-table-column>
-      <el-table-column label="单位" width="90">
+      </CompatTableColumn>
+      <CompatTableColumn label="单位" width="90">
         <template #default="{ row, $index }">
-          <el-input v-if="row" :model-value="row.unit" @update:model-value="(v: string) => patch($index, 'unit', v)" />
+          <CompatInput v-if="row" :model-value="row.unit" @update:model-value="(v: string) => patch($index, 'unit', v)" />
           <small v-if="row && isGramSalesUnit(row.unit)" class="text-warning">{{ t('sales.orderEntry.gramNetContentHint') }}</small>
         </template>
-      </el-table-column>
-      <el-table-column label="含税单价" width="150">
+      </CompatTableColumn>
+      <CompatTableColumn label="含税单价" width="150">
         <template #default="{ row, $index }">
           <template v-if="row">
-            <el-input-number :model-value="row.taxIncludedUnitPrice" :min="0" :precision="2" controls-position="right"
-              @update:model-value="(v: number) => patchTaxIncludedPrice($index, v)" />
+            <CompatInputNumber :model-value="row.taxIncludedUnitPrice" :min="0" :precision="2" controls-position="right"
+              @update:model-value="(v: number | undefined) => patchTaxIncludedPrice($index, v ?? 0)" />
             <div v-if="derivedUntaxedUnitPrice(row) !== null" class="derived-untaxed-price">
               未税 {{ derivedUntaxedUnitPrice(row) }}
             </div>
           </template>
         </template>
-      </el-table-column>
-      <el-table-column label="税率%" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn label="税率%" width="100">
         <template #default="{ row, $index }">
-          <el-input-number v-if="row" :model-value="row.taxRate" :controls="false"
-            @update:model-value="(v: number) => patchTaxRate($index, v)" />
+          <CompatInputNumber v-if="row" :model-value="row.taxRate" :controls="false"
+            @update:model-value="(v: number | undefined) => patchTaxRate($index, v as number)" />
           <small>{{ t('validation.order.salesTaxRange') }}</small>
         </template>
-      </el-table-column>
-      <el-table-column label="规格" min-width="120">
+      </CompatTableColumn>
+      <CompatTableColumn label="规格" min-width="120">
         <template #default="{ row, $index }">
-          <el-input v-if="row" :model-value="row.specification" @update:model-value="(v: string) => patch($index, 'specification', v)" />
+          <CompatInput v-if="row" :model-value="row.specification" @update:model-value="(v: string) => patch($index, 'specification', v)" />
         </template>
-      </el-table-column>
-      <el-table-column label="操作" width="80">
+      </CompatTableColumn>
+      <CompatTableColumn label="操作" width="80">
         <template #default="{ $index }">
-          <el-button v-if="$index != null" type="danger" link size="small" @click="removeRow($index)">删除</el-button>
+          <CompatButton v-if="$index != null" type="danger" link size="small" @click="removeRow($index)">删除</CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
-    <el-button v-if="hasProducts" size="small" style="margin-top: 8px;" @click="addRow">+ 添加一行</el-button>
+      </CompatTableColumn>
+    </CompatTable>
+    <CompatButton v-if="hasProducts" size="small" style="margin-top: 8px;" @click="addRow">+ 添加一行</CompatButton>
   </div>
 </template>
 
 <style scoped>
 .derived-untaxed-price {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   margin-top: 2px;
   line-height: 1.2;
 }

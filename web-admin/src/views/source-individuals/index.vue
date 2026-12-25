@@ -10,9 +10,25 @@
  */
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { ElMessage } from 'element-plus';
-import { Plus, Refresh, Search } from '@element-plus/icons-vue';
-import type { FormInstance } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatDivider,
+  CompatDrawer,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  type CompatFormInstance,
+} from '@/components/compat';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { i18n } from '@/i18n';
@@ -31,6 +47,7 @@ import {
 import IndividualDrawer from '@/views/traceability/IndividualDrawer.vue';
 
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const permissionStore = usePermissionStore();
 const route = useRoute();
 const factoryId = computed(() => authStore.factoryId);
@@ -56,7 +73,7 @@ function openDetail(id: string) {
 
 const drawerVisible = ref(false);
 const drawerTitle = ref('登记源头个体');
-const formRef = ref<FormInstance>();
+const formRef = ref<CompatFormInstance>();
 const saving = ref(false);
 const editingId = ref<string | null>(null);
 
@@ -134,7 +151,7 @@ async function loadData() {
       // ⛔ 读不到就说读不到, 不留一张空表让人以为「这个工厂还没有个体档案」。
       rows.value = [];
       total.value = 0;
-      ElMessage({ message: res.message || '个体档案列表读取失败', type: 'error', showClose: true });
+      notify.error({ message: res.message || '个体档案列表读取失败', showClose: true });
     }
   } finally {
     loading.value = false;
@@ -155,7 +172,7 @@ async function downloadIndividuals() {
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch {
-    ElMessage.error(t('common.ask.answer.exportFailed'));
+    notify.error(t('common.ask.answer.exportFailed'));
   } finally {
     exporting.value = false;
   }
@@ -252,14 +269,14 @@ async function handleSubmit() {
           individualCode: String(form.individualCode).trim(),
         });
     if (res.success) {
-      ElMessage.success(editingId.value ? '个体档案已更新' : '个体档案已建立');
+      notify.success(editingId.value ? '个体档案已更新' : '个体档案已建立');
       drawerVisible.value = false;
       await loadData();
     }
   } catch (error) {
     // 422 INVALID_PEDIGREE 的文案原样弹出来 —— 用户必须知道系谱**没有**存上。
     const message = String((error as Error)?.message || '个体档案保存失败');
-    ElMessage({ message, type: 'error', duration: 0, showClose: true });
+    notify.error({ message, duration: 0, showClose: true });
   } finally {
     saving.value = false;
   }
@@ -298,7 +315,7 @@ async function submitRevoke() {
   try {
     const res = await revokeSourceIndividual(factoryId.value, target.id, reason);
     if (res.success) {
-      ElMessage.success(`个体档案 ${target.individualCode} 已撤销`);
+      notify.success(`个体档案 ${target.individualCode} 已撤销`);
       revokeVisible.value = false;
       await loadData();
     }
@@ -317,26 +334,26 @@ async function submitRevoke() {
         <h2>源头个体档案</h2>
         <p>溯源链最前端的个体（物种由「物种」字段表达，本页面不绑定任何单一物种）</p>
       </div>
-      <el-button v-if="canWrite" data-activity-action="source-individual.create.open" type="primary" :icon="Plus" @click="handleCreate">
+      <CompatButton v-if="canWrite" data-activity-action="source-individual.create.open" type="primary" icon="i-lucide-plus" @click="handleCreate">
         登记个体
-      </el-button>
+      </CompatButton>
     </div>
 
-    <el-card shadow="never" class="content-card">
+    <UCard class="content-card">
       <div class="toolbar">
-        <el-input
+        <CompatInput
           v-model="keyword"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           clearable
           placeholder="搜索档案编号 / 标识牌编号 / 物种 / 品种 / 来源场"
           @keyup.enter="handleSearch"
           @clear="handleSearch"
         />
-        <el-button type="primary" @click="handleSearch">搜索</el-button>
-        <el-button :icon="Refresh" @click="loadData">刷新</el-button>
-        <el-button :loading="exporting" :disabled="loading || total === 0" @click="downloadIndividuals">
+        <CompatButton type="primary" @click="handleSearch">搜索</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="loadData">刷新</CompatButton>
+        <CompatButton :loading="exporting" :disabled="loading || total === 0" @click="downloadIndividuals">
           {{ t('common.ask.downloadExcel') }}
-        </el-button>
+        </CompatButton>
       </div>
 
       <!--
@@ -346,13 +363,13 @@ async function submitRevoke() {
         技术员最关心的那一列排第 3, 别再排在最右。
         空字段整格留空, ⛔ 不渲染 '-': 「没登记」不需要一个占位符来说明自己。
       -->
-      <el-table v-loading="loading" :data="rows" border stripe>
-        <el-table-column prop="individualCode" label="档案编号" width="140" show-overflow-tooltip />
-        <el-table-column prop="tagNumber" label="标识牌编号" width="120" show-overflow-tooltip />
-        <el-table-column label="DNA 比对" width="110" align="center">
+      <CompatTable :loading="loading" :data="rows" border stripe>
+        <CompatTableColumn prop="individualCode" label="档案编号" width="140" show-overflow-tooltip />
+        <CompatTableColumn prop="tagNumber" label="标识牌编号" width="120" show-overflow-tooltip />
+        <CompatTableColumn label="DNA 比对" width="110" align="center">
           <template #default="{ row }">
             <!-- ⛔ 读不到状态整格留空, 不兜底成「未采样」——「没读到」和「没采样」是两件事 -->
-            <el-tag
+            <CompatTag
               v-if="row.dnaVerificationStatus"
               :type="row.dnaVerificationStatus === 'MISMATCH' ? 'danger'
                 : row.dnaVerificationStatus === 'MATCHED' ? 'success' : 'info'"
@@ -361,26 +378,26 @@ async function submitRevoke() {
               data-testid="dna-chip"
             >
               {{ row.dnaVerificationStatusDisplayName || row.dnaVerificationStatus }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="species" label="物种" width="80" show-overflow-tooltip />
-        <el-table-column prop="breed" label="品种" width="110" show-overflow-tooltip />
-        <el-table-column prop="sex" label="性别" width="60" />
-        <el-table-column prop="birthDate" label="出生日期" width="104" />
-        <el-table-column prop="originFarm" label="来源养殖场" min-width="110" show-overflow-tooltip />
-        <el-table-column label="操作" :width="canWrite ? 170 : 100" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="species" label="物种" width="80" show-overflow-tooltip />
+        <CompatTableColumn prop="breed" label="品种" width="110" show-overflow-tooltip />
+        <CompatTableColumn prop="sex" label="性别" width="60" />
+        <CompatTableColumn prop="birthDate" label="出生日期" width="104" />
+        <CompatTableColumn prop="originFarm" label="来源养殖场" min-width="110" show-overflow-tooltip />
+        <CompatTableColumn label="操作" :width="canWrite ? 170 : 100" fixed="right">
           <template #default="{ row }">
             <div class="individual-actions">
-              <el-button link type="primary" @click="openDetail(row.id)">查看谱系</el-button>
-              <el-button v-if="canWrite" data-activity-action="source-individual.edit.open" link type="primary" @click="handleEdit(row)">编辑</el-button>
-              <el-button v-if="canWrite" data-activity-action="source-individual.revoke.open" link type="danger" @click="openRevoke(row)">撤销</el-button>
+              <CompatButton link type="primary" @click="openDetail(row.id)">查看谱系</CompatButton>
+              <CompatButton v-if="canWrite" data-activity-action="source-individual.edit.open" link type="primary" @click="handleEdit(row)">编辑</CompatButton>
+              <CompatButton v-if="canWrite" data-activity-action="source-individual.revoke.open" link type="danger" @click="openRevoke(row)">撤销</CompatButton>
             </div>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
-      <el-pagination
+      <CompatPagination
         v-model:current-page="page"
         v-model:page-size="size"
         class="pagination"
@@ -388,7 +405,7 @@ async function submitRevoke() {
         :total="total"
         :page-sizes="[20, 50, 100]"
       />
-    </el-card>
+    </UCard>
 
     <IndividualDrawer
       v-if="factoryId"
@@ -397,47 +414,47 @@ async function submitRevoke() {
       :factory-id="factoryId"
       hide-edit
     />
-    <el-drawer v-model="drawerVisible" :title="drawerTitle" size="520px" destroy-on-close>
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
-        <el-form-item label="档案编号" prop="individualCode">
-          <el-input
+    <CompatDrawer v-model="drawerVisible" :title="drawerTitle" size="520px" destroy-on-close>
+      <CompatForm ref="formRef" :model="form" :rules="rules" label-width="110px">
+        <CompatFormItem label="档案编号" prop="individualCode">
+          <CompatInput
             v-model="form.individualCode"
             maxlength="64"
             show-word-limit
             :disabled="!!editingId"
           />
           <div v-if="editingId" class="field-hint">档案编号建档后不可修改 —— 已打印的标签按它对账</div>
-        </el-form-item>
-        <el-form-item label="标识牌编号">
-          <el-input v-model="form.tagNumber" maxlength="64" show-word-limit />
+        </CompatFormItem>
+        <CompatFormItem label="标识牌编号">
+          <CompatInput v-model="form.tagNumber" maxlength="64" show-word-limit />
           <div class="field-hint">
             耳标 / 脚环 / 芯片号。可以重复（脱落重挂、跨场引进都会撞号），系统不强制唯一
           </div>
-        </el-form-item>
-        <el-form-item label="物种">
-          <el-input v-model="form.species" maxlength="32" placeholder="例如 CATTLE / DUCK / PIG" />
-        </el-form-item>
-        <el-form-item label="品种">
-          <el-input v-model="form.breed" maxlength="64" />
-        </el-form-item>
-        <el-form-item label="性别">
-          <el-input v-model="form.sex" maxlength="16" />
-        </el-form-item>
-        <el-form-item label="出生日期">
-          <el-date-picker
+        </CompatFormItem>
+        <CompatFormItem label="物种">
+          <CompatInput v-model="form.species" maxlength="32" placeholder="例如 CATTLE / DUCK / PIG" />
+        </CompatFormItem>
+        <CompatFormItem label="品种">
+          <CompatInput v-model="form.breed" maxlength="64" />
+        </CompatFormItem>
+        <CompatFormItem label="性别">
+          <CompatInput v-model="form.sex" maxlength="16" />
+        </CompatFormItem>
+        <CompatFormItem label="出生日期">
+          <CompatDatePicker
             v-model="form.birthDate"
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="选择日期"
           />
-        </el-form-item>
-        <el-form-item label="来源养殖场">
-          <el-input v-model="form.originFarm" maxlength="128" />
-        </el-form-item>
+        </CompatFormItem>
+        <CompatFormItem label="来源养殖场">
+          <CompatInput v-model="form.originFarm" maxlength="128" />
+        </CompatFormItem>
 
-        <el-divider content-position="left">系谱</el-divider>
-        <el-form-item label="父本">
-          <el-select
+        <CompatDivider content-position="left">系谱</CompatDivider>
+        <CompatFormItem label="父本">
+          <CompatSelect
             v-model="form.sireIndividualId"
             filterable
             clearable
@@ -448,16 +465,16 @@ async function submitRevoke() {
             placeholder="按档案编号 / 标识牌编号搜索"
             class="full-width"
           >
-            <el-option
+            <CompatOption
               v-for="option in parentOptions"
               :key="option.id"
               :label="parentLabel(option)"
               :value="option.id"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="母本">
-          <el-select
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="母本">
+          <CompatSelect
             v-model="form.damIndividualId"
             filterable
             clearable
@@ -468,53 +485,53 @@ async function submitRevoke() {
             placeholder="按档案编号 / 标识牌编号搜索"
             class="full-width"
           >
-            <el-option
+            <CompatOption
               v-for="option in parentOptions"
               :key="option.id"
               :label="parentLabel(option)"
               :value="option.id"
             />
-          </el-select>
+          </CompatSelect>
           <div class="field-hint">
             父本 / 母本必须是本工厂已建档的个体 —— 填一个不存在的会被拒绝，不会静默存成空的
           </div>
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-divider content-position="left">DNA / 基因比对</el-divider>
-        <el-form-item label="外部基因库编号">
-          <el-input v-model="form.externalGeneBankId" maxlength="128" />
+        <CompatDivider content-position="left">DNA / 基因比对</CompatDivider>
+        <CompatFormItem label="外部基因库编号">
+          <CompatInput v-model="form.externalGeneBankId" maxlength="128" />
           <div class="field-hint">本系统只记采样与比对状态，基因数据存在外部基因库</div>
-        </el-form-item>
-        <el-form-item label="采样编号">
-          <el-input v-model="form.dnaSampleCode" maxlength="64" />
-        </el-form-item>
-        <el-form-item label="比对状态">
-          <el-select v-model="form.dnaVerificationStatus" class="full-width">
-            <el-option
+        </CompatFormItem>
+        <CompatFormItem label="采样编号">
+          <CompatInput v-model="form.dnaSampleCode" maxlength="64" />
+        </CompatFormItem>
+        <CompatFormItem label="比对状态">
+          <CompatSelect v-model="form.dnaVerificationStatus" class="full-width">
+            <CompatOption
               v-for="option in DNA_OPTIONS"
               :key="option.value"
               :label="option.label"
               :value="option.value"
             />
-          </el-select>
-        </el-form-item>
+          </CompatSelect>
+        </CompatFormItem>
 
-        <el-form-item label="备注">
-          <el-input v-model="form.notes" type="textarea" :rows="3" maxlength="500" show-word-limit />
-        </el-form-item>
-      </el-form>
+        <CompatFormItem label="备注">
+          <CompatInput v-model="form.notes" type="textarea" :rows="3" maxlength="500" show-word-limit />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="drawerVisible = false">取消</el-button>
-        <el-button data-activity-action="source-individual.save" type="primary" :loading="saving" @click="handleSubmit">保存</el-button>
+        <CompatButton @click="drawerVisible = false">取消</CompatButton>
+        <CompatButton data-activity-action="source-individual.save" type="primary" :loading="saving" @click="handleSubmit">保存</CompatButton>
       </template>
-    </el-drawer>
+    </CompatDrawer>
 
-    <el-dialog v-model="revokeVisible" title="撤销个体档案" width="480px" destroy-on-close>
+    <CompatDialog v-model="revokeVisible" title="撤销个体档案" width="480px" destroy-on-close>
       <p class="revoke-target">
         撤销 <strong>{{ revokeTarget?.individualCode }}</strong> 后，列表里不再显示，撤销原因、撤销人和时间会留档。
         已被原料批次使用或已作为父本/母本的个体不能撤销。
       </p>
-      <el-input
+      <CompatInput
         v-model="revokeReason"
         data-testid="revoke-reason"
         type="textarea"
@@ -523,7 +540,7 @@ async function submitRevoke() {
         show-word-limit
         placeholder="必填，例如：录入错误 / 重复建档"
       />
-      <el-alert
+      <CompatAlert
         v-if="revokeError"
         data-testid="revoke-error"
         class="revoke-error"
@@ -533,8 +550,8 @@ async function submitRevoke() {
         show-icon
       />
       <template #footer>
-        <el-button @click="revokeVisible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="revokeVisible = false">取消</CompatButton>
+        <CompatButton
           data-activity-action="source-individual.revoke"
           data-testid="revoke-submit"
           type="danger"
@@ -542,9 +559,9 @@ async function submitRevoke() {
           @click="submitRevoke"
         >
           确认撤销
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 

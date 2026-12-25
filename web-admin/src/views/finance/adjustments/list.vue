@@ -28,9 +28,9 @@ import { getReturnRefundByRequest } from '@/api/inventory';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post } from '@/api/request';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import type { CsTableColumn } from '@/types/csTable';
-// 通用确认弹窗 (UModal, 取代 ElMessageBox: Element 的 MessageBox 在 Nuxt UI 弹层之上点不了)。
+// 通用确认弹窗 (UModal, 取代 原生确认弹窗: Element 的 MessageBox 在 Nuxt UI 弹层之上点不了)。
 import SalesConfirmModal from '@/views/sales/components/SalesConfirmModal.vue';
 import { useSelfApprovalSwitch } from '@/composables/useSelfApprovalSwitch';
 import { isSelfApproval, validateSelfApprovalReason } from '@/utils/selfApproval';
@@ -62,6 +62,7 @@ interface BatchOutcome {
 }
 
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
 const currentUserId = computed(() => authStore.user?.id);
@@ -155,7 +156,7 @@ async function openSourceRefund(row: AdjustmentRow) {
   const context = requestContext();
   const sequence = ++sourceNavigationVersion;
   if (!requestId || !ledgerId || !context.factoryId || !isRefundReversalRow(row)) {
-    ElMessage.error('撤销退款来源无效，请从原退款详情重新进入');
+    notify.error('撤销退款来源无效，请从原退款详情重新进入');
     return;
   }
   try {
@@ -176,7 +177,7 @@ async function openSourceRefund(row: AdjustmentRow) {
     });
   } catch (error) {
     if (isCurrentContext(context) && sequence === sourceNavigationVersion) {
-      ElMessage.error(error instanceof Error ? error.message : '撤销退款申请读取失败，请重试');
+      notify.error(error instanceof Error ? error.message : '撤销退款申请读取失败，请重试');
     }
   }
 }
@@ -247,7 +248,7 @@ function handleApplyFilter() {
 async function handleApprove(row: AdjustmentRow) {
   const context = requestContext();
   if (isRefundReversalRow(row)) {
-    ElMessage.warning('请从原退款详情审核');
+    notify.warning('请从原退款详情审核');
     return;
   }
   if (!context.factoryId || row.factoryId !== context.factoryId || !canShowApproveBtn(row) || row.approvalStatus !== 'PENDING') return;
@@ -278,18 +279,18 @@ async function handleApprove(row: AdjustmentRow) {
     const result = res.data;
     if (res.success && result?.id === row.id && result.approvalStatus === 'APPROVED' &&
         (result.factoryId == null || result.factoryId === context.factoryId)) {
-      ElMessage.success(canViewPrice.value
+      notify.success(canViewPrice.value
         ? `已审批通过，本次审批后余额: ${formatBalance(result.balanceAfter)}`
         : '已审批通过');
     } else {
-      ElMessage.warning('审批结果待刷新核验，请勿重复提交');
+      notify.warning('审批结果待刷新核验，请勿重复提交');
     }
     loadData();
   } catch (e) {
     if (!isCurrentContext(context)) return;
     const err = e as { status?: number; actionHint?: string | null } | undefined;
     if (!err || (err.status !== 409 && err.status !== 403 && !err.actionHint)) {
-      ElMessage.error('审批失败');
+      notify.error('审批失败');
     }
     if (err?.status === 409) loadData();
   } finally {
@@ -300,7 +301,7 @@ async function handleApprove(row: AdjustmentRow) {
 async function handleReject(row: AdjustmentRow) {
   const context = requestContext();
   if (isRefundReversalRow(row)) {
-    ElMessage.warning('请从原退款详情审核');
+    notify.warning('请从原退款详情审核');
     return;
   }
   if (!context.factoryId || row.factoryId !== context.factoryId || !canApprove.value || row.approvalStatus !== 'PENDING') return;
@@ -312,12 +313,12 @@ async function handleReject(row: AdjustmentRow) {
     if (reason === null || !isCurrentContext(context) || isRefundReversalRow(row)) return;
     await post(`/${context.factoryId}/finance/adjustment/${row.id}/reject?reason=${encodeURIComponent(reason)}`);
     if (!isCurrentContext(context)) return;
-    ElMessage.success('已驳回');
+    notify.success('已驳回');
     loadData();
   } catch (e) {
     const err = e as { status?: number; actionHint?: string | null } | undefined;
     if (!err || (err.status !== 409 && err.status !== 403 && !err.actionHint)) {
-      ElMessage.error('驳回失败');
+      notify.error('驳回失败');
     }
     if (err?.status === 409) loadData();
   }
@@ -330,7 +331,7 @@ async function handleBatchApprove() {
   const reservedRows = selectedRows.value.filter(isRefundReversalRow);
   if (reservedRows.length > 0) {
     selectedRows.value = selectedRows.value.filter(row => !isRefundReversalRow(row));
-    ElMessage.warning('请从原退款详情审核');
+    notify.warning('请从原退款详情审核');
   }
   if (selectedRows.value.length === 0) return;
   // Pre-filter own submissions client-side (4-eye) to avoid known-failures cluttering result
@@ -338,7 +339,7 @@ async function handleBatchApprove() {
   const ownIds = eligibleRows.filter(r => r.operatedBy === currentUserId.value).map(r => r.id);
   const eligibleIds = eligibleRows.filter(r => r.operatedBy !== currentUserId.value).map(r => r.id);
   if (eligibleIds.length === 0) {
-    ElMessage.warning(`选中的 ${selectedRows.value.length} 条均为您本人提交,无法审批 (4 眼原则)`);
+    notify.warning(`选中的 ${selectedRows.value.length} 条均为您本人提交,无法审批 (4 眼原则)`);
     return;
   }
   let confirmMsg = `确认批量审批通过 ${eligibleIds.length} 条调整？`;
@@ -353,7 +354,7 @@ async function handleBatchApprove() {
     if (res.success && res.data) {
       const { approvedCount, failedCount, failures } = res.data;
       if (failedCount === 0) {
-        ElMessage.success(`批量审批成功: ${approvedCount} 条`);
+        notify.success(`批量审批成功: ${approvedCount} 条`);
       } else {
         showBatchResult('批量审批部分失败', approvedCount ?? 0, failedCount, failures);
       }
@@ -362,7 +363,7 @@ async function handleBatchApprove() {
   } catch (e) {
     const err = e as { status?: number; actionHint?: string | null } | undefined;
     if (!err || (err.status !== 409 && err.status !== 403 && !err.actionHint)) {
-      ElMessage.error('批量审批失败');
+      notify.error('批量审批失败');
     }
   }
 }
@@ -373,7 +374,7 @@ async function handleBatchReject() {
   const reservedRows = selectedRows.value.filter(isRefundReversalRow);
   if (reservedRows.length > 0) {
     selectedRows.value = selectedRows.value.filter(row => !isRefundReversalRow(row));
-    ElMessage.warning('请从原退款详情审核');
+    notify.warning('请从原退款详情审核');
   }
   const eligibleRows = selectedRows.value.filter(r => r.factoryId === context.factoryId && r.approvalStatus === 'PENDING');
   if (eligibleRows.length === 0) return;
@@ -391,7 +392,7 @@ async function handleBatchReject() {
     if (res.success && res.data) {
       const { rejectedCount, failedCount, failures } = res.data;
       if (failedCount === 0) {
-        ElMessage.success(`批量驳回成功: ${rejectedCount} 条`);
+        notify.success(`批量驳回成功: ${rejectedCount} 条`);
       } else {
         showBatchResult('批量驳回部分失败', rejectedCount ?? 0, failedCount, failures);
       }
@@ -400,7 +401,7 @@ async function handleBatchReject() {
   } catch (e) {
     const err = e as { status?: number; actionHint?: string | null } | undefined;
     if (!err || (err.status !== 409 && err.status !== 403 && !err.actionHint)) {
-      ElMessage.error('批量驳回失败');
+      notify.error('批量驳回失败');
     }
   }
 }
@@ -412,7 +413,7 @@ function isSelected(row: AdjustmentRow): boolean {
   return selectedRows.value.some(r => r.id === row.id);
 }
 function toggleRow(row: AdjustmentRow, on: boolean) {
-  if (!isSelectable(row)) { ElMessage.warning('请从原退款详情审核'); return; }
+  if (!isSelectable(row)) { notify.warning('请从原退款详情审核'); return; }
   selectedRows.value = on
     ? (isSelected(row) ? selectedRows.value : [...selectedRows.value, row])
     : selectedRows.value.filter(r => r.id !== row.id);
@@ -423,7 +424,7 @@ function toggleAll(on: boolean) {
   selectedRows.value = on ? [...selectableRows.value] : [];
 }
 
-// 批量操作部分失败明细 (取代 ElMessageBox.alert)
+// 批量操作部分失败明细 (取代 原生 alert 弹窗)
 const batchResult = ref<{ open: boolean; title: string; ok: number; failed: number; lines: string[] }>(
   { open: false, title: '', ok: 0, failed: 0, lines: [] });
 function showBatchResult(title: string, ok: number, failed: number, failures: Array<{ id: string; reason: string }>) {

@@ -40,24 +40,13 @@ import type {
   CalibrationSessionStatus,
   CreateCalibrationSessionRequest
 } from '@/types/calibration';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import {
-  Plus,
-  Search,
-  Refresh,
-  View,
-  Delete,
-  Check,
-  Close,
-  Timer,
-  TrendCharts,
-  Histogram
-} from '@element-plus/icons-vue';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import { useT } from '@/i18n-pilot/useT';
 import { toDateString } from '@/utils/dateFormat';
 
 const router = useRouter();
 const authStore = useAuthStore();
+const { notify, confirmBox } = useFinanceFeedback();
 const { t } = useT();
 
 // 判断是否为平台管理员
@@ -268,12 +257,12 @@ async function submitCreate() {
     });
 
     if (response.success) {
-      ElMessage.success('创建成功');
+      notify.success('创建成功');
       createDialogVisible.value = false;
       loadData();
       loadStatistics();
     } else {
-      ElMessage.error(response.message || '创建失败');
+      notify.error(response.message || '创建失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -285,7 +274,7 @@ async function submitCreate() {
 
 async function handleStart(row: CalibrationSession) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认要开始校准会话 "${row.sessionName}" 吗？`,
       '开始校准',
       { type: 'info' }
@@ -294,10 +283,10 @@ async function handleStart(row: CalibrationSession) {
     loading.value = true;
     const response = await updateCalibrationSessionStatus(row.id, 'in_progress');
     if (response.success) {
-      ElMessage.success('会话已开始');
+      notify.success('会话已开始');
       loadData();
     } else {
-      ElMessage.error(response.message || '操作失败');
+      notify.error(response.message || '操作失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -309,7 +298,7 @@ async function handleStart(row: CalibrationSession) {
 
 async function handleComplete(row: CalibrationSession) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认要完成校准会话 "${row.sessionName}" 吗？`,
       '完成校准',
       { type: 'warning' }
@@ -318,11 +307,11 @@ async function handleComplete(row: CalibrationSession) {
     loading.value = true;
     const response = await updateCalibrationSessionStatus(row.id, 'completed');
     if (response.success) {
-      ElMessage.success('会话已完成');
+      notify.success('会话已完成');
       loadData();
       loadStatistics();
     } else {
-      ElMessage.error(response.message || '操作失败');
+      notify.error(response.message || '操作失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -334,7 +323,7 @@ async function handleComplete(row: CalibrationSession) {
 
 async function handleCancel(row: CalibrationSession) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认要取消校准会话 "${row.sessionName}" 吗？`,
       '取消校准',
       { type: 'warning' }
@@ -343,10 +332,10 @@ async function handleCancel(row: CalibrationSession) {
     loading.value = true;
     const response = await updateCalibrationSessionStatus(row.id, 'cancelled');
     if (response.success) {
-      ElMessage.success('会话已取消');
+      notify.success('会话已取消');
       loadData();
     } else {
-      ElMessage.error(response.message || '操作失败');
+      notify.error(response.message || '操作失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -358,7 +347,7 @@ async function handleCancel(row: CalibrationSession) {
 
 async function handleDelete(row: CalibrationSession) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认要删除校准会话 "${row.sessionName}" 吗？删除后无法恢复。`,
       '删除会话',
       { type: 'error' }
@@ -367,11 +356,11 @@ async function handleDelete(row: CalibrationSession) {
     loading.value = true;
     const response = await deleteCalibrationSession(row.id);
     if (response.success) {
-      ElMessage.success('删除成功');
+      notify.success('删除成功');
       loadData();
       loadStatistics();
     } else {
-      ElMessage.error(response.message || '删除失败');
+      notify.error(response.message || '删除失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -415,12 +404,12 @@ function getSessionTypeText(type: string) {
 }
 
 function getSessionTypeIcon(type: string) {
-  const map: Record<string, typeof Timer> = {
-    manual: View,
-    auto: TrendCharts,
-    scheduled: Timer
+  const map: Record<string, string> = {
+    manual: 'i-lucide-eye',
+    auto: 'i-lucide-trending-up',
+    scheduled: 'i-lucide-timer'
   };
-  return map[type] || Timer;
+  return map[type] || 'i-lucide-timer';
 }
 
 function formatDuration(seconds?: number) {
@@ -447,11 +436,11 @@ function formatDate(dateStr?: string) {
 }
 
 function getScoreColor(score?: number) {
-  if (!score) return '#909399';
+  if (!score) return '#526278';
   if (score >= 90) return '#67C23A';
   if (score >= 70) return '#E6A23C';
   if (score >= 50) return '#F56C6C';
-  return '#909399';
+  return '#526278';
 }
 </script>
 
@@ -462,7 +451,7 @@ function getScoreColor(score?: number) {
       <UCard class="stat-card">
         <div class="stat-content">
           <div class="stat-icon" style="background: linear-gradient(135deg, var(--cs-primary), #66b1ff)">
-            <CompatIcon><Histogram /></CompatIcon>
+            <CompatIcon icon="i-lucide-bar-chart-3" />
           </div>
           <div class="stat-info">
             <div class="stat-value">{{ sessionCount ?? '—' }}</div>
@@ -474,7 +463,7 @@ function getScoreColor(score?: number) {
       <UCard class="stat-card">
         <div class="stat-content">
           <div class="stat-icon" style="background: linear-gradient(135deg, #E6A23C, #ebb563)">
-            <CompatIcon><TrendCharts /></CompatIcon>
+            <CompatIcon icon="i-lucide-trending-up" />
           </div>
           <div class="stat-info">
             <div class="stat-value">{{ averageCompositeScore?.toFixed(1) ?? '—' }}</div>
@@ -486,7 +475,7 @@ function getScoreColor(score?: number) {
       <UCard class="stat-card">
         <div class="stat-content">
           <div class="stat-icon" style="background: linear-gradient(135deg, #F56C6C, #f78989)">
-            <CompatIcon><Timer /></CompatIcon>
+            <CompatIcon icon="i-lucide-timer" />
           </div>
           <div class="stat-info">
             <div class="stat-value">—</div>
@@ -521,7 +510,7 @@ function getScoreColor(score?: number) {
                 :value="factory.id"
               />
             </CompatSelect>
-            <CompatButton type="primary" :icon="Plus" @click="handleCreate">
+            <CompatButton type="primary" icon="i-lucide-plus" @click="handleCreate">
               新建校准
             </CompatButton>
           </div>
@@ -556,8 +545,8 @@ function getScoreColor(score?: number) {
           value-format="YYYY-MM-DD"
           style="width: 150px"
         />
-        <CompatButton type="primary" :icon="Search" @click="handleSearch">搜索</CompatButton>
-        <CompatButton :icon="Refresh" @click="handleReset">重置</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">搜索</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleReset">重置</CompatButton>
       </div>
 
       <CompatAlert v-if="sessionLoadError" :title="sessionLoadError" type="info" :closable="false" show-icon style="margin-bottom: 16px" />
@@ -568,7 +557,7 @@ function getScoreColor(score?: number) {
           <template #default="{ row }">
             <div class="session-name-cell">
               <CompatIcon :style="{ color: 'var(--cs-primary)' }">
-                <component :is="getSessionTypeIcon(row.sessionType)" />
+                <CompatIcon :icon="getSessionTypeIcon(row.sessionType)" />
               </CompatIcon>
               <span class="session-name">{{ row.sessionName }}</span>
             </div>
@@ -636,7 +625,7 @@ function getScoreColor(score?: number) {
         </CompatTableColumn>
         <CompatTableColumn label="操作" width="200" fixed="right" align="center">
           <template #default="{ row }">
-            <CompatButton type="primary" link size="small" :icon="View" @click="handleView(row)">
+            <CompatButton type="primary" link size="small" icon="i-lucide-eye" @click="handleView(row)">
               查看
             </CompatButton>
             <CompatButton
@@ -644,7 +633,7 @@ function getScoreColor(score?: number) {
               type="success"
               link
               size="small"
-              :icon="Check"
+              icon="i-lucide-check"
               @click="handleStart(row)"
             >
               开始
@@ -654,7 +643,7 @@ function getScoreColor(score?: number) {
               type="warning"
               link
               size="small"
-              :icon="Check"
+              icon="i-lucide-check"
               @click="handleComplete(row)"
             >
               完成
@@ -664,7 +653,7 @@ function getScoreColor(score?: number) {
               type="info"
               link
               size="small"
-              :icon="Close"
+              icon="i-lucide-x"
               @click="handleCancel(row)"
             >
               取消
@@ -674,7 +663,7 @@ function getScoreColor(score?: number) {
               type="danger"
               link
               size="small"
-              :icon="Delete"
+              icon="i-lucide-trash-2"
               @click="handleDelete(row)"
             >
               删除
@@ -813,7 +802,7 @@ function getScoreColor(score?: number) {
 
     .stat-label {
       font-size: 13px;
-      color: #909399;
+      color: var(--cs-muted);
       margin-top: 4px;
     }
   }
@@ -826,7 +815,7 @@ function getScoreColor(score?: number) {
 
   :deep(.el-card__header) {
     padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
+    border-bottom: 1px solid var(--border-color-lighter, var(--cs-border));
   }
 
   :deep(.el-card__body) {
@@ -855,7 +844,7 @@ function getScoreColor(score?: number) {
 
     .data-count {
       font-size: 13px;
-      color: var(--text-color-secondary, #909399);
+      color: var(--text-color-secondary, var(--cs-muted));
     }
   }
 
@@ -890,7 +879,7 @@ function getScoreColor(score?: number) {
   display: flex;
   justify-content: flex-end;
   padding-top: 16px;
-  border-top: 1px solid var(--border-color-lighter, #ebeef5);
+  border-top: 1px solid var(--border-color-lighter, var(--cs-border));
   margin-top: 16px;
 }
 </style>

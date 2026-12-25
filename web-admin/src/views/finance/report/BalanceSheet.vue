@@ -100,13 +100,14 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import { getBalanceSheet, exportBalanceSheet, type BalanceSheetDTO } from '@/api/financeReport';
 import { useStatementAmountAccess } from './useStatementAmountAccess';
 
 const router = useRouter();
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const factoryId = computed(() => authStore.factoryId);
 const { canViewStatementAmounts, statementExportNote } = useStatementAmountAccess(factoryId);
 
@@ -163,16 +164,15 @@ async function load() {
     if (resp.success && resp.data) {
       data.value = resp.data;
     } else {
-      ElMessage({
+      notify.error({
         message: resp.message || '加载资产负债表失败',
-        type: 'error',
         duration: 0,
         showClose: true,
       });
     }
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
-    ElMessage({ message: msg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: msg, duration: 0, showClose: true });
   } finally {
     loading.value = false;
   }
@@ -185,7 +185,7 @@ async function doExport() {
     await exportBalanceSheet(factoryId.value, year.value, month.value);
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
-    ElMessage({ message: '导出失败: ' + msg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: '导出失败: ' + msg, duration: 0, showClose: true });
   } finally {
     exporting.value = false;
   }

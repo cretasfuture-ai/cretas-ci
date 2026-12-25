@@ -4,6 +4,16 @@ import { CS_TOKENS } from '@/styles/csTokens';
 // HJ Round 13 §15 业绩 6 项: 销售排名 + 团队 quota + ECharts bar.
 // 防呆 R2 context: header 含 period + year/periodNum.
 import { ref, computed, onMounted, watch, nextTick } from 'vue';
+import {
+  CompatButton,
+  CompatForm,
+  CompatFormItem,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+} from '@/components/compat';
 import { handleCatchError } from '@/utils/errorToast';
 import { getLeaderboard, type Leaderboard, type TargetPeriod } from '@/api/salesTarget';
 import * as echarts from 'echarts';
@@ -131,68 +141,71 @@ const { insight: leaderboardInsight, loading: leaderboardInsightLoading } = useC
     </div>
 
     <div class="filter-bar">
-      <el-form inline>
-        <el-form-item label="周期">
-          <el-select v-model="period" style="width: 120px">
-            <el-option label="月度" value="MONTH" />
-            <el-option label="季度" value="QUARTER" />
-            <el-option label="年度" value="YEAR" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="年份">
-          <el-input-number v-model="year" :min="2024" :max="2099" style="width: 120px" />
-        </el-form-item>
-        <el-form-item :label="period === 'MONTH' ? '月份' : period === 'QUARTER' ? '季度' : '全年'">
-          <el-select v-model="periodNum" style="width: 120px" :disabled="period === 'YEAR'">
-            <el-option
+      <CompatForm inline>
+        <CompatFormItem label="周期">
+          <CompatSelect v-model="period" style="width: 120px">
+            <CompatOption label="月度" value="MONTH" />
+            <CompatOption label="季度" value="QUARTER" />
+            <CompatOption label="年度" value="YEAR" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="年份">
+          <CompatInputNumber v-model="year" :min="2024" :max="2099" style="width: 120px" />
+        </CompatFormItem>
+        <CompatFormItem :label="period === 'MONTH' ? '月份' : period === 'QUARTER' ? '季度' : '全年'">
+          <CompatSelect v-model="periodNum" style="width: 120px" :disabled="period === 'YEAR'">
+            <CompatOption
               v-for="opt in periodNumChoices"
               :key="opt.value"
               :value="opt.value"
               :label="opt.label"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="Top">
-          <el-input-number v-model="limit" :min="3" :max="50" style="width: 100px" />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="load">查询</el-button>
-        </el-form-item>
-      </el-form>
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="Top">
+          <CompatInputNumber v-model="limit" :min="3" :max="50" style="width: 100px" />
+        </CompatFormItem>
+        <CompatFormItem>
+          <CompatButton type="primary" @click="load">查询</CompatButton>
+        </CompatFormItem>
+      </CompatForm>
     </div>
 
-    <div v-loading="loading" v-if="data" class="content">
+    <div v-if="loading" class="loading-indicator" :aria-busy="true">
+      <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+    </div>
+    <div v-if="data" :aria-busy="loading" class="content">
       <div class="team-summary">
-        <el-card class="kpi"><div class="label">团队目标 (Quota)</div>
+        <UCard class="kpi"><div class="label">团队目标 (Quota)</div>
           <div class="value primary">¥ {{ Number(data.teamTarget).toLocaleString() }}</div>
-        </el-card>
-        <el-card class="kpi"><div class="label">团队实际</div>
+        </UCard>
+        <UCard class="kpi"><div class="label">团队实际</div>
           <div class="value success">¥ {{ Number(data.teamActual).toLocaleString() }}</div>
-        </el-card>
-        <el-card class="kpi"><div class="label">团队完成率</div>
+        </UCard>
+        <UCard class="kpi"><div class="label">团队完成率</div>
           <div class="value" :class="Number(data.teamCompletionRate) >= 100 ? 'success' : 'warning'">
             {{ data.teamCompletionRate }}%
           </div>
-        </el-card>
+        </UCard>
       </div>
 
       <div ref="chartContainer" class="chart-box"></div>
       <!-- U6: useChartInsight — Tier1 instant, Tier2 auto on null (飞轮接通) -->
       <ChartInsight :insight="leaderboardInsight" :loading="leaderboardInsightLoading" depth="detailed" />
 
-      <el-table :data="data.entries" border>
-        <el-table-column prop="rank" label="排名" width="80" />
-        <el-table-column prop="ownerId" label="销售员 ID" />
-        <el-table-column label="实际">
+      <CompatTable :data="data.entries" :loading="loading" border>
+        <CompatTableColumn prop="rank" label="排名" width="80" />
+        <CompatTableColumn prop="ownerId" label="销售员 ID" />
+        <CompatTableColumn label="实际">
           <template #default="{ row }">¥ {{ Number(row.actual).toLocaleString() }}</template>
-        </el-table-column>
-        <el-table-column label="目标">
+        </CompatTableColumn>
+        <CompatTableColumn label="目标">
           <template #default="{ row }">¥ {{ Number(row.target).toLocaleString() }}</template>
-        </el-table-column>
-        <el-table-column label="完成率">
+        </CompatTableColumn>
+        <CompatTableColumn label="完成率">
           <template #default="{ row }">{{ row.completionRate }}%</template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
     </div>
   </div>
 </template>
@@ -201,15 +214,16 @@ const { insight: leaderboardInsight, loading: leaderboardInsightLoading } = useC
 .sales-leaderboard {
   padding: 16px;
   .header h2 { margin: 0; }
-  .subtitle { color: #909399; margin: 4px 0 16px; font-size: 13px; }
+  .subtitle { color: var(--cs-muted); margin: 4px 0 16px; font-size: 13px; }
   .filter-bar { margin-bottom: 16px; }
+  .loading-indicator { color: var(--cs-muted); margin-bottom: 12px; }
   .team-summary {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 16px;
     margin-bottom: 16px;
     .kpi {
-      .label { color: #909399; font-size: 13px; }
+      .label { color: var(--cs-muted); font-size: 13px; }
       .value { font-size: 22px; font-weight: 600; margin-top: 8px;
         &.primary { color: var(--cs-primary); }
         &.success { color: #67c23a; }

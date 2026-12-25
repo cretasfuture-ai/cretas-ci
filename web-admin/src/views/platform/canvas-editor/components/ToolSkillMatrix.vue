@@ -1,42 +1,45 @@
 <!-- ToolSkillMatrix.vue — Tab 6: tool/skill enable/disable matrix -->
 <template>
   <div class="tool-skill-matrix">
-    <el-tabs v-model="activeTab">
-      <el-tab-pane label="Tools" name="tools">
+    <CompatTabs v-model="activeTab">
+      <CompatTabPane label="Tools" name="tools">
         <div class="matrix-toolbar">
-          <el-input v-model="toolSearch" placeholder="搜索工具" size="small" style="width:200px" clearable />
-          <el-button size="small" @click="batchToggleTools(true)">全部启用</el-button>
-          <el-button size="small" @click="batchToggleTools(false)">全部禁用</el-button>
+          <CompatInput v-model="toolSearch" placeholder="搜索工具" size="small" style="width:200px" clearable />
+          <CompatButton size="small" @click="batchToggleTools(true)">全部启用</CompatButton>
+          <CompatButton size="small" @click="batchToggleTools(false)">全部禁用</CompatButton>
         </div>
         <div class="tool-grid">
           <div v-for="(tools, domain) in groupedTools" :key="domain" class="domain-group">
             <h4 class="domain-title">{{ domain }} ({{ tools.length }})</h4>
             <div class="tool-list">
               <div v-for="tool in tools" :key="tool.toolName" class="tool-item">
-                <el-switch v-model="tool.enabled" size="small" @change="toggleTool(tool)" />
+                <CompatSwitch v-model="tool.enabled" size="small" @change="toggleTool(tool)" />
                 <span class="tool-name">{{ tool.toolName }}</span>
               </div>
             </div>
           </div>
         </div>
-      </el-tab-pane>
+      </CompatTabPane>
 
-      <el-tab-pane label="Skills" name="skills">
+      <CompatTabPane label="Skills" name="skills">
         <div v-for="skill in skills" :key="skill.skillName" class="skill-item">
-          <el-switch v-model="skill.enabled" @change="toggleSkill(skill)" />
+          <CompatSwitch v-model="skill.enabled" @change="toggleSkill(skill)" />
           <strong>{{ skill.skillName }}</strong>
-          <el-tag size="small">优先级: {{ skill.priority }}</el-tag>
+          <CompatTag size="small">优先级: {{ skill.priority }}</CompatTag>
         </div>
-      </el-tab-pane>
-    </el-tabs>
+      </CompatTabPane>
+    </CompatTabs>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { getToolConfigs, setToolConfig, getSkillConfigs, setSkillConfig } from '@/api/canvasApi'
-import { ElMessage } from 'element-plus'
+import { CompatButton, CompatInput, CompatSwitch, CompatTabPane, CompatTabs, CompatTag } from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import type { ToolConfig, SkillConfig } from '@/types/canvas'
+
+const { notify } = usePlatformAFeedback()
 
 const props = defineProps<{ factoryId: string }>()
 
@@ -68,17 +71,17 @@ async function load() {
 
 async function toggleTool(tool: ToolConfig) {
   await setToolConfig(props.factoryId, tool.toolName, { enabled: tool.enabled })
-  ElMessage.success(`${tool.toolName} ${tool.enabled ? '已启用' : '已禁用'}`)
+  notify.success(`${tool.toolName} ${tool.enabled ? '已启用' : '已禁用'}`)
 }
 
 async function toggleSkill(skill: SkillConfig) {
   await setSkillConfig(props.factoryId, skill.skillName, { enabled: skill.enabled })
-  ElMessage.success(`${skill.skillName} ${skill.enabled ? '已启用' : '已禁用'}`)
+  notify.success(`${skill.skillName} ${skill.enabled ? '已启用' : '已禁用'}`)
 }
 
 function batchToggleTools(enabled: boolean) {
   tools.value.forEach(t => { t.enabled = enabled })
-  ElMessage.info(`已${enabled ? '启用' : '禁用'}所有工具`)
+  notify.info(`已${enabled ? '启用' : '禁用'}所有工具`)
 }
 
 onMounted(load)

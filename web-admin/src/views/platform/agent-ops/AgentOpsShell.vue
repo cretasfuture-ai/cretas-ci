@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { CompatAlert } from '@/components/compat';
 import { useAuthStore } from '@/store/modules/auth';
 
 const auth = useAuthStore();
@@ -20,7 +21,7 @@ const hasSupportedTenant = computed(() => (
       <div class="safety-chip">只读 Trace · 离线 Eval</div>
     </header>
 
-    <el-alert
+    <CompatAlert
       v-if="!hasSupportedTenant"
       title="当前账号未绑定工厂或餐饮租户，无法读取 AgentOps 数据"
       type="warning"

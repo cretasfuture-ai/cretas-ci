@@ -37,8 +37,8 @@ function goHome() {
       <h2 class="error-title">{{ t('errors.forbiddenPage.title') }}</h2>
       <p class="error-message">{{ message }}</p>
       <div class="error-actions">
-        <el-button @click="goBack">{{ t('errors.forbiddenPage.back') }}</el-button>
-        <el-button type="primary" @click="goHome">{{ t('errors.forbiddenPage.home') }}</el-button>
+        <UButton color="neutral" variant="outline" @click="goBack">{{ t('errors.forbiddenPage.back') }}</UButton>
+        <UButton color="primary" @click="goHome">{{ t('errors.forbiddenPage.home') }}</UButton>
       </div>
     </div>
   </div>
@@ -50,7 +50,7 @@ function goHome() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f5f7fa;
+  background: var(--cs-bg);
 }
 
 .error-content {

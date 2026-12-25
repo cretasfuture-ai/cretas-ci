@@ -1,106 +1,106 @@
 <template>
-  <el-card class="rule-editor" :body-style="{ padding: '12px' }">
+  <UCard class="rule-editor" :ui="{ body: 'p-3' }">
     <template #header>
       <div class="rule-header">
         <span class="rule-title">
           规则 #{{ index + 1 }} — {{ RULE_TYPE_LABELS[localRule.ruleType] }}
         </span>
         <div class="rule-actions">
-          <el-switch
+          <CompatSwitch
             v-model="localRule.enabled"
             size="small"
             aria-label="启用规则"
             @change="emitChange"
           />
-          <el-button v-if="!businessMode" size="small" type="primary" link @click="$emit('test')">测试</el-button>
-          <el-button size="small" type="danger" link @click="$emit('delete')">删除</el-button>
+          <CompatButton v-if="!businessMode" size="small" type="primary" link @click="$emit('test')">测试</CompatButton>
+          <CompatButton size="small" type="danger" link @click="$emit('delete')">删除</CompatButton>
         </div>
       </div>
     </template>
 
-    <el-form label-position="top" size="small" @submit.prevent>
-      <el-form-item label="规则类型">
-        <el-select
+    <CompatForm label-position="top" size="small" @submit.prevent>
+      <CompatFormItem label="规则类型">
+        <CompatSelect
           v-model="localRule.ruleType"
           :disabled="businessMode && localRule.ruleType === 'SPEL_CUSTOM'"
           @change="onRuleTypeChange"
         >
-          <el-option
+          <CompatOption
             v-for="t in availableRuleTypes"
             :key="t"
             :value="t"
             :label="RULE_TYPE_LABELS[t]"
           />
-        </el-select>
-      </el-form-item>
+        </CompatSelect>
+      </CompatFormItem>
 
       <!-- AMOUNT_THRESHOLD -->
       <template v-if="localRule.ruleType === 'AMOUNT_THRESHOLD'">
-        <el-form-item label="字段名">
-          <el-input
+        <CompatFormItem label="字段名">
+          <CompatInput
             :model-value="(expr as AmountThresholdExpr).field || 'amount'"
             placeholder="如: amount / total / subtotal"
             @change="(v: string | number) => updateExpr({ field: String(v) || 'amount' })"
           />
-        </el-form-item>
-        <el-form-item label="操作">
-          <el-select
+        </CompatFormItem>
+        <CompatFormItem label="操作">
+          <CompatSelect
             :model-value="(expr as AmountThresholdExpr).op"
             @change="(v: AmountThresholdExpr['op']) => updateExpr({ op: v })"
           >
-            <el-option v-for="op in AMOUNT_OPS" :key="op.value" :value="op.value" :label="op.label" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="阈值">
-          <el-input-number
+            <CompatOption v-for="op in AMOUNT_OPS" :key="op.value" :value="op.value" :label="op.label" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="阈值">
+          <CompatInputNumber
             :model-value="toNumber((expr as AmountThresholdExpr).value)"
             :min="0" :step="1000"
             @change="(v: number | undefined) => updateExpr({ value: v ?? 0 })"
             style="width: 100%"
           />
-        </el-form-item>
+        </CompatFormItem>
       </template>
 
       <!-- DEPT_MATCH / ROLE_MATCH 共享 -->
       <template v-if="localRule.ruleType === 'DEPT_MATCH' || localRule.ruleType === 'ROLE_MATCH'">
-        <el-form-item :label="localRule.ruleType === 'DEPT_MATCH' ? '部门列表' : '角色列表'">
-          <el-select
+        <CompatFormItem :label="localRule.ruleType === 'DEPT_MATCH' ? '部门列表' : '角色列表'">
+          <CompatSelect
             :model-value="(expr as InListExpr).in || []"
             multiple filterable
             placeholder="请选择…"
             style="width: 100%"
             @change="(v: string[]) => updateExpr({ in: v })"
           >
-            <el-option
+            <CompatOption
               v-for="opt in (localRule.ruleType === 'DEPT_MATCH' ? DEPT_OPTIONS : roleOptions)"
               :key="opt.value"
               :value="opt.value"
               :label="opt.label"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="(expr as InListExpr).field && !businessMode" label="字段名 (可选)">
-          <el-input
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem v-if="(expr as InListExpr).field && !businessMode" label="字段名 (可选)">
+          <CompatInput
             :model-value="(expr as InListExpr).field"
             placeholder="默认 department / role"
             @change="(v: string | number) => updateExpr({ field: String(v) })"
           />
-        </el-form-item>
+        </CompatFormItem>
       </template>
 
       <!-- SPEL_CUSTOM -->
       <template v-if="localRule.ruleType === 'SPEL_CUSTOM' && !businessMode">
-        <el-form-item label="SpEL 表达式">
-          <el-input
+        <CompatFormItem label="SpEL 表达式">
+          <CompatInput
             type="textarea" :rows="3"
             :model-value="(expr as SpelExpr).spel || ''"
             placeholder="如: #amount > 10000 && #department == 'finance'"
             @change="(v: string | number) => updateExpr({ spel: String(v) })"
           />
  <div class="hint"> 受 sandbox 保护; 拒绝 T()/Runtime/Process/Class/@/new</div>
-        </el-form-item>
+        </CompatFormItem>
       </template>
-      <el-alert
+      <CompatAlert
         v-else-if="localRule.ruleType === 'SPEL_CUSTOM'"
         type="warning"
         :closable="false"
@@ -109,60 +109,72 @@
         description="业务配置页不会展示或修改表达式。需要调整时请由平台管理员在高级模式处理。"
       />
 
-      <el-divider />
+      <CompatDivider />
 
-      <el-form-item label="命中后路由 (true target)">
-        <el-select
+      <CompatFormItem label="命中后路由 (true target)">
+        <CompatSelect
           v-model="localRule.trueTargetNodeId"
           placeholder="选择目标节点"
           clearable
           filterable
           @change="emitChange"
         >
-          <el-option
+          <CompatOption
             v-for="n in candidateNodes"
             :key="n.id"
             :value="n.id"
             :label="`${n.label || n.id} (${n.type})`"
           />
-        </el-select>
-      </el-form-item>
+        </CompatSelect>
+      </CompatFormItem>
 
-      <el-form-item label="未命中路由 (false target, 可空 = fall through)">
-        <el-select
+      <CompatFormItem label="未命中路由 (false target, 可空 = fall through)">
+        <CompatSelect
           v-model="localRule.falseTargetNodeId"
           placeholder="(可空) 继续评估下一规则或 edge"
           clearable
           filterable
           @change="emitChange"
         >
-          <el-option
+          <CompatOption
             v-for="n in candidateNodes"
             :key="n.id"
             :value="n.id"
             :label="`${n.label || n.id} (${n.type})`"
           />
-        </el-select>
-      </el-form-item>
+        </CompatSelect>
+      </CompatFormItem>
 
-      <el-form-item label="优先级 (数值越小越优先)">
-        <el-input-number v-model="localRule.priority" :min="0" :max="999" @change="emitChange" />
-      </el-form-item>
+      <CompatFormItem label="优先级 (数值越小越优先)">
+        <CompatInputNumber v-model="localRule.priority" :min="0" :max="999" @change="emitChange" />
+      </CompatFormItem>
 
-      <el-form-item label="说明 (UI 显示)">
-        <el-input
+      <CompatFormItem label="说明 (UI 显示)">
+        <CompatInput
           v-model="localRule.description"
           type="textarea" :rows="2"
           placeholder="如: 金额超 10w 走总裁审批"
           @change="emitChange"
         />
-      </el-form-item>
-    </el-form>
-  </el-card>
+      </CompatFormItem>
+    </CompatForm>
+  </UCard>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, watch } from 'vue'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDivider,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+} from '@/components/compat'
 import {
   RULE_TYPE_LABELS,
   AMOUNT_OPS,

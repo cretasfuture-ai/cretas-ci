@@ -7,7 +7,7 @@ import { get, post } from '@/api/request';
 import { getBusinessFileUrl } from '@/api/attachment';
 import { useT } from '@/i18n-pilot/useT';
 import PrivateFilePreview from '@/components/attachment/PrivateFilePreview.vue';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import { formatAmount } from '@/utils/tableFormatters';
 import type { TableRow } from '@/types/api';
 import type { CsTableColumn } from '@/types/csTable';
@@ -16,11 +16,12 @@ import LinkChipCell from '@/components/list/LinkChipCell.vue';
 import { useLinkChipCounts } from '@/composables/useLinkChipCounts';
 import { enumLabel, PAYMENT_METHOD_LABELS, PAYMENT_RECORD_STATUS_LABELS } from '@/utils/enumDisplay';
 import { salesOrderReceivableAmount, salesOrderRemainingAmount } from '@/views/sales/orders/salesOrderDisplay';
-// 通用确认弹窗 (UModal, 取代 ElMessageBox: Element 的 MessageBox 在 Nuxt UI 弹层之上点不了)。
+// 通用确认弹窗 (UModal, 取代 原生确认弹窗: Element 的 MessageBox 在 Nuxt UI 弹层之上点不了)。
 import SalesConfirmModal from '@/views/sales/components/SalesConfirmModal.vue';
 import { financeStatusColor } from '../financeDisplay';
 
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
 const { t } = useT();
@@ -153,8 +154,8 @@ async function handleVerify(id: string) {
   if (ok === null) return;
   try {
     const res = await post(`/${factoryId.value}/finance/payments/${id}/verify`);
-    if (res.success) { ElMessage.success('收款已确认'); loadData(); }
-    else { ElMessage.error(res.message || '确认失败'); }
+    if (res.success) { notify.success('收款已确认'); loadData(); }
+    else { notify.error(res.message || '确认失败'); }
   } catch (e) { /* axios interceptor handles API errors */ }
 }
 
@@ -166,8 +167,8 @@ async function handleReject(id: string) {
   if (reason === null) return;
   try {
     const res = await post(`/${factoryId.value}/finance/payments/${id}/reject`, { reason });
-    if (res.success) { ElMessage.success('已驳回'); loadData(); }
-    else { ElMessage.error(res.message || '驳回失败'); }
+    if (res.success) { notify.success('已驳回'); loadData(); }
+    else { notify.error(res.message || '驳回失败'); }
   } catch (e) { /* axios interceptor handles API errors */ }
 }
 
@@ -224,12 +225,11 @@ async function handleRecordSubmit() {
   // 顶部同步 guard 兜底 (后端 409 幂等是最后一道防线, 这里省一次无谓请求)
   if (submitting.value) return;
   if (!recordForm.value.salesOrderId || !recordForm.value.amount) {
-    ElMessage.warning('请选择销售订单并填写收款金额'); return;
+    notify.warning('请选择销售订单并填写收款金额'); return;
   }
   if (recordOverLimit.value) {
     // sticky (duration:0 + showClose): 绕开 UI disable 的最后防线, 别让消息一闪而过.
-    ElMessage({
-      type: 'error',
+    notify.error({
       duration: 0,
       showClose: true,
       message: `收款金额超过可收余额 ¥${remainingAmount.value.toFixed(2)}, 请调低`,
@@ -240,10 +240,10 @@ async function handleRecordSubmit() {
   try {
     const res = await post(`/${factoryId.value}/finance/payments/record`, recordForm.value);
     if (res.success) {
-      ElMessage.success('收款记录已创建');
+      notify.success('收款记录已创建');
       recordDialogVisible.value = false;
       loadData();
-    } else { ElMessage.error(res.message || '创建失败'); }
+    } else { notify.error(res.message || '创建失败'); }
   } catch { /* axios interceptor already displayed error toast */ }
   finally { submitting.value = false; }
 }

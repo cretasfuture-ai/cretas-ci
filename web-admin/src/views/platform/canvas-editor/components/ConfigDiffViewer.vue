@@ -4,13 +4,13 @@
     <div class="diff-header">
       <strong>待应用变更 ({{ changes.length }})</strong>
       <div>
-        <el-button size="small" type="primary" @click="$emit('apply')">全部应用</el-button>
-        <el-button size="small" @click="$emit('discard')">放弃</el-button>
+        <CompatButton size="small" type="primary" @click="$emit('apply')">全部应用</CompatButton>
+        <CompatButton size="small" @click="$emit('discard')">放弃</CompatButton>
       </div>
     </div>
     <div class="diff-list">
       <div v-for="(c, i) in changes" :key="i" class="diff-row">
-        <el-tag :type="tagType(c.type)" size="small">{{ c.type }}</el-tag>
+        <CompatTag :type="tagType(c.type)" size="small">{{ c.type }}</CompatTag>
         <span>{{ c.description }}</span>
         <template v-if="showTechnicalValues">
           <code v-if="c.before">{{ JSON.stringify(c.before) }}</code>
@@ -23,6 +23,7 @@
 </template>
 
 <script setup lang="ts">
+import { CompatButton, CompatTag } from '@/components/compat'
 import type { ConfigDiff } from '@/types/canvas'
 
 withDefaults(

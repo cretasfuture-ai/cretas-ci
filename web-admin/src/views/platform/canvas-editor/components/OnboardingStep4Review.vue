@@ -20,17 +20,18 @@
       <span class="check-msg">{{ check.message }}</span>
     </div>
 
-    <el-alert v-if="allPassed" type="success" :closable="false" style="margin-top:16px">
+    <CompatAlert v-if="allPassed" type="success" :closable="false" style="margin-top:16px">
       所有检查通过！点击"提交发布"进入审核流程。
-    </el-alert>
-    <el-alert v-else type="warning" :closable="false" style="margin-top:16px">
+    </CompatAlert>
+    <CompatAlert v-else type="warning" :closable="false" style="margin-top:16px">
       部分检查未通过，建议修复后再提交。
-    </el-alert>
+    </CompatAlert>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { CompatAlert } from '@/components/compat'
 import type { OnboardingState } from '@/types/canvas'
 
 const props = defineProps<{ factoryId: string; state: OnboardingState }>()

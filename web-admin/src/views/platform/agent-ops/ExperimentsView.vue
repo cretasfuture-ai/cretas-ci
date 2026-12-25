@@ -1,11 +1,26 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { ElMessage } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatSkeleton,
+  CompatTable,
+  CompatTableColumn,
+} from '@/components/compat';
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import { compareExperiments, listEvalSets, listExperiments, rerunExperiment, runRuntimeShadow } from '@/api/agent-ops';
 import type { EvalSetSummary, ExperimentCompare, ExperimentSummary } from '@/api/agent-ops';
 import { InMemoryIdempotencyAttempts, stableBusinessSignature } from './idempotency';
 
+const { notify } = usePlatformAFeedback();
 const auth = useAuthStore();
 const items = ref<ExperimentSummary[]>([]);
 const loading = ref(false);
@@ -48,7 +63,7 @@ async function load() {
 
 async function run() {
   if (!auth.factoryId || !runForm.evalSetId) {
-    ElMessage.warning('请选择 Eval Set');
+    notify.warning('请选择 Eval Set');
     return;
   }
   const digests = [
@@ -57,7 +72,7 @@ async function run() {
     runForm.toolSnapshotDigest,
   ];
   if (digests.some((digest) => !/^[0-9a-f]{64}$/.test(digest))) {
-    ElMessage.warning('三个 Snapshot Digest 都必须是 64 位小写 SHA-256');
+    notify.warning('三个 Snapshot Digest 都必须是 64 位小写 SHA-256');
     return;
   }
   running.value = true;
@@ -83,10 +98,10 @@ async function run() {
     }));
     await runRuntimeShadow(auth.factoryId, { ...businessBody, requestId });
     idempotency.complete(action, requestId);
-    ElMessage.success('Runtime Shadow 已完成，actual snapshots 已由服务端冻结');
+    notify.success('Runtime Shadow 已完成，actual snapshots 已由服务端冻结');
     await load();
   } catch (reason) {
-    ElMessage.error(reason instanceof Error ? reason.message : '实验运行失败');
+    notify.error(reason instanceof Error ? reason.message : '实验运行失败');
   } finally {
     running.value = false;
   }
@@ -107,10 +122,10 @@ async function rerun(sourceExperimentId: string) {
       requestId,
     });
     idempotency.complete(action, requestId);
-    ElMessage.success('Experiment rerun completed');
+    notify.success('Experiment rerun completed');
     await load();
   } catch (reason) {
-    ElMessage.error(reason instanceof Error ? reason.message : 'Experiment rerun failed');
+    notify.error(reason instanceof Error ? reason.message : 'Experiment rerun failed');
   } finally {
     rerunningId.value = '';
   }
@@ -139,36 +154,36 @@ onMounted(load);
     <section class="run-card" data-testid="experiment-run-form">
       <div class="run-head">
         <div><h3>运行 Runtime Shadow</h3><p>服务端直接复用 bounded read-only runtime；客户端不提交逐条 actual，正常 run/event 不会被写入。</p></div>
-        <el-button data-testid="run-experiment" type="primary" :loading="running" @click="run">自动运行并冻结</el-button>
+        <CompatButton data-testid="run-experiment" type="primary" :loading="running" @click="run">自动运行并冻结</CompatButton>
       </div>
-      <el-form label-position="top">
-        <el-form-item label="Eval Set">
-          <el-select data-testid="run-eval-set" v-model="runForm.evalSetId" placeholder="选择不可变 Eval Set 版本" filterable>
-            <el-option v-for="item in evalSets" :key="item.evalSetId" :label="`${item.name} v${item.version}`" :value="item.evalSetId" />
-          </el-select>
-        </el-form-item>
+      <CompatForm label-position="top">
+        <CompatFormItem label="Eval Set">
+          <CompatSelect data-testid="run-eval-set" v-model="runForm.evalSetId" placeholder="选择不可变 Eval Set 版本" filterable>
+            <CompatOption v-for="item in evalSets" :key="item.evalSetId" :label="`${item.name} v${item.version}`" :value="item.evalSetId" />
+          </CompatSelect>
+        </CompatFormItem>
         <div class="digest-grid">
-          <el-form-item label="Prompt Snapshot SHA-256"><el-input data-testid="prompt-digest" v-model="runForm.promptSnapshotDigest" maxlength="64" /></el-form-item>
-          <el-form-item label="Model Snapshot SHA-256"><el-input data-testid="model-digest" v-model="runForm.modelSnapshotDigest" maxlength="64" /></el-form-item>
-          <el-form-item label="Tool Snapshot SHA-256"><el-input data-testid="tool-digest" v-model="runForm.toolSnapshotDigest" maxlength="64" /></el-form-item>
+          <CompatFormItem label="Prompt Snapshot SHA-256"><CompatInput data-testid="prompt-digest" v-model="runForm.promptSnapshotDigest" maxlength="64" /></CompatFormItem>
+          <CompatFormItem label="Model Snapshot SHA-256"><CompatInput data-testid="model-digest" v-model="runForm.modelSnapshotDigest" maxlength="64" /></CompatFormItem>
+          <CompatFormItem label="Tool Snapshot SHA-256"><CompatInput data-testid="tool-digest" v-model="runForm.toolSnapshotDigest" maxlength="64" /></CompatFormItem>
         </div>
         <div class="bounds-grid">
-          <el-form-item label="Max Cases"><el-input-number v-model="runForm.maxCases" :min="1" :max="20" /></el-form-item>
-          <el-form-item label="Concurrency"><el-input-number v-model="runForm.maxConcurrency" :min="1" :max="2" /></el-form-item>
-          <el-form-item label="Per-case Timeout (ms)"><el-input-number v-model="runForm.perCaseTimeoutMs" :min="1000" :max="75000" /></el-form-item>
+          <CompatFormItem label="Max Cases"><CompatInputNumber :model-value="runForm.maxCases" :min="1" :max="20" @update:model-value="(v) => (runForm.maxCases = v ?? 1)" /></CompatFormItem>
+          <CompatFormItem label="Concurrency"><CompatInputNumber :model-value="runForm.maxConcurrency" :min="1" :max="2" @update:model-value="(v) => (runForm.maxConcurrency = v ?? 1)" /></CompatFormItem>
+          <CompatFormItem label="Per-case Timeout (ms)"><CompatInputNumber :model-value="runForm.perCaseTimeoutMs" :min="1000" :max="75000" @update:model-value="(v) => (runForm.perCaseTimeoutMs = v ?? 1000)" /></CompatFormItem>
         </div>
-      </el-form>
+      </CompatForm>
     </section>
 
-    <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon data-testid="experiment-error" />
-    <el-skeleton v-else-if="loading" :rows="5" animated />
-    <el-empty v-else-if="items.length === 0" description="尚无离线实验结果。" data-testid="experiment-empty" />
+    <CompatAlert v-if="error" :title="error" type="error" :closable="false" show-icon data-testid="experiment-error" />
+    <CompatSkeleton v-else-if="loading" :rows="5" animated />
+    <CompatEmpty v-else-if="items.length === 0" description="尚无离线实验结果。" data-testid="experiment-empty" />
     <template v-else>
       <div class="compare-bar">
-        <el-select v-model="baselineId" placeholder="基线实验" filterable><el-option v-for="item in items" :key="item.experimentId" :label="`${item.evalSetName} v${item.evalSetVersion} · ${pct(item.aggregate.passRate)}`" :value="item.experimentId" /></el-select>
+        <CompatSelect v-model="baselineId" placeholder="基线实验" filterable><CompatOption v-for="item in items" :key="item.experimentId" :label="`${item.evalSetName} v${item.evalSetVersion} · ${pct(item.aggregate.passRate)}`" :value="item.experimentId" /></CompatSelect>
         <span>→</span>
-        <el-select v-model="currentId" placeholder="当前实验" filterable><el-option v-for="item in items" :key="item.experimentId" :label="`${item.evalSetName} v${item.evalSetVersion} · ${pct(item.aggregate.passRate)}`" :value="item.experimentId" /></el-select>
-        <el-button type="primary" :disabled="!canCompare" :loading="comparing" @click="compare">比较</el-button>
+        <CompatSelect v-model="currentId" placeholder="当前实验" filterable><CompatOption v-for="item in items" :key="item.experimentId" :label="`${item.evalSetName} v${item.evalSetVersion} · ${pct(item.aggregate.passRate)}`" :value="item.experimentId" /></CompatSelect>
+        <CompatButton type="primary" :disabled="!canCompare" :loading="comparing" @click="compare">比较</CompatButton>
       </div>
 
       <section v-if="comparison" class="diff-card" data-testid="experiment-diff">
@@ -176,7 +191,7 @@ onMounted(load);
         <div><span class="label">Eval Set</span><strong>v{{ comparison.baselineEvalSetVersion }} → v{{ comparison.currentEvalSetVersion }}</strong></div>
         <div><span class="label">Evaluator</span><strong>{{ comparison.baselineEvaluatorVersion }} → {{ comparison.currentEvaluatorVersion }}</strong></div>
         <div class="case-diff"><span class="positive">改善 {{ comparison.improvedCaseIds.length }}</span><span class="negative">回归 {{ comparison.regressedCaseIds.length }}</span></div>
-        <el-alert v-if="!comparison.sameEvalSetVersion" title="Eval Set 版本不同，差异可能来自 Case 变化。" type="warning" :closable="false" />
+        <CompatAlert v-if="!comparison.sameEvalSetVersion" class="diff-alert" title="Eval Set 版本不同，差异可能来自 Case 变化。" type="warning" :closable="false" />
         <div class="digest-diff" data-testid="snapshot-digest-diff">
           <span :class="comparison.promptSnapshotChanged ? 'changed' : 'unchanged'">Prompt {{ comparison.promptSnapshotChanged ? 'changed' : 'same' }}</span>
           <span :class="comparison.modelSnapshotChanged ? 'changed' : 'unchanged'">Model {{ comparison.modelSnapshotChanged ? 'changed' : 'same' }}</span>
@@ -184,22 +199,22 @@ onMounted(load);
         </div>
       </section>
 
-      <el-table :data="items" stripe>
-        <el-table-column prop="evalSetName" label="Eval Set" min-width="170"><template #default="scope">{{ scope.row.evalSetName }} v{{ scope.row.evalSetVersion }}</template></el-table-column>
-        <el-table-column prop="evaluatorVersion" label="Evaluator" min-width="130" />
-        <el-table-column label="通过率" width="110"><template #default="scope"><strong>{{ pct(scope.row.aggregate.passRate) }}</strong></template></el-table-column>
-        <el-table-column label="三轴通过" min-width="190"><template #default="scope">R {{ scope.row.aggregate.routePassCount }} · T {{ scope.row.aggregate.trajectoryPassCount }} · N {{ scope.row.aggregate.numericTruthPassCount }}</template></el-table-column>
-        <el-table-column label="Snapshot" min-width="170"><template #default="scope"><code>{{ scope.row.snapshotDigest.slice(0, 12) }}</code></template></el-table-column>
-      </el-table>
+      <CompatTable :data="items" stripe>
+        <CompatTableColumn prop="evalSetName" label="Eval Set" min-width="170"><template #default="scope">{{ scope.row.evalSetName }} v{{ scope.row.evalSetVersion }}</template></CompatTableColumn>
+        <CompatTableColumn prop="evaluatorVersion" label="Evaluator" min-width="130" />
+        <CompatTableColumn label="通过率" width="110"><template #default="scope"><strong>{{ pct(scope.row.aggregate.passRate) }}</strong></template></CompatTableColumn>
+        <CompatTableColumn label="三轴通过" min-width="190"><template #default="scope">R {{ scope.row.aggregate.routePassCount }} · T {{ scope.row.aggregate.trajectoryPassCount }} · N {{ scope.row.aggregate.numericTruthPassCount }}</template></CompatTableColumn>
+        <CompatTableColumn label="Snapshot" min-width="170"><template #default="scope"><code>{{ scope.row.snapshotDigest.slice(0, 12) }}</code></template></CompatTableColumn>
+      </CompatTable>
       <div class="rerun-list" aria-label="Experiment rerun actions">
-        <el-button
+        <CompatButton
           v-for="item in rerunnableItems"
           :key="item.experimentId"
           :data-testid="`rerun-${item.experimentId}`"
           :loading="rerunningId === item.experimentId"
           :disabled="Boolean(rerunningId)"
           @click="rerun(item.experimentId)"
-        >Rerun {{ item.evalSetName }} v{{ item.evalSetVersion }}</el-button>
+        >Rerun {{ item.evalSetName }} v{{ item.evalSetVersion }}</CompatButton>
       </div>
     </template>
   </div>
@@ -216,7 +231,7 @@ onMounted(load);
 .diff-card > div { display: flex; flex-direction: column; gap: 5px; } .label { color: #718086; font-size: 12px; text-transform: uppercase; }
 .case-diff { flex-direction: row !important; gap: 18px !important; } .positive { color: #247151; } .negative { color: #ba3d43; } .neutral { color: #657278; }
 .digest-diff { grid-column: 1 / -1; flex-direction: row !important; gap: 10px !important; } .digest-diff span { padding: 5px 8px; border-radius: 6px; } .changed { color: #9b3b3f; background: #fff0f0; } .unchanged { color: #356f60; background: #eaf4f0; }
-code { color: #356f60; } .diff-card :deep(.el-alert) { grid-column: 1 / -1; }
+code { color: #356f60; } .diff-alert { grid-column: 1 / -1; }
 .rerun-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 @media (max-width: 760px) { .run-head { flex-direction: column; } .digest-grid, .bounds-grid, .compare-bar { grid-template-columns: 1fr; } .compare-bar > span { display: none; } .diff-card { grid-template-columns: 1fr; } }
 </style>

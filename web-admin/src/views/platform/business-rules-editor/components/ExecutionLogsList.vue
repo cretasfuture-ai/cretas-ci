@@ -9,7 +9,7 @@
   <div class="execution-logs-list">
     <!-- Filter bar -->
     <div class="filter-bar">
-      <el-select
+      <CompatSelect
         v-model="selectedRuleId"
         placeholder="选择要查看的规则"
         filterable
@@ -17,14 +17,14 @@
         style="width: 320px"
         @change="onRuleChange"
       >
-        <el-option
+        <CompatOption
           v-for="r in allRules"
           :key="r.id!"
           :label="`${r.ruleCode} - ${r.ruleName || '(未命名)'}`"
           :value="r.id!"
         />
-      </el-select>
-      <el-button size="small" :disabled="!selectedRuleId" @click="load">刷新</el-button>
+      </CompatSelect>
+      <CompatButton size="small" :disabled="!selectedRuleId" @click="load">刷新</CompatButton>
       <span v-if="selectedRule" class="rule-info">
         Scope: <strong>{{ selectedRule.scope }}</strong> | 动作: <strong>{{ selectedRule.actionType }}</strong>
         | 优先级: {{ selectedRule.priority }}
@@ -33,40 +33,40 @@
 
     <!-- Empty / not selected -->
     <div v-if="!selectedRuleId" class="empty-area">
-      <el-empty description="请先选择一条规则以查看执行日志" />
+      <CompatEmpty description="请先选择一条规则以查看执行日志" />
     </div>
 
     <!-- Table -->
     <template v-else>
-      <el-table
-        v-loading="loading"
+      <CompatTable
+        :loading="loading"
         :data="logs"
         border
         size="small"
         stripe
         empty-text="此规则尚无执行历史"
       >
-        <el-table-column label="执行时间" width="180">
+        <CompatTableColumn label="执行时间" width="180">
           <template #default="{ row }">
             {{ formatTime(row.executedAt || row.createdAt) }}
           </template>
-        </el-table-column>
-        <el-table-column label="触发事件" prop="triggerEvent" min-width="200" />
-        <el-table-column label="结果" min-width="220">
+        </CompatTableColumn>
+        <CompatTableColumn label="触发事件" prop="triggerEvent" min-width="200" />
+        <CompatTableColumn label="结果" min-width="220">
           <template #default="{ row }">
             <pre class="json-cell">{{ formatJson(row.resultJson) }}</pre>
           </template>
-        </el-table-column>
-        <el-table-column label="输入快照" min-width="220">
+        </CompatTableColumn>
+        <CompatTableColumn label="输入快照" min-width="220">
           <template #default="{ row }">
-            <el-button link size="small" @click="showInputDetail(row)">查看输入</el-button>
+            <CompatButton link size="small" @click="showInputDetail(row)">查看输入</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <!-- Pagination -->
       <div class="pagination-bar">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="page"
           v-model:page-size="size"
           :total="total"
@@ -79,14 +79,24 @@
     </template>
 
     <!-- Input detail dialog -->
-    <el-dialog v-model="inputDialogVisible" title="输入快照 (input_json)" width="640px">
+    <CompatDialog v-model="inputDialogVisible" title="输入快照 (input_json)" width="640px">
       <pre class="json-detail">{{ inputDialogContent }}</pre>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
+import {
+  CompatButton,
+  CompatDialog,
+  CompatEmpty,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+} from '@/components/compat'
 import {
   listBusinessRules,
   listBusinessRuleLogs,

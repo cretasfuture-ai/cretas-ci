@@ -9,19 +9,25 @@
 -->
 <template>
   <div class="business-rules-editor">
-    <el-tabs v-model="activeSubTab" type="border-card" class="brules-tabs">
-      <el-tab-pane label="规则列表" name="rules">
+    <CompatTabs
+      :model-value="activeSubTab"
+      type="border-card"
+      class="brules-tabs"
+      @update:model-value="(v) => (activeSubTab = v as 'rules' | 'execution-logs')"
+    >
+      <CompatTabPane label="规则列表" name="rules">
         <RulesList :factory-id="factoryId" @select-logs="onSelectLogs" />
-      </el-tab-pane>
-      <el-tab-pane label="执行日志" name="execution-logs">
+      </CompatTabPane>
+      <CompatTabPane label="执行日志" name="execution-logs">
         <ExecutionLogsList :factory-id="factoryId" :default-rule-id="selectedLogRuleId" />
-      </el-tab-pane>
-    </el-tabs>
+      </CompatTabPane>
+    </CompatTabs>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { CompatTabPane, CompatTabs } from '@/components/compat'
 import RulesList from './components/RulesList.vue'
 import ExecutionLogsList from './components/ExecutionLogsList.vue'
 

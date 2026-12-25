@@ -19,8 +19,8 @@ function goHome() {
       <h2 class="error-title">页面不存在</h2>
       <p class="error-message">抱歉，您访问的页面不存在或已被移除。</p>
       <div class="error-actions">
-        <el-button @click="goBack">返回上页</el-button>
-        <el-button type="primary" @click="goHome">返回首页</el-button>
+        <UButton color="neutral" variant="outline" @click="goBack">返回上页</UButton>
+        <UButton color="primary" @click="goHome">返回首页</UButton>
       </div>
     </div>
   </div>
@@ -32,7 +32,7 @@ function goHome() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f5f7fa;
+  background: var(--cs-bg);
 }
 
 .error-content {
@@ -42,7 +42,7 @@ function goHome() {
   .error-code {
     font-size: 120px;
     font-weight: 700;
-    color: #909399;
+    color: var(--cs-muted);
     margin: 0;
     line-height: 1;
   }

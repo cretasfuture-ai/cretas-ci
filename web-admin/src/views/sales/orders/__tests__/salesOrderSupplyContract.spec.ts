@@ -123,12 +123,12 @@ describe('sales order supply contract', () => {
     expect(listSource).toContain('row.category || option?.category,');
     expect(detailSource).toContain('row.mainCategory || option?.mainCategory,');
     expect(detailSource).toContain('row.category || option?.category,');
-    expect(listSource).toContain("ElMessage.error('客供物料分类加载失败，请刷新后重试')");
-    expect(detailSource).toContain("ElMessage.error('客供物料分类加载失败，请刷新后重试')");
+    expect(listSource).toContain("notify.error('客供物料分类加载失败，请刷新后重试')");
+    expect(detailSource).toContain("notify.error('客供物料分类加载失败，请刷新后重试')");
   });
 
   it('renders a real DOM focus target around the customer-material arrival picker', () => {
-    expect(newSource).toContain('<div data-field="arrival"><el-date-picker');
+    expect(newSource).toContain('<div data-field="arrival"><CompatDatePicker');
     expect(newSource).toContain('target?.querySelector<HTMLElement>(\'input\')?.focus()');
   });
 });

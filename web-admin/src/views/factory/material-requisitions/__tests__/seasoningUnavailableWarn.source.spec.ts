@@ -15,11 +15,11 @@ describe('按计划生成领料单: 调料读取失败要明说, 不能只报已
 
   it('读 seasoningItemsStatus 并在 UNAVAILABLE 时给常驻警告', () => {
     expect(handleCreate).toContain('seasoningItemsStatus');
-    expect(handleCreate).toMatch(/=== 'UNAVAILABLE'[\s\S]{0,200}type: 'warning'/);
+    expect(handleCreate).toMatch(/=== 'UNAVAILABLE'[\s\S]{0,200}notify\.warning\(/);
     expect(handleCreate).toMatch(/调料行未列入[\s\S]{0,120}duration: 0/);
   });
 
   it('只有非 UNAVAILABLE 才报「领料单已生成」成功提示', () => {
-    expect(handleCreate).toMatch(/else \{\s*ElMessage\.success\('领料单已生成'\)/);
+    expect(handleCreate).toMatch(/else \{\s*notify\.success\('领料单已生成'\)/);
   });
 });

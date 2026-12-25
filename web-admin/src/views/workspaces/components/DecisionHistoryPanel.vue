@@ -242,7 +242,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .table-wrap { overflow-x: auto; border: 1px solid var(--el-border-color-lighter, #edf2f7); border-radius: 8px; }
 table { width: 100%; min-width: 860px; border-collapse: collapse; }
 th, td { padding: 11px 12px; border-bottom: 1px solid var(--el-border-color-lighter, #edf2f7); text-align: left; vertical-align: top; }
-th { background: var(--el-fill-color-light, #f5f7fa); font-size: 13px; }
+th { background: var(--cs-surface-subtle); font-size: 13px; }
 td strong, td code { display: block; }
 td code, .hash-grid code, .provenance-grid code { margin-top: 4px; color: var(--el-text-color-secondary, #7a8599); font-size: 12px; overflow-wrap: anywhere; }
 input[type='radio'] { width: 16px; height: 16px; accent-color: var(--el-color-primary, var(--cs-primary)); }

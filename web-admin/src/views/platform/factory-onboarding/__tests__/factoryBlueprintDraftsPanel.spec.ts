@@ -25,6 +25,15 @@ vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }))
 vi.mock('@/api/factoryBlueprintDraftApi', () => api)
 vi.mock('@/api/factoryBlueprintPromotionApi', () => promoApi)
 vi.mock('@/views/platform/platformBFeedback', () => ({ usePlatformBFeedback: () => ({ confirmBox: messageBox.confirm, alertBox: vi.fn(), promptBox: vi.fn(), notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }) }))
+vi.mock('element-plus', () => ({ ElMessageBox: messageBox }))
+vi.mock('@/views/platform/platformAFeedback', () => ({
+  usePlatformAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: messageBox.confirm,
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}))
 
 import FactoryBlueprintDraftsPanel from '../components/FactoryBlueprintDraftsPanel.vue'
 import { nuxtPilotStubs } from '@/components/compat/testStubs'
@@ -69,6 +78,45 @@ const stubs = {
     template: '<input class="date" :data-format="valueFormat" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
   },
   'el-checkbox': {
+    props: ['modelValue'], emits: ['update:modelValue'],
+    template: '<label><input type="checkbox" :checked="modelValue" @change="$emit(\'update:modelValue\', $event.target.checked)" /><slot /></label>',
+  },
+  CompatAlert: { props: ['title', 'description'], template: '<div class="alert">{{ title }} {{ description }}</div>' },
+  CompatTag: { template: '<span class="tag"><slot /></span>' },
+  CompatButton: {
+    props: ['disabled', 'loading'], emits: ['click'],
+    template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>',
+  },
+  CompatInput: {
+    props: ['modelValue', 'maxlength', 'placeholder', 'inputmode'], emits: ['update:modelValue', 'change', 'blur'],
+    template: '<input :value="modelValue" :maxlength="maxlength" :placeholder="placeholder" :inputmode="inputmode" @input="$emit(\'update:modelValue\', $event.target.value)" @change="$emit(\'change\', $event.target.value)" @blur="$emit(\'blur\', $event)" />',
+  },
+  CompatInputNumber: {
+    props: ['modelValue'], emits: ['update:modelValue', 'change'],
+    template: '<input type="number" :value="modelValue" @input="$emit(\'update:modelValue\', Number($event.target.value))" @change="$emit(\'change\')" />',
+  },
+  CompatFormItem: { template: '<label><slot /></label>' },
+  CompatSelect: {
+    props: ['modelValue'], emits: ['update:modelValue'],
+    template: '<select :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"><option value=""></option><slot /></select>',
+  },
+  CompatOption: { props: ['label', 'value'], template: '<option :value="value">{{ label }}</option>' },
+  CompatRadioGroup: {
+    props: ['modelValue'], emits: ['update:modelValue'],
+    provide() {
+      return { radioGroup: { set: (v: unknown) => (this as unknown as { $emit: (e: string, v: unknown) => void }).$emit('update:modelValue', v) } }
+    },
+    template: '<div class="radio-group"><slot /></div>',
+  },
+  CompatRadioButton: {
+    props: ['value'], inject: ['radioGroup'],
+    template: '<button class="radio" @click="radioGroup.set(value)"><slot /></button>',
+  },
+  CompatDatePicker: {
+    props: ['modelValue', 'valueFormat'], emits: ['update:modelValue'],
+    template: '<input class="date" :data-format="valueFormat" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+  },
+  CompatCheckbox: {
     props: ['modelValue'], emits: ['update:modelValue'],
     template: '<label><input type="checkbox" :checked="modelValue" @change="$emit(\'update:modelValue\', $event.target.checked)" /><slot /></label>',
   },

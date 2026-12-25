@@ -5,90 +5,102 @@
 -->
 <template>
   <div class="scheduling-panel">
-    <el-skeleton v-if="loading" :rows="5" animated />
-    <el-form
+    <CompatSkeleton v-if="loading" :rows="5" animated />
+    <CompatForm
       v-else
       :model="form"
       label-width="220px"
       class="form"
       :disabled="saving"
     >
-      <el-divider content-position="left">基础开关</el-divider>
-      <el-form-item label="启用动态调度">
-        <el-switch v-model="form.enabled" />
-      </el-form-item>
-      <el-form-item label="启用多样性调整">
-        <el-switch v-model="form.diversityEnabled" />
-      </el-form-item>
-      <el-form-item label="启用自适应学习">
-        <el-switch v-model="form.adaptiveLearningEnabled" />
-      </el-form-item>
+      <CompatDivider content-position="left">基础开关</CompatDivider>
+      <CompatFormItem label="启用动态调度">
+        <CompatSwitch v-model="form.enabled" />
+      </CompatFormItem>
+      <CompatFormItem label="启用多样性调整">
+        <CompatSwitch v-model="form.diversityEnabled" />
+      </CompatFormItem>
+      <CompatFormItem label="启用自适应学习">
+        <CompatSwitch v-model="form.adaptiveLearningEnabled" />
+      </CompatFormItem>
 
-      <el-divider content-position="left">核心权重 (0-1)</el-divider>
-      <el-form-item label="LinUCB 权重">
-        <el-input-number v-model="form.linucbWeight" :min="0" :max="1" :step="0.05" :precision="2" />
-      </el-form-item>
-      <el-form-item label="公平性权重">
-        <el-input-number v-model="form.fairnessWeight" :min="0" :max="1" :step="0.05" :precision="2" />
-      </el-form-item>
-      <el-form-item label="技能维护权重">
-        <el-input-number v-model="form.skillMaintenanceWeight" :min="0" :max="1" :step="0.05" :precision="2" />
-      </el-form-item>
-      <el-form-item label="重复惩罚权重">
-        <el-input-number v-model="form.repetitionWeight" :min="0" :max="1" :step="0.05" :precision="2" />
-      </el-form-item>
+      <CompatDivider content-position="left">核心权重 (0-1)</CompatDivider>
+      <CompatFormItem label="LinUCB 权重">
+        <CompatInputNumber v-model="form.linucbWeight" :min="0" :max="1" :step="0.05" :precision="2" />
+      </CompatFormItem>
+      <CompatFormItem label="公平性权重">
+        <CompatInputNumber v-model="form.fairnessWeight" :min="0" :max="1" :step="0.05" :precision="2" />
+      </CompatFormItem>
+      <CompatFormItem label="技能维护权重">
+        <CompatInputNumber v-model="form.skillMaintenanceWeight" :min="0" :max="1" :step="0.05" :precision="2" />
+      </CompatFormItem>
+      <CompatFormItem label="重复惩罚权重">
+        <CompatInputNumber v-model="form.repetitionWeight" :min="0" :max="1" :step="0.05" :precision="2" />
+      </CompatFormItem>
 
-      <el-divider content-position="left">时间参数 (天)</el-divider>
-      <el-form-item label="技能遗忘天数">
-        <el-input-number v-model="form.skillDecayDays" :min="1" :max="365" />
-      </el-form-item>
-      <el-form-item label="公平性周期">
-        <el-input-number v-model="form.fairnessPeriodDays" :min="1" :max="90" />
-      </el-form-item>
-      <el-form-item label="重复判定天数">
-        <el-input-number v-model="form.repetitionDays" :min="1" :max="30" />
-      </el-form-item>
-      <el-form-item label="最大同工序连续天">
-        <el-input-number v-model="form.maxConsecutiveDays" :min="1" :max="30" />
-      </el-form-item>
+      <CompatDivider content-position="left">时间参数 (天)</CompatDivider>
+      <CompatFormItem label="技能遗忘天数">
+        <CompatInputNumber v-model="form.skillDecayDays" :min="1" :max="365" />
+      </CompatFormItem>
+      <CompatFormItem label="公平性周期">
+        <CompatInputNumber v-model="form.fairnessPeriodDays" :min="1" :max="90" />
+      </CompatFormItem>
+      <CompatFormItem label="重复判定天数">
+        <CompatInputNumber v-model="form.repetitionDays" :min="1" :max="30" />
+      </CompatFormItem>
+      <CompatFormItem label="最大同工序连续天">
+        <CompatInputNumber v-model="form.maxConsecutiveDays" :min="1" :max="30" />
+      </CompatFormItem>
 
-      <el-divider content-position="left">临时工调整</el-divider>
-      <el-form-item label="临时工 LinUCB 因子">
-        <el-input-number v-model="form.tempWorkerLinucbFactor" :min="0" :max="2" :step="0.1" :precision="2" />
-      </el-form-item>
-      <el-form-item label="临时工公平性因子">
-        <el-input-number v-model="form.tempWorkerFairnessFactor" :min="0" :max="3" :step="0.1" :precision="2" />
-      </el-form-item>
-      <el-form-item label="临时工技能遗忘天">
-        <el-input-number v-model="form.tempWorkerSkillDecayDays" :min="1" :max="60" />
-      </el-form-item>
-      <el-form-item label="临时工判定天">
-        <el-input-number v-model="form.tempWorkerThresholdDays" :min="1" :max="180" />
-      </el-form-item>
-      <el-form-item label="每周最低分配数">
-        <el-input-number v-model="form.tempWorkerMinAssignments" :min="0" :max="20" />
-      </el-form-item>
+      <CompatDivider content-position="left">临时工调整</CompatDivider>
+      <CompatFormItem label="临时工 LinUCB 因子">
+        <CompatInputNumber v-model="form.tempWorkerLinucbFactor" :min="0" :max="2" :step="0.1" :precision="2" />
+      </CompatFormItem>
+      <CompatFormItem label="临时工公平性因子">
+        <CompatInputNumber v-model="form.tempWorkerFairnessFactor" :min="0" :max="3" :step="0.1" :precision="2" />
+      </CompatFormItem>
+      <CompatFormItem label="临时工技能遗忘天">
+        <CompatInputNumber v-model="form.tempWorkerSkillDecayDays" :min="1" :max="60" />
+      </CompatFormItem>
+      <CompatFormItem label="临时工判定天">
+        <CompatInputNumber v-model="form.tempWorkerThresholdDays" :min="1" :max="180" />
+      </CompatFormItem>
+      <CompatFormItem label="每周最低分配数">
+        <CompatInputNumber v-model="form.tempWorkerMinAssignments" :min="0" :max="20" />
+      </CompatFormItem>
 
-      <el-divider content-position="left">自适应学习</el-divider>
-      <el-form-item label="学习率">
-        <el-input-number v-model="form.learningRate" :min="0" :max="1" :step="0.01" :precision="3" />
-      </el-form-item>
+      <CompatDivider content-position="left">自适应学习</CompatDivider>
+      <CompatFormItem label="学习率">
+        <CompatInputNumber v-model="form.learningRate" :min="0" :max="1" :step="0.01" :precision="3" />
+      </CompatFormItem>
 
-      <el-form-item>
-        <el-button type="primary" :loading="saving" @click="onSave">保存配置</el-button>
-        <el-button @click="loadData">刷新</el-button>
-        <el-text type="info" size="small" style="margin-left: 12px">
+      <CompatFormItem>
+        <CompatButton type="primary" :loading="saving" @click="onSave">保存配置</CompatButton>
+        <CompatButton @click="loadData">刷新</CompatButton>
+        <CompatText type="info" size="small" style="margin-left: 12px">
           v{{ form.version ?? 0 }} (并发控制)
-        </el-text>
-      </el-form-item>
-    </el-form>
+        </CompatText>
+      </CompatFormItem>
+    </CompatForm>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  CompatButton,
+  CompatDivider,
+  CompatForm,
+  CompatFormItem,
+  CompatInputNumber,
+  CompatSkeleton,
+  CompatSwitch,
+  CompatText,
+} from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import { getScheduling, updateScheduling, type SchedulingConfig } from '@/api/factoryConfigHub'
+
+const { notify, confirmBox } = usePlatformAFeedback()
 
 interface Props {
   factoryId: string
@@ -141,12 +153,12 @@ async function onSave() {
     const res = await updateScheduling(props.factoryId, { ...form })
     if (res.success && res.data) {
       Object.assign(form, res.data)
-      ElMessage.success('排班配置已保存')
+      notify.success('排班配置已保存')
     }
   } catch (e: any) {
     const errorCode = e?.response?.data?.errorCode
     if (errorCode === 'VERSION_CONFLICT') {
-      await ElMessageBox.confirm(
+      await confirmBox(
         '配置已被他人修改, 是否加载最新版本?',
         '并发冲突',
         { type: 'warning', confirmButtonText: '加载最新', cancelButtonText: '保留我的编辑' },

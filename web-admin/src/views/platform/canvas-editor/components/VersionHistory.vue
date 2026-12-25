@@ -3,13 +3,13 @@
   <div class="version-history">
     <div class="version-header">
       <h4>版本历史</h4>
-      <el-button size="small" @click="loadVersions" :loading="loading">刷新</el-button>
+      <CompatButton size="small" @click="loadVersions" :loading="loading">刷新</CompatButton>
     </div>
 
-    <el-empty v-if="!loading && versions.length === 0" description="暂无版本记录" />
+    <CompatEmpty v-if="!loading && versions.length === 0" description="暂无版本记录" />
 
-    <el-timeline v-else>
-      <el-timeline-item
+    <CompatTimeline v-else>
+      <CompatTimelineItem
         v-for="v in versions"
         :key="v.configVersion"
         :type="timelineType(v.status)"
@@ -19,32 +19,35 @@
         <div class="version-item">
           <div class="version-info">
             <strong>v{{ v.configVersion }}</strong>
-            <el-tag :type="tagType(v.status)" size="small">{{ statusLabel(v.status) }}</el-tag>
+            <CompatTag :type="tagType(v.status)" size="small">{{ statusLabel(v.status) }}</CompatTag>
             <span v-if="v.publishedAt" class="version-meta">
               发布于 {{ formatDate(v.publishedAt) }}
             </span>
             <span v-if="v.reviewNotes" class="version-notes">备注: {{ v.reviewNotes }}</span>
           </div>
           <div class="version-actions">
-            <el-button
+            <CompatButton
               v-if="v.status === 'PUBLISHED' && canRollback(v)"
               link size="small" type="primary"
               @click="confirmRollback(v.configVersion)"
             >
               回滚到此版本
-            </el-button>
+            </CompatButton>
           </div>
         </div>
-      </el-timeline-item>
-    </el-timeline>
+      </CompatTimelineItem>
+    </CompatTimeline>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { CompatButton, CompatEmpty, CompatTag, CompatTimeline, CompatTimelineItem } from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import { getConfigVersions } from '@/api/canvasApi'
 import request from '@/api/request'
+
+const { notify, confirmBox } = usePlatformAFeedback()
 
 interface Version {
   id: number
@@ -76,7 +79,7 @@ async function loadVersions() {
     const res = await getConfigVersions(props.factoryId)
     versions.value = (res.data?.content || []) as Version[]
   } catch (e: any) {
-    ElMessage.error('加载版本历史失败: ' + (e?.message || 'unknown'))
+    notify.error('加载版本历史失败: ' + (e?.message || 'unknown'))
     versions.value = []
   } finally {
     loading.value = false
@@ -89,7 +92,7 @@ function canRollback(v: Version): boolean {
 }
 
 async function confirmRollback(version: number) {
-  const confirm = await ElMessageBox.confirm(
+  const confirm = await confirmBox(
     `确认要回滚到版本 v${version} 吗？\n该版本之后添加的动态字段将被禁用（数据保留）。`,
     '确认回滚',
     { type: 'warning', confirmButtonText: '回滚', cancelButtonText: '取消' }
@@ -98,10 +101,10 @@ async function confirmRollback(version: number) {
 
   try {
     await request.post(`/${props.factoryId}/config/rollback/${version}`)
-    ElMessage.success(`已回滚到 v${version}`)
+    notify.success(`已回滚到 v${version}`)
     await loadVersions()
   } catch (e: any) {
-    ElMessage.error('回滚失败: ' + (e?.message || 'unknown'))
+    notify.error('回滚失败: ' + (e?.message || 'unknown'))
   }
 }
 

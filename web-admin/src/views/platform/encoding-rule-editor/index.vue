@@ -11,98 +11,115 @@
     <div class="panel-header">
       <h3>编码规则</h3>
       <div class="panel-actions">
-        <el-tag size="small" type="info">factoryId: {{ factoryId }}</el-tag>
-        <el-button size="small" @click="loadList" :disabled="loading">刷新</el-button>
-        <el-button type="primary" size="small" @click="onCreate">新建规则</el-button>
+        <CompatTag size="small" type="info">factoryId: {{ factoryId }}</CompatTag>
+        <CompatButton size="small" @click="loadList" :disabled="loading">刷新</CompatButton>
+        <CompatButton type="primary" size="small" @click="onCreate">新建规则</CompatButton>
       </div>
     </div>
 
-    <el-table v-loading="loading" :data="rules" stripe style="width: 100%"
+    <CompatTable :loading="loading" :data="rules" stripe style="width: 100%"
               empty-text="暂无编码规则">
-      <el-table-column prop="entityType" label="实体类型" min-width="160">
+      <CompatTableColumn prop="entityType" label="实体类型" min-width="160">
         <template #default="{ row }">
           <code class="key-cell">{{ row.entityType }}</code>
-          <el-tag v-if="!row.factoryId" size="small" type="info" style="margin-left: 6px">
+          <CompatTag v-if="!row.factoryId" size="small" type="info" style="margin-left: 6px">
             系统默认
-          </el-tag>
+          </CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column prop="ruleName" label="规则名称" min-width="140" />
-      <el-table-column prop="encodingPattern" label="编码模板" min-width="220">
+      </CompatTableColumn>
+      <CompatTableColumn prop="ruleName" label="规则名称" min-width="140" />
+      <CompatTableColumn prop="encodingPattern" label="编码模板" min-width="220">
         <template #default="{ row }">
           <code class="pattern-cell">{{ row.encodingPattern }}</code>
         </template>
-      </el-table-column>
-      <el-table-column prop="sequenceLength" label="序列长度" width="100" />
-      <el-table-column prop="resetCycle" label="重置周期" width="120">
+      </CompatTableColumn>
+      <CompatTableColumn prop="sequenceLength" label="序列长度" width="100" />
+      <CompatTableColumn prop="resetCycle" label="重置周期" width="120">
         <template #default="{ row }">
-          <el-tag size="small">{{ RESET_CYCLE_LABELS[row.resetCycle as ResetCycle] || row.resetCycle }}</el-tag>
+          <CompatTag size="small">{{ RESET_CYCLE_LABELS[row.resetCycle as ResetCycle] || row.resetCycle }}</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column prop="currentSequence" label="当前序号" width="100" />
-      <el-table-column label="状态" width="80">
+      </CompatTableColumn>
+      <CompatTableColumn prop="currentSequence" label="当前序号" width="100" />
+      <CompatTableColumn label="状态" width="80">
         <template #default="{ row }">
-          <el-tag size="small" :type="row.enabled ? 'success' : 'info'">
+          <CompatTag size="small" :type="row.enabled ? 'success' : 'info'">
             {{ row.enabled ? '启用' : '禁用' }}
-          </el-tag>
+          </CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column label="操作" width="180" fixed="right">
+      </CompatTableColumn>
+      <CompatTableColumn label="操作" width="180" fixed="right">
         <template #default="{ row }">
-          <el-button size="small" type="primary" link :disabled="!row.factoryId"
-                     @click="onEdit(row)">编辑</el-button>
-          <el-button size="small" type="danger" link :disabled="!row.factoryId"
-                     @click="onDelete(row)">删除</el-button>
+          <CompatButton size="small" type="primary" link :disabled="!row.factoryId"
+                     @click="onEdit(row)">编辑</CompatButton>
+          <CompatButton size="small" type="danger" link :disabled="!row.factoryId"
+                     @click="onDelete(row)">删除</CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
     <!-- Edit / Create Dialog -->
-    <el-dialog v-model="dialogVisible" :title="dialogMode === 'create' ? '新建编码规则' : '编辑编码规则'"
+    <CompatDialog v-model="dialogVisible" :title="dialogMode === 'create' ? '新建编码规则' : '编辑编码规则'"
                width="600px" :close-on-click-modal="false">
-      <el-form :model="editForm" :rules="formRules" ref="formRef" label-width="120px">
-        <el-form-item label="实体类型" prop="entityType">
-          <el-input v-model="editForm.entityType" :disabled="dialogMode === 'edit'"
+      <CompatForm :model="editForm" :rules="formRules" ref="formRef" label-width="120px">
+        <CompatFormItem label="实体类型" prop="entityType">
+          <CompatInput v-model="editForm.entityType" :disabled="dialogMode === 'edit'"
                     placeholder="MATERIAL_BATCH / PROCESSING_BATCH / SHIPMENT" />
-        </el-form-item>
-        <el-form-item label="规则名称" prop="ruleName">
-          <el-input v-model="editForm.ruleName" placeholder="如: 原材料批次编码" />
-        </el-form-item>
-        <el-form-item label="编码模板" prop="encodingPattern">
-          <el-input v-model="editForm.encodingPattern"
+        </CompatFormItem>
+        <CompatFormItem label="规则名称" prop="ruleName">
+          <CompatInput v-model="editForm.ruleName" placeholder="如: 原材料批次编码" />
+        </CompatFormItem>
+        <CompatFormItem label="编码模板" prop="encodingPattern">
+          <CompatInput v-model="editForm.encodingPattern"
                     placeholder="MB-{FACTORY}-{YYYYMMDD}-{SEQ:4}" />
           <div class="form-hint">
             占位符: {PREFIX}, {FACTORY}, {YYYY}, {MM}, {DD}, {SEQ:N}
           </div>
-        </el-form-item>
-        <el-form-item label="序列长度" prop="sequenceLength">
-          <el-input-number v-model="editForm.sequenceLength" :min="1" :max="20" />
-        </el-form-item>
-        <el-form-item label="重置周期" prop="resetCycle">
-          <el-select v-model="editForm.resetCycle" style="width: 100%">
-            <el-option v-for="rc in RESET_CYCLES" :key="rc" :label="RESET_CYCLE_LABELS[rc]" :value="rc" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="规则描述">
-          <el-input v-model="editForm.ruleDescription" type="textarea" :rows="2"
+        </CompatFormItem>
+        <CompatFormItem label="序列长度" prop="sequenceLength">
+          <CompatInputNumber v-model="editForm.sequenceLength" :min="1" :max="20" />
+        </CompatFormItem>
+        <CompatFormItem label="重置周期" prop="resetCycle">
+          <CompatSelect v-model="editForm.resetCycle" style="width: 100%">
+            <CompatOption v-for="rc in RESET_CYCLES" :key="rc" :label="RESET_CYCLE_LABELS[rc]" :value="rc" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="规则描述">
+          <CompatInput v-model="editForm.ruleDescription" type="textarea" :rows="2"
                     maxlength="500" show-word-limit />
-        </el-form-item>
-        <el-form-item label="启用">
-          <el-switch v-model="editForm.enabled" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="启用">
+          <CompatSwitch v-model="editForm.enabled" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="onSubmit">保存</el-button>
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="saving" @click="onSubmit">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import {
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat'
+import type { CompatFormInstance as FormInstance, CompatFormRules as FormRules } from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import { canvasEncodingRuleApi, RESET_CYCLE_LABELS, type EncodingRule, type ResetCycle } from '@/api/canvasEncodingRule'
+
+const { notify, confirmBox } = usePlatformAFeedback()
 
 interface Props {
   factoryId: string
@@ -141,9 +158,9 @@ async function loadList() {
     const resp = await canvasEncodingRuleApi.list(props.factoryId)
     rules.value = resp.data || []
   } catch (e: any) {
-    ElMessage({
+    notify.error({
       message: e?.response?.data?.message || '加载失败',
-      type: 'error', duration: 0, showClose: true,
+      duration: 0, showClose: true,
     })
   } finally {
     loading.value = false
@@ -181,20 +198,20 @@ async function onSubmit() {
     try {
       if (dialogMode.value === 'create') {
         await canvasEncodingRuleApi.create(props.factoryId, editForm.value)
-        ElMessage.success('编码规则已创建')
+        notify.success('编码规则已创建')
       } else if (currentEditId.value) {
         await canvasEncodingRuleApi.update(props.factoryId, currentEditId.value, {
           ...editForm.value,
           version: currentEditVersion.value,
         })
-        ElMessage.success('编码规则已更新')
+        notify.success('编码规则已更新')
       }
       dialogVisible.value = false
       await loadList()
     } catch (e: any) {
-      ElMessage({
+      notify.error({
         message: e?.response?.data?.message || '保存失败',
-        type: 'error', duration: 0, showClose: true,
+        duration: 0, showClose: true,
       })
     } finally {
       saving.value = false
@@ -204,7 +221,7 @@ async function onSubmit() {
 
 async function onDelete(row: EncodingRule) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认删除编码规则 "${row.entityType}" ?`,
       '提示',
       { type: 'warning' },
@@ -214,12 +231,12 @@ async function onDelete(row: EncodingRule) {
   }
   try {
     await canvasEncodingRuleApi.remove(props.factoryId, row.id)
-    ElMessage.success('已删除')
+    notify.success('已删除')
     await loadList()
   } catch (e: any) {
-    ElMessage({
+    notify.error({
       message: e?.response?.data?.message || '删除失败',
-      type: 'error', duration: 0, showClose: true,
+      duration: 0, showClose: true,
     })
   }
 }
@@ -239,5 +256,5 @@ onMounted(loadList)
   font-family: 'Consolas', monospace; background: #f3f4f6;
   padding: 2px 6px; border-radius: 3px; font-size: 12px;
 }
-.form-hint { font-size: 12px; color: #909399; margin-top: 4px; }
+.form-hint { font-size: 12px; color: var(--cs-muted); margin-top: 4px; }
 </style>

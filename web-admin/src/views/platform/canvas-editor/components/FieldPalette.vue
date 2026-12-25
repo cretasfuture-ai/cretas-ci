@@ -11,7 +11,7 @@
       >
         <template #item="{ element }">
           <div class="palette-item">
-            <el-icon><component :is="element.icon" /></el-icon>
+            <UIcon :name="resolvePaletteIcon(element.icon)" class="size-4" />
             <span>{{ element.label }}</span>
           </div>
         </template>
@@ -27,6 +27,23 @@ import { FIELD_PALETTE, type PaletteItem } from '../composables/usePageEditor'
 import type { DynamicField } from '@/types/canvas'
 
 const emit = defineEmits<{ 'field-added': [field: Partial<DynamicField>] }>()
+
+const PALETTE_ICONS: Record<string, string> = {
+  EditPen: 'i-lucide-pen-line',
+  Document: 'i-lucide-file-text',
+  Odometer: 'i-lucide-gauge',
+  Money: 'i-lucide-circle-dollar-sign',
+  Switch: 'i-lucide-toggle-right',
+  Calendar: 'i-lucide-calendar',
+  Timer: 'i-lucide-timer',
+  ArrowDown: 'i-lucide-chevron-down',
+  Paperclip: 'i-lucide-paperclip',
+  Grid: 'i-lucide-grid-2x2',
+}
+
+function resolvePaletteIcon(icon: string) {
+  return PALETTE_ICONS[icon] || 'i-lucide-box'
+}
 
 const categories = computed(() => [
   { key: 'basic', label: '基础字段', items: FIELD_PALETTE.filter(p => p.category === 'basic') },
@@ -49,7 +66,7 @@ function cloneItem(item: PaletteItem): Partial<DynamicField> {
 
 <style scoped>
 .field-palette { padding: 12px; }
-.section-title { font-size: 12px; color: #909399; margin: 12px 0 6px; font-weight: 600; }
+.section-title { font-size: 12px; color: var(--cs-muted); margin: 12px 0 6px; font-weight: 600; }
 .palette-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .palette-item {
   display: flex; align-items: center; gap: 4px;

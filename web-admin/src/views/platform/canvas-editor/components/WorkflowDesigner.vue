@@ -20,27 +20,28 @@
     </VueFlow>
 
     <!-- Transition editor drawer -->
-    <el-drawer v-model="showTransitionEditor" title="编辑转换条件" size="400px">
+    <CompatDrawer v-model="showTransitionEditor" title="编辑转换条件" size="400px">
       <div v-if="selectedEdge">
-        <el-form label-width="80px">
-          <el-form-item label="从状态">{{ selectedEdge.source }}</el-form-item>
-          <el-form-item label="到状态">{{ selectedEdge.target }}</el-form-item>
-          <el-form-item label="触发动作">
-            <el-input v-model="selectedEdge.data.action" />
-          </el-form-item>
-          <el-form-item label="条件">
-            <el-input v-model="selectedEdge.data.condition" type="textarea" :rows="3" />
-          </el-form-item>
-          <el-form-item label="启用">
-            <el-switch v-model="selectedEdge.data.enabled" />
-          </el-form-item>
-        </el-form>
+        <CompatForm label-width="80px">
+          <CompatFormItem label="从状态">{{ selectedEdge.source }}</CompatFormItem>
+          <CompatFormItem label="到状态">{{ selectedEdge.target }}</CompatFormItem>
+          <CompatFormItem label="触发动作">
+            <CompatInput v-model="selectedEdge.data.action" />
+          </CompatFormItem>
+          <CompatFormItem label="条件">
+            <CompatInput v-model="selectedEdge.data.condition" type="textarea" :rows="3" />
+          </CompatFormItem>
+          <CompatFormItem label="启用">
+            <CompatSwitch v-model="selectedEdge.data.enabled" />
+          </CompatFormItem>
+        </CompatForm>
       </div>
-    </el-drawer>
+    </CompatDrawer>
   </div>
 </template>
 
 <script setup lang="ts">
+import { CompatDrawer, CompatForm, CompatFormItem, CompatInput, CompatSwitch } from '@/components/compat'
 import { CS_TOKENS } from '@/styles/csTokens'
 import { ref, onMounted, watch } from 'vue'
 import { VueFlow } from '@vue-flow/core'
@@ -61,7 +62,7 @@ const selectedEdge = ref<any>(null)
 
 // Color mapping for workflow states
 const stateColors: Record<string, string> = {
-  DRAFT: '#909399', CONFIRMED: CS_TOKENS.primary, PENDING_FINANCE_REVIEW: '#e6a23c',
+  DRAFT: 'var(--cs-muted)', CONFIRMED: CS_TOKENS.primary, PENDING_FINANCE_REVIEW: '#e6a23c',
   FINANCE_APPROVED: '#67c23a', DELIVERING: CS_TOKENS.primary, DELIVERED: '#67c23a',
   COMPLETED: '#67c23a', CANCELLED: '#f56c6c', FINANCE_REJECTED: '#f56c6c',
 }

@@ -15,6 +15,14 @@ vi.mock('@/views/modules/modulesFeedback', () => ({
   }),
 }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('@/views/platform/platformAFeedback', () => ({
+  usePlatformAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('../composables/useCanvasEditor', async () => {
   const { ref } = await import('vue');
   return { useCanvasEditor: () => ({ factoryId: ref('LOCAL_B05'), selectedModule: ref(''), activeTab: ref('workflow'),

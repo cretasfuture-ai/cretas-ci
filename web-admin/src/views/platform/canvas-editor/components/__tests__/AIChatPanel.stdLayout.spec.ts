@@ -46,10 +46,25 @@ const BASELINE_EMIT_SECOND = [[
 ]];
 
 let wrappers: VueWrapper[] = [];
+const PANEL_STUBS = {
+  ...ELEMENT_STUBS,
+  CompatButton: {
+    props: ['disabled', 'type', 'size', 'loading'],
+    emits: ['click'],
+    template: '<button type="button" :disabled="disabled" @click="$emit(\'click\', $event)"><slot /></button>',
+  },
+  CompatTag: { template: '<span class="compat-tag"><slot /></span>' },
+  CompatInput: {
+    props: ['modelValue'],
+    emits: ['update:modelValue', 'keydown'],
+    template: '<textarea class="stub-input" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" @keydown="$emit(\'keydown\', $event)" />',
+  },
+};
+
 function mountPanel() {
   const w = mount(AIChatPanel, {
     props: { factoryId: 'F001', selectedModule: 'tools' },
-    global: { stubs: ELEMENT_STUBS },
+    global: { stubs: PANEL_STUBS },
     attachTo: document.body,
   });
   wrappers.push(w);

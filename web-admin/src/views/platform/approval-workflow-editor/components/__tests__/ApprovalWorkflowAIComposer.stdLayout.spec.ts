@@ -52,6 +52,25 @@ const ROWS = Array.from({ length: 12 }, (_, i) => ({
   kind: (['add', 'remove', 'change'] as const)[i % 3],
   text: `第 ${i + 1} 项改动：节点「审批 ${i + 1}」审批角色：甲 → 乙`,
 }));
+const COMPOSER_STUBS = {
+  ...ELEMENT_STUBS,
+  CompatPopover: POPOVER_STUB,
+  CompatDropdown: { emits: ['command'], template: '<div class="compat-dropdown-stub"><slot /><slot name="dropdown" /></div>' },
+  CompatDropdownMenu: { template: '<div><slot /></div>' },
+  CompatDropdownItem: { template: '<div><slot /></div>' },
+  CompatButton: {
+    props: ['disabled', 'type', 'size', 'loading'],
+    emits: ['click'],
+    template: '<button type="button" :disabled="disabled" @click="$emit(\'click\', $event)"><slot /></button>',
+  },
+  CompatTag: { template: '<span class="compat-tag"><slot /></span>' },
+  CompatInput: {
+    props: ['modelValue'],
+    emits: ['update:modelValue', 'keydown'],
+    template: '<textarea class="stub-input" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" @keydown="$emit(\'keydown\', $event)" />',
+  },
+};
+
 function mountComposer() {
   const w = mount(ApprovalWorkflowAIComposer, {
     props: {
@@ -60,7 +79,7 @@ function mountComposer() {
       previewSpec: (s: unknown) => previewSpec(s),
       applySpec: (s: unknown) => applySpec(s),
     },
-    global: { stubs: { ...ELEMENT_STUBS, 'el-popover': POPOVER_STUB } },
+    global: { stubs: COMPOSER_STUBS },
     attachTo: document.body,
   });
   wrappers.push(w);
@@ -120,7 +139,7 @@ describe('版式 (L1 / L2 / L4 / T1-T3 / S2-S4)', () => {
     expect(declsFor(sfc.css, '.approval-ai-composer')!['font-family']).toBe(AI_FONT_STACK_SNIPPET);
     expect(declsFor(sfc.css, '.history-panel')!['font-family']).toBe(AI_FONT_STACK_SNIPPET);
     expect(declsFor(sfc.css, '.approval-ai-composer')!['border-radius']).toBe('8px');
-    expect(declsFor(sfc.css, '.approval-ai-composer :deep(.el-textarea__inner)')!['font-size']).toBe('16px');
+    expect(declsFor(sfc.css, '.approval-ai-composer :deep(textarea)')!['font-size']).toBe('16px');
     expect(tinyFontSizes(sfc.css)).toEqual([]);
   });
 

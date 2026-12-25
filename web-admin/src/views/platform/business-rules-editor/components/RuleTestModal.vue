@@ -5,7 +5,7 @@
   Per fool-proof Rule 2: title shows ruleCode + ruleName context.
 -->
 <template>
-  <el-dialog
+  <CompatDialog
     :model-value="visible"
     :title="dialogTitle"
     width="720px"
@@ -20,9 +20,9 @@
         <div v-if="rule.conditionSpel"><strong>条件:</strong> <code>{{ rule.conditionSpel }}</code></div>
       </div>
 
-      <el-form label-width="80px" size="default" @submit.prevent>
-        <el-form-item label="样本 JSON">
-          <el-input
+      <CompatForm label-width="80px" size="default" @submit.prevent>
+        <CompatFormItem label="样本 JSON">
+          <CompatInput
             v-model="sampleInputText"
             type="textarea"
             :rows="8"
@@ -31,41 +31,41 @@
           <div class="form-hint">
             提供模拟的 input 对象。SpEL 条件会针对此 JSON 求值。注意: <strong>不会真实修改数据 / 不会写日志 / 不会触发流程</strong>。
           </div>
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
 
       <div class="action-bar">
-        <el-button type="primary" :loading="running" @click="runTest">执行测试</el-button>
-        <el-button @click="reset">清空结果</el-button>
+        <CompatButton type="primary" :loading="running" @click="runTest">执行测试</CompatButton>
+        <CompatButton @click="reset">清空结果</CompatButton>
       </div>
 
       <!-- Result -->
       <div v-if="result" class="result-area">
-        <el-alert
+        <CompatAlert
           :title="result.shouldReject ? '规则会拒绝该输入' : '规则通过 / 未匹配'"
           :type="result.shouldReject ? 'error' : 'success'"
           :closable="false"
           show-icon
         />
-        <el-descriptions :column="2" border size="small" class="result-desc">
-          <el-descriptions-item label="shouldReject">
-            <el-tag :type="result.shouldReject ? 'danger' : 'success'" size="small">
+        <CompatDescriptions :column="2" border size="small" class="result-desc">
+          <CompatDescriptionsItem label="shouldReject">
+            <CompatTag :type="result.shouldReject ? 'danger' : 'success'" size="small">
               {{ result.shouldReject }}
-            </el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item v-if="result.rejectRuleCode" label="rejectRuleCode">
+            </CompatTag>
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="result.rejectRuleCode" label="rejectRuleCode">
             {{ result.rejectRuleCode }}
-          </el-descriptions-item>
-          <el-descriptions-item v-if="result.rejectReason" label="rejectReason" :span="2">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="result.rejectReason" label="rejectReason" :span="2">
             {{ result.rejectReason }}
-          </el-descriptions-item>
-          <el-descriptions-item v-if="result.rejectActionHint" label="actionHint" :span="2">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="result.rejectActionHint" label="actionHint" :span="2">
             {{ result.rejectActionHint }}
-          </el-descriptions-item>
-          <el-descriptions-item v-if="result.rejectSeverity" label="severity">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="result.rejectSeverity" label="severity">
             {{ result.rejectSeverity }}
-          </el-descriptions-item>
-          <el-descriptions-item label="modifications" :span="2">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="modifications" :span="2">
             <span v-if="!result.modifications || result.modifications.length === 0">(无)</span>
             <ul v-else class="mods-list">
               <li v-for="(m, i) in result.modifications" :key="i">
@@ -75,28 +75,41 @@
                 <span class="new-val">{{ formatVal(m.newValue) }}</span>
               </li>
             </ul>
-          </el-descriptions-item>
-          <el-descriptions-item label="executedRules" :span="2">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="executedRules" :span="2">
             <span v-if="!result.executedRules || result.executedRules.length === 0">(无)</span>
             <code v-else>{{ result.executedRules.join(', ') }}</code>
-          </el-descriptions-item>
-        </el-descriptions>
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
       </div>
     </div>
 
     <template #footer>
-      <el-button @click="$emit('update:visible', false)">关闭</el-button>
+      <CompatButton @click="$emit('update:visible', false)">关闭</CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatTag,
+} from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import {
   testEvaluateBusinessRule,
 } from '@/api/businessRuleApi'
 import type { BusinessRule, RuleEvaluationResult } from '@/api/businessRuleApi'
+
+const { notify } = usePlatformAFeedback()
 
 const props = defineProps<{
   visible: boolean
@@ -151,7 +164,7 @@ async function runTest() {
     }
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'JSON 解析失败'
-    ElMessage.error(`样本 JSON 解析失败: ${msg}`)
+    notify.error(`样本 JSON 解析失败: ${msg}`)
     return
   }
   running.value = true

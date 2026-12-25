@@ -18,63 +18,69 @@
 -->
 <template>
   <div class="factory-config-hub-editor">
-    <el-card class="summary-card" shadow="never">
+    <UCard class="summary-card" variant="outline">
       <template #header>
         <div class="summary-header">
           <span>工厂配置中心 — 数据概览</span>
-          <el-button text type="primary" @click="loadOverview">刷新</el-button>
+          <CompatButton text type="primary" @click="loadOverview">刷新</CompatButton>
         </div>
       </template>
       <div class="summary-grid">
-        <el-statistic
+        <CompatStatistic
           :value="overview.schedulingConfigured ? 1 : 0"
           title="排班配置"
-          :value-style="overview.schedulingConfigured ? { color: '#67c23a' } : { color: '#909399' }"
+          :value-style="overview.schedulingConfigured ? { color: '#67c23a' } : { color: 'var(--cs-muted)' }"
         />
-        <el-statistic :value="overview.tempWorkerCount" title="临时工数" />
-        <el-statistic
+        <CompatStatistic :value="overview.tempWorkerCount" title="临时工数" />
+        <CompatStatistic
           :value="overview.insuranceActive ? 1 : 0"
           title="五险一金启用"
-          :value-style="overview.insuranceActive ? { color: '#67c23a' } : { color: '#909399' }"
+          :value-style="overview.insuranceActive ? { color: '#67c23a' } : { color: 'var(--cs-muted)' }"
         />
-        <el-statistic :value="overview.wagePolicyCount" title="工资策略数" />
-        <el-statistic :value="overview.encodingRuleCount" title="编码规则数" />
-        <el-statistic
+        <CompatStatistic :value="overview.wagePolicyCount" title="工资策略数" />
+        <CompatStatistic :value="overview.encodingRuleCount" title="编码规则数" />
+        <CompatStatistic
           :value="overview.factorySettingsConfigured ? 1 : 0"
           title="总设置已配"
-          :value-style="overview.factorySettingsConfigured ? { color: '#67c23a' } : { color: '#909399' }"
+          :value-style="overview.factorySettingsConfigured ? { color: '#67c23a' } : { color: 'var(--cs-muted)' }"
         />
       </div>
-    </el-card>
+    </UCard>
 
-    <el-tabs v-model="subTab" type="card" class="sub-tabs">
-      <el-tab-pane label="排班配置" name="scheduling">
+    <CompatTabs
+      :model-value="subTab"
+      type="card"
+      class="sub-tabs"
+      @update:model-value="(name) => { subTab = String(name) as SubTabKey }"
+    >
+      <CompatTabPane label="排班配置" name="scheduling">
         <SchedulingPanel v-if="subTab === 'scheduling'" :factory-id="factoryId" />
-      </el-tab-pane>
-      <el-tab-pane label="临时工记录" name="temp-workers">
+      </CompatTabPane>
+      <CompatTabPane label="临时工记录" name="temp-workers">
         <ContractWorkersPanel v-if="subTab === 'temp-workers'" :factory-id="factoryId" />
-      </el-tab-pane>
-      <el-tab-pane label="五险一金" name="insurance">
+      </CompatTabPane>
+      <CompatTabPane label="五险一金" name="insurance">
         <InsurancePanel v-if="subTab === 'insurance'" :factory-id="factoryId" />
-      </el-tab-pane>
-      <el-tab-pane label="工资模式" name="wage">
+      </CompatTabPane>
+      <CompatTabPane label="工资模式" name="wage">
         <WagePoliciesPanel v-if="subTab === 'wage'" :factory-id="factoryId" />
-      </el-tab-pane>
-      <el-tab-pane label="编码规则" name="encoding">
+      </CompatTabPane>
+      <CompatTabPane label="编码规则" name="encoding">
         <EncodingRulesPanel v-if="subTab === 'encoding'" :factory-id="factoryId" />
-      </el-tab-pane>
-      <el-tab-pane label="工厂总设置" name="settings">
+      </CompatTabPane>
+      <CompatTabPane label="工厂总设置" name="settings">
         <FactorySettingsPanel v-if="subTab === 'settings'" :factory-id="factoryId" />
-      </el-tab-pane>
-      <el-tab-pane label="仓库管理" name="warehouses">
+      </CompatTabPane>
+      <CompatTabPane label="仓库管理" name="warehouses">
         <WarehousePanel v-if="subTab === 'warehouses'" :factory-id="factoryId" />
-      </el-tab-pane>
-    </el-tabs>
+      </CompatTabPane>
+    </CompatTabs>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { CompatButton, CompatStatistic, CompatTabPane, CompatTabs } from '@/components/compat'
 import { useAuthStore } from '@/store/modules/auth'
 import {
   getOverview,
@@ -150,7 +156,9 @@ onMounted(() => {
   grid-template-columns: repeat(6, 1fr);
   gap: 16px;
 }
-.sub-tabs :deep(.el-tabs__header) {
-  margin-bottom: 12px;
+.sub-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 </style>

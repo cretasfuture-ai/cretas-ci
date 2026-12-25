@@ -3,23 +3,23 @@
   <div class="module-tree">
     <div class="module-tree-header">
       <h4>模块列表</h4>
-      <el-input v-model="search" placeholder="搜索模块" size="small" clearable />
+      <CompatInput v-model="search" placeholder="搜索模块" size="small" clearable />
     </div>
     <!-- Round 4 Fix P0-4: Empty state when factory has no modules yet -->
     <div v-if="!loading && modules.length === 0" class="module-empty">
-      <el-empty :image-size="60" description="尚未配置任何模块">
+      <CompatEmpty :image-size="60" description="尚未配置任何模块">
         <div class="empty-hint">
           <p>此工厂还没有启用的模块。</p>
           <p>请先应用一个行业模板快速开始：</p>
-          <el-button type="primary" size="small" @click="$emit('apply-template')">
+          <CompatButton type="primary" size="small" @click="$emit('apply-template')">
             应用行业模板
-          </el-button>
+          </CompatButton>
           <p class="or">或</p>
-          <el-button size="small" @click="$emit('select', 'sales_order')">
+          <CompatButton size="small" @click="$emit('select', 'sales_order')">
             从销售订单开始
-          </el-button>
+          </CompatButton>
         </div>
-      </el-empty>
+      </CompatEmpty>
     </div>
     <div v-else class="module-list">
       <div
@@ -35,7 +35,7 @@
       >
         <span class="drag-handle">⠿</span>
         <span class="module-name">{{ mod.displayName || mod.moduleCode }}</span>
-        <el-switch
+        <CompatSwitch
           v-model="mod.enabled"
           size="small"
           @click.stop
@@ -59,7 +59,7 @@
         >
           <span class="drag-handle">⠿</span>
           <span class="module-name">{{ mod.displayName || mod.moduleCode }}</span>
-          <el-switch
+          <CompatSwitch
             v-model="mod.enabled"
             size="small"
             @click.stop
@@ -73,8 +73,11 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { CompatButton, CompatEmpty, CompatInput, CompatSwitch } from '@/components/compat'
 import { getModules } from '@/api/configApi'
-import { ElMessage } from 'element-plus'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
+
+const { notify } = usePlatformAFeedback()
 
 interface ModuleItem {
   moduleCode: string
@@ -142,7 +145,7 @@ function onDrop(_e: DragEvent, target: ModuleItem) {
 }
 
 function toggleModule(mod: ModuleItem) {
-  ElMessage.success(`${mod.displayName} 已${mod.enabled ? '启用' : '禁用'}`)
+  notify.success(`${mod.displayName} 已${mod.enabled ? '启用' : '禁用'}`)
 }
 
 onMounted(loadModules)

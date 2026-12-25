@@ -1,10 +1,10 @@
 <!-- PermissionMatrix.vue — Tab 3: role × field permission grid -->
 <template>
   <div class="permission-matrix">
-    <el-table :data="fields" border size="small" max-height="500">
-      <el-table-column prop="fieldCode" label="字段" width="140" fixed />
-      <el-table-column prop="label" label="标签" width="100" fixed />
-      <el-table-column
+    <CompatTable :data="fields" border size="small" max-height="500">
+      <CompatTableColumn prop="fieldCode" label="字段" width="140" fixed />
+      <CompatTableColumn prop="label" label="标签" width="100" fixed />
+      <CompatTableColumn
         v-for="role in roles"
         :key="role"
         :label="role"
@@ -12,31 +12,40 @@
         align="center"
       >
         <template #default="{ row }">
-          <el-select
+          <CompatSelect
             v-model="row.permissions[role]"
             size="small"
             style="width:90px"
             @change="markDirty(row.fieldCode, role)"
           >
-            <el-option label="编辑" value="edit" />
-            <el-option label="只读" value="view" />
-            <el-option label="隐藏" value="hidden" />
-          </el-select>
+            <CompatOption label="编辑" value="edit" />
+            <CompatOption label="只读" value="view" />
+            <CompatOption label="隐藏" value="hidden" />
+          </CompatSelect>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
     <div class="matrix-actions" v-if="dirty">
-      <el-button type="primary" size="small" :loading="saving" @click="save">保存权限</el-button>
+      <CompatButton type="primary" size="small" :loading="saving" @click="save">保存权限</CompatButton>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
+import {
+  CompatButton,
+  CompatOption,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+} from '@/components/compat'
 import { useConfigStore } from '@/store/modules/config'
-import { ElMessage } from 'element-plus'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import { saveModuleConfig } from '@/api/configApi'
+
+const { notify } = usePlatformAFeedback()
 
 const props = defineProps<{
   factoryId: string
@@ -75,10 +84,10 @@ async function save() {
     }
     await saveModuleConfig(props.factoryId, props.moduleCode, { permissionConfig })
     configStore.invalidateCache(props.factoryId, props.moduleCode)
-    ElMessage.success('权限已保存')
+    notify.success('权限已保存')
     dirty.value = false
   } catch (e: unknown) {
-    ElMessage.error('保存失败: ' + ((e as Error)?.message || '未知错误'))
+    notify.error('保存失败: ' + ((e as Error)?.message || '未知错误'))
   } finally {
     saving.value = false
   }

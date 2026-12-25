@@ -77,16 +77,16 @@ const buttonStub = defineComponent({
 
 function mountPage() {
   return mount(CustomerDashboard, { global: { stubs: {
-    'el-tag': passThrough('span'),
-    'el-select': passThrough('div'),
-    'el-option': optionStub,
-    'el-radio-group': passThrough('div'),
-    'el-radio-button': passThrough('span'),
-    'el-button': buttonStub,
-    'el-alert': withText('title'),
-    'el-empty': withText('description'),
-    'el-skeleton': true,
-    'el-card': passThrough('div'),
+    CompatTag: passThrough('span'),
+    CompatSelect: passThrough('div'),
+    CompatOption: optionStub,
+    CompatRadioGroup: passThrough('div'),
+    CompatRadioButton: passThrough('span'),
+    CompatButton: buttonStub,
+    CompatAlert: withText('title'),
+    CompatEmpty: withText('description'),
+    CompatSkeleton: true,
+    UCard: passThrough('div'),
     PlatformDashboardChart: true,
   } } });
 }

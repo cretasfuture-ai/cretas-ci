@@ -19,6 +19,14 @@ const api = vi.hoisted(() => ({
 vi.mock('@/store/modules/auth', () => ({
   useAuthStore: () => ({ factoryId: 'F006' }),
 }));
+vi.mock('@/views/platform/platformAFeedback', () => ({
+  usePlatformAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 vi.mock('@/api/approvalWorkflow', () => api);
 
@@ -93,6 +101,12 @@ describe('ApprovalWorkflowEditor decision type prop', () => {
         initialDecisionType: 'PURCHASE_ORDER_APPROVAL',
         initialWorkflowId: 'purchase-flow',
         lockDecisionType: true,
+      },
+      global: {
+        stubs: {
+          CompatButton: { props: ['disabled'], template: '<button :disabled="disabled"><slot /></button>' },
+          CompatTag: { template: '<span><slot /></span>' },
+        },
       },
     });
     await flushPromises();

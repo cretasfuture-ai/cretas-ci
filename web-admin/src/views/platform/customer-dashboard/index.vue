@@ -7,6 +7,17 @@
  * 采购分区不展示：平台看客户驾驶舱不显示采购金额。
  */
 import { computed, onMounted, ref, watch } from 'vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatEmpty,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatSkeleton,
+  CompatTag,
+} from '@/components/compat';
 import { useT } from '@/i18n-pilot/useT';
 import { listPlatformFactories, type PlatformFactory } from '@/api/platformFactoryMenus';
 import {
@@ -123,16 +134,16 @@ onMounted(() => { void loadFactories(); });
       <div>
         <h2>
           {{ t('smartbi.platformDashboard.title') }}
-          <el-tag type="info" size="small" class="read-only-tag" data-testid="read-only-tag">
+          <CompatTag type="info" size="small" class="read-only-tag" data-testid="read-only-tag">
             {{ t('smartbi.platformDashboard.readOnly') }}
-          </el-tag>
+          </CompatTag>
         </h2>
         <p>{{ t('smartbi.platformDashboard.subtitle') }}</p>
       </div>
     </div>
 
     <div class="toolbar">
-      <el-select
+      <CompatSelect
         v-model="selectedFactoryId"
         filterable
         class="factory-picker"
@@ -140,31 +151,36 @@ onMounted(() => { void loadFactories(); });
         :loading="loadingFactories"
         :placeholder="t('smartbi.platformDashboard.factoryPlaceholder')"
         :aria-label="t('smartbi.platformDashboard.factoryPlaceholder')"
-        :no-data-text="t('smartbi.platformDashboard.noFactories')"
       >
-        <el-option
+        <CompatOption
           v-for="factory in factories"
           :key="factory.id"
           :label="`${factory.name} · ${factory.id}`"
           :value="factory.id"
         />
-      </el-select>
-      <el-radio-group v-model="period" :aria-label="t('smartbi.platformDashboard.periodLabel')" data-testid="period-picker">
-        <el-radio-button v-for="item in PERIODS" :key="item" :value="item">
+        <template #empty>{{ t('smartbi.platformDashboard.noFactories') }}</template>
+      </CompatSelect>
+      <CompatRadioGroup
+        :model-value="period"
+        :aria-label="t('smartbi.platformDashboard.periodLabel')"
+        data-testid="period-picker"
+        @update:model-value="(v) => { if (v === 'month' || v === 'quarter' || v === 'year') period = v; }"
+      >
+        <CompatRadioButton v-for="item in PERIODS" :key="item" :value="item">
           {{ t(`smartbi.platformDashboard.period.${item}`) }}
-        </el-radio-button>
-      </el-radio-group>
-      <el-button
+        </CompatRadioButton>
+      </CompatRadioGroup>
+      <CompatButton
         data-testid="reload"
         :disabled="!selectedFactoryId"
         :loading="loadingDashboard"
         @click="loadDashboard"
       >
         {{ t('smartbi.platformDashboard.reload') }}
-      </el-button>
+      </CompatButton>
     </div>
 
-    <el-alert
+    <CompatAlert
       v-if="errorText"
       type="error"
       show-icon
@@ -173,14 +189,14 @@ onMounted(() => { void loadFactories(); });
       data-testid="dashboard-error"
       :title="errorText"
     />
-    <el-empty
+    <CompatEmpty
       v-else-if="!selectedFactoryId"
       class="state-block"
       data-testid="pick-factory"
       :description="t('smartbi.platformDashboard.pickFactory')"
     />
-    <el-skeleton v-else-if="loadingDashboard" :rows="8" animated class="state-block" />
-    <el-empty
+    <CompatSkeleton v-else-if="loadingDashboard" :rows="8" animated class="state-block" />
+    <CompatEmpty
       v-else-if="isEmpty"
       class="state-block"
       data-testid="dashboard-empty"
@@ -214,10 +230,10 @@ onMounted(() => { void loadFactories(); });
         </div>
 
         <div v-if="section.charts.length" class="chart-grid">
-          <el-card
+          <UCard
             v-for="chart in section.charts"
             :key="chart.key"
-            shadow="never"
+            variant="outline"
             class="chart-card"
             :data-testid="`chart-${chart.key}`"
           >
@@ -241,14 +257,14 @@ onMounted(() => { void loadFactories(); });
                 </tbody>
               </table>
             </div>
-          </el-card>
+          </UCard>
         </div>
 
         <div v-if="section.rankings.length" class="ranking-grid">
-          <el-card
+          <UCard
             v-for="ranking in section.rankings"
             :key="ranking.key"
-            shadow="never"
+            variant="outline"
             class="ranking-card"
             :data-testid="`ranking-${section.key}-${ranking.key}`"
           >
@@ -259,7 +275,7 @@ onMounted(() => { void loadFactories(); });
                 <span class="numeric">{{ amountText(row.value) }}</span>
               </li>
             </ol>
-          </el-card>
+          </UCard>
         </div>
       </section>
 
@@ -268,10 +284,10 @@ onMounted(() => { void loadFactories(); });
       <section v-if="view.rankings.length" class="dashboard-section" data-testid="section-rankings">
         <h3>{{ t('smartbi.platformDashboard.section.rankings') }}</h3>
         <div class="ranking-grid">
-          <el-card
+          <UCard
             v-for="ranking in view.rankings"
             :key="ranking.key"
-            shadow="never"
+            variant="outline"
             class="ranking-card"
             :data-testid="`ranking-overall-${ranking.key}`"
           >
@@ -282,7 +298,7 @@ onMounted(() => { void loadFactories(); });
                 <span class="numeric">{{ amountText(row.value) }}</span>
               </li>
             </ol>
-          </el-card>
+          </UCard>
         </div>
       </section>
     </template>

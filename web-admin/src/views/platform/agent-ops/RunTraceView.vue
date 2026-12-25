@@ -1,5 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatEmpty,
+  CompatInput,
+  CompatSkeleton,
+} from '@/components/compat';
 import { useAuthStore } from '@/store/modules/auth';
 import { getRunTrace } from '@/api/agent-ops';
 import type { AgentRunTrace } from '@/api/agent-ops';
@@ -31,12 +38,12 @@ function safeJson(value: Record<string, unknown>): string {
   <div class="panel" data-testid="run-trace-view">
     <div class="panel-head"><div><h2>Run Trace</h2><p>只读查看租户内已有 run/event 账本；敏感字段由服务端 allowlist 与脱敏策略拦截。</p></div></div>
     <div class="search-row">
-      <el-input v-model="runId" placeholder="输入 Run UUID" clearable @keyup.enter="search" />
-      <el-button type="primary" :loading="loading" @click="search">读取轨迹</el-button>
+      <CompatInput v-model="runId" placeholder="输入 Run UUID" clearable @keyup.enter="search" />
+      <CompatButton type="primary" :loading="loading" @click="search">读取轨迹</CompatButton>
     </div>
-    <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon data-testid="trace-error" />
-    <el-empty v-else-if="!trace && !loading" description="输入 Run UUID 查看路由、预算、证据步骤和终态。" data-testid="trace-empty" />
-    <el-skeleton v-else-if="loading" :rows="6" animated />
+    <CompatAlert v-if="error" :title="error" type="error" :closable="false" show-icon data-testid="trace-error" />
+    <CompatEmpty v-else-if="!trace && !loading" description="输入 Run UUID 查看路由、预算、证据步骤和终态。" data-testid="trace-empty" />
+    <CompatSkeleton v-else-if="loading" :rows="6" animated />
 
     <template v-else-if="trace">
       <section class="summary-grid">
@@ -45,7 +52,7 @@ function safeJson(value: Record<string, unknown>): string {
         <div><span>轮次 / Tool</span><strong>{{ trace.counters.roundsUsed ?? 0 }} / {{ trace.counters.toolCallsUsed ?? 0 }}</strong></div>
         <div><span>Facts</span><strong>{{ trace.counters.factsUsed ?? 0 }}</strong></div>
       </section>
-      <el-alert v-if="trace.failureCode" :title="trace.failureCode" type="error" :closable="false" />
+      <CompatAlert v-if="trace.failureCode" :title="trace.failureCode" type="error" :closable="false" />
       <div class="trace-list">
         <article v-for="event in trace.events" :key="event.sequence" class="event-card">
           <div class="sequence">{{ event.sequence }}</div>

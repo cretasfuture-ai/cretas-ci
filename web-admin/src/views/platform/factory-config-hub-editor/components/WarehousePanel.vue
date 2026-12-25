@@ -13,151 +13,166 @@
   Fool-proof 防呆：
     - 提交前 validate()，必填项红点提示
     - 套模板预览"将创建 N 仓（已存在跳过）"
-    - 409 duplicate → ElMessage.error sticky (duration:0 + showClose)
-    - 停用前 ElMessageBox confirm
+    - 409 duplicate → sticky error toast (duration:0 + showClose)
+    - 停用前 confirmBox 确认
 -->
 <template>
   <div class="warehouse-panel">
     <!-- 工具栏 -->
     <div class="toolbar">
-      <el-button type="primary" @click="openCreate">新建仓库</el-button>
-      <el-button @click="openTemplate">套用模板</el-button>
-      <el-button @click="loadData">刷新</el-button>
+      <CompatButton type="primary" @click="openCreate">新建仓库</CompatButton>
+      <CompatButton @click="openTemplate">套用模板</CompatButton>
+      <CompatButton @click="loadData">刷新</CompatButton>
     </div>
 
     <!-- 仓库列表 -->
-    <el-table v-loading="loading" :data="rows" stripe>
-      <el-table-column prop="code" label="仓库编码" width="140" />
-      <el-table-column prop="name" label="仓库名称" min-width="140" />
-      <el-table-column prop="type" label="仓库类型" width="140">
+    <CompatTable :loading="loading" :data="rows" stripe>
+      <CompatTableColumn prop="code" label="仓库编码" width="140" />
+      <CompatTableColumn prop="name" label="仓库名称" min-width="140" />
+      <CompatTableColumn prop="type" label="仓库类型" width="140">
         <template #default="{ row }">
           {{ WAREHOUSE_TYPE_LABELS[String(row.type) as WarehouseType] || row.type }}
         </template>
-      </el-table-column>
-      <el-table-column prop="isActive" label="状态" width="90">
+      </CompatTableColumn>
+      <CompatTableColumn prop="isActive" label="状态" width="90">
         <template #default="{ row }">
-          <el-tag :type="row.isActive ? 'success' : 'info'" size="small">
+          <CompatTag :type="row.isActive ? 'success' : 'info'" size="small">
             {{ row.isActive ? '启用' : '停用' }}
-          </el-tag>
+          </CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column label="操作" width="160" fixed="right">
+      </CompatTableColumn>
+      <CompatTableColumn label="操作" width="160" fixed="right">
         <template #default="{ row }">
-          <el-button size="small" @click="openEdit(row)">编辑</el-button>
-          <el-button size="small" type="danger" plain @click="onDelete(row)">停用</el-button>
+          <CompatButton size="small" @click="openEdit(row)">编辑</CompatButton>
+          <CompatButton size="small" type="danger" plain @click="onDelete(row)">停用</CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
     <!-- 默认仓用途配置 -->
-    <el-divider content-position="left">默认仓用途配置</el-divider>
-    <div v-loading="defaultsLoading" class="defaults-section">
-      <el-form label-width="220px" class="defaults-form">
-        <el-form-item
+    <CompatDivider content-position="left">默认仓用途配置</CompatDivider>
+    <div class="defaults-section relative" :aria-busy="defaultsLoading ? 'true' : undefined">
+      <div v-if="defaultsLoading" class="defaults-loading-overlay">
+        <UIcon name="i-lucide-loader-circle" class="animate-spin text-xl" />
+      </div>
+      <CompatForm label-width="220px" class="defaults-form">
+        <CompatFormItem
           v-for="purpose in WAREHOUSE_DEFAULT_PURPOSE_KEYS"
           :key="purpose"
           :label="WAREHOUSE_DEFAULT_PURPOSE_LABELS[purpose]"
         >
-          <el-select
+          <CompatSelect
             v-model="defaultsForm[purpose]"
             clearable
             placeholder="未配置（用系统默认仓）"
             style="width: 320px"
           >
-            <el-option
+            <CompatOption
               v-for="w in rows"
               :key="w.id"
               :label="`${w.name} (${w.code})`"
               :value="w.id"
             />
-          </el-select>
-        </el-form-item>
-      </el-form>
+          </CompatSelect>
+        </CompatFormItem>
+      </CompatForm>
       <div class="defaults-hint">
-        <el-text type="info" size="small">
+        <CompatText type="info" size="small">
           留空 = 用系统默认仓（采购入库默认物流仓 WH-LOG；生产成品用生产仓；研发用研发库）。配置「采购入库默认仓」后，采购收货入库自动进所选仓（如原料仓/主仓），不影响销售出货与生产报工。
-        </el-text>
+        </CompatText>
       </div>
       <div class="defaults-actions">
-        <el-button type="primary" :loading="defaultsSaving" @click="onSaveDefaults">
+        <CompatButton type="primary" :loading="defaultsSaving" @click="onSaveDefaults">
           保存默认仓配置
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <!-- 新建 / 编辑 Dialog -->
-    <el-dialog v-model="dialogOpen" :title="dialogTitle" width="480px">
-      <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
-        <el-form-item label="仓库编码" prop="code">
-          <el-input
+    <CompatDialog v-model="dialogOpen" :title="dialogTitle" width="480px">
+      <CompatForm ref="formRef" :model="form" :rules="formRules" label-width="100px">
+        <CompatFormItem label="仓库编码" prop="code">
+          <CompatInput
             v-model="form.code"
             :disabled="editingId != null"
             placeholder="例: WH-RAW / SALTED-01"
             maxlength="32"
           />
-        </el-form-item>
-        <el-form-item label="仓库名称" prop="name">
-          <el-input v-model="form.name" placeholder="例: 原料仓 / 盐化仓代加工" maxlength="100" />
-        </el-form-item>
-        <el-form-item label="仓库类型" prop="type">
-          <el-select v-model="form.type" placeholder="选择仓库类型" style="width: 100%">
-            <el-option
+        </CompatFormItem>
+        <CompatFormItem label="仓库名称" prop="name">
+          <CompatInput v-model="form.name" placeholder="例: 原料仓 / 盐化仓代加工" maxlength="100" />
+        </CompatFormItem>
+        <CompatFormItem label="仓库类型" prop="type">
+          <CompatSelect v-model="form.type" placeholder="选择仓库类型" style="width: 100%">
+            <CompatOption
               v-for="(label, val) in WAREHOUSE_TYPE_LABELS"
               :key="val"
               :label="label"
               :value="val"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="启用状态">
-          <el-switch v-model="form.isActive" />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="form.remarks" type="textarea" :rows="2" maxlength="200" />
-        </el-form-item>
-      </el-form>
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="启用状态">
+          <CompatSwitch v-model="form.isActive" />
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput v-model="form.remarks" type="textarea" :rows="2" maxlength="200" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogOpen = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="onSave">保存</el-button>
+        <CompatButton @click="dialogOpen = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="saving" @click="onSave">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- 套模板 Dialog -->
-    <el-dialog v-model="templateDialogOpen" title="套用仓库模板" width="560px">
+    <CompatDialog v-model="templateDialogOpen" title="套用仓库模板" width="560px">
       <div class="template-options">
         <!-- 选项 1：六扇门含盐化代加工预设 -->
-        <el-card
+        <UCard
+          variant="outline"
           :class="['template-card', { selected: templateMode === 'preset' }]"
-          shadow="hover"
           @click="templateMode = 'preset'"
         >
           <template #header>
             <div class="template-card-header">
-              <el-radio v-model="templateMode" label="preset" />
-              <strong>含盐化代加工预设 (7 仓)</strong>
+              <CompatRadio
+                :model-value="templateMode"
+                value="preset"
+                @update:model-value="() => { templateMode = 'preset' }"
+              >
+                <strong>含盐化代加工预设 (7 仓)</strong>
+              </CompatRadio>
             </div>
           </template>
-          <el-table :data="LIUSHANMEN_SALTED_TEMPLATE" size="small" :show-header="false">
-            <el-table-column prop="code" width="120" />
-            <el-table-column prop="name" />
-            <el-table-column width="120">
-              <template #default="{ row }">
-                <el-text type="info" size="small">{{ WAREHOUSE_TYPE_LABELS[String(row.type) as WarehouseType] }}</el-text>
-              </template>
-            </el-table-column>
-          </el-table>
-        </el-card>
+          <table class="template-preset-table">
+            <tbody>
+              <tr v-for="item in LIUSHANMEN_SALTED_TEMPLATE" :key="item.code">
+                <td class="preset-code">{{ item.code }}</td>
+                <td>{{ item.name }}</td>
+                <td class="preset-type">
+                  <CompatText type="info" size="small">{{ WAREHOUSE_TYPE_LABELS[String(item.type) as WarehouseType] }}</CompatText>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </UCard>
 
         <!-- 选项 2：自选仓型 -->
-        <el-card
+        <UCard
+          variant="outline"
           :class="['template-card', { selected: templateMode === 'custom' }]"
-          shadow="hover"
           @click="templateMode = 'custom'"
         >
           <template #header>
             <div class="template-card-header">
-              <el-radio v-model="templateMode" label="custom" />
-              <strong>全仓型按需勾选</strong>
+              <CompatRadio
+                :model-value="templateMode"
+                value="custom"
+                @update:model-value="() => { templateMode = 'custom' }"
+              >
+                <strong>全仓型按需勾选</strong>
+              </CompatRadio>
             </div>
           </template>
           <div class="custom-types">
@@ -166,21 +181,21 @@
               :key="typeKey"
               class="custom-type-row"
             >
-              <el-checkbox
+              <CompatCheckbox
                 v-model="customSelected[typeKey as WarehouseType]"
                 :disabled="templateMode !== 'custom'"
               >
                 <span class="type-label">{{ WAREHOUSE_TYPE_LABELS[String(typeKey) as WarehouseType] }}</span>
-              </el-checkbox>
+              </CompatCheckbox>
               <template v-if="customSelected[typeKey as WarehouseType] && templateMode === 'custom'">
-                <el-input
+                <CompatInput
                   v-model="customEdits[typeKey as WarehouseType].code"
                   size="small"
                   placeholder="编码"
                   style="width: 100px; margin-left: 8px"
                   maxlength="32"
                 />
-                <el-input
+                <CompatInput
                   v-model="customEdits[typeKey as WarehouseType].name"
                   size="small"
                   placeholder="名称"
@@ -190,35 +205,52 @@
               </template>
             </div>
           </div>
-        </el-card>
+        </UCard>
       </div>
 
       <!-- 预览行 -->
       <div class="template-preview">
-        <el-text type="info">
+        <CompatText type="info">
           将创建 <strong>{{ previewCount }}</strong> 个仓库（已存在的自动跳过）
-        </el-text>
+        </CompatText>
       </div>
 
       <template #footer>
-        <el-button @click="templateDialogOpen = false">取消</el-button>
-        <el-button
+        <CompatButton @click="templateDialogOpen = false">取消</CompatButton>
+        <CompatButton
           type="primary"
           :loading="applyingTemplate"
           :disabled="previewCount === 0"
           @click="onApplyTemplate"
         >
           确认套用
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import type { FormInstance, FormRules } from 'element-plus'
+import {
+  CompatButton,
+  CompatCheckbox,
+  CompatDialog,
+  CompatDivider,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatRadio,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatText,
+} from '@/components/compat'
+import type { CompatFormInstance as FormInstance, CompatFormRules as FormRules } from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import {
   listWarehouses,
   createWarehouse,
@@ -242,6 +274,7 @@ interface Props {
   factoryId: string
 }
 const props = defineProps<Props>()
+const { notify, confirmBox } = usePlatformAFeedback()
 
 // ==================== List state ====================
 
@@ -322,7 +355,7 @@ async function onSave() {
         isActive: form.isActive,
         remarks: form.remarks || undefined,
       })
-      ElMessage.success('仓库已创建')
+      notify.success('仓库已创建')
     } else {
       await updateWarehouse(props.factoryId, editingId.value, {
         name: form.name,
@@ -330,7 +363,7 @@ async function onSave() {
         isActive: form.isActive,
         remarks: form.remarks || undefined,
       })
-      ElMessage.success('仓库已更新')
+      notify.success('仓库已更新')
     }
     dialogOpen.value = false
     await loadData()
@@ -338,7 +371,7 @@ async function onSave() {
     const errCode = e?.response?.data?.errorCode
     const msg = e?.response?.data?.message || '操作失败'
     if (errCode === 'WAREHOUSE_CODE_DUPLICATE' || e?.response?.status === 409) {
-      ElMessage({ message: msg, type: 'error', duration: 0, showClose: true })
+      notify.error({ message: msg, duration: 0, showClose: true })
     }
     // other errors handled by axios interceptor
   } finally {
@@ -349,14 +382,14 @@ async function onSave() {
 // ==================== Delete (soft) ====================
 
 async function onDelete(row: FactoryWarehouse) {
-  await ElMessageBox.confirm(
+  await confirmBox(
     `确认停用仓库「${row.name}（${row.code}）」？停用后不影响现有业务数据，可随时联系管理员恢复。`,
     '停用仓库',
     { confirmButtonText: '确认停用', cancelButtonText: '取消', type: 'warning' },
   )
   try {
     await deleteWarehouse(props.factoryId, row.id)
-    ElMessage.success(`仓库 ${row.code} 已停用`)
+    notify.success(`仓库 ${row.code} 已停用`)
     await loadData()
   } catch {
     // axios interceptor handles error toast
@@ -422,7 +455,7 @@ async function onApplyTemplate() {
     const res = await applyWarehouseTemplate(props.factoryId, body)
     if (res.success && res.data) {
       const { created, skipped } = res.data
-      ElMessage.success(`套模板完成：新建 ${created} 个，跳过 ${skipped} 个（已存在）`)
+      notify.success(`套模板完成：新建 ${created} 个，跳过 ${skipped} 个（已存在）`)
     }
     templateDialogOpen.value = false
     await loadData()
@@ -502,7 +535,7 @@ async function onSaveDefaults() {
   )
 
   if (specs.length === 0 && clearedPurposes.length === 0) {
-    ElMessage.info('未做任何修改')
+    notify.info('未做任何修改')
     return
   }
 
@@ -515,7 +548,7 @@ async function onSaveDefaults() {
     for (const purpose of clearedPurposes) {
       await deleteWarehouseDefault(props.factoryId, purpose)
     }
-    ElMessage.success('默认仓配置已保存')
+    notify.success('默认仓配置已保存')
     await loadDefaults()
   } catch {
     // axios interceptor handles error toast (e.g. 400 仓库不存在或不属于当前工厂)
@@ -547,7 +580,10 @@ onMounted(() => {
 .template-card {
   cursor: pointer;
   border: 2px solid transparent;
-  transition: border-color 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.template-card:hover {
+  box-shadow: 0 2px 12px 0 rgb(0 0 0 / 8%);
 }
 .template-card.selected {
   border-color: var(--el-color-primary);
@@ -556,6 +592,33 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.template-preset-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.template-preset-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--cs-border);
+}
+.template-preset-table tr:last-child td {
+  border-bottom: none;
+}
+.preset-code {
+  width: 120px;
+}
+.preset-type {
+  width: 120px;
+}
+.defaults-loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(255 255 255 / 70%);
 }
 .custom-types {
   display: flex;

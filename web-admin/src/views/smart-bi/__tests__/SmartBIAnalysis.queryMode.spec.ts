@@ -12,7 +12,7 @@ vi.mock('vue-router', () => ({ useRoute: () => h.route }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => h.auth }));
 vi.mock('@/store/modules/app', () => ({ useAppStore: () => ({ theme: 'light' }) }));
 vi.mock('@/store/modules/permission', () => ({
-  usePermissionStore: () => ({ canWrite: () => true, canViewPrice: true }),
+  usePermissionStore: () => ({ canAccess: () => true, canWrite: () => true, canViewPrice: true }),
 }));
 vi.mock('@/api/smartbi', async importOriginal => ({
   ...await importOriginal<typeof import('@/api/smartbi')>(),

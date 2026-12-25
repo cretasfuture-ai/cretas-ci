@@ -246,7 +246,7 @@ function pinDraggedReference(event: DragEvent): void {
     </div>
 
     <DefaultPasswordPrompt
-      v-if="!isReferenceFrame && !tourFrame && authStore.isAuthenticated"
+      v-if="!isReferenceFrame && !tourFrame"
     />
     <FactoryConfigAssistant
       v-if="!isReferenceFrame && !tourFrame && sandboxReady && !sandboxSession && !authStore.isPlatform && authStore.factoryId && authStore.user?.id"

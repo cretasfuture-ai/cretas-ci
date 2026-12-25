@@ -605,7 +605,7 @@ const isFactoryQueryMode = computed(() => queryOnlyAccess.value || (topTab.value
   && (route.query.mode === 'factory' || fixedSource.state.value !== 'native')));
 let enrichmentEpoch = 0;
 let enrichmentWorkspaceActive = true;
-let historyLoadDeferred = false;
+const historyLoadDeferred = ref(false);
 const invalidateEnrichmentWorkspace = () => { enrichmentEpoch += 1; };
 const enrichActiveSheetAnalysis = async (uploadId: number, forceRefresh = false, onProgress?: (progress: EnrichProgress) => void): Promise<EnrichResult> => {
   const capturedEpoch = enrichmentEpoch;
@@ -4083,7 +4083,7 @@ onDeactivated(() => {
 onActivated(() => {
   enrichmentWorkspaceActive = true;
   if (!analysisWorkspaceInitialized) initializeAnalysisWorkspace();
-  else if (!isFactoryQueryMode.value && historyLoadDeferred) void loadHistory();
+  else if (!isFactoryQueryMode.value && historyLoadDeferred.value) void loadHistory();
   // Resume resize listener when re-entering
   window.addEventListener('resize', handleResize);
   // Resume ResizeObserver for sidebar toggle / container resize
@@ -4347,15 +4347,15 @@ let _historyLongTimer: ReturnType<typeof setTimeout> | null = null;
 
 // 加载历史上传记录（按文件名 + 时间窗口分组为批次）
 const loadHistory = async () => {
-  if (isFactoryQueryMode.value || !enrichmentWorkspaceActive) { historyLoadDeferred = true; return; }
-  historyLoadDeferred = false;
+  if (isFactoryQueryMode.value || !enrichmentWorkspaceActive) { historyLoadDeferred.value = true; return; }
+  historyLoadDeferred.value = false;
   historyLoading.value = true;
   historyLoadingLong.value = false;
   if (_historyLongTimer) clearTimeout(_historyLongTimer);
   _historyLongTimer = setTimeout(() => { historyLoadingLong.value = true; }, 5000);
   try {
     const response = await getUploadHistory();
-    if (isFactoryQueryMode.value || !enrichmentWorkspaceActive) { historyLoadDeferred = true; return; }
+    if (isFactoryQueryMode.value || !enrichmentWorkspaceActive) { historyLoadDeferred.value = true; return; }
     if (!response.success || !response.data?.length) return;
 
     // Dedup: keep only the latest upload per fileName+sheetName combo
@@ -4504,7 +4504,7 @@ watch(isFactoryQueryMode, active => {
   if (active) invalidateEnrichmentWorkspace();
   else {
     if (!analysisWorkspaceInitialized) initializeAnalysisWorkspace();
-    else if (historyLoadDeferred) void loadHistory();
+    else if (historyLoadDeferred.value) void loadHistory();
   }
 });
 </script>

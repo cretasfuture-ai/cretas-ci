@@ -137,10 +137,11 @@ class ToolDescriptorCatalogTest {
         // 2026-11-03 strict sweep (follow-up of #1316): role gates where the data is only served by role-gated endpoints;
         // after the organizer's rulings (quality / cold chain / procurement / not-stricter) most became permission codes.
         // B567 adds five role-gated read tools; no change to governance approval status.
-        assertThat(statistics.requiresPermission()).isEqualTo(95);
+        // 2026-12-25 Android P0 (B567): 95 -> 96 (+1): bom_recipe_query moves from LOGIN_ONLY to role-gated.
+        assertThat(statistics.requiresPermission()).isEqualTo(96);
         assertThat(catalog.inventory().descriptors().stream().filter(ToolDescriptorInventoryEntry::requiresPermission)
                 .map(ToolDescriptorInventoryEntry::toolName).toList())
-                .contains("business_link_query", "bom_expansion_calculate", "material_worker_count",
+                .contains("business_link_query", "bom_expansion_calculate", "bom_recipe_query", "material_worker_count",
                         "print_document", "scale_protocol_detect");
         // governanceStatus: REVIEW_REQUIRED 553 → 558 (+5), #815 再增 1 → 559;
         //   Factory analysis adds one APPROVED tool; REVIEW_REQUIRED_P0 remains unchanged.

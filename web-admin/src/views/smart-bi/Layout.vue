@@ -14,6 +14,6 @@
 <style lang="scss" scoped>
 .smart-bi-layout {
   min-height: calc(100vh - 144px);
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
 }
 </style>

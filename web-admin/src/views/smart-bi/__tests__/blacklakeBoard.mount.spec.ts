@@ -2,6 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { FixedBiModule } from '../blacklakeFixedBi';
 
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('echarts-wordcloud', () => ({}));
 vi.mock('@/utils/echarts', () => ({}));
 vi.mock('vue-echarts', () => ({ default: { name: 'VChart', emits: ['click', 'datazoom'], template: '<div />' } }));

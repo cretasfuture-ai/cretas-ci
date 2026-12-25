@@ -6,6 +6,14 @@ import { i18n } from '@/i18n';
 
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('echarts-wordcloud', () => ({}));
 vi.mock('@/utils/echarts', () => ({ default: { init: vi.fn(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn(), on: vi.fn(), off: vi.fn(), clear: vi.fn() })), getInstanceByDom: vi.fn(), graphic: { LinearGradient: vi.fn() } } }));
 vi.mock('@/api/request', () => ({ get: mocks.get, post: vi.fn(), default: { get: vi.fn() } }));

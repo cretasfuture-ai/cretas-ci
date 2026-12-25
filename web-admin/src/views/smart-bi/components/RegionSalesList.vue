@@ -7,6 +7,7 @@ import { computed } from 'vue';
 import { useT } from '@/i18n-pilot/useT';
 import { i18n } from '@/i18n';
 import { formatLocalizedNumber } from '@/utils/format-number';
+import { CompatEmpty } from '@/components/compat';
 import { buildRegionShares, formatSharePercent, type RegionShareInput } from './regionShare';
 
 const props = defineProps<{
@@ -35,7 +36,7 @@ const rows = computed(() => (buildRegionShares(props.items)));
       </div>
     </div>
   </div>
-  <el-empty
+  <CompatEmpty
     v-else
     class="region-empty"
     :image-size="80"

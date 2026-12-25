@@ -11,7 +11,20 @@
  * not replacing the Dashboard.vue page yet.
  */
 import { computed, onMounted, ref } from 'vue';
-import { ElMessage } from 'element-plus';
+import {
+  CompatButton,
+  CompatCol,
+  CompatDatePicker,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatRow,
+  CompatStatistic,
+  CompatTable,
+  CompatTableColumn,
+} from '@/components/compat';
+import { useSmartBiBFeedback } from './smartBiBFeedback';
 import { useRouter } from 'vue-router';
 import {
   getChannelBreakdown,
@@ -31,6 +44,7 @@ import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import TrustIndicator from '@/components/TrustIndicator.vue';
 
+const { notify } = useSmartBiBFeedback();
 const auth = useAuthStore();
 const permissionStore = usePermissionStore();
 const router = useRouter();
@@ -79,7 +93,7 @@ const trendSummary = computed(() => {
 
 async function loadAll(): Promise<void> {
   if (!factoryId.value || !startDate.value || !endDate.value) {
-    ElMessage.warning('请填写 factory_id 和日期区间');
+    notify.warning('请填写 factory_id 和日期区间');
     return;
   }
   loading.value = true;
@@ -107,7 +121,7 @@ async function loadAll(): Promise<void> {
     discounts.value = discountsR;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    ElMessage.error(`Gold 查询失败: ${msg}`);
+    notify.error(`Gold 查询失败: ${msg}`);
   } finally {
     lastLoadMs.value = Math.round(performance.now() - t0);
     loading.value = false;
@@ -121,94 +135,94 @@ onMounted(() => {
 
 <template>
   <div class="gold-preview">
-    <el-card class="filter-card" shadow="never">
+    <UCard class="filter-card" variant="outline">
       <template #header>
         <div class="header-row">
           <span class="title">Gold Layer Preview</span>
           <span class="subtitle">Phase B v0 · 直接读 agg_* · 绕过 legacy Java 路径</span>
         </div>
       </template>
-      <el-form :inline="true" size="default">
-        <el-form-item label="Factory">
-          <el-input v-model="factoryId" style="width: 140px" />
-        </el-form-item>
-        <el-form-item label="开始">
-          <el-date-picker v-model="startDate" type="date" value-format="YYYY-MM-DD" />
-        </el-form-item>
-        <el-form-item label="结束">
-          <el-date-picker v-model="endDate" type="date" value-format="YYYY-MM-DD" />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :loading="loading" @click="loadAll">刷新 5 路 Gold 查询</el-button>
+      <CompatForm :inline="true" size="default">
+        <CompatFormItem label="Factory">
+          <CompatInput v-model="factoryId" style="width: 140px" />
+        </CompatFormItem>
+        <CompatFormItem label="开始">
+          <CompatDatePicker v-model="startDate" type="date" value-format="YYYY-MM-DD" />
+        </CompatFormItem>
+        <CompatFormItem label="结束">
+          <CompatDatePicker v-model="endDate" type="date" value-format="YYYY-MM-DD" />
+        </CompatFormItem>
+        <CompatFormItem>
+          <CompatButton type="primary" :loading="loading" @click="loadAll">刷新 5 路 Gold 查询</CompatButton>
           <span v-if="lastLoadMs" class="timing">上次耗时 {{ lastLoadMs }} ms</span>
-        </el-form-item>
-      </el-form>
-    </el-card>
+        </CompatFormItem>
+      </CompatForm>
+    </UCard>
 
     <template v-if="canViewPrice">
-    <el-row :gutter="16" class="kpi-row">
-      <el-col v-if="canViewPrice" :span="6">
-        <el-statistic title="总营收" :value="kpi?.revenue ?? 0" :precision="2" :formatter="(v: number) => rmb(v)" />
-      </el-col>
-      <el-col :span="6">
-        <el-statistic title="账单数" :value="kpi?.billCount ?? 0" />
-      </el-col>
-      <el-col v-if="canViewPrice" :span="6">
-        <el-statistic title="客单价" :value="kpi?.avgBillValue ?? 0" :precision="2" :formatter="(v: number) => rmb(v)" />
-      </el-col>
-      <el-col v-if="canViewPrice" :span="6">
-        <el-statistic title="人均消费" :value="kpi?.avgPerCapita ?? 0" :precision="2" :formatter="(v: number) => rmb(v)" />
-      </el-col>
-    </el-row>
+    <CompatRow :gutter="16" class="kpi-row">
+      <CompatCol v-if="canViewPrice" :span="6">
+        <CompatStatistic title="总营收" :value="kpi?.revenue ?? 0" :precision="2" :formatter="(v: string | number) => rmb(Number(v))" />
+      </CompatCol>
+      <CompatCol :span="6">
+        <CompatStatistic title="账单数" :value="kpi?.billCount ?? 0" />
+      </CompatCol>
+      <CompatCol v-if="canViewPrice" :span="6">
+        <CompatStatistic title="客单价" :value="kpi?.avgBillValue ?? 0" :precision="2" :formatter="(v: string | number) => rmb(Number(v))" />
+      </CompatCol>
+      <CompatCol v-if="canViewPrice" :span="6">
+        <CompatStatistic title="人均消费" :value="kpi?.avgPerCapita ?? 0" :precision="2" :formatter="(v: string | number) => rmb(Number(v))" />
+      </CompatCol>
+    </CompatRow>
 
-    <el-row :gutter="16" class="kpi-row">
-      <el-col :span="6">
-        <el-statistic title="商品数/单" :value="kpi?.itemsPerBill ?? 0" :precision="2" />
-      </el-col>
-      <el-col :span="6">
-        <el-statistic title="门店数" :value="kpi?.storeCount ?? 0" />
-      </el-col>
-      <el-col :span="6">
-        <el-statistic title="活跃天数" :value="kpi?.dayCount ?? 0" />
-      </el-col>
-      <el-col :span="6">
-        <el-statistic title="顾客总数" :value="kpi?.customerCount ?? 0" />
-      </el-col>
-    </el-row>
+    <CompatRow :gutter="16" class="kpi-row">
+      <CompatCol :span="6">
+        <CompatStatistic title="商品数/单" :value="kpi?.itemsPerBill ?? 0" :precision="2" />
+      </CompatCol>
+      <CompatCol :span="6">
+        <CompatStatistic title="门店数" :value="kpi?.storeCount ?? 0" />
+      </CompatCol>
+      <CompatCol :span="6">
+        <CompatStatistic title="活跃天数" :value="kpi?.dayCount ?? 0" />
+      </CompatCol>
+      <CompatCol :span="6">
+        <CompatStatistic title="顾客总数" :value="kpi?.customerCount ?? 0" />
+      </CompatCol>
+    </CompatRow>
 
-    <el-row :gutter="16">
-      <el-col :span="12">
-        <el-card shadow="never" class="panel">
+    <CompatRow :gutter="16">
+      <CompatCol :span="12">
+        <UCard variant="outline" class="panel">
           <template #header>
             <div class="panel-header">
               <span>门店 Top 5 (finance_summary)</span>
               <span class="meta">{{ finance?.topStores?.length ?? 0 }} rows</span>
             </div>
           </template>
-          <el-table :data="finance?.topStores ?? []" size="small" stripe>
-            <el-table-column label="门店" prop="storeName" min-width="200" />
-            <el-table-column v-if="canViewPrice" label="营收" align="right" width="140">
+          <CompatTable :data="finance?.topStores ?? []" size="small" stripe>
+            <CompatTableColumn label="门店" prop="storeName" min-width="200" />
+            <CompatTableColumn v-if="canViewPrice" label="营收" align="right" width="140">
               <template #default="{ row }">{{ rmb(row.revenue) }}</template>
-            </el-table-column>
-            <el-table-column label="账单" prop="billCount" align="right" width="90" />
-          </el-table>
-        </el-card>
-      </el-col>
-      <el-col :span="12">
-        <el-card shadow="never" class="panel">
+            </CompatTableColumn>
+            <CompatTableColumn label="账单" prop="billCount" align="right" width="90" />
+          </CompatTable>
+        </UCard>
+      </CompatCol>
+      <CompatCol :span="12">
+        <UCard variant="outline" class="panel">
           <template #header>
             <div class="panel-header">
               <span>商品 Top 10 (top_products)</span>
               <span class="meta">{{ products?.topProducts?.length ?? 0 }} rows · {{ products?.startMonth }} — {{ products?.endMonth }}</span>
             </div>
           </template>
-          <el-table :data="products?.topProducts ?? []" size="small" stripe max-height="320">
-            <el-table-column label="商品" prop="productName" min-width="200" />
-            <el-table-column label="销量" prop="qtySold" align="right" width="90" />
-            <el-table-column v-if="canViewPrice" label="营收" align="right" width="120">
+          <CompatTable :data="products?.topProducts ?? []" size="small" stripe max-height="320">
+            <CompatTableColumn label="商品" prop="productName" min-width="200" />
+            <CompatTableColumn label="销量" prop="qtySold" align="right" width="90" />
+            <CompatTableColumn v-if="canViewPrice" label="营收" align="right" width="120">
               <template #default="{ row }">{{ rmb(row.revenue) }}</template>
-            </el-table-column>
-            <el-table-column label="数据置信度" width="240">
+            </CompatTableColumn>
+            <CompatTableColumn label="数据置信度" width="240">
               <template #default="{ row }">
                 <TrustIndicator
                   v-if="row.confidence != null"
@@ -219,79 +233,79 @@ onMounted(() => {
                 />
                 <span v-else class="muted">—</span>
               </template>
-            </el-table-column>
-          </el-table>
-        </el-card>
-      </el-col>
-    </el-row>
+            </CompatTableColumn>
+          </CompatTable>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
 
-    <el-row :gutter="16">
-      <el-col :span="12">
-        <el-card shadow="never" class="panel">
+    <CompatRow :gutter="16">
+      <CompatCol :span="12">
+        <UCard variant="outline" class="panel">
           <template #header>
             <div class="panel-header">
               <span>支付渠道 (channel_breakdown)</span>
               <span class="meta">{{ channels?.channels?.length ?? 0 }} rows<span v-if="canViewPrice"> · total {{ rmb(channels?.totalAmount ?? 0) }}</span></span>
             </div>
           </template>
-          <el-table :data="channels?.channels ?? []" size="small" stripe max-height="320">
-            <el-table-column label="渠道" prop="channelName" min-width="150" />
-            <el-table-column v-if="canViewPrice" label="金额" align="right" width="130">
+          <CompatTable :data="channels?.channels ?? []" size="small" stripe max-height="320">
+            <CompatTableColumn label="渠道" prop="channelName" min-width="150" />
+            <CompatTableColumn v-if="canViewPrice" label="金额" align="right" width="130">
               <template #default="{ row }">{{ rmb(row.amount) }}</template>
-            </el-table-column>
-            <el-table-column label="占比" align="right" width="80">
+            </CompatTableColumn>
+            <CompatTableColumn label="占比" align="right" width="80">
               <template #default="{ row }">{{ (row.sharePct ?? 0).toFixed(2) }}%</template>
-            </el-table-column>
-            <el-table-column label="账单" prop="billCount" align="right" width="80" />
-          </el-table>
-        </el-card>
-      </el-col>
-      <el-col :span="12">
-        <el-card shadow="never" class="panel">
+            </CompatTableColumn>
+            <CompatTableColumn label="账单" prop="billCount" align="right" width="80" />
+          </CompatTable>
+        </UCard>
+      </CompatCol>
+      <CompatCol :span="12">
+        <UCard variant="outline" class="panel">
           <template #header>
             <div class="panel-header">
               <span>折扣/代金券 (discount_breakdown)</span>
               <span class="meta">{{ discounts?.discounts?.length ?? 0 }} rows<span v-if="canViewPrice"> · total {{ rmb(discounts?.totalAmount ?? 0) }}</span></span>
             </div>
           </template>
-          <el-table :data="discounts?.discounts ?? []" size="small" stripe max-height="320">
-            <el-table-column label="折扣类型" prop="discountName" min-width="200" />
-            <el-table-column v-if="canViewPrice" label="金额" align="right" width="130">
+          <CompatTable :data="discounts?.discounts ?? []" size="small" stripe max-height="320">
+            <CompatTableColumn label="折扣类型" prop="discountName" min-width="200" />
+            <CompatTableColumn v-if="canViewPrice" label="金额" align="right" width="130">
               <template #default="{ row }">{{ rmb(row.amount) }}</template>
-            </el-table-column>
-            <el-table-column label="占比" align="right" width="80">
+            </CompatTableColumn>
+            <CompatTableColumn label="占比" align="right" width="80">
               <template #default="{ row }">{{ (row.sharePct ?? 0).toFixed(2) }}%</template>
-            </el-table-column>
-            <el-table-column label="账单" prop="billCount" align="right" width="80" />
-          </el-table>
-        </el-card>
-      </el-col>
-    </el-row>
+            </CompatTableColumn>
+            <CompatTableColumn label="账单" prop="billCount" align="right" width="80" />
+          </CompatTable>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
 
-    <el-row :gutter="16">
-      <el-col :span="24">
-        <el-card shadow="never" class="panel">
+    <CompatRow :gutter="16">
+      <CompatCol :span="24">
+        <UCard variant="outline" class="panel">
           <template #header>
             <div class="panel-header">
               <span>日趋势 (daily_trend)</span>
               <span class="meta">{{ trendSummary.count }} 天 · 日均 {{ rmb(trendSummary.avg) }}</span>
             </div>
           </template>
-          <el-table :data="trend?.points ?? []" size="small" stripe max-height="320">
-            <el-table-column label="日期" prop="date" width="110" />
-            <el-table-column label="营收" align="right" width="140">
+          <CompatTable :data="trend?.points ?? []" size="small" stripe max-height="320">
+            <CompatTableColumn label="日期" prop="date" width="110" />
+            <CompatTableColumn label="营收" align="right" width="140">
               <template #default="{ row }">{{ rmb(row.revenue) }}</template>
-            </el-table-column>
-            <el-table-column label="账单" prop="billCount" align="right" width="100" />
-            <el-table-column label="客单" align="right" width="120">
+            </CompatTableColumn>
+            <CompatTableColumn label="账单" prop="billCount" align="right" width="100" />
+            <CompatTableColumn label="客单" align="right" width="120">
               <template #default="{ row }">{{ rmb(row.avgBillValue) }}</template>
-            </el-table-column>
-          </el-table>
-        </el-card>
-      </el-col>
-    </el-row>
+            </CompatTableColumn>
+          </CompatTable>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
     </template>
-    <el-empty v-else description="您没有查看价格/营收数据的权限" />
+    <CompatEmpty v-else description="您没有查看价格/营收数据的权限" />
   </div>
 </template>
 
@@ -316,17 +330,17 @@ onMounted(() => {
 
 .filter-card .subtitle {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .timing {
   margin-left: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   font-size: 12px;
 }
 
 .kpi-row {
-  background: #fafafa;
+  background: var(--cs-surface-subtle);
   padding: 12px 16px;
   border-radius: 4px;
 }
@@ -339,7 +353,7 @@ onMounted(() => {
 
 .panel-header .meta {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .panel {

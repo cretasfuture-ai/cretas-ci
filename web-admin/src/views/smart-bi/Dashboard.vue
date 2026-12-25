@@ -18,25 +18,20 @@ import { getKpiSummary, getTrendBundle } from '@/api/smartbi/gold';
 import { getFactorySalesSummary } from '@/api/smartbi/factoryOverview';
 import { getUploadHistory } from '@/api/smartbi/upload';
 import { buildSystemSalesDashboard, buildSystemSalesKpiCards, hasSystemSalesCards, SYS_KEY, SYSTEM_SALES_PERIOD } from './dashboardSystemSales';
-import { ElMessage } from 'element-plus';
 import {
-  TrendCharts,
-  DataLine,
-  Histogram,
-  ChatDotRound,
-  Refresh,
-  ArrowUp,
-  ArrowDown,
-  Medal,
-  Location,
-  Goods,
-  InfoFilled,
-  User,
-  Clock,
-  Loading,
-  Moon,
-  Sunny
-} from '@element-plus/icons-vue';
+  CompatAlert,
+  CompatButton,
+  CompatCol,
+  CompatDatePicker,
+  CompatIcon,
+  CompatLink,
+  CompatRow,
+  CompatSkeleton,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
+import { useSmartBiBFeedback } from './smartBiBFeedback';
+import { CS_TOKENS } from '@/styles/csTokens';
 import echarts from '@/utils/echarts';
 import TourChartPoint from '@/views/demo-tour/TourChartPoint.vue';
 import { formatLocalizedNumber, formatPlainNumber, formatCount, formatAxisValue } from '@/utils/format-number';
@@ -60,6 +55,7 @@ import CapabilityGate from '@/components/CapabilityGate.vue';
 import UnlockMoreCTA from '@/components/UnlockMoreCTA.vue';
 
 const router = useRouter();
+const { notify } = useSmartBiBFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const { t, zh } = useT();
@@ -165,7 +161,7 @@ const errorMessage = computed(() => errorDetail.value
 
 function reportDashboardError(error: unknown, fallbackKey = 'smartbi.dashboard.error.load') {
   errorDetail.value = { message: error instanceof Error ? error.message : undefined, fallbackKey };
-  ElMessage.error(errorMessage.value);
+  notify.error(errorMessage.value);
 }
 // Apr 24 UX: separate LLM insights loading state so insight card shows
 // skeleton/"生成中" instead of the "暂无分析" empty state during the 1-8s
@@ -557,10 +553,10 @@ const kpiSparklines = computed(() => {
 const kpiSparklinePaths = computed(() => {
   const s = kpiSparklines.value;
   return {
-    revenue: { path: sparklinePath(s.revenue), color: s.revenue.length >= 2 ? (s.revenue[s.revenue.length - 1] >= s.revenue[0] ? '#36B37E' : '#FF5630') : '#909399' },
-    profit: { path: sparklinePath(s.profit), color: s.profit.length >= 2 ? (s.profit[s.profit.length - 1] >= s.profit[0] ? '#36B37E' : '#FF5630') : '#909399' },
-    orders: { path: sparklinePath(s.orders), color: s.orders.length >= 2 ? (s.orders[s.orders.length - 1] >= s.orders[0] ? '#36B37E' : '#FF5630') : '#909399' },
-    customers: { path: sparklinePath(s.customers), color: s.customers.length >= 2 ? (s.customers[s.customers.length - 1] >= s.customers[0] ? '#36B37E' : '#FF5630') : '#909399' },
+    revenue: { path: sparklinePath(s.revenue), color: s.revenue.length >= 2 ? (s.revenue[s.revenue.length - 1] >= s.revenue[0] ? '#36B37E' : '#FF5630') : CS_TOKENS.muted },
+    profit: { path: sparklinePath(s.profit), color: s.profit.length >= 2 ? (s.profit[s.profit.length - 1] >= s.profit[0] ? '#36B37E' : '#FF5630') : CS_TOKENS.muted },
+    orders: { path: sparklinePath(s.orders), color: s.orders.length >= 2 ? (s.orders[s.orders.length - 1] >= s.orders[0] ? '#36B37E' : '#FF5630') : CS_TOKENS.muted },
+    customers: { path: sparklinePath(s.customers), color: s.customers.length >= 2 ? (s.customers[s.customers.length - 1] >= s.customers[0] ? '#36B37E' : '#FF5630') : CS_TOKENS.muted },
   };
 });
 
@@ -588,14 +584,14 @@ const isRestaurantTenant = computed(() => authStore.factoryType === 'RESTAURANT'
 // 路演 demo 租户: 隐藏空的模板分析区块 (无 xlsx 上传时为占位空卡)。
 const isDemoTenant = computed(() => /^DEMO_/.test(authStore.factoryId || ''));
 const restaurantQuickQuestions = [
-  { labelKey: 'smartbi.dashboard.quick.topProducts', icon: Goods },
-  { labelKey: 'smartbi.dashboard.quick.bestStore', icon: Location },
-  { labelKey: 'smartbi.dashboard.quick.bestEmployee', icon: Medal },
-  { labelKey: 'smartbi.dashboard.quick.deliveryShare', icon: TrendCharts },
-  { labelKey: 'smartbi.dashboard.quick.slowItems', icon: ArrowDown },
-  { labelKey: 'smartbi.dashboard.quick.weekComparison', icon: Clock },
-  { labelKey: 'smartbi.dashboard.quick.peakMonths', icon: DataLine },
-  { labelKey: 'smartbi.dashboard.quick.coupons', icon: Histogram }
+  { labelKey: 'smartbi.dashboard.quick.topProducts', icon: 'i-lucide-package' },
+  { labelKey: 'smartbi.dashboard.quick.bestStore', icon: 'i-lucide-map-pin' },
+  { labelKey: 'smartbi.dashboard.quick.bestEmployee', icon: 'i-lucide-award' },
+  { labelKey: 'smartbi.dashboard.quick.deliveryShare', icon: 'i-lucide-trending-up' },
+  { labelKey: 'smartbi.dashboard.quick.slowItems', icon: 'i-lucide-arrow-down' },
+  { labelKey: 'smartbi.dashboard.quick.weekComparison', icon: 'i-lucide-clock' },
+  { labelKey: 'smartbi.dashboard.quick.peakMonths', icon: 'i-lucide-chart-line' },
+  { labelKey: 'smartbi.dashboard.quick.coupons', icon: 'i-lucide-chart-column' }
 ];
 const quickQuestions = computed(() =>
   isRestaurantTenant.value ? restaurantQuickQuestions : manufacturingQuickQuestions
@@ -1212,7 +1208,7 @@ const isSystemSalesSource = computed(() => dashboardData.value?.period === SYSTE
 
 async function loadDashboardData() {
   if (!factoryId.value) {
-    ElMessage.warning(t('smartbi.dashboard.error.factory'));
+    notify.warning(t('smartbi.dashboard.error.factory'));
     return;
   }
 
@@ -1957,9 +1953,9 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
         <span class="subtitle">{{ t('smartbi.dashboard.subtitle') }}</span>
       </div>
       <div class="header-right">
- <el-button size="small" :icon="isDarkMode ? Sunny : Moon" @click="toggleDarkMode" :title="isDarkMode ? t('smartbi.dashboard.theme.light') : t('smartbi.dashboard.theme.dark')" :aria-label="isDarkMode ? t('smartbi.dashboard.theme.lightAria') : t('smartbi.dashboard.theme.darkAria')" />
-        <el-button type="primary" :icon="Refresh" @click="handleRefresh" :loading="loading">{{ t('smartbi.dashboard.refresh') }}</el-button>
-        <el-button type="primary" plain :icon="ChatDotRound" @click="goToAIQuery()">{{ t('smartbi.dashboard.askAi') }}</el-button>
+ <CompatButton size="small" :icon="isDarkMode ? 'i-lucide-sun' : 'i-lucide-moon'" @click="toggleDarkMode" :title="isDarkMode ? t('smartbi.dashboard.theme.light') : t('smartbi.dashboard.theme.dark')" :aria-label="isDarkMode ? t('smartbi.dashboard.theme.lightAria') : t('smartbi.dashboard.theme.darkAria')" />
+        <CompatButton type="primary" icon="i-lucide-refresh-cw" @click="handleRefresh" :loading="loading">{{ t('smartbi.dashboard.refresh') }}</CompatButton>
+        <CompatButton type="primary" plain icon="i-lucide-message-circle" @click="goToAIQuery()">{{ t('smartbi.dashboard.askAi') }}</CompatButton>
       </div>
     </div>
 
@@ -1969,14 +1965,14 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
     />
 
     <!-- 时间范围 (WS2: 数据源选择器已移除 — 永远从 gold 层聚合, 默认全部历史) -->
-    <el-card class="datasource-card">
+    <UCard variant="outline" class="datasource-card">
       <div class="datasource-bar">
         <div class="datasource-item">
           <span class="datasource-label">
-            <el-icon><Clock /></el-icon>
+            <CompatIcon icon="i-lucide-clock" />
             {{ t('smartbi.dashboard.range.title') }}
           </span>
-          <el-date-picker
+          <CompatDatePicker
             v-model="dateRange"
             type="daterange"
             :range-separator="t('smartbi.dashboard.range.to')"
@@ -1986,22 +1982,22 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
             value-format="YYYY-MM-DD"
             style="width: 280px"
             clearable
-            @change="onDateRangeChange"
+            @change="(val) => onDateRangeChange(val as [string, string])"
           />
-          <el-button v-if="isTourFrame()" data-tour="dashboard.period" data-tour-action="click"
+          <CompatButton v-if="isTourFrame()" data-tour="dashboard.period" data-tour-action="click"
             :data-tour-data="loading || !dashboardData ? 'loading' : hasTrendData ? 'ready' : 'empty'" @click="showTourPeriod">
             {{ t('common.dashboard.last12Months') }}
-          </el-button>
+          </CompatButton>
           <span v-if="dateRange && !fallbackRangeLabel && isFullHistory" class="datasource-meta" style="margin-left: 8px;">{{ t('smartbi.dashboard.range.history', { start: dateRange[0], end: dateRange[1] }) }}</span>
-          <span v-else-if="dateRange && !fallbackRangeLabel" class="datasource-meta" style="margin-left: 8px;">{{ t('smartbi.dashboard.range.custom', { start: dateRange[0], end: dateRange[1] }) }}<el-button link type="primary" size="small" style="margin-left: 4px;" @click="resetToFullHistory">{{ t('smartbi.dashboard.range.viewHistory') }}</el-button></span>
+          <span v-else-if="dateRange && !fallbackRangeLabel" class="datasource-meta" style="margin-left: 8px;">{{ t('smartbi.dashboard.range.custom', { start: dateRange[0], end: dateRange[1] }) }}<CompatButton link type="primary" size="small" style="margin-left: 4px;" @click="resetToFullHistory">{{ t('smartbi.dashboard.range.viewHistory') }}</CompatButton></span>
           <span v-else-if="fallbackRangeLabel" class="datasource-meta" style="margin-left: 8px; color: #E6A23C;">{{ t('smartbi.dashboard.range.fallback', { range: fallbackRangeDisplay }) }}</span>
           <span v-else class="datasource-meta" style="margin-left: 8px;">{{ t('smartbi.dashboard.range.default') }}</span>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 错误状态 -->
-    <el-alert
+    <CompatAlert
       v-if="hasError"
       :title="errorMessage"
       type="error"
@@ -2010,8 +2006,8 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
       class="error-alert"
       @close="hasError = false"
     >
-      <el-button size="small" type="primary" @click="handleRefresh" style="margin-top: 8px;">{{ t('smartbi.dashboard.retry') }}</el-button>
-    </el-alert>
+      <CompatButton size="small" type="primary" @click="handleRefresh" style="margin-top: 8px;">{{ t('smartbi.dashboard.retry') }}</CompatButton>
+    </CompatAlert>
 
     <!-- Empty state guidance when no data -->
     <SmartBIEmptyState
@@ -2024,7 +2020,7 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
       @action="goToUpload"
     />
 
-    <el-alert
+    <CompatAlert
       v-if="showSalesEmptyNotice"
       data-testid="dashboard-sales-empty"
       :title="t('common.dashboard.salesPeriodEmpty')"
@@ -2033,7 +2029,7 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
       show-icon
     />
 
-    <el-alert
+    <CompatAlert
       v-if="amountsHidden && !loading"
       type="info"
       :closable="false"
@@ -2043,7 +2039,7 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
       :title="t('common.dashboard.amountsHidden')"
     />
 
-    <el-alert
+    <CompatAlert
       v-if="isSystemSalesSource && !loading && !amountsHidden"
       type="info"
       :closable="false"
@@ -2054,14 +2050,14 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
       <template #title>
         <Translation keypath="common.dashboard.systemSalesSourceNote" :i18n="i18n.global">
           <template #analysisLink>
-            <el-link type="primary" :underline="false" @click="router.push('/smart-bi/analysis-hub')">{{ t('nav.menu.business_analytics') }}</el-link>
+            <CompatLink type="primary" :underline="false" @click="router.push('/smart-bi/analysis-hub')">{{ t('nav.menu.business_analytics') }}</CompatLink>
           </template>
         </Translation>
       </template>
-    </el-alert>
+    </CompatAlert>
 
     <!-- Apr 24 UX: fallback-range notice (本月 empty, auto-switched to historical) -->
-    <el-alert
+    <CompatAlert
       v-if="fallbackRangeLabel && !dateRange && !loading"
       type="warning"
       :closable="false"
@@ -2073,34 +2069,34 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
           <template #range><strong>{{ fallbackRangeDisplay }}</strong></template>
         </Translation>
       </template>
-    </el-alert>
+    </CompatAlert>
 
     <!-- KPI 卡片区 -->
-    <el-row v-if="loading && !kpiData.totalRevenue" :gutter="16" class="kpi-section" :aria-label="t('smartbi.dashboard.kpi.loading')">
-      <el-col :xs="24" :sm="12" :md="6" v-for="i in 4" :key="i">
-        <el-card class="kpi-card"><ChartSkeleton type="kpi" /></el-card>
-      </el-col>
-    </el-row>
-    <el-row v-else-if="!showSalesEmptyNotice" data-tour="dashboard.kpi" :data-tour-data="!dashboardData || loading ? 'loading' : kpiData.totalRevenue != null && showAmounts ? 'ready' : 'empty'" :gutter="16" class="kpi-section kpi-fade-in" :aria-label="t('smartbi.dashboard.kpi.title')" aria-live="polite" :aria-busy="loading">
-      <el-col v-if="showAmounts" :xs="24" :sm="12" :md="6">
+    <CompatRow v-if="loading && !kpiData.totalRevenue" :gutter="16" class="kpi-section" :aria-label="t('smartbi.dashboard.kpi.loading')">
+      <CompatCol :xs="24" :sm="12" :md="6" v-for="i in 4" :key="i">
+        <UCard variant="outline" class="kpi-card"><ChartSkeleton type="kpi" /></UCard>
+      </CompatCol>
+    </CompatRow>
+    <CompatRow v-else-if="!showSalesEmptyNotice" data-tour="dashboard.kpi" :data-tour-data="!dashboardData || loading ? 'loading' : kpiData.totalRevenue != null && showAmounts ? 'ready' : 'empty'" :gutter="16" class="kpi-section kpi-fade-in" :aria-label="t('smartbi.dashboard.kpi.title')" aria-live="polite" :aria-busy="loading">
+      <CompatCol v-if="showAmounts" :xs="24" :sm="12" :md="6">
         <CapabilityGate card-id="dashboard_revenue_month" :requires="['date', 'net_amount']" :force="isGoldMode">
-        <el-card class="kpi-card revenue" data-tour="dashboard.revenue">
+        <UCard variant="outline" class="kpi-card revenue" data-tour="dashboard.revenue">
           <div class="kpi-icon">
-            <el-icon><DataLine /></el-icon>
+            <CompatIcon icon="i-lucide-chart-line" />
           </div>
           <div class="kpi-content">
             <div class="kpi-label">{{ kpiData.revenueLabel }}</div>
             <div class="kpi-value-row">
               <div class="kpi-value">{{ formatKpiValue(kpiData.totalRevenue) }}</div>
-              <el-tooltip v-if="kpiSparklines.revenue.length >= 2" :content="sparklineTooltip(kpiSparklines.revenue, kpiSparklines.labels)" placement="top" :show-after="300" raw-content>
+              <CompatTooltip v-if="kpiSparklines.revenue.length >= 2" :content="sparklineTooltip(kpiSparklines.revenue, kpiSparklines.labels)" placement="top" :show-after="300" raw-content>
                 <svg class="kpi-sparkline" width="60" height="22" viewBox="0 0 60 22">
                   <path :d="kpiSparklinePaths.revenue.path" fill="none" :stroke="kpiSparklinePaths.revenue.color" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
-              </el-tooltip>
+              </CompatTooltip>
             </div>
             <div class="kpi-trend" :class="getGrowthClass(kpiData.revenueGrowth!)" v-if="kpiData.totalRevenue !== null && kpiData.revenueGrowth != null && kpiData.revenueGrowth !== 0">
-              <el-icon v-if="kpiData.revenueGrowth >= 0"><ArrowUp /></el-icon>
-              <el-icon v-else><ArrowDown /></el-icon>
+              <CompatIcon v-if="kpiData.revenueGrowth >= 0" icon="i-lucide-arrow-up" />
+              <CompatIcon v-else icon="i-lucide-arrow-down" />
               <span>{{ formatPercent(kpiData.revenueGrowth) }}</span>
               <span class="vs-label">{{ t('smartbi.dashboard.kpi.mom') }}</span>
             </div>
@@ -2108,28 +2104,28 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
               <span class="vs-label">{{ t('smartbi.dashboard.kpi.noData') }}</span>
             </div>
           </div>
-        </el-card>
+        </UCard>
         </CapabilityGate>
-      </el-col>
-      <el-col v-if="showAmounts" :xs="24" :sm="12" :md="6">
+      </CompatCol>
+      <CompatCol v-if="showAmounts" :xs="24" :sm="12" :md="6">
         <CapabilityGate card-id="dashboard_avg_bill" :requires="['source_bill_no', 'net_amount']" :force="isGoldMode">
-        <el-card class="kpi-card profit">
+        <UCard variant="outline" class="kpi-card profit">
           <div class="kpi-icon">
-            <el-icon><Histogram /></el-icon>
+            <CompatIcon icon="i-lucide-chart-column" />
           </div>
           <div class="kpi-content">
             <div class="kpi-label">{{ kpiData.profitLabel }}</div>
             <div class="kpi-value-row">
               <div class="kpi-value">{{ kpiData.profitUnit === '%' ? (kpiData.totalProfit != null ? kpiData.totalProfit.toFixed(1) + '%' : '--') : formatKpiValue(kpiData.totalProfit) }}</div>
-              <el-tooltip v-if="kpiSparklines.profit.length >= 2" :content="sparklineTooltip(kpiSparklines.profit, kpiSparklines.labels)" placement="top" :show-after="300" raw-content>
+              <CompatTooltip v-if="kpiSparklines.profit.length >= 2" :content="sparklineTooltip(kpiSparklines.profit, kpiSparklines.labels)" placement="top" :show-after="300" raw-content>
                 <svg class="kpi-sparkline" width="60" height="22" viewBox="0 0 60 22">
                   <path :d="kpiSparklinePaths.profit.path" fill="none" :stroke="kpiSparklinePaths.profit.color" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
-              </el-tooltip>
+              </CompatTooltip>
             </div>
             <div class="kpi-trend" :class="getGrowthClass(kpiData.profitGrowth!)" v-if="kpiData.totalProfit !== null && kpiData.profitGrowth != null && kpiData.profitGrowth !== 0">
-              <el-icon v-if="kpiData.profitGrowth >= 0"><ArrowUp /></el-icon>
-              <el-icon v-else><ArrowDown /></el-icon>
+              <CompatIcon v-if="kpiData.profitGrowth >= 0" icon="i-lucide-arrow-up" />
+              <CompatIcon v-else icon="i-lucide-arrow-down" />
               <span>{{ formatPercent(kpiData.profitGrowth) }}</span>
               <span class="vs-label">{{ t('smartbi.dashboard.kpi.mom') }}</span>
             </div>
@@ -2137,28 +2133,28 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
               <span class="vs-label">{{ t('smartbi.dashboard.kpi.noData') }}</span>
             </div>
           </div>
-        </el-card>
+        </UCard>
         </CapabilityGate>
-      </el-col>
-      <el-col v-if="!amountsHidden || kpiData.orderCount !== null" :xs="24" :sm="12" :md="6">
+      </CompatCol>
+      <CompatCol v-if="!amountsHidden || kpiData.orderCount !== null" :xs="24" :sm="12" :md="6">
         <CapabilityGate card-id="dashboard_order_count" :requires="['date', 'source_bill_no']" :force="isGoldMode">
-        <el-card class="kpi-card orders">
+        <UCard variant="outline" class="kpi-card orders">
           <div class="kpi-icon">
-            <el-icon><Goods /></el-icon>
+            <CompatIcon icon="i-lucide-package" />
           </div>
           <div class="kpi-content">
             <div class="kpi-label">{{ kpiData.orderLabel }}</div>
             <div class="kpi-value-row">
               <div class="kpi-value">{{ kpiData.orderCount != null ? formatCount(kpiData.orderCount) : '--' }}</div>
-              <el-tooltip v-if="kpiSparklines.orders.length >= 2" :content="sparklineTooltip(kpiSparklines.orders, kpiSparklines.labels)" placement="top" :show-after="300" raw-content>
+              <CompatTooltip v-if="kpiSparklines.orders.length >= 2" :content="sparklineTooltip(kpiSparklines.orders, kpiSparklines.labels)" placement="top" :show-after="300" raw-content>
                 <svg class="kpi-sparkline" width="60" height="22" viewBox="0 0 60 22">
                   <path :d="kpiSparklinePaths.orders.path" fill="none" :stroke="kpiSparklinePaths.orders.color" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
-              </el-tooltip>
+              </CompatTooltip>
             </div>
             <div class="kpi-trend" :class="getGrowthClass(kpiData.orderGrowth!)" v-if="kpiData.orderCount !== null && kpiData.orderGrowth != null && kpiData.orderGrowth !== 0">
-              <el-icon v-if="kpiData.orderGrowth >= 0"><ArrowUp /></el-icon>
-              <el-icon v-else><ArrowDown /></el-icon>
+              <CompatIcon v-if="kpiData.orderGrowth >= 0" icon="i-lucide-arrow-up" />
+              <CompatIcon v-else icon="i-lucide-arrow-down" />
               <span>{{ formatPercent(kpiData.orderGrowth) }}</span>
               <span class="vs-label">{{ t('smartbi.dashboard.kpi.mom') }}</span>
             </div>
@@ -2166,28 +2162,28 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
               <span class="vs-label">{{ t('smartbi.dashboard.kpi.noData') }}</span>
             </div>
           </div>
-        </el-card>
+        </UCard>
         </CapabilityGate>
-      </el-col>
-      <el-col v-if="!amountsHidden || kpiData.customerCount !== null" :xs="24" :sm="12" :md="6">
+      </CompatCol>
+      <CompatCol v-if="!amountsHidden || kpiData.customerCount !== null" :xs="24" :sm="12" :md="6">
         <CapabilityGate card-id="dashboard_active_customers" :requires="['customer_count']" :force="isGoldMode">
-        <el-card class="kpi-card customers">
+        <UCard variant="outline" class="kpi-card customers">
           <div class="kpi-icon">
-            <el-icon><Medal /></el-icon>
+            <CompatIcon icon="i-lucide-award" />
           </div>
           <div class="kpi-content">
             <div class="kpi-label">{{ kpiData.customerLabel }}</div>
             <div class="kpi-value-row">
               <div class="kpi-value" :class="kpiData.customerUnit === '%' && kpiData.customerCount != null ? getGrowthClass(kpiData.customerCount) : ''">{{ kpiData.customerUnit === '%' ? (kpiData.customerCount != null ? (kpiData.customerCount >= 0 ? '+' : '') + kpiData.customerCount.toFixed(1) + '%' : '--') : (kpiData.customerCount != null ? formatCount(kpiData.customerCount) : '--') }}</div>
-              <el-tooltip v-if="kpiSparklines.customers.length >= 2" :content="sparklineTooltip(kpiSparklines.customers, kpiSparklines.labels)" placement="top" :show-after="300" raw-content>
+              <CompatTooltip v-if="kpiSparklines.customers.length >= 2" :content="sparklineTooltip(kpiSparklines.customers, kpiSparklines.labels)" placement="top" :show-after="300" raw-content>
                 <svg class="kpi-sparkline" width="60" height="22" viewBox="0 0 60 22">
                   <path :d="kpiSparklinePaths.customers.path" fill="none" :stroke="kpiSparklinePaths.customers.color" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
-              </el-tooltip>
+              </CompatTooltip>
             </div>
             <div class="kpi-trend" :class="getGrowthClass(kpiData.customerGrowth!)" v-if="kpiData.customerCount !== null && kpiData.customerGrowth != null && kpiData.customerGrowth !== 0">
-              <el-icon v-if="kpiData.customerGrowth >= 0"><ArrowUp /></el-icon>
-              <el-icon v-else><ArrowDown /></el-icon>
+              <CompatIcon v-if="kpiData.customerGrowth >= 0" icon="i-lucide-arrow-up" />
+              <CompatIcon v-else icon="i-lucide-arrow-down" />
               <span>{{ formatPercent(kpiData.customerGrowth) }}</span>
               <span class="vs-label">{{ t('smartbi.dashboard.kpi.mom') }}</span>
             </div>
@@ -2195,20 +2191,20 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
               <span class="vs-label">{{ t('smartbi.dashboard.kpi.noData') }}</span>
             </div>
           </div>
-        </el-card>
+        </UCard>
         </CapabilityGate>
-      </el-col>
-    </el-row>
+      </CompatCol>
+    </CompatRow>
 
     <section
       v-if="dashboardData?.procurement"
       class="procurement-section"
       :aria-label="t('common.dashboard.procurement.title')"
     >
-      <el-card>
+      <UCard variant="outline">
         <template #header>
           <div class="card-header">
-            <el-icon><Goods /></el-icon>
+            <CompatIcon icon="i-lucide-package" />
             <span>{{ t('common.dashboard.procurement.title') }}</span>
           </div>
         </template>
@@ -2245,17 +2241,17 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
         >
           {{ t('common.dashboard.procurement.pricedBatchesOnly') }}
         </p>
-      </el-card>
+      </UCard>
     </section>
 
     <!-- 排行榜区 -->
-    <el-row v-if="!showSalesEmptyNotice" :gutter="16" class="ranking-section" v-loading="loading" :aria-label="t('smartbi.dashboard.ranking.title')">
-      <el-col v-if="!isRestaurantTenant && departmentRanking.length > 0" :xs="24" :md="12">
+    <CompatRow v-if="!showSalesEmptyNotice" :gutter="16" class="ranking-section" :class="{ 'pointer-events-none opacity-60': loading }" :aria-busy="loading || undefined" :aria-label="t('smartbi.dashboard.ranking.title')">
+      <CompatCol v-if="!isRestaurantTenant && departmentRanking.length > 0" :xs="24" :md="12">
         <CapabilityGate card-id="dashboard_dept_ranking" :requires="['staff_name', 'net_amount']">
-        <el-card class="ranking-card">
+        <UCard variant="outline" class="ranking-card">
           <template #header>
             <div class="card-header">
-              <el-icon><Medal /></el-icon>
+              <CompatIcon icon="i-lucide-award" />
               <span>{{ t(rankingTitleKeys.get(departmentRankingKey ?? '') ?? 'smartbi.dashboard.ranking.department') }}</span>
             </div>
           </template>
@@ -2277,64 +2273,52 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
               </div>
             </div>
           </div>
-        </el-card>
+        </UCard>
         </CapabilityGate>
-      </el-col>
+      </CompatCol>
       <!-- 区域销售分布: 无数据时整块显示空状态(说明缺什么数据), 不渲染区域数字 -->
-      <el-col
+      <CompatCol
         v-if="!isRestaurantTenant && !amountsHidden"
         :xs="24"
         :md="departmentRanking.length > 0 ? 12 : 24"
       >
         <CapabilityGate card-id="dashboard_region_sales" :requires="['store_name', 'net_amount']">
-        <el-card class="ranking-card">
+        <UCard variant="outline" class="ranking-card">
           <template #header>
             <div class="card-header">
-              <el-icon><Location /></el-icon>
+              <CompatIcon icon="i-lucide-map-pin" />
               <span>{{ t(rankingTitleKeys.get(regionRankingKey) ?? 'smartbi.dashboard.ranking.region') }}</span>
             </div>
           </template>
           <div class="ranking-list">
             <RegionSalesList :items="regionRanking" />
           </div>
-        </el-card>
+        </UCard>
         </CapabilityGate>
-      </el-col>
-    </el-row>
+      </CompatCol>
+    </CompatRow>
 
     <!-- Cross-filter indicator -->
     <div v-if="crossFilterValue" class="cross-filter-bar">
       <span><Translation keypath="smartbi.dashboard.filter.applied" :i18n="i18n.global">
         <template #value><strong>{{ crossFilterValue }}</strong></template>
       </Translation></span>
-      <el-button size="small" text type="primary" @click="crossFilterValue = null; clearCrossFilter()">{{ t('smartbi.dashboard.filter.clear') }}</el-button>
+      <CompatButton size="small" text type="primary" @click="crossFilterValue = null; clearCrossFilter()">{{ t('smartbi.dashboard.filter.clear') }}</CompatButton>
     </div>
 
     <!-- 图表区 -->
-    <!-- Apr 25 2026 P1 fix: hide chart cards visually (v-show) when no chart
-         data comes back from the executive endpoint. Showing "暂无图表 - 数据
-         正在分析中,图表即将生成..." right under "本月销售额 2064万" was a
-         visual contradiction (Apr 24 audit finding). Gold-backed KPI cutover
-         added kpiCards but did not include sales_trend / category_distribution
-         payloads — the Week 6 TemplateGrid below already provides chart
-         analytics from the materialised templates, so the empty placeholder
-         here is dead space and confuses the customer. Use v-show (not v-if)
-         so the chart-container ref stays in the DOM, allowing initCharts to
-         find the ref when data does arrive (e.g. user picks a different
-         range or upload). Skeletons during loading still render so the
-         layout doesn't pop on first paint. -->
-    <el-row
+    <CompatRow
       v-show="loading || hasTrendData || hasPieData"
       :gutter="16"
       class="chart-section"
       :aria-label="t('smartbi.dashboard.chart.title')"
     >
-      <el-col :xs="24" :lg="14" v-show="loading || hasTrendData">
+      <CompatCol :xs="24" :lg="14" v-show="loading || hasTrendData">
         <CapabilityGate card-id="dashboard_sales_trend" :requires="['date', 'net_amount']" :amounts-hidden="amountsHidden">
-        <el-card class="chart-card">
+        <UCard variant="outline" class="chart-card">
           <template #header>
             <div class="card-header">
-              <el-icon><TrendCharts /></el-icon>
+              <CompatIcon icon="i-lucide-trending-up" />
               <span>{{ trendChartTitle }}</span>
             </div>
           </template>
@@ -2346,15 +2330,15 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
           <!-- U6: useChartInsight — Tier1 instant, Tier2 auto on null (飞轮接通) -->
           <ChartInsightProvider v-if="!isTourFrame()" :chart="trendInsightChart" :perms="dashboardInsightPermissions"
             :factory-id="factoryId ?? ''" hide-permission-denied depth="detailed" />
-        </el-card>
+        </UCard>
         </CapabilityGate>
-      </el-col>
-      <el-col :xs="24" :lg="10" v-show="loading || hasPieData">
+      </CompatCol>
+      <CompatCol :xs="24" :lg="10" v-show="loading || hasPieData">
         <CapabilityGate card-id="dashboard_product_share" :requires="['combo_string', 'net_amount']" :amounts-hidden="amountsHidden">
-        <el-card class="chart-card">
+        <UCard variant="outline" class="chart-card">
           <template #header>
             <div class="card-header">
-              <el-icon><Histogram /></el-icon>
+              <CompatIcon icon="i-lucide-chart-column" />
               <span>{{ chartTitles[1] }}</span>
             </div>
           </template>
@@ -2363,18 +2347,18 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
           <!-- U6: useChartInsight — PIE→BAR归一已在 source getter 中保留 -->
           <ChartInsightProvider v-if="!isTourFrame()" :chart="categoryInsightChart" :perms="dashboardInsightPermissions"
             :factory-id="factoryId ?? ''" hide-permission-denied depth="detailed" />
-        </el-card>
+        </UCard>
         </CapabilityGate>
-      </el-col>
-    </el-row>
+      </CompatCol>
+    </CompatRow>
 
     <!-- AI 洞察区 -->
-    <el-row v-if="!showSalesEmptyNotice" data-tour="dashboard.insight" :data-tour-data="!dashboardData || loading || insightsLoading ? 'loading' : aiInsights.length > INSIGHT_COLLAPSE_LIMIT ? 'ready' : 'empty'" :gutter="16" class="insight-section" :aria-label="t('smartbi.dashboard.insight.title')" aria-live="polite" :aria-busy="loading">
-      <el-col :span="24">
-        <el-card class="insight-card" v-loading="loading">
+    <CompatRow v-if="!showSalesEmptyNotice" data-tour="dashboard.insight" :data-tour-data="!dashboardData || loading || insightsLoading ? 'loading' : aiInsights.length > INSIGHT_COLLAPSE_LIMIT ? 'ready' : 'empty'" :gutter="16" class="insight-section" :aria-label="t('smartbi.dashboard.insight.title')" aria-live="polite" :aria-busy="loading">
+      <CompatCol :span="24">
+        <UCard variant="outline" class="insight-card" :class="{ 'pointer-events-none opacity-60': loading }" :aria-busy="loading || undefined">
           <template #header>
             <div class="card-header">
-              <el-icon><ChatDotRound /></el-icon>
+              <CompatIcon icon="i-lucide-message-circle" />
               <span>{{ t('smartbi.dashboard.insight.title') }}</span>
               <span v-if="insightTimestamp" class="insight-header-timestamp">
                 {{ t('smartbi.dashboard.insight.generated', {
@@ -2383,7 +2367,7 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
               </span>
             </div>
           </template>
-          <el-alert
+          <CompatAlert
             v-if="insightsError && !insightsLoading"
             data-testid="insight-error"
             type="error"
@@ -2397,17 +2381,17 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
 
           <!-- Phase 9 Apr 24: live streaming insight text (SSE) — shows chars arriving -->
           <div v-if="streamingInsightText" class="insight-streaming" role="status">
-            <el-tag size="small" type="info">
-              <el-icon class="is-loading"><Loading /></el-icon> {{ t('smartbi.dashboard.insight.generating') }}
-            </el-tag>
+            <CompatTag size="small" type="info">
+              <CompatIcon icon="i-lucide-loader-circle" class="animate-spin" /> {{ t('smartbi.dashboard.insight.generating') }}
+            </CompatTag>
             <div class="streaming-text">{{ streamingInsightText }}<span class="cursor">▌</span></div>
           </div>
 
           <!-- Apr 24 UX: skeleton while LLM insights are being fetched (1-10s async) -->
           <div v-else-if="insightsLoading && aiInsights.length === 0" class="insight-loading" role="status">
-            <el-skeleton :rows="3" animated />
+            <CompatSkeleton :rows="3" animated />
             <p class="insight-loading-hint">
-              <el-icon class="is-loading"><Loading /></el-icon>
+              <CompatIcon icon="i-lucide-loader-circle" class="animate-spin" />
               {{ insightsTookLong ? t('smartbi.dashboard.insight.slow') : t('smartbi.dashboard.insight.loading') }}
             </p>
           </div>
@@ -2420,9 +2404,9 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
               :class="'insight-' + insight.type"
               role="listitem"
             >
-              <el-tag :type="getInsightTagType(insight.type)" size="small">
+              <CompatTag :type="getInsightTagType(insight.type)" size="small">
                 {{ insight.title }}
-              </el-tag>
+              </CompatTag>
               <span class="insight-content">
                 <span data-tour="dashboard.finding">
                   <template v-for="(seg, si) in parseInsightCitations(insight.content)" :key="si">
@@ -2437,11 +2421,11 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
                 </span>
               </span>
               <span v-if="insight.suggestion" class="insight-suggestion">
-                <el-icon :aria-label="t('smartbi.dashboard.insight.suggestion')" role="img"><InfoFilled /></el-icon> {{ insight.suggestion }}
+                <CompatIcon icon="i-lucide-info" :aria-label="t('smartbi.dashboard.insight.suggestion')" role="img" /> {{ insight.suggestion }}
               </span>
             </div>
             <div class="insight-meta" v-if="insightTimestamp">
-              <el-icon><Clock /></el-icon>
+              <CompatIcon icon="i-lucide-clock" />
               <span class="insight-timestamp">{{ formatInsightTime(insightTimestamp) }}</span>
               <span class="insight-citation-legend" v-if="chartTitles.length > 0">
                 <span v-for="(title, ci) in chartTitles" :key="ci" class="citation-ref" @click="scrollToChart(ci)">
@@ -2450,10 +2434,10 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
               </span>
             </div>
             <div v-if="aiInsights.length > INSIGHT_COLLAPSE_LIMIT" class="insight-toggle">
-              <el-button data-tour="dashboard.analysis" data-tour-action="click" link type="primary" size="small" @click="insightsExpanded = !insightsExpanded">
+              <CompatButton data-tour="dashboard.analysis" data-tour-action="click" link type="primary" size="small" @click="insightsExpanded = !insightsExpanded">
                 {{ insightsExpanded ? t('smartbi.dashboard.insight.collapse') : t('smartbi.dashboard.insight.expand', { count: aiInsights.length - INSIGHT_COLLAPSE_LIMIT }) }}
-                <el-icon class="toggle-icon" :class="{ expanded: insightsExpanded }"><ArrowDown /></el-icon>
-              </el-button>
+                <CompatIcon icon="i-lucide-chevron-down" class="toggle-icon" :class="{ expanded: insightsExpanded }" />
+              </CompatButton>
             </div>
           </div>
           <SmartBIEmptyState
@@ -2463,34 +2447,34 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
             :description="t('smartbi.dashboard.empty.insightDescription')"
             :show-action="false"
           />
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
 
     <!-- 快捷问答入口 -->
-    <el-row :gutter="16" class="quick-qa-section" :aria-label="t('smartbi.dashboard.quick.title')">
-      <el-col :span="24">
-        <el-card class="quick-qa-card">
+    <CompatRow :gutter="16" class="quick-qa-section" :aria-label="t('smartbi.dashboard.quick.title')">
+      <CompatCol :span="24">
+        <UCard variant="outline" class="quick-qa-card">
           <template #header>
             <div class="card-header">
-              <el-icon><ChatDotRound /></el-icon>
+              <CompatIcon icon="i-lucide-message-circle" />
               <span>{{ t('smartbi.dashboard.quick.title') }}</span>
             </div>
           </template>
           <div class="quick-questions">
-            <el-button
+            <CompatButton
               v-for="(q, index) in quickQuestions"
               :key="index"
               round
               @click="goToAIQuery(zh(q.labelKey))"
             >
-              <el-icon><component :is="q.icon" /></el-icon>
+              <CompatIcon :icon="q.icon" />
               {{ t(q.labelKey) }}
-            </el-button>
+            </CompatButton>
           </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
 
     <TemplateGrid v-if="!isDemoTenant" page-key="dashboard" :factory-id="factoryId || ''" />
 
@@ -2857,7 +2841,7 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
 .insight-header-timestamp {
   margin-left: auto;
   font-size: 12px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
   font-weight: 400;
 }
 
@@ -2867,7 +2851,7 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
   padding-top: 10px;
   border-top: 1px solid var(--el-border-color-lighter, #f0f2f5);
   font-size: 12px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -2950,7 +2934,7 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
 
   .insight-loading-hint {
     margin-top: 12px;
-    color: #909399;
+    color: var(--cs-muted);
     font-size: 13px;
     display: flex;
     align-items: center;
@@ -3017,7 +3001,7 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
       padding: 12px 16px;
       margin-bottom: 8px;
       border-radius: 8px;
-      border-left: 4px solid #909399;
+      border-left: 4px solid var(--cs-muted);
       background: #fafbfc;
       transition: background 0.2s ease;
 

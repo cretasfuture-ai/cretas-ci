@@ -18,24 +18,27 @@ import { useAuthStore } from '@/store/modules/auth';
 import { isSmartBiTrial } from '@/router/smartBiNavigation';
 import { get, post, put, del } from '@/api/request';
 import { chatAnalysis } from '@/api/smartbi';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  Plus,
-  Edit,
-  Delete,
-  Search,
-  Tickets,
-  TrendCharts,
-  Money,
-  Histogram,
-  DataAnalysis,
-  VideoPlay,
-  Loading,
-  ChatDotRound,
-  ArrowDown,
-  ArrowUp
-} from '@element-plus/icons-vue';
+  CompatAlert,
+  CompatBreadcrumb,
+  CompatBreadcrumbItem,
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatPopover,
+  CompatSelect,
+  CompatTag,
+} from '@/components/compat';
+import { useSmartBiBFeedback } from './smartBiBFeedback';
 
+const { notify, confirmBox } = useSmartBiBFeedback();
 const router = useRouter();
 const route = useRoute();
 const authStore = useAuthStore();
@@ -106,10 +109,10 @@ const paramValues = reactive<Record<string, unknown>>({});
 
 // 分类配置
 const categoryOptions = [
-  { value: '财务分析', icon: Money, color: '#67C23A', tagType: 'success' as const },
-  { value: '销售分析', icon: TrendCharts, color: '#2D8B57', tagType: 'success' as const },
-  { value: '生产分析', icon: Histogram, color: '#E6A23C', tagType: 'warning' as const },
-  { value: '自定义', icon: DataAnalysis, color: '#909399', tagType: 'info' as const }
+  { value: '财务分析', icon: 'i-lucide-banknote', color: '#67C23A', tagType: 'success' as const },
+  { value: '销售分析', icon: 'i-lucide-trending-up', color: '#2D8B57', tagType: 'success' as const },
+  { value: '生产分析', icon: 'i-lucide-chart-column', color: '#E6A23C', tagType: 'warning' as const },
+  { value: '自定义', icon: 'i-lucide-bar-chart-3', color: 'var(--cs-muted)', tagType: 'info' as const }
 ];
 
 const paramTypeOptions = [
@@ -345,7 +348,7 @@ async function loadTemplates() {
   loading.value = true;
   try {
     // _silent: true — 拦截器 410 SMARTBI_MIGRATED 已显示友好中文提示,
-    // 避免与下面 catch 块的 ElMessage.error 形成双 toast (issue #229)
+    // 避免与下面 catch 块的 notify.error 形成双 toast (issue #229)
     const response = await get(`/${factoryId.value}/smart-bi/query-templates`, { _silent: true } as never);
     if (response.success) {
       templates.value = (response.data || []).map((t: Record<string, unknown>) => ({
@@ -353,11 +356,11 @@ async function loadTemplates() {
         parameters: typeof t.parameters === 'string' ? JSON.parse((t.parameters as string) || '[]') : (t.parameters || [])
       }));
     } else {
-      ElMessage.error((response.message as string) || '加载模板失败');
+      notify.error((response.message as string) || '加载模板失败');
     }
   } catch (error) {
     console.error('加载模板失败:', error);
-    ElMessage.error('加载模板失败，请稍后重试');
+    notify.error('加载模板失败，请稍后重试');
   } finally {
     loading.value = false;
   }
@@ -375,16 +378,16 @@ async function createTemplate(template: QueryTemplate) {
     // _silent: true — 见 loadTemplates 注释 (issue #229 双 toast 防御)
     const response = await post(`/${factoryId.value}/smart-bi/query-templates`, serializeTemplate(template), { _silent: true } as never);
     if (response.success) {
-      ElMessage.success('创建成功');
+      notify.success('创建成功');
       await loadTemplates();
       return true;
     } else {
-      ElMessage.error(response.message || '创建失败');
+      notify.error(response.message || '创建失败');
       return false;
     }
   } catch (error) {
     console.error('创建模板失败:', error);
-    ElMessage.error('创建失败，请稍后重试');
+    notify.error('创建失败，请稍后重试');
     return false;
   }
 }
@@ -394,16 +397,16 @@ async function updateTemplate(id: number, template: QueryTemplate) {
     // _silent: true — 见 loadTemplates 注释 (issue #229 双 toast 防御)
     const response = await put(`/${factoryId.value}/smart-bi/query-templates/${id}`, serializeTemplate(template), { _silent: true } as never);
     if (response.success) {
-      ElMessage.success('更新成功');
+      notify.success('更新成功');
       await loadTemplates();
       return true;
     } else {
-      ElMessage.error(response.message || '更新失败');
+      notify.error(response.message || '更新失败');
       return false;
     }
   } catch (error) {
     console.error('更新模板失败:', error);
-    ElMessage.error('更新失败，请稍后重试');
+    notify.error('更新失败，请稍后重试');
     return false;
   }
 }
@@ -413,14 +416,14 @@ async function deleteTemplate(id: number) {
     // _silent: true — 见 loadTemplates 注释 (issue #229 双 toast 防御)
     const response = await del(`/${factoryId.value}/smart-bi/query-templates/${id}`, { _silent: true } as never);
     if (response.success) {
-      ElMessage.success('删除成功');
+      notify.success('删除成功');
       await loadTemplates();
     } else {
-      ElMessage.error(response.message || '删除失败');
+      notify.error(response.message || '删除失败');
     }
   } catch (error) {
     console.error('删除模板失败:', error);
-    ElMessage.error('删除失败，请稍后重试');
+    notify.error('删除失败，请稍后重试');
   }
 }
 
@@ -445,7 +448,7 @@ function handleEdit(template: QueryTemplate) {
 }
 
 function handleDelete(template: QueryTemplate) {
-  ElMessageBox.confirm(
+  confirmBox(
     `确定要删除模板"${template.name}"吗？此操作不可恢复。`,
     '删除确认',
     {
@@ -479,11 +482,11 @@ function handleUseTemplate(template: QueryTemplate) {
 
 async function handleSubmit() {
   if (!currentTemplate.value.name.trim()) {
-    ElMessage.warning('请输入模板名称');
+    notify.warning('请输入模板名称');
     return;
   }
   if (!currentTemplate.value.queryTemplate.trim()) {
-    ElMessage.warning('请输入查询模板');
+    notify.warning('请输入查询模板');
     return;
   }
 
@@ -513,12 +516,12 @@ function handleRemoveParam(index: number) {
 // 分类图标和颜色
 function getCategoryIcon(category: string) {
   const config = categoryOptions.find(c => c.value === category);
-  return config ? config.icon : DataAnalysis;
+  return config ? config.icon : 'i-lucide-bar-chart-3';
 }
 
 function getCategoryColor(category: string) {
   const config = categoryOptions.find(c => c.value === category);
-  return config ? config.color : '#909399';
+  return config ? config.color : 'var(--cs-muted)';
 }
 
 function getCategoryTagType(category: string): '' | 'success' | 'warning' | 'info' | 'danger' {
@@ -537,31 +540,31 @@ function formatDate(dateStr?: string): string {
   <div class="query-template-page">
     <div class="page-header">
       <div class="header-left">
-        <el-breadcrumb separator="/">
-          <el-breadcrumb-item :to="{ path: '/smart-bi' }">Smart BI</el-breadcrumb-item>
-          <el-breadcrumb-item>查询模板管理</el-breadcrumb-item>
-        </el-breadcrumb>
+        <CompatBreadcrumb separator="/">
+          <CompatBreadcrumbItem :to="{ path: '/smart-bi' }">Smart BI</CompatBreadcrumbItem>
+          <CompatBreadcrumbItem>查询模板管理</CompatBreadcrumbItem>
+        </CompatBreadcrumb>
         <h1>
-          <el-icon><Tickets /></el-icon>
+          <CompatIcon icon="i-lucide-ticket" />
           {{ customReports ? t('common.smartBiNav.customReports') : '查询模板管理' }}
         </h1>
       </div>
       <div class="header-right">
-        <el-button v-if="!trial" type="primary" :icon="Plus" @click="handleCreate">新增模板</el-button>
+        <CompatButton v-if="!trial" type="primary" icon="i-lucide-plus" @click="handleCreate">新增模板</CompatButton>
       </div>
     </div>
 
     <!-- 搜索和筛选 -->
     <div class="filter-bar">
-      <el-input
+      <CompatInput
         v-model="searchKeyword"
         placeholder="搜索模板名称或描述"
-        :prefix-icon="Search"
+        prefix-icon="i-lucide-search"
         clearable
         style="width: 300px"
       />
       <div class="category-filters">
-        <el-button
+        <CompatButton
           v-for="cat in categoryOptions"
           :key="cat.value"
           :type="selectedCategory === cat.value ? 'primary' : 'default'"
@@ -570,40 +573,38 @@ function formatDate(dateStr?: string): string {
           @click="selectedCategory = selectedCategory === cat.value ? '' : cat.value"
         >
           {{ cat.value }}
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           v-if="selectedCategory"
           size="small"
           text
           @click="selectedCategory = ''"
         >
           全部
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <!-- 模板列表 -->
-    <div v-loading="loading" class="template-content">
+    <div :class="{ 'pointer-events-none opacity-60': loading }" :aria-busy="loading || undefined" class="template-content">
       <div v-for="(categoryName, key) in ['财务分析', '销售分析', '生产分析', '自定义']" :key="key">
         <div v-if="templatesByCategory[categoryName].length > 0" class="category-section">
           <div class="category-header">
-            <el-icon :size="18" :color="getCategoryColor(categoryName)">
-              <component :is="getCategoryIcon(categoryName)" />
-            </el-icon>
+            <CompatIcon :size="18" :color="getCategoryColor(categoryName)" :icon="getCategoryIcon(categoryName)" />
             <span>{{ categoryName }}</span>
             <span class="count">({{ templatesByCategory[categoryName].length }})</span>
           </div>
 
           <div class="template-grid">
-            <el-card
+            <UCard
               v-for="tpl in templatesByCategory[categoryName]"
               :key="tpl.id"
               class="template-card"
-              shadow="hover"
+              variant="outline"
             >
               <div class="card-header">
                 <!-- Feature 1A: Hover Preview via Popover -->
-                <el-popover
+                <CompatPopover
                   trigger="hover"
                   :show-after="300"
                   :width="420"
@@ -611,9 +612,9 @@ function formatDate(dateStr?: string): string {
                 >
                   <template #reference>
                     <div class="card-title">
-                      <el-tag :type="getCategoryTagType(tpl.category)" effect="light" size="small">
+                      <CompatTag :type="getCategoryTagType(tpl.category)" effect="light" size="small">
                         {{ tpl.category }}
-                      </el-tag>
+                      </CompatTag>
                       <span class="template-name">{{ tpl.name }}</span>
                     </div>
                   </template>
@@ -626,7 +627,7 @@ function formatDate(dateStr?: string): string {
                       <div class="preview-label">参数列表</div>
                       <div class="preview-params">
                         <div v-for="(param, idx) in tpl.parameters" :key="idx" class="preview-param-item">
-                          <el-tag size="small" effect="plain" type="info">{{ getParamTypeLabel(param.type) }}</el-tag>
+                          <CompatTag size="small" effect="plain" type="info">{{ getParamTypeLabel(param.type) }}</CompatTag>
                           <span class="preview-param-name">{{ param.label || param.name }}</span>
                           <span v-if="param.options && param.options.length > 0" class="preview-param-options">
                             ({{ param.options.join(' / ') }})
@@ -639,27 +640,27 @@ function formatDate(dateStr?: string): string {
                       <div class="preview-output">{{ getExpectedOutput(tpl.category) }}</div>
                     </div>
                   </div>
-                </el-popover>
+                </CompatPopover>
 
                 <div class="card-actions">
-                  <el-button
+                  <CompatButton
                     v-if="!trial && tpl.category === '自定义'"
                     type="primary"
                     text
-                    :icon="Edit"
+                    icon="i-lucide-pencil"
                     @click="handleEdit(tpl)"
                   >
                     编辑
-                  </el-button>
-                  <el-button
+                  </CompatButton>
+                  <CompatButton
                     v-if="!trial && tpl.category === '自定义'"
                     type="danger"
                     text
-                    :icon="Delete"
+                    icon="i-lucide-trash-2"
                     @click="handleDelete(tpl)"
                   >
                     删除
-                  </el-button>
+                  </CompatButton>
                 </div>
               </div>
 
@@ -671,7 +672,7 @@ function formatDate(dateStr?: string): string {
                 </div>
                 <div v-if="tpl.parameters && tpl.parameters.length > 0" class="params-info">
                   <span class="label">参数: </span>
-                  <el-tag
+                  <CompatTag
                     v-for="(param, idx) in tpl.parameters"
                     :key="idx"
                     size="small"
@@ -679,7 +680,7 @@ function formatDate(dateStr?: string): string {
                     effect="plain"
                   >
                     {{ param.label }}
-                  </el-tag>
+                  </CompatTag>
                 </div>
               </div>
 
@@ -687,44 +688,43 @@ function formatDate(dateStr?: string): string {
                 <span v-if="tpl.createdAt" class="meta">创建于 {{ formatDate(tpl.createdAt) }}</span>
                 <div class="footer-actions">
                   <!-- Feature 1B: One-Click Execute button -->
-                  <el-button
+                  <CompatButton
                     type="success"
                     size="small"
-                    :icon="VideoPlay"
+                    icon="i-lucide-play"
                     :loading="getExecutionResult(tpl.id)?.loading"
                     @click="handleExecuteTemplate(tpl)"
                   >
                     一键执行
-                  </el-button>
-                  <el-button type="primary" size="small" @click="handleUseTemplate(tpl)">
+                  </CompatButton>
+                  <CompatButton type="primary" size="small" @click="handleUseTemplate(tpl)">
                     使用模板
-                  </el-button>
+                  </CompatButton>
                 </div>
               </div>
 
               <!-- Feature 1B: Inline Execution Results Panel -->
-              <el-collapse-transition>
-                <div v-if="tpl.id != null && expandedTemplateId === tpl.id && getExecutionResult(tpl.id)" class="execution-panel">
+              <div v-if="tpl.id != null && expandedTemplateId === tpl.id && getExecutionResult(tpl.id)" class="execution-panel">
                   <div class="execution-panel-header">
                     <span class="execution-panel-title">
-                      <el-icon><ChatDotRound /></el-icon>
+                      <CompatIcon icon="i-lucide-message-circle" />
                       执行结果
                     </span>
-                    <el-button text size="small" @click="toggleExpand(tpl.id!)">
-                      <el-icon><ArrowUp /></el-icon>
+                    <CompatButton text size="small" @click="toggleExpand(tpl.id!)">
+                      <CompatIcon icon="i-lucide-chevron-up" />
                       收起
-                    </el-button>
+                    </CompatButton>
                   </div>
 
                   <!-- Loading state -->
                   <div v-if="getExecutionResult(tpl.id)?.loading" class="execution-loading">
-                    <el-icon class="is-loading"><Loading /></el-icon>
+                    <CompatIcon icon="i-lucide-loader-circle" class="animate-spin" />
                     <span>正在分析中，请稍候...</span>
                   </div>
 
                   <!-- Error state -->
                   <div v-else-if="getExecutionResult(tpl.id)?.error || getExecutionResult(tpl.id)?.result?.error" class="execution-error">
-                    <el-alert
+                    <CompatAlert
                       type="error"
                       :title="getExecutionResult(tpl.id)?.error || getExecutionResult(tpl.id)?.result?.error || '执行失败'"
                       :closable="false"
@@ -736,13 +736,12 @@ function formatDate(dateStr?: string): string {
                   <div v-else-if="getExecutionResult(tpl.id)?.result?.success" class="execution-result">
                     <div class="result-answer">{{ getExecutionResult(tpl.id)?.result?.answer }}</div>
                     <div class="result-actions">
-                      <el-button type="primary" text size="small" @click="handleUseTemplate(tpl)">
+                      <CompatButton type="primary" text size="small" @click="handleUseTemplate(tpl)">
                         在 AI 问答中查看完整结果
-                      </el-button>
+                      </CompatButton>
                     </div>
                   </div>
-                </div>
-              </el-collapse-transition>
+              </div>
 
               <!-- Expand indicator when results exist but panel is collapsed -->
               <div
@@ -750,58 +749,58 @@ function formatDate(dateStr?: string): string {
                 class="expand-hint"
                 @click="toggleExpand(tpl.id!)"
               >
-                <el-icon><ArrowDown /></el-icon>
+                <CompatIcon icon="i-lucide-chevron-down" />
                 <span>展开执行结果</span>
               </div>
-            </el-card>
+            </UCard>
           </div>
         </div>
       </div>
 
       <!-- 空状态 -->
-      <el-empty
+      <CompatEmpty
         v-if="filteredTemplates.length === 0 && !loading"
         description="暂无模板"
       >
         <template #image><ClayIllustration name="empty-chart" :width="96" :height="96" /></template>
-        <el-button type="primary" @click="handleCreate">创建第一个模板</el-button>
-      </el-empty>
+        <CompatButton type="primary" @click="handleCreate">创建第一个模板</CompatButton>
+      </CompatEmpty>
     </div>
 
     <!-- 编辑对话框 -->
-    <el-dialog
+    <CompatDialog
       v-model="dialogVisible"
       :title="dialogTitle"
       width="700px"
       :close-on-click-modal="false"
     >
-      <el-form
+      <CompatForm
         :model="currentTemplate"
         label-width="100px"
         label-position="left"
       >
-        <el-form-item label="模板名称" required>
-          <el-input
+        <CompatFormItem label="模板名称" required>
+          <CompatInput
             v-model="currentTemplate.name"
             placeholder="例如：销售趋势分析"
             maxlength="50"
             show-word-limit
           />
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="分类" required>
-          <el-select v-model="currentTemplate.category" placeholder="请选择分类" style="width: 100%">
-            <el-option
+        <CompatFormItem label="分类" required>
+          <CompatSelect v-model="currentTemplate.category" placeholder="请选择分类" style="width: 100%">
+            <CompatOption
               v-for="cat in categoryOptions"
               :key="cat.value"
               :label="cat.value"
               :value="cat.value"
             />
-          </el-select>
-        </el-form-item>
+          </CompatSelect>
+        </CompatFormItem>
 
-        <el-form-item label="描述">
-          <el-input
+        <CompatFormItem label="描述">
+          <CompatInput
             v-model="currentTemplate.description"
             type="textarea"
             :rows="2"
@@ -809,10 +808,10 @@ function formatDate(dateStr?: string): string {
             maxlength="200"
             show-word-limit
           />
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="查询模板" required>
-          <el-input
+        <CompatFormItem label="查询模板" required>
+          <CompatInput
             v-model="currentTemplate.queryTemplate"
             type="textarea"
             :rows="4"
@@ -821,63 +820,63 @@ function formatDate(dateStr?: string): string {
           <div class="form-tip">
             提示：使用 {参数名} 表示可替换的参数，例如 {startDate}、{endDate}、{product}
           </div>
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="参数配置">
+        <CompatFormItem label="参数配置">
           <div class="param-list">
             <div v-for="(param, index) in currentTemplate.parameters" :key="index" class="param-item">
-              <el-input
+              <CompatInput
                 v-model="param.name"
                 placeholder="参数名"
                 style="width: 120px"
               />
-              <el-select v-model="param.type" placeholder="类型" style="width: 120px">
-                <el-option
+              <CompatSelect v-model="param.type" placeholder="类型" style="width: 120px">
+                <CompatOption
                   v-for="type in paramTypeOptions"
                   :key="type.value"
                   :label="type.label"
                   :value="type.value"
                 />
-              </el-select>
-              <el-input
+              </CompatSelect>
+              <CompatInput
                 v-model="param.label"
                 placeholder="显示标签"
                 style="width: 150px"
               />
-              <el-input
+              <CompatInput
                 v-if="param.type === 'select'"
                 :model-value="param.options?.join(',') ?? ''"
                 placeholder="选项(逗号分隔)"
                 style="flex: 1"
                 @update:model-value="(val: string) => param.options = val ? val.split(',').map(s => s.trim()) : []"
               />
-              <el-button
+              <CompatButton
                 type="danger"
                 text
-                :icon="Delete"
+                icon="i-lucide-trash-2"
                 @click="handleRemoveParam(index)"
               />
             </div>
-            <el-button
+            <CompatButton
               type="primary"
               text
-              :icon="Plus"
+              icon="i-lucide-plus"
               @click="handleAddParam"
             >
               添加参数
-            </el-button>
+            </CompatButton>
           </div>
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
 
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSubmit">确定</el-button>
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" @click="handleSubmit">确定</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- Feature 1C: Parameterized Variable Form Dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="paramDialogVisible"
       :title="`${paramDialogTemplate?.name} - 填写参数`"
       width="560px"
@@ -887,21 +886,21 @@ function formatDate(dateStr?: string): string {
         <div class="param-form-hint">
           请填写以下参数，系统将自动替换模板中的占位符后执行查询。
         </div>
-        <el-form label-width="120px" label-position="left">
-          <el-form-item
+        <CompatForm label-width="120px" label-position="left">
+          <CompatFormItem
             v-for="param in paramDialogTemplate.parameters"
             :key="param.name"
             :label="param.label || param.name"
           >
             <!-- text -->
-            <el-input
+            <CompatInput
               v-if="param.type === 'text'"
               v-model="paramValues[param.name] as string"
               :placeholder="`请输入${param.label || param.name}`"
               clearable
             />
             <!-- number -->
-            <el-input-number
+            <CompatInputNumber
               v-else-if="param.type === 'number'"
               v-model="paramValues[param.name] as number"
               :placeholder="`请输入${param.label || param.name}`"
@@ -909,7 +908,7 @@ function formatDate(dateStr?: string): string {
               style="width: 100%"
             />
             <!-- date -->
-            <el-date-picker
+            <CompatDatePicker
               v-else-if="param.type === 'date'"
               v-model="paramValues[param.name] as Date"
               type="date"
@@ -919,7 +918,7 @@ function formatDate(dateStr?: string): string {
               style="width: 100%"
             />
             <!-- daterange -->
-            <el-date-picker
+            <CompatDatePicker
               v-else-if="param.type === 'daterange'"
               v-model="paramValues[param.name] as [Date, Date]"
               type="daterange"
@@ -930,21 +929,21 @@ function formatDate(dateStr?: string): string {
               style="width: 100%"
             />
             <!-- select -->
-            <el-select
+            <CompatSelect
               v-else-if="param.type === 'select'"
               v-model="paramValues[param.name] as string"
               :placeholder="`选择${param.label || param.name}`"
               style="width: 100%"
             >
-              <el-option
+              <CompatOption
                 v-for="opt in (param.options || [])"
                 :key="opt"
                 :label="opt"
                 :value="opt"
               />
-            </el-select>
-          </el-form-item>
-        </el-form>
+            </CompatSelect>
+          </CompatFormItem>
+        </CompatForm>
 
         <!-- Preview of resolved query -->
         <div class="resolved-query-preview">
@@ -954,17 +953,17 @@ function formatDate(dateStr?: string): string {
       </div>
 
       <template #footer>
-        <el-button @click="paramDialogVisible = false">取消</el-button>
-        <el-button @click="handleParamDialogConfirm(true)">
-          <el-icon><ChatDotRound /></el-icon>
+        <CompatButton @click="paramDialogVisible = false">取消</CompatButton>
+        <CompatButton @click="handleParamDialogConfirm(true)">
+          <CompatIcon icon="i-lucide-message-circle" />
           在 AI 问答中打开
-        </el-button>
-        <el-button type="primary" @click="handleParamDialogConfirm(false)">
-          <el-icon><VideoPlay /></el-icon>
+        </CompatButton>
+        <CompatButton type="primary" @click="handleParamDialogConfirm(false)">
+          <CompatIcon icon="i-lucide-play" />
           执行查询
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -1027,7 +1026,7 @@ function formatDate(dateStr?: string): string {
 
     .count {
       font-size: 14px;
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
       font-weight: 400;
     }
   }
@@ -1083,12 +1082,12 @@ function formatDate(dateStr?: string): string {
     .query-preview {
       margin-bottom: 12px;
       padding: 8px 12px;
-      background: #f5f7fa;
+      background: var(--cs-surface-subtle);
       border-radius: 6px;
 
       .label {
         font-size: 12px;
-        color: var(--el-text-color-secondary, #909399);
+        color: var(--cs-muted);
         display: block;
         margin-bottom: 4px;
       }
@@ -1109,7 +1108,7 @@ function formatDate(dateStr?: string): string {
 
       .label {
         font-size: 12px;
-        color: var(--el-text-color-secondary, #909399);
+        color: var(--cs-muted);
       }
     }
   }
@@ -1120,11 +1119,11 @@ function formatDate(dateStr?: string): string {
     align-items: center;
     margin-top: 16px;
     padding-top: 12px;
-    border-top: 1px solid #ebeef5;
+    border-top: 1px solid var(--cs-border);
 
     .meta {
       font-size: 12px;
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
 
     .footer-actions {
@@ -1165,7 +1164,7 @@ function formatDate(dateStr?: string): string {
     padding: 16px 0;
     justify-content: center;
     font-size: 13px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
 
     .el-icon {
       font-size: 18px;
@@ -1227,7 +1226,7 @@ function formatDate(dateStr?: string): string {
   .preview-label {
     font-size: 12px;
     font-weight: 600;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
     margin-bottom: 6px;
     text-transform: uppercase;
     letter-spacing: 0.5px;
@@ -1236,7 +1235,7 @@ function formatDate(dateStr?: string): string {
   .preview-query {
     font-size: 13px;
     font-family: 'Consolas', 'Monaco', monospace;
-    background: #f5f7fa;
+    background: var(--cs-surface-subtle);
     padding: 10px 12px;
     border-radius: 6px;
     white-space: pre-wrap;
@@ -1266,7 +1265,7 @@ function formatDate(dateStr?: string): string {
 
       .preview-param-options {
         font-size: 12px;
-        color: var(--el-text-color-secondary, #909399);
+        color: var(--cs-muted);
       }
     }
   }
@@ -1285,7 +1284,7 @@ function formatDate(dateStr?: string): string {
 .param-form-dialog {
   .param-form-hint {
     font-size: 13px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
     margin-bottom: 20px;
     padding: 10px 12px;
     background: #fdf6ec;
@@ -1296,19 +1295,19 @@ function formatDate(dateStr?: string): string {
   .resolved-query-preview {
     margin-top: 16px;
     padding-top: 16px;
-    border-top: 1px solid #ebeef5;
+    border-top: 1px solid var(--cs-border);
 
     .preview-label {
       font-size: 12px;
       font-weight: 600;
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
       margin-bottom: 6px;
     }
 
     .preview-query {
       font-size: 13px;
       font-family: 'Consolas', 'Monaco', monospace;
-      background: #f5f7fa;
+      background: var(--cs-surface-subtle);
       padding: 10px 12px;
       border-radius: 6px;
       white-space: pre-wrap;
@@ -1324,7 +1323,7 @@ function formatDate(dateStr?: string): string {
 .form-tip {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
   line-height: 1.5;
 }
 

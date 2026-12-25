@@ -1,7 +1,20 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick, onBeforeUnmount, watch } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Refresh, Search } from '@element-plus/icons-vue'
+import {
+  CompatBadge,
+  CompatButton,
+  CompatDrawer,
+  CompatInput,
+  CompatOption,
+  CompatSelect,
+  CompatTabPane,
+  CompatTable,
+  CompatTableColumn,
+  CompatTabs,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat'
+import { useSmartBiBFeedback } from './smartBiBFeedback'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import echarts from '@/utils/echarts'
@@ -45,6 +58,7 @@ interface SimilarityResponse {
   rows: SimilarityRow[]
 }
 
+const { notify } = useSmartBiBFeedback()
 // === State ===
 const daysFilter = ref<1 | 7 | 30>(7)
 const activeTab = ref<'recent' | 'issues' | 'similarity'>('recent')
@@ -103,7 +117,7 @@ async function fetchStats() {
     await nextTick()
     renderTrendChart()
   } catch (e) {
-    ElMessage.warning('加载统计失败: ' + (e instanceof Error ? e.message : String(e)))
+    notify.warning('加载统计失败: ' + (e instanceof Error ? e.message : String(e)))
   }
 }
 
@@ -114,14 +128,14 @@ async function fetchRecent() {
     )) as RecentResponse
     recentRows.value = result.rows
   } catch (e) {
-    ElMessage.warning('加载最近查询失败: ' + (e instanceof Error ? e.message : String(e)))
+    notify.warning('加载最近查询失败: ' + (e instanceof Error ? e.message : String(e)))
   }
 }
 
 async function fetchSimilarity() {
   const q = simQuery.value.trim()
   if (q.length < 2) {
-    ElMessage.info('请输入至少 2 个字')
+    notify.info('请输入至少 2 个字')
     return
   }
   simLoading.value = true
@@ -131,7 +145,7 @@ async function fetchSimilarity() {
     )) as SimilarityResponse
     simRows.value = result.rows
   } catch (e) {
-    ElMessage.warning('相似搜索失败: ' + (e instanceof Error ? e.message : String(e)))
+    notify.warning('相似搜索失败: ' + (e instanceof Error ? e.message : String(e)))
     simRows.value = []
   } finally {
     simLoading.value = false
@@ -236,14 +250,14 @@ watch(activeTab, async () => {
     <div class="page-header">
       <h1>AI 追问日志</h1>
       <div class="header-controls">
-        <el-select v-model="daysFilter" size="small" style="width: 100px">
-          <el-option label="今天" :value="1" />
-          <el-option label="7 天" :value="7" />
-          <el-option label="30 天" :value="30" />
-        </el-select>
-        <el-button :icon="Refresh" size="small" :loading="loading" @click="refresh">
+        <CompatSelect v-model="daysFilter" size="small" style="width: 100px">
+          <CompatOption label="今天" :value="1" />
+          <CompatOption label="7 天" :value="7" />
+          <CompatOption label="30 天" :value="30" />
+        </CompatSelect>
+        <CompatButton icon="i-lucide-refresh-cw" size="small" :loading="loading" @click="refresh">
           刷新
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
@@ -288,57 +302,57 @@ watch(activeTab, async () => {
       <div ref="trendChartEl" class="trend-chart" />
     </div>
 
-    <el-tabs v-model="activeTab" class="content-tabs">
-      <el-tab-pane label="最近查询" name="recent">
-        <el-table :data="recentRows" stripe border size="small" max-height="500">
-          <el-table-column prop="id" label="#" width="60" />
-          <el-table-column label="查询" min-width="240">
+    <CompatTabs v-model="activeTab" class="content-tabs">
+      <CompatTabPane label="最近查询" name="recent">
+        <CompatTable :data="recentRows" stripe border size="small" max-height="500">
+          <CompatTableColumn prop="id" label="#" width="60" />
+          <CompatTableColumn label="查询" min-width="240">
             <template #default="{ row }">
-              <el-tooltip :content="row.query" placement="top">
+              <CompatTooltip :content="row.query" placement="top">
                 <div class="query-cell">{{ row.query }}</div>
-              </el-tooltip>
+              </CompatTooltip>
             </template>
-          </el-table-column>
-          <el-table-column prop="factoryId" label="工厂" width="130" />
-          <el-table-column label="反馈" width="90" align="center">
+          </CompatTableColumn>
+          <CompatTableColumn prop="factoryId" label="工厂" width="130" />
+          <CompatTableColumn label="反馈" width="90" align="center">
             <template #default="{ row }">
- <el-tag v-if="row.userFeedback === 1" type="success" size="small"></el-tag>
- <el-tag v-else-if="row.userFeedback === -1" type="danger" size="small"></el-tag>
+ <CompatTag v-if="row.userFeedback === 1" type="success" size="small"></CompatTag>
+ <CompatTag v-else-if="row.userFeedback === -1" type="danger" size="small"></CompatTag>
               <span v-else class="muted">—</span>
             </template>
-          </el-table-column>
-          <el-table-column label="耗时" width="90" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="耗时" width="90" align="right">
             <template #default="{ row }">
               {{ (row.totalWallMs / 1000).toFixed(1) }}s
             </template>
-          </el-table-column>
-          <el-table-column label="时间" width="130">
+          </CompatTableColumn>
+          <CompatTableColumn label="时间" width="130">
             <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
-          </el-table-column>
-          <el-table-column label="操作" width="90" align="center" fixed="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="操作" width="90" align="center" fixed="right">
             <template #default="{ row }">
-              <el-button link type="primary" size="small" @click="showDetail(row)">
+              <CompatButton link type="primary" size="small" @click="showDetail(row)">
                 详情
-              </el-button>
+              </CompatButton>
             </template>
-          </el-table-column>
-        </el-table>
-      </el-tab-pane>
+          </CompatTableColumn>
+        </CompatTable>
+      </CompatTabPane>
 
-      <el-tab-pane name="issues">
+      <CompatTabPane name="issues">
         <template #label>
           <span>
  待改进
-            <el-badge v-if="issuesRows.length > 0" :value="issuesRows.length" :max="99" />
+            <CompatBadge v-if="issuesRows.length > 0" :value="issuesRows.length" :max="99" />
           </span>
         </template>
         <div v-if="issuesRows.length === 0" class="empty-state">
  <p> 暂无差评记录, 答案质量良好。</p>
         </div>
-        <el-table v-else :data="issuesRows" stripe border size="small" max-height="500">
-          <el-table-column prop="id" label="#" width="60" />
-          <el-table-column prop="query" label="查询" min-width="200" show-overflow-tooltip />
-          <el-table-column
+        <CompatTable v-else :data="issuesRows" stripe border size="small" max-height="500">
+          <CompatTableColumn prop="id" label="#" width="60" />
+          <CompatTableColumn prop="query" label="查询" min-width="200" show-overflow-tooltip />
+          <CompatTableColumn
             prop="feedbackComment"
             label="用户反馈原因"
             min-width="200"
@@ -350,24 +364,24 @@ watch(activeTab, async () => {
               </span>
               <span v-else class="muted">(未填)</span>
             </template>
-          </el-table-column>
-          <el-table-column prop="factoryId" label="工厂" width="130" />
-          <el-table-column label="时间" width="130">
+          </CompatTableColumn>
+          <CompatTableColumn prop="factoryId" label="工厂" width="130" />
+          <CompatTableColumn label="时间" width="130">
             <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
-          </el-table-column>
-          <el-table-column label="操作" width="90" align="center" fixed="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="操作" width="90" align="center" fixed="right">
             <template #default="{ row }">
-              <el-button link type="primary" size="small" @click="showDetail(row)">
+              <CompatButton link type="primary" size="small" @click="showDetail(row)">
                 详情
-              </el-button>
+              </CompatButton>
             </template>
-          </el-table-column>
-        </el-table>
-      </el-tab-pane>
+          </CompatTableColumn>
+        </CompatTable>
+      </CompatTabPane>
 
-      <el-tab-pane label="相似度探索 (Phase 3 预览)" name="similarity">
+      <CompatTabPane label="相似度探索 (Phase 3 预览)" name="similarity">
         <div class="similarity-search">
-          <el-input
+          <CompatInput
             v-model="simQuery"
             placeholder="输入一个问题, 看历史上有没有类似追问"
             size="default"
@@ -375,17 +389,17 @@ watch(activeTab, async () => {
             @keyup.enter="fetchSimilarity"
           >
             <template #append>
-              <el-button :icon="Search" :loading="simLoading" @click="fetchSimilarity">
+              <CompatButton icon="i-lucide-search" :loading="simLoading" @click="fetchSimilarity">
                 搜索
-              </el-button>
+              </CompatButton>
             </template>
-          </el-input>
+          </CompatInput>
           <p class="similarity-hint">
             基于 DashScope text-embedding-v3 (768 dim) + pgvector HNSW 余弦检索.
             这是 Phase 3 RAG 的数据通路 — 相似度高说明用户可能问过语义相同的问题, 应优先建模板.
           </p>
         </div>
-        <el-table
+        <CompatTable
           v-if="simRows.length > 0"
           :data="simRows"
           stripe
@@ -393,9 +407,9 @@ watch(activeTab, async () => {
           size="small"
           max-height="500"
         >
-          <el-table-column label="#" width="60" type="index" />
-          <el-table-column prop="query" label="历史查询" min-width="240" show-overflow-tooltip />
-          <el-table-column label="相似度" width="140" align="center">
+          <CompatTableColumn label="#" width="60" type="index" />
+          <CompatTableColumn prop="query" label="历史查询" min-width="240" show-overflow-tooltip />
+          <CompatTableColumn label="相似度" width="140" align="center">
             <template #default="{ row }">
               <div class="sim-bar">
                 <div
@@ -405,41 +419,41 @@ watch(activeTab, async () => {
                 <span class="sim-value">{{ row.similarity.toFixed(3) }}</span>
               </div>
             </template>
-          </el-table-column>
-          <el-table-column label="反馈" width="80" align="center">
+          </CompatTableColumn>
+          <CompatTableColumn label="反馈" width="80" align="center">
             <template #default="{ row }">
- <el-tag v-if="row.userFeedback === 1" type="success" size="small"></el-tag>
- <el-tag v-else-if="row.userFeedback === -1" type="danger" size="small"></el-tag>
+ <CompatTag v-if="row.userFeedback === 1" type="success" size="small"></CompatTag>
+ <CompatTag v-else-if="row.userFeedback === -1" type="danger" size="small"></CompatTag>
               <span v-else class="muted">—</span>
             </template>
-          </el-table-column>
-          <el-table-column prop="factoryId" label="工厂" width="130" />
-          <el-table-column label="时间" width="130">
+          </CompatTableColumn>
+          <CompatTableColumn prop="factoryId" label="工厂" width="130" />
+          <CompatTableColumn label="时间" width="130">
             <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
-          </el-table-column>
-          <el-table-column label="操作" width="90" align="center" fixed="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="操作" width="90" align="center" fixed="right">
             <template #default="{ row }">
-              <el-button link type="primary" size="small" @click="showDetail(row)">
+              <CompatButton link type="primary" size="small" @click="showDetail(row)">
                 详情
-              </el-button>
+              </CompatButton>
             </template>
-          </el-table-column>
-        </el-table>
+          </CompatTableColumn>
+        </CompatTable>
         <div v-else-if="!simLoading && simQuery" class="empty-state">
           <p>未找到相似历史记录 (或未搜索过)</p>
         </div>
-      </el-tab-pane>
-    </el-tabs>
+      </CompatTabPane>
+    </CompatTabs>
 
-    <el-drawer v-model="detailVisible" size="50%" :with-header="false">
+    <CompatDrawer v-model="detailVisible" size="50%" :with-header="false">
       <div v-if="detailRow" class="drawer-content">
         <h3>查询 #{{ detailRow.id }}</h3>
         <div class="detail-meta">
           <span>{{ formatTime(detailRow.createdAt) }}</span>
           <span>工厂 {{ detailRow.factoryId }}</span>
           <span>耗时 {{ (detailRow.totalWallMs / 1000).toFixed(1) }}s</span>
- <el-tag v-if="detailRow.userFeedback === 1" type="success" size="small"></el-tag>
- <el-tag v-else-if="detailRow.userFeedback === -1" type="danger" size="small"></el-tag>
+ <CompatTag v-if="detailRow.userFeedback === 1" type="success" size="small"></CompatTag>
+ <CompatTag v-else-if="detailRow.userFeedback === -1" type="danger" size="small"></CompatTag>
         </div>
         <h4 class="detail-h4">用户问题</h4>
         <div class="detail-query">{{ detailRow.query }}</div>
@@ -449,7 +463,7 @@ watch(activeTab, async () => {
           v-html="renderMarkdown(detailRow.answerPreview)"
         />
       </div>
-    </el-drawer>
+    </CompatDrawer>
   </div>
 </template>
 

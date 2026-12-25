@@ -14,6 +14,14 @@ const RN_FILE = resolve(__dirname, '../../../../../../../frontend/CretasFoodTrac
 
 const confirmIntentActionMock = vi.fn();
 const messageBoxConfirmMock = vi.fn(async () => 'confirm');
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: (...args: unknown[]) => messageBoxConfirmMock(...args),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('element-plus', async (importOriginal) => {
   const actual = await importOriginal<typeof import('element-plus')>();
   return {
@@ -35,6 +43,14 @@ import {
 } from './aiWriteConfirmFixture';
 
 const stubs = {
+  UButton: {
+    props: ['disabled', 'loading', 'size', 'type'],
+    emits: ['click'],
+    template: '<button class="el-button" :data-size="size" :disabled="disabled || loading" :type="type || \'button\'" @click="$emit(\'click\', $event)"><slot /></button>',
+  },
+  UIcon: { template: '<i><slot /></i>' },
+  UBadge: { template: '<span class="el-tag"><slot /></span>' },
+  UAlert: { props: ['title'], template: '<div class="el-alert">{{ title }}</div>' },
   'el-button': {
     props: ['disabled', 'loading', 'size'],
     emits: ['click'],
@@ -184,7 +200,7 @@ describe('确认 / 取消的触发与参数不变 (H2 / H4)', () => {
     const confirm = w.findAll('button.el-button').find((b) => b.text().includes('确认执行'));
     // 阳性对照: 按钮真的在, 且是 32px 档 (default), 不是 24px 档 (small)
     expect(confirm).toBeDefined();
-    expect(confirm!.attributes('data-size')).toBe('default');
+    expect(confirm!.attributes('data-size')).toBe('md');
     await confirm!.trigger('click');
     await flushPromises();
 

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineComponent, reactive } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ElementPlus from 'element-plus';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from '@/api/request';
@@ -22,6 +23,14 @@ const h = vi.hoisted(() => ({
   canvasReady: true,
 }));
 
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/store/modules/auth', async () => {
   const { reactive: makeReactive } = await import('vue');
   h.auth = makeReactive({ factoryId: 'F006', currentRole: 'factory_super_admin', user: { id: 1309 } });
@@ -103,7 +112,7 @@ beforeEach(() => {
 afterEach(() => { wrapper?.unmount(); wrapper = null; });
 
 async function mountChat() {
-  wrapper = mount(FactoryAnalysisChat, { global: { plugins: [ElementPlus] } });
+  wrapper = mount(FactoryAnalysisChat, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
   await flushPromises();
   return wrapper;
 }
@@ -178,7 +187,7 @@ describe('FactoryAnalysisChat mounted workflow', () => {
     h.post.mockImplementationOnce(() => new Promise(resolve => { resolveAnswer = resolve; }));
     wrapper = mount(FactoryAnalysisChat, {
       props: { blacklake: true, seedQuestion: '解读这个点', autoSend: true },
-      global: { plugins: [ElementPlus] },
+      global: { plugins: [ElementPlus], stubs: nuxtPilotStubs },
     });
     await flushPromises();
     expect(h.post).toHaveBeenCalledTimes(1);
@@ -368,7 +377,7 @@ describe('FactoryAnalysisChat mounted workflow', () => {
     await page!.get('[data-testid="factory-analysis-input"]').setValue('生产表现怎样？');
     await page!.get('form.composer').trigger('submit');
     await flushPromises();
-    await page!.get('.catalog-header .el-button').trigger('click');
+    await page!.get('.catalog-header button').trigger('click');
     const catalogue = page!.find('.catalog-card');
     expect(catalogue.text()).toContain('产量趋势');
     expect(catalogue.text()).toContain('折线');
@@ -399,7 +408,7 @@ describe('FactoryAnalysisChat mounted workflow', () => {
     await page!.get('[data-testid="factory-analysis-input"]').setValue('生产表现怎样？');
     await page!.get('form.composer').trigger('submit');
     await flushPromises();
-    await page!.get('.followups .el-button').trigger('click');
+    await page!.get('.followups button').trigger('click');
     await flushPromises();
     expect(h.post.mock.calls[1][1]).toEqual({ question: '再看质量指标', contextId: 'ctx-1' });
     expect(page!.text()).toContain('追问完成');
@@ -420,9 +429,9 @@ describe('FactoryAnalysisChat mounted workflow', () => {
     await page!.get('[data-testid="factory-analysis-input"]').setValue('去年产量');
     await page!.get('form.composer').trigger('submit');
     await flushPromises();
-    await page!.get('.followups .el-button').trigger('click');
+    await page!.get('.followups button').trigger('click');
     await flushPromises();
-    const retry = page!.findAll('.turn--assistant').at(-1)!.findAll('.el-button')
+    const retry = page!.findAll('.turn--assistant').at(-1)!.findAll('button')
       .find(button => button.text().includes('重新发送'));
     expect(retry).toBeTruthy();
     await retry!.trigger('click');
@@ -524,7 +533,7 @@ describe('FactoryAnalysisChat mounted workflow', () => {
     expect(page!.text()).toContain('请明确有效的年份或月份区间。');
     expect(page!.text()).toContain('输入有效期间后重新提问');
     expect(page!.text()).not.toContain('产品目录中明确分析对象');
-    expect(page!.findAll('.el-button').filter(button => button.text().includes('按当前产品重试'))).toHaveLength(0);
+    expect(page!.findAll('button').filter(button => button.text().includes('按当前产品重试'))).toHaveLength(0);
     expect(page!.findAll('[data-testid="rendered-factory-chart"]')).toHaveLength(0);
   });
 
@@ -563,7 +572,7 @@ describe('FactoryAnalysisChat mounted workflow', () => {
     await page!.get('form.composer').trigger('submit');
     await flushPromises();
 
-    page!.findComponent({ name: 'ElSelectV2' }).vm.$emit('update:modelValue', 'sku-1');
+    page!.get('[data-testid="factory-analysis-subject"]').findComponent({ name: 'CompatSelect' }).vm.$emit('update:modelValue', 'sku-1');
     await flushPromises();
     expect(h.post).toHaveBeenCalledTimes(1);
     expect(page!.text()).toContain('请选择需要分析的产品。');
@@ -578,7 +587,7 @@ describe('FactoryAnalysisChat mounted workflow', () => {
     }]);
     expect(page!.text()).toContain('已核对产品甲的生产与质检来源。');
 
-    page!.findComponent({ name: 'ElSelectV2' }).vm.$emit('update:modelValue', 'sku-2');
+    page!.get('[data-testid="factory-analysis-subject"]').findComponent({ name: 'CompatSelect' }).vm.$emit('update:modelValue', 'sku-2');
     await flushPromises();
     expect(page!.text()).not.toContain('已核对产品甲的生产与质检来源。');
     expect(page!.findAll('[data-testid="rendered-factory-chart"]')).toHaveLength(0);
@@ -591,7 +600,7 @@ describe('FactoryAnalysisChat mounted workflow', () => {
     await page!.get('[data-testid="factory-analysis-input"]').setValue('关联生产检验成本');
     await page!.get('form.composer').trigger('submit');
     await flushPromises();
-    await page!.find('.answer-chart .el-button').trigger('click');
+    await page!.find('.answer-chart button').trigger('click');
     const scope = page!.findComponent({ name: 'FactoryChartDetailsStub' }).props('refreshScope');
     expect(scope.request).toMatchObject({ guided: true, use_ai: false, factory_id: 'F006', analysis_subject: 'sku-1' });
   });
@@ -618,7 +627,7 @@ describe('FactoryAnalysisChat mounted workflow', () => {
     await page!.get('[data-testid="factory-analysis-input"]').setValue('打开明细');
     await page!.get('form.composer').trigger('submit');
     await flushPromises();
-    await page!.find('.answer-chart .el-button').trigger('click');
+    await page!.find('.answer-chart button').trigger('click');
     expect(page!.findComponent({ name: 'FactoryChartDetailsStub' }).exists()).toBe(true);
     (page!.vm as unknown as { onSourceChange: (value: 'upload' | 'business') => void }).onSourceChange('upload');
     await flushPromises();
@@ -631,7 +640,7 @@ describe('FactoryAnalysisChat mounted workflow', () => {
     await page!.get('[data-testid="factory-analysis-input"]').setValue('三月产量');
     await page!.get('form.composer').trigger('submit');
     await flushPromises();
-    await page!.findAll('.turn--assistant').at(-1)!.find('.answer-tools .el-button').trigger('click');
+    await page!.findAll('.turn--assistant').at(-1)!.find('.answer-tools button').trigger('click');
     await flushPromises();
     expect(h.download).toHaveBeenCalledTimes(1);
     expect(h.build.mock.calls[0][2]).toEqual(expect.objectContaining({
@@ -639,17 +648,17 @@ describe('FactoryAnalysisChat mounted workflow', () => {
     }));
 
     h.post.mockResolvedValueOnce(response({ period: { label: '2024年', year: 2024, periodType: 'year', startMonth: 1, endMonth: 12 }, contextId: 'ctx-2', answer: '四月完成。' }));
-    await page!.get('.followups .el-button').trigger('click');
+    await page!.get('.followups button').trigger('click');
     await flushPromises();
     expect(page!.findAll('[data-testid^="factory-chart-card-"]')).toHaveLength(1);
     // The earlier answer remains exportable after a later response rotates
     // the server period; it must retain its own 2025 snapshot.
-    await page!.findAll('.turn--assistant').at(0)!.find('.answer-tools .el-button').trigger('click');
+    await page!.findAll('.turn--assistant').at(0)!.find('.answer-tools button').trigger('click');
     await flushPromises();
     expect(h.build.mock.calls[1][2]).toEqual(expect.objectContaining({
       periodLabel: '2025年', year: 2025, periodType: 'year', startMonth: 1, endMonth: 12,
     }));
-    await page!.findAll('.turn--assistant').at(-1)!.find('.answer-tools .el-button').trigger('click');
+    await page!.findAll('.turn--assistant').at(-1)!.find('.answer-tools button').trigger('click');
     await flushPromises();
     expect(h.build.mock.calls[2][2]).toEqual(expect.objectContaining({
       periodLabel: '2024年', year: 2024, periodType: 'year', startMonth: 1, endMonth: 12,
@@ -657,7 +666,7 @@ describe('FactoryAnalysisChat mounted workflow', () => {
 
     let resolveCapture!: (value: unknown) => void;
     h.capture.mockImplementationOnce(() => new Promise(resolve => { resolveCapture = resolve; }));
-    await page!.findAll('.turn--assistant').at(-1)!.find('.answer-tools .el-button').trigger('click');
+    await page!.findAll('.turn--assistant').at(-1)!.find('.answer-tools button').trigger('click');
     await flushPromises();
     (page!.vm as unknown as { onSourceChange: (value: 'upload' | 'business') => void }).onSourceChange('upload');
     resolveCapture({ yield: 'data:image/png;base64,late' });
@@ -673,7 +682,7 @@ describe('FactoryAnalysisChat mounted workflow', () => {
     await page!.get('form.composer').trigger('submit');
     await flushPromises();
     const oldReady = h.readyEmitters[h.readyEmitters.length - 1];
-    await page!.findAll('.turn--assistant').at(-1)!.find('.answer-tools .el-button').trigger('click');
+    await page!.findAll('.turn--assistant').at(-1)!.find('.answer-tools button').trigger('click');
     await flushPromises();
     expect(h.capture).not.toHaveBeenCalled();
     oldReady();
@@ -682,10 +691,10 @@ describe('FactoryAnalysisChat mounted workflow', () => {
     expect((h.capture.mock.calls[0][0] as Array<{ chart: { echartsOption: { title: { text: string } } } }>)[0].chart.echartsOption.title.text).toBe('旧图');
 
     h.post.mockResolvedValueOnce(responseWithChartTitle('新图', { contextId: 'ctx-new', answer: '新图回答' }));
-    await page!.get('.followups .el-button').trigger('click');
+    await page!.get('.followups button').trigger('click');
     await flushPromises();
     const newReady = h.readyEmitters[h.readyEmitters.length - 1];
-    await page!.findAll('.turn--assistant').at(-1)!.find('.answer-tools .el-button').trigger('click');
+    await page!.findAll('.turn--assistant').at(-1)!.find('.answer-tools button').trigger('click');
     await flushPromises();
     expect(h.capture).toHaveBeenCalledTimes(1);
     oldReady();

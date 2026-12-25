@@ -7,6 +7,14 @@ const { get, permission } = vi.hoisted(() => ({
   permission: { canWrite: () => true, canViewPrice: true },
 }));
 
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/api/request', () => ({ get }));
 vi.mock('@/api/smartbi/dataRange', () => ({
   getGoldDataRange: vi.fn(async () => ({ minDate: '2026-12-01', maxDate: '2026-12-10', dayCount: 10 })),

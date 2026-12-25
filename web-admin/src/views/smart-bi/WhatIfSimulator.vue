@@ -9,8 +9,21 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useT } from '@/i18n-pilot/useT';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
-import { ElMessage } from 'element-plus';
-import { TrendCharts, DataAnalysis, InfoFilled } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCol,
+  CompatDivider,
+  CompatIcon,
+  CompatOption,
+  CompatRow,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
+import { useSmartBiBFeedback } from './smartBiBFeedback';
 import echarts from '@/utils/echarts';
 import { useChartResize } from '@/composables/useChartResize';
 import {
@@ -28,6 +41,7 @@ import type { ChartWithMeta } from '@/views/smart-bi/components/chartInsight';
 import ChartInsight from '@/views/smart-bi/components/ChartInsight.vue';
 import { useChartInsight } from '@/composables/useChartInsight';
 
+const { notify } = useSmartBiBFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
@@ -101,7 +115,7 @@ async function loadUploads() {
 // --- Run simulation ---
 async function runSimulation() {
   if (!selectedUploadId.value) {
-    ElMessage.warning('请先选择一个数据集');
+    notify.warning('请先选择一个数据集');
     return;
   }
   loading.value = true;
@@ -142,7 +156,7 @@ async function runSimulation() {
 // --- Save current scenario ---
 function saveScenario() {
   if (!scenarioResult.value) {
-    ElMessage.warning('请先运行模拟');
+    notify.warning('请先运行模拟');
     return;
   }
   const name = `方案 ${nextScenarioId}`;
@@ -154,7 +168,7 @@ function saveScenario() {
     trafficChangePct: trafficChange.value,
     result: amountsVisible.value ? { ...scenarioResult.value } : null,
   });
-  ElMessage.success(`已保存: ${name}`);
+  notify.success(`已保存: ${name}`);
 }
 
 function removeScenario(id: number) {
@@ -486,34 +500,34 @@ const { insight: comparisonBarInsight, loading: comparisonBarInsightLoading } = 
     <!-- Header -->
     <div class="page-header">
       <h2>
-        <el-icon><TrendCharts /></el-icon>
+        <CompatIcon icon="i-lucide-trending-up" />
         What-If 定价模拟器
       </h2>
       <p class="subtitle">调整价格、成本、客流参数，实时查看收入和利润影响</p>
     </div>
 
     <!-- Data source + controls row -->
-    <el-row :gutter="16">
+    <CompatRow :gutter="16">
       <!-- Left: Controls -->
-      <el-col :span="8">
-        <el-card shadow="hover">
+      <CompatCol :span="8">
+        <UCard variant="outline">
           <template #header>
             <div class="card-header">
               <span>参数设置</span>
-              <el-select
+              <CompatSelect
                 v-model="selectedUploadId"
                 placeholder="选择数据集"
                 style="width: 200px; margin-left: auto;"
                 @change="runSimulation"
                 filterable
               >
-                <el-option
+                <CompatOption
                   v-for="u in uploads"
                   :key="u.id"
                   :label="`${u.fileName} - ${u.sheetName}`"
                   :value="u.id"
                 />
-              </el-select>
+              </CompatSelect>
             </div>
           </template>
 
@@ -521,57 +535,60 @@ const { insight: comparisonBarInsight, loading: comparisonBarInsightLoading } = 
             <div class="slider-item">
               <div class="slider-label">
                 <span>价格调整</span>
-                <el-tag :type="priceChange > 0 ? 'danger' : priceChange < 0 ? 'success' : 'info'" size="small">
+                <CompatTag :type="priceChange > 0 ? 'danger' : priceChange < 0 ? 'success' : 'info'" size="small">
                   {{ fmtPct(priceChange) }}
-                </el-tag>
+                </CompatTag>
               </div>
-              <el-slider v-model="priceChange" :min="-30" :max="30" :step="1" :marks="{ '-30': '-30%', 0: '0', 30: '+30%' }" />
+              <USlider v-model="priceChange" :min="-30" :max="30" :step="1" />
+              <div class="slider-marks"><span>-30%</span><span>0</span><span>+30%</span></div>
             </div>
 
             <div class="slider-item">
               <div class="slider-label">
                 <span>成本调整</span>
-                <el-tag :type="costChange > 0 ? 'danger' : costChange < 0 ? 'success' : 'info'" size="small">
+                <CompatTag :type="costChange > 0 ? 'danger' : costChange < 0 ? 'success' : 'info'" size="small">
                   {{ fmtPct(costChange) }}
-                </el-tag>
+                </CompatTag>
               </div>
-              <el-slider v-model="costChange" :min="-20" :max="20" :step="1" :marks="{ '-20': '-20%', 0: '0', 20: '+20%' }" />
+              <USlider v-model="costChange" :min="-20" :max="20" :step="1" />
+              <div class="slider-marks"><span>-20%</span><span>0</span><span>+20%</span></div>
             </div>
 
             <div class="slider-item">
               <div class="slider-label">
                 <span>客流调整</span>
-                <el-tag :type="trafficChange > 0 ? 'success' : trafficChange < 0 ? 'danger' : 'info'" size="small">
+                <CompatTag :type="trafficChange > 0 ? 'success' : trafficChange < 0 ? 'danger' : 'info'" size="small">
                   {{ fmtPct(trafficChange) }}
-                </el-tag>
+                </CompatTag>
               </div>
-              <el-slider v-model="trafficChange" :min="-50" :max="50" :step="1" :marks="{ '-50': '-50%', 0: '0', 50: '+50%' }" />
+              <USlider v-model="trafficChange" :min="-50" :max="50" :step="1" />
+              <div class="slider-marks"><span>-50%</span><span>0</span><span>+50%</span></div>
             </div>
 
             <div class="slider-item">
               <div class="slider-label">
                 <span>价格弹性系数</span>
-                <el-tooltip content="价格变动1%对客流的影响。餐饮行业通常为 -1.0 ~ -1.5">
-                  <el-icon><InfoFilled /></el-icon>
-                </el-tooltip>
-                <el-tag type="info" size="small" style="margin-left: auto;">{{ elasticity }}</el-tag>
+                <CompatTooltip content="价格变动1%对客流的影响。餐饮行业通常为 -1.0 ~ -1.5">
+                  <CompatIcon icon="i-lucide-info" />
+                </CompatTooltip>
+                <CompatTag type="info" size="small" style="margin-left: auto;">{{ elasticity }}</CompatTag>
               </div>
-              <el-slider v-model="elasticity" :min="-3" :max="0" :step="0.1" />
+              <USlider v-model="elasticity" :min="-3" :max="0" :step="0.1" />
             </div>
           </div>
 
           <div class="action-row">
-            <el-button type="primary" @click="runSimulation" :loading="loading">
+            <CompatButton type="primary" @click="runSimulation" :loading="loading">
               运行模拟
-            </el-button>
-            <el-button @click="saveScenario" :disabled="!scenarioResult">
+            </CompatButton>
+            <CompatButton @click="saveScenario" :disabled="!scenarioResult">
               保存方案
-            </el-button>
+            </CompatButton>
           </div>
-        </el-card>
+        </UCard>
 
         <!-- Cost structure card -->
-        <el-card v-if="costStructure" shadow="hover" style="margin-top: 16px;">
+        <UCard v-if="costStructure" variant="outline" style="margin-top: 16px;">
           <template #header>
             <span>成本结构 (自动检测)</span>
           </template>
@@ -584,7 +601,7 @@ const { insight: comparisonBarInsight, loading: comparisonBarInsightLoading } = 
               <span>总成本</span>
               <span class="cost-val">{{ fmtMoney(costStructure.totalCost) }}</span>
             </div>
-            <el-divider />
+            <CompatDivider />
             <div class="cost-row">
               <span>原料占比</span>
               <span class="cost-val">{{ fmtMargin(costStructure.ingredientRatio) }}</span>
@@ -602,15 +619,15 @@ const { insight: comparisonBarInsight, loading: comparisonBarInsightLoading } = 
               <span class="cost-val">{{ fmtMargin(costStructure.grossMargin) }}</span>
             </div>
           </div>
-        </el-card>
-      </el-col>
+        </UCard>
+      </CompatCol>
 
       <!-- Right: Results -->
-      <el-col :span="16">
+      <CompatCol :span="16">
         <!-- KPI impact cards -->
-        <el-row :gutter="12" v-if="scenarioResult" class="kpi-row">
-          <el-col :span="6">
-            <el-card shadow="hover" class="kpi-card">
+        <CompatRow :gutter="12" v-if="scenarioResult" class="kpi-row">
+          <CompatCol :span="6">
+            <UCard variant="outline" class="kpi-card">
               <div class="kpi-title">预计收入</div>
               <div class="kpi-value">{{ fmtMoney(scenarioResult.projectedRevenue) }}</div>
               <div v-if="amountsVisible && scenarioResult.revenueImpact != null"
@@ -618,130 +635,130 @@ const { insight: comparisonBarInsight, loading: comparisonBarInsightLoading } = 
                 {{ fmtAmountPct(scenarioResult.revenueImpactPct) }}
                 <span class="kpi-abs">({{ scenarioResult.revenueImpact >= 0 ? '+' : '' }}{{ fmtMoney(scenarioResult.revenueImpact) }})</span>
               </div>
-            </el-card>
-          </el-col>
-          <el-col :span="6">
-            <el-card shadow="hover" class="kpi-card">
+            </UCard>
+          </CompatCol>
+          <CompatCol :span="6">
+            <UCard variant="outline" class="kpi-card">
               <div class="kpi-title">预计毛利</div>
               <div class="kpi-value">{{ fmtMoney(scenarioResult.projectedGrossProfit) }}</div>
               <div v-if="amountsVisible && scenarioResult.grossProfitImpact != null"
                 :class="['kpi-delta', scenarioResult.grossProfitImpact >= 0 ? 'up' : 'down']">
                 {{ fmtAmountPct(scenarioResult.grossProfitImpactPct) }}
               </div>
-            </el-card>
-          </el-col>
-          <el-col :span="6">
-            <el-card shadow="hover" class="kpi-card">
+            </UCard>
+          </CompatCol>
+          <CompatCol :span="6">
+            <UCard variant="outline" class="kpi-card">
               <div class="kpi-title">预计毛利率</div>
               <div class="kpi-value">{{ fmtMargin(scenarioResult.projectedGrossMargin) }}</div>
-              <div class="kpi-delta" style="color: #909399;">
+              <div class="kpi-delta kpi-muted">
                 基准: {{ fmtMargin(scenarioResult.currentGrossMargin) }}
               </div>
-            </el-card>
-          </el-col>
-          <el-col :span="6">
-            <el-card shadow="hover" class="kpi-card">
+            </UCard>
+          </CompatCol>
+          <CompatCol :span="6">
+            <UCard variant="outline" class="kpi-card">
               <div class="kpi-title">盈亏平衡点</div>
               <div class="kpi-value">
                 {{ amountsVisible && scenarioResult.breakevenPriceChangePct === null && scenarioResult.projectedGrossProfit != null
                   ? 'N/A' : fmtAmountPct(scenarioResult.breakevenPriceChangePct) }}
               </div>
-              <div class="kpi-delta" style="color: #909399;">
+              <div class="kpi-delta kpi-muted">
                 价格调整至此毛利不变
               </div>
-            </el-card>
-          </el-col>
-        </el-row>
+            </UCard>
+          </CompatCol>
+        </CompatRow>
 
         <!-- Error message -->
-        <el-alert v-if="error" :title="error" type="error" show-icon style="margin-bottom: 16px;" />
+        <CompatAlert v-if="error" :title="error" type="error" show-icon style="margin-bottom: 16px;" />
 
-        <el-alert
+        <CompatAlert
           v-if="!amountsVisible || ((costStructure || scenarioResult) && !hasImpactChart && !hasHeatmap && !comparisonSeries.length)"
           :title="t('common.whatIf.chartAmountsHidden')" type="info" show-icon :closable="false" style="margin-bottom: 16px;"
         />
 
         <!-- Impact chart -->
-        <el-card v-if="hasImpactChart" shadow="hover" style="margin-bottom: 16px;">
+        <UCard v-if="hasImpactChart" variant="outline" style="margin-bottom: 16px;">
           <div ref="impactChartRef" class="chart-container" />
           <!-- U6: useChartInsight — Tier1 instant, Tier2 auto on null (飞轮接通) -->
           <ChartInsight :insight="impactLineInsight" :loading="impactLineInsightLoading" depth="detailed" />
-        </el-card>
+        </UCard>
 
         <!-- Heatmap + Comparison -->
-        <el-row v-if="hasHeatmap || comparisonSeries.length" :gutter="16">
-          <el-col v-if="hasHeatmap" :span="comparisonSeries.length ? 14 : 24">
-            <el-card shadow="hover">
+        <CompatRow v-if="hasHeatmap || comparisonSeries.length" :gutter="16">
+          <CompatCol v-if="hasHeatmap" :span="comparisonSeries.length ? 14 : 24">
+            <UCard variant="outline">
               <div ref="heatmapChartRef" class="chart-container" />
-            </el-card>
-          </el-col>
-          <el-col v-if="comparisonSeries.length" :span="hasHeatmap ? 10 : 24">
-            <el-card shadow="hover">
+            </UCard>
+          </CompatCol>
+          <CompatCol v-if="comparisonSeries.length" :span="hasHeatmap ? 10 : 24">
+            <UCard variant="outline">
               <div ref="comparisonChartRef" class="chart-container" />
               <!-- U6: useChartInsight — Tier1 instant, Tier2 auto on null (飞轮接通) -->
               <ChartInsight :insight="comparisonBarInsight" :loading="comparisonBarInsightLoading" depth="detailed" />
-            </el-card>
-          </el-col>
-        </el-row>
-      </el-col>
-    </el-row>
+            </UCard>
+          </CompatCol>
+        </CompatRow>
+      </CompatCol>
+    </CompatRow>
 
     <!-- Saved scenarios -->
-    <el-card v-if="savedScenarios.length > 0" shadow="hover" style="margin-top: 16px;">
+    <UCard v-if="savedScenarios.length > 0" variant="outline" style="margin-top: 16px;">
       <template #header>
         <div class="card-header">
-          <el-icon><DataAnalysis /></el-icon>
+          <CompatIcon icon="i-lucide-chart-column" />
           <span style="margin-left: 8px;">已保存方案对比</span>
         </div>
       </template>
-      <el-table :data="savedScenarios" stripe>
-        <el-table-column prop="name" label="方案" width="100" />
-        <el-table-column label="价格" width="80" align="center">
+      <CompatTable :data="savedScenarios" stripe>
+        <CompatTableColumn prop="name" label="方案" width="100" />
+        <CompatTableColumn label="价格" width="80" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.priceChangePct > 0 ? 'danger' : row.priceChangePct < 0 ? 'success' : 'info'" size="small">
+            <CompatTag :type="row.priceChangePct > 0 ? 'danger' : row.priceChangePct < 0 ? 'success' : 'info'" size="small">
               {{ fmtPct(row.priceChangePct) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="成本" width="80" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="成本" width="80" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.costChangePct > 0 ? 'danger' : row.costChangePct < 0 ? 'success' : 'info'" size="small">
+            <CompatTag :type="row.costChangePct > 0 ? 'danger' : row.costChangePct < 0 ? 'success' : 'info'" size="small">
               {{ fmtPct(row.costChangePct) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="客流" width="80" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="客流" width="80" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.trafficChangePct > 0 ? 'success' : row.trafficChangePct < 0 ? 'danger' : 'info'" size="small">
+            <CompatTag :type="row.trafficChangePct > 0 ? 'success' : row.trafficChangePct < 0 ? 'danger' : 'info'" size="small">
               {{ fmtPct(row.trafficChangePct) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="预计收入" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="预计收入" align="right">
           <template #default="{ row }">{{ fmtMoney(row.result?.projectedRevenue) }}</template>
-        </el-table-column>
-        <el-table-column label="收入变化" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="收入变化" align="right">
           <template #default="{ row }">
             <span :style="{ color: amountsVisible && row.result?.revenueImpact != null
               ? (row.result.revenueImpact >= 0 ? '#67C23A' : '#F56C6C') : undefined }">
               {{ fmtAmountPct(row.result?.revenueImpactPct) }}
             </span>
           </template>
-        </el-table-column>
-        <el-table-column label="预计毛利" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="预计毛利" align="right">
           <template #default="{ row }">{{ fmtMoney(row.result?.projectedGrossProfit) }}</template>
-        </el-table-column>
-        <el-table-column label="毛利率" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="毛利率" align="right">
           <template #default="{ row }">{{ fmtMargin(row.result?.projectedGrossMargin) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="140" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="140" align="center">
           <template #default="{ row }">
-            <el-button type="primary" link size="small" @click="loadScenario(row)">加载</el-button>
-            <el-button type="danger" link size="small" @click="removeScenario(row.id)">删除</el-button>
+            <CompatButton type="primary" link size="small" @click="loadScenario(row)">加载</CompatButton>
+            <CompatButton type="danger" link size="small" @click="removeScenario(row.id)">删除</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
   </div>
 </template>
 
@@ -762,7 +779,7 @@ const { insight: comparisonBarInsight, loading: comparisonBarInsightLoading } = 
 }
 .page-header .subtitle {
   margin: 0;
-  color: #909399;
+  color: var(--cs-muted);
   font-size: 13px;
 }
 
@@ -795,7 +812,7 @@ const { insight: comparisonBarInsight, loading: comparisonBarInsightLoading } = 
   gap: 12px;
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px solid #ebeef5;
+  border-top: 1px solid var(--cs-border);
 }
 
 .cost-items {
@@ -828,7 +845,7 @@ const { insight: comparisonBarInsight, loading: comparisonBarInsightLoading } = 
 }
 .kpi-title {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   margin-bottom: 4px;
 }
 .kpi-value {
@@ -848,8 +865,18 @@ const { insight: comparisonBarInsight, loading: comparisonBarInsightLoading } = 
   color: #F56C6C;
 }
 .kpi-abs {
-  color: #909399;
+  color: var(--cs-muted);
   font-size: 11px;
+}
+.kpi-muted {
+  color: var(--cs-muted);
+}
+.slider-marks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--cs-muted);
+  margin-top: 4px;
 }
 
 .chart-container {

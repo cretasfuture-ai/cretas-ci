@@ -25,22 +25,26 @@ import {
   type ChartConfig,
   type TableRegion,
 } from '@/api/smartbi';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import type { UploadFile, UploadUserFile } from 'element-plus';
 import {
-  Upload,
-  Document,
-  Check,
-  Close,
-  Refresh,
-  Download,
-  ArrowRight,
-  ChatDotRound,
-  DataAnalysis,
-  TrendCharts,
-  CircleCheck,
-  Warning
-} from '@element-plus/icons-vue';
+  CompatBreadcrumb,
+  CompatBreadcrumbItem,
+  CompatButton,
+  CompatDialog,
+  CompatIcon,
+  CompatOption,
+  CompatProgress,
+  CompatRadio,
+  CompatRadioGroup,
+  CompatResult,
+  CompatSelect,
+  CompatStep,
+  CompatSteps,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSmartBiBFeedback } from './smartBiBFeedback';
+type LocalUploadFile = { name: string; raw?: File; uid?: number };
 import { KPICard, AIInsightPanel } from '@/components/smartbi';
 import { usePermissionStore } from '@/store/modules/permission';
 import echarts from '@/utils/echarts';
@@ -48,6 +52,20 @@ import SheetInfoStrip from './analysis/SheetInfoStrip.vue';
 import { PRICE_MASKED_TEXT, previewCell } from '@/utils/priceMask';
 
 const { t } = useT();
+const { notify } = useSmartBiBFeedback();
+const fileInputRef = ref<HTMLInputElement | null>(null);
+const dragOver = ref(false);
+function onFileInputChange(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const raw = input.files?.[0];
+  if (raw) void handleUpload({ name: raw.name, raw });
+  input.value = '';
+}
+function onFileDrop(event: DragEvent) {
+  dragOver.value = false;
+  const raw = event.dataTransfer?.files?.[0];
+  if (raw) void handleUpload({ name: raw.name, raw });
+}
 const router = useRouter();
 const rootRef = ref<HTMLDivElement>();
 
@@ -90,7 +108,7 @@ const uploading = ref(false);
 const uploadProgress = ref(0);
 // P0-6 (Apr 20): 上传阶段显示 — 'idle' | 'uploading' (字节 0-100%) | 'parsing' (后端解析, 无百分比) | 'done'
 const uploadStage = ref<'idle' | 'uploading' | 'parsing' | 'done'>('idle');
-const fileList = ref<UploadUserFile[]>([]);
+const fileList = ref<LocalUploadFile[]>([]);
 
 // Bug #25b (2026-04-18): 多表堆叠 — 区域选择 dialog
 const regionDialogVisible = ref(false);
@@ -296,13 +314,13 @@ function confirmAllFields() {
   fieldTypeConfirmations.value.forEach(f => {
     f.confirmed = true;
   });
-  ElMessage.success('已确认全部字段类型');
+  notify.success('已确认全部字段类型');
 }
 
 /** Re-run auto-detection */
 function redetectFieldTypes() {
   buildFieldTypeConfirmations();
-  ElMessage.info('已重新检测字段类型');
+  notify.info('已重新检测字段类型');
 }
 
 /** Handle user changing a field type via dropdown */
@@ -321,7 +339,7 @@ const allFieldsConfirmed = computed(() => {
 // ==================== End field type detection ====================
 
 // 处理文件上传
-async function handleUpload(file: UploadFile) {
+async function handleUpload(file: LocalUploadFile) {
   if (!file.raw) return;
 
   const validTypes = [
@@ -335,12 +353,12 @@ async function handleUpload(file: UploadFile) {
   const validExts = ['xlsx', 'xls', 'csv'];
 
   if (!validTypes.includes(file.raw.type) && !validExts.includes(ext || '')) {
-    ElMessage.error('请上传 Excel 或 CSV 文件 (.xlsx, .xls, .csv)');
+    notify.error('请上传 Excel 或 CSV 文件 (.xlsx, .xls, .csv)');
     return false;
   }
 
   if (file.raw.size > 500 * 1024 * 1024) {
-    ElMessage.error('文件大小不能超过 500MB');
+    notify.error('文件大小不能超过 500MB');
     return false;
   }
 
@@ -442,13 +460,13 @@ async function runUploadAndAnalyze(rawFile: File, region?: TableRegion) {
     buildFieldTypeConfirmations();
 
     currentStep.value = 1;
-    ElMessage.success('文件解析成功');
+    notify.success('文件解析成功');
 
     // A-fix (Apr 17 2026): 后端 requiresConfirmation=true 时保留在步骤 2,
     // 让用户 review 字段映射后再进分析. 旧代码硬编码 analysis.success=true
     // 导致 confidence<阈值的文件也跳过确认,在步骤 3 显示"暂无分析结论".
     if (result.requiresConfirmation) {
-      ElMessage.warning('字段映射信心较低,请在下方确认后再查看分析结果');
+      notify.warning('字段映射信心较低,请在下方确认后再查看分析结果');
     } else if (result.analysis && result.analysis.success) {
       currentStep.value = 2;
       await nextTick();
@@ -456,7 +474,7 @@ async function runUploadAndAnalyze(rawFile: File, region?: TableRegion) {
     }
   } catch (error) {
     console.error('文件上传失败:', error);
-    ElMessage.error('文件上传失败: ' + (error instanceof Error ? error.message : '未知错误'));
+    notify.error('文件上传失败: ' + (error instanceof Error ? error.message : '未知错误'));
   } finally {
     // P0-6: no more fake progressInterval; axios onUploadProgress drives uploadProgress now.
     uploading.value = false;
@@ -506,7 +524,7 @@ async function runUploadAsync(rawFile: File, region?: TableRegion) {
       return false;
     }
 
-    ElMessage.info(
+    notify.info(
       `大文件异步上传: ${Math.round(rawFile.size / 1024 / 1024)}MB 已接收, 后台处理中 (可切换页面,稍后回来).`,
     );
 
@@ -528,7 +546,7 @@ async function runUploadAsync(rawFile: File, region?: TableRegion) {
     uploadStage.value = 'done';
 
     if (final.status !== 'COMPLETED') {
-      ElMessage.error(`解析失败: ${final.error || '未知错误'}`);
+      notify.error(`解析失败: ${final.error || '未知错误'}`);
       return false;
     }
 
@@ -554,12 +572,12 @@ async function runUploadAsync(rawFile: File, region?: TableRegion) {
 
     buildFieldTypeConfirmations();
     currentStep.value = 1;
-    ElMessage.success(
+    notify.success(
       `大文件解析完成: ${final.rowCount} 行 × ${final.columnCount} 列 (流式持久化,已入库)`,
     );
   } catch (error) {
     console.error('异步上传失败:', error);
-    ElMessage.error(
+    notify.error(
       '异步上传失败: ' + (error instanceof Error ? error.message : '未知错误'),
     );
   } finally {
@@ -578,7 +596,7 @@ const regionConfirmed = ref(false);
 
 async function confirmRegionSelection() {
   if (selectedRegionIndex.value === null || !pendingFile.value) {
-    ElMessage.warning('请选择一个数据区域');
+    notify.warning('请选择一个数据区域');
     return;
   }
   const region = detectedRegions.value[selectedRegionIndex.value];
@@ -628,7 +646,7 @@ async function viewAnalysis() {
       const result = await enrichSheetAnalysis(id, false, undefined, active);
       if (!active()) return;
       if (!result.success) {
-        ElMessage.error(result.error || t('smartbi.upload.analysisFailed'));
+        notify.error(result.error || t('smartbi.upload.analysisFailed'));
         return;
       }
       analysisResult.value = { success: true, answer: result.aiAnalysis };
@@ -638,7 +656,7 @@ async function viewAnalysis() {
         ? result.charts.map(chart => ({ title: chart.title, option: chart.config }))
         : result.chartConfig && !result.chartNotice ? [{ option: result.chartConfig }] : [];
     } catch (error) {
-      if (active()) ElMessage.error(error instanceof Error ? error.message : t('smartbi.upload.analysisFailed'));
+      if (active()) notify.error(error instanceof Error ? error.message : t('smartbi.upload.analysisFailed'));
       return;
     } finally {
       if (epoch === analysisEpoch) analyzing.value = false;
@@ -709,11 +727,11 @@ async function handleSaveAnalysis() {
     });
 
     if (saveResponse?.success !== true) {
-      ElMessage.error(saveResponse?.message || '保存失败');
+      notify.error(saveResponse?.message || '保存失败');
       return;
     }
 
-    ElMessage.success('分析结果已保存');
+    notify.success('分析结果已保存');
     importResult.value = {
       success: true,
       imported: parseResult.value.validRows,
@@ -723,7 +741,7 @@ async function handleSaveAnalysis() {
     currentStep.value = 3;
   } catch (error) {
     console.error('保存失败:', error);
-    ElMessage.error('保存分析结果失败');
+    notify.error('保存分析结果失败');
   } finally {
     savingAnalysis.value = false;
   }
@@ -776,7 +794,7 @@ function handleSelectDataType(type: string) {
 // 进入下一步
 function nextStep() {
   if (currentStep.value === 1 && !selectedDataType.value) {
-    ElMessage.warning('请选择数据类型');
+    notify.warning('请选择数据类型');
     return;
   }
 
@@ -786,7 +804,7 @@ function nextStep() {
     const missingFields = requiredFields.filter(f => !mappedFields.includes(f));
 
     if (missingFields.length > 0) {
-      ElMessage.warning(`缺少必填字段映射: ${missingFields.join(', ')}`);
+      notify.warning(`缺少必填字段映射: ${missingFields.join(', ')}`);
       return;
     }
   }
@@ -825,10 +843,10 @@ function handleReset() {
 // 下载模板
 function handleDownloadTemplate() {
   if (!selectedDataType.value) {
-    ElMessage.warning('请先选择数据类型');
+    notify.warning('请先选择数据类型');
     return;
   }
-  ElMessage.info('模板下载功能开发中...');
+  notify.info('模板下载功能开发中...');
 }
 
 interface ColumnTypeBadge {
@@ -882,52 +900,61 @@ function isPriceHeader(header: string): boolean {
   <div ref="rootRef" class="excel-upload-page">
     <div class="page-header">
       <div class="header-left">
-        <el-breadcrumb separator="/">
-          <el-breadcrumb-item :to="{ path: '/smart-bi' }">Smart BI</el-breadcrumb-item>
-          <el-breadcrumb-item>数据导入</el-breadcrumb-item>
-        </el-breadcrumb>
+        <CompatBreadcrumb separator="/">
+          <CompatBreadcrumbItem :to="{ path: '/smart-bi' }">Smart BI</CompatBreadcrumbItem>
+          <CompatBreadcrumbItem>数据导入</CompatBreadcrumbItem>
+        </CompatBreadcrumb>
         <h1>Excel 数据导入</h1>
       </div>
       <div class="header-right" data-tour="data.import">
-        <el-button data-tour="data.template" :icon="Download" @click="handleDownloadTemplate">下载模板</el-button>
-        <el-button :icon="Refresh" @click="handleReset">重新开始</el-button>
+        <CompatButton data-tour="data.template" icon="i-lucide-download" @click="handleDownloadTemplate">下载模板</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleReset">重新开始</CompatButton>
       </div>
     </div>
 
     <!-- 步骤条 -->
-    <el-card class="steps-card">
-      <el-steps :active="currentStep" finish-status="success" align-center>
-        <el-step
+    <UCard variant="outline" class="steps-card">
+      <CompatSteps :active="currentStep" finish-status="success" align-center>
+        <CompatStep
           v-for="(step, index) in steps"
           :key="index"
           :title="step.title"
           :description="step.description"
         />
-      </el-steps>
-    </el-card>
+      </CompatSteps>
+    </UCard>
 
     <!-- 步骤内容 -->
-    <el-card class="content-card">
+    <UCard variant="outline" class="content-card">
       <!-- 步骤 1: 上传文件 -->
       <div v-show="currentStep === 0" class="step-content">
-        <el-upload
-          class="upload-area"
-          drag
-          action=""
-          :auto-upload="false"
-          :file-list="fileList"
-          :on-change="handleUpload"
-          :limit="1"
-          accept=".xlsx,.xls,.csv"
+        <div
+          class="upload-area upload-dragger-box"
+          :class="{ 'is-dragover': dragOver }"
+          role="button"
+          tabindex="0"
+          @click="fileInputRef?.click()"
+          @keydown.enter.prevent="fileInputRef?.click()"
+          @keydown.space.prevent="fileInputRef?.click()"
+          @dragover.prevent="dragOver = true"
+          @dragleave.prevent="dragOver = false"
+          @drop.prevent="onFileDrop"
         >
-          <el-icon class="upload-icon" v-if="!uploading && !regionDetecting"><Upload /></el-icon>
-          <el-progress
+          <input
+            ref="fileInputRef"
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            hidden
+            @change="onFileInputChange"
+          />
+          <CompatIcon class="upload-icon" icon="i-lucide-upload" v-if="!uploading && !regionDetecting" />
+          <CompatProgress
             v-else-if="uploading"
             type="circle"
             :percentage="uploadProgress"
             :width="80"
           />
-          <el-icon v-else class="upload-icon is-loading"><Refresh /></el-icon>
+          <CompatIcon v-else class="upload-icon animate-spin" icon="i-lucide-refresh-cw" />
           <div class="upload-text">
             <template v-if="!uploading && !regionDetecting">
               <p class="main-text">将文件拖到此处，或<em>点击上传</em></p>
@@ -947,7 +974,7 @@ function isPriceHeader(header: string): boolean {
               </p>
             </template>
           </div>
-        </el-upload>
+        </div>
 
         <div class="upload-tips">
           <h4>上传说明</h4>
@@ -981,9 +1008,9 @@ function isPriceHeader(header: string): boolean {
           <div class="field-list">
             <h4>识别到的字段</h4>
             <div class="field-tags">
-              <el-tag v-for="field in parseResult.headers" :key="field" type="info">
+              <CompatTag v-for="field in parseResult.headers" :key="field" type="info">
                 {{ field }}
-              </el-tag>
+              </CompatTag>
             </div>
           </div>
 
@@ -992,47 +1019,47 @@ function isPriceHeader(header: string): boolean {
             <div class="field-confirmation-header">
               <h4>字段类型确认</h4>
               <div class="field-confirmation-actions">
-                <el-button size="small" @click="redetectFieldTypes">
-                  <el-icon><Refresh /></el-icon>
+                <CompatButton size="small" @click="redetectFieldTypes">
+                  <CompatIcon icon="i-lucide-refresh-cw" />
                   重新检测
-                </el-button>
-                <el-button size="small" type="primary" @click="confirmAllFields">
-                  <el-icon><Check /></el-icon>
+                </CompatButton>
+                <CompatButton size="small" type="primary" @click="confirmAllFields">
+                  <CompatIcon icon="i-lucide-check" />
                   全部确认
-                </el-button>
+                </CompatButton>
               </div>
             </div>
-            <el-table :data="fieldTypeConfirmations" stripe border size="small" class="field-type-table">
-              <el-table-column label="字段名" prop="fieldName" min-width="120">
+            <CompatTable :data="fieldTypeConfirmations" stripe border size="small" class="field-type-table">
+              <CompatTableColumn label="字段名" prop="fieldName" min-width="120">
                 <template #default="{ row }">
                   <span class="field-name-cell">{{ row.fieldName }}</span>
                 </template>
-              </el-table-column>
-              <el-table-column label="检测类型" min-width="100">
+              </CompatTableColumn>
+              <CompatTableColumn label="检测类型" min-width="100">
                 <template #default="{ row }">
-                  <el-tag size="small" :type="row.detectedType === '数字' ? 'success' : row.detectedType === '日期' ? 'warning' : row.detectedType === '金额' ? 'danger' : 'info'">
+                  <CompatTag size="small" :type="row.detectedType === '数字' ? 'success' : row.detectedType === '日期' ? 'warning' : row.detectedType === '金额' ? 'danger' : 'info'">
                     {{ row.detectedType }}
-                  </el-tag>
+                  </CompatTag>
                 </template>
-              </el-table-column>
-              <el-table-column label="确认类型" min-width="140">
+              </CompatTableColumn>
+              <CompatTableColumn label="确认类型" min-width="140">
                 <template #default="{ row, $index }">
-                  <el-select
+                  <CompatSelect
                     v-model="row.confirmedType"
                     size="small"
                     @change="handleFieldTypeChange($index)"
                     style="width: 100%"
                   >
-                    <el-option
+                    <CompatOption
                       v-for="opt in fieldTypeOptions"
                       :key="opt"
                       :label="opt"
                       :value="opt"
                     />
-                  </el-select>
+                  </CompatSelect>
                 </template>
-              </el-table-column>
-              <el-table-column label="样本值" min-width="200">
+              </CompatTableColumn>
+              <CompatTableColumn label="样本值" min-width="200">
                 <template #default="{ row }">
                   <!--
                     无价格权限时金额字段的样本值也要遮掉 —— 否则预览表把金额列
@@ -1043,7 +1070,7 @@ function isPriceHeader(header: string): boolean {
                       ***（无价格查看权限）
                     </span>
                     <template v-else>
-                      <el-tag
+                      <CompatTag
                         v-for="(val, i) in row.sampleValues"
                         :key="i"
                         size="small"
@@ -1052,27 +1079,23 @@ function isPriceHeader(header: string): boolean {
                         class="sample-tag"
                       >
                         {{ val }}
-                      </el-tag>
+                      </CompatTag>
                       <span v-if="row.sampleValues.length === 0" class="no-sample">--</span>
                     </template>
                   </div>
                 </template>
-              </el-table-column>
-              <el-table-column label="状态" width="80" align="center">
+              </CompatTableColumn>
+              <CompatTableColumn label="状态" width="80" align="center">
                 <template #default="{ row }">
-                  <el-icon v-if="row.confirmed && row.confirmedType === row.detectedType" class="type-status-icon confirmed">
-                    <CircleCheck />
-                  </el-icon>
-                  <el-icon v-else-if="row.confirmed && row.confirmedType !== row.detectedType" class="type-status-icon changed">
-                    <Warning />
-                  </el-icon>
+                  <CompatIcon v-if="row.confirmed && row.confirmedType === row.detectedType" class="type-status-icon confirmed" icon="i-lucide-circle-check" />
+                  <CompatIcon v-else-if="row.confirmed && row.confirmedType !== row.detectedType" class="type-status-icon changed" icon="i-lucide-triangle-alert" />
                   <span v-else class="type-status-icon pending">--</span>
                 </template>
-              </el-table-column>
-            </el-table>
+              </CompatTableColumn>
+            </CompatTable>
             <div class="field-confirmation-hint">
               <span v-if="allFieldsConfirmed" class="hint-success">
-                <el-icon><CircleCheck /></el-icon>
+                <CompatIcon icon="i-lucide-circle-check" />
                 全部字段已确认
               </span>
               <span v-else class="hint-pending">
@@ -1085,11 +1108,11 @@ function isPriceHeader(header: string): boolean {
           <div class="preview-table">
             <h4>
               数据预览
-              <el-tag size="small" type="info" class="row-count-badge">
+              <CompatTag size="small" type="info" class="row-count-badge">
                 {{ parseResult.sampleData.length }} 行
-              </el-tag>
+              </CompatTag>
             </h4>
-            <el-table
+            <CompatTable
               :data="parseResult.sampleData"
               stripe
               border
@@ -1097,7 +1120,7 @@ function isPriceHeader(header: string): boolean {
               max-height="400"
               class="enhanced-preview-table"
             >
-              <el-table-column
+              <CompatTableColumn
                 v-for="header in visiblePreviewHeaders"
                 :key="header"
                 :prop="header"
@@ -1107,7 +1130,7 @@ function isPriceHeader(header: string): boolean {
                 <template #header>
                   <div class="column-header-cell">
                     <span class="column-header-text">{{ header }}</span>
-                    <el-tag
+                    <CompatTag
                       v-if="getColumnTypeBadge(header).label"
                       size="small"
                       :type="getColumnTypeBadge(header).type"
@@ -1115,29 +1138,29 @@ function isPriceHeader(header: string): boolean {
                       class="column-type-badge"
                     >
                       {{ getColumnTypeBadge(header).label }}
-                    </el-tag>
+                    </CompatTag>
                   </div>
                 </template>
                 <template #default="{ row }">
                   <span v-if="row[header] == null && parseResult.maskedColumns?.includes(header)" class="price-masked">{{ PRICE_MASKED_TEXT }}</span>
                   <template v-else>{{ previewCell(row, header) }}</template>
                 </template>
-              </el-table-column>
-            </el-table>
+              </CompatTableColumn>
+            </CompatTable>
           </div>
         </div>
 
         <div class="step-actions">
-          <el-button @click="handleReset">重新上传</el-button>
-          <el-button
+          <CompatButton @click="handleReset">重新上传</CompatButton>
+          <CompatButton
             type="primary"
             :disabled="!allFieldsConfirmed"
             :loading="analyzing"
             @click="viewAnalysis"
           >
             查看分析结果
-            <el-icon><ArrowRight /></el-icon>
-          </el-button>
+            <CompatIcon icon="i-lucide-arrow-right" />
+          </CompatButton>
         </div>
       </div>
 
@@ -1179,7 +1202,7 @@ function isPriceHeader(header: string): boolean {
         <!-- 文本分析结果 -->
         <div v-if="analysisResult?.answer" class="answer-section">
           <h4>
-            <el-icon><DataAnalysis /></el-icon>
+            <CompatIcon icon="i-lucide-chart-column" />
             分析结论
           </h4>
           <div class="answer-content">{{ analysisResult.answer }}</div>
@@ -1188,7 +1211,7 @@ function isPriceHeader(header: string): boolean {
         <!-- 推荐图表 -->
         <div v-if="chartConfigs.length > 0" class="charts-section">
           <h4>
-            <el-icon><TrendCharts /></el-icon>
+            <CompatIcon icon="i-lucide-trending-up" />
             数据可视化
           </h4>
           <div class="charts-grid">
@@ -1206,24 +1229,24 @@ function isPriceHeader(header: string): boolean {
 
         <!-- 无分析结果时的提示 -->
         <div v-if="!analysisResult?.success && !kpiData.length" class="no-analysis">
-          <el-icon :size="48" color="#909399"><DataAnalysis /></el-icon>
+          <CompatIcon :size="48" color="var(--cs-muted)" icon="i-lucide-chart-column" />
           <p>{{ t('smartbi.upload.fileNotSaved') }}</p>
         </div>
 
         <div class="step-actions">
-          <el-button @click="currentStep = 1">返回预览</el-button>
-          <el-button @click="goToChat">
-            <el-icon><ChatDotRound /></el-icon>
+          <CompatButton @click="currentStep = 1">返回预览</CompatButton>
+          <CompatButton @click="goToChat">
+            <CompatIcon icon="i-lucide-message-circle" />
             继续提问
-          </el-button>
-          <el-button type="primary" :loading="savingAnalysis" @click="handleSaveAnalysis">
+          </CompatButton>
+          <CompatButton type="primary" :loading="savingAnalysis" @click="handleSaveAnalysis">
             保存分析结果
-          </el-button>
+          </CompatButton>
         </div>
       </div>
 
       <!-- Bug #25b: 多表堆叠 - 区域选择 dialog -->
-      <el-dialog
+      <CompatDialog
         v-model="regionDialogVisible"
         title="请选择表范围"
         width="680px"
@@ -1234,9 +1257,9 @@ function isPriceHeader(header: string): boolean {
         <div class="region-dialog-hint">
           检测到 <strong>{{ detectedRegions.length }}</strong> 个独立数据区域，请选择要解析的表：
         </div>
-        <el-radio-group v-model="selectedRegionIndex" style="width: 100%">
+        <CompatRadioGroup v-model="selectedRegionIndex" style="width: 100%">
           <div v-for="region in previewRegions" :key="region.index" class="region-card">
-            <el-radio :value="region.index" :label="region.index" size="large">
+            <CompatRadio :value="region.index" :label="region.index" size="large">
               <strong>区域 {{ region.index + 1 }}</strong>
               <span class="region-meta">
                 {{ t('smartbi.upload.regionMeta', {
@@ -1244,24 +1267,24 @@ function isPriceHeader(header: string): boolean {
                   count: region.namedCount, rows: region.sampleRows,
                 }) }}
               </span>
-            </el-radio>
+            </CompatRadio>
             <div class="region-preview">
               <div class="region-cols">
-                <el-tag v-for="(col, idx) in region.labels.slice(0, 8)" :key="idx" size="small" type="info">
+                <CompatTag v-for="(col, idx) in region.labels.slice(0, 8)" :key="idx" size="small" type="info">
                   {{ col }}
-                </el-tag>
+                </CompatTag>
                 <span v-if="region.previewCols.length > 8" class="region-cols-more">
                   {{ t('smartbi.upload.totalColumns', { count: region.namedCount }) }}
                 </span>
               </div>
-              <el-table
+              <CompatTable
                 v-if="region.previewData.length > 0"
                 :data="region.previewData.slice(0, 3).map((row) => Object.fromEntries(row.map((v, i) => [String(i), v])))"
                 size="small"
                 border
                 class="region-preview-table"
               >
-                <el-table-column
+                <CompatTableColumn
                   v-for="(col, idx) in region.previewCols.slice(0, 6)"
                   :key="idx"
                   :label="region.labels[idx]"
@@ -1271,27 +1294,27 @@ function isPriceHeader(header: string): boolean {
                   <template #default="{ row }">
                     {{ row[idx] == null && region.maskedColumns?.includes(col) ? t('common.dashboard.procurement.amountsHidden') : row[idx] }}
                   </template>
-                </el-table-column>
-              </el-table>
+                </CompatTableColumn>
+              </CompatTable>
             </div>
           </div>
-        </el-radio-group>
+        </CompatRadioGroup>
         <template #footer>
-          <el-button @click="cancelRegionSelection">取消</el-button>
-          <el-button
+          <CompatButton @click="cancelRegionSelection">取消</CompatButton>
+          <CompatButton
             type="primary"
             :disabled="selectedRegionIndex === null"
             @click="confirmRegionSelection"
           >
             确定
-          </el-button>
+          </CompatButton>
         </template>
-      </el-dialog>
+      </CompatDialog>
 
       <!-- 步骤 4: 保存确认 -->
       <div v-show="currentStep === 3" class="step-content">
         <div class="save-result">
-          <el-result
+          <CompatResult
             icon="success"
             title="分析结果已保存"
           >
@@ -1305,21 +1328,35 @@ function isPriceHeader(header: string): boolean {
               </p>
             </template>
             <template #extra>
-              <el-button type="primary" @click="goToChat">
-                <el-icon><ChatDotRound /></el-icon>
+              <CompatButton type="primary" @click="goToChat">
+                <CompatIcon icon="i-lucide-message-circle" />
                 继续提问分析
-              </el-button>
-              <el-button @click="handleReset">上传新文件</el-button>
-              <el-button @click="$router.push('/smart-bi')">返回驾驶舱</el-button>
+              </CompatButton>
+              <CompatButton @click="handleReset">上传新文件</CompatButton>
+              <CompatButton @click="$router.push('/smart-bi')">返回驾驶舱</CompatButton>
             </template>
-          </el-result>
+          </CompatResult>
         </div>
       </div>
-    </el-card>
+    </UCard>
   </div>
 </template>
 
 <style lang="scss" scoped>
+.upload-dragger-box {
+  border: 2px dashed var(--cs-border);
+  border-radius: var(--cs-radius);
+  padding: 40px 24px;
+  text-align: center;
+  cursor: pointer;
+  background: var(--cs-surface-subtle);
+  transition: border-color var(--cs-duration-fast), background var(--cs-duration-fast);
+}
+.upload-dragger-box:hover,
+.upload-dragger-box.is-dragover {
+  border-color: var(--cs-primary);
+  background: var(--cs-primary-soft);
+}
 .excel-upload-page {
   padding: 20px;
 }
@@ -1382,7 +1419,7 @@ function isPriceHeader(header: string): boolean {
 
   .upload-icon {
     font-size: 48px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
     margin-bottom: 16px;
   }
 
@@ -1400,7 +1437,7 @@ function isPriceHeader(header: string): boolean {
 
     .sub-text {
       font-size: 13px;
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
       margin: 0;
     }
   }
@@ -1409,7 +1446,7 @@ function isPriceHeader(header: string): boolean {
 .upload-tips {
   margin-top: 24px;
   padding: 16px;
-  background: var(--el-fill-color-light, #f5f7fa);
+  background: var(--cs-surface-subtle);
   border-radius: 8px;
 
   h4 {
@@ -1443,7 +1480,7 @@ function isPriceHeader(header: string): boolean {
   align-items: center;
   gap: 16px;
   padding: 20px;
-  border: 2px solid var(--el-border-color-light, #ebeef5);
+  border: 2px solid var(--cs-border);
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.3s;
@@ -1474,7 +1511,7 @@ function isPriceHeader(header: string): boolean {
 
     .type-desc {
       font-size: 13px;
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
 
@@ -1486,7 +1523,7 @@ function isPriceHeader(header: string): boolean {
 
 .required-fields {
   padding: 16px;
-  background: var(--el-fill-color-light, #f5f7fa);
+  background: var(--cs-surface-subtle);
   border-radius: 8px;
   margin-bottom: 24px;
 
@@ -1522,7 +1559,7 @@ function isPriceHeader(header: string): boolean {
 }
 
 .sample-data {
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
   font-size: 13px;
 }
 
@@ -1537,7 +1574,7 @@ function isPriceHeader(header: string): boolean {
       flex: 1;
       text-align: center;
       padding: 20px;
-      background: var(--el-fill-color-light, #f5f7fa);
+      background: var(--cs-surface-subtle);
       border-radius: 8px;
       transition: transform 0.2s ease, box-shadow 0.2s ease;
       &:hover {
@@ -1561,7 +1598,7 @@ function isPriceHeader(header: string): boolean {
 
       .stat-label {
         font-size: 14px;
-        color: var(--el-text-color-secondary, #909399);
+        color: var(--cs-muted);
         margin-top: 8px;
       }
     }
@@ -1684,7 +1721,7 @@ function isPriceHeader(header: string): boolean {
     }
 
     .hint-pending {
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
 }
@@ -1726,7 +1763,7 @@ function isPriceHeader(header: string): boolean {
   .answer-section {
     margin-bottom: 24px;
     padding: 16px;
-    background: var(--el-fill-color-light, #f5f7fa);
+    background: var(--cs-surface-subtle);
     border-radius: 8px;
 
     h4 {
@@ -1766,7 +1803,7 @@ function isPriceHeader(header: string): boolean {
 
     .chart-item {
       background: var(--el-bg-color, #fff);
-      border: 1px solid var(--el-border-color-light, #ebeef5);
+      border: 1px solid var(--cs-border);
       border-radius: 8px;
       padding: 16px;
 
@@ -1786,7 +1823,7 @@ function isPriceHeader(header: string): boolean {
   .no-analysis {
     text-align: center;
     padding: 60px 20px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
 
     p {
       margin: 16px 0 0;
@@ -1822,7 +1859,7 @@ function isPriceHeader(header: string): boolean {
       flex: 1;
       text-align: center;
       padding: 20px;
-      background: var(--el-fill-color-light, #f5f7fa);
+      background: var(--cs-surface-subtle);
       border-radius: 8px;
       transition: transform 0.2s ease, box-shadow 0.2s ease;
       &:hover {
@@ -1839,7 +1876,7 @@ function isPriceHeader(header: string): boolean {
 
       .stat-label {
         font-size: 14px;
-        color: var(--el-text-color-secondary, #909399);
+        color: var(--cs-muted);
         margin-top: 8px;
       }
 
@@ -1902,7 +1939,7 @@ function isPriceHeader(header: string): boolean {
   gap: 16px;
   margin-top: 32px;
   padding-top: 24px;
-  border-top: 1px solid var(--el-border-color-light, #ebeef5);
+  border-top: 1px solid var(--cs-border);
 }
 
 // Bug #25b: region selection dialog
@@ -1915,13 +1952,13 @@ function isPriceHeader(header: string): boolean {
 .region-card {
   margin-bottom: 16px;
   padding: 12px;
-  border: 1px solid var(--el-border-color-light, #ebeef5);
+  border: 1px solid var(--cs-border);
   border-radius: 6px;
 
   .region-meta {
     margin-left: 8px;
     font-size: 12px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
     font-weight: normal;
   }
 
@@ -1939,7 +1976,7 @@ function isPriceHeader(header: string): boolean {
 
   .region-cols-more {
     font-size: 12px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
     align-self: center;
   }
 

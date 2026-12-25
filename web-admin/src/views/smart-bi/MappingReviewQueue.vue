@@ -40,9 +40,22 @@ import { get, post } from '@/api/request';
  */
 const MAPPING_REVIEW_BASE = '/smartbi-api/api/mobile';
 const PYTHON_DIRECT = { baseURL: '' } as const;
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Refresh, Check, InfoFilled } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatCheckbox,
+  CompatEmpty,
+  CompatIcon,
+  CompatOption,
+  CompatOptionGroup,
+  CompatSelect,
+  CompatSkeleton,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSmartBiBFeedback } from './smartBiBFeedback';
 
+const { notify, confirmBox } = useSmartBiBFeedback();
 const authStore = useAuthStore();
 const factoryId = computed(() => authStore.factoryId);
 
@@ -169,7 +182,7 @@ async function fetchPending() {
     // HTTP errors: interceptor already showed sticky toast; nothing more needed.
     // Business-level errors surface as thrown ApiError with message.
     const msg = (err as any)?.message ?? '加载待复核队列失败';
-    ElMessage.error(msg);
+    notify.error(msg);
     // ⛔ 不要只弹 toast 就算了 —— 正文还会把空列表渲染成「一切正常」的绿勾。
     loadFailed.value = true;
     pendingItems.value = [];
@@ -189,7 +202,7 @@ async function fetchCanonicalFields() {
     canonicalFields.value = Array.isArray(res) ? null : (res as any)?.data ?? res as any;
   } catch (err: unknown) {
     const msg = (err as any)?.message ?? '加载字段字典失败';
-    ElMessage.error(msg);
+    notify.error(msg);
   } finally {
     loadingFields.value = false;
   }
@@ -231,7 +244,7 @@ function toggleAll(uploadId: number) {
 async function confirmSelected() {
   const toConfirm = confirmableSelected.value;
   if (toConfirm.length === 0) {
-    ElMessage.warning('请先选择行并选择确认字段');
+    notify.warning('请先选择行并选择确认字段');
     return;
   }
 
@@ -242,7 +255,7 @@ async function confirmSelected() {
     byUpload[it.upload_id].push(it);
   }
 
-  await ElMessageBox.confirm(
+  await confirmBox(
     `确认将 ${toConfirm.length} 个列映射提交？确认后将写入 pin，同模板同列永久采用该映射。`,
     '确认字段映射',
     { confirmButtonText: '确认', cancelButtonText: '取消', type: 'warning' }
@@ -278,7 +291,7 @@ async function confirmSelected() {
   confirming.value = false;
 
   if (totalConfirmed > 0) {
-    ElMessage.success(`已确认 ${totalConfirmed} 个字段映射并写入 pin`);
+    notify.success(`已确认 ${totalConfirmed} 个字段映射并写入 pin`);
     // Remove confirmed rows from local list (idempotency: they're CONFIRMED now)
     const confirmedColumnsByUpload: Record<number, Set<string>> = {};
     for (const it of toConfirm) {
@@ -293,9 +306,8 @@ async function confirmSelected() {
 
   if (errors.length > 0 && totalConfirmed === 0) {
     // All failed — errors already shown by interceptor sticky toasts
-    ElMessage({
+    notify.error({
       message: `${errors.length} 个上传批次确认失败，请查看上方错误提示`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -328,32 +340,32 @@ function confidenceType(conf: number | null): 'success' | 'warning' | 'danger' |
         </span>
       </div>
       <div class="header-actions">
-        <el-button
-          :icon="Refresh"
+        <CompatButton
+          icon="i-lucide-refresh-cw"
           :loading="loadingItems"
           @click="fetchPending"
         >
           刷新
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           type="primary"
-          :icon="Check"
+          icon="i-lucide-check"
           :loading="confirming"
           :disabled="confirmableSelected.length === 0"
           @click="confirmSelected"
         >
           确认选中 ({{ confirmableSelected.length }})
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <!-- 加载中 -->
     <div v-if="loadingItems" class="loading-wrapper">
-      <el-skeleton :rows="4" animated />
+      <CompatSkeleton :rows="4" animated />
     </div>
 
     <!-- 加载失败 —— 必须排在空态**前面**: 两者都是「列表为空」, 但含义相反 -->
-    <el-empty v-else-if="loadFailed" :image-size="120">
+    <CompatEmpty v-else-if="loadFailed" :image-size="120">
       <template #description>
         <p class="empty-desc load-failed">加载待复核队列失败</p>
         <p class="empty-sub">
@@ -361,11 +373,11 @@ function confidenceType(conf: number | null): 'success' | 'warning' | 'danger' |
           ⛔ 这不等于「没有待办」。
         </p>
       </template>
-      <el-button type="primary" @click="fetchPending">重试</el-button>
-    </el-empty>
+      <CompatButton type="primary" @click="fetchPending">重试</CompatButton>
+    </CompatEmpty>
 
     <!-- 空状态 (Rule 5) -->
-    <el-empty
+    <CompatEmpty
       v-else-if="pendingItems.length === 0"
       :image-size="120"
     >
@@ -373,21 +385,21 @@ function confidenceType(conf: number | null): 'success' | 'warning' | 'danger' |
         <p class="empty-desc">✅ 暂无待复核列映射</p>
         <p class="empty-sub">所有上传列均已成功映射到受控字典，或尚未上传 Excel 文件</p>
       </template>
-    </el-empty>
+    </CompatEmpty>
 
     <!-- 按 upload 分组展示 -->
     <div v-else class="groups-wrapper">
-      <el-card
+      <UCard
         v-for="uploadId in uploadIds"
         :key="uploadId"
         class="upload-group"
-        shadow="never"
+        variant="outline"
       >
         <!-- 分组标题: Rule 2 — 上下文 -->
         <template #header>
           <div class="group-header">
             <div class="group-title">
-              <el-tag type="info" size="small">Upload {{ uploadId }}</el-tag>
+              <CompatTag type="info" size="small">Upload {{ uploadId }}</CompatTag>
               <span class="template-key">
                 模板: {{ groupedByUpload[uploadId]?.[0]?.template_key ?? '—' }}
               </span>
@@ -395,73 +407,73 @@ function confidenceType(conf: number | null): 'success' | 'warning' | 'danger' |
                 {{ groupedByUpload[uploadId]?.length ?? 0 }} 列待复核
               </span>
             </div>
-            <el-button
+            <CompatButton
               size="small"
               text
               @click="toggleAll(uploadId)"
             >
               全选/取消
-            </el-button>
+            </CompatButton>
           </div>
         </template>
 
         <!-- 表格 -->
-        <el-table
+        <CompatTable
           :data="groupedByUpload[uploadId]"
           size="small"
           row-key="id"
         >
           <!-- 多选列 -->
-          <el-table-column width="48">
+          <CompatTableColumn width="48">
             <template #default="{ row }">
-              <el-checkbox
+              <CompatCheckbox
                 :model-value="selectedIds.has(row.id)"
                 @change="toggleRow(row)"
               />
             </template>
-          </el-table-column>
+          </CompatTableColumn>
 
           <!-- Rule 2: 上下文 — 原始列名 -->
-          <el-table-column prop="column_name" label="原始列名" min-width="140">
+          <CompatTableColumn prop="column_name" label="原始列名" min-width="140">
             <template #default="{ row }">
               <span class="column-name">{{ row.column_name }}</span>
             </template>
-          </el-table-column>
+          </CompatTableColumn>
 
           <!-- Rule 2: 系统检测到的猜测 -->
-          <el-table-column label="系统猜测" min-width="150">
+          <CompatTableColumn label="系统猜测" min-width="150">
             <template #default="{ row }">
               <div class="detection-info">
-                <el-tag
+                <CompatTag
                   v-if="row.detected_standard"
                   size="small"
                   type="info"
                 >
                   {{ row.detected_standard }}
-                </el-tag>
+                </CompatTag>
                 <span v-else class="no-detection">未检测到</span>
-                <el-tag
+                <CompatTag
                   size="small"
                   :type="confidenceType(row.detected_confidence)"
                   class="conf-tag"
                 >
                   {{ confidenceLabel(row.detected_confidence) }}
-                </el-tag>
+                </CompatTag>
               </div>
             </template>
-          </el-table-column>
+          </CompatTableColumn>
 
           <!-- Rule 2: 检测方式 -->
-          <el-table-column prop="detected_method" label="方式" width="90">
+          <CompatTableColumn prop="detected_method" label="方式" width="90">
             <template #default="{ row }">
               <span class="method-label">{{ row.detected_method ?? '—' }}</span>
             </template>
-          </el-table-column>
+          </CompatTableColumn>
 
-          <!-- Rule 3: 人工确认字段 — el-select + el-option-group, 禁自由文本 -->
-          <el-table-column label="确认 canonical 字段" min-width="220">
+          <!-- Rule 3: 人工确认字段 — CompatSelect + CompatOptionGroup, 禁自由文本 -->
+          <CompatTableColumn label="确认 canonical 字段" min-width="220">
             <template #default="{ row }">
-              <el-select
+              <CompatSelect
                 v-model="row._confirmed_standard"
                 placeholder="选择字段..."
                 filterable
@@ -470,12 +482,12 @@ function confidenceType(conf: number | null): 'success' | 'warning' | 'danger' |
                 style="width: 100%"
                 :loading="loadingFields"
               >
-                <el-option-group
+                <CompatOptionGroup
                   v-for="group in canonicalOptionGroups"
                   :key="group.label"
                   :label="group.label"
                 >
-                  <el-option
+                  <CompatOption
                     v-for="field in group.options"
                     :key="field.standard_name"
                     :label="field.standard_name"
@@ -484,31 +496,31 @@ function confidenceType(conf: number | null): 'success' | 'warning' | 'danger' |
                     <div class="field-option">
                       <span class="field-name">{{ field.standard_name }}</span>
                       <span class="field-desc">{{ field.description }}</span>
-                      <el-tag size="small" type="info" class="field-cat">{{ field.category }}</el-tag>
+                      <CompatTag size="small" type="info" class="field-cat">{{ field.category }}</CompatTag>
                     </div>
-                  </el-option>
-                </el-option-group>
-              </el-select>
+                  </CompatOption>
+                </CompatOptionGroup>
+              </CompatSelect>
             </template>
-          </el-table-column>
+          </CompatTableColumn>
 
           <!-- 上传时间 -->
-          <el-table-column label="进队时间" width="130">
+          <CompatTableColumn label="进队时间" width="130">
             <template #default="{ row }">
               <span class="time-label">
                 {{ row.created_at ? new Date(row.created_at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—' }}
               </span>
             </template>
-          </el-table-column>
-        </el-table>
-      </el-card>
+          </CompatTableColumn>
+        </CompatTable>
+      </UCard>
     </div>
 
     <!-- 底部操作栏 (当有选中且有字段时浮现) -->
     <div v-if="confirmableSelected.length > 0" class="sticky-action-bar">
-      <el-icon :size="16"><InfoFilled /></el-icon>
+      <CompatIcon :size="16" icon="i-lucide-info" />
       已选 {{ selectedIds.size }} 行，其中 {{ confirmableSelected.length }} 行已选择 canonical 字段
-      <el-button
+      <CompatButton
         type="primary"
         size="small"
         :loading="confirming"
@@ -516,7 +528,7 @@ function confidenceType(conf: number | null): 'success' | 'warning' | 'danger' |
         @click="confirmSelected"
       >
         确认并写入 pin
-      </el-button>
+      </CompatButton>
     </div>
   </div>
 </template>

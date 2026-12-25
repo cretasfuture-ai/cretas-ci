@@ -4,6 +4,7 @@
  * 也不再有手敲「上传记录编号」的输入框, 旧书签 ?upload_id= 不会自动加载某个上传文件。
  */
 import { flushPromises, mount } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ElementPlus from 'element-plus';
 import { describe, expect, it, vi } from 'vitest';
 import { i18n } from '@/i18n';
@@ -13,6 +14,14 @@ const h = vi.hoisted(() => ({
   canViewPrice: true,
   analyzeChart: vi.fn().mockResolvedValue({ success: true, analysis: '' }),
   get: vi.fn(), batchGenerate: vi.fn(), exportPDF: vi.fn(), exportPPT: vi.fn(), exportExcel: vi.fn(), render: vi.fn(),
+}));
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
 }));
 vi.mock('@/api/request', async original => ({ ...(await original<typeof import('@/api/request')>()), get: h.get }));
 vi.mock('@/api/smartbi/financial-dashboard', async original => ({
@@ -45,10 +54,58 @@ vi.mock('@/utils/echarts', () => ({
   },
 }));
 
+const testStubs = {
+  ...nuxtPilotStubs,
+  UPopover: {
+    props: ['open'],
+    template: '<div class="u-popover-stub"><slot /><div v-if="open !== false"><slot name="content" /></div></div>',
+  },
+  USelectMenu: {
+    props: ['items', 'modelValue', 'placeholder', 'ariaLabel', 'disabled', 'portal'],
+    emits: ['update:modelValue', 'update:open'],
+    data() {
+      return { isOpen: false };
+    },
+    computed: {
+      flatItems(): Array<{ value: unknown; label: string }> {
+        const list = (this as { items?: unknown[] }).items ?? [];
+        return list.flat() as Array<{ value: unknown; label: string }>;
+      },
+      selectedLabel(): string {
+        const mv = (this as { modelValue?: unknown }).modelValue;
+        const found = (this as { flatItems: Array<{ value: unknown; label: string }> }).flatItems.find(i => i.value === mv);
+        return found ? found.label : String((this as { placeholder?: string }).placeholder ?? '');
+      },
+    },
+    methods: {
+      toggle() {
+        const self = this as { isOpen: boolean; $emit: (e: string, v: unknown) => void };
+        self.isOpen = !self.isOpen;
+        self.$emit('update:open', self.isOpen);
+      },
+      pick(item: { value: unknown }) {
+        const self = this as { isOpen: boolean; $emit: (e: string, v: unknown) => void };
+        self.$emit('update:modelValue', item.value);
+        self.isOpen = false;
+        self.$emit('update:open', false);
+      },
+    },
+    template: `
+      <div class="u-select-menu-stub" @click="toggle">
+        <button type="button" role="combobox" :aria-label="ariaLabel" :aria-expanded="isOpen" :disabled="disabled">{{ selectedLabel }}</button>
+        <teleport to="body">
+          <div v-if="isOpen" role="listbox">
+            <div v-for="item in flatItems" :key="String(item.value)" role="option" @click.stop="pick(item)">{{ item.label }}</div>
+          </div>
+        </teleport>
+      </div>`,
+  },
+};
+
 describe('FinancialDashboardPBI', () => {
   it('toolbar is real DOM (not inside a native template), no upload-id box, old ?upload_id is ignored', async () => {
     h.get.mockResolvedValue({ success: true, data: [] });
-    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus] } });
+    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus], stubs: testStubs } });
     await flushPromises();
     const trigger = view.get('[data-testid="period-trigger"]');
     expect(trigger.element.closest('template')).toBeNull();
@@ -74,13 +131,13 @@ describe('FinancialDashboardPBI', () => {
       id: 705, fileName: '财务报表.xlsx', originalFileName: '财务报表.xlsx', sheetName: '利润表',
       tableType: 'FINANCE', rowCount: 12, columnCount: 4, status: 'COMPLETED', createdAt: '2026-12-18T00:00:00Z',
     }, { id: 706, fileName: '另一份.xlsx', originalFileName: '另一份.xlsx', sheetName: '余额表' }] });
-    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus] } });
+    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus], stubs: testStubs } });
     await flushPromises();
     const sourceSelect = view.get('[data-testid="financial-upload-select"]');
     const label = i18n.global.t('common.ask.sourceSelect');
     expect(sourceSelect.text()).toContain(label);
     expect(sourceSelect.get('[role="combobox"]').attributes('aria-label')).toBe(label);
-    await sourceSelect.trigger('click');
+    await sourceSelect.get('[role="combobox"]').trigger('click');
     await flushPromises();
     expect(document.body.textContent).toContain('财务报表.xlsx · 利润表');
     expect(h.batchGenerate).not.toHaveBeenCalled();
@@ -104,12 +161,12 @@ describe('FinancialDashboardPBI', () => {
     expect(h.batchGenerate.mock.calls[0][0]).not.toHaveProperty('raw_data');
     expect(sourceSelect.text()).toContain('财务报表.xlsx · 利润表');
     onTestFinished(() => view.unmount());
-    await view.get('.slicer-group .el-check-tag').trigger('click');
+    await view.get('.slicer-group .slicer-check-tag').trigger('click');
     await flushPromises();
     expect(h.batchGenerate.mock.lastCall![0].filters).toEqual({ 区域: ['华东'] });
 
     const command = async (label: string, value: string) => {
-      const menu = view.findAllComponents({ name: 'ElDropdown' }).find(item => item.text().includes(label));
+      const menu = view.findAllComponents({ name: 'CompatDropdown' }).find(item => item.text().includes(label));
       expect(menu).toBeDefined();
       menu!.vm.$emit('command', value);
       await flushPromises();
@@ -135,7 +192,7 @@ describe('FinancialDashboardPBI', () => {
       dashboard.confirmAnnotation();
     };
     annotate('only-705');
-    await sourceSelect.trigger('click');
+    await sourceSelect.get('[role="combobox"]').trigger('click');
     await flushPromises();
     const second = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'))
       .find(item => item.textContent?.includes('另一份.xlsx'));
@@ -191,7 +248,7 @@ describe('FinancialDashboardPBI', () => {
     h.get.mockResolvedValue({ success: true, data: [] });
     const view = mount(FinancialDashboardPBI, { global: {
       plugins: [ElementPlus],
-      stubs: { ElPopover: { template: '<div><slot name="reference"/><slot/></div>' }, PeriodSelector: true },
+      stubs: { ...testStubs, CompatPopover: { template: '<div><slot name="reference"/><slot/></div>' }, PeriodSelector: true },
     } });
     const downloads: string[] = [];
     vi.stubGlobal('IntersectionObserver', class {
@@ -223,7 +280,7 @@ describe('FinancialDashboardPBI', () => {
     selector.vm.$emit('update:modelValue', { type: 'year', year: 2024, value: '2024', allHistory: false });
     await view.get('[data-testid="period-apply"]').trigger('click');
     h.batchGenerate.mockResolvedValueOnce(response(old));
-    view.findAllComponents({ name: 'ElDropdown' }).find(menu => menu.text().includes('更多'))!.vm.$emit('command', 'demo');
+    view.findAllComponents({ name: 'CompatDropdown' }).find(menu => menu.text().includes('更多'))!.vm.$emit('command', 'demo');
     await flushPromises();
     expect(h.batchGenerate.mock.lastCall![0]).toMatchObject(old);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -241,7 +298,7 @@ describe('FinancialDashboardPBI', () => {
         ['excel', h.exportExcel, `财务分析数据_${suffix}.xlsx`],
       ] as const) {
         api.mockResolvedValueOnce(new Blob());
-        view.findAllComponents({ name: 'ElDropdown' }).find(menu => menu.text().includes('导出报告'))!.vm.$emit('command', format);
+        view.findAllComponents({ name: 'CompatDropdown' }).find(menu => menu.text().includes('导出报告'))!.vm.$emit('command', format);
         await vi.advanceTimersByTimeAsync(1500);
         expect.soft(api.mock.lastCall![0]).toMatchObject(expectedPeriod);
         expect.soft(downloads.shift()).toBe(filename);
@@ -325,7 +382,7 @@ describe('FinancialDashboardPBI', () => {
     }
     h.batchGenerate.mockResolvedValueOnce(quantity);
     h.batchGenerate.mockResolvedValueOnce({ ...quantity, headline: null, charts: [], unavailableCharts: [] });
-    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus] } });
+    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus], stubs: testStubs } });
     onTestFinished(() => {
       view.unmount();
       h.canViewPrice = true;
@@ -336,7 +393,7 @@ describe('FinancialDashboardPBI', () => {
       await flushPromises();
     };
     const load = async (id: number) => {
-      await view.get('[data-testid="financial-upload-select"]').trigger('click');
+      await view.get('[data-testid="financial-upload-select"] [role="combobox"]').trigger('click');
       await flushPromises();
       Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'))
         .find(item => item.textContent?.includes(`来源${id}.xlsx`))!.click();
@@ -418,10 +475,10 @@ describe('FinancialDashboardPBI', () => {
         tableData: { headers: ['科目', '数量'], rows: [['收入', 100], ['零值', 0], { label: '对象行', values: [12] }] },
         echartsOption: { series: [{ type: 'bar', name: '数量', data: [12] }] } }],
     });
-    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus] } });
+    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus], stubs: testStubs } });
     onTestFinished(() => view.unmount());
     await flushPromises();
-    await view.get('[data-testid="financial-upload-select"]').trigger('click');
+    await view.get('[data-testid="financial-upload-select"] [role="combobox"]').trigger('click');
     await flushPromises();
     Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'))
       .find(item => item.textContent?.includes('数量表.xlsx'))!.click();
@@ -461,7 +518,7 @@ describe('FinancialDashboardPBI', () => {
         .toEqual([['收入', '100'], ['零值', '0'], ['对象行', '12']]);
     };
     checkTable('.dash-content');
-    view.findAllComponents({ name: 'ElDropdown' }).find(menu => menu.text().includes('更多'))!.vm.$emit('command', 'view:grid');
+    view.findAllComponents({ name: 'CompatDropdown' }).find(menu => menu.text().includes('更多'))!.vm.$emit('command', 'view:grid');
     await flushPromises();
     expect(view.findAll('[data-chart-type]').map(card => card.attributes('data-chart-type'))).toEqual(['upload_quantities']);
     expect(view.get('[data-chart-type="upload_quantities"]').text()).not.toContain('AI分析');
@@ -485,7 +542,7 @@ describe('FinancialDashboardPBI', () => {
       disconnect() {}
     });
     h.get.mockResolvedValue({ success: true, data: [] });
-    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus] } });
+    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus], stubs: testStubs } });
     onTestFinished(() => {
       view.unmount();
       for (const instance of init.mock.results) {
@@ -585,7 +642,7 @@ describe('FinancialDashboardPBI', () => {
     });
     h.exportPDF.mockImplementation(api.exportPDF);
     h.get.mockResolvedValue({ success: true, data: [] });
-    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus] } });
+    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus], stubs: testStubs } });
     onTestFinished(() => {
       view.unmount();
       headers.mockRestore();

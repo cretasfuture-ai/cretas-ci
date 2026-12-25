@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { Chip, Icon } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { statusKey } from '../../utils/statusKey';
@@ -124,6 +124,9 @@ export const BatchStatusBadge: React.FC<BatchStatusBadgeProps> = ({
   return (
     <Chip
       mode="flat"
+      icon={() => (
+        <Icon source={config.icon} size={size === 'small' ? 14 : size === 'large' ? 20 : 16} color={config.color} />
+      )}
       textStyle={[
         styles.chipText,
         { color: config.color },
@@ -136,10 +139,7 @@ export const BatchStatusBadge: React.FC<BatchStatusBadgeProps> = ({
       ]}
       compact={size === 'small'}
     >
-      <View style={styles.chipContent}>
-        <Icon source={config.icon} size={size === 'small' ? 14 : size === 'large' ? 20 : 16} color={config.color} />
-        <Text style={{ marginLeft: 4, color: config.color }}>{config.label}</Text>
-      </View>
+      {config.label}
     </Chip>
   );
 };
@@ -147,21 +147,25 @@ export const BatchStatusBadge: React.FC<BatchStatusBadgeProps> = ({
 const styles = StyleSheet.create({
   chip: {
     borderRadius: 16,
-  },
-  chipContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    alignSelf: 'flex-start',
+    flexShrink: 0,
+    minHeight: 28,
   },
   chipText: {
     fontWeight: '600',
     fontSize: 13,
+    lineHeight: 18,
+    marginVertical: 4,
   },
   chipTextSmall: {
     fontSize: 11,
+    lineHeight: 16,
+    marginVertical: 3,
   },
   chipTextLarge: {
     fontSize: 15,
+    lineHeight: 20,
+    marginVertical: 5,
   },
 });
 

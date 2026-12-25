@@ -792,7 +792,10 @@ export default function ProductionPlanManagementScreen() {
                           styles.planTypeChip,
                           { backgroundColor: `${getPlanTypeColor(plan.planType)}15` },
                         ]}
-                        textStyle={{ color: getPlanTypeColor(plan.planType), fontSize: 10 }}
+                        textStyle={[
+                          styles.chipTextCompact,
+                          { color: getPlanTypeColor(plan.planType), fontSize: 11 },
+                        ]}
                       >
                         {getPlanTypeText(plan.planType)}
                       </Chip>
@@ -807,10 +810,13 @@ export default function ProductionPlanManagementScreen() {
                           styles.conversionChip,
                           { backgroundColor: plan.conversionRateConfigured ? '#E8F5E920' : '#FFF3E020' },
                         ]}
-                        textStyle={{
-                          color: plan.conversionRateConfigured ? '#4CAF50' : '#FF9800',
-                          fontSize: 11,
-                        }}
+                        textStyle={[
+                          styles.chipTextCompact,
+                          {
+                            color: plan.conversionRateConfigured ? '#4CAF50' : '#FF9800',
+                            fontSize: 11,
+                          },
+                        ]}
                       >
                         {plan.conversionRateConfigured
                           ? `${((plan.conversionRate ?? 0) * 100).toFixed(0)}%`
@@ -824,7 +830,10 @@ export default function ProductionPlanManagementScreen() {
                           styles.statusChip,
                           { backgroundColor: `${getStatusColor(plan.status)}20` },
                         ]}
-                        textStyle={{ color: getStatusColor(plan.status) }}
+                        textStyle={[
+                          styles.chipTextCompact,
+                          { color: getStatusColor(plan.status), fontSize: 12 },
+                        ]}
                       >
                         {getStatusText(plan.status)}
                       </Chip>
@@ -1548,30 +1557,36 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     gap: 4,
     flex: 1,
+    marginRight: 8,
   },
   planTitleRight: {
     flexDirection: 'column',
     alignItems: 'flex-end',
     gap: 4,
+    flexShrink: 0,
   },
   planNumber: {
     fontSize: 16,
     fontWeight: 'bold',
   },
+  chipTextCompact: {
+    lineHeight: 16,
+    marginVertical: 4,
+  },
   planTypeChip: {
-    height: 24,
+    minHeight: 28,
     alignSelf: 'flex-start',
     flexShrink: 0,
-    minWidth: 90,
   },
   conversionChip: {
-    height: 26,
-    minWidth: 70,
+    minHeight: 28,
+    alignSelf: 'flex-end',
     flexShrink: 0,
   },
   statusChip: {
-    height: 28,
-    minWidth: 80,
+    minHeight: 28,
+    alignSelf: 'flex-end',
+    flexShrink: 0,
   },
   divider: {
     marginVertical: 12,

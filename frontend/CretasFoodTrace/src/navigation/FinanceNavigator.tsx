@@ -134,7 +134,7 @@ export default function FinanceNavigator() {
       {hasModulePermission(user, 'batch_cost_analysis') && (
         <Tab.Screen name="BatchCostTab" component={BatchCostStack}
           options={{ title: t('batchCost.title'), tabBarButtonTestID: 'batch-cost-tab',
-            tabBarIcon: ({ color, size }) => <Icon source="calculator-outline" color={color} size={size} /> }} />
+            tabBarIcon: ({ color, size }) => <Icon source="calculator-variant-outline" color={color} size={size} /> }} />
       )}
       {operatingReportsEnabled && (
         <Tab.Screen name="FinanceOperatingReportsTab" component={OperatingReportStackNavigator}

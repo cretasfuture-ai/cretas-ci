@@ -17,8 +17,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class B567PermissionAuditContractTest {
-    private static final List<String> REVIEW = List.of("bom_expansion_calculate", "business_link_query",
-            "material_worker_count", "print_document", "scale_protocol_detect");
+    private static final List<String> REVIEW = List.of("bom_expansion_calculate", "bom_recipe_query",
+            "business_link_query", "material_worker_count", "print_document", "scale_protocol_detect");
 
     @Test
     void scannerCoversEveryReviewTarget() throws Exception {

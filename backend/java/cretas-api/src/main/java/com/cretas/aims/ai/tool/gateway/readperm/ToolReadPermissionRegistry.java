@@ -43,7 +43,7 @@ public final class ToolReadPermissionRegistry {
             "alert_active", "alert_by_equipment", "alert_by_level", "alert_diagnose", "alert_list",
             "alert_stats", "alert_triage", "equipment_breakdown_report", // EquipmentAlerts
             "attendance_history", "attendance_status", "attendance_today", // TimeClock self
-            "bom_recipe_query", "bom_reverse_query", "bom_version_history", // BomRecipe / ReverseQuery / Version
+            "bom_reverse_query", "bom_version_history", // ReverseQuery / Version
             "camera_detail", "camera_events", "camera_list", "camera_status", "camera_streams",
             "isapi_smart_capabilities_query", // IsapiDevice / IsapiSmartAnalysis
             "factory_material_requisition_query_pending", "reusable_container_query",
@@ -78,7 +78,7 @@ public final class ToolReadPermissionRegistry {
     static final Set<String> ROLE_TOOLS = Set.of("pricing_strategy_list", "pricing_test_calculate",
             "alert_event_query", "notify_log_query", "operation_log_query", "rule_test_evaluate",
             "canvas_product_work_process_draft_preview", "supplier_delivery_eta",
-            "bom_expansion_calculate", "business_link_query", "material_worker_count",
+            "bom_expansion_calculate", "bom_recipe_query", "business_link_query", "material_worker_count",
             "print_document", "scale_protocol_detect");
 
     public static final Map<String, Set<String>> ROLE_DECLARATIONS = Map.of(
@@ -86,6 +86,8 @@ public final class ToolReadPermissionRegistry {
             // persisted role used for the production-planner workdesk in this schema.
             "bom_expansion_calculate", Set.of("factory_super_admin", "production_manager",
                     "workshop_supervisor", "dispatcher", "warehouse_manager"),
+            "bom_recipe_query", Set.of("factory_super_admin", "production_manager", "production_clerk",
+                    "workshop_supervisor", "dispatcher", "warehouse_manager", "finance_manager"),
             "business_link_query", Set.of("factory_super_admin", "production_manager",
                     "procurement_manager", "sales_manager", "finance_manager", "warehouse_manager"),
             "material_worker_count", Set.of("factory_super_admin", "production_manager",

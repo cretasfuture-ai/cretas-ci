@@ -81,10 +81,10 @@ function PriceListDetailView({ priceList, onClose }: DetailViewProps) {
         <Card style={styles.card}>
           <Card.Content>
             <View style={styles.detailHeader}>
-              <Text variant="titleMedium" style={styles.bold}>{priceList.name}</Text>
+              <Text variant="titleMedium" style={[styles.bold, styles.detailTitle]}>{priceList.name}</Text>
               <Chip
-                style={{ backgroundColor: status.color + '20' }}
-                textStyle={{ color: status.color, fontSize: 12 }}
+                style={[styles.statusChip, { backgroundColor: status.color + '20' }]}
+                textStyle={[styles.statusChipText, { color: status.color, fontSize: 12 }]}
               >
                 {status.label}
               </Chip>
@@ -165,8 +165,8 @@ function PriceListCard({ item, isEffective, onPress }: ListCardProps) {
             )}
           </View>
           <Chip
-            style={{ backgroundColor: status.color + '20', height: 26 }}
-            textStyle={{ color: status.color, fontSize: 11 }}
+            style={[styles.statusChip, { backgroundColor: status.color + '20' }]}
+            textStyle={[styles.statusChipText, { color: status.color, fontSize: 11 }]}
           >
             {status.label}
           </Chip>
@@ -353,8 +353,11 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   cardTitleRow: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 },
+  statusChip: { minHeight: 28, alignSelf: 'center', flexShrink: 0 },
+  statusChipText: { lineHeight: 16, marginVertical: 4 },
   cardRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 },
   bold: { fontWeight: '700' },
+  detailTitle: { flex: 1, marginRight: 8 },
   label: { color: '#909399', fontSize: 13 },
   value: { fontSize: 13, color: '#333' },
 

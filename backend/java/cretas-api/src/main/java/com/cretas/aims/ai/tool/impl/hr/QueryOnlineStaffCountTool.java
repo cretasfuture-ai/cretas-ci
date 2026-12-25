@@ -1,6 +1,7 @@
 package com.cretas.aims.ai.tool.impl.hr;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.repository.TimeClockRecordRepository;
 import com.cretas.aims.service.TimeClockService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,9 @@ public class QueryOnlineStaffCountTool extends AbstractBusinessTool {
 
     @Autowired
     private TimeClockService timeClockService;
+
+    @Autowired
+    private TimeClockRecordRepository timeClockRecordRepository;
 
     @Override
     public String getToolName() {
@@ -60,20 +64,42 @@ public class QueryOnlineStaffCountTool extends AbstractBusinessTool {
         LocalDate today = LocalDate.now();
         Map<String, Object> stats = timeClockService.getAllEmployeesAttendanceStatistics(factoryId, today, today);
 
-        List<Map<String, Object>> employees = (List<Map<String, Object>>) stats.getOrDefault("employees", List.of());
-        long onlineCount = employees.stream()
-                .filter(e -> (int) e.getOrDefault("presentDays", 0) > 0)
-                .count();
+        long onlineCount;
+        long totalEmployees = 0L;
+        Object rawEmployees = stats != null ? stats.get("employees") : null;
+        List<Map<String, Object>> employees = rawEmployees instanceof List<?> list
+                ? (List<Map<String, Object>>) list
+                : List.of();
+        if (timeClockRecordRepository != null) {
+            onlineCount = timeClockRecordRepository.countDistinctUsersByFactoryIdAndClockDateBetween(
+                    factoryId, today.atStartOfDay(), today.plusDays(1).atStartOfDay());
+        } else if (!employees.isEmpty()) {
+            onlineCount = employees.stream()
+                    .filter(e -> toLong(e.get("presentDays")) > 0)
+                    .count();
+        } else {
+            onlineCount = stats != null ? toLong(stats.get("totalRecords")) : 0L;
+        }
+        if (stats != null && stats.get("totalEmployees") instanceof Number totalNum) {
+            totalEmployees = totalNum.longValue();
+        } else if (!employees.isEmpty()) {
+            totalEmployees = employees.size();
+        }
 
-        Map<String, Object> result = new HashMap<>();
+        Map<String, Object> result = new LinkedHashMap<>();
         result.put("onlineCount", onlineCount);
-        result.put("totalEmployees", employees.size());
-        result.put("date", today);
+        result.put("activeEmployeeCount", totalEmployees);
+        result.put("totalEmployees", totalEmployees);
+        result.put("date", today.toString());
 
         return buildSimpleResult(
-                "今日在岗员工 " + onlineCount + " 人，共 " + employees.size() + " 名员工",
+                "今日在岗员工 " + onlineCount + " 人，共 " + totalEmployees + " 名员工",
                 result
         );
+    }
+
+    private static long toLong(Object value) {
+        return value instanceof Number number ? number.longValue() : 0L;
     }
 
     /** spec §8.2 只读查询, 无副作用 */

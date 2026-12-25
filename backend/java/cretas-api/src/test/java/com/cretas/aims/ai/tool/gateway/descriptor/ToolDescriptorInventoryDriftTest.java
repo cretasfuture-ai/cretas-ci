@@ -217,9 +217,10 @@ class ToolDescriptorInventoryDriftTest {
         // 2026-10-29 S6 gated-data rule: 107 tools declare the codes / role gate of the direct API serving their data; S5-12 adds purchase_statistics requiresPermission.
         // Re-review: lineage_query loses its role gate (-1 / -1); the 2 HACCP tools swap role gate for codes (-2 / -2 / +2).
         // 2026-11-03 strict sweep + organizer rulings: role gates and declared codes per GatedDataToolAiPathPermissionTest.
-        // B567: all five factory-configurable read tools now declare both role methods.
-        assertThat(countOverride(tools, flags -> flags.requiresPermission())).isEqualTo(103);
-        assertThat(countOverride(tools, flags -> flags.hasPermission())).isEqualTo(79);
+        // B567: all five factory-configurable read tools now declare both role methods;
+        // bom_recipe_query adds role-gated requiresPermission/hasPermission (+1 each).
+        assertThat(countOverride(tools, flags -> flags.requiresPermission())).isEqualTo(104);
+        assertThat(countOverride(tools, flags -> flags.hasPermission())).isEqualTo(80);
         // Production demand now explicitly requires the sales-order read permission.
         // 2026-12-01: sku_assemble declares production:read_write | rd:read_write (same gate as
         // ProductTypeController#assembleSku, commit 0c0121765c) → 199 → 200.

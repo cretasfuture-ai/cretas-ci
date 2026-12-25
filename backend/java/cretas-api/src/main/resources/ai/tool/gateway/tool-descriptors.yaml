@@ -5702,7 +5702,7 @@ descriptors:
     actionType: READ
     riskLevel: LOW
     supportsPreview: false
-    requiresPermission: false
+    requiresPermission: true
     requiredPermissions: []
     version: "1.0.0"
     domainTags: ["bom"]
@@ -5710,8 +5710,8 @@ descriptors:
       actionType: false
       riskLevel: false
       supportsPreview: false
-      requiresPermission: false
-      hasPermission: false
+      requiresPermission: true
+      hasPermission: true
       requiredPermissions: false
       version: false
       domainTags: false

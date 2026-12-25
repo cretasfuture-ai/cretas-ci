@@ -2,8 +2,8 @@ import { useT } from '@/i18n-pilot/useT';
 
 const stockKeys: Record<string, string> = {
   AVAILABLE: 'available', DEPLETED: 'depleted', EXPIRED: 'expired', FROZEN: 'frozen',
-  REVERSED: 'reversed', DEFECTIVE: 'defective', PENDING_INSPECTION: 'pending',
-  COMPANY_OWNED: 'company', CUSTOMER_OWNED: 'customer',
+  REVERSED: 'reversed', DEFECTIVE: 'defective', QUARANTINED: 'defective', HOLD: 'frozen',
+  PENDING_INSPECTION: 'pending', COMPANY_OWNED: 'company', CUSTOMER_OWNED: 'customer',
 };
 
 export function stockKey(code: unknown): string {

@@ -205,9 +205,18 @@ class FinancialPDFGenerator:
         return buffer.getvalue()
 
     def _period_label(self, year, period_type, start_month, end_month):
-        if period_type == 'year':
+        if period_type == 'all':
+            return "全部历史"
+        if period_type == 'year' and start_month == 1 and end_month == 12:
             return f"{year}年度"
-        elif period_type == 'month' and start_month == end_month:
+        if period_type == 'quarter' or (
+            start_month is not None and end_month is not None
+            and start_month % 3 == 1 and end_month == start_month + 2
+        ):
+            quarter = (start_month + 2) // 3
+            return f"{year}年Q{quarter}"
+        if (period_type == 'month' or start_month == end_month) and start_month is not None:
             return f"{year}年{start_month}月"
-        else:
-            return f"{year}年{start_month}-{end_month}月"
+        if start_month == 1 and end_month == 12:
+            return f"{year}年度"
+        return f"{year}年{start_month}-{end_month}月"

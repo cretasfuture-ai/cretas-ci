@@ -473,15 +473,21 @@ public class MobileController {
     public ApiResponse<Void> changePassword(
             @Parameter(description = "访问令牌", example = "Bearer eyJhbGciOiJIUzI1NiJ9...")
             @RequestHeader(value = "Authorization", required = false) String authorization,
-            @Parameter(description = "原密码", required = true, example = "OldPass@123")
-            @RequestParam String oldPassword,
-            @Parameter(description = "新密码", required = true, example = "NewPass@456")
-            @RequestParam String newPassword,
+            @Parameter(description = "原密码", example = "OldPass@123")
+            @RequestParam(required = false) String oldPassword,
+            @Parameter(description = "新密码", example = "NewPass@456")
+            @RequestParam(required = false) String newPassword,
+            @RequestBody(required = false) Map<String, String> body,
             HttpServletRequest httpRequest) {
+        String resolvedOld = oldPassword != null ? oldPassword : (body != null ? body.get("oldPassword") : null);
+        String resolvedNew = newPassword != null ? newPassword : (body != null ? body.get("newPassword") : null);
+        if (resolvedOld == null || resolvedOld.isBlank() || resolvedNew == null || resolvedNew.isBlank()) {
+            throw new com.cretas.aims.exception.BusinessException(400, "请输入原密码和新密码");
+        }
         String token = resolveToken(authorization, httpRequest);
         UserDTO user = mobileService.getUserFromToken(token);
         log.info("修改密码: userId={}", user.getId());
-        mobileService.changePassword(user.getId(), oldPassword, newPassword);
+        mobileService.changePassword(user.getId(), resolvedOld, resolvedNew);
         return ApiResponse.success("密码修改成功", null);
     }
 

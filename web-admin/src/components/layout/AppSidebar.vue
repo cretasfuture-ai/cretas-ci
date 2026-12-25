@@ -23,6 +23,7 @@ import {
 } from '@element-plus/icons-vue';
 import { factoryMenuForType, wholesaleWorkdeskTitles, platformMenuConfig, financeManagerMenu, projectSmartBiMenu, MENU_SECTION_TITLES, type MenuItem, type MenuSection } from './menuConfig';
 import { isSmartBiTrial, smartBiPaths } from '@/router/smartBiNavigation';
+import { pageModule } from '@/router/guards';
 import { resolveWorkspaceFactoryType, resolveWorkspaceFactoryTypeFromUser } from '@/config/workspaces';
 import SidebarMenuNode from './SidebarMenuNode.vue';
 import MenuSearch from './MenuSearch.vue';
@@ -266,7 +267,17 @@ function canSeeMenuNode(item: MenuItem): boolean {
     );
   }
   // 从原分组搬出来的叶子，原父组也必须可见（与搬家前「父组隐藏 ⇒ 子项隐藏」等价）。
-  const ancestorsVisible = (item.guardAncestors ?? []).map((ancestor) => canSeeMenuItem(ancestor)).every(Boolean);
+  // 当叶子通过 pageModule 获得了角色专属跨模块入口（如 warehouse_manager 的 /smart-bi/analysis），
+  // 若原父组只是因为旧模块权限不可见，则以叶子的 pageModule 为准，保持菜单与守卫一致。
+  const effectiveLeafModule = pageModule(permissionStore.currentRole, item.path, { module: item.module });
+  const hasRoleModuleOverride = effectiveLeafModule !== undefined && effectiveLeafModule !== item.module;
+  const ancestorsVisible = (item.guardAncestors ?? [])
+    .map((ancestor) => canSeeMenuItem(
+      hasRoleModuleOverride && ancestor.module === item.module
+        ? { ...ancestor, module: effectiveLeafModule }
+        : ancestor,
+    ))
+    .every(Boolean);
   return own && ancestorsVisible;
 }
 
@@ -277,7 +288,9 @@ function canSeeMenuItem(item: MenuItem): boolean {
   const factoryType = effectiveFactoryType.value || authFactoryType;
   const disabledSet = disabledSidebarModules.value;
   const currentRole = permissionStore.currentRole;
-  const canAccess = permissionStore.canAccess(item.module);
+  const baseAccess = permissionStore.canAccess(item.module);
+  const effectiveModule = pageModule(currentRole, item.path, { module: item.module }) || item.module;
+  const canAccess = effectiveModule === item.module ? baseAccess : permissionStore.canAccess(effectiveModule);
   const factoryAnalyticsHidden = isFactoryAnalyticsGroupHidden(
     factoryType, item.path, factoryAnalyticsTurnedOff.value,
   );

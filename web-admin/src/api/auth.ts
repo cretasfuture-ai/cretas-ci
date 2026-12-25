@@ -22,6 +22,7 @@ interface LoginData {
   factoryType?: string;
   businessDomain?: string;
   permissions?: string[];
+  usingDefaultPassword?: boolean;
 }
 
 /**

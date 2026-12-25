@@ -1029,5 +1029,17 @@
   "warehouse.byWarehouse.empty.kind.products": "成品",
   "warehouse.byWarehouse.empty.warehouseEmpty": "该仓库暂无{kind}批次",
   "warehouse.byWarehouse.empty.noMatchWithQuery": "没有找到与\"{query}\"匹配的{kind}批次（该仓库共有 {total} 个{kind}批次，试试清空搜索词）",
-  "warehouse.byWarehouse.empty.noMatch": "没有找到匹配的{kind}批次（该仓库共有 {total} 个{kind}批次，试试清空搜索词）"
+  "warehouse.byWarehouse.empty.noMatch": "没有找到匹配的{kind}批次（该仓库共有 {total} 个{kind}批次，试试清空搜索词）",
+  "warehouse.fgStock.quarantinedStock": "隔离/冻结库存",
+  "warehouse.shipments.reject": "拒绝",
+  "warehouse.shipments.rejectDialogTitle": "拒绝发货单",
+  "warehouse.shipments.rejectDialogDescription": "填写拒绝原因后将发货单退回给销售",
+  "warehouse.shipments.deliveryNumber": "发货单号",
+  "warehouse.shipments.customer": "客户",
+  "warehouse.shipments.rejectReasonLabel": "拒绝原因",
+  "warehouse.shipments.rejectReasonPlaceholder": "请填写拒绝发货的具体原因（如库存不足、批次待检、包装不符等）",
+  "warehouse.shipments.rejectReasonRequired": "请填写拒绝原因",
+  "warehouse.shipments.rejectConfirm": "确认拒绝",
+  "warehouse.shipments.rejectSuccess": "发货单已拒绝并退回",
+  "warehouse.shipments.rejectFailed": "拒绝发货单失败，请稍后重试"
 }

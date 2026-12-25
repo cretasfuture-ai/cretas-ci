@@ -108,6 +108,8 @@ public class MobileDTO {
         private UserProfile profile;
         @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
         private LocalDateTime lastLoginTime;
+        /** HR-113: true when the user authenticated with the default initial password (non-blocking prompt). */
+        private Boolean usingDefaultPassword;
 
         /**
          * accessToken 别名（兼容前端）

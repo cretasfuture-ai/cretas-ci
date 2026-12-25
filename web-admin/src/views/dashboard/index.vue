@@ -19,6 +19,7 @@ import { getDashboardComponent } from '@/components/dashboard';
 import PendingApprovalsWidget from '@/components/dashboard/PendingApprovalsWidget.vue';
 import PendingTransferConfirmWidget from '@/components/dashboard/PendingTransferConfirmWidget.vue';
 import BlacklakeProductionOverview from '@/components/dashboard/BlacklakeProductionOverview.vue';
+import DashboardAiDock from '@/components/dashboard/DashboardAiDock.vue';
 import { useBlacklakeOverview } from '@/composables/useBlacklakeOverview';
 
 const authStore = useAuthStore();
@@ -96,6 +97,7 @@ const productionDashboardProps = computed(() => displaysProduction.value ? { sho
       :key="requiresAccountScope ? pendingScope : undefined"
       v-bind="productionDashboardProps"
     />
+    <DashboardAiDock />
   </div>
 </template>
 

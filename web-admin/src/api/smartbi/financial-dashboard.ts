@@ -176,7 +176,39 @@ export async function listTemplates(): Promise<TemplatesResponse> {
  * chart images can take 30-90s server-side; prior version had no timeout
  * so a hung server connection locked the loading spinner forever.
  */
-export async function exportPPT(data: PPTExportRequest, { isCurrent }: { isCurrent?: () => boolean } = {}): Promise<Blob | null> {
+export interface ExportFileResult {
+  blob: Blob;
+  filename: string | null;
+}
+
+const exportBlobFilenames = new WeakMap<Blob, string>();
+
+/** Returns the server Content-Disposition filename recorded for a downloaded export Blob, if any. */
+export function getExportFilename(blob: Blob | null | undefined): string | null {
+  return blob ? (exportBlobFilenames.get(blob) ?? null) : null;
+}
+
+function recordBlobFilename(blob: Blob, filename: string | null): Blob {
+  if (filename) exportBlobFilenames.set(blob, filename);
+  return blob;
+}
+
+function extractDispositionFilename(response: Response): string | null {
+  const header = response.headers?.get?.('content-disposition');
+  if (!header) return null;
+  const utf8Match = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/i.exec(header);
+  if (utf8Match?.[1]) {
+    try {
+      const decoded = decodeURIComponent(utf8Match[1].trim()).replace(/[/\\]/g, '_');
+      if (decoded) return decoded;
+    } catch { /* fall through */ }
+  }
+  const plainMatch = /filename\s*=\s*"([^"]+)"|filename\s*=\s*([^;]+)/i.exec(header);
+  const raw = (plainMatch?.[1] || plainMatch?.[2] || '').trim().replace(/[/\\]/g, '_');
+  return raw || null;
+}
+
+export async function exportPPTWithMeta(data: PPTExportRequest, { isCurrent }: { isCurrent?: () => boolean } = {}): Promise<ExportFileResult | null> {
   const EXPORT_TIMEOUT_MS = 180000; // 3 min
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), EXPORT_TIMEOUT_MS);
@@ -196,7 +228,10 @@ export async function exportPPT(data: PPTExportRequest, { isCurrent }: { isCurre
     if (!response.ok) {
       throw new Error(`PPT导出失败: HTTP ${response.status}`);
     }
-    return await response.blob();
+    return {
+      blob: await response.blob(),
+      filename: extractDispositionFilename(response),
+    };
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       console.error('exportPPT 超时 (>3分钟)');
@@ -207,6 +242,11 @@ export async function exportPPT(data: PPTExportRequest, { isCurrent }: { isCurre
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+export async function exportPPT(data: PPTExportRequest, opts: { isCurrent?: () => boolean } = {}): Promise<Blob | null> {
+  const res = await exportPPTWithMeta(data, opts);
+  return res ? recordBlobFilename(res.blob, res.filename) : null;
 }
 
 export interface ExcelExportRequest {
@@ -232,16 +272,17 @@ export interface PDFExportRequest {
   company_name?: string;
   year?: number;
   period_type?: string;
+  period_label?: string;
   start_month?: number;
   end_month?: number;
   kpi_summary?: Record<string, unknown>;
 }
 
 /**
- * Export dashboard as Excel — returns a Blob via raw fetch (binary response).
+ * Export dashboard as Excel — returns a Blob + Content-Disposition filename via raw fetch.
  * Bug #13: added 3 min timeout via AbortController.
  */
-export async function exportExcel(data: ExcelExportRequest, { isCurrent }: { isCurrent?: () => boolean } = {}): Promise<Blob | null> {
+export async function exportExcelWithMeta(data: ExcelExportRequest, { isCurrent }: { isCurrent?: () => boolean } = {}): Promise<ExportFileResult | null> {
   const EXPORT_TIMEOUT_MS = 180000;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), EXPORT_TIMEOUT_MS);
@@ -266,7 +307,10 @@ export async function exportExcel(data: ExcelExportRequest, { isCurrent }: { isC
     if (!contentType.includes('spreadsheetml')) {
       throw new Error(`Excel导出失败: 返回的不是表格文件 (${contentType || '无类型'})`);
     }
-    return await response.blob();
+    return {
+      blob: await response.blob(),
+      filename: extractDispositionFilename(response),
+    };
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       console.error('exportExcel 超时 (>3分钟)');
@@ -279,11 +323,16 @@ export async function exportExcel(data: ExcelExportRequest, { isCurrent }: { isC
   }
 }
 
+export async function exportExcel(data: ExcelExportRequest, opts: { isCurrent?: () => boolean } = {}): Promise<Blob | null> {
+  const res = await exportExcelWithMeta(data, opts);
+  return res ? recordBlobFilename(res.blob, res.filename) : null;
+}
+
 /**
- * Export dashboard as PDF — returns a Blob via raw fetch (binary response).
+ * Export dashboard as PDF — returns a Blob + Content-Disposition filename via raw fetch.
  * Bug #13: added 3 min timeout via AbortController.
  */
-export async function exportPDF(data: PDFExportRequest, { isCurrent }: { isCurrent?: () => boolean } = {}): Promise<Blob | null> {
+export async function exportPDFWithMeta(data: PDFExportRequest, { isCurrent }: { isCurrent?: () => boolean } = {}): Promise<ExportFileResult | null> {
   const EXPORT_TIMEOUT_MS = 180000;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), EXPORT_TIMEOUT_MS);
@@ -303,7 +352,10 @@ export async function exportPDF(data: PDFExportRequest, { isCurrent }: { isCurre
     if (!response.ok) {
       throw new Error(`PDF导出失败: HTTP ${response.status}`);
     }
-    return await response.blob();
+    return {
+      blob: await response.blob(),
+      filename: extractDispositionFilename(response),
+    };
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       console.error('exportPDF 超时 (>3分钟)');
@@ -314,4 +366,9 @@ export async function exportPDF(data: PDFExportRequest, { isCurrent }: { isCurre
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+export async function exportPDF(data: PDFExportRequest, opts: { isCurrent?: () => boolean } = {}): Promise<Blob | null> {
+  const res = await exportPDFWithMeta(data, opts);
+  return res ? recordBlobFilename(res.blob, res.filename) : null;
 }

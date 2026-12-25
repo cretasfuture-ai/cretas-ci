@@ -3011,14 +3011,33 @@ async def export_pdf(request: PDFExportRequest, http_request: Request):
         )
 
         from urllib.parse import quote
-        filename = f"财务分析报告_{request.year}年{request.start_month}-{request.end_month}月.pdf"
-        filename_ascii = f"report_{request.year}_{request.start_month}-{request.end_month}.pdf"
+        if request.period_type == "all":
+            period_cn = "全部历史"
+            period_ascii = "all"
+        elif request.period_type == "quarter" or (
+            request.start_month % 3 == 1 and request.end_month == request.start_month + 2
+        ):
+            quarter = (request.start_month + 2) // 3
+            period_cn = f"{request.year}年Q{quarter}"
+            period_ascii = f"{request.year}_Q{quarter}"
+        elif request.start_month == request.end_month:
+            period_cn = f"{request.year}年{request.start_month}月"
+            period_ascii = f"{request.year}_{request.start_month:02d}"
+        elif request.start_month == 1 and request.end_month == 12:
+            period_cn = f"{request.year}年"
+            period_ascii = f"{request.year}"
+        else:
+            period_cn = f"{request.year}年{request.start_month}-{request.end_month}月"
+            period_ascii = f"{request.year}_{request.start_month}-{request.end_month}"
+        filename = f"财务分析报告_{period_cn}.pdf"
+        filename_ascii = f"report_{period_ascii}.pdf"
 
         return StreamingResponse(
             io.BytesIO(pdf_bytes),
             media_type="application/pdf",
             headers={
                 **visibility_headers,
+                "Access-Control-Expose-Headers": "Content-Disposition",
                 "Content-Disposition": f"attachment; filename=\"{filename_ascii}\"; filename*=UTF-8''{quote(filename)}",
             },
         )

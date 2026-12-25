@@ -124,6 +124,29 @@ public class WarehouseDeliveryController {
         return ApiResponse.success("发货确认成功, 成品库存已扣减", SalesDeliveryResponseCopies.record(record));
     }
 
+    @PostMapping("/{deliveryId}/reject")
+    @Operation(summary = "仓库拒绝发货单",
+            description = "B866: 拒绝待确认发货单，释放批次分配并记录拒绝原因")
+    @RequirePermission("warehouse:read_write")
+    public ApiResponse<SalesDeliveryRecord> rejectDelivery(
+            @PathVariable @NotBlank String factoryId,
+            @PathVariable @NotBlank String deliveryId,
+            @RequestHeader("Authorization") String authorization,
+            @RequestBody(required = false) Map<String, Object> body) {
+        Long userId = extractUserId(authorization);
+        String reason = body != null && body.get("reason") != null
+                ? body.get("reason").toString().trim()
+                : "";
+        if (reason.isEmpty()) {
+            throw new com.cretas.aims.exception.BusinessException(400, "请填写拒绝原因")
+                    .withHint("拒绝待确认发货单时必须填写拒绝原因");
+        }
+        log.info("仓库 reject 发货: factoryId={}, deliveryId={}, userId={}", factoryId, deliveryId, userId);
+        SalesDeliveryRecord record = salesService.warehouseRejectDelivery(
+                factoryId, deliveryId, reason, userId);
+        return ApiResponse.success("发货单已拒绝并退回", SalesDeliveryResponseCopies.record(record));
+    }
+
     private <T> ApiResponse<T> withScopeHint(String factoryId, ApiResponse<T> response) {
         if (businessRowScope != null && businessRowScope.recordCreatorIds(factoryId) != null) {
             response.setActionHint(SCOPED_QUEUE_HINT);

@@ -17,13 +17,15 @@ import { usePinnedMenu } from './pinnedMenu';
 import { rememberTourOrigin } from '@/demo/tour/storage';
 import { Star, StarFilled } from '@element-plus/icons-vue';
 import { ElMessageBox, ElMessage } from 'element-plus';
-import { Fold, Expand, User, SwitchButton, Refresh, Moon, Sunny, Box, ArrowLeft, VideoPlay } from '@element-plus/icons-vue';
+import { Fold, Expand, User, SwitchButton, Refresh, Moon, Sunny, Box, ArrowLeft, VideoPlay, Lock } from '@element-plus/icons-vue';
 import ReminderBell from '@/components/notifications/ReminderBell.vue';
 import AlertNotificationBell from '@/components/notifications/AlertNotificationBell.vue';
+import DefaultPasswordPrompt from './DefaultPasswordPrompt.vue';
 
 const router = useRouter();
 const { t } = useI18n();
 const settingsOpen = ref(false);
+const passwordDialogOpen = ref(false);
 const currentLanguage = computed(() => t(`common.language.names.${effectiveLocale.value}`));
 const route = useRoute();
 const appStore = useAppStore();
@@ -237,6 +239,10 @@ async function handleLogout() {
             <el-dropdown-item @click="settingsOpen = true">
               {{ t('common.language.settings') }}
             </el-dropdown-item>
+            <el-dropdown-item @click="passwordDialogOpen = true">
+              <el-icon><Lock /></el-icon>
+              {{ t('common.defaultPasswordPrompt.menuAction') }}
+            </el-dropdown-item>
             <el-dropdown-item divided @click="handleLogout">
               <el-icon><SwitchButton /></el-icon>
               {{ t('common.header.logout') }}
@@ -249,6 +255,7 @@ async function handleLogout() {
       <LanguageSelect allow-inherit />
       <p class="mt-2">{{ t('common.language.effective', { language: currentLanguage }) }}</p>
     </el-dialog>
+    <DefaultPasswordPrompt v-model:manual-open="passwordDialogOpen" />
   </header>
 </template>
 

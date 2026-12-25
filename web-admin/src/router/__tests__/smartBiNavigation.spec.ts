@@ -136,10 +136,24 @@ describe('B504 permissions through the production guard', () => {
     expect(router.currentRoute.value.matched.at(-1)?.components?.default).toBeTruthy();
   });
 
-  it.each(canonicalEntries)('denies %s to a sales-only role', async (url) => {
+  it.each(canonicalEntries.filter(([url]) => url !== '/smart-bi/analysis?tab=query'))('denies %s to a sales-only role', async (url) => {
     auth.currentRole = 'sales_manager';
     access.canAccess.mockImplementation(module => ['dashboard', 'sales'].includes(module));
     const { path, query } = router.resolve(url);
+    await router.push({ path, query, force: true });
+    expect(router.currentRoute.value.path).toBe('/403');
+  });
+
+  it('allows sales_manager on /smart-bi/analysis?tab=query (B664) while still denying cashier', async () => {
+    const { path, query } = router.resolve('/smart-bi/analysis?tab=query');
+    auth.currentRole = 'sales_manager';
+    access.canAccess.mockImplementation(module => ['dashboard', 'sales'].includes(module));
+    await router.push({ path, query, force: true });
+    expect(router.currentRoute.value.path).toBe('/smart-bi/analysis');
+    expect(router.currentRoute.value.query.tab).toBe('query');
+
+    auth.currentRole = 'cashier';
+    access.canAccess.mockImplementation(module => ['dashboard', 'sales'].includes(module));
     await router.push({ path, query, force: true });
     expect(router.currentRoute.value.path).toBe('/403');
   });

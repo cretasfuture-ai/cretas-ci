@@ -2,7 +2,7 @@
  * 路由守卫
  * 注意：不在顶层导入 store，避免在 pinia 初始化前访问
  */
-import type { RouteMeta, Router } from 'vue-router';
+import type { LocationQuery, RouteMeta, Router } from 'vue-router';
 import { COST_PAGE_PATHS } from './costPagePaths';
 import { isTourFrame } from '@/demo/tour/frame';
 import type { ModuleName } from '@/store/modules/permission';
@@ -141,11 +141,35 @@ export function isRoleAllowedForRoute(role: string, meta: RouteMeta): boolean {
   return !allowedRoles?.length || allowedRoles.includes(role);
 }
 
-// 财务菜单按库存读进入这两个页面，其他角色沿用原路由模块。
-export function pageModule(role: string, path: string, meta: RouteMeta): ModuleName | undefined {
+function isSmartBiQueryIntent(path: string, query?: LocationQuery): boolean {
+  if (path === '/smart-bi/query') return true;
+  if (path !== smartBiPaths.ask) return false;
+  const tab = Array.isArray(query?.tab) ? query.tab[0] : query?.tab;
+  const mode = Array.isArray(query?.mode) ? query.mode[0] : query?.mode;
+  return tab === 'query' || mode === 'query' || mode === 'chat';
+}
+
+const SMART_BI_QUERY_ROLE_MODULE: Record<string, ModuleName> = {
+  production_manager: 'production',
+  sales_manager: 'sales',
+  quality_manager: 'quality',
+};
+
+// 角色路由模块映射：
+// - 财务菜单按库存读进入物料/库存查询两页；
+// - warehouse_manager 只读进入 /sales/finished-goods（B780）与 /smart-bi/analysis（B621/B743）；
+// - production_manager / sales_manager / quality_manager 进入 /smart-bi/analysis?tab=query（B275/B863/B202/B664/B792）。
+export function pageModule(role: string, path: string, meta: RouteMeta, query?: LocationQuery): ModuleName | undefined {
   const page = path.endsWith('/') ? path.slice(0, -1) : path;
   if (role === 'finance_manager' && meta.module === 'warehouse'
       && (page === '/warehouse/materials' || page === '/warehouse/inventory-query')) return 'inventory';
+  if (role === 'warehouse_manager') {
+    if (page === '/sales/finished-goods' || page.startsWith('/sales/finished-goods/')) return 'warehouse';
+    if (page === smartBiPaths.ask || page === '/smart-bi/query') return 'warehouse';
+  }
+  if (isSmartBiQueryIntent(page, query) && SMART_BI_QUERY_ROLE_MODULE[role]) {
+    return SMART_BI_QUERY_ROLE_MODULE[role];
+  }
   return meta.module as ModuleName | undefined;
 }
 
@@ -156,9 +180,9 @@ interface PageAccess {
   factoryViewAllows?: (path: string) => boolean;
 }
 
-function canAccessPage(path: string, meta: RouteMeta, access: PageAccess): boolean {
+function canAccessPage(path: string, meta: RouteMeta, access: PageAccess, query?: LocationQuery): boolean {
   const { role, factoryType, canAccess, factoryViewAllows } = access;
-  const module = pageModule(role, path, meta);
+  const module = pageModule(role, path, meta, query);
   const modulesAny = meta.modulesAny as ModuleName[] | undefined;
   const modulesAll = meta.modulesAll as ModuleName[] | undefined;
   const hideForTypes = meta.hideForFactoryTypes as string[] | undefined;
@@ -384,7 +408,7 @@ export function setupRouterGuards(router: Router) {
 
     // 检查模块权限
     // demoModuleExempt: 演示租户进演示页时豁免这一道 (且**只有**这一道) —— 见上方说明。
-    const module = pageModule(authStore.currentRole, to.path, to.meta);
+    const module = pageModule(authStore.currentRole, to.path, to.meta, to.query);
     const modulesAny = to.meta.modulesAny as ModuleName[] | undefined;
     if (module && !modulesAny?.length && !demoModuleExempt) {
       if (!permissionStore.canAccess(module)) {

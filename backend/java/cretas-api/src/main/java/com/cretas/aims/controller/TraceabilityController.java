@@ -81,7 +81,7 @@ public class TraceabilityController {
                             .productionDate(batch.getCreatedAt())
                             .status(batch.getStatus() != null ? batch.getStatus().name() : "UNKNOWN")
                             .qualityStatus(batch.getQualityStatus() != null ? batch.getQualityStatus().name() : "PENDING")
-                            .completedQuantity(batch.getActualQuantity() != null ? batch.getActualQuantity().intValue() : 0)
+                            .completedQuantity(batch.getActualQuantity() != null ? batch.getActualQuantity().intValue() : null)
                             .build())
                     .collect(Collectors.toList());
 

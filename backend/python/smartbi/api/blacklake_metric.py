@@ -26,11 +26,33 @@ router = APIRouter(prefix=PREFIX)
 class MetricBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     factory_id: str = Field(alias="factoryId", min_length=1, max_length=128)
-    metric: Literal["good", "defects", "defect_rate", "yield"]
+    metric: Literal[
+        "good",
+        "defects",
+        "defect_rate",
+        "yield",
+        "finished_receipt",
+        "stock",
+        "stock_movement",
+        "work_order",
+        "purchase_order",
+        "sale_order",
+        "bom_variance",
+        "partner_ledger",
+        "process_cost",
+        "overview",
+        "invoicing_detail",
+        "process_task",
+        "purchase_requirement",
+        "outsource",
+        "partner_price",
+        "ar_document",
+    ]
     start_date: date = Field(alias="startDate")
     end_date: date = Field(alias="endDate")
     scope: Optional[Literal["finished", "process", "all_stages"]] = None
     unit: Optional[str] = Field(default=None, max_length=16)
+    keyword: Optional[str] = Field(default=None, max_length=64)
 
 
 class OperationalSummaryBody(BaseModel):
@@ -55,7 +77,7 @@ async def query_metric(body: MetricBody, request: Request):
         return _fail(403, "FACTORY_MISMATCH", "X-Factory-Id 与请求工厂不一致")
     if getattr(state, "role", None) not in ANALYTICS_READ_ROLES:
         return _fail(403, "ROLE_DENIED", "当前身份没有经营分析查看权限")
-    query = blacklake_metric.MetricQuery(body.metric, body.start_date, body.end_date, body.scope, body.unit or "")
+    query = blacklake_metric.MetricQuery(body.metric, body.start_date, body.end_date, body.scope, body.unit or "", body.keyword or "")
     try:
         query.validate()
     except ValueError as exc:
@@ -67,14 +89,17 @@ async def query_metric(body: MetricBody, request: Request):
         return _fail(503, "SOURCE_UNAVAILABLE", "黑湖快照读取失败")
     if result.status == "not_configured":
         return _fail(409, "NOT_CONFIGURED", result.text)
+    data = {
+        "answer": result.text, "status": result.status, "metric": body.metric, "scope": result.scope,
+        "startDate": body.start_date.isoformat(), "endDate": body.end_date.isoformat(),
+        "source": "blacklake", "collectedAt": result.collected_at, "stale": result.stale,
+    }
+    if result.chart_config:
+        data["chartConfig"] = result.chart_config
     return {
         "success": True,
         "message": None,
-        "data": {
-            "answer": result.text, "status": result.status, "metric": body.metric, "scope": result.scope,
-            "startDate": body.start_date.isoformat(), "endDate": body.end_date.isoformat(),
-            "source": "blacklake", "collectedAt": result.collected_at, "stale": result.stale,
-        },
+        "data": data,
     }
 
 
@@ -116,5 +141,17 @@ async def query_operational_summary(body: OperationalSummaryBody, request: Reque
             "nonzeroDefectRows": res.nonzero_defect_rows,
             "defectRatePct": res.defect_rate_pct,
             "unitTotals": res.unit_totals,
+            "workOrders": res.work_orders,
+            "finishedReceipts": res.finished_receipts,
+            "inventory": res.inventory,
+            "procurement": res.procurement,
+            "salesFulfillment": res.sales_fulfillment,
+            "bom": res.bom,
+            "partnerLedger": res.partner_ledger,
+            "purchaseRequirementShortageCount": res.purchase_requirement_shortage_count,
+            "outsourceTaskCount": res.outsource_task_count,
+            "outsourceOpenCount": res.outsource_open_count,
+            "unreturnedWorkOrderCount": res.unreturned_work_order_count,
+            "overdueReceivableCount": res.overdue_receivable_count,
         },
     }

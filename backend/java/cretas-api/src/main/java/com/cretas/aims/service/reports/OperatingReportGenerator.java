@@ -233,16 +233,37 @@ public class OperatingReportGenerator {
         return rejection instanceof OperatingReportCodec.InvalidOutput ? rejection.getMessage() : "invalid-model-output";
     }
 
+    /** Test seam for manual operating report retry budget on LOCAL_MODEL_BUSY. */
+    int manualBusyMaxAttempts = 3;
+    long manualBusyBackoffMs = 2_000L;
+
     private String modelOutput(PythonAnalysisIdentity identity,
             LlmEgressRedactor.Result redacted, String suffix) {
         if (identity == null) {
-            try {
-                return redacted.restoreJsonText(model.chat(redacted.text(0), redacted.text(1) + suffix));
-            } catch (com.cretas.aims.exception.BusinessException error) {
-                if ("LOCAL_MODEL_BUSY".equals(error.getErrorCode())) throw error;
-                throw new ModelUnavailable();
-            } catch (RuntimeException failure) {
-                throw new ModelUnavailable();
+            int maxAttempts = Math.max(1, manualBusyMaxAttempts);
+            for (int attempt = 1; ; attempt++) {
+                try {
+                    return redacted.restoreJsonText(model.chat(redacted.text(0), redacted.text(1) + suffix));
+                } catch (com.cretas.aims.exception.BusinessException error) {
+                    if ("LOCAL_MODEL_BUSY".equals(error.getErrorCode())) {
+                        if (attempt >= maxAttempts) throw error;
+                        long delayMs = manualBusyBackoffMs * attempt;
+                        log.info("Manual operating report hit LOCAL_MODEL_BUSY, retrying attempt {}/{} after {}ms",
+                                attempt + 1, maxAttempts, delayMs);
+                        if (delayMs > 0) {
+                            try {
+                                Thread.sleep(delayMs);
+                            } catch (InterruptedException interrupted) {
+                                Thread.currentThread().interrupt();
+                                throw error;
+                            }
+                        }
+                        continue;
+                    }
+                    throw new ModelUnavailable();
+                } catch (RuntimeException failure) {
+                    throw new ModelUnavailable();
+                }
             }
         }
         var response = v2Enabled

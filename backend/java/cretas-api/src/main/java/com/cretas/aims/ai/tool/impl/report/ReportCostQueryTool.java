@@ -1,9 +1,12 @@
 package com.cretas.aims.ai.tool.impl.report;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.entity.ProductionBatch;
 import com.cretas.aims.entity.enums.ProductionBatchStatus;
 import com.cretas.aims.repository.ProductionBatchRepository;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import com.cretas.aims.service.processsecret.ProcessSecretLlmCostScope;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,6 +51,12 @@ public class ReportCostQueryTool extends AbstractBusinessTool {
 
     @Autowired(required = false)
     private ProcessSecretLlmCostScope llmCostScope = ProcessSecretLlmCostScope.standalone();
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -140,6 +149,15 @@ public class ReportCostQueryTool extends AbstractBusinessTool {
         String keyword = product.scope() == ReportToolSchemas.ProductScope.NAME_ONLY ? product.keyword() : null;
         String productLabel = product.label();   // 回复 / data 里写明是哪个产品
         boolean showAmounts = replyShowsAmounts(context, "cost", "unitCost", "totalCost");
+        if (showAmounts) {
+            Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                    externalIntegrationService, blacklakeMetricClient, factoryId,
+                    "process_cost", "process", blankToNull(getString(params, "productName")),
+                    start, end, "工序人工成本");
+            if (blacklake != null) {
+                return blacklake;
+            }
+        }
         Set<String> productIds = null;
         String resolution = product.refusalMessage("统计成本", true);
         if (resolution != null) {

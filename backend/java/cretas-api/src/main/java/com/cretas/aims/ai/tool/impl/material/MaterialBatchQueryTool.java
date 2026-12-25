@@ -182,7 +182,8 @@ public class MaterialBatchQueryTool extends AbstractBusinessTool {
 
     @Override
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) throws Exception {
-        log.info("执行原料批次查询 - 工厂ID: {}, 参数: {}", factoryId, params);
+        log.info("执行原料批次查询 - 工厂ID: {}, 参数: {}", factoryId,
+                com.cretas.aims.utils.IntentLogPrivacy.safeParamsSummary(params));
 
         String input = context.get("request") instanceof IntentExecuteRequest request
                 ? request.getUserInput() : getString(params, "originalUserInput", getString(params, "userInput"));

@@ -1767,6 +1767,13 @@ async function tryJavaIntentChat(
             question: String(f.question),
             ownerActionScenario: f.ownerActionScenario,
           }));
+      } else if (Array.isArray(res.followUps) && res.followUps.length > 0) {
+        msg.suggestedFollowups = res.followUps
+          .filter((f) => f && typeof f.question === 'string' && f.question.trim().length > 0)
+          .map((f) => ({
+            label: String(f.label || f.question),
+            question: String(f.question),
+          }));
       }
       const _glossary = _rd?.glossary ?? _td?.glossary;
       if (_glossary && typeof _glossary === 'object' && !Array.isArray(_glossary)) {

@@ -283,9 +283,8 @@ def test_absolute_last_mechanism_still_sinks_its_members(monkeypatch):
     """
     from unittest import mock
 
-    # 2026-11-12: CHAT 现在本地优先(链头由 `_LOCAL_FIRST_SLOTS` 后处理挪过), 用阿里云优先的 INSIGHTS
-    #    才测得到排序键本身。
-    slot = llm_router.SLOT.INSIGHTS
+    # Lane 9: INSIGHTS is now local-first; use REVIEW (not in _LOCAL_FIRST_SLOTS) to test the sort key directly.
+    slot = llm_router.SLOT.REVIEW
     monkeypatch.setattr(llm_router, "_FREE_QUOTA_ACCOUNTS", frozenset())  # 2026-11-25: 免费额度条目按书写顺序固定, 这里放开才测得到排序
     # 地板只剩本地一条, 这里临时放三条进地板才比得出「谁在最后」。
     monkeypatch.setitem(llm_router._SLOT_POOLS, slot, [])
@@ -552,21 +551,20 @@ def test_free_quota_models_are_hard_refused_from_their_expiry_day():
             assert llm_router._refuse_reason(*pair, day) == "expired", pair
 
 
-# ── 2026-11-12 (LLM-PROVIDER-SWITCH, Steve 同日定稿) ───────────────────────────────────────────
-#: 人写的「本地优先」槽 —— 与 llm_router 的 `_LOCAL_FIRST_SLOT_NAMES` 来源不同(这里抄的是当天实测表的结论)。
-_MEASURED_LOCAL_COMPETENT = {"simple_text", "chart", "mapper"}
+# ── 2026-12-25 (Lane 9): local-first across 7 text/decision slots, OpenAI GPT fallback ────────────
+_MEASURED_LOCAL_COMPETENT = {"decision", "chat", "insights", "chart", "mapper", "extraction", "simple_text"}
 
 
 def test_aliyun_and_local_only_by_default_and_local_first_where_measured_competent(monkeypatch):
-    """长期格局 = 阿里云 + 本地; 本地够用的槽本地第一、阿里云第二; 付费两家默认不进任何链。
+    """Lane 9: all 7 text/decision slots try local_canada first; paid providers stay out without LLM_PAID_GENERATIVE=1.
 
-    阴性对照 ①: 只配出口 + key、不开 LLM_PAID_GENERATIVE, 生成链仍然没有付费两家(只有 Luna 细选可用)。
-    阴性对照 ②: 再开 LLM_PAID_GENERATIVE=1, 付费两家**会**出现且排在阿里云与本地之后 ——
-    证明「默认没有」来自启用条件, 而不是池里本来就没有它们。
+    When LLM_PAID_GENERATIVE=1 + proxy + key are enabled, OpenAI GPT fallback sits right after local_canada
+    (ahead of Aliyun), while VL / WAREHOUSE_VL keep vision-capable models only.
     """
     for name in ("LLM_EGRESS_PROXY", "LLM_PAID_GENERATIVE"):
         monkeypatch.delenv(name, raising=False)
     local = ("local_canada", "qwen3:8b")
+    qwen4_local = ("local_canada", "qwen4:35b-a3b")
     assert llm_router.decision_choice_enabled() is False
     for slot in llm_router.SLOT:
         chain = llm_router._build_chain(slot)
@@ -579,26 +577,16 @@ def test_aliyun_and_local_only_by_default_and_local_first_where_measured_compete
         for pair in chain:
             expected = "expired" if pair == ("aliyun_b_vl", "deepseek-v4.1-flash") else None
             assert llm_router._slot_refuse_reason(slot, *pair, day) == expected, (slot, pair)
-        if slot.value in _MEASURED_LOCAL_COMPETENT:
-            # 2026-12-01 Steve 定: 三槽保持本地优先; 8B 打头, B 白名单按配置顺序在其后降级; 14B 因 Aurora 隔离不在链上
-            # 字面期望(不引用实现常量, 否则打乱顺序自己跟自己比也不红); 14B 因 Aurora 隔离不进链
-            literal_b = [("aliyun_b_vl", "qwen4-max"), ("aliyun_b_vl", "deepseek-v4.1-flash-1017"),
-                         ("aliyun_b_vl", "kimi-k3.1-pro"), ("aliyun_b_vl", "deepseek-v4.1-flash")]
-            # 12-11 (CHART-SLOT-FREE-1211): 严格 JSON 两槽在 B 白名单之后再接实测过的 C、B 35B; simple_text 不接
-            literal_35b = ([("aliyun_c_vl", "qwen4-35b-a3b"), ("aliyun_b_vl", "qwen4-35b-a3b")]
-                           if slot.value in ("chart", "mapper") else [])
-            assert chain == [local] + literal_b + literal_35b, f"{slot.value}: {chain}"
-        elif slot is llm_router.SLOT.EXTRACTION:
-            assert chain[-1] == local and chain[0] == ("aliyun_b_vl", "qwen4-max")
+        if slot is llm_router.SLOT.DECISION:
+            assert chain[0] == qwen4_local and chain[-1] == local
+        elif slot.value in _MEASURED_LOCAL_COMPETENT:
+            assert chain[0] == local, f"{slot.value}: {chain}"
         elif slot is llm_router.SLOT.REASONING:
             assert chain == [local]
-        elif slot is llm_router.SLOT.DECISION:
-            assert chain[-1] == local and local not in chain[:-1]  # short JSON only
         elif slot not in llm_router._NO_TEXT_TAIL_SLOTS:
             assert chain[0][0].startswith("aliyun") and chain[-1] == local, f"{slot.value}: {chain}"
         else:
-            assert local not in chain, f"{slot.value}: 本地不该进识图槽: {chain}"
-    # 2026-12-01 Steve 定: 这几个槽保持本地优先, 本地优先集合必须恰好是它们
+            assert local not in chain and qwen4_local not in chain, f"{slot.value}: 本地不该进识图槽: {chain}"
     assert {s.value for s in llm_router._LOCAL_FIRST_SLOTS} == _MEASURED_LOCAL_COMPETENT
 
     monkeypatch.setenv("LLM_EGRESS_PROXY", "socks5h://127.0.0.1:11438")
@@ -609,9 +597,7 @@ def test_aliyun_and_local_only_by_default_and_local_first_where_measured_compete
                 if p[0] in llm_router._PAID_ACCOUNTS], "没开 LLM_PAID_GENERATIVE 就进了生成链"
     monkeypatch.setenv("LLM_PAID_GENERATIVE", "1")
     chat = llm_router._build_chain(llm_router.SLOT.CHAT)
-    paid_idx = [i for i, p in enumerate(chat) if p[0] in llm_router._PAID_ACCOUNTS]
-    ours_idx = [i for i, p in enumerate(chat) if p[0] not in llm_router._PAID_ACCOUNTS]
-    assert paid_idx and min(paid_idx) > max(ours_idx), f"付费两家必须排在阿里云与本地之后: {chat}"
+    assert chat[0] == local and chat[1] == ("openai", "gpt-5.4-nano"), f"Lane 9 必须本地优先 + OpenAI 紧随兜底: {chat}"
 
 
 def test_disabled_account_mechanism_still_works(monkeypatch):

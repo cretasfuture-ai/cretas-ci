@@ -185,19 +185,68 @@ public class FoodKnowledgeQueryTool extends AbstractBusinessTool {
         return sb.toString();
     }
 
+    private static final java.util.regex.Pattern ARTICLE_PATTERN =
+            java.util.regex.Pattern.compile("第[零〇一二三四五六七八九十百千万两0-9]+条");
+    private static final int EXCERPT_MAX_CHARS = 240;
+
     private List<Map<String, Object>> buildCitations(List<Map<String, Object>> documents) {
         List<Map<String, Object>> citations = new ArrayList<>();
         for (int i = 0; i < Math.min(documents.size(), 5); i++) {
             Map<String, Object> doc = documents.get(i);
+            String content = getStringValue(doc, "content");
+            List<String> articles = extractArticles(content);
             Map<String, Object> citation = new LinkedHashMap<>();
             citation.put("index", i + 1);
+            citation.put("n", i + 1);
+            if (doc.get("id") != null) {
+                citation.put("id", doc.get("id"));
+            }
             citation.put("title", getStringValue(doc, "title"));
             citation.put("source", getStringValue(doc, "source"));
+            citation.put("sourceUrl", getStringValue(doc, "source_url"));
             citation.put("category", getStringValue(doc, "category"));
             citation.put("similarity", getDoubleValue(doc, "similarity"));
+            citation.put("articles", articles);
+            citation.put("excerpt", buildExcerpt(content, articles, EXCERPT_MAX_CHARS));
             citations.add(citation);
         }
         return citations;
+    }
+
+    private List<String> extractArticles(String content) {
+        if (content == null || content.isEmpty()) {
+            return List.of();
+        }
+        Set<String> seen = new LinkedHashSet<>();
+        java.util.regex.Matcher matcher = ARTICLE_PATTERN.matcher(content);
+        while (matcher.find()) {
+            seen.add(matcher.group());
+        }
+        return new ArrayList<>(seen);
+    }
+
+    private String buildExcerpt(String content, List<String> articles, int maxChars) {
+        if (content == null) {
+            return "";
+        }
+        String text = content.trim();
+        if (text.length() <= maxChars) {
+            return text;
+        }
+        int start = 0;
+        if (articles != null && !articles.isEmpty()) {
+            int pos = text.indexOf(articles.get(0));
+            if (pos >= 0) {
+                start = Math.max(0, pos - 20);
+            }
+        }
+        int end = start + maxChars;
+        if (end > text.length()) {
+            end = text.length();
+            start = Math.max(0, end - maxChars);
+        }
+        String snippet = text.substring(start, end).trim();
+        return snippet.length() > maxChars ? snippet.substring(0, maxChars) : snippet;
     }
 
     private String getStringValue(Map<String, Object> map, String key) {

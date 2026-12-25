@@ -2,8 +2,8 @@
  "version": 1,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "601be1f8b44190db4cf0ed69db811c3a4994f064",
- "fingerprint": "2a799e1185fb79965a7b401c097b716ac5a898245a366e91a487bf23de97cf5c",
+ "source_head": "b2b21c62f32060661bc9f7aef9bb68c0d027dd04",
+ "fingerprint": "aca14179da9a79674b6c96e71ffe1bb8f544f9e97422da02ef48b342f18bfb7c",
  "purpose": "Luna 与 Terra 各自独立依据本标准判断 NEED_CLARIFY；只读意图的参数来自 Java Tool 源码。老师一致仍只是银标。",
  "rules": [
   {
@@ -756,10 +756,10 @@
      "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/foodsafety/AdditiveBomComplianceCheckTool.java:106"
     ],
     "ADDITIVE_COMPLIANCE_QUALITY": [
-     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:67"
+     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:66"
     ],
     "ADDITIVE_SMART_MATCH": [
-     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/foodsafety/AdditiveSmartMatchTool.java:84"
+     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/foodsafety/AdditiveSmartMatchTool.java:83"
     ]
    }
   },
@@ -971,7 +971,7 @@
    "defaults": [
     {
      "param": "ingredients",
-     "description": "ingredients 列表 (可选). 每项 {additiveCode, usageAmount, unit}. \" +\n                \"缺省时返回该 productCategory 的限量参考表 (营养标签草稿模式)",
+     "description": "指定批次/配方的实际 ingredients 投料用量列表 (可选). 每项 {additiveCode, usageAmount, unit}. \" +\n                \"缺省时仅返回该工厂对应 productCategory 的限量参考表 (营养标签草稿模式)",
      "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/foodsafety/AdditiveComplianceCheckTool.java:96",
      "default": "见描述"
     },
@@ -1009,7 +1009,7 @@
    "defaults": [
     {
      "param": "ingredients",
-     "description": "ingredients 列表 (可选). 每项 {additiveCode, usageAmount, unit}. \" +\n                \"缺省时返回该 productCategory 的限量参考表 (营养标签草稿模式)",
+     "description": "指定批次/配方的实际 ingredients 投料用量列表 (可选). 每项 {additiveCode, usageAmount, unit}. \" +\n                \"缺省时仅返回该工厂对应 productCategory 的限量参考表 (营养标签草稿模式)",
      "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/foodsafety/AdditiveComplianceCheckTool.java:96",
      "default": "见描述"
     },
@@ -1041,29 +1041,29 @@
     {
      "param": "batchNumber",
      "description": "批次号 (必填), e.g. B-20260518-A03",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:75"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:74"
     }
    ],
    "defaults": [
     {
      "param": "ingredients",
-     "description": "BOM ingredients 列表 (可选). 每项 {additiveCode, usageAmount, unit}. \" +\n                \"缺省时返回 R5 dead-end actionHint 提示去 BOM 页面登记",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:88",
+     "description": "该批次 BOM 实际 ingredients 投料用量列表 (可选). 每项 {additiveCode, usageAmount, unit}. \" +\n                \"缺省时返回 R5 dead-end actionHint 提示去 BOM 页面登记",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:87",
      "default": "见描述"
     },
     {
      "param": "productCategory",
      "description": "食品类目 (GB 2760), 默认 '08.02 熟肉制品'",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:81",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:80",
      "default": "见描述"
     }
    ],
    "optional": [],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:67"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:66"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:96"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:95"
    ],
    "confusions": [
     "C_ADDITIVE"
@@ -1079,16 +1079,16 @@
     {
      "param": "additiveQuery",
      "description": "用户原文输入的添加剂名称 (任意形式 — 中文 / 英文 / INS code / 俗名), e.g. \" +\n                \"'亚硝酸钠' / 'Sodium Benzoate' / 'INS 250' / 'VC' / 'MSG'",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/foodsafety/AdditiveSmartMatchTool.java:94"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/foodsafety/AdditiveSmartMatchTool.java:93"
     }
    ],
    "defaults": [],
    "optional": [],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/foodsafety/AdditiveSmartMatchTool.java:84"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/foodsafety/AdditiveSmartMatchTool.java:83"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/foodsafety/AdditiveSmartMatchTool.java:102"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/foodsafety/AdditiveSmartMatchTool.java:101"
    ],
    "confusions": [
     "C_ADDITIVE"
@@ -1830,24 +1830,24 @@
     {
      "param": "productName",
      "description": "产品名称 (如「酱卤牛肉」, 可带「演示·」前缀或规格, 模糊匹配) — 取当前生效的 BOM 配方.",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/bom/BomRecipeQueryTool.java:58"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/bom/BomRecipeQueryTool.java:63"
     },
     {
      "param": "productTypeId",
      "description": "产品类型 — 取当前生效的 BOM 配方. 与配方编号二选一.",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/bom/BomRecipeQueryTool.java:59"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/bom/BomRecipeQueryTool.java:64"
     },
     {
      "param": "recipeId",
      "description": "BOM 配方编号 — 取配方详情. 与产品类型二选一.",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/bom/BomRecipeQueryTool.java:60"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/bom/BomRecipeQueryTool.java:65"
     }
    ],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/bom/BomRecipeQueryTool.java:44"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/bom/BomRecipeQueryTool.java:49"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/bom/BomRecipeQueryTool.java:70"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/bom/BomRecipeQueryTool.java:75"
    ]
   },
   "BUSINESS_LINK_QUERY": {
@@ -1860,21 +1860,21 @@
     {
      "param": "ownerId",
      "description": "业务单 ID",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/common/BusinessLinkQueryTool.java:48"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/common/BusinessLinkQueryTool.java:78"
     },
     {
      "param": "ownerType",
      "description": "业务单类型 (SALES_ORDER / RETURN_ORDER / PRODUCTION_PLAN / PURCHASE_ORDER ...)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/common/BusinessLinkQueryTool.java:45"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/common/BusinessLinkQueryTool.java:75"
     }
    ],
    "defaults": [],
    "optional": [],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/common/BusinessLinkQueryTool.java:43"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/common/BusinessLinkQueryTool.java:73"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/common/BusinessLinkQueryTool.java:58"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/common/BusinessLinkQueryTool.java:88"
    ]
   },
   "CALL_FOLLOWUP_PENDING": {
@@ -2731,7 +2731,7 @@
    "defaults": [
     {
      "param": "ingredients",
-     "description": "ingredients 列表 (可选). 每项 {additiveCode, usageAmount, unit}. \" +\n                \"缺省时返回该 productCategory 的限量参考表 (营养标签草稿模式)",
+     "description": "指定批次/配方的实际 ingredients 投料用量列表 (可选). 每项 {additiveCode, usageAmount, unit}. \" +\n                \"缺省时仅返回该工厂对应 productCategory 的限量参考表 (营养标签草稿模式)",
      "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/foodsafety/AdditiveComplianceCheckTool.java:96",
      "default": "见描述"
     },
@@ -4137,21 +4137,21 @@
     {
      "param": "documentId",
      "description": "单据 ID 或编号 (如 PO-20260514-001 / SO-001 / Q-20260515-002)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/print/PrintDocumentTool.java:73"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/print/PrintDocumentTool.java:88"
     },
     {
      "param": "documentType",
      "description": "单据类型: SALES_ORDER / PURCHASE_ORDER / QUOTATION / PRODUCTION_TASK / PRODUCTION_WORK_ORDER / MATERIAL_REQUISITION",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/print/PrintDocumentTool.java:72"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/print/PrintDocumentTool.java:87"
     }
    ],
    "defaults": [],
    "optional": [],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/print/PrintDocumentTool.java:61"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/print/PrintDocumentTool.java:76"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/print/PrintDocumentTool.java:83"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/print/PrintDocumentTool.java:98"
    ]
   },
   "PROCESSING_CAPACITY_TODAY": {
@@ -4704,7 +4704,7 @@
     {
      "param": "batchNumber",
      "description": "批次号 (必填), e.g. B-20260518-A03",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:75"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:74"
     },
     {
      "param": "customerId",
@@ -4715,14 +4715,14 @@
    "defaults": [
     {
      "param": "ingredients",
-     "description": "BOM ingredients 列表 (可选). 每项 {additiveCode, usageAmount, unit}. \" +\n                \"缺省时返回 R5 dead-end actionHint 提示去 BOM 页面登记",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:88",
+     "description": "该批次 BOM 实际 ingredients 投料用量列表 (可选). 每项 {additiveCode, usageAmount, unit}. \" +\n                \"缺省时返回 R5 dead-end actionHint 提示去 BOM 页面登记",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:87",
      "default": "见描述"
     },
     {
      "param": "productCategory",
      "description": "食品类目 (GB 2760), 默认 '08.02 熟肉制品'",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:81",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:80",
      "default": "见描述"
     }
    ],
@@ -4730,13 +4730,13 @@
    "schema_source": [
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/QualityCheckSummaryTool.java:83",
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/HaccpStatusQueryTool.java:64",
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:67",
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:66",
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CustomerQualityStandardTool.java:108"
    ],
    "required_source": [
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/QualityCheckSummaryTool.java:99",
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/HaccpStatusQueryTool.java:80",
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:96",
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/AdditiveComplianceCheckQualityTool.java:95",
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/CustomerQualityStandardTool.java:124"
    ]
   },
@@ -5337,10 +5337,10 @@
    "defaults": [],
    "optional": [],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinishedGoodsStockTool.java:40"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinishedGoodsStockTool.java:43"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinishedGoodsStockTool.java:43"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportFinishedGoodsStockTool.java:46"
    ]
   },
   "REPORT_INVENTORY": {

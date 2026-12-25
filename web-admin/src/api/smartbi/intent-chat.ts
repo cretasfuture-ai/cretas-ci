@@ -39,6 +39,8 @@ export interface IntentExecuteResponse extends ReplyHealth {
   clarificationQuestions?: string[] | null;
   /** NEED_CLARIFICATION 的可点选项: actionCode=SELECT_INTENT 的 actionName 是要重问的问题。 */
   suggestedActions?: Array<{ actionCode?: string; actionName?: string }> | null;
+  /** Read-only, permission-filtered follow-up questions for the next turn. */
+  followUps?: Array<{ label: string; question: string; intentCode?: string }> | null;
   sessionId?: string | null;
   pagination?: {
     pageInfo: { totalPages: number | null };

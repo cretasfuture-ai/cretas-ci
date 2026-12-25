@@ -17,6 +17,7 @@ import com.cretas.aims.dto.source.SourceIndividualDTO;
 import com.cretas.aims.dto.source.SourceIndividualDetailDTO;
 import com.cretas.aims.dto.source.SourceIndividualLookupResult;
 import com.cretas.aims.dto.source.UpdateSourceIndividualRequest;
+import com.cretas.aims.exception.BusinessException;
 import com.cretas.aims.service.source.SourceIndividualService;
 import com.cretas.aims.service.source.SourceIndividualDetailService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -156,15 +157,17 @@ public class SourceIndividualController {
     @RequirePermission({"warehouse:read_write", "inventory:read_write"})
     @RequireModule("warehouse")
     @DeleteMapping("/{id}")
-    @Operation(summary = "删除源头个体档案 = 撤销 (必填原因, 已被批次引用 409)")
+    @Operation(summary = "删除源头个体档案 = 撤销 (支持无请求体、?reason=... 或 JSON body {\"reason\":\"...\"}; 已被批次引用 409)")
     @com.cretas.aims.annotation.Loggable(module = "SOURCE_INDIVIDUAL", action = "DELETE",
             entityType = "SourceIndividual", entityIdParam = "id")
     public ApiResponse<SourceIndividualDTO> delete(
             @RequestHeader("Authorization") String authorization,
             @PathVariable @NotBlank String factoryId,
             @PathVariable @NotBlank String id,
-            @Valid @RequestBody RevokeSourceIndividualRequest request) {
-        return doRevoke(authorization, factoryId, id, request);
+            @RequestParam(value = "reason", required = false) String reasonParam,
+            @RequestBody(required = false) RevokeSourceIndividualRequest request) {
+        String reason = resolveDeleteReason(request, reasonParam);
+        return doRevoke(authorization, factoryId, id, reason);
     }
 
     @RequirePermission({"warehouse:read_write", "inventory:read_write"})
@@ -178,7 +181,7 @@ public class SourceIndividualController {
             @PathVariable @NotBlank String factoryId,
             @PathVariable @NotBlank String id,
             @Valid @RequestBody RevokeSourceIndividualRequest request) {
-        return doRevoke(authorization, factoryId, id, request);
+        return doRevoke(authorization, factoryId, id, request.getReason());
     }
 
     @RequirePermission({"warehouse:read", "warehouse:read_write", "inventory:read", "inventory:read_write"})
@@ -189,10 +192,31 @@ public class SourceIndividualController {
         return ApiResponse.success(sourceIndividualService.listRevoked(factoryId));
     }
 
+    private String resolveDeleteReason(RevokeSourceIndividualRequest request, String reasonParam) {
+        String candidate = null;
+        if (request != null && request.getReason() != null) {
+            candidate = request.getReason();
+        } else if (reasonParam != null) {
+            candidate = reasonParam;
+        } else if (request != null) {
+            throw new BusinessException(400, "撤销原因不能为空");
+        } else {
+            return "未填写原因（DELETE）";
+        }
+        String trimmed = candidate.trim();
+        if (trimmed.isEmpty()) {
+            throw new BusinessException(400, "撤销原因不能为空");
+        }
+        if (trimmed.length() > 255) {
+            throw new BusinessException(400, "撤销原因最长 255 字");
+        }
+        return trimmed;
+    }
+
     private ApiResponse<SourceIndividualDTO> doRevoke(String authorization, String factoryId, String id,
-                                                      RevokeSourceIndividualRequest request) {
+                                                      String reason) {
         Long userId = mobileService.getUserFromToken(TokenUtils.extractToken(authorization)).getId();
         return ApiResponse.success("已撤销", sourceIndividualService.revoke(
-                factoryId, id, request.getReason(), userId == null ? null : String.valueOf(userId)));
+                factoryId, id, reason, userId == null ? null : String.valueOf(userId)));
     }
 }

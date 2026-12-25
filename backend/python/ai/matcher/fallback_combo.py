@@ -366,7 +366,7 @@ async def run_fallback(matcher, query: str, role: Optional[str], options: List[D
         try:
             return await asyncio.wait_for(
                 capture_intent(matcher.choose_qwen(
-                    query, role, options, history, special_options=True, free_logprobs_only=True)),
+                    query, role, options, history, special_options=True, free_logprobs_only=not local_first)),
                 thresholds.qwen_timeout_s,
             )
         finally:
@@ -374,7 +374,17 @@ async def run_fallback(matcher, query: str, role: Optional[str], options: List[D
 
     with_candidates = os.environ.get('AI_DECISION_FALLBACK_ACT_WITH_CANDIDATES', '').lower() in ('1', 'true', 'yes', 'on')
     b_primary = os.environ.get('AI_DECISION_ACTION_PRIMARY', 'qwen').strip().lower() == 'b'
-    if with_candidates or b_primary:
+    from ai.matcher.decision import local_first_decision_enabled
+    local_first = local_first_decision_enabled()
+    if local_first:
+        # Lane 9: local qwen4:35b-a3b primary for intent choice & action decision (with openai/gpt-4.1-mini
+        # fallback inside router); skip Aliyun decision-model to eliminate 403 quota-exhausted calls.
+        ali = None
+        if with_candidates:
+            act = None
+        else:
+            act = (await asyncio.gather(_act(allow_aliyun=False), return_exceptions=True))[0]
+    elif with_candidates or b_primary:
         ali = (await asyncio.gather(_aliyun(), return_exceptions=True))[0]
         act = None
     else:
@@ -416,7 +426,7 @@ async def run_fallback(matcher, query: str, role: Optional[str], options: List[D
                 act = None
     elif (with_candidates and intent is not None) or (b_primary and (intent is not None or not with_candidates)):
         try:
-            act = await _act(intent)
+            act = await _act(intent, allow_aliyun=not local_first)
         except Exception as ex:  # noqa: BLE001
             failures.setdefault('qwen_act', _reason(ex))
             logger.warning('decision fallback: qwen act failed: %s', failures['qwen_act'])

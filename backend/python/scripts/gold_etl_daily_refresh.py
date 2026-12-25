@@ -16,6 +16,7 @@ if _SMARTBI_DIR not in sys.path:
 
 from smartbi.config import get_cretas_pool, get_pg_pool  # noqa: E402
 from smartbi.gold.external_cost_etl import sync_external_cost  # noqa: E402
+from smartbi.gold.external_ops_etl import OPS_DATASETS, sync_external_ops  # noqa: E402
 from smartbi.gold.external_production_etl import DEMO_FACTORY_PREFIX  # noqa: E402
 from smartbi.gold.factory_production_etl import FactoryEtlStats, run_factory_etl_with_retry  # noqa: E402
 from smartbi.gold.supplier_price_ingest_etl import run_supplier_price_ingest  # noqa: E402
@@ -27,6 +28,7 @@ _DISCOVERY_SQL = """
     SELECT factory_id,
            bool_or(pipeline = 'production') AS has_production,
            bool_or(pipeline = 'external_cost') AS has_external_cost,
+           bool_or(pipeline = 'external_ops') AS has_external_ops,
            bool_or(pipeline = 'supplier_price') AS has_material_batches
     FROM (
         SELECT DISTINCT factory_id, 'production' AS pipeline
@@ -43,6 +45,12 @@ _DISCOVERY_SQL = """
         JOIN factory_external_integrations AS i USING (factory_id, external_system)
         WHERE s.external_system = 'blacklake' AND i.status = 'ACTIVE'
           AND s.dataset IN ('project_cost', 'production_issue')
+        UNION
+        SELECT DISTINCT s.factory_id, 'external_ops'
+        FROM external_source_snapshots AS s
+        JOIN factory_external_integrations AS i USING (factory_id, external_system)
+        WHERE s.external_system = 'blacklake' AND i.status = 'ACTIVE'
+          AND s.dataset = ANY($3::text[])
         UNION
         SELECT DISTINCT factory_id, 'supplier_price'
         FROM material_batches WHERE deleted_at IS NULL
@@ -87,7 +95,7 @@ async def run_refresh(factory_ids: list[str] | None) -> int:
             raise RuntimeError("Cretas source pool unavailable")
         pools.push_async_callback(source.close)
         async with source.acquire() as conn, conn.transaction(readonly=True):
-            factories = await conn.fetch(_DISCOVERY_SQL, DEMO_FACTORY_PREFIX, factory_ids)
+            factories = await conn.fetch(_DISCOVERY_SQL, DEMO_FACTORY_PREFIX, factory_ids, list(OPS_DATASETS))
         if not factories:
             logger.error("No eligible factories discovered for Gold ETL")
             return 2
@@ -97,6 +105,7 @@ async def run_refresh(factory_ids: list[str] | None) -> int:
             for enabled, name, run in (
                 (row["has_production"], "factory_production", run_factory_etl_with_retry),
                 (row["has_external_cost"], "external_cost", sync_external_cost),
+                (bool(row["has_external_ops"]) if "has_external_ops" in row else False, "external_ops", sync_external_ops),
                 (row["has_material_batches"], "supplier_price", run_supplier_price_ingest),
             ):
                 if enabled:

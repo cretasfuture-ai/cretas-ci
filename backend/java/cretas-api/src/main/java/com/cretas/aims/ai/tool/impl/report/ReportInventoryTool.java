@@ -1,8 +1,11 @@
 package com.cretas.aims.ai.tool.impl.report;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.service.ReportService;
 import com.cretas.aims.service.execution.ToolDispatchService;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -27,6 +30,12 @@ public class ReportInventoryTool extends AbstractBusinessTool {
 
     @Autowired
     private ReportService reportService;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -114,6 +123,20 @@ public class ReportInventoryTool extends AbstractBusinessTool {
         LocalDate reportDate = LocalDate.now();
         if (endDateStr != null) {
             reportDate = LocalDate.parse(endDateStr);
+        }
+
+        // P2.2/P2.3: 黑湖来源工厂的库存余额在黑湖快照里，不读本系统空表；支持按物料/仓库关键字筛选
+        String blKeyword = getString(params, "productName");
+        if (blKeyword == null || blKeyword.isBlank()) blKeyword = getString(params, "materialName");
+        if (blKeyword == null || blKeyword.isBlank()) blKeyword = getString(params, "warehouseId");
+        if (blKeyword == null || blKeyword.isBlank()) blKeyword = getString(params, "category");
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "stock", null, blKeyword, reportDate, reportDate, "库存");
+        if (blacklake != null) {
+            blacklake.put("reportType", "INVENTORY");
+            blacklake.put("reportDate", reportDate.format(DateTimeFormatter.ISO_DATE));
+            return blacklake;
         }
 
         // 调用服务获取库存报表数据

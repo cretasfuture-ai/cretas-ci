@@ -741,6 +741,10 @@ class AgentOrchestrator:
             if tail and emit_live:
                 yield {"type": "delta", "text": tail}
         except LocalModelBusy as exc:
+            logger.warning(
+                "stream_insight local model busy: factory=%s range=%s..%s slot=%s reason=%s",
+                factory_id, start_iso, end_iso, exc.slot, exc.reason,
+            )
             yield {"type": "error", "message": str(exc)}
             return
         except Exception as e:

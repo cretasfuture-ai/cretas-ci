@@ -141,7 +141,9 @@ public class OperatingReportExporter {
         box.setWordWrap(true);
         boolean firstParagraph = true;
         for (String line : text.split("\n")) {
-            XSLFTextParagraph paragraph = firstParagraph ? box.addNewTextParagraph() : box.addNewTextParagraph();
+            XSLFTextParagraph paragraph = firstParagraph && !box.getTextParagraphs().isEmpty()
+                    ? box.getTextParagraphs().get(0)
+                    : box.addNewTextParagraph();
             firstParagraph = false;
             paragraph.setTextAlign(TextParagraph.TextAlign.LEFT);
             paragraph.setSpaceAfter(4.0);

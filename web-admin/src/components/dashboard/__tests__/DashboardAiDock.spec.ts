@@ -163,4 +163,60 @@ describe('DashboardAiDock (/dashboard 底部居中 Gemini 风格浮窗 AI 对话
 
     wrapper.unmount();
   });
+
+  it('渲染 Markdown 加粗与列表、支持 followUps 追问芯片和 chartConfig 图表容器', async () => {
+    mockExecuteIntent
+      .mockResolvedValueOnce({
+        intentRecognized: true,
+        status: 'SUCCESS',
+        formattedText: '本月工单共 **459 单**：\n- 已完工 420 单\n- 逾期 5 单',
+        message: 'ok',
+        sessionId: 'sess-chart',
+        followUps: [
+          { label: '看逾期工单', question: '查询当前逾期生产工单明细', intentCode: 'PRODUCTION_PLAN_OPEN_LIST' },
+          { label: '看缺料需求', question: '查询采购需求与待下单缺料', intentCode: 'PURCHASE_REQUIREMENT_QUERY' },
+        ],
+        resultData: {
+          chartConfig: {
+            type: 'bar',
+            title: '工单状态分布',
+            option: {
+              xAxis: { type: 'category', data: ['已完工', '进行中'] },
+              yAxis: { type: 'value' },
+              series: [{ type: 'bar', data: [420, 39] }],
+            },
+          },
+        },
+      })
+      .mockResolvedValueOnce({
+        intentRecognized: true,
+        status: 'SUCCESS',
+        formattedText: '逾期工单共 5 单。',
+        message: 'ok',
+        sessionId: 'sess-chart',
+      });
+
+    const wrapper = mountDock();
+    await wrapper.get('[data-testid="dashboard-ai-dock-input"]').setValue('看看工单进度');
+    await wrapper.get('[data-testid="dashboard-ai-dock-send"]').trigger('click');
+    await flushPromises();
+
+    const assistant = wrapper.get('[data-testid="dock-bubble-assistant"]');
+    expect(assistant.find('strong').text()).toBe('459 单');
+    expect(assistant.findAll('li')).toHaveLength(2);
+    expect(assistant.find('[data-testid="dock-bubble-chart"]').exists()).toBe(true);
+
+    const chips = assistant.findAll('[data-testid="dock-suggestion-chip"]');
+    expect(chips).toHaveLength(2);
+    expect(chips[0].text()).toBe('看逾期工单');
+
+    await chips[0].trigger('click');
+    await flushPromises();
+    expect(mockExecuteIntent).toHaveBeenLastCalledWith('F006', '查询当前逾期生产工单明细', {
+      sessionId: 'sess-chart',
+      mode: 'READ',
+    });
+
+    wrapper.unmount();
+  });
 });

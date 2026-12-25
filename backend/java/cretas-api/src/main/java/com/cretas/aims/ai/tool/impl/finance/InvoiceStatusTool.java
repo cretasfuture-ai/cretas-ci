@@ -1,13 +1,17 @@
 package com.cretas.aims.ai.tool.impl.finance;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.entity.finance.InvoiceRecord;
 import com.cretas.aims.repository.InvoiceRecordRepository;
 import com.cretas.aims.service.finance.InvoiceService;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -35,6 +39,12 @@ public class InvoiceStatusTool extends AbstractBusinessTool {
 
     @Autowired
     private InvoiceService invoiceService;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -74,6 +84,13 @@ public class InvoiceStatusTool extends AbstractBusinessTool {
 
         if ((invoiceId == null || invoiceId.isBlank())
                 && (salesOrderId == null || salesOrderId.isBlank())) {
+            LocalDate today = LocalDate.now();
+            Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                    externalIntegrationService, blacklakeMetricClient, factoryId,
+                    "invoicing_detail", null, null, today.minusDays(180), today, "开票流水与待开票");
+            if (blacklake != null) {
+                return blacklake;
+            }
             throw new IllegalArgumentException("必须提供 invoiceId 或 salesOrderId");
         }
 

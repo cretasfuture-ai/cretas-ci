@@ -11,7 +11,10 @@ import com.cretas.aims.service.finance.PaymentRecordService;
 import com.cretas.aims.service.inventory.PurchaseService;
 import com.cretas.aims.service.inventory.SalesService;
 import com.cretas.aims.repository.inventory.SalesOrderSuppliedMaterialRequirementRepository;
+import com.cretas.aims.repository.UserRepository;
+import com.cretas.aims.service.PermissionService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.EnumSet;
@@ -34,6 +37,11 @@ public class AttachmentRecordReadAccess {
     private final PurchaseService purchaseService;
     private final SalesOrderSuppliedMaterialRequirementRepository suppliedMaterialRequirements;
 
+    @Autowired(required = false)
+    private UserRepository userRepository;
+    @Autowired(required = false)
+    private PermissionService permissionService;
+
     public static boolean requiresRecordScope(Attachment attachment) {
         return SCOPED.contains(attachment.getEntityType());
     }
@@ -51,7 +59,8 @@ public class AttachmentRecordReadAccess {
                 var requirement = suppliedMaterialRequirements.findById(id)
                         .filter(value -> factoryId.equals(value.getFactoryId()))
                         .orElseThrow(this::missingReference);
-                if (!isReceiptUploader(factoryId, attachment)) requireOrder(factoryId, requirement.getSalesOrderId());
+                if (isReceiptUploader(factoryId, attachment) || canReadWarehouseBatch(factoryId)) return;
+                requireOrder(factoryId, requirement.getSalesOrderId());
             }
             case PURCHASE_ORDER -> requirePurchaseOrder(factoryId, id);
             case PURCHASE_RECEIPT -> {
@@ -86,6 +95,20 @@ public class AttachmentRecordReadAccess {
                 .filter(actor -> factoryId.equals(actor.factoryId()))
                 .filter(actor -> Objects.equals(actor.id(), attachment.getUploadedBy()))
                 .isPresent();
+    }
+
+    private boolean canReadWarehouseBatch(String factoryId) {
+        if (userRepository == null || permissionService == null) {
+            return false;
+        }
+        return AuthenticatedActor.fromCurrentExecution()
+                .filter(actor -> actor.type() == AuthenticatedActorType.FACTORY_USER)
+                .filter(actor -> factoryId.equals(actor.factoryId()))
+                .flatMap(actor -> userRepository.findByIdAndFactoryId(actor.id(), factoryId))
+                .map(user -> permissionService.hasAnyPermission(user,
+                        "warehouse:read", "warehouse:read_write",
+                        "inventory:read", "inventory:read_write"))
+                .orElse(false);
     }
 
     public void requireShipment(String factoryId, SalesDeliveryRecord shipment) {

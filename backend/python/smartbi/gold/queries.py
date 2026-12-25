@@ -479,25 +479,30 @@ async def channel_breakdown(
             """,
             *params,
         )
-    total = sum(Decimal(r["amount"]) for r in rows)
+    known_amounts = [Decimal(r["amount"]) for r in rows if r["amount"] is not None]
+    total = sum(known_amounts, Decimal("0")) if known_amounts else (Decimal("0") if not rows else None)
     channels = []
     for r in rows:
-        amt = Decimal(r["amount"])
-        share = float((amt / total * 100).quantize(Decimal("0.01"))) if total > 0 else 0.0
+        amt = Decimal(r["amount"]) if r["amount"] is not None else None
+        share = (
+            float((amt / total * 100).quantize(Decimal("0.01")))
+            if amt is not None and total is not None and total > 0
+            else (None if amt is None else 0.0)
+        )
         channels.append({
             "channel_id": int(r["channel_id"]),
             # Display normalization: strip qhj POS export wrapping brackets
             # (e.g. [微信]→微信). Done post-fetch so GROUP BY is unaffected.
             "channel_name": _clean_display_name(r["name"]),
-            "amount": float(amt),
-            "bill_count": int(r["bill_count"]),
+            "amount": float(amt) if amt is not None else None,
+            "bill_count": int(r["bill_count"]) if r["bill_count"] is not None else None,
             "share_pct": share,
         })
     return {
         "factory_id": factory_id,
         "start_date": start.isoformat() if start is not None else None,
         "end_date": end.isoformat() if end is not None else None,
-        "total_amount": float(total),
+        "total_amount": float(total) if total is not None else None,
         "channels": channels,
     }
 
@@ -551,25 +556,30 @@ async def discount_breakdown(
             """,
             *params,
         )
-    total = sum(Decimal(r["amount"]) for r in rows)
+    known_amounts = [Decimal(r["amount"]) for r in rows if r["amount"] is not None]
+    total = sum(known_amounts, Decimal("0")) if known_amounts else (Decimal("0") if not rows else None)
     items = []
     for r in rows:
-        amt = Decimal(r["amount"])
-        share = float((amt / total * 100).quantize(Decimal("0.01"))) if total > 0 else 0.0
+        amt = Decimal(r["amount"]) if r["amount"] is not None else None
+        share = (
+            float((amt / total * 100).quantize(Decimal("0.01")))
+            if amt is not None and total is not None and total > 0
+            else (None if amt is None else 0.0)
+        )
         items.append({
             "discount_id": int(r["discount_id"]),
             # Display normalization: strip qhj POS export wrapping brackets
             # (e.g. [美团套餐券]→美团套餐券). Post-fetch so GROUP BY unaffected.
             "discount_name": _clean_display_name(r["name"]),
-            "amount": float(amt),
-            "bill_count": int(r["bill_count"]),
+            "amount": float(amt) if amt is not None else None,
+            "bill_count": int(r["bill_count"]) if r["bill_count"] is not None else None,
             "share_pct": share,
         })
     return {
         "factory_id": factory_id,
         "start_date": start.isoformat() if start is not None else None,
         "end_date": end.isoformat() if end is not None else None,
-        "total_amount": float(total),
+        "total_amount": float(total) if total is not None else None,
         "discounts": items,
     }
 

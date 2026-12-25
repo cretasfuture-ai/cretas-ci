@@ -343,6 +343,9 @@ public class SseStreamingService {
     @Autowired(required = false)
     private WorkdeskOutputSummarizer workdeskOutputSummarizer;
 
+    @Autowired(required = false)
+    private IntelligentReadReplySynthesizer intelligentReadReplySynthesizer;
+
     @Autowired
     public SseStreamingService(@Lazy AIIntentService aiIntentService,
                                SemanticCacheService semanticCacheService,
@@ -1270,7 +1273,7 @@ public class SseStreamingService {
                     }
                     if (skillResponse != null) {
                         skillResponse = enrichNeedMoreInfo(skillResponse, request, intent, factoryId, userId);
-                        applySharedResultSteps(skillResponse, intent, streamBoundToolName, factoryId, userId);
+                        applySharedResultSteps(skillResponse, intent, streamBoundToolName, factoryId, userId, request.getUserInput());
                         sendSseEvent(emitter, "result", skillResponse);
                         sendSseEvent(emitter, "complete", Map.of(
                                 "status", skillResponse.getStatus(),
@@ -1776,7 +1779,7 @@ public class SseStreamingService {
             if (turnSteps != null) {
                 turnSteps.captureReadMemory(request, result, intent);
             }
-            applySharedResultSteps(result, intent, toolName, factoryId, userId);
+            applySharedResultSteps(result, intent, toolName, factoryId, userId, request.getUserInput());
             if (factoryFollowUpService != null
                     && com.cretas.aims.util.RetiredAnalysisContext.isKnownFactoryDomain(resolveFactoryDomainForTenantCheck(factoryId))) {
                 try {
@@ -1876,6 +1879,11 @@ public class SseStreamingService {
      */
     private void applySharedResultSteps(IntentExecuteResponse response, AIIntentConfig intent, String toolName,
                                         String factoryId, Long userId) {
+        applySharedResultSteps(response, intent, toolName, factoryId, userId, null);
+    }
+
+    private void applySharedResultSteps(IntentExecuteResponse response, AIIntentConfig intent, String toolName,
+                                        String factoryId, Long userId, String userInput) {
         if (response == null) {
             return;
         }
@@ -1888,7 +1896,8 @@ public class SseStreamingService {
                 log.warn("[SSE] 结果格式化异常: {}", e.getMessage());
             }
         }
-        IntentTurnSharedSteps.applyTextFallback(response, workdeskOutputSummarizer, factoryId, priceMasked);
+        IntentTurnSharedSteps.applyTextFallback(response, workdeskOutputSummarizer,
+                intelligentReadReplySynthesizer, factoryId, userInput, priceMasked);
         IntentTurnSharedSteps.applyAiModeStamp(response, intent, toolName, writeGuardService, toolRegistry);
     }
 
@@ -2662,7 +2671,7 @@ public class SseStreamingService {
         Map<String, Object> source = new LinkedHashMap<>();
         source.put("path", "kb-answer");
         source.put("grounded", supported);
-        source.put("citations", supported ? result.citations() : java.util.List.of());
+        source.put("citations", supported ? normalizeKbCitations(result.citations()) : java.util.List.of());
         source.put("provider", result == null ? null : result.provider());
         source.put("model", result == null ? null : result.model());
         streamTerminalResponse(emitter, IntentExecuteResponse.builder()
@@ -2670,6 +2679,26 @@ public class SseStreamingService {
                 .message(content).formattedText(content).resultData(source)
                 .executedAt(LocalDateTime.now()).build(), startTime);
         return true;
+    }
+
+    private List<Map<String, Object>> normalizeKbCitations(List<Map<String, Object>> rawCitations) {
+        List<Map<String, Object>> normalized = new ArrayList<>(rawCitations.size());
+        for (int i = 0; i < rawCitations.size(); i++) {
+            Map<String, Object> raw = rawCitations.get(i);
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("id", raw.get("id"));
+            entry.put("n", raw.get("n") != null ? raw.get("n") : i + 1);
+            entry.put("title", raw.get("title") != null ? raw.get("title") : "");
+            entry.put("source", raw.get("source") != null ? raw.get("source") : "");
+            Object sourceUrl = raw.get("sourceUrl") != null ? raw.get("sourceUrl") : raw.get("source_url");
+            entry.put("sourceUrl", sourceUrl != null ? sourceUrl : "");
+            Object articles = raw.get("articles");
+            entry.put("articles", articles instanceof List<?> list ? list : List.of());
+            Object excerpt = raw.get("excerpt");
+            entry.put("excerpt", excerpt != null ? excerpt : "");
+            normalized.add(entry);
+        }
+        return normalized;
     }
 
     private void streamConversationalResponse(SseEmitter emitter, String factoryId,

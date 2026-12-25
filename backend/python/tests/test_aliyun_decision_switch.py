@@ -30,14 +30,14 @@ def test_decision_main_golden(monkeypatch):
 
     snapshot = (Path(__file__).parent / "golden/llm_router_chains.txt").read_text(encoding="utf8")
     expected = [tuple(line.split()[-1].split("/")) for line in
-                snapshot.split("== decision (len=6)\n")[1].splitlines()]
+                snapshot.split("== decision (len=7)\n")[1].splitlines()]
     assert r.ALIYUN_DECISION_PAIRS == (("aliyun_b_vl", "decision-model"),
                                       ("aliyun_c_vl", "decision-model"))
     assert r._build_chain(SLOT.DECISION) == expected
-    assert r._action_logprob_chain() == [(a, "qwen4-35b-a3b") for a in ("aliyun_a_vl", "aliyun_c_vl")]
-    monkeypatch.setenv("LLM_ACTION_POOL_B_QWEN4", "1")
-    assert r._action_logprob_chain() == [(a, "qwen4-35b-a3b") for a in
-                                         ("aliyun_a_vl", "aliyun_c_vl", "aliyun_b_vl")]
+    assert r._action_logprob_chain() == [("local_canada", "qwen4:35b-a3b")]
+    monkeypatch.setenv("LLM_EGRESS_PROXY", "socks5h://127.0.0.1:11438")
+    monkeypatch.setenv("LLM_OPENAI_API_KEY", "fake-openai")
+    assert r._action_logprob_chain() == [("local_canada", "qwen4:35b-a3b"), ("openai", "gpt-4.1-mini")]
     t = FallbackThresholds()
     assert (t.clarify, t.read, t.margin, t.f2p_min_lead, t.write, t.decisive_write,
             t.decisive_write_margin, t.unavailable_action_read) == (.2, .05, .3, .25, .4, .9, .3, .5)
@@ -46,10 +46,10 @@ def test_decision_main_golden(monkeypatch):
         assert r.SLOT_MODELS[SLOT.DECISION] == expected
     monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "0")
     monkeypatch.setenv("LLM_ALIYUN_ENABLED", "1")
-    assert r.SLOT_MODELS[SLOT.DECISION] == [r._LOCAL_PAIR]
-    assert not r._action_logprob_chain()
+    assert r.SLOT_MODELS[SLOT.DECISION] == [r._LOCAL_QWEN4_PAIR]
+    assert r._action_logprob_chain() == [("local_canada", "qwen4:35b-a3b"), ("openai", "gpt-4.1-mini")]
     assert r._refuse_reason(*r.ALIYUN_B_DECISION_PAIR, workspace=True) == "provider_disabled"
-    assert r.SLOT_MODELS[SLOT.CHAT][0][0].startswith("aliyun")
+    assert r.SLOT_MODELS[SLOT.CHAT][0] == r._LOCAL_PAIR
 
 
 @pytest.mark.parametrize("model", ["", "configured-27b"])
@@ -61,8 +61,9 @@ def test_base_slots(model, monkeypatch):
     for slot in router.SLOT:
         if slot.value == "decision":
             chain = router._build_chain(slot)
+            assert chain[0] == router._LOCAL_QWEN4_PAIR
             assert chain[-1] == router._LOCAL_PAIR
-            assert all(a.startswith("aliyun") for a, _ in chain[:-1])
+            assert all(a.startswith("aliyun") for a, _ in chain[1:-1])
             continue
         expected = [] if slot.value in ("vl", "warehouse_vl") else [("local_canada", "qwen3:8b")]
         if slot.value in ("chat", "insights"):
@@ -90,7 +91,10 @@ async def test_no_generation_exemption(monkeypatch, egress_as_factory_request):
         return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
 
     monkeypatch.setenv("LLM_ALIYUN_DECISION_URL", "https://ws-b.maas.aliyuncs.com/v1/systemone")
-    monkeypatch.setattr(r, "_provider_config", lambda a: ("https://dashscope.aliyuncs.com/v1", "offline"))
+    monkeypatch.setattr(r, "_provider_config", lambda a: (
+        ("http://127.0.0.1:11437/v1", "offline") if a == "local_canada"
+        else ("https://dashscope.aliyuncs.com/v1", "offline")
+    ))
     monkeypatch.setattr(r, "_quota_should_skip", lambda _: False)
     payload = {"messages": [{"role": "user", "content": "test"}]}
     async with httpx.AsyncClient(transport=httpx.MockTransport(respond),
@@ -98,8 +102,8 @@ async def test_no_generation_exemption(monkeypatch, egress_as_factory_request):
         client = _RedactingLLMClient(raw)
         monkeypatch.setattr(r, "get_llm_http_client", lambda: client)
         decision = r._build_chain(SLOT.DECISION)
-        assert decision[-1] == r._LOCAL_PAIR
-        for pair in (*r.ALIYUN_DECISION_PAIRS, *decision[:-1]):
+        assert decision[0] == r._LOCAL_QWEN4_PAIR and decision[-1] == r._LOCAL_PAIR
+        for pair in (*r.ALIYUN_DECISION_PAIRS, *decision[1:-1]):
             assert r._slot_refuse_reason(SLOT.CHAT, *pair) == "provider_disabled"
             with pytest.raises(r.LLMChainExhausted, match="provider_disabled"):
                 await r.call_chain(SLOT.CHAT, payload, chain=[pair[0]])
@@ -108,13 +112,13 @@ async def test_no_generation_exemption(monkeypatch, egress_as_factory_request):
         await r.call_aliyun_decision_choice("test", [("A", "A"), ("B", "B")], name="intent", timeout=2)
         with pytest.raises(r.AliyunDisabledError):
             await client.post("https://ws-b.maas.aliyuncs.com/v1/systemone", json={})
-        assert hits == [("dashscope.aliyuncs.com", "qwen4-max"),
+        assert hits == [("127.0.0.1", "qwen4:35b-a3b"),
                         ("ws-b.maas.aliyuncs.com", "decision-model")]
         monkeypatch.setenv("LLM_ALIYUN_ENABLED", "1")
         await client.post("https://dashscope.aliyuncs.com/v1/chat/completions",
                           json={**payload, "model": "qwen4-max"})
         assert [(record.model, record.slot) for record in audit] == [
-            ("qwen4-max", "decision"), ("decision-model", "decision"), ("qwen4-max", None)]
+            ("qwen4:35b-a3b", None), ("decision-model", "decision"), ("qwen4-max", None)]
 
 
 def _slot_routes():

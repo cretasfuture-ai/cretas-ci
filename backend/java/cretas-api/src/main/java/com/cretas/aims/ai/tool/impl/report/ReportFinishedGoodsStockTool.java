@@ -1,9 +1,12 @@
 package com.cretas.aims.ai.tool.impl.report;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
 import com.cretas.aims.ai.tool.OperationalCostVisibility;
 import com.cretas.aims.ai.tool.PersonalViewGrants;
 import com.cretas.aims.ai.tool.ToolRbacGuard;
+import com.cretas.aims.client.BlacklakeMetricClient;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import com.cretas.aims.entity.Customer;
 import com.cretas.aims.entity.ProductType;
 import com.cretas.aims.entity.enums.InventoryOwnership;
@@ -31,6 +34,8 @@ public class ReportFinishedGoodsStockTool extends AbstractBusinessTool {
     @Autowired private BusinessRowScope scope;
     @Autowired private PersonalViewGrants grants;
     @Autowired(required = false) private ProductTypeRepository productTypes;
+    @Autowired(required = false) private ExternalIntegrationService externalIntegrationService;
+    @Autowired(required = false) private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override public String getToolName() { return "report_finished_goods_stock"; }
     @Override public String getDescription() {
@@ -143,6 +148,15 @@ public class ReportFinishedGoodsStockTool extends AbstractBusinessTool {
             throw new SecurityException("NO_PERMISSION");
         }
         boolean mask = prices.shouldMaskToolPrice(actor);
+        java.time.LocalDate today = java.time.LocalDate.now();
+        String blKeyword = getString(params, "productName");
+        if (blKeyword == null || blKeyword.isBlank()) blKeyword = getString(params, "keyword");
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "finished_receipt", null, blKeyword, today.minusDays(29), today, "成品入库");
+        if (blacklake != null) {
+            return blacklake;
+        }
         boolean maskCost = prices.shouldMaskOperationalCost()
                 || !replyShowsPriceSpec(context, com.cretas.aims.security.PriceSensitive.PURCHASE);
         var products = new LinkedHashMap<Product, Summary>();

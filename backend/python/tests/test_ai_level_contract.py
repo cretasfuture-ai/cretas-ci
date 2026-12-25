@@ -364,12 +364,14 @@ def test_no_implicit_text_tail_for_incompatible_or_unvalidated_requests(slot):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("validate,logprobs,allowed", [(True, False, True), (False, False, False), (True, True, False)])
+@pytest.mark.parametrize("validate,logprobs,allowed", [(True, False, True), (False, False, False), (True, True, True)])
 async def test_level_decision_only_validated_json_can_reach_local(monkeypatch, upstream, validate, logprobs, allowed):
     from common.ai_level_context import LevelRoute
 
     monkeypatch.setattr(llm_router, "_refuse_reason", lambda *args, **kwargs: None)
     monkeypatch.setattr(llm_router, "_cloud_enabled", lambda _: True)
+    # Lane 9: _LOCAL_QWEN4_PAIR is _LOGPROB_VERIFIED and stays in SLOT.DECISION for live traffic
+    # whenever a validated decision route falls back to local.
     with enrolled() as turn:
         turn.route = LevelRoute("fixture", "fixture", (("test", "upstream-error"),), (("test", "generation"),))
         call = llm_router.call_chain(
@@ -383,7 +385,7 @@ async def test_level_decision_only_validated_json_can_reach_local(monkeypatch, u
             with pytest.raises(llm_router.LLMChainExhausted):
                 await call
     assert [json.loads(body)["model"] for body in upstream] == (
-        ["upstream-error", llm_router._LOCAL_PAIR[1]] if allowed else ["upstream-error"]
+        ["upstream-error", llm_router._LOCAL_QWEN4_PAIR[1]] if allowed else ["upstream-error"]
     )
 
 

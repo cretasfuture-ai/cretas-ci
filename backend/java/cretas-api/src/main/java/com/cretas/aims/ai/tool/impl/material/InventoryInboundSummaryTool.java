@@ -1,11 +1,15 @@
 package com.cretas.aims.ai.tool.impl.material;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
 import com.cretas.aims.ai.tool.TimeRangeFilter;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.exception.BusinessException;
 import com.cretas.aims.ai.tool.impl.production.ProductionReadWindow;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import com.cretas.aims.service.inventory.InventoryInboundSummaryService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -28,6 +32,12 @@ public class InventoryInboundSummaryTool extends AbstractBusinessTool {
 
     private final InventoryInboundSummaryService inboundSummaryService;
     private final Clock productionReadClock;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -100,6 +110,15 @@ public class InventoryInboundSummaryTool extends AbstractBusinessTool {
         }
         if (from == null || to == null || from.isAfter(to)) {
             throw new BusinessException(400, "请输入有效的入库日期范围（开始日期不晚于结束日期）");
+        }
+        String inboundType = getString(params, "inboundType");
+        String blKeyword = "FINISHED".equalsIgnoreCase(inboundType) ? "成品"
+                : ("RAW".equalsIgnoreCase(inboundType) ? "原料" : null);
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "stock_movement", null, blKeyword, from, to, "出入库流水");
+        if (blacklake != null) {
+            return blacklake;
         }
         InventoryInboundSummaryService.Scope scope = scopeOf(params.get("inboundType"));
         Map<String, Object> result = new LinkedHashMap<>(inboundSummaryService.summarize(factoryId, from, to, scope));

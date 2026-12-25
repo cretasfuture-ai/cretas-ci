@@ -54,6 +54,8 @@ public interface SalesDeliveryItemRepository extends JpaRepository<SalesDelivery
     List<SalesDeliveryItem> findByDeliveryRecordIdForUpdate(
             @Param("deliveryRecordId") String deliveryRecordId);
 
+    List<SalesDeliveryItem> findByDeliveryRecordIdIn(Collection<String> deliveryRecordIds);
+
     /** Actual deduction quantities are in each batch's native unit; allocation intent is not cost truth. */
     @Query(value = """
         SELECT r.delivery_date, e.quantity_used,

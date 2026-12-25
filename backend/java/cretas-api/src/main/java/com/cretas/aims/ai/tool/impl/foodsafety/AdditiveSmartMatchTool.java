@@ -73,11 +73,10 @@ public class AdditiveSmartMatchTool extends AbstractBusinessTool {
 
     @Override
     public String getDescription() {
-        return "GB 2760-2014 添加剂智能匹配 — 用户输入俗名/英文/化学名/INS code 不全, "
-                + "Tool 自动找 GB 2760 entry (按优先级 code → name → aliases → fuzzy LIKE → Levenshtein). "
-                + "返聚合 matches 列表 (含 foodCategories 多类目). "
-                + "LLM 触发: '亚硝酸钠是什么 INS code' / 'Sodium Benzoate 在系统里有没有' / "
-                + "'查 山梨酸钾 适用哪些类目' / 'VC 系统能识别吗'. read-only.";
+        return "系统添加剂主数据智能匹配 (企业参考表工具) — 仅用于将工厂配方中的俗名/英文/化学名/INS 编码 "
+                + "匹配到系统 additive_limits 表记录 (按优先级 code → name → aliases → fuzzy LIKE → Levenshtein), "
+                + "返回匹配条目与 foodCategories. 不适用于查询一般国家标准条文、法规条款、使用原则或禁止/限量规则问答 "
+                + "(此类通用标准/法规问题应走 NONE / 食品知识库问答). read-only.";
     }
 
     @Override

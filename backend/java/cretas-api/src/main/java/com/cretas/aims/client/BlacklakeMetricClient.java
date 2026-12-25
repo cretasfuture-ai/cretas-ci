@@ -44,6 +44,29 @@ public class BlacklakeMetricClient {
 
     public record UnitTotal(String unit, BigDecimal goodQty, BigDecimal defectQty) { }
 
+    public record QtyByUnit(String unit, BigDecimal qty) { }
+
+    public record NegativeStockItem(String productName, String warehouseName, BigDecimal qty, String unit) { }
+
+    public record WorkOrderStats(int total, int completed, int inProgress, int overdue, BigDecimal completionRatePct) { }
+
+    public record FinishedReceiptStats(int receiptCount, List<QtyByUnit> unitTotals) { }
+
+    public record InventoryStats(String asOfDate, int warehouseCount, int totalRows, int positiveRows,
+                                 int negativeRows, List<NegativeStockItem> negativeTop) { }
+
+    public record ProcurementStats(int orderCount, int completedCount, int openCount) { }
+
+    public record SalesFulfillmentStats(int orderCount, int openCount, int overdueCount,
+                                        BigDecimal totalAmount, BigDecimal invoicedAmount) { }
+
+    public record BomStats(int itemCount, int parentCount) { }
+
+    public record PartnerLedgerStats(int customerCount, int vendorCount, BigDecimal customerPendingInvoiceAmount,
+                                     BigDecimal customerPendingReceiveAmount, BigDecimal vendorPendingPaymentAmount) { }
+
+    public record MetricQueryResult(String answer, Map<String, Object> chartConfig) { }
+
     public record OperationalSummary(
             String status,
             String collectedAt,
@@ -55,8 +78,45 @@ public class BlacklakeMetricClient {
             int rowCount,
             long nonzeroDefectRows,
             BigDecimal defectRatePct,
-            List<UnitTotal> unitTotals
-    ) { }
+            List<UnitTotal> unitTotals,
+            WorkOrderStats workOrders,
+            FinishedReceiptStats finishedReceipts,
+            InventoryStats inventory,
+            ProcurementStats procurement,
+            SalesFulfillmentStats salesFulfillment,
+            BomStats bom,
+            PartnerLedgerStats partnerLedger,
+            Integer purchaseRequirementShortageCount,
+            Integer outsourceTaskCount,
+            Integer outsourceOpenCount,
+            Integer unreturnedWorkOrderCount,
+            Integer overdueReceivableCount
+    ) {
+        public OperationalSummary(
+                String status, String collectedAt, boolean stale, int reportDays, long reportCount,
+                int processCount, int productCount, int rowCount, long nonzeroDefectRows,
+                BigDecimal defectRatePct, List<UnitTotal> unitTotals) {
+            this(status, collectedAt, stale, reportDays, reportCount, processCount, productCount,
+                    rowCount, nonzeroDefectRows, defectRatePct, unitTotals,
+                    null, null, null, null, null, null, null,
+                    null, null, null, null, null);
+        }
+
+        public OperationalSummary(
+                String status, String collectedAt, boolean stale, int reportDays, long reportCount,
+                int processCount, int productCount, int rowCount, long nonzeroDefectRows,
+                BigDecimal defectRatePct, List<UnitTotal> unitTotals,
+                WorkOrderStats workOrders, FinishedReceiptStats finishedReceipts,
+                InventoryStats inventory, ProcurementStats procurement,
+                SalesFulfillmentStats salesFulfillment, BomStats bom,
+                PartnerLedgerStats partnerLedger) {
+            this(status, collectedAt, stale, reportDays, reportCount, processCount, productCount,
+                    rowCount, nonzeroDefectRows, defectRatePct, unitTotals,
+                    workOrders, finishedReceipts, inventory, procurement,
+                    salesFulfillment, bom, partnerLedger,
+                    null, null, null, null, null);
+        }
+    }
 
     private final PythonSmartBIConfig config;
     private final OkHttpClient http;
@@ -81,6 +141,19 @@ public class BlacklakeMetricClient {
 
     /** 结构化查询, 返回 Python 生成的完整回答 (含期间与「来源：黑湖」)。scope 为 null 时按指标默认口径。 */
     public String answer(String factoryId, String metric, LocalDate from, LocalDate to, String scope) throws IOException {
+        return answer(factoryId, metric, from, to, scope, null);
+    }
+
+    /** 结构化查询 (支持可选 SKU / 仓库 / 往来方关键字过滤), 返回 Python 生成的完整回答。 */
+    public String answer(String factoryId, String metric, LocalDate from, LocalDate to,
+                         String scope, String keyword) throws IOException {
+        return query(factoryId, metric, from, to, scope, keyword).answer();
+    }
+
+    /** P2.4: 结构化查询, 返回回答文本以及可选的 grounded ECharts chartConfig。 */
+    @SuppressWarnings("unchecked")
+    public MetricQueryResult query(String factoryId, String metric, LocalDate from, LocalDate to,
+                                   String scope, String keyword) throws IOException {
         if (internalSecret.isEmpty()) {
             throw new IOException("INTERNAL_API_SECRET not configured");
         }
@@ -90,6 +163,10 @@ public class BlacklakeMetricClient {
         body.put("startDate", from.toString());
         body.put("endDate", to.toString());
         if (scope != null) body.put("scope", scope);
+        if (keyword != null && !keyword.isBlank()) {
+            String trimmed = keyword.trim();
+            body.put("keyword", trimmed.length() > 64 ? trimmed.substring(0, 64) : trimmed);
+        }
 
         Request.Builder builder = new Request.Builder()
                 .url(config.getUrl() + PATH)
@@ -109,7 +186,11 @@ public class BlacklakeMetricClient {
                     || !(data.get("answer") instanceof String answer) || answer.isBlank()) {
                 throw new IOException("blacklake-metric returned no answer");
             }
-            return answer;
+            Map<String, Object> chartConfig = data.get("chartConfig") instanceof Map<?, ?> rawChart
+                    && !rawChart.isEmpty()
+                    ? (Map<String, Object>) rawChart
+                    : null;
+            return new MetricQueryResult(answer, chartConfig);
         }
     }
 
@@ -165,9 +246,86 @@ public class BlacklakeMetricClient {
                     toInt(data.get("rowCount")),
                     toLong(data.get("nonzeroDefectRows")),
                     toDecimal(data.get("defectRatePct")),
-                    List.copyOf(units)
+                    List.copyOf(units),
+                    parseWorkOrders(data.get("workOrders")),
+                    parseFinishedReceipts(data.get("finishedReceipts")),
+                    parseInventory(data.get("inventory")),
+                    parseProcurement(data.get("procurement")),
+                    parseSalesFulfillment(data.get("salesFulfillment")),
+                    parseBom(data.get("bom")),
+                    parsePartnerLedger(data.get("partnerLedger")),
+                    toOptInt(data.get("purchaseRequirementShortageCount")),
+                    toOptInt(data.get("outsourceTaskCount")),
+                    toOptInt(data.get("outsourceOpenCount")),
+                    toOptInt(data.get("unreturnedWorkOrderCount")),
+                    toOptInt(data.get("overdueReceivableCount"))
             );
         }
+    }
+
+    private static WorkOrderStats parseWorkOrders(Object raw) {
+        if (!(raw instanceof Map<?, ?> m)) return null;
+        return new WorkOrderStats(toInt(m.get("total")), toInt(m.get("completed")),
+                toInt(m.get("inProgress")), toInt(m.get("overdue")), toDecimal(m.get("completionRatePct")));
+    }
+
+    private static FinishedReceiptStats parseFinishedReceipts(Object raw) {
+        if (!(raw instanceof Map<?, ?> m)) return null;
+        List<QtyByUnit> totals = new ArrayList<>();
+        if (m.get("unitTotals") instanceof List<?> list) {
+            for (Object item : list) {
+                if (item instanceof Map<?, ?> u) {
+                    totals.add(new QtyByUnit(String.valueOf(u.get("unit")), toDecimal(u.get("qty"))));
+                }
+            }
+        }
+        return new FinishedReceiptStats(toInt(m.get("receiptCount")), List.copyOf(totals));
+    }
+
+    private static InventoryStats parseInventory(Object raw) {
+        if (!(raw instanceof Map<?, ?> m)) return null;
+        List<NegativeStockItem> negs = new ArrayList<>();
+        if (m.get("negativeTop") instanceof List<?> list) {
+            for (Object item : list) {
+                if (item instanceof Map<?, ?> n) {
+                    negs.add(new NegativeStockItem(
+                            String.valueOf(n.get("productName")),
+                            String.valueOf(n.get("warehouseName")),
+                            toDecimal(n.get("qty")),
+                            String.valueOf(n.get("unit"))
+                    ));
+                }
+            }
+        }
+        return new InventoryStats(
+                m.get("asOfDate") instanceof String s ? s : null,
+                toInt(m.get("warehouseCount")), toInt(m.get("totalRows")),
+                toInt(m.get("positiveRows")), toInt(m.get("negativeRows")), List.copyOf(negs));
+    }
+
+    private static ProcurementStats parseProcurement(Object raw) {
+        if (!(raw instanceof Map<?, ?> m)) return null;
+        return new ProcurementStats(toInt(m.get("orderCount")), toInt(m.get("completedCount")), toInt(m.get("openCount")));
+    }
+
+    private static SalesFulfillmentStats parseSalesFulfillment(Object raw) {
+        if (!(raw instanceof Map<?, ?> m)) return null;
+        return new SalesFulfillmentStats(toInt(m.get("orderCount")), toInt(m.get("openCount")),
+                toInt(m.get("overdueCount")), toDecimal(m.get("totalAmount")), toDecimal(m.get("invoicedAmount")));
+    }
+
+    private static BomStats parseBom(Object raw) {
+        if (!(raw instanceof Map<?, ?> m)) return null;
+        return new BomStats(toInt(m.get("itemCount")), toInt(m.get("parentCount")));
+    }
+
+    private static PartnerLedgerStats parsePartnerLedger(Object raw) {
+        if (!(raw instanceof Map<?, ?> m)) return null;
+        return new PartnerLedgerStats(
+                toInt(m.get("customerCount")), toInt(m.get("vendorCount")),
+                toDecimal(m.get("customerPendingInvoiceAmount")),
+                toDecimal(m.get("customerPendingReceiveAmount")),
+                toDecimal(m.get("vendorPendingPaymentAmount")));
     }
 
     private static BigDecimal toDecimal(Object value) {
@@ -178,6 +336,10 @@ public class BlacklakeMetricClient {
 
     private static int toInt(Object value) {
         return value instanceof Number n ? n.intValue() : 0;
+    }
+
+    private static Integer toOptInt(Object value) {
+        return value instanceof Number n ? n.intValue() : null;
     }
 
     private static long toLong(Object value) {

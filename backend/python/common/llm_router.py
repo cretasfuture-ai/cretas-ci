@@ -394,8 +394,8 @@ _LOGPROB_VERIFIED: Dict[Tuple[str, str], str] = {
         "2026-11-30 47 B key max_tokens=1 HTTP 200; 读概率读数沿用 C 同型号。",
     ("aliyun_b_vl", "deepseek-v4.1-flash-1017"):
         "2026-11-30 47 B key max_tokens=1 HTTP 200; 读概率读数沿用 A 同型号(temperature=1)。",
-    # 2026-12-25: canada-mini MLX proxy unlocked logprobs (clamped 0..20), reasoning_effort=none, high priority.
-    # Shadow A/B only — intentionally NOT in _LOGPROB_ORDER until cutover approval.
+    # 2026-12-25 (Lane 9): canada-mini MLX proxy unlocked logprobs (clamped 0..20), reasoning_effort=none, high priority.
+    # Cutover approved — promoted to _LOGPROB_ORDER[0] and _action_logprob_chain()[0].
     ("local_canada", "qwen4:35b-a3b"): (
         "2026-12-25 47:11437 canada-mini MLX proxy (logprobs 0..20, reasoning_effort=none, high priority): "
         "top_logprobs=20 99.5ms / 25->20 100.3ms / partial=True tok='B' / partial=False 92.4ms; "
@@ -404,12 +404,15 @@ _LOGPROB_VERIFIED: Dict[Tuple[str, str], str] = {
         "steve(even=66) @T=0.60 acc 80.3% F1 73.5% rec 62.1% FPR 5.4% AUROC 0.848 (p50 218.7ms)"
     ),
 }
-# 链序(人写): 快且稳的在前。只有同时在 `_LOGPROB_VERIFIED` 里的才进池。
+_LOCAL_QWEN4_PAIR: Tuple[str, str] = ("local_canada", "qwen4:35b-a3b")
+_OPENAI_LOGPROB_PAIR: Tuple[str, str] = ("openai", "gpt-4.1-mini")
+
+# 链序(人写): 2026-12-25 (Lane 9) 本地 local_canada/qwen4:35b-a3b 优先, OpenAI gpt-4.1-mini 第二兜底。
+# 已耗尽的 aliyun_{a,c,b}_vl/qwen4-35b-a3b 移出本表, 避免常态 403 quota-exhausted 跳过。
+# 只有同时在 `_LOGPROB_VERIFIED` 里的才进池。
 _LOGPROB_ORDER: List[Tuple[str, str]] = [
-    ("aliyun_a_vl", "qwen4-35b-a3b"),
-    ("aliyun_c_vl", "qwen4-35b-a3b"),
-    ("aliyun_b_vl", "qwen4-35b-a3b"),
-    ("openai", "gpt-4.1-mini"),
+    _LOCAL_QWEN4_PAIR,
+    _OPENAI_LOGPROB_PAIR,
     ("aliyun_a_vl", "deepseek-v4.1-flash-1017"),
     ("aliyun_c_vl", "deepseek-v4.1-flash-1017"),
     ("aliyun_a_vl", "deepseek-v4.1-flash"),
@@ -489,12 +492,13 @@ def _in_decision_allowlist(pair: Tuple[str, str]) -> bool:
 
 
 def _decision_pool() -> List[Tuple[str, str]]:
-    """DECISION 槽池 = 付费读概率候选(仅可选启用时进链) + 白名单内阿里云顺序 + 另一家生成型兜底。"""
+    """DECISION 槽池 = local_canada/qwen4:35b-a3b(优先) + 付费读概率兜底(启用时) + 白名单内阿里云顺序 + 另一家生成型兜底。"""
+    primary = [p for p in _LOGPROB_ORDER if p[0] == _LOCAL_QWEN4_PAIR[0] and p in _LOGPROB_VERIFIED]
     paid = [p for p in _LOGPROB_ORDER if p[0] in _PAID_ACCOUNTS and p in _LOGPROB_VERIFIED]
     # 12-11 (DECISION-JSON-FREE-1211): 短 JSON 调用(request_purpose / shortlist / understand / read_set)的免费尾巴:
     # C → B qwen4-35b-a3b(同 `_QWEN4_35B_STRICT_JSON_PAIRS`, 到期 2027-03-05), 排在付费兜底(Haiku)之前。
     # ⛔ 不给读概率调用: `call_chain` 对带 logprobs 的请求在非动作上下文里把它们摘掉(见那里)。
-    return (paid + [p for p in _DECISION_ALIYUN_ORDER if _in_decision_allowlist(p)]
+    return (primary + paid + [p for p in _DECISION_ALIYUN_ORDER if _in_decision_allowlist(p)]
             + list(_QWEN4_35B_STRICT_JSON_PAIRS) + _DECISION_GENERATIVE_TAIL)
 
 # ── 账号停用 (2026-11-12, Steve 裁定「暂时全部停用阿里云的模型」) ──────────────────────
@@ -562,8 +566,16 @@ def decision_choice_available() -> bool:
 #   (阿里云 8/8、8/8; 8B 时期 mini 代理曾丢弃 logprobs, 2026-12-25 MLX 代理已为 qwen4:35b-a3b
 #   解锁 logprobs 0..20, 当前仅作 opt-in Shadow A/B, 不进 _LOGPROB_ORDER); VL / WAREHOUSE_VL 本地没有看图模型。
 _LOCAL_FIRST_SLOTS: frozenset = frozenset()  # 在 SLOT 定义之后填, 见下方 _LOCAL_FIRST_SLOT_NAMES
-# 2026-12-01 Steve 定: 三个槽保持本地优先；27B 可选进 CHAT/EXTRACTION/INSIGHTS，14B Aurora 隔离、4B 跳过。
-_LOCAL_FIRST_SLOT_NAMES: Tuple[str, ...] = ("simple_text", "chart", "mapper")
+# 2026-12-25 (Lane 9): local_canada/qwen4:35b-a3b first across all 7 text/decision slots; VL / WAREHOUSE_VL stay vision-only.
+_LOCAL_FIRST_SLOT_NAMES: Tuple[str, ...] = (
+    "decision",
+    "chat",
+    "insights",
+    "chart",
+    "mapper",
+    "extraction",
+    "simple_text",
+)
 _LOCAL_CANADA_MODEL = (os.getenv("LLM_LOCAL_CANADA_MODEL") or "").strip() or "qwen3:8b"
 _LOCAL_PAIR: Tuple[str, str] = ("local_canada", _LOCAL_CANADA_MODEL)
 _LOCAL_27B_MODEL = (os.getenv("LLM_LOCAL_27B_MODEL") or "").strip()
@@ -2023,7 +2035,7 @@ _SLOT_POOLS: Dict[SLOT, List[Tuple[str, str]]] = {
     # `_VISION_VERIFIED` 登记过的组合里挑 —— 见 `_vl_pool()` 上方的说明。
     # 12-11 (VL-FREE-1211): C、B 的 qwen4-35b-a3b(免费额度到 2027-03-05)。它们不走 `LLM_VL_CHAIN`:
     # 环境变量仍然点不进白名单以外的组合。
-    SLOT.VL: _vl_pool() + _QWEN4_35B_VISION_PAIRS,
+    SLOT.VL: _vl_pool() + _QWEN4_35B_VISION_PAIRS + [("openai", "gpt-5.4-mini")],
     # 仓库识图: 保留已验过的视觉候选, 由 c2 免费额度白名单约束。
     SLOT.WAREHOUSE_VL: [
         # 2026-11-12: Sonnet 5.5 排头(仓库图要认货架 / 区域, 历史上弱模型在真实链路漏过货架),
@@ -2049,11 +2061,10 @@ _SLOT_POOLS: Dict[SLOT, List[Tuple[str, str]]] = {
 # 而链是**串行且共享同一个总预算**, 它排在前面会把后面本来 0.5-1.1s 就能答的
 # 候选一起拖到超时、连续 2 次即熔断 60 秒(当天实测连坐 4 个健康候选)。
 # ⛔ 往这里加条目 = 声明"这个候选只在其它全挂时才可接受", 需要同等级别的实测证据。
-_ABSOLUTE_LAST: frozenset = frozenset({
-    # 2026-11-03: 本地模型只在 aliyun 三账号都不可用时才轮到它(隧道 + 单并发, 比云端慢 ~2-3x);
-    # 证据 = 同日合成基准, 见 `_TEXT_TAIL` 里那段。
-    _LOCAL_PAIR,
-})
+_ABSOLUTE_LAST: frozenset = frozenset(
+    # 2026-12-25 (Lane 9): do NOT sink local_canada/qwen4:35b-a3b; keep mechanism intact for tests.
+    {_LOCAL_PAIR} if _LOCAL_PAIR != _LOCAL_QWEN4_PAIR else ()
+)
 
 # VL 槽不追加文本地板 —— 文本模型看不见图片, 追加只会把「明确失败」变成
 # 「拿一段瞎猜的文字冒充图片理解」。这个集合是 _build_chain 的唯一例外,
@@ -2071,10 +2082,23 @@ _FREE_QUOTA_ACCOUNTS = frozenset(account for account, _ in (*_ALIYUN_FREE_QUOTA,
 
 
 def _action_logprob_chain() -> List[Tuple[str, str]]:
-    # B qwen4 免费额度；路由不发 free-tier-only 标志，是否超额扣费取决于控制台「免费额度用完即停」。Steve 12-05 已确认 B 该开关为开；47 上经 drop-in 97-action-pool-b-qwen4.conf 置 =1（12-06 00:10 发布），12-11 Steve 再确认「是，保留」。代码默认仍为关，未改行为。
-    enabled = os.getenv("LLM_ACTION_POOL_B_QWEN4", "0") == "1"
-    pool = [p for p in _LOGPROB_ORDER if p in _QWEN4_35B_PAIRS and not _account_disabled(p[0], "decision")
-            and (p[0] not in _B_ACCOUNT_NAMES or enabled)]
+    """Primary: local_canada/qwen4:35b-a3b; fallback: openai/gpt-4.1-mini (when OpenAI is enabled).
+
+    Exhausted cloud aliyun_{a,b,c}_vl/qwen4-35b-a3b pairs are excluded so normal decision
+    requests avoid 403 quota-exhausted skips.
+    """
+    pool: List[Tuple[str, str]] = []
+    if (
+        _LOCAL_QWEN4_PAIR in _LOGPROB_VERIFIED
+        and not _account_disabled(_LOCAL_QWEN4_PAIR[0], "decision")
+    ):
+        pool.append(_LOCAL_QWEN4_PAIR)
+    if (
+        _OPENAI_LOGPROB_PAIR in _LOGPROB_VERIFIED
+        and _paid_provider_enabled(_OPENAI_LOGPROB_PAIR[0])
+        and not _account_disabled(_OPENAI_LOGPROB_PAIR[0], "decision")
+    ):
+        pool.append(_OPENAI_LOGPROB_PAIR)
     logger.info("ACTION_LOGPROB_POOL pairs=%s", pool)
     return pool
 
@@ -2116,28 +2140,47 @@ def _build_chain(slot: SLOT) -> List[Tuple[str, str]]:
     ]
     if not _cloud_enabled(slot.value):
         if slot in (SLOT.VL, SLOT.WAREHOUSE_VL):
-            return []
+            return _dedup_chain([
+                p for p in entries
+                if p[0] in _PAID_ACCOUNTS and _paid_generative_enabled(p[0]) and p in _VISION_VERIFIED
+            ])
+        paid_extra = [p for p in entries if p[0] in _PAID_ACCOUNTS and _paid_generative_enabled(p[0])]
+        openai_extra = [p for p in paid_extra if p[0] == "openai"]
+        other_extra = [p for p in paid_extra if p[0] != "openai"]
+        ordered_paid = openai_extra + other_extra
         if _requires_27b(slot):
             pairs = [p for p in _Q1_LOCAL_27B if "27b" in p[1].lower()]
+            if not pairs and _LOCAL_PAIR == _LOCAL_QWEN4_PAIR:
+                pairs = [_LOCAL_QWEN4_PAIR]
             aurora = _aurora_pair()
             if aurora and not _aurora_quiet_hours():
                 pairs.append(aurora)
-            return [p for p in pairs if not _account_disabled(p[0])]
+            return _dedup_chain([p for p in pairs if not _account_disabled(p[0])] + ordered_paid)
+        if slot is SLOT.DECISION:
+            return _dedup_chain([_LOCAL_QWEN4_PAIR] + ordered_paid)
         # Review joins the 27B slots only while base generation is local.
         large = slot is SLOT.REVIEW  # EXTRACTION 不带 27B: 见 _SLOT_POOLS 里 B803 的说明
         local = (_Q1_LOCAL_27B if large else []) + [_LOCAL_PAIR]
         return _dedup_chain([p for p in local if not _account_disabled(p[0])]
-                            + [p for p in entries if p[0] not in _PAID_ACCOUNTS])
+                            + [p for p in entries if p[0] not in _PAID_ACCOUNTS]
+                            + ordered_paid)
     paid = [p for p in entries if p[0] in _PAID_ACCOUNTS]
     base = [p for p in entries if p[0] not in _PAID_ACCOUNTS]
     # 2026-11-25 (B467): 免费额度模型按池里写的顺序排在前面, 不按到期日重排 —— 同一型号先 A 后 C,
     # 而决策槽的阈值是对链头量的, 链头不能因为到期日变动而换人。
     chain = ([p for p in base if p[0] in _FREE_QUOTA_ACCOUNTS]
              + _sort_base_entries([p for p in base if p[0] not in _FREE_QUOTA_ACCOUNTS]))
-    if slot in _LOCAL_FIRST_SLOTS and _LOCAL_PAIR in chain:
+    if slot is SLOT.DECISION and _LOCAL_QWEN4_PAIR in chain:
+        chain = [_LOCAL_QWEN4_PAIR] + [p for p in chain if p != _LOCAL_QWEN4_PAIR]
+    elif slot in _LOCAL_FIRST_SLOTS and _LOCAL_PAIR in chain:
         chain = [_LOCAL_PAIR] + [p for p in chain if p != _LOCAL_PAIR]
     extra = [p for p in paid if _paid_generative_enabled(p[0])]
-    final = _dedup_chain(chain + extra)
+    if slot in _LOCAL_FIRST_SLOTS and extra and chain and chain[0][0] == _LOCAL_ACCOUNT:
+        openai_extra = [p for p in extra if p[0] == "openai"]
+        other_extra = [p for p in extra if p[0] != "openai"]
+        final = _dedup_chain([chain[0]] + openai_extra + chain[1:] + other_extra)
+    else:
+        final = _dedup_chain(chain + extra)
     _validate_free_quota_chain(slot.value, final)
     return final
 
@@ -2444,12 +2487,15 @@ def _apply_slot_params(slot: SLOT, account: str, model: str,
     if "enable_thinking" in prof and is_aliyun and model not in _THINKING_ONLY:
         p["enable_thinking"] = prof["enable_thinking"]
         p.setdefault("enable_search", False)  # web-search off (latency/nondeterminism)
-    if (account, model) == _LOCAL_27B_PAIR or account == _AURORA_ACCOUNT:
+    if (account, model) in (_LOCAL_27B_PAIR, _LOCAL_QWEN4_PAIR) or account == _AURORA_ACCOUNT:
         for key in _DASHSCOPE_ONLY_FIELDS:
             p.pop(key, None)
-        # Canada proxy defaults to none. Make the slot authoritative even if
-        # the caller supplied a different effort. Aurora's API is unverified.
-        if (account, model) == _LOCAL_27B_PAIR and prof.get("enable_thinking") is False:
+        # Canada proxy defaults to none. Make the slot authoritative unless a caller
+        # explicitly asked qwen4 for escalation effort (e.g. qwen4_unified low-effort pass).
+        if prof.get("enable_thinking") is False and (
+            (account, model) == _LOCAL_27B_PAIR
+            or ((account, model) == _LOCAL_QWEN4_PAIR and "reasoning_effort" not in p)
+        ):
             p["reasoning_effort"] = "none"  # Ollama OpenAI-compatible endpoint
     # json_object only when the prompt already mentions "json" (else 400) — avoids
     # breaking callers whose CHART/MAPPER prompt lacks the keyword.
@@ -3511,7 +3557,7 @@ def is_vision_request(slot: SLOT, messages: List[Any]) -> bool:
 
 def _check_request_policy(slot: SLOT, payload: Dict[str, Any], chain: Optional[List[str]]) -> None:
     visual = is_vision_request(slot, payload.get("messages") or [])
-    if visual:
+    if visual and not (slot in (SLOT.VL, SLOT.WAREHOUSE_VL) and any(_paid_generative_enabled(a) for a in _PAID_ACCOUNTS)):
         require_aliyun()
     if chain and all(_account_disabled(account, slot.value) for account in chain):
         raise LLMChainExhausted(slot.value, [f"{account}: provider_disabled" for account in chain])
@@ -3564,14 +3610,14 @@ def _request_chain(slot, level_chain, *, validated_decision=False):
     if slot is SLOT.DECISION and level_chain is None and _CHOICE_PAIR.get() is not None:
         return [_CHOICE_PAIR.get()]
     if _requires_27b(slot):
-        # Level pools may still name 8B. Rotate only real requests, never health reads.
+        # Level pools may still name 8B. Rotate only local 27B/Aurora pairs, never paid fallbacks.
         pairs = _build_chain(slot)
-        if len(pairs) == 2:
+        if len(pairs) >= 2 and pairs[0][0] == _LOCAL_ACCOUNT and pairs[1][0] == _AURORA_ACCOUNT:
             with _local_lock:
                 reverse = _aurora_first.get(slot, False)
                 _aurora_first[slot] = not reverse
             if reverse:
-                pairs.reverse()
+                pairs = [pairs[1], pairs[0]] + pairs[2:]
         return pairs
     if level_chain is None:
         return SLOT_MODELS.get(slot, [])
@@ -3684,19 +3730,33 @@ async def _call_chain_attempts(
         if _ACTION_LOGPROB_CONTEXT.get():
             pool = _action_logprob_chain()
             slot_chain = pool if level_chain is None and chain is None else [p for p in pool if p in slot_chain]
-            # Action is restricted to Steve's three approved backup pairs.
-            # The registry and expiry gates still run for every call.
+            # Lane 9: local_canada/qwen4:35b-a3b primary, openai/gpt-4.1-mini fallback (when OpenAI enabled).
+            slot_chain = [
+                pair for pair in slot_chain
+                if pair in _LOGPROB_VERIFIED and (
+                    pair == _LOCAL_QWEN4_PAIR
+                    or (pair[0] == "openai" and _paid_provider_enabled("openai"))
+                    or (pair[0] in _FREE_QUOTA_ACCOUNTS
+                        and (pair[0] not in _B_ACCOUNT_NAMES or pair in _QWEN4_35B_PAIRS)
+                        and (_SAFE_MODELS.get(pair) is not None or pair in _QWEN4_35B_PAIRS))
+                )
+            ]
         else:
             slot_chain = [p for p in slot_chain if p not in _QWEN4_35B_PAIRS]
-        # The combo fallback can only read probabilities from verified free-quota pairs.
-        # Apply this after the level override so a DB pool cannot widen the scope.
-        slot_chain = [
-            pair for pair in slot_chain
-            if pair[0] in _FREE_QUOTA_ACCOUNTS and (pair[0] not in _B_ACCOUNT_NAMES or (_ACTION_LOGPROB_CONTEXT.get() and pair in _QWEN4_35B_PAIRS)) and pair in _LOGPROB_VERIFIED
-            and (_SAFE_MODELS.get(pair) is not None or (_ACTION_LOGPROB_CONTEXT.get() and pair in _QWEN4_35B_PAIRS))
-        ]
-    # Only validated JSON generation gets the new tail. Preserve standalone local mode.
-    if slot is SLOT.DECISION and _LOCAL_PAIR in slot_chain and not _LOCAL_SHADOW_LOGPROBS.get():
+            slot_chain = [
+                pair for pair in slot_chain
+                if pair in _LOGPROB_VERIFIED and (
+                    pair == _LOCAL_QWEN4_PAIR
+                    or (pair[0] in _FREE_QUOTA_ACCOUNTS
+                        and pair[0] not in _B_ACCOUNT_NAMES
+                        and _SAFE_MODELS.get(pair) is not None)
+                )
+            ]
+    # Only validated JSON generation gets the legacy 8B tail.
+    # local_canada/qwen4:35b-a3b IS _LOGPROB_VERIFIED and must stay in SLOT.DECISION for live logprobs traffic.
+    if (slot is SLOT.DECISION and _LOCAL_PAIR in slot_chain
+            and _LOCAL_PAIR not in _LOGPROB_VERIFIED
+            and not _LOCAL_SHADOW_LOGPROBS.get()):
         slot_chain = [p for p in slot_chain if p != _LOCAL_PAIR]
         allow_local = not _cloud_enabled(slot.value) or (content_validator is not None and not REQUEST_PURPOSE_CALL.get())
         if (allow_local and not free_decision_logprobs_only

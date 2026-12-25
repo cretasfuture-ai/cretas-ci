@@ -1,16 +1,21 @@
 package com.cretas.aims.ai.tool.impl.processing;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.dto.WorkProcessTaskDTO;
 import com.cretas.aims.entity.workprocess.WorkProcessTask;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import com.cretas.aims.service.workprocess.WorkProcessTaskService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -25,6 +30,12 @@ import java.util.stream.Collectors;
 public class ProcessTaskAnalysisTool extends AbstractBusinessTool {
 
     private final WorkProcessTaskService workProcessTaskService;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -56,6 +67,14 @@ public class ProcessTaskAnalysisTool extends AbstractBusinessTool {
             String factoryId,
             Map<String, Object> params,
             Map<String, Object> context) {
+        LocalDate to = LocalDate.now();
+        LocalDate from = to.minusDays(6);
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "good", "all_stages", from, to, "工序产量");
+        if (blacklake != null) {
+            return blacklake;
+        }
         String productionRunId = getString(params, "productionRunId");
         List<WorkProcessTaskDTO> tasks = productionRunId == null
                 ? workProcessTaskService.list(factoryId, null, null, null, PageRequest.of(0, 1000)).getContent()

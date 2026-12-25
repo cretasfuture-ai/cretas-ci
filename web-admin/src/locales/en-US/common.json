@@ -3008,6 +3008,7 @@
   "common.brand.factorySubtitle": "Cretas AI",
   "common.operatingReport.failure.SOURCE_UNAVAILABLE": "Could not retrieve operating data. Try again or contact your administrator.",
   "common.operatingReport.failure.MODEL_UNAVAILABLE": "Could not generate the AI analysis. Try again later.",
+  "common.operatingReport.failure.MODEL_BUSY": "AI is busy. Please try again later.",
   "common.operatingReport.failure.MODEL_OUTPUT_INVALID": "The AI analysis did not pass format and metric reference validation. Generate the report again.",
   "common.operatingReport.failure.INVALID_SNAPSHOT": "Could not read the report. Generate it again.",
   "common.operatingReport.failure.GENERATION_FAILED": "Could not generate the operating report. Try again later.",

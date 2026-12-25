@@ -97,20 +97,50 @@ class SourceIndividualRevokeEndpointContractTest {
     }
 
     @Test
-    @DisplayName("DELETE 不带请求体 / 空原因 / 超 255 字 → 400, 档案未被撤销")
-    void deleteWithoutValidReasonIs400() throws Exception {
-        String id = newIndividual("H-1");
+    @DisplayName("B226: DELETE 无请求体 → 200 撤销落库默认原因; ?reason= → 200; 空JSON/空原因/超 255 字 → 400")
+    void deleteSupportsBodylessAndQueryAndRejectsInvalidReason() throws Exception {
+        String idInvalid = newIndividual("H-1");
 
-        mvc.perform(withAuth(delete(BASE + id))).andExpect(status().isBadRequest());
-        mvc.perform(withAuth(delete(BASE + id)).content("{}")).andExpect(status().isBadRequest());
-        mvc.perform(withAuth(delete(BASE + id)).content("{\"reason\":\"   \"}")).andExpect(status().isBadRequest());
-        mvc.perform(withAuth(delete(BASE + id)).content("{\"reason\":\"" + "x".repeat(256) + "\"}"))
+        mvc.perform(withAuth(delete(BASE + idInvalid)).content("{}")).andExpect(status().isBadRequest());
+        mvc.perform(withAuth(delete(BASE + idInvalid)).content("{\"reason\":\"   \"}")).andExpect(status().isBadRequest());
+        mvc.perform(withAuth(delete(BASE + idInvalid)).content("{\"reason\":\"" + "x".repeat(256) + "\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(withAuth(delete(BASE + idInvalid).param("reason", "   "))).andExpect(status().isBadRequest());
+        mvc.perform(withAuth(delete(BASE + idInvalid).param("reason", "x".repeat(256))))
                 .andExpect(status().isBadRequest());
 
-        Object[] cols = revokeColumns(id);
-        assertThat(cols[0]).isNull();
-        assertThat(cols[1]).isNull();
-        assertThat(cols[3]).as("deleted_at").isNull();
+        Object[] invalidCols = revokeColumns(idInvalid);
+        assertThat(invalidCols[0]).isNull();
+        assertThat(invalidCols[1]).isNull();
+        assertThat(invalidCols[3]).as("deleted_at").isNull();
+
+        // Bodyless DELETE without Content-Type or body (Lane 6 B226 repro)
+        String idBodyless = newIndividual("H-1B");
+        mvc.perform(delete(BASE + idBodyless).header("Authorization", "Bearer test-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.revokedBy").value("42"))
+                .andExpect(jsonPath("$.data.revokeReason").isNotEmpty());
+        Object[] bodylessCols = revokeColumns(idBodyless);
+        assertThat(bodylessCols[0]).isNotNull();
+        assertThat(bodylessCols[1]).isEqualTo("42");
+        assertThat(bodylessCols[2]).as("revoked_at").isNotNull();
+        assertThat(bodylessCols[3]).as("deleted_at").isNotNull();
+
+        // DELETE with ?reason=... query parameter
+        String idQuery = newIndividual("H-1Q");
+        mvc.perform(delete(BASE + idQuery)
+                        .header("Authorization", "Bearer test-token")
+                        .param("reason", "重复录入"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.revokeReason").value("重复录入"))
+                .andExpect(jsonPath("$.data.revokedBy").value("42"));
+        Object[] queryCols = revokeColumns(idQuery);
+        assertThat(queryCols[0]).isEqualTo("重复录入");
+        assertThat(queryCols[1]).isEqualTo("42");
+        assertThat(queryCols[2]).as("revoked_at").isNotNull();
+        assertThat(queryCols[3]).as("deleted_at").isNotNull();
     }
 
     @Test

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import {
   buildChartCsv,
   compatibleChartTypes,
@@ -32,6 +33,7 @@ const emit = defineEmits<{
   (e: 'update:viewState', state: ChartViewState): void;
 }>();
 
+const { t } = useI18n();
 const containerRef = ref<HTMLElement | null>(null);
 const internalState = ref<ChartViewState>(
   props.viewState ? { ...props.viewState } : defaultChartViewState(props.chartConfig),
@@ -53,30 +55,30 @@ const unitOptions = computed(() => props.chartConfig.biMeta?.unitOptions ?? []);
 const summaryKpis = computed(() => props.chartConfig.biMeta?.summaryKpis ?? []);
 const modified = computed(() => isChartStateModified(props.chartConfig, internalState.value));
 
-const TYPE_LABELS: Record<BiChartType, string> = {
-  bar: '柱状',
-  horizontalBar: '条形',
-  line: '折线',
-  pie: '环形',
-};
+const typeLabels = computed<Record<BiChartType, string>>(() => ({
+  bar: t('common.biChart.typeBar'),
+  horizontalBar: t('common.biChart.typeHorizontalBar'),
+  line: t('common.biChart.typeLine'),
+  pie: t('common.biChart.typePie'),
+}));
 
-const TOPN_OPTIONS: Array<{ value: BiTopN; label: string }> = [
-  { value: 'all', label: '全部' },
+const topNOptions = computed<Array<{ value: BiTopN; label: string }>>(() => [
+  { value: 'all', label: t('common.biChart.all') },
   { value: 3, label: 'Top3' },
   { value: 5, label: 'Top5' },
   { value: 10, label: 'Top10' },
-];
+]);
 
 const sortLabel = computed(() => {
-  if (internalState.value.sortMode === 'desc') return '降序';
-  if (internalState.value.sortMode === 'asc') return '升序';
-  return '默认序';
+  if (internalState.value.sortMode === 'desc') return t('common.biChart.sortDesc');
+  if (internalState.value.sortMode === 'asc') return t('common.biChart.sortAsc');
+  return t('common.biChart.sortDefault');
 });
 
 const sourceLine = computed(() => {
   const parts: string[] = [];
   if (props.chartConfig.biMeta?.period) parts.push(props.chartConfig.biMeta.period);
-  if (props.chartConfig.biMeta?.source) parts.push(`来源：${props.chartConfig.biMeta.source}`);
+  if (props.chartConfig.biMeta?.source) parts.push(`${t('common.biChart.sourcePrefix')}${props.chartConfig.biMeta.source}`);
   return parts.join(' · ');
 });
 
@@ -185,7 +187,7 @@ async function renderChart(): Promise<void> {
   await nextTick();
   if (!alive || !containerRef.value) return;
   try {
-    const option = transformBiChartOption(props.chartConfig, internalState.value);
+    const option = transformBiChartOption(props.chartConfig, internalState.value, t('common.biChart.avgPrefix'));
     if (!chartInstance) {
       const { default: echarts } = await import('@/utils/echarts');
       if (!alive || !containerRef.value) return;
@@ -279,17 +281,17 @@ onBeforeUnmount(() => {
       class="bi-toolbar"
       data-testid="bi-chart-toolbar"
     >
-      <div class="bi-toolbar-group" role="group" aria-label="图表类型">
+      <div class="bi-toolbar-group" role="group" :aria-label="t('common.biChart.chartType')">
         <button
-          v-for="t in availableTypes"
-          :key="t"
+          v-for="tType in availableTypes"
+          :key="tType"
           type="button"
           class="bi-btn"
-          :class="{ 'is-active': internalState.chartType === t }"
-          :data-testid="`bi-type-${t}`"
-          @click="setType(t)"
+          :class="{ 'is-active': internalState.chartType === tType }"
+          :data-testid="`bi-type-${tType}`"
+          @click="setType(tType)"
         >
-          {{ TYPE_LABELS[t] }}
+          {{ typeLabels[tType] }}
         </button>
       </div>
 
@@ -306,7 +308,7 @@ onBeforeUnmount(() => {
 
         <template v-if="!compact">
           <button
-            v-for="opt in TOPN_OPTIONS"
+            v-for="opt in topNOptions"
             :key="String(opt.value)"
             type="button"
             class="bi-btn"
@@ -319,7 +321,7 @@ onBeforeUnmount(() => {
         </template>
       </div>
 
-      <div v-if="unitOptions.length >= 2" class="bi-toolbar-group" role="group" aria-label="计量单位">
+      <div v-if="unitOptions.length >= 2" class="bi-toolbar-group" role="group" :aria-label="t('common.biChart.unit')">
         <button
           v-for="u in unitOptions"
           :key="u.unit"
@@ -341,7 +343,7 @@ onBeforeUnmount(() => {
           data-testid="bi-labels-toggle"
           @click="toggleLabels"
         >
-          标签
+          {{ t('common.biChart.labels') }}
         </button>
         <button
           v-if="internalState.chartType !== 'pie'"
@@ -351,7 +353,7 @@ onBeforeUnmount(() => {
           data-testid="bi-avg-toggle"
           @click="toggleAvgLine"
         >
-          均值线
+          {{ t('common.biChart.avgLine') }}
         </button>
         <button
           v-if="modified"
@@ -360,7 +362,7 @@ onBeforeUnmount(() => {
           data-testid="bi-reset-btn"
           @click="resetView"
         >
-          重置
+          {{ t('common.biChart.reset') }}
         </button>
       </div>
 
@@ -372,7 +374,7 @@ onBeforeUnmount(() => {
           data-testid="bi-reset-btn"
           @click="resetView"
         >
-          重置
+          {{ t('common.biChart.reset') }}
         </button>
         <button
           type="button"
@@ -408,7 +410,7 @@ onBeforeUnmount(() => {
       data-testid="bi-chart-drill-bar"
     >
       <span class="bi-drill-label">
-        已选：<strong>{{ drillHint }}</strong>
+        {{ t('common.biChart.selected') }}<strong>{{ drillHint }}</strong>
       </span>
       <div class="bi-drill-actions">
         <button
@@ -417,7 +419,7 @@ onBeforeUnmount(() => {
           data-testid="bi-drill-detail"
           @click="triggerDrill('detail')"
         >
-          下钻明细
+          {{ t('common.biChart.drillDetail') }}
         </button>
         <button
           type="button"
@@ -425,7 +427,7 @@ onBeforeUnmount(() => {
           data-testid="bi-drill-reason"
           @click="triggerDrill('reason')"
         >
-          分析原因
+          {{ t('common.biChart.drillReason') }}
         </button>
         <button
           type="button"
@@ -433,7 +435,7 @@ onBeforeUnmount(() => {
           data-testid="bi-drill-cancel"
           @click="clearSelection"
         >
-          取消
+          {{ t('common.biChart.cancel') }}
         </button>
       </div>
     </div>
@@ -441,7 +443,7 @@ onBeforeUnmount(() => {
     <!-- Source & period footer -->
     <div v-if="sourceLine" class="bi-source-footer">
       <span>{{ sourceLine }}</span>
-      <span v-if="transformable" class="bi-tip">点击图形可下钻 · 支持追问“改成折线图 / 只看前5 / 显示均值线”</span>
+      <span v-if="transformable" class="bi-tip">{{ t('common.biChart.tip') }}</span>
     </div>
   </div>
 </template>

@@ -92,7 +92,7 @@ function extractChartConfig(res: IntentExecuteResponse): BiChartConfig | undefin
 
 function extractNavigateAction(res: IntentExecuteResponse): DockNavigateAction | undefined {
   if (res.writeNotAllowed?.destination === 'WEB_AI_OPERATE') {
-    return { label: '前往操作页执行', destination: '/smart-bi/query?operate=1' };
+    return { label: t('common.dashboardAiDock.goOperate'), destination: '/smart-bi/query?operate=1' };
   }
   return undefined;
 }
@@ -287,7 +287,7 @@ function handleInputKeydown(event: KeyboardEvent): void {
         <span class="dock-panel-title">
           <el-icon><MagicStick /></el-icon>
           <span>{{ t('common.dashboardAiDock.title') }}</span>
-          <span class="dock-mode-badge" data-testid="dock-mode-badge">咨询 · 只读</span>
+          <span class="dock-mode-badge" data-testid="dock-mode-badge">{{ t('common.dashboardAiDock.readOnlyBadge') }}</span>
         </span>
         <div class="dock-panel-actions">
           <button

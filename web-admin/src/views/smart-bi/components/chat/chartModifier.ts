@@ -321,6 +321,7 @@ export function isTransformableBiChart(cfg: BiChartConfig): boolean {
 export function transformBiChartOption(
   cfg: BiChartConfig,
   state: ChartViewState,
+  avgPrefix = 'Avg',
 ): Record<string, unknown> {
   if (!isTransformableBiChart(cfg)) {
     return deepClone(cfg.option);
@@ -451,7 +452,7 @@ export function transformBiChartOption(
         silent: true,
         symbol: 'none',
         lineStyle: { type: 'dashed', color: '#d97706', width: 1.5 },
-        label: { formatter: '均值 {c}', fontSize: 11, color: '#b45309' },
+        label: { formatter: `${avgPrefix} {c}`, fontSize: 11, color: '#b45309' },
         data: [{ type: 'average', name: '均值' }],
       };
     }

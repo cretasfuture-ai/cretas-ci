@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
+import { i18n } from '@/i18n';
 import type { BiChartConfig } from '../chartModifier';
 
 const handlers: Record<string, (p: Record<string, unknown>) => void> = {};
@@ -63,7 +64,10 @@ describe('InteractiveBiChart', () => {
   });
 
   it('renders KPI strip, toolbar, switches chart type and unit, and emits followUp on drill-down', async () => {
-    const wrapper = mount(InteractiveBiChart, { props: { chartConfig: CFG } });
+    const wrapper = mount(InteractiveBiChart, {
+      props: { chartConfig: CFG },
+      global: { plugins: [i18n] },
+    });
     await flushPromises();
 
     expect(wrapper.get('[data-testid="bi-chart-kpis"]').text()).toContain('出料 1000 KG');

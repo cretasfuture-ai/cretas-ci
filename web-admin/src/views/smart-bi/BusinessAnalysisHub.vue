@@ -46,7 +46,13 @@ import { businessKpiQuery, resolveBusinessAnalysisTab, resolveBusinessKpiSection
 import ChartInsights from './components/analysis/ChartInsights.vue';
 import AnalysisChatPanel from './components/analysis/AnalysisChatPanel.vue';
 import { providePageAiScope } from './components/analysis/pageAiChat';
-import { ChatDotRound, Close } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatDrawer,
+  CompatSkeleton,
+  CompatTabPane,
+  CompatTabs,
+} from '@/components/compat';
 import { vReveal } from '@/composables/useReveal';
 import { useChartAutoResize } from '@/composables/useChartAutoResize';
 import type { AnalysisChartContext } from './components/analysis/analysisBullets';
@@ -190,28 +196,27 @@ async function focusChart(key: string) {
           <div class="bah-overview-note">
             {{ t('common.bizHub.overviewNote') }}
           </div>
-          <el-button
+          <CompatButton
             :type="aiPanelOpen ? 'primary' : 'default'"
             :plain="aiPanelOpen"
-            :icon="ChatDotRound"
+            icon="i-lucide-message-circle"
             :aria-expanded="aiPanelOpen"
             data-testid="bah-ai-toggle"
             @click="aiPanelOpen = !aiPanelOpen"
           >
             {{ t('common.bizHub.aiAnalysis') }}
-          </el-button>
+          </CompatButton>
         </div>
         <div class="bah-overview-grid">
-          <el-card
+          <UCard
             v-for="(key, i) in CARD_ORDER"
             :key="key"
             v-reveal="i"
-            shadow="never"
             class="bah-overview-card"
             :data-testid="`bah-card-${key}`"
           >
             <template #header><div class="bah-overview-header">{{ CARD_TITLES[key] }}</div></template>
-            <el-skeleton v-if="cards[key].loading" :rows="2" animated />
+            <CompatSkeleton v-if="cards[key].loading" :rows="2" animated />
             <div v-else-if="cards[key].error" class="bah-inline-error">{{ cards[key].error }}</div>
             <p v-else-if="cards[key].block?.empty" class="bah-empty">{{ cards[key].block?.empty }}</p>
             <ChartInsights
@@ -222,40 +227,40 @@ async function focusChart(key: string) {
               :data-summary="cards[key].block!.summary"
               @focus="focusChart"
             />
-          </el-card>
+          </UCard>
         </div>
 
-        <el-tabs data-tour="business.tabs" v-model="activeTab" class="hub-tabs" @tab-change="syncQuery">
-          <el-tab-pane :label="t('common.bizHub.tabFinance')" name="finance" lazy>
+        <CompatTabs data-tour="business.tabs" v-model="activeTab" class="hub-tabs" @tab-change="(name: string | number) => syncQuery(String(name))">
+          <CompatTabPane :label="t('common.bizHub.tabFinance')" name="finance" lazy>
             <FinancialDashboardPBI />
-          </el-tab-pane>
-          <el-tab-pane :label="t('common.bizHub.tabSales')" name="sales" lazy>
+          </CompatTabPane>
+          <CompatTabPane :label="t('common.bizHub.tabSales')" name="sales" lazy>
             <SalesAnalysis />
-          </el-tab-pane>
-          <el-tab-pane name="trend" lazy>
+          </CompatTabPane>
+          <CompatTabPane name="trend" lazy>
             <template #label><span data-tour="business.trend">{{ t('common.bizHub.tabTrend') }}</span></template>
             <TrendsView />
-          </el-tab-pane>
-          <el-tab-pane name="kpi" lazy>
+          </CompatTabPane>
+          <CompatTabPane name="kpi" lazy>
             <template #label><span data-tour="business.kpi">{{ t('common.smartBiNav.kpiBoard') }}</span></template>
-            <el-tabs v-model="kpiSubTab" type="card" class="kpi-sub-tabs" @tab-change="syncKpiSubQuery">
-              <el-tab-pane :label="t('common.smartBiNav.kpiBoard')" name="kpi" lazy>
+            <CompatTabs v-model="kpiSubTab" type="card" class="kpi-sub-tabs" @tab-change="(name: string | number) => syncKpiSubQuery(String(name))">
+              <CompatTabPane :label="t('common.smartBiNav.kpiBoard')" name="kpi" lazy>
                 <FactoryKpiPanel :key="authStore.factoryId" v-model:period="productionPeriod" />
-              </el-tab-pane>
-              <el-tab-pane :label="t('common.bizHub.tabIndicator')" name="indicator" lazy>
+              </CompatTabPane>
+              <CompatTabPane :label="t('common.bizHub.tabIndicator')" name="indicator" lazy>
                 <IndicatorCenterDashboard />
-              </el-tab-pane>
-              <el-tab-pane :label="t('common.bizHub.tabFactoryCharts')" name="factory" lazy>
+              </CompatTabPane>
+              <CompatTabPane :label="t('common.bizHub.tabFactoryCharts')" name="factory" lazy>
                 <FactoryChartRecommendations v-model:period="productionPeriod" />
-              </el-tab-pane>
-            </el-tabs>
-          </el-tab-pane>
-        </el-tabs>
+              </CompatTabPane>
+            </CompatTabs>
+          </CompatTabPane>
+        </CompatTabs>
       </div>
 
     </div>
 
-    <el-drawer
+    <CompatDrawer
       v-model="aiPanelOpen"
       direction="rtl"
       size="min(440px, 100vw)"
@@ -268,21 +273,23 @@ async function focusChart(key: string) {
       data-testid="bah-ai-drawer"
     >
       <!-- 面板是共享组件 (餐饮页有逐字节版式对照), 关闭按钮放在抽屉这一层, 不改面板 -->
-      <el-button
-        class="bah-ai-close"
-        :icon="Close"
-        link
-        :aria-label="t('common.bizHub.closeAi')"
-        data-testid="bah-ai-close"
-        @click="aiPanelOpen = false"
-      />
-      <AnalysisChatPanel
-        ref="analysisChatPanelRef"
-        :factory-id="factoryId"
-        :contexts="analysisContexts"
-        :page-title="t('common.bizHub.pageTitle')"
-      />
-    </el-drawer>
+      <div class="bah-ai-drawer-inner">
+        <CompatButton
+          class="bah-ai-close"
+          icon="i-lucide-x"
+          link
+          :aria-label="t('common.bizHub.closeAi')"
+          data-testid="bah-ai-close"
+          @click="aiPanelOpen = false"
+        />
+        <AnalysisChatPanel
+          ref="analysisChatPanelRef"
+          :factory-id="factoryId"
+          :contexts="analysisContexts"
+          :page-title="t('common.bizHub.pageTitle')"
+        />
+      </div>
+    </CompatDrawer>
   </div>
 </template>
 
@@ -301,7 +308,7 @@ async function focusChart(key: string) {
   }
 }
 
-/* 看板占满宽度; AI 分析面板在右侧抽屉 (见 <el-drawer>), 不再固定占一列 */
+/* 看板占满宽度; AI 分析面板在右侧抽屉 (见 CompatDrawer), 不再固定占一列 */
 .bah-main { min-width: 0; }
 
 .bah-topbar {
@@ -314,7 +321,7 @@ async function focusChart(key: string) {
 
 .bah-overview-note {
   font-size: 12px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
   line-height: 1.5;
 }
 .bah-overview-grid {
@@ -357,12 +364,13 @@ async function focusChart(key: string) {
 
 <style lang="scss">
 /* 抽屉挂在 body 上, scoped 样式够不着; 面板自己有边框和标题, 抽屉只给高度 */
+.bah-ai-drawer-inner {
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
 .bah-ai-drawer {
-  .el-drawer__body {
-    position: relative;
-    padding: 0;
-    display: flex;
-  }
   .acp-panel {
     flex: 1;
     border: none;

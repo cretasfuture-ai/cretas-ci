@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('echarts-wordcloud', () => ({}));
 vi.mock('@/utils/echarts', () => ({ default: { init: vi.fn(), getInstanceByDom: vi.fn(), graphic: { LinearGradient: vi.fn() } } }));
 import { flushPromises, mount } from '@vue/test-utils';
-import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -40,7 +40,7 @@ describe('统计分析: 缺失 (按权限置空) 的统计量 (F4)', () => {
         visible: true, loading: false, result: stats({}, { 门店: comp }), distributionTableData: [],
         distributionTypeLabel: (t: string) => t, availableSheets: [], getSheetDisplayName: () => '',
       },
-      global: { plugins: [ElementPlus], stubs: { teleport: true, ElDialog: { template: '<div><slot /></div>' } } },
+      global: { stubs: { ...nuxtPilotStubs, teleport: true, CompatDialog: { template: '<div><slot /></div>' } } },
     });
     await flushPromises();
     return w.text();

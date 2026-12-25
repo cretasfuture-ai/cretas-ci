@@ -12,9 +12,9 @@ const props = {
 };
 const global = {
   renderStubDefaultSlot: true,
-  stubs: { ElDialog: true, ElDrawer: true, ElIcon: true, ElEmpty: true, ElTable: true,
-    ElTableColumn: true, ElTag: true, ElBreadcrumb: true, ElBreadcrumbItem: true, ElButton: true,
-    ElDescriptions: true, ElDescriptionsItem: true },
+  stubs: { CompatDialog: true, CompatDrawer: true, CompatIcon: true, CompatEmpty: true, CompatTable: true,
+    CompatTableColumn: true, CompatTag: true, CompatBreadcrumb: true, CompatBreadcrumbItem: true, CompatButton: true,
+    CompatDescriptions: true, CompatDescriptionsItem: true, UCard: true },
 };
 
 // Vitest strips component CSS. Compile it with the scope actually mounted by Vue.

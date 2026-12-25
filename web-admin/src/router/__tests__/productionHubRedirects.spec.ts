@@ -15,6 +15,14 @@ vi.mock('@/views/system/systemFeedback', () => ({
     promptBox: vi.fn(),
   }),
 }));
+vi.mock('@/views/smart-bi/smartBiAFeedback', () => ({
+  useSmartBiAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/views/finance/financeFeedback', () => ({
   useFinanceFeedback: () => ({
     notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },

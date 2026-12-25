@@ -120,6 +120,12 @@ vi.mock('@/composables/useChartResize', () => ({
 vi.mock('@/components/smartbi', () => ({ AIInsightPanel: { template: '<div />' } }));
 vi.mock('@/components/smartbi/SmartBIEmptyState.vue', () => ({ default: { template: '<div />' } }));
 vi.mock('@/components/smart-bi/MaterializedAnalysisPanel.vue', () => ({ default: { template: '<div />' } }));
+vi.mock('@/views/smart-bi/smartBiAFeedback', () => ({
+  useSmartBiAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/smartbi/materialized', () => ({
   listFactoryTemplates: vi.fn(async () => ({ success: true, templates: [] })),
 }));
@@ -133,24 +139,22 @@ import { executeIntent } from '@/api/smartbi/intent-chat';
 
 const globalStubs = {
   UButton: { template: '<button><slot /></button>' },
-  'el-button': { emits: ['click'], template: '<button class="el-button" @click="$emit(\'click\')"><slot /></button>' },
-  'el-link': { emits: ['click'], template: '<a class="el-link" @click="$emit(\'click\')"><slot /></a>' },
-  'el-icon': { template: '<i class="el-icon"><slot /></i>' },
-  'el-input': { template: '<input />' },
-  'el-autocomplete': { template: '<div class="el-autocomplete"><slot :item="{ value: \'x\' }" /></div>' },
-  'el-tag': { template: '<span class="el-tag"><slot /></span>' },
-  'el-tooltip': { template: '<div><slot /></div>' },
-  'el-table': { template: '<table class="el-table"><slot /></table>' },
-  'el-table-column': { template: '<th />' },
-  'el-select': {
+  CompatButton: { emits: ['click'], template: '<button class="el-button" @click="$emit(\'click\')"><slot /></button>' },
+  CompatLink: { emits: ['click'], template: '<a class="el-link" @click="$emit(\'click\')"><slot /></a>' },
+  CompatIcon: { template: '<i class="el-icon"><slot /></i>' },
+  CompatInput: { template: '<input />' },
+  CompatTag: { template: '<span class="el-tag"><slot /></span>' },
+  CompatTooltip: { template: '<div><slot /></div>' },
+  CompatTable: { template: '<table class="el-table"><slot /></table>' },
+  CompatTableColumn: { template: '<th />' },
+  CompatSelect: {
     emits: ['update:modelValue'],
     template: '<select @change="$emit(\'update:modelValue\', Number($event.target.value))"><slot /></select>',
   },
-  'el-option': { props: ['value'], template: '<option :value="value"><slot /></option>' },
-  'el-switch': { template: '<input type="checkbox" />' },
-  'el-empty': { template: '<div><slot /></div>' },
-  'el-alert': { props: ['title'], template: '<div class="el-alert">{{ title }}<slot /></div>' },
-  'el-segmented': { template: '<div />' },
+  CompatOption: { props: ['value'], template: '<option :value="value"><slot /></option>' },
+  CompatAlert: { props: ['title'], template: '<div class="el-alert">{{ title }}<slot /></div>' },
+  CompatRadioGroup: { template: '<div><slot /></div>' },
+  CompatRadioButton: { template: '<button><slot /></button>' },
 };
 
 interface Vm {

@@ -4,36 +4,35 @@
     <div class="chart-section-actions">
       <span v-if="hasData && !layoutEditMode" class="drill-hint">点击图表数据点可下钻分析</span>
       <!-- 刷新分析按钮 -->
-      <el-button
+      <CompatButton
         v-if="hasData"
-        :icon="Refresh"
+        icon="i-lucide-refresh-cw"
         size="small"
         :loading="refreshing"
         @click="$emit('refresh')"
         style="margin-left: 8px;"
-      >刷新分析</el-button>
+      >刷新分析</CompatButton>
       <!-- Q2: Auto-refresh dropdown -->
-      <el-dropdown
+      <CompatDropdown
         v-if="hasData"
-        @command="(v: number) => $emit('set-auto-refresh', v)"
+        @command="(v: unknown) => $emit('set-auto-refresh', v as number)"
         trigger="click"
         style="margin-left: 4px;"
       >
-        <el-button size="small" :type="autoRefreshInterval > 0 ? 'success' : 'default'">
-          <el-icon><Timer /></el-icon>
+        <CompatButton size="small" icon="i-lucide-timer" :type="autoRefreshInterval > 0 ? 'success' : 'default'">
           {{ autoRefreshInterval > 0 ? `${autoRefreshInterval / 1000}s` : '自动' }}
-        </el-button>
+        </CompatButton>
         <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item :command="0">关闭自动刷新</el-dropdown-item>
-            <el-dropdown-item :command="30000">每 30 秒</el-dropdown-item>
-            <el-dropdown-item :command="60000">每 1 分钟</el-dropdown-item>
-            <el-dropdown-item :command="300000">每 5 分钟</el-dropdown-item>
-          </el-dropdown-menu>
+          <CompatDropdownMenu>
+            <CompatDropdownItem :command="0">关闭自动刷新</CompatDropdownItem>
+            <CompatDropdownItem :command="30000">每 30 秒</CompatDropdownItem>
+            <CompatDropdownItem :command="60000">每 1 分钟</CompatDropdownItem>
+            <CompatDropdownItem :command="300000">每 5 分钟</CompatDropdownItem>
+          </CompatDropdownMenu>
         </template>
-      </el-dropdown>
+      </CompatDropdown>
       <!-- P6: 编排模式切换 -->
-      <el-switch
+      <CompatSwitch
         v-if="hasData"
         :model-value="layoutEditMode"
         @update:model-value="(v: unknown) => $emit('update:layoutEditMode', !!v)"
@@ -47,7 +46,13 @@
 </template>
 
 <script setup lang="ts">
-import { Refresh, Timer } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatDropdown,
+  CompatDropdownItem,
+  CompatDropdownMenu,
+  CompatSwitch,
+} from '@/components/compat';
 
 defineProps<{
   hasData: boolean;

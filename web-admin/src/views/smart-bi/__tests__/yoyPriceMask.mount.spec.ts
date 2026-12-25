@@ -5,9 +5,15 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
-import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 const mocks = vi.hoisted(() => ({ yoy: vi.fn() }));
+vi.mock('@/views/smart-bi/smartBiAFeedback', () => ({
+  useSmartBiAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn(),
+  }),
+}));
 vi.mock('echarts-wordcloud', () => ({}));
 vi.mock('@/utils/echarts', () => ({ default: { init: vi.fn(), getInstanceByDom: vi.fn(), graphic: { LinearGradient: vi.fn() } } }));
 vi.mock('@/api/smartbi', async (orig) => ({
@@ -32,7 +38,7 @@ async function show(comparison: unknown[], extra: Record<string, unknown> = {}) 
   mocks.yoy.mockResolvedValue({ success: true, currentUploadId: 9, compareUploadId: 8, comparison, ...extra });
   const w = mount(YoYDialog, {
     props: { availableSheets: [{ uploadId: 9, sheetName: '利润表' }] as never, getSheetDisplayName: () => '利润表' },
-    global: { plugins: [ElementPlus], stubs: { teleport: true, ElDialog: { template: '<div><slot /></div>' } } },
+    global: { stubs: { ...nuxtPilotStubs, teleport: true, CompatDialog: { template: '<div><slot /></div>' } } },
   });
   (w.vm as unknown as { open: () => void }).open();
   await flushPromises();

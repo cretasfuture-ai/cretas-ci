@@ -19,7 +19,7 @@ describe('ShareDialog —— 暂不支持分享', () => {
   it('打开后提示暂不支持, 不请求后端, 不出现链接与生成按钮', async () => {
     const wrapper = mount(ShareDialog, {
       props: { factoryId: 'F006', activeTab: '0' },
-      global: { stubs: { 'el-result': { props: ['title', 'subTitle'], template: '<div class="el-result">{{ title }}|{{ subTitle }}</div>' } } },
+      global: { stubs: { CompatResult: { props: ['title', 'subTitle'], template: '<div class="el-result">{{ title }}|{{ subTitle }}</div>' } } },
     });
     (wrapper.vm as unknown as { open: (b: unknown) => void }).open({ uploadId: 7, fileName: '销售.xlsx' });
     await nextTick();

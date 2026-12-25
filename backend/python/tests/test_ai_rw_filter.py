@@ -142,3 +142,10 @@ class TestRoleFilteringInOperateMode:
         rows = [self._role_row("FIN_WRITE", sensitivity="HIGH", perm="finance:write", roles=["finance_manager"])]
         out = filter_rows_by_rw_mode(rows, "OPERATE", ["finance:write"])
         assert [r["intent_code"] for r in out] == ["FIN_WRITE"]
+
+    def test_json_string_required_roles_parsed_cleanly(self):
+        rows = [
+            self._role_row("FIN_WRITE", sensitivity="HIGH", perm="finance:write", roles='["finance_manager"]'),
+        ]
+        assert filter_rows_by_rw_mode(rows, "OPERATE", ["finance:write"], "warehouse_worker") == []
+        assert [r["intent_code"] for r in filter_rows_by_rw_mode(rows, "OPERATE", ["finance:write"], "finance_manager")] == ["FIN_WRITE"]

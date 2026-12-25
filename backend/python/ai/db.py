@@ -21,6 +21,7 @@ from any source still get correct visibility.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
 from dataclasses import dataclass, field

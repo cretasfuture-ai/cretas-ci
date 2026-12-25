@@ -200,7 +200,7 @@ public class IntentAccessModeFilter {
                 && com.cretas.aims.service.execution.UploadAnalysisEntryService.CODE.equals(intentCode);
     }
 
-    private static final Set<String> ADMIN_BYPASS_ROLES = Set.of("factory_super_admin", "platform_admin");
+    private static final Set<String> ADMIN_BYPASS_ROLES = Set.of("factory_super_admin");
     private static final com.fasterxml.jackson.databind.ObjectMapper ROLE_MAPPER =
             new com.fasterxml.jackson.databind.ObjectMapper();
 

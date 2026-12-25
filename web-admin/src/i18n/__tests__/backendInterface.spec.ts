@@ -8,6 +8,14 @@ import Dashboard from '@/views/production/labor-efficiency/dashboard.vue';
 import Release from '@/views/quality/release/index.vue';
 
 const api = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('@/views/quality/qualityFeedback', () => ({
+  useQualityFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/request', () => api);
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006' }) }));
 vi.mock('@/store/modules/permission', () => ({

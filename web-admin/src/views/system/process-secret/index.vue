@@ -55,7 +55,7 @@
             <div v-else-if="row.policy.currentUserIsOwner" class="row-actions">
               <CompatButton link type="primary" @click="openGrantDrawer(row)">授权管理</CompatButton>
               <CompatButton link type="primary" @click="openAuditDrawer(row)">访问记录</CompatButton>
-              <CompatDropdown trigger="click" @command="(cmd: string) => onMoreCommand(cmd, row)">
+              <CompatDropdown trigger="click" @command="(cmd: unknown) => onMoreCommand(String(cmd), row)">
                 <CompatButton link type="primary">更多<CompatIcon icon="i-lucide-chevron-down" /></CompatButton>
                 <template #dropdown>
                   <CompatDropdownMenu>

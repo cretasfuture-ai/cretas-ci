@@ -12,6 +12,32 @@ vi.mock('@/api/canvasApi', () => ({
   aiApplyDiffs: (...args: unknown[]) => network.apply(...args),
 }));
 vi.mock('element-plus', () => ({ ElMessage: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
+vi.mock('@/views/system/systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
+
+const WORK_PROCESS_PANEL_STUBS = {
+  ...ELEMENT_STUBS,
+  UCard: { template: '<div class="u-card"><div class="u-card__header"><slot name="header" /></div><slot /></div>' },
+  UAlert: { props: ['title'], template: '<div class="u-alert">{{ title }}<slot /></div>' },
+  UBadge: { template: '<span class="u-badge"><slot /></span>' },
+  UButton: {
+    props: ['disabled', 'type', 'size', 'loading'],
+    emits: ['click'],
+    template: '<button type="button" :disabled="disabled" @click="$emit(\'click\', $event)"><slot /></button>',
+  },
+  UTextarea: {
+    props: ['modelValue'],
+    emits: ['update:modelValue', 'keydown'],
+    template: '<textarea class="stub-input" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+  },
+  UIcon: true,
+};
 
 const proofA: CanvasDiffProof = {
   token: 'test-proof-first', commandDigest: 'test-digest-first', descriptorVersion: 'test-version',
@@ -81,7 +107,7 @@ describe('server proof survives the real Canvas panel flows', () => {
       items: [{ index: 0, status: 'SUCCESS', message: '测试回执' }],
     } });
     const wrapper = mount(WorkProcessPanel, {
-      props: { factoryId: 'F006' }, global: { stubs: ELEMENT_STUBS }, attachTo: document.body,
+      props: { factoryId: 'F006' }, global: { stubs: WORK_PROCESS_PANEL_STUBS }, attachTo: document.body,
     });
     wrappers.push(wrapper);
     await send(wrapper);

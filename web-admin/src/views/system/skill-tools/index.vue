@@ -419,7 +419,7 @@ function confidenceColor(score: number) {
               <template #default="{ row }">
                 <span v-for="(tool, idx) in row.tools" :key="idx">
                   <CompatTag size="small">{{ tool }}</CompatTag>
-                  <span v-if="idx < row.tools.length - 1" style="margin: 0 4px; color: var(--cs-muted)"> → </span>
+                  <span v-if="Number(idx) < row.tools.length - 1" style="margin: 0 4px; color: var(--cs-muted)"> → </span>
                 </span>
               </template>
             </CompatTableColumn>

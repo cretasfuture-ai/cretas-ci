@@ -1,4 +1,5 @@
 import { flushPromises, mount, shallowMount } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ElementPlus from 'element-plus';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { nextTick } from 'vue';
@@ -92,7 +93,19 @@ describe('Canvas editor route query synchronization', () => {
       routes: [{ path: '/platform/canvas-editor', name: 'CanvasEditor', component: CanvasEditor }],
     });
     routerHarness.resolve.mockImplementation(router.resolve);
-    const chains = mount(ApprovalChains, { global: { plugins: [ElementPlus] } });
+    const chains = mount(ApprovalChains, {
+      global: {
+        plugins: [ElementPlus],
+        stubs: {
+          ...nuxtPilotStubs,
+          UButton: {
+            props: ['disabled', 'loading', 'type', 'href'],
+            emits: ['click'],
+            template: '<a v-if="href" :href="href" @click="$emit(\'click\', $event)"><slot /></a><button v-else :disabled="disabled || loading" :type="type || \'button\'" @click="$emit(\'click\', $event)"><slot /></button>',
+          },
+        },
+      },
+    });
     await flushPromises();
     const target = router.resolve(chains.get('a[href]').attributes('href'));
     expect(target.name).toBe('CanvasEditor');

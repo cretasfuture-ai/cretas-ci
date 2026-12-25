@@ -453,7 +453,7 @@ function onPriorityInput(event: Event) {
         >
           <h4>生产模式</h4>
           <p class="section-hint">选择工厂的生产组织模式，影响签到/报工/任务的绑定维度</p>
-          <CompatRadioGroup v-model="editConfig.mode" class="mode-radio-group">
+          <CompatRadioGroup :model-value="editConfig.mode as string | undefined" class="mode-radio-group" @update:model-value="(val) => { editConfig.mode = val }">
             <CompatRadio value="BATCH">
               <div class="mode-option">
                 <strong>批次模式</strong>
@@ -479,17 +479,17 @@ function onPriorityInput(event: Event) {
             <h4>工序模式配置</h4>
             <CompatForm label-width="120px" size="small">
               <CompatFormItem label="累计报工">
-                <CompatSwitch v-model="editConfig.cumulativeReporting" />
+                <CompatSwitch :model-value="Boolean(editConfig.cumulativeReporting)" @update:model-value="(val) => { editConfig.cumulativeReporting = Boolean(val) }" />
               </CompatFormItem>
               <CompatFormItem label="完成规则">
-                <CompatSelect v-model="editConfig.completionRule" style="width: 100%">
+                <CompatSelect :model-value="editConfig.completionRule as string | undefined" style="width: 100%" @update:model-value="(val) => { editConfig.completionRule = val }">
                   <CompatOption value="manual_with_prompt" label="达标后手动确认" />
                   <CompatOption value="auto" label="自动完成" />
                   <CompatOption value="manual" label="手动完成" />
                 </CompatSelect>
               </CompatFormItem>
               <CompatFormItem label="报工间隔">
-                <CompatSelect v-model="editConfig.reportingInterval" style="width: 100%">
+                <CompatSelect :model-value="editConfig.reportingInterval as string | undefined" style="width: 100%" @update:model-value="(val) => { editConfig.reportingInterval = val }">
                   <CompatOption value="hourly" label="每小时" />
                   <CompatOption value="shift" label="每班次" />
                   <CompatOption value="daily" label="每日" />

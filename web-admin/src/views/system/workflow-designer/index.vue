@@ -148,13 +148,15 @@
                       <!-- Boolean -->
                       <CompatSwitch
                         v-if="fieldDef.type === 'boolean'"
-                        v-model="nodeConfig[String(fieldKey)]"
+                        :model-value="Boolean(nodeConfig[String(fieldKey)])"
+                        @update:model-value="(val) => { nodeConfig[String(fieldKey)] = val }"
                         @change="syncNodeData"
                       />
                       <!-- Enum/select -->
                       <CompatSelect
                         v-else-if="fieldDef.enum"
-                        v-model="nodeConfig[String(fieldKey)]"
+                        :model-value="nodeConfig[String(fieldKey)] as string | number | boolean | undefined"
+                        @update:model-value="(val) => { nodeConfig[String(fieldKey)] = val }"
                         @change="syncNodeData"
                       >
                         <CompatOption v-for="opt in fieldDef.enum" :key="opt" :label="opt" :value="opt" />
@@ -162,14 +164,16 @@
                       <!-- Number -->
                       <CompatInputNumber
                         v-else-if="fieldDef.type === 'integer' || fieldDef.type === 'number'"
-                        v-model="nodeConfig[String(fieldKey)]"
+                        :model-value="nodeConfig[String(fieldKey)] as number | undefined"
                         :min="0"
+                        @update:model-value="(val) => { nodeConfig[String(fieldKey)] = val }"
                         @change="syncNodeData"
                       />
                       <!-- String -->
                       <CompatInput
                         v-else
-                        v-model="nodeConfig[String(fieldKey)]"
+                        :model-value="nodeConfig[String(fieldKey)] as string | number | undefined"
+                        @update:model-value="(val) => { nodeConfig[String(fieldKey)] = val }"
                         @change="syncNodeData"
                       />
                     </CompatFormItem>
@@ -428,10 +432,32 @@ const showVersionHistory = ref(false)
 const versionHistory = ref<StateMachineConfig[]>([])
 const loadingHistory = ref(false)
 
+interface WorkflowElementData {
+  label?: string
+  stateCode?: string
+  nodeSchemaType?: string
+  stateType?: string
+  color?: string
+  description?: string
+  assignedRoles?: string[]
+  timeLimitMinutes?: number
+  autoEscalate?: boolean
+  entryGuard?: string
+  onEnterAction?: string
+  onExitAction?: string
+  event?: string
+  guard?: string
+  action?: string
+  roles?: string[]
+  notifyRoles?: string[]
+  nodeConfig?: Record<string, unknown>
+  [key: string]: unknown
+}
+
 const selectedElement = ref<{
   type: 'node' | 'edge'
   id: string
-  data: Record<string, unknown>
+  data: WorkflowElementData
 } | null>(null)
 
 // Computed

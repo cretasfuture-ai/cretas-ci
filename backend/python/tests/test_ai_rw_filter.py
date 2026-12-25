@@ -99,3 +99,53 @@ class TestCommaAnyOfSemantics:
                      perm="sales:read_write, finance:read_write")]
         out = filter_rows_by_rw_mode(rows, "OPERATE", ["inventory:write"])
         assert out == []
+
+
+class TestRoleFilteringInOperateMode:
+    """P3: OPERATE 模式同时按 required_roles 与 required_permission 双重隔离。"""
+
+    def _role_row(self, code, sensitivity="HIGH", perm=None, roles=None):
+        return {
+            "intent_code": code,
+            "sensitivity_level": sensitivity,
+            "required_permission": perm,
+            "required_roles": roles,
+        }
+
+    def test_operate_drops_write_when_role_not_allowed(self):
+        rows = [
+            self._role_row("READ_SALES", sensitivity="LOW", perm="sales:read", roles=["sales_manager"]),
+            self._role_row("FIN_WRITE", sensitivity="HIGH", perm="finance:write", roles=["finance_manager"]),
+            self._role_row("WH_WRITE", sensitivity="HIGH", perm="inventory:write", roles=["warehouse_worker", "warehouse_manager"]),
+        ]
+        out = filter_rows_by_rw_mode(rows, "OPERATE", ["finance:write", "inventory:write"], "warehouse_worker")
+        assert [r["intent_code"] for r in out] == ["READ_SALES", "WH_WRITE"]
+
+    def test_operate_admin_role_bypasses_required_roles(self):
+        rows = [
+            self._role_row("FIN_WRITE", sensitivity="HIGH", perm="finance:write", roles=["finance_manager"]),
+        ]
+        out_super = filter_rows_by_rw_mode(rows, "OPERATE", ["finance:write"], "factory_super_admin")
+        out_plat = filter_rows_by_rw_mode(rows, "OPERATE", ["finance:write"], "platform_admin")
+        assert [r["intent_code"] for r in out_super] == ["FIN_WRITE"]
+        assert [r["intent_code"] for r in out_plat] == ["FIN_WRITE"]
+
+    def test_read_mode_strips_writes_even_for_admin(self):
+        rows = [
+            self._role_row("READ_SALES", sensitivity="LOW", perm="sales:read"),
+            self._role_row("FIN_WRITE", sensitivity="HIGH", perm="finance:write", roles=["finance_manager"]),
+        ]
+        out = filter_rows_by_rw_mode(rows, "READ", ["finance:write"], "factory_super_admin")
+        assert [r["intent_code"] for r in out] == ["READ_SALES"]
+
+    def test_three_arg_call_remains_backwards_compatible(self):
+        rows = [self._role_row("FIN_WRITE", sensitivity="HIGH", perm="finance:write", roles=["finance_manager"])]
+        out = filter_rows_by_rw_mode(rows, "OPERATE", ["finance:write"])
+        assert [r["intent_code"] for r in out] == ["FIN_WRITE"]
+
+    def test_json_string_required_roles_parsed_cleanly(self):
+        rows = [
+            self._role_row("FIN_WRITE", sensitivity="HIGH", perm="finance:write", roles='["finance_manager"]'),
+        ]
+        assert filter_rows_by_rw_mode(rows, "OPERATE", ["finance:write"], "warehouse_worker") == []
+        assert [r["intent_code"] for r in filter_rows_by_rw_mode(rows, "OPERATE", ["finance:write"], "finance_manager")] == ["FIN_WRITE"]

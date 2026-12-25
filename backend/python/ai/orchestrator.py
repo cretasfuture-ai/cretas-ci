@@ -189,6 +189,7 @@ class Orchestrator:
         write_options: Optional[Dict[str, str]] = None,
         locale: Optional[str] = None,
         multi_read: bool = False,
+        mode: Optional[str] = None,
     ) -> IntentMatchResultDto:
         """三层识别对开启的业态生效; 其余业态 (以及三层拿不到结果时) 走旧的 5-8 级。
 
@@ -240,7 +241,7 @@ class Orchestrator:
                                                     fallback_accept_threshold=fallback_accept_threshold,
                                                     catalog_version=catalog_version, scope_state=scope_state, phrase_hints=hints,
                                                     upload_candidate=upload_candidate, write_options=write_options,
-                                                    locale=locale, multi_read=multi_read)
+                                                    locale=locale, multi_read=multi_read, mode=mode)
                 if (scope_state.get("used") and not scope_state.get("purposeRestricted")
                         and self._wants_wide_retry(result)):
                     # 业务域收窄后判成「以上都不是 / 先问清楚 / 没答出来」: 可能是域判错把对的意图挤掉了。
@@ -251,7 +252,7 @@ class Orchestrator:
                                                         catalog_version=catalog_version, scope_state=scope_state,
                                                         widen=True, phrase_hints=hints,
                                                         upload_candidate=upload_candidate, write_options=write_options,
-                                                        locale=locale, multi_read=multi_read)
+                                                        locale=locale, multi_read=multi_read, mode=mode)
                     if result is not None:
                         result.timingMs = {**(result.timingMs or {}), "domainRetryWide": 1}
             except Exception as ex:
@@ -324,6 +325,7 @@ class Orchestrator:
         write_options: Optional[Dict[str, str]] = None,
         locale: Optional[str] = None,
         multi_read: bool = False,
+        mode: Optional[str] = None,
     ) -> Optional[IntentMatchResultDto]:
         """① 已审核精确表 → ② 读概率决策 → ③ 置信不够则 requiresConfirmation (Java 出按钮)。
 
@@ -428,7 +430,8 @@ class Orchestrator:
             unified_allowed = (not _wanted) or ((factoryId or "").strip().upper() in _wanted)
         else:
             unified_allowed = False
-        use_unified = unified_allowed and write_options is None
+        # P3: Run unified router for BOTH READ (咨询) and OPERATE (操作) modes!
+        use_unified = unified_allowed
         purpose_task = (
             None
             if use_unified
@@ -522,6 +525,8 @@ class Orchestrator:
                 t0=t0,
                 locale=locale,
                 multi_read=multi_read,
+                mode=mode,
+                write_options=write_options,
             )
             if unified_result is not None:
                 return unified_result
@@ -1292,8 +1297,10 @@ class Orchestrator:
         t0: float,
         locale: Optional[str],
         multi_read: bool,
+        mode: Optional[str] = None,
+        write_options: Optional[Dict[str, str]] = None,
     ) -> Optional[IntentMatchResultDto]:
-        """P1 canary route: single structured routing call + conditional low-effort escalation."""
+        """P1/P3 canary route: single structured routing call + conditional low-effort escalation."""
         from ai.matcher.qwen4_unified import CONFIDENCE_SCORES, decide_unified
 
         cap = max(6, int(getattr(self.config, "unified_top_k", 10)))
@@ -1318,6 +1325,8 @@ class Orchestrator:
             rerank_margin_threshold=float(getattr(self.config, "unified_rerank_margin", 0.0)),
             timeout_s=float(getattr(self.config, "unified_timeout_s", 8.0)),
             max_intents=multi_read_limit(self.config),
+            mode=mode,
+            write_options=write_options,
         )
         if decision is None:
             return None
@@ -1331,6 +1340,13 @@ class Orchestrator:
         exit_metrics.note_trace("decisionMode", "unified_decision")
         exit_metrics.note_trace("unifiedDecisionEscalationReason", decision.escalation_reason)
         exit_metrics.note_trace("rerankDegraded", int(rerank_degraded))
+
+        # 0) READ mode write-request redirect (never leaks write intent into selected_intents)
+        if parsed.purpose == "WRITE_REQUEST" and write_options is not None:
+            timing["unifiedReadOnlyWriteBlocked"] = 1
+            res = self._none_result(query, timing, t0, message=reply_text("none", locale or DEFAULT_LANGUAGE))
+            res.readOnlyWriteRequest = ReadOnlyWriteRequestDto(intentCode=parsed.write_intent_code)
+            return res
 
         # 1) Non-action turns (consultation / social / info-only) or empty without clarification
         if parsed.purpose in ("CONSULTATION", "SOCIAL", "INFORMATION_ONLY"):
@@ -1366,6 +1382,9 @@ class Orchestrator:
 
         conf = CONFIDENCE_SCORES.get(parsed.confidence, 0.55)
         valid_selected = [c for c in parsed.selected_intents if c in by_code]
+        if (mode or "").strip().upper() == "READ":
+            # Defense-in-depth: READ workspace never executes a write intent candidate.
+            valid_selected = [c for c in valid_selected if not _is_write_row(by_code[c])]
         if not valid_selected:
             return self._none_result(query, timing, t0, message=reply_text("none", locale or DEFAULT_LANGUAGE))
 

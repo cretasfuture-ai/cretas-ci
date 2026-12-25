@@ -119,6 +119,14 @@ public class IntentAccessModeFilter {
      */
     public IntentMatchResult filterForMode(IntentMatchResult result, String factoryId,
                                            String mode, Set<String> userPermissions) {
+        return filterForMode(result, factoryId, mode, userPermissions, null);
+    }
+
+    /**
+     * P3: OPERATE 模式同时按权限码 (any-of) 和 required_roles 收窄写候选 (超管不受角色限制)。
+     */
+    public IntentMatchResult filterForMode(IntentMatchResult result, String factoryId,
+                                           String mode, Set<String> userPermissions, String userRole) {
         if (result == null || mode == null || mode.isBlank()) {
             return result;
         }
@@ -138,7 +146,7 @@ public class IntentAccessModeFilter {
             keptCandidates = new ArrayList<>(candidates.size());
             for (IntentMatchResult.CandidateIntent c : candidates) {
                 if (allowedCandidate(result, c == null ? null : c.getIntentCode())
-                        || allowed(factoryId, c == null ? null : c.getIntentCode(), normalized, userPermissions)) {
+                        || allowed(factoryId, c == null ? null : c.getIntentCode(), normalized, userPermissions, userRole)) {
                     keptCandidates.add(c);
                 }
             }
@@ -151,7 +159,7 @@ public class IntentAccessModeFilter {
         if (extras != null && !extras.isEmpty()) {
             keptExtras = new ArrayList<>(extras.size());
             for (IntentMatchResult.IntentMatch m : extras) {
-                if (allowed(factoryId, m == null ? null : m.getIntentCode(), normalized, userPermissions)) {
+                if (allowed(factoryId, m == null ? null : m.getIntentCode(), normalized, userPermissions, userRole)) {
                     keptExtras.add(m);
                 }
             }
@@ -192,35 +200,88 @@ public class IntentAccessModeFilter {
                 && com.cretas.aims.service.execution.UploadAnalysisEntryService.CODE.equals(intentCode);
     }
 
-    private boolean allowed(String factoryId, String intentCode, String mode, Set<String> userPermissions) {
+    private static final Set<String> ADMIN_BYPASS_ROLES = Set.of("factory_super_admin");
+    private static final com.fasterxml.jackson.databind.ObjectMapper ROLE_MAPPER =
+            new com.fasterxml.jackson.databind.ObjectMapper();
+
+    private static List<String> parseRequiredRoles(String raw) {
+        if (raw == null) {
+            return List.of();
+        }
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty() || "[]".equals(trimmed) || "null".equalsIgnoreCase(trimmed)) {
+            return List.of();
+        }
+        if (trimmed.startsWith("[")) {
+            try {
+                List<String> parsed = ROLE_MAPPER.readValue(
+                        trimmed,
+                        ROLE_MAPPER.getTypeFactory().constructCollectionType(List.class, String.class));
+                if (parsed == null) {
+                    return List.of();
+                }
+                List<String> out = new ArrayList<>();
+                for (String role : parsed) {
+                    if (role != null && !role.isBlank()) {
+                        out.add(role.trim());
+                    }
+                }
+                return out;
+            } catch (Exception ignored) {
+                // Fall through to comma splitting for legacy/malformed values.
+            }
+        }
+        String cleaned = trimmed.replaceAll("[\\[\\]\"]", "");
+        List<String> out = new ArrayList<>();
+        for (String part : cleaned.split(",")) {
+            String role = part.trim();
+            if (!role.isEmpty()) {
+                out.add(role);
+            }
+        }
+        return out;
+    }
+
+    private boolean allowed(String factoryId, String intentCode, String mode,
+                            Set<String> userPermissions, String userRole) {
         if (intentCode == null || intentCode.isBlank()) {
             return false;
         }
-        if (!isWriteIntent(factoryId, intentCode)) {
+        Optional<AIIntentConfig> cfgOpt = loadIntentConfig(factoryId, intentCode);
+        if (cfgOpt.isEmpty()) {
+            return false;
+        }
+        AIIntentConfig cfg = cfgOpt.get();
+        if (!isWriteIntent(cfg)) {
             return true;  // 读意图两种模式都放行
         }
         if (MODE_READ.equals(mode)) {
             return false; // 咨询 tab: 写意图一律不进候选集
         }
-        // OPERATE: 保留有权限的写意图。userPermissions 未提供时不做权限过滤 —— 真正的鉴权在
-        // ToolRbacEnforcer / checkIntentPermission (PermissionService 矩阵), 这里只是提前收窄候选,
-        // 绝不能反过来变成"这里放行了就等于有权限"。
+        // OPERATE: 同时校验角色白名单 (非超管) 与权限码 (any-of)。
+        String normalizedRole = userRole == null ? "" : userRole.trim();
+        if (!normalizedRole.isEmpty() && !ADMIN_BYPASS_ROLES.contains(normalizedRole)) {
+            List<String> requiredRoles = parseRequiredRoles(cfg.getRequiredRoles());
+            if (!requiredRoles.isEmpty() && !requiredRoles.contains(normalizedRole)) {
+                return false;
+            }
+        }
+        // userPermissions 未提供时不做权限过滤 —— 真正的鉴权在 ToolRbacEnforcer / checkIntentPermission。
         if (userPermissions == null) {
             return true;
         }
-        // 逗号 = 任一即可 (与 IntentPermissionGate.check 同一语义); 整串 contains 会让任何多码意图恒被剔除。
-        List<String> required = IntentPermissionGate.splitCodes(requiredPermission(factoryId, intentCode));
+        List<String> required = IntentPermissionGate.splitCodes(cfg.getRequiredPermission());
         return required.isEmpty() || required.stream().anyMatch(userPermissions::contains);
     }
 
-    private String requiredPermission(String factoryId, String intentCode) {
+    private Optional<AIIntentConfig> loadIntentConfig(String factoryId, String intentCode) {
         try {
-            Optional<AIIntentConfig> cfg = factoryId != null
+            return factoryId != null
                     ? configService.getIntentByCode(factoryId, intentCode)
                     : configService.getIntentByCode(intentCode);
-            return cfg.map(AIIntentConfig::getRequiredPermission).orElse(null);
         } catch (Exception e) {
-            return null;
+            log.warn("意图配置查询失败, 按写意图处理: intentCode={}, err={}", intentCode, e.getMessage());
+            return Optional.empty();
         }
     }
 }

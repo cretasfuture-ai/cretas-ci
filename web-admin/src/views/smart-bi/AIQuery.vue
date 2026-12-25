@@ -47,6 +47,13 @@ import AiDegradedNotice from './components/AiDegradedNotice.vue';
 import { usePermissionStore } from '@/store/modules/permission';
 import AiOperationCard from './components/chat/AiOperationCard.vue';
 import AiReadOnlyWriteNotice from './components/chat/AiReadOnlyWriteNotice.vue';
+import InteractiveBiChart from './components/chat/InteractiveBiChart.vue';
+import {
+  defaultChartViewState,
+  parseChartFollowUpCommand,
+  type BiChartConfig,
+  type ChartViewState,
+} from './components/chat/chartModifier';
 import { resolveColumnLabel, columnMinWidth } from './components/chat/aiTableColumns';
 import { listFactoryTemplates, type FactoryTemplate } from '@/api/smartbi/materialized';
 import { getTemplateTitle } from './composables/useTemplateMap';
@@ -174,6 +181,7 @@ interface ChatMessage {
     data: Record<string, unknown>;
   };
   chartConfig?: ChartConfig;
+  chartViewState?: ChartViewState;
   blockCharts?: Array<ChartConfig | undefined>;
   // P2 综合分析 (2026-06-02): multi-chart answers (synthesis returns several
   // charts — 评价 pie / 门店 bar / VIP bar / 时段 line). Rendered as a stack of
@@ -630,7 +638,9 @@ function renderRestoredCharts(messages: ChatMessage[]): void {
       if (message.role !== 'assistant' || answerTable(message.blocks)) continue;
       // 渲染会就地补 grid/label 等选项; 用副本渲染, 回读的消息保持与已存版本一致, 不触发回写。
       const copy = (chart: ChartConfig): ChartConfig => JSON.parse(JSON.stringify(chart)) as ChartConfig;
-      if (message.chartConfig) renderChartFromConfig(message.id, copy(message.chartConfig));
+      if (message.chartConfig && !usesInteractiveBiChart(message)) {
+        renderChartFromConfig(message.id, copy(message.chartConfig));
+      }
       message.charts?.forEach((chart, index) => renderChartFromConfig(`${message.id}__${index}`, copy(chart)));
     }
   });
@@ -1924,9 +1934,7 @@ async function tryJavaIntentChat(
       }
       msg.content = customerSafeAnswer(displayMessage);
       msg.loading = false;
-      // After Vue renders the chart container (v-if message.chartConfig),
-      // mount the ECharts instance.
-      if (msg.chartConfig) {
+      if (msg.chartConfig && !usesInteractiveBiChart(msg)) {
         const cfg = msg.chartConfig;
         nextTick(() => renderChartFromConfig(assistantId, cfg));
       }
@@ -2259,6 +2267,58 @@ function sendPage(message: ChatMessage, action: PageAction) {
   void sendMessage(label, undefined, { action, token: message.pagination.token, sessionId: message.pagination.sessionId });
 }
 
+function usesInteractiveBiChart(msg: ChatMessage): boolean {
+  return Boolean(msg.chartConfig?.option && (msg.chartConfig.biMeta || msg.source === 'bi_chart_followup'));
+}
+
+function handleBiChartFollowUp(question: string) {
+  if (!question.trim()) return;
+  inputQuery.value = question;
+  void sendMessage();
+}
+
+function tryChartFollowUpTransform(queryText: string): boolean {
+  if (activeAiTab.value !== 'consult') return false;
+  let lastChartMsg: ChatMessage | undefined;
+  for (let i = chatHistory.value.length - 1; i >= 0; i -= 1) {
+    const m = chatHistory.value[i];
+    if (m.role === 'assistant' && m.chartConfig?.option) {
+      lastChartMsg = m;
+      break;
+    }
+  }
+  if (!lastChartMsg?.chartConfig) return false;
+  const biCfg = lastChartMsg.chartConfig as BiChartConfig;
+  const followUp = parseChartFollowUpCommand(queryText, biCfg);
+  if (!followUp) return false;
+
+  const baseState = lastChartMsg.chartViewState ?? defaultChartViewState(biCfg);
+  const nextState: ChartViewState = { ...baseState, ...followUp.patch };
+  const clonedChart = JSON.parse(JSON.stringify(lastChartMsg.chartConfig)) as ChartConfig;
+
+  chatHistory.value.push({
+    id: `user-${Date.now()}`,
+    role: 'user',
+    content: queryText,
+    timestamp: new Date(),
+    sourceUploadId: effectiveUploadId.value,
+  });
+  chatHistory.value.push({
+    id: `assistant-${Date.now() + 1}`,
+    role: 'assistant',
+    content: followUp.summary,
+    timestamp: new Date(),
+    sourceUploadId: lastChartMsg.sourceUploadId,
+    chartConfig: clonedChart,
+    chartViewState: nextState,
+    loading: false,
+    source: 'bi_chart_followup',
+  });
+  inputQuery.value = '';
+  scrollToBottom();
+  return true;
+}
+
 async function sendMessage(
   displayLabel?: string,
   templateCode?: string,
@@ -2296,6 +2356,9 @@ async function sendMessage(
   }
   // P1: try local glossary/chartGuide answer first (0 LLM).
   if (!explicitlySelected && !pageRequest && !templateCode && tryLocalMetaAnswer(query)) return;
+  // P3: unambiguous conversational visual-transform follow-ups (e.g. "改成折线图", "只看前5")
+  // modify the latest grounded chart client-side with zero LLM call.
+  if (!pageRequest && !templateCode && tryChartFollowUpTransform(query)) return;
 
   // Cancel any in-flight stream
   if (activeStreamController) {
@@ -2467,7 +2530,7 @@ function startAnalysisStream(
       streamedChartKeys.add(key);
       if (!message.chartConfig) {
         message.chartConfig = chart;
-        added.push({ id: assistantId, chart });
+        if (!usesInteractiveBiChart(message)) added.push({ id: assistantId, chart });
       } else {
         message.charts ??= [];
         const index = message.charts.push(chart) - 1;
@@ -2692,7 +2755,7 @@ function startAnalysisStream(
               userMessageId: chatHistory.value[idx].userMessageId,
             };
             await nextTick();
-            if (chart) {
+            if (chart && !usesInteractiveBiChart(chatHistory.value[idx])) {
               renderChartFromConfig(assistantId, chart);
             }
           } else {
@@ -3751,8 +3814,16 @@ function handleKeydown(event: KeyboardEvent) {
                   </CompatButton>
                 </div>
 
-                <!-- 图表展示 (only show if chart has proper ECharts option) -->
-                <div v-if="!answerTable(message.blocks) && ((message.chartConfig && message.chartConfig.option) || message.chart)" class="message-chart">
+                <!-- 图表展示 (BI 元数据图或追问改图走 InteractiveBiChart；旧版/上传图保持 renderChartFromConfig 与 .chart-container) -->
+                <div v-if="!answerTable(message.blocks) && usesInteractiveBiChart(message)" class="message-chart">
+                  <InteractiveBiChart
+                    :chart-config="(message.chartConfig as BiChartConfig)"
+                    :view-state="message.chartViewState"
+                    @update:view-state="(s) => { message.chartViewState = s; }"
+                    @follow-up="handleBiChartFollowUp"
+                  />
+                </div>
+                <div v-else-if="!answerTable(message.blocks) && ((message.chartConfig && message.chartConfig.option) || message.chart)" class="message-chart">
                   <div :id="`chart-${message.id}`" class="chart-container"></div>
                 </div>
                 <!-- Chart Insight for single-chart message (bar/line/pie wired; exotic→null→renders nothing) -->

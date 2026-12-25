@@ -562,7 +562,7 @@ public class AIIntentServiceImpl implements AIIntentService {
                             return applyAccessModeFilter(
                                     applyRoleRepick(withLevelEvidence(cached, fallbackLevelEvidence),
                                             userInput, factoryId, userId, userRole),
-                                    factoryId, mode, userPermissions);
+                                    factoryId, mode, userPermissions, userRole);
                         }
                     }
                 }
@@ -578,11 +578,11 @@ public class AIIntentServiceImpl implements AIIntentService {
                 }
                 if (pyResult != null && Long.valueOf(1L).equals(
                         pyResult.getTimingMs() == null ? null : pyResult.getTimingMs().get("purposeConfirmationOnly"))) {
-                    return applyAccessModeFilter(pyResult, factoryId, mode, userPermissions);
+                    return applyAccessModeFilter(pyResult, factoryId, mode, userPermissions, userRole);
                 }
                 if (pyResult != null && pyResult.getTimingMs() != null
                         && Long.valueOf(1L).equals(pyResult.getTimingMs().get("catalogHintsOnly"))) {
-                    return applyAccessModeFilter(pyResult, factoryId, mode, userPermissions);
+                    return applyAccessModeFilter(pyResult, factoryId, mode, userPermissions, userRole);
                 }
                 if (verifiedUploadId != null && com.cretas.aims.service.execution.UploadAnalysisEntryService
                         .choseUpload(pyResult)) {
@@ -613,7 +613,7 @@ public class AIIntentServiceImpl implements AIIntentService {
                             && needsAuthorizedReadDecision(pyResult, userId, userRole)
                             ? retryForAuthorizedRead(pyResult, req, userId, userRole, userInput, redacted)
                             : applyRoleRepick(pyResult, userInput, factoryId, userId, userRole);
-                    return applyAccessModeFilter(selected, factoryId, mode, userPermissions);
+                    return applyAccessModeFilter(selected, factoryId, mode, userPermissions, userRole);
                 }
                 // 决策层明确判「以上都不是」(2026-10-03, 防曲解): 这是一个结论, 不是「没答出来」——
                 // 回落旧路径会让它去猜一个意图 (「先别入库」被猜成入库)。不缓存, 原样返回。
@@ -633,7 +633,7 @@ public class AIIntentServiceImpl implements AIIntentService {
                         && level.get("actualLevel") instanceof String actual) {
                     if (!"legacy".equals(actual)) {
                         // A configured decision must stay within the selected chain.
-                        return applyAccessModeFilter(pyResult, factoryId, mode, userPermissions);
+                        return applyAccessModeFilter(pyResult, factoryId, mode, userPermissions, userRole);
                     }
                     Object reason = level.get("reason");
                     legacyLevelAllowed = "shadow".equals(reason) || "invalid_level".equals(reason)
@@ -676,7 +676,7 @@ public class AIIntentServiceImpl implements AIIntentService {
                     .topCandidates(candidates).requiresConfirmation(true)
                     .timingMs(Map.of("purposeConfirmationOnly", 1L)).build();
             return applyAccessModeFilter(withLevelEvidence(clarification, fallbackLevelEvidence),
-                    factoryId, mode, userPermissions);
+                    factoryId, mode, userPermissions, userRole);
         }
 
         // Legacy in-process pipeline (unchanged behavior — authoritative fallback path)
@@ -700,7 +700,7 @@ public class AIIntentServiceImpl implements AIIntentService {
         return applyAccessModeFilter(
                 applyRoleRepick(withLevelEvidence(legacyResult, fallbackLevelEvidence),
                         userInput, factoryId, userId, userRole),
-                factoryId, mode, userPermissions);
+                factoryId, mode, userPermissions, userRole);
     }
 
     private static boolean isExactShortcut(IntentMatchResult result) {
@@ -835,20 +835,27 @@ public class AIIntentServiceImpl implements AIIntentService {
      */
     private IntentMatchResult applyAccessModeFilter(IntentMatchResult result, String factoryId,
                                                     String mode, java.util.Set<String> userPermissions) {
-        IntentMatchResult filtered = applyAccessModeFilterUnrecorded(result, factoryId, mode, userPermissions);
+        return applyAccessModeFilter(result, factoryId, mode, userPermissions, null);
+    }
+
+    private IntentMatchResult applyAccessModeFilter(IntentMatchResult result, String factoryId,
+                                                    String mode, java.util.Set<String> userPermissions,
+                                                    String userRole) {
+        IntentMatchResult filtered = applyAccessModeFilterUnrecorded(result, factoryId, mode, userPermissions, userRole);
         // 意图飞轮: 识别层交给下游的最终结果 (只记, 不改)
         com.cretas.aims.service.intent.flywheel.IntentFlywheelTurnContext.noteRecognition(filtered);
         return filtered;
     }
 
     private IntentMatchResult applyAccessModeFilterUnrecorded(IntentMatchResult result, String factoryId,
-                                                              String mode, java.util.Set<String> userPermissions) {
+                                                              String mode, java.util.Set<String> userPermissions,
+                                                              String userRole) {
         result = com.cretas.aims.ai.catalog.FactoryIntentCatalog.filterResult(result);
         if (result == null || mode == null || accessModeFilter == null) {
             return result;
         }
         try {
-            return accessModeFilter.filterForMode(result, factoryId, mode, userPermissions);
+            return accessModeFilter.filterForMode(result, factoryId, mode, userPermissions, userRole);
         } catch (Exception e) {
             // 过滤失败不能"放行" —— 但也不能把整次识别打挂。退回未过滤结果, 由下游执行门
             // (IntentExecutionOrchestrator 的 READ 拦截 + W0 写确认) 兜底, 并留告警。

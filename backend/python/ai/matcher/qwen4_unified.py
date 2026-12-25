@@ -63,6 +63,26 @@ ESCALATION_NOTE = (
 )
 
 
+READ_MODE_PROMPT_ADDENDUM = (
+    "\n【当前工作区：咨询（只读 READ）】"
+    "你只能从下方只读候选列表中选择查询/分析意图。"
+    "如果用户明确要求执行写入/新建/修改/删除/提交/审批等操作（而不是问操作教程），"
+    "必须设 purpose=\"WRITE_REQUEST\"、read_or_write=\"WRITE\"、selected_intents=[]，"
+    "并从【可识别写操作列表】中选出最匹配的一项填入 write_intent_code（无精确匹配则填 null），"
+    "绝不把写请求硬塞进只读意图。"
+)
+
+OPERATE_MODE_PROMPT_ADDENDUM = (
+    "\n【当前工作区：操作（执行 OPERATE）】"
+    "候选列表已按当前用户的角色和权限过滤。"
+    "标注为 W 的是用户有权执行的写操作，标注为 R 的是只读查询。"
+    "若用户在下达明确业务操作指令，优先精准匹配对应的 W 意图；"
+    "若只是先查信息再决定，可匹配 R 意图；信息不足或目标单据不明确时设 need_clarify=true。"
+)
+
+MAX_WRITE_OPTIONS_IN_PROMPT = 40
+
+
 @dataclass
 class ParsedUnifiedDecision:
     purpose: str
@@ -72,6 +92,7 @@ class ParsedUnifiedDecision:
     need_clarify: bool
     clarify_question: Optional[str]
     reason: str
+    write_intent_code: Optional[str] = None
 
 
 @dataclass
@@ -116,6 +137,7 @@ def parse_unified_response(
     valid_codes: Sequence[str] | Mapping[str, Any],
     *,
     max_intents: int = 3,
+    write_options: Optional[Mapping[str, str]] = None,
 ) -> Optional[ParsedUnifiedDecision]:
     """Validate unified JSON response strictly against schema and visible catalog codes."""
     obj = _extract_json_object(raw)
@@ -151,6 +173,11 @@ def parse_unified_response(
     cq_raw = obj.get("clarify_question")
     clarify_question = str(cq_raw).strip() if isinstance(cq_raw, str) and cq_raw.strip() else None
     reason = str(obj.get("reason") or "").strip()[:200]
+    write_code: Optional[str] = None
+    if purpose == "WRITE_REQUEST" and write_options:
+        raw_wc = obj.get("write_intent_code")
+        if isinstance(raw_wc, str) and raw_wc.strip() in write_options:
+            write_code = raw_wc.strip()
 
     return ParsedUnifiedDecision(
         purpose=purpose,
@@ -160,6 +187,7 @@ def parse_unified_response(
         need_clarify=need_clarify,
         clarify_question=clarify_question,
         reason=reason,
+        write_intent_code=write_code,
     )
 
 
@@ -188,17 +216,34 @@ def build_messages(
     *,
     locale: Optional[str] = None,
     escalation: bool = False,
+    mode: Optional[str] = None,
+    write_options: Optional[Mapping[str, str]] = None,
 ) -> List[Dict[str, str]]:
     system = UNIFIED_SYSTEM_PROMPT
+    norm_mode = (mode or "").strip().upper()
+    if norm_mode == "READ":
+        system += READ_MODE_PROMPT_ADDENDUM
+    elif norm_mode == "OPERATE":
+        system += OPERATE_MODE_PROMPT_ADDENDUM
     if locale and not str(locale).lower().startswith("zh"):
         system += f"\n当需要返回 clarify_question 时，请使用语言：{locale}。"
     if escalation:
         system += ESCALATION_NOTE
     cand_block = format_candidate_table(candidates)
+    write_block = ""
+    if norm_mode == "READ" and write_options:
+        items = list(write_options.items())[:MAX_WRITE_OPTIONS_IN_PROMPT]
+        lines = [f"{code}|{str(name or code).strip()[:28]}" for code, name in items]
+        write_block = (
+            "可识别写操作列表（仅在 purpose=WRITE_REQUEST 时填 write_intent_code，不可放入 selected_intents）：\n"
+            + "\n".join(lines)
+            + "\n"
+        )
     user = (
         f"{role_line(role)}\n"
         f"{history_block(history)}"
         f"候选意图列表：\n{cand_block}\n"
+        f"{write_block}"
         f"用户说：{query}"
     )
     return [
@@ -216,12 +261,15 @@ def should_escalate(
     rerank_degraded: bool = False,
     rerank_margin: Optional[float] = None,
     rerank_margin_threshold: float = 0.0,
+    mode: Optional[str] = None,
 ) -> Tuple[bool, str]:
     """Objective escalation triggers (never sentence regexes)."""
     if not escalation_enabled:
         return False, "escalation_disabled"
     if parsed.purpose in ("CONSULTATION", "SOCIAL", "INFORMATION_ONLY"):
         return False, "non_action_purpose"
+    if parsed.purpose == "WRITE_REQUEST" and (mode or "").strip().upper() == "READ" and parsed.confidence == "HIGH":
+        return False, "read_mode_write_request"
     if parsed.need_clarify and parsed.clarify_question:
         return False, "already_clarifying"
     if parsed.confidence != "HIGH":
@@ -276,6 +324,8 @@ async def decide_unified(
     rerank_margin_threshold: float = 0.12,
     timeout_s: float = 8.0,
     max_intents: int = 3,
+    mode: Optional[str] = None,
+    write_options: Optional[Mapping[str, str]] = None,
 ) -> Optional[UnifiedDecision]:
     """Run fast structured routing (effort=none) + conditional low-effort escalation."""
     from common import llm_router
@@ -288,7 +338,10 @@ async def decide_unified(
 
     t0 = time.monotonic()
     fast_payload = {
-        "messages": build_messages(query, role, candidates, history, locale=locale, escalation=False),
+        "messages": build_messages(
+            query, role, candidates, history,
+            locale=locale, escalation=False, mode=mode, write_options=write_options,
+        ),
         "temperature": 0,
         "max_tokens": 160,
         "reasoning_effort": "none",
@@ -301,7 +354,10 @@ async def decide_unified(
         return None
     fast_ms = int((time.monotonic() - t0) * 1000)
 
-    parsed = parse_unified_response(_extract_content_text(fast_resp), valid_codes, max_intents=max_intents)
+    parsed = parse_unified_response(
+        _extract_content_text(fast_resp), valid_codes,
+        max_intents=max_intents, write_options=write_options,
+    )
     if parsed is None:
         logger.warning("unified_decision fast pass returned invalid schema")
         return None
@@ -314,6 +370,7 @@ async def decide_unified(
         rerank_degraded=rerank_degraded,
         rerank_margin=rerank_margin,
         rerank_margin_threshold=rerank_margin_threshold,
+        mode=mode,
     )
     if not escalate:
         return UnifiedDecision(
@@ -327,7 +384,10 @@ async def decide_unified(
 
     t1 = time.monotonic()
     esc_payload = {
-        "messages": build_messages(query, role, candidates, history, locale=locale, escalation=True),
+        "messages": build_messages(
+            query, role, candidates, history,
+            locale=locale, escalation=True, mode=mode, write_options=write_options,
+        ),
         "temperature": 0,
         "max_tokens": 384,
         "reasoning_effort": "low",
@@ -336,7 +396,10 @@ async def decide_unified(
     try:
         esc_resp = await llm_router.call_chain(llm_router.SLOT.MAPPER, esc_payload, timeout=timeout_s)
         esc_ms = int((time.monotonic() - t1) * 1000)
-        esc_parsed = parse_unified_response(_extract_content_text(esc_resp), valid_codes, max_intents=max_intents)
+        esc_parsed = parse_unified_response(
+            _extract_content_text(esc_resp), valid_codes,
+            max_intents=max_intents, write_options=write_options,
+        )
         if esc_parsed is not None:
             return UnifiedDecision(
                 parsed=esc_parsed,

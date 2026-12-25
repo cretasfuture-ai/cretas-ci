@@ -196,4 +196,38 @@ class IntentAccessModeFilterTest {
         assertThat(codes(filter.filterForMode(result, FACTORY, "READ", null)))
                 .containsExactly("DISH_SALES_QUERY");
     }
+
+    @Test
+    @DisplayName("P3 mode=OPERATE 5参重载: 非管理员写意图需同时满足 required_roles 与权限码")
+    void operateModeEnforcesRequiredRolesAndAdminBypass() {
+        AIIntentConfig finWrite = intent("CANVAS_ADD_FIELD", "canvas_add_field", "LOW");
+        finWrite.setRequiredPermission("canvas:write");
+        finWrite.setRequiredRoles("[\"finance_manager\"]");
+        when(configService.getIntentByCode(anyString(), anyString()))
+                .thenAnswer(inv -> {
+                    String code = inv.getArgument(1, String.class);
+                    if ("CANVAS_ADD_FIELD".equals(code)) return Optional.of(finWrite);
+                    if ("DISH_SALES_QUERY".equals(code)) {
+                        return Optional.of(intent("DISH_SALES_QUERY", "dish_sales_query", "LOW"));
+                    }
+                    return Optional.empty();
+                });
+
+        IntentMatchResult result = IntentMatchResult.builder()
+                .topCandidates(new ArrayList<>(List.of(
+                        candidate("DISH_SALES_QUERY"), candidate("CANVAS_ADD_FIELD"))))
+                .build();
+
+        assertThat(codes(filter.filterForMode(result, FACTORY, "OPERATE", Set.of("canvas:write"), "warehouse_worker")))
+                .as("角色不匹配 → 剔除").containsExactly("DISH_SALES_QUERY");
+
+        assertThat(codes(filter.filterForMode(result, FACTORY, "OPERATE", Set.of("canvas:write"), "finance_manager")))
+                .as("角色与权限都匹配 → 保留").containsExactly("DISH_SALES_QUERY", "CANVAS_ADD_FIELD");
+
+        assertThat(codes(filter.filterForMode(result, FACTORY, "OPERATE", Set.of("canvas:write"), "factory_super_admin")))
+                .as("超级管理员跳过 required_roles").containsExactly("DISH_SALES_QUERY", "CANVAS_ADD_FIELD");
+
+        assertThat(codes(filter.filterForMode(result, FACTORY, "READ", Set.of("canvas:write"), "factory_super_admin")))
+                .as("READ 模式即使超管也必须剔除写意图").containsExactly("DISH_SALES_QUERY");
+    }
 }

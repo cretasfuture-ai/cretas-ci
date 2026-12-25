@@ -1,8 +1,17 @@
 import { defineComponent } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import NewSalesOrder from '../new.vue';
+
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 const h = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), push: vi.fn() }));
 vi.mock('@/api/request', () => ({ get: h.get, post: h.post }));
@@ -30,7 +39,7 @@ describe('sales order new dynamic fields', () => {
   });
 
   it('mounts the new-order form, forwards dynamic values, and submits them with existing line fields', async () => {
-    const wrapper = mount(NewSalesOrder, { global: { plugins: [ElementPlus], stubs: { CanvasDynamicFields: DynamicFieldsStub } } });
+    const wrapper = mount(NewSalesOrder, { global: { stubs: { ...nuxtPilotStubs, CanvasDynamicFields: DynamicFieldsStub } } });
     await flushPromises();
     const vm = wrapper.vm as any;
     vm.form.customerId = 'C1';
@@ -46,7 +55,7 @@ describe('sales order new dynamic fields', () => {
   });
 
   it('starts with an empty customFields map and does not invent values when definitions are absent', async () => {
-    const wrapper = mount(NewSalesOrder, { global: { plugins: [ElementPlus], stubs: { CanvasDynamicFields: { template: '<span data-testid="no-fields" />' } } } });
+    const wrapper = mount(NewSalesOrder, { global: { stubs: { ...nuxtPilotStubs, CanvasDynamicFields: { template: '<span data-testid="no-fields" />' } } } });
     await flushPromises();
     expect((wrapper.vm as any).form.customFields).toEqual({});
     expect(wrapper.find('[data-testid="no-fields"]').exists()).toBe(true);

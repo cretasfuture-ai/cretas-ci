@@ -7,6 +7,14 @@ const panel = readFileSync(resolve(import.meta.dirname, '..', 'WarehouseDelivery
 const detail = readFileSync(resolve(import.meta.dirname, '..', 'detail.vue'), 'utf8');
 const api = readFileSync(resolve(import.meta.dirname, '..', '..', '..', 'api', 'warehouseTransferDelivery.ts'), 'utf8');
 const { getDelivery, dispatch } = vi.hoisted(() => ({ getDelivery: vi.fn(), dispatch: vi.fn() }));
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/api/warehouseTransferDelivery', () => ({ getWarehouseTransferDelivery: getDelivery, dispatchWarehouseTransfer: dispatch, receiveWarehouseTransfer: vi.fn() }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F1', user: { id: 7 } }) }));
 import WarehouseDeliveryPanel from '../WarehouseDeliveryPanel.vue';

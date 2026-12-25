@@ -14,6 +14,7 @@ Metric conventions (data definitions, not sentence rules):
 """
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from functools import partial
 
 from common.ai_output_language import DEFAULT_AI_LOCALE
@@ -121,3 +122,83 @@ async def answer(http_request, factory_id: str, query: MetricQuery, locale: str 
 
 def _iso(value) -> str | None:
     return value.isoformat() if value else None
+
+
+def _fmt_dec(value: Decimal) -> str:
+    text = format(value.normalize(), "f")
+    return "0" if text in ("-0", "-0.0") else text
+
+
+@dataclass(frozen=True)
+class OperationalSummary:
+    status: str  # answered | no_data | not_configured
+    collected_at: str | None
+    stale: bool
+    report_days: int
+    report_count: int
+    process_count: int
+    product_count: int
+    row_count: int
+    nonzero_defect_rows: int
+    defect_rate_pct: str | None
+    unit_totals: list[dict[str, str]]
+
+
+async def operational_summary(factory_id: str, start: date, end: date) -> OperationalSummary:
+    """Aggregate strictly non-monetary Blacklake daily production metrics without mixing units."""
+    if start > end:
+        raise ValueError("startDate must not be after endDate")
+    if (end - start).days + 1 > MAX_DAYS:
+        raise ValueError(f"date range longer than {MAX_DAYS} days")
+    if not await snapshots.has_configured_blacklake(factory_id):
+        return OperationalSummary("not_configured", None, False, 0, 0, 0, 0, 0, 0, None, [])
+    data = await snapshots.load_external_production(factory_id, start, end, configured_source=True)
+    rows = data.rows if data else []
+    collected = _iso(data.collected_at) if data else None
+    stale = bool(data and data.stale)
+    if not rows:
+        return OperationalSummary("no_data", collected, stale, 0, 0, 0, 0, 0, 0, None, [])
+
+    report_days = len({r["report_date"] for r in rows if r["report_date"] is not None})
+    report_count = sum(int(r["report_count"] or 0) for r in rows)
+    process_count = len({str(r["process_name"]).strip() for r in rows if str(r["process_name"] or "").strip()})
+    product_count = len({str(r["product_code"]).strip() for r in rows if str(r["product_code"] or "").strip()})
+    nonzero_defect_rows = sum(1 for r in rows if Decimal(str(r["defect_qty"] or 0)) > 0)
+
+    buckets: dict[str, tuple[Decimal, Decimal]] = {}
+    for row in rows:
+        unit = str(row["unit"] or "").strip() or "未知单位"
+        good_sum, defect_sum = buckets.get(unit, (Decimal("0"), Decimal("0")))
+        buckets[unit] = (
+            good_sum + Decimal(str(row["good_qty"] or 0)),
+            defect_sum + Decimal(str(row["defect_qty"] or 0)),
+        )
+
+    ordered = sorted(buckets.items(), key=lambda kv: kv[1][0], reverse=True)
+    unit_totals = [
+        {"unit": u, "goodQty": _fmt_dec(g), "defectQty": _fmt_dec(d)}
+        for u, (g, d) in ordered[:4]
+    ]
+
+    defect_rate_pct: str | None = None
+    if nonzero_defect_rows == 0 and any(g > 0 for _, (g, _) in ordered):
+        defect_rate_pct = "0"
+    elif len(ordered) == 1:
+        _, (only_good, only_defect) = ordered[0]
+        rate = snapshots.defect_rate(only_good, only_defect)
+        if rate is not None:
+            defect_rate_pct = _fmt_dec(rate.quantize(Decimal("0.0001")))
+
+    return OperationalSummary(
+        status="answered",
+        collected_at=collected,
+        stale=stale,
+        report_days=report_days,
+        report_count=report_count,
+        process_count=process_count,
+        product_count=product_count,
+        row_count=len(rows),
+        nonzero_defect_rows=nonzero_defect_rows,
+        defect_rate_pct=defect_rate_pct,
+        unit_totals=unit_totals,
+    )

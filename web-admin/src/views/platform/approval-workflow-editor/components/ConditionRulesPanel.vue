@@ -1,5 +1,5 @@
 <template>
-  <el-drawer
+  <CompatDrawer
     :model-value="visible"
     :title="`条件路由规则 — 节点 ${nodeLabel}`"
     direction="rtl"
@@ -8,13 +8,13 @@
     @update:model-value="(v: boolean) => $emit('update:visible', v)"
   >
     <div class="rules-toolbar">
-      <el-alert
+      <CompatAlert
         type="info"
         :closable="false"
         title="求值顺序"
         description="先按 priority ASC 评估规则; 第一个命中 (true) 走 trueTargetNodeId, 第一个明确否决 (false + falseTargetNodeId 非空) 走 false 分支; 全部规则不明确路由再 fall through 到 edge.condition (SpEL escape hatch)."
       />
-      <el-alert
+      <CompatAlert
         v-if="roleDirectoryError"
         class="role-directory-alert"
         type="error"
@@ -23,19 +23,22 @@
         title="审批角色目录加载失败"
         description="角色条件暂时只能读取历史配置，不能新增角色。关闭后重开可重试。"
       />
-      <el-button type="primary" size="small" @click="addRule" style="margin-top: 12px">+ 添加规则</el-button>
+      <CompatButton type="primary" size="small" @click="addRule" style="margin-top: 12px">+ 添加规则</CompatButton>
     </div>
 
-    <el-divider />
+    <CompatDivider />
 
-    <div v-loading="loading" class="rules-list">
+    <div class="rules-list" :aria-busy="loading ? 'true' : undefined">
+      <div v-if="loading" class="rules-loading">
+        <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+      </div>
       <!-- R5 (fool-proof): empty 状态给明确 next action, 不留 dead-end -->
-      <el-empty
+      <CompatEmpty
         v-if="!loading && rules.length === 0"
         description="此节点暂无 WorkflowRule. 不配置 → 走 edge.condition (raw SpEL); 想用结构化规则 → 添加规则."
       >
-        <el-button type="primary" @click="addRule">添加第一条规则</el-button>
-      </el-empty>
+        <CompatButton type="primary" @click="addRule">添加第一条规则</CompatButton>
+      </CompatEmpty>
       <RuleEditor
         v-for="(r, idx) in rules"
         :key="r.id"
@@ -51,8 +54,8 @@
     </div>
 
     <template #footer>
-      <el-button @click="$emit('update:visible', false)">关闭</el-button>
-      <el-button type="primary" :loading="saving" @click="saveAll">保存全部</el-button>
+      <CompatButton @click="$emit('update:visible', false)">关闭</CompatButton>
+      <CompatButton type="primary" :loading="saving" @click="saveAll">保存全部</CompatButton>
     </template>
 
     <RuleTestModal
@@ -61,12 +64,19 @@
       :factory-id="factoryId"
       :rule="testingRule"
     />
-  </el-drawer>
+  </CompatDrawer>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDivider,
+  CompatDrawer,
+  CompatEmpty,
+} from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import {
   createRule,
   deleteRule,
@@ -100,6 +110,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ 'update:visible': [v: boolean]; saved: [] }>()
+const { notify, confirmBox } = usePlatformAFeedback()
 
 const loading = ref(false)
 const saving = ref(false)
@@ -151,7 +162,7 @@ async function loadRules() {
       rules.value = resp.data
     }
   } catch (e) {
-    ElMessage.error(`加载规则失败: ${(e as Error).message}`)
+    notify.error(`加载规则失败: ${(e as Error).message}`)
   } finally {
     loading.value = false
   }
@@ -177,7 +188,7 @@ function onRuleChange(idx: number, updated: WorkflowRuleDTO) {
 
 async function onDelete(rule: WorkflowRuleDTO) {
   try {
-    await ElMessageBox.confirm(`确认删除规则 "${rule.description || rule.id}"?`, '删除规则', {
+    await confirmBox(`确认删除规则 "${rule.description || rule.id}"?`, '删除规则', {
       type: 'warning',
     })
   } catch {
@@ -191,15 +202,15 @@ async function onDelete(rule: WorkflowRuleDTO) {
   try {
     await deleteRule(props.factoryId, rule.id)
     rules.value = rules.value.filter((r) => r.id !== rule.id)
-    ElMessage.success('规则已删除')
+    notify.success('规则已删除')
   } catch (e) {
-    ElMessage.error(`删除失败: ${(e as Error).message}`)
+    notify.error(`删除失败: ${(e as Error).message}`)
   }
 }
 
 function onTest(rule: WorkflowRuleDTO) {
   if (rule.id.startsWith('pending-')) {
-    ElMessage.warning('请先保存规则再测试')
+    notify.warning('请先保存规则再测试')
     return
   }
   testingRule.value = rule
@@ -231,11 +242,11 @@ async function saveAll() {
         await updateRule(props.factoryId, r.id, payload)
       }
     }
-    ElMessage.success(`已保存 ${rules.value.length} 条规则`)
+    notify.success(`已保存 ${rules.value.length} 条规则`)
     emit('saved')
     await loadRules()
   } catch (e) {
-    ElMessage.error(`保存失败: ${(e as Error).message}`)
+    notify.error(`保存失败: ${(e as Error).message}`)
   } finally {
     saving.value = false
   }
@@ -261,6 +272,13 @@ function parseExpr(raw: string | WorkflowRuleExpression): WorkflowRuleExpression
   margin-top: 12px;
 }
 .rules-list {
+  position: relative;
   min-height: 200px;
+}
+.rules-loading {
+  display: flex;
+  justify-content: center;
+  padding: 24px 0;
+  color: var(--cs-muted);
 }
 </style>

@@ -4,7 +4,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import type { CsTableColumn } from '@/types/csTable';
 import { toDateString } from '@/utils/dateFormat';
 import { ApiError } from '@/types/api';
@@ -12,6 +12,7 @@ import { i18n } from '@/i18n';
 import { summarizeProfitAnalysis, type ProfitAnalysisSummary } from '@/utils/financeProfitSummary';
 
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
 const canRead = computed(() => permissionStore.canAccess('finance'));
@@ -170,7 +171,7 @@ onMounted(async () => {
     dateRange.value = [wideStart, new Date()];
     await loadFinanceData();
     if (!isFinanceDataEmpty()) {
-      ElMessage.info('近 30 天暂无财务数据，已自动展开至近 12 个月');
+      notify.info('近 30 天暂无财务数据，已自动展开至近 12 个月');
     }
   }
 });
@@ -295,7 +296,7 @@ const barColor = (p: string) => (parseFloat(p) > 50 ? 'var(--cs-danger)' : parse
 function handleExport() {
   const data = financeData.value;
   if (!data || (data.totalRevenue == null && data.totalCost == null)) {
-    ElMessage.warning('暂无数据可导出');
+    notify.warning('暂无数据可导出');
     return;
   }
   const [startDate, endDate] = dateRange.value;
@@ -324,7 +325,7 @@ function handleExport() {
   link.download = `财务报表_${formatDate(startDate)}_${formatDate(endDate)}.csv`;
   link.click();
   URL.revokeObjectURL(link.href);
-  ElMessage.success('导出成功');
+  notify.success('导出成功');
 }
 </script>
 

@@ -8,13 +8,14 @@
     <!-- 后端没有 /smart-bi/share (2026-11-18 核实): 不再调用, 也不造假链接。
          shareLink.ts 的 /share-links 是采购/销售单转发, 不是分析报告分享。 -->
     <div style="text-align: center; padding: 20px;">
-      <el-result icon="info" title="暂不支持分享" sub-title="分析报告的公开分享链接功能尚未开通，请先导出报告后发送给对方" />
+      <CompatResult icon="info" title="暂不支持分享" sub-title="分析报告的公开分享链接功能尚未开通，请先导出报告后发送给对方" />
     </div>
   </DesktopModal>
 </template>
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
+import { CompatResult } from '@/components/compat';
 import { DesktopModal } from '@/components/dialog';
 
 interface BatchInfo {

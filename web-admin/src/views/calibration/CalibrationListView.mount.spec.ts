@@ -6,6 +6,14 @@ import { setExplicitLocale } from '@/i18n/preferences';
 import type { CalibrationAverageScore } from '@/types/calibration';
 import CalibrationListView from './CalibrationListView.vue';
 
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/api/calibration', () => ({
   getCalibrationAverageScore: vi.fn(),
   getCalibrationSessions: vi.fn(),

@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 /**
  * 源头个体档案列表 —— `?keyword=` 带参打开。
@@ -11,6 +12,14 @@ import ElementPlus from 'element-plus';
  */
 
 const routeMock: { query: Record<string, string> } = { query: {} };
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('vue-router', () => ({
   useRoute: () => routeMock,
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -44,7 +53,7 @@ beforeEach(() => {
 describe('源头个体档案 — ?keyword= 带参打开', () => {
   it('query 里的 keyword 进了首载请求, 也进了搜索框', async () => {
     routeMock.query = { keyword: 'SL-002' };
-    const wrapper = mount(SourceIndividualsPage, { global: { plugins: [ElementPlus] } });
+    const wrapper = mount(SourceIndividualsPage, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
     await flushPromises();
 
     expect(listMock).toHaveBeenCalledTimes(1);
@@ -54,7 +63,7 @@ describe('源头个体档案 — ?keyword= 带参打开', () => {
   });
 
   it('阴性对照: 没带 keyword ⇒ 首载不过滤', async () => {
-    mount(SourceIndividualsPage, { global: { plugins: [ElementPlus] } });
+    mount(SourceIndividualsPage, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
     await flushPromises();
 
     expect(listMock).toHaveBeenCalledTimes(1);

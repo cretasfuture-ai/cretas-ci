@@ -2,62 +2,65 @@
 <template>
   <div class="field-config-panel">
     <div class="field-toolbar">
-      <el-input v-model="search" placeholder="搜索字段" size="small" clearable style="width:200px" />
-      <el-button size="small" @click="showAddField = true">添加字段</el-button>
+      <CompatInput v-model="search" placeholder="搜索字段" size="small" clearable style="width:200px" />
+      <CompatButton size="small" @click="showAddField = true">添加字段</CompatButton>
     </div>
 
-    <el-table :data="filteredFields" border size="small" row-key="fieldCode">
-      <el-table-column label="⠿" width="40" align="center">
+    <CompatTable :data="filteredFields" border size="small" row-key="fieldCode">
+      <CompatTableColumn label="⠿" width="40" align="center">
         <template #default>
           <span class="drag-handle" style="cursor:grab">⠿</span>
         </template>
-      </el-table-column>
-      <el-table-column prop="fieldCode" label="字段代码" width="140" />
-      <el-table-column prop="label" label="标签" width="120">
+      </CompatTableColumn>
+      <CompatTableColumn prop="fieldCode" label="字段代码" width="140" />
+      <CompatTableColumn prop="label" label="标签" width="120">
         <template #default="{ row }">
-          <el-input v-model="row.label" size="small" @change="markDirty(row)" />
+          <CompatInput v-model="row.label" size="small" @change="markDirty(row)" />
         </template>
-      </el-table-column>
-      <el-table-column prop="type" label="类型" width="100" />
-      <el-table-column label="列表显示" width="80" align="center">
+      </CompatTableColumn>
+      <CompatTableColumn prop="type" label="类型" width="100" />
+      <CompatTableColumn label="列表显示" width="80" align="center">
         <template #default="{ row }">
-          <el-switch v-model="row.listVisible" size="small" @change="markDirty(row)" />
+          <CompatSwitch v-model="row.listVisible" size="small" @change="markDirty(row)" />
         </template>
-      </el-table-column>
-      <el-table-column label="表单显示" width="80" align="center">
+      </CompatTableColumn>
+      <CompatTableColumn label="表单显示" width="80" align="center">
         <template #default="{ row }">
-          <el-switch v-model="row.formVisible" size="small" @change="markDirty(row)" />
+          <CompatSwitch v-model="row.formVisible" size="small" @change="markDirty(row)" />
         </template>
-      </el-table-column>
-      <el-table-column label="必填" width="60" align="center">
+      </CompatTableColumn>
+      <CompatTableColumn label="必填" width="60" align="center">
         <template #default="{ row }">
-          <el-switch v-model="row.required" size="small" @change="markDirty(row)" />
+          <CompatSwitch v-model="row.required" size="small" @change="markDirty(row)" />
         </template>
-      </el-table-column>
-      <el-table-column label="只读" width="60" align="center">
+      </CompatTableColumn>
+      <CompatTableColumn label="只读" width="60" align="center">
         <template #default="{ row }">
-          <el-switch v-model="row.readOnly" size="small" @change="markDirty(row)" />
+          <CompatSwitch v-model="row.readOnly" size="small" @change="markDirty(row)" />
         </template>
-      </el-table-column>
-      <el-table-column label="操作" width="60" align="center">
+      </CompatTableColumn>
+      <CompatTableColumn label="操作" width="60" align="center">
         <template #default="{ row }">
-          <el-button link type="primary" size="small" @click="editField(row)">编辑</el-button>
+          <CompatButton link type="primary" size="small" @click="editField(row)">编辑</CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
     <div class="field-actions" v-if="dirtyFields.size > 0">
-      <el-button type="primary" @click="saveChanges">保存 ({{ dirtyFields.size }} 项变更)</el-button>
-      <el-button @click="resetChanges">取消</el-button>
+      <CompatButton type="primary" @click="saveChanges">保存 ({{ dirtyFields.size }} 项变更)</CompatButton>
+      <CompatButton @click="resetChanges">取消</CompatButton>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
+import { CompatButton, CompatInput, CompatSwitch, CompatTable, CompatTableColumn } from '@/components/compat'
 import { useConfigStore } from '@/store/modules/config'
-import { ElMessage } from 'element-plus'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import type { EffectiveField } from '@/types/config'
+
+const { notify } = usePlatformAFeedback()
 
 const props = defineProps<{
   factoryId: string
@@ -90,11 +93,11 @@ function markDirty(row: EffectiveField) {
 
 function editField(row: EffectiveField) {
   // Opens FieldPropertyDrawer — implemented in Task 5
-  ElMessage.info(`编辑字段: ${row.fieldCode || row.code}`)
+  notify.info(`编辑字段: ${row.fieldCode || row.code}`)
 }
 
 async function saveChanges() {
-  ElMessage.success(`已保存 ${dirtyFields.value.size} 项字段配置`)
+  notify.success(`已保存 ${dirtyFields.value.size} 项字段配置`)
   dirtyFields.value.clear()
 }
 

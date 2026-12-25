@@ -5,7 +5,28 @@ import { defaultFinishedWarehouse, isGramSalesUnit, salesTaxRateIsValid } from '
 import { useT } from '@/i18n-pilot/useT';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCol,
+  CompatDatePicker,
+  CompatDialog,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatOptionGroup,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatRow,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
 import { pickPrefilled, readReadinessPrefill } from '@/views/factory-readiness/readinessPrefill';
 import { get, post } from '@/api/request';
 import { useAuthStore } from '@/store/modules/auth';
@@ -77,6 +98,7 @@ const requestedQuoteId = typeof route.query.quoteId === 'string' ? route.query.q
 const orderQuote = ref<OrderQuote | null>(null);
 const quoteLoadError = ref('');
 const { t } = useT();
+const { notify, confirmBox } = useSalesFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const { label } = useBusinessMode();
@@ -149,7 +171,7 @@ async function loadCustomers(): Promise<void> {
   try {
     const customerResponse = await get(`/${factoryId.value}/customers`, { params: { page: 1, size: 100 }, _silent: true } as never);
     customers.value = unwrap<Customer>(customerResponse?.data);
-  } catch { ElMessage.error(t('sales.orderNew.err.loadCustomers')); }
+  } catch { notify.error(t('sales.orderNew.err.loadCustomers')); }
   finally { loadingCustomers.value = false; }
 }
 
@@ -159,7 +181,7 @@ async function loadProducts(): Promise<void> {
   try {
     const productResponse = await get(`/${factoryId.value}/product-types/sellable`, { _silent: true } as never);
     products.value = unwrap<Product>(productResponse?.data).filter(isSalesOrderProduct);
-  } catch { ElMessage.error(t('sales.orderNew.err.loadProducts')); }
+  } catch { notify.error(t('sales.orderNew.err.loadProducts')); }
   finally { loadingProducts.value = false; }
 }
 
@@ -169,7 +191,7 @@ async function loadWarehouses(): Promise<void> {
   try {
     const warehouseResponse = await get(`/${factoryId.value}/factory/warehouses`, { _silent: true } as never);
     warehouses.value = unwrap<Warehouse>(warehouseResponse?.data).filter((warehouse) => warehouse.isActive !== false);
-  } catch { ElMessage.error(t('sales.orderNew.err.loadWarehouses')); }
+  } catch { notify.error(t('sales.orderNew.err.loadWarehouses')); }
   finally { loadingWarehouses.value = false; }
 }
 
@@ -189,7 +211,7 @@ async function loadSuppliedMaterialOptions(): Promise<void> {
   try {
     const response = await get(`/${factoryId.value}/raw-material-types/active`, { _silent: true } as never);
     suppliedMaterialOptions.value = unwrap<TableRow>(response?.data);
-  } catch { ElMessage.error(t('sales.orderNew.err.loadMaterials')); }
+  } catch { notify.error(t('sales.orderNew.err.loadMaterials')); }
   finally { loadingMaterials.value = false; }
 }
 
@@ -223,7 +245,7 @@ function warehouseLabel(warehouse: Warehouse): string {
 async function addProduct(product: Product): Promise<void> {
   if (!isSalesOrderProduct(product)) return;
   if (form.value.items.some((line) => String(line.product.id) === String(product.id))) {
-    ElMessage.warning(t('sales.orderNew.err.duplicateProduct'));
+    notify.warning(t('sales.orderNew.err.duplicateProduct'));
     return;
   }
   const requestedFactoryId = factoryId.value;
@@ -233,7 +255,7 @@ async function addProduct(product: Product): Promise<void> {
     if (factoryId.value !== requestedFactoryId || form.value.items.some(line => String(line.product.id) === String(product.id))) return;
     product = { ...product, packagingSpecs: response.data };
   } catch {
-    ElMessage.error(t('sales.orderNew.err.loadPackaging'));
+    notify.error(t('sales.orderNew.err.loadPackaging'));
     return;
   }
   const unit = salesOrderUnitOptions(product)[0]
@@ -427,11 +449,11 @@ async function submit(): Promise<void> {
   if (loading.value) return;
   if (deliveryDatePicker.value?.validate() === false) return;
   const error = validate();
-  if (error) { ElMessage.warning(error); await focusFirstInvalidSuppliedMaterial(); return; }
-  if (!canWrite.value) { ElMessage.warning(t('sales.orderNew.val.noWritePermission')); return; }
+  if (error) { notify.warning(error); await focusFirstInvalidSuppliedMaterial(); return; }
+  if (!canWrite.value) { notify.warning(t('sales.orderNew.val.noWritePermission')); return; }
   loading.value = true;
   try {
-    if (!await confirmPastDelivery(form.value.requiredDeliveryDate, ElMessageBox.confirm)) return;
+    if (!await confirmPastDelivery(form.value.requiredDeliveryDate, confirmBox)) return;
     const response = await post(`/${factoryId.value}/sales/orders`, {
       quoteId: orderQuote.value?.id,
       customerId: form.value.customerId,
@@ -458,7 +480,7 @@ async function submit(): Promise<void> {
     });
     const orderId = String(response?.data?.id || '');
     dirty.value = false;
-    ElMessage.success(t('sales.orderNew.createdSuccess', { entity: label('salesOrder') }));
+    notify.success(t('sales.orderNew.createdSuccess', { entity: label('salesOrder') }));
     await router.push(orderId ? `/sales/orders/${orderId}` : '/sales/orders');
   } catch {
     // request interceptor surfaces the server reason; values remain in the form for retry.
@@ -498,7 +520,7 @@ useNativeDemoAdapters('sales-order-new', [
 async function leave(): Promise<void> {
   if (!dirty.value) { await router.push('/sales/orders'); return; }
   try {
-    await ElMessageBox.confirm(t('sales.orderNew.leaveConfirm'), t('sales.orderNew.leaveTitle'), { type: 'warning', confirmButtonText: t('sales.orderNew.leaveBtn'), cancelButtonText: t('sales.orderNew.stayBtn') });
+    await confirmBox(t('sales.orderNew.leaveConfirm'), t('sales.orderNew.leaveTitle'), { type: 'warning', confirmButtonText: t('sales.orderNew.leaveBtn'), cancelButtonText: t('sales.orderNew.stayBtn') });
     dirty.value = false;
     await router.push('/sales/orders');
   } catch { /* keep editing */ }
@@ -526,7 +548,7 @@ async function loadOrderQuote(): Promise<void> {
     orderQuote.value = quote;
   } catch (error) {
     quoteLoadError.value = error instanceof Error ? error.message : t('sales.orderNew.quoteLoadFailed');
-    ElMessage.error(quoteLoadError.value);
+    notify.error(quoteLoadError.value);
   }
 }
 
@@ -543,7 +565,7 @@ async function applyReadinessPrefill(): Promise<void> {
   const product = pickPrefilled(products.value, prefill.productId);
   if (product) await addProduct(product);
   else if (prefill.productId) missing.push(t('sales.orderNew.filterFinished'));
-  if (missing.length) ElMessage.warning(t('sales.orderNew.prefillMissing', { items: missing.join(', ') }));
+  if (missing.length) notify.warning(t('sales.orderNew.prefillMissing', { items: missing.join(', ') }));
 }
 
 onMounted(async () => {
@@ -559,93 +581,96 @@ onMounted(async () => {
   <div class="sales-order-new-page">
     <div class="page-header">
       <div>
-        <el-button link @click="leave">{{ t('sales.orderNew.backToOrders') }}</el-button>
+        <CompatButton link @click="leave">{{ t('sales.orderNew.backToOrders') }}</CompatButton>
         <h2>{{ t('sales.orderNew.title', { entity: label('salesOrder') }) }}</h2>
         <p>{{ t('sales.orderNew.subtitle') }}</p>
       </div>
       <div class="page-actions">
-        <el-button @click="leave">{{ t('sales.orderNew.cancel') }}</el-button>
-        <el-button data-testid="sales-order-create-submit" type="primary" :loading="loading" @click="submit">{{ t('sales.orderNew.saveDraft') }}</el-button>
+        <CompatButton @click="leave">{{ t('sales.orderNew.cancel') }}</CompatButton>
+        <CompatButton data-testid="sales-order-create-submit" type="primary" :loading="loading" @click="submit">{{ t('sales.orderNew.saveDraft') }}</CompatButton>
       </div>
     </div>
 
-    <el-alert v-if="!sourceWarehouses.length && !loadingWarehouses" type="warning" :closable="false" show-icon :title="t('sales.orderNew.noWarehouseAlert')" />
-    <el-alert v-if="orderQuote" type="info" :closable="false" :title="t('sales.orderNew.quoteAlert', { quoteNo: orderQuote.quoteNo, unitPrice: orderQuote.unitPrice, unit: orderQuote.unit })" />
-    <el-alert v-else-if="quoteLoadError" type="error" :closable="false" :title="quoteLoadError" />
-    <el-form :model="form" label-width="120px" class="order-form">
-      <el-card shadow="never" class="content-card">
+    <CompatAlert v-if="!sourceWarehouses.length && !loadingWarehouses" type="warning" :closable="false" show-icon :title="t('sales.orderNew.noWarehouseAlert')" />
+    <CompatAlert v-if="orderQuote" type="info" :closable="false" :title="t('sales.orderNew.quoteAlert', { quoteNo: orderQuote.quoteNo, unitPrice: orderQuote.unitPrice, unit: orderQuote.unit })" />
+    <CompatAlert v-else-if="quoteLoadError" type="error" :closable="false" :title="quoteLoadError" />
+    <CompatForm :model="form" label-width="120px" class="order-form">
+      <UCard class="content-card">
         <template #header><span class="section-title">{{ t('sales.orderNew.sectionCustomerOrder') }}</span></template>
-        <el-row :gutter="20">
-          <el-col :xl="8" :md="12" :xs="24"><el-form-item :label="t('sales.orderNew.customer')" required><el-select v-model="form.customerId" v-loading="loadingCustomers" filterable :placeholder="t('sales.orderNew.customerPlaceholder')" style="width:100%" @change="onCustomerChange"><el-option v-for="customer in customers" :key="customer.id" :label="customer.name" :value="String(customer.id)" /></el-select><small v-if="selectedCustomer">{{ selectedCustomer.name }}<span v-if="loadingCustomerHistory"> · {{ t('sales.orderNew.loadingCustomerHistory') }}</span></small></el-form-item></el-col>
-          <el-col :xl="8" :md="12" :xs="24"><el-form-item :label="t('sales.orderNew.deliveryDate')"><OrderDeliveryDatePicker ref="deliveryDatePicker" v-model="form.requiredDeliveryDate" @change="dirty = true" /></el-form-item></el-col>
-          <el-col :xl="8" :md="12" :xs="24"><el-form-item :label="t('sales.orderNew.salesperson')"><el-input v-model="form.salesperson" @input="dirty = true" /></el-form-item></el-col>
-        </el-row>
-        <el-form-item :label="t('sales.orderNew.deliveryAddress')"><el-input v-model="form.deliveryAddress" @input="dirty = true" /></el-form-item>
-        <el-form-item :label="t('sales.orderNew.remark')"><el-input v-model="form.remark" type="textarea" :rows="2" @input="dirty = true" /></el-form-item>
+        <CompatRow :gutter="20">
+          <CompatCol :xl="8" :md="12" :xs="24"><CompatFormItem :label="t('sales.orderNew.customer')" required><CompatSelect v-model="form.customerId" :loading="loadingCustomers" filterable :placeholder="t('sales.orderNew.customerPlaceholder')" style="width:100%" @change="onCustomerChange"><CompatOption v-for="customer in customers" :key="customer.id" :label="customer.name" :value="String(customer.id)" /></CompatSelect><small v-if="selectedCustomer">{{ selectedCustomer.name }}<span v-if="loadingCustomerHistory"> · {{ t('sales.orderNew.loadingCustomerHistory') }}</span></small></CompatFormItem></CompatCol>
+          <CompatCol :xl="8" :md="12" :xs="24"><CompatFormItem :label="t('sales.orderNew.deliveryDate')"><OrderDeliveryDatePicker ref="deliveryDatePicker" v-model="form.requiredDeliveryDate" @change="dirty = true" /></CompatFormItem></CompatCol>
+          <CompatCol :xl="8" :md="12" :xs="24"><CompatFormItem :label="t('sales.orderNew.salesperson')"><CompatInput v-model="form.salesperson" @input="dirty = true" /></CompatFormItem></CompatCol>
+        </CompatRow>
+        <CompatFormItem :label="t('sales.orderNew.deliveryAddress')"><CompatInput v-model="form.deliveryAddress" @input="dirty = true" /></CompatFormItem>
+        <CompatFormItem :label="t('sales.orderNew.remark')"><CompatInput v-model="form.remark" type="textarea" :rows="2" @input="dirty = true" /></CompatFormItem>
         <CanvasDynamicFields v-model="form.customFields" module-code="sales_order" @update:model-value="dirty = true" />
-      </el-card>
+      </UCard>
 
-      <el-card shadow="never" class="content-card">
+      <UCard class="content-card">
         <template #header><span class="section-title">{{ t('sales.orderNew.sectionSupply') }}</span></template>
-        <el-row :gutter="20">
-          <el-col :md="12" :xs="24"><el-form-item :label="t('sales.orderNew.processingMode')" required><el-select v-model="form.processingMode" style="width:100%" @change="onProcessingModeChange"><el-option v-for="option in SALES_PROCESSING_MODE_OPTIONS" :key="option.value" :label="t(`sales.orderNew.processingModeOption.${option.value}`)" :value="option.value" /></el-select></el-form-item></el-col>
-          <el-col :md="12" :xs="24"><el-form-item :label="t('sales.orderNew.materialSupplyMode')" required><el-select v-model="form.materialSupplyMode" style="width:100%" @change="onMaterialSupplyModeChange"><el-option v-for="option in MATERIAL_SUPPLY_MODE_OPTIONS" :key="option.value" :label="t(`sales.orderNew.materialSupplyOption.${option.value}`)" :value="option.value" :disabled="option.value === 'CUSTOMER_SUPPLIED' && form.processingMode === 'STANDARD_SALE'" /></el-select></el-form-item></el-col>
-        </el-row>
+        <CompatRow :gutter="20">
+          <CompatCol :md="12" :xs="24"><CompatFormItem :label="t('sales.orderNew.processingMode')" required><CompatSelect v-model="form.processingMode" style="width:100%" @change="onProcessingModeChange"><CompatOption v-for="option in SALES_PROCESSING_MODE_OPTIONS" :key="option.value" :label="t(`sales.orderNew.processingModeOption.${option.value}`)" :value="option.value" /></CompatSelect></CompatFormItem></CompatCol>
+          <CompatCol :md="12" :xs="24"><CompatFormItem :label="t('sales.orderNew.materialSupplyMode')" required><CompatSelect v-model="form.materialSupplyMode" style="width:100%" @change="onMaterialSupplyModeChange"><CompatOption v-for="option in MATERIAL_SUPPLY_MODE_OPTIONS" :key="option.value" :label="t(`sales.orderNew.materialSupplyOption.${option.value}`)" :value="option.value" :disabled="option.value === 'CUSTOMER_SUPPLIED' && form.processingMode === 'STANDARD_SALE'" /></CompatSelect></CompatFormItem></CompatCol>
+        </CompatRow>
         <div v-if="requiresSuppliedMaterials" class="supplied-materials">
-          <el-alert type="info" :closable="false" :title="t('sales.orderNew.suppliedAlert')" />
+          <CompatAlert type="info" :closable="false" :title="t('sales.orderNew.suppliedAlert')" />
           <div v-for="(row, index) in form.suppliedMaterials" :key="index" class="supplied-row" :data-supplied-row="index">
-            <label><span>{{ t('sales.orderNew.suppliedMaterial') }} <b>*</b></span><el-select data-field="material" v-model="row.materialTypeId" v-loading="loadingMaterials" filterable :placeholder="t('sales.orderNew.suppliedMaterialPlaceholder')" @change="onSuppliedMaterialChange(row)"><el-option v-for="material in suppliedMaterialOptions" :key="material.id" :label="`${material.name} (${material.code || t('sales.orderNew.noCode')}) · ${suppliedMaterialCategory(material)}`" :value="String(material.id)" /></el-select></label>
-            <label><span>{{ t('sales.orderNew.expectedQty') }} <b>*</b></span><span class="quantity-field"><el-input-number data-field="quantity" v-model="row.expectedQuantity" :min="0" :precision="3" @change="dirty = true" /><em>{{ localizedUnit(row.unit) || t('sales.orderNew.unitFallback') }}</em></span></label>
-            <label><span>{{ t('sales.orderNew.expectedArrival') }} <b>*</b></span><div data-field="arrival"><el-date-picker v-model="row.expectedArrivalAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" :placeholder="t('sales.orderNew.expectedArrival')" @change="dirty = true" /></div></label>
-            <label><span>{{ t('sales.orderNew.targetWarehouse') }} <b>*</b></span><el-select data-field="warehouse" v-model="row.targetWarehouseId" :placeholder="t('sales.orderNew.targetWarehouse')" @change="dirty = true"><el-option v-for="warehouse in warehouses" :key="warehouse.id" :label="warehouseLabel(warehouse)" :value="warehouse.id" /></el-select></label>
-            <el-button type="danger" link @click="form.suppliedMaterials.splice(index, 1); dirty = true">{{ t('sales.orderNew.remove') }}</el-button>
+            <label><span>{{ t('sales.orderNew.suppliedMaterial') }} <b>*</b></span><CompatSelect class="supplied-select" data-field="material" v-model="row.materialTypeId" :loading="loadingMaterials" filterable :placeholder="t('sales.orderNew.suppliedMaterialPlaceholder')" @change="onSuppliedMaterialChange(row)"><CompatOption v-for="material in suppliedMaterialOptions" :key="material.id" :label="`${material.name} (${material.code || t('sales.orderNew.noCode')}) · ${suppliedMaterialCategory(material)}`" :value="String(material.id)" /></CompatSelect></label>
+            <label><span>{{ t('sales.orderNew.expectedQty') }} <b>*</b></span><span class="quantity-field"><CompatInputNumber data-field="quantity" v-model="row.expectedQuantity" :min="0" :precision="3" @change="dirty = true" /><em>{{ localizedUnit(row.unit) || t('sales.orderNew.unitFallback') }}</em></span></label>
+            <label><span>{{ t('sales.orderNew.expectedArrival') }} <b>*</b></span><div data-field="arrival"><CompatDatePicker v-model="row.expectedArrivalAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" :placeholder="t('sales.orderNew.expectedArrival')" @change="dirty = true" /></div></label>
+            <label><span>{{ t('sales.orderNew.targetWarehouse') }} <b>*</b></span><CompatSelect class="supplied-select" data-field="warehouse" v-model="row.targetWarehouseId" :placeholder="t('sales.orderNew.targetWarehouse')" @change="dirty = true"><CompatOption v-for="warehouse in warehouses" :key="warehouse.id" :label="warehouseLabel(warehouse)" :value="warehouse.id" /></CompatSelect></label>
+            <CompatButton type="danger" link @click="form.suppliedMaterials.splice(index, 1); dirty = true">{{ t('sales.orderNew.remove') }}</CompatButton>
           </div>
-          <el-button link type="primary" @click="addSuppliedMaterial">{{ t('sales.orderNew.addSuppliedMaterial') }}</el-button>
+          <CompatButton link type="primary" @click="addSuppliedMaterial">{{ t('sales.orderNew.addSuppliedMaterial') }}</CompatButton>
         </div>
-      </el-card>
+      </UCard>
 
-      <el-card shadow="never" class="content-card">
+      <UCard class="content-card">
         <template #header><span class="section-title">{{ t('sales.orderNew.sectionProducts') }}</span></template>
-        <el-alert type="success" :closable="false" :title="t('sales.orderNew.productSearchAlert')" />
-        <el-table v-if="form.items.length" :data="form.items" border class="line-table">
-          <el-table-column :label="t('sales.orderNew.colProduct')" min-width="240"><template #default="{ row }"><strong>{{ row.product.name || row.product.productName }}</strong><div class="muted">{{ row.product.code || t('sales.orderNew.noCode') }} · {{ row.product.specification || row.product.packageSpec || t('sales.orderNew.noSpec') }}</div></template></el-table-column>
-          <el-table-column :label="t('sales.orderNew.colQuantity')" width="150"><template #default="{ row }"><OrderQuantityField v-model="row.quantity" @change="dirty = true" /></template></el-table-column>
-          <el-table-column :label="t('sales.orderNew.colUnit')" width="150"><template #default="{ row }"><el-select v-model="row.unit" :placeholder="t('sales.orderNew.unitPlaceholder')" @change="row.packagingSpecId = undefined; dirty = true"><el-option v-for="unit in salesOrderUnitOptions(row.product)" :key="unit" :label="localizedUnit(unit)" :value="unit" /></el-select><small v-if="isGramSalesUnit(row.unit)" class="text-warning">{{ t('sales.orderEntry.gramNetContentHint') }}</small></template></el-table-column>
-          <el-table-column :label="t('sales.orderNew.colPackaging')" min-width="240"><template #default="{ row }"><SalesPackagingSelect v-model="row.packagingSpecId" :options="salesPackagingOptions(row.product, row.unit)" @update:model-value="dirty = true" /></template></el-table-column>
-          <el-table-column :label="t('sales.orderNew.colTaxIncludedPrice')" width="170"><template #default="{ row }"><el-input-number v-model="row.taxIncludedUnitPrice" :min="0.01" :precision="2" @update:model-value="recalculateSalesUnitPrice(row)" />
+        <CompatAlert type="success" :closable="false" :title="t('sales.orderNew.productSearchAlert')" />
+        <CompatTable v-if="form.items.length" :data="form.items" border class="line-table">
+          <CompatTableColumn :label="t('sales.orderNew.colProduct')" min-width="240"><template #default="{ row }"><strong>{{ row.product.name || row.product.productName }}</strong><div class="muted">{{ row.product.code || t('sales.orderNew.noCode') }} · {{ row.product.specification || row.product.packageSpec || t('sales.orderNew.noSpec') }}</div></template></CompatTableColumn>
+          <CompatTableColumn :label="t('sales.orderNew.colQuantity')" width="150"><template #default="{ row }"><OrderQuantityField v-model="row.quantity" @change="dirty = true" /></template></CompatTableColumn>
+          <CompatTableColumn :label="t('sales.orderNew.colUnit')" width="150"><template #default="{ row }"><CompatSelect v-model="row.unit" :placeholder="t('sales.orderNew.unitPlaceholder')" @change="row.packagingSpecId = undefined; dirty = true"><CompatOption v-for="unit in salesOrderUnitOptions(row.product)" :key="unit" :label="localizedUnit(unit)" :value="unit" /></CompatSelect><small v-if="isGramSalesUnit(row.unit)" class="text-warning">{{ t('sales.orderEntry.gramNetContentHint') }}</small></template></CompatTableColumn>
+          <CompatTableColumn :label="t('sales.orderNew.colPackaging')" min-width="240"><template #default="{ row }"><SalesPackagingSelect v-model="row.packagingSpecId" :options="salesPackagingOptions(row.product, row.unit)" @update:model-value="dirty = true" /></template></CompatTableColumn>
+          <CompatTableColumn :label="t('sales.orderNew.colTaxIncludedPrice')" width="170"><template #default="{ row }"><CompatInputNumber v-model="row.taxIncludedUnitPrice" :min="0.01" :precision="2" @update:model-value="recalculateSalesUnitPrice(row)" />
             <div v-if="row.priceHint" class="price-source" data-testid="price-source">
               <span v-if="priceSourceText(row)">{{ priceSourceText(row) }}</span>
-              <el-button v-if="!row.priceHint.applied && Math.abs(row.unitPrice - row.priceHint.price) > 0.01" link type="primary" @click="adoptPriceHint(row)">{{ t('sales.orderNew.adoptPrice', { source: priceSourceLabel(row.priceHint.source), price: row.priceHint.price }) }}</el-button>
-            </div></template></el-table-column>
-          <el-table-column :label="t('sales.orderNew.colTaxRate')" width="150"><template #default="{ row }"><el-input-number v-model="row.taxRate" :controls="false" @update:model-value="recalculateSalesUnitPrice(row)" /><small>{{ t('validation.order.salesTaxRange') }}</small></template></el-table-column>
-          <el-table-column :label="t('sales.orderNew.colSourceWarehouse')" min-width="220"><template #default="{ row }"><el-select v-model="row.sourceWarehouseCode" filterable :placeholder="t('sales.orderNew.sourceWarehousePlaceholder')" @change="dirty = true"><el-option-group v-for="group in warehouseGroups" :key="group.label" :label="group.label"><el-option v-for="warehouse in group.warehouses" :key="warehouse.code" :label="warehouseLabel(warehouse)" :value="warehouse.code" /></el-option-group></el-select></template></el-table-column>
-          <el-table-column :label="t('sales.orderNew.colActions')" width="80"><template #default="{ $index }"><el-button type="danger" link @click="removeProduct($index)">{{ t('sales.orderNew.remove') }}</el-button></template></el-table-column>
-        </el-table>
-        <el-empty v-else :description="t('sales.orderNew.emptyProducts')" />
-        <div class="add-product-row"><el-button type="primary" plain :loading="loadingProducts" @click="showProductPicker = true">{{ t('sales.orderNew.addProduct') }}</el-button></div>
-      </el-card>
+              <CompatButton v-if="!row.priceHint.applied && Math.abs(row.unitPrice - row.priceHint.price) > 0.01" link type="primary" @click="adoptPriceHint(row)">{{ t('sales.orderNew.adoptPrice', { source: priceSourceLabel(row.priceHint.source), price: row.priceHint.price }) }}</CompatButton>
+            </div></template></CompatTableColumn>
+          <CompatTableColumn :label="t('sales.orderNew.colTaxRate')" width="150"><template #default="{ row }"><CompatInputNumber v-model="row.taxRate" :controls="false" @update:model-value="recalculateSalesUnitPrice(row)" /><small>{{ t('validation.order.salesTaxRange') }}</small></template></CompatTableColumn>
+          <CompatTableColumn :label="t('sales.orderNew.colSourceWarehouse')" min-width="220"><template #default="{ row }"><CompatSelect v-model="row.sourceWarehouseCode" filterable :placeholder="t('sales.orderNew.sourceWarehousePlaceholder')" @change="dirty = true"><CompatOptionGroup v-for="group in warehouseGroups" :key="group.label" :label="group.label"><CompatOption v-for="warehouse in group.warehouses" :key="warehouse.code" :label="warehouseLabel(warehouse)" :value="warehouse.code" /></CompatOptionGroup></CompatSelect></template></CompatTableColumn>
+          <CompatTableColumn :label="t('sales.orderNew.colActions')" width="80"><template #default="{ $index }"><CompatButton type="danger" link @click="removeProduct($index)">{{ t('sales.orderNew.remove') }}</CompatButton></template></CompatTableColumn>
+        </CompatTable>
+        <CompatEmpty v-else :description="t('sales.orderNew.emptyProducts')" />
+        <div class="add-product-row"><CompatButton type="primary" plain :loading="loadingProducts" @click="showProductPicker = true">{{ t('sales.orderNew.addProduct') }}</CompatButton></div>
+      </UCard>
 
-    </el-form>
+    </CompatForm>
 
-    <el-dialog v-model="showProductPicker" :title="t('sales.orderNew.pickerTitle')" width="900px">
+    <CompatDialog v-model="showProductPicker" :title="t('sales.orderNew.pickerTitle')" width="900px">
       <div class="picker-toolbar">
-        <el-input v-model="productQuery" clearable autofocus :placeholder="t('sales.orderNew.pickerSearch')" />
-        <el-radio-group v-model="productCategoryFilter">
-          <el-radio-button value="ALL">{{ t('sales.orderNew.filterAll') }}</el-radio-button>
-          <el-radio-button value="FINISHED_PRODUCT">{{ t('sales.orderNew.filterFinished') }}</el-radio-button>
-          <el-radio-button value="SEMI_FINISHED">{{ t('sales.orderNew.filterSemi') }}</el-radio-button>
-        </el-radio-group>
+        <CompatInput v-model="productQuery" clearable autofocus :placeholder="t('sales.orderNew.pickerSearch')" />
+        <CompatRadioGroup v-model="productCategoryFilter">
+          <CompatRadioButton value="ALL">{{ t('sales.orderNew.filterAll') }}</CompatRadioButton>
+          <CompatRadioButton value="FINISHED_PRODUCT">{{ t('sales.orderNew.filterFinished') }}</CompatRadioButton>
+          <CompatRadioButton value="SEMI_FINISHED">{{ t('sales.orderNew.filterSemi') }}</CompatRadioButton>
+        </CompatRadioGroup>
       </div>
-      <el-alert v-if="form.customerId" type="info" :closable="false" :title="t('sales.orderNew.pickerHistoryAlert')" />
-      <div v-loading="loadingProducts || loadingInventory" class="product-picker-list" role="listbox" :aria-label="t('sales.orderNew.pickerAria')">
+      <CompatAlert v-if="form.customerId" type="info" :closable="false" :title="t('sales.orderNew.pickerHistoryAlert')" />
+      <div :aria-busy="loadingProducts || loadingInventory" class="product-picker-list" role="listbox" :aria-label="t('sales.orderNew.pickerAria')">
+        <div v-if="loadingProducts || loadingInventory" class="picker-loading">
+          <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+        </div>
         <button v-for="product in filteredProducts" :key="String(product.id)" type="button" class="product-picker-row" :class="{ 'is-selected': selectedProductIds.has(String(product.id)) }" :disabled="selectedProductIds.has(String(product.id))" @click="addProduct(product)">
           <span><strong>{{ product.name || product.productName }}</strong><small>{{ product.code || t('sales.orderNew.noCode') }} · {{ product.specification || product.packageSpec || t('sales.orderNew.noSpec') }}</small></span>
-          <span class="picker-meta"><el-tag size="small" effect="plain">{{ productCategory(product) }}</el-tag><strong>{{ t('sales.orderNew.pickerAvailable', { stock: formatPickerStock(product) }) }}</strong><small v-if="product.customerHistoryCount">{{ t('sales.orderNew.pickerHistoryCount', { count: product.customerHistoryCount }) }}</small><small v-if="selectedProductIds.has(String(product.id))">{{ t('sales.orderNew.pickerAdded') }}</small></span>
+          <span class="picker-meta"><CompatTag size="small" effect="plain">{{ productCategory(product) }}</CompatTag><strong>{{ t('sales.orderNew.pickerAvailable', { stock: formatPickerStock(product) }) }}</strong><small v-if="product.customerHistoryCount">{{ t('sales.orderNew.pickerHistoryCount', { count: product.customerHistoryCount }) }}</small><small v-if="selectedProductIds.has(String(product.id))">{{ t('sales.orderNew.pickerAdded') }}</small></span>
         </button>
-        <el-empty v-if="!filteredProducts.length" :description="t('sales.orderNew.pickerEmpty')" />
+        <CompatEmpty v-if="!filteredProducts.length" :description="t('sales.orderNew.pickerEmpty')" />
       </div>
-      <template #footer><el-button type="primary" @click="showProductPicker = false">{{ t('sales.orderNew.pickerDone', { count: form.items.length }) }}</el-button></template>
-    </el-dialog>
+      <template #footer><CompatButton type="primary" @click="showProductPicker = false">{{ t('sales.orderNew.pickerDone', { count: form.items.length }) }}</CompatButton></template>
+    </CompatDialog>
   </div>
 </template>
 
@@ -661,17 +686,18 @@ onMounted(async () => {
 .supplied-row { display: flex; align-items: flex-end; gap: 12px; margin: 12px 0; flex-wrap: wrap; }
 .supplied-row label { display: flex; flex-direction: column; gap: 5px; color: #606266; font-size: 13px; }
 .supplied-row label > span:first-child b { color: #f56c6c; }
-.supplied-row .el-select { width: 220px; }
+.supplied-row .supplied-select { width: 220px; }
 .quantity-field { display: flex; align-items: center; gap: 6px; }
 .quantity-field em { color: #7a8599; font-style: normal; }
 .line-table { margin-top: 12px; }
 .add-product-row { display: flex; justify-content: center; padding: 16px 0 4px; }
 .picker-toolbar { display: grid; grid-template-columns: minmax(280px, 1fr) auto; gap: 12px; margin-bottom: 12px; }
-.product-picker-list { max-height: 480px; overflow-y: auto; margin-top: 12px; }
+.product-picker-list { max-height: 480px; overflow-y: auto; margin-top: 12px; position: relative; }
+.picker-loading { display: flex; justify-content: center; padding: 12px; color: var(--cs-muted); }
 .product-picker-row { width: 100%; display: flex; justify-content: space-between; text-align: left; padding: 12px; border: 0; border-bottom: 1px solid #edf2f7; background: #fff; cursor: pointer; color: #1a2332; }
 .product-picker-row:hover, .product-picker-row:focus-visible { background: #f0f7ff; outline: 2px solid #1b65a8; outline-offset: -2px; }
 .product-picker-row span:first-child { display: flex; flex-direction: column; gap: 4px; }
-.product-picker-row.is-selected { background: #f4f6f9; color: #909399; cursor: not-allowed; }
+.product-picker-row.is-selected { background: var(--cs-surface-subtle); color: var(--cs-muted); cursor: not-allowed; }
 .picker-meta { min-width: 210px; display: flex; align-items: flex-end; flex-direction: column; gap: 4px; }
 @media (max-width: 760px) { .sales-order-new-page { padding: 12px; } .page-header { align-items: flex-start; flex-direction: column; } .page-actions { width: 100%; justify-content: flex-end; } }
 </style>

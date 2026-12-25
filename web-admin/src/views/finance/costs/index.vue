@@ -4,7 +4,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import type { TableRow } from '@/types/api';
 import type { CsTableColumn } from '@/types/csTable';
 import type { CsBadgeColor } from '@/utils/csBadge';
@@ -12,6 +12,7 @@ import { enumLabel, FINANCE_TRANSACTION_TYPE_LABELS } from '@/utils/enumDisplay'
 import { cleanFinanceRemark } from '../financeDisplay';
 
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
 const canViewPrice = computed(() => permissionStore.canViewPrice);
@@ -49,7 +50,7 @@ async function loadOverview() {
   } catch (error) {
     console.error('加载概览失败:', error);
     overviewFailed.value = true;
-    ElMessage.error('加载财务概览失败');
+    notify.error('加载财务概览失败');
   } finally {
     loading.value = false;
   }

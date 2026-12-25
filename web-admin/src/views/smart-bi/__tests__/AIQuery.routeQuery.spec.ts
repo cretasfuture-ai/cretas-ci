@@ -82,6 +82,12 @@ vi.mock('@/components/smart-bi/MaterializedAnalysisPanel.vue', () => ({
 vi.mock('../FactoryAnalysisChat.vue', () => ({
   default: { template: '<div data-testid="factory-analysis-chat-stub" />' },
 }));
+vi.mock('@/views/smart-bi/smartBiAFeedback', () => ({
+  useSmartBiAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/smartbi/materialized', () => ({
   listFactoryTemplates: vi.fn(async () => []),
 }));
@@ -89,24 +95,23 @@ vi.mock('@/api/smartbi/materialized', () => ({
 import AIQuery from '../AIQuery.vue';
 
 const globalStubs = {
-  'el-button': {
+  CompatButton: {
     props: ['icon'],
     emits: ['click'],
     template: '<button class="el-button" @click="$emit(\'click\')"><slot /></button>',
   },
-  'el-link': { emits: ['click'], template: '<a class="el-link" @click="$emit(\'click\')"><slot /></a>' },
-  'el-icon': { template: '<i><slot /></i>' },
-  'el-input': { template: '<input />' },
-  'el-autocomplete': { template: '<div class="el-autocomplete"><slot :item="{ value: \'\' }" /></div>' },
-  'el-tag': { template: '<span><slot /></span>' },
-  'el-tooltip': { template: '<div><slot /></div>' },
-  'el-table': { template: '<table><slot /></table>' },
-  'el-table-column': { template: '<td><slot /></td>' },
-  'el-select': { template: '<select><slot /></select>' },
-  'el-option': { template: '<option><slot /></option>' },
-  'el-switch': { template: '<input type="checkbox" />' },
-  'el-empty': { template: '<div><slot /></div>' },
-  'el-alert': { template: '<div><slot /></div>' },
+  CompatLink: { emits: ['click'], template: '<a class="el-link" @click="$emit(\'click\')"><slot /></a>' },
+  CompatIcon: { template: '<i><slot /></i>' },
+  CompatInput: { template: '<input />' },
+  CompatTag: { template: '<span><slot /></span>' },
+  CompatTooltip: { template: '<div><slot /></div>' },
+  CompatTable: { template: '<table><slot /></table>' },
+  CompatTableColumn: { template: '<td><slot /></td>' },
+  CompatSelect: { template: '<select><slot /></select>' },
+  CompatOption: { template: '<option><slot /></option>' },
+  CompatAlert: { template: '<div><slot /></div>' },
+  CompatRadioGroup: { template: '<div><slot /></div>' },
+  CompatRadioButton: { template: '<button><slot /></button>' },
 };
 
 function answer(message: string) {

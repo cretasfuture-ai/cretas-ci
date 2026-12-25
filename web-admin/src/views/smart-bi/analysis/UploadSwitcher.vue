@@ -1,5 +1,5 @@
 <template>
-  <el-select
+  <CompatSelect
     v-if="batches.length > 0 || alwaysShow"
     :model-value="modelValue"
     @update:model-value="onChange"
@@ -7,21 +7,21 @@
     size="small"
   >
     <!-- T6 Phase-2 融合选项 (Phase 2 「全部(按时间融合)」sentinel) -->
-    <el-option
+    <CompatOption
       value="__FUSED__"
       label="全部(按时间融合)"
     >
       <div style="display: flex; justify-content: space-between; align-items: center;">
         <span>
-          <el-tag size="small" type="primary" style="margin-right: 6px;">时间融合</el-tag>
+          <CompatTag size="small" type="primary" style="margin-right: 6px;">时间融合</CompatTag>
           全部数据
         </span>
-        <span style="color: var(--color-text-secondary, #909399); font-size: 12px; margin-left: 12px;">
+        <span style="color: var(--cs-muted); font-size: 12px; margin-left: 12px;">
           自动合并所有上传
         </span>
       </div>
-    </el-option>
-    <el-option
+    </CompatOption>
+    <CompatOption
       v-for="(batch, idx) in batches"
       :key="idx"
       :label="formatBatchLabel(batch)"
@@ -29,18 +29,19 @@
     >
       <div style="display: flex; justify-content: space-between; align-items: center;">
         <span>
-          <el-tag v-if="isAutoSyncBatch(batch)" size="small" type="success" style="margin-right: 6px;">自动同步</el-tag>
+          <CompatTag v-if="isAutoSyncBatch(batch)" size="small" type="success" style="margin-right: 6px;">自动同步</CompatTag>
           {{ safeBatchName(batch) }}
         </span>
-        <span style="color: var(--color-text-secondary, #909399); font-size: 12px; margin-left: 12px;">
+        <span style="color: var(--cs-muted); font-size: 12px; margin-left: 12px;">
           {{ batch.uploadTime }} · {{ batch.sheetCount }} 表
         </span>
       </div>
-    </el-option>
-  </el-select>
+    </CompatOption>
+  </CompatSelect>
 </template>
 
 <script setup lang="ts">
+import { CompatOption, CompatSelect, CompatTag } from '@/components/compat';
 import type { UploadHistoryItem } from '@/api/smartbi';
 
 export type UploadSwitcherValue = number | '__FUSED__';

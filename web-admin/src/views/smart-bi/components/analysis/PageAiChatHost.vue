@@ -9,7 +9,7 @@
  * 没有页面登记上下文 (例如经营分析自带抽屉) 时不显示按钮，避免一页两个入口。
  */
 import { computed, ref } from 'vue';
-import { ChatDotRound, Close } from '@element-plus/icons-vue';
+import { CompatButton, CompatDrawer } from '@/components/compat';
 import { useAuthStore } from '@/store/modules/auth';
 import { useT } from '@/i18n-pilot/useT';
 import AnalysisChatPanel from './AnalysisChatPanel.vue';
@@ -35,19 +35,19 @@ function toggle() {
 <template>
   <div class="page-ai-host">
     <slot />
-    <el-button
+    <CompatButton
       v-if="showEntry"
       class="page-ai-fab"
       type="primary"
       round
-      :icon="ChatDotRound"
+      icon="i-lucide-message-circle"
       :aria-expanded="open"
       data-testid="page-ai-toggle"
       @click="toggle"
     >
       {{ t('common.pageAiChat.open') }}
-    </el-button>
-    <el-drawer
+    </CompatButton>
+    <CompatDrawer
       v-if="showEntry && everOpened && !ownsAsk"
       v-model="open"
       direction="rtl"
@@ -60,22 +60,24 @@ function toggle() {
       class="page-ai-drawer"
       data-testid="page-ai-drawer"
     >
-      <el-button
-        class="page-ai-close"
-        :icon="Close"
-        link
-        :aria-label="t('common.pageAiChat.close')"
-        data-testid="page-ai-close"
-        @click="open = false"
-      />
-      <!-- 切到另一个页签 = 换了一页数据，重开对话，不让旧页的追问带到新页 -->
-      <AnalysisChatPanel
-        :key="active?.pageTitle"
-        :factory-id="factoryId"
-        :contexts="active?.contexts ?? []"
-        :page-title="active?.pageTitle ?? ''"
-      />
-    </el-drawer>
+      <div class="page-ai-drawer-inner">
+        <CompatButton
+          class="page-ai-close"
+          icon="i-lucide-x"
+          link
+          :aria-label="t('common.pageAiChat.close')"
+          data-testid="page-ai-close"
+          @click="open = false"
+        />
+        <!-- 切到另一个页签 = 换了一页数据，重开对话，不让旧页的追问带到新页 -->
+        <AnalysisChatPanel
+          :key="active?.pageTitle"
+          :factory-id="factoryId"
+          :contexts="active?.contexts ?? []"
+          :page-title="active?.pageTitle ?? ''"
+        />
+      </div>
+    </CompatDrawer>
   </div>
 </template>
 
@@ -102,10 +104,11 @@ function toggle() {
 
 <style>
 /* 抽屉挂在 body 上, scoped 样式够不着; 面板自己有边框和标题, 抽屉只给高度 */
-.page-ai-drawer .el-drawer__body {
+.page-ai-drawer-inner {
   position: relative;
-  padding: 0;
   display: flex;
+  height: 100%;
+  min-height: 0;
 }
 .page-ai-drawer .acp-panel {
   flex: 1;

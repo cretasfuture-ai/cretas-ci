@@ -7,6 +7,19 @@ const api = vi.hoisted(() => ({ report: vi.fn(), plan: vi.fn(), message: vi.fn()
 const auth = reactive({ factoryId: 'F006' });
 vi.mock('@/api/costVariance', () => ({ getCostVarianceReport: api.report, getPlanCostVariance: api.plan }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }));
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: {
+      success: (...args: unknown[]) => api.message({ ...(typeof args[0] === 'object' ? args[0] : { message: args[0] }), type: 'success' }),
+      error: (...args: unknown[]) => api.message({ ...(typeof args[0] === 'object' ? args[0] : { message: args[0] }), type: 'error' }),
+      warning: (...args: unknown[]) => api.message({ ...(typeof args[0] === 'object' ? args[0] : { message: args[0] }), type: 'warning' }),
+      info: (...args: unknown[]) => api.message({ ...(typeof args[0] === 'object' ? args[0] : { message: args[0] }), type: 'info' }),
+    },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('element-plus', async (original) => ({ ...(await original<typeof import('element-plus')>()), ElMessage: api.message }));
 vi.mock('../costVarianceExport', () => ({ downloadSheet: api.download }));
 import Page from '../index.vue';

@@ -41,6 +41,19 @@ vi.mock('@/api/request', () => ({
   put: (...args: unknown[]) => harness.put(...args),
   default: { get: (...args: unknown[]) => harness.requestGet(...args) },
 }));
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: {
+      success: (...a: unknown[]) => harness.success(...a),
+      warning: (...a: unknown[]) => harness.warning(...a),
+      error: (...a: unknown[]) => harness.error(...a),
+      info: vi.fn(),
+    },
+    confirmBox: (...a: unknown[]) => harness.confirm(...a),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/components/compat/messages', () => ({ useCompatMessages: () => ({
   ElMessage: {
     success: (...a: unknown[]) => harness.success(...a),

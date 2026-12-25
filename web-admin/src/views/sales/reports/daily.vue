@@ -62,7 +62,10 @@ onMounted(load);
       :title="t('common.dashboard.amountsHidden')"
     />
 
-    <div v-loading="loading" class="kpi-grid" v-if="data">
+    <div v-if="data" :aria-busy="loading" class="kpi-grid" :class="{ 'is-loading': loading }">
+      <div v-if="loading" class="loading-overlay" role="status" aria-live="polite">
+        <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+      </div>
       <UCard class="kpi">
         <div class="label">日期</div>
         <div class="value">{{ data.date }}</div>
@@ -112,12 +115,23 @@ onMounted(load);
     h2 { margin: 0; }
   }
   .kpi-grid {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     gap: 16px;
+    &.is-loading { opacity: 0.6; }
+  }
+  .loading-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1;
+    pointer-events: none;
   }
   .kpi {
-    .label { color: #909399; font-size: 13px; margin-bottom: 8px; }
+    .label { color: var(--cs-muted); font-size: 13px; margin-bottom: 8px; }
     .value { font-size: 22px; font-weight: 600; }
     &.primary .value { color: var(--cs-primary); }
     &.success .value { color: #67c23a; }

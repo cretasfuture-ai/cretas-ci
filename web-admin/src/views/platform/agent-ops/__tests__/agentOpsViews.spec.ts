@@ -16,8 +16,13 @@ const api = vi.hoisted(() => ({
 
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => state }));
 vi.mock('@/api/agent-ops', () => api);
-vi.mock('element-plus', () => ({
-  ElMessage: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
+vi.mock('@/views/platform/platformAFeedback', () => ({
+  usePlatformAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 
 import AgentOpsShell from '../AgentOpsShell.vue';
@@ -26,29 +31,29 @@ import ExperimentsView from '../ExperimentsView.vue';
 import RunTraceView from '../RunTraceView.vue';
 
 const stubs = {
-  'el-alert': { props: ['title'], template: '<div class="alert">{{ title }}</div>' },
-  'el-empty': { props: ['description'], template: '<div class="empty">{{ description }}</div>' },
-  'el-skeleton': { template: '<div class="skeleton" />' },
-  'el-button': {
+  CompatAlert: { props: ['title'], template: '<div class="alert">{{ title }}</div>' },
+  CompatEmpty: { props: ['description'], template: '<div class="empty">{{ description }}</div>' },
+  CompatSkeleton: { template: '<div class="skeleton" />' },
+  CompatButton: {
     props: ['disabled', 'loading'], emits: ['click'],
     template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>',
   },
-  'el-input': {
+  CompatInput: {
     props: ['modelValue'], emits: ['update:modelValue'],
     template: '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
   },
-  'el-select': {
+  CompatSelect: {
     props: ['modelValue'], emits: ['update:modelValue'],
     template: '<select :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"><slot /></select>',
   },
-  'el-option': { props: ['label', 'value'], template: '<option :value="value">{{ label }}</option>' },
-  'el-table': { props: ['data'], template: '<div class="table" />' },
-  'el-table-column': { template: '<div><slot :row="{}" /></div>' },
-  'el-dialog': { template: '<div><slot /><slot name="footer" /></div>' },
-  'el-form': { template: '<form><slot /></form>' },
-  'el-form-item': { template: '<label><slot /></label>' },
-  'el-divider': { template: '<div><slot /></div>' },
-  'el-input-number': {
+  CompatOption: { props: ['label', 'value'], template: '<option :value="value">{{ label }}</option>' },
+  CompatTable: { props: ['data'], template: '<div class="table" />' },
+  CompatTableColumn: { template: '<div><slot :row="{}" /></div>' },
+  CompatDialog: { template: '<div><slot /><slot name="footer" /></div>' },
+  CompatForm: { template: '<form><slot /></form>' },
+  CompatFormItem: { template: '<label><slot /></label>' },
+  CompatDivider: { template: '<div><slot /></div>' },
+  CompatInputNumber: {
     props: ['modelValue'], emits: ['update:modelValue'],
     template: '<input type="number" :value="modelValue" @input="$emit(\'update:modelValue\', Number($event.target.value))" />',
   },

@@ -53,6 +53,18 @@ vi.mock('vue-router', () => ({
   useRoute: () => h.routeMock,
   useRouter: () => ({ push: vi.fn() }),
 }));
+vi.mock('@/views/smart-bi/smartBiAFeedback', () => {
+  const success = vi.fn();
+  const error = vi.fn();
+  h.messageSuccess = success;
+  h.messageError = error;
+  return {
+    useSmartBiAFeedback: () => ({
+      notify: { success, error, warning: vi.fn(), info: vi.fn() },
+      confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn(),
+    }),
+  };
+});
 vi.mock('element-plus', async (importOriginal) => {
   const actual = await importOriginal<typeof import('element-plus')>();
   const success = vi.fn();
@@ -81,31 +93,26 @@ import AIQuery from '../AIQuery.vue';
 import { clearFactoryConfigAvailability, FACTORY_CONFIG_HANDOFF_EVENT, setFactoryConfigAvailability } from '@/composables/factoryConfigHandoff';
 
 const globalStubs = {
-  'el-button': {
+  CompatButton: {
     props: ['disabled', 'loading', 'size'],
     emits: ['click'],
     template: '<button class="el-button" :data-size="size" :disabled="disabled" @click="$emit(\'click\')"><slot /></button>',
   },
-  'el-link': { emits: ['click'], template: '<a class="el-link" @click="$emit(\'click\')"><slot /></a>' },
-  'el-icon': { template: '<i class="el-icon"><slot /></i>' },
-  'el-input': { template: '<input />' },
-  'el-autocomplete': {
-    props: ['size'],
-    template: '<div class="el-autocomplete" :data-size="size"><slot :item="{ value: \'x\' }" /></div>',
-  },
-  'el-tag': { template: '<span class="el-tag"><slot /></span>' },
-  'el-tooltip': { template: '<div><slot /></div>' },
-  'el-table': { template: '<table class="el-table"><slot /></table>' },
-  'el-table-column': {
+  CompatLink: { emits: ['click'], template: '<a class="el-link" @click="$emit(\'click\')"><slot /></a>' },
+  CompatIcon: { template: '<i class="el-icon"><slot /></i>' },
+  CompatInput: { props: ['size'], template: '<input class="el-input" :data-size="size" />' },
+  CompatTag: { template: '<span class="el-tag"><slot /></span>' },
+  CompatTooltip: { template: '<div><slot /></div>' },
+  CompatTable: { template: '<table class="el-table"><slot /></table>' },
+  CompatTableColumn: {
     props: ['label', 'prop', 'minWidth'],
     template: '<th class="col" :data-prop="prop" :data-min-width="minWidth">{{ label }}</th>',
   },
-  'el-select': { template: '<select><slot /></select>' },
-  'el-option': { template: '<option><slot /></option>' },
-  'el-switch': { template: '<input type="checkbox" />' },
-  'el-empty': { template: '<div><slot /></div>' },
-  'el-alert': { props: ['title'], template: '<div class="el-alert">{{ title }}<slot /></div>' },
-  'el-segmented': { template: '<div />' },
+  CompatSelect: { template: '<select><slot /></select>' },
+  CompatOption: { template: '<option><slot /></option>' },
+  CompatAlert: { props: ['title'], template: '<div class="el-alert">{{ title }}<slot /></div>' },
+  CompatRadioGroup: { template: '<div><slot /></div>' },
+  CompatRadioButton: { template: '<button><slot /></button>' },
 };
 
 interface Vm {
@@ -336,7 +343,7 @@ describe('L1 / L2 / L4: 版式', () => {
     const chips = w.findAll('.quick-questions .el-button');
     expect(chips.length).toBeGreaterThan(0);
     expect(chips.every((b) => b.attributes('data-size') === 'default')).toBe(true);
-    expect(w.find('.el-autocomplete').attributes('data-size')).toBe('large');
+    expect(w.find('.query-autocomplete .el-input').attributes('data-size')).toBe('large');
     expect(w.find('[data-testid="aiq-input-area"]').classes()).toContain('ai-std-input');
 
     const style = AIQUERY_SRC.slice(AIQUERY_SRC.indexOf('<style lang="scss" scoped>'));
@@ -366,6 +373,8 @@ describe('E1 / E2: 遥测默认不显示, ?aiDebug=1 才显示', () => {
     expect(nonDebug.text()).not.toContain('已物化');
 
     const dbg = await mountPage('FACTORY', { aiDebug: '1' });
+    await dbg.find('.query-autocomplete .el-input').trigger('focus');
+    await flushPromises();
     expect(dbg.findAll('.suggestion-tag').length).toBeGreaterThan(0);
     expect(dbg.text()).toContain('已物化 5');
 

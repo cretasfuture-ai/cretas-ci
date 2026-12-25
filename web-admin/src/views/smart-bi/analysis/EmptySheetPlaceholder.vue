@@ -1,13 +1,14 @@
 <template>
   <div v-if="!empty" class="data-preview-section">
     <h3><span class="section-badge section-badge--data" aria-hidden="true"></span> 数据预览</h3>
-    <el-button @click="$emit('view-data')" type="primary" size="small">
+    <CompatButton @click="$emit('view-data')" type="primary" size="small">
       查看原始数据
-    </el-button>
+    </CompatButton>
   </div>
 </template>
 
 <script setup lang="ts">
+import { CompatButton } from '@/components/compat';
 defineProps<{
   empty: boolean;
 }>();

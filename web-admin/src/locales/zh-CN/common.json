@@ -3152,5 +3152,8 @@
   "common.dashboardAiDock.expand": "展开对话",
   "common.dashboardAiDock.thinking": "正在查询…",
   "common.dashboardAiDock.emptyReply": "已完成查询，暂无更多说明。",
-  "common.dashboardAiDock.requestFailed": "AI 助手暂时无法响应，请稍后重试。"
+  "common.dashboardAiDock.requestFailed": "AI 助手暂时无法响应，请稍后重试。",
+  "common.savedViews.listHeader": "我的与共享的视图",
+  "common.savedViews.resultHeader": "视图结果",
+  "common.savedViews.resultHeaderNamed": "视图结果：{name}"
 }

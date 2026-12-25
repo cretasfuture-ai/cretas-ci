@@ -3,7 +3,18 @@
 // HJ Round 13 §15 业绩 6 项: 提成 commission CRUD.
 // 防呆 R3: status dropdown (PENDING/PAID/CANCELLED).
 import { ref, onMounted } from 'vue';
-import { ElMessageBox, ElMessage } from 'element-plus';
+import {
+  CompatButton,
+  CompatForm,
+  CompatFormItem,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
 import { handleCatchError } from '@/utils/errorToast';
 import {
   listCommissions,
@@ -12,6 +23,8 @@ import {
   type Commission,
   type CommissionStatus,
 } from '@/api/salesTarget';
+
+const { notify, confirmBox } = useSalesFeedback();
 
 const status = ref<CommissionStatus | ''>('');
 const page = ref(0);
@@ -44,13 +57,13 @@ async function load(): Promise<void> {
 async function onMarkPaid(row: Commission): Promise<void> {
   try {
     // R2 防呆 — 含 amount + salesId context
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认将销售员 ${row.salesId} 的提成 ¥${Number(row.amount).toLocaleString()} 标记为已发放?`,
       '标记发放',
       { type: 'warning', confirmButtonText: '确认发放', cancelButtonText: '取消' },
     );
     await markCommissionPaid(row.id);
-    ElMessage.success('已标记发放');
+    notify.success('已标记发放');
     await load();
   } catch (e) {
     // user cancel returns 'cancel' string — silently swallow
@@ -61,13 +74,13 @@ async function onMarkPaid(row: Commission): Promise<void> {
 
 async function onCancel(row: Commission): Promise<void> {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认取消销售员 ${row.salesId} 的提成 ¥${Number(row.amount).toLocaleString()}? (商机仍保留)`,
       '取消提成',
       { type: 'warning', confirmButtonText: '确认取消', cancelButtonText: '关闭' },
     );
     await cancelCommission(row.id);
-    ElMessage.success('已取消');
+    notify.success('已取消');
     await load();
   } catch (e) {
     if (e === 'cancel' || (e instanceof Error && e.message === 'cancel')) return;
@@ -91,54 +104,54 @@ onMounted(load);
     </div>
 
     <div class="filter-bar">
-      <el-form inline>
-        <el-form-item label="状态">
-          <el-select v-model="status" placeholder="全部" clearable style="width: 140px" @change="load">
-            <el-option label="待发放" value="PENDING" />
-            <el-option label="已发放" value="PAID" />
-            <el-option label="已取消" value="CANCELLED" />
-          </el-select>
-        </el-form-item>
-      </el-form>
+      <CompatForm inline>
+        <CompatFormItem label="状态">
+          <CompatSelect v-model="status" placeholder="全部" clearable style="width: 140px" @change="load">
+            <CompatOption label="待发放" value="PENDING" />
+            <CompatOption label="已发放" value="PAID" />
+            <CompatOption label="已取消" value="CANCELLED" />
+          </CompatSelect>
+        </CompatFormItem>
+      </CompatForm>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column prop="salesId" label="销售员 ID" width="100" />
-      <el-table-column prop="salesOpportunityId" label="商机 ID" min-width="200" show-overflow-tooltip />
-      <el-table-column label="百分比" width="100">
+    <CompatTable :loading="loading" :data="items" border>
+      <CompatTableColumn prop="salesId" label="销售员 ID" width="100" />
+      <CompatTableColumn prop="salesOpportunityId" label="商机 ID" min-width="200" show-overflow-tooltip />
+      <CompatTableColumn label="百分比" width="100">
         <template #default="{ row }">{{ row.percentage }}%</template>
-      </el-table-column>
-      <el-table-column label="提成金额" width="160">
+      </CompatTableColumn>
+      <CompatTableColumn label="提成金额" width="160">
         <template #default="{ row }">¥ {{ Number(row.amount).toLocaleString() }}</template>
-      </el-table-column>
-      <el-table-column label="状态" width="120">
+      </CompatTableColumn>
+      <CompatTableColumn label="状态" width="120">
         <template #default="{ row }">
-          <el-tag :type="row.status === 'PAID' ? 'success' : row.status === 'CANCELLED' ? 'info' : 'warning'">
+          <CompatTag :type="row.status === 'PAID' ? 'success' : row.status === 'CANCELLED' ? 'info' : 'warning'">
             {{ statusLabel(row.status) }}
-          </el-tag>
+          </CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column prop="paidAt" label="发放时间" width="180" />
-      <el-table-column prop="createdAt" label="生成时间" width="180" />
-      <el-table-column label="操作" width="200" fixed="right">
+      </CompatTableColumn>
+      <CompatTableColumn prop="paidAt" label="发放时间" width="180" />
+      <CompatTableColumn prop="createdAt" label="生成时间" width="180" />
+      <CompatTableColumn label="操作" width="200" fixed="right">
         <template #default="{ row }">
-          <el-button
+          <CompatButton
             v-if="row.status === 'PENDING'"
             size="small"
             type="primary"
             @click="onMarkPaid(row)"
-          >标记发放</el-button>
-          <el-button
+          >标记发放</CompatButton>
+          <CompatButton
             v-if="row.status === 'PENDING'"
             size="small"
             @click="onCancel(row)"
-          >取消</el-button>
+          >取消</CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
     <div class="pagination">
-      <el-pagination
+      <CompatPagination
         :current-page="page + 1"
         :page-size="size"
         :total="total"
@@ -153,7 +166,7 @@ onMounted(load);
 .commission-list {
   padding: 16px;
   .header h2 { margin: 0; }
-  .subtitle { color: #909399; margin: 4px 0 16px; font-size: 13px; }
+  .subtitle { color: var(--cs-muted); margin: 4px 0 16px; font-size: 13px; }
   .filter-bar { margin-bottom: 16px; }
   .pagination { margin-top: 16px; display: flex; justify-content: flex-end; }
 }

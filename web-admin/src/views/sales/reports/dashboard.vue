@@ -3,9 +3,11 @@
 // - 14 预置卡片 (R3 不让用户瞎搜索, 直接选)
 // - 未开放卡片点击给 next action (R5 dead-end 改导航); 2026-10 开放业务员/区域/增长率/毛利率 4 张
 import { useRouter } from 'vue-router';
-import { ElMessageBox } from 'element-plus';
+import { CompatTag } from '@/components/compat';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
 
 const router = useRouter();
+const { notify, confirmBox, alertBox, promptBox } = useSalesFeedback();
 
 interface Card {
   id: string;
@@ -46,7 +48,7 @@ async function open(card: Card): Promise<void> {
   // R5 dead-end 改导航: 未开放的 Sprint 5 报表点击不应该哑火,
   // 给用户当前可用替代 + 一键跳转.
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `${card.title} 尚未开放。当前 ${availableCount} 个可用报表: ${availableTitles}。是否查看销售报表概览?`,
       '功能待上线',
       { confirmButtonText: '查看可用报表', cancelButtonText: '关闭', type: 'info' },
@@ -66,21 +68,20 @@ async function open(card: Card): Promise<void> {
     </div>
 
     <div class="card-grid">
-      <el-card
+      <UCard
         v-for="card in cards"
         :key="card.id"
         :class="['report-card', { disabled: !card.active }]"
-        shadow="hover"
         @click="open(card)"
       >
         <div class="card-content">
           <div class="icon">{{ card.icon }}</div>
           <div class="title">{{ card.title }}</div>
           <div class="desc">{{ card.desc }}</div>
-          <el-tag v-if="!card.active" size="small" type="info">尚未开放</el-tag>
-          <el-tag v-else size="small" type="success">可用</el-tag>
+          <CompatTag v-if="!card.active" size="small" type="info">尚未开放</CompatTag>
+          <CompatTag v-else size="small" type="success">可用</CompatTag>
         </div>
-      </el-card>
+      </UCard>
     </div>
   </div>
 </template>
@@ -91,7 +92,7 @@ async function open(card: Card): Promise<void> {
   .header {
     margin-bottom: 24px;
     h2 { margin: 0 0 6px 0; }
-    .subtitle { color: #909399; margin: 0; font-size: 13px; }
+    .subtitle { color: var(--cs-muted); margin: 0; font-size: 13px; }
   }
   .card-grid {
     display: grid;
@@ -100,9 +101,10 @@ async function open(card: Card): Promise<void> {
   }
   .report-card {
     cursor: pointer;
-    transition: transform 0.2s;
+    transition: transform 0.2s, box-shadow 0.2s;
     &:hover:not(.disabled) {
       transform: translateY(-4px);
+      box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
     }
     &.disabled {
       opacity: 0.6;
@@ -123,7 +125,7 @@ async function open(card: Card): Promise<void> {
     }
     .desc {
       font-size: 12px;
-      color: #909399;
+      color: var(--cs-muted);
       line-height: 1.4;
       flex: 1;
     }

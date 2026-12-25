@@ -17,8 +17,17 @@ import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Refresh, Edit, Delete } from '@element-plus/icons-vue';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
+import {
+  CompatButton,
+  CompatEmpty,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
 import {
   type CustomerTrackingRecord,
   listTrackingRecords,
@@ -37,6 +46,7 @@ interface CustomerListResponse {
   totalElements: number;
 }
 
+const { notify, confirmBox } = useSalesFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId || '');
@@ -46,7 +56,7 @@ const canEdit = computed(() => permissionStore.canWrite('sales'));
 const records = ref<CustomerTrackingRecord[]>([]);
 const totalElements = ref(0);
 const loading = ref(false);
-const page = ref(1); // 1-based for el-pagination
+const page = ref(1); // 1-based for pagination
 const size = ref(20);
 const customerIdFilter = ref<string>('');
 
@@ -99,7 +109,7 @@ async function load(): Promise<void> {
     totalElements.value = res.totalElements;
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : '加载失败';
-    ElMessage.error(msg);
+    notify.error(msg);
   } finally {
     loading.value = false;
   }
@@ -152,47 +162,47 @@ async function handleDelete(row: CustomerTrackingRecord): Promise<void> {
   const time = row.recordTime?.slice(0, 16).replace('T', ' ') || '';
   const name = customerLabel(row.customerId);
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认删除 ${name} 在 ${time} 的跟踪记录?`,
       '删除确认',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
     );
     await deleteTrackingRecord(factoryId.value, row.id);
-    ElMessage.success('已删除');
+    notify.success('已删除');
     await load();
   } catch (e: unknown) {
-    // ElMessageBox cancel resolves with the string 'cancel'
+    // confirmBox cancel rejects with the string 'cancel'
     if (e === 'cancel' || (e as Error)?.message === 'cancel') return;
     const msg = e instanceof Error ? e.message : '删除失败';
-    ElMessage.error(msg);
+    notify.error(msg);
   }
 }
 </script>
 
 <template>
   <div class="customer-tracking-page">
-    <el-card shadow="never">
+    <UCard>
       <template #header>
         <div class="card-header">
           <span class="page-title">客户跟踪记录</span>
-          <el-tag v-if="totalElements" type="info" size="small">
+          <CompatTag v-if="totalElements" type="info" size="small">
             共 {{ totalElements }} 条
-          </el-tag>
-          <el-button
+          </CompatTag>
+          <CompatButton
             v-if="canEdit"
             type="primary"
-            :icon="Plus"
+            icon="i-lucide-plus"
             class="header-action"
             @click="openCreate"
           >
             新建跟踪记录
-          </el-button>
+          </CompatButton>
         </div>
       </template>
 
       <!-- Filter bar -->
       <div class="filter-bar">
-        <el-select
+        <CompatSelect
           v-model="customerIdFilter"
           placeholder="按客户筛选 (留空查看全部)"
           filterable
@@ -201,7 +211,7 @@ async function handleDelete(row: CustomerTrackingRecord): Promise<void> {
           @change="onFilterChange"
           @clear="onFilterChange"
         >
-          <el-option
+          <CompatOption
             v-for="c in customers"
             :key="c.id"
             :value="c.id"
@@ -211,14 +221,14 @@ async function handleDelete(row: CustomerTrackingRecord): Promise<void> {
             <span v-if="c.customerCode" class="customer-code">
               {{ c.customerCode }}
             </span>
-          </el-option>
-        </el-select>
-        <el-button :icon="Refresh" @click="refreshAll">刷新</el-button>
+          </CompatOption>
+        </CompatSelect>
+        <CompatButton icon="i-lucide-refresh-cw" @click="refreshAll">刷新</CompatButton>
       </div>
 
       <!-- Table or empty-state -->
       <template v-if="!loading && records.length === 0">
-        <el-empty
+        <CompatEmpty
           :description="
             customerIdFilter
               ? '该客户暂无跟踪记录'
@@ -226,30 +236,30 @@ async function handleDelete(row: CustomerTrackingRecord): Promise<void> {
           "
         >
           <!-- 防呆 R5: empty state always carries next-action -->
-          <el-button v-if="canEdit" type="primary" :icon="Plus" @click="openCreate">
+          <CompatButton v-if="canEdit" type="primary" icon="i-lucide-plus" @click="openCreate">
             添加首条跟踪记录
-          </el-button>
-          <el-button
+          </CompatButton>
+          <CompatButton
             v-if="customerIdFilter"
             link
             type="primary"
             @click="customerIdFilter = ''; onFilterChange()"
           >
             清除客户筛选
-          </el-button>
-        </el-empty>
+          </CompatButton>
+        </CompatEmpty>
       </template>
 
-      <el-table
+      <CompatTable
         v-else
-        v-loading="loading"
+        :loading="loading"
         :data="records"
         empty-text="加载中..."
         stripe
         border
         style="width: 100%"
       >
-        <el-table-column
+        <CompatTableColumn
           prop="recordTime"
           label="跟踪时间"
           width="170"
@@ -257,68 +267,68 @@ async function handleDelete(row: CustomerTrackingRecord): Promise<void> {
           <template #default="{ row }">
             {{ (row.recordTime as string)?.slice(0, 16).replace('T', ' ') }}
           </template>
-        </el-table-column>
-        <el-table-column label="客户" width="220" show-overflow-tooltip>
+        </CompatTableColumn>
+        <CompatTableColumn label="客户" width="220" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="customer-name">{{ customerLabel(row.customerId) }}</span>
           </template>
-        </el-table-column>
-        <el-table-column
+        </CompatTableColumn>
+        <CompatTableColumn
           prop="recorderName"
           label="记录人"
           width="120"
           show-overflow-tooltip
         />
-        <el-table-column
+        <CompatTableColumn
           prop="contactPerson"
           label="联系人"
           width="120"
           show-overflow-tooltip
         />
-        <el-table-column
+        <CompatTableColumn
           prop="contactPhone"
           label="联系电话"
           width="140"
           show-overflow-tooltip
         />
-        <el-table-column
+        <CompatTableColumn
           prop="content"
           label="跟踪内容"
           min-width="220"
           show-overflow-tooltip
         />
-        <el-table-column
+        <CompatTableColumn
           prop="remark"
           label="备注"
           min-width="140"
           show-overflow-tooltip
         />
-        <el-table-column label="操作" width="140" fixed="right">
+        <CompatTableColumn label="操作" width="140" fixed="right">
           <template #default="{ row }">
-            <el-button
+            <CompatButton
               v-if="canEdit"
               link
               type="primary"
-              :icon="Edit"
+              icon="i-lucide-pencil"
               @click="openEdit(row)"
             >
               编辑
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="canEdit"
               link
               type="danger"
-              :icon="Delete"
+              icon="i-lucide-trash-2"
               @click="handleDelete(row)"
             >
               删除
-            </el-button>
+            </CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div v-if="totalElements > 0" class="pagination-wrapper">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="page"
           v-model:page-size="size"
           :page-sizes="[10, 20, 50, 100]"
@@ -328,7 +338,7 @@ async function handleDelete(row: CustomerTrackingRecord): Promise<void> {
           @size-change="handleSizeChange"
         />
       </div>
-    </el-card>
+    </UCard>
 
     <EditDialog
       v-model="dialogVisible"

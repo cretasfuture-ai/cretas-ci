@@ -15,51 +15,51 @@
     <div class="toolbar">
       <div>
         <span class="title">业务员变更历史</span>
-        <el-tag size="small" class="current-tag" v-if="currentName">
+        <CompatTag size="small" class="current-tag" v-if="currentName">
           当前业务员: {{ currentName }}
-        </el-tag>
-        <el-tag size="small" type="info" class="current-tag" v-else>
+        </CompatTag>
+        <CompatTag size="small" type="info" class="current-tag" v-else>
           当前未分配业务员
-        </el-tag>
+        </CompatTag>
       </div>
       <div>
-        <el-button :icon="Refresh" @click="fetchList" :loading="state === 'loading'">刷新</el-button>
-        <el-button type="primary" :icon="UserFilled" @click="openChangeDialog">变更业务员</el-button>
+        <CompatButton icon="i-lucide-refresh-cw" @click="fetchList" :loading="state === 'loading'">刷新</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-user" @click="openChangeDialog">变更业务员</CompatButton>
       </div>
     </div>
 
-    <el-skeleton v-if="state === 'loading'" :rows="5" animated />
-    <el-empty v-else-if="state === 'empty'" description="暂无业务员变更记录" :image-size="80" />
+    <CompatSkeleton v-if="state === 'loading'" :rows="5" animated />
+    <CompatEmpty v-else-if="state === 'empty'" description="暂无业务员变更记录" :image-size="80" />
     <div v-else-if="state === 'error'" class="error-panel">
-      <el-result icon="error" :title="errorMsg">
+      <CompatResult icon="error" :title="errorMsg">
         <template #extra>
-          <el-button type="primary" @click="fetchList">重试</el-button>
+          <CompatButton type="primary" @click="fetchList">重试</CompatButton>
         </template>
-      </el-result>
+      </CompatResult>
     </div>
 
     <template v-else>
-      <el-table :data="history" border stripe size="small">
-        <el-table-column label="变更时间" prop="changedAt" width="170">
+      <CompatTable :data="history" border stripe size="small">
+        <CompatTableColumn label="变更时间" prop="changedAt" width="170">
           <template #default="{ row }">{{ formatDate(row.changedAt) }}</template>
-        </el-table-column>
-        <el-table-column label="原业务员" prop="previousSalesUserId" width="140">
+        </CompatTableColumn>
+        <CompatTableColumn label="原业务员" prop="previousSalesUserId" width="140">
           <template #default="{ row }">
             {{ row.previousSalesUserId ? `User #${row.previousSalesUserId}` : '未分配' }}
           </template>
-        </el-table-column>
-        <el-table-column label="新业务员" prop="newSalesUserId" width="140">
+        </CompatTableColumn>
+        <CompatTableColumn label="新业务员" prop="newSalesUserId" width="140">
           <template #default="{ row }">
             {{ row.newSalesUserId ? `User #${row.newSalesUserId}` : '未分配' }}
           </template>
-        </el-table-column>
-        <el-table-column label="变更人" prop="changedBy" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="变更人" prop="changedBy" width="120">
           <template #default="{ row }">{{ row.changedBy ? `User #${row.changedBy}` : '—' }}</template>
-        </el-table-column>
-        <el-table-column label="变更原因" prop="reason" min-width="200" show-overflow-tooltip />
-      </el-table>
+        </CompatTableColumn>
+        <CompatTableColumn label="变更原因" prop="reason" min-width="200" show-overflow-tooltip />
+      </CompatTable>
 
-      <el-pagination
+      <CompatPagination
         class="pagination"
         background
         layout="prev, pager, next, total"
@@ -71,7 +71,7 @@
     </template>
 
     <!-- 防呆 R2 dialog header 客户名 + 编号 -->
-    <el-dialog
+    <CompatDialog
       v-model="dialogVisible"
       :title="dialogTitle"
       width="600px"
@@ -79,7 +79,7 @@
       destroy-on-close
     >
       <!-- R1 边界预显 -->
-      <el-alert
+      <CompatAlert
         type="info"
         :closable="false"
         show-icon
@@ -87,9 +87,9 @@
         style="margin-bottom: 16px"
       />
 
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
-        <el-form-item label="新业务员" prop="newSalesUserId">
-          <el-input-number
+      <CompatForm ref="formRef" :model="form" :rules="rules" label-width="100px">
+        <CompatFormItem label="新业务员" prop="newSalesUserId">
+          <CompatInputNumber
             v-model="form.newSalesUserId"
             :min="1"
             placeholder="输入新业务员 user id"
@@ -98,55 +98,74 @@
           <div v-if="sameAsCurrent" class="warn-text">
             与当前业务员相同, 无需变更
           </div>
-        </el-form-item>
+        </CompatFormItem>
 
         <!-- R3 dropdown 6 标准选项 + 其他 -->
-        <el-form-item label="变更原因" prop="reasonCode">
-          <el-select v-model="form.reasonCode" placeholder="请选择原因" style="width: 100%">
-            <el-option
+        <CompatFormItem label="变更原因" prop="reasonCode">
+          <CompatSelect v-model="form.reasonCode" placeholder="请选择原因" style="width: 100%">
+            <CompatOption
               v-for="r in CHANGE_REASONS"
               :key="r.value"
               :value="r.value"
               :label="r.label"
             />
-          </el-select>
-        </el-form-item>
+          </CompatSelect>
+        </CompatFormItem>
 
         <!-- 选「其他」才显 textarea (R3) -->
-        <el-form-item
+        <CompatFormItem
           v-if="form.reasonCode === 'OTHER'"
           label="详细说明"
           prop="reasonText"
         >
-          <el-input
+          <CompatInput
             v-model="form.reasonText"
             type="textarea"
             :rows="3"
             placeholder="请输入详细变更原因"
           />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
 
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton
           type="primary"
           :loading="submitLoading"
           :disabled="submitDisabled"
           @click="submitChange"
         >
           确认变更
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { Refresh, UserFilled } from '@element-plus/icons-vue';
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDialog,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatResult,
+  CompatSelect,
+  CompatSkeleton,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  type CompatFormInstance,
+  type CompatFormRules,
+} from '@/components/compat';
 import { storeToRefs } from 'pinia';
 import { useAuthStore } from '@/store/modules/auth';
 import {
@@ -173,6 +192,7 @@ const emit = defineEmits<{
   (e: 'changed'): void;
 }>();
 
+const { notify, confirmBox } = useSalesFeedback();
 const router = useRouter();
 const authStore = useAuthStore();
 const { factoryId } = storeToRefs(authStore);
@@ -186,14 +206,14 @@ const pageSize = 20;
 
 const dialogVisible = ref(false);
 const submitLoading = ref(false);
-const formRef = ref<FormInstance | null>(null);
+const formRef = ref<CompatFormInstance | null>(null);
 const form = ref({
   newSalesUserId: undefined as number | undefined,
   reasonCode: '',
   reasonText: '',
 });
 
-const rules: FormRules = {
+const rules: CompatFormRules = {
   newSalesUserId: [
     { required: true, message: '请输入新业务员 user id', trigger: 'blur' },
   ],
@@ -265,7 +285,7 @@ async function fetchList() {
     } else {
       state.value = 'error';
       errorMsg.value = backendMsg || '加载失败';
-      ElMessage({ message: errorMsg.value, type: 'error', duration: 0, showClose: true });
+      notify.error({ message: errorMsg.value, duration: 0, showClose: true });
     }
     console.error('[CustomerDetail/SalesUserHistoryTab] fetch failed:', e);
   }
@@ -301,7 +321,7 @@ async function submitChange() {
         newSalesUserId: form.value.newSalesUserId,
         reason,
       });
-      ElMessage.success('业务员变更成功');
+      notify.success('业务员变更成功');
       dialogVisible.value = false;
       emit('changed');
       await fetchList();
@@ -312,7 +332,7 @@ async function submitChange() {
       // R4 409: 已 5min 内变更过 → confirm + jump
       if (status === 409 && actionHint) {
         try {
-          await ElMessageBox.confirm(
+          await confirmBox(
             `${backendMsg} 是否查看已有变更记录?`,
             '操作冲突',
             { type: 'warning', confirmButtonText: '查看', cancelButtonText: '取消' },
@@ -322,9 +342,8 @@ async function submitChange() {
           // user cancelled
         }
       } else {
-        ElMessage({
+        notify.error({
           message: backendMsg,
-          type: 'error',
           duration: 0,
           showClose: true,
         });

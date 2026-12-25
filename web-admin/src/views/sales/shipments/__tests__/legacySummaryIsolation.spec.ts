@@ -4,6 +4,14 @@ import { beforeEach, it, expect, vi } from 'vitest';
 import ElementPlus from 'element-plus';
 import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import Page from '../list.vue';
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 const auth = reactive({ factoryId: 'A' });
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }));

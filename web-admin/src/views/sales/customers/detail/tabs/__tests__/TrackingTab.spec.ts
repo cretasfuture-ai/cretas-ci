@@ -7,6 +7,14 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { ref } from 'vue';
 import TrackingTab from '../TrackingTab.vue';
 
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 const listMock = vi.fn();
 vi.mock('@/api/customerTracking', () => {
   // Define inside factory because vi.mock is hoisted to top of file
@@ -36,44 +44,44 @@ vi.mock('vue-router', () => ({
 }));
 
 const globalStubs = {
-  'el-skeleton': { template: '<div />' },
-  'el-empty': { props: ['description', 'imageSize'], template: '<div class="el-empty"><slot /></div>' },
-  'el-table': {
+  CompatSkeleton: { template: '<div />' },
+  CompatEmpty: { props: ['description', 'imageSize'], template: '<div class="el-empty"><slot /></div>' },
+  CompatTable: {
     props: ['data'],
     template: '<div class="el-table-stub" :data-count="data?.length || 0" :data-rows-json="JSON.stringify(data)" />',
   },
-  'el-table-column': { props: ['label', 'prop'], template: '<div />' },
-  'el-pagination': { template: '<div />' },
-  'el-icon': { template: '<i />' },
-  'el-button': {
+  CompatTableColumn: { props: ['label', 'prop'], template: '<div />' },
+  CompatPagination: { template: '<div />' },
+  UIcon: { template: '<i />' },
+  CompatButton: {
     props: ['type', 'loading', 'icon'],
     template: '<button class="el-button" @click="$emit(\'click\')"><slot /></button>',
     emits: ['click'],
   },
-  'el-dialog': {
+  CompatDialog: {
     props: ['modelValue', 'title'],
     template: '<div class="el-dialog" v-if="modelValue"><h3 class="title">{{ title }}</h3><slot /><div class="footer"><slot name="footer" /></div></div>',
     emits: ['update:modelValue'],
   },
-  'el-form': {
+  CompatForm: {
     props: ['model', 'rules', 'labelWidth'],
     template: '<form><slot /></form>',
     methods: { validate(cb: any) { return Promise.resolve(cb(true)); } },
   },
-  'el-form-item': { props: ['label', 'prop'], template: '<div><slot /></div>' },
-  'el-input': {
+  CompatFormItem: { props: ['label', 'prop'], template: '<div><slot /></div>' },
+  CompatInput: {
     props: ['modelValue', 'type', 'rows', 'placeholder'],
     template: '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
     emits: ['update:modelValue'],
   },
-  'el-select': {
+  CompatSelect: {
     props: ['modelValue', 'placeholder'],
     template: '<select :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"><slot /></select>',
     emits: ['update:modelValue'],
   },
-  'el-option': { props: ['value', 'label'], template: '<option :value="value">{{ label }}</option>' },
-  'el-tag': { props: ['size', 'type'], template: '<span class="el-tag"><slot /></span>' },
-  'el-result': { template: '<div><slot name="extra" /></div>' },
+  CompatOption: { props: ['value', 'label'], template: '<option :value="value">{{ label }}</option>' },
+  CompatTag: { props: ['size', 'type'], template: '<span class="el-tag"><slot /></span>' },
+  CompatResult: { template: '<div><slot name="extra" /></div>' },
 };
 
 const customerMock = {

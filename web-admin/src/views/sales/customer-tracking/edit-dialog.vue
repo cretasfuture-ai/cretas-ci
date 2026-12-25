@@ -5,7 +5,19 @@
 // 防呆 R2: header always shows 客户名 + ID (resolved by parent + passed in).
 // 防呆 R3: recordTime defaults to "now" when blank.
 import { ref, watch, computed } from 'vue';
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
+import {
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatSelect,
+  type CompatFormInstance,
+  type CompatFormRules,
+} from '@/components/compat';
 import {
   createTrackingRecord,
   updateTrackingRecord,
@@ -59,11 +71,12 @@ const empty = (): FormShape => ({
   remark: '',
 });
 
-const formRef = ref<FormInstance>();
+const { notify } = useSalesFeedback();
+const formRef = ref<CompatFormInstance>();
 const form = ref<FormShape>(empty());
 const submitting = ref(false);
 
-const rules: FormRules = {
+const rules: CompatFormRules = {
   customerId: [{ required: true, message: '请选择客户', trigger: 'change' }],
   content: [{ required: true, message: '请填写跟踪内容', trigger: 'blur' }],
 };
@@ -121,7 +134,7 @@ async function handleSubmit(): Promise<void> {
           remark: form.value.remark || undefined,
         };
         await updateTrackingRecord(props.factoryId, props.record.id, body);
-        ElMessage.success('已更新跟踪记录');
+        notify.success('已更新跟踪记录');
       } else {
         const body: CreateTrackingRecordRequest = {
           customerId: form.value.customerId,
@@ -134,12 +147,12 @@ async function handleSubmit(): Promise<void> {
           remark: form.value.remark || undefined,
         };
         await createTrackingRecord(props.factoryId, body);
-        ElMessage.success('已创建跟踪记录');
+        notify.success('已创建跟踪记录');
       }
       emit('saved');
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : '保存失败';
-      ElMessage.error(msg);
+      notify.error(msg);
     } finally {
       submitting.value = false;
     }
@@ -153,33 +166,33 @@ function close(): void {
 </script>
 
 <template>
-  <el-dialog
+  <CompatDialog
     :model-value="modelValue"
     :title="dialogTitle"
     width="600px"
     :close-on-click-modal="false"
     @update:model-value="close"
   >
-    <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
-      <el-form-item label="客户" prop="customerId">
-        <el-select
+    <CompatForm ref="formRef" :model="form" :rules="rules" label-width="100px">
+      <CompatFormItem label="客户" prop="customerId">
+        <CompatSelect
           v-model="form.customerId"
           placeholder="请选择客户"
           filterable
           :disabled="mode === 'edit'"
           style="width: 100%"
         >
-          <el-option
+          <CompatOption
             v-for="c in customers"
             :key="c.id"
             :value="c.id"
             :label="c.name"
           />
-        </el-select>
-      </el-form-item>
+        </CompatSelect>
+      </CompatFormItem>
 
-      <el-form-item label="跟踪时间">
-        <el-date-picker
+      <CompatFormItem label="跟踪时间">
+        <CompatDatePicker
           v-model="form.recordTime"
           type="datetime"
           placeholder="留空 = 当前时间"
@@ -187,48 +200,48 @@ function close(): void {
           :disabled="mode === 'edit'"
           style="width: 100%"
         />
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item v-if="mode === 'create'" label="记录人">
-        <el-input v-model="form.recorderName" placeholder="记录人姓名 (可选)" />
-      </el-form-item>
+      <CompatFormItem v-if="mode === 'create'" label="记录人">
+        <CompatInput v-model="form.recorderName" placeholder="记录人姓名 (可选)" />
+      </CompatFormItem>
 
-      <el-form-item label="联系人">
-        <el-input v-model="form.contactPerson" placeholder="本次接洽联系人" />
-      </el-form-item>
+      <CompatFormItem label="联系人">
+        <CompatInput v-model="form.contactPerson" placeholder="本次接洽联系人" />
+      </CompatFormItem>
 
-      <el-form-item label="联系电话">
-        <el-input v-model="form.contactPhone" placeholder="联系电话" />
-      </el-form-item>
+      <CompatFormItem label="联系电话">
+        <CompatInput v-model="form.contactPhone" placeholder="联系电话" />
+      </CompatFormItem>
 
-      <el-form-item label="地址">
-        <el-input v-model="form.address" placeholder="拜访地址 (可选)" />
-      </el-form-item>
+      <CompatFormItem label="地址">
+        <CompatInput v-model="form.address" placeholder="拜访地址 (可选)" />
+      </CompatFormItem>
 
-      <el-form-item label="跟踪内容" prop="content">
-        <el-input
+      <CompatFormItem label="跟踪内容" prop="content">
+        <CompatInput
           v-model="form.content"
           type="textarea"
           :rows="4"
           placeholder="拜访 / 电话 / 沟通内容..."
         />
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item label="备注">
-        <el-input
+      <CompatFormItem label="备注">
+        <CompatInput
           v-model="form.remark"
           type="textarea"
           :rows="2"
           placeholder="补充备注 (可选)"
         />
-      </el-form-item>
-    </el-form>
+      </CompatFormItem>
+    </CompatForm>
 
     <template #footer>
-      <el-button :disabled="submitting" @click="close">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="handleSubmit">
+      <CompatButton :disabled="submitting" @click="close">取消</CompatButton>
+      <CompatButton type="primary" :loading="submitting" @click="handleSubmit">
         {{ mode === 'edit' ? '保存' : '创建' }}
-      </el-button>
+      </CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>

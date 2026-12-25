@@ -8,22 +8,22 @@ const products = [
   { id: 'P2', name: '卤猪蹄', unit: '份' },
 ];
 const stubs = {
-  'el-table': { template: '<table><slot/></table>' },
-  'el-table-column': { template: '<td><slot :row="$attrs.row"/></td>' },
-  'el-select': { props: ['modelValue'], template: '<select :value="modelValue" @change="$emit(\'update:modelValue\',$event.target.value); $emit(\'change\',$event.target.value)"><slot/></select>' },
-  'el-option': { props: ['value','label'], template: '<option :value="value">{{label}}</option>' },
-  'el-input-number': { props: ['modelValue'], template: '<input type="number" :value="modelValue" @input="$emit(\'update:modelValue\', Number($event.target.value))"/>' },
-  'el-input': { props: ['modelValue'], template: '<input :value="modelValue" @input="$emit(\'update:modelValue\',$event.target.value)"/>' },
-  'el-button': { template: '<button @click="$emit(\'click\')"><slot/></button>' },
+  CompatTable: { template: '<table><slot/></table>' },
+  CompatTableColumn: { template: '<td><slot :row="$attrs.row"/></td>' },
+  CompatSelect: { props: ['modelValue'], template: '<select :value="modelValue" @change="$emit(\'update:modelValue\',$event.target.value); $emit(\'change\',$event.target.value)"><slot/></select>' },
+  CompatOption: { props: ['value','label'], template: '<option :value="value">{{label}}</option>' },
+  CompatInputNumber: { props: ['modelValue'], template: '<input type="number" :value="modelValue" @input="$emit(\'update:modelValue\', Number($event.target.value))"/>' },
+  CompatInput: { props: ['modelValue'], template: '<input :value="modelValue" @input="$emit(\'update:modelValue\',$event.target.value)"/>' },
+  CompatButton: { template: '<button @click="$emit(\'click\')"><slot/></button>' },
 };
 
 // 🔒 2026-09-02 含税单价/未税展示的验收需要真实的 row + $index 传导 (上面那份 `stubs`
-// 里的 el-table 根本不迭代 `:data`, 每列拿到的 row/$index 恒为 undefined, 测不出
-// "只在有税率时渲染未税" 这条行为)。这份 stub 用 provide/inject 让 el-table-column
+// 里的 CompatTable 根本不迭代 `:data`, 每列拿到的 row/$index 恒为 undefined, 测不出
+// "只在有税率时渲染未税" 这条行为)。这份 stub 用 provide/inject 让 CompatTableColumn
 // 的默认插槽真的拿到当前行数据 + 下标, 参照 cell-audit.spec.ts 的既有写法。
 const rowAwareStubs = {
   ...stubs,
-  'el-table': {
+  CompatTable: {
     props: ['data'],
     template: `
       <table>
@@ -47,7 +47,7 @@ const rowAwareStubs = {
       },
     },
   },
-  'el-table-column': {
+  CompatTableColumn: {
     inject: {
       currentRow: { default: () => () => ({}) },
       currentIndex: { default: () => () => undefined },

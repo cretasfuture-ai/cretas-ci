@@ -25,6 +25,14 @@ const workflow = {
 }
 
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006' }) }))
+vi.mock('@/views/platform/platformAFeedback', () => ({
+  usePlatformAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}))
 vi.mock('@/api/approvalWorkflow', () => {
   const ok = (data: unknown) => Promise.resolve({ success: true, data })
   return {
@@ -47,7 +55,7 @@ describe('approval canvas real editor edge persistence', () => {
     const { default: Editor } = await import('../../index.vue')
     const wrapper = mount(Editor, {
       props: { embedded: true, initialDecisionType: 'PURCHASE_ORDER_APPROVAL', initialWorkflowId: workflow.id, lockDecisionType: true },
-      global: { stubs: { StepListEditor: true, ApprovalWorkflowAIComposer: true, WorkflowSimulator: true, ConditionRulesPanel: true } },
+      global: { stubs: { UCard: { template: '<div><slot name="header" /><slot /></div>' }, UIcon: true, UButton: true, UBadge: true, UAlert: true, USelectMenu: true, UInput: true, UModal: true, StepListEditor: true, ApprovalWorkflowAIComposer: true, WorkflowSimulator: true, ConditionRulesPanel: true } },
       attachTo: document.body,
     })
     await nextTick()

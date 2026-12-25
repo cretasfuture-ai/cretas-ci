@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { reactive } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ReturnDetail from '../../../sales/returns/detail.vue';
 
 const api = vi.hoisted(() => ({
@@ -31,6 +31,14 @@ vi.mock('@/api/returnFinancialFollowUp', () => ({
   resubmitReturnAdjustment: api.resubmit,
   financialStatusText: (status: string) => status,
 }));
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: api.prompt,
+  }),
+}));
 vi.mock('element-plus', async () => {
   const actual = await vi.importActual<typeof import('element-plus')>('element-plus');
   return {
@@ -59,7 +67,13 @@ function deferred<T>() {
 
 function render() {
   return mount(ReturnDetail, {
-    global: { plugins: [ElementPlus] },
+    global: {
+      stubs: {
+        ...nuxtPilotStubs,
+        UCard: { template: '<div><slot name="header" /><slot /></div>' },
+        UIcon: { template: '<i />' },
+      },
+    },
   });
 }
 

@@ -1,25 +1,25 @@
 <template>
-  <el-dialog
+  <CompatDialog
     :model-value="visible"
     title="规则求值测试"
     width="600px"
     @update:model-value="(v: boolean) => $emit('update:visible', v)"
   >
-    <el-form label-position="top" size="small">
-      <el-form-item label="规则">
-        <el-input :model-value="ruleTitle" disabled />
-      </el-form-item>
-      <el-form-item label="Mock Context (JSON)">
-        <el-input
+    <CompatForm label-position="top" size="small">
+      <CompatFormItem label="规则">
+        <CompatInput :model-value="ruleTitle" disabled />
+      </CompatFormItem>
+      <CompatFormItem label="Mock Context (JSON)">
+        <CompatInput
           v-model="ctxJson"
           type="textarea" :rows="6"
           placeholder='{"amount": 20000, "department": "finance", "role": "FACTORY_SUPER_ADMIN"}'
         />
         <div class="hint">需 valid JSON. 评估时透传给 evaluator.</div>
-      </el-form-item>
-    </el-form>
+      </CompatFormItem>
+    </CompatForm>
 
-    <el-alert
+    <CompatAlert
       v-if="resultText"
       :type="resultType"
       :title="resultText"
@@ -30,15 +30,23 @@
     />
 
     <template #footer>
-      <el-button @click="$emit('update:visible', false)">关闭</el-button>
-      <el-button type="primary" :loading="testing" @click="onTest">评估</el-button>
+      <CompatButton @click="$emit('update:visible', false)">关闭</CompatButton>
+      <CompatButton type="primary" :loading="testing" @click="onTest">评估</CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+} from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import { testRule, RULE_TYPE_LABELS, type WorkflowRuleDTO } from '@/api/workflowRule'
 import type { ApiResponse } from '@/types/api'
 
@@ -49,6 +57,7 @@ const props = defineProps<{
 }>()
 
 defineEmits<{ 'update:visible': [v: boolean] }>()
+const { notify } = usePlatformAFeedback()
 
 const ctxJson = ref<string>('{\n  "amount": 20000,\n  "department": "finance",\n  "role": "FACTORY_SUPER_ADMIN"\n}')
 const testing = ref(false)
@@ -75,7 +84,7 @@ async function onTest() {
   try {
     ctx = JSON.parse(ctxJson.value) as Record<string, unknown>
   } catch (e) {
-    ElMessage.error('Mock Context JSON 解析失败')
+    notify.error('Mock Context JSON 解析失败')
     return
   }
   testing.value = true
@@ -90,10 +99,10 @@ async function onTest() {
       resultType.value = resp.data.result ? 'success' : 'warning'
       resultDetail.value = `ruleType=${resp.data.ruleType}, expression=${resp.data.expression}`
     } else {
-      ElMessage.error(resp.message || '测试失败')
+      notify.error(resp.message || '测试失败')
     }
   } catch (e) {
-    ElMessage.error(`请求失败: ${(e as Error).message}`)
+    notify.error(`请求失败: ${(e as Error).message}`)
   } finally {
     testing.value = false
   }

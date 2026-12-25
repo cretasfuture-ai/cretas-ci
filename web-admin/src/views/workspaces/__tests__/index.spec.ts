@@ -40,8 +40,8 @@ const stubs = {
     props: ['factoryId', 'role'],
     template: '<section data-testid="history-review-panel" :data-factory="factoryId" :data-role="role"></section>',
   },
-  'el-tag': { template: '<span><slot /></span>' },
-  'el-empty': { props: ['description'], template: '<div data-testid="workspace-empty">{{ description }}</div>' },
+  UBadge: { template: '<span><slot /></span>' },
+  UEmpty: { props: ['title', 'description'], template: '<div data-testid="workspace-empty">{{ description || title }}</div>' },
 };
 
 describe('factory workspace view', () => {

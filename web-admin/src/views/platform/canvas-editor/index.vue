@@ -2,7 +2,7 @@
 <template>
   <!-- Screen too small warning -->
   <div v-if="screenTooSmall" class="screen-warning">
-    <el-result icon="warning" title="请使用更宽的屏幕" sub-title="Canvas 编辑器需要至少 1024px 宽度" />
+    <CompatResult icon="warning" title="请使用更宽的屏幕" sub-title="Canvas 编辑器需要至少 1024px 宽度" />
   </div>
 
   <!-- 审批业务从系统设置进入时使用独立业务画布，不再套通用 Canvas 左右侧栏。 -->
@@ -69,7 +69,7 @@
           <!-- Detail tabs (Phase B) -->
           <template v-else-if="activeTab === 'fields'">
             <PageEditor v-if="selectedModule" :module-code="selectedModule" :factory-id="factoryId" />
-            <el-empty v-else description="请先选择模块" />
+            <CompatEmpty v-else description="请先选择模块" />
           </template>
           <PermissionMatrix v-else-if="activeTab === 'permissions' && selectedModule" :factory-id="factoryId" :module-code="selectedModule" />
           <ModulePermissionMatrix v-else-if="activeTab === 'module-permissions'" :factory-id="factoryId" />
@@ -110,12 +110,12 @@
 
           <!-- Empty state -->
           <div v-else class="empty-state">
-            <el-empty description="请在左侧选择模块" />
+            <CompatEmpty description="请在左侧选择模块" />
           </div>
         </div>
 
         <!-- Diff viewer -->
-        <el-alert v-if="applyResultMessage" :title="applyResultMessage" type="info" :closable="false" />
+        <CompatAlert v-if="applyResultMessage" :title="applyResultMessage" type="info" :closable="false" />
         <ConfigDiffViewer
           v-if="pendingChanges.length > 0"
           :changes="pendingChanges"
@@ -158,12 +158,12 @@
     <ReviewDialog v-if="showApproveDialog" mode="approve" @confirm="doApprove" @cancel="showApproveDialog = false" />
     <ReviewDialog v-if="showRejectDialog" mode="reject" @confirm="doReject" @cancel="showRejectDialog = false" />
     <PublishWindowDialog v-if="showPublishWindow" :factory-id="factoryId" @close="showPublishWindow = false" />
-    <el-drawer v-if="!approvalBusinessLocked" v-model="showSchemaPreview" title="JSON 预览" size="500px">
+    <CompatDrawer v-if="!approvalBusinessLocked" v-model="showSchemaPreview" title="JSON 预览" size="500px">
       <SchemaPreview :factory-id="factoryId" :module-code="selectedModule" />
-    </el-drawer>
-    <el-drawer v-model="showVersionHistory" title="版本历史" size="400px">
+    </CompatDrawer>
+    <CompatDrawer v-model="showVersionHistory" title="版本历史" size="400px">
       <VersionHistory :factory-id="factoryId" />
-    </el-drawer>
+    </CompatDrawer>
   </div>
 </template>
 
@@ -173,7 +173,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useCanvasEditor } from './composables/useCanvasEditor'
 import { aiApplyDiffs, submitForReview, approveConfig, rejectConfig, publishNow as apiPublishNow, cancelApproval as apiCancelApproval } from '@/api/canvasApi'
 import { saveModuleConfig } from '@/api/configApi'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { CompatAlert, CompatDrawer, CompatEmpty, CompatResult } from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import type { ConfigDiff } from '@/types/canvas'
 import { ApiError } from '@/types/api'
 import { readApplyChangesResult, applyChangesSummary } from './applyChangesResult'
@@ -222,6 +223,8 @@ import VersionHistory from './components/VersionHistory.vue'
 import ReviewDialog from './components/ReviewDialog.vue'
 import PublishWindowDialog from './components/PublishWindowDialog.vue'
 import OnboardingWizard from './OnboardingWizard.vue'
+
+const { notify, confirmBox } = usePlatformAFeedback()
 
 const {
   factoryId, selectedModule, activeTab, dirtyCount,
@@ -333,30 +336,30 @@ async function applyChanges() {
     if (item.status === 'UNKNOWN') unknownChangeKeys.add(changeKey(submitted[item.index]!))
   }
   pendingChanges.value = submitted.filter(change => !isSettled(change))
-  if (result.items.every(item => item.status === 'SUCCESS')) ElMessage.success('变更已应用')
-  else ElMessage.warning(applyResultMessage.value)
+  if (result.items.every(item => item.status === 'SUCCESS')) notify.success('变更已应用')
+  else notify.warning(applyResultMessage.value)
 }
 
 // Round 7a: all action functions now run under withLock() to prevent double-submit.
 async function saveDraft() {
   await withLock('save', async () => {
-    if (!factoryId.value) { ElMessage.warning('未找到工厂 ID'); return }
+    if (!factoryId.value) { notify.warning('未找到工厂 ID'); return }
     try {
       const moduleToSave = selectedModule.value || 'sales_order'
       await saveModuleConfig(factoryId.value, moduleToSave, { enabled: true })
       await loadVersion()
       clearDirty()
-      ElMessage.success('草稿已保存')
+      notify.success('草稿已保存')
     } catch (e) {
       console.error('Save draft failed:', e)
-      ElMessage.error('保存失败: ' + (e instanceof Error ? e.message : 'unknown'))
+      notify.error('保存失败: ' + (e instanceof Error ? e.message : 'unknown'))
     }
   })
 }
 async function submitReview() {
   await withLock('submit-review', async () => {
     await submitForReview(factoryId.value)
-    ElMessage.success('已提交审核')
+    notify.success('已提交审核')
     await loadVersion()
   })
 }
@@ -364,7 +367,7 @@ async function doApprove(notes: string) {
   await withLock('approve', async () => {
     await approveConfig(factoryId.value, notes)
     showApproveDialog.value = false
-    ElMessage.success('已审核通过，等待发布窗口')
+    notify.success('已审核通过，等待发布窗口')
     await loadVersion()
   })
 }
@@ -372,43 +375,43 @@ async function doReject(reason: string) {
   await withLock('reject', async () => {
     await rejectConfig(factoryId.value, reason)
     showRejectDialog.value = false
-    ElMessage.warning('已驳回')
+    notify.warning('已驳回')
     await loadVersion()
   })
 }
 async function publishNow() {
   // Confirm dialog outside the lock so user can cancel without holding the lock.
   try {
-    await ElMessageBox.confirm('确定立即发布？将跳过发布窗口等待。', '立即发布', { type: 'warning' })
+    await confirmBox('确定立即发布？将跳过发布窗口等待。', '立即发布', { type: 'warning' })
   } catch { return }
   await withLock('publish-now', async () => {
     await apiPublishNow(factoryId.value)
-    ElMessage.success('已发布')
+    notify.success('已发布')
     await loadVersion()
   })
 }
 async function cancelApproval() {
   await withLock('cancel-approval', async () => {
     await apiCancelApproval(factoryId.value)
-    ElMessage.info('已取消，回到草稿')
+    notify.info('已取消，回到草稿')
     await loadVersion()
   })
 }
 async function newDraft() {
   await withLock('new-draft', async () => {
-    if (!factoryId.value) { ElMessage.warning('未找到工厂 ID'); return }
+    if (!factoryId.value) { notify.warning('未找到工厂 ID'); return }
     try {
       const moduleToSave = selectedModule.value || 'sales_order'
       await saveModuleConfig(factoryId.value, moduleToSave, { enabled: true })
       await loadVersion()
       clearDirty()
-      ElMessage.success('新草稿已创建')
+      notify.success('新草稿已创建')
     } catch (e) {
-      ElMessage.error('创建草稿失败: ' + (e instanceof Error ? e.message : 'unknown'))
+      notify.error('创建草稿失败: ' + (e instanceof Error ? e.message : 'unknown'))
     }
   })
 }
-function rollback() { ElMessage.info('回滚到上一版本'); loadVersion() }
+function rollback() { notify.info('回滚到上一版本'); loadVersion() }
 
 // Keyboard shortcuts
 function onKeydown(e: KeyboardEvent) {

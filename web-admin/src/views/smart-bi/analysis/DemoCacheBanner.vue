@@ -1,18 +1,17 @@
 <template>
   <div v-if="visible" class="demo-cache-banner">
     <div class="cache-banner-left">
-      <el-icon><CircleCheckFilled /></el-icon>
+      <CompatIcon icon="i-lucide-circle-check" />
       <span>已从缓存加载「{{ fileName }}」的分析结果，无需等待</span>
     </div>
-    <el-button type="primary" link size="small" @click="$emit('refresh')">
-      <el-icon><Refresh /></el-icon>
+    <CompatButton type="primary" link size="small" icon="i-lucide-refresh-cw" @click="$emit('refresh')">
       从服务器刷新
-    </el-button>
+    </CompatButton>
   </div>
 </template>
 
 <script setup lang="ts">
-import { CircleCheckFilled, Refresh } from '@element-plus/icons-vue';
+import { CompatButton, CompatIcon } from '@/components/compat';
 
 defineProps<{
   visible: boolean;

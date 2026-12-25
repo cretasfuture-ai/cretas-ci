@@ -53,32 +53,22 @@ import { getTemplateTitle } from './composables/useTemplateMap';
 import { ALL_DATA_SOURCE_ID, onlyCompletedUploads, pickInitialDataSourceId } from './composables/useDataSourceSelect';
 import { useBusinessMode } from '@/composables/useBusinessMode';
 import { buildWelcomeText, quickQuestionsFor, welcomeSourceLabel } from './aiQueryGreeting';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  ChatDotRound,
-  ChatRound,
-  Promotion,
-  Refresh,
-  Delete,
-  Download,
-  User,
-  Cpu,
-  TrendCharts,
-  Loading,
-  Histogram,
-  Location,
-  Money,
-  Coin,
-  DataLine,
-  PieChart,
-  Warning,
-  Sort,
-  SetUp,
-  DataAnalysis,
-  Flag,
-  MagicStick,
-  QuestionFilled
-} from '@element-plus/icons-vue';
+  CompatAlert,
+  CompatButton,
+  CompatIcon,
+  CompatInput,
+  CompatLink,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
+import { useSmartBiAFeedback } from './smartBiAFeedback';
 import { renderAiMarkdown } from '@/utils/aiMarkdown';
 import echarts from '@/utils/echarts';
 import { CS_TOKENS } from '@/styles/csTokens';
@@ -107,8 +97,24 @@ import { fromStoredMessage, storedSignature, toStoredMessage } from './askAnswer
 import AnswerBlocksView from './components/chat/AnswerBlocksView.vue';
 import { answerTable, chartForAnswerTable, excelTableRows, isTimeSeries, parseAnswerBlocks, SHORT_TIME_SERIES_LIMIT, tableChartView, type AnswerBlocks, type AnswerTable, type FollowUp } from './components/chat/answerBlocks';
 
+const TEMPLATE_ICON_MAP: Record<string, string> = {
+  TrendCharts: 'i-lucide-trending-up',
+  Histogram: 'i-lucide-bar-chart-2',
+  Location: 'i-lucide-map-pin',
+  Money: 'i-lucide-banknote',
+  Coin: 'i-lucide-coins',
+  DataLine: 'i-lucide-line-chart',
+  PieChart: 'i-lucide-pie-chart',
+  Warning: 'i-lucide-triangle-alert',
+  Sort: 'i-lucide-arrow-up-down',
+  SetUp: 'i-lucide-settings-2',
+  DataAnalysis: 'i-lucide-bar-chart-3',
+  Flag: 'i-lucide-flag',
+};
+
 const route = useRoute();
 const { t, locale } = i18n.global;
+const { notify, promptBox } = useSmartBiAFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
@@ -140,7 +146,7 @@ const SKELETON_BAR_WIDTHS = [92, 78, 62] as const;
 
 // 输入框
 const inputQuery = ref('');
-const inputRef = ref<HTMLInputElement | null>(null);
+const inputRef = ref<{ focus?: () => void; blur?: () => void } | null>(null);
 
 // 对话历史
 /** 统一入口 (B355-S1B) 这一轮的发送选项; 点选类才有 intentCode / context。 */
@@ -461,14 +467,14 @@ async function exportMessageData(msg: ChatMessage, structured?: { table: AnswerT
       XLSX.utils.book_append_sheet(wb, ws, sheetName('分析数据模板', '分析数据模板'));
     }
     if (!wb.SheetNames.length) {
-      ElMessage({ message: t('common.ask.noExport'), type: 'info' });
+      notify.info(t('common.ask.noExport'));
       return;
     }
     const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
     XLSX.writeFile(wb, `${structured?.sheet ?? 'AI分析数据'}_${stamp}.xlsx`);
   } catch (e) {
     const error = t('common.ask.answer.exportFailed');
-    ElMessage({ message: error, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: error, duration: 0, showClose: true });
   }
 }
 
@@ -1099,7 +1105,7 @@ async function sendFeedback(msg: ChatMessage, value: 1 | -1) {
   msg.feedbackValue = value;  // optimistic
   let comment: string | undefined;
   if (value === -1 && (msg.logId || msg.feedbackTarget)) {
-    const result = await ElMessageBox.prompt(t('common.ask.feedbackPrompt'), t('common.ask.feedbackTitle'), {
+    const result = await promptBox(t('common.ask.feedbackPrompt'), t('common.ask.feedbackTitle'), {
       confirmButtonText: t('common.ask.feedbackSubmit'),
       cancelButtonText: t('common.ask.feedbackCancel'),
       inputValidator: () => true,
@@ -1129,9 +1135,9 @@ async function sendFeedback(msg: ChatMessage, value: 1 | -1) {
   }
   if (!ok) {
     msg.feedbackValue = prevValue;
-    ElMessage.warning(t('common.ask.feedbackFailed'));
+    notify.warning(t('common.ask.feedbackFailed'));
   } else {
-    ElMessage.success(value === 1 ? t('common.ask.feedbackThanks') : t('common.ask.feedbackRecorded'));
+    notify.success(value === 1 ? t('common.ask.feedbackThanks') : t('common.ask.feedbackRecorded'));
   }
   msg.feedbackPending = false;
 }
@@ -1488,11 +1494,11 @@ async function handleAttachmentDownload(message: ChatMessage) {
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    ElMessage.success(t('common.ask.downloadComplete'));
+    notify.success(t('common.ask.downloadComplete'));
   } catch (e) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const err = e as any;
-    ElMessage.error(t('common.ask.downloadFailed', { detail: String(err?.message || err) }));
+    notify.error(t('common.ask.downloadFailed', { detail: String(err?.message || err) }));
   } finally {
     att.downloading = false;
   }
@@ -3175,7 +3181,7 @@ function renderChart(messageId: string, chartConfig: ChatMessage['chart']) {
           name: s.name as string,
           value: s.value as number,
           itemStyle: {
-            color: ['#2D8B57', '#67C23A', '#E6A23C', '#F56C6C', '#909399'][i % 5]
+            color: ['#2D8B57', '#67C23A', '#E6A23C', '#F56C6C', CS_TOKENS.muted][i % 5]
           }
         })),
         emphasis: {
@@ -3303,6 +3309,36 @@ function handleQuickQuestion(question: string) {
   void sendMessage(askPromptLabel(question));
 }
 
+const autocompleteOpen = ref(false);
+const autocompleteItems = ref<{ value: string; query: string }[]>([]);
+let autocompleteCloseTimer: ReturnType<typeof setTimeout> | null = null;
+
+function updateAutocomplete(queryString: string) {
+  fetchAutocomplete(queryString, (items) => {
+    autocompleteItems.value = items;
+  });
+}
+
+function openAutocomplete() {
+  if (autocompleteCloseTimer) {
+    clearTimeout(autocompleteCloseTimer);
+    autocompleteCloseTimer = null;
+  }
+  updateAutocomplete(inputQuery.value);
+  autocompleteOpen.value = true;
+}
+
+function closeAutocompleteDelayed() {
+  autocompleteCloseTimer = setTimeout(() => {
+    autocompleteOpen.value = false;
+  }, 150);
+}
+
+function selectAutocompleteItem(item: { value: string; query: string }) {
+  autocompleteOpen.value = false;
+  handleSuggestionSelect(item);
+}
+
 // 自动补全 — 从 autocompleteSuggestions 按 substring 过滤
 function fetchAutocomplete(
   queryString: string,
@@ -3376,9 +3412,9 @@ async function handleCopyMessage(message: ChatMessage) {
   if (!text) return;
   try {
     await navigator.clipboard.writeText(text);
-    ElMessage.success(t('common.ask.answer.copied'));
+    notify.success(t('common.ask.answer.copied'));
   } catch {
-    ElMessage.error(t('common.ask.copyFailed'));
+    notify.error(t('common.ask.copyFailed'));
   }
 }
 
@@ -3402,7 +3438,7 @@ function handleKeydown(event: KeyboardEvent) {
     <div class="page-header">
       <div class="header-left">
         <h1>
-          <el-icon><ChatDotRound /></el-icon>
+          <CompatIcon icon="i-lucide-message-circle" />
           {{ t('common.ask.title') }}
         </h1>
         <div class="header-agent" data-testid="header-agent">
@@ -3411,45 +3447,45 @@ function handleKeydown(event: KeyboardEvent) {
         </div>
       </div>
       <div class="header-right">
-        <el-select
+        <CompatSelect
           v-if="dataSources.length > 0 && !false"
           v-model="sourcePickerValue"
           @change="reissueUploadSelectionToken"
           :placeholder="defaultUpload ? formatDataSourceLabel(defaultUpload) : t('common.ask.sourceSelect')"
           class="data-source-select"
         >
-          <el-option
+          <CompatOption
             v-if="!isRestaurantTenant"
             :key="ALL_DATA_SOURCE_ID"
             :label="t('common.ask.allData')"
             :value="ALL_DATA_SOURCE_ID"
             data-testid="ds-option-all"
           />
-          <el-option
+          <CompatOption
             v-for="ds in dataSources"
             :key="ds.id"
             :label="formatDataSourceLabel(ds)"
             :value="ds.id"
           >
-            <el-tooltip :content="formatDataSourceLabel(ds)" placement="left" :show-after="500">
+            <CompatTooltip :content="formatDataSourceLabel(ds)" placement="left" :show-after="500">
               <span style="display:block;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ formatDataSourceLabel(ds) }}</span>
-            </el-tooltip>
-          </el-option>
-        </el-select>
-        <el-button :icon="Delete" @click="handleClearHistory">{{ t('common.ask.clear') }}</el-button>
-        <el-tooltip :content="t('common.ask.topicHint')" placement="bottom">
-          <el-button :icon="ChatRound" @click="handleNewTopic">{{ t('common.ask.topic') }}</el-button>
-        </el-tooltip>
+            </CompatTooltip>
+          </CompatOption>
+        </CompatSelect>
+        <CompatButton icon="i-lucide-trash-2" @click="handleClearHistory">{{ t('common.ask.clear') }}</CompatButton>
+        <CompatTooltip :content="t('common.ask.topicHint')" placement="bottom">
+          <CompatButton icon="i-lucide-message-square" @click="handleNewTopic">{{ t('common.ask.topic') }}</CompatButton>
+        </CompatTooltip>
       </div>
     </div>
 
     <!-- AI 读写分离 (2026-07-23): 咨询/操作 双 tab。仅有写权限账号可见;
          纯只读账号不渲染 tabs UI, 保持原单栏外观 (mode=READ)。 -->
     <div v-if="hasAnyWrite" class="ai-mode-tabs">
-      <el-segmented
-        v-model="activeAiTab"
-        :options="[{ label: t('common.ask.consult'), value: 'consult' }, { label: t('common.ask.operate'), value: 'operate' }]"
-      />
+      <CompatRadioGroup v-model="activeAiTab">
+        <CompatRadioButton value="consult">{{ t('common.ask.consult') }}</CompatRadioButton>
+        <CompatRadioButton value="operate">{{ t('common.ask.operate') }}</CompatRadioButton>
+      </CompatRadioGroup>
       <span class="ai-mode-hint">
         {{ activeAiTab === 'consult' ? t('common.ask.consultHint') : t('common.ask.operateHint') }}
       </span>
@@ -3473,8 +3509,8 @@ function handleKeydown(event: KeyboardEvent) {
           :class="message.role"
         >
           <div v-if="false" class="message-avatar">
-            <el-icon v-if="message.role === 'user'"><User /></el-icon>
-            <el-icon v-else><Cpu /></el-icon>
+            <CompatIcon v-if="message.role === 'user'" icon="i-lucide-user" />
+            <CompatIcon v-else icon="i-lucide-cpu" />
           </div>
           <div class="message-content">
             <div v-if="false" class="message-header">
@@ -3501,33 +3537,33 @@ function handleKeydown(event: KeyboardEvent) {
                 <div class="skeleton-caption">
                   <span>{{ message.content || t('common.ask.thinking') }}</span>
                   <span v-if="sseWarningVisible && !sseRetryVisible" class="sse-warning-hint">
-                    <el-icon><Warning /></el-icon> {{ t('common.ask.connection') }}
+                    <CompatIcon icon="i-lucide-triangle-alert" /> {{ t('common.ask.connection') }}
                   </span>
                 </div>
               </div>
               <div v-else-if="message.loading" class="loading-indicator">
-                <el-icon class="is-loading"><Loading /></el-icon>
+                <CompatIcon class="animate-spin" icon="i-lucide-loader-circle" />
                 <span>{{ message.content || t('common.ask.thinking') }}</span>
                 <span v-if="sseWarningVisible && !sseRetryVisible" class="sse-warning-hint">
-                  <el-icon><Warning /></el-icon> {{ t('common.ask.connection') }}
+                  <CompatIcon icon="i-lucide-triangle-alert" /> {{ t('common.ask.connection') }}
                 </span>
               </div>
               <!-- SSE retry button shown after 15s timeout -->
               <div v-if="sseRetryVisible && !message.loading && !message.streaming && message.content === sseTimeoutText" class="sse-retry-area" data-testid="aiq-timeout">
                 <span class="sse-retry-text">{{ message.content }}</span>
-                <el-button type="primary" :size="uiBtnSize" :icon="Refresh" @click="handleIncompleteRetry(message)">{{ t('common.ask.retry') }}</el-button>
+                <CompatButton type="primary" :size="uiBtnSize" icon="i-lucide-refresh-cw" @click="handleIncompleteRetry(message)">{{ t('common.ask.retry') }}</CompatButton>
               </div>
               <template v-else>
                 <div
                   v-if="message.role === 'assistant' && factoryConfigAvailable && message.factoryConfigHandoff && !message.loading && !message.streaming"
                   class="factory-config-handoff"
                 >
-                  <el-button
+                  <CompatButton
                     type="primary"
                     :size="uiBtnSize"
                     data-testid="factory-config-handoff"
                     @click="handoffFactoryConfig(message)"
-                  >{{ t('common.factoryConfigAssistant.title') }}</el-button>
+                  >{{ t('common.factoryConfigAssistant.title') }}</CompatButton>
                 </div>
                 <!-- AI 读写分离: 咨询 tab 撞写意图 → 拦截卡 (前往操作页 / 只读提示) -->
                 <AiReadOnlyWriteNotice
@@ -3543,16 +3579,16 @@ function handleKeydown(event: KeyboardEvent) {
                   class="read-blocked-card"
                 >
                   <div class="read-blocked-message">
-                    <el-icon><Warning /></el-icon>
+                    <CompatIcon icon="i-lucide-triangle-alert" />
                     {{ message.operationResponse?.message || t('common.ask.operationRequest') }}
                   </div>
-                  <el-button
+                  <CompatButton
                     v-if="hasAnyWrite"
                     type="primary"
                     :size="uiBtnSize"
                     class="read-blocked-jump"
                     @click="handleJumpToOperate(message)"
-                  >{{ t('common.ask.goOperate') }}</el-button>
+                  >{{ t('common.ask.goOperate') }}</CompatButton>
                   <div v-else class="read-blocked-readonly">{{ t('common.ask.readOnly') }}</div>
                 </div>
                 <!-- AI 读写分离: 操作类状态 → 操作确认卡 (取代默认气泡) -->
@@ -3603,37 +3639,37 @@ function handleKeydown(event: KeyboardEvent) {
 
                 <!-- AI Chat Unification (2026-05-13): user-clicked xlsx download -->
                 <div v-if="message.role === 'assistant' && message.downloadAttachment" class="download-attachment-bar">
-                  <el-button
+                  <CompatButton
                     type="primary"
-                    :icon="Download"
+                    icon="i-lucide-download"
                     :loading="message.downloadAttachment.downloading"
                     @click="handleAttachmentDownload(message)"
-                  >{{ t('common.ask.downloadExcel') }}</el-button>
+                  >{{ t('common.ask.downloadExcel') }}</CompatButton>
                 </div>
 
                 <div v-if="availableUploadChoices(message).length" class="truncated-retry-bar">
-                  <el-button
+                  <CompatButton
                     v-for="source in availableUploadChoices(message)"
                     :key="source.id"
                     :size="uiBtnSize"
                     :disabled="isTyping"
                     class="upload-choice"
                     @click="chooseUploadAndAsk(message, source.id)"
-                  >{{ formatDataSourceLabel(source) }}</el-button>
+                  >{{ formatDataSourceLabel(source) }}</CompatButton>
                 </div>
                 <div v-else-if="message.role === 'assistant' && !message.streaming && message.incompleteReason && message.incompleteReason !== 'choose_upload'" class="truncated-retry-bar">
                   <p role="status">{{ incompleteMessage(message.incompleteReason) }}</p>
-                  <el-button
+                  <CompatButton
                     type="primary"
                     :size="uiBtnSize"
-                    :icon="Refresh"
+                    icon="i-lucide-refresh-cw"
                     plain
                     @click="handleIncompleteRetry(message)"
-                  >{{ t('common.ask.retry') }}</el-button>
+                  >{{ t('common.ask.retry') }}</CompatButton>
                 </div>
 
                 <!-- P2 guardrail: warn when backend detected numeric hallucination -->
-                <el-alert
+                <CompatAlert
                   v-if="message.role === 'assistant' && !message.streaming && message.warning"
                   :title="message.warning"
                   type="warning"
@@ -3655,9 +3691,9 @@ function handleKeydown(event: KeyboardEvent) {
 
                 <!-- 数据导出 (Sheet 7/20 客户建议: 图表数据可导出 xlsx 做高级分析) -->
                 <div v-if="!answerTable(message.blocks) && messageHasExportableData(message)" class="chart-export-row">
-                  <el-button text type="primary" @click="exportMessageData(message)">
-                    <el-icon style="margin-right: 4px"><Download /></el-icon>{{ messageExportLabel(message) }}
-                  </el-button>
+                  <CompatButton text type="primary" icon="i-lucide-download" @click="exportMessageData(message)">
+                    {{ messageExportLabel(message) }}
+                  </CompatButton>
                 </div>
 
                 <!-- 图表展示 (only show if chart has proper ECharts option) -->
@@ -3711,15 +3747,15 @@ function handleKeydown(event: KeyboardEvent) {
                   v-if="message.role === 'assistant' && !message.loading && !message.streaming && message.source !== 'restaurant_owner_action' && ((message.glossary && Object.keys(message.glossary).length > 0) || message.chartGuide)"
                   class="message-depth-block"
                 >
-                  <el-link
+                  <CompatLink
                     type="info"
                     underline="never"
                     class="depth-toggle"
                     @click="message.depthExpanded = !message.depthExpanded"
                   >
-                    <el-icon><QuestionFilled /></el-icon>
+                    <CompatIcon icon="i-lucide-circle-help" />
                     {{ message.depthExpanded ? t('common.ask.hideGuide') : t('common.ask.showGuide') }}
-                  </el-link>
+                  </CompatLink>
                   <div v-show="message.depthExpanded" class="depth-content">
                     <div v-if="message.chartGuide" class="depth-chart-guide">
                       <strong>{{ t('common.ask.chartGuide') }}</strong>{{ message.chartGuide }}
@@ -3735,15 +3771,15 @@ function handleKeydown(event: KeyboardEvent) {
 
                 <!-- 表格展示: 一列都不隐藏 (V3 只换表头文字); ≤ 8 列自适应列宽不横滚 (G1) -->
                 <div v-if="message.table" class="message-table" data-testid="aiq-table">
-                  <el-table :data="displayWeimeiMaterialData(message.table.data, factoryId)" stripe border size="small" max-height="400" :scrollbar-tabindex="0">
-                    <el-table-column
+                  <CompatTable :data="displayWeimeiMaterialData(message.table.data, factoryId)" stripe border size="small" max-height="400" :scrollbar-tabindex="0">
+                    <CompatTableColumn
                       v-for="col in message.table.columns"
                       :key="col"
                       :label="resolveColumnLabel(col)"
                       :prop="col"
                       :min-width="tableColumnMinWidth(message.table.columns.length)"
                     />
-                  </el-table>
+                  </CompatTable>
                 </div>
 
                 <!-- Fix 3 (Apr 23 2026): deep-analysis CTA after template hits.
@@ -3755,22 +3791,22 @@ function handleKeydown(event: KeyboardEvent) {
                   v-if="message.role === 'assistant' && !message.loading && !message.streaming && message.source === 'materialized_cache'"
                   class="message-deep-analysis"
                 >
-                  <el-button
+                  <CompatButton
                     :size="uiBtnSize"
                     type="primary"
                     plain
-                    :icon="ChatDotRound"
+                    icon="i-lucide-message-circle"
                     @click="triggerDeepAnalysis(message)"
                   >
                     {{ t('common.ask.deepDive') }}
-                  </el-button>
-                  <el-button
+                  </CompatButton>
+                  <CompatButton
                     :size="uiBtnSize"
                     plain
                     @click="triggerImprovementSuggestions(message)"
                   >
                     {{ t('common.ask.improvements') }}
-                  </el-button>
+                  </CompatButton>
                 </div>
 
                 <!-- Related follow-ups: 3 cross-dim template-hit queries per code -->
@@ -3779,7 +3815,7 @@ function handleKeydown(event: KeyboardEvent) {
                   class="message-related-followups"
                 >
                   <span class="related-label">{{ t('common.ask.related') }}</span>
-                  <el-button
+                  <CompatButton
                     v-for="(q, i) in relatedFollowups(message.templateCode)"
                     :key="i"
                     :size="uiBtnSize"
@@ -3789,7 +3825,7 @@ function handleKeydown(event: KeyboardEvent) {
                     @click="triggerRelatedFollowup(q)"
                   >
                     {{ askPromptLabel(q) }}
-                  </el-button>
+                  </CompatButton>
                 </div>
 
                 <!-- P1 (2026-06-02): gold-tool dynamic follow-up chips.
@@ -3800,7 +3836,7 @@ function handleKeydown(event: KeyboardEvent) {
                   class="message-related-followups"
                 >
                   <span class="related-label">{{ t('common.ask.followUp') }}</span>
-                  <el-button
+                  <CompatButton
                     v-for="(f, i) in message.suggestedFollowups"
                     :key="i"
                     :size="uiBtnSize"
@@ -3810,7 +3846,7 @@ function handleKeydown(event: KeyboardEvent) {
                     @click="triggerRelatedFollowup(f.question, f.ownerActionScenario)"
                   >
                     {{ f.label }}
-                  </el-button>
+                  </CompatButton>
                 </div>
 
                 <div
@@ -3822,12 +3858,12 @@ function handleKeydown(event: KeyboardEvent) {
                       ? t('common.ask.pageNumber', { page: message.pagination.displayPage })
                       : t('common.ask.pageOf', { page: message.pagination.displayPage, total: message.pagination.pageInfo.totalPages }) }}
                   </span>
-                  <el-button v-if="message.pagination.canGoPrevious" :disabled="isTyping" plain @click="sendPage(message, 'PREVIOUS')">
+                  <CompatButton v-if="message.pagination.canGoPrevious" :disabled="isTyping" plain @click="sendPage(message, 'PREVIOUS')">
                     {{ t('common.ask.previousPage') }}
-                  </el-button>
-                  <el-button v-if="message.pagination.canGoNext" :disabled="isTyping" plain @click="sendPage(message, 'NEXT')">
+                  </CompatButton>
+                  <CompatButton v-if="message.pagination.canGoNext" :disabled="isTyping" plain @click="sendPage(message, 'NEXT')">
                     {{ t('common.ask.nextPage') }}
-                  </el-button>
+                  </CompatButton>
                 </div>
 
                 <!-- 澄清选项: 竖排占满列宽, 点了按问题发送 (标准 F4: 澄清不出反馈) -->
@@ -3855,7 +3891,7 @@ function handleKeydown(event: KeyboardEvent) {
                   data-testid="aiq-feedback"
                 >
                   <span class="feedback-label">{{ t('common.ask.feedback') }}</span>
-                  <el-button
+                  <CompatButton
                     v-if="message.logId || message.feedbackTarget"
                     :size="uiBtnSize"
                     :type="message.feedbackValue === 1 ? 'success' : 'default'"
@@ -3863,21 +3899,21 @@ function handleKeydown(event: KeyboardEvent) {
                     :disabled="message.feedbackPending"
                     plain
                     @click="sendFeedback(message, 1)"
- > {{ t('common.ask.helpful') }}</el-button>
-                  <el-button
+ > {{ t('common.ask.helpful') }}</CompatButton>
+                  <CompatButton
                     :size="uiBtnSize"
                     :type="message.feedbackValue === -1 ? 'danger' : 'default'"
                     :aria-pressed="message.feedbackValue === -1"
                     :disabled="message.feedbackPending"
                     plain
                     @click="sendFeedback(message, -1)"
- > {{ t('common.ask.inaccurate') }}</el-button>
+ > {{ t('common.ask.inaccurate') }}</CompatButton>
                 </div>
               </template>
             </div>
             <!-- N2: 悬停 (或键盘聚焦) 时出现「复制」; 助手和用户消息都有 -->
             <div v-if="!false && !message.loading && !message.streaming && message.content" class="message-actions">
-              <el-button text :size="uiBtnSize" data-testid="aiq-copy" @click="handleCopyMessage(message)">{{ t('common.ask.answer.copy') }}</el-button>
+              <CompatButton text :size="uiBtnSize" data-testid="aiq-copy" @click="handleCopyMessage(message)">{{ t('common.ask.answer.copy') }}</CompatButton>
             </div>
           </div>
         </div>
@@ -3885,12 +3921,12 @@ function handleKeydown(event: KeyboardEvent) {
         <!-- Template section - shown when only welcome message exists (no real conversation) -->
         <div v-if="showStarterQuestions" class="template-section">
           <h3 class="template-title">
-            <el-icon><Cpu /></el-icon> {{ t('common.ask.templateSelect') }}
+            <CompatIcon icon="i-lucide-cpu" /> {{ t('common.ask.templateSelect') }}
           </h3>
 
           <!-- Category tabs -->
           <div class="template-categories">
-            <el-button
+            <CompatButton
               v-for="cat in templateCategories"
               :key="cat"
               :type="selectedCategory === cat ? 'primary' : 'default'"
@@ -3899,15 +3935,15 @@ function handleKeydown(event: KeyboardEvent) {
               @click="selectedCategory = selectedCategory === cat ? '' : cat"
             >
               {{ t(`common.ask.category.${cat}`) }}
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="selectedCategory"
               :size="uiBtnSize"
               text
               @click="selectedCategory = ''"
             >
               {{ t('common.ask.allTemplates') }}
-            </el-button>
+            </CompatButton>
           </div>
 
           <!-- Template cards grid -->
@@ -3920,7 +3956,7 @@ function handleKeydown(event: KeyboardEvent) {
               @click="useTemplate(tpl)"
             >
               <div class="template-card-header">
-                <el-icon :size="20"><component :is="tpl.icon" /></el-icon>
+                <CompatIcon :size="20" :icon="TEMPLATE_ICON_MAP[tpl.icon] || 'i-lucide-cpu'" />
                 <span class="template-label">{{ t(`common.ask.template.${tpl.id}.label`) }}</span>
               </div>
               <p class="template-desc">{{ t(`common.ask.template.${tpl.id}.description`) }}</p>
@@ -3934,7 +3970,7 @@ function handleKeydown(event: KeyboardEvent) {
       <div v-if="showStarterQuestions" class="quick-questions" data-tour="ask.examples" :data-tour-data="quickQuestions.length ? 'ready' : 'empty'">
         <span class="label">{{ t('common.ask.quick') }}</span>
         <div class="questions-list">
-          <el-button
+          <CompatButton
             v-for="(q, index) in quickQuestions"
             data-tour="ask.example-question"
             :key="index"
@@ -3943,58 +3979,60 @@ function handleKeydown(event: KeyboardEvent) {
             @click="handleQuickQuestion(q)"
           >
             {{ askPromptLabel(q) }}
-          </el-button>
+          </CompatButton>
         </div>
       </div>
 
       <!-- 输入区域 -->
       <div class="input-area" :class="{ 'ai-std-input': !false }" data-testid="aiq-input-area" data-tour="ask.input">
-        <el-autocomplete
-          data-tour="ask.question"
-          data-tour-control="input"
-          data-tour-action="type"
-          v-model="inputQuery"
-          ref="inputRef"
-          class="query-autocomplete"
-          :size="false ? 'default' : 'large'"
-          :fetch-suggestions="fetchAutocomplete"
-          :placeholder="queryPlaceholder"
-          :aria-label="t('common.ask.input')"
-          :disabled="isTyping"
-          :trigger-on-focus="true"
-          popper-class="query-autocomplete-popper"
-          value-key="value"
-          clearable
-          @keydown="handleKeydown"
-          @select="handleSuggestionSelect"
-        >
-          <template #default="{ item }">
-            <div class="suggestion-item">
+        <div class="query-autocomplete relative">
+          <CompatInput
+            data-tour="ask.question"
+            data-tour-control="input"
+            data-tour-action="type"
+            v-model="inputQuery"
+            ref="inputRef"
+            :size="false ? 'default' : 'large'"
+            :placeholder="queryPlaceholder"
+            :aria-label="t('common.ask.input')"
+            :disabled="isTyping"
+            clearable
+            @focus="openAutocomplete"
+            @blur="closeAutocompleteDelayed"
+            @update:model-value="updateAutocomplete"
+            @keydown="handleKeydown"
+          />
+          <ul v-if="autocompleteOpen && autocompleteItems.length" class="query-autocomplete-popper">
+            <li
+              v-for="item in autocompleteItems"
+              :key="item.query"
+              class="suggestion-item"
+              @mousedown.prevent="selectAutocompleteItem(item)"
+            >
               <span class="suggestion-text">{{ item.value }}</span>
- <!-- 「秒回」是命中缓存的内部标记 (E1「快速响应」徽标同类): 业务用户不看, ?aiDebug=1 才显示; 餐饮保持原样 -->
- <span v-if="aiDebug || false" class="suggestion-tag"> {{ t('common.ask.instant') }}</span>
-            </div>
-          </template>
-        </el-autocomplete>
-        <el-button
+              <span v-if="aiDebug || false" class="suggestion-tag"> {{ t('common.ask.instant') }}</span>
+            </li>
+          </ul>
+        </div>
+        <CompatButton
           type="primary"
-          :icon="Promotion"
+          icon="i-lucide-send"
           :loading="isTyping"
           :disabled="!inputQuery.trim()"
           @click="handleSendMessage"
         >
           {{ t('common.ask.send') }}
-        </el-button>
+        </CompatButton>
       </div>
 
       <!-- 措施③ "猜你想问" 推荐区: 输入框下方. 列出该工厂已物化的模板, 点 chip
            直接命中物化缓存 (0 token, ~230ms). 仅在有已物化模板时展示. -->
       <div v-if="showStarterQuestions && recommendChips.length > 0" class="recommend-area">
         <span class="recommend-label">
-          <el-icon><MagicStick /></el-icon> {{ t('common.ask.recommended') }}
+          <CompatIcon icon="i-lucide-sparkles" /> {{ t('common.ask.recommended') }}
         </span>
         <div class="recommend-chips">
-          <el-button
+          <CompatButton
             v-for="chip in recommendChips"
             :key="chip.code"
             class="recommend-chip"
@@ -4007,15 +4045,15 @@ function handleKeydown(event: KeyboardEvent) {
           >
             {{ recommendationLabel(chip) }}
             <!-- 「已物化 N」是缓存命中数, 开发者遥测: 只有 ?aiDebug=1 才显示 -->
-            <el-tag
+            <CompatTag
               v-if="aiDebug && chip.materializationCount > 0"
               class="recommend-chip-badge"
               size="small"
               :type="chip.isRecommended ? 'success' : 'info'"
               effect="plain"
               round
-            >{{ t('common.ask.materialized', { count: chip.materializationCount }) }}</el-tag>
-          </el-button>
+            >{{ t('common.ask.materialized', { count: chip.materializationCount }) }}</CompatTag>
+          </CompatButton>
         </div>
       </div>
     </div>
@@ -4105,7 +4143,7 @@ function handleKeydown(event: KeyboardEvent) {
     .ai-page-subtitle {
       max-width: 72ch;
       margin: 6px 0 0 28px;
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
       font-size: 12px;
       line-height: 1.55;
     }
@@ -4122,13 +4160,13 @@ function handleKeydown(event: KeyboardEvent) {
   color: var(--el-text-color-regular, #606266);
   font-size: 11px;
   background: var(--el-bg-color, #fff);
-  border: 1px solid var(--el-border-color-lighter, #e4e7ed);
+  border: 1px solid var(--cs-border);
   border-radius: 9px;
 }
 
 .restaurant-ai-contract > span:not(.restaurant-ai-contract__label) {
   padding: 3px 8px;
-  background: var(--el-fill-color-light, #f5f7fa);
+  background: var(--cs-surface-subtle);
   border-radius: 999px;
 }
 
@@ -4145,7 +4183,7 @@ function handleKeydown(event: KeyboardEvent) {
   flex-direction: column;
   background: var(--el-bg-color, #fff);
   border-radius: 12px;
-  border: 1px solid var(--el-border-color-lighter, #e4e7ed);
+  border: 1px solid var(--cs-border);
   box-shadow: 0 10px 30px rgba(12, 25, 41, 0.06);
   overflow: hidden;
 }
@@ -4187,7 +4225,7 @@ function handleKeydown(event: KeyboardEvent) {
 
   &.assistant {
     .message-body {
-      background: var(--el-fill-color-light, #f5f7fa);
+      background: var(--cs-surface-subtle);
       border-radius: 0 12px 12px 12px;
     }
   }
@@ -4232,7 +4270,7 @@ function handleKeydown(event: KeyboardEvent) {
 
     .message-time {
       font-size: 12px;
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
 
@@ -4264,7 +4302,7 @@ function handleKeydown(event: KeyboardEvent) {
       :deep(pre) { background: rgba(0,0,0,0.04); padding: 8px 12px; border-radius: 6px; overflow-x: auto; }
       :deep(blockquote) { border-left: 3px solid var(--color-primary); padding-left: 12px; color: var(--el-text-color-regular, #606266); }
       :deep(th), :deep(td) { border: 1px solid var(--el-border-color, #dcdfe6); padding: 4px 8px; font-size: 13px; }
-      :deep(th) { background: var(--el-fill-color-light, #f5f7fa); }
+      :deep(th) { background: var(--cs-surface-subtle); }
     }
 
     // Streaming plain text — pre-wrap preserves newlines, no markdown overhead
@@ -4293,7 +4331,7 @@ function handleKeydown(event: KeyboardEvent) {
     display: flex;
     align-items: center;
     gap: 8px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
 
     .el-icon {
       font-size: 16px;
@@ -4317,7 +4355,7 @@ function handleKeydown(event: KeyboardEvent) {
     padding: 4px 0;
 
     .sse-retry-text {
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
       font-size: 14px;
     }
   }
@@ -4408,7 +4446,7 @@ function handleKeydown(event: KeyboardEvent) {
   .depth-content {
     margin-top: 6px;
     padding: 8px 12px;
-    background: #f5f7fa;
+    background: var(--cs-surface-subtle);
     border-radius: 6px;
     font-size: 13px;
     line-height: 1.6;
@@ -4469,7 +4507,7 @@ function handleKeydown(event: KeyboardEvent) {
 
     .related-label {
       font-size: 12px;
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
       margin-right: 4px;
     }
   }
@@ -4636,7 +4674,7 @@ function handleKeydown(event: KeyboardEvent) {
     gap: 8px;
     margin-top: 4px;
     font-size: 13px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
   }
 }
 
@@ -4664,12 +4702,12 @@ function handleKeydown(event: KeyboardEvent) {
 // 快捷问题
 .quick-questions {
   padding: 12px 20px;
-  border-top: 1px solid var(--el-border-color-light, #ebeef5);
+  border-top: 1px solid var(--cs-border);
   background: var(--el-fill-color-lighter, #fafafa);
 
   .label {
     font-size: 13px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
     margin-right: 12px;
   }
 
@@ -4700,7 +4738,7 @@ function handleKeydown(event: KeyboardEvent) {
 
       p {
         margin: 0;
-        color: var(--el-text-color-secondary, #909399);
+        color: var(--cs-muted);
         font-size: 12px;
         line-height: 1.5;
       }
@@ -4729,7 +4767,7 @@ function handleKeydown(event: KeyboardEvent) {
 
     .questions-grouped {
       padding-top: 10px;
-      border-top: 1px dashed var(--el-border-color-light, #e4e7ed);
+      border-top: 1px dashed var(--cs-border);
     }
   }
 
@@ -4742,7 +4780,7 @@ function handleKeydown(event: KeyboardEvent) {
       margin-bottom: 10px;
       font-size: 13px;
       font-weight: 500;
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
 
     .questions-grouped {
@@ -4775,7 +4813,7 @@ function handleKeydown(event: KeyboardEvent) {
   display: flex;
   gap: 12px;
   padding: 16px 20px;
-  border-top: 1px solid var(--el-border-color-lighter, #ebeef5);
+  border-top: 1px solid var(--cs-border);
   background: var(--el-bg-color, #fff);
 
   .query-autocomplete {
@@ -4816,7 +4854,7 @@ function handleKeydown(event: KeyboardEvent) {
     align-items: center;
     gap: 4px;
     font-size: 13px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
     white-space: nowrap;
     padding-top: 4px;
   }
@@ -4873,7 +4911,7 @@ function handleKeydown(event: KeyboardEvent) {
   text-align: start;
   padding: 16px;
   background: var(--el-bg-color, #fff);
-  border: 1px solid var(--el-border-color-light, #e4e7ed);
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
   cursor: pointer;
   transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
@@ -4901,7 +4939,7 @@ function handleKeydown(event: KeyboardEvent) {
 .template-desc {
   margin: 0;
   font-size: 12px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
   line-height: 1.5;
 }
 

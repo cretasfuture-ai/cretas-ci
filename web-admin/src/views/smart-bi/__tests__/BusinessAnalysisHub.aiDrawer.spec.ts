@@ -4,6 +4,7 @@
  * (面板的对话行为有自己的 spec, 这里只管「放在哪 / 怎么打开 / 聚焦是否接上」)。
  */
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ElementPlus from 'element-plus';
 
@@ -23,6 +24,12 @@ const h = vi.hoisted(() => ({
   },
 }));
 
+vi.mock('@/views/smart-bi/smartBiAFeedback', () => ({
+  useSmartBiAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn(),
+  }),
+}));
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: { tab: 'finance' } }),
   useRouter: () => ({ replace: vi.fn() }),
@@ -59,8 +66,30 @@ import BusinessAnalysisHub from '../BusinessAnalysisHub.vue';
 
 let w: VueWrapper | null = null;
 
+const drawerStub = {
+  props: ['modelValue'],
+  data() { return { everOpened: false }; },
+  watch: {
+    modelValue: {
+      immediate: true,
+      handler(v: boolean) { if (v) this.everOpened = true; },
+    },
+  },
+  template: '<div v-if="everOpened" v-show="modelValue"><slot /></div>',
+};
 async function mountHub(): Promise<VueWrapper> {
-  w = mount(BusinessAnalysisHub, { global: { plugins: [ElementPlus] }, attachTo: document.body });
+  w = mount(BusinessAnalysisHub, {
+    global: {
+      plugins: [ElementPlus],
+      stubs: {
+        ...nuxtPilotStubs,
+        CompatDrawer: drawerStub,
+        FactoryKpiPanel: true,
+        FactoryChartRecommendations: true,
+      },
+    },
+    attachTo: document.body,
+  });
   await flushPromises();
   return w;
 }

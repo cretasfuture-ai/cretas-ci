@@ -1,24 +1,25 @@
 <template>
   <div class="failed-sheet-view">
-    <el-result icon="error" title="Sheet 处理失败" :sub-title="message">
+    <CompatResult icon="error" title="Sheet 处理失败" :sub-title="message">
       <template #extra>
-        <el-button
+        <CompatButton
           v-if="canRetry"
           type="primary"
           :loading="retrying"
           @click="$emit('retry')"
         >
           {{ retrying ? '重试中...' : '重新处理' }}
-        </el-button>
-        <el-text v-else type="info" style="margin-top: 8px">
+        </CompatButton>
+        <CompatText v-else type="info" style="margin-top: 8px">
           该 Sheet 未生成上传记录，请重新上传整个文件
-        </el-text>
+        </CompatText>
       </template>
-    </el-result>
+    </CompatResult>
   </div>
 </template>
 
 <script setup lang="ts">
+import { CompatButton, CompatResult, CompatText } from '@/components/compat';
 defineProps<{
   message: string;
   canRetry: boolean;

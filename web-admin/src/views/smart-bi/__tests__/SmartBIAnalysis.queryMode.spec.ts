@@ -17,6 +17,12 @@ vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
     promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
   }),
 }));
+vi.mock('@/views/smart-bi/smartBiAFeedback', () => ({
+  useSmartBiAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn(),
+  }),
+}));
 vi.mock('vue-router', () => ({ useRoute: () => h.route }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => h.auth }));
 vi.mock('@/store/modules/app', () => ({ useAppStore: () => ({ theme: 'light' }) }));

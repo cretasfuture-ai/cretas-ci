@@ -9,6 +9,14 @@ const authMock = vi.hoisted(() => vi.fn(() => ({ factoryId: 'F-FACTORY-1' })))
 vi.mock('@/api/request', () => ({ get: getMock }))
 vi.mock('@/api/smartbi/factory-charts', () => ({ getFactoryBatchGoodRates: ratesMock }))
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: authMock }))
+vi.mock('@/views/smart-bi/smartBiAFeedback', () => ({
+  useSmartBiAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}))
 
 const fixture = {
   success: true,
@@ -25,12 +33,12 @@ function mountPanel() {
   return mount(FactoryKpiPanel, {
     global: {
       stubs: {
-        ElButton: { template: '<button @click="$emit(\'click\')"><slot /></button>' },
-        ElCard: { template: '<div><slot name="header"/><slot /></div>' },
-        ElProgress: { template: '<div class="progress">{{ percentage }}</div>', props: ['percentage'] },
-        ElAlert: { template: '<div class="alert">{{ title }}</div>', props: ['title'] },
-        ElEmpty: { template: '<div class="empty">{{ description }}</div>', props: ['description'] },
-        ElDivider: { template: '<hr />' },
+        CompatButton: { template: '<button @click="$emit(\'click\')"><slot /></button>' },
+        UCard: { template: '<div><slot name="header"/><slot /></div>' },
+        CompatProgress: { template: '<div class="progress">{{ percentage }}</div>', props: ['percentage'] },
+        CompatAlert: { template: '<div class="alert">{{ title }}</div>', props: ['title'] },
+        CompatEmpty: { template: '<div class="empty">{{ description }}</div>', props: ['description'] },
+        CompatDivider: { template: '<hr />' },
         PeriodSelector: { template: '<div />' },
       },
     },

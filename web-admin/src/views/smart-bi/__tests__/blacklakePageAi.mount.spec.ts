@@ -43,10 +43,10 @@ import FactoryAnalysisChat from '../FactoryAnalysisChat.vue';
 
 const stubs = {
   BlacklakeFixedChart: true, RouterLink: { template: '<a><slot /></a>' },
-  ElButton: { template: '<button><slot /></button>' },
-  ElRadioGroup: { template: '<div><slot /></div>' }, ElRadioButton: { template: '<span><slot /></span>' },
-  ElTabs: { template: '<div><slot /></div>' }, ElTabPane: true, ElDatePicker: true, ElEmpty: true, ElAlert: true,
-  ElDrawer: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' },
+  CompatButton: { template: '<button><slot /></button>' },
+  CompatRadioGroup: { template: '<div><slot /></div>' }, CompatRadioButton: { template: '<span><slot /></span>' },
+  CompatTabs: { template: '<div><slot /></div>' }, CompatTabPane: true, CompatDatePicker: true, CompatEmpty: true, CompatAlert: true,
+  CompatDrawer: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' },
 };
 async function show() {
   const w = mount(SourcePage, { props: { page: 'production' }, slots: { default: '<div class="native-page" />' }, global: { stubs } });

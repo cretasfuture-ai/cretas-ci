@@ -4,8 +4,15 @@
  * 展示 ET-Agent 的行为校准指标、趋势和工具调用情况
  */
 import { ref, computed, onMounted, watch } from 'vue';
-import { ElMessage } from 'element-plus';
-import { Refresh, Setting, Download, TrendCharts, Histogram } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatCol,
+  CompatIcon,
+  CompatOption,
+  CompatRow,
+  CompatSelect,
+} from '@/components/compat';
+import { useSmartBiAFeedback } from '../smartBiAFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import {
   getCalibrationDashboard,
@@ -32,6 +39,7 @@ import ToolCallsTable from '@/components/calibration/ToolCallsTable.vue';
 import { toDateString } from '@/utils/dateFormat';
 
 const authStore = useAuthStore();
+const { notify } = useSmartBiAFeedback();
 
 // 判断是否为平台管理员
 const isPlatformAdmin = computed(() => {
@@ -100,7 +108,7 @@ async function loadDashboard() {
     lastUpdated.value = new Date().toLocaleString('zh-CN');
   } catch (error) {
     console.error('加载仪表盘数据失败:', error);
-    ElMessage.error('加载数据失败，请重试');
+    notify.error('加载数据失败，请重试');
   } finally {
     dashboardLoading.value = false;
   }
@@ -113,11 +121,11 @@ async function loadMetrics() {
     if (response.success && response.data) {
       metrics.value = response.data.metrics;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载指标数据失败');
+      notify.error(response.message || '加载指标数据失败');
     }
   } catch (error) {
     console.error('加载指标数据失败:', error);
-    ElMessage.error('加载指标数据失败');
+    notify.error('加载指标数据失败');
   } finally {
     metricsLoading.value = false;
   }
@@ -141,11 +149,11 @@ async function loadTrendData() {
     if (response.success && response.data) {
       trendData.value = response.data;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载趋势数据失败');
+      notify.error(response.message || '加载趋势数据失败');
     }
   } catch (error) {
     console.error('加载趋势数据失败:', error);
-    ElMessage.error('加载趋势数据失败');
+    notify.error('加载趋势数据失败');
   } finally {
     trendLoading.value = false;
   }
@@ -158,11 +166,11 @@ async function loadToolReliability() {
     if (response.success && response.data) {
       toolReliability.value = response.data;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载工具可靠性排名失败');
+      notify.error(response.message || '加载工具可靠性排名失败');
     }
   } catch (error) {
     console.error('加载工具可靠性数据失败:', error);
-    ElMessage.error('加载工具可靠性排名失败');
+    notify.error('加载工具可靠性排名失败');
   } finally {
     reliabilityLoading.value = false;
   }
@@ -182,11 +190,11 @@ async function loadToolCalls() {
       toolCalls.value = response.data.content;
       toolCallsTotal.value = response.data.totalElements;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载工具调用记录失败');
+      notify.error(response.message || '加载工具调用记录失败');
     }
   } catch (error) {
     console.error('加载工具调用记录失败:', error);
-    ElMessage.error('加载工具调用记录失败');
+    notify.error('加载工具调用记录失败');
   } finally {
     callsLoading.value = false;
   }
@@ -200,11 +208,11 @@ async function loadFactoryOptions() {
     if (response.success && response.data) {
       factoryOptions.value = response.data;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载工厂列表失败');
+      notify.error(response.message || '加载工厂列表失败');
     }
   } catch (error) {
     console.error('加载工厂列表失败:', error);
-    ElMessage.error('加载工厂列表失败');
+    notify.error('加载工厂列表失败');
   }
 }
 
@@ -245,7 +253,7 @@ function handleToolCallsRefresh() {
 }
 
 function handleViewToolCallDetail(record: ToolCallRecord) {
-  ElMessage.info(`查看详情: ${record.id}`);
+  notify.info(`查看详情: ${record.id}`);
   // 可以打开详情弹窗或跳转详情页
 }
 
@@ -254,7 +262,7 @@ function handleToolClick(tool: ToolReliabilityItem) {
   toolCallsFilters.value = { toolCode: tool.toolCode };
   toolCallsPage.value = 1;
   loadToolCalls();
-  ElMessage.success(`已筛选工具: ${tool.toolName}`);
+  notify.success(`已筛选工具: ${tool.toolName}`);
 }
 
 // ==================== 生命周期 ====================
@@ -282,7 +290,7 @@ watch(selectedFactoryId, () => {
       </div>
       <div class="header-right">
         <!-- 工厂选择器（平台管理员） -->
-        <el-select
+        <CompatSelect
           v-if="isPlatformAdmin && factoryOptions.length > 0"
           v-model="selectedFactoryId"
           placeholder="选择工厂"
@@ -290,19 +298,19 @@ watch(selectedFactoryId, () => {
           style="width: 200px; margin-right: 12px"
           @change="handleFactoryChange"
         >
-          <el-option
+          <CompatOption
             v-for="factory in factoryOptions"
             :key="factory.factoryId"
             :label="factory.name"
             :value="factory.factoryId"
           />
-        </el-select>
-        <el-button :icon="Refresh" @click="handleRefresh" :loading="dashboardLoading">
+        </CompatSelect>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh" :loading="dashboardLoading">
           刷新
-        </el-button>
-        <el-button :icon="Download" type="primary">
+        </CompatButton>
+        <CompatButton icon="i-lucide-download" type="primary">
           导出报告
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
@@ -312,8 +320,8 @@ watch(selectedFactoryId, () => {
     </div>
 
     <!-- 指标卡片区 -->
-    <el-row :gutter="16" class="metrics-section">
-      <el-col
+    <CompatRow :gutter="16" class="metrics-section">
+      <CompatCol
         v-for="metric in metrics"
         :key="metric.key"
         :xs="24"
@@ -332,15 +340,15 @@ watch(selectedFactoryId, () => {
           :loading="metricsLoading"
           :format="metric.key === 'conciseness' || metric.key === 'successRate' ? 'percent' : 'score'"
         />
-      </el-col>
-    </el-row>
+      </CompatCol>
+    </CompatRow>
 
     <!-- 趋势图 -->
-    <el-card class="chart-card">
+    <UCard class="chart-card">
       <template #header>
         <div class="card-header">
           <div class="header-title">
-            <el-icon><TrendCharts /></el-icon>
+            <CompatIcon icon="i-lucide-trending-up" />
             <span>指标趋势</span>
           </div>
         </div>
@@ -351,17 +359,17 @@ watch(selectedFactoryId, () => {
         :height="350"
         @granularity-change="handleGranularityChange"
       />
-    </el-card>
+    </UCard>
 
     <!-- 下方两栏 -->
-    <el-row :gutter="16" class="bottom-section">
+    <CompatRow :gutter="16" class="bottom-section">
       <!-- 工具可靠性排名 -->
-      <el-col :xs="24" :lg="8">
-        <el-card class="reliability-card">
+      <CompatCol :xs="24" :lg="8">
+        <UCard class="reliability-card">
           <template #header>
             <div class="card-header">
               <div class="header-title">
-                <el-icon><Histogram /></el-icon>
+                <CompatIcon icon="i-lucide-bar-chart-2" />
                 <span>工具可靠性排名</span>
               </div>
             </div>
@@ -372,16 +380,16 @@ watch(selectedFactoryId, () => {
             :max-items="8"
             @tool-click="handleToolClick"
           />
-        </el-card>
-      </el-col>
+        </UCard>
+      </CompatCol>
 
       <!-- 最近调用记录 -->
-      <el-col :xs="24" :lg="16">
-        <el-card class="calls-card">
+      <CompatCol :xs="24" :lg="16">
+        <UCard class="calls-card">
           <template #header>
             <div class="card-header">
               <div class="header-title">
-                <el-icon><Setting /></el-icon>
+                <CompatIcon icon="i-lucide-settings" />
                 <span>最近调用记录</span>
               </div>
             </div>
@@ -399,16 +407,16 @@ watch(selectedFactoryId, () => {
             @refresh="handleToolCallsRefresh"
             @view-detail="handleViewToolCallDetail"
           />
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
   </div>
 </template>
 
 <style lang="scss" scoped>
 .calibration-dashboard {
   padding: 20px;
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   min-height: 100vh;
 }
 
@@ -429,7 +437,7 @@ watch(selectedFactoryId, () => {
     .subtitle {
       display: block;
       font-size: 13px;
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
       margin-top: 4px;
     }
   }
@@ -443,7 +451,7 @@ watch(selectedFactoryId, () => {
 
 .last-updated {
   font-size: 12px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
   margin-bottom: 16px;
 }
 

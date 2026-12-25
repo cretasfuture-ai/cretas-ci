@@ -29,9 +29,9 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import type { CsTableColumn } from '@/types/csTable';
-// 通用确认弹窗 (UModal, 取代 ElMessageBox)。
+// 通用确认弹窗 (UModal, 取代 原生确认弹窗)。
 import SalesConfirmModal from '@/views/sales/components/SalesConfirmModal.vue';
 import { get, post, put, del } from '@/api/request';
 import request from '@/api/request';
@@ -87,6 +87,7 @@ interface LedgerReportDefinition {
 // Stores
 // ============================================================
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId ?? '');
 const canRead = computed(() => permissionStore.canAccess('finance'));
@@ -310,7 +311,7 @@ function downloadBlob(response: unknown, fallbackName: string) {
 // ============================================================
 async function handleVoucherExport() {
   if (!canExport.value) {
-    ElMessage({ message: '请先选择日期范围', type: 'warning', duration: 3000 });
+    notify.warning({ message: '请先选择日期范围', duration: 3000 });
     return;
   }
   if (!factoryId.value) return;
@@ -335,7 +336,7 @@ async function handleVoucherExport() {
 
     downloadBlob(response, `voucher_${startDate}_${endDate}.xlsx`);
 
-    ElMessage({ message: '凭证序时账已导出', type: 'success', duration: 3000 });
+    notify.success({ message: '凭证序时账已导出', duration: 3000 });
   } catch {
     // 拦截器已 toast
   } finally {
@@ -348,7 +349,7 @@ async function handleVoucherExport() {
 // ============================================================
 async function handleBalanceExport() {
   if (!canExport.value) {
-    ElMessage({ message: '请先选择日期范围', type: 'warning', duration: 3000 });
+    notify.warning({ message: '请先选择日期范围', duration: 3000 });
     return;
   }
   if (!factoryId.value) return;
@@ -367,7 +368,7 @@ async function handleBalanceExport() {
 
     downloadBlob(response, `subject_balance_${startDate}_${endDate}.xlsx`);
 
-    ElMessage({ message: '科目余额表已导出', type: 'success', duration: 3000 });
+    notify.success({ message: '科目余额表已导出', duration: 3000 });
   } catch {
     // 拦截器已 toast
   } finally {
@@ -377,7 +378,7 @@ async function handleBalanceExport() {
 
 async function handleKingdeeImportTemplate() {
   if (!canExport.value) {
-    ElMessage({ message: '请先选择日期范围', type: 'warning', duration: 3000 });
+    notify.warning({ message: '请先选择日期范围', duration: 3000 });
     return;
   }
   if (!factoryId.value) return;
@@ -399,9 +400,8 @@ async function handleKingdeeImportTemplate() {
       ? 'kingdee_kis_voucher'
       : 'kingdee_yxsky_import_template';
     downloadBlob(response, `${filePrefix}_${startDate}_${endDate}.${edition.ext}`);
-    ElMessage({
+    notify.success({
       message: `${edition.label}导入文件已导出`,
-      type: 'success',
       duration: 3000,
     });
   } catch {
@@ -414,7 +414,7 @@ async function handleKingdeeImportTemplate() {
 async function handleLedgerExport(report: LedgerReportDefinition) {
   if (report.type === 'incomeStatement' && !canViewStatementAmounts.value) return;
   if (!canExport.value) {
-    ElMessage({ message: '请先选择日期范围', type: 'warning', duration: 3000 });
+    notify.warning({ message: '请先选择日期范围', duration: 3000 });
     return;
   }
   if (!factoryId.value) return;
@@ -432,7 +432,7 @@ async function handleLedgerExport(report: LedgerReportDefinition) {
     );
 
     downloadBlob(response, `${report.fallbackPrefix}_${startDate}_${endDate}.xlsx`);
-    ElMessage({ message: `${report.label}已导出`, type: 'success', duration: 3000 });
+    notify.success({ message: `${report.label}已导出`, duration: 3000 });
   } catch {
     // 拦截器已 toast；试算平衡不平会透出后端 409 message
   } finally {
@@ -467,7 +467,7 @@ async function handleConfigSave() {
         configForm.value
       );
       if (res.success) {
-        ElMessage({ message: '导出配置已创建', type: 'success', duration: 3000 });
+        notify.success({ message: '导出配置已创建', duration: 3000 });
         configDialogVisible.value = false;
         await loadConfigs();
       }
@@ -477,7 +477,7 @@ async function handleConfigSave() {
         configForm.value
       );
       if (res.success) {
-        ElMessage({ message: '导出配置已更新', type: 'success', duration: 3000 });
+        notify.success({ message: '导出配置已更新', duration: 3000 });
         configDialogVisible.value = false;
         await loadConfigs();
       }
@@ -502,7 +502,7 @@ async function handleConfigDelete(row: VoucherExportConfigDTO) {
   try {
     const res = await del(`/${factoryId.value}/finance/export-config/${row.id}`);
     if (res.success) {
-      ElMessage({ message: '删除成功', type: 'success', duration: 3000 });
+      notify.success({ message: '删除成功', duration: 3000 });
       await loadConfigs();
     }
   } catch {
@@ -529,15 +529,15 @@ async function handleMappingSave() {
   if (!factoryId.value) return;
   // fool-proof Rule 1: 字段级校验, 不静默丢给后端报晦涩错误.
   if (!mappingForm.value.settlementType) {
-    ElMessage.warning('请选择结算方式');
+    notify.warning('请选择结算方式');
     return;
   }
   if (!mappingForm.value.debitSubjectCode) {
-    ElMessage.warning('请填写借方科目代码');
+    notify.warning('请填写借方科目代码');
     return;
   }
   if (!mappingForm.value.creditSubjectCode) {
-    ElMessage.warning('请填写贷方科目代码');
+    notify.warning('请填写贷方科目代码');
     return;
   }
   mappingSaveLoading.value = true;
@@ -547,7 +547,7 @@ async function handleMappingSave() {
       mappingForm.value
     );
     if (res.success) {
-      ElMessage({ message: '科目映射已保存', type: 'success', duration: 3000 });
+      notify.success({ message: '科目映射已保存', duration: 3000 });
       mappingDialogVisible.value = false;
       await loadMappings();
     }
@@ -571,7 +571,7 @@ async function handleMappingDelete(row: VoucherSubjectMappingDTO) {
   try {
     const res = await del(`/${factoryId.value}/finance/subject-mappings/${row.id}`);
     if (res.success) {
-      ElMessage({ message: '删除成功', type: 'success', duration: 3000 });
+      notify.success({ message: '删除成功', duration: 3000 });
       await loadMappings();
     }
   } catch {

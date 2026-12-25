@@ -62,7 +62,10 @@ onMounted(load);
       :title="t('common.dashboard.amountsHidden')"
     />
 
-    <div v-loading="loading" class="kpi-grid" v-if="data">
+    <div v-if="data" :aria-busy="loading" class="kpi-grid" :class="{ 'is-loading': loading }">
+      <div v-if="loading" class="loading-overlay" role="status" aria-live="polite">
+        <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+      </div>
       <UCard>
         <div class="label">月份</div><div class="value">{{ data.yearMonth }}</div>
       </UCard>
@@ -118,15 +121,26 @@ onMounted(load);
   padding: 16px;
   .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; h2 { margin: 0; } }
   .kpi-grid {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
     gap: 16px;
     margin-bottom: 24px;
-    .label { color: #909399; font-size: 13px; margin-bottom: 6px; }
+    &.is-loading { opacity: 0.6; }
+    .label { color: var(--cs-muted); font-size: 13px; margin-bottom: 6px; }
     .value { font-size: 20px; font-weight: 600; }
     .primary { color: var(--cs-primary); }
     .success { color: #67c23a; }
     .warning { color: #e6a23c; }
+  }
+  .loading-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1;
+    pointer-events: none;
   }
   .daily-table h4 { margin: 0 0 12px 0; }
 }

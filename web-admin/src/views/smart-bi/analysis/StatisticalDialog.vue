@@ -1,22 +1,22 @@
 <template>
-  <el-dialog v-model="modelVisible" title="因果分析" width="90%" top="3vh" destroy-on-close @close="onClose">
+  <CompatDialog v-model="modelVisible" title="因果分析" width="90%" top="3vh" destroy-on-close @close="onClose">
     <!-- Sheet 选择器 -->
     <div v-if="!loading && !result" class="yoy-sheet-selector">
-      <p style="margin-bottom: 12px; color: var(--color-text-regular, #606266);">选择要分析的报表：</p>
+      <p style="margin-bottom: 12px; color: var(--cs-muted);">选择要分析的报表：</p>
       <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-        <el-button
+        <CompatButton
           v-for="sheet in availableSheets"
           :key="sheet.uploadId"
           @click="onRunForSheet(sheet)"
           size="default"
         >
           {{ getSheetDisplayName(sheet) }}
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <div v-else-if="loading" class="cross-sheet-loading">
-      <el-icon class="is-loading" :size="48"><Loading /></el-icon>
+      <CompatIcon class="animate-spin" :size="48" icon="i-lucide-loader-circle" />
       <p>正在进行统计分析...</p>
     </div>
 
@@ -30,12 +30,12 @@
         <div v-if="result.correlations.strongPositive?.length || result.correlations.strongNegative?.length" class="stat-pairs">
           <h4>关键相关性发现</h4>
           <div class="stat-pair-list">
-            <el-tag v-for="(pair, i) in result.correlations.strongPositive" :key="'pos-'+i" type="success" effect="light" size="default" style="margin: 4px;">
+            <CompatTag v-for="(pair, i) in result.correlations.strongPositive" :key="'pos-'+i" type="success" effect="light" size="default" style="margin: 4px;">
               {{ pair.var1 }} &harr; {{ pair.var2 }} (r={{ pair.correlation.toFixed(2) }}, 强正相关)
-            </el-tag>
-            <el-tag v-for="(pair, i) in result.correlations.strongNegative" :key="'neg-'+i" type="danger" effect="light" size="default" style="margin: 4px;">
+            </CompatTag>
+            <CompatTag v-for="(pair, i) in result.correlations.strongNegative" :key="'neg-'+i" type="danger" effect="light" size="default" style="margin: 4px;">
               {{ pair.var1 }} &harr; {{ pair.var2 }} (r={{ pair.correlation.toFixed(2) }}, 强负相关)
-            </el-tag>
+            </CompatTag>
           </div>
         </div>
       </div>
@@ -43,48 +43,48 @@
       <!-- 分布分析 -->
       <div v-if="Object.keys(result.distributions || {}).length" class="stat-section">
         <h3>分布分析</h3>
-        <el-table :data="distributionTableData" border stripe size="small" max-height="350">
-          <el-table-column prop="column" label="指标" min-width="150" fixed />
-          <el-table-column prop="mean" label="均值" min-width="100" />
-          <el-table-column prop="median" label="中位数" min-width="100" />
-          <el-table-column prop="std" label="标准差" min-width="100" />
-          <el-table-column prop="min" label="最小值" min-width="100" />
-          <el-table-column prop="max" label="最大值" min-width="100" />
-          <el-table-column prop="distributionType" label="分布类型" min-width="120">
+        <CompatTable :data="distributionTableData" border stripe size="small" max-height="350">
+          <CompatTableColumn prop="column" label="指标" min-width="150" fixed />
+          <CompatTableColumn prop="mean" label="均值" min-width="100" />
+          <CompatTableColumn prop="median" label="中位数" min-width="100" />
+          <CompatTableColumn prop="std" label="标准差" min-width="100" />
+          <CompatTableColumn prop="min" label="最小值" min-width="100" />
+          <CompatTableColumn prop="max" label="最大值" min-width="100" />
+          <CompatTableColumn prop="distributionType" label="分布类型" min-width="120">
             <template #default="{ row }">
-              <el-tag :type="row.isNormal ? 'success' : 'warning'" size="small">
+              <CompatTag :type="row.isNormal ? 'success' : 'warning'" size="small">
                 {{ distributionTypeLabel(row.distributionType) }}
-              </el-tag>
+              </CompatTag>
             </template>
-          </el-table-column>
-          <el-table-column prop="cv" label="变异系数" min-width="100" />
-        </el-table>
+          </CompatTableColumn>
+          <CompatTableColumn prop="cv" label="变异系数" min-width="100" />
+        </CompatTable>
       </div>
 
       <!-- 对比分析 (Pareto, 集中度) -->
       <div v-if="Object.keys(result.comparisons || {}).length" class="stat-section">
         <h3>集中度分析</h3>
         <div v-for="(comp, dim) in result.comparisons" :key="dim" class="stat-comparison-card">
-          <el-descriptions :title="`维度: ${dim}`" :column="3" border size="small">
-            <el-descriptions-item label="CR3 (前3集中度)">{{ statFixed(comp.cr3, 1, '%') }}</el-descriptions-item>
-            <el-descriptions-item label="CR5 (前5集中度)">{{ statFixed(comp.cr5, 1, '%') }}</el-descriptions-item>
-            <el-descriptions-item label="基尼系数">{{ statFixed(comp.giniCoefficient, 3) }}</el-descriptions-item>
-            <el-descriptions-item label="帕累托数量">{{ statCount(comp.paretoCount) }} / {{ statCount(comp.totalItems) }}</el-descriptions-item>
-            <el-descriptions-item label="帕累托比例">{{ statFixed(comp.paretoRatio, 1, '%') }}</el-descriptions-item>
-            <el-descriptions-item label="度量">{{ comp.measure }}</el-descriptions-item>
-          </el-descriptions>
+          <CompatDescriptions :title="`维度: ${dim}`" :column="3" border size="small">
+            <CompatDescriptionsItem label="CR3 (前3集中度)">{{ statFixed(comp.cr3, 1, '%') }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="CR5 (前5集中度)">{{ statFixed(comp.cr5, 1, '%') }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="基尼系数">{{ statFixed(comp.giniCoefficient, 3) }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="帕累托数量">{{ statCount(comp.paretoCount) }} / {{ statCount(comp.totalItems) }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="帕累托比例">{{ statFixed(comp.paretoRatio, 1, '%') }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="度量">{{ comp.measure }}</CompatDescriptionsItem>
+          </CompatDescriptions>
           <div class="stat-top-bottom">
             <div>
               <h5>Top 3</h5>
-              <el-tag v-for="(val, key) in comp.top3" :key="'top-'+key" type="success" effect="plain" style="margin: 2px;">
+              <CompatTag v-for="(val, key) in comp.top3" :key="'top-'+key" type="success" effect="plain" style="margin: 2px;">
                 {{ key }}: {{ Number(val).toLocaleString() }}
-              </el-tag>
+              </CompatTag>
             </div>
             <div>
               <h5>Bottom 3</h5>
-              <el-tag v-for="(val, key) in comp.bottom3" :key="'bot-'+key" type="info" effect="plain" style="margin: 2px;">
+              <CompatTag v-for="(val, key) in comp.bottom3" :key="'bot-'+key" type="info" effect="plain" style="margin: 2px;">
                 {{ key }}: {{ Number(val).toLocaleString() }}
-              </el-tag>
+              </CompatTag>
             </div>
           </div>
         </div>
@@ -94,33 +94,43 @@
       <div v-if="Object.keys(result.outlierSummary || {}).length" class="stat-section">
         <h3>异常值检测</h3>
         <div class="stat-outlier-list">
-          <el-tag v-for="(info, col) in result.outlierSummary" :key="col" type="warning" effect="light" style="margin: 4px;">
+          <CompatTag v-for="(info, col) in result.outlierSummary" :key="col" type="warning" effect="light" style="margin: 4px;">
             {{ col }}: {{ info.count }} 个异常值
-          </el-tag>
+          </CompatTag>
         </div>
       </div>
 
-      <div style="margin-top: 12px; color: var(--color-text-secondary, #909399); font-size: 12px;">
+      <div style="margin-top: 12px; color: var(--cs-muted); font-size: 12px;">
         分析耗时: {{ result.processingTimeMs }}ms
       </div>
     </div>
 
     <div v-else-if="result && !result.success">
-      <el-empty :description="result.error || '分析失败'" />
+      <CompatEmpty :description="result.error || '分析失败'" />
     </div>
 
     <template #footer>
       <div v-if="result">
-        <el-button @click="onReset">返回选择</el-button>
-        <el-button v-if="result.success" type="primary" @click="modelVisible = false">关闭</el-button>
+        <CompatButton @click="onReset">返回选择</CompatButton>
+        <CompatButton v-if="result.success" type="primary" @click="modelVisible = false">关闭</CompatButton>
       </div>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Loading } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatEmpty,
+  CompatIcon,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
 import { statCount, statFixed } from '@/utils/priceMask';
 import type { StatisticalResult, SheetResult } from '@/api/smartbi';
 

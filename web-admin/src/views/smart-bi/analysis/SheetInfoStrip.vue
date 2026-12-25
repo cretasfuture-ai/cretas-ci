@@ -1,20 +1,20 @@
 <template>
   <div class="sheet-info">
-    <el-descriptions :column="3" border>
-      <el-descriptions-item label="数据类型">
-        <el-tag>{{ dataTypeLabel }}</el-tag>
-      </el-descriptions-item>
-      <el-descriptions-item label="推荐图表">
-        <el-tag v-if="chartNotice" type="info">{{ chartNotice }}</el-tag>
-        <el-tag v-else type="success">{{ chartTypeLabel }}</el-tag>
-      </el-descriptions-item>
-      <el-descriptions-item label="保存行数">
+    <CompatDescriptions :column="3" border>
+      <CompatDescriptionsItem label="数据类型">
+        <CompatTag>{{ dataTypeLabel }}</CompatTag>
+      </CompatDescriptionsItem>
+      <CompatDescriptionsItem label="推荐图表">
+        <CompatTag v-if="chartNotice" type="info">{{ chartNotice }}</CompatTag>
+        <CompatTag v-else type="success">{{ chartTypeLabel }}</CompatTag>
+      </CompatDescriptionsItem>
+      <CompatDescriptionsItem label="保存行数">
         {{ savedRows }}
-      </el-descriptions-item>
-    </el-descriptions>
+      </CompatDescriptionsItem>
+    </CompatDescriptions>
 
     <!-- 显示编制说明（如有） -->
-    <el-alert
+    <CompatAlert
       v-if="description"
       title="编制说明"
       type="info"
@@ -28,6 +28,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import { CompatAlert, CompatDescriptions, CompatDescriptionsItem, CompatTag } from '@/components/compat';
 
 const props = defineProps<{
   detectedDataType?: string;

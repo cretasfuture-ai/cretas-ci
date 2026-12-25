@@ -1,27 +1,27 @@
 <template>
-  <el-dialog v-model="visible" title="年度同比分析" width="90%" top="3vh">
+  <CompatDialog v-model="visible" title="年度同比分析" width="90%" top="3vh">
     <!-- Sheet 选择器 -->
     <div v-if="!loading && !result" class="yoy-sheet-selector">
-      <p style="margin-bottom: 12px; color: var(--color-text-regular, #606266);">选择要进行同比分析的报表：</p>
+      <p style="margin-bottom: 12px; color: var(--cs-muted);">选择要进行同比分析的报表：</p>
       <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-        <el-button
+        <CompatButton
           v-for="sheet in availableSheets"
           :key="sheet.uploadId"
           @click="runForSheet(sheet)"
           size="default"
         >
           {{ getSheetDisplayName(sheet) }}
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <div v-if="loading" class="cross-sheet-loading">
-      <el-icon class="is-loading" :size="48"><Loading /></el-icon>
+      <CompatIcon class="animate-spin" :size="48" icon="i-lucide-loader-circle" />
       <p>正在查询历史数据并生成同比分析...</p>
     </div>
 
     <div v-else-if="result && result.success && result.comparison.length > 0">
-      <div style="margin-bottom: 16px; color: var(--color-text-secondary, #909399); font-size: 13px;">
+      <div style="margin-bottom: 16px; color: var(--cs-muted); font-size: 13px;">
         <span v-if="result.currentPeriod">当期: {{ result.currentPeriod }}</span>
         <span v-if="result.comparePeriod"> vs 对比期: {{ result.comparePeriod }}</span>
       </div>
@@ -44,23 +44,25 @@
     </div>
 
     <div v-else-if="result && !result.success">
-      <el-empty :description="result.error || '同比分析失败'" />
+      <CompatEmpty :description="result.error || '同比分析失败'" />
     </div>
 
     <div v-else-if="result && result.comparison.length === 0">
-      <el-empty description="未找到可对比的历史数据。请确保已上传不同期间的同类报表。" />
+      <CompatEmpty description="未找到可对比的历史数据。请确保已上传不同期间的同类报表。" />
     </div>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, defineAsyncComponent } from 'vue';
+import { CompatButton, CompatDialog, CompatEmpty, CompatIcon } from '@/components/compat';
 import { PRICE_MASKED_TEXT, yoyChartRows, yoyMaskedLabels } from '@/utils/priceMask';
-import { ElMessage } from 'element-plus';
-import { Loading } from '@element-plus/icons-vue';
+import { useSmartBiAFeedback } from '../smartBiAFeedback';
 import { yoyComparison } from '@/api/smartbi';
 import type { YoYResult, YoYComparisonItem, SheetResult } from '@/api/smartbi';
 import type { ComparisonData } from '@/components/smartbi/YoYMoMComparisonChart.vue';
+
+const { notify } = useSmartBiAFeedback();
 
 const YoYMoMComparisonChart = defineAsyncComponent(() => import('@/components/smartbi/YoYMoMComparisonChart.vue'));
 
@@ -100,7 +102,7 @@ const open = () => {
 
 const runForSheet = async (sheet: SheetResult) => {
   if (!sheet.uploadId) {
-    ElMessage.warning('该 Sheet 没有持久化数据');
+    notify.warning('该 Sheet 没有持久化数据');
     return;
   }
 

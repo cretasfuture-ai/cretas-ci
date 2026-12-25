@@ -8,7 +8,7 @@
   <div class="rules-list">
     <!-- Header bar -->
     <div class="header-bar">
-      <el-select
+      <CompatSelect
         v-model="scopeFilter"
         placeholder="全部 Scope"
         clearable
@@ -16,23 +16,25 @@
         style="width: 160px"
         @change="load"
       >
-        <el-option label="订单 (ORDER)" value="ORDER" />
-        <el-option label="库存 (INVENTORY)" value="INVENTORY" />
-        <el-option label="客户 (CUSTOMER)" value="CUSTOMER" />
-        <el-option label="自定义 (CUSTOM)" value="CUSTOM" />
-      </el-select>
-      <el-button size="small" @click="load">刷新</el-button>
-      <el-button type="primary" size="small" @click="openCreate">+ 新建规则</el-button>
+        <CompatOption label="订单 (ORDER)" value="ORDER" />
+        <CompatOption label="库存 (INVENTORY)" value="INVENTORY" />
+        <CompatOption label="客户 (CUSTOMER)" value="CUSTOMER" />
+        <CompatOption label="自定义 (CUSTOM)" value="CUSTOM" />
+      </CompatSelect>
+      <CompatButton size="small" @click="load">刷新</CompatButton>
+      <CompatButton type="primary" size="small" @click="openCreate">+ 新建规则</CompatButton>
     </div>
 
     <!-- Loading -->
-    <div v-if="loading" v-loading="loading" class="loading-area" />
+    <div v-if="loading" :aria-busy="loading ? 'true' : undefined" class="loading-area">
+      <UIcon name="i-lucide-loader-circle" class="animate-spin text-2xl text-muted" />
+    </div>
 
     <!-- Empty (whole list) -->
     <div v-else-if="rules.length === 0" class="empty-state">
-      <el-empty description="当前工厂还没有业务规则">
-        <el-button type="primary" @click="openCreate">+ 新建第一条规则</el-button>
-      </el-empty>
+      <CompatEmpty description="当前工厂还没有业务规则">
+        <CompatButton type="primary" @click="openCreate">+ 新建第一条规则</CompatButton>
+      </CompatEmpty>
     </div>
 
     <!-- Grouped by scope -->
@@ -46,46 +48,46 @@
           <span class="scope-title">{{ scopeLabel(scope) }} ({{ scope }})</span>
           <span class="scope-count">共 {{ groupedRules[scope].length }} 条</span>
         </div>
-        <el-table
+        <CompatTable
           v-if="groupedRules[scope].length > 0"
           :data="groupedRules[scope]"
           border
           size="small"
           stripe
         >
-          <el-table-column label="优先级" prop="priority" width="80" align="center" />
-          <el-table-column label="规则代码" prop="ruleCode" width="180">
+          <CompatTableColumn label="优先级" prop="priority" width="80" align="center" />
+          <CompatTableColumn label="规则代码" prop="ruleCode" width="180">
             <template #default="{ row }">
               <span class="rule-code">{{ row.ruleCode }}</span>
             </template>
-          </el-table-column>
-          <el-table-column label="规则名称" prop="ruleName" min-width="160" />
-          <el-table-column label="动作" width="120">
+          </CompatTableColumn>
+          <CompatTableColumn label="规则名称" prop="ruleName" min-width="160" />
+          <CompatTableColumn label="动作" width="120">
             <template #default="{ row }">
-              <el-tag :type="actionTagType(row.actionType)" size="small">
+              <CompatTag :type="actionTagType(row.actionType)" size="small">
                 {{ actionLabel(row.actionType) }}
-              </el-tag>
+              </CompatTag>
             </template>
-          </el-table-column>
-          <el-table-column label="启用" width="80" align="center">
+          </CompatTableColumn>
+          <CompatTableColumn label="启用" width="80" align="center">
             <template #default="{ row }">
-              <el-switch
+              <CompatSwitch
                 :model-value="row.enabled"
-                @change="(v: boolean) => onToggle(row, v)"
+                @change="(v) => onToggle(row, Boolean(v))"
               />
             </template>
-          </el-table-column>
-          <el-table-column label="操作" width="240" align="center">
+          </CompatTableColumn>
+          <CompatTableColumn label="操作" width="240" align="center">
             <template #default="{ row }">
-              <el-button link size="small" @click="openEdit(row)">编辑</el-button>
-              <el-button link size="small" type="primary" @click="openTest(row)">测试</el-button>
-              <el-button link size="small" @click="emit('select-logs', row.id!)">日志</el-button>
-              <el-button link size="small" type="danger" @click="onDelete(row)">删除</el-button>
+              <CompatButton link size="small" @click="openEdit(row)">编辑</CompatButton>
+              <CompatButton link size="small" type="primary" @click="openTest(row)">测试</CompatButton>
+              <CompatButton link size="small" @click="emit('select-logs', row.id!)">日志</CompatButton>
+              <CompatButton link size="small" type="danger" @click="onDelete(row)">删除</CompatButton>
             </template>
-          </el-table-column>
-        </el-table>
+          </CompatTableColumn>
+        </CompatTable>
         <div v-else class="empty-scope">
-          <el-button size="small" @click="openCreateForScope(scope)">+ 在 {{ scopeLabel(scope) }} 中新建</el-button>
+          <CompatButton size="small" @click="openCreateForScope(scope)">+ 在 {{ scopeLabel(scope) }} 中新建</CompatButton>
         </div>
       </div>
     </template>
@@ -112,7 +114,17 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  CompatButton,
+  CompatEmpty,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import {
   listBusinessRules,
   toggleBusinessRule,
@@ -123,6 +135,8 @@ import {
 import type { BusinessRule, RuleScope, RuleActionType } from '@/api/businessRuleApi'
 import RuleFormDialog from './RuleFormDialog.vue'
 import RuleTestModal from './RuleTestModal.vue'
+
+const { notify, confirmBox } = usePlatformAFeedback()
 
 const props = defineProps<{
   factoryId: string
@@ -239,7 +253,7 @@ async function onToggle(rule: BusinessRule, _newVal: boolean) {
   if (!rule.id) return
   try {
     await toggleBusinessRule(props.factoryId, rule.id)
-    ElMessage.success(`规则 ${rule.ruleCode} 状态已切换`)
+    notify.success(`规则 ${rule.ruleCode} 状态已切换`)
     await load()
   } catch (e) {
     console.error('[toggleBusinessRule]', e)
@@ -250,14 +264,13 @@ async function onDelete(rule: BusinessRule) {
   if (!rule.id) return
   // Per fool-proof Rule 2 (context): show ruleCode + ruleName in confirm dialog
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确定删除规则 "${rule.ruleName || rule.ruleCode}" (${rule.ruleCode}) 吗？此操作为软删除，可通过数据库恢复。`,
       '删除规则',
       {
         type: 'warning',
         confirmButtonText: '删除',
         cancelButtonText: '取消',
-        confirmButtonClass: 'el-button--danger',
       },
     )
   } catch {
@@ -265,7 +278,7 @@ async function onDelete(rule: BusinessRule) {
   }
   try {
     await deleteBusinessRule(props.factoryId, rule.id)
-    ElMessage.success(`规则 ${rule.ruleCode} 已删除`)
+    notify.success(`规则 ${rule.ruleCode} 已删除`)
     await load()
   } catch (e) {
     console.error('[deleteBusinessRule]', e)
@@ -294,6 +307,9 @@ onMounted(load)
 }
 .loading-area {
   height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .empty-state {
   padding: 40px 0;

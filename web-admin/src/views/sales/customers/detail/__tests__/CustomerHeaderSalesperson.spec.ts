@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
-import ElementPlus from 'element-plus';
 import { createPinia, setActivePinia } from 'pinia';
 import { latestOrderSalesperson } from '../latestOrderSalesperson';
 
@@ -12,7 +11,18 @@ import CustomerHeader from '../CustomerHeader.vue';
 
 function mountHeader(props: Record<string, unknown>) {
   setActivePinia(createPinia());
-  return mount(CustomerHeader, { props, global: { plugins: [ElementPlus] } });
+  return mount(CustomerHeader, {
+    props,
+    global: {
+      stubs: {
+        UCard: { template: '<div><slot /></div>' },
+        UIcon: { template: '<i />' },
+        CompatTag: { template: '<span><slot /></span>' },
+        CompatTooltip: { template: '<span><slot /></span>' },
+        CompatSkeleton: { template: '<div />' },
+      },
+    },
+  });
 }
 
 describe('latestOrderSalesperson', () => {

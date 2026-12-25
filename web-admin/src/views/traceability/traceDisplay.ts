@@ -1,7 +1,5 @@
 const { t } = useT();
-import type { Component } from 'vue';
 import dayjs from 'dayjs';
-import { Box, Goods, Operation, QuestionFilled, Van } from '@element-plus/icons-vue';
 import { isRawWorkflowOwnerAnchorName } from '@/constants/rawWorkflowOwnerAnchor';
 import { useT } from '@/i18n-pilot/useT';
 
@@ -202,20 +200,20 @@ export const NODE_TYPE_LABEL: Record<string, string> = {
   get SHIPMENT_RECORD() { return t('traceability.traceability_tracedisplay.text_ade7e323e25f'); },
 };
 
-/** 原料 / 生产 / 成品 / 出货 四种节点的图标 —— 与侧栏「仓储=Box」「生产=Operation」同一族。 */
-export const NODE_TYPE_ICON: Record<string, Component> = {
-  MATERIAL_BATCH: Box,
-  PRODUCTION_BATCH: Operation,
-  FINISHED_BATCH: Goods,
-  SHIPMENT_RECORD: Van,
+/** 原料 / 生产 / 成品 / 出货 四种节点的图标。 */
+export const NODE_TYPE_ICON: Record<string, string> = {
+  MATERIAL_BATCH: 'i-lucide-box',
+  PRODUCTION_BATCH: 'i-lucide-settings',
+  FINISHED_BATCH: 'i-lucide-package',
+  SHIPMENT_RECORD: 'i-lucide-truck',
 };
 
 export function nodeTypeLabel(nodeType: string): string {
   return NODE_TYPE_LABEL[nodeType] ?? nodeType;
 }
 
-export function nodeTypeIcon(nodeType: string): Component {
-  return NODE_TYPE_ICON[nodeType] ?? QuestionFilled;
+export function nodeTypeIcon(nodeType: string): string {
+  return NODE_TYPE_ICON[nodeType] ?? 'i-lucide-circle-help';
 }
 
 /** 既没有批次号、也不许回显内部主键时的诚实说法。⛔ 不拿 nodeId 当兜底。 */

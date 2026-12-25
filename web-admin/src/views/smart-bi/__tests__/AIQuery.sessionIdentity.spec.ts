@@ -11,6 +11,12 @@ vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
   }),
 }));
 vi.mock('@/utils/echarts', () => ({ default: {} }));
+vi.mock('@/views/smart-bi/smartBiAFeedback', () => ({
+  useSmartBiAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn(),
+  }),
+}));
 
 import {
   buildChatSessionStorageKey,

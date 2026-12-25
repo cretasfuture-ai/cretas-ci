@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CompatEmpty, CompatTimeline, CompatTimelineItem } from '@/components/compat';
 import type { CustomerTrackingRecord } from '@/api/customerTracking';
 
 defineProps<{
@@ -8,15 +9,15 @@ defineProps<{
 
 <template>
   <div class="tracking-timeline">
-    <el-empty v-if="!records.length" description="暂无跟踪记录" />
-    <el-timeline v-else>
-      <el-timeline-item
+    <CompatEmpty v-if="!records.length" description="暂无跟踪记录" />
+    <CompatTimeline v-else>
+      <CompatTimelineItem
         v-for="record in records"
         :key="record.id"
         :timestamp="record.recordTime"
         placement="top"
       >
-        <el-card shadow="hover">
+        <UCard>
           <div class="tracking-timeline-header">
             <span class="tracking-timeline-recorder">{{ record.recorderName || '未署名' }}</span>
             <span v-if="record.contactPerson" class="tracking-timeline-contact">
@@ -33,9 +34,9 @@ defineProps<{
           <div v-if="record.remark" class="tracking-timeline-meta">
             备注: {{ record.remark }}
           </div>
-        </el-card>
-      </el-timeline-item>
-    </el-timeline>
+        </UCard>
+      </CompatTimelineItem>
+    </CompatTimeline>
   </div>
 </template>
 

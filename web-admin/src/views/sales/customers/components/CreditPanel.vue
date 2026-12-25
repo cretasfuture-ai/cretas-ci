@@ -13,7 +13,7 @@ const { t } = useT();
  */
 import { ref, computed, watch, onMounted } from 'vue';
 import { get } from '@/api/request';
-import { Warning, CircleClose, CircleCheck } from '@element-plus/icons-vue';
+import { CompatButton, CompatProgress, CompatTag } from '@/components/compat';
 import { useAuthStore } from '@/store/modules/auth';
 
 interface CreditStatusDTO {
@@ -78,22 +78,32 @@ watch(
 
 // R1: severity 颜色映射 (green/yellow/red)
 const severityColor = computed(() => {
-  if (!data.value) return '#909399';
+  if (!data.value) return 'var(--cs-muted)';
   switch (data.value.severity) {
-    case 'green': return '#67c23a';
-    case 'yellow': return '#e6a23c';
-    case 'red': return '#f56c6c';
-    default: return '#909399';
+    case 'green': return 'var(--cs-success)';
+    case 'yellow': return 'var(--cs-warning)';
+    case 'red': return 'var(--cs-danger)';
+    default: return 'var(--cs-muted)';
+  }
+});
+
+const severityStatus = computed(() => {
+  if (!data.value) return undefined;
+  switch (data.value.severity) {
+    case 'green': return 'success';
+    case 'yellow': return 'warning';
+    case 'red': return 'exception';
+    default: return undefined;
   }
 });
 
 const severityIcon = computed(() => {
-  if (!data.value) return CircleCheck;
+  if (!data.value) return 'i-lucide-circle-check';
   switch (data.value.severity) {
-    case 'green': return CircleCheck;
-    case 'yellow': return Warning;
-    case 'red': return CircleClose;
-    default: return CircleCheck;
+    case 'green': return 'i-lucide-circle-check';
+    case 'yellow': return 'i-lucide-triangle-alert';
+    case 'red': return 'i-lucide-circle-x';
+    default: return 'i-lucide-circle-check';
   }
 });
 
@@ -130,16 +140,19 @@ function formatMoney(v: number | null): string {
 </script>
 
 <template>
-  <div class="credit-panel" v-loading="loading">
-    <div v-if="error" class="credit-error">
-      <el-icon><CircleClose /></el-icon>
+  <div class="credit-panel" :aria-busy="loading">
+    <div v-if="loading" class="credit-loading">
+      <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
+    </div>
+    <div v-else-if="error" class="credit-error">
+      <UIcon name="i-lucide-circle-x" class="size-4" />
       <span>{{ error }}</span>
     </div>
     <div v-else-if="data" class="credit-content">
       <!-- 标题 + 状态 tag -->
       <div class="credit-header">
         <span class="credit-title">{{ t('sales.creditpanel.text_1cb90b6ed074') }}</span>
-        <el-tag :type="statusTagType" size="small">{{ statusLabel }}</el-tag>
+        <CompatTag :type="statusTagType" size="small">{{ statusLabel }}</CompatTag>
         <span class="credit-period">{{ t('sales.creditpanel.text_d748f2b4be12', { value1: data.creditPeriodDays ?? '-' }) }}</span>
       </div>
 
@@ -163,26 +176,27 @@ function formatMoney(v: number | null): string {
 
       <!-- R1: 进度条 -->
       <div v-if="data.creditLimit !== null" class="credit-progress">
-        <el-progress
+        <CompatProgress
           :percentage="utilizationPct"
-          :color="severityColor"
+          :status="severityStatus"
           :stroke-width="10"
           :show-text="true"
-          :format="(p: number) => t('sales.creditpanel.message_3f95d3d3f73d', { value1: String(p) })"
-        />
+        >
+          {{ t('sales.creditpanel.message_3f95d3d3f73d', { value1: String(utilizationPct) }) }}
+        </CompatProgress>
       </div>
 
       <!-- R2 + R5: action hint with 客户名称 context -->
       <div class="credit-hint" :style="{ color: severityColor }">
-        <el-icon><component :is="severityIcon" /></el-icon>
+        <UIcon :name="severityIcon" class="size-4 shrink-0" />
         <span>{{ data.suggestedAction }}</span>
       </div>
 
       <!-- R5: SUSPENDED 状态 CTA -->
       <div v-if="data.creditStatus === 'SUSPENDED'" class="credit-cta">
-        <el-button type="danger" size="small" plain disabled>
+        <CompatButton type="danger" size="small" plain disabled>
           {{ t('sales.creditpanel.text_85bdcb37443c') }}
-        </el-button>
+        </CompatButton>
       </div>
     </div>
   </div>
@@ -190,18 +204,26 @@ function formatMoney(v: number | null): string {
 
 <style scoped lang="scss">
 .credit-panel {
-  background: var(--el-fill-color-light, #f5f7fa);
+  background: var(--cs-surface-subtle);
   border-radius: 6px;
   padding: 14px 16px;
   margin-bottom: 12px;
   min-height: 60px;
 }
 
+.credit-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  color: var(--cs-muted);
+}
+
 .credit-error {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--el-color-warning, #e6a23c);
+  color: var(--cs-warning);
   font-size: 13px;
 }
 
@@ -214,13 +236,13 @@ function formatMoney(v: number | null): string {
   .credit-title {
     font-weight: 600;
     font-size: 14px;
-    color: var(--text-color-primary, #303133);
+    color: var(--cs-text);
   }
 
   .credit-period {
     margin-left: auto;
     font-size: 12px;
-    color: var(--text-color-secondary, #909399);
+    color: var(--cs-muted);
   }
 }
 
@@ -235,14 +257,14 @@ function formatMoney(v: number | null): string {
 
   .credit-kpi-label {
     font-size: 12px;
-    color: var(--text-color-secondary, #909399);
+    color: var(--cs-muted);
     margin-bottom: 4px;
   }
 
   .credit-kpi-value {
     font-size: 15px;
     font-weight: 600;
-    color: var(--text-color-primary, #303133);
+    color: var(--cs-text);
   }
 }
 

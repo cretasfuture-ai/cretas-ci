@@ -14,7 +14,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post, put } from '@/api/request';
-import { ElMessage } from 'element-plus';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
 import { formatAmount } from '@/utils/tableFormatters';
 import { handleCatchError } from '@/utils/errorToast';
 import type { TableRow } from '@/types/api';
@@ -25,6 +25,7 @@ import type { CsTableColumn } from '@/types/csTable';
 import SalesConfirmModal from '../components/SalesConfirmModal.vue';
 import { useSalesPickers } from '../components/useSalesPickers';
 
+const { notify } = useSalesFeedback();
 const authStore = useAuthStore();
 const router = useRouter();
 const permissionStore = usePermissionStore();
@@ -172,20 +173,20 @@ function openCreateDialog() {
 async function handleCreate() {
   if (submitting.value) return;
   if (!createForm.value.customerId || !createForm.value.productTypeId) {
-    return ElMessage.warning('客户和产品必填');
+    return notify.warning('客户和产品必填');
   }
   if (!createForm.value.quotedByName) {
-    return ElMessage.warning('销售运营报价人必填 (客户原话: 必须指定到人不是岗位)');
+    return notify.warning('销售运营报价人必填 (客户原话: 必须指定到人不是岗位)');
   }
   submitting.value = true;
   try {
     const res = await post(`/${factoryId.value}/quotes`, createForm.value);
     if (res.success) {
-      ElMessage.success(`报价单已创建: ${res.data?.quoteNo}, 已分配给 ${createForm.value.quotedByName}`);
+      notify.success(`报价单已创建: ${res.data?.quoteNo}, 已分配给 ${createForm.value.quotedByName}`);
       createDialogVisible.value = false;
       loadData();
     } else {
-      ElMessage.error(res.message || '创建失败');
+      notify.error(res.message || '创建失败');
     }
   } catch (e) {
     // UX polish (2026-05-20): interceptor handles 4xx/5xx with backend message;
@@ -217,7 +218,7 @@ function openSubmitPriceDialog(row: TableRow) {
 async function handleSubmitPrice() {
   if (submitting.value) return;
   if (!submitPriceForm.value.unitPrice || submitPriceForm.value.unitPrice <= 0) {
-    return ElMessage.warning('单价必须 > 0');
+    return notify.warning('单价必须 > 0');
   }
   submitting.value = true;
   try {
@@ -228,11 +229,11 @@ async function handleSubmitPrice() {
     });
     if (res.success) {
       const margin = res.data?.marginRate ? `(毛利率 ${(Number(res.data.marginRate) * 100).toFixed(2)}%)` : '';
-      ElMessage.success(`报价已提交审批 ${margin}`);
+      notify.success(`报价已提交审批 ${margin}`);
       submitPriceDialogVisible.value = false;
       loadData();
     } else {
-      ElMessage.error(res.message || '提交失败');
+      notify.error(res.message || '提交失败');
     }
   } catch (e) {
     // Interceptor shows specific toast; dedupe fallback
@@ -261,10 +262,10 @@ async function handleApprove(row: TableRow) {
       comment: comment || '',
     });
     if (res.success) {
-      ElMessage.success('已审批通过, 销售可下单');
+      notify.success('已审批通过, 销售可下单');
       loadData();
     } else {
-      ElMessage.error(res.message || '审批失败');
+      notify.error(res.message || '审批失败');
     }
   } catch (e) { console.error('[失败]', e); }
   finally { submitting.value = false; }
@@ -287,10 +288,10 @@ async function handleReject(row: TableRow) {
       reason,
     });
     if (res.success) {
-      ElMessage.success('已驳回');
+      notify.success('已驳回');
       loadData();
     } else {
-      ElMessage.error(res.message || '驳回失败');
+      notify.error(res.message || '驳回失败');
     }
   } catch (e) { console.error('[失败]', e); }
   finally { submitting.value = false; }
@@ -309,10 +310,10 @@ async function handleRevise(row: TableRow) {
   try {
     const res = await put(`/${factoryId.value}/quotes/${row.id}/revise`, { reason });
     if (res.success) {
-      ElMessage.success(`已发起重新报价 (第 ${res.data?.revisionCount || 1} 次修订)`);
+      notify.success(`已发起重新报价 (第 ${res.data?.revisionCount || 1} 次修订)`);
       loadData();
     } else {
-      ElMessage.error(res.message || '修订失败');
+      notify.error(res.message || '修订失败');
     }
   } catch (e) { console.error('[失败]', e); }
   finally { submitting.value = false; }

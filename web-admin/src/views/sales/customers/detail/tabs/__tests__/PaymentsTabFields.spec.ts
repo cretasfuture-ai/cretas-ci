@@ -4,6 +4,14 @@ import { ref } from 'vue';
 import { customerTabStubs } from './customerTabStubs';
 import PaymentsTab from '../PaymentsTab.vue';
 
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/request', () => ({ get: vi.fn(async () => ({ success:true, data:{
   content:[{id:'I1',paymentNumber:'PAY-20261016-0001',amount:62,status:'PENDING',paymentMethod:'BANK_TRANSFER',paymentDate:'2026-10-16',remark:'scope receipt'}],
   totalElements:1,totalPages:1,page:1,size:20,

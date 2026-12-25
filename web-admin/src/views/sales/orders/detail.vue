@@ -33,7 +33,8 @@ import type { Attachment } from '@/api/attachment';
 import { physicalReturnsByProduct } from './salesReturnAvailability';
 import { getSalesOrderDocumentTrace } from '@/api/documentTrace';
 import { useCreateAndReturn } from '@/composables/useCreateAndReturn';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
+const { notify, confirmBox, promptBox } = useSalesFeedback();
 import { confirmPackagingConversion, mismatchConfirmLines } from '@/views/sales/packagingConversion';
 import CsDateField from '@/components/cs/CsDateField.vue';
 import { badgeColor, type CsBadgeColor, type ElementTagType } from '@/utils/csBadge';
@@ -676,7 +677,7 @@ const deliveryColumns = computed<TableColumn<TableRow>[]>(() => {
   ];
   return cols.filter((c): c is TableColumn<TableRow> => c !== false);
 });
-/** 刚创建的发货单行高亮 (原 el-table :row-class-name)。 */
+/** 刚创建的发货单行高亮 (原 table :row-class-name)。 */
 const deliveryTableMeta = { class: { tr: (row: { original: TableRow }) => deliveryRowClass({ row: row.original }) } };
 const paymentColumns = computed<TableColumn<TableRow>[]>(() => {
   const cols: (TableColumn<TableRow> | false)[] = [
@@ -728,7 +729,7 @@ const returnItemColumns: TableColumn<ReturnDialogItem>[] = [
   { id: 'reason', header: '行原因' },
 ];
 
-// 回款凭证 / 发票 PDF: 原 el-upload 换成原生文件选择 (弹层整体是 UModal, 里面不放 Element 控件)
+// 回款凭证 / 发票 PDF: 原 upload 换成原生文件选择 (弹层整体是 UModal, 里面不放 Element 控件)
 function onReceiptPicked(e: Event) {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0];
@@ -745,8 +746,8 @@ function onIssuePdfDropped(e: DragEvent) {
   if (file) handleFileChange({ raw: file });
 }
 /**
- * Nuxt UI 的模态层关闭动画结束前, body 带 pointer-events:none, 此时弹 ElMessageBox 点不了。
- * 在关弹层后立刻要弹 ElMessageBox 的地方先等它解除 (最多 1.2 秒)。
+ * Nuxt UI 的模态层关闭动画结束前, body 带 pointer-events:none, 此时弹 confirm dialog 点不了。
+ * 在关弹层后立刻要弹 confirm dialog 的地方先等它解除 (最多 1.2 秒)。
  */
 async function waitOverlayReleased(): Promise<void> {
   await nextTick();
@@ -835,7 +836,7 @@ async function loadSuppliedMaterialOptions() {
     suppliedMaterialOptions.value = Array.isArray(data) ? data : Array.isArray(data?.content) ? data.content : [];
   } catch {
     suppliedMaterialOptions.value = [];
-    ElMessage.error('客供物料分类加载失败，请刷新后重试');
+    notify.error('客供物料分类加载失败，请刷新后重试');
   }
 }
 
@@ -874,9 +875,9 @@ function goCreateProductType() {
 async function saveEditItems() {
   if (!factoryId.value || !orderId.value || editItemsSaving.value) return;
   const invalidQtyIndex = editItemsRows.value.findIndex(row => row.productTypeId && !quantityIsValid(row.quantity));
-  if (invalidQtyIndex >= 0) return ElMessage.warning(t('validation.order.rowMinimumQuantity', { row: invalidQtyIndex + 1 }));
+  if (invalidQtyIndex >= 0) return notify.warning(t('validation.order.rowMinimumQuantity', { row: invalidQtyIndex + 1 }));
   if (editItemsRows.value.some(row => row.productTypeId && !salesTaxRateIsValid(row.taxRate))) {
-    return ElMessage.warning(t('validation.order.salesTaxRange'));
+    return notify.warning(t('validation.order.salesTaxRange'));
   }
   const items = editItemsRows.value
     .filter((r) => r.productTypeId)
@@ -884,7 +885,7 @@ async function saveEditItems() {
     .map(({ taxIncludedUnitPrice: _taxIncludedUnitPrice, ...r }) => ({
       ...r, quantity: r.quantity ?? 0, unitPrice: r.unitPrice ?? 0, taxRate: r.taxRate ?? 0,
     }));
-  if (items.length === 0) { ElMessage.warning('请至少添加一个产品行'); return; }
+  if (items.length === 0) { notify.warning('请至少添加一个产品行'); return; }
   editItemsSaving.value = true;
   try {
     // 🔴 2026-08-07 走客供料全流程时撞到的死结:
@@ -905,7 +906,7 @@ async function saveEditItems() {
       version: current?.version,
     });
     if (res.success) {
-      ElMessage.success('产品行已保存');
+      notify.success('产品行已保存');
       editItemsVisible.value = false;
       await loadOrder();
     }
@@ -1247,9 +1248,10 @@ async function handleAction(action: string) {
   const a = map[action];
   if (!a) return;
   try {
-    await ElMessageBox.confirm(actionConfirmMessage(action, a.label), '操作确认', {
+    await confirmBox(actionConfirmMessage(action, a.label), '操作确认', {
       confirmButtonText: action === 'cancel' ? '确认取消' : '提交并判定',
       cancelButtonText: '返回',
+      confirmButtonClass: 'sales-order-action-confirm-btn',
       type: action === 'cancel' ? 'warning' : 'info',
     });
   } catch { return; }
@@ -1257,12 +1259,12 @@ async function handleAction(action: string) {
   try {
     const res = await post(a.url);
     if (res.success) {
-      ElMessage.success(action === 'cancel'
+      notify.success(action === 'cancel'
         ? t('sales.orders_detail.cancelledWithBackgroundRelease')
         : actionSuccessMessage(action, a.label, res));
       await Promise.all([loadOrder(), loadApprovalProgress()]);
     }
-    else { ElMessage.error(res.message || `${a.label}失败，请重试`); }
+    else { notify.error(res.message || `${a.label}失败，请重试`); }
   } catch (e) { handleCatchError(e, `${a.label}失败，请检查网络`); }
   finally { submitting.value = false; }
 }
@@ -1273,7 +1275,7 @@ async function handleAction(action: string) {
 // 是 plan 开始生产后的联动), 只承担"导航 + 提示"职责, 避免前端伪装后端未实现的能力。
 async function handleStartProduction() {
   if (!order.value || productionAction.value.disabled) return;
-  ElMessage.info(`请为订单 ${order.value.orderNumber || orderId.value} 创建生产计划`);
+  notify.info(`请为订单 ${order.value.orderNumber || orderId.value} 创建生产计划`);
   await router.push({
     path: '/production/plans',
     query: { salesOrderId: String(orderId.value), action: 'create' },
@@ -1312,14 +1314,14 @@ function openDeliveryDialog() {
   deliveryIdempotencyKey.value = `web-delivery-${orderId.value}-${Date.now()}`;
   deliveryDialogVisible.value = true;
   if (!address) {
-    ElMessage.warning('客户/订单未维护收货地址，请为本次发货单补充发货地址');
+    notify.warning('客户/订单未维护收货地址，请为本次发货单补充发货地址');
   }
 }
 
 // T-RTA (issue #531): F006 客户反馈 — open return-order dialog from sales order detail.
 function openReturnDialog() {
   if (!order.value?.items?.length) {
-    ElMessage.warning('订单无明细, 无法发起退货');
+    notify.warning('订单无明细, 无法发起退货');
     return;
   }
   returnForm.value = {
@@ -1353,15 +1355,15 @@ async function handleCreateReturn() {
   if (returnSubmitting.value) return;
   const selectedItems = returnForm.value.items.filter((i) => i.selected && i.quantity > 0);
   if (selectedItems.length === 0) {
-    ElMessage.warning('请至少选择一行并填写退货数量');
+    notify.warning('请至少选择一行并填写退货数量');
     return;
   }
   if (!returnForm.value.reasonCategory) {
-    ElMessage.warning('请选择退货原因');
+    notify.warning('请选择退货原因');
     return;
   }
   if (!returnForm.value.reason.trim()) {
-    ElMessage.warning('请填写退货原因');
+    notify.warning('请填写退货原因');
     return;
   }
   // Quantity caps: each row's quantity should not exceed maxQuantity (delivered).
@@ -1370,11 +1372,11 @@ async function handleCreateReturn() {
       sourceUnit: it.unit, baseUnit: it.baseUnit, packagingSpecId: it.packagingSpecId, packagingFactor: it.packagingFactor,
     });
     if (sourceQuantity == null) {
-      ElMessage.warning(`${it.itemName} ${t('sales.returnUnit.noConversion')}`);
+      notify.warning(`${it.itemName} ${t('sales.returnUnit.noConversion')}`);
       return;
     }
     if (it.maxQuantity > 0 && sourceQuantity > it.maxQuantity + 0.000001) {
-      ElMessage.warning(`${it.itemName} 退货数量超过已发货数量 (${it.maxQuantity}${localizedUnit(it.unit)})`);
+      notify.warning(`${it.itemName} 退货数量超过已发货数量 (${it.maxQuantity}${localizedUnit(it.unit)})`);
       return;
     }
   }
@@ -1409,7 +1411,7 @@ async function handleCreateReturn() {
       const lines = selectedItems.map(it => ({ ...it }));
       const returned = await physicalReturnsByProduct(fid, payload.sourceOrderId).catch((): null => null);
       if (!returned || fid !== factoryId.value || payload.sourceOrderId !== orderId.value) {
-        ElMessage.warning(t('common.calibrationDetail.loadFailed', { label: t('common.create_return.text_56eb0ea57338') }));
+        notify.warning(t('common.calibrationDetail.loadFailed', { label: t('common.create_return.text_56eb0ea57338') }));
         return;
       }
       for (const it of lines) {
@@ -1417,7 +1419,7 @@ async function handleCreateReturn() {
         if (!used) continue;
         const count = returnForm.value.items.filter(row => row.productTypeId === it.productTypeId).length;
         if (count !== 1) {
-          ElMessage.warning(`${it.itemName} (${t('common.ask.count', { count })}) · ${t('common.create_return.text_56eb0ea57338')} ${t('common.create_return.sales_unit_pending_short_20261218')}`);
+          notify.warning(`${it.itemName} (${t('common.ask.count', { count })}) · ${t('common.create_return.text_56eb0ea57338')} ${t('common.create_return.sales_unit_pending_short_20261218')}`);
           return;
         }
         const snapshot = { sourceUnit: it.unit, baseUnit: it.baseUnit,
@@ -1427,14 +1429,14 @@ async function handleCreateReturn() {
           Math.max(0, it.maxQuantity - used / factor), it.selectedUnit, snapshot);
         if (it.quantity > remaining) {
           const quantity = `${remaining} ${localizedUnit(it.selectedUnit)}`;
-          ElMessage.warning(`${it.itemName} · ${t('common.create_return.text_00752d9c39c4', { quantity })}`);
+          notify.warning(`${it.itemName} · ${t('common.create_return.text_00752d9c39c4', { quantity })}`);
           return;
         }
       }
     }
     const res = await post(`/${fid}/return-orders`, payload);
     if (res.success) {
-      ElMessage.success('退货单已创建 (DRAFT 草稿). 在销售退货页继续提交审批.');
+      notify.success('退货单已创建 (DRAFT 草稿). 在销售退货页继续提交审批.');
       returnDialogVisible.value = false;
     }
   } catch { /* interceptor */ }
@@ -1443,27 +1445,27 @@ async function handleCreateReturn() {
 
 async function handleCreateDelivery() {
   if (submitting.value) return;
-  if (deliveryAddressMissing.value) return ElMessage.warning('请填写发货地址；订单和客户主档均未维护地址时不能静默创建');
+  if (deliveryAddressMissing.value) return notify.warning('请填写发货地址；订单和客户主档均未维护地址时不能静默创建');
   const filteredItems = deliveryForm.value.items.filter(i => i.deliveredQuantity > 0);
-  if (filteredItems.length === 0) return ElMessage.warning('请至少填写一个发货数量');
+  if (filteredItems.length === 0) return notify.warning('请至少填写一个发货数量');
   const overLimit = filteredItems.find((item) => Number(item.deliveredQuantity) > Number(item.maxDeliverableQuantity) + 0.000001);
-  if (overLimit) return ElMessage.warning(`${overLimit.productName || '产品'} 发货数量超过剩余可安排数量`);
+  if (overLimit) return notify.warning(`${overLimit.productName || '产品'} 发货数量超过剩余可安排数量`);
   if (deliveryForm.value.deliveryMode === 'FULL'
     && filteredItems.length !== deliveryForm.value.items.length) {
-    return ElMessage.warning('一次性全量发运必须覆盖每一行的全部剩余数量');
+    return notify.warning('一次性全量发运必须覆盖每一行的全部剩余数量');
   }
   if (deliveryForm.value.deliveryMode === 'FULL'
     && filteredItems.some((item) => Math.abs(Number(item.deliveredQuantity) - Number(item.maxDeliverableQuantity)) > 0.000001)) {
-    return ElMessage.warning('一次性全量发运的每一行数量必须等于全部剩余量');
+    return notify.warning('一次性全量发运的每一行数量必须等于全部剩余量');
   }
   const logisticsCompany = deliveryForm.value.logisticsCompany === 'OTHER'
     ? deliveryForm.value.logisticsCompanyOther.trim()
     : deliveryForm.value.logisticsCompany.trim();
   if (deliveryForm.value.deliveryMethod === 'LOGISTICS' && !logisticsCompany) {
-    return ElMessage.warning('物流配送必须填写物流公司');
+    return notify.warning('物流配送必须填写物流公司');
   }
   if (deliveryForm.value.deliveryMethod === 'LOGISTICS' && !deliveryForm.value.trackingNumber.trim()) {
-    return ElMessage.warning('物流配送必须填写运单号');
+    return notify.warning('物流配送必须填写运单号');
   }
   submitting.value = true;
   try {
@@ -1497,15 +1499,15 @@ async function handleCreateDelivery() {
           onAllocationNotices: (notices) => { void promptAllocationNotices(notices, null); },
         }) : false;
         if (!created) {
-          ElMessage.warning('母发货单已创建，但未能自动建立全量子发运单，请在发货记录中重试');
+          notify.warning('母发货单已创建，但未能自动建立全量子发运单，请在发货记录中重试');
         }
       }
-      ElMessage.success(createdNumber ? `发货单 ${createdNumber} 已创建` : '发货单创建成功');
+      notify.success(createdNumber ? `发货单 ${createdNumber} 已创建` : '发货单创建成功');
       deliveryDialogVisible.value = false;
       activeTab.value = 'delivery';
       highlightedDeliveryNumber.value = createdNumber;
       loadOrder(); loadDeliveries();
-    } else { ElMessage.error(res.message || '创建失败，请重试'); }
+    } else { notify.error(res.message || '创建失败，请重试'); }
   } catch (e) { handleCatchError(e, '创建失败，请检查网络'); }
   finally { submitting.value = false; }
 }
@@ -1568,12 +1570,12 @@ async function handleCreateShipment() {
     ? shipmentForm.value.logisticsCompanyOther.trim()
     : shipmentForm.value.logisticsCompany.trim();
   const validationError = shipmentValidationError({ ...shipmentForm.value, logisticsCompany });
-  if (validationError) return ElMessage.warning(validationError);
+  if (validationError) return notify.warning(validationError);
   const items = shipmentForm.value.items.filter((item) => Number(item.quantity || 0) > 0);
-  if (!shipmentForm.value.deliveryAddress.trim()) return ElMessage.warning('请填写子发运地址');
-  if (items.length === 0) return ElMessage.warning('请填写本次发运数量');
+  if (!shipmentForm.value.deliveryAddress.trim()) return notify.warning('请填写子发运地址');
+  if (items.length === 0) return notify.warning('请填写本次发运数量');
   const over = items.find((item) => Number(item.quantity) > Number(item.remaining) + 0.000001);
-  if (over) return ElMessage.warning(`${over.productName || '产品'} 超过母单剩余可安排数量`);
+  if (over) return notify.warning(`${over.productName || '产品'} 超过母单剩余可安排数量`);
   submitting.value = true;
   try {
     const res = await post(`/${factoryId.value}/sales/deliveries/${shipmentParent.value.id}/shipments`, {
@@ -1587,7 +1589,7 @@ async function handleCreateShipment() {
       items: items.map((item) => ({ parentDeliveryItemId: item.parentDeliveryItemId, quantity: item.quantity })),
     });
     if (res.success) {
-      ElMessage.success(`子发运单 ${res.data?.deliveryNumber || ''} 创建成功`);
+      notify.success(`子发运单 ${res.data?.deliveryNumber || ''} 创建成功`);
       shipmentDialogVisible.value = false;
       await loadDeliveries();
       const notices = allocationNoticesOf(res.data);
@@ -1610,7 +1612,7 @@ function handleReshipOutstanding() {
     openShipmentDialog(target);
     return;
   }
-  ElMessage.info('现有发货单已排满，请先"新建发货单"为剩余数量安排新的发货单');
+  notify.info('现有发货单已排满，请先"新建发货单"为剩余数量安排新的发货单');
   openDeliveryDialog();
 }
 
@@ -1623,14 +1625,14 @@ function openShortCloseDialog() {
 
 async function submitShortClose() {
   if (!order.value || shortCloseSubmitting.value) return;
-  if (!shortCloseForm.value.reasonCode) return ElMessage.warning('请选择短交结案原因');
+  if (!shortCloseForm.value.reasonCode) return notify.warning('请选择短交结案原因');
   const notes = shortCloseForm.value.notes.trim();
   if (shortCloseForm.value.reasonCode === 'OTHER' && !notes) {
-    return ElMessage.warning('选择"其他原因"时必须填写补充说明');
+    return notify.warning('选择"其他原因"时必须填写补充说明');
   }
   // owner 拍板的硬约束: 结案是不可逆的显式动作, 勾选确认之前提交按钮本就 disabled,
   // 这里再拦一道防止直接调 submitShortClose() 绕过界面。
-  if (!shortCloseAcknowledged.value) return ElMessage.warning('请先勾选确认，再提交短交结案');
+  if (!shortCloseAcknowledged.value) return notify.warning('请先勾选确认，再提交短交结案');
   shortCloseSubmitting.value = true;
   try {
     const res = await post(`/${factoryId.value}/sales/orders/${orderId.value}/close-short-shipment`, {
@@ -1638,7 +1640,7 @@ async function submitShortClose() {
       notes: notes || undefined,
     });
     if (res.success) {
-      ElMessage.success('订单已按短交结案');
+      notify.success('订单已按短交结案');
       shortCloseDialogVisible.value = false;
       await loadOrder();
     }
@@ -1670,14 +1672,13 @@ async function submitDeliveredWithSignature() {
       throw new Error(deliveredRes.message || '签收状态更新失败');
     }
 
-    ElMessage.success(`发货单 ${target.deliveryNumber || target.id} 已完成客户签收`);
+    notify.success(`发货单 ${target.deliveryNumber || target.id} 已完成客户签收`);
     signatureDialogVisible.value = false;
     await Promise.all([loadDeliveries(), loadOrder()]);
   } catch (e) {
     if (signatureSaved) {
-      ElMessage({
+      notify.error({
         message: '签收凭证已保存，但签收状态未更新。请保留本弹窗内容并再次点击“保存凭证并确认签收”；系统不会重复扣减库存。',
-        type: 'error',
         duration: 0,
         showClose: true,
       });
@@ -1699,8 +1700,7 @@ async function promptAllocationNotices(
   const number = shipment?.deliveryNumber ? ` ${shipment.deliveryNumber}` : '';
   const text = `子发运单${number}已创建，下面这些行没有自动分配批次：\n${allocationNoticeLines(notices).join('\n')}`;
   if (!shipment?.id || !needsPackagingConfirmation(notices)) {
-    ElMessage({
-      type: 'warning',
+    notify.warning({
       message: `${text}\n请在「发货记录」里这张子发运单上点「分配批次」处理。`,
       duration: 0,
       showClose: true,
@@ -1709,7 +1709,7 @@ async function promptAllocationNotices(
   }
   await waitOverlayReleased();
   try {
-    await ElMessageBox.confirm(text, '批次没有自动分配', {
+    await confirmBox(text, '批次没有自动分配', {
       type: 'warning',
       confirmButtonText: '去分配批次并确认换算',
       cancelButtonText: '稍后在发货记录处理',
@@ -1731,9 +1731,9 @@ async function openBatchAllocDialog(deliveryId: string, deliveryNumber: string) 
       await loadProductsForEdit();
     }
     const detailRes = await get<{ items?: DeliveryAllocationLine[] }>(`/${factoryId.value}/sales/deliveries/${deliveryId}`);
-    if (!detailRes.success || !detailRes.data) { ElMessage.error('加载发货单明细失败'); return; }
+    if (!detailRes.success || !detailRes.data) { notify.error('加载发货单明细失败'); return; }
     const rawItems = detailRes.data.items ?? [];
-    if (!rawItems.length) { ElMessage.warning('发货单无明细'); return; }
+    if (!rawItems.length) { notify.warning('发货单无明细'); return; }
 
     const items: AllocItem[] = [];
     let hasFifoPrefill = false;
@@ -1872,7 +1872,7 @@ async function handleBatchAllocate() {
   // Zero-quantity items don't need allocation (skip them from validation + submission).
   const activeItems = batchAllocForm.value.items.filter(it => it.deliveredQuantity > 0);
   if (activeItems.length === 0) {
-    return ElMessage.warning('无需分配 (所有发货行数量为 0)');
+    return notify.warning('无需分配 (所有发货行数量为 0)');
   }
   // Validation: per-item total must not exceed deliveredQuantity (backend enforces same rule).
   // 🔴 owner 2026-09-02 拍板: 分配合计 <= 发货量 (原「必须等于」把短发——食品厂常态，
@@ -1884,16 +1884,16 @@ async function handleBatchAllocate() {
       continue;
     }
     if (item.allocations.length === 0) {
-      return ElMessage.warning(`${item.productName}: ${emptyStateDesc(item)}`);
+      return notify.warning(`${item.productName}: ${emptyStateDesc(item)}`);
     }
     const total = sumAllocated(item);
     if (total - item.deliveredQuantity > 0.001) {
-      return ElMessage.warning(`${item.productName}: 分配合计 ${total} 超过发货量 ${item.deliveredQuantity}，分配量不能大于发货量`);
+      return notify.warning(`${item.productName}: 分配合计 ${total} 超过发货量 ${item.deliveredQuantity}，分配量不能大于发货量`);
     }
     // Duplicate batch guard — backend 先清空再写入 would accept dupes silently.
     const uniqueIds = new Set(item.allocations.map(a => a.finishedGoodsBatchId));
     if (uniqueIds.size !== item.allocations.length) {
-      return ElMessage.warning(`${item.productName}: 同一批次不能重复分配`);
+      return notify.warning(`${item.productName}: 同一批次不能重复分配`);
     }
   }
   // O-309-1: 规格不一致的批次在提交前一次问清, 确认过的行才带上确认标记
@@ -1940,7 +1940,7 @@ async function handleBatchAllocate() {
   if (failed === 0) {
     // 全是物料行时 success=0 —— 说「成功 0 项」等于告诉用户什么都没发生, 而实际是
     // 「本来就不需要分配」。两种情况的下一步动作不同, 提示必须分开。
-    ElMessage.success(skippedMaterials > 0 && success === 0
+    notify.success(skippedMaterials > 0 && success === 0
       ? `物料行无需分配批次 (${skippedMaterials} 项)，可直接确认发货`
       : `批次分配成功 (${success} 项)`);
     batchAllocDialogVisible.value = false;
@@ -1949,20 +1949,20 @@ async function handleBatchAllocate() {
     // Reload regardless — partial successes persisted on the server, user should
     // see current state before deciding whether to retry failed items.
     loadDeliveries();
-    ElMessage.error(`${success} 成功 / ${failed} 失败:\n${errors.join('\n')}`);
+    notify.error(`${success} 成功 / ${failed} 失败:\n${errors.join('\n')}`);
   }
 }
 
 async function handleApproveInvoice(invoiceId: string) {
   if (submitting.value) return;
   try {
-    const { value: notes } = await ElMessageBox.prompt('审核备注 (选填)', '审核通过开票申请', {
+    const { value: notes } = await promptBox('审核备注 (选填)', '审核通过开票申请', {
       confirmButtonText: '通过', cancelButtonText: '取消', inputPlaceholder: '（选填）',
     });
     submitting.value = true;
     const res = await post(`/${factoryId.value}/finance/invoices/${invoiceId}/approve`, { notes: notes || '' });
-    if (res.success) { ElMessage.success('已审核通过'); loadInvoices(); }
-    else ElMessage.error(res.message || '审核失败');
+    if (res.success) { notify.success('已审核通过'); loadInvoices(); }
+    else notify.error(res.message || '审核失败');
   } catch { /* cancelled */ }
   finally { submitting.value = false; }
 }
@@ -1970,13 +1970,13 @@ async function handleApproveInvoice(invoiceId: string) {
 async function handleRejectInvoice(invoiceId: string) {
   if (submitting.value) return;
   try {
-    const { value: notes } = await ElMessageBox.prompt('请填写驳回原因', '驳回开票申请', {
+    const { value: notes } = await promptBox('请填写驳回原因', '驳回开票申请', {
       confirmButtonText: '驳回', cancelButtonText: '取消', inputValidator: (v) => !!v || '驳回原因必填',
     });
     submitting.value = true;
     const res = await post(`/${factoryId.value}/finance/invoices/${invoiceId}/reject`, { notes });
-    if (res.success) { ElMessage.success('已驳回'); loadInvoices(); }
-    else ElMessage.error(res.message || '驳回失败');
+    if (res.success) { notify.success('已驳回'); loadInvoices(); }
+    else notify.error(res.message || '驳回失败');
   } catch { /* cancelled */ }
   finally { submitting.value = false; }
 }
@@ -1995,10 +1995,10 @@ function handleFileChange(file: { raw: File }) {
 async function handleIssueInvoice() {
   if (submitting.value) return;
   if (!issuePdfFile.value) {
-    return ElMessage.warning('请先选择发票 PDF 文件 (客户要求: 销售从订单页下载发票必须有附件)');
+    return notify.warning('请先选择发票 PDF 文件 (客户要求: 销售从订单页下载发票必须有附件)');
   }
   if (!issuePdfFile.value.name.toLowerCase().endsWith('.pdf')) {
-    return ElMessage.warning('只支持 PDF 文件');
+    return notify.warning('只支持 PDF 文件');
   }
   submitting.value = true;
   try {
@@ -2014,15 +2014,15 @@ async function handleIssueInvoice() {
     });
     const data = await resp.json();
     if (data.success) {
-      ElMessage.success('发票已开具, 销售可在订单页下载');
+      notify.success('发票已开具, 销售可在订单页下载');
       issueDialogVisible.value = false;
       loadInvoices();
       loadOrder();
     } else {
-      ElMessage.error(data.message || '开具失败');
+      notify.error(data.message || '开具失败');
     }
   } catch {
-    ElMessage.error('开具失败, 请检查网络');
+    notify.error('开具失败, 请检查网络');
   } finally {
     submitting.value = false;
   }
@@ -2246,12 +2246,12 @@ async function handleReceiptChange(file: { raw: File }) {
     const json = await resp.json();
     if (json.success && json.data?.url) {
       paymentForm.value.receiptUrl = json.data.url;
-      ElMessage.success('凭证已上传');
+      notify.success('凭证已上传');
     } else {
-      ElMessage.error(json.message || '凭证上传失败');
+      notify.error(json.message || '凭证上传失败');
     }
   } catch {
-    ElMessage.error('凭证上传失败');
+    notify.error('凭证上传失败');
   } finally {
     receiptUploading.value = false;
   }
@@ -2260,12 +2260,11 @@ async function handleReceiptChange(file: { raw: File }) {
 async function handleCreatePayment() {
   if (submitting.value) return;
   if (!paymentForm.value.amount || paymentForm.value.amount <= 0) {
-    return ElMessage.warning('收款金额必须 > 0');
+    return notify.warning('收款金额必须 > 0');
   }
   // fool-proof-design Rule 1 defense-in-depth (UI 已 :disabled 提交按钮) — sticky 防绕开.
   if (paymentOverLimit.value) {
-    ElMessage({
-      type: 'error',
+    notify.error({
       duration: 0,
       showClose: true,
       message: `收款金额超过待收余额 ${formatAmount(computedRemainingAmount())}, 请调低`,
@@ -2284,11 +2283,11 @@ async function handleCreatePayment() {
       receiptUrl: paymentForm.value.receiptUrl || null,
     });
     if (res.success) {
-      ElMessage.success('收款记录已创建');
+      notify.success('收款记录已创建');
       paymentDialogVisible.value = false;
       loadPayments();
       loadOrder();
-    } else { ElMessage.error(res.message || '创建失败'); }
+    } else { notify.error(res.message || '创建失败'); }
   } catch (e) { handleCatchError(e, '创建失败，请检查网络'); }
   finally { submitting.value = false; }
 }
@@ -2297,7 +2296,7 @@ useNativeDemoAdapters('sales-order-detail', [
   commerceAdapter('sales-order-submit', () => canWrite.value, async ({ state, ui }) => {
     const response = await ui.capture({ method: 'POST', path: /\/sales\/orders\/[^/]+\/(confirm|submit-for-review)/ }, async () => {
       await ui.click('[data-testid="sales-order-submit"]', '原生提交销售审批');
-      await ui.click('.el-message-box__btns .el-button--primary', '确认提交销售审批');
+      await ui.click('.sales-order-action-confirm-btn', '确认提交销售审批');
     });
     await ui.hold('销售提交后');
     const created = entityFromResponse(response);
@@ -2305,7 +2304,7 @@ useNativeDemoAdapters('sales-order-detail', [
     if(entity?.status==='CONFIRMED'){
       await ui.capture({method:'POST',path:`/sales/orders/${entity.id}/submit-for-review`},async()=>{
         await ui.click('[data-testid="sales-order-resubmit"]','提交原生销售 OA 审批');
-        await ui.click('.el-message-box__btns .el-button--primary','确认提交销售 OA 审批');
+        await ui.click('.sales-order-action-confirm-btn','确认提交销售 OA 审批');
       });
       entity=entityFromResponse(await ui.read(`/sales/orders/${entity.id}`));
     }
@@ -2380,13 +2379,13 @@ async function handleQuickPayFull() {
   if (submitting.value) return;
   const remaining = computedRemainingAmount();
   if (remaining <= 0) {
-    return ElMessage.info('订单已全额收款, 无需再收');
+    return notify.info('订单已全额收款, 无需再收');
   }
   try {
     // formatAmount already prepends ¥ — do NOT add another (reviewer Important #1).
     // paymentDate: omit → backend defaults to server-local today (avoids UTC-midnight
     // drift where Asia/Shanghai 23:30 click would land on tomorrow's UTC date).
-    await ElMessageBox.confirm(
+    await confirmBox(
       `应收余额 ${formatAmount(remaining)}, 收款方式默认 银行转账, 系统按今日记录. 一键登记?`,
       '一键收款确认',
       { type: 'warning' }
@@ -2404,10 +2403,10 @@ async function handleQuickPayFull() {
       receiptUrl: null,
     });
     if (res.success) {
-      ElMessage.success('一键收款已登记');
+      notify.success('一键收款已登记');
       loadPayments();
       loadOrder();
-    } else { ElMessage.error(res.message || '创建失败'); }
+    } else { notify.error(res.message || '创建失败'); }
   } catch (e) { handleCatchError(e, '一键收款失败, 请检查网络'); }
   finally { submitting.value = false; }
 }
@@ -3200,7 +3199,7 @@ async function handleQuickPayFull() {
       <div v-if="batchAllocForm.deliveryNumber" style="margin-bottom: 8px; color: #606266;">
         发货单: <strong>{{ batchAllocForm.deliveryNumber }}</strong>
       </div>
-      <div v-for="(item, idx) in batchAllocForm.items" :key="idx" style="margin-bottom: 20px; padding: 10px; border: 1px solid #ebeef5; border-radius: 4px;">
+      <div v-for="(item, idx) in batchAllocForm.items" :key="idx" style="margin-bottom: 20px; padding: 10px; border: 1px solid var(--cs-border); border-radius: 4px;">
         <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
           <span style="font-weight: 500;">{{ item.productName }}</span>
           <span>
@@ -3439,7 +3438,7 @@ async function handleQuickPayFull() {
 }
 
 .allocation-packaging-note {
-  color: var(--el-color-warning-dark-2);
+  color: color-mix(in srgb, var(--cs-warning) 80%, #000);
 }
 
 .page-wrapper { height: 100%; width: 100%; display: flex; flex-direction: column; }
@@ -3572,9 +3571,9 @@ async function handleQuickPayFull() {
 .signature-upload-field { width: 100%; }
 .signature-upload-status {
   margin-top: 8px;
-  color: var(--el-color-danger);
+  color: var(--cs-danger);
   font-size: 12px;
   line-height: 1.5;
 }
-.signature-upload-status.is-ready { color: var(--el-color-success); }
+.signature-upload-status.is-ready { color: var(--cs-success); }
 </style>

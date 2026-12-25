@@ -45,7 +45,7 @@
 import { ref, onMounted } from 'vue';
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { invoiceStatusText, invoiceTypeText, statusColor } from './customerTabLabels';
-import { ElMessage } from 'element-plus';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
 import { storeToRefs } from 'pinia';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
@@ -68,6 +68,7 @@ interface PageResp {
   totalPages: number;
 }
 
+const { notify } = useSalesFeedback();
 const props = defineProps<{ customerId: string }>();
 
 const authStore = useAuthStore();
@@ -120,7 +121,7 @@ async function fetchList() {
     } else {
       state.value = 'error';
       errorMsg.value = backendMsg || '加载失败';
-      ElMessage({ message: errorMsg.value, type: 'error', duration: 0, showClose: true });
+      notify.error({ message: errorMsg.value, duration: 0, showClose: true });
     }
     console.error('[CustomerDetail/InvoicesTab] fetch failed:', e);
   }

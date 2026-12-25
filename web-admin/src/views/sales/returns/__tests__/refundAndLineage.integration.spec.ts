@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { reactive } from 'vue';
 import { ApiError } from '@/types/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ReturnDetail from '../detail.vue';
 
 const mocks = vi.hoisted(() => ({
@@ -32,6 +32,14 @@ const route = reactive<{ params: { id: string }; query: Record<string, unknown>;
 });
 const identity = reactive({ factoryId: 'F001', user: { id: 7 } });
 
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: mocks.confirm,
+    alertBox: vi.fn(),
+    promptBox: mocks.prompt,
+  }),
+}));
 vi.mock('element-plus', async () => {
   const actual = await vi.importActual<typeof import('element-plus')>('element-plus');
   return {
@@ -130,7 +138,16 @@ function order(id: string, status = 'COMPLETED') {
 }
 
 function render() {
-  return mount(ReturnDetail, { global: { plugins: [ElementPlus] } });
+  return mount(ReturnDetail, {
+    global: {
+      stubs: {
+        ...nuxtPilotStubs,
+        UCard: { template: '<div><slot name="header" /><slot /></div>' },
+        UIcon: { template: '<i />' },
+        CompatText: { template: '<span><slot /></span>' },
+      },
+    },
+  });
 }
 
 beforeEach(() => {

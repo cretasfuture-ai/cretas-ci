@@ -58,7 +58,7 @@ onMounted(load);
     <CompatAlert v-if="amountsHidden" :title="amountsNote" type="info" :closable="false" show-icon style="margin-bottom: 16px" />
     <CompatAlert v-if="errorText" :title="errorText" type="error" show-icon :closable="false" class="block" />
 
-    <CompatTable class="cs-table" v-if="data" v-loading="loading" :data="[...data.months].reverse()" stripe>
+    <CompatTable class="cs-table" v-if="data" :loading="loading" :data="[...data.months].reverse()" stripe>
       <CompatTableColumn :label="t('sales.reports_growth_rate.label_a27822d13506')" width="140">
         <template #default="{ row }">
           {{ row.yearMonth }}
@@ -94,7 +94,7 @@ onMounted(load);
   padding: 16px;
   .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; h2 { margin: 0; } .filter { display: flex; gap: 8px; align-items: center; } }
   .filter-label { font-size: 13px; color: #606266; }
-  .hint { color: #909399; font-size: 12px; margin: 0 0 16px; }
+  .hint { color: var(--cs-muted); font-size: 12px; margin: 0 0 16px; }
   .block { margin-bottom: 16px; }
   .rate-up { color: var(--el-color-success); }
   .rate-down { color: var(--el-color-danger); }

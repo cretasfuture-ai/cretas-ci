@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
 import {
   listReminders,
   snoozeReminder,
@@ -13,6 +13,7 @@ import { toDateString } from '@/utils/dateFormat';
 import type { CsTableColumn } from '@/types/csTable';
 import SalesConfirmModal from '../components/SalesConfirmModal.vue';
 
+const { notify } = useSalesFeedback();
 const router = useRouter();
 const confirmRef = ref<InstanceType<typeof SalesConfirmModal>>();
 const reminders = ref<Reminder[]>([]);
@@ -33,7 +34,7 @@ async function load(): Promise<void> {
     reminders.value = res?.data?.content ?? [];
     total.value = res?.data?.totalElements ?? 0;
   } catch (e) {
-    ElMessage.error('加载失败');
+    notify.error('加载失败');
   } finally {
     loading.value = false;
   }
@@ -83,7 +84,7 @@ async function handleSnooze(r: Reminder): Promise<void> {
   if (value === null) return;
   try {
     await snoozeReminder(r.id, value);
-    ElMessage.success('已延后');
+    notify.success('已延后');
     load();
   } catch {
     // 拦截器已提示失败原因
@@ -101,7 +102,7 @@ async function handleDismiss(r: Reminder): Promise<void> {
   if (ok === null) return;
   try {
     await dismissReminder(r.id);
-    ElMessage.success('已处理');
+    notify.success('已处理');
     load();
   } catch {
     // 拦截器已提示失败原因

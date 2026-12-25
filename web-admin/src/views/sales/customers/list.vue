@@ -2,8 +2,8 @@
 import { CompatButton, CompatCollapse, CompatCollapseItem, CompatDivider, CompatInput, CompatInputNumber, CompatTag } from '@/components/compat';
 
 import { CompatDatePicker, CompatDialog, CompatForm, CompatFormItem, CompatOption, CompatPagination, CompatSelect, CompatTable, CompatTableColumn } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
+const { notify, confirmBox } = useSalesFeedback();
 import { useT } from '@/i18n-pilot/useT';
 import { ref, computed, nextTick, onMounted, reactive } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -12,7 +12,9 @@ import { usePermissionStore } from '@/store/modules/permission';
 import { get, post, put, del } from '@/api/request';
 import { createEnum, listEnums, resolveEnum, updateEnum, type EnumDictionary } from '@/api/enumDictionary';
 
-import { Plus, Search, Refresh } from '@element-plus/icons-vue';
+const Plus = 'i-lucide-plus';
+const Search = 'i-lucide-search';
+const Refresh = 'i-lucide-refresh-cw';
 import type { CompatFormInstance as FormInstance } from '@/components/compat';
 import DynamicEntityForm from '@/components/DynamicEntityForm.vue';
 import type { FieldConfig } from '@/config/entityFieldConfigs';
@@ -135,7 +137,7 @@ async function ensureCustomerIndustryOption(value: unknown, creatingCustomer: bo
   const existing = industryDictionary.value.find((option) => option.label === label);
   if (existing?.enabled) return true;
   if (existing) {
-    ElMessage.error(t('sales.customer_industry.disabled'));
+    notify.error(t('sales.customer_industry.disabled'));
     return false;
   }
   try {
@@ -164,7 +166,7 @@ async function createIndustryFromSettings(): Promise<void> {
   const label = industryNewLabel.value.trim();
   if (!label) return;
   if (industryDictionary.value.some((option) => option.label === label)) {
-    ElMessage.warning(t('sales.customer_industry.exists'));
+    notify.warning(t('sales.customer_industry.exists'));
     return;
   }
   try {
@@ -243,7 +245,7 @@ async function loadData() {
       tableData.value = response.data.content || [];
       pagination.value.total = response.data.totalElements || 0;
     } else if (response.success === false) {
-      ElMessage.error(response.message || t('sales.customers_list.message_d1abfa54a4ac'));
+      notify.error(response.message || t('sales.customers_list.message_d1abfa54a4ac'));
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -453,11 +455,11 @@ async function handleSubmit() {
       res = await put(`/${factoryId.value}/customers/${formData.id}`, payload);
     }
     if (res.success) {
-      ElMessage.success(dialogMode.value === 'add' ? t('sales.customers_list.message_de3a44a29bf8') : t('sales.customers_list.message_42195ba2bd9d'));
+      notify.success(dialogMode.value === 'add' ? t('sales.customers_list.message_de3a44a29bf8') : t('sales.customers_list.message_42195ba2bd9d'));
       dialogVisible.value = false;
       loadData();
     } else {
-      ElMessage.error(res.message || t('sales.customers_list.message_0c3b4cf7aa25'));
+      notify.error(res.message || t('sales.customers_list.message_0c3b4cf7aa25'));
     }
   } catch (error) {
     // R24 P2 follow-up: 409 with actionHint = business invariant (already rich-toasted by
@@ -465,7 +467,7 @@ async function handleSubmit() {
     const err = error as { status?: number; actionHint?: string | null };
     if (err?.status === 409 && !err.actionHint) {
       try {
-        await ElMessageBox.confirm(
+        await confirmBox(
           t('sales.customers_list.message_323efa39f1f8'),
           t('sales.customers_list.message_f38a7d8a0c52'),
           { type: 'warning', confirmButtonText: t('sales.customers_list.confirmbuttontext_e28be7098db1'), cancelButtonText: t('sales.customers_list.cancelbuttontext_2cd0f3be8738') }
@@ -486,17 +488,17 @@ async function handleSubmit() {
 
 async function handleDelete(row: TableRow) {
   try {
-    await ElMessageBox.confirm(t('sales.customers_list.message_ebfbd0a12e09', { value1: String(row.name) }), t('sales.customers_list.message_fe43bc43c294'), {
+    await confirmBox(t('sales.customers_list.message_ebfbd0a12e09', { value1: String(row.name) }), t('sales.customers_list.message_fe43bc43c294'), {
       type: 'warning',
       confirmButtonText: t('sales.customers_list.confirmbuttontext_fac2a67ad878'),
       cancelButtonText: t('sales.customers_list.cancelbuttontext_2cd0f3be8738'),
     });
     const res = await del(`/${factoryId.value}/customers/${row.id}`);
     if (res.success) {
-      ElMessage.success(t('sales.customers_list.message_5223f91b9670'));
+      notify.success(t('sales.customers_list.message_5223f91b9670'));
       loadData();
     } else {
-      ElMessage.error(res.message || t('sales.customers_list.message_c228558cf257'));
+      notify.error(res.message || t('sales.customers_list.message_c228558cf257'));
     }
   } catch (e) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -598,7 +600,7 @@ async function handleDelete(row: TableRow) {
         <CompatButton :icon="Refresh" @click="handleRefresh">{{ t('sales.customers_list.action_cb5d682bac3d') }}</CompatButton>
       </div>
 
-      <CompatTable :data="tableData" v-loading="loading" :empty-text="t('sales.customers_list.empty_text_497c85690c4c')" stripe border style="width: 100%">
+      <CompatTable :data="tableData" :loading="loading" :empty-text="t('sales.customers_list.empty_text_497c85690c4c')" stripe border style="width: 100%">
         <CompatTableColumn prop="customerCode" :label="t('sales.customers_list.label_99a48cba26c1')" width="140" />
         <CompatTableColumn prop="name" :label="t('sales.customers_list.label_27375b325d9d')" min-width="180" show-overflow-tooltip />
         <CompatTableColumn prop="contactPerson" :label="t('sales.customers_list.label_3303b56982a0')" width="120" />
@@ -900,7 +902,7 @@ async function handleDelete(row: TableRow) {
 
   :deep(.el-card__header) {
     padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
+    border-bottom: 1px solid var(--cs-border);
   }
 
   :deep(.el-card__body) {
@@ -929,7 +931,7 @@ async function handleDelete(row: TableRow) {
 
     .data-count {
       font-size: 13px;
-      color: var(--text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
 }
@@ -949,13 +951,13 @@ async function handleDelete(row: TableRow) {
   display: flex;
   justify-content: flex-end;
   padding-top: 16px;
-  border-top: 1px solid var(--border-color-lighter, #ebeef5);
+  border-top: 1px solid var(--cs-border);
   margin-top: 16px;
 }
 
 /* Sprint 4 W2 S-CRM-FULL-1 — 防呆 R2 dialog context bar */
 .dialog-context-bar {
-  background: var(--el-fill-color-light, #f5f7fa);
+  background: var(--cs-surface-subtle);
   border-radius: 6px;
   padding: 12px 14px;
   margin-bottom: 16px;
@@ -974,16 +976,16 @@ async function handleDelete(row: TableRow) {
 }
 
 .ctx-label {
-  color: var(--text-color-secondary, #909399);
+  color: var(--cs-muted);
 }
 
 .ctx-code {
-  color: var(--text-color-secondary, #909399);
+  color: var(--cs-muted);
   font-family: monospace;
 }
 
 .ctx-last-contact {
-  color: var(--text-color-secondary, #909399);
+  color: var(--cs-muted);
   margin-left: auto;
 }
 
@@ -1010,7 +1012,7 @@ async function handleDelete(row: TableRow) {
 /* Sprint 4 W2 S-INVOICE-CLIENT-1 — form hint under input */
 .form-hint {
   font-size: 12px;
-  color: var(--text-color-secondary, #909399);
+  color: var(--cs-muted);
   line-height: 1.4;
   margin-top: 4px;
 }

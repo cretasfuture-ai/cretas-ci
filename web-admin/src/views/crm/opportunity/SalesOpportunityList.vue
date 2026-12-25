@@ -4,7 +4,7 @@
   Path: Canvas → CRM → 商机
   Backend: SalesOpportunityController @ /api/mobile/{factoryId}/sales-opportunity
 
-  防呆 R3: stage el-select dropdown (+ 转化率 hint per option)
+  防呆 R3: stage CompatSelect dropdown (+ 转化率 hint per option)
   防呆 R5: empty list → "新增商机" button (router-style flow)
 -->
 <template>
@@ -12,187 +12,182 @@
     <div class="page-header">
       <h2>销售商机管理</h2>
       <div class="header-actions">
-        <el-button type="primary" :icon="Plus" @click="openCreate">
+        <CompatButton type="primary" icon="i-lucide-plus" @click="openCreate">
           新增商机
-        </el-button>
-        <el-button :icon="DataAnalysis" @click="openKanban">
+        </CompatButton>
+        <CompatButton icon="i-lucide-bar-chart-3" @click="openKanban">
           看板视图
-        </el-button>
-        <el-button :icon="DataLine" @click="openFunnel">
+        </CompatButton>
+        <CompatButton icon="i-lucide-chart-line" @click="openFunnel">
           漏斗报表
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
-    <el-card class="filter-bar" shadow="never">
-      <el-form :inline="true" :model="filter">
-        <el-form-item label="阶段">
-          <el-select
+    <UCard class="filter-bar">
+      <CompatForm :inline="true" :model="filter">
+        <CompatFormItem label="阶段">
+          <CompatSelect
             v-model="filter.stage"
             placeholder="全部"
             clearable
             style="width: 220px"
           >
-            <el-option
+            <CompatOption
               v-for="m in STAGE_META"
               :key="m.value"
               :label="`${m.label} (${m.probability}%)`"
               :value="m.value"
             >
               <span>{{ m.label }}</span>
-              <span style="float: right; color: var(--el-text-color-secondary)">
+              <span style="float: right; color: var(--cs-muted)">
                 {{ m.probability }}%
               </span>
-            </el-option>
-          </el-select>
-        </el-form-item>
-        <el-form-item label="我的商机">
-          <el-switch v-model="filter.onlyMine" @change="onFilterChange" />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="onFilterChange">查询</el-button>
-          <el-button @click="onResetFilter">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+            </CompatOption>
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="我的商机">
+          <CompatSwitch v-model="filter.onlyMine" @change="onFilterChange" />
+        </CompatFormItem>
+        <CompatFormItem>
+          <CompatButton type="primary" @click="onFilterChange">查询</CompatButton>
+          <CompatButton @click="onResetFilter">重置</CompatButton>
+        </CompatFormItem>
+      </CompatForm>
+    </UCard>
 
-    <el-card shadow="never">
-      <el-table
+    <UCard>
+      <CompatTable
         :data="opportunities"
-        v-loading="loading"
+        :loading="loading"
         empty-text="暂无商机数据"
         style="width: 100%"
       >
-        <el-table-column prop="title" label="商机标题" min-width="220">
+        <CompatTableColumn prop="title" label="商机标题" min-width="220">
           <template #default="{ row }">
-            <el-link type="primary" underline="hover" @click="openEdit(row)">{{ row.title }}</el-link>
+            <CompatLink type="primary" underline="hover" @click="openEdit(row)">{{ row.title }}</CompatLink>
           </template>
-        </el-table-column>
-        <el-table-column label="客户" width="180">
+        </CompatTableColumn>
+        <CompatTableColumn label="客户" width="180">
           <template #default="{ row }">
             {{ row.customer?.name || row.customerId }}
           </template>
-        </el-table-column>
-        <el-table-column label="阶段" width="140">
+        </CompatTableColumn>
+        <CompatTableColumn label="阶段" width="140">
           <template #default="{ row }">
-            <el-tag :type="stageMeta(row.stage).tagType" effect="light">
+            <CompatTag :type="stageMeta(row.stage).tagType" effect="light">
               {{ stageLabel(row.stage) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="商机金额" width="160" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="商机金额" width="160" align="right">
           <template #default="{ row }">
             {{ formatCurrency(row.valueAmount) }}
           </template>
-        </el-table-column>
-        <el-table-column label="转化率" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="转化率" width="100" align="center">
           <template #default="{ row }">
             {{ row.probability }}%
           </template>
-        </el-table-column>
-        <el-table-column label="预期值" width="160" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="预期值" width="160" align="right">
           <template #default="{ row }">
             {{ formatCurrency(expectedValue(row)) }}
           </template>
-        </el-table-column>
-        <el-table-column label="预期成交" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="预期成交" width="120">
           <template #default="{ row }">
             {{ row.expectedCloseDate || '—' }}
           </template>
-        </el-table-column>
-        <el-table-column label="业务员" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="业务员" width="120">
           <template #default="{ row }">
             {{ row.owner?.realName || row.owner?.username || row.ownerId }}
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="220" fixed="right">
           <template #default="{ row }">
-            <el-button type="primary" link @click="openEdit(row)">编辑</el-button>
-            <el-button type="primary" link @click="openTransition(row)">
-              变更阶段
-            </el-button>
-            <el-popconfirm
-              title="确定删除此商机吗?"
-              @confirm="onDelete(row)"
-            >
-              <template #reference>
-                <el-button type="danger" link>删除</el-button>
-              </template>
-            </el-popconfirm>
+            <div class="inline-flex items-center gap-2 whitespace-nowrap">
+              <CompatButton type="primary" link @click="openEdit(row)">编辑</CompatButton>
+              <CompatButton type="primary" link @click="openTransition(row)">
+                变更阶段
+              </CompatButton>
+              <CompatButton type="danger" link @click="confirmDelete(row)">删除</CompatButton>
+            </div>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
-      <el-pagination
-        v-if="totalElements > 0"
-        v-model:current-page="page"
-        v-model:page-size="size"
-        :total="totalElements"
-        :page-sizes="[10, 20, 50, 100]"
-        layout="total, sizes, prev, pager, next, jumper"
-        @current-change="fetchList"
-        @size-change="fetchList"
-        style="margin-top: 20px; justify-content: flex-end"
-      />
-    </el-card>
+      <div v-if="totalElements > 0" class="mt-5 flex justify-end">
+        <CompatPagination
+          v-model:current-page="page"
+          v-model:page-size="size"
+          :total="totalElements"
+          :page-sizes="[10, 20, 50, 100]"
+          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="fetchList"
+          @size-change="fetchList"
+        />
+      </div>
+    </UCard>
 
     <!-- Create / Edit dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="dialogVisible"
       :title="dialogTitle"
       width="640px"
       @close="closeDialog"
     >
-      <el-form
+      <CompatForm
         ref="formRef"
         :model="form"
         :rules="formRules"
         label-width="120px"
       >
-        <el-form-item label="客户" prop="customerId">
-          <el-select
+        <CompatFormItem label="客户" prop="customerId">
+          <CompatSelect
             v-model="form.customerId"
             placeholder="选择客户"
             filterable
             :disabled="isEdit"
-            style="width: 100%"
+            class="w-full"
           >
-            <el-option
+            <CompatOption
               v-for="c in customers"
               :key="c.id"
               :label="c.name"
               :value="c.id"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="商机标题" prop="title">
-          <el-input v-model="form.title" placeholder="例如: 长期合作年度采购协议" />
-        </el-form-item>
-        <el-form-item label="阶段" prop="stage" v-if="!isEdit">
-          <el-select v-model="form.stage" style="width: 100%">
-            <el-option
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="商机标题" prop="title">
+          <CompatInput v-model="form.title" placeholder="例如: 长期合作年度采购协议" class="w-full" />
+        </CompatFormItem>
+        <CompatFormItem label="阶段" prop="stage" v-if="!isEdit">
+          <CompatSelect v-model="form.stage" class="w-full">
+            <CompatOption
               v-for="m in STAGE_META"
               :key="m.value"
               :label="`${m.label} (默认 ${m.probability}%)`"
               :value="m.value"
             />
-          </el-select>
+          </CompatSelect>
           <div class="hint-text">
             阶段决定默认转化率, 创建后可通过"变更阶段"流转 (per state machine).
           </div>
-        </el-form-item>
-        <el-form-item label="商机金额" prop="valueAmount">
-          <el-input-number
+        </CompatFormItem>
+        <CompatFormItem label="商机金额" prop="valueAmount">
+          <CompatInputNumber
             v-model="form.valueAmount"
             :precision="2"
             :step="1000"
             :min="0"
-            style="width: 100%"
+            class="w-full"
             placeholder="人民币 ¥"
           />
-        </el-form-item>
-        <el-form-item label="转化率" prop="probability">
-          <el-input-number
+        </CompatFormItem>
+        <CompatFormItem label="转化率" prop="probability">
+          <CompatInputNumber
             v-model="form.probability"
             :min="0"
             :max="100"
@@ -202,50 +197,51 @@
           <span class="hint-text" style="margin-left: 12px">
             % (空表示使用阶段默认)
           </span>
-        </el-form-item>
-        <el-form-item label="预期成交日期" prop="expectedCloseDate">
-          <el-date-picker
+        </CompatFormItem>
+        <CompatFormItem label="预期成交日期" prop="expectedCloseDate">
+          <CompatDatePicker
             v-model="form.expectedCloseDate"
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="预期成交日"
-            style="width: 100%"
+            class="w-full"
           />
-        </el-form-item>
-        <el-form-item label="业务员" prop="ownerId">
-          <el-select
+        </CompatFormItem>
+        <CompatFormItem label="业务员" prop="ownerId">
+          <CompatSelect
             v-model="form.ownerId"
             placeholder="选择业务员"
             filterable
-            style="width: 100%"
+            class="w-full"
           >
-            <el-option
+            <CompatOption
               v-for="u in salesUsers"
               :key="u.id"
               :label="u.realName || u.username"
               :value="u.id"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="描述">
+          <CompatInput
             v-model="form.description"
             type="textarea"
             :rows="3"
             placeholder="商机背景 / 沟通要点 / 后续计划等"
+            class="w-full"
           />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="closeDialog">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="onSubmit">
+        <CompatButton @click="closeDialog">取消</CompatButton>
+        <CompatButton type="primary" :loading="submitting" @click="onSubmit">
           {{ isEdit ? '保存' : '创建' }}
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- Transition stage dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="transitionVisible"
       title="变更商机阶段"
       width="560px"
@@ -255,58 +251,59 @@
           <strong>{{ transitionTarget.title }}</strong>
           <div>
             当前阶段:
-            <el-tag :type="stageMeta(transitionTarget.stage).tagType" effect="light">
+            <CompatTag :type="stageMeta(transitionTarget.stage).tagType" effect="light">
               {{ stageLabel(transitionTarget.stage) }}
-            </el-tag>
+            </CompatTag>
             <span class="hint-text" style="margin-left: 8px">
               当前转化率 {{ transitionTarget.probability }}%
             </span>
           </div>
         </div>
-        <el-form :model="transitionForm" label-width="100px">
-          <el-form-item label="目标阶段" required>
-            <el-select v-model="transitionForm.newStage" style="width: 100%">
-              <el-option
+        <CompatForm :model="transitionForm" label-width="100px">
+          <CompatFormItem label="目标阶段" required>
+            <CompatSelect v-model="transitionForm.newStage" class="w-full">
+              <CompatOption
                 v-for="m in STAGE_META"
                 :key="m.value"
                 :label="`${m.label} (默认 ${m.probability}%)`"
                 :value="m.value"
               />
-            </el-select>
-          </el-form-item>
-          <el-form-item v-if="reasonRequired" label="原因" required>
-            <el-select
+            </CompatSelect>
+          </CompatFormItem>
+          <CompatFormItem v-if="reasonRequired" label="原因" required>
+            <CompatSelect
               v-model="transitionForm.reasonPreset"
               placeholder="选择标准原因"
-              style="width: 100%; margin-bottom: 6px"
+              class="mb-1.5 w-full"
             >
-              <el-option
+              <CompatOption
                 v-for="r in reasonPresets"
                 :key="r"
                 :label="r"
                 :value="r"
               />
-              <el-option label="其他 (自定义)" value="OTHER" />
-            </el-select>
-            <el-input
+              <CompatOption label="其他 (自定义)" value="OTHER" />
+            </CompatSelect>
+            <CompatInput
               v-if="transitionForm.reasonPreset === 'OTHER'"
               v-model="transitionForm.reason"
               type="textarea"
               :rows="2"
               placeholder="补充原因详情"
+              class="w-full"
             />
-          </el-form-item>
-          <el-form-item v-if="isSkipForward" label="跳级确认">
-            <el-checkbox v-model="transitionForm.confirmSkip">
+          </CompatFormItem>
+          <CompatFormItem v-if="isSkipForward" label="跳级确认">
+            <CompatCheckbox v-model="transitionForm.confirmSkip">
               确认跨越多个阶段直接转换
-            </el-checkbox>
+            </CompatCheckbox>
             <div class="hint-text">
               你正从 {{ stageLabel(transitionTarget.stage) }} 直接跳到
               {{ stageLabel(transitionForm.newStage) }}, 请确认理解后续 funnel 数据将丢失中间状态.
             </div>
-          </el-form-item>
-          <el-form-item label="转化率覆盖">
-            <el-input-number
+          </CompatFormItem>
+          <CompatFormItem label="转化率覆盖">
+            <CompatInputNumber
               v-model="transitionForm.probabilityOverride"
               :min="0"
               :max="100"
@@ -316,29 +313,50 @@
             <span class="hint-text" style="margin-left: 12px">
               空 = 使用目标阶段默认
             </span>
-          </el-form-item>
-        </el-form>
+          </CompatFormItem>
+        </CompatForm>
       </div>
       <template #footer>
-        <el-button @click="transitionVisible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="transitionVisible = false">取消</CompatButton>
+        <CompatButton
           type="primary"
           :loading="transitioning"
           @click="onSubmitTransition"
         >
           确认变更
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import type { FormInstance, FormRules } from 'element-plus';
-import { Plus, DataAnalysis, DataLine } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatCheckbox,
+  CompatDatePicker,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatLink,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import type { CompatFormInstance, CompatFormRules } from '@/components/compat';
+import { useToast } from '@nuxt/ui/composables/useToast';
+import { useOverlay } from '@nuxt/ui/composables/useOverlay';
+import CompatMessageDialog from '@/components/compat/CompatMessageDialog.vue';
+import type { BoxMode, BoxOptions, BoxResult } from '@/components/compat/messageContracts';
+import '@/components/compat/messages.css';
 import {
   STAGE_META,
   type OpportunityStage,
@@ -358,6 +376,31 @@ import { useAuthStore } from '@/store/modules/auth';
 
 const router = useRouter();
 const authStore = useAuthStore();
+const toast = useToast();
+const overlay = useOverlay();
+
+function notify(description: string, color: 'success' | 'error' | 'warning' | 'info' = 'info') {
+  toast.add({
+    description,
+    color,
+    duration: color === 'error' ? Infinity : 3000,
+    progress: color !== 'error',
+    close: color === 'error',
+    class: ['compat-message-toast'],
+  });
+}
+
+async function openMessageBox(mode: BoxMode, message: string, title: string, options: BoxOptions = {}): Promise<BoxResult> {
+  const instance = overlay.create(CompatMessageDialog, {
+    destroyOnClose: true,
+    props: { mode, title, message, options },
+  });
+  const result = await instance.open() as BoxResult;
+  if (result.action !== 'confirm') {
+    throw result.action === 'close' && !options.distinguishCancelAndClose ? 'cancel' : result.action;
+  }
+  return result;
+}
 const factoryId = computed(() => authStore.factoryId || '');
 const currentUserId = computed<number>(() => Number((authStore.user as { id?: number } | null)?.id || 0));
 
@@ -380,7 +423,7 @@ const dialogVisible = ref(false);
 const isEdit = ref(false);
 const editingId = ref<string | null>(null);
 const submitting = ref(false);
-const formRef = ref<FormInstance>();
+const formRef = ref<CompatFormInstance>();
 const form = reactive<{
   customerId: string;
   title: string;
@@ -401,7 +444,7 @@ const form = reactive<{
   description: '',
 });
 
-const formRules: FormRules = {
+const formRules: CompatFormRules = {
   customerId: [{ required: true, message: '请选择客户', trigger: 'change' }],
   title: [{ required: true, message: '请输入商机标题', trigger: 'blur' }],
   ownerId: [{ required: true, message: '请选择业务员', trigger: 'change' }],
@@ -477,7 +520,7 @@ async function fetchList() {
     totalElements.value = res.totalElements || 0;
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : '加载商机列表失败';
-    ElMessage.error(msg);
+    notify(msg, 'error');
   } finally {
     loading.value = false;
   }
@@ -582,7 +625,7 @@ async function onSubmit() {
           ownerId: form.ownerId,
           description: form.description,
         });
-        ElMessage.success('商机已更新');
+        notify('商机已更新', 'success');
       } else {
         await createOpportunity(factoryId.value, {
           customerId: form.customerId,
@@ -595,13 +638,13 @@ async function onSubmit() {
           description: form.description,
           createdBy: currentUserId.value,
         });
-        ElMessage.success('商机已创建');
+        notify('商机已创建', 'success');
       }
       closeDialog();
       fetchList();
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : '操作失败';
-      ElMessage.error(msg);
+      notify(msg, 'error');
     } finally {
       submitting.value = false;
     }
@@ -630,11 +673,11 @@ function openTransition(opp: SalesOpportunity) {
 async function onSubmitTransition() {
   if (!transitionTarget.value) return;
   if (reasonRequired.value && !transitionForm.reasonPreset) {
-    ElMessage.warning('请选择变更原因');
+    notify('请选择变更原因', 'warning');
     return;
   }
   if (transitionForm.reasonPreset === 'OTHER' && !transitionForm.reason.trim()) {
-    ElMessage.warning('请填写原因详情');
+    notify('请填写原因详情', 'warning');
     return;
   }
 
@@ -652,31 +695,39 @@ async function onSubmitTransition() {
       probabilityOverride: transitionForm.probabilityOverride ?? undefined,
       changedBy: currentUserId.value,
     });
-    ElMessage.success('商机阶段已变更');
+    notify('商机阶段已变更', 'success');
     transitionVisible.value = false;
     fetchList();
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : '阶段变更失败';
-    ElMessage.error(msg);
+    notify(msg, 'error');
   } finally {
     transitioning.value = false;
   }
 }
 
+async function confirmDelete(opp: SalesOpportunity) {
+  try {
+    await openMessageBox('confirm', '确定删除此商机吗?', opp.title, { type: 'warning' });
+    await onDelete(opp);
+  } catch { /* cancelled */ }
+}
+
 async function onDelete(opp: SalesOpportunity) {
   try {
     await deleteOpportunity(factoryId.value, opp.id);
-    ElMessage.success('商机已删除');
+    notify('商机已删除', 'success');
     fetchList();
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : '删除失败';
-    ElMessage.error(msg);
+    notify(msg, 'error');
   }
 }
 
 function openKanban() {
   router.push({ name: 'CrmOpportunityKanban' }).catch(() => {
-    ElMessageBox.alert(
+    void openMessageBox(
+      'alert',
       '看板视图路由暂不可达, 请检查路由配置.',
       '看板视图',
       { type: 'info' },
@@ -686,7 +737,8 @@ function openKanban() {
 
 function openFunnel() {
   router.push({ name: 'CrmOpportunityFunnel' }).catch(() => {
-    ElMessageBox.alert(
+    void openMessageBox(
+      'alert',
       '漏斗报表路由暂不可达, 请检查路由配置.',
       '漏斗报表',
       { type: 'info' },
@@ -727,12 +779,12 @@ watch(() => filter.onlyMine, () => {
   margin-bottom: 16px;
 }
 .hint-text {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 12px;
 }
 .context-bar {
   padding: 12px;
-  background: var(--el-fill-color-light);
+  background: var(--cs-surface-subtle);
   border-radius: 4px;
   margin-bottom: 16px;
 }

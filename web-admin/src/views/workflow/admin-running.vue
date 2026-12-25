@@ -34,8 +34,31 @@ import { MODULE_LABELS } from './moduleLabels';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
-import { ElMessage } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatEmpty,
+  CompatPagination,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useToast } from '@nuxt/ui/composables/useToast';
+import '@/components/compat/messages.css';
 import { currentNodeText } from './nodeLabel';
+
+const toast = useToast();
+
+function notify(description: string, color: 'success' | 'error' | 'warning' | 'info' = 'info') {
+  toast.add({
+    description,
+    color,
+    duration: color === 'error' ? Infinity : 3000,
+    progress: color !== 'error',
+    close: color === 'error',
+    class: ['compat-message-toast'],
+  });
+}
 
 interface WorkflowInstanceRow {
   instanceId: string;
@@ -81,11 +104,11 @@ const pageSize = ref(20);
 
 async function load(): Promise<void> {
   if (!factoryId.value) {
-    ElMessage.warning('未登录或工厂 ID 缺失');
+    notify('未登录或工厂 ID 缺失', 'warning');
     return;
   }
   if (!isAdminEligible.value) {
-    ElMessage.warning('此功能仅供管理员访问 (需 factory_super_admin / platform_admin 角色)');
+    notify('此功能仅供管理员访问 (需 factory_super_admin / platform_admin 角色)', 'warning');
     return;
   }
   loading.value = true;
@@ -98,11 +121,11 @@ async function load(): Promise<void> {
       instances.value = resp.data.content || [];
       total.value = resp.data.totalElements ?? 0;
     } else {
-      ElMessage.error(resp.message || '加载 admin 工作流列表失败');
+      notify(resp.message || '加载 admin 工作流列表失败', 'error');
     }
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : '加载 admin 工作流列表失败';
-    ElMessage.error(msg);
+    notify(msg, 'error');
     // eslint-disable-next-line no-console
     console.error('[AdminRunningWorkflow] load failed:', msg);
   } finally {
@@ -127,7 +150,7 @@ function goToDetail(row: WorkflowInstanceRow): void {
   } else if (row.moduleCode === 'SALES_ORDER' && row.businessEntityId) {
     router.push(`/sales/orders/${row.businessEntityId}`);
   } else {
-    ElMessage.info(`暂不支持跳转模块: ${row.moduleCode}`);
+    notify(`暂不支持跳转模块: ${row.moduleCode}`, 'info');
   }
 }
 
@@ -163,10 +186,10 @@ useWorkspaceListRefresh(async () => {
 
 <template>
   <div class="admin-running-workflow">
-    <el-card v-if="!isAdminEligible" shadow="never">
-      <el-empty description="此功能仅供管理员访问">
+    <UCard v-if="!isAdminEligible">
+      <CompatEmpty description="此功能仅供管理员访问">
         <template #image>
-          <el-icon :size="64" color="#909399"><i-ep-warning /></el-icon>
+          <UIcon name="i-lucide-triangle-alert" class="size-16 text-[var(--cs-muted)]" />
         </template>
         <p class="permission-hint">
           需 <code>factory_super_admin</code> 或 <code>platform_admin</code> 角色.
@@ -174,24 +197,24 @@ useWorkspaceListRefresh(async () => {
         <p class="permission-hint">
           如需访问全局工作流, 请联系系统管理员开通权限.
         </p>
-      </el-empty>
-    </el-card>
+      </CompatEmpty>
+    </UCard>
 
-    <el-card v-else shadow="never">
+    <UCard v-else>
       <template #header>
         <div class="card-header">
           <div class="header-left">
             <h3>工作流处理 (admin 全局视图)</h3>
-            <el-tag size="small" type="info">{{ total }} 条 RUNNING</el-tag>
-            <el-tag size="small" type="warning">仅 super-admin 可见</el-tag>
+            <CompatTag size="small" type="info">{{ total }} 条 RUNNING</CompatTag>
+            <CompatTag size="small" type="warning">仅 super-admin 可见</CompatTag>
           </div>
           <div class="header-right">
-            <el-button type="primary" :loading="loading" @click="load">刷新</el-button>
+            <CompatButton type="primary" :loading="loading" @click="load">刷新</CompatButton>
           </div>
         </div>
       </template>
 
-      <el-alert
+      <CompatAlert
         title="说明"
         type="info"
         :closable="false"
@@ -199,31 +222,31 @@ useWorkspaceListRefresh(async () => {
       >
         <p>跨 module / initiator / role 展示 factory 内所有 RUNNING 工作流. 用于排查卡住流程、跨部门协调.</p>
         <p>批量操作 (强制取消 / 委派审批人) 尚未开放.</p>
-      </el-alert>
+      </CompatAlert>
 
-      <el-table
-        v-loading="loading"
+      <CompatTable
+        :loading="loading"
         :data="instances"
         stripe
         empty-text="工厂内无正在运行的工作流"
         style="margin-top: 12px;"
       >
-        <el-table-column label="业务摘要" min-width="280">
+        <CompatTableColumn label="业务摘要" min-width="280">
           <template #default="{ row }">
             <span class="biz-summary">{{ row.businessSummary }}</span>
           </template>
-        </el-table-column>
-        <el-table-column label="模块" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="模块" width="120">
           <template #default="{ row }">
-            <el-tag size="small">{{ row.moduleLabel || enumLabel(row.moduleCode, MODULE_LABELS) }}</el-tag>
+            <CompatTag size="small">{{ row.moduleLabel || enumLabel(row.moduleCode, MODULE_LABELS) }}</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="发起人" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="发起人" width="120">
           <template #default="{ row }">
             <span>{{ row.initiatedByUsername || '-' }}</span>
           </template>
-        </el-table-column>
-        <el-table-column label="当前节点" width="140">
+        </CompatTableColumn>
+        <CompatTableColumn label="当前节点" width="140">
           <template #default="{ row }">
             <!-- 缺陷 23 (2026-09-01, LIUSHANMEN 生产): 这里原来渲染裸的
                  `row.currentNodeLabel`, 而节点名在数据里**本来就是英文配置 key**
@@ -232,35 +255,35 @@ useWorkspaceListRefresh(async () => {
                  ⇒ 改用既有 helper: 英文名回退到授权角色中文名。
                  ⛔ 不新写第二份 —— `nodeLabel.ts` 是 PR #349 建的, 已有单测钉住,
                     6 个屏此前只有 pending.vue 接了它 (形态 B: 机制在、没接上)。 -->
-            <el-tag v-if="row.currentNodeLabel" size="small" type="warning">
+            <CompatTag v-if="row.currentNodeLabel" size="small" type="warning">
               {{ currentNodeText(row) }}
-            </el-tag>
+            </CompatTag>
             <span v-else class="text-muted">-</span>
           </template>
-        </el-table-column>
-        <el-table-column label="发起时间" width="160">
+        </CompatTableColumn>
+        <CompatTableColumn label="发起时间" width="160">
           <template #default="{ row }">{{ formatTime(row.initiatedAt) }}</template>
-        </el-table-column>
-        <el-table-column label="已挂起" width="100">
+        </CompatTableColumn>
+        <CompatTableColumn label="已挂起" width="100">
           <template #default="{ row }">
-            <el-tag
+            <CompatTag
               :type="pendingDays(row.initiatedAt) > 3 ? 'danger' : 'info'"
               size="small"
             >
               {{ pendingDays(row.initiatedAt) }} 天
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="120" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="120" fixed="right">
           <template #default="{ row }">
-            <el-button type="primary" link @click="goToDetail(row)">查看</el-button>
+            <CompatButton type="primary" link @click="goToDetail(row)">查看</CompatButton>
             <!-- Sprint 6 W4+ 加: 强制取消 / 委派审批人 -->
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="pagination-wrapper">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
           :total="total"
@@ -270,7 +293,7 @@ useWorkspaceListRefresh(async () => {
           @size-change="handleSizeChange"
         />
       </div>
-    </el-card>
+    </UCard>
   </div>
 </template>
 
@@ -298,25 +321,25 @@ useWorkspaceListRefresh(async () => {
 
   .biz-summary {
     font-weight: 500;
-    color: #303133;
+    color: var(--cs-text);
   }
 
   .text-muted {
-    color: #909399;
+    color: var(--cs-muted);
     font-size: 13px;
   }
 
   .permission-hint {
     margin: 8px 0;
-    color: #606266;
+    color: var(--cs-muted);
     font-size: 14px;
 
     code {
-      background: #f5f7fa;
+      background: var(--cs-surface-subtle);
       padding: 2px 6px;
       border-radius: 3px;
       font-family: monospace;
-      color: #e6a23c;
+      color: var(--cs-warning);
     }
   }
 

@@ -38,7 +38,7 @@ describe('待办列表 业务类型与申请人', () => {
   it('申请人判据用 systemInitiated 而不是 username 是否为空', () => {
     // username 为空也可能是「用户已删」, 那种情况该显示「—」而非「系统自动发起」
     const initiatorColumn = source.match(
-      /label="申请人"[\s\S]{0,400}?<\/el-table-column>/,
+      /label="申请人"[\s\S]{0,400}?<\/CompatTableColumn>/,
     )?.[0] ?? '';
     expect(initiatorColumn, '申请人列应基于 systemInitiated 分支').toContain(
       'systemInitiated',

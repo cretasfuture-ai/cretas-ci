@@ -3,9 +3,51 @@ import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, put } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Search, Refresh, Check, Bell } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatInput,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useToast } from '@nuxt/ui/composables/useToast';
+import { useOverlay } from '@nuxt/ui/composables/useOverlay';
+import CompatMessageDialog from '@/components/compat/CompatMessageDialog.vue';
+import type { BoxMode, BoxOptions, BoxResult } from '@/components/compat/messageContracts';
+import '@/components/compat/messages.css';
 import type { TableRow } from '@/types/api';
+
+const toast = useToast();
+const overlay = useOverlay();
+
+function notify(description: string, color: 'success' | 'error' | 'warning' | 'info' = 'info') {
+  toast.add({
+    description,
+    color,
+    duration: color === 'error' ? Infinity : 3000,
+    progress: color !== 'error',
+    close: color === 'error',
+    class: ['compat-message-toast'],
+  });
+}
+
+async function openMessageBox(mode: BoxMode, message: string, title: string, options: BoxOptions = {}): Promise<BoxResult> {
+  const instance = overlay.create(CompatMessageDialog, {
+    destroyOnClose: true,
+    props: { mode, title, message, options },
+  });
+  const result = await instance.open() as BoxResult;
+  if (result.action !== 'confirm') {
+    throw result.action === 'close' && !options.distinguishCancelAndClose ? 'cancel' : result.action;
+  }
+  return result;
+}
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -51,7 +93,7 @@ async function loadData() {
       tableData.value = response.data.content || [];
       pagination.value.total = response.data.totalElements || 0;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载数据失败');
+      notify(response.message || '加载数据失败', 'error');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -68,11 +110,11 @@ async function loadStatistics() {
     if (response.success && response.data) {
       statistics.value = response.data;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载统计失败');
+      notify(response.message || '加载统计失败', 'error');
     }
   } catch (error) {
     console.error('加载统计失败:', error);
-    ElMessage.error('加载统计失败');
+    notify('加载统计失败', 'error');
   }
 }
 
@@ -102,7 +144,7 @@ function handleSizeChange(size: number) {
 
 async function handleResolve(row: TableRow) {
   try {
-    const { value } = await ElMessageBox.prompt('请输入处理说明', '处理告警', {
+    const { value } = await openMessageBox('prompt', '请输入处理说明', '处理告警', {
       inputPattern: /.+/,
       inputErrorMessage: '请输入处理说明'
     });
@@ -110,11 +152,11 @@ async function handleResolve(row: TableRow) {
       resolution: value
     });
     if (response.success) {
-      ElMessage.success('已处理');
+      notify('已处理', 'success');
       loadData();
       loadStatistics();
     } else {
-      ElMessage.error(response.message || '处理失败');
+      notify(response.message || '处理失败', 'error');
     }
   } catch (error) {
     // Interceptor shows specific toast; dedupe fallback
@@ -124,14 +166,14 @@ async function handleResolve(row: TableRow) {
 
 async function handleAcknowledge(row: TableRow) {
   try {
-    await ElMessageBox.confirm('确定确认此告警?', '提示', { type: 'warning' });
+    await openMessageBox('confirm', '确定确认此告警?', '提示', { type: 'warning' });
     const response = await put(`/${factoryId.value}/equipment-alerts/${row.id}/acknowledge`);
     if (response.success) {
-      ElMessage.success('已确认');
+      notify('已确认', 'success');
       loadData();
       loadStatistics();
     } else {
-      ElMessage.error(response.message || '操作失败');
+      notify(response.message || '操作失败', 'error');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError (request.ts).
@@ -210,33 +252,33 @@ function handleDetail(row: TableRow) {
   <div class="page-wrapper">
     <!-- 统计卡片 -->
     <div class="statistics-row">
-      <el-card class="stat-card" shadow="hover">
+      <UCard class="stat-card">
         <div class="stat-content">
           <div class="stat-value">{{ statistics.total }}</div>
           <div class="stat-label">总告警数</div>
         </div>
-      </el-card>
-      <el-card class="stat-card danger" shadow="hover">
+      </UCard>
+      <UCard class="stat-card danger">
         <div class="stat-content">
           <div class="stat-value">{{ statistics.critical }}</div>
           <div class="stat-label">严重告警</div>
         </div>
-      </el-card>
-      <el-card class="stat-card warning" shadow="hover">
+      </UCard>
+      <UCard class="stat-card warning">
         <div class="stat-content">
           <div class="stat-value">{{ statistics.warning }}</div>
           <div class="stat-label">警告</div>
         </div>
-      </el-card>
-      <el-card class="stat-card success" shadow="hover">
+      </UCard>
+      <UCard class="stat-card success">
         <div class="stat-content">
           <div class="stat-value">{{ statistics.resolved }}</div>
           <div class="stat-label">已处理</div>
         </div>
-      </el-card>
+      </UCard>
     </div>
 
-    <el-card class="page-card" shadow="never">
+    <UCard class="page-card" :ui="{ header: 'px-5 py-4 border-b border-[var(--cs-border)]', body: 'flex flex-1 flex-col p-5' }">
       <template #header>
         <div class="card-header">
           <div class="header-left">
@@ -247,86 +289,88 @@ function handleDetail(row: TableRow) {
       </template>
 
       <div class="search-bar">
-        <el-input
+        <CompatInput
           v-model="searchForm.keyword"
           placeholder="搜索设备名称/告警信息"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           clearable
           style="width: 280px"
           @keyup.enter="handleSearch"
         />
-        <el-select v-model="searchForm.severity" placeholder="严重程度" clearable style="width: 130px">
-          <el-option label="严重" value="CRITICAL" />
-          <el-option label="高" value="HIGH" />
-          <el-option label="中" value="MEDIUM" />
-          <el-option label="低" value="LOW" />
-        </el-select>
-        <el-select v-model="searchForm.status" placeholder="状态" clearable style="width: 130px">
-          <el-option label="活跃" value="ACTIVE" />
-          <el-option label="已确认" value="ACKNOWLEDGED" />
-          <el-option label="已处理" value="RESOLVED" />
-        </el-select>
-        <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-        <el-button :icon="Refresh" @click="handleRefresh">重置</el-button>
+        <CompatSelect v-model="searchForm.severity" placeholder="严重程度" clearable style="width: 130px">
+          <CompatOption label="严重" value="CRITICAL" />
+          <CompatOption label="高" value="HIGH" />
+          <CompatOption label="中" value="MEDIUM" />
+          <CompatOption label="低" value="LOW" />
+        </CompatSelect>
+        <CompatSelect v-model="searchForm.status" placeholder="状态" clearable style="width: 130px">
+          <CompatOption label="活跃" value="ACTIVE" />
+          <CompatOption label="已确认" value="ACKNOWLEDGED" />
+          <CompatOption label="已处理" value="RESOLVED" />
+        </CompatSelect>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">搜索</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">重置</CompatButton>
       </div>
 
-      <el-table :data="tableData" v-loading="loading" empty-text="暂无数据" stripe border style="width: 100%">
-        <el-table-column prop="equipmentName" label="设备名称" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="alertType" label="告警类型" width="120" align="center">
+      <CompatTable :data="tableData" :loading="loading" empty-text="暂无数据" stripe border class="flex-1" style="width: 100%">
+        <CompatTableColumn prop="equipmentName" label="设备名称" min-width="150" show-overflow-tooltip />
+        <CompatTableColumn prop="alertType" label="告警类型" width="120" align="center">
           <template #default="{ row }">
             {{ getAlertTypeText(row.alertType) }}
           </template>
-        </el-table-column>
-        <el-table-column prop="severity" label="严重程度" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="severity" label="严重程度" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="getSeverityType(row.severity)" size="small">
+            <CompatTag :type="getSeverityType(row.severity)" size="small">
               {{ getSeverityText(row.severity) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="message" label="告警信息" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="status" label="状态" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="message" label="告警信息" min-width="200" show-overflow-tooltip />
+        <CompatTableColumn prop="status" label="状态" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="getStatusType(row.status)" size="small">
+            <CompatTag :type="getStatusType(row.status)" size="small">
               {{ getStatusText(row.status) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="发生时间" width="180">
+        </CompatTableColumn>
+        <CompatTableColumn label="发生时间" width="180">
           <template #default="{ row }">
             {{ row.createdAt ? row.createdAt.replace('T', ' ').substring(0, 19) : '-' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="resolvedAt" label="处理时间" width="180">
+        </CompatTableColumn>
+        <CompatTableColumn prop="resolvedAt" label="处理时间" width="180">
           <template #default="{ row }">
             {{ row.resolvedAt || '-' }}
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="200" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button type="primary" link size="small" @click="handleDetail(row)">详情</el-button>
-            <el-button
-              v-if="canWrite && row.status === 'ACTIVE'"
-              type="warning"
-              link
-              size="small"
-              :icon="Bell"
-              @click="handleAcknowledge(row)"
-            >确认</el-button>
-            <el-button
-              v-if="canWrite && row.status !== 'RESOLVED'"
-              type="success"
-              link
-              size="small"
-              :icon="Check"
-              @click="handleResolve(row)"
-            >处理</el-button>
+            <div class="inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+              <CompatButton type="primary" link size="small" @click="handleDetail(row)">详情</CompatButton>
+              <CompatButton
+                v-if="canWrite && row.status === 'ACTIVE'"
+                type="warning"
+                link
+                size="small"
+                icon="i-lucide-bell"
+                @click="handleAcknowledge(row)"
+              >确认</CompatButton>
+              <CompatButton
+                v-if="canWrite && row.status !== 'RESOLVED'"
+                type="success"
+                link
+                size="small"
+                icon="i-lucide-check"
+                @click="handleResolve(row)"
+              >处理</CompatButton>
+            </div>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="pagination-wrapper">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="pagination.page"
           v-model:page-size="pagination.size"
           :page-sizes="[10, 20, 50, 100]"
@@ -336,28 +380,28 @@ function handleDetail(row: TableRow) {
           @size-change="handleSizeChange"
         />
       </div>
-    </el-card>
+    </UCard>
 
-    <el-dialog v-model="detailVisible" title="告警详情" width="520px">
-      <el-descriptions :column="1" border>
-        <el-descriptions-item label="设备名称">{{ detailRow.equipmentName || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="告警类型">{{ getAlertTypeText(detailRow.alertType) }}</el-descriptions-item>
-        <el-descriptions-item label="严重程度">
-          <el-tag :type="getSeverityType(detailRow.severity)" size="small">
+    <CompatDialog v-model="detailVisible" title="告警详情" width="520px">
+      <CompatDescriptions :column="1" border>
+        <CompatDescriptionsItem label="设备名称">{{ detailRow.equipmentName || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="告警类型">{{ getAlertTypeText(detailRow.alertType) }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="严重程度">
+          <CompatTag :type="getSeverityType(detailRow.severity)" size="small">
             {{ getSeverityText(detailRow.severity) }}
-          </el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="告警信息">{{ detailRow.message || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="状态">
-          <el-tag :type="getStatusType(detailRow.status)" size="small">
+          </CompatTag>
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="告警信息">{{ detailRow.message || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="状态">
+          <CompatTag :type="getStatusType(detailRow.status)" size="small">
             {{ getStatusText(detailRow.status) }}
-          </el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="发生时间">{{ detailRow.createdAt ? detailRow.createdAt.replace('T', ' ').substring(0, 19) : '-' }}</el-descriptions-item>
-        <el-descriptions-item label="处理时间">{{ detailRow.resolvedAt || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="处理说明">{{ detailRow.resolution || '-' }}</el-descriptions-item>
-      </el-descriptions>
-    </el-dialog>
+          </CompatTag>
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="发生时间">{{ detailRow.createdAt ? detailRow.createdAt.replace('T', ' ').substring(0, 19) : '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="处理时间">{{ detailRow.resolvedAt || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="处理说明">{{ detailRow.resolution || '-' }}</CompatDescriptionsItem>
+      </CompatDescriptions>
+    </CompatDialog>
   </div>
 </template>
 
@@ -385,25 +429,25 @@ function handleDetail(row: TableRow) {
   .stat-value {
     font-size: 28px;
     font-weight: 600;
-    color: var(--el-color-primary);
+    color: var(--cs-primary);
   }
 
   .stat-label {
     font-size: 14px;
-    color: #909399;
+    color: var(--cs-muted);
     margin-top: 8px;
   }
 
   &.warning .stat-value {
-    color: #e6a23c;
+    color: var(--cs-warning);
   }
 
   &.danger .stat-value {
-    color: #f56c6c;
+    color: var(--cs-danger);
   }
 
   &.success .stat-value {
-    color: #67c23a;
+    color: var(--cs-success);
   }
 }
 
@@ -411,18 +455,6 @@ function handleDetail(row: TableRow) {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
-  }
 }
 
 .card-header {
@@ -438,12 +470,12 @@ function handleDetail(row: TableRow) {
     .page-title {
       font-size: 16px;
       font-weight: 600;
-      color: var(--text-color-primary, #303133);
+      color: var(--cs-text);
     }
 
     .data-count {
       font-size: 13px;
-      color: var(--text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
 }
@@ -455,15 +487,11 @@ function handleDetail(row: TableRow) {
   flex-wrap: wrap;
 }
 
-.el-table {
-  flex: 1;
-}
-
 .pagination-wrapper {
   display: flex;
   justify-content: flex-end;
   padding-top: 16px;
-  border-top: 1px solid var(--border-color-lighter, #ebeef5);
+  border-top: 1px solid var(--cs-border);
   margin-top: 16px;
 }
 </style>

@@ -10,7 +10,20 @@ vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () =>
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006', currentRole: 'production_manager' }) }));
 vi.mock('@/store/modules/workspace', () => ({ useWorkspaceStore: () => ({}) }));
 vi.mock('@/utils/errorToast', () => ({ handleCatchError: vi.fn() }));
-vi.mock('element-plus', () => ({ ElMessage: { success: vi.fn(), info: vi.fn(), error: vi.fn() }, ElMessageBox: { confirm: vi.fn() } }));
+const confirm = vi.fn().mockResolvedValue('confirm');
+vi.mock('@nuxt/ui/composables/useToast', () => ({
+  useToast: () => ({ add: vi.fn() }),
+}));
+vi.mock('@nuxt/ui/composables/useOverlay', () => ({
+  useOverlay: () => ({
+    create: (_comp: unknown, cfg: { props: { mode: string; message: string; title: string; options?: unknown } }) => ({
+      open: async () => {
+        if (cfg.props.mode === 'confirm') await confirm(cfg.props.message, cfg.props.title, cfg.props.options);
+        return { action: 'confirm', value: '' };
+      },
+    }),
+  }),
+}));
 
 import PendingApprovals from '../pending.vue';
 
@@ -43,8 +56,9 @@ describe('OA 修正摘要单位挂载回归', () => {
       },
     }], totalElements: 1 } });
     const wrapper = mount(PendingApprovals, { global: { stubs: {
-      'el-table': ElTable, 'el-table-column': ElTableColumn, 'el-select': true, 'el-option': true,
-      'el-pagination': true, 'el-button': ElButton, 'el-tag': true, 'el-tooltip': true,
+      CompatTable: ElTable, CompatTableColumn: ElTableColumn, CompatSelect: true, CompatOption: true,
+      CompatPagination: true, CompatButton: ElButton, CompatTag: true, CompatTooltip: true,
+      UCard: { template: '<div><slot name="header" /><slot /></div>' }, UIcon: true,
     } } });
     await flushPromises();
     expect(wrapper.text()).toContain('完工');
@@ -53,9 +67,8 @@ describe('OA 修正摘要单位挂载回归', () => {
     expect(confirmButton, 'OUTPUT OA 行必须真实渲染通过按钮').toBeDefined();
     await confirmButton!.trigger('click');
     await flushPromises();
-    const { ElMessageBox } = await import('element-plus');
-    expect(ElMessageBox.confirm).toHaveBeenCalled();
-    expect((ElMessageBox.confirm as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]).toContain('完工');
-    expect((ElMessageBox.confirm as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]).toContain('单位未知');
+    expect(confirm).toHaveBeenCalled();
+    expect(confirm.mock.calls[0]?.[0]).toContain('完工');
+    expect(confirm.mock.calls[0]?.[0]).toContain('单位未知');
   });
 });

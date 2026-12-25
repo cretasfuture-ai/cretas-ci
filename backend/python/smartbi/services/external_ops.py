@@ -121,3 +121,33 @@ async def load_partner_ledger(factory_id: str) -> list[asyncpg.Record] | None:
            WHERE factory_id = $1 AND source_system = 'blacklake'""",
         factory_id,
     )
+
+
+async def load_process_costs(factory_id: str, start: date, end: date) -> list[asyncpg.Record] | None:
+    return await _query_rows(
+        factory_id,
+        """SELECT pc.work_order_code, wc.cost_date, wc.product_code, wc.product_name,
+                  pc.process_name, pc.process_seq, pc.labor_amount, pc.duration_seconds
+           FROM fact_external_work_order_process_cost pc
+           JOIN fact_external_work_order_cost wc
+             ON wc.factory_id = pc.factory_id
+            AND wc.source_system = pc.source_system
+            AND wc.work_order_code = pc.work_order_code
+           WHERE pc.factory_id = $1 AND pc.source_system = 'blacklake'
+             AND wc.cost_date BETWEEN $2 AND $3
+           ORDER BY wc.cost_date DESC, pc.work_order_code, pc.process_seq""",
+        factory_id, start, end,
+    )
+
+
+async def load_material_issues(factory_id: str, start: date, end: date) -> list[asyncpg.Record] | None:
+    return await _query_rows(
+        factory_id,
+        """SELECT line_id, issue_date, work_order_code, material_code, material_name,
+                  unit, quantity, issue_cost
+           FROM fact_external_material_issue
+           WHERE factory_id = $1 AND source_system = 'blacklake'
+             AND issue_date BETWEEN $2 AND $3
+           ORDER BY issue_date DESC, line_id""",
+        factory_id, start, end,
+    )

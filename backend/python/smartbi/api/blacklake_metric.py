@@ -33,15 +33,20 @@ class MetricBody(BaseModel):
         "yield",
         "finished_receipt",
         "stock",
+        "stock_movement",
         "work_order",
         "purchase_order",
         "sale_order",
         "bom_variance",
+        "partner_ledger",
+        "process_cost",
+        "overview",
     ]
     start_date: date = Field(alias="startDate")
     end_date: date = Field(alias="endDate")
     scope: Optional[Literal["finished", "process", "all_stages"]] = None
     unit: Optional[str] = Field(default=None, max_length=16)
+    keyword: Optional[str] = Field(default=None, max_length=64)
 
 
 class OperationalSummaryBody(BaseModel):
@@ -66,7 +71,7 @@ async def query_metric(body: MetricBody, request: Request):
         return _fail(403, "FACTORY_MISMATCH", "X-Factory-Id 与请求工厂不一致")
     if getattr(state, "role", None) not in ANALYTICS_READ_ROLES:
         return _fail(403, "ROLE_DENIED", "当前身份没有经营分析查看权限")
-    query = blacklake_metric.MetricQuery(body.metric, body.start_date, body.end_date, body.scope, body.unit or "")
+    query = blacklake_metric.MetricQuery(body.metric, body.start_date, body.end_date, body.scope, body.unit or "", body.keyword or "")
     try:
         query.validate()
     except ValueError as exc:

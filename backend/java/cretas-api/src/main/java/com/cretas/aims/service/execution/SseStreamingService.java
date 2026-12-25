@@ -343,6 +343,9 @@ public class SseStreamingService {
     @Autowired(required = false)
     private WorkdeskOutputSummarizer workdeskOutputSummarizer;
 
+    @Autowired(required = false)
+    private IntelligentReadReplySynthesizer intelligentReadReplySynthesizer;
+
     @Autowired
     public SseStreamingService(@Lazy AIIntentService aiIntentService,
                                SemanticCacheService semanticCacheService,
@@ -1270,7 +1273,7 @@ public class SseStreamingService {
                     }
                     if (skillResponse != null) {
                         skillResponse = enrichNeedMoreInfo(skillResponse, request, intent, factoryId, userId);
-                        applySharedResultSteps(skillResponse, intent, streamBoundToolName, factoryId, userId);
+                        applySharedResultSteps(skillResponse, intent, streamBoundToolName, factoryId, userId, request.getUserInput());
                         sendSseEvent(emitter, "result", skillResponse);
                         sendSseEvent(emitter, "complete", Map.of(
                                 "status", skillResponse.getStatus(),
@@ -1776,7 +1779,7 @@ public class SseStreamingService {
             if (turnSteps != null) {
                 turnSteps.captureReadMemory(request, result, intent);
             }
-            applySharedResultSteps(result, intent, toolName, factoryId, userId);
+            applySharedResultSteps(result, intent, toolName, factoryId, userId, request.getUserInput());
             if (factoryFollowUpService != null
                     && com.cretas.aims.util.RetiredAnalysisContext.isKnownFactoryDomain(resolveFactoryDomainForTenantCheck(factoryId))) {
                 try {
@@ -1876,6 +1879,11 @@ public class SseStreamingService {
      */
     private void applySharedResultSteps(IntentExecuteResponse response, AIIntentConfig intent, String toolName,
                                         String factoryId, Long userId) {
+        applySharedResultSteps(response, intent, toolName, factoryId, userId, null);
+    }
+
+    private void applySharedResultSteps(IntentExecuteResponse response, AIIntentConfig intent, String toolName,
+                                        String factoryId, Long userId, String userInput) {
         if (response == null) {
             return;
         }
@@ -1888,7 +1896,8 @@ public class SseStreamingService {
                 log.warn("[SSE] 结果格式化异常: {}", e.getMessage());
             }
         }
-        IntentTurnSharedSteps.applyTextFallback(response, workdeskOutputSummarizer, factoryId, priceMasked);
+        IntentTurnSharedSteps.applyTextFallback(response, workdeskOutputSummarizer,
+                intelligentReadReplySynthesizer, factoryId, userInput, priceMasked);
         IntentTurnSharedSteps.applyAiModeStamp(response, intent, toolName, writeGuardService, toolRegistry);
     }
 

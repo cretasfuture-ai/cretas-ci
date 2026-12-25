@@ -149,9 +149,11 @@ public class ReportFinishedGoodsStockTool extends AbstractBusinessTool {
         }
         boolean mask = prices.shouldMaskToolPrice(actor);
         java.time.LocalDate today = java.time.LocalDate.now();
+        String blKeyword = getString(params, "productName");
+        if (blKeyword == null || blKeyword.isBlank()) blKeyword = getString(params, "keyword");
         Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
                 externalIntegrationService, blacklakeMetricClient, factoryId,
-                "finished_receipt", null, today.minusDays(29), today, "成品入库");
+                "finished_receipt", null, blKeyword, today.minusDays(29), today, "成品入库");
         if (blacklake != null) {
             return blacklake;
         }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CompatAlert, CompatDialog, CompatForm, CompatFormItem, CompatInput, CompatInputNumber, CompatOption, CompatSelect } from '@/components/compat';
+import { CompatAlert, CompatDialog, CompatForm, CompatFormItem, CompatInput, CompatInputNumber, CompatOption, CompatSelect, CompatTabPane, CompatTabs } from '@/components/compat';
 import { ElMessage, ElMessageBox } from 'element-plus';
 
 /**
@@ -369,8 +369,8 @@ onMounted(load);
 
 <template>
   <div class="defect-list">
-    <el-tabs v-model="activeTab">
-      <el-tab-pane :label="t('quality.defectDictionary.incidents')" name="incidents">
+    <CompatTabs v-model="activeTab">
+      <CompatTabPane :label="t('quality.defectDictionary.incidents')" name="incidents">
     <div class="cs-page-head">
       <div class="head-main">
         <img :src="iconDefects" alt="" class="head-icon" width="56" height="56">
@@ -533,11 +533,11 @@ onMounted(load);
         <UButton color="primary" :loading="submitting" @click="handleActionSubmit">提交</UButton>
       </template>
     </CompatDialog>
-      </el-tab-pane>
-      <el-tab-pane :label="t('quality.defectDictionary.dictionary')" name="dictionary">
+      </CompatTabPane>
+      <CompatTabPane :label="t('quality.defectDictionary.dictionary')" name="dictionary">
         <DefectDictionary v-if="activeTab === 'dictionary' && factoryId" :factory-id="factoryId" />
-      </el-tab-pane>
-    </el-tabs>
+      </CompatTabPane>
+    </CompatTabs>
   </div>
 </template>
 

@@ -144,7 +144,7 @@ describe('已入库批次按收货单分组: 成员归属', () => {
     expect(text).toContain('3 个批次');
 
     // 展开该组, 断言组内真的是那 3 个批次号(成员归属, 不是只看计数)。
-    const expandIcons = wrapper.findAll('.el-table__expand-icon');
+    const expandIcons = wrapper.findAll('button[aria-expanded]');
     expect(expandIcons.length, '分组表没有可展开的行——分组没渲染出来').toBeGreaterThan(0);
     await expandIcons[0].trigger('click');
     await flushPromises();
@@ -181,7 +181,7 @@ describe('已入库批次按收货单分组: 成员归属', () => {
     const text = wrapper.text();
     expect(text).toContain('RCV-20260902-0001');
     expect(text).toContain('1 个批次');
-    expect(wrapper.find('.el-table__expand-icon').exists(), '单批次组必须仍然可展开, 与多批次组一致').toBe(true);
+    expect(wrapper.find('button[aria-expanded]').exists(), '单批次组必须仍然可展开, 与多批次组一致').toBe(true);
 
     wrapper.unmount();
   });
@@ -198,10 +198,10 @@ describe('已入库批次按收货单分组: 成员归属', () => {
 
     // 硬约束9配对: "flat rows are gone"(明细表 v-if 不渲染)必须配一条"grouped rows rendered"的正向断言。
     expect(wrapper.find('.pagination-wrapper').exists(), '按批次明细的分页条不该还在——已经切到分组视图').toBe(false);
-    expect(wrapper.findAll('.el-table__expand-icon').length, '分组行必须真的渲染出来, 不是切换后整个表消失').toBeGreaterThan(0);
+    expect(wrapper.findAll('button[aria-expanded]').length, '分组行必须真的渲染出来, 不是切换后整个表消失').toBeGreaterThan(0);
 
     // 展开无关联单据组, 确认那条遗留批次真的在里面(成员归属), 不是只在表头数字上"存在"。
-    const expandIcons = wrapper.findAll('.el-table__expand-icon');
+    const expandIcons = wrapper.findAll('button[aria-expanded]');
     await expandIcons[expandIcons.length - 1].trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain('MT-LEGACY-0001');

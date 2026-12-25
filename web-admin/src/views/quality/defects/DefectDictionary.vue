@@ -1,6 +1,18 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import {
+  CompatAlert,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
 import { get, post, put } from '@/api/request';
 import { usePermissionStore } from '@/store/modules/permission';
 import { formatDateTime, recentCalendarRange } from '@/utils/dateFormat';
@@ -170,42 +182,42 @@ async function save() {
 <template>
   <section v-loading="loading" class="cs-card dictionary-card">
     <div class="dictionary-toolbar">
-      <el-select v-model="processId" clearable :placeholder="t('quality.defectDictionary.allProcesses')" :aria-label="t('quality.defectDictionary.process')">
-        <el-option v-for="process in processes" :key="process.id" :label="process.name" :value="process.id" />
-      </el-select>
+      <CompatSelect v-model="processId" clearable :placeholder="t('quality.defectDictionary.allProcesses')" :aria-label="t('quality.defectDictionary.process')" class="dictionary-select">
+        <CompatOption v-for="process in processes" :key="process.id" :label="process.name" :value="process.id" />
+      </CompatSelect>
       <UButton color="neutral" variant="outline" @click="loadList">{{ t('quality.defectDictionary.refresh') }}</UButton>
       <UButton v-if="canWrite" icon="i-lucide-plus" @click="openEdit(null)">{{ t('quality.defectDictionary.create') }}</UButton>
     </div>
-    <el-alert v-if="listError" type="error" :title="listError" :closable="false" />
-    <el-table :data="rows" :empty-text="t('quality.defectDictionary.empty')">
-      <el-table-column prop="code" :label="t('quality.defectDictionary.code')" min-width="110" />
-      <el-table-column prop="name" :label="t('quality.defectDictionary.name')" min-width="135" />
-      <el-table-column prop="category" :label="t('quality.defectDictionary.category')" min-width="115" />
-      <el-table-column :label="t('quality.defectDictionary.applies')" min-width="165">
+    <CompatAlert v-if="listError" type="error" :title="listError" :closable="false" />
+    <CompatTable :data="rows" :empty-text="t('quality.defectDictionary.empty')">
+      <CompatTableColumn prop="code" :label="t('quality.defectDictionary.code')" min-width="110" />
+      <CompatTableColumn prop="name" :label="t('quality.defectDictionary.name')" min-width="135" />
+      <CompatTableColumn prop="category" :label="t('quality.defectDictionary.category')" min-width="115" />
+      <CompatTableColumn :label="t('quality.defectDictionary.applies')" min-width="165">
         <template #default="{ row }: { row: DefectItem }">
           {{ row.workProcessIds.length ? row.workProcessIds.map(id => processNames.get(id) ?? id).join(', ') : t('quality.defectDictionary.allProcesses') }}
         </template>
-      </el-table-column>
-      <el-table-column :label="t('quality.defectDictionary.status')" min-width="115">
+      </CompatTableColumn>
+      <CompatTableColumn :label="t('quality.defectDictionary.status')" min-width="115">
         <template #default="{ row }: { row: DefectItem }">
-          <el-tag :type="row.enabled ? 'success' : 'info'">{{ row.enabled ? t('quality.defectDictionary.enable') : t('quality.defectDictionary.disable') }}</el-tag>
+          <CompatTag :type="row.enabled ? 'success' : 'info'">{{ row.enabled ? t('quality.defectDictionary.enable') : t('quality.defectDictionary.disable') }}</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column :label="t('quality.defectDictionary.statusChange')" min-width="215">
+      </CompatTableColumn>
+      <CompatTableColumn :label="t('quality.defectDictionary.statusChange')" min-width="215">
         <template #default="{ row }: { row: DefectItem }">
           <div>{{ formatDateTime(row.statusChangedAt) }} · #{{ row.statusChangedBy }}</div>
           <div v-if="row.statusReason">{{ t('quality.defectDictionary.' + row.statusReason) }}<template v-if="row.statusNote"> · {{ row.statusNote }}</template></div>
         </template>
-      </el-table-column>
-      <el-table-column v-if="canWrite" :label="t('quality.defectDictionary.actions')" min-width="190">
+      </CompatTableColumn>
+      <CompatTableColumn v-if="canWrite" :label="t('quality.defectDictionary.actions')" min-width="190">
         <template #default="{ row }: { row: DefectItem }">
           <UButton size="sm" color="neutral" variant="ghost" @click="openEdit(row)">{{ t('quality.defectDictionary.edit') }}</UButton>
           <UButton size="sm" :color="row.enabled ? 'error' : 'primary'" variant="ghost" @click="openStatus(row)">
             {{ row.enabled ? t('quality.defectDictionary.disable') : t('quality.defectDictionary.enable') }}
           </UButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
   </section>
 
   <section v-loading="statsLoading" class="cs-card dictionary-card">
@@ -217,71 +229,71 @@ async function save() {
         {{ t('quality.defectDictionary.search') }}
       </UButton>
     </div>
-    <el-alert v-if="statsError" type="error" :title="statsError" :closable="false" />
-    <el-table :data="distribution" :empty-text="t('quality.defectDictionary.empty')">
-      <el-table-column :label="t('quality.defectDictionary.process')">
+    <CompatAlert v-if="statsError" type="error" :title="statsError" :closable="false" />
+    <CompatTable :data="distribution" :empty-text="t('quality.defectDictionary.empty')">
+      <CompatTableColumn :label="t('quality.defectDictionary.process')">
         <template #default="{ row }: { row: DistributionRow }">
           {{ row.workProcessId ? processNames.get(row.workProcessId) ?? row.workProcessId : t('quality.defectDictionary.unknownProcess') }}
         </template>
-      </el-table-column>
-      <el-table-column :label="t('quality.defectDictionary.item')">
+      </CompatTableColumn>
+      <CompatTableColumn :label="t('quality.defectDictionary.item')">
         <template #default="{ row }: { row: DistributionRow }">
           {{ row.defectItemId ? `${row.code} · ${row.name}` : t('quality.defectDictionary.unassigned') }}
         </template>
-      </el-table-column>
-      <el-table-column prop="quantity" :label="t('quality.defectDictionary.quantity')" align="right" />
-      <el-table-column :label="t('quality.defectDictionary.unit')">
+      </CompatTableColumn>
+      <CompatTableColumn prop="quantity" :label="t('quality.defectDictionary.quantity')" align="right" />
+      <CompatTableColumn :label="t('quality.defectDictionary.unit')">
         <template #default="{ row }: { row: DistributionRow }">{{ row.unit || t('quality.defectDictionary.unknownUnit') }}</template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
   </section>
 
-  <el-dialog v-model="showEditDialog" :title="selected ? `${t('quality.defectDictionary.edit')} · ${selected.code} ${selected.name}` : t('quality.defectDictionary.create')"
+  <CompatDialog v-model="showEditDialog" :title="selected ? `${t('quality.defectDictionary.edit')} · ${selected.code} ${selected.name}` : t('quality.defectDictionary.create')"
     :close-on-click-modal="!saving" :close-on-press-escape="!saving" :show-close="!saving" width="min(520px, 92vw)">
-    <el-form label-position="top" :disabled="saving" @submit.prevent="save">
-      <el-form-item :label="t('quality.defectDictionary.code')" required><el-input v-model="form.code" maxlength="30" /></el-form-item>
-      <el-form-item :label="t('quality.defectDictionary.name')" required><el-input v-model="form.name" maxlength="80" /></el-form-item>
-      <el-form-item :label="t('quality.defectDictionary.category')"><el-input v-model="form.category" maxlength="60" /></el-form-item>
-      <el-form-item :label="t('quality.defectDictionary.applies')">
-        <el-select v-model="form.workProcessIds" multiple filterable :placeholder="t('quality.defectDictionary.allProcesses')">
-          <el-option v-for="process in processes" :key="process.id" :label="process.name" :value="process.id" />
-        </el-select>
-      </el-form-item>
-      <el-alert v-if="formError" type="error" :title="formError" :closable="false" />
+    <CompatForm label-position="top" :disabled="saving" @submit.prevent="save">
+      <CompatFormItem :label="t('quality.defectDictionary.code')" required><CompatInput v-model="form.code" maxlength="30" /></CompatFormItem>
+      <CompatFormItem :label="t('quality.defectDictionary.name')" required><CompatInput v-model="form.name" maxlength="80" /></CompatFormItem>
+      <CompatFormItem :label="t('quality.defectDictionary.category')"><CompatInput v-model="form.category" maxlength="60" /></CompatFormItem>
+      <CompatFormItem :label="t('quality.defectDictionary.applies')">
+        <CompatSelect v-model="form.workProcessIds" multiple filterable :placeholder="t('quality.defectDictionary.allProcesses')">
+          <CompatOption v-for="process in processes" :key="process.id" :label="process.name" :value="process.id" />
+        </CompatSelect>
+      </CompatFormItem>
+      <CompatAlert v-if="formError" type="error" :title="formError" :closable="false" />
       <div class="dialog-actions">
         <UButton type="button" color="neutral" variant="outline" :disabled="saving" @click="dialog = null">{{ t('quality.defectDictionary.cancel') }}</UButton>
         <UButton type="submit" :loading="saving" :disabled="!form.code.trim() || !form.name.trim()">{{ t('quality.defectDictionary.save') }}</UButton>
       </div>
-    </el-form>
-  </el-dialog>
-  <el-dialog v-model="showStatusDialog" :title="`${selected?.enabled ? t('quality.defectDictionary.disable') : t('quality.defectDictionary.enable')} · ${selected?.code} ${selected?.name}`"
+    </CompatForm>
+  </CompatDialog>
+  <CompatDialog v-model="showStatusDialog" :title="`${selected?.enabled ? t('quality.defectDictionary.disable') : t('quality.defectDictionary.enable')} · ${selected?.code} ${selected?.name}`"
     :close-on-click-modal="!saving" :close-on-press-escape="!saving" :show-close="!saving" width="min(520px, 92vw)">
     <p v-if="selected?.enabled">{{ t('quality.defectDictionary.disableHint') }}</p>
-    <el-form label-position="top" :disabled="saving" @submit.prevent="save">
-      <el-form-item :label="t('quality.defectDictionary.reason')" required>
-        <el-select v-model="reason" :placeholder="t('quality.defectDictionary.reason')">
-          <el-option v-for="value in statusReasons" :key="value" :value="value" :label="t('quality.defectDictionary.' + value)" />
-        </el-select>
-      </el-form-item>
-      <el-form-item v-if="reason === 'OTHER'" :label="t('quality.defectDictionary.note')" required>
-        <el-input v-model="note" type="textarea" maxlength="500" />
-      </el-form-item>
-      <el-alert v-if="formError" type="error" :title="formError" :closable="false" />
+    <CompatForm label-position="top" :disabled="saving" @submit.prevent="save">
+      <CompatFormItem :label="t('quality.defectDictionary.reason')" required>
+        <CompatSelect v-model="reason" :placeholder="t('quality.defectDictionary.reason')">
+          <CompatOption v-for="value in statusReasons" :key="value" :value="value" :label="t('quality.defectDictionary.' + value)" />
+        </CompatSelect>
+      </CompatFormItem>
+      <CompatFormItem v-if="reason === 'OTHER'" :label="t('quality.defectDictionary.note')" required>
+        <CompatInput v-model="note" type="textarea" maxlength="500" />
+      </CompatFormItem>
+      <CompatAlert v-if="formError" type="error" :title="formError" :closable="false" />
       <div class="dialog-actions">
         <UButton type="button" color="neutral" variant="outline" :disabled="saving" @click="dialog = null">{{ t('quality.defectDictionary.cancel') }}</UButton>
         <UButton type="submit" :loading="saving" :disabled="!reason || (reason === 'OTHER' && !note.trim())">
           {{ selected?.enabled ? t('quality.defectDictionary.disable') : t('quality.defectDictionary.enable') }}
         </UButton>
       </div>
-    </el-form>
-  </el-dialog>
+    </CompatForm>
+  </CompatDialog>
 </template>
 
 <style scoped>
 .dictionary-card { padding: 16px; margin-bottom: 16px; }
 .dictionary-card h3 { margin: 0 0 12px; }
 .dictionary-toolbar, .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
-.dictionary-toolbar .el-select { width: 240px; }
-.dictionary-toolbar input { border: 1px solid var(--el-border-color); border-radius: 4px; padding: 4px 8px; }
+.dictionary-toolbar .dictionary-select { width: 240px; }
+.dictionary-toolbar input { border: 1px solid var(--cs-border); border-radius: 4px; padding: 4px 8px; }
 .dialog-actions { justify-content: flex-end; margin: 12px 0 0; }
 </style>

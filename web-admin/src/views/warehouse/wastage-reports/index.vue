@@ -763,10 +763,10 @@ onMounted(async () => {
           <div v-if="parsePhotoUrlsFromRow(approveRow.photoUrls).length > 0" class="mt-3">
             <div class="hint-line">照片证据：</div>
             <div class="thumbs">
-              <el-button v-for="(_, i) in parsePhotoUrlsFromRow(approveRow.photoUrls)" :key="i"
-                link type="primary" @click="openReportPhoto(approveRow.id, i)">
+              <UButton v-for="(_, i) in parsePhotoUrlsFromRow(approveRow.photoUrls)" :key="i"
+                color="primary" variant="link" size="xs" @click="openReportPhoto(approveRow.id, i)">
                 {{ fileText('common.attachmentlist.photo') }} {{ i + 1 }}
-              </el-button>
+              </UButton>
             </div>
           </div>
 
@@ -813,10 +813,10 @@ onMounted(async () => {
     <UModal v-model:open="photoViewerVisible" title="照片证据查看" description="点击图片在新窗口查看原图" :ui="{ content: 'max-w-[640px]', description: 'sr-only', footer: 'justify-end' }">
       <template #body>
         <div class="thumbs center">
-          <el-button v-for="(_, i) in viewingPhotos" :key="i"
-            link type="primary" @click="openReportPhoto(viewingPhotoReportId, i)">
+          <UButton v-for="(_, i) in viewingPhotos" :key="i"
+            color="primary" variant="link" size="xs" @click="openReportPhoto(viewingPhotoReportId, i)">
             {{ fileText('common.attachmentlist.photo') }} {{ i + 1 }}
-          </el-button>
+          </UButton>
         </div>
       </template>
       <template #footer>

@@ -29,17 +29,17 @@
         
       </div>
       <div class="header-actions">
-        <el-button type="danger" :icon="Warning" :disabled="!canAct" @click="openRecallStartDialog">
+        <CompatButton type="danger" :icon="Warning" :disabled="!canAct" @click="openRecallStartDialog">
  启动召回
-        </el-button>
-        <el-button :loading="loading" :icon="Refresh" @click="triggerHaccpQuery">
+        </CompatButton>
+        <CompatButton :loading="loading" :icon="Refresh" @click="triggerHaccpQuery">
           重新查询
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <!-- AI Chat 输入区 -->
-    <el-card v-if="!digitalEmployee" class="chat-card" shadow="never">
+    <UCard v-if="!digitalEmployee" class="chat-card">
       <template #header>
         <div class="card-header">
  <span> 与 AI 对话</span>
@@ -47,33 +47,33 @@
         </div>
       </template>
       <div class="chat-input">
-        <el-input
+        <CompatInput
           v-model="userInput"
           type="textarea"
           :rows="2"
           placeholder="例如: 今天 HACCP 监控全通过吗? / B-X 批次添加剂合规吗? / 鲜湘缘 5/18 那批是哪批?"
           @keydown.enter.ctrl="sendQuery"
         />
-        <el-button
+        <CompatButton
           type="primary"
           :loading="loading"
           :disabled="!userInput.trim()"
           @click="sendQuery">
           发送 (Ctrl+Enter)
-        </el-button>
+        </CompatButton>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 加载中提示 -->
-    <el-card v-if="loading && !digitalEmployee" class="loading-card" shadow="never">
+    <UCard v-if="loading && !digitalEmployee" class="loading-card">
       <div class="loading-content">
-        <el-icon class="is-loading"><Loading /></el-icon>
+        <CompatIcon class="is-loading"><Loading /></CompatIcon>
         <span>AI 正在运行 food-safety-recall Skill (串 8 Tool: batch 追溯 + HACCP audit + GB 2760 + 影响客户 + 损失预估), 预计 5-15 秒...</span>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 错误显示 -->
-    <el-alert
+    <CompatAlert
       v-if="errorMessage && !digitalEmployee"
       :title="errorMessage"
       type="error"
@@ -82,7 +82,7 @@
       class="error-alert" />
 
     <!-- AI 输出 (LLM aggregate 召回行动方案) -->
-    <el-card v-if="formattedText && !digitalEmployee" class="result-card" shadow="never">
+    <UCard v-if="formattedText && !digitalEmployee" class="result-card">
       <template #header>
         <div class="card-header">
  <span> {{ resultTitle }}</span>
@@ -92,16 +92,16 @@
         </div>
       </template>
       <div class="formatted-output" v-html="renderedFormattedText"></div>
-    </el-card>
+    </UCard>
 
     <!-- 原料追溯卡 -->
-    <el-card v-if="recallContext.batchNumber" class="trace-card" shadow="never">
+    <UCard v-if="recallContext.batchNumber" class="trace-card">
       <template #header>
         <div class="card-header">
  <span> 原料追溯 — {{ recallContext.batchNumber }}</span>
-          <el-tag v-if="recallContext.productName" size="small" type="info">
+          <CompatTag v-if="recallContext.productName" size="small" type="info">
             {{ recallContext.productName }}
-          </el-tag>
+          </CompatTag>
         </div>
       </template>
       <div class="trace-content">
@@ -118,108 +118,108 @@
           <span class="value">{{ recallContext.affectedCustomerCount }} 家</span>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- HACCP audit 卡 (deviation 高亮) -->
-    <el-card v-if="haccpRecords.length > 0" class="haccp-card" shadow="never">
+    <UCard v-if="haccpRecords.length > 0" class="haccp-card" shadow="never">
       <template #header>
         <div class="card-header">
  <span>️ HACCP 监控审查 ({{ haccpRecords.length }} 记录)</span>
-          <el-tag v-if="haccpDeviationCount > 0" type="danger" size="small">
+          <CompatTag v-if="haccpDeviationCount > 0" type="danger" size="small">
             {{ haccpDeviationCount }} 偏差
-          </el-tag>
-          <el-tag v-else type="success" size="small">全部达标</el-tag>
+          </CompatTag>
+          <CompatTag v-else type="success" size="small">全部达标</CompatTag>
         </div>
       </template>
-      <el-table :data="haccpRecords" size="small" style="width: 100%" :row-class-name="haccpRowClass">
-        <el-table-column prop="checkpointName" label="监控点" min-width="120" />
-        <el-table-column prop="recordedAt" label="时间" width="170">
+      <CompatTable :data="haccpRecords" size="small" style="width: 100%" :row-class-name="haccpRowClass">
+        <CompatTableColumn prop="checkpointName" label="监控点" min-width="120" />
+        <CompatTableColumn prop="recordedAt" label="时间" width="170">
           <template #default="{ row }">
             {{ formatDateTime(row.recordedAt) }}
           </template>
-        </el-table-column>
-        <el-table-column prop="recordedValue" label="实测值" width="100">
+        </CompatTableColumn>
+        <CompatTableColumn prop="recordedValue" label="实测值" width="100">
           <template #default="{ row }">
             <span :class="row.isDeviation ? 'text-danger' : ''">
               {{ row.recordedValue }}{{ row.unit || '' }}
             </span>
           </template>
-        </el-table-column>
-        <el-table-column label="阈值" width="140">
+        </CompatTableColumn>
+        <CompatTableColumn label="阈值" width="140">
           <template #default="{ row }">
             {{ row.limitLow }} ~ {{ row.limitHigh }}{{ row.unit || '' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="recordedBy" label="记录人" width="100" />
-        <el-table-column label="状态" width="80">
+        </CompatTableColumn>
+        <CompatTableColumn prop="recordedBy" label="记录人" width="100" />
+        <CompatTableColumn label="状态" width="80">
           <template #default="{ row }">
-            <el-tag :type="row.isDeviation ? 'danger' : 'success'" size="small">
+            <CompatTag :type="row.isDeviation ? 'danger' : 'success'" size="small">
  {{ row.isDeviation ? '️ 偏差' : ' 达标' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- GB 2760 添加剂合规卡 -->
-    <el-card v-if="additiveChecks.length > 0" class="additive-card" shadow="never">
+    <UCard v-if="additiveChecks.length > 0" class="additive-card" shadow="never">
       <template #header>
         <div class="card-header">
  <span> GB 2760 添加剂合规 ({{ additiveChecks.length }} 项)</span>
-          <el-tag v-if="additiveExceedCount > 0" type="danger" size="small">
+          <CompatTag v-if="additiveExceedCount > 0" type="danger" size="small">
             {{ additiveExceedCount }} 超限
-          </el-tag>
-          <el-tag v-else type="success" size="small">全部合规</el-tag>
+          </CompatTag>
+          <CompatTag v-else type="success" size="small">全部合规</CompatTag>
         </div>
       </template>
-      <el-table :data="additiveChecks" size="small" style="width: 100%" :row-class-name="additiveRowClass">
-        <el-table-column prop="additiveName" label="添加剂" min-width="120" />
-        <el-table-column prop="actualValue" label="实测" width="110">
+      <CompatTable :data="additiveChecks" size="small" style="width: 100%" :row-class-name="additiveRowClass">
+        <CompatTableColumn prop="additiveName" label="添加剂" min-width="120" />
+        <CompatTableColumn prop="actualValue" label="实测" width="110">
           <template #default="{ row }">
             <span :class="row.isExceed ? 'text-danger' : ''">
               {{ row.actualValue }} {{ row.unit || 'mg/kg' }}
             </span>
           </template>
-        </el-table-column>
-        <el-table-column prop="limitValue" label="GB 2760 限量" width="140">
+        </CompatTableColumn>
+        <CompatTableColumn prop="limitValue" label="GB 2760 限量" width="140">
           <template #default="{ row }">
             {{ row.limitValue }} {{ row.unit || 'mg/kg' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="productCategory" label="产品类别" min-width="140" />
-        <el-table-column label="状态" width="80">
+        </CompatTableColumn>
+        <CompatTableColumn prop="productCategory" label="产品类别" min-width="140" />
+        <CompatTableColumn label="状态" width="80">
           <template #default="{ row }">
-            <el-tag :type="row.isExceed ? 'danger' : 'success'" size="small">
+            <CompatTag :type="row.isExceed ? 'danger' : 'success'" size="small">
  {{ row.isExceed ? ' 超限' : ' 合规' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- 影响客户列表 -->
-    <el-card v-if="affectedCustomers.length > 0" class="customers-card" shadow="never">
+    <UCard v-if="affectedCustomers.length > 0" class="customers-card" shadow="never">
       <template #header>
         <div class="card-header">
  <span> 影响客户清单 ({{ affectedCustomers.length }})</span>
           <span class="header-hint">建议立即通知, 防止次生事故</span>
         </div>
       </template>
-      <el-table :data="affectedCustomers" size="small" style="width: 100%">
-        <el-table-column prop="customerName" label="客户名" min-width="160" />
-        <el-table-column prop="productName" label="购买产品" min-width="140" />
-        <el-table-column prop="quantity" label="数量" width="100">
+      <CompatTable :data="affectedCustomers" size="small" style="width: 100%">
+        <CompatTableColumn prop="customerName" label="客户名" min-width="160" />
+        <CompatTableColumn prop="productName" label="购买产品" min-width="140" />
+        <CompatTableColumn prop="quantity" label="数量" width="100">
           <template #default="{ row }">
             {{ row.quantity }} {{ row.quantityUnit || '' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="shipmentDate" label="出货日期" width="120" />
-        <el-table-column prop="contactPhone" label="联系电话" width="140" />
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+        <CompatTableColumn prop="shipmentDate" label="出货日期" width="120" />
+        <CompatTableColumn prop="contactPhone" label="联系电话" width="140" />
+      </CompatTable>
+    </UCard>
 
     <!-- 召回损失预估卡 -->
-    <el-card v-if="lossEstimate.totalLoss > 0" class="loss-card" shadow="hover">
+    <UCard v-if="lossEstimate.totalLoss > 0" class="loss-card" shadow="hover">
       <template #header>
         <div class="card-header">
  <span> 召回损失预估</span>
@@ -243,10 +243,10 @@
           <div class="loss-value">¥{{ formatAmount(lossEstimate.totalLoss) }}</div>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 4 个一键执行按钮卡 (R1+R2+R4: preview → confirm → execute) -->
-    <el-card v-if="recallContext.batchNumber || recallContext.recallEventId" class="actions-card" shadow="never">
+    <UCard v-if="recallContext.batchNumber || recallContext.recallEventId" class="actions-card">
       <template #header>
         <div class="card-header">
  <span> 召回行动 — 一键执行</span>
@@ -254,104 +254,104 @@
         </div>
       </template>
       <div class="actions-grid">
-        <el-button
+        <CompatButton
           type="primary"
           size="large"
           :icon="Box"
           :disabled="!canAct"
           @click="openInventoryFreezeDialog">
  冻结库存
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           type="warning"
           size="large"
           :icon="Bell"
           :disabled="!canAct"
           @click="openCustomerNotifyDialog">
  通知客户
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           type="info"
           size="large"
           :icon="Document"
           :disabled="!canAct"
           @click="openRegulatoryReportDialog">
  生成监管文件
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           type="success"
           size="large"
           :icon="CircleCheck"
           :disabled="!canAct"
           @click="openCloseEventDialog">
  关闭事件
-        </el-button>
+        </CompatButton>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- ===== Dialog 1: 启动召回 (R2: 输入投诉信息 → 触发 food-safety-recall Skill) ===== -->
-    <el-dialog
+    <CompatDialog
       v-model="recallStartDialog.visible"
  title=" 启动食品安全召回 — 输入投诉信息"
       width="640px"
       @close="resetRecallStartDialog">
-      <el-form :model="recallStartDialog.form" label-width="120px">
-        <el-form-item label="客户名" required>
-          <el-input
+      <CompatForm :model="recallStartDialog.form" label-width="120px">
+        <CompatFormItem label="客户名" required>
+          <CompatInput
             v-model="recallStartDialog.form.customerName"
             placeholder="例如: 鲜湘缘餐厅"
             clearable />
-        </el-form-item>
-        <el-form-item label="投诉日期" required>
-          <el-date-picker
+        </CompatFormItem>
+        <CompatFormItem label="投诉日期" required>
+          <CompatDatePicker
             v-model="recallStartDialog.form.complaintDate"
             type="date"
             placeholder="选择投诉日期"
             value-format="YYYY-MM-DD"
             style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="投诉描述" required>
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="投诉描述" required>
+          <CompatInput
             v-model="recallStartDialog.form.complaintDescription"
             type="textarea"
             :rows="3"
             placeholder="例如: 客户吃了拉肚子, 怀疑卤猪蹄变质"
             maxlength="500"
             show-word-limit />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="recallStartDialog.visible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="recallStartDialog.visible = false">取消</CompatButton>
+        <CompatButton
           type="danger"
           :loading="recallStartDialog.analyzing"
           :disabled="!canStartRecall || !canAct"
           @click="startRecallAnalysis">
           开始召回分析
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- ===== Dialog 2: 冻结库存 (R1: 预览数量 + R2: 含批次号) ===== -->
-    <el-dialog
+    <CompatDialog
       v-model="freezeDialog.visible"
  :title="` 冻结库存 — 召回事件 #${recallContext.recallEventId || '未创建'} / 批次 ${recallContext.batchNumber || ''}`"
       width="560px"
       @close="resetFreezeDialog">
-      <el-form :model="freezeDialog.form" label-width="100px">
-        <el-form-item label="批次号">
-          <el-input :value="recallContext.batchNumber" disabled />
-        </el-form-item>
-        <el-form-item label="冻结原因" required>
-          <el-input
+      <CompatForm :model="freezeDialog.form" label-width="100px">
+        <CompatFormItem label="批次号">
+          <CompatInput :value="recallContext.batchNumber" disabled />
+        </CompatFormItem>
+        <CompatFormItem label="冻结原因" required>
+          <CompatInput
             v-model="freezeDialog.form.reason"
             type="textarea"
             :rows="2"
             placeholder="例如: 客户投诉拉肚子, 启动召回"
             maxlength="200"
             show-word-limit />
-        </el-form-item>
-        <el-alert
+        </CompatFormItem>
+        <CompatAlert
           v-if="freezeDialog.preview"
           :type="previewAlertType(freezeDialog.preview)"
           :closable="false"
@@ -360,49 +360,49 @@
           <template #title>
             <span>{{ freezeDialog.preview.message }}</span>
           </template>
-        </el-alert>
-      </el-form>
+        </CompatAlert>
+      </CompatForm>
       <template #footer>
-        <el-button @click="freezeDialog.visible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="freezeDialog.visible = false">取消</CompatButton>
+        <CompatButton
           :loading="freezeDialog.previewing"
           :disabled="!canAct"
           @click="previewFreeze">
           预览
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           type="primary"
           :loading="freezeDialog.submitting"
           :disabled="!freezeDialog.canSubmit || !canAct"
           @click="executeFreeze">
           确认冻结
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- ===== Dialog 3: 通知客户 (R1: 预览短信草稿 + 影响客户数) ===== -->
-    <el-dialog
+    <CompatDialog
       v-model="notifyDialog.visible"
  :title="` 通知客户 — 召回事件 #${recallContext.recallEventId || '未创建'} / 批次 ${recallContext.batchNumber || ''}`"
       width="640px"
       @close="resetNotifyDialog">
-      <el-form :model="notifyDialog.form" label-width="100px">
-        <el-form-item label="批次号">
-          <el-input :value="recallContext.batchNumber" disabled />
-        </el-form-item>
-        <el-form-item label="召回事件 ID">
-          <el-input :value="recallContext.recallEventId || '(未创建)'" disabled />
-        </el-form-item>
-        <el-form-item label="短信模板">
-          <el-input
+      <CompatForm :model="notifyDialog.form" label-width="100px">
+        <CompatFormItem label="批次号">
+          <CompatInput :value="recallContext.batchNumber" disabled />
+        </CompatFormItem>
+        <CompatFormItem label="召回事件 ID">
+          <CompatInput :value="recallContext.recallEventId || '(未创建)'" disabled />
+        </CompatFormItem>
+        <CompatFormItem label="短信模板">
+          <CompatInput
             v-model="notifyDialog.form.message"
             type="textarea"
             :rows="3"
             placeholder="(可选) 自定义召回通知消息. 留空则自动生成"
             maxlength="500"
             show-word-limit />
-        </el-form-item>
-        <el-alert
+        </CompatFormItem>
+        <CompatAlert
           v-if="notifyDialog.preview"
           :type="previewAlertType(notifyDialog.preview)"
           :closable="false"
@@ -417,108 +417,109 @@
               <div class="sms-content">{{ notifyDialog.preview.smsDraft }}</div>
             </div>
           </template>
-        </el-alert>
-      </el-form>
+        </CompatAlert>
+      </CompatForm>
       <template #footer>
-        <el-button @click="notifyDialog.visible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="notifyDialog.visible = false">取消</CompatButton>
+        <CompatButton
           :loading="notifyDialog.previewing"
           :disabled="!canAct"
           @click="previewNotify">
           预览
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           type="warning"
           :loading="notifyDialog.submitting"
           :disabled="!notifyDialog.canSubmit || !canAct"
           @click="executeNotify">
           确认发送
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- ===== Dialog 4: 生成监管文件 (输出 markdown + 下载) ===== -->
-    <el-dialog
+    <CompatDialog
       v-model="reportDialog.visible"
  :title="` 生成监管上报文件 — 召回事件 #${recallContext.recallEventId || '未创建'}`"
       width="720px"
       @close="resetReportDialog">
-      <el-form :model="reportDialog.form" label-width="100px">
-        <el-form-item label="召回事件 ID">
-          <el-input :value="recallContext.recallEventId || '(未创建)'" disabled />
-        </el-form-item>
-        <el-alert v-if="!recallContext.recallEventId"
+      <CompatForm :model="reportDialog.form" label-width="100px">
+        <CompatFormItem label="召回事件 ID">
+          <CompatInput :value="recallContext.recallEventId || '(未创建)'" disabled />
+        </CompatFormItem>
+        <CompatAlert v-if="!recallContext.recallEventId"
           type="warning" show-icon :closable="false" class="preview-alert">
           <template #title>
  <span>️ 未创建召回事件 ID. 请先在 召回 Skill 中初始化事件后再生成监管文件.</span>
           </template>
-        </el-alert>
-        <el-input
+        </CompatAlert>
+        <CompatInput
           v-if="reportDialog.markdownContent"
           v-model="reportDialog.markdownContent"
           type="textarea"
           :rows="14"
           readonly
           class="markdown-output" />
-      </el-form>
+      </CompatForm>
       <template #footer>
-        <el-button @click="reportDialog.visible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="reportDialog.visible = false">取消</CompatButton>
+        <CompatButton
           type="info"
           :loading="reportDialog.submitting"
           :disabled="!recallContext.recallEventId || !canAct"
           @click="executeGenerateReport">
           生成报告
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           v-if="reportDialog.markdownContent"
           type="success"
           @click="downloadReport">
  下载 Markdown
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- ===== Dialog 5: 关闭召回事件 (R2: 含事件号 + 总结) ===== -->
-    <el-dialog
+    <CompatDialog
       v-model="closeDialog.visible"
  :title="` 关闭召回事件 #${recallContext.recallEventId || '未创建'}`"
       width="560px"
       @close="resetCloseDialog">
-      <el-form :model="closeDialog.form" label-width="100px">
-        <el-form-item label="召回事件 ID">
-          <el-input :value="recallContext.recallEventId || '(未创建)'" disabled />
-        </el-form-item>
-        <el-form-item label="关闭总结" required>
-          <el-input
+      <CompatForm :model="closeDialog.form" label-width="100px">
+        <CompatFormItem label="召回事件 ID">
+          <CompatInput :value="recallContext.recallEventId || '(未创建)'" disabled />
+        </CompatFormItem>
+        <CompatFormItem label="关闭总结" required>
+          <CompatInput
             v-model="closeDialog.form.summary"
             type="textarea"
             :rows="3"
             placeholder="例如: 已冻结 28 斤库存, 通知 12 家客户, 监管文件已上报食药监"
             maxlength="500"
             show-word-limit />
-        </el-form-item>
-        <el-alert type="info" show-icon :closable="false" class="preview-alert">
+        </CompatFormItem>
+        <CompatAlert type="info" show-icon :closable="false" class="preview-alert">
           <template #title>
             <span>ℹ️ Phase 1 状态机 stub: 关闭操作记入 RecallAction 表 (CLOSE type). 未来 Phase 集成 RecallEventService 完整流程</span>
           </template>
-        </el-alert>
-      </el-form>
+        </CompatAlert>
+      </CompatForm>
       <template #footer>
-        <el-button @click="closeDialog.visible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="closeDialog.visible = false">取消</CompatButton>
+        <CompatButton
           type="success"
           :loading="closeDialog.submitting"
           :disabled="!recallContext.recallEventId || !closeDialog.form.summary.trim() || !canAct"
           @click="executeCloseEvent">
           确认关闭
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </DigitalEmployeeFrame>
 </template>
 
 <script setup lang="ts">
+import { CompatAlert, CompatButton, CompatDatePicker, CompatDialog, CompatForm, CompatFormItem, CompatIcon, CompatInput, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
 import { ref, computed, reactive, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import {
@@ -1410,7 +1411,7 @@ watch([factoryId, actorId, actorRole, () => props.employeeNavigationPending, () 
   align-items: flex-start;
 }
 
-.chat-input .el-input {
+.chat-input > :first-child {
   flex: 1;
 }
 

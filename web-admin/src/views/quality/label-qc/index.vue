@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CompatDatePicker } from '@/components/compat';
 
-import { CompatButton, CompatDrawer, CompatOption, CompatRadioButton, CompatRadioGroup, CompatSelect, CompatTag } from '@/components/compat';
+import { CompatButton, CompatDrawer, CompatInput, CompatOption, CompatRadioButton, CompatRadioGroup, CompatSelect, CompatTag } from '@/components/compat';
 
 import { CompatPagination, CompatTable, CompatTableColumn } from '@/components/compat';
 import { useCompatMessages } from '@/components/compat/messages';
@@ -847,9 +847,9 @@ useWorkspaceListRefresh(async () => {
           </div>
           <div class="drawer-statuses">
             <div v-if="hasReviewChanges" class="draft-status">{{ t('quality.label_qc_index.text_aa38cbb293e4') }}</div>
-            <el-button v-if="detail && !canReview" size="small" @click="labelChecksVisible = true">
+            <CompatButton v-if="detail && !canReview" size="small" @click="labelChecksVisible = true">
               {{ savedLabelChecks ? t('quality.labelChecks.view') : t('quality.labelChecks.legacy') }}
-            </el-button>
+            </CompatButton>
             <div class="review-rule">{{ t('quality.label_qc_index.text_896f13d464a1') }}</div>
           </div>
         </div>
@@ -881,15 +881,15 @@ useWorkspaceListRefresh(async () => {
             <template v-if="canReview && pendingPhotoReview">
               <fieldset v-for="field in LABEL_CHECK_FIELDS" :key="field" class="label-check-row">
                 <legend>{{ t(`quality.labelChecks.${field}`) }}</legend>
-                <el-radio-group v-model="labelAnswers[field]" :disabled="submitting">
-                  <el-radio-button v-for="decision in LABEL_CHECK_DECISIONS" :key="decision" :value="decision">
+                <CompatRadioGroup v-model="labelAnswers[field]" :disabled="submitting">
+                  <CompatRadioButton v-for="decision in LABEL_CHECK_DECISIONS" :key="decision" :value="decision">
                     {{ t(`quality.labelChecks.${decision}`) }}
-                  </el-radio-button>
-                </el-radio-group>
+                  </CompatRadioButton>
+                </CompatRadioGroup>
               </fieldset>
               <label class="label-check-inbound">
                 {{ t('quality.labelChecks.inbound') }}
-                <el-input v-model="inboundBatchNumber" :maxlength="100" :disabled="submitting" />
+                <CompatInput v-model="inboundBatchNumber" :maxlength="100" :disabled="submitting" />
               </label>
               <p v-if="!labelChecksComplete" role="status">{{ t('quality.labelChecks.incomplete') }}</p>
               <p v-else-if="!atLeastOneApplicable" role="status">{{ t('quality.labelChecks.allNa') }}</p>

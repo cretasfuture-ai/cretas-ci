@@ -692,6 +692,13 @@ const form = ref({
 });
 
 // P1-7 合同附件上传 (v1 §2.4.3, 2257s)
+const contractFileInputRef = ref<HTMLInputElement | null>(null);
+function onContractFilePicked(event: Event) {
+  const input = event.target as HTMLInputElement | null;
+  const file = input?.files?.[0];
+  if (input) input.value = '';
+  if (file) void handleContractUpload({ file });
+}
 async function handleContractUpload(options: { file: File }) {
   if (!factoryId.value) return;
   const fd = new FormData();
@@ -2662,7 +2669,7 @@ function handleMergePurchase() {
           :start-placeholder="t('procurement.orders_list.start_placeholder_3865d3e91785')"
           :end-placeholder="t('procurement.orders_list.end_placeholder_227208c5328e')"
           value-format="YYYY-MM-DD"
-          style="width: min(280px, 100%)"
+          style="width: max-content; max-width: 100%"
           data-testid="sales-order-date-range"
           @change="handleOrderSearch"
         />
@@ -3163,21 +3170,21 @@ function handleMergePurchase() {
           <!-- P1-7 合同附件上传 (v1 §2.4.3, 客户 2257s) -->
           <div v-if="form.contractFileUrl" style="display:flex;gap:8px;align-items:center">
             <UBadge variant="soft" color="success" size="sm">{{ t('sales.orders_list.text_20c4f069405e') }} {{ form.contractFileName }}</UBadge>
-            <el-button v-if="editingOrderId" link type="primary" @click="openContract">
+            <UButton v-if="editingOrderId" color="primary" variant="link" size="sm" @click="openContract">
               {{ t('common.attachmentlist.previewOpen') }}
-            </el-button>
+            </UButton>
             <UButton size="sm" color="error" variant="link" @click="clearContract">{{ t('sales.orders_list.action_6135d4159e89') }}</UButton>
           </div>
-          <el-upload
-            v-else
-            :auto-upload="true"
-            :http-request="handleContractUpload as any"
-            :limit="1"
-            :show-file-list="false"
-            accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-          >
-            <UButton color="neutral" variant="outline" size="sm">{{ t('sales.orders_list.action_a35024215263') }}</UButton>
-          </el-upload>
+          <div v-else style="display:inline-flex;align-items:center">
+            <input
+              ref="contractFileInputRef"
+              type="file"
+              class="sr-only"
+              accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+              @change="onContractFilePicked"
+            >
+            <UButton color="neutral" variant="outline" size="sm" @click="contractFileInputRef?.click()">{{ t('sales.orders_list.action_a35024215263') }}</UButton>
+          </div>
         </CompatFormItem>
         <CanvasDynamicFields v-model="form.customFields" module-code="sales_order" />
         <USeparator>{{ t('sales.orders_list.itemDetails', { item: label('product') }) }}</USeparator>

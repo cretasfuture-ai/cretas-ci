@@ -33,14 +33,14 @@
         
       </div>
       <div class="header-actions">
-        <el-button :loading="loading" :icon="Refresh" @click="triggerPendingQuery">
+        <CompatButton :loading="loading" :icon="Refresh" @click="triggerPendingQuery">
           重新查询
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <!-- AI 输入区 -->
-    <el-card v-if="!digitalEmployee" class="chat-card" shadow="never">
+    <UCard v-if="!digitalEmployee" class="chat-card">
       <template #header>
         <div class="card-header">
  <span> 与 AI 对话 — 批次放行综合决策</span>
@@ -48,33 +48,33 @@
         </div>
       </template>
       <div class="chat-input">
-        <el-input
+        <CompatInput
           v-model="userInput"
           type="textarea"
           :rows="2"
           placeholder="例如: 今天哪些批次待放行? / B-20260520-A01 能放行吗? / 卤猪蹄批次质检结果"
           @keydown.enter.ctrl="sendQuery"
         />
-        <el-button
+        <CompatButton
           type="primary"
           :loading="loading"
           :disabled="!userInput.trim()"
           @click="sendQuery">
           发送 (Ctrl+Enter)
-        </el-button>
+        </CompatButton>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- Loading -->
-    <el-card v-if="loading && !digitalEmployee" class="loading-card" shadow="never">
+    <UCard v-if="loading && !digitalEmployee" class="loading-card">
       <div class="loading-content">
-        <el-icon class="is-loading"><Loading /></el-icon>
+        <CompatIcon class="is-loading"><Loading /></CompatIcon>
         <span>AI 正在综合 4 项 audit (质检 + HACCP + 添加剂 + 客户标准), 预计 3-5 秒...</span>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 错误显示 -->
-    <el-alert
+    <CompatAlert
       v-if="errorMessage && !digitalEmployee"
       :title="errorMessage"
       type="error"
@@ -83,7 +83,7 @@
       class="error-alert" />
 
     <!-- AI 输出 (LLM 综合建议) -->
-    <el-card v-if="formattedText && !digitalEmployee" class="result-card" shadow="never">
+    <UCard v-if="formattedText && !digitalEmployee" class="result-card">
       <template #header>
         <div class="card-header">
  <span> {{ resultTitle }}</span>
@@ -91,10 +91,10 @@
         </div>
       </template>
       <div class="formatted-output" v-html="renderedFormattedText"></div>
-    </el-card>
+    </UCard>
 
     <!-- 待放行批次卡片列表 -->
-    <el-card v-if="pendingBatches.length > 0" class="batches-card" shadow="never">
+    <UCard v-if="pendingBatches.length > 0" class="batches-card" shadow="never">
       <template #header>
         <div class="card-header">
  <span> 待放行批次 ({{ pendingBatches.length }} 条)</span>
@@ -107,7 +107,7 @@
             <div class="batch-title">
               <span class="batch-num">{{ batch.batchNumber }}</span>
               <span class="batch-material">{{ batch.materialName || '物料' }}</span>
-              <el-tag size="small" :type="batch.statusTag">{{ batch.statusText }}</el-tag>
+              <CompatTag size="small" :type="batch.statusTag">{{ batch.statusText }}</CompatTag>
             </div>
             <div class="batch-audit">
               <span class="audit-item" :class="batch.qualityCheck ? 'ok' : 'fail'">
@@ -128,93 +128,93 @@
             <span class="detail-text">{{ batch.detail }}</span>
           </div>
           <div class="batch-actions">
-            <el-button
+            <CompatButton
               type="success"
               size="default"
               :icon="CircleCheck"
               :disabled="!batch.canRelease || !canAct"
               @click="openReleaseDialog(batch, 'RELEASED')">
  一键放行
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               type="danger"
               size="default"
               :icon="CircleClose"
               :disabled="!canAct"
               @click="openReleaseDialog(batch, 'REJECTED')">
  退货
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               size="default"
               :icon="View"
               @click="queryBatchDetail(batch.batchNumber)">
               详情
-            </el-button>
+            </CompatButton>
           </div>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 详细 audit 区 (单批次查询时) -->
-    <el-card v-if="currentBatchDetail.show" class="detail-card" shadow="never">
+    <UCard v-if="currentBatchDetail.show" class="detail-card">
       <template #header>
         <div class="card-header">
  <span> 批次详细 audit — {{ currentBatchDetail.batchNumber }}</span>
-          <el-tag v-if="currentBatchDetail.materialName" size="small" type="info">
+          <CompatTag v-if="currentBatchDetail.materialName" size="small" type="info">
             {{ currentBatchDetail.materialName }}
-          </el-tag>
+          </CompatTag>
         </div>
       </template>
-      <el-row :gutter="12">
-        <el-col :span="6">
+      <CompatRow :gutter="12">
+        <CompatCol :span="6">
           <div class="metric-box" :class="qualityScoreClass">
             <div class="metric-label">质检合格率</div>
             <div class="metric-value">{{ currentBatchDetail.qualityScore }}</div>
           </div>
-        </el-col>
-        <el-col :span="6">
+        </CompatCol>
+        <CompatCol :span="6">
           <div class="metric-box" :class="haccpClass">
             <div class="metric-label">HACCP 监控</div>
             <div class="metric-value">{{ currentBatchDetail.haccpStatus }}</div>
           </div>
-        </el-col>
-        <el-col :span="6">
+        </CompatCol>
+        <CompatCol :span="6">
           <div class="metric-box" :class="additiveClass">
             <div class="metric-label">添加剂合规</div>
             <div class="metric-value">{{ currentBatchDetail.additiveStatus }}</div>
           </div>
-        </el-col>
-        <el-col :span="6">
+        </CompatCol>
+        <CompatCol :span="6">
           <div class="metric-box" :class="customerClass">
             <div class="metric-label">客户标准</div>
             <div class="metric-value">{{ currentBatchDetail.customerStatus }}</div>
           </div>
-        </el-col>
-      </el-row>
-    </el-card>
+        </CompatCol>
+      </CompatRow>
+    </UCard>
 
     <!-- ===== 放行/退货决策 Dialog (R1+R2+R3+R4: preview → confirm → execute) ===== -->
-    <el-dialog
+    <CompatDialog
       v-model="releaseDialog.visible"
       :title="releaseDialogTitle"
       width="640px"
       @close="resetReleaseDialog">
-      <el-form :model="releaseDialog.form" label-width="100px">
-        <el-form-item label="批次号">
-          <el-input :value="releaseDialog.batchNumber" disabled />
-        </el-form-item>
-        <el-form-item label="物料名">
-          <el-input :value="releaseDialog.materialName" disabled />
-        </el-form-item>
-        <el-form-item label="决策">
-          <el-tag size="large" :type="releaseDialog.decisionTag">
+      <CompatForm :model="releaseDialog.form" label-width="100px">
+        <CompatFormItem label="批次号">
+          <CompatInput :value="releaseDialog.batchNumber" disabled />
+        </CompatFormItem>
+        <CompatFormItem label="物料名">
+          <CompatInput :value="releaseDialog.materialName" disabled />
+        </CompatFormItem>
+        <CompatFormItem label="决策">
+          <CompatTag size="large" :type="releaseDialog.decisionTag">
             {{ releaseDialog.decisionLabel }}
-          </el-tag>
-        </el-form-item>
-        <el-form-item
+          </CompatTag>
+        </CompatFormItem>
+        <CompatFormItem
           :label="releaseDialog.decision === 'REJECTED' ? '退货理由 *' : '备注'"
           :required="releaseDialog.decision === 'REJECTED'">
-          <el-input
+          <CompatInput
             v-model="releaseDialog.form.notes"
             type="textarea"
             :rows="2"
@@ -223,9 +223,9 @@
               : '可选: 例如 全部 audit 通过, 放行'"
             maxlength="500"
             show-word-limit />
-        </el-form-item>
+        </CompatFormItem>
         <!-- Preview 显示区 -->
-        <el-alert
+        <CompatAlert
           v-if="releaseDialog.preview"
           :type="previewAlertType(releaseDialog.preview)"
           :closable="false"
@@ -243,29 +243,30 @@
               </div>
             </div>
           </template>
-        </el-alert>
-      </el-form>
+        </CompatAlert>
+      </CompatForm>
       <template #footer>
-        <el-button @click="releaseDialog.visible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="releaseDialog.visible = false">取消</CompatButton>
+        <CompatButton
           :loading="releaseDialog.previewing"
           :disabled="!canAct"
           @click="previewRelease">
           预览
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           :type="releaseDialog.decision === 'RELEASED' ? 'success' : 'danger'"
           :loading="releaseDialog.submitting"
           :disabled="!releaseDialog.canSubmit || !canAct"
           @click="executeRelease">
           {{ releaseDialog.decision === 'RELEASED' ? '确认放行' : '确认退货' }}
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </DigitalEmployeeFrame>
 </template>
 
 <script setup lang="ts">
+import { CompatAlert, CompatButton, CompatCol, CompatDialog, CompatForm, CompatFormItem, CompatIcon, CompatInput, CompatRow, CompatTag } from '@/components/compat';
 import { ref, computed, reactive, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import {
@@ -835,7 +836,7 @@ watch([() => props.employeeNavigationPending, factoryId, actorId, actorRole, () 
   align-items: flex-start;
 }
 
-.chat-input .el-input {
+.chat-input > :first-child {
   flex: 1;
 }
 

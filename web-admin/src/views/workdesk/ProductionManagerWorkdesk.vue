@@ -38,14 +38,14 @@
         
       </div>
       <div class="header-actions">
-        <el-button :loading="loading" :icon="Refresh" @click="triggerDemandQuery">
+        <CompatButton :loading="loading" :icon="Refresh" @click="triggerDemandQuery">
           重新分析
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <!-- AI Chat 输入区 -->
-    <el-card v-if="!digitalEmployee" class="chat-card" shadow="never">
+    <UCard v-if="!digitalEmployee" class="chat-card">
       <template #header>
         <div class="card-header">
  <span> 与 AI 对话</span>
@@ -53,33 +53,33 @@
         </div>
       </template>
       <div class="chat-input">
-        <el-input
+        <CompatInput
           v-model="userInput"
           type="textarea"
           :rows="2"
           placeholder="例如: 今天要起产什么? / 什么订单缺货要做? / 排产建议"
           @keydown.enter.ctrl="sendQuery"
         />
-        <el-button
+        <CompatButton
           type="primary"
           :loading="loading"
           :disabled="!userInput.trim()"
           @click="sendQuery">
           发送 (Ctrl+Enter)
-        </el-button>
+        </CompatButton>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 加载中提示 -->
-    <el-card v-if="loading && !digitalEmployee" class="loading-card" shadow="never">
+    <UCard v-if="loading && !digitalEmployee" class="loading-card">
       <div class="loading-content">
-        <el-icon class="is-loading"><Loading /></el-icon>
+        <CompatIcon class="is-loading"><Loading /></CompatIcon>
         <span>AI 正在聚合销售订单 + 在产批次, 计算净缺量 + 推荐起产量, 预计 3-8 秒...</span>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 错误显示 -->
-    <el-alert
+    <CompatAlert
       v-if="errorMessage && !digitalEmployee"
       :title="errorMessage"
       type="error"
@@ -88,7 +88,7 @@
       class="error-alert" />
 
     <!-- AI 输出 (formattedText / message) -->
-    <el-card v-if="formattedText && !digitalEmployee" class="result-card" shadow="never">
+    <UCard v-if="formattedText && !digitalEmployee" class="result-card">
       <template #header>
         <div class="card-header">
  <span> {{ resultTitle }}</span>
@@ -98,10 +98,10 @@
         </div>
       </template>
       <div class="formatted-output" v-html="renderedFormattedText"></div>
-    </el-card>
+    </UCard>
 
     <!-- 待产产品卡片清单 -->
-    <el-card v-if="demands.length > 0" class="demands-card" shadow="never">
+    <UCard v-if="demands.length > 0" class="demands-card" shadow="never">
       <template #header>
         <div class="card-header">
  <span> 待产产品清单 ({{ demands.length }})</span>
@@ -117,9 +117,9 @@
           <div class="demand-header">
             <span class="urgency-emoji">{{ urgencyEmoji(d.netShortage) }}</span>
             <div class="demand-name">{{ d.productName || '(未命名)' }}</div>
-            <el-tag size="small" type="warning">
+            <CompatTag size="small" type="warning">
               缺 {{ formatNum(d.netShortage) }} {{ d.unit }}
-            </el-tag>
+            </CompatTag>
           </div>
           <div class="demand-info">
             <div class="info-row">
@@ -144,34 +144,34 @@
             </div>
           </div>
           <div class="demand-actions">
-            <el-button size="small" type="primary" :disabled="!canAct" @click="openCreateBatchDialog(d)">
+            <CompatButton size="small" type="primary" :disabled="!canAct" @click="openCreateBatchDialog(d)">
  一键起产
-            </el-button>
-            <el-button size="small" @click="gotoOrderList(d)">
+            </CompatButton>
+            <CompatButton size="small" @click="gotoOrderList(d)">
  查涉及订单
-            </el-button>
+            </CompatButton>
           </div>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 起产 Dialog (R1 max + R2 context + R3 dropdown + R4 idem) -->
-    <el-dialog
+    <CompatDialog
       v-model="batchDialog.visible"
       :title="dialogTitle"
       width="640px"
       @close="resetBatchDialog">
-      <el-form :model="batchDialog.form" label-width="120px">
-        <el-form-item label="产品">
-          <el-input :value="batchDialog.productLabel" disabled />
-        </el-form-item>
-        <el-form-item label="当前净缺量">
-          <el-input :value="formatNum(batchDialog.netShortage) + ' ' + batchDialog.unit" disabled>
+      <CompatForm :model="batchDialog.form" label-width="120px">
+        <CompatFormItem label="产品">
+          <CompatInput :value="batchDialog.productLabel" disabled />
+        </CompatFormItem>
+        <CompatFormItem label="当前净缺量">
+          <CompatInput :value="formatNum(batchDialog.netShortage) + ' ' + batchDialog.unit" disabled>
             <template #append>已扣已发货 + 在产</template>
-          </el-input>
-        </el-form-item>
-        <el-form-item label="实际起产量" required>
-          <el-input-number
+          </CompatInput>
+        </CompatFormItem>
+        <CompatFormItem label="实际起产量" required>
+          <CompatInputNumber
             v-model="batchDialog.form.quantity"
             :min="0"
             :max="batchDialog.maxAllowed"
@@ -183,35 +183,35 @@
             最多 {{ formatNum(batchDialog.maxAllowed) }} {{ batchDialog.unit }}
             (= 净缺量)
           </span>
-        </el-form-item>
-        <el-form-item label="排程开工日" required>
-          <el-date-picker
+        </CompatFormItem>
+        <CompatFormItem label="排程开工日" required>
+          <CompatDatePicker
             v-model="batchDialog.form.scheduledDate"
             type="date"
             value-format="YYYY-MM-DD"
             :disabled-date="(d: Date) => d.getTime() < Date.now() - 86400000"
             placeholder="选择开工日 (默认明天)"
             style="width: 240px" />
-        </el-form-item>
-        <el-form-item label="生产线" required>
-          <el-select v-model="batchDialog.form.productionLine" style="width: 240px">
-            <el-option label="专线 A (DEDICATED_LINE_A)" value="DEDICATED_LINE_A" />
-            <el-option label="专线 B (DEDICATED_LINE_B)" value="DEDICATED_LINE_B" />
-            <el-option label="共用产线 (SHARED_LINE)" value="SHARED_LINE" />
-            <el-option label="其他 (OTHER)" value="OTHER" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="生产线" required>
+          <CompatSelect v-model="batchDialog.form.productionLine" style="width: 240px">
+            <CompatOption label="专线 A (DEDICATED_LINE_A)" value="DEDICATED_LINE_A" />
+            <CompatOption label="专线 B (DEDICATED_LINE_B)" value="DEDICATED_LINE_B" />
+            <CompatOption label="共用产线 (SHARED_LINE)" value="SHARED_LINE" />
+            <CompatOption label="其他 (OTHER)" value="OTHER" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput
             v-model="batchDialog.form.notes"
             type="textarea"
             :rows="2"
             placeholder="(可选) 排产备注"
             maxlength="500"
             show-word-limit />
-        </el-form-item>
+        </CompatFormItem>
         <!-- Preview 结果 -->
-        <el-alert
+        <CompatAlert
           v-if="batchDialog.preview"
           :type="previewAlertType(batchDialog.preview)"
           :closable="false"
@@ -222,34 +222,35 @@
           </template>
           <template #default>
             <div v-if="batchDialog.preview.status === 'DUPLICATE'" class="preview-actions">
-              <el-button size="small" type="primary" @click="gotoExistingBatch">
+              <CompatButton size="small" type="primary" @click="gotoExistingBatch">
                 查看已有批次 {{ batchDialog.preview.existingBatchNumber }}
-              </el-button>
+              </CompatButton>
             </div>
           </template>
-        </el-alert>
-      </el-form>
+        </CompatAlert>
+      </CompatForm>
       <template #footer>
-        <el-button @click="batchDialog.visible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="batchDialog.visible = false">取消</CompatButton>
+        <CompatButton
           :loading="batchDialog.previewing"
           :disabled="!canAct"
           @click="previewBatchCreate">
           预览
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           type="primary"
           :loading="batchDialog.submitting"
           :disabled="!batchDialog.canSubmit || !canAct"
           @click="executeBatchCreate">
           确认创建
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </DigitalEmployeeFrame>
 </template>
 
 <script setup lang="ts">
+import { CompatAlert, CompatButton, CompatDatePicker, CompatDialog, CompatForm, CompatFormItem, CompatIcon, CompatInput, CompatInputNumber, CompatOption, CompatSelect, CompatTag } from '@/components/compat';
 import { ref, computed, watch, reactive } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { ElMessage } from 'element-plus';
@@ -767,7 +768,7 @@ watch([() => props.employeeNavigationPending, factoryId, actorId, actorRole, () 
   align-items: flex-start;
 }
 
-.chat-input .el-input {
+.chat-input > :first-child {
   flex: 1;
 }
 

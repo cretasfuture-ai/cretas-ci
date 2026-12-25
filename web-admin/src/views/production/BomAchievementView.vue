@@ -368,7 +368,7 @@ function handleSizeChange(size: number) {
       </div>
 
       <!-- Main Table -->
-      <el-table
+      <CompatTable
         :data="tableData"
         v-loading="loading"
         :empty-text="t('production.bomachievementview.empty_text_d4af3cc27d3b')"
@@ -378,7 +378,7 @@ function handleSizeChange(size: number) {
         row-key="id"
         @expand-change="handleExpandChange"
       >
-        <el-table-column type="expand">
+        <CompatTableColumn type="expand">
           <template #default="{ row }">
             <div class="expand-content" v-loading="expandLoading[row.id]">
               <CompatTable
@@ -413,26 +413,26 @@ function handleSizeChange(size: number) {
               <CompatEmpty v-else-if="!expandLoading[row.id]" :description="t('production.bomachievementview.description_a438b9ebff44')" :image-size="60" />
             </div>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
-        <el-table-column prop="batchNumber" :label="t('production.bomachievementview.label_cb5386f1a98a')" width="160" />
-        <el-table-column :label="t('production.bomachievementview.label_4198a6b3c066')" min-width="150" show-overflow-tooltip>
+        <CompatTableColumn prop="batchNumber" :label="t('production.bomachievementview.label_cb5386f1a98a')" width="160" />
+        <CompatTableColumn :label="t('production.bomachievementview.label_4198a6b3c066')" min-width="150" show-overflow-tooltip>
           <template #default="{ row }">
             {{ row.productTypeName || row.productName || '-' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="plannedTotal" :label="t('production.bomachievementview.label_6ea71a4b62bc')" width="110" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="plannedTotal" :label="t('production.bomachievementview.label_6ea71a4b62bc')" width="110" align="right">
           <template #default="{ row }">
             {{ row.plannedTotal != null ? row.plannedTotal : '-' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="actualTotal" :label="t('production.bomachievementview.label_dba93b4961ab')" width="110" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="actualTotal" :label="t('production.bomachievementview.label_dba93b4961ab')" width="110" align="right">
           <template #default="{ row }">
             <span v-if="row.secretHidden" class="secret-hidden" :title="t('production.bomachievementview.title_5001c8c4c3de')">{{ t('production.bomachievementview.text_7b65cacacb2f') }}</span>
             <template v-else>{{ row.actualTotal != null ? row.actualTotal : '-' }}</template>
           </template>
-        </el-table-column>
-        <el-table-column :label="t('production.bomachievementview.label_2a3ef806700f')" width="170" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('production.bomachievementview.label_2a3ef806700f')" width="170" align="center">
           <template #default="{ row }">
             <CompatTag
               :type="getRateTagType(row.achievementRate)"
@@ -442,16 +442,16 @@ function handleSizeChange(size: number) {
               {{ row.achievementRate != null ? row.achievementRate + '%' : '-' }}
             </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column :label="t('production.bomachievementview.label_6320b4a8722a')" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('production.bomachievementview.label_6320b4a8722a')" width="100" align="center">
           <template #default="{ row }">
             <CompatTag :type="getStatusType(row.status)" size="small">
               {{ getStatusText(row.status) }}
             </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="createdAt" :label="t('production.bomachievementview.label_07ec86e0f1d4')" width="180" :formatter="formatDateTimeCell" />
-      </el-table>
+        </CompatTableColumn>
+        <CompatTableColumn prop="createdAt" :label="t('production.bomachievementview.label_07ec86e0f1d4')" width="180" :formatter="formatDateTimeCell" />
+      </CompatTable>
 
       <!-- Pagination -->
       <div class="pagination-wrapper">

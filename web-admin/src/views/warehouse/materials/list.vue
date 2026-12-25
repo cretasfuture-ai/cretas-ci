@@ -943,7 +943,7 @@ async function handleGenerateLabel(row: TableRow) {
             {{ t('warehouse.materials_list.text_13ff7222eb45') }} {{ summaryRows.length }} {{ t('warehouse.materials_list.text_5d427fe2324e') }}
           </span>
         </div>
-        <el-table
+        <CompatTable
           :data="groupedSummary"
           v-loading="summaryLoading"
           :empty-text="t('warehouse.materials_list.empty_text_b6185aa71e19')"
@@ -952,7 +952,7 @@ async function handleGenerateLabel(row: TableRow) {
           row-key="materialTypeId"
           style="width: 100%"
         >
-          <el-table-column type="expand">
+          <CompatTableColumn type="expand">
             <template #default="{ row }">
               <CompatTable :data="row.batches" size="small" border stripe class="nested-batch-table">
                 <CompatTableColumn prop="batchNumber" :label="t('warehouse.materials_list.label_cb5386f1a98a')" width="160" />
@@ -985,23 +985,23 @@ async function handleGenerateLabel(row: TableRow) {
                 </CompatTableColumn>
               </CompatTable>
             </template>
-          </el-table-column>
-          <el-table-column :label="t('warehouse.materials_list.label_a27f31ef6fa4')" min-width="180" show-overflow-tooltip>
+          </CompatTableColumn>
+          <CompatTableColumn :label="t('warehouse.materials_list.label_a27f31ef6fa4')" min-width="180" show-overflow-tooltip>
             <template #default="{ row }">{{ row.materialName }}</template>
-          </el-table-column>
-          <el-table-column :label="t('warehouse.materials_list.label_6ecebeaf912f')" width="150" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn :label="t('warehouse.materials_list.label_6ecebeaf912f')" width="150" align="right">
             <template #default="{ row }"><strong>{{ fmtQty(row.totalQuantity) }}</strong></template>
-          </el-table-column>
-          <el-table-column :label="t('warehouse.materials_list.label_80b19d68b149')" width="90" align="center">
+          </CompatTableColumn>
+          <CompatTableColumn :label="t('warehouse.materials_list.label_80b19d68b149')" width="90" align="center">
             <template #default="{ row }">{{ row.unit }}</template>
-          </el-table-column>
-          <el-table-column v-if="canViewPrice" :label="t('warehouse.materials_list.label_e6764062e67f')" width="140" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn v-if="canViewPrice" :label="t('warehouse.materials_list.label_e6764062e67f')" width="140" align="right">
             <template #default="{ row }">{{ formatAmount(row.totalValue) }}</template>
-          </el-table-column>
-          <el-table-column :label="t('warehouse.materials_list.label_2f69582f9147')" width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn :label="t('warehouse.materials_list.label_2f69582f9147')" width="120" align="right">
             <template #default="{ row }">{{ row.batchCount }} {{ t('warehouse.materials_list.text_adc46b52038f') }}</template>
-          </el-table-column>
-        </el-table>
+          </CompatTableColumn>
+        </CompatTable>
       </template>
 
       <!--
@@ -1017,7 +1017,7 @@ async function handleGenerateLabel(row: TableRow) {
             {{ t('warehouse.materials_list.text_f5ca2d7a6acf') }} {{ summaryRows.length }} {{ t('warehouse.materials_list.text_1c8991e83864') }}
           </span>
         </div>
-        <el-table
+        <CompatTable
           :data="groupedByDocument"
           v-loading="summaryLoading"
           :empty-text="t('warehouse.materials_list.empty_text_b6185aa71e19')"
@@ -1026,7 +1026,7 @@ async function handleGenerateLabel(row: TableRow) {
           row-key="key"
           style="width: 100%"
         >
-          <el-table-column type="expand">
+          <CompatTableColumn type="expand">
             <template #default="{ row }">
               <CompatTable :data="row.batches" size="small" border stripe class="nested-batch-table">
                 <CompatTableColumn prop="batchNumber" :label="t('warehouse.materials_list.label_cb5386f1a98a')" width="160" />
@@ -1061,8 +1061,8 @@ async function handleGenerateLabel(row: TableRow) {
                 </CompatTableColumn>
               </CompatTable>
             </template>
-          </el-table-column>
-          <el-table-column :label="t('warehouse.materials_list.label_bfe9311ee679')" min-width="200" show-overflow-tooltip>
+          </CompatTableColumn>
+          <CompatTableColumn :label="t('warehouse.materials_list.label_bfe9311ee679')" min-width="200" show-overflow-tooltip>
             <template #default="{ row }">
               <span>{{ row.docLabel }}</span>
               <PrintDocumentButton v-if="isPurchaseReceipt(row)" kind="inbound" :load-document="() => loadInboundDocument(row)" />
@@ -1070,14 +1070,14 @@ async function handleGenerateLabel(row: TableRow) {
                 {{ t('warehouse.materials_list.text_2651a679b819') }}
               </UBadge>
             </template>
-          </el-table-column>
-          <el-table-column :label="t('warehouse.materials_list.label_41e78d51282b')" width="130" align="center">
+          </CompatTableColumn>
+          <CompatTableColumn :label="t('warehouse.materials_list.label_41e78d51282b')" width="130" align="center">
             <template #default="{ row }">{{ row.receivedAt || '-' }}</template>
-          </el-table-column>
-          <el-table-column :label="t('warehouse.materials_list.label_2f69582f9147')" width="110" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn :label="t('warehouse.materials_list.label_2f69582f9147')" width="110" align="right">
             <template #default="{ row }">{{ row.batchCount }} {{ t('warehouse.materials_list.text_adc46b52038f') }}</template>
-          </el-table-column>
-          <el-table-column :label="t('warehouse.materials_list.label_b9babe8735b9')" min-width="220">
+          </CompatTableColumn>
+          <CompatTableColumn :label="t('warehouse.materials_list.label_b9babe8735b9')" min-width="220">
             <template #default="{ row }">
               <!--
                 ⛔ 一次收货可能混不同单位/物料, 绝不把不同单位的数量直接相加成一个假总数
@@ -1091,8 +1091,8 @@ async function handleGenerateLabel(row: TableRow) {
                 </span>
               </div>
             </template>
-          </el-table-column>
-        </el-table>
+          </CompatTableColumn>
+        </CompatTable>
       </template>
 
       <CompatTable v-if="viewMode === 'detail'" :data="tableData" v-loading="loading" stripe border style="width: 100%">

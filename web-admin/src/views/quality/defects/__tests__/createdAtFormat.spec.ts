@@ -15,12 +15,12 @@ vi.mock('@/api/request', () => ({
   get: (...a: unknown[]) => state.get(...a), post: vi.fn(), put: vi.fn(),
 }));
 import DefectsPage from '../list.vue';
-import { nuxtUiStubs } from '@/__tests__/helpers/nuxtUiStubs';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 beforeAll(() => loadLocaleModule('quality'));
 
 function mountPage() {
-  return mount(DefectsPage, { global: { plugins: [ElementPlus, i18n], stubs: nuxtUiStubs } });
+  return mount(DefectsPage, { global: { plugins: [ElementPlus, i18n], stubs: nuxtPilotStubs } });
 }
 
 beforeEach(() => {
@@ -47,7 +47,7 @@ it('切换全局语言时，不良页签和字典文案同步更新', async () =
   const originalLocale = i18n.global.locale.value;
   const wrapper = mountPage();
   await flushPromises();
-  await wrapper.get('#tab-dictionary').trigger('click');
+  await wrapper.get('[role="tab"][data-value="dictionary"]').trigger('click');
   try {
     for (const [locale, incidents, dictionary, distribution] of [
       ['zh-CN', '不良事件', '不良项字典', '不良分项分布'],
@@ -56,9 +56,9 @@ it('切换全局语言时，不良页签和字典文案同步更新', async () =
     ]) {
       i18n.global.locale.value = locale;
       await nextTick();
-      expect(wrapper.get('#tab-incidents').text()).toBe(incidents);
-      expect(wrapper.get('#tab-dictionary').text()).toBe(dictionary);
-      expect(wrapper.get('#pane-dictionary h3').text()).toBe(distribution);
+      expect(wrapper.get('[role="tab"][data-value="incidents"]').text()).toBe(incidents);
+      expect(wrapper.get('[role="tab"][data-value="dictionary"]').text()).toBe(dictionary);
+      expect(wrapper.get('section h3').text()).toBe(distribution);
     }
   } finally {
     i18n.global.locale.value = originalLocale;

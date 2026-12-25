@@ -12,6 +12,7 @@ vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => perm })
 vi.mock('@/utils/echarts', () => ({ default: { init: () => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn(), isDisposed: () => false }) } }));
 
 import { ElTable, ElTableColumn, ElCard, ElTag, ElInput, ElButton, ElEmpty } from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import View from '../MaterialPriceTrendView.vue';
 
 const batches = [ // 接口不保证顺序：故意倒序给，页面要自己按入库日期排
@@ -27,10 +28,10 @@ describe('物料价格趋势 一图一分析', () => {
       url.includes('raw-material-types')
         ? { success: true, data: [{ id: 'm1', name: '面粉', unit: 'kg' }] }
         : { success: true, data: batches });
-    const w = mount(View, { attachTo: document.body, global: { directives: { loading: () => undefined }, components: { ElTable, ElTableColumn, ElCard, ElTag, ElInput, ElButton, ElEmpty } } });
+    const w = mount(View, { attachTo: document.body, global: { directives: { loading: () => undefined }, stubs: nuxtPilotStubs, components: { ElTable, ElTableColumn, ElCard, ElTag, ElInput, ElButton, ElEmpty } } });
     await flushPromises();
     // 展开按钮
-    await w.get('.el-table__expand-icon').trigger('click');
+    await w.get('button[aria-expanded]').trigger('click');
     await flushPromises();
     // 调的是按物料类型的接口（不是会忽略 materialTypeId 的列表接口）
     expect(getMock.mock.calls.map((c) => c[0])).toContain('/F006/material-batches/material-type/m1');
@@ -43,9 +44,9 @@ describe('物料价格趋势 一图一分析', () => {
   it('无价格权限：没有展开列，也就没有图和分析', async () => {
     perm.canViewPrice = false;
     getMock.mockResolvedValue({ success: true, data: [{ id: 'm1', name: '面粉', unit: 'kg' }] });
-    const w = mount(View, { global: { directives: { loading: () => undefined }, components: { ElTable, ElTableColumn, ElCard, ElTag, ElInput, ElButton, ElEmpty } } });
+    const w = mount(View, { global: { directives: { loading: () => undefined }, stubs: nuxtPilotStubs, components: { ElTable, ElTableColumn, ElCard, ElTag, ElInput, ElButton, ElEmpty } } });
     await flushPromises();
-    expect(w.find('.el-table__expand-icon').exists()).toBe(false);
+    expect(w.find('button[aria-expanded]').exists()).toBe(false);
     expect(w.html()).not.toContain('price-insight');
     expect(w.text()).not.toContain('¥');
     w.unmount();
@@ -55,7 +56,7 @@ describe('物料价格趋势 一图一分析', () => {
   it('黑湖数据读取失败：明确报错，同时仍显示本系统物料；没有经营分析权限（403）不报黑湖错', async () => {
     getMock.mockImplementation(async (url: string) =>
       url.includes('raw-material-types') ? { success: true, data: [{ id: 'm1', name: '面粉', unit: 'kg' }] } : { success: true, data: [] });
-    const opts = { global: { directives: { loading: () => undefined }, components: { ElTable, ElTableColumn, ElCard, ElTag, ElInput, ElButton, ElEmpty } } };
+    const opts = { global: { directives: { loading: () => undefined }, stubs: nuxtPilotStubs, components: { ElTable, ElTableColumn, ElCard, ElTag, ElInput, ElButton, ElEmpty } } };
     externalMock.mockResolvedValueOnce({ success: false, data: null, message: '黑湖成本数据读取失败，请重试' });
     const failed = mount(View, opts);
     await flushPromises();

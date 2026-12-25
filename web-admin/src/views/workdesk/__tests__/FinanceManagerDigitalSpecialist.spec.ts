@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { flushPromises, mount } from '@vue/test-utils';
 import ElementPlus, { ElMessage } from 'element-plus';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 const { api, message } = vi.hoisted(() => ({
   api: { post: vi.fn(), get: vi.fn() },
@@ -25,7 +26,7 @@ const ConversationStub = defineComponent({ props: { response: String, error: Str
 function open() {
   return mount(FinanceManagerWorkdesk, {
     props: { digitalEmployee: true, employeeNavigationPending: true },
-    global: { plugins: [ElementPlus], stubs: { DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
+    global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
   });
 }
 
@@ -94,7 +95,7 @@ describe('FinanceManager digital specialist', () => {
     api.post.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }));
     const wrapper = mount(FinanceManagerWorkdesk, {
       props: { digitalEmployee: true },
-      global: { plugins: [ElementPlus], stubs: { DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
+      global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
     });
     await flushPromises();
     auth.factoryId = 'F009';
@@ -148,7 +149,7 @@ describe('FinanceManager digital specialist', () => {
     });
     const wrapper = mount(FinanceManagerWorkdesk, {
       props: { digitalEmployee: false, employeeCanWrite: true },
-      global: { plugins: [ElementPlus], stubs: { DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
+      global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
     });
     await flushPromises();
     await wrapper.get(opts.reject ? '[data-testid="approval-reject-btn"]' : '[data-testid="approval-approve-btn"]').trigger('click');
@@ -278,7 +279,7 @@ describe('FinanceManager digital specialist', () => {
   it('blocks approval handler when navigation is pending even with no write grant', async () => {
     const wrapper = mount(FinanceManagerWorkdesk, {
       props: { digitalEmployee: true, employeeCanWrite: false, employeeNavigationPending: false },
-      global: { plugins: [ElementPlus], stubs: { DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
+      global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
     });
     const vm = wrapper.vm as unknown as { approvalForm: { reasonOption: string; action: string }; approvalDialogTarget: Record<string, string> | null; submitApproval(): Promise<void> };
     vm.approvalDialogTarget = { instanceId: 'WF-OLD', moduleCode: 'PURCHASE', businessEntityId: 'PO-OLD', businessSummary: '旧单据' };

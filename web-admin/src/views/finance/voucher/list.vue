@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import {
@@ -30,6 +30,7 @@ import SalesConfirmModal from '@/views/sales/components/SalesConfirmModal.vue';
 
 const router = useRouter();
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId ?? '');
 const canWrite = computed(() => permissionStore.canWrite('finance'));
@@ -129,9 +130,8 @@ async function loadData() {
     pagination.value.total = result.totalElements ?? 0;
   } catch (e: unknown) {
     loadFailed.value = true;
-    ElMessage({
+    notify.error({
       message: e instanceof Error ? e.message : '凭证列表加载失败，请检查网络',
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -171,12 +171,11 @@ async function handlePost(id: string) {
   try {
     postingIds.value = new Set(postingIds.value).add(id);
     await postVoucher(factoryId.value, id);
-    ElMessage.success('凭证已过账');
+    notify.success('凭证已过账');
     loadData();
   } catch (e) {
-    ElMessage({
+    notify.error({
       message: e instanceof Error ? e.message : '过账失败，请检查网络',
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -236,9 +235,8 @@ async function handleBatchPost() {
     selectedIds.value = new Set();
     loadData();
   } catch (e: unknown) {
-    ElMessage({
+    notify.error({
       message: e instanceof Error ? e.message : '批量过账失败，请检查网络',
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -257,11 +255,11 @@ function openVoidDialog(row: Voucher) {
 
 async function submitVoid() {
   if (!voidReason.value) {
-    ElMessage.warning('请选择作废原因');
+    notify.warning('请选择作废原因');
     return;
   }
   if (voidReason.value === '_other' && !voidOtherText.value.trim()) {
-    ElMessage.warning('请填写具体作废原因');
+    notify.warning('请填写具体作废原因');
     return;
   }
   const finalReason =
@@ -269,13 +267,12 @@ async function submitVoid() {
   voiding.value = true;
   try {
     await voidVoucher(factoryId.value, voidTargetId.value, finalReason);
-    ElMessage.success('凭证已作废');
+    notify.success('凭证已作废');
     voidDialogVisible.value = false;
     loadData();
   } catch (e: unknown) {
-    ElMessage({
+    notify.error({
       message: e instanceof Error ? e.message : '作废失败，请检查网络',
-      type: 'error',
       duration: 0,
       showClose: true,
     });

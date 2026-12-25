@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CompatTag } from '@/components/compat';
+import { CompatIcon, CompatTag } from '@/components/compat';
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -14,7 +14,6 @@ const { t } = useT();
  * ⛔ 没有个体时整段不渲染 —— 调料/包材本来就没有个体, 那不是缺陷。
  */
 import { computed } from 'vue';
-import { ArrowRight } from '@element-plus/icons-vue';
 import type { LineageNode } from '@/api/traceability';
 import {
   unnamedNodeText,
@@ -76,7 +75,7 @@ function open() {
     @keydown.space.prevent="open"
   >
     <span class="lineage-node__icon" :title="nodeTypeLabel(node.nodeType)">
-      <component :is="nodeTypeIcon(node.nodeType)" />
+      <CompatIcon :icon="nodeTypeIcon(node.nodeType)" />
     </span>
 
     <div class="lineage-node__body">
@@ -110,7 +109,7 @@ function open() {
     </div>
 
     <span v-if="detailId" class="lineage-node__chevron" data-testid="lineage-chevron">
-      <ArrowRight />
+      <CompatIcon icon="i-lucide-chevron-right" />
     </span>
   </div>
 </template>

@@ -18,6 +18,14 @@ const auth = reactive({ factoryId: 'F006', user: { id: 7 } });
 const route = reactive<{ name: string; params: Record<string, string>; query: Record<string, unknown> }>({
   name: 'FinanceVoucherDetail', params: { id: 'v1' }, query: {},
 });
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/api/financeReport', () => ({
   getIncomeStatement: api.income, getBalanceSheet: api.balance, getCashFlow: api.cash,
   exportBalanceSheet: api.exportBalance, exportCashFlow: vi.fn(),

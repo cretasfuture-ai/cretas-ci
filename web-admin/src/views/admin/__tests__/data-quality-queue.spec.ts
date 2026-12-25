@@ -43,6 +43,20 @@ const { elMessageSuccess, elMessageError, elMessageWarning } = vi.hoisted(() => 
   elMessageWarning: vi.fn(),
 }));
 
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: {
+      success: elMessageSuccess,
+      error: elMessageError,
+      warning: elMessageWarning,
+      info: vi.fn(),
+    },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
+
 vi.mock('element-plus', () => ({
   ElMessage: {
     success: elMessageSuccess,

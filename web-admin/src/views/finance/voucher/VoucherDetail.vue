@@ -16,10 +16,10 @@ import { useRoute, useRouter } from 'vue-router';
 import { i18n } from '@/i18n';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import { badgeColor, type ElementTagType } from '@/utils/csBadge';
 import type { CsTableColumn } from '@/types/csTable';
-// 通用确认弹窗 (UModal, 取代 ElMessageBox)。
+// 通用确认弹窗 (UModal, 取代 原生确认弹窗)。
 import SalesConfirmModal from '@/views/sales/components/SalesConfirmModal.vue';
 import { getReturnRefundByRequest } from '@/api/inventory';
 import {
@@ -41,6 +41,7 @@ import { voucherTypeText } from '@/utils/enumDisplay';
 const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const permissionStore = usePermissionStore();
 
 const factoryId = computed(() => authStore.factoryId ?? '');
@@ -330,7 +331,7 @@ async function onPost() {
     const postedVoucher = await postVoucher(context.factoryId, currentVoucher.id);
     if (isCurrentContext(context)) {
       voucher.value = postedVoucher;
-      ElMessage.success(`凭证 ${postedVoucher.voucherNumber} 已过账`);
+      notify.success(`凭证 ${postedVoucher.voucherNumber} 已过账`);
     }
   } catch (e) {
     if (isCurrentContext(context)) {
@@ -385,7 +386,7 @@ async function onVoidSubmit() {
   try {
     await voidVoucher(context.factoryId, currentVoucher.id, voidReasonFinal.value);
     if (isCurrentContext(context)) {
-      ElMessage.success('凭证已作废');
+      notify.success('凭证已作废');
       voidDialogVisible.value = false;
       await loadVoucher();
     }

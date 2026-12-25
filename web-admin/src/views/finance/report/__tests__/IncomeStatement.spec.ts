@@ -7,6 +7,19 @@ const route = reactive({ query: {} as Record<string, unknown> });
 vi.mock('@/api/financeReport', () => ({ getIncomeStatement: api.get }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }));
 vi.mock('vue-router', () => ({ useRoute: () => route }));
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: {
+      success: (...args: unknown[]) => api.message({ ...(typeof args[0] === 'object' ? args[0] : { message: args[0] }), type: 'success' }),
+      error: (...args: unknown[]) => api.message({ ...(typeof args[0] === 'object' ? args[0] : { message: args[0] }), type: 'error' }),
+      warning: (...args: unknown[]) => api.message({ ...(typeof args[0] === 'object' ? args[0] : { message: args[0] }), type: 'warning' }),
+      info: (...args: unknown[]) => api.message({ ...(typeof args[0] === 'object' ? args[0] : { message: args[0] }), type: 'info' }),
+    },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('element-plus', async original => ({ ...await original<typeof import('element-plus')>(), ElMessage: api.message }));
 import { nuxtUiStubs } from '@/__tests__/helpers/nuxtUiStubs';
 import Panel from '../IncomeStatement.vue';

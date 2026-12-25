@@ -14,6 +14,14 @@ import type { SourceIndividual } from '@/api/sourceIndividual';
  */
 
 const routeMock: { query: Record<string, string> } = { query: {} };
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('vue-router', () => ({
   useRoute: () => routeMock,
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -74,7 +82,15 @@ async function mountWith(content: SourceIndividual[]) {
     data: { content, page: 1, size: 20, totalElements: content.length, totalPages: 1 },
     message: '',
   });
-  const wrapper = mount(SourceIndividualsPage, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
+  const wrapper = mount(SourceIndividualsPage, {
+    global: {
+      plugins: [ElementPlus],
+      stubs: {
+        ...nuxtPilotStubs,
+        UBadge: { props: ['color', 'variant', 'size'], template: '<span :data-color="color" :data-variant="variant"><slot /></span>' },
+      },
+    },
+  });
   await flushPromises();
   return wrapper;
 }
@@ -100,12 +116,8 @@ describe('源头个体档案 — 列顺序', () => {
     const chips = wrapper.findAll('[data-testid="dna-chip"]');
     expect(chips).toHaveLength(1); // 只有登记了状态的那一头有 chip
     expect(chips[0].text()).toBe('已比中');
-    // el-tag 根是 <Transition>, VTU 把它 stub 成 <transition-stub>, data-testid 落在 stub 上;
-    // class 在里面那个 .el-tag 上 —— 实测 (probe) 得来的, 不是猜的。
-    const tag = chips[0].find('.el-tag');
-    expect(tag.exists()).toBe(true);
-    expect(tag.classes()).toContain('is-round');
-    expect(tag.classes()).toContain('el-tag--success');
+    expect(chips[0].classes()).toContain('rounded-full');
+    expect(chips[0].attributes('data-color')).toBe('success');
   });
 });
 
@@ -166,7 +178,7 @@ it('从档案列表可以查询已解除最后一批的个体谱系', async () =
 describe('源头个体档案 — 空字段不渲染 -', () => {
   it('SL-CATTLE-007 那种只有编号的行: 其它格整格留空, 一个 - 都没有', async () => {
     const wrapper = await mountWith(rows());
-    const bodyRows = wrapper.findAll('tbody tr.el-table__row');
+    const bodyRows = wrapper.findAll('tbody tr');
     expect(bodyRows).toHaveLength(2);
 
     const sparse = bodyRows.find((r) => r.text().includes('SL-CATTLE-007'))!;

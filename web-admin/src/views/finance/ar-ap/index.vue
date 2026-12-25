@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post } from '@/api/request';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import { formatAmount } from '@/utils/tableFormatters';
 import type { TableRow } from '@/types/api';
 import { enumLabel, PAYMENT_METHOD_LABELS } from '@/utils/enumDisplay';
@@ -40,7 +40,7 @@ async function openSourceRefund(row: TableRow) {
   const requestId = validRefundRequestId(row.sourceId);
   const clickedLedgerId = String(row.id ?? '').trim();
   if (!requestId || !clickedLedgerId || !factoryId.value) {
-    ElMessage.error('退款申请号无效，无法定位退款流水');
+    notify.error('退款申请号无效，无法定位退款流水');
     return;
   }
   const sequence = ++refundNavigationRequest;
@@ -69,12 +69,13 @@ async function openSourceRefund(row: TableRow) {
   } catch (error) {
     if (sequence === refundNavigationRequest && sourceFactory === factoryId.value
       && sourceUser === authStore.user?.id && sourceRoute === route.fullPath) {
-      ElMessage.error(error instanceof Error ? error.message : '退款申请读取失败，请重试');
+      notify.error(error instanceof Error ? error.message : '退款申请读取失败，请重试');
     }
   }
 }
 
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const permissionStore = usePermissionStore();
 const { t } = useT();
 const factoryId = computed(() => authStore.factoryId);
@@ -134,11 +135,11 @@ async function settlePayable() {
   const row = settleRow.value;
   if (!factoryId.value || !row?.id || !row.counterpartyId || settleSubmitting.value) return;
   if (!settleForm.value.paymentReference.trim()) {
-    ElMessage.warning('请填写付款凭证号');
+    notify.warning('请填写付款凭证号');
     return;
   }
   if (settleForm.value.amount <= 0 || settleForm.value.amount > payableOutstanding(row)) {
-    ElMessage.warning('付款金额必须大于 0 且不能超过未清金额');
+    notify.warning('付款金额必须大于 0 且不能超过未清金额');
     return;
   }
 
@@ -161,11 +162,11 @@ async function settlePayable() {
       remark: settleForm.value.remark.trim() || undefined,
     });
     if (res.success) {
-      ElMessage.success(res.message || '付款核销成功');
+      notify.success(res.message || '付款核销成功');
       settleDialogVisible.value = false;
       await Promise.all([loadTransactions(), loadOverview()]);
     } else {
-      ElMessage.error(res.message || '付款核销失败');
+      notify.error(res.message || '付款核销失败');
     }
   } finally {
     settleSubmitting.value = false;
@@ -405,7 +406,7 @@ async function loadTransactions() {
       transactions.value = res.data.content || [];
       txPagination.value.total = res.data.totalElements || 0;
     } else if (current() && res.success === false) {
-      ElMessage.error(res.message || '加载交易记录失败');
+      notify.error(res.message || '加载交易记录失败');
     }
   } catch (error) {
     if (current()) {

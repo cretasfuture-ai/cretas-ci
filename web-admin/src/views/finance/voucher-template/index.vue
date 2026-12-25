@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, reactive } from 'vue';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import type { CsTableColumn } from '@/types/csTable';
 // 通用确认弹窗 (UModal, 取代 Element 的命令式确认框: 它在 Nuxt UI 弹层之上点不了)。
 import SalesConfirmModal from '@/views/sales/components/SalesConfirmModal.vue';
@@ -21,6 +21,7 @@ import {
 } from '@/api/voucher';
 
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId ?? '');
 const canWrite = computed(() => permissionStore.canWrite('finance'));
@@ -70,9 +71,8 @@ async function loadData() {
   try {
     tableData.value = await listVoucherTemplates(factoryId.value);
   } catch (e: unknown) {
-    ElMessage({
+    notify.error({
       message: e instanceof Error ? e.message : '凭证模板加载失败，请检查网络',
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -113,19 +113,19 @@ function addEntry() {
 
 function removeEntry(index: number) {
   if (formData.entries.length <= 1) {
-    ElMessage.warning('至少需要一条分录行');
+    notify.warning('至少需要一条分录行');
     return;
   }
   formData.entries.splice(index, 1);
 }
 
 async function submitForm() {
-  if (!formData.name.trim()) { ElMessage.warning('请填写模板名称'); return; }
-  if (!formData.voucherType) { ElMessage.warning('请选择凭证类型'); return; }
+  if (!formData.name.trim()) { notify.warning('请填写模板名称'); return; }
+  if (!formData.voucherType) { notify.warning('请选择凭证类型'); return; }
   const hasInvalidEntry = formData.entries.some(
     (e) => !e.subjectCode.trim() || !e.subjectName.trim(),
   );
-  if (hasInvalidEntry) { ElMessage.warning('请填写所有分录行的科目代码和科目名称'); return; }
+  if (hasInvalidEntry) { notify.warning('请填写所有分录行的科目代码和科目名称'); return; }
 
   saving.value = true;
   try {
@@ -142,17 +142,16 @@ async function submitForm() {
 
     if (dialogMode.value === 'create') {
       await createVoucherTemplate(factoryId.value, payload);
-      ElMessage.success('凭证模板创建成功');
+      notify.success('凭证模板创建成功');
     } else {
       await updateVoucherTemplate(factoryId.value, formData.id, payload);
-      ElMessage.success('凭证模板更新成功');
+      notify.success('凭证模板更新成功');
     }
     dialogVisible.value = false;
     loadData();
   } catch (e: unknown) {
-    ElMessage({
+    notify.error({
       message: e instanceof Error ? e.message : '保存失败，请检查网络',
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -173,12 +172,11 @@ async function handleDelete(row: VoucherTemplate) {
   if (confirmed === null) return;
   try {
     await deleteVoucherTemplate(factoryId.value, row.id);
-    ElMessage.success('凭证模板已删除');
+    notify.success('凭证模板已删除');
     loadData();
   } catch (e) {
-    ElMessage({
+    notify.error({
       message: e instanceof Error ? e.message : '删除失败，请检查网络',
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -196,12 +194,11 @@ async function handleSetDefault(row: VoucherTemplate) {
   if (confirmed === null) return;
   try {
     await setVoucherTemplateDefault(factoryId.value, row.id);
-    ElMessage.success('已设为默认模板');
+    notify.success('已设为默认模板');
     loadData();
   } catch (e) {
-    ElMessage({
+    notify.error({
       message: e instanceof Error ? e.message : '操作失败，请检查网络',
-      type: 'error',
       duration: 0,
       showClose: true,
     });

@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { CompatCheckbox, CompatTable, CompatTableColumn } from '@/components/compat';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import { RowActionMenu } from '@/components/list';
 import { COMMON_ACTIONS, type RowAction } from '@/types/rowActions';
+
+const { notify, confirmBox } = useFinanceFeedback();
 
 /**
  * Manual smoke page for RowActionMenu (Day 2 Track H, UX-A2).
@@ -48,18 +51,18 @@ async function handleAction(actionId: string, row: { id: string; code: string })
   const action = actions.value.find((a) => a.id === actionId);
   if (action?.requiresConfirm) {
     try {
-      await ElMessageBox.confirm(`确认对 ${row.code} 执行 "${action.label}"?`, '二次确认', {
+      await confirmBox(`确认对 ${row.code} 执行 "${action.label}"?`, '二次确认', {
         type: 'warning',
       });
     } catch {
       return;
     }
   }
-  ElMessage.success(`${row.code} → ${actionId}`);
+  notify.success(`${row.code} → ${actionId}`);
 }
 
 function handleAITrigger(row: { id: string; code: string }) {
-  ElMessage.info(`AIChat 入口: entityType=salesOrder, entityId=${row.id}`);
+  notify.info(`AIChat 入口: entityType=salesOrder, entityId=${row.id}`);
 }
 </script>
 
@@ -69,16 +72,16 @@ function handleAITrigger(row: { id: string; code: string }) {
  <p class="demo-note">列表行末"操作 ▾", 收纳次要动作 + 顶部 " 跟 AI 说" 入口</p>
 
     <div class="demo-toggles">
-      <el-checkbox v-model="aiOn" label="显示 AI 入口" size="small" />
-      <el-checkbox v-model="includeDanger" label="包含 danger 动作" size="small" />
-      <el-checkbox v-model="includeDisabled" label="包含 disabled (改价)" size="small" />
+      <CompatCheckbox v-model="aiOn" label="显示 AI 入口" size="small" />
+      <CompatCheckbox v-model="includeDanger" label="包含 danger 动作" size="small" />
+      <CompatCheckbox v-model="includeDisabled" label="包含 disabled (改价)" size="small" />
     </div>
 
-    <el-table :data="sampleRows" border style="margin-top: 16px;">
-      <el-table-column prop="code" label="单号" width="160" />
-      <el-table-column prop="customer" label="客户" />
-      <el-table-column prop="amount" label="金额" width="120" />
-      <el-table-column label="操作" width="120">
+    <CompatTable :data="sampleRows" border style="margin-top: 16px;">
+      <CompatTableColumn prop="code" label="单号" width="160" />
+      <CompatTableColumn prop="customer" label="客户" />
+      <CompatTableColumn prop="amount" label="金额" width="120" />
+      <CompatTableColumn label="操作" width="120">
         <template #default="{ row }">
           <RowActionMenu
             :actions="actions"
@@ -87,8 +90,8 @@ function handleAITrigger(row: { id: string; code: string }) {
             @ai-trigger="() => handleAITrigger(row)"
           />
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
   </div>
 </template>
 

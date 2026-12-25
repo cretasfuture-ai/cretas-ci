@@ -62,11 +62,21 @@ public final class BlacklakeSourceAnswer {
         result.put(TimeRangeFilter.APPLIED, Map.of("from", from.toString(), "to", to.toString()));
         try {
             if (client == null) throw new java.io.IOException("blacklake metric client unavailable");
-            String text = (keyword != null && !keyword.isBlank())
-                    ? client.answer(factoryId, metric, from, to, scope, keyword.trim())
-                    : client.answer(factoryId, metric, from, to, scope);
+            BlacklakeMetricClient.MetricQueryResult q = client.query(
+                    factoryId, metric, from, to, scope,
+                    (keyword != null && !keyword.isBlank()) ? keyword.trim() : null);
+            String text = q != null ? q.answer() : null;
+            if (text == null || text.isBlank()) {
+                // Compatibility with existing unit-test mocks that stub client.answer(...) instead of query(...).
+                text = (keyword != null && !keyword.isBlank())
+                        ? client.answer(factoryId, metric, from, to, scope, keyword.trim())
+                        : client.answer(factoryId, metric, from, to, scope);
+            }
             result.put(KEY, text);
             result.put("message", text);
+            if (q != null && q.chartConfig() != null && !q.chartConfig().isEmpty()) {
+                result.put("chartConfig", q.chartConfig());
+            }
         } catch (Exception e) {
             log.warn("黑湖结构化指标读取失败 factory={} metric={} {}~{}: {}", factoryId, metric, from, to, e.getMessage());
             String text = failureText(what);

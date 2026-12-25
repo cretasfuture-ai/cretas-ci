@@ -247,6 +247,7 @@
   "order_query": "READ",
   "order_today": "READ",
   "out_of_domain": "READ",
+  "outsource_task_query": "READ",
   "overtime_request_query": "READ",
   "page_component_add": "WRITE",
   "page_data_bind": "WRITE",

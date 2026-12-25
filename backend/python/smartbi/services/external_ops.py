@@ -151,3 +151,115 @@ async def load_material_issues(factory_id: str, start: date, end: date) -> list[
            ORDER BY issue_date DESC, line_id""",
         factory_id, start, end,
     )
+
+
+async def load_invoicing_detail(factory_id: str, start: date, end: date) -> list[asyncpg.Record] | None:
+    return await _query_rows(
+        factory_id,
+        """SELECT line_id, biz_date, order_no, biz_type, partner_type, partner_name,
+                  warehouse_name, product_code, product_name, unit, associated_order_code,
+                  qty, total_invoice_qty, real_invoice_qty, rest_invoice_qty,
+                  rest_invoice_amount, unit_price, tax_rate, snapshot_collected_at
+           FROM fact_external_invoicing_detail
+           WHERE factory_id = $1 AND source_system = 'blacklake'
+             AND biz_date BETWEEN $2 AND $3
+           ORDER BY biz_date DESC, order_no, line_id""",
+        factory_id, start, end,
+    )
+
+
+async def load_process_tasks(factory_id: str, start: date, end: date) -> list[asyncpg.Record] | None:
+    return await _query_rows(
+        factory_id,
+        """SELECT task_id, updated_date, work_order_code, process_name, process_status,
+                  product_code, product_name, unit, is_current_stage, plan_qty, good_qty,
+                  defect_qty, duration_seconds, effective_seconds, output_salary,
+                  snapshot_collected_at
+           FROM fact_external_process_task
+           WHERE factory_id = $1 AND source_system = 'blacklake'
+             AND updated_date BETWEEN $2 AND $3
+           ORDER BY updated_date DESC, task_id""",
+        factory_id, start, end,
+    )
+
+
+async def load_work_order_audit(factory_id: str) -> list[asyncpg.Record] | None:
+    return await _query_rows(
+        factory_id,
+        """SELECT audit_key, as_of_date, audit_type, work_order_code, status,
+                  current_process_name, last_seen_date, action_note, snapshot_collected_at
+           FROM fact_external_work_order_audit
+           WHERE factory_id = $1 AND source_system = 'blacklake'
+           ORDER BY audit_type, work_order_code""",
+        factory_id,
+    )
+
+
+async def load_purchase_requirements(factory_id: str) -> list[asyncpg.Record] | None:
+    return await _query_rows(
+        factory_id,
+        """SELECT req_code, created_date, arrival_plan_date, product_code, product_name,
+                  product_spec, unit, vendor_name, approve_status, lack_status, req_qty,
+                  released_qty, received_qty, lack_qty, loss_rate, snapshot_collected_at
+           FROM fact_external_purchase_requirement
+           WHERE factory_id = $1 AND source_system = 'blacklake'
+           ORDER BY COALESCE(lack_qty, 0) DESC, created_date DESC, req_code""",
+        factory_id,
+    )
+
+
+async def load_outsource_tasks(factory_id: str, start: date, end: date) -> list[asyncpg.Record] | None:
+    return await _query_rows(
+        factory_id,
+        """SELECT task_id, outsource_date, order_code, task_code, work_order_code,
+                  vendor_code, vendor_name, product_code, product_name, process_name,
+                  unit, order_status, task_status, expect_end_date, plan_qty, issued_qty,
+                  received_good_qty, received_defect_qty, pending_issue_qty,
+                  pending_receive_qty, return_qty, return_material_qty, unit_price,
+                  total_amount, tax_exclusive_amount, snapshot_collected_at
+           FROM fact_external_outsource_task
+           WHERE factory_id = $1 AND source_system = 'blacklake'
+             AND outsource_date BETWEEN $2 AND $3
+           ORDER BY outsource_date DESC, task_code""",
+        factory_id, start, end,
+    )
+
+
+async def load_outsource_movements(factory_id: str, start: date, end: date) -> list[asyncpg.Record] | None:
+    return await _query_rows(
+        factory_id,
+        """SELECT movement_id, biz_date, direction, post_type_name, order_code, task_code,
+                  work_order_code, vendor_name, product_code, product_name, process_name,
+                  unit, qty, unit_price, task_amount, snapshot_collected_at
+           FROM fact_external_outsource_movement
+           WHERE factory_id = $1 AND source_system = 'blacklake'
+             AND biz_date BETWEEN $2 AND $3
+           ORDER BY biz_date DESC, movement_id""",
+        factory_id, start, end,
+    )
+
+
+async def load_partner_prices(factory_id: str) -> list[asyncpg.Record] | None:
+    return await _query_rows(
+        factory_id,
+        """SELECT price_key, updated_date, partner_type, partner_name, product_code,
+                  product_name, product_spec, price, last_price, avg_price, min_price,
+                  max_price, snapshot_collected_at
+           FROM fact_external_partner_price
+           WHERE factory_id = $1 AND source_system = 'blacklake'
+           ORDER BY partner_type, partner_name NULLS LAST, product_code""",
+        factory_id,
+    )
+
+
+async def load_ar_documents(factory_id: str) -> list[asyncpg.Record] | None:
+    return await _query_rows(
+        factory_id,
+        """SELECT doc_key, doc_date, doc_type, doc_no, customer_name, pay_mode,
+                  type_desc, due_date, overdue_status, overdue_days, amount,
+                  pending_amount, settled_amount, snapshot_collected_at
+           FROM fact_external_ar_document
+           WHERE factory_id = $1 AND source_system = 'blacklake'
+           ORDER BY doc_type, COALESCE(overdue_days, 0) DESC, doc_date DESC, doc_no""",
+        factory_id,
+    )

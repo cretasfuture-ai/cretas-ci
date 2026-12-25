@@ -1,11 +1,15 @@
 package com.cretas.aims.ai.tool.impl.purchase;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
+import com.cretas.aims.client.BlacklakeMetricClient;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import com.cretas.aims.service.inventory.PurchaseService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.util.*;
 
 @Slf4j
@@ -14,6 +18,12 @@ public class PurchaseStatsTool extends AbstractBusinessTool {
 
     @Autowired
     private PurchaseService purchaseService;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -53,6 +63,13 @@ public class PurchaseStatsTool extends AbstractBusinessTool {
 
     @Override
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) throws Exception {
+        LocalDate today = LocalDate.now();
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "purchase_order", null, null, today.minusDays(365), today, "采购统计");
+        if (blacklake != null) {
+            return blacklake;
+        }
         Map<String, Object> stats = purchaseService.getPurchaseStatistics(factoryId);
         Map<String, Object> result = new HashMap<>(stats);
         // The same price decision is used for direct and gateway invocations.

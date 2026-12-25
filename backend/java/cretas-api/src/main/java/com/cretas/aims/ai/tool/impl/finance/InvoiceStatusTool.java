@@ -87,7 +87,7 @@ public class InvoiceStatusTool extends AbstractBusinessTool {
             LocalDate today = LocalDate.now();
             Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
                     externalIntegrationService, blacklakeMetricClient, factoryId,
-                    "partner_ledger", null, "customer", today, today, "客户待开票");
+                    "invoicing_detail", null, null, today.minusDays(180), today, "开票流水与待开票");
             if (blacklake != null) {
                 return blacklake;
             }

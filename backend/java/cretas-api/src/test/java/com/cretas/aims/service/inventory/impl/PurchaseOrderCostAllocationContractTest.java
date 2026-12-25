@@ -110,6 +110,7 @@ class PurchaseOrderCostAllocationContractTest {
     void equalWeights_splitEvenly() {
         stubSaveEcho();
         PurchaseOrder order = makeOrder(PurchaseOrderStatus.APPROVED, 1L);
+        List<PurchaseOrderItem> originalItems = order.getItems();
         PurchaseOrderItem a = makeItem(1L, "Beef", "10", "1", "20.00");
         PurchaseOrderItem b = makeItem(2L, "Pork", "10", "1", "10.00");
         when(purchaseOrderRepository.findByIdAndFactoryIdForUpdate(ORDER_ID, FACTORY_ID)).thenReturn(Optional.of(order));
@@ -126,6 +127,8 @@ class PurchaseOrderCostAllocationContractTest {
         );
 
         PurchaseOrder result = service.allocateOrderCosts(FACTORY_ID, ORDER_ID, req, USER_ID);
+
+        assertSame(originalItems, result.getItems());
 
         assertEquals(new BigDecimal("100.00"), result.getFreightCost());
         assertEquals(new BigDecimal("50.00"), result.getMiscCost());
@@ -254,6 +257,7 @@ class PurchaseOrderCostAllocationContractTest {
     void zeroCosts_clearsAllocationsAndSavesWeights() {
         stubSaveEcho();
         PurchaseOrder order = makeOrder(PurchaseOrderStatus.APPROVED, 4L);
+        List<PurchaseOrderItem> originalItems = order.getItems();
         order.setFreightCost(new BigDecimal("100.00"));
         order.setMiscCost(new BigDecimal("20.00"));
         order.setAllocatedCostTotal(new BigDecimal("120.00"));
@@ -277,6 +281,8 @@ class PurchaseOrderCostAllocationContractTest {
         );
 
         PurchaseOrder result = service.allocateOrderCosts(FACTORY_ID, ORDER_ID, req, USER_ID);
+
+        assertSame(originalItems, result.getItems());
 
         assertEquals(new BigDecimal("0.00"), result.getFreightCost());
         assertEquals(new BigDecimal("0.00"), result.getMiscCost());

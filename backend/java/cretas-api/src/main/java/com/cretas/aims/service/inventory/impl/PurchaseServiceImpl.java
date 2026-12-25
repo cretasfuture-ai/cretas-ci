@@ -2251,8 +2251,8 @@ public class PurchaseServiceImpl implements PurchaseService {
             }
             clearOrderCostAllocation(order);
             purchaseOrderItemRepository.saveAll(items);
-            order.setItems(items);
             order = purchaseOrderRepository.save(order);
+            org.hibernate.Hibernate.initialize(order.getItems());
             log.info("清空采购订单费用分摊: orderId={}, orderNumber={}", orderId, order.getOrderNumber());
             return order;
         }
@@ -2310,8 +2310,8 @@ public class PurchaseServiceImpl implements PurchaseService {
         order.setCostAllocatedBy(userId);
 
         purchaseOrderItemRepository.saveAll(items);
-        order.setItems(items);
         order = purchaseOrderRepository.save(order);
+        org.hibernate.Hibernate.initialize(order.getItems());
         log.info("采购订单费用分摊完成: orderId={}, freight={}, misc={}, total={}, totalWeight={}",
                 orderId, freightCost, miscCost, totalExtra, totalWeight);
         return order;

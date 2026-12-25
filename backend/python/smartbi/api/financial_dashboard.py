@@ -2989,9 +2989,11 @@ class PDFExportRequest(BaseModel):
 
 
 def _pdf_period_suffix(year: int, period_type: str, start_month: int, end_month: int) -> tuple[str, str]:
+    if period_type == "all":
+        return "全部历史", "all"
     if period_type == "year":
         return f"{year}年度", f"{year}"
-    if period_type == "quarter":
+    if period_type == "quarter" or (start_month % 3 == 1 and end_month == start_month + 2):
         quarter = (start_month - 1) // 3 + 1
         return f"{year}年Q{quarter}", f"{year}_Q{quarter}"
     if period_type == "month" and start_month == end_month:
@@ -3057,6 +3059,7 @@ async def export_pdf(request: PDFExportRequest, http_request: Request):
             media_type="application/pdf",
             headers={
                 **visibility_headers,
+                "Access-Control-Expose-Headers": "Content-Disposition",
                 "Content-Disposition": f"attachment; filename=\"{filename_ascii}\"; filename*=UTF-8''{quote(filename)}",
             },
         )

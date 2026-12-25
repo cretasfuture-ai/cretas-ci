@@ -1029,5 +1029,17 @@
   "warehouse.byWarehouse.empty.kind.products": "finished product",
   "warehouse.byWarehouse.empty.warehouseEmpty": "No {kind} batches in this warehouse",
   "warehouse.byWarehouse.empty.noMatchWithQuery": "No {kind} batches matching \"{query}\" ({total} {kind} batches in this warehouse; try clearing the search)",
-  "warehouse.byWarehouse.empty.noMatch": "No matching {kind} batches ({total} {kind} batches in this warehouse; try clearing the search)"
+  "warehouse.byWarehouse.empty.noMatch": "No matching {kind} batches ({total} {kind} batches in this warehouse; try clearing the search)",
+  "warehouse.fgStock.quarantinedStock": "Quarantined / Held Stock",
+  "warehouse.shipments.reject": "Reject",
+  "warehouse.shipments.rejectDialogTitle": "Reject Delivery Note",
+  "warehouse.shipments.rejectDialogDescription": "Enter a rejection reason to return this delivery note to sales",
+  "warehouse.shipments.deliveryNumber": "Delivery No.",
+  "warehouse.shipments.customer": "Customer",
+  "warehouse.shipments.rejectReasonLabel": "Rejection Reason",
+  "warehouse.shipments.rejectReasonPlaceholder": "Enter the reason for rejecting this delivery (e.g. insufficient stock, pending QC, packaging mismatch)",
+  "warehouse.shipments.rejectReasonRequired": "Please enter a rejection reason",
+  "warehouse.shipments.rejectConfirm": "Confirm Reject",
+  "warehouse.shipments.rejectSuccess": "Delivery note rejected and returned",
+  "warehouse.shipments.rejectFailed": "Failed to reject delivery note, please try again"
 }

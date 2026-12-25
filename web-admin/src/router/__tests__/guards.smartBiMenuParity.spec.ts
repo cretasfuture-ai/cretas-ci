@@ -33,7 +33,7 @@ vi.mock('@/store/modules/permission', async (importOriginal) => ({
   usePermissionStore: () => permState,
 }));
 
-import { setupRouterGuards } from '../guards';
+import { pageModule, setupRouterGuards } from '../guards';
 import { smartBiDataMenuPaths, smartBiPaths } from '../smartBiNavigation';
 import { PERMISSION_MATRIX } from '@/store/modules/permission';
 import {
@@ -74,11 +74,21 @@ function setIdentity(role: string, factoryType: string) {
 }
 
 function sidebarVisible(source: readonly MenuItem[], role: string, factoryType: string): MenuItem[] {
-  const own = (item: MenuItem) => !item.hideForFactoryTypes?.includes(factoryType)
-    && (!item.roles?.length || item.roles.includes(role))
-    && permState.canAccess(item.module);
+  const own = (item: MenuItem) => {
+    const effectiveModule = pageModule(role, item.path, { module: item.module }) || item.module;
+    return !item.hideForFactoryTypes?.includes(factoryType)
+      && (!item.roles?.length || item.roles.includes(role))
+      && permState.canAccess(effectiveModule);
+  };
   const walk = (items: readonly MenuItem[]): MenuItem[] => items.flatMap((item) => {
-    if (!item.container && !(own(item) && (item.guardAncestors ?? []).every(own))) return [];
+    if (!item.container) {
+      const effectiveLeafModule = pageModule(role, item.path, { module: item.module });
+      const override = effectiveLeafModule !== undefined && effectiveLeafModule !== item.module;
+      const ancestorsOk = (item.guardAncestors ?? []).every((ancestor) => own(
+        override && ancestor.module === item.module ? { ...ancestor, module: effectiveLeafModule } : ancestor,
+      ));
+      if (!(own(item) && ancestorsOk)) return [];
+    }
     if (!item.children?.length) return [item];
     const children = walk(item.children);
     return children.length ? [{ ...item, children }] : [];
@@ -129,5 +139,60 @@ describe('SmartBI sidebar entries equal guard-reachable entries', () => {
     expect([...menu].sort()).toEqual([...await reachableEntries()].sort());
     expect(menu).not.toContain(smartBiPaths.business);
     expect(menu).not.toContain(smartBiPaths.ask);
+  });
+
+  it('warehouse_manager (B780/B621/B743): reaches /sales/finished-goods and /smart-bi/analysis even without sales/analytics module', async () => {
+    authState.currentRole = 'warehouse_manager';
+    authState.factoryType = 'FACTORY';
+    permState.canAccess.mockImplementation((module: string) => module === 'warehouse' || module === 'dashboard');
+
+    const router = guardedRouter();
+    await router.push('/login');
+    await router.push('/sales/finished-goods');
+    expect(router.currentRoute.value.path).toBe('/sales/finished-goods');
+
+    await router.push('/sales/finished-goods/FG-001');
+    expect(router.currentRoute.value.path).toBe('/sales/finished-goods/FG-001');
+
+    await router.push('/smart-bi/analysis');
+    expect(router.currentRoute.value.path).toBe('/smart-bi/analysis');
+
+    const menu = menuEntries('warehouse_manager', 'FACTORY');
+    expect(menu).toContain(smartBiPaths.ask);
+    expect(await reachableEntries()).toContain(smartBiPaths.ask);
+  });
+
+  it.each([
+    ['production_manager', 'production'],
+    ['sales_manager', 'sales'],
+    ['quality_manager', 'quality'],
+  ])('%s (B275/B863/B202/B664/B792): reaches /smart-bi/analysis?tab=query via own module %s without analytics', async (role, ownModule) => {
+    authState.currentRole = role;
+    authState.factoryType = 'FACTORY';
+    permState.canAccess.mockImplementation((module: string) => module === ownModule || module === 'dashboard');
+
+    const router = guardedRouter();
+    await router.push('/login');
+    await router.push('/smart-bi/analysis?tab=query');
+    expect(router.currentRoute.value.path).toBe('/smart-bi/analysis');
+    expect(router.currentRoute.value.query.tab).toBe('query');
+
+    // Without ?tab=query, stays blocked when analytics module is absent
+    await router.push('/smart-bi/analysis');
+    expect(router.currentRoute.value.path).toBe('/403');
+  });
+
+  it('negative control warehouse_worker: stays blocked on /sales/finished-goods and /smart-bi/analysis?tab=query', async () => {
+    authState.currentRole = 'warehouse_worker';
+    authState.factoryType = 'FACTORY';
+    permState.canAccess.mockImplementation((module: string) => module === 'warehouse' || module === 'dashboard');
+
+    const router = guardedRouter();
+    await router.push('/login');
+    await router.push('/sales/finished-goods');
+    expect(router.currentRoute.value.path).toBe('/403');
+
+    await router.push('/smart-bi/analysis?tab=query');
+    expect(router.currentRoute.value.path).toBe('/403');
   });
 });

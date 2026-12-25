@@ -1029,5 +1029,17 @@
   "warehouse.byWarehouse.empty.kind.products": "prodotti finiti",
   "warehouse.byWarehouse.empty.warehouseEmpty": "Nessun lotto di {kind} in questo magazzino",
   "warehouse.byWarehouse.empty.noMatchWithQuery": "Nessun lotto di {kind} corrispondente a \"{query}\" ({total} lotti di {kind} in questo magazzino; prova a svuotare la ricerca)",
-  "warehouse.byWarehouse.empty.noMatch": "Nessun lotto di {kind} corrispondente ({total} lotti di {kind} in questo magazzino; prova a svuotare la ricerca)"
+  "warehouse.byWarehouse.empty.noMatch": "Nessun lotto di {kind} corrispondente ({total} lotti di {kind} in questo magazzino; prova a svuotare la ricerca)",
+  "warehouse.fgStock.quarantinedStock": "Stock in quarantena / bloccato",
+  "warehouse.shipments.reject": "Rifiuta",
+  "warehouse.shipments.rejectDialogTitle": "Rifiuta bolla di spedizione",
+  "warehouse.shipments.rejectDialogDescription": "Inserisci il motivo del rifiuto per restituire la bolla alle vendite",
+  "warehouse.shipments.deliveryNumber": "N. spedizione",
+  "warehouse.shipments.customer": "Cliente",
+  "warehouse.shipments.rejectReasonLabel": "Motivo del rifiuto",
+  "warehouse.shipments.rejectReasonRequired": "Inserisci un motivo del rifiuto",
+  "warehouse.shipments.rejectConfirm": "Conferma rifiuto",
+  "warehouse.shipments.rejectSuccess": "Bolla di spedizione rifiutata e restituita",
+  "warehouse.shipments.rejectFailed": "Rifiuto della bolla non riuscito, riprova",
+  "warehouse.shipments.rejectReasonPlaceholder": "Inserisci il motivo del rifiuto (es. scorta insufficiente, controllo qualità in attesa, confezionamento non conforme)"
 }

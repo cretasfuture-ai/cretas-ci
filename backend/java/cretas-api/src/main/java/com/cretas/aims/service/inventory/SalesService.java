@@ -267,6 +267,15 @@ public interface SalesService {
                                                   java.util.Map<String, java.math.BigDecimal> actualQuantities,
                                                   Long userId);
 
+    /**
+     * B866: warehouse-side reject endpoint for pending deliveries (DRAFT /
+     * PENDING_WAREHOUSE_CONFIRM / PICKED). Clears any batch allocations, marks the
+     * delivery RETURNED with the rejection reason, and recalculates parent master
+     * delivery status when applicable.
+     */
+    SalesDeliveryRecord warehouseRejectDelivery(String factoryId, String deliveryId,
+                                                 String reason, Long userId);
+
     /** P0-NEW-1 上传签收凭证 (照片+签收人+备注) */
     SalesDeliveryRecord uploadDeliverySignature(String factoryId, String deliveryId,
                                                  List<String> photoUrls, String signedByName, String remark);

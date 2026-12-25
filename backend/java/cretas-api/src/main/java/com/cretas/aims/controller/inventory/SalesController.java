@@ -1030,7 +1030,7 @@ public class SalesController {
     // Reading inventory must not change source entities or expose prices to read-only roles.
     @GetMapping("/finished-goods")
     @Operation(summary = "成品库存列表")
-    @RequirePermission({"sales:read_write", "sales:read", "inventory:read", "quality:read", "quality:read_write"})
+    @RequirePermission({"sales:read_write", "sales:read", "inventory:read", "warehouse:read", "warehouse:read_write", "quality:read", "quality:read_write"})
     public ApiResponse<PageResponse<FinishedGoodsBatch>> listFinishedGoods(
             @PathVariable @NotBlank String factoryId,
             @RequestParam(defaultValue = "1") int page,
@@ -1043,7 +1043,7 @@ public class SalesController {
 
     @GetMapping("/finished-goods/available")
     @Operation(summary = "查询可用成品批次（按产品 + 可选 sourceWarehouseCode）")
-    @RequirePermission({"sales:read_write", "sales:read", "inventory:read"})
+    @RequirePermission({"sales:read_write", "sales:read", "inventory:read", "warehouse:read", "warehouse:read_write"})
     public ApiResponse<List<FinishedGoodsBatch>> getAvailableBatches(
             @PathVariable @NotBlank String factoryId,
             @RequestParam @NotBlank String productTypeId,
@@ -1158,7 +1158,7 @@ public class SalesController {
     @GetMapping("/finished-goods/{batchId}")
     @Operation(summary = "成品批次详情",
             description = "Issue #786 — 替代前端 list-filter fallback. 跨 page 也能直接 fetch by ID.")
-    @RequirePermission({"sales:read_write", "sales:read", "inventory:read"})
+    @RequirePermission({"sales:read_write", "sales:read", "inventory:read", "warehouse:read", "warehouse:read_write"})
     public ApiResponse<FinishedGoodsBatch> getFinishedGoodsBatch(
             @PathVariable @NotBlank String factoryId,
         @PathVariable @NotBlank String batchId) {
@@ -1169,7 +1169,7 @@ public class SalesController {
     }
 
     @GetMapping("/finished-goods/{batchId}/adjustments")
-    @RequirePermission({"sales:read_write", "sales:read", "inventory:read"})
+    @RequirePermission({"sales:read_write", "sales:read", "inventory:read", "warehouse:read", "warehouse:read_write"})
     public ApiResponse<List<FinishedGoodsAdjustmentLog>> finishedGoodsAdjustments(
             @PathVariable @NotBlank String factoryId, @PathVariable @NotBlank String batchId) {
         return ApiResponse.success(salesService.getFinishedGoodsAdjustmentHistory(factoryId, batchId));

@@ -23,7 +23,13 @@ import {
   kpiDisplayParts,
 } from './financialDashboardState';
 import type { PeriodRequest } from './financialDashboardState';
-import { collectExportChartImages, withChartAnnotations } from './financialDashboardExport';
+import {
+  buildExportFilename,
+  collectExportChartImages,
+  formatExportPeriodLabel,
+  resolveExportPeriodType,
+  withChartAnnotations,
+} from './financialDashboardExport';
 // A3: 工厂成本卡 — 仅工厂租户 (FACTORY) 显示此 tab
 import FactoryCostAnalysis from '@/views/production-analytics/FactoryCostAnalysis.vue';
 import { DataAnalysis, Download, ArrowDown, Delete, Calendar, MoreFilled } from '@element-plus/icons-vue';
@@ -68,6 +74,7 @@ import {
   exportPPT,
   exportPDF,
   exportExcel,
+  getExportFilename,
   type ChartResult,
   type DashboardResponse,
   type PeriodInfo,
@@ -872,6 +879,8 @@ function setChartDomRef(chartType: string, el: Element | null) {
 
 // A pending generation can replace the dashboard during any progress step.
 function captureExportSnapshot(response: LoadedDashboard) {
+  const periodTypeForExport = resolveExportPeriodType(response.period);
+  const periodLabelForExport = formatExportPeriodLabel(response.period);
   return {
     isCurrent: captureFactoryGuard(),
     charts: response.charts,
@@ -883,7 +892,8 @@ function captureExportSnapshot(response: LoadedDashboard) {
       findings: response.findings ?? null,
       company_name: '白垩纪科技',
       year: response.period.year,
-      period_type: response.period.period_type,
+      period_type: periodTypeForExport,
+      period_label: periodLabelForExport,
       start_month: response.period.start_month,
       end_month: response.period.end_month,
     },
@@ -950,7 +960,7 @@ async function handleExportPPT() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `财务分析看板_${snapshot.metadata.year}.pptx`;
+      link.download = getExportFilename(blob) || buildExportFilename('财务分析看板', 'pptx', snapshot.metadata);
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       await advanceExportStep();
@@ -1003,7 +1013,7 @@ async function handleExportPDF() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `财务分析报告_${snapshot.metadata.year}.pdf`;
+      link.download = getExportFilename(blob) || buildExportFilename('财务分析报告', 'pdf', snapshot.metadata);
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       await advanceExportStep();
@@ -1058,7 +1068,7 @@ async function handleExportExcel() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `财务分析数据_${snapshot.metadata.year}.xlsx`;
+      link.download = getExportFilename(blob) || buildExportFilename('财务分析数据', 'xlsx', snapshot.metadata);
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       await advanceExportStep();

@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import { useFinishedGoodsDisplay } from '@/utils/finishedGoodsDisplay';
+import { useT } from '@/i18n-pilot/useT';
+const { t } = useT();
 const { stockLabel, stockHelp } = useFinishedGoodsDisplay();
 import HeldBatchLinks from '@/components/HeldBatchLinks.vue';
 import { heldBatches, type HeldBatch } from '@/utils/finishedGoodsDisplay';
 const stockNotices = ref<HeldBatch[]>([]);
-import { finishedGoodsAvailable } from '@/utils/finishedGoodsBalance';
+import {
+  finishedGoodsAvailable,
+  finishedGoodsQuarantinedQuantity,
+  finishedGoodsShippableAvailable,
+  isQuarantinedOrHeldStatus,
+} from '@/utils/finishedGoodsBalance';
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
@@ -494,7 +501,11 @@ function handleSearch() { pagination.value.page = 1; loadData(); }
 function handleSearchClear() { searchKeyword.value = ''; handleSearch(); }
 
 function availableQty(row: TableRow) {
-  return finishedGoodsAvailable(row);
+  return finishedGoodsShippableAvailable(row);
+}
+
+function quarantinedQty(row: TableRow) {
+  return finishedGoodsQuarantinedQuantity(row);
 }
 
 // Bug 2 fix (fool-proof-design Rule 1): 此前状态列纯按数量算 (充足/紧张/缺货), 从不读
@@ -502,14 +513,15 @@ function availableQty(row: TableRow) {
 // 与正常可售批次视觉上一模一样, 仓管员误以为可正常出货。后端已把它排除在 FEFO/可售查询外
 // (status !== 'AVAILABLE'), 这里只是显示诚实化 —— 状态优先于数量判断。
 function isDefective(row: TableRow): boolean {
-  return String((row as Record<string, unknown>).status || '').toUpperCase() === 'DEFECTIVE';
+  const status = String((row as Record<string, unknown>).status || '').toUpperCase();
+  return status === 'DEFECTIVE' || status === 'QUARANTINED' || status === 'HOLD';
 }
 // 缺口 11 质检放行: 待检批次同理 —— 数量看着「充足」, 但放行前不能分配/发货, 状态必须优先显示。
 function isPendingInspection(row: TableRow): boolean {
   return String((row as Record<string, unknown>).status || '').toUpperCase() === 'PENDING_INSPECTION';
 }
 function statusType(row: TableRow) {
-  if (isDefective(row) || ['FROZEN', 'EXPIRED', 'REVERSED'].includes(String(row.status))) return 'danger';
+  if (isDefective(row) || ['FROZEN', 'EXPIRED', 'REVERSED'].includes(String(row.status).toUpperCase())) return 'danger';
   if (isPendingInspection(row)) return 'warning';
   const avail = availableQty(row);
   if (avail <= 0) return 'danger';
@@ -517,7 +529,7 @@ function statusType(row: TableRow) {
   return 'success';
 }
 function statusLabel(row: TableRow) {
-  if (isPendingInspection(row) || (row.status && row.status !== 'AVAILABLE')) return stockLabel(row.status);
+  if (isPendingInspection(row) || isQuarantinedOrHeldStatus(row.status) || (row.status && row.status !== 'AVAILABLE')) return stockLabel(row.status);
   const avail = availableQty(row);
   if (avail <= 0) return '已售罄';
   if (avail < (Number(row.producedQuantity) || 1) * 0.2) return '库存低';
@@ -593,6 +605,16 @@ function statusLabel(row: TableRow) {
           <template #default="{ row }">
             <span :style="{ color: availableQty(row) <= 0 ? '#f56c6c' : '#303133', fontWeight: 600 }">
               {{ availableQty(row) }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('warehouse.fgStock.quarantinedStock')" width="130" align="right">
+          <template #default="{ row }">
+            <span
+              data-testid="fg-quarantined-qty"
+              :style="{ color: quarantinedQty(row) > 0 ? '#e6a23c' : '#909399', fontWeight: quarantinedQty(row) > 0 ? 600 : 400 }"
+            >
+              {{ quarantinedQty(row) }}
             </span>
           </template>
         </el-table-column>

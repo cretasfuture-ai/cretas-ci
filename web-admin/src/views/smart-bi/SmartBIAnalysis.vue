@@ -1,6 +1,6 @@
 <template>
   <el-tabs v-model="topTab" class="ai-explore-top-tabs">
-    <el-tab-pane v-if="!smartBiTrial" :label="i18n.global.t('common.ask.uploadTab')" name="analysis">
+    <el-tab-pane v-if="!queryOnlyAccess" :label="i18n.global.t('common.ask.uploadTab')" name="analysis">
   <div ref="rootRef" class="smart-bi-analysis">
     <el-card class="upload-card">
       <template #header>
@@ -588,22 +588,24 @@ const goldMode = computed(() => false);
 
 // P3: AI 探索顶层 tab (传 Excel 分析 / 问数据 AI)。与 sheet 级 activeTab 互不相干。
 const route = useRoute();
+const permissionStore = usePermissionStore();
+const queryOnlyAccess = computed(() => smartBiTrial.value || !permissionStore.canAccess('analytics'));
 const fixedSource = useFixedBiSource(computed(() => authStore.isFactoryViewReadOnly ? '' : factoryId.value || ''));
 function requestedTopTab() {
-  if (smartBiTrial.value) return 'query';
+  if (queryOnlyAccess.value) return 'query';
   if (fixedSource.state.value === 'blacklake' && route.query.tab == null && route.query.mode !== 'upload' && route.query.mode !== 'analysis') {
     return 'query';
   }
   return resolveTopTab(route.query);
 }
 const topTab = ref(requestedTopTab());
-watch([() => route.query, fixedSource.state], () => { topTab.value = requestedTopTab(); });
+watch([() => route.query, fixedSource.state, queryOnlyAccess], () => { topTab.value = requestedTopTab(); });
 // Workspace scheduling follows the requested view. AIQuery owns the tenant-specific child and its access checks.
-const isFactoryQueryMode = computed(() => topTab.value === 'query'
-  && (route.query.mode === 'factory' || fixedSource.state.value !== 'native'));
+const isFactoryQueryMode = computed(() => queryOnlyAccess.value || (topTab.value === 'query'
+  && (route.query.mode === 'factory' || fixedSource.state.value !== 'native')));
 let enrichmentEpoch = 0;
 let enrichmentWorkspaceActive = true;
-let historyLoadDeferred = false;
+const historyLoadDeferred = ref(false);
 const invalidateEnrichmentWorkspace = () => { enrichmentEpoch += 1; };
 const enrichActiveSheetAnalysis = async (uploadId: number, forceRefresh = false, onProgress?: (progress: EnrichProgress) => void): Promise<EnrichResult> => {
   const capturedEpoch = enrichmentEpoch;
@@ -614,8 +616,7 @@ const enrichActiveSheetAnalysis = async (uploadId: number, forceRefresh = false,
 };
 watch(() => [factoryId.value, authStore.user?.id, authStore.currentRole], invalidateEnrichmentWorkspace);
 const echartsThemeName = computed(() => appStore.theme === 'dark' ? 'cretas-dark' : 'cretas');
-const permissionStore = usePermissionStore();
-const canUpload = computed(() => !smartBiTrial.value && permissionStore.canWrite('analytics'));
+const canUpload = computed(() => !queryOnlyAccess.value && permissionStore.canWrite('analytics'));
 const canViewPrice = computed(() => permissionStore.canViewPrice);
 
 const userPermissions = computed((): UserPermissions => ({
@@ -4082,7 +4083,7 @@ onDeactivated(() => {
 onActivated(() => {
   enrichmentWorkspaceActive = true;
   if (!analysisWorkspaceInitialized) initializeAnalysisWorkspace();
-  else if (!isFactoryQueryMode.value && historyLoadDeferred) void loadHistory();
+  else if (!isFactoryQueryMode.value && historyLoadDeferred.value) void loadHistory();
   // Resume resize listener when re-entering
   window.addEventListener('resize', handleResize);
   // Resume ResizeObserver for sidebar toggle / container resize
@@ -4346,15 +4347,15 @@ let _historyLongTimer: ReturnType<typeof setTimeout> | null = null;
 
 // 加载历史上传记录（按文件名 + 时间窗口分组为批次）
 const loadHistory = async () => {
-  if (isFactoryQueryMode.value || !enrichmentWorkspaceActive) { historyLoadDeferred = true; return; }
-  historyLoadDeferred = false;
+  if (isFactoryQueryMode.value || !enrichmentWorkspaceActive) { historyLoadDeferred.value = true; return; }
+  historyLoadDeferred.value = false;
   historyLoading.value = true;
   historyLoadingLong.value = false;
   if (_historyLongTimer) clearTimeout(_historyLongTimer);
   _historyLongTimer = setTimeout(() => { historyLoadingLong.value = true; }, 5000);
   try {
     const response = await getUploadHistory();
-    if (isFactoryQueryMode.value || !enrichmentWorkspaceActive) { historyLoadDeferred = true; return; }
+    if (isFactoryQueryMode.value || !enrichmentWorkspaceActive) { historyLoadDeferred.value = true; return; }
     if (!response.success || !response.data?.length) return;
 
     // Dedup: keep only the latest upload per fileName+sheetName combo
@@ -4503,7 +4504,7 @@ watch(isFactoryQueryMode, active => {
   if (active) invalidateEnrichmentWorkspace();
   else {
     if (!analysisWorkspaceInitialized) initializeAnalysisWorkspace();
-    else if (historyLoadDeferred) void loadHistory();
+    else if (historyLoadDeferred.value) void loadHistory();
   }
 });
 </script>

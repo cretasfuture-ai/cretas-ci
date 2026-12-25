@@ -148,7 +148,7 @@ function batch(
     status: status as unknown as MaterialBatch['status'],
     storageType: storageType as unknown as MaterialBatch['storageType'],
     storageLocation: 'WH-RAW',
-    expiryDate: '2027-01-01',
+    expiryDate: new Date(Date.now() + (90 * 24 * 60 * 60 * 1000)).toISOString().slice(0, 10),
     productionDate: '2026-10-01',
     createdAt: '2026-10-01T00:00:00Z',
     updatedAt: '2026-10-01T00:00:00Z',

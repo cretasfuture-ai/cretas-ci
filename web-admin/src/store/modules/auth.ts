@@ -20,6 +20,8 @@ import { factoryViewContext, resetFactoryViewContext } from './platformFactoryCo
 
 // localStorage keys (only for non-sensitive user info)
 const USER_KEY = 'cretas_user';
+const DEFAULT_PASSWORD_SESSION_KEY = 'cretas_using_default_password';
+const DEFAULT_PASSWORD_DISMISSED_KEY = 'cretas_default_password_dismissed';
 type DemoTenant = 'rest' | 'factory' | 'logistics';
 
 const DEFAULT_BRAND_TITLE = '白垩纪AI Agent';
@@ -56,6 +58,8 @@ export const useAuthStore = defineStore('auth', () => {
   // State
   const user = ref<User | null>(null);
   const loading = ref(false);
+  const usingDefaultPassword = ref(sessionStorage.getItem(DEFAULT_PASSWORD_SESSION_KEY) === '1');
+  const defaultPasswordPromptDismissed = ref(sessionStorage.getItem(DEFAULT_PASSWORD_DISMISSED_KEY) === '1');
 
   // 初始化时尝试从 localStorage 恢复用户信息 (non-sensitive)
   const storedUser = localStorage.getItem(USER_KEY);
@@ -178,6 +182,9 @@ export const useAuthStore = defineStore('auth', () => {
   const isPlatform = computed(() => isPlatformIdentity(user.value as User | null));
   const isFactory = computed(() => isFactoryUser(user.value as User | null));
   const isFactoryViewReadOnly = computed(() => !!activeFactoryView.value);
+  const shouldPromptDefaultPassword = computed(
+    () => isAuthenticated.value && usingDefaultPassword.value && !defaultPasswordPromptDismissed.value,
+  );
   const userLevel = computed(() => roleMetadata.value?.level ?? 99);
   const department = computed(() => roleMetadata.value?.department ?? 'none');
 
@@ -191,10 +198,33 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.setItem(USER_KEY, JSON.stringify(userData));
   }
 
+  function setUsingDefaultPassword(flag: boolean) {
+    usingDefaultPassword.value = flag;
+    if (flag) {
+      sessionStorage.setItem(DEFAULT_PASSWORD_SESSION_KEY, '1');
+    } else {
+      sessionStorage.removeItem(DEFAULT_PASSWORD_SESSION_KEY);
+    }
+  }
+
+  function dismissDefaultPasswordPrompt() {
+    defaultPasswordPromptDismissed.value = true;
+    sessionStorage.setItem(DEFAULT_PASSWORD_DISMISSED_KEY, '1');
+  }
+
+  function markPasswordChanged() {
+    setUsingDefaultPassword(false);
+    defaultPasswordPromptDismissed.value = false;
+    sessionStorage.removeItem(DEFAULT_PASSWORD_DISMISSED_KEY);
+  }
+
   function clearAuth() {
     user.value = null;
     localStorage.removeItem(USER_KEY);
     localStorage.removeItem('cretas_access_token');
+    setUsingDefaultPassword(false);
+    defaultPasswordPromptDismissed.value = false;
+    sessionStorage.removeItem(DEFAULT_PASSWORD_DISMISSED_KEY);
     resetFactoryViewContext();
     // Note: HttpOnly cookies are cleared by the server on logout
   }
@@ -279,6 +309,9 @@ export const useAuthStore = defineStore('auth', () => {
       }
     } as User;
     setUser(userData);
+    defaultPasswordPromptDismissed.value = false;
+    sessionStorage.removeItem(DEFAULT_PASSWORD_DISMISSED_KEY);
+    setUsingDefaultPassword(Boolean(data.usingDefaultPassword));
   }
 
   // 演示账号免密登录 (路演扫码). tenant = 'rest' | 'factory' | 'logistics'
@@ -351,9 +384,12 @@ export const useAuthStore = defineStore('auth', () => {
     // State
     user,
     loading,
+    usingDefaultPassword,
+    defaultPasswordPromptDismissed,
 
     // Getters
     isAuthenticated,
+    shouldPromptDefaultPassword,
     currentRole,
     factoryId,
     factoryName,
@@ -373,6 +409,8 @@ export const useAuthStore = defineStore('auth', () => {
     // Actions
     setUser,
     clearAuth,
+    dismissDefaultPasswordPrompt,
+    markPasswordChanged,
     login,
     demoLogin,
     logout,

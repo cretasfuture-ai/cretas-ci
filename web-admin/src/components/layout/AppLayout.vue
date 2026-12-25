@@ -26,6 +26,7 @@ import { nativePlayback, restoreNativeDemo } from '@/demo/f006NativeRuntime';
 import { serializeSandboxLifecycle } from '@/demo/f006SandboxLifecycle';
 import GlobalAiControl from './GlobalAiControl.vue';
 import FactoryConfigAssistant from './FactoryConfigAssistant.vue';
+import DefaultPasswordPrompt from './DefaultPasswordPrompt.vue';
 import { pageAgentState } from '@/ai/pageAgentRuntime';
 import { isTourFrame } from '@/demo/tour/frame';
 
@@ -244,6 +245,9 @@ function pinDraggedReference(event: DragEvent): void {
       </div>
     </div>
 
+    <DefaultPasswordPrompt
+      v-if="!isReferenceFrame && !tourFrame"
+    />
     <FactoryConfigAssistant
       v-if="!isReferenceFrame && !tourFrame && sandboxReady && !sandboxSession && !authStore.isPlatform && authStore.factoryId && authStore.user?.id"
       :key="workspaceScope"

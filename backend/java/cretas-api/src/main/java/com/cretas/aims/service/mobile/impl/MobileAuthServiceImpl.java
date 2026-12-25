@@ -77,6 +77,10 @@ public class MobileAuthServiceImpl implements MobileAuthService {
     @Value("${cretas.auth.phone-registration-enabled:false}")
     private boolean phoneRegistrationEnabled;
 
+    /** HR-113: default initial password used when HR creates new employees; checked at login without ever exposing passwords. */
+    @Value("${cretas.auth.default-initial-password:123456}")
+    private String defaultInitialPassword = "123456";
+
     @Override
     @Transactional
     public MobileDTO.LoginResponse unifiedLogin(MobileDTO.LoginRequest request) {
@@ -142,7 +146,9 @@ public class MobileAuthServiceImpl implements MobileAuthService {
             mobileDeviceService.recordDeviceLogin(user.getId(), request.getDeviceInfo());
         }
 
-        return buildLoginResponse(user);
+        boolean usingDefaultPassword = StringUtils.hasText(defaultInitialPassword)
+                && defaultInitialPassword.equals(password);
+        return buildLoginResponse(user, usingDefaultPassword);
     }
 
     /**
@@ -176,7 +182,7 @@ public class MobileAuthServiceImpl implements MobileAuthService {
         if (!user.getIsActive()) {
             throw new BusinessException(403, "演示账号已被禁用");
         }
-        return buildLoginResponse(user);
+        return buildLoginResponse(user, false);
     }
 
     /**
@@ -202,6 +208,10 @@ public class MobileAuthServiceImpl implements MobileAuthService {
      * 构建登录响应 (生成令牌 + 更新最后登录时间). unifiedLogin 与 demoLogin 共用.
      */
     private MobileDTO.LoginResponse buildLoginResponse(User user) {
+        return buildLoginResponse(user, false);
+    }
+
+    private MobileDTO.LoginResponse buildLoginResponse(User user, boolean usingDefaultPassword) {
         rejectIfFactoryClosed(user);
 
         // 生成令牌（包含角色和工厂信息）
@@ -233,6 +243,7 @@ public class MobileAuthServiceImpl implements MobileAuthService {
                 .refreshToken(refreshToken)
                 .expiresIn(3600L) // 1小时
                 .lastLoginTime(loggedInAt)
+                .usingDefaultPassword(usingDefaultPassword)
                 .profile(MobileDTO.UserProfile.builder()
                         .name(user.getName())
                         .avatar(user.getAvatar())
@@ -289,6 +300,7 @@ public class MobileAuthServiceImpl implements MobileAuthService {
                 .refreshToken(refreshToken)
                 .expiresIn(3600L) // 1小时
                 .lastLoginTime(loggedInAt)
+                .usingDefaultPassword(false)
                 .profile(MobileDTO.UserProfile.builder()
                         .name(admin.getRealName())
                         .avatar(null)

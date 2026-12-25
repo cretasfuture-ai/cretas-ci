@@ -138,6 +138,7 @@ import Home from '@/views/dashboard/index.vue';
 
 // Element Plus stubs — keep slots rendering, expose v-model where it matters.
 const globalStubs = {
+  DashboardAiDock: true,
   TemplateGrid: { template: '<div class="template-grid-stub" />' },
   UCard: { template: '<section><slot name="header" /><slot /></section>' },
   UButton: { props: ['to'], template: '<a :href="to"><slot /></a>' },

@@ -54,6 +54,12 @@ const confirmDialogLoading = ref(false);
 const confirmingDelivery = ref<TableRow | null>(null);
 const confirmItems = ref<Array<{ id: string; productName: string; plannedQty: number; actualQty: number; unit: string; productTypeId: string; sourceWarehouseCode: string; batches: string[] }>>([]);
 
+// B866: reject 弹窗 state
+const rejectDialogVisible = ref(false);
+const rejectDialogLoading = ref(false);
+const rejectingDelivery = ref<TableRow | null>(null);
+const rejectReason = ref('');
+
 const R = { class: { th: 'text-right', td: 'text-right' } };
 const C = { class: { th: 'text-center', td: 'text-center' } };
 // 列很多（12 列）：操作列固定在右侧，不被横向滚动挤出视口（原 el-table fixed="right"）
@@ -243,6 +249,44 @@ async function submitConfirmDelivery() {
     confirmDialogLoading.value = false;
     // 成功会把 confirmingDelivery 置空；没成功（取消换算确认 / 分配或确认失败）就把弹窗还给用户
     if (confirmingDelivery.value) confirmDialogVisible.value = true;
+  }
+}
+
+function openRejectDialog(row: TableRow) {
+  confirmDialogVisible.value = false;
+  rejectingDelivery.value = row;
+  rejectReason.value = '';
+  rejectDialogVisible.value = true;
+}
+
+async function submitRejectDelivery() {
+  if (!rejectingDelivery.value || !factoryId.value) return;
+  const reason = rejectReason.value.trim();
+  if (!reason) {
+    ElMessage.warning(t('warehouse.shipments.rejectReasonRequired'));
+    return;
+  }
+  rejectDialogLoading.value = true;
+  try {
+    const res = await post(
+      `/${factoryId.value}/warehouse/deliveries/${rejectingDelivery.value.id}/reject`,
+      { reason },
+    );
+    if (res.success) {
+      ElMessage.success(t('warehouse.shipments.rejectSuccess'));
+      rejectDialogVisible.value = false;
+      rejectingDelivery.value = null;
+      rejectReason.value = '';
+      confirmingDelivery.value = null;
+      loadPendingSalesDeliveries();
+    } else {
+      ElMessage.error(res.message || t('warehouse.shipments.rejectFailed'));
+    }
+  } catch (e) {
+    console.error('reject delivery failed:', e);
+    handleCatchError(e, t('warehouse.shipments.rejectFailed'));
+  } finally {
+    rejectDialogLoading.value = false;
   }
 }
 
@@ -482,6 +526,7 @@ function getStatusText(status: string) {
             <template #actions-cell="{ row }">
               <div class="row-actions">
                 <UButton v-if="canWrite" size="xs" icon="i-lucide-check" data-testid="shipments-open-confirm" @click="openConfirmDialog(row.original)">确认并出库</UButton>
+                <UButton v-if="canWrite" size="xs" color="error" variant="outline" icon="i-lucide-x" data-testid="shipments-open-reject" @click="openRejectDialog(row.original)">{{ t('warehouse.shipments.reject') }}</UButton>
               </div>
             </template>
           </UTable>
@@ -601,8 +646,52 @@ function getStatusText(status: string) {
       </template>
       <template #footer>
         <UButton color="neutral" variant="outline" @click="confirmDialogVisible = false">取消</UButton>
+        <UButton
+          v-if="canWrite && confirmingDelivery"
+          color="error"
+          variant="outline"
+          data-testid="shipments-confirm-modal-reject"
+          @click="openRejectDialog(confirmingDelivery)"
+        >
+          {{ t('warehouse.shipments.reject') }}
+        </UButton>
         <UButton data-testid="warehouse-confirm-delivery" :loading="confirmDialogLoading" @click="submitConfirmDelivery">
           确认并扣库存
+        </UButton>
+      </template>
+    </UModal>
+
+    <!-- B866: 仓库拒绝发货单弹窗 -->
+    <UModal
+      v-model:open="rejectDialogVisible"
+      :title="t('warehouse.shipments.rejectDialogTitle')"
+      :description="t('warehouse.shipments.rejectDialogDescription')"
+      :dismissible="false"
+      :ui="{ content: 'max-w-[520px]', description: 'sr-only', footer: 'justify-end' }"
+    >
+      <template #body>
+        <template v-if="rejectingDelivery">
+          <dl class="summary">
+            <div><dt>{{ t('warehouse.shipments.deliveryNumber') }}</dt><dd>{{ rejectingDelivery.deliveryNumber }}</dd></div>
+            <div><dt>{{ t('warehouse.shipments.customer') }}</dt><dd>{{ rejectingDelivery.customer?.name || rejectingDelivery.customerName || rejectingDelivery.customerId || '-' }}</dd></div>
+          </dl>
+          <div class="reject-reason-field">
+            <label class="reject-reason-label" for="warehouse-reject-reason">{{ t('warehouse.shipments.rejectReasonLabel') }} *</label>
+            <UTextarea
+              id="warehouse-reject-reason"
+              v-model="rejectReason"
+              :rows="3"
+              :placeholder="t('warehouse.shipments.rejectReasonPlaceholder')"
+              data-testid="warehouse-reject-reason"
+              class="w-full"
+            />
+          </div>
+        </template>
+      </template>
+      <template #footer>
+        <UButton color="neutral" variant="outline" data-testid="warehouse-reject-cancel" @click="rejectDialogVisible = false">{{ t('common.action.cancel') }}</UButton>
+        <UButton color="error" data-testid="warehouse-reject-delivery" :loading="rejectDialogLoading" @click="submitRejectDelivery">
+          {{ t('warehouse.shipments.rejectConfirm') }}
         </UButton>
       </template>
     </UModal>
@@ -644,4 +733,6 @@ function getStatusText(status: string) {
 .summary dt, .detail-list dt { font-size: var(--cs-font-small); color: var(--cs-muted); }
 .summary dd, .detail-list dd { margin: 2px 0 0; color: var(--cs-text); }
 .detail-list { display: flex; flex-direction: column; gap: var(--cs-space-3); margin: 0; }
+.reject-reason-field { display: flex; flex-direction: column; gap: var(--cs-space-2); margin-top: var(--cs-space-3); }
+.reject-reason-label { font-size: var(--cs-font-small); font-weight: 600; color: var(--cs-text); }
 </style>

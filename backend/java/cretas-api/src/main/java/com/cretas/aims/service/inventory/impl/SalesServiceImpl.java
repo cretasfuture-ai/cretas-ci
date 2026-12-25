@@ -4424,6 +4424,45 @@ public class SalesServiceImpl implements SalesService {
         return shipDelivery(factoryId, deliveryId, userId);
     }
 
+    @Override
+    @Transactional
+    public SalesDeliveryRecord warehouseRejectDelivery(String factoryId, String deliveryId,
+                                                       String reason, Long userId) {
+        String trimmedReason = reason == null ? "" : reason.trim();
+        if (trimmedReason.isEmpty()) {
+            throw new BusinessException(400, "请填写拒绝原因")
+                    .withHint("拒绝待确认发货单时必须填写拒绝原因");
+        }
+        SalesDeliveryRecord record = lockDeliveryHierarchyForMutation(factoryId, deliveryId);
+        if (record.getStatus() != SalesDeliveryStatus.DRAFT
+                && record.getStatus() != SalesDeliveryStatus.PENDING_WAREHOUSE_CONFIRM
+                && record.getStatus() != SalesDeliveryStatus.PICKED) {
+            throw new BusinessException(409, "只有 草稿/待仓库确认/已拣货 状态的发货单可以拒绝")
+                    .withHint("请刷新发货单列表查看最新状态");
+        }
+        if (batchAllocationService != null && record.getItems() != null) {
+            record.getItems().forEach(item -> {
+                if (item.getId() != null) {
+                    batchAllocationService.clearAllocations(factoryId, String.valueOf(item.getId()));
+                }
+            });
+        }
+        record.setStatus(SalesDeliveryStatus.RETURNED);
+        String rejectionNote = "仓库拒绝原因：" + trimmedReason;
+        String existingRemark = record.getRemark();
+        record.setRemark(existingRemark == null || existingRemark.isBlank()
+                ? rejectionNote
+                : existingRemark + " | " + rejectionNote);
+        SalesDeliveryRecord saved = deliveryRecordRepository.save(record);
+        if (record.getParentDeliveryId() != null && "SHIPMENT".equals(record.getRecordRole())) {
+            SalesDeliveryRecord parent = lockDeliveryForMutation(factoryId, record.getParentDeliveryId());
+            updateMasterDeliveryStatus(parent, getDeliveryShipments(factoryId, record.getParentDeliveryId()), null);
+        }
+        log.info("仓库拒绝发货单: factoryId={}, deliveryId={}, userId={}, reason={}",
+                factoryId, deliveryId, userId, trimmedReason);
+        return saved;
+    }
+
     /** 确认发货时按订单行累计校验超发用的账本: 订单行 -> 订单量 / 其他有效发货单已安排量。 */
     private record OrderLineOverShipLedger(Map<Long, SalesOrderItem> orderItems,
                                            Map<Long, BigDecimal> arrangedByOthers) {

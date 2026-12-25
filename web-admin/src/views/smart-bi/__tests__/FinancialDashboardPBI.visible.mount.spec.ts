@@ -228,15 +228,22 @@ describe('FinancialDashboardPBI', () => {
     expect(h.batchGenerate.mock.lastCall![0]).toMatchObject(old);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const checkExports = async (period: typeof old) => {
+      const isQuarter = period.start_month % 3 === 1 && period.end_month === period.start_month + 2;
+      const expectedPeriod = isQuarter
+        ? { ...period, period_type: 'quarter' }
+        : period;
+      const suffix = isQuarter
+        ? `${period.year}年Q${(period.start_month + 2) / 3}`
+        : `${period.year}年`;
       for (const [format, api, filename] of [
-        ['pdf', h.exportPDF, `财务分析报告_${period.year}.pdf`],
-        ['ppt', h.exportPPT, `财务分析看板_${period.year}.pptx`],
-        ['excel', h.exportExcel, `财务分析数据_${period.year}.xlsx`],
+        ['pdf', h.exportPDF, `财务分析报告_${suffix}.pdf`],
+        ['ppt', h.exportPPT, `财务分析看板_${suffix}.pptx`],
+        ['excel', h.exportExcel, `财务分析数据_${suffix}.xlsx`],
       ] as const) {
         api.mockResolvedValueOnce(new Blob());
         view.findAllComponents({ name: 'ElDropdown' }).find(menu => menu.text().includes('导出报告'))!.vm.$emit('command', format);
         await vi.advanceTimersByTimeAsync(1500);
-        expect.soft(api.mock.lastCall![0]).toMatchObject(period);
+        expect.soft(api.mock.lastCall![0]).toMatchObject(expectedPeriod);
         expect.soft(downloads.shift()).toBe(filename);
       }
     };

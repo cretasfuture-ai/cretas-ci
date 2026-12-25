@@ -819,5 +819,17 @@
   "warehouse.inventory_query_index.label_ddd5c23f7b9e": "ddd5c23f7b9ed81509c764fef9585e64ec5d4926783a1779134981365d58afac",
   "warehouse.inventory_query_index.label_fdb1ec4c51a0": "fdb1ec4c51a0445b68a9b2d85f4a4b63d85d2d60f93cd0f93035261c62c3b1b9",
   "warehouse.stocktake_query_index.label_811dcca36db1": "811dcca36db15d79ebc557da9d49423299a87a669aa3412c897d604094942a77",
-  "warehouse.stocktake_query_index.label_be6be5e37311": "be6be5e373118c55205309c49b3828e32c85e5c559675f4bc178fb604885d615"
+  "warehouse.stocktake_query_index.label_be6be5e37311": "be6be5e373118c55205309c49b3828e32c85e5c559675f4bc178fb604885d615",
+  "warehouse.fgStock.quarantinedStock": "275604339d0942794a2b0e0ff425755be02eded8a132ef488a68872feddb0416",
+  "warehouse.shipments.reject": "136de7a8c46fc8031b2243ef930866dba2e3bb42984596cb4e31824a0d050371",
+  "warehouse.shipments.rejectDialogTitle": "167c1f0a45e162e1727717873a626ae1cde987777653d3dba0a7a6f8c847327d",
+  "warehouse.shipments.rejectDialogDescription": "9268b5c9eabe3c1e273a5b4175383b417eceb9b162068735c373d5666ab1b6d1",
+  "warehouse.shipments.deliveryNumber": "9875a10bd40603815a274bc7776fdf7c1fe75f1ef39e858b5036386c34dd37b1",
+  "warehouse.shipments.customer": "ad4af312dbc2f59366cedb1dc7880615a7606efefec9a865335a5080af99ece7",
+  "warehouse.shipments.rejectReasonLabel": "570043ae339639e5841299b22098d98fa4cd9c1df83f2f97dac1b4709ba02ad3",
+  "warehouse.shipments.rejectReasonRequired": "279d5fa8dd2f125a3b65b60c44b238e3efbeb44d997baebc74a8a17009d65d1f",
+  "warehouse.shipments.rejectConfirm": "de45b8ac34f35429fcde68cf6d6b0b91df5f87e5455aeb1391460abed55f0339",
+  "warehouse.shipments.rejectSuccess": "274c7f3b0167698cd16ee8d612f1a9b9fa3362a24950f5737d896d257b1e9781",
+  "warehouse.shipments.rejectFailed": "764bcebd3cf42f38cb8faff6e329c53e89d8ce16f0566087c3b3122cd03c9263",
+  "warehouse.shipments.rejectReasonPlaceholder": "b07cfb41049f9bfd413fb8669e3f25ca7548ac5975b898f660fafdf2495c2d58"
 }

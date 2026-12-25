@@ -31,7 +31,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-class AttachmentRecordReadAccessCustomerSuppliedTest {
+class AttachmentRecordReadAccessCustomerSuppliedContractTest {
 
     private static final String FACTORY_A = "F-A";
     private static final String FACTORY_B = "F-B";

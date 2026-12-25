@@ -23,7 +23,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-class TraceabilityControllerNullQuantityTest {
+class TraceabilityControllerNullQuantityContractTest {
 
     @Test
     void mapsNullActualQuantityToNullInsteadOfZero() {

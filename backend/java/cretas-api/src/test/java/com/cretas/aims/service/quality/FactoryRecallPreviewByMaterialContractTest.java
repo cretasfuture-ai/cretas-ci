@@ -37,7 +37,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-class FactoryRecallPreviewByMaterialTest {
+class FactoryRecallPreviewByMaterialContractTest {
 
     private static final String FACTORY = "F006";
 

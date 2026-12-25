@@ -237,7 +237,7 @@ jobs:
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.run != 'false' && !contains(github.event.pull_request.labels.*.name, 'java-full-ready') }}
     # 分片 (2026-11-10): 类清单 scripts/ci/java-gate-fast-patterns.txt 按类名哈希取模分 4 片并行;
     # 原 job 名 fast-contracts 由下面的汇总 job 保留 (分支保护/各会话判据不变)。
-    name: fast-contracts-shard (${{ matrix.shard }}/8)
+    name: fast-contracts-shard (${{ matrix.shard }}/16)
     # 2026-11-18 (Steve「直接开始接托管那边的部分」) 上 canada-mini; 2026-11-19 21:5x 改为共用槽池 (标签 cretas-mini):
     # 白天只派第 3 片, 夜间 (mini_window=full) 派第 2、3 片; 其余并行在托管。近 60 次成功 run 实测 fast 一片
     # mini 7.2 分钟 vs 托管 12.6 分钟 + 排队 17-20 分钟, 夜里槽多就多派一片。
@@ -245,9 +245,9 @@ jobs:
     runs-on: ${{ ((vars.CI_RUNNER_ALL_MINI == '1' || vars.CI_RUNNER_JAVA_MINI == '1') && github.event_name != 'merge_group' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !contains(github.event.pull_request.labels.*.name, 'ci-hosted')) && 'cretas-mini' || ((matrix.shard == 3 || (matrix.shard == 2 && needs.changes.outputs.mini_window == 'full')) && github.run_attempt == '1' && needs.changes.outputs.runner == 'cretas-mini' && needs.changes.outputs.route_policy == 'v3' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'merge_group' && needs.changes.outputs.mini_group_verified == 'true')) && !contains(github.event.pull_request.labels.*.name, 'ci-hosted') && 'cretas-mini' || 'ubuntu-latest') }}
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 16
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     # 2026-11-14: 正常一片 ≤16 分钟; 卡死会拖到平台 55 分钟取消。30 分钟必然是异常。
     # 2026-11-29: 35 = 下面 step 在自建机上的 30 分钟 + 签出/装 JDK/收尾; 托管机由 step 28 分钟先拦 (2026-12-17 前是 22)。
     timeout-minutes: 35
@@ -415,8 +415,8 @@ jobs:
             goals=(process-resources resources:testResources surefire:test)
           fi
           MVN=$(bash "$GITHUB_WORKSPACE/scripts/ci/resolve-maven.sh")
-          TESTS=$(python3 "$GITHUB_WORKSPACE/scripts/ci/shard-tests.py" --list "$GITHUB_WORKSPACE/scripts/ci/java-gate-fast-patterns.txt" --shard "${{ matrix.shard }}" --shards 8 --test-root "$GITHUB_WORKSPACE/backend/java/cretas-api/src/test/java")
-          echo "READING: SHARD=${{ matrix.shard }}/8 CLASSES=$(echo "$TESTS" | tr ',' '\n' | wc -l)"
+          TESTS=$(python3 "$GITHUB_WORKSPACE/scripts/ci/shard-tests.py" --list "$GITHUB_WORKSPACE/scripts/ci/java-gate-fast-patterns.txt" --shard "${{ matrix.shard }}" --shards 16 --test-root "$GITHUB_WORKSPACE/backend/java/cretas-api/src/test/java")
+          echo "READING: SHARD=${{ matrix.shard }}/16 CLASSES=$(echo "$TESTS" | tr ',' '\n' | wc -l)"
           # ExitOnOutOfMemoryError: 堆溢出时 fork 立即退出 (而不是半死不活挂着); MaxMetaspaceSize/MaxDirectMemorySize
           # 给非堆封顶, 让 fork 总占用有上界。
           # 根因 (PR #1700 MEMGUARD 实测): 共用 fork 的存活堆随 Spring 上下文缓存 (默认 32 个, 每个带 H2 + 全部实体) 涨到
@@ -447,7 +447,7 @@ jobs:
   postgres-reversal-concurrency-shard:
     needs: [changes, shared-bytecode]
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.run != 'false' && github.event.label.name != 'java-full-ready' }}
-    name: postgres-reversal-concurrency-shard (${{ matrix.shard }}/7)
+    name: postgres-reversal-concurrency-shard (${{ matrix.shard }}/14)
     # 2026-11-18 (Steve 撤销「公开仓库禁自建 runner」, 前提实测更快): 本仓库分支的 PR 和合并队列跑在
     # canada-mini 自建 runner (共用槽池标签 cretas-mini, 最多 4 槽); fork PR 一律托管 (陌生人代码不上我们的机器)。
     # 逃生口: 给 PR 打 `ci-hosted` 标签 = 回托管 (mini 离线时 job 会一直排队, 不会自动回落)。
@@ -458,9 +458,9 @@ jobs:
     # 分片 (2026-11-10): 类清单 scripts/ci/java-gate-pg-tests.txt (一行一类, 新类追加到文件末尾)。
     strategy:
       fail-fast: false
-      max-parallel: 7
+      max-parallel: 14
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
     # 25 -> 40 (2026-11-04): 近 29 次实测 job 总耗时 17-22 分(成功), 3 次 25.x 分被取消且 0 失败用例;
     # 慢的那次 checkout 占 6.2 分(常态 0.3 分, 偶发 2-4 分, 是拉取抖动不是测试变慢)。
     timeout-minutes: 40
@@ -630,8 +630,8 @@ jobs:
             goals=(process-resources resources:testResources surefire:test)
           fi
           MVN=$(bash "$GITHUB_WORKSPACE/scripts/ci/resolve-maven.sh")
-          TESTS=$(python3 "$GITHUB_WORKSPACE/scripts/ci/shard-tests.py" --list "$GITHUB_WORKSPACE/scripts/ci/java-gate-pg-tests.txt" --shard "${{ matrix.shard }}" --shards 7 --test-root "$GITHUB_WORKSPACE/backend/java/cretas-api/src/test/java")
-          echo "READING: SHARD=${{ matrix.shard }}/7 CLASSES=$(echo "$TESTS" | tr ',' '\n' | wc -l)"
+          TESTS=$(python3 "$GITHUB_WORKSPACE/scripts/ci/shard-tests.py" --list "$GITHUB_WORKSPACE/scripts/ci/java-gate-pg-tests.txt" --shard "${{ matrix.shard }}" --shards 14 --test-root "$GITHUB_WORKSPACE/backend/java/cretas-api/src/test/java")
+          echo "READING: SHARD=${{ matrix.shard }}/14 CLASSES=$(echo "$TESTS" | tr ',' '\n' | wc -l)"
           # GC 前的采样峰值。即使 Maven 失败也输出，保留原退出码。
           gc_log="$RUNNER_TEMP/pg-${{ matrix.shard }}.gc"
           report_heap() {

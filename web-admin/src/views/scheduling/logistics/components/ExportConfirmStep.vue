@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { CompatButton } from '@/components/compat';
 import type { ExportRow } from '../types';
 
 const props = defineProps<{
@@ -72,12 +73,12 @@ function loadColor(loadRate: string): string {
       </article>
     </div>
     <div class="actions">
-      <el-button v-if="confirmed" data-testid="confirm-schedule-done" type="success" size="large" disabled>✓ 已确认当天排班</el-button>
-      <el-button v-else-if="canConfirmSchedule" data-testid="confirm-schedule" type="primary" size="large" @click="emit('confirm-schedule')">确认当天排班</el-button>
-      <el-button v-else data-testid="confirm-export-preview" type="primary" size="large" @click="emit('confirm-preview')">确认排班预览</el-button>
+      <CompatButton v-if="confirmed" data-testid="confirm-schedule-done" type="success" size="large" disabled>✓ 已确认当天排班</CompatButton>
+      <CompatButton v-else-if="canConfirmSchedule" data-testid="confirm-schedule" type="primary" size="large" @click="emit('confirm-schedule')">确认当天排班</CompatButton>
+      <CompatButton v-else data-testid="confirm-export-preview" type="primary" size="large" @click="emit('confirm-preview')">确认排班预览</CompatButton>
       <span class="export-hint">另存：</span>
-      <el-button data-testid="export-csv" :disabled="!canExport" @click="emit('export-csv')">下载 CSV</el-button>
-      <el-button data-testid="export-xlsx" :disabled="!canExport" @click="emit('export-xlsx')">下载 Excel</el-button>
+      <CompatButton data-testid="export-csv" :disabled="!canExport" @click="emit('export-csv')">下载 CSV</CompatButton>
+      <CompatButton data-testid="export-xlsx" :disabled="!canExport" @click="emit('export-xlsx')">下载 Excel</CompatButton>
     </div>
   </section>
 </template>

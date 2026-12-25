@@ -15,10 +15,22 @@ import {
   cancelSchedulingPlan,
   SchedulingPlan
 } from '@/api/scheduling';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Search, Refresh, Calendar, View, Check, Close } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatDatePicker,
+  CompatIcon,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSchedulingFeedback } from '../schedulingFeedback';
 import { formatDateTimeCell } from '@/utils/tableFormatters';
 import { formatDateTime } from '@/utils/dateFormat';
+
+const { notify, confirmBox, promptBox } = useSchedulingFeedback();
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -56,7 +68,7 @@ async function loadData() {
       tableData.value = response.data.content || [];
       pagination.value.total = response.data.totalElements || 0;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载调度计划失败');
+      notify.error(response.message || '加载调度计划失败');
     }
   } catch (error: any) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -97,7 +109,7 @@ function handleView(row: SchedulingPlan) {
 
 async function handleConfirm(row: SchedulingPlan) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认要确认调度计划 "${row.planDate}" 吗？确认后计划将进入执行阶段。`,
       '确认计划',
       { type: 'warning' }
@@ -106,15 +118,15 @@ async function handleConfirm(row: SchedulingPlan) {
     loading.value = true;
     const response = await confirmSchedulingPlan(factoryId.value!, row.id);
     if (response.success) {
-      ElMessage.success('计划已确认');
+      notify.success('计划已确认');
       loadData();
     } else {
-      ElMessage.error(response.message || '确认失败');
+      notify.error(response.message || '确认失败');
     }
   } catch (error: any) {
-    if (error !== 'cancel') {
+    if (error !== 'cancel' && error !== 'close') {
       console.error('确认失败:', error);
-      if (!error?.actionHint) ElMessage.error('确认失败');
+      if (!error?.actionHint) notify.error('确认失败');
     }
   } finally {
     loading.value = false;
@@ -123,7 +135,7 @@ async function handleConfirm(row: SchedulingPlan) {
 
 async function handleCancel(row: SchedulingPlan) {
   try {
-    const { value: reason } = await ElMessageBox.prompt(
+    const { value: reason } = await promptBox(
       '请输入取消原因',
       '取消计划',
       {
@@ -137,15 +149,15 @@ async function handleCancel(row: SchedulingPlan) {
     loading.value = true;
     const response = await cancelSchedulingPlan(factoryId.value!, row.id, reason);
     if (response.success) {
-      ElMessage.success(response.message || '计划已取消');
+      notify.success(response.message || '计划已取消');
       loadData();
     } else {
-      ElMessage.error(response.message || '取消失败');
+      notify.error(response.message || '取消失败');
     }
   } catch (error: any) {
-    if (error !== 'cancel') {
+    if (error !== 'cancel' && error !== 'close') {
       console.error('取消失败:', error);
-      if (!error?.actionHint) ElMessage.error('取消失败');
+      if (!error?.actionHint) notify.error('取消失败');
     }
   } finally {
     loading.value = false;
@@ -190,7 +202,7 @@ function getProbabilityClass(prob: number) {
 <template>
   <CanvasAwareWrapper module-code="scheduling">
   <div class="page-wrapper">
-    <el-card class="page-card" shadow="never">
+    <UCard class="page-card" :ui="{ header: 'px-5 py-4 border-b border-[var(--cs-border)]', body: 'flex flex-1 flex-col p-5' }">
       <template #header>
         <div class="card-header">
           <div class="header-left">
@@ -198,112 +210,112 @@ function getProbabilityClass(prob: number) {
             <span class="data-count">共 {{ pagination.total }} 条记录</span>
           </div>
           <div class="header-right">
-            <el-button v-if="canWrite" type="primary" :icon="Plus" @click="handleCreate">
+            <CompatButton v-if="canWrite" type="primary" icon="i-lucide-plus" @click="handleCreate">
               创建计划
-            </el-button>
+            </CompatButton>
           </div>
         </div>
       </template>
 
       <!-- 搜索区域 -->
       <div class="search-bar">
-        <el-date-picker
+        <CompatDatePicker
           v-model="searchForm.startDate"
           type="date"
           placeholder="开始日期"
           value-format="YYYY-MM-DD"
           style="width: 150px"
         />
-        <el-date-picker
+        <CompatDatePicker
           v-model="searchForm.endDate"
           type="date"
           placeholder="结束日期"
           value-format="YYYY-MM-DD"
           style="width: 150px"
         />
-        <el-select v-model="searchForm.status" placeholder="全部状态" clearable style="width: 120px">
-          <el-option label="草稿" value="draft" />
-          <el-option label="已确认" value="confirmed" />
-          <el-option label="进行中" value="in_progress" />
-          <el-option label="已完成" value="completed" />
-          <el-option label="已取消" value="cancelled" />
-        </el-select>
-        <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-        <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+        <CompatSelect v-model="searchForm.status" placeholder="全部状态" clearable style="width: 120px">
+          <CompatOption label="草稿" value="draft" />
+          <CompatOption label="已确认" value="confirmed" />
+          <CompatOption label="进行中" value="in_progress" />
+          <CompatOption label="已完成" value="completed" />
+          <CompatOption label="已取消" value="cancelled" />
+        </CompatSelect>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">搜索</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleReset">重置</CompatButton>
       </div>
 
       <!-- 数据表格 -->
-      <el-table :data="tableData" v-loading="loading" stripe border style="width: 100%">
+      <CompatTable class="plans-table" :data="tableData" :loading="loading" stripe border style="width: 100%">
         <template #empty><ListEmptyExplain empty-title="还没有调度计划" empty-hint="生产订单排程后会生成调度计划；先在「生产计划」里下达订单，再来这里查看。" /></template>
-        <el-table-column prop="planDate" label="计划日期" min-width="145" align="center">
+        <CompatTableColumn prop="planDate" label="计划日期" min-width="150" align="center">
           <template #default="{ row }">
             <div class="date-cell">
-              <el-icon><Calendar /></el-icon>
+              <CompatIcon icon="i-lucide-calendar" />
               <span>{{ row.planDate }}</span>
             </div>
           </template>
-        </el-table-column>
-        <el-table-column prop="status" label="状态" min-width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="status" label="状态" min-width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="getStatusType(row.status)" size="small">
+            <CompatTag :type="getStatusType(row.status)" size="small">
               {{ getStatusText(row.status) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="totalBatches" label="批次数" min-width="88" align="center" />
-        <el-table-column prop="totalWorkers" label="工人数" min-width="88" align="center" />
-        <el-table-column prop="averageCompletionProbability" label="平均完成概率" min-width="130" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="totalBatches" label="批次数" min-width="88" align="center" />
+        <CompatTableColumn prop="totalWorkers" label="工人数" min-width="88" align="center" />
+        <CompatTableColumn prop="averageCompletionProbability" label="平均完成概率" min-width="130" align="center">
           <template #default="{ row }">
             <span :class="getProbabilityClass(row.averageCompletionProbability)">
               {{ formatProbability(row.averageCompletionProbability) }}
             </span>
           </template>
-        </el-table-column>
-        <el-table-column prop="lineSchedules" label="排程数" min-width="88" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="lineSchedules" label="排程数" min-width="88" align="center">
           <template #default="{ row }">
             {{ row.lineSchedules?.length || 0 }}
           </template>
-        </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" min-width="170" :formatter="formatDateTimeCell" />
-        <el-table-column prop="confirmedAt" label="确认时间" min-width="170">
+        </CompatTableColumn>
+        <CompatTableColumn prop="createdAt" label="创建时间" min-width="170" :formatter="formatDateTimeCell" />
+        <CompatTableColumn prop="confirmedAt" label="确认时间" min-width="170">
           <template #default="{ row }">
             {{ formatDateTime(row.confirmedAt) }}
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="200" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button type="primary" link size="small" :icon="View" @click="handleView(row)">
+            <CompatButton type="primary" link size="small" icon="i-lucide-eye" @click="handleView(row)">
               查看
-            </el-button>
+            </CompatButton>
             <template v-if="canWrite">
-              <el-button
+              <CompatButton
                 v-if="row.status === 'draft'"
                 type="success"
                 link
                 size="small"
-                :icon="Check"
+                icon="i-lucide-check"
                 @click="handleConfirm(row)"
               >
                 确认
-              </el-button>
-              <el-button
+              </CompatButton>
+              <CompatButton
                 v-if="row.status === 'draft' || row.status === 'confirmed'"
                 type="danger"
                 link
                 size="small"
-                :icon="Close"
+                icon="i-lucide-x"
                 @click="handleCancel(row)"
               >
                 取消
-              </el-button>
+              </CompatButton>
             </template>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <!-- 分页 -->
       <div class="pagination-wrapper">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="pagination.page"
           v-model:page-size="pagination.size"
           :page-sizes="[10, 20, 50, 100]"
@@ -313,7 +325,7 @@ function getProbabilityClass(prob: number) {
           @size-change="handleSizeChange"
         />
       </div>
-    </el-card>
+    </UCard>
   </div>
   </CanvasAwareWrapper>
 </template>
@@ -330,18 +342,6 @@ function getProbabilityClass(prob: number) {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
-  }
 }
 
 .card-header {
@@ -357,24 +357,25 @@ function getProbabilityClass(prob: number) {
     .page-title {
       font-size: 16px;
       font-weight: 600;
-      color: var(--text-color-primary, #303133);
+      color: var(--cs-text);
     }
 
     .data-count {
       font-size: 13px;
-      color: var(--text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
 }
 
 .search-bar {
   display: flex;
+  align-items: center;
   gap: 12px;
   margin-bottom: 16px;
   flex-wrap: wrap;
 }
 
-.el-table {
+.plans-table {
   flex: 1;
 }
 
@@ -382,7 +383,7 @@ function getProbabilityClass(prob: number) {
   display: flex;
   justify-content: flex-end;
   padding-top: 16px;
-  border-top: 1px solid var(--border-color-lighter, #ebeef5);
+  border-top: 1px solid var(--cs-border);
   margin-top: 16px;
 }
 
@@ -395,22 +396,22 @@ function getProbabilityClass(prob: number) {
 }
 
 .prob-high {
-  color: #67C23A;
+  color: var(--cs-success);
   font-weight: 600;
 }
 
 .prob-medium {
-  color: #E6A23C;
+  color: var(--cs-warning);
   font-weight: 600;
 }
 
 .prob-low {
-  color: #F56C6C;
+  color: var(--cs-danger);
   font-weight: 600;
 }
 
 .prob-critical {
-  color: #909399;
+  color: var(--cs-muted);
   font-weight: 600;
 }
 </style>

@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatProgress,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatTag,
+} from '@/components/compat';
+import { useSchedulingFeedback } from '../../schedulingFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import DigitalEmployeeFrame from '@/components/workdesk/DigitalEmployeeFrame.vue';
 import { useWorkdeskRequest } from '@/composables/useWorkdeskRequest';
@@ -19,7 +27,17 @@ import ScheduleTimetable from '../components/ScheduleTimetable.vue';
 import StoreDetailDrawer from '../components/StoreDetailDrawer.vue';
 import { useLogisticsScheduling } from '../useLogisticsScheduling';
 
+const { notify, confirmBox } = useSchedulingFeedback();
+
 const state = useLogisticsScheduling();
+watch(() => state.planNotice.value, (notice) => {
+  if (!notice) return;
+  notify[notice.level]({
+    message: notice.message,
+    duration: notice.duration,
+    showClose: notice.showClose,
+  });
+});
 const props = withDefaults(defineProps<{ digitalEmployee?: boolean; employeePaths?: readonly string[]; employeeCanWrite?: boolean; employeeNavigationPending?: boolean; wholesaleMode?: boolean }>(), {
   digitalEmployee: true, employeePaths: () => [], employeeCanWrite: false, employeeNavigationPending: false, wholesaleMode: false,
 });
@@ -205,7 +223,7 @@ async function startNewSchedule(): Promise<void> {
   if (!canAct.value) return;
   const isCurrent = workdeskRequests.capture();
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       '将清空当前排线视图，回到第一步录入新一天的订单。当前计划已保存到系统，可随时恢复。',
       '新建排线',
       { confirmButtonText: '开始录入', cancelButtonText: '取消', type: 'info' },
@@ -225,8 +243,9 @@ function goManageVehicles(): void {
   void router.push('/scheduling/logistics/resources');
 }
 
-function handleOptimizeMode(mode: 'TIME' | 'DISTANCE'): void {
+function handleOptimizeMode(mode: string | number | boolean): void {
   if (!canAct.value) return;
+  if (mode !== 'TIME' && mode !== 'DISTANCE') return;
   void state.setOptimizeMode(mode);
 }
 
@@ -264,9 +283,9 @@ async function confirmLocation(payload: { orderId: string; longitude: number; la
   if (!ok) return;
   if (totalTripCount.value > 0) {
     routeDirty.value = true; // 已有路线 → 这家门店的坐标变了, 必须重新生成路线才能把它纳入排线
-    ElMessage.success('定位已更新，请点击「重新生成路线」把这家门店纳入排线');
+    notify.success('定位已更新，请点击「重新生成路线」把这家门店纳入排线');
   } else {
-    ElMessage.success('定位已更新');
+    notify.success('定位已更新');
   }
 }
 
@@ -314,7 +333,7 @@ async function confirmSchedule(): Promise<void> {
   const isCurrent = workdeskRequests.capture();
   if (await state.confirmSchedule() && isCurrent()) {
     exportPreviewConfirmed.value = false;
-    ElMessage.success('当天排班已确认，可下载 CSV / Excel 发给司机');
+    notify.success('当天排班已确认，可下载 CSV / Excel 发给司机');
   }
 }
 
@@ -353,7 +372,7 @@ async function next(): Promise<void> {
   } else if (state.activeStep.value === 'map') {
     // 脏闸: 改过门店/车次但没重算 → 阻止进下一步(路线/距离/ETA 会不准)
     if (routeDirty.value) {
-      ElMessage.warning('已调整门店顺序 / 车次，请先点「重新生成路线」重算后再进入下一步');
+      notify.warning('已调整门店顺序 / 车次，请先点「重新生成路线」重算后再进入下一步');
       return;
     }
     // 「查看并确认路线」→ 确认排班预览(原 map→confirm→export 两步已合并为一步)
@@ -370,25 +389,25 @@ async function next(): Promise<void> {
         <div class="ai-spark">🧠</div>
         <p class="ai-title">AI 智能分析排班中…</p>
         <p class="ai-sub">正在综合门店位置、货量、车辆容量、司机区域与路线距离生成推荐方案</p>
-        <el-progress :percentage="state.analyzeProgress.value" :stroke-width="12" :duration="0" />
+        <CompatProgress :percentage="state.analyzeProgress.value" :stroke-width="12" />
       </div>
     </div>
     <header class="page-header">
       <div><h2>配送排程</h2><p>按订单、路线、确认和导出完成当天排程。</p></div>
       <div class="header-actions">
-        <el-tag v-if="state.batch.value" effect="plain" type="success">批次 {{ state.batch.value.batchNumber }}</el-tag>
-        <el-button
+        <CompatTag v-if="state.batch.value" effect="plain" type="success">批次 {{ state.batch.value.batchNumber }}</CompatTag>
+        <CompatButton
           v-if="canAct && (state.batch.value || state.plan.value)"
           type="primary"
           plain
           @click="startNewSchedule"
-        >+ 新建排线</el-button>
+        >+ 新建排线</CompatButton>
       </div>
     </header>
     <LogisticsStepBar :active-step="state.activeStep.value" />
     <!-- 运力充足(SUFFICIENT) 挪进查看路线控制条的绿 pill; 这里只在「不足/不可服务」时显示完整 banner(带动作)。 -->
     <CapacityDiagnosisBanner v-if="!capacityOk" :diagnosis="state.capacityDiagnosis.value" @manage-vehicles="goManageVehicles" />
-    <el-alert v-if="hasExceptions" data-testid="assignment-issue" title="需要处理" :description="exceptionDescription" type="warning" :closable="false" show-icon />
+    <CompatAlert v-if="hasExceptions" data-testid="assignment-issue" title="需要处理" :description="exceptionDescription" type="warning" :closable="false" show-icon />
 
     <fieldset v-if="state.activeStep.value === 'import'" :disabled="!canAct" class="import-controls">
     <OrderImportStep
@@ -424,7 +443,7 @@ async function next(): Promise<void> {
         </div>
         <div class="rc-right route-settings" data-testid="route-settings">
           <button v-if="canAct && confirmableTripCount > 0 && unmatchedTripCount === 0" type="button" class="confirm-all-btn" data-testid="confirm-all-trips" @click="confirmAllTrips">✓ 一键确认全部（{{ confirmableTripCount }}）</button>
-          <label class="opt-mode">优化目标 <el-radio-group :disabled="!canAct" :model-value="state.optimizeMode.value" size="small" @update:model-value="handleOptimizeMode"><el-radio-button label="DISTANCE">路程最短</el-radio-button><el-radio-button label="TIME">时间最快</el-radio-button></el-radio-group></label>
+          <label class="opt-mode">优化目标 <CompatRadioGroup :disabled="!canAct" :model-value="state.optimizeMode.value" size="small" @update:model-value="handleOptimizeMode"><CompatRadioButton label="DISTANCE">路程最短</CompatRadioButton><CompatRadioButton label="TIME">时间最快</CompatRadioButton></CompatRadioGroup></label>
           <button :disabled="!canAct" data-testid="generate-routes" class="generate-button" :class="{ 'dirty-pulse': routeDirty }" type="button" @click="regenerateRoutes">{{ routeDirty ? '⚠ 重新生成路线' : '重新生成路线' }}</button>
         </div>
       </div>
@@ -496,7 +515,7 @@ async function next(): Promise<void> {
     />
 
     <footer ref="actionBarRef" class="action-bar">
-      <el-button :disabled="state.activeStep.value === 'import'" @click="back">上一步</el-button>
+      <CompatButton :disabled="state.activeStep.value === 'import'" @click="back">上一步</CompatButton>
       <div class="ab-right">
         <span v-if="state.activeStep.value === 'map' && routeDirty" class="dirty-hint" data-testid="route-dirty-hint">已调整门店 / 车次，请先「重新生成路线」重算</span>
         <button v-if="state.activeStep.value !== 'export'" data-testid="finish-schedule" class="next-button" type="button" :disabled="(state.activeStep.value === 'import' && !canAct) || (state.activeStep.value === 'map' && routeDirty)" @click="next">{{ state.activeStep.value === 'map' ? '查看排班预览' : '下一步' }}</button>

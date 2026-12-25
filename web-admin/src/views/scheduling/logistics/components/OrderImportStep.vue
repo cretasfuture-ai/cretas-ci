@@ -1,11 +1,24 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatInput,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatTable,
+  CompatTableColumn,
+  CompatTooltip,
+} from '@/components/compat';
+import { useSchedulingFeedback } from '../../schedulingFeedback';
 import { vReveal } from '@/composables/useReveal';
 import { listStoreMaster } from '@/api/logistics';
 import { useAuthStore } from '@/store/modules/auth';
 import type { LogisticsDeliveryOrder, ManualOrderRow, OrderBatch, PreviewResult } from '@/api/logistics';
 import ColumnMappingConfirm from './ColumnMappingConfirm.vue';
+
+const { notify } = useSchedulingFeedback();
 
 const props = defineProps<{
   preview: PreviewResult | null;
@@ -42,7 +55,7 @@ const rowErrorPreview = computed(() => (props.preview?.rowErrors ?? []).slice(0,
 /** 接收一个订单文件(点击选中 / 拖入 共用) → 校验扩展名 → 预检上传。 */
 function acceptFile(file: File): void {
   if (!/\.(csv|xlsx|xls)$/i.test(file.name)) {
-    ElMessage.warning('请选择 .xlsx / .xls / .csv 订单文件');
+    notify.warning('请选择 .xlsx / .xls / .csv 订单文件');
     return;
   }
   selectedFileName.value = file.name;
@@ -82,7 +95,7 @@ const pasteRowCount = computed(() => pasteText.value.split(/\r?\n/).filter((l) =
 
 function submitPaste(): void {
   const text = pasteText.value;
-  if (!text.trim()) { ElMessage.warning('请先从 Excel 连表头复制并粘贴到框里'); return; }
+  if (!text.trim()) { notify.warning('请先从 Excel 连表头复制并粘贴到框里'); return; }
   const businessDate = pasteDate.value || null;
   lastPaste.value = { rawText: text, businessDate };
   awaitingLoad.value = false;
@@ -157,10 +170,35 @@ async function queryStoreSuggestions(query: string, cb: (results: StoreSuggestio
   }
 }
 
+const activeStoreRowIndex = ref<number | null>(null);
+const storeSuggestions = ref<StoreSuggestion[]>([]);
+let storeQuerySeq = 0;
+
+function handleStoreNameInput(rowIndex: number, query: string): void {
+  const seq = ++storeQuerySeq;
+  activeStoreRowIndex.value = rowIndex;
+  void queryStoreSuggestions(query, (results) => {
+    if (seq !== storeQuerySeq || activeStoreRowIndex.value !== rowIndex) return;
+    storeSuggestions.value = results;
+  });
+}
+
+function handleStoreNameBlur(rowIndex: number): void {
+  window.setTimeout(() => {
+    if (activeStoreRowIndex.value === rowIndex) {
+      activeStoreRowIndex.value = null;
+      storeSuggestions.value = [];
+    }
+  }, 150);
+}
+
 /** 选中历史门店 → 自动带出地址/区域(覆盖当前值, 仍可手工再改)。坐标由后端按名复用。 */
 function onStorePicked(row: ManualRowForm, item: StoreSuggestion): void {
+  row.storeName = item.storeName;
   if (item.address) row.address = item.address;
   if (item.areaCode) row.areaCode = item.areaCode;
+  activeStoreRowIndex.value = null;
+  storeSuggestions.value = [];
 }
 
 function todayStr(): string {
@@ -265,7 +303,7 @@ function isRowMissing(r: ManualRowForm, field: keyof ManualRowForm): boolean {
 
 function submitManual(): void {
   if (invalidRowNumbers.value.length) {
-    ElMessage.warning(firstMissingHint.value || `第 ${invalidRowNumbers.value.join('、')} 行有必填项未填`);
+    notify.warning(firstMissingHint.value || `第 ${invalidRowNumbers.value.join('、')} 行有必填项未填`);
     return;
   }
   const rows: ManualOrderRow[] = manualRows.value.filter(rowTouched).map((r) => ({
@@ -285,13 +323,14 @@ function submitManual(): void {
     latitude: r.latitude.trim() || null,
   }));
   if (!rows.length) {
-    ElMessage.warning('请至少录入一行订单');
+    notify.warning('请至少录入一行订单');
     return;
   }
   emit('submit-manual', { businessDate: manualDate.value || null, rows });
 }
 
-function switchMode(next: EntryMode): void {
+function switchMode(next: string | number | boolean): void {
+  if (next !== 'file' && next !== 'paste' && next !== 'manual') return;
   mode.value = next;
   resetFileInput();
   awaitingLoad.value = false;
@@ -316,19 +355,19 @@ watch(() => props.batch?.id, (id, prev) => {
         <h2>录入配送订单</h2>
         <span>上传当天订单文件，或直接在表格里填写；系统校验后写入，空白时地图与线路保持空白，不使用示例数据。</span>
       </div>
-      <el-button plain @click="emit('download-template')">下载导入模板</el-button>
+      <CompatButton plain @click="emit('download-template')">下载导入模板</CompatButton>
     </div>
 
-    <el-radio-group :model-value="mode" class="mode-toggle" @update:model-value="switchMode">
-      <el-radio-button value="file">📄 文件导入</el-radio-button>
-      <el-radio-button value="paste">📋 粘贴导入</el-radio-button>
-      <el-radio-button value="manual">✏️ 手动录入</el-radio-button>
-    </el-radio-group>
+    <CompatRadioGroup :model-value="mode" class="mode-toggle" @update:model-value="switchMode">
+      <CompatRadioButton value="file">📄 文件导入</CompatRadioButton>
+      <CompatRadioButton value="paste">📋 粘贴导入</CompatRadioButton>
+      <CompatRadioButton value="manual">✏️ 手动录入</CompatRadioButton>
+    </CompatRadioGroup>
 
     <div v-if="batch" v-reveal="0" class="batch-card" data-testid="import-batch-summary">
       <div class="batch-card-head">
         <strong>✓ 已录入批次 {{ batch.batchNumber }}</strong>
-        <el-button link type="danger" size="small" data-testid="clear-batch" @click="emit('clear-batch')">✕ 清除，重新导入</el-button>
+        <CompatButton link type="danger" size="small" data-testid="clear-batch" @click="emit('clear-batch')">✕ 清除，重新导入</CompatButton>
       </div>
       <span>{{ batch.validRows }} / {{ batch.totalRows }} 行有效，业务日期 {{ batch.businessDate }}。点下方「下一步」生成排线。</span>
     </div>
@@ -339,19 +378,19 @@ watch(() => props.batch?.id, (id, prev) => {
         <strong>已导入 {{ orders.length }} 单</strong>
         <span>明细如下，核对无误后点「下一步」生成排线</span>
       </div>
-      <el-table :data="orders" size="small" border max-height="360" class="detail-table">
-        <el-table-column type="index" label="#" width="46" />
-        <el-table-column prop="storeCode" label="订单号" width="120" show-overflow-tooltip />
-        <el-table-column prop="storeName" label="门店" min-width="140" show-overflow-tooltip />
-        <el-table-column prop="areaCode" label="区域" width="88" />
-        <el-table-column prop="pieces" label="件数" width="66" align="right" />
-        <el-table-column prop="boxes" label="箱数" width="66" align="right" />
-        <el-table-column prop="weightKg" label="重量kg" width="92" align="right" />
-        <el-table-column prop="volumeCbm" label="体积m³" width="92" align="right" />
-        <el-table-column label="送达时间窗" min-width="128">
+      <CompatTable :data="orders" size="small" border max-height="360" class="detail-table">
+        <CompatTableColumn type="index" label="#" width="46" />
+        <CompatTableColumn prop="storeCode" label="订单号" width="120" show-overflow-tooltip />
+        <CompatTableColumn prop="storeName" label="门店" min-width="140" show-overflow-tooltip />
+        <CompatTableColumn prop="areaCode" label="区域" width="88" />
+        <CompatTableColumn prop="pieces" label="件数" width="66" align="right" />
+        <CompatTableColumn prop="boxes" label="箱数" width="66" align="right" />
+        <CompatTableColumn prop="weightKg" label="重量kg" width="92" align="right" />
+        <CompatTableColumn prop="volumeCbm" label="体积m³" width="92" align="right" />
+        <CompatTableColumn label="送达时间窗" min-width="128">
           <template #default="{ row }">{{ row.windowStart || '—' }} – {{ row.windowEnd || '—' }}</template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
     </div>
 
     <!-- ============ 文件导入(点击选中 或 拖入) ============ -->
@@ -396,7 +435,7 @@ watch(() => props.batch?.id, (id, prev) => {
     <template v-else-if="mode === 'paste'">
       <div class="manual-toolbar">
         <span class="field-label">业务日期</span>
-        <el-date-picker
+        <CompatDatePicker
           v-model="pasteDate"
           type="date"
           value-format="YYYY-MM-DD"
@@ -406,11 +445,10 @@ watch(() => props.batch?.id, (id, prev) => {
         />
         <span class="manual-hint">从 Excel 选中「含表头」的区域，Ctrl+C 复制，粘贴到下方框里 —— 系统自动识别各列。</span>
       </div>
-      <el-input
+      <CompatInput
         v-model="pasteText"
         type="textarea"
         :rows="8"
-        resize="vertical"
         data-testid="paste-textarea"
         class="paste-textarea"
         placeholder="从 Excel 连同表头一起复制，粘贴到这里，例如：&#10;门店名称	配送地址	箱数	重量kg	体积m³&#10;大润发苏州店	苏州工业园区xx路1号	10	50	1.5"
@@ -432,7 +470,7 @@ watch(() => props.batch?.id, (id, prev) => {
 
     <!-- ============ 手动录入 ============ -->
     <template v-else>
-      <el-alert
+      <CompatAlert
         v-if="fromFileImport"
         type="success"
         :closable="false"
@@ -443,7 +481,7 @@ watch(() => props.batch?.id, (id, prev) => {
       />
       <div class="manual-toolbar">
         <span class="field-label">业务日期</span>
-        <el-date-picker
+        <CompatDatePicker
           v-model="manualDate"
           type="date"
           value-format="YYYY-MM-DD"
@@ -454,69 +492,84 @@ watch(() => props.batch?.id, (id, prev) => {
         <span class="manual-hint">门店名称、配送地址、重量、体积必填；件数 / 箱数至少填一项（门店下单数量，通常填箱数）；订单号留空自动生成。</span>
       </div>
 
-      <el-table :data="manualRows" size="small" border class="manual-table">
-        <el-table-column type="index" label="#" width="42" />
-        <el-table-column label="订单号" width="128">
-          <template #default="{ row }"><el-input v-model="row.storeCode" placeholder="留空自动生成" /></template>
-        </el-table-column>
-        <el-table-column label="门店名称 *" min-width="170">
-          <template #default="{ row }">
-            <el-autocomplete
-              v-model="row.storeName"
-              :fetch-suggestions="queryStoreSuggestions"
-              placeholder="输入门店名，自动匹配历史门店"
-              :trigger-on-focus="false"
-              value-key="storeName"
-              class="store-name-input"
-              :class="{ 'missing': isRowMissing(row, 'storeName') }"
-              @select="(item: StoreSuggestion) => onStorePicked(row, item)"
+      <CompatTable :data="manualRows" size="small" border class="manual-table">
+        <CompatTableColumn type="index" label="#" width="42" />
+        <CompatTableColumn label="订单号" width="128">
+          <template #default="{ row }"><CompatInput v-model="row.storeCode" placeholder="留空自动生成" /></template>
+        </CompatTableColumn>
+        <CompatTableColumn label="门店名称 *" min-width="170">
+          <template #default="{ row, $index }">
+            <UPopover
+              :open="activeStoreRowIndex === $index && storeSuggestions.length > 0"
+              portal
+              :content="{ side: 'bottom', align: 'start', sideOffset: 4 }"
             >
-              <template #default="{ item }">
-                <div class="store-sug"><strong>{{ item.storeName }}</strong><span v-if="item.address">{{ item.address }}</span></div>
+              <CompatInput
+                v-model="row.storeName"
+                placeholder="输入门店名，自动匹配历史门店"
+                class="store-name-input"
+                :class="{ 'missing': isRowMissing(row, 'storeName') }"
+                @input="(val) => handleStoreNameInput($index, val)"
+                @blur="handleStoreNameBlur($index)"
+                @keydown.esc="activeStoreRowIndex = null"
+              />
+              <template #content>
+                <ul role="listbox" class="store-sug-list">
+                  <li
+                    v-for="(item, sIdx) in storeSuggestions"
+                    :key="`${item.storeName}-${sIdx}`"
+                    role="option"
+                    class="store-sug"
+                    @mousedown.prevent="onStorePicked(row, item)"
+                  >
+                    <strong>{{ item.storeName }}</strong>
+                    <span v-if="item.address">{{ item.address }}</span>
+                  </li>
+                </ul>
               </template>
-            </el-autocomplete>
+            </UPopover>
           </template>
-        </el-table-column>
-        <el-table-column label="配送地址 *" min-width="220">
+        </CompatTableColumn>
+        <CompatTableColumn label="配送地址 *" min-width="220">
           <template #default="{ row }">
-            <el-input v-model="row.address" placeholder="如：苏州工业园区xx路1号" :class="{ 'missing': isRowMissing(row, 'address') }" />
+            <CompatInput v-model="row.address" placeholder="如：苏州工业园区xx路1号" :class="{ 'missing': isRowMissing(row, 'address') }" />
           </template>
-        </el-table-column>
-        <el-table-column label="件数" width="82">
-          <template #default="{ row }"><el-input v-model="row.pieces" placeholder="件数" :class="{ 'missing': rowTouched(row) && qtyMissing(row) }" /></template>
-        </el-table-column>
-        <el-table-column label="箱数(数量) *" width="98">
-          <template #default="{ row }"><el-input v-model="row.boxes" placeholder="下单箱数" :class="{ 'missing': rowTouched(row) && qtyMissing(row) }" /></template>
-        </el-table-column>
-        <el-table-column label="重量kg *" width="90">
-          <template #default="{ row }"><el-input v-model="row.weightKg" placeholder="80" :class="{ 'missing': isRowMissing(row, 'weightKg') }" /></template>
-        </el-table-column>
-        <el-table-column label="体积m³ *" width="90">
-          <template #default="{ row }"><el-input v-model="row.volumeCbm" placeholder="1.5" :class="{ 'missing': isRowMissing(row, 'volumeCbm') }" /></template>
-        </el-table-column>
-        <el-table-column label="区域" width="110">
-          <template #default="{ row }"><el-input v-model="row.areaCode" placeholder="如：园区" /></template>
-        </el-table-column>
-        <el-table-column label="送达时间窗" min-width="170">
+        </CompatTableColumn>
+        <CompatTableColumn label="件数" width="82">
+          <template #default="{ row }"><CompatInput v-model="row.pieces" placeholder="件数" :class="{ 'missing': rowTouched(row) && qtyMissing(row) }" /></template>
+        </CompatTableColumn>
+        <CompatTableColumn label="箱数(数量) *" width="98">
+          <template #default="{ row }"><CompatInput v-model="row.boxes" placeholder="下单箱数" :class="{ 'missing': rowTouched(row) && qtyMissing(row) }" /></template>
+        </CompatTableColumn>
+        <CompatTableColumn label="重量kg *" width="90">
+          <template #default="{ row }"><CompatInput v-model="row.weightKg" placeholder="80" :class="{ 'missing': isRowMissing(row, 'weightKg') }" /></template>
+        </CompatTableColumn>
+        <CompatTableColumn label="体积m³ *" width="90">
+          <template #default="{ row }"><CompatInput v-model="row.volumeCbm" placeholder="1.5" :class="{ 'missing': isRowMissing(row, 'volumeCbm') }" /></template>
+        </CompatTableColumn>
+        <CompatTableColumn label="区域" width="110">
+          <template #default="{ row }"><CompatInput v-model="row.areaCode" placeholder="如：园区" /></template>
+        </CompatTableColumn>
+        <CompatTableColumn label="送达时间窗" min-width="170">
           <template #default="{ row }">
             <div class="win-cell">
-              <el-input v-model="row.windowStart" placeholder="08:00" style="width: 74px" />
+              <CompatInput v-model="row.windowStart" placeholder="08:00" style="width: 74px" />
               <span>–</span>
-              <el-input v-model="row.windowEnd" placeholder="10:00" style="width: 74px" />
+              <CompatInput v-model="row.windowEnd" placeholder="10:00" style="width: 74px" />
             </div>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="64" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="64" fixed="right">
           <template #default="{ $index }">
-            <el-button link type="danger" @click="removeManualRow($index)">删除</el-button>
+            <CompatButton link type="danger" @click="removeManualRow($index)">删除</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="manual-actions">
-        <el-button plain @click="addManualRow">+ 添加一行</el-button>
+        <CompatButton plain @click="addManualRow">+ 添加一行</CompatButton>
         <span v-if="filledRowCount" class="filled-count">已填 {{ filledRowCount }} 行</span>
-        <el-tooltip
+        <CompatTooltip
           :disabled="canSubmitManual || props.committing"
           :content="invalidRowNumbers.length ? (firstMissingHint || `第 ${invalidRowNumbers.join('、')} 行有必填项未填`) : '请至少录入一行订单'"
           placement="top"
@@ -532,7 +585,7 @@ watch(() => props.batch?.id, (id, prev) => {
               {{ committing ? '正在录入…' : '提交录入' }}
             </button>
           </span>
-        </el-tooltip>
+        </CompatTooltip>
       </div>
     </template>
 
@@ -590,7 +643,7 @@ watch(() => props.batch?.id, (id, prev) => {
 .dz-sub { color: #98a2b3; font-size: 12.5px; }
 .selected-file, .import-status, .empty-hint { margin: 0; color: #475467; font-size: 14px; }
 /* 粘贴导入 */
-.paste-textarea :deep(textarea) { font-family: ui-monospace, 'SF Mono', Consolas, monospace; font-size: 13px; line-height: 1.5; }
+.paste-textarea :deep(textarea) { font-family: ui-monospace, 'SF Mono', Consolas, monospace; font-size: 13px; line-height: 1.5; resize: vertical; }
 .paste-actions { display: flex; align-items: center; gap: 14px; }
 .import-error { margin: 0; padding: 10px 12px; color: #b42318; background: #fef3f2; border-radius: 8px; font-size: 14px; }
 /* 手动录入 */
@@ -601,17 +654,19 @@ watch(() => props.batch?.id, (id, prev) => {
 .manual-table { width: 100%; }
 .batch-card, .validation-card, .manual-table :deep(input), .win-cell { font-variant-numeric: tabular-nums; }
 .store-name-input { width: 100%; }
-.store-sug { display: flex; flex-direction: column; line-height: 1.35; padding: 2px 0; }
-.store-sug strong { color: #101828; font-size: 13px; }
-.store-sug span { color: #98a2b3; font-size: 12px; }
-.manual-table :deep(.missing .el-input__wrapper) { box-shadow: 0 0 0 1px #f04438 inset; }
+.store-sug-list { min-width: 240px; max-height: 240px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; }
+.store-sug { display: flex; flex-direction: column; line-height: 1.35; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.store-sug:hover { background: var(--cs-surface-subtle); }
+.store-sug strong { color: var(--cs-text); font-size: 13px; }
+.store-sug span { color: var(--cs-muted); font-size: 12px; }
+.manual-table :deep(.missing input) { box-shadow: 0 0 0 1px var(--cs-danger) inset; }
 .win-cell { display: flex; align-items: center; gap: 6px; }
 .manual-actions { display: flex; align-items: center; gap: 14px; }
-.filled-count { color: #475467; font-size: 13px; }
+.filled-count { color: var(--cs-muted); font-size: 13px; }
 /* 已导入订单明细表 */
 .imported-detail { display: grid; gap: 8px; }
 .detail-head { display: flex; align-items: baseline; gap: 10px; }
-.detail-head strong { color: #027a48; font-size: 15px; } .detail-head span { color: #667085; font-size: 13px; }
-.detail-table { width: 100%; } .detail-table :deep(.cell) { font-variant-numeric: tabular-nums; }
+.detail-head strong { color: var(--cs-success); font-size: 15px; } .detail-head span { color: var(--cs-muted); font-size: 13px; }
+.detail-table { width: 100%; } .detail-table :deep(td) { font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) { .step-panel { padding: 18px; } .panel-heading { flex-direction: column; } }
 </style>

@@ -7,8 +7,19 @@ import {
   updateSchedulingSettings,
   SchedulingSettings
 } from '@/api/scheduling';
-import { ElMessage } from 'element-plus';
-import { Refresh, Check, InfoFilled } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatForm,
+  CompatFormItem,
+  CompatInputNumber,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSwitch,
+} from '@/components/compat';
+import { useSchedulingFeedback } from '../schedulingFeedback';
+
+const { notify } = useSchedulingFeedback();
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -54,7 +65,7 @@ async function loadSettings() {
 async function handleSave() {
   if (!factoryId.value) return;
   if (form.value.lowRiskThreshold <= form.value.mediumRiskThreshold) {
-    ElMessage.warning('低风险阈值必须大于中风险阈值');
+    notify.warning('低风险阈值必须大于中风险阈值');
     return;
   }
   saving.value = true;
@@ -62,7 +73,7 @@ async function handleSave() {
     const response = await updateSchedulingSettings(factoryId.value, form.value);
     if (response.success && response.data) {
       form.value = { ...form.value, ...response.data };
-      ElMessage.success('排产设置已保存');
+      notify.success('排产设置已保存');
     }
   } catch (error) {
     console.error('保存失败:', error);
@@ -90,45 +101,42 @@ const modeDescription = computed(() => {
 </script>
 
 <template>
-  <div class="scheduling-settings-page" v-loading="loading">
-    <el-page-header :icon="null">
-      <template #content>
-        <span class="page-title">排产自动化设置</span>
-      </template>
-      <template #extra>
-        <el-button :icon="Refresh" @click="handleReset" :disabled="saving">重置</el-button>
-        <el-button
+  <div class="scheduling-settings-page" :class="{ 'pointer-events-none opacity-60': loading }" :aria-busy="loading || undefined">
+    <div class="page-header">
+      <span class="page-title">排产自动化设置</span>
+      <div class="header-actions">
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleReset" :disabled="saving">重置</CompatButton>
+        <CompatButton
           type="primary"
-          :icon="Check"
+          icon="i-lucide-check"
           :loading="saving"
           :disabled="!canWrite"
           @click="handleSave"
-        >保存</el-button>
-      </template>
-    </el-page-header>
+        >保存</CompatButton>
+      </div>
+    </div>
 
-    <el-alert
+    <CompatAlert
       class="info-banner"
       type="info"
-      :icon="InfoFilled"
       show-icon
       :closable="false"
     >
       <template #title>
         排产链路分两步：① 销售订单财务审核通过后，系统自动建立生产计划（与供应链联动，不受本页控制）② 生产计划生成后是否进入排程（本页设置就是这一步的开关）
       </template>
-    </el-alert>
+    </CompatAlert>
 
-    <el-card class="settings-card" shadow="never">
+    <UCard class="settings-card">
       <template #header>
         <div class="card-header">
           <span>核心开关</span>
         </div>
       </template>
 
-      <el-form label-width="180px" :model="form">
-        <el-form-item label="自动排产总开关">
-          <el-switch
+      <CompatForm label-width="180px" :model="form">
+        <CompatFormItem label="自动排产总开关">
+          <CompatSwitch
             v-model="form.autoTriggerEnabled"
             :disabled="!canWrite"
             active-text="开启"
@@ -137,20 +145,20 @@ const modeDescription = computed(() => {
           <div class="form-hint">
             控制生产计划创建后是否自动进入排程。关闭后，下面的模式与阈值都不生效；生产计划仍会由供应链自动创建，但停留在「待排程」状态，等人工排程。
           </div>
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="自动排产模式">
-          <el-radio-group v-model="form.autoSchedulingMode" :disabled="!canWrite || !form.autoTriggerEnabled">
-            <el-radio-button value="DISABLED">禁用</el-radio-button>
-            <el-radio-button value="MANUAL_CONFIRM">人工确认</el-radio-button>
-            <el-radio-button value="FULLY_AUTO">完全自动</el-radio-button>
-          </el-radio-group>
+        <CompatFormItem label="自动排产模式">
+          <CompatRadioGroup v-model="form.autoSchedulingMode" :disabled="!canWrite || !form.autoTriggerEnabled">
+            <CompatRadioButton value="DISABLED">禁用</CompatRadioButton>
+            <CompatRadioButton value="MANUAL_CONFIRM">人工确认</CompatRadioButton>
+            <CompatRadioButton value="FULLY_AUTO">完全自动</CompatRadioButton>
+          </CompatRadioGroup>
           <div class="form-hint">{{ modeDescription }}</div>
-        </el-form-item>
-      </el-form>
-    </el-card>
+        </CompatFormItem>
+      </CompatForm>
+    </UCard>
 
-    <el-card class="settings-card" shadow="never">
+    <UCard class="settings-card">
       <template #header>
         <div class="card-header">
           <span>风险阈值</span>
@@ -158,51 +166,73 @@ const modeDescription = computed(() => {
         </div>
       </template>
 
-      <el-form label-width="180px" :model="form">
-        <el-form-item label="低风险阈值">
-          <el-slider
-            v-model="form.lowRiskThreshold"
-            :min="0.5"
-            :max="1.0"
-            :step="0.01"
-            :format-tooltip="(v: number) => (v * 100).toFixed(0) + '%'"
-            :disabled="!canWrite"
-            show-input
-            :show-input-controls="false"
-          />
+      <CompatForm label-width="180px" :model="form">
+        <CompatFormItem label="低风险阈值">
+          <div class="slider-row">
+            <USlider
+              v-model="form.lowRiskThreshold"
+              class="slider-control"
+              :min="0.5"
+              :max="1.0"
+              :step="0.01"
+              :tooltip="{ text: (form.lowRiskThreshold * 100).toFixed(0) + '%' }"
+              :disabled="!canWrite"
+            />
+            <CompatInputNumber
+              v-model="form.lowRiskThreshold"
+              class="slider-input"
+              :min="0.5"
+              :max="1.0"
+              :step="0.01"
+              :precision="2"
+              :controls="false"
+              :disabled="!canWrite"
+            />
+          </div>
           <div class="form-hint">
             完成概率 ≥ {{ (form.lowRiskThreshold * 100).toFixed(0) }}% 视为低风险, FULLY_AUTO 模式下直接生效
           </div>
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="中风险阈值">
-          <el-slider
-            v-model="form.mediumRiskThreshold"
-            :min="0.3"
-            :max="0.9"
-            :step="0.01"
-            :format-tooltip="(v: number) => (v * 100).toFixed(0) + '%'"
-            :disabled="!canWrite"
-            show-input
-            :show-input-controls="false"
-          />
+        <CompatFormItem label="中风险阈值">
+          <div class="slider-row">
+            <USlider
+              v-model="form.mediumRiskThreshold"
+              class="slider-control"
+              :min="0.3"
+              :max="0.9"
+              :step="0.01"
+              :tooltip="{ text: (form.mediumRiskThreshold * 100).toFixed(0) + '%' }"
+              :disabled="!canWrite"
+            />
+            <CompatInputNumber
+              v-model="form.mediumRiskThreshold"
+              class="slider-input"
+              :min="0.3"
+              :max="0.9"
+              :step="0.01"
+              :precision="2"
+              :controls="false"
+              :disabled="!canWrite"
+            />
+          </div>
           <div class="form-hint">
             完成概率在 {{ (form.mediumRiskThreshold * 100).toFixed(0) }}% - {{ (form.lowRiskThreshold * 100).toFixed(0) }}% 之间视为中风险, 等待人工确认; 低于 {{ (form.mediumRiskThreshold * 100).toFixed(0) }}% 视为高风险, 紧急推送主管
           </div>
-        </el-form-item>
-      </el-form>
-    </el-card>
+        </CompatFormItem>
+      </CompatForm>
+    </UCard>
 
-    <el-card class="settings-card" shadow="never">
+    <UCard class="settings-card">
       <template #header>
         <div class="card-header">
           <span>通知</span>
         </div>
       </template>
 
-      <el-form label-width="180px" :model="form">
-        <el-form-item label="通知开关">
-          <el-switch
+      <CompatForm label-width="180px" :model="form">
+        <CompatFormItem label="通知开关">
+          <CompatSwitch
             v-model="form.enableNotifications"
             :disabled="!canWrite"
             active-text="开启"
@@ -211,9 +241,9 @@ const modeDescription = computed(() => {
           <div class="form-hint">
             自动排产触发或高风险计划出现时, 推送通知给排产主管
           </div>
-        </el-form-item>
-      </el-form>
-    </el-card>
+        </CompatFormItem>
+      </CompatForm>
+    </UCard>
   </div>
 </template>
 
@@ -222,9 +252,23 @@ const modeDescription = computed(() => {
   padding: 16px;
 }
 
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .page-title {
   font-size: 18px;
   font-weight: 600;
+  color: var(--cs-text);
 }
 
 .info-banner {
@@ -243,13 +287,28 @@ const modeDescription = computed(() => {
 
 .card-subtitle {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   font-weight: normal;
+}
+
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.slider-control {
+  flex: 1;
+}
+
+.slider-input {
+  width: 96px;
 }
 
 .form-hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   margin-top: 4px;
   line-height: 1.6;
 }

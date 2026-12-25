@@ -34,16 +34,22 @@ import {
   validateManualSchedules,
   type ManualScheduleDraft
 } from './manualSchedulingForm';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  ArrowLeft,
-  MagicStick,
-  Plus,
-  Delete
-} from '@element-plus/icons-vue';
+  CompatButton,
+  CompatCheckbox,
+  CompatDatePicker,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInput,
+} from '@/components/compat';
+import { useSchedulingFeedback } from '../schedulingFeedback';
 import type { TableRow } from '@/types/api';
 import { toDateString } from '@/utils/dateFormat';
 import SchedulingDiagnosticsPanel from './SchedulingDiagnosticsPanel.vue';
+
+const { notify } = useSchedulingFeedback();
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -192,7 +198,7 @@ function planOrder(planId: string) {
 
 async function submitAutoSchedule(overrides: DailyCapacityOverride[] = []) {
   if (autoBlockReason.value) {
-    ElMessage.warning(autoBlockReason.value);
+    notify.warning(autoBlockReason.value);
     return;
   }
   try {
@@ -210,7 +216,7 @@ async function submitAutoSchedule(overrides: DailyCapacityOverride[] = []) {
       return;
     }
     capacityDialogVisible.value = false;
-    ElMessage.success(`已按日产能排出 ${response.data.lineSchedules.length} 个计划`);
+    notify.success(`已按日产能排出 ${response.data.lineSchedules.length} 个计划`);
     // warnings 只在生成这次返回 (按历史估算 / 人工与历史相差大 / 已完成不排), 带到详情页展示
     router.push({ path: `/scheduling/plans/${response.data.id}`, state: { apsWarnings: response.data.warnings || [] } });
   } catch (error) {
@@ -224,7 +230,7 @@ async function submitAutoSchedule(overrides: DailyCapacityOverride[] = []) {
 function openCapacityDialog(required: DailyCapacityRequired[]) {
   if (required.length === 0) {
     // 后端说要补却没给清单: 不假装成功, 也不让人卡在一个空弹窗里
-    ElMessage.warning('有产品缺日产能，但没有拿到清单；请刷新页面重试');
+    notify.warning('有产品缺日产能，但没有拿到清单；请刷新页面重试');
     return;
   }
   capacityRequired.value = required;
@@ -235,7 +241,7 @@ function openCapacityDialog(required: DailyCapacityRequired[]) {
 
 async function submitCapacityAndSchedule() {
   if (capacityDialogBlockReason.value) {
-    ElMessage.warning(capacityDialogBlockReason.value);
+    notify.warning(capacityDialogBlockReason.value);
     return;
   }
   // 后端收到就先存到产品 (即使这次还缺别的产品也已经存下), 所以只发这一轮填的, 不累积重发
@@ -283,7 +289,7 @@ function clearSelection() {
 async function handleSubmit() {
   if (useAI.value) {
     if (!aiAvailable.value) {
-      ElMessage.warning(aiUnavailableReason.value);
+      notify.warning(aiUnavailableReason.value);
       return;
     }
     await submitAutoSchedule();
@@ -291,11 +297,11 @@ async function handleSubmit() {
   }
   const validationErrors = validateManualSchedules(manualDrafts.value);
   if (validationErrors.length > 0) {
-    ElMessage.warning(validationErrors[0]);
+    notify.warning(validationErrors[0]);
     return;
   }
   if (manualUnavailableReason.value) {
-    ElMessage.warning(manualUnavailableReason.value);
+    notify.warning(manualUnavailableReason.value);
     return;
   }
 
@@ -306,7 +312,7 @@ async function handleSubmit() {
     ));
 
     if (response.success && response.data) {
-      ElMessage.success('人工确认的排程草稿已创建');
+      notify.success('人工确认的排程草稿已创建');
       router.push(`/scheduling/plans/${response.data.id}`);
     }
   } catch (error) {
@@ -324,40 +330,40 @@ async function handleSubmit() {
     <!-- 页面头部 -->
     <div class="page-header">
       <div class="header-left">
-        <el-button :icon="ArrowLeft" @click="goBack">返回</el-button>
+        <CompatButton icon="i-lucide-arrow-left" @click="goBack">返回</CompatButton>
         <h1>创建调度计划</h1>
       </div>
     </div>
 
     <div class="content-wrapper">
       <!-- 基本信息 -->
-      <el-card class="form-card">
+      <UCard class="form-card">
         <template #header>
           <span>基本信息</span>
         </template>
-        <el-form label-width="120px">
-          <el-form-item label="计划日期">
-            <el-date-picker
+        <CompatForm label-width="120px">
+          <CompatFormItem label="计划日期">
+            <CompatDatePicker
               v-model="form.planDate"
               type="date"
               placeholder="选择日期"
               value-format="YYYY-MM-DD"
               :disabled-date="(time: Date) => time < new Date(Date.now() - 86400000)"
             />
-          </el-form-item>
-          <el-form-item label="备注">
-            <el-input
+          </CompatFormItem>
+          <CompatFormItem label="备注">
+            <CompatInput
               v-model="form.notes"
               type="textarea"
               :rows="2"
               placeholder="可选备注信息"
             />
-          </el-form-item>
-        </el-form>
-      </el-card>
+          </CompatFormItem>
+        </CompatForm>
+      </UCard>
 
       <!-- 生成方式 -->
-      <el-card class="mode-card">
+      <UCard class="mode-card">
         <template #header>
           <span>生成方式</span>
         </template>
@@ -367,7 +373,7 @@ async function handleSubmit() {
             :class="{ active: !useAI }"
             @click="useAI = false"
           >
-            <el-icon class="mode-icon"><Plus /></el-icon>
+            <CompatIcon class="mode-icon" icon="i-lucide-plus" />
             <div class="mode-info">
               <div class="mode-title">手动创建</div>
               <div class="mode-desc">人工填写每个批次的产线、数量和起止时间</div>
@@ -382,7 +388,7 @@ async function handleSubmit() {
             aria-describedby="ai-generation-reason"
             @click="selectAutoMode"
           >
-            <el-icon class="mode-icon ai"><MagicStick /></el-icon>
+            <CompatIcon class="mode-icon ai" icon="i-lucide-sparkles" />
             <div class="mode-info">
               <div class="mode-title">按日产能自动排程</div>
               <div id="ai-generation-reason" class="mode-desc">{{ capabilities?.aiGeneration?.reason }}</div>
@@ -396,7 +402,7 @@ async function handleSubmit() {
             aria-disabled="true"
             aria-describedby="ai-generation-unavailable-reason"
           >
-            <el-icon class="mode-icon ai"><MagicStick /></el-icon>
+            <CompatIcon class="mode-icon ai" icon="i-lucide-sparkles" />
             <div class="mode-info">
               <div class="mode-title">AI 智能生成（暂不可用）</div>
               <div id="ai-generation-unavailable-reason" class="mode-desc">{{ aiUnavailableReason }}</div>
@@ -410,10 +416,10 @@ async function handleSubmit() {
           <span v-if="manualUnavailableReason">{{ manualUnavailableReason }}</span>
           <span>请逐项填写产线、基本单位整数数量和起止时间；系统不会自动分配工人，也不会替你确认工艺、物料或换产可行性。</span>
         </div>
-      </el-card>
+      </UCard>
 
       <!-- 按日产能自动排程: 选计划 + 可选产线 -->
-      <el-card v-if="useAI && aiAvailable" class="auto-card">
+      <UCard v-if="useAI && aiAvailable" class="auto-card">
         <template #header>
           <div class="card-header">
             <span>选择要排的生产计划（按点选顺序先到先排）</span>
@@ -468,10 +474,10 @@ async function handleSubmit() {
           :line-id="autoForm.productionLineId"
           :plan-ids="autoForm.planIds"
         />
-      </el-card>
+      </UCard>
 
       <!-- 两样都没有日产能: 当场补填 (保存到产品后重新排) -->
-      <el-card v-if="useAI && capacityDialogVisible" class="capacity-card" data-testid="aps-capacity-required">
+      <UCard v-if="useAI && capacityDialogVisible" class="capacity-card" data-testid="aps-capacity-required">
         <template #header>
           <div class="card-header">
             <span>这些产品还不知道一天能做多少，填一下就能排（会记在产品上，下次不用再填）</span>
@@ -519,8 +525,8 @@ async function handleSubmit() {
           {{ capacityDialogBlockReason }}
         </div>
         <div class="capacity-actions">
-          <el-button @click="capacityDialogVisible = false">先不排</el-button>
-          <el-button
+          <CompatButton @click="capacityDialogVisible = false">先不排</CompatButton>
+          <CompatButton
             type="primary"
             :loading="loading"
             :disabled="!!capacityDialogBlockReason"
@@ -528,23 +534,23 @@ async function handleSubmit() {
             @click="submitCapacityAndSchedule"
           >
             保存日产能并排程
-          </el-button>
+          </CompatButton>
         </div>
-      </el-card>
+      </UCard>
 
       <!-- 选择批次 -->
-      <el-card v-if="!useAI" class="batch-card">
+      <UCard v-if="!useAI" class="batch-card">
         <template #header>
           <div class="card-header">
             <span>选择生产批次</span>
             <div class="header-actions">
-              <el-button type="primary" link @click="selectAllBatches">全选</el-button>
-              <el-button type="danger" link @click="clearSelection">清空</el-button>
+              <CompatButton type="primary" link @click="selectAllBatches">全选</CompatButton>
+              <CompatButton type="danger" link @click="clearSelection">清空</CompatButton>
             </div>
           </div>
         </template>
 
-        <div class="batch-list" v-loading="loading">
+        <div class="batch-list" :class="{ 'pointer-events-none opacity-60': loading }" :aria-busy="loading || undefined">
           <div
             v-for="batch in batches"
             :key="batch.id"
@@ -552,7 +558,11 @@ async function handleSubmit() {
             :class="{ selected: isBatchSelected(batch.id) }"
             @click="toggleBatchSelection(batch.id)"
           >
-            <el-checkbox :model-value="isBatchSelected(batch.id)" @click.stop />
+            <CompatCheckbox
+              :model-value="isBatchSelected(batch.id)"
+              @update:model-value="toggleBatchSelection(batch.id)"
+              @click.stop
+            />
             <div class="batch-info">
               <div class="batch-number">{{ batch.batchNumber }}</div>
               <div class="batch-product">{{ batch.productTypeName }}</div>
@@ -562,15 +572,15 @@ async function handleSubmit() {
               <span class="qty-label">计划数量 {{ batch.quantityUnit || batch.unit || batch.baseUnit || '基本单位未标明' }}</span>
             </div>
           </div>
-          <el-empty v-if="batches.length === 0" description="暂无待调度的生产批次" />
+          <CompatEmpty v-if="batches.length === 0" description="暂无待调度的生产批次" />
         </div>
 
         <div class="selection-summary">
           已选择 <strong>{{ form.selectedBatchIds.length }}</strong> 个批次
         </div>
-      </el-card>
+      </UCard>
 
-      <el-card v-if="!useAI && manualDrafts.length" class="manual-schedule-card">
+      <UCard v-if="!useAI && manualDrafts.length" class="manual-schedule-card">
         <template #header><span>明确排程信息（每个批次必填）</span></template>
         <div v-for="draft in manualDrafts" :key="draft.batchId" class="manual-schedule-row">
           <div class="manual-schedule-context">
@@ -593,7 +603,7 @@ async function handleSubmit() {
             <input v-model="draft.plannedEndTime" type="datetime-local" />
           </label>
         </div>
-      </el-card>
+      </UCard>
 
       <SchedulingDiagnosticsPanel
         v-if="!useAI && manualDrafts.length === 0"
@@ -611,16 +621,16 @@ async function handleSubmit() {
 
       <!-- 提交按钮 -->
       <div class="submit-area">
-        <el-button @click="goBack">取消</el-button>
-        <el-button
+        <CompatButton @click="goBack">取消</CompatButton>
+        <CompatButton
           type="primary"
           :loading="loading"
-          :icon="useAI ? MagicStick : Plus"
+          :icon="useAI ? 'i-lucide-sparkles' : 'i-lucide-plus'"
           :disabled="useAI && !!autoBlockReason"
           @click="handleSubmit"
         >
           {{ useAI ? '按日产能排程' : '创建人工排程草稿' }}
-        </el-button>
+        </CompatButton>
       </div>
     </div>
   </div>
@@ -629,7 +639,7 @@ async function handleSubmit() {
 <style lang="scss" scoped>
 .create-plan-page {
   padding: 20px;
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   min-height: 100%;
 }
 
@@ -647,7 +657,7 @@ async function handleSubmit() {
     h1 {
       font-size: 20px;
       font-weight: 600;
-      color: #303133;
+      color: var(--cs-text);
       margin: 0;
     }
   }
@@ -669,9 +679,9 @@ async function handleSubmit() {
   margin-bottom: 12px;
   font-size: 13px;
   line-height: 1.6;
-  color: #606266;
-  background: #ecf5ff;
-  border-left: 4px solid var(--el-color-primary);
+  color: var(--cs-muted);
+  background: var(--cs-primary-soft);
+  border-left: 4px solid var(--cs-primary);
 }
 
 .plan-list {
@@ -685,13 +695,13 @@ async function handleSubmit() {
   gap: 12px;
   padding: 10px 14px;
   margin-bottom: 8px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
   cursor: pointer;
 
   &.selected {
-    border-color: var(--el-color-primary);
-    background: rgba(64, 158, 255, 0.05);
+    border-color: var(--cs-primary);
+    background: var(--cs-primary-soft);
   }
 
   .plan-order {
@@ -700,21 +710,21 @@ async function handleSubmit() {
     justify-content: center;
     width: 24px;
     height: 24px;
-    border: 1px solid #dcdfe6;
+    border: 1px solid var(--cs-border);
     border-radius: 50%;
     font-size: 12px;
-    color: var(--el-color-primary);
+    color: var(--cs-primary);
   }
 
   .batch-info {
     flex: 1;
 
-    .batch-number { font-weight: 600; color: #303133; }
-    .batch-product { font-size: 12px; color: #909399; }
+    .batch-number { font-weight: 600; color: var(--cs-text); }
+    .batch-product { font-size: 12px; color: var(--cs-muted); }
   }
 
-  .plan-due { font-size: 12px; color: #909399; }
-  .plan-due.undated { color: #e6a23c; font-weight: 600; }
+  .plan-due { font-size: 12px; color: var(--cs-muted); }
+  .plan-due.undated { color: var(--cs-warning); font-weight: 600; }
 }
 
 .auto-options {
@@ -727,7 +737,7 @@ async function handleSubmit() {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    color: #606266;
+    color: var(--cs-muted);
     font-size: 12px;
   }
 
@@ -735,22 +745,24 @@ async function handleSubmit() {
   input {
     min-height: 32px;
     padding: 4px 8px;
-    border: 1px solid #dcdfe6;
+    border: 1px solid var(--cs-border);
     border-radius: 4px;
+    background: var(--cs-surface);
+    color: var(--cs-text);
   }
 }
 
 .auto-hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
 
-  &.warning { margin-top: 10px; color: #b88230; }
-  &.error { color: #f56c6c; }
+  &.warning { margin-top: 10px; color: var(--cs-warning); }
+  &.error { color: var(--cs-danger); }
 }
 
 .capacity-card {
   margin-bottom: 20px;
-  border-color: #e6a23c;
+  border-color: var(--cs-warning);
 }
 
 .capacity-row {
@@ -759,7 +771,7 @@ async function handleSubmit() {
   justify-content: space-between;
   gap: 16px;
   padding: 12px 0;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 1px solid var(--cs-border);
 
   &:last-of-type { border-bottom: none; }
 }
@@ -770,7 +782,7 @@ async function handleSubmit() {
   gap: 4px;
   min-width: 0;
 
-  .suggestion { color: var(--el-color-primary); }
+  .suggestion { color: var(--cs-primary); }
 }
 
 .capacity-input {
@@ -778,14 +790,16 @@ async function handleSubmit() {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-  color: #606266;
+  color: var(--cs-muted);
 
   input {
     width: 140px;
     min-height: 32px;
     padding: 4px 8px;
-    border: 1px solid #dcdfe6;
+    border: 1px solid var(--cs-border);
     border-radius: 4px;
+    background: var(--cs-surface);
+    color: var(--cs-text);
   }
 }
 
@@ -808,37 +822,37 @@ async function handleSubmit() {
   align-items: center;
   gap: 16px;
   padding: 20px;
-  border: 2px solid #dcdfe6;
+  border: 2px solid var(--cs-border);
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s;
 
   &:hover {
-    border-color: var(--el-color-primary);
+    border-color: var(--cs-primary);
   }
 
   &.active {
-    border-color: var(--el-color-primary);
-    background: rgba(64, 158, 255, 0.05);
+    border-color: var(--cs-primary);
+    background: var(--cs-primary-soft);
   }
 
   &.unavailable {
     font: inherit;
     text-align: left;
     cursor: not-allowed;
-    background: #f5f7fa;
+    background: var(--cs-surface-subtle);
 
     &:hover {
-      border-color: #dcdfe6;
+      border-color: var(--cs-border);
     }
   }
 
   .mode-icon {
     font-size: 32px;
-    color: #909399;
+    color: var(--cs-muted);
 
     &.ai {
-      color: #E6A23C;
+      color: var(--cs-warning);
     }
   }
 
@@ -846,13 +860,13 @@ async function handleSubmit() {
     .mode-title {
       font-size: 16px;
       font-weight: 600;
-      color: #303133;
+      color: var(--cs-text);
       margin-bottom: 4px;
     }
 
     .mode-desc {
       font-size: 12px;
-      color: #909399;
+      color: var(--cs-muted);
     }
   }
 }
@@ -860,7 +874,7 @@ async function handleSubmit() {
 .ai-options,
 .manual-options {
   padding-top: 20px;
-  border-top: 1px solid #ebeef5;
+  border-top: 1px solid var(--cs-border);
 }
 
 .capability-notice {
@@ -869,9 +883,9 @@ async function handleSubmit() {
   gap: 6px;
   padding: 12px 14px;
   margin-top: 16px;
-  color: #606266;
-  background: #fdf6ec;
-  border-left: 4px solid #e6a23c;
+  color: var(--cs-muted);
+  background: var(--cs-warning-soft);
+  border-left: 4px solid var(--cs-warning);
   font-size: 13px;
 }
 
@@ -881,7 +895,7 @@ async function handleSubmit() {
   gap: 12px;
   align-items: end;
   padding: 14px 0;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 1px solid var(--cs-border);
 
   &:last-child { border-bottom: 0; }
 
@@ -889,7 +903,7 @@ async function handleSubmit() {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    color: #606266;
+    color: var(--cs-muted);
     font-size: 12px;
   }
 
@@ -898,10 +912,10 @@ async function handleSubmit() {
     width: 100%;
     min-height: 32px;
     padding: 4px 8px;
-    border: 1px solid #dcdfe6;
+    border: 1px solid var(--cs-border);
     border-radius: 4px;
-    color: #303133;
-    background: #fff;
+    color: var(--cs-text);
+    background: var(--cs-surface);
   }
 }
 
@@ -911,7 +925,7 @@ async function handleSubmit() {
   gap: 4px;
 
   span {
-    color: #909399;
+    color: var(--cs-muted);
     font-size: 12px;
     line-height: 1.4;
   }
@@ -920,7 +934,7 @@ async function handleSubmit() {
 .option-hint {
   margin-left: 12px;
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .card-header {
@@ -939,19 +953,19 @@ async function handleSubmit() {
   align-items: center;
   gap: 16px;
   padding: 12px 16px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
   margin-bottom: 8px;
   cursor: pointer;
   transition: all 0.2s;
 
   &:hover {
-    background: #f5f7fa;
+    background: var(--cs-surface-subtle);
   }
 
   &.selected {
-    border-color: var(--el-color-primary);
-    background: rgba(64, 158, 255, 0.05);
+    border-color: var(--cs-primary);
+    background: var(--cs-primary-soft);
   }
 
   .batch-info {
@@ -959,12 +973,12 @@ async function handleSubmit() {
 
     .batch-number {
       font-weight: 600;
-      color: #303133;
+      color: var(--cs-text);
     }
 
     .batch-product {
       font-size: 12px;
-      color: #909399;
+      color: var(--cs-muted);
     }
   }
 
@@ -974,13 +988,13 @@ async function handleSubmit() {
     .qty-value {
       font-size: 18px;
       font-weight: 600;
-      color: #303133;
+      color: var(--cs-text);
     }
 
     .qty-label {
       display: block;
       font-size: 12px;
-      color: #909399;
+      color: var(--cs-muted);
     }
   }
 }
@@ -988,12 +1002,12 @@ async function handleSubmit() {
 .selection-summary {
   padding: 12px;
   text-align: center;
-  color: #606266;
-  border-top: 1px solid #ebeef5;
+  color: var(--cs-muted);
+  border-top: 1px solid var(--cs-border);
   margin-top: 16px;
 
   strong {
-    color: var(--el-color-primary);
+    color: var(--cs-primary);
     font-size: 18px;
   }
 }

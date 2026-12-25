@@ -7,18 +7,19 @@ import { ref, onMounted, computed, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { getSchedulingDashboard, getUnresolvedAlerts, SchedulingDashboard, SchedulingAlert } from '@/api/scheduling';
-import { ElMessage } from 'element-plus';
-import ShiftTemplateCreator from '@/views/hr/attendance/ShiftTemplateCreator.vue'
+import { CS_TOKENS } from '@/styles/csTokens';
 import {
-  Calendar,
-  User,
-  Operation,
-  Warning,
-  Timer,
-  TrendCharts,
-  Plus,
-  Refresh
-} from '@element-plus/icons-vue';
+  CompatButton,
+  CompatEmpty,
+  CompatIcon,
+  CompatProgress,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
+import { useSchedulingFeedback } from './schedulingFeedback';
+import ShiftTemplateCreator from '@/views/hr/attendance/ShiftTemplateCreator.vue';
+
+const { notify } = useSchedulingFeedback();
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -60,18 +61,18 @@ async function loadData(silent = false) {
     if (dashboardRes.success && dashboardRes.data) {
       dashboard.value = dashboardRes.data;
     } else if (!dashboardRes.success) {
-      if (!silent) ElMessage.error(dashboardRes.message || '加载仪表盘失败');
+      if (!silent) notify.error(dashboardRes.message || '加载仪表盘失败');
     }
     if (alertsRes.success && alertsRes.data) {
       alerts.value = alertsRes.data;
     } else if (!alertsRes.success) {
-      if (!silent) ElMessage.error(alertsRes.message || '加载告警失败');
+      if (!silent) notify.error(alertsRes.message || '加载告警失败');
     }
     lastUpdated.value = new Date();
   } catch (error: any) {
     console.error('加载数据失败:', error);
     if (!silent) {
-      if (!error?.actionHint) ElMessage.error('加载数据失败');
+      if (!error?.actionHint) notify.error('加载数据失败');
     }
   } finally {
     loading.value = false;
@@ -91,14 +92,14 @@ function getSeverityType(severity: string) {
   return map[severity] || 'info';
 }
 
-function getStatusColor(status: string) {
+function getStatusTagType(status: string) {
   const map: Record<string, string> = {
-    pending: '#909399',
-    in_progress: '#E6A23C',
-    completed: '#67C23A',
-    delayed: '#F56C6C'
+    pending: 'info',
+    in_progress: 'warning',
+    completed: 'success',
+    delayed: 'danger'
   };
-  return map[status] || '#909399';
+  return map[status] || 'info';
 }
 
 function getStatusText(status: string) {
@@ -131,15 +132,15 @@ function formatProbability(prob: number) {
 }
 
 function getProbabilityColor(prob: number) {
-  if (prob >= 0.9) return '#67C23A';
-  if (prob >= 0.7) return '#E6A23C';
-  if (prob >= 0.5) return '#F56C6C';
-  return '#909399';
+  if (prob >= 0.9) return CS_TOKENS.success;
+  if (prob >= 0.7) return CS_TOKENS.warning;
+  if (prob >= 0.5) return CS_TOKENS.danger;
+  return CS_TOKENS.muted;
 }
 </script>
 
 <template>
-  <div class="scheduling-dashboard" v-loading="loading">
+  <div class="scheduling-dashboard" :class="{ 'pointer-events-none opacity-60': loading }" :aria-busy="loading || undefined">
     <!-- 页面标题 -->
     <div class="page-header">
       <div class="header-left">
@@ -149,19 +150,19 @@ function getProbabilityColor(prob: number) {
         </span>
       </div>
       <div class="header-right">
-        <el-button :icon="Refresh" @click="loadData(false)">刷新</el-button>
+        <CompatButton icon="i-lucide-refresh-cw" @click="loadData(false)">刷新</CompatButton>
         <ShiftTemplateCreator :factory-id="factoryId" />
-        <el-button type="primary" :icon="Plus" @click="navigateTo('/scheduling/plans/create')">
+        <CompatButton type="primary" icon="i-lucide-plus" @click="navigateTo('/scheduling/plans/create')">
           创建调度计划
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <!-- 统计卡片 -->
     <div class="stats-grid">
-      <el-card class="stat-card" shadow="hover">
+      <UCard class="stat-card" :ui="{ body: 'flex flex-col gap-3 p-5' }">
         <div class="stat-icon" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%)">
-          <el-icon><Calendar /></el-icon>
+          <CompatIcon icon="i-lucide-calendar" />
         </div>
         <div class="stat-content">
           <div class="stat-value">{{ dashboard?.planStats?.totalPlans || 0 }}</div>
@@ -172,11 +173,11 @@ function getProbabilityColor(prob: number) {
           <span>已确认 {{ dashboard?.planStats?.confirmedPlans || 0 }}</span>
           <span>进行中 {{ dashboard?.planStats?.inProgressPlans || 0 }}</span>
         </div>
-      </el-card>
+      </UCard>
 
-      <el-card class="stat-card" shadow="hover">
+      <UCard class="stat-card" :ui="{ body: 'flex flex-col gap-3 p-5' }">
         <div class="stat-icon" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%)">
-          <el-icon><User /></el-icon>
+          <CompatIcon icon="i-lucide-user" />
         </div>
         <div class="stat-content">
           <div class="stat-value">{{ dashboard?.workerStats?.checkedIn || 0 }}/{{ dashboard?.workerStats?.totalAssigned || 0 }}</div>
@@ -188,11 +189,11 @@ function getProbabilityColor(prob: number) {
             平均绩效 {{ dashboard?.workerStats?.averagePerformance == null ? '暂无数据' : dashboard.workerStats.averagePerformance.toFixed(1) }}
           </span>
         </div>
-      </el-card>
+      </UCard>
 
-      <el-card class="stat-card" shadow="hover">
+      <UCard class="stat-card" :ui="{ body: 'flex flex-col gap-3 p-5' }">
         <div class="stat-icon" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%)">
-          <el-icon><Operation /></el-icon>
+          <CompatIcon icon="i-lucide-settings-2" />
         </div>
         <div class="stat-content">
           <div class="stat-value">{{ dashboard?.lineStats?.activeLines || 0 }}</div>
@@ -212,37 +213,37 @@ function getProbabilityColor(prob: number) {
             跨日在产 {{ dashboard.carryOverIdleBatches }} 个（今日无活动）
           </span>
         </div>
-      </el-card>
+      </UCard>
 
-      <el-card class="stat-card" shadow="hover" :class="{ 'has-alerts': alerts.length > 0 }">
+      <UCard class="stat-card" :class="{ 'has-alerts': alerts.length > 0 }" :ui="{ body: 'flex flex-col gap-3 p-5' }">
         <div class="stat-icon" :style="{ background: alerts.length > 0 ? 'linear-gradient(135deg, #f5576c 0%, #f093fb 100%)' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }">
-          <el-icon><Warning /></el-icon>
+          <CompatIcon icon="i-lucide-triangle-alert" />
         </div>
         <div class="stat-content">
           <div class="stat-value">{{ alerts.length }}</div>
           <div class="stat-label">未处理告警</div>
         </div>
         <div class="stat-details">
-          <el-button v-if="alerts.length > 0" type="danger" link size="small" @click="navigateTo('/scheduling/alerts')">
+          <CompatButton v-if="alerts.length > 0" type="danger" link size="small" @click="navigateTo('/scheduling/alerts')">
             立即处理 →
-          </el-button>
+          </CompatButton>
         </div>
-      </el-card>
+      </UCard>
     </div>
 
     <!-- 主要内容区 -->
     <div class="main-content">
       <!-- 今日排程 -->
-      <el-card class="schedule-card">
+      <UCard class="schedule-card">
         <template #header>
           <div class="card-header">
             <div class="header-title">
-              <el-icon><Timer /></el-icon>
+              <CompatIcon icon="i-lucide-timer" />
               <span>今日排程</span>
             </div>
-            <el-button type="primary" link @click="navigateTo('/scheduling/plans')">
+            <CompatButton type="primary" link @click="navigateTo('/scheduling/plans')">
               查看全部 →
-            </el-button>
+            </CompatButton>
           </div>
         </template>
 
@@ -260,14 +261,15 @@ function getProbabilityColor(prob: number) {
             <div class="schedule-info">
               <div class="info-line">
                 <span class="line-name">{{ schedule.productionLineName || '未指定产线' }}</span>
-                <el-tag v-if="schedule.source === 'WORKFLOW_BATCH'" size="small" type="info">工作流批次</el-tag>
-                <el-tag :color="getStatusColor(schedule.status)" size="small" effect="dark">
+                <CompatTag v-if="schedule.source === 'WORKFLOW_BATCH'" size="small" type="info">工作流批次</CompatTag>
+                <CompatTag :type="getStatusTagType(schedule.status)" size="small" effect="dark">
                   {{ getStatusText(schedule.status) }}
-                </el-tag>
+                </CompatTag>
               </div>
               <div class="info-batch">{{ schedule.batchNumber }}</div>
               <div v-if="schedule.targetQuantity != null" class="info-progress">
-                <el-progress
+                <CompatProgress
+                  class="flex-1"
                   :percentage="schedule.completionRate || 0"
                   :stroke-width="6"
                   :show-text="false"
@@ -285,26 +287,26 @@ function getProbabilityColor(prob: number) {
               <div class="probability-label">完成概率</div>
             </div>
             <div class="schedule-workers">
-              <el-icon><User /></el-icon>
+              <CompatIcon icon="i-lucide-user" />
               <span>{{ schedule.assignedWorkerCount == null ? '-' : schedule.assignedWorkerCount + ' 人' }}</span>
             </div>
           </div>
         </div>
 
-        <el-empty v-else description="今日暂无排程" />
-      </el-card>
+        <CompatEmpty v-else description="今日暂无排程" />
+      </UCard>
 
       <!-- 告警列表 -->
-      <el-card class="alerts-card">
+      <UCard class="alerts-card">
         <template #header>
           <div class="card-header">
             <div class="header-title">
-              <el-icon><Warning /></el-icon>
+              <CompatIcon icon="i-lucide-triangle-alert" />
               <span>最新告警</span>
             </div>
-            <el-button type="primary" link @click="navigateTo('/scheduling/alerts')">
+            <CompatButton type="primary" link @click="navigateTo('/scheduling/alerts')">
               查看全部 →
-            </el-button>
+            </CompatButton>
           </div>
         </template>
 
@@ -314,43 +316,43 @@ function getProbabilityColor(prob: number) {
             :key="alert.id"
             class="alert-item"
           >
-            <el-tag :type="getSeverityType(alert.severity)" size="small">
+            <CompatTag :type="getSeverityType(alert.severity)" size="small">
               {{ alert.severity === 'critical' ? '严重' : alert.severity === 'warning' ? '警告' : '提示' }}
-            </el-tag>
+            </CompatTag>
             <div class="alert-content">
               <div class="alert-message">{{ alert.message }}</div>
               <div class="alert-time">{{ new Date(alert.createdAt).toLocaleString('zh-CN') }}</div>
             </div>
             <div class="alert-action" v-if="alert.suggestedAction">
-              <el-tooltip :content="alert.suggestedAction" placement="left">
-                <el-icon><TrendCharts /></el-icon>
-              </el-tooltip>
+              <CompatTooltip :content="alert.suggestedAction" placement="left">
+                <CompatIcon icon="i-lucide-trending-up" />
+              </CompatTooltip>
             </div>
           </div>
         </div>
 
-        <el-empty v-else description="暂无告警" />
-      </el-card>
+        <CompatEmpty v-else description="暂无告警" />
+      </UCard>
     </div>
 
     <!-- 快捷操作 -->
     <div class="quick-actions">
-      <el-card class="action-card" shadow="hover" @click="navigateTo('/scheduling/plans')">
-        <el-icon class="action-icon"><Calendar /></el-icon>
+      <UCard class="action-card" :ui="{ body: 'flex items-center gap-4 p-6' }" @click="navigateTo('/scheduling/plans')">
+        <CompatIcon class="action-icon" icon="i-lucide-calendar" />
         <span class="action-text">调度计划</span>
-      </el-card>
-      <el-card class="action-card" shadow="hover" @click="navigateTo('/scheduling/realtime')">
-        <el-icon class="action-icon"><Timer /></el-icon>
+      </UCard>
+      <UCard class="action-card" :ui="{ body: 'flex items-center gap-4 p-6' }" @click="navigateTo('/scheduling/realtime')">
+        <CompatIcon class="action-icon" icon="i-lucide-timer" />
         <span class="action-text">实时监控</span>
-      </el-card>
-      <el-card class="action-card" shadow="hover" @click="navigateTo('/scheduling/workers')">
-        <el-icon class="action-icon"><User /></el-icon>
+      </UCard>
+      <UCard class="action-card" :ui="{ body: 'flex items-center gap-4 p-6' }" @click="navigateTo('/scheduling/workers')">
+        <CompatIcon class="action-icon" icon="i-lucide-user" />
         <span class="action-text">人员分配</span>
-      </el-card>
-      <el-card class="action-card" shadow="hover" @click="navigateTo('/scheduling/alerts')">
-        <el-icon class="action-icon"><Warning /></el-icon>
+      </UCard>
+      <UCard class="action-card" :ui="{ body: 'flex items-center gap-4 p-6' }" @click="navigateTo('/scheduling/alerts')">
+        <CompatIcon class="action-icon" icon="i-lucide-triangle-alert" />
         <span class="action-text">告警管理</span>
-      </el-card>
+      </UCard>
     </div>
   </div>
 </template>
@@ -358,7 +360,7 @@ function getProbabilityColor(prob: number) {
 <style lang="scss" scoped>
 .scheduling-dashboard {
   padding: 20px;
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   min-height: 100%;
 }
 
@@ -376,13 +378,13 @@ function getProbabilityColor(prob: number) {
     h1 {
       font-size: 24px;
       font-weight: 600;
-      color: #303133;
+      color: var(--cs-text);
       margin: 0;
     }
 
     .last-updated {
       font-size: 12px;
-      color: #909399;
+      color: var(--cs-muted);
     }
   }
 
@@ -410,16 +412,14 @@ function getProbabilityColor(prob: number) {
 .stat-card {
   position: relative;
   overflow: hidden;
+  transition: box-shadow 0.2s;
+
+  &:hover {
+    box-shadow: var(--cs-shadow);
+  }
 
   &.has-alerts {
     animation: pulse 2s infinite;
-  }
-
-  :deep(.el-card__body) {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 20px;
   }
 
   .stat-icon {
@@ -437,30 +437,31 @@ function getProbabilityColor(prob: number) {
     .stat-value {
       font-size: 28px;
       font-weight: 700;
-      color: #303133;
+      color: var(--cs-text);
     }
 
     .stat-label {
       font-size: 14px;
-      color: #909399;
+      color: var(--cs-muted);
       margin-top: 4px;
     }
   }
 
   .stat-details {
     display: flex;
+    flex-wrap: wrap;
     gap: 12px;
     font-size: 12px;
-    color: #909399;
+    color: var(--cs-muted);
   }
 }
 
 @keyframes pulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(245, 108, 108, 0.4);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--cs-danger) 40%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 10px rgba(245, 108, 108, 0);
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--cs-danger) 0%, transparent);
   }
 }
 
@@ -499,12 +500,12 @@ function getProbabilityColor(prob: number) {
   align-items: center;
   gap: 20px;
   padding: 16px;
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   border-radius: 8px;
   transition: background 0.2s;
 
   &:hover {
-    background: #ebeef5;
+    background: var(--cs-border);
   }
 
   .schedule-time {
@@ -513,12 +514,12 @@ function getProbabilityColor(prob: number) {
 
     .time-start, .time-end {
       font-weight: 600;
-      color: #303133;
+      color: var(--cs-text);
     }
 
     .time-separator {
       margin: 0 4px;
-      color: #909399;
+      color: var(--cs-muted);
     }
   }
 
@@ -533,13 +534,13 @@ function getProbabilityColor(prob: number) {
 
       .line-name {
         font-weight: 600;
-        color: #303133;
+        color: var(--cs-text);
       }
     }
 
     .info-batch {
       font-size: 12px;
-      color: #909399;
+      color: var(--cs-muted);
       margin-bottom: 8px;
     }
 
@@ -548,13 +549,9 @@ function getProbabilityColor(prob: number) {
       align-items: center;
       gap: 12px;
 
-      .el-progress {
-        flex: 1;
-      }
-
       .progress-text {
         font-size: 12px;
-        color: #606266;
+        color: var(--cs-muted);
         min-width: 60px;
         text-align: right;
       }
@@ -572,7 +569,7 @@ function getProbabilityColor(prob: number) {
 
     .probability-label {
       font-size: 12px;
-      color: #909399;
+      color: var(--cs-muted);
     }
   }
 
@@ -580,7 +577,7 @@ function getProbabilityColor(prob: number) {
     display: flex;
     align-items: center;
     gap: 4px;
-    color: #606266;
+    color: var(--cs-muted);
     font-size: 14px;
   }
 }
@@ -596,7 +593,7 @@ function getProbabilityColor(prob: number) {
   align-items: flex-start;
   gap: 12px;
   padding: 12px;
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   border-radius: 8px;
 
   .alert-content {
@@ -604,18 +601,18 @@ function getProbabilityColor(prob: number) {
 
     .alert-message {
       font-size: 14px;
-      color: #303133;
+      color: var(--cs-text);
       margin-bottom: 4px;
     }
 
     .alert-time {
       font-size: 12px;
-      color: #909399;
+      color: var(--cs-muted);
     }
   }
 
   .alert-action {
-    color: var(--el-color-primary);
+    color: var(--cs-primary);
     cursor: pointer;
   }
 }
@@ -640,25 +637,18 @@ function getProbabilityColor(prob: number) {
 
   &:hover {
     transform: translateY(-4px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  }
-
-  :deep(.el-card__body) {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 24px;
+    box-shadow: var(--cs-shadow-overlay);
   }
 
   .action-icon {
     font-size: 32px;
-    color: var(--el-color-primary);
+    color: var(--cs-primary);
   }
 
   .action-text {
     font-size: 16px;
     font-weight: 600;
-    color: #303133;
+    color: var(--cs-text);
   }
 }
 </style>

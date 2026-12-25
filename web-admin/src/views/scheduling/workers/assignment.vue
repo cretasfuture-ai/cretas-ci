@@ -16,21 +16,25 @@ import {
   workerCheckOut,
   isDemoSchedulingFactory,
   SchedulingPlan,
-  LineSchedule,
   WorkerAssignment
 } from '@/api/scheduling';
 import type { SchedulingCapabilities } from '@/api/scheduling';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  User,
-  Plus,
-  Delete,
-  MagicStick,
-  Clock,
-  Check,
-  Close
-} from '@element-plus/icons-vue';
+  CompatAlert,
+  CompatButton,
+  CompatCheckbox,
+  CompatCheckboxGroup,
+  CompatDialog,
+  CompatEmpty,
+  CompatIcon,
+  CompatOption,
+  CompatSelect,
+  CompatTag,
+} from '@/components/compat';
+import { useSchedulingFeedback } from '../schedulingFeedback';
 import type { TableRow } from '@/types/api';
+
+const { notify, confirmBox, promptBox } = useSchedulingFeedback();
 
 const authStore = useAuthStore();
 const factoryId = computed(() => authStore.factoryId);
@@ -47,7 +51,7 @@ const workerOptimizationReason = computed(() => capabilities.value?.workerOptimi
 // 分配对话框
 const assignDialogVisible = ref(false);
 const selectedScheduleId = ref<string | null>(null);
-const selectedWorkerIds = ref<number[]>([]);
+const selectedWorkerIds = ref<(string | number | boolean)[]>([]);
 
 onMounted(() => {
   loadPlans();
@@ -84,11 +88,11 @@ async function loadPlans() {
         await handlePlanChange();
       }
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载计划失败');
+      notify.error(response.message || '加载计划失败');
     }
   } catch (error: any) {
     console.error('加载计划失败:', error);
-    if (!error?.actionHint) ElMessage.error('加载计划列表失败');
+    if (!error?.actionHint) notify.error('加载计划列表失败');
   }
 }
 
@@ -119,11 +123,11 @@ async function loadWorkers() {
       // ⚠️ 名录返回数组, 不是分页壳
       availableWorkers.value = Array.isArray(response.data) ? response.data : [];
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载工人列表失败');
+      notify.error(response.message || '加载工人列表失败');
     }
   } catch (error: any) {
     console.error('加载工人失败:', error);
-    if (!error?.actionHint) ElMessage.error('加载工人列表失败');
+    if (!error?.actionHint) notify.error('加载工人列表失败');
   }
 }
 
@@ -138,7 +142,7 @@ async function handlePlanChange() {
     }
   } catch (error: any) {
     console.error('加载计划详情失败:', error);
-    if (!error?.actionHint) ElMessage.error('加载计划详情失败');
+    if (!error?.actionHint) notify.error('加载计划详情失败');
   } finally {
     loading.value = false;
   }
@@ -154,7 +158,7 @@ async function handleAssign() {
   if (!selectedScheduleId.value || !factoryId.value) return;
 
   if (selectedWorkerIds.value.length === 0) {
-    ElMessage.warning('请选择至少一个工人');
+    notify.warning('请选择至少一个工人');
     return;
   }
 
@@ -162,19 +166,19 @@ async function handleAssign() {
     loading.value = true;
     const response = await assignWorkers(factoryId.value, {
       scheduleId: selectedScheduleId.value,
-      workerIds: selectedWorkerIds.value
+      workerIds: selectedWorkerIds.value.map(Number)
     });
 
     if (response.success) {
-      ElMessage.success('分配成功');
+      notify.success('分配成功');
       assignDialogVisible.value = false;
       handlePlanChange();
     } else {
-      ElMessage.error(response.message || '分配失败');
+      notify.error(response.message || '分配失败');
     }
   } catch (error: any) {
     console.error('分配失败:', error);
-    if (!error?.actionHint) ElMessage.error('分配失败');
+    if (!error?.actionHint) notify.error('分配失败');
   } finally {
     loading.value = false;
   }
@@ -182,7 +186,7 @@ async function handleAssign() {
 
 async function handleRemoveAssignment(assignment: WorkerAssignment) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认移除 "${assignment.userName}" 的分配吗？`,
       '移除分配',
       { type: 'warning' }
@@ -191,15 +195,15 @@ async function handleRemoveAssignment(assignment: WorkerAssignment) {
     loading.value = true;
     const response = await removeWorkerAssignment(factoryId.value!, assignment.id);
     if (response.success) {
-      ElMessage.success('已移除');
+      notify.success('已移除');
       handlePlanChange();
     } else {
-      ElMessage.error(response.message || '移除失败');
+      notify.error(response.message || '移除失败');
     }
   } catch (error: any) {
-    if (error !== 'cancel') {
+    if (error !== 'cancel' && error !== 'close') {
       console.error('移除失败:', error);
-      if (!error?.actionHint) ElMessage.error('移除失败');
+      if (!error?.actionHint) notify.error('移除失败');
     }
   } finally {
     loading.value = false;
@@ -211,14 +215,14 @@ async function handleCheckIn(assignment: WorkerAssignment) {
     loading.value = true;
     const response = await workerCheckIn(factoryId.value!, assignment.id);
     if (response.success) {
-      ElMessage.success('签到成功');
+      notify.success('签到成功');
       handlePlanChange();
     } else {
-      ElMessage.error(response.message || '签到失败');
+      notify.error(response.message || '签到失败');
     }
   } catch (error: any) {
     console.error('签到失败:', error);
-    if (!error?.actionHint) ElMessage.error('签到失败');
+    if (!error?.actionHint) notify.error('签到失败');
   } finally {
     loading.value = false;
   }
@@ -226,7 +230,7 @@ async function handleCheckIn(assignment: WorkerAssignment) {
 
 async function handleCheckOut(assignment: WorkerAssignment) {
   try {
-    const { value: score } = await ElMessageBox.prompt(
+    const { value: score } = await promptBox(
       '请输入绩效评分 (1-100)',
       '签退',
       {
@@ -241,15 +245,15 @@ async function handleCheckOut(assignment: WorkerAssignment) {
     loading.value = true;
     const response = await workerCheckOut(factoryId.value!, assignment.id, Number(score));
     if (response.success) {
-      ElMessage.success('签退成功');
+      notify.success('签退成功');
       handlePlanChange();
     } else {
-      ElMessage.error(response.message || '签退失败');
+      notify.error(response.message || '签退失败');
     }
   } catch (error: any) {
-    if (error !== 'cancel') {
+    if (error !== 'cancel' && error !== 'close') {
       console.error('签退失败:', error);
-      if (!error?.actionHint) ElMessage.error('签退失败');
+      if (!error?.actionHint) notify.error('签退失败');
     }
   } finally {
     loading.value = false;
@@ -257,11 +261,7 @@ async function handleCheckOut(assignment: WorkerAssignment) {
 }
 
 function openOptimizeDialog() {
-  ElMessage.warning(workerOptimizationReason.value);
-}
-
-async function handleOptimize() {
-  ElMessage.warning(workerOptimizationReason.value);
+  notify.warning(workerOptimizationReason.value);
 }
 
 function getStatusType(status: string) {
@@ -284,39 +284,39 @@ function getStatusText(status: string) {
 </script>
 
 <template>
-  <div class="workers-page" v-loading="loading">
+  <div class="workers-page" :class="{ 'pointer-events-none opacity-60': loading }" :aria-busy="loading || undefined">
     <!-- 页面头部 -->
     <div class="page-header">
       <div class="header-left">
         <h1>人员分配</h1>
-        <el-select
+        <CompatSelect
           v-model="selectedPlanId"
           placeholder="选择调度计划"
           style="width: 250px"
           @change="handlePlanChange"
         >
-          <el-option
+          <CompatOption
             v-for="plan in plans"
             :key="plan.id"
             :label="`${plan.planDate} - ${plan.totalBatches}批次`"
             :value="plan.id"
           />
-        </el-select>
+        </CompatSelect>
       </div>
       <div class="header-right">
-        <el-button
+        <CompatButton
           type="primary"
-          :icon="MagicStick"
+          icon="i-lucide-sparkles"
           :disabled="!selectedPlan || capabilities?.workerOptimization.status !== 'AVAILABLE'"
           :title="workerOptimizationReason"
           @click="openOptimizeDialog"
         >
           AI 优化分配（暂不可用）
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
-    <el-alert
+    <CompatAlert
       v-if="capabilities?.workerOptimization.status !== 'AVAILABLE'"
       type="info"
       :closable="false"
@@ -326,7 +326,7 @@ function getStatusText(status: string) {
 
     <!-- 排程工人分配 -->
     <div class="schedules-container" v-if="selectedPlan">
-      <el-card
+      <UCard
         v-for="schedule in selectedPlan.lineSchedules"
         :key="schedule.id"
         class="schedule-card"
@@ -340,14 +340,14 @@ function getStatusText(status: string) {
                 目标数量：{{ schedule.targetQuantity ?? '未知' }}；已分配人数：{{ schedule.assignedWorkerCount ?? '未知' }}
               </span>
             </div>
-            <el-button
+            <CompatButton
               type="primary"
               size="small"
-              :icon="Plus"
+              icon="i-lucide-plus"
               @click="openAssignDialog(schedule.id)"
             >
               添加工人
-            </el-button>
+            </CompatButton>
           </div>
         </template>
 
@@ -358,12 +358,12 @@ function getStatusText(status: string) {
             class="worker-item"
           >
             <div class="worker-avatar">
-              <el-icon><User /></el-icon>
+              <CompatIcon icon="i-lucide-user" />
             </div>
             <div class="worker-info">
               <div class="worker-name">
                 {{ assignment.userName || '姓名未知' }}
-                <el-tag v-if="assignment.isTemporary" type="warning" size="small">临时工</el-tag>
+                <CompatTag v-if="assignment.isTemporary" type="warning" size="small">临时工</CompatTag>
               </div>
               <div class="worker-meta">
                 <span v-if="assignment.skillLevel !== undefined">技能等级: {{ assignment.skillLevel }}</span>
@@ -371,17 +371,17 @@ function getStatusText(status: string) {
               </div>
             </div>
             <div class="worker-status">
-              <el-tag :type="getStatusType(assignment.status)" size="small">
+              <CompatTag :type="getStatusType(assignment.status)" size="small">
                 {{ getStatusText(assignment.status) }}
-              </el-tag>
+              </CompatTag>
             </div>
             <div class="worker-actions">
               <template v-if="assignment.status === 'assigned'">
-                <el-button type="success" size="small" circle :icon="Clock" @click="handleCheckIn(assignment)" title="签到" />
-                <el-button type="danger" size="small" circle :icon="Delete" @click="handleRemoveAssignment(assignment)" title="移除" />
+                <CompatButton type="success" size="small" circle icon="i-lucide-clock" @click="handleCheckIn(assignment)" title="签到" />
+                <CompatButton type="danger" size="small" circle icon="i-lucide-trash-2" @click="handleRemoveAssignment(assignment)" title="移除" />
               </template>
               <template v-else-if="assignment.status === 'checked_in'">
-                <el-button type="warning" size="small" circle :icon="Check" @click="handleCheckOut(assignment)" title="签退" />
+                <CompatButton type="warning" size="small" circle icon="i-lucide-check" @click="handleCheckOut(assignment)" title="签退" />
               </template>
               <template v-else>
                 <span class="performance-score" v-if="assignment.performanceScore">
@@ -391,35 +391,35 @@ function getStatusText(status: string) {
             </div>
           </div>
         </div>
-        <el-empty v-else description="暂无分配工人" :image-size="60" />
-      </el-card>
+        <CompatEmpty v-else description="暂无分配工人" :image-size="60" />
+      </UCard>
     </div>
 
-    <el-empty v-else description="请选择调度计划" />
+    <CompatEmpty v-else description="请选择调度计划" />
 
     <!-- 分配工人对话框 -->
-    <el-dialog v-model="assignDialogVisible" title="分配工人" width="600px">
+    <CompatDialog v-model="assignDialogVisible" title="分配工人" width="600px">
       <div class="worker-select-list">
-        <el-checkbox-group v-model="selectedWorkerIds">
+        <CompatCheckboxGroup v-model="selectedWorkerIds">
           <div
             v-for="worker in availableWorkers"
             :key="worker.id"
             class="worker-select-item"
           >
-            <el-checkbox :value="worker.id">
+            <CompatCheckbox :value="worker.id">
               <div class="worker-select-info">
                 <span class="worker-name">{{ worker.fullName || worker.name || '姓名未知' }}</span>
                 <span v-if="worker.department || worker.roleCode" class="worker-role">{{ worker.department || worker.roleCode }}</span>
               </div>
-            </el-checkbox>
+            </CompatCheckbox>
           </div>
-        </el-checkbox-group>
+        </CompatCheckboxGroup>
       </div>
       <template #footer>
-        <el-button @click="assignDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleAssign" :loading="loading">确定分配</el-button>
+        <CompatButton @click="assignDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" @click="handleAssign" :loading="loading">确定分配</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
   </div>
 </template>
@@ -427,7 +427,7 @@ function getStatusText(status: string) {
 <style lang="scss" scoped>
 .workers-page {
   padding: 20px;
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   min-height: 100%;
 }
 
@@ -445,7 +445,7 @@ function getStatusText(status: string) {
     h1 {
       font-size: 20px;
       font-weight: 600;
-      color: #303133;
+      color: var(--cs-text);
       margin: 0;
     }
   }
@@ -455,6 +455,7 @@ function getStatusText(status: string) {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
   gap: 20px;
+  margin-top: 16px;
 }
 
 .schedule-card {
@@ -470,12 +471,12 @@ function getStatusText(status: string) {
 
       .schedule-batch {
         font-weight: 600;
-        color: #303133;
+        color: var(--cs-text);
       }
 
       .schedule-line {
         font-size: 12px;
-        color: #909399;
+        color: var(--cs-muted);
       }
     }
   }
@@ -492,14 +493,14 @@ function getStatusText(status: string) {
   align-items: center;
   gap: 12px;
   padding: 12px;
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   border-radius: 8px;
 
   .worker-avatar {
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    background: var(--el-color-primary);
+    background: var(--cs-primary);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -512,7 +513,7 @@ function getStatusText(status: string) {
 
     .worker-name {
       font-weight: 600;
-      color: #303133;
+      color: var(--cs-text);
       display: flex;
       align-items: center;
       gap: 8px;
@@ -520,7 +521,7 @@ function getStatusText(status: string) {
 
     .worker-meta {
       font-size: 12px;
-      color: #909399;
+      color: var(--cs-muted);
       display: flex;
       gap: 12px;
     }
@@ -533,7 +534,7 @@ function getStatusText(status: string) {
 
     .performance-score {
       font-size: 12px;
-      color: #67C23A;
+      color: var(--cs-success);
       font-weight: 600;
     }
   }
@@ -546,7 +547,7 @@ function getStatusText(status: string) {
 
 .worker-select-item {
   padding: 8px 0;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 1px solid var(--cs-border);
 
   &:last-child {
     border-bottom: none;
@@ -563,7 +564,7 @@ function getStatusText(status: string) {
 
     .worker-role {
       font-size: 12px;
-      color: #909399;
+      color: var(--cs-muted);
     }
   }
 }

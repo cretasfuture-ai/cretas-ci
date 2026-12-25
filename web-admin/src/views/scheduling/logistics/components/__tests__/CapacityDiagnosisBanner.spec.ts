@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest';
 import type { CapacityDiagnosis } from '@/api/logistics';
 import CapacityDiagnosisBanner from '../CapacityDiagnosisBanner.vue';
 
-/** el-alert 只关心少数几个我们用到的 prop/slot —— 用最小 stub 代替真组件（同项目既有惯例，见
+/** CompatAlert 只关心少数几个我们用到的 prop/slot —— 用最小 stub 代替真组件（同项目既有惯例，见
  * OpinionInputDialog.spec.ts），非声明的 attrs（data-testid/data-verdict/type/closable）
  * 靠 Vue attrs fallthrough 落在根节点上，断言时能照常取到。 */
 const globalStubs = {
   // 不声明 props —— 让 type/closable/show-icon/data-testid/data-verdict 全部走 Vue attrs
   // fallthrough 落在根节点上，断言时能直接用 attributes() 取到（同项目既有 stub 惯例的简化版）。
-  'el-alert': {
-    template: '<div class="el-alert"><slot name="title" /><slot /></div>',
+  CompatAlert: {
+    template: '<div class="compat-alert"><slot name="title" /><slot /></div>',
   },
 };
 

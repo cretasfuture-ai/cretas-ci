@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue';
+import { CompatAlert } from '@/components/compat';
 import { useT } from '@/i18n-pilot/useT';
 import { getSchedulingReadiness, type SchedulingReadiness } from '@/api/schedulingDiagnosticsApi';
 
@@ -95,11 +96,11 @@ function inputLabel(field: string): string {
 </script>
 
 <template>
-  <el-card class="scheduling-diagnostics-panel" shadow="never" v-loading="loading">
+  <UCard class="scheduling-diagnostics-panel" :class="{ 'pointer-events-none opacity-60': loading }" :aria-busy="loading || undefined">
     <template #header><span>排程输入检查（只读，当前批次）</span></template>
-    <el-alert v-if="errorMessage" :title="errorMessage" type="error" :closable="false" />
+    <CompatAlert v-if="errorMessage" :title="errorMessage" type="error" :closable="false" />
     <template v-else-if="readiness">
-      <el-alert :title="`${statusLabel(readiness.status)}：${readiness.reason}`" :type="readiness.readyForAutomation ? 'success' : 'warning'" :closable="false" />
+      <CompatAlert :title="`${statusLabel(readiness.status)}：${readiness.reason}`" :type="readiness.readyForAutomation ? 'success' : 'warning'" :closable="false" />
       <div class="diagnostic-row"><strong>产线</strong><span>{{ readiness.productionLine.id || '未选择' }} · {{ readiness.productionLine.reason }}</span></div>
       <div class="diagnostic-row"><strong>批次</strong><span>{{ readiness.batch.id || '未选择' }} · {{ readiness.batch.reason }}</span></div>
       <div class="diagnostic-row"><strong>概率来源</strong><span>{{ sourceLabel(readiness.probability.origin) }} · {{ reasonLabel(readiness.probability.reason) }}</span></div>
@@ -108,12 +109,12 @@ function inputLabel(field: string): string {
       </div>
     </template>
     <span v-else class="empty-state">尚未取得检查结果</span>
-  </el-card>
+  </UCard>
 </template>
 
 <style scoped>
-.diagnostic-row { display: flex; gap: 12px; margin-top: 10px; color: var(--el-text-color-regular); }
-.diagnostic-row strong { min-width: 72px; color: var(--el-text-color-primary); }
-.missing-inputs { margin-top: 10px; color: var(--el-color-warning); font-size: 13px; }
-.empty-state { color: var(--el-text-color-secondary); }
+.diagnostic-row { display: flex; gap: 12px; margin-top: 10px; color: var(--cs-muted); }
+.diagnostic-row strong { min-width: 72px; color: var(--cs-text); }
+.missing-inputs { margin-top: 10px; color: var(--cs-warning); font-size: 13px; }
+.empty-state { color: var(--cs-muted); }
 </style>

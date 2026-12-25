@@ -1,5 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCheckbox,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatTag,
+} from '@/components/compat';
 import { vReveal } from '@/composables/useReveal';
 import type { RouteTrip, StoreOrder, Vehicle } from '../types';
 import { etaLabel, parseWindow, tripEtas, type StopEta } from '../routeEta';
@@ -249,7 +259,7 @@ function moveToTrip(trip: RouteTrip, storeId: string, event: Event): void {
 
 <template>
   <section data-testid="confirm-step" class="confirm-step">
-    <el-alert
+    <CompatAlert
       v-if="error"
       data-testid="confirm-error-alert"
       type="error"
@@ -262,19 +272,19 @@ function moveToTrip(trip: RouteTrip, storeId: string, event: Event): void {
     <header class="confirm-head">
       <div><p>第三步</p><h2>人工确认</h2><span>为每个车次匹配车辆、司机，核对配送顺序后逐一确认（或一键确认全部）。</span></div>
       <div class="confirm-head-actions">
-        <el-button
+        <CompatButton
           v-if="selectedDraftCount > 0 || batchConfirming"
           data-testid="confirm-selected-trips"
           :loading="batchConfirming"
           :disabled="batchConfirming"
           @click="confirmSelectedTrips"
-        >{{ batchConfirming ? '确认中…' : `确认选中（${selectedDraftCount}）` }}</el-button>
-        <el-button
+        >{{ batchConfirming ? '确认中…' : `确认选中（${selectedDraftCount}）` }}</CompatButton>
+        <CompatButton
           v-if="confirmableTrips.length > 0 && unmatchedCount === 0"
           type="primary"
           data-testid="confirm-all-trips"
           @click="emit('confirm-all')"
-        >一键确认全部（{{ confirmableTrips.length }}）</el-button>
+        >一键确认全部（{{ confirmableTrips.length }}）</CompatButton>
       </div>
     </header>
 
@@ -287,18 +297,18 @@ function moveToTrip(trip: RouteTrip, storeId: string, event: Event): void {
         <div class="cp-item" :class="{ warn: unmatchedCount > 0 }"><span class="cp-value">{{ unmatchedCount }}</span><span class="cp-label">待匹配车辆/司机</span></div>
       </div>
 
-      <el-radio-group
+      <CompatRadioGroup
         :model-value="statusFilter"
         size="small"
         data-testid="confirm-status-filter"
         class="confirm-filter"
         @update:model-value="setStatusFilter"
       >
-        <el-radio-button label="all">全部 {{ totalTrips }}</el-radio-button>
-        <el-radio-button label="draft">待确认 {{ confirmableTrips.length }}</el-radio-button>
-        <el-radio-button label="unmatched">待匹配 {{ unmatchedTripsList.length }}</el-radio-button>
-        <el-radio-button label="confirmed">已确认 {{ confirmedTripsList.length }}</el-radio-button>
-      </el-radio-group>
+        <CompatRadioButton label="all">全部 {{ totalTrips }}</CompatRadioButton>
+        <CompatRadioButton label="draft">待确认 {{ confirmableTrips.length }}</CompatRadioButton>
+        <CompatRadioButton label="unmatched">待匹配 {{ unmatchedTripsList.length }}</CompatRadioButton>
+        <CompatRadioButton label="confirmed">已确认 {{ confirmedTripsList.length }}</CompatRadioButton>
+      </CompatRadioGroup>
     </div>
 
     <p v-if="totalTrips === 0" class="empty-hint" data-testid="confirm-empty">还没有生成任何车次，请先回到「查看路线」生成配送方案。</p>
@@ -307,7 +317,7 @@ function moveToTrip(trip: RouteTrip, storeId: string, event: Event): void {
     <div v-else class="trip-table" data-testid="confirm-trip-table">
       <div class="tt-head tt-grid">
         <span class="tt-check">
-          <el-checkbox
+          <CompatCheckbox
             :model-value="allSelectableSelected"
             :indeterminate="someSelectableSelected"
             :disabled="selectableTrips.length === 0 || batchConfirming"
@@ -336,7 +346,7 @@ function moveToTrip(trip: RouteTrip, storeId: string, event: Event): void {
       >
         <div class="tt-row-main tt-grid" @click="emit('select-trip', trip.id)">
           <span class="tt-cell tt-check" @click.stop>
-            <el-checkbox
+            <CompatCheckbox
               :model-value="selectedIds.has(trip.id)"
               :disabled="trip.status !== 'draft' || batchConfirming"
               aria-label="选中该车次"
@@ -354,36 +364,38 @@ function moveToTrip(trip: RouteTrip, storeId: string, event: Event): void {
           </button>
           <span class="tt-cell" data-field="门店数">{{ trip.storeIds.length }} 店</span>
           <span class="tt-cell" data-field="里程">{{ trip.totalDistanceKm.toFixed(1) }} km</span>
-          <span class="tt-cell" data-field="装载"><el-tag :type="loadRateTagType(trip.loadRate)" size="small">{{ Math.round(trip.loadRate * 100) }}%</el-tag></span>
+          <span class="tt-cell" data-field="装载"><CompatTag :type="loadRateTagType(trip.loadRate)" size="small">{{ Math.round(trip.loadRate * 100) }}%</CompatTag></span>
           <span class="tt-cell tt-preview" data-field="配送顺序">{{ storesPreview(trip) }}</span>
           <span class="tt-cell" data-field="车辆" @click.stop>
-            <el-select
+            <CompatSelect
+              class="tt-select"
               :model-value="trip.vehicleId"
               clearable
               size="small"
               placeholder="待匹配车辆"
               data-testid="confirm-vehicle-select"
-              @update:model-value="emit('assign-vehicle', trip.id, $event)"
+              @update:model-value="(val) => emit('assign-vehicle', trip.id, val ? String(val) : null)"
             >
-              <el-option v-for="v in vehicles" :key="v.id" :label="`${v.plate} · ${v.capacityCbm}m³`" :value="v.id" />
-            </el-select>
+              <CompatOption v-for="v in vehicles" :key="v.id" :label="`${v.plate} · ${v.capacityCbm}m³`" :value="v.id" />
+            </CompatSelect>
           </span>
           <span class="tt-cell" data-field="司机" @click.stop>
-            <el-select
+            <CompatSelect
+              class="tt-select"
               :model-value="trip.driverId"
               clearable
               size="small"
               placeholder="请选择司机"
               data-testid="confirm-driver-select"
               :disabled="!trip.vehicleId"
-              @update:model-value="emit('assign-driver', trip.id, $event)"
+              @update:model-value="(val) => emit('assign-driver', trip.id, val ? String(val) : null)"
             >
-              <el-option v-for="v in driverOptions(trip)" :key="v.driverId ?? ''" :label="v.driverName" :value="v.driverId" />
-            </el-select>
+              <CompatOption v-for="v in driverOptions(trip)" :key="v.driverId ?? ''" :label="v.driverName" :value="v.driverId" />
+            </CompatSelect>
           </span>
           <span class="tt-cell" data-field="状态"><span :class="['tc-status', `status-${trip.status}`]">{{ statusLabels[trip.status] }}</span></span>
           <span class="tt-cell tt-actions" data-field="操作" @click.stop>
-            <el-button
+            <CompatButton
               type="primary"
               size="small"
               :plain="trip.status === 'confirmed'"
@@ -391,7 +403,7 @@ function moveToTrip(trip: RouteTrip, storeId: string, event: Event): void {
               :loading="confirmingIds.has(trip.id)"
               :disabled="trip.status !== 'draft' || confirmingIds.has(trip.id) || batchConfirming"
               @click="onConfirmTrip(trip.id)"
-            >{{ trip.status === 'confirmed' ? '✓ 已确认' : (confirmingIds.has(trip.id) ? '确认中…' : '确认') }}</el-button>
+            >{{ trip.status === 'confirmed' ? '✓ 已确认' : (confirmingIds.has(trip.id) ? '确认中…' : '确认') }}</CompatButton>
           </span>
         </div>
 
@@ -407,8 +419,8 @@ function moveToTrip(trip: RouteTrip, storeId: string, event: Event): void {
                 <span v-if="etaAt(trip.id, i)?.etaMin != null" class="store-eta">{{ etaLabel(etaAt(trip.id, i)) }}<span v-if="etaAt(trip.id, i)?.late"> · 迟到</span></span>
               </div>
               <div class="stop-actions">
-                <el-button text size="small" :disabled="i === 0" @click.stop="emit('move-store', trip.id, storeId, -1)">上移</el-button>
-                <el-button text size="small" :disabled="i === trip.storeIds.length - 1" @click.stop="emit('move-store', trip.id, storeId, 1)">下移</el-button>
+                <CompatButton text size="small" :disabled="i === 0" @click.stop="emit('move-store', trip.id, storeId, -1)">上移</CompatButton>
+                <CompatButton text size="small" :disabled="i === trip.storeIds.length - 1" @click.stop="emit('move-store', trip.id, storeId, 1)">下移</CompatButton>
                 <select
                   v-if="otherTrips(trip).length"
                   class="move-to-trip-select"
@@ -478,7 +490,7 @@ function moveToTrip(trip: RouteTrip, storeId: string, event: Event): void {
 .tt-head .tt-grid > *:not(:last-child)::after { top: -11px; bottom: -11px; }
 
 .tt-cell { min-width: 0; color: #1a2332; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.tt-cell .el-select { width: 100%; }
+.tt-cell .tt-select { width: 100%; }
 .tt-check { display: flex; align-items: center; }
 
 .tt-route { display: flex; align-items: center; gap: 6px; padding: 0; color: #1a2332; font-size: 13.5px; font-weight: 750; background: none; border: none; cursor: pointer; text-align: left; font-family: inherit; }

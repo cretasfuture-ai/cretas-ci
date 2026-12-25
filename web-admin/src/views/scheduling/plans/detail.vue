@@ -22,21 +22,26 @@ import {
   type ScheduleTaskTimelineEntry,
   type DailyAllocationDelay
 } from '@/api/scheduling';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInputNumber,
+  CompatProgress,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSchedulingFeedback } from '../schedulingFeedback';
 import ChartInsight from '@/views/smart-bi/components/ChartInsight.vue';
 import { buildGanttInsight, ganttBarKind, type GanttItem } from '@/utils/chartPageInsights';
-import {
-  ArrowLeft,
-  Refresh,
-  Timer,
-  User,
-  Operation,
-  Check,
-  Edit,
-  Loading
-} from '@element-plus/icons-vue';
 import echarts from '@/utils/echarts';
 import SchedulingDiagnosticsPanel from './SchedulingDiagnosticsPanel.vue';
+
+const { notify, confirmBox, promptBox } = useSchedulingFeedback();
 
 const route = useRoute();
 const router = useRouter();
@@ -170,7 +175,7 @@ async function recordAdjustmentReason() {
   if (!targetFactory || !targetPlan || plan.value?.id !== targetPlan || recordingReason.value) return;
   recordingReason.value = true;
   try {
-    const { value } = await ElMessageBox.prompt(
+    const { value } = await promptBox(
       '仅保存调整原因，不修改时间或资源，也不会重算排程或恢复交期。',
       '记录调整原因',
       { confirmButtonText: '保存原因', cancelButtonText: '取消', inputType: 'textarea',
@@ -181,12 +186,12 @@ async function recordAdjustmentReason() {
     if (!reason || targetFactory !== factoryId.value || targetPlan !== planId.value) return;
     const response = await reschedule(targetFactory, { planId: targetPlan, reason });
     if (!response.success) {
-      ElMessage.error(response.message || '调整原因未保存');
+      notify.error(response.message || '调整原因未保存');
       return;
     }
     if (targetFactory !== factoryId.value || targetPlan !== planId.value) return;
     await loadData();
-    ElMessage.success('已记录调整原因，排程时间和资源未改变');
+    notify.success('已记录调整原因，排程时间和资源未改变');
   } catch (error: unknown) {
     if (error !== 'cancel' && error !== 'close') console.error('记录调整原因失败:', error);
   } finally {
@@ -251,7 +256,7 @@ async function loadData(silent = false) {
   } catch (error: any) {
     console.error('加载失败:', error);
     if (!silent) {
-      if (!error?.actionHint) ElMessage.error('加载数据失败');
+      if (!error?.actionHint) notify.error('加载数据失败');
     }
   } finally {
     loading.value = false;
@@ -293,9 +298,9 @@ function updateGanttChart() {
     // 颜色规则与分析共用 ganttBarKind：完成概率缺失（未知）不再按 0 标红
     const kind = ganttBarKind({ status: s.status, prob: s.predictedCompletionProb ?? null });
     const color: string =
-      kind === 'completed' ? '#67C23A'
-        : kind === 'in_progress' ? '#E6A23C'
-          : kind === 'risk' ? '#F56C6C'
+      kind === 'completed' ? CS_TOKENS.success
+        : kind === 'in_progress' ? CS_TOKENS.warning
+          : kind === 'risk' ? CS_TOKENS.danger
             : CS_TOKENS.primary;
 
     return {
@@ -458,11 +463,11 @@ function formatProbability(prob: number) {
 }
 
 function getProbabilityColor(prob: number | null | undefined) {
-  if (prob === null || prob === undefined) return '#909399';
-  if (prob >= 0.9) return '#67C23A';
-  if (prob >= 0.7) return '#E6A23C';
-  if (prob >= 0.5) return '#F56C6C';
-  return '#909399';
+  if (prob === null || prob === undefined) return CS_TOKENS.muted;
+  if (prob >= 0.9) return CS_TOKENS.success;
+  if (prob >= 0.7) return CS_TOKENS.warning;
+  if (prob >= 0.5) return CS_TOKENS.danger;
+  return CS_TOKENS.muted;
 }
 
 function getRiskLevel(prob: number | null | undefined) {
@@ -476,7 +481,7 @@ function getRiskLevel(prob: number | null | undefined) {
 
 async function handleStartSchedule(schedule: LineSchedule) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认开始 "${schedule.batchNumber}" 的生产吗？`,
       '开始生产',
       { type: 'info' }
@@ -485,12 +490,12 @@ async function handleStartSchedule(schedule: LineSchedule) {
     loading.value = true;
     const response = await startSchedule(factoryId.value!, schedule.id);
     if (response.success) {
-      ElMessage.success('已开始生产');
+      notify.success('已开始生产');
       loadData();
     }
   } catch (error: any) {
     // Interceptor already shows specific sticky toast for ApiError.
-    if (error !== 'cancel') console.error('操作失败:', error);
+    if (error !== 'cancel' && error !== 'close') console.error('操作失败:', error);
   } finally {
     loading.value = false;
   }
@@ -513,7 +518,7 @@ async function submitProgress() {
       progressValue.value
     );
     if (response.success) {
-      ElMessage.success('进度已更新');
+      notify.success('进度已更新');
       progressDialogVisible.value = false;
       loadData();
     }
@@ -527,7 +532,7 @@ async function submitProgress() {
 
 async function handleCompleteSchedule(schedule: LineSchedule) {
   try {
-    const { value: quantity } = await ElMessageBox.prompt(
+    const { value: quantity } = await promptBox(
       '请输入实际完成数量',
       '完成生产',
       {
@@ -542,12 +547,12 @@ async function handleCompleteSchedule(schedule: LineSchedule) {
     loading.value = true;
     const response = await completeSchedule(factoryId.value!, schedule.id, Number(quantity));
     if (response.success) {
-      ElMessage.success('已完成生产');
+      notify.success('已完成生产');
       loadData();
     }
   } catch (error: any) {
     // Interceptor already shows specific sticky toast for ApiError.
-    if (error !== 'cancel') console.error('操作失败:', error);
+    if (error !== 'cancel' && error !== 'close') console.error('操作失败:', error);
   } finally {
     loading.value = false;
   }
@@ -555,25 +560,25 @@ async function handleCompleteSchedule(schedule: LineSchedule) {
 </script>
 
 <template>
-  <div class="plan-detail-page" v-loading="loading">
+  <div class="plan-detail-page" :class="{ 'pointer-events-none opacity-60': loading }" :aria-busy="loading || undefined">
     <!-- 页面头部 -->
     <div class="page-header">
       <div class="header-left">
-        <el-button :icon="ArrowLeft" @click="goBack">返回</el-button>
+        <CompatButton icon="i-lucide-arrow-left" @click="goBack">返回</CompatButton>
         <h1>调度计划详情</h1>
-        <el-tag v-if="plan" :type="getStatusType(plan.status)" size="large">
+        <CompatTag v-if="plan" :type="getStatusType(plan.status)" size="large">
           {{ getStatusText(plan.status) }}
-        </el-tag>
+        </CompatTag>
       </div>
       <div class="header-right">
-        <el-button v-if="canRecordReason && plan" data-testid="record-adjustment-reason"
-          :disabled="loading || recordingReason" @click="recordAdjustmentReason">记录调整原因</el-button>
-        <el-button :icon="Refresh" @click="loadData(false)">刷新</el-button>
+        <CompatButton v-if="canRecordReason && plan" data-testid="record-adjustment-reason"
+          :disabled="loading || recordingReason" @click="recordAdjustmentReason">记录调整原因</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="loadData(false)">刷新</CompatButton>
       </div>
     </div>
 
     <div v-if="apsWarnings.length" class="aps-warnings" data-testid="aps-warnings">
-      <el-alert
+      <CompatAlert
         v-for="(warning, index) in apsWarnings"
         :key="index"
         :title="warning"
@@ -581,47 +586,47 @@ async function handleCompleteSchedule(schedule: LineSchedule) {
         show-icon
         :closable="false"
       />
-      <el-button v-if="warningsMentionProcessSetup" type="primary" link @click="goWorkProcesses">
+      <CompatButton v-if="warningsMentionProcessSetup" type="primary" link @click="goWorkProcesses">
         去工序管理填预计工时
-      </el-button>
+      </CompatButton>
     </div>
 
-    <el-card v-if="plan" data-testid="plan-notes">
+    <UCard v-if="plan" data-testid="plan-notes">
       <template #header>计划备注与调整原因</template>
       <p>这里只记录原因，排程时间和资源未改变。</p>
       <p style="white-space: pre-wrap">{{ plan.notes || '暂无备注' }}</p>
-    </el-card>
+    </UCard>
 
     <!-- 计划概览 -->
     <div class="plan-overview" v-if="plan">
-      <el-card class="overview-card">
+      <UCard class="overview-card" :ui="{ body: 'p-5' }">
         <div class="overview-item">
-          <el-icon class="overview-icon"><Timer /></el-icon>
+          <CompatIcon class="overview-icon" icon="i-lucide-timer" />
           <div class="overview-content">
             <div class="overview-label">计划日期</div>
             <div class="overview-value">{{ plan.planDate }}</div>
           </div>
         </div>
-      </el-card>
-      <el-card class="overview-card">
+      </UCard>
+      <UCard class="overview-card" :ui="{ body: 'p-5' }">
         <div class="overview-item">
-          <el-icon class="overview-icon"><Operation /></el-icon>
+          <CompatIcon class="overview-icon" icon="i-lucide-settings-2" />
           <div class="overview-content">
             <div class="overview-label">批次数 / 排程数</div>
             <div class="overview-value">{{ plan.totalBatches }} / {{ plan.lineSchedules?.length || 0 }}</div>
           </div>
         </div>
-      </el-card>
-      <el-card class="overview-card">
+      </UCard>
+      <UCard class="overview-card" :ui="{ body: 'p-5' }">
         <div class="overview-item">
-          <el-icon class="overview-icon"><User /></el-icon>
+          <CompatIcon class="overview-icon" icon="i-lucide-user" />
           <div class="overview-content">
             <div class="overview-label">工人数</div>
             <div class="overview-value">{{ plan.totalWorkers }}</div>
           </div>
         </div>
-      </el-card>
-      <el-card class="overview-card">
+      </UCard>
+      <UCard class="overview-card" :ui="{ body: 'p-5' }">
         <div class="overview-item">
           <div
             class="probability-gauge"
@@ -636,104 +641,104 @@ async function handleCompleteSchedule(schedule: LineSchedule) {
             </div>
           </div>
         </div>
-      </el-card>
+      </UCard>
     </div>
 
     <!-- 甘特图 -->
-    <el-card class="gantt-card">
+    <UCard class="gantt-card">
       <template #header>
         <div class="card-header">
           <span>排程甘特图</span>
           <div class="legend">
-            <span class="legend-item"><span class="legend-color" style="background: var(--el-color-primary)"></span>待开始</span>
-            <span class="legend-item"><span class="legend-color" style="background: #E6A23C"></span>进行中</span>
-            <span class="legend-item"><span class="legend-color" style="background: #67C23A"></span>已完成</span>
-            <span class="legend-item"><span class="legend-color" style="background: #F56C6C"></span>延期/风险</span>
+            <span class="legend-item"><span class="legend-color" style="background: var(--cs-primary)"></span>待开始</span>
+            <span class="legend-item"><span class="legend-color" style="background: var(--cs-warning)"></span>进行中</span>
+            <span class="legend-item"><span class="legend-color" style="background: var(--cs-success)"></span>已完成</span>
+            <span class="legend-item"><span class="legend-color" style="background: var(--cs-danger)"></span>延期/风险</span>
           </div>
         </div>
       </template>
       <div ref="ganttContainer" class="gantt-container"></div>
       <ChartInsight :insight="ganttInsight" depth="detailed" class="gantt-insight" data-testid="gantt-insight" />
-    </el-card>
+    </UCard>
 
     <!-- 排程列表 -->
-    <el-card class="schedule-card">
+    <UCard class="schedule-card">
       <template #header>
         <span>排程列表</span>
       </template>
-      <el-table :data="plan?.lineSchedules || []" stripe border>
-        <el-table-column prop="productionLineName" label="产线" width="150" />
-        <el-table-column label="批次 / 计划" width="160">
+      <CompatTable :data="plan?.lineSchedules || []" stripe border>
+        <CompatTableColumn prop="productionLineName" label="产线" width="150" />
+        <CompatTableColumn label="批次 / 计划" width="160">
           <template #default="{ row }">{{ scheduleLabel(row) }}</template>
-        </el-table-column>
-        <el-table-column label="时间" width="200">
+        </CompatTableColumn>
+        <CompatTableColumn label="时间" width="200">
           <template #default="{ row }">{{ scheduleTimeText(row) }}</template>
-        </el-table-column>
-        <el-table-column label="进度" width="180">
+        </CompatTableColumn>
+        <CompatTableColumn label="进度" width="180">
           <template #default="{ row }">
-            <el-progress
+            <CompatProgress
               :percentage="row.completionRate || 0"
               :stroke-width="10"
             />
             <span class="progress-text">{{ row.completedQuantity ?? '未知' }}/{{ row.targetQuantity ?? '未知' }}</span>
           </template>
-        </el-table-column>
-        <el-table-column label="工人" width="80" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="工人" width="80" align="center">
           <template #default="{ row }">{{ row.assignedWorkerCount ?? '未知' }}</template>
-        </el-table-column>
-        <el-table-column prop="predictedCompletionProb" label="完成概率" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="predictedCompletionProb" label="完成概率" width="100" align="center">
           <template #default="{ row }">
             <span :style="{ color: getProbabilityColor(row.predictedCompletionProb), fontWeight: 600 }">
               {{ formatProbability(row.predictedCompletionProb) }}
             </span>
           </template>
-        </el-table-column>
-        <el-table-column prop="status" label="状态" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="status" label="状态" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="getStatusType(row.status)" size="small">
+            <CompatTag :type="getStatusType(row.status)" size="small">
               {{ getStatusText(row.status) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="180" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button
+            <CompatButton
               v-if="row.status === 'pending'"
               type="primary"
               link
               size="small"
-              :icon="Loading"
+              icon="i-lucide-play"
               @click="handleStartSchedule(row)"
             >
               开始
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="row.status === 'in_progress'"
               type="warning"
               link
               size="small"
-              :icon="Edit"
+              icon="i-lucide-pencil"
               @click="handleUpdateProgress(row)"
             >
               更新进度
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="row.status === 'in_progress'"
               type="success"
               link
               size="small"
-              :icon="Check"
+              icon="i-lucide-check"
               @click="handleCompleteSchedule(row)"
             >
               完成
-            </el-button>
+            </CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- 自动排程 (按日产能): 哪天做哪个计划、做多少 -->
-    <el-card v-if="dailySchedules.length" class="timeline-card" data-testid="daily-allocations">
+    <UCard v-if="dailySchedules.length" class="timeline-card" data-testid="daily-allocations">
       <template #header>
         <span>按天排程 — 哪天做哪个计划、做多少</span>
       </template>
@@ -765,24 +770,24 @@ async function handleCompleteSchedule(schedule: LineSchedule) {
           </ul>
         </li>
       </ul>
-      <el-table :data="dailyRows" size="small" border row-key="key">
-        <el-table-column label="日期" width="120">
+      <CompatTable :data="dailyRows" size="small" border row-key="key">
+        <CompatTableColumn label="日期" width="120">
           <template #default="{ row }">{{ row.date }}</template>
-        </el-table-column>
-        <el-table-column label="计划" min-width="160">
+        </CompatTableColumn>
+        <CompatTableColumn label="计划" min-width="160">
           <template #default="{ row }">{{ row.label }}</template>
-        </el-table-column>
-        <el-table-column label="做多少" width="160">
+        </CompatTableColumn>
+        <CompatTableColumn label="做多少" width="160">
           <template #default="{ row }">{{ formatQty(row.quantity) }} {{ row.unit }}</template>
-        </el-table-column>
-        <el-table-column label="占当天产能" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="占当天产能" width="120">
           <template #default="{ row }">{{ formatShare(row.share) }}</template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- 旧的自动排程 (v1 按工艺图): 每条排程的工序时间线 -->
-    <el-card
+    <UCard
       v-for="schedule in timelineSchedules"
       :key="`timeline-${schedule.id}`"
       class="timeline-card"
@@ -791,21 +796,21 @@ async function handleCompleteSchedule(schedule: LineSchedule) {
       <template #header>
         <span>工序时间 — {{ scheduleLabel(schedule) }}（{{ schedule.productionLineName || '产线未标明' }}）</span>
       </template>
-      <el-table :data="schedule.taskTimeline || []" size="small" border>
-        <el-table-column label="工序" min-width="160">
+      <CompatTable :data="schedule.taskTimeline || []" size="small" border>
+        <CompatTableColumn label="工序" min-width="160">
           <template #default="{ row }">{{ row.processOrder }}. {{ row.taskName }}</template>
-        </el-table-column>
-        <el-table-column label="开始" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="开始" width="120">
           <template #default="{ row }">{{ formatTimelineTime(row.start) }}</template>
-        </el-table-column>
-        <el-table-column label="结束" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="结束" width="120">
           <template #default="{ row }">{{ formatTimelineTime(row.end) }}</template>
-        </el-table-column>
-        <el-table-column label="状态" width="160">
+        </CompatTableColumn>
+        <CompatTableColumn label="状态" width="160">
           <template #default="{ row }">{{ timelineStatusText(row.status) }}</template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <template v-if="factoryId && plan">
       <!-- 输入检查/概率是按批次算的; 按天排的计划级排程没有批次, 不显示 (原来误报「产线或批次不属于当前工厂」) -->
@@ -818,37 +823,37 @@ async function handleCompleteSchedule(schedule: LineSchedule) {
     </template>
 
     <!-- 进度更新对话框 -->
-    <el-dialog v-model="progressDialogVisible" title="更新进度" width="400px">
+    <CompatDialog v-model="progressDialogVisible" title="更新进度" width="400px">
       <div v-if="selectedSchedule">
-        <el-form label-width="100px">
-          <el-form-item label="批次号">
+        <CompatForm label-width="100px">
+          <CompatFormItem label="批次号">
             <span>{{ selectedSchedule.batchNumber }}</span>
-          </el-form-item>
-          <el-form-item label="目标数量">
+          </CompatFormItem>
+          <CompatFormItem label="目标数量">
             <span>{{ selectedSchedule.targetQuantity }}</span>
-          </el-form-item>
-          <el-form-item label="已完成数量">
-            <el-input-number
+          </CompatFormItem>
+          <CompatFormItem label="已完成数量">
+            <CompatInputNumber
               v-model="progressValue"
               :min="0"
               :max="selectedSchedule.targetQuantity"
               :step="1"
             />
-          </el-form-item>
-        </el-form>
+          </CompatFormItem>
+        </CompatForm>
       </div>
       <template #footer>
-        <el-button @click="progressDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="submitProgress" :loading="loading">确定</el-button>
+        <CompatButton @click="progressDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" @click="submitProgress" :loading="loading">确定</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <style lang="scss" scoped>
 .plan-detail-page {
   padding: 20px;
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   min-height: 100%;
 }
 
@@ -866,7 +871,7 @@ async function handleCompleteSchedule(schedule: LineSchedule) {
     h1 {
       font-size: 20px;
       font-weight: 600;
-      color: #303133;
+      color: var(--cs-text);
       margin: 0;
     }
   }
@@ -887,12 +892,6 @@ async function handleCompleteSchedule(schedule: LineSchedule) {
   }
 }
 
-.overview-card {
-  :deep(.el-card__body) {
-    padding: 20px;
-  }
-}
-
 .overview-item {
   display: flex;
   align-items: center;
@@ -900,20 +899,20 @@ async function handleCompleteSchedule(schedule: LineSchedule) {
 
   .overview-icon {
     font-size: 32px;
-    color: var(--el-color-primary);
+    color: var(--cs-primary);
   }
 
   .overview-content {
     .overview-label {
       font-size: 12px;
-      color: #909399;
+      color: var(--cs-muted);
       margin-bottom: 4px;
     }
 
     .overview-value {
       font-size: 20px;
       font-weight: 600;
-      color: #303133;
+      color: var(--cs-text);
     }
   }
 
@@ -926,8 +925,8 @@ async function handleCompleteSchedule(schedule: LineSchedule) {
     justify-content: center;
     font-size: 16px;
     font-weight: 700;
-    color: var(--prob-color, #67C23A);
-    border: 4px solid var(--prob-color, #67C23A);
+    color: var(--prob-color, var(--cs-success));
+    border: 4px solid var(--prob-color, var(--cs-success));
   }
 }
 
@@ -948,7 +947,7 @@ async function handleCompleteSchedule(schedule: LineSchedule) {
         align-items: center;
         gap: 4px;
         font-size: 12px;
-        color: #606266;
+        color: var(--cs-muted);
 
         .legend-color {
           width: 12px;
@@ -967,7 +966,7 @@ async function handleCompleteSchedule(schedule: LineSchedule) {
 .schedule-card {
   .progress-text {
     font-size: 12px;
-    color: #909399;
+    color: var(--cs-muted);
     margin-left: 8px;
   }
 }
@@ -986,7 +985,7 @@ async function handleCompleteSchedule(schedule: LineSchedule) {
 .daily-capacity-summary {
   margin: 0 0 12px;
   padding-left: 18px;
-  color: #606266;
+  color: var(--cs-muted);
   font-size: 13px;
   line-height: 1.8;
 }
@@ -994,10 +993,10 @@ async function handleCompleteSchedule(schedule: LineSchedule) {
 .daily-constraint-list {
   margin: 2px 0 6px;
   padding-left: 18px;
-  color: #b88230;
+  color: var(--cs-warning);
 }
 
 .daily-constraint-notes {
-  color: #909399;
+  color: var(--cs-muted);
 }
 </style>

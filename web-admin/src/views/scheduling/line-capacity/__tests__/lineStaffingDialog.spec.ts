@@ -3,17 +3,26 @@
  * 每条产线可配最少人数 / 最多人数 / 所需技能等级; 界面要说清楚用在插单、不够只提示不拦、不填不比较。
  * 不 mock element-plus: 弹窗 / 数字框 / 按钮禁用正是用户实际碰到的东西。
  */
+import { defineComponent, h, type PropType } from 'vue';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
-import ElementPlus from 'element-plus';
+import type { TableColumn, TableRow } from '@nuxt/ui/components/Table.vue';
+import { nuxtUiStubs } from '@/__tests__/helpers/nuxtUiStubs';
 
 const harness = vi.hoisted(() => ({ get: vi.fn(), setStaffing: vi.fn(), getLines: vi.fn() }));
+const feedback = vi.hoisted(() => ({
+  notify: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() },
+  confirmBox: vi.fn(),
+  alertBox: vi.fn(),
+  promptBox: vi.fn(),
+}));
 
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006' }) }));
 vi.mock('@/store/modules/permission', () => ({
   usePermissionStore: () => ({ canWrite: () => true }),
 }));
 vi.mock('@/api/request', () => ({ get: harness.get }));
+vi.mock('../../schedulingFeedback', () => ({ useSchedulingFeedback: () => feedback }));
 vi.mock('@/api/scheduling', () => ({
   getProductionLines: harness.getLines,
   createProductionLine: vi.fn(),
@@ -32,11 +41,56 @@ const LINES = [
   { id: 'L2', name: 'QA-卤制二线', status: 'active', standardWorkers: 4, maxWorkers: 8, requiredSkillLevel: 3 },
 ];
 
+const tableStub = defineComponent({
+  props: {
+    data: { type: Array as PropType<Record<string, unknown>[]>, default: () => [] },
+    columns: { type: Array as PropType<TableColumn<Record<string, unknown>>[]>, default: () => [] },
+    getRowId: Function as PropType<(row: Record<string, unknown>, index: number) => string>,
+  },
+  setup(props) {
+    return () => h('table', [
+      h('thead', [h('tr', props.columns.map(col => h('th', typeof col.header === 'function' ? col.header({} as never) : String(col.header ?? ''))))]),
+      h('tbody', props.data.map((item, index) => h('tr', props.columns.map(col => {
+        const row = { original: item, index, id: props.getRowId?.(item, index) ?? String(index) } as TableRow<Record<string, unknown>>;
+        const value = 'accessorFn' in col && typeof col.accessorFn === 'function' ? col.accessorFn(item, index) : undefined;
+        return h('td', typeof col.cell === 'function' ? [col.cell({ row, getValue: () => value } as never)] : String(value ?? ''));
+      })))),
+    ]);
+  },
+});
+const cardStub = { template: '<section><slot name="header" /><slot /></section>' };
+const dialogStub = {
+  props: ['modelValue', 'title'],
+  template: '<section v-if="modelValue" role="dialog" class="compat-dialog" :aria-label="title"><h2>{{ title }}</h2><slot /><slot name="footer" /></section>',
+};
+const formItemStub = {
+  props: ['label', 'error'],
+  template: '<div class="compat-form-item"><label class="compat-form-item__label">{{ label }}</label><slot /></div>',
+};
+const inputNumberStub = {
+  props: ['modelValue'],
+  emits: ['update:modelValue'],
+  template: '<div class="compat-input-number"><input type="number" :value="modelValue ?? \'\'" @input="$emit(\'update:modelValue\', $event.target.value === \'\' ? undefined : Number($event.target.value))" @change="$emit(\'update:modelValue\', $event.target.value === \'\' ? undefined : Number($event.target.value))" /></div>',
+};
+
 async function mountPage() {
   harness.getLines.mockResolvedValue({ success: true, data: LINES });
   harness.get.mockImplementation((url: string) =>
     Promise.resolve({ success: true, data: url.includes('equipment') ? { content: [] } : [] }));
-  const wrapper = mount(LineCapacity, { attachTo: document.body, global: { plugins: [ElementPlus] } });
+  const wrapper = mount(LineCapacity, {
+    attachTo: document.body,
+    global: {
+      stubs: {
+        ...nuxtUiStubs,
+        UTable: tableStub,
+        UCard: cardStub,
+        CompatDialog: dialogStub,
+        CompatForm: { template: '<form><slot /></form>' },
+        CompatFormItem: formItemStub,
+        CompatInputNumber: inputNumberStub,
+      },
+    },
+  });
   await flushPromises();
   return wrapper;
 }
@@ -52,8 +106,8 @@ async function openFor(wrapper: ReturnType<typeof mount>, lineName: string) {
 }
 
 async function typeNumber(label: string, value: string) {
-  const item = Array.from(dialog().querySelectorAll('.el-form-item'))
-    .find(i => i.querySelector('.el-form-item__label')?.textContent?.includes(label))!;
+  const item = Array.from(dialog().querySelectorAll('.compat-form-item'))
+    .find(i => i.querySelector('.compat-form-item__label')?.textContent?.includes(label))!;
   const input = item.querySelector('input') as HTMLInputElement;
   input.value = value;
   input.dispatchEvent(new Event('input'));
@@ -88,7 +142,7 @@ describe('产线人数配置', () => {
     expect(text).toContain('不会拦住');
     expect(text).toContain('不填');
     expect(text).toContain('现在只保存，插单不用');
-    const inputs = Array.from(dialog().querySelectorAll('.el-input-number input')) as HTMLInputElement[];
+    const inputs = Array.from(dialog().querySelectorAll('.compat-input-number input')) as HTMLInputElement[];
     expect(inputs.map(i => i.value)).toEqual(['4', '8']);
     wrapper.unmount();
   });

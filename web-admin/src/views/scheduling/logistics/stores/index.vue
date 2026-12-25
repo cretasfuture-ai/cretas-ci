@@ -1,9 +1,22 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatPagination,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSchedulingFeedback } from '../../schedulingFeedback';
 import { vReveal } from '@/composables/useReveal';
 import { deleteStoreMaster, listStoreMaster, updateStoreMaster, type StoreMaster } from '@/api/logistics';
 import { useAuthStore } from '@/store/modules/auth';
+
+const { notify, confirmBox } = useSchedulingFeedback();
 
 // 门店库 —— 记忆每家门店的坐标/区域，导入或手动录入时按门店名复用，不必每天重新地理编码。
 // 农村地址容易编错，可在此一次性修正坐标，之后所有排线永久用修正后的坐标（客户"录一次"核心诉求）。
@@ -25,7 +38,7 @@ async function load(): Promise<void> {
     rows.value = res.data?.content ?? [];
     total.value = res.data?.totalElements ?? 0;
   } catch {
-    ElMessage.error('加载门店库失败');
+    notify.error('加载门店库失败');
   } finally {
     loading.value = false;
   }
@@ -73,7 +86,7 @@ async function saveEdit(): Promise<void> {
   const lonSet = f.longitude.trim() !== '';
   const latSet = f.latitude.trim() !== '';
   if (lonSet !== latSet) {
-    ElMessage.warning('经度和纬度必须同时填写或同时留空');
+    notify.warning('经度和纬度必须同时填写或同时留空');
     return;
   }
   try {
@@ -84,17 +97,17 @@ async function saveEdit(): Promise<void> {
       address: f.address.trim() || null,
       version: f.version,
     });
-    ElMessage.success(`${f.storeName} 已更新`);
+    notify.success(`${f.storeName} 已更新`);
     editVisible.value = false;
     await load();
   } catch {
-    ElMessage.error('保存失败，请重试');
+    notify.error('保存失败，请重试');
   }
 }
 
 async function removeStore(r: StoreMaster): Promise<void> {
   try {
-    await ElMessageBox.confirm(`确认从门店库删除「${r.storeName}」？下次导入该门店会重新地理编码。`, '删除门店', {
+    await confirmBox(`确认从门店库删除「${r.storeName}」？下次导入该门店会重新地理编码。`, '删除门店', {
       confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning',
     });
   } catch {
@@ -104,10 +117,10 @@ async function removeStore(r: StoreMaster): Promise<void> {
   if (!factoryId) return;
   try {
     await deleteStoreMaster(factoryId, r.id);
-    ElMessage.success('已删除');
+    notify.success('已删除');
     await load();
   } catch {
-    ElMessage.error('删除失败');
+    notify.error('删除失败');
   }
 }
 
@@ -123,9 +136,9 @@ onMounted(load);
       </div>
     </header>
 
-    <el-card v-reveal="0" shadow="never">
+    <UCard v-reveal="0">
       <div class="toolbar">
-        <el-input
+        <CompatInput
           v-model="keyword"
           placeholder="搜索门店名"
           clearable
@@ -133,36 +146,36 @@ onMounted(load);
           @keyup.enter="onSearch"
           @clear="onSearch"
         />
-        <el-button type="primary" @click="onSearch">搜索</el-button>
+        <CompatButton type="primary" @click="onSearch">搜索</CompatButton>
         <span class="count">共 {{ total }} 家门店</span>
       </div>
 
-      <el-table v-loading="loading" :data="rows" stripe>
-        <el-table-column prop="storeName" label="门店名称" min-width="160" />
-        <el-table-column prop="address" label="地址" min-width="220"><template #default="{ row }">{{ row.address || '—' }}</template></el-table-column>
-        <el-table-column label="区域" min-width="90"><template #default="{ row }">{{ row.areaCode || '—' }}</template></el-table-column>
-        <el-table-column label="坐标" min-width="180">
+      <CompatTable class="stores-table" :loading="loading" :data="rows" stripe>
+        <CompatTableColumn prop="storeName" label="门店名称" min-width="160" />
+        <CompatTableColumn prop="address" label="地址" min-width="220"><template #default="{ row }">{{ row.address || '—' }}</template></CompatTableColumn>
+        <CompatTableColumn label="区域" min-width="90"><template #default="{ row }">{{ row.areaCode || '—' }}</template></CompatTableColumn>
+        <CompatTableColumn label="坐标" min-width="180">
           <template #default="{ row }">
             <span :class="{ unlocated: row.longitude == null }">{{ coordText(row) }}</span>
           </template>
-        </el-table-column>
-        <el-table-column label="来源" min-width="100">
+        </CompatTableColumn>
+        <CompatTableColumn label="来源" min-width="100">
           <template #default="{ row }">
-            <el-tag :type="row.source === 'MANUAL' ? 'success' : row.source === 'IMPORT' ? 'warning' : 'info'" effect="plain" size="small">
+            <CompatTag :type="row.source === 'MANUAL' ? 'success' : row.source === 'IMPORT' ? 'warning' : 'info'" effect="plain" size="small">
               {{ sourceLabel[row.source] || row.source }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" min-width="130" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" min-width="130" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">修正</el-button>
-            <el-button link type="danger" @click="removeStore(row)">删除</el-button>
+            <CompatButton link type="primary" @click="openEdit(row)">修正</CompatButton>
+            <CompatButton link type="danger" @click="removeStore(row)">删除</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="pager">
-        <el-pagination
+        <CompatPagination
           layout="prev, pager, next"
           :total="total"
           :page-size="size"
@@ -170,31 +183,31 @@ onMounted(load);
           @current-change="onPage"
         />
       </div>
-    </el-card>
+    </UCard>
 
-    <el-dialog v-model="editVisible" :title="`修正门店 · ${editForm.storeName}`" width="460px">
-      <el-form label-width="90px" size="small">
-        <el-form-item label="地址"><el-input v-model="editForm.address" placeholder="配送地址" /></el-form-item>
-        <el-form-item label="区域"><el-input v-model="editForm.areaCode" placeholder="如：园区" /></el-form-item>
-        <el-form-item label="经度"><el-input v-model="editForm.longitude" placeholder="如：120.7300000" /></el-form-item>
-        <el-form-item label="纬度"><el-input v-model="editForm.latitude" placeholder="如：31.3200000" /></el-form-item>
+    <CompatDialog v-model="editVisible" :title="`修正门店 · ${editForm.storeName}`" width="460px">
+      <CompatForm label-width="90px" size="small">
+        <CompatFormItem label="地址"><CompatInput v-model="editForm.address" placeholder="配送地址" /></CompatFormItem>
+        <CompatFormItem label="区域"><CompatInput v-model="editForm.areaCode" placeholder="如：园区" /></CompatFormItem>
+        <CompatFormItem label="经度"><CompatInput v-model="editForm.longitude" placeholder="如：120.7300000" /></CompatFormItem>
+        <CompatFormItem label="纬度"><CompatInput v-model="editForm.latitude" placeholder="如：31.3200000" /></CompatFormItem>
         <p class="dialog-hint">经度、纬度必须同时填写或同时留空。修正后来源标记为「手工修正」，之后所有排线永久使用此坐标。</p>
-      </el-form>
+      </CompatForm>
       <template #footer>
-        <el-button @click="editVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveEdit">保存</el-button>
+        <CompatButton @click="editVisible = false">取消</CompatButton>
+        <CompatButton type="primary" @click="saveEdit">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </main>
 </template>
 
 <style scoped lang="scss">
-.stores-page { display: grid; gap: 20px; max-width: 1440px; min-height: 100%; padding: 24px; margin: 0 auto; background: #f8fafc; }
-.page-header h1 { margin: 0; color: #101828; font-size: 24px; } .page-header p { margin: 8px 0 0; max-width: 760px; color: #667085; line-height: 1.6; }
-.toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; } .toolbar .count { margin-left: auto; color: #667085; font-size: 13px; font-variant-numeric: tabular-nums; }
+.stores-page { display: grid; gap: 20px; max-width: 1440px; min-height: 100%; padding: 24px; margin: 0 auto; background: var(--cs-surface-subtle); }
+.page-header h1 { margin: 0; color: var(--cs-text); font-size: 24px; } .page-header p { margin: 8px 0 0; max-width: 760px; color: var(--cs-muted); line-height: 1.6; }
+.toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; } .toolbar .count { margin-left: auto; color: var(--cs-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .pager { display: flex; justify-content: flex-end; margin-top: 14px; }
-.unlocated { color: #b42318; }
-.dialog-hint { margin: 4px 0 0; color: #98a2b3; font-size: 12.5px; line-height: 1.5; }
-:deep(.el-table) { font-variant-numeric: tabular-nums; }
+.unlocated { color: var(--cs-danger); }
+.dialog-hint { margin: 4px 0 0; color: var(--cs-muted); font-size: 12.5px; line-height: 1.5; }
+.stores-table { font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) { .stores-page { padding: 16px; } }
 </style>

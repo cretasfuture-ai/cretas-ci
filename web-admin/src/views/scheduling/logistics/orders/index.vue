@@ -1,10 +1,28 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSchedulingFeedback } from '../../schedulingFeedback';
 import type { LocationStatus, LogisticsDeliveryOrder } from '@/api/logistics';
 import { useAuthStore } from '@/store/modules/auth';
 import { useLogisticsScheduling } from '../useLogisticsScheduling';
+
+const { notify } = useSchedulingFeedback();
 
 const state = useLogisticsScheduling();
 const authStore = useAuthStore();
@@ -111,14 +129,14 @@ async function saveLocation(): Promise<void> {
   const storeName = activeOrder.value.storeName;
   const { longitude, latitude } = locationForm.value;
   if (longitude === null || latitude === null || Number.isNaN(longitude) || Number.isNaN(latitude)) {
-    ElMessage.warning('请输入经度和纬度');
+    notify.warning('请输入经度和纬度');
     return;
   }
   const updateLocation = state.updateLocation;
   const ok = await updateLocation(orderId, longitude, latitude);
   if (!identityStillCurrent(identity)) return;
   if (ok) {
-    ElMessage.success(`已更新 ${storeName} 的定位`);
+    notify.success(`已更新 ${storeName} 的定位`);
     activeOrder.value = rows.value.find((row) => row.id === orderId) ?? activeOrder.value;
   }
 }
@@ -156,46 +174,46 @@ watch(identityKey, async () => {
         <p>按导入批次分页查看真实订单，点击门店可查看明细或补录定位。</p>
       </div>
       <div class="header-actions">
-        <el-select v-if="state.batches.value.length" v-model="selectedBatchId" placeholder="选择批次" style="width: 220px">
-          <el-option
+        <CompatSelect v-if="state.batches.value.length" v-model="selectedBatchId" placeholder="选择批次" style="width: 220px">
+          <CompatOption
             v-for="b in state.batches.value"
             :key="b.id"
             :label="`${b.businessDate} · ${b.batchNumber}（${b.validRows}/${b.totalRows}）`"
             :value="b.id"
           />
-        </el-select>
-        <el-button @click="downloadTemplate">下载导入模板</el-button>
-        <el-button type="primary" @click="goToWorkbench">导入订单</el-button>
+        </CompatSelect>
+        <CompatButton @click="downloadTemplate">下载导入模板</CompatButton>
+        <CompatButton type="primary" @click="goToWorkbench">导入订单</CompatButton>
       </div>
     </header>
 
-    <el-alert v-if="state.ordersError.value" type="error" :closable="false" :title="state.ordersError.value" show-icon />
+    <CompatAlert v-if="state.ordersError.value" type="error" :closable="false" :title="state.ordersError.value" show-icon />
 
-    <el-card v-if="!state.batches.value.length && !state.ordersLoading.value" shadow="never" class="empty-card">
+    <UCard v-if="!state.batches.value.length && !state.ordersLoading.value" class="empty-card">
       <p>尚未导入任何订单批次。</p>
-      <el-button type="primary" @click="goToWorkbench">前往导入订单</el-button>
-    </el-card>
+      <CompatButton type="primary" @click="goToWorkbench">前往导入订单</CompatButton>
+    </UCard>
 
-    <el-card v-else shadow="never">
-      <el-table v-loading="state.ordersLoading.value" :data="rows" stripe row-key="id" class="orders-table" @row-click="openDetail">
-        <el-table-column prop="storeCode" label="门店编码" min-width="110" />
-        <el-table-column prop="storeName" label="门店名称" min-width="160" />
-        <el-table-column prop="address" label="配送地址" min-width="240" show-overflow-tooltip />
-        <el-table-column prop="pieces" label="件数" min-width="80" />
-        <el-table-column prop="boxes" label="箱数" min-width="80" />
-        <el-table-column label="重量" min-width="100"><template #default="{ row }">{{ row.weightKg }} kg</template></el-table-column>
-        <el-table-column label="体积" min-width="100"><template #default="{ row }">{{ row.volumeCbm }} m³</template></el-table-column>
-        <el-table-column label="定位状态" min-width="110">
+    <UCard v-else>
+      <CompatTable :loading="state.ordersLoading.value" :data="rows" stripe row-key="id" class="orders-table" @row-click="openDetail">
+        <CompatTableColumn prop="storeCode" label="门店编码" min-width="110" />
+        <CompatTableColumn prop="storeName" label="门店名称" min-width="160" />
+        <CompatTableColumn prop="address" label="配送地址" min-width="240" show-overflow-tooltip />
+        <CompatTableColumn prop="pieces" label="件数" min-width="80" />
+        <CompatTableColumn prop="boxes" label="箱数" min-width="80" />
+        <CompatTableColumn label="重量" min-width="100"><template #default="{ row }">{{ row.weightKg }} kg</template></CompatTableColumn>
+        <CompatTableColumn label="体积" min-width="100"><template #default="{ row }">{{ row.volumeCbm }} m³</template></CompatTableColumn>
+        <CompatTableColumn label="定位状态" min-width="110">
           <template #default="{ row }">
-            <el-tag :type="locationStatusMeta[row.locationStatus as LocationStatus].type" effect="plain">
+            <CompatTag :type="locationStatusMeta[row.locationStatus as LocationStatus].type" effect="plain">
               {{ locationStatusMeta[row.locationStatus as LocationStatus].label }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="pagination-wrapper">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
           :page-sizes="[20, 50, 100]"
@@ -205,52 +223,52 @@ watch(identityKey, async () => {
           @size-change="handleSizeChange"
         />
       </div>
-    </el-card>
+    </UCard>
 
-    <el-dialog v-model="detailVisible" :title="activeOrder?.storeName" width="480px">
+    <CompatDialog v-model="detailVisible" :title="activeOrder?.storeName" width="480px">
       <template v-if="activeOrder">
-        <el-descriptions :column="2" border size="small">
-          <el-descriptions-item label="门店编码">{{ activeOrder.storeCode }}</el-descriptions-item>
-          <el-descriptions-item label="区域">{{ activeOrder.areaCode || '未设置' }}</el-descriptions-item>
-          <el-descriptions-item label="配送地址" :span="2">{{ activeOrder.address }}</el-descriptions-item>
-          <el-descriptions-item label="件数">{{ activeOrder.pieces }}</el-descriptions-item>
-          <el-descriptions-item label="箱数">{{ activeOrder.boxes }}</el-descriptions-item>
-          <el-descriptions-item label="重量">{{ activeOrder.weightKg }} kg</el-descriptions-item>
-          <el-descriptions-item label="体积">{{ activeOrder.volumeCbm }} m³</el-descriptions-item>
-          <el-descriptions-item label="定位状态" :span="2">
-            <el-tag :type="locationStatusMeta[activeOrder.locationStatus].type" effect="plain">
+        <CompatDescriptions :column="2" border size="small">
+          <CompatDescriptionsItem label="门店编码">{{ activeOrder.storeCode }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="区域">{{ activeOrder.areaCode || '未设置' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="配送地址" :span="2">{{ activeOrder.address }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="件数">{{ activeOrder.pieces }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="箱数">{{ activeOrder.boxes }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="重量">{{ activeOrder.weightKg }} kg</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="体积">{{ activeOrder.volumeCbm }} m³</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="定位状态" :span="2">
+            <CompatTag :type="locationStatusMeta[activeOrder.locationStatus].type" effect="plain">
               {{ locationStatusMeta[activeOrder.locationStatus].label }}
-            </el-tag>
-          </el-descriptions-item>
-        </el-descriptions>
+            </CompatTag>
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
 
         <div class="location-form">
           <p class="location-hint">补录/修正经纬度后将回填定位状态，供地图展示使用。</p>
-          <el-form label-width="70px" size="small">
-            <el-form-item label="经度">
-              <el-input-number v-model="locationForm.longitude" :precision="6" :step="0.0001" style="width: 100%" />
-            </el-form-item>
-            <el-form-item label="纬度">
-              <el-input-number v-model="locationForm.latitude" :precision="6" :step="0.0001" style="width: 100%" />
-            </el-form-item>
-          </el-form>
+          <CompatForm label-width="70px" size="small">
+            <CompatFormItem label="经度">
+              <CompatInputNumber v-model="locationForm.longitude" :precision="6" :step="0.0001" style="width: 100%" />
+            </CompatFormItem>
+            <CompatFormItem label="纬度">
+              <CompatInputNumber v-model="locationForm.latitude" :precision="6" :step="0.0001" style="width: 100%" />
+            </CompatFormItem>
+          </CompatForm>
         </div>
       </template>
       <template #footer>
-        <el-button @click="detailVisible = false">关闭</el-button>
-        <el-button type="primary" @click="saveLocation">保存定位</el-button>
+        <CompatButton @click="detailVisible = false">关闭</CompatButton>
+        <CompatButton type="primary" @click="saveLocation">保存定位</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </main>
 </template>
 
 <style scoped lang="scss">
-.support-page { display: grid; gap: 20px; max-width: 1440px; min-height: 100%; padding: 24px; margin: 0 auto; background: #f8fafc; }
+.support-page { display: grid; gap: 20px; max-width: 1440px; min-height: 100%; padding: 24px; margin: 0 auto; background: var(--cs-surface-subtle); }
 .page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.page-header h1 { margin: 0; color: #101828; font-size: 24px; }.page-header p { margin: 8px 0 0; color: #667085; }.header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }.orders-table :deep(.el-table__row) { cursor: pointer; }
+.page-header h1 { margin: 0; color: var(--cs-text); font-size: 24px; }.page-header p { margin: 8px 0 0; color: var(--cs-muted); }.header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }.orders-table :deep(tbody tr) { cursor: pointer; }
 .empty-card { display: grid; gap: 12px; padding: 20px; text-align: center; }
 .pagination-wrapper { display: flex; justify-content: flex-end; margin-top: 12px; }
-.location-form { margin-top: 16px; padding-top: 16px; border-top: 1px solid #edf2f7; }
-.location-hint { margin: 0 0 10px; color: #667085; font-size: 13px; }
+.location-form { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--cs-border); }
+.location-hint { margin: 0 0 10px; color: var(--cs-muted); font-size: 13px; }
 @media (max-width: 720px) { .support-page { padding: 16px; }.page-header { flex-direction: column; }.header-actions { width: 100%; } }
 </style>

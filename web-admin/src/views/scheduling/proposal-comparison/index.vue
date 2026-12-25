@@ -411,45 +411,45 @@ function booleanStatement(value: boolean, yes: string, no: string) {
 </template>
 
 <style scoped>
-.proposal-comparison { padding: 20px; color: var(--el-text-color-primary, #1A2332); }
+.proposal-comparison { padding: 20px; color: var(--cs-text); }
 .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 h1, h2, p { margin: 0; }
 h1 { font-size: 24px; line-height: 1.3; }
 h2 { font-size: 17px; line-height: 1.4; }
-.subtitle, .section-heading p { color: var(--el-text-color-secondary, #7A8599); margin-top: 6px; }
-.notice-panel, .form-card, .result-card, .state-panel { background: var(--el-bg-color, #fff); border: 1px solid var(--el-border-color-lighter, #EDF2F7); border-radius: 10px; box-shadow: 0 2px 12px rgba(27,101,168,.06); }
-.notice-panel { display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 12px 16px; margin-bottom: 16px; color: var(--el-text-color-secondary, #7A8599); }
-.notice-panel strong { color: var(--el-color-primary, #1B65A8); }
+.subtitle, .section-heading p { color: var(--cs-muted); margin-top: 6px; }
+.notice-panel, .form-card, .result-card, .state-panel { background: var(--cs-surface); border: 1px solid var(--cs-border); border-radius: 10px; box-shadow: var(--cs-shadow); }
+.notice-panel { display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 12px 16px; margin-bottom: 16px; color: var(--cs-muted); }
+.notice-panel strong { color: var(--cs-primary); }
 .form-card, .result-card { padding: 20px; margin-bottom: 16px; }
 .section-heading { margin-bottom: 16px; }
 .candidate-heading { display: flex; justify-content: space-between; align-items: flex-start; }
 .form-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; }
-label { display: flex; flex-direction: column; gap: 6px; color: var(--el-text-color-regular, #303133); font-size: 13px; }
-input, select { width: 100%; min-height: 36px; border: 1px solid var(--el-border-color, #dcdfe6); border-radius: 6px; padding: 7px 10px; background: #fff; color: inherit; font: inherit; box-sizing: border-box; }
-input:focus, select:focus { outline: 2px solid rgba(64,158,255,.28); border-color: var(--el-color-primary, var(--cs-primary)); }
-.candidate-card { border: 1px solid var(--el-border-color-lighter, #EDF2F7); border-radius: 8px; padding: 14px; margin-bottom: 12px; }
+label { display: flex; flex-direction: column; gap: 6px; color: var(--cs-text); font-size: 13px; }
+input, select { width: 100%; min-height: 36px; border: 1px solid var(--cs-border); border-radius: 6px; padding: 7px 10px; background: var(--cs-surface); color: inherit; font: inherit; box-sizing: border-box; }
+input:focus, select:focus { outline: var(--cs-focus); border-color: var(--cs-primary); }
+.candidate-card { border: 1px solid var(--cs-border); border-radius: 8px; padding: 14px; margin-bottom: 12px; }
 .candidate-title { display: flex; justify-content: space-between; margin-bottom: 12px; }
 .primary-button, .secondary-button { border-radius: 6px; min-height: 36px; padding: 0 16px; cursor: pointer; font: inherit; }
-.primary-button { background: var(--el-color-primary, var(--cs-primary)); color: #fff; border: 1px solid var(--el-color-primary, var(--cs-primary)); margin-top: 8px; }
-.secondary-button { background: #fff; color: var(--el-color-primary, #1B65A8); border: 1px solid var(--el-color-primary, #1B65A8); }
+.primary-button { background: var(--cs-primary); color: #fff; border: 1px solid var(--cs-primary); margin-top: 8px; }
+.secondary-button { background: var(--cs-surface); color: var(--cs-primary); border: 1px solid var(--cs-primary); }
 .primary-button:disabled, .secondary-button:disabled { opacity: .55; cursor: not-allowed; }
-.text-button { border: 0; background: transparent; color: var(--el-color-danger, #F56C6C); cursor: pointer; }
-.inline-error, .error-panel { color: var(--el-color-danger, #F56C6C); }
+.text-button { border: 0; background: transparent; color: var(--cs-danger); cursor: pointer; }
+.inline-error, .error-panel { color: var(--cs-danger); }
 .inline-error { margin-top: 12px; }
 .state-panel { padding: 24px; margin-bottom: 16px; }
 .state-panel p { margin-top: 8px; line-height: 1.6; }
-.error-panel { border-color: rgba(245,108,108,.35); }
+.error-panel { border-color: color-mix(in srgb, var(--cs-danger) 35%, transparent); }
 .result-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.eyebrow { color: var(--el-color-primary, #1B65A8); font-size: 12px; }
-.result-reason { color: var(--el-text-color-secondary, #7A8599); font-size: 13px; }
-.truth-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 16px 0; color: var(--el-text-color-secondary, #7A8599); font-size: 13px; }
-.frontier-panel { background: #f4f8fc; border-radius: 8px; padding: 12px; display: flex; gap: 12px; margin-bottom: 16px; }
-.empty-result { padding: 12px; background: #fff8eb; border-radius: 8px; color: #8a5a00; margin-bottom: 16px; }
+.eyebrow { color: var(--cs-primary); font-size: 12px; }
+.result-reason { color: var(--cs-muted); font-size: 13px; }
+.truth-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 16px 0; color: var(--cs-muted); font-size: 13px; }
+.frontier-panel { background: var(--cs-primary-soft); border-radius: 8px; padding: 12px; display: flex; gap: 12px; margin-bottom: 16px; }
+.empty-result { padding: 12px; background: var(--cs-warning-soft); border-radius: 8px; color: var(--cs-warning); margin-bottom: 16px; }
 .evaluation-list { display: grid; gap: 8px; }
-.evaluation-row { padding: 12px; border: 1px solid var(--el-border-color-lighter, #EDF2F7); border-radius: 8px; }
+.evaluation-row { padding: 12px; border: 1px solid var(--cs-border); border-radius: 8px; }
 .evaluation-main { display: flex; gap: 12px; align-items: center; }
-.evaluation-main span { color: var(--el-text-color-secondary, #7A8599); }
-.reason-list { margin-top: 6px; color: var(--el-text-color-secondary, #7A8599); font-size: 13px; }
+.evaluation-main span { color: var(--cs-muted); }
+.reason-list { margin-top: 6px; color: var(--cs-muted); font-size: 13px; }
 @media (max-width: 1100px) { .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .proposal-comparison { padding: 12px; } .form-grid { grid-template-columns: 1fr; } .candidate-heading, .result-heading { flex-direction: column; } }
 </style>

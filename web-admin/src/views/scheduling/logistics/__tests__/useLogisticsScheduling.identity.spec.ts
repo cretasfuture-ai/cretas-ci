@@ -5,6 +5,14 @@ import { resetLogisticsScheduling, useLogisticsScheduling } from '../useLogistic
 import Workbench from '../workbench/index.vue';
 
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {}, meta: {} }), useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
+vi.mock('../../schedulingFeedback', () => ({
+  useSchedulingFeedback: () => ({
+    notify: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 const api = vi.hoisted(() => ({
   commitOrderImport: vi.fn(),

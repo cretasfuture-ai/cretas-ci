@@ -4,11 +4,12 @@
  * 具体数字 + next action（fool-proof-design.md Rule 1/2/5：预先显示边界、带上下文数字、
  * 不留 dead-end，够/不够都要给一句明确结论 + 该做什么）。
  *
- * 三种 verdict 对应 el-alert 的 success/warning/error 三色；
+ * 三种 verdict 对应 CompatAlert 的 success/warning/error 三色；
  * INSUFFICIENT/UNSERVABLE 额外给一个"去管理车辆"按钮（对齐 fool-proof-design Rule 5，
  * 跳到车辆资源页补运力/补区域覆盖，不是一个说了等于没说的空提示）。
  */
 import { computed } from 'vue';
+import { CompatAlert } from '@/components/compat';
 import type { CapacityDiagnosis } from '@/api/logistics';
 
 const props = defineProps<{ diagnosis: CapacityDiagnosis | null }>();
@@ -34,7 +35,7 @@ function manageVehicles(): void {
 </script>
 
 <template>
-  <el-alert
+  <CompatAlert
     v-if="diagnosis"
     data-testid="capacity-diagnosis-banner"
     :data-verdict="diagnosis.verdict"
@@ -55,12 +56,12 @@ function manageVehicles(): void {
         >去管理车辆</button>
       </div>
     </template>
-  </el-alert>
+  </CompatAlert>
 </template>
 
 <style scoped lang="scss">
 .capacity-diagnosis-banner { align-items: center; }
-.capacity-diagnosis-banner :deep(.el-alert__content) { width: 100%; }
+.capacity-diagnosis-banner :deep([data-slot="wrapper"]) { width: 100%; }
 .cdb-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 .cdb-message { flex: 1 1 320px; font-size: 13.5px; font-weight: 600; line-height: 1.5; }
 .cdb-action {

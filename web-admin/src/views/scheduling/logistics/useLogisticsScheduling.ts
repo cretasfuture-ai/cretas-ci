@@ -213,6 +213,8 @@ const resourcesError = ref<string | null>(null);
 const plan = ref<PlanSnapshot | null>(null);
 const planLoading = ref(false);
 const planError = ref<string | null>(null);
+let noticeSeq = 0;
+const planNotice = ref<{ id: number; level: 'info' | 'success'; message: string; duration?: number; showClose?: boolean } | null>(null);
 const targetLoadPct = ref(88);
 // 排线优化目标：路程最短(默认) / 时间最快
 const optimizeMode = ref<RouteOptimizeMode>('DISTANCE');
@@ -868,16 +870,21 @@ async function regeneratePlanAction(): Promise<void> {
     applyPlanSnapshot(res.data);
     // 反馈: 重新生成是确定性优化, 若方案未变(已是当前优化目标下最优)给出明确提示, 避免"点了没反应"的困惑。
     const modeLabel = optimizeMode.value === 'TIME' ? '时间最快' : '路程最短';
-    const { ElMessage } = await import('element-plus');
     if (planSignature(res.data.trips) === before) {
-      ElMessage({
+      planNotice.value = {
+        id: ++noticeSeq,
+        level: 'info',
         message: `已按「${modeLabel}」重新生成 —— 当前已是最优方案，路线无变化。如需改变，可切换优化目标，或在「人工确认」手动调整。`,
-        type: 'info',
         duration: 6000,
         showClose: true,
-      });
+      };
     } else {
-      ElMessage({ message: `已按「${modeLabel}」重新生成路线`, type: 'success', duration: 3000 });
+      planNotice.value = {
+        id: ++noticeSeq,
+        level: 'success',
+        message: `已按「${modeLabel}」重新生成路线`,
+        duration: 3000,
+      };
     }
   } catch (err) {
     if (await handlePlanConflict(err)) return;
@@ -1047,6 +1054,7 @@ const state = {
   plan,
   planLoading,
   planError,
+  planNotice,
   targetLoadPct,
   optimizeMode,
   setOptimizeMode,

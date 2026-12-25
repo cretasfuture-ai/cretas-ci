@@ -1,5 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import {
+  CompatButton,
+  CompatOption,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
 import type { ColumnMapping } from '@/api/logistics';
 
 /**
@@ -106,53 +115,53 @@ function confirm(): void {
         <strong v-else>请核对「你的表头 → 系统字段」的对应（可修正）</strong>
         <span class="mc-sub">从你的 Excel 表头自动匹配到系统字段，确认无误后生成预览。</span>
       </div>
-      <el-button link type="primary" data-testid="mapping-toggle" @click="expanded = !expanded">
+      <CompatButton link type="primary" data-testid="mapping-toggle" @click="expanded = !expanded">
         {{ expanded ? '收起' : '展开核对' }}
-      </el-button>
+      </CompatButton>
     </div>
 
     <!-- 必填覆盖状态条 -->
     <div class="mc-coverage">
       <span class="cov-label">必填字段：</span>
-      <el-tag
+      <CompatTag
         v-for="f in REQUIRED"
         :key="f"
         :type="fieldCovered(f) ? 'success' : 'danger'"
         effect="light"
         size="small"
-      >{{ FIELD_LABEL[f] }} {{ fieldCovered(f) ? '✓' : '缺' }}</el-tag>
-      <el-tag :type="hasQuantity ? 'success' : 'danger'" effect="light" size="small">
+      >{{ FIELD_LABEL[f] }} {{ fieldCovered(f) ? '✓' : '缺' }}</CompatTag>
+      <CompatTag :type="hasQuantity ? 'success' : 'danger'" effect="light" size="small">
         件数/箱数 {{ hasQuantity ? '✓' : '缺' }}
-      </el-tag>
+      </CompatTag>
     </div>
 
     <!-- 逐列映射（展开时） -->
-    <el-table v-if="expanded" :data="local" size="small" border class="mc-table">
-      <el-table-column label="源表头（你的 Excel）" min-width="170">
+    <CompatTable v-if="expanded" :data="local" size="small" border class="mc-table">
+      <CompatTableColumn label="源表头（你的 Excel）" min-width="170">
         <template #default="{ row }">
           <div class="src-col">
             <strong>{{ row.header }}</strong>
             <span v-if="row.sampleValue" class="sample">例：{{ row.sampleValue }}</span>
           </div>
         </template>
-      </el-table-column>
-      <el-table-column label="" width="38" align="center">
+      </CompatTableColumn>
+      <CompatTableColumn label="" width="38" align="center">
         <template #default>→</template>
-      </el-table-column>
-      <el-table-column label="对应系统字段" min-width="170">
+      </CompatTableColumn>
+      <CompatTableColumn label="对应系统字段" min-width="170">
         <template #default="{ row }">
-          <el-select
+          <CompatSelect
             v-model="row.field"
             size="small"
             class="field-select"
             :class="{ unmapped: row.field === IGNORE, ambiguous: row.ambiguous && row.field !== IGNORE }"
             @change="onFieldChange"
           >
-            <el-option v-for="o in FIELD_OPTIONS" :key="o.value" :label="o.label" :value="o.value" />
-          </el-select>
+            <CompatOption v-for="o in FIELD_OPTIONS" :key="o.value" :label="o.label" :value="o.value" />
+          </CompatSelect>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
     <p v-if="!covered" class="mc-missing" data-testid="mapping-missing">
       ⚠️ 还需指定：{{ unmappedRequired.map((f) => FIELD_LABEL[f]).join('、') }} —— 请展开上表把对应列选成这些字段。
@@ -162,7 +171,7 @@ function confirm(): void {
     </p>
 
     <div class="mc-actions">
-      <el-tooltip :disabled="covered" content="必填字段未全部匹配，请先展开上表指定" placement="top">
+      <CompatTooltip :disabled="covered" content="必填字段未全部匹配，请先展开上表指定" placement="top">
         <span>
           <button
             class="mc-confirm"
@@ -172,7 +181,7 @@ function confirm(): void {
             @click="confirm"
           >{{ busy ? '生成预览中…' : '确认并预览' }}</button>
         </span>
-      </el-tooltip>
+      </CompatTooltip>
     </div>
   </div>
 </template>
@@ -190,8 +199,8 @@ function confirm(): void {
 .src-col strong { color: #101828; font-size: 13px; }
 .src-col .sample { color: #98a2b3; font-size: 11.5px; }
 .field-select { width: 100%; }
-.field-select.unmapped :deep(.el-select__wrapper) { box-shadow: 0 0 0 1px #f0a848 inset; }
-.field-select.ambiguous :deep(.el-select__wrapper) { box-shadow: 0 0 0 1px #f0a848 inset; }
+.field-select.unmapped :deep(button) { box-shadow: 0 0 0 1px var(--cs-warning) inset; }
+.field-select.ambiguous :deep(button) { box-shadow: 0 0 0 1px var(--cs-warning) inset; }
 .mc-missing { margin: 0; color: #b42318; font-size: 13px; }
 .mc-dup { margin: 0; color: #b54708; font-size: 12.5px; }
 .mc-actions { display: flex; }

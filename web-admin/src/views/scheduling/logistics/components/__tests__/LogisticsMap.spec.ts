@@ -125,9 +125,17 @@ describe('LogisticsMap', () => {
   });
 });
 
+const routeCardStubs = {
+  CompatSelect: {
+    props: ['modelValue', 'placeholder', 'disabled', 'clearable', 'size'],
+    template: '<div class="compat-select-stub" :model-value="modelValue" :placeholder="placeholder"><slot /></div>',
+  },
+  CompatOption: { template: '<div />' },
+};
+
 describe('RouteCards', () => {
   it('renders ordered store chains, assignment controls, distance, and load', () => {
-    const wrapper = mount(RouteCards, { props: mapProps() });
+    const wrapper = mount(RouteCards, { props: mapProps(), global: { stubs: routeCardStubs } });
     const cards = wrapper.findAll('[data-testid="route-card"]');
     const pendingCard = cards.find((card) => card.attributes('data-trip-id') === schedule.trips[3].id);
     const assignedVehicle = cards[0].get('[data-testid="confirm-vehicle-select"]');
@@ -146,7 +154,7 @@ describe('RouteCards', () => {
   });
 
   it('emits exact card and store selection events', async () => {
-    const wrapper = mount(RouteCards, { props: mapProps() });
+    const wrapper = mount(RouteCards, { props: mapProps(), global: { stubs: routeCardStubs } });
     const trip = schedule.trips[2];
     const storeId = trip.storeIds[1];
 
@@ -158,7 +166,7 @@ describe('RouteCards', () => {
   });
 
   it('selects a trip from the dedicated native route button by keyboard', () => {
-    const wrapper = mount(RouteCards, { props: mapProps() });
+    const wrapper = mount(RouteCards, { props: mapProps(), global: { stubs: routeCardStubs } });
     const trip = schedule.trips[1];
     const routeButton = wrapper.get(`[data-testid="route-select"][data-trip-id="${trip.id}"]`);
 

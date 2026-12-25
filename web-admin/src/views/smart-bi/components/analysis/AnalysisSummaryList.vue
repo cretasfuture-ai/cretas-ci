@@ -4,6 +4,7 @@
  * 重复要点去重；每条按 Markdown 渲染（加粗、表格），经 DOMPurify 清洗。
  */
 import { computed, ref } from 'vue';
+import { CompatButton, CompatDialog } from '@/components/compat';
 import { renderAiMarkdown } from '@/utils/aiMarkdown';
 import { useT } from '@/i18n-pilot/useT';
 import { SUMMARY_TOP, dedupeSummaryItems } from './analysisSummary';
@@ -23,14 +24,14 @@ const html = (text: string) => renderAiMarkdown(text);
     <ol class="summary-items">
       <li v-for="item in top" :key="item" data-testid="analysis-summary-item" v-html="html(item)" />
     </ol>
-    <el-button v-if="unique.length > top.length" link type="primary" data-testid="analysis-summary-all" @click="open = true">
+    <CompatButton v-if="unique.length > top.length" link type="primary" data-testid="analysis-summary-all" @click="open = true">
       {{ t('common.analysisSummary.viewAll', { count: unique.length }) }}
-    </el-button>
-    <el-dialog v-model="open" :title="title || t('common.analysisSummary.allTitle')" width="min(760px, 94vw)" append-to-body>
+    </CompatButton>
+    <CompatDialog v-model="open" :title="title || t('common.analysisSummary.allTitle')" width="min(760px, 94vw)" append-to-body>
       <ol class="summary-items">
         <li v-for="item in unique" :key="item" data-testid="analysis-summary-dialog-item" v-html="html(item)" />
       </ol>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 

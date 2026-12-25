@@ -7,6 +7,7 @@
  * 每条工厂侧的断言都配一条餐饮租户的阴性对照。
  * 样式类断言读 .vue 源文本 (vitest 不处理 SFC <style>), 与 AIQuery.stdLayout.spec.ts 同一做法。
  */
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -25,6 +26,17 @@ vi.mock('@/api/smartbi/intent-chat', () => ({
 }));
 vi.mock('@/store/modules/auth', () => ({
   useAuthStore: () => h.auth,
+}));
+vi.mock('@/views/smart-bi/smartBiAFeedback', () => ({
+  useSmartBiAFeedback: () => ({
+    notify: {
+      success: (...a: unknown[]) => h.messageSuccess(...a),
+      error: (...a: unknown[]) => h.messageError(...a),
+      warning: vi.fn(),
+      info: vi.fn(),
+    },
+    confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn(),
+  }),
 }));
 vi.mock('element-plus', async (importOriginal) => {
   const actual = await importOriginal<typeof import('element-plus')>();
@@ -71,6 +83,30 @@ function mountPanel(domain: 'FACTORY' | 'RESTAURANT'): VueWrapper {
       factoryId: 'F001',
       pageTitle: '运营分析',
       contexts: [{ key: 'sales', title: '销售', dataSummary: '营收 10 万', dataScope: '2026-07', unavailableMetrics: [] }],
+    },
+    global: {
+      stubs: {
+        ...nuxtPilotStubs,
+        CompatInput: {
+          props: ['modelValue', 'disabled', 'size'],
+          emits: ['update:modelValue'],
+          template: '<input class="el-input" :data-size="size" :disabled="disabled" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+        },
+        CompatButton: {
+          props: ['disabled', 'loading', 'size'],
+          emits: ['click'],
+          template: '<button class="el-button" :data-size="size" :disabled="disabled || loading" @click="$emit(\'click\', $event)"><slot /></button>',
+        },
+        CompatRadioGroup: {
+          props: ['modelValue', 'size'],
+          emits: ['update:modelValue', 'change'],
+          template: '<div class="compat-radio-group" :data-size="size"><slot /></div>',
+        },
+        CompatRadioButton: {
+          props: ['value'],
+          template: '<button class="compat-radio-button"><slot /></button>',
+        },
+      },
     },
     attachTo: document.body,
   });
@@ -198,8 +234,8 @@ describe('L2 / T1-T3 / S4: 样式源文本 (+ 旧样式阴性对照)', () => {
 
   it('S4: 工厂输入框 / 发送是 large(40px), 圆角 8 / 内边距 12 / 16px', () => {
     const f = mountPanel('FACTORY');
-    expect(f.find('.acp-input .el-input').classes()).toContain('el-input--large');
-    expect(f.find('.acp-input .el-button').classes()).toContain('el-button--large');
+    expect(f.find('.acp-input .el-input').attributes('data-size')).toBe('large');
+    expect(f.find('.acp-input .el-button').attributes('data-size')).toBe('large');
     const wrapper = cssBlock(PANEL_SRC, '.acp-std .acp-input :deep(.el-input__wrapper)');
     expect(wrapper).toContain('min-height: 40px;');
     expect(wrapper).toContain('border-radius: 8px;');
@@ -211,8 +247,8 @@ describe('L2 / T1-T3 / S4: 样式源文本 (+ 旧样式阴性对照)', () => {
   it('按钮尺寸: 工厂清空对话 / 聚焦都是 default(32px) 档', () => {
     const f = mountPanel('FACTORY');
     const clearF = f.findAll('.acp-header .el-button')[0];
-    expect(clearF.classes()).not.toContain('el-button--small');
-    expect(f.find('.el-radio-group .el-radio-button').classes()).not.toContain('el-radio-button--small');
+    expect(clearF.attributes('data-size')).toBe('default');
+    expect(f.find('.compat-radio-group').attributes('data-size')).toBe('default');
   });
 });
 
@@ -271,7 +307,7 @@ describe('W2: 30 秒客户端超时 + 失败文案说人话', () => {
     expect(ai).toHaveLength(1);
     expect(ai[0].text()).toContain(FRIENDLY);
     expect(h.messageError).toHaveBeenCalledWith(expect.stringContaining(FRIENDLY));
-    expect(w.find('.acp-input .el-input').classes()).not.toContain('is-disabled'); // 能再问
+    expect(w.find('.acp-input .el-input').attributes('disabled')).toBeUndefined(); // 能再问
 
     // 迟到的答案: 被中断的请求不许再往对话里塞东西
     release(okAnswer({ formattedText: '迟到的答案' }));

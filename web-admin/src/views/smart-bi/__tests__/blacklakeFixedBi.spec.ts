@@ -44,9 +44,9 @@ describe('fixed Blacklake metrics match their original measures', () => {
     const board = shallowMount(BlacklakeFixedBoard, {
       props: { factoryId: 'FACTORY-FIXTURE', module: 'report', defaultPeriod: null, overview: null },
       global: { stubs: {
-        ElButton: { template: '<button><slot /></button>' },
-        ElEmpty: { props: ['description'], template: '<p class="board-empty">{{ description }}</p>' },
-        ElDatePicker: true, ElDrawer: true, RouterLink: true,
+        CompatButton: { template: '<button><slot /></button>' },
+        CompatEmpty: { props: ['description'], template: '<p class="board-empty">{{ description }}</p>' },
+        CompatDatePicker: true, CompatDrawer: true, RouterLink: true,
       } },
     });
     try {

@@ -2,6 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { FixedBiModule } from '../blacklakeFixedBi';
 
+vi.mock('@/views/smart-bi/smartBiAFeedback', () => ({
+  useSmartBiAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn(),
+  }),
+}));
 vi.mock('echarts-wordcloud', () => ({}));
 vi.mock('@/utils/echarts', () => ({}));
 vi.mock('vue-echarts', () => ({ default: { name: 'VChart', emits: ['click', 'datazoom'], template: '<div />' } }));
@@ -34,8 +40,8 @@ const stubs = {
   BlacklakeFixedChart: { props: ['chart'], template: '<div class="test-chart">{{ chart.key }}</div>' },
   BlacklakeCostAnalysis: { props: ['detailsOnly'], template: '<div class="test-cost">{{ detailsOnly ? "details" : "full" }}</div>' },
   CostLaborReview: true, RouterLink: { template: '<a><slot /></a>' },
-  ElButton: { template: '<button><slot /></button>' },
-  ElTabs: { template: '<div><slot /></div>' }, ElTabPane: true, ElDatePicker: true, ElDrawer: true, ElEmpty: true,
+  CompatButton: { template: '<button><slot /></button>' },
+  CompatTabs: { template: '<div><slot /></div>' }, CompatTabPane: true, CompatDatePicker: true, CompatDrawer: true, CompatEmpty: true,
 };
 async function show(module: FixedBiModule, period: [string, string] = ['2026-11-10', '2026-11-10']) {
   const wrapper = mount(Board, { props: { factoryId: 'LIUSHANMEN', module, defaultPeriod: period, overview: { earliestActivityDate: '2026-10-15', snapshotCollectedAt: '2026-11-27T00:00:00Z', latestReportDate: '2026-11-10' } as never }, global: { stubs } });
@@ -49,7 +55,7 @@ describe('Blacklake board module rendering', () => {
     const wrapper = mount(Board, {
       props: { factoryId: 'LIUSHANMEN', module: 'production', defaultPeriod: null, overview: null },
       global: { stubs: {
-        ...stubs, ElDrawer: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' },
+        ...stubs, CompatDrawer: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' },
       } },
     });
     try {
@@ -75,7 +81,7 @@ describe('Blacklake board module rendering', () => {
       attachTo: document.body,
       global: { stubs: {
         ...stubs, AnalysisChatPanel: true,
-        ElDrawer: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' },
+        CompatDrawer: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' },
       } },
     });
     try {
@@ -191,8 +197,8 @@ it.each([
   post.mockReset().mockResolvedValue({ success: false, message: 'fixture' });
   const w = mount(Board, {
     props: { factoryId: 'LIUSHANMEN', module: 'overview', defaultPeriod: ['2026-10-01', '2026-11-30'], overview: null },
-    global: { stubs: { ...stubs, BlacklakeFixedChart: false, ElDialog: true,
-      ElDrawer: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' },
+    global: { stubs: { ...stubs, BlacklakeFixedChart: false, CompatDialog: true,
+      CompatDrawer: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' },
     } },
   });
   try {

@@ -1,50 +1,50 @@
 <template>
   <div class="chart-action-bar">
-    <el-button
+    <CompatButton
       size="small"
       type="primary"
       plain
+      icon="i-lucide-refresh-cw"
       :loading="refreshAllLoading"
       @click="$emit('refresh-all')"
     >
-      <el-icon><Refresh /></el-icon>
       换一批图表
-    </el-button>
-    <el-button
+    </CompatButton>
+    <CompatButton
       size="small"
       type="success"
       plain
+      icon="i-lucide-download"
       @click="$emit('export-excel')"
     >
-      <el-icon><Download /></el-icon>
       导出 Excel
-    </el-button>
-    <el-button
+    </CompatButton>
+    <CompatButton
       size="small"
       type="warning"
       plain
+      icon="i-lucide-file-text"
       @click="$emit('export-pdf')"
     >
-      <el-icon><Document /></el-icon>
       导出 PDF
-    </el-button>
+    </CompatButton>
     <span class="chart-count-hint">{{ chartCount }} 个图表</span>
     <!-- P2: Layout mode toggle -->
-    <el-radio-group
+    <CompatRadioGroup
       :model-value="layoutMode"
       @update:model-value="(v: unknown) => $emit('update:layoutMode', v as LayoutMode)"
       size="small"
       style="margin-left: auto;"
     >
-      <el-radio-button value="compact">紧凑</el-radio-button>
-      <el-radio-button value="comfortable">舒适</el-radio-button>
-      <el-radio-button value="presentation">演示</el-radio-button>
-    </el-radio-group>
+      <CompatRadioButton value="compact">紧凑</CompatRadioButton>
+      <CompatRadioButton value="comfortable">舒适</CompatRadioButton>
+      <CompatRadioButton value="presentation">演示</CompatRadioButton>
+    </CompatRadioGroup>
   </div>
 </template>
 
 <script setup lang="ts">
-import { Refresh, Download, Document } from '@element-plus/icons-vue';
+import { CompatButton, CompatRadioButton, CompatRadioGroup } from '@/components/compat';
 
 type LayoutMode = 'compact' | 'comfortable' | 'presentation';
 

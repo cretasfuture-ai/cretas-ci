@@ -1,15 +1,14 @@
 <template>
   <div v-if="visible" class="explore-panel-toggle">
-    <el-button size="small" text @click="$emit('toggle')">
-      <el-icon><Operation /></el-icon>
+    <CompatButton size="small" text icon="i-lucide-sliders-horizontal" @click="$emit('toggle')">
       {{ expanded ? '收起探索面板' : '展开探索面板' }}
-      <el-badge v-if="selectedCount" :value="selectedCount" type="primary" />
-    </el-button>
+      <CompatBadge v-if="selectedCount" :value="selectedCount" type="primary" />
+    </CompatButton>
   </div>
 </template>
 
 <script setup lang="ts">
-import { Operation } from '@element-plus/icons-vue';
+import { CompatBadge, CompatButton } from '@/components/compat';
 
 defineProps<{
   visible: boolean;

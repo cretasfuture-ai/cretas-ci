@@ -1,10 +1,19 @@
-import { computed, reactive, ref } from 'vue';
+import { computed, defineComponent, h, reactive, ref, type PropType } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import ElementPlus from 'element-plus';
+import type { TableColumn, TableRow } from '@nuxt/ui/components/Table.vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nuxtUiStubs } from '@/__tests__/helpers/nuxtUiStubs';
 import OrdersPage from '../orders/index.vue';
 import ResourcesPage from '../resources/index.vue';
 import RecordsPage from '../records/index.vue';
+
+const feedback = vi.hoisted(() => ({
+  notify: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() },
+  confirmBox: vi.fn(),
+  alertBox: vi.fn(),
+  promptBox: vi.fn(),
+}));
+vi.mock('../../schedulingFeedback', () => ({ useSchedulingFeedback: () => feedback }));
 
 const auth = reactive({ factoryId: 'F-A', user: { id: 101 } as { id: number } | null, currentRole: 'dispatcher-a' });
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }));
@@ -67,11 +76,39 @@ vi.mock('../useLogisticsScheduling', () => ({ useLogisticsScheduling: () => stat
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }), RouterLink: { template: '<a><slot /></a>' } }));
 
 const wrappers: VueWrapper[] = [];
+const tableStub = defineComponent({
+  props: {
+    data: { type: Array as PropType<Record<string, unknown>[]>, default: () => [] },
+    columns: { type: Array as PropType<TableColumn<Record<string, unknown>>[]>, default: () => [] },
+    getRowId: Function as PropType<(row: Record<string, unknown>, index: number) => string>,
+  },
+  setup(props) {
+    return () => h('table', [
+      h('thead', [h('tr', props.columns.map(col => h('th', typeof col.header === 'function' ? col.header({} as never) : String(col.header ?? ''))))]),
+      h('tbody', props.data.map((item, index) => h('tr', props.columns.map(col => {
+        const row = { original: item, index, id: props.getRowId?.(item, index) ?? String(index) } as TableRow<Record<string, unknown>>;
+        const value = 'accessorFn' in col && typeof col.accessorFn === 'function' ? col.accessorFn(item, index) : undefined;
+        return h('td', typeof col.cell === 'function' ? [col.cell({ row, getValue: () => value } as never)] : String(value ?? ''));
+      })))),
+    ]);
+  },
+});
+const overlayStub = {
+  props: ['modelValue', 'title'],
+  template: '<div v-if="modelValue"><h3>{{ title }}</h3><slot /><slot name="footer" /></div>',
+};
+const boxStub = { template: '<div><slot name="header" /><slot /><slot name="footer" /></div>' };
 function render(component: typeof OrdersPage | typeof ResourcesPage | typeof RecordsPage) {
   const wrapper = mount(component, {
     global: {
-      plugins: [ElementPlus],
-      stubs: { teleport: true, LogisticsMap: true, RouteCards: true, ScheduleTimetable: true, ExecutionTracker: true, RouterLink: true },
+      stubs: {
+        ...nuxtUiStubs,
+        UTable: tableStub,
+        UCard: boxStub,
+        CompatDialog: overlayStub,
+        CompatDrawer: overlayStub,
+        LogisticsMap: true, RouteCards: true, ScheduleTimetable: true, ExecutionTracker: true, RouterLink: true,
+      },
     },
   });
   wrappers.push(wrapper);

@@ -7,8 +7,27 @@
 import { ref, computed, onMounted } from 'vue';
 import { i18n } from '@/i18n';
 import { handleCatchError } from '@/utils/errorToast';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Refresh } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSchedulingFeedback } from '../schedulingFeedback';
+
+const { notify, confirmBox } = useSchedulingFeedback();
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
@@ -72,7 +91,7 @@ async function loadAll() {
     ]);
     const failed = [lineRes, capRes, reqRes, productRes, equipmentRes].find(r => !r.success);
     if (failed) {
-      ElMessage.error(failed.message || '加载失败');
+      notify.error(failed.message || '加载失败');
       return;
     }
     lines.value = lineRes.data || [];
@@ -82,7 +101,7 @@ async function loadAll() {
     equipmentList.value = equipmentRes.data?.content || [];
   } catch (error) {
     console.error('加载产线产能配置失败:', error);
-    ElMessage.error('加载失败，请刷新重试');
+    notify.error('加载失败，请刷新重试');
   } finally {
     loading.value = false;
   }
@@ -108,10 +127,10 @@ async function saveLine() {
   try {
     const res = await createProductionLine(factoryId.value, { name, lineCode: lineForm.value.lineCode.trim() || undefined } as Partial<ProductionLine>);
     if (!res.success) {
-      ElMessage.error(res.message || '新增产线失败');
+      notify.error(res.message || '新增产线失败');
       return;
     }
-    ElMessage.success(`已新增产线「${name}」，接着给它设定每小时产能`);
+    notify.success(`已新增产线「${name}」，接着给它设定每小时产能`);
     lineDialog.value = false;
     await loadAll();
   } finally {
@@ -158,7 +177,7 @@ function openStaffingDialog(l: ProductionLine) {
   staffingDialog.value = true;
 }
 
-/** el-input-number 清空后是 null/undefined; 统一成 null 发给后端 (= 清空 = 不比较)。 */
+/** CompatInputNumber 清空后是 null/undefined; 统一成 null 发给后端 (= 清空 = 不比较)。 */
 const orNull = (v: number | null | undefined) => (v == null ? null : v);
 
 async function saveStaffing() {
@@ -173,10 +192,10 @@ async function saveStaffing() {
       requiredSkillLevel: orNull(f.requiredSkillLevel),
     });
     if (!res.success) {
-      ElMessage.error(res.message || '保存失败');
+      notify.error(res.message || '保存失败');
       return;
     }
-    ElMessage.success(`已保存「${l.name}」人数配置：${res.data ? staffingSummary(res.data) : ''}`);
+    notify.success(`已保存「${l.name}」人数配置：${res.data ? staffingSummary(res.data) : ''}`);
     staffingDialog.value = false;
     await loadAll();
   } finally {
@@ -227,7 +246,7 @@ async function saveCapacity() {
   if (!capacityValid.value) return;
   // A selected time can expire while the dialog stays open.
   if (isPastTime()) {
-    ElMessage.error(t('common.lineCapacity.pastTime'));
+    notify.error(t('common.lineCapacity.pastTime'));
     return;
   }
   savingCapacity.value = true;
@@ -242,10 +261,10 @@ async function saveCapacity() {
       capacityUnit: f.capacityUnit === 'PACKAGE' ? f.packageUnit.trim() : (f.capacityUnit as CapacityUnit),
     });
     if (!res.success) {
-      ElMessage.error(res.message || t('common.lineCapacity.failed'));
+      notify.error(res.message || t('common.lineCapacity.failed'));
       return;
     }
-    ElMessage.success(t('common.lineCapacity.saved', {
+    notify.success(t('common.lineCapacity.saved', {
       line: lineName(f.productionLineId), product: productName(f.productTypeId || null),
       rate: `${f.capacityPerHour} ${unitLabel(f.capacityUnit as CapacityUnit, f.packageUnit.trim())}`,
       time: effectiveFrom.value ? displayTime(effectiveFrom.value) : t('common.lineCapacity.current'),
@@ -261,7 +280,7 @@ async function saveCapacity() {
 
 async function removeCapacity(row: LineCapacityConfig) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('common.lineCapacity.confirm', {
         line: lineName(row.productionLineId), product: productName(row.productTypeId), time: displayTime(row.effectiveFrom),
       }),
@@ -273,10 +292,10 @@ async function removeCapacity(row: LineCapacityConfig) {
   }
   const res = await deleteLineCapacity(factoryId.value, row.id);
   if (!res.success) {
-    ElMessage.error(res.message || t('common.lineCapacity.deleteFailed'));
+    notify.error(res.message || t('common.lineCapacity.deleteFailed'));
     return;
   }
-  ElMessage.success(t('common.lineCapacity.removed'));
+  notify.success(t('common.lineCapacity.removed'));
   await loadAll();
 }
 
@@ -312,10 +331,10 @@ async function saveEquipment() {
   try {
     const res = await setProductEquipment(factoryId.value, equipmentProductId.value, equipmentSelection.value);
     if (!res.success) {
-      ElMessage.error(res.message || '保存失败');
+      notify.error(res.message || '保存失败');
       return;
     }
-    ElMessage.success(`已保存「${productName(equipmentProductId.value)}」所需设备 ${equipmentSelection.value.length} 台`);
+    notify.success(`已保存「${productName(equipmentProductId.value)}」所需设备 ${equipmentSelection.value.length} 台`);
     await loadAll();
     equipmentSelection.value = [...currentEquipmentIds.value];
   } finally {
@@ -325,36 +344,36 @@ async function saveEquipment() {
 </script>
 
 <template>
-  <div class="page-container" v-loading="loading">
+  <div class="page-container" :class="{ 'pointer-events-none opacity-60': loading }" :aria-busy="loading || undefined">
     <div class="page-header">
       <h2>产线产能与设备</h2>
-      <el-button :icon="Refresh" @click="loadAll">刷新</el-button>
+      <CompatButton icon="i-lucide-refresh-cw" @click="loadAll">刷新</CompatButton>
     </div>
-    <el-alert type="info" :closable="false" show-icon class="intro">
+    <CompatAlert type="info" :closable="false" show-icon class="intro">
       紧急插单判断「产能够不够、设备在不在」只看这里的配置。某条线没配、或配的单位和订单不一样（比如订单按件、产线只配了 kg/小时），插单会显示「缺配置」，系统不会自己换算或套默认值。
       每条产线「人数配置」里的插单最少人数，插单时用来和当天排班人数比，不够只提示、不拦；不填就不比较。
-    </el-alert>
+    </CompatAlert>
 
     <!-- 产线 -->
-    <el-card shadow="never" class="section">
+    <UCard class="section">
       <template #header>
         <div class="card-header">
           <span>产线（{{ lines.length }} 条）</span>
-          <el-button v-if="canWrite" type="primary" :icon="Plus" @click="openLineDialog">新增产线</el-button>
+          <CompatButton v-if="canWrite" type="primary" icon="i-lucide-plus" @click="openLineDialog">新增产线</CompatButton>
         </div>
       </template>
-      <el-empty v-if="!lines.length" description="还没有产线。先新增产线，再给它设定每小时产能。" />
-      <el-table v-else :data="lines" size="small">
-        <el-table-column prop="name" label="产线" min-width="160" />
-        <el-table-column prop="lineCode" label="编号" width="140" />
-        <el-table-column label="状态" width="100">
+      <CompatEmpty v-if="!lines.length" description="还没有产线。先新增产线，再给它设定每小时产能。" />
+      <CompatTable v-else :data="lines" size="small">
+        <CompatTableColumn prop="name" label="产线" min-width="160" />
+        <CompatTableColumn prop="lineCode" label="编号" width="140" />
+        <CompatTableColumn label="状态" width="100">
           <template #default="{ row }">
-            <el-tag :type="row.status === 'active' ? 'success' : 'warning'" size="small">
+            <CompatTag :type="row.status === 'active' ? 'success' : 'warning'" size="small">
               {{ row.status === 'active' ? '运行' : row.status === 'maintenance' ? '检修' : '停用' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="已配产能" min-width="200">
+        </CompatTableColumn>
+        <CompatTableColumn label="已配产能" min-width="200">
           <template #default="{ row }">
             <span v-if="!capacityRows.some(c => c.productionLineId === row.id)" class="missing">缺配置</span>
             <span v-else>
@@ -362,76 +381,76 @@ async function saveEquipment() {
               · {{ t('common.lineCapacity.future') }} {{ capacityRows.filter(c => c.productionLineId === row.id && c.upcoming).length }}
             </span>
           </template>
-        </el-table-column>
-        <el-table-column label="人数配置" min-width="260">
+        </CompatTableColumn>
+        <CompatTableColumn label="人数配置" min-width="260">
           <template #default="{ row }">
             <span class="staffing-summary" :class="{ missing: !(row.standardWorkers > 0) }">{{ staffingSummary(row) }}</span>
           </template>
-        </el-table-column>
-        <el-table-column v-if="canWrite" label="操作" width="110" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn v-if="canWrite" label="操作" width="110" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openStaffingDialog(row)">人数配置</el-button>
+            <CompatButton link type="primary" @click="openStaffingDialog(row)">人数配置</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- 产能 -->
-    <el-card shadow="never" class="section">
+    <UCard class="section">
       <template #header>
         <div class="card-header">
           <span>{{ t('common.lineCapacity.rate') }}</span>
-          <el-button v-if="canWrite" type="primary" :icon="Plus" :disabled="!lines.length" @click="openCapacityDialog()">{{ t('common.lineCapacity.title') }}</el-button>
+          <CompatButton v-if="canWrite" type="primary" icon="i-lucide-plus" :disabled="!lines.length" @click="openCapacityDialog()">{{ t('common.lineCapacity.title') }}</CompatButton>
         </div>
       </template>
-      <el-empty v-if="!capacityRows.length" :description="t('common.lineCapacity.empty')" />
-      <el-table v-else :data="capacityRows" size="small">
-        <el-table-column :label="t('common.lineCapacity.line')" min-width="140">
+      <CompatEmpty v-if="!capacityRows.length" :description="t('common.lineCapacity.empty')" />
+      <CompatTable v-else :data="capacityRows" size="small">
+        <CompatTableColumn :label="t('common.lineCapacity.line')" min-width="140">
           <template #default="{ row }">{{ lineName(row.productionLineId) }}</template>
-        </el-table-column>
-        <el-table-column :label="t('common.lineCapacity.product')" min-width="180">
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('common.lineCapacity.product')" min-width="180">
           <template #default="{ row }">{{ productName(row.productTypeId) }}</template>
-        </el-table-column>
-        <el-table-column :label="t('common.lineCapacity.rate')" width="160">
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('common.lineCapacity.rate')" width="160">
           <template #default="{ row }">{{ row.capacityPerHour }} {{ unitLabel(row.capacityUnit, row.packageUnit) }}</template>
-        </el-table-column>
-        <el-table-column :label="t('common.lineCapacity.source')" min-width="120">
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('common.lineCapacity.source')" min-width="120">
           <template #default="{ row }">{{ sourceLabel(row.source) }}</template>
-        </el-table-column>
-        <el-table-column :label="t('common.lineCapacity.time')" width="175">
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('common.lineCapacity.time')" width="175">
           <template #default="{ row }">{{ displayTime(row.effectiveFrom) }}</template>
-        </el-table-column>
-        <el-table-column :label="t('common.lineCapacity.state')" width="130">
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('common.lineCapacity.state')" width="130">
           <template #default="{ row }">
-            <el-tag :type="row.upcoming ? 'warning' : 'success'">
+            <CompatTag :type="row.upcoming ? 'warning' : 'success'">
               {{ row.upcoming ? t('common.lineCapacity.future') : t('common.lineCapacity.current') }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column v-if="canWrite" :label="t('common.lineCapacity.actions')" width="165" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn v-if="canWrite" :label="t('common.lineCapacity.actions')" width="165" fixed="right">
           <template #default="{ row }">
-            <el-button v-if="!row.upcoming" link type="primary" @click="openCapacityDialog(row)">{{ t('common.lineCapacity.edit') }}</el-button>
-            <el-button link type="danger" @click="removeCapacity(row)">{{ t('common.lineCapacity.remove') }}</el-button>
+            <CompatButton v-if="!row.upcoming" link type="primary" @click="openCapacityDialog(row)">{{ t('common.lineCapacity.edit') }}</CompatButton>
+            <CompatButton link type="danger" @click="removeCapacity(row)">{{ t('common.lineCapacity.remove') }}</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- 产品所需设备 -->
-    <el-card shadow="never" class="section">
+    <UCard class="section">
       <template #header><span>产品所需设备</span></template>
       <div class="equipment-editor">
-        <el-select
+        <CompatSelect
           :model-value="equipmentProductId"
           placeholder="选择产品"
           filterable
           style="width: 280px"
-          @update:model-value="pickEquipmentProduct"
+          @update:model-value="(val) => pickEquipmentProduct(String(val ?? ''))"
         >
-          <el-option v-for="p in products" :key="p.id" :label="p.name" :value="p.id" />
-        </el-select>
+          <CompatOption v-for="p in products" :key="p.id" :label="p.name" :value="p.id" />
+        </CompatSelect>
         <template v-if="equipmentProductId">
-          <el-select
+          <CompatSelect
             v-model="equipmentSelection"
             multiple
             filterable
@@ -439,122 +458,122 @@ async function saveEquipment() {
             placeholder="选择做这个产品必须用到的设备"
             style="flex: 1; min-width: 320px"
           >
-            <el-option
+            <CompatOption
               v-for="e in equipmentList"
               :key="e.id"
               :label="equipmentName(e.id)"
               :value="e.id"
             />
-          </el-select>
-          <el-button
+          </CompatSelect>
+          <CompatButton
             v-if="canWrite"
             type="primary"
             :loading="savingEquipment"
             :disabled="!equipmentChanged"
             @click="saveEquipment"
-          >保存</el-button>
+          >保存</CompatButton>
         </template>
       </div>
       <p v-if="equipmentProductId && !equipmentSelection.length" class="hint missing">
         这个产品还没配所需设备，插单的设备会显示「缺配置」。
       </p>
-      <el-empty v-if="!productsWithEquipment.length" description="还没有产品配置所需设备。" :image-size="60" />
-      <el-table v-else :data="productsWithEquipment" size="small" class="equipment-table">
-        <el-table-column label="产品" min-width="180">
+      <CompatEmpty v-if="!productsWithEquipment.length" description="还没有产品配置所需设备。" :image-size="60" />
+      <CompatTable v-else :data="productsWithEquipment" size="small" class="equipment-table">
+        <CompatTableColumn label="产品" min-width="180">
           <template #default="{ row }">{{ productName(row.productTypeId) }}</template>
-        </el-table-column>
-        <el-table-column label="所需设备" min-width="320">
+        </CompatTableColumn>
+        <CompatTableColumn label="所需设备" min-width="320">
           <template #default="{ row }">{{ row.ids.map(equipmentName).join('、') }}</template>
-        </el-table-column>
-        <el-table-column v-if="canWrite" label="操作" width="100">
+        </CompatTableColumn>
+        <CompatTableColumn v-if="canWrite" label="操作" width="100">
           <template #default="{ row }">
-            <el-button link type="primary" @click="pickEquipmentProduct(row.productTypeId)">修改</el-button>
+            <CompatButton link type="primary" @click="pickEquipmentProduct(row.productTypeId)">修改</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- 新增产线 -->
-    <el-dialog v-model="lineDialog" title="新增产线" width="440px">
-      <el-form label-width="80px">
-        <el-form-item label="产线名称" required>
-          <el-input v-model="lineForm.name" maxlength="100" placeholder="例如：卤制一线" />
-        </el-form-item>
-        <el-form-item label="编号">
-          <el-input v-model="lineForm.lineCode" maxlength="50" placeholder="可不填" />
-        </el-form-item>
-      </el-form>
+    <CompatDialog v-model="lineDialog" title="新增产线" width="440px">
+      <CompatForm label-width="80px">
+        <CompatFormItem label="产线名称" required>
+          <CompatInput v-model="lineForm.name" maxlength="100" placeholder="例如：卤制一线" />
+        </CompatFormItem>
+        <CompatFormItem label="编号">
+          <CompatInput v-model="lineForm.lineCode" maxlength="50" placeholder="可不填" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="lineDialog = false">取消</el-button>
-        <el-button type="primary" :loading="savingLine" :disabled="!lineForm.name.trim()" @click="saveLine">新增</el-button>
+        <CompatButton @click="lineDialog = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="savingLine" :disabled="!lineForm.name.trim()" @click="saveLine">新增</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- 人数配置 -->
-    <el-dialog v-model="staffingDialog" :title="`人数配置 — ${staffingLine?.name ?? ''}`" width="520px">
-      <el-alert type="info" :closable="false" show-icon class="staffing-intro">
+    <CompatDialog v-model="staffingDialog" :title="`人数配置 — ${staffingLine?.name ?? ''}`" width="520px">
+      <CompatAlert type="info" :closable="false" show-icon class="staffing-intro">
         <p>这些数用在<strong>紧急插单</strong>：插单时拿「插单最少人数」和这条线当天排班的人数比，<strong>不够只提示，不会拦住</strong>插单。</p>
         <p>插单最少人数不填（或填 0）就不比较人数。最多人数、所需技能等级<strong>现在只保存，插单不用</strong>。</p>
-      </el-alert>
-      <el-form label-width="110px">
-        <el-form-item label="插单最少人数">
-          <el-input-number v-model="staffingForm.minWorkers" :min="0" :step="1" :precision="0" controls-position="right" placeholder="不填 = 不比较" />
+      </CompatAlert>
+      <CompatForm label-width="110px">
+        <CompatFormItem label="插单最少人数">
+          <CompatInputNumber v-model="staffingForm.minWorkers" :min="0" :step="1" :precision="0" controls-position="right" placeholder="不填 = 不比较" />
           <span class="unit-suffix">人（插单时和当天排班人数比）</span>
-        </el-form-item>
-        <el-form-item label="最多人数（只保存）">
-          <el-input-number v-model="staffingForm.maxWorkers" :min="0" :step="1" :precision="0" controls-position="right" placeholder="可不填" />
+        </CompatFormItem>
+        <CompatFormItem label="最多人数（只保存）">
+          <CompatInputNumber v-model="staffingForm.maxWorkers" :min="0" :step="1" :precision="0" controls-position="right" placeholder="可不填" />
           <span class="unit-suffix">人</span>
-        </el-form-item>
-        <el-form-item label="所需技能等级（只保存）">
-          <el-select v-model="staffingForm.requiredSkillLevel" clearable placeholder="不要求" style="width: 160px">
-            <el-option v-for="n in 5" :key="n" :label="`${n} 级`" :value="n" />
-          </el-select>
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="所需技能等级（只保存）">
+          <CompatSelect v-model="staffingForm.requiredSkillLevel" clearable placeholder="不要求" style="width: 160px">
+            <CompatOption v-for="n in 5" :key="n" :label="`${n} 级`" :value="n" />
+          </CompatSelect>
+        </CompatFormItem>
+      </CompatForm>
       <p v-if="staffingError" class="hint staffing-error">{{ staffingError }}</p>
       <template #footer>
-        <el-button @click="staffingDialog = false">取消</el-button>
-        <el-button type="primary" :loading="savingStaffing" :disabled="!!staffingError" @click="saveStaffing">保存</el-button>
+        <CompatButton @click="staffingDialog = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="savingStaffing" :disabled="!!staffingError" @click="saveStaffing">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- 设定产能 -->
-    <el-dialog
+    <CompatDialog
       v-model="capacityDialog"
       :title="`${t('common.lineCapacity.title')} — ${capacityForm.productionLineId ? lineName(capacityForm.productionLineId) : t('common.lineCapacity.line')}`"
       width="min(600px, 96vw)"
     >
-      <el-form label-width="135px">
-        <el-form-item :label="t('common.lineCapacity.line')" required>
-          <el-select v-model="capacityForm.productionLineId" style="width: 100%">
-            <el-option v-for="l in lines" :key="l.id" :label="l.name" :value="l.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="t('common.lineCapacity.product')">
-          <el-select v-model="capacityForm.productTypeId" clearable filterable :placeholder="t('common.lineCapacity.generic')" style="width: 100%">
-            <el-option v-for="p in products" :key="p.id" :label="p.name" :value="p.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="t('common.lineCapacity.unit')" required>
-          <el-radio-group v-model="capacityForm.capacityUnit">
-            <el-radio-button v-for="u in UNIT_OPTIONS" :key="u" :value="u">{{ unitLabel(u) }}</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item v-if="capacityForm.capacityUnit === 'PACKAGE'" :label="t('common.lineCapacity.pack')" required>
-          <el-input v-model="capacityForm.packageUnit" maxlength="20" :placeholder="t('common.lineCapacity.example')" style="width: 200px" />
+      <CompatForm label-width="135px">
+        <CompatFormItem :label="t('common.lineCapacity.line')" required>
+          <CompatSelect v-model="capacityForm.productionLineId" style="width: 100%">
+            <CompatOption v-for="l in lines" :key="l.id" :label="l.name" :value="l.id" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem :label="t('common.lineCapacity.product')">
+          <CompatSelect v-model="capacityForm.productTypeId" clearable filterable :placeholder="t('common.lineCapacity.generic')" style="width: 100%">
+            <CompatOption v-for="p in products" :key="p.id" :label="p.name" :value="p.id" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem :label="t('common.lineCapacity.unit')" required>
+          <CompatRadioGroup v-model="capacityForm.capacityUnit">
+            <CompatRadioButton v-for="u in UNIT_OPTIONS" :key="u" :value="u">{{ unitLabel(u) }}</CompatRadioButton>
+          </CompatRadioGroup>
+        </CompatFormItem>
+        <CompatFormItem v-if="capacityForm.capacityUnit === 'PACKAGE'" :label="t('common.lineCapacity.pack')" required>
+          <CompatInput v-model="capacityForm.packageUnit" maxlength="20" :placeholder="t('common.lineCapacity.example')" style="width: 200px" />
           <div class="unit-hint">{{ t('common.lineCapacity.hint') }}</div>
-        </el-form-item>
-        <el-form-item :label="t('common.lineCapacity.rate')" required>
-          <el-input-number v-model="capacityForm.capacityPerHour" :min="0.001" :precision="3" :step="10" controls-position="right" />
+        </CompatFormItem>
+        <CompatFormItem :label="t('common.lineCapacity.rate')" required>
+          <CompatInputNumber v-model="capacityForm.capacityPerHour" :min="0.001" :precision="3" :step="10" controls-position="right" />
           <span class="unit-suffix">{{ capacityForm.capacityUnit ? `${unitLabel(capacityForm.capacityUnit, capacityForm.packageUnit.trim())}/${t('common.lineCapacity.hour')}` : t('common.lineCapacity.select') }}</span>
-        </el-form-item>
-        <el-form-item :label="t('common.lineCapacity.time')" :error="pastTime ? t('common.lineCapacity.pastTime') : ''">
-          <el-date-picker v-model="effectiveFrom" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss"
+        </CompatFormItem>
+        <CompatFormItem :label="t('common.lineCapacity.time')" :error="pastTime ? t('common.lineCapacity.pastTime') : ''">
+          <CompatDatePicker v-model="effectiveFrom" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss"
             :disabled-date="disablePastDate"
             :placeholder="t('common.lineCapacity.now')" style="width: 100%" />
-        </el-form-item>
-      </el-form>
-      <el-alert
+        </CompatFormItem>
+      </CompatForm>
+      <CompatAlert
         v-if="existingCapacity"
         type="warning"
         :closable="false"
@@ -562,27 +581,27 @@ async function saveEquipment() {
         :title="t('common.lineCapacity.until', { rate: `${existingCapacity.capacityPerHour} ${unitLabel(existingCapacity.capacityUnit, existingCapacity.packageUnit)}` })"
       />
       <template #footer>
-        <el-button @click="capacityDialog = false">{{ t('common.lineCapacity.cancel') }}</el-button>
-        <el-button type="primary" :loading="savingCapacity" :disabled="!capacityValid" @click="saveCapacity">{{ t('common.lineCapacity.save') }}</el-button>
+        <CompatButton @click="capacityDialog = false">{{ t('common.lineCapacity.cancel') }}</CompatButton>
+        <CompatButton type="primary" :loading="savingCapacity" :disabled="!capacityValid" @click="saveCapacity">{{ t('common.lineCapacity.save') }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <style scoped>
 .page-container { padding: 20px; }
 .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.page-header h2 { margin: 0; font-size: 20px; }
+.page-header h2 { margin: 0; font-size: 20px; color: var(--cs-text); }
 .intro { margin-bottom: 16px; }
 .section { margin-bottom: 16px; }
 .card-header { display: flex; align-items: center; justify-content: space-between; }
-.missing { color: var(--el-color-warning); }
+.missing { color: var(--cs-warning); }
 .equipment-editor { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 8px; }
 .equipment-table { margin-top: 12px; }
 .hint { margin: 4px 0 0; font-size: 13px; }
-.unit-suffix { margin-left: 8px; color: var(--el-text-color-secondary); }
+.unit-suffix { margin-left: 8px; color: var(--cs-muted); }
 .staffing-intro { margin-bottom: 16px; }
 .staffing-intro p { margin: 0; line-height: 1.6; }
-.staffing-error { color: var(--el-color-danger); }
-.unit-hint { width: 100%; font-size: 12px; color: var(--el-text-color-secondary); line-height: 1.5; }
+.staffing-error { color: var(--cs-danger); }
+.unit-hint { width: 100%; font-size: 12px; color: var(--cs-muted); line-height: 1.5; }
 </style>

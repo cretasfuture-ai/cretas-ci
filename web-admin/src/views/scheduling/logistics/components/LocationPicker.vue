@@ -7,6 +7,7 @@
  * 用户在此基础上用搜索框(AMap.AutoComplete 联想)跳转或直接拖拽 pin 精确调整, 确认后触发 confirm。
  */
 import { nextTick, ref, watch } from 'vue';
+import { CompatAlert, CompatButton, CompatDialog, CompatInput } from '@/components/compat';
 import type { LogisticsDeliveryOrder } from '@/api/logistics';
 import {
   ensurePicker,
@@ -32,6 +33,8 @@ interface Suggestion { value: string; district?: string; lng: number; lat: numbe
 
 const mapEl = ref<HTMLElement>();
 const searchKeyword = ref('');
+const suggestions = ref<Suggestion[]>([]);
+const suggestionsOpen = ref(false);
 const pickedCoord = ref<[number, number] | null>(null);
 const mapReady = ref(false);
 const pluginsReady = ref(false);
@@ -73,6 +76,8 @@ async function initPanel(): Promise<void> {
   mapReady.value = false;
   pluginsReady.value = false;
   searchKeyword.value = '';
+  suggestions.value = [];
+  suggestionsOpen.value = false;
   pickedCoord.value = null;
   await nextTick();
   if (!mapEl.value) return;
@@ -171,7 +176,20 @@ function querySearch(queryString: string, cb: (results: Suggestion[]) => void): 
   });
 }
 
+function handleSearchInput(value: string): void {
+  querySearch(value, (items) => {
+    suggestions.value = items;
+    suggestionsOpen.value = items.length > 0;
+  });
+}
+
+function handleSearchBlur(): void {
+  window.setTimeout(() => { suggestionsOpen.value = false; }, 150);
+}
+
 function handleSelect(item: Suggestion): void {
+  searchKeyword.value = item.value;
+  suggestionsOpen.value = false;
   placeMarker(item.lng, item.lat);
 }
 
@@ -183,7 +201,7 @@ function confirmLocation(): void {
 </script>
 
 <template>
-  <el-dialog
+  <CompatDialog
     :model-value="modelValue"
     title="补录门店定位"
     width="560px"
@@ -199,24 +217,31 @@ function confirmLocation(): void {
       </div>
 
       <!-- 搜索联想: 仿导航 app 输入地标关键词跳转; 插件加载失败时诚实降级为纯地图点选(不留死角) -->
-      <el-autocomplete
-        v-if="pluginsReady"
-        v-model="searchKeyword"
-        :fetch-suggestions="querySearch"
-        placeholder="搜索地标 / 小区 / 商圈名称跳转到该位置"
-        clearable
-        class="lp-search-input"
-        :trigger-on-focus="false"
-        @select="handleSelect"
-      >
-        <template #default="{ item }">
-          <div class="lp-sug-row">
+      <div v-if="pluginsReady" class="lp-search-wrap">
+        <CompatInput
+          v-model="searchKeyword"
+          placeholder="搜索地标 / 小区 / 商圈名称跳转到该位置"
+          clearable
+          class="lp-search-input"
+          @input="handleSearchInput"
+          @clear="suggestions = []; suggestionsOpen = false"
+          @blur="handleSearchBlur"
+          @keydown.esc="suggestionsOpen = false"
+        />
+        <ul v-if="suggestionsOpen && suggestions.length" role="listbox" class="lp-sug-list">
+          <li
+            v-for="(item, index) in suggestions"
+            :key="`${item.value}-${index}`"
+            role="option"
+            class="lp-sug-row"
+            @mousedown.prevent="handleSelect(item)"
+          >
             <span class="lp-sug-name">{{ item.value }}</span>
             <span v-if="item.district" class="lp-sug-district">{{ item.district }}</span>
-          </div>
-        </template>
-      </el-autocomplete>
-      <el-alert
+          </li>
+        </ul>
+      </div>
+      <CompatAlert
         v-else-if="mapReady"
         type="info" :closable="false" show-icon
         title="搜索定位暂不可用，请直接在下方地图上拖动图钉或点击定位"
@@ -230,23 +255,26 @@ function confirmLocation(): void {
       <p class="lp-hint">拖动地图上的图钉，或点击地图任意位置，精确调整到门店实际位置。</p>
     </div>
     <template #footer>
-      <el-button @click="close">取消</el-button>
-      <el-button type="primary" :disabled="!pickedCoord" @click="confirmLocation">确认定位</el-button>
+      <CompatButton @click="close">取消</CompatButton>
+      <CompatButton type="primary" :disabled="!pickedCoord" @click="confirmLocation">确认定位</CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <style scoped lang="scss">
 .lp-body { display: flex; flex-direction: column; gap: 12px; }
-.lp-ctx { padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
-.lp-store { color: #0f172a; font-weight: 700; font-size: 15px; }
-.lp-addr { color: #94a3b8; font-size: 12.5px; margin-top: 2px; }
+.lp-ctx { padding: 10px 12px; background: var(--cs-surface-subtle); border: 1px solid var(--cs-border); border-radius: 8px; }
+.lp-store { color: var(--cs-text); font-weight: 700; font-size: 15px; }
+.lp-addr { color: var(--cs-muted); font-size: 12.5px; margin-top: 2px; }
+.lp-search-wrap { position: relative; width: 100%; }
 .lp-search-input { width: 100%; }
-.lp-sug-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.lp-sug-name { color: #101828; }
-.lp-sug-district { color: #98a2b3; font-size: 11.5px; flex: none; }
-.lp-map-wrap { position: relative; height: 320px; border-radius: 10px; overflow: hidden; border: 1px solid #e2e8f0; }
+.lp-sug-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; max-height: 220px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: var(--cs-surface); border: 1px solid var(--cs-border); border-radius: 8px; box-shadow: var(--cs-shadow-overlay); }
+.lp-sug-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+.lp-sug-row:hover { background: var(--cs-surface-subtle); }
+.lp-sug-name { color: var(--cs-text); }
+.lp-sug-district { color: var(--cs-muted); font-size: 11.5px; flex: none; }
+.lp-map-wrap { position: relative; height: 320px; border-radius: 10px; overflow: hidden; border: 1px solid var(--cs-border); }
 .lp-map { position: absolute; inset: 0; width: 100%; height: 100%; }
-.lp-map-loading { position: absolute; inset: 0; display: grid; place-items: center; background: #f4f6f9; color: #98a2b3; font-size: 13px; }
-.lp-hint { margin: 0; color: #98a2b3; font-size: 12px; }
+.lp-map-loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--cs-bg); color: var(--cs-muted); font-size: 13px; }
+.lp-hint { margin: 0; color: var(--cs-muted); font-size: 12px; }
 </style>

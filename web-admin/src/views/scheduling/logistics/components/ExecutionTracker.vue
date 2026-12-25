@@ -1,5 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import {
+  CompatButton,
+  CompatDialog,
+  CompatInput,
+  CompatRadio,
+  CompatRadioGroup,
+} from '@/components/compat';
 import type {
   LogisticsDeliveryOrder,
   DeliveryExecutionStatus,
@@ -202,7 +209,7 @@ function submitException(): void {
     </div>
 
     <!-- 异常上报: 两段引导(原因 → 处置), 门店名/地址常显(fool-proof Rule 2) -->
-    <el-dialog v-model="dialogOpen" title="上报配送异常" width="440px" append-to-body destroy-on-close>
+    <CompatDialog v-model="dialogOpen" title="上报配送异常" width="440px" append-to-body destroy-on-close>
       <div v-if="dialogOrder" class="ex-dialog">
         <div class="ex-ctx">
           <div class="ex-store">{{ dialogOrder.storeName }}</div>
@@ -210,9 +217,9 @@ function submitException(): void {
         </div>
         <div class="ex-step">
           <div class="ex-label"><span class="ex-num">1</span>异常原因</div>
-          <el-radio-group v-model="exReason" class="ex-radios">
-            <el-radio v-for="r in REASONS" :key="r.value" :value="r.value" border>{{ r.label }}</el-radio>
-          </el-radio-group>
+          <CompatRadioGroup v-model="exReason" class="ex-radios">
+            <CompatRadio v-for="r in REASONS" :key="r.value" :value="r.value" class="ex-radio-item">{{ r.label }}</CompatRadio>
+          </CompatRadioGroup>
         </div>
         <div class="ex-step" :class="{ disabled: !exReason }">
           <div class="ex-label"><span class="ex-num">2</span>怎么处置</div>
@@ -227,16 +234,16 @@ function submitException(): void {
             </label>
           </div>
         </div>
-        <el-input
+        <CompatInput
           v-model="exNote" type="textarea" :rows="2"
           :placeholder="notePlaceholder" maxlength="200" show-word-limit class="ex-note-input"
         />
       </div>
       <template #footer>
-        <el-button @click="dialogOpen = false">取消</el-button>
-        <el-button type="primary" :disabled="!canSubmit" @click="submitException">确认上报</el-button>
+        <CompatButton @click="dialogOpen = false">取消</CompatButton>
+        <CompatButton type="primary" :disabled="!canSubmit" @click="submitException">确认上报</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -301,9 +308,9 @@ function submitException(): void {
 .ex-label { display: flex; align-items: center; gap: 8px; color: #344054; font-weight: 650; font-size: 13.5px; margin-bottom: 10px; }
 .ex-num { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: #1B65A8; color: #fff; font-size: 12px; }
 .ex-radios { display: flex; flex-wrap: wrap; gap: 8px; }
-.ex-radios :deep(.el-radio) { margin-right: 0; }
+.ex-radio-item { padding: 6px 10px; border: 1px solid var(--cs-border); border-radius: 6px; margin-right: 0; }
 .ex-disp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.ex-dcard { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid #dcdfe6; border-radius: 8px; cursor: pointer; transition: all .15s; }
+.ex-dcard { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--cs-border); border-radius: 8px; cursor: pointer; transition: all .15s; }
 .ex-dcard.active { border-color: #1B65A8; background: #eff5fc; box-shadow: 0 0 0 1px #1B65A8 inset; }
 .ex-dcard input { position: absolute; opacity: 0; width: 0; height: 0; }
 .ex-dlabel { color: #101828; font-weight: 650; font-size: 13.5px; }

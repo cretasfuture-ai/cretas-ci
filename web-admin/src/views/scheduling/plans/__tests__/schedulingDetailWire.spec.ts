@@ -1,12 +1,25 @@
+import { defineComponent, h, type PropType } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TableColumn, TableRow } from '@nuxt/ui/components/Table.vue';
 import Detail from '../detail.vue';
-import { ElTable, ElTableColumn, ElButton, ElMessageBox } from 'element-plus';
+import { nuxtUiStubs } from '@/__tests__/helpers/nuxtUiStubs';
 import { useAuthStore } from '@/store/modules/auth';
 import { useRoute } from 'vue-router';
 
-const { get, post, access } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), access: { state: { writable: true } } }));
+const { get, post, access, feedback } = vi.hoisted(() => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  access: { state: { writable: true } },
+  feedback: {
+    notify: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  },
+}));
 vi.mock('@/api/request', () => ({ get, post, put: vi.fn(), del: vi.fn() }));
+vi.mock('../../schedulingFeedback', () => ({ useSchedulingFeedback: () => feedback }));
 vi.mock('@/store/modules/permission', async () => {
   const { reactive } = await import('vue');
   access.state = reactive(access.state);
@@ -23,6 +36,26 @@ vi.mock('vue-router', async () => {
   return { useRoute: () => route, useRouter: () => ({ push: vi.fn() }) };
 });
 vi.mock('@/utils/echarts', () => ({ default: { init: vi.fn(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn(), on: vi.fn() })) } }));
+
+const tableStub = defineComponent({
+  props: {
+    data: { type: Array as PropType<Record<string, unknown>[]>, default: () => [] },
+    columns: { type: Array as PropType<TableColumn<Record<string, unknown>>[]>, default: () => [] },
+    getRowId: Function as PropType<(row: Record<string, unknown>, index: number) => string>,
+  },
+  setup(props) {
+    return () => h('table', [
+      h('thead', [h('tr', props.columns.map(col => h('th', typeof col.header === 'function' ? col.header({} as never) : String(col.header ?? ''))))]),
+      h('tbody', props.data.map((item, index) => h('tr', props.columns.map(col => {
+        const row = { original: item, index, id: props.getRowId?.(item, index) ?? String(index) } as TableRow<Record<string, unknown>>;
+        const value = 'accessorFn' in col && typeof col.accessorFn === 'function' ? col.accessorFn(item, index) : undefined;
+        return h('td', typeof col.cell === 'function' ? [col.cell({ row, getValue: () => value } as never)] : String(value ?? ''));
+      })))),
+    ]);
+  },
+});
+
+const compatStubs = { ...nuxtUiStubs, UTable: tableStub };
 
 describe('scheduling detail real wire mount', () => {
   beforeEach(() => {
@@ -52,15 +85,14 @@ describe('scheduling detail real wire mount', () => {
   function mountReasonPage() {
     const box = { template: '<div><slot name="header"/><slot/></div>' };
     return mount(Detail, { global: {
-      directives: { loading: () => undefined },
-      stubs: { ElCard: box, ElTable, ElTableColumn, ElButton, ElProgress: box, ElTag: box,
-        ElDialog: box, ElForm: box, ElFormItem: box, ElInputNumber: box, ElEmpty: box, ElIcon: box,
+      stubs: { ...compatStubs, UCard: box, CompatProgress: box, CompatTag: box,
+        CompatDialog: box, CompatForm: box, CompatFormItem: box, CompatInputNumber: box, CompatIcon: box,
         SchedulingDiagnosticsPanel: true },
     } });
   }
 
   it('records only a reason through the real API mapper and displays the persisted GET note', async () => {
-    const prompt = vi.spyOn(ElMessageBox, 'prompt').mockResolvedValue({ value: '  设备检修待确认  ', action: 'confirm' });
+    const prompt = feedback.promptBox.mockReset().mockResolvedValue({ value: '  设备检修待确认  ', action: 'confirm' });
     const wrapper = mountReasonPage();
     try {
       await flushPromises();
@@ -84,7 +116,7 @@ describe('scheduling detail real wire mount', () => {
   });
 
   it.each(['cancel', 'blank', 'server refusal'] as const)('never reports a saved reason on %s', async mode => {
-    const prompt = vi.spyOn(ElMessageBox, 'prompt');
+    const prompt = feedback.promptBox.mockReset();
     if (mode === 'cancel') prompt.mockRejectedValue('cancel');
     else prompt.mockResolvedValue({ value: mode === 'blank' ? '  ' : '设备检修', action: 'confirm' });
     post.mockResolvedValue({ success: false, data: null, message: '当前权限拒绝' });
@@ -111,7 +143,7 @@ describe('scheduling detail real wire mount', () => {
 
   it.each(['factory', 'plan', 'permission'] as const)('rejects stale confirmation after %s changes', async field => {
     let confirm!: (result: { value: string; action: 'confirm' }) => void;
-    const prompt = vi.spyOn(ElMessageBox, 'prompt').mockImplementation(() => new Promise(resolve => { confirm = resolve; }));
+    const prompt = feedback.promptBox.mockReset().mockImplementation(() => new Promise(resolve => { confirm = resolve; }));
     const wrapper = mountReasonPage();
     try {
       await flushPromises();
@@ -140,11 +172,10 @@ describe('scheduling detail real wire mount', () => {
   it('mounts the real API mapper and displays DTO target quantity and worker count', async () => {
     const box = { template: '<div><slot name="header"/><slot/></div>' };
     const wrapper = mount(Detail, { global: {
-      directives: { loading: () => undefined },
-      stubs: { ElCard: box, ElTable, ElTableColumn, ElProgress: box, ElTag: box, ElButton: box, ElDialog: box, ElForm: box, ElFormItem: box, ElInputNumber: box, ElEmpty: box, ElIcon: box }
+      stubs: { ...compatStubs, UCard: box, CompatProgress: box, CompatTag: box, CompatButton: box, CompatDialog: box, CompatForm: box, CompatFormItem: box, CompatInputNumber: box, CompatIcon: box }
     } });
     await flushPromises();
-    const tableText = wrapper.find('.el-table').text();
+    const tableText = wrapper.find('table').text();
     expect(tableText).toContain('20/120');
     expect(tableText).toContain('3');
     wrapper.unmount();
@@ -172,10 +203,9 @@ describe('scheduling detail real wire mount', () => {
     ] }, '');
     const box = { template: '<div><slot name="header"/><slot/></div>' };
     const wrapper = mount(Detail, { global: {
-      directives: { loading: () => undefined },
-      stubs: { ElCard: box, ElTable, ElTableColumn, ElProgress: box, ElTag: box, ElButton: box,
-        ElDialog: box, ElForm: box, ElFormItem: box, ElInputNumber: box, ElEmpty: box, ElIcon: box,
-        ElAlert: { props: ['title'], template: '<div class="alert">{{ title }}</div>' },
+      stubs: { ...compatStubs, UCard: box, CompatProgress: box, CompatTag: box, CompatButton: box,
+        CompatDialog: box, CompatForm: box, CompatFormItem: box, CompatInputNumber: box, CompatIcon: box,
+        CompatAlert: { props: ['title'], template: '<div class="alert">{{ title }}</div>' },
         SchedulingDiagnosticsPanel: true },
     } });
     try {
@@ -190,7 +220,7 @@ describe('scheduling detail real wire mount', () => {
       expect(timeline.text()).toContain('08:30');
       expect(timeline.text()).toContain('10-20 09:25'); // 跨天带日期
       expect(timeline.text()).toContain('已完成（不占时间）');
-      expect(wrapper.find('.el-table').text()).toContain('计划 PLAN-A'); // 没有批次时排程列表显示计划号
+      expect(wrapper.find('table').text()).toContain('计划 PLAN-A'); // 没有批次时排程列表显示计划号
     } finally {
       wrapper.unmount();
       window.history.replaceState(null, '');
@@ -224,9 +254,8 @@ describe('scheduling detail real wire mount', () => {
     window.history.replaceState(null, '');
     const box = { template: '<div><slot name="header"/><slot/></div>' };
     const wrapper = mount(Detail, { global: {
-      directives: { loading: () => undefined },
-      stubs: { ElCard: box, ElTable, ElTableColumn, ElProgress: box, ElTag: box, ElButton: box,
-        ElDialog: box, ElForm: box, ElFormItem: box, ElInputNumber: box, ElEmpty: box, ElIcon: box,
+      stubs: { ...compatStubs, UCard: box, CompatProgress: box, CompatTag: box, CompatButton: box,
+        CompatDialog: box, CompatForm: box, CompatFormItem: box, CompatInputNumber: box, CompatIcon: box,
         SchedulingDiagnosticsPanel: true },
     } });
     try {
@@ -241,7 +270,7 @@ describe('scheduling detail real wire mount', () => {
       expect(card.get('[data-testid="daily-notes-S-B"]').text()).toContain('未核对：原料「鸡胸肉」库存不够');
       expect(card.find('[data-testid="daily-delays-S-A"]').exists()).toBe(false);
       expect(card.find('[data-testid="daily-notes-S-A"]').exists()).toBe(false);
-      const rows = card.findAll('.el-table__body tr').map(r => r.text().replace(/\s+/g, ' '));
+      const rows = card.findAll('tbody tr').map(r => r.text().replace(/\s+/g, ' '));
       // 按日期 → 排程顺序: 10-19 先 A 后 B, 10-20 只有 B
       expect(rows).toHaveLength(3);
       expect(rows[0]).toContain('2026-10-19');
@@ -272,10 +301,9 @@ describe('scheduling detail real wire mount', () => {
     window.history.replaceState(null, '');
     const box = { template: '<div><slot name="header"/><slot/></div>' };
     const wrapper = mount(Detail, { global: {
-      directives: { loading: () => undefined },
-      stubs: { ElCard: box, ElTable, ElTableColumn, ElProgress: box, ElTag: box, ElButton: box,
-        ElDialog: box, ElForm: box, ElFormItem: box, ElInputNumber: box, ElEmpty: box, ElIcon: box,
-        ElAlert: { props: ['title'], template: '<div class="alert">{{ title }}</div>' },
+      stubs: { ...compatStubs, UCard: box, CompatProgress: box, CompatTag: box, CompatButton: box,
+        CompatDialog: box, CompatForm: box, CompatFormItem: box, CompatInputNumber: box, CompatIcon: box,
+        CompatAlert: { props: ['title'], template: '<div class="alert">{{ title }}</div>' },
         SchedulingDiagnosticsPanel: true },
     } });
     try {
@@ -290,10 +318,9 @@ describe('scheduling detail real wire mount', () => {
   it('passes an existing line schedule context through the real diagnostics Panel and API', async () => {
     const box = { template: '<div><slot name="header"/><slot/></div>' };
     const wrapper = mount(Detail, { global: {
-      directives: { loading: () => undefined },
-      stubs: { ElCard: box, ElTable, ElTableColumn, ElProgress: box, ElTag: box, ElButton: box,
-        ElDialog: box, ElForm: box, ElFormItem: box, ElInputNumber: box, ElEmpty: box, ElIcon: box,
-        ElAlert: { props: ['title'], template: '<div>{{ title }}</div>' } },
+      stubs: { ...compatStubs, UCard: box, CompatProgress: box, CompatTag: box, CompatButton: box,
+        CompatDialog: box, CompatForm: box, CompatFormItem: box, CompatInputNumber: box, CompatIcon: box,
+        CompatAlert: { props: ['title'], template: '<div>{{ title }}</div>' } },
     } });
     try {
       await flushPromises();

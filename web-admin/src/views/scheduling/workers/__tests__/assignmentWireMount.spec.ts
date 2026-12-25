@@ -8,9 +8,10 @@ const button = { template: '<button><slot/></button>' };
 const api = vi.hoisted(() => ({
   get: vi.fn(), post: vi.fn(),
 }));
+const feedback = vi.hoisted(() => ({ notify: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() }, confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn() }));
 vi.mock('@/api/request', () => ({ get: api.get, post: api.post, put: vi.fn(), del: vi.fn() }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F-REAL' }) }));
-vi.mock('element-plus', () => ({ ElMessage: { success: vi.fn(), warning: vi.fn(), error: vi.fn() }, ElMessageBox: { confirm: vi.fn() } }));
+vi.mock('../../schedulingFeedback', () => ({ useSchedulingFeedback: () => feedback }));
 
 describe('worker assignment real wire mount', () => {
   beforeEach(() => {
@@ -25,7 +26,7 @@ describe('worker assignment real wire mount', () => {
   });
 
   it('renders real target/count and calls manual assignment with workerIds', async () => {
-    const wrapper = mount(Assignment, { global: { directives: { loading: () => undefined }, stubs: { ElCard: box, ElButton: button, ElSelect: box, ElOption: box, ElAlert: box, ElIcon: box, ElTag: box, ElEmpty: box, ElCheckbox: box, ElCheckboxGroup: box, ElDialog: box } } });
+    const wrapper = mount(Assignment, { global: { stubs: { UCard: box, CompatButton: button, CompatSelect: box, CompatOption: box, CompatAlert: box, CompatIcon: box, CompatTag: box, CompatEmpty: box, CompatCheckbox: box, CompatCheckboxGroup: box, CompatDialog: box } } });
     await flushPromises();
     expect(wrapper.text()).toContain('真实工人甲');
     expect(wrapper.text()).toContain('目标数量：120');

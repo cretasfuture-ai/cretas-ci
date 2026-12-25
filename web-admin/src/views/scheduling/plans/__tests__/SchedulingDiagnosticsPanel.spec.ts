@@ -57,8 +57,8 @@ describe('SchedulingDiagnosticsPanel', () => {
     const wrapper = mount(Panel, {
       props: { factoryId: 'F-READINESS' },
       global: { directives: { loading: () => undefined }, stubs: {
-        ElCard: { template: '<section><slot name="header"/><slot/></section>' },
-        ElAlert: { props: ['title'], template: '<div>{{ title }}<slot/></div>' },
+        UCard: { template: '<section><slot name="header"/><slot/></section>' },
+        CompatAlert: { props: ['title'], template: '<div>{{ title }}<slot/></div>' },
       } },
     });
     await flushPromises();
@@ -78,8 +78,8 @@ describe('SchedulingDiagnosticsPanel', () => {
     const wrapper = mount(Panel, {
       props: { factoryId: 'F-READINESS', productionLineId: 'LINE-1' },
       global: { directives: { loading: () => undefined }, stubs: {
-        ElCard: { template: '<section><slot name="header"/><slot/></section>' },
-        ElAlert: { props: ['title'], template: '<div>{{ title }}<slot/></div>' },
+        UCard: { template: '<section><slot name="header"/><slot/></section>' },
+        CompatAlert: { props: ['title'], template: '<div>{{ title }}<slot/></div>' },
       } },
     });
     await wrapper.setProps({ productionLineId: 'LINE-2' });
@@ -95,8 +95,8 @@ describe('SchedulingDiagnosticsPanel', () => {
     get.mockRejectedValueOnce(new Error('network'));
     const wrapper = mount(Panel, { props: { factoryId: 'F-READINESS' }, global: {
       directives: { loading: () => undefined }, stubs: {
-        ElCard: { template: '<section><slot name="header"/><slot/></section>' },
-        ElAlert: { props: ['title'], template: '<div>{{ title }}<slot/></div>' },
+        UCard: { template: '<section><slot name="header"/><slot/></section>' },
+        CompatAlert: { props: ['title'], template: '<div>{{ title }}<slot/></div>' },
       },
     } });
     await flushPromises();
@@ -143,9 +143,9 @@ describe('SchedulingDiagnosticsPanel', () => {
 
 function mountPanel(props: { factoryId: string; scheduleId?: string }) {
   return mount(Panel, { props, global: {
-    directives: { loading: () => undefined }, stubs: {
-      ElCard: { template: '<section><slot name="header"/><slot/></section>' },
-      ElAlert: { props: ['title'], template: '<div>{{ title }}<slot/></div>' },
+    stubs: {
+      UCard: { template: '<section><slot name="header"/><slot/></section>' },
+      CompatAlert: { props: ['title'], template: '<div>{{ title }}<slot/></div>' },
     },
   } });
 }

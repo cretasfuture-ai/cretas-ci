@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
+import { CompatButton } from '@/components/compat';
 import { i18n } from '@/i18n';
 import { getErrorMessage } from '@/utils/errorToast';
 import { formatQty } from './formatQty';
@@ -53,9 +54,9 @@ function amount(value: number | null | undefined, unit: string) {
           <option v-for="n in [1, 7, 14, 30]" :key="n" :value="n">{{ n }}</option>
         </select>
       </label>
-      <el-button type="primary" plain :loading="loading" :disabled="loading" data-testid="capacity-preview" @click="preview">
+      <CompatButton type="primary" plain :loading="loading" :disabled="loading" data-testid="capacity-preview" @click="preview">
         {{ t('common.capacityB.preview') }}
-      </el-button>
+      </CompatButton>
     </div>
     <p>{{ t('common.capacityB.note') }}</p>
     <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>
@@ -111,14 +112,14 @@ function amount(value: number | null | undefined, unit: string) {
 </template>
 
 <style scoped>
-.standard { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--el-border-color); }
+.standard { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--cs-border); }
 .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-select { margin-inline-start: 6px; padding: 5px; border: 1px solid var(--el-border-color); border-radius: 4px; }
-p { font-size: 13px; color: var(--el-text-color-regular); line-height: 1.6; }
+select { margin-inline-start: 6px; padding: 5px; border: 1px solid var(--cs-border); border-radius: 4px; background: var(--cs-surface); color: var(--cs-text); }
+p { font-size: 13px; color: var(--cs-muted); line-height: 1.6; }
 .scroll { overflow-x: auto; margin-top: 12px; }
-.estimate { display: block; max-width: 22em; font-weight: normal; color: var(--el-text-color-regular); }
+.estimate { display: block; max-width: 22em; font-weight: normal; color: var(--cs-muted); }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th, td { text-align: start; padding: 9px; border-bottom: 1px solid var(--el-border-color-lighter); }
-th { background: var(--el-fill-color-light); }
-.warning, .overload, [role="alert"] { color: var(--el-color-danger-dark-2); }
+th, td { text-align: start; padding: 9px; border-bottom: 1px solid var(--cs-border); }
+th { background: var(--cs-surface-subtle); }
+.warning, .overload, [role="alert"] { color: var(--cs-danger); }
 </style>

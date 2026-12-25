@@ -367,7 +367,7 @@ function handleDetail(row: TableRow) {
           range-separator="至"
           start-placeholder="开始日期"
           end-placeholder="结束日期"
-          style="width: 280px"
+          style="width: auto; min-width: 340px"
         />
         <CompatSelect v-model="searchForm.status" placeholder="考勤状态" clearable style="width: 130px">
           <CompatOption label="正常" value="NORMAL" />
@@ -552,6 +552,7 @@ function handleDetail(row: TableRow) {
 
 .search-bar {
   display: flex;
+  align-items: center;
   gap: 12px;
   margin-bottom: 16px;
   flex-wrap: wrap;

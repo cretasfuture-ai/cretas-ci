@@ -12,8 +12,18 @@ import {
   resolveAlert,
   SchedulingAlert
 } from '@/api/scheduling';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Search, Refresh, Check, CircleCheck, Warning, InfoFilled } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatEmpty,
+  CompatIcon,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTag,
+} from '@/components/compat';
+import { useSchedulingFeedback } from '../schedulingFeedback';
+
+const { notify, promptBox } = useSchedulingFeedback();
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -48,7 +58,7 @@ async function loadData() {
       tableData.value = response.data.content || [];
       pagination.value.total = response.data.totalElements || 0;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载告警数据失败');
+      notify.error(response.message || '加载告警数据失败');
     }
   } catch (error: any) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -84,14 +94,14 @@ async function handleAcknowledge(alert: SchedulingAlert) {
     loading.value = true;
     const response = await acknowledgeAlert(factoryId.value!, alert.id);
     if (response.success) {
-      ElMessage.success('已确认');
+      notify.success('已确认');
       loadData();
     } else {
-      ElMessage.error(response.message || '确认失败');
+      notify.error(response.message || '确认失败');
     }
   } catch (error: any) {
     console.error('确认失败:', error);
-    if (!error?.actionHint) ElMessage.error('确认失败');
+    if (!error?.actionHint) notify.error('确认失败');
   } finally {
     loading.value = false;
   }
@@ -99,7 +109,7 @@ async function handleAcknowledge(alert: SchedulingAlert) {
 
 async function handleResolve(alert: SchedulingAlert) {
   try {
-    const { value: notes } = await ElMessageBox.prompt(
+    const { value: notes } = await promptBox(
       '请输入解决方案说明',
       '解决告警',
       {
@@ -113,15 +123,15 @@ async function handleResolve(alert: SchedulingAlert) {
     loading.value = true;
     const response = await resolveAlert(factoryId.value!, alert.id, notes);
     if (response.success) {
-      ElMessage.success('已解决');
+      notify.success('已解决');
       loadData();
     } else {
-      ElMessage.error(response.message || '解决失败');
+      notify.error(response.message || '解决失败');
     }
   } catch (error: any) {
-    if (error !== 'cancel') {
+    if (error !== 'cancel' && error !== 'close') {
       console.error('解决失败:', error);
-      if (!error?.actionHint) ElMessage.error('解决失败');
+      if (!error?.actionHint) notify.error('解决失败');
     }
   } finally {
     loading.value = false;
@@ -157,15 +167,15 @@ function getAlertTypeText(type: string) {
 }
 
 function getSeverityIcon(severity: string) {
-  if (severity === 'critical') return Warning;
-  if (severity === 'warning') return Warning;
-  return InfoFilled;
+  if (severity === 'critical') return 'i-lucide-triangle-alert';
+  if (severity === 'warning') return 'i-lucide-triangle-alert';
+  return 'i-lucide-info';
 }
 </script>
 
 <template>
   <div class="alerts-page">
-    <el-card class="page-card" shadow="never">
+    <UCard class="page-card" :ui="{ header: 'px-5 py-4 border-b border-[var(--cs-border)]', body: 'flex flex-1 flex-col p-5' }">
       <template #header>
         <div class="card-header">
           <div class="header-left">
@@ -177,23 +187,23 @@ function getSeverityIcon(severity: string) {
 
       <!-- 搜索区域 -->
       <div class="search-bar">
-        <el-select v-model="searchForm.severity" placeholder="严重程度" clearable style="width: 120px">
-          <el-option label="提示" value="info" />
-          <el-option label="警告" value="warning" />
-          <el-option label="严重" value="critical" />
-        </el-select>
-        <el-select v-model="searchForm.alertType" placeholder="告警类型" clearable style="width: 150px">
-          <el-option label="低完成概率" value="low_probability" />
-          <el-option label="资源冲突" value="resource_conflict" />
-          <el-option label="截止风险" value="deadline_risk" />
-          <el-option label="效率下降" value="efficiency_drop" />
-        </el-select>
-        <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-        <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+        <CompatSelect v-model="searchForm.severity" placeholder="严重程度" clearable style="width: 120px">
+          <CompatOption label="提示" value="info" />
+          <CompatOption label="警告" value="warning" />
+          <CompatOption label="严重" value="critical" />
+        </CompatSelect>
+        <CompatSelect v-model="searchForm.alertType" placeholder="告警类型" clearable style="width: 150px">
+          <CompatOption label="低完成概率" value="low_probability" />
+          <CompatOption label="资源冲突" value="resource_conflict" />
+          <CompatOption label="截止风险" value="deadline_risk" />
+          <CompatOption label="效率下降" value="efficiency_drop" />
+        </CompatSelect>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">搜索</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleReset">重置</CompatButton>
       </div>
 
       <!-- 告警列表 -->
-      <div class="alerts-list">
+      <div class="alerts-list" :class="{ 'pointer-events-none opacity-60': loading }" :aria-busy="loading || undefined">
         <div
           v-for="alert in tableData"
           :key="alert.id"
@@ -202,18 +212,18 @@ function getSeverityIcon(severity: string) {
         >
           <div class="alert-header">
             <div class="alert-icon">
-              <el-icon :class="alert.severity"><component :is="getSeverityIcon(alert.severity)" /></el-icon>
+              <CompatIcon :class="alert.severity" :icon="getSeverityIcon(alert.severity)" />
             </div>
             <div class="alert-tags">
-              <el-tag :type="getSeverityType(alert.severity)" size="small">
+              <CompatTag :type="getSeverityType(alert.severity)" size="small">
                 {{ getSeverityText(alert.severity) }}
-              </el-tag>
-              <el-tag type="info" size="small">
+              </CompatTag>
+              <CompatTag type="info" size="small">
                 {{ getAlertTypeText(alert.alertType) }}
-              </el-tag>
-              <el-tag v-if="alert.isResolved" type="success" size="small">
+              </CompatTag>
+              <CompatTag v-if="alert.isResolved" type="success" size="small">
                 已解决
-              </el-tag>
+              </CompatTag>
             </div>
             <div class="alert-time">
               {{ new Date(alert.createdAt).toLocaleString('zh-CN') }}
@@ -231,23 +241,23 @@ function getSeverityIcon(severity: string) {
           </div>
 
           <div class="alert-footer" v-if="!alert.isResolved && canWrite">
-            <el-button
+            <CompatButton
               v-if="!alert.acknowledgedAt"
               type="primary"
               size="small"
-              :icon="Check"
+              icon="i-lucide-check"
               @click="handleAcknowledge(alert)"
             >
               确认告警
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               type="success"
               size="small"
-              :icon="CircleCheck"
+              icon="i-lucide-circle-check"
               @click="handleResolve(alert)"
             >
               解决告警
-            </el-button>
+            </CompatButton>
           </div>
 
           <div class="alert-meta" v-if="alert.acknowledgedAt || alert.resolvedAt">
@@ -260,12 +270,12 @@ function getSeverityIcon(severity: string) {
           </div>
         </div>
 
-        <el-empty v-if="tableData.length === 0" description="暂无告警" />
+        <CompatEmpty v-if="tableData.length === 0" description="暂无告警" />
       </div>
 
       <!-- 分页 -->
       <div class="pagination-wrapper">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="pagination.page"
           v-model:page-size="pagination.size"
           :page-sizes="[10, 20, 50, 100]"
@@ -275,7 +285,7 @@ function getSeverityIcon(severity: string) {
           @size-change="handleSizeChange"
         />
       </div>
-    </el-card>
+    </UCard>
   </div>
 </template>
 
@@ -291,18 +301,6 @@ function getSeverityIcon(severity: string) {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
-  }
 }
 
 .card-header {
@@ -318,18 +316,19 @@ function getSeverityIcon(severity: string) {
     .page-title {
       font-size: 16px;
       font-weight: 600;
-      color: var(--text-color-primary, #303133);
+      color: var(--cs-text);
     }
 
     .data-count {
       font-size: 13px;
-      color: var(--text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
 }
 
 .search-bar {
   display: flex;
+  align-items: center;
   gap: 12px;
   margin-bottom: 16px;
   flex-wrap: wrap;
@@ -344,29 +343,29 @@ function getSeverityIcon(severity: string) {
 }
 
 .alert-card {
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
   padding: 16px;
   border-left-width: 4px;
   transition: all 0.2s;
 
   &.info {
-    border-left-color: var(--el-color-primary);
+    border-left-color: var(--cs-primary);
   }
 
   &.warning {
-    border-left-color: #E6A23C;
-    background: rgba(230, 162, 60, 0.05);
+    border-left-color: var(--cs-warning);
+    background: var(--cs-warning-soft);
   }
 
   &.critical {
-    border-left-color: #F56C6C;
-    background: rgba(245, 108, 108, 0.05);
+    border-left-color: var(--cs-danger);
+    background: var(--cs-danger-soft);
   }
 
   &.resolved {
     opacity: 0.7;
-    background: #f5f7fa;
+    background: var(--cs-surface-subtle);
   }
 
   .alert-header {
@@ -378,9 +377,9 @@ function getSeverityIcon(severity: string) {
     .alert-icon {
       font-size: 24px;
 
-      &.info { color: var(--el-color-primary); }
-      &.warning { color: #E6A23C; }
-      &.critical { color: #F56C6C; }
+      &.info { color: var(--cs-primary); }
+      &.warning { color: var(--cs-warning); }
+      &.critical { color: var(--cs-danger); }
     }
 
     .alert-tags {
@@ -391,26 +390,26 @@ function getSeverityIcon(severity: string) {
 
     .alert-time {
       font-size: 12px;
-      color: #909399;
+      color: var(--cs-muted);
     }
   }
 
   .alert-body {
     .alert-message {
       font-size: 14px;
-      color: #303133;
+      color: var(--cs-text);
       margin-bottom: 8px;
     }
 
     .alert-suggestion {
       font-size: 13px;
-      color: #E6A23C;
+      color: var(--cs-warning);
       margin-bottom: 8px;
     }
 
     .alert-resolution {
       font-size: 13px;
-      color: #67C23A;
+      color: var(--cs-success);
     }
   }
 
@@ -419,13 +418,13 @@ function getSeverityIcon(severity: string) {
     gap: 12px;
     margin-top: 12px;
     padding-top: 12px;
-    border-top: 1px solid #ebeef5;
+    border-top: 1px solid var(--cs-border);
   }
 
   .alert-meta {
     margin-top: 12px;
     font-size: 12px;
-    color: #909399;
+    color: var(--cs-muted);
     display: flex;
     gap: 16px;
   }
@@ -435,7 +434,7 @@ function getSeverityIcon(severity: string) {
   display: flex;
   justify-content: flex-end;
   padding-top: 16px;
-  border-top: 1px solid var(--border-color-lighter, #ebeef5);
+  border-top: 1px solid var(--cs-border);
   margin-top: 16px;
 }
 </style>

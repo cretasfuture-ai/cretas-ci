@@ -1,6 +1,24 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSchedulingFeedback } from '../../schedulingFeedback';
 import type {
   AvailabilityResourceType,
   DailyAvailability,
@@ -22,6 +40,8 @@ import { vReveal } from '@/composables/useReveal';
 import { useLogisticsScheduling } from '../useLogisticsScheduling';
 
 type ResourceFilter = 'all' | 'owned' | 'outsourced';
+
+const { notify } = useSchedulingFeedback();
 
 const state = useLogisticsScheduling();
 const authStore = useAuthStore();
@@ -122,7 +142,7 @@ async function saveProfile(): Promise<void> {
   const ok = await saveVehicleProfile(vehicleId, payload);
   if (!identityStillCurrent(identity)) return;
   if (ok) {
-    ElMessage.success('车辆信息已更新');
+    notify.success('车辆信息已更新');
     profileDialogVisible.value = false;
   }
 }
@@ -161,7 +181,7 @@ async function saveBindings(): Promise<void> {
   const ok = await saveVehicleDrivers(bindingsVehicleId.value, validBindings);
   if (!identityStillCurrent(identity)) return;
   if (ok) {
-    ElMessage.success('司机绑定已更新');
+    notify.success('司机绑定已更新');
     bindingsDialogVisible.value = false;
   }
 }
@@ -202,7 +222,7 @@ async function saveDriverForm(): Promise<void> {
   if (!identity) return;
   if (editingDriverId.value && !state.drivers.value.some((driver) => driver.id === editingDriverId.value)) return;
   if (!driverForm.value.name.trim()) {
-    ElMessage.warning('请填写司机姓名');
+    notify.warning('请填写司机姓名');
     return;
   }
   const payload: DriverInput = {
@@ -220,7 +240,7 @@ async function saveDriverForm(): Promise<void> {
   }
   if (!identityStillCurrent(identity)) return;
   if (ok) {
-    ElMessage.success(editingId ? '司机信息已更新' : '司机已新增');
+    notify.success(editingId ? '司机信息已更新' : '司机已新增');
     driverDialogVisible.value = false;
   }
 }
@@ -323,7 +343,7 @@ async function loadAvailability(expectedIdentity: IdentitySnapshot | null = capt
     rebuildAvailRows();
   } catch {
     if (identityStillCurrent(expectedIdentity) && requestVersion === availabilityRequestVersion) {
-      ElMessage.error('加载当天可用性失败');
+      notify.error('加载当天可用性失败');
     }
   } finally {
     if (identityStillCurrent(expectedIdentity) && requestVersion === availabilityRequestVersion) {
@@ -342,7 +362,7 @@ async function toggleAvailable(row: AvailRow, available: boolean): Promise<void>
     if (available && !row.shiftStart && !row.shiftEnd && row.overrideId) {
       await deleteDailyAvailability(identity.factoryId, row.overrideId);
       if (!identityStillCurrent(identity)) return;
-      ElMessage.success(`${row.name} 已恢复默认可用`);
+      notify.success(`${row.name} 已恢复默认可用`);
     } else {
       await upsertDailyAvailability(identity.factoryId, {
         resourceType: row.resourceType,
@@ -353,12 +373,12 @@ async function toggleAvailable(row: AvailRow, available: boolean): Promise<void>
         shiftEnd: row.shiftEnd || null,
       });
       if (!identityStillCurrent(identity)) return;
-      ElMessage.success(available ? `${row.name} 已标记可用` : `${row.name} 当天已标记不可用`);
+      notify.success(available ? `${row.name} 已标记可用` : `${row.name} 当天已标记不可用`);
     }
     await loadAvailability(identity);
   } catch {
     if (!identityStillCurrent(identity)) return;
-    ElMessage.error('保存失败，请重试');
+    notify.error('保存失败，请重试');
     await loadAvailability(identity); // 回滚 UI 到后端真实状态
   }
 }
@@ -378,11 +398,11 @@ async function saveShiftOverride(row: AvailRow): Promise<void> {
       shiftEnd: row.shiftEnd || null,
     });
     if (!identityStillCurrent(identity)) return;
-    ElMessage.success(`${row.name} 班次已更新`);
+    notify.success(`${row.name} 班次已更新`);
     await loadAvailability(identity);
   } catch {
     if (!identityStillCurrent(identity)) return;
-    ElMessage.error('保存失败，请重试');
+    notify.error('保存失败，请重试');
     await loadAvailability(identity);
   }
 }
@@ -435,53 +455,53 @@ watch(identityKey, async () => {
         <h1>车辆与司机</h1>
         <p>查看自有和外协车辆，维护物流专属容量、区域与司机绑定。</p>
       </div>
-      <el-radio-group v-model="filter" aria-label="车辆来源筛选">
-        <el-radio-button value="all">全部</el-radio-button>
-        <el-radio-button value="owned">自有</el-radio-button>
-        <el-radio-button value="outsourced">外协</el-radio-button>
-      </el-radio-group>
+      <CompatRadioGroup v-model="filter" aria-label="车辆来源筛选">
+        <CompatRadioButton value="all">全部</CompatRadioButton>
+        <CompatRadioButton value="owned">自有</CompatRadioButton>
+        <CompatRadioButton value="outsourced">外协</CompatRadioButton>
+      </CompatRadioGroup>
     </header>
 
-    <el-alert v-if="state.resourcesError.value" type="error" :closable="false" :title="state.resourcesError.value" show-icon />
+    <CompatAlert v-if="state.resourcesError.value" type="error" :closable="false" :title="state.resourcesError.value" show-icon />
 
-    <el-card v-reveal="0" shadow="never">
-      <el-table v-loading="state.resourcesLoading.value" :data="filteredVehicles" stripe>
-        <el-table-column prop="plateNumber" label="车牌号" min-width="130" />
-        <el-table-column label="容量" min-width="90"><template #default="{ row }">{{ row.capacityCbm }} m³</template></el-table-column>
-        <el-table-column label="最大载重" min-width="110"><template #default="{ row }">{{ row.maxWeightKg }} kg</template></el-table-column>
-        <el-table-column prop="bodyType" label="车厢" min-width="110" />
-        <el-table-column label="司机" min-width="110"><template #default="{ row }">{{ primaryDriverLabel(row) }}</template></el-table-column>
-        <el-table-column label="备班司机" min-width="150"><template #default="{ row }">{{ backupDriverLabel(row) }}</template></el-table-column>
-        <el-table-column label="固定区域" min-width="150"><template #default="{ row }">{{ row.serviceAreas.join('、') || '未设置' }}</template></el-table-column>
-        <el-table-column label="来源" min-width="90"><template #default="{ row }"><el-tag :type="row.source === 'OWNED' ? 'primary' : 'warning'" effect="plain">{{ sourceLabel(row.source) }}</el-tag></template></el-table-column>
-        <el-table-column label="状态" min-width="90"><template #default="{ row }"><el-tag :type="row.active ? 'success' : 'info'" effect="plain">{{ row.active ? '启用' : '停用' }}</el-tag></template></el-table-column>
-        <el-table-column label="操作" min-width="160" fixed="right">
+    <UCard v-reveal="0">
+      <CompatTable :loading="state.resourcesLoading.value" :data="filteredVehicles" stripe>
+        <CompatTableColumn prop="plateNumber" label="车牌号" min-width="130" />
+        <CompatTableColumn label="容量" min-width="90"><template #default="{ row }">{{ row.capacityCbm }} m³</template></CompatTableColumn>
+        <CompatTableColumn label="最大载重" min-width="110"><template #default="{ row }">{{ row.maxWeightKg }} kg</template></CompatTableColumn>
+        <CompatTableColumn prop="bodyType" label="车厢" min-width="110" />
+        <CompatTableColumn label="司机" min-width="110"><template #default="{ row }">{{ primaryDriverLabel(row) }}</template></CompatTableColumn>
+        <CompatTableColumn label="备班司机" min-width="150"><template #default="{ row }">{{ backupDriverLabel(row) }}</template></CompatTableColumn>
+        <CompatTableColumn label="固定区域" min-width="150"><template #default="{ row }">{{ row.serviceAreas.join('、') || '未设置' }}</template></CompatTableColumn>
+        <CompatTableColumn label="来源" min-width="90"><template #default="{ row }"><CompatTag :type="row.source === 'OWNED' ? 'primary' : 'warning'" effect="plain">{{ sourceLabel(row.source) }}</CompatTag></template></CompatTableColumn>
+        <CompatTableColumn label="状态" min-width="90"><template #default="{ row }"><CompatTag :type="row.active ? 'success' : 'info'" effect="plain">{{ row.active ? '启用' : '停用' }}</CompatTag></template></CompatTableColumn>
+        <CompatTableColumn label="操作" min-width="160" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openProfileDialog(row)">编辑</el-button>
-            <el-button link type="primary" @click="openBindingsDialog(row)">司机绑定</el-button>
+            <CompatButton link type="primary" @click="openProfileDialog(row)">编辑</CompatButton>
+            <CompatButton link type="primary" @click="openBindingsDialog(row)">司机绑定</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
-    <el-card v-reveal="1" shadow="never">
+    <UCard v-reveal="1">
       <header class="section-header">
         <h2>司机</h2>
-        <el-button type="primary" @click="openAddDriver">新增司机</el-button>
+        <CompatButton type="primary" @click="openAddDriver">新增司机</CompatButton>
       </header>
-      <el-table :data="state.drivers.value" stripe>
-        <el-table-column prop="name" label="姓名" min-width="110" />
-        <el-table-column prop="phone" label="电话" min-width="130" />
-        <el-table-column label="用工类型" min-width="100"><template #default="{ row }">{{ row.employmentType === 'OWNED' ? '自有' : '外协' }}</template></el-table-column>
-        <el-table-column label="固定区域" min-width="150"><template #default="{ row }">{{ row.serviceAreas.join('、') || '未设置' }}</template></el-table-column>
-        <el-table-column label="状态" min-width="90"><template #default="{ row }"><el-tag :type="row.active ? 'success' : 'info'" effect="plain">{{ row.active ? '启用' : '停用' }}</el-tag></template></el-table-column>
-        <el-table-column label="操作" min-width="90" fixed="right">
-          <template #default="{ row }"><el-button link type="primary" @click="openEditDriver(row)">编辑</el-button></template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+      <CompatTable :data="state.drivers.value" stripe>
+        <CompatTableColumn prop="name" label="姓名" min-width="110" />
+        <CompatTableColumn prop="phone" label="电话" min-width="130" />
+        <CompatTableColumn label="用工类型" min-width="100"><template #default="{ row }">{{ row.employmentType === 'OWNED' ? '自有' : '外协' }}</template></CompatTableColumn>
+        <CompatTableColumn label="固定区域" min-width="150"><template #default="{ row }">{{ row.serviceAreas.join('、') || '未设置' }}</template></CompatTableColumn>
+        <CompatTableColumn label="状态" min-width="90"><template #default="{ row }"><CompatTag :type="row.active ? 'success' : 'info'" effect="plain">{{ row.active ? '启用' : '停用' }}</CompatTag></template></CompatTableColumn>
+        <CompatTableColumn label="操作" min-width="90" fixed="right">
+          <template #default="{ row }"><CompatButton link type="primary" @click="openEditDriver(row)">编辑</CompatButton></template>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
-    <el-card v-reveal="2" shadow="never" class="avail-card">
+    <UCard v-reveal="2" class="avail-card">
       <header class="section-header">
         <div>
           <h2>按天可用性</h2>
@@ -491,144 +511,144 @@ watch(identityKey, async () => {
           </p>
         </div>
         <div class="avail-toolbar">
-          <el-date-picker
+          <CompatDatePicker
             v-model="availDate"
             type="date"
             value-format="YYYY-MM-DD"
             :clearable="false"
             placeholder="选择日期"
             style="width: 150px"
-            @change="loadAvailability"
+            @change="() => loadAvailability()"
           />
-          <el-tag v-if="unavailableCount" type="warning" effect="plain">当天 {{ unavailableCount }} 个不可用</el-tag>
-          <el-tag v-else type="success" effect="plain">当天全部可用</el-tag>
+          <CompatTag v-if="unavailableCount" type="warning" effect="plain">当天 {{ unavailableCount }} 个不可用</CompatTag>
+          <CompatTag v-else type="success" effect="plain">当天全部可用</CompatTag>
         </div>
       </header>
-      <el-table v-loading="availLoading" :data="availRows" stripe row-key="key" size="small">
-        <el-table-column label="类型" min-width="70">
+      <CompatTable :loading="availLoading" :data="availRows" stripe row-key="key" size="small">
+        <CompatTableColumn label="类型" min-width="70">
           <template #default="{ row }">
-            <el-tag :type="row.resourceType === 'VEHICLE' ? 'primary' : 'info'" effect="plain" size="small">
+            <CompatTag :type="row.resourceType === 'VEHICLE' ? 'primary' : 'info'" effect="plain" size="small">
               {{ row.resourceType === 'VEHICLE' ? '车辆' : '司机' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="名称" min-width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="名称" min-width="120">
           <template #default="{ row }"><strong>{{ row.name }}</strong><span class="row-sub">{{ row.sub }}</span></template>
-        </el-table-column>
-        <el-table-column label="固定时段" min-width="100"><template #default="{ row }">{{ row.fixedShift }}</template></el-table-column>
-        <el-table-column label="当天可用" min-width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="固定时段" min-width="100"><template #default="{ row }">{{ row.fixedShift }}</template></CompatTableColumn>
+        <CompatTableColumn label="当天可用" min-width="120">
           <template #default="{ row }">
-            <el-switch
+            <CompatSwitch
               v-model="row.available"
               active-text="可用"
               inactive-text="请假/维修"
               inline-prompt
-              @change="(val: boolean) => toggleAvailable(row, val)"
+              @change="(val) => toggleAvailable(row, Boolean(val))"
             />
           </template>
-        </el-table-column>
-        <el-table-column label="临时班次（可选，覆盖固定时段）" min-width="220">
+        </CompatTableColumn>
+        <CompatTableColumn label="临时班次（可选，覆盖固定时段）" min-width="220">
           <template #default="{ row }">
             <div class="shift-cell" :class="{ disabled: !row.available }">
-              <el-input v-model="row.shiftStart" placeholder="起 08:00" :disabled="!row.available" style="width: 84px" />
+              <CompatInput v-model="row.shiftStart" placeholder="起 08:00" :disabled="!row.available" style="width: 84px" />
               <span>至</span>
-              <el-input v-model="row.shiftEnd" placeholder="止 18:00" :disabled="!row.available" style="width: 84px" />
-              <el-button link type="primary" :disabled="!row.available" @click="saveShiftOverride(row)">保存班次</el-button>
+              <CompatInput v-model="row.shiftEnd" placeholder="止 18:00" :disabled="!row.available" style="width: 84px" />
+              <CompatButton link type="primary" :disabled="!row.available" @click="saveShiftOverride(row)">保存班次</CompatButton>
             </div>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
-    <el-dialog v-model="profileDialogVisible" title="编辑车辆物流信息" width="480px">
-      <el-form label-width="90px" size="small">
-        <el-form-item label="容量 (m³)"><el-input-number v-model="profileForm.capacityCbm" :min="0" :precision="1" style="width: 100%" /></el-form-item>
-        <el-form-item label="最大载重 (kg)"><el-input-number v-model="profileForm.maxWeightKg" :min="0" style="width: 100%" /></el-form-item>
-        <el-form-item label="来源">
-          <el-radio-group v-model="profileForm.source">
-            <el-radio-button value="OWNED">自有</el-radio-button>
-            <el-radio-button value="OUTSOURCED">外协</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="车厢类型"><el-input v-model="profileForm.bodyType" placeholder="如：双温车" /></el-form-item>
-        <el-form-item label="固定区域"><el-input v-model="profileForm.serviceAreasText" placeholder="用顿号分隔，如：姑苏、相城" /></el-form-item>
-        <el-form-item label="可用时段">
+    <CompatDialog v-model="profileDialogVisible" title="编辑车辆物流信息" width="480px">
+      <CompatForm label-width="90px" size="small">
+        <CompatFormItem label="容量 (m³)"><CompatInputNumber v-model="profileForm.capacityCbm" :min="0" :precision="1" style="width: 100%" /></CompatFormItem>
+        <CompatFormItem label="最大载重 (kg)"><CompatInputNumber v-model="profileForm.maxWeightKg" :min="0" style="width: 100%" /></CompatFormItem>
+        <CompatFormItem label="来源">
+          <CompatRadioGroup v-model="profileForm.source">
+            <CompatRadioButton value="OWNED">自有</CompatRadioButton>
+            <CompatRadioButton value="OUTSOURCED">外协</CompatRadioButton>
+          </CompatRadioGroup>
+        </CompatFormItem>
+        <CompatFormItem label="车厢类型"><CompatInput v-model="profileForm.bodyType" placeholder="如：双温车" /></CompatFormItem>
+        <CompatFormItem label="固定区域"><CompatInput v-model="profileForm.serviceAreasText" placeholder="用顿号分隔，如：姑苏、相城" /></CompatFormItem>
+        <CompatFormItem label="可用时段">
           <div class="time-range">
-            <el-input v-model="profileForm.availableFrom" placeholder="08:00" />
+            <CompatInput v-model="profileForm.availableFrom" placeholder="08:00" />
             <span>至</span>
-            <el-input v-model="profileForm.availableTo" placeholder="18:00" />
+            <CompatInput v-model="profileForm.availableTo" placeholder="18:00" />
           </div>
-        </el-form-item>
-        <el-form-item label="启用"><el-switch v-model="profileForm.active" /></el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="启用"><CompatSwitch v-model="profileForm.active" /></CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="profileDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveProfile">保存</el-button>
+        <CompatButton @click="profileDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" @click="saveProfile">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
-    <el-dialog v-model="bindingsDialogVisible" :title="`司机绑定 · ${bindingsVehiclePlate}`" width="560px">
+    <CompatDialog v-model="bindingsDialogVisible" :title="`司机绑定 · ${bindingsVehiclePlate}`" width="560px">
       <p class="dialog-hint">支持一车 2-3 个司机；主班 (PRIMARY) 作为默认司机，备班 (BACKUP) 用于替班。</p>
       <div v-for="(binding, index) in bindingsForm" :key="index" class="binding-row">
-        <el-select v-model="binding.driverId" placeholder="选择司机" style="width: 160px">
-          <el-option v-for="driver in state.drivers.value" :key="driver.id" :label="driver.name" :value="driver.id" />
-        </el-select>
-        <el-select v-model="binding.role" style="width: 100px">
-          <el-option label="主班" value="PRIMARY" />
-          <el-option label="备班" value="BACKUP" />
-        </el-select>
-        <el-input v-model="binding.shiftStart" placeholder="班次起" style="width: 90px" />
-        <el-input v-model="binding.shiftEnd" placeholder="班次止" style="width: 90px" />
-        <el-button link type="danger" @click="removeBindingRow(index)">移除</el-button>
+        <CompatSelect v-model="binding.driverId" placeholder="选择司机" style="width: 160px">
+          <CompatOption v-for="driver in state.drivers.value" :key="driver.id" :label="driver.name" :value="driver.id" />
+        </CompatSelect>
+        <CompatSelect v-model="binding.role" style="width: 100px">
+          <CompatOption label="主班" value="PRIMARY" />
+          <CompatOption label="备班" value="BACKUP" />
+        </CompatSelect>
+        <CompatInput v-model="binding.shiftStart" placeholder="班次起" style="width: 90px" />
+        <CompatInput v-model="binding.shiftEnd" placeholder="班次止" style="width: 90px" />
+        <CompatButton link type="danger" @click="removeBindingRow(index)">移除</CompatButton>
       </div>
-      <el-button plain @click="addBindingRow">+ 添加司机</el-button>
+      <CompatButton plain @click="addBindingRow">+ 添加司机</CompatButton>
       <template #footer>
-        <el-button @click="bindingsDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveBindings">保存</el-button>
+        <CompatButton @click="bindingsDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" @click="saveBindings">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
-    <el-dialog v-model="driverDialogVisible" :title="editingDriverId ? '编辑司机' : '新增司机'" width="440px">
-      <el-form label-width="90px" size="small">
-        <el-form-item label="姓名" required><el-input v-model="driverForm.name" /></el-form-item>
-        <el-form-item label="电话"><el-input v-model="driverForm.phone" /></el-form-item>
-        <el-form-item label="用工类型">
-          <el-radio-group v-model="driverForm.employmentType">
-            <el-radio-button value="OWNED">自有</el-radio-button>
-            <el-radio-button value="OUTSOURCED">外协</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="固定区域"><el-input v-model="driverServiceAreasText" placeholder="用顿号分隔" /></el-form-item>
-        <el-form-item label="可用时段">
+    <CompatDialog v-model="driverDialogVisible" :title="editingDriverId ? '编辑司机' : '新增司机'" width="440px">
+      <CompatForm label-width="90px" size="small">
+        <CompatFormItem label="姓名" required><CompatInput v-model="driverForm.name" /></CompatFormItem>
+        <CompatFormItem label="电话"><CompatInput v-model="driverForm.phone" /></CompatFormItem>
+        <CompatFormItem label="用工类型">
+          <CompatRadioGroup v-model="driverForm.employmentType">
+            <CompatRadioButton value="OWNED">自有</CompatRadioButton>
+            <CompatRadioButton value="OUTSOURCED">外协</CompatRadioButton>
+          </CompatRadioGroup>
+        </CompatFormItem>
+        <CompatFormItem label="固定区域"><CompatInput v-model="driverServiceAreasText" placeholder="用顿号分隔" /></CompatFormItem>
+        <CompatFormItem label="可用时段">
           <div class="time-range">
-            <el-input v-model="driverForm.availableFrom" placeholder="08:00" />
+            <CompatInput v-model="driverForm.availableFrom" placeholder="08:00" />
             <span>至</span>
-            <el-input v-model="driverForm.availableTo" placeholder="18:00" />
+            <CompatInput v-model="driverForm.availableTo" placeholder="18:00" />
           </div>
-        </el-form-item>
-        <el-form-item label="启用"><el-switch v-model="driverForm.active" /></el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="启用"><CompatSwitch v-model="driverForm.active" /></CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="driverDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveDriverForm">保存</el-button>
+        <CompatButton @click="driverDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" @click="saveDriverForm">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </main>
 </template>
 
 <style scoped lang="scss">
-.support-page { display: grid; gap: 20px; max-width: 1440px; min-height: 100%; padding: 24px; margin: 0 auto; background: #f8fafc; }
-.page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }.page-header h1 { margin: 0; color: #101828; font-size: 24px; }.page-header p { margin: 8px 0 0; color: #667085; }
-.section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; } .section-header h2 { margin: 0; color: #101828; font-size: 18px; }
-.dialog-hint { margin: 0 0 12px; color: #667085; font-size: 13px; }
-.section-hint { margin: 6px 0 0; max-width: 640px; color: #667085; font-size: 12.5px; line-height: 1.5; }
+.support-page { display: grid; gap: 20px; max-width: 1440px; min-height: 100%; padding: 24px; margin: 0 auto; background: var(--cs-surface-subtle); }
+.page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }.page-header h1 { margin: 0; color: var(--cs-text); font-size: 24px; }.page-header p { margin: 8px 0 0; color: var(--cs-muted); }
+.section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; } .section-header h2 { margin: 0; color: var(--cs-text); font-size: 18px; }
+.dialog-hint { margin: 0 0 12px; color: var(--cs-muted); font-size: 13px; }
+.section-hint { margin: 6px 0 0; max-width: 640px; color: var(--cs-muted); font-size: 12.5px; line-height: 1.5; }
 .avail-toolbar { display: flex; align-items: center; gap: 12px; }
 .avail-card .section-header { align-items: flex-start; }
-.row-sub { margin-left: 8px; color: #98a2b3; font-size: 12px; }
+.row-sub { margin-left: 8px; color: var(--cs-muted); font-size: 12px; }
 .shift-cell { display: flex; align-items: center; gap: 6px; }
 .shift-cell.disabled { opacity: 0.5; }
 /* 等宽数字 —— 固定时段/临时班次时刻对齐不跳动。 */
-.avail-card :deep(.el-table__body td), .avail-card .shift-cell, .avail-card .row-sub { font-variant-numeric: tabular-nums; }
+.avail-card :deep(tbody td), .avail-card .shift-cell, .avail-card .row-sub { font-variant-numeric: tabular-nums; }
 .binding-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .time-range { display: flex; align-items: center; gap: 8px; }
 @media (max-width: 720px) { .support-page { padding: 16px; }.page-header { flex-direction: column; } }

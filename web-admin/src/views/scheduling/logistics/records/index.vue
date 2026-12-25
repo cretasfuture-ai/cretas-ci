@@ -1,6 +1,21 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDrawer,
+  CompatPagination,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSchedulingFeedback } from '../../schedulingFeedback';
 import type { LogisticsPlan, PlanStatus, ExceptionReason, ExceptionDisposition } from '@/api/logistics';
+
+const { notify } = useSchedulingFeedback();
 import { useAuthStore } from '@/store/modules/auth';
 import { useLogisticsScheduling } from '../useLogisticsScheduling';
 import LogisticsMap from '../components/LogisticsMap.vue';
@@ -73,7 +88,7 @@ const statusMeta: Record<PlanStatus, { label: string; type: 'info' | 'success' |
 const records = computed(() => state.planHistory.value?.content ?? []);
 const total = computed(() => state.planHistory.value?.totalElements ?? 0);
 
-// 按业务日期区间搜索调度记录(el-date-picker daterange, value-format YYYY-MM-DD)
+// 按业务日期区间搜索调度记录(CompatDatePicker daterange, value-format YYYY-MM-DD)
 const dateRange = ref<[string, string] | null>(null);
 function dateParams(): { startDate?: string; endDate?: string } | undefined {
   return dateRange.value ? { startDate: dateRange.value[0], endDate: dateRange.value[1] } : undefined;
@@ -147,8 +162,7 @@ async function onDeliverAll(orderIds: string[]): Promise<void> {
 // 完成本次调度: 全部门店已处理后的收口(执行态已逐单持久化, 此处仅提示 + 收起抽屉)。
 async function onComplete(): Promise<void> {
   if (!captureIdentity() || !detailPlan.value) return;
-  const { ElMessage } = await import('element-plus');
-  ElMessage({ message: '本次调度已完成，全部门店处理完毕', type: 'success' });
+  notify.success('本次调度已完成，全部门店处理完毕');
   detailOpen.value = false;
 }
 // 标记后同步刷新列表行的进度数字(从当前 orders 现算, 免整列表重拉)。
@@ -225,7 +239,7 @@ watch(identityKey, async () => {
       </div>
       <div class="rec-filters">
         <span class="rf-label">按日期</span>
-        <el-date-picker
+        <CompatDatePicker
           v-model="dateRange"
           type="daterange"
           value-format="YYYY-MM-DD"
@@ -233,32 +247,33 @@ watch(identityKey, async () => {
           start-placeholder="开始日期"
           end-placeholder="结束日期"
           clearable
+          style="width: auto; min-width: 340px"
           data-testid="records-date-range"
           @change="onDateChange"
         />
       </div>
     </header>
 
-    <el-alert v-if="state.recordsError.value" type="error" :closable="false" :title="state.recordsError.value" show-icon />
+    <CompatAlert v-if="state.recordsError.value" type="error" :closable="false" :title="state.recordsError.value" show-icon />
 
-    <el-card v-if="!records.length && !state.recordsLoading.value" shadow="never" class="empty-card">
+    <UCard v-if="!records.length && !state.recordsLoading.value" class="empty-card">
       <p>暂无已生成的排线计划。</p>
       <router-link to="/scheduling/logistics/workbench">前往排线工作台</router-link>
-    </el-card>
+    </UCard>
 
-    <el-card v-else shadow="never">
-      <el-table v-loading="state.recordsLoading.value" :data="records" stripe>
-        <el-table-column prop="planDate" label="日期" min-width="120" />
-        <el-table-column prop="planNumber" label="批次号" min-width="170" />
-        <el-table-column prop="totalStores" label="门店数" min-width="90" />
-        <el-table-column prop="totalTrips" label="车次数" min-width="90" />
-        <el-table-column label="总里程" min-width="110">
+    <UCard v-else>
+      <CompatTable :loading="state.recordsLoading.value" :data="records" stripe>
+        <CompatTableColumn prop="planDate" label="日期" min-width="120" />
+        <CompatTableColumn prop="planNumber" label="批次号" min-width="170" />
+        <CompatTableColumn prop="totalStores" label="门店数" min-width="90" />
+        <CompatTableColumn prop="totalTrips" label="车次数" min-width="90" />
+        <CompatTableColumn label="总里程" min-width="110">
           <template #default="{ row }">{{ Number(row.totalDistanceKm ?? 0).toFixed(1) }} km</template>
-        </el-table-column>
-        <el-table-column label="状态" min-width="100">
-          <template #default="{ row }"><el-tag :type="statusMeta[row.status as PlanStatus].type" effect="plain">{{ statusMeta[row.status as PlanStatus].label }}</el-tag></template>
-        </el-table-column>
-        <el-table-column label="执行进度" min-width="180">
+        </CompatTableColumn>
+        <CompatTableColumn label="状态" min-width="100">
+          <template #default="{ row }"><CompatTag :type="statusMeta[row.status as PlanStatus].type" effect="plain">{{ statusMeta[row.status as PlanStatus].label }}</CompatTag></template>
+        </CompatTableColumn>
+        <CompatTableColumn label="执行进度" min-width="180">
           <template #default="{ row }">
             <div v-if="execMeta(row)" class="rt-prog">
               <span class="ex-badge" :class="execMeta(row)!.badgeCls">{{ execMeta(row)!.text }}</span>
@@ -270,22 +285,22 @@ watch(identityKey, async () => {
             </div>
             <span v-else class="rec-dash">—</span>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" min-width="280" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" min-width="280" fixed="right">
           <template #default="{ row }">
-            <el-button
+            <CompatButton
               v-if="row.status === 'CONFIRMED' || row.status === 'EXPORTED'"
               link type="primary" @click="showDetails(row, 'execution')"
-            >执行处理</el-button>
-            <el-button link type="primary" @click="showDetails(row)">查看详情</el-button>
-            <el-button link type="primary" @click="reExportCsv(row)">导出 CSV</el-button>
-            <el-button link type="primary" @click="reExportXlsx(row)">导出 Excel</el-button>
+            >执行处理</CompatButton>
+            <CompatButton link type="primary" @click="showDetails(row)">查看详情</CompatButton>
+            <CompatButton link type="primary" @click="reExportCsv(row)">导出 CSV</CompatButton>
+            <CompatButton link type="primary" @click="reExportXlsx(row)">导出 Excel</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="pagination-wrapper">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
           :page-sizes="[20, 50, 100]"
@@ -294,32 +309,32 @@ watch(identityKey, async () => {
           @current-change="handlePageChange"
         />
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 调度记录详情(只读)—— 自己的地图 + 路线 + 状态, 不跳排线工作台 -->
-    <el-drawer
+    <CompatDrawer
       v-model="detailOpen"
       :title="`调度记录 · ${detailPlan?.planNumber ?? ''}`"
       size="82%"
       direction="rtl"
       destroy-on-close
     >
-      <div v-loading="detailLoading" class="rd-body">
+      <div class="rd-body" :class="{ 'pointer-events-none opacity-60': detailLoading }" :aria-busy="detailLoading || undefined">
         <div class="rd-status">
           <span class="rd-stat"><strong>{{ state.scheduleResult.value.trips.length }}</strong>车次</span>
           <span class="rd-dot">·</span>
           <span class="rd-stat"><strong>{{ detailPlan?.totalStores ?? 0 }}</strong>门店</span>
           <span class="rd-dot">·</span>
           <span class="rd-stat"><strong>{{ detailTotalKm.toFixed(1) }}</strong>km</span>
-          <el-tag v-if="detailPlan" :type="statusMeta[detailPlan.status as PlanStatus].type" effect="plain" style="margin-left:8px">{{ statusMeta[detailPlan.status as PlanStatus].label }}</el-tag>
+          <CompatTag v-if="detailPlan" :type="statusMeta[detailPlan.status as PlanStatus].type" effect="plain" style="margin-left:8px">{{ statusMeta[detailPlan.status as PlanStatus].label }}</CompatTag>
           <span class="rd-date">{{ detailPlan?.planDate }}</span>
         </div>
 
         <!-- 路线 / 执行 视图切换(执行仅已确认计划) -->
-        <el-radio-group v-if="detailConfirmed" v-model="detailView" size="small" class="rd-viewswitch">
-          <el-radio-button value="route">配送路线</el-radio-button>
-          <el-radio-button value="execution">执行跟踪</el-radio-button>
-        </el-radio-group>
+        <CompatRadioGroup v-if="detailConfirmed" v-model="detailView" size="small" class="rd-viewswitch">
+          <CompatRadioButton value="route">配送路线</CompatRadioButton>
+          <CompatRadioButton value="execution">执行跟踪</CompatRadioButton>
+        </CompatRadioGroup>
 
         <!-- 路线视图 —— 布局与排线工作台一致: 左=地图+调度时间表(甘特), 右=配送线路贴到底, 同款 knob 折叠手柄 -->
         <div v-show="detailView === 'route'" class="rd-main" :class="{ 'routes-hidden': routesHidden }">
@@ -362,7 +377,7 @@ watch(identityKey, async () => {
 
         <!-- 执行跟踪视图: 逐门店标送达/异常 -->
         <div v-if="detailConfirmed" v-show="detailView === 'execution'" class="rd-exec">
-          <el-alert
+          <CompatAlert
             v-if="state.planError.value"
             :title="state.planError.value" type="error" :closable="false" show-icon style="margin-bottom:10px"
           />
@@ -380,7 +395,7 @@ watch(identityKey, async () => {
 
         <div v-if="!detailConfirmed" class="rd-note">💡 该计划尚未确认排班，确认后即可在此逐门店标记送达 / 异常。</div>
       </div>
-    </el-drawer>
+    </CompatDrawer>
 
   </main>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { CompatOption, CompatSelect } from '@/components/compat';
 import { vReveal } from '@/composables/useReveal';
 import type { RouteTrip, StoreOrder, Vehicle } from '../types';
 
@@ -222,30 +223,32 @@ function etaTitleFor(tripId: string, i: number): string {
       <div v-else class="assign-row" @click.stop>
         <div class="assign-fld">
           <span class="field-label">车辆</span>
-          <el-select
+          <CompatSelect
+            class="assign-select"
             :model-value="trip.vehicleId"
             clearable
             size="small"
             placeholder="待匹配车辆"
             data-testid="confirm-vehicle-select"
-            @update:model-value="emit('assign-vehicle', trip.id, $event)"
+            @update:model-value="(val) => emit('assign-vehicle', trip.id, val ? String(val) : null)"
           >
-            <el-option v-for="v in (vehicles ?? [])" :key="v.id" :label="`${v.plate} · ${v.capacityCbm}m³`" :value="v.id" />
-          </el-select>
+            <CompatOption v-for="v in (vehicles ?? [])" :key="v.id" :label="`${v.plate} · ${v.capacityCbm}m³`" :value="v.id" />
+          </CompatSelect>
         </div>
         <div class="assign-fld">
           <span class="field-label">司机</span>
-          <el-select
+          <CompatSelect
+            class="assign-select"
             :model-value="trip.driverId"
             clearable
             size="small"
             placeholder="请选择司机"
             :disabled="!trip.vehicleId"
             data-testid="confirm-driver-select"
-            @update:model-value="emit('assign-driver', trip.id, $event)"
+            @update:model-value="(val) => emit('assign-driver', trip.id, val ? String(val) : null)"
           >
-            <el-option v-for="v in driverOptions(trip)" :key="v.driverId ?? ''" :label="v.driverName" :value="v.driverId" />
-          </el-select>
+            <CompatOption v-for="v in driverOptions(trip)" :key="v.driverId ?? ''" :label="v.driverName" :value="v.driverId" />
+          </CompatSelect>
         </div>
         <span v-if="trip.vehicleTripSeq && trip.vehicleTripSeq > 1" class="trip-seq" data-testid="trip-seq">该车第 {{ trip.vehicleTripSeq }} 趟</span>
       </div>
@@ -637,7 +640,7 @@ function etaTitleFor(tripId: string, i: number): string {
 .assign-row { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin: 4px 0 2px; }
 .assign-fld { display: flex; flex-direction: column; gap: 3px; flex: 1 1 120px; min-width: 0; }
 .assign-fld .field-label { color: #667085; font-size: 11px; font-weight: 600; }
-.assign-fld :deep(.el-select) { width: 100%; }
+.assign-fld .assign-select { width: 100%; }
 
 .chain-head { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 4px; }
 .chain-title { color: #344054; font-size: 12.5px; font-weight: 650; }

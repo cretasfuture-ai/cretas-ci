@@ -8,7 +8,7 @@ const boundary = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), push: vi.fn(),
 vi.mock('@/api/request', () => ({ get: boundary.get, post: boundary.post, put: vi.fn(), del: vi.fn() }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F-P05' }) }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: boundary.push, back: vi.fn() }) }));
-vi.mock('element-plus', () => ({ ElMessage: { success: boundary.success, warning: boundary.warning }, ElMessageBox: {} }));
+vi.mock('../../schedulingFeedback', () => ({ useSchedulingFeedback: () => ({ notify: { success: boundary.success, warning: boundary.warning, error: vi.fn(), info: vi.fn() }, confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn() }) }));
 
 const box = defineComponent({ setup(_, { slots }) { return () => h('div', [slots.header?.(), slots.default?.()]); } });
 const button = defineComponent({ props: { loading: Boolean, disabled: Boolean }, setup(props, { slots }) { return () => h('button', { disabled: props.disabled || props.loading }, slots.default?.()); } });
@@ -31,7 +31,7 @@ describe('scheduling create capability and manual payload contract', () => {
   });
 
   async function page(selectBatch = true) {
-    const wrapper = mount(CreatePlan, { global: { directives: { loading: () => undefined }, stubs: { ElCard: box, ElForm: box, ElFormItem: box, ElIcon: box, ElButton: button, ElDatePicker: dateInput, ElInput: notesInput, ElCheckbox: true, ElEmpty: true } } });
+    const wrapper = mount(CreatePlan, { global: { stubs: { UCard: box, CompatForm: box, CompatFormItem: box, CompatIcon: box, CompatButton: button, CompatDatePicker: dateInput, CompatInput: notesInput, CompatCheckbox: true, CompatEmpty: true } } });
     await flushPromises();
     await wrapper.get('input[type="date"]').setValue('2026-10-03');
     if (selectBatch) await wrapper.get('.batch-item').trigger('click');
@@ -131,7 +131,7 @@ describe('scheduling create: daily-capacity auto-schedule when the server says A
   });
 
   async function mountPage() {
-    const wrapper = mount(CreatePlan, { global: { directives: { loading: () => undefined }, stubs: { ElCard: box, ElForm: box, ElFormItem: box, ElIcon: box, ElButton: button, ElDatePicker: dateInput, ElInput: notesInput, ElCheckbox: true, ElEmpty: true } } });
+    const wrapper = mount(CreatePlan, { global: { stubs: { UCard: box, CompatForm: box, CompatFormItem: box, CompatIcon: box, CompatButton: button, CompatDatePicker: dateInput, CompatInput: notesInput, CompatCheckbox: true, CompatEmpty: true } } });
     await flushPromises();
     await wrapper.get('input[type="date"]').setValue('2026-10-19');
     return wrapper;

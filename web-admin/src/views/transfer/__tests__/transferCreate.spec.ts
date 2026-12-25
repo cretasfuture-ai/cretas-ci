@@ -42,11 +42,11 @@ describe('M08 手动调拨选择器契约', () => {
   it('调出/调入仓库必选，数量与只读单位相邻且现有库存在其右侧', () => {
     expect(listSource).toContain("sourceWarehouseId: [{ required: true");
     expect(listSource).toContain("targetWarehouseId: [{ required: true");
-    expect(listSource).toContain('<el-table-column label="数量 / 单位"');
+    expect(listSource).toContain('<CompatTableColumn label="数量 / 单位"');
     expect(listSource).toContain('class="unit-chip"');
     expect(listSource).not.toContain('v-model="row.unit"');
     expect(listSource.indexOf('label="数量 / 单位"')).toBeLessThan(listSource.indexOf('label="现有库存"'));
-    expect(listSource).toContain('<el-table-column label="基本类型"');
+    expect(listSource).toContain('<CompatTableColumn label="基本类型"');
     expect(listSource).not.toContain('label="原料/食材"');
     expect(listSource).toContain("sourceInventoryError.value = '库存基本类型读取失败");
     expect(listSource).toContain(':disabled="Boolean(transferCategoryUnavailableReason)"');

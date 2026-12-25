@@ -1,5 +1,6 @@
 import { flushPromises, shallowMount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('@/api/request', () => api);
@@ -23,6 +24,7 @@ describe('PendingSemiCosts ambiguous plan visibility', () => {
     const wrapper = shallowMount(PendingSemiCosts, {
       props: { factoryId: 'F006' },
       global: { stubs: {
+        UTable: nuxtPilotStubs.UTable,
         UButton: { props: ['disabled', 'loading'], template: '<button :disabled="disabled"><slot /></button>' },
         UInput: { props: ['modelValue', 'placeholder'], template: '<input :value="modelValue" :placeholder="placeholder" />' },
         UPagination: { props: ['page', 'total'], template: '<div data-testid="pager">{{ page }}/{{ total }}</div>' },
@@ -59,6 +61,7 @@ describe('PendingSemiCosts ambiguous plan visibility', () => {
     const wrapper = shallowMount(PendingSemiCosts, {
       props: { factoryId: 'F006', finished: true },
       global: { stubs: {
+        UTable: nuxtPilotStubs.UTable,
         UButton: { props: ['disabled', 'loading'], template: '<button :disabled="disabled"><slot /></button>' },
         UInput: { props: ['modelValue', 'placeholder'], template: '<input :value="modelValue" :placeholder="placeholder" />' },
         UPagination: { props: ['page', 'total'], template: '<div data-testid="pager">{{ page }}/{{ total }}</div>' },

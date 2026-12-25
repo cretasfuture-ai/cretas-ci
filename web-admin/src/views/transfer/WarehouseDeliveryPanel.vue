@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { CompatAlert, CompatButton, CompatInputNumber, CompatTable, CompatTableColumn } from '@/components/compat';
 import { ElMessage } from 'element-plus';
 import { dispatchWarehouseTransfer, getWarehouseTransferDelivery, receiveWarehouseTransfer, type WarehouseTransferDelivery } from '@/api/warehouseTransferDelivery';
 import { useAuthStore } from '@/store/modules/auth';
@@ -29,16 +30,16 @@ async function dispatch() { if (!canDispatch.value || submitting.value) return; 
 async function receive() { if (!delivery.value || submitting.value) return; const rows = delivery.value.items.map(i => ({ itemId: i.id, unit: i.unit, pendingQuantity: i.pendingQuantity, quantity: quantities.value[i.id] || 0 })); const checked = validateReceipt(rows); if (!checked.valid) { ElMessage.warning(checked.reason || '请检查本次收货数量'); return; } const envelope: PendingEnvelope = { factoryId: factoryId.value, userId: userId.value, transferId: props.transferId, requestKey: requestKey.value, itemQuantities: checked.quantities, state: 'pending' }; if (pending.value && JSON.stringify(pending.value.itemQuantities) !== JSON.stringify(checked.quantities)) { ElMessage.error('待核请求不可修改，请保持原数量和请求号后刷新核对。'); return; } if (!savePending(envelope)) { ElMessage.error('本机存储不可用，已阻止收货发送以避免重复收货。'); return; } submitting.value = true; try { const r = await receiveWarehouseTransfer(factoryId.value, props.transferId, { requestKey: envelope.requestKey, itemQuantities: envelope.itemQuantities }); if (!r.success) { savePending({ ...envelope, state: 'unknown' }); unknown.value = true; ElMessage.error(r.message || '收货未完成，请刷新查看真实状态。'); return; } delivery.value = r.data; if (!receiptMatches(r.data, envelope)) { savePending({ ...envelope, state: 'unknown' }); unknown.value = true; ElMessage.error('收货结果未知，请刷新核对相同请求。'); return; } if (!persistResolved(envelope)) { pending.value = envelope; unknown.value = true; ElMessage.error('收货已提交但本机未完成安全轮换，请刷新核对后再继续。'); return; } quantities.value = {}; unknown.value = false; emit('changed'); ElMessage.success('本次收货已记录'); } catch (e) { savePending({ ...envelope, state: 'unknown' }); unknown.value = true; await load(); ElMessage.error(e instanceof Error ? e.message : '收货结果未知，请刷新查看真实状态'); } finally { submitting.value = false; } }
 </script>
 <template>
-  <el-card class="warehouse-delivery-panel" shadow="never" v-loading="loading">
-    <template #header><div class="panel-header"><span>仓内分步交付</span><el-button size="small" :loading="loading" @click="load">刷新状态</el-button></div></template>
-    <el-alert v-if="error" type="error" show-icon :closable="false" :title="error" />
-    <el-alert v-else-if="delivery && !delivery.supported" type="warning" show-icon :closable="false" title="此单暂不支持仓内分步交付，请使用原一次确认流程或完善批次后重试。" />
+  <UCard class="warehouse-delivery-panel" v-loading="loading">
+    <template #header><div class="panel-header"><span>仓内分步交付</span><CompatButton size="small" :loading="loading" @click="load">刷新状态</CompatButton></div></template>
+    <CompatAlert v-if="error" type="error" show-icon :closable="false" :title="error" />
+    <CompatAlert v-else-if="delivery && !delivery.supported" type="warning" show-icon :closable="false" title="此单暂不支持仓内分步交付，请使用原一次确认流程或完善批次后重试。" />
     <template v-if="delivery?.supported">
-      <el-alert v-if="unknown" type="warning" show-icon :closable="false" title="上次收货结果未知，请保持原数量和请求号后重试或刷新核对。" />
+      <CompatAlert v-if="unknown" type="warning" show-icon :closable="false" title="上次收货结果未知，请保持原数量和请求号后重试或刷新核对。" />
       <div class="context">单号：<b>{{ delivery.transferNumber }}</b>　阶段：{{ delivery.staged ? (delivery.stage === 'CONFIRMED' ? '已收齐' : '部分待收') : '待发运' }}</div>
-      <el-table :data="delivery.items" border size="small"><el-table-column prop="itemName" label="品名" /><el-table-column prop="sourceBatchId" label="源批次" /><el-table-column label="已发 / 已收 / 待收"><template #default="{ row }">{{ row.shippedQuantity }} / {{ row.receivedQuantity }} / {{ row.pendingQuantity }} {{ row.unit }}</template></el-table-column><el-table-column label="收货批次"><template #default="{ row }"><div v-for="receipt in row.receipts" :key="receipt.operationId">{{ receipt.targetBatchId }}：{{ receipt.quantity }} {{ receipt.unit }}</div></template></el-table-column><el-table-column v-if="delivery.staged" label="本次收货"><template #default="{ row }"><el-input-number v-model="quantities[row.id]" :min="0" :max="row.pendingQuantity" :precision="4" :step="0.01" :disabled="!canReceive || submitting" controls-position="right" /></template></el-table-column></el-table>
-      <div class="actions"><el-button v-if="canDispatch" type="primary" :loading="submitting" @click="dispatch">确认仓内发运</el-button><el-button v-if="canReceive" type="success" :loading="submitting" @click="receive">提交本次收货</el-button></div>
+      <CompatTable :data="delivery.items" border size="small"><CompatTableColumn prop="itemName" label="品名" /><CompatTableColumn prop="sourceBatchId" label="源批次" /><CompatTableColumn label="已发 / 已收 / 待收"><template #default="{ row }">{{ row.shippedQuantity }} / {{ row.receivedQuantity }} / {{ row.pendingQuantity }} {{ row.unit }}</template></CompatTableColumn><CompatTableColumn label="收货批次"><template #default="{ row }"><div v-for="receipt in row.receipts" :key="receipt.operationId">{{ receipt.targetBatchId }}：{{ receipt.quantity }} {{ receipt.unit }}</div></template></CompatTableColumn><CompatTableColumn v-if="delivery.staged" label="本次收货"><template #default="{ row }"><CompatInputNumber v-model="quantities[row.id]" :min="0" :max="row.pendingQuantity" :precision="4" :step="0.01" :disabled="!canReceive || submitting" controls-position="right" /></template></CompatTableColumn></CompatTable>
+      <div class="actions"><CompatButton v-if="canDispatch" type="primary" :loading="submitting" @click="dispatch">确认仓内发运</CompatButton><CompatButton v-if="canReceive" type="success" :loading="submitting" @click="receive">提交本次收货</CompatButton></div>
     </template>
-  </el-card>
+  </UCard>
 </template>
 <style scoped>.warehouse-delivery-panel{margin-top:20px}.panel-header{display:flex;justify-content:space-between;align-items:center}.context{padding:12px 0;color:var(--cs-muted)}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}</style>

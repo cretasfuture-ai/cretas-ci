@@ -1,4 +1,26 @@
 <script setup lang="ts">
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatRadio,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatStep,
+  CompatSteps,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
 import { useT } from '@/i18n-pilot/useT';
 import { userDisplayName } from '@/utils/userDisplayName';
 import { ref, computed, onMounted } from 'vue';
@@ -480,45 +502,45 @@ async function submitDecide() {
     :description="notFoundMessage"
     return-path="/transfer/list" />
   <div v-else class="page-wrapper" v-loading="loading">
-    <el-card class="page-card" shadow="never">
+    <UCard class="page-card">
       <template #header>
         <div class="card-header">
           <div class="header-left">
-            <el-button data-activity-action="transfer.detail.back" :icon="ArrowLeft" @click="router.push('/transfer/list')">返回</el-button>
+            <CompatButton data-activity-action="transfer.detail.back" :icon="ArrowLeft" @click="router.push('/transfer/list')">返回</CompatButton>
             <span class="page-title">{{ label('transfer') }}详情</span>
-            <el-button v-if="transfer" data-activity-action="transfer.trace.open" plain @click="documentTraceVisible = true">单据追溯</el-button>
-            <el-tag v-if="transfer" :type="(statusMap[transfer.status]?.type) || 'info'" size="large">
+            <CompatButton v-if="transfer" data-activity-action="transfer.trace.open" plain @click="documentTraceVisible = true">单据追溯</CompatButton>
+            <CompatTag v-if="transfer" :type="(statusMap[transfer.status]?.type) || 'info'" size="large">
               {{ statusMap[transfer.status]?.text || transfer.status }}
-            </el-tag>
+            </CompatTag>
           </div>
           <div class="header-right" v-if="transfer && canWrite">
-            <el-button v-if="transfer.status === 'DRAFT'" data-activity-action="transfer.approval.submit" type="warning" :loading="submitting" @click="handleAction('request')">提交 OA 审批</el-button>
-            <el-button v-if="transfer.status === 'REQUESTED'" data-activity-action="transfer.approval.view" type="primary" plain @click="goToOaProgress">查看审批进度</el-button>
+            <CompatButton v-if="transfer.status === 'DRAFT'" data-activity-action="transfer.approval.submit" type="warning" :loading="submitting" @click="handleAction('request')">提交 OA 审批</CompatButton>
+            <CompatButton v-if="transfer.status === 'REQUESTED'" data-activity-action="transfer.approval.view" type="primary" plain @click="goToOaProgress">查看审批进度</CompatButton>
             <!-- 同厂仓间调拨此前被 `!isIntraFactory` 排除在这道闸之外, 落到下面的 v-else-if
                  分支 → 库存不足也照常可点「确认调拨入库」, 直到后端 409 才知道 (2026-08-09
                  六膳门 TRF-20260809-1790 走的正是这条路)。同厂/跨厂共用同一道闸, 只换按钮文案。 -->
-            <el-tooltip
+            <CompatTooltip
               v-if="transfer.status === 'APPROVED' && isOutbound && hasStockShortage"
               :content="shipBlockedReason" placement="top">
               <span>
-                <el-button data-activity-action="transfer.stock.blocked" type="primary" disabled>{{ isIntraFactory ? '确认调拨入库' : '确认发运' }}</el-button>
+                <CompatButton data-activity-action="transfer.stock.blocked" type="primary" disabled>{{ isIntraFactory ? '确认调拨入库' : '确认发运' }}</CompatButton>
               </span>
-            </el-tooltip>
-            <el-button
+            </CompatTooltip>
+            <CompatButton
               v-else-if="transfer.status === 'APPROVED' && isIntraFactory"
               data-activity-action="transfer.inbound.confirm"
               type="success"
               :loading="submitting"
-              @click="handleAction('confirm')">确认调拨入库</el-button>
-            <el-button
+              @click="handleAction('confirm')">确认调拨入库</CompatButton>
+            <CompatButton
               v-else-if="transfer.status === 'APPROVED' && isOutbound"
               data-activity-action="transfer.ship.confirm"
               type="primary"
               :loading="submitting"
-              @click="handleAction('ship')">确认发运</el-button>
-            <el-button v-if="transfer.status === 'SHIPPED' && isInbound && !isIntraFactory" data-activity-action="transfer.receive.confirm" type="primary" :loading="submitting" @click="handleAction('receive')">确认签收</el-button>
-            <el-button v-if="transfer.status === 'RECEIVED' && isInbound && !isIntraFactory" data-activity-action="transfer.inbound.confirm" type="success" :loading="submitting" @click="handleAction('confirm')">确认入库</el-button>
-            <el-button v-if="['DRAFT','REQUESTED'].includes(transfer.status)" data-activity-action="transfer.cancel" :disabled="submitting" @click="handleAction('cancel')">取消</el-button>
+              @click="handleAction('ship')">确认发运</CompatButton>
+            <CompatButton v-if="transfer.status === 'SHIPPED' && isInbound && !isIntraFactory" data-activity-action="transfer.receive.confirm" type="primary" :loading="submitting" @click="handleAction('receive')">确认签收</CompatButton>
+            <CompatButton v-if="transfer.status === 'RECEIVED' && isInbound && !isIntraFactory" data-activity-action="transfer.inbound.confirm" type="success" :loading="submitting" @click="handleAction('confirm')">确认入库</CompatButton>
+            <CompatButton v-if="['DRAFT','REQUESTED'].includes(transfer.status)" data-activity-action="transfer.cancel" :disabled="submitting" @click="handleAction('cancel')">取消</CompatButton>
           </div>
         </div>
       </template>
@@ -526,16 +548,16 @@ async function submitDecide() {
       <template v-if="transfer">
         <WarehouseDeliveryPanel :transfer-id="transferId" :status="transfer.status" :can-write="canWrite" @changed="loadTransfer" />
         <!-- 状态流程 -->
-        <el-steps v-if="!terminalStatuses.includes(transfer.status)" :active="currentStep()" finish-status="success" style="margin-bottom: 24px">
-          <el-step title="草稿" />
-          <el-step title="已申请" />
-          <el-step title="已批准" />
-          <el-step v-if="!isIntraFactory" title="已发运" />
-          <el-step v-if="!isIntraFactory" title="已签收" />
-          <el-step title="已确认" />
-        </el-steps>
-        <el-alert v-else :title="`该调拨单已${statusMap[transfer.status]?.text}`" :type="transfer.status === 'REJECTED' ? 'error' : 'info'" show-icon :closable="false" style="margin-bottom: 24px" />
-        <el-alert
+        <CompatSteps v-if="!terminalStatuses.includes(transfer.status)" :active="currentStep()" finish-status="success" style="margin-bottom: 24px">
+          <CompatStep title="草稿" />
+          <CompatStep title="已申请" />
+          <CompatStep title="已批准" />
+          <CompatStep v-if="!isIntraFactory" title="已发运" />
+          <CompatStep v-if="!isIntraFactory" title="已签收" />
+          <CompatStep title="已确认" />
+        </CompatSteps>
+        <CompatAlert v-else :title="`该调拨单已${statusMap[transfer.status]?.text}`" :type="transfer.status === 'REJECTED' ? 'error' : 'info'" show-icon :closable="false" style="margin-bottom: 24px" />
+        <CompatAlert
           v-if="transfer.status === 'REQUESTED'"
           type="warning"
           show-icon
@@ -553,61 +575,61 @@ async function submitDecide() {
              （全库没有仓库叫这两个名，2026-08-02 六膳门 prod 实测）。
              HQ_TO_BRANCH 等跨工厂类型的仓库字段本就允许为空，是合法状态，如实说即可。
              warehouseName 自身查不到时回落到 id，已是诚实回落，这里只补 id 为空那一档。 -->
-        <el-alert
+        <CompatAlert
           v-if="transfer.status === 'APPROVED' && isIntraFactory"
           type="warning" show-icon :closable="false" style="margin-bottom: 16px"
           title="审批已通过，但库存还没过账 —— 还差最后一步"
           :description="`点右上角「确认调拨入库」后，${warehouseName(transfer.sourceWarehouseId) || '未指定仓库'} 才会扣减、${warehouseName(transfer.targetWarehouseId) || '未指定仓库'} 才会收到货。在此之前两边库存都不变。`" />
 
         <!-- Issue #744: 库存不足时主动告警 (调出方视角) -->
-        <el-alert
+        <CompatAlert
           v-if="transfer.status === 'APPROVED' && isOutbound && hasStockShortage"
           type="error" show-icon :closable="false" style="margin-bottom: 16px"
           title="原料库存不足，无法发货"
           :description="shipBlockedReason" />
 
-        <el-descriptions :column="3" border>
-          <el-descriptions-item label="调拨编号">{{ transfer.transferNumber }}</el-descriptions-item>
-          <el-descriptions-item label="调拨类型">
+        <CompatDescriptions :column="3" border>
+          <CompatDescriptionsItem label="调拨编号">{{ transfer.transferNumber }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="调拨类型">
             {{ transferTypeLabel(transfer.transferType) }}
-          </el-descriptions-item>
-          <el-descriptions-item v-if="canViewPrice" label="总金额">{{ formatAmount(transfer.totalAmount) }}</el-descriptions-item>
-          <el-descriptions-item label="调出方">{{ transfer.sourceFactory?.name || transfer.sourceFactoryId }}</el-descriptions-item>
-          <el-descriptions-item label="调入方">{{ transfer.targetFactory?.name || transfer.targetFactoryId }}</el-descriptions-item>
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="canViewPrice" label="总金额">{{ formatAmount(transfer.totalAmount) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="调出方">{{ transfer.sourceFactory?.name || transfer.sourceFactoryId }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="调入方">{{ transfer.targetFactory?.name || transfer.targetFactoryId }}</CompatDescriptionsItem>
           <!-- Rule 2 (fool-proof-design): 同厂仓库间调拨 (WAREHOUSE_TO_WAREHOUSE) 只看调出方/调入方
                (同一工厂) 分不清究竟哪个仓到哪个仓, 加仓库名. -->
-          <el-descriptions-item v-if="transfer.sourceWarehouseId || transfer.targetWarehouseId" label="仓库路由">
+          <CompatDescriptionsItem v-if="transfer.sourceWarehouseId || transfer.targetWarehouseId" label="仓库路由">
             {{ warehouseName(transfer.sourceWarehouseId) }} → {{ warehouseName(transfer.targetWarehouseId) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="调拨日期">{{ transfer.transferDate }}</el-descriptions-item>
-          <el-descriptions-item label="预计到达">{{ transfer.expectedArrivalDate || '-' }}</el-descriptions-item>
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="调拨日期">{{ transfer.transferDate }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="预计到达">{{ transfer.expectedArrivalDate || '-' }}</CompatDescriptionsItem>
           <!-- fool-proof-design Rule 2: 后端 getTransferById 已解析 requestedByName/approvedByName (userId→姓名). -->
-          <el-descriptions-item :label="t('common.userDisplay.requester')">{{ userDisplayName(transfer.requestedByName) }}</el-descriptions-item>
-          <el-descriptions-item :label="t('common.userDisplay.approver')">{{ transfer.approvedBy == null && !transfer.approvedByName ? '-' : userDisplayName(transfer.approvedByName) }}</el-descriptions-item>
-          <el-descriptions-item label="备注" :span="3">{{ transfer.remark || '-' }}</el-descriptions-item>
-        </el-descriptions>
+          <CompatDescriptionsItem :label="t('common.userDisplay.requester')">{{ userDisplayName(transfer.requestedByName) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('common.userDisplay.approver')">{{ transfer.approvedBy == null && !transfer.approvedByName ? '-' : userDisplayName(transfer.approvedByName) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="备注" :span="3">{{ transfer.remark || '-' }}</CompatDescriptionsItem>
+        </CompatDescriptions>
 
         <h3 style="margin: 20px 0 12px">调拨明细</h3>
-        <el-table :data="transfer.items || []" border stripe empty-text="暂无明细数据">
-          <el-table-column label="类型" width="100" align="center">
+        <CompatTable :data="transfer.items || []" border stripe empty-text="暂无明细数据">
+          <CompatTableColumn label="类型" width="100" align="center">
             <template #default="{ row }">
-              <el-tag :type="row.itemType === 'RAW_MATERIAL' ? '' : 'success'" size="small">
+              <CompatTag :type="row.itemType === 'RAW_MATERIAL' ? '' : 'success'" size="small">
                 {{ row.itemType === 'RAW_MATERIAL' ? '原料' : '成品' }}
-              </el-tag>
+              </CompatTag>
             </template>
-          </el-table-column>
-          <el-table-column label="品名" min-width="150">
+          </CompatTableColumn>
+          <CompatTableColumn label="品名" min-width="150">
             <template #default="{ row }">
               {{ transferItemName(row) }}
             </template>
-          </el-table-column>
+          </CompatTableColumn>
           <!-- 客户 2026-08-09 反馈: 数量列全是裸数字, 单位孤零零挂在三列之外的「单位」列 ——
                看「1000 / 1,000 / 0」要横跨半个表格才知道是 kg 还是箱。新建表单一直是
                「300 kg」这样自带单位的 (list.vue 现有库存列), 详情页反而不是。
                改法: 每个数量各自带单位, 删掉那个只用来配单位的独立列 (它现在纯属重复)。 -->
-          <el-table-column label="调拨数量" width="170" align="right">
+          <CompatTableColumn label="调拨数量" width="170" align="right">
             <template #default="{ row }">
-              <el-input-number
+              <CompatInputNumber
                 v-if="transfer.status === 'DRAFT' && isOutbound && canWrite"
                 :model-value="Number(row.quantity)"
                 :min="0.0001"
@@ -618,12 +640,12 @@ async function submitDecide() {
               <span v-else>{{ row.quantity }}</span>
               <span class="unit-suffix">{{ localizedUnit(row.unit) }}</span>
             </template>
-          </el-table-column>
-          <el-table-column label="现有库存" width="150" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="现有库存" width="150" align="right">
             <template #header>
-              <el-tooltip content="调出方当前可用库存 (实时查询)" placement="top">
-                <span>现有库存 <el-icon style="vertical-align: -2px"><InfoFilled /></el-icon></span>
-              </el-tooltip>
+              <CompatTooltip content="调出方当前可用库存 (实时查询)" placement="top">
+                <span>现有库存 <CompatIcon style="vertical-align: -2px"><InfoFilled /></CompatIcon></span>
+              </CompatTooltip>
             </template>
             <template #default="{ row }">
               <span :class="{ 'stock-shortage': isStockShortage(row) }">
@@ -631,29 +653,29 @@ async function submitDecide() {
               </span>
               <span class="unit-suffix">{{ localizedUnit(row.unit) }}</span>
             </template>
-          </el-table-column>
-          <el-table-column label="已收数量" width="140" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="已收数量" width="140" align="right">
             <template #default="{ row }">
               {{ row.receivedQuantity || 0 }}<span class="unit-suffix">{{ localizedUnit(row.unit) }}</span>
             </template>
-          </el-table-column>
-          <el-table-column v-if="canViewPrice" prop="unitPrice" label="单价" width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn v-if="canViewPrice" prop="unitPrice" label="单价" width="120" align="right">
             <template #default="{ row }">{{ formatAmount(row.unitPrice) }}</template>
-          </el-table-column>
-          <el-table-column v-if="canViewPrice" label="小计" width="130" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn v-if="canViewPrice" label="小计" width="130" align="right">
             <template #default="{ row }">{{ formatAmount(row.quantity * row.unitPrice) }}</template>
-          </el-table-column>
+          </CompatTableColumn>
           <!-- B1: SHIP 前批次选择 (status=APPROVED + 调出方视角) -->
-          <el-table-column v-if="canSelectBatch" label="发货批次" width="280" align="left">
+          <CompatTableColumn v-if="canSelectBatch" label="发货批次" width="280" align="left">
             <template #header>
-              <el-tooltip
-                content="留空 = 默认按 FEFO (最早过期) 扣减; 选具体批次 = 优先扣该批次. 卤味业务建议选新货."
+              <CompatTooltip
+                content="留空 = 默认按 FEFO (最早过期先扣减); 选具体批次 = 优先扣该批次. 卤味业务建议选新货."
                 placement="top">
-                <span>发货批次 <el-icon style="vertical-align: -2px"><InfoFilled /></el-icon></span>
-              </el-tooltip>
+                <span>发货批次 <CompatIcon style="vertical-align: -2px"><InfoFilled /></CompatIcon></span>
+              </CompatTooltip>
             </template>
             <template #default="{ row }">
-              <el-select
+              <CompatSelect
                 :model-value="row.sourceBatchId || ''"
                 placeholder="默认 FEFO (自动选最早过期)"
                 clearable
@@ -662,80 +684,80 @@ async function submitDecide() {
                 :loading="batchesLoading[String(row.id)]"
                 @visible-change="(v: boolean) => v && !availableBatchesMap[String(row.id)] && loadAvailableBatches(row.id)"
                 @change="(v: string | null) => onBatchChange(row.id, v || null)">
-                <el-option label="默认 FEFO (自动选最早过期)" value="" />
-                <el-option
+                <CompatOption label="默认 FEFO (自动选最早过期)" value="" />
+                <CompatOption
                   v-for="b in availableBatchesMap[String(row.id)] || []"
                   :key="b.batchId"
                   :label="formatBatchLabel(b)"
                   :value="b.batchId" />
-              </el-select>
+              </CompatSelect>
             </template>
-          </el-table-column>
-        </el-table>
+          </CompatTableColumn>
+        </CompatTable>
 
         <!-- ════ 调拨差异找单（签收后自动出现） ════ -->
         <template v-if="['RECEIVED','CONFIRMED'].includes(transfer.status)">
           <div style="display:flex; align-items:center; gap:8px; margin: 28px 0 12px">
             <h3 style="margin:0">调拨差异找单</h3>
-            <el-tag v-if="diffs.filter(d => d.status === 'PENDING').length > 0" type="danger" size="small">
+            <CompatTag v-if="diffs.filter(d => d.status === 'PENDING').length > 0" type="danger" size="small">
               {{ diffs.filter(d => d.status === 'PENDING').length }} 条待处理
-            </el-tag>
-            <el-tag v-else-if="diffs.length > 0" type="success" size="small">全部已处理</el-tag>
-            <el-tag v-else type="info" size="small">无差异</el-tag>
-            <el-button size="small" :loading="diffsLoading" @click="loadDiffs()">刷新</el-button>
+            </CompatTag>
+            <CompatTag v-else-if="diffs.length > 0" type="success" size="small">全部已处理</CompatTag>
+            <CompatTag v-else type="info" size="small">无差异</CompatTag>
+            <CompatButton size="small" :loading="diffsLoading" @click="loadDiffs()">刷新</CompatButton>
           </div>
 
-          <el-alert
+          <CompatAlert
             v-if="diffs.filter(d => d.status === 'PENDING').length > 0"
             type="warning" show-icon :closable="false" style="margin-bottom: 12px"
             title="存在未处理的调拨差异"
             description="发出量与实收量不符，请核实差异原因后选择处理方式（找回 / 核销损耗 / 转报损）" />
 
-          <el-table v-loading="diffsLoading" :data="diffs" border stripe empty-text="签收量与发货量一致，无差异">
-            <el-table-column prop="diffNumber" label="差异单号" width="220" />
-            <el-table-column label="品名" min-width="140">
+          <CompatTable :loading="diffsLoading" :data="diffs" border stripe empty-text="签收量与发货量一致，无差异">
+            <CompatTableColumn prop="diffNumber" label="差异单号" width="220" />
+            <CompatTableColumn label="品名" min-width="140">
               <template #default="{ row }">{{ row.itemName || '-' }}</template>
-            </el-table-column>
-            <el-table-column label="发货量" width="110" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn label="发货量" width="110" align="right">
               <template #default="{ row }">{{ row.shippedQuantity }} {{ localizedUnit(row.unit) }}</template>
-            </el-table-column>
-            <el-table-column label="实收量" width="110" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn label="实收量" width="110" align="right">
               <template #default="{ row }">{{ row.receivedQuantity }} {{ localizedUnit(row.unit) }}</template>
-            </el-table-column>
-            <el-table-column label="差异量" width="110" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn label="差异量" width="110" align="right">
               <template #default="{ row }">
                 <span class="diff-qty">-{{ row.diffQuantity }} {{ localizedUnit(row.unit) }}</span>
               </template>
-            </el-table-column>
-            <el-table-column label="状态" width="100" align="center">
+            </CompatTableColumn>
+            <CompatTableColumn label="状态" width="100" align="center">
               <template #default="{ row }">
-                <el-tag :type="(diffStatusMap[row.status]?.type) || 'info'" size="small">
+                <CompatTag :type="(diffStatusMap[row.status]?.type) || 'info'" size="small">
                   {{ diffStatusMap[row.status]?.text || row.status }}
-                </el-tag>
+                </CompatTag>
               </template>
-            </el-table-column>
-            <el-table-column label="处理结果" min-width="120">
+            </CompatTableColumn>
+            <CompatTableColumn label="处理结果" min-width="120">
               <template #default="{ row }">
                 <span v-if="row.decision">{{ diffDecisionMap[row.decision] || row.decision }}</span>
                 <span v-else class="text-muted">未处理</span>
               </template>
-            </el-table-column>
-            <el-table-column label="备注" min-width="140">
+            </CompatTableColumn>
+            <CompatTableColumn label="备注" min-width="140">
               <template #default="{ row }">{{ row.decisionNotes || '-' }}</template>
-            </el-table-column>
-            <el-table-column v-if="canWrite" label="操作" width="100" align="center" fixed="right">
+            </CompatTableColumn>
+            <CompatTableColumn v-if="canWrite" label="操作" width="100" align="center" fixed="right">
               <template #default="{ row }">
-                <el-button
+                <CompatButton
                   v-if="row.status === 'PENDING'"
                   type="primary" size="small" link
-                  @click="openDecideDialog(row)">处理</el-button>
+                  @click="openDecideDialog(row)">处理</CompatButton>
                 <span v-else class="text-muted">已完成</span>
               </template>
-            </el-table-column>
-          </el-table>
+            </CompatTableColumn>
+          </CompatTable>
         </template>
       </template>
-    </el-card>
+    </UCard>
 
     <DocumentTraceDrawer
       v-model="documentTraceVisible"
@@ -746,72 +768,72 @@ async function submitDecide() {
   </div>
 
   <!-- 差异处理 Dialog -->
-  <el-dialog
+  <CompatDialog
     v-model="decideDialogVisible"
     title="调拨差异处理"
     width="480px"
     :close-on-click-modal="false">
     <template v-if="decidingDiff">
-      <el-descriptions :column="1" border size="small" style="margin-bottom:16px">
-        <el-descriptions-item label="差异单号">{{ decidingDiff.diffNumber }}</el-descriptions-item>
-        <el-descriptions-item label="品名">{{ decidingDiff.itemName || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="发货量">{{ decidingDiff.shippedQuantity }} {{ localizedUnit(decidingDiff.unit) }}</el-descriptions-item>
-        <el-descriptions-item label="实收量">{{ decidingDiff.receivedQuantity }} {{ localizedUnit(decidingDiff.unit) }}</el-descriptions-item>
-        <el-descriptions-item label="差异量">
+      <CompatDescriptions :column="1" border size="small" style="margin-bottom:16px">
+        <CompatDescriptionsItem label="差异单号">{{ decidingDiff.diffNumber }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="品名">{{ decidingDiff.itemName || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="发货量">{{ decidingDiff.shippedQuantity }} {{ localizedUnit(decidingDiff.unit) }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="实收量">{{ decidingDiff.receivedQuantity }} {{ localizedUnit(decidingDiff.unit) }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="差异量">
           <span class="diff-qty">-{{ decidingDiff.diffQuantity }} {{ localizedUnit(decidingDiff.unit) }}</span>
-        </el-descriptions-item>
-        <el-descriptions-item label="调拨单">{{ transfer?.transferNumber }}</el-descriptions-item>
-      </el-descriptions>
-      <el-form label-width="90px">
-        <el-form-item label="处理方式" required>
-          <el-radio-group v-model="decideForm.decision" style="display:flex; flex-direction:column; gap:8px">
-            <el-radio value="FOUND_BACK">找回货物（差异货物已找回/补发）</el-radio>
-            <el-radio value="WRITE_OFF_LOSS">核销损耗（记为运输/储存损耗）</el-radio>
-            <el-radio value="TRANSFER_DAMAGE">转报损（货物破损，转入库存报损）</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="调拨单">{{ transfer?.transferNumber }}</CompatDescriptionsItem>
+      </CompatDescriptions>
+      <CompatForm label-width="90px">
+        <CompatFormItem label="处理方式" required>
+          <CompatRadioGroup v-model="decideForm.decision" style="display:flex; flex-direction:column; gap:8px">
+            <CompatRadio value="FOUND_BACK">找回货物（差异货物已找回/补发）</CompatRadio>
+            <CompatRadio value="WRITE_OFF_LOSS">核销损耗（记为运输/储存损耗）</CompatRadio>
+            <CompatRadio value="TRANSFER_DAMAGE">转报损（货物破损，转入库存报损）</CompatRadio>
+          </CompatRadioGroup>
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput
             v-model="decideForm.notes"
             type="textarea" :rows="2"
             placeholder="可填写差异原因或处理说明" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
     </template>
     <template #footer>
-      <el-button @click="decideDialogVisible = false">取消</el-button>
-      <el-button type="primary" :loading="decideSubmitting" @click="submitDecide">确认处理</el-button>
+      <CompatButton @click="decideDialogVisible = false">取消</CompatButton>
+      <CompatButton type="primary" :loading="decideSubmitting" @click="submitDecide">确认处理</CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 
   <!-- 取消原因 dialog；审批拒绝由统一 OA 提交 -->
-  <el-dialog
+  <CompatDialog
     v-model="reasonDialogVisible"
     title="取消调拨单"
     width="420px"
     destroy-on-close
   >
-    <el-descriptions v-if="transfer" :column="1" size="small" border style="margin-bottom:14px">
-      <el-descriptions-item label="调拨单号">{{ transfer.transferNumber || transfer.id }}</el-descriptions-item>
-      <el-descriptions-item label="状态">{{ statusMap[transfer.status as string]?.text || transfer.status }}</el-descriptions-item>
-    </el-descriptions>
-    <el-form label-width="80px">
-      <el-form-item label="取消原因" required>
-        <el-select
+    <CompatDescriptions v-if="transfer" :column="1" size="small" border style="margin-bottom:14px">
+      <CompatDescriptionsItem label="调拨单号">{{ transfer.transferNumber || transfer.id }}</CompatDescriptionsItem>
+      <CompatDescriptionsItem label="状态">{{ statusMap[transfer.status as string]?.text || transfer.status }}</CompatDescriptionsItem>
+    </CompatDescriptions>
+    <CompatForm label-width="80px">
+      <CompatFormItem label="取消原因" required>
+        <CompatSelect
           v-model="reasonSelect"
           placeholder="请选择原因"
           style="width: 100%"
         >
-          <el-option
+          <CompatOption
             v-for="opt in TRANSFER_REJECT_REASONS"
             :key="opt.value"
             :label="opt.label"
             :value="opt.value"
           />
-        </el-select>
-      </el-form-item>
-      <el-form-item v-if="reasonSelect === '_other'" label="具体原因" required>
-        <el-input
+        </CompatSelect>
+      </CompatFormItem>
+      <CompatFormItem v-if="reasonSelect === '_other'" label="具体原因" required>
+        <CompatInput
           v-model="reasonOtherText"
           type="textarea"
           :rows="2"
@@ -819,20 +841,20 @@ async function submitDecide() {
           maxlength="200"
           show-word-limit
         />
-      </el-form-item>
-    </el-form>
+      </CompatFormItem>
+    </CompatForm>
     <template #footer>
-      <el-button @click="reasonDialogVisible = false">关闭</el-button>
-      <el-button
+      <CompatButton @click="reasonDialogVisible = false">关闭</CompatButton>
+      <CompatButton
       type="warning"
         :loading="submitting"
         :disabled="!reasonSelect || (reasonSelect === '_other' && !reasonOtherText.trim())"
         @click="submitReasonAction"
       >
       确认取消
-      </el-button>
+      </CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <style lang="scss" scoped>

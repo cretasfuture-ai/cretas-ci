@@ -57,42 +57,42 @@ vi.mock('element-plus', () => ({
 // ── Global stubs ───────────────────────────────────────────────────────────
 
 const globalStubs = {
-  'el-card': {
+  UCard: {
     template: '<div class="el-card"><div class="el-card__body"><slot /></div></div>',
   },
-  'el-skeleton': { template: '<div class="el-skeleton" />' },
-  'el-empty': {
+  CompatSkeleton: { template: '<div class="el-skeleton" />' },
+  CompatEmpty: {
     props: ['description'],
     template: '<div class="el-empty">{{ description }}<slot /></div>',
   },
-  'el-alert': {
+  CompatAlert: {
     props: ['title', 'description', 'type', 'closable', 'showIcon'],
     template: '<div class="el-alert" :data-title="title"><span class="el-alert__title">{{ title }}</span><span>{{ description }}</span></div>',
   },
-  'el-button': {
+  CompatButton: {
     props: ['type', 'size', 'disabled', 'loading', 'plain'],
     emits: ['click'],
     template: '<button class="el-button" :disabled="disabled" @click="$emit(\'click\')"><slot /></button>',
   },
-  'el-input': {
+  CompatInput: {
     props: ['modelValue', 'placeholder', 'clearable', 'type', 'rows'],
     emits: ['update:modelValue'],
     template: '<input class="el-input" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
   },
-  'el-select': {
+  CompatSelect: {
     props: ['modelValue', 'placeholder', 'clearable'],
     emits: ['update:modelValue'],
     template: '<select class="el-select" :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"><slot /></select>',
   },
-  'el-option': {
+  CompatOption: {
     props: ['label', 'value'],
     template: '<option :value="value">{{ label }}</option>',
   },
-  'el-form-item': {
+  CompatFormItem: {
     props: ['label'],
     template: '<div class="el-form-item"><label>{{ label }}</label><slot /></div>',
   },
-  'el-tabs': {
+  CompatTabs: {
     props: ['modelValue'],
     emits: ['update:modelValue', 'tab-change'],
     template: `
@@ -102,28 +102,28 @@ const globalStubs = {
         </div>
       </div>`,
   },
-  'el-tab-pane': {
+  CompatTabPane: {
     props: ['label', 'name'],
     template: '<div class="el-tab-pane" :data-name="name">{{ label }}</div>',
   },
-  'el-tag': {
+  CompatTag: {
     props: ['type', 'size'],
     template: '<span class="el-tag"><slot /></span>',
   },
-  'el-text': {
+  CompatText: {
     props: ['type', 'size'],
     template: '<span class="el-text"><slot /></span>',
   },
-  'el-radio-group': {
+  CompatRadioGroup: {
     props: ['modelValue', 'disabled'],
     emits: ['update:modelValue'],
     template: '<div class="el-radio-group"><slot /></div>',
   },
-  'el-radio': {
+  CompatRadio: {
     props: ['value', 'disabled'],
     template: '<label class="el-radio"><slot /></label>',
   },
-  'el-dialog': {
+  CompatDialog: {
     props: ['modelValue', 'title', 'width'],
     emits: ['update:modelValue'],
     template: `
@@ -133,16 +133,16 @@ const globalStubs = {
         <div class="el-dialog__footer"><slot name="footer" /></div>
       </div>`,
   },
-  'el-descriptions': {
+  CompatDescriptions: {
     props: ['column', 'border', 'size'],
     template: '<div class="el-descriptions"><slot /></div>',
   },
-  'el-descriptions-item': {
+  CompatDescriptionsItem: {
     props: ['label'],
     template: '<div class="el-descriptions-item"><span class="label">{{ label }}</span><slot /></div>',
   },
-  // el-table with selection support
-  'el-table': {
+  // CompatTable with selection support
+  CompatTable: {
     props: ['data'],
     emits: ['selection-change'],
     template: `
@@ -164,7 +164,7 @@ const globalStubs = {
       },
     },
   },
-  'el-table-column': {
+  CompatTableColumn: {
     props: ['label', 'prop', 'width', 'minWidth', 'fixed', 'align', 'type'],
     inject: { currentRow: { default: () => () => ({}) } },
     computed: {

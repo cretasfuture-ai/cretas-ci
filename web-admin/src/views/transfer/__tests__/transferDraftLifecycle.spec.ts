@@ -31,7 +31,7 @@ interface State {
   handleTransferTypeChange: (value: string) => Promise<void>;
 }
 const Form = defineComponent({ setup(_, { expose, slots }) { expose({ validate: async () => true, clearValidate: vi.fn() }); return () => h('form', slots.default?.()); } });
-const stubs = Object.fromEntries(['ElRow','ElCol','ElFormItem','ElSelect','ElOption','ElDatePicker','ElInput','ElDivider','ElAlert','ElTable','ElTableColumn','ElInputNumber','ElButton','ElTag','ElPagination','ElSteps','ElStep','ElTooltip','ConceptDisambiguationAlert','UpstreamMissingHint','TableFooter'].map(key => [key, true]));
+const stubs = Object.fromEntries(['CompatRow','CompatCol','CompatFormItem','CompatSelect','CompatOption','CompatDatePicker','CompatInput','CompatDivider','CompatAlert','CompatTable','CompatTableColumn','CompatInputNumber','CompatButton','CompatTag','CompatPagination','CompatSteps','CompatStep','ConceptDisambiguationAlert','UpstreamMissingHint','TableFooter'].map(key => [key, true]));
 beforeEach(() => {
   mocks.auth = reactive({ factoryId: 'LOCAL_A' });
   mocks.canRead.mockReset().mockReturnValue(true);
@@ -49,7 +49,7 @@ async function app(query = '') {
   await router.push('/transfer/new' + query); await router.isReady();
   const host = mount(defineComponent({ render: () => h(RouterView, null, {
     default: ({ Component, route }: { Component: ReturnType<typeof h>; route: { fullPath: string } }) => h(KeepAlive, null, [h(Component, { key: route.fullPath })]),
-  }) }), { global: { plugins: [router], directives: { loading: () => {} }, stubs: { ...stubs, ElCard: true, ElEmpty: { props: ['description'], template: '<div>{{ description }}</div>' }, ElForm: Form, ElTable: defineComponent({ render: () => h('div') }) }, renderStubDefaultSlot: true } });
+  }) }), { global: { plugins: [router], directives: { loading: () => {} }, stubs: { ...stubs, UCard: true, CompatEmpty: { props: ['description'], template: '<div>{{ description }}</div>' }, CompatForm: Form, CompatTable: defineComponent({ render: () => h('div') }) }, renderStubDefaultSlot: true } });
   await flushPromises();
   const state = () => host.findComponent(Transfer).vm.$.setupState as unknown as State;
   return { router, state, host };

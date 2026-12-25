@@ -1,4 +1,19 @@
 <script setup lang="ts">
+import {
+  CompatButton,
+  CompatCol,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatEmpty,
+  CompatIcon,
+  CompatProgress,
+  CompatRow,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatTimeline,
+  CompatTimelineItem,
+} from '@/components/compat';
 import { CS_TOKENS } from '@/styles/csTokens'
 /**
  * 行为校准管理 - 详情页
@@ -485,102 +500,100 @@ function getSeverityText(severity: string) {
     <!-- 页面头部 -->
     <div class="page-header">
       <div class="header-left">
-        <el-button :icon="ArrowLeft" @click="goBack">返回</el-button>
+        <CompatButton :icon="ArrowLeft" @click="goBack">返回</CompatButton>
         <h1>{{ session?.sessionName || '校准会话详情' }}</h1>
-        <el-tag v-if="session" :type="getStatusType(session.status)" size="large">
+        <CompatTag v-if="session" :type="getStatusType(session.status)" size="large">
           {{ getStatusText(session.status) }}
-        </el-tag>
+        </CompatTag>
       </div>
       <div class="header-right">
-        <el-button :icon="Refresh" @click="loadData(false)">刷新</el-button>
-        <el-button
+        <CompatButton :icon="Refresh" @click="loadData(false)">刷新</CompatButton>
+        <CompatButton
           v-if="session?.status === 'pending'"
           type="primary"
           :icon="Check"
           @click="handleStart"
         >
           开始校准
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           v-if="session?.status === 'in_progress'"
           type="warning"
           :icon="TrendCharts"
           @click="handleEvaluate"
         >
           执行评估
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           v-if="session?.status === 'in_progress'"
           type="success"
           :icon="Check"
           @click="handleComplete"
         >
           完成
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           v-if="session?.status === 'pending' || session?.status === 'in_progress'"
           type="info"
           :icon="Close"
           @click="handleCancel"
         >
           取消
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
-    <el-empty v-if="sessionUnavailableReason" :description="t('common.calibrationDetail.unavailableValue', { reason: sessionUnavailableReason })" />
+    <CompatEmpty v-if="sessionUnavailableReason" :description="t('common.calibrationDetail.unavailableValue', { reason: sessionUnavailableReason })" />
 
     <!-- 基本信息 -->
     <div class="info-section" v-if="session">
-      <el-card class="info-card">
+      <UCard class="info-card">
         <template #header>
           <div class="card-title">
-            <el-icon><Document /></el-icon>
+            <CompatIcon><Document /></CompatIcon>
             <span>基本信息</span>
           </div>
         </template>
-        <el-descriptions :column="3" border>
-          <el-descriptions-item label="会话ID">{{ session.id }}</el-descriptions-item>
-          <el-descriptions-item label="会话类型">
-            <el-tag size="small" type="info">{{ getSessionTypeText(session.sessionType) }}</el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="工厂">{{ session.factoryName || session.factoryId }}</el-descriptions-item>
-          <el-descriptions-item label="创建人"><span :title="session.createdByName ? undefined : t('common.calibration.missingCreatorName')">{{ session.createdByName || '—' }}</span></el-descriptions-item>
-          <el-descriptions-item label="创建时间"><span :title="session.createdAt ? undefined : t('common.calibration.missingCreatedAt')">{{ formatDate(session.createdAt) }}</span></el-descriptions-item>
-          <el-descriptions-item label="耗时"><span :title="session.duration == null ? t('common.calibration.missingDuration') : undefined">{{ formatDuration(session.duration) }}</span></el-descriptions-item>
-          <el-descriptions-item label="目标指标" :span="3">
-            <el-tag
+        <CompatDescriptions :column="3" border>
+          <CompatDescriptionsItem label="会话ID">{{ session.id }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="会话类型">
+            <CompatTag size="small" type="info">{{ getSessionTypeText(session.sessionType) }}</CompatTag>
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="工厂">{{ session.factoryName || session.factoryId }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="创建人"><span :title="session.createdByName ? undefined : t('common.calibration.missingCreatorName')">{{ session.createdByName || '—' }}</span></CompatDescriptionsItem>
+          <CompatDescriptionsItem label="创建时间"><span :title="session.createdAt ? undefined : t('common.calibration.missingCreatedAt')">{{ formatDate(session.createdAt) }}</span></CompatDescriptionsItem>
+          <CompatDescriptionsItem label="耗时"><span :title="session.duration == null ? t('common.calibration.missingDuration') : undefined">{{ formatDuration(session.duration) }}</span></CompatDescriptionsItem>
+          <CompatDescriptionsItem label="目标指标" :span="3">
+            <CompatTag
               v-for="metric in session.targetMetrics"
               :key="metric"
               size="small"
               style="margin-right: 8px"
             >
               {{ metric === 'conciseness' ? '简洁性' : metric === 'successRate' ? '成功率' : metric === 'efficiency' ? '效率' : metric }}
-            </el-tag>
+            </CompatTag>
             <span v-if="!session.targetMetrics?.length" :title="t('common.calibrationDetail.missingTargetMetrics')">—</span>
-          </el-descriptions-item>
-          <el-descriptions-item label="描述" :span="3">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="描述" :span="3">
             <span :title="session.description ? undefined : t('common.calibrationDetail.missingDescription')">{{ session.description || '—' }}</span>
-          </el-descriptions-item>
-        </el-descriptions>
-      </el-card>
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
+      </UCard>
     </div>
 
     <!-- 进度（进行中时显示） -->
-    <el-card v-if="session?.status === 'in_progress'" class="progress-card">
+    <UCard v-if="session?.status === 'in_progress'" class="progress-card">
       <template #header>
         <div class="card-title">
-          <el-icon><Timer /></el-icon>
+          <CompatIcon><Timer /></CompatIcon>
           <span>校准进度</span>
         </div>
       </template>
       <div class="progress-content">
-        <el-progress
+        <CompatProgress
           v-if="session.progress != null"
           :percentage="session.progress"
           :stroke-width="20"
-          :text-inside="true"
-          status="primary"
         />
         <span v-else>{{ t('common.calibrationDetail.unavailableValue', { reason: t('common.calibration.missingProgress') }) }}</span>
         <div class="progress-info">
@@ -588,17 +601,17 @@ function getSeverityText(severity: string) {
           <span :title="session.duration == null ? t('common.calibration.missingDuration') : undefined">已运行: {{ formatDuration(session.duration) }}</span>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 评估结果 -->
     <div class="results-section" v-if="session?.results">
-      <el-row :gutter="20">
+      <CompatRow :gutter="20">
         <!-- 得分卡片 -->
-        <el-col :xs="24" :lg="8">
-          <el-card class="score-card">
+        <CompatCol :xs="24" :lg="8">
+          <UCard class="score-card">
             <template #header>
               <div class="card-title">
-                <el-icon><Histogram /></el-icon>
+                <CompatIcon><Histogram /></CompatIcon>
                 <span>评估得分</span>
               </div>
             </template>
@@ -621,74 +634,73 @@ function getSeverityText(severity: string) {
             <div class="score-details">
               <div v-for="{ key, label, score } in scoreDetails" :key="key" class="score-item">
                 <span class="score-name">{{ label }}</span>
-                <el-progress
+                <CompatProgress
                   v-if="score != null"
                   :percentage="score"
                   :stroke-width="10"
-                  :color="getScoreColor(score)"
                 />
                 <span v-else :title="t('common.calibrationDetail.missingMetricScore', { label })">—</span>
               </div>
             </div>
-          </el-card>
-        </el-col>
+          </UCard>
+        </CompatCol>
 
         <!-- 雷达图 — exotic RADAR type → chart-insight SKIP -->
-        <el-col :xs="24" :lg="8">
-          <el-card class="chart-card">
+        <CompatCol :xs="24" :lg="8">
+          <UCard class="chart-card">
             <template #header>
               <div class="card-title">
-                <el-icon><TrendCharts /></el-icon>
+                <CompatIcon><TrendCharts /></CompatIcon>
                 <span>能力雷达</span>
               </div>
             </template>
             <div ref="radarContainer" class="chart-container"></div>
-          </el-card>
-        </el-col>
+          </UCard>
+        </CompatCol>
 
         <!-- 趋势图 — LINE → TREND insight; empty state until trend API is wired -->
-        <el-col :xs="24" :lg="8">
-          <el-card class="chart-card">
+        <CompatCol :xs="24" :lg="8">
+          <UCard class="chart-card">
             <template #header>
               <div class="card-title">
-                <el-icon><TrendCharts /></el-icon>
+                <CompatIcon><TrendCharts /></CompatIcon>
                 <span>得分趋势</span>
               </div>
             </template>
             <div ref="trendContainer" class="chart-container"></div>
             <!-- chart-insight: null source while trend API pending → renders nothing (honest-null) -->
             <ChartInsight :insight="trendInsight" :loading="trendInsightLoading" depth="concise" />
-          </el-card>
-        </el-col>
-      </el-row>
+          </UCard>
+        </CompatCol>
+      </CompatRow>
     </div>
-    <el-empty v-else-if="session" :description="t('common.calibrationDetail.missingEvaluationResults')" />
+    <CompatEmpty v-else-if="session" :description="t('common.calibrationDetail.missingEvaluationResults')" />
 
     <!-- 发现的问题 -->
-    <el-card v-if="session?.results?.issues?.length" class="issues-card">
+    <UCard v-if="session?.results?.issues?.length" class="issues-card">
       <template #header>
         <div class="card-title">
-          <el-icon><Warning /></el-icon>
+          <CompatIcon><Warning /></CompatIcon>
           <span>发现的问题 ({{ session.results.issues.length }})</span>
         </div>
       </template>
-      <el-table :data="session.results.issues" stripe border empty-text="暂无问题记录">
-        <el-table-column prop="type" label="类型" width="100" align="center">
+      <CompatTable :data="session.results.issues" stripe border empty-text="暂无问题记录">
+        <CompatTableColumn prop="type" label="类型" width="100" align="center">
           <template #default="{ row }">
             {{ row.type === 'efficiency' ? '效率' : row.type === 'conciseness' ? '简洁性' : row.type }}
           </template>
-        </el-table-column>
-        <el-table-column prop="severity" label="严重程度" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="severity" label="严重程度" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="getSeverityType(row.severity)" size="small">
+            <CompatTag :type="getSeverityType(row.severity)" size="small">
               {{ getSeverityText(row.severity) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="description" label="问题描述" min-width="200" />
-        <el-table-column prop="affectedTools" label="影响工具" width="200">
+        </CompatTableColumn>
+        <CompatTableColumn prop="description" label="问题描述" min-width="200" />
+        <CompatTableColumn prop="affectedTools" label="影响工具" width="200">
           <template #default="{ row }">
-            <el-tag
+            <CompatTag
               v-for="tool in row.affectedTools"
               :key="tool"
               size="small"
@@ -696,23 +708,23 @@ function getSeverityText(severity: string) {
               style="margin-right: 4px; margin-bottom: 4px"
             >
               {{ tool }}
-            </el-tag>
+            </CompatTag>
             <span v-if="!row.affectedTools?.length" :title="t('common.calibrationDetail.missingAffectedTools')">—</span>
           </template>
-        </el-table-column>
-        <el-table-column prop="suggestedAction" label="建议措施" min-width="200">
+        </CompatTableColumn>
+        <CompatTableColumn prop="suggestedAction" label="建议措施" min-width="200">
           <template #default="{ row }">
             <span :title="row.suggestedAction ? undefined : t('common.calibrationDetail.missingSuggestedAction')">{{ row.suggestedAction || '—' }}</span>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- 建议 -->
-    <el-card v-if="session?.results?.recommendations?.length" class="recommendations-card">
+    <UCard v-if="session?.results?.recommendations?.length" class="recommendations-card">
       <template #header>
         <div class="card-title">
-          <el-icon><CircleCheck /></el-icon>
+          <CompatIcon><CircleCheck /></CompatIcon>
           <span>改进建议</span>
         </div>
       </template>
@@ -722,22 +734,22 @@ function getSeverityText(severity: string) {
           :key="index"
           class="recommendation-item"
         >
-          <el-icon class="rec-icon"><InfoFilled /></el-icon>
+          <CompatIcon class="rec-icon"><InfoFilled /></CompatIcon>
           <span>{{ rec }}</span>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 操作历史 -->
-    <el-card class="history-card">
+    <UCard class="history-card">
       <template #header>
         <div class="card-title">
-          <el-icon><Timer /></el-icon>
+          <CompatIcon><Timer /></CompatIcon>
           <span>操作历史</span>
         </div>
       </template>
-      <el-timeline>
-        <el-timeline-item
+      <CompatTimeline>
+        <CompatTimelineItem
           v-for="item in historyItems"
           :key="item.id"
           :timestamp="formatDate(item.performedAt)"
@@ -750,11 +762,11 @@ function getSeverityText(severity: string) {
               操作人: {{ item.performedByName }}
             </div>
           </div>
-        </el-timeline-item>
-      </el-timeline>
-      <el-empty v-if="historyUnavailableReason" :description="t('common.calibrationDetail.unavailableValue', { reason: historyUnavailableReason })" />
-      <el-empty v-else-if="!loading && !historyItems.length" description="暂无操作历史" />
-    </el-card>
+        </CompatTimelineItem>
+      </CompatTimeline>
+      <CompatEmpty v-if="historyUnavailableReason" :description="t('common.calibrationDetail.unavailableValue', { reason: historyUnavailableReason })" />
+      <CompatEmpty v-else-if="!loading && !historyItems.length" description="暂无操作历史" />
+    </UCard>
   </div>
 </template>
 
@@ -797,7 +809,7 @@ function getSeverityText(severity: string) {
   font-weight: 600;
   color: #303133;
 
-  .el-icon {
+  > span:first-child {
     color: var(--cs-primary);
   }
 }
@@ -830,7 +842,7 @@ function getSeverityText(severity: string) {
 .results-section {
   margin-bottom: 20px;
 
-  .el-col {
+  :deep(.compat-column) {
     margin-bottom: 20px;
   }
 }

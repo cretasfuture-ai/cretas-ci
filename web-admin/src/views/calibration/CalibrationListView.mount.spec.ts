@@ -43,7 +43,7 @@ it.each<{ name: string; data: CalibrationAverageScore; value: string; reason?: s
   const page = shallowMount(CalibrationListView, {
     global: {
       plugins: [ElementPlus],
-      stubs: { ElCard: { template: '<section><slot name="header" /><slot /></section>' } },
+      stubs: { UCard: { template: '<section><slot name="header" /><slot /></section>' }, CompatIcon: true, CompatButton: true, CompatSelect: true, CompatOption: true, CompatDatePicker: true, CompatAlert: true, CompatTable: true, CompatTableColumn: true, CompatPagination: true, CompatDialog: true, CompatForm: true, CompatFormItem: true, CompatInput: true, CompatRadioGroup: true, CompatRadio: true, CompatCheckboxGroup: true, CompatCheckbox: true, CompatTag: true, CompatProgress: true },
     },
   });
   try {

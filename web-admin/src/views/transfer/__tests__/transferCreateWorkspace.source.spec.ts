@@ -38,7 +38,7 @@ describe('调拨新建小屏工作区', () => {
     expect(transferSource).toContain('.workspace-actions {');
     expect(transferSource).toContain('flex: 0 0 auto;');
     expect(transferSource).toContain('@media (max-width: 768px)');
-    expect(transferSource).toContain('.create-workspace :deep(.el-col-12)');
+    expect(transferSource).toContain('.create-workspace :deep(.compat-column)');
   });
 });
 

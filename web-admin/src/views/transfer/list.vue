@@ -1,4 +1,25 @@
 <script setup lang="ts">
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCol,
+  CompatDatePicker,
+  CompatDivider,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatRow,
+  CompatSelect,
+  CompatStep,
+  CompatSteps,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
 import ListEmptyExplain from '@/components/common/ListEmptyExplain.vue';
 import { loadErrorText } from '@/utils/listEmptyState';
 import { ref, computed, onMounted, onActivated, onDeactivated, onUnmounted, watch } from 'vue';
@@ -771,7 +792,7 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
       other="清点仓库实际库存与系统数对比，发现差异（盘盈/盘亏，不搬动物料）"
       other-path="/warehouse/inventory"
     />
-    <el-card v-if="!isCreateWorkspace" class="page-card" shadow="never">
+    <UCard v-if="!isCreateWorkspace" class="page-card">
       <template #header>
         <div class="card-header">
           <div class="header-left">
@@ -779,18 +800,18 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
             <span class="data-count">共 {{ pagination.total }} 条</span>
           </div>
           <div class="header-right">
-            <el-button data-activity-action="transfer.list.refresh" :icon="Refresh" @click="loadData">刷新</el-button>
-            <el-button
+            <CompatButton data-activity-action="transfer.list.refresh" :icon="Refresh" @click="loadData">刷新</CompatButton>
+            <CompatButton
               v-if="canCreateDraft"
               data-activity-action="transfer.create.open"
               type="primary" :icon="Plus"
               @click="openCreateWorkspace"
-            >手动新建调拨单</el-button>
+            >手动新建调拨单</CompatButton>
           </div>
         </div>
       </template>
 
-      <el-table :data="tableData" v-loading="loading" stripe border style="width: 100%">
+      <CompatTable :data="tableData" :loading="loading" stripe border style="width: 100%">
         <template #empty>
           <ListEmptyExplain
             :load-error="loadError"
@@ -799,47 +820,47 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
             @retry="loadData"
           />
         </template>
-        <el-table-column prop="transferNumber" label="调拨编号" width="170" />
-        <el-table-column label="方向" width="80" align="center">
+        <CompatTableColumn prop="transferNumber" label="调拨编号" width="170" />
+        <CompatTableColumn label="方向" width="80" align="center">
           <template #default="{ row }">
-            <el-tag :type="isOutbound(row) ? 'danger' : 'success'" size="small">
+            <CompatTag :type="isOutbound(row) ? 'danger' : 'success'" size="small">
               {{ isOutbound(row) ? '调出' : '调入' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="类型" width="120" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="类型" width="120" align="center">
           <template #default="{ row }">{{ typeMap[row.transferType] || row.transferType }}</template>
-        </el-table-column>
-        <el-table-column label="调出方" min-width="140" show-overflow-tooltip>
+        </CompatTableColumn>
+        <CompatTableColumn label="调出方" min-width="140" show-overflow-tooltip>
           <template #default="{ row }">{{ row.sourceFactory?.name || row.sourceFactoryId }}</template>
-        </el-table-column>
-        <el-table-column label="调入方" min-width="140" show-overflow-tooltip>
+        </CompatTableColumn>
+        <CompatTableColumn label="调入方" min-width="140" show-overflow-tooltip>
           <template #default="{ row }">{{ row.targetFactory?.name || row.targetFactoryId }}</template>
-        </el-table-column>
-        <el-table-column prop="transferDate" label="调拨日期" width="120" />
-        <el-table-column v-if="canViewPrice" prop="totalAmount" label="金额" width="120" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="transferDate" label="调拨日期" width="120" />
+        <CompatTableColumn v-if="canViewPrice" prop="totalAmount" label="金额" width="120" align="right">
           <template #default="{ row }">{{ formatAmount(row.totalAmount) }}</template>
-        </el-table-column>
-        <el-table-column prop="status" label="状态" width="132" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="status" label="状态" width="132" align="center">
           <template #default="{ row }">
-            <el-tag :type="(statusMap[row.status]?.type) || 'info'" size="small">
+            <CompatTag :type="(statusMap[row.status]?.type) || 'info'" size="small">
               {{ statusMap[row.status]?.text || row.status }}
-            </el-tag>
+            </CompatTag>
             <!-- 客户 2026-07-30「审核后 库存没有过来」: 「已批准」在客户眼里等于办完了, 但同厂调拨
                  还要点一次「确认调拨入库」库存才动。只显示状态词 = 看不出还有事要做 (防呆 Rule 5)。 -->
             <div v-if="awaitingInboundConfirm(row)" class="tf-await-confirm">待确认入库</div>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="180" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button data-activity-action="transfer.detail.open" type="primary" link size="small" @click="goDetail(row.id)">详情</el-button>
-            <el-button
+            <CompatButton data-activity-action="transfer.detail.open" type="primary" link size="small" @click="goDetail(row.id)">详情</CompatButton>
+            <CompatButton
               v-if="awaitingInboundConfirm(row)"
               data-activity-action="transfer.inbound.open"
               type="success" link size="small"
               @click="goDetail(row.id)"
-            >去确认入库</el-button>
-            <el-button
+            >去确认入库</CompatButton>
+            <CompatButton
               v-if="canWrite && row.status === 'DRAFT'"
               data-activity-action="transfer.approval.submit"
               type="warning"
@@ -847,10 +868,10 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
               size="small"
               :loading="submittingTransferId === String(row.id)"
               @click="submitForApproval(row)"
-            >提交审批</el-button>
+            >提交审批</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <TableFooter
         :stats="footerSummary?.stats ?? []"
@@ -860,46 +881,46 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
       />
 
       <div class="pagination-wrapper">
-        <el-pagination v-model:current-page="pagination.page" v-model:page-size="pagination.size"
+        <CompatPagination v-model:current-page="pagination.page" v-model:page-size="pagination.size"
           :page-sizes="[10, 20, 50]" :total="pagination.total"
           layout="total, sizes, prev, pager, next, jumper"
           @current-change="handlePageChange" @size-change="handleSizeChange" />
       </div>
-    </el-card>
+    </UCard>
 
-    <el-empty v-if="isCreateWorkspace && !canCreateDraft" :description="t('errors.forbidden')" />
+    <CompatEmpty v-if="isCreateWorkspace && !canCreateDraft" :description="t('errors.forbidden')" />
     <section v-else-if="isCreateWorkspace" class="create-workspace" aria-labelledby="transfer-create-title">
       <header class="workspace-header">
         <div class="workspace-heading">
-          <el-button data-activity-action="transfer.create.back" :icon="ArrowLeft" text class="back-button" @click="cancelCreate">返回调拨单列表</el-button>
+          <CompatButton data-activity-action="transfer.create.back" :icon="ArrowLeft" text class="back-button" @click="cancelCreate">返回调拨单列表</CompatButton>
           <div class="title-line">
             <div>
               <h1 id="transfer-create-title">手动新建调拨单</h1>
               <p>创建仓储调拨草稿，后续在详情页提交 OA 审批并执行调拨。</p>
             </div>
-            <el-tag type="info" effect="plain" round>新建草稿</el-tag>
+            <CompatTag type="info" effect="plain" round>新建草稿</CompatTag>
           </div>
         </div>
       </header>
 
       <div class="workspace-progress" aria-label="新建调拨单步骤">
-        <el-steps :active="createProgressStep" finish-status="success" align-center simple>
-          <el-step title="调拨信息" />
-          <el-step title="调拨物料" />
-          <el-step title="创建草稿" />
-        </el-steps>
+        <CompatSteps :active="createProgressStep" finish-status="success" align-center simple>
+          <CompatStep title="调拨信息" />
+          <CompatStep title="调拨物料" />
+          <CompatStep title="创建草稿" />
+        </CompatSteps>
       </div>
 
       <div class="workspace-grid">
         <main class="workspace-main">
-          <el-card class="form-card" shadow="never">
-            <el-alert
+          <UCard class="form-card">
+            <CompatAlert
               type="info" show-icon :closable="false"
               class="scenario-alert"
               title="适合领用、研发样品、仓库互调或分部退总仓"
               description="创建后为草稿，不会立即移动库存；提交统一 OA 审批后，再由仓储执行后续调拨。"
             />
-            <el-alert
+            <CompatAlert
               v-if="productionPlanId"
               :type="productionPlanError ? 'error' : (productionPlanMissingMaterials.length ? 'warning' : 'info')"
               show-icon :closable="false"
@@ -909,30 +930,30 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
                 ? t('common.transfer.productionPlanMissingStock_sys1218', { value1: productionPlanMissingMaterials.join('、') })
                 : t('common.transfer.productionPlanPrefillHint_sys1218')"
             />
-            <el-form ref="formRef" :model="form" :rules="formRules" label-width="110px">
-        <el-row :gutter="16">
-          <el-col :span="12">
-            <el-form-item label="调拨类型" prop="transferType">
-              <el-select v-model="form.transferType" style="width:100%" @change="handleTransferTypeChange">
-                <el-option
+            <CompatForm ref="formRef" :model="form" :rules="formRules" label-width="110px">
+        <CompatRow :gutter="16">
+          <CompatCol :span="12">
+            <CompatFormItem label="调拨类型" prop="transferType">
+              <CompatSelect v-model="form.transferType" style="width:100%" @change="handleTransferTypeChange">
+                <CompatOption
                   v-for="option in TRANSFER_TYPE_OPTIONS"
                   :key="option.value"
                   :label="option.label"
                   :value="option.value"
                 />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="调出方" prop="sourceFactoryId">
-              <el-input :value="factoryId" disabled placeholder="当前工厂 (自动填充)" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="16">
-          <el-col :span="12">
-            <el-form-item label="调入方" prop="targetFactoryId">
-              <el-select
+              </CompatSelect>
+            </CompatFormItem>
+          </CompatCol>
+          <CompatCol :span="12">
+            <CompatFormItem label="调出方" prop="sourceFactoryId">
+              <CompatInput :model-value="factoryId" disabled placeholder="当前工厂 (自动填充)" />
+            </CompatFormItem>
+          </CompatCol>
+        </CompatRow>
+        <CompatRow :gutter="16">
+          <CompatCol :span="12">
+            <CompatFormItem label="调入方" prop="targetFactoryId">
+              <CompatSelect
                 v-model="form.targetFactoryId"
                 :loading="factoryNetworkLoading"
                 filterable
@@ -942,29 +963,29 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
                 style="width:100%"
                 @change="handleTargetFactoryChange"
               >
-                <el-option
+                <CompatOption
                   v-for="opt in factoryNetworkOptions"
                   :key="opt.factoryId"
                   :label="`${opt.factoryName} (${opt.factoryId})`"
                   :value="opt.factoryId"
                 />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="调拨日期" prop="transferDate">
-              <el-date-picker
+              </CompatSelect>
+            </CompatFormItem>
+          </CompatCol>
+          <CompatCol :span="12">
+            <CompatFormItem label="调拨日期" prop="transferDate">
+              <CompatDatePicker
                 v-model="form.transferDate" type="date" value-format="YYYY-MM-DD"
                 style="width:100%"
               />
-            </el-form-item>
-          </el-col>
-        </el-row>
+            </CompatFormItem>
+          </CompatCol>
+        </CompatRow>
         <!-- F-FP-4 Rule3: 仓库改 el-select，仓管员无需记 UUID，参考 stocktakes/index.vue -->
-        <el-row :gutter="16">
-          <el-col :span="12">
-            <el-form-item label="调出仓库" prop="sourceWarehouseId">
-              <el-select
+        <CompatRow :gutter="16">
+          <CompatCol :span="12">
+            <CompatFormItem label="调出仓库" prop="sourceWarehouseId">
+              <CompatSelect
                 v-model="form.sourceWarehouseId"
                 placeholder="请选择调出仓库"
                 clearable
@@ -972,18 +993,18 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
                 style="width:100%"
                 @change="handleSourceWarehouseChange"
               >
-                <el-option
+                <CompatOption
                   v-for="w in sourceWarehouseOptions"
                   :key="String(w.id)"
                   :label="`${w.name}${w.code ? ` (${w.code})` : ''}`"
                   :value="String(w.id)"
                 />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="调入仓库" prop="targetWarehouseId">
-              <el-select
+              </CompatSelect>
+            </CompatFormItem>
+          </CompatCol>
+          <CompatCol :span="12">
+            <CompatFormItem label="调入仓库" prop="targetWarehouseId">
+              <CompatSelect
                 v-model="form.targetWarehouseId"
                 placeholder="请选择调入仓库"
                 clearable
@@ -991,40 +1012,40 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
                 :disabled="!form.targetFactoryId"
                 style="width:100%"
               >
-                <el-option
+                <CompatOption
                   v-for="w in targetWarehouseOptions"
                   :key="String(w.id)"
                   :label="`${w.name}${w.code ? ` (${w.code})` : ''}`"
                   :value="String(w.id)"
                 />
-              </el-select>
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="16">
-          <el-col :span="12">
-            <el-form-item label="预计到货">
-              <el-date-picker
+              </CompatSelect>
+            </CompatFormItem>
+          </CompatCol>
+        </CompatRow>
+        <CompatRow :gutter="16">
+          <CompatCol :span="12">
+            <CompatFormItem label="预计到货">
+              <CompatDatePicker
                 v-model="form.expectedArrivalDate" type="date" value-format="YYYY-MM-DD"
                 style="width:100%" clearable
               />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-alert v-if="optionsFailed" type="error" :closable="false" show-icon>
+            </CompatFormItem>
+          </CompatCol>
+        </CompatRow>
+        <CompatAlert v-if="optionsFailed" type="error" :closable="false" show-icon>
           <template #title>部分调拨选项加载失败，已填写内容仍保留</template>
-          <el-button data-activity-action="transfer.create.retry-options" :loading="optionsLoading" @click="retryDraftOptions">重试加载选项</el-button>
-        </el-alert>
-        <el-form-item label="备注 / 原因">
-          <el-input
+          <CompatButton data-activity-action="transfer.create.retry-options" :loading="optionsLoading" @click="retryDraftOptions">重试加载选项</CompatButton>
+        </CompatAlert>
+        <CompatFormItem label="备注 / 原因">
+          <CompatInput
             v-model="form.remark" type="textarea" :rows="2"
             placeholder="如: 领用 / 研发样品 / 余料退总仓 等"
             maxlength="5000" show-word-limit
           />
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-divider content-position="left">调拨物料</el-divider>
-        <el-alert
+        <CompatDivider content-position="left">调拨物料</CompatDivider>
+        <CompatAlert
           v-if="sourceInventoryError"
           :title="sourceInventoryError"
           type="error"
@@ -1033,12 +1054,12 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
           style="margin-bottom: 8px"
         />
         <UpstreamMissingHint v-else-if="sourceInventoryLoaded && sourceMaterialOptions.length === 0 && finishedGoodsOptions.length === 0" description="所选调出仓库暂无可调拨物料或成品库存" target-module="warehouse" require-write action-text="去创建物料类型" contact-text="请联系仓库管理员核对库存" @action="goCreate('/warehouse/material-types')" />
-        <el-button data-activity-action="transfer.item.add" size="small" :icon="Plus" @click="addItem" style="margin-bottom:8px">添加物料</el-button>
+        <CompatButton data-activity-action="transfer.item.add" size="small" :icon="Plus" @click="addItem" style="margin-bottom:8px">添加物料</CompatButton>
         <div class="material-table-scroll" role="region" aria-label="调拨物料明细" tabindex="0">
-        <el-table :data="form.items" border empty-text="点击「添加物料」开始">
-          <el-table-column label="基本类型" width="160">
+        <CompatTable :data="form.items" border empty-text="点击「添加物料」开始">
+          <CompatTableColumn label="基本类型" width="160">
             <template #default="{ row }">
-              <el-select
+              <CompatSelect
                 v-model="row.selectionCategory"
                 size="small"
                 style="width:100%"
@@ -1047,18 +1068,18 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
                 :placeholder="transferCategoryUnavailableReason || '选择基本类型'"
                 @change="(value: string) => handleTransferCategoryChange(row, value)"
               >
-                <el-option
+                <CompatOption
                   v-for="option in availableTransferCategories"
                   :key="option.value"
                   :label="option.label"
                   :value="option.value"
                 />
-              </el-select>
+              </CompatSelect>
             </template>
-          </el-table-column>
-          <el-table-column label="物料" min-width="220">
+          </CompatTableColumn>
+          <CompatTableColumn label="物料" min-width="220">
             <template #default="{ row, $index }">
-              <el-select
+              <CompatSelect
                 v-model="row.selectedItemId"
                 :placeholder="!form.sourceWarehouseId ? '请先选择调出仓库' : '选择物料/成品'"
                 :loading="sourceInventoryLoading"
@@ -1066,18 +1087,18 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
                 filterable size="small" style="width:100%"
                 @change="(val: string) => handleMaterialChange($index, val)"
               >
-                <el-option
+                <CompatOption
                   v-for="m in selectableOptions(row)" :key="m.id"
                   :label="`${m.name}${m.code ? ' (' + m.code + ')' : ''} · 可用 ${formatStock(m.currentStock)} ${localizedUnit(m.unit)}${isPickedInAnotherRow(row, m.id) ? ' · 已在本单其它行' : ''}`"
                   :value="m.id"
                   :disabled="isPickedInAnotherRow(row, m.id)"
                 />
-              </el-select>
+              </CompatSelect>
             </template>
-          </el-table-column>
-          <el-table-column label="调拨包装" min-width="230">
+          </CompatTableColumn>
+          <CompatTableColumn label="调拨包装" min-width="230">
             <template #default="{ row }">
-              <el-select
+              <CompatSelect
                 v-if="row.itemType !== 'FINISHED_GOODS' && (row.packagingOptions?.length || 0) > 0"
                 v-model="row.materialPackagingSpecId"
                 placeholder="选择包装规格"
@@ -1085,21 +1106,21 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
                 style="width:100%"
                 @change="(value: string) => applyTransferPackaging(row, value)"
               >
-                <el-option
+                <CompatOption
                   v-for="spec in row.packagingOptions"
                   :key="spec.id"
                   :label="`${spec.name} · 1${localizedUnit(spec.packageUnit)}=${spec.conversionFactor}${localizedUnit(spec.baseUnit)}`"
                   :value="spec.id"
                 />
-              </el-select>
+              </CompatSelect>
               <span v-else>{{ row.selectedItemId ? `${localizedUnit(row.unit)}（基本单位）` : '请先选择物料' }}</span>
             </template>
-          </el-table-column>
-          <el-table-column label="数量 / 单位" width="190">
+          </CompatTableColumn>
+          <CompatTableColumn label="数量 / 单位" width="190">
             <!-- F-FP-3 Rule1: :max = 现有库存，超量时橙色提示边框，超量禁提交 -->
             <template #default="{ row }">
               <div class="quantity-unit-cell">
-                <el-input-number
+                <CompatInputNumber
                   v-model="row.quantity" :min="0.01" :precision="3"
                   :max="transferPackageLimit(row)"
                   :controls="false" size="small" placeholder="数量"
@@ -1117,11 +1138,11 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
                 折合 {{ formatStock(transferBaseQuantity(row)) }} {{ localizedUnit(row._inventoryUnit || row.unit) }}
               </div>
             </template>
-          </el-table-column>
+          </CompatTableColumn>
           <!-- T4-B4 (issue #532): F006 customer asked for 现有库存 inline next to 调拨数量 so user
                knows the upper bound before submitting. Backend ReferenceDataController.findMaterials
                populates currentStock (issue #540 fix). Red when 调拨数量 exceeds available; green otherwise. -->
-          <el-table-column label="现有库存" width="110" align="right">
+          <CompatTableColumn label="现有库存" width="110" align="right">
             <template #default="{ row }">
               <span v-if="row._currentStock != null && row._currentStock !== ''"
                     :style="{ color: Number(row._currentStock) < transferBaseQuantity(row) ? 'var(--cs-danger)' : 'var(--cs-success)' }">
@@ -1129,41 +1150,41 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
               </span>
               <span v-else style="color: #c0c4cc">-</span>
             </template>
-          </el-table-column>
-          <el-table-column v-if="canViewPrice" label="单价" width="120">
+          </CompatTableColumn>
+          <CompatTableColumn v-if="canViewPrice" label="单价" width="120">
             <template #default="{ row }">
-              <el-input-number
+              <CompatInputNumber
                 v-model="row.unitPrice" :min="0" :precision="2"
                 :controls="false" size="small" style="width:100%"
               />
             </template>
-          </el-table-column>
-          <el-table-column label="行备注" min-width="140">
+          </CompatTableColumn>
+          <CompatTableColumn label="行备注" min-width="140">
             <template #default="{ row }">
-              <el-input v-model="row.remark" size="small" placeholder="(可选)" maxlength="5000" />
+              <CompatInput v-model="row.remark" size="small" placeholder="(可选)" maxlength="5000" />
             </template>
-          </el-table-column>
-          <el-table-column label="操作" width="80" align="center">
+          </CompatTableColumn>
+          <CompatTableColumn label="操作" width="80" align="center">
             <template #default="{ $index }">
-              <el-button data-activity-action="transfer.item.remove" type="danger" link size="small" @click="removeItem($index)">删除</el-button>
+              <CompatButton data-activity-action="transfer.item.remove" type="danger" link size="small" @click="removeItem($index)">删除</CompatButton>
             </template>
-          </el-table-column>
-              </el-table>
+          </CompatTableColumn>
+              </CompatTable>
             </div>
-          </el-form>
-        </el-card>
+          </CompatForm>
+        </UCard>
       </main>
 
       <aside class="workspace-aside" aria-label="创建提示">
-        <el-card class="guide-card" shadow="never">
+        <UCard class="guide-card">
           <h2>创建后怎么走</h2>
           <ol class="process-list">
             <li><span>1</span><div><strong>创建草稿</strong><p>只保存申请内容，不移动库存。</p></div></li>
             <li><span>2</span><div><strong>提交 OA 审批</strong><p>在调拨详情页提交并查看审批进度。</p></div></li>
             <li><span>3</span><div><strong>仓储执行</strong><p>审批通过后按调拨类型发运、签收或确认入库。</p></div></li>
           </ol>
-        </el-card>
-        <el-card class="guide-card rules-card" shadow="never">
+        </UCard>
+        <UCard class="guide-card rules-card">
           <h2>提交前系统会检查</h2>
           <ul>
             <li>调出仓库与调入仓库有效且不冲突</li>
@@ -1171,15 +1192,15 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
             <li>包装折算后的数量不超过库存</li>
             <li>同一种物料不能拆成重复行</li>
           </ul>
-        </el-card>
+        </UCard>
       </aside>
       </div>
 
       <footer class="workspace-actions">
         <span class="action-hint">创建后进入详情页，继续提交审批。</span>
         <div>
-          <el-button data-activity-action="transfer.create.cancel" :disabled="submitting" @click="cancelCreate">取消</el-button>
-          <el-button data-activity-action="transfer.create.submit" type="primary" :loading="submitting" @click="submitCreate">创建调拨草稿</el-button>
+          <CompatButton data-activity-action="transfer.create.cancel" :disabled="submitting" @click="cancelCreate">取消</CompatButton>
+          <CompatButton data-activity-action="transfer.create.submit" type="primary" :loading="submitting" @click="submitCreate">创建调拨草稿</CompatButton>
         </div>
       </footer>
     </section>
@@ -1302,7 +1323,7 @@ function isOutbound(row: TableRow) { return row.sourceFactoryId === factoryId.va
   .workspace-progress :deep(.el-steps--simple) { padding: 10px 12px; }
   .workspace-progress :deep(.el-step__title) { font-size: 12px; }
   .form-card :deep(.el-card__body) { padding: 14px; }
-  .create-workspace :deep(.el-col-12) { max-width: 100%; flex: 0 0 100%; }
+  .create-workspace :deep(.compat-column) { max-width: 100%; flex: 0 0 100%; }
   .create-workspace :deep(.el-form-item) { display: block; }
   .create-workspace :deep(.el-form-item__label) { width: 100% !important; justify-content: flex-start; margin-bottom: 5px; }
   .create-workspace :deep(.el-form-item__content) { margin-left: 0 !important; }

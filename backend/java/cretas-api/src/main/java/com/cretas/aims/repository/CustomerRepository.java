@@ -27,6 +27,8 @@ public interface CustomerRepository extends JpaRepository<Customer, String> {
      */
     Optional<Customer> findByIdAndFactoryId(String id, String factoryId);
 
+    List<Customer> findByFactoryIdAndIdIn(String factoryId, java.util.Collection<String> ids);
+
     // Lock the customer before taking the reference-count snapshot. FOR UPDATE also
     // conflicts with PostgreSQL's FOR KEY SHARE lock when a referencing FK is inserted.
     @Query(value = """

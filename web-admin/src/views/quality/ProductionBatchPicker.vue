@@ -53,15 +53,20 @@ async function load() {
       page++;
       more.value = page < response.data.totalPages;
       const rows = response.data.content.filter(row => row.batchType !== 'CLERK_WIP');
+      const additions: Option[] = [];
       for (const row of rows) {
         const value = String(row.id);
-        if (!options.value.some(option => option.value === value)) {
-          options.value.push({ value, label: [row.batchNumber || value, row.productName].filter(Boolean).join(' · ') });
+        if (!options.value.some(option => option.value === value)
+            && !additions.some(option => option.value === value)) {
+          additions.push({ value, label: [row.batchNumber || value, row.productName].filter(Boolean).join(' · ') });
         }
+      }
+      if (additions.length) {
+        options.value = [...options.value, ...additions];
       }
       if (rows.length) break;
     } while (more.value);
-    empty.value = !batchNumber && !options.value.length && !more.value;
+    empty.value = !options.value.length && !more.value;
   } catch (cause) {
     if (request === generation) error.value = cause instanceof Error ? cause.message : t('quality.inspections_list.message_5c05bb94dc40');
   } finally {
@@ -97,13 +102,13 @@ function select(value: string) {
       :placeholder="t('quality.recall.searchBatch')" :search-input="{ placeholder: t('quality.recall.searchBatch') }"
       @update:model-value="select">
       <template v-if="selected && selected.value === model" #default>{{ selected.label }}</template>
-      <template v-if="loading || error" #empty>{{ error || t('common.status.loading') }}</template>
+      <template v-if="loading || error || empty" #empty>{{ error || (loading ? t('common.status.loading') : t('quality.batchPicker.empty')) }}</template>
       <template #content-bottom>
         <button v-if="more || error" type="button" class="w-full p-2 text-primary" :disabled="loading"
           @mousedown.prevent @click="load">{{ t(error ? 'quality.batchPicker.retry' : 'quality.batchPicker.more') }}</button>
       </template>
     </USelectMenu>
     <div v-if="error" role="alert" class="text-error">{{ error }}</div>
-    <slot v-if="empty" name="empty" />
+    <slot v-else-if="empty" name="empty" />
   </div>
 </template>

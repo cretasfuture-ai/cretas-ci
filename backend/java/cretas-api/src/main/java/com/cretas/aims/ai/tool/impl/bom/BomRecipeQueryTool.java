@@ -4,6 +4,7 @@ import com.cretas.aims.ai.tool.AbstractBusinessTool;
 import com.cretas.aims.entity.bom.BomRecipe;
 import com.cretas.aims.service.bom.BomRecipeService;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -17,6 +18,10 @@ import java.util.*;
 @Slf4j
 @Component
 public class BomRecipeQueryTool extends AbstractBusinessTool {
+
+    private static final Set<String> REQUIRED_ROLES = Set.of(
+            "factory_super_admin", "production_manager", "production_clerk",
+            "workshop_supervisor", "dispatcher", "warehouse_manager", "finance_manager");
 
     @Autowired
     private BomRecipeService recipeService;
@@ -105,7 +110,8 @@ public class BomRecipeQueryTool extends AbstractBusinessTool {
         }
 
         BomRecipe recipe;
-        if (recipeId != null && !recipeId.isBlank()) {
+        boolean loadedById = recipeId != null && !recipeId.isBlank();
+        if (loadedById) {
             recipe = recipeService.getRecipe(factoryId, recipeId);
         } else {
             Optional<BomRecipe> opt = recipeService.getCurrentRecipe(factoryId, productTypeId);
@@ -138,9 +144,47 @@ public class BomRecipeQueryTool extends AbstractBusinessTool {
             }
         }
 
+        // 流式入口无 Hibernate Session: 通过 getRecipe 补齐明细，并剔除任何未初始化的懒代理，
+        // 避免 Jackson 序列化时抛 LazyInitializationException -> 「结果处理失败」。
+        if (!loadedById && recipe.getId() != null) {
+            BomRecipe hydrated = recipeService.getRecipe(factoryId, recipe.getId());
+            if (hydrated != null) {
+                recipe = hydrated;
+            }
+        }
+        detachLazyCollections(recipe);
+
         log.info("BOM 查询: factoryId={}, recipeId={}, productTypeId={}",
                 factoryId, recipe.getId(), recipe.getProductTypeId());
         return buildSimpleResult("查询成功", recipe);
+    }
+
+    private static void detachLazyCollections(BomRecipe recipe) {
+        if (recipe == null) {
+            return;
+        }
+        if (!Hibernate.isInitialized(recipe.getItems())) {
+            recipe.setItems(new ArrayList<>());
+        }
+        if (!Hibernate.isInitialized(recipe.getSeasoningItems())) {
+            recipe.setSeasoningItems(new ArrayList<>());
+        }
+    }
+
+    @Override
+    public boolean requiresPermission() {
+        return true;
+    }
+
+    @Override
+    public Set<String> getRequiredRoles() {
+        return REQUIRED_ROLES;
+    }
+
+    @Override
+    public boolean hasPermission(String userRole) {
+        return userRole != null && (getRequiredRoles().contains(userRole)
+                || com.cretas.aims.ai.tool.ToolRbacEnforcer.PLATFORM_ADMIN_ROLES.contains(userRole));
     }
 
     /** spec §8.2 只读查询, 无副作用 */

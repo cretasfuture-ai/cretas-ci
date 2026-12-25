@@ -15,6 +15,7 @@ import { displayProductName } from '../../utils/formatters';
 import { NeoCard, NeoButton, ScreenWrapper, StatusBadge } from '../../components/ui';
 import { appAlert } from '../../components/ui/AppDialog';
 import { useAuthStore } from '../../store/authStore';
+import { useCanViewPrice } from '../../store/canViewPriceStore';
 import { theme } from '../../theme';
 
 type BatchDetailScreenProps = ProcessingScreenProps<'BatchDetail'>;
@@ -46,6 +47,9 @@ export default function BatchDetailScreen() {
   // 角色判断
   const currentRole = useAuthStore(state => state.getUserRole());
   const isOperator = currentRole === 'operator';
+  const canViewPrice = useCanViewPrice();
+  const canOpenCostAnalysis = canViewPrice
+    && navigation.getState().routeNames.some(name => String(name) === 'CostAnalysisDashboard');
 
   // 撤回状态
   const REVERSAL_REASONS = [
@@ -108,15 +112,31 @@ export default function BatchDetailScreen() {
     }
   };
 
+  const toFiniteNumber = (value: unknown): number | null => {
+    if (value == null || value === '') return null;
+    const num = typeof value === 'number' ? value : Number(value);
+    return Number.isFinite(num) ? num : null;
+  };
+
+  const formatQty = (value: unknown, digits = 2): string => {
+    const num = toFiniteNumber(value);
+    return num === null ? '—' : num.toFixed(digits);
+  };
+
+  const formatQtyWithUnit = (value: unknown, unit = 'kg', digits = 2): string => {
+    const formatted = formatQty(value, digits);
+    return formatted === '—' ? '—' : `${formatted} ${unit}`;
+  };
+
   const fetchConsumptions = async () => {
     try {
       setConsumptionLoading(true);
       const response = await materialConsumptionApiClient.getConsumptionsByBatch(batchId);
-      if (response.success && response.data) {
+      if (response.success && Array.isArray(response.data)) {
         setConsumptions(response.data);
-        // 计算统计
-        const totalQuantity = response.data.reduce((sum, item) => sum + item.quantity, 0);
-        const totalCost = response.data.reduce((sum, item) => sum + item.totalCost, 0);
+        // 计算统计（兼容字段被权限脱敏或后端缺省为 null/undefined）
+        const totalQuantity = response.data.reduce((sum, item) => sum + (toFiniteNumber(item.quantity) ?? 0), 0);
+        const totalCost = response.data.reduce((sum, item) => sum + (toFiniteNumber(item.totalCost) ?? 0), 0);
         setConsumptionStats({ totalQuantity, totalCost });
       }
     } catch (error) {
@@ -197,8 +217,10 @@ export default function BatchDetailScreen() {
   };
 
   // 达成率的唯一渲染入口 —— ⛔ 不要在别处再写一遍 `.toFixed(1) + '%'`。
-  const formatAchievementRate = (rate: number | null): string =>
-    rate == null ? '—' : `${rate.toFixed(1)}%`;
+  const formatAchievementRate = (rate: number | null | undefined): string => {
+    const num = toFiniteNumber(rate);
+    return num === null ? '—' : `${num.toFixed(1)}%`;
+  };
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -209,10 +231,15 @@ export default function BatchDetailScreen() {
     setRefreshing(false);
   };
 
-  const formatCurrency = (amount: number) => `¥${amount.toFixed(2)}`;
+  const formatCurrency = (amount: unknown): string => {
+    const num = toFiniteNumber(amount);
+    return num === null ? '—' : `¥${num.toFixed(2)}`;
+  };
 
-  const formatDate = (dateStr: string) => {
+  const formatDate = (dateStr: string | null | undefined) => {
+    if (!dateStr) return '—';
     const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return '—';
     return date.toLocaleString(getIntlLocale(), {
       month: '2-digit',
       day: '2-digit',
@@ -269,7 +296,7 @@ export default function BatchDetailScreen() {
         {/* Header Card */}
         <NeoCard style={styles.card} padding="m">
           <View style={styles.headerRow}>
-            <View>
+            <View style={styles.headerInfo}>
               <Text style={styles.label}>批次号</Text>
               <Text variant="headlineSmall" style={styles.batchNumber}>{batch.batchNumber}</Text>
             </View>
@@ -326,14 +353,14 @@ export default function BatchDetailScreen() {
                   <View style={styles.bomOverviewItem}>
                     <Text style={styles.bomOverviewLabel}>计划总量</Text>
                     <Text style={styles.bomOverviewValue}>
-                      {consumptionSummary.totalPlannedQuantity.toFixed(2)} kg
+                      {formatQtyWithUnit(consumptionSummary.totalPlannedQuantity)}
                     </Text>
                   </View>
                   <View style={styles.bomOverviewDivider} />
                   <View style={styles.bomOverviewItem}>
                     <Text style={styles.bomOverviewLabel}>实际总量</Text>
                     <Text style={styles.bomOverviewValue}>
-                      {consumptionSummary.totalActualQuantity.toFixed(2)} kg
+                      {formatQtyWithUnit(consumptionSummary.totalActualQuantity)}
                     </Text>
                   </View>
                 </View>
@@ -342,7 +369,9 @@ export default function BatchDetailScreen() {
                 {consumptionSummary.materials.length > 0 && (
                   <View style={styles.bomMaterialList}>
                     <Text style={styles.bomMaterialListTitle}>物料明细</Text>
-                    {consumptionSummary.materials.map((material, index) => (
+                    {consumptionSummary.materials.map((material, index) => {
+                      const variance = toFiniteNumber(material.variance);
+                      return (
                       <View key={index} style={styles.bomMaterialItem}>
                         <View style={styles.bomMaterialHeader}>
                           <Text style={styles.bomMaterialName}>{material.materialTypeName}</Text>
@@ -357,24 +386,25 @@ export default function BatchDetailScreen() {
                         </View>
                         <View style={styles.bomMaterialDetails}>
                           <Text style={styles.bomMaterialDetail}>
-                            计划: {material.plannedQuantity.toFixed(2)} kg
+                            计划: {formatQtyWithUnit(material.plannedQuantity)}
                           </Text>
                           <Text style={styles.bomMaterialDetail}>
-                            实际: {material.actualQuantity.toFixed(2)} kg
+                            实际: {formatQtyWithUnit(material.actualQuantity)}
                           </Text>
                           <Text
                             style={[
                               styles.bomMaterialDetail,
                               {
-                                color: material.variance >= 0 ? '#4CAF50' : '#F44336',
+                                color: variance == null ? theme.colors.onSurfaceVariant : (variance >= 0 ? '#4CAF50' : '#F44336'),
                               },
                             ]}
                           >
-                            差异: {material.variance >= 0 ? '+' : ''}{material.variance.toFixed(2)} kg
+                            差异: {variance == null ? '—' : `${variance >= 0 ? '+' : ''}${variance.toFixed(2)} kg`}
                           </Text>
                         </View>
                       </View>
-                    ))}
+                      );
+                    })}
                   </View>
                 )}
               </Surface>
@@ -390,14 +420,18 @@ export default function BatchDetailScreen() {
                   </View>
                   <View style={styles.statDivider} />
                   <View style={styles.statItem}>
-                    <Text style={styles.statValue}>{consumptionStats.totalQuantity.toFixed(2)} kg</Text>
+                    <Text style={styles.statValue}>{formatQtyWithUnit(consumptionStats.totalQuantity)}</Text>
                     <Text style={styles.statLabel}>总消耗量</Text>
                   </View>
-                  <View style={styles.statDivider} />
-                  <View style={styles.statItem}>
-                    <Text style={[styles.statValue, styles.costValue]}>{formatCurrency(consumptionStats.totalCost)}</Text>
-                    <Text style={styles.statLabel}>总成本</Text>
-                  </View>
+                  {canViewPrice && (
+                    <>
+                      <View style={styles.statDivider} />
+                      <View style={styles.statItem}>
+                        <Text style={[styles.statValue, styles.costValue]}>{formatCurrency(consumptionStats.totalCost)}</Text>
+                        <Text style={styles.statLabel}>总成本</Text>
+                      </View>
+                    </>
+                  )}
                 </View>
               </Surface>
             )}
@@ -424,17 +458,23 @@ export default function BatchDetailScreen() {
                       <Text style={styles.consumptionBatch}>{item.batchNumber ?? item.batchId}</Text>
                       <Text style={styles.consumptionMaterial}>{item.materialTypeName ?? '原材料'}</Text>
                     </View>
-                    <Text style={styles.consumptionCost}>{formatCurrency(item.totalCost)}</Text>
+                    {canViewPrice && (
+                      <Text style={styles.consumptionCost}>{formatCurrency(item.totalCost)}</Text>
+                    )}
                   </View>
                   <View style={styles.consumptionDetails}>
                     <View style={styles.consumptionRow}>
                       <Text style={styles.consumptionLabel}>消耗数量</Text>
-                      <Text style={styles.consumptionValue}>{item.quantity} kg</Text>
+                      <Text style={styles.consumptionValue}>{formatQtyWithUnit(item.quantity, item.unit || 'kg')}</Text>
                     </View>
-                    <View style={styles.consumptionRow}>
-                      <Text style={styles.consumptionLabel}>单价</Text>
-                      <Text style={styles.consumptionValue}>{formatCurrency(item.unitPrice)}/kg</Text>
-                    </View>
+                    {canViewPrice && (
+                      <View style={styles.consumptionRow}>
+                        <Text style={styles.consumptionLabel}>单价</Text>
+                        <Text style={styles.consumptionValue}>
+                          {toFiniteNumber(item.unitPrice) === null ? '—' : `${formatCurrency(item.unitPrice)}/${item.unit || 'kg'}`}
+                        </Text>
+                      </View>
+                    )}
                     <View style={styles.consumptionRow}>
                       <Text style={styles.consumptionLabel}>消耗时间</Text>
                       <Text style={styles.consumptionValue}>{formatDate(item.consumptionTime)}</Text>
@@ -531,14 +571,16 @@ export default function BatchDetailScreen() {
               <Menu.Item onPress={() => { setQualityMenuVisible(false); navigation.navigate('CreateQualityRecord', { batchId: batch!.id.toString(), inspectionType: 'final_product' }); }} title="成品检验" />
             </Menu>
             
-            <NeoButton
-                variant="outline"
-                style={styles.actionButton}
-                onPress={() => navigation.navigate('CostAnalysisDashboard', { batchId: batch.id.toString() })}
-                icon="cash"
-            >
-                成本分析
-            </NeoButton>
+            {canOpenCostAnalysis && (
+              <NeoButton
+                  variant="outline"
+                  style={styles.actionButton}
+                  onPress={() => navigation.navigate('CostAnalysisDashboard', { batchId: batch.id.toString() })}
+                  icon="cash"
+              >
+                  成本分析
+              </NeoButton>
+            )}
 
             <NeoButton
                 variant="outline"
@@ -629,6 +671,10 @@ const styles = StyleSheet.create({
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
+  },
+  headerInfo: {
+      flex: 1,
+      marginRight: 12,
   },
   batchNumber: {
       fontWeight: '700',

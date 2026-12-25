@@ -26,6 +26,7 @@ import {
   type MaterialConsumption,
 } from '../../services/api/materialConsumptionApiClient';
 import { useAuthStore } from '../../store/authStore';
+import { useCanViewPrice } from '../../store/canViewPriceStore';
 import { handleError } from '../../utils/errorHandler';
 import { logger } from '../../utils/logger';
 import { normalizedSearchValue } from '../../utils/searchValue';
@@ -52,6 +53,7 @@ export default function MaterialConsumptionHistoryScreen() {
 
   // Get user context
   const { user } = useAuthStore();
+  const canViewPrice = useCanViewPrice();
   // Get factoryId from user object
   const factoryId = user?.factoryId || user?.factoryUser?.factoryId;
 
@@ -177,12 +179,26 @@ export default function MaterialConsumptionHistoryScreen() {
     setRefreshing(false);
   };
 
-  const formatCurrency = (amount: number) => {
-    return `¥${amount.toFixed(2)}`;
+  const toFiniteNumber = (value: unknown): number | null => {
+    if (value == null || value === '') return null;
+    const num = typeof value === 'number' ? value : Number(value);
+    return Number.isFinite(num) ? num : null;
   };
 
-  const formatDate = (dateStr: string) => {
+  const formatQty = (value: unknown, digits = 2): string => {
+    const num = toFiniteNumber(value);
+    return num === null ? '—' : num.toFixed(digits);
+  };
+
+  const formatCurrency = (amount: unknown): string => {
+    const num = toFiniteNumber(amount);
+    return num === null ? '—' : `¥${num.toFixed(2)}`;
+  };
+
+  const formatDate = (dateStr: string | null | undefined) => {
+    if (!dateStr) return '—';
     const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return '—';
     return date.toLocaleString(getIntlLocale(), {
       month: '2-digit',
       day: '2-digit',
@@ -214,16 +230,20 @@ export default function MaterialConsumptionHistoryScreen() {
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
-            <Text style={styles.statValue}>{stats.totalQuantity.toFixed(2)}</Text>
+            <Text style={styles.statValue}>{formatQty(stats.totalQuantity)}</Text>
             <Text style={styles.statLabel}>{t('consumptionHistory.stats.totalQuantity')}</Text>
           </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statItem}>
-            <Text style={[styles.statValue, styles.costValue]}>
-              {formatCurrency(stats.totalCost)}
-            </Text>
-            <Text style={styles.statLabel}>{t('consumptionHistory.stats.totalCost')}</Text>
-          </View>
+          {canViewPrice && (
+            <>
+              <View style={styles.statDivider} />
+              <View style={styles.statItem}>
+                <Text style={[styles.statValue, styles.costValue]}>
+                  {formatCurrency(stats.totalCost)}
+                </Text>
+                <Text style={styles.statLabel}>{t('consumptionHistory.stats.totalCost')}</Text>
+              </View>
+            </>
+          )}
         </View>
       </Surface>
     );
@@ -241,21 +261,29 @@ export default function MaterialConsumptionHistoryScreen() {
             {item.materialTypeName ?? '原材料'}
           </Text>
         </View>
-        <View style={styles.cardHeaderRight}>
-          <Text style={styles.costAmount}>{formatCurrency(item.totalCost)}</Text>
-        </View>
+        {canViewPrice && (
+          <View style={styles.cardHeaderRight}>
+            <Text style={styles.costAmount}>{formatCurrency(item.totalCost)}</Text>
+          </View>
+        )}
       </View>
 
       <View style={styles.cardBody}>
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>{t('consumptionHistory.card.quantity')}</Text>
-          <Text style={styles.infoValue}>{item.quantity} kg</Text>
+          <Text style={styles.infoValue}>
+            {formatQty(item.quantity) === '—' ? '—' : `${formatQty(item.quantity)} ${item.unit || 'kg'}`}
+          </Text>
         </View>
 
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>{t('consumptionHistory.card.unitPrice')}</Text>
-          <Text style={styles.infoValue}>{formatCurrency(item.unitPrice)}/kg</Text>
-        </View>
+        {canViewPrice && (
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>{t('consumptionHistory.card.unitPrice')}</Text>
+            <Text style={styles.infoValue}>
+              {toFiniteNumber(item.unitPrice) === null ? '—' : `${formatCurrency(item.unitPrice)}/${item.unit || 'kg'}`}
+            </Text>
+          </View>
+        )}
 
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>{t('consumptionHistory.card.productionBatch')}</Text>
@@ -284,7 +312,7 @@ export default function MaterialConsumptionHistoryScreen() {
         )}
       </View>
     </Surface>
-  ), [formatCurrency, formatDate, t]);
+  ), [canViewPrice, formatCurrency, formatDate, t]);
 
   // Empty state
   const renderEmpty = () => (

@@ -2368,6 +2368,8 @@ public class BomRecipeServiceImpl implements BomRecipeService {
                         .thenComparing(BomRecipeItem::getId))
                 .toList();
         recipe.setItems(new ArrayList<>(applicableItems));
+        List<BomSeasoningItem> seasonings = seasoningItemRepo.findByRecipeIdOrderBySeqAsc(recipe.getId());
+        recipe.setSeasoningItems(seasonings != null ? new ArrayList<>(seasonings) : new ArrayList<>());
         return recipe;
     }
 

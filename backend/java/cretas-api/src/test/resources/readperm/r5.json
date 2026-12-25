@@ -165,7 +165,6 @@
         "attendance_status",
         "attendance_today",
         "batch_supervisor_query",
-        "bom_recipe_query",
         "bom_reverse_query",
         "bom_version_history",
         "camera_detail",
@@ -1919,6 +1918,28 @@
       "original": [],
       "restricted": [
         "dispatcher",
+        "production_manager",
+        "warehouse_manager",
+        "workshop_supervisor"
+      ]
+    },
+    {
+      "tools": [
+        "bom_recipe_query"
+      ],
+      "granted": [
+        "dispatcher",
+        "factory_super_admin",
+        "finance_manager",
+        "production_clerk",
+        "production_manager",
+        "warehouse_manager",
+        "workshop_supervisor"
+      ],
+      "original": [],
+      "restricted": [
+        "dispatcher",
+        "production_clerk",
         "production_manager",
         "warehouse_manager",
         "workshop_supervisor"

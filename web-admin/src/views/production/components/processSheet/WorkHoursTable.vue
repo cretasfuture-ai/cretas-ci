@@ -4,7 +4,6 @@ import { CompatButton, CompatInputNumber, CompatTable, CompatTableColumn, Compat
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 import { computed } from 'vue';
-import { Plus, Delete } from '@element-plus/icons-vue';
 import type { LaborSegment } from '@/api/processSheet';
 
 const props = defineProps<{ modelValue: LaborSegment[] }>();
@@ -141,13 +140,13 @@ function removeRow(index: number) {
       </CompatTableColumn>
       <CompatTableColumn width="60" align="center">
         <template #default="{ $index }">
-          <CompatButton link type="danger" :icon="Delete" @click="removeRow($index)" />
+          <CompatButton link type="danger" icon="i-lucide-trash-2" @click="removeRow($index)" />
         </template>
       </CompatTableColumn>
     </CompatTable>
 
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
-      <CompatButton size="small" :icon="Plus" @click="addRow">{{ t('production.work_hours_table.text_2bf1af65c67b') }}</CompatButton>
+      <CompatButton size="small" icon="i-lucide-plus" @click="addRow">{{ t('production.work_hours_table.text_2bf1af65c67b') }}</CompatButton>
       <span style="font-size:12px;color:var(--cs-muted)">
         {{ t('production.work_hours_table.copy_25841e11e2a3') }} <b>{{ elapsedHours.toFixed(2) }} h</b> {{ t('production.work_hours_table.copy_09494e0663a3') }} <b>{{ personHours.toFixed(2) }} h</b>
       </span>

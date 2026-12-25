@@ -1,7 +1,12 @@
 import { useT } from '@/i18n-pilot/useT';
 import type { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios';
-import { ElMessage } from 'element-plus';
 import request from '@/api/request';
+
+type PackNotifier = {
+  success: (message: string) => void;
+  warning: (message: string) => void;
+  error: (message: string) => void;
+};
 
 const { t: localize } = useT();
 
@@ -45,12 +50,13 @@ export async function downloadProductionDocumentPack(
   planId: string,
   planNumber: string,
   chapters: readonly string[],
+  notifier?: PackNotifier,
 ): Promise<void> {
   let contract: ReturnType<typeof productionDocumentPackRequest>;
   try {
     contract = productionDocumentPackRequest(factoryId, planId, chapters);
   } catch (error) {
-    ElMessage.warning(error instanceof Error ? error.message : localize('production.productiondocumentpack.text_effd76a1cc1a'));
+    notifier?.warning(error instanceof Error ? error.message : localize('production.productiondocumentpack.text_effd76a1cc1a'));
     return;
   }
 
@@ -66,15 +72,15 @@ export async function downloadProductionDocumentPack(
   } catch (error) {
     const status = (error as AxiosError)?.response?.status;
     if (status === 403) {
-      ElMessage.error(localize('production.productiondocumentpack.text_2979265b797b'));
+      notifier?.error(localize('production.productiondocumentpack.text_2979265b797b'));
     } else if (status === 404) {
-      ElMessage.error(localize('production.productiondocumentpack.text_8332d84e524d'));
+      notifier?.error(localize('production.productiondocumentpack.text_8332d84e524d'));
     } else if (status === 409 || status === 422) {
-      ElMessage.error(localize('production.productiondocumentpack.text_6ed4c1a46385'));
+      notifier?.error(localize('production.productiondocumentpack.text_6ed4c1a46385'));
     } else if (status === 502) {
-      ElMessage.error(localize('production.productiondocumentpack.text_0f5dd9258a40'));
+      notifier?.error(localize('production.productiondocumentpack.text_0f5dd9258a40'));
     } else {
-      ElMessage.error(localize('production.productiondocumentpack.text_f61862a043e7', { status: status ?? localize('production.productiondocumentpack.text_d536d47bd3da') }));
+      notifier?.error(localize('production.productiondocumentpack.text_f61862a043e7', { status: status ?? localize('production.productiondocumentpack.text_d536d47bd3da') }));
     }
     throw error;
   }
@@ -85,7 +91,7 @@ export async function downloadProductionDocumentPack(
     : new Blob([response.data], { type: contentType || 'application/pdf' });
   const effectiveContentType = contentType || String(blob.type || '').toLowerCase();
   if (blob.size === 0 || !effectiveContentType.includes('application/pdf')) {
-    ElMessage.error(localize('production.productiondocumentpack.text_0a611d14275c'));
+    notifier?.error(localize('production.productiondocumentpack.text_0a611d14275c'));
     return;
   }
 
@@ -97,5 +103,5 @@ export async function downloadProductionDocumentPack(
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(blobUrl);
-  ElMessage.success(localize('production.productiondocumentpack.text_b054860a9936'));
+  notifier?.success(localize('production.productiondocumentpack.text_b054860a9936'));
 }

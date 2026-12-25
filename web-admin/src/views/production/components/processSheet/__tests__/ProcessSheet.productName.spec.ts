@@ -1,3 +1,4 @@
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 // 2026-10-25 线上实拍 (F006【演示L4】香酥炸鸡腿等多产品计划):「逐工序报工」后面显示
 // `__RAW_WORKFLOW_OWNER__RMT_F006_LSM_…` —— 多产出计划的 productTypeId 是内部原料锚点。
 // 这里守的是: 抬头显示调用方给的人话产品名; 万一传进来的是锚点名, 也不露内部编码。
@@ -5,6 +6,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import ElementPlus from 'element-plus';
 
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/api/processSheet', () => ({
   getInventory: vi.fn().mockResolvedValue({ success: true, data: [] }),
   getRows: vi.fn().mockResolvedValue({ success: true, data: [] }),
@@ -33,7 +42,7 @@ function mountSheet(productName?: string) {
     },
     global: {
       plugins: [ElementPlus],
-      stubs: { ProcessDataTable: true, InventoryTable: true, YieldCardTable: true, teleport: true, transition: false },
+      stubs: { ...nuxtPilotStubs,  ProcessDataTable: true, InventoryTable: true, YieldCardTable: true, teleport: true, transition: false },
     },
   });
 }

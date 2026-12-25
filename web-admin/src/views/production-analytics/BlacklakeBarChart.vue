@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CompatOption, CompatSelect } from '@/components/compat';
 import { computed, onBeforeUnmount, ref, watchEffect } from 'vue';
 import echarts from '@/utils/echarts';
 import { localeNumber } from '@/i18n/format';
@@ -87,11 +88,11 @@ onBeforeUnmount(() => {
 
 <template>
   <template v-if="points.length">
-    <el-select v-model="order" aria-label="柱状图排序" size="small" class="bar-order">
-      <el-option label="按数值降序" value="desc" />
-      <el-option label="按数值升序" value="asc" />
-      <el-option label="按名称排序" value="name" />
-    </el-select>
+    <CompatSelect v-model="order" aria-label="柱状图排序" size="small" class="bar-order">
+      <CompatOption label="按数值降序" value="desc" />
+      <CompatOption label="按数值升序" value="asc" />
+      <CompatOption label="按名称排序" value="name" />
+    </CompatSelect>
     <div ref="element" class="bar-chart" role="img" :aria-label="title" />
     <BlacklakeChartAnalysis :chart="insight" :factory-id="factoryId" :metric="title"
       :basis="basis" :can-view-finance="cost" :data-version="dataVersion ?? ''" />

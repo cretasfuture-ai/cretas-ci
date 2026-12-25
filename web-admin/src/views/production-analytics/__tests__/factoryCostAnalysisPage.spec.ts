@@ -47,7 +47,7 @@ describe('FactoryCostAnalysis 页面接线', () => {
   it('产品条形图可切换排列方式，明细表每一列都能点表头排序', () => {
     expect(page).toContain('<ChartSortControl v-if="hasProductBarData" v-model="productSortMode" />');
     expect(page).toContain('watch(productSortMode, () => renderProductBar())');
-    const columns = page.match(/<el-table-column[^>]*>/g) ?? [];
+    const columns = page.match(/<CompatTableColumn[^>]*>/g) ?? [];
     expect(columns.length).toBe(11);
     for (const c of columns) {
       expect(c).toContain('sortable');

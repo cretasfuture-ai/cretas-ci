@@ -4,6 +4,7 @@
  * 缺单位成本的产品不当 0、仅人工产品留图但不进分析。
  */
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ElementPlus from 'element-plus';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setExplicitLocale } from '@/i18n/preferences';
@@ -43,7 +44,7 @@ const snapshot = (products: ReturnType<typeof product>[]): ExternalCostData => (
   daily: [], products, workOrders: [], materialIssues: [],
 });
 const mountPage = (products: ReturnType<typeof product>[]) => mount(BlacklakeCostAnalysis, {
-  global: { plugins: [ElementPlus], stubs: { RouterLink: RouterLinkStub, ChartInsightProvider: true, ChartInsight: true } },
+  global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, RouterLink: RouterLinkStub, ChartInsightProvider: true, ChartInsight: true } },
   props: { data: snapshot(products), factoryId: 'LIUSHANMEN', canViewPrice: true, dateRange: '2026-11' },
 });
 const lastBar = (title: string) => [...setOption.mock.calls].reverse().find(([option]) =>
@@ -77,7 +78,7 @@ describe('产品平均单位成本图', () => {
     await flushPromises();
     expect(unitSwitch(page).exists()).toBe(true);
     expect(unitSwitch(page).text()).toContain('盒');
-    page.findComponent({ name: 'ElRadioGroup' }).vm.$emit('update:modelValue', '盒');
+    page.findComponent({ name: 'CompatRadioGroup' }).vm.$emit('update:modelValue', '盒');
     await flushPromises();
     const chart = lastBar('产品平均单位成本（元/盒）');
     expect(chart.series[0].data).toEqual([70, 30]);
@@ -105,7 +106,7 @@ describe('产品平均单位成本图', () => {
     expect(chart.title).toBe('产品平均单位成本（元/kg）');
     expect(chart.meta).toMatchObject({ aggregation: 'avg', unit: '元/kg' });
     expect(kgVersion).toContain('unit-cost');
-    page.findComponent({ name: 'ElRadioGroup' }).vm.$emit('update:modelValue', '盒');
+    page.findComponent({ name: 'CompatRadioGroup' }).vm.$emit('update:modelValue', '盒');
     await flushPromises();
     expect(provider().props('dataVersion')).not.toBe(kgVersion);
     expect(provider().props('dataVersion')).toContain('盒');

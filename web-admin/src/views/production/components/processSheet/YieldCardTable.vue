@@ -11,9 +11,8 @@ const { t } = useT();
  *
  * null 值显示为 "—" (诚实, 不造假 — per .claude/rules/api-response-handling.md).
  */
-import { computed, h, ref, watch, type VNode } from 'vue';
-import { ElIcon, ElTooltip } from 'element-plus';
-import { QuestionFilled } from '@element-plus/icons-vue';
+import { computed, ref, watch } from 'vue';
+import { CompatAlert, CompatButton, CompatIcon, CompatTable, CompatTableColumn, CompatTag, CompatTooltip } from '@/components/compat';
 import { getInventoryYieldCard, type ProcessSheetInventoryItem } from '@/api/processSheet';
 import { normalizeMassQuantityForReporting } from '@/utils/processSheetUnits';
 import { useTableColumnWidth } from '@/composables/useTableColumnWidth';
@@ -128,58 +127,7 @@ const COLUMN_HELP: Record<string, string> = {
   get unitPrice() { return t('production.yield_card_table.unit_price_explanation_275b55c1777b'); },
 };
 
-/**
- * 表头仍是一个真按钮 —— 触屏和键盘要有明确的可点区域与名字。
- *
- * 但它不再自带任何视觉外壳: 客户反馈「每个表头套了独立边框盒子」, 那个盒子感来自
- * 加深的表头底色 + 逐格右边框 + 每格一个带 ↕ 的按钮三层叠加。现在按钮完全继承单元格
- * 的字体与颜色, 排序方向交回 el-table 自己的箭头, 看上去就是生产计划列表那种通栏表头。
- *
- * 缺陷 F (2026-09-02): 这段文字之前**同时**是排序触发区 —— el-table 把 <th> 整格都
- * 注册成点击排序区(见 table-header/event-helper.mjs 的 handleHeaderClick), 点文字和点
- * 右侧真正的排序箭头(.caret-wrapper, el-table 在这段渲染结果**后面**自动追加)效果一样,
- * 与同一格里的筛选漏斗(工序/状态两列)挤在一起, 容易误触。
- * stopPropagation 后点击这段文字只是点文字, 不再冒泡到 <th> 触发排序 —— 排序只能从
- * el-table 自带的箭头图标触发(箭头自己的 onClick 已经 event.stopPropagation() 过一次,
- * 不受这里影响, 见 handleSortClick)。
- */
-function sortableHeader({ column }: { column: { label?: string; property?: string } }) {
-  const label = column.label || t('production.yield_card_table.text_19401b2556a2');
-  const help = column.property ? COLUMN_HELP[column.property] : undefined;
-  const children: (string | VNode)[] = [label];
-  if (help) {
-    children.push(
-      h(
-        ElTooltip,
-        { content: help, placement: 'top', effect: 'dark' },
-        {
-          default: () => h(
-            ElIcon,
-            {
-              class: 'yield-header-help',
-              'aria-label': t('production.yield_card_table.text_bef8db7ec7f1', { value1: String(label) }),
-              // 图标自己也在同一个 <button> 里, 不额外 stopPropagation 也没关系 ——
-              // 外层按钮本身已经挡住冒泡了, 这里显式写一次只是让「不会误触排序」不依赖外层实现细节。
-              onClick: (event: MouseEvent) => event.stopPropagation(),
-            },
-            { default: () => h(QuestionFilled) },
-          ),
-        },
-      ),
-    );
-  }
-  return h(
-    'button',
-    {
-      type: 'button',
-      class: 'yield-sort-trigger',
-      'aria-label': t('production.yield_card_table.text_15188200e729', { value1: String(label) }),
-      title: t('production.yield_card_table.text_f469346b7c9c'),
-      onClick: (event: MouseEvent) => event.stopPropagation(),
-    },
-    children,
-  );
-}
+/* header help notes attached via #header slot */
 
 function fmtRate(v: number | null | undefined): string {
   if (v == null) return '—';
@@ -253,7 +201,7 @@ defineExpose({ refresh });
 </script>
 
 <template>
-  <el-alert
+  <CompatAlert
     v-if="errorMessage"
     type="error"
     show-icon
@@ -265,11 +213,11 @@ defineExpose({ refresh });
     </template>
     <template #default>
       <span>{{ errorMessage }}</span>
-      <el-button link type="primary" size="small" @click="refresh">{{ t('production.yield_card_table.text_9e6320b91e09') }}</el-button>
+      <CompatButton link type="primary" size="small" @click="refresh">{{ t('production.yield_card_table.text_9e6320b91e09') }}</CompatButton>
     </template>
-  </el-alert>
+  </CompatAlert>
   <div v-if="missingYieldCount > 0 || missingCostCount > 0" class="yield-card-warnings">
-    <el-alert
+    <CompatAlert
       v-if="missingYieldCount > 0"
       type="warning"
       show-icon
@@ -282,8 +230,8 @@ defineExpose({ refresh });
       <template #default>
         {{ t('production.yield_card_table.text_416c6faac04e') }}
       </template>
-    </el-alert>
-    <el-alert
+    </CompatAlert>
+    <CompatAlert
       v-if="missingCostCount > 0"
       type="warning"
       show-icon
@@ -296,130 +244,139 @@ defineExpose({ refresh });
       <template #default>
         {{ missingCostHint }}
       </template>
-    </el-alert>
+    </CompatAlert>
   </div>
   <div v-if="rows.length > 0" class="yield-card-scroll-hint">
     {{ t('production.yield_card_table.text_957305da5577') }}
-    <el-button
+    <CompatButton
       v-if="hasStoredColumnWidths"
       link
       type="primary"
       size="small"
       class="yield-card-reset-widths"
       @click="resetColumnWidths"
-    >{{ t('production.yield_card_table.text_95902143ec62') }}</el-button>
+    >{{ t('production.yield_card_table.text_95902143ec62') }}</CompatButton>
   </div>
-  <el-table
+  <CompatTable
     :data="rows"
-    v-loading="loading"
+    :loading="loading"
     size="small"
     border
     stripe
-    table-layout="fixed"
     class="yield-card-table resizable-column-table"
     :empty-text="t('production.yield_card_table.empty_text_02be53f8627b')"
     style="width: 100%"
     :row-class-name="() => ''"
     @header-dragend="handleHeaderDragend"
   >
-    <el-table-column prop="processOrder" :label="t('production.yield_card_table.label_1fc12f2e417b')" :width="Math.max(80, columnWidth('processOrder') || 80)" align="center" sortable :render-header="sortableHeader" />
-    <el-table-column prop="processDate" :label="t('production.yield_card_table.label_f8e3274f8fc5')" :width="columnWidth('processDate')" align="center" sortable :render-header="sortableHeader">
+    <CompatTableColumn prop="processOrder" :label="t('production.yield_card_table.label_1fc12f2e417b')" :width="Math.max(80, columnWidth('processOrder') || 80)" align="center" />
+    <CompatTableColumn prop="processDate" :label="t('production.yield_card_table.label_f8e3274f8fc5')" :width="columnWidth('processDate')" align="center">
       <template #default="{ row }">
         {{ fmtDate(row.processDate) }}
       </template>
-    </el-table-column>
-    <el-table-column
+    </CompatTableColumn>
+    <CompatTableColumn
       prop="processName"
       :label="t('production.yield_card_table.label_648cd106a0b7')"
       min-width="180"
       :width="columnWidth('processName')"
       show-overflow-tooltip
-      sortable
-      :render-header="sortableHeader"
-      :filters="processFilters"
-      :filter-method="filterProcess"
     >
       <template #default="{ row }">
         {{ row.processName || '—' }}
       </template>
-    </el-table-column>
-    <el-table-column prop="batchNumber" :label="t('production.yield_card_table.label_cb5386f1a98a')" min-width="230" :width="columnWidth('batchNumber')" show-overflow-tooltip sortable :render-header="sortableHeader" />
-    <el-table-column prop="sourceBatchNumber" :label="t('production.yield_card_table.label_a4152d73d258')" min-width="210" :width="columnWidth('sourceBatchNumber')" show-overflow-tooltip sortable :render-header="sortableHeader">
+    </CompatTableColumn>
+    <CompatTableColumn prop="batchNumber" :label="t('production.yield_card_table.label_cb5386f1a98a')" min-width="230" :width="columnWidth('batchNumber')" show-overflow-tooltip />
+    <CompatTableColumn prop="sourceBatchNumber" :label="t('production.yield_card_table.label_a4152d73d258')" min-width="210" :width="columnWidth('sourceBatchNumber')" show-overflow-tooltip>
       <template #default="{ row }">
         {{ row.sourceBatchNumber || '—' }}
       </template>
-    </el-table-column>
-    <el-table-column prop="feedQuantity" :label="t('production.yield_card_table.label_883c5f0ae201')" :width="columnWidth('feedQuantity')" align="right" sortable :render-header="sortableHeader">
+    </CompatTableColumn>
+    <CompatTableColumn prop="feedQuantity" :label="t('production.yield_card_table.label_883c5f0ae201')" :width="columnWidth('feedQuantity')" align="right">
       <template #default="{ row }">
         {{ fmtQty(row.feedQuantity) }}
       </template>
-    </el-table-column>
-    <el-table-column prop="sourceConsumedRatio" :label="t('production.yield_card_table.label_095a42ac2de1')" :width="columnWidth('sourceConsumedRatio')" align="right" sortable :render-header="sortableHeader">
+    </CompatTableColumn>
+    <CompatTableColumn prop="sourceConsumedRatio" :label="t('production.yield_card_table.label_095a42ac2de1')" :width="columnWidth('sourceConsumedRatio')" align="right">
       <template #default="{ row }">
         {{ fmtRate(row.sourceConsumedRatio) }}
       </template>
-    </el-table-column>
-    <el-table-column prop="inheritedRawEquivalentQuantity" :label="t('production.yield_card_table.label_f765cffcb978')" :width="columnWidth('inheritedRawEquivalentQuantity')" align="right" sortable :render-header="sortableHeader">
+    </CompatTableColumn>
+    <CompatTableColumn prop="inheritedRawEquivalentQuantity" :label="t('production.yield_card_table.label_f765cffcb978')" :width="columnWidth('inheritedRawEquivalentQuantity')" align="right">
       <template #default="{ row }">
         {{ fmtQty(row.inheritedRawEquivalentQuantity, 2) }}
       </template>
-    </el-table-column>
-    <el-table-column prop="produced" :label="t('production.yield_card_table.label_4c97f9db086d')" :width="columnWidth('produced')" align="right" sortable :render-header="sortableHeader">
+    </CompatTableColumn>
+    <CompatTableColumn prop="produced" :label="t('production.yield_card_table.label_4c97f9db086d')" :width="columnWidth('produced')" align="right">
       <template #default="{ row }">
         {{ reportingQuantity(row, 'produced') }}
       </template>
-    </el-table-column>
-    <el-table-column prop="used" :label="t('production.yield_card_table.label_937683da32c1')" :width="columnWidth('used')" align="right" sortable :render-header="sortableHeader">
+    </CompatTableColumn>
+    <CompatTableColumn prop="used" :label="t('production.yield_card_table.label_937683da32c1')" :width="columnWidth('used')" align="right">
       <template #default="{ row }">
         {{ reportingQuantity(row, 'used') }}
       </template>
-    </el-table-column>
-    <el-table-column prop="remaining" :label="t('production.yield_card_table.label_d6822b04178d')" :width="columnWidth('remaining')" align="right" sortable :render-header="sortableHeader">
+    </CompatTableColumn>
+    <CompatTableColumn prop="remaining" :label="t('production.yield_card_table.label_d6822b04178d')" :width="columnWidth('remaining')" align="right">
       <template #default="{ row }">
         <span :style="{ color: (row.remaining ?? 0) <= 0 ? 'var(--cs-danger)' : 'var(--cs-success)' }">
           {{ reportingQuantity(row, 'remaining') }}
         </span>
       </template>
-    </el-table-column>
-    <el-table-column prop="rowTotalCost" :label="t('production.yield_card_table.label_2a54843297af')" :width="columnWidth('rowTotalCost')" align="right" sortable :render-header="sortableHeader">
+    </CompatTableColumn>
+    <CompatTableColumn prop="rowTotalCost" :label="t('production.yield_card_table.label_2a54843297af')" :width="columnWidth('rowTotalCost')" align="right">
+      <template #header>
+        <button type="button" class="yield-sort-trigger" :aria-label="t('production.yield_card_table.text_15188200e729', { value1: t('production.yield_card_table.label_2a54843297af') })">
+          {{ t('production.yield_card_table.label_2a54843297af') }}
+          <CompatTooltip :content="COLUMN_HELP.rowTotalCost" placement="top" effect="dark">
+            <CompatIcon class="yield-header-help" icon="i-lucide-circle-help" :aria-label="t('production.yield_card_table.text_bef8db7ec7f1', { value1: t('production.yield_card_table.label_2a54843297af') })" />
+          </CompatTooltip>
+        </button>
+      </template>
       <template #default="{ row }">
         {{ fmtMoney(row.rowTotalCost) }}
       </template>
-    </el-table-column>
-    <el-table-column prop="unitPrice" :label="t('production.yield_card_table.label_3cd1767d8eac')" :width="columnWidth('unitPrice')" align="right" sortable :render-header="sortableHeader">
+    </CompatTableColumn>
+    <CompatTableColumn prop="unitPrice" :label="t('production.yield_card_table.label_3cd1767d8eac')" :width="columnWidth('unitPrice')" align="right">
+      <template #header>
+        <button type="button" class="yield-sort-trigger" :aria-label="t('production.yield_card_table.text_15188200e729', { value1: t('production.yield_card_table.label_3cd1767d8eac') })">
+          {{ t('production.yield_card_table.label_3cd1767d8eac') }}
+          <CompatTooltip :content="COLUMN_HELP.unitPrice" placement="top" effect="dark">
+            <CompatIcon class="yield-header-help" icon="i-lucide-circle-help" :aria-label="t('production.yield_card_table.text_bef8db7ec7f1', { value1: t('production.yield_card_table.label_3cd1767d8eac') })" />
+          </CompatTooltip>
+        </button>
+      </template>
       <template #default="{ row }">
         {{ fmtPrice(reportingUnitPrice(row)) }}
       </template>
-    </el-table-column>
-    <el-table-column prop="stepYieldRate" :label="t('production.yield_card_table.label_8c02d17aa86f')" :width="columnWidth('stepYieldRate')" align="right" sortable :render-header="sortableHeader">
+    </CompatTableColumn>
+    <CompatTableColumn prop="stepYieldRate" :label="t('production.yield_card_table.label_8c02d17aa86f')" :width="columnWidth('stepYieldRate')" align="right">
       <template #default="{ row }">
         <span :style="{ color: rateColor(row.stepYieldRate), fontWeight: 'bold' }">
           {{ fmtRate(row.stepYieldRate) }}
         </span>
       </template>
-    </el-table-column>
-    <el-table-column prop="cumulativeYieldRate" :label="t('production.yield_card_table.label_5910a1ce9213')" :width="columnWidth('cumulativeYieldRate')" align="right" sortable :render-header="sortableHeader">
+    </CompatTableColumn>
+    <CompatTableColumn prop="cumulativeYieldRate" :label="t('production.yield_card_table.label_5910a1ce9213')" :width="columnWidth('cumulativeYieldRate')" align="right">
       <template #default="{ row }">
         <span :style="{ color: rateColor(row.cumulativeYieldRate) }">
           {{ fmtRate(row.cumulativeYieldRate) }}
         </span>
       </template>
-    </el-table-column>
-    <el-table-column
+    </CompatTableColumn>
+    <CompatTableColumn
       prop="status"
       :label="t('production.yield_card_table.label_6320b4a8722a')"
       :width="columnWidth('status')"
       align="center"
-      :filters="statusFilters"
-      :filter-method="filterStatus"
     >
       <template #default="{ row }">
-        <el-tag :type="row.status === 'ACTIVE' ? 'success' : (row.status === 'COMPLETED' ? 'primary' : 'info')" size="small">
+        <CompatTag :type="row.status === 'ACTIVE' ? 'success' : (row.status === 'COMPLETED' ? 'primary' : 'info')" size="small">
           {{ row.status === 'ACTIVE' ? t('production.yield_card_table.text_4d99c976beb8') : (row.status === 'COMPLETED' ? t('production.yield_card_table.text_55bf161cae0a') : t('production.yield_card_table.text_4f00787f5494')) }}
-        </el-tag>
+        </CompatTag>
       </template>
-    </el-table-column>
-  </el-table>
+    </CompatTableColumn>
+  </CompatTable>
   <div v-if="rows.length === 0 && !loading && !errorMessage" class="yield-card-empty-hint">
     {{ t('production.yield_card_table.text_400f47d4bfe2') }}
   </div>
@@ -450,27 +407,17 @@ defineExpose({ refresh });
   不再覆盖表头底色/字重, 也不再逐格加深右边框: 那三层叠加正是客户说的「独立边框盒子」。
 */
 .yield-card-table {
-  :deep(.el-table__header th.el-table__cell) {
+  :deep(th) {
     height: 42px;
-    padding: 0;
+    padding: 0 10px;
     border-right: 0;
     background: transparent;
   }
 
-  :deep(.el-table__body td.el-table__cell) {
+  :deep(td) {
     height: 44px;
-    padding: 0;
-  }
-
-  :deep(.el-table__cell .cell) {
     padding: 0 10px;
-    line-height: 18px;
     font-variant-numeric: tabular-nums;
-  }
-
-  :deep(.el-table__column-filter-trigger) {
-    margin-left: 5px;
-    color: #697586;
   }
 
   /* 按钮只提供点击热区与无障碍名字, 视觉上完全等同于普通表头文字 */

@@ -7,6 +7,15 @@ import type { WorkflowPortDescriptor, WorkflowProcessDescriptor } from '@/api/pr
 const submitRow = vi.fn();
 const getSemiFinishedInventory = vi.fn();
 
+const feedbackMock = vi.hoisted(() => ({
+  notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+  confirmBox: vi.fn().mockResolvedValue('confirm'),
+  alertBox: vi.fn().mockResolvedValue('confirm'),
+  promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+}));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => feedbackMock,
+}));
 vi.mock('@/api/processSheet', async () => {
   const actual = await vi.importActual<typeof import('@/api/processSheet')>('@/api/processSheet');
   return {
@@ -120,7 +129,7 @@ describe('半成品/成品投入的行式布局与唯一候选自动选中 (客�
       success: true,
       data: { submissionStatus: 'SUBMITTED', materialized: true, batchNumber: 'WIP-OUT-1' },
     });
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    feedbackMock.confirmBox.mockResolvedValue('confirm');
   });
 
   // ---------------------------------------------------------------------
@@ -135,7 +144,7 @@ describe('半成品/成品投入的行式布局与唯一候选自动选中 (客�
     const fixed = wrapper.find('[data-testid="upstream-batch-fixed"]');
     expect(fixed.exists()).toBe(true);
     expect(fixed.text()).toContain('UP-ONLY');
-    expect(wrapper.findComponent({ name: 'ElSelect' }).exists()).toBe(false);
+    expect(wrapper.findComponent({ name: 'CompatSelect' }).exists()).toBe(false);
   });
 
   it('自动选中的批次真的落进提交的 payload, 不只是显示出来', async () => {
@@ -145,9 +154,9 @@ describe('半成品/成品投入的行式布局与唯一候选自动选中 (客�
 
     // 单上游的通用工序仍要填「投入(kg)」—— 自动选中只免掉「挑哪一批」那一下, 数量照旧实填。
     wrapper.findAll('.sp-card-field').find((f) => f.text().includes('投入(kg)'))!
-      .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 8);
+      .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 8);
     wrapper.find('[data-testid="output-quantity"]')
-      .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 7);
+      .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 7);
     await flushPromises();
     await wrapper.findAll('button').find((b) => b.text().includes('正式报工'))!.trigger('click');
     await flushPromises();
@@ -165,7 +174,7 @@ describe('半成品/成品投入的行式布局与唯一候选自动选中 (客�
     await addRow(wrapper);
 
     expect(wrapper.find('[data-testid="upstream-batch-fixed"]').exists()).toBe(false);
-    expect(wrapper.findComponent({ name: 'ElSelect' }).exists()).toBe(true);
+    expect(wrapper.findComponent({ name: 'CompatSelect' }).exists()).toBe(true);
   });
 
   it('余量为 0 的批次不算候选 —— 剩下唯一一个能用的仍然自动选中', async () => {
@@ -183,13 +192,13 @@ describe('半成品/成品投入的行式布局与唯一候选自动选中 (客�
 
     // 下拉的搜索词只影响「列出哪些选项」, 不能影响「是不是只有一条候选」——
     // 否则操作员打个字就会被自动选中一个他并没有挑的批次。
-    const select = wrapper.findComponent({ name: 'ElSelect' });
+    const select = wrapper.findComponent({ name: 'CompatSelect' });
     select.vm.$emit('visible-change', true);
     (select.props('filterMethod') as (query: string) => void)('UP-A');
     await flushPromises();
 
     expect(wrapper.find('[data-testid="upstream-batch-fixed"]').exists()).toBe(false);
-    expect(wrapper.findComponent({ name: 'ElSelect' }).exists()).toBe(true);
+    expect(wrapper.findComponent({ name: 'CompatSelect' }).exists()).toBe(true);
   });
 
   it('半成品库存还在拉取时不抢着自动选中 —— 加载完才发现其实有好几条', async () => {
@@ -221,7 +230,7 @@ describe('半成品/成品投入的行式布局与唯一候选自动选中 (客�
 
     // 真实候选是 3 条 → 照常给下拉, 什么都没被替他选掉
     expect(wrapper.find('[data-testid="upstream-batch-fixed"]').exists()).toBe(false);
-    expect(wrapper.findComponent({ name: 'ElSelect' }).exists()).toBe(true);
+    expect(wrapper.findComponent({ name: 'CompatSelect' }).exists()).toBe(true);
   });
 
   it('端口还在替代关系里、操作员没勾选用时不自动选批次 (那是「选哪个端口」的决定)', async () => {
@@ -339,7 +348,7 @@ describe('半成品/成品投入的行式布局与唯一候选自动选中 (客�
 
     line.findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 6);
     wrapper.find('[data-testid="workflow-output-line"] [data-testid="output-quantity"]')
-      .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 5);
+      .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', 5);
     await flushPromises();
     await wrapper.findAll('button').find((b) => b.text().includes('正式报工'))!.trigger('click');
     await flushPromises();

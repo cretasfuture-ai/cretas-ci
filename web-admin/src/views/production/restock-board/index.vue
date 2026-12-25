@@ -2,13 +2,12 @@
 import { ListColumnSelector, useBusinessTableColumns } from '@/components/list';
 import { CompatTable, CompatTableColumn } from '@/components/compat';
 import { CompatAlert, CompatDatePicker, CompatTag, CompatTooltip } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useProductionFeedback } from '../productionFeedback';
+const { notify, confirmBox } = useProductionFeedback();
 
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { QuestionFilled } from '@element-plus/icons-vue'
 import { getRestockHorizon, type RestockHorizonProductRow, type RestockHorizonDayCell } from '@/api/restockBoard'
 import { post } from '@/api/request'
 import { useAuthStore } from '@/store/modules/auth'
@@ -80,7 +79,7 @@ async function load() {
       rows.value = res.data.rows
       summary.value = res.data.summary
     } else if (res.success === false) {
-      ElMessage({ message: res.message || t('production.restock_board_index.display_d1d044826a45'), type: 'error', duration: 0, showClose: true })
+      notify.error({ message: res.message || t('production.restock_board_index.display_d1d044826a45'), duration: 0, showClose: true })
     }
   } catch {
     // request interceptor shows the business error
@@ -116,7 +115,7 @@ async function createPlan(row: RestockHorizonProductRow) {
   if (!row.endingShortfallQty || row.endingShortfallQty <= 0 || !factoryId.value) return
   const today = toDateString(new Date())
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('production.restock_board_index.display_25cd4bc5fb0e', { product: row.productName, qty: fmt(row.endingShortfallQty), unit: row.unit, start: startDate.value, end: endDate.value, today }),
       t('production.restock_board_index.message_cdaacaaefd78'),
       { confirmButtonText: t('production.restock_board_index.confirmbuttontext_b04ba5990f87'), cancelButtonText: t('production.restock_board_index.cancelbuttontext_2cd0f3be8738'), type: 'warning' },
@@ -133,10 +132,10 @@ async function createPlan(row: RestockHorizonProductRow) {
       notes: `来自 ${startDate.value} 至 ${endDate.value} 备货看板缺口`,
     }, { headers: { 'Idempotency-Key': clientRequestId } })
     if (res.success) {
-      ElMessage.success(t('production.restock_board_index.message_69e62394f411'))
+      notify.success(t('production.restock_board_index.message_69e62394f411'))
       await load()
     } else {
-      ElMessage({ message: res.message || t('production.restock_board_index.display_470f92db3d64'), type: 'error', duration: 0, showClose: true })
+      notify.error({ message: res.message || t('production.restock_board_index.display_470f92db3d64'), duration: 0, showClose: true })
     }
   } catch {
     // user cancelled
@@ -226,7 +225,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
                 <span class="term">
                   {{ t('production.restock_board_index.text_587b69cb4612') }}
                   <CompatTooltip :content="t('production.restock_board_index.content_5d7dd1f6d3a4')" placement="top">
-                    <span class="head-help"><QuestionFilled /></span>
+                    <span class="head-help"><UIcon name="i-lucide-circle-help" /></span>
                   </CompatTooltip>
                 </span>
                 : {{ fmt(row.rawEstimatedFgQty) }} {{ row.unit }}
@@ -239,7 +238,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
                 <span class="term">
                   {{ t('production.restock_board_index.text_0d11083bb157') }}
                   <CompatTooltip :content="t('production.restock_board_index.content_bb822d8420f8')" placement="top">
-                    <span class="head-help"><QuestionFilled /></span>
+                    <span class="head-help"><UIcon name="i-lucide-circle-help" /></span>
                   </CompatTooltip>
                 </span>
                 : {{ fmt(row.wipEstimatedQty) }} {{ row.unit }}
@@ -251,7 +250,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
                 <span class="term">
                   {{ t('production.restock_board_index.text_e61abb8bf8a8') }}
                   <CompatTooltip :content="t('production.restock_board_index.content_58dc21b58107')" placement="top">
-                    <span class="head-help"><QuestionFilled /></span>
+                    <span class="head-help"><UIcon name="i-lucide-circle-help" /></span>
                   </CompatTooltip>
                 </span>
                 : {{ yieldText(row, 'rawToWipYield') }}
@@ -260,7 +259,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
                 <span class="term">
                   {{ t('production.restock_board_index.text_7159747f78c4') }}
                   <CompatTooltip :content="t('production.restock_board_index.content_2ca3774598e4')" placement="top">
-                    <span class="head-help"><QuestionFilled /></span>
+                    <span class="head-help"><UIcon name="i-lucide-circle-help" /></span>
                   </CompatTooltip>
                 </span>
                 : {{ yieldText(row, 'wipToFgYield') }}
@@ -269,7 +268,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
                 <span class="term">
                   {{ t('production.restock_board_index.text_f7ca3c97152a') }}
                   <CompatTooltip :content="t('production.restock_board_index.content_4ecff8e7ec01')" placement="top">
-                    <span class="head-help"><QuestionFilled /></span>
+                    <span class="head-help"><UIcon name="i-lucide-circle-help" /></span>
                   </CompatTooltip>
                 </span>
                 : {{ yieldText(row, 'rawToFgYield') }}
@@ -299,7 +298,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
           <span>{{ t('production.restock_board_index.text_b8323acbe6e6') }}</span>
           <CompatTooltip placement="top">
             <template #content>{{ t('production.restock_board_index.text_aab7154b2daf') }}<br />{{ t('production.restock_board_index.text_e3ba64763fdd') }}</template>
-            <span class="head-help"><QuestionFilled /></span>
+            <span class="head-help"><UIcon name="i-lucide-circle-help" /></span>
           </CompatTooltip>
         </template>
         <template #default="{ row }">{{ fmt(row.totalDemandQty) }}</template>
@@ -309,7 +308,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
           <span>{{ t('production.restock_board_index.text_fb159df6cfff') }}</span>
           <CompatTooltip placement="top">
             <template #content>{{ t('production.restock_board_index.text_c8b818061e8c') }}<br />{{ t('production.restock_board_index.text_20f6f92523f5') }}</template>
-            <span class="head-help"><QuestionFilled /></span>
+            <span class="head-help"><UIcon name="i-lucide-circle-help" /></span>
           </CompatTooltip>
         </template>
         <template #default="{ row }">
@@ -321,7 +320,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
           <span>{{ t('production.restock_board_index.text_21a64ae4123a') }}</span>
           <CompatTooltip placement="top">
             <template #content>{{ t('production.restock_board.finished_goods_scope') }}</template>
-            <span class="head-help"><QuestionFilled /></span>
+            <span class="head-help"><UIcon name="i-lucide-circle-help" /></span>
           </CompatTooltip>
         </template>
         <template #default="{ row }">{{ fmt(row.fgAvailableQty) }}</template>
@@ -331,7 +330,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
           <span>{{ t('production.restock_board.shippable_stock') }}</span>
           <CompatTooltip placement="top">
             <template #content>{{ t('production.restock_board.shippable_stock_scope') }}<br />{{ t('production.restock_board.shippable_stock_compare') }}</template>
-            <span class="head-help"><QuestionFilled /></span>
+            <span class="head-help"><UIcon name="i-lucide-circle-help" /></span>
           </CompatTooltip>
         </template>
         <template #default="{ row }">
@@ -345,7 +344,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
           <span>{{ t('production.restock_board_index.text_4216fbdf5cf6') }}</span>
           <CompatTooltip placement="top">
             <template #content>{{ t('production.restock_board_index.text_f0d7b5f24634') }}<br />{{ t('production.restock_board_index.text_768fec15bc5b') }}</template>
-            <span class="head-help"><QuestionFilled /></span>
+            <span class="head-help"><UIcon name="i-lucide-circle-help" /></span>
           </CompatTooltip>
         </template>
         <template #default="{ row }">
@@ -360,7 +359,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
           <span>{{ t('production.restock_board_index.text_a4de157f2de2') }}</span>
           <CompatTooltip placement="top">
             <template #content>{{ t('production.restock_board_index.text_b9eb55f63d6a') }}<br />{{ t('production.restock_board_index.text_7b93068b41f9') }}</template>
-            <span class="head-help"><QuestionFilled /></span>
+            <span class="head-help"><UIcon name="i-lucide-circle-help" /></span>
           </CompatTooltip>
         </template>
         <template #default="{ row }">
@@ -382,7 +381,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
           <span>{{ t('production.restock_board_index.text_079faf592512') }}</span>
           <CompatTooltip placement="top">
             <template #content>{{ t('production.restock_board_index.text_33294f8a3186') }}<br />{{ t('production.restock_board_index.text_8ca9e8e25e58') }}</template>
-            <span class="head-help"><QuestionFilled /></span>
+            <span class="head-help"><UIcon name="i-lucide-circle-help" /></span>
           </CompatTooltip>
         </template>
         <template #default="{ row }">{{ fmt(row.scheduledQty) }}</template>
@@ -400,7 +399,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
           <span>{{ date.slice(5) }}</span>
           <CompatTooltip placement="top">
             <template #content>{{ t('production.restock_board_index.text_ef6eecd1a1a3') }}<br />{{ t('production.restock_board_index.text_351886235576') }}<br />{{ t('production.restock_board_index.text_39599c79a8f8') }}<br />{{ t('production.restock_board_index.text_8e3d820572c8') }}</template>
-            <span class="head-help"><QuestionFilled /></span>
+            <span class="head-help"><UIcon name="i-lucide-circle-help" /></span>
           </CompatTooltip>
         </template>
         <template #default="{ row }">
@@ -422,7 +421,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
         <template #header>
           <span>{{ t('production.restock_board_index.text_24a3a20b5e19') }}</span>
           <CompatTooltip :content="t('production.restock_board_index.content_3facdcc90d79')" placement="top">
-            <span class="head-help"><QuestionFilled /></span>
+            <span class="head-help"><UIcon name="i-lucide-circle-help" /></span>
           </CompatTooltip>
         </template>
         <template #default="{ row }">
@@ -436,7 +435,7 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
           <span>{{ t('production.restock_board_index.text_e852f4d79c2c') }}</span>
           <CompatTooltip placement="top">
             <template #content>{{ t('production.restock_board_index.text_6cb1dcb58249') }}<br />{{ t('production.restock_board_index.text_05a45474b8d3') }}</template>
-            <span class="head-help"><QuestionFilled /></span>
+            <span class="head-help"><UIcon name="i-lucide-circle-help" /></span>
           </CompatTooltip>
         </template>
         <template #default="{ row }">

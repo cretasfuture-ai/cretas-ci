@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useProductionFeedback } from './productionFeedback';
+const { notify } = useProductionFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -107,12 +107,10 @@ async function loadData() {
   } catch (e) {
     // ⛔ 不吞错、不把「拉不到」显示成「一条都没有」——那两件事对用户完全不同
     rows.value = [];
-    ElMessage({
+    notify.error({
       message: t('production.production_yieldstandardview.text_6872dcd0f4f0', [(e as Error)?.message || e]),
-      type: 'error',
       duration: 0,
-      showClose: true,
-    });
+      showClose: true });
   } finally {
     loading.value = false;
   }
@@ -184,23 +182,19 @@ async function confirmEdit() {
       expectedCurrentYieldRate: row.currentYieldRate,
     }]);
     if (res.success) {
-      ElMessage.success(t('production.production_yieldstandardview.text_7cc37cc0c251', [row.productName, input]));
+      notify.success(t('production.production_yieldstandardview.text_7cc37cc0c251', [row.productName, input]));
       await loadData();
     } else {
-      ElMessage({
+      notify.error({
         message: res.message || t('production.production_yieldstandardview.text_6309a3bb5ba4'),
-        type: 'error',
         duration: 0,
-        showClose: true,
-      });
+        showClose: true });
     }
   } catch (e) {
-    ElMessage({
+    notify.error({
       message: t('production.production_yieldstandardview.text_c1f9e9fc4b0a', [(e as Error)?.message || e]),
-      type: 'error',
       duration: 0,
-      showClose: true,
-    });
+      showClose: true });
   } finally {
     saving.value[row.recipeId] = false;
   }

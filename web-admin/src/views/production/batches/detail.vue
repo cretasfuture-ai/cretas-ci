@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CompatAlert, CompatButton, CompatCheckbox, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatDrawer, CompatEmpty, CompatInput, CompatOption, CompatSelect, CompatSkeleton, CompatTable, CompatTableColumn, CompatTag, CompatText, CompatTimeline, CompatTimelineItem, CompatTooltip } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useProductionFeedback } from '../productionFeedback';
+const { notify, confirmBox } = useProductionFeedback();
 
 import { ref, onMounted, computed, nextTick, watch, onBeforeUnmount, onActivated, onDeactivated } from 'vue';
 import { sameUnit } from '@/utils/unitPricing';
@@ -13,7 +13,6 @@ import { getBatchWip, getOrderYieldSummary, getBatchWorkProcessTasks, updateWork
 import { getOperatorUsers } from '@/api/factory';
 
 import { handleCatchError } from '@/utils/errorToast';
-import { ArrowLeft, Refresh, User } from '@element-plus/icons-vue';
 import { formatDateTime } from '@/utils/dateFormat';
 import { displayProcessUnit } from '@/utils/processSheetUnits';
 import AttachmentList from '@/components/attachment/AttachmentList.vue';
@@ -138,7 +137,7 @@ function openAssignmentDialog(task?: WorkProcessTaskItem) {
   if (task) {
     const disabledReason = taskAssignmentDisabledReason(task.status);
     if (disabledReason) {
-      ElMessage.warning(disabledReason);
+      notify.warning(disabledReason);
       return;
     }
     selectedTaskIds.value = [task.id];
@@ -147,7 +146,7 @@ function openAssignmentDialog(task?: WorkProcessTaskItem) {
       : null;
   }
   if (selectedTasks.value.length === 0) {
-    ElMessage.warning(t('production.batches_detail.message_0c4355b85852'));
+    notify.warning(t('production.batches_detail.message_0c4355b85852'));
     return;
   }
   assignmentResult.value = null;
@@ -157,7 +156,7 @@ function openAssignmentDialog(task?: WorkProcessTaskItem) {
 async function saveAssignments() {
   if (!factoryId.value || assignmentSaving.value) return;
   if (assignmentTarget.value == null) {
-    ElMessage.warning(t('production.batches_detail.message_547e0e55e1df'));
+    notify.warning(t('production.batches_detail.message_547e0e55e1df'));
     return;
   }
 
@@ -169,7 +168,7 @@ async function saveAssignments() {
   const startedNote = startedCount > 0 ? t('production.batches_detail.text_7749f4158284', [startedCount]) : '';
 
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('production.batches_detail.text_c330c279ce74', [selectedTasks.value.length, assigneeName, startedNote]),
       t('production.batches_detail.message_6c9a06c0c97d'),
       { confirmButtonText: t('production.batches_detail.confirmbuttontext_4a1edb18155e'), cancelButtonText: t('production.batches_detail.cancelbuttontext_f2431b58ce17'), type: 'warning' },
@@ -191,14 +190,14 @@ async function saveAssignments() {
     if (result.refreshedTasks) workProcessTasks.value = result.refreshedTasks;
 
     if (result.failed.length === 0) {
-      ElMessage.success(t('production.batches_detail.text_02aae4aa2578', [result.succeeded.length]));
+      notify.success(t('production.batches_detail.text_02aae4aa2578', [result.succeeded.length]));
       assignmentDialogVisible.value = false;
       selectedTaskIds.value = [];
       assignmentTarget.value = null;
     } else if (result.succeeded.length > 0) {
-      ElMessage.warning(t('production.batches_detail.text_ba61b4970bfd', [result.succeeded.length, result.failed.length]));
+      notify.warning(t('production.batches_detail.text_ba61b4970bfd', [result.succeeded.length, result.failed.length]));
     } else {
-      ElMessage.error(t('production.batches_detail.text_3052947975b3', [result.failed.length]));
+      notify.error(t('production.batches_detail.text_3052947975b3', [result.failed.length]));
     }
   } catch (error) {
     handleCatchError(error, t('production.batches_detail.text_0646a14cd597'));
@@ -315,7 +314,7 @@ async function loadData() {
         consumptions.value = [];
       }
     } else {
-      ElMessage.error(t('production.batches_detail.message_a5f5b350e633'));
+      notify.error(t('production.batches_detail.message_a5f5b350e633'));
     }
 
     if (timelineRes.status === 'fulfilled' && timelineRes.value.success) {
@@ -417,7 +416,7 @@ function goToProcessEntry() {
   if (planId) {
     router.push({ path: '/production/plans', query: { openProcessEntryPlan: String(planId) } });
   } else {
-    ElMessage.info(t('production.batches_detail.message_2217bdbc8668'));
+    notify.info(t('production.batches_detail.message_2217bdbc8668'));
     router.push('/production/plans');
   }
 }
@@ -998,9 +997,9 @@ async function submitReversal() {
     reversalDialogVisible.value = false;
 
     if (res.data && (res.data as { status?: string }).status === 'DONE') {
-      ElMessage.success(t('production.batches_detail.message_1c2ea2268861'));
+      notify.success(t('production.batches_detail.message_1c2ea2268861'));
     } else {
-      ElMessage.success(t('production.batches_detail.message_f897b33a9024'));
+      notify.success(t('production.batches_detail.message_f897b33a9024'));
     }
     // 刷新详情页数据
     loadData();
@@ -1027,7 +1026,7 @@ function goToReversalList() {
 </script>
 
 <template>
-  <div class="page-wrapper" v-loading="loading">
+  <div class="page-wrapper" :aria-busy="loading ? 'true' : undefined">
     <!-- Empty state -->
     <UCard v-if="!loading && !batch" >
       <UEmpty :description="t('production.batches_detail.description_d340b4b35eec')">
@@ -1039,7 +1038,7 @@ function goToReversalList() {
       <!-- Header -->
       <div class="detail-header">
         <div class="header-left">
-          <CompatButton :icon="ArrowLeft" @click="goBack">{{ t('production.batches_detail.action_572cf45ba436') }}</CompatButton>
+          <CompatButton icon="i-lucide-arrow-left" @click="goBack">{{ t('production.batches_detail.action_572cf45ba436') }}</CompatButton>
           <h2 class="batch-title">{{ batch.batchNumber }}</h2>
           <UBadge variant="soft" v-if="isSettlementHistory" color="info" size="lg">
             {{ evidenceText('production.batchHistory.archived') }}
@@ -1069,7 +1068,7 @@ function goToReversalList() {
           >{{ t('production.batches_detail.action_05963ba6f90b') }}</UButton>
           <!-- Bug2 修复: 本页只读, 报工/工时录入入口在生产计划页, 头部加直达按钮 (次入口, 主提示见下方 banner) -->
           <UButton v-if="canOpenPlanEntry" color="success" variant="outline" @click="goToProcessEntry">{{ t('production.batches_detail.action_520fbde6f905') }}</UButton>
-          <CompatButton :icon="Refresh" @click="loadData">{{ t('production.batches_detail.action_aee887434131') }}</CompatButton>
+          <CompatButton icon="i-lucide-refresh-cw" @click="loadData">{{ t('production.batches_detail.action_aee887434131') }}</CompatButton>
         </div>
       </div>
 
@@ -1850,7 +1849,7 @@ function goToReversalList() {
               <!-- 负责人始终只读展示；写入口统一走带确认与结果回读的对话框。 -->
               <div class="task-assignee" @click.stop>
                 <span v-if="task.assignedTo != null" class="task-assignee-text">
-                  <span style="vertical-align: middle; margin-right: 2px"><User /></span>
+                  <span style="vertical-align: middle; margin-right: 2px"><UIcon name="i-lucide-user" /></span>
                   {{ task.assignedToName || '#' + task.assignedTo }}
                 </span>
                 <span v-else class="task-assignee-empty">{{ t('production.batches_detail.text_52496e5aeff4') }}</span>
@@ -2091,7 +2090,7 @@ function goToReversalList() {
       width="760px"
       append-to-body
     >
-      <div v-loading="orderYieldLoading">
+      <div :aria-busy="orderYieldLoading ? 'true' : undefined">
         <CompatAlert
           v-if="orderYieldError"
           :title="orderYieldError"
@@ -2537,7 +2536,7 @@ function goToReversalList() {
   display: inline-block;
   padding: 2px 8px;
   border-radius: 4px;
-  background: var(--el-color-info-light-9, #f4f4f5);
+  background: var(--cs-surface-subtle);
   color: var(--text-color-primary, var(--cs-text));
   font-size: 12px;
 }

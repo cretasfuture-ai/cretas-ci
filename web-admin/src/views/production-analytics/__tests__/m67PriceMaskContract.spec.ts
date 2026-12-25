@@ -1,9 +1,18 @@
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { flushPromises, mount } from '@vue/test-utils';
 import ElementPlus from 'element-plus';
 import { afterEach, expect, it, vi } from 'vitest';
 import M67YieldCost from '../M67YieldCost.vue';
 
 const get = vi.hoisted(() => vi.fn());
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/api/request', () => ({ get }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: { batchNumber: 'PB' } }) }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'FACT' }) }));
@@ -45,7 +54,7 @@ it.each([
     } };
     return { success: false };
   });
-  const wrapper = mount(M67YieldCost, { global: { plugins: [ElementPlus] } });
+  const wrapper = mount(M67YieldCost, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
   try {
     await flushPromises();
     expect(get).toHaveBeenCalledWith(batch + '/cost-breakdown');

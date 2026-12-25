@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CompatDatePicker, CompatDialog, CompatForm, CompatFormItem, CompatOption, CompatSelect, CompatTag } from '@/components/compat';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { useProductionFeedback } from '../../productionFeedback';
+const { notify, confirmBox } = useProductionFeedback();
 
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
@@ -113,7 +114,7 @@ async function runMark(row: ProcessTimeLimitStatus, action: () => Promise<void>)
 async function startThaw(row: ProcessTimeLimitStatus): Promise<void> {
   const batch = row.batchNumber ?? t('production.process_time_limit_panel.text_5a4dd048e270');
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('production.process_time_limit_panel.text_0e510524d5e5'),
       t('production.process_time_limit_panel.text_d1962a964276', { value1: String(batch) }),
       { type: 'warning', confirmButtonText: t('production.process_time_limit_panel.text_8ef1e6841871'), cancelButtonText: t('production.process_time_limit_panel.text_2cd0f3be8738') },
@@ -203,7 +204,7 @@ async function submitForceRelease(): Promise<void> {
     await forceReleaseStartMissing(props.factoryId, {
       targetType: row.targetType, targetId: row.targetId, workflowPortId, planId: props.planId, reason,
     });
-    ElMessage.success(t('production.process_time_limit_panel.force_release_done_dbaecd7554cb'));
+    notify.success(t('production.process_time_limit_panel.force_release_done_dbaecd7554cb'));
   } catch (e) {
     handleCatchError(e, t('production.process_time_limit_panel.force_release_failed_1f9ea47b497d'));
   } finally {

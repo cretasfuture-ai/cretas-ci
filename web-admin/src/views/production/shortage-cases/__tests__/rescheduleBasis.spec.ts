@@ -14,6 +14,14 @@ const salesCase = vi.hoisted(() => ({
   closedAt: null, createdAt: '2026-11-04T00:17:31',
 }));
 
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/api/shortageCases', () => ({
   listShortageCases: vi.fn().mockResolvedValue({ success: true, data: [salesCase] }),
   getShortageCase: vi.fn().mockResolvedValue({

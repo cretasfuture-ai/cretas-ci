@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CompatAlert, CompatButton, CompatDatePicker, CompatEmpty, CompatOption, CompatSelect, CompatTable, CompatTableColumn } from '@/components/compat';
 /**
  * ProductionAnalysis.vue — 生产数据分析
  *
@@ -8,8 +9,8 @@
  * gold_read_cache 由 Python 层自动处理，前端无需额外操作。
  */
 import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue';
-import { ElMessage } from 'element-plus';
-import { Refresh } from '@element-plus/icons-vue';
+import { useProductionFeedback } from '@/views/production/productionFeedback';
+const { notify } = useProductionFeedback();
 import echarts from '@/utils/echarts';
 import { useAuthStore } from '@/store/modules/auth';
 import { getProductionDashboard, type KPIItem, type ProductionDashboard } from '@/api/productionAnalytics';
@@ -80,11 +81,11 @@ async function loadKpi(query: ReturnType<typeof getQueryDates>, current: () => b
     if (res.success && res.data) {
       dashboard.value = res.data;
     } else {
-      ElMessage.warning(res.message || '加载 KPI 失败');
+      notify.warning(res.message || '加载 KPI 失败');
     }
   } catch (e: unknown) {
     if (!current()) return;
-    if (!(e as { actionHint?: unknown })?.actionHint) ElMessage.error('加载生产 KPI 失败');
+    if (!(e as { actionHint?: unknown })?.actionHint) notify.error('加载生产 KPI 失败');
     console.error(e);
   }
 }
@@ -131,7 +132,7 @@ const _goldErrorShown = ref(false);
 function maybeShowGoldError() {
   if (gold.loadError.value && !_goldErrorShown.value) {
     _goldErrorShown.value = true;
-    ElMessage.error({ message: gold.loadError.value, duration: 0, showClose: true });
+    notify.error({ message: gold.loadError.value, duration: 0, showClose: true });
   }
 }
 
@@ -474,12 +475,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="production-analysis" v-loading="loading">
+  <div class="production-analysis" :aria-busy="loading ? 'true' : undefined">
     <!-- 顶部控件 -->
     <div class="toolbar">
       <h2 class="page-title">生产数据分析 <span v-if="!external.data.value && gold.hasAnyData.value" class="data-badge">· gold 数据源</span></h2>
       <div class="toolbar-actions">
-        <el-date-picker
+        <CompatDatePicker
           v-model="dateRange"
           type="daterange"
           range-separator="至"
@@ -491,7 +492,7 @@ onBeforeUnmount(() => {
           @change="onDateChange"
           style="width: 280px"
         />
-        <el-select
+        <CompatSelect
           v-if="!external.data.value && productOptions.length"
           v-model="selectedProducts"
           multiple
@@ -505,16 +506,16 @@ onBeforeUnmount(() => {
           data-testid="production-product-filter"
           style="width: 240px"
         >
-          <el-option v-for="o in productOptions" :key="o.value" :label="o.label" :value="o.value" />
-        </el-select>
-        <el-button :icon="Refresh" @click="loadData" aria-label="刷新生产数据" circle />
+          <CompatOption v-for="o in productOptions" :key="o.value" :label="o.label" :value="o.value" />
+        </CompatSelect>
+        <CompatButton icon="i-lucide-refresh-cw" @click="loadData" aria-label="刷新生产数据" circle />
       </div>
     </div>
 
-    <el-alert v-if="external.error.value" :title="external.error.value" type="warning" :closable="false" />
+    <CompatAlert v-if="external.error.value" :title="external.error.value" type="warning" :closable="false" />
     <BlacklakeProductionAnalysis v-if="external.data.value" :data="external.data.value"
       :factory-id="factoryId" :date-range="externalDateRange" />
-    <el-empty v-else-if="configuredSource" v-loading="loading"
+    <CompatEmpty v-else-if="configuredSource" :aria-busy="loading ? 'true' : undefined"
       :description="!loading && !external.error.value ? t('common.blacklakeProduction.periodEmpty') : ''" />
     <template v-else>
     <!-- KPI 卡片 -->
@@ -541,21 +542,21 @@ onBeforeUnmount(() => {
       <div class="chart-card">
         <div class="chart-title">日产出趋势 <span class="chart-source">gold</span></div>
         <div v-show="hasTrendData" ref="trendChartRef" class="chart-body" />
-        <el-empty v-if="!hasTrendData && !gold.loading.value" description="该期暂无生产报工数据（gold ETL 需先跑报工）" :image-size="80" class="chart-empty" />
+        <CompatEmpty v-if="!hasTrendData && !gold.loading.value" description="该期暂无生产报工数据（gold ETL 需先跑报工）" :image-size="80" class="chart-empty" />
         <!-- Insight: LINE TREND (factory, xDim:time, yMetric:quantity, gold totalActualQty) -->
         <ChartInsight :insight="prodTrendInsight" :loading="prodTrendInsightLoading" depth="detailed" />
       </div>
       <div class="chart-card">
         <div class="chart-title">{{ t('common.bizHub.cost.yieldTrend') }} <span class="chart-source">gold</span></div>
         <div v-show="hasYieldData" ref="yieldChartRef" class="chart-body" />
-        <el-empty v-if="!hasYieldData && !gold.loading.value" :description="t('common.bizHub.cost.yieldMissingOutput')" :image-size="80" class="chart-empty" />
+        <CompatEmpty v-if="!hasYieldData && !gold.loading.value" :description="t('common.bizHub.cost.yieldMissingOutput')" :image-size="80" class="chart-empty" />
         <!-- Insight: LINE TREND (factory, xDim:time, yMetric:pct, gold avgYieldRate) -->
         <ChartInsight :insight="prodYieldInsight" :loading="prodYieldInsightLoading" depth="detailed" />
       </div>
       <div class="chart-card">
         <div class="chart-title">产品实际产出对比 <span class="chart-source">gold</span></div>
         <div v-show="hasProductData" ref="productChartRef" class="chart-body" />
-        <el-empty v-if="!hasProductData && !gold.loading.value" description="该期暂无产品产出数据" :image-size="80" class="chart-empty" />
+        <CompatEmpty v-if="!hasProductData && !gold.loading.value" description="该期暂无产品产出数据" :image-size="80" class="chart-empty" />
         <!-- Insight: BAR RANKING (factory, xDim:product, yMetric:quantity, gold totalActualQty) -->
         <ChartInsight :insight="prodProductInsight" :loading="prodProductInsightLoading" depth="detailed" />
       </div>
@@ -565,7 +566,7 @@ onBeforeUnmount(() => {
           <span v-if="processPie.otherUnits.length" class="chart-unit-note">{{ processPie.otherUnits.join('、') }} 单位的产出未计入此图</span>
         </div>
         <div v-show="hasProcessData" ref="processChartRef" class="chart-body" />
-        <el-empty v-if="!hasProcessData" description="该期暂无工序数据" :image-size="80" class="chart-empty" />
+        <CompatEmpty v-if="!hasProcessData" description="该期暂无工序数据" :image-size="80" class="chart-empty" />
         <!-- Insight: PIE PROPORTION (factory, xDim:category, yMetric:quantity) -->
         <ChartInsight :insight="prodProcessInsight" :loading="prodProcessInsightLoading" depth="detailed" />
       </div>
@@ -574,18 +575,18 @@ onBeforeUnmount(() => {
     <!-- 明细表格 (gold product-cost-compare) -->
     <div class="detail-section" v-if="detailData.length">
       <h3>产品明细数据 <span class="chart-source">gold</span></h3>
-      <el-table empty-text="暂无数据" :data="detailData" stripe border size="small" style="width: 100%">
-        <el-table-column prop="index" label="#" width="50" align="center" />
-        <el-table-column prop="productName" label="产品" min-width="140" />
-        <el-table-column prop="output" label="实际产出(kg)" width="120" align="right" />
-        <el-table-column prop="good" label="良品(kg)" width="100" align="right" />
-        <el-table-column prop="yieldRate" :label="t('common.bizHub.cost.yield')" width="90" align="center" />
-        <el-table-column prop="reportCount" label="批次数" width="80" align="center" />
-      </el-table>
+      <CompatTable empty-text="暂无数据" :data="detailData" stripe border size="small" style="width: 100%">
+        <CompatTableColumn prop="index" label="#" width="50" align="center" />
+        <CompatTableColumn prop="productName" label="产品" min-width="140" />
+        <CompatTableColumn prop="output" label="实际产出(kg)" width="120" align="right" />
+        <CompatTableColumn prop="good" label="良品(kg)" width="100" align="right" />
+        <CompatTableColumn prop="yieldRate" :label="t('common.bizHub.cost.yield')" width="90" align="center" />
+        <CompatTableColumn prop="reportCount" label="批次数" width="80" align="center" />
+      </CompatTable>
     </div>
 
     <!-- 空状态: 无任何 gold 数据且 KPI 也为空 -->
-    <el-empty
+    <CompatEmpty
       v-if="!loading && !gold.hasAnyData.value && !dashboard?.kpis?.length"
       description="暂无生产数据 — 请先提交生产报工并确认 gold ETL 已运行"
     />

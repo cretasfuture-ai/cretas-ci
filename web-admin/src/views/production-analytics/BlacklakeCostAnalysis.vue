@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CompatAlert, CompatButton, CompatDrawer, CompatEmpty, CompatInput, CompatPagination, CompatSelect, CompatTable, CompatTableColumn, CompatTag, CompatTooltip } from '@/components/compat';
 import { computed, inject, onBeforeUnmount, ref, watch, watchEffect } from 'vue';
 import { routeLocationKey } from 'vue-router';
 import type { ExternalCostData, ExternalCostMetrics, ExternalIssueQuantity, ExternalMaterialIssue, ExternalWorkOrderCost } from '@/api/smartbi/factoryGold';
@@ -249,16 +250,16 @@ onBeforeUnmount(() => {
       </span>
       <RouterLink v-if="canViewPrice && !data.permissionMessage"
         :to="{ path: '/smart-bi/analysis', query: { tab: 'query', mode: 'factory', source: 'business' } }">自由问数出图</RouterLink>
-      <el-tag v-if="data.stale" type="warning" effect="plain">数据未更新</el-tag>
+      <CompatTag v-if="data.stale" type="warning" effect="plain">数据未更新</CompatTag>
     </div>
     <BlacklakeCostOverview v-if="!data.permissionMessage" :factory-id="factoryId" :can-view-price="canViewPrice" :show-unit-costs="summaryView" />
-    <el-alert v-if="data.permissionMessage || !canViewPrice"
+    <CompatAlert v-if="data.permissionMessage || !canViewPrice"
       :title="data.permissionMessage || '当前身份没有成本查看权限'" type="warning" :closable="false" show-icon />
-    <el-empty v-else-if="!data.summary" :description="data.costCollectedAt || data.issueCollectedAt
+    <CompatEmpty v-else-if="!data.summary" :description="data.costCollectedAt || data.issueCollectedAt
       ? '所选期间暂无黑湖工单成本和生产领料' : '尚未收到黑湖工单成本或生产领料快照'" />
     <template v-else-if="!summaryView">
       <div class="kpis">
-        <el-card v-for="{ key, label, missingKey, missingLabel } in moneyFields" :key="key" shadow="never">
+        <UCard v-for="{ key, label, missingKey, missingLabel } in moneyFields" :key="key">
           <div class="metric-label">{{ label }}</div>
           <strong>{{ money(data.summary[key]) }}</strong>
           <p v-if="key === 'totalCost' && data.summary.costUnreliableOrders"
@@ -270,8 +271,8 @@ onBeforeUnmount(() => {
           <p v-if="data.summary[missingKey]" class="basis">
             {{ missingLabel }} {{ data.summary[missingKey] }} 单，未计入合计
           </p>
-        </el-card>
-        <el-card shadow="never">
+        </UCard>
+        <UCard>
           <div class="metric-label">平均单位成本</div>
           <p v-if="data.summary.unitCosts.length" class="basis">黑湖单价按同单位的实际产出量加权</p>
           <div v-for="item in data.summary.unitCosts" :key="item.unit" class="unit-cost">
@@ -284,7 +285,7 @@ onBeforeUnmount(() => {
           <p v-if="data.summary.unitCostMissingOrders" class="basis">
             单位成本缺失 {{ data.summary.unitCostMissingOrders }} 单，未计入平均
           </p>
-        </el-card>
+        </UCard>
       </div>
       <p class="basis">
         总成本取黑湖工单汇总 · 不含制费（黑湖未提供） ·
@@ -304,7 +305,7 @@ onBeforeUnmount(() => {
         材料成本按工单成本日期汇总。领料金额按明细计价，包括期间内领料（含未纳入成本汇总或未关联工单的记录）及所选工单的跨期领料。
       </p>
 
-      <el-card v-if="!detailsOnly && data.daily.length" shadow="never">
+      <UCard v-if="!detailsOnly && data.daily.length">
         <template #header><h3>每日成本趋势</h3></template>
         <div ref="trend" class="cost-chart" role="img" aria-label="每日总成本、材料成本与人工成本趋势" />
         <p v-if="materialCreditDays.length" class="basis">
@@ -317,22 +318,22 @@ onBeforeUnmount(() => {
         <BlacklakeChartAnalysis :chart="trendInsight" :factory-id="factoryId" metric="每日工单总成本"
           :basis="`${basis} 含冲销或负成本工单的日期保留在图上，未纳入分析。`"
           :data-version="dataVersion" can-view-finance />
-      </el-card>
+      </UCard>
 
       <BlacklakeUnitCostChart v-if="!detailsOnly" :data="data" :factory-id="factoryId" :date-range="dateRange" />
       <div class="cost-filters" data-testid="blacklake-cost-filters">
-        <el-input v-model="productQuery" clearable :placeholder="t('common.blacklakeCost.filter.productPlaceholder')"
+        <CompatInput v-model="productQuery" clearable :placeholder="t('common.blacklakeCost.filter.productPlaceholder')"
           :aria-label="t('common.blacklakeCost.filter.product')" data-testid="blacklake-cost-product-search" />
-        <el-tooltip :content="t('common.blacklakeCost.filter.customerUnavailable')" placement="top">
-          <el-select model-value="" disabled :placeholder="t('common.blacklakeCost.filter.customer')"
+        <CompatTooltip :content="t('common.blacklakeCost.filter.customerUnavailable')" placement="top">
+          <CompatSelect model-value="" disabled :placeholder="t('common.blacklakeCost.filter.customer')"
             :aria-label="t('common.blacklakeCost.filter.customer')" data-testid="blacklake-cost-customer-filter" />
-        </el-tooltip>
+        </CompatTooltip>
         <span class="basis">{{ t('common.blacklakeCost.filter.customerUnavailable') }}</span>
         <span v-if="productQuery.trim()" class="basis" data-testid="blacklake-cost-filter-count">
           {{ t('common.blacklakeCost.filter.count', { orders: filteredOrders.length, total: data.workOrders.length }) }}
         </span>
       </div>
-      <el-card v-if="products.length" shadow="never">
+      <UCard v-if="products.length">
         <template #header><h3>{{ t('common.blacklakeCost.productDetails') }}</h3></template>
         <ul class="mobile-cost-details mobile-product-costs" data-testid="blacklake-mobile-product-costs">
           <li v-for="row in products" :key="row.productCode" class="cost-detail">
@@ -368,12 +369,12 @@ onBeforeUnmount(() => {
             </dl>
           </li>
         </ul>
-        <el-table class="desktop-cost-details" :data="products" row-key="productCode" max-height="340" stripe
+        <CompatTable class="desktop-cost-details" :data="products" row-key="productCode" max-height="340" stripe
           :default-sort="{ prop: 'totalCost', order: 'descending' }" @sort-change="productSort = $event">
-          <el-table-column prop="productName" label="产品" min-width="190" sortable="custom">
+          <CompatTableColumn prop="productName" label="产品" min-width="190" sortable="custom">
             <template #default="{ row }">{{ row.productName || row.productCode }}<br><small>{{ row.productCode }}</small></template>
-          </el-table-column>
-          <el-table-column v-for="{ key, label, missingKey, missingLabel } in moneyFields" :key="key"
+          </CompatTableColumn>
+          <CompatTableColumn v-for="{ key, label, missingKey, missingLabel } in moneyFields" :key="key"
             :label="label" align="right" min-width="128" sortable="custom" :prop="key">
             <template #default="{ row }">
               <span :class="{ 'cost-negative': isNegative(row[key]) }">{{ money(row[key]) }}</span>
@@ -382,8 +383,8 @@ onBeforeUnmount(() => {
                 {{ t('common.blacklakeCost.unreliable.productNote', { count: row.costUnreliableOrders }) }}
               </div>
             </template>
-          </el-table-column>
-          <el-table-column prop="unitCosts" label="平均单位成本" min-width="150" sortable="custom">
+          </CompatTableColumn>
+          <CompatTableColumn prop="unitCosts" label="平均单位成本" min-width="150" sortable="custom">
             <template #default="{ row }">
               <div v-for="item in row.unitCosts" :key="item.unit">
                 {{ money(item.cost, 4) }}/{{ item.unit }}
@@ -392,28 +393,28 @@ onBeforeUnmount(() => {
               <template v-if="!row.unitCosts.length">—</template>
               <div v-if="row.unitCostMissingOrders" class="basis">单位成本缺失 {{ row.unitCostMissingOrders }} 单</div>
             </template>
-          </el-table-column>
-          <el-table-column prop="inputByUnit" label="领料投入" min-width="150" sortable="custom">
+          </CompatTableColumn>
+          <CompatTableColumn prop="inputByUnit" label="领料投入" min-width="150" sortable="custom">
             <template #default="{ row }">{{ quantities(row.inputByUnit) }}</template>
-          </el-table-column>
-          <el-table-column prop="yieldRate" label="出成率" align="right" min-width="112" sortable="custom">
+          </CompatTableColumn>
+          <CompatTableColumn prop="yieldRate" label="出成率" align="right" min-width="112" sortable="custom">
             <template #default="{ row }">
               {{ fmtPercent(row.yieldRate) }}
               <div class="basis" title="可比工单的实际产出重量合计 ÷ 对应工单领料重量合计">
                 {{ row.yieldComparableOrders }} / {{ row.workOrderCount }} 单可比
               </div>
             </template>
-          </el-table-column>
-        </el-table>
-      </el-card>
+          </CompatTableColumn>
+        </CompatTable>
+      </UCard>
 
-      <el-card shadow="never">
+      <UCard>
         <template #header><h3>{{ t('common.blacklakeCost.detail.heading') }}</h3></template>
         <ul v-if="orderCards.length" class="mobile-cost-details" data-testid="blacklake-mobile-work-orders">
           <li v-for="order in orderCards" :key="order.code" class="cost-detail clickable" @click="openOrder(order.row)">
             <strong>{{ order.name }}</strong>
-            <div class="basis">{{ order.code }} <el-tag v-if="isBlacklakeTestOrder(order.code)" type="warning">{{ t('common.blacklakeCost.testOrderTag') }}</el-tag>
-              <el-tag v-if="order.row.costUnreliable" type="danger" effect="plain">{{ t('common.blacklakeCost.unreliable.tag') }}</el-tag></div>
+            <div class="basis">{{ order.code }} <CompatTag v-if="isBlacklakeTestOrder(order.code)" type="warning">{{ t('common.blacklakeCost.testOrderTag') }}</CompatTag>
+              <CompatTag v-if="order.row.costUnreliable" type="danger" effect="plain">{{ t('common.blacklakeCost.unreliable.tag') }}</CompatTag></div>
             <dl>
               <div v-for="field in order.fields" :key="field.label">
                 <dt>{{ field.label }}</dt>
@@ -435,10 +436,10 @@ onBeforeUnmount(() => {
           </li>
         </ul>
         <p class="basis">{{ t('common.blacklakeCost.detail.rowHint') }}</p>
-        <el-table :data="orders" row-key="workOrderCode" max-height="460" stripe class="clickable-rows"
+        <CompatTable :data="orders" row-key="workOrderCode" max-height="460" stripe class="clickable-rows"
           :class="{ 'desktop-cost-details': orderCards.length }" data-testid="blacklake-cost-orders"
           :empty-text="t('common.blacklakeCost.detail.empty')" @sort-change="sortOrders" @row-click="openOrder">
-          <el-table-column type="expand" width="36">
+          <CompatTableColumn type="expand" width="36">
             <template #default="{ row }">
               <div class="process-labor" data-testid="blacklake-process-labor">
                 <h4>{{ t('common.blacklakeCost.detail.processLabor.heading') }} · {{ row.workOrderCode }}</h4>
@@ -463,19 +464,19 @@ onBeforeUnmount(() => {
                 <p v-if="processLabor(row).length" class="basis">{{ t('common.blacklakeCost.detail.processLabor.basis') }}</p>
               </div>
             </template>
-          </el-table-column>
-          <el-table-column prop="costDate" label="日期" width="105" sortable="custom" />
-          <el-table-column prop="workOrderCode" label="工单号" min-width="132" sortable="custom">
-            <template #default="{ row }">{{ row.workOrderCode }} <el-tag v-if="isBlacklakeTestOrder(row.workOrderCode)" type="warning">{{ t('common.blacklakeCost.testOrderTag') }}</el-tag>
-              <el-tag v-if="row.costUnreliable" type="danger" effect="plain" data-testid="blacklake-cost-unreliable-tag">{{ t('common.blacklakeCost.unreliable.tag') }}</el-tag></template>
-          </el-table-column>
-          <el-table-column prop="productName" label="产品" min-width="154" sortable="custom">
+          </CompatTableColumn>
+          <CompatTableColumn prop="costDate" label="日期" width="105" sortable="custom" />
+          <CompatTableColumn prop="workOrderCode" label="工单号" min-width="132" sortable="custom">
+            <template #default="{ row }">{{ row.workOrderCode }} <CompatTag v-if="isBlacklakeTestOrder(row.workOrderCode)" type="warning">{{ t('common.blacklakeCost.testOrderTag') }}</CompatTag>
+              <CompatTag v-if="row.costUnreliable" type="danger" effect="plain" data-testid="blacklake-cost-unreliable-tag">{{ t('common.blacklakeCost.unreliable.tag') }}</CompatTag></template>
+          </CompatTableColumn>
+          <CompatTableColumn prop="productName" label="产品" min-width="154" sortable="custom">
             <template #default="{ row }">{{ row.productName || row.productCode }}<br><small>{{ row.productCode }}</small></template>
-          </el-table-column>
-          <el-table-column prop="outputQty" label="产出" min-width="86" sortable="custom">
+          </CompatTableColumn>
+          <CompatTableColumn prop="outputQty" label="产出" min-width="86" sortable="custom">
             <template #default="{ row }">{{ quantity(row.outputQty, row.outputUnit) }}</template>
-          </el-table-column>
-          <el-table-column v-for="{ key, label } in moneyFields" :key="key" :prop="key" :label="label"
+          </CompatTableColumn>
+          <CompatTableColumn v-for="{ key, label } in moneyFields" :key="key" :prop="key" :label="label"
             align="right" min-width="98" sortable="custom">
             <template #default="{ row }">
               <span :class="{ 'cost-negative': isNegative(row[key]) }">{{ money(row[key]) }}</span>
@@ -486,57 +487,57 @@ onBeforeUnmount(() => {
                 {{ t('common.blacklakeCost.unreliable.mismatch') }}
               </div>
             </template>
-          </el-table-column>
-          <el-table-column prop="unitCost" :label="t('common.blacklakeCost.detail.unitCost')" align="right" min-width="100" sortable="custom">
+          </CompatTableColumn>
+          <CompatTableColumn prop="unitCost" :label="t('common.blacklakeCost.detail.unitCost')" align="right" min-width="100" sortable="custom">
             <template #default="{ row }"><span :class="{ 'cost-negative': isNegative(row.unitCost) }">{{ orderUnitCost(row) }}</span></template>
-          </el-table-column>
-          <el-table-column prop="inputByUnit" label="领料投入" min-width="124" sortable="custom">
+          </CompatTableColumn>
+          <CompatTableColumn prop="inputByUnit" label="领料投入" min-width="124" sortable="custom">
             <template #default="{ row }">{{ quantities(row.inputByUnit) }}</template>
-          </el-table-column>
-          <el-table-column prop="yieldRate" label="出成率" align="right" min-width="114" sortable="custom">
+          </CompatTableColumn>
+          <CompatTableColumn prop="yieldRate" label="出成率" align="right" min-width="114" sortable="custom">
             <template #default="{ row }">{{ orderYield(row) }}</template>
-          </el-table-column>
-        </el-table>
-        <el-pagination v-if="filteredOrders.length > pageSize" v-model:current-page="orderPage"
+          </CompatTableColumn>
+        </CompatTable>
+        <CompatPagination v-if="filteredOrders.length > pageSize" v-model:current-page="orderPage"
           :page-size="pageSize" :total="filteredOrders.length" :pager-count="5" layout="total, prev, pager, next" size="small" />
-      </el-card>
+      </UCard>
 
-      <el-card shadow="never">
+      <UCard>
         <template #header><h3>生产领料投入</h3></template>
-        <el-table :data="issues" row-key="lineId" max-height="460" stripe class="clickable-rows" data-testid="blacklake-cost-issues"
+        <CompatTable :data="issues" row-key="lineId" max-height="460" stripe class="clickable-rows" data-testid="blacklake-cost-issues"
           empty-text="所选期间及相关工单暂无生产领料" @sort-change="sortIssues" @row-click="openIssueOrder">
-          <el-table-column prop="issueDate" label="领料日" width="112" sortable="custom" />
-          <el-table-column prop="workOrderCode" label="工单号" min-width="140" sortable="custom">
-            <template #default="{ row }">{{ row.workOrderCode || '未关联' }} <el-tag v-if="isBlacklakeTestIssue(row)" type="warning">{{ t('common.blacklakeCost.testOrderTag') }}</el-tag></template>
-          </el-table-column>
-          <el-table-column prop="materialName" label="物料" min-width="195" sortable="custom">
+          <CompatTableColumn prop="issueDate" label="领料日" width="112" sortable="custom" />
+          <CompatTableColumn prop="workOrderCode" label="工单号" min-width="140" sortable="custom">
+            <template #default="{ row }">{{ row.workOrderCode || '未关联' }} <CompatTag v-if="isBlacklakeTestIssue(row)" type="warning">{{ t('common.blacklakeCost.testOrderTag') }}</CompatTag></template>
+          </CompatTableColumn>
+          <CompatTableColumn prop="materialName" label="物料" min-width="195" sortable="custom">
             <template #default="{ row }">{{ row.materialName || row.materialCode }}<br><small>{{ row.materialCode }}</small></template>
-          </el-table-column>
-          <el-table-column prop="quantity" label="数量" min-width="108" sortable="custom">
+          </CompatTableColumn>
+          <CompatTableColumn prop="quantity" label="数量" min-width="108" sortable="custom">
             <template #default="{ row }">{{ quantity(row.quantity, row.unit) }}</template>
-          </el-table-column>
-          <el-table-column prop="effectiveUnitPrice" label="成本单价" align="right" min-width="116" sortable="custom">
+          </CompatTableColumn>
+          <CompatTableColumn prop="effectiveUnitPrice" label="成本单价" align="right" min-width="116" sortable="custom">
             <template #default="{ row }">
               <span v-if="row.negativeUnitPrice != null" class="cost-negative" data-testid="blacklake-issue-negative-price">{{ money(row.negativeUnitPrice, 4) }}</span>
               <template v-else>{{ money(row.effectiveUnitPrice, 4) }}</template>
             </template>
-          </el-table-column>
-          <el-table-column prop="issueCost" label="计入金额" align="right" min-width="116" sortable="custom">
+          </CompatTableColumn>
+          <CompatTableColumn prop="issueCost" label="计入金额" align="right" min-width="116" sortable="custom">
             <template #default="{ row }"><span :class="{ 'cost-negative': isNegative(row.issueCost) }">{{ money(row.issueCost) }}</span></template>
-          </el-table-column>
-          <el-table-column prop="priceSource" label="单价来源" min-width="122" sortable="custom">
+          </CompatTableColumn>
+          <CompatTableColumn prop="priceSource" label="单价来源" min-width="122" sortable="custom">
             <template #default="{ row }">{{ priceSources[row.priceSource as keyof typeof priceSources] }}</template>
-          </el-table-column>
-        </el-table>
-        <el-pagination v-if="filteredIssues.length > pageSize" v-model:current-page="issuePage"
+          </CompatTableColumn>
+        </CompatTable>
+        <CompatPagination v-if="filteredIssues.length > pageSize" v-model:current-page="issuePage"
           :page-size="pageSize" :total="filteredIssues.length" layout="total, prev, pager, next" size="small" />
-      </el-card>
+      </UCard>
     </template>
-    <el-drawer v-model="orderDrawerOpen" size="min(720px, 96vw)" append-to-body data-testid="blacklake-cost-order-drawer"
+    <CompatDrawer v-model="orderDrawerOpen" size="min(720px, 96vw)" append-to-body data-testid="blacklake-cost-order-drawer"
       :title="selectedOrder ? t('common.blacklakeCost.drawer.title', { code: selectedOrder.workOrderCode }) : ''">
       <template v-if="selectedOrder">
         <p><strong>{{ selectedOrder.productName || selectedOrder.productCode }}</strong> · {{ selectedOrder.productCode }} · {{ selectedOrder.costDate }}</p>
-        <el-alert v-if="selectedOrder.costUnreliable" type="error" :closable="false" show-icon data-testid="blacklake-cost-drawer-unreliable"
+        <CompatAlert v-if="selectedOrder.costUnreliable" type="error" :closable="false" show-icon data-testid="blacklake-cost-drawer-unreliable"
           :title="t('common.blacklakeCost.unreliable.drawer', { value: money(selectedOrder.rawTotalCost ?? null) })" />
         <dl class="drawer-fields">
           <div v-for="{ key } in moneyFields" :key="key">
@@ -547,7 +548,7 @@ onBeforeUnmount(() => {
           <div><dt>{{ t('common.blacklakeCost.detail.unitCost') }}</dt><dd>{{ orderUnitCost(selectedOrder) }}</dd></div>
           <div><dt>{{ t('common.blacklakeCost.detail.yield') }}</dt><dd>{{ orderYield(selectedOrder) }}</dd></div>
         </dl>
-        <el-button v-if="askAi" type="primary" data-testid="blacklake-cost-drawer-ask" @click="askOrder">{{ t('common.blacklakeCost.drawer.ask') }}</el-button>
+        <CompatButton v-if="askAi" type="primary" data-testid="blacklake-cost-drawer-ask" @click="askOrder">{{ t('common.blacklakeCost.drawer.ask') }}</CompatButton>
         <h4>{{ t('common.blacklakeCost.drawer.issues', { count: selectedIssues.length }) }}</h4>
         <table class="drawer-issues">
           <thead><tr>
@@ -562,7 +563,7 @@ onBeforeUnmount(() => {
           </tr></tbody>
         </table>
       </template>
-    </el-drawer>
+    </CompatDrawer>
   </section>
 </template>
 

@@ -34,14 +34,14 @@ vi.mock('@/api/request', () => ({
   get: (...args: unknown[]) => harness.get(...args),
   post: (...args: unknown[]) => harness.post(...args),
 }));
-vi.mock('element-plus', () => ({
-  ElMessage: Object.assign(vi.fn(), { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() }),
-  ElMessageBox: { confirm: (...a: unknown[]) => harness.confirm(...a) },
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() },
+    confirmBox: (...a: unknown[]) => harness.confirm(...a),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
-vi.mock('@/components/compat/messages', async () => {
-  const { ElMessage, ElMessageBox } = await import('element-plus');
-  return { useCompatMessages: () => ({ ElMessage, ElMessageBox }) };
-});
 
 import PriceAdjustmentList from '../PriceAdjustmentList.vue';
 

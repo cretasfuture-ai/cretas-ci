@@ -9,6 +9,14 @@ import { flushPromises, mount } from '@vue/test-utils';
 const writable = new Set<string>();
 let stage = 'WAITING_SUPPLY';
 
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/api/shortageCases', () => ({
   listShortageCases: vi.fn().mockResolvedValue({ success: true, data: [] }),
   getShortageCase: vi.fn().mockImplementation(() => Promise.resolve({

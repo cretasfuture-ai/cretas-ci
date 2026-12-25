@@ -50,6 +50,14 @@ vi.mock('@/views/procurement/procurementFeedback', () => ({
     promptBox: vi.fn(),
   }),
 }));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 import BatchesList from '@/views/production/batches/list.vue';
 import SalesOrderList from '@/views/sales/orders/list.vue';

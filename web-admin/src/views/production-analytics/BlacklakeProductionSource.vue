@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CompatAlert, CompatTag } from '@/components/compat';
 import { computed } from 'vue';
 import type { ExternalProductionData } from '@/api/smartbi/factoryGold';
 
@@ -13,9 +14,9 @@ const collectedAt = computed(() => new Intl.DateTimeFormat('zh-CN', {
     <div class="blacklake-source__details">
       <strong>数据来源　{{ data.sourceLabel }}</strong>
       <span>快照采集　<time :datetime="data.snapshotCollectedAt">{{ collectedAt }}</time>（北京时间）</span>
-      <el-tag v-if="data.stale" type="warning" effect="plain">数据未更新</el-tag>
+      <CompatTag v-if="data.stale" type="warning" effect="plain">数据未更新</CompatTag>
     </div>
-    <el-alert :title="`出成率与生产成本 · ${data.unavailableMessage}`" type="info" :closable="false" show-icon />
+    <CompatAlert :title="`出成率与生产成本 · ${data.unavailableMessage}`" type="info" :closable="false" show-icon />
   </div>
 </template>
 

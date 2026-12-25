@@ -89,14 +89,15 @@ class PurchaseOrderSupplyChangeContractTest {
 
     /**
      * 新增状态流转要在这里过一遍: 进出在途口径的走 saveAndAnnounceSupplyChange; 其余裸保存是草稿写入 / 改价 /
-     * 口径内部流转 (转待财务复核) / 收完转完成, 收货引起的变化由 MaterialReceivedEvent 负责。
+     * 费用分摊 (allocateOrderCosts, 不改状态或在途量) / 口径内部流转 (转待财务复核) / 收完转完成,
+     * 收货引起的变化由 MaterialReceivedEvent 负责。
      */
     @Test
     void everyOrderSaveIsAccountedFor() throws IOException {
         String source = Files.readString(SOURCE, StandardCharsets.UTF_8);
 
         assertThat(count(source, "saveAndAnnounceSupplyChange\\(order\\)")).isEqualTo(10);
-        assertThat(count(source, "purchaseOrderRepository\\.save\\((order|newOrder)\\)")).isEqualTo(11);
+        assertThat(count(source, "purchaseOrderRepository\\.save\\((order|newOrder)\\)")).isEqualTo(13);
     }
 
     private static long count(String source, String regex) {

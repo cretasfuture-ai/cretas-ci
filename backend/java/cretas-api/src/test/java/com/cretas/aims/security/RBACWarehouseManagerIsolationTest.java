@@ -72,7 +72,10 @@ class RBACWarehouseManagerIsolationTest {
             "priceUnit",
             // unit↔priceUnit 换算因子快照 (比率, 不是钱), 用于让历史订单总额不受后续
             // 主数据换算率变更影响 —— 单独暴露换算比率不泄露单价数值。
-            "quantityToPriceFactor"
+            "quantityToPriceFactor",
+            // B039: 费用分摊审计时间与操作人 ID (非金额字段；运费/杂费/分摊额/落地单价均已标 @PriceSensitive).
+            "costAllocatedAt",
+            "costAllocatedBy"
     );
 
     /**

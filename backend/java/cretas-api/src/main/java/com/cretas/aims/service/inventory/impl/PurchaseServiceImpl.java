@@ -2191,7 +2191,8 @@ public class PurchaseServiceImpl implements PurchaseService {
             throw new BusinessException(400, "费用分摊请求不能为空");
         }
         if (request.getVersion() != null && !request.getVersion().equals(order.getVersion())) {
-            throw new BusinessException(409, "采购订单已被其他人修改，请刷新后重试");
+            throw new BusinessException(409, "采购订单已被其他人修改，请刷新后重试")
+                    .withHint("请刷新采购订单后重新提交费用分摊");
         }
 
         BigDecimal rawFreight = request.getFreightCost() != null ? request.getFreightCost() : BigDecimal.ZERO;

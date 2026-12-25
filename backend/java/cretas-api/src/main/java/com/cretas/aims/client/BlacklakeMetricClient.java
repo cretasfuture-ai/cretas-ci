@@ -1,6 +1,7 @@
 package com.cretas.aims.client;
 
 import com.cretas.aims.config.smartbi.PythonSmartBIConfig;
+import com.cretas.aims.security.AuthenticatedActor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -15,8 +16,11 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -35,7 +39,24 @@ import java.util.concurrent.TimeUnit;
 public class BlacklakeMetricClient {
 
     static final String PATH = "/api/internal/smartbi/blacklake-metric/query";
+    static final String OPERATIONAL_SUMMARY_PATH = "/api/internal/smartbi/blacklake-metric/operational-summary";
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
+
+    public record UnitTotal(String unit, BigDecimal goodQty, BigDecimal defectQty) { }
+
+    public record OperationalSummary(
+            String status,
+            String collectedAt,
+            boolean stale,
+            int reportDays,
+            long reportCount,
+            int processCount,
+            int productCount,
+            int rowCount,
+            long nonzeroDefectRows,
+            BigDecimal defectRatePct,
+            List<UnitTotal> unitTotals
+    ) { }
 
     private final PythonSmartBIConfig config;
     private final OkHttpClient http;
@@ -90,6 +111,77 @@ public class BlacklakeMetricClient {
             }
             return answer;
         }
+    }
+
+    /** 结构化读取黑湖非金额生产/不良汇总 (支持定时任务 system 身份), 失败抛 IOException。 */
+    public OperationalSummary operationalSummary(String factoryId, LocalDate from, LocalDate to) throws IOException {
+        if (internalSecret.isEmpty()) {
+            throw new IOException("INTERNAL_API_SECRET not configured");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("factoryId", factoryId);
+        body.put("startDate", from.toString());
+        body.put("endDate", to.toString());
+
+        PythonAnalysisIdentity identity = AuthenticatedActor.fromCurrentExecution().isPresent()
+                ? PythonAnalysisIdentity.forFactory(factoryId)
+                : PythonAnalysisIdentity.forJob(factoryId);
+        Request.Builder builder = new Request.Builder()
+                .url(config.getUrl() + OPERATIONAL_SUMMARY_PATH)
+                .post(RequestBody.create(objectMapper.writeValueAsString(body), JSON))
+                .header("X-Internal-Secret", internalSecret);
+        identity.apply(builder, true);
+
+        try (Response resp = http.newCall(builder.build()).execute()) {
+            String text = resp.body() != null ? resp.body().string() : "";
+            if (!resp.isSuccessful()) {
+                throw new IOException("blacklake operational-summary HTTP " + resp.code());
+            }
+            Map<?, ?> parsed = objectMapper.readValue(text, Map.class);
+            if (!Boolean.TRUE.equals(parsed.get("success")) || !(parsed.get("data") instanceof Map<?, ?> data)) {
+                throw new IOException("blacklake operational-summary invalid payload");
+            }
+            List<UnitTotal> units = new ArrayList<>();
+            Object rawUnits = data.get("unitTotals");
+            if (rawUnits instanceof List<?> list) {
+                for (Object item : list) {
+                    if (item instanceof Map<?, ?> u) {
+                        units.add(new UnitTotal(
+                                String.valueOf(u.get("unit")),
+                                toDecimal(u.get("goodQty")),
+                                toDecimal(u.get("defectQty"))
+                        ));
+                    }
+                }
+            }
+            return new OperationalSummary(
+                    String.valueOf(data.get("status")),
+                    data.get("collectedAt") instanceof String s ? s : null,
+                    Boolean.TRUE.equals(data.get("stale")),
+                    toInt(data.get("reportDays")),
+                    toLong(data.get("reportCount")),
+                    toInt(data.get("processCount")),
+                    toInt(data.get("productCount")),
+                    toInt(data.get("rowCount")),
+                    toLong(data.get("nonzeroDefectRows")),
+                    toDecimal(data.get("defectRatePct")),
+                    List.copyOf(units)
+            );
+        }
+    }
+
+    private static BigDecimal toDecimal(Object value) {
+        if (value == null) return null;
+        String s = String.valueOf(value).trim();
+        return s.isEmpty() || "null".equals(s) ? null : new BigDecimal(s);
+    }
+
+    private static int toInt(Object value) {
+        return value instanceof Number n ? n.intValue() : 0;
+    }
+
+    private static long toLong(Object value) {
+        return value instanceof Number n ? n.longValue() : 0L;
     }
 
     private static String currentBearer() {

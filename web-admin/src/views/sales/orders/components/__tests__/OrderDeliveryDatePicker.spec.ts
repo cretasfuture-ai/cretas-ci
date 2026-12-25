@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
-import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import OrderDeliveryDatePicker from '../OrderDeliveryDatePicker.vue';
 import { parseOrderDeliveryDate } from '../orderDeliveryDate';
 
@@ -18,7 +18,7 @@ describe('order delivery calendar date input', () => {
   it('normalizes typed values, rejects invalid edits, and permits clearing', async () => {
     const wrapper = mount(OrderDeliveryDatePicker, {
       props: { modelValue: '2026-08-19', 'onUpdate:modelValue': value => wrapper.setProps({ modelValue: value }) },
-      global: { plugins: [ElementPlus] },
+      global: { stubs: nuxtPilotStubs },
     });
     const input = wrapper.get('input[aria-label="交货日期"]');
     await input.setValue('20260820');

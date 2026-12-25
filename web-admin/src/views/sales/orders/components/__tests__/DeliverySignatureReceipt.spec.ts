@@ -1,6 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
-import ElementPlus, { ElImage } from 'element-plus';
 import DeliverySignatureReceipt from '../DeliverySignatureReceipt.vue';
 import { listAttachments, getAttachmentDownloadUrl, getBusinessFileUrl, type Attachment } from '@/api/attachment';
 
@@ -14,7 +13,20 @@ const props = { factoryId: 'TEST-A', deliveryId: 'S1', photoUrls: ['https://exam
 const attachment: Attachment = { id: 'A1', factoryId: 'TEST-A', entityType: 'SHIPMENT', entityId: 'S1',
   fileName: 'test.png', fileUrl: props.photoUrls[0], fileSize: 100, fileType: 'image/png', fileCategory: 'SIGNATURE',
   fileStorage: 'OSS', uploadedBy: 1, uploadedAt: props.signedAt, uploadSource: 'WEB' };
-const open = (overrides = {}) => mount(DeliverySignatureReceipt, { props: { ...props, ...overrides }, global: { plugins: [ElementPlus] } });
+const open = (overrides = {}) => mount(DeliverySignatureReceipt, {
+  props: { ...props, ...overrides },
+  global: {
+    stubs: {
+      CompatDescriptions: { template: '<div><slot /></div>' },
+      CompatDescriptionsItem: { props: ['label'], template: '<div><span>{{ label }}</span><slot /></div>' },
+      CompatSkeleton: { template: '<div />' },
+      CompatAlert: { props: ['title'], template: '<div role="alert">{{ title }}<slot /></div>' },
+      CompatEmpty: { props: ['description'], template: '<div>{{ description }}</div>' },
+      CompatButton: { template: '<button @click="$emit(\'click\')"><slot /></button>', emits: ['click'] },
+      CompatDialog: { props: ['modelValue', 'title'], template: '<div v-if="modelValue" role="dialog"><slot /></div>' },
+    },
+  },
+});
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(listAttachments).mockResolvedValue({ success: true, data: [attachment] });
@@ -29,7 +41,10 @@ describe('已保存签收凭证只读查看', () => {
     expect(wrapper.text()).toContain('验收签收员');
     expect(wrapper.text()).toContain('09:45:37');
     expect(wrapper.text()).toContain('测试凭证');
-    expect(wrapper.findComponent(ElImage).props('previewSrcList')).toEqual(['https://example.invalid/fresh.png?test=1']);
+    expect(wrapper.get('img').attributes('src')).toBe('https://example.invalid/fresh.png?test=1');
+    await wrapper.get('figure button').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[role="dialog"] img').attributes('src')).toBe('https://example.invalid/fresh.png?test=1');
     expect(wrapper.find('input[type=file]').exists()).toBe(false);
     expect(wrapper.text()).not.toContain('保存凭证并确认签收');
     expect(wrapper.text()).not.toContain('删除');
@@ -41,7 +56,7 @@ describe('已保存签收凭证只读查看', () => {
     const wrapper = open(); await flushPromises();
     expect(wrapper.text()).toContain('签收凭证加载失败');
     expect(getAttachmentDownloadUrl).not.toHaveBeenCalled();
-    expect(wrapper.findComponent(ElImage).exists()).toBe(false);
+    expect(wrapper.find('img').exists()).toBe(false);
     wrapper.unmount();
   });
   it('selects the saved proof instead of another image uploaded to the same shipment', async () => {
@@ -58,7 +73,7 @@ describe('已保存签收凭证只读查看', () => {
     const wrapper = open(); await flushPromises();
     expect(wrapper.text()).toContain('签收凭证加载失败');
     await wrapper.get('button').trigger('click'); await flushPromises();
-    expect(wrapper.findComponent(ElImage).exists()).toBe(true);
+    expect(wrapper.find('img').exists()).toBe(true);
     wrapper.unmount();
   });
   it('does not invent an image for a legacy record without stored proof', async () => {
@@ -76,7 +91,7 @@ describe('已保存签收凭证只读查看', () => {
     await flushPromises();
     expect(getBusinessFileUrl).toHaveBeenCalledWith('/TEST-A/sales/deliveries/S1/signature-photos/0/download-url');
     expect(getAttachmentDownloadUrl).not.toHaveBeenCalled();
-    expect(wrapper.findComponent(ElImage).props('src')).toBe('https://example.invalid/fresh.png?sig=standalone');
+    expect(wrapper.get('img').attributes('src')).toBe('https://example.invalid/fresh.png?sig=standalone');
     expect(wrapper.html()).not.toContain(warehouseUrl);
     wrapper.unmount();
   });

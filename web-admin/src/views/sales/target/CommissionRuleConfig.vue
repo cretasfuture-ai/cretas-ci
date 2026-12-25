@@ -3,7 +3,20 @@
 // HJ Round 13 §15 业绩 6 项: 提成规则配置 (sales/customerType nullable for most-specific match).
 // 防呆 R1: percentage 0-100 (input :max).
 import { ref, computed, onMounted } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
 import { handleCatchError } from '@/utils/errorToast';
 import {
   listRules,
@@ -14,6 +27,8 @@ import {
 } from '@/api/salesTarget';
 import { useAuthStore } from '@/store/modules/auth';
 import { toDateString } from '@/utils/dateFormat';
+
+const { notify, confirmBox } = useSalesFeedback();
 
 const auth = useAuthStore();
 const currentUserId = computed<number | null>(() =>
@@ -73,15 +88,15 @@ function openEdit(row: CommissionRule): void {
 
 async function onSubmit(): Promise<void> {
   if (currentUserId.value === null) {
-    ElMessage.warning('未取得当前用户身份');
+    notify.warning('未取得当前用户身份');
     return;
   }
   if (form.value.percentage == null || form.value.percentage < 0 || form.value.percentage > 100) {
-    ElMessage.warning('百分比必须 0-100');
+    notify.warning('百分比必须 0-100');
     return;
   }
   if (!form.value.effectiveFrom) {
-    ElMessage.warning('请选择生效日');
+    notify.warning('请选择生效日');
     return;
   }
   try {
@@ -92,7 +107,7 @@ async function onSubmit(): Promise<void> {
         effectiveTo: form.value.effectiveTo || null,
         active: form.value.active,
       });
-      ElMessage.success('规则已更新');
+      notify.success('规则已更新');
     } else {
       await createRule({
         salesId: form.value.salesId,
@@ -102,7 +117,7 @@ async function onSubmit(): Promise<void> {
         effectiveTo: form.value.effectiveTo || null,
         createdBy: currentUserId.value,
       });
-      ElMessage.success('规则已创建');
+      notify.success('规则已创建');
     }
     dialogOpen.value = false;
     await load();
@@ -113,13 +128,13 @@ async function onSubmit(): Promise<void> {
 
 async function onDelete(row: CommissionRule): Promise<void> {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认删除规则 (销售员=${row.salesId ?? '所有'} / 客户类型=${row.customerType ?? '所有'} / ${row.percentage}%)?`,
       '删除规则',
       { type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消' },
     );
     await deleteRule(row.id);
-    ElMessage.success('已删除');
+    notify.success('已删除');
     await load();
   } catch (e) {
     if (e === 'cancel' || (e instanceof Error && e.message === 'cancel')) return;
@@ -138,52 +153,52 @@ onMounted(load);
         most-specific wins: 销售员+客户类型 &gt; 销售员 &gt; 客户类型 &gt; 通用 — HJ Round 13 §15 业绩 6 项
       </p>
       <div class="action-bar">
-        <el-button type="primary" @click="openCreate">+ 新建规则</el-button>
+        <CompatButton type="primary" @click="openCreate">+ 新建规则</CompatButton>
       </div>
     </div>
 
-    <el-table v-loading="loading" :data="rules" border>
-      <el-table-column label="销售员 ID" width="120">
+    <CompatTable :loading="loading" :data="rules" border>
+      <CompatTableColumn label="销售员 ID" width="120">
         <template #default="{ row }">{{ row.salesId ?? '所有' }}</template>
-      </el-table-column>
-      <el-table-column label="客户类型" width="120">
+      </CompatTableColumn>
+      <CompatTableColumn label="客户类型" width="120">
         <template #default="{ row }">{{ row.customerType ?? '所有' }}</template>
-      </el-table-column>
-      <el-table-column label="百分比" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn label="百分比" width="100">
         <template #default="{ row }">{{ row.percentage }}%</template>
-      </el-table-column>
-      <el-table-column prop="effectiveFrom" label="生效日" width="140" />
-      <el-table-column label="结束日" width="140">
+      </CompatTableColumn>
+      <CompatTableColumn prop="effectiveFrom" label="生效日" width="140" />
+      <CompatTableColumn label="结束日" width="140">
         <template #default="{ row }">{{ row.effectiveTo ?? '永久' }}</template>
-      </el-table-column>
-      <el-table-column label="启用" width="80">
+      </CompatTableColumn>
+      <CompatTableColumn label="启用" width="80">
         <template #default="{ row }">
-          <el-tag :type="row.active ? 'success' : 'info'">{{ row.active ? '启用' : '关闭' }}</el-tag>
+          <CompatTag :type="row.active ? 'success' : 'info'">{{ row.active ? '启用' : '关闭' }}</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column label="操作" width="200" fixed="right">
+      </CompatTableColumn>
+      <CompatTableColumn label="操作" width="200" fixed="right">
         <template #default="{ row }">
-          <el-button size="small" @click="openEdit(row)">编辑</el-button>
-          <el-button size="small" type="danger" @click="onDelete(row)">删除</el-button>
+          <CompatButton size="small" @click="openEdit(row)">编辑</CompatButton>
+          <CompatButton size="small" type="danger" @click="onDelete(row)">删除</CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
-    <el-dialog
+    <CompatDialog
       v-model="dialogOpen"
       :title="editingId ? '编辑提成规则' : '新建提成规则'"
       width="500px"
     >
-      <el-form label-width="120px">
-        <el-form-item label="销售员 ID">
-          <el-input-number v-model="form.salesId" :min="0" controls-position="right" />
+      <CompatForm label-width="120px">
+        <CompatFormItem label="销售员 ID">
+          <CompatInputNumber v-model="form.salesId" :min="0" controls-position="right" />
           <span style="color: #999; font-size: 12px; margin-left: 8px">留空 = 适用所有销售员</span>
-        </el-form-item>
-        <el-form-item label="客户类型">
-          <el-input v-model="form.customerType" placeholder="留空 = 适用所有客户类型" />
-        </el-form-item>
-        <el-form-item label="百分比" required>
-          <el-input-number
+        </CompatFormItem>
+        <CompatFormItem label="客户类型">
+          <CompatInput v-model="form.customerType" placeholder="留空 = 适用所有客户类型" />
+        </CompatFormItem>
+        <CompatFormItem label="百分比" required>
+          <CompatInputNumber
             v-model="form.percentage"
             :min="0"
             :max="100"
@@ -192,22 +207,22 @@ onMounted(load);
             controls-position="right"
           />
           <span style="color: #999; font-size: 12px; margin-left: 8px">0-100, R1 防呆</span>
-        </el-form-item>
-        <el-form-item label="生效日" required>
-          <el-date-picker v-model="form.effectiveFrom" type="date" value-format="YYYY-MM-DD" />
-        </el-form-item>
-        <el-form-item label="结束日">
-          <el-date-picker v-model="form.effectiveTo" type="date" value-format="YYYY-MM-DD" placeholder="留空 = 永久" />
-        </el-form-item>
-        <el-form-item label="启用">
-          <el-switch v-model="form.active" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="生效日" required>
+          <CompatDatePicker v-model="form.effectiveFrom" type="date" value-format="YYYY-MM-DD" />
+        </CompatFormItem>
+        <CompatFormItem label="结束日">
+          <CompatDatePicker v-model="form.effectiveTo" type="date" value-format="YYYY-MM-DD" placeholder="留空 = 永久" />
+        </CompatFormItem>
+        <CompatFormItem label="启用">
+          <CompatSwitch v-model="form.active" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogOpen = false">取消</el-button>
-        <el-button type="primary" @click="onSubmit">保存</el-button>
+        <CompatButton @click="dialogOpen = false">取消</CompatButton>
+        <CompatButton type="primary" @click="onSubmit">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -216,7 +231,7 @@ onMounted(load);
   padding: 16px;
   .header { margin-bottom: 16px;
     h2 { margin: 0; }
-    .subtitle { color: #909399; margin: 4px 0 12px; font-size: 13px; }
+    .subtitle { color: var(--cs-muted); margin: 4px 0 12px; font-size: 13px; }
     .action-bar { margin-top: 8px; }
   }
 }

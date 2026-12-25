@@ -16,7 +16,7 @@
           {{ customer.name }}{{ customer.customerCode ? ` (${customer.customerCode})` : '' }}
         </UBadge>
       </span>
-      <CompatButton :icon="Message" type="primary" disabled @click="onSendAttempt">
+      <CompatButton icon="i-lucide-mail" type="primary" disabled @click="onSendAttempt">
         {{ t('sales.customers_detail_tabs_emailstab.action_be59ab18211b') }}
       </CompatButton>
     </div>
@@ -49,12 +49,10 @@
 
 <script setup lang="ts">
 import { CompatAlert, CompatButton, CompatEmpty } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
+const { notify } = useSalesFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
-
-import { Message } from '@element-plus/icons-vue';
 
 import { useRouter, useRoute } from 'vue-router';
 import type { Customer } from '@/api/customer';
@@ -69,9 +67,8 @@ const route = useRoute();
 
 function onSendAttempt() {
   // 4 位一体: sticky + 后端 message 风格 + next action
-  ElMessage({
+  notify.warning({
     message: t('sales.customers_detail_tabs_emailstab.message_b27b5a6c8f6d'),
-    type: 'warning',
     duration: 0,
     showClose: true,
   });

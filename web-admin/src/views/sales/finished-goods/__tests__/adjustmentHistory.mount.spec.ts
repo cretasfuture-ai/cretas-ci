@@ -1,9 +1,17 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import ElementPlus from 'element-plus';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { loadLocaleModule } from '@/i18n';
 import FinishedGoodsDetail from '../detail.vue';
 
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 const requests = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('@/api/request', () => ({ get: requests.get, post: vi.fn(), put: vi.fn() }));
 vi.mock('vue-router', () => ({
@@ -38,7 +46,15 @@ describe('成品批次调整历史', () => {
       id: 1, adjustmentQuantity: -2.5, beforeProduced: 8, afterProduced: 5.5,
       reason: 'QA-count', createdAt: '2026-11-26T15:20:00',
     }] });
-    const wrapper = mount(FinishedGoodsDetail, { global: { plugins: [ElementPlus] } });
+    const wrapper = mount(FinishedGoodsDetail, {
+      global: {
+        stubs: {
+          ...nuxtPilotStubs,
+          UCard: { template: '<div><slot name="header" /><slot /></div>' },
+          UIcon: { template: '<i />' },
+        },
+      },
+    });
     try {
       await flushPromises();
       expect(requests.get).toHaveBeenNthCalledWith(2, `${detailPath}/adjustments`, { _silent: true });
@@ -51,7 +67,15 @@ describe('成品批次调整历史', () => {
 
   it('shows a load error when the adjustment endpoint fails', async () => {
     requests.get.mockRejectedValueOnce(new Error('offline'));
-    const wrapper = mount(FinishedGoodsDetail, { global: { plugins: [ElementPlus] } });
+    const wrapper = mount(FinishedGoodsDetail, {
+      global: {
+        stubs: {
+          ...nuxtPilotStubs,
+          UCard: { template: '<div><slot name="header" /><slot /></div>' },
+          UIcon: { template: '<i />' },
+        },
+      },
+    });
     try {
       await flushPromises();
       expect(wrapper.text()).toContain('无法读取调整历史');

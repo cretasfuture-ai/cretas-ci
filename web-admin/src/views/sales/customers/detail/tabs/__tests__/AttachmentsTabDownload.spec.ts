@@ -15,7 +15,10 @@ import { customerTabStubs } from './customerTabStubs';
 
 vi.mock('@/api/request', () => ({ get: vi.fn() }));
 vi.mock('@/api/attachment', () => ({ getAttachmentDownloadUrl: vi.fn() }));
-vi.mock('element-plus', () => ({ ElMessage: vi.fn() }));
+const salesNotify = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }));
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({ notify: salesNotify, confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn() }),
+}));
 vi.mock('@/utils/errorToast', () => ({
   handleCatchError: vi.fn(),
   getErrorMessage: (e: unknown, f: string) => (e instanceof Error ? e.message : f),
@@ -126,7 +129,6 @@ it('hands a backend refusal (e.g. cross-factory 403) to the shared error toast a
 });
 
 it('tells the user when the browser blocks the new window instead of failing silently', async () => {
-  const { ElMessage } = await import('element-plus');
   openSpy.mockImplementation(() => null);
   const wrapper = await mountTab();
 
@@ -134,6 +136,6 @@ it('tells the user when the browser blocks the new window instead of failing sil
   await flushPromises();
 
   expect(getAttachmentDownloadUrl).not.toHaveBeenCalled();
-  expect(ElMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('新窗口') }));
+  expect(salesNotify.error).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('新窗口') }));
   wrapper.unmount();
 });

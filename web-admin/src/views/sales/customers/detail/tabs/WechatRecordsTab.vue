@@ -6,7 +6,7 @@
 
   防呆 (per fool-proof-design.md):
     - R2 (context): dialog header 含 客户名 + 已有 N 条
-    - R3 (dropdown): direction 必为 INBOUND / OUTBOUND / INTERNAL (el-select 非自由文本)
+    - R3 (dropdown): direction 必为 INBOUND / OUTBOUND / INTERNAL (CompatSelect 非自由文本)
     - R4 (idempotent): 后端 5min dedup, 409 actionHint → 跳转高亮已有记录
     - R5 (dead-end): 空状态显 "去新增第一条微信记录" button
 
@@ -19,62 +19,61 @@
     <div class="toolbar">
       <span class="title">微信记录 (手工补录)</span>
       <div class="actions">
-        <el-button :icon="Refresh" @click="fetchList" :loading="state === 'loading'">刷新</el-button>
-        <el-button type="primary" :icon="Plus" @click="openCreateDialog">新增微信记录</el-button>
+        <CompatButton icon="i-lucide-refresh-cw" @click="fetchList" :loading="state === 'loading'">刷新</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-plus" @click="openCreateDialog">新增微信记录</CompatButton>
       </div>
     </div>
 
-    <el-skeleton v-if="state === 'loading'" :rows="5" animated />
+    <CompatSkeleton v-if="state === 'loading'" :rows="5" animated />
 
     <!-- 防呆 R5: 空状态附 next action button -->
-    <el-empty v-else-if="state === 'empty'" description="暂无微信记录" :image-size="80">
-      <el-button type="primary" @click="openCreateDialog">去新增第一条微信记录</el-button>
-    </el-empty>
+    <CompatEmpty v-else-if="state === 'empty'" description="暂无微信记录" :image-size="80">
+      <CompatButton type="primary" @click="openCreateDialog">去新增第一条微信记录</CompatButton>
+    </CompatEmpty>
 
     <div v-else-if="state === 'error'" class="error-panel">
-      <el-result icon="error" :title="errorMsg">
+      <CompatResult icon="error" :title="errorMsg">
         <template #extra>
-          <el-button type="primary" @click="fetchList">重试</el-button>
+          <CompatButton type="primary" @click="fetchList">重试</CompatButton>
         </template>
-      </el-result>
+      </CompatResult>
     </div>
 
     <template v-else>
       <!-- Timeline 时间线展示 (符合聊天记录视觉直觉) -->
-      <el-timeline class="wechat-timeline">
-        <el-timeline-item
+      <CompatTimeline class="wechat-timeline">
+        <CompatTimelineItem
           v-for="row in records"
           :key="row.id"
           :timestamp="formatDate(row.recordTime)"
           placement="top"
-          :type="timelineColor(row.direction)"
         >
-          <el-card shadow="hover" class="wechat-card" :class="cardClass(row.direction)">
+          <UCard class="wechat-card" :class="cardClass(row.direction)">
             <template #header>
               <div class="card-header">
-                <el-tag size="small" :type="dirTagType(row.direction)">
+                <CompatTag size="small" :type="dirTagType(row.direction)">
                   {{ dirLabel(row.direction) }}
-                </el-tag>
+                </CompatTag>
                 <span class="recorder">{{ row.createdByName || `用户 #${row.createdBy}` }}</span>
                 <span v-if="row.contactPerson" class="contact-person">
                   联系人: {{ row.contactPerson }}
                 </span>
                 <div class="card-actions">
-                  <el-button link type="primary" @click="openEditDialog(row)">编辑</el-button>
-                  <el-button link type="danger" @click="confirmDelete(row)">删除</el-button>
+                  <CompatButton link type="primary" @click="openEditDialog(row)">编辑</CompatButton>
+                  <CompatButton link type="danger" @click="confirmDelete(row)">删除</CompatButton>
                 </div>
               </div>
             </template>
             <div class="message-content">{{ row.messageContent }}</div>
             <div v-if="row.remark" class="remark">
-              <el-tag size="small" type="info" effect="plain">备注</el-tag>
+              <CompatTag size="small" type="info" effect="plain">备注</CompatTag>
               <span>{{ row.remark }}</span>
             </div>
-          </el-card>
-        </el-timeline-item>
-      </el-timeline>
+          </UCard>
+        </CompatTimelineItem>
+      </CompatTimeline>
 
-      <el-pagination
+      <CompatPagination
         class="pagination"
         background
         layout="prev, pager, next, total"
@@ -86,14 +85,14 @@
     </template>
 
     <!-- 防呆 R2: dialog header 含 客户名 + 已有 N 条 -->
-    <el-dialog
+    <CompatDialog
       v-model="dialogVisible"
       :title="dialogTitle"
       width="640px"
       :close-on-click-modal="false"
       destroy-on-close
     >
-      <el-alert
+      <CompatAlert
         v-if="!editingId"
         type="info"
         :closable="false"
@@ -102,11 +101,11 @@
         :description="`已有 ${totalElements} 条历史记录. 5 分钟内重复内容会被拒收 (防呆 R4).`"
         style="margin-bottom: 16px"
       />
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
+      <CompatForm ref="formRef" :model="form" :rules="rules" label-width="100px">
         <!-- 防呆 R3 dropdown — 3 options enforced, no free text -->
-        <el-form-item label="方向" prop="direction">
-          <el-select v-model="form.direction" placeholder="请选择消息方向" style="width: 100%">
-            <el-option
+        <CompatFormItem label="方向" prop="direction">
+          <CompatSelect v-model="form.direction" placeholder="请选择消息方向" style="width: 100%">
+            <CompatOption
               v-for="d in WECHAT_DIRECTIONS"
               :key="d.value"
               :value="d.value"
@@ -116,17 +115,17 @@
               <span style="margin-left: 8px; color: var(--el-text-color-secondary); font-size: 12px">
                 ({{ d.value }})
               </span>
-            </el-option>
-          </el-select>
+            </CompatOption>
+          </CompatSelect>
           <div class="hint">
             <span v-if="form.direction === 'INBOUND'">客户主动发消息给业务员</span>
             <span v-else-if="form.direction === 'OUTBOUND'">业务员主动联系客户</span>
             <span v-else-if="form.direction === 'INTERNAL'">业务员自记工作笔记 (不发给客户)</span>
           </div>
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="消息内容" prop="messageContent">
-          <el-input
+        <CompatFormItem label="消息内容" prop="messageContent">
+          <CompatInput
             v-model="form.messageContent"
             type="textarea"
             :rows="5"
@@ -134,41 +133,60 @@
             maxlength="2000"
             show-word-limit
           />
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="联系人" prop="contactPerson">
-          <el-input v-model="form.contactPerson" placeholder="对方联系人 (可选)" />
-        </el-form-item>
+        <CompatFormItem label="联系人" prop="contactPerson">
+          <CompatInput v-model="form.contactPerson" placeholder="对方联系人 (可选)" />
+        </CompatFormItem>
 
-        <el-form-item label="记录时间" prop="recordTime">
-          <el-date-picker
+        <CompatFormItem label="记录时间" prop="recordTime">
+          <CompatDatePicker
             v-model="form.recordTime"
             type="datetime"
             placeholder="默认当前时间"
             value-format="YYYY-MM-DDTHH:mm:ss"
             style="width: 100%"
           />
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="备注" prop="remark">
-          <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="可选" maxlength="500" show-word-limit />
-        </el-form-item>
-      </el-form>
+        <CompatFormItem label="备注" prop="remark">
+          <CompatInput v-model="form.remark" type="textarea" :rows="2" placeholder="可选" maxlength="500" show-word-limit />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitLoading" @click="submitForm">
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="submitLoading" @click="submitForm">
           {{ editingId ? '保存修改' : '提交' }}
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { Refresh, Plus } from '@element-plus/icons-vue';
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatPagination,
+  CompatResult,
+  CompatSelect,
+  CompatSkeleton,
+  CompatTag,
+  CompatTimeline,
+  CompatTimelineItem,
+  type CompatFormInstance,
+  type CompatFormRules,
+} from '@/components/compat';
 import { useAuthStore } from '@/store/modules/auth';
 import { storeToRefs } from 'pinia';
 import {
@@ -191,6 +209,7 @@ const props = defineProps<{
   customer: Customer | null;
 }>();
 
+const { notify, confirmBox } = useSalesFeedback();
 const router = useRouter();
 const authStore = useAuthStore();
 const { factoryId, user } = storeToRefs(authStore);
@@ -205,7 +224,7 @@ const pageSize = 20;
 const dialogVisible = ref(false);
 const editingId = ref<number | null>(null);
 const submitLoading = ref(false);
-const formRef = ref<FormInstance | null>(null);
+const formRef = ref<CompatFormInstance | null>(null);
 
 interface WechatForm {
   direction: WechatDirection;
@@ -223,7 +242,7 @@ const form = ref<WechatForm>({
   remark: '',
 });
 
-const rules: FormRules = {
+const rules: CompatFormRules = {
   direction: [{ required: true, message: '请选择消息方向', trigger: 'change' }],
   messageContent: [
     { required: true, message: '请输入消息内容', trigger: 'blur' },
@@ -245,12 +264,6 @@ const dialogTitle = computed(() => {
 function formatDate(s?: string): string {
   if (!s) return '—';
   return new Date(s).toLocaleString('zh-CN', { hour12: false });
-}
-
-function timelineColor(d: WechatDirection): 'success' | 'primary' | 'info' {
-  if (d === 'INBOUND') return 'success';
-  if (d === 'OUTBOUND') return 'primary';
-  return 'info';
 }
 
 function cardClass(d: WechatDirection): string {
@@ -285,7 +298,7 @@ function handleError(e: any) {
     state.value = 'error';
     errorMsg.value = backendMsg || '加载失败';
     // 4 位一体: sticky + 后端 message 原文 + showClose
-    ElMessage({ message: errorMsg.value, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: errorMsg.value, duration: 0, showClose: true });
   }
   console.error('[CustomerDetail/WechatRecordsTab] fetch failed:', e);
 }
@@ -333,7 +346,7 @@ async function submitForm() {
           remark: form.value.remark || undefined,
         };
         await updateWechatRecord(factoryId.value, props.customerId, editingId.value, body);
-        ElMessage.success('已更新');
+        notify.success('已更新');
       } else {
         // 拿当前登录 user 作为 createdBy
         const u = user.value;
@@ -350,7 +363,7 @@ async function submitForm() {
           remark: form.value.remark || undefined,
         };
         await createWechatRecord(factoryId.value, props.customerId, body);
-        ElMessage.success('微信记录已创建');
+        notify.success('微信记录已创建');
       }
       dialogVisible.value = false;
       await fetchList();
@@ -361,7 +374,7 @@ async function submitForm() {
       const actionHint = e?.response?.data?.actionHint;
       if (status === 409 && actionHint) {
         try {
-          await ElMessageBox.confirm(
+          await confirmBox(
             `${backendMsg} 是否跳转查看?`,
             '操作冲突',
             { type: 'warning', confirmButtonText: '查看', cancelButtonText: '取消' },
@@ -372,9 +385,8 @@ async function submitForm() {
         }
       } else {
         // 4 位一体
-        ElMessage({
+        notify.error({
           message: backendMsg,
-          type: 'error',
           duration: 0,
           showClose: true,
         });
@@ -390,7 +402,7 @@ async function confirmDelete(row: WechatRecord) {
   // 防呆 R2 context: confirm 含 客户名 + 内容片段
   const preview = (row.messageContent || '').substring(0, 30);
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确定删除「${props.customer?.name || '客户'}」的微信记录?\n\n内容: ${preview}${row.messageContent.length > 30 ? '...' : ''}`,
       '删除确认',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
@@ -401,11 +413,11 @@ async function confirmDelete(row: WechatRecord) {
   if (!factoryId.value) return;
   try {
     await deleteWechatRecord(factoryId.value, props.customerId, row.id);
-    ElMessage.success('已删除');
+    notify.success('已删除');
     await fetchList();
   } catch (e: any) {
     const backendMsg = e?.response?.data?.message || e?.message || '删除失败';
-    ElMessage({ message: backendMsg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: backendMsg, duration: 0, showClose: true });
   }
 }
 

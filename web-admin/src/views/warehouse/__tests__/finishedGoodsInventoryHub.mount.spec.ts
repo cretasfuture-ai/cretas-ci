@@ -40,6 +40,14 @@ vi.mock('@/api/request', () => ({
   del: vi.fn(),
 }));
 
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('echarts-wordcloud', () => ({}));
 
 // Existing tabs remain covered by their own hub regression. This test keeps the

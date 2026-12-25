@@ -57,7 +57,7 @@ onMounted(load);
     <CompatAlert v-if="amountsHidden" :title="amountsNote" type="info" :closable="false" show-icon style="margin-bottom: 16px" />
     <CompatAlert v-if="error" :title="error" type="error" :closable="false" show-icon style="margin-bottom: 16px" />
 
-    <CompatTable class="cs-table" v-loading="loading" :data="rows" stripe>
+    <CompatTable class="cs-table" :loading="loading" :data="rows" stripe>
       <CompatTableColumn prop="rank" :label="t('sales.reports_customer_rank.label_6570a98f2850')" width="80" />
       <CompatTableColumn prop="customerName" :label="t('sales.reports_customer_rank.label_ad4af312dbc2')" min-width="200" />
       <CompatTableColumn prop="orderCount" :label="t('sales.reports_customer_rank.label_e56cb275b315')" width="100" />

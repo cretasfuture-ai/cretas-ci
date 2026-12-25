@@ -19,10 +19,12 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ path: '/sales/orders', query: {} }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
-vi.mock('@/components/compat/messages', () => ({
-  useCompatMessages: () => ({
-    ElMessage: Object.assign(vi.fn(), { warning: vi.fn(), success: vi.fn(), error: vi.fn() }),
-    ElMessageBox: { confirm: vi.fn() },
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { warning: vi.fn(), success: vi.fn(), error: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
   }),
 }));
 

@@ -31,7 +31,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
-import { ElMessage } from 'element-plus';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
 import { storeToRefs } from 'pinia';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
@@ -47,6 +47,7 @@ interface Attachment {
   createdAt?: string;
 }
 
+const { notify } = useSalesFeedback();
 const props = defineProps<{ customerId: string }>();
 
 const authStore = useAuthStore();
@@ -96,7 +97,7 @@ async function fetchList() {
     } else {
       state.value = 'error';
       errorMsg.value = backendMsg || '加载失败';
-      ElMessage({ message: errorMsg.value, type: 'error', duration: 0, showClose: true });
+      notify.error({ message: errorMsg.value, duration: 0, showClose: true });
     }
     console.error('[CustomerDetail/AttachmentsTab] fetch failed:', e);
   }
@@ -112,7 +113,7 @@ async function download(row: Attachment) {
   if (!factoryId.value || openingId.value) return;
   const target = window.open('about:blank', '_blank');
   if (!target) {
-    ElMessage({ message: t('common.attachmentlist.downloadPopupBlocked'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: t('common.attachmentlist.downloadPopupBlocked'), duration: 0, showClose: true });
     return;
   }
   target.opener = null;

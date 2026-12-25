@@ -689,6 +689,9 @@ class DecisionMatcher:
             return None
         if dist is None:
             exit_metrics.set_luna_failure_reason("no_probs")
+        else:
+            from ai.matcher.local_shadow import maybe_shadow_choice
+            maybe_shadow_choice(messages, choices, dist)
         return dist
 
     async def ask_probability(self, query: str, role: Optional[str],
@@ -705,12 +708,16 @@ class DecisionMatcher:
             record_decision_outcome("decision_predicate", "not_configured")
             return None
         started = time.monotonic()
+        state_text = ask_predicate_text(query, role, history)
         try:
             with llm_caller_context("ai_decision"), utterance_egress():
                 p_ask = await call_decision_predicate(rules or ASK_PREDICATE_RULES,
-                                                      ask_predicate_text(query, role, history),
+                                                      state_text,
                                                       name=ASK_PREDICATE_NAME, timeout=self.luna_timeout_s())
             log_luna_call("ask", started, "ok" if p_ask is not None else "no_probs")
+            if p_ask is not None:
+                from ai.matcher.local_shadow import maybe_shadow_predicate
+                maybe_shadow_predicate(rules or ASK_PREDICATE_RULES, state_text, p_ask)
             return p_ask
         except Exception as ex:  # noqa: BLE001
             reason = exit_metrics.classify_exception(ex)

@@ -632,10 +632,9 @@ public class FormAssistantController {
             throw new BusinessException(403, "权限不足：仅工厂超级管理员可使用此功能").withSeverity("error");
         }
 
-        log.info("AI生成Schema: factoryId={}, entityType={}, userInput={}",
+        log.info("AI生成Schema: factoryId={}, entityType={}, {}",
                 factoryId, request.getEntityType(),
-                request.getUserInput().length() > 50 ?
-                    request.getUserInput().substring(0, 50) + "..." : request.getUserInput());
+                com.cretas.aims.utils.IntentLogPrivacy.intentInputSummary(request.getUserInput()));
 
         // 2. 检查 DashScope 服务是否可用
         if (!formAssistantService.isAvailable()) {

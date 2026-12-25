@@ -332,6 +332,18 @@ public interface ProductionPlanRepository extends JpaRepository<ProductionPlan, 
                                            @Param("endDate") LocalDateTime endDate);
 
     /**
+     * B314/B423/B689: 按产出单位分组汇总指定日期范围内的实际产量, 防止 kg/袋/盒 等不同单位混加或误标 kg。
+     */
+    @Query("SELECT COALESCE(NULLIF(TRIM(p.workflowOutputUnit), ''), p.plannedUnit), SUM(p.actualQuantity) " +
+           "FROM ProductionPlan p WHERE p.factoryId = :factoryId " +
+           "AND p.endTime BETWEEN :startDate AND :endDate " +
+           "AND p.actualQuantity IS NOT NULL " +
+           "GROUP BY COALESCE(NULLIF(TRIM(p.workflowOutputUnit), ''), p.plannedUnit)")
+    List<Object[]> sumOutputByUnitBetweenDates(@Param("factoryId") String factoryId,
+                                               @Param("startDate") LocalDateTime startDate,
+                                               @Param("endDate") LocalDateTime endDate);
+
+    /**
      * 计算指定日期范围内的计划产量
      * 用于 KPI 计算：产量完成率 = 实际产量 / 计划产量
      */

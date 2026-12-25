@@ -158,12 +158,26 @@ public class ToolDispatchService {
                 .anyMatch(n -> n.signum() > 0 && n.scale() <= 0 && n.compareTo(java.math.BigDecimal.valueOf(53)) <= 0);
     }
 
+    private static boolean isEmptyOrDefaultFilterValue(Object value) {
+        if (value == null || Boolean.FALSE.equals(value)) return true;
+        if (value instanceof Collection<?> c) return c.isEmpty();
+        if (value instanceof Map<?, ?> m) return m.isEmpty();
+        if (value instanceof String s) {
+            String trimmed = s.trim();
+            return trimmed.isEmpty()
+                    || "[]".equals(trimmed)
+                    || "null".equalsIgnoreCase(trimmed)
+                    || "false".equalsIgnoreCase(trimmed);
+        }
+        return false;
+    }
+
     private static List<String> unsupportedPeriods(Map<String, Object> schema, Map<String, Object> arguments) {
         Map<?, ?> properties = ReadTurnParameters.properties(schema);
         List<String> unsupported = new ArrayList<>();
         for (String key : List.of("week", "period", "startDate", "endDate")) {
             Object value = arguments.get(key);
-            if (isBlankParam(value)) continue;
+            if (isEmptyOrDefaultFilterValue(value)) continue;
             if (!(properties.get(key) instanceof Map<?, ?> field)
                     || (field.get("enum") instanceof Collection<?> allowed && !allowed.contains(value))) {
                 unsupported.add(String.valueOf(value));
@@ -3901,6 +3915,7 @@ public class ToolDispatchService {
         List<String> remaining = new ArrayList<>();
         for (Object item : conditions) {
             if (!(item instanceof String condition)) continue;
+            if (isEmptyOrDefaultFilterValue(condition)) continue;
             String normalized = LlmParameterGrounding.normalizeText(condition);
             if (normalized.isEmpty()) continue;
             boolean carried = properties.keySet().stream().anyMatch(key -> {

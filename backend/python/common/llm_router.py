@@ -394,6 +394,15 @@ _LOGPROB_VERIFIED: Dict[Tuple[str, str], str] = {
         "2026-11-30 47 B key max_tokens=1 HTTP 200; 读概率读数沿用 C 同型号。",
     ("aliyun_b_vl", "deepseek-v4.1-flash-1017"):
         "2026-11-30 47 B key max_tokens=1 HTTP 200; 读概率读数沿用 A 同型号(temperature=1)。",
+    # 2026-12-25: canada-mini MLX proxy unlocked logprobs (clamped 0..20), reasoning_effort=none, high priority.
+    # Shadow A/B only — intentionally NOT in _LOGPROB_ORDER until cutover approval.
+    ("local_canada", "qwen4:35b-a3b"): (
+        "2026-12-25 47:11437 canada-mini MLX proxy (logprobs 0..20, reasoning_effort=none, high priority): "
+        "top_logprobs=20 99.5ms / 25->20 100.3ms / partial=True tok='B' / partial=False 92.4ms; "
+        "gold300 odd/even 600/600 parsed: "
+        "shi(even=138) @T=0.10 acc 77.5% F1 83.8% rec 92.0% FPR 47.1% AUROC 0.746 (p50 140.7ms/p95 328.7ms), "
+        "steve(even=66) @T=0.60 acc 80.3% F1 73.5% rec 62.1% FPR 5.4% AUROC 0.848 (p50 218.7ms)"
+    ),
 }
 # 链序(人写): 快且稳的在前。只有同时在 `_LOGPROB_VERIFIED` 里的才进池。
 _LOGPROB_ORDER: List[Tuple[str, str]] = [
@@ -469,6 +478,7 @@ _DECISION_ALIYUN_ORDER: List[Tuple[str, str]] = [
 #: B 账号的逻辑名(含旧名 aliyun_b); 计费闸对它们只认 `DECISION_ALIYUN_ALLOWLIST["aliyun_b_vl"]`。
 _B_ACCOUNT_NAMES: frozenset = frozenset({"aliyun_b", "aliyun_b_vl"})
 _CHOICE_PAIR: ContextVar[Optional[Tuple[str, str]]] = ContextVar("choice_pair", default=None)
+_LOCAL_SHADOW_LOGPROBS: ContextVar[bool] = ContextVar("local_shadow_logprobs", default=False)
 STAGE_DECISION_PAIR = ("aliyun_c_vl", "glm-5.4")
 _ACTION_LOGPROB_CONTEXT: ContextVar[bool] = ContextVar("action_logprob_pool", default=False)
 REQUEST_PURPOSE_CALL: ContextVar[bool] = ContextVar("request_purpose_call", default=False)
@@ -549,7 +559,8 @@ def decision_choice_available() -> bool:
 # ⛔ 不放的槽与理由(同一轮读数):
 #   INSIGHTS 10 次里 1 次说错事实(「9 月销量峰值」, 真值 11 月), 阿里云 10/10 无错 ⇒ 阿里云第一;
 #   REVIEW / REASONING 同属长篇解读档, 跟随 INSIGHTS; DECISION 粗选 top3 4/8、交际目的 6/8
-#   (阿里云 8/8、8/8), mini 代理丢弃 logprobs ⇒ 仅作 DECISION 短 JSON 末跳; VL / WAREHOUSE_VL 本地没有看图模型。
+#   (阿里云 8/8、8/8; 8B 时期 mini 代理曾丢弃 logprobs, 2026-12-25 MLX 代理已为 qwen4:35b-a3b
+#   解锁 logprobs 0..20, 当前仅作 opt-in Shadow A/B, 不进 _LOGPROB_ORDER); VL / WAREHOUSE_VL 本地没有看图模型。
 _LOCAL_FIRST_SLOTS: frozenset = frozenset()  # 在 SLOT 定义之后填, 见下方 _LOCAL_FIRST_SLOT_NAMES
 # 2026-12-01 Steve 定: 三个槽保持本地优先；27B 可选进 CHAT/EXTRACTION/INSIGHTS，14B Aurora 隔离、4B 跳过。
 _LOCAL_FIRST_SLOT_NAMES: Tuple[str, ...] = ("simple_text", "chart", "mapper")
@@ -2669,8 +2680,8 @@ def _provider_config(account: str) -> Tuple[str, str]:
         #    ⚠️ smartbi/config.py 里还有 kb_chat_provider="deepseek" 等 4 个字段, 2026-10-07
         #       `git grep kb_chat_` 只命中定义本身、无任何读取方 —— 死配置, 不在本次范围。
         #
-        # 2026-11-03 本地兜底: 加拿大 Mac mini 上的 ollama, 经 47 本机回环 11437 的反向隧道,
-        # 前面是 bearer 鉴权代理(只放行 qwen3:8b)。⛔ key 只读 LLM_LOCAL_CANADA_API_KEY,
+        # 2026-11-03 本地兜底: 加拿大 Mac mini 本地推理服务, 经 47 本机回环 11437 的反向隧道,
+        # 前面是 bearer 鉴权代理(放行 qwen3:8b / qwen4:35b-a3b; 2026-12-25 MLX 代理已解锁 logprobs 0..20)。⛔ key 只读 LLM_LOCAL_CANADA_API_KEY,
         # 不 fallback 到任何别的 key(同 aistore/deepseek 纪律)。没配 ⇒ empty_api_key, 不发请求。
         # 2026-11-12 (LLM-PROVIDER-SWITCH): 两家付费主力。⛔ key 只读各自的 LLM_* 变量, 不 fallback 到
         # OPENAI_API_KEY / ANTHROPIC_API_KEY 这类通用名 —— 机器上残留的评测 key 不能被生产进程顺手捡走
@@ -3537,6 +3548,8 @@ def _request_chain(slot, level_chain, *, validated_decision=False):
     if slot is SLOT.DECISION and requested():
         return ([("aliyun_c_vl", "glm-5.4")]
                 if enabled() and _CHOICE_PAIR.get() == ("aliyun_c_vl", "glm-5.4") else [])
+    if slot is SLOT.DECISION and _LOCAL_SHADOW_LOGPROBS.get() and _CHOICE_PAIR.get() is not None:
+        return [_CHOICE_PAIR.get()]
     if slot is SLOT.DECISION and level_chain is None and _CHOICE_PAIR.get() is not None:
         return [_CHOICE_PAIR.get()]
     if _requires_27b(slot):
@@ -3672,7 +3685,7 @@ async def _call_chain_attempts(
             and (_SAFE_MODELS.get(pair) is not None or (_ACTION_LOGPROB_CONTEXT.get() and pair in _QWEN4_35B_PAIRS))
         ]
     # Only validated JSON generation gets the new tail. Preserve standalone local mode.
-    if slot is SLOT.DECISION and _LOCAL_PAIR in slot_chain:
+    if slot is SLOT.DECISION and _LOCAL_PAIR in slot_chain and not _LOCAL_SHADOW_LOGPROBS.get():
         slot_chain = [p for p in slot_chain if p != _LOCAL_PAIR]
         allow_local = not _cloud_enabled(slot.value) or (content_validator is not None and not REQUEST_PURPOSE_CALL.get())
         if (allow_local and not free_decision_logprobs_only
@@ -3757,6 +3770,8 @@ async def _call_chain_attempts(
             cb_key = quota_key
             if attempt_27b is not None and slot is SLOT.INSIGHTS and _requires_27b(slot):
                 cb_key = f"{quota_key}/insights-nonstream"
+            elif _LOCAL_SHADOW_LOGPROBS.get():
+                cb_key = f"{quota_key}/shadow"
 
             # Circuit breaker — skip this (account,model) if in cooldown after CB_THRESHOLD fails
             if _cb_should_skip(cb_key):
@@ -4397,7 +4412,7 @@ class DecisionChoiceDistribution(dict):
 
 
 def _choice_request(state, choices, name, *, compact=False):
-    """Ollama proxy strips logprobs. Request the original criteria as a typed distribution."""
+    """Typed-distribution fallback for the 8B/Ollama decision path (qwen4:35b-a3b MLX proxy unlocked logprobs 2026-12-25)."""
     import math
 
     criteria = dict(choices)
@@ -4457,6 +4472,37 @@ def _glm_accounts():
 
 async def local_choice(state, choices, *, name, timeout):
     return await _typed_choice(state, choices, name, timeout, None)
+
+
+async def call_local_shadow_logprobs(
+    payload: Dict[str, Any],
+    *,
+    model: str = "qwen4:35b-a3b",
+    timeout: float = 2.0,
+    body_validator: Optional[Callable[[Dict[str, Any]], Optional[str]]] = None,
+) -> Dict[str, Any]:
+    """Call a `_LOGPROB_VERIFIED` `local_canada` model directly via the router for shadow A/B only.
+
+    Uses an isolated `/shadow` circuit-breaker key so shadow timeouts/errors never perturb
+    production chains or circuit breakers, and bypasses `_LOCAL_PAIR` stripping when
+    `LLM_LOCAL_CANADA_MODEL` matches `model`.
+    """
+    pair = (_LOCAL_ACCOUNT, model)
+    if pair not in _LOGPROB_VERIFIED:
+        raise ValueError(f"unverified local logprob pair: {pair}")
+    pair_tok = _CHOICE_PAIR.set(pair)
+    shadow_tok = _LOCAL_SHADOW_LOGPROBS.set(True)
+    try:
+        return await call_chain(
+            SLOT.DECISION,
+            payload,
+            timeout=timeout,
+            total_timeout=timeout,
+            body_validator=body_validator,
+        )
+    finally:
+        _LOCAL_SHADOW_LOGPROBS.reset(shadow_tok)
+        _CHOICE_PAIR.reset(pair_tok)
 
 
 async def _typed_choice(state, choices, name, timeout, account):

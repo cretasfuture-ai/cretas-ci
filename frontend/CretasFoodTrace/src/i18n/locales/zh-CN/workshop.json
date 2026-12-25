@@ -20,7 +20,11 @@
     "done": "领料成功",
     "refresh": "刷新",
     "back": "返回",
-    "rate": "达成率"
+    "rate": "达成率",
+    "selectUnit": "选择领料单位",
+    "unitPreview": "= {{converted}}",
+    "lotUnitNote": "库存与提交按 {{unit}} 计算",
+    "unitSwitch": "切换单位"
   },
   "common": {
     "loading": "加载中...",

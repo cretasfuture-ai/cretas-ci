@@ -11,6 +11,7 @@ import EquipmentAlertsScreen from '../screens/processing/EquipmentAlertsScreen';
 import EquipmentDetailScreen from '../screens/processing/EquipmentDetailScreen';
 import EquipmentManagementScreen from '../screens/processing/EquipmentManagementScreen';
 import EquipmentMonitoringScreen from '../screens/processing/EquipmentMonitoringScreen';
+import AIChatScreen from '../screens/factory-admin/ai-analysis/AIChatScreen';
 import MobileAccountScreen from '../screens/common/MobileAccountScreen';
 import { screenErrorBoundary } from '../components/common/ScreenErrorBoundary';
 import { ProcessingStackParamList } from '../types/navigation';
@@ -56,12 +57,18 @@ function EquipmentAdminModuleScreen() {
     : <EquipmentUnavailableScreen />;
 }
 
-/** 设备管理员：设备工作台、考勤和账号，业务入口均复用现有页面。 */
+function EquipmentAdminAIScreen() {
+  return <AIChatScreen />;
+}
+
+/** 设备管理员：设备工作台、AI助手、考勤和账号，业务入口均复用现有页面。 */
 export default function EquipmentAdminNavigator() {
   const { t } = useTranslation('home');
   const todoEntry = useMyTodoEntry();
   const insets = useSafeAreaInsets();
   const user = useAuthStore((state) => state.user);
+  const canUseEquipmentAI = hasModulePermission(user, 'equipment', 'read')
+    || hasModulePermission(user, 'analytics', 'read');
   const actorRef = useRef({ user, generation: 0 });
   if (actorRef.current.user !== user) {
     actorRef.current = { user, generation: actorRef.current.generation + 1 };
@@ -89,6 +96,17 @@ export default function EquipmentAdminNavigator() {
           tabBarIcon: ({ color, size }) => <Icon source="cog-outline" color={color} size={size} />,
         }}
       />
+      {canUseEquipmentAI && (
+        <Tab.Screen
+          name="EquipmentAdminAITab"
+          component={EquipmentAdminAIScreen}
+          options={{
+            title: t('navigation.aiChat'),
+            tabBarButtonTestID: 'equipment-admin-tab-ai',
+            tabBarIcon: ({ color, size }) => <Icon source="robot-outline" color={color} size={size} />,
+          }}
+        />
+      )}
       <Tab.Screen
         name="EquipmentAdminAttendanceTab"
         component={AttendanceStackNavigator}

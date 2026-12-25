@@ -1615,5 +1615,39 @@
       "saveFailed": "Salvataggio non riuscito",
       "saveSuccess": "Dati salvati"
     }
+  },
+  "priceList": {
+    "title": "Listini prezzi",
+    "detailTitle": "Dettaglio listino",
+    "unauthorized": "Non hai i permessi per visualizzare i listini prezzi",
+    "errorTitle": "Errore",
+    "loadError": "Caricamento listini non riuscito",
+    "effectiveBanner": "Attivi: {{count}} listini",
+    "empty": "Nessun listino prezzi",
+    "emptyItems": "Nessuna voce prezzo",
+    "type": "Tipo",
+    "priceType": "Tipo prezzo",
+    "effectiveFrom": "Valido dal",
+    "effectiveTo": "Valido fino al",
+    "permanent": "Senza scadenza",
+    "remark": "Note",
+    "itemCount": "Voci",
+    "itemCountValue": "{{count}} voci",
+    "detailCount": "Voci listino ({{count}})",
+    "colName": "Materiale",
+    "colStd": "Standard",
+    "colMin": "Minimo",
+    "colMax": "Massimo",
+    "types": {
+      "PURCHASE_PRICE": "Prezzo acquisto",
+      "SELLING_PRICE": "Prezzo vendita",
+      "TRANSFER_PRICE": "Prezzo trasferimento"
+    },
+    "status": {
+      "active": "Attivo",
+      "inactive": "Disattivo",
+      "pending": "Non attivo",
+      "expired": "Scaduto"
+    }
   }
 }

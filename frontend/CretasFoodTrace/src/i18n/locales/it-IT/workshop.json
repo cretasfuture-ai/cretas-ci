@@ -20,7 +20,11 @@
     "done": "Prelievo riuscito",
     "refresh": "Aggiorna",
     "back": "Indietro",
-    "rate": "Avanzamento"
+    "rate": "Avanzamento",
+    "selectUnit": "Seleziona unità",
+    "unitPreview": "= {{converted}}",
+    "lotUnitNote": "Giacenza e invio usano {{unit}}",
+    "unitSwitch": "Cambia unità"
   },
   "common": {
     "loading": "Caricamento…",

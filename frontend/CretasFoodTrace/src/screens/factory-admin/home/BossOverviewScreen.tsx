@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, List, Surface, Text, TouchableRipple, useTheme } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 
 import type { AppTheme } from '../../../theme';
 import { useAuthStore } from '../../../store/authStore';
@@ -27,19 +28,19 @@ type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
  * ⚠️ 三个 testID（boss-entry-*）被 `__tests__/gates/factoryBossReachesFieldEntries.test.ts`
  *    钉着 —— 改名会让工厂超管「到得了现场能力屏」这道闸红。
  */
-const FIELD_ENTRIES: ReadonlyArray<{ route: BossRoute; icon: IconName; label: string; testID: string }> = [
-  { route: 'Traceability', icon: 'qrcode-scan', label: '溯源查询', testID: 'boss-entry-traceability' },
-  { route: 'VisionVerify', icon: 'camera-outline', label: '拍照核验', testID: 'boss-entry-vision-verify' },
+const FIELD_ENTRIES: ReadonlyArray<{ route: BossRoute; icon: IconName; labelKey: string; defaultLabel: string; testID: string }> = [
+  { route: 'Traceability', icon: 'qrcode-scan', labelKey: 'bossOverview.traceability', defaultLabel: '溯源查询', testID: 'boss-entry-traceability' },
+  { route: 'VisionVerify', icon: 'camera-outline', labelKey: 'bossOverview.visionVerify', defaultLabel: '拍照核验', testID: 'boss-entry-vision-verify' },
   // 2026-09-16: 落到只读列表 (档案与系谱), ⛔ 不再直达登记表 —— 老板点名词是想看「我有哪些牛」。
-  { route: 'SourceIndividualList', icon: 'cow', label: '源头个体', testID: 'boss-entry-source-individual' },
+  { route: 'SourceIndividualList', icon: 'cow', labelKey: 'bossOverview.sourceIndividual', defaultLabel: '源头个体', testID: 'boss-entry-source-individual' },
 ];
 
 /** 「经营」：次要动作，列表项（≥48dp），视觉权重比瓷砖轻。 */
-const BUSINESS_ENTRIES: ReadonlyArray<{ route: BossRoute; icon: IconName; label: string }> = [
-  { route: 'BossProductionPlans', icon: 'factory', label: '生产进度' },
-  { route: 'BossSalesOrders', icon: 'cart-outline', label: '销售订单' },
-  { route: 'BossPurchaseOrders', icon: 'package-down', label: '采购订单' },
-  { route: 'BossFinishedGoods', icon: 'package-variant-closed', label: '成品库存' },
+const BUSINESS_ENTRIES: ReadonlyArray<{ route: BossRoute; icon: IconName; labelKey: string; defaultLabel: string }> = [
+  { route: 'BossProductionPlans', icon: 'factory', labelKey: 'bossOverview.productionProgress', defaultLabel: '生产进度' },
+  { route: 'BossSalesOrders', icon: 'cart-outline', labelKey: 'bossOverview.salesOrders', defaultLabel: '销售订单' },
+  { route: 'BossPurchaseOrders', icon: 'package-down', labelKey: 'bossOverview.purchaseOrders', defaultLabel: '采购订单' },
+  { route: 'BossFinishedGoods', icon: 'package-variant-closed', labelKey: 'bossOverview.finishedGoods', defaultLabel: '成品库存' },
 ];
 
 /** 两块一行。 */
@@ -62,6 +63,7 @@ function chunkPairs<T>(items: ReadonlyArray<T>): T[][] {
  * 颜色全部走 `useTheme()`，本文件里不出现色值。
  */
 export default function BossOverviewScreen() {
+  const { t } = useTranslation('home');
   const navigation = useNavigation();
   const theme = useTheme<AppTheme>();
   const open = (route: BossRoute) => navigation.navigate(route as never);
@@ -73,7 +75,7 @@ export default function BossOverviewScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Appbar.Header>
-        <Appbar.Content title="经营总览" />
+        <Appbar.Content title={t('bossOverview.title', { defaultValue: '经营总览' })} />
       </Appbar.Header>
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
         <Text
@@ -85,34 +87,37 @@ export default function BossOverviewScreen() {
             marginBottom: spacing.s,
           }}
         >
-          现场作业
+          {t('bossOverview.fieldOps', { defaultValue: '现场作业' })}
         </Text>
         <View style={{ paddingHorizontal: spacing.l, gap: spacing.m }}>
           {chunkPairs(FIELD_ENTRIES).map((pair, rowIndex) => (
             <View key={`tile-row-${rowIndex}`} style={[styles.tileRow, { gap: spacing.m }]}>
-              {pair.map((entry) => (
-                <Surface
-                  key={entry.route}
-                  elevation={0}
-                  style={[styles.tile, { borderRadius: borderRadius.m, backgroundColor: theme.colors.primaryContainer }]}
-                >
-                  <TouchableRipple
-                    onPress={() => open(entry.route)}
-                    testID={entry.testID}
-                    accessibilityRole="button"
-                    accessibilityLabel={entry.label}
-                    borderless
-                    style={[styles.tileTouchable, { borderRadius: borderRadius.m }]}
+              {pair.map((entry) => {
+                const label = t(entry.labelKey, { defaultValue: entry.defaultLabel });
+                return (
+                  <Surface
+                    key={entry.route}
+                    elevation={0}
+                    style={[styles.tile, { borderRadius: borderRadius.m, backgroundColor: theme.colors.primaryContainer }]}
                   >
-                    <View style={[styles.tileInner, { gap: spacing.s }]}>
-                      <MaterialCommunityIcons name={entry.icon} size={32} color={theme.colors.onPrimaryContainer} />
-                      <Text variant="titleMedium" style={{ color: theme.colors.onPrimaryContainer }}>
-                        {entry.label}
-                      </Text>
-                    </View>
-                  </TouchableRipple>
-                </Surface>
-              ))}
+                    <TouchableRipple
+                      onPress={() => open(entry.route)}
+                      testID={entry.testID}
+                      accessibilityRole="button"
+                      accessibilityLabel={label}
+                      borderless
+                      style={[styles.tileTouchable, { borderRadius: borderRadius.m }]}
+                    >
+                      <View style={[styles.tileInner, { gap: spacing.s }]}>
+                        <MaterialCommunityIcons name={entry.icon} size={32} color={theme.colors.onPrimaryContainer} />
+                        <Text variant="titleMedium" style={{ color: theme.colors.onPrimaryContainer }}>
+                          {label}
+                        </Text>
+                      </View>
+                    </TouchableRipple>
+                  </Surface>
+                );
+              })}
               {/* 单数那一行补一个占位，让最后一块保持与其它块同宽，⛔ 不拉成全宽 */}
               {pair.length === 1 && <View style={styles.tile} />}
             </View>
@@ -129,12 +134,12 @@ export default function BossOverviewScreen() {
               marginBottom: spacing.s,
             }}
           >
-            经营
+            {t('bossOverview.business', { defaultValue: '经营' })}
           </Text>
           {BUSINESS_ENTRIES.map((entry) => (
             <List.Item
               key={entry.route}
-              title={entry.label}
+              title={t(entry.labelKey, { defaultValue: entry.defaultLabel })}
               titleStyle={{ color: theme.colors.onSurface }}
               onPress={() => open(entry.route)}
               left={(props) => <List.Icon {...props} icon={entry.icon} color={theme.colors.onSurfaceVariant} />}
@@ -155,13 +160,13 @@ export default function BossOverviewScreen() {
                 marginBottom: spacing.s,
               }}
             >
-              经营分析
+              {t('bossOverview.analytics', { defaultValue: '经营分析' })}
             </Text>
             {analyticsEntries.map((entry) => (
               <List.Item
                 key={entry.route}
                 testID={entry.testID}
-                title={entry.label}
+                title={t(entry.labelKey, { defaultValue: entry.label })}
                 titleStyle={{ color: theme.colors.onSurface }}
                 onPress={() => open(entry.route)}
                 left={(props) => <List.Icon {...props} icon={entry.icon} color={theme.colors.onSurfaceVariant} />}

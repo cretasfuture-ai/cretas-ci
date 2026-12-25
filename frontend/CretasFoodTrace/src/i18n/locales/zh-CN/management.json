@@ -1452,11 +1452,11 @@
       "DISPOSAL_RECORD": "报废记录",
       "PRODUCT_TYPE": "产品类型",
       "PRODUCTION_PLAN": "生产计划",
-        "SCALE_DEVICE": "称重设备",
-        "SCALE_PROTOCOL": "称重协议",
-        "ISAPI_DEVICE": "ISAPI 设备",
-        "RAW_MATERIAL_TYPE": "原料类型",
-        "PURCHASE_ORDER": "采购单"
+      "SCALE_DEVICE": "称重设备",
+      "SCALE_PROTOCOL": "称重协议",
+      "ISAPI_DEVICE": "ISAPI 设备",
+      "RAW_MATERIAL_TYPE": "原料类型",
+      "PURCHASE_ORDER": "采购单"
     },
     "actions": {
       "preview": "预览",
@@ -1564,6 +1564,40 @@
       "loadFailed": "加载失败",
       "saveFailed": "保存失败",
       "saveSuccess": "保存成功"
+    }
+  },
+  "priceList": {
+    "title": "价格表管理",
+    "detailTitle": "价格表详情",
+    "unauthorized": "当前账号无权查看价格表",
+    "errorTitle": "错误",
+    "loadError": "加载价格表失败",
+    "effectiveBanner": "当前生效: {{count}} 张价格表",
+    "empty": "暂无价格表",
+    "emptyItems": "暂无价格明细",
+    "type": "类型",
+    "priceType": "价格类型",
+    "effectiveFrom": "生效日期",
+    "effectiveTo": "失效日期",
+    "permanent": "长期有效",
+    "remark": "备注",
+    "itemCount": "明细条数",
+    "itemCountValue": "{{count}} 项",
+    "detailCount": "价格明细 ({{count}} 项)",
+    "colName": "物料名称",
+    "colStd": "标准价",
+    "colMin": "最低价",
+    "colMax": "最高价",
+    "types": {
+      "PURCHASE_PRICE": "采购价",
+      "SELLING_PRICE": "销售价",
+      "TRANSFER_PRICE": "调拨价"
+    },
+    "status": {
+      "active": "生效中",
+      "inactive": "已停用",
+      "pending": "未生效",
+      "expired": "已过期"
     }
   }
 }

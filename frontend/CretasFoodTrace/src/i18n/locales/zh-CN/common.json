@@ -338,7 +338,8 @@
     "pendingReview": "待审核",
     "viewerWelcome": "您当前为查看者权限,可浏览工厂数据",
     "factoryInfoIncomplete": "工厂信息不完整，无法加载统计数据",
-    "apiReturnedFailure": "API返回失败，请稍后重试"
+    "apiReturnedFailure": "API返回失败，请稍后重试",
+    "loadFailedRetry": "加载统计数据失败，请稍后重试"
   },
   "demo": {
     "formily": {
@@ -619,4 +620,3 @@
     "required_open_failed": "无法打开安装地址。请检查网络后重试，仍有问题请联系管理员。"
   }
 }
-

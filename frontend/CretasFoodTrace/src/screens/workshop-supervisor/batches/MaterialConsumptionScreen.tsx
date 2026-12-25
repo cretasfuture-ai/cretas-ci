@@ -4,7 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import { Button, Icon, IconButton, TextInput, TouchableRipple } from 'react-native-paper';
+import { Button, Dialog, Icon, IconButton, List, Portal, TextInput, TouchableRipple } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { appAlert } from '../../../components/ui/AppDialog';
 import { WSBatchesStackParamList } from '../../../types/navigation';
@@ -13,7 +13,14 @@ import { materialBatchApiClient } from '../../../services/api/materialBatchApiCl
 import { processingApiClient, ProcessingBatch } from '../../../services/api/processingApiClient';
 import { productionPlanApiClient } from '../../../services/api/productionPlanApiClient';
 import { todayIso } from '../../../utils/orderDate';
-import { availableLots, IssueLine, mergeIssueLines } from './workshopIssue';
+import {
+  availableLots,
+  convertQuantity,
+  formatConvertedQty,
+  getCompatibleUnits,
+  IssueLine,
+  mergeIssueLines,
+} from './workshopIssue';
 
 type RouteProps = RouteProp<WSBatchesStackParamList, 'MaterialConsumption'>;
 
@@ -45,14 +52,21 @@ export function MaterialConsumptionScreen() {
   const [changingLot, setChangingLot] = useState(false);
   const [selected, setSelected] = useState('');
   const [quantity, setQuantity] = useState('');
+  const [inputUnit, setInputUnit] = useState('');
+  const [unitPickerVisible, setUnitPickerVisible] = useState(false);
   const [state, setState] = useState<'loading' | 'ready' | 'error' | 'sending' | 'failed'>('loading');
   const request = useRef(0);
   const sending = useRef(false);
   const submissionKey = useRef<string | undefined>(undefined);
   const lot = lots.find(item => item.id === selected);
+  const activeUnit = inputUnit || line?.unit || '';
+  const compatibleUnits = line ? getCompatibleUnits(line.unit) : [];
+  const canSwitchUnit = compatibleUnits.length > 1;
   const value = Number(quantity.replace(',', '.'));
   const invalid = !/^\d+([.,]\d+)?$/.test(quantity) || !Number.isFinite(value) || value <= 0;
-  const over = lot && value > lot.available;
+  const convertedValue = line && !invalid ? convertQuantity(value, activeUnit, line.unit) : null;
+  const showConvertedPreview = Boolean(line && !invalid && convertedValue != null && activeUnit !== line.unit);
+  const over = lot && convertedValue != null && convertedValue > lot.available;
   const busy = state === 'sending';
 
   const load = useCallback(async () => {
@@ -84,7 +98,13 @@ export function MaterialConsumptionScreen() {
   async function choose(row: IssueLine) {
     if (line?.materialTypeId !== row.materialTypeId) submissionKey.current = undefined;
     const seq = ++request.current;
-    if (!line) setQuantity('');
+    if (!line) {
+      setQuantity('');
+      setInputUnit(row.unit);
+    } else if (line.materialTypeId !== row.materialTypeId || line.unit !== row.unit) {
+      setInputUnit(row.unit);
+    }
+    setUnitPickerVisible(false);
     setLine(row);
     setChangingLot(false);
     setLots([]);
@@ -111,17 +131,20 @@ export function MaterialConsumptionScreen() {
   };
 
   async function submit() {
-    if (sending.current || (state !== 'ready' && state !== 'failed') || !line || !lot || invalid || over) return;
+    if (sending.current || (state !== 'ready' && state !== 'failed') || !line || !lot || invalid || convertedValue == null || convertedValue <= 0 || over) return;
     sending.current = true;
     setState('sending');
     try {
       submissionKey.current ??= uuidv4();
       const result = await processingApiClient.recordMaterialConsumption(batchId, {
-        materialBatchId: lot.id, quantity: value,
+        materialBatchId: lot.id, quantity: convertedValue,
       }, undefined, submissionKey.current);
       if (!result.success) throw new Error('Issue rejected');
       submissionKey.current = undefined;
-      appAlert(t('materialIssue.done'), `${line.materialName} · ${lot.batchNumber} · ${value} ${line.unit}`,
+      const summaryQty = activeUnit !== line.unit
+        ? `${value} ${activeUnit} (= ${formatConvertedQty(convertedValue)} ${line.unit})`
+        : `${convertedValue} ${line.unit}`;
+      appAlert(t('materialIssue.done'), `${line.materialName} · ${lot.batchNumber} · ${summaryQty}`,
         [{ text: t('common.confirm') }]);
       await load();
     } catch {
@@ -193,22 +216,88 @@ export function MaterialConsumptionScreen() {
               </TouchableRipple>
             ))}
             {!changingLot && <>
-              <TextInput mode="outlined" label={t('materialIssue.quantity')} value={quantity} onChangeText={text => { if (text !== quantity) submissionKey.current = undefined; setQuantity(text); }}
-                keyboardType="numeric" style={s.input} right={<TextInput.Affix text={line.unit} />}
-                disabled={busy} error={!!quantity && (invalid || !!over)} />
+              <View style={s.qtyRow}>
+                <TextInput mode="outlined" label={t('materialIssue.quantity')} value={quantity}
+                  onChangeText={text => { if (text !== quantity) submissionKey.current = undefined; setQuantity(text); }}
+                  keyboardType="numeric" style={[s.input, s.grow]}
+                  disabled={busy} error={!!quantity && (invalid || !!over)} />
+                <TouchableRipple
+                  testID="material-issue-unit-selector"
+                  disabled={busy || !canSwitchUnit}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('materialIssue.unitSwitch', { defaultValue: 'Switch Unit' })}
+                  onPress={() => setUnitPickerVisible(true)}
+                  style={[s.unitChip, canSwitchUnit && s.unitChipInteractive]}
+                  borderless
+                >
+                  <View style={s.unitChipInner}>
+                    <Text style={s.unitChipText}>{activeUnit}</Text>
+                    {canSwitchUnit && <Icon source="chevron-down" size={18} color="#135a93" />}
+                  </View>
+                </TouchableRipple>
+              </View>
+              {showConvertedPreview && convertedValue != null && (
+                <Text testID="material-issue-converted-preview" style={s.preview}>
+                  {t('materialIssue.unitPreview', {
+                    converted: `${formatConvertedQty(convertedValue)} ${line.unit}`,
+                    defaultValue: `= ${formatConvertedQty(convertedValue)} ${line.unit}`,
+                  })}
+                </Text>
+              )}
+              {canSwitchUnit && (
+                <Text style={s.muted}>
+                  {t('materialIssue.lotUnitNote', {
+                    unit: line.unit,
+                    defaultValue: `Stock & submission use ${line.unit}`,
+                  })}
+                </Text>
+              )}
               {over ? <Text style={s.error}>{t('materialIssue.limit', { countText: `${lot.available} ${line.unit}` })}</Text>
                 : !!quantity && invalid && <Text style={s.error}>{t('materialIssue.invalid')}</Text>}
               {state === 'failed' ? <>
                 <Text style={s.error}>{t('materialIssue.failed')}</Text>
-                <Button onPress={submit} disabled={!lot || invalid || !!over}>{t('common.retry')}</Button>
+                <Button onPress={submit} disabled={!lot || invalid || convertedValue == null || !!over}>{t('common.retry')}</Button>
                 <Button onPress={load}>{t('materialIssue.refresh')}</Button>
               </> : <Button mode="contained" contentStyle={s.button} onPress={submit} loading={busy}
-                disabled={!lot || invalid || !!over || busy}>{t('materialIssue.confirm')}</Button>}
+                disabled={!lot || invalid || convertedValue == null || !!over || busy}>{t('materialIssue.confirm')}</Button>}
             </>}
           </>
         )}
         {line && <Button disabled={busy} contentStyle={s.button} onPress={back}>{t('common.cancel')}</Button>}
       </ScrollView>
+
+      <Portal>
+        <Dialog visible={unitPickerVisible} onDismiss={() => setUnitPickerVisible(false)}>
+          <Dialog.Title>{t('materialIssue.selectUnit', { defaultValue: 'Select Unit' })}</Dialog.Title>
+          <Dialog.Content>
+            {compatibleUnits.map(unitOption => (
+              <List.Item
+                key={unitOption}
+                title={unitOption}
+                testID={`material-issue-unit-${unitOption}`}
+                style={s.unitOption}
+                onPress={() => {
+                  if (unitOption !== activeUnit) {
+                    submissionKey.current = undefined;
+                    setInputUnit(unitOption);
+                  }
+                  setUnitPickerVisible(false);
+                }}
+                right={props => (
+                  <List.Icon
+                    {...props}
+                    icon={unitOption === activeUnit ? 'radiobox-marked' : 'radiobox-blank'}
+                    color={unitOption === activeUnit ? '#135a93' : '#526477'}
+                  />
+                )}
+              />
+            ))}
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setUnitPickerVisible(false)}>{t('common.cancel')}</Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
     </SafeAreaView>
   );
 }
@@ -231,5 +320,25 @@ const s = StyleSheet.create({
   muted: { color: '#526477', fontSize: 15 },
   error: { color: '#a51629', fontSize: 16 },
   input: { fontSize: 24, backgroundColor: '#fff' },
+  qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  unitChip: {
+    minHeight: 56,
+    minWidth: 68,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#f8fafc',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  unitChipInteractive: {
+    borderColor: '#135a93',
+    backgroundColor: '#e8f4ff',
+  },
+  unitChipInner: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  unitChipText: { fontSize: 18, fontWeight: '700', color: '#135a93' },
+  unitOption: { minHeight: 48, justifyContent: 'center' },
+  preview: { fontSize: 18, fontWeight: '700', color: '#135a93' },
   button: { minHeight: 48 },
 });

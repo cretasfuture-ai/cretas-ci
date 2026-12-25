@@ -51,7 +51,7 @@ export default function CostVarianceReportScreen() {
 
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [timeRange, setTimeRange] = useState<'week' | 'month'>('week');
+  const [timeRange, setTimeRange] = useState<'week' | 'month'>('month');
   const [reportData, setReportData] = useState<CostVarianceReportDTO | null>(null);
 
   /**
@@ -64,7 +64,7 @@ export default function CostVarianceReportScreen() {
     if (timeRange === 'week') {
       startDate.setDate(endDate.getDate() - 7);
     } else {
-      startDate.setMonth(endDate.getMonth() - 1);
+      startDate.setDate(endDate.getDate() - 30);
     }
 
     return {
@@ -619,6 +619,55 @@ export default function CostVarianceReportScreen() {
             )}
           </DataTable>
         </Card>
+
+        {/* 按计划差异明细 (B139: 与 Web /reports/cost-variance 口径对齐) */}
+        {reportData?.planVariances && reportData.planVariances.length > 0 && (
+          <Card style={styles.card} mode="elevated" testID="cost-variance-plan-breakdown">
+            <Card.Title
+              title={`按计划明细 (${(reportData.comparedPlanCount ?? 0) + (reportData.incomparablePlanCount ?? 0)} 张)`}
+              subtitle={`可比 ${reportData.comparedPlanCount ?? 0} / 无法比较 ${reportData.incomparablePlanCount ?? 0}`}
+              titleVariant="titleMedium"
+            />
+            <Card.Content>
+              {reportData.planVariances.map((plan, index) => (
+                <View key={plan.planId || String(index)} style={styles.categoryItem}>
+                  <View style={styles.categoryHeader}>
+                    <Text style={styles.categoryName}>
+                      {plan.planNumber || plan.planId} · {plan.productName || '—'}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.categoryVariance,
+                        { color: plan.comparable ? getVarianceColor(plan.totalVariance) : theme.colors.textSecondary },
+                      ]}
+                    >
+                      {plan.comparable && isReading(plan.totalVariance)
+                        ? formatSignedCurrency(plan.totalVariance)
+                        : '无法比较'}
+                    </Text>
+                  </View>
+                  <View style={styles.categoryDetails}>
+                    <Text style={styles.categoryDetailText}>
+                      标准: {isReading(plan.standardCost) ? formatCurrency(plan.standardCost) : '暂不可用'}
+                    </Text>
+                    <Text style={styles.categoryDetailText}>
+                      实际: {isReading(plan.actualCost) ? formatCurrency(plan.actualCost) : '暂不可用'}
+                    </Text>
+                    {plan.comparable && isReading(plan.varianceRate) ? (
+                      <Text style={[styles.categoryRateText, { color: getVarianceColor(plan.varianceRate) }]}>
+                        {formatPercent(plan.varianceRate)}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {!plan.comparable && plan.comparabilityReason ? (
+                    <Text style={styles.categoryDetailText}>{plan.comparabilityReason}</Text>
+                  ) : null}
+                  {index < reportData.planVariances!.length - 1 && <Divider style={styles.categoryDivider} />}
+                </View>
+              ))}
+            </Card.Content>
+          </Card>
+        )}
 
         {/* 差异趋势图 */}
         <Card style={styles.card} mode="elevated">

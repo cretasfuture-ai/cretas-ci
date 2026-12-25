@@ -20,7 +20,11 @@
     "done": "Materials issued",
     "refresh": "Refresh",
     "back": "Back",
-    "rate": "Achievement"
+    "rate": "Achievement",
+    "selectUnit": "Select Unit",
+    "unitPreview": "= {{converted}}",
+    "lotUnitNote": "Stock & submission use {{unit}}",
+    "unitSwitch": "Switch Unit"
   },
   "common": {
     "loading": "Loading...",

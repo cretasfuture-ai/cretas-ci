@@ -25,10 +25,17 @@ import { hasModulePermission } from './permissionHelper';
 
 /** 入口屏。顺序即各处展示顺序。 */
 export const ANALYTICS_ENTRIES = [
-  { route: 'AIReportList', label: 'AI 分析报告', icon: 'robot-outline', testID: 'analytics-entry-ai-reports' },
+  {
+    route: 'AIReportList',
+    label: 'AI 分析报告',
+    labelKey: 'bossOverview.aiReports',
+    icon: 'robot-outline',
+    testID: 'analytics-entry-ai-reports',
+  },
   {
     route: 'TimeRangeCostAnalysis',
     label: '时间范围成本分析',
+    labelKey: 'bossOverview.timeRangeCost',
     icon: 'chart-timeline-variant',
     testID: 'analytics-entry-time-range-cost',
   },

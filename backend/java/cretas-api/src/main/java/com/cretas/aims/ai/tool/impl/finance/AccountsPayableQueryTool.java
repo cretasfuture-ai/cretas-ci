@@ -63,6 +63,7 @@ public class AccountsPayableQueryTool extends AbstractBusinessTool {
         ));
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");
+        schema.put(com.cretas.aims.service.execution.ToolDispatchService.EXTRACT_OPTIONAL_FLAG, true);
         schema.put("properties", properties);
         schema.put("required", Collections.emptyList());
         return schema;

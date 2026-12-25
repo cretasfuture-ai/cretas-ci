@@ -78,7 +78,8 @@
     },
     {
       "tools": [
-        "accounts_receivable_aging"
+        "accounts_receivable_aging",
+        "accounts_payable_query"
       ],
       "granted": [
         "department_admin",

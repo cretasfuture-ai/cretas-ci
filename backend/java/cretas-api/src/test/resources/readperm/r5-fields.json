@@ -12,6 +12,9 @@
     "accounts_receivable_aging": [
       "RECEIVABLE"
     ],
+    "accounts_payable_query": [
+      "RECEIVABLE"
+    ],
     "income_statement_query": [
       "AMOUNT",
       "COST"

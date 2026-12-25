@@ -542,11 +542,25 @@ function navigateTo(route: string) {
   padding-inline-start: clamp(120px, 32%, 420px);
   background: #073479;
   &::before, &::after { display: none; }
+  .welcome-info p { color: rgba(255, 255, 255, 0.88); }
 }
 .welcome-art {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      rgba(7, 52, 121, 0.92) 0%,
+      rgba(7, 52, 121, 0.78) 46%,
+      rgba(7, 52, 121, 0.14) 76%,
+      transparent 100%
+    );
+    pointer-events: none;
+  }
 }
 .welcome-art img {
   display: block;

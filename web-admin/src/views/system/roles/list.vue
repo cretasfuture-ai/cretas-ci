@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { get, put } from '@/api/request';
 import { ElMessage } from 'element-plus';
+import { i18n } from '@/i18n';
 import type { TableRow } from '@/types/api';
 import { ROLE_LABELS } from '@/utils/enumDisplay';
 
@@ -151,6 +152,24 @@ function getAccessTag(access: string) {
  *    ⇒ 过滤并登记。按工厂类型决定显不显示才是最终答案, 那属于餐饮那一侧, 不在本刀。
  */
 const roles = ref<TableRow[]>([]);
+const roleSearch = ref('');
+const rolePage = ref(1);
+const rolePageSize = ref(10);
+const filteredRoles = computed(() => {
+  const q = roleSearch.value.trim().toLowerCase();
+  if (!q) return roles.value;
+  return roles.value.filter((r) => {
+    const label = ROLE_LABELS[String(r.name)] || '';
+    return String(r.displayName || '').toLowerCase().includes(q)
+      || String(r.name || '').toLowerCase().includes(q)
+      || label.toLowerCase().includes(q)
+      || String(r.description || '').toLowerCase().includes(q);
+  });
+});
+const pagedRoles = computed(() => {
+  const start = (rolePage.value - 1) * rolePageSize.value;
+  return filteredRoles.value.slice(start, start + rolePageSize.value);
+});
 const rolesLoading = ref(false);
 /** 取角色清单失败的原因。非空 = 这次没读到, ⛔ 与「这个工厂没有角色」不是一回事。 */
 const rolesError = ref('');
@@ -181,6 +200,7 @@ async function loadRoles() {
     const res = await get<Array<Record<string, unknown>>>(`/${factoryId.value}/roles`);
     if (!res.success || !res.data) {
       roles.value = [];
+      rolePage.value = 1;
       rolesError.value = res.message || '接口没有返回角色清单';
       return;
     }
@@ -190,6 +210,7 @@ async function loadRoles() {
       // ⛔ 不种 0: 用户数还没读到时种 0, 会和「这个角色真的没有用户」在页面上长成同一个样子。
       //    null = 还没读到; 数字 = 读到了 (含真实的 0)。
       .map((r) => ({ ...r, userCount: null as number | null })) as unknown as TableRow[];
+    rolePage.value = 1;
   } catch (error) {
     roles.value = [];
     rolesError.value = error instanceof Error ? error.message : '请求失败';
@@ -286,7 +307,18 @@ onMounted(async () => {
         <p>角色与权限不受影响；「用户数」列显示「—」表示没读到，不是 0 人。</p>
       </el-alert>
 
-      <el-table v-if="!rolesError" v-loading="rolesLoading" :data="roles" stripe>
+      <div v-if="!rolesError" class="roles-toolbar">
+        <el-input
+          v-model="roleSearch"
+          clearable
+          style="width: 260px"
+          :placeholder="i18n.global.t('common.supplier.field.searchPlaceholder')"
+          @input="rolePage = 1"
+          @clear="rolePage = 1"
+        />
+      </div>
+
+      <el-table v-if="!rolesError" v-loading="rolesLoading" :data="pagedRoles" stripe border>
         <el-table-column prop="displayName" label="角色名称" width="120" />
         <el-table-column prop="name" label="角色标识" width="180">
           <template #default="{ row }">
@@ -321,11 +353,21 @@ onMounted(async () => {
                 角色名称/描述的编辑尚未开放。<br />
                 要改<b>权限</b>请到「系统管理 → 权限矩阵」，按角色 × 模块逐格修改。
               </template>
-              <el-button type="info" link disabled data-testid="role-edit-disabled">编辑</el-button>
+              <el-button type="info" link disabled class="role-edit-disabled" data-testid="role-edit-disabled">编辑</el-button>
             </el-tooltip>
           </template>
         </el-table-column>
       </el-table>
+      <div v-if="!rolesError && filteredRoles.length > 0" class="roles-pagination">
+        <el-pagination
+          v-model:current-page="rolePage"
+          v-model:page-size="rolePageSize"
+          :page-sizes="[10, 20, 50]"
+          :total="filteredRoles.length"
+          layout="total, sizes, prev, pager, next"
+          @size-change="rolePage = 1"
+        />
+      </div>
     </el-card>
 
     <!-- 查看权限 Dialog -->
@@ -409,6 +451,22 @@ onMounted(async () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+.roles-toolbar {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 12px;
+}
+.roles-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+:deep(.role-edit-disabled.is-disabled) {
+  color: var(--cs-muted);
+  opacity: 0.72;
+  text-decoration: line-through;
+  cursor: not-allowed;
 }
 code {
   background-color: #f5f7fa;

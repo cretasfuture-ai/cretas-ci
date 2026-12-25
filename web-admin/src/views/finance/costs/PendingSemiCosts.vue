@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { get, post } from '@/api/request';
 import { useAuthStore } from '@/store/modules/auth';
 import { useT } from '@/i18n-pilot/useT';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PAGE_SIZE = 10;
 
 interface Pool {
   stockId: number | string;
@@ -22,6 +25,50 @@ const props = defineProps<{ factoryId: string; finished?: boolean }>();
 const { t } = useT();
 const endpoint = `/${props.factoryId}/finance/${props.finished ? 'pending-finished-costs' : 'pending-semi-costs'}`;
 const pools = ref<Pool[]>([]);
+const productNames = ref<Record<string, string>>({});
+const keyword = ref('');
+const page = ref(1);
+const filteredPools = computed(() => {
+  const q = keyword.value.trim().toLowerCase();
+  if (!q) return pools.value;
+  return pools.value.filter(row => {
+    const label = displayProduct(row.product).toLowerCase();
+    return label.includes(q)
+      || String(row.product || '').toLowerCase().includes(q)
+      || String(row.batch || '').toLowerCase().includes(q)
+      || String(row.planId || '').toLowerCase().includes(q);
+  });
+});
+const pagedPools = computed(() => {
+  const start = (page.value - 1) * PAGE_SIZE;
+  return filteredPools.value.slice(start, start + PAGE_SIZE);
+});
+function isUuid(value: string | null | undefined): boolean {
+  return Boolean(value && UUID_RE.test(value));
+}
+function displayProduct(value: string): string {
+  if (!isUuid(value)) return value;
+  const resolved = productNames.value[value];
+  if (resolved) return resolved;
+  return `${value.slice(0, 8)}…`;
+}
+async function resolveProductNames() {
+  if (!pools.value.some(row => isUuid(row.product) && !productNames.value[row.product])) return;
+  try {
+    const res = await get<{ content?: Array<{ id?: string; name?: string }> }>(
+      `/${props.factoryId}/product-types`,
+      { params: { page: 1, size: 500 }, _silent: true } as never,
+    );
+    if (!res?.success || !Array.isArray(res.data?.content)) return;
+    const next: Record<string, string> = { ...productNames.value };
+    for (const item of res.data.content) {
+      if (item.id && item.name) next[item.id] = item.name;
+    }
+    productNames.value = next;
+  } catch {
+    // Keep honest shortened UUID fallback with full title tooltip when catalog is unreadable.
+  }
+}
 interface Waiting {
   stockId: string;
   batch: string;
@@ -67,6 +114,8 @@ async function load() {
     const response = await get<Pool[]>(endpoint);
     if (!response.success || !response.data) throw new Error(response.message);
     pools.value = response.data;
+    page.value = 1;
+    void resolveProductNames();
     if (props.finished) {
       policy.value = undefined;
       const config = await get<Policy>(endpoint + '/policy');
@@ -136,7 +185,16 @@ onMounted(load);
   <section class="cs-card pending-cost" :data-testid="finished ? 'pending-finished-costs' : 'pending-semi-costs'">
     <header>
       <strong>{{ finished ? t('common.finishedCost.title') : t('common.semiCost.title') }} ({{ pools.length }})</strong>
-      <UButton color="neutral" variant="outline" :loading="busy" :disabled="!!selected" @click="load">{{ t('common.semiCost.refresh') }}</UButton>
+      <div class="head-actions">
+        <UInput
+          v-if="pools.length > 0"
+          v-model="keyword"
+          :placeholder="t('common.supplier.field.searchPlaceholder')"
+          class="w-48"
+          @update:model-value="page = 1"
+        />
+        <UButton color="neutral" variant="outline" :loading="busy" :disabled="!!selected" @click="load">{{ t('common.semiCost.refresh') }}</UButton>
+      </div>
     </header>
     <details v-if="policy && savedPolicy" class="policy">
       <summary>{{ t('common.costPolicy.title') }} · {{ savedPolicy.mode }}</summary>
@@ -157,15 +215,15 @@ onMounted(load);
     <p v-if="failed" role="alert">{{ t('common.semiCost.failure') }}</p>
     <p v-else-if="!busy && !pools.length && !waiting.length">{{ t('common.semiCost.empty') }}</p>
     <div v-if="pools.length" class="scroll">
-      <table>
+      <table class="cs-table pending-cost-table">
         <thead><tr>
           <th>{{ t('common.semiCost.product') }}</th><th v-if="!finished">{{ t('common.semiCost.plan') }}</th>
           <th>{{ t('common.semiCost.quantity') }}</th><th>{{ finished ? t('common.finishedCost.shipments') : t('common.semiCost.impact') }}</th>
           <th>{{ t('common.semiCost.action') }}</th>
         </tr></thead>
         <tbody>
-          <tr v-for="row in pools" :key="row.stockId">
-            <td>{{ row.product }}<br>{{ row.batch }}</td><td v-if="!finished">
+          <tr v-for="row in pagedPools" :key="row.stockId">
+            <td><span :title="row.product">{{ displayProduct(row.product) }}</span><br>{{ row.batch }}</td><td v-if="!finished">
               <template v-if="row.ambiguous">
                 <strong>{{ t('common.semiCost.ambiguous') }}</strong>
                 <small v-for="plan in row.plans || []" :key="plan.planId + ':' + plan.period"><br>{{ plan.planId }} · {{ plan.period }}</small>
@@ -178,6 +236,9 @@ onMounted(load);
           </tr>
         </tbody>
       </table>
+      <footer v-if="filteredPools.length > PAGE_SIZE" class="pager">
+        <UPagination :page="page" :items-per-page="PAGE_SIZE" :total="filteredPools.length" show-edges :sibling-count="1" @update:page="(v: number) => page = v" />
+      </footer>
     </div>
     <p v-for="row in waiting" :key="row.stockId + ':' + row.sourceId">
       {{ row.batch }} · {{ t('common.finishedCost.source', { batch: row.sourceId }) }}
@@ -208,16 +269,16 @@ onMounted(load);
 
 <style scoped>
 .pending-cost { padding: 18px; margin-bottom: 16px; }
-header, .fields { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+header, .fields, .head-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
 header { justify-content: space-between; }
 .fields { align-items: flex-end; }
+.pager { display: flex; justify-content: flex-end; padding-top: 12px; }
 .policy { margin-top: 12px; }
 .policy summary { cursor: pointer; }
 .policy fieldset { border: 1px solid var(--el-border-color-light); }
 .policy label { display: flex; align-items: baseline; margin-bottom: 10px; }
 .scroll { overflow: auto; }
-table { width: 100%; text-align: left; white-space: nowrap; }
-td, th { padding: 10px; border-bottom: 1px solid var(--el-border-color-light); }
+.pending-cost-table { width: 100%; text-align: left; white-space: nowrap; }
 form, p { margin-top: 12px; }
 p { color: var(--el-text-color-secondary); }
 label { display: grid; gap: 5px; margin-top: 10px; }

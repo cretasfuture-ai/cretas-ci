@@ -8518,7 +8518,7 @@ function identitiesMatch(left: WorkflowIdentity, right: WorkflowIdentity): boole
   color: #606266;
 }
 .canvas-floating-tools {
-  position: absolute; right: 60px; top: 12px; z-index: 24;
+  position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 24;
   display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid #dce8f3;
   border-radius: 9px; background: rgb(255 255 255 / 92%);
   box-shadow: 0 4px 14px rgb(31 62 92 / 14%); backdrop-filter: blur(4px);

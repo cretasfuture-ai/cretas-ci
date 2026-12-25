@@ -4025,6 +4025,7 @@ function handleKeydown(event: KeyboardEvent) {
 <style lang="scss" scoped>
 .ai-query-page {
   padding: 20px;
+  padding-bottom: 72px;
   height: calc(100vh - var(--header-height, 64px) - 80px);
   display: flex;
   flex-direction: column;

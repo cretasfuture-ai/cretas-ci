@@ -290,7 +290,8 @@ onMounted(load);
       side="right"
       :title="detail ? `成本差异明细 · ${detail.planNumber || detail.planId}` : '成本差异明细'"
       description="计划成本差异明细"
-      :ui="{ content: 'max-w-[78vw] w-full', title: 'pe-10', description: 'sr-only' }"
+      :content="{ style: { '--cs-slide-width': '1080px', width: 'min(1080px, 85vw)', maxWidth: 'min(1080px, 85vw)' } }"
+      :ui="{ content: 'cs-slide', title: 'pe-10', description: 'sr-only' }"
     >
       <template #body>
         <div class="detail" data-testid="plan-cost-variance-detail">
@@ -328,7 +329,8 @@ onMounted(load);
               <div class="summary-card" data-testid="detail-rework-variance"><span class="label">回料差</span><strong :class="varianceClass(detail.reworkVariance)">{{ reworkVarianceText(detail.reworkVariance, detail.reworkStatus, detail.reworkPriceMasked, detail.amountsHidden) }}</strong></div>
             </div>
 
-            <UTable :data="detail.lines" :columns="lineColumns" class="cs-table" data-testid="plan-cost-variance-lines">
+            <div class="table-scroll">
+              <UTable :data="detail.lines" :columns="lineColumns" class="cs-table" data-testid="plan-cost-variance-lines">
               <template #item-cell="{ row }">
                 <div>{{ row.original.materialName || row.original.materialTypeId || '—' }}</div>
                 <div class="sub">{{ LINE_TYPE_LABEL[row.original.lineType as PlanCostVarianceLine['lineType']] }}<template v-if="row.original.materialCategory"> · {{ CATEGORY_LABEL[row.original.materialCategory] || row.original.materialCategory }}</template></div>
@@ -351,7 +353,8 @@ onMounted(load);
                   来源：{{ reworkSourcesText(row.original.reworkSources, row.original.reworkSourcesNote) }}
                 </div>
               </template>
-            </UTable>
+              </UTable>
+            </div>
             <p v-if="detail.customerSuppliedItemCount > 0" class="sub note">客供料 {{ detail.customerSuppliedItemCount }} 批不计我方成本，不参与比较</p>
 
             <h3 class="section-title">多产出成本分摊方法</h3>
@@ -399,6 +402,5 @@ onMounted(load);
 .note { margin-top: 8px; }
 .detail-actions { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 .alloc-output { line-height: 1.7; }
-:deep(.cs-table th) { height: 32px; padding-block: 4px; font-size: var(--cs-font-small); font-weight: 500; color: var(--cs-muted); background: var(--cs-surface-subtle); white-space: nowrap; }
-:deep(.cs-table td) { font-size: 13px; color: var(--cs-text); border-color: var(--cs-border); }
+.table-scroll { overflow-x: auto; }
 </style>

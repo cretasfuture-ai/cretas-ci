@@ -1358,6 +1358,7 @@ function toggleDarkMode() {
     for (const [chartType, domEl] of chartDomRefs.value.entries()) {
       const oldInstance = echarts.getInstanceByDom(domEl);
       if (oldInstance) oldInstance.dispose();
+      if (domEl.clientWidth === 0 || domEl.clientHeight === 0) continue;
       const newInstance = echarts.init(domEl, theme);
       const chart = getChart(chartType);
       if (chart?.echartsOption) {
@@ -1371,7 +1372,7 @@ function toggleDarkMode() {
       if (inst) {
         const domEl = inst.getDom();
         inst.dispose();
-        if (domEl) {
+        if (domEl && domEl.clientWidth > 0 && domEl.clientHeight > 0) {
           const newInst = echarts.init(domEl, theme);
           const chartType = 'cost_flow_sankey';
           const chart = getChart(chartType);

@@ -283,6 +283,8 @@ function pinDraggedReference(event: DragEvent): void {
 .app-content {
   flex: 1;
   padding: var(--page-padding, 20px);
+  // Reserve clearance below pagination and bottom-row actions for the floating config assistant launcher.
+  padding-bottom: 84px;
   overflow-y: auto;
   background-color: var(--bg-color-page, #F4F6F9);
   min-width: 0;
@@ -325,6 +327,7 @@ function pinDraggedReference(event: DragEvent): void {
   }
   .app-content {
     padding: var(--page-padding, 12px);
+    padding-bottom: 84px;
   }
 }
 </style>

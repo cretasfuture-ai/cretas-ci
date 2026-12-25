@@ -77,7 +77,7 @@ describe('Element 到 Nuxt UI 的适配组件', () => {
     expect(surface.props('columns')[2].meta?.style?.th).toMatchObject({
       width: '120px',
       minWidth: '120px',
-      backgroundColor: 'var(--ui-bg, white)',
+      backgroundColor: 'var(--cs-surface-subtle)',
     });
   });
 

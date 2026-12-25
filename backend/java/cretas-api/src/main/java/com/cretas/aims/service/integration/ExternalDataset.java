@@ -26,7 +26,31 @@ public enum ExternalDataset {
             Set.of("workOrderCode", "processName"), Set.of(), Set.of("laborAmount"), Set.of("durationSeconds")),
     PRODUCTION_ISSUE("production_issue", "生产领料", "issueDate", "lineId",
             Set.of("materialCode"), Set.of("workOrderCode", "materialName", "unit"), Set.of("quantity"),
-            Set.of("costUnitPrice", "signedCostAmount", "movingAveragePrice"));
+            Set.of("costUnitPrice", "signedCostAmount", "movingAveragePrice")),
+    FINISHED_RECEIPT("finished_receipt", "成品入库", "receiptDate", "lineId",
+            Set.of("orderNo", "productCode"), Set.of("workOrderCode", "productName", "warehouseName", "unit"),
+            Set.of("quantity"), Set.of("costUnitPrice", "costAmount")),
+    STOCK_BALANCE("stock_balance", "分仓库存余额", "asOfDate", "balanceKey",
+            Set.of("productCode"), Set.of("productName", "warehouseCode", "warehouseName", "unit"),
+            Set.of("quantity"), Set.of()),
+    STOCK_MOVEMENT("stock_movement", "出入库日汇总", "bizDate", "movementKey",
+            Set.of("direction", "bizType", "productCode"), Set.of("productName", "warehouseName", "unit"),
+            Set.of("quantity", "orderCount"), Set.of("amount")),
+    WORK_ORDER("work_order", "生产工单", "orderDate", "workOrderCode",
+            Set.of("status", "productCode"), Set.of("productName", "unit", "planEndDate", "actualEndDate"),
+            Set.of(), Set.of("planQty", "goodQty", "defectQty", "storageQty")),
+    PURCHASE_ORDER_EXT("purchase_order_ext", "采购订单", "orderDate", "orderCode",
+            Set.of("status"), Set.of("vendorCode", "vendorName", "planArrivalDate"),
+            Set.of(), Set.of("itemCount", "totalQty", "receivedQty", "totalAmount")),
+    SALE_ORDER_EXT("sale_order_ext", "销售订单汇总", "orderDate", "orderNo",
+            Set.of("status"), Set.of("customerCode", "customerName", "isOverdue"),
+            Set.of(), Set.of("itemCount", "totalQty", "shippedQty", "returnQty", "totalAmount", "taxExclusiveAmount", "invoicedAmount")),
+    BOM_ITEM("bom_item", "BOM配方", "updatedDate", "bomId",
+            Set.of("parentProductCode", "childProductCode"), Set.of("feedProcessCode"),
+            Set.of("unitQty"), Set.of("parentBaseQty", "lossRate")),
+    PARTNER_LEDGER("partner_ledger", "往来对账台账", "asOfDate", "partnerKey",
+            Set.of("partnerType", "partnerCode"), Set.of("partnerName"),
+            Set.of(), Set.of("contractAmount", "pendingInvoiceAmount", "pendingAmount", "settledAmount"));
 
     private final String code;
     private final String label;

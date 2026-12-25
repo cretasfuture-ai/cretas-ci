@@ -2975,6 +2975,7 @@ class PDFExportRequest(BaseModel):
     chart_titles: Dict[str, str] = Field(default_factory=dict)
     period_label: Optional[str] = None
     report_title: Optional[str] = None
+    source_table_name: Optional[str] = None
     chart_images: Dict[str, str] = Field(default_factory=dict)  # {chartType: base64PNG}
     headline: Optional[Dict[str, Any]] = None
     findings: Optional[Dict[str, List[str]]] = None
@@ -2987,12 +2988,47 @@ class PDFExportRequest(BaseModel):
     kpi_summary: Optional[Dict] = None
 
 
+def _pdf_period_suffix(year: int, period_type: str, start_month: int, end_month: int) -> tuple[str, str]:
+    if period_type == "all":
+        return "全部历史", "all"
+    if period_type == "year":
+        return f"{year}年度", f"{year}"
+    if period_type == "quarter" or (start_month % 3 == 1 and end_month == start_month + 2):
+        quarter = (start_month - 1) // 3 + 1
+        return f"{year}年Q{quarter}", f"{year}_Q{quarter}"
+    if period_type == "month" and start_month == end_month:
+        return f"{year}年{start_month}月", f"{year}_{start_month}"
+    return f"{year}年{start_month}-{end_month}月", f"{year}_{start_month}-{end_month}"
+
+
+async def _resolve_export_table_name(upload_id: Optional[int], factory_id: Optional[str]) -> Optional[str]:
+    if not upload_id or not factory_id:
+        return None
+    try:
+        from smartbi.config import get_pg_pool
+        pool = await get_pg_pool()
+        if pool is None:
+            return None
+        async with pool.acquire() as conn:
+            return await conn.fetchval(
+                "SELECT file_name FROM smart_bi_pg_excel_uploads WHERE id = $1 AND factory_id = $2",
+                int(upload_id), str(factory_id),
+            )
+    except Exception:
+        logger.debug("Could not resolve source table name for upload_id=%s", upload_id, exc_info=True)
+        return None
+
+
 @router.post("/export-pdf")
 async def export_pdf(request: PDFExportRequest, http_request: Request):
     """Export financial dashboard to PDF with chart images and analysis."""
     try:
         from smartbi.services.pdf_generator import FinancialPDFGenerator
         request, visibility_headers = await _export_view(request, http_request)
+        factory_id = getattr(http_request.state, "factory_id", None)
+        source_table_name = (request.source_table_name or "").strip() or await _resolve_export_table_name(
+            request.upload_id, factory_id
+        )
         generator = FinancialPDFGenerator()
         pdf_bytes = generator.generate(
             chart_images=request.chart_images,
@@ -3008,29 +3044,15 @@ async def export_pdf(request: PDFExportRequest, http_request: Request):
             chart_titles=request.chart_titles,
             period_label=request.period_label,
             report_title=request.report_title,
+            source_table_name=source_table_name,
         )
 
         from urllib.parse import quote
-        if request.period_type == "all":
-            period_cn = "全部历史"
-            period_ascii = "all"
-        elif request.period_type == "quarter" or (
-            request.start_month % 3 == 1 and request.end_month == request.start_month + 2
-        ):
-            quarter = (request.start_month + 2) // 3
-            period_cn = f"{request.year}年Q{quarter}"
-            period_ascii = f"{request.year}_Q{quarter}"
-        elif request.start_month == request.end_month:
-            period_cn = f"{request.year}年{request.start_month}月"
-            period_ascii = f"{request.year}_{request.start_month:02d}"
-        elif request.start_month == 1 and request.end_month == 12:
-            period_cn = f"{request.year}年"
-            period_ascii = f"{request.year}"
-        else:
-            period_cn = f"{request.year}年{request.start_month}-{request.end_month}月"
-            period_ascii = f"{request.year}_{request.start_month}-{request.end_month}"
-        filename = f"财务分析报告_{period_cn}.pdf"
-        filename_ascii = f"report_{period_ascii}.pdf"
+        zh_suffix, ascii_suffix = _pdf_period_suffix(
+            request.year, request.period_type, request.start_month, request.end_month
+        )
+        filename = f"财务分析报告_{zh_suffix}.pdf"
+        filename_ascii = f"report_{ascii_suffix}.pdf"
 
         return StreamingResponse(
             io.BytesIO(pdf_bytes),

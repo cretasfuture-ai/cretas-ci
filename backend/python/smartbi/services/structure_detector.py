@@ -287,21 +287,31 @@ class StructureDetector:
             if self.settings.use_llm_first and force_method is None:
                 logger.info("Using LLM-first detection mode")
 
-                # Try LLM-fast first (most cost-effective)
-                result = await self._detect_with_llm_fast(
-                    raw_rows, merged_cells, sheet_name, total_rows, total_cols
-                )
-                if result.confidence >= 0.6:
-                    logger.info(f"Structure detected via LLM-fast: confidence={result.confidence:.2f}")
-                    return result
+                # Try LLM-fast first (most cost-effective); fall back to deterministic
+                # rule-based detection when the local model is busy instead of aborting
+                # standard .xlsx uploads with a misleading format error.
+                try:
+                    result = await self._detect_with_llm_fast(
+                        raw_rows, merged_cells, sheet_name, total_rows, total_cols
+                    )
+                    if result.confidence >= 0.6:
+                        logger.info(f"Structure detected via LLM-fast: confidence={result.confidence:.2f}")
+                        return result
 
-                # Try LLM-complex for multi-level headers
-                logger.info("LLM-fast low confidence, trying LLM-complex")
-                result = await self._detect_with_llm_for_complex(
-                    raw_rows, merged_cells, sheet_name, total_rows, total_cols
-                )
-                if result.confidence >= 0.6:
-                    logger.info(f"Structure detected via LLM-complex: confidence={result.confidence:.2f}")
+                    # Try LLM-complex for multi-level headers
+                    logger.info("LLM-fast low confidence, trying LLM-complex")
+                    result = await self._detect_with_llm_for_complex(
+                        raw_rows, merged_cells, sheet_name, total_rows, total_cols
+                    )
+                    if result.confidence >= 0.6:
+                        logger.info(f"Structure detected via LLM-complex: confidence={result.confidence:.2f}")
+                        return result
+                except LocalModelBusy as busy:
+                    logger.warning(f"LLM busy during structure detection, falling back to rules: {busy}")
+                    result = self._detect_with_rules(
+                        raw_rows, merged_cells, sheet_name, total_rows, total_cols
+                    )
+                    result.note = "Fallback to rules while AI busy"
                     return result
 
                 # Fallback to rules if LLM fails
@@ -320,12 +330,15 @@ class StructureDetector:
             is_complex = self._is_complex_header(raw_rows, merged_cells, total_cols)
             if is_complex and force_method is None:
                 logger.info("Complex header detected, using LLM directly")
-                result = await self._detect_with_llm_for_complex(
-                    raw_rows, merged_cells, sheet_name, total_rows, total_cols
-                )
-                if result.confidence >= 0.6:  # Lower threshold for complex cases
-                    logger.info(f"Complex structure detected via LLM: confidence={result.confidence:.2f}")
-                    return result
+                try:
+                    result = await self._detect_with_llm_for_complex(
+                        raw_rows, merged_cells, sheet_name, total_rows, total_cols
+                    )
+                    if result.confidence >= 0.6:  # Lower threshold for complex cases
+                        logger.info(f"Complex structure detected via LLM: confidence={result.confidence:.2f}")
+                        return result
+                except LocalModelBusy as busy:
+                    logger.warning(f"LLM busy during complex structure detection, falling back to rules: {busy}")
 
             # Track best prior result across layers 1-3 so Layer 4 gating
             # can decide whether voting is worth the extra LLM calls.

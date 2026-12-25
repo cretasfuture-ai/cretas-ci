@@ -30,6 +30,23 @@ def total_label(value):
     return _label(value) in _TOTALS
 
 
+def _prefixed_subtotals(labels: pd.Series) -> np.ndarray:
+    """Flag '<group>小计' / '<group> subtotal' rows when '<group>' matches the row above.
+
+    Candidates still go through full arithmetic verification against their block/day, so
+    real SKUs whose names happen to end in 小计 are untouched unless they reconcile.
+    """
+    prev = labels.shift(1, fill_value="")
+    mask = np.zeros(len(labels), dtype=bool)
+    for suffix in _SUBTOTALS:
+        ends = labels.str.endswith(suffix, na=False)
+        if not ends.any():
+            continue
+        stem = labels.where(ends, "").str.slice(0, -len(suffix))
+        mask |= (ends & stem.ne("") & stem.eq(prev)).to_numpy(dtype=bool)
+    return mask
+
+
 @dataclass(frozen=True)
 class SummaryRows:
     positions: tuple[int, ...] = ()
@@ -131,6 +148,9 @@ def summary_rows(frame: pd.DataFrame, field_meta=()) -> SummaryRows:
             if not declared and not excluded:
                 candidate |= labels.isin(_TOTALS).to_numpy()
                 local |= labels.isin(_SUBTOTALS).to_numpy()
+                prefixed = _prefixed_subtotals(labels)
+                candidate |= prefixed
+                local |= prefixed
                 dimension_columns.append(series)
         if not excluded and not identifier and (declared or not role.get("is_dimension")):
             numeric_columns.append((series, is_numeric, declared))
@@ -161,6 +181,7 @@ def summary_rows(frame: pd.DataFrame, field_meta=()) -> SummaryRows:
     edges = positions[~closes_block]
     edge_ok = ~average[edges]
     day_codes = None
+    block_disjoint = None
     if len(blocks) and date_columns:
         _, days = _date_column(frame[date_columns], field_meta, allow_missing=True)
         if days is not None:
@@ -169,10 +190,32 @@ def summary_rows(frame: pd.DataFrame, field_meta=()) -> SummaryRows:
             day_codes = pd.factorize(days)[0] + 1
             block_days = day_codes[blocks]
             dated = (block_days > 0) & (np.bincount(day_codes[positions])[block_days] == 1)
+            # A subtotal row can carry the last date of its own contiguous block
+            # (e.g. 12-01, 12-02, 小计 12-02). Only allow block-sum fallback when
+            # no date inside that block appears in any other block.
+            row_blocks = np.searchsorted(positions, np.arange(size), side="left")
+            max_day = int(day_codes.max())
+            if max_day > 0:
+                pos_days = day_codes > 0
+                d_vals = day_codes[pos_days]
+                d_blks = row_blocks[pos_days]
+                min_blk = np.full(max_day + 1, size, dtype=int)
+                max_blk = np.full(max_day + 1, -1, dtype=int)
+                np.minimum.at(min_blk, d_vals, d_blks)
+                np.maximum.at(max_blk, d_vals, d_blks)
+                shared = (min_blk[day_codes] != max_blk[day_codes]) & pos_days
+                shared_by_block = np.bincount(
+                    row_blocks, weights=shared.astype(int), minlength=int(row_blocks.max()) + 1
+                )
+                block_disjoint = shared_by_block[np.searchsorted(positions, blocks, side="left")] == 0
+            else:
+                block_disjoint = np.ones(len(blocks), dtype=bool)
 
     checked = []
-    block_sum = np.zeros(len(blocks), dtype=bool)
-    block_veto = np.zeros(len(blocks), dtype=bool)
+    contig_sum = np.zeros(len(blocks), dtype=bool)
+    contig_veto = np.zeros(len(blocks), dtype=bool)
+    day_sum = np.zeros(len(blocks), dtype=bool)
+    day_veto = np.zeros(len(blocks), dtype=bool)
     for series, is_numeric, declared in numeric_columns:
         values, unreadable = _readings(series, is_numeric)
         valid = np.isfinite(values)
@@ -196,23 +239,31 @@ def summary_rows(frame: pd.DataFrame, field_meta=()) -> SummaryRows:
         spans = np.c_[starts, blocks].ravel()
         low = np.minimum.reduceat(lows, spans)[::2]
         high = np.maximum.reduceat(highs, spans)[::2]
+        c_is_sum, c_veto = _reading_kind(values[blocks], expected, covered, invalid, low, high, additive)
+        contig_sum |= c_is_sum
+        contig_veto |= c_veto
         if day_codes is not None:
-            expected = np.where(dated, np.bincount(day_codes, readings)[block_days] - readings[blocks], expected)
-            covered = np.where(dated, np.bincount(day_codes, valid)[block_days] - valid[blocks], covered)
-            invalid = np.where(dated, np.bincount(day_codes, unreadable)[block_days] - unreadable[blocks], invalid)
+            d_expected = np.where(dated, np.bincount(day_codes, readings)[block_days] - readings[blocks], expected)
+            d_covered = np.where(dated, np.bincount(day_codes, valid)[block_days] - valid[blocks], covered)
+            d_invalid = np.where(dated, np.bincount(day_codes, unreadable)[block_days] - unreadable[blocks], invalid)
             day_low = np.full(day_codes.max() + 1, np.inf)
             day_high = np.full(day_codes.max() + 1, -np.inf)
             np.minimum.at(day_low, day_codes, lows)
             np.maximum.at(day_high, day_codes, highs)
-            low = np.where(dated, day_low[block_days], low)
-            high = np.where(dated, day_high[block_days], high)
-        is_sum, veto = _reading_kind(values[blocks], expected, covered, invalid, low, high, additive)
-        block_sum |= is_sum
-        block_veto |= veto
+            d_low = np.where(dated, day_low[block_days], low)
+            d_high = np.where(dated, day_high[block_days], high)
+            d_is_sum, d_veto = _reading_kind(values[blocks], d_expected, d_covered, d_invalid, d_low, d_high, additive)
+            day_sum |= d_is_sum
+            day_veto |= d_veto
 
     if not checked:
         return SummaryRows(uncertain=True, unverified=tuple(positions.tolist()))
-    block_ok &= block_sum & ~block_veto
+    contig_ok = contig_sum & ~contig_veto
+    if day_codes is not None:
+        day_ok = day_sum & ~day_veto
+        block_ok &= np.where(dated, day_ok | (local[blocks] & block_disjoint & contig_ok), contig_ok)
+    else:
+        block_ok &= contig_ok
     verified = blocks[block_ok]
     # A grand total that is not the first or last row (a maker / note row follows it) closes no block of its
     # own: it is checked against the whole table like an edge total. 小计 only ever closes its block.

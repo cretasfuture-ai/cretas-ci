@@ -5,6 +5,14 @@ import { nuxtUiStubs } from '@/__tests__/helpers/nuxtUiStubs';
 
 let thresholds: { variancePct: number | null; balancePct: number | null } = { variancePct: null, balancePct: null };
 
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/api/costDeviationCases', () => ({
   getCostDeviationThresholds: vi.fn().mockImplementation(() => Promise.resolve({ success: true, data: thresholds })),
   listCostDeviationCases: vi.fn().mockResolvedValue({ success: true, data: [] }),

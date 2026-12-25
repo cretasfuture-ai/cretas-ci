@@ -11,7 +11,7 @@
   防呆 (per fool-proof-design.md):
     - R1 (max display): 文件大小 50 MB 上限 → 选择后立即显 "已选 X MB / 50 MB"
     - R2 (context): dialog header 含 客户名 (规格代码) + "已有 N 条通话"
-    - R3 (dropdown): callType 必为 INCOMING/OUTGOING/MISSED (el-select 非自由文本)
+    - R3 (dropdown): callType 必为 INCOMING/OUTGOING/MISSED (CompatSelect 非自由文本)
     - R4 (idempotent): 后端 5min dedup, 409 actionHint → 跳转高亮已有记录
     - R5 (dead-end): 空状态显 "去新增第一条通话记录" button
 
@@ -24,46 +24,45 @@
     <div class="toolbar">
       <span class="title">
         通话记录 + 录音
-        <el-tag v-if="customer" type="info" size="small" class="ctx">
+        <CompatTag v-if="customer" type="info" size="small" class="ctx">
           {{ customer.name }}{{ customer.customerCode ? ` (${customer.customerCode})` : '' }}
-        </el-tag>
+        </CompatTag>
       </span>
       <div class="actions">
-        <el-button :icon="Refresh" @click="fetchList" :loading="state === 'loading'">刷新</el-button>
-        <el-button type="primary" :icon="Plus" @click="openCreateDialog">新增通话记录</el-button>
+        <CompatButton icon="i-lucide-refresh-cw" @click="fetchList" :loading="state === 'loading'">刷新</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-plus" @click="openCreateDialog">新增通话记录</CompatButton>
       </div>
     </div>
 
-    <el-skeleton v-if="state === 'loading'" :rows="5" animated />
+    <CompatSkeleton v-if="state === 'loading'" :rows="5" animated />
 
     <!-- 防呆 R5: 空状态附 next action button -->
-    <el-empty v-else-if="state === 'empty'" description="暂无通话记录" :image-size="80">
-      <el-button type="primary" @click="openCreateDialog">去新增第一条通话记录</el-button>
-    </el-empty>
+    <CompatEmpty v-else-if="state === 'empty'" description="暂无通话记录" :image-size="80">
+      <CompatButton type="primary" @click="openCreateDialog">去新增第一条通话记录</CompatButton>
+    </CompatEmpty>
 
     <div v-else-if="state === 'error'" class="error-panel">
-      <el-result icon="error" :title="errorMsg">
+      <CompatResult icon="error" :title="errorMsg">
         <template #extra>
-          <el-button type="primary" @click="fetchList">重试</el-button>
+          <CompatButton type="primary" @click="fetchList">重试</CompatButton>
         </template>
-      </el-result>
+      </CompatResult>
     </div>
 
     <template v-else>
-      <el-timeline class="call-timeline">
-        <el-timeline-item
+      <CompatTimeline class="call-timeline">
+        <CompatTimelineItem
           v-for="row in records"
           :key="row.id"
           :timestamp="formatDate(row.callTime)"
           placement="top"
-          :type="timelineColor(row.callType)"
         >
-          <el-card shadow="hover" class="call-card" :class="cardClass(row.callType)">
+          <UCard class="call-card" :class="cardClass(row.callType)">
             <template #header>
               <div class="card-header">
-                <el-tag size="small" :type="typeTagType(row.callType)">
+                <CompatTag size="small" :type="typeTagType(row.callType)">
                   {{ typeLabel(row.callType) }}
-                </el-tag>
+                </CompatTag>
                 <span class="duration">
                   时长: {{ formatDuration(row.durationSec) }}
                 </span>
@@ -72,17 +71,17 @@
                   对端: {{ row.contactName }}{{ row.contactPhone ? ` (${row.contactPhone})` : '' }}
                 </span>
                 <div class="card-actions">
-                  <el-button link type="primary" @click="openEditDialog(row)">编辑</el-button>
-                  <el-button link type="danger" @click="confirmDelete(row)">删除</el-button>
+                  <CompatButton link type="primary" @click="openEditDialog(row)">编辑</CompatButton>
+                  <CompatButton link type="danger" @click="confirmDelete(row)">删除</CompatButton>
                 </div>
               </div>
             </template>
 
             <!-- 录音播放 (HTML5 audio) -->
             <div v-if="row.audioOssUrl" class="audio-block">
-              <el-button link type="primary" @click="openRecording(row)">
+              <CompatButton link type="primary" @click="openRecording(row)">
                 {{ t('common.attachmentlist.playRecording') }}
-              </el-button>
+              </CompatButton>
               <div class="audio-meta">
                 <span v-if="row.audioFilename" class="audio-filename">{{ row.audioFilename }}</span>
                 <span v-if="row.audioSizeBytes" class="audio-size">
@@ -91,39 +90,39 @@
               </div>
             </div>
             <div v-else-if="row.callType === 'MISSED'" class="missed-note">
-              <el-tag size="small" type="warning" effect="plain">漏接 - 无录音</el-tag>
+              <CompatTag size="small" type="warning" effect="plain">漏接 - 无录音</CompatTag>
             </div>
 
             <!-- Whisper 转写文本 -->
             <div v-if="hasTranscript(row)" class="transcript-block">
               <div class="transcript-header">
-                <el-tag size="small" type="success" effect="plain">转写文本</el-tag>
+                <CompatTag size="small" type="success" effect="plain">转写文本</CompatTag>
                 <span class="transcript-status-tip">(Whisper 自动转写)</span>
               </div>
               <div class="transcript-text">{{ row.transcriptText }}</div>
             </div>
             <div v-else-if="row.transcriptStatus === 'PENDING'" class="transcript-pending">
-              <el-tag size="small" type="info" effect="plain">
-                <el-icon class="is-loading"><Loading /></el-icon>
+              <CompatTag size="small" type="info" effect="plain">
+                <UIcon name="i-lucide-loader-circle" class="animate-spin" />
                 转写处理中...
-              </el-tag>
-              <el-button link type="primary" size="small" @click="refreshSingle(row)">刷新查看</el-button>
+              </CompatTag>
+              <CompatButton link type="primary" size="small" @click="refreshSingle(row)">刷新查看</CompatButton>
             </div>
             <div v-else-if="row.audioOssUrl" class="transcript-failed">
-              <el-tag size="small" type="info" effect="plain">{{ t('common.attachmentlist.notTranscribed') }}</el-tag>
+              <CompatTag size="small" type="info" effect="plain">{{ t('common.attachmentlist.notTranscribed') }}</CompatTag>
               <span class="transcript-hint">(请人工补录关键内容到「备注」字段)</span>
             </div>
 
             <!-- 备注 -->
             <div v-if="row.remark" class="remark">
-              <el-tag size="small" type="info" effect="plain">备注</el-tag>
+              <CompatTag size="small" type="info" effect="plain">备注</CompatTag>
               <span>{{ row.remark }}</span>
             </div>
-          </el-card>
-        </el-timeline-item>
-      </el-timeline>
+          </UCard>
+        </CompatTimelineItem>
+      </CompatTimeline>
 
-      <el-pagination
+      <CompatPagination
         class="pagination"
         background
         layout="prev, pager, next, total"
@@ -136,14 +135,14 @@
     <PrivateFilePreview ref="audioPreview" />
 
     <!-- 新增 / 编辑 dialog (防呆 R2: header 含 客户名 + 已有 N 条) -->
-    <el-dialog
+    <CompatDialog
       v-model="dialogVisible"
       :title="dialogTitle"
       width="640px"
       :close-on-click-modal="false"
       destroy-on-close
     >
-      <el-alert
+      <CompatAlert
         v-if="!editingId"
         type="info"
         :closable="false"
@@ -152,11 +151,11 @@
         :description="`已有 ${totalElements} 条历史记录. 5 分钟内重复 callTime 会被拒收 (防呆 R4).`"
         style="margin-bottom: 16px"
       />
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
+      <CompatForm ref="formRef" :model="form" :rules="rules" label-width="100px">
         <!-- 防呆 R3 dropdown — 3 options enforced, no free text -->
-        <el-form-item label="通话类型" prop="callType">
-          <el-select v-model="form.callType" placeholder="请选择通话类型" style="width: 100%" :disabled="!!editingId">
-            <el-option
+        <CompatFormItem label="通话类型" prop="callType">
+          <CompatSelect v-model="form.callType" placeholder="请选择通话类型" style="width: 100%" :disabled="!!editingId">
+            <CompatOption
               v-for="t in CALL_TYPES"
               :key="t.value"
               :value="t.value"
@@ -166,27 +165,27 @@
               <span style="margin-left: 8px; color: var(--el-text-color-secondary); font-size: 12px">
                 ({{ t.value }})
               </span>
-            </el-option>
-          </el-select>
+            </CompatOption>
+          </CompatSelect>
           <div class="hint">
             <span v-if="form.callType === 'INCOMING'">客户主动呼入</span>
             <span v-else-if="form.callType === 'OUTGOING'">业务员主动呼出</span>
             <span v-else-if="form.callType === 'MISSED'">漏接 (无录音, 时长 0)</span>
           </div>
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="通话时间" prop="callTime">
-          <el-date-picker
+        <CompatFormItem label="通话时间" prop="callTime">
+          <CompatDatePicker
             v-model="form.callTime"
             type="datetime"
             placeholder="默认当前时间"
             value-format="YYYY-MM-DDTHH:mm:ss"
             style="width: 100%"
           />
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="时长 (秒)" prop="durationSec">
-          <el-input-number
+        <CompatFormItem label="时长 (秒)" prop="durationSec">
+          <CompatInputNumber
             v-model="form.durationSec"
             :min="0"
             :max="36000"
@@ -194,57 +193,67 @@
             :disabled="form.callType === 'MISSED'"
             style="width: 100%"
           />
-        </el-form-item>
+        </CompatFormItem>
 
         <!-- 录音文件上传 (callType=MISSED 时禁用) -->
-        <el-form-item label="录音文件" v-if="!editingId">
+        <CompatFormItem label="录音文件" v-if="!editingId">
           <div class="upload-block">
-            <el-upload
-              :auto-upload="false"
-              :on-change="handleFileChange"
-              :on-remove="handleFileRemove"
-              :limit="1"
-              :file-list="uploadFileList"
+            <input
+              ref="fileInputRef"
+              type="file"
+              class="upload-input"
               :disabled="form.callType === 'MISSED'"
               accept="audio/mpeg,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/x-m4a,.mp3,.wav,.ogg,.webm,.m4a"
-            >
-              <el-button
-                :icon="Upload"
+              @change="handleFileChange"
+            />
+            <div class="upload-actions">
+              <CompatButton
+                icon="i-lucide-upload"
                 :disabled="form.callType === 'MISSED'"
                 type="primary"
                 plain
+                @click="triggerFileSelect"
               >
                 选择录音文件
-              </el-button>
-              <template #tip>
-                <!-- 防呆 R1: max display 实时 -->
-                <div class="upload-tip">
-                  <span v-if="selectedFile">
-                    已选 {{ formatFileSize(selectedFile.size) }} /
-                    <span :class="{ 'size-over': overSize }">50 MB</span>
-                    <el-tag v-if="overSize" type="danger" size="small" style="margin-left: 8px">
-                      超过限制
-                    </el-tag>
-                  </span>
-                  <span v-else>
-                    支持格式: mp3 / wav / m4a / ogg / webm. 单文件最大 50 MB.
-                  </span>
-                </div>
-              </template>
-            </el-upload>
+              </CompatButton>
+              <div v-if="selectedFile" class="upload-file-item">
+                <span class="audio-filename">{{ selectedFile.name }}</span>
+                <CompatButton
+                  link
+                  type="danger"
+                  size="small"
+                  icon="i-lucide-x"
+                  :aria-label="t('common.action.clear')"
+                  @click="handleFileRemove"
+                />
+              </div>
+            </div>
+            <!-- 防呆 R1: max display 实时 -->
+            <div class="upload-tip">
+              <span v-if="selectedFile">
+                已选 {{ formatFileSize(selectedFile.size) }} /
+                <span :class="{ 'size-over': overSize }">50 MB</span>
+                <CompatTag v-if="overSize" type="danger" size="small" style="margin-left: 8px">
+                  超过限制
+                </CompatTag>
+              </span>
+              <span v-else>
+                支持格式: mp3 / wav / m4a / ogg / webm. 单文件最大 50 MB.
+              </span>
+            </div>
           </div>
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="对端联系人" prop="contactName">
-          <el-input v-model="form.contactName" placeholder="对方姓名 (可选)" maxlength="100" />
-        </el-form-item>
+        <CompatFormItem label="对端联系人" prop="contactName">
+          <CompatInput v-model="form.contactName" placeholder="对方姓名 (可选)" maxlength="100" />
+        </CompatFormItem>
 
-        <el-form-item label="对端电话" prop="contactPhone">
-          <el-input v-model="form.contactPhone" placeholder="对方电话 (可选)" maxlength="32" />
-        </el-form-item>
+        <CompatFormItem label="对端电话" prop="contactPhone">
+          <CompatInput v-model="form.contactPhone" placeholder="对方电话 (可选)" maxlength="32" />
+        </CompatFormItem>
 
-        <el-form-item label="备注" prop="remark">
-          <el-input
+        <CompatFormItem label="备注" prop="remark">
+          <CompatInput
             v-model="form.remark"
             type="textarea"
             :rows="3"
@@ -252,20 +261,20 @@
             maxlength="1000"
             show-word-limit
           />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton
           type="primary"
           :loading="submitLoading"
           :disabled="overSize"
           @click="submitForm"
         >
           {{ editingId ? '保存修改' : '提交' }}
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -275,8 +284,28 @@ import { useT } from '@/i18n-pilot/useT';
 import { getBusinessFileUrl } from '@/api/attachment';
 import PrivateFilePreview from '@/components/attachment/PrivateFilePreview.vue';
 import { useRouter } from 'vue-router';
-import { Refresh, Plus, Upload, Loading } from '@element-plus/icons-vue';
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type UploadFile, type UploadUserFile } from 'element-plus';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatResult,
+  CompatSelect,
+  CompatSkeleton,
+  CompatTag,
+  CompatTimeline,
+  CompatTimelineItem,
+  type CompatFormInstance,
+  type CompatFormRules,
+} from '@/components/compat';
 import { useAuthStore } from '@/store/modules/auth';
 import { storeToRefs } from 'pinia';
 import {
@@ -302,6 +331,7 @@ const props = defineProps<{
   customer: Customer | null;
 }>();
 
+const { notify, confirmBox } = useSalesFeedback();
 const router = useRouter();
 const authStore = useAuthStore();
 const { factoryId, user } = storeToRefs(authStore);
@@ -332,10 +362,10 @@ const pageSize = 20;
 const dialogVisible = ref(false);
 const editingId = ref<number | null>(null);
 const submitLoading = ref(false);
-const formRef = ref<FormInstance | null>(null);
+const formRef = ref<CompatFormInstance | null>(null);
 
+const fileInputRef = ref<HTMLInputElement | null>(null);
 const selectedFile = ref<File | null>(null);
-const uploadFileList = ref<UploadUserFile[]>([]);
 const overSize = computed(() => {
   return !!selectedFile.value && selectedFile.value.size > MAX_AUDIO_FILE_SIZE_BYTES;
 });
@@ -358,7 +388,7 @@ const form = ref<CallForm>({
   remark: '',
 });
 
-const rules: FormRules = {
+const rules: CompatFormRules = {
   callType: [{ required: true, message: '请选择通话类型', trigger: 'change' }],
 };
 
@@ -376,12 +406,6 @@ const dialogTitle = computed(() => {
 function formatDate(s?: string): string {
   if (!s) return '—';
   return new Date(s).toLocaleString('zh-CN', { hour12: false });
-}
-
-function timelineColor(t: CallType): 'success' | 'primary' | 'warning' {
-  if (t === 'INCOMING') return 'success';
-  if (t === 'OUTGOING') return 'primary';
-  return 'warning';
 }
 
 function cardClass(t: CallType): string {
@@ -420,7 +444,7 @@ async function refreshSingle(row: CallRecord) {
       ?.response?.data?.message
       || (e as Error)?.message
       || '刷新失败';
-    ElMessage({ message: backendMsg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: backendMsg, duration: 0, showClose: true });
   }
 }
 
@@ -434,7 +458,7 @@ function handleError(e: unknown) {
   } else {
     state.value = 'error';
     errorMsg.value = backendMsg || '加载失败';
-    ElMessage({ message: errorMsg.value, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: errorMsg.value, duration: 0, showClose: true });
   }
   console.error('[CustomerDetail/AudioRecordingsTab] fetch failed:', e);
 }
@@ -455,7 +479,7 @@ function openCreateDialog() {
     remark: '',
   };
   selectedFile.value = null;
-  uploadFileList.value = [];
+  if (fileInputRef.value) fileInputRef.value.value = '';
   dialogVisible.value = true;
 }
 
@@ -470,13 +494,18 @@ function openEditDialog(row: CallRecord) {
     remark: row.remark || '',
   };
   selectedFile.value = null;
-  uploadFileList.value = [];
+  if (fileInputRef.value) fileInputRef.value.value = '';
   dialogVisible.value = true;
 }
 
-function handleFileChange(uploadFile: UploadFile, fileList: UploadUserFile[]) {
-  uploadFileList.value = fileList;
-  const f = uploadFile.raw;
+function triggerFileSelect() {
+  if (form.value.callType === 'MISSED') return;
+  fileInputRef.value?.click();
+}
+
+function handleFileChange(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const f = input.files?.[0] ?? null;
   if (!f) {
     selectedFile.value = null;
     return;
@@ -484,9 +513,8 @@ function handleFileChange(uploadFile: UploadFile, fileList: UploadUserFile[]) {
   selectedFile.value = f;
   // 防呆 R1: warn 但不强阻塞 (submit button :disabled 才阻塞)
   if (f.size > MAX_AUDIO_FILE_SIZE_BYTES) {
-    ElMessage({
+    notify.warning({
       message: `文件大小 ${(f.size / 1024 / 1024).toFixed(2)} MB 超过 50 MB 上限`,
-      type: 'warning',
       duration: 3000,
     });
   }
@@ -494,7 +522,9 @@ function handleFileChange(uploadFile: UploadFile, fileList: UploadUserFile[]) {
 
 function handleFileRemove() {
   selectedFile.value = null;
-  uploadFileList.value = [];
+  if (fileInputRef.value) {
+    fileInputRef.value.value = '';
+  }
 }
 
 async function submitForm() {
@@ -511,7 +541,7 @@ async function submitForm() {
           durationSec: form.value.durationSec ?? undefined,
         };
         await updateCallRecord(factoryId.value, props.customerId, editingId.value, body);
-        ElMessage.success('已更新');
+        notify.success('已更新');
       } else {
         // 拿当前登录 user 作为 createdBy
         const u = user.value;
@@ -529,7 +559,7 @@ async function submitForm() {
           createdByName: u.fullName || u.username,
           audio: selectedFile.value,
         });
-        ElMessage.success(
+        notify.success(
           selectedFile.value
             ? '通话记录已创建, Whisper 转写进行中 (~10-30s)'
             : '通话记录已创建',
@@ -549,7 +579,7 @@ async function submitForm() {
       const actionHint = err?.response?.data?.actionHint;
       if (status === 409 && actionHint) {
         try {
-          await ElMessageBox.confirm(
+          await confirmBox(
             `${backendMsg} 是否跳转查看?`,
             '操作冲突',
             { type: 'warning', confirmButtonText: '查看', cancelButtonText: '取消' },
@@ -559,9 +589,8 @@ async function submitForm() {
           // user cancelled
         }
       } else {
-        ElMessage({
+        notify.error({
           message: backendMsg,
-          type: 'error',
           duration: 0,
           showClose: true,
         });
@@ -577,7 +606,7 @@ async function confirmDelete(row: CallRecord) {
   // 防呆 R2 context: confirm 含 客户名 + 通话时间 + 类型
   const callTimeFmt = formatDate(row.callTime);
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确定删除「${props.customer?.name || '客户'}」的通话记录?\n\n` +
         `时间: ${callTimeFmt}\n类型: ${typeLabel(row.callType)}`,
       '删除确认',
@@ -589,12 +618,12 @@ async function confirmDelete(row: CallRecord) {
   if (!factoryId.value) return;
   try {
     await deleteCallRecord(factoryId.value, props.customerId, row.id);
-    ElMessage.success('已删除');
+    notify.success('已删除');
     await fetchList();
   } catch (e) {
     const err = e as { response?: { data?: { message?: string } }; message?: string };
     const backendMsg = err?.response?.data?.message || err?.message || '删除失败';
-    ElMessage({ message: backendMsg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: backendMsg, duration: 0, showClose: true });
   }
 }
 
@@ -740,6 +769,33 @@ onMounted(fetchList);
 .upload-block {
   display: flex;
   flex-direction: column;
+}
+.upload-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.upload-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.upload-file-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background: var(--cs-surface-subtle);
+  border: 1px solid var(--cs-border);
+  border-radius: 4px;
+  font-size: 12px;
 }
 .upload-tip {
   margin-top: 4px;

@@ -4,8 +4,22 @@ import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
-import { ElMessage } from 'element-plus';
-import { Search } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatInput,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
 import { formatDateTimeCell } from '@/utils/tableFormatters';
 import type { TableRow } from '@/types/api';
 import { RowActionMenu, TableFooter } from '@/components/list';
@@ -18,6 +32,8 @@ import { useListSummary } from '@/composables/useListSummary';
 import { formatSummaryForAI } from '@/utils/aiSummaryContext';
 import type { ListSummaryRequest } from '@/types/listSummary';
 import { returnUnitOptions, type SalesReturnUnitSnapshot } from '@/views/sales/orders/salesReturnUnit';
+
+const { notify } = useSalesFeedback();
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -73,7 +89,7 @@ const returnDialogItems = computed(() => {
 });
 function openReturnDialog(row: TableRow): void {
   if (!row.customerId) {
-    ElMessage.warning('该出货记录缺少客户信息, 无法发起退货.');
+    notify.warning('该出货记录缺少客户信息, 无法发起退货.');
     return;
   }
   returnDialogRow.value = row;
@@ -91,11 +107,11 @@ function handleRowActionClick(actionId: string, row: TableRow) {
     // Shipments 复用 sales-order 模板 — 出货关联的销售单 PDF 是客户期望
     case 'print-pdf': void safePrint('sales-order', factoryId.value, String(row.salesOrderId || row.id), { fileName: `出货单_${row.id}` }); break;
     case 'return': openReturnDialog(row); break;
-    default: ElMessage.warning(`该操作暂不支持: ${actionId}`);
+    default: notify.warning(`该操作暂不支持: ${actionId}`);
   }
 }
 function openAiForRow(row: TableRow) {
-  ElMessage.info(`AIChat: shipment/${row.id} — 接 AiEntryDrawer 待 Day 9`);
+  notify.info(`AIChat: shipment/${row.id} — 接 AiEntryDrawer 待 Day 9`);
 }
 
 const loading = ref(false);
@@ -137,7 +153,7 @@ async function loadCustomers() {
       list.forEach((c: TableRow) => { if (c.id && c.name) map[String(c.id)] = String(c.name); });
       customerMap.value = map;
     } else if (res.success === false) {
-      ElMessage.error(res.message || '加载客户数据失败');
+      notify.error(res.message || '加载客户数据失败');
     }
   } catch { /* axios interceptor already displayed error toast */ }
 }
@@ -178,7 +194,7 @@ async function loadData() {
       pagination.value.total = response.data.totalElements || 0;
     } else if (response.success === false) {
       loadError.value = response.message || '加载历史出货记录失败';
-      ElMessage.error(response.message || '加载出货记录失败');
+      notify.error(response.message || '加载出货记录失败');
     }
   } catch (error) {
     if (version !== requestVersion) return;
@@ -262,21 +278,21 @@ watch(factoryId, () => {
       other-path="/sales/orders"
       consequence="请勿依据旧台账判断库存或继续发货"
     />
-    <el-card>
+    <UCard>
       <template #header>
         <div class="card-header">
           <span>历史手工出货记录<span style="font-size:12px;color:#e6a23c;font-weight:400;margin-left:8px">(只读)</span></span>
           <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-            <el-input
+            <CompatInput
               v-model="searchKeyword"
               placeholder="搜索出货单号 / 产品"
               clearable
-              :prefix-icon="Search"
+              prefix-icon="i-lucide-search"
               style="width: 240px;"
               @keyup.enter="handleSearch"
               @clear="handleSearchClear"
             />
-            <el-date-picker
+            <CompatDatePicker
               v-model="dateRange"
               type="daterange"
               range-separator="至"
@@ -290,39 +306,39 @@ watch(factoryId, () => {
                  pending/shipped/delivered/returned/cancelled ('草稿'/DRAFT 从未真实存在),
                  findByFactoryIdAndStatus 是精确匹配 (PG = 大小写敏感) — 之前传大写值筛选
                  永远 0 结果。改传真实小写值。 -->
-            <el-select v-model="statusFilter" placeholder="状态" clearable style="width: 140px" @change="handleSearch">
-              <el-option label="待发货" value="pending" />
-              <el-option label="已发货" value="shipped" />
-              <el-option label="已签收" value="delivered" />
-              <el-option label="已退货" value="returned" />
-              <el-option label="已取消" value="cancelled" />
-            </el-select>
-            <el-button type="primary" @click="handleSearch">搜索</el-button>
-            <el-button @click="handleReset">重置</el-button>
-            <el-button type="primary" @click="goToSalesOrders">去销售订单创建发货单</el-button>
+            <CompatSelect v-model="statusFilter" placeholder="状态" clearable style="width: 140px" @change="handleSearch">
+              <CompatOption label="待发货" value="pending" />
+              <CompatOption label="已发货" value="shipped" />
+              <CompatOption label="已签收" value="delivered" />
+              <CompatOption label="已退货" value="returned" />
+              <CompatOption label="已取消" value="cancelled" />
+            </CompatSelect>
+            <CompatButton type="primary" @click="handleSearch">搜索</CompatButton>
+            <CompatButton @click="handleReset">重置</CompatButton>
+            <CompatButton type="primary" @click="goToSalesOrders">去销售订单创建发货单</CompatButton>
           </div>
         </div>
       </template>
 
-      <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" />
-      <el-table v-else :data="tableData" v-loading="loading" empty-text="暂无历史手工出货记录" stripe border>
-        <el-table-column prop="shipmentNumber" label="出货单号" width="160" />
-        <el-table-column label="客户名称">
+      <CompatAlert v-if="loadError" :title="loadError" type="error" :closable="false" />
+      <CompatTable v-else :data="tableData" :loading="loading" empty-text="暂无历史手工出货记录" stripe border>
+        <CompatTableColumn prop="shipmentNumber" label="出货单号" width="160" />
+        <CompatTableColumn label="客户名称">
           <template #default="{ row }">{{ customerMap[row.customerId] || row.customerId || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="productName" label="产品" />
-        <el-table-column prop="quantity" label="数量" />
-        <el-table-column prop="status" label="状态">
+        </CompatTableColumn>
+        <CompatTableColumn prop="productName" label="产品" />
+        <CompatTableColumn prop="quantity" label="数量" />
+        <CompatTableColumn prop="status" label="状态">
           <template #default="{ row }">
-            <el-tag :type="getStatusType(row.status)">
+            <CompatTag :type="getStatusType(row.status)">
               {{ getStatusText(row.status) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="createdAt" label="出货时间" width="180" :formatter="formatDateTimeCell" />
-        <el-table-column label="操作" width="180" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="createdAt" label="出货时间" width="180" :formatter="formatDateTimeCell" />
+        <CompatTableColumn label="操作" width="180" fixed="right">
           <template #default="{ row }">
-            <el-button type="primary" link @click="handleView(row)">查看</el-button>
+            <CompatButton type="primary" link @click="handleView(row)">查看</CompatButton>
             <RowActionMenu
               :actions="rowActionsFor(row)"
               button-label="更多"
@@ -330,33 +346,33 @@ watch(factoryId, () => {
               @ai-trigger="() => openAiForRow(row)"
             />
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <!-- 查看详情 -->
-      <el-dialog v-model="viewDialogVisible" title="出货详情" width="500px" destroy-on-close>
-        <el-descriptions v-if="viewRecord" :column="1" border>
-          <el-descriptions-item label="出货单号">{{ viewRecord.shipmentNumber || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="客户">{{ customerMap[viewRecord.customerId] || viewRecord.customerId || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="产品">{{ viewRecord.productName || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="数量">{{ viewRecord.quantity || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="状态">
-            <el-tag :type="getStatusType(viewRecord.status)">{{ getStatusText(viewRecord.status) }}</el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="出货时间">{{ viewRecord.createdAt || '-' }}</el-descriptions-item>
-        </el-descriptions>
-      </el-dialog>
+      <CompatDialog v-model="viewDialogVisible" title="出货详情" width="500px" destroy-on-close>
+        <CompatDescriptions v-if="viewRecord" :column="1" border>
+          <CompatDescriptionsItem label="出货单号">{{ viewRecord.shipmentNumber || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="客户">{{ customerMap[viewRecord.customerId] || viewRecord.customerId || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="产品">{{ viewRecord.productName || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="数量">{{ viewRecord.quantity || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="状态">
+            <CompatTag :type="getStatusType(viewRecord.status)">{{ getStatusText(viewRecord.status) }}</CompatTag>
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="出货时间">{{ viewRecord.createdAt || '-' }}</CompatDescriptionsItem>
+        </CompatDescriptions>
+      </CompatDialog>
 
       <TableFooter v-if="!shipmentDateFilterApplied && !footerError"
         :stats="footerSummary?.stats ?? []"
         :loading="footerLoading"
         :show-export="false"
-        @ai-analyze="() => ElMessage.info({ message: `AI 分析 (待接 SmartBI): 分析当前出货${formatSummaryForAI(footerSummary, { filter: { status: statusFilter } })}`, duration: 8000, showClose: true })"
+        @ai-analyze="() => notify.info({ message: `AI 分析 (待接 SmartBI): 分析当前出货${formatSummaryForAI(footerSummary, { filter: { status: statusFilter } })}`, duration: 8000, showClose: true })"
       />
 
-      <el-alert v-else-if="!shipmentDateFilterApplied && footerError" :title="footerError.message || '历史出货汇总加载失败'" type="error" :closable="false" />
+      <CompatAlert v-else-if="!shipmentDateFilterApplied && footerError" :title="footerError.message || '历史出货汇总加载失败'" type="error" :closable="false" />
 
-      <el-pagination
+      <CompatPagination
         v-model:current-page="pagination.page"
         :page-size="pagination.size"
         :total="pagination.total"
@@ -378,7 +394,7 @@ watch(factoryId, () => {
         :items="returnDialogItems"
         @success="handleReturnSuccess"
       />
-    </el-card>
+    </UCard>
   </div>
 </template>
 

@@ -10,8 +10,15 @@
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
-import { ElMessage } from 'element-plus';
-import { ArrowLeft } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatEmpty,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
 import {
   getOrderDetail,
   getOrderCostBreakdown,
@@ -306,14 +313,15 @@ onMounted(load);
 </script>
 
 <template>
-  <div v-loading="loading" class="finance-review-detail">
+  <div :aria-busy="loading" class="finance-review-detail">
     <div class="page-header">
-      <el-button :icon="ArrowLeft" link @click="router.back()">返回</el-button>
+      <CompatButton icon="i-lucide-arrow-left" link @click="router.back()">返回</CompatButton>
       <h2 class="title">销售财务审核 · {{ order?.orderNumber || '—' }}</h2>
+      <UIcon v-if="loading" name="i-lucide-loader-circle" class="animate-spin text-muted" />
     </div>
 
     <!-- 摘要 -->
-    <el-card v-if="order" shadow="never" class="summary-card">
+    <UCard v-if="order" class="summary-card">
       <div class="summary-grid">
         <div>
           <div class="label">订单号</div>
@@ -338,21 +346,21 @@ onMounted(load);
         <div>
           <div class="label">状态</div>
           <div class="value">
-            <el-tag :type="canReview ? 'warning' : 'info'">{{ order.status }}</el-tag>
+            <CompatTag :type="canReview ? 'warning' : 'info'">{{ order.status }}</CompatTag>
           </div>
         </div>
       </div>
-      <el-alert
+      <CompatAlert
         v-if="!canReview"
         type="info"
         :closable="false"
         :title="`仅 PENDING_FINANCE_REVIEW 状态可审核 (当前: ${order.status})`"
         style="margin-top: 12px"
       />
-    </el-card>
+    </UCard>
 
     <!-- SP3: 超支告警横幅 (sticky error banner) -->
-    <el-alert
+    <CompatAlert
       v-if="breakdown?.alarmMessage"
       type="error"
       :closable="false"
@@ -362,7 +370,7 @@ onMounted(load);
     />
 
     <!-- 成本核算汇总 -->
-    <el-card v-if="breakdown" shadow="never" class="summary-card">
+    <UCard v-if="breakdown" class="summary-card">
       <template #header>
         <div class="card-header">
           <span class="card-title">成本核算</span>
@@ -401,18 +409,18 @@ onMounted(load);
             <span :class="varianceClass(breakdown.belowThreshold)">
               {{ formatPercent(breakdown.variancePct) }}
             </span>
-            <el-tag
+            <CompatTag
               v-if="breakdown.belowThreshold === false"
               type="danger"
               size="small"
               style="margin-left: 8px"
-            >超支</el-tag>
-            <el-tag
+            >超支</CompatTag>
+            <CompatTag
               v-else-if="breakdown.belowThreshold === true"
               type="success"
               size="small"
               style="margin-left: 8px"
-            >正常</el-tag>
+            >正常</CompatTag>
           </div>
           <div v-if="breakdown.varianceAbsolute != null" class="variance-abs">
             绝对偏差: {{ formatAmount(breakdown.varianceAbsolute) }}
@@ -433,61 +441,61 @@ onMounted(load);
           </div>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 行级成本明细 -->
-    <el-card v-if="breakdown && breakdown.lines.length > 0" shadow="never" class="comparison-card">
+    <UCard v-if="breakdown && breakdown.lines.length > 0" class="comparison-card">
       <template #header>
         <div class="card-header">
           <span class="card-title">行级成本明细</span>
           <span class="card-subtitle">{{ breakdown.lines.length }} 项</span>
         </div>
       </template>
-      <el-table
+      <CompatTable
         :data="breakdown.lines"
         :row-class-name="lineRowClassName"
         stripe
         empty-text="无明细"
       >
-        <el-table-column prop="productName" label="产品" min-width="180">
+        <CompatTableColumn prop="productName" label="产品" min-width="180">
           <template #default="{ row }">
             {{ row.productName || row.productId || '-' }}
           </template>
-        </el-table-column>
-        <el-table-column label="数量" align="right" min-width="100">
+        </CompatTableColumn>
+        <CompatTableColumn label="数量" align="right" min-width="100">
           <template #default="{ row }">{{ row.quantity ?? '-' }}</template>
-        </el-table-column>
-        <el-table-column label="销售单价" align="right" min-width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="销售单价" align="right" min-width="120">
           <template #default="{ row }">{{ formatAmount(row.unitPrice) }}</template>
-        </el-table-column>
-        <el-table-column label="销售小计" align="right" min-width="130">
+        </CompatTableColumn>
+        <CompatTableColumn label="销售小计" align="right" min-width="130">
           <template #default="{ row }">{{ formatAmount(row.lineAmount) }}</template>
-        </el-table-column>
-        <el-table-column label="BOM 标准单位成本" align="right" min-width="150">
+        </CompatTableColumn>
+        <CompatTableColumn label="BOM 标准单位成本" align="right" min-width="150">
           <template #default="{ row }">{{ formatAmount(row.bomStandardUnitCost) }}</template>
-        </el-table-column>
-        <el-table-column label="BOM 标准行成本" align="right" min-width="150">
+        </CompatTableColumn>
+        <CompatTableColumn label="BOM 标准行成本" align="right" min-width="150">
           <template #default="{ row }">{{ formatAmount(row.bomStandardLineCost) }}</template>
-        </el-table-column>
-        <el-table-column label="实际行成本" align="right" min-width="130">
+        </CompatTableColumn>
+        <CompatTableColumn label="实际行成本" align="right" min-width="130">
           <template #default="{ row }">{{ formatAmount(row.actualLineCost) }}</template>
-        </el-table-column>
+        </CompatTableColumn>
         <!-- SP3: 行级成本偏差率 + 超支红标 -->
-        <el-table-column label="偏差率" align="right" min-width="120">
+        <CompatTableColumn label="偏差率" align="right" min-width="120">
           <template #default="{ row }">
             <span :class="varianceClass(row.belowThreshold)">
               {{ formatPercent(row.variancePct) }}
             </span>
-            <el-tag
+            <CompatTag
               v-if="row.belowThreshold === false"
               type="danger"
               size="small"
               style="margin-left: 4px"
-            >超</el-tag>
+            >超</CompatTag>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- 六扇门多段生产成本逐段分配 (两点报工成本拆分核心) ─────────────────
          回溯成品←半成品←原料链, 每段=一次两点报工转化 (一行 SemiFinishedInventory)。
@@ -495,10 +503,9 @@ onMounted(load);
          契合六扇门两点报工 (无逐道工序数据); 人工"登下一期"未结时该段诚实 null。
          金额 @PriceSensitive — 非财务角色后端脱敏为 null 显示 "—"。
     ────────────────────────────────────────────────────────────── -->
-    <el-card
+    <UCard
       v-if="multiStage && (multiStage.stageCount ?? 0) > 0"
-      v-loading="multiStageLoading"
-      shadow="never"
+      :aria-busy="multiStageLoading"
       class="summary-card"
       style="margin-bottom: 16px"
     >
@@ -511,7 +518,7 @@ onMounted(load);
         </div>
       </template>
 
-      <el-alert
+      <CompatAlert
         v-if="multiStage.dataSourceHint"
         :title="multiStage.dataSourceHint"
         type="info"
@@ -520,52 +527,52 @@ onMounted(load);
         style="margin-bottom: 12px"
       />
 
-      <el-table :data="multiStage.stages" border stripe size="small" empty-text="无段记录">
-        <el-table-column label="段序" align="center" width="64">
+      <CompatTable :loading="multiStageLoading" :data="multiStage.stages" border stripe size="small" empty-text="无段记录">
+        <CompatTableColumn label="段序" align="center" width="64">
           <template #default="{ row }">{{ row.stageOrder ?? '—' }}</template>
-        </el-table-column>
-        <el-table-column label="段 / 半成品" min-width="180" show-overflow-tooltip>
+        </CompatTableColumn>
+        <CompatTableColumn label="段 / 半成品" min-width="180" show-overflow-tooltip>
           <template #default="{ row }">
             <div>{{ row.stageName || row.semiCode || '—' }}</div>
-            <div style="color: #909399; font-size: 12px">{{ row.semiCode }}</div>
+            <div style="color: var(--cs-muted); font-size: 12px">{{ row.semiCode }}</div>
           </template>
-        </el-table-column>
-        <el-table-column label="产出量" align="right" min-width="110">
+        </CompatTableColumn>
+        <CompatTableColumn label="产出量" align="right" min-width="110">
           <template #default="{ row }">
             {{ row.producedQuantity != null
               ? `${row.producedQuantity} ${row.producedUnit ?? ''}`.trim()
               : '—' }}
           </template>
-        </el-table-column>
-        <el-table-column label="材料" align="right" min-width="110">
+        </CompatTableColumn>
+        <CompatTableColumn label="材料" align="right" min-width="110">
           <template #default="{ row }">{{ formatAmount(row.materialCost) }}</template>
-        </el-table-column>
-        <el-table-column label="人工" align="right" min-width="130">
+        </CompatTableColumn>
+        <CompatTableColumn label="人工" align="right" min-width="130">
           <template #default="{ row }">
             <template v-if="row.laborCost != null">{{ formatAmount(row.laborCost) }}</template>
-            <el-tooltip v-else :content="row.laborHint || '人工登下一期'" placement="top">
+            <CompatTooltip v-else :content="row.laborHint || '人工登下一期'" placement="top">
               <span style="color: #e6a23c">登下一期</span>
-            </el-tooltip>
+            </CompatTooltip>
           </template>
-        </el-table-column>
-        <el-table-column label="制费" align="right" min-width="100">
+        </CompatTableColumn>
+        <CompatTableColumn label="制费" align="right" min-width="100">
           <template #default="{ row }">{{ formatAmount(row.overheadCost) }}</template>
-        </el-table-column>
-        <el-table-column label="段小计" align="right" min-width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="段小计" align="right" min-width="120">
           <template #default="{ row }">
             <strong>{{ formatAmount(row.stageSubtotal) }}</strong>
           </template>
-        </el-table-column>
-        <el-table-column label="半成品移动均价" align="right" min-width="140">
+        </CompatTableColumn>
+        <CompatTableColumn label="半成品移动均价" align="right" min-width="140">
           <template #default="{ row }">{{ formatAmount(row.outputUnitCost) }}</template>
-        </el-table-column>
-        <el-table-column label="累积成本" align="right" min-width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="累积成本" align="right" min-width="120">
           <template #default="{ row }">{{ formatAmount(row.accumulatedCost) }}</template>
-        </el-table-column>
-        <el-table-column label="折每盒贡献" align="right" min-width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="折每盒贡献" align="right" min-width="120">
           <template #default="{ row }">{{ formatAmount(row.contributionPerBox) }}</template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="multi-stage-summary">
         <span>
@@ -581,7 +588,7 @@ onMounted(load);
           <strong>{{ formatAmount(multiStage.totalCostPerBox) }}</strong>
         </span>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 三层价格同屏对比 (转录[15:51-16:08]) ─────────────────────────
          Layer ① 研发预估价  = OperationalQuote.unitPrice (运营报价审批后)
@@ -590,10 +597,9 @@ onMounted(load);
          数据均为 @PriceSensitive — 财审页财务角色可见, 非财务角色后端返回 null 显示 "—"
          无运营报价则 Layer ① 显示"暂无报价"; 无实际成本则 Layer ③ 显示"待生产"诚实占位.
     ────────────────────────────────────────────────────────────── -->
-    <el-card
+    <UCard
       v-if="breakdown && breakdown.lines.length > 0"
-      v-loading="operationalQuoteLoading"
-      shadow="never"
+      :aria-busy="operationalQuoteLoading"
       class="comparison-card"
       style="margin-bottom: 16px"
     >
@@ -603,16 +609,16 @@ onMounted(load);
           <span class="card-subtitle">研发预估价 / 下单价 / 实际成本价</span>
         </div>
       </template>
-      <el-table :data="breakdown.lines" border stripe size="small" empty-text="无行项目">
-        <el-table-column prop="productName" label="产品" min-width="160">
+      <CompatTable :loading="operationalQuoteLoading" :data="breakdown.lines" border stripe size="small" empty-text="无行项目">
+        <CompatTableColumn prop="productName" label="产品" min-width="160">
           <template #default="{ row }">{{ row.productName || row.productId || '—' }}</template>
-        </el-table-column>
-        <el-table-column label="数量" align="right" width="90">
+        </CompatTableColumn>
+        <CompatTableColumn label="数量" align="right" width="90">
           <template #default="{ row }">{{ row.quantity ?? '—' }}</template>
-        </el-table-column>
+        </CompatTableColumn>
 
         <!-- ① 研发预估价 (OperationalQuote 运营报价审批价) -->
-        <el-table-column label="① 研发预估价" align="right" min-width="140">
+        <CompatTableColumn label="① 研发预估价" align="right" min-width="140">
           <template #default="{ row }">
             <template v-if="row.productId && operationalQuoteMap[row.productId] !== undefined">
               <template v-if="operationalQuoteMap[row.productId]">
@@ -621,18 +627,18 @@ onMounted(load);
                       ? formatAmount(operationalQuoteMap[row.productId]!.unitPrice)
                       : '—' }}
                 </span>
-                <div style="font-size: 11px; color: #909399; margin-top: 2px">
+                <div style="font-size: 11px; color: var(--cs-muted); margin-top: 2px">
                   {{ operationalQuoteMap[row.productId]!.quoteNo }}
                 </div>
               </template>
-              <el-tag v-else size="small" type="info">暂无报价</el-tag>
+              <CompatTag v-else size="small" type="info">暂无报价</CompatTag>
             </template>
             <span v-else style="color: #c0c4cc">加载中…</span>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
         <!-- ② 下单价 (SalesOrderItem.unitPrice) -->
-        <el-table-column label="② 下单价" align="right" min-width="130">
+        <CompatTableColumn label="② 下单价" align="right" min-width="130">
           <template #default="{ row }">
             <span v-if="row.unitPrice != null" style="font-weight: 600">{{ formatAmount(row.unitPrice) }}</span>
             <span v-else>—</span>
@@ -650,13 +656,13 @@ onMounted(load);
               </div>
             </template>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
         <!-- ③ 实际成本价 (LineCostBreakdown.actualCostPerUnit) -->
-        <el-table-column label="③ 实际成本价" align="right" min-width="140">
+        <CompatTableColumn label="③ 实际成本价" align="right" min-width="140">
           <template #default="{ row }">
             <span v-if="row.actualCostPerUnit != null" style="font-weight: 600">{{ formatAmount(row.actualCostPerUnit) }}</span>
-            <el-tag v-else size="small" type="warning">待生产</el-tag>
+            <CompatTag v-else size="small" type="warning">待生产</CompatTag>
             <!-- 毛利率 = (下单价 - 实际成本) / 下单价 -->
             <template v-if="row.actualCostPerUnit != null && row.unitPrice != null && row.unitPrice > 0">
               <div style="font-size: 11px; margin-top: 2px">
@@ -666,38 +672,38 @@ onMounted(load);
               </div>
             </template>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
         <!-- 三价总评 -->
-        <el-table-column label="三价差异概览" min-width="180" show-overflow-tooltip>
+        <CompatTableColumn label="三价差异概览" min-width="180" show-overflow-tooltip>
           <template #default="{ row }">
             <template v-if="row.unitPrice != null">
               <div class="price-diff-summary">
                 <span v-if="row.productId && operationalQuoteMap[row.productId]?.unitPrice != null">
-                  <el-tag
+                  <CompatTag
                     size="small"
                     :type="row.unitPrice < operationalQuoteMap[row.productId]!.unitPrice! ? 'danger' : 'success'"
                   >
                     下单{{ row.unitPrice < operationalQuoteMap[row.productId]!.unitPrice! ? '低' : '≥' }}预估
-                  </el-tag>
+                  </CompatTag>
                 </span>
                 <span v-if="row.actualCostPerUnit != null" style="margin-left: 4px">
-                  <el-tag
+                  <CompatTag
                     size="small"
                     :type="row.unitPrice > row.actualCostPerUnit ? 'success' : 'danger'"
                   >
                     {{ row.unitPrice > row.actualCostPerUnit ? '有毛利' : '亏损' }}
-                  </el-tag>
+                  </CompatTag>
                 </span>
                 <span v-if="row.actualCostPerUnit == null" style="margin-left: 4px">
-                  <el-tag size="small" type="info">未生产</el-tag>
+                  <CompatTag size="small" type="info">未生产</CompatTag>
                 </span>
               </div>
             </template>
             <span v-else style="color: #c0c4cc">—</span>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <!-- 三层价格说明 -->
       <div class="three-price-legend">
@@ -708,26 +714,26 @@ onMounted(load);
           注: 若研发预估价显示 "—", 表示该产品运营报价未对财务角色开放或无有效报价数据。
         </span>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- B3 售价趋势 / 价格对比 (每产品一卡) -->
     <template v-if="breakdown && breakdown.lines.length > 0">
-      <el-card
+      <UCard
         v-for="line in breakdown.lines"
         :key="line.productId ?? line.productName ?? 'unknown'"
-        v-loading="priceTrendLoading"
-        shadow="never"
+        :aria-busy="priceTrendLoading"
         class="comparison-card"
       >
         <template #header>
           <div class="card-header">
             <span class="card-title">
               售价趋势 — {{ line.productName || line.productId || '—' }}
+              <UIcon v-if="priceTrendLoading" name="i-lucide-loader-circle" class="animate-spin text-muted" style="margin-left: 6px; vertical-align: middle" />
             </span>
             <span class="card-subtitle">
               本单单价 {{ formatAmount(line.unitPrice) }}
               <template v-if="priceDiff(line.unitPrice, line.productId) != null">
-                <el-tag
+                <CompatTag
                   :type="
                     (priceDiff(line.unitPrice, line.productId) ?? 0) > 10
                       ? 'danger'
@@ -741,22 +747,23 @@ onMounted(load);
                   {{ (priceDiff(line.unitPrice, line.productId) ?? 0) > 0 ? '+' : '' }}{{
                     (priceDiff(line.unitPrice, line.productId) ?? 0).toFixed(1)
                   }}% vs 历史均价
-                </el-tag>
+                </CompatTag>
               </template>
             </span>
           </div>
         </template>
 
         <template v-if="line.productId && priceTrendMap[line.productId]?.length">
-          <el-table
+          <CompatTable
+            :loading="priceTrendLoading"
             :data="priceTrendMap[line.productId]"
             size="small"
             stripe
             empty-text="暂无历史价格记录"
           >
-            <el-table-column prop="orderDate" label="下单日期" min-width="110" />
-            <el-table-column prop="orderNumber" label="订单号" min-width="160" />
-            <el-table-column label="单价" align="right" min-width="110">
+            <CompatTableColumn prop="orderDate" label="下单日期" min-width="110" />
+            <CompatTableColumn prop="orderNumber" label="订单号" min-width="160" />
+            <CompatTableColumn label="单价" align="right" min-width="110">
               <template #default="{ row }">
                 <span
                   :style="{
@@ -766,19 +773,19 @@ onMounted(load);
                         ? line.unitPrice > row.unitPrice * 1.1
                           ? '#e6a23c'
                           : line.unitPrice < row.unitPrice * 0.9
-                            ? '#909399'
+                            ? 'var(--cs-muted)'
                             : '#303133'
                         : '#303133',
                   }"
                 >{{ formatAmount(row.unitPrice) }}</span>
               </template>
-            </el-table-column>
-            <el-table-column label="数量" align="right" min-width="100">
+            </CompatTableColumn>
+            <CompatTableColumn label="数量" align="right" min-width="100">
               <template #default="{ row }">
                 {{ row.quantity != null ? `${row.quantity} ${row.unit ?? ''}`.trim() : '-' }}
               </template>
-            </el-table-column>
-          </el-table>
+            </CompatTableColumn>
+          </CompatTable>
           <!-- 均价摘要 -->
           <div class="trend-summary" v-if="avgPrice(line.productId) != null">
             <span class="label">近期均价:</span>
@@ -792,8 +799,8 @@ onMounted(load);
             </span>
           </div>
         </template>
-        <el-empty v-else description="暂无历史价格记录" :image-size="60" />
-      </el-card>
+        <CompatEmpty v-else description="暂无历史价格记录" :image-size="60" />
+      </UCard>
     </template>
 
     <!-- #734 SP3 M3b: 三价成本拆解 + 双口径人工对比 (转录[36:38]"报价vs实际人工是最重要的点") -->
@@ -806,11 +813,11 @@ onMounted(load);
     />
 
     <!-- 旧财审详情仅保留成本与历史信息；审批动作统一进入个人 OA。 -->
-    <el-card v-if="canReview" shadow="never" class="action-card">
+    <UCard v-if="canReview" class="action-card">
       <template #header>
         <span class="card-title">OA 审批</span>
       </template>
-      <el-alert
+      <CompatAlert
         type="info"
         :closable="false"
         title="销售订单审批已迁移至统一 OA 审批中心"
@@ -818,14 +825,13 @@ onMounted(load);
         show-icon
       />
       <div class="action-row">
-        <el-button type="primary" @click="goToUnifiedOa">前往统一 OA</el-button>
+        <CompatButton type="primary" @click="goToUnifiedOa">前往统一 OA</CompatButton>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 非审核状态: 显示历史审核 -->
-    <el-card
+    <UCard
       v-if="!canReview && order?.financeReviewNotes"
-      shadow="never"
       class="action-card"
     >
       <template #header>
@@ -835,7 +841,7 @@ onMounted(load);
       <p v-if="order.financeReviewedAt" class="history-meta">
         审核于 {{ order.financeReviewedAt }}
       </p>
-    </el-card>
+    </UCard>
 
   </div>
 </template>
@@ -892,7 +898,7 @@ onMounted(load);
 .summary-grid .label,
 .cost-cell .label {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   margin-bottom: 4px;
 }
 .summary-grid .value {
@@ -908,7 +914,7 @@ onMounted(load);
 .margin-pct {
   font-size: 13px;
   font-weight: 400;
-  color: #909399;
+  color: var(--cs-muted);
   margin-left: 6px;
 }
 .card-header {
@@ -923,7 +929,7 @@ onMounted(load);
 }
 .card-subtitle {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 .action-row {
   display: flex;
@@ -939,7 +945,7 @@ onMounted(load);
 .history-meta {
   margin: 8px 0 0;
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 .profit-positive {
   color: #67c23a;
@@ -962,7 +968,7 @@ onMounted(load);
 }
 .variance-abs {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   margin-top: 4px;
 }
 /* B3 trend summary bar */
@@ -972,12 +978,12 @@ onMounted(load);
   gap: 6px;
   margin-top: 12px;
   padding: 8px 12px;
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   border-radius: 6px;
   font-size: 13px;
 }
 .trend-summary .label {
-  color: #909399;
+  color: var(--cs-muted);
 }
 .trend-summary .value {
   font-weight: 600;
@@ -1004,9 +1010,9 @@ onMounted(load);
   gap: 8px 24px;
   margin-top: 12px;
   padding: 8px 12px;
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   border-radius: 6px;
   font-size: 11px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 </style>

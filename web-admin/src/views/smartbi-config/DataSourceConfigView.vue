@@ -2,16 +2,24 @@
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  Plus,
-  Search,
-  Refresh,
-  Edit,
-  Delete,
-  Connection,
-  Back
-} from '@element-plus/icons-vue';
+  CompatButton,
+  CompatDialog,
+  CompatDivider,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import {
   getDataSources,
   createDataSource,
@@ -23,6 +31,7 @@ import {
 
 const router = useRouter();
 const authStore = useAuthStore();
+const { notify, confirmBox } = useFinanceFeedback();
 const factoryId = computed(() => authStore.factoryId);
 
 // 数据状态
@@ -93,7 +102,7 @@ async function loadData() {
     if (searchForm.value.isActive !== '') params.isActive = searchForm.value.isActive === 'true';
 
     if (!factoryId.value) {
-      ElMessage.warning('未登录或缺少工厂上下文，请重新登录');
+      notify.warning('未登录或缺少工厂上下文，请重新登录');
       return;
     }
     const response = await getDataSources(factoryId.value, params);
@@ -101,7 +110,7 @@ async function loadData() {
       tableData.value = response.data.content || [];
       pagination.value.total = response.data.totalElements || 0;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载数据源失败');
+      notify.error(response.message || '加载数据源失败');
     }
   } catch (error) {
     // Apr 18 2026 bug #55: 去掉 catch 里的 fallback toast — axios interceptor
@@ -156,7 +165,7 @@ async function handleSubmit() {
   }
 
   if (!factoryId.value) {
-    ElMessage.warning('未登录或缺少工厂上下文，请重新登录');
+    notify.warning('未登录或缺少工厂上下文，请重新登录');
     return;
   }
 
@@ -170,12 +179,12 @@ async function handleSubmit() {
     }
 
     if (response.success) {
-      ElMessage.success(editForm.value.id ? '更新成功' : '创建成功');
+      notify.success(editForm.value.id ? '更新成功' : '创建成功');
       dialogVisible.value = false;
       resetEditForm();
       loadData();
     } else {
-      ElMessage.error(response.message || '保存失败');
+      notify.error(response.message || '保存失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -188,7 +197,7 @@ async function handleSubmit() {
 // ============ 删除 ============
 async function handleDelete(row: DataSource) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确定要删除数据源 "${row.name}" 吗？删除后无法恢复。`,
       '确认删除',
       {
@@ -199,15 +208,15 @@ async function handleDelete(row: DataSource) {
     );
 
     if (!factoryId.value) {
-      ElMessage.warning('未登录或缺少工厂上下文，请重新登录');
+      notify.warning('未登录或缺少工厂上下文，请重新登录');
       return;
     }
     const response = await deleteDataSource(factoryId.value, row.id);
     if (response.success) {
-      ElMessage.success('删除成功');
+      notify.success('删除成功');
       loadData();
     } else {
-      ElMessage.error(response.message || '删除失败');
+      notify.error(response.message || '删除失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -219,19 +228,19 @@ async function handleDelete(row: DataSource) {
 async function handleTestConnection(row: DataSource) {
   try {
     if (!factoryId.value) {
-      ElMessage.warning('未登录或缺少工厂上下文，请重新登录');
+      notify.warning('未登录或缺少工厂上下文，请重新登录');
       return;
     }
-    ElMessage.info('正在测试连接...');
+    notify.info('正在测试连接...');
     const response = await testDataSourceConnection(factoryId.value, row.id);
     if (response.success && response.data?.success) {
-      ElMessage.success('连接测试成功');
+      notify.success('连接测试成功');
     } else {
-      ElMessage.warning(response.data?.message || '连接测试失败');
+      notify.warning(response.data?.message || '连接测试失败');
     }
   } catch (error) {
     console.error('测试连接失败:', error);
-    ElMessage.error('测试连接失败');
+    notify.error('测试连接失败');
   }
 }
 
@@ -265,109 +274,109 @@ function goBack() {
   <div class="page-container">
     <!-- 面包屑导航 -->
     <div class="page-breadcrumb">
-      <el-button :icon="Back" link @click="goBack">返回配置中心</el-button>
-      <el-divider direction="vertical" />
+      <CompatButton icon="i-lucide-arrow-left" link @click="goBack">返回配置中心</CompatButton>
+      <CompatDivider direction="vertical" />
       <span class="breadcrumb-current">数据源配置</span>
     </div>
 
     <!-- 搜索栏 -->
-    <el-card class="search-card">
-      <el-form :model="searchForm" inline>
-        <el-form-item label="关键词">
-          <el-input
+    <UCard class="search-card">
+      <CompatForm :model="searchForm" inline>
+        <CompatFormItem label="关键词">
+          <CompatInput
             v-model="searchForm.keyword"
             placeholder="名称/代码"
             clearable
             style="width: 200px"
             @keyup.enter="handleSearch"
           />
-        </el-form-item>
-        <el-form-item label="类型">
-          <el-select v-model="searchForm.type" placeholder="全部类型" clearable style="width: 140px">
-            <el-option
+        </CompatFormItem>
+        <CompatFormItem label="类型">
+          <CompatSelect v-model="searchForm.type" placeholder="全部类型" clearable style="width: 140px">
+            <CompatOption
               v-for="option in typeOptions"
               :key="option.value"
               :label="option.label"
               :value="option.value"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="searchForm.isActive" placeholder="全部" clearable style="width: 100px">
-            <el-option label="启用" value="true" />
-            <el-option label="禁用" value="false" />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-          <el-button :icon="Refresh" @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="状态">
+          <CompatSelect v-model="searchForm.isActive" placeholder="全部" clearable style="width: 100px">
+            <CompatOption label="启用" value="true" />
+            <CompatOption label="禁用" value="false" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem>
+          <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">搜索</CompatButton>
+          <CompatButton icon="i-lucide-refresh-cw" @click="handleReset">重置</CompatButton>
+        </CompatFormItem>
+      </CompatForm>
+    </UCard>
 
     <!-- 数据表格 -->
-    <el-card>
+    <UCard>
       <template #header>
         <div class="card-header">
           <span>数据源列表</span>
-          <el-button type="primary" :icon="Plus" @click="handleAdd">
+          <CompatButton type="primary" icon="i-lucide-plus" @click="handleAdd">
             新建数据源
-          </el-button>
+          </CompatButton>
         </div>
       </template>
 
-      <el-table :data="tableData" v-loading="loading" empty-text="暂无数据" stripe border>
-        <el-table-column prop="code" label="代码" width="150">
+      <CompatTable :data="tableData" :loading="loading" empty-text="暂无数据" stripe border>
+        <CompatTableColumn prop="code" label="代码" width="150">
           <template #default="{ row }">
             <code class="source-code">{{ row.code }}</code>
           </template>
-        </el-table-column>
-        <el-table-column prop="name" label="名称" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="type" label="类型" width="120" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="name" label="名称" min-width="180" show-overflow-tooltip />
+        <CompatTableColumn prop="type" label="类型" width="120" align="center">
           <template #default="{ row }">
-            <el-tag :type="getTypeTagType(row.type)" size="small">
+            <CompatTag :type="getTypeTagType(row.type)" size="small">
               {{ getTypeLabel(row.type) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="refreshInterval" label="刷新间隔" width="120" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="refreshInterval" label="刷新间隔" width="120" align="center">
           <template #default="{ row }">
             {{ row.refreshInterval ? `${row.refreshInterval}秒` : '-' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="description" label="描述" min-width="200" show-overflow-tooltip>
+        </CompatTableColumn>
+        <CompatTableColumn prop="description" label="描述" min-width="200" show-overflow-tooltip>
           <template #default="{ row }">
             {{ row.description || '-' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="isActive" label="状态" width="80" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="isActive" label="状态" width="80" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.isActive ? 'success' : 'info'" size="small">
+            <CompatTag :type="row.isActive ? 'success' : 'info'" size="small">
               {{ row.isActive ? '启用' : '禁用' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="updatedAt" label="更新时间" width="170">
+        </CompatTableColumn>
+        <CompatTableColumn prop="updatedAt" label="更新时间" width="170">
           <template #default="{ row }">
             {{ formatDate(row.updatedAt) }}
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="200" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button type="primary" link :icon="Connection" @click="handleTestConnection(row)">
+            <CompatButton type="primary" link icon="i-lucide-plug" @click="handleTestConnection(row)">
               测试
-            </el-button>
-            <el-button type="primary" link :icon="Edit" @click="handleEdit(row)">
+            </CompatButton>
+            <CompatButton type="primary" link icon="i-lucide-pencil" @click="handleEdit(row)">
               编辑
-            </el-button>
-            <el-button type="danger" link :icon="Delete" @click="handleDelete(row)">
+            </CompatButton>
+            <CompatButton type="danger" link icon="i-lucide-trash-2" @click="handleDelete(row)">
               删除
-            </el-button>
+            </CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
-      <el-pagination
+      <CompatPagination
         v-if="pagination.total > 0"
         v-model:current-page="pagination.page"
         :page-size="pagination.size"
@@ -378,50 +387,50 @@ function goBack() {
       />
 
       <div v-if="tableData.length === 0 && !loading" class="empty-state">
-        <el-empty description="暂无数据源配置">
-          <el-button type="primary" @click="handleAdd">创建数据源</el-button>
-        </el-empty>
+        <CompatEmpty description="暂无数据源配置">
+          <CompatButton type="primary" @click="handleAdd">创建数据源</CompatButton>
+        </CompatEmpty>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 编辑对话框 -->
-    <el-dialog
+    <CompatDialog
       v-model="dialogVisible"
       :title="dialogTitle"
       width="600px"
       destroy-on-close
     >
-      <el-form
+      <CompatForm
         ref="formRef"
         :model="editForm"
         :rules="formRules"
         label-width="100px"
         style="padding-right: 20px"
       >
-        <el-form-item label="数据源名称" prop="name">
-          <el-input v-model="editForm.name" placeholder="请输入数据源名称" maxlength="50" show-word-limit />
-        </el-form-item>
-        <el-form-item label="数据源代码" prop="code">
-          <el-input
+        <CompatFormItem label="数据源名称" prop="name">
+          <CompatInput v-model="editForm.name" placeholder="请输入数据源名称" maxlength="50" show-word-limit />
+        </CompatFormItem>
+        <CompatFormItem label="数据源代码" prop="code">
+          <CompatInput
             v-model="editForm.code"
             placeholder="如: SALES_DB, API_INVENTORY"
             :disabled="!!editForm.id"
             maxlength="50"
           />
           <div class="form-tip">代码创建后不可修改，用于系统内部引用</div>
-        </el-form-item>
-        <el-form-item label="类型" prop="type">
-          <el-select v-model="editForm.type" placeholder="请选择类型" style="width: 100%">
-            <el-option
+        </CompatFormItem>
+        <CompatFormItem label="类型" prop="type">
+          <CompatSelect v-model="editForm.type" placeholder="请选择类型" style="width: 100%">
+            <CompatOption
               v-for="option in typeOptions"
               :key="option.value"
               :label="option.label"
               :value="option.value"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="刷新间隔">
-          <el-input-number
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="刷新间隔">
+          <CompatInputNumber
             v-model="editForm.refreshInterval"
             :min="0"
             :max="86400"
@@ -429,17 +438,17 @@ function goBack() {
             style="width: 200px"
           />
           <span class="form-suffix">秒 (0 表示不自动刷新)</span>
-        </el-form-item>
-        <el-form-item label="连接配置">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="连接配置">
+          <CompatInput
             v-model="editForm.connectionConfig"
             type="textarea"
             :rows="4"
             placeholder="JSON 格式的连接配置，如数据库连接字符串、API 密钥等"
           />
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="描述">
+          <CompatInput
             v-model="editForm.description"
             type="textarea"
             :rows="2"
@@ -447,19 +456,19 @@ function goBack() {
             maxlength="200"
             show-word-limit
           />
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-switch v-model="editForm.isActive" active-text="启用" inactive-text="禁用" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="状态">
+          <CompatSwitch v-model="editForm.isActive" active-text="启用" inactive-text="禁用" />
+        </CompatFormItem>
+      </CompatForm>
 
       <template #footer>
-        <el-button @click="dialogVisible = false; resetEditForm()">取消</el-button>
-        <el-button type="primary" :loading="dialogLoading" @click="handleSubmit">
+        <CompatButton @click="dialogVisible = false; resetEditForm()">取消</CompatButton>
+        <CompatButton type="primary" :loading="dialogLoading" @click="handleSubmit">
           确定
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 

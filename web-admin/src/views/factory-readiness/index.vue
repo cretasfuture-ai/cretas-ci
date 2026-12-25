@@ -4,6 +4,7 @@ import FactoryReadiness from '@/views/platform/factory-review/components/Factory
 import { getMyFactoryReadiness, loadMyFactoryReadiness, type FactorySelfReadiness } from '@/api/factorySelfReadiness'
 import { useAuthStore } from '@/store/modules/auth'
 import { ApiError } from '@/types/api'
+import { CompatAlert, CompatButton, CompatSkeleton } from '@/components/compat'
 
 // A factory's own, read-only view of its build readiness. The factory is always the signed-in
 // account's: a factoryId in the URL never chooses the data, and nothing here applies, publishes or
@@ -57,16 +58,16 @@ onBeforeUnmount(() => { alive = false; ++sequence })
       </div>
       <div class="head-actions">
         <router-link to="/factory-readiness/facts" data-testid="self-readiness-facts-link">已确认资料与版本历史</router-link>
-        <el-button :loading="loading" data-testid="self-readiness-refresh" @click="load">刷新</el-button>
+        <CompatButton :loading="loading" data-testid="self-readiness-refresh" @click="load">刷新</CompatButton>
       </div>
     </div>
-    <el-skeleton v-if="loading" :rows="3" animated />
-    <el-alert v-else-if="unavailable" data-testid="self-readiness-unavailable" type="info" :closable="false"
+    <CompatSkeleton v-if="loading" :rows="3" animated />
+    <CompatAlert v-else-if="unavailable" data-testid="self-readiness-unavailable" type="info" :closable="false"
       title="建厂功能当前未开放" description="平台尚未为系统开启建厂功能，开启后这里会显示本厂的就绪情况。" />
-    <el-alert v-else-if="error" data-testid="self-readiness-error" type="error" :closable="false" :title="error">
-      <el-button @click="load">重试</el-button>
-    </el-alert>
-    <el-alert v-else-if="current?.state === 'NO_CANONICAL_BLUEPRINT'" data-testid="self-readiness-no-blueprint"
+    <CompatAlert v-else-if="error" data-testid="self-readiness-error" type="error" :closable="false" :title="error">
+      <CompatButton @click="load">重试</CompatButton>
+    </CompatAlert>
+    <CompatAlert v-else-if="current?.state === 'NO_CANONICAL_BLUEPRINT'" data-testid="self-readiness-no-blueprint"
       type="warning" :closable="false" title="缺正式资料：本厂还没有正式建厂蓝图"
       description="就绪报告需要在平台为本厂确认正式建厂蓝图后才能生成。本页不会自动创建蓝图，也不会推算阶段或完成情况。" />
     <FactoryReadiness v-else-if="current?.state === 'READY_TO_READ'" :factory-id="factoryId"
@@ -80,7 +81,7 @@ onBeforeUnmount(() => { alive = false; ++sequence })
 .head { align-items: flex-start; display: flex; gap: 12px; justify-content: space-between; }
 .head h2 { font-size: 20px; margin: 0 0 4px; }
 .head-actions { align-items: center; display: flex; gap: 12px; }
-.hint { color: var(--el-text-color-secondary); margin: 0; }
+.hint { color: var(--cs-muted); margin: 0; }
 @media (max-width: 560px) {
   .head { flex-direction: column; align-items: stretch; }
 }

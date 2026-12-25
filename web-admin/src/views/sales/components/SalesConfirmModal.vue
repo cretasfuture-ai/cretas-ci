@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 销售模块的确认 / 带输入的确认弹窗 (取代 ElMessageBox.confirm / prompt)。
+ * 销售模块的确认 / 带输入的确认弹窗 (取代 confirm / prompt 弹窗)。
  * 用法: 模板放一个 <SalesConfirmModal ref="confirmRef" />, 代码里
  *   const value = await confirmRef.value!.ask({ title, message, input?: {...} });
  *   if (value === null) return;   // 取消 / 点遮罩 / Esc

@@ -10,7 +10,7 @@
  */
 import { computed, onMounted, ref } from 'vue';
 import { i18n } from '@/i18n';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import {
   getCostVarianceReport,
@@ -43,6 +43,7 @@ import type { CsTableColumn } from '@/types/csTable';
 import type { CsBadgeColor } from '@/utils/csBadge';
 
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const factoryId = computed(() => authStore.factoryId);
 
 function isoDate(d: Date): string {
@@ -80,12 +81,12 @@ async function load() {
       report.value = res.data;
     } else {
       loadError.value = res.message || '成本差异报表加载失败';
-      ElMessage({ message: loadError.value, type: 'error', duration: 0, showClose: true });
+      notify.error({ message: loadError.value, duration: 0, showClose: true });
     }
   } catch (e: unknown) {
     if (seq !== loadSeq) return;
     loadError.value = errorText(e, '成本差异报表加载失败');
-    ElMessage({ message: loadError.value, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: loadError.value, duration: 0, showClose: true });
   } finally {
     if (seq === loadSeq) loading.value = false;
   }
@@ -163,10 +164,10 @@ async function openDetail(planId: string) {
     if (res.success) {
       detail.value = res.data;
     } else {
-      ElMessage({ message: res.message || '计划成本差异明细加载失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '计划成本差异明细加载失败', duration: 0, showClose: true });
     }
   } catch (e: unknown) {
-    ElMessage({ message: errorText(e, '计划成本差异明细加载失败'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: errorText(e, '计划成本差异明细加载失败'), duration: 0, showClose: true });
   } finally {
     detailLoading.value = false;
   }

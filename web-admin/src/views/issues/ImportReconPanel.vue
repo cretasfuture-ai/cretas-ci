@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import { CompatButton, CompatForm, CompatFormItem, CompatInput, CompatRadio, CompatRadioGroup } from '@/components/compat';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import { useT } from '@/i18n-pilot/useT';
 import { readImportReconSummary, saveImportReconTolerance, type ImportReconSummary,
   type ImportReconTolerance } from '@/api/importRecon';
@@ -8,6 +9,7 @@ import ImportReconUnchecked from './ImportReconUnchecked.vue';
 
 const props = defineProps<{ factoryId: string; refreshKey: number }>();
 const { t } = useT();
+const { notify } = useFinanceFeedback();
 const summary = ref<ImportReconSummary>();
 const busy = ref(false);
 const failed = ref(false);
@@ -40,7 +42,7 @@ async function saveTolerance() {
     if (summary.value === current && response.success && response.data) {
       current.tolerance = response.data;
       applyTolerance(response.data);
-      ElMessage.success(t('importRecon.tolerance.saved'));
+      notify.success(t('importRecon.tolerance.saved'));
     }
   } catch (error) {
     // The request interceptor displays the server's actionable error.
@@ -72,7 +74,7 @@ watch(() => [props.factoryId, props.refreshKey] as const, async ([factoryId], _p
 </script>
 
 <template>
-  <el-card shadow="never" data-testid="import-recon-panel">
+  <section class="cs-card recon-card" data-testid="import-recon-panel">
     <p v-if="busy" role="status">{{ t('importRecon.loading') }}</p>
     <p v-else-if="failed" role="alert">{{ t('importRecon.readError') }}</p>
     <template v-else-if="summary">
@@ -80,23 +82,23 @@ watch(() => [props.factoryId, props.refreshKey] as const, async ([factoryId], _p
         <p data-testid="import-recon-tolerance">
           {{ t(`importRecon.tolerance.current.${summary.tolerance.mode}`, { value: summary.tolerance.value }) }}
         </p>
-        <el-form v-if="summary.canEditTolerance" label-position="top" @submit.prevent="saveTolerance">
-          <el-form-item :label="t('importRecon.tolerance.mode')">
-            <el-radio-group v-model="mode" :disabled="saving" :aria-label="t('importRecon.tolerance.mode')">
-              <el-radio value="ABSOLUTE">{{ t('importRecon.tolerance.absolute') }}</el-radio>
-              <el-radio value="PERCENT">{{ t('importRecon.tolerance.percent') }}</el-radio>
-            </el-radio-group>
-          </el-form-item>
-          <el-form-item :label="t('importRecon.tolerance.value')" :error="fieldError" for="import-recon-tolerance-value">
-            <el-input id="import-recon-tolerance-value" v-model="amount" inputmode="decimal" :disabled="saving">
-              <template #append>{{ mode === 'ABSOLUTE' ? 'kg' : '%' }}</template>
-            </el-input>
-          </el-form-item>
+        <CompatForm v-if="summary.canEditTolerance" label-position="top" @submit.prevent="saveTolerance">
+          <CompatFormItem :label="t('importRecon.tolerance.mode')">
+            <CompatRadioGroup v-model="mode" :disabled="saving" :aria-label="t('importRecon.tolerance.mode')">
+              <CompatRadio value="ABSOLUTE">{{ t('importRecon.tolerance.absolute') }}</CompatRadio>
+              <CompatRadio value="PERCENT">{{ t('importRecon.tolerance.percent') }}</CompatRadio>
+            </CompatRadioGroup>
+          </CompatFormItem>
+          <CompatFormItem :label="t('importRecon.tolerance.value')" :error="fieldError" for="import-recon-tolerance-value">
+            <CompatInput id="import-recon-tolerance-value" v-model="amount" inputmode="decimal" :disabled="saving" class="tolerance-input">
+              <template #append><span class="tolerance-unit">{{ mode === 'ABSOLUTE' ? 'kg' : '%' }}</span></template>
+            </CompatInput>
+          </CompatFormItem>
           <p>{{ t('importRecon.tolerance.effect') }}</p>
-          <el-button type="primary" native-type="submit" :loading="saving" :disabled="!!fieldError">
+          <CompatButton type="primary" native-type="submit" :loading="saving" :disabled="!!fieldError">
             {{ t('importRecon.tolerance.save') }}
-          </el-button>
-        </el-form>
+          </CompatButton>
+        </CompatForm>
       </section>
       <p data-testid="import-recon-status" role="status">{{ t(`importRecon.status.${summary.status}`) }}</p>
       <template v-if="summary.run && !['FAILED', 'PENDING'].includes(summary.status)">
@@ -127,11 +129,13 @@ watch(() => [props.factoryId, props.refreshKey] as const, async ([factoryId], _p
         </div>
       </article>
     </template>
-  </el-card>
+  </section>
 </template>
 
 <style scoped>
-.difference { padding: 12px 0; border-top: 1px solid var(--el-border-color-lighter); overflow-wrap: anywhere; }
-.tolerance-settings { padding-bottom: 16px; border-bottom: 1px solid var(--el-border-color-lighter); }
-.tolerance-settings .el-input { max-width: 280px; }
+.recon-card { border: 1px solid var(--cs-border); border-radius: var(--cs-radius); background: var(--cs-surface); padding: 16px; }
+.difference { padding: 12px 0; border-top: 1px solid var(--cs-border); overflow-wrap: anywhere; }
+.tolerance-settings { padding-bottom: 16px; border-bottom: 1px solid var(--cs-border); }
+.tolerance-input { max-width: 280px; }
+.tolerance-unit { display: inline-flex; align-items: center; padding: 0 10px; border: 1px solid var(--cs-border); border-left: 0; border-radius: 0 var(--cs-radius-sm) var(--cs-radius-sm) 0; background: var(--cs-surface-subtle); color: var(--cs-muted); font-size: var(--cs-font-small); }
 </style>

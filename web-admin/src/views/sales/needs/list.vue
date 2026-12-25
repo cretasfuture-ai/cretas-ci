@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, reactive, computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
 import type { CsTableColumn } from '@/types/csTable';
 import SalesConfirmModal from '../components/SalesConfirmModal.vue';
 import { useSalesPickers } from '../components/useSalesPickers';
@@ -19,6 +19,7 @@ import {
   type SalesNeedCreateRequest,
 } from '@/api/salesNeed';
 
+const { notify } = useSalesFeedback();
 const router = useRouter();
 const authStore = useAuthStore();
 const pickers = useSalesPickers(() => authStore.factoryId);
@@ -90,13 +91,13 @@ function openCreate(): void {
 
 async function submitCreate(): Promise<void> {
   if (!form.customerId || !form.productId || !form.qtyDemand || !form.unit) {
-    ElMessage.warning('请填写客户/产品/数量/单位');
+    notify.warning('请填写客户/产品/数量/单位');
     return;
   }
   submitting.value = true;
   try {
     await createSalesNeed(form);
-    ElMessage.success('创建成功');
+    notify.success('创建成功');
     dialogVisible.value = false;
     page.value = 0;
     load();
@@ -114,7 +115,7 @@ async function handleConfirm(row: SalesNeed): Promise<void> {
   if (ok === null) return;
   try {
     await confirmSalesNeed(row.id);
-    ElMessage.success('已确认');
+    notify.success('已确认');
     load();
   } catch (e) {
     handleCatchError(e, '确认失败,请检查网络');
@@ -130,7 +131,7 @@ async function handleConvert(row: SalesNeed): Promise<void> {
   if (ok === null) return;
   try {
     const res = await convertSalesNeed(row.id);
-    ElMessage.success('已转换, 跳转到销售订单');
+    notify.success('已转换, 跳转到销售订单');
     router.push(`/sales/orders/${res.data.id}`);
   } catch (e) {
     handleCatchError(e, '转换失败,请检查网络');
@@ -142,7 +143,7 @@ async function handleCancel(row: SalesNeed): Promise<void> {
   if (ok === null) return;
   try {
     await cancelSalesNeed(row.id);
-    ElMessage.success('已取消');
+    notify.success('已取消');
     load();
   } catch (e) {
     handleCatchError(e, '取消失败,请检查网络');

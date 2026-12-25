@@ -69,7 +69,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
-import { ElMessage } from 'element-plus';
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { storeToRefs } from 'pinia';
 import { useAuthStore } from '@/store/modules/auth';
@@ -83,6 +83,7 @@ import {
 } from '@/api/customerPriceList';
 import { isSalesOrderProduct, type SalesProductOption } from '@/views/sales/orders/salesOrderProductSearch';
 
+const { notify } = useSalesFeedback();
 const props = defineProps<{ customerId: string }>();
 const { factoryId } = storeToRefs(useAuthStore());
 const permissionStore = usePermissionStore();
@@ -154,11 +155,11 @@ async function save() {
       productTypeId: form.value.productTypeId,
       standardPrice: Number(form.value.standardPrice),
     });
-    ElMessage.success('已保存，开单将按此价带出');
+    notify.success('已保存，开单将按此价带出');
     dialogVisible.value = false;
     await fetchList();
   } catch (e) {
-    ElMessage.error(e instanceof Error ? e.message : '保存失败');
+    notify.error(e instanceof Error ? e.message : '保存失败');
   } finally {
     saving.value = false;
   }
@@ -175,11 +176,11 @@ async function doRemove() {
   removing.value = true;
   try {
     await deleteCustomerPrice(factoryId.value, props.customerId, row.itemId);
-    ElMessage.success('已删除');
+    notify.success('已删除');
     confirmVisible.value = false;
     await fetchList();
   } catch (e) {
-    ElMessage.error(e instanceof Error ? e.message : '删除失败');
+    notify.error(e instanceof Error ? e.message : '删除失败');
   } finally {
     removing.value = false;
   }

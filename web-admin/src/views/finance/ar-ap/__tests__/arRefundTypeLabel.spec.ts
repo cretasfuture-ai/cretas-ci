@@ -16,6 +16,14 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: api.push, replace: vi.fn() }) }));
 vi.mock('@/api/request', () => ({ get: api.get, post: api.post }));
 vi.mock('@/api/inventory', () => ({ getReturnRefundByRequest: api.refundByRequest }));

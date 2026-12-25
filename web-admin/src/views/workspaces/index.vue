@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore, type ModuleName } from '@/store/modules/permission';
 import { useNavigationVisibilityStore } from '@/store/modules/navigationVisibility';
+import { CompatEmpty, CompatTag } from '@/components/compat';
 import DecisionHistoryPanel from './components/DecisionHistoryPanel.vue';
 import {
   isEligibleFactoryWorkspaceContext,
@@ -95,7 +96,7 @@ function openLink(path: string): void {
           <p class="workspace-question">{{ workspace.question }}</p>
           <p class="workspace-description">{{ workspace.description }}</p>
         </div>
-        <el-tag type="info" effect="plain">工厂管理</el-tag>
+        <CompatTag type="info" effect="plain">工厂管理</CompatTag>
       </header>
 
       <section class="workspace-links" aria-label="可用业务入口">
@@ -125,7 +126,7 @@ function openLink(path: string): void {
             <span class="workspace-link-arrow" aria-hidden="true">→</span>
           </button>
         </template>
-        <el-empty
+        <CompatEmpty
           v-else
           data-testid="workspace-empty"
           description="当前权限范围内暂无可用入口"
@@ -269,7 +270,7 @@ h1 {
     display: block;
   }
 
-  .workspace-header :deep(.el-tag) {
+  .workspace-header :deep(.inline-flex) {
     margin-top: 12px;
   }
 }

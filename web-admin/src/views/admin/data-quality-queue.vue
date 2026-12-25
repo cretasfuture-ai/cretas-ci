@@ -37,7 +37,7 @@ import {
   CompatText,
 } from '@/components/compat';
 import { ref, computed, watch, onMounted } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import {
   listQueue,
   resolveQueue,
@@ -90,6 +90,7 @@ const PRIORITY_OPTIONS = [
 // ── Auth ───────────────────────────────────────────────────────────────────
 
 const auth = useAuthStore();
+const { notify } = useFinanceFeedback();
 
 // Current logged-in user's numeric ID (used for 4-eye gate comparison).
 // Auth store exposes user.id (set at login from data.userId).
@@ -329,18 +330,18 @@ async function submitDishModal(): Promise<void> {
     const reason =
       sel === '__other__' ? modalRejectNote.value.trim() : sel;
     if (!reason) {
-      ElMessage.warning('请选择或填写拒绝原因');
+      notify.warning('请选择或填写拒绝原因');
       return;
     }
     modalSubmitting.value = true;
     try {
       await rejectQueue(id, reason);
-      ElMessage.success('已拒绝该归一提议');
+      notify.success('已拒绝该归一提议');
       closeModal();
       await loadList();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      ElMessage.error(`拒绝失败: ${msg}`);
+      notify.error(`拒绝失败: ${msg}`);
     } finally {
       modalSubmitting.value = false;
     }
@@ -350,7 +351,7 @@ async function submitDishModal(): Promise<void> {
   if (modalAction.value === 'create_new') {
     const name = modalCanonicalName.value.trim();
     if (!name) {
-      ElMessage.warning('请填写规范菜名');
+      notify.warning('请填写规范菜名');
       return;
     }
     modalSubmitting.value = true;
@@ -359,14 +360,14 @@ async function submitDishModal(): Promise<void> {
         action: 'create_new',
         canonicalName: name,
       });
-      ElMessage.success(
+      notify.success(
         resp.singleAdminDegraded ? '已新建归一（单管理员模式）' : '已新建归一菜品'
       );
       closeModal();
       await loadList();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      ElMessage.error(`处理失败: ${msg}`);
+      notify.error(`处理失败: ${msg}`);
     } finally {
       modalSubmitting.value = false;
     }
@@ -378,7 +379,7 @@ async function submitDishModal(): Promise<void> {
     ? parseInt(modalEntityId.value.trim(), 10)
     : undefined;
   if (canonicalIdNum == null || Number.isNaN(canonicalIdNum)) {
-    ElMessage.warning('确认合并到既有菜品需填写 canonical_dish_id');
+    notify.warning('确认合并到既有菜品需填写 canonical_dish_id');
     return;
   }
   modalSubmitting.value = true;
@@ -387,14 +388,14 @@ async function submitDishModal(): Promise<void> {
       action: 'confirm',
       resolvedToEntityId: canonicalIdNum,
     });
-    ElMessage.success(
+    notify.success(
       resp.singleAdminDegraded ? '已合并（单管理员模式）' : '已合并到既有菜品'
     );
     closeModal();
     await loadList();
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    ElMessage.error(`处理失败: ${msg}`);
+    notify.error(`处理失败: ${msg}`);
   } finally {
     modalSubmitting.value = false;
   }
@@ -414,18 +415,18 @@ async function submitModal(): Promise<void> {
 
   if (modalAction.value === 'reject') {
     if (!modalReason.value.trim()) {
-      ElMessage.warning('请填写拒绝原因');
+      notify.warning('请填写拒绝原因');
       return;
     }
     modalSubmitting.value = true;
     try {
       await rejectQueue(id, modalReason.value.trim());
-      ElMessage.success('已拒绝');
+      notify.success('已拒绝');
       closeModal();
       await loadList();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      ElMessage.error(`拒绝失败: ${msg}`);
+      notify.error(`拒绝失败: ${msg}`);
     } finally {
       modalSubmitting.value = false;
     }
@@ -438,7 +439,7 @@ async function submitModal(): Promise<void> {
     : undefined;
 
   if (modalAction.value === 'confirm' && entityIdNum == null) {
-    ElMessage.warning('请填写解析到的实体 ID');
+    notify.warning('请填写解析到的实体 ID');
     return;
   }
 
@@ -449,15 +450,15 @@ async function submitModal(): Promise<void> {
       resolvedToEntityId: entityIdNum,
     });
     if (resp.singleAdminDegraded) {
-      ElMessage.success('已确认（单管理员降级模式）');
+      notify.success('已确认（单管理员降级模式）');
     } else {
-      ElMessage.success('已确认');
+      notify.success('已确认');
     }
     closeModal();
     await loadList();
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    ElMessage.error(`处理失败: ${msg}`);
+    notify.error(`处理失败: ${msg}`);
   } finally {
     modalSubmitting.value = false;
   }
@@ -484,7 +485,7 @@ async function submitBatch(): Promise<void> {
     await loadList();
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    ElMessage.error(`批量处理失败: ${msg}`);
+    notify.error(`批量处理失败: ${msg}`);
   } finally {
     batchSubmitting.value = false;
   }
@@ -1003,7 +1004,7 @@ onMounted(() => {
 .total-row {
   margin-top: 8px;
   font-size: 13px;
-  color: #909399;
+  color: var(--cs-muted);
   text-align: right;
 }
 
@@ -1032,7 +1033,7 @@ onMounted(() => {
 }
 
 .dish-member-sales {
-  color: #909399;
+  color: var(--cs-muted);
   font-size: 12px;
 }
 
@@ -1054,7 +1055,7 @@ onMounted(() => {
   display: block;
   margin-top: 8px;
   padding: 8px 10px;
-  background: #f5f7fa;
+  background: var(--cs-bg);
   border-radius: 4px;
   font-family: monospace;
   font-size: 12px;
@@ -1066,7 +1067,7 @@ onMounted(() => {
 .dish-modal-members {
   max-height: 240px;
   overflow-y: auto;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--cs-border);
   border-radius: 4px;
   padding: 8px;
   margin-bottom: 12px;
@@ -1074,7 +1075,7 @@ onMounted(() => {
 
 .dish-modal-member {
   padding: 6px 4px;
-  border-bottom: 1px dashed #ebeef5;
+  border-bottom: 1px dashed var(--cs-border);
 }
 
 .dish-modal-member:last-child {
@@ -1097,6 +1098,6 @@ onMounted(() => {
 }
 
 .dish-modal-sales {
-  color: #909399;
+  color: var(--cs-muted);
 }
 </style>

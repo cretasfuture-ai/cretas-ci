@@ -3278,5 +3278,8 @@
   "common.dashboardAiDock.expand": "Espandi chat",
   "common.dashboardAiDock.thinking": "Elaborazione...",
   "common.dashboardAiDock.emptyReply": "Richiesta completata senza ulteriori dettagli.",
-  "common.dashboardAiDock.requestFailed": "Assistente AI temporaneamente non disponibile, riprova più tardi."
+  "common.dashboardAiDock.requestFailed": "Assistente AI temporaneamente non disponibile, riprova più tardi.",
+  "common.savedViews.listHeader": "Le mie viste e quelle condivise",
+  "common.savedViews.resultHeader": "Risultati vista",
+  "common.savedViews.resultHeaderNamed": "Risultati vista: {name}"
 }

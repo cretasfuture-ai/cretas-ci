@@ -14,6 +14,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { isAxiosError } from 'axios';
 import { resolvePublicShare, type PublicSharePayload } from '@/api/shareLink';
+import { CompatDescriptions, CompatDescriptionsItem, CompatEmpty, CompatSkeleton, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
 
 const route = useRoute();
 
@@ -164,131 +165,131 @@ onMounted(load);
     <header class="share-header">
       <div class="brand">白垩纪 · 食品溯源系统</div>
       <div v-if="data" class="meta">
-        <el-tag size="small">{{ data.entityType === 'PurchaseOrder' ? '采购单' : '销售订单' }}</el-tag>
+        <CompatTag size="small">{{ data.entityType === 'PurchaseOrder' ? '采购单' : '销售订单' }}</CompatTag>
         <span class="expiry">{{ expiryLabel }}</span>
-        <el-tag v-if="!includePrice" type="info" size="small">价格已隐藏</el-tag>
+        <CompatTag v-if="!includePrice" type="info" size="small">价格已隐藏</CompatTag>
       </div>
     </header>
 
     <main class="share-body">
-      <el-card v-if="loading" class="state-card" shadow="never">
-        <el-skeleton :rows="6" animated />
-      </el-card>
+      <UCard v-if="loading" class="state-card">
+        <CompatSkeleton :rows="6" animated />
+      </UCard>
 
-      <el-card v-else-if="errorMessage" class="state-card" shadow="never">
-        <el-empty
+      <UCard v-else-if="errorMessage" class="state-card">
+        <CompatEmpty
           :description="errorMessage"
           :image-size="120"
         >
           <template #image>
- <span style="font-size: 64px; color: #c0c4cc;">️</span>
+ <span style="font-size: 64px; color: var(--cs-muted);">️</span>
           </template>
           <div class="error-hint">
             如需重新获取链接, 请联系发送方.
           </div>
-        </el-empty>
-      </el-card>
+        </CompatEmpty>
+      </UCard>
 
       <!-- PurchaseOrder view -->
-      <el-card v-else-if="purchasePayload" class="detail-card" shadow="never">
+      <UCard v-else-if="purchasePayload" class="detail-card">
         <template #header>
           <div class="detail-header">
             <span class="title">采购单 #{{ purchasePayload.orderNumber || purchasePayload.id }}</span>
-            <el-tag v-if="purchasePayload.status" size="small">{{ purchasePayload.status }}</el-tag>
+            <CompatTag v-if="purchasePayload.status" size="small">{{ purchasePayload.status }}</CompatTag>
           </div>
         </template>
-        <el-descriptions :column="2" border>
-          <el-descriptions-item label="订单编号">{{ purchasePayload.orderNumber || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="供应商">{{ purchasePayload.supplierName || purchasePayload.supplierId || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="采购类型">{{ purchasePayload.purchaseType || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="下单日期">{{ fmtDate(purchasePayload.orderDate) }}</el-descriptions-item>
-          <el-descriptions-item label="期望交货">{{ fmtDate(purchasePayload.expectedDeliveryDate) }}</el-descriptions-item>
-          <el-descriptions-item v-if="includePrice" label="总金额">
+        <CompatDescriptions :column="2" border>
+          <CompatDescriptionsItem label="订单编号">{{ purchasePayload.orderNumber || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="供应商">{{ purchasePayload.supplierName || purchasePayload.supplierId || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="采购类型">{{ purchasePayload.purchaseType || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="下单日期">{{ fmtDate(purchasePayload.orderDate) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="期望交货">{{ fmtDate(purchasePayload.expectedDeliveryDate) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="includePrice" label="总金额">
             {{ fmtAmount(purchasePayload.totalAmount) }}
-          </el-descriptions-item>
-          <el-descriptions-item v-if="includePrice" label="税额">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="includePrice" label="税额">
             {{ fmtAmount(purchasePayload.taxAmount) }}
-          </el-descriptions-item>
-          <el-descriptions-item :span="2" label="备注">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem :span="2" label="备注">
             {{ purchasePayload.remark || '-' }}
-          </el-descriptions-item>
-        </el-descriptions>
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
 
         <h3 class="section-title">明细项</h3>
-        <el-table :data="purchasePayload.items || []" border stripe size="small">
-          <el-table-column label="物料" prop="materialName" min-width="160">
+        <CompatTable :data="purchasePayload.items || []" border stripe size="small">
+          <CompatTableColumn label="物料" prop="materialName" min-width="160">
             <template #default="{ row }">
               <span>{{ row.materialName || row.materialTypeId || '-' }}</span>
             </template>
-          </el-table-column>
-          <el-table-column label="规格" prop="specification" width="140" />
-          <el-table-column label="数量" prop="quantity" width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="规格" prop="specification" width="140" />
+          <CompatTableColumn label="数量" prop="quantity" width="120" align="right">
             <template #default="{ row }">{{ fmtNumber(row.quantity) }}</template>
-          </el-table-column>
-          <el-table-column label="单位" prop="unit" width="80" />
-          <el-table-column label="已收货" prop="receivedQuantity" width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="单位" prop="unit" width="80" />
+          <CompatTableColumn label="已收货" prop="receivedQuantity" width="120" align="right">
             <template #default="{ row }">{{ fmtNumber(row.receivedQuantity) }}</template>
-          </el-table-column>
-          <el-table-column v-if="includePrice" label="单价" prop="unitPrice" width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn v-if="includePrice" label="单价" prop="unitPrice" width="120" align="right">
             <template #default="{ row }">{{ fmtAmount(row.unitPrice) }}</template>
-          </el-table-column>
-          <el-table-column v-if="includePrice" label="税率(%)" prop="taxRate" width="100" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn v-if="includePrice" label="税率(%)" prop="taxRate" width="100" align="right">
             <template #default="{ row }">{{ fmtNumber(row.taxRate) }}</template>
-          </el-table-column>
-          <el-table-column label="备注" prop="remark" min-width="120" />
-        </el-table>
-      </el-card>
+          </CompatTableColumn>
+          <CompatTableColumn label="备注" prop="remark" min-width="120" />
+        </CompatTable>
+      </UCard>
 
       <!-- SalesOrder view -->
-      <el-card v-else-if="salesPayload" class="detail-card" shadow="never">
+      <UCard v-else-if="salesPayload" class="detail-card">
         <template #header>
           <div class="detail-header">
             <span class="title">销售订单 #{{ salesPayload.orderNumber || salesPayload.id }}</span>
-            <el-tag v-if="salesPayload.status" size="small">{{ salesPayload.status }}</el-tag>
+            <CompatTag v-if="salesPayload.status" size="small">{{ salesPayload.status }}</CompatTag>
           </div>
         </template>
-        <el-descriptions :column="2" border>
-          <el-descriptions-item label="订单编号">{{ salesPayload.orderNumber || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="客户">{{ salesPayload.customerName || salesPayload.customerId || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="下单日期">{{ fmtDate(salesPayload.orderDate) }}</el-descriptions-item>
-          <el-descriptions-item label="要求交货">{{ fmtDate(salesPayload.requiredDeliveryDate) }}</el-descriptions-item>
-          <el-descriptions-item :span="2" label="收货地址">
+        <CompatDescriptions :column="2" border>
+          <CompatDescriptionsItem label="订单编号">{{ salesPayload.orderNumber || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="客户">{{ salesPayload.customerName || salesPayload.customerId || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="下单日期">{{ fmtDate(salesPayload.orderDate) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="要求交货">{{ fmtDate(salesPayload.requiredDeliveryDate) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :span="2" label="收货地址">
             {{ salesPayload.deliveryAddress || '-' }}
-          </el-descriptions-item>
-          <el-descriptions-item v-if="includePrice" :span="2" label="总金额">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="includePrice" :span="2" label="总金额">
             {{ fmtAmount(salesPayload.totalAmount) }}
-          </el-descriptions-item>
-          <el-descriptions-item :span="2" label="备注">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem :span="2" label="备注">
             {{ salesPayload.remark || '-' }}
-          </el-descriptions-item>
-        </el-descriptions>
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
 
         <h3 class="section-title">明细项</h3>
-        <el-table :data="salesPayload.items || []" border stripe size="small">
-          <el-table-column label="产品" prop="productName" min-width="160">
+        <CompatTable :data="salesPayload.items || []" border stripe size="small">
+          <CompatTableColumn label="产品" prop="productName" min-width="160">
             <template #default="{ row }">
               <span>{{ row.productName || row.productTypeId || '-' }}</span>
             </template>
-          </el-table-column>
-          <el-table-column label="数量" prop="quantity" width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="数量" prop="quantity" width="120" align="right">
             <template #default="{ row }">{{ fmtNumber(row.quantity) }}</template>
-          </el-table-column>
-          <el-table-column label="单位" prop="unit" width="80" />
-          <el-table-column label="已发货" prop="deliveredQuantity" width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="单位" prop="unit" width="80" />
+          <CompatTableColumn label="已发货" prop="deliveredQuantity" width="120" align="right">
             <template #default="{ row }">{{ fmtNumber(row.deliveredQuantity) }}</template>
-          </el-table-column>
-          <el-table-column v-if="includePrice" label="单价" prop="unitPrice" width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn v-if="includePrice" label="单价" prop="unitPrice" width="120" align="right">
             <template #default="{ row }">{{ fmtAmount(row.unitPrice) }}</template>
-          </el-table-column>
-          <el-table-column v-if="includePrice" label="折扣(%)" prop="discountRate" width="100" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn v-if="includePrice" label="折扣(%)" prop="discountRate" width="100" align="right">
             <template #default="{ row }">{{ fmtNumber(row.discountRate) }}</template>
-          </el-table-column>
-        </el-table>
-      </el-card>
+          </CompatTableColumn>
+        </CompatTable>
+      </UCard>
 
-      <el-card v-else class="state-card" shadow="never">
-        <el-empty description="暂无内容" />
-      </el-card>
+      <UCard v-else class="state-card">
+        <CompatEmpty description="暂无内容" />
+      </UCard>
     </main>
 
     <footer class="share-footer">
@@ -302,12 +303,12 @@ onMounted(load);
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #f5f7fa;
+  background: var(--cs-bg);
 }
 
 .share-header {
-  background: #fff;
-  border-bottom: 1px solid #ebeef5;
+  background: var(--cs-surface);
+  border-bottom: 1px solid var(--cs-border);
   padding: 14px 24px;
   display: flex;
   justify-content: space-between;
@@ -315,16 +316,16 @@ onMounted(load);
   .brand {
     font-size: 15px;
     font-weight: 600;
-    color: #303133;
+    color: var(--cs-text);
   }
   .meta {
     display: flex;
     align-items: center;
     gap: 10px;
     font-size: 13px;
-    color: #606266;
+    color: var(--cs-muted);
     .expiry {
-      color: #909399;
+      color: var(--cs-muted);
     }
   }
 }
@@ -364,7 +365,7 @@ onMounted(load);
 .error-hint {
   margin-top: 12px;
   font-size: 13px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .share-footer {

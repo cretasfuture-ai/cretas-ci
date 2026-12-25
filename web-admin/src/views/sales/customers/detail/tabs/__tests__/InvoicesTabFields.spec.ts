@@ -4,6 +4,14 @@ import { ref } from 'vue';
 import { customerTabStubs } from './customerTabStubs';
 import InvoicesTab from '../InvoicesTab.vue';
 
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/request', () => ({ get: vi.fn(async () => ({ success:true, data:{
   content:[{id:'I1',invoiceNumber:'INV-20261016-0001',amount:62,taxAmount:8.06,totalAmount:70.06,status:'ISSUED',invoiceType:'NORMAL',issuedAt:'2026-10-16T09:00:00'}],
   totalElements:1,totalPages:1,page:1,size:20,

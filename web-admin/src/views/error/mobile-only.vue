@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Iphone, Warning } from '@element-plus/icons-vue';
+import { CompatIcon, CompatTag } from '@/components/compat';
 
 const route = useRoute();
 const router = useRouter();
@@ -28,12 +28,8 @@ function goToLogin() {
     <div class="content-card">
       <!-- 图标区域 -->
       <div class="icon-container">
-        <el-icon :size="80" class="mobile-icon">
-          <Iphone />
-        </el-icon>
-        <el-icon :size="32" class="warning-badge">
-          <Warning />
-        </el-icon>
+        <CompatIcon :size="80" class="mobile-icon" icon="i-lucide-smartphone" />
+        <CompatIcon :size="32" class="warning-badge" icon="i-lucide-triangle-alert" />
       </div>
 
       <!-- 标题 -->
@@ -42,7 +38,7 @@ function goToLogin() {
       <!-- 说明信息 -->
       <div class="message-box">
         <p class="role-info">
-          <el-tag type="info" size="large">{{ roleName }}</el-tag>
+          <CompatTag type="info" size="large">{{ roleName }}</CompatTag>
         </p>
         <p class="description">
           您的账号目前没有开通任何网页功能（由工厂权限配置决定），<br />
@@ -55,35 +51,35 @@ function goToLogin() {
         <h3>移动端支持的功能：</h3>
         <ul>
           <li v-if="route.query.role === 'operator'">
-            <el-icon><el-icon-check /></el-icon>
+            <CompatIcon icon="i-lucide-check" />
             生产操作记录
           </li>
           <li v-if="route.query.role === 'operator'">
-            <el-icon><el-icon-check /></el-icon>
+            <CompatIcon icon="i-lucide-check" />
             批次扫码登记
           </li>
           <li v-if="route.query.role === 'quality_inspector'">
-            <el-icon><el-icon-check /></el-icon>
+            <CompatIcon icon="i-lucide-check" />
             质检记录填写
           </li>
           <li v-if="route.query.role === 'quality_inspector'">
-            <el-icon><el-icon-check /></el-icon>
+            <CompatIcon icon="i-lucide-check" />
             拍照上传
           </li>
           <li v-if="route.query.role === 'warehouse_worker'">
-            <el-icon><el-icon-check /></el-icon>
+            <CompatIcon icon="i-lucide-check" />
             入库/出库操作
           </li>
           <li v-if="route.query.role === 'warehouse_worker'">
-            <el-icon><el-icon-check /></el-icon>
+            <CompatIcon icon="i-lucide-check" />
             库存盘点
           </li>
           <li>
-            <el-icon><el-icon-check /></el-icon>
+            <CompatIcon icon="i-lucide-check" />
             考勤打卡
           </li>
           <li>
-            <el-icon><el-icon-check /></el-icon>
+            <CompatIcon icon="i-lucide-check" />
             消息通知
           </li>
         </ul>
@@ -92,7 +88,7 @@ function goToLogin() {
       <!-- 二维码区域 (占位) -->
       <div class="qr-section">
         <div class="qr-placeholder">
-          <el-icon :size="48"><Iphone /></el-icon>
+          <CompatIcon :size="48" icon="i-lucide-smartphone" />
           <p>扫描二维码下载 App</p>
         </div>
         <p class="qr-hint">或联系管理员获取安装包</p>
@@ -100,9 +96,9 @@ function goToLogin() {
 
       <!-- 操作按钮 -->
       <div class="actions">
-        <el-button type="primary" size="large" @click="goToLogin">
+        <UButton color="primary" size="lg" block @click="goToLogin">
           返回登录（切换账号）
-        </el-button>
+        </UButton>
       </div>
     </div>
   </div>
@@ -156,7 +152,7 @@ function goToLogin() {
 }
 
 .message-box {
-  background: #f4f4f5;
+  background: var(--cs-surface-subtle);
   border-radius: 8px;
   padding: 20px;
   margin-bottom: 24px;
@@ -179,7 +175,7 @@ function goToLogin() {
 
   h3 {
     font-size: 14px;
-    color: #909399;
+    color: var(--cs-muted);
     margin: 0 0 12px 0;
     font-weight: 500;
   }
@@ -195,10 +191,10 @@ function goToLogin() {
       gap: 8px;
       padding: 8px 0;
       font-size: 14px;
-      color: #606266;
+      color: var(--cs-muted);
 
-      .el-icon {
-        color: #67c23a;
+      > span {
+        color: var(--cs-success);
       }
     }
   }
@@ -217,7 +213,7 @@ function goToLogin() {
     align-items: center;
     justify-content: center;
     margin: 0 auto 12px;
-    color: #909399;
+    color: var(--cs-muted);
 
     p {
       margin: 8px 0 0 0;
@@ -233,8 +229,6 @@ function goToLogin() {
 }
 
 .actions {
-  .el-button {
-    width: 100%;
-  }
+  width: 100%;
 }
 </style>

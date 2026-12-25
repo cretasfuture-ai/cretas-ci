@@ -20,6 +20,14 @@ const route = reactive<{ name: string; params: { id: string } }>({
 });
 const identity = reactive({ factoryId: 'F001', user: { id: 7 } });
 
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('vue-router', () => ({
   useRoute: () => route,
   useRouter: () => ({ back: vi.fn(), push: api.push }),

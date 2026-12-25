@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import CloseIssueDialog from '../CloseIssueDialog.vue';
 import { ISSUE_CONCLUSIONS, validateClose } from '@/api/issues';
 
@@ -37,7 +38,7 @@ describe('CloseIssueDialog', () => {
   const open = () => mount(CloseIssueDialog, {
     attachTo: document.body,
     props: { modelValue: true, title: '缺料 · 订单 SO-1', submitting: false, error: '' },
-    global: { plugins: [ElementPlus] },
+    global: { plugins: [ElementPlus], stubs: nuxtPilotStubs },
   });
   const submitBtn = () => document.querySelector<HTMLButtonElement>('[data-testid="close-submit"]')!;
   const typeReason = async (text: string) => {

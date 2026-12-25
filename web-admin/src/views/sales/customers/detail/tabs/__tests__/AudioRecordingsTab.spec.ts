@@ -1,10 +1,18 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { ElButton, ElCard, ElTag, ElTimeline, ElTimelineItem } from 'element-plus';
 import { createPinia, setActivePinia } from 'pinia';
 import { expect, it, vi } from 'vitest';
 import { get } from '@/api/request';
 import { useAuthStore } from '@/store/modules/auth';
 import AudioRecordingsTab from '../AudioRecordingsTab.vue';
+
+vi.mock('@/views/sales/salesFeedback', () => ({
+  useSalesFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 vi.mock('@/api/request', () => ({ get: vi.fn() }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -39,8 +47,18 @@ it('labels historical placeholders and new untranscribed audio while showing a r
     props: { customerId: 'QA-C1', customer: null },
     global: {
       plugins: [pinia],
-      components: { ElButton, ElCard, ElTag, ElTimeline, ElTimelineItem },
-      stubs: { PrivateFilePreview: true, ElPagination: true, ElDialog: true, ElSkeleton: true },
+      stubs: {
+        PrivateFilePreview: true,
+        CompatPagination: true,
+        CompatDialog: true,
+        CompatSkeleton: true,
+        CompatButton: { template: '<button><slot /></button>' },
+        CompatTag: { template: '<span><slot /></span>' },
+        CompatTimeline: { template: '<div><slot /></div>' },
+        CompatTimelineItem: { template: '<div><slot /></div>' },
+        UCard: { template: '<div><slot name="header" /><slot /></div>' },
+        UIcon: { template: '<i />' },
+      },
     },
   });
   await flushPromises();

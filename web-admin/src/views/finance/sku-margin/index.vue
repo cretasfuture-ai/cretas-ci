@@ -160,7 +160,7 @@ const kpi = computed(() => {
 });
 
 function getMarginColor(rate: number | null): string {
-  if (rate === null) return '#909399';
+  if (rate === null) return '#526278';
   if (rate >= 30) return '#67C23A';
   if (rate >= 15) return '#E6A23C';
   return '#F56C6C';
@@ -185,7 +185,7 @@ function initChart() {
 
   if (top10.length === 0) {
     chartInstance.setOption({
-      title: { text: t('smartbi.skuMargin.noOrderMarginsToRank'), left: 'center', top: 'center', textStyle: { color: '#909399', fontSize: 14 } },
+      title: { text: t('smartbi.skuMargin.noOrderMarginsToRank'), left: 'center', top: 'center', textStyle: { color: '#526278', fontSize: 14 } },
     });
     return;
   }
@@ -441,12 +441,12 @@ function handleRefresh() {
                   <div class="kpi-sub">{{ t('smartbi.skuMargin.skusWithOrderMargins', { v0: kpi.ratedCount, v1: kpi.skuCount }) }}</div>
                 </div>
                 <div class="kpi-card best">
-                  <div class="kpi-value kpi-best" :style="{ color: kpi.bestSku.rate === null ? '#909399' : '#67C23A' }">{{ fmtPct(kpi.bestSku.rate) }}</div>
+                  <div class="kpi-value kpi-best" :style="{ color: kpi.bestSku.rate === null ? 'var(--cs-muted)' : '#67C23A' }">{{ fmtPct(kpi.bestSku.rate) }}</div>
                   <div class="kpi-label">{{ t('smartbi.skuMargin.highestMarginSKU') }}</div>
                   <div class="kpi-sub" :title="kpi.bestSku.name">{{ kpi.bestSku.name }}</div>
                 </div>
                 <div class="kpi-card worst">
-                  <div class="kpi-value kpi-worst" :style="{ color: kpi.worstSku.rate === null ? '#909399' : '#F56C6C' }">{{ fmtPct(kpi.worstSku.rate) }}</div>
+                  <div class="kpi-value kpi-worst" :style="{ color: kpi.worstSku.rate === null ? 'var(--cs-muted)' : '#F56C6C' }">{{ fmtPct(kpi.worstSku.rate) }}</div>
                   <div class="kpi-label">{{ t('smartbi.skuMargin.lowestMarginSKU') }}</div>
                   <div class="kpi-sub" :title="kpi.worstSku.name">{{ kpi.worstSku.name }}</div>
                 </div>

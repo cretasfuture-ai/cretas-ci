@@ -75,15 +75,15 @@
 
 <script setup lang="ts">
 import { CompatBreadcrumb, CompatBreadcrumbItem, CompatButton, CompatTabPane, CompatTabs } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useSalesFeedback } from '@/views/sales/salesFeedback';
+const { notify } = useSalesFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
 import { ref, computed, onMounted, watch, defineAsyncComponent, type Component } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
-import { ArrowLeft } from '@element-plus/icons-vue';
+const ArrowLeft = 'i-lucide-arrow-left';
 import { useAuthStore } from '@/store/modules/auth';
 import { storeToRefs } from 'pinia';
 import { getCustomer, type Customer } from '@/api/customer';
@@ -254,12 +254,12 @@ async function refreshCustomer() {
 
 onMounted(async () => {
   if (!customerId.value) {
-    ElMessage.error(t('sales.customers_detail.message_787bc7b7becb'));
+    notify.error(t('sales.customers_detail.message_787bc7b7becb'));
     router.replace(customerListTarget.value);
     return;
   }
   if (!factoryId.value) {
-    ElMessage.error(t('sales.customers_detail.message_e2643a0594be'));
+    notify.error(t('sales.customers_detail.message_e2643a0594be'));
     return;
   }
   customerLoading.value = true;
@@ -271,21 +271,19 @@ onMounted(async () => {
     const status = e?.code || e?.response?.status;
     const msg = e?.message || e?.response?.data?.message || '加载失败';
     if (status === 404) {
-      ElMessage.error(t('sales.customers_detail.message_a3d9d46a3fe9'));
+      notify.error(t('sales.customers_detail.message_a3d9d46a3fe9'));
       router.replace(customerListTarget.value);
     } else if (status === 403) {
-      ElMessage({
+      notify.error({
         message: t('sales.customers_detail.message_e609fed215c8'),
-        type: 'error',
         duration: 0,
         showClose: true,
       });
       router.replace(customerListTarget.value);
     } else {
       // 4 位一体: backend message + sticky
-      ElMessage({
+      notify.error({
         message: msg,
-        type: 'error',
         duration: 0,
         showClose: true,
       });

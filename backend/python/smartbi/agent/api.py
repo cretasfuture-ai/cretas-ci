@@ -28,10 +28,11 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from common.llm_router import is_complete_finish_reason
+from common.llm_router import LocalModelBusy, is_complete_finish_reason
 from smartbi.agent.insight_text import amounts_hidden_notice, dashboard_text, sales_coverage, strip_markdown
 from smartbi.agent.orchestrator import (
-    AgentOrchestrator, InsightResponse, RESULT_SOURCE_LLM, compact_data_summary,
+    AgentOrchestrator, InsightResponse, RESULT_SOURCE_DEGRADED, RESULT_SOURCE_LLM,
+    _operations_rule_insight, compact_data_summary,
     has_unverified_operating_answer, is_unverified_numeric_text,
 )
 from smartbi.config import get_cretas_pool, get_pg_pool, get_settings
@@ -126,6 +127,61 @@ def _cache_key(scope, price_visible: bool, question: str, period, data, model: s
                       prompt_version=PROMPT_VERSION, model_version=MODEL_VERSION, question=question)
 
 
+def _busy_rule_insight(data: dict, price_visible: bool, locale: str) -> str:
+    """Deterministic fallback when the local model is busy; preserves RBAC price masking."""
+    if not price_visible:
+        return _operations_rule_insight(data, locale)
+    coverage = data.get("coverage") or {}
+    if coverage.get("data_days") == 0:
+        return sales_coverage(coverage, locale)
+    finance = data.get("finance") or {}
+    restaurant = bool(coverage.get("restaurant"))
+    rev = finance.get("total_revenue")
+    bills = finance.get("bill_count")
+    avg_bill = finance.get("avg_bill_value")
+    stores = finance.get("store_count") if restaurant else None
+    days = finance.get("day_count")
+    if locale == "en-US":
+        parts = []
+        if rev is not None:
+            parts.append(f"Total revenue: {float(rev):,.2f} CNY")
+        if bills is not None:
+            parts.append(f"{'Bills' if restaurant else 'Orders'}: {bills:,}")
+        if avg_bill is not None:
+            parts.append(f"Average {'bill' if restaurant else 'order'} value: {float(avg_bill):,.2f} CNY")
+        if stores is not None:
+            parts.append(f"Stores: {stores:,}")
+        if days is not None:
+            parts.append(f"Days with data: {days:,}")
+        return (". ".join(parts) + ". " if parts else "") + "AI analysis is temporarily busy; showing verified summary figures."
+    if locale == "it-IT":
+        parts = []
+        if rev is not None:
+            parts.append(f"Ricavi totali: {float(rev):,.2f} CNY")
+        if bills is not None:
+            parts.append(f"{'Scontrini' if restaurant else 'Ordini'}: {bills:,}")
+        if avg_bill is not None:
+            parts.append(f"Valore medio {'scontrino' if restaurant else 'ordine'}: {float(avg_bill):,.2f} CNY")
+        if stores is not None:
+            parts.append(f"Negozi: {stores:,}")
+        if days is not None:
+            parts.append(f"Giorni con dati: {days:,}")
+        return (". ".join(parts) + ". " if parts else "") + "L’analisi AI è temporaneamente occupata; vengono mostrati i riepiloghi verificati."
+    parts = []
+    if rev is not None:
+        parts.append(f"总营收 ¥{float(rev):,.2f}")
+    if bills is not None:
+        parts.append(f"{'账单数' if restaurant else '订单数'} {bills:,} 单")
+    if avg_bill is not None:
+        parts.append(f"{'客单价' if restaurant else '笔均金额'} ¥{float(avg_bill):,.2f}")
+    if stores is not None:
+        parts.append(f"门店数 {stores:,} 家")
+    if days is not None:
+        parts.append(f"有数据 {days:,} 天")
+    prefix = "本期" + "，".join(parts) + "。" if parts else ""
+    return prefix + "AI 解读服务当前繁忙，已先展示核实后的汇总指标，请稍后重试获取建议。"
+
+
 async def _read_cached_answer(cached, scope, price_visible: bool, coverage: dict, locale: str) -> tuple[str, bool]:
     answer = cached.entry.value.get("answer")
     if isinstance(answer, str):
@@ -200,11 +256,29 @@ async def get_insights_custom(
                                      budget.tokens_cap, int((monotonic() - started) * 1000), data_summary=data)
             cache_fields = cached.response_fields if valid else {"cacheHit": False}
         else:
-            result = await orch.answer_insight(factory_id, q, period, current_data=data)
-            if (result.source == RESULT_SOURCE_LLM and result.answer.strip()
-                    and is_complete_finish_reason(result.finish_reason)):
-                await cached.store({"answer": result.answer})
-            cache_fields = cached.response_fields
+            try:
+                result = await orch.answer_insight(factory_id, q, period, current_data=data)
+            except LocalModelBusy as exc:
+                logger.warning(
+                    "Dashboard custom insights local model busy: factory=%s range=%s..%s slot=%s reason=%s",
+                    factory_id, start_date, end_date, exc.slot, exc.reason,
+                )
+                budget = await orch._budget.check_budget(factory_id)
+                result = InsightResponse(
+                    _busy_rule_insight(data, price_visible, orch.locale),
+                    RESULT_SOURCE_DEGRADED,
+                    0,
+                    budget.tokens_used,
+                    budget.tokens_cap,
+                    int((monotonic() - started) * 1000),
+                    data_summary=data,
+                )
+                cache_fields = {"cacheHit": False}
+            else:
+                if (result.source == RESULT_SOURCE_LLM and result.answer.strip()
+                        and is_complete_finish_reason(result.finish_reason)):
+                    await cached.store({"answer": result.answer})
+                cache_fields = cached.response_fields
         return JSONResponse(
             content=jsonable_encoder({**result.to_dict(), **cache_fields}),
             headers={PRICE_VIEW_HEADER: str(price_visible).lower()},

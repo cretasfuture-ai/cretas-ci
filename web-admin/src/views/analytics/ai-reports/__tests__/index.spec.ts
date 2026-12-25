@@ -102,6 +102,14 @@ describe('AI 经营报告页', () => {
     expect(wrapper.text()).toContain('暂无报告');
   });
 
+  it('MODEL_BUSY 失败码展示当前语言文案', async () => {
+    api.listAIReports.mockResolvedValue({ success: true, data: { reports: [{ ...row, generationStatus: 'FAILED', failureCode: 'MODEL_BUSY', failureReason: 'old' }], total: 1 } });
+    const wrapper = mount(ReportsView, globalOptions);
+    await flushPromises();
+    expect(wrapper.text()).toContain('AI 正忙，请稍后再试');
+    wrapper.unmount();
+  });
+
   it('详情里提供 PDF 与 PPT 导出，并以服务端返回的文件触发下载', async () => {
     api.listAIReports.mockResolvedValue({ success: true, data: { reports: [row], total: 1 } });
     api.getAIReport.mockResolvedValue({ success: true, data: {

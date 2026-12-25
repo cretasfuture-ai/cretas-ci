@@ -193,3 +193,35 @@ async def test_all_history_does_not_raise_on_inverted_guard():
     pool = _RecordingPool(conn)
     # Should complete without ValueError.
     await daily_trend(pool, "F1", (None, None))
+
+
+@pytest.mark.asyncio
+async def test_channel_and_discount_breakdown_preserve_nulls():
+    """B885: NULL amount/bill_count must not raise TypeError and must stay None, not 0."""
+    class _NullRowsConn(_RecordingConn):
+        def __init__(self, rows):
+            super().__init__()
+            self._rows = rows
+
+        async def fetch(self, sql, *params):
+            return self._rows
+
+    channel_rows = [
+        {"channel_id": 1, "name": "[微信]", "amount": None, "bill_count": None},
+        {"channel_id": 2, "name": "[支付宝]", "amount": None, "bill_count": 3},
+    ]
+    ch = await channel_breakdown(_RecordingPool(_NullRowsConn(channel_rows)), "F1", (None, None))
+    assert ch["total_amount"] is None
+    assert ch["channels"][0]["amount"] is None
+    assert ch["channels"][0]["bill_count"] is None
+    assert ch["channels"][0]["share_pct"] is None
+    assert ch["channels"][1]["bill_count"] == 3
+
+    discount_rows = [
+        {"discount_id": 10, "name": "[美团券]", "amount": None, "bill_count": None},
+    ]
+    dc = await discount_breakdown(_RecordingPool(_NullRowsConn(discount_rows)), "F1", (None, None))
+    assert dc["total_amount"] is None
+    assert dc["discounts"][0]["amount"] is None
+    assert dc["discounts"][0]["bill_count"] is None
+    assert dc["discounts"][0]["share_pct"] is None

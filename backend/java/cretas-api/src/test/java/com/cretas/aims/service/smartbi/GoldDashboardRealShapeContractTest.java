@@ -155,4 +155,27 @@ public class GoldDashboardRealShapeContractTest {
         assertCommonInsights(by);
         assertTrue(by.get("数据覆盖").contains("所选 366 天中有 90 天有销售（2026-08-08 至 2026-11-05）"), by.get("数据覆盖"));
     }
+
+    @Test
+    void kpiTitlesBranchByTenantType() throws Exception {
+        var factories = org.mockito.Mockito.mock(com.cretas.aims.repository.FactoryRepository.class);
+        var factoryEntity = new com.cretas.aims.entity.Factory();
+        factoryEntity.setId(FACTORY);
+        factoryEntity.setType(com.cretas.aims.entity.enums.FactoryType.FACTORY);
+        org.mockito.Mockito.when(factories.findById(FACTORY)).thenReturn(java.util.Optional.of(factoryEntity));
+
+        var factoryBuilder = new GoldDashboardBuilder(client(DATA_START, DATA_END));
+        org.springframework.test.util.ReflectionTestUtils.setField(factoryBuilder, "factoryRepository", factories);
+        var factoryTitles = factoryBuilder.buildFromFinanceSummary(FACTORY, DATA_START, DATA_END).getKpiCards().stream()
+                .map(com.cretas.aims.dto.smartbi.KPICard::getTitle).toList();
+        assertEquals(List.of("总营收", "订单数", "笔均金额", "销售网点数"), factoryTitles);
+
+        var restaurantEntity = new com.cretas.aims.entity.Factory();
+        restaurantEntity.setId(FACTORY);
+        restaurantEntity.setType(com.cretas.aims.entity.enums.FactoryType.RESTAURANT);
+        org.mockito.Mockito.when(factories.findById(FACTORY)).thenReturn(java.util.Optional.of(restaurantEntity));
+        var restaurantTitles = factoryBuilder.buildFromFinanceSummary(FACTORY, DATA_START, DATA_END).getKpiCards().stream()
+                .map(com.cretas.aims.dto.smartbi.KPICard::getTitle).toList();
+        assertEquals(List.of("总营收", "账单数", "客单价", "门店数"), restaurantTitles);
+    }
 }

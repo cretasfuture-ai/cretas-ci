@@ -41,7 +41,7 @@ const COLUMN_ORDER = [
 
 const DEFAULT_RENDERED_WIDTHS: Record<string, string> = {
   batchNumber: '280', productTypeName: '260', plannedQuantity: '120', actualQuantity: '120',
-  sourceProcess: '160', status: '120', supervisorName: '120', createdAt: '190', actions: '220',
+  sourceProcess: '160', status: '120', supervisorName: '156', createdAt: '190', actions: '220',
 };
 
 function mountList() {

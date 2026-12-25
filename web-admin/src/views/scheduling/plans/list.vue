@@ -235,7 +235,7 @@ function getProbabilityClass(prob: number) {
       <!-- 数据表格 -->
       <el-table :data="tableData" v-loading="loading" stripe border style="width: 100%">
         <template #empty><ListEmptyExplain empty-title="还没有调度计划" empty-hint="生产订单排程后会生成调度计划；先在「生产计划」里下达订单，再来这里查看。" /></template>
-        <el-table-column prop="planDate" label="计划日期" width="120" align="center">
+        <el-table-column prop="planDate" label="计划日期" min-width="145" align="center">
           <template #default="{ row }">
             <div class="date-cell">
               <el-icon><Calendar /></el-icon>
@@ -243,29 +243,29 @@ function getProbabilityClass(prob: number) {
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="状态" width="100" align="center">
+        <el-table-column prop="status" label="状态" min-width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="getStatusType(row.status)" size="small">
               {{ getStatusText(row.status) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="totalBatches" label="批次数" width="80" align="center" />
-        <el-table-column prop="totalWorkers" label="工人数" width="80" align="center" />
-        <el-table-column prop="averageCompletionProbability" label="平均完成概率" width="130" align="center">
+        <el-table-column prop="totalBatches" label="批次数" min-width="88" align="center" />
+        <el-table-column prop="totalWorkers" label="工人数" min-width="88" align="center" />
+        <el-table-column prop="averageCompletionProbability" label="平均完成概率" min-width="130" align="center">
           <template #default="{ row }">
             <span :class="getProbabilityClass(row.averageCompletionProbability)">
               {{ formatProbability(row.averageCompletionProbability) }}
             </span>
           </template>
         </el-table-column>
-        <el-table-column prop="lineSchedules" label="排程数" width="80" align="center">
+        <el-table-column prop="lineSchedules" label="排程数" min-width="88" align="center">
           <template #default="{ row }">
             {{ row.lineSchedules?.length || 0 }}
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" width="160" :formatter="formatDateTimeCell" />
-        <el-table-column prop="confirmedAt" label="确认时间" width="160">
+        <el-table-column prop="createdAt" label="创建时间" min-width="170" :formatter="formatDateTimeCell" />
+        <el-table-column prop="confirmedAt" label="确认时间" min-width="170">
           <template #default="{ row }">
             {{ formatDateTime(row.confirmedAt) }}
           </template>
@@ -391,6 +391,7 @@ function getProbabilityClass(prob: number) {
   align-items: center;
   justify-content: center;
   gap: 4px;
+  white-space: nowrap;
 }
 
 .prob-high {

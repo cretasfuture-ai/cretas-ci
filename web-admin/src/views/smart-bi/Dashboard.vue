@@ -33,7 +33,9 @@ import {
   InfoFilled,
   User,
   Clock,
-  Loading
+  Loading,
+  Moon,
+  Sunny
 } from '@element-plus/icons-vue';
 import echarts from '@/utils/echarts';
 import TourChartPoint from '@/views/demo-tour/TourChartPoint.vue';
@@ -1955,9 +1957,9 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
         <span class="subtitle">{{ t('smartbi.dashboard.subtitle') }}</span>
       </div>
       <div class="header-right">
- <el-button size="small" @click="toggleDarkMode" :title="isDarkMode ? t('smartbi.dashboard.theme.light') : t('smartbi.dashboard.theme.dark')" :aria-label="isDarkMode ? t('smartbi.dashboard.theme.lightAria') : t('smartbi.dashboard.theme.darkAria')">{{ isDarkMode ? '️' : '' }}</el-button>
+ <el-button size="small" :icon="isDarkMode ? Sunny : Moon" @click="toggleDarkMode" :title="isDarkMode ? t('smartbi.dashboard.theme.light') : t('smartbi.dashboard.theme.dark')" :aria-label="isDarkMode ? t('smartbi.dashboard.theme.lightAria') : t('smartbi.dashboard.theme.darkAria')" />
         <el-button type="primary" :icon="Refresh" @click="handleRefresh" :loading="loading">{{ t('smartbi.dashboard.refresh') }}</el-button>
-        <el-button type="success" :icon="ChatDotRound" @click="goToAIQuery()">{{ t('smartbi.dashboard.askAi') }}</el-button>
+        <el-button type="primary" plain :icon="ChatDotRound" @click="goToAIQuery()">{{ t('smartbi.dashboard.askAi') }}</el-button>
       </div>
     </div>
 

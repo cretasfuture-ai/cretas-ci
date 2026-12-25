@@ -109,6 +109,11 @@ export const TableAdapter = defineComponent({
           ...(column.align ? { textAlign: column.align } : {}),
           ...(pinned ? { backgroundColor: 'var(--ui-bg, white)' } : {}),
         };
+        const thStyle = {
+          ...style,
+          textAlign: column.headerAlign ?? node.props?.['header-align'] ?? column.align,
+          ...(pinned ? { backgroundColor: 'var(--cs-surface-subtle)' } : {}),
+        };
         return {
           id,
           size: Number.isFinite(size) ? size : 150,
@@ -153,7 +158,7 @@ export const TableAdapter = defineComponent({
           meta: {
             class: { th: column.className ?? node.props?.['class-name'], td: column.className ?? node.props?.['class-name'] },
             style: {
-              th: { ...style, textAlign: column.headerAlign ?? node.props?.['header-align'] ?? column.align },
+              th: thStyle,
               td: style,
             },
           },

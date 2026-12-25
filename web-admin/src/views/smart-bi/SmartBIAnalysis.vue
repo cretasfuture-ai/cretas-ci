@@ -28,11 +28,11 @@
               <el-icon><DataAnalysis /></el-icon>
               综合分析
             </el-button>
-            <el-button v-if="uploadedSheets.length > 0" @click="openYoYComparison" type="success" size="small">
+            <el-button v-if="uploadedSheets.length > 0" @click="openYoYComparison" size="small" plain>
               <el-icon><TrendCharts /></el-icon>
               同比分析
             </el-button>
-            <el-button v-if="uploadedSheets.length > 0" @click="openStatisticalAnalysis" type="info" size="small">
+            <el-button v-if="uploadedSheets.length > 0" @click="openStatisticalAnalysis" size="small" plain>
               <el-icon><DataAnalysis /></el-icon>
               因果分析
             </el-button>
@@ -40,7 +40,7 @@
               <el-icon><Share /></el-icon>
               分享
             </el-button>
-            <el-button v-if="canUpload && uploadedSheets.length > 0" @click="resetUpload" type="warning" size="small">
+            <el-button v-if="canUpload && uploadedSheets.length > 0" @click="resetUpload" type="primary" size="small" plain>
               <el-icon><Upload /></el-icon>
               上传新文件
             </el-button>

@@ -218,7 +218,7 @@ const BATCH_LIST_DEFAULT_COLUMN_WIDTHS = {
   actualQuantity: 120,
   sourceProcess: 160,
   status: 120,
-  supervisorName: 120,
+  supervisorName: 156,
   createdAt: 190,
 } as const;
 
@@ -677,7 +677,6 @@ function getStatusText(status: string) {
   排序入口保留为无外壳的 .batch-sort-trigger。
 */
 .batch-data-table {
-  :deep(th) { height: 46px; }
   :deep(td) { height: 54px; line-height: 20px; }
 
   /* 按钮只提供点击热区与无障碍名字, 视觉上完全等同于普通表头文字 */

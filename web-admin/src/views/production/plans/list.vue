@@ -4477,7 +4477,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
               style="margin-left: 8px;"
               @command="(command) => { if (command === 'print-work-orders') handleBatchCommand(command); }"
             >
-              <CompatButton type="info" :icon="Printer">
+              <CompatButton plain :icon="Printer">
                 {{ t('production.plans_list.action_c16ea1167b2f') }}{{ selectedPlans.length }})<span class="el-icon--right"><ArrowDown /></span>
               </CompatButton>
               <template #dropdown>
@@ -4488,13 +4488,13 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
                 </CompatDropdownMenu>
               </template>
             </CompatDropdown>
-            <CompatButton v-if="canWrite" type="success" :icon="ChatDotRound" @click="aiEntryVisible = true" style="margin-left: 8px;">
+            <CompatButton v-if="canWrite" plain :icon="ChatDotRound" @click="aiEntryVisible = true" style="margin-left: 8px;">
               {{ t('production.plans_list.action_8fc27d018366') }}
             </CompatButton>
-            <CompatButton v-if="canWrite" type="warning" :icon="Plus" @click="handleCreateSecondary" style="margin-left: 8px;">
+            <CompatButton v-if="canWrite" plain :icon="Plus" @click="handleCreateSecondary" style="margin-left: 8px;">
               {{ t('production.plans_list.action_c863e40ebcc5') }}
             </CompatButton>
-            <UButton v-if="canWrite" color="warning" variant="outline" @click="openReversalApproval" style="margin-left: 8px;"
+            <UButton v-if="canWrite" color="neutral" variant="outline" @click="openReversalApproval" style="margin-left: 8px;"
               :title="t('production.plans_list.title_7968cac02ecd')">
               {{ t('production.plans_list.action_e975f9f0b213') }}
             </UButton>
@@ -7160,41 +7160,29 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
   }
 }
 
-:deep(tbody tr.plan-row-pending > td) {
-  background: #fff4cf !important;
+/* UX&UI!9: Keep data rows white; let status badges and a subtle left accent bar signal status. */
+:deep(tbody tr.plan-row-pending > td:first-child) {
+  box-shadow: inset 3px 0 0 var(--cs-warning);
 }
 
-:deep(tbody tr.plan-row-in-progress > td) {
-  background: #e8f3ff !important;
+:deep(tbody tr.plan-row-in-progress > td:first-child) {
+  box-shadow: inset 3px 0 0 var(--cs-primary);
 }
 
-:deep(tbody tr.plan-row-completed > td) {
-  background: #e8f8df !important;
+:deep(tbody tr.plan-row-completed > td:first-child) {
+  box-shadow: inset 3px 0 0 var(--cs-success);
 }
 
 :deep(tbody tr.plan-row-cancelled > td) {
-  background: var(--cs-surface-subtle) !important;
   color: var(--text-color-secondary, var(--cs-muted));
 }
 
-:deep(tbody tr.plan-row-exception > td) {
-  background: #fde8e8 !important;
+:deep(tbody tr.plan-row-exception > td:first-child) {
+  box-shadow: inset 3px 0 0 var(--cs-danger);
 }
 
-:deep(tbody tr.plan-row-pending:hover > td) {
-  background: #ffe9a8 !important;
-}
-
-:deep(tbody tr.plan-row-in-progress:hover > td) {
-  background: #d8ebff !important;
-}
-
-:deep(tbody tr.plan-row-completed:hover > td) {
-  background: #dcf3d0 !important;
-}
-
-:deep(tbody tr.plan-row-exception:hover > td) {
-  background: #fad1d1 !important;
+:deep(tbody tr:is(.plan-row-pending, .plan-row-in-progress, .plan-row-completed, .plan-row-exception):hover > td) {
+  background: var(--cs-primary-soft) !important;
 }
 
 .plan-status-tag {

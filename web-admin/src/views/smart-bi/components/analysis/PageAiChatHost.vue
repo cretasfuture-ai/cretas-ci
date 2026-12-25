@@ -80,13 +80,23 @@ function toggle() {
 </template>
 
 <style scoped>
-/* 右下角已有客服气泡 (LSM-CS-BUBBLE)，按钮放在它上方 */
+/* 右下角已有客服气泡 (LSM-CS-BUBBLE) 或 AI 配置助手，桌面端并排放在左侧避免竖向叠罗汉挡图表 */
 .page-ai-fab {
   position: fixed;
   right: 24px;
   bottom: 96px;
-  z-index: 2000;
+  z-index: 1990;
   box-shadow: var(--el-box-shadow-light);
+}
+@media (min-width: 769px) {
+  :global(.app-layout:has(.config-assistant-launch)) .page-ai-fab {
+    right: 168px;
+    bottom: max(20px, env(safe-area-inset-bottom));
+  }
+  :global(.app-layout:has(.config-assistant-launch + .inline-cs)) .page-ai-fab {
+    right: 168px;
+    bottom: max(84px, calc(64px + env(safe-area-inset-bottom)));
+  }
 }
 </style>
 

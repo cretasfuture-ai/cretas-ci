@@ -24,6 +24,8 @@ describe('PendingSemiCosts ambiguous plan visibility', () => {
       props: { factoryId: 'F006' },
       global: { stubs: {
         UButton: { props: ['disabled', 'loading'], template: '<button :disabled="disabled"><slot /></button>' },
+        UInput: { props: ['modelValue', 'placeholder'], template: '<input :value="modelValue" :placeholder="placeholder" />' },
+        UPagination: { props: ['page', 'total'], template: '<div data-testid="pager">{{ page }}/{{ total }}</div>' },
       } },
     });
     await flushPromises();
@@ -35,5 +37,38 @@ describe('PendingSemiCosts ambiguous plan visibility', () => {
     const action = wrapper.findAll('button').find(button => button.text().includes('common.semiCost.reviewOnly'));
     expect(action?.attributes('disabled')).toBeDefined();
     expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('resolves raw UUID product ids from the factory catalog and paginates beyond 10 rows', async () => {
+    const uuid = 'f66143db-90b2-4460-8b5b-9ce1b1340e19';
+    const unresolved = '466cebe0-d98e-42b7-a012-e0259b42c2cd';
+    const rows = Array.from({ length: 12 }, (_, idx) => ({
+      stockId: idx + 1, batch: `QA-BATCH-${idx + 1}`,
+      product: idx === 0 ? uuid : unresolved,
+      unit: 'kg', quantity: 5, version: 1, shipments: 1,
+    }));
+    api.get.mockImplementation(async (url: string) => {
+      if (url.endsWith('/product-types')) {
+        return { success: true, data: { content: [{ id: uuid, name: '酱牛肉' }] } };
+      }
+      if (url.endsWith('/policy')) return { success: true, data: { mode: 'A', freezePending: false } };
+      if (url.endsWith('/waiting-on-source')) return { success: true, data: [] };
+      return { success: true, data: rows };
+    });
+
+    const wrapper = shallowMount(PendingSemiCosts, {
+      props: { factoryId: 'F006', finished: true },
+      global: { stubs: {
+        UButton: { props: ['disabled', 'loading'], template: '<button :disabled="disabled"><slot /></button>' },
+        UInput: { props: ['modelValue', 'placeholder'], template: '<input :value="modelValue" :placeholder="placeholder" />' },
+        UPagination: { props: ['page', 'total'], template: '<div data-testid="pager">{{ page }}/{{ total }}</div>' },
+      } },
+    });
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('酱牛肉');
+    expect(wrapper.text()).toContain('466cebe0…');
+    expect(wrapper.findAll('tbody tr')).toHaveLength(10);
+    expect(wrapper.get('[data-testid="pager"]').text()).toBe('1/12');
   });
 });

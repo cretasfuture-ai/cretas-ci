@@ -72,15 +72,15 @@ export default defineComponent({
         }
         function header() {
           const button = column['render-header']?.({ column });
-          return h('div', { class: 'flex items-center gap-1' }, [
-            sortable ? button ? cloneVNode(button, { onClick: toggleSort }) :
-              h('button', { type: 'button', onClick: toggleSort,
+          return h('div', { class: 'flex items-center gap-1 whitespace-nowrap min-w-0' }, [
+            sortable ? button ? cloneVNode(button, { onClick: toggleSort, class: [button.props?.class, 'shrink-0 whitespace-nowrap'] }) :
+              h('button', { type: 'button', class: 'shrink-0 whitespace-nowrap', onClick: toggleSort,
                 'aria-label': t('production.batches_list.text_44a39c3051dd', { value1: column.label ?? '' }) }, column.label)
-              : column.label,
+              : h('span', { class: 'shrink-0 whitespace-nowrap' }, column.label),
             sortable ? direction === 1 ? '↑' : direction === -1 ? '↓' : '↕' : null,
             column.filters?.length ? h(CompatSelect, {
               multiple: true, clearable: true, size: 'small', ariaLabel: column.label,
-              class: 'max-w-24', modelValue: filters.value[key] ?? [],
+              class: 'min-w-0 max-w-20', modelValue: filters.value[key] ?? [],
               'onUpdate:modelValue': (v: unknown) => { filters.value[key] = Array.isArray(v) ? v : []; },
             }, () => column.filters!.map(item => h(CompatOption, { label: item.text, value: item.value }))) : null,
             props.grouped && (column.prop || column['column-key']) ? h('span', {

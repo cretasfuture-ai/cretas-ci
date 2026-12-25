@@ -11,7 +11,7 @@ const emit = defineEmits<{ select: [event: Event, row: TableRow<T>] }>();
 </script>
 
 <template>
-  <UTable v-bind="$props" :column-pinning="columnPinning"
+  <UTable class="cs-table" v-bind="$props" :column-pinning="columnPinning"
     :expanded-options="getRowCanExpand ? { getRowCanExpand } : undefined"
     @select="(event: Event, row: TableRow<T>) => emit('select', event, row)">
     <template v-if="$slots.empty" #empty><slot name="empty" /></template>

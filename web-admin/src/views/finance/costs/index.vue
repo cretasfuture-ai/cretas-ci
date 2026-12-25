@@ -254,8 +254,6 @@ const columns = computed<CsTableColumn<TableRow>[]>(() => {
 .text-income { color: var(--cs-success); font-weight: 600; }
 .text-expense { color: var(--cs-danger); font-weight: 600; }
 .remark { color: var(--cs-muted); }
-:deep(.cs-table th) { height: 32px; padding-block: 4px; font-size: var(--cs-font-small); font-weight: 500; color: var(--cs-muted); background: var(--cs-surface-subtle); white-space: nowrap; }
-:deep(.cs-table td) { font-size: 13px; padding-block: 0; height: var(--cs-row-height); color: var(--cs-text); border-color: var(--cs-border); }
 @media (max-width: 1200px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 768px) { .kpi-row { grid-template-columns: 1fr; } }
 </style>

@@ -81,6 +81,14 @@ async function loadPendingDefectCounts() {
     pendingDefectLoadError.value = error instanceof Error ? error.message : '待办加载失败，请重试。';
   }
 }
+function formatCompactDateTime(value: unknown): string {
+  if (!value) return '—';
+  const raw = String(value);
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw.replace('T', ' ').slice(0, 16);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 function openDefectDialog(row: Record<string, unknown>) {
   defectDialogRow.value = row;
   defectOutcome.value = 'COUNTED';
@@ -1419,6 +1427,7 @@ onMounted(async () => {
     <el-alert
       v-if="pendingDefectCounts.length > 0"
       type="warning"
+      class="pending-defect-alert"
       show-icon
       :closable="false"
       style="margin-bottom: 16px"
@@ -1426,8 +1435,8 @@ onMounted(async () => {
       <template #title>
         有 {{ pendingDefectCounts.length }} 个已结单的计划没填不良品数，盘点时需要补录
       </template>
-      <div style="margin-top: 8px">
-        <el-table :data="pendingDefectCounts" size="small" border max-height="260">
+      <div style="margin-top: 8px; width: 100%">
+        <el-table :data="pendingDefectCounts" border max-height="360" style="width: 100%">
           <el-table-column prop="planNumber" label="计划单号" min-width="220" />
           <el-table-column prop="actualFinishedQuantity" label="实际产量" width="110" />
           <el-table-column prop="quantityUnit" label="单位" width="80" />
@@ -1440,7 +1449,11 @@ onMounted(async () => {
               <el-tag v-else type="warning" size="small">已选「未清点」</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="settledAt" label="结单时间" min-width="170" />
+          <el-table-column prop="settledAt" label="结单时间" min-width="180">
+            <template #default="{ row }">
+              <span class="nowrap-cell">{{ formatCompactDateTime(row.settledAt) }}</span>
+            </template>
+          </el-table-column>
           <el-table-column v-if="canWrite" label="操作" width="110" fixed="right">
             <template #default="{ row }">
               <el-button type="primary" link @click="openDefectDialog(row)">补录</el-button>
@@ -2401,6 +2414,14 @@ onMounted(async () => {
   padding: 20px;
   background: var(--cs-bg);
   min-height: 100%;
+}
+.pending-defect-alert :deep(.el-alert__content) {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+.nowrap-cell {
+  white-space: nowrap;
 }
 .page-header {
   display: flex;

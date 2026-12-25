@@ -759,8 +759,18 @@ function registerDefect(row: TableRow) {
         <template #stage-cell="{ row }">{{ t(`quality.inspectionStage.${row.original.inspectionStage ?? 'UNASSIGNED'}`) }}</template>
         <template #batchNumber-cell="{ row }">{{ row.original.inspectionObjectNumber || row.original.batchNumber || '—' }}</template>
         <template #standardVersion-cell="{ row }">
-          <span :title="readStandardVersions(row.original.standardSnapshot).join(' · ')">
+          <span class="block truncate" :title="readStandardVersions(row.original.standardSnapshot).join(' · ')">
             {{ readStandardVersions(row.original.standardSnapshot).join(' · ') || '—' }}
+          </span>
+        </template>
+        <template #productName-cell="{ row }">
+          <span class="block truncate" :title="row.original.productName ? String(row.original.productName) : undefined">
+            {{ row.original.productName || '—' }}
+          </span>
+        </template>
+        <template #notes-cell="{ row }">
+          <span class="block truncate" :title="row.original.notes ? String(row.original.notes) : undefined">
+            {{ row.original.notes || '—' }}
           </span>
         </template>
         <!--

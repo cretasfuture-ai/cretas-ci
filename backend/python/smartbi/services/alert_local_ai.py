@@ -22,7 +22,7 @@ CHECKS={**COST_CHECKS,
  'CHECK_SOURCE_VALUES':'回查源记录的缺失、零值或格式，不默认补零',
  'CHECK_DUPLICATES':'核对重复记录是否为合法多笔业务，不自动删除',
 }
-MODELS=frozenset({'qwen3:8b','qwen3:14b','qwen3.8:27b'})
+MODELS=frozenset({'qwen3:8b','qwen3:14b','qwen3.8:27b','qwen4:35b-a3b'})
 _lock=asyncio.Lock()
 _cache=OrderedDict()
 

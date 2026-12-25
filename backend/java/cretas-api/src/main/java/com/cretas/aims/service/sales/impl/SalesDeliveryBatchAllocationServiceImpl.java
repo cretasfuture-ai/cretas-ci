@@ -176,14 +176,20 @@ public class SalesDeliveryBatchAllocationServiceImpl implements SalesDeliveryBat
         String expectedWarehouseId = hasExplicitSource
                 ? warehouseResolver.resolveId(factoryId, explicitWarehouseCode)
                 : null;
-        // For the blank case, resolve RD warehouse id to exclude non-saleable trial batches.
-        // Defensive: factories without a WH-RD seed → null (nothing to exclude).
-        String rdWarehouseId = null;
-        if (!hasExplicitSource) {
+        // For the blank case, exclude standard WH-RD (preserving resolveRdId contract) plus any extra RD warehouses.
+        Set<String> rdWarehouseIds = new java.util.LinkedHashSet<>();
+        if (!hasExplicitSource && warehouseResolver != null) {
             try {
-                rdWarehouseId = warehouseResolver.resolveRdId(factoryId);
+                String standardOrDefaultRdId = warehouseResolver.resolveRdId(factoryId);
+                if (standardOrDefaultRdId != null && !standardOrDefaultRdId.isBlank()) {
+                    rdWarehouseIds.add(standardOrDefaultRdId);
+                }
             } catch (BusinessException ignore) {
-                rdWarehouseId = null;
+                // Defensive: factories without a WH-RD seed fall through to extraRdWarehouseIds.
+            }
+            Set<String> extraRdIds = warehouseResolver.extraRdWarehouseIds(factoryId);
+            if (extraRdIds != null) {
+                rdWarehouseIds.addAll(extraRdIds);
             }
         }
 
@@ -239,7 +245,8 @@ public class SalesDeliveryBatchAllocationServiceImpl implements SalesDeliveryBat
                             .withHint("请选择 " + explicitWarehouseCode + " 仓库内的成品批次, 或修改发货行的来源仓库")
                             .withHintTarget("finishedGoodsBatchId");
                 }
-            } else if (rdWarehouseId != null && rdWarehouseId.equals(batch.getWarehouseId())) {
+            } else if (!rdWarehouseIds.isEmpty() && batch.getWarehouseId() != null
+                    && rdWarehouseIds.contains(batch.getWarehouseId())) {
                 // BLANK source → any warehouse OK EXCEPT the R&D/trial warehouse (non-saleable).
                 throw new BusinessException(409, "成品批次 " + batch.getBatchNumber()
                         + " 位于研发/中试库, 不可用于销售出货")
@@ -504,16 +511,33 @@ public class SalesDeliveryBatchAllocationServiceImpl implements SalesDeliveryBat
                     : finishedGoodsBatchRepository.findAvailableBatchesFifoByWarehouse(
                             factoryId, productTypeId, warehouseId);
         } else {
-            batches = prestockedCustomerStock
-                    ? finishedGoodsBatchRepository.findShippablePrestockedBatchesAllWarehousesExcluding(
-                            factoryId, productTypeId, WarehouseCodes.WH_RD,
-                            salesOrder.getCustomerId(), salesOrder.getId())
-                    : SalesFinishedGoodsOwnershipGuard.requiresCustomerOwnedStock(salesOrder)
-                    ? finishedGoodsBatchRepository.findAvailableCustomerOwnedBatchesFefoAllWarehousesExcluding(
-                            factoryId, productTypeId, WarehouseCodes.WH_RD,
-                            salesOrder.getCustomerId(), salesOrder.getId())
-                    : finishedGoodsBatchRepository.findAvailableBatchesFefoAllWarehousesExcluding(
-                            factoryId, productTypeId, WarehouseCodes.WH_RD);
+            Set<String> extraRdIds = warehouseResolver != null
+                    ? warehouseResolver.extraRdWarehouseIds(factoryId)
+                    : Set.of();
+            if (extraRdIds == null || extraRdIds.isEmpty()) {
+                batches = prestockedCustomerStock
+                        ? finishedGoodsBatchRepository.findShippablePrestockedBatchesAllWarehousesExcluding(
+                                factoryId, productTypeId, WarehouseCodes.WH_RD,
+                                salesOrder.getCustomerId(), salesOrder.getId())
+                        : SalesFinishedGoodsOwnershipGuard.requiresCustomerOwnedStock(salesOrder)
+                        ? finishedGoodsBatchRepository.findAvailableCustomerOwnedBatchesFefoAllWarehousesExcluding(
+                                factoryId, productTypeId, WarehouseCodes.WH_RD,
+                                salesOrder.getCustomerId(), salesOrder.getId())
+                        : finishedGoodsBatchRepository.findAvailableBatchesFefoAllWarehousesExcluding(
+                                factoryId, productTypeId, WarehouseCodes.WH_RD);
+            } else {
+                Set<String> excludedRdIds = warehouseResolver.rdWarehouseIdsForExclusion(factoryId);
+                batches = prestockedCustomerStock
+                        ? finishedGoodsBatchRepository.findShippablePrestockedBatchesAllWarehousesExcludingIds(
+                                factoryId, productTypeId, excludedRdIds,
+                                salesOrder.getCustomerId(), salesOrder.getId())
+                        : SalesFinishedGoodsOwnershipGuard.requiresCustomerOwnedStock(salesOrder)
+                        ? finishedGoodsBatchRepository.findAvailableCustomerOwnedBatchesFefoAllWarehousesExcludingIds(
+                                factoryId, productTypeId, excludedRdIds,
+                                salesOrder.getCustomerId(), salesOrder.getId())
+                        : finishedGoodsBatchRepository.findAvailableBatchesFefoAllWarehousesExcludingIds(
+                                factoryId, productTypeId, excludedRdIds);
+            }
         }
         // 过期批次不推荐 (到期日早于今天, 东八区; 到期日当天仍可发): 分配对话框里选不到它,
         // autoAllocateFifo 也挑不到它。即使绕过推荐直接提交, allocateBatches 的 saleability 闸照样拒。
@@ -685,11 +709,22 @@ public class SalesDeliveryBatchAllocationServiceImpl implements SalesDeliveryBat
             String productTypeId, String sourceWarehouseCode) {
         boolean customerOwned = SalesFinishedGoodsOwnershipGuard.requiresCustomerOwnedStock(order);
         if (sourceWarehouseCode == null || sourceWarehouseCode.isBlank()) {
+            Set<String> extraRdIds = warehouseResolver != null
+                    ? warehouseResolver.extraRdWarehouseIds(factoryId)
+                    : Set.of();
+            if (extraRdIds == null || extraRdIds.isEmpty()) {
+                return customerOwned
+                        ? finishedGoodsBatchRepository.findShippableCustomerOwnedBatchesAllWarehousesExcluding(
+                                factoryId, productTypeId, WarehouseCodes.WH_RD, order.getCustomerId(), order.getId())
+                        : finishedGoodsBatchRepository.findShippableBatchesAllWarehousesExcluding(
+                                factoryId, productTypeId, WarehouseCodes.WH_RD);
+            }
+            Set<String> excludedRdIds = warehouseResolver.rdWarehouseIdsForExclusion(factoryId);
             return customerOwned
-                    ? finishedGoodsBatchRepository.findShippableCustomerOwnedBatchesAllWarehousesExcluding(
-                            factoryId, productTypeId, WarehouseCodes.WH_RD, order.getCustomerId(), order.getId())
-                    : finishedGoodsBatchRepository.findShippableBatchesAllWarehousesExcluding(
-                            factoryId, productTypeId, WarehouseCodes.WH_RD);
+                    ? finishedGoodsBatchRepository.findShippableCustomerOwnedBatchesAllWarehousesExcludingIds(
+                            factoryId, productTypeId, excludedRdIds, order.getCustomerId(), order.getId())
+                    : finishedGoodsBatchRepository.findShippableBatchesAllWarehousesExcludingIds(
+                            factoryId, productTypeId, excludedRdIds);
         }
         String warehouseId = warehouseResolver.resolveId(factoryId, sourceWarehouseCode);
         return customerOwned
@@ -968,8 +1003,16 @@ public class SalesDeliveryBatchAllocationServiceImpl implements SalesDeliveryBat
         if (factoryId == null || factoryId.isBlank() || productTypeId == null || productTypeId.isBlank()) {
             return List.of();
         }
+        Set<String> extraRdIds = warehouseResolver != null
+                ? warehouseResolver.extraRdWarehouseIds(factoryId)
+                : Set.of();
+        if (extraRdIds == null || extraRdIds.isEmpty()) {
+            return finishedGoodsBatchRepository
+                    .findWarehouseCodesWithAvailableStock(factoryId, productTypeId, WarehouseCodes.WH_RD);
+        }
         return finishedGoodsBatchRepository
-                .findWarehouseCodesWithAvailableStock(factoryId, productTypeId, WarehouseCodes.WH_RD);
+                .findWarehouseCodesWithAvailableStockExcludingIds(
+                        factoryId, productTypeId, warehouseResolver.rdWarehouseIdsForExclusion(factoryId));
     }
 
     @Override

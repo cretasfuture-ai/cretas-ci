@@ -407,8 +407,15 @@ public class RestockBoardService {
         BigDecimal shippable = BigDecimal.ZERO;
         int excluded = 0;
         LocalDate today = InventoryExpiry.today();
-        for (FinishedGoodsBatch batch : finishedGoodsBatchRepository.findAvailableBatchesFefoAllWarehousesExcluding(
-                factoryId, productTypeId, WarehouseCodes.WH_RD)) {
+        java.util.Set<String> extraRdIds = warehouseResolver != null
+                ? warehouseResolver.extraRdWarehouseIds(factoryId)
+                : java.util.Set.of();
+        java.util.List<FinishedGoodsBatch> candidates = (extraRdIds == null || extraRdIds.isEmpty())
+                ? finishedGoodsBatchRepository.findAvailableBatchesFefoAllWarehousesExcluding(
+                        factoryId, productTypeId, WarehouseCodes.WH_RD)
+                : finishedGoodsBatchRepository.findAvailableBatchesFefoAllWarehousesExcludingIds(
+                        factoryId, productTypeId, warehouseResolver.rdWarehouseIdsForExclusion(factoryId));
+        for (FinishedGoodsBatch batch : candidates) {
             BigDecimal nativeAvailable = batch.getAvailableQuantity();
             // 先走单位契约直换（同一单位/同义单位原样返回，不需要规格）；换不了再按包装与克重规格换算。
             BigDecimal direct = FgQuantityUnitConverter.convert(nativeAvailable, batch.getUnit(), BOX_UNIT, null);

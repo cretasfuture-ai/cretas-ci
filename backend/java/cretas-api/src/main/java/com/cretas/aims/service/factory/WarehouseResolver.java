@@ -104,10 +104,11 @@ public class WarehouseResolver {
      */
     public Set<String> salesShipmentWarehouseIds(String factoryId, String sourceWarehouseCode) {
         boolean explicitSource = sourceWarehouseCode != null && !sourceWarehouseCode.isBlank();
+        Set<String> excludedRdIds = explicitSource ? Set.of() : rdWarehouseIds(factoryId);
         return factoryWarehouseRepository.findByFactoryIdAndDeletedAtIsNullOrderByCodeAsc(factoryId).stream()
                 .filter(warehouse -> explicitSource
                         ? sourceWarehouseCode.equals(warehouse.getCode())
-                        : warehouse.getCode() != null && !WarehouseCodes.WH_RD.equals(warehouse.getCode()))
+                        : warehouse.getId() != null && !excludedRdIds.contains(warehouse.getId()))
                 .map(FactoryWarehouse::getId)
                 .collect(Collectors.toCollection(TreeSet::new));
     }
@@ -150,6 +151,83 @@ public class WarehouseResolver {
     public String resolveRdId(String factoryId) {
         return resolveConfiguredWarehouseId(factoryId, WarehouseDefaultPurpose.RD_DEFAULT)
                 .orElseGet(() -> resolveId(factoryId, WarehouseCodes.WH_RD));
+    }
+
+    /**
+     * 研发/中试库名称 — 供只读展示路径 (如「待确认入库」屏) 显示试制计划的目标入库仓。
+     * 优先解析有效的 {@link WarehouseDefaultPurpose#RD_DEFAULT} 配置，否则回退 {@link WarehouseCodes#WH_RD}。
+     * 诚实-null: 找不到 / 已软删 / 名字为空 → 返回 null，不抛异常。
+     */
+    public String resolveRdName(String factoryId) {
+        if (factoryId == null || factoryId.isBlank()) {
+            return null;
+        }
+        return resolveConfiguredWarehouseId(factoryId, WarehouseDefaultPurpose.RD_DEFAULT)
+                .flatMap(id -> factoryWarehouseRepository.findByIdAndFactoryIdAndDeletedAtIsNull(id, factoryId))
+                .or(() -> factoryWarehouseRepository.findByFactoryIdAndCodeAndDeletedAtIsNull(
+                        factoryId, WarehouseCodes.WH_RD))
+                .map(FactoryWarehouse::getName)
+                .filter(name -> name != null && !name.isBlank())
+                .orElse(null);
+    }
+
+    /**
+     * 本厂全部研发/中试库 ID 集合 (用于可售库存、备货看板、发货推荐与扣减的隔离排除)。
+     * 包含: 有效的 {@link WarehouseDefaultPurpose#RD_DEFAULT} 覆盖仓、未软删的 {@link WarehouseCodes#WH_RD}、
+     * 以及全部未软删的 {@link FactoryWarehouse.WarehouseType#RD} 仓库。
+     */
+    public Set<String> rdWarehouseIds(String factoryId) {
+        Set<String> ids = new LinkedHashSet<>();
+        if (factoryId == null || factoryId.isBlank()) {
+            return ids;
+        }
+        resolveConfiguredWarehouseId(factoryId, WarehouseDefaultPurpose.RD_DEFAULT)
+                .ifPresent(ids::add);
+        factoryWarehouseRepository.findByFactoryIdAndCodeAndDeletedAtIsNull(factoryId, WarehouseCodes.WH_RD)
+                .map(FactoryWarehouse::getId)
+                .ifPresent(ids::add);
+        factoryWarehouseRepository.findByFactoryIdAndTypeAndDeletedAtIsNullOrderByCodeAsc(
+                        factoryId, FactoryWarehouse.WarehouseType.RD)
+                .stream()
+                .map(FactoryWarehouse::getId)
+                .filter(id -> id != null && !id.isBlank())
+                .forEach(ids::add);
+        return ids;
+    }
+
+    /** JPQL {@code NOT IN} 安全参数: 空集合时返回不会命中任何真实 ID 的哨兵值。 */
+    public Set<String> rdWarehouseIdsForExclusion(String factoryId) {
+        Set<String> ids = rdWarehouseIds(factoryId);
+        return ids.isEmpty() ? Set.of("__NO_RD_WAREHOUSE__") : ids;
+    }
+
+    /**
+     * 仅返回<b>非标准 code</b> ({@code code != WH-RD}) 的额外研发/中试库 ID 集合:
+     * 有效的 {@link WarehouseDefaultPurpose#RD_DEFAULT} 覆盖仓 (当其 code != WH-RD) +
+     * 全部未软删的 {@link FactoryWarehouse.WarehouseType#RD} 仓 (当其 code != WH-RD)。
+     *
+     * <p>无额外研发仓时返回空集合, 让可售/备货/发货查询保持走原有按 {@code WH-RD} 排除的查询签名,
+     * 兼容既有用例与未配置自定义研发仓的工厂; 一旦存在自定义研发仓则升级到按完整 ID 集合排除。
+     */
+    public Set<String> extraRdWarehouseIds(String factoryId) {
+        Set<String> ids = new LinkedHashSet<>();
+        if (factoryId == null || factoryId.isBlank()) {
+            return ids;
+        }
+        resolveConfiguredWarehouseId(factoryId, WarehouseDefaultPurpose.RD_DEFAULT)
+                .flatMap(id -> factoryWarehouseRepository.findByIdAndFactoryIdAndDeletedAtIsNull(id, factoryId))
+                .filter(wh -> !WarehouseCodes.WH_RD.equals(wh.getCode()))
+                .map(FactoryWarehouse::getId)
+                .filter(id -> id != null && !id.isBlank())
+                .ifPresent(ids::add);
+        factoryWarehouseRepository.findByFactoryIdAndTypeAndDeletedAtIsNullOrderByCodeAsc(
+                        factoryId, FactoryWarehouse.WarehouseType.RD)
+                .stream()
+                .filter(wh -> !WarehouseCodes.WH_RD.equals(wh.getCode()))
+                .map(FactoryWarehouse::getId)
+                .filter(id -> id != null && !id.isBlank())
+                .forEach(ids::add);
+        return ids;
     }
 
     // ==================== 用途拆分 resolver (2026-07-02, warehouse-purpose-split Part A) ====================

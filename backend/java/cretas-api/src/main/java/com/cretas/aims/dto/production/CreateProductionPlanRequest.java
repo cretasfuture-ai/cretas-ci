@@ -273,6 +273,37 @@ public class CreateProductionPlanRequest {
     @Schema(description = "免工序报工开关 (true=批次级两点报工 领料+产出; null=新建默认true)")
     private Boolean skipProcessReporting;
 
+    @Schema(description = "是否为试制批次（小试/中试）；true 时允许不关联销售订单，产出进入研发/中试库")
+    private Boolean isTrial = false;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Schema(hidden = true)
+    @lombok.Setter(lombok.AccessLevel.NONE)
+    @lombok.EqualsAndHashCode.Exclude
+    @lombok.ToString.Exclude
+    private boolean isTrialExplicit;
+
+    public void setIsTrial(Boolean isTrial) {
+        this.isTrial = isTrial;
+        this.isTrialExplicit = true;
+    }
+
+    @Schema(description = "可选关联研发样品ID (product_samples.id)")
+    @Size(max = 191, message = "关联研发样品ID不能超过191个字符")
+    private String trialSampleId;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Schema(hidden = true)
+    @lombok.Setter(lombok.AccessLevel.NONE)
+    @lombok.EqualsAndHashCode.Exclude
+    @lombok.ToString.Exclude
+    private boolean trialSampleIdExplicit;
+
+    public void setTrialSampleId(String trialSampleId) {
+        this.trialSampleId = trialSampleId;
+        this.trialSampleIdExplicit = true;
+    }
+
     /**
      * Round 9 Fix (R8-α Gap #3): Canvas V3 dynamic field values for production_plan.
      * Customer-configured fields (如: 客户订单号, QC 要求等级, 特殊工艺参数, 成品包装

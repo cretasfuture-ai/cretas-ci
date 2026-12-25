@@ -60,6 +60,27 @@ export function getReportModeDefault(factoryId: string) {
   return get<boolean>(`/${factoryId}/production-plans/report-mode-default`)
 }
 
+export interface TrialSampleOptionDTO {
+  id: string;
+  sampleCode?: string;
+  name?: string;
+  status?: string;
+  specification?: string;
+  productTypeId?: string;
+}
+
+export function searchTrialSamples(
+  factoryId: string,
+  keyword = '',
+  page = 1,
+  size = 20,
+) {
+  return get<{ content: TrialSampleOptionDTO[]; totalElements?: number; total?: number }>(
+    `/${factoryId}/production-plans/trial-samples`,
+    { params: { keyword, page, size } },
+  )
+}
+
 /**
  * 缺料预警的类型 —— 三种处境的**下一步动作完全不同**，不能共用一句话。
  *

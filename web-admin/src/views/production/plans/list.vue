@@ -46,6 +46,7 @@ import {
   listAvailableWip,
   createSecondaryPlan,
   getReportModeDefault,
+  searchTrialSamples,
   getMaterialAdvisory,
   getProductionSettlement,
   recalculateSettledPlanCosts,
@@ -72,6 +73,17 @@ import type {
   WipInventoryItem,
   WorkflowResolutionCandidate,
 } from '@/api/productionPlan';
+import {
+  buildTrialPayloadFields,
+  createDefaultTrialFields,
+  effectiveCreateSourceType,
+  formatPlanTrialSample,
+  formatTrialSampleLabel,
+  isTrialWithoutSalesOrder,
+  normalizeTrialToggle,
+  shouldSubmitAsSoDriven,
+  type TrialSampleOption,
+} from './productionPlanTrial';
 import { getProductWorkProcesses } from '@/api/processProduction';
 import type { ProductWorkProcessItem } from '@/api/processProduction';
 import { copyProductionPlan } from '@/api/orderCopy';
@@ -924,6 +936,7 @@ const planForm = ref({
   sourceType: 'SAFETY_STOCK' as 'CUSTOMER_ORDER' | 'SAFETY_STOCK',
   sourceOrderId: '' as string | undefined,
   sourceOrderItemId: '' as string | undefined,
+  ...createDefaultTrialFields(),
   // 以销定产多产品 (2026-06-24): 选 SO 默认带出全部产品行, 多选可取消; 每行各建一张计划。
   sourceOrderItemIds: [] as string[],
   // SP5 多SO合并工单: 追加的额外销售订单ID列表 (不含 primarySourceOrderId, 提交前合并)
@@ -1020,6 +1033,37 @@ function tomorrowStr(): string {
 const selectableSalesOrders = ref<TableRow[]>([]);
 const salesOrdersLoading = ref(false);
 let _selectableSalesOrdersInflight: Promise<void> | null = null;
+const trialSamples = ref<TrialSampleOption[]>([]);
+const trialSamplesLoading = ref(false);
+let trialSampleSearchSeq = 0;
+
+async function loadTrialSamples(keyword = '') {
+  if (!factoryId.value) return;
+  const seq = ++trialSampleSearchSeq;
+  trialSamplesLoading.value = true;
+  try {
+    const res = await searchTrialSamples(factoryId.value, keyword.trim(), 1, 20);
+    if (seq !== trialSampleSearchSeq) return;
+    const rows = Array.isArray(res.data?.content) ? res.data.content : [];
+    trialSamples.value = rows;
+  } catch (e) {
+    if (seq === trialSampleSearchSeq) {
+      handleCatchError(e, t('production.plans_list.trial_sample_label'));
+    }
+  } finally {
+    if (seq === trialSampleSearchSeq) trialSamplesLoading.value = false;
+  }
+}
+
+function handleTrialToggle(checked: boolean) {
+  const next = normalizeTrialToggle(checked, planForm.value.trialSampleId);
+  planForm.value.isTrial = next.isTrial;
+  planForm.value.trialSampleId = next.trialSampleId;
+  if (next.isTrial) {
+    sourceOrderIdError.value = false;
+    void loadTrialSamples('');
+  }
+}
 
 async function loadSelectableSalesOrders() {
   if (!factoryId.value) return;
@@ -1633,6 +1677,7 @@ function handleCreate() {
     sourceType: 'SAFETY_STOCK',
     sourceOrderId: '',
     sourceOrderItemId: '',
+    ...createDefaultTrialFields(),
     sourceOrderItemIds: [],
     // SP5: 重置追加SO列表
     extraSourceOrderIds: [],
@@ -1711,7 +1756,8 @@ async function submitPlan() {
   if (!factoryId.value) return;
 
   // 以销定产 (2026-06-24): 来源=销售订单 → 按选中的产品行批量建计划 (每行一张, 产品/数量取自 SO 行)。
-  const isSoDriven = planForm.value.sourceType === 'CUSTOMER_ORDER';
+  // 试制模式且未选销售订单时允许不关联 SO，直接按产品/数量走普通创建接口。
+  const isSoDriven = shouldSubmitAsSoDriven(planForm.value);
   if (isSoDriven) {
     if (!planForm.value.sourceOrderId) {
       // 防呆: 红框锚定 + 自动聚焦空字段 + sticky 可关闭错误提示 (不是 3 秒自动消失的 toast)。
@@ -1828,7 +1874,10 @@ async function submitPlan() {
     return;
   }
   // 存货生产按实际报工/小结确认产量，计划数量仅作可选参考；其他来源继续严格要求正数。
-  const needQty = plannedQuantityRequired(planForm.value.sourceType);
+  const submitSourceType = effectiveCreateSourceType(planForm.value);
+  const needQty = submitSourceType === 'MANUAL'
+    ? true
+    : plannedQuantityRequired(planForm.value.sourceType);
   if (needQty && (
     !Number.isFinite(planForm.value.plannedQuantity)
     || Number(planForm.value.plannedQuantity) <= 0
@@ -1844,13 +1893,27 @@ async function submitPlan() {
       resolutionMode,
       targetFinishedGoodIds,
       aiRequestedUnit: _aiRequestedUnit,
+      isTrial: _isTrial,
+      trialSampleId: _trialSampleId,
       ...rest
     } = planForm.value;
-    let payload: Record<string, unknown> = { ...rest };
-    payload.plannedQuantity = plannedQuantityForPayload(
-      planForm.value.sourceType,
-      planForm.value.plannedQuantity,
-    );
+    let payload: Record<string, unknown> = {
+      ...rest,
+      sourceType: submitSourceType,
+      ...buildTrialPayloadFields(planForm.value),
+    };
+    if (submitSourceType === 'MANUAL') {
+      payload.sourceOrderId = undefined;
+      payload.sourceOrderItemId = undefined;
+      payload.sourceOrderItemIds = [];
+      payload.extraSourceOrderIds = [];
+    }
+    payload.plannedQuantity = submitSourceType === 'MANUAL'
+      ? planForm.value.plannedQuantity
+      : plannedQuantityForPayload(
+          planForm.value.sourceType,
+          planForm.value.plannedQuantity,
+        );
     if (resolutionMode === 'SINGLE_OUTPUT' || resolutionMode === 'SHARED_MULTI_OUTPUT') {
       payload.targetFinishedGoodIds = targetFinishedGoodIds;
       payload.selectedWorkflowId = resolvedWorkflowCandidate.value?.workflowId;
@@ -4362,6 +4425,8 @@ function isPlanFormDirty(): boolean {
     f.processName ||
     f.sourceOrderId ||
     f.sourceOrderItemId ||
+    f.isTrial ||
+    f.trialSampleId ||
     (f.targetFinishedGoodIds && f.targetFinishedGoodIds.length > 0)
   );
 }
@@ -4408,6 +4473,7 @@ function handleAiFill(params: TableRow) {
     sourceType: 'SAFETY_STOCK' as 'CUSTOMER_ORDER' | 'SAFETY_STOCK',
     sourceOrderId: '',
     sourceOrderItemId: '',
+    ...createDefaultTrialFields(),
     sourceOrderItemIds: [] as string[],
     extraSourceOrderIds: [] as string[],
     customFields: {} as TableRow,
@@ -4623,12 +4689,20 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
         >
           <template #default="{ row }">{{ formatPlanDisplayQuantity(row) }}</template>
         </CompatTableColumn>
-        <CompatTableColumn :label="t('production.plans_list.label_ffb141f8ff73')" width="110" align="center">
+        <CompatTableColumn :label="t('production.plans_list.label_ffb141f8ff73')" width="130" align="center">
           <template #default="{ row }">
             <CompatTag
               size="small"
               :type="productionPlanType(row) === 'ORDER' ? 'primary' : 'info'"
             >{{ productionPlanTypeLabel(row) }}</CompatTag>
+            <UBadge
+              v-if="row.isTrial"
+              variant="soft"
+              color="warning"
+              size="sm"
+              style="margin-left: 4px;"
+              data-testid="production-plan-type-trial-badge"
+            >{{ t('production.plans_list.trial_badge') }}</UBadge>
           </template>
         </CompatTableColumn>
         <CompatTableColumn
@@ -4758,6 +4832,14 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
             <UBadge variant="soft" v-else-if="row.sourceType === 'CUSTOMER_ORDER'" color="primary" size="sm">{{ t('production.plans_list.text_68bd4b5a1bf2') }}</UBadge>
             <UBadge variant="soft" v-else-if="row.sourceType === 'AI_FORECAST'" color="success" size="sm">{{ t('production.plans_list.text_5bc21e98c136') }}</UBadge>
             <UBadge variant="soft" v-else size="sm">{{ t('production.plans_list.text_962f41ef825b') }}</UBadge>
+            <UBadge
+              v-if="row.isTrial"
+              variant="soft"
+              color="warning"
+              size="sm"
+              style="margin-left: 4px;"
+              data-testid="production-plan-trial-badge"
+            >{{ t('production.plans_list.trial_badge') }}</UBadge>
             <UButton
               v-if="row.sourceType === 'CUSTOMER_ORDER' && row.sourceOrderId"
               color="primary"
@@ -5307,6 +5389,24 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
             >
               {{ t('production.plans_list.text_76e547a8fa54') }} {{ (viewPlan as any).sourceOrderIds.length }} {{ t('production.plans_list.text_b5f3d23178ab') }}
             </CompatDescriptionsItem>
+            <CompatDescriptionsItem :label="t('production.plans_list.trial_flag_label')">
+              <UBadge
+                v-if="viewPlan.isTrial"
+                variant="soft"
+                color="warning"
+                size="sm"
+                data-testid="production-plan-detail-trial-flag"
+              >{{ t('production.plans_list.trial_checkbox') }}</UBadge>
+              <span v-else>{{ t('production.plans_list.trial_flag_normal') }}</span>
+            </CompatDescriptionsItem>
+            <CompatDescriptionsItem
+              v-if="viewPlan.isTrial"
+              :label="t('production.plans_list.trial_sample_label')"
+            >
+              <span data-testid="production-plan-detail-trial-sample">
+                {{ formatPlanTrialSample(viewPlan, t('production.plans_list.trial_sample_unlinked')) }}
+              </span>
+            </CompatDescriptionsItem>
           </CompatDescriptions>
         </div>
 
@@ -5388,10 +5488,48 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
             {{ t('production.plans_list.text_f6500e6eaec5') }}
           </div>
         </CompatFormItem>
+        <CompatFormItem :label="t('production.plans_list.trial_badge')">
+          <div style="width: 100%">
+            <CompatCheckbox
+              v-model="planForm.isTrial"
+              data-testid="production-plan-is-trial"
+              @change="handleTrialToggle(Boolean($event))"
+            >{{ t('production.plans_list.trial_checkbox') }}</CompatCheckbox>
+            <div
+              v-if="planForm.isTrial"
+              style="font-size: 12px; color: var(--text-color-secondary, var(--cs-muted)); margin-top: 4px;"
+            >
+              {{ t('production.plans_list.trial_hint') }}
+            </div>
+          </div>
+        </CompatFormItem>
+        <CompatFormItem
+          v-if="planForm.isTrial"
+          :label="t('production.plans_list.trial_sample_label')"
+        >
+          <CompatSelect
+            v-model="planForm.trialSampleId"
+            data-testid="production-plan-trial-sample"
+            filterable
+            clearable
+            :loading="trialSamplesLoading"
+            :filter-method="loadTrialSamples"
+            :placeholder="t('production.plans_list.trial_sample_placeholder')"
+            style="width: 100%"
+            @visible-change="(open: boolean) => { if (open && trialSamples.length === 0) loadTrialSamples(''); }"
+          >
+            <CompatOption
+              v-for="sample in trialSamples"
+              :key="sample.id"
+              :label="formatTrialSampleLabel(sample)"
+              :value="sample.id"
+            />
+          </CompatSelect>
+        </CompatFormItem>
         <CompatFormItem
           v-if="planForm.sourceType === 'CUSTOMER_ORDER'"
           :label="t('production.plans_list.label_68bd4b5a1bf2')"
-          required
+          :required="!planForm.isTrial"
           :class="{ 'field-error': sourceOrderIdError }"
         >
           <!-- @vue-generic {string} -->
@@ -5401,9 +5539,11 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
             v-model="planForm.sourceOrderId"
             :placeholder="t('production.plans_list.placeholder_f0bf980989d4')"
             filterable
+            :clearable="planForm.isTrial"
             :loading="salesOrdersLoading"
             style="width: 100%"
             @change="typeof $event === 'string' && handleSalesOrderSelect($event)"
+            @clear="planForm.sourceOrderId = ''; planForm.sourceOrderItemId = ''; planForm.sourceOrderItemIds = [];"
           >
             <CompatOption
               v-for="so in selectableSalesOrders"
@@ -5412,6 +5552,12 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
               :value="String(so.id)"
             />
           </CompatSelect>
+          <div
+            v-if="planForm.isTrial && !planForm.sourceOrderId"
+            style="font-size: 12px; color: var(--text-color-secondary, var(--cs-muted)); margin-top: 4px;"
+          >
+            {{ t('production.plans_list.trial_no_so_hint') }}
+          </div>
           <div v-if="sourceOrderIdError" class="field-error-hint">{{ t('production.plans_list.text_c802f7260f7a') }}</div>
         </CompatFormItem>
         <!-- SP5 多SO合并: 追加额外销售订单 -->
@@ -5509,7 +5655,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
         </CompatFormItem>
         <!-- 以销定产 (2026-06-24): 来源=销售订单时, 产品/数量按所选产品行各自取, 不再手选单产品 → 隐藏 -->
         <!-- 完全匹配优先；无完全匹配时接受覆盖所选成品的最小联产超集。 -->
-        <CompatFormItem v-if="planForm.sourceType !== 'CUSTOMER_ORDER'" :label="t('production.plans_list.label_f6469fb8876c')" required>
+        <CompatFormItem v-if="planForm.sourceType !== 'CUSTOMER_ORDER' || isTrialWithoutSalesOrder(planForm)" :label="t('production.plans_list.label_f6469fb8876c')" required>
           <template #label><span id="plan-product-label" data-tour="production.product-label">{{ t('production.plans_list.label_f6469fb8876c') }}</span></template>
           <CompatSelect
             v-model="planForm.targetFinishedGoodIds"
@@ -5772,7 +5918,7 @@ function guardProductionPlanAi(params: Record<string, unknown>) {
         <!-- 以销定产: 来源=销售订单时数量按各产品行取, 不手填 → 隐藏 -->
         <!-- 存货生产(SAFETY_STOCK): 无计划数量, 按实际小结累计 → 同样隐藏 -->
         <CompatFormItem
-          v-if="planForm.sourceType !== 'CUSTOMER_ORDER' && planForm.sourceType !== 'SAFETY_STOCK'"
+          v-if="(planForm.sourceType !== 'CUSTOMER_ORDER' && planForm.sourceType !== 'SAFETY_STOCK') || (planForm.sourceType === 'CUSTOMER_ORDER' && isTrialWithoutSalesOrder(planForm))"
           :label="hasResolvedWorkflowCandidate
             ? t('production.plans_list.unit_label_a822c733364e', { label: planForm.resolutionMode === 'SHARED_MULTI_OUTPUT' ? t('production.plans_list.workflow_baseline_name_29a6a560131e') : t('production.plans_list.finished_quantity_name_b4167e2ad6e0'), unit: resolvedWorkflowCandidate?.plannedUnit || t('production.plans_list.unconfigured_unit_0f5d79ae3ca4') })
             : t('production.plans_list.label_b4167e2ad6e0')"

@@ -832,7 +832,14 @@ public class InterimSettleServiceImpl implements InterimSettleService {
                 ? plan.getCustomerId() : null);
         batch.setSourceSalesOrderId(plan.getSourceOrderId());
         batch.setSourceSalesOrderItemId(plan.getSourceOrderItemId());
-        batch.setWarehouseId(warehouseResolver.resolveFinishedGoodsId(plan.getFactoryId()));
+        boolean isTrial = Boolean.TRUE.equals(plan.getIsTrial());
+        batch.setWarehouseId(isTrial
+                ? warehouseResolver.resolveRdId(plan.getFactoryId())
+                : warehouseResolver.resolveFinishedGoodsId(plan.getFactoryId()));
+        if (isTrial) {
+            String trialRemark = "[RD-1] 试制批次 — 研发/中试库，不计入可售库存";
+            batch.setRemark(batch.getRemark() != null ? batch.getRemark() + "; " + trialRemark : trialRemark);
+        }
         // 🔒🔒 QC 生产门 (食品安全, 2026-07-04): 若该生产计划下任一生产批次质检已判 FAILED, 小结产出的
         // 成品批次不得直接可售 —— 隔离为 DEFECTIVE。覆盖"先质检失败, 后小结产出"的时序 (与
         // QualityInspectionServiceImpl.quarantineFinishedGoodsForFailedBatch 覆盖的反向时序互补)。

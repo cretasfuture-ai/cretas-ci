@@ -294,6 +294,18 @@ public class ProductionPlanDTO {
     @Schema(description = "免工序报工开关 (true=批次级两点报工 领料+产出; false=逐道)")
     private Boolean skipProcessReporting;
 
+    @Schema(description = "是否为试制批次（小试/中试）")
+    private Boolean isTrial;
+
+    @Schema(description = "关联研发样品ID")
+    private String trialSampleId;
+
+    @Schema(description = "关联研发样品编码")
+    private String trialSampleCode;
+
+    @Schema(description = "关联研发样品名称")
+    private String trialSampleName;
+
     // ======= 强制插单审批字段 =======
 
     @Schema(description = "是否为强制插单")

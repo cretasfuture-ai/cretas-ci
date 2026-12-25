@@ -452,7 +452,7 @@ async function submitForApproval(row: TableRow) {
       notify.error({ message: res.message || '提交失败', duration: 0, showClose: true });
     }
   } catch (e) {
-    notify.error({ message: String((e as Error).message || '提交失败'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: String((e as Error).message || '提交失败'), duration: 0, showClose: true });
   } finally {
     submitLoading.value = false;
   }
@@ -491,7 +491,7 @@ async function submitApprove() {
       notify.error({ message: res.message || '审批失败', duration: 0, showClose: true });
     }
   } catch (e) {
-    notify.error({ message: String((e as Error).message || '审批失败'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: String((e as Error).message || '审批失败'), duration: 0, showClose: true });
   } finally {
     approveLoading.value = false;
   }
@@ -541,7 +541,7 @@ async function submitReject() {
       notify.error({ message: res.message || '驳回失败', duration: 0, showClose: true });
     }
   } catch (e) {
-    notify.error({ message: String((e as Error).message || '驳回失败'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: String((e as Error).message || '驳回失败'), duration: 0, showClose: true });
   } finally {
     rejectLoading.value = false;
   }

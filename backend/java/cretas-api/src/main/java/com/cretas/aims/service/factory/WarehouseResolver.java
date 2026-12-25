@@ -201,6 +201,35 @@ public class WarehouseResolver {
         return ids.isEmpty() ? Set.of("__NO_RD_WAREHOUSE__") : ids;
     }
 
+    /**
+     * 仅返回<b>非标准 code</b> ({@code code != WH-RD}) 的额外研发/中试库 ID 集合:
+     * 有效的 {@link WarehouseDefaultPurpose#RD_DEFAULT} 覆盖仓 (当其 code != WH-RD) +
+     * 全部未软删的 {@link FactoryWarehouse.WarehouseType#RD} 仓 (当其 code != WH-RD)。
+     *
+     * <p>无额外研发仓时返回空集合, 让可售/备货/发货查询保持走原有按 {@code WH-RD} 排除的查询签名,
+     * 兼容既有用例与未配置自定义研发仓的工厂; 一旦存在自定义研发仓则升级到按完整 ID 集合排除。
+     */
+    public Set<String> extraRdWarehouseIds(String factoryId) {
+        Set<String> ids = new LinkedHashSet<>();
+        if (factoryId == null || factoryId.isBlank()) {
+            return ids;
+        }
+        resolveConfiguredWarehouseId(factoryId, WarehouseDefaultPurpose.RD_DEFAULT)
+                .flatMap(id -> factoryWarehouseRepository.findByIdAndFactoryIdAndDeletedAtIsNull(id, factoryId))
+                .filter(wh -> !WarehouseCodes.WH_RD.equals(wh.getCode()))
+                .map(FactoryWarehouse::getId)
+                .filter(id -> id != null && !id.isBlank())
+                .ifPresent(ids::add);
+        factoryWarehouseRepository.findByFactoryIdAndTypeAndDeletedAtIsNullOrderByCodeAsc(
+                        factoryId, FactoryWarehouse.WarehouseType.RD)
+                .stream()
+                .filter(wh -> !WarehouseCodes.WH_RD.equals(wh.getCode()))
+                .map(FactoryWarehouse::getId)
+                .filter(id -> id != null && !id.isBlank())
+                .forEach(ids::add);
+        return ids;
+    }
+
     // ==================== 用途拆分 resolver (2026-07-02, warehouse-purpose-split Part A) ====================
     // resolveLogisticsId 原本被采购入库 / 销售出货 / 生产报工三个冲突语义共用 → 拆成独立 resolver +
     // 独立 config purpose。三者 fallback 全部 WH-LOG = 现状, 未配置零行为变化 (向后兼容)。

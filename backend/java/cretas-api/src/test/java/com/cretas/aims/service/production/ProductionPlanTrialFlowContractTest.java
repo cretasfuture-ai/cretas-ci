@@ -407,6 +407,7 @@ class ProductionPlanTrialFlowContractTest {
         assertThat(resolver.resolveRdId(FACTORY_ID)).isEqualTo("id-rd-custom");
         assertThat(resolver.resolveRdName(FACTORY_ID)).isEqualTo("定制中试仓");
         assertThat(resolver.rdWarehouseIds(FACTORY_ID)).containsExactlyInAnyOrder("id-rd-custom", "id-rd-std");
+        assertThat(resolver.extraRdWarehouseIds(FACTORY_ID)).containsExactly("id-rd-custom");
         assertThat(resolver.salesShipmentWarehouseIds(FACTORY_ID, null)).containsExactly("id-fg");
 
         // Mobile transit ledger displays RD warehouse name for trial plans
@@ -442,6 +443,7 @@ class ProductionPlanTrialFlowContractTest {
     void restockBoardExcludesCustomRdWarehouseAndPreservesLegacyUnitAndPackagingConversion() {
         WarehouseResolver resolver = mock(WarehouseResolver.class);
         FinishedGoodsBatchRepository fgRepo = mock(FinishedGoodsBatchRepository.class);
+        when(resolver.extraRdWarehouseIds(FACTORY_ID)).thenReturn(Set.of("id-rd-custom"));
         when(resolver.rdWarehouseIdsForExclusion(FACTORY_ID)).thenReturn(Set.of("id-rd-custom", "id-rd-std"));
 
         FinishedGoodsBatch normalBox = new FinishedGoodsBatch();

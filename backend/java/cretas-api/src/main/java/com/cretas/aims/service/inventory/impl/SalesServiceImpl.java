@@ -4904,10 +4904,15 @@ public class SalesServiceImpl implements SalesService {
             return FinishedGoodsBatchSaleabilityGuard.excludeExpired(finishedGoodsBatchRepository
                     .findAvailableBatchesByWarehouse(factoryId, productTypeId, warehouseId), today);
         }
-        java.util.Set<String> excludedRdIds = warehouseResolver.rdWarehouseIdsForExclusion(factoryId);
-        return FinishedGoodsBatchSaleabilityGuard.excludeExpired(finishedGoodsBatchRepository
-                .findAvailableBatchesFefoAllWarehousesExcludingIds(factoryId, productTypeId, excludedRdIds),
-                today);
+        java.util.Set<String> extraRdIds = warehouseResolver != null
+                ? warehouseResolver.extraRdWarehouseIds(factoryId)
+                : java.util.Set.of();
+        List<FinishedGoodsBatch> candidates = (extraRdIds == null || extraRdIds.isEmpty())
+                ? finishedGoodsBatchRepository.findAvailableBatchesFefoAllWarehousesExcluding(
+                        factoryId, productTypeId, WarehouseCodes.WH_RD)
+                : finishedGoodsBatchRepository.findAvailableBatchesFefoAllWarehousesExcludingIds(
+                        factoryId, productTypeId, warehouseResolver.rdWarehouseIdsForExclusion(factoryId));
+        return FinishedGoodsBatchSaleabilityGuard.excludeExpired(candidates, today);
     }
 
     @Override
@@ -5496,17 +5501,33 @@ public class SalesServiceImpl implements SalesService {
                     : finishedGoodsBatchRepository.findShippableBatchesByWarehouse(
                             factoryId, item.getProductTypeId(), warehouseId);
         } else {
-            java.util.Set<String> excludedRdIds = warehouseResolver.rdWarehouseIdsForExclusion(factoryId);
-            batches = prestockedCustomerStock
-                    ? finishedGoodsBatchRepository.findShippablePrestockedBatchesAllWarehousesExcludingIds(
-                            factoryId, item.getProductTypeId(), excludedRdIds,
-                            salesOrder.getCustomerId(), salesOrder.getId())
-                    : SalesFinishedGoodsOwnershipGuard.requiresCustomerOwnedStock(salesOrder)
-                    ? finishedGoodsBatchRepository.findShippableCustomerOwnedBatchesAllWarehousesExcludingIds(
-                            factoryId, item.getProductTypeId(), excludedRdIds,
-                            salesOrder.getCustomerId(), salesOrder.getId())
-                    : finishedGoodsBatchRepository.findShippableBatchesAllWarehousesExcludingIds(
-                            factoryId, item.getProductTypeId(), excludedRdIds);
+            java.util.Set<String> extraRdIds = warehouseResolver != null
+                    ? warehouseResolver.extraRdWarehouseIds(factoryId)
+                    : java.util.Set.of();
+            if (extraRdIds == null || extraRdIds.isEmpty()) {
+                batches = prestockedCustomerStock
+                        ? finishedGoodsBatchRepository.findShippablePrestockedBatchesAllWarehousesExcluding(
+                                factoryId, item.getProductTypeId(), WarehouseCodes.WH_RD,
+                                salesOrder.getCustomerId(), salesOrder.getId())
+                        : SalesFinishedGoodsOwnershipGuard.requiresCustomerOwnedStock(salesOrder)
+                        ? finishedGoodsBatchRepository.findShippableCustomerOwnedBatchesAllWarehousesExcluding(
+                                factoryId, item.getProductTypeId(), WarehouseCodes.WH_RD,
+                                salesOrder.getCustomerId(), salesOrder.getId())
+                        : finishedGoodsBatchRepository.findShippableBatchesAllWarehousesExcluding(
+                                factoryId, item.getProductTypeId(), WarehouseCodes.WH_RD);
+            } else {
+                java.util.Set<String> excludedRdIds = warehouseResolver.rdWarehouseIdsForExclusion(factoryId);
+                batches = prestockedCustomerStock
+                        ? finishedGoodsBatchRepository.findShippablePrestockedBatchesAllWarehousesExcludingIds(
+                                factoryId, item.getProductTypeId(), excludedRdIds,
+                                salesOrder.getCustomerId(), salesOrder.getId())
+                        : SalesFinishedGoodsOwnershipGuard.requiresCustomerOwnedStock(salesOrder)
+                        ? finishedGoodsBatchRepository.findShippableCustomerOwnedBatchesAllWarehousesExcludingIds(
+                                factoryId, item.getProductTypeId(), excludedRdIds,
+                                salesOrder.getCustomerId(), salesOrder.getId())
+                        : finishedGoodsBatchRepository.findShippableBatchesAllWarehousesExcludingIds(
+                                factoryId, item.getProductTypeId(), excludedRdIds);
+            }
         }
         // 过期批次 (到期日早于今天, 东八区; 到期日当天仍可发) 不进自动扣减候选 —— 发货当下比日期,
         // 不依赖成品过期定时任务是否已把它置 EXPIRED。被滤掉的件数带进下面的库存不足提示,

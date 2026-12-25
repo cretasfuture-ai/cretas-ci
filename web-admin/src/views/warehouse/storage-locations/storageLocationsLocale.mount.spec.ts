@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('@nuxt/ui/composables/useToast', () => ({ useToast: () => ({ add: vi.fn() }) }));
 vi.mock('@/store/modules/auth', () => ({
   useAuthStore: () => ({ factoryId: 'F1', currentRole: 'warehouse_manager' }),
 }));

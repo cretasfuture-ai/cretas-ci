@@ -1,12 +1,17 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import ElementPlus, { ElMessageBox } from 'element-plus';
+import ElementPlus from 'element-plus';
 import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
-vi.mock('@/components/compat/messages', async () => {
-  const { ElMessageBox } = await import('element-plus');
-  return { useCompatMessages: () => ({ ElMessageBox }) };
-});
+const promptMock = vi.hoisted(() => vi.fn());
+vi.mock('../../warehouseFeedback', () => ({
+  useWarehouseFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: promptMock,
+  }),
+}));
 
 /**
  * #1844 终审 L-d: 批次编辑弹窗里的「解除来源个体挂载」—— 挂载真实 list.vue, 真点按钮。
@@ -104,7 +109,7 @@ afterEach(() => {
 describe('批次编辑弹窗: 解除来源个体挂载', () => {
   it('挂了个体: 显示档案编号; 填原因后 POST 独立 unlink 端点, 成功后入口消失', async () => {
     mockApiGet([LINKED_ROW]);
-    const prompt = vi.spyOn(ElMessageBox, 'prompt').mockResolvedValue({ value: '  挂错了个体  ', action: 'confirm' } as never);
+    const prompt = promptMock.mockResolvedValue({ value: '  挂错了个体  ', action: 'confirm' });
     apiPost.mockResolvedValue({ success: true, data: { ...LINKED_ROW, sourceIndividualId: null } });
     const wrapper = mountList();
     await flushPromises();
@@ -132,7 +137,7 @@ describe('批次编辑弹窗: 解除来源个体挂载', () => {
 
   it('用户在原因框点取消: 一次请求都不发, 入口还在', async () => {
     mockApiGet([LINKED_ROW]);
-    vi.spyOn(ElMessageBox, 'prompt').mockRejectedValue('cancel');
+    promptMock.mockRejectedValue('cancel');
     const wrapper = mountList();
     await flushPromises();
     await openEdit(wrapper);

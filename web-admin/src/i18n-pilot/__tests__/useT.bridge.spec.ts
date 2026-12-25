@@ -20,6 +20,7 @@ vi.mock('@/api/request', () => ({
   get: io.get, post: io.post, put: io.put, del: vi.fn(), default: { get: io.get, post: io.post },
 }));
 vi.mock('@/api/printApi', () => ({ safePrint: vi.fn() }));
+vi.mock('@nuxt/ui/composables/useToast', () => ({ useToast: () => ({ add: vi.fn() }) }));
 vi.mock('@/api/shortageCases', () => ({
   listShortageCases: vi.fn().mockResolvedValue({ success: true, data: [] }),
   getShortageCase: vi.fn(), refreshShortageCase: vi.fn(),

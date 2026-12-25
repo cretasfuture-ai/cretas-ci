@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { ElMessage } from 'element-plus';
+import { useWarehouseFeedback } from '../warehouseFeedback';
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { badgeColor } from '@/utils/csBadge';
 import { useAuthStore } from '@/store/modules/auth';
@@ -15,7 +15,8 @@ import {
 } from '@/api/manufacturer';
 
 // 组件全部是 Nuxt UI (UTable / UModal / UFormField / UInput / UTextarea / USwitch / UBadge) + --cs-*；
-// 弹窗整体 UModal (含停用确认)，里面不放 Element 控件。提示仍用 ElMessage（命令式服务）。
+// 弹窗整体 UModal (含停用确认)，里面不放 Element 控件。提示使用 useWarehouseFeedback。
+const { notify } = useWarehouseFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
@@ -127,13 +128,13 @@ async function handleSubmit() {
       ? await updateManufacturer(factoryId.value, editingId.value, payload)
       : await createManufacturer(factoryId.value, payload);
     if (res.success) {
-      ElMessage.success(editingId.value ? '厂商登记已更新' : '厂商登记已创建');
+      notify.success(editingId.value ? '厂商登记已更新' : '厂商登记已创建');
       dialogVisible.value = false;
       await loadData();
     }
   } catch (error) {
     const message = String((error as Error)?.message || '厂商登记保存失败');
-    ElMessage({ message, type: 'error', duration: 0, showClose: true });
+    notify.error({ message, duration: 0, showClose: true });
   } finally {
     saving.value = false;
   }
@@ -150,13 +151,13 @@ async function confirmDelete() {
   try {
     const res = await deleteManufacturer(factoryId.value, deleteTarget.value.id);
     if (res.success) {
-      ElMessage.success('厂商登记已停用');
+      notify.success('厂商登记已停用');
       deleteVisible.value = false;
       await loadData();
     }
   } catch (error) {
     const message = String((error as Error)?.message || '停用失败');
-    ElMessage({ message, type: 'error', duration: 0, showClose: true });
+    notify.error({ message, duration: 0, showClose: true });
   } finally {
     deleting.value = false;
   }

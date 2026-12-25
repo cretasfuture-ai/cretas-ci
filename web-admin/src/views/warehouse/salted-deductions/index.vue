@@ -166,10 +166,10 @@
 </template>
 
 <script setup lang="ts">
-/* 组件全部是 Nuxt UI (UTable / UTabs / UModal / UFormField / UInput / UTextarea / UAlert) + --cs-*；日期用原生 date 输入（值即 YYYY-MM-DD）。提示仍用 ElMessage。 */
+/* 组件全部是 Nuxt UI (UTable / UTabs / UModal / UFormField / UInput / UTextarea / UAlert) + --cs-*；日期用原生 date 输入（值即 YYYY-MM-DD）。提示使用 useWarehouseFeedback。 */
 import { ref, computed, reactive } from 'vue'
 import { localizedUnit } from '@/utils/localizedUnit';
-import { ElMessage } from 'element-plus'
+import { useWarehouseFeedback } from '../warehouseFeedback'
 import type { CsTableColumn as TableColumn, CsTabItem as TabsItem } from '@/types/csTable'
 import { get, post } from '@/api/request'
 import { useAuthStore } from '@/store/modules/auth'
@@ -220,6 +220,7 @@ interface SaltedReport {
 }
 
 // ─── Store ────────────────────────────────────────────────────
+const { notify } = useWarehouseFeedback()
 const authStore = useAuthStore()
 const permStore = usePermissionStore()
 const factoryId = computed(() => authStore.factoryId)
@@ -279,7 +280,7 @@ function resetListFilter() {
 async function fetchList() {
   if (!factoryId.value || !listFilter.value.warehouseId) return
   if (!listFilter.value.startDate || !listFilter.value.endDate) {
-    ElMessage({ message: '请选择开始日期和结束日期', type: 'warning', duration: 3000 })
+    notify.warning({ message: '请选择开始日期和结束日期', duration: 3000 })
     return
   }
   listLoading.value = true
@@ -294,11 +295,11 @@ async function fetchList() {
     if (res.success) {
       listData.value = Array.isArray(res.data) ? res.data : []
     } else {
-      ElMessage({ message: res.message || '查询失败', type: 'error', duration: 0, showClose: true })
+      notify.error({ message: res.message || '查询失败', duration: 0, showClose: true })
     }
   } catch (err: unknown) {
     const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '查询失败'
-    ElMessage({ message: msg, type: 'error', duration: 0, showClose: true })
+    notify.error({ message: msg, duration: 0, showClose: true })
   } finally {
     listLoading.value = false
   }
@@ -322,7 +323,7 @@ function resetReportFilter() {
 async function fetchReport() {
   if (!factoryId.value) return
   if (!reportFilter.value.startDate || !reportFilter.value.endDate) {
-    ElMessage({ message: '请选择开始日期和结束日期', type: 'warning', duration: 3000 })
+    notify.warning({ message: '请选择开始日期和结束日期', duration: 3000 })
     return
   }
   reportLoading.value = true
@@ -340,11 +341,11 @@ async function fetchReport() {
     if (res.success) {
       report.value = res.data as SaltedReport
     } else {
-      ElMessage({ message: res.message || '报表查询失败', type: 'error', duration: 0, showClose: true })
+      notify.error({ message: res.message || '报表查询失败', duration: 0, showClose: true })
     }
   } catch (err: unknown) {
     const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '报表查询失败'
-    ElMessage({ message: msg, type: 'error', duration: 0, showClose: true })
+    notify.error({ message: msg, duration: 0, showClose: true })
   } finally {
     reportLoading.value = false
   }
@@ -423,18 +424,18 @@ async function doCreate() {
 
     const res = await post(`/${factoryId.value}/factory/salted-deductions`, body)
     if (res.success) {
-      ElMessage({ message: '盐化扣量录入成功', type: 'success', duration: 3000 })
+      notify.success({ message: '盐化扣量录入成功', duration: 3000 })
       createDialogVisible.value = false
       // 自动刷新列表（如仓库 ID 已填且日期已选）
       if (listFilter.value.warehouseId && listFilter.value.startDate && listFilter.value.endDate) {
         fetchList()
       }
     } else {
-      ElMessage({ message: res.message || '录入失败', type: 'error', duration: 0, showClose: true })
+      notify.error({ message: res.message || '录入失败', duration: 0, showClose: true })
     }
   } catch (err: unknown) {
     const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '录入失败'
-    ElMessage({ message: msg, type: 'error', duration: 0, showClose: true })
+    notify.error({ message: msg, duration: 0, showClose: true })
   } finally {
     createSubmitting.value = false
   }

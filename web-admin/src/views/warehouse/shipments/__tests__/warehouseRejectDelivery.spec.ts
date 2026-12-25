@@ -17,9 +17,13 @@ vi.mock('@/api/request', () => ({
   get: (...args: unknown[]) => apiGet(...args),
   post: (...args: unknown[]) => apiPost(...args),
 }));
-vi.mock('element-plus', () => ({
-  ElMessage: elMessage,
-  ElMessageBox: { confirm: vi.fn() },
+vi.mock('../../warehouseFeedback', () => ({
+  useWarehouseFeedback: () => ({
+    notify: elMessage,
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 
 vi.mock('@/store/modules/auth', () => ({

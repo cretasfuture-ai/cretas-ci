@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import { useWarehouseFeedback } from '../warehouseFeedback';
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { badgeColor } from '@/utils/csBadge';
 import { del, get, post, put } from '@/api/request';
@@ -27,6 +27,7 @@ interface ClassificationForm {
   isActive: boolean;
 }
 
+const { notify } = useWarehouseFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
@@ -61,7 +62,7 @@ const levelItems = [
   { label: '三级分类', value: 3 },
 ];
 
-// 确认弹窗（UModal，取代 ElMessageBox）：同名分类 / 删除。confirmAsk 返回用户的选择。
+// 确认弹窗（UModal）：同名分类 / 删除。confirmAsk 返回用户的选择。
 const confirmOpen = ref(false);
 const confirmState = reactive({ title: '', message: '', okText: '确定', cancelText: '取消', danger: false });
 let confirmResolve: ((ok: boolean) => void) | null = null;
@@ -126,7 +127,7 @@ function parentName(parentId: number | null): string {
 }
 
 function showStickyError(message: string) {
-  ElMessage({ message, type: 'error', duration: 0, showClose: true });
+  notify.error({ message, duration: 0, showClose: true });
 }
 
 function errorMessage(error: unknown, fallback: string) {
@@ -225,10 +226,10 @@ async function saveSegment() {
   try {
     if (form.id) {
       await put(`/${factoryId.value}/material-segments/${form.id}`, payload);
-      ElMessage.success('分类已更新。');
+      notify.success('分类已更新。');
     } else {
       await post(`/${factoryId.value}/material-segments`, payload);
-      ElMessage.success('分类已创建。');
+      notify.success('分类已创建。');
     }
     dialogVisible.value = false;
     await loadTree();
@@ -245,7 +246,7 @@ async function toggleActive(row: ClassificationNode) {
   const nextActive = row.isActive === false;
   try {
     await put(`/${factoryId.value}/material-segments/${row.id}`, { isActive: nextActive });
-    ElMessage.success(nextActive ? '已启用。' : '已停用。新建物料时不再提供此分类。');
+    notify.success(nextActive ? '已启用。' : '已停用。新建物料时不再提供此分类。');
     await loadTree();
   } catch (error) {
     showStickyError(errorMessage(error, nextActive ? '启用失败。' : '停用失败。'));
@@ -264,7 +265,7 @@ async function deleteSegment(row: ClassificationNode) {
   if (!ok) return;
   try {
     await del(`/${factoryId.value}/material-segments/${row.id}`);
-    ElMessage.success('分类已删除，可在“显示已删除的分类”中恢复。');
+    notify.success('分类已删除，可在“显示已删除的分类”中恢复。');
     await refreshAll();
   } catch (error) {
     showStickyError(errorMessage(error, '删除失败，请先处理下级分类或改为停用。'));
@@ -275,7 +276,7 @@ async function restoreSegment(row: ClassificationNode) {
   if (!factoryId.value) return;
   try {
     await post(`/${factoryId.value}/material-segments/${row.id}/restore`, {});
-    ElMessage.success(`分类“${row.segmentLabel}”已恢复。`);
+    notify.success(`分类“${row.segmentLabel}”已恢复。`);
     await refreshAll();
   } catch (error) {
     showStickyError(errorMessage(error, '恢复失败。'));

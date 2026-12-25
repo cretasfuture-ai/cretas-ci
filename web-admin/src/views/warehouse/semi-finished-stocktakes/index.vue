@@ -5,8 +5,25 @@ import { ref, reactive, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post, put } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Refresh, View, Edit, Check, Close } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatText,
+} from '@/components/compat';
+import { useWarehouseFeedback } from '../warehouseFeedback';
 import type { TableRow } from '@/types/api';
 // 盲盘录入契约 —— 账面数/差异只能经这几个出口露出来, 模板里不要直接读 row.systemQty
 import {
@@ -23,6 +40,7 @@ import {
 // 镜像 warehouse/stocktakes/index.vue, 目标改为 SemiFinishedInventory (半成品 WIP)。
 // 无仓库维度 (半成品是工厂级 WIP); 明细行以 工序批次号 / 产品类型 / 单位 展示。
 // ────────────────────────────────────────────────────────────────────────────
+const { notify, confirmBox } = useWarehouseFeedback();
 const { t } = useT();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -51,7 +69,7 @@ async function loadData() {
   loading.value = true;
   try {
     const params: Record<string, unknown> = {
-      page: Math.max(0, pagination.value.page - 1), // el-pagination 1-based; backend 0-based
+      page: Math.max(0, pagination.value.page - 1), // CompatPagination 1-based; backend 0-based
       size: pagination.value.size,
     };
     if (statusFilter.value) params.status = statusFilter.value;
@@ -62,7 +80,7 @@ async function loadData() {
       pagination.value.total = d.totalElements ?? tableData.value.length;
     }
   } catch (e) {
-    ElMessage({ message: String((e as Error).message || '加载失败'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: String((e as Error).message || '加载失败'), duration: 0, showClose: true });
   } finally {
     loading.value = false;
   }
@@ -104,7 +122,7 @@ function openInitiateDialog() {
 
 async function submitInitiate() {
   if (!initiateForm.periodMonth) {
-    ElMessage({ message: '请选择盘点月份', type: 'warning', duration: 3000 });
+    notify.warning({ message: '请选择盘点月份', duration: 3000 });
     return;
   }
   initiateLoading.value = true;
@@ -114,14 +132,14 @@ async function submitInitiate() {
       notes: initiateForm.notes,
     });
     if (res.success) {
-      ElMessage({ message: '半成品盘点任务已发起', type: 'success', duration: 3000 });
+      notify.success({ message: '半成品盘点任务已发起', duration: 3000 });
       initiateDialogVisible.value = false;
       loadData();
     } else {
-      ElMessage({ message: res.message || '发起失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '发起失败', duration: 0, showClose: true });
     }
   } catch (e) {
-    ElMessage({ message: String((e as Error).message || '发起失败'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: String((e as Error).message || '发起失败'), duration: 0, showClose: true });
   } finally {
     initiateLoading.value = false;
   }
@@ -206,7 +224,7 @@ async function openCountDialog(row: TableRow) {
       }));
     }
   } catch (e) {
-    ElMessage({ message: String((e as Error).message || '加载失败'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: String((e as Error).message || '加载失败'), duration: 0, showClose: true });
   } finally {
     countLoading.value = false;
   }
@@ -226,7 +244,7 @@ const countUncounted = computed(() => countUncountedRows(countItems.value));
 async function submitCountRow(row: SemiFinishedCountRow) {
   if (isRowLocked(row)) return;
   if (row.actualQty == null) {
-    ElMessage({ message: '请先填写本行实盘数量再提交', type: 'warning', duration: 3000 });
+    notify.warning({ message: '请先填写本行实盘数量再提交', duration: 3000 });
     return;
   }
   countSubmittingRowId.value = row.id;
@@ -236,7 +254,7 @@ async function submitCountRow(row: SemiFinishedCountRow) {
       [{ itemId: row.id, actualQty: row.actualQty, notes: row.notes }],
     );
     if (!res.success) {
-      ElMessage({ message: res.message || '提交失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '提交失败', duration: 0, showClose: true });
       return;
     }
     // 差异回读服务端算的那一份 (SemiFinishedStocktakeItem.differenceQty)。
@@ -245,9 +263,9 @@ async function submitCountRow(row: SemiFinishedCountRow) {
     const serverItem = ((detail.success && detail.data?.items) || [])
       .find((it: TableRow) => String(it.id) === row.id);
     if (!serverItem) {
-      ElMessage({
+      notify.warning({
         message: '已提交，但没能读回服务端算的差异；请关闭后重新打开录入核对。',
-        type: 'warning', duration: 0, showClose: true,
+        duration: 0, showClose: true,
       });
       return;
     }
@@ -261,7 +279,7 @@ async function submitCountRow(row: SemiFinishedCountRow) {
     }
     countCommittedAny.value = true;
   } catch (e) {
-    ElMessage({ message: String((e as Error).message || '提交失败'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: String((e as Error).message || '提交失败'), duration: 0, showClose: true });
   } finally {
     countSubmittingRowId.value = '';
   }
@@ -281,7 +299,7 @@ function closeCountDialog() {
 const submitLoading = ref(false);
 
 async function submitForApproval(row: TableRow) {
-  await ElMessageBox.confirm(
+  await confirmBox(
     `确认提交半成品盘点任务 ${row.stocktakeNo || row.id} 审批？\n月份：${row.periodMonth}`,
     '提交审批',
     { confirmButtonText: '确认提交', cancelButtonText: '取消', type: 'warning' }
@@ -291,14 +309,14 @@ async function submitForApproval(row: TableRow) {
   try {
     const res = await post(`/${factoryId.value}/semi-finished-stocktakes/${row.id}/submit`, {});
     if (res.success) {
-      ElMessage({ message: '已提交审批', type: 'success', duration: 3000 });
+      notify.success({ message: '已提交审批', duration: 3000 });
       loadData();
     } else {
-      ElMessage({ message: res.message || '提交失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '提交失败', duration: 0, showClose: true });
     }
   } catch (e) {
     if (String((e as Error).message) !== 'cancel') {
-      ElMessage({ message: String((e as Error).message || '提交失败'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: String((e as Error).message || '提交失败'), duration: 0, showClose: true });
     }
   } finally {
     submitLoading.value = false;
@@ -325,14 +343,14 @@ async function submitApprove() {
   try {
     const res = await post(`/${factoryId.value}/semi-finished-stocktakes/${approveRow.value.id}/approve`, { notes: approveNote.value });
     if (res.success) {
-      ElMessage({ message: '审批通过', type: 'success', duration: 3000 });
+      notify.success({ message: '审批通过', duration: 3000 });
       approveDialogVisible.value = false;
       loadData();
     } else {
-      ElMessage({ message: res.message || '审批失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '审批失败', duration: 0, showClose: true });
     }
   } catch (e) {
-    ElMessage({ message: String((e as Error).message || '审批失败'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: String((e as Error).message || '审批失败'), duration: 0, showClose: true });
   } finally {
     approveLoading.value = false;
   }
@@ -368,21 +386,21 @@ async function submitReject() {
     ? rejectReasonOther.value.trim()
     : rejectReasonOptions.find((o) => o.value === rejectReasonSelect.value)?.label || '';
   if (!reason) {
-    ElMessage({ message: '请选择驳回原因', type: 'warning', duration: 3000 });
+    notify.warning({ message: '请选择驳回原因', duration: 3000 });
     return;
   }
   rejectLoading.value = true;
   try {
     const res = await post(`/${factoryId.value}/semi-finished-stocktakes/${rejectRow.value.id}/reject`, { reason });
     if (res.success) {
-      ElMessage({ message: '已驳回', type: 'success', duration: 3000 });
+      notify.success({ message: '已驳回', duration: 3000 });
       rejectDialogVisible.value = false;
       loadData();
     } else {
-      ElMessage({ message: res.message || '驳回失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '驳回失败', duration: 0, showClose: true });
     }
   } catch (e) {
-    ElMessage({ message: String((e as Error).message || '驳回失败'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: String((e as Error).message || '驳回失败'), duration: 0, showClose: true });
   } finally {
     rejectLoading.value = false;
   }
@@ -394,7 +412,7 @@ async function submitReject() {
 const applyLoading = ref(false);
 
 async function applyDiff(row: TableRow) {
-  await ElMessageBox.confirm(
+  await confirmBox(
     `确认将半成品盘点 ${row.stocktakeNo || row.id} 的差异应用到库存？\n月份：${row.periodMonth}\n⚠️ 此操作会把半成品可用量校准为实盘数，不可撤销。`,
     '应用盘点差异',
     { confirmButtonText: '确认应用', cancelButtonText: '取消', type: 'warning' }
@@ -404,14 +422,14 @@ async function applyDiff(row: TableRow) {
   try {
     const res = await post(`/${factoryId.value}/semi-finished-stocktakes/${row.id}/apply`, {});
     if (res.success) {
-      ElMessage({ message: '盘点差异已应用到半成品库存', type: 'success', duration: 3000 });
+      notify.success({ message: '盘点差异已应用到半成品库存', duration: 3000 });
       loadData();
     } else {
-      ElMessage({ message: res.message || '应用失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '应用失败', duration: 0, showClose: true });
     }
   } catch (e) {
     if (String((e as Error).message) !== 'cancel') {
-      ElMessage({ message: String((e as Error).message || '应用失败'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: String((e as Error).message || '应用失败'), duration: 0, showClose: true });
     }
   } finally {
     applyLoading.value = false;
@@ -426,23 +444,23 @@ onMounted(() => loadData());
     <div class="page-header">
       <h2>半成品盘点</h2>
       <div class="header-actions">
-        <el-select
+        <CompatSelect
           v-model="statusFilter"
           placeholder="全部状态"
           clearable
           style="width: 160px; margin-right: 12px"
           @change="handleFilterChange"
         >
-          <el-option v-for="(v, k) in statusMap" :key="k" :label="v.label" :value="k" />
-        </el-select>
-        <el-button :icon="Refresh" @click="loadData">刷新</el-button>
-        <el-button v-if="canWrite" type="primary" :icon="Plus" @click="openInitiateDialog">
+          <CompatOption v-for="(v, k) in statusMap" :key="k" :label="v.label" :value="k" />
+        </CompatSelect>
+        <CompatButton icon="i-lucide-refresh-cw" @click="loadData">刷新</CompatButton>
+        <CompatButton v-if="canWrite" type="primary" icon="i-lucide-plus" @click="openInitiateDialog">
           发起盘点
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
-    <el-alert
+    <CompatAlert
       v-if="!hasThisMonthTask && !loading"
       :title="`本月 (${currentMonth}) 尚未创建半成品盘点任务，建议每月发起一次盘点。`"
       type="warning"
@@ -451,7 +469,7 @@ onMounted(() => loadData());
       style="margin-bottom: 16px"
     />
 
-    <el-alert
+    <CompatAlert
       type="info"
       show-icon
       :closable="false"
@@ -459,72 +477,72 @@ onMounted(() => loadData());
       style="margin-bottom: 16px"
     />
 
-    <el-card>
-      <el-table v-loading="loading" :data="tableData" row-key="id" stripe>
-        <el-table-column label="盘点单号" prop="stocktakeNo" min-width="180" />
-        <el-table-column label="盘点月份" prop="periodMonth" width="110" />
-        <el-table-column label="状态" width="110">
+    <UCard class="page-card">
+      <CompatTable :loading="loading" :data="tableData" row-key="id" stripe>
+        <CompatTableColumn label="盘点单号" prop="stocktakeNo" min-width="180" />
+        <CompatTableColumn label="盘点月份" prop="periodMonth" width="110" />
+        <CompatTableColumn label="状态" width="110">
           <template #default="{ row }">
-            <el-tag :type="(statusMap[String(row.status)]?.type as 'info' | 'warning' | 'success' | 'danger') || 'info'" size="small">
+            <CompatTag :type="(statusMap[String(row.status)]?.type as 'info' | 'warning' | 'success' | 'danger') || 'info'" size="small">
               {{ statusMap[String(row.status)]?.label || row.status }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column :label="t('common.userDisplay.initiator')" prop="initiatedByName" width="110">
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('common.userDisplay.initiator')" prop="initiatedByName" width="110">
           <template #default="{ row }">{{ userDisplayName(row.initiatedByName) }}</template>
-        </el-table-column>
-        <el-table-column label="发起时间" prop="initiatedAt" min-width="160">
+        </CompatTableColumn>
+        <CompatTableColumn label="发起时间" prop="initiatedAt" min-width="160">
           <template #default="{ row }">
             {{ row.initiatedAt ? String(row.initiatedAt).replace('T', ' ').slice(0, 16) : '—' }}
           </template>
-        </el-table-column>
-        <el-table-column :label="t('common.userDisplay.approver')" prop="approvedByName" width="110">
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('common.userDisplay.approver')" prop="approvedByName" width="110">
           <template #default="{ row }">{{ row.approvedBy == null && !row.approvedByName ? '—' : userDisplayName(row.approvedByName) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="300" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="300" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" :icon="View" @click="openDetail(row)">查看</el-button>
-            <el-button
+            <CompatButton size="small" icon="i-lucide-eye" @click="openDetail(row)">查看</CompatButton>
+            <CompatButton
               v-if="canWrite && (row.status === 'INITIATED' || row.status === 'COUNTING')"
               size="small"
               type="primary"
-              :icon="Edit"
+              icon="i-lucide-pencil"
               @click="openCountDialog(row)"
-            >录入</el-button>
-            <el-button
+            >录入</CompatButton>
+            <CompatButton
               v-if="canWrite && (row.status === 'INITIATED' || row.status === 'COUNTING')"
               size="small"
               type="warning"
               :loading="submitLoading"
               @click="submitForApproval(row)"
-            >提交审批</el-button>
-            <el-button
+            >提交审批</CompatButton>
+            <CompatButton
               v-if="canWrite && row.status === 'PENDING_APPROVAL'"
               size="small"
               type="success"
-              :icon="Check"
+              icon="i-lucide-check"
               @click="openApproveDialog(row)"
-            >审批</el-button>
-            <el-button
+            >审批</CompatButton>
+            <CompatButton
               v-if="canWrite && row.status === 'PENDING_APPROVAL'"
               size="small"
               type="danger"
-              :icon="Close"
+              icon="i-lucide-x"
               @click="openRejectDialog(row)"
-            >驳回</el-button>
-            <el-button
+            >驳回</CompatButton>
+            <CompatButton
               v-if="canWrite && row.status === 'APPROVED'"
               size="small"
               type="danger"
               :loading="applyLoading"
               @click="applyDiff(row)"
-            >应用差异</el-button>
+            >应用差异</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div style="display: flex; justify-content: flex-end; margin-top: 16px">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="pagination.page"
           :page-size="pagination.size"
           :total="pagination.total"
@@ -532,92 +550,92 @@ onMounted(() => loadData());
           @current-change="handlePageChange"
         />
       </div>
-    </el-card>
+    </UCard>
 
     <!-- ──────────────── Initiate Dialog ──────────────── -->
-    <el-dialog v-model="initiateDialogVisible" title="发起半成品盘点任务" width="480px">
-      <el-alert
+    <CompatDialog v-model="initiateDialogVisible" title="发起半成品盘点任务" width="480px">
+      <CompatAlert
         type="info"
         show-icon
         :closable="false"
         title="发起后系统自动快照当前全部「可用」半成品行的账面数量，供逐行录入实盘数。"
         style="margin-bottom: 16px"
       />
-      <el-form label-width="100px">
-        <el-form-item label="盘点月份" required>
-          <el-input v-model="initiateForm.periodMonth" placeholder="YYYY-MM" style="width: 160px" />
+      <CompatForm label-width="100px">
+        <CompatFormItem label="盘点月份" required>
+          <CompatInput v-model="initiateForm.periodMonth" placeholder="YYYY-MM" style="width: 160px" />
           <span style="margin-left: 8px; color: var(--cs-muted); font-size: 12px">格式: 2026-06</span>
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="initiateForm.notes" type="textarea" :rows="2" placeholder="可选" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput v-model="initiateForm.notes" type="textarea" :rows="2" placeholder="可选" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="initiateDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="initiateLoading" @click="submitInitiate">确认发起</el-button>
+        <CompatButton @click="initiateDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="initiateLoading" @click="submitInitiate">确认发起</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- ──────────────── Detail Dialog ──────────────── -->
-    <el-dialog v-model="detailDialogVisible" :title="`半成品盘点详情 — ${detailData?.stocktakeNo || ''}`" width="760px">
+    <CompatDialog v-model="detailDialogVisible" :title="`半成品盘点详情 — ${detailData?.stocktakeNo || ''}`" width="760px">
       <template v-if="detailData">
-        <el-descriptions :column="2" border>
-          <el-descriptions-item label="盘点单号">{{ detailData.stocktakeNo }}</el-descriptions-item>
-          <el-descriptions-item label="状态">
-            <el-tag :type="(statusMap[String(detailData.status)]?.type as 'info' | 'warning' | 'success' | 'danger') || 'info'" size="small">
+        <CompatDescriptions :column="2" border>
+          <CompatDescriptionsItem label="盘点单号">{{ detailData.stocktakeNo }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="状态">
+            <CompatTag :type="(statusMap[String(detailData.status)]?.type as 'info' | 'warning' | 'success' | 'danger') || 'info'" size="small">
               {{ statusMap[String(detailData.status)]?.label || detailData.status }}
-            </el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="盘点月份">{{ detailData.periodMonth }}</el-descriptions-item>
-          <el-descriptions-item :label="t('common.userDisplay.initiator')">{{ userDisplayName(detailData.initiatedByName) }}</el-descriptions-item>
-          <el-descriptions-item label="发起时间">{{ detailData.initiatedAt ? String(detailData.initiatedAt).replace('T', ' ').slice(0, 16) : '—' }}</el-descriptions-item>
-          <el-descriptions-item v-if="detailData.approvedBy" :label="t('common.userDisplay.approver')">{{ userDisplayName(detailData.approvedByName) }}</el-descriptions-item>
-          <el-descriptions-item v-if="detailData.rejectReason" label="驳回原因" :span="2">
-            <el-text type="danger">{{ detailData.rejectReason }}</el-text>
-          </el-descriptions-item>
-          <el-descriptions-item v-if="detailData.notes" label="备注" :span="2">{{ detailData.notes }}</el-descriptions-item>
-        </el-descriptions>
+            </CompatTag>
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="盘点月份">{{ detailData.periodMonth }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('common.userDisplay.initiator')">{{ userDisplayName(detailData.initiatedByName) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="发起时间">{{ detailData.initiatedAt ? String(detailData.initiatedAt).replace('T', ' ').slice(0, 16) : '—' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="detailData.approvedBy" :label="t('common.userDisplay.approver')">{{ userDisplayName(detailData.approvedByName) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="detailData.rejectReason" label="驳回原因" :span="2">
+            <CompatText type="danger">{{ detailData.rejectReason }}</CompatText>
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="detailData.notes" label="备注" :span="2">{{ detailData.notes }}</CompatDescriptionsItem>
+        </CompatDescriptions>
 
         <div v-if="detailData.status === 'APPROVED' || detailData.status === 'APPLIED'" style="margin-top: 20px">
           <div style="font-weight: 600; margin-bottom: 8px; color: var(--cs-primary)">
             盘点差异预览
-            <el-text type="warning" style="font-size: 12px; margin-left: 8px">（已审批，应用后校准库存）</el-text>
+            <CompatText type="warning" style="font-size: 12px; margin-left: 8px">（已审批，应用后校准库存）</CompatText>
           </div>
-          <el-table v-loading="diffLoading" :data="diffPreview" size="small" border>
-            <el-table-column label="工序批次号" prop="intermediateBatchNo" min-width="150" />
-            <el-table-column label="产品类型" prop="productTypeId" min-width="110" />
-            <el-table-column label="单位" prop="unit" width="70" />
-            <el-table-column label="系统库存" prop="systemQty" width="100" align="right" />
-            <el-table-column label="实盘数量" prop="actualQty" width="100" align="right">
+          <CompatTable :loading="diffLoading" :data="diffPreview" size="small" border>
+            <CompatTableColumn label="工序批次号" prop="intermediateBatchNo" min-width="150" />
+            <CompatTableColumn label="产品类型" prop="productTypeId" min-width="110" />
+            <CompatTableColumn label="单位" prop="unit" width="70" />
+            <CompatTableColumn label="系统库存" prop="systemQty" width="100" align="right" />
+            <CompatTableColumn label="实盘数量" prop="actualQty" width="100" align="right">
               <template #default="{ row }">{{ row.actualQty ?? '—' }}</template>
-            </el-table-column>
-            <el-table-column label="差异" prop="differenceQty" width="90" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn label="差异" prop="differenceQty" width="90" align="right">
               <template #default="{ row }">
                 <span :style="{ color: Number(row.differenceQty) < 0 ? 'var(--cs-danger)' : Number(row.differenceQty) > 0 ? 'var(--cs-success)' : '' }">
                   {{ row.differenceQty != null ? (Number(row.differenceQty) > 0 ? '+' : '') + row.differenceQty : '—' }}
                 </span>
               </template>
-            </el-table-column>
-            <el-table-column label="类型" prop="differenceType" width="80">
+            </CompatTableColumn>
+            <CompatTableColumn label="类型" prop="differenceType" width="80">
               <template #default="{ row }">
-                <el-tag v-if="row.differenceType === 'SURPLUS'" type="success" size="small">盘盈</el-tag>
-                <el-tag v-else-if="row.differenceType === 'SHORTAGE'" type="danger" size="small">盘亏</el-tag>
-                <el-tag v-else-if="row.differenceType === 'MATCH'" type="info" size="small">平衡</el-tag>
+                <CompatTag v-if="row.differenceType === 'SURPLUS'" type="success" size="small">盘盈</CompatTag>
+                <CompatTag v-else-if="row.differenceType === 'SHORTAGE'" type="danger" size="small">盘亏</CompatTag>
+                <CompatTag v-else-if="row.differenceType === 'MATCH'" type="info" size="small">平衡</CompatTag>
                 <span v-else>—</span>
               </template>
-            </el-table-column>
-          </el-table>
+            </CompatTableColumn>
+          </CompatTable>
         </div>
       </template>
       <template #footer>
-        <el-button @click="detailDialogVisible = false">关闭</el-button>
+        <CompatButton @click="detailDialogVisible = false">关闭</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- ──────────────── Count Entry Dialog ──────────────── -->
-    <el-dialog v-model="countDialogVisible" :title="`录入实盘数量 — ${countStocktakeNo}`" width="820px">
+    <CompatDialog v-model="countDialogVisible" :title="`录入实盘数量 — ${countStocktakeNo}`" width="820px">
       <!-- 撤销小结告警点: 本期间被撤销过小结的半成品/成品批次, 提示核实实物 -->
-      <el-alert
+      <CompatAlert
         v-if="countWarnings.length > 0"
         type="warning"
         show-icon
@@ -628,8 +646,8 @@ onMounted(() => loadData());
         <ul style="margin: 4px 0 0; padding-left: 18px;">
           <li v-for="(w, i) in countWarnings" :key="i">{{ w.message }}</li>
         </ul>
-      </el-alert>
-      <el-alert
+      </CompatAlert>
+      <CompatAlert
         type="info"
         show-icon
         :closable="false"
@@ -637,23 +655,23 @@ onMounted(() => loadData());
         style="margin-bottom: 16px"
       />
       <div style="margin-bottom: 12px">
-        <el-text :type="countUncounted > 0 ? 'warning' : 'success'">
+        <CompatText :type="countUncounted > 0 ? 'warning' : 'success'">
           {{ countUncounted > 0 ? `尚有${countUncounted}行未提交` : '全部行已提交' }}
-        </el-text>
+        </CompatText>
       </div>
-      <el-table v-loading="countLoading" :data="countItems" size="small" border>
-        <el-table-column label="工序批次号" prop="batchNo" min-width="150" />
-        <el-table-column label="产品类型" prop="productTypeId" min-width="100" />
+      <CompatTable :loading="countLoading" :data="countItems" size="small" border>
+        <CompatTableColumn label="工序批次号" prop="batchNo" min-width="150" />
+        <CompatTableColumn label="产品类型" prop="productTypeId" min-width="100" />
         <!-- 账面数量: 本行提交之后才露出来 (盲盘)。⛔ 不要改回直接读 row.systemQty -->
-        <el-table-column label="账面数量" width="120" align="right">
+        <CompatTableColumn label="账面数量" width="120" align="right">
           <template #default="{ row }">
             <span v-if="revealedSystemQty(row) !== null">{{ revealedSystemQty(row) }} {{ row.unit }}</span>
-            <span v-else style="color: #c0c4cc">提交后显示</span>
+            <span v-else style="color: var(--cs-muted)">提交后显示</span>
           </template>
-        </el-table-column>
-        <el-table-column label="实盘数量" width="140">
+        </CompatTableColumn>
+        <CompatTableColumn label="实盘数量" width="140">
           <template #default="{ row }">
-            <el-input-number
+            <CompatInputNumber
               v-model="row.actualQty"
               :min="0"
               :precision="2"
@@ -663,22 +681,22 @@ onMounted(() => loadData());
               :disabled="isRowLocked(row)"
             />
           </template>
-        </el-table-column>
+        </CompatTableColumn>
         <!-- 差异: 取服务端算好的 differenceQty; 前端不再做 actualQty - systemQty -->
-        <el-table-column label="差异" width="110" align="right">
+        <CompatTableColumn label="差异" width="110" align="right">
           <template #default="{ row }">
             <span v-if="revealedDifference(row) !== null">
               <span :style="{ color: Number(revealedDifference(row)) < 0 ? 'var(--cs-danger)' : Number(revealedDifference(row)) > 0 ? 'var(--cs-success)' : '' }">
                 {{ Number(revealedDifference(row)) > 0 ? '+' : '' }}{{ revealedDifference(row) }}
               </span>
             </span>
-            <span v-else style="color: #c0c4cc">提交后显示</span>
+            <span v-else style="color: var(--cs-muted)">提交后显示</span>
           </template>
-        </el-table-column>
-        <el-table-column label="提交" width="120" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="提交" width="120" align="center">
           <template #default="{ row }">
-            <el-tag v-if="isRowLocked(row)" type="success" size="small" disable-transitions>已提交锁定</el-tag>
-            <el-button
+            <CompatTag v-if="isRowLocked(row)" type="success" size="small" disable-transitions>已提交锁定</CompatTag>
+            <CompatButton
               v-else
               size="small"
               type="primary"
@@ -686,66 +704,66 @@ onMounted(() => loadData());
               :disabled="row.actualQty == null"
               :aria-label="`提交 ${row.batchNo} 的实盘数量`"
               @click="submitCountRow(row)"
-            >提交</el-button>
+            >提交</CompatButton>
           </template>
-        </el-table-column>
-        <el-table-column label="备注" min-width="150">
+        </CompatTableColumn>
+        <CompatTableColumn label="备注" min-width="150">
           <template #default="{ row }">
             <!-- 备注与实盘数一起提交, 所以锁定后同样不可改 -->
-            <el-input v-model="row.notes" size="small" placeholder="可选备注" :disabled="isRowLocked(row)" />
+            <CompatInput v-model="row.notes" size="small" placeholder="可选备注" :disabled="isRowLocked(row)" />
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
       <template #footer>
         <!-- 逐行提交, 没有批量保存 —— 关闭只是关闭, 不会再落任何数据 -->
-        <el-button type="primary" @click="closeCountDialog">关闭</el-button>
+        <CompatButton type="primary" @click="closeCountDialog">关闭</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- ──────────────── Approve Dialog ──────────────── -->
-    <el-dialog v-model="approveDialogVisible" title="审批半成品盘点任务" width="480px">
+    <CompatDialog v-model="approveDialogVisible" title="审批半成品盘点任务" width="480px">
       <template v-if="approveRow">
-        <el-descriptions :column="2" border style="margin-bottom: 16px">
-          <el-descriptions-item label="盘点单号">{{ approveRow.stocktakeNo }}</el-descriptions-item>
-          <el-descriptions-item label="盘点月份">{{ approveRow.periodMonth }}</el-descriptions-item>
-          <el-descriptions-item :label="t('common.userDisplay.initiator')">{{ userDisplayName(approveRow.initiatedByName) }}</el-descriptions-item>
-        </el-descriptions>
-        <el-form label-width="80px">
-          <el-form-item label="审批备注">
-            <el-input v-model="approveNote" type="textarea" :rows="2" placeholder="可选" />
-          </el-form-item>
-        </el-form>
-        <el-alert type="warning" show-icon :closable="false" title="审批后差异数据锁定，可进一步「应用差异」把可用量校准为实盘数。" />
+        <CompatDescriptions :column="2" border style="margin-bottom: 16px">
+          <CompatDescriptionsItem label="盘点单号">{{ approveRow.stocktakeNo }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="盘点月份">{{ approveRow.periodMonth }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('common.userDisplay.initiator')">{{ userDisplayName(approveRow.initiatedByName) }}</CompatDescriptionsItem>
+        </CompatDescriptions>
+        <CompatForm label-width="80px">
+          <CompatFormItem label="审批备注">
+            <CompatInput v-model="approveNote" type="textarea" :rows="2" placeholder="可选" />
+          </CompatFormItem>
+        </CompatForm>
+        <CompatAlert type="warning" show-icon :closable="false" title="审批后差异数据锁定，可进一步「应用差异」把可用量校准为实盘数。" />
       </template>
       <template #footer>
-        <el-button @click="approveDialogVisible = false">取消</el-button>
-        <el-button type="success" :loading="approveLoading" @click="submitApprove">确认审批通过</el-button>
+        <CompatButton @click="approveDialogVisible = false">取消</CompatButton>
+        <CompatButton type="success" :loading="approveLoading" @click="submitApprove">确认审批通过</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- ──────────────── Reject Dialog ──────────────── -->
-    <el-dialog v-model="rejectDialogVisible" title="驳回半成品盘点任务" width="480px">
+    <CompatDialog v-model="rejectDialogVisible" title="驳回半成品盘点任务" width="480px">
       <template v-if="rejectRow">
-        <el-descriptions :column="2" border style="margin-bottom: 16px">
-          <el-descriptions-item label="盘点单号">{{ rejectRow.stocktakeNo }}</el-descriptions-item>
-          <el-descriptions-item label="盘点月份">{{ rejectRow.periodMonth }}</el-descriptions-item>
-        </el-descriptions>
-        <el-form label-width="100px">
-          <el-form-item label="驳回原因" required>
-            <el-select v-model="rejectReasonSelect" placeholder="选择驳回原因" style="width: 100%">
-              <el-option v-for="opt in rejectReasonOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-            </el-select>
-          </el-form-item>
-          <el-form-item v-if="rejectReasonSelect === 'OTHER'" label="补充说明" required>
-            <el-input v-model="rejectReasonOther" type="textarea" :rows="2" placeholder="请填写具体原因" />
-          </el-form-item>
-        </el-form>
+        <CompatDescriptions :column="2" border style="margin-bottom: 16px">
+          <CompatDescriptionsItem label="盘点单号">{{ rejectRow.stocktakeNo }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="盘点月份">{{ rejectRow.periodMonth }}</CompatDescriptionsItem>
+        </CompatDescriptions>
+        <CompatForm label-width="100px">
+          <CompatFormItem label="驳回原因" required>
+            <CompatSelect v-model="rejectReasonSelect" placeholder="选择驳回原因" style="width: 100%">
+              <CompatOption v-for="opt in rejectReasonOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+            </CompatSelect>
+          </CompatFormItem>
+          <CompatFormItem v-if="rejectReasonSelect === 'OTHER'" label="补充说明" required>
+            <CompatInput v-model="rejectReasonOther" type="textarea" :rows="2" placeholder="请填写具体原因" />
+          </CompatFormItem>
+        </CompatForm>
       </template>
       <template #footer>
-        <el-button @click="rejectDialogVisible = false">取消</el-button>
-        <el-button type="danger" :loading="rejectLoading" @click="submitReject">确认驳回</el-button>
+        <CompatButton @click="rejectDialogVisible = false">取消</CompatButton>
+        <CompatButton type="danger" :loading="rejectLoading" @click="submitReject">确认驳回</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -772,7 +790,7 @@ onMounted(() => loadData());
   align-items: center;
   gap: 8px;
 }
-.el-card {
+.page-card {
   border-radius: 10px;
 }
 </style>

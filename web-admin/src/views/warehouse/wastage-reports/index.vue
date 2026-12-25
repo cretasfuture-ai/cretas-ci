@@ -4,7 +4,7 @@ import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post } from '@/api/request';
-import { ElMessage } from 'element-plus';
+import { useWarehouseFeedback } from '../warehouseFeedback';
 import type { CsTableColumn as TableColumn, CsTabItem as TabsItem } from '@/types/csTable';
 import { badgeColor, type ElementTagType } from '@/utils/csBadge';
 import type { TableRow } from '@/types/api';
@@ -20,11 +20,12 @@ import { useT } from '@/i18n-pilot/useT';
 import ListEmptyExplain from '@/components/common/ListEmptyExplain.vue';
 import { loadErrorText } from '@/utils/listEmptyState';
 
-/* 组件全部是 Nuxt UI (UTable / UTabs / UModal / UFormField / USelectMenu / UInput / UTextarea / UBadge / UPagination) + --cs-*；弹窗里不放 Element 控件，照片缩略图用原生 img + 链接（取代 el-image 预览）。提示仍用 ElMessage。 */
+/* 组件全部是 Nuxt UI (UTable / UTabs / UModal / UFormField / USelectMenu / UInput / UTextarea / UBadge / UPagination) + --cs-*；弹窗里不放 Element 控件，照片缩略图用原生 img + 链接（取代 el-image 预览）。提示使用 useWarehouseFeedback。 */
 
 // ────────────────────────────────────────────────────────────────────────────
 // Auth / permissions
 // ────────────────────────────────────────────────────────────────────────────
+const { notify } = useWarehouseFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
@@ -126,7 +127,7 @@ async function loadData() {
   } catch (e) {
     tableData.value = [];
     loadError.value = loadErrorText(e, '加载报损记录失败');
-    ElMessage({ message: String((e as Error).message || '加载失败'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: String((e as Error).message || '加载失败'), duration: 0, showClose: true });
   } finally {
     loading.value = false;
   }
@@ -312,7 +313,7 @@ watch(createDialogVisible, visible => { if (!visible) releaseDraftPhotos(); });
 function beforePhotoUpload(file: File): boolean {
   const maxSize = 20 * 1024 * 1024;
   if (file.size > maxSize) {
-    ElMessage.error('照片超出上限 20MB');
+    notify.error('照片超出上限 20MB');
     return false;
   }
   return true;
@@ -335,9 +336,9 @@ async function handlePhotoUpload(opts: { file: File }): Promise<void> {
     if (createDialogVisible.value && typeof URL.createObjectURL === 'function') {
       localPhotoUrls.value[fileUrl] = URL.createObjectURL(opts.file);
     }
-    ElMessage.success('照片上传成功');
+    notify.success('照片上传成功');
   } catch (e) {
-    ElMessage.error(String((e as Error).message || '照片上传失败'));
+    notify.error(String((e as Error).message || '照片上传失败'));
   } finally {
     photoUploading.value = false;
   }
@@ -376,29 +377,29 @@ function openCreateDialog() {
 async function submitCreate() {
   const form = createForm.value;
   if (!form.warehouseId) {
-    ElMessage({ message: '请选择仓库', type: 'warning', duration: 3000 });
+    notify.warning({ message: '请选择仓库', duration: 3000 });
     return;
   }
   // 批次必选 (后端 @NotBlank + DB NOT NULL, 服务不支持跨批次物料级扣减 — 见上方批次下拉注释)
   if (!form.materialBatchId) {
-    ElMessage({ message: '请选择批次（报损须精确到批次，用于扣减对应库存与核算成本）', type: 'warning', duration: 0, showClose: true });
+    notify.warning({ message: '请选择批次（报损须精确到批次，用于扣减对应库存与核算成本）', duration: 0, showClose: true });
     return;
   }
   if (!form.wastageQty || form.wastageQty <= 0) {
-    ElMessage({ message: '请填写报损数量', type: 'warning', duration: 3000 });
+    notify.warning({ message: '请填写报损数量', duration: 3000 });
     return;
   }
   // 防呆: 报损数量不可超过所选批次可用量 (与报废处置一致)
   if (selectedWastageMax.value != null && form.wastageQty > selectedWastageMax.value) {
-    ElMessage({ message: `报损数量不能超过批次可用量 ${selectedWastageMax.value}`, type: 'warning', duration: 0, showClose: true });
+    notify.warning({ message: `报损数量不能超过批次可用量 ${selectedWastageMax.value}`, duration: 0, showClose: true });
     return;
   }
   if (!form.wastageReason) {
-    ElMessage({ message: '请选择报损原因', type: 'warning', duration: 3000 });
+    notify.warning({ message: '请选择报损原因', duration: 3000 });
     return;
   }
   if (form.photoUrls.length === 0) {
-    ElMessage({ message: '至少需要拍照/上传1张照片证据', type: 'warning', duration: 3000 });
+    notify.warning({ message: '至少需要拍照/上传1张照片证据', duration: 3000 });
     return;
   }
   createLoading.value = true;
@@ -422,14 +423,14 @@ async function submitCreate() {
     };
     const res = await post(`/${factoryId.value}/wastage-reports`, payload);
     if (res.success) {
-      ElMessage({ message: '报损记录已创建（草稿）', type: 'success', duration: 3000 });
+      notify.success({ message: '报损记录已创建（草稿）', duration: 3000 });
       createDialogVisible.value = false;
       loadData();
     } else {
-      ElMessage({ message: res.message || '创建失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '创建失败', duration: 0, showClose: true });
     }
   } catch (e) {
-    ElMessage({ message: String((e as Error).message || '创建失败'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: String((e as Error).message || '创建失败'), duration: 0, showClose: true });
   } finally {
     createLoading.value = false;
   }
@@ -445,13 +446,13 @@ async function submitForApproval(row: TableRow) {
   try {
     const res = await post(`/${factoryId.value}/wastage-reports/${row.id}/submit`, {});
     if (res.success) {
-      ElMessage({ message: '已提交审批', type: 'success', duration: 3000 });
+      notify.success({ message: '已提交审批', duration: 3000 });
       loadData();
     } else {
-      ElMessage({ message: res.message || '提交失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '提交失败', duration: 0, showClose: true });
     }
   } catch (e) {
-    ElMessage({ message: String((e as Error).message || '提交失败'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: String((e as Error).message || '提交失败'), type: 'error', duration: 0, showClose: true });
   } finally {
     submitLoading.value = false;
   }
@@ -483,14 +484,14 @@ async function submitApprove() {
   try {
     const res = await post(`/${factoryId.value}/wastage-reports/${approveRow.value.id}/approve`, { notes: approveNote.value });
     if (res.success) {
-      ElMessage({ message: '审批通过', type: 'success', duration: 3000 });
+      notify.success({ message: '审批通过', duration: 3000 });
       approveDialogVisible.value = false;
       loadData();
     } else {
-      ElMessage({ message: res.message || '审批失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '审批失败', duration: 0, showClose: true });
     }
   } catch (e) {
-    ElMessage({ message: String((e as Error).message || '审批失败'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: String((e as Error).message || '审批失败'), type: 'error', duration: 0, showClose: true });
   } finally {
     approveLoading.value = false;
   }
@@ -526,21 +527,21 @@ async function submitReject() {
     ? rejectReasonOther.value.trim()
     : rejectReasonOptions.find((o) => o.value === rejectReasonSelect.value)?.label || '';
   if (!reason) {
-    ElMessage({ message: '请选择驳回原因', type: 'warning', duration: 3000 });
+    notify.warning({ message: '请选择驳回原因', duration: 3000 });
     return;
   }
   rejectLoading.value = true;
   try {
     const res = await post(`/${factoryId.value}/wastage-reports/${rejectRow.value.id}/reject`, { reason });
     if (res.success) {
-      ElMessage({ message: '已驳回', type: 'success', duration: 3000 });
+      notify.success({ message: '已驳回', duration: 3000 });
       rejectDialogVisible.value = false;
       loadData();
     } else {
-      ElMessage({ message: res.message || '驳回失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '驳回失败', duration: 0, showClose: true });
     }
   } catch (e) {
-    ElMessage({ message: String((e as Error).message || '驳回失败'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: String((e as Error).message || '驳回失败'), type: 'error', duration: 0, showClose: true });
   } finally {
     rejectLoading.value = false;
   }
@@ -570,7 +571,7 @@ function parsePhotoUrlsFromRow(raw: unknown): string[] {
 function openPhotoViewer(row: TableRow) {
   const urls = parsePhotoUrlsFromRow(row.photoUrls);
   if (urls.length === 0) {
-    ElMessage({ message: '该记录暂无照片', type: 'info', duration: 3000 });
+    notify.info({ message: '该记录暂无照片', duration: 3000 });
     return;
   }
   viewingPhotos.value = urls;

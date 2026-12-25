@@ -2,11 +2,11 @@
 import ClayIllustration from '@/components/common/ClayIllustration.vue';
 /**
  * 组件全部是 Nuxt UI (UTable / UTabs / UModal / UFormField / UInput / USelectMenu / UTextarea / UBadge) + --cs-*；
- * 弹窗整体 UModal（含撤回确认，取代 ElMessageBox），里面不放 Element 控件。提示仍用 ElMessage（命令式服务）。
+ * 弹窗整体 UModal（含撤回确认），里面不放 Element 控件。提示使用 useWarehouseFeedback。
  */
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { useWarehouseFeedback } from '../warehouseFeedback';
 import type { CsTableColumn as TableColumn, CsTabItem as TabsItem } from '@/types/csTable';
 import { badgeColor, type ElementTagType } from '@/utils/csBadge';
 import { get } from '@/api/request';
@@ -26,6 +26,7 @@ import type { TableRow } from '@/types/api';
 
 type ApplicationTab = 'ALL' | 'PENDING_APPROVAL' | 'OPEN' | 'REJECTED' | 'CANCELLED';
 
+const { notify } = useWarehouseFeedback();
 const router = useRouter();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -170,7 +171,7 @@ function onReasonChange() {
 
 async function submit() {
   if (customerRequired.value && !form.customerId) {
-    ElMessage.warning('客户来料必须选择归属客户');
+    notify.warning('客户来料必须选择归属客户');
     return;
   }
   submitting.value = true;
@@ -184,7 +185,7 @@ async function submit() {
       remark: form.remark.trim() || undefined,
     });
     if (!response.success) throw new Error(response.message || '创建失败');
-    ElMessage.success('申请已提交，审批通过前不会进入入库任务');
+    notify.success('申请已提交，审批通过前不会进入入库任务');
     createVisible.value = false;
     activeTab.value = 'PENDING_APPROVAL';
     await load();
@@ -204,11 +205,11 @@ function openReview(row: CustomerMaterialArrivalNotice, action: 'approve' | 'rej
 async function submitReview() {
   if (!selected.value) return;
   if (reviewAction.value === 'reject' && !reviewReason.value) {
-    ElMessage.warning('请选择驳回原因');
+    notify.warning('请选择驳回原因');
     return;
   }
   if (reviewAction.value === 'reject' && reviewReason.value === 'OTHER' && !reviewRemark.value.trim()) {
-    ElMessage.warning('选择“其他”时请填写具体原因');
+    notify.warning('选择“其他”时请填写具体原因');
     return;
   }
   const selectedReason = rejectReasonOptions.find((option) => option.value === reviewReason.value)?.label;
@@ -221,7 +222,7 @@ async function submitReview() {
       ? await approveCustomerMaterialArrival(factoryId.value, selected.value.id, effectiveRemark)
       : await rejectCustomerMaterialArrival(factoryId.value, selected.value.id, effectiveRemark);
     if (!response.success) throw new Error(response.message || '审批失败');
-    ElMessage.success(reviewAction.value === 'approve'
+    notify.success(reviewAction.value === 'approve'
       ? '审批通过，已交接到入库任务与批次'
       : '申请已驳回');
     reviewVisible.value = false;
@@ -242,7 +243,7 @@ async function confirmWithdraw() {
   try {
     const response = await cancelCustomerMaterialArrival(factoryId.value, selected.value.id);
     if (!response.success) throw new Error(response.message || '撤回失败');
-    ElMessage.success('申请已撤回');
+    notify.success('申请已撤回');
     withdrawVisible.value = false;
     await load();
   } finally {

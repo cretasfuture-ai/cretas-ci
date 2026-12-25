@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { CompatAlert, CompatButton, CompatEmpty, CompatInput, CompatTable, CompatTableColumn } from '@/components/compat';
 
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useWarehouseFeedback } from './warehouseFeedback';
+const { notify } = useWarehouseFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -11,7 +11,6 @@ import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
 
-import { Search, Refresh } from '@element-plus/icons-vue';
 import echarts from '@/utils/echarts';
 import type { ECharts } from 'echarts/core';
 import { getExternalCost, type ExternalCostData } from '@/api/smartbi/factoryGold';
@@ -140,7 +139,7 @@ async function loadMaterials() {
   } catch (error) {
     console.error('Failed to load materials:', error);
     materialsError.value = t('warehouse.materialpricetrendview.message_920e3fe31a20');
-    ElMessage.error(t('warehouse.materialpricetrendview.message_920e3fe31a20'));
+    notify.error(t('warehouse.materialpricetrendview.message_920e3fe31a20'));
   } finally {
     loading.value = false;
   }
@@ -335,19 +334,20 @@ onBeforeUnmount(() => {
           data-tour="supply.price-filter"
           v-model="searchKeyword"
           :placeholder="t('warehouse.materialpricetrendview.placeholder_8b475ed78923')"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           clearable
           style="width: 300px"
           @keyup.enter="handleSearch"
         />
-        <CompatButton type="primary" :icon="Search" @click="handleSearch">{{ t('warehouse.materialpricetrendview.action_44ce7ae909bb') }}</CompatButton>
-        <CompatButton :icon="Refresh" @click="handleReset">{{ t('warehouse.materialpricetrendview.action_cb5d682bac3d') }}</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">{{ t('warehouse.materialpricetrendview.action_44ce7ae909bb') }}</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleReset">{{ t('warehouse.materialpricetrendview.action_cb5d682bac3d') }}</CompatButton>
       </div>
 
       <!-- Main Table -->
       <CompatTable
         :data="filteredData"
-        v-loading="loading"
+        :loading="loading"
+        class="trend-table"
         :empty-text="t('warehouse.materialpricetrendview.empty_text_dc708c82bb4d')"
         stripe
         border
@@ -357,7 +357,8 @@ onBeforeUnmount(() => {
       >
         <CompatTableColumn v-if="canViewPrice" type="expand">
           <template #default="{ row }">
-            <div class="expand-content" v-loading="expandLoading[row.id]">
+            <div class="expand-content" :aria-busy="expandLoading[row.id] ? 'true' : undefined">
+              <div v-if="expandLoading[row.id]" class="expand-loading"><UIcon name="i-lucide-loader-circle" class="animate-spin" /></div>
               <div
                 v-if="expandBatches[row.id] && expandBatches[row.id].filter((b: BatchData) => b.unitPrice != null && b.unitPrice > 0).length > 0"
                 class="chart-container"
@@ -421,18 +422,6 @@ onBeforeUnmount(() => {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, var(--cs-border));
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
-  }
 }
 
 .card-header {
@@ -465,8 +454,15 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
 }
 
-.el-table {
+.trend-table {
   flex: 1;
+}
+
+.expand-loading {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0;
+  color: var(--cs-muted);
 }
 
 .price-value {

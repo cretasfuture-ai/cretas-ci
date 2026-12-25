@@ -7,6 +7,8 @@ import PurchaseOrders from '@/views/procurement/orders/list.vue';
 import PaymentRequests from '../payment-requests/list.vue';
 import MaterialTypes from '@/views/warehouse/material-types/list.vue';
 
+vi.mock('@nuxt/ui/composables/useToast', () => ({ useToast: () => ({ add: vi.fn() }) }));
+
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), canReadProduction: false }));
 vi.mock('@/api/request', () => ({
   get: api.get, post: api.post, put: vi.fn(), del: vi.fn(),

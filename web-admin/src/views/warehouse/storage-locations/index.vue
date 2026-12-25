@@ -3,16 +3,15 @@ import { finishedGoodsAvailable } from '@/utils/finishedGoodsBalance';
 import { CompatAlert, CompatButton, CompatDropdown, CompatDropdownItem, CompatDropdownMenu, CompatEmpty, CompatInput, CompatOption, CompatOptionGroup, CompatRadioButton, CompatRadioGroup, CompatSelect } from '@/components/compat';
 
 import { CompatDialog, CompatForm, CompatFormItem } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useWarehouseFeedback } from '../warehouseFeedback';
 import { useT } from '@/i18n-pilot/useT';
+const { notify, confirmBox, promptBox } = useWarehouseFeedback();
 const { t, zh } = useT();
 
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import AiUploadHint from '@/components/common/AiUploadHint.vue';
 import { useRouter } from 'vue-router';
 
-import { Box, Close, Delete, FullScreen, Grid, Location, Plus, Search, Upload } from '@element-plus/icons-vue';
 import { VueFlow, type Node, type NodeDragEvent } from '@vue-flow/core';
 import { Background } from '@vue-flow/background';
 import { Controls } from '@vue-flow/controls';
@@ -262,7 +261,7 @@ function addAnnotation(annotation: WarehouseAnnotation) {
   const current = floorAnnotations(floor);
   // ⛔ 有上限而且说清楚, 不是静默丢弃 —— 静默丢弃的长相是「我画的东西没了」。
   if (current.length >= MAX_ANNOTATIONS_PER_FLOOR) {
-    return ElMessage.warning(t('warehouse.storage_locations_index.message_078bc2a14d04', { value1: String(MAX_ANNOTATIONS_PER_FLOOR) }));
+    return notify.warning(t('warehouse.storage_locations_index.message_078bc2a14d04', { value1: String(MAX_ANNOTATIONS_PER_FLOOR) }));
   }
   floor.annotations = [...current, annotation];
   mapSelection.value = `annotation:${annotation.id}`;
@@ -279,14 +278,14 @@ function updateAnnotation(annotation: WarehouseAnnotation) {
 /**
  * 文字标注要先问内容再落图。
  *
- * ⚠️ 这里用 ElMessageBox.prompt 而不是再加一个 el-dialog: MessageBox 是命令式
- * 创建、关闭即销毁的，不存在「上一轮残留 is-closing」那条通道（那是 2026-08-25
+ * ⚠️ 这里用命令式 promptBox 而不是再加一个弹窗: 命令式
+ * 创建、关闭即销毁，不存在「上一轮残留 closing」那条通道（那是 2026-08-25
  * 生产实测的卡死缺陷）。⛔ 也正因为它是命令式的，:key 重建那套修法在这里不适用。
  */
 async function requestAnnotationText(rect: WarehouseRectGeometry) {
   if (!canEditLayout.value) return;
   try {
-    const result = await ElMessageBox.prompt(t('warehouse.storage_locations_index.message_76cd467fc8c9'), t('warehouse.storage_locations_index.message_2542aff1b103'), {
+    const result = await promptBox(t('warehouse.storage_locations_index.message_76cd467fc8c9'), t('warehouse.storage_locations_index.message_2542aff1b103'), {
       confirmButtonText: t('warehouse.storage_locations_index.confirmbuttontext_7a8a11ead507'),
       cancelButtonText: t('warehouse.storage_locations_index.cancelbuttontext_2cd0f3be8738'),
       inputValidator: (input: string) => (input && input.trim() ? true : t('warehouse.storage_locations_index.text_91e09dc3da13')),
@@ -332,7 +331,7 @@ function selectMapTool(tool: MapTool) {
 }
 
 function openMapFullscreen() {
-  if (!activeFloor.value) return ElMessage.warning(t('warehouse.storage_locations_index.message_f1beabe98c4b'));
+  if (!activeFloor.value) return notify.warning(t('warehouse.storage_locations_index.message_f1beabe98c4b'));
   mapFullscreen.value = true;
 }
 
@@ -346,7 +345,7 @@ function closeMapFullscreen() {
  * 全屏时的键盘操作。
  *
  * ⛔ 输入框里按 Backspace/Delete 不许删图形 —— 那会在用户改文字时静默删掉选中的
- *    标注(ElMessageBox.prompt 的输入框就在同一个 document 上)。
+ *    标注(命令式输入框就在同一个 document 上)。
  */
 function onMapKeydown(event: KeyboardEvent) {
   if (!mapFullscreen.value) return;
@@ -441,7 +440,7 @@ async function loadWorkspace() {
       }
     }
   } catch (error) {
-    if (!signal.aborted) ElMessage.error(error instanceof Error ? error.message : t('warehouse.storage_locations_index.message_e5cb98c76fb7'));
+    if (!signal.aborted) notify.error(error instanceof Error ? error.message : t('warehouse.storage_locations_index.message_e5cb98c76fb7'));
   } finally {
     if (!signal.aborted) loading.value = false;
   }
@@ -460,7 +459,7 @@ async function persist(showMessage = true) {
       throw new Error(result?.message || t('warehouse.storage_locations_index.message_6309a3bb5ba4'));
     }
     layoutVersion = result.data.version ?? 0;
-    if (showMessage) ElMessage.success(t('warehouse.storage_locations_index.message_1bd91a7d0c53'));
+    if (showMessage) notify.success(t('warehouse.storage_locations_index.message_1bd91a7d0c53'));
   });
   const completion = save.catch(() => {});
   pendingLayoutSave = completion;
@@ -468,7 +467,7 @@ async function persist(showMessage = true) {
     await save;
   } catch (error) {
     if (!signal.aborted) {
-      ElMessage.error(error instanceof Error ? error.message : t('warehouse.storage_locations_index.message_6309a3bb5ba4'));
+      notify.error(error instanceof Error ? error.message : t('warehouse.storage_locations_index.message_6309a3bb5ba4'));
     }
     throw error;
   } finally {
@@ -479,8 +478,8 @@ async function persist(showMessage = true) {
 async function addZone() {
   const name = zoneForm.name.trim();
   const prefix = zoneForm.prefix.trim().toUpperCase();
-  if (!name || !/^[A-Z]{2,8}$/.test(prefix)) return ElMessage.warning(t('warehouse.storage_locations_index.message_5ee7308e5ab4'));
-  if (layout.value.zones.some((zone) => zone.prefix === prefix)) return ElMessage.warning(t('warehouse.storage_locations_index.message_dc235e3ddd69'));
+  if (!name || !/^[A-Z]{2,8}$/.test(prefix)) return notify.warning(t('warehouse.storage_locations_index.message_5ee7308e5ab4'));
+  if (layout.value.zones.some((zone) => zone.prefix === prefix)) return notify.warning(t('warehouse.storage_locations_index.message_dc235e3ddd69'));
   const zone: WarehouseZone = { id: crypto.randomUUID(), name, prefix, color: zoneColors[layout.value.zones.length % zoneColors.length] };
   layout.value.zones.push(zone);
   selectedZoneId.value = zone.id;
@@ -497,7 +496,7 @@ function openZoneDialog() {
 }
 
 function openLocationDialog() {
-  if (!activeZone.value) return ElMessage.warning(t('warehouse.storage_locations_index.message_e26db9cee714'));
+  if (!activeZone.value) return notify.warning(t('warehouse.storage_locations_index.message_e26db9cee714'));
   locationForm.code = nextLocationCode(activeZone.value, layout.value.locations);
   locationForm.name = '';
   locationForm.notes = '';
@@ -517,8 +516,8 @@ function openMoveDialog(batch: InventoryBatch) {
 async function addLocation() {
   if (!activeZone.value) return;
   const code = locationForm.code.trim().toUpperCase();
-  if (!code.startsWith(activeZone.value.prefix)) return ElMessage.warning(t('warehouse.storage_locations_index.message_bc51a68b26df', { value1: String(activeZone.value.prefix) }));
-  if (layout.value.locations.some((location) => location.code === code)) return ElMessage.warning(t('warehouse.storage_locations_index.message_75ba8599f44b'));
+  if (!code.startsWith(activeZone.value.prefix)) return notify.warning(t('warehouse.storage_locations_index.message_bc51a68b26df', { value1: String(activeZone.value.prefix) }));
+  if (layout.value.locations.some((location) => location.code === code)) return notify.warning(t('warehouse.storage_locations_index.message_75ba8599f44b'));
   layout.value.locations.push({ id: crypto.randomUUID(), zoneId: activeZone.value.id, code, name: locationForm.name.trim() || code, notes: locationForm.notes.trim() });
   locationDialogVisible.value = false;
   await persist();
@@ -532,7 +531,7 @@ async function addFloor() {
 }
 
 async function addRack() {
-  if (!activeFloor.value || !activeZone.value) return ElMessage.warning(t('warehouse.storage_locations_index.message_6339ba9203fb'));
+  if (!activeFloor.value || !activeZone.value) return notify.warning(t('warehouse.storage_locations_index.message_6339ba9203fb'));
   const index = activeFloor.value.racks.length;
   const rack: WarehouseRack = {
     id: crypto.randomUUID(), zoneId: activeZone.value.id, name: zh(rackNameKey, { value1: index + 1 }),
@@ -574,7 +573,7 @@ async function unbindLocation(location: WarehouseLocation) {
 
 async function confirmRemove(message: string): Promise<boolean> {
   try {
-    await ElMessageBox.confirm(message, t('warehouse.storage_locations_index.message_a3ea3c17b401'), { type: 'warning', confirmButtonText: t('warehouse.storage_locations_index.confirmbuttontext_2f9daa828907'), cancelButtonText: t('warehouse.storage_locations_index.cancelbuttontext_2cd0f3be8738') });
+    await confirmBox(message, t('warehouse.storage_locations_index.message_a3ea3c17b401'), { type: 'warning', confirmButtonText: t('warehouse.storage_locations_index.confirmbuttontext_2f9daa828907'), cancelButtonText: t('warehouse.storage_locations_index.cancelbuttontext_2cd0f3be8738') });
     return true;
   } catch {
     return false;
@@ -584,9 +583,9 @@ async function confirmRemove(message: string): Promise<boolean> {
 /** 删除区域: 区域下还有位置时拒绝, 不做级联删除(级联会静默带走已绑批次的位置)。 */
 async function removeZone(zone: WarehouseZone) {
   const owned = layout.value.locations.filter((item) => item.zoneId === zone.id);
-  if (owned.length) return ElMessage.warning(t('warehouse.storage_locations_index.message_d09fc2135239', { value1: String(zone.name), value2: String(owned.length) }));
+  if (owned.length) return notify.warning(t('warehouse.storage_locations_index.message_d09fc2135239', { value1: String(zone.name), value2: String(owned.length) }));
   const usedByRack = layout.value.floors.some((floor) => floor.racks.some((rack) => rack.zoneId === zone.id));
-  if (usedByRack) return ElMessage.warning(t('warehouse.storage_locations_index.message_086aa34026ad', { value1: String(zone.name) }));
+  if (usedByRack) return notify.warning(t('warehouse.storage_locations_index.message_086aa34026ad', { value1: String(zone.name) }));
   if (!await confirmRemove(t('warehouse.storage_locations_index.message_bf91186a50ce', { value1: String(zone.name), value2: String(zone.prefix) }))) return;
   layout.value.zones = layout.value.zones.filter((item) => item.id !== zone.id);
   // 区域没了, 它在每一层平面图上的那块面积也必须跟着没 —— 留下来就是一个
@@ -602,7 +601,7 @@ async function removeZone(zone: WarehouseZone) {
 /** 删除位置: 位置上还有批次时拒绝 —— 删掉会让那些批次指向一个不存在的编码。 */
 async function removeLocation(location: WarehouseLocation) {
   const held = countAt(location.code);
-  if (held.length) return ElMessage.warning(t('warehouse.storage_locations_index.message_d4f725879682', { value1: String(location.code), value2: String(held.length) }));
+  if (held.length) return notify.warning(t('warehouse.storage_locations_index.message_d4f725879682', { value1: String(location.code), value2: String(held.length) }));
   if (!await confirmRemove(t('warehouse.storage_locations_index.message_ee2698c148e5', { value1: String(location.code) }))) return;
   layout.value.locations = layout.value.locations.filter((item) => item.id !== location.id);
   await persist();
@@ -622,7 +621,7 @@ async function removeRack(rack: WarehouseRack) {
 
 /** 删除楼层: 楼层上还有货架时拒绝。 */
 async function removeFloor(floor: WarehouseFloor) {
-  if (floor.racks.length) return ElMessage.warning(t('warehouse.storage_locations_index.message_2215c9f40d12', { value1: String(displayFloorName(floor.name)), value2: String(floor.racks.length) }));
+  if (floor.racks.length) return notify.warning(t('warehouse.storage_locations_index.message_2215c9f40d12', { value1: String(displayFloorName(floor.name)), value2: String(floor.racks.length) }));
   // 楼层上画的区域面积和标注会一起消失 —— 说出来, ⛔ 不做无声的连带删除。
   const drawn = floorZoneShapes(floor).length;
   const marks = floorAnnotations(floor).length;
@@ -640,7 +639,7 @@ async function moveBatch() {
   // ZZ99-NOT-CONFIGURED 返回 200 并写入), 本轮已在后端补上; 前端这一道是同口径的
   // 第二层, 免得再出现 storageLocation 里躺着来源描述的情况。
   if (!layout.value.locations.some((item) => item.code === moveLocation.value)) {
-    return ElMessage.warning(t('warehouse.storage_locations_index.message_a8856531ea62'));
+    return notify.warning(t('warehouse.storage_locations_index.message_a8856531ea62'));
   }
   try {
     const path = batch.finished
@@ -649,16 +648,16 @@ async function moveBatch() {
     await put(path, { storageLocation: moveLocation.value });
     batch.location = moveLocation.value;
     moveDialogVisible.value = false;
-    ElMessage.success(t('warehouse.storage_locations_index.message_54b30d387eaf'));
+    notify.success(t('warehouse.storage_locations_index.message_54b30d387eaf'));
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : t('warehouse.storage_locations_index.message_04f1f4fdd171'));
+    notify.error(error instanceof Error ? error.message : t('warehouse.storage_locations_index.message_04f1f4fdd171'));
   }
 }
 
 async function handleImageUpload(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0];
   if (!file || !factoryId.value) return;
-  if (file.size > 8_000_000) return ElMessage.warning(t('warehouse.storage_locations_index.message_b8ff633baf82'));
+  if (file.size > 8_000_000) return notify.warning(t('warehouse.storage_locations_index.message_b8ff633baf82'));
   const image = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
@@ -706,7 +705,7 @@ async function applyBackgroundOnly() {
     recognizePreviewImage.value = '';
     recognizePreview.value = null;
     recognizeError.value = '';
-    ElMessage.success(t('warehouse.storage_locations_index.message_e259fb873a4c'));
+    notify.success(t('warehouse.storage_locations_index.message_e259fb873a4c'));
   } catch {
     if (createdFloor) {
       layout.value.floors = layout.value.floors.filter((item) => item.id !== createdFloor?.id);
@@ -764,9 +763,9 @@ async function applyRecognizedLayout() {
     recognizeDialogVisible.value = false;
     recognizePreview.value = null;
     recognizePreviewImage.value = '';
-    ElMessage.success(t('warehouse.storage_locations_index.message_9f04e3cf7ab5'));
+    notify.success(t('warehouse.storage_locations_index.message_9f04e3cf7ab5'));
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : t('warehouse.storage_locations_index.message_30673e014f7b'));
+    notify.error(error instanceof Error ? error.message : t('warehouse.storage_locations_index.message_30673e014f7b'));
   } finally {
     loading.value = false;
     if (fileInput.value) fileInput.value.value = '';
@@ -814,10 +813,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main v-loading="loading" class="storage-workspace">
+  <main :aria-busy="loading ? 'true' : undefined" class="storage-workspace">
+    <div v-if="loading" class="storage-loading"><UIcon name="i-lucide-loader-circle" class="animate-spin" /></div>
     <header class="workspace-header">
       <div><h1>{{ t('warehouse.storage_locations_index.text_8cceacb74c3c') }}</h1><span class="muted">{{ t('warehouse.storage_locations_index.message_c759cf74b72d', { value1: layout.zones.length, value2: layout.locations.length }) }}</span></div>
-      <CompatButton :icon="Box" @click="router.push('/warehouse/stocktakes')">{{ t('warehouse.storage_locations_index.action_c960f5010844') }}</CompatButton>
+      <CompatButton icon="i-lucide-box" @click="router.push('/warehouse/stocktakes')">{{ t('warehouse.storage_locations_index.action_c960f5010844') }}</CompatButton>
     </header>
 
     <nav class="workspace-tabs">
@@ -828,27 +828,27 @@ onUnmounted(() => {
 
     <section v-if="activeTab === 'locations'" class="workspace-body">
       <aside class="zone-sidebar">
-        <div class="section-heading"><h2>{{ t('warehouse.storage_locations_index.text_7541a72299e6') }}</h2><CompatButton v-if="canEditLayout" data-activity-action="storage.add-zone" :icon="Plus" circle size="small" :aria-label="t('warehouse.storage_locations_index.aria_label_30bc19b09404')" :title="t('warehouse.storage_locations_index.title_30bc19b09404')" @click="openZoneDialog" /></div>
+        <div class="section-heading"><h2>{{ t('warehouse.storage_locations_index.text_7541a72299e6') }}</h2><CompatButton v-if="canEditLayout" data-activity-action="storage.add-zone" icon="i-lucide-plus" circle size="small" :aria-label="t('warehouse.storage_locations_index.aria_label_30bc19b09404')" :title="t('warehouse.storage_locations_index.title_30bc19b09404')" @click="openZoneDialog" /></div>
         <div v-for="zone in layout.zones" :key="zone.id" class="zone-row" :class="{ selected: zone.id === selectedZoneId }">
           <button class="zone-main" data-activity-action="storage.select-zone" @click="selectedZoneId = zone.id">
             <span class="zone-prefix" :style="{ background: zone.color }">{{ zone.prefix }}</span>
             <span>{{ zone.name }}</span><small>{{ layout.locations.filter(item => item.zoneId === zone.id).length }}</small>
           </button>
-          <CompatButton v-if="canEditLayout" class="row-remove" data-activity-action="storage.delete-zone" link :icon="Delete" :aria-label="t('warehouse.storage_locations_index.message_2c59ee2c6ee6', { value1: String(zone.name) })" :title="t('warehouse.storage_locations_index.message_2c59ee2c6ee6', { value1: String(zone.name) })" @click.stop="removeZone(zone)" />
+          <CompatButton v-if="canEditLayout" class="row-remove" data-activity-action="storage.delete-zone" link icon="i-lucide-trash-2" :aria-label="t('warehouse.storage_locations_index.message_2c59ee2c6ee6', { value1: String(zone.name) })" :title="t('warehouse.storage_locations_index.message_2c59ee2c6ee6', { value1: String(zone.name) })" @click.stop="removeZone(zone)" />
         </div>
         <CompatEmpty v-if="!layout.zones.length" :description="t('warehouse.storage_locations_index.description_44ec0db28057')" :image-size="70" />
       </aside>
 
       <div class="primary-panel">
-        <div class="section-heading"><h2>{{ activeZone?.name || t('warehouse.storage_locations_index.text_669dd509df4c') }}</h2><div class="toolbar"><CompatInput v-model="searchTerm" :prefix-icon="Search" :placeholder="t('warehouse.storage_locations_index.placeholder_2dd0c7682898')" clearable /><CompatButton v-if="canEditLayout" type="primary" :icon="Plus" @click="openLocationDialog">{{ t('warehouse.storage_locations_index.action_a79ad579bc8c') }}</CompatButton></div></div>
-        <div class="location-grid"><article v-for="location in visibleLocations" :key="location.id" class="location-card"><div class="card-top"><strong>{{ location.code }}</strong><span class="card-top-right"><span>{{ countAt(location.code).length }} {{ t('warehouse.storage_locations_index.text_3c7d528881fd') }}</span><CompatButton v-if="canEditLayout" data-activity-action="storage.delete-location" link :icon="Delete" :aria-label="t('warehouse.storage_locations_index.message_e81c91b81027', { value1: String(location.code) })" :title="t('warehouse.storage_locations_index.message_e81c91b81027', { value1: String(location.code) })" @click="removeLocation(location)" /></span></div><div>{{ location.name }}</div><small class="muted">{{ location.notes || (countAt(location.code).length ? t('warehouse.storage_locations_index.message_6ae35221d053', { value1: String(new Set(countAt(location.code).map(item => item.name)).size) }) : t('warehouse.storage_locations_index.text_dae661d17c2d')) }}</small><small v-if="countAt(location.code).length && !warehouseError" class="muted warehouse-occupancy">{{ warehouseSummaryAt(location.code) }}</small></article></div>
+        <div class="section-heading"><h2>{{ activeZone?.name || t('warehouse.storage_locations_index.text_669dd509df4c') }}</h2><div class="toolbar"><CompatInput v-model="searchTerm" class="toolbar-input" prefix-icon="i-lucide-search" :placeholder="t('warehouse.storage_locations_index.placeholder_2dd0c7682898')" clearable /><CompatButton v-if="canEditLayout" type="primary" icon="i-lucide-plus" @click="openLocationDialog">{{ t('warehouse.storage_locations_index.action_a79ad579bc8c') }}</CompatButton></div></div>
+        <div class="location-grid"><article v-for="location in visibleLocations" :key="location.id" class="location-card"><div class="card-top"><strong>{{ location.code }}</strong><span class="card-top-right"><span>{{ countAt(location.code).length }} {{ t('warehouse.storage_locations_index.text_3c7d528881fd') }}</span><CompatButton v-if="canEditLayout" class="row-remove" data-activity-action="storage.delete-location" link icon="i-lucide-trash-2" :aria-label="t('warehouse.storage_locations_index.message_e81c91b81027', { value1: String(location.code) })" :title="t('warehouse.storage_locations_index.message_e81c91b81027', { value1: String(location.code) })" @click="removeLocation(location)" /></span></div><div>{{ location.name }}</div><small class="muted">{{ location.notes || (countAt(location.code).length ? t('warehouse.storage_locations_index.message_6ae35221d053', { value1: String(new Set(countAt(location.code).map(item => item.name)).size) }) : t('warehouse.storage_locations_index.text_dae661d17c2d')) }}</small><small v-if="countAt(location.code).length && !warehouseError" class="muted warehouse-occupancy">{{ warehouseSummaryAt(location.code) }}</small></article></div>
         <CompatEmpty v-if="!visibleLocations.length" :description="t('warehouse.storage_locations_index.description_62379706de99')" :image-size="90" />
       </div>
     </section>
 
     <section v-else-if="activeTab === 'check'" class="stock-panel">
       <div class="category-grid"><button v-for="category in categoryOptions" :key="category" class="category-card" :class="{ selected: category === selectedCategory }" @click="selectCategory(category)"><strong>{{ t(categoryLabels[category]) }}</strong><small>{{ categoryCount(category) }} {{ t('warehouse.storage_locations_index.text_49ccde43a154') }}</small></button></div>
-      <div class="section-heading"><h2>{{ t(categoryLabels[selectedCategory]) }}</h2><div class="toolbar"><CompatInput v-model="searchTerm" :prefix-icon="Search" :placeholder="t('warehouse.storage_locations_index.placeholder_28579bf843d8')" clearable /><CompatSelect v-model="locationFilter" :placeholder="t('warehouse.storage_locations_index.placeholder_7990e5fdd73a')" clearable><CompatOptionGroup v-for="zone in layout.zones" :key="zone.id" :label="`${zone.name} · ${zone.prefix}`"><CompatOption v-for="location in layout.locations.filter(item => item.zoneId === zone.id)" :key="location.id" :label="location.code" :value="location.code" /></CompatOptionGroup></CompatSelect></div></div>
+      <div class="section-heading"><h2>{{ t(categoryLabels[selectedCategory]) }}</h2><div class="toolbar"><CompatInput v-model="searchTerm" class="toolbar-input" prefix-icon="i-lucide-search" :placeholder="t('warehouse.storage_locations_index.placeholder_28579bf843d8')" clearable /><CompatSelect v-model="locationFilter" class="toolbar-select" :placeholder="t('warehouse.storage_locations_index.placeholder_7990e5fdd73a')" clearable><CompatOptionGroup v-for="zone in layout.zones" :key="zone.id" :label="`${zone.name} · ${zone.prefix}`"><CompatOption v-for="location in layout.locations.filter(item => item.zoneId === zone.id)" :key="location.id" :label="location.code" :value="location.code" /></CompatOptionGroup></CompatSelect></div></div>
       <div class="material-grid"><button v-for="material in visibleMaterials" :key="material.name" class="material-card" :class="{ selected: selectedMaterial === material.name }" @click="selectedMaterial = material.name"><strong>{{ material.name }}</strong><small v-if="material.unnamed" class="unnamed-tag">{{ t('warehouse.storage_locations_index.text_d389fba21e97') }}</small><span class="quantity">{{ formatQuantity(material.quantity) }} <small>{{ material.unit }}</small></span><span class="card-foot"><small>{{ material.entries.length }} {{ t('warehouse.storage_locations_index.text_620226469b1a') }}</small><small>{{ material.maxAge === null ? t('warehouse.storage_locations_index.text_4f5a2492f7fb') : t('warehouse.storage_locations_index.message_5ad61bb3fac2', { value1: String(material.maxAge) }) }}</small></span></button></div>
       <div v-if="materials.length > visibleMaterialCount" class="load-more-materials"><span>{{ t('warehouse.storage_locations_index.text_326fee0b9058') }} {{ visibleMaterials.length }} / {{ materials.length }} {{ t('warehouse.storage_locations_index.text_49ccde43a154') }}</span><UButton color="neutral" variant="outline" @click="visibleMaterialCount += 36">{{ t('warehouse.storage_locations_index.action_331af79f34e7') }}</UButton></div>
       <CompatEmpty v-if="!inventoryError && !materials.length" :description="t('warehouse.storage_locations_index.description_b0f8a0549006')" :image-size="75" />
@@ -859,18 +859,18 @@ onUnmounted(() => {
       <div class="map-toolbar">
         <div>
           <CompatRadioGroup v-model="selectedFloorId"><CompatRadioButton v-for="floor in layout.floors" :key="floor.id" :value="floor.id">{{ displayFloorName(floor.name) }}</CompatRadioButton></CompatRadioGroup>
-          <CompatButton v-if="canEditLayout" link :icon="Plus" @click="addFloor">{{ t('warehouse.storage_locations_index.action_ce3b386bd714') }}</CompatButton>
-          <CompatButton v-if="canEditLayout && activeFloor" data-activity-action="storage.delete-floor" link :icon="Delete" :aria-label="t('warehouse.storage_locations_index.message_d744d0a49097', { value1: String(displayFloorName(activeFloor.name)) })" :title="t('warehouse.storage_locations_index.message_d744d0a49097', { value1: String(displayFloorName(activeFloor.name)) })" @click="removeFloor(activeFloor)" />
+          <CompatButton v-if="canEditLayout" link icon="i-lucide-plus" @click="addFloor">{{ t('warehouse.storage_locations_index.action_ce3b386bd714') }}</CompatButton>
+          <CompatButton v-if="canEditLayout && activeFloor" data-activity-action="storage.delete-floor" link icon="i-lucide-trash-2" :aria-label="t('warehouse.storage_locations_index.message_d744d0a49097', { value1: String(displayFloorName(activeFloor.name)) })" :title="t('warehouse.storage_locations_index.message_d744d0a49097', { value1: String(displayFloorName(activeFloor.name)) })" @click="removeFloor(activeFloor)" />
         </div>
         <div class="toolbar">
           <!-- 全屏面板高于默认传送到 body 的弹层；选项留在面板内才能点到。 -->
-          <CompatSelect v-model="selectedZoneId" :placeholder="t('warehouse.storage_locations_index.placeholder_8b34c0fd32be')" :teleported="false"><CompatOption v-for="zone in layout.zones" :key="zone.id" :label="`${zone.name} · ${zone.prefix}`" :value="zone.id" /></CompatSelect>
-          <CompatButton v-if="canEditLayout" :icon="Grid" @click="addRack">{{ t('warehouse.storage_locations_index.action_c054041d7bc4') }}</CompatButton>
-          <CompatButton v-if="canEditLayout" :icon="Upload" @click="fileInput?.click()">{{ t('warehouse.storage_locations_index.action_bff3c553a963') }}</CompatButton>
+          <CompatSelect v-model="selectedZoneId" class="toolbar-select" :placeholder="t('warehouse.storage_locations_index.placeholder_8b34c0fd32be')" :teleported="false"><CompatOption v-for="zone in layout.zones" :key="zone.id" :label="`${zone.name} · ${zone.prefix}`" :value="zone.id" /></CompatSelect>
+          <CompatButton v-if="canEditLayout" icon="i-lucide-grid-2x2" @click="addRack">{{ t('warehouse.storage_locations_index.action_c054041d7bc4') }}</CompatButton>
+          <CompatButton v-if="canEditLayout" icon="i-lucide-upload" @click="fileInput?.click()">{{ t('warehouse.storage_locations_index.action_bff3c553a963') }}</CompatButton>
           <input ref="fileInput" type="file" accept="image/*" hidden @change="handleImageUpload">
           <AiUploadHint v-if="canEditLayout" />
-          <CompatButton v-if="!mapFullscreen" type="primary" :icon="FullScreen" @click="openMapFullscreen">{{ mapFullscreenLabel }}</CompatButton>
-          <CompatButton v-else :icon="Close" @click="closeMapFullscreen">{{ t('warehouse.storage_locations_index.action_0f1505b6ad3f') }}</CompatButton>
+          <CompatButton v-if="!mapFullscreen" type="primary" icon="i-lucide-maximize-2" @click="openMapFullscreen">{{ mapFullscreenLabel }}</CompatButton>
+          <CompatButton v-else icon="i-lucide-x" @click="closeMapFullscreen">{{ t('warehouse.storage_locations_index.action_0f1505b6ad3f') }}</CompatButton>
         </div>
       </div>
 
@@ -897,7 +897,7 @@ onUnmounted(() => {
         <div class="tool-group">
           <UCheckbox v-model="showAnnotations"><template #label>{{ t('warehouse.storage_locations_index.text_e329e0732d86') }}</template></UCheckbox>
           <UButton v-if="canEditLayout && mapTool === 'polygon'" variant="link" color="primary" @click="overlayRef?.finishPolygon()">{{ t('warehouse.storage_locations_index.action_f6043e4b66ba') }}</UButton>
-          <CompatButton v-if="canEditLayout && mapSelection" link type="danger" :icon="Delete" @click="removeSelectedShape">{{ t('warehouse.storage_locations_index.action_469f67cf665e') }}</CompatButton>
+          <CompatButton v-if="canEditLayout && mapSelection" link type="danger" icon="i-lucide-trash-2" @click="removeSelectedShape">{{ t('warehouse.storage_locations_index.action_469f67cf665e') }}</CompatButton>
         </div>
         <span class="muted map-hint">{{ mapHint }}</span>
       </div>
@@ -923,9 +923,9 @@ onUnmounted(() => {
             <!-- Controls 必须排在叠加层**之后** —— 两者同为 z-index:5, 后写的在上, 否则落笔状态下缩放按钮被盖住点不到 -->
             <Controls position="bottom-left" />
           </VueFlow>
-          <CompatEmpty v-else :description="t('warehouse.storage_locations_index.description_a7ba53ec2ad9')" :image-size="100" />
+          <CompatEmpty v-else class="canvas-empty" :description="t('warehouse.storage_locations_index.description_a7ba53ec2ad9')" :image-size="100" />
           <button v-if="!mapFullscreen && activeFloor" type="button" class="canvas-expand" :aria-label="mapFullscreenAriaLabel" :title="mapFullscreenAriaLabel" @click="openMapFullscreen">
-            <span><FullScreen /></span><span>{{ mapFullscreenLabel }}</span>
+            <UIcon name="i-lucide-maximize-2" /><span>{{ mapFullscreenLabel }}</span>
           </button>
         </div>
 
@@ -949,16 +949,16 @@ onUnmounted(() => {
             <small class="muted">{{ t('warehouse.storage_locations_index.text_e332683afc8a') }}</small>
           </div>
           <template v-if="activeRack">
-            <div class="section-heading"><h2>{{ displayRackName(activeRack.name) }}</h2><CompatButton v-if="canEditLayout" data-activity-action="storage.delete-rack" link :icon="Delete" :aria-label="t('warehouse.storage_locations_index.message_d744d0a49097', { value1: String(displayRackName(activeRack.name)) })" :title="t('warehouse.storage_locations_index.message_d744d0a49097', { value1: String(displayRackName(activeRack.name)) })" @click="removeRack(activeRack)" /></div>
+            <div class="section-heading"><h2>{{ displayRackName(activeRack.name) }}</h2><CompatButton v-if="canEditLayout" data-activity-action="storage.delete-rack" link icon="i-lucide-trash-2" :aria-label="t('warehouse.storage_locations_index.message_d744d0a49097', { value1: String(displayRackName(activeRack.name)) })" :title="t('warehouse.storage_locations_index.message_d744d0a49097', { value1: String(displayRackName(activeRack.name)) })" @click="removeRack(activeRack)" /></div>
             <span class="muted">{{ layout.zones.find(z => z.id === activeRack!.zoneId)?.name || t('warehouse.storage_locations_index.text_d1401d1ed5c2') }} · {{ activeRack.levels }} {{ t('warehouse.storage_locations_index.text_b6fd20c013e9') }}</span>
             <p v-if="activeRackWarning" class="rack-warning-detail">{{ t('warehouse.storage_locations_index.message_3448cf4eb58f', { value1: activeRackWarning.otherZone.name, value2: layout.zones.find(z => z.id === activeRack!.zoneId)?.name || t('warehouse.storage_locations_index.text_d1401d1ed5c2') }) }}</p>
             <div class="shelf-stack">
               <div v-for="level in Array.from({ length: activeRack.levels }, (_, index) => activeRack!.levels - index)" :key="level" class="shelf-level">
                 <span class="level-number">{{ level }}F</span>
                 <div class="shelf-content">
-                  <div v-for="location in activeRackLocations.filter(item => item.level === level)" :key="location.id" class="shelf-location"><strong>{{ location.code }}</strong><small>{{ inventoryError ? t('warehouse.storage_locations_index.text_6f4334e257f2') : t('warehouse.storage_locations_index.message_4a9466197e7f', { value1: String(countAt(location.code).length) }) }}</small><small v-if="!inventoryError && countAt(location.code)[0]">{{ formatAge(countAt(location.code)[0]?.inboundDate) }}</small><CompatButton v-if="canEditLayout" link :icon="Delete" :aria-label="t('warehouse.storage_locations_index.message_9803ae4dc61c', { value1: String(location.code) })" :title="t('warehouse.storage_locations_index.message_9803ae4dc61c', { value1: String(location.code) })" @click="unbindLocation(location)" /></div>
+                  <div v-for="location in activeRackLocations.filter(item => item.level === level)" :key="location.id" class="shelf-location"><strong>{{ location.code }}</strong><small>{{ inventoryError ? t('warehouse.storage_locations_index.text_6f4334e257f2') : t('warehouse.storage_locations_index.message_4a9466197e7f', { value1: String(countAt(location.code).length) }) }}</small><small v-if="!inventoryError && countAt(location.code)[0]">{{ formatAge(countAt(location.code)[0]?.inboundDate) }}</small><CompatButton v-if="canEditLayout" class="row-remove" link icon="i-lucide-trash-2" :aria-label="t('warehouse.storage_locations_index.message_9803ae4dc61c', { value1: String(location.code) })" :title="t('warehouse.storage_locations_index.message_9803ae4dc61c', { value1: String(location.code) })" @click="unbindLocation(location)" /></div>
                   <!-- @vue-generic {string} -->
-                  <CompatDropdown v-if="canEditLayout" trigger="click" :teleported="false" @command="(id: string) => { const location = layout.locations.find(item => item.id === id); if (location) bindLocation(location, level); }"><CompatButton text :icon="Plus">{{ t('warehouse.storage_locations_index.action_5c6877179f34') }}</CompatButton><template #dropdown><CompatDropdownMenu><CompatDropdownItem v-for="location in layout.locations.filter(item => item.zoneId === activeRack!.zoneId && !item.rackId)" :key="location.id" :command="location.id">{{ location.code }}</CompatDropdownItem></CompatDropdownMenu></template></CompatDropdown>
+                  <CompatDropdown v-if="canEditLayout" trigger="click" :teleported="false" @command="(id: string) => { const location = layout.locations.find(item => item.id === id); if (location) bindLocation(location, level); }"><CompatButton text icon="i-lucide-plus">{{ t('warehouse.storage_locations_index.action_5c6877179f34') }}</CompatButton><template #dropdown><CompatDropdownMenu><CompatDropdownItem v-for="location in layout.locations.filter(item => item.zoneId === activeRack!.zoneId && !item.rackId)" :key="location.id" :command="location.id">{{ location.code }}</CompatDropdownItem></CompatDropdownMenu></template></CompatDropdown>
                 </div>
               </div>
             </div>
@@ -993,7 +993,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.storage-workspace{--ink:#17243a;--muted:#72809a;--line:#e5eaf2;--blue:var(--cs-primary);padding:28px 32px;color:var(--ink);font-size:15px;background:#f7f9fc;min-height:calc(100vh - 88px)}.workspace-header,.section-heading,.toolbar,.card-top,.card-foot,.map-toolbar{display:flex;align-items:center;justify-content:space-between}.workspace-header{margin-bottom:22px}.workspace-header h1{font-size:24px;margin:0 0 6px;font-weight:700}.muted,small{color:var(--muted);font-size:13px}.workspace-tabs{display:flex;gap:28px;border-bottom:1px solid var(--line);margin-bottom:22px}.workspace-tabs button{padding:14px 2px;background:none;border:0;color:var(--muted);font-size:15px;cursor:pointer}.workspace-tabs button.active{color:var(--blue);border-bottom:2px solid var(--blue);font-weight:600}.workspace-body{display:grid;grid-template-columns:245px minmax(0,1fr);gap:20px}.zone-sidebar,.primary-panel,.stock-panel,.map-panel,.rack-detail{background:white;border:1px solid var(--line);border-radius:14px;padding:20px}.section-heading{margin-bottom:18px}.section-heading h2,.rack-detail h2{font-size:17px;margin:0}.zone-row{width:100%;display:flex;align-items:center;gap:11px;padding:11px 10px;margin:5px 0;border:1px solid transparent;border-radius:10px;background:white;text-align:left;color:var(--ink);font-size:14px;cursor:pointer}.zone-row.selected,.material-card.selected,.category-card.selected{background:#eff6ff;border-color:#bfd7ff}.zone-row small{margin-left:auto}.zone-prefix{display:grid;place-items:center;width:37px;height:32px;border-radius:8px;font-weight:650}.toolbar{gap:10px}.toolbar .el-input{width:220px}.toolbar .el-select{width:180px}.location-grid,.material-grid,.batch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:13px}.location-card,.material-card,.batch-card{min-height:112px;padding:15px;border:1px solid var(--line);border-radius:12px;background:white;text-align:left}.location-card .card-top,.batch-card .card-top{margin-bottom:11px}.location-card strong,.batch-card strong{font-size:16px}.location-card>div:nth-child(2){margin-bottom:7px}.category-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:25px}.category-card,.material-card{cursor:pointer}.category-card{padding:15px;border:1px solid var(--line);border-radius:11px;background:white;text-align:left}.category-card strong,.category-card small,.material-card strong,.material-card>.quantity{display:block}.category-card strong{font-size:16px;margin-bottom:6px}.material-card>.quantity,.batch-card>.quantity{font-size:22px;font-weight:700;margin:13px 0}.material-card .quantity small,.batch-card .quantity small{font-weight:400}.card-foot{font-size:13px;color:#526176}.batch-heading{margin-top:27px;padding-top:20px;border-top:1px solid var(--line)}.map-toolbar{gap:12px;margin-bottom:15px}.map-columns{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:15px}.canvas-shell{position:relative;height:340px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background-size:contain;background-position:center;background-repeat:no-repeat}.canvas-shell>.el-empty{height:100%}.rack-detail{padding:17px}.rack-detail h2{margin-bottom:7px}.shelf-stack{margin-top:22px}.shelf-level{display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;margin:9px 0}.level-number{padding-top:12px;color:var(--muted);font-size:12px}.shelf-content{min-height:74px;padding:9px;background:var(--cs-surface-subtle);border:1px solid #e5eaf2;border-bottom:3px solid #94a3b8;border-radius:8px}.shelf-location{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}.shelf-location strong{font-size:14px}.zone-row{display:flex;align-items:center;gap:4px;padding:0 4px 0 0;margin:5px 0;border:1px solid transparent;border-radius:10px;background:white}.zone-main{flex:1;min-width:0;display:flex;align-items:center;gap:11px;padding:11px 6px 11px 10px;border:0;border-radius:10px;background:none;text-align:left;color:var(--ink);font-size:14px;cursor:pointer}.zone-main small{margin-left:auto}.zone-row .row-remove,.location-card .el-button.is-link,.shelf-location .el-button.is-link{color:var(--muted);padding:0 2px}.zone-row .row-remove:hover,.location-card .el-button.is-link:hover,.shelf-location .el-button.is-link:hover{color:#d03050}.card-top-right{display:flex;align-items:center;gap:6px}.material-card,.batch-card,.location-card{min-width:0;overflow:hidden}.material-card>.quantity,.batch-card>.quantity,.material-card strong,.batch-card strong,.location-card strong{overflow-wrap:anywhere;word-break:break-word}.unnamed-tag{display:block;margin-top:4px;color:#b26a00;font-size:12px}.bad-location{color:#d03050}.rack-detail .section-heading{margin-bottom:0}.recognize-note{margin:0 0 12px}.recognize-list{margin:0 0 14px;padding-left:18px}.recognize-list li{margin:4px 0}.recognize-preview{display:block;width:100%;max-height:260px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:var(--cs-surface-subtle)}.canvas-expand{position:absolute;top:10px;right:10px;z-index:20;display:flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.94);color:var(--blue);font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 1px 4px rgba(23,36,58,.12)}.canvas-expand:hover{background:#eff6ff}.map-panel.is-fullscreen{position:fixed;inset:0;z-index:2400;margin:0;border:0;border-radius:0;padding:16px 22px 20px;background:white;display:flex;flex-direction:column;overflow:auto}.map-panel.is-fullscreen .map-columns{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) 320px}.map-panel.is-fullscreen .canvas-shell{height:100%;min-height:420px}.draw-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:13px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--cs-surface-subtle)}.tool-group{display:flex;align-items:center;gap:7px}.tool-button{padding:6px 13px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font-size:13px;cursor:pointer}.tool-button.active{background:var(--blue);border-color:var(--blue);color:white;font-weight:600}.tool-button:disabled,.color-swatch:disabled{opacity:.5;cursor:not-allowed}.color-swatch{width:22px;height:22px;border:2px solid white;border-radius:50%;outline:1px solid var(--line);cursor:pointer}.color-swatch.active{outline:2px solid var(--blue);outline-offset:1px}.map-hint{margin-left:auto}.unplaced-zones{margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--line)}.unplaced-zones h3{margin:0 0 9px;font-size:14px}.chip-row{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:7px}.place-zone-chip{padding:6px 11px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:13px;cursor:pointer}.place-zone-chip:hover{border-color:#bfd7ff}@media(max-width:1050px){.storage-workspace{padding:20px}.workspace-body{grid-template-columns:205px minmax(0,1fr)}.map-columns{grid-template-columns:1fr}.canvas-shell{height:280px}.map-panel.is-fullscreen .map-columns{grid-template-columns:1fr}.map-panel.is-fullscreen .canvas-shell{height:58vh}.toolbar .el-input{width:160px}.category-grid{grid-template-columns:repeat(2,1fr)}}
+.storage-workspace{position:relative;--ink:var(--cs-text);--muted:var(--cs-muted);--line:var(--cs-border);--blue:var(--cs-primary);padding:28px 32px;color:var(--ink);font-size:15px;background:var(--cs-bg);min-height:calc(100vh - 88px)}.storage-loading{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--cs-surface) 70%,transparent);color:var(--cs-muted);font-size:24px}.workspace-header,.section-heading,.toolbar,.card-top,.card-foot,.map-toolbar{display:flex;align-items:center;justify-content:space-between}.workspace-header{margin-bottom:22px}.workspace-header h1{font-size:24px;margin:0 0 6px;font-weight:700}.muted,small{color:var(--muted);font-size:13px}.workspace-tabs{display:flex;gap:28px;border-bottom:1px solid var(--line);margin-bottom:22px}.workspace-tabs button{padding:14px 2px;background:none;border:0;color:var(--muted);font-size:15px;cursor:pointer}.workspace-tabs button.active{color:var(--blue);border-bottom:2px solid var(--blue);font-weight:600}.workspace-body{display:grid;grid-template-columns:245px minmax(0,1fr);gap:20px}.zone-sidebar,.primary-panel,.stock-panel,.map-panel,.rack-detail{background:var(--cs-surface);border:1px solid var(--line);border-radius:14px;padding:20px}.section-heading{margin-bottom:18px}.section-heading h2,.rack-detail h2{font-size:17px;margin:0}.zone-row{width:100%;display:flex;align-items:center;gap:11px;padding:11px 10px;margin:5px 0;border:1px solid transparent;border-radius:10px;background:var(--cs-surface);text-align:left;color:var(--ink);font-size:14px;cursor:pointer}.zone-row.selected,.material-card.selected,.category-card.selected{background:var(--cs-primary-soft);border-color:color-mix(in srgb,var(--cs-primary) 35%,var(--cs-surface))}.zone-row small{margin-left:auto}.zone-prefix{display:grid;place-items:center;width:37px;height:32px;border-radius:8px;font-weight:650}.toolbar{gap:10px}.toolbar-input{width:220px}.toolbar-select{width:180px}.location-grid,.material-grid,.batch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:13px}.location-card,.material-card,.batch-card{min-height:112px;padding:15px;border:1px solid var(--line);border-radius:12px;background:var(--cs-surface);text-align:left}.location-card .card-top,.batch-card .card-top{margin-bottom:11px}.location-card strong,.batch-card strong{font-size:16px}.location-card>div:nth-child(2){margin-bottom:7px}.category-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:25px}.category-card,.material-card{cursor:pointer}.category-card{padding:15px;border:1px solid var(--line);border-radius:11px;background:var(--cs-surface);text-align:left}.category-card strong,.category-card small,.material-card strong,.material-card>.quantity{display:block}.category-card strong{font-size:16px;margin-bottom:6px}.material-card>.quantity,.batch-card>.quantity{font-size:22px;font-weight:700;margin:13px 0}.material-card .quantity small,.batch-card .quantity small{font-weight:400}.card-foot{font-size:13px;color:var(--cs-muted)}.batch-heading{margin-top:27px;padding-top:20px;border-top:1px solid var(--line)}.map-toolbar{gap:12px;margin-bottom:15px}.map-columns{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:15px}.canvas-shell{position:relative;height:340px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background-size:contain;background-position:center;background-repeat:no-repeat}.canvas-shell>.canvas-empty{height:100%}.rack-detail{padding:17px}.rack-detail h2{margin-bottom:7px}.shelf-stack{margin-top:22px}.shelf-level{display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;margin:9px 0}.level-number{padding-top:12px;color:var(--muted);font-size:12px}.shelf-content{min-height:74px;padding:9px;background:var(--cs-surface-subtle);border:1px solid var(--cs-border);border-bottom:3px solid var(--cs-muted);border-radius:8px}.shelf-location{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}.shelf-location strong{font-size:14px}.zone-row{display:flex;align-items:center;gap:4px;padding:0 4px 0 0;margin:5px 0;border:1px solid transparent;border-radius:10px;background:var(--cs-surface)}.zone-main{flex:1;min-width:0;display:flex;align-items:center;gap:11px;padding:11px 6px 11px 10px;border:0;border-radius:10px;background:none;text-align:left;color:var(--ink);font-size:14px;cursor:pointer}.zone-main small{margin-left:auto}.row-remove{color:var(--muted);padding:0 2px}.row-remove:hover{color:var(--cs-danger)}.card-top-right{display:flex;align-items:center;gap:6px}.material-card,.batch-card,.location-card{min-width:0;overflow:hidden}.material-card>.quantity,.batch-card>.quantity,.material-card strong,.batch-card strong,.location-card strong{overflow-wrap:anywhere;word-break:break-word}.unnamed-tag{display:block;margin-top:4px;color:var(--cs-warning);font-size:12px}.bad-location{color:var(--cs-danger)}.rack-detail .section-heading{margin-bottom:0}.recognize-note{margin:0 0 12px}.recognize-list{margin:0 0 14px;padding-left:18px}.recognize-list li{margin:4px 0}.recognize-preview{display:block;width:100%;max-height:260px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:var(--cs-surface-subtle)}.canvas-expand{position:absolute;top:10px;right:10px;z-index:20;display:flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.94);color:var(--blue);font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 1px 4px rgba(23,36,58,.12)}.canvas-expand:hover{background:var(--cs-primary-soft)}.map-panel.is-fullscreen{position:fixed;inset:0;z-index:2400;margin:0;border:0;border-radius:0;padding:16px 22px 20px;background:var(--cs-surface);display:flex;flex-direction:column;overflow:auto}.map-panel.is-fullscreen .map-columns{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) 320px}.map-panel.is-fullscreen .canvas-shell{height:100%;min-height:420px}.draw-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:13px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--cs-surface-subtle)}.tool-group{display:flex;align-items:center;gap:7px}.tool-button{padding:6px 13px;border:1px solid var(--line);border-radius:8px;background:var(--cs-surface);color:var(--ink);font-size:13px;cursor:pointer}.tool-button.active{background:var(--blue);border-color:var(--blue);color:white;font-weight:600}.tool-button:disabled,.color-swatch:disabled{opacity:.5;cursor:not-allowed}.color-swatch{width:22px;height:22px;border:2px solid white;border-radius:50%;outline:1px solid var(--line);cursor:pointer}.color-swatch.active{outline:2px solid var(--blue);outline-offset:1px}.map-hint{margin-left:auto}.unplaced-zones{margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--line)}.unplaced-zones h3{margin:0 0 9px;font-size:14px}.chip-row{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:7px}.place-zone-chip{padding:6px 11px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:13px;cursor:pointer}.place-zone-chip:hover{border-color:color-mix(in srgb,var(--cs-primary) 35%,var(--cs-surface))}@media(max-width:1050px){.storage-workspace{padding:20px}.workspace-body{grid-template-columns:205px minmax(0,1fr)}.map-columns{grid-template-columns:1fr}.canvas-shell{height:280px}.map-panel.is-fullscreen .map-columns{grid-template-columns:1fr}.map-panel.is-fullscreen .canvas-shell{height:58vh}.toolbar-input{width:160px}.category-grid{grid-template-columns:repeat(2,1fr)}}
 .inventory-load-error{margin-bottom:16px}
 .load-more-materials{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:18px;color:var(--muted);font-size:13px}
 .workspace-tabs button:disabled{opacity:.5;cursor:not-allowed}

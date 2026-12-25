@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CompatAlert, CompatDialog, CompatForm, CompatFormItem, CompatInput, CompatOption, CompatSelect } from '@/components/compat';
-import { ElMessage } from 'element-plus';
+import { useWarehouseFeedback } from '../warehouseFeedback';
 
 import { useT } from '@/i18n-pilot/useT';
 const { t, zh } = useT();
@@ -37,6 +37,7 @@ const emit = defineEmits<{
   (e: 'merged'): void;
 }>();
 
+const { notify } = useWarehouseFeedback();
 const router = useRouter();
 
 const otherReasonKey = 'warehouse.materialmergedialog.label_d2909f1647e7';
@@ -169,10 +170,10 @@ async function handleConfirm(): Promise<void> {
   submitting.value = true;
   try {
     const result = await mergeMaterial(props.factoryId, props.material.id, masterId.value, reasonValue.value || undefined);
-    ElMessage.success(t('warehouse.materialmergedialog.message_f4ea59fb3c53', { value1: String(oldName), value2: String(masterName) }));
+    notify.success(t('warehouse.materialmergedialog.message_f4ea59fb3c53', { value1: String(oldName), value2: String(masterName) }));
     const notes = result?.data?.replaced?.notes ?? [];
     if (notes.length > 0) {
-      ElMessage({ message: notes.join('；'), type: 'warning', duration: 0, showClose: true });
+      notify.warning({ message: notes.join('；'), duration: 0, showClose: true });
     }
     visible.value = false;
     emit('merged');
@@ -220,7 +221,8 @@ async function handleConfirm(): Promise<void> {
       </CompatFormItem>
     </CompatForm>
 
-    <div v-loading="checking" class="merge-check">
+    <div class="merge-check" :aria-busy="checking ? 'true' : undefined">
+      <div v-if="checking" class="merge-loading"><UIcon name="i-lucide-loader-circle" class="animate-spin" /></div>
       <CompatAlert v-if="checkError" type="error" :closable="false" show-icon :title="checkError" data-test="merge-error" />
 
       <template v-if="check">
@@ -312,13 +314,14 @@ async function handleConfirm(): Promise<void> {
 .merge-form { margin-top: 12px; }
 .opt-meta { float: right; color: var(--cs-muted); font-size: 12px; }
 .merge-check { min-height: 8px; }
+.merge-loading { display: flex; justify-content: center; padding: 8px 0; color: var(--cs-muted); }
 .merge-block { margin: 8px 0; color: var(--cs-muted); }
 .merge-warning { margin: 6px 0; }
-.merge-blockers { margin: 8px 0; padding: 8px 12px; border: 1px solid #fbc4c4; background: var(--cs-danger-soft); border-radius: 4px; }
+.merge-blockers { margin: 8px 0; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--cs-danger) 35%, var(--cs-surface)); background: var(--cs-danger-soft); border-radius: 4px; }
 .blockers-title { color: var(--cs-danger); font-weight: 600; margin-bottom: 6px; }
-.blocker { padding: 6px 0; border-top: 1px dashed #fbc4c4; }
+.blocker { padding: 6px 0; border-top: 1px dashed color-mix(in srgb, var(--cs-danger) 35%, var(--cs-surface)); }
 .blocker:first-of-type { border-top: 0; }
-.blocker-message { color: #c45656; font-weight: 600; }
+.blocker-message { color: var(--cs-danger); font-weight: 600; }
 .blocker-items { margin: 4px 0; padding-left: 20px; color: var(--cs-muted); }
 .blocker-hint { color: var(--cs-muted); font-size: 13px; }
 </style>

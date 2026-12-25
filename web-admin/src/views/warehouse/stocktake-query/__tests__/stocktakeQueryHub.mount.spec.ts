@@ -46,6 +46,7 @@ vi.mock('@/api/request', () => ({
   post: (...args: unknown[]) => apiPost(...args),
   put: (...args: unknown[]) => apiPut(...args),
 }));
+vi.mock('@nuxt/ui/composables/useToast', () => ({ useToast: () => ({ add: vi.fn() }) }));
 
 import StocktakeQueryHub from '../index.vue';
 import WarehouseStocktakes from '@/views/warehouse/stocktakes/index.vue';

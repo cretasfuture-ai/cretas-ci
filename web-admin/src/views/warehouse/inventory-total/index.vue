@@ -17,11 +17,12 @@ import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
-import { ElMessage } from 'element-plus';
+import { useWarehouseFeedback } from '../warehouseFeedback';
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { formatAmount, fmtQty } from '@/utils/tableFormatters';
 import { sumStockValue } from './stockValueSum';
 import FinishedGoodsSummary from './FinishedGoodsSummary.vue';
+const { notify } = useWarehouseFeedback();
 const inventoryKind = ref('materials');
 const KIND_ITEMS = [
   { label: '原料库存', value: 'materials' },
@@ -82,7 +83,7 @@ async function loadData() {
     } else if (resp.success === false) {
       // 防呆 4 位一体: 原样显示后端 message, 不吞错。
       loadError.value = resp.message || '加载总库存失败';
-      ElMessage.error(loadError.value);
+      notify.error(loadError.value);
       tableData.value = [];
     }
   } catch (e: unknown) {
@@ -91,7 +92,7 @@ async function loadData() {
         ? String((e as { message?: unknown }).message ?? '')
         : '';
     loadError.value = msg || '加载总库存失败, 请稍后重试';
-    ElMessage.error(loadError.value);
+    notify.error(loadError.value);
     tableData.value = [];
     console.error('加载总库存失败:', e);
   } finally {

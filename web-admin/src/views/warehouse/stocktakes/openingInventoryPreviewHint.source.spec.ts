@@ -15,7 +15,7 @@ describe('opening inventory preview-before-confirm contract', () => {
   });
 
   it('keeps the disabled reason discoverable by mouse and keyboard focus', () => {
-    expect(source).toContain('<el-tooltip :content="bulkConfirmDisabledReason"');
+    expect(source).toContain('<CompatTooltip :content="bulkConfirmDisabledReason"');
     expect(source).toContain(':disabled="!bulkConfirmDisabledReason"');
     expect(source).toContain(':tabindex="bulkConfirmDisabledReason ? 0 : -1"');
     expect(source).toContain(':aria-label="bulkConfirmDisabledReason || undefined"');

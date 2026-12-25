@@ -25,24 +25,19 @@ vi.mock('@/api/request', () => ({
   put: (...args: unknown[]) => harness.put(...args),
   default: { get: (...args: unknown[]) => harness.get(...args) },
 }));
-vi.mock('element-plus', () => {
-  const ElMessage = Object.assign(
-    (...args: unknown[]) => harness.error(...args),
-    {
+vi.mock('../../warehouseFeedback', () => ({
+  useWarehouseFeedback: () => ({
+    notify: {
       success: (...args: unknown[]) => harness.success(...args),
       error: (...args: unknown[]) => harness.error(...args),
       warning: vi.fn(),
       info: vi.fn(),
     },
-  );
-  return {
-    ElMessage,
-    ElMessageBox: {
-      prompt: (...args: unknown[]) => harness.prompt(...args),
-      confirm: vi.fn().mockResolvedValue('confirm'),
-    },
-  };
-});
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn(),
+    promptBox: (...args: unknown[]) => harness.prompt(...args),
+  }),
+}));
 
 import StocktakePage from '../index.vue';
 
@@ -89,30 +84,38 @@ const PassThrough = (name: string) => defineComponent({
 });
 
 const stubs = {
-  ElTable: ElTableStub,
-  ElTableColumn: ElTableColumnStub,
-  ElButton: ElButtonStub,
-  ElCard: PassThrough('ElCard'),
-  ElTag: PassThrough('ElTag'),
-  ElSelect: PassThrough('ElSelect'),
-  ElOption: PassThrough('ElOption'),
-  ElPagination: PassThrough('ElPagination'),
-  ElDialog: PassThrough('ElDialog'),
-  ElForm: PassThrough('ElForm'),
-  ElFormItem: PassThrough('ElFormItem'),
-  ElDescriptions: PassThrough('ElDescriptions'),
-  ElDescriptionsItem: PassThrough('ElDescriptionsItem'),
-  ElInput: PassThrough('ElInput'),
-  ElInputNumber: PassThrough('ElInputNumber'),
-  ElAlert: ElAlertStub,
-  ElLink: ElButtonStub,
-  ElText: PassThrough('ElText'),
-  ElCollapse: PassThrough('ElCollapse'),
-  ElCollapseItem: PassThrough('ElCollapseItem'),
-  ElRadioGroup: PassThrough('ElRadioGroup'),
-  ElRadio: PassThrough('ElRadio'),
-  ElDatePicker: PassThrough('ElDatePicker'),
-  ElUpload: PassThrough('ElUpload'),
+  CompatTable: ElTableStub,
+  CompatTableColumn: ElTableColumnStub,
+  CompatButton: ElButtonStub,
+  UCard: PassThrough('UCard'),
+  UIcon: PassThrough('UIcon'),
+  CompatTag: PassThrough('CompatTag'),
+  CompatSelect: PassThrough('CompatSelect'),
+  CompatOption: PassThrough('CompatOption'),
+  CompatPagination: PassThrough('CompatPagination'),
+  CompatDialog: PassThrough('CompatDialog'),
+  CompatForm: PassThrough('CompatForm'),
+  CompatFormItem: PassThrough('CompatFormItem'),
+  CompatDescriptions: PassThrough('CompatDescriptions'),
+  CompatDescriptionsItem: PassThrough('CompatDescriptionsItem'),
+  CompatInput: PassThrough('CompatInput'),
+  CompatInputNumber: PassThrough('CompatInputNumber'),
+  CompatAlert: ElAlertStub,
+  CompatLink: ElButtonStub,
+  CompatText: PassThrough('CompatText'),
+  CompatCollapse: PassThrough('CompatCollapse'),
+  CompatCollapseItem: PassThrough('CompatCollapseItem'),
+  CompatRadioGroup: PassThrough('CompatRadioGroup'),
+  CompatRadioButton: PassThrough('CompatRadioButton'),
+  CompatRadio: PassThrough('CompatRadio'),
+  CompatCheckbox: PassThrough('CompatCheckbox'),
+  CompatDivider: PassThrough('CompatDivider'),
+  CompatEmpty: PassThrough('CompatEmpty'),
+  CompatPopover: PassThrough('CompatPopover'),
+  CompatTabs: PassThrough('CompatTabs'),
+  CompatTabPane: PassThrough('CompatTabPane'),
+  CompatDatePicker: PassThrough('CompatDatePicker'),
+  CompatTooltip: PassThrough('CompatTooltip'),
 };
 
 const approvedRow = {

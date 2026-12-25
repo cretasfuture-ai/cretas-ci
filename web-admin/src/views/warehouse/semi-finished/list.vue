@@ -2,7 +2,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
-import { ElMessage } from 'element-plus';
+import { useWarehouseFeedback } from '../warehouseFeedback';
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { badgeColor } from '@/utils/csBadge';
 
@@ -37,6 +37,7 @@ interface WipRow {
   batchId: number | null;
 }
 
+const { notify } = useWarehouseFeedback();
 const authStore = useAuthStore();
 const factoryId = computed(() => authStore.factoryId);
 
@@ -105,11 +106,11 @@ async function loadData() {
     if (response.success && response.data) {
       tableData.value = Array.isArray(response.data) ? response.data : [];
     } else if (response.success === false) {
-      ElMessage({ message: response.message || '加载半成品库存失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: response.message || '加载半成品库存失败', duration: 0, showClose: true });
     }
   } catch (error) {
     console.error('加载半成品库存失败:', error);
-    ElMessage({ message: '加载半成品库存失败，请稍后重试', type: 'error', duration: 0, showClose: true });
+    notify.error({ message: '加载半成品库存失败，请稍后重试', duration: 0, showClose: true });
   } finally {
     loading.value = false;
   }

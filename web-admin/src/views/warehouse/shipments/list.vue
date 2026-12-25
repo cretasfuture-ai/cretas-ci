@@ -10,10 +10,10 @@ import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post } from '@/api/request';
 import { PACKAGING_MISMATCH_CODE, confirmPackagingConversion, isPackagingMismatchError, mismatchConfirmLines } from '@/views/sales/packagingConversion';
-import { ElMessage } from 'element-plus';
+import { useWarehouseFeedback } from '../warehouseFeedback';
 import type { CsTableColumn as TableColumn, CsTabItem as TabsItem } from '@/types/csTable';
 import { badgeColor, type ElementTagType } from '@/utils/csBadge';
-/* 组件全部是 Nuxt UI (UTable / UTabs / UModal / USlideover / UInput / USelectMenu / UBadge / UPagination) + --cs-*；弹层里不放 Element 控件。提示仍用 ElMessage；规格换算确认仍是 ElMessageBox（见 confirmWithPackagingCheck 的收起/还原）。 */
+/* 组件全部是 Nuxt UI (UTable / UTabs / UModal / USlideover / UInput / USelectMenu / UBadge / UPagination) + --cs-*；弹层里不放 Element 控件。提示使用 useWarehouseFeedback。 */
 import { formatDateTime } from '@/utils/dateFormat';
 import { handleCatchError } from '@/utils/errorToast';
 import { emptyCell } from '@/utils/tableFormatters';
@@ -22,6 +22,7 @@ import type { TableRow } from '@/types/api';
 import { useNativeDemoAdapters } from '@/demo/f006NativeBridge';
 import { commerceAdapter, entityFromResponse } from '@/demo/nativeCommerceSteps';
 
+const { notify } = useWarehouseFeedback();
 const authStore = useAuthStore();
 const { t } = useT();
 const permissionStore = usePermissionStore();
@@ -152,7 +153,7 @@ async function loadPendingSalesDeliveries() {
       pendingData.value = response.data.content || [];
       pendingPagination.value.total = response.data.totalElements || 0;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载待确认发货单失败');
+      notify.error(response.message || '加载待确认发货单失败');
     }
   } catch (error) {
     console.error('加载待确认发货单失败:', error);
@@ -178,7 +179,7 @@ async function openConfirmDialog(row: TableRow) {
   try {
     const res = await get(`/${factoryId.value}/sales/deliveries/${row.id}`);
     if (!res.success || !res.data) {
-      ElMessage.error('加载发货单明细失败');
+      notify.error('加载发货单明细失败');
       return;
     }
     const items = Array.isArray(res.data.items) ? res.data.items : [];
@@ -221,7 +222,7 @@ async function submitConfirmDelivery() {
   // 校验 actualQty
   for (const it of confirmItems.value) {
     if (it.actualQty == null || it.actualQty < 0) {
-      ElMessage.warning(`${it.productName} 实际发货数量不能为负`);
+      notify.warning(`${it.productName} 实际发货数量不能为负`);
       return;
     }
   }
@@ -234,12 +235,12 @@ async function submitConfirmDelivery() {
     const res = await confirmWithPackagingCheck(actualQuantities);
     if (res === null) return;
     if (res.success) {
-      ElMessage.success('出库完成，成品库存已扣减');
+      notify.success('出库完成，成品库存已扣减');
       confirmDialogVisible.value = false;
       confirmingDelivery.value = null;
       loadPendingSalesDeliveries();
     } else {
-      ElMessage.error(res.message || '发货确认失败');
+      notify.error(res.message || '发货确认失败');
     }
   } catch (e) {
     shipmentHolds.value = heldBatches(e);
@@ -263,7 +264,7 @@ async function submitRejectDelivery() {
   if (!rejectingDelivery.value || !factoryId.value) return;
   const reason = rejectReason.value.trim();
   if (!reason) {
-    ElMessage.warning(t('warehouse.shipments.rejectReasonRequired'));
+    notify.warning(t('warehouse.shipments.rejectReasonRequired'));
     return;
   }
   rejectDialogLoading.value = true;
@@ -273,14 +274,14 @@ async function submitRejectDelivery() {
       { reason },
     );
     if (res.success) {
-      ElMessage.success(t('warehouse.shipments.rejectSuccess'));
+      notify.success(t('warehouse.shipments.rejectSuccess'));
       rejectDialogVisible.value = false;
       rejectingDelivery.value = null;
       rejectReason.value = '';
       confirmingDelivery.value = null;
       loadPendingSalesDeliveries();
     } else {
-      ElMessage.error(res.message || t('warehouse.shipments.rejectFailed'));
+      notify.error(res.message || t('warehouse.shipments.rejectFailed'));
     }
   } catch (e) {
     console.error('reject delivery failed:', e);
@@ -351,10 +352,10 @@ async function confirmWithPackagingCheck(actualQuantities: Record<string, number
     linePackagingLabel: String(row.linePackagingLabel || ''),
   }))));
   if (lines.length === 0) {
-    ElMessage.error('库存已变动，请关闭后重新打开这一单');
+    notify.error('库存已变动，请关闭后重新打开这一单');
     return null;
   }
-  // 模态 UModal 打开时 body 不可点，ElMessageBox 会点不了：先收起确认弹窗，问完（或取消）后由 submitConfirmDelivery 的 finally 按需还原
+  // 模态 UModal 打开时 body 不可点，确认框会点不了：先收起确认弹窗，问完（或取消）后由 submitConfirmDelivery 的 finally 按需还原
   confirmDialogVisible.value = false;
   if (!(await confirmPackagingConversion(lines))) return null;
   for (const { item, rows } of plans) {
@@ -410,7 +411,7 @@ async function loadData() {
       tableData.value = response.data.content || [];
       pagination.value.total = response.data.totalElements || 0;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载数据失败');
+      notify.error(response.message || '加载数据失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -593,7 +594,7 @@ function getStatusText(status: string) {
       Issue #740: 仓库 confirm 弹窗 — 填实发数量, 确认后扣库存 + 转 SHIPPED.
       客户原话: "比如说我可能计划发发一版, 那但是可能车或者是没装下什么的, 各种各样的因素,
                 然后他可能就发了八十, 然后他确认以后呢, 他就可以直接点打印"
-      规格不一致要弹 ElMessageBox 确认（见 confirmWithPackagingCheck）：模态 UModal 会让 body 不可点，
+      规格不一致要弹确认框（见 confirmWithPackagingCheck）：模态 UModal 会让 body 不可点，
       所以那一步先收起本弹窗，确认完再按需打开。
     -->
     <UModal v-model:open="confirmDialogVisible" title="确认发货 (填实际数量)" description="核对每行实际发货数量后确认出库" :dismissible="false" :ui="{ content: 'max-w-[680px]', description: 'sr-only', footer: 'justify-end' }">

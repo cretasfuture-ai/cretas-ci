@@ -82,14 +82,15 @@
 
 <script setup lang="ts">
 import { onMounted, ref, computed } from 'vue';
-import { ElMessage } from 'element-plus';
+import { useWarehouseFeedback } from '../warehouseFeedback';
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { get, post } from '@/api/request';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 
 // 组件全部是 Nuxt UI (UTable / UModal / UFormField / UInput / UInputNumber / UPagination) + --cs-*；
-// 三个弹窗整体 UModal，不混用 Element 控件。提示仍用 ElMessage（命令式服务）。
+// 三个弹窗整体 UModal，不混用 Element 控件。提示使用 useWarehouseFeedback。
+const { notify } = useWarehouseFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
@@ -136,7 +137,7 @@ async function loadList() {
     rows.value = data?.content || [];
     total.value = data?.totalElements || 0;
   } catch (e: any) {
-    ElMessage.error(e?.message || '加载失败');
+    notify.error(e?.message || '加载失败');
   } finally {
     loading.value = false;
   }
@@ -152,15 +153,15 @@ function openCreate() {
 async function submitCreate() {
   // 前端必填校验 — 防止静默提交空表单
   if (!createForm.value.containerCode || !createForm.value.containerCode.trim()) {
-    ElMessage.warning('请填写编号');
+    notify.warning('请填写编号');
     return;
   }
   if (!createForm.value.containerName || !createForm.value.containerName.trim()) {
-    ElMessage.warning('请填写名称');
+    notify.warning('请填写名称');
     return;
   }
   if (!factoryId.value) {
-    ElMessage.error('工厂信息未就绪，请重新登录');
+    notify.error('工厂信息未就绪，请重新登录');
     return;
   }
   try {
@@ -168,13 +169,13 @@ async function submitCreate() {
     if (res && res.success === false) {
       throw new Error(res.message || '创建失败');
     }
-    ElMessage.success('创建成功');
+    notify.success('创建成功');
     createVisible.value = false;
     // 重置到首页以确保新建行可见 (按 createdAt desc 排序时)
     page.value = 1;
     await loadList();
   } catch (e: any) {
-    ElMessage.error(e?.message || e?.response?.data?.message || '创建失败');
+    notify.error(e?.message || e?.response?.data?.message || '创建失败');
   }
 }
 
@@ -197,11 +198,11 @@ async function submitAction() {
   try {
     const path = { shipOut: 'ship-out', returnIn: 'return-in', loss: 'loss' }[actionType.value];
     await post(`${baseUrl.value}/${currentRow.value.id}/${path}`, actionForm.value);
-    ElMessage.success('操作成功');
+    notify.success('操作成功');
     actionVisible.value = false;
     await loadList();
   } catch (e: any) {
-    ElMessage.error(e?.message || '操作失败');
+    notify.error(e?.message || '操作失败');
   }
 }
 
@@ -216,7 +217,7 @@ async function viewTx(row: any) {
     const res: any = await get(`${baseUrl.value}/${row.id}/transactions`);
     txRows.value = res?.data ?? res ?? [];
   } catch (e: any) {
-    ElMessage.error(e?.message || '加载流水失败');
+    notify.error(e?.message || '加载流水失败');
   } finally {
     txLoading.value = false;
   }

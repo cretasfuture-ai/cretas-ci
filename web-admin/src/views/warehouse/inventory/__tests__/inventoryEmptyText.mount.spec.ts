@@ -6,6 +6,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { ref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+vi.mock('@nuxt/ui/composables/useToast', () => ({ useToast: () => ({ add: vi.fn() }) }));
 import InventoryPage from '../index.vue';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));

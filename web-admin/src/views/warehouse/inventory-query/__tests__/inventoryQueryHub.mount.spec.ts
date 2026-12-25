@@ -38,6 +38,7 @@ vi.mock('@/api/request', () => ({
   post: (...args: unknown[]) => apiPost(...args),
   put: (...args: unknown[]) => apiPut(...args),
 }));
+vi.mock('@nuxt/ui/composables/useToast', () => ({ useToast: () => ({ add: vi.fn() }) }));
 
 import InventoryQueryHub from '../index.vue';
 import InventoryByWarehouse from '@/views/inventory/by-warehouse/index.vue';

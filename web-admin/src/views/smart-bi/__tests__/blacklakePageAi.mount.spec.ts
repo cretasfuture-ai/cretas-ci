@@ -4,6 +4,14 @@ import { ref, shallowRef } from 'vue';
 
 // B525: 黑湖固定页挂统一「问 AI」按钮 (PageAiChatHost)，点开后走黑湖看板自带的同一个问数抽屉 (FactoryAnalysisChat blacklake)。
 const canAskData = ref(true);
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('echarts-wordcloud', () => ({}));
 vi.mock('@/utils/echarts', () => ({}));
 vi.mock('vue-echarts', () => ({ default: { name: 'VChart', emits: ['click', 'datazoom'], template: '<div />' } }));

@@ -15,7 +15,7 @@
         <span class="value" :class="statusClass">{{ data.completion_pct }}%</span>
       </div>
     </div>
-    <el-progress :percentage="Math.min(Number(data.completion_pct) || 0, 100)"
+    <CompatProgress :percentage="Math.min(Number(data.completion_pct) || 0, 100)"
                  :status="data.status === 'ON_TRACK' ? 'success' : data.status === 'BEHIND' ? 'exception' : 'warning'" />
     <p v-if="data.status === 'BEHIND'" class="alert">
       还差 ¥{{ formatNum(data.gap) }}, 剩余 {{ data.remaining_days }} 天需日均 ¥{{ formatNum(data.daily_needed) }}
@@ -24,6 +24,7 @@
 </template>
 <script setup lang="ts">
 import { computed } from 'vue';
+import { CompatProgress } from '@/components/compat';
 const props = defineProps<{ data: Record<string, unknown> }>();
 const statusClass = computed(() =>
   props.data.status === 'ON_TRACK' ? 'green' : props.data.status === 'BEHIND' ? 'red' : 'orange');
@@ -35,7 +36,7 @@ function formatNum(v: unknown): string {
 .sales-plan-card { padding: 12px; }
 .metrics { display: flex; gap: 24px; margin-bottom: 12px; }
 .metric { display: flex; flex-direction: column; }
-.label { font-size: 12px; color: #909399; }
+.label { font-size: 12px; color: var(--cs-muted); }
 .value { font-size: 18px; font-weight: bold; }
 .alert { color: #f56c6c; margin-top: 8px; }
 .green { color: #67c23a; }

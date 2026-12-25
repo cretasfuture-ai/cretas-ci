@@ -4,18 +4,28 @@
  * 基于 SmartBI 组件模式，提供生产 KPI、多维度图表和 AI 洞察
  */
 import { ref, shallowRef, onMounted, onUnmounted, nextTick, computed } from 'vue'
-import { Refresh } from '@element-plus/icons-vue'
+import {
+  CompatBreadcrumb,
+  CompatBreadcrumbItem,
+  CompatButton,
+  CompatEmpty,
+  CompatOption,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+} from '@/components/compat'
+import { useSmartBiBFeedback } from './smartBiBFeedback'
 import echarts from '@/utils/echarts'
 import { get } from '@/api/request'
 import { useAuthStore } from '@/store/modules/auth'
 import { usePermissionStore } from '@/store/modules/permission'
 import { renderAiMarkdown } from '@/utils/aiMarkdown'
 import { formatNumber } from '@/utils/format-number'
-import { ElMessage } from 'element-plus'
 import type { TableRow } from '@/types/api';
 import ChartInsightProvider from '@/views/smart-bi/components/ChartInsightProvider.vue';
 import type { ChartWithMeta } from '@/views/smart-bi/components/chartInsight';
 
+const { notify } = useSmartBiBFeedback()
 const authStore = useAuthStore()
 const permissionStore = usePermissionStore()
 const factoryId = computed(() => authStore.factoryId)
@@ -40,7 +50,7 @@ let loadingInProgress = false
 async function loadData() {
   if (!factoryId.value) {
     console.error('No factoryId available')
-    ElMessage.error('无法获取工厂信息，请重新登录')
+    notify.error('无法获取工厂信息，请重新登录')
     return
   }
   if (loadingInProgress) return
@@ -62,7 +72,7 @@ async function loadData() {
       console.info('Production analysis endpoint not available yet')
     } else {
       console.error('Load production analysis failed:', e)
-      ElMessage.error('加载生产分析数据失败，请稍后重试')
+      notify.error('加载生产分析数据失败，请稍后重试')
     }
   } finally {
     loading.value = false
@@ -341,33 +351,33 @@ onUnmounted(() => {
   <div ref="rootRef" class="production-analysis" role="main" aria-label="生产数据分析">
     <div class="page-header">
       <div class="header-left">
-        <el-breadcrumb separator="/">
-          <el-breadcrumb-item :to="{ path: '/smart-bi/dashboard' }">Smart BI</el-breadcrumb-item>
-          <el-breadcrumb-item>生产数据分析</el-breadcrumb-item>
-        </el-breadcrumb>
+        <CompatBreadcrumb separator="/">
+          <CompatBreadcrumbItem :to="{ path: '/smart-bi/dashboard' }">Smart BI</CompatBreadcrumbItem>
+          <CompatBreadcrumbItem>生产数据分析</CompatBreadcrumbItem>
+        </CompatBreadcrumb>
         <h2>生产数据分析</h2>
       </div>
       <div class="controls">
-        <el-select v-model="period" placeholder="选择周期" @change="loadData" style="width: 120px">
-          <el-option label="本周" value="week" />
-          <el-option label="本月" value="month" />
-          <el-option label="本季度" value="quarter" />
-          <el-option label="本年" value="year" />
-        </el-select>
-        <el-select v-model="dimension" placeholder="分析维度" @change="loadDimensionData" style="width: 120px; margin-left: 12px">
-          <el-option label="按日期" value="date" />
-          <el-option label="按产品" value="product" />
-          <el-option label="按设备" value="equipment" />
-          <el-option label="按人员" value="personnel" />
-        </el-select>
-        <el-button type="primary" :icon="Refresh" @click="loadData" :loading="loading" style="margin-left: 12px">
+        <CompatSelect v-model="period" placeholder="选择周期" @change="loadData" style="width: 120px">
+          <CompatOption label="本周" value="week" />
+          <CompatOption label="本月" value="month" />
+          <CompatOption label="本季度" value="quarter" />
+          <CompatOption label="本年" value="year" />
+        </CompatSelect>
+        <CompatSelect v-model="dimension" placeholder="分析维度" @change="loadDimensionData" style="width: 120px; margin-left: 12px">
+          <CompatOption label="按日期" value="date" />
+          <CompatOption label="按产品" value="product" />
+          <CompatOption label="按设备" value="equipment" />
+          <CompatOption label="按人员" value="personnel" />
+        </CompatSelect>
+        <CompatButton type="primary" icon="i-lucide-refresh-cw" @click="loadData" :loading="loading" style="margin-left: 12px">
           刷新
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <!-- Empty state -->
-    <el-empty v-if="!loading && kpiData.length === 0 && charts.length === 0" description="暂无生产分析数据" />
+    <CompatEmpty v-if="!loading && kpiData.length === 0 && charts.length === 0" description="暂无生产分析数据" />
 
     <!-- KPI Cards -->
     <div class="kpi-row" v-if="kpiData.length > 0" aria-label="KPI指标" aria-live="polite" :aria-busy="loading">
@@ -383,7 +393,7 @@ onUnmounted(() => {
     </div>
 
     <!-- Charts Grid -->
-    <div class="charts-grid" v-loading="loading" aria-label="图表区域" :aria-busy="loading">
+    <div class="charts-grid" :class="{ 'pointer-events-none opacity-60': loading }" aria-label="图表区域" :aria-busy="loading">
       <div class="chart-card" v-for="(chart, idx) in charts" :key="idx">
         <h3 class="chart-title">{{ chart.title }}</h3>
         <div :ref="el => chartRefs[idx] = (el as HTMLDivElement)" class="chart-container"></div>
@@ -411,9 +421,9 @@ onUnmounted(() => {
     <!-- Data Table -->
     <div class="data-section" v-if="tableData.length > 0" aria-label="详细数据">
       <h3>详细数据</h3>
-      <el-table empty-text="暂无数据" :data="tableData" stripe border style="width: 100%" max-height="400">
-        <el-table-column v-for="col in tableColumns" :key="col" :prop="col" :label="col" min-width="120" />
-      </el-table>
+      <CompatTable empty-text="暂无数据" :data="tableData" stripe border style="width: 100%" max-height="400">
+        <CompatTableColumn v-for="col in tableColumns" :key="col" :prop="col" :label="col" min-width="120" />
+      </CompatTable>
     </div>
   </div>
 </template>

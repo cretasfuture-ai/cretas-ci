@@ -7,6 +7,14 @@ const { getKpiSummary, setOption } = vi.hoisted(() => ({
   setOption: vi.fn(),
 }));
 
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/api/smartbi/gold', () => ({
   getKpiSummary,
   getTrendBundle: vi.fn(async () => ({ dailyTrend: [

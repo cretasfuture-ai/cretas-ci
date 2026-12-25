@@ -8,13 +8,37 @@
  * Fallback: Shows friendly "service unavailable" message instead of error
  */
 import { ref, onMounted, onUnmounted, computed } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { Refresh, DataAnalysis, Search, Plus, Edit, Delete } from '@element-plus/icons-vue'
+import {
+  CompatAlert,
+  CompatBadge,
+  CompatBreadcrumb,
+  CompatBreadcrumbItem,
+  CompatButton,
+  CompatCollapse,
+  CompatCollapseItem,
+  CompatDialog,
+  CompatDrawer,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInput,
+  CompatOption,
+  CompatProgress,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat'
+import { useSmartBiBFeedback } from './smartBiBFeedback'
 import { useAuthStore } from '@/store/modules/auth'
 import { pythonFetch } from '@/api/smartbi/common'
 import { usePageAiContexts } from '@/views/smart-bi/components/analysis/pageAiChat'
 import { buildDataCompletenessAiContexts } from './dataCompletenessAiContexts'
 
+const { notify, confirmBox } = useSmartBiBFeedback()
 const authStore = useAuthStore()
 const factoryId = computed(() => authStore.factoryId)
 // Restaurant tenant detection — mirrors backend ``is_restaurant_tenant``
@@ -316,7 +340,7 @@ async function loadData() {
       completenessData.value = []
       // 只弹错会让「问 AI」看到空列表当成没有数据; 记下失败原因 (页面不额外显示)
       loadFailure.value = '加载完整度数据失败'
-      ElMessage.error('加载完整度数据失败')
+      notify.error('加载完整度数据失败')
     }
   } catch (e: unknown) {
     console.warn('Load completeness failed:', e)
@@ -440,14 +464,14 @@ function handleEditRule(rule: ValidationRule) {
 }
 
 function handleDeleteRule(rule: ValidationRule) {
-  ElMessageBox.confirm(`确定删除规则 "${rule.label}" ?`, '确认删除', {
+  confirmBox(`确定删除规则 "${rule.label}" ?`, '确认删除', {
     confirmButtonText: '删除',
     cancelButtonText: '取消',
     type: 'warning',
   }).then(() => {
     validationRules.value = validationRules.value.filter(r => r.id !== rule.id)
     saveRules()
-    ElMessage.success('规则已删除')
+    notify.success('规则已删除')
   }).catch(() => {})
 }
 
@@ -461,11 +485,11 @@ function handleToggleRule(rule: ValidationRule) {
 
 function handleSaveRule() {
   if (!ruleForm.value.entityType || !ruleForm.value.fieldName || !ruleForm.value.ruleType) {
-    ElMessage.warning('请填写完整的规则信息')
+    notify.warning('请填写完整的规则信息')
     return
   }
   if (showRuleValue.value && !ruleForm.value.ruleValue) {
-    ElMessage.warning('请输入约束值')
+    notify.warning('请输入约束值')
     return
   }
 
@@ -502,7 +526,7 @@ function handleSaveRule() {
   saveRules()
   ruleDialogVisible.value = false
   resetRuleForm()
-  ElMessage.success(isEdit ? '规则已更新' : '规则已添加')
+  notify.success(isEdit ? '规则已更新' : '规则已添加')
 }
 
 /** Check if a field (by raw name) has any custom rules defined */
@@ -569,20 +593,20 @@ onUnmounted(() => {
     :data-tour-data="loading ? 'loading' : completenessData.some(item => item.totalRecords > 0) ? 'ready' : 'empty'">
     <div class="page-header">
       <div class="header-left">
-        <el-breadcrumb separator="/">
-          <el-breadcrumb-item :to="{ path: '/smart-bi/dashboard' }">Smart BI</el-breadcrumb-item>
-          <el-breadcrumb-item>数据完整度</el-breadcrumb-item>
-        </el-breadcrumb>
+        <CompatBreadcrumb separator="/">
+          <CompatBreadcrumbItem :to="{ path: '/smart-bi/dashboard' }">Smart BI</CompatBreadcrumbItem>
+          <CompatBreadcrumbItem>数据完整度</CompatBreadcrumbItem>
+        </CompatBreadcrumb>
         <h2>数据完整度</h2>
       </div>
-      <el-button @click="loadData" :loading="loading" :icon="Refresh">刷新</el-button>
+      <CompatButton @click="loadData" :loading="loading" icon="i-lucide-refresh-cw">刷新</CompatButton>
     </div>
 
     <!-- Service unavailable notice (friendly, non-error) -->
     <div v-if="!serviceAvailable && !loading" class="service-notice">
-      <el-card class="notice-card">
+      <UCard class="notice-card" variant="outline">
         <div class="notice-content">
-          <el-icon class="notice-icon" :size="48"><DataAnalysis /></el-icon>
+          <CompatIcon class="notice-icon" :size="48" icon="i-lucide-chart-column" />
           <h3>数据完整度分析</h3>
           <p class="notice-desc">
             此功能需要数据分析服务支持。当数据分析服务部署并连接数据库后，将自动计算各业务模块的数据填充率。
@@ -597,15 +621,15 @@ onUnmounted(() => {
               <span>{{ feat.label }} - {{ feat.fieldCount }}个字段完整度检测</span>
             </div>
           </div>
-          <el-button type="primary" plain @click="loadData" :loading="loading" style="margin-top: 16px">
+          <CompatButton type="primary" plain @click="loadData" :loading="loading" style="margin-top: 16px">
             重新检测
-          </el-button>
+          </CompatButton>
         </div>
-      </el-card>
+      </UCard>
     </div>
 
     <!-- Error state -->
-    <el-alert
+    <CompatAlert
       v-if="errorMessage && !loading"
       type="warning"
       :title="errorMessage"
@@ -614,8 +638,8 @@ onUnmounted(() => {
       style="margin-bottom: 16px"
       @close="errorMessage = ''"
     >
-      <el-button size="small" type="primary" @click="loadData" style="margin-top: 8px">重试</el-button>
-    </el-alert>
+      <CompatButton size="small" type="primary" @click="loadData" style="margin-top: 8px">重试</CompatButton>
+    </CompatAlert>
 
     <!-- Overall summary bar -->
     <div v-if="completenessData.length > 0" class="summary-bar">
@@ -639,123 +663,123 @@ onUnmounted(() => {
 
     <!-- Feature 2B: Custom Validation Rules (collapsible section) -->
     <div v-if="completenessData.length > 0" class="rules-section">
-      <el-collapse>
-        <el-collapse-item>
+      <CompatCollapse>
+        <CompatCollapseItem>
           <template #title>
             <div class="rules-collapse-title">
               <span>自定义校验规则</span>
-              <el-badge :value="enabledRuleCount" :hidden="enabledRuleCount === 0" class="rules-badge" />
+              <CompatBadge :value="enabledRuleCount" :hidden="enabledRuleCount === 0" class="rules-badge" />
             </div>
           </template>
           <div class="rules-content">
             <div class="rules-toolbar">
-              <el-button type="primary" :icon="Plus" size="small" @click="handleAddRule">添加规则</el-button>
+              <CompatButton type="primary" icon="i-lucide-plus" size="small" @click="handleAddRule">添加规则</CompatButton>
               <span class="rules-hint">校验规则仅保存在本地浏览器中，不影响后端数据计算</span>
             </div>
-            <el-table
+            <CompatTable
               v-if="validationRules.length > 0"
               :data="validationRules"
               size="small"
               stripe
               :max-height="320"
             >
-              <el-table-column label="模块" width="120">
+              <CompatTableColumn label="模块" width="120">
                 <template #default="{ row }">{{ entityLabel(row.entityType) }}</template>
-              </el-table-column>
-              <el-table-column label="字段" width="140">
+              </CompatTableColumn>
+              <CompatTableColumn label="字段" width="140">
                 <template #default="{ row }">{{ fieldLabel(row.fieldName) }}</template>
-              </el-table-column>
-              <el-table-column label="规则类型" width="120">
+              </CompatTableColumn>
+              <CompatTableColumn label="规则类型" width="120">
                 <template #default="{ row }">
-                  <el-tag size="small" type="info">
+                  <CompatTag size="small" type="info">
                     {{ RULE_TYPE_OPTIONS.find(r => r.value === row.ruleType)?.label || row.ruleType }}
-                  </el-tag>
+                  </CompatTag>
                 </template>
-              </el-table-column>
-              <el-table-column label="约束值" width="140">
+              </CompatTableColumn>
+              <CompatTableColumn label="约束值" width="140">
                 <template #default="{ row }">
                   <span v-if="row.ruleValue">{{ row.ruleValue }}</span>
                   <span v-else class="text-muted">-</span>
                 </template>
-              </el-table-column>
-              <el-table-column label="启用" width="80" align="center">
+              </CompatTableColumn>
+              <CompatTableColumn label="启用" width="80" align="center">
                 <template #default="{ row }">
-                  <el-switch
+                  <CompatSwitch
                     v-model="row.enabled"
                     size="small"
                     @change="handleToggleRule(row)"
                   />
                 </template>
-              </el-table-column>
-              <el-table-column label="操作" width="120" align="center">
+              </CompatTableColumn>
+              <CompatTableColumn label="操作" width="120" align="center">
                 <template #default="{ row }">
-                  <el-button link type="primary" :icon="Edit" size="small" @click="handleEditRule(row)" />
-                  <el-button link type="danger" :icon="Delete" size="small" @click="handleDeleteRule(row)" />
+                  <CompatButton link type="primary" icon="i-lucide-pencil" size="small" @click="handleEditRule(row)" />
+                  <CompatButton link type="danger" icon="i-lucide-trash-2" size="small" @click="handleDeleteRule(row)" />
                 </template>
-              </el-table-column>
-            </el-table>
-            <el-empty v-else description="暂无自定义规则" :image-size="60" />
+              </CompatTableColumn>
+            </CompatTable>
+            <CompatEmpty v-else description="暂无自定义规则" :image-size="60" />
           </div>
-        </el-collapse-item>
-      </el-collapse>
+        </CompatCollapseItem>
+      </CompatCollapse>
     </div>
 
     <!-- Feature 2B: Add Rule Dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="ruleDialogVisible"
       :title="editingRule ? '编辑校验规则' : '添加校验规则'"
       width="520px"
       destroy-on-close
     >
-      <el-form label-width="90px" :model="ruleForm">
-        <el-form-item label="模块" required>
-          <el-select v-model="ruleForm.entityType" placeholder="选择模块" style="width: 100%" @change="ruleForm.fieldName = ''">
-            <el-option
+      <CompatForm label-width="90px" :model="ruleForm">
+        <CompatFormItem label="模块" required>
+          <CompatSelect v-model="ruleForm.entityType" placeholder="选择模块" style="width: 100%" @change="ruleForm.fieldName = ''">
+            <CompatOption
               v-for="opt in ENTITY_TYPE_OPTIONS"
               :key="opt.value"
               :value="opt.value"
               :label="opt.label"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="字段" required>
-          <el-select v-model="ruleForm.fieldName" placeholder="选择字段" style="width: 100%" :disabled="!ruleForm.entityType">
-            <el-option
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="字段" required>
+          <CompatSelect v-model="ruleForm.fieldName" placeholder="选择字段" style="width: 100%" :disabled="!ruleForm.entityType">
+            <CompatOption
               v-for="opt in ruleFieldOptions"
               :key="opt.value"
               :value="opt.value"
               :label="opt.label"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="规则类型" required>
-          <el-select v-model="ruleForm.ruleType" placeholder="选择规则类型" style="width: 100%">
-            <el-option
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="规则类型" required>
+          <CompatSelect v-model="ruleForm.ruleType" placeholder="选择规则类型" style="width: 100%">
+            <CompatOption
               v-for="opt in RULE_TYPE_OPTIONS"
               :key="opt.value"
               :value="opt.value"
               :label="opt.label"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="showRuleValue" label="约束值" required>
-          <el-input
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem v-if="showRuleValue" label="约束值" required>
+          <CompatInput
             v-model="ruleForm.ruleValue"
             :placeholder="ruleForm.ruleType === 'min_length' ? '输入最小长度 (如: 3)' : '输入正则表达式 (如: ^\\d{4}-\\d{2}-\\d{2}$)'"
           />
-        </el-form-item>
-        <el-form-item label="启用">
-          <el-switch v-model="ruleForm.enabled" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="启用">
+          <CompatSwitch v-model="ruleForm.enabled" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="ruleDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSaveRule">{{ editingRule ? '更新' : '添加' }}</el-button>
+        <CompatButton @click="ruleDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" @click="handleSaveRule">{{ editingRule ? '更新' : '添加' }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- Module Cards -->
-    <div v-if="serviceAvailable" class="module-grid" v-loading="loading">
+    <div v-if="serviceAvailable" class="module-grid" :class="{ 'pointer-events-none opacity-60': loading }" :aria-busy="loading || undefined">
       <div
         v-for="item in completenessData"
         :key="item.entityType"
@@ -771,7 +795,7 @@ onUnmounted(() => {
         <div v-if="formatModuleMetadata(item)" class="module-metadata">
           {{ formatModuleMetadata(item) }}
         </div>
-        <el-progress
+        <CompatProgress
           :percentage="item.overallCompleteness"
           :stroke-width="6"
           :color="getScoreColor(item.overallCompleteness)"
@@ -781,7 +805,7 @@ onUnmounted(() => {
     </div>
 
     <!-- Empty State (service available but no data) -->
-    <el-empty
+    <CompatEmpty
       v-if="serviceAvailable && !loading && completenessData.length === 0 && !errorMessage"
       description="当前工厂暂无可检测的数据记录"
     />
@@ -789,64 +813,64 @@ onUnmounted(() => {
     <!-- Field Detail Table -->
     <div class="detail-section" v-if="selectedModule">
       <h3>{{ entityLabel(selectedModule.entityType) }} - 字段完整度</h3>
-      <el-table
+      <CompatTable
         :data="fieldTableData"
         stripe
         :max-height="480"
         :row-class-name="({ row }: { row: { completeness: number } }) => isFieldClickable(row) ? 'clickable-row' : ''"
         @row-click="handleFieldRowClick"
       >
-        <el-table-column prop="field" label="字段" min-width="180">
+        <CompatTableColumn prop="field" label="字段" min-width="180">
           <template #default="{ row }">
             <div class="field-name-cell">
               <span>{{ row.field }}</span>
               <template v-if="fieldHasRule(row.fieldRaw)">
-                <el-tag
+                <CompatTag
                   v-for="rl in fieldRuleLabels(row.fieldRaw)"
                   :key="rl"
                   size="small"
                   type="warning"
                   class="field-rule-tag"
-                >{{ rl }}</el-tag>
+                >{{ rl }}</CompatTag>
               </template>
-              <el-tooltip v-if="isFieldClickable(row)" content="点击查看" placement="top">
-                <el-icon class="drill-hint-icon"><Search /></el-icon>
-              </el-tooltip>
+              <CompatTooltip v-if="isFieldClickable(row)" content="点击查看" placement="top">
+                <CompatIcon class="drill-hint-icon" icon="i-lucide-search" />
+              </CompatTooltip>
             </div>
           </template>
-        </el-table-column>
-        <el-table-column prop="completeness" label="完整度" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn prop="completeness" label="完整度" width="120">
           <template #default="{ row }">
             <span :style="{ color: getScoreColor(row.completeness), fontWeight: 600 }">
               {{ row.completeness.toFixed(1) }}%
             </span>
           </template>
-        </el-table-column>
-        <el-table-column label="进度" width="200">
+        </CompatTableColumn>
+        <CompatTableColumn label="进度" width="200">
           <template #default="{ row }">
-            <el-progress
+            <CompatProgress
               :percentage="row.completeness"
               :stroke-width="8"
               :color="getScoreColor(row.completeness)"
               :show-text="false"
             />
           </template>
-        </el-table-column>
-        <el-table-column label="状态" width="80" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="状态" width="80" align="center">
           <template #default="{ row }">
-            <el-tag
+            <CompatTag
               :type="row.completeness >= 75 ? 'success' : row.completeness >= 50 ? 'warning' : 'danger'"
               size="small"
             >
               {{ row.completeness >= 75 ? '良好' : row.completeness >= 50 ? '一般' : '不足' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
     </div>
 
     <!-- Feature 2A: Drill-to-Detail Drawer -->
-    <el-drawer
+    <CompatDrawer
       v-model="drillDrawerVisible"
       :title="`字段详情 — ${drillField?.field || ''}`"
       size="480px"
@@ -910,7 +934,7 @@ onUnmounted(() => {
           <p>建议排查数据录入流程，确保该字段在业务操作中被正确填写。</p>
         </div>
 
-        <el-alert
+        <CompatAlert
           type="info"
           :closable="false"
           style="margin-top: 16px"
@@ -918,12 +942,12 @@ onUnmounted(() => {
           <template #title>
             <span style="font-weight: 500">详细缺失记录列表需要后端支持，请联系管理员开启</span>
           </template>
-          <p style="margin: 4px 0 0; font-size: 12px; color: var(--el-text-color-secondary)">
+          <p style="margin: 4px 0 0; font-size: 12px; color: var(--cs-muted)">
             后端接口就绪后，此处将展示每条缺失记录的 ID 及关联信息。
           </p>
-        </el-alert>
+        </CompatAlert>
       </div>
-    </el-drawer>
+    </CompatDrawer>
   </div>
 </template>
 
@@ -1016,7 +1040,7 @@ onUnmounted(() => {
   display: flex;
   gap: 24px;
   padding: 16px 20px;
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   border-radius: 8px;
   margin-bottom: 20px;
 
@@ -1027,7 +1051,7 @@ onUnmounted(() => {
 
     .summary-label {
       font-size: 13px;
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
 
     .summary-value {
@@ -1092,7 +1116,7 @@ onUnmounted(() => {
 
 .module-records {
   font-size: 13px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
   margin-bottom: 4px;
 }
 
@@ -1174,13 +1198,13 @@ onUnmounted(() => {
 }
 
 .drill-card {
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   border-radius: 8px;
   padding: 14px 16px;
 
   .drill-card-label {
     font-size: 12px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
     margin-bottom: 4px;
   }
 
@@ -1220,7 +1244,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   background: #e5e7eb;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
   font-size: 12px;
   font-weight: 500;
   min-width: 0;
@@ -1271,7 +1295,7 @@ onUnmounted(() => {
   margin-bottom: 20px;
 
   :deep(.el-collapse) {
-    border: 1px solid var(--el-border-color-lighter, #ebeef5);
+    border: 1px solid var(--cs-border);
     border-radius: 8px;
     overflow: hidden;
   }

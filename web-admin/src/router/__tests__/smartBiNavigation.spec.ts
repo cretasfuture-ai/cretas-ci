@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-rout
 import productionRouter, { setupRouterGuards } from '@/router';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import DashboardDefault from '@/components/dashboard/DashboardDefault.vue';
 import QualityRateWidget from '@/components/widgets/endpoint/QualityRateWidget.vue';
 import SmartBiProductionCost from '@/views/smart-bi/SmartBiProductionCost.vue';
@@ -77,7 +78,7 @@ describe('B867 factory batch cost', () => {
     await router.push(url);
     expect(router.currentRoute.value.fullPath).toBe(url);
     const wrapper = mount(SmartBiProductionCost, {
-      global: { plugins: [router], stubs: { ElButton: { template: '<button><slot /></button>' }, ElEmpty: true } },
+      global: { plugins: [router], stubs: { ...nuxtPilotStubs, ElButton: { template: '<button><slot /></button>' }, ElEmpty: true } },
     });
     try {
       await vi.waitFor(() => expect(wrapper.find('[data-test="yield-cost"]').exists()).toBe(true));
@@ -97,7 +98,7 @@ describe('B867 factory batch cost', () => {
     await router.push('/smart-bi/production-cost?tab=cost-summary&section=cost-by-product');
     expect(router.currentRoute.value.path).toBe('/smart-bi/production-cost');
     const wrapper = mount(SmartBiProductionCost, {
-      global: { plugins: [router], stubs: { ElButton: { template: '<button><slot /></button>' }, ElEmpty: true, ProductCostByProduct: true } },
+      global: { plugins: [router], stubs: { ...nuxtPilotStubs, ElButton: { template: '<button><slot /></button>' }, ElEmpty: true, ProductCostByProduct: true } },
     });
     try {
       expect(wrapper.text()).toContain(useT().t('common.smartBiNav.costSummary'));
@@ -345,6 +346,7 @@ it('B504 opens the only permitted cost subsection for central-kitchen production
     global: {
       plugins: [router],
       stubs: {
+        ...nuxtPilotStubs,
         ElButton: { template: '<button><slot /></button>' },
         ElEmpty: true,
       },

@@ -4,9 +4,18 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(), dynamic: vi.fn(), uploads: vi.fn(), table: vi.fn(), errorToast: vi.fn(),
+}));
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
 }));
 vi.mock('element-plus', async (original) => ({
   ...await original<typeof import('element-plus')>(),
@@ -36,6 +45,7 @@ import { ApiError } from '@/types/api';
 
 const NOTE = '[data-testid="amounts-hidden-note"]';
 const stubs = {
+  ...nuxtPilotStubs,
   teleport: true, TemplateGrid: true, UnlockMoreCTA: true, DynamicChartRenderer: true, ChartInsightProvider: true,
   ChartTypeSelector: true, ChartSkeleton: true, ShippedGrossProfitCard: true, CapabilityGate: { template: '<div><slot /></div>' },
   SmartBIEmptyState: { props: ['type'], template: '<div class="empty-state">{{ type }}</div>' },
@@ -98,6 +108,7 @@ describe('SalesAnalysis', () => {
     const w = await show(SalesAnalysis, amount(124), {
       ElButton: { template: '<button><slot /></button>' },
       ElTable: { props: ['data'], template: '<div>{{ data[0].name }} {{ data[0].sales }}</div>' },
+      CompatTable: { props: ['data'], template: '<div>{{ data[0].name }} {{ data[0].sales }}</div>' },
     });
     expect(w.get('.kpi-value').text()).toContain('124');
     const refresh = w.findAll('button').find(b => b.text() === '刷新')!;
@@ -141,7 +152,10 @@ describe('SalesAnalysis', () => {
     const w = await show(SalesAnalysis, {
       overview: { kpiCards: [count], rankings: { top_stores: [{ name: 'Shop' }] } },
       salespersonRanking: [{ name: 'Alex', value: 375 }],
-    }, { ElTable: { props: ['data'], template: '<div>{{ data[0].name }} {{ data[0].sales }}</div>' } });
+    }, {
+      ElTable: { props: ['data'], template: '<div>{{ data[0].name }} {{ data[0].sales }}</div>' },
+      CompatTable: { props: ['data'], template: '<div>{{ data[0].name }} {{ data[0].sales }}</div>' },
+    });
     expect(w.get('.ranking-card').text()).toContain('Alex 375');
     expect(w.find('.ranking-card .empty-ranking').exists()).toBe(false);
     expect(mocks.get.mock.calls.some(([, opts]) => opts?.params?.dimension === 'salesperson')).toBe(false);

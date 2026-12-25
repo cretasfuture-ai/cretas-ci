@@ -13,6 +13,14 @@ vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => reactive({ factoryI
 vi.mock('@/router', () => ({ useRouter: () => ({ push: harness.push }) }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: harness.push }) }))
 vi.mock('@/api/request', () => ({ default: { get: (...args: unknown[]) => harness.get(...args), post: (...args: unknown[]) => harness.post(...args) }, get: (...args: unknown[]) => harness.get(...args), post: (...args: unknown[]) => harness.post(...args) }))
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}))
 vi.mock('../../procurementFeedback', () => ({
   useProcurementFeedback: () => ({
     notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },

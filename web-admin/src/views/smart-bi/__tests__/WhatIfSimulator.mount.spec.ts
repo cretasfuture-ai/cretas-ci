@@ -1,6 +1,7 @@
 import ElementPlus from 'element-plus';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import type { WhatIfResponse } from '@/api/smartbi/python-service';
 import WhatIfSimulator from '../WhatIfSimulator.vue';
 
@@ -12,6 +13,14 @@ const mocks = vi.hoisted(() => ({
   permission: { canViewPrice: true },
 }));
 
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'TEST' }) }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => mocks.permission }));
 vi.mock('@/api/smartbi/upload', () => ({
@@ -70,9 +79,16 @@ const hidden: WhatIfResponse = {
   comparisonChart: { labels: ['基准', '乐观'], revenues: [null, null], costs: [null, null], profits: [null, null] },
 };
 
+const USliderStub = {
+  name: 'USlider',
+  props: ['modelValue', 'min', 'max', 'step'],
+  emits: ['update:modelValue'],
+  template: '<input type="range" role="slider" :value="modelValue" :min="min" :max="max" :step="step" @input="$emit(\'update:modelValue\', Number($event.target.value))" />',
+};
+
 async function show(response: WhatIfResponse) {
   mocks.simulate.mockResolvedValue(response);
-  const wrapper = mount(WhatIfSimulator, { global: { plugins: [ElementPlus] } });
+  const wrapper = mount(WhatIfSimulator, { global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, USlider: USliderStub } } });
   await flushPromises();
   return wrapper;
 }
@@ -108,7 +124,7 @@ describe('WhatIfSimulator 的金额可见性', () => {
       comparisonChart: visible.comparisonChart,
     });
     mocks.setOption.mockClear();
-    await wrapper.getComponent({ name: 'ElSlider' }).setValue(5);
+    await wrapper.getComponent(USliderStub).setValue(5);
     await button('运行模拟').trigger('click');
     await flushPromises();
 
@@ -116,7 +132,7 @@ describe('WhatIfSimulator 的金额可见性', () => {
     expect(wrapper.get('.cost-val').text()).toBe('按权限不显示');
     expect(wrapper.get('.kpi-value').text()).toBe('按权限不显示');
     expect(wrapper.get('[role="alert"]').text()).toBe('图表金额按权限不显示');
-    expect(wrapper.get('.el-table').text()).not.toContain('1200');
+    expect(wrapper.get('table').text()).not.toContain('1200');
     expect(wrapper.findAll('.chart-container')).toHaveLength(0);
     expect(mocks.setOption).not.toHaveBeenCalled();
     expect(mocks.dispose).toHaveBeenCalledTimes(3);

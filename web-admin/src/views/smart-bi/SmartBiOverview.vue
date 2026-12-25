@@ -61,7 +61,7 @@ watch(() => route.query.focus, async (focus) => {
         <AnalysisOverview v-if="canSee('overview')" />
         <Indicators v-if="canSee('indicators')" />
       </FixedBiSourcePage>
-      <el-card v-if="canSee('warnings')" id="bi-warnings" shadow="never">
+      <UCard v-if="canSee('warnings')" id="bi-warnings" variant="outline">
         <template #header>{{ t('common.smartBiNav.warningSummary') }}</template>
         <p>{{ t('common.smartBiNav.productionAlert') }} · {{ warningLoading ? t('common.smartBiNav.countLoading') : warningCount === null ? t('common.smartBiNav.countUnavailable') : t('common.smartBiNav.warningCount', { count: warningCount }) }}</p>
         <router-link v-if="route.query.focus !== 'warnings'"
@@ -71,7 +71,7 @@ watch(() => route.query.focus, async (focus) => {
           :to="{ path: smartBiPaths.production, query: { ...route.query, tab: 'quality' } }">{{ t('common.smartBiNav.qualityAnalysis') }}</router-link> · {{ t('common.smartBiNav.countUnavailable') }}</p>
         <p v-if="canSee('cost-exceptions')"><router-link
           :to="{ path: smartBiPaths.production, query: { ...route.query, tab: 'cost-exceptions' } }">{{ t('common.smartBiNav.costExceptions') }}</router-link> · {{ t('common.smartBiNav.countUnavailable') }}</p>
-      </el-card>
+      </UCard>
       <section v-if="canSee('report')" id="bi-report">
         <Reports v-if="route.query.reportId" />
         <FixedBiSourcePage shared-ai-host v-else page="report"><Reports /></FixedBiSourcePage>

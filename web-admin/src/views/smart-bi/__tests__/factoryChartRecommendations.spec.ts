@@ -1,5 +1,6 @@
 import { defineComponent, nextTick } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ElementPlus from 'element-plus';
 import { i18n } from '@/i18n';
 import { setExplicitLocale } from '@/i18n/preferences';
@@ -66,14 +67,15 @@ const response = (overrides: Record<string, unknown> = {}) => ({
 
 let wrapper: VueWrapper | null = null;
 async function mountPage() {
-  wrapper = mount(FactoryChartRecommendations, { global: { plugins: [ElementPlus, i18n] } });
+  wrapper = mount(FactoryChartRecommendations, { global: { plugins: [ElementPlus, i18n], stubs: nuxtPilotStubs } });
   await flushPromises();
   return wrapper;
 }
 
 async function openCatalog(page: VueWrapper) {
-  const input = page.get('[data-testid="factory-chart-mode"] input[value="browse"]');
-  await input.setValue(true);
+  const labels = page.get('[data-testid="factory-chart-mode"]').findAll('label');
+  const label = labels.find(item => item.text().includes('全部') || item.text().includes('目录')) ?? labels[1];
+  await label!.get('input').setValue(true);
   await nextTick();
 }
 
@@ -224,7 +226,7 @@ describe('FactoryChartRecommendations mounted workflow', () => {
     const page = await mountPage();
     await openCatalog(page!);
     const family = page!.findAll('[data-testid="factory-chart-family"]')[0];
-    family.findComponent({ name: 'ElSelect' }).vm.$emit('update:modelValue', 'yield-box');
+    family.findComponent({ name: 'CompatSelect' }).vm.$emit('update:modelValue', 'yield-box');
     await nextTick();
     expect(page!.find('[data-testid="factory-chart-card-yield-box"]').exists()).toBe(true);
     expect(page!.find('[data-testid="factory-chart-card-yield-kg"]').exists()).toBe(false);
@@ -346,7 +348,7 @@ describe('FactoryChartRecommendations mounted workflow', () => {
     const page = await mountPage();
     expect(page!.find('[data-testid="factory-chart-source-errors"]').exists()).toBe(true);
     expect(page!.find('[data-testid="factory-chart-empty"]').exists()).toBe(false);
-    await page!.find('[data-testid="factory-chart-source-errors"] .el-button').trigger('click');
+    await page!.find('[data-testid="factory-chart-source-errors"] button').trigger('click');
     await flushPromises();
     expect(h.api.getFactoryChartRecommendations).toHaveBeenCalledTimes(2);
     expect(page!.findAll('.chart-stub')).toHaveLength(2);
@@ -397,7 +399,8 @@ describe('FactoryChartRecommendations mounted workflow', () => {
     h.api.getFactoryChartSelection.mockResolvedValue({ success: true, data: { factoryId: 'F006', source: 'business', selectedIds: ['yield'], updatedAt: 'now' } });
     const page = await mountPage();
 
-    await page.get('[data-testid="factory-chart-guide-domain"] input[value="库存"]').setValue(true);
+    const domainLabel = page.get('[data-testid="factory-chart-guide-domain"]').findAll('label').find(l => l.text().includes('库存'))!;
+    await domainLabel.get('input').setValue(true);
     await nextTick();
     await page.get('[data-testid="factory-chart-guide-generate"]').trigger('click');
     await nextTick();

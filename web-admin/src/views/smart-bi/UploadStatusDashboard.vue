@@ -13,8 +13,20 @@
  * Phase IIa, 2026-05-14.
  */
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { ElMessage } from 'element-plus';
-import { Refresh, Document, CircleCheck, Loading, CircleClose } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatBreadcrumb,
+  CompatBreadcrumbItem,
+  CompatButton,
+  CompatIcon,
+  CompatOption,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
+import { useSmartBiBFeedback } from './smartBiBFeedback';
 import {
   listUploadStatus,
   type UploadStatusBucket,
@@ -23,6 +35,7 @@ import {
 
 // ---- State -------------------------------------------------------------
 
+const { notify } = useSmartBiBFeedback();
 const loading = ref(false);
 const errorMessage = ref('');
 const uploads = ref<UploadStatusItem[]>([]);
@@ -145,7 +158,7 @@ async function loadData() {
     const msg = e instanceof Error ? e.message : String(e);
     console.warn('[upload-status] load failed:', e);
     errorMessage.value = `加载失败: ${msg}`;
-    ElMessage.error('上传状态加载失败');
+    notify.error('上传状态加载失败');
   } finally {
     loading.value = false;
   }
@@ -172,32 +185,32 @@ onUnmounted(() => {
     <!-- Header -->
     <div class="page-header">
       <div class="header-left">
-        <el-breadcrumb separator="/">
-          <el-breadcrumb-item :to="{ path: '/smart-bi/dashboard' }">Smart BI</el-breadcrumb-item>
-          <el-breadcrumb-item>上传状态</el-breadcrumb-item>
-        </el-breadcrumb>
+        <CompatBreadcrumb separator="/">
+          <CompatBreadcrumbItem :to="{ path: '/smart-bi/dashboard' }">Smart BI</CompatBreadcrumbItem>
+          <CompatBreadcrumbItem>上传状态</CompatBreadcrumbItem>
+        </CompatBreadcrumb>
         <h2>上传状态</h2>
         <p class="page-subtitle">查看 POS / Excel 上传情况，无需 SQL 查询。</p>
       </div>
       <div class="header-right">
-        <el-select
+        <CompatSelect
           :model-value="windowDays"
           @update:model-value="handleDaysChange"
           style="width: 140px; margin-right: 12px"
         >
-          <el-option
+          <CompatOption
             v-for="opt in DAYS_OPTIONS"
             :key="opt.value"
             :value="opt.value"
             :label="opt.label"
           />
-        </el-select>
-        <el-button :icon="Refresh" :loading="loading" @click="loadData">刷新</el-button>
+        </CompatSelect>
+        <CompatButton icon="i-lucide-refresh-cw" :loading="loading" @click="loadData">刷新</CompatButton>
       </div>
     </div>
 
     <!-- Error banner -->
-    <el-alert
+    <CompatAlert
       v-if="errorMessage && !loading"
       type="warning"
       :title="errorMessage"
@@ -206,34 +219,34 @@ onUnmounted(() => {
       style="margin-bottom: 16px"
       @close="errorMessage = ''"
     >
-      <el-button size="small" type="primary" @click="loadData" style="margin-top: 8px">重试</el-button>
-    </el-alert>
+      <CompatButton size="small" type="primary" @click="loadData" style="margin-top: 8px">重试</CompatButton>
+    </CompatAlert>
 
     <!-- Summary cards -->
     <div class="summary-grid">
       <div class="summary-card summary-total">
-        <div class="summary-card-icon"><el-icon :size="28"><Document /></el-icon></div>
+        <div class="summary-card-icon"><CompatIcon :size="28" icon="i-lucide-file-text" /></div>
         <div class="summary-card-body">
           <div class="summary-card-value">{{ total }}</div>
           <div class="summary-card-label">总上传数 (窗口内)</div>
         </div>
       </div>
       <div class="summary-card summary-completed">
-        <div class="summary-card-icon"><el-icon :size="28"><CircleCheck /></el-icon></div>
+        <div class="summary-card-icon"><CompatIcon :size="28" icon="i-lucide-circle-check" /></div>
         <div class="summary-card-body">
           <div class="summary-card-value">{{ countCompleted }}</div>
           <div class="summary-card-label">已完成</div>
         </div>
       </div>
       <div class="summary-card summary-pending">
-        <div class="summary-card-icon"><el-icon :size="28"><Loading /></el-icon></div>
+        <div class="summary-card-icon"><CompatIcon :size="28" icon="i-lucide-loader-circle" /></div>
         <div class="summary-card-body">
           <div class="summary-card-value">{{ countPending }}</div>
           <div class="summary-card-label">处理中</div>
         </div>
       </div>
       <div class="summary-card summary-error">
-        <div class="summary-card-icon"><el-icon :size="28"><CircleClose /></el-icon></div>
+        <div class="summary-card-icon"><CompatIcon :size="28" icon="i-lucide-circle-x" /></div>
         <div class="summary-card-body">
           <div class="summary-card-value">{{ countError }}</div>
           <div class="summary-card-label">失败</div>
@@ -242,15 +255,15 @@ onUnmounted(() => {
     </div>
 
     <!-- Main table -->
-    <div class="table-section" v-loading="loading">
-      <el-table
+    <div class="table-section" :class="{ 'pointer-events-none opacity-60': loading }" :aria-busy="loading || undefined">
+      <CompatTable
         :data="uploads"
         stripe
         :max-height="640"
         empty-text="窗口内暂无上传记录"
         size="small"
       >
-        <el-table-column type="expand">
+        <CompatTableColumn type="expand">
           <template #default="{ row }">
             <div class="expand-detail">
               <div class="expand-row">
@@ -294,49 +307,49 @@ onUnmounted(() => {
               </div>
             </div>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
-        <el-table-column label="文件名" min-width="280" show-overflow-tooltip>
+        <CompatTableColumn label="文件名" min-width="280" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="filename-cell">{{ row.filename || '—' }}</span>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
-        <el-table-column label="报表类型" width="140">
+        <CompatTableColumn label="报表类型" width="140">
           <template #default="{ row }">
-            <el-tag size="small" type="info">{{ reportTypeLabel(row.reportType) }}</el-tag>
+            <CompatTag size="small" type="info">{{ reportTypeLabel(row.reportType) }}</CompatTag>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
-        <el-table-column label="上传时间" width="170">
+        <CompatTableColumn label="上传时间" width="170">
           <template #default="{ row }">
             <span class="time-cell">{{ formatTime(row.uploadedAt) }}</span>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
-        <el-table-column label="状态" width="100" align="center">
+        <CompatTableColumn label="状态" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="statusTagType(row.status)" size="small" effect="light">
+            <CompatTag :type="statusTagType(row.status)" size="small" effect="light">
               {{ statusLabel(row.status) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
-        <el-table-column label="Bronze 行数" width="110" align="right">
+        <CompatTableColumn label="Bronze 行数" width="110" align="right">
           <template #default="{ row }">
             <span class="num-cell">{{ row.bronzeRows ?? '—' }}</span>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
-        <el-table-column label="Silver 行数" width="110" align="right">
+        <CompatTableColumn label="Silver 行数" width="110" align="right">
           <template #default="{ row }">
             <span class="num-cell">{{ row.silverRows ?? '—' }}</span>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
-        <el-table-column label="错误消息" min-width="220" show-overflow-tooltip>
+        <CompatTableColumn label="错误消息" min-width="220" show-overflow-tooltip>
           <template #default="{ row }">
-            <el-tooltip
+            <CompatTooltip
               v-if="row.errorMessage"
               :content="row.errorMessage"
               placement="top"
@@ -344,11 +357,11 @@ onUnmounted(() => {
               :show-after="200"
             >
               <span class="error-cell">{{ truncate(row.errorMessage) }}</span>
-            </el-tooltip>
+            </CompatTooltip>
             <span v-else class="text-muted">—</span>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="table-footer-note">
         <span class="text-muted">
@@ -379,7 +392,7 @@ onUnmounted(() => {
     .page-subtitle {
       margin: 0;
       font-size: 13px;
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
   .header-right {
@@ -404,7 +417,7 @@ onUnmounted(() => {
   border-radius: 12px;
   padding: 18px 20px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-  border-left: 4px solid var(--el-color-info, #909399);
+  border-left: 4px solid var(--cs-muted);
 
   &.summary-total {
     border-left-color: var(--el-color-primary, #2D8B57);
@@ -426,8 +439,8 @@ onUnmounted(() => {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #f5f7fa;
-    color: var(--el-text-color-secondary, #909399);
+    background: var(--cs-surface-subtle);
+    color: var(--cs-muted);
   }
   &.summary-total .summary-card-icon { color: var(--el-color-primary, #2D8B57); }
   &.summary-completed .summary-card-icon { color: var(--el-color-success, #10b981); }
@@ -449,7 +462,7 @@ onUnmounted(() => {
 
   .summary-card-label {
     font-size: 13px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
     margin-top: 4px;
   }
 }
@@ -516,13 +529,13 @@ onUnmounted(() => {
     flex-direction: column;
     gap: 4px;
     padding-top: 8px;
-    border-top: 1px solid #ebeef5;
+    border-top: 1px solid var(--cs-border);
     margin-top: 4px;
   }
 }
 
 .expand-label {
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
   flex-shrink: 0;
   min-width: 84px;
 }

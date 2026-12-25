@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ElButton } from 'element-plus';
+import { CompatButton } from '@/components/compat';
 import { i18n } from '@/i18n';
 import type { WriteNotAllowed } from '@/api/smartbi/intent-chat';
 
@@ -17,10 +17,10 @@ const { t } = i18n.global;
   <div class="ai-read-only-write-notice" data-testid="ai-read-only-write-notice">
     <div>{{ message }}</div>
     <template v-if="canNavigate && result.destination === 'WEB_AI_OPERATE'">
-      <el-button v-if="inQuery" type="primary" plain @click="$emit('operate')">
+      <CompatButton v-if="inQuery" type="primary" plain @click="$emit('operate')">
         {{ t('common.ask.goOperate') }}
-      </el-button>
-      <a v-else class="el-button el-button--primary is-plain" href="/smart-bi/query?operate=1">
+      </CompatButton>
+      <a v-else class="ai-operate-link" href="/smart-bi/query?operate=1">
         {{ t('common.ask.goOperate') }}
       </a>
     </template>
@@ -36,7 +36,25 @@ const { t } = i18n.global;
   font-size: 16px;
   line-height: 1.5;
 }
-.ai-read-only-write-notice :deep(.el-button) {
+.ai-read-only-write-notice :deep(button),
+.ai-operate-link {
   min-height: 44px;
+}
+.ai-operate-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 15px;
+  border-radius: var(--cs-radius-sm);
+  border: 1px solid var(--cs-primary);
+  color: var(--cs-primary);
+  background: var(--cs-primary-soft);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+}
+.ai-operate-link:hover {
+  background: var(--cs-primary);
+  color: var(--cs-surface);
 }
 </style>

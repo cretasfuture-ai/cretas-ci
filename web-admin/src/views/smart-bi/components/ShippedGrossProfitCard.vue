@@ -92,7 +92,7 @@ function money(v: number | null | undefined): string {
 </script>
 
 <template>
-  <el-card class="shipped-gp-card" shadow="never" v-loading="loading" data-testid="shipped-gp-card">
+  <UCard class="shipped-gp-card" variant="outline" :class="{ 'pointer-events-none opacity-60': loading }" :aria-busy="loading || undefined" data-testid="shipped-gp-card">
     <div class="shipped-gp-head">
       <span class="shipped-gp-title">{{ t(K + 'title') }}</span>
       <span class="shipped-gp-period" data-testid="shipped-gp-period">{{ data?.periodStart ?? periodStart }} ~ {{ data?.periodEnd ?? periodEnd }}</span>
@@ -134,7 +134,7 @@ function money(v: number | null | undefined): string {
       <div>{{ data.costBasis }}</div>
       <div>{{ t(K + 'basisNote') }}</div>
     </div>
-  </el-card>
+  </UCard>
 </template>
 
 <style scoped>

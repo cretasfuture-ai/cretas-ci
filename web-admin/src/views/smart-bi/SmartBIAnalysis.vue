@@ -1,8 +1,8 @@
 <template>
-  <el-tabs v-model="topTab" class="ai-explore-top-tabs">
-    <el-tab-pane v-if="!queryOnlyAccess" :label="i18n.global.t('common.ask.uploadTab')" name="analysis">
+  <CompatTabs v-model="topTab" class="ai-explore-top-tabs">
+    <CompatTabPane v-if="!queryOnlyAccess" :label="i18n.global.t('common.ask.uploadTab')" name="analysis">
   <div ref="rootRef" class="smart-bi-analysis">
-    <el-card class="upload-card">
+    <UCard variant="outline" class="upload-card">
       <template #header>
         <div class="card-header">
           <span class="title"><span class="section-badge section-badge--chart" aria-hidden="true"></span> 智能数据分析</span>
@@ -24,29 +24,29 @@
               @update:model-value="selectedBatchIndex = $event"
               @change="selectBatch"
             />
-            <el-button v-if="uploadedSheets.length > 1" @click="openCrossSheetAnalysis" type="primary" size="small">
-              <el-icon><DataAnalysis /></el-icon>
+            <CompatButton v-if="uploadedSheets.length > 1" @click="openCrossSheetAnalysis" type="primary" size="small">
+              <CompatIcon icon="i-lucide-chart-column" />
               综合分析
-            </el-button>
-            <el-button v-if="uploadedSheets.length > 0" @click="openYoYComparison" size="small" plain>
-              <el-icon><TrendCharts /></el-icon>
+            </CompatButton>
+            <CompatButton v-if="uploadedSheets.length > 0" @click="openYoYComparison" size="small" plain>
+              <CompatIcon icon="i-lucide-trending-up" />
               同比分析
-            </el-button>
-            <el-button v-if="uploadedSheets.length > 0" @click="openStatisticalAnalysis" size="small" plain>
-              <el-icon><DataAnalysis /></el-icon>
+            </CompatButton>
+            <CompatButton v-if="uploadedSheets.length > 0" @click="openStatisticalAnalysis" size="small" plain>
+              <CompatIcon icon="i-lucide-chart-column" />
               因果分析
-            </el-button>
-            <el-button v-if="uploadedSheets.length > 0" @click="openShareDialog" type="default" size="small" plain>
-              <el-icon><Share /></el-icon>
+            </CompatButton>
+            <CompatButton v-if="uploadedSheets.length > 0" @click="openShareDialog" type="default" size="small" plain>
+              <CompatIcon icon="i-lucide-share-2" />
               分享
-            </el-button>
-            <el-button v-if="canUpload && uploadedSheets.length > 0" @click="resetUpload" type="primary" size="small" plain>
-              <el-icon><Upload /></el-icon>
+            </CompatButton>
+            <CompatButton v-if="canUpload && uploadedSheets.length > 0" @click="resetUpload" type="primary" size="small" plain>
+              <CompatIcon icon="i-lucide-upload" />
               上传新文件
-            </el-button>
-            <el-button v-if="uploadedSheets.length > 0" @click="startDemoTour" circle size="small" title="功能引导">
-              <el-icon><QuestionFilled /></el-icon>
-            </el-button>
+            </CompatButton>
+            <CompatButton v-if="uploadedSheets.length > 0" @click="startDemoTour" circle size="small" title="功能引导">
+              <CompatIcon icon="i-lucide-circle-help" />
+            </CompatButton>
           </div>
         </div>
       </template>
@@ -58,62 +58,64 @@
            当用户选择「全部(按时间融合)」时，替代单上传分析，展示跨批次时序数据。
            Fail-open: resolver 返空时显示空状态提示而非报错。 -->
       <div v-if="isFusedMode && !uploading" class="fused-timeseries-section" style="padding: 16px 0;">
-        <el-card>
+        <UCard variant="outline">
           <template #header>
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <el-tag type="primary">时间融合</el-tag>
+              <CompatTag type="primary">时间融合</CompatTag>
               <span>全部批次时序合并视图</span>
               <!-- Domain selector: switch between production / sales / purchase / inventory -->
-              <el-select
+              <CompatSelect
                 v-model="fusedDomain"
                 size="small"
                 style="width: 100px;"
                 title="选择时序域"
               >
-                <el-option
+                <CompatOption
                   v-for="opt in FUSED_DOMAIN_OPTIONS"
                   :key="opt.value"
                   :label="opt.label"
                   :value="opt.value"
                 />
-              </el-select>
+              </CompatSelect>
             </div>
           </template>
-          <div v-if="fusedLoading" v-loading="true" style="min-height: 120px;" element-loading-text="正在加载融合时序数据..." />
-          <div v-else-if="fusedError" style="padding: 16px;">
-            <el-alert type="warning" :title="fusedError" :closable="false" show-icon />
+          <div v-if="fusedLoading" class="pointer-events-none opacity-60" aria-busy="true" style="min-height: 120px;">
+            <CompatSkeleton :rows="3" animated />
           </div>
-          <div v-else-if="fusedRows.length === 0" style="padding: 32px; text-align: center; color: #909399;">
-            <el-empty description="暂无融合时序数据">
+          <div v-else-if="fusedError" style="padding: 16px;">
+            <CompatAlert type="warning" :title="fusedError" :closable="false" show-icon />
+          </div>
+          <div v-else-if="fusedRows.length === 0" style="padding: 32px; text-align: center; color: var(--cs-muted);">
+            <CompatEmpty description="暂无融合时序数据">
               <template #description>
                 <p>该工厂的 {{ FUSED_DOMAIN_OPTIONS.find(o => o.value === fusedDomain)?.label ?? fusedDomain }} 域尚无跨批次融合时序数据。</p>
                 <p style="font-size: 12px;">请先上传对应域的数据文件，系统将自动提取时序信息。</p>
               </template>
-            </el-empty>
+            </CompatEmpty>
           </div>
           <div v-else>
-            <el-table :data="fusedRows" size="small" max-height="400" style="width: 100%;">
-              <el-table-column prop="period" label="时间周期" width="120" />
-              <el-table-column prop="canonicalField" label="指标" width="180" />
-              <el-table-column prop="valueNum" label="数值" width="120">
+            <CompatTable :data="fusedRows" size="small" max-height="400" style="width: 100%;">
+              <CompatTableColumn prop="period" label="时间周期" width="120" />
+              <CompatTableColumn prop="canonicalField" label="指标" width="180" />
+              <CompatTableColumn prop="valueNum" label="数值" width="120">
                 <template #default="{ row }">
                   {{ row.valueNum != null ? Number(row.valueNum).toLocaleString() : '-' }}
                 </template>
-              </el-table-column>
-              <el-table-column prop="dims" label="维度" min-width="200">
+              </CompatTableColumn>
+              <CompatTableColumn prop="dims" label="维度" min-width="200">
                 <template #default="{ row }">
                   <span v-if="row.dims && Object.keys(row.dims).length">
                     {{ Object.entries(row.dims).map(([k, v]) => `${k}: ${v}`).join(' / ') }}
                   </span>
                   <span v-else style="color: #c0c4cc;">—</span>
                 </template>
-              </el-table-column>
-            </el-table>
-            <div style="margin-top: 8px; color: #909399; font-size: 12px;">
+              </CompatTableColumn>
+            </CompatTable>
+            <div style="margin-top: 8px; color: var(--cs-muted); font-size: 12px;">
               共 {{ fusedRows.length }} 条时序记录（{{ FUSED_DOMAIN_OPTIONS.find(o => o.value === fusedDomain)?.label ?? fusedDomain }} 域 · 自动按时间合并所有上传批次）
             </div>
           </div>
-        </el-card>
+        </UCard>
       </div>
 
       <!-- 上传/空数据区域 (隐藏当 fused 模式激活时) -->
@@ -151,8 +153,8 @@
       />
 
       <!-- 结果展示 -->
-      <div v-if="uploadedSheets.length > 0 && !uploading" v-loading="batchSwitching" element-loading-text="正在切换数据源..." class="result-section">
-        <el-alert
+      <div v-if="uploadedSheets.length > 0 && !uploading" :class="{ 'pointer-events-none opacity-60': batchSwitching }" :aria-busy="batchSwitching || undefined" class="result-section">
+        <CompatAlert
           :title="`成功处理 ${uploadResult.totalSheets} 个 Sheet，共 ${uploadResult.totalSavedRows} 行数据`"
           type="success"
           :closable="false"
@@ -167,8 +169,8 @@
           @apply="applyTemplate"
         />
 
-        <el-tabs v-model="activeTab" class="sheet-tabs">
-          <el-tab-pane
+        <CompatTabs v-model="activeTab" class="sheet-tabs">
+          <CompatTabPane
             v-for="sheet in uploadedSheets"
             :key="sheet.sheetIndex"
             :name="String(sheet.sheetIndex)"
@@ -381,13 +383,13 @@
                 :cache-hint="getCacheHint(sheet)"
                 :format-analysis="formatAnalysis"
               />
-              <el-button
+              <CompatButton
                 v-if="sheet.flowResult?.aiCacheToken && !enrichingSheets.has(sheet.sheetIndex)"
                 size="small"
                 link
                 :loading="sheetFeedbackPending.has(sheet.sheetIndex)"
                 @click="sendSheetAnalysisFeedback(sheet)"
-              >无帮助</el-button>
+              >无帮助</CompatButton>
 
               <!-- 敏感性分析 — extracted to analysis/SensitivityAnalysisTable.vue (Item 1 phase 4b) -->
               <SensitivityAnalysisTable :rows="getSensitivityAnalysis(sheet) || []" />
@@ -398,21 +400,21 @@
                 @view-data="loadSheetData(sheet)"
               />
             </template>
-          </el-tab-pane>
-        </el-tabs>
+          </CompatTabPane>
+        </CompatTabs>
       </div>
-    </el-card>
+    </UCard>
   </div>
-    </el-tab-pane>
-    <el-tab-pane :label="i18n.global.t('common.ask.queryTab')" name="query">
+    </CompatTabPane>
+    <CompatTabPane :label="i18n.global.t('common.ask.queryTab')" name="query">
       <div v-if="fixedSource.state.value === 'pending'" role="status">{{ t('common.blacklakeFixed.ask.checking') }}</div>
-      <el-alert v-else-if="fixedSource.state.value === 'failed'" :title="t('common.blacklakeFixed.ask.failed')" type="error" :closable="false">
-        <el-button size="small" @click="fixedSource.reload">{{ t('common.blacklakeFixed.source.retry') }}</el-button>
-      </el-alert>
+      <CompatAlert v-else-if="fixedSource.state.value === 'failed'" :title="t('common.blacklakeFixed.ask.failed')" type="error" :closable="false">
+        <CompatButton size="small" @click="fixedSource.reload">{{ t('common.blacklakeFixed.source.retry') }}</CompatButton>
+      </CompatAlert>
       <FactoryAnalysisChat v-else-if="fixedSource.state.value === 'blacklake'" blacklake />
       <AIQuery v-else />
-    </el-tab-pane>
-  </el-tabs>
+    </CompatTabPane>
+  </CompatTabs>
 
   <!-- 下钻分析抽屉 -->
   <!-- 下钻分析抽屉 — extracted to analysis/DrillDownDrawer.vue (Item 1 phase 2). The
@@ -494,10 +496,24 @@ import { getErrorMessage } from '@/utils/errorToast';
 import { getUploadTableData, getUploadHistory, deduplicateUploads, enrichSheetAnalysis, getSmartKPIs, chartDrillDown, crossSheetAnalysis, yoyComparison, renameMeaninglessColumns, statisticalAnalysis, invalidateAnalysisCache, retrySheetUpload, smartRecommendChart, buildChart, checkPythonHealth, humanizeColumnName, FOOD_TEMPLATES, mapColumnsToTemplate, detectFoodIndustryLocal } from '@/api/smartbi';
 import type { FoodTemplate } from '@/api/smartbi';
 import type { UploadHistoryItem, EnrichResult, EnrichProgress, ColumnSummary, StructuredAIData, SmartKPI, DrillDownResult as DrillDownResultType, CrossSheetResult as CrossSheetResultType, FinancialMetrics, YoYResult, YoYComparisonItem, StatisticalResult, PythonHealthStatus } from '@/api/smartbi';
-import { ElMessage } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatEmpty,
+  CompatIcon,
+  CompatOption,
+  CompatSelect,
+  CompatSkeleton,
+  CompatTabPane,
+  CompatTable,
+  CompatTableColumn,
+  CompatTabs,
+  CompatTag,
+} from '@/components/compat';
+import { useSmartBiBFeedback } from './smartBiBFeedback';
 import { markAnalysisUnhelpful } from '@/api/smartbi/analysis-feedback';
-import { UploadFilled, Upload, Refresh, CircleCheckFilled, CircleCloseFilled, Loading, List, Document, Tickets, InfoFilled, ArrowRight, Pointer, DataAnalysis, TrendCharts, Download, Filter, Warning, WarningFilled, QuestionFilled, Share, CopyDocument, Link, Timer, Operation, Plus, Rank, Top, Bottom, Close } from '@element-plus/icons-vue';
 import type { UploadFile, UploadUserFile } from 'element-plus';
+const { notify } = useSmartBiBFeedback();
 import echarts from '@/utils/echarts';
 import { formatRateSeries, isRateHeader } from '@/api/smartbi/common';
 import type { SmartBIChartOption, SmartBIChartItem } from '@/types/echarts';
@@ -861,9 +877,9 @@ async function sendSheetAnalysisFeedback(sheet: SheetResult) {
   try {
     if (await markAnalysisUnhelpful(token, sheet.uploadId)) {
       if (sheet.flowResult?.aiCacheToken === token) sheet.flowResult.aiCacheToken = undefined;
-      ElMessage.success('感谢反馈，下次查看时会重新生成分析');
+      notify.success('感谢反馈，下次查看时会重新生成分析');
     } else {
-      ElMessage.warning('反馈未提交，请重试');
+      notify.warning('反馈未提交，请重试');
     }
   } finally {
     sheetFeedbackPending.value.delete(sheet.sheetIndex);
@@ -1402,7 +1418,7 @@ const selectedSheets = ref<number[]>([]);
 // 文件选择
 const handleFileChange = (file: UploadFile) => {
   if (file.size! > 50 * 1024 * 1024) {
-    ElMessage.error('文件大小不能超过 50MB');
+    notify.error('文件大小不能超过 50MB');
     fileList.value = [];
     return;
   }
@@ -1431,7 +1447,7 @@ const previewSheets = async (file: File) => {
     }
     return false;
   } catch (error: unknown) {
-    ElMessage.error(`预览失败: ${getErrorMessage(error)}`);
+    notify.error(`预览失败: ${getErrorMessage(error)}`);
     return false;
   }
 };
@@ -1439,7 +1455,7 @@ const previewSheets = async (file: File) => {
 // 上传文件 (使用 SSE 流式进度)
 const uploadFile = async () => {
   if (fileList.value.length === 0) {
-    ElMessage.warning('请先选择文件');
+    notify.warning('请先选择文件');
     return;
   }
 
@@ -1566,7 +1582,7 @@ const uploadFile = async () => {
     if (error instanceof Error && error.name === 'AbortError') return; // Component unmounted or new upload started
     uploadStatus.value = 'exception';
     progressText.value = '上传失败';
-    ElMessage.error(`上传失败: ${getErrorMessage(error)}`);
+    notify.error(`上传失败: ${getErrorMessage(error)}`);
     uploading.value = false; // 错误时立即停止上传状态
   }
 };
@@ -1690,7 +1706,7 @@ const handleSSEEvent = (event: SSEUploadEvent) => {
       }
     }
 
-    ElMessage.success(result.message || '上传成功');
+    notify.success(result.message || '上传成功');
 
     // Re-check Python health after upload (enrichment needs it)
     checkHealthWithRetry(2).catch(() => {});
@@ -1700,7 +1716,7 @@ const handleSSEEvent = (event: SSEUploadEvent) => {
   if (type === 'ERROR') {
     uploadStatus.value = 'exception';
     progressText.value = event.error || '处理失败';
-    ElMessage.error(event.error || '处理失败');
+    notify.error(event.error || '处理失败');
   }
 };
 
@@ -2329,7 +2345,7 @@ const enhanceChartOption = (opts: Record<string, unknown>, displayNameMap?: Reco
     const tip = ((opts as SmartBIChartOption)).tooltip || {};
     tip.confine = true;
     tip.backgroundColor = 'rgba(255, 255, 255, 0.95)';
-    tip.borderColor = '#ebeef5';
+    tip.borderColor = '#dce3ed';
     tip.borderWidth = 1;
     tip.textStyle = { ...((tip.textStyle as Record<string, unknown>) || {}), color: '#303133' };
     tip.extraCssText = 'box-shadow: 0 2px 12px rgba(0,0,0,0.1); backdrop-filter: blur(4px);';
@@ -3187,11 +3203,11 @@ const enrichSheet = async (sheet: SheetResult, forceRefresh = false) => {
       idleEnrichNext(sheetIndex);
     } else {
       console.warn(`[Enrich] Sheet ${sheetIndex} enrichment failed:`, result.error);
-      ElMessage.warning(`Sheet "${sheet.sheetName}" 图表增强失败: ${result.error || '未知错误'}`);
+      notify.warning(`Sheet "${sheet.sheetName}" 图表增强失败: ${result.error || '未知错误'}`);
     }
   } catch (error) {
     console.error(`[Enrich] Sheet ${sheetIndex} error:`, error);
-    ElMessage.warning(`Sheet "${sheet.sheetName}" 图表增强异常，请检查 Python 服务是否运行`);
+    notify.warning(`Sheet "${sheet.sheetName}" 图表增强异常，请检查 Python 服务是否运行`);
   } finally {
     enrichingSheets.value.delete(sheetIndex);
   }
@@ -3204,7 +3220,7 @@ const applyTemplate = async (template: FoodTemplate) => {
   const sheetIndex = parseInt(activeTab.value);
   const sheet = uploadedSheets.value.find(s => s.sheetIndex === sheetIndex);
   if (!sheet?.uploadId) {
-    ElMessage.warning('请先选择一个数据表');
+    notify.warning('请先选择一个数据表');
     return;
   }
 
@@ -3217,7 +3233,7 @@ const applyTemplate = async (template: FoodTemplate) => {
     if (!rawData) {
       const tableRes = await getUploadTableData(sheet.uploadId, 0, 2000);
       if (!tableRes.success || !tableRes.data?.data?.length) {
-        ElMessage.warning('无法获取表格数据');
+        notify.warning('无法获取表格数据');
         return;
       }
       rawData = renameMeaninglessColumns(tableRes.data.data as Record<string, unknown>[]);
@@ -3235,7 +3251,7 @@ const applyTemplate = async (template: FoodTemplate) => {
     // Map template columns to actual data columns
     const plans = mapColumnsToTemplate(rawData, template, labelField);
     if (!plans || plans.length === 0) {
-      ElMessage.warning(`模板 "${template.name}" 无法匹配当前数据列，请检查数据格式`);
+      notify.warning(`模板 "${template.name}" 无法匹配当前数据列，请检查数据格式`);
       return;
     }
 
@@ -3255,7 +3271,7 @@ const applyTemplate = async (template: FoodTemplate) => {
     }
 
     if (charts.length === 0) {
-      ElMessage.warning('模板图表构建失败');
+      notify.warning('模板图表构建失败');
       return;
     }
 
@@ -3267,10 +3283,10 @@ const applyTemplate = async (template: FoodTemplate) => {
 
     await nextTick();
     renderActiveCharts();
-    ElMessage.success(`已应用模板 "${template.name}"，生成 ${charts.length} 个图表`);
+    notify.success(`已应用模板 "${template.name}"，生成 ${charts.length} 个图表`);
   } catch (error) {
     console.error('Template apply error:', error);
-    ElMessage.error('模板应用失败');
+    notify.error('模板应用失败');
   } finally {
     enrichingSheets.value.delete(sheetIndex);
   }
@@ -3330,11 +3346,11 @@ const handleSwitchChartType = async (sheet: SheetResult, chartIndex: number, new
         renderActiveCharts();
       }
     } else {
-      ElMessage.warning('切换图表类型失败: ' + (result.error || '未知错误'));
+      notify.warning('切换图表类型失败: ' + (result.error || '未知错误'));
     }
   } catch (e) {
     console.error('Chart type switch failed:', e);
-    ElMessage.warning('图表切换失败');
+    notify.warning('图表切换失败');
   } finally {
     switchingChart.value = null;
   }
@@ -3408,14 +3424,14 @@ const handleRefreshChart = async (sheet: SheetResult, chartIndex: number) => {
         }
       }
       if (!replaced) {
-        ElMessage.info('暂无更多推荐图表类型');
+        notify.info('暂无更多推荐图表类型');
       }
     } else {
-      ElMessage.info(recRes.method === 'no_chart' ? recRes.error : '暂无更多推荐图表类型');
+      notify.info(recRes.method === 'no_chart' ? recRes.error : '暂无更多推荐图表类型');
     }
   } catch (e) {
     console.error('Chart refresh failed:', e);
-    ElMessage.error('刷新图表失败，请重试');
+    notify.error('刷新图表失败，请重试');
   } finally {
     switchingChart.value = null;
   }
@@ -3431,10 +3447,10 @@ const handleRefreshAllCharts = async (sheet: SheetResult) => {
     await invalidateAnalysisCache(sheet.uploadId);
     enrichedSheets.value.delete(sheet.sheetIndex);
     await enrichSheet(sheet, true);
-    ElMessage.success('图表已刷新');
+    notify.success('图表已刷新');
   } catch (e) {
     console.error('Refresh all charts failed:', e);
-    ElMessage.warning('图表刷新失败');
+    notify.warning('图表刷新失败');
   } finally {
     refreshAllChartsLoading.value = false;
   }
@@ -3483,11 +3499,11 @@ const handleApplyChartConfig = async (
         renderActiveCharts();
       }
     } else {
-      ElMessage.warning('配置应用失败: ' + (result.error || ''));
+      notify.warning('配置应用失败: ' + (result.error || ''));
     }
   } catch (e) {
     console.error('Apply chart config failed:', e);
-    ElMessage.error('应用图表配置失败');
+    notify.error('应用图表配置失败');
   } finally {
     switchingChart.value = null;
   }
@@ -3519,7 +3535,7 @@ const getDisplayedCount = (chart: { chartType: string; config: Record<string, un
 const handleViewMoreData = (sheet: SheetResult, chartIdx: number, chart: { chartType: string; title: string; totalItems?: number }) => {
   // Show the raw data tab for this sheet, which contains all rows
   loadSheetData(sheet);
-  ElMessage.info(`图表"${chart.title}"显示了前 ${getDisplayedCount(chart as SmartBIChartItem)} 项，完整 ${chart.totalItems} 项数据可在下方原始数据中查看`);
+  notify.info(`图表"${chart.title}"显示了前 ${getDisplayedCount(chart as SmartBIChartItem)} 项，完整 ${chart.totalItems} 项数据可在下方原始数据中查看`);
 };
 
 // ========== Chart Export (Phase 3.3 — industry standard, 8/8 benchmarks) ==========
@@ -3540,18 +3556,18 @@ const handleChartExport = (command: string, sheetIndex: number, chartIdx: number
       link.download = `${fileName}.png`;
       link.href = url;
       link.click();
-      ElMessage.success('图表已导出为 PNG');
+      notify.success('图表已导出为 PNG');
     } else if (command === 'svg') {
       const url = instance.getDataURL({ type: 'svg' });
       const link = document.createElement('a');
       link.download = `${fileName}.svg`;
       link.href = url;
       link.click();
-      ElMessage.success('图表已导出为 SVG');
+      notify.success('图表已导出为 SVG');
     }
   } catch (error) {
     console.error('Chart export failed:', error);
-    ElMessage.error('图表导出失败，请重试');
+    notify.error('图表导出失败，请重试');
   }
 };
 
@@ -3603,10 +3619,10 @@ const handleExportExcel = async (sheet: SheetResult) => {
 
     const fileName = `${sheet.sheetName || '分析报告'}-${toDateString(new Date())}.xlsx`;
     XLSX.writeFile(wb, fileName);
-    ElMessage.success(`已导出 Excel: ${fileName}`);
+    notify.success(`已导出 Excel: ${fileName}`);
   } catch (error) {
     console.error('Excel export failed:', error);
-    ElMessage.error('Excel 导出失败');
+    notify.error('Excel 导出失败');
   }
 };
 
@@ -3736,10 +3752,10 @@ const handleExportPDF = async (sheet: SheetResult) => {
 
     const fileName = `${sheet.sheetName || 'SmartBI'}-${toDateString(new Date())}.pdf`;
     doc.save(fileName);
-    ElMessage.success(`已导出 PDF: ${fileName}`);
+    notify.success(`已导出 PDF: ${fileName}`);
   } catch (error) {
     console.error('PDF export failed:', error);
-    ElMessage.error('PDF 导出失败');
+    notify.error('PDF 导出失败');
   }
 };
 
@@ -3899,11 +3915,11 @@ const rebuildChartsWithData = async (sheet: SheetResult, data: Record<string, un
       await nextTick();
       renderActiveCharts();
     } else {
-      ElMessage.warning('无法为筛选后的数据生成图表');
+      notify.warning('无法为筛选后的数据生成图表');
     }
   } catch (error) {
     console.error('Failed to rebuild charts with filtered data:', error);
-    ElMessage.warning('图表重建失败，请稍后重试');
+    notify.warning('图表重建失败，请稍后重试');
   } finally {
     enrichingSheets.value.delete(sheet.sheetIndex);
   }
@@ -4154,7 +4170,7 @@ const navigateToSheet = (sheetIndex: number) => {
   if (targetSheet) {
     activeTab.value = String(sheetIndex);
   } else {
-    ElMessage.warning('该报表数据未加载或处理失败');
+    notify.warning('该报表数据未加载或处理失败');
   }
 };
 
@@ -4175,7 +4191,7 @@ const resetUpload = () => {
 // 重试失败的 Sheet
 const handleRetrySheet = async (sheet: SheetResult) => {
   if (!sheet.uploadId) {
-    ElMessage.error('该 Sheet 无上传记录，请重新上传文件');
+    notify.error('该 Sheet 无上传记录，请重新上传文件');
     return;
   }
 
@@ -4183,7 +4199,7 @@ const handleRetrySheet = async (sheet: SheetResult) => {
   try {
     const res = await retrySheetUpload(sheet.uploadId);
     if (res.success) {
-      ElMessage.success(res.data?.message || '重试成功');
+      notify.success(res.data?.message || '重试成功');
       // Update sheet to successful state
       sheet.success = true;
       sheet.savedRows = res.data?.rowCount || 0;
@@ -4211,11 +4227,11 @@ const handleRetrySheet = async (sheet: SheetResult) => {
         });
       }
     } else {
-      ElMessage.error(res.message || '重试失败');
+      notify.error(res.message || '重试失败');
     }
   } catch (error) {
     console.error('Retry failed:', error);
-    ElMessage.error('重试请求失败');
+    notify.error('重试请求失败');
   } finally {
     retryingSheets[sheet.sheetIndex] = false;
   }
@@ -4402,7 +4418,7 @@ const loadHistory = async () => {
     }
   } catch (error) {
     console.error('加载历史记录失败:', error);
-    ElMessage.error('加载历史记录失败');
+    notify.error('加载历史记录失败');
   } finally {
     historyLoading.value = false;
     historyLoadingLong.value = false;

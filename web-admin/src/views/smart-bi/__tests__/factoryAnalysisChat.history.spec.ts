@@ -5,6 +5,7 @@
  */
 import { defineComponent } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ElementPlus from 'element-plus';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoredAskMessage } from '@/api/smartbi/askHistory';
@@ -18,6 +19,14 @@ const h = vi.hoisted(() => ({
   route: { query: {} as Record<string, unknown> },
 }));
 
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/store/modules/auth', async () => {
   const { reactive } = await import('vue');
   h.auth = reactive({ factoryId: 'F006', currentRole: 'factory_super_admin', user: { id: 1309 } });
@@ -90,7 +99,7 @@ afterEach(() => { wrapper?.unmount(); wrapper = null; });
 const debounce = () => new Promise(resolve => setTimeout(resolve, 450));
 
 async function mountChat(props: Record<string, unknown> = {}) {
-  wrapper = mount(FactoryAnalysisChat, { props, global: { plugins: [ElementPlus] } });
+  wrapper = mount(FactoryAnalysisChat, { props, global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
   await flushPromises();
   return wrapper;
 }

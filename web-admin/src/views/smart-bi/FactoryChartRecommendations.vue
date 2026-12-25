@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import { ArrowDown, Refresh, TrendCharts, WarningFilled } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDropdown,
+  CompatDropdownItem,
+  CompatDropdownMenu,
+  CompatEmpty,
+  CompatIcon,
+  CompatSkeleton,
+  CompatTag,
+} from '@/components/compat';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '@/store/modules/auth';
@@ -360,34 +370,34 @@ function findingsFor(item: FactoryRecommendation) {
         <p class="page-subtitle">先选业务问题，再按数据查看图表与结论</p>
       </div>
       <div class="page-actions">
-        <el-button type="primary" plain data-testid="factory-chart-ai-entry" @click="openFactoryAiAnalysis">分析当前范围</el-button>
-        <el-button type="primary" :icon="Refresh" :loading="loading" :disabled="!factoryId" data-testid="factory-chart-refresh" @click="refresh">刷新</el-button>
+        <CompatButton type="primary" plain data-testid="factory-chart-ai-entry" @click="openFactoryAiAnalysis">分析当前范围</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-refresh-cw" :loading="loading" :disabled="!factoryId" data-testid="factory-chart-refresh" @click="refresh">刷新</CompatButton>
       </div>
     </div>
 
-    <el-card shadow="never" class="filter-card">
+    <UCard variant="outline" class="filter-card">
       <div class="period-row">
         <span class="filter-label">期间</span>
         <PeriodSelector v-model="periodSelection" :show-all-history="true" :show-compare="false" data-testid="factory-chart-period" @change="periodSelection = $event" />
       </div>
       <div class="scope-note">{{ t('common.factoryChart.scopeHint') }}</div>
-    </el-card>
+    </UCard>
 
     <FactoryChartGuide v-if="guideItems.length || subjectOptions.length || analysisSubject" :key="`${factoryId}:${source}`" :items="guideItems" :selected-ids="selectedIds" :subjects="subjectOptions" :subject="analysisSubject" :loading="loading || !data" :context="guideContext" @context="guideContext = $event" @analysis="applyGuidedSelection" @preview="applyPreviewSelection" @selection="applyPreviewSelection" @subject="analysisSubject = $event" />
 
-    <el-alert v-if="error" type="error" show-icon :closable="false" class="state-alert" data-testid="factory-chart-error">
+    <CompatAlert v-if="error" type="error" show-icon :closable="false" class="state-alert" data-testid="factory-chart-error">
       <template #title>{{ error }}</template>
-      <el-button size="small" type="primary" @click="refresh">重试</el-button>
-    </el-alert>
+      <CompatButton size="small" type="primary" @click="refresh">重试</CompatButton>
+    </CompatAlert>
 
-    <el-alert v-if="data?.sourceErrors?.length" type="warning" show-icon :closable="false" class="state-alert" data-testid="factory-chart-source-errors">
+    <CompatAlert v-if="data?.sourceErrors?.length" type="warning" show-icon :closable="false" class="state-alert" data-testid="factory-chart-source-errors">
       <template #title>{{ sourceLabel }}部分数据源读取失败</template>
       <ul class="source-errors"><li v-for="item in data.sourceErrors" :key="`${item.source}-${item.message}`">{{ item.message }}</li></ul>
-      <el-button size="small" type="primary" @click="refresh">重试</el-button>
-    </el-alert>
+      <CompatButton size="small" type="primary" @click="refresh">重试</CompatButton>
+    </CompatAlert>
 
     <div v-if="loading" class="loading-state" data-testid="factory-chart-loading">
-      <el-skeleton :rows="4" animated /><el-skeleton :rows="4" animated /><el-skeleton :rows="4" animated />
+      <CompatSkeleton :rows="4" animated /><CompatSkeleton :rows="4" animated /><CompatSkeleton :rows="4" animated />
     </div>
 
     <template v-else-if="data">
@@ -397,46 +407,46 @@ function findingsFor(item: FactoryRecommendation) {
 
       <div v-if="recommendations.length" class="export-toolbar">
         <span>当前显示 {{ displayedRecommendations.length }} 张图表</span>
-        <el-dropdown trigger="click" :disabled="!filteredDisplayedRecommendations.length || !!exportLoading" data-testid="factory-chart-export" @command="(command: string | number | object) => exportSelected(command as FactoryChartExportFormat)">
-          <el-button size="small" :loading="!!exportLoading" :disabled="!filteredDisplayedRecommendations.length">{{ t('common.factoryChart.export') }}<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
+        <CompatDropdown trigger="click" :disabled="!filteredDisplayedRecommendations.length || !!exportLoading" data-testid="factory-chart-export" @command="(command: unknown) => exportSelected(command as FactoryChartExportFormat)">
+          <CompatButton size="small" :loading="!!exportLoading" :disabled="!filteredDisplayedRecommendations.length">{{ t('common.factoryChart.export') }}<CompatIcon icon="i-lucide-chevron-down" class="ml-1" /></CompatButton>
           <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="excel">Excel</el-dropdown-item>
-              <el-dropdown-item command="pdf">PDF</el-dropdown-item>
-              <el-dropdown-item command="ppt">PPT</el-dropdown-item>
-            </el-dropdown-menu>
+            <CompatDropdownMenu>
+              <CompatDropdownItem command="excel">Excel</CompatDropdownItem>
+              <CompatDropdownItem command="pdf">PDF</CompatDropdownItem>
+              <CompatDropdownItem command="ppt">PPT</CompatDropdownItem>
+            </CompatDropdownMenu>
           </template>
-        </el-dropdown>
+        </CompatDropdown>
         <span class="sync-state" :class="`sync-state--${selectionSyncState}`">{{ selectionSyncState === 'synced' ? '选择已同步' : selectionSyncState === 'local' ? '' : selectionSyncState === 'loading' ? '正在读取已保存选择…' : selectionSyncState === 'saving' ? '正在同步选择…' : '选择同步失败，已使用本机缓存' }}</span>
-        <el-button v-if="selectionSyncState === 'local' || selectionSyncState === 'error' || selectionSyncState === 'fallback'" size="small" :disabled="!selectionReady" data-testid="factory-chart-save-selection" @click="persistUserSelection">保存当前选择</el-button>
+        <CompatButton v-if="selectionSyncState === 'local' || selectionSyncState === 'error' || selectionSyncState === 'fallback'" size="small" :disabled="!selectionReady" data-testid="factory-chart-save-selection" @click="persistUserSelection">保存当前选择</CompatButton>
       </div>
-      <el-alert v-if="exportError" type="error" show-icon :closable="false" class="state-alert" data-testid="factory-chart-export-error">{{ exportError }}</el-alert>
+      <CompatAlert v-if="exportError" type="error" show-icon :closable="false" class="state-alert" data-testid="factory-chart-export-error">{{ exportError }}</CompatAlert>
 
-      <el-empty v-if="hasNoSelectedCharts" description="请按问题查看分析，或在分类中选择图表" data-testid="factory-chart-no-selection" />
+      <CompatEmpty v-if="hasNoSelectedCharts" description="请按问题查看分析，或在分类中选择图表" data-testid="factory-chart-no-selection" />
 
       <div v-if="filteredDisplayedRecommendations.length" class="recommendation-grid">
-        <el-card v-for="item in filteredDisplayedRecommendations" :key="item.id" shadow="never" class="recommendation-card" :data-testid="`factory-chart-card-${item.id}`">
+        <UCard v-for="item in filteredDisplayedRecommendations" :key="item.id" variant="outline" class="recommendation-card" :data-testid="`factory-chart-card-${item.id}`">
           <template #header>
             <div class="card-header"><div><h3>{{ item.title }}</h3><span class="metric-label">{{ chartTypeLabel(item) }} · {{ item.metric }} · {{ item.unit }}</span></div></div>
           </template>
-          <div v-if="item.alert" class="chart-alert" role="alert" data-testid="factory-chart-alert"><el-icon><WarningFilled /></el-icon><span>{{ item.alert.message }}</span></div>
+          <div v-if="item.alert" class="chart-alert" role="alert" data-testid="factory-chart-alert"><CompatIcon icon="i-lucide-triangle-alert" class="chart-alert-icon" /><span>{{ item.alert.message }}</span></div>
           <div class="rule-reason"><strong>{{ t('common.factoryChart.explain') }}</strong><span>{{ item.reason }}</span></div>
           <FactoryChartCanvas :option="item.chart.echartsOption" polish @click="openDetails(item, $event)" />
-          <el-button class="details-button" size="small" plain @click="openDetails(item)">查看原始明细</el-button>
+          <CompatButton class="details-button" size="small" plain @click="openDetails(item)">查看原始明细</CompatButton>
           <p v-if="item.detailStatus">{{ item.detailStatus.message }}</p>
           <table class="source-details" aria-label="图表来源详情"><caption>来源详情</caption><tbody><tr><th>数据源</th><td>{{ item.sourceDisplay || data.sourceLabel || sourceLabel }}</td></tr><tr><th>期间</th><td>{{ data.period?.label || '当前期间' }}</td><th>单位</th><td>{{ item.unit || '—' }}</td></tr></tbody></table>
           <div class="kpi-grid"><div v-for="kpi in item.kpis" :key="`${item.id}-${kpi.label}`" class="kpi-item"><span>{{ kpi.label }}</span><strong>{{ kpi.value ?? '—' }} <small>{{ kpi.unit }}</small></strong></div></div>
           <div v-for="section in findingsFor(item)" :key="section.key" class="finding-section"><div class="finding-title" :class="`finding-title--${section.type}`">{{ section.title }}</div><ul><li v-for="text in section.items" :key="text">{{ text }}</li></ul></div>
-          <div v-if="item.aiReason" class="ai-reason"><el-tag type="success" size="small">AI 补充</el-tag><span>{{ item.aiReason }}</span></div>
-        </el-card>
+          <div v-if="item.aiReason" class="ai-reason"><CompatTag type="success" size="small">AI 补充</CompatTag><span>{{ item.aiReason }}</span></div>
+        </UCard>
       </div>
       <FactoryChartDetails v-model="detailsVisible" :candidate="detailsCandidate" :point="detailsPoint" :refresh-scope="acceptedDetailScope" />
 
-      <el-card v-if="data.unavailable?.length" shadow="never" class="unavailable-card" data-testid="factory-chart-unavailable">
-        <template #header><div class="unavailable-title"><el-icon><TrendCharts /></el-icon><el-button text @click="showUnavailable = !showUnavailable">{{ showUnavailable ? t('common.factoryChart.unavailableHide') : t('common.factoryChart.unavailableHint', { count: data.unavailable.length }) }}</el-button></div></template>
+      <UCard v-if="data.unavailable?.length" variant="outline" class="unavailable-card" data-testid="factory-chart-unavailable">
+        <template #header><div class="unavailable-title"><CompatIcon icon="i-lucide-trending-up" /><CompatButton text @click="showUnavailable = !showUnavailable">{{ showUnavailable ? t('common.factoryChart.unavailableHide') : t('common.factoryChart.unavailableHint', { count: data.unavailable.length }) }}</CompatButton></div></template>
         <template v-if="showUnavailable"><div v-for="item in data.unavailable" :key="item.id" class="unavailable-item"><strong>{{ item.title }}</strong><span>{{ t('common.missingInputs', { items: item.missing.join(t('common.listSeparator')) }) }}</span></div></template>
-      </el-card>
-      <el-empty v-if="!recommendations.length && !data.unavailable?.length && !data.sourceErrors?.length" description="当前期间没有合资格的工厂图表" data-testid="factory-chart-empty" />
+      </UCard>
+      <CompatEmpty v-if="!recommendations.length && !data.unavailable?.length && !data.sourceErrors?.length" description="当前期间没有合资格的工厂图表" data-testid="factory-chart-empty" />
     </template>
   </div>
 </template>
@@ -459,28 +469,27 @@ h2 { margin: 0; color: var(--el-text-color-primary, #1a2332); font-size: 20px; }
 .loading-state { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
 .result-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 18px 0 10px; color: var(--el-text-color-secondary, #7a8599); font-size: 13px; }
 .export-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-.sync-state { color: var(--el-text-color-secondary, #909399); font-size: 12px; }
+.sync-state { color: var(--cs-muted); font-size: 12px; }
 .sync-state--error, .sync-state--fallback { color: var(--el-color-warning, #e6a23c); }
 .source-details { width: 100%; margin-top: 10px; border-collapse: collapse; color: var(--el-text-color-regular, #606266); font-size: 12px; }
 .source-details caption { margin-bottom: 4px; color: var(--el-text-color-primary, #303133); text-align: left; font-weight: 600; }
-.source-details th, .source-details td { padding: 5px 8px; border: 1px solid var(--el-border-color-lighter, #ebeef5); text-align: left; }
-.source-details th { color: var(--el-text-color-secondary, #909399); font-weight: 500; }
-.selection-panel { padding: 12px 14px; border: 1px solid var(--el-border-color-lighter, #ebeef5); border-radius: 8px; background: var(--el-fill-color-extra-light, #fafafa); }
+.source-details th, .source-details td { padding: 5px 8px; border: 1px solid var(--cs-border); text-align: left; }
+.source-details th { color: var(--cs-muted); font-weight: 500; }
+.selection-panel { padding: 12px 14px; border: 1px solid var(--cs-border); border-radius: 8px; background: var(--cs-surface-subtle); }
 .selection-title { margin-bottom: 8px; color: var(--el-text-color-primary, #303133); font-weight: 600; }
-.selection-title span { color: var(--el-text-color-secondary, #909399); font-weight: 400; }
-.selection-panel :deep(.el-checkbox-group) { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.selection-title span { color: var(--cs-muted); font-weight: 400; }
 .recommendation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
 .card-header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .card-header h3 { margin: 0; color: var(--el-text-color-primary, #303133); font-size: 16px; }
-.metric-label { display: block; margin-top: 4px; color: var(--el-text-color-secondary, #909399); font-size: 12px; }
+.metric-label { display: block; margin-top: 4px; color: var(--cs-muted); font-size: 12px; }
 .rule-reason, .ai-reason { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 10px; color: var(--el-text-color-regular, #606266); font-size: 13px; line-height: 1.55; }
 .chart-alert { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 10px; padding: 10px 12px; border: 1px solid #e6a23c; border-left-width: 4px; border-radius: 6px; background: #fdf6ec; color: #b26a00; font-size: 14px; font-weight: 600; line-height: 1.5; }
-.chart-alert .el-icon { margin-top: 3px; font-size: 16px; }
+.chart-alert-icon { margin-top: 3px; font-size: 16px; }
 .rule-reason strong { color: var(--el-text-color-primary, #303133); white-space: nowrap; }
 .ai-reason { padding: 8px; border-radius: 6px; background: #f0f9eb; color: #529b2e; }
 .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-top: 8px; }
-.kpi-item { padding: 8px; border-radius: 6px; background: var(--el-fill-color-light, #f5f7fa); }
-.kpi-item span { display: block; color: var(--el-text-color-secondary, #909399); font-size: 12px; }
+.kpi-item { padding: 8px; border-radius: 6px; background: var(--cs-surface-subtle); }
+.kpi-item span { display: block; color: var(--cs-muted); font-size: 12px; }
 .kpi-item strong { display: block; margin-top: 4px; color: var(--el-text-color-primary, #303133); font-size: 16px; }
 .kpi-item small { font-size: 11px; font-weight: 400; }
 .finding-section { margin-top: 12px; }
@@ -489,7 +498,7 @@ h2 { margin: 0; color: var(--el-text-color-primary, #1a2332); font-size: 20px; }
 .finding-section ul { margin: 0; padding-left: 18px; color: var(--el-text-color-regular, #606266); font-size: 12px; line-height: 1.6; }
 .unavailable-card { margin-top: 16px; }
 .unavailable-title { display: flex; align-items: center; gap: 6px; color: var(--el-text-color-primary, #303133); font-weight: 600; }
-.unavailable-item { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 8px 0; border-bottom: 1px solid var(--el-border-color-lighter, #ebeef5); color: var(--el-text-color-regular, #606266); font-size: 13px; }
+.unavailable-item { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 8px 0; border-bottom: 1px solid var(--cs-border); color: var(--el-text-color-regular, #606266); font-size: 13px; }
 .unavailable-item:last-child { border-bottom: 0; }
-@media (max-width: 800px) { .recommendation-grid, .loading-state { grid-template-columns: 1fr; } .page-header { align-items: flex-start; } .filter-row { align-items: flex-start; flex-direction: column; } .filter-item { width: 100%; } .filter-item :deep(.el-select) { flex: 1; } }
+@media (max-width: 800px) { .recommendation-grid, .loading-state { grid-template-columns: 1fr; } .page-header { align-items: flex-start; } .filter-row { align-items: flex-start; flex-direction: column; } .filter-item { width: 100%; } }
 </style>

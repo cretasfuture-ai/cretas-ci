@@ -9,11 +9,20 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ElementPlus from 'element-plus';
 import { i18n } from '@/i18n';
 import fixture from './fixtures-lsmdemo-finance-profit.json';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('echarts-wordcloud', () => ({}));
 vi.mock('@/utils/echarts', () => ({ default: { init: vi.fn(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn(), on: vi.fn(), off: vi.fn(), clear: vi.fn() })), getInstanceByDom: vi.fn(), graphic: { LinearGradient: vi.fn() } } }));
 vi.mock('@/api/request', () => ({ get: mocks.get, post: vi.fn(), default: { get: vi.fn() } }));
@@ -34,7 +43,7 @@ vi.mock('@/composables/useCapability', async () => {
 import FinanceAnalysis from '../FinanceAnalysis.vue';
 
 const HAN = /\p{Script=Han}/u;
-const stubs = { teleport: true, TemplateGrid: true, UnlockMoreCTA: true, DynamicChartRenderer: true, ChartInsightProvider: true, ChartTypeSelector: true, ShippedGrossProfitCard: true, CapabilityGate: { template: '<div><slot /></div>' } };
+const stubs = { ...nuxtPilotStubs, teleport: true, TemplateGrid: true, UnlockMoreCTA: true, DynamicChartRenderer: true, ChartInsightProvider: true, ChartTypeSelector: true, ShippedGrossProfitCard: true, CapabilityGate: { template: '<div><slot /></div>' } };
 
 async function mountPage() {
   mocks.get.mockImplementation(async (url: string) => {

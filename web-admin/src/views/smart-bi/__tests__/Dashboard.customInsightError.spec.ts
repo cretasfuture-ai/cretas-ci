@@ -1,10 +1,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { ElButton } from 'element-plus';
 import type { Component } from 'vue';
 import type { CapabilityResponse } from '@/composables/useCapability';
 
 const getGoldDataRangeMock = vi.fn(async () => ({ factoryId: 'F006', minDate: '2026-11-01', maxDate: '2026-11-30', dayCount: 30 }));
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/api/smartbi/dataRange', () => ({
   getGoldDataRange: () => getGoldDataRangeMock(),
 }));
@@ -134,9 +143,10 @@ import { ApiError } from '@/types/api';
 
 // Element Plus stubs — keep slots rendering, expose v-model where it matters.
 const globalStubs = {
+  ...nuxtPilotStubs,
   TemplateGrid: { template: '<div class="template-grid-stub" />' },
   UCard: { template: '<section><slot name="header" /><slot /></section>' },
-  UButton: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+  UButton: { props: ['to', 'disabled', 'loading', 'type'], emits: ['click'], template: '<a v-if="to" :href="to"><slot /></a><button v-else :disabled="disabled || loading" :type="type || \'button\'" @click="$emit(\'click\', $event)"><slot /></button>' },
   PendingApprovalsWidget: true,
   PendingTransferConfirmWidget: true,
   'el-card': { template: '<div class="el-card"><slot name="header" /><slot /></div>' },
@@ -222,7 +232,13 @@ describe('B589 驾驶舱自定义区间 AI 洞察: 失败要如实显示, 不能
         level: 'normal', category: '销售', message: `销售洞察 ${i + 1}`,
       })) },
     });
-    const wrapper = await mountDashboard({ 'el-button': ElButton });
+    const wrapper = await mountDashboard({
+      UButton: {
+        props: ['to', 'variant', 'color', 'size', 'disabled', 'loading', 'type'],
+        emits: ['click'],
+        template: '<a v-if="to" :href="to"><slot /></a><button v-else :class="[variant === \'link\' ? \'is-link\' : \'\', color ? `el-button--${color}` : \'\']" :disabled="disabled || loading" :type="type || \'button\'" @click="$emit(\'click\', $event)"><slot /></button>',
+      },
+    });
     try {
       const section = wrapper.get('[data-tour="dashboard.insight"]');
       const toggle = section.get('button[data-tour="dashboard.analysis"]');

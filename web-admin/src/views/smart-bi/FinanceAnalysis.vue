@@ -26,23 +26,18 @@ import {
 import { getFinanceSummary, type FinanceSummary } from '@/api/smartbi/gold';
 import { getGoldDataRange } from '@/api/smartbi/dataRange';
 import { resolveAllHistoryRange } from './analysisDefaults';
-import { ElMessage } from 'element-plus';
 import {
-  Refresh,
-  TrendCharts,
-  Wallet,
-  Money,
-  CreditCard,
-  Document,
-  Warning,
-  WarningFilled,
-  SuccessFilled,
-  InfoFilled,
-  Calendar,
-  View,
-  Close,
-  Clock
-} from '@element-plus/icons-vue';
+  CompatAlert,
+  CompatButton,
+  CompatCol,
+  CompatDatePicker,
+  CompatEmpty,
+  CompatIcon,
+  CompatProgress,
+  CompatRow,
+  CompatTag,
+} from '@/components/compat';
+import { useSmartBiBFeedback } from './smartBiBFeedback';
 import echarts from '@/utils/echarts';
 import { formatNumber, formatAxisValue } from '@/utils/format-number';
 import { toApiDateString } from '@/utils/dateFormat';
@@ -62,6 +57,7 @@ import UnlockMoreCTA from '@/components/UnlockMoreCTA.vue';
 import type { TableRow } from '@/types/api';
 
 const route = useRoute();
+const { notify } = useSmartBiBFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
@@ -240,11 +236,11 @@ const aiInsights = ref<string[]>([]);
 const insightTimestamp = ref<Date | null>(null);
 
 // Infer insight severity from content keywords for visual differentiation
-function getInsightType(text: string): { icon: typeof WarningFilled; tagType: '' | 'success' | 'warning' | 'danger' | 'info' } {
-  if (/增长|上升|改善|提升|超额|达标/.test(text)) return { icon: SuccessFilled, tagType: 'success' };
-  if (/下降|亏损|减少|低于|恶化|不足|严重/.test(text)) return { icon: WarningFilled, tagType: 'danger' };
-  if (/注意|关注|波动|风险|异常/.test(text)) return { icon: Warning, tagType: 'warning' };
-  return { icon: InfoFilled, tagType: 'info' };
+function getInsightType(text: string): { icon: string; tagType: '' | 'success' | 'warning' | 'danger' | 'info' } {
+  if (/增长|上升|改善|提升|超额|达标/.test(text)) return { icon: 'i-lucide-circle-check', tagType: 'success' };
+  if (/下降|亏损|减少|低于|恶化|不足|严重/.test(text)) return { icon: 'i-lucide-triangle-alert', tagType: 'danger' };
+  if (/注意|关注|波动|风险|异常/.test(text)) return { icon: 'i-lucide-alert-triangle', tagType: 'warning' };
+  return { icon: 'i-lucide-info', tagType: 'info' };
 }
 
 function formatInsightTime(date: Date | string) {
@@ -640,7 +636,7 @@ async function handleChartTypeSwitch(chartId: string, newType: string) {
         };
       }
     } else {
-      ElMessage.warning(t('common.financePage.chartSwitchFailed', { reason: result.error || t('common.financePage.unknownError') }));
+      notify.warning(t('common.financePage.chartSwitchFailed', { reason: result.error || t('common.financePage.unknownError') }));
     }
   } catch (error) {
     console.warn('图表类型切换失败:', error);
@@ -700,16 +696,16 @@ let mainChart: echarts.ECharts | null = null;
 interface AnalysisTypeEntry {
   type: AnalysisType;
   label: string;
-  icon: typeof TrendCharts;
+  icon: string;
   /** When true: only restaurant tenants see this tab. When false/undefined: factory tenants see it. */
   restaurantOnly?: boolean;
 }
 const allAnalysisTypes: AnalysisTypeEntry[] = [
-  { type: 'profit', get label() { return t('common.financePage.typeProfit'); }, icon: TrendCharts },
-  { type: 'cost', get label() { return t('common.financePage.typeCost'); }, icon: Wallet },
-  { type: 'receivable', get label() { return t('common.financePage.typeReceivable'); }, icon: Money },
-  { type: 'payable', get label() { return t('common.financePage.typePayable'); }, icon: CreditCard },
-  { type: 'budget', get label() { return t('common.financePage.typeBudget'); }, icon: Document },
+  { type: 'profit', get label() { return t('common.financePage.typeProfit'); }, icon: 'i-lucide-trending-up' },
+  { type: 'cost', get label() { return t('common.financePage.typeCost'); }, icon: 'i-lucide-wallet' },
+  { type: 'receivable', get label() { return t('common.financePage.typeReceivable'); }, icon: 'i-lucide-banknote' },
+  { type: 'payable', get label() { return t('common.financePage.typePayable'); }, icon: 'i-lucide-credit-card' },
+  { type: 'budget', get label() { return t('common.financePage.typeBudget'); }, icon: 'i-lucide-file-text' },
   // Phase IIb: 餐饮专属。Label 跟 RestaurantFinanceContent header 标签呼应：
   // profit → 营收概览，kitchen-cost → 成本运营。
 ];
@@ -1720,7 +1716,7 @@ function getEmptyChartOption(): echarts.EChartsOption {
       left: 'center',
       top: 'center',
       textStyle: {
-        color: '#909399',
+        color: '#526278',
         fontSize: 14
       }
     }
@@ -1764,7 +1760,7 @@ onUnmounted(() => {
         <h1>{{ t('common.financePage.title') }}</h1>
       </div>
       <div class="header-right">
-        <el-button type="primary" :icon="Refresh" @click="handleRefresh" :loading="loading">{{ t('common.financePage.refresh') }}</el-button>
+        <CompatButton type="primary" icon="i-lucide-refresh-cw" @click="handleRefresh" :loading="loading">{{ t('common.financePage.refresh') }}</CompatButton>
       </div>
     </div>
 
@@ -1772,14 +1768,14 @@ onUnmounted(() => {
 
     <template v-if="canViewPrice">
     <!-- 筛选栏 -->
-    <el-card class="filter-card">
+    <UCard variant="outline" class="filter-card">
       <div class="filter-bar">
         <div class="filter-item">
           <span class="filter-label">
-            <el-icon><Calendar /></el-icon>
+            <CompatIcon icon="i-lucide-calendar" />
             {{ t('common.financePage.dateRange') }}
           </span>
-          <el-date-picker
+          <CompatDatePicker
             v-model="dateRange"
             type="daterange"
             :range-separator="t('common.financePage.rangeTo')"
@@ -1791,10 +1787,10 @@ onUnmounted(() => {
         </div>
 
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 分析类型切换 (餐饮租户只有利润1个,直接隐藏切换器) -->
-    <el-card v-if="analysisTypes.length > 1" class="type-switch-card">
+    <UCard variant="outline" v-if="analysisTypes.length > 1" class="type-switch-card">
       <div class="type-switch">
         <div
           v-for="item in analysisTypes"
@@ -1803,14 +1799,14 @@ onUnmounted(() => {
           :class="{ active: analysisType === item.type }"
           @click="analysisType = item.type"
         >
-          <el-icon><component :is="item.icon" /></el-icon>
+          <CompatIcon :icon="item.icon" />
           <span>{{ item.label }}</span>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- Apr 24 UX: 餐饮租户 tabs 隐藏说明 -->
-    <el-alert
+    <CompatAlert
       v-else-if="isRestaurantTenant"
       type="info"
       :closable="false"
@@ -1820,10 +1816,10 @@ onUnmounted(() => {
       <template #title>
         餐饮门店财务分析聚焦 <strong>营收与利润</strong>。成本 / 应收 / 应付 / 预算 分析将在 v2 (accounting_import 功能上线后) 加入。
       </template>
-    </el-alert>
+    </CompatAlert>
 
     <!-- 加载错误提示 (友好模式：系统不可用时显示 info；真实错误显示 error) -->
-    <el-alert
+    <CompatAlert
       v-if="loadError"
       :type="loadError.includes('暂不可用') ? 'info' : 'error'"
       :title="loadError"
@@ -1833,11 +1829,11 @@ onUnmounted(() => {
       @close="loadError = ''"
     >
       <template v-if="!loadError.includes('暂不可用')">
-        <el-button size="small" type="primary" @click="handleRefresh" style="margin-top: 8px">{{ t('common.financePage.retry') }}</el-button>
+        <CompatButton size="small" type="primary" @click="handleRefresh" style="margin-top: 8px">{{ t('common.financePage.retry') }}</CompatButton>
       </template>
-    </el-alert>
+    </CompatAlert>
 
-    <el-alert
+    <CompatAlert
       v-if="amountsHidden && !loading"
       type="info"
       :closable="false"
@@ -1848,7 +1844,7 @@ onUnmounted(() => {
     />
 
     <!-- 系统数据为空提示 -->
-    <el-alert
+    <CompatAlert
       v-if="noSystemData && !amountsHidden && !loading"
       type="info"
       :title="t('common.dashboard.analysis.finance.emptyTitle')"
@@ -1859,7 +1855,7 @@ onUnmounted(() => {
     />
 
     <!-- 数据质量警告 -->
-    <el-alert
+    <CompatAlert
       v-if="dataQualityWarning && !loading"
       type="warning"
       :title="t('common.financePage.dataQualityTitle')"
@@ -1880,58 +1876,58 @@ onUnmounted(() => {
     />
 
     <!-- 餐饮租户: Gold-backed 营收/订单/客单价/门店 代替 毛利润/净利润 (P0-1 fix) -->
-    <el-row v-if="isRestaurantTenant && analysisType === 'profit'" :gutter="16" class="kpi-section">
-      <el-col :span="24" style="margin-bottom: 8px; display: flex; align-items: center; gap: 8px;">
-        <el-tag size="small" type="success">Gold · finance_summary</el-tag>
-        <el-tag v-if="goldFinFallbackLabel" size="small" type="warning" effect="plain">
+    <CompatRow v-if="isRestaurantTenant && analysisType === 'profit'" :gutter="16" class="kpi-section">
+      <CompatCol :span="24" style="margin-bottom: 8px; display: flex; align-items: center; gap: 8px;">
+        <CompatTag size="small" type="success">Gold · finance_summary</CompatTag>
+        <CompatTag v-if="goldFinFallbackLabel" size="small" type="warning" effect="plain">
           所选区间无数据,已显示 {{ goldFinFallbackLabel }}
-        </el-tag>
-        <span style="color: #909399; font-size: 12px;">
+        </CompatTag>
+        <span style="color: var(--cs-muted); font-size: 12px;">
           餐饮门店 POS 汇总数据 (Silver 暂未覆盖 cost/profit 字段, 预计 v2 加入)
         </span>
-      </el-col>
-      <el-col v-if="goldFinSummary?.amountsHidden" :span="24" style="margin-bottom: 8px;">
-        <el-alert type="info" :closable="false" show-icon data-testid="amounts-hidden-note" :title="t('common.dashboard.amountsHidden')" />
-      </el-col>
-      <el-col v-if="canViewPrice && !goldFinSummary?.amountsHidden" :xs="24" :sm="12" :md="6">
+      </CompatCol>
+      <CompatCol v-if="goldFinSummary?.amountsHidden" :span="24" style="margin-bottom: 8px;">
+        <CompatAlert type="info" :closable="false" show-icon data-testid="amounts-hidden-note" :title="t('common.dashboard.amountsHidden')" />
+      </CompatCol>
+      <CompatCol v-if="canViewPrice && !goldFinSummary?.amountsHidden" :xs="24" :sm="12" :md="6">
         <CapabilityGate card-id="finance_revenue_mgmt" :requires="['date', 'gross_amount']">
-        <el-card class="kpi-card kpi-accent-0">
+        <UCard variant="outline" class="kpi-card kpi-accent-0">
           <div class="kpi-label">总营收</div>
           <div class="kpi-value">¥{{ goldFinSummary?.totalRevenue != null ? goldFinSummary.totalRevenue.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '--' }}</div>
           <div class="kpi-sub">覆盖 {{ goldFinSummary?.dayCount ?? 0 }} 天</div>
-        </el-card>
+        </UCard>
         </CapabilityGate>
-      </el-col>
-      <el-col :xs="24" :sm="12" :md="6">
-        <el-card class="kpi-card kpi-accent-1">
+      </CompatCol>
+      <CompatCol :xs="24" :sm="12" :md="6">
+        <UCard variant="outline" class="kpi-card kpi-accent-1">
           <div class="kpi-label">POS 订单数</div>
           <div class="kpi-value">{{ goldFinSummary ? goldFinSummary.billCount.toLocaleString('zh-CN') : '--' }}</div>
           <div class="kpi-sub">{{ goldFinSummary?.storeCount ?? 0 }} 家门店</div>
-        </el-card>
-      </el-col>
-      <el-col v-if="canViewPrice && !goldFinSummary?.amountsHidden" :xs="24" :sm="12" :md="6">
-        <el-card class="kpi-card kpi-accent-2">
+        </UCard>
+      </CompatCol>
+      <CompatCol v-if="canViewPrice && !goldFinSummary?.amountsHidden" :xs="24" :sm="12" :md="6">
+        <UCard variant="outline" class="kpi-card kpi-accent-2">
           <div class="kpi-label">客单价</div>
           <div class="kpi-value">¥{{ goldFinSummary?.avgBillValue != null ? goldFinSummary.avgBillValue.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '--' }}</div>
           <div class="kpi-sub">营收 / 账单数</div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :sm="12" :md="6">
-        <el-card class="kpi-card kpi-accent-3">
+        </UCard>
+      </CompatCol>
+      <CompatCol :xs="24" :sm="12" :md="6">
+        <UCard variant="outline" class="kpi-card kpi-accent-3">
           <div class="kpi-label">门店数</div>
           <div class="kpi-value">{{ goldFinSummary?.storeCount ?? '--' }}</div>
           <div class="kpi-sub">有营收的门店</div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
 
     <!-- 财务 KPI (manufacturing tenants 原路径) -->
-    <el-row v-else-if="canViewPrice && !amountsHidden" :gutter="16" class="kpi-section" v-loading="loading">
+    <CompatRow v-else-if="canViewPrice && !amountsHidden" :gutter="16" class="kpi-section" :class="{ 'pointer-events-none opacity-60': loading }" :aria-busy="loading || undefined">
       <!-- 利润分析 KPI -->
       <template v-if="analysisType === 'profit'">
-        <el-col :xs="24" :sm="12" :md="6">
+        <CompatCol :xs="24" :sm="12" :md="6">
           <CapabilityGate card-id="finance_pnl" :requires="['date', 'gross_amount', 'discount_amount', 'net_amount']">
-          <el-card class="kpi-card kpi-accent-0">
+          <UCard variant="outline" class="kpi-card kpi-accent-0">
             <div class="kpi-label">{{ t('common.financePage.grossProfit') }}</div>
             <template v-if="profitDenied">
               <div class="kpi-value" data-testid="fa-gross-profit">—</div>
@@ -1945,12 +1941,12 @@ onUnmounted(() => {
               <div class="kpi-value" data-testid="fa-gross-profit" :style="{ color: kpiData.grossProfit != null && kpiData.grossProfit < 0 ? '#dc2626' : undefined }">{{ formatMoney(kpiData.grossProfit) }}<small class="kpi-unit">{{ t('common.financePage.unitYuan') }}</small></div>
               <div class="kpi-sub">{{ t('common.financePage.grossMargin', { value: formatPercent(kpiData.grossProfitMargin) }) }}</div>
             </template>
-          </el-card>
+          </UCard>
           </CapabilityGate>
-        </el-col>
-        <el-col :xs="24" :sm="12" :md="6">
+        </CompatCol>
+        <CompatCol :xs="24" :sm="12" :md="6">
           <CapabilityGate card-id="finance_pnl" :requires="['date', 'gross_amount', 'discount_amount', 'net_amount']">
-          <el-card class="kpi-card kpi-accent-1">
+          <UCard variant="outline" class="kpi-card kpi-accent-1">
             <div class="kpi-label">{{ t('common.financePage.netProfit') }}</div>
             <template v-if="profitDenied">
               <div class="kpi-value" data-testid="fa-net-profit">—</div>
@@ -1964,159 +1960,159 @@ onUnmounted(() => {
               <div class="kpi-value" data-testid="fa-net-profit" :style="{ color: kpiData.netProfit != null && kpiData.netProfit < 0 ? '#dc2626' : undefined }">{{ formatMoney(kpiData.netProfit) }}<small class="kpi-unit">{{ t('common.financePage.unitYuan') }}</small></div>
               <div class="kpi-sub">{{ t('common.financePage.netMargin', { value: formatPercent(kpiData.netProfitMargin) }) }}</div>
             </template>
-          </el-card>
+          </UCard>
           </CapabilityGate>
-        </el-col>
+        </CompatCol>
       </template>
 
       <!-- 成本分析 KPI -->
       <template v-if="analysisType === 'cost'">
-        <el-col :xs="24" :sm="12" :md="6">
-          <el-card class="kpi-card kpi-accent-0">
+        <CompatCol :xs="24" :sm="12" :md="6">
+          <UCard variant="outline" class="kpi-card kpi-accent-0">
             <div class="kpi-label">{{ t('common.financePage.totalCost') }}</div>
             <div class="kpi-value">{{ formatMoney(kpiData.totalCost) }}<small class="kpi-unit">{{ t('common.financePage.unitYuan') }}</small></div>
             <div class="kpi-sub" :class="kpiData.costGrowth >= 0 ? 'growth-down' : 'growth-up'">
               {{ t('common.financePage.momGrowth', { value: (kpiData.costGrowth >= 0 ? '+' : '') + kpiData.costGrowth + '%' }) }}
             </div>
-          </el-card>
-        </el-col>
-        <el-col :xs="24" :sm="12" :md="6">
-          <el-card class="kpi-card kpi-accent-1">
+          </UCard>
+        </CompatCol>
+        <CompatCol :xs="24" :sm="12" :md="6">
+          <UCard variant="outline" class="kpi-card kpi-accent-1">
             <div class="kpi-label">{{ t('common.financePage.materialCost') }}</div>
             <div class="kpi-value">{{ formatMoney(kpiData.materialCost) }}<small class="kpi-unit">{{ t('common.financePage.unitYuan') }}</small></div>
             <div class="kpi-sub">{{ t('common.financePage.share', { value: kpiData.totalCost > 0 ? ((kpiData.materialCost / kpiData.totalCost) * 100).toFixed(0) : 0 }) }}</div>
-          </el-card>
-        </el-col>
-        <el-col :xs="24" :sm="12" :md="6">
-          <el-card class="kpi-card kpi-accent-2">
+          </UCard>
+        </CompatCol>
+        <CompatCol :xs="24" :sm="12" :md="6">
+          <UCard variant="outline" class="kpi-card kpi-accent-2">
             <div class="kpi-label">{{ t('common.financePage.laborCost') }}</div>
             <div class="kpi-value">{{ formatMoney(kpiData.laborCost) }}<small class="kpi-unit">{{ t('common.financePage.unitYuan') }}</small></div>
             <div class="kpi-sub">{{ t('common.financePage.share', { value: kpiData.totalCost > 0 ? ((kpiData.laborCost / kpiData.totalCost) * 100).toFixed(0) : 0 }) }}</div>
-          </el-card>
-        </el-col>
-        <el-col :xs="24" :sm="12" :md="6">
-          <el-card class="kpi-card kpi-accent-3">
+          </UCard>
+        </CompatCol>
+        <CompatCol :xs="24" :sm="12" :md="6">
+          <UCard variant="outline" class="kpi-card kpi-accent-3">
             <div class="kpi-label">{{ t('common.financePage.overheadCost') }}</div>
             <div class="kpi-value">{{ formatMoney(kpiData.overheadCost) }}<small class="kpi-unit">{{ t('common.financePage.unitYuan') }}</small></div>
             <div class="kpi-sub">{{ t('common.financePage.share', { value: kpiData.totalCost > 0 ? ((kpiData.overheadCost / kpiData.totalCost) * 100).toFixed(0) : 0 }) }}</div>
-          </el-card>
-        </el-col>
+          </UCard>
+        </CompatCol>
       </template>
 
       <!-- 应收分析 KPI -->
       <template v-if="analysisType === 'receivable'">
-        <el-col :span="24">
-          <el-card class="kpi-card kpi-accent-0">
+        <CompatCol :span="24">
+          <UCard variant="outline" class="kpi-card kpi-accent-0">
             <div class="kpi-label">{{ t('common.financePage.arBalance') }}</div>
             <div v-if="arSource?.status === 'OK' || (!arSource && !loading && !loadError)" class="kpi-value">{{ kpiData.totalReceivable.toLocaleString(i18n.global.locale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}<small class="kpi-unit">{{ t('common.financePage.unitYuan') }}</small></div>
             <div v-if="arSource" class="kpi-sub" data-testid="ar-source">{{ arSource.label }}</div>
-          </el-card>
-        </el-col>
-        <el-col v-if="arSource" :span="24" class="ar-upload-note">
+          </UCard>
+        </CompatCol>
+        <CompatCol v-if="arSource" :span="24" class="ar-upload-note">
           {{ arUploadNote }}
           <span v-if="arSource.trendStatus === 'UNAVAILABLE'"> · {{ t('common.financePage.arTrendError') }}</span>
-        </el-col>
-        <el-col v-if="arRate != null" :xs="24" :sm="12" :md="6">
-          <el-card class="kpi-card">
+        </CompatCol>
+        <CompatCol v-if="arRate != null" :xs="24" :sm="12" :md="6">
+          <UCard variant="outline" class="kpi-card">
             <div class="kpi-label">{{ t('common.financePage.arRate') }}</div>
             <div class="kpi-value">{{ formatPercent(arRate) }}</div>
-          </el-card>
-        </el-col>
-        <el-col v-if="!arSource || arSource.uploadStatus === 'OK'" :xs="24" :sm="12" :md="6">
-          <el-card class="kpi-card success kpi-accent-1">
+          </UCard>
+        </CompatCol>
+        <CompatCol v-if="!arSource || arSource.uploadStatus === 'OK'" :xs="24" :sm="12" :md="6">
+          <UCard variant="outline" class="kpi-card success kpi-accent-1">
             <div class="kpi-label">{{ t('common.financePage.within30') }}</div>
             <div class="kpi-value">{{ formatMoney(kpiData.receivableAge30) }}<small class="kpi-unit">{{ t('common.financePage.unitYuan') }}</small></div>
             <div class="kpi-sub">{{ t('common.financePage.normalTerm') }}</div>
-          </el-card>
-        </el-col>
-        <el-col v-if="!arSource || arSource.uploadStatus === 'OK'" :xs="24" :sm="12" :md="6">
-          <el-card class="kpi-card warning kpi-accent-2">
+          </UCard>
+        </CompatCol>
+        <CompatCol v-if="!arSource || arSource.uploadStatus === 'OK'" :xs="24" :sm="12" :md="6">
+          <UCard variant="outline" class="kpi-card warning kpi-accent-2">
             <div class="kpi-label">{{ t('common.financePage.overdue30to60') }}</div>
             <div class="kpi-value">{{ formatMoney(kpiData.receivableAge60) }}<small class="kpi-unit">{{ t('common.financePage.unitYuan') }}</small></div>
             <div class="kpi-sub">{{ t('common.financePage.needAttention') }}</div>
-          </el-card>
-        </el-col>
-        <el-col v-if="!arSource || arSource.uploadStatus === 'OK'" :xs="24" :sm="12" :md="6">
-          <el-card class="kpi-card danger kpi-accent-4">
+          </UCard>
+        </CompatCol>
+        <CompatCol v-if="!arSource || arSource.uploadStatus === 'OK'" :xs="24" :sm="12" :md="6">
+          <UCard variant="outline" class="kpi-card danger kpi-accent-4">
             <div class="kpi-label">{{ t('common.financePage.overdue90') }}</div>
             <div class="kpi-value">{{ formatMoney(kpiData.receivableAge90Plus) }}<small class="kpi-unit">{{ t('common.financePage.unitYuan') }}</small></div>
             <div class="kpi-sub">{{ t('common.financePage.highRisk') }}</div>
-          </el-card>
-        </el-col>
+          </UCard>
+        </CompatCol>
       </template>
 
       <!-- 应付分析 KPI -->
       <template v-if="analysisType === 'payable'">
-        <el-col :xs="24" :sm="12" :md="6">
-          <el-card class="kpi-card kpi-accent-0">
+        <CompatCol :xs="24" :sm="12" :md="6">
+          <UCard variant="outline" class="kpi-card kpi-accent-0">
             <div class="kpi-label">{{ t('common.financePage.totalPayable') }}</div>
             <div class="kpi-value">{{ formatMoney(kpiData.totalPayable) }}<small class="kpi-unit">{{ t('common.financePage.unitYuan') }}</small></div>
-          </el-card>
-        </el-col>
-        <el-col :xs="24" :sm="12" :md="6">
-          <el-card class="kpi-card success kpi-accent-1">
+          </UCard>
+        </CompatCol>
+        <CompatCol :xs="24" :sm="12" :md="6">
+          <UCard variant="outline" class="kpi-card success kpi-accent-1">
             <div class="kpi-label">{{ t('common.financePage.within30') }}</div>
             <div class="kpi-value">{{ formatMoney(kpiData.payableAge30) }}<small class="kpi-unit">{{ t('common.financePage.unitYuan') }}</small></div>
             <div class="kpi-sub">{{ t('common.financePage.normalTerm') }}</div>
-          </el-card>
-        </el-col>
-        <el-col :xs="24" :sm="12" :md="6">
-          <el-card class="kpi-card warning kpi-accent-2">
+          </UCard>
+        </CompatCol>
+        <CompatCol :xs="24" :sm="12" :md="6">
+          <UCard variant="outline" class="kpi-card warning kpi-accent-2">
             <div class="kpi-label">{{ t('common.financePage.days30to60') }}</div>
             <div class="kpi-value">{{ formatMoney(kpiData.payableAge60) }}<small class="kpi-unit">{{ t('common.financePage.unitYuan') }}</small></div>
             <div class="kpi-sub">{{ t('common.financePage.dueSoon') }}</div>
-          </el-card>
-        </el-col>
-        <el-col :xs="24" :sm="12" :md="6">
-          <el-card class="kpi-card danger kpi-accent-4">
+          </UCard>
+        </CompatCol>
+        <CompatCol :xs="24" :sm="12" :md="6">
+          <UCard variant="outline" class="kpi-card danger kpi-accent-4">
             <div class="kpi-label">{{ t('common.financePage.overdue90') }}</div>
             <div class="kpi-value">{{ formatMoney(kpiData.payableAge90Plus) }}<small class="kpi-unit">{{ t('common.financePage.unitYuan') }}</small></div>
             <div class="kpi-sub">{{ t('common.financePage.needImmediate') }}</div>
-          </el-card>
-        </el-col>
+          </UCard>
+        </CompatCol>
       </template>
 
       <!-- 预算分析 KPI -->
       <template v-if="analysisType === 'budget'">
-        <el-col :xs="24" :sm="12" :md="6">
-          <el-card class="kpi-card kpi-accent-0">
+        <CompatCol :xs="24" :sm="12" :md="6">
+          <UCard variant="outline" class="kpi-card kpi-accent-0">
             <div class="kpi-label">{{ t('common.financePage.annualBudget') }}</div>
             <div class="kpi-value">{{ formatMoney(kpiData.budgetTotal) }}<small class="kpi-unit">{{ t('common.financePage.unitYuan') }}</small></div>
-          </el-card>
-        </el-col>
-        <el-col :xs="24" :sm="12" :md="6">
-          <el-card class="kpi-card kpi-accent-3">
+          </UCard>
+        </CompatCol>
+        <CompatCol :xs="24" :sm="12" :md="6">
+          <UCard variant="outline" class="kpi-card kpi-accent-3">
             <div class="kpi-label">{{ t('common.financePage.budgetUsed') }}</div>
             <div class="kpi-value">{{ formatMoney(kpiData.budgetUsed) }}<small class="kpi-unit">{{ t('common.financePage.unitYuan') }}</small></div>
             <div class="kpi-sub">{{ t('common.financePage.budgetUsage', { value: formatPercent(kpiData.budgetUsageRate) }) }}</div>
-          </el-card>
-        </el-col>
-        <el-col :xs="24" :sm="12" :md="6">
-          <el-card class="kpi-card success kpi-accent-1">
+          </UCard>
+        </CompatCol>
+        <CompatCol :xs="24" :sm="12" :md="6">
+          <UCard variant="outline" class="kpi-card success kpi-accent-1">
             <div class="kpi-label">{{ t('common.financePage.budgetRemaining') }}</div>
             <div class="kpi-value">{{ formatMoney(kpiData.budgetRemaining) }}<small class="kpi-unit">{{ t('common.financePage.unitYuan') }}</small></div>
-          </el-card>
-        </el-col>
-        <el-col :xs="24" :sm="12" :md="6">
-          <el-card class="kpi-card kpi-accent-2">
+          </UCard>
+        </CompatCol>
+        <CompatCol :xs="24" :sm="12" :md="6">
+          <UCard variant="outline" class="kpi-card kpi-accent-2">
             <div class="kpi-label">{{ t('common.financePage.budgetProgress') }}</div>
-            <el-progress
+            <CompatProgress
               :percentage="kpiData.budgetUsageRate"
               :status="kpiData.budgetUsageRate === 0 ? undefined : kpiData.budgetUsageRate > 90 ? 'exception' : kpiData.budgetUsageRate > 75 ? 'warning' : 'success'"
               :stroke-width="12"
             />
-          </el-card>
-        </el-col>
+          </UCard>
+        </CompatCol>
       </template>
-    </el-row>
+    </CompatRow>
 
     <!-- 图表和预警 (v-show: 图容器留在页面上, 切回有金额的数据时照常能画) -->
-    <el-row v-show="!amountsHidden && (!arSource || !!chartConfig)" :gutter="16" class="content-section">
-      <el-col :xs="24" :lg="16">
-        <el-card class="chart-card">
+    <CompatRow v-show="!amountsHidden && (!arSource || !!chartConfig)" :gutter="16" class="content-section">
+      <CompatCol :xs="24" :lg="16">
+        <UCard variant="outline" class="chart-card">
           <template #header>
             <div class="card-header">
-              <el-icon><TrendCharts /></el-icon>
+              <CompatIcon icon="i-lucide-trending-up" />
               <span>{{ t('common.financePage.chartTitle', { type: analysisTypes.find(x => x.type === analysisType)?.label ?? '' }) }}</span>
             </div>
           </template>
@@ -2136,21 +2132,21 @@ onUnmounted(() => {
           />
           <!-- No chart data for this tab -->
           <div v-else-if="noChartForTab" class="chart-empty-hint">
-            <el-icon style="font-size: 40px; color: #C0C4CC;"><TrendCharts /></el-icon>
-            <p style="color: #909399; margin-top: 12px;">
+            <CompatIcon style="font-size: 40px; color: #C0C4CC;" icon="i-lucide-trending-up" />
+            <p style="color: var(--cs-muted); margin-top: 12px;">
               {{ t('common.financePage.noChart', { type: analysisTypes.find(x => x.type === analysisType)?.label || '' }) }}
             </p>
           </div>
           <!-- Legacy fallback: raw echarts container -->
           <div v-else id="finance-main-chart" class="chart-container"></div>
-        </el-card>
-      </el-col>
+        </UCard>
+      </CompatCol>
 
-      <el-col :xs="24" :lg="8">
-        <el-card class="warning-card">
+      <CompatCol :xs="24" :lg="8">
+        <UCard variant="outline" class="warning-card">
           <template #header>
             <div class="card-header">
-              <el-icon><Warning /></el-icon>
+              <CompatIcon icon="i-lucide-triangle-alert" />
               <span>{{ t('common.financePage.alertsTitle') }}</span>
             </div>
           </template>
@@ -2160,9 +2156,9 @@ onUnmounted(() => {
               :key="index"
               class="warning-item"
             >
-              <el-tag :type="getWarningTagType(item.level)" size="small">
+              <CompatTag :type="getWarningTagType(item.level)" size="small">
                 {{ item.level === 'danger' ? t('common.financePage.levelDanger') : item.level === 'warning' ? t('common.financePage.levelWarning') : t('common.financePage.levelInfo') }}
-              </el-tag>
+              </CompatTag>
               <div class="warning-content">
                 <div class="warning-title">{{ item.title }}</div>
                 <div class="warning-desc">{{ item.description }}</div>
@@ -2173,25 +2169,25 @@ onUnmounted(() => {
             </div>
             <div v-if="warnings.length === 0" class="no-warning-hint">
               <template v-if="dataQualityWarning || noSystemData || profitDenied">
-                <el-icon style="font-size: 20px; color: #E6A23C;"><Warning /></el-icon>
-                <span style="color: #909399; font-size: 13px; margin-left: 6px;">{{ t('common.dashboard.analysis.riskNoData') }}</span>
+                <CompatIcon style="font-size: 20px; color: #E6A23C;" icon="i-lucide-triangle-alert" />
+                <span style="color: var(--cs-muted); font-size: 13px; margin-left: 6px;">{{ t('common.dashboard.analysis.riskNoData') }}</span>
               </template>
               <template v-else>
-                <el-icon style="font-size: 20px; color: #67C23A;"><View /></el-icon>
-                <span style="color: #909399; font-size: 13px; margin-left: 6px;">{{ t('common.financePage.noRisk') }}</span>
+                <CompatIcon style="font-size: 20px; color: #67C23A;" icon="i-lucide-eye" />
+                <span style="color: var(--cs-muted); font-size: 13px; margin-left: 6px;">{{ t('common.financePage.noRisk') }}</span>
               </template>
             </div>
           </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
 
     <!-- 「模板分析」是按单个上传文件生成的, 分析页只读综合数据, 这里不再显示 -->
 
     <!-- Day 9 数据织网 Sub-Project A: unlock more analyses CTA -->
     <UnlockMoreCTA />
     </template>
-    <el-empty v-else :description="t('common.financePage.noPermission')" />
+    <CompatEmpty v-else :description="t('common.financePage.noPermission')" />
   </div>
 </template>
 
@@ -2268,14 +2264,14 @@ onUnmounted(() => {
     gap: 8px;
     padding: 10px 20px;
     border-radius: 8px;
-    background: var(--el-fill-color-light, #f5f7fa);
+    background: var(--cs-surface-subtle);
     cursor: pointer;
     transition: all 0.3s;
     white-space: nowrap;
 
     .el-icon {
       font-size: 18px;
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
 
     span {
@@ -2344,7 +2340,7 @@ onUnmounted(() => {
 
   .kpi-label {
     font-size: 13px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
     margin-bottom: 8px;
   }
 
@@ -2358,14 +2354,14 @@ onUnmounted(() => {
     .kpi-unit {
       font-size: 14px;
       font-weight: 400;
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
       margin-left: 2px;
     }
   }
 
   .kpi-sub {
     font-size: 12px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
 
     &.growth-up {
       color: var(--el-color-success, #67C23A);
@@ -2445,7 +2441,7 @@ onUnmounted(() => {
 
       .warning-desc {
         font-size: 13px;
-        color: var(--el-text-color-secondary, #909399);
+        color: var(--cs-muted);
         margin-bottom: 4px;
       }
 
@@ -2486,7 +2482,7 @@ onUnmounted(() => {
   background: var(--el-fill-color-lighter, #fafbfc);
   border-radius: 8px;
   padding: 12px;
-  border: 1px solid var(--el-border-color-light, #ebeef5);
+  border: 1px solid var(--cs-border);
   transition: box-shadow 0.3s;
 
   &:hover {
@@ -2520,7 +2516,7 @@ onUnmounted(() => {
 
   .datasource-meta {
     font-size: 12px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
   }
 }
 
@@ -2545,7 +2541,7 @@ onUnmounted(() => {
 .insight-header-timestamp {
   margin-left: auto;
   font-size: 12px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
   font-weight: 400;
 }
 
@@ -2580,7 +2576,7 @@ onUnmounted(() => {
   padding: 10px 16px 0;
   border-top: 1px solid var(--el-border-color-lighter, #f0f2f5);
   font-size: 12px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -2633,7 +2629,7 @@ onUnmounted(() => {
     align-items: center;
     margin-bottom: 16px;
     padding: 8px 12px;
-    background: var(--el-fill-color-light, #f5f7fa);
+    background: var(--cs-surface-subtle);
     border-radius: 4px;
     font-size: 13px;
     color: var(--el-text-color-regular, #606266);

@@ -14,14 +14,15 @@ import { useT } from '@/i18n-pilot/useT';
  * - PENDING_APPROVAL → 已提交审批卡
  */
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Loading, WarningFilled, InfoFilled, Lock, Clock, CircleCheckFilled } from '@element-plus/icons-vue';
+import { CompatAlert, CompatButton, CompatIcon, CompatTag } from '@/components/compat';
+import { useSmartBiBFeedback } from '../../smartBiBFeedback';
 import { confirmIntentAction, getPurchaseTaskGrantStatus, type IntentExecuteResponse, type PurchaseTaskOutcome } from '@/api/smartbi/intent-chat';
 import { revokeControlledPurchase } from '@/api/controlledPurchase';
 import { permissionDisplayName } from './permissionNames';
 import { previewRows, isDiffPreview, type PreviewRow } from './aiWriteConfirmRows';
 
 const { t: localize, zh } = useT();
+const { notify, confirmBox } = useSmartBiBFeedback();
 
 const props = defineProps<{
   response: IntentExecuteResponse;
@@ -211,7 +212,7 @@ async function handleConfirm() {
   // 双重确认 (2026-07-24 写操作契约): 预览卡按钮是第一道, 这里弹含影响
   // 摘要的二次确认是第二道 — 用户在看过对比和影响后再点一次才执行。
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       impactText.value,
       isDestructive.value ? localize('common.aioperationcard.text_479f9ae2bae2', { intent: intentName.value }) : localize('common.aioperationcard.text_79bbec84366d', { intent: intentName.value }),
       {
@@ -261,7 +262,7 @@ async function handleConfirm() {
     }
     phase.value = 'idle';
     const msg = e instanceof Error ? e.message : String(e);
-    ElMessage({ message: localize('common.aioperationcard.text_aa683d0f0cea', { detail: msg }), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: localize('common.aioperationcard.text_aa683d0f0cea', { detail: msg }), duration: 0, showClose: true });
   }
 }
 
@@ -301,7 +302,7 @@ const permissionLabel = computed(() => permissionDisplayName(props.response.requ
 
   <div v-else-if="isUnknown" class="op-card op-card--confirm" data-testid="purchase-outcome-recovery" aria-live="polite">
     <div class="op-card-header">
-      <el-icon><WarningFilled /></el-icon>
+      <CompatIcon icon="i-lucide-triangle-alert" />
       <span v-if="isCanonicalPurchase">{{ recovery?.state === 'DRAFT' && recovery.purchaseOrderId ? localize('common.aioperationcard.text_50cd4ad2d5a8') : localize('common.aioperationcard.text_72a8bca10ef1') }}</span>
       <span v-else data-testid="aiop-outcome-unknown">{{ localize('common.aioperationcard.text_90c5916ac168', { intent: intentLabel }) }}</span>
     </div>
@@ -316,18 +317,18 @@ const permissionLabel = computed(() => permissionDisplayName(props.response.requ
       <p>{{ resultMessage || localize('common.aioperationcard.text_f3d6e52a27b8') }}</p>
     </div>
     <div v-if="recoveryGrantId" class="op-card-footer">
-      <el-button :loading="checkingStatus" :disabled="checkingStatus" @click="handleCheckStatus">{{ localize('common.aioperationcard.text_1a3f708cc0d5') }}</el-button>
+      <CompatButton :loading="checkingStatus" :disabled="checkingStatus" @click="handleCheckStatus">{{ localize('common.aioperationcard.text_1a3f708cc0d5') }}</CompatButton>
     </div>
   </div>
 
   <!-- WRITE_CONFIRM_REQUIRED: 过渡态, 父组件正在自动生成预览 -->
   <div v-else-if="status === 'WRITE_CONFIRM_REQUIRED'" class="op-card op-card--confirm">
     <div class="op-card-header">
-      <el-icon><WarningFilled /></el-icon>
+      <CompatIcon icon="i-lucide-triangle-alert" />
       <span>{{ localize('common.aioperationcard.text_6c4a57140dec', { intent: intentLabel }) }}</span>
     </div>
     <div class="op-card-body op-card-transient">
-      <el-icon class="is-loading"><Loading /></el-icon>
+      <CompatIcon icon="i-lucide-loader-circle" class="animate-spin" />
       <span>{{ localize('common.aioperationcard.text_aee43bd5ce31') }}</span>
     </div>
   </div>
@@ -335,17 +336,17 @@ const permissionLabel = computed(() => permissionDisplayName(props.response.requ
   <!-- PREVIEW + confirmableAction: 操作预览确认卡 -->
   <div v-else-if="status === 'PREVIEW' && confirmable" class="op-card op-card--preview">
     <div class="op-card-header">
-      <el-icon><WarningFilled /></el-icon>
+      <CompatIcon icon="i-lucide-triangle-alert" />
       <span>{{ localize('common.aioperationcard.text_1ffe79f1cd08', { intent: intentName }) }}</span>
     </div>
     <!-- 确认成功后卡体替换为结果 -->
     <div v-if="phase === 'done'" class="op-card-body">
       <div class="op-card-result">
         <!-- ALREADY_EXECUTED: 同一张确认凭据之前已经执行成功, 这次没有重复执行 —— 是成功, 不是失败 -->
-        <el-icon v-if="resultStatus === 'SUCCESS' || resultStatus === 'ALREADY_EXECUTED'" class="op-result-icon-success"><CircleCheckFilled /></el-icon>
-        <el-icon v-else><InfoFilled /></el-icon>
+        <CompatIcon v-if="resultStatus === 'SUCCESS' || resultStatus === 'ALREADY_EXECUTED'" icon="i-lucide-circle-check" class="op-result-icon-success" />
+        <CompatIcon v-else icon="i-lucide-info" />
         <span class="op-result-message">{{ resultMessage }}</span>
-        <el-tag v-if="resultStatus === 'DEMO_WRITE_BLOCKED'" type="info" size="small" effect="plain">{{ localize('common.aioperationcard.text_591a20411e75') }}</el-tag>
+        <CompatTag v-if="resultStatus === 'DEMO_WRITE_BLOCKED'" type="info" size="small" effect="plain">{{ localize('common.aioperationcard.text_591a20411e75') }}</CompatTag>
       </div>
     </div>
     <template v-else>
@@ -353,7 +354,7 @@ const permissionLabel = computed(() => permissionDisplayName(props.response.requ
         <p v-if="confirmationError" role="alert">{{ confirmationError }}</p>
         <div v-if="confirmable.description" class="op-card-description">{{ confirmable.description }}</div>
         <!-- 影响说明 (写操作契约: 修改后的影响解释) -->
-        <el-alert
+        <CompatAlert
           :title="impactText"
           :type="isDestructive ? 'error' : 'warning'"
           :closable="false"
@@ -381,16 +382,16 @@ const permissionLabel = computed(() => permissionDisplayName(props.response.requ
       <div class="op-card-footer">
         <span v-if="isExpired" class="op-expired-hint">{{ localize('common.aioperationcard.text_4765dea36caf') }}</span>
         <span v-else-if="remainingSeconds !== null" class="op-countdown">
-          <el-icon><Clock /></el-icon> {{ localize('common.aioperationcard.text_d15fbf69c5f0', { seconds: remainingSeconds }) }}
+          <CompatIcon icon="i-lucide-clock" /> {{ localize('common.aioperationcard.text_d15fbf69c5f0', { seconds: remainingSeconds }) }}
         </span>
-        <el-button
+        <CompatButton
           type="primary"
           size="default"
           :loading="phase === 'pending'"
           :disabled="phase === 'pending' || isExpired || !!confirmationError"
           @click="handleConfirm"
-        >{{ localize('common.aioperationcard.text_68a35e224268') }}</el-button>
-        <el-button size="default" :disabled="phase === 'pending'" @click="handleCancel">{{ localize('common.aioperationcard.text_2cd0f3be8738') }}</el-button>
+        >{{ localize('common.aioperationcard.text_68a35e224268') }}</CompatButton>
+        <CompatButton size="default" :disabled="phase === 'pending'" @click="handleCancel">{{ localize('common.aioperationcard.text_2cd0f3be8738') }}</CompatButton>
       </div>
     </template>
   </div>
@@ -398,7 +399,7 @@ const permissionLabel = computed(() => permissionDisplayName(props.response.requ
   <!-- PREVIEW 无 confirmableAction: 不支持一键确认 (Rule 5: 给出路) -->
   <div v-else-if="status === 'PREVIEW'" class="op-card op-card--info">
     <div class="op-card-header">
-      <el-icon><InfoFilled /></el-icon>
+      <CompatIcon icon="i-lucide-info" />
       <span>{{ intentName }}</span>
     </div>
     <div class="op-card-body">{{ localize('common.aioperationcard.text_965a1944a1b4') }}</div>
@@ -407,7 +408,7 @@ const permissionLabel = computed(() => permissionDisplayName(props.response.requ
   <!-- NO_PERMISSION / PERMISSION_DENIED -->
   <div v-else-if="status === 'NO_PERMISSION' || status === 'PERMISSION_DENIED'" class="op-card op-card--denied">
     <div class="op-card-header">
-      <el-icon><Lock /></el-icon>
+      <CompatIcon icon="i-lucide-lock" />
       <span>{{ localize('common.aioperationcard.text_5e3c8a262b61') }}</span>
     </div>
     <div class="op-card-body">
@@ -421,9 +422,9 @@ const permissionLabel = computed(() => permissionDisplayName(props.response.requ
   <!-- DEMO_WRITE_BLOCKED -->
   <div v-else-if="status === 'DEMO_WRITE_BLOCKED'" class="op-card op-card--info">
     <div class="op-card-header">
-      <el-icon><InfoFilled /></el-icon>
+      <CompatIcon icon="i-lucide-info" />
       <span>{{ intentName }}</span>
-      <el-tag type="info" size="small" effect="plain">{{ localize('common.aioperationcard.text_591a20411e75') }}</el-tag>
+      <CompatTag type="info" size="small" effect="plain">{{ localize('common.aioperationcard.text_591a20411e75') }}</CompatTag>
     </div>
     <div class="op-card-body">{{ response.message || localize('common.aioperationcard.text_d9585141e95c') }}</div>
   </div>
@@ -431,7 +432,7 @@ const permissionLabel = computed(() => permissionDisplayName(props.response.requ
   <!-- PENDING_APPROVAL -->
   <div v-else-if="status === 'PENDING_APPROVAL'" class="op-card op-card--info">
     <div class="op-card-header">
-      <el-icon><Clock /></el-icon>
+      <CompatIcon icon="i-lucide-clock" />
       <span>{{ localize('common.aioperationcard.text_ff5df69ea554') }}</span>
     </div>
     <div class="op-card-body">{{ response.message || localize('common.aioperationcard.text_46f8c1ba2e20') }}</div>

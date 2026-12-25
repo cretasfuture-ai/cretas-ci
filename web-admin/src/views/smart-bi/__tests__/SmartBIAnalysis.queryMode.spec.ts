@@ -1,5 +1,6 @@
 import { reactive } from 'vue';
 import { flushPromises, shallowMount, type VueWrapper } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ElementPlus from 'element-plus';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,6 +8,14 @@ const h = vi.hoisted(() => ({
   route: null as { query: Record<string, unknown> } | null,
   auth: { factoryId: 'F006', factoryType: 'FACTORY', businessDomain: 'FACTORY' },
   history: vi.fn(), enrich: vi.fn(), health: vi.fn(),
+}));
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
 }));
 vi.mock('@/views/smart-bi/smartBiAFeedback', () => ({
   useSmartBiAFeedback: () => ({
@@ -53,7 +62,7 @@ beforeEach(() => {
 afterEach(() => { page?.unmount(); page = undefined; vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 async function mountParent() {
-  page = shallowMount(SmartBIAnalysis, { global: { plugins: [ElementPlus] } });
+  page = shallowMount(SmartBIAnalysis, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
   await flushPromises();
   return page;
 }
@@ -69,7 +78,7 @@ it('shows the completed result and opens a visible upload area from 上传新文
     attachTo: document.body,
     global: {
       plugins: [ElementPlus],
-      stubs: { ElTabs: false, ElTabPane: false, ElCard: false, ElButton: false },
+      stubs: { ...nuxtPilotStubs, CompatTabs: { template: '<div><slot /></div>' }, CompatTabPane: { template: '<div><slot /></div>' }, CompatCard: false, CompatButton: false, ElTabs: false, ElTabPane: false, ElCard: false, ElButton: false },
     },
   });
   await flushPromises();
@@ -97,8 +106,8 @@ it('keeps the generating state and parsed preview across split model JSON chunks
     attachTo: document.body,
     global: {
       plugins: [ElementPlus],
-      stubs: { ElTabs: false, ElTabPane: false, ElCard: false, AIInsightsStream: false, AIInsightPanel: false,
-        ElCollapse: false, ElCollapseItem: false, ChartSkeleton: false },
+      stubs: { ...nuxtPilotStubs, CompatTabs: { template: '<div><slot /></div>' }, CompatTabPane: { template: '<div><slot /></div>' }, CompatCard: false, ElTabs: false, ElTabPane: false, ElCard: false, AIInsightsStream: false, AIInsightPanel: false,
+        CompatCollapse: false, CompatCollapseItem: false, ElCollapse: false, ElCollapseItem: false, ChartSkeleton: false },
     },
   });
   await flushPromises();
@@ -147,12 +156,12 @@ describe('factory question mode in the real SmartBIAnalysis parent', () => {
 
   it('initializes Excel analysis once when the user leaves factory questions', async () => {
     await mountParent();
-    page!.findComponent({ name: 'ElTabs' }).vm.$emit('update:modelValue', 'analysis');
+    page!.findComponent({ name: 'CompatTabs' }).vm.$emit('update:modelValue', 'analysis');
     await flushPromises();
     expect(h.history).toHaveBeenCalledTimes(1);
-    page!.findComponent({ name: 'ElTabs' }).vm.$emit('update:modelValue', 'query');
+    page!.findComponent({ name: 'CompatTabs' }).vm.$emit('update:modelValue', 'query');
     await flushPromises();
-    page!.findComponent({ name: 'ElTabs' }).vm.$emit('update:modelValue', 'analysis');
+    page!.findComponent({ name: 'CompatTabs' }).vm.$emit('update:modelValue', 'analysis');
     await flushPromises();
     expect(h.history).toHaveBeenCalledTimes(1);
   });

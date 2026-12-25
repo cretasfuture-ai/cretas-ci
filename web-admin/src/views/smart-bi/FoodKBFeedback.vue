@@ -1,80 +1,80 @@
 <template>
   <div ref="rootRef" class="food-kb-feedback">
-    <el-card shadow="never" class="header-card">
+    <UCard variant="outline" class="header-card">
       <div class="header-row">
         <div>
           <h2>食品知识库反馈管理</h2>
           <p class="subtitle">用户反馈收集与质量监控</p>
         </div>
-        <el-button type="primary" :icon="Refresh" :loading="loading" @click="loadData">
+        <CompatButton type="primary" icon="i-lucide-refresh-cw" :loading="loading" @click="loadData">
           刷新数据
-        </el-button>
+        </CompatButton>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- Error Alert -->
-    <el-alert v-if="loadError" type="error" :title="loadError" show-icon closable style="margin-bottom: 16px" />
+    <CompatAlert v-if="loadError" type="error" :title="loadError" show-icon closable style="margin-bottom: 16px" />
 
     <!-- Stats Overview -->
-    <div v-loading="loading" class="stats-grid" v-if="stats || loading">
-      <el-card shadow="hover" class="stat-card">
+    <div :class="{ 'pointer-events-none opacity-60': loading }" :aria-busy="loading || undefined" class="stats-grid" v-if="stats || loading">
+      <UCard variant="outline" class="stat-card">
         <div class="stat-value">{{ stats?.total ?? '-' }}</div>
         <div class="stat-label">反馈总数</div>
-      </el-card>
-      <el-card shadow="hover" class="stat-card">
+      </UCard>
+      <UCard variant="outline" class="stat-card">
         <div class="stat-value" :class="avgRatingClass">{{ stats?.avgRating != null ? stats.avgRating.toFixed(2) : '-' }}</div>
         <div class="stat-label">平均评分</div>
-      </el-card>
-      <el-card shadow="hover" class="stat-card">
+      </UCard>
+      <UCard variant="outline" class="stat-card">
         <div class="stat-value positive">{{ positiveCount }}</div>
         <div class="stat-label">正面评价 (4-5)</div>
-      </el-card>
-      <el-card shadow="hover" class="stat-card">
+      </UCard>
+      <UCard variant="outline" class="stat-card">
         <div class="stat-value negative">{{ negativeCount }}</div>
         <div class="stat-label">负面评价 (1-2)</div>
-      </el-card>
+      </UCard>
     </div>
 
     <!-- Distribution Charts -->
-    <el-row :gutter="16" class="chart-row">
-      <el-col :span="12" :xs="24">
-        <el-card shadow="hover">
+    <CompatRow :gutter="16" class="chart-row">
+      <CompatCol :span="12" :xs="24">
+        <UCard variant="outline">
           <template #header>评分分布</template>
           <div ref="ratingChartRef" class="chart-container"></div>
-        </el-card>
-      </el-col>
-      <el-col :span="12" :xs="24">
-        <el-card shadow="hover">
+        </UCard>
+      </CompatCol>
+      <CompatCol :span="12" :xs="24">
+        <UCard variant="outline">
           <template #header>反馈类型分布</template>
           <div ref="typeChartRef" class="chart-container"></div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
 
     <!-- Low Rating Feedback Table -->
-    <el-card shadow="hover" class="table-card">
+    <UCard variant="outline" class="table-card">
       <template #header>
         <div class="table-header">
           <span>低评分反馈 (需要关注)</span>
-          <el-tag type="danger" v-if="filteredFeedbacks.length">
+          <CompatTag type="danger" v-if="filteredFeedbacks.length">
             {{ filteredFeedbacks.length }} 条待处理
-          </el-tag>
+          </CompatTag>
         </div>
       </template>
 
       <!-- Filter Bar -->
       <div class="filter-bar">
-        <el-select v-model="filterType" clearable placeholder="反馈类型" style="width: 140px">
-          <el-option label="显式反馈" value="explicit" />
-          <el-option label="隐式反馈" value="implicit" />
-          <el-option label="专家评审" value="expert" />
-        </el-select>
-        <el-select v-model="filterStatus" clearable placeholder="审核状态" style="width: 130px">
-          <el-option label="待审核" value="pending" />
-          <el-option label="已采纳" value="accepted" />
-          <el-option label="已拒绝" value="rejected" />
-        </el-select>
-        <el-date-picker
+        <CompatSelect v-model="filterType" clearable placeholder="反馈类型" style="width: 140px">
+          <CompatOption label="显式反馈" value="explicit" />
+          <CompatOption label="隐式反馈" value="implicit" />
+          <CompatOption label="专家评审" value="expert" />
+        </CompatSelect>
+        <CompatSelect v-model="filterStatus" clearable placeholder="审核状态" style="width: 130px">
+          <CompatOption label="待审核" value="pending" />
+          <CompatOption label="已采纳" value="accepted" />
+          <CompatOption label="已拒绝" value="rejected" />
+        </CompatSelect>
+        <CompatDatePicker
           v-model="filterDateRange"
           type="daterange"
           range-separator="至"
@@ -84,9 +84,9 @@
           clearable
           style="width: 260px"
         />
-        <el-input
+        <CompatInput
           v-model="filterKeyword"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           placeholder="搜索查询/评论内容"
           clearable
           style="width: 220px"
@@ -94,20 +94,20 @@
       </div>
 
       <!-- Batch Action Bar -->
-      <transition name="el-fade-in">
+      <transition name="fade">
         <div v-if="selectedRows.length > 0" class="batch-action-bar">
           <span class="batch-info">已选 {{ selectedRows.length }} 条</span>
-          <el-button type="success" size="small" @click="batchUpdateStatus('accepted')">
+          <CompatButton type="success" size="small" @click="batchUpdateStatus('accepted')">
             批量采纳
-          </el-button>
-          <el-button type="danger" size="small" @click="batchUpdateStatus('rejected')">
+          </CompatButton>
+          <CompatButton type="danger" size="small" @click="batchUpdateStatus('rejected')">
             批量拒绝
-          </el-button>
-          <el-button size="small" @click="clearSelection">清除选择</el-button>
+          </CompatButton>
+          <CompatButton size="small" @click="clearSelection">清除选择</CompatButton>
         </div>
       </transition>
 
-      <el-table
+      <CompatTable
         ref="feedbackTableRef"
         :data="filteredFeedbacks"
         stripe
@@ -115,77 +115,77 @@
         empty-text="暂无低评分反馈"
         @selection-change="handleSelectionChange"
       >
-        <el-table-column type="selection" width="45" />
-        <el-table-column prop="id" label="ID" width="60" />
-        <el-table-column prop="query" label="用户查询" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="rating" label="评分" width="80" align="center">
+        <CompatTableColumn type="selection" width="45" />
+        <CompatTableColumn prop="id" label="ID" width="60" />
+        <CompatTableColumn prop="query" label="用户查询" min-width="180" show-overflow-tooltip />
+        <CompatTableColumn prop="rating" label="评分" width="80" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.rating <= 2 ? 'danger' : 'warning'" size="small">
+            <CompatTag :type="row.rating <= 2 ? 'danger' : 'warning'" size="small">
               {{ row.rating }}/5
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="反馈类型" width="100">
+        </CompatTableColumn>
+        <CompatTableColumn label="反馈类型" width="100">
           <template #default="{ row }">
-            <el-tag size="small">{{ feedbackTypeLabels[row.feedbackType] || row.feedbackType }}</el-tag>
+            <CompatTag size="small">{{ feedbackTypeLabels[row.feedbackType] || row.feedbackType }}</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="审核状态" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="审核状态" width="100" align="center">
           <template #default="{ row }">
-            <el-tag
+            <CompatTag
               :type="reviewStatusTagType(getReviewStatus(row.id))"
               size="small"
             >
               {{ reviewStatusLabels[getReviewStatus(row.id)] }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="反馈详情" min-width="180">
+        </CompatTableColumn>
+        <CompatTableColumn label="反馈详情" min-width="180">
           <template #default="{ row }">
             <div v-if="row.feedbackDetail">
-              <el-tag v-if="row.feedbackDetail.category" size="small" type="info" class="detail-tag">
+              <CompatTag v-if="row.feedbackDetail.category" size="small" type="info" class="detail-tag">
                 {{ categoryLabels[row.feedbackDetail.category] || row.feedbackDetail.category }}
-              </el-tag>
+              </CompatTag>
               <span v-if="row.feedbackDetail.comment" class="comment-text">
                 {{ row.feedbackDetail.comment }}
               </span>
-              <el-tag v-if="row.feedbackDetail.autoDetected" size="small" type="warning" class="detail-tag">
+              <CompatTag v-if="row.feedbackDetail.autoDetected" size="small" type="warning" class="detail-tag">
                 自动检测
-              </el-tag>
+              </CompatTag>
             </div>
           </template>
-        </el-table-column>
-        <el-table-column prop="createdAt" label="时间" width="160">
+        </CompatTableColumn>
+        <CompatTableColumn prop="createdAt" label="时间" width="160">
           <template #default="{ row }">
             {{ formatTime(row.createdAt) }}
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="180" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openKBDialog(row)">
+            <CompatButton link type="primary" size="small" @click="openKBDialog(row)">
               查看知识
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="getReviewStatus(row.id) !== 'accepted'"
               link type="success" size="small"
               @click="updateSingleStatus(row.id, 'accepted')"
             >
               采纳
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="getReviewStatus(row.id) !== 'rejected'"
               link type="danger" size="small"
               @click="updateSingleStatus(row.id, 'rejected')"
             >
               拒绝
-            </el-button>
+            </CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- Knowledge Base Entry Dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="kbDialogVisible"
       title="知识库条目详情"
       width="680px"
@@ -196,102 +196,123 @@
           <div class="kb-section-title">用户查询</div>
           <div class="kb-section-body query-text">{{ kbDialogRow.query }}</div>
         </div>
-        <el-divider />
+        <CompatDivider />
         <div class="kb-section">
           <div class="kb-section-title">知识库回答</div>
           <div class="kb-section-body answer-text">
             {{ kbDialogRow.answer || '(无回答记录)' }}
           </div>
         </div>
-        <el-divider />
+        <CompatDivider />
         <div class="kb-section">
           <div class="kb-section-title">反馈信息</div>
           <div class="kb-section-body">
-            <el-descriptions :column="2" border size="small">
-              <el-descriptions-item label="评分">
-                <el-tag :type="kbDialogRow.rating <= 2 ? 'danger' : 'warning'" size="small">
+            <CompatDescriptions :column="2" border size="small">
+              <CompatDescriptionsItem label="评分">
+                <CompatTag :type="kbDialogRow.rating <= 2 ? 'danger' : 'warning'" size="small">
                   {{ kbDialogRow.rating }}/5
-                </el-tag>
-              </el-descriptions-item>
-              <el-descriptions-item label="类型">
+                </CompatTag>
+              </CompatDescriptionsItem>
+              <CompatDescriptionsItem label="类型">
                 {{ feedbackTypeLabels[kbDialogRow.feedbackType] || kbDialogRow.feedbackType }}
-              </el-descriptions-item>
-              <el-descriptions-item label="分类" v-if="kbDialogRow.feedbackDetail?.category">
+              </CompatDescriptionsItem>
+              <CompatDescriptionsItem label="分类" v-if="kbDialogRow.feedbackDetail?.category">
                 {{ categoryLabels[kbDialogRow.feedbackDetail.category] || kbDialogRow.feedbackDetail.category }}
-              </el-descriptions-item>
-              <el-descriptions-item label="评论" v-if="kbDialogRow.feedbackDetail?.comment" :span="2">
+              </CompatDescriptionsItem>
+              <CompatDescriptionsItem label="评论" v-if="kbDialogRow.feedbackDetail?.comment" :span="2">
                 {{ kbDialogRow.feedbackDetail.comment }}
-              </el-descriptions-item>
-              <el-descriptions-item label="审核状态">
-                <el-tag :type="reviewStatusTagType(getReviewStatus(kbDialogRow.id))" size="small">
+              </CompatDescriptionsItem>
+              <CompatDescriptionsItem label="审核状态">
+                <CompatTag :type="reviewStatusTagType(getReviewStatus(kbDialogRow.id))" size="small">
                   {{ reviewStatusLabels[getReviewStatus(kbDialogRow.id)] }}
-                </el-tag>
-              </el-descriptions-item>
-              <el-descriptions-item label="时间">
+                </CompatTag>
+              </CompatDescriptionsItem>
+              <CompatDescriptionsItem label="时间">
                 {{ formatTime(kbDialogRow.createdAt) }}
-              </el-descriptions-item>
-            </el-descriptions>
+              </CompatDescriptionsItem>
+            </CompatDescriptions>
           </div>
         </div>
       </div>
       <template #footer>
-        <el-button @click="kbDialogVisible = false">关闭</el-button>
-        <el-button type="primary" @click="navigateToKnowledgeBase">
+        <CompatButton @click="kbDialogVisible = false">关闭</CompatButton>
+        <CompatButton type="primary" @click="navigateToKnowledgeBase">
           前往知识库
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- Feedback Export -->
-    <el-card shadow="hover" class="export-card">
+    <UCard variant="outline" class="export-card">
       <template #header>数据导出</template>
-      <el-form :inline="true">
-        <el-form-item label="开始日期">
-          <el-date-picker v-model="exportSince" type="date" placeholder="选择日期"
+      <CompatForm :inline="true">
+        <CompatFormItem label="开始日期">
+          <CompatDatePicker v-model="exportSince" type="date" placeholder="选择日期"
                           value-format="YYYY-MM-DD" clearable />
-        </el-form-item>
-        <el-form-item label="反馈类型">
-          <el-select v-model="exportType" clearable placeholder="全部">
-            <el-option label="显式反馈" value="explicit" />
-            <el-option label="隐式反馈" value="implicit" />
-            <el-option label="专家评审" value="expert" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="评分范围">
-          <el-slider v-model="exportRatingRange" range :min="1" :max="5" :step="1"
-                     style="width: 200px" :marks="{ 1: '1', 3: '3', 5: '5' }" />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :icon="Download" :loading="exporting" @click="exportData">
+        </CompatFormItem>
+        <CompatFormItem label="反馈类型">
+          <CompatSelect v-model="exportType" clearable placeholder="全部">
+            <CompatOption label="显式反馈" value="explicit" />
+            <CompatOption label="隐式反馈" value="implicit" />
+            <CompatOption label="专家评审" value="expert" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="评分范围">
+          <div style="width: 200px">
+            <USlider v-model="exportRatingRange" :min="1" :max="5" :step="1" />
+            <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--cs-muted); margin-top: 2px;">
+              <span>1</span><span>3</span><span>5</span>
+            </div>
+          </div>
+        </CompatFormItem>
+        <CompatFormItem>
+          <CompatButton type="primary" icon="i-lucide-download" :loading="exporting" @click="exportData">
             导出 JSON
-          </el-button>
-        </el-form-item>
-      </el-form>
-      <el-table v-if="exportResults.length" :data="exportResults" stripe max-height="400"
+          </CompatButton>
+        </CompatFormItem>
+      </CompatForm>
+      <CompatTable v-if="exportResults.length" :data="exportResults" stripe max-height="400"
                 style="margin-top: 12px">
-        <el-table-column prop="id" label="ID" width="60" />
-        <el-table-column prop="query" label="查询" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="rating" label="评分" width="70" align="center" />
-        <el-table-column label="类型" width="90">
+        <CompatTableColumn prop="id" label="ID" width="60" />
+        <CompatTableColumn prop="query" label="查询" min-width="180" show-overflow-tooltip />
+        <CompatTableColumn prop="rating" label="评分" width="70" align="center" />
+        <CompatTableColumn label="类型" width="90">
           <template #default="{ row }">
             {{ feedbackTypeLabels[row.feedbackType] || row.feedbackType }}
           </template>
-        </el-table-column>
-        <el-table-column prop="responseTimeMs" label="响应(ms)" width="90" align="center" />
-        <el-table-column prop="createdAt" label="时间" width="160">
+        </CompatTableColumn>
+        <CompatTableColumn prop="responseTimeMs" label="响应(ms)" width="90" align="center" />
+        <CompatTableColumn prop="createdAt" label="时间" width="160">
           <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Refresh, Download, Search } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import type { ElTable } from 'element-plus'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCol,
+  CompatDatePicker,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatDivider,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatRow,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat'
+import { useSmartBiBFeedback } from './smartBiBFeedback'
 import echarts from '@/utils/echarts'
 import { pythonFetch } from '@/api/smartbi/common'
 
@@ -334,6 +355,7 @@ type ReviewStatus = 'pending' | 'accepted' | 'rejected'
 
 // ─── Core State ──────────────────────────────────────────────────────────────
 
+const { notify, confirmBox } = useSmartBiBFeedback()
 const router = useRouter()
 const loading = ref(false)
 const loadError = ref('')
@@ -360,7 +382,7 @@ const filterKeyword = ref('')
 
 // ─── Batch Selection ─────────────────────────────────────────────────────────
 
-const feedbackTableRef = ref<InstanceType<typeof ElTable>>()
+const feedbackTableRef = ref<{ clearSelection?: () => void }>()
 const selectedRows = ref<FeedbackRow[]>([])
 
 function handleSelectionChange(rows: FeedbackRow[]) {
@@ -397,12 +419,12 @@ function getReviewStatus(id: number): ReviewStatus {
 function updateSingleStatus(id: number, status: ReviewStatus) {
   reviewStatusMap.value[id] = status
   persistStatusMap()
-  ElMessage.success(status === 'accepted' ? '已采纳' : '已拒绝')
+  notify.success(status === 'accepted' ? '已采纳' : '已拒绝')
 }
 
 function batchUpdateStatus(status: ReviewStatus) {
   const label = status === 'accepted' ? '采纳' : '拒绝'
-  ElMessageBox.confirm(
+  confirmBox(
     `确定要批量${label} ${selectedRows.value.length} 条反馈吗？`,
     `批量${label}`,
     { confirmButtonText: '确定', cancelButtonText: '取消', type: 'warning' }
@@ -412,7 +434,7 @@ function batchUpdateStatus(status: ReviewStatus) {
     }
     persistStatusMap()
     clearSelection()
-    ElMessage.success(`已批量${label} ${selectedRows.value.length || ''}条反馈`)
+    notify.success(`已批量${label} ${selectedRows.value.length || ''}条反馈`)
   }).catch(() => { /* cancelled */ })
 }
 
@@ -563,7 +585,7 @@ function renderCharts() {
     if (ratingChart) ratingChart.dispose()
     ratingChart = echarts.init(ratingChartRef.value, 'cretas')
     const ratings = stats.value.byRating || {}
-    const colors = ['#F56C6C', '#E6A23C', '#909399', '#67C23A', '#2D8B57']
+    const colors = ['#F56C6C', '#E6A23C', '#526278', '#67C23A', '#2D8B57']
     ratingChart.setOption({
       tooltip: { trigger: 'axis', confine: true },
       xAxis: {
@@ -619,7 +641,7 @@ async function exportData() {
     exportResults.value = await pythonFetch(`/api/food-kb/feedback/export?${params}`) as ExportedFeedback[]
   } catch (e) {
     console.error('Failed to export feedback:', e)
-    ElMessage.error('导出反馈数据失败')
+    notify.error('导出反馈数据失败')
   } finally {
     exporting.value = false
   }
@@ -677,7 +699,7 @@ onUnmounted(() => {
 }
 .subtitle {
   margin: 4px 0 0;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
   font-size: 13px;
 }
 .stats-grid {
@@ -712,7 +734,7 @@ onUnmounted(() => {
 .stat-value.negative { color: var(--el-color-danger, #F56C6C); }
 .stat-label {
   font-size: 13px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
   margin-top: 4px;
 }
 .chart-row {
@@ -749,7 +771,7 @@ onUnmounted(() => {
   padding: 12px 16px;
   background: var(--el-fill-color-lighter, #fafafa);
   border-radius: 8px;
-  border: 1px solid var(--el-border-color-lighter, #ebeef5);
+  border: 1px solid var(--cs-border);
 }
 
 /* Batch Action Bar */

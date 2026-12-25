@@ -6,17 +6,17 @@
         <span class="tpl-grid-title-text">{{ t('smartbi.template.grid.title') }}</span>
         <span class="tpl-grid-subtitle">{{ t('smartbi.template.grid.subtitle', { count: codes.length }) }}</span>
       </div>
-      <el-button
+      <CompatButton
         v-if="!loading"
         size="small"
         type="primary"
         plain
+        icon="i-lucide-refresh-cw"
         :loading="loading"
         @click="refresh"
       >
-        <el-icon style="margin-right: 4px"><Refresh /></el-icon>
         {{ t('smartbi.template.grid.refresh') }}
-      </el-button>
+      </CompatButton>
     </header>
     <div v-if="loadError" class="tpl-grid-error">
       {{ t('smartbi.template.grid.error', { error: loadError }) }}
@@ -38,7 +38,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { Refresh } from '@element-plus/icons-vue';
+import { CompatButton } from '@/components/compat';
 import TemplateCard from './TemplateCard.vue';
 import {
   getAnalysisResults,
@@ -157,7 +157,7 @@ watch(() => [props.factoryId, props.pageKey, props.uploadId], load);
 }
 .tpl-grid-subtitle {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   margin-left: 4px;
 }
 /* N9: align all cards to equal height in the row so empty-chart cards

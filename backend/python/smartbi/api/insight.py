@@ -538,6 +538,7 @@ def compute_quick_summary(
         if OPERATING_MEASURE.fullmatch(str(name).strip()):
             df[name] = df[name].map(parse_operating_quantity)
     df = coerce_numeric_columns(df)
+    from smartbi.services.field_classifier import is_phone_or_id_column
     from smartbi.services.question_chart import is_rate_column
     from smartbi.services.upload_summary_rows import affected_total_columns, summary_rows
 
@@ -569,6 +570,18 @@ def compute_quick_summary(
         if strategy != "none" and (strategy == "ratio" or (
                 is_rate_column(str(col)) and (numeric or df[col].isna().all()))):
             col_info.update(_rate_summary(detail_df, col, retained))
+            summary["columns"].append(col_info)
+            continue
+
+        if numeric and is_phone_or_id_column(str(col), detail_df[col]):
+            col_info.update({
+                "min": None,
+                "max": None,
+                "mean": None,
+                "sum": None,
+                "semanticType": "id",
+                "aggStrategy": "none",
+            })
             summary["columns"].append(col_info)
             continue
 

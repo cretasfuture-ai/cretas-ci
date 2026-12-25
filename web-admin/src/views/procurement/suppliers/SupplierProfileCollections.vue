@@ -245,7 +245,8 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { useProcurementFeedback } from '../procurementFeedback';
+const { notify, confirmBox } = useProcurementFeedback();
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import {
   SUPPLIER_ADDRESS_TYPE_OPTIONS,
@@ -432,7 +433,7 @@ async function submitContact(): Promise<void> {
   try {
     contacts.value = await saveSupplierContact(props.factoryId, props.supplierId, { ...contactForm });
     contactDialogVisible.value = false;
-    ElMessage.success('联系人已保存');
+    notify.success('联系人已保存');
     emit('changed');
   } finally {
     saving.value = false;
@@ -440,18 +441,18 @@ async function submitContact(): Promise<void> {
 }
 
 async function makeContactPrimary(row: SupplierContact): Promise<void> {
-  await ElMessageBox.confirm(
+  await confirmBox(
     `把「${row.name}」设为主联系人？基本资料里的联系人、电话、邮箱会同步成它，采购单和打印都会改用它。`,
     '切换主联系人',
     { type: 'warning', confirmButtonText: '设为主联系人' },
   );
   contacts.value = await saveSupplierContact(props.factoryId, props.supplierId, { ...row, isPrimary: true });
-  ElMessage.success('已切换主联系人');
+  notify.success('已切换主联系人');
   emit('changed');
 }
 
 async function removeContact(row: SupplierContact): Promise<void> {
-  await ElMessageBox.confirm(
+  await confirmBox(
     row.isPrimary
       ? `「${row.name}」是主联系人，删除后会自动把下一位提升为主，基本资料随之改变。确定删除吗？`
       : `确定删除联系人「${row.name}」吗？`,
@@ -459,7 +460,7 @@ async function removeContact(row: SupplierContact): Promise<void> {
     { type: 'warning', confirmButtonText: '删除' },
   );
   contacts.value = await deleteSupplierContact(props.factoryId, props.supplierId, String(row.id));
-  ElMessage.success('联系人已删除');
+  notify.success('联系人已删除');
   emit('changed');
 }
 
@@ -475,7 +476,7 @@ async function submitAddress(): Promise<void> {
   try {
     addresses.value = await saveSupplierAddress(props.factoryId, props.supplierId, { ...addressForm });
     addressDialogVisible.value = false;
-    ElMessage.success('地址已保存');
+    notify.success('地址已保存');
     emit('changed');
   } finally {
     saving.value = false;
@@ -483,18 +484,18 @@ async function submitAddress(): Promise<void> {
 }
 
 async function makeAddressPrimary(row: SupplierAddress): Promise<void> {
-  await ElMessageBox.confirm(
+  await confirmBox(
     `把「${row.label || row.address}」设为主地址？基本资料里的地址会同步成它，溯源产地也按它算。`,
     '切换主地址',
     { type: 'warning', confirmButtonText: '设为主地址' },
   );
   addresses.value = await saveSupplierAddress(props.factoryId, props.supplierId, { ...row, isPrimary: true });
-  ElMessage.success('已切换主地址');
+  notify.success('已切换主地址');
   emit('changed');
 }
 
 async function removeAddress(row: SupplierAddress): Promise<void> {
-  await ElMessageBox.confirm(
+  await confirmBox(
     row.isPrimary
       ? `「${row.label || row.address}」是主地址，删除后会自动把下一条提升为主。确定删除吗？`
       : `确定删除地址「${row.label || row.address}」吗？`,
@@ -502,7 +503,7 @@ async function removeAddress(row: SupplierAddress): Promise<void> {
     { type: 'warning', confirmButtonText: '删除' },
   );
   addresses.value = await deleteSupplierAddress(props.factoryId, props.supplierId, String(row.id));
-  ElMessage.success('地址已删除');
+  notify.success('地址已删除');
   emit('changed');
 }
 
@@ -518,7 +519,7 @@ async function submitBank(): Promise<void> {
   try {
     bankAccounts.value = await saveSupplierBankAccount(props.factoryId, props.supplierId, { ...bankForm });
     bankDialogVisible.value = false;
-    ElMessage.success('银行账户已保存');
+    notify.success('银行账户已保存');
     emit('changed');
   } finally {
     saving.value = false;
@@ -526,20 +527,20 @@ async function submitBank(): Promise<void> {
 }
 
 async function makeBankPrimary(row: SupplierBankAccount): Promise<void> {
-  await ElMessageBox.confirm(
+  await confirmBox(
     `把「${row.bankName} ${row.accountNumber}」设为主账户？出纳付款单的默认收款账号会改成它。`,
     '切换主账户',
     { type: 'warning', confirmButtonText: '设为主账户' },
   );
   bankAccounts.value = await saveSupplierBankAccount(
     props.factoryId, props.supplierId, { ...row, isPrimary: true });
-  ElMessage.success('已切换主账户');
+  notify.success('已切换主账户');
   emit('changed');
 }
 
 async function removeBank(row: SupplierBankAccount): Promise<void> {
   const isLast = bankAccounts.value.length <= 1;
-  await ElMessageBox.confirm(
+  await confirmBox(
     isLast
       ? `这是最后一个银行账户，删除后基本资料的开户行和账号会一并清空，出纳将看不到默认收款账户。确定删除吗？`
       : row.isPrimary
@@ -549,7 +550,7 @@ async function removeBank(row: SupplierBankAccount): Promise<void> {
     { type: 'warning', confirmButtonText: '删除' },
   );
   bankAccounts.value = await deleteSupplierBankAccount(props.factoryId, props.supplierId, String(row.id));
-  ElMessage.success('银行账户已删除');
+  notify.success('银行账户已删除');
   emit('changed');
 }
 

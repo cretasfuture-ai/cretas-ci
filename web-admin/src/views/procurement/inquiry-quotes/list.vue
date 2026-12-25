@@ -6,13 +6,14 @@ import CsDateField from '@/components/cs/CsDateField.vue';
  * 三阶段 pipeline:
  *   DRAFT → INQUIRING → QUOTED → CONVERTED (生成 PO)
  *
- * UX 防呆: 状态用 el-tag 颜色区分, CONVERTED 行点击进 PO 详情.
+ * UX 防呆: 状态用 UBadge 颜色区分, CONVERTED 行点击进 PO 详情.
  */
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { parseDraftInquiryPrefill } from './draftInquiryPrefill';
 import { useAuthStore } from '@/store/modules/auth';
-import { ElMessage } from 'element-plus';
+import { useProcurementFeedback } from '../procurementFeedback';
+const { notify } = useProcurementFeedback();
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { badgeColor } from '@/utils/csBadge';
 import {
@@ -75,7 +76,7 @@ const columns: TableColumn<InquiryQuote>[] = [
 
 async function load() {
   if (!factoryId.value) {
-    ElMessage.warning('未登录或缺少工厂上下文');
+    notify.warning('未登录或缺少工厂上下文');
     return;
   }
   loading.value = true;
@@ -143,19 +144,19 @@ function openCreateFromDraftQuery() {
 async function submitCreate() {
   if (!factoryId.value) return;
   if (!createForm.value.materialTypeId) {
-    ElMessage.warning('请填写物料类型 ID');
+    notify.warning('请填写物料类型 ID');
     return;
   }
   if (!createForm.value.quantity || createForm.value.quantity <= 0) {
-    ElMessage.warning('请填写询价数量 (> 0)');
+    notify.warning('请填写询价数量 (> 0)');
     return;
   }
   if (!createForm.value.unit) {
-    ElMessage.warning('请填写单位');
+    notify.warning('请填写单位');
     return;
   }
   if (!createForm.value.inquiryDate) {
-    ElMessage.warning('请选择询价日期');
+    notify.warning('请选择询价日期');
     return;
   }
   createSubmitting.value = true;
@@ -173,7 +174,7 @@ async function submitCreate() {
       sourcePurchaseOrderId: createForm.value.sourcePurchaseOrderId || undefined,
     });
     if (res.success && res.data) {
-      ElMessage.success(res.message || `核价单 ${res.data.inquiryNumber} 创建成功`);
+      notify.success(res.message || `核价单 ${res.data.inquiryNumber} 创建成功`);
       createDialogVisible.value = false;
       if (res.data.sourcePurchaseOrderId) {
         router.push({ name: 'InquiryQuoteDetail', params: { id: res.data.id } });

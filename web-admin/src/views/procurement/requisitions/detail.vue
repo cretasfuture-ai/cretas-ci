@@ -19,8 +19,24 @@ import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useRequisitionDraftAccess } from './useRequisitionDraftAccess';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { ArrowLeft } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatDivider,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatPageHeader,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useProcurementFeedback } from '../procurementFeedback';
 import { get } from '@/api/request';
 import { useUserDirectory } from '@/composables/useUserDirectory';
 import {
@@ -51,6 +67,7 @@ const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
+const { notify, confirmBox } = useProcurementFeedback();
 
 const factoryId = computed(() => authStore.factoryId);
 const requisitionId = computed(() => route.params.id as string);
@@ -278,7 +295,7 @@ async function handleReopen() {
   if (!requisition.value || submitting.value) return;
   const r = requisition.value;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `重开被驳回的 ${r.requisitionNumber}?\n\n重开后变为草稿, 可修改数量后再次提交; 之前每一轮的提交和驳回记录都会保留。`,
       '驳回后重开',
       { type: 'warning', confirmButtonText: '重开', cancelButtonText: '取消' },
@@ -290,7 +307,7 @@ async function handleReopen() {
   try {
     const res = await reopenRequisition(factoryId.value, r.id);
     if (res?.success) {
-      ElMessage.success('已重开为草稿, 可修改后重新提交');
+      notify.success('已重开为草稿, 可修改后重新提交');
       await loadRequisition();
     }
   } catch (e) {
@@ -315,7 +332,7 @@ async function saveEdits(): Promise<boolean> {
   }));
   const invalidQtyIndex = items.findIndex(item => !quantityIsValid(item.quantity, 0));
   if (invalidQtyIndex >= 0) {
-    ElMessage.warning(t('validation.order.rowPositiveQuantity', { row: invalidQtyIndex + 1 }));
+    notify.warning(t('validation.order.rowPositiveQuantity', { row: invalidQtyIndex + 1 }));
     return false;
   }
   submitting.value = true;
@@ -327,7 +344,7 @@ async function saveEdits(): Promise<boolean> {
       remark: r.remark ?? null,
     });
     if (res?.success) {
-      ElMessage.success('已保存修改');
+      notify.success('已保存修改');
       editQuantities.value = {};
       await loadRequisition();
       return true;
@@ -372,7 +389,7 @@ async function handleSubmit() {
   if (!requisition.value || submitting.value) return;
   const r = requisition.value;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认${isRestaurant.value ? '提交采购计划' : '提交审批'}: ${r.requisitionNumber} (${lineCount.value} 行明细)?\n\n` +
       `${isRestaurant.value ? '报货人' : '请购人'} ${personLabel(r.requesterId)}` +
       `${r.expectedDate ? ` · ${expectedDateLabel.value} ${r.expectedDate}` : ''}`,
@@ -388,7 +405,7 @@ async function handleSubmit() {
   try {
     const res = await submitRequisition(factoryId.value, r.id);
     if (res?.success) {
-      ElMessage.success(isRestaurant.value ? '已提交给采购' : '已提交审批');
+      notify.success(isRestaurant.value ? '已提交给采购' : '已提交审批');
       await loadRequisition();
     }
   } catch (e) {
@@ -402,7 +419,7 @@ async function handleApprove() {
   if (!requisition.value || submitting.value) return;
   const r = requisition.value;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认审批通过请购单 ${r.requisitionNumber}?\n\n` +
       `明细 ${lineCount.value} 行 · ${isRestaurant.value ? '报货人' : '请购人'} ${personLabel(r.requesterId)}`,
       '审批通过',
@@ -415,7 +432,7 @@ async function handleApprove() {
   try {
     const res = await approveRequisition(factoryId.value, r.id);
     if (res?.success) {
-      ElMessage.success('已审批通过');
+      notify.success('已审批通过');
       await loadRequisition();
     }
   } catch (e) {
@@ -457,7 +474,7 @@ async function confirmReject() {
       finalRejectReason.value,
     );
     if (res?.success) {
-      ElMessage.success('已驳回');
+      notify.success('已驳回');
       rejectDialogVisible.value = false;
       await loadRequisition();
     }
@@ -475,11 +492,11 @@ function openConvertDialog() {
 
 async function confirmConvert() {
   if (!convertSupplierId.value) {
-    ElMessage.warning('请选择 PO 供应商');
+    notify.warning('请选择 PO 供应商');
     return;
   }
   if (!convertLinesReady.value) {
-    ElMessage.warning(t('procurement.requisitions_detail.purchase_spec_required'));
+    notify.warning(t('procurement.requisitions_detail.purchase_spec_required'));
     return;
   }
   if (!requisition.value || submitting.value) return;
@@ -499,7 +516,7 @@ async function confirmConvert() {
       itemSelections,
     );
     if (res?.success && res.data) {
-      ElMessage.success(`已转为采购订单 ${res.data.orderNumber}`);
+      notify.success(`已转为采购订单 ${res.data.orderNumber}`);
       convertDialogVisible.value = false;
       await loadRequisition();
     }
@@ -521,7 +538,7 @@ async function handleDelete() {
   const r = requisition.value;
   // Fool-proof Rule 2: dialog 含单号 + 行数; Rule 5: backend 仅 DRAFT + requester 本人可删
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认删除请购单 ${r.requisitionNumber} (${lineCount.value} 行明细)?\n\n此操作不可恢复.`,
       '删除确认',
       {
@@ -537,7 +554,7 @@ async function handleDelete() {
   try {
     const res = await deleteRequisition(factoryId.value, r.id);
     if (res?.success) {
-      ElMessage.success('请购单已删除');
+      notify.success('请购单已删除');
       router.back();
     }
   } catch (e) {
@@ -555,48 +572,52 @@ function goBack() {
 
 <template>
   <div class="page-wrapper">
-    <el-page-header :icon="ArrowLeft" @back="goBack">
+    <CompatPageHeader @back="goBack">
       <template #content>
         <span class="page-header-title">{{ detailTitle }}</span>
       </template>
-    </el-page-header>
+    </CompatPageHeader>
 
     <div v-if="notFound" class="empty-state">
-      <el-empty :description="notFoundMessage || '请购单不存在'">
-        <el-button @click="goBack">返回</el-button>
-      </el-empty>
+      <CompatEmpty :description="notFoundMessage || '请购单不存在'">
+        <CompatButton @click="goBack">返回</CompatButton>
+      </CompatEmpty>
     </div>
 
-    <el-card v-else v-loading="loading" class="content-card" shadow="never">
+    <UCard v-else class="content-card">
+      <div v-if="loading && !requisition" class="space-y-3 py-4">
+        <USkeleton class="h-8 w-1/3" />
+        <USkeleton class="h-40 w-full" />
+      </div>
       <template v-if="requisition">
         <div class="header-row">
           <div class="header-left">
             <span class="req-number">{{ requisition.requisitionNumber }}</span>
-            <el-tag
+            <CompatTag
               :type="REQUISITION_STATUS_MAP[requisition.status as PurchaseRequisitionStatus]?.type || 'info'"
               size="default"
             >
               {{ REQUISITION_STATUS_MAP[requisition.status as PurchaseRequisitionStatus]?.text || requisition.status }}
-            </el-tag>
+            </CompatTag>
           </div>
           <div class="header-actions">
-            <el-button
+            <CompatButton
               v-if="requisition.status === 'DRAFT' && canManageOwnDraft"
               type="warning"
               :loading="submitting"
               @click="handleSubmit"
             >
               {{ submitButtonText }}
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="canReopen"
               type="warning"
               :loading="submitting"
               @click="handleReopen"
             >
               重开并修改
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="canEditDraft"
               type="primary"
               plain
@@ -605,53 +626,53 @@ function goBack() {
               @click="handleSaveEdits"
             >
               保存数量修改
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="canDelete"
               type="danger"
               :loading="submitting"
               @click="handleDelete"
             >
               删除
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="requisition.status === 'PENDING_APPROVAL' && canWrite"
               type="success"
               :loading="submitting"
               @click="handleApprove"
             >
               审批通过
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="requisition.status === 'PENDING_APPROVAL' && canWrite"
               type="danger"
               @click="openRejectDialog"
             >
               驳回
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="requisition.status === 'APPROVED' && canWrite"
               type="primary"
               :loading="submitting"
               @click="openConvertDialog"
             >
               转采购订单
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="requisition.convertedPoId"
               type="primary"
               plain
               @click="goPO"
             >
               查看关联 PO
-            </el-button>
+            </CompatButton>
           </div>
         </div>
 
-        <el-descriptions :column="2" border style="margin-top: 16px">
-          <el-descriptions-item :label="requesterLabel">
+        <CompatDescriptions :column="2" border style="margin-top: 16px">
+          <CompatDescriptionsItem :label="requesterLabel">
             {{ personLabel(requisition.requesterId) }}
-          </el-descriptions-item>
+          </CompatDescriptionsItem>
           <!-- 缺陷 15 (2026-09-01, LIUSHANMEN 生产): 这一格恒为 `-`。
                根因: 建单弹窗**从不传** requesterDeptId, 后端 create 只是
                `pr.setRequesterDeptId(request.getRequesterDeptId())` 原样抄 ⇒ 恒 null。
@@ -660,61 +681,62 @@ function goBack() {
                   (与采购明细「原料名快照优先、档案兜底」同形)。
                ⚠️ 名录返回的已是中文(后端 DepartmentDisplayNames 翻的),
                   ⛔ 前端不再翻一遍。 -->
-          <el-descriptions-item :label="requesterDeptLabel">
+          <CompatDescriptionsItem :label="requesterDeptLabel">
             {{ requisition.requesterDeptId || personDepartment(requisition.requesterId) || '-' }}
-          </el-descriptions-item>
-          <el-descriptions-item :label="expectedDateLabel">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="expectedDateLabel">
             {{ requisition.expectedDate || '-' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="创建时间">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="创建时间">
             {{ requisition.createdAt ? String(requisition.createdAt).replace('T', ' ').slice(0, 19) : '-' }}
-          </el-descriptions-item>
+          </CompatDescriptionsItem>
           <!-- 审批人与请购人同源同形 (都是 users.id), 一起改 —— 本仓「改共享结构前
                先数, 改完再数」: 这一页 requesterId/approverId 共 5 个渲染点。
                ⚠️ 这里**只改显示**, ⛔ 没有碰审批逻辑 —— 请购单能否自批 (审计里的
                待核 8) 是另一件事, 未在本轮改动范围内。 -->
-          <el-descriptions-item label="审批人">
+          <CompatDescriptionsItem label="审批人">
             {{ personLabel(requisition.approverId) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="审批时间">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="审批时间">
             {{ requisition.approvedAt ? String(requisition.approvedAt).replace('T', ' ').slice(0, 19) : '-' }}
-          </el-descriptions-item>
-          <el-descriptions-item v-if="requisition.rejectionReason" label="驳回原因" :span="2">
-            <span style="color: #f56c6c">{{ requisition.rejectionReason }}</span>
-          </el-descriptions-item>
-          <el-descriptions-item v-if="requisition.convertedPoId" label="关联PO" :span="2">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="requisition.rejectionReason" label="驳回原因" :span="2">
+            <span style="color: var(--cs-danger)">{{ requisition.rejectionReason }}</span>
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="requisition.convertedPoId" label="关联PO" :span="2">
             <!-- 缺陷 6: 显示 PO 单号, 跳转仍用 convertedPoId (见 goPO) —— 两者拆开。 -->
-            <el-button type="primary" link @click="goPO">
+            <CompatButton type="primary" link @click="goPO">
               {{ convertedPoNumber || requisition.convertedPoId }}
-            </el-button>
-            <span v-if="requisition.convertedAt" style="margin-left: 12px; color: #909399">
+            </CompatButton>
+            <span v-if="requisition.convertedAt" style="margin-left: 12px; color: var(--cs-muted)">
               {{ String(requisition.convertedAt).replace('T', ' ').slice(0, 19) }}
             </span>
-          </el-descriptions-item>
-          <el-descriptions-item v-if="requisition.reason" :label="reasonLabel" :span="2">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="requisition.reason" :label="reasonLabel" :span="2">
             {{ requisition.reason }}
-          </el-descriptions-item>
-          <el-descriptions-item v-if="requisition.remark" label="备注" :span="2">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="requisition.remark" label="备注" :span="2">
             {{ requisition.remark }}
-          </el-descriptions-item>
-        </el-descriptions>
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
 
-        <el-divider>{{ detailDividerText }} ({{ lineCount }} 行)</el-divider>
+        <CompatDivider>{{ detailDividerText }} ({{ lineCount }} 行)</CompatDivider>
 
-        <el-table
+        <CompatTable
+          :loading="loading"
           :data="requisition.requestedItems || []"
           stripe
           border
           empty-text="无明细"
           style="width: 100%"
         >
-          <el-table-column type="index" label="#" width="60" align="center" />
-          <el-table-column label="物料" min-width="180">
+          <CompatTableColumn type="index" label="#" width="60" align="center" />
+          <CompatTableColumn label="物料" min-width="180">
             <template #default="{ row }">
               {{ row.materialName || row.materialTypeId || '-' }}
             </template>
-          </el-table-column>
-          <el-table-column label="数量" width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="数量" width="120" align="right">
             <template #default="{ row, $index }">
               <OrderQuantityField
                 v-if="canEditDraft"
@@ -725,51 +747,51 @@ function goBack() {
               />
               <template v-else>{{ row.quantity ?? '-' }}</template>
             </template>
-          </el-table-column>
-          <el-table-column label="单位" width="80" align="center">
+          </CompatTableColumn>
+          <CompatTableColumn label="单位" width="80" align="center">
             <template #default="{ row }">{{ row.unit || '-' }}</template>
-          </el-table-column>
+          </CompatTableColumn>
           <!-- 缺陷 7: 列头原来就叫「建议供应商 ID」—— 不是渲染疏忽, 是列的定义本身
                把内部主键当成了要展示的东西 ⇒ **列头和值一起改**。 -->
-          <el-table-column label="建议供应商" width="200" show-overflow-tooltip>
+          <CompatTableColumn label="建议供应商" width="200" show-overflow-tooltip>
             <template #default="{ row }">
               {{ supplierLabel(row.suggestedSupplierId) }}
             </template>
-          </el-table-column>
-          <el-table-column label="行备注" min-width="180">
+          </CompatTableColumn>
+          <CompatTableColumn label="行备注" min-width="180">
             <template #default="{ row }">{{ row.remark || '-' }}</template>
-          </el-table-column>
-        </el-table>
+          </CompatTableColumn>
+        </CompatTable>
 
         <template v-if="approvalHistory.length">
-          <el-divider>审批历史 (共 {{ Math.max(...approvalHistory.map((h) => h.round)) }} 轮)</el-divider>
-          <el-table :data="approvalHistory" stripe border style="width: 100%">
-            <el-table-column prop="round" label="第几轮" width="80" align="center" />
-            <el-table-column label="动作" width="120">
+          <CompatDivider>审批历史 (共 {{ Math.max(...approvalHistory.map((h) => h.round)) }} 轮)</CompatDivider>
+          <CompatTable :data="approvalHistory" stripe border style="width: 100%">
+            <CompatTableColumn prop="round" label="第几轮" width="80" align="center" />
+            <CompatTableColumn label="动作" width="120">
               <template #default="{ row }">{{ ACTION_TEXT[row.action as RequisitionApprovalRecord['action']] || row.action }}</template>
-            </el-table-column>
-            <el-table-column label="操作人" width="140">
+            </CompatTableColumn>
+            <CompatTableColumn label="操作人" width="140">
               <template #default="{ row }">{{ personLabel(row.actorId) }}</template>
-            </el-table-column>
-            <el-table-column label="时间" width="170">
+            </CompatTableColumn>
+            <CompatTableColumn label="时间" width="170">
               <template #default="{ row }">{{ String(row.actedAt).replace('T', ' ').slice(0, 19) }}</template>
-            </el-table-column>
-            <el-table-column label="驳回原因 / 当轮提交内容" min-width="260">
+            </CompatTableColumn>
+            <CompatTableColumn label="驳回原因 / 当轮提交内容" min-width="260">
               <template #default="{ row }">
-                <span v-if="row.reason" style="color: #f56c6c">{{ row.reason }}</span>
+                <span v-if="row.reason" style="color: var(--cs-danger)">{{ row.reason }}</span>
                 <span v-else-if="row.itemsSnapshot">
                   {{ row.itemsSnapshot.map((it: { materialName?: string; materialTypeId?: string; quantity?: number; unit?: string }) => `${it.materialName || it.materialTypeId} ${it.quantity}${it.unit || ''}`).join('；') }}
                 </span>
                 <span v-else>-</span>
               </template>
-            </el-table-column>
-          </el-table>
+            </CompatTableColumn>
+          </CompatTable>
         </template>
       </template>
-    </el-card>
+    </UCard>
 
     <!-- 驳回 dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="rejectDialogVisible"
       title="驳回请购单"
       width="520px"
@@ -782,23 +804,23 @@ function goBack() {
           {{ requesterLabel }}: <strong>{{ personLabel(requisition.requesterId) }}</strong>
         </div>
       </template>
-      <el-form label-width="100px" style="margin-top: 12px">
-        <el-form-item label="驳回原因" required>
-          <el-select
+      <CompatForm label-width="100px" style="margin-top: 12px">
+        <CompatFormItem label="驳回原因" required>
+          <CompatSelect
             v-model="rejectReasonCode"
             placeholder="请选择"
             style="width: 100%"
           >
-            <el-option
+            <CompatOption
               v-for="r in REJECT_REASONS"
               :key="r.code"
               :label="r.label"
               :value="r.code"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="rejectReasonCode === 'OTHER'" label="详细说明" required>
-          <el-input
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem v-if="rejectReasonCode === 'OTHER'" label="详细说明" required>
+          <CompatInput
             v-model="rejectReasonOther"
             type="textarea"
             :rows="3"
@@ -806,23 +828,23 @@ function goBack() {
             show-word-limit
             placeholder="请填写至少 5 字的具体原因"
           />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="rejectDialogVisible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="rejectDialogVisible = false">取消</CompatButton>
+        <CompatButton
           type="danger"
           :disabled="!canConfirmReject"
           :loading="submitting"
           @click="confirmReject"
         >
           确认驳回
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- 转 PO dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="convertDialogVisible"
       title="转采购订单"
       width="480px"
@@ -835,60 +857,63 @@ function goBack() {
           {{ lineCount }} 行明细
         </div>
       </template>
-      <el-form label-width="120px" style="margin-top: 12px">
-        <el-form-item label="PO 供应商" required>
-          <el-select
+      <CompatForm label-width="120px" style="margin-top: 12px">
+        <CompatFormItem label="PO 供应商" required>
+          <CompatSelect
             v-model="convertSupplierId"
             placeholder="请选择 (整张 PO 走同一供应商)"
             filterable
             style="width: 100%"
             @change="loadConvertSpecs"
           >
-            <el-option
+            <CompatOption
               v-for="s in suppliers"
               :key="s.id"
               :label="s.name"
               :value="s.id"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="t('procurement.requisitions_detail.purchase_spec_label')">
-          <div v-loading="convertSpecsLoading" class="convert-spec-lines">
-            <div v-for="(item, index) in requisition.requestedItems" :key="index" class="convert-spec-line">
-              <span class="convert-spec-line__name">{{ item.materialName || item.materialTypeId }} · {{ item.quantity }}{{ localizedUnit(item.unit) }}</span>
-              <el-select
-                v-if="(convertSpecsByLine[index] || []).length"
-                v-model="convertSpecByLine[index]"
-                :placeholder="t('procurement.requisitions_detail.purchase_spec_placeholder')"
-                class="convert-spec-line__select"
-              >
-                <el-option
-                  v-for="spec in convertSpecsByLine[index]"
-                  :key="spec.id"
-                  :label="`${spec.name} · 1${localizedUnit(spec.purchasePackageUnit)}=${spec.factor}${localizedUnit(spec.inventoryBaseUnit)}`"
-                  :value="spec.id"
-                />
-              </el-select>
-              <span v-else class="convert-spec-line__fallback">{{ convertSpecsLoadFailed ? t('procurement.requisitions_detail.purchase_spec_load_failed') : t('procurement.requisitions_detail.purchase_spec_fallback') }}</span>
-            </div>
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem :label="t('procurement.requisitions_detail.purchase_spec_label')">
+          <div class="convert-spec-lines">
+            <USkeleton v-if="convertSpecsLoading" class="h-8 w-full" />
+            <template v-else>
+              <div v-for="(item, index) in requisition.requestedItems" :key="index" class="convert-spec-line">
+                <span class="convert-spec-line__name">{{ item.materialName || item.materialTypeId }} · {{ item.quantity }}{{ localizedUnit(item.unit) }}</span>
+                <CompatSelect
+                  v-if="(convertSpecsByLine[index] || []).length"
+                  v-model="convertSpecByLine[index]"
+                  :placeholder="t('procurement.requisitions_detail.purchase_spec_placeholder')"
+                  class="convert-spec-line__select"
+                >
+                  <CompatOption
+                    v-for="spec in convertSpecsByLine[index]"
+                    :key="spec.id"
+                    :label="`${spec.name} · 1${localizedUnit(spec.purchasePackageUnit)}=${spec.factor}${localizedUnit(spec.inventoryBaseUnit)}`"
+                    :value="spec.id"
+                  />
+                </CompatSelect>
+                <span v-else class="convert-spec-line__fallback">{{ convertSpecsLoadFailed ? t('procurement.requisitions_detail.purchase_spec_load_failed') : t('procurement.requisitions_detail.purchase_spec_fallback') }}</span>
+              </div>
+            </template>
           </div>
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <div class="hint" style="margin-top: 8px">
         提示: 重复点击不会创建多张 PO (后端幂等). 如果已转过会直接返回已有 PO.
       </div>
       <template #footer>
-        <el-button @click="convertDialogVisible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="convertDialogVisible = false">取消</CompatButton>
+        <CompatButton
           type="primary"
           :disabled="!convertSupplierId || convertSpecsLoading || !convertLinesReady"
           :loading="submitting"
           @click="confirmConvert"
         >
           创建 PO
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -928,7 +953,7 @@ function goBack() {
   .req-number {
     font-size: 18px;
     font-weight: 600;
-    color: #303133;
+    color: var(--cs-text);
   }
 }
 .header-actions {
@@ -940,16 +965,16 @@ function goBack() {
 .convert-spec-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .convert-spec-line__name { flex: 0 1 42%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .convert-spec-line__select { flex: 1; min-width: 0; }
-.convert-spec-line__fallback { color: #909399; font-size: 12px; }
+.convert-spec-line__fallback { color: var(--cs-muted); font-size: 12px; }
 .reject-context {
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   padding: 12px;
   border-radius: 4px;
   font-size: 13px;
-  color: #606266;
+  color: var(--cs-muted);
 }
 .hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 </style>

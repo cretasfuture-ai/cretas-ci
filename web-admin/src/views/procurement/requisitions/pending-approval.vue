@@ -3,8 +3,8 @@ import { useWorkspaceListRefresh } from '@/composables/useWorkspaceListRefresh';
 import { CompatButton, CompatInput, CompatTag } from '@/components/compat';
 
 import { CompatAlert, CompatDialog, CompatForm, CompatFormItem, CompatOption, CompatPagination, CompatSelect, CompatTable, CompatTableColumn } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useProcurementFeedback } from '../procurementFeedback';
+const { notify, confirmBox } = useProcurementFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t, zh } = useT();
 
@@ -26,7 +26,6 @@ import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useUserDirectory } from '@/composables/useUserDirectory';
 
-import { Refresh } from '@element-plus/icons-vue';
 import {
   listRequisitions,
   approveRequisition,
@@ -113,7 +112,7 @@ async function handleApprove(row: PurchaseRequisition) {
   const lines = Array.isArray(row.requestedItems) ? row.requestedItems.length : 0;
   // Fool-proof Rule 2 (context): 单号 + 行数 + 请购人 ID
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('procurement.requisitions_pending_approval.message_c78506ca6d6b', { value1: String(row.requisitionNumber) }) +
       t('procurement.requisitions_pending_approval.message_b6d11ff42bbf', { value1: String(lines), value2: String(row.requesterId) }) +
       `${row.expectedDate ? t('procurement.requisitions_pending_approval.text_434a1c184912') + row.expectedDate : ''}`,
@@ -127,7 +126,7 @@ async function handleApprove(row: PurchaseRequisition) {
   try {
     const res = await approveRequisition(factoryId.value, row.id);
     if (res?.success) {
-      ElMessage.success(t('procurement.requisitions_pending_approval.message_a541e08dd329', { value1: String(row.requisitionNumber) }));
+      notify.success(t('procurement.requisitions_pending_approval.message_a541e08dd329', { value1: String(row.requisitionNumber) }));
       await loadData();
     }
   } catch (e) {
@@ -170,7 +169,7 @@ async function confirmReject() {
       reason,
     );
     if (res?.success) {
-      ElMessage.success(t('procurement.requisitions_pending_approval.message_a103bf4d795f', { value1: String(rejectingRow.value.requisitionNumber) }));
+      notify.success(t('procurement.requisitions_pending_approval.message_a103bf4d795f', { value1: String(rejectingRow.value.requisitionNumber) }));
       rejectDialogVisible.value = false;
       rejectingRow.value = null;
       await loadData();
@@ -194,7 +193,7 @@ async function confirmReject() {
             </span>
           </div>
           <div class="header-right">
-            <CompatButton :icon="Refresh" @click="handleRefresh">{{ t('procurement.requisitions_pending_approval.action_aee887434131') }}</CompatButton>
+            <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">{{ t('procurement.requisitions_pending_approval.action_aee887434131') }}</CompatButton>
           </div>
         </div>
       </template>
@@ -209,7 +208,7 @@ async function confirmReject() {
       />
 
       <CompatTable
-        v-loading="loading"
+        :loading="loading"
         :data="tableData"
         stripe
         border
@@ -360,16 +359,6 @@ async function confirmReject() {
   flex: 1;
   display: flex;
   flex-direction: column;
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid #ebeef5;
-  }
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
-  }
 }
 .card-header {
   display: flex;
@@ -382,14 +371,14 @@ async function confirmReject() {
     .page-title {
       font-size: 16px;
       font-weight: 600;
-      color: #303133;
+      color: var(--cs-text);
     }
     .data-count {
       font-size: 13px;
-      color: #909399;
+      color: var(--cs-muted);
     }
     .urgent {
-      color: #e6a23c;
+      color: var(--cs-warning);
       font-weight: 600;
     }
   }
@@ -398,17 +387,17 @@ async function confirmReject() {
   display: flex;
   justify-content: flex-end;
   padding-top: 16px;
-  border-top: 1px solid #ebeef5;
+  border-top: 1px solid var(--cs-border);
   margin-top: 16px;
 }
 .muted {
-  color: #909399;
+  color: var(--cs-muted);
 }
 .reject-context {
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   padding: 12px;
   border-radius: 4px;
   font-size: 13px;
-  color: #606266;
+  color: var(--cs-muted);
 }
 </style>

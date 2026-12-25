@@ -16,7 +16,8 @@ import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { useRequisitionDraftAccess } from './useRequisitionDraftAccess';
 import { useUserDirectory } from '@/composables/useUserDirectory';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { useProcurementFeedback } from '../procurementFeedback';
+const { notify, confirmBox } = useProcurementFeedback();
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { badgeColor } from '@/utils/csBadge';
 import {
@@ -146,7 +147,7 @@ function goPO(poId: string) {
 }
 
 function onCreated() {
-  ElMessage.success('请购单已创建, 状态为草稿. 请在"我的请购"或本页编辑后提交审批.');
+  notify.success('请购单已创建, 状态为草稿. 请在"我的请购"或本页编辑后提交审批.');
   pagination.value.page = 1;
   loadData();
 }
@@ -155,7 +156,7 @@ async function handleDelete(row: PurchaseRequisition) {
   // Fool-proof Rule 2: dialog 含单号 + 行数; Rule 5: backend 仅 DRAFT + requester 本人可删
   const lines = Array.isArray(row.requestedItems) ? row.requestedItems.length : 0;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认删除请购单 ${row.requisitionNumber} (${lines} 行明细)?\n\n此操作不可恢复.`,
       '删除确认',
       {
@@ -171,7 +172,7 @@ async function handleDelete(row: PurchaseRequisition) {
   try {
     const res = await deleteRequisition(factoryId.value, row.id);
     if (res?.success) {
-      ElMessage.success('请购单已删除');
+      notify.success('请购单已删除');
       await loadData();
     }
   } catch (e) {

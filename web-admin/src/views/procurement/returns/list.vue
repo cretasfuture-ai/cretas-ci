@@ -21,7 +21,8 @@
 import { ref, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useT } from '@/i18n-pilot/useT';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { useProcurementFeedback } from '../procurementFeedback';
+const { notify, confirmBox } = useProcurementFeedback();
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { badgeColor } from '@/utils/csBadge';
 import { displayName } from './returnDisplay';
@@ -154,7 +155,7 @@ async function loadData() {
     if (sequence !== loadSequence) return;
     const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
       || (err as Error)?.message || '加载采购退货单失败';
-    ElMessage({ message: msg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: msg, duration: 0, showClose: true });
   } finally {
     if (sequence === loadSequence) loading.value = false;
   }
@@ -173,7 +174,7 @@ async function runAction(
   fn: (factoryId: string, id: string) => Promise<ReturnOrder>,
 ) {
   try {
-    await ElMessageBox.confirm(confirmText, `${actionLabel} — ${row.returnNumber}`, {
+    await confirmBox(confirmText, `${actionLabel} — ${row.returnNumber}`, {
       confirmButtonText: actionLabel,
       cancelButtonText: '取消',
       type: 'warning',
@@ -185,16 +186,16 @@ async function runAction(
   try {
     const updated = await fn(factoryId.value, row.id);
     if (updated.completionHint) {
-      ElMessage({ message: updated.completionHint, type: 'warning', duration: 0, showClose: true });
+      notify.warning({ message: updated.completionHint, duration: 0, showClose: true });
     } else {
-      ElMessage({ message: `${actionLabel}成功`, type: 'success', duration: 3000 });
+      notify.success({ message: `${actionLabel}成功`, duration: 3000 });
     }
     loadData();
   } catch (err: unknown) {
     // 4-in-1 sticky error: 原样显示后端 message (含财审门 hint)
     const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
       || (err as Error)?.message || `${actionLabel}失败`;
-    ElMessage({ message: msg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: msg, duration: 0, showClose: true });
   } finally {
     submitting.value = false;
   }

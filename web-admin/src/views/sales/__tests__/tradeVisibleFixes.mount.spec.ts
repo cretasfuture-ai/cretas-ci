@@ -1,6 +1,15 @@
 import { defineComponent, h, type Component } from 'vue';
 import { flushPromises, shallowMount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+vi.mock('@/views/procurement/procurementFeedback', () => ({
+  useProcurementFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
+
 import SalesOrders from '../orders/list.vue';
 import SalesOrderDetail from '../orders/detail.vue';
 import PurchaseOrders from '@/views/procurement/orders/list.vue';

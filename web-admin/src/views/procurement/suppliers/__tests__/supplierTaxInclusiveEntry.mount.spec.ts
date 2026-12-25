@@ -39,9 +39,13 @@ vi.mock('@/utils/purchaseUnitContract', () => ({
   purchaseUnitSelectionReason: () => '',
   resolvePurchaseUnits: () => ({ defaultUnit: 'kg', compatibleUnits: [{ code: 'kg', name: '千克' }] }),
 }));
-vi.mock('element-plus', () => ({
-  ElMessage: { success: vi.fn(), warning: api.warning, error: vi.fn(), info: vi.fn() },
-  ElMessageBox: { confirm: vi.fn().mockResolvedValue('confirm'), prompt: vi.fn(), alert: vi.fn() },
+vi.mock('../../procurementFeedback', () => ({
+  useProcurementFeedback: () => ({
+    notify: { success: vi.fn(), warning: api.warning, error: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 
 import SupplierDetailDrawer from '../SupplierDetailDrawer.vue';

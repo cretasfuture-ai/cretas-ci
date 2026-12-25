@@ -21,9 +21,13 @@ vi.mock('@/api/request', () => ({
   post: io.post,
   del: vi.fn(),
 }));
-vi.mock('element-plus', () => ({
-  ElMessage: { success: vi.fn(), error: vi.fn() },
-  ElMessageBox: {},
+vi.mock('../procurementFeedback', () => ({
+  useProcurementFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 
 const modal = defineComponent({

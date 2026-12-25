@@ -1,8 +1,8 @@
 <template>
   <!-- 非模态（modal=false）+ 不靠点外部/ESC 关闭（dismissible=false，只有右上角 X，且走 onOpenChange 的未保存确认）：
-       抽屉里还要打开 Element 的命令式确认框（ElMessageBox）和共享的 SupplyImpactDialog（Element 对话框）。
-       模态 USlideover 会给 body 加 pointer-events:none + 焦点陷阱，Element 浮层继承后点不了（本机实测：
-       ElMessageBox 的「取消」点击超时）。关系/规格编辑是 UModal，嵌在里面照常工作。 -->
+       抽屉里还要打开命令式确认框和共享的 SupplyImpactDialog（Element 对话框）。
+       模态 USlideover 会给 body 加 pointer-events:none + 焦点陷阱，浮层继承后点不了（本机实测：
+       确认框的「取消」点击超时）。关系/规格编辑是 UModal，嵌在里面照常工作。 -->
   <USlideover
     :open="modelValue"
     :modal="false"
@@ -421,7 +421,7 @@
     </template>
   </UModal>
 
-  <!-- 停用采购规格的确认：这一步发生在上面那个 UModal 里面，模态 UModal 会让 Element 的 ElMessageBox 点不了
+  <!-- 停用采购规格的确认：这一步发生在上面那个 UModal 里面，模态 UModal 会让外层命令式弹窗点不了
        （body pointer-events:none），所以确认也是 UModal。v-if：没有待确认的规格时不渲染，
        「关系 + 规格合在同一个弹窗」那条断言数到的弹窗数仍是 1。 -->
   <UModal
@@ -446,7 +446,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import { useT } from '@/i18n-pilot/useT';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { useProcurementFeedback } from '../procurementFeedback';
+const { notify, confirmBox, promptBox } = useProcurementFeedback();
 import type { CsTableColumn as TableColumn, CsTabItem as TabsItem } from '@/types/csTable';
 import { get } from '@/api/request';
 import { listSystemUnits, type SystemUnit } from '@/api/systemUnits';
@@ -770,7 +771,7 @@ async function saveProfile(): Promise<void> {
   try {
     detail.value = await updateSupplier(props.factoryId, detail.value.id, normalizeSupplierPayload(form));
     editing.value = false;
-    ElMessage.success('供应商资料已更新');
+    notify.success('供应商资料已更新');
     emit('changed');
   } finally {
     saving.value = false;
@@ -779,7 +780,7 @@ async function saveProfile(): Promise<void> {
 
 async function cancelEdit(): Promise<void> {
   if (dirty.value) {
-    await ElMessageBox.confirm('尚有未保存修改，确定放弃吗？', '放弃修改', { type: 'warning' });
+    await confirmBox('尚有未保存修改，确定放弃吗？', '放弃修改', { type: 'warning' });
   }
   editing.value = false;
 }
@@ -788,7 +789,7 @@ async function cancelEdit(): Promise<void> {
 async function onOpenChange(open: boolean): Promise<void> {
   if (!open && dirty.value) {
     try {
-      await ElMessageBox.confirm('尚有未保存修改，关闭后将丢失，确定关闭吗？', '未保存修改', { type: 'warning' });
+      await confirmBox('尚有未保存修改，关闭后将丢失，确定关闭吗？', '未保存修改', { type: 'warning' });
     } catch { return; }
   }
   emit('update:modelValue', open);
@@ -799,13 +800,13 @@ async function changeStatus(): Promise<void> {
   const active = !isActive.value;
   const action = active ? '恢复合作' : '暂停合作';
   try {
-    const prompt = await ElMessageBox.prompt(
+    const prompt = await promptBox(
       active ? '请填写恢复合作原因，恢复后可继续新建采购业务。' : '请填写暂停合作原因，历史单据仍可查看。',
       action,
       { inputPlaceholder: `请输入${action}原因`, inputValidator: (value) => Boolean(value?.trim()) || '原因不能为空' },
     );
     detail.value = await updateSupplierStatus(props.factoryId, detail.value, active, prompt.value);
-    ElMessage.success(`${action}成功`);
+    notify.success(`${action}成功`);
     emit('changed');
   } catch (error) {
     if (error !== 'cancel' && error !== 'close') console.error('Supplier status update failed', error);
@@ -839,7 +840,7 @@ async function ensureMaterialOptions(): Promise<void> {
 }
 
 async function openRelationCreate(): Promise<void> {
-  if (!isActive.value) return void ElMessage.warning('供应商已暂停合作，不能新增供应原料关系');
+  if (!isActive.value) return void notify.warning('供应商已暂停合作，不能新增供应原料关系');
   await ensureMaterialOptions();
   relationEditingId.value = '';
   Object.assign(relationForm, {
@@ -857,11 +858,11 @@ function resetInlineSpecForm(): void {
 
 /* ═══════════════ 缺陷 17: 价格必填 —— 但只在价格被动过时拦 ═══════════════
  *
- * 🔴 这里的校验是**手写**的, 不是 el-form 的 rules。
- *    本文件三个 <el-form> 里, 只有供应商基本信息那个(:44)真正接了
+ * 🔴 这里的校验是**手写**的, 不是表单 rules。
+ *    本文件三个表单里, 只有供应商基本信息那个真正接了
  *    `:model` + `:rules` + `ref`; 采购关系(:188)/内联规格(:233)两个三样全无,
  *    独立规格(:290)只有 `:model`。全文件**没有任何地方调用 formRef.validate()**。
- *    ⇒ el-form-item 上的 `required` 在这三个表单里**只画一个红星, 不拦任何东西**。
+ *    ⇒ 表单项上的 `required` 在这三个表单里**只画一个红星, 不拦任何东西**。
  *    在价格上加 `required` 会得到一个截图上"看起来修好了"、实际零约束的假修复。
  *
  * 🔒 owner 裁定「只在价格被动过时拦」的理由(照此解释边界情况):
@@ -967,9 +968,9 @@ async function openRelationEdit(row: SupplierMaterialRelation): Promise<void> {
 
 async function saveRelation(): Promise<void> {
   if (!detail.value) return;
-  if (!isActive.value) return void ElMessage.warning('供应商已暂停合作，不能保存供应原料关系');
-  if (!relationForm.materialTypeId) return void ElMessage.warning('请选择物料');
-  if (relationUnitReason.value) return void ElMessage.warning(relationUnitReason.value);
+  if (!isActive.value) return void notify.warning('供应商已暂停合作，不能保存供应原料关系');
+  if (!relationForm.materialTypeId) return void notify.warning('请选择物料');
+  if (relationUnitReason.value) return void notify.warning(relationUnitReason.value);
   // 缺陷 17-A ①: 含税默认采购价 —— 新增与编辑【一律必填】。
   //
   // 🔒 owner 2026-09-02 改判: 原先是「只在价格被动过时拦」(#451), 现在是「一律必填,
@@ -979,18 +980,18 @@ async function saveRelation(): Promise<void> {
   //    价格比空着更危险 —— 空的还会在 submitOrder 被拦, 编的会一路静默进应付。
   //    ⇒ 那是他的选择, ⛔ 不是可以在这里设计规避的东西。
   const problem = priceProblem(relationForm.taxIncludedDefaultPurchasePrice);
-  if (problem) return void ElMessage.warning(`含税默认采购价：${problem}`);
+  if (problem) return void notify.warning(`含税默认采购价：${problem}`);
   const wantsInlineSpec = !relationEditingId.value && inlineSpecEnabled.value;
   if (wantsInlineSpec) {
-    if (!inlineSpecForm.name.trim()) return void ElMessage.warning('请输入采购规格名称');
-    if (!inlineSpecForm.purchasePackageUnit) return void ElMessage.warning('请选择采购规格的采购包装单位');
-    if (!(Number(inlineSpecForm.factor) > 0)) return void ElMessage.warning('采购规格的换算系数必须大于 0');
+    if (!inlineSpecForm.name.trim()) return void notify.warning('请输入采购规格名称');
+    if (!inlineSpecForm.purchasePackageUnit) return void notify.warning('请选择采购规格的采购包装单位');
+    if (!(Number(inlineSpecForm.factor) > 0)) return void notify.warning('采购规格的换算系数必须大于 0');
     // 缺陷 17-A ②: 内联规格的含税报价 —— 与 ①③ 同一条规则。
     // 🔴 这条分支只在【新增】时可达(wantsInlineSpec 自带 !relationEditingId),
     //    本来就是无条件必填; 17-A 之后三条路径规则一致。
     //    它是空价格最主要的来源 —— 只修 ① 和 ③ 等于堵了编辑口, 前门照开。
     const specProblem = priceProblem(inlineSpecForm.taxIncludedQuotedPrice);
-    if (specProblem) return void ElMessage.warning(`采购规格的含税报价：${specProblem}`);
+    if (specProblem) return void notify.warning(`采购规格的含税报价：${specProblem}`);
   }
   const payload: SupplierMaterialPayload = {
     ...relationForm,
@@ -1026,7 +1027,7 @@ async function saveRelation(): Promise<void> {
     }
     materialRelations.value = await listSupplierMaterials(props.factoryId, detail.value.id);
     relationDialogVisible.value = false;
-    ElMessage.success(wantsInlineSpec ? '供应原料关系与采购规格已保存' : '供应原料关系已保存');
+    notify.success(wantsInlineSpec ? '供应原料关系与采购规格已保存' : '供应原料关系已保存');
   } finally {
     relationSaving.value = false;
   }
@@ -1034,11 +1035,11 @@ async function saveRelation(): Promise<void> {
 
 async function removeRelation(row: SupplierMaterialRelation): Promise<void> {
   if (!detail.value) return;
-  if (!isActive.value) return void ElMessage.warning('供应商已暂停合作，不能修改供应原料关系');
-  await ElMessageBox.confirm(t('supplier.delete.confirm'), t('supplier.delete.title'), { type: 'warning' });
+  if (!isActive.value) return void notify.warning('供应商已暂停合作，不能修改供应原料关系');
+  await confirmBox(t('supplier.delete.confirm'), t('supplier.delete.title'), { type: 'warning' });
   await archiveSupplierMaterial(props.factoryId, detail.value.id, row.id, row.version);
   materialRelations.value = await listSupplierMaterials(props.factoryId, detail.value.id);
-  ElMessage.success(t('supplier.delete.success'));
+  notify.success(t('supplier.delete.success'));
 }
 
 // 🔒 缺陷 16: openSpecManager() 已删 —— 它做的事(加载规格列表 + 重置规格子表单 +
@@ -1080,14 +1081,14 @@ function editPurchaseSpec(row: SupplierPurchaseSpec): void {
 
 async function savePurchaseSpec(): Promise<void> {
   if (!detail.value || !specRelation.value) return;
-  if (!isActive.value) return void ElMessage.warning('供应商已暂停合作，不能维护采购规格');
-  if (!specForm.name.trim()) return void ElMessage.warning('请输入规格名称');
-  if (!specForm.purchasePackageUnit) return void ElMessage.warning('请选择采购包装单位');
-  if (!(Number(specForm.factor) > 0)) return void ElMessage.warning('换算系数必须大于 0');
+  if (!isActive.value) return void notify.warning('供应商已暂停合作，不能维护采购规格');
+  if (!specForm.name.trim()) return void notify.warning('请输入规格名称');
+  if (!specForm.purchasePackageUnit) return void notify.warning('请选择采购包装单位');
+  if (!(Number(specForm.factor) > 0)) return void notify.warning('换算系数必须大于 0');
   // 缺陷 17 ③: 独立规格的未税报价(编辑路径)。新增必填; 编辑只在动过时才校验。
   // 缺陷 17-A ③: 与 ① 同一条规则 —— 新增与编辑一律必填。
   const problem = priceProblem(specQuotedPrice.value);
-  if (problem) return void ElMessage.warning(`含税报价：${problem}`);
+  if (problem) return void notify.warning(`含税报价：${problem}`);
   const payload: SupplierPurchaseSpecPayload = {
     ...specForm,
     name: specName.value.trim(),
@@ -1106,7 +1107,7 @@ async function savePurchaseSpec(): Promise<void> {
     }
     purchaseSpecs.value = await listSupplierPurchaseSpecs(props.factoryId, detail.value.id, specRelation.value.id);
     resetSpecForm();
-    ElMessage.success('采购规格已保存');
+    notify.success('采购规格已保存');
   } finally {
     specSaving.value = false;
   }

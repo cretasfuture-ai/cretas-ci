@@ -43,10 +43,14 @@ vi.mock('element-plus', async (importOriginal) => {
     ElMessageBox: { ...actual.ElMessageBox, confirm: (...args: unknown[]) => boxMock(...args) },
   };
 });
-vi.mock('@/components/compat/messages', async () => {
-  const { ElMessage, ElMessageBox } = await import('element-plus');
-  return { useCompatMessages: () => ({ ElMessage, ElMessageBox }) };
-});
+vi.mock('../procurementFeedback', () => ({
+  useProcurementFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: (...args: unknown[]) => boxMock(...args),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 import AiPurchasePage from './index.vue';
 import { nuxtPilotStubs } from '@/components/compat/testStubs';

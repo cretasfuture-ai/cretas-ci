@@ -6,8 +6,8 @@ import { CompatDialog } from '@/components/compat';
 import { CompatAlert, CompatButton, CompatInput, CompatInputNumber, CompatRadio, CompatRadioGroup, CompatTag, CompatTooltip } from '@/components/compat';
 
 import { CompatDatePicker, CompatForm, CompatFormItem, CompatOption, CompatPagination, CompatSelect } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useProcurementFeedback } from '../procurementFeedback';
+const { notify, confirmBox } = useProcurementFeedback();
 import { useT } from '@/i18n-pilot/useT';
 import { useAiEntryLink } from '@/composables/useAiEntryLink';
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
@@ -162,7 +162,7 @@ const {
 async function openReturnDialog(row: TableRow): Promise<void> {
   try { await openReturnSource(String(row.id)); }
   catch (error: unknown) {
-    ElMessage({ type: 'error', message: error instanceof Error ? error.message : t('procurement.orders_list.text_5b9046857f7c'), duration: 0, showClose: true });
+    notify.error({ message: error instanceof Error ? error.message : t('procurement.orders_list.text_5b9046857f7c'), duration: 0, showClose: true });
   }
 }
 function handleReturnSuccess(created?: { id: string }): void {
@@ -186,11 +186,11 @@ function handleRowActionClick(actionId: string, row: TableRow) {
     case 'copy': void handleCopyOrder(row); break;
     case 'return': openReturnDialog(row); break;
     case 'edit-price':
-      ElMessage.info(t('procurement.orders_list.message_a72748ea69d0', { value1: String(row.orderNumber || row.id) }));
+      notify.info(t('procurement.orders_list.message_a72748ea69d0', { value1: String(row.orderNumber || row.id) }));
       router.push({ path: `/procurement/orders/${row.id}`, query: { action: 'price' } });
       break;
     case 'view-price-history':
-      ElMessage.info(t('procurement.orders_list.message_a2e45a001f46', { value1: String(row.orderNumber || row.id) }));
+      notify.info(t('procurement.orders_list.message_a2e45a001f46', { value1: String(row.orderNumber || row.id) }));
       router.push(`/procurement/orders/${row.id}`);
       break;
     case 'forward':
@@ -199,14 +199,13 @@ function handleRowActionClick(actionId: string, row: TableRow) {
       forwardDialogVisible.value = true;
       break;
     case 'undo-approval':
-      ElMessage({
+      notify.warning({
         message: t('procurement.orders_list.message_16ed45c7564d', { value1: String(row.orderNumber || row.id) }),
-        type: 'warning',
         duration: 0,
         showClose: true,
       });
       break;
-    default: ElMessage.warning(t('procurement.orders_list.message_c90f01ece7d1', { value1: String(actionId) }));
+    default: notify.warning(t('procurement.orders_list.message_c90f01ece7d1', { value1: String(actionId) }));
   }
 }
 
@@ -215,7 +214,7 @@ function handleRowActionClick(actionId: string, row: TableRow) {
 async function handleCopyOrder(row: TableRow): Promise<void> {
   const orderNumber = String(row.orderNumber || row.id || '');
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('procurement.orders_list.message_ecf26efca3f7', { value1: String(orderNumber) }),
       t('procurement.orders_list.message_7e1af26f6c73'),
       { confirmButtonText: t('procurement.orders_list.confirmbuttontext_63d90d977348'), cancelButtonText: t('procurement.orders_list.cancelbuttontext_2cd0f3be8738'), type: 'info' }
@@ -225,7 +224,7 @@ async function handleCopyOrder(row: TableRow): Promise<void> {
   }
   const res = await copyPurchaseOrder(factoryId.value, String(row.id));
   if (res?.success && res.data) {
-    ElMessage.success(t('procurement.orders_list.message_43bcef525fff', { value1: String(res.data.orderNumber) }));
+    notify.success(t('procurement.orders_list.message_43bcef525fff', { value1: String(res.data.orderNumber) }));
     await loadData();
   }
 }
@@ -247,7 +246,7 @@ function handleWorkflowNodeClick(nodeId: string) {
   statusFilter.value = primary;
   pagination.value.page = 1;
   loadData();
-  ElMessage.success(t('procurement.orders_list.message_d4bef3dc7e35', { value1: String(getBucketLabel('purchase', nodeId)), value2: String(primary) }));
+  notify.success(t('procurement.orders_list.message_d4bef3dc7e35', { value1: String(getBucketLabel('purchase', nodeId)), value2: String(primary) }));
 }
 
 const loading = ref(false);
@@ -299,13 +298,13 @@ function isFractionalTaxRate(rate: number): boolean {
 async function confirmFractionalTaxRate(rate: number, materialName: string): Promise<number | null> {
   const percent = Number((rate * 100).toPrecision(15));
   if (percent < 1) {
-    ElMessage.warning(t('procurement.orders_list.message_ab4cbe844a6e', { value1: String(rate), value2: String(percent) }));
+    notify.warning(t('procurement.orders_list.message_ab4cbe844a6e', { value1: String(rate), value2: String(percent) }));
     return null;
   }
   if (confirmingTaxRate.value) return null;
   confirmingTaxRate.value = true;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('procurement.orders_list.message_c3564424b431', { value1: String(rate), value2: String(percent) }),
       materialName ? t('procurement.orders_list.message_7a76b8abc018', { value1: String(materialName) }) : t('procurement.orders_list.message_656e43295c08'),
       { confirmButtonText: t('procurement.orders_list.message_244e6531e203', { value1: String(percent) }), cancelButtonText: t('procurement.orders_list.cancelbuttontext_2cd0f3be8738'), type: 'warning' },
@@ -389,7 +388,7 @@ const formMoneyTotal = computed(() => {
 });
 
 const suppliers = ref<TableRow[]>([]);
-// R-4 拼音/首字母搜索: filter-method 场景下 el-select 关掉内建字面过滤,
+// R-4 拼音/首字母搜索: filter-method 场景下下拉组件关掉内建字面过滤,
 // 过滤结果必须自己维护 (见 usePinyinFilter 内部注释)。
 const supplierFilter = usePinyinFilter(
   () => suppliers.value,
@@ -429,7 +428,7 @@ const purchaseSpecCache = ref<Record<string, SupplierPurchaseSpec[]>>({});
 /**
  * 「去配置供应原料」——⛔ 刻意**不用** router.push。
  *
- * 本下拉在 `<el-dialog fullscreen destroy-on-close>` 里（见本文件 :1406）：
+ * 本下拉在全屏弹窗（destroy-on-close）里：
  * 路由跳走会把用户填了一半的采购单**不可恢复**地丢掉。
  * 拿一个「没指路」的缺陷换一个「丢数据」的缺陷，不划算。
  *
@@ -928,7 +927,7 @@ async function applyReadinessPrefill(): Promise<void> {
   await refreshDropdownSources();
   const supplier = pickPrefilled(suppliers.value, prefill.supplierId);
   if (!supplier) {
-    ElMessage.warning(t('procurement.orders_list.message_8f104ecc2c67'));
+    notify.warning(t('procurement.orders_list.message_8f104ecc2c67'));
     return;
   }
   form.value.supplierId = String(supplier.id);
@@ -944,9 +943,8 @@ function launchEditDialog(orderId: string): void {
   void openEditDialog(orderId).catch(async (error: unknown) => {
     // 清 query 会触发路由守卫清理消息；必须等导航结束后再展示本次错误。
     await clearEditQuery();
-    ElMessage({
+    notify.error({
       message: (error as Error)?.message || t('procurement.orders_list.text_457dbee68e93'),
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -991,7 +989,7 @@ async function loadData() {
       // List itself is unaffected by chip request failure; chip falls back to "-".
       void fetchLinkChipCounts(rows.map((r: TableRow) => String(r.id)).filter(Boolean));
     } else if (response.success === false) {
-      ElMessage.error(response.message || t('procurement.orders_list.message_d1abfa54a4ac'));
+      notify.error(response.message || t('procurement.orders_list.message_d1abfa54a4ac'));
     }
   } catch (error) {
     // Interceptor shows specific toast; dedupe fallback
@@ -1072,10 +1070,10 @@ async function handleCreate() {
     try {
       const result = await createAttachmentRef.value?.uploadQueued(createdOrderId.value);
       if ((result?.failed ?? 0) > 0) {
-        ElMessage.error(t('procurement.orders_list.message_df1193adf643'));
+        notify.error(t('procurement.orders_list.message_df1193adf643'));
         return;
       }
-      ElMessage.success(t('procurement.orders_list.message_a171ef03bc11'));
+      notify.success(t('procurement.orders_list.message_a171ef03bc11'));
       dialogVisible.value = false;
       resetForm();
       loadData();
@@ -1084,41 +1082,41 @@ async function handleCreate() {
     }
     return;
   }
-  if (!form.value.supplierId) return ElMessage.warning(t('procurement.orders_list.message_ade9f5ce860c'));
+  if (!form.value.supplierId) return notify.warning(t('procurement.orders_list.message_ade9f5ce860c'));
   if (!Array.isArray(form.value.items) || form.value.items.length === 0) {
-    return ElMessage.warning(t('procurement.orders_list.message_3907c70c9e30'));
+    return notify.warning(t('procurement.orders_list.message_3907c70c9e30'));
   }
-  if (form.value.items.some(i => !i.supplierMaterialId || !i.materialTypeId)) return ElMessage.warning(t('procurement.orders_list.message_123b3448cfd6'));
+  if (form.value.items.some(i => !i.supplierMaterialId || !i.materialTypeId)) return notify.warning(t('procurement.orders_list.message_123b3448cfd6'));
   const missingSpecIndex = form.value.items.findIndex(requiresPurchaseSpec);
-  if (missingSpecIndex >= 0) return ElMessage.warning(t('procurement.orders_list.message_06c151dc27ac', { value1: String(missingSpecIndex + 1) }));
+  if (missingSpecIndex >= 0) return notify.warning(t('procurement.orders_list.message_06c151dc27ac', { value1: String(missingSpecIndex + 1) }));
   const invalidQtyIndex = form.value.items.findIndex(i => !quantityIsValid(i.quantity));
   if (invalidQtyIndex >= 0) {
-    return ElMessage.warning(t('validation.order.rowMinimumQuantity', { row: invalidQtyIndex + 1 }));
+    return notify.warning(t('validation.order.rowMinimumQuantity', { row: invalidQtyIndex + 1 }));
   }
-  if (form.value.items.some(i => !i.unit)) return ElMessage.warning(t('procurement.orders_list.message_166b103cb567'));
+  if (form.value.items.some(i => !i.unit)) return notify.warning(t('procurement.orders_list.message_166b103cb567'));
   const invalidTaxRateIndex = form.value.items.findIndex((i) => validateTaxRate(i.taxRate));
   if (invalidTaxRateIndex >= 0) {
-    return ElMessage.warning(t('procurement.orders_list.message_a48d15c522ab', { value1: String(invalidTaxRateIndex + 1), value2: String(validateTaxRate(form.value.items[invalidTaxRateIndex].taxRate)) }));
+    return notify.warning(t('procurement.orders_list.message_a48d15c522ab', { value1: String(invalidTaxRateIndex + 1), value2: String(validateTaxRate(form.value.items[invalidTaxRateIndex].taxRate)) }));
   }
   const missingPriceIndex = form.value.items.findIndex((i) =>
     !hasConfiguredPrice(i.taxIncludedUnitPrice) || i.unitPrice === null);
   if (missingPriceIndex >= 0) {
-    return ElMessage.warning(t('procurement.orders_list.message_068ab7caca9c', { value1: String(missingPriceIndex + 1) }));
+    return notify.warning(t('procurement.orders_list.message_068ab7caca9c', { value1: String(missingPriceIndex + 1) }));
   }
   // 硬约束 8 登记 (故意不改): 纯粹的「是否为空」判断, canonicalUnitCode 与
   // canonicalUnitCodeKeepingCount 对任何非空输入都返回非空字符串(KeepingCount 只是
   // 把「个」/「只」的返回值从 'pcs' 换成原字面), !x 的真值结果对所有输入完全一致 ——
   // 换了没有任何行为差异, 不引入无意义 diff。
   if (form.value.items.some(i => !canonicalUnitCode(i.priceUnit))) {
-    return ElMessage.warning(t('procurement.orders_list.message_a12f2bac9536'));
+    return notify.warning(t('procurement.orders_list.message_a12f2bac9536'));
   }
   submitting.value = true;
   try {
     if (!isValidDateValue(form.value.expectedDeliveryDate, false)) {
-      ElMessage.warning(t('common.mergepurchasedialog.text_purchase_date_invalid_sys1218'));
+      notify.warning(t('common.mergepurchasedialog.text_purchase_date_invalid_sys1218'));
       return;
     }
-    if (!await confirmPastDelivery(form.value.expectedDeliveryDate, ElMessageBox.confirm)) return;
+    if (!await confirmPastDelivery(form.value.expectedDeliveryDate, confirmBox)) return;
     // W-12 fix (Round 15): previously relatedSalesOrderId was stripped from payload
     // and only embedded as "[关联销售订单: SO-XXX]" in remark. Now that the backend has
     // a proper sales_order_id column + filter (V20260424_03 + PurchaseService fix),
@@ -1160,23 +1158,23 @@ async function handleCreate() {
       const savedOrderId = String((res.data as TableRow | undefined)?.id || editingOrderId.value || '');
       if (!isEditing.value && attachmentQueue.value.total > 0) {
         if (!savedOrderId) {
-          ElMessage.error(t('procurement.orders_list.message_4dd69b5bc441'));
+          notify.error(t('procurement.orders_list.message_4dd69b5bc441'));
           return;
         }
         createdOrderId.value = savedOrderId;
         const uploadResult = await createAttachmentRef.value?.uploadQueued(savedOrderId);
         if ((uploadResult?.failed ?? 0) > 0) {
-          ElMessage.error(t('procurement.orders_list.message_1f0822dd5555'));
+          notify.error(t('procurement.orders_list.message_1f0822dd5555'));
           return;
         }
       }
-      ElMessage.success(isEditing.value ? t('procurement.orders_list.message_baf213ff1798') : t('procurement.orders_list.message_da4b34c48ef4'));
+      notify.success(isEditing.value ? t('procurement.orders_list.message_baf213ff1798') : t('procurement.orders_list.message_da4b34c48ef4'));
       dialogVisible.value = false;
       resetForm();
       await clearEditQuery();
       loadData();
     } else {
-      ElMessage.error(res.message || t('procurement.orders_list.message_7e6a71efbf63'));
+      notify.error(res.message || t('procurement.orders_list.message_7e6a71efbf63'));
     }
   } catch (error) {
     // Interceptor shows specific toast; dedupe fallback
@@ -1271,7 +1269,7 @@ async function clearEditQuery() {
 async function closeOrderEditor() {
   if (createdOrderId.value && (attachmentQueue.value.pending > 0 || attachmentQueue.value.failed > 0)) {
     try {
-      await ElMessageBox.confirm(
+      await confirmBox(
         t('procurement.orders_list.message_7e38a19bc8f7'),
         t('procurement.orders_list.message_a7fb4a0a1864'),
         { type: 'warning', confirmButtonText: t('procurement.orders_list.confirmbuttontext_5e7c85092474'), cancelButtonText: t('procurement.orders_list.cancelbuttontext_272a062f3921') },
@@ -1285,7 +1283,7 @@ async function closeOrderEditor() {
 
 async function openEditDialog(orderId: string) {
   resetForm();
-  // 三个下拉与单据读取**并行**, 且不 await —— 它们只喂 el-option 的 label,
+  // 三个下拉与单据读取**并行**, 且不 await —— 它们只喂选项的 label,
   // 预填只用到 id (form.supplierId = order.supplierId), 不依赖列表先到。
   // ⛔ 不能像新建那样「先开弹窗」: 下面的草稿判定不通过时**根本不该开**,
   //    先开再关会闪一下, 比慢更糟。所以这里只能减少要等的来回数 (6 → 3)。
@@ -1295,9 +1293,8 @@ async function openEditDialog(orderId: string) {
   if (!response.success || !response.data) {
     // 静默 return 会让用户第二次看到「点了没反应」, 且地址栏已经变了 —— 读不到单子必须说清楚.
     await clearEditQuery();
-    ElMessage({
+    notify.error({
       message: response.message || t('procurement.orders_list.text_a02b005286d7'),
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1309,10 +1306,9 @@ async function openEditDialog(orderId: string) {
     // 而它恰恰是最像「点了没反应」的那条 (地址栏已经变了, 弹窗不开, 提示又一闪而过).
     // 按防呆规范「4 位一体」: 具体原因 + sticky + 下一步动作.
     await clearEditQuery();
-    ElMessage({
+    notify.warning({
       message: t('procurement.orders_list.message_9a10bbeaad3a', { value1: String(getPurchaseOrderStatusLabel(String(order.status))?.text || enumLabel(String(order.status))) })
         + t('procurement.orders_list.text_b33812f3d474'),
-      type: 'warning',
       duration: 0,
       showClose: true,
     });
@@ -1397,19 +1393,19 @@ async function handleAction(orderId: string, action: string) {
       `${row.totalAmount != null ? ' · ¥' + Number(row.totalAmount).toLocaleString('zh-CN', { minimumFractionDigits: 2 }) : ''}`
     : '';
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       ctx ? t('procurement.orders_list.message_c44a831e3dbf', { value1: String(a.label), value2: String(ctx) }) : t('procurement.orders_list.message_a92ec2e3a0ac', { value1: String(a.label), value2: String(label('purchaseOrder')) }),
       t('procurement.orders_list.message_04e1b06543c8', { value1: String(a.label) }),
       { type: 'warning', confirmButtonText: t('procurement.orders_list.message_c447e931aca1', { value1: String(a.label) }), cancelButtonText: t('procurement.orders_list.cancelbuttontext_2cd0f3be8738') },
     );
     const res = await post(a.url);
     if (res.success) {
-      ElMessage.success(t('procurement.orders_list.message_b0512b6d34b3', { value1: String(a.label) }));
+      notify.success(t('procurement.orders_list.message_b0512b6d34b3', { value1: String(a.label) }));
       loadData();
     } else {
-      ElMessage.error(res.message || t('procurement.orders_list.message_4e76f5cc2546', { value1: String(a.label) }));
+      notify.error(res.message || t('procurement.orders_list.message_4e76f5cc2546', { value1: String(a.label) }));
     }
-  } catch (error) { if (error !== 'cancel') ElMessage.error(t('procurement.orders_list.message_4e76f5cc2546', { value1: String(a.label) })); }
+  } catch (error) { if (error !== 'cancel') notify.error(t('procurement.orders_list.message_4e76f5cc2546', { value1: String(a.label) })); }
 }
 
 function goDetail(id: string) {
@@ -1440,10 +1436,10 @@ async function handleDownloadPdf(row: TableRow) {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    ElMessage.success(t('procurement.orders_list.message_f133eb3c65f4'));
+    notify.success(t('procurement.orders_list.message_f133eb3c65f4'));
   } catch (e) {
     console.error('[PDF 下载失败]', e);
-    ElMessage.error(t('procurement.orders_list.message_a0e81cb79614'));
+    notify.error(t('procurement.orders_list.message_a0e81cb79614'));
   } finally {
     pdfDownloadingIds.value.delete(id);
   }
@@ -1520,13 +1516,13 @@ async function handleAiFill(params: TableRow) {
     params = { ...params, items: confirmedItems };
   }
   const quoteWarning = guardPurchaseAiQuote(params);
-  if (quoteWarning) { ElMessage.warning(quoteWarning); return; }
+  if (quoteWarning) { notify.warning(quoteWarning); return; }
   resetForm();
   // Match supplierName to supplierId
   const supplierName = String(params.supplierName || '');
   const supplierResolution = resolveReferenceByName(supplierName, suppliers.value);
   if (supplierResolution.status !== 'MATCHED') {
-    ElMessage.warning(supplierResolution.status === 'AMBIGUOUS'
+    notify.warning(supplierResolution.status === 'AMBIGUOUS'
       ? t('procurement.orders_list.message_a52c8b9d9edb', { value1: String(supplierName) })
       : t('procurement.orders_list.message_c85393d3fc82', { value1: String(supplierName) }));
     return;
@@ -1567,7 +1563,7 @@ async function handleAiFill(params: TableRow) {
       };
       });
     } catch (error) {
-      ElMessage.warning(error instanceof Error ? error.message : t('procurement.orders_list.message_2f07481ebc2a'));
+      notify.warning(error instanceof Error ? error.message : t('procurement.orders_list.message_2f07481ebc2a'));
       return;
     }
   }
@@ -1783,7 +1779,7 @@ async function handleAiFill(params: TableRow) {
         :stats="loading || footerLoading ? [] : footerSummary?.stats ?? []"
         :loading="loading || footerLoading"
         :show-export="false"
-        @ai-analyze="() => ElMessage.info({ message: t('procurement.orders_list.message_6993764e4d25', { value1: String(formatSummaryForAI(footerSummary, { filter: { status: statusFilter } })) }), duration: 8000, showClose: true })"
+        @ai-analyze="() => notify.info({ message: t('procurement.orders_list.message_6993764e4d25', { value1: String(formatSummaryForAI(footerSummary, { filter: { status: statusFilter } })) }), duration: 8000, showClose: true })"
       />
 
       <div class="pagination-wrapper">
@@ -1815,7 +1811,7 @@ async function handleAiFill(params: TableRow) {
             <!-- 简称优先: 全称太长时下拉认不出来, 这是客户提简称的原始诉求 -->
             <!-- R-4 (2026-08-20): 自定义 filter-method 接拼音/首字母搜索 (见 handleSupplierFilter),
                  v-for 改成喂 filteredSuppliers 而不是原始 suppliers —— filter-method 场景下
-                 el-select 内建的字面正则过滤会被整个关掉, 过滤结果必须由调用方自己维护. -->
+                 下拉组件内建的字面正则过滤会被整个关掉, 过滤结果必须由调用方自己维护. -->
             <CompatOption
               v-for="s in filteredSuppliers"
               :key="s.id"
@@ -1899,7 +1895,7 @@ async function handleAiFill(params: TableRow) {
             :placeholder="t('procurement.orders_list.placeholder_e607e34b7faa')"
             style="width: 200px"
           />
-          <span style="margin-left: 8px; color: #909399; font-size: 13px">{{ t('procurement.orders_list.text_34d5797b088b') }}</span>
+          <span style="margin-left: 8px; color: var(--cs-muted); font-size: 13px">{{ t('procurement.orders_list.text_34d5797b088b') }}</span>
         </CompatFormItem>
         <CompatFormItem :label="t('procurement.orders_list.label_daede9881787')">
           <CompatInput v-model="form.remark" type="textarea" :rows="2" />
@@ -1985,7 +1981,7 @@ async function handleAiFill(params: TableRow) {
               :label="`${relation.materialName}${relation.supplierMaterialCode ? ` · ${relation.supplierMaterialCode}` : ''}`"
               :value="relation.id"
             />
-            <!-- ⚠️ #loading 必须单独给: el-select 内部是「loading || 无选项 → 渲染 #empty」,
+            <!-- ⚠️ #loading 必须单独给: 下拉组件内部是「loading || 无选项 → 渲染 #empty」,
                  不给的话加载中也会显示空态文案, 用户会截图「它说这家供应商没有原料」——
                  而那家其实有一堆(见 ProcessDataTable.vue:3502 同形教训)。 -->
             <template #loading>
@@ -2140,10 +2136,10 @@ async function handleAiFill(params: TableRow) {
   </CanvasAwareWrapper>
 </template>
 
-<!-- ⚠️ 这一块**不能** scoped: el-select 的下拉面板被 teleport 到 body,
+<!-- ⚠️ 这一块**不能** scoped: 下拉面板被 teleport 到 body,
      scoped 的属性选择器够不到它, 样式会静默不生效(截断照旧)。
      所以单开一个非 scoped 块, 并用 .material-relation-select-popper 这个
-     专属 popper-class 把作用域限死在这一个下拉上, ⛔ 不影响别处的 el-select。 -->
+     专属 popper-class 把作用域限死在这一个下拉上, ⛔ 不影响别处的下拉面板。 -->
 <style lang="scss">
 .material-relation-select-popper {
   /* 缺陷: 210px 的下拉装不下空态文案, 一行被截断。
@@ -2154,10 +2150,10 @@ async function handleAiFill(params: TableRow) {
 
 .material-relation-empty {
   padding: 10px 12px;
-  color: #909399;
+  color: var(--cs-muted);
   font-size: 12px;
   line-height: 1.6;
-  /* 关键: 允许换行。el-select 空态默认 nowrap, 这正是截断的直接原因。 */
+  /* 关键: 允许换行。下拉空态默认 nowrap, 这正是截断的直接原因。 */
   white-space: normal;
   word-break: break-word;
   text-align: left;
@@ -2216,12 +2212,12 @@ async function handleAiFill(params: TableRow) {
   .header-right { display: flex; gap: 8px; }
   .header-left { display: flex; align-items: baseline; gap: 12px;
     .page-title { font-size: 16px; font-weight: 600; color: #303133; }
-    .data-count { font-size: 13px; color: #909399; }
+    .data-count { font-size: 13px; color: var(--cs-muted); }
   }
 }
 .search-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
 .date-filter { width: 332px; }
-.pagination-wrapper { display: flex; justify-content: flex-end; padding-top: 16px; border-top: 1px solid #ebeef5; margin-top: 16px; }
+.pagination-wrapper { display: flex; justify-content: flex-end; padding-top: 16px; border-top: 1px solid var(--cs-border); margin-top: 16px; }
 .item-detail-scroll { overflow-x: auto; padding-bottom: 4px; }
 /* 一行明细 = 可编辑主行 + 只读派生行 (缺陷 20)。整块加左侧色条与底部分隔,
    免得两行看起来像两条明细。 */
@@ -2231,7 +2227,7 @@ async function handleAiFill(params: TableRow) {
 }
 .item-block {
   width: max-content; min-width: 100%;
-  border-left-color: #ebeef5; margin-bottom: 10px;
+  border-left-color: var(--cs-border); margin-bottom: 10px;
 }
 .item-block:hover { border-left-color: var(--ui-primary); }
 .item-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; width: max-content; min-width: 100%; }
@@ -2244,7 +2240,7 @@ async function handleAiFill(params: TableRow) {
 }
 .derived-cell {
   font-variant-numeric: tabular-nums; font-feature-settings: 'tnum';
-  em { font-style: normal; color: #909399; margin-right: 4px; }
+  em { font-style: normal; color: var(--cs-muted); margin-right: 4px; }
 }
 /* 表单合计: 未税合计 + 税额合计 = 含税合计 (与销售订单同口径)。 */
 .item-money-total {
@@ -2253,13 +2249,13 @@ async function handleAiFill(params: TableRow) {
   strong { color: #303133; margin-left: 4px; }
 }
 .price-input-cell { display: flex; align-items: center; gap: 4px; }
-.price-source-icon { color: #909399; font-size: 14px; cursor: help; flex-shrink: 0; }
+.price-source-icon { color: var(--cs-muted); font-size: 14px; cursor: help; flex-shrink: 0; }
 .price-source-icon--missing { color: #e6a23c; }
 .amount-cell {
   text-align: right; font-size: 13px; color: #303133; padding-right: 6px;
   font-variant-numeric: tabular-nums; font-feature-settings: 'tnum';
 }
-.amount-cell--pending { color: #909399; font-size: 12px; }
+.amount-cell--pending { color: var(--cs-muted); font-size: 12px; }
 .inventory-preview { color: #303133; font-size: 13px; text-align: center; }
 .tax-select-cell :deep(input[aria-invalid="true"]) { box-shadow: 0 0 0 1px var(--ui-error) inset; }
 .item-header { margin-bottom: 4px;

@@ -56,7 +56,8 @@
 import { computed, onMounted, ref } from 'vue';
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { badgeColor } from '@/utils/csBadge';
-import { ElMessage } from 'element-plus';
+import { useProcurementFeedback } from '../procurementFeedback';
+const { notify } = useProcurementFeedback();
 import { get } from '@/api/request';
 import { useAuthStore } from '@/store/modules/auth';
 
@@ -136,7 +137,7 @@ async function fetchData() {
     if (filterKeyword.value.trim()) params.keyword = filterKeyword.value.trim();
     const res = await get(`/${authStore.factoryId}/payment-requests`, { params });
     if (!res.success) {
-      ElMessage.error(res.message || '历史付款申请加载失败');
+      notify.error(res.message || '历史付款申请加载失败');
       return;
     }
     const data = res.data as HistoricalPaymentRequest[]

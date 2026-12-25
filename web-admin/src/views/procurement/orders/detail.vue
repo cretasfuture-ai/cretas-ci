@@ -8,8 +8,21 @@ import { usePermissionStore, type ModuleName } from '@/store/modules/permission'
 import { isPathAllowedForRole } from '@/router/guards';
 import { useBusinessMode } from '@/composables/useBusinessMode';
 import request, { get, post } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { ArrowLeft, Download, Edit, InfoFilled } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCollapse,
+  CompatCollapseItem,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatEmpty,
+  CompatIcon,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
+import { useProcurementFeedback } from '../procurementFeedback';
 import { handleCatchError } from '@/utils/errorToast';
 import { formatAmount } from '@/utils/tableFormatters';
 import NotFoundEmpty from '@/components/common/NotFoundEmpty.vue';
@@ -38,6 +51,7 @@ import { useNativeDemoAdapters } from '@/demo/f006NativeBridge';
 import { commerceAdapter, entityFromResponse } from '@/demo/nativeCommerceSteps';
 
 const { t } = useT();
+const { notify, confirmBox } = useProcurementFeedback();
 const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
@@ -410,16 +424,16 @@ async function handleAction(action: string) {
   const a = map[action];
   if (!a) return;
   try {
-    await ElMessageBox.confirm(`确认${a.label}？`, '操作确认');
+    await confirmBox(`确认${a.label}？`, '操作确认', { confirmButtonClass: 'purchase-action-confirm' });
   } catch { return; }
   submitting.value = true;
   try {
     const res = await post(a.url);
     if (res.success) {
-      ElMessage.success(`${a.label}成功`);
+      notify.success(`${a.label}成功`);
       await Promise.all([loadOrder(), loadApprovalProgress()]);
     }
-    else { ElMessage.error(res.message || `${a.label}失败，请重试`); }
+    else { notify.error(res.message || `${a.label}失败，请重试`); }
   } catch (e) { handleCatchError(e, `${a.label}失败，请检查网络`); }
   finally { submitting.value = false; }
 }
@@ -428,7 +442,7 @@ useNativeDemoAdapters('procurement-order-detail', [
   commerceAdapter('purchase-submit', () => canWrite.value, async ({ state, ui }) => {
     const response = await ui.capture({ method: 'POST', path: /\/purchase\/orders\/[^/]+\/submit/ }, async () => {
       await ui.click('[data-testid="purchase-submit"]', '原生提交采购审批');
-      await ui.click('.el-message-box__btns .el-button--primary', '确认提交采购审批');
+      await ui.click('.purchase-action-confirm', '确认提交采购审批');
     });
     await ui.hold('采购提交后');
     const submitted = entityFromResponse(response);
@@ -538,12 +552,11 @@ async function handleDownloadSupplyOrderPdf() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    ElMessage.success('对外供货单下载成功');
+    notify.success('对外供货单下载成功');
   } catch (e) {
     // axios interceptor 已经 toast — 但 blob 响应 error 跳过 interceptor json parse, 兜底
     console.error('[PDF 下载失败]', e);
-    ElMessage({
-      type: 'error',
+    notify.error({
       message: 'PDF 下载失败,请稍后重试',
       duration: 0,
       showClose: true,
@@ -559,12 +572,12 @@ async function handleDownloadSupplyOrderPdf() {
   <NotFoundEmpty v-if="notFound"
     :description="notFoundMessage"
     return-path="/procurement/orders" />
-  <div v-else class="page-wrapper" v-loading="loading">
-    <el-card class="page-card" shadow="never">
+  <div v-else class="page-wrapper">
+    <UCard class="page-card">
       <template #header>
         <div class="card-header">
           <div class="header-left">
-            <el-button :icon="ArrowLeft" @click="router.push('/procurement/orders')">返回</el-button>
+            <CompatButton icon="i-lucide-arrow-left" @click="router.push('/procurement/orders')">返回</CompatButton>
             <span class="page-title">{{ label('purchaseOrder') }}详情</span>
             <!-- 🔴 2026-08-20: 这一页**采购也在用** (workflow/my-created「我发起的」、
                  requisitions/detail「查看采购单」、sales/orders/detail 都跳这里, 且路由
@@ -573,10 +586,10 @@ async function handleDownloadSupplyOrderPdf() {
                  procurement_manager 是 `procurement: 'rw'` ⇒ 看得见;
                  finance_manager / cashier 是 `procurement: 'r'` ⇒ 看不见。
                  单据追溯查的是上下游单据链 (下游收货/入库单是审批后才产生的), 归采购。 -->
-            <el-button v-if="order && canWrite" plain @click="documentTraceVisible = true">单据追溯</el-button>
-            <el-tag v-if="order" :type="purchaseStatusType(order)" size="large">
+            <CompatButton v-if="order && canWrite" plain @click="documentTraceVisible = true">单据追溯</CompatButton>
+            <CompatTag v-if="order" :type="purchaseStatusType(order)" size="large">
               {{ purchaseStatusText(order) }}
-            </el-tag>
+            </CompatTag>
           </div>
           <div class="header-right" v-if="order">
             <!-- N3: 对外供货单给供应商, 后端 external=true 会完全移除价格列. -->
@@ -584,35 +597,39 @@ async function handleDownloadSupplyOrderPdf() {
             <!-- 时间轴判据: 「把供货单发给供应商」是**审批通过之后**的履约动作 ——
                  `canDownloadSupplyOrder` 挡掉 DRAFT 正是因为这个。财务在审批时不做这件事,
                  所以同样收进 canWrite (采购仍然照旧看得到, 行为一个字没改)。 -->
-            <el-button v-if="canWrite && canDownloadSupplyOrder(order.status)" type="primary" :icon="Download" :loading="pdfDownloading" @click="handleDownloadSupplyOrderPdf()">对外供货单</el-button>
+            <CompatButton v-if="canWrite && canDownloadSupplyOrder(order.status)" type="primary" icon="i-lucide-download" :loading="pdfDownloading" @click="handleDownloadSupplyOrderPdf()">对外供货单</CompatButton>
             <template v-if="canWrite">
-            <el-button v-if="order.status === 'DRAFT'" :icon="Edit" @click="goEditDraft">编辑草稿</el-button>
-            <el-button data-testid="purchase-submit" v-if="order.status === 'DRAFT'" type="warning" :loading="submitting" @click="handleAction('submit')">提交审批</el-button>
-            <el-button v-if="['DRAFT','SUBMITTED'].includes(order.status)" type="danger" :disabled="submitting" @click="handleAction('cancel')">取消</el-button>
+            <CompatButton v-if="order.status === 'DRAFT'" icon="i-lucide-pencil" @click="goEditDraft">编辑草稿</CompatButton>
+            <CompatButton data-testid="purchase-submit" v-if="order.status === 'DRAFT'" type="warning" :loading="submitting" @click="handleAction('submit')">提交审批</CompatButton>
+            <CompatButton v-if="['DRAFT','SUBMITTED'].includes(order.status)" type="danger" :disabled="submitting" @click="handleAction('cancel')">取消</CompatButton>
             </template>
-            <el-button v-if="order.status !== 'DRAFT'" plain @click="goApprovalProgress">查看审批进度 / 前往 OA</el-button>
+            <CompatButton v-if="order.status !== 'DRAFT'" plain @click="goApprovalProgress">查看审批进度 / 前往 OA</CompatButton>
           </div>
         </div>
       </template>
 
+      <div v-if="loading && !order" class="space-y-3 py-4">
+        <USkeleton class="h-8 w-1/3" />
+        <USkeleton class="h-40 w-full" />
+      </div>
       <template v-if="order">
-        <el-descriptions :column="3" border>
-          <el-descriptions-item label="订单编号">{{ order.orderNumber }}</el-descriptions-item>
-          <el-descriptions-item :label="label('supplier')">{{ order.supplierName || order.supplier?.name || order.supplierId }}</el-descriptions-item>
+        <CompatDescriptions :column="3" border>
+          <CompatDescriptionsItem label="订单编号">{{ order.orderNumber }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="label('supplier')">{{ order.supplierName || order.supplier?.name || order.supplierId }}</CompatDescriptionsItem>
           <!-- owner 2026-08-20: 「采购类型」「期望交货」与付款判断关系弱 ⇒ 去掉。
                ⚠️ 两个字段后端照发 (order.purchaseType / order.expectedDeliveryDate),
                只是这一页不显示 —— ⛔ 不要理解成后端没有它们。 -->
-          <el-descriptions-item label="下单日期">{{ order.orderDate }}</el-descriptions-item>
-          <el-descriptions-item :label="t('common.userDisplay.creator')">{{ userDisplayName(order.createdByName) }}</el-descriptions-item>
+          <CompatDescriptionsItem label="下单日期">{{ order.orderDate }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem :label="t('common.userDisplay.creator')">{{ userDisplayName(order.createdByName) }}</CompatDescriptionsItem>
           <!-- PROTO-DEMO-PO-TAX (2026-11-18, PO-20261118-0001): 原来只有「总金额 / 税额」两格,
                「总金额」其实是未税 totalAmount, 用户看到 20.18 与 1.82 无从判断。与销售订单同口径:
                未税总额 + 税额合计 = 含税总额, 三格并列。 -->
-          <el-descriptions-item v-if="canViewPrice" label="未税总额"><span data-testid="po-money-untaxed">{{ orderMoney ? formatAmount(orderMoney.untaxed) : '-' }}</span></el-descriptions-item>
-          <el-descriptions-item v-if="canViewPrice" label="税额合计"><span data-testid="po-money-tax">{{ orderMoney ? formatAmount(orderMoney.tax) : '-' }}</span></el-descriptions-item>
-          <el-descriptions-item v-if="canViewPrice" label="含税总额"><span data-testid="po-money-tax-included">{{ orderMoney ? formatAmount(orderMoney.taxIncluded) : '-' }}</span></el-descriptions-item>
+          <CompatDescriptionsItem v-if="canViewPrice" label="未税总额"><span data-testid="po-money-untaxed">{{ orderMoney ? formatAmount(orderMoney.untaxed) : '-' }}</span></CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="canViewPrice" label="税额合计"><span data-testid="po-money-tax">{{ orderMoney ? formatAmount(orderMoney.tax) : '-' }}</span></CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="canViewPrice" label="含税总额"><span data-testid="po-money-tax-included">{{ orderMoney ? formatAmount(orderMoney.taxIncluded) : '-' }}</span></CompatDescriptionsItem>
           <!-- OA 状态的码来自 ApprovalWorkflowInstance.InstanceStatus (RUNNING/APPROVED/…),
                ⛔ 不能用全局表兜底 —— RUNNING 在审批语境是「审批中」, 别处会是「运行中」。 -->
-          <el-descriptions-item label="OA 状态">{{ approvalProgress.hasInstance ? enumLabel(approvalProgress.status, APPROVAL_INSTANCE_STATUS_LABELS) : (approvalProgress.message || '尚未发起') }}</el-descriptions-item>
+          <CompatDescriptionsItem label="OA 状态">{{ approvalProgress.hasInstance ? enumLabel(approvalProgress.status, APPROVAL_INSTANCE_STATUS_LABELS) : (approvalProgress.message || '尚未发起') }}</CompatDescriptionsItem>
           <!-- owner 2026-08-20: 「当前审批节点」「待处理角色/人员」「节点停留」三格去掉 ——
                头上已经有「查看审批进度 / 前往 OA」这个入口, 流程走到哪一步去 OA 看。
                ⚠️ 保留「OA 状态」和「提交时间」: 前者是这一单批没批的结论 (审批当下的事实),
@@ -620,19 +637,19 @@ async function handleDownloadSupplyOrderPdf() {
                🔴 `ApprovalProgress` 接口上 currentNodeNames / approverRoles / assignees /
                stayMinutes 四个字段**故意保留** —— 它们是 approval-progress 接口的真实响应
                形状, 删掉会让下一个人以为后端不下发。 -->
-          <el-descriptions-item label="提交时间">{{ approvalProgress.initiatedAt || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="合同号">{{ order.contractNumber || '-' }}</el-descriptions-item>
+          <CompatDescriptionsItem label="提交时间">{{ approvalProgress.initiatedAt || '-' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="合同号">{{ order.contractNumber || '-' }}</CompatDescriptionsItem>
           <!-- 结算方式的中文原来是写死在这一行的行内字面量 (与后端 SettlementType 各一份),
                已收进 enumDisplay 的 SETTLEMENT_TYPE_LABELS 并由 EnumDisplayCoverage 钉住。 -->
-          <el-descriptions-item label="结算方式">
+          <CompatDescriptionsItem label="结算方式">
             <span v-if="order.settlementType">{{ enumLabel(order.settlementType, SETTLEMENT_TYPE_LABELS) }}</span>
             <span v-else>-</span>
-          </el-descriptions-item>
+          </CompatDescriptionsItem>
           <!-- owner 2026-08-20: 「开票提醒」去掉 —— 它是提醒采购去催票的天数配置,
                与「这一单批不批 / 付不付款」无关。⚠️ 字段 order.invoiceReminderDays 仍在后端,
                工厂默认值也照旧生效, 只是不摆在这一页。 -->
-          <el-descriptions-item label="备注" :span="3">{{ order.remark || '-' }}</el-descriptions-item>
-        </el-descriptions>
+          <CompatDescriptionsItem label="备注" :span="3">{{ order.remark || '-' }}</CompatDescriptionsItem>
+        </CompatDescriptions>
 
         <div class="section-heading finance-heading">
           <h3>采购履约与财务状态（只读）</h3>
@@ -640,7 +657,7 @@ async function handleDownloadSupplyOrderPdf() {
                对他们它是死链。⛔ 不删按钮: 有 finance 权限的角色仍然要能用。
                ⚠️ 下面这块摘要区**本身不隐藏** —— owner 定的是「共享的数据就在
                这个 PO 详情里反馈」, 采购应当看到履约与财务状态。 -->
-          <el-button v-if="canReachFinanceDetails" plain @click="goFinanceDetails">查看财务详情</el-button>
+          <CompatButton v-if="canReachFinanceDetails" plain @click="goFinanceDetails">查看财务详情</CompatButton>
         </div>
         <!-- 🔴 2026-08-20 实测: 这一块 8 个字段里, 后端详情接口 `GET /purchase/orders/{id}`
              只下发 `invoiceStatus` 一个。该接口返回的是 JPA 实体 `PurchaseOrder` 本身
@@ -653,10 +670,10 @@ async function handleDownloadSupplyOrderPdf() {
              paymentStatus / dueDate), 要靠上面那个「查看财务详情」按钮跳过去看。
              ⛔ 在补上后端字段之前, 这里不许拿别的数顶替 —— 显示不出来就显示不出来,
              兜底成 0 会让财务照着一个假的应付金额去付款。 -->
-        <el-descriptions :column="4" border>
-          <el-descriptions-item label="采购状态">{{ purchaseStatusText(order) }}</el-descriptions-item>
-          <el-descriptions-item label="收货状态">{{ receiptStateText(order) }}</el-descriptions-item>
-          <el-descriptions-item label="发票状态">{{ order.invoiceStatus ? enumLabel(order.invoiceStatus, PURCHASE_ORDER_INVOICE_STATUS_LABELS) : '未归集' }}</el-descriptions-item>
+        <CompatDescriptions :column="4" border>
+          <CompatDescriptionsItem label="采购状态">{{ purchaseStatusText(order) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="收货状态">{{ receiptStateText(order) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="发票状态">{{ order.invoiceStatus ? enumLabel(order.invoiceStatus, PURCHASE_ORDER_INVOICE_STATUS_LABELS) : '未归集' }}</CompatDescriptionsItem>
           <!-- 「付款状态」暂时隐藏 (owner 2026-08-20)。
                🔴 后端详情接口返回的是 JPA 实体 `PurchaseOrder` 本身, 而实体上**没有**
                `paymentStatus` 这一列 ⇒ 这一格恒为「未归集」, 从来没显示过真实付款状态。
@@ -664,22 +681,22 @@ async function handleDownloadSupplyOrderPdf() {
                ⛔ 不要写成「这个字段不需要」—— 财务**需要**它, 是后端还没下发。
                ⚙️ 恢复条件: 后端把 `ArApTransaction.paymentStatus` 归集到采购单详情响应
                (与 payableAmount / paidAmount / unpaidAmount 同一批), 那时把下面这行放回来:
-                 <el-descriptions-item label="付款状态">{{ order.paymentStatus ? enumLabel(order.paymentStatus) : '未归集' }}</el-descriptions-item>
+                 <CompatDescriptionsItem label="付款状态">{{ order.paymentStatus ? enumLabel(order.paymentStatus) : '未归集' }}</CompatDescriptionsItem>
                在那之前, 付款情况看右上角「查看财务详情」。 -->
-          <el-descriptions-item v-if="canViewPrice" label="应付金额">{{ order.payableAmount == null ? '-' : formatAmount(order.payableAmount) }}</el-descriptions-item>
-          <el-descriptions-item v-if="canViewPrice" label="已付金额">{{ order.paidAmount == null ? '-' : formatAmount(order.paidAmount) }}</el-descriptions-item>
-          <el-descriptions-item v-if="canViewPrice" label="未付金额">{{ order.unpaidAmount == null ? '-' : formatAmount(order.unpaidAmount) }}</el-descriptions-item>
-          <el-descriptions-item label="付款到期日">{{ order.paymentDueDate || order.dueDate || '-' }}</el-descriptions-item>
-        </el-descriptions>
+          <CompatDescriptionsItem v-if="canViewPrice" label="应付金额">{{ order.payableAmount == null ? '-' : formatAmount(order.payableAmount) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="canViewPrice" label="已付金额">{{ order.paidAmount == null ? '-' : formatAmount(order.paidAmount) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="canViewPrice" label="未付金额">{{ order.unpaidAmount == null ? '-' : formatAmount(order.unpaidAmount) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="付款到期日">{{ order.paymentDueDate || order.dueDate || '-' }}</CompatDescriptionsItem>
+        </CompatDescriptions>
 
         <h3 style="margin: 20px 0 12px">{{ label('rawMaterial') }}明细</h3>
         <!-- T3-6 fix (issue #523): widen 规格 + 原料名称 columns + scroll-x fallback to prevent 字段挤压 / tooltip overlay 盖住邻列. -->
-        <el-table :data="order.items || []" border stripe style="width: 100%" :scrollbar-always-on="true">
+        <CompatTable :data="order.items || []" border stripe style="width: 100%">
           <!-- 缺陷 10: 原来是纯 `prop="materialName"`, 而这张 PO 上那一列是空的
                ⇒ 整列空白。改走 itemMaterialName (快照优先 → 档案回退), 理由见上。 -->
-          <el-table-column prop="materialName" :label="label('rawMaterial')" min-width="180" show-overflow-tooltip>
+          <CompatTableColumn prop="materialName" :label="label('rawMaterial')" min-width="180" show-overflow-tooltip>
             <template #default="{ row }">{{ itemMaterialName(row) }}</template>
-          </el-table-column>
+          </CompatTableColumn>
           <!-- owner 2026-08-20: 「每个原料都应该有自己的规格, 规格里说清 kg 怎么换算成
                箱/件, 不需要两列, **以规格为主**」⇒ 原来的「箱数」列已去掉。
                ⚠️ `specification` 是 purchase_order_items 上的**真实列** (length=200),
@@ -687,60 +704,60 @@ async function handleDownloadSupplyOrderPdf() {
                回退到原料档案 (RawMaterialType 上根本没有 specification 这一列)。
                所以这里显示 '-' 是「建单时没填」, 不是没渲染 —— 要让它有值得在
                建单表单那一侧录, 或由后端补一条回退到原料档案的口径。 -->
-          <el-table-column prop="specification" label="规格" min-width="180" show-overflow-tooltip>
+          <CompatTableColumn prop="specification" label="规格" min-width="180" show-overflow-tooltip>
             <template #default="{ row }">{{ row.specification || '-' }}</template>
-          </el-table-column>
-          <el-table-column prop="quantity" label="采购数量" width="110" align="right" />
-          <el-table-column prop="unit" label="单位" width="80" align="center" />
-          <el-table-column v-if="canViewPrice" prop="unitPrice" label="未税单价" width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn prop="quantity" label="采购数量" width="110" align="right" />
+          <CompatTableColumn prop="unit" label="单位" width="80" align="center" />
+          <CompatTableColumn v-if="canViewPrice" prop="unitPrice" label="未税单价" width="120" align="right">
             <template #default="{ row }">
               <span data-testid="po-line-untaxed-price">{{ formatUnitPrice(row.unitPrice) }} {{ formatPriceUnit(canonicalUnitCode(row.priceUnit || row.unit)) }}</span>
             </template>
-          </el-table-column>
-          <el-table-column v-if="canViewPrice" label="含税单价" width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn v-if="canViewPrice" label="含税单价" width="120" align="right">
             <template #default="{ row }">
               <span data-testid="po-line-tax-included-price">{{ formatUnitPrice(purchaseTaxIncludedUnitPrice(row.unitPrice, row.taxRate)) }} {{ formatPriceUnit(canonicalUnitCode(row.priceUnit || row.unit)) }}</span>
             </template>
-          </el-table-column>
-          <el-table-column v-if="canViewPrice" prop="taxRate" label="税率" width="90" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn v-if="canViewPrice" prop="taxRate" label="税率" width="90" align="right">
             <template #default="{ row }">{{ formatTaxRate(row.taxRate) }}</template>
-          </el-table-column>
+          </CompatTableColumn>
           <!-- 🔴 这一页的读者是**财务**。owner 2026-08-20: 「财务需要看到的跟实际采购
                需要看的不一样…财务不需要看的东西我就不给他看」⇒ 逐行的收货进度列已去掉。
                ⚠️ 理由是**读者不需要**, ⛔ 不是「因为现在恒为 0 所以删」——
                将来这单收了货、那一列有值了, 它**同样**不该出现在这一页。
                订单级的收货进度仍然在上面「采购履约与财务状态」里 (财务判断能不能付款要用)。 -->
-          <el-table-column v-if="canViewPrice" label="未税小计" width="120" align="right">
+          <CompatTableColumn v-if="canViewPrice" label="未税小计" width="120" align="right">
             <template #default="{ row }">
               <span v-if="purchaseLineAmount(row).amount != null" data-testid="po-line-untaxed">{{ formatAmount(purchaseLineAmount(row).amount) }}</span>
               <span v-else class="text-secondary">{{ purchaseLineAmount(row).message }}</span>
             </template>
-          </el-table-column>
-          <el-table-column v-if="canViewPrice" label="税额" width="100" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn v-if="canViewPrice" label="税额" width="100" align="right">
             <template #default="{ row }">
               <span data-testid="po-line-tax">{{ purchaseLineTaxMoney(row) ? formatAmount(purchaseLineTaxMoney(row)?.tax) : '-' }}</span>
             </template>
-          </el-table-column>
-          <el-table-column v-if="canViewPrice" label="含税小计" width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn v-if="canViewPrice" label="含税小计" width="120" align="right">
             <template #default="{ row }">
               <span data-testid="po-line-tax-included">{{ purchaseLineTaxMoney(row) ? formatAmount(purchaseLineTaxMoney(row)?.taxIncluded) : '-' }}</span>
             </template>
-          </el-table-column>
+          </CompatTableColumn>
           <!-- L3 报价可比: 草稿行发起比价, 选定报价回填这张草稿 (不另建采购单) -->
-          <el-table-column v-if="order.status === 'DRAFT'" label="比价" width="90" align="center">
+          <CompatTableColumn v-if="order.status === 'DRAFT'" label="比价" width="90" align="center">
             <template #default="{ row }">
-              <el-button link type="primary" @click="goCompareQuotes(row)">发起比价</el-button>
+              <CompatButton link type="primary" @click="goCompareQuotes(row)">发起比价</CompatButton>
             </template>
-          </el-table-column>
-        </el-table>
+          </CompatTableColumn>
+        </CompatTable>
 
         <!-- 默认展开 (v-model 初值 ['price']) —— 数据在 onMounted 就拉好了。
              @change 保留: 用户手动折叠再展开时重拉一次, 避免看到 stale 的对比。 -->
-        <el-collapse v-if="canViewPrice" v-model="priceCollapseActive" style="margin: 20px 0 12px" @change="(val: string[]) => { if (val.includes('price')) loadPriceComparison(); }">
-          <el-collapse-item title="三价对比分析" name="price">
-            <div v-loading="priceLoading">
+        <CompatCollapse v-if="canViewPrice" v-model="priceCollapseActive" style="margin: 20px 0 12px" @change="(val) => { if (Array.isArray(val) && val.includes('price')) loadPriceComparison(); }">
+          <CompatCollapseItem title="三价对比分析" name="price">
+            <div>
               <!-- Day 8-9 三价对比 bug fix: 数据源缺失时显示 banner 解释, 区分业务空态 vs bug -->
-              <el-alert
+              <CompatAlert
                 v-if="priceDataSourceHintBanner"
                 type="info"
                 :closable="false"
@@ -748,54 +765,55 @@ async function handleDownloadSupplyOrderPdf() {
                 style="margin-bottom: 12px"
                 :title="priceDataSourceHintBanner"
               />
-              <el-alert v-if="priceComparisons.some(p => p.priceAlert)" type="warning" :closable="false" show-icon style="margin-bottom: 12px">
+              <CompatAlert v-if="priceComparisons.some(p => p.priceAlert)" type="warning" :closable="false" show-icon style="margin-bottom: 12px">
                 存在价格偏差超过10%的原料，请关注标红行
-              </el-alert>
-              <el-table :data="priceComparisons" border stripe :row-class-name="priceRowClassName" size="small" v-if="priceComparisons.length">
-                <el-table-column prop="materialName" label="原料名称" min-width="140" />
-                <el-table-column label="BOM标准价" width="120" align="right">
+              </CompatAlert>
+              <CompatTable :loading="priceLoading" :data="priceComparisons" border stripe :row-class-name="priceRowClassName" size="small" v-if="priceComparisons.length">
+                <CompatTableColumn prop="materialName" label="原料名称" min-width="140" />
+                <CompatTableColumn label="BOM标准价" width="120" align="right">
                   <template #default="{ row }">{{ row.bomStandardPrice ?? '-' }}</template>
-                </el-table-column>
-                <el-table-column label="移动均价" width="120" align="right">
+                </CompatTableColumn>
+                <CompatTableColumn label="移动均价" width="120" align="right">
                   <template #default="{ row }">{{ row.movingAvgPrice ?? '-' }}</template>
-                </el-table-column>
-                <el-table-column label="当前采购价" width="120" align="right">
+                </CompatTableColumn>
+                <CompatTableColumn label="当前采购价" width="120" align="right">
                   <template #default="{ row }">{{ row.currentPrice ?? '-' }}</template>
-                </el-table-column>
-                <el-table-column label="BOM偏差" width="100" align="center">
+                </CompatTableColumn>
+                <CompatTableColumn label="BOM偏差" width="100" align="center">
                   <template #default="{ row }">
                     <span :class="varianceClass(row.varianceFromBom)">{{ formatVariance(row.varianceFromBom) }}</span>
                   </template>
-                </el-table-column>
-                <el-table-column label="均价偏差" width="100" align="center">
+                </CompatTableColumn>
+                <CompatTableColumn label="均价偏差" width="100" align="center">
                   <template #default="{ row }">
                     <span :class="varianceClass(row.varianceFromAvg)">{{ formatVariance(row.varianceFromAvg) }}</span>
                   </template>
-                </el-table-column>
-                <el-table-column label="预警" width="70" align="center">
+                </CompatTableColumn>
+                <CompatTableColumn label="预警" width="70" align="center">
                   <template #default="{ row }">
-                    <el-tag v-if="row.priceAlert" type="danger" size="small">异常</el-tag>
-                    <el-tag v-else type="success" size="small">正常</el-tag>
+                    <CompatTag v-if="row.priceAlert" type="danger" size="small">异常</CompatTag>
+                    <CompatTag v-else type="success" size="small">正常</CompatTag>
                   </template>
-                </el-table-column>
-                <el-table-column prop="bomProductNames" label="关联产品" min-width="120" show-overflow-tooltip />
+                </CompatTableColumn>
+                <CompatTableColumn prop="bomProductNames" label="关联产品" min-width="120" show-overflow-tooltip />
                 <!-- Day 8-9 三价对比 bug fix: 数据源诊断列 (仅有 hint 行显示 ⓘ icon + tooltip) -->
-                <el-table-column label="说明" width="60" align="center">
+                <CompatTableColumn label="说明" width="60" align="center">
                   <template #default="{ row }">
-                    <el-tooltip v-if="row.dataSourceHint" :content="row.dataSourceHint" placement="left">
-                      <el-icon style="color: var(--cs-primary); cursor: help"><InfoFilled /></el-icon>
-                    </el-tooltip>
+                    <CompatTooltip v-if="row.dataSourceHint" :content="row.dataSourceHint" placement="left">
+                      <CompatIcon icon="i-lucide-info" style="color: var(--cs-primary); cursor: help" />
+                    </CompatTooltip>
                     <span v-else>-</span>
                   </template>
-                </el-table-column>
-              </el-table>
+                </CompatTableColumn>
+              </CompatTable>
+              <USkeleton v-else-if="priceLoading" class="h-24 w-full" />
               <!-- Issue #781: priceLoaded 短路已 Day 8-9 移除 (line 71-75 comment).
                    旧 template 仍引用 priceLoaded 是死引用 (undefined), 始终为 falsy
                    → empty 永不显示. 修法: 直接用 !priceLoading + length===0 判定. -->
-              <el-empty v-else-if="!priceLoading && priceComparisons.length === 0" description="暂无三价对比数据" :image-size="60" />
+              <CompatEmpty v-else-if="!priceLoading && priceComparisons.length === 0" description="暂无三价对比数据" :image-size="60" />
             </div>
-          </el-collapse-item>
-        </el-collapse>
+          </CompatCollapseItem>
+        </CompatCollapse>
 
         <!-- 🔴 owner 2026-08-20 定的口径: **本单**的收货明细财务不需要看, 这一块整个去掉
              (它查的是 `receiving/receipts/by-order/{orderId}`, 单还在审批中时必然是空表 ——
@@ -811,27 +829,27 @@ async function handleDownloadSupplyOrderPdf() {
           <!-- 缺陷 9: 同上 —— 没有 warehouse 可达权限的角色隐藏这个入口。
                ⛔ 不删: 台账 BUG-F006-PURCHASE-WAREHOUSE-RECEIVING-BOUNDARY-001
                要求仓储角色从这里跳去收货工作台。 -->
-          <el-button v-if="canReachWarehouseReceiving" type="primary" plain @click="goWarehouseReceive">前往仓储收货任务</el-button>
+          <CompatButton v-if="canReachWarehouseReceiving" type="primary" plain @click="goWarehouseReceive">前往仓储收货任务</CompatButton>
         </div>
-        <el-table
+        <CompatTable
           v-if="receiveSequence.length"
-          v-loading="receiveSequenceLoading"
+          :loading="receiveSequenceLoading"
           :data="receiveSequence"
           border
           stripe
           data-testid="purchase-order-receive-history"
         >
-          <el-table-column prop="seq" :label="t('common.purchaseorderdetail.receive_sequence_sys1218')" width="100" align="center" />
-          <el-table-column prop="receiveNumber" :label="t('common.purchaseorderdetail.receive_number_sys1218')" min-width="180" />
-          <el-table-column prop="receiveDate" :label="t('common.purchaseorderdetail.receive_date_sys1218')" width="140" />
-          <el-table-column :label="t('common.purchaseorderdetail.receive_items_sys1218')" min-width="260">
+          <CompatTableColumn prop="seq" :label="t('common.purchaseorderdetail.receive_sequence_sys1218')" width="100" align="center" />
+          <CompatTableColumn prop="receiveNumber" :label="t('common.purchaseorderdetail.receive_number_sys1218')" min-width="180" />
+          <CompatTableColumn prop="receiveDate" :label="t('common.purchaseorderdetail.receive_date_sys1218')" width="140" />
+          <CompatTableColumn :label="t('common.purchaseorderdetail.receive_items_sys1218')" min-width="260">
             <template #default="{ row }">{{ receiveSequenceItems(row) }}</template>
-          </el-table-column>
-          <el-table-column prop="createdByName" :label="t('common.purchaseorderdetail.receive_recorded_by_sys1218')" width="120" />
-        </el-table>
-        <el-empty
+          </CompatTableColumn>
+          <CompatTableColumn prop="createdByName" :label="t('common.purchaseorderdetail.receive_recorded_by_sys1218')" width="120" />
+        </CompatTable>
+        <USkeleton v-else-if="receiveSequenceLoading" class="h-24 w-full" />
+        <CompatEmpty
           v-else
-          v-loading="receiveSequenceLoading"
           :description="receiveSequenceError
             ? t('common.mergepurchasedialog.text_purchase_receive_history_failed_sys1218')
             : t('common.mergepurchasedialog.text_purchase_receive_history_empty_sys1218')"
@@ -862,7 +880,7 @@ async function handleDownloadSupplyOrderPdf() {
           />
         </div>
       </template>
-    </el-card>
+    </UCard>
 
     <DocumentTraceDrawer
       v-model="documentTraceVisible"
@@ -875,13 +893,10 @@ async function handleDownloadSupplyOrderPdf() {
 
 <style lang="scss" scoped>
 .page-wrapper { height: 100%; width: 100%; display: flex; flex-direction: column; }
-.page-card { flex: 1; display: flex; flex-direction: column;
-  :deep(.el-card__header) { padding: 16px 20px; border-bottom: 1px solid #ebeef5; }
-  :deep(.el-card__body) { flex: 1; padding: 20px; overflow-y: auto; }
-}
+.page-card { flex: 1; display: flex; flex-direction: column; }
 .card-header { display: flex; justify-content: space-between; align-items: center;
   .header-left { display: flex; align-items: center; gap: 12px;
-    .page-title { font-size: 16px; font-weight: 600; color: #303133; }
+    .page-title { font-size: 16px; font-weight: 600; color: var(--cs-text); }
   }
   .header-right { display: flex; gap: 8px; }
 }
@@ -890,9 +905,9 @@ async function handleDownloadSupplyOrderPdf() {
 .finance-heading { margin-top: 20px; }
 // 三价对比样式
 :deep(.price-alert-row) {
-  background-color: #fef0f0 !important;
-  td { background-color: #fef0f0 !important; }
+  background-color: var(--cs-danger-soft) !important;
+  td { background-color: var(--cs-danger-soft) !important; }
 }
-.variance-up { color: #f56c6c; font-weight: 600; }
-.variance-down { color: #67c23a; font-weight: 600; }
+.variance-up { color: var(--cs-danger); font-weight: 600; }
+.variance-down { color: var(--cs-success); font-weight: 600; }
 </style>

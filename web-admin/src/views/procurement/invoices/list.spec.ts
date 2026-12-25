@@ -12,6 +12,14 @@ vi.mock('@/store/modules/auth', () => ({
 vi.mock('@/store/modules/permission', () => ({
   usePermissionStore: () => ({ canWrite: () => true }),
 }))
+vi.mock('../procurementFeedback', () => ({
+  useProcurementFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}))
 
 import InvoiceList from './list.vue'
 
@@ -24,8 +32,8 @@ function mountList() {
   return shallowMount(InvoiceList, {
     global: {
       stubs: {
-        'el-table': { template: '<div />' },
-        'el-table-column': { template: '<span />' },
+        CompatTable: { template: '<div />' },
+        CompatTableColumn: { template: '<span />' },
       },
     },
   })

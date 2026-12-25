@@ -42,7 +42,7 @@
     <!-- 数据表格 -->
     <UCard class="data-card" >
       <CompatTable
-        v-loading="loading"
+        :loading="loading"
         :data="tableData"
         stripe
         row-key="id"
@@ -243,8 +243,8 @@
 import { CompatCol, CompatInput, CompatLink, CompatRow, CompatTag, CompatTooltip } from '@/components/compat';
 
 import { CompatAlert, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatForm, CompatFormItem, CompatOption, CompatPagination, CompatSelect, CompatTable, CompatTableColumn } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useProcurementFeedback } from '../procurementFeedback';
+const { notify, confirmBox } = useProcurementFeedback();
 
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
@@ -404,7 +404,7 @@ async function fetchData() {
   } catch (err: unknown) {
     const msg = (err as { response?: { data?: { message?: string } } })
       ?.response?.data?.message || '加载入库异常列表失败，请稍后重试'
-    ElMessage({ message: msg, type: 'error', duration: 0, showClose: true })
+    notify.error({ message: msg, duration: 0, showClose: true })
   } finally {
     loading.value = false
   }
@@ -467,7 +467,7 @@ async function submitDecision() {
         const updated = res.data as ExceptionRow | null
         if (decisionForm.value.decision === 'RETURN_OVER' && updated?.returnOrderId) {
           fetchData()
-          ElMessageBox.confirm(
+          confirmBox(
             '已生成采购退货单，退货跟资金相关，需走「提交 → 业务审批 → 财务审批」后才能完成出货。是否前往采购退货页查看？',
             '已生成采购退货单',
             { confirmButtonText: '前往采购退货', cancelButtonText: '留在本页', type: 'success' },
@@ -477,23 +477,22 @@ async function submitDecision() {
         } else if (updated?.decision === 'REQUEST_RESUPPLY' && updated.purchaseOrderId) {
           fetchData()
           if (canAccessWarehouse.value) {
-            ElMessageBox.confirm(
+            confirmBox(
               '补货决定已记录。请按原采购单的剩余待收数量办理补发收货；已收齐或已关闭的订单不会再次生成待收任务。是否前往仓储？',
               '继续办理补发收货',
               { confirmButtonText: '前往待收任务', cancelButtonText: '留在本页', type: 'success' },
             ).then(() => goToResupply(updated.purchaseOrderId)).catch(() => { /* 可从异常详情继续办理 */ })
           } else {
-            ElMessage({ message: '补货决定已记录，请联系仓储按原采购单办理补发收货。', type: 'success', duration: 5000 })
+            notify.success({ message: '补货决定已记录，请联系仓储按原采购单办理补发收货。', duration: 5000 })
           }
         } else {
-          ElMessage({ message: '处理成功', type: 'success', duration: 3000 })
+          notify.success({ message: '处理成功', duration: 3000 })
           fetchData()
         }
       } else {
         // 4-in-1 sticky error toast with backend message
-        ElMessage({
+        notify.error({
           message: res.message || '处理失败，请重试',
-          type: 'error',
           duration: 0,
           showClose: true
         })
@@ -501,7 +500,7 @@ async function submitDecision() {
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })
         ?.response?.data?.message || '处理失败，请检查网络'
-      ElMessage({ message: msg, type: 'error', duration: 0, showClose: true })
+      notify.error({ message: msg, duration: 0, showClose: true })
     } finally {
       submitting.value = false
     }
@@ -532,7 +531,7 @@ onMounted(fetchData)
 
 .page-subtitle {
   font-size: 13px;
-  color: #909399;
+  color: var(--cs-muted);
   margin: 0;
 }
 

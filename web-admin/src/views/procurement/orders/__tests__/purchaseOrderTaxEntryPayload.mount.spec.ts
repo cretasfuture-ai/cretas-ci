@@ -50,11 +50,18 @@ vi.mock('@/api/supplierManagement', () => ({
   listSupplierMaterials: (...args: unknown[]) => harness.listSupplierMaterials(...args),
   listSupplierPurchaseSpecs: (...args: unknown[]) => harness.listSupplierPurchaseSpecs(...args),
 }));
-vi.mock('element-plus', () => ({
-  ElMessage: Object.assign((...a: unknown[]) => harness.message(...a), {
-    success: vi.fn(), warning: (...a: unknown[]) => harness.warning(...a), error: vi.fn(), info: vi.fn(),
+vi.mock('../../procurementFeedback', () => ({
+  useProcurementFeedback: () => ({
+    notify: {
+      success: vi.fn(),
+      warning: (...a: unknown[]) => harness.warning(...a),
+      error: (...a: unknown[]) => harness.message(...a),
+      info: vi.fn(),
+    },
+    confirmBox: (...args: unknown[]) => harness.confirm(...args),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
   }),
-  ElMessageBox: { confirm: (...args: unknown[]) => harness.confirm(...args) },
 }));
 
 import PurchaseOrderList from '../list.vue';
@@ -69,10 +76,6 @@ interface FormItem {
   taxRate?: number | null;
 }
 
-vi.mock('@/components/compat/messages', async () => {
-  const { ElMessage, ElMessageBox } = await import('element-plus');
-  return { useCompatMessages: () => ({ ElMessage, ElMessageBox }) };
-});
 interface Vm {
   openEditDialog: (id: string) => Promise<void>;
   openCreateDialog: () => void;

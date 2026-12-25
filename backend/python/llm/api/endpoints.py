@@ -67,6 +67,7 @@ class LLMRequest(BaseModel):
     # (was an 8.7M-token/30d attribution black hole — 2026-07-01 rules-gap heatmap).
     caller: Optional[str] = None
     automatic_report: bool = False
+    reasoning_effort: Optional[str] = None
 
 
 # One local attempt for the scheduled operating report. The 27B reads about 110 and writes
@@ -150,13 +151,28 @@ def _validate_tool_choice(tool_choice: Optional[Union[str, Dict[str, Any]]]) -> 
     )
 
 
+_ALLOWED_REASONING_EFFORTS = frozenset({"none", "low", "medium", "high"})
+_AUTO_REPORT_MIN_MAX_TOKENS = {"low": 2048, "medium": 3072, "high": 4096}
+
+
 def _build_payload(req: LLMRequest) -> Dict[str, Any]:
     """Build the payload dict, omitting fields that are None."""
     payload: Dict[str, Any] = {"messages": req.messages}
     if req.temperature is not None:
         payload["temperature"] = req.temperature
-    if req.max_tokens is not None:
-        payload["max_tokens"] = req.max_tokens
+    max_tokens = req.max_tokens
+    effort: Optional[str] = None
+    if isinstance(req.reasoning_effort, str):
+        norm = req.reasoning_effort.strip().lower()
+        if norm in _ALLOWED_REASONING_EFFORTS:
+            effort = norm
+            payload["reasoning_effort"] = norm
+    if req.automatic_report and effort in _AUTO_REPORT_MIN_MAX_TOKENS:
+        floor = _AUTO_REPORT_MIN_MAX_TOKENS[effort]
+        if max_tokens is None or max_tokens < floor:
+            max_tokens = floor
+    if max_tokens is not None:
+        payload["max_tokens"] = max_tokens
     if req.enable_thinking is not None:
         payload["enable_thinking"] = req.enable_thinking
     if req.tools is not None:

@@ -37,6 +37,14 @@ public class OperatingReportGenerator {
     private final OperatingReportStore store;
     private final PythonLLMClient model;
     private final AIReportPromptConfigRepository prompts;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private OperatingReportOperationalCollector operationalCollector;
+    @org.springframework.beans.factory.annotation.Value("${cretas.ai.report.v2.enabled:false}")
+    private boolean v2Enabled = false;
+    @org.springframework.beans.factory.annotation.Value("${cretas.ai.report.v2.reasoning-effort:medium}")
+    private String v2ReasoningEffort = "medium";
+    @org.springframework.beans.factory.annotation.Value("${cretas.ai.report.v2.max-tokens:3072}")
+    private int v2MaxTokens = 3072;
     @org.springframework.beans.factory.annotation.Autowired
     private VersionedAiResultCache resultCache;
     /** 发给模型前脱敏; 单测直接 new 本类时用默认实例。 */
@@ -110,7 +118,26 @@ public class OperatingReportGenerator {
                     null,promptReceipts,input.sales(),input.previous(),input.lastYear(),input.region(),promptHigh,promptLow,
                     input.aging(),input.income(),input.inventory(),input.inventoryCostCoverage()));
             if (!collectedLedger) promptSnapshot = OperatingReportProjection.withoutLedger(promptSnapshot);
-            var modelInput = codec.modelInput(promptSnapshot);
+            if (v2Enabled && operationalCollector != null) {
+                var ops = operationalCollector.collect(context.factoryId(), start, end);
+                if (!ops.sections().isEmpty()) {
+                    var mergedSections = new java.util.ArrayList<>(snapshot.sections());
+                    mergedSections.addAll(ops.sections());
+                    snapshot = snapshot.withSections(List.copyOf(mergedSections));
+                    var mergedPromptSections = new java.util.ArrayList<>(promptSnapshot.sections());
+                    mergedPromptSections.addAll(ops.sections());
+                    var mergedPromptSources = new java.util.ArrayList<>(promptSnapshot.sources());
+                    ops.receipts().forEach(r -> mergedPromptSources.add(
+                            new OperatingReportSnapshot.SourceReceipt(r.endpoint(), null, r.basis())));
+                    promptSnapshot = new OperatingReportSnapshot(
+                            promptSnapshot.schema(), promptSnapshot.status(), promptSnapshot.reportType(),
+                            promptSnapshot.periodStart(), promptSnapshot.periodEnd(), promptSnapshot.fetchedAt(),
+                            List.copyOf(mergedPromptSources), List.copyOf(mergedPromptSections),
+                            promptSnapshot.insights(), promptSnapshot.failure(), promptSnapshot.audit(),
+                            promptSnapshot.omittedConclusions());
+                }
+            }
+            var modelInput = v2Enabled ? codec.modelInputV2(promptSnapshot) : codec.modelInput(promptSnapshot);
             stage=OperatingReportSnapshot.Failure.MODEL_UNAVAILABLE;
             String system = message(language, "prompt.system", language);
             String prompt = message(language, "prompt.user");
@@ -119,6 +146,9 @@ public class OperatingReportGenerator {
             system+=llmCostScope.harnessFor(context.factoryId());
             system = AiOutputLanguage.prompt(system, language);
             if(config!=null)prompt+=message(language, "prompt.focus")+config.getPromptTemplate()+"\n";
+            if(v2Enabled && SupportedLocale.DEFAULT.equals(language)) {
+                prompt+="请结合销售、毛利、库存与生产执行、质检食安、采购履约、设备告警进行跨域归因；每条建议写明对象、观察指标、前置条件与时间窗，严禁编造预计提升百分比或裸数字，所有数字仅用 {{指标id}} 占位。\n";
+            }
             if(excludedRows>0)prompt+="产品毛利与毛利汇总"+com.cretas.aims.service.processsecret.ProcessSecretLlmCostScope.note(excludedProducts)+"\n";
             if(modelInput.partial())prompt+=message(language, "prompt.partial")+"\n";
             prompt+=message(language, "prompt.snapshot")+"\n"+modelInput.json();
@@ -215,7 +245,9 @@ public class OperatingReportGenerator {
                 throw new ModelUnavailable();
             }
         }
-        var response = model.chatForAutomaticReport(identity, redacted.text(0), redacted.text(1) + suffix);
+        var response = v2Enabled
+                ? model.chatForAutomaticReport(identity, redacted.text(0), redacted.text(1) + suffix, v2ReasoningEffort, v2MaxTokens)
+                : model.chatForAutomaticReport(identity, redacted.text(0), redacted.text(1) + suffix);
         if (response == null || !response.isCompleteText()) {
             throw new ModelUnavailable();
         }

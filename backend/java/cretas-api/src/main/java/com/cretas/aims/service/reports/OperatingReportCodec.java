@@ -29,6 +29,10 @@ public class OperatingReportCodec {
         return OperatingReportModelInput.of(snapshot, mapper);
     }
 
+    OperatingReportModelInput modelInputV2(OperatingReportSnapshot snapshot) {
+        return OperatingReportModelInput.ofV2(snapshot, mapper);
+    }
+
     public Optional<OperatingReportSnapshot> decode(String stored) {
         if (stored == null || !stored.stripLeading().startsWith("{")) return Optional.empty();
         try {

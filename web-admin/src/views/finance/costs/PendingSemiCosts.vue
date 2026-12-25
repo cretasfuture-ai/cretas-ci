@@ -43,6 +43,13 @@ const pagedPools = computed(() => {
   const start = (page.value - 1) * PAGE_SIZE;
   return filteredPools.value.slice(start, start + PAGE_SIZE);
 });
+const poolColumns = computed(() => [
+  { id: 'product', header: t('common.semiCost.product') },
+  ...(!props.finished ? [{ id: 'plan', header: t('common.semiCost.plan') }] : []),
+  { id: 'quantity', header: t('common.semiCost.quantity') },
+  { id: 'impact', header: props.finished ? t('common.finishedCost.shipments') : t('common.semiCost.impact') },
+  { id: 'action', header: t('common.semiCost.action') },
+]);
 function isUuid(value: string | null | undefined): boolean {
   return Boolean(value && UUID_RE.test(value));
 }
@@ -215,27 +222,34 @@ onMounted(load);
     <p v-if="failed" role="alert">{{ t('common.semiCost.failure') }}</p>
     <p v-else-if="!busy && !pools.length && !waiting.length">{{ t('common.semiCost.empty') }}</p>
     <div v-if="pools.length" class="scroll">
-      <table class="cs-table pending-cost-table">
-        <thead><tr>
-          <th>{{ t('common.semiCost.product') }}</th><th v-if="!finished">{{ t('common.semiCost.plan') }}</th>
-          <th>{{ t('common.semiCost.quantity') }}</th><th>{{ finished ? t('common.finishedCost.shipments') : t('common.semiCost.impact') }}</th>
-          <th>{{ t('common.semiCost.action') }}</th>
-        </tr></thead>
-        <tbody>
-          <tr v-for="row in pagedPools" :key="row.stockId">
-            <td><span :title="row.product">{{ displayProduct(row.product) }}</span><br>{{ row.batch }}</td><td v-if="!finished">
-              <template v-if="row.ambiguous">
-                <strong>{{ t('common.semiCost.ambiguous') }}</strong>
-                <small v-for="plan in row.plans || []" :key="plan.planId + ':' + plan.period"><br>{{ plan.planId }} · {{ plan.period }}</small>
-                <small class="ambiguous-hint"><br>{{ t('common.semiCost.ambiguousHint') }}</small>
-              </template>
-              <template v-else>{{ row.planId }}</template>
-            </td>
-            <td>{{ row.quantity }} {{ row.unit }}</td><td><template v-if="!finished">{{ row.outputs }} / </template>{{ row.shipments }}</td>
-            <td><UButton :disabled="busy || !!selected || !!row.ambiguous" @click="edit(row)">{{ row.ambiguous ? t('common.semiCost.reviewOnly') : t('common.semiCost.enter') }}</UButton></td>
-          </tr>
-        </tbody>
-      </table>
+      <UTable
+        :data="pagedPools"
+        :columns="poolColumns"
+        :get-row-id="(row: Pool) => String(row.stockId)"
+        :loading="busy"
+        class="cs-table pending-cost-table"
+      >
+        <template #product-cell="{ row }">
+          <span :title="row.original.product">{{ displayProduct(row.original.product) }}</span><br>{{ row.original.batch }}
+        </template>
+        <template #plan-cell="{ row }">
+          <template v-if="row.original.ambiguous">
+            <strong>{{ t('common.semiCost.ambiguous') }}</strong>
+            <small v-for="plan in row.original.plans || []" :key="plan.planId + ':' + plan.period"><br>{{ plan.planId }} · {{ plan.period }}</small>
+            <small class="ambiguous-hint"><br>{{ t('common.semiCost.ambiguousHint') }}</small>
+          </template>
+          <template v-else>{{ row.original.planId }}</template>
+        </template>
+        <template #quantity-cell="{ row }">
+          {{ row.original.quantity }} {{ row.original.unit }}
+        </template>
+        <template #impact-cell="{ row }">
+          <template v-if="!finished">{{ row.original.outputs }} / </template>{{ row.original.shipments }}
+        </template>
+        <template #action-cell="{ row }">
+          <UButton :disabled="busy || !!selected || !!row.original.ambiguous" @click="edit(row.original)">{{ row.original.ambiguous ? t('common.semiCost.reviewOnly') : t('common.semiCost.enter') }}</UButton>
+        </template>
+      </UTable>
       <footer v-if="filteredPools.length > PAGE_SIZE" class="pager">
         <UPagination :page="page" :items-per-page="PAGE_SIZE" :total="filteredPools.length" show-edges :sibling-count="1" @update:page="(v: number) => page = v" />
       </footer>
@@ -275,12 +289,12 @@ header { justify-content: space-between; }
 .pager { display: flex; justify-content: flex-end; padding-top: 12px; }
 .policy { margin-top: 12px; }
 .policy summary { cursor: pointer; }
-.policy fieldset { border: 1px solid var(--el-border-color-light); }
+.policy fieldset { border: 1px solid var(--cs-border); }
 .policy label { display: flex; align-items: baseline; margin-bottom: 10px; }
 .scroll { overflow: auto; }
 .pending-cost-table { width: 100%; text-align: left; white-space: nowrap; }
 form, p { margin-top: 12px; }
-p { color: var(--el-text-color-secondary); }
+p { color: var(--cs-muted); }
 label { display: grid; gap: 5px; margin-top: 10px; }
-input { padding: 6px 10px; border: 1px solid var(--el-border-color); border-radius: 5px; }
+input { padding: 6px 10px; border: 1px solid var(--cs-border); border-radius: 5px; }
 </style>

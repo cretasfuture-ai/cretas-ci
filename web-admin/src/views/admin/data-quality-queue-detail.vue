@@ -13,6 +13,20 @@
   No `as any` — all types from @/api/admin/data-quality-queue.
 -->
 <script setup lang="ts">
+import {
+  CompatAlert,
+  CompatBreadcrumb,
+  CompatBreadcrumbItem,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatEmpty,
+  CompatPageHeader,
+  CompatSkeleton,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatText,
+} from '@/components/compat';
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
@@ -153,28 +167,28 @@ onMounted(load);
   <div class="dq-detail-page">
 
     <!-- Page header / breadcrumb -->
-    <el-page-header @back="goBack" style="margin-bottom: 16px;">
+    <CompatPageHeader @back="goBack" style="margin-bottom: 16px;">
       <template #content>
         <span>数据质量队列详情</span>
-        <el-text type="info" size="small" style="margin-left: 8px;">
+        <CompatText type="info" size="small" style="margin-left: 8px;">
           (ID: {{ itemId }})
-        </el-text>
+        </CompatText>
       </template>
       <template #breadcrumb>
-        <el-breadcrumb separator="/">
-          <el-breadcrumb-item :to="{ path: '/system/data-quality-queue' }">
+        <CompatBreadcrumb separator="/">
+          <CompatBreadcrumbItem :to="{ path: '/system/data-quality-queue' }">
             数据质量队列
-          </el-breadcrumb-item>
-          <el-breadcrumb-item>详情</el-breadcrumb-item>
-        </el-breadcrumb>
+          </CompatBreadcrumbItem>
+          <CompatBreadcrumbItem>详情</CompatBreadcrumbItem>
+        </CompatBreadcrumb>
       </template>
-    </el-page-header>
+    </CompatPageHeader>
 
     <!-- Loading skeleton -->
-    <el-skeleton v-if="loading" :rows="8" animated />
+    <CompatSkeleton v-if="loading" :rows="8" animated />
 
     <!-- Error state -->
-    <el-alert
+    <CompatAlert
       v-else-if="loadError"
       type="error"
       :title="`加载失败: ${loadError}`"
@@ -183,7 +197,7 @@ onMounted(load);
     />
 
     <!-- Empty -->
-    <el-empty
+    <CompatEmpty
       v-else-if="historyItems.length === 0"
       description="未找到该队列项的历史记录"
     />
@@ -191,169 +205,169 @@ onMounted(load);
     <template v-else>
 
       <!-- Current item card -->
-      <el-card shadow="never" style="margin-bottom: 16px;">
+      <UCard style="margin-bottom: 16px;">
         <template #header>
           <div class="card-header">
             <span>当前状态</span>
-            <el-tag
+            <CompatTag
               v-if="currentItem"
               :type="statusTagType(currentItem.status)"
               size="small"
             >
               {{ statusLabel(currentItem.status) }}
-            </el-tag>
+            </CompatTag>
           </div>
         </template>
 
-        <el-descriptions
+        <CompatDescriptions
           v-if="currentItem"
           :column="2"
           border
           size="small"
         >
-          <el-descriptions-item label="原始名称">
+          <CompatDescriptionsItem label="原始名称">
             {{ currentItem.rawName || '—' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="实体类型">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="实体类型">
             {{ currentItem.entityType || '—' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="优先级">
-            <el-tag :type="priorityTagType(currentItem.priority)" size="small">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="优先级">
+            <CompatTag :type="priorityTagType(currentItem.priority)" size="small">
               {{ currentItem.priority || '—' }}
-            </el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="置信度">
+            </CompatTag>
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="置信度">
             {{ confidencePercent(currentItem.confidence) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="候选实体 ID">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="候选实体 ID">
             {{ currentItem.candidateEntityId ?? '—' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="已解析至实体 ID">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="已解析至实体 ID">
             {{ currentItem.resolvedToEntityId ?? '—' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="AI 决策">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="AI 决策">
             {{ currentItem.decidedByAgent || '—' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="处理动作">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="处理动作">
             {{ currentItem.adminAction || '—' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="处理人">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="处理人">
             {{ currentItem.adminUser || '—' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="处理时间">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="处理时间">
             {{ formatDateTime(currentItem.adminAt) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="创建时间">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="创建时间">
             {{ formatDateTime(currentItem.createdAt) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="推理说明" :span="2">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="推理说明" :span="2">
             <span class="reasoning-text">{{ currentItem.reasoning || '—' }}</span>
-          </el-descriptions-item>
-        </el-descriptions>
-      </el-card>
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
+      </UCard>
 
       <!-- P4a (Task 8): dish proposal member dishes (菜名归一 detail) -->
-      <el-card v-if="isDishItem" shadow="never" style="margin-bottom: 16px;">
+      <UCard v-if="isDishItem" style="margin-bottom: 16px;">
         <template #header>
           <span>归一成员菜名（{{ dishProposalKind || '提议' }}，共 {{ dishMemberNames.length }} 个）</span>
         </template>
-        <el-empty
+        <CompatEmpty
           v-if="dishMemberNames.length === 0"
           description="该提议无成员菜名记录"
         />
         <div v-else class="dish-member-tags">
-          <el-tag
+          <CompatTag
             v-for="(name, idx) in dishMemberNames"
             :key="idx"
             size="default"
             type="info"
             class="dish-member-tag"
-          >{{ name }}</el-tag>
+          >{{ name }}</CompatTag>
         </div>
         <p class="dish-member-note">
           字面相似不等于同菜（如 青花椒鱼 ≠ 青花椒虾）。确认归一将合并这些名字的销量/营收/评价统计。
         </p>
-      </el-card>
+      </UCard>
 
       <!-- History table card -->
-      <el-card shadow="never">
+      <UCard>
         <template #header>
           <span>历史记录（同原始名称，共 {{ historyItems.length }} 条）</span>
         </template>
 
-        <el-table
+        <CompatTable
           :data="historyItems"
           stripe
           size="default"
           class="history-table"
         >
-          <el-table-column label="ID" prop="id" width="80" />
+          <CompatTableColumn label="ID" prop="id" width="80" />
 
-          <el-table-column label="状态" width="100">
+          <CompatTableColumn label="状态" width="100">
             <template #default="{ row }">
-              <el-tag :type="statusTagType(row.status)" size="small">
+              <CompatTag :type="statusTagType(row.status)" size="small">
                 {{ statusLabel(row.status) }}
-              </el-tag>
+              </CompatTag>
             </template>
-          </el-table-column>
+          </CompatTableColumn>
 
-          <el-table-column label="优先级" width="90">
+          <CompatTableColumn label="优先级" width="90">
             <template #default="{ row }">
-              <el-tag :type="priorityTagType(row.priority)" size="small">
+              <CompatTag :type="priorityTagType(row.priority)" size="small">
                 {{ row.priority || '—' }}
-              </el-tag>
+              </CompatTag>
             </template>
-          </el-table-column>
+          </CompatTableColumn>
 
-          <el-table-column label="置信度" width="90">
+          <CompatTableColumn label="置信度" width="90">
             <template #default="{ row }">
               {{ confidencePercent(row.confidence) }}
             </template>
-          </el-table-column>
+          </CompatTableColumn>
 
-          <el-table-column label="候选实体 ID" prop="candidateEntityId" width="110">
+          <CompatTableColumn label="候选实体 ID" prop="candidateEntityId" width="110">
             <template #default="{ row }">
               {{ row.candidateEntityId ?? '—' }}
             </template>
-          </el-table-column>
+          </CompatTableColumn>
 
-          <el-table-column label="已解析至" prop="resolvedToEntityId" width="100">
+          <CompatTableColumn label="已解析至" prop="resolvedToEntityId" width="100">
             <template #default="{ row }">
               {{ row.resolvedToEntityId ?? '—' }}
             </template>
-          </el-table-column>
+          </CompatTableColumn>
 
-          <el-table-column label="处理动作" prop="adminAction" width="120">
+          <CompatTableColumn label="处理动作" prop="adminAction" width="120">
             <template #default="{ row }">
               {{ row.adminAction || '—' }}
             </template>
-          </el-table-column>
+          </CompatTableColumn>
 
-          <el-table-column label="处理人" prop="adminUser" width="120">
+          <CompatTableColumn label="处理人" prop="adminUser" width="120">
             <template #default="{ row }">
               {{ row.adminUser || '—' }}
             </template>
-          </el-table-column>
+          </CompatTableColumn>
 
-          <el-table-column label="处理时间" width="160">
+          <CompatTableColumn label="处理时间" width="160">
             <template #default="{ row }">
               {{ formatDateTime(row.adminAt) }}
             </template>
-          </el-table-column>
+          </CompatTableColumn>
 
-          <el-table-column label="创建时间" width="160">
+          <CompatTableColumn label="创建时间" width="160">
             <template #default="{ row }">
               {{ formatDateTime(row.createdAt) }}
             </template>
-          </el-table-column>
+          </CompatTableColumn>
 
-          <el-table-column label="推理说明" min-width="200">
+          <CompatTableColumn label="推理说明" min-width="200">
             <template #default="{ row }">
               <span class="reasoning-text">{{ row.reasoning || '—' }}</span>
             </template>
-          </el-table-column>
-        </el-table>
-      </el-card>
+          </CompatTableColumn>
+        </CompatTable>
+      </UCard>
 
     </template>
   </div>

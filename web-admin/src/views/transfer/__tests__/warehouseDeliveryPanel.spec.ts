@@ -32,7 +32,7 @@ describe('warehouse delivery panel wiring', () => {
     expect(detail).toContain('@changed="loadTransfer"');
   });
   it('mounts and refreshes DTO after dispatch response is an InternalTransfer', async () => {
-    const wrapper = mount(WarehouseDeliveryPanel, { props: { transferId: 'T1', status: 'APPROVED', canWrite: true }, global: { stubs: { 'el-card': { template: '<div><slot name="header"/><slot/></div>' }, 'el-button': { template: '<button @click="$emit(\'click\')"><slot/></button>' }, 'el-alert': true, 'el-table': true, 'el-table-column': true, 'el-input-number': true } } });
+    const wrapper = mount(WarehouseDeliveryPanel, { props: { transferId: 'T1', status: 'APPROVED', canWrite: true }, global: { stubs: { UCard: { template: '<div><slot name="header"/><slot/></div>' }, CompatButton: { template: '<button @click="$emit(\'click\')"><slot/></button>' }, CompatAlert: true, CompatTable: true, CompatTableColumn: true, CompatInputNumber: true } } });
     await flushPromises();
     await wrapper.findAll('button')[1].trigger('click');
     await flushPromises();

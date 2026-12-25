@@ -342,8 +342,7 @@ async function addTrackingRecord() {
       </div>
 
       <!-- R14: 价位推荐选料面板 -->
-      <el-collapse-transition>
-        <div v-if="activeTab === 'samples' && r14PanelVisible" style="margin-bottom:16px">
+      <div v-if="activeTab === 'samples' && r14PanelVisible" style="margin-bottom:16px">
           <UCard  style="background:#fafafa">
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <span style="font-size:13px;color:#606266">{{ t('rd.samples_list.text_ff375ebfa692') }}</span>
@@ -386,8 +385,7 @@ async function addTrackingRecord() {
             </div>
             <CompatEmpty v-else-if="!r14Loading && r14Results.length === 0 && (r14MinPrice != null || r14MaxPrice != null)" :description="t('rd.samples_list.description_ca6c9675595b')" :image-size="48" style="padding:12px 0" />
           </UCard>
-        </div>
-      </el-collapse-transition>
+      </div>
 
       <!-- 研发需求列表 -->
       <CompatTable v-if="activeTab === 'requests'" :data="tableData" border stripe>

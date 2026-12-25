@@ -3,6 +3,27 @@
  * 行为校准管理 - 列表页
  * 展示校准会话列表，支持创建、查看、删除等操作
  */
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCheckbox,
+  CompatCheckboxGroup,
+  CompatDatePicker,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInput,
+  CompatOption,
+  CompatPagination,
+  CompatProgress,
+  CompatRadio,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
 import { ref, onMounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
@@ -438,10 +459,10 @@ function getScoreColor(score?: number) {
   <div class="page-wrapper">
     <!-- 统计卡片 -->
     <div class="statistics-row">
-      <el-card class="stat-card" shadow="hover">
+      <UCard class="stat-card">
         <div class="stat-content">
           <div class="stat-icon" style="background: linear-gradient(135deg, var(--cs-primary), #66b1ff)">
-            <el-icon><Histogram /></el-icon>
+            <CompatIcon><Histogram /></CompatIcon>
           </div>
           <div class="stat-info">
             <div class="stat-value">{{ sessionCount ?? '—' }}</div>
@@ -449,11 +470,11 @@ function getScoreColor(score?: number) {
             <div v-if="sessionCount === null" class="stat-label">{{ sessionCountReason }}</div>
           </div>
         </div>
-      </el-card>
-      <el-card class="stat-card" shadow="hover">
+      </UCard>
+      <UCard class="stat-card">
         <div class="stat-content">
           <div class="stat-icon" style="background: linear-gradient(135deg, #E6A23C, #ebb563)">
-            <el-icon><TrendCharts /></el-icon>
+            <CompatIcon><TrendCharts /></CompatIcon>
           </div>
           <div class="stat-info">
             <div class="stat-value">{{ averageCompositeScore?.toFixed(1) ?? '—' }}</div>
@@ -461,11 +482,11 @@ function getScoreColor(score?: number) {
             <div v-if="averageCompositeScore === null" class="stat-label">{{ scoreUnavailableReason }}</div>
           </div>
         </div>
-      </el-card>
-      <el-card class="stat-card" shadow="hover">
+      </UCard>
+      <UCard class="stat-card">
         <div class="stat-content">
           <div class="stat-icon" style="background: linear-gradient(135deg, #F56C6C, #f78989)">
-            <el-icon><Timer /></el-icon>
+            <CompatIcon><Timer /></CompatIcon>
           </div>
           <div class="stat-info">
             <div class="stat-value">—</div>
@@ -473,10 +494,10 @@ function getScoreColor(score?: number) {
             <div class="stat-label">{{ t('common.calibrationList.missingAverageImprovement') }}</div>
           </div>
         </div>
-      </el-card>
+      </UCard>
     </div>
 
-    <el-card class="page-card" shadow="never">
+    <UCard class="page-card">
       <template #header>
         <div class="card-header">
           <div class="header-left">
@@ -485,7 +506,7 @@ function getScoreColor(score?: number) {
           </div>
           <div class="header-right">
             <!-- 工厂选择器（平台管理员） -->
-            <el-select
+            <CompatSelect
               v-if="isPlatformAdmin && factoryOptions.length > 0"
               v-model="selectedFactoryId"
               placeholder="选择工厂"
@@ -493,81 +514,81 @@ function getScoreColor(score?: number) {
               style="width: 180px; margin-right: 12px"
               @change="handleFactoryChange"
             >
-              <el-option
+              <CompatOption
                 v-for="factory in factoryOptions"
                 :key="factory.id"
                 :label="factory.name"
                 :value="factory.id"
               />
-            </el-select>
-            <el-button type="primary" :icon="Plus" @click="handleCreate">
+            </CompatSelect>
+            <CompatButton type="primary" :icon="Plus" @click="handleCreate">
               新建校准
-            </el-button>
+            </CompatButton>
           </div>
         </div>
       </template>
 
       <!-- 搜索区域 -->
       <div class="search-bar">
-        <el-select v-model="searchForm.status" placeholder="全部状态" clearable style="width: 120px">
-          <el-option label="待开始" value="pending" />
-          <el-option label="进行中" value="in_progress" />
-          <el-option label="已完成" value="completed" />
-          <el-option label="已取消" value="cancelled" />
-          <el-option label="失败" value="failed" />
-        </el-select>
-        <el-select v-model="searchForm.sessionType" placeholder="全部类型" clearable style="width: 120px">
-          <el-option label="手动" value="manual" />
-          <el-option label="自动" value="auto" />
-          <el-option label="定时" value="scheduled" />
-        </el-select>
-        <el-date-picker
+        <CompatSelect v-model="searchForm.status" placeholder="全部状态" clearable style="width: 120px">
+          <CompatOption label="待开始" value="pending" />
+          <CompatOption label="进行中" value="in_progress" />
+          <CompatOption label="已完成" value="completed" />
+          <CompatOption label="已取消" value="cancelled" />
+          <CompatOption label="失败" value="failed" />
+        </CompatSelect>
+        <CompatSelect v-model="searchForm.sessionType" placeholder="全部类型" clearable style="width: 120px">
+          <CompatOption label="手动" value="manual" />
+          <CompatOption label="自动" value="auto" />
+          <CompatOption label="定时" value="scheduled" />
+        </CompatSelect>
+        <CompatDatePicker
           v-model="searchForm.startDate"
           type="date"
           placeholder="开始日期"
           value-format="YYYY-MM-DD"
           style="width: 150px"
         />
-        <el-date-picker
+        <CompatDatePicker
           v-model="searchForm.endDate"
           type="date"
           placeholder="结束日期"
           value-format="YYYY-MM-DD"
           style="width: 150px"
         />
-        <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-        <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+        <CompatButton type="primary" :icon="Search" @click="handleSearch">搜索</CompatButton>
+        <CompatButton :icon="Refresh" @click="handleReset">重置</CompatButton>
       </div>
 
-      <el-alert v-if="sessionLoadError" :title="sessionLoadError" type="info" :closable="false" show-icon style="margin-bottom: 16px" />
+      <CompatAlert v-if="sessionLoadError" :title="sessionLoadError" type="info" :closable="false" show-icon style="margin-bottom: 16px" />
 
       <!-- 数据表格 -->
-      <el-table v-else :data="tableData" v-loading="loading" empty-text="暂无数据" stripe border style="width: 100%">
-        <el-table-column prop="sessionName" label="会话名称" min-width="180">
+      <CompatTable v-else :data="tableData" :loading="loading" empty-text="暂无数据" stripe border style="width: 100%">
+        <CompatTableColumn prop="sessionName" label="会话名称" min-width="180">
           <template #default="{ row }">
             <div class="session-name-cell">
-              <el-icon :style="{ color: 'var(--cs-primary)' }">
+              <CompatIcon :style="{ color: 'var(--cs-primary)' }">
                 <component :is="getSessionTypeIcon(row.sessionType)" />
-              </el-icon>
+              </CompatIcon>
               <span class="session-name">{{ row.sessionName }}</span>
             </div>
           </template>
-        </el-table-column>
-        <el-table-column prop="sessionType" label="类型" width="90" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="sessionType" label="类型" width="90" align="center">
           <template #default="{ row }">
-            <el-tag size="small" type="info">{{ getSessionTypeText(row.sessionType) }}</el-tag>
+            <CompatTag size="small" type="info">{{ getSessionTypeText(row.sessionType) }}</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="status" label="状态" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="status" label="状态" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="getStatusType(row.status)" size="small">
+            <CompatTag :type="getStatusType(row.status)" size="small">
               {{ getStatusText(row.status) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="progress" label="进度" width="120" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="progress" label="进度" width="120" align="center">
           <template #default="{ row }">
-            <el-progress
+            <CompatProgress
               v-if="row.status === 'in_progress' && row.progress != null"
               :percentage="row.progress"
               :stroke-width="8"
@@ -575,8 +596,8 @@ function getScoreColor(score?: number) {
             />
             <span v-else :title="row.status === 'in_progress' ? t('common.calibration.missingProgress') : t('common.calibrationList.progressHidden')">—</span>
           </template>
-        </el-table-column>
-        <el-table-column label="得分" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="得分" width="100" align="center">
           <template #default="{ row }">
             <span
               v-if="row.results?.overallScore != null"
@@ -586,8 +607,8 @@ function getScoreColor(score?: number) {
             </span>
             <span v-else :title="t('common.calibration.missingOverallScore')">—</span>
           </template>
-        </el-table-column>
-        <el-table-column label="改进" width="90" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="改进" width="90" align="center">
           <template #default="{ row }">
             <span
               v-if="row.results?.improvement != null"
@@ -597,28 +618,28 @@ function getScoreColor(score?: number) {
             </span>
             <span v-else :title="t('common.calibration.missingImprovement')">—</span>
           </template>
-        </el-table-column>
-        <el-table-column prop="duration" label="耗时" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="duration" label="耗时" width="100" align="center">
           <template #default="{ row }">
             <span :title="row.duration == null ? t('common.calibration.missingDuration') : undefined">{{ formatDuration(row.duration) }}</span>
           </template>
-        </el-table-column>
-        <el-table-column prop="createdByName" label="创建人" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="createdByName" label="创建人" width="100" align="center">
           <template #default="{ row }">
             <span :title="row.createdByName ? undefined : t('common.calibration.missingCreatorName')">{{ row.createdByName || '—' }}</span>
           </template>
-        </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" width="160">
+        </CompatTableColumn>
+        <CompatTableColumn prop="createdAt" label="创建时间" width="160">
           <template #default="{ row }">
             <span :title="row.createdAt ? undefined : t('common.calibration.missingCreatedAt')">{{ formatDate(row.createdAt) }}</span>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="200" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button type="primary" link size="small" :icon="View" @click="handleView(row)">
+            <CompatButton type="primary" link size="small" :icon="View" @click="handleView(row)">
               查看
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="row.status === 'pending'"
               type="success"
               link
@@ -627,8 +648,8 @@ function getScoreColor(score?: number) {
               @click="handleStart(row)"
             >
               开始
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="row.status === 'in_progress'"
               type="warning"
               link
@@ -637,8 +658,8 @@ function getScoreColor(score?: number) {
               @click="handleComplete(row)"
             >
               完成
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="row.status === 'pending' || row.status === 'in_progress'"
               type="info"
               link
@@ -647,8 +668,8 @@ function getScoreColor(score?: number) {
               @click="handleCancel(row)"
             >
               取消
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="row.status === 'completed' || row.status === 'cancelled' || row.status === 'failed'"
               type="danger"
               link
@@ -657,14 +678,14 @@ function getScoreColor(score?: number) {
               @click="handleDelete(row)"
             >
               删除
-            </el-button>
+            </CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <!-- 分页 -->
       <div v-if="sessionCount !== null" class="pagination-wrapper">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="pagination.page"
           v-model:page-size="pagination.size"
           :page-sizes="[10, 20, 50, 100]"
@@ -674,47 +695,47 @@ function getScoreColor(score?: number) {
           @size-change="handleSizeChange"
         />
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 创建会话对话框 -->
-    <el-dialog
+    <CompatDialog
       v-model="createDialogVisible"
       title="新建校准会话"
       width="500px"
       :close-on-click-modal="false"
       destroy-on-close
     >
-      <el-form
+      <CompatForm
         ref="createFormRef"
         :model="createForm"
         :rules="createFormRules"
         label-width="100px"
       >
-        <el-form-item label="会话名称" prop="sessionName">
-          <el-input
+        <CompatFormItem label="会话名称" prop="sessionName">
+          <CompatInput
             v-model="createForm.sessionName"
             placeholder="请输入会话名称"
             maxlength="50"
             show-word-limit
           />
-        </el-form-item>
-        <el-form-item label="会话类型" prop="sessionType">
-          <el-radio-group v-model="createForm.sessionType">
-            <el-radio value="manual">手动</el-radio>
-            <el-radio value="auto">自动</el-radio>
-            <el-radio value="scheduled">定时</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="目标指标">
-          <el-checkbox-group v-model="createForm.targetMetrics">
-            <el-checkbox value="conciseness">简洁性</el-checkbox>
-            <el-checkbox value="successRate">成功率</el-checkbox>
-            <el-checkbox value="efficiency">效率</el-checkbox>
-            <el-checkbox value="accuracy">准确性</el-checkbox>
-          </el-checkbox-group>
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="会话类型" prop="sessionType">
+          <CompatRadioGroup v-model="createForm.sessionType">
+            <CompatRadio value="manual">手动</CompatRadio>
+            <CompatRadio value="auto">自动</CompatRadio>
+            <CompatRadio value="scheduled">定时</CompatRadio>
+          </CompatRadioGroup>
+        </CompatFormItem>
+        <CompatFormItem label="目标指标">
+          <CompatCheckboxGroup v-model="createForm.targetMetrics">
+            <CompatCheckbox value="conciseness">简洁性</CompatCheckbox>
+            <CompatCheckbox value="successRate">成功率</CompatCheckbox>
+            <CompatCheckbox value="efficiency">效率</CompatCheckbox>
+            <CompatCheckbox value="accuracy">准确性</CompatCheckbox>
+          </CompatCheckboxGroup>
+        </CompatFormItem>
+        <CompatFormItem label="描述">
+          <CompatInput
             v-model="createForm.description"
             type="textarea"
             :rows="3"
@@ -722,15 +743,15 @@ function getScoreColor(score?: number) {
             maxlength="200"
             show-word-limit
           />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="createDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="submitCreate" :loading="createLoading">
+        <CompatButton @click="createDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" @click="submitCreate" :loading="createLoading">
           创建
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 

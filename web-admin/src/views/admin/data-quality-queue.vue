@@ -15,6 +15,27 @@
   No `as any` — all types from @/api/admin/data-quality-queue.
 -->
 <script setup lang="ts">
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatEmpty,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatRadio,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatSkeleton,
+  CompatTable,
+  CompatTableColumn,
+  CompatTabPane,
+  CompatTabs,
+  CompatTag,
+  CompatText,
+} from '@/components/compat';
 import { ref, computed, watch, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
@@ -246,8 +267,8 @@ async function loadAdminCount(): Promise<void> {
 
 // ── Tab change ─────────────────────────────────────────────────────────────
 
-function onTabChange(tabName: string): void {
-  activeEntityType.value = tabName;
+function onTabChange(tabName: string | number): void {
+  activeEntityType.value = String(tabName);
   loadList();
 }
 
@@ -483,7 +504,7 @@ onMounted(() => {
   <div class="data-quality-queue-page">
 
     <!-- Single-admin banner -->
-    <el-alert
+    <CompatAlert
       v-if="filterFactoryId && isSingleAdmin && !adminCountLoading"
       type="warning"
       show-icon
@@ -491,39 +512,39 @@ onMounted(() => {
       style="margin-bottom: 12px;"
     >
       该工厂仅 1 名管理员，4-eye 原则降级为单管理员模式（自审核）
-    </el-alert>
+    </CompatAlert>
 
     <!-- Filter row card -->
-    <el-card shadow="never" class="filter-card" style="margin-bottom: 12px;">
+    <UCard class="filter-card" style="margin-bottom: 12px;">
       <div class="filter-row">
-        <el-form-item label="工厂 ID" style="margin-bottom: 0; margin-right: 16px;">
-          <el-input
+        <CompatFormItem label="工厂 ID" style="margin-bottom: 0; margin-right: 16px;">
+          <CompatInput
             v-model="filterFactoryId"
             placeholder="输入工厂 ID（必填）"
             clearable
             style="width: 200px;"
           />
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="状态" style="margin-bottom: 0; margin-right: 16px;">
-          <el-select v-model="filterStatus" placeholder="选择状态" clearable style="width: 140px;">
-            <el-option
+        <CompatFormItem label="状态" style="margin-bottom: 0; margin-right: 16px;">
+          <CompatSelect v-model="filterStatus" placeholder="选择状态" clearable style="width: 140px;">
+            <CompatOption
               v-for="opt in STATUS_OPTIONS"
               :key="opt.value"
               :label="opt.label"
               :value="opt.value"
             />
-          </el-select>
-        </el-form-item>
+          </CompatSelect>
+        </CompatFormItem>
 
         <!-- Priority filter omitted: Python list endpoint does not yet
              accept a priority query param (Phase B). -->
 
-        <el-button type="primary" @click="loadList">查询</el-button>
+        <CompatButton type="primary" @click="loadList">查询</CompatButton>
 
         <!-- Batch button — disabled on the dish tab: canonical merges are
              one-at-a-time human decisions (per fool-proof Rule 2/3). -->
-        <el-button
+        <CompatButton
           v-if="!isDishTab"
           type="warning"
           :disabled="selectedRows.length === 0"
@@ -531,49 +552,49 @@ onMounted(() => {
           @click="openBatchDialog"
         >
           批量 confirm ({{ selectedRows.length }})
-        </el-button>
-        <el-text
+        </CompatButton>
+        <CompatText
           v-else
           type="info"
           size="small"
           style="margin-left: 16px;"
         >
           菜名归一需逐条人工确认（不支持批量）
-        </el-text>
+        </CompatText>
       </div>
 
       <!-- Require factoryId banner -->
-      <el-alert
+      <CompatAlert
         v-if="!filterFactoryId.trim()"
         type="info"
         :closable="false"
         title="请输入工厂 ID 查询队列"
         style="margin-top: 12px;"
       />
-    </el-card>
+    </UCard>
 
     <!-- Main content card -->
-    <el-card shadow="never" class="main-card">
+    <UCard class="main-card">
 
       <!-- Entity type tabs -->
-      <el-tabs
+      <CompatTabs
         v-model="activeEntityType"
         class="entity-tabs"
         @tab-change="onTabChange"
       >
-        <el-tab-pane
+        <CompatTabPane
           v-for="et in ENTITY_TYPES"
           :key="et.value"
           :label="et.label"
           :name="et.value"
         />
-      </el-tabs>
+      </CompatTabs>
 
       <!-- Loading skeleton (first load) -->
-      <el-skeleton v-if="loading && listData.items.length === 0" :rows="6" animated />
+      <CompatSkeleton v-if="loading && listData.items.length === 0" :rows="6" animated />
 
       <!-- Error state -->
-      <el-alert
+      <CompatAlert
         v-else-if="loadError"
         type="error"
         :title="`加载失败: ${loadError}`"
@@ -582,14 +603,14 @@ onMounted(() => {
       />
 
       <!-- Empty: factoryId not entered -->
-      <el-empty
+      <CompatEmpty
         v-else-if="!filterFactoryId.trim()"
         description="请输入工厂 ID 查询队列"
       />
 
       <!-- Empty: no dish items — next-action guidance (fool-proof Rule 5),
            not a dead-end. -->
-      <el-empty
+      <CompatEmpty
         v-else-if="!loading && isDishTab && listData.items.length === 0"
         description="暂无待归一菜品"
       >
@@ -600,32 +621,32 @@ onMounted(() => {
             python -m smartbi.scripts.generate_dish_canonical_candidates --factory {{ filterFactoryId || '&lt;工厂ID&gt;' }} --apply
           </code>
         </div>
-      </el-empty>
+      </CompatEmpty>
 
       <!-- Empty: no items (non-dish) -->
-      <el-empty
+      <CompatEmpty
         v-else-if="!loading && listData.items.length === 0"
         description="暂无队列数据"
       />
 
       <!-- Main table -->
-      <el-table
+      <CompatTable
         v-else
         :data="listData.items"
         stripe
         size="default"
-        v-loading="loading"
+        :loading="loading"
         @selection-change="onSelectionChange"
         class="queue-table"
       >
         <!-- Checkbox — hidden on dish tab (no batch) -->
-        <el-table-column v-if="!isDishTab" type="selection" width="50" />
+        <CompatTableColumn v-if="!isDishTab" type="selection" width="50" />
 
         <!-- ID -->
-        <el-table-column label="ID" prop="id" width="80" />
+        <CompatTableColumn label="ID" prop="id" width="80" />
 
         <!-- rawName / 建议规范名 (dish) -->
-        <el-table-column
+        <CompatTableColumn
           :label="isDishTab ? '建议规范名' : '原始名称'"
           prop="rawName"
           min-width="160"
@@ -633,10 +654,10 @@ onMounted(() => {
           <template #default="{ row }">
             <span class="raw-name">{{ row.rawName || '—' }}</span>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
         <!-- P4a: dish member dishes + which stores (fool-proof Rule 2) -->
-        <el-table-column v-if="isDishTab" label="成员菜名（哪些门店有）" min-width="320">
+        <CompatTableColumn v-if="isDishTab" label="成员菜名（哪些门店有）" min-width="320">
           <template #default="{ row }">
             <div v-if="row.dishReview && row.dishReview.members.length" class="dish-members">
               <div
@@ -646,13 +667,13 @@ onMounted(() => {
               >
                 <span class="dish-member-name">{{ m.name }}</span>
                 <span class="dish-member-stores">
-                  <el-tag
+                  <CompatTag
                     v-for="st in m.stores"
                     :key="st"
                     size="small"
                     type="info"
                     class="dish-store-tag"
-                  >{{ st }}</el-tag>
+                  >{{ st }}</CompatTag>
                   <span v-if="!m.stores.length" class="dish-no-store">（无门店销售记录）</span>
                 </span>
                 <span class="dish-member-sales">
@@ -662,10 +683,10 @@ onMounted(() => {
             </div>
             <span v-else class="dish-no-member">—</span>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
         <!-- candidateEntityId (non-dish) -->
-        <el-table-column
+        <CompatTableColumn
           v-if="!isDishTab"
           label="候选实体 ID"
           prop="candidateEntityId"
@@ -674,69 +695,69 @@ onMounted(() => {
           <template #default="{ row }">
             {{ row.candidateEntityId ?? '—' }}
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
         <!-- confidence -->
-        <el-table-column label="置信度" width="90">
+        <CompatTableColumn label="置信度" width="90">
           <template #default="{ row }">
             {{ confidencePercent(row.confidence) }}
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
         <!-- submitter -->
-        <el-table-column label="提交者" prop="submitter" width="120">
+        <CompatTableColumn label="提交者" prop="submitter" width="120">
           <template #default="{ row }">
             {{ row.submitter || '—' }}
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
         <!-- status -->
-        <el-table-column label="状态" width="100">
+        <CompatTableColumn label="状态" width="100">
           <template #default="{ row }">
-            <el-tag :type="statusTagType(row.status)" size="small">
+            <CompatTag :type="statusTagType(row.status)" size="small">
               {{ statusLabel(row.status) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
         <!-- priority -->
-        <el-table-column label="优先级" width="90">
+        <CompatTableColumn label="优先级" width="90">
           <template #default="{ row }">
-            <el-tag :type="priorityTagType(row.priority)" size="small">
+            <CompatTag :type="priorityTagType(row.priority)" size="small">
               {{ row.priority || '—' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
         <!-- createdAt -->
-        <el-table-column label="创建时间" width="160">
+        <CompatTableColumn label="创建时间" width="160">
           <template #default="{ row }">
             {{ formatDateTime(row.createdAt) }}
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
         <!-- Actions -->
-        <el-table-column label="操作" width="100" fixed="right">
+        <CompatTableColumn label="操作" width="100" fixed="right">
           <template #default="{ row }">
-            <el-button
+            <CompatButton
               size="small"
               type="primary"
               @click="openModal(row)"
             >
               处理
-            </el-button>
+            </CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <!-- Total count -->
       <div v-if="listData.total > 0" class="total-row">
         共 {{ listData.total }} 条
       </div>
-    </el-card>
+    </UCard>
 
     <!-- ── Single-resolve modal ─────────────────────────────────────────── -->
-    <el-dialog
+    <CompatDialog
       v-model="modalVisible"
       :title="isDishModal ? '菜名归一 — 人工确认' : '处理队列项'"
       width="640px"
@@ -745,17 +766,17 @@ onMounted(() => {
       <!-- ===================== DISH (菜名归一) modal ===================== -->
       <template v-if="modalItem && isDishModal">
         <!-- Proposal summary -->
-        <el-descriptions :column="2" border size="small" style="margin-bottom: 12px;">
-          <el-descriptions-item label="建议规范名">{{ modalItem.rawName }}</el-descriptions-item>
-          <el-descriptions-item label="归一类型">{{ modalItem.dishReview?.proposalKind || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="品类">{{ modalItem.dishReview?.category || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="成员数">{{ modalItem.dishReview?.memberCount ?? 0 }}</el-descriptions-item>
-          <el-descriptions-item label="AI 置信度">{{ confidencePercent(modalItem.confidence) }}</el-descriptions-item>
-          <el-descriptions-item label="归一 key">{{ modalItem.dishReview?.normalizedKey || '—' }}</el-descriptions-item>
-        </el-descriptions>
+        <CompatDescriptions :column="2" border size="small" style="margin-bottom: 12px;">
+          <CompatDescriptionsItem label="建议规范名">{{ modalItem.rawName }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="归一类型">{{ modalItem.dishReview?.proposalKind || '—' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="品类">{{ modalItem.dishReview?.category || '—' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="成员数">{{ modalItem.dishReview?.memberCount ?? 0 }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="AI 置信度">{{ confidencePercent(modalItem.confidence) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="归一 key">{{ modalItem.dishReview?.normalizedKey || '—' }}</CompatDescriptionsItem>
+        </CompatDescriptions>
 
         <!-- Caution: literal similarity ≠ same dish (fool-proof Rule 2 context) -->
-        <el-alert
+        <CompatAlert
           type="warning"
           :closable="false"
           show-icon
@@ -775,13 +796,13 @@ onMounted(() => {
             <div class="dish-modal-member-meta">
               <span class="dish-modal-stores">
                 门店：
-                <el-tag
+                <CompatTag
                   v-for="st in m.stores"
                   :key="st"
                   size="small"
                   type="info"
                   class="dish-store-tag"
-                >{{ st }}</el-tag>
+                >{{ st }}</CompatTag>
                 <span v-if="!m.stores.length" class="dish-no-store">无销售记录</span>
               </span>
               <span class="dish-modal-sales">销 {{ formatQty(m.qty) }} 件 · {{ formatRevenue(m.revenue) }}</span>
@@ -793,67 +814,67 @@ onMounted(() => {
         </div>
 
         <!-- Action dropdown (Rule 3: dropdown, not free text) -->
-        <el-form-item label="处理动作" style="margin-top: 8px;">
-          <el-select v-model="modalAction" style="width: 240px;">
-            <el-option label="新建归一菜品（create_new）" value="create_new" />
-            <el-option label="合并到既有菜品（confirm）" value="confirm" />
-            <el-option label="拒绝该归一（reject）" value="reject" />
-          </el-select>
-        </el-form-item>
+        <CompatFormItem label="处理动作" style="margin-top: 8px;">
+          <CompatSelect v-model="modalAction" style="width: 240px;">
+            <CompatOption label="新建归一菜品（create_new）" value="create_new" />
+            <CompatOption label="合并到既有菜品（confirm）" value="confirm" />
+            <CompatOption label="拒绝该归一（reject）" value="reject" />
+          </CompatSelect>
+        </CompatFormItem>
 
         <!-- create_new: regularised canonical name -->
-        <el-form-item v-if="modalAction === 'create_new'" label="规范菜名（必填）">
-          <el-input
+        <CompatFormItem v-if="modalAction === 'create_new'" label="规范菜名（必填）">
+          <CompatInput
             v-model="modalCanonicalName"
             placeholder="确认后的统一展示名，如「招牌青花椒鱼」"
             style="width: 360px;"
           />
-        </el-form-item>
+        </CompatFormItem>
 
         <!-- confirm: attach to existing canonical_dish_id -->
-        <el-form-item v-if="modalAction === 'confirm'" label="既有菜品 ID（必填）">
-          <el-input
+        <CompatFormItem v-if="modalAction === 'confirm'" label="既有菜品 ID（必填）">
+          <CompatInput
             v-model="modalEntityId"
             placeholder="要合并到的 canonical_dish_id"
             style="width: 240px;"
           />
-        </el-form-item>
+        </CompatFormItem>
 
         <!-- reject: reason dropdown + optional note (Rule 3) -->
         <template v-if="modalAction === 'reject'">
-          <el-form-item label="拒绝原因（必选）">
-            <el-select v-model="modalRejectReasonValue" style="width: 420px;">
-              <el-option
+          <CompatFormItem label="拒绝原因（必选）">
+            <CompatSelect v-model="modalRejectReasonValue" style="width: 420px;">
+              <CompatOption
                 v-for="opt in DISH_REJECT_REASONS"
                 :key="opt.value"
                 :label="opt.label"
                 :value="opt.value"
               />
-            </el-select>
-          </el-form-item>
-          <el-form-item v-if="modalRejectReasonValue === '__other__'" label="补充说明（必填）">
-            <el-input
+            </CompatSelect>
+          </CompatFormItem>
+          <CompatFormItem v-if="modalRejectReasonValue === '__other__'" label="补充说明（必填）">
+            <CompatInput
               v-model="modalRejectNote"
               type="textarea"
               :rows="2"
               placeholder="请说明拒绝原因"
             />
-          </el-form-item>
+          </CompatFormItem>
         </template>
       </template>
 
       <!-- ===================== GENERIC modal ===================== -->
       <template v-else-if="modalItem">
         <!-- Item summary -->
-        <el-descriptions :column="1" border size="small" style="margin-bottom: 16px;">
-          <el-descriptions-item label="原始名称">{{ modalItem.rawName }}</el-descriptions-item>
-          <el-descriptions-item label="候选实体 ID">{{ modalItem.candidateEntityId ?? '—' }}</el-descriptions-item>
-          <el-descriptions-item label="提交者">{{ modalItem.submitter || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="置信度">{{ confidencePercent(modalItem.confidence) }}</el-descriptions-item>
-        </el-descriptions>
+        <CompatDescriptions :column="1" border size="small" style="margin-bottom: 16px;">
+          <CompatDescriptionsItem label="原始名称">{{ modalItem.rawName }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="候选实体 ID">{{ modalItem.candidateEntityId ?? '—' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="提交者">{{ modalItem.submitter || '—' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="置信度">{{ confidencePercent(modalItem.confidence) }}</CompatDescriptionsItem>
+        </CompatDescriptions>
 
         <!-- 4-eye gate banner -->
-        <el-alert
+        <CompatAlert
           v-if="isFourEyeBlocked"
           type="error"
           :closable="false"
@@ -865,54 +886,54 @@ onMounted(() => {
 
         <!-- Action radio -->
         <div style="margin-bottom: 16px;">
-          <el-radio-group v-model="modalAction" :disabled="isFourEyeBlocked">
-            <el-radio value="confirm">确认映射</el-radio>
-            <el-radio value="create_new">创建新实体</el-radio>
-            <el-radio value="reject">拒绝</el-radio>
-          </el-radio-group>
+          <CompatRadioGroup v-model="modalAction" :disabled="isFourEyeBlocked">
+            <CompatRadio value="confirm">确认映射</CompatRadio>
+            <CompatRadio value="create_new">创建新实体</CompatRadio>
+            <CompatRadio value="reject">拒绝</CompatRadio>
+          </CompatRadioGroup>
         </div>
 
         <!-- confirm / create_new: entity ID input -->
         <div v-if="modalAction === 'confirm' || modalAction === 'create_new'">
-          <el-form-item label="解析到实体 ID">
-            <el-input
+          <CompatFormItem label="解析到实体 ID">
+            <CompatInput
               v-model="modalEntityId"
               placeholder="输入数字 ID"
               :disabled="isFourEyeBlocked"
               style="width: 200px;"
             />
-          </el-form-item>
+          </CompatFormItem>
         </div>
 
         <!-- reject: reason textarea -->
         <div v-if="modalAction === 'reject'">
-          <el-form-item label="拒绝原因（必填）">
-            <el-input
+          <CompatFormItem label="拒绝原因（必填）">
+            <CompatInput
               v-model="modalReason"
               type="textarea"
               :rows="3"
               placeholder="请说明拒绝原因"
               :disabled="isFourEyeBlocked"
             />
-          </el-form-item>
+          </CompatFormItem>
         </div>
       </template>
 
       <template #footer>
-        <el-button @click="closeModal">取消</el-button>
-        <el-button
+        <CompatButton @click="closeModal">取消</CompatButton>
+        <CompatButton
           type="primary"
           :loading="modalSubmitting"
           :disabled="isFourEyeBlocked"
           @click="submitModal"
         >
           确认
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- ── Batch confirm dialog ──────────────────────────────────────────── -->
-    <el-dialog
+    <CompatDialog
       v-model="batchDialogVisible"
       title="批量 confirm"
       width="400px"
@@ -920,19 +941,19 @@ onMounted(() => {
       <p>确认批量 confirm {{ selectedRows.length }} 条？</p>
 
       <template #footer>
-        <el-button @click="batchDialogVisible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="batchDialogVisible = false">取消</CompatButton>
+        <CompatButton
           type="primary"
           :loading="batchSubmitting"
           @click="submitBatch"
         >
           确认
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- ── Batch result dialog ───────────────────────────────────────────── -->
-    <el-dialog
+    <CompatDialog
       v-model="batchResultVisible"
       title="批量处理结果"
       width="480px"
@@ -948,9 +969,9 @@ onMounted(() => {
       </div>
 
       <template #footer>
-        <el-button type="primary" @click="batchResultVisible = false">关闭</el-button>
+        <CompatButton type="primary" @click="batchResultVisible = false">关闭</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
   </div>
 </template>

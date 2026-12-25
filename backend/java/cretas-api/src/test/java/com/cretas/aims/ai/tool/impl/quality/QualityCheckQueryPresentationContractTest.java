@@ -63,7 +63,7 @@ class QualityCheckQueryPresentationContractTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"35,1,20,3,32", "22,2,2,2,20", "35,3,0,0,35", "3,1,3,3,0"})
+    @CsvSource({"35,1,20,20,15", "22,2,2,2,20", "35,3,0,0,35", "3,1,3,3,0"})
     void countsAllInspectionsOutsideTheTextPreview(int total, int page, int returned, int shown, int omitted)
             throws Exception {
         var data = run(Collections.nCopies(total, record("PASS")), Map.of("page", page, "size", 20));

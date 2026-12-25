@@ -88,7 +88,8 @@ public class AIRuleController {
             @Parameter(description = "工厂ID", example = "F001") @PathVariable String factoryId,
             @RequestBody @Valid AIRuleParseRequest request
     ) {
-        log.info("AI解析规则 - factoryId={}, input={}", factoryId, request.getUserInput());
+        log.info("AI解析规则 - factoryId={}, {}", factoryId,
+                com.cretas.aims.utils.IntentLogPrivacy.intentInputSummary(request.getUserInput()));
 
         try {
             // 设置工厂ID
@@ -157,7 +158,8 @@ public class AIRuleController {
             @RequestBody @Valid AIRuleParseRequest request,
             @Parameter(hidden = true) @RequestAttribute("userId") Long userId
     ) {
-        log.info("AI解析并保存规则 - factoryId={}, input={}", factoryId, request.getUserInput());
+        log.info("AI解析并保存规则 - factoryId={}, {}", factoryId,
+                com.cretas.aims.utils.IntentLogPrivacy.intentInputSummary(request.getUserInput()));
 
         // R78 cleanup (R77 reviewer flagged): parseRule() now throws BusinessException on
         // failure, so the legacy `if (!parseResult.getSuccess())` branch is unreachable.
@@ -224,8 +226,9 @@ public class AIRuleController {
             @Parameter(description = "工厂ID", example = "F001") @PathVariable String factoryId,
             @RequestBody @Valid AIStateMachineParseRequest request
     ) {
-        log.info("AI解析状态机 - factoryId={}, entityType={}, input={}",
-                factoryId, request.getEntityType(), request.getUserInput());
+        log.info("AI解析状态机 - factoryId={}, entityType={}, {}",
+                factoryId, request.getEntityType(),
+                com.cretas.aims.utils.IntentLogPrivacy.intentInputSummary(request.getUserInput()));
 
         try {
             // 设置工厂ID

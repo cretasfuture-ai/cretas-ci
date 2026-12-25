@@ -184,7 +184,7 @@ public class QualityCheckQueryTool extends AbstractBusinessTool {
         // Sprint 12 Task 4: enrich message to ≥20 CJK chars + include domain keywords (批次 / 质检 / 待审批 / 合格率)
         // for audit DOMAIN_KEYWORDS_RE compatibility and content_len ≥80 baseline.
         long totalElements = pageResponse.getTotalElements() != null ? pageResponse.getTotalElements() : inspectionList.size();
-        int preview = Math.min(3, inspectionList.size());
+        int listed = inspectionList.size();
         StringBuilder msg = new StringBuilder();
         if (inspectionList.isEmpty() && totalElements == 0) {
             msg.append(String.format("当前没有匹配的质检记录 (第 %d 页, 查询条件: ", page));
@@ -195,8 +195,8 @@ public class QualityCheckQueryTool extends AbstractBusinessTool {
             msg.append("建议: 1. 调整查询条件 (批次号 / 状态 / 类型); 2. 进入质检管理模块查看待审批批次; 3. 检查 HACCP 监控数据。");
         } else {
             msg.append(String.format("质检记录总计 %d 条（第 %d 页，本次列出 %d 条）。",
-                    totalElements, page, preview));
-            for (int i = 0; i < preview; i++) {
+                    totalElements, page, listed));
+            for (int i = 0; i < listed; i++) {
                 Map<String, Object> item = inspectionList.get(i);
                 msg.append("\n").append(i + 1).append(". 批次: ").append(item.get("batchNumber"))
                         .append(", 类型: ").append(item.get("checkTypeDisplay"))
@@ -205,7 +205,7 @@ public class QualityCheckQueryTool extends AbstractBusinessTool {
                         .append(", 合格率: ").append(item.get("passRate") == null
                                 ? "未记录合格率" : item.get("passRate") + "%");
             }
-            long omitted = totalElements - preview;
+            long omitted = Math.max(0, totalElements - listed);
             if (omitted > 0) {
                 msg.append("\n另有 ").append(omitted).append(" 条未列出，请加条件缩小或到质检管理页查看");
             }

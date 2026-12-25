@@ -70,7 +70,12 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         // showsSpec(SALES) gates shipment unitPrice and totalAmount in text, even when the caller view retains them.
         boolean showShipmentPrices = "SHIPMENT".equals(view.getIntentCategory()) && priceView != null
                 && priceView.showsSpec(viewerUserId, com.cretas.aims.security.PriceSensitive.SALES);
-        String formatted = format(view, showShipmentPrices);
+        // B607: showsSpec(PURCHASE_OR_FINANCE) gates material batch unitPrice/totalPrice in text for permitted callers (e.g. f006_admin).
+        boolean showMaterialPrices = ("MATERIAL_BATCH_QUERY".equals(view.getIntentCode())
+                || "MATERIAL_STOCK_QUERY".equals(view.getIntentCode()))
+                && priceView != null
+                && priceView.showsSpec(viewerUserId, com.cretas.aims.security.PriceSensitive.PURCHASE_OR_FINANCE);
+        String formatted = format(view, showShipmentPrices, showMaterialPrices);
         if (formatted != null && !formatted.isEmpty()) {
             // 只读执行写明的默认 / 被替换的口径 (metadata.readNotices) 不能被重新格式化冲掉 (Steve 2026-11-12 口径)
             response.setFormattedText(com.cretas.aims.ai.tool.ReadReplyNotices.prefix(formatted,
@@ -86,7 +91,7 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
     }
 
     /** 去掉「时间没用上」标记后照常格式化, 供在前面加提示用。 */
-    private String formatIgnoringTimeNotice(IntentExecuteResponse response, boolean showShipmentPrices) {
+    private String formatIgnoringTimeNotice(IntentExecuteResponse response, boolean showShipmentPrices, boolean showMaterialPrices) {
         Map<String, Object> data = new java.util.LinkedHashMap<>();
         ((Map<?, ?>) response.getResultData()).forEach((k, v) -> data.put(String.valueOf(k), v));
         data.remove(com.cretas.aims.ai.tool.TimeRangeFilter.NOT_APPLIED);
@@ -108,20 +113,20 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
                 .status(response.getStatus())
                 .message(response.getMessage())
                 .resultData(data)
-                .build(), showShipmentPrices);
+                .build(), showShipmentPrices, showMaterialPrices);
     }
 
     @Override
     public String format(IntentExecuteResponse response) {
-        return format(response, false);
+        return format(response, false, false);
     }
 
-    private String format(IntentExecuteResponse response, boolean showShipmentPrices) {
+    private String format(IntentExecuteResponse response, boolean showShipmentPrices, boolean showMaterialPrices) {
         // 点名原料的当前剩余合计: 不管下面走哪个模板 (0 条 / 列表 / 时间提示 / 通用) 都在最后补一行
-        return withCurrentRemaining(response, formatReply(response, showShipmentPrices));
+        return withCurrentRemaining(response, formatReply(response, showShipmentPrices, showMaterialPrices));
     }
 
-    private String formatReply(IntentExecuteResponse response, boolean showShipmentPrices) {
+    private String formatReply(IntentExecuteResponse response, boolean showShipmentPrices, boolean showMaterialPrices) {
         if (response == null || response.getResultData() == null) {
             return response != null ? response.getMessage() : null;
         }
@@ -172,7 +177,7 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
             // 用户说了时间, 这个工具却不能按时间筛: 回复开头说出来, 再给不限时间的结果 (⛔ 不静默当成按时间查过)
             String timeNotice = com.cretas.aims.ai.tool.TimeRangeFilter.notAppliedNotice(resultData);
             if (timeNotice != null) {
-                String rest = formatIgnoringTimeNotice(response, showShipmentPrices);
+                String rest = formatIgnoringTimeNotice(response, showShipmentPrices, showMaterialPrices);
                 return rest == null ? timeNotice : timeNotice + "\n" + rest;
             }
             // The bound scheduling Skill already rendered the approved tool result. Preserve
@@ -192,7 +197,7 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
             // 根据意图分类选择格式化器
             String formatted = switch (intentCategory) {
                 case "SHIPMENT" -> formatShipmentResult(intentCode, resultData, showShipmentPrices);
-                case "MATERIAL" -> formatMaterialResult(intentCode, resultData);
+                case "MATERIAL" -> formatMaterialResult(intentCode, resultData, showMaterialPrices);
                 case "QUALITY" -> formatQualityResult(intentCode, resultData);
                 case "PRODUCTION" -> formatProductionResult(intentCode, resultData);
                 case "REPORT", "ANALYSIS" -> formatReportResult(intentCode, resultData);
@@ -433,12 +438,12 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
 
     // ==================== 原料/库存 格式化 ====================
 
-    private String formatMaterialResult(String intentCode, Object resultData) {
+    private String formatMaterialResult(String intentCode, Object resultData, boolean showPrices) {
         Map<String, Object> data = asMap(resultData);
         if (data == null) return null;
 
         return switch (intentCode) {
-            case "MATERIAL_BATCH_QUERY", "MATERIAL_STOCK_QUERY" -> formatMaterialList(data);
+            case "MATERIAL_BATCH_QUERY", "MATERIAL_STOCK_QUERY" -> formatMaterialList(data, showPrices);
             case "MATERIAL_BATCH_CREATE" -> formatMaterialCreated(data);
             case "MATERIAL_LOW_STOCK_ALERT" -> formatLowStockAlert(data);
             case "PROCESSING_BATCH_LIST" -> formatProcessingBatchList(data);
@@ -448,7 +453,7 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         };
     }
 
-    private String formatMaterialList(Map<String, Object> data) {
+    private String formatMaterialList(Map<String, Object> data, boolean showPrices) {
         StringBuilder sb = new StringBuilder();
 
         List<Map<String, Object>> content = getList(data, "content");
@@ -484,12 +489,24 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
                     ? (receiptOnly ? "入库数量 " : "账面数量 ") + QUANTITY_FORMATTER.format(quantity) + (unit != null ? unit : "")
                     : "数量未提供";
 
-            sb.append(String.format("%d. %s | %s | %s | %s\n",
+            sb.append(String.format("%d. %s | %s | %s | %s",
                     ++count,
                     batchNumber != null ? batchNumber : "无批号",
                     materialName != null ? materialName : "未知原料",
                     quantityText,
                     status));
+            if (showPrices) {
+                BigDecimal unitPrice = getBigDecimal(item, "unitPrice");
+                BigDecimal totalPrice = getBigDecimal(item, "totalPrice");
+                if (totalPrice == null) totalPrice = getBigDecimal(item, "totalValue");
+                if (unitPrice != null) {
+                    sb.append(String.format(java.util.Locale.ROOT, " | 单价 ¥%,.2f", unitPrice));
+                }
+                if (totalPrice != null) {
+                    sb.append(String.format(java.util.Locale.ROOT, " | 金额 ¥%,.2f", totalPrice));
+                }
+            }
+            sb.append("\n");
         }
 
         return sb.toString();
@@ -1157,9 +1174,28 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         sb.append("\n");
         boolean hasMetrics = false;
 
+        Map<String, Object> outputByUnit = asMap(data.get("outputByUnit"));
+        boolean mixedUnits = Boolean.TRUE.equals(data.get("outputMixedUnits"))
+                || (outputByUnit != null && outputByUnit.size() > 1);
+        String outputUnit = getString(data, "outputUnit");
+        if (outputUnit == null && outputByUnit != null && outputByUnit.size() == 1) {
+            outputUnit = outputByUnit.keySet().iterator().next();
+        }
+        String resolvedUnit = outputUnit != null && !outputUnit.isBlank() ? outputUnit.trim() : "kg";
+
         BigDecimal totalOutput = getBigDecimal(data, "totalOutput");
-        if (totalOutput != null) {
-            sb.append("总产量: ").append(QUANTITY_FORMATTER.format(totalOutput)).append(" kg");
+        if (mixedUnits && outputByUnit != null && !outputByUnit.isEmpty()) {
+            String grouped = outputByUnit.entrySet().stream()
+                    .map(e -> {
+                        BigDecimal val = getBigDecimal(outputByUnit, e.getKey());
+                        return (val != null ? QUANTITY_FORMATTER.format(val) : String.valueOf(e.getValue()))
+                                + " " + e.getKey();
+                    })
+                    .collect(java.util.stream.Collectors.joining(" / "));
+            sb.append("总产量（按单位分别汇总，不混加）: ").append(grouped);
+            hasMetrics = true;
+        } else if (totalOutput != null) {
+            sb.append("总产量: ").append(QUANTITY_FORMATTER.format(totalOutput)).append(" ").append(resolvedUnit);
             hasMetrics = true;
         }
 
@@ -1176,9 +1212,10 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
                         if (output < minOutput) minOutput = output;
                     }
                 }
-                if (maxOutput > 0 && maxDate != null) {
+                if (!mixedUnits && maxOutput > 0 && maxDate != null) {
                     sb.append("\n最高产量: ").append(QUANTITY_FORMATTER.format(maxOutput))
-                      .append(" kg (").append(maxDate.length() >= 10 ? maxDate.substring(5) : maxDate).append(")");
+                      .append(" ").append(resolvedUnit)
+                      .append(" (").append(maxDate.length() >= 10 ? maxDate.substring(5) : maxDate).append(")");
                 }
                 hasMetrics = true;
             }
@@ -1290,11 +1327,14 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         boolean hasMetrics = false;
 
         BigDecimal totalOutput = getBigDecimal(data, "totalOutput");
+        String outputUnit = getString(data, "outputUnit");
+        boolean mixedUnits = Boolean.TRUE.equals(data.get("outputMixedUnits"));
         Double oee = getDouble(data, "equipmentOEE");
         Double avgEff = getDouble(data, "averageEfficiency");
 
-        if (totalOutput != null) {
-            sb.append("总产量: ").append(QUANTITY_FORMATTER.format(totalOutput)).append(" kg");
+        if (totalOutput != null && !mixedUnits) {
+            String unit = outputUnit != null && !outputUnit.isBlank() ? outputUnit.trim() : "kg";
+            sb.append("总产量: ").append(QUANTITY_FORMATTER.format(totalOutput)).append(" ").append(unit);
             hasMetrics = true;
         }
         if (oee != null) {

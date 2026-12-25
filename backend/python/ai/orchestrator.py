@@ -1269,7 +1269,7 @@ class Orchestrator:
         """P1 canary route: single structured routing call + conditional low-effort escalation."""
         from ai.matcher.qwen4_unified import CONFIDENCE_SCORES, decide_unified
 
-        cap = max(int(getattr(self.config, "unified_top_k", 12)), 16)
+        cap = max(6, int(getattr(self.config, "unified_top_k", 10)))
         candidate_rows = [by_code[c] for c in codes[:cap] if c in by_code]
         if not candidate_rows:
             return None

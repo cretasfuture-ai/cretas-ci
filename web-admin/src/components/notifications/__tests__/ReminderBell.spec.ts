@@ -11,6 +11,7 @@ vi.mock('@/store/modules/permission', () => ({
   usePermissionStore: () => ({ getPermissionLevel: (m: string) => levels[m] ?? 'none' }),
 }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (k: string) => k }) }));
 
 import ReminderBell from '../ReminderBell.vue';
 

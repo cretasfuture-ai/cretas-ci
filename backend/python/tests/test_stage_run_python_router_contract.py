@@ -183,10 +183,11 @@ class StageModelGuardTest(unittest.TestCase):
         self.configure()
         for pair in router.ALIYUN_DECISION_PAIRS:
             self.assertIsNone(router._refuse_reason(*pair, workspace=True))
-        first = router._build_chain(router.SLOT.DECISION)[0]
-        self.assertIsNone(router._slot_refuse_reason(router.SLOT.DECISION, *first))
-        self.assertEqual(router._slot_refuse_reason(router.SLOT.CHAT, *first), "provider_disabled")
+        aliyun_first = next(p for p in router._build_chain(router.SLOT.DECISION) if p[0].startswith("aliyun"))
+        self.assertIsNone(router._slot_refuse_reason(router.SLOT.DECISION, *aliyun_first))
+        self.assertEqual(router._slot_refuse_reason(router.SLOT.CHAT, *aliyun_first), "provider_disabled")
         self.assertIsNone(router._refuse_reason("local_canada", "qwen3:8b"))
+        self.assertIsNone(router._refuse_reason("local_canada", "qwen4:35b-a3b"))
 
     def test_stage_off_excludes_all_three_accounts_and_accepts_local(self):
         os.environ["LLM_ALIYUN_DECISION_ENABLED"] = "0"

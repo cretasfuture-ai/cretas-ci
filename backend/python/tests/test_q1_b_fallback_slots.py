@@ -116,18 +116,12 @@ def test_chain_is_b_whitelist_in_order_then_local_ladder(slot):
     assert positions == sorted(positions) and positions[-1] - positions[0] == len(B_ORDER) - 1, chain
     # 14B(Aurora)不在链上; 8B 只出现一次
     assert chain.count(LOCAL8) == 1
-    if slot is SLOT.EXTRACTION:
-        # extraction 不是本地优先: B 打头, B 全在 8B 之前, 8B 垫底
-        assert chain[0] == (B, "qwen4-max"), chain
-        assert chain.index(LOCAL8) > positions[-1] and chain[-1] == LOCAL8, chain
-        assert slot not in llm_router._LOCAL_FIRST_SLOTS
-    else:
-        # simple_text / chart / mapper: Steve 12-01 定保持本地优先 ⇒ 8B 打头, 第二位起是 B 白名单字面顺序
-        assert slot in llm_router._LOCAL_FIRST_SLOTS
-        assert chain[0] == ("local_canada", "qwen3:8b"), chain
-        assert chain[1:1 + len(B_ORDER)] == [
-            ("aliyun_b_vl", "qwen4-max"), ("aliyun_b_vl", "deepseek-v4.1-flash-1017"),
-            ("aliyun_b_vl", "kimi-k3.1-pro"), ("aliyun_b_vl", "deepseek-v4.1-flash")], chain
+    # Lane 9: all Q1 slots (including extraction) are local-first; 14B(Aurora) stays excluded and 8B appears once.
+    assert slot in llm_router._LOCAL_FIRST_SLOTS
+    assert chain[0] == ("local_canada", "qwen3:8b"), chain
+    assert chain[1:1 + len(B_ORDER)] == [
+        ("aliyun_b_vl", "qwen4-max"), ("aliyun_b_vl", "deepseek-v4.1-flash-1017"),
+        ("aliyun_b_vl", "kimi-k3.1-pro"), ("aliyun_b_vl", "deepseek-v4.1-flash")], chain
 
 
 @pytest.mark.parametrize("slot", Q1_SLOTS, ids=lambda s: s.value)
@@ -206,8 +200,14 @@ def test_cached_quota_exhaustion_prefers_qwen4_35b_before_local(wire, slot, olde
         wire["mode"][(f"aliyun_{team}_vl", "qwen4-35b-a3b")] = "ok"
     wire["mode"][LOCAL8] = "ok"
 
+    # Lane 9: CHAT/EXTRACTION are local-first, so local answers immediately when healthy;
+    # cloud fallback prefers C qwen4-35b-a3b when local is unavailable.
     assert _call(slot)["choices"][0]["message"]["content"] == GOOD
-    assert wire["sent"] == [("aliyun_c_vl", "qwen4-35b-a3b")]
+    assert wire["sent"] == [LOCAL8]
+    wire["sent"].clear()
+    wire["mode"][LOCAL8] = "unreachable"
+    assert _call(slot)["choices"][0]["message"]["content"] == GOOD
+    assert wire["sent"] == [LOCAL8, ("aliyun_c_vl", "qwen4-35b-a3b")]
 
 
 @pytest.mark.parametrize("slot", [SLOT.CHAT, SLOT.EXTRACTION], ids=lambda s: s.value)
@@ -340,7 +340,22 @@ def test_insights_review_quota_exhaustion_goes_c_then_b_35b_before_local8(
     wire["mode"][LOCAL8] = "ok"
 
     assert _call(slot)["choices"][0]["message"]["content"] == GOOD
-    assert wire["sent"] == expected_tail
+    if slot is SLOT.INSIGHTS:
+        # Lane 9: INSIGHTS is local-first; verify cloud C->B 35B fallback order when local is unreachable.
+        assert wire["sent"] == [LOCAL8]
+        wire["sent"].clear()
+        wire["mode"][LOCAL8] = "unreachable"
+        llm_router._CB_FAILURES.clear()
+        llm_router._CB_LAST_FAIL.clear()
+        if c_35b == "ok" or b_35b == "ok":
+            assert _call(slot)["choices"][0]["message"]["content"] == GOOD
+            assert wire["sent"] == [LOCAL8, *expected_tail]
+        else:
+            with pytest.raises(llm_router.LLMChainExhausted):
+                _call(slot)
+            assert wire["sent"] == [LOCAL8, *expected_tail[:-1]]
+    else:
+        assert wire["sent"] == expected_tail
 
 
 IMAGE_PAYLOAD = {"messages": [{"role": "user", "content": [
@@ -515,12 +530,20 @@ def test_no_slot_chain_contains_a_paid_model_or_flash():
 
 @pytest.mark.parametrize("slot", [SLOT.INSIGHTS, SLOT.REVIEW], ids=lambda s: s.value)
 def test_insights_and_review_chain_is_b_then_c_b_35b_then_local8(slot):
-    assert _chain(slot) == [
-        ("aliyun_b_vl", "qwen4-max"), ("aliyun_b_vl", "deepseek-v4.1-flash-1017"),
-        ("aliyun_b_vl", "kimi-k3.1-pro"), ("aliyun_b_vl", "deepseek-v4.1-flash"),
-        ("aliyun_c_vl", "qwen4-35b-a3b"), ("aliyun_b_vl", "qwen4-35b-a3b"),
-        ("local_canada", "qwen3:8b"),
-    ]
+    if slot is SLOT.INSIGHTS:
+        assert _chain(slot) == [
+            ("local_canada", "qwen3:8b"),
+            ("aliyun_b_vl", "qwen4-max"), ("aliyun_b_vl", "deepseek-v4.1-flash-1017"),
+            ("aliyun_b_vl", "kimi-k3.1-pro"), ("aliyun_b_vl", "deepseek-v4.1-flash"),
+            ("aliyun_c_vl", "qwen4-35b-a3b"), ("aliyun_b_vl", "qwen4-35b-a3b"),
+        ]
+    else:
+        assert _chain(slot) == [
+            ("aliyun_b_vl", "qwen4-max"), ("aliyun_b_vl", "deepseek-v4.1-flash-1017"),
+            ("aliyun_b_vl", "kimi-k3.1-pro"), ("aliyun_b_vl", "deepseek-v4.1-flash"),
+            ("aliyun_c_vl", "qwen4-35b-a3b"), ("aliyun_b_vl", "qwen4-35b-a3b"),
+            ("local_canada", "qwen3:8b"),
+        ]
     assert not [p for p in _chain(slot) if p[0].startswith("aurora")]
 
 
@@ -532,6 +555,7 @@ def test_every_default_chain_entry_is_allowlisted_aliyun_or_local_canada():
         ("aliyun_b_vl", "kimi-k3.1-pro"), ("aliyun_b_vl", "deepseek-v4.1-flash"),
         ("aliyun_c_vl", "kimi-k3.1-pro"), ("aliyun_c_vl", "qwen3.8-max-0902"),
         ("local_canada", "qwen3:8b"),
+        ("local_canada", "qwen4:35b-a3b"),
     }
     qwen4_text_fallback = {(f"aliyun_{team}_vl", "qwen4-35b-a3b") for team in ("c", "b")}
     seen = 0

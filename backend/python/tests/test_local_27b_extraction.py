@@ -23,9 +23,10 @@ def test_enabled_model_is_scoped_to_chat_and_insights(configured_router):
     for slot in (router.SLOT.EXTRACTION, router.SLOT.SIMPLE_TEXT, router.SLOT.CHART, router.SLOT.MAPPER, router.SLOT.REVIEW,
                  router.SLOT.REASONING, router.SLOT.DECISION, router.SLOT.VL, router.SLOT.WAREHOUSE_VL):
         assert P27 not in router.SLOT_MODELS[slot], slot
-    assert router.SLOT_MODELS[router.SLOT.EXTRACTION][-1] == P8
+    assert router.SLOT_MODELS[router.SLOT.EXTRACTION][0] == P8
     for slot in (router.SLOT.CHAT, router.SLOT.INSIGHTS):
-        assert router.SLOT_MODELS[slot][-2:] == [P27, P8], slot
+        chain = router.SLOT_MODELS[slot]
+        assert chain[0] == P8 and chain[-1] == P27, slot
 
 
 def test_cloud_off_extraction_is_8b_only_and_the_other_27b_slots_keep_the_27b(configured_router, monkeypatch):
@@ -57,13 +58,16 @@ def test_extraction_call_never_reaches_the_27b(configured_router, monkeypatch, c
     local = [(pair, cap) for pair, cap in attempts if pair[0] == P8[0]]
     assert local == [(P8, 8)]
     assert body['model'] == P8[1]
-    assert (len(attempts) > 1) == (cloud == 'on')  # cloud on: the cloud hops were really tried before the 8B
+    # Lane 9: EXTRACTION is local-first, so healthy 8B answers in a single hop regardless of cloud flag.
+    assert attempts == [(P8, 8)]
+    assert all(pair != P27 for pair, _ in attempts)
 
 
 @pytest.mark.parametrize('outcome', ['success', 'timeout'])
 def test_insights_uses_c_b_35b_then_27b_then_8b(configured_router, monkeypatch, outcome):
-    """PHASE 1b: INSIGHTS 云端全败后先 27B(与 8B 同一 8 秒上限, 该槽单跳 30-60 秒), 再 8B。"""
+    """Preserve the legacy cloud -> C/B 35B -> 27B -> 8B fallback contract when INSIGHTS is not local-first."""
     router = configured_router
+    monkeypatch.setattr(router, '_LOCAL_FIRST_SLOTS', router._LOCAL_FIRST_SLOTS - {router.SLOT.INSIGHTS})
     attempts = []
 
     async def post(url, json, timeout, **kwargs):
@@ -219,6 +223,7 @@ def configured_router(monkeypatch):
 @pytest.mark.parametrize('outcome', ['success', 'cold', 'timeout'])
 def test_configured_27b_uses_real_chain_and_falls_back(configured_router, monkeypatch, slot_name, outcome):
     router = configured_router
+    monkeypatch.setattr(router, '_LOCAL_FIRST_SLOTS', router._LOCAL_FIRST_SLOTS - {router.SLOT.CHAT})
     slot = getattr(router.SLOT, slot_name)
     attempts = []
 
@@ -251,6 +256,7 @@ def test_configured_27b_uses_real_chain_and_falls_back(configured_router, monkey
 ])
 def test_27b_budget_accounts_for_time_already_spent_on_cloud(configured_router, monkeypatch, slot_name, elapsed, cap):
     router = configured_router
+    monkeypatch.setattr(router, '_LOCAL_FIRST_SLOTS', router._LOCAL_FIRST_SLOTS - {router.SLOT.CHAT})
     clock = mock.Mock(wraps=router.time)
     clock.monotonic.return_value = 0.0
     monkeypatch.setattr(router, 'time', clock)
@@ -276,6 +282,7 @@ def test_27b_budget_accounts_for_time_already_spent_on_cloud(configured_router, 
 @pytest.mark.parametrize('warm', [False, True])
 def test_chat_stream_bounds_first_content_and_can_continue_after_it(configured_router, monkeypatch, warm):
     router = configured_router
+    monkeypatch.setattr(router, '_LOCAL_FIRST_SLOTS', router._LOCAL_FIRST_SLOTS - {router.SLOT.CHAT})
     monkeypatch.setattr(router, '_LOCAL_27B_ATTEMPT_TIMEOUT_S', 0.05)
     attempts = []
 
@@ -316,6 +323,7 @@ def test_chat_busy_wait_and_27b_window_share_one_local_budget(configured_router,
     Local tier wall time stays <= LLM_LOCAL_BUSY_WAIT_S + one 8B attempt, with or without 27B.
     """
     router = configured_router
+    monkeypatch.setattr(router, '_LOCAL_FIRST_SLOTS', router._LOCAL_FIRST_SLOTS - {router.SLOT.CHAT})
     monkeypatch.setenv('LLM_LOCAL_BUSY_WAIT_S', '6')
     monkeypatch.setattr(router, '_local_inflight', {})
     now = [0.0]
@@ -369,6 +377,7 @@ def test_chat_busy_wait_and_27b_window_share_one_local_budget(configured_router,
 def test_router_sends_its_own_attempt_timeout_to_the_local_proxy_only(configured_router, monkeypatch):
     """入口: call_chain。发给 mini 的每次非流式请求带上本次尝试的超时; 发给别家的不带。"""
     router, seen = configured_router, []
+    monkeypatch.setattr(router, '_LOCAL_FIRST_SLOTS', router._LOCAL_FIRST_SLOTS - {router.SLOT.INSIGHTS})
 
     async def post(url, json, timeout, headers=None, **_):
         account = url.split('/')[3]
@@ -395,6 +404,7 @@ def test_proxy_busy_is_not_a_breaker_failure_but_real_failures_are(configured_ro
     别的 503 / 504 照旧记, 连续 2 次后 60 秒内不再发 (阴性对照)。12-14 线上: 决策层全走本地 8B,
     并发下两次排队超时就熔断, 之后全部退成点按钮。"""
     router, sent = configured_router, []
+    monkeypatch.setattr(router, '_LOCAL_FIRST_SLOTS', router._LOCAL_FIRST_SLOTS - {router.SLOT.INSIGHTS})
 
     async def post(url, json, timeout, headers=None, **_):
         account = url.split('/')[3]

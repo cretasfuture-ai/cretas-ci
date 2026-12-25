@@ -6,11 +6,20 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
-import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 const harness = vi.hoisted(() => ({
   getQualityHoldSettings: vi.fn(),
   updateQualityHoldSettings: vi.fn(),
+}));
+
+vi.mock('../../systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 
 vi.mock('@/api/qualityHoldSettings', () => ({
@@ -32,7 +41,7 @@ function settings(value: 'WHOLE_PLAN' | 'AFFECTED_BATCH_ONLY') {
 function mountCard(canWrite: boolean) {
   return mount(QualityHoldScopeSettings, {
     props: { factoryId: 'F006', canWrite },
-    global: { plugins: [ElementPlus] },
+    global: { stubs: nuxtPilotStubs },
   });
 }
 
@@ -48,7 +57,7 @@ describe('QualityHoldScopeSettings', () => {
     await flushPromises();
     expect(harness.getQualityHoldSettings).toHaveBeenCalledWith('F006');
     const whole = w.get('[data-testid="hold-scope-WHOLE_PLAN"]');
-    expect(whole.classes()).toContain('is-checked');
+    expect((whole.get('input').element as HTMLInputElement).checked).toBe(true);
     expect(whole.text()).toContain('整个计划的货都扣下待检');
     expect(whole.text()).toContain('系统默认');
     expect(w.get('[data-testid="hold-scope-AFFECTED_BATCH_ONLY"]').text()).not.toContain('系统默认');
@@ -67,7 +76,7 @@ describe('QualityHoldScopeSettings', () => {
     await flushPromises();
     expect(harness.updateQualityHoldSettings).toHaveBeenCalledTimes(1);
     expect(harness.updateQualityHoldSettings).toHaveBeenCalledWith('F006', 'AFFECTED_BATCH_ONLY');
-    expect(w.get('[data-testid="hold-scope-AFFECTED_BATCH_ONLY"]').classes()).toContain('is-checked');
+    expect((w.get('[data-testid="hold-scope-AFFECTED_BATCH_ONLY"] input').element as HTMLInputElement).checked).toBe(true);
   });
 
   it('without write permission shows no save button and never writes', async () => {

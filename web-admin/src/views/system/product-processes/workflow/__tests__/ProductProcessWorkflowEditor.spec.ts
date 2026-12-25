@@ -1,7 +1,22 @@
 import { flushPromises, shallowMount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import { i18n, loadLocaleModule } from '@/i18n';
+
+const feedbackMocks = vi.hoisted(() => ({
+  notify: {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+  },
+  confirmBox: vi.fn(),
+  alertBox: vi.fn(),
+  promptBox: vi.fn(),
+}));
+
+vi.mock('../../../systemFeedback', () => ({
+  useSystemFeedback: () => feedbackMocks,
+}));
 import ProductProcessWorkflowEditor from '../ProductProcessWorkflowEditor.vue';
 import WorkProcessAIChatPanel from '@/views/system/components/WorkProcessAIChatPanel.vue';
 import { BOM_OVERLAY_PREFIX, isBomOverlayNode, stripBomOverlay, stripBomOverlayEdges } from '../bomOverlay';
@@ -271,6 +286,12 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.clearAllMocks();
+    feedbackMocks.notify.success.mockReset();
+    feedbackMocks.notify.error.mockReset();
+    feedbackMocks.notify.warning.mockReset();
+    feedbackMocks.notify.info.mockReset();
+    feedbackMocks.confirmBox.mockReset().mockResolvedValue('confirm');
+    feedbackMocks.alertBox.mockReset().mockResolvedValue('confirm');
     flowState.viewport = { x: 0, y: 0, zoom: 1 };
     flowState.fitViewCalls = [];
     flowState.setViewportCalls = [];
@@ -402,7 +423,7 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
     apiMocks.post.mockResolvedValue({ data: { reply: '已生成可审核的 Workflow 本地补丁', diffs: [{
       type: 'PRODUCT_PROCESS_WORKFLOW_SPEC', params: { spec }, description: '已生成可审核的 Workflow 本地补丁',
     }] } });
-    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    const confirm = feedbackMocks.confirmBox.mockResolvedValue('confirm');
     const wrapper = await mountEditorWrapper(false, true);
     const vm = wrapper.vm as unknown as EditorVm;
     const panel = wrapper.getComponent(WorkProcessAIChatPanel);
@@ -857,7 +878,7 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
   });
 
   it('deletes a batch-selected Cell and every touching link in one undo snapshot', async () => {
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    feedbackMocks.confirmBox.mockResolvedValue('confirm');
     const vm = await mountEditor();
     vm.openAddProcess('raw');
     vm.selectedWorkProcessId = 'WP-PACK';
@@ -917,8 +938,8 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
     };
 
     it('承载点1 单个删: 删唯一产出 Cell 被拦, 端口与 Cell 都还在', async () => {
-      const alert = vi.spyOn(ElMessageBox, 'alert').mockResolvedValue('confirm');
-      vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+      const alert = feedbackMocks.alertBox.mockResolvedValue('confirm');
+      feedbackMocks.confirmBox.mockResolvedValue('confirm');
       const { vm, processId, outCellId } = await buildOneProcess();
 
       vm.removeNode(outCellId);
@@ -930,8 +951,8 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
     });
 
     it('承载点2 框选批量删: 同样被拦', async () => {
-      const alert = vi.spyOn(ElMessageBox, 'alert').mockResolvedValue('confirm');
-      vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+      const alert = feedbackMocks.alertBox.mockResolvedValue('confirm');
+      feedbackMocks.confirmBox.mockResolvedValue('confirm');
       const { vm, processId, outCellId } = await buildOneProcess();
       const cell = vm.flowNodes.find((n) => n.id === outCellId);
       cell!.selected = true;
@@ -945,7 +966,7 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
     });
 
     it('承载点3 删那根产出连线: 同样被拦', async () => {
-      const alert = vi.spyOn(ElMessageBox, 'alert').mockResolvedValue('confirm');
+      const alert = feedbackMocks.alertBox.mockResolvedValue('confirm');
       const { vm, processId, outPortId } = await buildOneProcess();
       const edge = vm.flowEdges.find((e) => e.sourceHandle === outPortId);
       if (!edge) throw new Error('Expected the process→output edge');
@@ -958,7 +979,7 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
     });
 
     it('放行对照: 连整个工序 Cell 一起删, 不该被这条规则拦住', async () => {
-      vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+      feedbackMocks.confirmBox.mockResolvedValue('confirm');
       const { vm, processId, outCellId } = await buildOneProcess();
       const proc = vm.flowNodes.find((n) => n.id === processId);
       const cell = vm.flowNodes.find((n) => n.id === outCellId);
@@ -1208,7 +1229,7 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
   });
 
   it('warns and does nothing when a material Cell has no owning process OUTPUT port', async () => {
-    const warnSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => undefined);
+    const warnSpy = feedbackMocks.notify.warning;
     const vm = await mountEditor();
     const rawNode = vm.flowNodes.find((node) => node.data.kind === 'RAW_MATERIAL');
     if (!rawNode) throw new Error('Expected raw material node');
@@ -1236,7 +1257,7 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
   });
 
   it('rejects an invalid output SKU without changing the port or material Cell', async () => {
-    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined);
+    const errorSpy = feedbackMocks.notify.error;
     const vm = await mountEditor();
     const { process, port, material } = addSecondOutput(vm);
     const originalPort = { ...port };
@@ -1321,7 +1342,7 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
   });
 
   it('changes the current Workflow output snapshot when a process output selects a finished SKU', async () => {
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    feedbackMocks.confirmBox.mockResolvedValue('confirm');
     const vm = await mountEditor();
     const workProcess = vm.workProcessOptions.find((option) => option.id === 'WP-PACK');
     if (!workProcess) throw new Error('Expected work process option');
@@ -1337,7 +1358,7 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
     await vm.selectOutputSku(process.id, port.id, 'SKU-FINISHED');
     await flushPromises();
 
-    expect(ElMessageBox.confirm).toHaveBeenCalledWith(
+    expect(feedbackMocks.confirmBox).toHaveBeenCalledWith(
       expect.stringContaining('将这个产出 Cell 改为成品并绑定所选 SKU'),
       '产出类型不一致',
       expect.any(Object),
@@ -1372,7 +1393,7 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
   });
 
   it('changes the same Workflow snapshot when a semi-finished Cell selects a finished SKU', async () => {
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    feedbackMocks.confirmBox.mockResolvedValue('confirm');
     const vm = await mountEditor();
     const workProcess = vm.workProcessOptions.find((option) => option.id === 'WP-PACK');
     if (!workProcess) throw new Error('Expected work process option');
@@ -1395,7 +1416,7 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
   });
 
   it('keeps the Workflow unchanged when an output-kind selection is cancelled', async () => {
-    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel');
+    feedbackMocks.confirmBox.mockRejectedValue('cancel');
     const vm = await mountEditor();
     const workProcess = vm.workProcessOptions.find((option) => option.id === 'WP-PACK');
     if (!workProcess) throw new Error('Expected work process option');
@@ -1443,7 +1464,7 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
   });
 
   it('rejects a duplicate raw material even if a stale picker bypasses candidate filtering', async () => {
-    const warnSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => undefined);
+    const warnSpy = feedbackMocks.notify.warning;
     const vm = await mountEditor();
     vm.addStandaloneRaw();
     const secondRaw = vm.flowNodes.filter((node) => node.data.kind === 'RAW_MATERIAL')[1];
@@ -1518,7 +1539,7 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
   });
 
   it('confirms a changed output kind, converts conflicting Cells, and unbinds their SKU and unit', async () => {
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    feedbackMocks.confirmBox.mockResolvedValue('confirm');
     const vm = await mountEditor();
     vm.openAddProcess('raw');
     vm.selectedWorkProcessId = 'WP-PACK';
@@ -1534,7 +1555,7 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
     vm.processEditForm.defaultOutputMaterialKind = 'SEMI_FINISHED';
     await vm.saveQuickEditProcess();
 
-    expect(ElMessageBox.confirm).toHaveBeenCalledWith(
+    expect(feedbackMocks.confirmBox).toHaveBeenCalledWith(
       expect.stringContaining('将改为半成品并解绑现有 成品 SKU'),
       '确认修改产出类型',
       expect.any(Object),
@@ -1552,7 +1573,7 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
   });
 
   it('does not update process master data or Workflow when output-kind confirmation is cancelled', async () => {
-    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel');
+    feedbackMocks.confirmBox.mockRejectedValue('cancel');
     const vm = await mountEditor();
     vm.openAddProcess('raw');
     vm.selectedWorkProcessId = 'WP-PACK';
@@ -1795,7 +1816,7 @@ describe('ProductProcessWorkflowEditor process branch integration', () => {
     // 4) removeNode 对浮层 cell 是纯 no-op: 不弹确认框, 节点原样还在
     // (确认框 resolve 成功仅为万一测到的是移除前的代码时不挂起 promise, 不影响本用例
     // 的断言重点——重点是 confirm 压根不该被调用)
-    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    const confirmSpy = feedbackMocks.confirmBox.mockResolvedValue('confirm');
     const countBeforeRemove = vm.flowNodes.length;
     vm.removeNode(auxCell.id);
     expect(confirmSpy).not.toHaveBeenCalled();
@@ -1989,9 +2010,10 @@ async function mountEditorWrapper(rawOwnerMode = false, realAiPanel = false, can
     },
     global: realAiPanel ? { stubs: {
       WorkProcessAIChatPanel: false,
-      ElPopover: { template: '<div><slot name="reference"/><slot/></div>' },
-      ElButton: { template: '<button><slot/></button>' },
-      ElInput: { props: ['modelValue'], emits: ['update:modelValue'], template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />' },
+      CompatPopover: { template: '<div><slot name="reference"/><slot/></div>' },
+      CompatButton: { props: ['disabled'], template: '<button type="button" :disabled="disabled || undefined"><slot/></button>' },
+      CompatInput: { props: ['modelValue'], emits: ['update:modelValue'], template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />' },
+      CompatTooltip: { template: '<span><slot/></span>' },
     } } : {},
   });
   mountedWrappers.push(wrapper);

@@ -49,15 +49,15 @@
       <span class="kind-mark">{{ kindMark }}</span>
       <div class="kind-label">{{ kindLabel }}</div>
       <div class="heading-actions">
-        <el-tag size="small" :type="data.skuId ? 'success' : 'warning'">
+        <CompatTag size="small" :type="data.skuId ? 'success' : 'warning'">
           {{ data.skuId ? t('production.workflow_ui.bound') : t('production.workflow_ui.unbound') }}
-        </el-tag>
-        <el-tag
+        </CompatTag>
+        <CompatTag
           v-if="data.inputSource === 'EXTERNAL'"
           size="small"
           type="info"
           data-testid="external-source-badge"
-        >{{ t('production.workflow_ui.external_source') }}</el-tag>
+        >{{ t('production.workflow_ui.external_source') }}</CompatTag>
         <button
           v-if="canWrite && data.skuId && (kind === 'SEMI_FINISHED' || kind === 'FINISHED_GOOD')"
           type="button"
@@ -91,26 +91,89 @@
       data-testid="raw-segment-filter-shell"
       @wheel.stop
     >
-      <el-cascader
-        ref="rawSegmentCascaderRef"
-        v-model="selectedRawSegmentPath"
-        class="raw-category-filter"
-        :options="rawMaterialSegments"
-        :props="rawSegmentCascaderProps"
-        :placeholder="t('production.workflow_ui.filter_segment_ph')"
-        filterable
-        clearable
-        size="small"
-        :teleported="false"
-        popper-class="workflow-raw-segment-popper nowheel nodrag"
-        data-testid="raw-segment-filter"
-        @change="handleRawSegmentChange"
-        @visible-change="handleRawSegmentVisibleChange"
+      <div class="raw-category-control">
+        <button
+          type="button"
+          class="raw-category-filter nodrag nowheel"
+          :class="{ 'is-empty': !selectedRawSegmentLabel, 'is-open': rawSegmentDropdownVisible }"
+          data-testid="raw-segment-filter"
+          :aria-expanded="rawSegmentDropdownVisible"
+          aria-haspopup="listbox"
+          @click.stop="toggleRawSegmentDropdown()"
+          @keydown.esc.stop="closeRawSegmentDropdown"
+        >
+          <span class="raw-category-filter__label" :title="selectedRawSegmentLabel || undefined">
+            {{ selectedRawSegmentLabel || t('production.workflow_ui.filter_segment_ph') }}
+          </span>
+          <span class="raw-category-filter__caret" aria-hidden="true">▾</span>
+        </button>
+        <button
+          v-if="selectedRawSegmentPath.length > 0"
+          type="button"
+          class="raw-category-clear nodrag"
+          data-testid="raw-segment-filter-clear"
+          :aria-label="t('common.action.clear')"
+          @click.stop="clearRawSegmentPath"
+        >×</button>
+      </div>
+      <div
+        v-if="rawSegmentDropdownVisible"
+        class="workflow-raw-segment-popper nowheel nodrag"
+        role="listbox"
+        data-testid="raw-segment-popper"
+        @pointerdown.stop
+        @mousedown.stop
+        @wheel.stop
         @keydown.esc.stop="closeRawSegmentDropdown"
-      />
+      >
+        <div class="raw-segment-search" @click.stop @keydown.stop>
+          <CompatInput
+            v-model="rawSegmentSearch"
+            size="small"
+            clearable
+            data-testid="raw-segment-search"
+            :placeholder="t('production.workflow_ui.filter_segment_ph')"
+          />
+        </div>
+        <div v-if="rawSegmentSearch.trim()" class="raw-segment-search-list">
+          <button
+            v-for="entry in filteredSegmentEntries"
+            :key="entry.path.join('/')"
+            type="button"
+            class="raw-segment-item"
+            :class="{ 'is-selected': entry.path.join('/') === selectedRawSegmentPath.join('/') }"
+            :data-testid="`raw-segment-option-${entry.code}`"
+            @click.stop="selectRawSegment(entry.path, false)"
+          >{{ entry.fullLabel }}</button>
+          <div v-if="filteredSegmentEntries.length === 0" class="raw-segment-empty">—</div>
+        </div>
+        <div v-else class="raw-segment-columns">
+          <div
+            v-for="(column, levelIndex) in segmentColumns"
+            :key="levelIndex"
+            class="raw-segment-col"
+          >
+            <button
+              v-for="node in column"
+              :key="node.segmentCode"
+              type="button"
+              class="raw-segment-item"
+              :class="{
+                'is-selected': selectedRawSegmentPath[levelIndex] === node.segmentCode,
+                'is-active': activeRawSegmentPath[levelIndex] === node.segmentCode,
+              }"
+              :data-testid="`raw-segment-option-${node.segmentCode}`"
+              @click.stop="selectRawSegmentAtLevel(levelIndex, node)"
+            >
+              <span>{{ node.segmentLabel }}</span>
+              <span v-if="node.children?.length" aria-hidden="true">›</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <el-select
+    <CompatSelect
       v-if="showRawBindingPicker"
       ref="rawSelectorRef"
       class="nodrag nowheel raw-selector"
@@ -122,25 +185,25 @@
       popper-class="workflow-raw-selector-popper nowheel nodrag"
       :filter-method="handleRawFilter"
       @visible-change="handleRawVisibleChange"
-      @change="handleSelectRawSku"
+      @change="(value) => handleSelectRawSku(String(value ?? ''))"
     >
-      <el-option-group v-if="bomRawOptions.length > 0" :label="t('production.workflow_ui.bom_raw_group')" data-testid="bom-raw-group">
-        <el-option
+      <CompatOptionGroup v-if="bomRawOptions.length > 0" :label="t('production.workflow_ui.bom_raw_group')" data-testid="bom-raw-group">
+        <CompatOption
           v-for="option in filteredBomRawOptions"
           :key="option.id"
           :label="`${option.code ? `${option.code} — ` : ''}${option.name} · ${option.unit || '-'}`"
           :value="option.id"
         />
-      </el-option-group>
-      <el-option-group :label="otherRawGroupLabel" data-testid="other-raw-group">
-        <el-option
+      </CompatOptionGroup>
+      <CompatOptionGroup :label="otherRawGroupLabel" data-testid="other-raw-group">
+        <CompatOption
           v-for="option in filteredOtherRawOptions"
           :key="option.id"
           :label="`${option.code ? `${option.code} — ` : ''}${option.name} · ${option.unit || '-'}`"
           :value="option.id"
         />
-      </el-option-group>
-    </el-select>
+      </CompatOptionGroup>
+    </CompatSelect>
     <WorkflowSkuPicker
       v-if="(kind === 'SEMI_FINISHED' || kind === 'FINISHED_GOOD') && !isByproduct && canWrite"
       class="sku-selector"
@@ -180,7 +243,7 @@
       </p>
       <!-- 与抽屉同一条纪律(owner 2026-09-01「说法太复杂了」): 卡片上只留结论, 推导在 types.ts。 -->
       <p class="rework-config__scope">{{ t('production.workflow_ui.rework_scope_note') }}</p>
-      <el-button
+      <CompatButton
         v-if="canWrite"
         size="small"
         type="primary"
@@ -188,7 +251,7 @@
         class="nodrag"
         data-testid="configure-rework"
         @click.stop="emit('configureRework')"
-      >{{ t('production.workflow_ui.configure_rework') }}</el-button>
+      >{{ t('production.workflow_ui.configure_rework') }}</CompatButton>
     </div>
 
     <!--
@@ -197,7 +260,7 @@
       所以这里不能复用上面的 WorkflowSkuPicker(那份是产品档案)。
     -->
     <template v-if="isByproduct && canWrite">
-      <el-select
+      <CompatSelect
         v-if="byproductOptions.length > 0"
         class="nodrag nowheel sku-selector"
         data-testid="byproduct-material-select"
@@ -207,15 +270,15 @@
         size="small"
         :teleported="false"
         popper-class="nowheel nodrag"
-        @change="(value: string) => emit('selectByproductSku', value)"
+        @change="(value) => emit('selectByproductSku', String(value ?? ''))"
       >
-        <el-option
+        <CompatOption
           v-for="option in byproductOptions"
           :key="option.id"
           :label="`${option.code ? `${option.code} — ` : ''}${option.name} · ${option.unit || '-'}`"
           :value="option.id"
         />
-      </el-select>
+      </CompatSelect>
       <!--
         ⛔ 防呆规则 5(死胡同必须变成导航或解释): 档案里一个物料都没勾「这是副产」时,
         给的是解释 + 去处, 不是一个空下拉。这条判据继承自已删的 ByproductBindingDialog
@@ -229,13 +292,13 @@
       -->
       <div v-else class="byproduct-empty" data-testid="byproduct-material-empty">
         {{ t('production.workflow_ui.byproduct_empty_text') }}
-        <el-button
+        <CompatButton
           text
           type="primary"
           size="small"
           data-testid="byproduct-quick-mark"
           @click="emit('quickMarkByproduct')"
-        >{{ t('production.workflow_ui.byproduct_quick_mark_btn') }}</el-button>
+        >{{ t('production.workflow_ui.byproduct_quick_mark_btn') }}</CompatButton>
       </div>
     </template>
 
@@ -250,7 +313,7 @@
       data-testid="bom-status-bubble"
     >
       <span class="bom-status-bubble__text">{{ bomStatusText }}</span>
-      <el-button
+      <CompatButton
         v-if="bomStatusCanActivate"
         text
         type="primary"
@@ -258,18 +321,18 @@
         :loading="bomStatusActivating"
         data-testid="bom-status-bubble-activate"
         @click.stop="emit('activateBomDraft')"
-      >{{ t('production.workflow_ui.activate') }}</el-button>
+      >{{ t('production.workflow_ui.activate') }}</CompatButton>
     </div>
 
     <div v-if="kind !== 'FINISHED_GOOD' && canWrite" class="node-actions nodrag">
-      <el-button
+      <CompatButton
         v-if="kind === 'RAW_MATERIAL' && data.skuId && !rawBindingEditing"
         text
         size="small"
         data-testid="change-raw-material"
         @click="rawBindingEditing = true"
-      >{{ t('production.workflow_ui.change_raw_material') }}</el-button>
-      <el-button size="small" text type="primary" @click="emit('addNext')">{{ t('production.workflow_ui.add_next_process') }}</el-button>
+      >{{ t('production.workflow_ui.change_raw_material') }}</CompatButton>
+      <CompatButton size="small" text type="primary" @click="emit('addNext')">{{ t('production.workflow_ui.add_next_process') }}</CompatButton>
     </div>
   </div>
 </template>
@@ -277,8 +340,16 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Handle, Position } from '@vue-flow/core';
+import {
+  CompatButton,
+  CompatInput,
+  CompatOption,
+  CompatOptionGroup,
+  CompatSelect,
+  CompatTag,
+} from '@/components/compat';
 import { PACK_OVERLAY_TARGET_HANDLE } from './bomOverlay';
-import { usePinyinFilter } from './pinyinInitials';
+import { matchesSearchText, usePinyinFilter } from './pinyinInitials';
 import {
   filterRawMaterialsBySegment,
   type MaterialSegmentNode,
@@ -380,21 +451,12 @@ const emit = defineEmits<{
 }>();
 
 const selectedRawSegmentPath = ref<string[]>([]);
+const activeRawSegmentPath = ref<string[]>([]);
+const rawSegmentSearch = ref('');
 const rawBindingEditing = ref(false);
 const materialNodeRef = ref<HTMLElement | null>(null);
 const rawSegmentDropdownVisible = ref(false);
-interface CascaderExpose {
-  togglePopperVisible: (visible?: boolean) => void;
-}
-const rawSegmentCascaderRef = ref<CascaderExpose | null>(null);
 const rawSelectorRef = ref<{ blur: () => void } | null>(null);
-const rawSegmentCascaderProps = {
-  value: 'segmentCode',
-  label: 'segmentLabel',
-  children: 'children',
-  emitPath: true,
-  checkStrictly: true,
-};
 const rawCandidateOptions = computed(() => filterRawMaterialsBySegment(
   props.rawMaterialOptions,
   props.rawMaterialSegments,
@@ -408,18 +470,104 @@ const showRawBindingPicker = computed(() => (
   && (!props.data.skuId || rawBindingEditing.value)
 ));
 
+interface SegmentEntry {
+  code: string;
+  label: string;
+  fullLabel: string;
+  path: string[];
+  hasChildren: boolean;
+}
+
+function flattenSegments(nodes: MaterialSegmentNode[], parentPath: string[] = [], parentLabels: string[] = []): SegmentEntry[] {
+  const result: SegmentEntry[] = [];
+  for (const node of nodes) {
+    const path = [...parentPath, node.segmentCode];
+    const labels = [...parentLabels, node.segmentLabel];
+    const hasChildren = Boolean(node.children?.length);
+    result.push({
+      code: node.segmentCode,
+      label: node.segmentLabel,
+      fullLabel: labels.join(' / '),
+      path,
+      hasChildren,
+    });
+    if (hasChildren) {
+      result.push(...flattenSegments(node.children || [], path, labels));
+    }
+  }
+  return result;
+}
+
+const allSegmentEntries = computed(() => flattenSegments(props.rawMaterialSegments));
+const selectedRawSegmentLabel = computed(() => {
+  if (!selectedRawSegmentPath.value.length) return '';
+  const labels: string[] = [];
+  let levelNodes = props.rawMaterialSegments;
+  for (const code of selectedRawSegmentPath.value) {
+    const match = levelNodes.find((item) => item.segmentCode === code);
+    if (!match) break;
+    labels.push(match.segmentLabel);
+    levelNodes = match.children || [];
+  }
+  return labels.join(' / ');
+});
+const filteredSegmentEntries = computed(() => {
+  const keyword = rawSegmentSearch.value.trim();
+  if (!keyword) return allSegmentEntries.value;
+  return allSegmentEntries.value.filter((entry) => (
+    matchesSearchText(keyword, entry.fullLabel) || matchesSearchText(keyword, entry.code)
+  ));
+});
+const segmentColumns = computed<MaterialSegmentNode[][]>(() => {
+  const columns: MaterialSegmentNode[][] = [];
+  if (props.rawMaterialSegments.length === 0) return columns;
+  columns.push(props.rawMaterialSegments);
+  let levelNodes = props.rawMaterialSegments;
+  for (const code of activeRawSegmentPath.value) {
+    const selected = levelNodes.find((item) => item.segmentCode === code);
+    if (!selected?.children?.length) break;
+    columns.push(selected.children);
+    levelNodes = selected.children;
+  }
+  return columns;
+});
+
 function handleSelectRawSku(value: string): void {
   rawBindingEditing.value = false;
   emit('selectRawSku', value);
 }
 
+function toggleRawSegmentDropdown(visible?: boolean): void {
+  const next = typeof visible === 'boolean' ? visible : !rawSegmentDropdownVisible.value;
+  rawSegmentDropdownVisible.value = next;
+  if (next && activeRawSegmentPath.value.length === 0 && selectedRawSegmentPath.value.length > 0) {
+    activeRawSegmentPath.value = [...selectedRawSegmentPath.value];
+  }
+}
+
 function closeRawSegmentDropdown(): void {
-  rawSegmentCascaderRef.value?.togglePopperVisible(false);
   rawSegmentDropdownVisible.value = false;
 }
 
-function handleRawSegmentVisibleChange(visible: boolean): void {
-  rawSegmentDropdownVisible.value = visible;
+function clearRawSegmentPath(): void {
+  selectedRawSegmentPath.value = [];
+  activeRawSegmentPath.value = [];
+  rawSegmentSearch.value = '';
+  closeRawSegmentDropdown();
+}
+
+function selectRawSegmentAtLevel(levelIndex: number, node: MaterialSegmentNode): void {
+  const nextPath = [...activeRawSegmentPath.value.slice(0, levelIndex), node.segmentCode];
+  selectRawSegment(nextPath, Boolean(node.children?.length));
+}
+
+function selectRawSegment(path: string[], hasChildren: boolean): void {
+  selectedRawSegmentPath.value = path;
+  activeRawSegmentPath.value = path;
+  if (!hasChildren) {
+    rawSegmentSearch.value = '';
+    closeRawSegmentDropdown();
+  }
 }
 
 function handleDocumentPointerDown(event: PointerEvent): void {
@@ -443,21 +591,12 @@ onUnmounted(() => {
   window.removeEventListener('workflow-close-dropdowns', handleCloseAllDropdowns);
 });
 
-function handleRawSegmentChange(path: string[]): void {
-  const selectedCode = path.at(-1);
-  if (!selectedCode) return;
-  const selected = findSegment(props.rawMaterialSegments, selectedCode);
-  if (!selected?.children?.length) closeRawSegmentDropdown();
-}
-
-function findSegment(nodes: MaterialSegmentNode[], code: string): MaterialSegmentNode | undefined {
-  for (const node of nodes) {
-    if (node.segmentCode === code) return node;
-    const child = findSegment(node.children || [], code);
-    if (child) return child;
-  }
-  return undefined;
-}
+defineExpose({
+  toggleRawSegmentDropdown,
+  closeRawSegmentDropdown,
+  selectRawSegment,
+  clearRawSegmentPath,
+});
 
 // #3 原料 Cell = BOM 原料优先、可加其他 (soft 约束，Steve 定：BOM 优先但不硬
 // 禁其它)。把候选原料拆成「本产品 BOM 原料」+「其它原料」两组，BOM 组置顶,
@@ -554,10 +693,10 @@ const kindMark = computed(() => (isRework.value
      (2026-08-11 真机实测: 气泡确实渲染出来了, 但成了两条一字宽的竖条。) */
   width: 180px;
   padding: 4px 8px;
-  border: 1px solid var(--el-color-warning-light-5);
+  border: 1px solid color-mix(in srgb, var(--cs-warning) 35%, #fff);
   border-radius: 6px;
-  background: var(--el-color-warning-light-9);
-  color: var(--el-color-warning-dark-2);
+  background: var(--cs-warning-soft);
+  color: var(--cs-warning);
   font-size: 12px;
   line-height: 1.5;
   white-space: normal;
@@ -570,7 +709,7 @@ const kindMark = computed(() => (isRework.value
   top: 100%;
   left: 16px;
   border: 5px solid transparent;
-  border-top-color: var(--el-color-warning-light-5);
+  border-top-color: color-mix(in srgb, var(--cs-warning) 35%, #fff);
 }
 .bom-status-bubble__text { flex: 1; }
 
@@ -693,7 +832,7 @@ const kindMark = computed(() => (isRework.value
   padding: 0; border: 1px solid #d8e4ef; border-radius: 6px; background: #fff;
   color: #1b65a8; cursor: pointer; font-size: 14px;
 }
-.quick-edit:hover { border-color: var(--el-color-primary); background: #eef6ff; }
+.quick-edit:hover { border-color: var(--cs-primary); background: #eef6ff; }
 .kind-mark {
   display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 auto;
   border-radius: 7px; color: #2f8a3d; background: #edf9e8; font-weight: 700;
@@ -716,7 +855,50 @@ const kindMark = computed(() => (isRework.value
 }
 .specification { margin-top: 6px; color: #7a8599; font-size: 11px; }
 .raw-selector, .raw-category-filter-shell, .sku-selector { width: 100%; margin-top: 8px; }
-.raw-category-filter { width: 100%; }
+.raw-category-filter-shell { position: relative; }
+.raw-category-control { display: flex; align-items: center; position: relative; width: 100%; }
+.raw-category-filter {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  width: 100%; height: 26px; padding: 0 24px 0 8px;
+  border: 1px solid var(--cs-border); border-radius: var(--cs-radius-sm, 6px);
+  background: var(--cs-surface); color: var(--cs-text);
+  font-size: 12px; line-height: 1.4; cursor: pointer; text-align: left;
+}
+.raw-category-filter:hover,
+.raw-category-filter.is-open { border-color: var(--cs-primary); }
+.raw-category-filter.is-empty .raw-category-filter__label { color: var(--cs-muted); }
+.raw-category-filter__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.raw-category-filter__caret { flex: none; color: var(--cs-muted); font-size: 11px; }
+.raw-category-clear {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--cs-muted); font-size: 12px; line-height: 1; cursor: pointer;
+}
+.raw-category-clear:hover { color: var(--cs-text); background: var(--cs-surface-subtle); }
+.workflow-raw-segment-popper {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 40;
+  min-width: 100%; padding: 6px;
+  border: 1px solid var(--cs-border); border-radius: var(--cs-radius-sm, 6px);
+  background: var(--cs-surface); box-shadow: var(--cs-shadow-overlay);
+}
+.raw-segment-search { margin-bottom: 6px; }
+.raw-segment-search-list { max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; }
+.raw-segment-columns { display: flex; max-height: 220px; }
+.raw-segment-col {
+  display: flex; flex-direction: column; min-width: 112px; max-height: 220px; overflow-y: auto;
+}
+.raw-segment-col + .raw-segment-col { border-left: 1px solid var(--cs-border); padding-left: 4px; margin-left: 4px; }
+.raw-segment-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  width: 100%; padding: 5px 8px; border: 0; border-radius: 4px; background: transparent;
+  color: var(--cs-text); font-size: 12px; line-height: 1.4; text-align: left; cursor: pointer; white-space: nowrap;
+}
+.raw-segment-item:hover,
+.raw-segment-item.is-active { background: var(--cs-surface-subtle); color: var(--cs-primary); }
+.raw-segment-item.is-selected { color: var(--cs-primary); font-weight: 600; }
+.raw-segment-empty { padding: 8px; color: var(--cs-muted); font-size: 12px; text-align: center; }
+.raw-selector :deep(button),
+.sku-selector :deep(button) { width: 100%; }
 .node-actions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 6px; }
 /* #3 BOM 为空时的提示 (fool-proof-design Rule 5: 不留死胡同, 给出下一步动作) */
 .bom-hint {

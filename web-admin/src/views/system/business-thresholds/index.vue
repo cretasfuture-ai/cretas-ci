@@ -15,7 +15,7 @@
      不是 factory_settings 那套"存小数/显示百分比"的约定。照原值显示和提交。
 
   RBAC: 读写均需 system:read_write — 非管理员时保存/重置按钮禁用 (canWrite('system'))。
-  防呆设计: 批量重置带 ElMessageBox.confirm 二次确认 (分类名 + 后果说明)，
+  防呆设计: 批量重置带 confirmBox 二次确认 (分类名 + 后果说明)，
             照 finance/gross-margin-redline/index.vue 的既有 pattern。
 -->
 <script setup lang="ts">
@@ -27,7 +27,19 @@ import QuarantineSettings from './QuarantineSettings.vue';
 import { DEDICATED_CARD_KEYS } from './dedicatedKeys';
 import { useT } from '@/i18n-pilot/useT';
 import { usePermissionStore } from '@/store/modules/permission';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  CompatButton,
+  CompatInput,
+  CompatInputNumber,
+  CompatSwitch,
+  CompatTabPane,
+  CompatTable,
+  CompatTableColumn,
+  CompatTabs,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import {
   listThresholds,
   createThreshold,
@@ -41,6 +53,7 @@ import {
 
 const authStore = useAuthStore();
 const { t } = useT();
+const { notify, confirmBox } = useSystemFeedback();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
 
@@ -74,7 +87,7 @@ const loading = ref(false);
 const savingId = ref<string | null>(null);
 const resetting = ref(false);
 
-/** 字符串 -> number|undefined, 供 el-input-number 使用 (空串/非数字一律 undefined). */
+/** 字符串 -> number|undefined, 供 CompatInputNumber 使用 (空串/非数字一律 undefined). */
 function numOrUndef(v: string): number | undefined {
   if (v === '' || v === null || v === undefined) return undefined;
   const n = Number(v);
@@ -136,14 +149,14 @@ async function onSaveRow(row: EditableRow) {
         maxValue: row.maxValue,
         enabled: row._editEnabled,
       });
-      ElMessage.success(`「${thresholdName(row)}」已保存为本厂配置`);
+      notify.success(`「${thresholdName(row)}」已保存为本厂配置`);
     } else {
       await updateThreshold(factoryId.value, row.id, {
         thresholdValue: row._editValue,
         enabled: row._editEnabled,
         version: row.version,
       });
-      ElMessage.success(`「${thresholdName(row)}」已保存`);
+      notify.success(`「${thresholdName(row)}」已保存`);
     }
     await loadCurrent();
   } catch (e) {
@@ -157,7 +170,7 @@ async function onResetCategory() {
   if (!factoryId.value || !canWrite.value) return;
   const label = ThresholdCategoryLabels[activeCategory.value] ?? activeCategory.value;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认将「${label}」分类下所有阈值恢复为默认值？此操作会覆盖已自定义的配置，且不可撤销。`,
       '恢复默认值确认',
       { type: 'warning', confirmButtonText: '确认恢复', cancelButtonText: '取消' },
@@ -168,7 +181,7 @@ async function onResetCategory() {
   resetting.value = true;
   try {
     const updated = await resetCategoryToDefault(factoryId.value, activeCategory.value);
-    ElMessage.success(`已恢复 ${updated} 项阈值为默认值`);
+    notify.success(`已恢复 ${updated} 项阈值为默认值`);
     await loadCurrent();
   } catch (e) {
     console.error('[BusinessThresholds] reset category failed:', e);
@@ -191,7 +204,7 @@ onMounted(() => {
 
 <template>
   <div class="page-wrapper">
-    <el-card class="page-card" shadow="never">
+    <UCard class="page-card" :ui="{ header: 'px-5 py-4 border-b border-default', body: 'flex-1 flex flex-col px-5 py-4' }">
       <template #header>
         <div class="card-header">
           <span class="page-title">业务阈值配置</span>
@@ -200,27 +213,27 @@ onMounted(() => {
       </template>
 
       <!--
-        🔴 2026-08-29 修复: 表格只渲染一份, 放在 el-tabs 外面, 由 activeCategory 驱动。
-        之前 el-table 写在 v-for 循环内部, 15 个分类各自的 el-tab-pane 里都塞一份
-        <el-table :data="rows">——但绑的是同一个共享 rows ref, 于是 DOM 里同时存在
-        15 份完全相同的行 (Element Plus 默认把已访问过的 tab-pane 用 v-show 隐藏,
+        🔴 2026-08-29 修复: 表格只渲染一份, 放在 CompatTabs 外面, 由 activeCategory 驱动。
+        之前表格写在 v-for 循环内部, 15 个分类各自的 CompatTabPane 里都塞一份
+        表格组件——但绑的是同一个共享 rows ref, 于是 DOM 里同时存在
+        15 份完全相同的行 (页签组件默认把已访问过的面板用 v-show 隐藏,
         不会卸载, 所以数量只增不减)。表格移出循环后, 整个页面任意时刻只有一份
-        <el-table>, 天然不可能重复。
+        CompatTable, 天然不可能重复。
         写法参照本仓既有约定 (web-admin/src/views/sales/orders/list.vue 的
-        el-tabs + 生命周期 tab 过滤器): el-tab-pane 只承载 label, 不承载内容。
+        页签 + 生命周期过滤器): CompatTabPane 只承载 label, 不承载内容。
       -->
       <div class="thresholds-body">
-        <el-tabs v-model="activeCategory" class="threshold-tabs" @tab-change="onTabChange">
-          <el-tab-pane
+        <CompatTabs v-model="activeCategory" class="threshold-tabs" @tab-change="onTabChange">
+          <CompatTabPane
             v-for="cat in CATEGORY_ORDER"
             :key="cat"
             :label="ThresholdCategoryLabels[cat] ?? cat"
             :name="cat"
           />
-        </el-tabs>
+        </CompatTabs>
 
         <div class="tab-actions">
-          <el-button
+          <CompatButton
             type="warning"
             size="small"
             :loading="resetting"
@@ -228,8 +241,8 @@ onMounted(() => {
             @click="onResetCategory"
           >
             恢复默认值
-          </el-button>
-          <el-button size="small" :disabled="loading" @click="loadCurrent">刷新</el-button>
+          </CompatButton>
+          <CompatButton size="small" :disabled="loading" @click="loadCurrent">刷新</CompatButton>
         </div>
 
         <QualityHoldScopeSettings
@@ -243,38 +256,38 @@ onMounted(() => {
           :can-write="canWrite"
         />
 
-        <el-table
-          v-loading="loading"
+        <CompatTable
+          :loading="loading"
           :data="rows"
           stripe
           style="width: 100%"
           empty-text="此分类下暂无阈值配置"
         >
-          <el-table-column prop="thresholdKey" label="配置项" min-width="230">
+          <CompatTableColumn prop="thresholdKey" label="配置项" min-width="230">
             <template #default="{ row }">
-              <el-tooltip :content="`配置键：${row.thresholdKey}`" placement="top">
+              <CompatTooltip :content="`配置键：${row.thresholdKey}`" placement="top">
                 <span class="key-cell" :data-key="row.thresholdKey">{{ thresholdName(row) }}</span>
-              </el-tooltip>
+              </CompatTooltip>
               <!-- 继承行必须一眼看得出来: 它现在用的是全局默认值, 本厂还没有自己的配置。
                    不标出来的话, 用户分不清"这是本厂设的"还是"这是所有厂共用的"。 -->
-              <el-tag v-if="row.inherited" size="small" type="info" effect="plain" class="inherit-tag">
+              <CompatTag v-if="row.inherited" size="small" type="info" effect="plain" class="inherit-tag">
                 继承全局
-              </el-tag>
+              </CompatTag>
             </template>
-          </el-table-column>
-          <el-table-column prop="description" label="描述" min-width="220">
+          </CompatTableColumn>
+          <CompatTableColumn prop="description" label="描述" min-width="220">
             <template #default="{ row }">
               {{ isStatementAmountThreshold(row) ? t('common.statementAmount.thresholdHelp') : row.description }}
             </template>
-          </el-table-column>
-          <el-table-column label="类型" width="90">
+          </CompatTableColumn>
+          <CompatTableColumn label="类型" width="90">
             <template #default="{ row }">
-              <el-tag size="small" :type="valueTypeTagType(row.valueType)">{{ row.valueType }}</el-tag>
+              <CompatTag size="small" :type="valueTypeTagType(row.valueType)">{{ row.valueType }}</CompatTag>
             </template>
-          </el-table-column>
-          <el-table-column label="当前值" min-width="200">
+          </CompatTableColumn>
+          <CompatTableColumn label="当前值" min-width="200">
             <template #default="{ row }: { row: EditableRow }">
-              <el-input-number
+              <CompatInputNumber
                 v-if="row.valueType !== 'STRING'"
                 :model-value="numOrUndef(row._editValue)"
                 :min="boundOrUndef(row.minValue)"
@@ -287,7 +300,7 @@ onMounted(() => {
                 style="width: 140px"
                 @update:model-value="(v: number | undefined) => (row._editValue = v === undefined || v === null ? '' : String(v))"
               />
-              <el-input
+              <CompatInput
                 v-else
                 v-model="row._editValue"
                 :disabled="!canWrite"
@@ -296,13 +309,13 @@ onMounted(() => {
               />
               <span v-if="row.unit" class="unit-text"> {{ row.unit }}</span>
             </template>
-          </el-table-column>
-          <el-table-column label="默认值" min-width="110">
+          </CompatTableColumn>
+          <CompatTableColumn label="默认值" min-width="110">
             <template #default="{ row }">
               <span class="default-text">{{ row.defaultValue }}{{ row.unit ? ' ' + row.unit : '' }}</span>
             </template>
-          </el-table-column>
-          <el-table-column label="范围" min-width="140">
+          </CompatTableColumn>
+          <CompatTableColumn label="范围" min-width="140">
             <template #default="{ row }">
               <span v-if="row.minValue || row.maxValue" class="range-text">
                 <span v-if="row.minValue">≥ {{ row.minValue }}</span>
@@ -311,15 +324,15 @@ onMounted(() => {
               </span>
               <span v-else class="range-text">无限制</span>
             </template>
-          </el-table-column>
-          <el-table-column label="启用" width="80">
+          </CompatTableColumn>
+          <CompatTableColumn label="启用" width="80">
             <template #default="{ row }: { row: EditableRow }">
-              <el-switch v-model="row._editEnabled" :disabled="!canWrite" />
+              <CompatSwitch v-model="row._editEnabled" :disabled="!canWrite" />
             </template>
-          </el-table-column>
-          <el-table-column label="操作" width="100" fixed="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="操作" width="100" fixed="right">
             <template #default="{ row }: { row: EditableRow }">
-              <el-button
+              <CompatButton
                 size="small"
                 type="primary"
                 link
@@ -328,12 +341,12 @@ onMounted(() => {
                 @click="onSaveRow(row)"
               >
                 保存
-              </el-button>
+              </CompatButton>
             </template>
-          </el-table-column>
-        </el-table>
+          </CompatTableColumn>
+        </CompatTable>
       </div>
-    </el-card>
+    </UCard>
   </div>
 </template>
 
@@ -349,18 +362,6 @@ onMounted(() => {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 16px 20px;
-  }
 }
 
 .card-header {
@@ -371,12 +372,12 @@ onMounted(() => {
   .page-title {
     font-size: 16px;
     font-weight: 600;
-    color: var(--text-color-primary, #303133);
+    color: var(--cs-text);
   }
 
   .page-subtitle {
     font-size: 12px;
-    color: var(--el-text-color-secondary);
+    color: var(--cs-muted);
   }
 }
 
@@ -395,19 +396,19 @@ onMounted(() => {
 
 .key-cell {
   font-size: 13px;
-  background: var(--el-fill-color-light);
+  background: var(--cs-surface-subtle);
   padding: 2px 6px;
   border-radius: 3px;
 }
 
 .default-text,
 .range-text {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 12px;
 }
 
 .unit-text {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 12px;
   margin-left: 4px;
 }

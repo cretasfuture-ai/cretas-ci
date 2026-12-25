@@ -2,210 +2,236 @@
   <div class="process-secret-page">
     <div class="page-header">
       <h2>工艺保密</h2>
-      <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
+      <CompatButton icon="i-lucide-refresh-cw" :loading="loading" @click="load">刷新</CompatButton>
     </div>
 
-    <el-alert type="info" :closable="false" show-icon class="intro">
+    <CompatAlert type="info" :closable="false" show-icon class="intro">
       <template #title>
         把产品设为工艺保密后，在配方、BOM、工艺页面上只有负责人和负责人授权的人能看到完整的配比和用量，其他人（包括平台工作人员）只看到物料和本单总量。
         首次设置由工厂总监操作并指定负责人，之后由负责人管理授权和查看访问记录。
       </template>
-    </el-alert>
+    </CompatAlert>
 
-    <el-card shadow="never">
+    <UCard>
       <div class="toolbar">
-        <el-input v-model="keyword" placeholder="搜索产品名称" clearable class="search" />
-        <el-radio-group v-model="statusFilter">
-          <el-radio-button value="all">全部产品</el-radio-button>
-          <el-radio-button value="protected">已保密</el-radio-button>
-          <el-radio-button value="open">未保密</el-radio-button>
-        </el-radio-group>
+        <CompatInput v-model="keyword" placeholder="搜索产品名称" clearable class="search" />
+        <CompatRadioGroup v-model="statusFilter">
+          <CompatRadioButton value="all">全部产品</CompatRadioButton>
+          <CompatRadioButton value="protected">已保密</CompatRadioButton>
+          <CompatRadioButton value="open">未保密</CompatRadioButton>
+        </CompatRadioGroup>
       </div>
 
-      <el-table v-loading="loading" :data="filteredRows" stripe border>
-        <el-table-column label="产品" min-width="200">
+      <CompatTable :loading="loading" :data="filteredRows" stripe border>
+        <CompatTableColumn label="产品" min-width="200">
           <template #default="{ row }">
             <strong>{{ row.name }}</strong>
             <span v-if="row.code" class="muted"> {{ row.code }}</span>
           </template>
-        </el-table-column>
-        <el-table-column label="保密状态" width="170">
+        </CompatTableColumn>
+        <CompatTableColumn label="保密状态" width="170">
           <template #default="{ row }">
-            <el-tag v-if="!row.policy" type="info" size="small">未保密</el-tag>
-            <el-tag v-else :type="row.policy.storageMode === 'CUSTOMER_HELD' ? 'danger' : 'warning'" size="small">
+            <CompatTag v-if="!row.policy" type="info" size="small">未保密</CompatTag>
+            <CompatTag v-else :type="row.policy.storageMode === 'CUSTOMER_HELD' ? 'danger' : 'warning'" size="small">
               {{ modeLabel(row.policy.storageMode) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="负责人" width="150">
+        </CompatTableColumn>
+        <CompatTableColumn label="负责人" width="150">
           <template #default="{ row }">
             <span v-if="row.policy">{{ userName(row.policy.ownerUserId) }}</span>
             <span v-else class="muted">—</span>
           </template>
-        </el-table-column>
-        <el-table-column label="最后修改" width="170">
+        </CompatTableColumn>
+        <CompatTableColumn label="最后修改" width="170">
           <template #default="{ row }">{{ row.policy ? formatTime(row.policy.updatedAt) : '—' }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="230" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="230" fixed="right">
           <template #default="{ row }">
             <template v-if="!row.policy">
-              <el-button v-if="isFactoryDirector" link type="primary" @click="openPolicyDialog(row)">设为保密</el-button>
+              <CompatButton v-if="isFactoryDirector" link type="primary" @click="openPolicyDialog(row)">设为保密</CompatButton>
               <span v-else class="muted">仅工厂总监可以设置</span>
             </template>
             <div v-else-if="row.policy.currentUserIsOwner" class="row-actions">
-              <el-button link type="primary" @click="openGrantDrawer(row)">授权管理</el-button>
-              <el-button link type="primary" @click="openAuditDrawer(row)">访问记录</el-button>
-              <el-dropdown trigger="click" @command="(cmd: string) => onMoreCommand(cmd, row)">
-                <el-button link type="primary">更多<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
+              <CompatButton link type="primary" @click="openGrantDrawer(row)">授权管理</CompatButton>
+              <CompatButton link type="primary" @click="openAuditDrawer(row)">访问记录</CompatButton>
+              <CompatDropdown trigger="click" @command="(cmd: string) => onMoreCommand(cmd, row)">
+                <CompatButton link type="primary">更多<CompatIcon icon="i-lucide-chevron-down" /></CompatButton>
                 <template #dropdown>
-                  <el-dropdown-menu>
-                    <el-dropdown-item command="edit">修改保密设置</el-dropdown-item>
-                    <el-dropdown-item command="disable" class="danger-item">关闭保密</el-dropdown-item>
-                  </el-dropdown-menu>
+                  <CompatDropdownMenu>
+                    <CompatDropdownItem command="edit">修改保密设置</CompatDropdownItem>
+                    <CompatDropdownItem command="disable"><span class="danger-item">关闭保密</span></CompatDropdownItem>
+                  </CompatDropdownMenu>
                 </template>
-              </el-dropdown>
+              </CompatDropdown>
             </div>
             <span v-else class="muted">由 {{ userName(row.policy.ownerUserId) }} 负责管理</span>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
         <template #empty>
           <div class="empty">本厂还没有启用中的产品，先在产品管理里添加产品。</div>
         </template>
-      </el-table>
-    </el-card>
+      </CompatTable>
+    </UCard>
 
     <!-- 设置 / 修改保密 -->
-    <el-dialog v-model="policyDialog.open" :title="policyDialogTitle" width="560px" destroy-on-close>
-      <el-form label-position="top">
-        <el-form-item label="保密方式">
-          <el-radio-group v-model="policyDialog.storageMode" class="mode-group">
-            <el-radio value="CLOUD_RESTRICTED" class="mode-option">
+    <CompatDialog v-model="policyDialog.open" :title="policyDialogTitle" width="560px" destroy-on-close>
+      <CompatForm label-position="top">
+        <CompatFormItem label="保密方式">
+          <CompatRadioGroup v-model="policyDialog.storageMode" class="mode-group">
+            <CompatRadio value="CLOUD_RESTRICTED" class="mode-option">
               <div class="mode-title">工艺保密访问</div>
               <div class="mode-desc">完整配方和工艺仍保存在系统里，只有负责人和获授权的人能看、能导出、能修改。</div>
-            </el-radio>
-            <el-radio value="CUSTOMER_HELD" class="mode-option">
+            </CompatRadio>
+            <CompatRadio value="CUSTOMER_HELD" class="mode-option">
               <div class="mode-title">核心工艺不入云</div>
               <div class="mode-desc">系统里不保存、不返回完整工艺，核心工艺由贵方自己的执行端保存；系统只接收执行端签名的批次结果。</div>
-            </el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-alert v-if="modeChangeWarning" type="warning" :closable="false" show-icon :title="modeChangeWarning" class="warn" />
-        <el-form-item label="负责人">
-          <el-select v-model="policyDialog.ownerUserId" filterable placeholder="选择负责人" class="full">
-            <el-option v-for="u in users" :key="u.id" :label="userLabel(u)" :value="u.id" />
-          </el-select>
+            </CompatRadio>
+          </CompatRadioGroup>
+        </CompatFormItem>
+        <CompatAlert v-if="modeChangeWarning" type="warning" :closable="false" show-icon :title="modeChangeWarning" class="warn" />
+        <CompatFormItem label="负责人">
+          <CompatSelect v-model="policyDialog.ownerUserId" filterable placeholder="选择负责人" class="full">
+            <CompatOption v-for="u in users" :key="u.id" :label="userLabel(u)" :value="u.id" />
+          </CompatSelect>
           <div class="hint">负责人管理授权、查看访问记录、修改或关闭保密；其他人（包括工厂总监）不能代替。</div>
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="policyDialog.open = false">取消</el-button>
-        <el-button type="primary" :loading="policyDialog.saving" :disabled="!policyDialog.ownerUserId"
-          @click="savePolicy">保存</el-button>
+        <CompatButton @click="policyDialog.open = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="policyDialog.saving" :disabled="!policyDialog.ownerUserId"
+          @click="savePolicy">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- 授权管理 -->
-    <el-drawer v-model="grantDrawer.open" :title="`授权管理 — ${grantDrawer.product?.name || ''}`" :size="drawerSize" destroy-on-close>
-      <el-alert v-if="grantDrawer.product?.policy?.storageMode === 'CUSTOMER_HELD'" type="info" :closable="false" show-icon
+    <CompatDrawer v-model="grantDrawer.open" :title="`授权管理 — ${grantDrawer.product?.name || ''}`" :size="drawerSize" destroy-on-close>
+      <CompatAlert v-if="grantDrawer.product?.policy?.storageMode === 'CUSTOMER_HELD'" type="info" :closable="false" show-icon
         title="该产品核心工艺不入云，系统里没有可授予的完整工艺，需要授权请在贵方执行端处理。" class="warn" />
       <template v-else>
-        <el-card shadow="never" class="grant-form">
+        <UCard class="grant-form">
           <template #header><strong>新增授权</strong></template>
-          <el-form label-width="90px">
-            <el-form-item label="被授权人">
-              <el-select v-model="grantForm.granteeId" filterable placeholder="选择本厂员工" class="full">
-                <el-option v-for="u in grantableUsers" :key="u.id" :label="userLabel(u)" :value="u.id" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="可以">
-              <el-checkbox v-model="grantForm.canViewFull">查看完整配方和工艺</el-checkbox>
-              <el-checkbox v-model="grantForm.canExport">导出</el-checkbox>
-              <el-checkbox v-model="grantForm.canEdit">修改</el-checkbox>
-            </el-form-item>
-            <el-form-item label="用途">
-              <el-select v-model="grantForm.purposeType" placeholder="选择用途" class="full">
-                <el-option v-for="p in PURPOSES" :key="p" :label="p" :value="p" />
-              </el-select>
-              <el-input v-if="grantForm.purposeType === '其他'" v-model="grantForm.purposeOther" type="textarea"
+          <CompatForm label-width="90px">
+            <CompatFormItem label="被授权人">
+              <CompatSelect v-model="grantForm.granteeId" filterable placeholder="选择本厂员工" class="full">
+                <CompatOption v-for="u in grantableUsers" :key="u.id" :label="userLabel(u)" :value="u.id" />
+              </CompatSelect>
+            </CompatFormItem>
+            <CompatFormItem label="可以">
+              <CompatCheckbox v-model="grantForm.canViewFull">查看完整配方和工艺</CompatCheckbox>
+              <CompatCheckbox v-model="grantForm.canExport">导出</CompatCheckbox>
+              <CompatCheckbox v-model="grantForm.canEdit">修改</CompatCheckbox>
+            </CompatFormItem>
+            <CompatFormItem label="用途">
+              <CompatSelect v-model="grantForm.purposeType" placeholder="选择用途" class="full">
+                <CompatOption v-for="p in PURPOSES" :key="p" :label="p" :value="p" />
+              </CompatSelect>
+              <CompatInput v-if="grantForm.purposeType === '其他'" v-model="grantForm.purposeOther" type="textarea"
                 :rows="2" maxlength="200" show-word-limit placeholder="写清楚为什么需要" class="other" />
-            </el-form-item>
-            <el-form-item label="到期时间">
-              <el-date-picker v-model="grantForm.expiresAt" type="datetime" placeholder="选择到期时间"
-                value-format="YYYY-MM-DDTHH:mm:ss" :disabled-date="isPastDate" :shortcuts="EXPIRY_SHORTCUTS" />
+            </CompatFormItem>
+            <CompatFormItem label="到期时间">
+              <div class="expiry-row">
+                <CompatDatePicker v-model="grantForm.expiresAt" type="datetime" placeholder="选择到期时间"
+                  value-format="YYYY-MM-DDTHH:mm:ss" :disabled-date="isPastDate" />
+                <CompatButton v-for="shortcut in EXPIRY_SHORTCUTS" :key="shortcut.text" size="small" plain
+                  @click="applyExpiryShortcut(shortcut.value)">{{ shortcut.text }}</CompatButton>
+              </div>
               <div class="hint">到期后自动失效；也可以随时手动撤销。</div>
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" :loading="grantForm.saving" :disabled="!grantValid" @click="saveGrant">授权</el-button>
+            </CompatFormItem>
+            <CompatFormItem>
+              <CompatButton type="primary" :loading="grantForm.saving" :disabled="!grantValid" @click="saveGrant">授权</CompatButton>
               <span v-if="grantInvalidReason" class="muted reason">{{ grantInvalidReason }}</span>
-            </el-form-item>
-          </el-form>
-        </el-card>
+            </CompatFormItem>
+          </CompatForm>
+        </UCard>
       </template>
 
-      <el-table v-loading="grantDrawer.loading" :data="grantDrawer.grants" stripe border class="grant-table">
-        <el-table-column label="被授权人" min-width="110">
+      <CompatTable :loading="grantDrawer.loading" :data="grantDrawer.grants" stripe border class="grant-table">
+        <CompatTableColumn label="被授权人" min-width="110">
           <template #default="{ row }">{{ userName(row.granteeId) }}</template>
-        </el-table-column>
-        <el-table-column label="权限" min-width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="权限" min-width="120">
           <template #default="{ row }">
-            <el-tag v-if="row.canViewFull" size="small">查看</el-tag>
-            <el-tag v-if="row.canExport" size="small" type="warning">导出</el-tag>
-            <el-tag v-if="row.canEdit" size="small" type="danger">修改</el-tag>
+            <CompatTag v-if="row.canViewFull" size="small">查看</CompatTag>
+            <CompatTag v-if="row.canExport" size="small" type="warning">导出</CompatTag>
+            <CompatTag v-if="row.canEdit" size="small" type="danger">修改</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="purpose" label="用途" min-width="120" />
-        <el-table-column label="到期" min-width="140">
+        </CompatTableColumn>
+        <CompatTableColumn prop="purpose" label="用途" min-width="120" />
+        <CompatTableColumn label="到期" min-width="140">
           <template #default="{ row }">{{ formatTime(row.expiresAt) }}</template>
-        </el-table-column>
-        <el-table-column label="状态" width="130" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="状态" width="130" fixed="right">
           <template #default="{ row }">
-            <el-tag v-if="row.revokedAt" size="small" type="info">已撤销</el-tag>
-            <el-tag v-else-if="isExpired(row.expiresAt)" size="small" type="info">已到期</el-tag>
+            <CompatTag v-if="row.revokedAt" size="small" type="info">已撤销</CompatTag>
+            <CompatTag v-else-if="isExpired(row.expiresAt)" size="small" type="info">已到期</CompatTag>
             <template v-else>
-              <el-tag size="small" type="success">生效中</el-tag>
-              <el-button link type="danger" @click="confirmRevoke(row)">撤销</el-button>
+              <CompatTag size="small" type="success">生效中</CompatTag>
+              <CompatButton link type="danger" @click="confirmRevoke(row)">撤销</CompatButton>
             </template>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
         <template #empty><div class="empty">还没有授权记录。</div></template>
-      </el-table>
-    </el-drawer>
+      </CompatTable>
+    </CompatDrawer>
 
     <!-- 访问记录 -->
-    <el-drawer v-model="auditDrawer.open" :title="`访问记录 — ${auditDrawer.product?.name || ''}`" :size="drawerSize" destroy-on-close>
+    <CompatDrawer v-model="auditDrawer.open" :title="`访问记录 — ${auditDrawer.product?.name || ''}`" :size="drawerSize" destroy-on-close>
       <div class="hint audit-hint">记录谁在什么时候查看、导出、修改了该产品的工艺，以及授权的变更。记录里不含工艺内容。</div>
-      <el-table v-loading="auditDrawer.loading" :data="auditRows" stripe border>
-        <el-table-column label="时间" width="140">
+      <CompatTable :loading="auditDrawer.loading" :data="auditRows" stripe border>
+        <CompatTableColumn label="时间" width="140">
           <template #default="{ row }">{{ formatTime(row.event.createdAt) }}</template>
-        </el-table-column>
-        <el-table-column label="操作人" min-width="100">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作人" min-width="100">
           <template #default="{ row }">
             {{ row.event.actorType === 'PLATFORM_ADMIN' ? '平台人员' : userName(row.event.actorId) }}
           </template>
-        </el-table-column>
-        <el-table-column label="动作" min-width="110">
+        </CompatTableColumn>
+        <CompatTableColumn label="动作" min-width="110">
           <template #default="{ row }">{{ row.actionLabel }}</template>
-        </el-table-column>
-        <el-table-column label="结果" width="70">
+        </CompatTableColumn>
+        <CompatTableColumn label="结果" width="70">
           <template #default="{ row }">
-            <el-tag size="small" :type="row.event.decision === 'ALLOW' ? 'success' : 'danger'">
+            <CompatTag size="small" :type="row.event.decision === 'ALLOW' ? 'success' : 'danger'">
               {{ row.event.decision === 'ALLOW' ? '允许' : '拒绝' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="说明" min-width="200">
+        </CompatTableColumn>
+        <CompatTableColumn label="说明" min-width="200">
           <template #default="{ row }">{{ row.description }}</template>
-        </el-table-column>
+        </CompatTableColumn>
         <template #empty><div class="empty">还没有访问记录。</div></template>
-      </el-table>
-    </el-drawer>
+      </CompatTable>
+    </CompatDrawer>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { ArrowDown, Refresh } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCheckbox,
+  CompatDatePicker,
+  CompatDialog,
+  CompatDrawer,
+  CompatDropdown,
+  CompatDropdownItem,
+  CompatDropdownMenu,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInput,
+  CompatOption,
+  CompatRadio,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import { describeAuditReason } from './auditLabels';
 import { policySaveWarnings, policySaveWarningText } from './policyWarnings';
@@ -256,6 +282,7 @@ const EXPIRY_SHORTCUTS = [
 ];
 
 const authStore = useAuthStore();
+const { notify, confirmBox } = useSystemFeedback();
 const factoryId = computed(() => authStore.factoryId || '');
 const currentUserId = computed(() => authStore.user?.id ?? null);
 const isFactoryDirector = computed(() => authStore.currentRole === 'factory_super_admin');
@@ -299,6 +326,11 @@ function isExpired(s?: string | null): boolean {
 }
 function isPastDate(d: Date): boolean {
   return d.getTime() < Date.now() - DAY;
+}
+function applyExpiryShortcut(getDate: () => Date) {
+  const d = getDate();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  grantForm.expiresAt = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
 // 窄屏 (< 760px) 抽屉占满宽度, 否则 720px 的抽屉会把表格挤出横向滚动条
@@ -369,11 +401,11 @@ async function savePolicy() {
       expectedPolicyVersion: row.policy?.policyVersion ?? null,
     });
     if (res.success) {
-      ElMessage.success(`「${row.name}」已设为${MODE_LABELS[policyDialog.storageMode]}`);
+      notify.success(`「${row.name}」已设为${MODE_LABELS[policyDialog.storageMode]}`);
       // 服务端提示 (不是拒绝): 如产品全名是通用品类词, 训练过滤不按名字拦 —— 必须让负责人看到
       const warnings = policySaveWarnings(res.data);
       if (warnings.length) {
-        ElMessage({ type: 'warning', message: policySaveWarningText(row.name, warnings), duration: 10000, showClose: true });
+        notify.warning({ message: policySaveWarningText(row.name, warnings), duration: 10000, showClose: true });
       }
       policyDialog.open = false;
       await load();
@@ -386,7 +418,7 @@ async function savePolicy() {
 async function confirmDisable(row: ProductRow) {
   if (!row.policy) return;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `关闭后「${row.name}」的配方和工艺对有产品权限的人恢复可见，该产品的全部授权同时撤销。`,
       `关闭工艺保密 — ${row.name}`,
       { type: 'warning', confirmButtonText: '确认关闭', cancelButtonText: '取消' },
@@ -396,7 +428,7 @@ async function confirmDisable(row: ProductRow) {
   }
   const res = await disableProcessSecretPolicy(factoryId.value, row.id, row.policy.policyVersion);
   if (res.success) {
-    ElMessage.success(`已关闭「${row.name}」的工艺保密`);
+    notify.success(`已关闭「${row.name}」的工艺保密`);
     await load();
   }
 }
@@ -473,7 +505,7 @@ async function saveGrant() {
       expiresAt: `${grantForm.expiresAt}+08:00`,
     });
     if (res.success) {
-      ElMessage.success(`已授权 ${userName(grantForm.granteeId)}`);
+      notify.success(`已授权 ${userName(grantForm.granteeId)}`);
       resetGrantForm();
       await loadGrants();
     }
@@ -484,7 +516,7 @@ async function saveGrant() {
 
 async function confirmRevoke(grant: ProcessSecretGrant) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `撤销后 ${userName(grant.granteeId)} 立即不能再查看「${grantDrawer.product?.name || ''}」的完整工艺。`,
       '撤销授权',
       { type: 'warning', confirmButtonText: '确认撤销', cancelButtonText: '取消' },
@@ -494,7 +526,7 @@ async function confirmRevoke(grant: ProcessSecretGrant) {
   }
   const res = await revokeProcessSecretGrant(factoryId.value, grant.id);
   if (res.success) {
-    ElMessage.success('已撤销');
+    notify.success('已撤销');
     await loadGrants();
   }
 }
@@ -547,21 +579,21 @@ onMounted(load);
 .intro { margin-bottom: 12px; }
 .toolbar { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
 .search { width: 240px; }
-.muted { color: #909399; }
-.empty { padding: 24px 0; color: #909399; }
+.muted { color: var(--cs-muted); }
+.empty { padding: 24px 0; color: var(--cs-muted); }
 .full { width: 100%; }
-.hint { font-size: 12px; color: #909399; line-height: 1.6; margin-top: 4px; }
+.hint { font-size: 12px; color: var(--cs-muted); line-height: 1.6; margin-top: 4px; }
+.expiry-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .mode-group { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
 .mode-option { height: auto; align-items: flex-start; white-space: normal; margin-right: 0; }
 .mode-title { font-weight: 600; }
-.mode-desc { font-size: 12px; color: #606266; line-height: 1.6; }
+.mode-desc { font-size: 12px; color: var(--cs-muted); line-height: 1.6; }
 .warn { margin-bottom: 12px; }
 .grant-form { margin-bottom: 16px; }
 .grant-table { margin-top: 8px; }
 .other { margin-top: 8px; }
 .reason { margin-left: 12px; font-size: 12px; }
 .audit-hint { margin: 0 0 12px; }
-.row-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.row-actions .el-button + .el-button { margin-left: 8px; }
-:deep(.danger-item) { color: var(--el-color-danger); }
+.row-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.danger-item { color: var(--cs-danger); }
 </style>

@@ -1,37 +1,37 @@
 <template>
   <div class="workflow-designer">
     <!-- Header -->
-    <el-card shadow="never" class="header-card">
+    <UCard class="header-card">
       <div class="header-row">
         <div class="header-left">
           <h2>工作流设计器</h2>
-          <el-tag v-if="currentVersion" :type="publishStatusType" size="small">
+          <CompatTag v-if="currentVersion" :type="publishStatusType" size="small">
             {{ publishStatusLabel }} v{{ currentVersion }}
-          </el-tag>
-          <el-tag v-if="validationErrors.length" type="danger" size="small">
+          </CompatTag>
+          <CompatTag v-if="validationErrors.length" type="danger" size="small">
             {{ validationErrors.length }} 个问题
-          </el-tag>
+          </CompatTag>
         </div>
         <div class="header-actions">
-          <el-select v-model="entityType" placeholder="实体类型" style="width: 200px" @change="loadStateMachine">
-            <el-option label="生产工作流" value="PRODUCTION_WORKFLOW" />
-            <el-option label="原材料批次" value="MATERIAL_BATCH" />
-            <el-option label="质检单" value="QUALITY_INSPECTION" />
-          </el-select>
-          <el-button :icon="Clock" @click="showVersionHistory = true">版本历史</el-button>
-          <el-button type="info" text @click="toggleSimulation">
+          <CompatSelect v-model="entityType" placeholder="实体类型" style="width: 200px" @change="loadStateMachine">
+            <CompatOption label="生产工作流" value="PRODUCTION_WORKFLOW" />
+            <CompatOption label="原材料批次" value="MATERIAL_BATCH" />
+            <CompatOption label="质检单" value="QUALITY_INSPECTION" />
+          </CompatSelect>
+          <CompatButton icon="i-lucide-clock" @click="showVersionHistory = true">版本历史</CompatButton>
+          <CompatButton type="info" text @click="toggleSimulation">
             {{ simulationMode ? '退出模拟' : '模拟运行' }}
-          </el-button>
-          <el-button type="warning" text @click="validateWorkflow">校验</el-button>
-          <el-button type="primary" :icon="Download" @click="handleSave" :loading="saving">
+          </CompatButton>
+          <CompatButton type="warning" text @click="validateWorkflow">校验</CompatButton>
+          <CompatButton type="primary" icon="i-lucide-download" @click="handleSave" :loading="saving">
             保存草稿
-          </el-button>
-          <el-button type="success" :icon="Upload" @click="handlePublish" :disabled="!canPublish">
+          </CompatButton>
+          <CompatButton type="success" icon="i-lucide-upload" @click="handlePublish" :disabled="!canPublish">
             发布
-          </el-button>
+          </CompatButton>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <div class="designer-body">
       <!-- Left Panel: Node Palette -->
@@ -105,176 +105,179 @@
 
         <!-- Node properties -->
         <template v-if="selectedElement.type === 'node'">
-          <el-tabs v-model="propTab" stretch>
-            <el-tab-pane label="基础" name="basic">
-              <el-form label-position="top" size="small">
-                <el-form-item label="状态名称">
-                  <el-input v-model="selectedElement.data.label" @change="syncNodeData" />
-                </el-form-item>
-                <el-form-item label="状态代码">
-                  <el-input v-model="selectedElement.data.stateCode" @change="syncNodeData" />
-                </el-form-item>
-                <el-form-item label="节点类型">
-                  <el-tag :color="selectedElement.data.color as string" size="small" style="color:#fff">
+          <CompatTabs v-model="propTab" stretch>
+            <CompatTabPane label="基础" name="basic">
+              <CompatForm label-position="top" size="small">
+                <CompatFormItem label="状态名称">
+                  <CompatInput v-model="selectedElement.data.label" @change="syncNodeData" />
+                </CompatFormItem>
+                <CompatFormItem label="状态代码">
+                  <CompatInput v-model="selectedElement.data.stateCode" @change="syncNodeData" />
+                </CompatFormItem>
+                <CompatFormItem label="节点类型">
+                  <CompatTag :style="{ backgroundColor: selectedElement.data.color as string, color: '#fff' }" size="small">
                     {{ getSchemaDisplayName(selectedElement.data.nodeSchemaType as string) }}
-                  </el-tag>
-                </el-form-item>
-                <el-form-item label="状态类型">
-                  <el-select v-model="selectedElement.data.stateType" @change="syncNodeData">
-                    <el-option label="初始状态 ●" value="initial" />
-                    <el-option label="普通状态" value="normal" />
-                    <el-option label="终态 ■" value="final" />
-                  </el-select>
-                </el-form-item>
-                <el-form-item label="颜色">
-                  <el-color-picker v-model="selectedElement.data.color" @change="syncNodeData" />
-                </el-form-item>
-                <el-form-item label="描述">
-                  <el-input v-model="selectedElement.data.description" type="textarea" :rows="2" @change="syncNodeData" />
-                </el-form-item>
-              </el-form>
-            </el-tab-pane>
+                  </CompatTag>
+                </CompatFormItem>
+                <CompatFormItem label="状态类型">
+                  <CompatSelect v-model="selectedElement.data.stateType" @change="syncNodeData">
+                    <CompatOption label="初始状态 ●" value="initial" />
+                    <CompatOption label="普通状态" value="normal" />
+                    <CompatOption label="终态 ■" value="final" />
+                  </CompatSelect>
+                </CompatFormItem>
+                <CompatFormItem label="颜色">
+                  <div class="cs-color-picker">
+                    <input type="color" v-model="selectedElement.data.color" class="cs-color-input" @change="syncNodeData" />
+                    <span class="cs-color-hex">{{ selectedElement.data.color || CS_TOKENS.primary }}</span>
+                  </div>
+                </CompatFormItem>
+                <CompatFormItem label="描述">
+                  <CompatInput v-model="selectedElement.data.description" type="textarea" :rows="2" @change="syncNodeData" />
+                </CompatFormItem>
+              </CompatForm>
+            </CompatTabPane>
 
-            <el-tab-pane label="配置" name="config">
-              <el-form label-position="top" size="small">
+            <CompatTabPane label="配置" name="config">
+              <CompatForm label-position="top" size="small">
                 <!-- Dynamic config fields from nodeSchema.configSchema -->
                 <template v-if="selectedNodeSchema">
                   <div class="config-section-title">{{ selectedNodeSchema.displayName }} 专属配置</div>
                   <template v-for="(fieldDef, fieldKey) in selectedNodeSchema.configSchema?.properties" :key="fieldKey">
-                    <el-form-item :label="fieldDef.description || String(fieldKey)">
+                    <CompatFormItem :label="fieldDef.description || String(fieldKey)">
                       <!-- Boolean -->
-                      <el-switch
+                      <CompatSwitch
                         v-if="fieldDef.type === 'boolean'"
                         v-model="nodeConfig[String(fieldKey)]"
                         @change="syncNodeData"
                       />
                       <!-- Enum/select -->
-                      <el-select
+                      <CompatSelect
                         v-else-if="fieldDef.enum"
                         v-model="nodeConfig[String(fieldKey)]"
                         @change="syncNodeData"
                       >
-                        <el-option v-for="opt in fieldDef.enum" :key="opt" :label="opt" :value="opt" />
-                      </el-select>
+                        <CompatOption v-for="opt in fieldDef.enum" :key="opt" :label="opt" :value="opt" />
+                      </CompatSelect>
                       <!-- Number -->
-                      <el-input-number
+                      <CompatInputNumber
                         v-else-if="fieldDef.type === 'integer' || fieldDef.type === 'number'"
                         v-model="nodeConfig[String(fieldKey)]"
                         :min="0"
                         @change="syncNodeData"
                       />
                       <!-- String -->
-                      <el-input
+                      <CompatInput
                         v-else
                         v-model="nodeConfig[String(fieldKey)]"
                         @change="syncNodeData"
                       />
-                    </el-form-item>
+                    </CompatFormItem>
                   </template>
-                  <el-empty v-if="!selectedNodeSchema.configSchema?.properties || Object.keys(selectedNodeSchema.configSchema.properties).length === 0" description="该节点无专属配置" :image-size="40" />
+                  <CompatEmpty v-if="!selectedNodeSchema.configSchema?.properties || Object.keys(selectedNodeSchema.configSchema.properties).length === 0" description="该节点无专属配置" :image-size="40" />
                 </template>
-                <el-empty v-else description="请选择有类型的节点" :image-size="40" />
-              </el-form>
-            </el-tab-pane>
+                <CompatEmpty v-else description="请选择有类型的节点" :image-size="40" />
+              </CompatForm>
+            </CompatTabPane>
 
-            <el-tab-pane label="高级" name="advanced">
-              <el-form label-position="top" size="small">
-                <el-form-item label="指派角色（谁执行此步骤）">
-                  <el-select v-model="selectedElement.data.assignedRoles" multiple placeholder="选择角色" @change="syncNodeData">
-                    <el-option label="工厂管理员" value="factory_admin" />
-                    <el-option label="车间主管" value="workshop_supervisor" />
-                    <el-option label="调度员" value="dispatcher" />
-                    <el-option label="质检员" value="quality_inspector" />
-                    <el-option label="仓管员" value="warehouse_manager" />
-                    <el-option label="操作员/工人" value="worker" />
-                  </el-select>
-                </el-form-item>
-                <el-form-item label="SLA时间限制（分钟）">
-                  <el-input-number v-model="selectedElement.data.timeLimitMinutes" :min="0" :step="30" placeholder="0=不限" @change="syncNodeData" />
+            <CompatTabPane label="高级" name="advanced">
+              <CompatForm label-position="top" size="small">
+                <CompatFormItem label="指派角色（谁执行此步骤）">
+                  <CompatSelect v-model="selectedElement.data.assignedRoles" multiple placeholder="选择角色" @change="syncNodeData">
+                    <CompatOption label="工厂管理员" value="factory_admin" />
+                    <CompatOption label="车间主管" value="workshop_supervisor" />
+                    <CompatOption label="调度员" value="dispatcher" />
+                    <CompatOption label="质检员" value="quality_inspector" />
+                    <CompatOption label="仓管员" value="warehouse_manager" />
+                    <CompatOption label="操作员/工人" value="worker" />
+                  </CompatSelect>
+                </CompatFormItem>
+                <CompatFormItem label="SLA时间限制（分钟）">
+                  <CompatInputNumber v-model="selectedElement.data.timeLimitMinutes" :min="0" :step="30" placeholder="0=不限" @change="syncNodeData" />
                   <div class="field-hint">超过此时长未完成将触发预警</div>
-                </el-form-item>
-                <el-form-item label="超时自动升级">
-                  <el-switch v-model="selectedElement.data.autoEscalate" @change="syncNodeData" />
+                </CompatFormItem>
+                <CompatFormItem label="超时自动升级">
+                  <CompatSwitch v-model="selectedElement.data.autoEscalate" @change="syncNodeData" />
                   <div class="field-hint">超时后自动通知上级角色</div>
-                </el-form-item>
-                <el-form-item label="进入条件 (SpEL)">
-                  <el-input v-model="selectedElement.data.entryGuard" placeholder="如: #isEquipmentOnline(id)" @change="syncNodeData" />
+                </CompatFormItem>
+                <CompatFormItem label="进入条件 (SpEL)">
+                  <CompatInput v-model="selectedElement.data.entryGuard" placeholder="如: #isEquipmentOnline(id)" @change="syncNodeData" />
                   <div class="field-hint">进入此节点前必须满足的条件</div>
-                </el-form-item>
-                <el-form-item label="进入动作">
-                  <el-input v-model="selectedElement.data.onEnterAction" placeholder="如: action:notify_supervisor" @change="syncNodeData" />
-                </el-form-item>
-                <el-form-item label="退出动作">
-                  <el-input v-model="selectedElement.data.onExitAction" placeholder="如: action:log_completion" @change="syncNodeData" />
-                </el-form-item>
-              </el-form>
-            </el-tab-pane>
-          </el-tabs>
-          <el-divider />
-          <el-button type="danger" size="small" text @click="deleteSelected">删除节点</el-button>
+                </CompatFormItem>
+                <CompatFormItem label="进入动作">
+                  <CompatInput v-model="selectedElement.data.onEnterAction" placeholder="如: action:notify_supervisor" @change="syncNodeData" />
+                </CompatFormItem>
+                <CompatFormItem label="退出动作">
+                  <CompatInput v-model="selectedElement.data.onExitAction" placeholder="如: action:log_completion" @change="syncNodeData" />
+                </CompatFormItem>
+              </CompatForm>
+            </CompatTabPane>
+          </CompatTabs>
+          <CompatDivider />
+          <CompatButton type="danger" size="small" text @click="deleteSelected">删除节点</CompatButton>
         </template>
 
         <!-- Edge properties -->
         <template v-if="selectedElement.type === 'edge'">
-          <el-form label-position="top" size="small">
-            <el-form-item label="转换事件名称">
-              <el-input v-model="selectedElement.data.event" placeholder="如: approve, reject, complete" @change="syncEdgeData" />
-            </el-form-item>
-            <el-form-item label="Guard 条件 (SpEL)">
-              <el-select v-model="selectedElement.data.guard" clearable filterable allow-create placeholder="选择或输入守卫条件" @change="syncEdgeData">
-                <el-option-group label="数量相关">
-                  <el-option label="#isCompletedGtePlanned(id)" value="#isCompletedGtePlanned(id)" />
-                  <el-option label="#hasNoPendingSupplements(id)" value="#hasNoPendingSupplements(id)" />
-                </el-option-group>
-                <el-option-group label="质量相关">
-                  <el-option label="#isQualityPassed(qualityStatus)" value="#isQualityPassed(qualityStatus)" />
-                  <el-option label="#canReleaseWithQuality(factoryId, id)" value="#canReleaseWithQuality(factoryId, id)" />
-                  <el-option label="#requiresQualityApproval(factoryId, id)" value="#requiresQualityApproval(factoryId, id)" />
-                </el-option-group>
-                <el-option-group label="权限相关">
-                  <el-option label="#hasPermission(factoryId, role)" value="#hasPermission(factoryId, role)" />
-                  <el-option label="#isBusinessHours()" value="#isBusinessHours()" />
-                </el-option-group>
-                <el-option-group v-if="customGuards.length" label="自定义">
-                  <el-option v-for="g in customGuards" :key="g" :label="g" :value="g" />
-                </el-option-group>
-              </el-select>
+          <CompatForm label-position="top" size="small">
+            <CompatFormItem label="转换事件名称">
+              <CompatInput v-model="selectedElement.data.event" placeholder="如: approve, reject, complete" @change="syncEdgeData" />
+            </CompatFormItem>
+            <CompatFormItem label="Guard 条件 (SpEL)">
+              <CompatSelect v-model="selectedElement.data.guard" clearable filterable allow-create placeholder="选择或输入守卫条件" @change="syncEdgeData">
+                <CompatOptionGroup label="数量相关">
+                  <CompatOption label="#isCompletedGtePlanned(id)" value="#isCompletedGtePlanned(id)" />
+                  <CompatOption label="#hasNoPendingSupplements(id)" value="#hasNoPendingSupplements(id)" />
+                </CompatOptionGroup>
+                <CompatOptionGroup label="质量相关">
+                  <CompatOption label="#isQualityPassed(qualityStatus)" value="#isQualityPassed(qualityStatus)" />
+                  <CompatOption label="#canReleaseWithQuality(factoryId, id)" value="#canReleaseWithQuality(factoryId, id)" />
+                  <CompatOption label="#requiresQualityApproval(factoryId, id)" value="#requiresQualityApproval(factoryId, id)" />
+                </CompatOptionGroup>
+                <CompatOptionGroup label="权限相关">
+                  <CompatOption label="#hasPermission(factoryId, role)" value="#hasPermission(factoryId, role)" />
+                  <CompatOption label="#isBusinessHours()" value="#isBusinessHours()" />
+                </CompatOptionGroup>
+                <CompatOptionGroup v-if="customGuards.length" label="自定义">
+                  <CompatOption v-for="g in customGuards" :key="g" :label="g" :value="g" />
+                </CompatOptionGroup>
+              </CompatSelect>
               <div class="field-hint">支持SpEL表达式，可自由输入</div>
-            </el-form-item>
-            <el-form-item label="Action (Drools 规则组)">
-              <el-input v-model="selectedElement.data.action" placeholder="如: action:enter_supplementing" @change="syncEdgeData" />
-            </el-form-item>
-            <el-form-item label="允许触发此转换的角色">
-              <el-select v-model="selectedElement.data.roles" multiple placeholder="选择角色（空=不限）" @change="syncEdgeData">
-                <el-option label="工厂管理员" value="factory_admin" />
-                <el-option label="车间主管" value="workshop_supervisor" />
-                <el-option label="调度员" value="dispatcher" />
-                <el-option label="质检员" value="quality_inspector" />
-                <el-option label="仓管员" value="warehouse_manager" />
-                <el-option label="操作员/工人" value="worker" />
-                <el-option label="系统自动" value="system" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="转换描述">
-              <el-input v-model="selectedElement.data.description" type="textarea" :rows="2" placeholder="说明此转换的业务含义" @change="syncEdgeData" />
-            </el-form-item>
-            <el-form-item label="通知配置">
-              <el-select v-model="selectedElement.data.notifyRoles" multiple placeholder="转换触发后通知哪些角色" @change="syncEdgeData">
-                <el-option label="工厂管理员" value="factory_admin" />
-                <el-option label="车间主管" value="workshop_supervisor" />
-                <el-option label="质检员" value="quality_inspector" />
-              </el-select>
-            </el-form-item>
-            <el-divider />
-            <el-button type="danger" size="small" text @click="deleteSelected">删除连线</el-button>
-          </el-form>
+            </CompatFormItem>
+            <CompatFormItem label="Action (Drools 规则组)">
+              <CompatInput v-model="selectedElement.data.action" placeholder="如: action:enter_supplementing" @change="syncEdgeData" />
+            </CompatFormItem>
+            <CompatFormItem label="允许触发此转换的角色">
+              <CompatSelect v-model="selectedElement.data.roles" multiple placeholder="选择角色（空=不限）" @change="syncEdgeData">
+                <CompatOption label="工厂管理员" value="factory_admin" />
+                <CompatOption label="车间主管" value="workshop_supervisor" />
+                <CompatOption label="调度员" value="dispatcher" />
+                <CompatOption label="质检员" value="quality_inspector" />
+                <CompatOption label="仓管员" value="warehouse_manager" />
+                <CompatOption label="操作员/工人" value="worker" />
+                <CompatOption label="系统自动" value="system" />
+              </CompatSelect>
+            </CompatFormItem>
+            <CompatFormItem label="转换描述">
+              <CompatInput v-model="selectedElement.data.description" type="textarea" :rows="2" placeholder="说明此转换的业务含义" @change="syncEdgeData" />
+            </CompatFormItem>
+            <CompatFormItem label="通知配置">
+              <CompatSelect v-model="selectedElement.data.notifyRoles" multiple placeholder="转换触发后通知哪些角色" @change="syncEdgeData">
+                <CompatOption label="工厂管理员" value="factory_admin" />
+                <CompatOption label="车间主管" value="workshop_supervisor" />
+                <CompatOption label="质检员" value="quality_inspector" />
+              </CompatSelect>
+            </CompatFormItem>
+            <CompatDivider />
+            <CompatButton type="danger" size="small" text @click="deleteSelected">删除连线</CompatButton>
+          </CompatForm>
         </template>
       </div>
 
       <!-- Empty state -->
       <div class="properties-panel empty" v-else>
         <div class="empty-hint">
-          <el-icon :size="32"><InfoFilled /></el-icon>
+          <UIcon name="i-lucide-info" style="font-size: 32px; width: 32px; height: 32px" />
           <p>点击节点或连线查看属性</p>
           <p>从左侧拖拽节点到画布添加</p>
         </div>
@@ -284,55 +287,55 @@
     <!-- Simulation Bar -->
     <div v-if="simulationMode" class="simulation-bar">
       <div class="sim-info">
-        <el-tag type="info" size="small">模拟模式</el-tag>
+        <CompatTag type="info" size="small">模拟模式</CompatTag>
         <span>当前: <strong>{{ simCurrentNode?.data?.label || '未开始' }}</strong></span>
         <span v-if="simPath.length">路径: {{ simPath.join(' → ') }}</span>
       </div>
       <div class="sim-actions">
-        <el-select v-model="simNextEvent" placeholder="选择事件" size="small" style="width:160px">
-          <el-option v-for="t in simAvailableTransitions" :key="t.event" :label="`${t.event} → ${t.targetLabel}`" :value="t.event" />
-        </el-select>
-        <el-button size="small" type="primary" @click="simStep" :disabled="!simNextEvent">执行</el-button>
-        <el-button size="small" @click="simReset">重置</el-button>
+        <CompatSelect v-model="simNextEvent" placeholder="选择事件" size="small" style="width:160px">
+          <CompatOption v-for="t in simAvailableTransitions" :key="t.event" :label="`${t.event} → ${t.targetLabel}`" :value="t.event" />
+        </CompatSelect>
+        <CompatButton size="small" type="primary" @click="simStep" :disabled="!simNextEvent">执行</CompatButton>
+        <CompatButton size="small" @click="simReset">重置</CompatButton>
       </div>
     </div>
 
     <!-- Validation Errors Dialog -->
-    <el-dialog v-model="showValidationDialog" title="工作流校验结果" width="500px">
-      <el-result v-if="!validationErrors.length" icon="success" title="校验通过" sub-title="工作流配置正确，可以发布" />
+    <CompatDialog v-model="showValidationDialog" title="工作流校验结果" width="500px">
+      <CompatResult v-if="!validationErrors.length" icon="success" title="校验通过" sub-title="工作流配置正确，可以发布" />
       <div v-else>
-        <el-alert v-for="(err, i) in validationErrors" :key="i" :title="err" type="error" :closable="false" style="margin-bottom: 8px" />
+        <CompatAlert v-for="(err, i) in validationErrors" :key="i" :title="err" type="error" :closable="false" style="margin-bottom: 8px" />
       </div>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- Version History Dialog -->
-    <el-dialog v-model="showVersionHistory" title="版本历史" width="700px">
-      <el-table :data="versionHistory" v-loading="loadingHistory" stripe>
-        <el-table-column prop="version" label="版本" width="70" />
-        <el-table-column prop="publishStatus" label="状态" width="90">
+    <CompatDialog v-model="showVersionHistory" title="版本历史" width="700px">
+      <CompatTable :data="versionHistory" :loading="loadingHistory" stripe>
+        <CompatTableColumn prop="version" label="版本" width="70" />
+        <CompatTableColumn prop="publishStatus" label="状态" width="90">
           <template #default="{ row }">
-            <el-tag :type="row.publishStatus === 'published' ? 'success' : row.publishStatus === 'draft' ? 'warning' : 'info'" size="small">
+            <CompatTag :type="row.publishStatus === 'published' ? 'success' : row.publishStatus === 'draft' ? 'warning' : 'info'" size="small">
               {{ row.publishStatus }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="updatedAt" label="更新时间" />
-        <el-table-column label="节点/连线" width="100">
+        </CompatTableColumn>
+        <CompatTableColumn prop="updatedAt" label="更新时间" />
+        <CompatTableColumn label="节点/连线" width="100">
           <template #default="{ row }">
             {{ getVersionStats(row).nodes }}/{{ getVersionStats(row).edges }}
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="160">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="160">
           <template #default="{ row }">
-            <el-button size="small" text type="primary" @click="loadVersion(row)">加载</el-button>
-            <el-button size="small" text type="info" @click="showDiff(row)">对比当前</el-button>
+            <CompatButton size="small" text type="primary" @click="loadVersion(row)">加载</CompatButton>
+            <CompatButton size="small" text type="info" @click="showDiff(row)">对比当前</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <!-- Diff view -->
       <div v-if="diffResult" class="diff-view">
-        <el-divider>v{{ diffResult.version }} vs 当前画布</el-divider>
+        <CompatDivider>v{{ diffResult.version }} vs 当前画布</CompatDivider>
         <div class="diff-grid">
           <div v-if="diffResult.addedNodes.length" class="diff-section">
             <div class="diff-label added">+ 新增节点 ({{ diffResult.addedNodes.length }})</div>
@@ -355,7 +358,7 @@
           </div>
         </div>
       </div>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -365,8 +368,28 @@ import { ref, computed, onMounted, reactive, watch } from 'vue'
 import { VueFlow, type Node, type Edge, type Connection } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
 import { Controls } from '@vue-flow/controls'
-import { Download, Upload, InfoFilled, Clock } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { useSystemFeedback } from '../systemFeedback'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDialog,
+  CompatDivider,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatOptionGroup,
+  CompatResult,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTabPane,
+  CompatTabs,
+  CompatTag,
+} from '@/components/compat'
 import { useAuthStore } from '@/store/modules/auth'
 import {
   getNodeSchemas,
@@ -385,6 +408,7 @@ import '@vue-flow/core/dist/theme-default.css'
 import '@vue-flow/controls/dist/style.css'
 
 const authStore = useAuthStore()
+const { notify, confirmBox } = useSystemFeedback()
 const factoryId = computed(() => authStore.factoryId)
 
 // State
@@ -750,9 +774,9 @@ async function handleSave() {
       currentSmId.value = res.data.id
       currentVersion.value = res.data.version
       currentPublishStatus.value = 'draft'
-      ElMessage.success('草稿已保存')
+      notify.success('草稿已保存')
     } else {
-      ElMessage.error(res.message || '保存失败')
+      notify.error(res.message || '保存失败')
     }
   } catch (e) {
     // Interceptor shows specific toast; dedupe fallback
@@ -768,12 +792,12 @@ async function handlePublish() {
   // Validate first
   const errors = validateWorkflow()
   if (errors.length > 0) {
-    ElMessage.warning('请先修复校验问题再发布')
+    notify.warning('请先修复校验问题再发布')
     return
   }
 
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       '发布后将替换当前生效的工作流版本，进行中的任务不受影响。确认发布？',
       '发布确认',
       { type: 'warning' }
@@ -782,9 +806,9 @@ async function handlePublish() {
     if (res.success) {
       currentPublishStatus.value = 'published'
       currentVersion.value = res.data?.version || currentVersion.value
-      ElMessage.success('工作流已发布')
+      notify.success('工作流已发布')
     } else {
-      ElMessage.error(res.message || '发布失败')
+      notify.error(res.message || '发布失败')
     }
   } catch {
     // User cancelled
@@ -812,7 +836,7 @@ function loadVersion(sm: StateMachineConfig) {
   currentPublishStatus.value = sm.publishStatus
   currentSmId.value = sm.id
   showVersionHistory.value = false
-  ElMessage.success(`已加载 v${sm.version}`)
+  notify.success(`已加载 v${sm.version}`)
 }
 
 // Helpers
@@ -892,7 +916,7 @@ function simStep() {
 
   // Check if reached final state
   if (target.data.stateType === 'final') {
-    ElMessage.success(`模拟完成！路径: ${simPath.value.join(' → ')}`)
+    notify.success(`模拟完成！路径: ${simPath.value.join(' → ')}`)
   }
 }
 
@@ -934,7 +958,7 @@ function showDiff(sm: StateMachineConfig) {
       removedEdges: [...otherEdgeKeys].filter(k => !currentEdgeKeys.has(k)),
     }
   } catch {
-    ElMessage.error('解析版本数据失败')
+    notify.error('解析版本数据失败')
   }
 }
 
@@ -968,19 +992,19 @@ function getSchemaDisplayName(nodeType: string) {
 /* Left palette */
 .node-palette {
   width: 190px; flex-shrink: 0; background: #fff;
-  border: 1px solid #e4e7ed; border-radius: 4px; padding: 12px; overflow-y: auto;
+  border: 1px solid var(--cs-border); border-radius: 4px; padding: 12px; overflow-y: auto;
 }
-.node-palette h4 { margin: 0 0 12px; font-size: 14px; color: #303133; }
+.node-palette h4 { margin: 0 0 12px; font-size: 14px; color: var(--cs-text); }
 .category-group { margin-bottom: 12px; }
-.category-label { font-size: 12px; color: #909399; margin-bottom: 6px; font-weight: 600; }
+.category-label { font-size: 12px; color: var(--cs-muted); margin-bottom: 6px; font-weight: 600; }
 
 .palette-node {
   display: flex; align-items: center; gap: 8px;
   padding: 8px; margin-bottom: 4px;
-  border: 1px solid #e4e7ed; border-radius: 6px;
+  border: 1px solid var(--cs-border); border-radius: 6px;
   cursor: grab; transition: all 0.2s;
 }
-.palette-node:hover { border-color: var(--el-color-primary); background: #f0f7ff; }
+.palette-node:hover { border-color: var(--cs-primary); background: var(--cs-primary-soft); }
 
 .node-icon {
   width: 28px; height: 28px; border-radius: 6px; flex-shrink: 0;
@@ -989,17 +1013,17 @@ function getSchemaDisplayName(nodeType: string) {
 }
 .palette-info { display: flex; flex-direction: column; min-width: 0; }
 .palette-name { font-size: 13px; font-weight: 500; }
-.palette-desc { font-size: 11px; color: #909399; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-desc { font-size: 11px; color: var(--cs-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Center canvas */
 .canvas-container {
-  flex: 1; background: #fafafa;
-  border: 1px solid #e4e7ed; border-radius: 4px; min-height: 400px;
+  flex: 1; background: var(--cs-surface-subtle);
+  border: 1px solid var(--cs-border); border-radius: 4px; min-height: 400px;
 }
 
 /* Custom node style */
 .workflow-node {
-  background: #fff; border: 2px solid var(--el-color-primary); border-radius: 8px;
+  background: var(--cs-surface); border: 2px solid var(--cs-primary); border-radius: 8px;
   min-width: 160px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); border-left-width: 5px;
 }
 .workflow-node.node-initial { border-style: dashed; border-width: 3px; border-left-width: 6px; }
@@ -1011,33 +1035,53 @@ function getSchemaDisplayName(nodeType: string) {
 }
 .node-header-icon { font-size: 14px; }
 
-.node-body { padding: 6px 12px; font-size: 12px; color: #606266; }
-.node-status { font-family: monospace; color: #909399; }
-.node-type-badge { margin-top: 2px; font-size: 11px; color: #C0C4CC; }
-.node-roles-badge { margin-top: 2px; font-size: 11px; color: var(--el-color-primary); }
+.node-body { padding: 6px 12px; font-size: 12px; color: var(--cs-muted); }
+.node-status { font-family: monospace; color: var(--cs-muted); }
+.node-type-badge { margin-top: 2px; font-size: 11px; color: var(--cs-muted); }
+.node-roles-badge { margin-top: 2px; font-size: 11px; color: var(--cs-primary); }
 .node-sla-badge { margin-top: 2px; font-size: 11px; color: #E6A23C; }
 
 /* Right properties - wider */
 .properties-panel {
-  width: 320px; flex-shrink: 0; background: #fff;
-  border: 1px solid #e4e7ed; border-radius: 4px; padding: 12px; overflow-y: auto;
+  width: 320px; flex-shrink: 0; background: var(--cs-surface);
+  border: 1px solid var(--cs-border); border-radius: 4px; padding: 12px; overflow-y: auto;
 }
-.properties-panel h4 { margin: 0 0 8px; font-size: 14px; color: #303133; }
+.properties-panel h4 { margin: 0 0 8px; font-size: 14px; color: var(--cs-text); }
 .properties-panel.empty { display: flex; align-items: center; justify-content: center; }
 
-.empty-hint { text-align: center; color: #C0C4CC; }
+.empty-hint { text-align: center; color: var(--cs-muted); }
 .empty-hint p { margin: 4px 0; font-size: 13px; }
 
 .config-section-title {
-  font-size: 13px; font-weight: 600; color: var(--el-color-primary);
-  margin-bottom: 12px; padding-bottom: 6px; border-bottom: 1px solid #ebeef5;
+  font-size: 13px; font-weight: 600; color: var(--cs-primary);
+  margin-bottom: 12px; padding-bottom: 6px; border-bottom: 1px solid var(--cs-border);
 }
 
-.field-hint { font-size: 11px; color: #909399; margin-top: 2px; }
+.cs-color-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.cs-color-input {
+  border: 1px solid var(--cs-border);
+  border-radius: 6px;
+  width: 36px;
+  height: 32px;
+  cursor: pointer;
+  padding: 2px;
+  background: var(--cs-surface);
+}
+.cs-color-hex {
+  font-family: monospace;
+  font-size: 12px;
+  color: var(--cs-muted);
+}
+
+.field-hint { font-size: 11px; color: var(--cs-muted); margin-top: 2px; }
 
 /* Simulation bar */
 .simulation-bar {
-  background: #ecf5ff; border: 1px solid #b3d8ff; border-radius: 4px;
+  background: var(--cs-primary-soft); border: 1px solid var(--cs-border); border-radius: 4px;
   padding: 8px 16px; margin-bottom: 8px;
   display: flex; justify-content: space-between; align-items: center; gap: 16px;
 }
@@ -1054,5 +1098,5 @@ function getSchemaDisplayName(nodeType: string) {
 .diff-item { font-size: 12px; padding: 2px 8px; font-family: monospace; }
 .diff-item.added { color: #67c23a; }
 .diff-item.removed { color: #f56c6c; text-decoration: line-through; }
-.diff-none { color: #909399; font-size: 13px; text-align: center; padding: 12px; }
+.diff-none { color: var(--cs-muted); font-size: 13px; text-align: center; padding: 12px; }
 </style>

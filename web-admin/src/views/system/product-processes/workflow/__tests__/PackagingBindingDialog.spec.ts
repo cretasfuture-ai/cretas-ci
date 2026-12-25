@@ -1,5 +1,4 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import ElementPlus from 'element-plus';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PackagingBindingDialog, { type PackagingMaterialOption } from '../PackagingBindingDialog.vue';
 import type { BomItemSubstituteView, BomRecipeItemView } from '@/api/bom';
@@ -22,11 +21,15 @@ vi.mock('@/api/bom', async (importOriginal) => {
   };
 });
 
-const elMessage = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() }));
-vi.mock('element-plus', async (importOriginal) => {
-  const original = await importOriginal<typeof import('element-plus')>();
-  return { ...original, ElMessage: elMessage };
-});
+const notify = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() }));
+vi.mock('@/views/system/systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify,
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 const BOXED_MATERIAL: PackagingMaterialOption = {
   id: 'PK-BOX', name: '塑料桶 20L', category: '包材', primaryCode: 'BOX01', unit: 'pcs', quantityUnit: 'pcs',
@@ -56,36 +59,60 @@ function mountDialog(overrides: Record<string, unknown> = {}) {
       ...overrides,
     },
     global: {
-      plugins: [ElementPlus],
       stubs: {
         teleport: true,
         transition: false,
-        ElForm: {
-          name: 'ElForm',
+        CompatForm: {
+          name: 'CompatForm',
           setup(_: unknown, { expose }: { expose: (value: unknown) => void }) {
             expose({ validate: (...args: unknown[]) => validateForm(...args) });
             return {};
           },
           template: '<form><slot /></form>',
         },
-        // Element Plus 2.13 + jsdom can recursively update ElSelect while a
-        // test emits v-model directly. These contract tests only need the
-        // component boundary, not its popup implementation.
-        ElSelect: {
-          name: 'ElSelect',
+        CompatFormItem: { name: 'CompatFormItem', props: ['label', 'required'], template: '<div><slot /></div>' },
+        CompatSelect: {
+          name: 'CompatSelect',
           props: ['modelValue'],
           emits: ['update:modelValue'],
           template: '<div><slot /></div>',
         },
-        ElOption: {
-          name: 'ElOption',
+        CompatOption: {
+          name: 'CompatOption',
           props: ['label', 'value'],
           template: '<div />',
         },
-        // 🔴 2026-09-01: 外壳从 el-dialog 换成 el-drawer(owner 指定「应该就是侧边栏」,
-        //    已确认原型里这两个编辑器是停靠式侧栏)。桩不跟着换, 内容整块渲染不出来,
-        //    读数会长成「字段没了」而不是「桩错了」。
-        ElDrawer: {
+        CompatInput: {
+          name: 'CompatInput',
+          props: ['modelValue', 'disabled', 'type', 'rows'],
+          emits: ['update:modelValue'],
+          template: '<input :value="modelValue" :disabled="disabled" />',
+        },
+        CompatInputNumber: {
+          name: 'CompatInputNumber',
+          props: ['modelValue', 'disabled', 'min', 'precision', 'step', 'controls', 'placeholder'],
+          emits: ['update:modelValue'],
+          template: '<input type="number" :value="modelValue" :disabled="disabled" />',
+        },
+        CompatSwitch: {
+          name: 'CompatSwitch',
+          props: ['modelValue', 'activeValue', 'inactiveValue', 'activeText', 'inactiveText'],
+          emits: ['update:modelValue'],
+          template: '<button type="button" role="switch" />',
+        },
+        CompatTag: { name: 'CompatTag', props: ['type', 'size'], template: '<span><slot /></span>' },
+        CompatAlert: {
+          name: 'CompatAlert',
+          props: ['title', 'description', 'type'],
+          template: '<div><span>{{ title }}</span><span>{{ description }}</span><slot /></div>',
+        },
+        CompatButton: {
+          name: 'CompatButton',
+          props: ['disabled', 'loading', 'type'],
+          template: '<button :disabled="disabled"><slot /></button>',
+        },
+        CompatDrawer: {
+          name: 'CompatDrawer',
           props: ['modelValue', 'title'],
           template: '<div v-if="modelValue"><slot /><slot name="footer" /></div>',
         },
@@ -101,19 +128,19 @@ function deferred<T>() {
 }
 
 function selectMaterial(wrapper: ReturnType<typeof mountDialog>, materialId: string) {
-  wrapper.findAllComponents({ name: 'ElSelect' })
+  wrapper.findAllComponents({ name: 'CompatSelect' })
     .find((component) => component.attributes('data-testid') === 'packaging-material-select')!
     .vm.$emit('update:modelValue', materialId);
 }
 
 function setQuantity(wrapper: ReturnType<typeof mountDialog>, value: number | null) {
-  wrapper.findAllComponents({ name: 'ElInputNumber' })
+  wrapper.findAllComponents({ name: 'CompatInputNumber' })
     .find((component) => component.attributes('data-testid') === 'packaging-natural-quantity')!
     .vm.$emit('update:modelValue', value);
 }
 
 function selectOption(wrapper: ReturnType<typeof mountDialog>, testId: string, value: string | string[]) {
-  wrapper.findAllComponents({ name: 'ElSelect' })
+  wrapper.findAllComponents({ name: 'CompatSelect' })
     .find((component) => component.attributes('data-testid') === testId)!
     .vm.$emit('update:modelValue', value);
 }
@@ -215,7 +242,7 @@ describe('包材编辑弹窗', () => {
     await flushPromises();
     await clickSave(wrapper);
     expect(addItem).not.toHaveBeenCalled();
-    expect(elMessage.warning).toHaveBeenCalled();
+    expect(notify.warning).toHaveBeenCalled();
 
     setQuantity(wrapper, 0);
     await flushPromises();
@@ -275,11 +302,11 @@ describe('包材编辑弹窗', () => {
     await flushPromises();
 
     expect(wrapper.get('[data-testid="packaging-automatic-price"]')
-      .findComponent({ name: 'ElInput' }).props('modelValue')).toBe('保存前需先配置有效价格');
+      .findComponent({ name: 'CompatInput' }).props('modelValue')).toBe('保存前需先配置有效价格');
     expect(wrapper.text()).toContain('暂不能保存');
     await clickSave(wrapper);
     expect(addItem).not.toHaveBeenCalled();
-    expect(elMessage.warning).toHaveBeenCalledWith(expect.stringContaining('缺少有效'));
+    expect(notify.warning).toHaveBeenCalledWith(expect.stringContaining('缺少有效'));
   });
 
   it('跨单位替代物料未填等价系数时不允许保存', async () => {
@@ -292,10 +319,10 @@ describe('包材编辑弹窗', () => {
     await flushPromises();
     await clickSave(wrapper);
     expect(addItem).not.toHaveBeenCalled();
-    expect(elMessage.warning).toHaveBeenCalled();
+    expect(notify.warning).toHaveBeenCalled();
 
     wrapper.get('[data-testid="packaging-substitute-factor-PK-LABEL"]')
-      .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:modelValue', 3);
+      .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:modelValue', 3);
     await flushPromises();
     await clickSave(wrapper);
     expect(addItem).toHaveBeenCalledWith('F006', 'R1', expect.objectContaining({
@@ -336,7 +363,7 @@ describe('包材编辑弹窗', () => {
     const wrapper = mountDialog({ row });
     await flushPromises();
     expect(wrapper.get('[data-testid="packaging-natural-quantity"]')
-      .findComponent({ name: 'ElInputNumber' }).props('modelValue')).toBe(1);
+      .findComponent({ name: 'CompatInputNumber' }).props('modelValue')).toBe(1);
     await clickSave(wrapper);
     expect(updateItem).toHaveBeenCalledWith('F006', 42, expect.objectContaining({
       standardQuantity: 0.125,
@@ -365,6 +392,6 @@ describe('包材编辑弹窗', () => {
     await clickSave(wrapper);
 
     expect(wrapper.emitted('saved')).toBeUndefined();
-    expect(elMessage.error).toHaveBeenCalledWith('包材档案已停用，无法引用');
+    expect(notify.error).toHaveBeenCalledWith('包材档案已停用，无法引用');
   });
 });

@@ -1,5 +1,5 @@
 <template>
-  <el-drawer
+  <CompatDrawer
     :model-value="visible"
     :title="`回料配置 · ${displayName || '未命名回料'}`"
     direction="rtl"
@@ -13,17 +13,17 @@
       <!-- 基本信息在前, 目标工序在后 —— 与已确认原型的结构一致(§8)。 -->
       <section class="rework-drawer__section">
         <h4 class="rework-drawer__title">基本信息</h4>
-        <el-form label-width="88px" label-position="left" size="small">
-          <el-form-item label="显示名称">
-            <el-input
+        <CompatForm label-width="88px" label-position="left" size="small">
+          <CompatFormItem label="显示名称">
+            <CompatInput
               :model-value="draftName"
               :disabled="!canWrite"
               maxlength="40"
               data-testid="rework-name"
               @update:model-value="(value: string) => draftName = value"
             />
-          </el-form-item>
-          <el-form-item label="产出 SKU">
+          </CompatFormItem>
+          <CompatFormItem label="产出 SKU">
             <WorkflowSkuPicker
               :key="skuPickerKey"
               test-id="rework-sku"
@@ -34,21 +34,21 @@
               placeholder="选择或现场创建回料 SKU"
               @change="onSkuChange"
             />
-          </el-form-item>
-          <el-form-item label="计量单位">
-            <el-select
+          </CompatFormItem>
+          <CompatFormItem label="计量单位">
+            <CompatSelect
               :model-value="draftUnit"
               :disabled="!canWrite"
               filterable
               allow-create
               :teleported="false"
               data-testid="rework-unit"
-              @change="(value: string) => draftUnit = value"
+              @change="(value) => draftUnit = String(value ?? '')"
             >
-              <el-option v-for="unit in unitOptions" :key="unit" :label="unit" :value="unit" />
-            </el-select>
-          </el-form-item>
-        </el-form>
+              <CompatOption v-for="unit in unitOptions" :key="unit" :label="unit" :value="unit" />
+            </CompatSelect>
+          </CompatFormItem>
+        </CompatForm>
       </section>
 
       <section class="rework-drawer__section rework-drawer__section--targets">
@@ -73,7 +73,7 @@
         <p v-if="draftTargets.size === 0" class="rework-drawer__hint" data-testid="rework-no-target">
           还没配回投目标。回料是可选项，<strong>不影响保存与发布</strong>；先留空也可以，回头再补。
         </p>
-        <el-input
+        <CompatInput
           v-if="context.totalCount > 8"
           v-model="keyword"
           size="small"
@@ -104,17 +104,17 @@
                 ⛔ 勾选与定位必须严格拆开(§8): 勾 checkbox **只**改允许关系,
                    一次都不许顺手缩放/平移画布。两件事串在一起, 用户每勾一项画布就跳一次。
               -->
-              <el-checkbox
+              <CompatCheckbox
                 class="target-card__check"
                 :model-value="draftTargets.has(option.processNodeId)"
                 :disabled="!canWrite"
                 :data-testid="`rework-check-${option.processNodeId}`"
-                @change="(checked: boolean) => toggleTarget(option.processNodeId, checked)"
+                @change="(checked) => toggleTarget(option.processNodeId, Boolean(checked))"
               >
                 <span class="target-card__name" :title="option.fullLabel" :aria-label="option.fullLabel">
                   {{ option.processName }}
                 </span>
-              </el-checkbox>
+              </CompatCheckbox>
               <button
                 type="button"
                 class="target-card__locate"
@@ -151,7 +151,7 @@
             </div>
           </div>
         </div>
-        <el-empty
+        <CompatEmpty
           v-if="filteredGroups.length === 0"
           description="没有匹配的工序"
           :image-size="70"
@@ -160,24 +160,37 @@
     </div>
 
     <template #footer>
-      <el-button data-testid="rework-cancel" @click="handleBeforeClose(() => emit('update:visible', false))">
+      <CompatButton data-testid="rework-cancel" @click="handleBeforeClose(() => emit('update:visible', false))">
         取消
-      </el-button>
-      <el-button
+      </CompatButton>
+      <CompatButton
         type="primary"
         :disabled="!canWrite"
         data-testid="rework-save"
         @click="save"
-      >保存</el-button>
+      >保存</CompatButton>
     </template>
-  </el-drawer>
+  </CompatDrawer>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { ElMessageBox } from 'element-plus';
+import {
+  CompatButton,
+  CompatCheckbox,
+  CompatDrawer,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatSelect,
+} from '@/components/compat';
+import { useSystemFeedback } from '../../systemFeedback';
 import WorkflowSkuPicker, { CREATE_SKU_SENTINEL, type WorkflowSkuPickerOption } from './WorkflowSkuPicker.vue';
 import type { ReworkRouteGroup, ReworkTargetContext } from './workflowReworkTargets';
+
+const { confirmBox } = useSystemFeedback();
 
 const props = defineProps<{
   visible: boolean;
@@ -207,10 +220,8 @@ const props = defineProps<{
  */
 function onSkuChange(value: string): void {
   if (value === CREATE_SKU_SENTINEL) {
-    // ⚠️ 只是「不写进草稿」还不够: el-cascader 有自己的内部选中态,
-    //    它已经把输入框显示成「半成品 / ＋ 现场创建半成品 SKU」了 ——
-    //    底层数据是对的, **显示在撒谎**(2026-09-01 真点击实测到)。
-    //    ⇒ 换 key 强制重挂, 让它照 draftSkuId 重新渲染。
+    // ⚠️ 只是「不写进草稿」还不够: 若选择器内部仍残留上次点击态,
+    //    显示会和底层数据不一致。换 key 强制重挂, 让它照 draftSkuId 重新渲染。
     skuPickerKey.value += 1;
     emit('create-sku');
     return;
@@ -218,7 +229,7 @@ function onSkuChange(value: string): void {
   draftSkuId.value = value;
 }
 
-/** 换它就能把 SKU 选择器重挂一次 —— 用来擦掉 el-cascader 自己留下的假选中态。 */
+/** 换它就能把 SKU 选择器重挂一次 —— 用来清掉选择器自己留下的临时选中态。 */
 const skuPickerKey = ref(0);
 
 const emit = defineEmits<{
@@ -319,7 +330,7 @@ function save(): void {
 /** 有未保存修改时按现有离开保护提示，不静默丢失（§8）。 */
 function handleBeforeClose(done: () => void): void {
   if (snapshot() === initialSnapshot.value) { done(); return; }
-  ElMessageBox.confirm('回料配置有未保存的修改，确认放弃？', '放弃修改', {
+  confirmBox('回料配置有未保存的修改，确认放弃？', '放弃修改', {
     type: 'warning', confirmButtonText: '放弃', cancelButtonText: '继续编辑',
   }).then(() => done()).catch(() => { /* 继续编辑 */ });
 }
@@ -344,7 +355,7 @@ function handleBeforeClose(done: () => void): void {
 .route-group { border: 1px solid #e6ebf2; border-radius: 8px; overflow: hidden; }
 .route-group__head {
   display: flex; align-items: center; gap: 8px;
-  padding: 7px 10px; background: #f5f7fa;
+  padding: 7px 10px; background: var(--cs-surface-subtle);
 }
 .route-group__name {
   flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -371,10 +382,10 @@ function handleBeforeClose(done: () => void): void {
 }
 /* 已选状态不只靠颜色：加粗边框 + 左侧色条 + checkbox 勾选本身(§8)。 */
 .target-card.is-selected {
-  border-color: var(--el-color-primary); border-left-width: 4px; background: #f2f8ff; font-weight: 650;
+  border-color: var(--cs-primary); border-left-width: 4px; background: #f2f8ff; font-weight: 650;
 }
 .target-card__check { flex: 1; min-width: 0; }
-.target-card__check :deep(.el-checkbox__label) { min-width: 0; overflow: hidden; }
+.target-card__check :deep(label) { min-width: 0; overflow: hidden; }
 .target-card__name {
   display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 12px;
@@ -396,7 +407,7 @@ function handleBeforeClose(done: () => void): void {
   flex: none; padding: 1px 7px; border: 1px solid #d8e4ef; border-radius: 5px;
   background: #fff; color: #1b65a8; font-size: 11px; cursor: pointer;
 }
-.target-card__locate:hover { border-color: var(--el-color-primary); background: #ecf5ff; }
-.target-card__locate:focus-visible { outline: 2px solid #1b65a8; outline-offset: 1px; }
-.target-card__locate.is-locked { border-color: var(--el-color-primary); background: var(--el-color-primary); color: #fff; }
+.target-card__locate:hover { border-color: var(--cs-primary); background: #ecf5ff; }
+.target-card__locate:focus-visible { outline: 2px solid var(--cs-primary); outline-offset: 1px; }
+.target-card__locate.is-locked { border-color: var(--cs-primary); background: var(--cs-primary); color: #fff; }
 </style>

@@ -7,8 +7,13 @@ import type { ProcessSheetCustomFieldDef, WorkProcessItem } from '@/api/processP
 const api = vi.hoisted(() => ({ updateWorkProcess: vi.fn() }));
 vi.mock('@/api/processProduction', () => ({ updateWorkProcess: api.updateWorkProcess }));
 
-vi.mock('element-plus', () => ({
-  ElMessage: { error: vi.fn(), success: vi.fn() },
+vi.mock('../../systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: { error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 
 const InputStub = defineComponent({
@@ -69,16 +74,16 @@ const ButtonStub = defineComponent({
 });
 
 const stubs = {
-  'el-dialog': DialogStub,
-  'el-input': InputStub,
-  'el-select': SelectStub,
-  'el-option': defineComponent({
+  CompatDialog: DialogStub,
+  CompatInput: InputStub,
+  CompatSelect: SelectStub,
+  CompatOption: defineComponent({
     props: { value: { type: String, default: '' }, label: { type: String, default: '' } },
     setup(props) { return () => h('option', { value: props.value }, props.label); },
   }),
-  'el-switch': SwitchStub,
-  'el-button': ButtonStub,
-  'el-alert': defineComponent({
+  CompatSwitch: SwitchStub,
+  CompatButton: ButtonStub,
+  CompatAlert: defineComponent({
     props: { title: { type: String, default: '' } },
     setup(props, { slots }) { return () => h('div', props.title || slots.default?.()); },
   }),

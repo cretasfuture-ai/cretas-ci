@@ -5,7 +5,13 @@
 -->
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import {
+  CompatButton,
+  CompatRadio,
+  CompatRadioGroup,
+  CompatTag,
+} from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import { useT } from '@/i18n-pilot/useT';
 import {
   getQualityHoldSettings,
@@ -15,6 +21,7 @@ import {
 
 const props = defineProps<{ factoryId: string | null | undefined; canWrite: boolean }>();
 const { t } = useT();
+const { notify } = useSystemFeedback();
 
 const OPTIONS: CcpDeviationHoldScope[] = ['WHOLE_PLAN', 'AFFECTED_BATCH_ONLY'];
 const current = ref<CcpDeviationHoldScope | null>(null);
@@ -46,7 +53,7 @@ async function save() {
     const data = await updateQualityHoldSettings(props.factoryId, draft.value);
     current.value = data.ccpDeviationHoldScope;
     draft.value = data.ccpDeviationHoldScope;
-    ElMessage.success(t('quality.holdScope.saved'));
+    notify.success(t('quality.holdScope.saved'));
   } catch (e) {
     console.error('[QualityHoldScopeSettings] save failed:', e);
   } finally {
@@ -58,18 +65,21 @@ watch(() => props.factoryId, load, { immediate: true });
 </script>
 
 <template>
-  <div v-loading="loading" class="hold-scope-card" data-testid="quality-hold-scope">
+  <div class="hold-scope-card" :aria-busy="loading" data-testid="quality-hold-scope">
+    <div v-if="loading" class="loading-overlay" aria-busy="true">
+      <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+    </div>
     <div class="hold-scope-title">{{ t('quality.holdScope.title') }}</div>
     <div class="hold-scope-desc">{{ t('quality.holdScope.desc') }}</div>
-    <el-radio-group v-model="draft" :disabled="!canWrite">
-      <el-radio v-for="opt in OPTIONS" :key="opt" :value="opt" :data-testid="'hold-scope-' + opt">
+    <CompatRadioGroup v-model="draft" :disabled="!canWrite">
+      <CompatRadio v-for="opt in OPTIONS" :key="opt" :value="opt" :data-testid="'hold-scope-' + opt">
         {{ t('quality.holdScope.option.' + opt) }}
-        <el-tag v-if="opt === defaultValue" size="small" type="info">{{ t('quality.holdScope.defaultTag') }}</el-tag>
-      </el-radio>
-    </el-radio-group>
+        <CompatTag v-if="opt === defaultValue" size="small" type="info">{{ t('quality.holdScope.defaultTag') }}</CompatTag>
+      </CompatRadio>
+    </CompatRadioGroup>
     <div v-if="draft === 'AFFECTED_BATCH_ONLY'" class="hold-scope-note">{{ t('quality.holdScope.affectedNote') }}</div>
     <div class="hold-scope-actions">
-      <el-button
+      <CompatButton
         v-if="canWrite"
         type="primary"
         size="small"
@@ -79,7 +89,7 @@ watch(() => props.factoryId, load, { immediate: true });
         @click="save"
       >
         {{ t('quality.holdScope.save') }}
-      </el-button>
+      </CompatButton>
       <span v-else class="hold-scope-desc">{{ t('quality.holdScope.readonly') }}</span>
     </div>
   </div>
@@ -87,10 +97,20 @@ watch(() => props.factoryId, load, { immediate: true });
 
 <style lang="scss" scoped>
 .hold-scope-card {
+  position: relative;
   margin-bottom: 16px;
   padding: 12px 16px;
-  border: 1px solid var(--el-border-color-lighter);
+  border: 1px solid var(--cs-border);
   border-radius: 6px;
+}
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(255 255 255 / 60%);
 }
 .hold-scope-title {
   font-weight: 600;
@@ -98,7 +118,7 @@ watch(() => props.factoryId, load, { immediate: true });
 }
 .hold-scope-desc,
 .hold-scope-note {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 13px;
   margin-bottom: 8px;
 }

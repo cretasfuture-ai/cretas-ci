@@ -4,9 +4,24 @@ import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post, put } from '@/api/request';
 import { createUser, activateUser, deactivateUser } from '@/api/factory';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Search, Refresh, View, Edit, Key } from '@element-plus/icons-vue';
-import type { FormInstance, FormRules } from 'element-plus';
+import { useSystemFeedback } from '../systemFeedback';
+import {
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import type { CompatFormInstance, CompatFormRules } from '@/components/compat';
 import type { TableRow } from '@/types/api';
 import { factoryUserRoleOptions } from '@/constants/factoryUserRoles';
 import { ROLE_LABELS } from '@/utils/enumDisplay';
@@ -14,6 +29,7 @@ import { i18n } from '@/i18n';
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
+const { notify, confirmBox, promptBox } = useSystemFeedback();
 const factoryId = computed(() => authStore.factoryId);
 const canWrite = computed(() => permissionStore.canWrite('system'));
 
@@ -31,7 +47,7 @@ const searchForm = ref({ keyword: '', role: '' });
 // Create user dialog state
 const createDialogVisible = ref(false);
 const createLoading = ref(false);
-const createFormRef = ref<FormInstance>();
+const createFormRef = ref<CompatFormInstance>();
 // 缺陷 3 (owner 2026-09-01 拍板): 邮箱**直接隐藏**, 必填只保留
 // 用户名 / 密码 / 姓名 / 手机号 / 角色。
 // ⇒ email 整个字段从建号表单移除, 也不再进请求体 —— 后端 `CreateUserRequest.email`
@@ -44,7 +60,7 @@ const createForm = reactive({
   roleCode: ''
 });
 
-const createRules: FormRules = {
+const createRules: CompatFormRules = {
   username: [
     { required: true, message: '请输入用户名', trigger: 'blur' },
     { pattern: /^[a-zA-Z0-9_]{3,20}$/, message: '只能包含字母、数字和下划线，长度3-20', trigger: 'blur' }
@@ -94,7 +110,7 @@ async function loadData() {
       tableData.value = response.data.content || [];
       pagination.value.total = response.data.totalElements || 0;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载数据失败');
+      notify.error(response.message || '加载数据失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -166,7 +182,7 @@ function openCreateDialog() {
 async function handleCreateUser() {
   if (!factoryId.value) return;
   if (createForm.password && !/[^\s\u001c-\u001f]/.test(createForm.password)) {
-    ElMessage.warning(i18n.global.t('common.user.passwordBlank'));
+    notify.warning(i18n.global.t('common.user.passwordBlank'));
     return;
   }
   const valid = await createFormRef.value?.validate().catch(() => false);
@@ -183,14 +199,14 @@ async function handleCreateUser() {
       isActive: true
     });
     if (response.success) {
-      ElMessage.success('用户创建成功');
+      notify.success('用户创建成功');
       createDialogVisible.value = false;
       loadData();
     } else {
-      ElMessage.error(response.message || '创建用户失败');
+      notify.error(response.message || '创建用户失败');
     }
   } catch (error) {
-    ElMessage.error('创建用户失败');
+    notify.error('创建用户失败');
   } finally {
     createLoading.value = false;
   }
@@ -207,7 +223,7 @@ function handleViewUser(row: TableRow) {
 
 const editDialogVisible = ref(false);
 const editLoading = ref(false);
-const editFormRef = ref<FormInstance>();
+const editFormRef = ref<CompatFormInstance>();
 // 编辑弹窗同步隐藏邮箱 (缺陷 3 第 3 条): 存量账号大量没有邮箱, 只改建号那一个
 // 会让编辑时又被逼着填一个后端根本不要的字段。
 // ⚠️ email 也不再进 PUT 请求体 —— `UserMapper.updateEntity` 是
@@ -243,11 +259,11 @@ async function handleSaveEdit() {
       roleCode: editForm.roleCode
     });
     if (response.success) {
-      ElMessage.success('用户信息已更新');
+      notify.success('用户信息已更新');
       editDialogVisible.value = false;
       loadData();
     } else {
-      ElMessage.error(response.message || '更新失败');
+      notify.error(response.message || '更新失败');
     }
   } catch (error) {
     // Interceptor shows specific toast; dedupe fallback
@@ -260,7 +276,7 @@ async function handleSaveEdit() {
 async function handleResetPassword(row: TableRow) {
   if (!factoryId.value) return;
   try {
-    const { value: newPassword } = await ElMessageBox.prompt(
+    const { value: newPassword } = await promptBox(
       `确定要重置用户 "${row.username}" 的密码吗？`,
       '重置密码',
       {
@@ -277,13 +293,13 @@ async function handleResetPassword(row: TableRow) {
       params: { factoryId: factoryId.value, username: row.username, newPassword }
     });
     if (response.success) {
-      ElMessage.success('密码已重置');
+      notify.success('密码已重置');
     } else {
-      ElMessage.error(response.message || '重置失败');
+      notify.error(response.message || '重置失败');
     }
   } catch (error) {
     if (error !== 'cancel') {
-      ElMessage.error('重置密码失败');
+      notify.error('重置密码失败');
     }
   }
 }
@@ -291,7 +307,7 @@ async function handleResetPassword(row: TableRow) {
 async function handleToggleActive(row: TableRow) {
   if (!factoryId.value) return;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       row.isActive ? `确定停用用户「${row.username}」？停用后该用户将无法登录。` : `确定激活用户「${row.username}」？`,
       '确认操作',
       { confirmButtonText: '确定', cancelButtonText: '取消', type: 'warning' }
@@ -300,10 +316,10 @@ async function handleToggleActive(row: TableRow) {
       ? await deactivateUser(factoryId.value, row.id)
       : await activateUser(factoryId.value, row.id);
     if (response.success) {
-      ElMessage.success(row.isActive ? '已停用' : '已激活');
+      notify.success(row.isActive ? '已停用' : '已激活');
       loadData();
     } else {
-      ElMessage.error(response.message || '操作失败');
+      notify.error(response.message || '操作失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError (request.ts).
@@ -315,75 +331,75 @@ async function handleToggleActive(row: TableRow) {
 
 <template>
   <div class="page-container">
-    <el-card class="search-card">
-      <el-form :model="searchForm" inline>
-        <el-form-item label="用户名">
-          <el-input v-model="searchForm.keyword" placeholder="用户名 / 姓名 / 手机号" clearable @keyup.enter="handleSearch" />
-        </el-form-item>
-        <el-form-item label="角色">
-          <el-select v-model="searchForm.role" placeholder="全部角色" clearable>
-            <el-option
+    <UCard class="search-card">
+      <CompatForm :model="searchForm" inline>
+        <CompatFormItem label="用户名">
+          <CompatInput v-model="searchForm.keyword" placeholder="用户名 / 姓名 / 手机号" clearable @keyup.enter="handleSearch" />
+        </CompatFormItem>
+        <CompatFormItem label="角色">
+          <CompatSelect v-model="searchForm.role" placeholder="全部角色" clearable>
+            <CompatOption
               v-for="option in roleOptions"
               :key="option.value"
               :label="option.label"
               :value="option.value"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-          <el-button :icon="Refresh" @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem>
+          <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">搜索</CompatButton>
+          <CompatButton icon="i-lucide-refresh-cw" @click="handleReset">重置</CompatButton>
+        </CompatFormItem>
+      </CompatForm>
+    </UCard>
 
-    <el-card>
+    <UCard>
       <template #header>
         <div class="card-header">
           <span>账号管理</span>
-          <el-button v-if="canWrite" type="primary" :icon="Plus" @click="openCreateDialog">添加账号</el-button>
+          <CompatButton v-if="canWrite" type="primary" icon="i-lucide-plus" @click="openCreateDialog">添加账号</CompatButton>
         </div>
       </template>
 
-      <el-table :data="tableData" v-loading="loading" empty-text="暂无数据" stripe>
-        <el-table-column prop="username" label="用户名" width="120" />
-        <el-table-column prop="fullName" label="姓名" />
-        <el-table-column prop="phone" label="手机号" width="130" />
-        <el-table-column prop="roleCode" label="角色">
+      <CompatTable :data="tableData" :loading="loading" empty-text="暂无数据" stripe>
+        <CompatTableColumn prop="username" label="用户名" width="120" />
+        <CompatTableColumn prop="fullName" label="姓名" />
+        <CompatTableColumn prop="phone" label="手机号" width="130" />
+        <CompatTableColumn prop="roleCode" label="角色">
           <template #default="{ row }">
-            <el-tag>{{ getRoleText(row.roleCode) }}</el-tag>
+            <CompatTag>{{ getRoleText(row.roleCode) }}</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="departmentDisplayName" label="部门" />
-        <el-table-column prop="isActive" label="状态" width="100">
+        </CompatTableColumn>
+        <CompatTableColumn prop="departmentDisplayName" label="部门" />
+        <CompatTableColumn prop="isActive" label="状态" width="100">
           <template #default="{ row }">
-            <el-switch
+            <CompatSwitch
               v-if="canWrite"
               :model-value="row.isActive"
               active-text="启用"
               inactive-text="禁用"
               @change="handleToggleActive(row)"
             />
-            <el-tag v-else :type="row.isActive ? 'success' : 'danger'" size="small">
+            <CompatTag v-else :type="row.isActive ? 'success' : 'danger'" size="small">
               {{ row.isActive ? '启用' : '禁用' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="创建时间" width="180">
+        </CompatTableColumn>
+        <CompatTableColumn label="创建时间" width="180">
           <template #default="{ row }">
             {{ row.createdAt ? row.createdAt.replace('T', ' ').substring(0, 19) : '-' }}
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="220" fixed="right">
           <template #default="{ row }">
-            <el-button type="primary" link :icon="View" @click="handleViewUser(row)">查看</el-button>
-            <el-button v-if="canWrite" type="primary" link :icon="Edit" @click="handleEditUser(row)">编辑</el-button>
-            <el-button v-if="canWrite" type="danger" link :icon="Key" @click="handleResetPassword(row)">重置密码</el-button>
+            <CompatButton type="primary" link icon="i-lucide-eye" @click="handleViewUser(row)">查看</CompatButton>
+            <CompatButton v-if="canWrite" type="primary" link icon="i-lucide-pencil" @click="handleEditUser(row)">编辑</CompatButton>
+            <CompatButton v-if="canWrite" type="danger" link icon="i-lucide-key-round" @click="handleResetPassword(row)">重置密码</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
-      <el-pagination
+      <CompatPagination
         v-model:current-page="pagination.page"
         :page-size="pagination.size"
         :total="pagination.total"
@@ -391,100 +407,100 @@ async function handleToggleActive(row: TableRow) {
         @current-change="handlePageChange"
         class="pagination"
       />
-    </el-card>
+    </UCard>
 
     <!-- Create User Dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="createDialogVisible"
       title="添加账号"
       width="500px"
       :close-on-click-modal="false"
     >
-      <el-form
+      <CompatForm
         ref="createFormRef"
         :model="createForm"
         :rules="createRules"
         label-width="80px"
       >
-        <el-form-item label="用户名" prop="username">
-          <el-input v-model="createForm.username" placeholder="字母、数字、下划线，3-20位" />
-        </el-form-item>
-        <el-form-item label="密码" prop="password">
-          <el-input v-model="createForm.password" type="password" show-password placeholder="6-20位密码" />
-        </el-form-item>
-        <el-form-item label="姓名" prop="fullName">
-          <el-input v-model="createForm.fullName" placeholder="请输入真实姓名" />
-        </el-form-item>
-        <el-form-item label="手机号" prop="phone">
-          <el-input v-model="createForm.phone" placeholder="选填，登录时再补即可" />
-        </el-form-item>
-        <el-form-item label="角色" prop="roleCode">
-          <el-select v-model="createForm.roleCode" placeholder="请选择角色" style="width: 100%">
-            <el-option
+        <CompatFormItem label="用户名" prop="username">
+          <CompatInput v-model="createForm.username" placeholder="字母、数字、下划线，3-20位" />
+        </CompatFormItem>
+        <CompatFormItem label="密码" prop="password">
+          <CompatInput v-model="createForm.password" type="password" show-password placeholder="6-20位密码" />
+        </CompatFormItem>
+        <CompatFormItem label="姓名" prop="fullName">
+          <CompatInput v-model="createForm.fullName" placeholder="请输入真实姓名" />
+        </CompatFormItem>
+        <CompatFormItem label="手机号" prop="phone">
+          <CompatInput v-model="createForm.phone" placeholder="选填，登录时再补即可" />
+        </CompatFormItem>
+        <CompatFormItem label="角色" prop="roleCode">
+          <CompatSelect v-model="createForm.roleCode" placeholder="请选择角色" style="width: 100%">
+            <CompatOption
               v-for="option in roleOptions"
               :key="option.value"
               :label="option.label"
               :value="option.value"
             />
-          </el-select>
-        </el-form-item>
-      </el-form>
+          </CompatSelect>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="createDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="createLoading" @click="handleCreateUser">确认创建</el-button>
+        <CompatButton @click="createDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="createLoading" @click="handleCreateUser">确认创建</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
     <!-- View User Dialog -->
-    <el-dialog v-model="viewDialogVisible" title="账号详情" width="480px">
-      <el-descriptions :column="1" border>
-        <el-descriptions-item label="用户名">{{ viewUser.username || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="姓名">{{ viewUser.fullName || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="手机号">{{ viewUser.phone || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="角色">
-          <el-tag>{{ getRoleText(viewUser.roleCode) }}</el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="部门">{{ viewUser.departmentDisplayName || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="状态">
-          <el-tag :type="viewUser.isActive ? 'success' : 'danger'" size="small">
+    <CompatDialog v-model="viewDialogVisible" title="账号详情" width="480px">
+      <CompatDescriptions :column="1" border>
+        <CompatDescriptionsItem label="用户名">{{ viewUser.username || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="姓名">{{ viewUser.fullName || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="手机号">{{ viewUser.phone || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="角色">
+          <CompatTag>{{ getRoleText(viewUser.roleCode) }}</CompatTag>
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="部门">{{ viewUser.departmentDisplayName || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="状态">
+          <CompatTag :type="viewUser.isActive ? 'success' : 'danger'" size="small">
             {{ viewUser.isActive ? '启用' : '禁用' }}
-          </el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="创建时间">
+          </CompatTag>
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="创建时间">
           {{ viewUser.createdAt ? viewUser.createdAt.replace('T', ' ').substring(0, 19) : '-' }}
-        </el-descriptions-item>
-      </el-descriptions>
-    </el-dialog>
+        </CompatDescriptionsItem>
+      </CompatDescriptions>
+    </CompatDialog>
 
     <!-- Edit User Dialog -->
-    <el-dialog v-model="editDialogVisible" title="编辑账号" width="500px" :close-on-click-modal="false">
-      <el-form ref="editFormRef" :model="editForm" label-width="80px">
-        <el-form-item label="用户名">
-          <el-input :model-value="editForm.username" disabled />
-        </el-form-item>
-        <el-form-item label="姓名" prop="fullName" :rules="[{ required: true, message: '请输入姓名', trigger: 'blur' }]">
-          <el-input v-model="editForm.fullName" placeholder="请输入姓名" />
-        </el-form-item>
+    <CompatDialog v-model="editDialogVisible" title="编辑账号" width="500px" :close-on-click-modal="false">
+      <CompatForm ref="editFormRef" :model="editForm" label-width="80px">
+        <CompatFormItem label="用户名">
+          <CompatInput :model-value="editForm.username" disabled />
+        </CompatFormItem>
+        <CompatFormItem label="姓名" prop="fullName" :rules="[{ required: true, message: '请输入姓名', trigger: 'blur' }]">
+          <CompatInput v-model="editForm.fullName" placeholder="请输入姓名" />
+        </CompatFormItem>
         <!-- 编辑侧手机号只校验格式、**不设 required** —— 与建号表单刻意不同。
              存量账号大量没有手机号, 设成必填会把「改个角色」这种无关编辑一并挡死,
              而改角色恰恰是缺陷 2 的补救路径。⇒ 建号强制, 存量不倒逼。 -->
-        <el-form-item
+        <CompatFormItem
           label="手机号"
           prop="phone"
           :rules="[{ pattern: /^1[3-9]\d{9}$/, message: '手机号格式不正确', trigger: 'blur' }]"
         >
-          <el-input v-model="editForm.phone" placeholder="请输入 11 位手机号" />
-        </el-form-item>
-        <el-form-item label="角色" prop="roleCode" :rules="[{ required: true, message: '请选择角色', trigger: 'change' }]">
-          <el-select v-model="editForm.roleCode" placeholder="请选择角色" style="width: 100%">
-            <el-option v-for="option in editRoleOptions" :key="option.value" :label="option.label" :value="option.value" />
-          </el-select>
-        </el-form-item>
-      </el-form>
+          <CompatInput v-model="editForm.phone" placeholder="请输入 11 位手机号" />
+        </CompatFormItem>
+        <CompatFormItem label="角色" prop="roleCode" :rules="[{ required: true, message: '请选择角色', trigger: 'change' }]">
+          <CompatSelect v-model="editForm.roleCode" placeholder="请选择角色" style="width: 100%">
+            <CompatOption v-for="option in editRoleOptions" :key="option.value" :label="option.label" :value="option.value" />
+          </CompatSelect>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="editDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="editLoading" @click="handleSaveEdit">保存</el-button>
+        <CompatButton @click="editDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="editLoading" @click="handleSaveEdit">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 

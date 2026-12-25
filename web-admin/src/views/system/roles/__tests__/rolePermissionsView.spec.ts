@@ -1,12 +1,104 @@
+import { defineComponent, h, type PropType } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import ElementPlus from 'element-plus'
+import type { TableColumn, TableRow } from '@nuxt/ui/components/Table.vue'
 
 const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }))
 vi.mock('@/api/request', () => api)
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F-PRIVATE' }) }))
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canWrite: () => true }) }))
+vi.mock('@nuxt/ui/composables/useToast', () => ({ useToast: () => ({ add: vi.fn() }) }))
+vi.mock('@nuxt/ui/composables/useOverlay', () => ({
+  useOverlay: () => ({ create: () => ({ open: vi.fn().mockResolvedValue({ action: 'cancel', value: '' }), close: vi.fn() }) }),
+}))
 import RolePermissions from '../list.vue'
+
+const NuxtStubs = {
+  teleport: true,
+  UCard: { template: '<section><header><slot name="header" /></header><slot /></section>' },
+  UIcon: { template: '<i />' },
+  UButton: {
+    props: ['disabled', 'type', 'size', 'color', 'variant', 'loading', 'icon', 'loadingIcon', 'autofocus'],
+    emits: ['click'],
+    template: '<button :disabled="disabled" @click="$emit(\'click\', $event)"><slot /></button>',
+  },
+  UAlert: {
+    props: ['title', 'description', 'color', 'variant', 'icon', 'close'],
+    template: '<div role="alert"><slot name="title">{{ title }}</slot><slot name="description">{{ description }}</slot></div>',
+  },
+  UBadge: {
+    props: ['color', 'size', 'variant'],
+    template: '<span><slot /></span>',
+  },
+  UTooltip: { template: '<div><slot /><slot name="content" /></div>' },
+  UInput: defineComponent({
+    inheritAttrs: false,
+    props: ['modelValue', 'size', 'type', 'maxlength', 'disabled', 'readonly'],
+    emits: ['update:modelValue', 'change'],
+    setup(props, { emit, attrs }) {
+      return () => h('input', {
+        placeholder: attrs.placeholder,
+        value: props.modelValue,
+        type: props.type,
+        disabled: props.disabled,
+        readonly: props.readonly,
+        onInput: (event: Event) => emit('update:modelValue', (event.target as HTMLInputElement).value),
+        onChange: (event: Event) => emit('change', event),
+      })
+    },
+  }),
+  UTextarea: { template: '<textarea />' },
+  USelect: { template: '<select />' },
+  URadioGroup: { template: '<div />' },
+  UPagination: { template: '<nav />' },
+  UTabs: defineComponent({
+    props: {
+      items: { type: Array as PropType<Array<{ value: string | number; label: string }>>, default: () => [] },
+      modelValue: [String, Number],
+      orientation: String,
+      ui: Object,
+      variant: String,
+      unmountOnHide: Boolean,
+    },
+    emits: ['update:modelValue'],
+    setup(props, { slots, emit }) {
+      return () => h('div', [
+        h('div', { role: 'tablist' }, props.items.map(item =>
+          h('button', {
+            type: 'button',
+            role: 'tab',
+            'aria-selected': item.value === props.modelValue,
+            onClick: () => emit('update:modelValue', item.value),
+          }, slots.default ? slots.default({ item }) : item.label),
+        )),
+        ...props.items.filter(item => item.value === props.modelValue).map(item =>
+          h('div', { role: 'tabpanel' }, slots.content?.({ item })),
+        ),
+      ])
+    },
+  }),
+  UTable: defineComponent({
+    props: {
+      data: { type: Array as PropType<Array<Record<string, unknown>>>, default: () => [] },
+      columns: { type: Array as PropType<TableColumn<Record<string, unknown>>[]>, default: () => [] },
+      getRowId: Function as PropType<(row: Record<string, unknown>, index: number) => string>,
+    },
+    setup(props) {
+      return () => h('table', [
+        h('tbody', props.data.map((item, index) => {
+          const row = { original: item, index, id: props.getRowId?.(item, index) ?? String(index) } as TableRow<Record<string, unknown>>
+          return h('tr', { class: 'compat-table-row' }, props.columns.map(column => {
+            const value = 'accessorFn' in column && column.accessorFn ? column.accessorFn(item, index) : undefined
+            return h('td', typeof column.cell === 'function'
+              ? [column.cell({ row, getValue: () => value } as never)]
+              : String(value ?? ''))
+          }))
+        })),
+      ])
+    },
+  }),
+  CompatDialog: { props: ['modelValue', 'title'], template: '<section v-if="modelValue" role="dialog"><h3>{{ title }}</h3><slot /><slot name="footer" /></section>' },
+}
 
 const role = { name: 'warehouse_manager', displayName: '验收仓储角色', description: '来自服务端的角色', level: 10 }
 const permissions = [{ module: 'warehouse', label: '仓库管理', access: 'r' }]
@@ -17,15 +109,13 @@ let scopeResponse: unknown
 const wrappers: VueWrapper[] = []
 function openPage() {
   const wrapper = mount(RolePermissions, { attachTo: document.body,
-    global: { plugins: [ElementPlus], stubs: { teleport: true,
-      'el-dialog': { props: ['modelValue', 'title'], template: '<section v-if="modelValue" role="dialog"><h3>{{ title }}</h3><slot /><slot name="footer" /></section>' },
-    } } })
+    global: { stubs: NuxtStubs } })
   wrappers.push(wrapper)
   return wrapper
 }
 async function viewWarehouse(wrapper: VueWrapper, code = 'warehouse_manager') {
   await flushPromises()
-  const row = wrapper.findAll('.el-table__row').find(row => row.find(`[data-role-code="${code}"]`).exists())
+  const row = wrapper.findAll('.compat-table-row').find(row => row.find(`[data-role-code="${code}"]`).exists())
   if (!row) throw new Error('warehouse row absent')
   const button = row.findAll('button').find(button => button.text() === '查看权限')
   if (!button) throw new Error('view permissions button absent')
@@ -71,9 +161,9 @@ describe('persisted factory role data scope', () => {
     scopeResponse = scopeView('ALL', true, 3);
     const wrapper = openPage(); await openScope(wrapper);
     expect(wrapper.text()).toContain('当前生效：全工厂');
-    const radio = wrapper.findAll('.el-radio').find(row => row.text() === '仅本人创建');
+    const radio = wrapper.findAll('label').find(row => row.text() === '仅本人创建');
     if (!radio) throw new Error('self choice absent');
-    await radio.trigger('click');
+    await radio.get('input[type="radio"]').setValue(true);
     api.put.mockImplementation(async () => { scopeResponse = scopeView('SELF', true, 4); return scopeResponse; });
     const save = wrapper.findAll('button').find(button => button.text() === '保存数据范围');
     if (!save) throw new Error('save absent');
@@ -86,8 +176,8 @@ describe('persisted factory role data scope', () => {
   it('does not display a failed save as an effective grant', async () => {
     scopeResponse = scopeView();
     const wrapper = openPage(); await openScope(wrapper);
-    const radio = wrapper.findAll('.el-radio').find(row => row.text() === '仅本人创建');
-    if (!radio) throw new Error('self choice absent'); await radio.trigger('click');
+    const radio = wrapper.findAll('label').find(row => row.text() === '仅本人创建');
+    if (!radio) throw new Error('self choice absent'); await radio.get('input[type="radio"]').setValue(true);
     api.put.mockResolvedValue({ success: false, message: '版本冲突' });
     await wrapper.findAll('button').find(button => button.text() === '保存数据范围')!.trigger('click'); await flushPromises();
     expect(wrapper.text()).toContain('当前生效：全工厂');

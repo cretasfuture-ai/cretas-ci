@@ -2,7 +2,16 @@
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 import { computed, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDialog,
+  CompatInput,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+} from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import {
   updateWorkProcess,
   type ProcessSheetCustomFieldDef,
@@ -45,6 +54,7 @@ const emit = defineEmits<{
   saved: [schema: ProcessSheetCustomFieldDef[]];
 }>();
 
+const { notify } = useSystemFeedback();
 const fields = ref<DraftField[]>([]);
 const saving = ref(false);
 const validationError = ref('');
@@ -158,7 +168,7 @@ async function save(): Promise<void> {
   validationError.value = '';
   const schema = validateFields();
   if (!schema) {
-    ElMessage.error(validationError.value);
+    notify.error(validationError.value);
     return;
   }
 
@@ -171,18 +181,18 @@ async function save(): Promise<void> {
     if (!response.success) {
       if (request !== requestVersion || requestContext !== contextKey.value || !props.canWrite) return;
       validationError.value = response.message || t('production.work_processes_workprocesscustomfieldsdialog.text_7ec2c9a3532a');
-      ElMessage.error(validationError.value);
+      notify.error(validationError.value);
       return;
     }
     // A factory/object switch or permission revocation invalidates this response.
     if (request !== requestVersion || requestContext !== contextKey.value || !props.canWrite) return;
     emit('saved', schema);
     emit('update:modelValue', false);
-    ElMessage.success(t('production.work_processes_workprocesscustomfieldsdialog.text_58f749fad22c'));
+    notify.success(t('production.work_processes_workprocesscustomfieldsdialog.text_58f749fad22c'));
   } catch (_error) {
     if (request !== requestVersion || requestContext !== contextKey.value || !props.canWrite) return;
     validationError.value = t('production.work_processes_workprocesscustomfieldsdialog.text_634c747d7e2d');
-    ElMessage.error(validationError.value);
+    notify.error(validationError.value);
   } finally {
     saving.value = false;
   }
@@ -190,7 +200,7 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <el-dialog
+  <CompatDialog
     :model-value="modelValue"
     :title="t('production.work_processes_workprocesscustomfieldsdialog.text_7be80bff7cd8')"
     width="720px"
@@ -203,7 +213,7 @@ async function save(): Promise<void> {
       <span>{{ t('production.work_processes_workprocesscustomfieldsdialog.text_dbabeb23f5fc') }}{{ workProcess?.processName || '-' }}</span>
       <span class="custom-fields-id">ID：{{ workProcess?.id || '-' }}</span>
     </div>
-    <el-alert
+    <CompatAlert
       v-if="validationError"
       type="error"
       :closable="false"
@@ -216,62 +226,62 @@ async function save(): Promise<void> {
     <div v-if="fields.length === 0" class="custom-fields-empty">{{ t('production.work_processes_workprocesscustomfieldsdialog.text_73164c417443') }}</div>
     <div v-for="(field, index) in fields" :key="index" class="custom-field-item">
     <div class="custom-field-row">
-      <el-input
+      <CompatInput
         v-model="field.key"
         :disabled="!canWrite || saving"
         :placeholder="t('production.work_processes_workprocesscustomfieldsdialog.text_b6a56bb55067')"
         :data-testid="`custom-field-key-${index}`"
       />
-      <el-input
+      <CompatInput
         v-model="field.label"
         :disabled="!canWrite || saving"
         :placeholder="t('production.work_processes_workprocesscustomfieldsdialog.text_a98585871c53')"
         :data-testid="`custom-field-label-${index}`"
       />
-      <el-select
+      <CompatSelect
         v-model="field.type"
         :disabled="!canWrite || saving"
         :placeholder="t('production.work_processes_workprocesscustomfieldsdialog.text_9eb4ed77634f')"
         :data-testid="`custom-field-type-${index}`"
       >
-        <el-option v-for="option in typeOptions" :key="option.value" v-bind="option" />
-      </el-select>
-      <el-switch
+        <CompatOption v-for="option in typeOptions" :key="option.value" v-bind="option" />
+      </CompatSelect>
+      <CompatSwitch
         v-model="field.enabled"
         :disabled="!canWrite || saving"
         :data-testid="`custom-field-enabled-${index}`"
       />
-      <el-button
+      <CompatButton
         type="danger"
         text
         :disabled="!canWrite || saving"
         :data-testid="`custom-field-remove-${index}`"
         @click="removeField(index)"
-      >{{ t('production.work_processes_workprocesscustomfieldsdialog.text_2f9daa828907') }}</el-button>
+      >{{ t('production.work_processes_workprocesscustomfieldsdialog.text_2f9daa828907') }}</CompatButton>
     </div>
     <div v-if="field.type === 'number'" class="custom-field-standard">
       <span class="custom-field-standard-title">{{ t('production.work_processes_workprocesscustomfieldsdialog.text_1102bb43f238') }}</span>
-      <el-input
+      <CompatInput
         v-model="field.unit"
         :disabled="!canWrite || saving"
         :placeholder="t('production.work_processes_workprocesscustomfieldsdialog.text_9455444c6886')"
         :data-testid="`custom-field-unit-${index}`"
       />
-      <el-input
+      <CompatInput
         v-model="field.standardValue"
         :disabled="!canWrite || saving"
         :placeholder="t('production.work_processes_workprocesscustomfieldsdialog.text_73fc8e224248')"
         inputmode="decimal"
         :data-testid="`custom-field-standard-${index}`"
       />
-      <el-input
+      <CompatInput
         v-model="field.min"
         :disabled="!canWrite || saving"
         :placeholder="t('production.work_processes_workprocesscustomfieldsdialog.text_2c3f8d6ce49a')"
         inputmode="decimal"
         :data-testid="`custom-field-min-${index}`"
       />
-      <el-input
+      <CompatInput
         v-model="field.max"
         :disabled="!canWrite || saving"
         :placeholder="t('production.work_processes_workprocesscustomfieldsdialog.text_8e7ddbeee310')"
@@ -280,33 +290,33 @@ async function save(): Promise<void> {
       />
     </div>
     </div>
-    <el-button
+    <CompatButton
       type="primary"
       plain
       :disabled="!canWrite || saving"
       data-testid="custom-field-add"
       @click="addField"
-    >{{ t('production.work_processes_workprocesscustomfieldsdialog.text_09dc8cd2d64e') }}</el-button>
+    >{{ t('production.work_processes_workprocesscustomfieldsdialog.text_09dc8cd2d64e') }}</CompatButton>
     <template #footer>
-      <el-button :disabled="saving" @click="emit('update:modelValue', false)">{{ t('production.work_processes_workprocesscustomfieldsdialog.text_2cd0f3be8738') }}</el-button>
-      <el-button
+      <CompatButton :disabled="saving" @click="emit('update:modelValue', false)">{{ t('production.work_processes_workprocesscustomfieldsdialog.text_2cd0f3be8738') }}</CompatButton>
+      <CompatButton
         type="primary"
         :loading="saving"
         :disabled="!canWrite || saving || !workProcess"
         data-testid="custom-field-save"
         @click="save"
-      >{{ t('production.work_processes_workprocesscustomfieldsdialog.text_a3030bf8f16d') }}</el-button>
+      >{{ t('production.work_processes_workprocesscustomfieldsdialog.text_a3030bf8f16d') }}</CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <style scoped>
-.custom-fields-context { display: flex; gap: 16px; margin-bottom: 16px; color: var(--el-text-color-primary); }
-.custom-fields-id { color: var(--el-text-color-secondary); }
-.custom-fields-empty { padding: 20px 0; color: var(--el-text-color-secondary); text-align: center; }
-.custom-fields-tip { margin-bottom: 12px; color: var(--el-text-color-secondary); font-size: 13px; }
+.custom-fields-context { display: flex; gap: 16px; margin-bottom: 16px; color: var(--cs-text); }
+.custom-fields-id { color: var(--cs-muted); }
+.custom-fields-empty { padding: 20px 0; color: var(--cs-muted); text-align: center; }
+.custom-fields-tip { margin-bottom: 12px; color: var(--cs-muted); font-size: 13px; }
 .custom-field-item { margin-bottom: 12px; }
 .custom-field-row { display: grid; grid-template-columns: 1fr 1fr 130px 60px 56px; gap: 8px; align-items: center; }
 .custom-field-standard { display: grid; grid-template-columns: 64px 1fr 1fr 1fr 1fr; gap: 8px; align-items: center; margin-top: 6px; padding-left: 12px; }
-.custom-field-standard-title { color: var(--el-text-color-secondary); font-size: 13px; }
+.custom-field-standard-title { color: var(--cs-muted); font-size: 13px; }
 </style>

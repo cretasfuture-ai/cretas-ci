@@ -1,7 +1,7 @@
 import { nextTick } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
-import ElementPlus from 'element-plus';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import WorkProcessPage from '../index.vue';
 import type { WorkProcessItem } from '@/api/processProduction';
 
@@ -33,6 +33,14 @@ vi.mock('@/store/modules/permission', () => ({
   }),
 }));
 vi.mock('@/api/processProduction', () => api);
+vi.mock('../../systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('../WorkProcessAIChatPanel.vue', () => ({ default: { template: '<div data-testid="ai-panel" />' } }));
 
 const row: WorkProcessItem = {
@@ -56,7 +64,7 @@ beforeEach(() => {
 describe('work process custom fields entry', () => {
   it('shows the write-row entry on the mounted management table and opens the dialog', async () => {
     const wrapper = mount(WorkProcessPage, {
-      global: { plugins: [ElementPlus] },
+      global: { stubs: { ...nuxtPilotStubs, SopFilesDrawer: true } },
       attachTo: document.body,
     });
     await flushPromises();
@@ -73,7 +81,7 @@ describe('work process custom fields entry', () => {
     state.canWriteSystem = false;
     state.canWriteProduction = false;
     const wrapper = mount(WorkProcessPage, {
-      global: { plugins: [ElementPlus] },
+      global: { stubs: { ...nuxtPilotStubs, SopFilesDrawer: true } },
       attachTo: document.body,
     });
     await flushPromises();
@@ -86,7 +94,7 @@ describe('work process custom fields entry', () => {
     state.canWriteProduction = true;
     state.roleLevel = 10;
     const wrapper = mount(WorkProcessPage, {
-      global: { plugins: [ElementPlus] },
+      global: { stubs: { ...nuxtPilotStubs, SopFilesDrawer: true } },
       attachTo: document.body,
     });
     await flushPromises();
@@ -99,7 +107,7 @@ describe('work process custom fields entry', () => {
     state.canWriteProduction = false;
     state.roleLevel = 10;
     const systemOnly = mount(WorkProcessPage, {
-      global: { plugins: [ElementPlus] },
+      global: { stubs: { ...nuxtPilotStubs, SopFilesDrawer: true } },
       attachTo: document.body,
     });
     await flushPromises();
@@ -109,7 +117,7 @@ describe('work process custom fields entry', () => {
     state.canWriteProduction = true;
     state.roleLevel = 30;
     const operator = mount(WorkProcessPage, {
-      global: { plugins: [ElementPlus] },
+      global: { stubs: { ...nuxtPilotStubs, SopFilesDrawer: true } },
       attachTo: document.body,
     });
     await flushPromises();

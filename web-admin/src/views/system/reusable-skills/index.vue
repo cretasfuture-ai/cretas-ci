@@ -28,7 +28,28 @@ onMounted(loadSkills);
 </script>
 
 <template>
-  <div v-loading="loading" class="page-container">
+  <div class="page-container">
+    <div v-if="loading" class="compat-loading-mask" aria-busy="true">
+      <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+    </div>
     <ReusableSkillsPanel :skills="skills" />
   </div>
 </template>
+
+<style scoped>
+.page-container {
+  position: relative;
+}
+
+.compat-loading-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--cs-surface) 72%, transparent);
+  color: var(--cs-primary);
+  font-size: 24px;
+}
+</style>

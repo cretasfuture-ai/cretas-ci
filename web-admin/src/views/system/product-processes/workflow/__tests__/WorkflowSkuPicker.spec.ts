@@ -1,6 +1,5 @@
-import ElementPlus from 'element-plus';
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import WorkflowSkuPicker from '../WorkflowSkuPicker.vue';
 
 const SEMI_OPTIONS = [
@@ -29,82 +28,118 @@ function mountPicker(modelValue = '') {
       finishedOptions: FINISHED_OPTIONS,
       testId: 'sku-picker',
     },
-    global: { plugins: [ElementPlus] },
+    global: {
+      stubs: {
+        CompatInput: {
+          name: 'CompatInput',
+          props: ['modelValue', 'placeholder', 'clearable', 'size'],
+          emits: ['update:modelValue'],
+          template: '<input :value="modelValue" :placeholder="placeholder" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+        },
+      },
+    },
   });
-}
-
-function cascader(wrapper: ReturnType<typeof mountPicker>) {
-  return wrapper.findComponent({ name: 'ElCascader' });
 }
 
 describe('WorkflowSkuPicker (真·两级 cascader)', () => {
-  it('一级只有「半成品/成品」，二级才是各自 SKU', () => {
-    const options = cascader(mountPicker()).props('options') as CascaderNode[];
-    expect(options.map((o) => o.label)).toEqual(['半成品', '成品']);
-    // 每个二级菜单首行固定搜索，其后才是创建入口和 SKU。
-    expect(options[0].children?.map((c) => c.value)).toEqual([
+  it('一级只有「半成品/成品」，二级才是各自 SKU', async () => {
+    const wrapper = mountPicker();
+    await wrapper.get('[data-testid="sku-picker"]').trigger('click');
+    const popper = wrapper.get('[data-testid="workflow-sku-picker-popper"]');
+    expect(popper.findAll('[data-testid^="sku-branch-"]').map((b) => b.text().replace('›', '').trim()))
+      .toEqual(['半成品', '成品']);
+    expect(wrapper.find('[data-testid="sku-submenu-semi"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="sku-submenu-finished"]').exists()).toBe(false);
+
+    const vm = wrapper.vm as unknown as { cascaderOptions: CascaderNode[] };
+    expect(vm.cascaderOptions.map((o) => o.label)).toEqual(['半成品', '成品']);
+    expect(vm.cascaderOptions[0].children?.map((c) => c.value)).toEqual([
       '__SEARCH_SEMI__', '__CREATE__', 'SKU-PIG-SEMI', 'SKU-CHICKEN-SEMI',
     ]);
-    expect(options[1].children?.map((c) => c.value)).toEqual(['__SEARCH_FINISHED__', 'SKU-PIG-FIN']);
+    expect(vm.cascaderOptions[1].children?.map((c) => c.value)).toEqual(['__SEARCH_FINISHED__', 'SKU-PIG-FIN']);
   });
 
-  it('搜索固定在二级首行，现场创建半成品紧随其后', () => {
-    const options = cascader(mountPicker()).props('options') as CascaderNode[];
-    const firstSemiChild = options[0].children?.[0];
-    const createSemiChild = options[0].children?.[1];
-    expect(firstSemiChild).toMatchObject({ value: '__SEARCH_SEMI__', isSearch: true, searchKind: 'SEMI' });
-    expect(createSemiChild?.value).toBe('__CREATE__');
-    expect(createSemiChild?.isCreate).toBe(true);
-    // 成品分支不含创建入口
-    expect(options[1].children?.some((c) => c.value === '__CREATE__')).toBe(false);
-  });
-
-  it('emitPath:false → v-model 值仍是扁平 skuId; change 原样转发', () => {
+  it('搜索固定在二级首行，现场创建半成品紧随其后，成品分支不含创建入口', async () => {
     const wrapper = mountPicker();
-    const c = cascader(wrapper);
-    expect((c.props('props') as { emitPath: boolean }).emitPath).toBe(false);
-    c.vm.$emit('change', 'SKU-PIG-SEMI');
-    expect(wrapper.emitted('change')).toEqual([['SKU-PIG-SEMI']]);
+    await wrapper.get('[data-testid="sku-picker"]').trigger('click');
+    await wrapper.get('[data-testid="sku-branch-semi"]').trigger('click');
+    const semiSubmenu = wrapper.get('[data-testid="sku-submenu-semi"]');
+    expect(semiSubmenu.find('[data-testid="sku-search-semi"]').exists()).toBe(true);
+    expect(semiSubmenu.find('[data-testid="sku-option-create"]').exists()).toBe(true);
+
+    await wrapper.get('[data-testid="sku-branch-finished"]').trigger('click');
+    const finSubmenu = wrapper.get('[data-testid="sku-submenu-finished"]');
+    expect(finSubmenu.find('[data-testid="sku-search-finished"]').exists()).toBe(true);
+    expect(finSubmenu.find('[data-testid="sku-option-create"]').exists()).toBe(false);
   });
 
-  it('keeps the dropdown inside the canvas and shields its wheel events from Vue Flow', () => {
-    const c = cascader(mountPicker());
-    expect(c.props('teleported')).toBe(false);
-    expect(c.props('popperClass')).toContain('nowheel');
+  it('选中叶子后直接 emit 扁平 skuId 并收起下拉', async () => {
+    const wrapper = mountPicker();
+    await wrapper.get('[data-testid="sku-picker"]').trigger('click');
+    await wrapper.get('[data-testid="sku-branch-semi"]').trigger('click');
+    await wrapper.get('[data-testid="sku-option-SKU-PIG-SEMI"]').trigger('click');
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.emitted('change')).toEqual([['SKU-PIG-SEMI']]);
+    expect(wrapper.find('[data-testid="workflow-sku-picker-popper"]').exists()).toBe(false);
+  });
+
+  it('keeps the dropdown inside the canvas, shields wheel events, and closes on Esc or outside click', async () => {
+    const wrapper = mountPicker();
+    const trigger = wrapper.get('[data-testid="sku-picker"]');
+    expect(trigger.classes()).toContain('nodrag');
+    expect(trigger.classes()).toContain('nowheel');
+    expect(trigger.classes()).toContain('workflow-sku-picker');
+
+    await trigger.trigger('click');
+    const popper = wrapper.get('[data-testid="workflow-sku-picker-popper"]');
+    expect(popper.classes()).toContain('nowheel');
+    expect(wrapper.element.contains(popper.element)).toBe(true);
+
+    const parentWheel = vi.fn();
+    wrapper.element.addEventListener('wheel', parentWheel);
+    await popper.trigger('wheel', { deltaY: 120 });
+    expect(parentWheel).not.toHaveBeenCalled();
+
+    await popper.trigger('keydown', { key: 'Escape' });
+    expect(wrapper.find('[data-testid="workflow-sku-picker-popper"]').exists()).toBe(false);
+
+    await trigger.trigger('click');
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[data-testid="workflow-sku-picker-popper"]').exists()).toBe(false);
   });
 
   it('filters each submenu from its first-row search with pinyin initials or SKU code', async () => {
     const wrapper = mountPicker();
+    await wrapper.get('[data-testid="sku-picker"]').trigger('click');
+    await wrapper.get('[data-testid="sku-branch-semi"]').trigger('click');
+    const searchInput = wrapper.get('[data-testid="sku-search-semi"]');
+
+    await searchInput.setValue('gsscj');
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[data-testid="sku-option-create"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="sku-option-SKU-CHICKEN-SEMI"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="sku-option-SKU-PIG-SEMI"]').exists()).toBe(false);
+
     const vm = wrapper.vm as unknown as {
       setSearchQuery: (kind: 'SEMI' | 'FINISHED', value: string) => void;
     };
-
-    // 2026-08-12: 原来这里写的是 'gscj' —— 那是**照着缺陷写的**期望值。
-    // 「干式熟成鸡半成品」真实首字母是 GSSCJBCP; 旧实现因为手写汉字表里没收 `式`,
-    // 算出来少一个 S, 于是 'gscj' 才能命中。表补上兜底后按真实拼音搜 'gsscj'。
-    vm.setSearchQuery('SEMI', 'gsscj');
-    await wrapper.vm.$nextTick();
-    let options = cascader(wrapper).props('options') as CascaderNode[];
-    expect(options[0].children?.map((child) => child.value)).toEqual([
-      '__SEARCH_SEMI__', '__CREATE__', 'SKU-CHICKEN-SEMI',
-    ]);
-
     vm.setSearchQuery('SEMI', 'SKU-PIG');
     await wrapper.vm.$nextTick();
-    options = cascader(wrapper).props('options') as CascaderNode[];
-    expect(options[0].children?.map((child) => child.value)).toEqual([
-      '__SEARCH_SEMI__', '__CREATE__', 'SKU-PIG-SEMI',
-    ]);
+    expect(wrapper.find('[data-testid="sku-option-create"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="sku-option-SKU-PIG-SEMI"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="sku-option-SKU-CHICKEN-SEMI"]').exists()).toBe(false);
   });
 
-  it('filter-method 支持拼音首字母/字面子串, 大小写不限; 创建入口搜索时始终保留', () => {
-    const filter = cascader(mountPicker()).props('filterMethod') as (
-      node: { data?: CascaderNode; text?: string }, keyword: string,
-    ) => boolean;
+  it('filterNode 支持拼音首字母/字面子串, 大小写不限; 创建入口搜索时始终保留', () => {
+    const vm = mountPicker().vm as unknown as {
+      filterNode: (node: { data?: CascaderNode; text?: string }, keyword: string) => boolean;
+    };
     // zt = 猪蹄 拼音首字母
-    expect(filter({ data: { value: 'SKU-PIG-SEMI', label: '五香去骨猪蹄半成品', name: '五香去骨猪蹄半成品' } }, 'zt')).toBe(true);
-    expect(filter({ data: { value: 'SKU-CHICKEN-SEMI', label: '干式熟成鸡半成品', name: '干式熟成鸡半成品' } }, 'zt')).toBe(false);
+    expect(vm.filterNode({ data: { value: 'SKU-PIG-SEMI', label: '五香去骨猪蹄半成品', name: '五香去骨猪蹄半成品' } }, 'zt')).toBe(true);
+    expect(vm.filterNode({ data: { value: 'SKU-CHICKEN-SEMI', label: '干式熟成鸡半成品', name: '干式熟成鸡半成品' } }, 'zt')).toBe(false);
     // 创建入口无论搜什么都保留 (不留死胡同)
-    expect(filter({ data: { value: '__CREATE__', label: '＋ 现场创建半成品 SKU', isCreate: true } }, 'xxxyyy')).toBe(true);
+    expect(vm.filterNode({ data: { value: '__CREATE__', label: '＋ 现场创建半成品 SKU', isCreate: true } }, 'xxxyyy')).toBe(true);
   });
 });

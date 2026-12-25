@@ -1,5 +1,4 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import ElementPlus from 'element-plus';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SeasoningBindingDialog from '../SeasoningBindingDialog.vue';
 import { i18n } from '@/i18n';
@@ -9,6 +8,16 @@ const convertUnit = vi.fn();
 const getRawMaterialTypes = vi.fn();
 const validateForm = vi.fn(() => Promise.resolve(true));
 const resolveRoute = vi.fn(() => ({ href: '/warehouse/material-types?keyword=辣椒粉' }));
+const notify = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() }));
+
+vi.mock('@/views/system/systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify,
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 vi.mock('@/api/bom', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/bom')>();
@@ -41,6 +50,61 @@ const process = {
   bindings: [],
 };
 
+const compatStubs = {
+  teleport: true,
+  transition: false,
+  CompatForm: {
+    name: 'CompatForm',
+    setup(_: unknown, { expose }: { expose: (value: unknown) => void }) {
+      expose({ validate: (...args: unknown[]) => validateForm(...args) });
+      return {};
+    },
+    template: '<form><slot /></form>',
+  },
+  CompatFormItem: { name: 'CompatFormItem', props: ['label', 'required'], template: '<div><slot /></div>' },
+  CompatDrawer: {
+    name: 'CompatDrawer',
+    props: ['modelValue', 'title'],
+    template: '<div v-if="modelValue"><slot /><slot name="footer" /></div>',
+  },
+  CompatSelect: {
+    name: 'CompatSelect',
+    props: ['modelValue', 'multiple', 'disabled', 'filterable', 'placeholder'],
+    emits: ['update:modelValue', 'change'],
+    template: '<div><slot /></div>',
+  },
+  CompatOption: { name: 'CompatOption', props: ['label', 'value'], template: '<div />' },
+  CompatInput: {
+    name: 'CompatInput',
+    props: ['modelValue', 'disabled', 'type', 'rows'],
+    emits: ['update:modelValue'],
+    template: '<input :value="modelValue" :disabled="disabled" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+  },
+  CompatInputNumber: {
+    name: 'CompatInputNumber',
+    props: ['modelValue', 'disabled', 'min', 'max', 'precision', 'controls', 'placeholder'],
+    emits: ['update:modelValue', 'change'],
+    template: '<input type="number" :value="modelValue" :disabled="disabled" />',
+  },
+  CompatSwitch: {
+    name: 'CompatSwitch',
+    props: ['modelValue', 'activeText', 'inactiveText'],
+    emits: ['update:modelValue', 'change'],
+    template: '<button type="button" role="switch" @click="$emit(\'update:modelValue\', !modelValue)" />',
+  },
+  CompatTag: { name: 'CompatTag', props: ['type'], template: '<span><slot /></span>' },
+  CompatAlert: {
+    name: 'CompatAlert',
+    props: ['title', 'description', 'type'],
+    template: '<div><span>{{ title }}</span><span>{{ description }}</span><slot /></div>',
+  },
+  CompatButton: {
+    name: 'CompatButton',
+    props: ['disabled', 'loading', 'type', 'link'],
+    template: '<button :disabled="disabled"><slot /></button>',
+  },
+};
+
 function mountDialog(price: number | null, materials = [{ id: 'M1', name: '辣椒粉', unit: 'g', movingAvgPrice: price }]) {
   return mount(SeasoningBindingDialog, {
     props: {
@@ -54,23 +118,7 @@ function mountDialog(price: number | null, materials = [{ id: 'M1', name: '辣�
       revision: 4,
     },
     global: {
-      plugins: [ElementPlus],
-      stubs: {
-        teleport: true,
-        transition: false,
-        ElForm: {
-          name: 'ElForm',
-          setup(_: unknown, { expose }: { expose: (value: unknown) => void }) {
-            expose({ validate: (...args: unknown[]) => validateForm(...args) });
-            return {};
-          },
-          template: '<form><slot /></form>',
-        },
-        ElDrawer: {
-          props: ['modelValue', 'title'],
-          template: '<div v-if="modelValue"><slot /><slot name="footer" /></div>',
-        },
-      },
+      stubs: compatStubs,
     },
   });
 }
@@ -82,10 +130,10 @@ function deferred<T>() {
 }
 
 async function fillRequiredFields(wrapper: ReturnType<typeof mountDialog>, value: number) {
-  const selects = wrapper.findAllComponents({ name: 'ElSelect' });
+  const selects = wrapper.findAllComponents({ name: 'CompatSelect' });
   selects[0].vm.$emit('update:modelValue', 'M1');
   await flushPromises();
-  wrapper.findComponent({ name: 'ElInputNumber' }).vm.$emit('update:modelValue', value);
+  wrapper.findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:modelValue', value);
   await flushPromises();
 }
 
@@ -139,30 +187,22 @@ describe('SeasoningBindingDialog', () => {
         revision: 4,
       },
       global: {
-        plugins: [ElementPlus],
-        stubs: {
-          teleport: true,
-          transition: false,
-          ElDrawer: {
-            props: ['modelValue', 'title'],
-            template: '<div v-if="modelValue"><slot /><slot name="footer" /></div>',
-          },
-        },
+        stubs: compatStubs,
       },
     });
     expect(wrapper.find('[data-testid="seasoning-dosage-unit"]').exists()).toBe(false);
-    wrapper.findAllComponents({ name: 'ElSelect' })[0].vm.$emit('update:modelValue', 'M1');
+    wrapper.findAllComponents({ name: 'CompatSelect' })[0].vm.$emit('update:modelValue', 'M1');
     await flushPromises();
 
     expect(convertUnit).toHaveBeenCalledWith('F006', expect.objectContaining({
       quantity: 1, fromUnit: '斤', toUnit: 'g',
     }));
-    expect(wrapper.findComponent({ name: 'ElInputNumber' }).props('modelValue')).toBe(2);
+    expect(wrapper.findComponent({ name: 'CompatInputNumber' }).props('modelValue')).toBe(2);
     expect(wrapper.text()).toContain('本工序每投入 1 kg');
     expect(wrapper.get('[data-testid="seasoning-dosage-unit"]').text()).toBe(
       `${i18n.global.t('production.workflow_seasoning.archive_unit_prefix')}斤`,
     );
-    wrapper.findComponent({ name: 'ElInputNumber' }).vm.$emit('update:modelValue', 1);
+    wrapper.findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:modelValue', 1);
     await wrapper.findAll('button').find((button) => button.text().includes('保存到本工序'))?.trigger('click');
     await flushPromises();
     expect(createBinding).toHaveBeenCalledWith('F006', 'R1', 'ROLL', expect.objectContaining({
@@ -212,7 +252,7 @@ describe('SeasoningBindingDialog', () => {
       { id: 'M3', name: '桶装辣椒酱', unit: 'kg', movingAvgPrice: 20 },
     ]);
     await fillRequiredFields(wrapper, 5);
-    wrapper.get('[data-testid="seasoning-substitute-select"]').findComponent({ name: 'ElSelect' })
+    wrapper.get('[data-testid="seasoning-substitute-select"]').findComponent({ name: 'CompatSelect' })
       .vm.$emit('update:modelValue', ['M2']);
     await flushPromises();
     await wrapper.findAll('button').find((button) => button.text().includes('保存到本工序'))?.trigger('click');
@@ -227,13 +267,13 @@ describe('SeasoningBindingDialog', () => {
       { id: 'M3', name: '桶装辣椒酱', unit: 'kg', movingAvgPrice: 20 },
     ]);
     await fillRequiredFields(crossUnit, 5);
-    crossUnit.get('[data-testid="seasoning-substitute-select"]').findComponent({ name: 'ElSelect' })
+    crossUnit.get('[data-testid="seasoning-substitute-select"]').findComponent({ name: 'CompatSelect' })
       .vm.$emit('update:modelValue', ['M3']);
     await flushPromises();
     await crossUnit.findAll('button').find((button) => button.text().includes('保存到本工序'))?.trigger('click');
     await flushPromises();
     expect(createBinding).not.toHaveBeenCalled();
-    crossUnit.get('[data-testid="seasoning-substitute-factor-M3"]').findComponent({ name: 'ElInputNumber' })
+    crossUnit.get('[data-testid="seasoning-substitute-factor-M3"]').findComponent({ name: 'CompatInputNumber' })
       .vm.$emit('update:modelValue', 2);
     await crossUnit.findAll('button').find((button) => button.text().includes('保存到本工序'))?.trigger('click');
     await flushPromises();
@@ -253,7 +293,7 @@ describe('SeasoningBindingDialog', () => {
     await fillRequiredFields(wrapper, 5);
 
     expect(wrapper.get('[data-testid="seasoning-automatic-price"]')
-      .findComponent({ name: 'ElInput' }).props('modelValue')).toBe('¥18.0000 / 千克');
+      .findComponent({ name: 'CompatInput' }).props('modelValue')).toBe('¥18.0000 / 千克');
     expect(wrapper.get('[data-testid="seasoning-automatic-price"]').text()).toContain('移动平均库存成本');
   });
 
@@ -269,7 +309,7 @@ describe('SeasoningBindingDialog', () => {
     await fillRequiredFields(wrapper, 12);
 
     expect(wrapper.get('[data-testid="seasoning-automatic-price"]')
-      .findComponent({ name: 'ElInput' }).props('modelValue')).toBe('¥17.7000 / 千克');
+      .findComponent({ name: 'CompatInput' }).props('modelValue')).toBe('¥17.7000 / 千克');
     expect(wrapper.get('[data-testid="seasoning-automatic-price"]').text()).toContain('采购参考价');
     expect(wrapper.find('[data-testid="configure-seasoning-price"]').exists()).toBe(false);
     await wrapper.findAll('button').find((button) => button.text().includes('保存到本工序'))?.trigger('click');

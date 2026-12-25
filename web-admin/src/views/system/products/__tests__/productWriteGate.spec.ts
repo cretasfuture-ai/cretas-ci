@@ -112,7 +112,7 @@ describe('产品页写入闸必须与后端一致 (客户 2026-08-05「无法新
   });
 
   it('「导入」也是写操作, 不能对只读角色敞着', () => {
-    expect(pageSource).toMatch(/<el-button[^>]*v-if="canWrite"[^>]*@click="handleImport"/);
+    expect(pageSource).toMatch(/<CompatButton[^>]*v-if="canWrite"[^>]*@click="handleImport"/);
   });
 
   it('编辑入口不藏 (打开走 GET, 要能看), 但保存按写产品的闸禁用', () => {

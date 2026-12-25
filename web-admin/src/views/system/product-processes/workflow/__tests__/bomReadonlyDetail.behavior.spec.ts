@@ -1,8 +1,23 @@
 import { flushPromises, shallowMount, type VueWrapper } from '@vue/test-utils';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import ProductProcessWorkflowEditor from '../ProductProcessWorkflowEditor.vue';
+
+const feedbackMocks = vi.hoisted(() => ({
+  notify: {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+  },
+  confirmBox: vi.fn(),
+  alertBox: vi.fn(),
+  promptBox: vi.fn(),
+}));
+
+vi.mock('../../../systemFeedback', () => ({
+  useSystemFeedback: () => feedbackMocks,
+}));
 import { BOM_OVERLAY_PREFIX } from '../bomOverlay';
 import type { WorkflowBomSyncPreflight } from '../types';
 import { loadLocaleModule } from '@/i18n';
@@ -384,7 +399,7 @@ describe('catalog access follows readonly and writable modes', () => {
     apiMocks.get.mockImplementation((url: string) => url.endsWith('/material-segments/tree')
       ? Promise.reject(new Error('taxonomy unavailable')) : prior(url));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined);
+    feedbackMocks.notify.error.mockReset();
     const wrapper = shallowMount(ProductProcessWorkflowEditor, {
       props: { factoryId: 'F006', productTypeId: 'PT-PIG-400', productName: '猪蹄', canWrite: true },
     });
@@ -393,7 +408,7 @@ describe('catalog access follows readonly and writable modes', () => {
     const state = wrapper.vm as unknown as { loadedCatalogFactoryId: string | null; canEdit: boolean };
     expect(state.loadedCatalogFactoryId).toBeNull();
     expect(state.canEdit).toBe(false);
-    expect(ElMessage.error).toHaveBeenCalled();
+    expect(feedbackMocks.notify.error).toHaveBeenCalled();
   });
 });
 
@@ -422,7 +437,10 @@ it('opens the exact substitute row from the blocked preflight, including for a c
   } });
   const wrapper = shallowMount(ProductProcessWorkflowEditor, {
     props: { factoryId: 'F006', productTypeId, productName: '猪蹄', canWrite: true },
-    global: { stubs: { ElAlert: { template: '<div><slot /></div>' } } },
+    global: { stubs: {
+      CompatAlert: { template: '<div><slot /></div>' },
+      CompatButton: { props: ['disabled'], template: '<button type="button" :disabled="disabled || undefined"><slot /></button>' },
+    } },
   });
   mountedWrappers.push(wrapper);
   await flushPromises();
@@ -442,7 +460,7 @@ it('opens the exact substitute row from the blocked preflight, including for a c
   const button = '[data-testid="repair-substitute-cycle"]';
   expect(wrapper.get(button).text()).toBe('去处理');
   const dialog = wrapper.findComponent({ name: 'SeasoningBindingDialog' });
-  const error = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined);
+  const error = feedbackMocks.notify.error.mockReset();
 
   bomApiMocks.getWorkspace.mockResolvedValueOnce({ success: true, data: {
     ...workspace, workflowRevisionHash: 'stale-revision',
@@ -492,7 +510,10 @@ it('can remove one invalid seasoning from the exact draft after confirmation', a
 
   const wrapper = shallowMount(ProductProcessWorkflowEditor, {
     props: { factoryId: 'F006', productTypeId, productName: '猪蹄', canWrite: true },
-    global: { stubs: { ElAlert: { template: '<div><slot /></div>' } } },
+    global: { stubs: {
+      CompatAlert: { template: '<div><slot /></div>' },
+      CompatButton: { props: ['disabled'], template: '<button type="button" :disabled="disabled || undefined"><slot /></button>' },
+    } },
   });
   mountedWrappers.push(wrapper);
   await flushPromises();
@@ -509,7 +530,7 @@ it('can remove one invalid seasoning from the exact draft after confirmation', a
     }],
   };
   await nextTick();
-  const confirm = vi.spyOn(ElMessageBox, 'confirm')
+  const confirm = feedbackMocks.confirmBox.mockReset()
     .mockRejectedValueOnce('cancel')
     .mockResolvedValueOnce('confirm');
   await wrapper.get('[data-testid="repair-seasoning-binding"]').trigger('click');
@@ -551,6 +572,12 @@ afterEach(() => {
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  feedbackMocks.notify.success.mockReset();
+  feedbackMocks.notify.error.mockReset();
+  feedbackMocks.notify.warning.mockReset();
+  feedbackMocks.notify.info.mockReset();
+  feedbackMocks.confirmBox.mockReset().mockResolvedValue('confirm');
+  feedbackMocks.alertBox.mockReset().mockResolvedValue('confirm');
   bomFixture.processNodeId = '';
   apiMocks.get.mockImplementation((url: string) => {
     if (url.endsWith('/product-types/options')) {
@@ -699,7 +726,7 @@ describe('只读用户点 BOM 行: 到只读明细, 不到写编辑器', () => {
   it('阳性对照: 同一个只读用户直接走写入口时, 仪器确实会红', async () => {
     // ⚠️ 这条不是在测产品, 是在测**仪器**。没有它, 下面两条的「没红」既可能是
     //    「真的没越权」, 也可能是「探针根本量不到越权」—— 二者读数完全一样。
-    const infoSpy = vi.spyOn(ElMessage, 'info').mockImplementation(() => undefined);
+    const infoSpy = feedbackMocks.notify.info;
     const { vm, processNodeId, outputNodeId } = await readonlyEditorWithBomRows();
 
     await vm.openAuxiliaryEditor(processNodeId, 'AUX-ROW-1');
@@ -715,7 +742,7 @@ describe('只读用户点 BOM 行: 到只读明细, 不到写编辑器', () => {
   });
 
   it('辅料行: 点一下开只读明细, 且没有进入写入口', async () => {
-    const infoSpy = vi.spyOn(ElMessage, 'info').mockImplementation(() => undefined);
+    const infoSpy = feedbackMocks.notify.info;
     const { wrapper, vm, processNodeId } = await readonlyEditorWithBomRows();
 
     const auxRow = wrapper.find(
@@ -769,7 +796,7 @@ describe('只读用户点 BOM 行: 到只读明细, 不到写编辑器', () => {
   });
 
   it('包材行: 点一下开只读明细, 且没有进入写入口', async () => {
-    const infoSpy = vi.spyOn(ElMessage, 'info').mockImplementation(() => undefined);
+    const infoSpy = feedbackMocks.notify.info;
     const { wrapper, vm, outputNodeId } = await readonlyEditorWithBomRows();
 
     const packRow = wrapper.find(
@@ -848,7 +875,7 @@ describe('只读用户点 BOM 行: 到只读明细, 不到写编辑器', () => {
     await auxRow.trigger('click');
     await flushPromises();
     vm.selectedNodeId = processNodeId;
-    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue(new Error('cancelled'));
+    const confirmSpy = feedbackMocks.confirmBox.mockRejectedValue(new Error('cancelled'));
     const panel = wrapper.find('[data-testid="bom-detail-panel"]');
     for (const key of ['Delete', 'Backspace']) {
       const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
@@ -1151,10 +1178,10 @@ describe('D-S2-11: 历史工艺版本只读预览读钉在该版本上的配方,
 
 describe('可写用户: 明细抽屉里「进入编辑」才是写入口', () => {
   it('有权限时抽屉给出「进入编辑」按钮, 点它才走写入口', async () => {
-    const infoSpy = vi.spyOn(ElMessage, 'info').mockImplementation(() => undefined);
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => undefined);
-    vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined);
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined);
+    const infoSpy = feedbackMocks.notify.info;
+    feedbackMocks.notify.warning.mockReset();
+    feedbackMocks.notify.error.mockReset();
+    feedbackMocks.notify.success.mockReset();
     const { wrapper, vm, processNodeId } = await readonlyEditorWithBomRows();
     await wrapper.setProps({ canWrite: true });
     await flushPromises();
@@ -1186,10 +1213,10 @@ describe('可写用户: 明细抽屉里「进入编辑」才是写入口', () =>
   });
 
   it('包材明细的「进入编辑」正向进入包材写入口', async () => {
-    vi.spyOn(ElMessage, 'info').mockImplementation(() => undefined);
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => undefined);
-    vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined);
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined);
+    feedbackMocks.notify.info.mockReset();
+    feedbackMocks.notify.warning.mockReset();
+    feedbackMocks.notify.error.mockReset();
+    feedbackMocks.notify.success.mockReset();
     const { wrapper, vm, outputNodeId } = await readonlyEditorWithBomRows();
     await wrapper.setProps({ canWrite: true });
     await flushPromises();
@@ -1207,6 +1234,6 @@ describe('可写用户: 明细抽屉里「进入编辑」才是写入口', () =>
     expect(vm.bomDetailVisible).toBe(false);
     expect(vm.auxDialogVisible).toBe(false);
     expect(bomApiMocks.ensureDraft).toHaveBeenCalled();
-    expect(ElMessage.info).not.toHaveBeenCalledWith(expect.stringContaining('无法打开包材编辑弹窗'));
+    expect(feedbackMocks.notify.info).not.toHaveBeenCalledWith(expect.stringContaining('无法打开包材编辑弹窗'));
   });
 });

@@ -8,6 +8,15 @@ import Editor from '../ProductProcessWorkflowEditor.vue';
 import Material from '../WorkflowMaterialNode.vue';
 import Process from '../WorkflowProcessNode.vue';
 
+vi.mock('../../../systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn(),
+  }),
+}));
+
 vi.mock('@/api/request', () => ({ get: vi.fn(async () => ({ success: true, data: [] })), post: vi.fn(), put: vi.fn(), del: vi.fn() }));
 vi.mock('../workflowApi', () => ({
   checkProductProcessWorkflowCompleteness: vi.fn().mockResolvedValue({ success: true, data: [] }),
@@ -57,7 +66,7 @@ const cursor = (element: Element) => getComputedStyle(element).cursor;
 
 describe('workflow mounted cursor lifecycle', () => {
   it('targets the pane during connection and releases that state; selection mode remains independent', async () => {
-    const wrapper = shallowMount(Editor, { attachTo: document.body, props: { factoryId: 'LOCAL', productTypeId: 'PT', productName: 'Local', canWrite: true }, global: { stubs: { VueFlow: false }, mocks: {}, directives: { loading: () => {} } } });
+    const wrapper = shallowMount(Editor, { attachTo: document.body, props: { factoryId: 'LOCAL', productTypeId: 'PT', productName: 'Local', canWrite: true }, global: { stubs: { VueFlow: false, CompatButton: { props: ['disabled'], template: '<compat-button-stub :disabled="String(!!disabled)"><slot /></compat-button-stub>' } }, mocks: {}, directives: { loading: () => {} } } });
     await flushPromises();
     const pane = wrapper.get('.vue-flow__pane');
     expect(wrapper.get('.canvas-shell').classes()).not.toContain('is-connecting');
@@ -68,7 +77,7 @@ describe('workflow mounted cursor lifecycle', () => {
     await pane.trigger('mouseup');
     expect(wrapper.get('.canvas-shell').classes()).not.toContain('is-connecting');
     expect(cursor(pane.element)).toBe('grab');
-    const select = wrapper.findAll('el-button, el-button-stub').find(button => button.text().includes('批量选择'));
+    const select = wrapper.findAll('compat-button-stub, button').find(button => button.text().includes('批量选择'));
     expect(select).toBeDefined();
     await select!.trigger('click');
     expect(wrapper.get('.workflow-canvas').classes()).toContain('is-batch-selecting');

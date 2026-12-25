@@ -15,9 +15,9 @@ function panel(options: { applySpec?: (draft: Record<string, unknown>) => void |
       previewSpec: spec => previewWorkflowAiSpec(graph, spec),
       applySpec: options.applySpec },
     global: { stubs: {
-      ElPopover: { template: '<div><slot name="reference"/><slot/></div>' },
-      ElInput: { props: ['modelValue'], emits: ['update:modelValue'], template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)"/>' },
-      ElButton: { template: '<button><slot/></button>' }, ElIcon: true, ElTag: true, ElDropdown: true,
+      CompatPopover: { template: '<div><slot name="reference"/><slot/></div>' },
+      CompatInput: { props: ['modelValue'], emits: ['update:modelValue'], template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)"/>' },
+      CompatButton: { template: '<button><slot/></button>' }, CompatIcon: true, CompatTag: true,
     } },
   });
   return { wrapper, graph };
@@ -116,9 +116,9 @@ describe('workflow spec preview at the actual chat entry', () => {
       props: { factoryId: 'F006', productTypeId: 'PT-PIG-400', endpoint: '/workflow-ai', moduleCode: 'product_process_workflow_config',
         previewSpec: () => ({ ok: true as const, rows, revision: 'r1' }), applySpec },
       global: { stubs: {
-        ElPopover: { template: '<div><slot name="reference"/><slot/></div>' },
-        ElInput: { props: ['modelValue'], emits: ['update:modelValue'], template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)"/>' },
-        ElButton: { template: '<button><slot/></button>' }, ElIcon: true, ElTag: true, ElDropdown: true,
+        CompatPopover: { template: '<div><slot name="reference"/><slot/></div>' },
+        CompatInput: { props: ['modelValue'], emits: ['update:modelValue'], template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)"/>' },
+        CompatButton: { template: '<button><slot/></button>' }, CompatIcon: true, CompatTag: true,
       } },
     });
     await send(wrapper);

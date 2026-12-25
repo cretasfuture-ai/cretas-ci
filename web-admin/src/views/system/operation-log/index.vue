@@ -2,7 +2,7 @@
   <div class="operation-log-page">
     <div class="page-header">
       <h2>系统操作日志</h2>
-      <CompatButton :icon="Refresh" @click="load" :loading="loading">刷新</CompatButton>
+      <CompatButton icon="i-lucide-refresh-cw" @click="load" :loading="loading">刷新</CompatButton>
     </div>
 
     <!-- Filters -->
@@ -58,7 +58,7 @@
 
     <!-- Table -->
     <UCard :ui="{ body: 'min-w-0' }" style="margin-top: 12px">
-      <CompatTable :data="logs" row-key="id" stripe v-loading="loading" border>
+      <CompatTable :data="logs" row-key="id" stripe :loading="loading" border>
         <template #empty><ListEmptyExplain empty-title="所选条件下没有操作日志" empty-hint="用户在系统内的新增、修改、删除等操作会记录在这里；可放宽时间范围或清除筛选条件。" /></template>
         <CompatTableColumn prop="createdAt" label="时间" width="220">
           <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
@@ -177,18 +177,17 @@
 
 <script setup lang="ts">
 import { CompatAlert, CompatButton, CompatCollapse, CompatCollapseItem, CompatDatePicker, CompatDialog, CompatForm, CompatFormItem, CompatInput, CompatInputNumber, CompatOption, CompatPagination, CompatSelect, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
+import { useSystemFeedback } from '../systemFeedback';
 import { i18n } from '@/i18n';
 import { formatDateTime } from '@/utils/dateFormat';
 import ListEmptyExplain from '@/components/common/ListEmptyExplain.vue';
 import { computed, onMounted, ref } from 'vue';
 
-import { Refresh } from '@element-plus/icons-vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { operationLogApi, type OperationLog, type OperationLogFilters } from '@/api/dataCenter';
 import ActivityTimeline from './ActivityTimeline.vue';
 
-const { ElMessage } = useCompatMessages();
+const { notify } = useSystemFeedback();
 
 const actionLabels: Record<string, string> = { CREATE: '新增', UPDATE: '修改', DELETE: '删除', EXPORT: '导出', IMPORT: '导入', OTHER: '其他操作' };
 const moduleLabels: Record<string, string> = { INVENTORY: '库存变更', FACTORY_API: '业务请求', MATERIAL: '原料', CUSTOMER: '客户', SUPPLIER: '供应商' };
@@ -240,7 +239,7 @@ const detail = ref<OperationLog | null>(null);
 
 async function load() {
   if (!factoryId.value) {
-    ElMessage.warning('无 factoryId,无法加载');
+    notify.warning('无 factoryId,无法加载');
     return;
   }
   loading.value = true;
@@ -260,7 +259,7 @@ async function load() {
     total.value = resp.data?.totalElements || 0;
   } catch (err) {
     console.error('[OperationLog] load failed', err);
-    ElMessage.error('加载操作日志失败');
+    notify.error('加载操作日志失败');
   } finally {
     loading.value = false;
   }
@@ -326,9 +325,9 @@ onMounted(load);
 .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .page-header h2 { margin: 0; font-size: 18px; }
 .filter-card :deep([data-slot='container']) { min-width: 0; }
-.muted { color: #909399; }
+.muted { color: var(--cs-muted); }
 .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; }
 .detail-grid .span-2 { grid-column: span 2; }
-.diff-val { background: #f5f7fa; padding: 2px 6px; border-radius: 3px; font-family: ui-monospace, monospace; font-size: 12px; }
-.json-pre { background: #f5f7fa; padding: 12px; border-radius: 4px; max-height: 320px; overflow: auto; font-size: 12px; }
+.diff-val { background: var(--cs-surface-subtle); padding: 2px 6px; border-radius: 3px; font-family: ui-monospace, monospace; font-size: 12px; }
+.json-pre { background: var(--cs-surface-subtle); padding: 12px; border-radius: 4px; max-height: 320px; overflow: auto; font-size: 12px; }
 </style>

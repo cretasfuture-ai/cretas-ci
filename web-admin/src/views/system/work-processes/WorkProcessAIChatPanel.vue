@@ -1,16 +1,30 @@
 <template>
-  <el-card class="work-process-ai-card" shadow="never" data-testid="work-process-ai-card">
+  <UCard class="work-process-ai-card" data-testid="work-process-ai-card">
     <template #header>
       <div class="ai-card-header">
         <div>
           <div class="ai-title">{{ t('production.work_processes_workprocessaichatpanel.text_302d70d492c2') }}</div>
           <div class="ai-subtitle">{{ t('production.work_processes_workprocessaichatpanel.text_ea8b242e5065') }}</div>
         </div>
-        <el-segmented v-model="mode" :options="modeOptions" data-testid="ai-mode-segmented" />
+        <div class="ai-mode-segmented" role="radiogroup" data-testid="ai-mode-segmented">
+          <button
+            v-for="option in modeOptions"
+            :key="option.value"
+            type="button"
+            role="radio"
+            :aria-checked="mode === option.value"
+            :data-value="option.value"
+            class="ai-mode-option"
+            :class="{ 'is-active': mode === option.value }"
+            @click="mode = option.value"
+          >
+            {{ option.label }}
+          </button>
+        </div>
       </div>
     </template>
 
-    <el-alert
+    <CompatAlert
       class="mode-hint"
       type="info"
       :closable="false"
@@ -23,11 +37,11 @@
         <div class="message-content" :data-testid="message.role === 'user' ? 'ai-chat-user-bubble' : 'ai-chat-assistant-body'">{{ message.content }}</div>
         <div v-if="message.diffs?.length" class="diff-list" data-testid="ai-diff-preview">
           <div v-for="(diff, diffIndex) in message.diffs" :key="diffIndex" class="diff-item" data-testid="ai-diff-item">
-            <el-tag size="small" :type="isWorkProcessDiff(diff) ? 'primary' : 'info'" data-testid="ai-diff-type">
+            <CompatTag size="small" :type="isWorkProcessDiff(diff) ? 'primary' : 'info'" data-testid="ai-diff-type">
               {{ diffTypeLabel(diff.type || 'FIELD_CHANGE') }}
-            </el-tag>
+            </CompatTag>
             <span class="diff-desc">{{ diff.description || diff.tool }}</span>
-            <el-button
+            <CompatButton
               v-if="message.mode !== 'action' && isWorkProcessDiff(diff)"
               class="diff-apply"
               type="primary"
@@ -41,7 +55,7 @@
                 : reusedDiffKeys.has(diffKey(diff)) ? t('production.work_processes_workprocessaichatpanel.text_71913aa85537')
                 : appliedDiffKeys.has(diffKey(diff)) ? t('production.work_processes_workprocessaichatpanel.text_5f4d7cf2c82d')
                 : message.mode === 'autopilot' ? t('production.work_processes_workprocessaichatpanel.text_babd9cb7ebf7') : t('production.work_processes_workprocessaichatpanel.text_63c73c4730f4') }}
-            </el-button>
+            </CompatButton>
           </div>
         </div>
       </div>
@@ -62,16 +76,17 @@
     </div>
 
     <div class="chat-input">
-      <el-input
+      <CompatInput
         v-model="input"
+        class="chat-textarea"
         type="textarea"
         :rows="2"
         :placeholder="t('production.work_processes_workprocessaichatpanel.text_982580bd4142')"
         @keydown.ctrl.enter.prevent="send"
       />
-      <el-button type="primary" :loading="loading" data-testid="ai-chat-send" @click="send">{{ t('production.work_processes_workprocessaichatpanel.text_edecf0ae6e51') }}</el-button>
+      <CompatButton type="primary" :loading="loading" data-testid="ai-chat-send" @click="send">{{ t('production.work_processes_workprocessaichatpanel.text_edecf0ae6e51') }}</CompatButton>
     </div>
-  </el-card>
+  </UCard>
 </template>
 
 <script setup lang="ts">
@@ -79,7 +94,8 @@ import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 import { computed, nextTick, onBeforeUnmount, ref, toRaw } from 'vue';
 import { isAxiosError } from 'axios';
-import { ElMessage } from 'element-plus';
+import { CompatAlert, CompatButton, CompatInput, CompatTag } from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import { aiApplyDiffs, aiChat } from '@/api/canvasApi';
 import type { AIAgentMode, CanvasDiffProof } from '@/types/canvas';
 import { ApiError, type ApiResponse } from '@/types/api';
@@ -127,8 +143,9 @@ const emit = defineEmits<{
   applied: [];
 }>();
 
+const { notify } = useSystemFeedback();
 const mode = ref<AIAgentMode>('plan');
-const modeOptions = [
+const modeOptions: Array<{ readonly label: string; value: AIAgentMode }> = [
   { get label() { return t('production.work_processes_workprocessaichatpanel.text_0f6b1949b093'); }, value: 'plan' },
   { get label() { return t('production.work_processes_workprocessaichatpanel.text_7eb336e42cb5'); }, value: 'autopilot' },
   { get label() { return t('production.work_processes_workprocessaichatpanel.text_abee4974732a'); }, value: 'action' },
@@ -200,7 +217,7 @@ async function send(): Promise<void> {
       mode: requestMode,
     });
     if (data?.applied) {
-      ElMessage.warning(t('production.work_processes_workprocessaichatpanel.text_29bdd8841b41'));
+      notify.warning(t('production.work_processes_workprocessaichatpanel.text_29bdd8841b41'));
       emit('applied');
     }
   } catch (e) {
@@ -246,12 +263,12 @@ function handleApplyResult(payload: unknown, key: string, unknownKey: string): v
     appliedDiffKeys.value.add(key);
     if (item.status === 'REUSED') {
       reusedDiffKeys.value.add(key);
-      ElMessage.warning(t('production.work_processes_workprocessaichatpanel.text_a9792f8086d5'));
-    } else ElMessage.success(t('production.work_processes_workprocessaichatpanel.text_0e892af33e87'));
+      notify.warning(t('production.work_processes_workprocessaichatpanel.text_a9792f8086d5'));
+    } else notify.success(t('production.work_processes_workprocessaichatpanel.text_0e892af33e87'));
     emit('applied');
   } else if (item.status === 'UNKNOWN') {
     unknownDiffKeys.value.add(unknownKey);
-    ElMessage.warning(t('production.work_processes_workprocessaichatpanel.text_e01aba64a969'));
+    notify.warning(t('production.work_processes_workprocessaichatpanel.text_e01aba64a969'));
   }
 }
 
@@ -284,13 +301,51 @@ async function scrollToBottom(): Promise<void> {
 
 .ai-title {
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--cs-text);
 }
 
 .ai-subtitle {
   margin-top: 4px;
   font-size: 13px;
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
+}
+
+.ai-mode-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-surface-subtle);
+}
+
+.ai-mode-option {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: calc(var(--cs-radius-sm) - 2px);
+  background: transparent;
+  color: var(--cs-muted);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.ai-mode-option:hover {
+  color: var(--cs-text);
+}
+
+.ai-mode-option.is-active {
+  background: var(--cs-surface);
+  color: var(--cs-primary);
+  box-shadow: 0 1px 2px rgb(24 45 68 / 10%);
+}
+
+.ai-mode-option:focus-visible {
+  outline: none;
+  box-shadow: var(--cs-focus);
 }
 
 .chat-messages {
@@ -322,7 +377,7 @@ async function scrollToBottom(): Promise<void> {
 }
 
 .chat-message.system {
-  color: var(--el-text-color-regular);
+  color: var(--cs-muted);
 }
 
 /* L2: 只有用户消息是浅色气泡, 靠右, 最宽 min(78%, 320px), 四角圆角 12, 内边距 10px 12px */
@@ -331,18 +386,18 @@ async function scrollToBottom(): Promise<void> {
   max-width: min(78%, 320px);
   padding: 10px 12px;
   border-radius: 12px;
-  background: var(--el-color-primary-light-9);
+  background: var(--cs-primary-soft);
 }
 
 /* W1: 骨架屏 —— 3 条, 高 14, 圆角 5, 1.5s 闪烁 */
 .loading-skeleton { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
 .skeleton-bar {
   display: block; height: 14px; border-radius: 5px;
-  background: linear-gradient(90deg, var(--el-fill-color, #f0f2f5) 25%, var(--el-fill-color-darker, #e6e8eb) 37%, var(--el-fill-color, #f0f2f5) 63%);
+  background: linear-gradient(90deg, var(--cs-surface-subtle) 25%, var(--cs-border) 37%, var(--cs-surface-subtle) 63%);
   background-size: 400% 100%;
   animation: wp-catalog-ai-skeleton-shimmer 1.5s ease-in-out infinite;
 }
-.skeleton-caption { margin-top: 4px; font-size: 13px; color: var(--el-text-color-secondary); }
+.skeleton-caption { margin-top: 4px; font-size: 13px; color: var(--cs-muted); }
 @keyframes wp-catalog-ai-skeleton-shimmer {
   0% { background-position: 100% 50%; }
   100% { background-position: 0 50%; }
@@ -386,8 +441,12 @@ async function scrollToBottom(): Promise<void> {
   margin-top: 12px;
 }
 
+.chat-textarea {
+  flex: 1;
+}
+
 /* S4: 输入框圆角 8 */
-.chat-input :deep(.el-textarea__inner) {
+.chat-input :deep(textarea) {
   border-radius: 8px;
   font-size: 16px;
   line-height: 1.6;

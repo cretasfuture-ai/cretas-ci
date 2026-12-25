@@ -19,6 +19,15 @@ const api = vi.hoisted(() => ({
   saveProductProcessWorkflowDraft: vi.fn(),
 }));
 
+vi.mock('../../../systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
+
 vi.mock('@/api/request', () => ({
   default: { get: api.get, post: api.post, put: api.put },
   get: api.get,

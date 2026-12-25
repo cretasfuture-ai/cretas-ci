@@ -92,7 +92,7 @@ function silentReturns(name: string): string[] {
     const header = open >= 0 ? body.slice(Math.max(0, open - 60), open) : '';
 
     // ① 这条路径自己说了话
-    const hasFeedback = /ElMessage(Box)?\s*[.({]/.test(block);
+    const hasFeedback = /\b(?:notify\.(?:warning|error|info|success)|confirmBox|alertBox)\s*\(/.test(block);
     // ② 用户主动点了取消（ElMessageBox reject）—— 故意静默，已登记
     const isUserCancel = /\bcatch\s*(\([^)]*\))?\s*$/.test(header.trim());
     // ③ 交棒给另一个同样被本闸盯着的函数 —— 不是失败路径

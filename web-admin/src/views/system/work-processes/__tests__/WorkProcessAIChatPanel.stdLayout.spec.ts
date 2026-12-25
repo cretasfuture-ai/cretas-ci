@@ -13,7 +13,6 @@ import { resolve } from 'node:path';
 import WorkProcessAIChatPanel from '../WorkProcessAIChatPanel.vue';
 import {
   AI_FONT_STACK_SNIPPET,
-  ELEMENT_STUBS,
   avatarNodes,
   declsFor,
   englishLeaks,
@@ -24,9 +23,32 @@ import {
   tinyFontSizes,
 } from '@/utils/__tests__/aiPanelStdHelpers';
 
+const COMPAT_STUBS = {
+  UCard: { template: '<div class="u-card"><div class="u-card__header"><slot name="header" /></div><slot /></div>' },
+  CompatButton: {
+    props: ['disabled', 'type', 'size', 'link', 'loading', 'text', 'circle'],
+    emits: ['click'],
+    template: '<button class="compat-button" :data-size="size" :data-loading="loading ? 1 : 0" :disabled="disabled" @click="$emit(\'click\', $event)"><slot /></button>',
+  },
+  CompatInput: {
+    props: ['modelValue'],
+    emits: ['update:modelValue', 'keydown'],
+    template: '<textarea class="stub-input" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+  },
+  CompatTag: { props: ['type', 'size'], template: '<span class="compat-tag"><slot /></span>' },
+  CompatAlert: { props: ['title'], template: '<div class="compat-alert" role="alert">{{ title }}</div>' },
+};
+
 const api = vi.hoisted(() => ({ aiChat: vi.fn(), aiApplyDiffs: vi.fn() }));
 vi.mock('@/api/canvasApi', () => ({ aiChat: (...a: unknown[]) => api.aiChat(...a), aiApplyDiffs: (...a: unknown[]) => api.aiApplyDiffs(...a) }));
-vi.mock('element-plus', () => ({ ElMessage: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
+vi.mock('../../systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 const sfc = readSfc(resolve(__dirname, '..', 'WorkProcessAIChatPanel.vue'));
 
@@ -47,14 +69,14 @@ let wrappers: VueWrapper[] = [];
 function mountPanel() {
   const w = mount(WorkProcessAIChatPanel, {
     props: { factoryId: 'F006' },
-    global: { stubs: ELEMENT_STUBS },
+    global: { stubs: COMPAT_STUBS },
     attachTo: document.body,
   });
   wrappers.push(w);
   return w;
 }
 async function pickMode(w: VueWrapper, value: string) {
-  await w.find(`.el-segmented-stub button[data-value="${value}"]`).trigger('click');
+  await w.find(`[data-testid="ai-mode-segmented"] button[data-value="${value}"]`).trigger('click');
 }
 async function send(w: VueWrapper, text: string) {
   await w.find('textarea.stub-input').setValue(text);
@@ -115,7 +137,7 @@ describe('版式 (L1 / L2 / L4 / T1-T3 / S2-S4)', () => {
     const btn = applyButtons(w)[0];
     expect(btn).toBeDefined();
     expect(btn.attributes('data-size')).toBeUndefined();
-    expect(sfc.template).not.toMatch(/<el-segmented[^>]*size="small"/);
+    expect(declsFor(sfc.css, '.ai-mode-option')!['min-height']).toBe('32px');
   });
 
   it('L4: 对话里没有 HH:MM 时间文本', async () => {
@@ -191,7 +213,7 @@ describe('V3 中文名', () => {
   it('模式名是中文 (计划 / 自动 / 建议), diff 类型是中文 (工序目录变更 / 字段修改), 全文没有英文码', async () => {
     api.aiChat.mockResolvedValue(REPLY);
     const w = mountPanel();
-    expect(w.findAll('.el-segmented-stub button').map((b) => b.text())).toEqual(['计划', '自动', '建议']);
+    expect(w.findAll('[data-testid="ai-mode-segmented"] button').map((b) => b.text())).toEqual(['计划', '自动', '建议']);
     await send(w, '新建焯水工序');
     expect(w.findAll('[data-testid="ai-diff-type"]').map((n) => n.text())).toEqual(['工序目录变更', '字段修改']);
     expect(englishLeaks(w.text())).toEqual([]);

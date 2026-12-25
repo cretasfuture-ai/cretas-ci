@@ -27,6 +27,14 @@ vi.mock('@/api/processProduction', () => ({
   getProductWorkProcessRecommendation: vi.fn(),
 }));
 vi.mock('@/api/factory', () => ({ getOperatorUsers: vi.fn(async () => ({ success: true, data: [] })) }));
+vi.mock('../../systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/api/productionPlan', () => ({ findWorkflowsProducing: mocks.findProducing }));
 
 const editor = defineComponent({
@@ -42,11 +50,13 @@ async function mountPage(query: Record<string, unknown>) {
       renderStubDefaultSlot: true,
       stubs: {
         ProductProcessWorkflowEditor: editor,
-        ElSelect: defineComponent({
-          name: 'ElSelect', props: ['modelValue'], emits: ['update:modelValue', 'change'],
+        CompatSelect: defineComponent({
+          name: 'CompatSelect', props: ['modelValue'], emits: ['update:modelValue', 'change'],
           template: '<div><slot /></div>',
         }),
-        ElAlert: defineComponent({ props: ['title'], template: '<div role="alert">{{ title }}</div>' }),
+        CompatAlert: defineComponent({ props: ['title'], template: '<div role="alert">{{ title }}</div>' }),
+        UCard: defineComponent({ template: '<div><slot name="header" /><slot /></div>' }),
+        UIcon: true,
       },
     },
   });
@@ -120,7 +130,7 @@ describe('explicit Workflow owner identity', () => {
   });
   it('allows an explicit manual selection after rejecting the unavailable link', async () => {
     const page = await mountPage({ productTypeId: 'missing' });
-    const selector = page.findComponent({ name: 'ElSelect' });
+    const selector = page.findComponent({ name: 'CompatSelect' });
     selector.vm.$emit('update:modelValue', 'PT-B');
     selector.vm.$emit('change', 'PT-B');
     await flushPromises();

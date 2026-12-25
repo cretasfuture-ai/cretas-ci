@@ -7,12 +7,22 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
-import ElementPlus from 'element-plus';
+import { CompatSelect } from '@/components/compat';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 const harness = vi.hoisted(() => ({
   getQualityHoldSettings: vi.fn(),
   updateQuarantineSettings: vi.fn(),
   listWarehouses: vi.fn(),
+}));
+
+vi.mock('../../systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 
 vi.mock('@/api/qualityHoldSettings', () => ({
@@ -53,7 +63,7 @@ const WAREHOUSES = {
 function mountCard(canWrite: boolean) {
   return mount(QuarantineSettings, {
     props: { factoryId: 'F006', canWrite },
-    global: { plugins: [ElementPlus] },
+    global: { stubs: nuxtPilotStubs },
     attachTo: document.body,
   });
 }
@@ -73,7 +83,7 @@ describe('QuarantineSettings', () => {
     expect(harness.getQualityHoldSettings).toHaveBeenCalledWith('F006');
     expect(harness.listWarehouses).toHaveBeenCalledWith('F006');
     const block = w.get('[data-testid="quarantine-mode-BLOCK"]');
-    expect(block.classes()).toContain('is-checked');
+    expect((block.get('input').element as HTMLInputElement).checked).toBe(true);
     expect(block.text()).toContain('系统默认');
     expect(w.get('[data-testid="quarantine-mode-QUARANTINE_CHANNEL"]').text()).not.toContain('系统默认');
     expect(w.get('[data-testid="quarantine-not-set"]').text()).toContain('未设置隔离仓，未移库');
@@ -92,7 +102,7 @@ describe('QuarantineSettings', () => {
     await flushPromises();
     expect(harness.updateQuarantineSettings).toHaveBeenCalledTimes(1);
     expect(harness.updateQuarantineSettings).toHaveBeenCalledWith('F006', { quarantineMoveMode: 'QUARANTINE_CHANNEL' });
-    expect(w.get('[data-testid="quarantine-mode-QUARANTINE_CHANNEL"]').classes()).toContain('is-checked');
+    expect((w.get('[data-testid="quarantine-mode-QUARANTINE_CHANNEL"] input').element as HTMLInputElement).checked).toBe(true);
     w.unmount();
   });
 
@@ -101,7 +111,7 @@ describe('QuarantineSettings', () => {
     harness.updateQuarantineSettings.mockResolvedValue(settings('INHERIT_AND_ALLOW', null));
     const w = mountCard(true);
     await flushPromises();
-    const select = w.findComponent({ name: 'ElSelect' });
+    const select = w.findComponent(CompatSelect);
     select.vm.$emit('update:modelValue', null);
     await flushPromises();
     await w.get('[data-testid="quarantine-save"]').trigger('click');
@@ -115,7 +125,7 @@ describe('QuarantineSettings', () => {
     harness.getQualityHoldSettings.mockResolvedValue(settings('BLOCK', null));
     const w = mountCard(true);
     await flushPromises();
-    const options = w.findAllComponents({ name: 'ElOption' }).map((o) => o.props('value'));
+    const options = w.findAll('[data-testid="quarantine-warehouse"] option').map((o) => o.attributes('value'));
     expect(options).toEqual(['wh-q', 'wh-f']);
     w.unmount();
   });

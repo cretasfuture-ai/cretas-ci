@@ -5,7 +5,15 @@
 -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import {
+  CompatButton,
+  CompatOption,
+  CompatRadio,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatTag,
+} from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import { useT } from '@/i18n-pilot/useT';
 import {
   getQualityHoldSettings,
@@ -17,6 +25,7 @@ import { listWarehouses, type FactoryWarehouse } from '@/api/factoryWarehouse';
 
 const props = defineProps<{ factoryId: string | null | undefined; canWrite: boolean }>();
 const { t } = useT();
+const { notify } = useSystemFeedback();
 
 const OPTIONS: QuarantineMoveMode[] = ['BLOCK', 'INHERIT_AND_ALLOW', 'QUARANTINE_CHANNEL'];
 const currentMode = ref<QuarantineMoveMode | null>(null);
@@ -67,7 +76,7 @@ async function save() {
   saving.value = true;
   try {
     apply(await updateQuarantineSettings(props.factoryId, body));
-    ElMessage.success(t('quality.quarantine.saved'));
+    notify.success(t('quality.quarantine.saved'));
   } catch (e) {
     console.error('[QuarantineSettings] save failed:', e);
   } finally {
@@ -79,18 +88,21 @@ watch(() => props.factoryId, load, { immediate: true });
 </script>
 
 <template>
-  <div v-loading="loading" class="quarantine-card" data-testid="quality-quarantine">
+  <div class="quarantine-card" :aria-busy="loading" data-testid="quality-quarantine">
+    <div v-if="loading" class="loading-overlay" aria-busy="true">
+      <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+    </div>
     <div class="quarantine-title">{{ t('quality.quarantine.title') }}</div>
     <div class="quarantine-desc">{{ t('quality.quarantine.desc') }}</div>
-    <el-radio-group v-model="draftMode" :disabled="!canWrite">
-      <el-radio v-for="opt in OPTIONS" :key="opt" :value="opt" :data-testid="'quarantine-mode-' + opt">
+    <CompatRadioGroup v-model="draftMode" :disabled="!canWrite">
+      <CompatRadio v-for="opt in OPTIONS" :key="opt" :value="opt" :data-testid="'quarantine-mode-' + opt">
         {{ t('quality.quarantine.option.' + opt) }}
-        <el-tag v-if="opt === defaultMode" size="small" type="info">{{ t('quality.quarantine.defaultTag') }}</el-tag>
-      </el-radio>
-    </el-radio-group>
+        <CompatTag v-if="opt === defaultMode" size="small" type="info">{{ t('quality.quarantine.defaultTag') }}</CompatTag>
+      </CompatRadio>
+    </CompatRadioGroup>
     <div class="quarantine-row">
       <span class="quarantine-label">{{ t('quality.quarantine.warehouseLabel') }}</span>
-      <el-select
+      <CompatSelect
         v-model="draftWarehouse"
         clearable
         filterable
@@ -99,19 +111,19 @@ watch(() => props.factoryId, load, { immediate: true });
         :placeholder="t('quality.quarantine.warehousePlaceholder')"
         data-testid="quarantine-warehouse"
       >
-        <el-option
+        <CompatOption
           v-for="w in activeWarehouses"
           :key="w.id"
           :value="w.id"
           :label="w.name + ' (' + w.code + ')'"
         />
-      </el-select>
+      </CompatSelect>
     </div>
     <div v-if="!draftWarehouse" class="quarantine-note" data-testid="quarantine-not-set">
       {{ t('quality.quarantine.notSetNote') }}
     </div>
     <div class="quarantine-actions">
-      <el-button
+      <CompatButton
         v-if="canWrite"
         type="primary"
         size="small"
@@ -121,7 +133,7 @@ watch(() => props.factoryId, load, { immediate: true });
         @click="save"
       >
         {{ t('quality.quarantine.save') }}
-      </el-button>
+      </CompatButton>
       <span v-else class="quarantine-desc">{{ t('quality.quarantine.readonly') }}</span>
     </div>
   </div>
@@ -129,10 +141,20 @@ watch(() => props.factoryId, load, { immediate: true });
 
 <style lang="scss" scoped>
 .quarantine-card {
+  position: relative;
   margin-bottom: 16px;
   padding: 12px 16px;
-  border: 1px solid var(--el-border-color-lighter);
+  border: 1px solid var(--cs-border);
   border-radius: 6px;
+}
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(255 255 255 / 60%);
 }
 .quarantine-title {
   font-weight: 600;
@@ -140,7 +162,7 @@ watch(() => props.factoryId, load, { immediate: true });
 }
 .quarantine-desc,
 .quarantine-note {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 13px;
   margin-bottom: 8px;
 }

@@ -8,8 +8,8 @@ describe('SKU editor dialog UX', () => {
   it('keeps conversion labels readable and primary actions visible', () => {
     expect(source).toContain('class="product-edit-dialog"');
     expect(source).toContain('label-width="120px"');
-    expect(source).toContain(':modal-class="\'product-edit-modal\'"');
-    expect(source).toContain('.product-edit-modal .el-dialog__footer');
+    expect(source).toContain('<CompatDialog');
+    expect(source).toContain('.product-edit-footer');
     expect(source).toContain('position: sticky');
     expect(source).toContain('label="基础规格"');
     expect(source).toContain('class="sku-measure-row"');

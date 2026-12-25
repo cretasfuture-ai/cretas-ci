@@ -17,7 +17,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import {
+  CompatAlert,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatEmpty,
+  CompatPageHeader,
+  CompatSkeleton,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import { pythonFetch } from '@/api/smartbi/common';
 import { useAuthStore } from '@/store/modules/auth';
 import { sourceLabel } from '@/utils/provenance-labels';
@@ -52,6 +63,7 @@ interface AuditResponse {
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
+const { notify } = useSystemFeedback();
 
 const loading = ref<boolean>(true);
 const error = ref<string | null>(null);
@@ -150,7 +162,7 @@ async function load(): Promise<void> {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     error.value = msg;
-    ElMessage.error(`字段血统查询失败: ${msg}`);
+    notify.error(`字段血统查询失败: ${msg}`);
   } finally {
     loading.value = false;
   }
@@ -170,11 +182,11 @@ function goBack(): void {
 
 <template>
   <div class="cell-audit-page">
-    <el-page-header class="page-hdr" :content="headerTitle" @back="goBack" />
+    <CompatPageHeader class="page-hdr" :content="headerTitle" @back="goBack" />
 
-    <el-skeleton v-if="loading" :rows="6" animated />
+    <CompatSkeleton v-if="loading" :rows="6" animated />
 
-    <el-alert
+    <CompatAlert
       v-else-if="error"
       type="error"
       :title="error"
@@ -185,98 +197,98 @@ function goBack(): void {
 
     <template v-else-if="data">
       <!-- Current authoritative value -->
-      <el-card v-if="data.current" class="current-card" shadow="never">
+      <UCard v-if="data.current" class="current-card">
         <template #header>
           <div class="current-hdr">
             <strong>当前权威值</strong>
-            <el-tag
+            <CompatTag
               :type="tagTypeForConfidence(data.current.confidence)"
               size="small"
               class="conf-tag"
             >
               置信度 {{ formatConfidence(data.current.confidence) }}
-            </el-tag>
-            <el-tag v-if="data.current.isBackfill" size="small" type="info">回填</el-tag>
+            </CompatTag>
+            <CompatTag v-if="data.current.isBackfill" size="small" type="info">回填</CompatTag>
           </div>
         </template>
-        <el-descriptions :column="2" border size="small">
-          <el-descriptions-item label="值">{{ formatValue(data.current.fieldValue) }}</el-descriptions-item>
-          <el-descriptions-item label="时间窗">{{ formatTimeWindow(data.current) }}</el-descriptions-item>
-          <el-descriptions-item label="来源">{{ formatSource(data.current) }}</el-descriptions-item>
-          <el-descriptions-item label="生成方式">
+        <CompatDescriptions :column="2" border size="small">
+          <CompatDescriptionsItem label="值">{{ formatValue(data.current.fieldValue) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="时间窗">{{ formatTimeWindow(data.current) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="来源">{{ formatSource(data.current) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="生成方式">
             {{ data.current.confidenceMethod ?? data.current.mapperMethod ?? '—' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="写入时间">{{ data.current.createdAt ?? '—' }}</el-descriptions-item>
-          <el-descriptions-item label="写入者">{{ data.current.createdBy ?? '—' }}</el-descriptions-item>
-          <el-descriptions-item v-if="data.current.notes" label="备注" :span="2">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="写入时间">{{ data.current.createdAt ?? '—' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="写入者">{{ data.current.createdBy ?? '—' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem v-if="data.current.notes" label="备注" :span="2">
             {{ data.current.notes }}
-          </el-descriptions-item>
-        </el-descriptions>
-      </el-card>
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
+      </UCard>
 
-      <el-empty v-else description="此字段暂无 provenance 记录" class="empty-state" />
+      <CompatEmpty v-else description="此字段暂无 provenance 记录" class="empty-state" />
 
       <!-- Full history -->
-      <el-card class="history-card" shadow="never">
+      <UCard class="history-card">
         <template #header>
           <div class="history-hdr">
             <strong>历史记录</strong>
             <span class="history-count">{{ data.history.length }} 条</span>
-            <el-tag v-if="data.truncated" size="small" type="warning" class="history-truncated">
+            <CompatTag v-if="data.truncated" size="small" type="warning" class="history-truncated">
               仅显示最近 {{ data.historyLimit }} 条 — 完整历史请联系运维
-            </el-tag>
+            </CompatTag>
           </div>
         </template>
-        <el-table
+        <CompatTable
           v-if="data.history.length > 0"
           :data="data.history"
           stripe
           size="small"
           class="history-table"
         >
-          <el-table-column label="时间窗" min-width="180">
+          <CompatTableColumn label="时间窗" min-width="180">
             <template #default="{ row }">{{ formatTimeWindow(row) }}</template>
-          </el-table-column>
-          <el-table-column label="值" min-width="120">
+          </CompatTableColumn>
+          <CompatTableColumn label="值" min-width="120">
             <template #default="{ row }">{{ formatValue(row.fieldValue) }}</template>
-          </el-table-column>
-          <el-table-column label="来源" min-width="220">
+          </CompatTableColumn>
+          <CompatTableColumn label="来源" min-width="220">
             <template #default="{ row }">{{ formatSource(row) }}</template>
-          </el-table-column>
-          <el-table-column label="置信度" width="110" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="置信度" width="110" align="right">
             <template #default="{ row }">
-              <el-tag
+              <CompatTag
                 :type="tagTypeForConfidence(row.confidence)"
                 size="small"
                 effect="plain"
               >
                 {{ formatConfidence(row.confidence) }}
-              </el-tag>
+              </CompatTag>
             </template>
-          </el-table-column>
-          <el-table-column label="标签" width="140">
+          </CompatTableColumn>
+          <CompatTableColumn label="标签" width="140">
             <template #default="{ row }">
-              <el-tag v-if="row.isBackfill" size="small" type="info" class="row-tag">回填</el-tag>
-              <el-tag v-if="row.supersededById" size="small" type="warning" class="row-tag">已替换</el-tag>
+              <CompatTag v-if="row.isBackfill" size="small" type="info" class="row-tag">回填</CompatTag>
+              <CompatTag v-if="row.supersededById" size="small" type="warning" class="row-tag">已替换</CompatTag>
             </template>
-          </el-table-column>
-          <el-table-column label="生成方式" width="120">
+          </CompatTableColumn>
+          <CompatTableColumn label="生成方式" width="120">
             <template #default="{ row }">
               {{ row.confidenceMethod ?? row.mapperMethod ?? '—' }}
             </template>
-          </el-table-column>
-          <el-table-column label="写入时间" min-width="170">
+          </CompatTableColumn>
+          <CompatTableColumn label="写入时间" min-width="170">
             <template #default="{ row }">{{ row.createdAt ?? '—' }}</template>
-          </el-table-column>
-          <el-table-column label="写入者" min-width="140">
+          </CompatTableColumn>
+          <CompatTableColumn label="写入者" min-width="140">
             <template #default="{ row }">{{ row.createdBy ?? '—' }}</template>
-          </el-table-column>
-          <el-table-column label="替换原因" min-width="160">
+          </CompatTableColumn>
+          <CompatTableColumn label="替换原因" min-width="160">
             <template #default="{ row }">{{ row.supersededReason ?? '—' }}</template>
-          </el-table-column>
-        </el-table>
-        <el-empty v-else description="无历史记录" :image-size="80" />
-      </el-card>
+          </CompatTableColumn>
+        </CompatTable>
+        <CompatEmpty v-else description="无历史记录" :image-size="80" />
+      </UCard>
     </template>
   </div>
 </template>
@@ -310,7 +322,7 @@ function goBack(): void {
 }
 
 .history-count {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 12px;
 }
 

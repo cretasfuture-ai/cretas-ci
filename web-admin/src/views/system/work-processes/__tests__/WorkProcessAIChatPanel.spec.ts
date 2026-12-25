@@ -2,7 +2,12 @@ import { flushPromises, shallowMount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import WorkProcessAIChatPanel from '../WorkProcessAIChatPanel.vue';
 import { ApiError } from '@/types/api';
-import { ElMessage } from 'element-plus';
+
+const feedbackMocks = vi.hoisted(() => ({
+  success: vi.fn(),
+  warning: vi.fn(),
+  error: vi.fn(),
+}));
 
 const canvasApiMocks = vi.hoisted(() => ({
   aiChat: vi.fn(),
@@ -14,8 +19,18 @@ vi.mock('@/api/canvasApi', () => ({
   aiApplyDiffs: canvasApiMocks.aiApplyDiffs,
 }));
 
-vi.mock('element-plus', () => ({
-  ElMessage: { success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+vi.mock('../../systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: {
+      success: feedbackMocks.success,
+      warning: feedbackMocks.warning,
+      error: feedbackMocks.error,
+      info: vi.fn(),
+    },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 
 interface PanelVm {
@@ -113,7 +128,7 @@ describe('confirmed apply receipts', () => {
     canvasApiMocks.aiApplyDiffs.mockRejectedValue(new ApiError('未完成', undefined, undefined, undefined, receipt(status)));
     const wrapper = mountPanel();
     await (wrapper.vm as unknown as PanelVm).applyDiff(diff, 'plan');
-    expect(ElMessage.success).not.toHaveBeenCalled();
+    expect(feedbackMocks.success).not.toHaveBeenCalled();
     expect(wrapper.emitted('applied')).toBeUndefined();
   });
 
@@ -124,7 +139,7 @@ describe('confirmed apply receipts', () => {
     await vm.applyDiff(diff, 'plan');
     await vm.applyDiff(diff, 'plan');
     expect(canvasApiMocks.aiApplyDiffs).toHaveBeenCalledTimes(1);
-    expect(ElMessage.success).not.toHaveBeenCalled();
+    expect(feedbackMocks.success).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain('执行结果不明');
   });
 
@@ -135,8 +150,8 @@ describe('confirmed apply receipts', () => {
     await vm.applyDiff(diff, 'autopilot');
     await vm.applyDiff(diff, 'autopilot');
     expect(canvasApiMocks.aiApplyDiffs).toHaveBeenCalledTimes(1);
-    expect(ElMessage.success).not.toHaveBeenCalled();
-    expect(ElMessage.warning).toHaveBeenCalledWith('已复用现有工序，未新增');
+    expect(feedbackMocks.success).not.toHaveBeenCalled();
+    expect(feedbackMocks.warning).toHaveBeenCalledWith('已复用现有工序，未新增');
   });
 
   it('marks confirmed success only once', async () => {

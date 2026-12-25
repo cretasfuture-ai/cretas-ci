@@ -3,10 +3,14 @@ import { mount } from '@vue/test-utils';
 import WorkflowReworkConfigDrawer from '../WorkflowReworkConfigDrawer.vue';
 import type { ReworkTargetContext } from '../workflowReworkTargets';
 
-vi.mock('element-plus', async () => {
-  const actual = await vi.importActual<Record<string, unknown>>('element-plus');
-  return { ...actual, ElMessageBox: { confirm: vi.fn(() => Promise.resolve('confirm')) } };
-});
+vi.mock('@/views/system/systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(() => Promise.resolve('confirm')),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 function context(overrides: Partial<ReworkTargetContext> = {}): ReworkTargetContext {
   return {
@@ -78,21 +82,21 @@ function mountDrawer(props: Record<string, unknown> = {}) {
     },
     global: {
       stubs: {
-        'el-drawer': { template: '<div><slot /><slot name="footer" /></div>' },
-        'el-form': { template: '<form><slot /></form>' },
-        'el-form-item': { template: '<div><slot /></div>' },
-        'el-input': { template: '<input />' },
-        'el-select': { template: '<select><slot /></select>' },
-        'el-option': { template: '<option><slot /></option>' },
-        'el-empty': { template: '<div class="empty" />' },
+        CompatDrawer: { template: '<div><slot /><slot name="footer" /></div>' },
+        CompatForm: { template: '<form><slot /></form>' },
+        CompatFormItem: { template: '<div><slot /></div>' },
+        CompatInput: { template: '<input />' },
+        CompatSelect: { template: '<select><slot /></select>' },
+        CompatOption: { template: '<option><slot /></option>' },
+        CompatEmpty: { template: '<div class="empty" />' },
         WorkflowSkuPicker: { template: '<div class="sku-picker" />' },
-        'el-checkbox': {
+        CompatCheckbox: {
           props: ['modelValue', 'disabled'],
           emits: ['change'],
           template: '<label><input type="checkbox" :checked="modelValue" :disabled="disabled"'
             + ' @change="$emit(\'change\', $event.target.checked)" /><slot /></label>',
         },
-        'el-button': {
+        CompatButton: {
           props: ['disabled'],
           template: '<button :disabled="disabled"><slot /></button>',
         },

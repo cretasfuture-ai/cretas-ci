@@ -1,6 +1,20 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDrawer,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+  CompatTag,
+  type CompatFormInstance,
+} from '@/components/compat';
+import { useSystemFeedback } from '../../systemFeedback';
 import {
   bomRecipeApi,
   type BomItemSubstituteView,
@@ -74,6 +88,7 @@ const emit = defineEmits<{
   conflict: [];
 }>();
 
+const { notify } = useSystemFeedback();
 const form = reactive({
   materialTypeId: '',
   packagingSpecId: '',
@@ -85,7 +100,7 @@ const form = reactive({
   substituteFactors: {} as Record<string, number | null>,
 });
 const saving = reactive({ value: false });
-const formRef = ref<{ validate: () => Promise<boolean> } | null>(null);
+const formRef = ref<CompatFormInstance | null>(null);
 let operationGeneration = 0;
 const packagingSpecs = ref<ProductPackagingSpecView[]>([]);
 const packagingSpecsLoading = ref(false);
@@ -261,32 +276,32 @@ function isRevisionConflict(error: unknown): boolean {
 async function submit() {
   if (!props.canWrite || !props.modelValue) return;
   const generation = operationGeneration;
-  if (!form.materialTypeId) return ElMessage.warning('请选择包材');
-  if (!form.packagingRole) return ElMessage.warning('请选择包材业务角色');
+  if (!form.materialTypeId) return notify.warning('请选择包材');
+  if (!form.packagingRole) return notify.warning('请选择包材业务角色');
   if (packagingSpecsLoading.value || packagingSpecsError.value) {
-    return ElMessage.warning(packagingSpecsError.value || '包装规格仍在读取，请稍后再保存');
+    return notify.warning(packagingSpecsError.value || '包装规格仍在读取，请稍后再保存');
   }
   // 禁止降级处理: 自然用量和折算量任一不可计算都拒绝保存，不能默默落库为 0。
   if (form.naturalQuantity == null
       || !Number.isFinite(form.naturalQuantity)
       || form.naturalQuantity <= 0
       || standardQuantityPreview.value == null) {
-    return ElMessage.warning('请填写大于 0 的包装层级自然用量');
+    return notify.warning('请填写大于 0 的包装层级自然用量');
   }
   if (!effectivePrice.value) {
-    return ElMessage.warning('该包材缺少有效移动平均库存成本或未税采购参考价，暂不能保存');
+    return notify.warning('该包材缺少有效移动平均库存成本或未税采购参考价，暂不能保存');
   }
   const missingFactor = form.substituteMaterialTypeIds.find((materialTypeId) => {
     if (!substituteNeedsExplicitFactor(materialTypeId)) return false;
     const factor = Number(form.substituteFactors[materialTypeId]);
     return !Number.isFinite(factor) || factor <= 0;
   });
-  if (missingFactor) return ElMessage.warning('不同单位的替代包材必须填写大于0的明确等价换算系数');
+  if (missingFactor) return notify.warning('不同单位的替代包材必须填写大于0的明确等价换算系数');
 
   try {
     if (formRef.value && !(await formRef.value.validate())) return;
   } catch {
-    ElMessage.warning('请检查表单填写内容');
+    notify.warning('请检查表单填写内容');
     return;
   }
   if (!isCurrentOperation(generation)) return;
@@ -332,11 +347,11 @@ async function submit() {
     emit('saved');
   } catch (error: unknown) {
     if (isRevisionConflict(error)) {
-      ElMessage.warning('配方已被其他人修改，请重新加载后再操作');
+      notify.warning('配方已被其他人修改，请重新加载后再操作');
       emit('conflict');
     } else {
       // 禁止降级处理: 原样显示后端 message, 不用 generic「操作失败」吞掉具体原因。
-      ElMessage.error((error as { message?: string })?.message || '保存包材失败');
+      notify.error((error as { message?: string })?.message || '保存包材失败');
     }
   } finally {
     saving.value = false;
@@ -360,101 +375,103 @@ function close(): void {
 
     ⛔ 只换外壳: 里面的表单、校验、保存逻辑一个字都没动(它们是已经在跑的东西)。
   -->
-  <el-drawer
+  <CompatDrawer
     :model-value="modelValue"
     :title="row ? '编辑包材' : '添加包材'"
     size="640px"
     direction="rtl"
     append-to-body
     @close="close"
+    @update:model-value="(value: boolean) => { if (!value) close(); }"
   >
-    <el-form ref="formRef" :model="form" label-width="130px" data-testid="packaging-binding-dialog">
-      <el-form-item label="投入产出">
-        <el-input data-testid="locked-output-context" :model-value="outputName" disabled />
+    <CompatForm ref="formRef" :model="form" label-width="130px" data-testid="packaging-binding-dialog">
+      <CompatFormItem label="投入产出">
+        <CompatInput data-testid="locked-output-context" :model-value="outputName" disabled />
         <div class="form-tip">产出由入口锁定，保存只影响该产出的包材。</div>
-      </el-form-item>
-      <el-form-item label="选择包材" required>
-        <el-select v-model="form.materialTypeId" data-testid="packaging-material-select" filterable placeholder="从包材档案选择…" style="width: 100%">
-          <el-option v-for="material in materials" :key="material.id" :label="material.name" :value="material.id" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="包材角色" required>
-        <el-select v-model="form.packagingRole" data-testid="packaging-role-select" style="width: 100%">
-          <el-option
+      </CompatFormItem>
+      <CompatFormItem label="选择包材" required>
+        <CompatSelect v-model="form.materialTypeId" data-testid="packaging-material-select" filterable placeholder="从包材档案选择…" style="width: 100%">
+          <CompatOption v-for="material in materials" :key="material.id" :label="material.name" :value="material.id" />
+        </CompatSelect>
+      </CompatFormItem>
+      <CompatFormItem label="包材角色" required>
+        <CompatSelect v-model="form.packagingRole" data-testid="packaging-role-select" style="width: 100%">
+          <CompatOption
             v-for="option in PACKAGING_ROLE_OPTIONS"
             :key="option.value"
             :label="option.label"
             :value="option.value"
           />
-        </el-select>
+        </CompatSelect>
         <div class="form-tip">角色用于区分内袋、封膜、标签、彩盒和外箱；替代包材只能在同角色内生效。</div>
-      </el-form-item>
-      <el-form-item label="用量基准" required>
-        <el-select
+      </CompatFormItem>
+      <CompatFormItem label="用量基准" required>
+        <CompatSelect
           v-model="form.packagingSpecId"
           data-testid="packaging-spec-select"
           :loading="packagingSpecsLoading"
           style="width: 100%"
         >
-          <el-option :label="`基本规格：每 1 ${baseUnitLabel}`" value="" />
-          <el-option
+          <CompatOption :label="`基本规格：每 1 ${baseUnitLabel}`" value="" />
+          <CompatOption
             v-for="spec in packagingSpecs"
             :key="spec.id"
             :label="`${spec.name}：1 ${localizedUnit(spec.packageUnit)} = ${spec.conversionFactor} ${localizedUnit(spec.baseUnit)}`"
             :value="spec.id"
           />
-        </el-select>
+        </CompatSelect>
         <div class="form-tip">从成品 SKU 的包装规格读取，不在 BOM 中另造“每箱几盒”。</div>
-        <el-alert
+        <CompatAlert
           v-if="packagingSpecsError"
           type="warning"
           :closable="false"
           show-icon
           :title="packagingSpecsError"
         />
-      </el-form-item>
-      <el-form-item label="自然用量" required>
+      </CompatFormItem>
+      <CompatFormItem label="自然用量" required>
         <div style="display: flex; align-items: center; gap: 8px; width: 100%;">
-          <el-input-number
-            v-model="form.naturalQuantity"
+          <CompatInputNumber
+            :model-value="form.naturalQuantity"
             data-testid="packaging-natural-quantity"
             :precision="4"
             :step="0.01"
             :controls="false"
             placeholder="请输入用量"
             style="flex: 1;"
+            @update:model-value="(value) => { form.naturalQuantity = value ?? null; }"
           />
           <span class="unit-suffix" data-testid="packaging-quantity-unit">{{ quantityUnitLabel }}</span>
         </div>
         <div class="form-tip">
           {{ packagingBasisLabel }}使用多少该包材。单位固定来自包材档案，不在此处修改。
         </div>
-      </el-form-item>
-      <el-form-item label="标准折算">
-        <el-input data-testid="packaging-standard-preview" :model-value="standardQuantityPreviewText" disabled />
+      </CompatFormItem>
+      <CompatFormItem label="标准折算">
+        <CompatInput data-testid="packaging-standard-preview" :model-value="standardQuantityPreviewText" disabled />
         <div class="form-tip">系统按成品基本单位保存并自动计算报工需求；报工员不再填写包材数量。</div>
-      </el-form-item>
-      <el-form-item label="档案单位">
-        <el-input :model-value="quantityUnitLabel" disabled />
+      </CompatFormItem>
+      <CompatFormItem label="档案单位">
+        <CompatInput :model-value="quantityUnitLabel" disabled />
         <div class="form-tip">单位从物料档案自动继承且只读；如不正确，请先维护物料档案。</div>
-      </el-form-item>
-      <el-form-item label="自动单价">
+      </CompatFormItem>
+      <CompatFormItem label="自动单价">
         <div class="automatic-price" data-testid="packaging-automatic-price">
-          <el-input :model-value="automaticPriceLabel" disabled />
-          <el-tag v-if="effectivePrice" :type="effectivePrice.source === '移动平均库存成本' ? 'success' : 'warning'">
+          <CompatInput class="automatic-price__input" :model-value="automaticPriceLabel" disabled />
+          <CompatTag v-if="effectivePrice" :type="effectivePrice.source === '移动平均库存成本' ? 'success' : 'warning'">
             {{ effectivePrice.source }}
-          </el-tag>
+          </CompatTag>
         </div>
-      </el-form-item>
-      <el-alert
+      </CompatFormItem>
+      <CompatAlert
         v-if="missingEffectivePrice"
         type="warning"
         :closable="false"
         show-icon
         title="该包材缺少有效移动平均库存成本或未税采购参考价，暂不能保存"
       />
-      <el-form-item label="替代包材（可选）">
-        <el-select
+      <CompatFormItem label="替代包材（可选）">
+        <CompatSelect
           v-model="form.substituteMaterialTypeIds"
           multiple
           filterable
@@ -464,15 +481,15 @@ function close(): void {
           style="width: 100%"
           data-testid="packaging-substitute-select"
         >
-          <el-option
+          <CompatOption
             v-for="item in substituteCandidates"
             :key="item.id"
             :value="item.id"
             :label="`${item.name} · ${localizedUnit(item.quantityUnit || item.unit)}`"
           />
-        </el-select>
+        </CompatSelect>
         <div class="form-tip">替代包材必须与主包材属于同一分类/包装作用域；不会作为额外需求重复计算。</div>
-        <el-alert
+        <CompatAlert
           v-if="form.materialTypeId && !packagingClassificationKey(selectedMaterial)"
           type="warning"
           :closable="false"
@@ -484,54 +501,57 @@ function close(): void {
           <div v-for="materialTypeId in form.substituteMaterialTypeIds" :key="materialTypeId" class="substitute-factor-row">
             <span>{{ materials.find((item) => item.id === materialTypeId)?.name || materialTypeId }}</span>
             <template v-if="substituteNeedsExplicitFactor(materialTypeId)">
-              <el-input-number
-                v-model="form.substituteFactors[materialTypeId]"
+              <CompatInputNumber
+                class="substitute-factor-row__input"
+                :model-value="form.substituteFactors[materialTypeId]"
                 :data-testid="`packaging-substitute-factor-${materialTypeId}`"
                 :min="0.000001"
                 :precision="6"
                 :controls="false"
                 placeholder="等价换算系数"
+                @update:model-value="(value) => { form.substituteFactors[materialTypeId] = value ?? null; }"
               />
               <small>跨单位必须明确换算</small>
             </template>
-            <el-tag v-else size="small" type="info">同单位默认 1:1</el-tag>
+            <CompatTag v-else size="small" type="info">同单位默认 1:1</CompatTag>
           </div>
         </div>
-      </el-form-item>
-      <el-form-item label="需求性质">
-        <el-switch
-          v-model="form.isOptional"
+      </CompatFormItem>
+      <CompatFormItem label="需求性质">
+        <CompatSwitch
+          :model-value="form.isOptional"
           :active-value="false"
           :inactive-value="true"
           active-text="必需"
           inactive-text="可省略"
+          @update:model-value="(value) => { form.isOptional = Boolean(value); }"
         />
         <div class="form-tip">默认必需；标记可省略后，生产时允许不投入该包材。</div>
-      </el-form-item>
-      <el-form-item label="备注">
-        <el-input v-model="form.remark" type="textarea" :rows="2" />
-      </el-form-item>
-      <el-alert
+      </CompatFormItem>
+      <CompatFormItem label="备注">
+        <CompatInput v-model="form.remark" type="textarea" :rows="2" />
+      </CompatFormItem>
+      <CompatAlert
         type="info"
         :closable="false"
         show-icon
         title="正式报工只填写实际成品产出；系统按本配置自动分摊并扣减包材。损耗和额外领用不计入本标准用量。"
       />
-    </el-form>
+    </CompatForm>
     <template #footer>
-      <el-button @click="close">取消</el-button>
-      <el-button type="primary" :loading="saving.value" :disabled="!canWrite" @click="submit">保存包材</el-button>
+      <CompatButton @click="close">取消</CompatButton>
+      <CompatButton type="primary" :loading="saving.value" :disabled="!canWrite" @click="submit">保存包材</CompatButton>
     </template>
-  </el-drawer>
+  </CompatDrawer>
 </template>
 
 <style scoped>
-.form-tip { margin-top: 4px; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.4; }
-.unit-suffix { min-width: 40px; color: var(--el-text-color-regular); font-weight: 600; }
+.form-tip { margin-top: 4px; color: var(--cs-muted); font-size: 12px; line-height: 1.4; }
+.unit-suffix { min-width: 40px; color: var(--cs-text); font-weight: 600; }
 .automatic-price { display: flex; align-items: center; gap: 8px; width: 100%; }
-.automatic-price :deep(.el-input) { flex: 1; }
+.automatic-price__input { flex: 1; min-width: 0; }
 .substitute-factors { display: grid; gap: 6px; width: 100%; margin-top: 8px; }
 .substitute-factor-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.substitute-factor-row span { overflow: hidden; color: var(--el-text-color-regular); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.substitute-factor-row :deep(.el-input-number) { width: 150px; }
+.substitute-factor-row span { overflow: hidden; color: var(--cs-text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.substitute-factor-row__input { width: 150px; }
 </style>

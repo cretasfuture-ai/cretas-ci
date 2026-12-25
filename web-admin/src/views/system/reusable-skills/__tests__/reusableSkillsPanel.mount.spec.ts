@@ -17,23 +17,28 @@ vi.mock('@/api/request', () => ({
   get: (...args: unknown[]) => harness.get(...args),
   post: (...args: unknown[]) => harness.post(...args),
 }));
-vi.mock('element-plus', () => ({
-  ElMessage: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+vi.mock('../../systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 
 import ReusableSkillsPanel from '../ReusableSkillsPanel.vue';
 
 const ROWS_KEY = 'stub-table-rows';
-const ElTableStub = defineComponent({
-  name: 'ElTable',
+const CompatTableStub = defineComponent({
+  name: 'CompatTable',
   props: { data: { type: Array, default: () => [] } },
   setup(props, { slots }) {
     provide(ROWS_KEY, computed(() => props.data));
     return () => h('div', { class: 'stub-table' }, slots.default?.());
   },
 });
-const ElTableColumnStub = defineComponent({
-  name: 'ElTableColumn',
+const CompatTableColumnStub = defineComponent({
+  name: 'CompatTableColumn',
   props: { label: { type: String, default: '' }, prop: { type: String, default: '' } },
   setup(props, { slots }) {
     const rows = inject<ComputedRef<Record<string, unknown>[]>>(ROWS_KEY, computed(() => []));
@@ -49,22 +54,23 @@ const PassThrough = (name: string, tag = 'div') => defineComponent({
   },
 });
 const stubs = {
-  ElTable: ElTableStub,
-  ElTableColumn: ElTableColumnStub,
-  ElCard: PassThrough('ElCard'),
-  ElTag: PassThrough('ElTag', 'span'),
-  ElButton: PassThrough('ElButton', 'button'),
-  ElDialog: PassThrough('ElDialog'),
-  ElForm: PassThrough('ElForm'),
-  ElFormItem: PassThrough('ElFormItem'),
-  ElSelect: PassThrough('ElSelect'),
-  ElOption: PassThrough('ElOption'),
-  ElInput: PassThrough('ElInput'),
-  ElInputNumber: PassThrough('ElInputNumber'),
-  ElCheckbox: PassThrough('ElCheckbox'),
-  ElSwitch: PassThrough('ElSwitch'),
-  ElAlert: PassThrough('ElAlert'),
-  ElDatePicker: PassThrough('ElDatePicker'),
+  CompatTable: CompatTableStub,
+  CompatTableColumn: CompatTableColumnStub,
+  UCard: PassThrough('UCard'),
+  UIcon: PassThrough('UIcon', 'span'),
+  CompatTag: PassThrough('CompatTag', 'span'),
+  CompatButton: PassThrough('CompatButton', 'button'),
+  CompatDialog: PassThrough('CompatDialog'),
+  CompatForm: PassThrough('CompatForm'),
+  CompatFormItem: PassThrough('CompatFormItem'),
+  CompatSelect: PassThrough('CompatSelect'),
+  CompatOption: PassThrough('CompatOption'),
+  CompatInput: PassThrough('CompatInput'),
+  CompatInputNumber: PassThrough('CompatInputNumber'),
+  CompatCheckbox: PassThrough('CompatCheckbox'),
+  CompatSwitch: PassThrough('CompatSwitch'),
+  CompatAlert: PassThrough('CompatAlert'),
+  CompatDatePicker: PassThrough('CompatDatePicker'),
 };
 
 const RUNS = [
@@ -90,7 +96,7 @@ beforeEach(() => {
 async function mountPanel() {
   const wrapper = mount(ReusableSkillsPanel, {
     props: { skills: [] },
-    global: { stubs, directives: { loading: {} } },
+    global: { stubs },
   });
   await flushPromises();
   return wrapper;

@@ -12,8 +12,23 @@
  */
 import { flushPromises, shallowMount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ElMessage } from 'element-plus';
 import ProductProcessWorkflowEditor from '../ProductProcessWorkflowEditor.vue';
+
+const feedbackMocks = vi.hoisted(() => ({
+  notify: {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+  },
+  confirmBox: vi.fn(),
+  alertBox: vi.fn(),
+  promptBox: vi.fn(),
+}));
+
+vi.mock('../../../systemFeedback', () => ({
+  useSystemFeedback: () => feedbackMocks,
+}));
 
 const apiMocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -148,7 +163,7 @@ const HERE = { factoryId: 'F006', productTypeId: 'PT-PIG-400' };
 
 describe('「应用到草稿」失败时必须说话（真实组件入口）', () => {
   it('没有写权限：提示告诉他找谁开通，而不是毫无反应', async () => {
-    const warn = vi.spyOn(ElMessage, 'warning').mockImplementation(() => undefined);
+    const warn = feedbackMocks.notify.warning;
     const vm = await mountEditor(false);
 
     await vm.applyWorkflowAIDraft(VALID_SPEC, HERE);
@@ -161,7 +176,7 @@ describe('「应用到草稿」失败时必须说话（真实组件入口）', (
   });
 
   it('AI 结果属于另一个产品：提示说清是哪个产品、该怎么办', async () => {
-    const warn = vi.spyOn(ElMessage, 'warning').mockImplementation(() => undefined);
+    const warn = feedbackMocks.notify.warning;
     const vm = await mountEditor(true);
 
     await vm.applyWorkflowAIDraft(VALID_SPEC, { factoryId: 'F006', productTypeId: 'PT-OTHER-999' });
@@ -175,7 +190,7 @@ describe('「应用到草稿」失败时必须说话（真实组件入口）', (
   });
 
   it('AI 结果没带产品信息：提示让他重新提问', async () => {
-    const warn = vi.spyOn(ElMessage, 'warning').mockImplementation(() => undefined);
+    const warn = feedbackMocks.notify.warning;
     const vm = await mountEditor(true);
 
     await vm.applyWorkflowAIDraft(VALID_SPEC, undefined);
@@ -186,7 +201,7 @@ describe('「应用到草稿」失败时必须说话（真实组件入口）', (
   });
 
   it('⛔ 阴性对照：一切正常时不许弹这条「没生效」的提示', async () => {
-    const warn = vi.spyOn(ElMessage, 'warning').mockImplementation(() => undefined);
+    const warn = feedbackMocks.notify.warning;
     const vm = await mountEditor(true);
 
     await vm.applyWorkflowAIDraft(VALID_SPEC, HERE);

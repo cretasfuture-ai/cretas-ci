@@ -5,7 +5,24 @@
  * 参数在后端按契约校验，越界 / 未声明 / 指向别厂记录的参数在执行任何工具前被拒绝。
  */
 import { ref, computed, onMounted } from 'vue';
-import { ElMessage } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCheckbox,
+  CompatDatePicker,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import { handleCatchError } from '@/utils/errorToast';
 import type { SkillInfo } from '@/api/governance';
@@ -19,6 +36,7 @@ import { paramTypeLabel, runStatus, toolsText } from './labels';
 const props = defineProps<{ skills: SkillInfo[] }>();
 
 const authStore = useAuthStore();
+const { notify } = useSystemFeedback();
 const factoryId = computed(() => authStore.factoryId);
 
 const runs = ref<SkillRun[]>([]);
@@ -74,7 +92,7 @@ async function runTrial() {
   try {
     const res = await runRegisteredSkill(factoryId.value, trialSkill.value, rowsToParams(trialParams.value));
     trialResult.value = res.data ?? null;
-    ElMessage.success('运行成功，已留下运行回执，可以保存为可复用 Skill');
+    notify.success('运行成功，已留下运行回执，可以保存为可复用 Skill');
     await reload();
   } catch (error: unknown) {
     handleCatchError(error, 'Skill 运行失败');
@@ -129,7 +147,7 @@ async function submitSave() {
       displayName: saveForm.value.displayName || undefined,
       parameterContract: { params: saveSpecs.value }
     });
-    ElMessage.success('已保存为可复用 Skill');
+    notify.success('已保存为可复用 Skill');
     saveVisible.value = false;
     await reload();
   } catch (error: unknown) {
@@ -183,7 +201,7 @@ async function submitRerun() {
   try {
     const res = await runSavedSkill(factoryId.value, rerunSkill.value.id, params);
     rerunResult.value = res.data?.result ?? null;
-    ElMessage.success('运行成功，已留下新的运行回执');
+    notify.success('运行成功，已留下新的运行回执');
     await reload();
   } catch (error: unknown) {
     handleCatchError(error, 'Skill 运行失败');
@@ -197,7 +215,7 @@ async function toggleSaved(skill: SavedSkill, enabled: boolean) {
   if (!factoryId.value) return;
   try {
     await setSavedSkillEnabled(factoryId.value, skill.id, enabled);
-    ElMessage.success(enabled ? '已启用' : '已停用');
+    notify.success(enabled ? '已启用' : '已停用');
     await reload();
   } catch (error: unknown) {
     handleCatchError(error, '操作失败');
@@ -217,148 +235,163 @@ onMounted(reload);
 </script>
 
 <template>
-  <div v-loading="loading" class="reusable-skills">
-    <el-card shadow="never" class="block">
+  <div class="reusable-skills">
+    <div v-if="loading" class="compat-loading-mask" aria-busy="true">
+      <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+    </div>
+    <UCard class="block">
       <template #header>试运行 Skill（按你的账号权限执行，成功后可保存）</template>
-      <el-form label-width="90px" @submit.prevent>
-        <el-form-item label="Skill">
-          <el-select v-model="trialSkill" filterable placeholder="选择一个已启用的 Skill" style="width: 320px">
-            <el-option v-for="skill in enabledSkills" :key="skill.name" :label="`${skill.displayName}（${skill.name}）`"
+      <CompatForm label-width="90px" @submit.prevent>
+        <CompatFormItem label="Skill">
+          <CompatSelect v-model="trialSkill" filterable placeholder="选择一个已启用的 Skill" style="width: 320px">
+            <CompatOption v-for="skill in enabledSkills" :key="skill.name" :label="`${skill.displayName}（${skill.name}）`"
               :value="skill.name" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="参数">
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="参数">
           <div class="param-rows">
             <div v-for="(row, index) in trialParams" :key="index" class="param-row">
-              <el-input v-model="row.key" placeholder="参数名，如 limit" style="width: 160px" />
-              <el-input v-model="row.value" placeholder="值，如 5" style="width: 200px" />
-              <el-button link type="danger" @click="trialParams.splice(index, 1)">删除</el-button>
+              <CompatInput v-model="row.key" placeholder="参数名，如 limit" style="width: 160px" />
+              <CompatInput v-model="row.value" placeholder="值，如 5" style="width: 200px" />
+              <CompatButton link type="danger" @click="trialParams.splice(index, 1)">删除</CompatButton>
             </div>
-            <el-button link type="primary" @click="trialParams.push({ key: '', value: '' })">+ 加一个参数</el-button>
+            <CompatButton link type="primary" @click="trialParams.push({ key: '', value: '' })">+ 加一个参数</CompatButton>
             <div class="hint">不要填工厂、用户、角色：执行人就是当前登录的你。</div>
           </div>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :loading="trialRunning" :disabled="!trialSkill" @click="runTrial">运行</el-button>
-        </el-form-item>
-      </el-form>
-      <el-alert v-if="trialResult" type="success" :closable="false"
+        </CompatFormItem>
+        <CompatFormItem>
+          <CompatButton type="primary" :loading="trialRunning" :disabled="!trialSkill" @click="runTrial">运行</CompatButton>
+        </CompatFormItem>
+      </CompatForm>
+      <CompatAlert v-if="trialResult" type="success" :closable="false"
         :title="`运行成功：${toolsText(trialResult.executedTools.map(tool => tool.replace(/ \(.*\)$/, '')))}，回执 ${trialResult.runId ?? '（未记录）'}`" />
-    </el-card>
+    </UCard>
 
-    <el-card shadow="never" class="block">
+    <UCard class="block">
       <template #header>我最近的运行</template>
-      <el-table :data="runs" stripe empty-text="还没有运行记录">
-        <el-table-column prop="skillName" label="Skill" min-width="160" />
-        <el-table-column label="工具" min-width="200">
+      <CompatTable :data="runs" stripe empty-text="还没有运行记录">
+        <CompatTableColumn prop="skillName" label="Skill" min-width="160" />
+        <CompatTableColumn label="工具" min-width="200">
           <template #default="{ row }">{{ toolsText(row.steps.map((step: { tool: string }) => step.tool)) }}</template>
-        </el-table-column>
-        <el-table-column label="结果" width="100" align="center">
-          <template #default="{ row }"><el-tag :type="statusType(row.status)">{{ statusLabel(row.status) }}</el-tag></template>
-        </el-table-column>
-        <el-table-column prop="createdAt" label="时间" width="180" />
-        <el-table-column label="操作" width="160" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="结果" width="100" align="center">
+          <template #default="{ row }"><CompatTag :type="statusType(row.status)">{{ statusLabel(row.status) }}</CompatTag></template>
+        </CompatTableColumn>
+        <CompatTableColumn prop="createdAt" label="时间" width="180" />
+        <CompatTableColumn label="操作" width="160" align="center">
           <template #default="{ row }">
-            <el-button v-if="reusable(row)" link type="primary" @click="openSave(row)">保存为可复用</el-button>
+            <CompatButton v-if="reusable(row)" link type="primary" @click="openSave(row)">保存为可复用</CompatButton>
             <span v-else class="hint">{{ row.savedSkillId ? '复跑回执' : '未全部经网关成功，不能保存' }}</span>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
-    <el-card shadow="never" class="block">
+    <UCard class="block">
       <template #header>本厂可复用 Skill</template>
-      <el-table :data="saved" stripe empty-text="还没有可复用 Skill：先试运行并保存一次成功的运行">
-        <el-table-column prop="displayName" label="名称" min-width="160" />
-        <el-table-column label="参数" min-width="220">
+      <CompatTable :data="saved" stripe empty-text="还没有可复用 Skill：先试运行并保存一次成功的运行">
+        <CompatTableColumn prop="displayName" label="名称" min-width="160" />
+        <CompatTableColumn label="参数" min-width="220">
           <template #default="{ row }">{{ row.parameterContract.params.map((spec: SkillParamSpec) => spec.name).join('、') || '无' }}</template>
-        </el-table-column>
-        <el-table-column prop="sourceRunId" label="来源运行" min-width="200" />
-        <el-table-column label="启用" width="80" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="sourceRunId" label="来源运行" min-width="200" />
+        <CompatTableColumn label="启用" width="80" align="center">
           <template #default="{ row }">
-            <el-switch :model-value="row.enabled" @change="(value: string | number | boolean) => toggleSaved(row, Boolean(value))" />
+            <CompatSwitch :model-value="row.enabled" @change="(value: string | number | boolean) => toggleSaved(row, Boolean(value))" />
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="100" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" :disabled="!row.enabled" @click="openRerun(row)">运行</el-button>
+            <CompatButton link type="primary" :disabled="!row.enabled" @click="openRerun(row)">运行</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
-    <el-dialog v-model="saveVisible" :title="`保存为可复用 Skill — ${saveRun?.skillName ?? ''}（回执 ${saveRun?.id ?? ''}）`" width="680px">
-      <el-form label-width="90px" @submit.prevent>
-        <el-form-item label="名称" required>
-          <el-input v-model="saveForm.name" placeholder="小写字母、数字、下划线、短横线，如 expired-check" />
+    <CompatDialog v-model="saveVisible" :title="`保存为可复用 Skill — ${saveRun?.skillName ?? ''}（回执 ${saveRun?.id ?? ''}）`" width="680px">
+      <CompatForm label-width="90px" @submit.prevent>
+        <CompatFormItem label="名称" required>
+          <CompatInput v-model="saveForm.name" placeholder="小写字母、数字、下划线、短横线，如 expired-check" />
           <div v-if="saveForm.name && !nameValid" class="error-hint">只能用小写字母、数字、下划线和短横线，最长 64 个字符</div>
-        </el-form-item>
-        <el-form-item label="显示名称">
-          <el-input v-model="saveForm.displayName" maxlength="200" />
-        </el-form-item>
-        <el-form-item label="参数契约">
+        </CompatFormItem>
+        <CompatFormItem label="显示名称">
+          <CompatInput v-model="saveForm.displayName" maxlength="200" />
+        </CompatFormItem>
+        <CompatFormItem label="参数契约">
           <div class="hint">只能调整原运行里有的参数；复跑时超出范围的值会在执行前被拒绝。</div>
-          <el-table :data="saveSpecs" size="small" empty-text="原运行没有可调整的参数">
-            <el-table-column prop="name" label="参数" width="130" />
-            <el-table-column label="类型" width="90">
+          <CompatTable :data="saveSpecs" size="small" empty-text="原运行没有可调整的参数">
+            <CompatTableColumn prop="name" label="参数" width="130" />
+            <CompatTableColumn label="类型" width="90">
               <template #default="{ row }">{{ paramTypeLabel(row.type) }}</template>
-            </el-table-column>
-            <el-table-column label="必填" width="70">
-              <template #default="{ row }"><el-checkbox v-model="row.required" /></template>
-            </el-table-column>
-            <el-table-column label="最小 / 最大" min-width="220">
+            </CompatTableColumn>
+            <CompatTableColumn label="必填" width="70">
+              <template #default="{ row }"><CompatCheckbox v-model="row.required" /></template>
+            </CompatTableColumn>
+            <CompatTableColumn label="最小 / 最大" min-width="220">
               <template #default="{ row }">
                 <template v-if="row.type === 'INTEGER' || row.type === 'NUMBER'">
-                  <el-input-number v-model="row.min" size="small" :controls="false" style="width: 90px" />
+                  <CompatInputNumber v-model="row.min" size="small" :controls="false" style="width: 90px" />
                   ~
-                  <el-input-number v-model="row.max" size="small" :controls="false" style="width: 90px" />
+                  <CompatInputNumber v-model="row.max" size="small" :controls="false" style="width: 90px" />
                 </template>
                 <span v-else class="hint">—</span>
               </template>
-            </el-table-column>
-          </el-table>
+            </CompatTableColumn>
+          </CompatTable>
           <div v-if="!boundsValid" class="error-hint">最小值不能大于最大值</div>
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="saveVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" :disabled="!nameValid || !boundsValid" @click="submitSave">保存</el-button>
+        <CompatButton @click="saveVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="saving" :disabled="!nameValid || !boundsValid" @click="submitSave">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
-    <el-dialog v-model="rerunVisible" :title="`运行可复用 Skill — ${rerunSkill?.displayName ?? ''}`" width="560px">
+    <CompatDialog v-model="rerunVisible" :title="`运行可复用 Skill — ${rerunSkill?.displayName ?? ''}`" width="560px">
       <div class="hint">按当前登录账号的权限执行；每次运行都会留下新的回执，原 Skill 不变。</div>
-      <el-form label-width="110px" @submit.prevent>
-        <el-form-item v-for="spec in rerunSkill?.parameterContract.params ?? []" :key="spec.name" :label="spec.name"
+      <CompatForm label-width="110px" @submit.prevent>
+        <CompatFormItem v-for="spec in rerunSkill?.parameterContract.params ?? []" :key="spec.name" :label="spec.name"
           :required="spec.required">
-          <el-input-number v-if="spec.type === 'INTEGER' || spec.type === 'NUMBER'"
+          <CompatInputNumber v-if="spec.type === 'INTEGER' || spec.type === 'NUMBER'"
             v-model="(rerunValues[spec.name] as number | undefined)" :min="spec.min" :max="spec.max"
             :precision="spec.type === 'INTEGER' ? 0 : undefined" />
-          <el-switch v-else-if="spec.type === 'BOOLEAN'" v-model="(rerunValues[spec.name] as boolean | undefined)" />
-          <el-select v-else-if="spec.type === 'ENUM'" v-model="(rerunValues[spec.name] as string | undefined)">
-            <el-option v-for="value in spec.allowedValues ?? []" :key="value" :label="value" :value="value" />
-          </el-select>
-          <el-date-picker v-else-if="spec.type === 'DATE'" v-model="(rerunValues[spec.name] as string | undefined)"
+          <CompatSwitch v-else-if="spec.type === 'BOOLEAN'" v-model="(rerunValues[spec.name] as boolean | undefined)" />
+          <CompatSelect v-else-if="spec.type === 'ENUM'" v-model="(rerunValues[spec.name] as string | undefined)">
+            <CompatOption v-for="value in spec.allowedValues ?? []" :key="value" :label="value" :value="value" />
+          </CompatSelect>
+          <CompatDatePicker v-else-if="spec.type === 'DATE'" v-model="(rerunValues[spec.name] as string | undefined)"
             type="date" value-format="YYYY-MM-DD" />
-          <el-input v-else v-model="(rerunValues[spec.name] as string | undefined)" :maxlength="spec.maxLength ?? 200" />
+          <CompatInput v-else v-model="(rerunValues[spec.name] as string | undefined)" :maxlength="spec.maxLength ?? 200" />
           <div class="hint">{{ boundsText(spec) }}</div>
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <div v-if="rerunMissing.length" class="error-hint">还缺必填参数：{{ rerunMissing.join('、') }}</div>
-      <el-alert v-if="rerunResult" type="success" :closable="false"
+      <CompatAlert v-if="rerunResult" type="success" :closable="false"
         :title="`运行成功，回执 ${rerunResult.runId ?? '（未记录）'}`" />
       <template #footer>
-        <el-button @click="rerunVisible = false">关闭</el-button>
-        <el-button type="primary" :loading="rerunning" :disabled="rerunMissing.length > 0" @click="submitRerun">运行</el-button>
+        <CompatButton @click="rerunVisible = false">关闭</CompatButton>
+        <CompatButton type="primary" :loading="rerunning" :disabled="rerunMissing.length > 0" @click="submitRerun">运行</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <style scoped>
+.reusable-skills { position: relative; }
+.compat-loading-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--cs-surface) 72%, transparent);
+  color: var(--cs-primary);
+  font-size: 24px;
+}
 .block { margin-bottom: 16px; }
 .param-rows { display: flex; flex-direction: column; gap: 8px; }
 .param-row { display: flex; gap: 8px; align-items: center; }
-.hint { color: var(--el-text-color-secondary); font-size: 12px; }
-.error-hint { color: var(--el-color-danger); font-size: 12px; }
+.hint { color: var(--cs-muted); font-size: 12px; }
+.error-hint { color: var(--cs-danger); font-size: 12px; }
 </style>

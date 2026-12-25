@@ -542,8 +542,10 @@ def compute_quick_summary(
     from smartbi.services.upload_summary_rows import affected_total_columns, summary_rows
 
     agg_by_name = agg_by_name or {}
-    retained = summary_rows(df).retained_index(df)
+    summary_info = summary_rows(df)
+    retained = summary_info.retained_index(df)
     affected = affected_total_columns(df, df.columns, retained=retained)
+    detail_df = summary_info.details(df)
 
     summary: Dict[str, Any] = {
         "success": True,
@@ -551,6 +553,8 @@ def compute_quick_summary(
         "columnCount": len(df.columns),
         "columns": [],
     }
+    if summary_info.positions:
+        summary["excludedSummaryRowCount"] = len(summary_info.positions)
 
     for col in df.columns:
         col_info: Dict[str, Any] = {
@@ -564,17 +568,17 @@ def compute_quick_summary(
         strategy = agg_by_name.get(col, "sum")
         if strategy != "none" and (strategy == "ratio" or (
                 is_rate_column(str(col)) and (numeric or df[col].isna().all()))):
-            col_info.update(_rate_summary(df, col, retained))
+            col_info.update(_rate_summary(detail_df, col, retained))
             summary["columns"].append(col_info)
             continue
 
         if numeric:
             if strategy != "none" and col in affected:
                 col_info["possibleTotalRow"] = True
-            col_min = df[col].min()
-            col_max = df[col].max()
-            col_mean = df[col].mean()
-            col_sum = df[col].sum()
+            col_min = detail_df[col].min()
+            col_max = detail_df[col].max()
+            col_mean = detail_df[col].mean()
+            col_sum = detail_df[col].sum()
             # Apr 26 2026 — DB is now the single source of truth for agg_strategy.
             # The γ-2c precompute hook (analysis_cache.precompute_enrichment_cache_for_upload)
             # populates statistics + re-runs infer_agg_strategy at upload ingest, so
@@ -594,7 +598,7 @@ def compute_quick_summary(
                 "aggStrategy": agg_strategy,
             })
 
-            values = df[col].dropna().tolist()
+            values = detail_df[col].dropna().tolist()
             if len(values) >= 3:
                 step = max(1, len(values) // 12)
                 sparkline = [round(float(v), 2) for v in values[::step]][:12]

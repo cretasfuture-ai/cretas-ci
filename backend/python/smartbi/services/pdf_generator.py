@@ -28,7 +28,8 @@ class FinancialPDFGenerator:
                  findings: Optional[Dict[str, List[str]]] = None,
                  chart_titles: Optional[Dict[str, str]] = None,
                  period_label: Optional[str] = None,
-                 report_title: Optional[str] = None) -> bytes:
+                 report_title: Optional[str] = None,
+                 source_table_name: Optional[str] = None) -> bytes:
         """Generate PDF bytes from chart images and analysis results."""
         try:
             from reportlab.lib.pagesizes import A4, landscape
@@ -104,6 +105,8 @@ class FinancialPDFGenerator:
         )))
         elements.append(Spacer(1, 0.3*inch))
         elements.append(Paragraph(escape(period_label), subtitle_style))
+        if source_table_name:
+            elements.append(Paragraph(escape(f"数据表: {source_table_name}"), subtitle_style))
         elements.append(Paragraph(f"生成日期: {datetime.now().strftime('%Y-%m-%d')}", subtitle_style))
         elements.append(PageBreak())
 
@@ -196,8 +199,12 @@ class FinancialPDFGenerator:
             'Footer', parent=subtitle_style, fontSize=16,
         )))
         elements.append(Spacer(1, 0.3*inch))
+        footer_parts = [company_name, period_label]
+        if source_table_name:
+            footer_parts.append(source_table_name)
+        footer_parts.append("由 SmartBI 智能生成")
         elements.append(Paragraph(
-            escape(f"{company_name} · {period_label} · 由 SmartBI 智能生成"),
+            escape(" · ".join(footer_parts)),
             subtitle_style,
         ))
 
@@ -207,6 +214,9 @@ class FinancialPDFGenerator:
     def _period_label(self, year, period_type, start_month, end_month):
         if period_type == 'year':
             return f"{year}年度"
+        elif period_type == 'quarter':
+            quarter = (start_month - 1) // 3 + 1
+            return f"{year}年Q{quarter}"
         elif period_type == 'month' and start_month == end_month:
             return f"{year}年{start_month}月"
         else:

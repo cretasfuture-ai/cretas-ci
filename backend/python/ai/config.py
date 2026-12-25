@@ -91,6 +91,13 @@ class AIConfig:
     # 选中的是多项组合且概率 >= 此值、并是唯一最高 ⇒ 交 Java 逐项只读执行并合成一条回答。0 = 关。
     multi_read_threshold: float = 0.6
     multi_read_max: int = 3
+    # P1 统一单次结构化路由 + 条件升档复核 (默认关, 灰度开关 AI_DECISION_UNIFIED=1, 可按工厂灰度 AI_DECISION_UNIFIED_FACTORIES)
+    decision_unified: bool = False
+    unified_factories: str = ""
+    unified_escalation: bool = True
+    unified_top_k: int = 12
+    unified_rerank_margin: float = 0.0
+    unified_timeout_s: float = 8.0
 
     def recall_covers(self, locale: Optional[str]) -> bool:
         """``locale`` None = 默认语言 (调用方没传)。"""
@@ -101,6 +108,14 @@ class AIConfig:
     def decision_enabled_for(self, business_type: str) -> bool:
         wanted = {b.strip().upper() for b in self.decision_business_types.split(",") if b.strip()}
         return (business_type or "").upper() in wanted
+
+    def unified_enabled_for(self, factory_id: Optional[str]) -> bool:
+        if not self.decision_unified:
+            return False
+        wanted = {f.strip().upper() for f in self.unified_factories.split(",") if f.strip()}
+        if not wanted:
+            return True
+        return (factory_id or "").strip().upper() in wanted
 
     @classmethod
     def from_env(cls) -> "AIConfig":
@@ -144,6 +159,14 @@ class AIConfig:
             recall_locales=os.environ.get("AI_CANDIDATE_RECALL_LOCALES", "zh-CN"),
             multi_read_threshold=float(os.environ.get("AI_DECISION_MULTI_READ_THRESHOLD", "0.6")),
             multi_read_max=int(os.environ.get("AI_DECISION_MULTI_READ_MAX", "3")),
+            decision_unified=os.environ.get("AI_DECISION_UNIFIED", "0").strip().lower()
+            in ("1", "true", "yes", "on"),
+            unified_factories=os.environ.get("AI_DECISION_UNIFIED_FACTORIES", "").strip(),
+            unified_escalation=os.environ.get("AI_DECISION_UNIFIED_ESCALATE", "1").strip().lower()
+            not in ("0", "false", "no", "off"),
+            unified_top_k=int(os.environ.get("AI_DECISION_UNIFIED_TOP_K", "12")),
+            unified_rerank_margin=float(os.environ.get("AI_DECISION_UNIFIED_RERANK_MARGIN", "0.0")),
+            unified_timeout_s=float(os.environ.get("AI_DECISION_UNIFIED_TIMEOUT_S", "8.0")),
         )
 
 

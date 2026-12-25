@@ -3,9 +3,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 const api = vi.hoisted(() => ({ previewFormal: vi.fn(), requestFormal: vi.fn(), readFormal: vi.fn(), readFormalReceipt: vi.fn(), approveFormal: vi.fn(), executeFormal: vi.fn(), listRecoverableFormal: vi.fn() }))
 const dialog = vi.hoisted(() => ({ confirm: vi.fn() }))
 vi.mock('@/api/factoryBlueprintActivationApi', () => api)
-vi.mock('element-plus', () => ({ ElMessageBox: dialog }))
+vi.mock('@/views/platform/platformBFeedback', () => ({ usePlatformBFeedback: () => ({ confirmBox: dialog.confirm, alertBox: vi.fn(), promptBox: vi.fn(), notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }) }))
 import Panel from '../components/FactoryBlueprintActivationPanel.vue'
-const stubs = { 'el-button': { props: ['disabled'], emits: ['click'], template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>' } }
+import { nuxtPilotStubs } from '@/components/compat/testStubs'
+const stubs = { ...nuxtPilotStubs, 'el-button': { props: ['disabled'], emits: ['click'], template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>' } }
 const requestedActor = { type: 'PLATFORM_ADMIN' as const, id: 7 }
 const approval = { approvalId: 'approval-id', capabilityId: 'modules', draftId: 'config-id', status: 'REQUESTED', planDigest: 'digest', approvalDigest: null, requestedActor, approvedActor: null, expiresAt: null }
 const create = () => mount(Panel, { props: { factoryId: 'Ftest', blueprintId: 'blueprint', canConfirm: true,

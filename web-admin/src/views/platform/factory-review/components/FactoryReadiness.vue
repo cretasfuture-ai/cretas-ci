@@ -1,5 +1,16 @@
 <script setup lang="ts">
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCollapse,
+  CompatCollapseItem,
+  CompatSkeleton,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat'
 import { getFactoryReadiness, type FactoryReadinessReport, type FactoryRemedyKey } from '@/api/factoryReadiness'
 import IndicatorApplicability from '@/components/indicators/IndicatorApplicability.vue'
 import { useAuthStore } from '@/store/modules/auth'
@@ -69,42 +80,42 @@ onBeforeUnmount(() => { alive = false; ++sequence })
 </script>
 
 <template>
-  <el-card class="factory-readiness" shadow="never" data-testid="factory-readiness">
-    <template #header><div class="readiness-header"><strong>建厂交付核对</strong><el-button :loading="loading" @click="load">刷新核对</el-button></div></template>
+  <UCard class="factory-readiness" data-testid="factory-readiness">
+    <template #header><div class="readiness-header"><strong>建厂交付核对</strong><CompatButton :loading="loading" @click="load">刷新核对</CompatButton></div></template>
     <p>依次核对配置、正式工艺、指标适用范围，再由工厂人员验收日常业务。配置通过不会自动代替业务签署。</p>
-    <el-skeleton v-if="loading" :rows="3" animated />
-    <el-alert v-else-if="error" type="error" :closable="false" :title="error"><el-button @click="load">重试</el-button></el-alert>
+    <CompatSkeleton v-if="loading" :rows="3" animated />
+    <CompatAlert v-else-if="error" type="error" :closable="false" :title="error"><CompatButton @click="load">重试</CompatButton></CompatAlert>
     <template v-else-if="report">
-      <el-alert type="info" :closable="false" title="本页只核对状态，不应用配置，也不修改历史单据"
+      <CompatAlert type="info" :closable="false" title="本页只核对状态，不应用配置，也不修改历史单据"
         :description="report.appliedVersion.boundary" />
       <div class="version-summary">
         <span>当前候选：第{{ report.blueprintVersion }}版</span>
         <span>已应用：{{ report.appliedVersion.version == null ? '尚无绑定记录' : `第${report.appliedVersion.version}版` }}</span>
-        <el-tag v-if="report.appliedVersion.candidateDiffers" type="warning">候选与运行版本分开保留</el-tag>
+        <CompatTag v-if="report.appliedVersion.candidateDiffers" type="warning">候选与运行版本分开保留</CompatTag>
         <span>配置已验收 {{ accepted }} 项；日常业务签署待确认</span>
       </div>
       <h4>建厂阶段</h4>
       <p>每一段读各自的记录，前一段完成不代表后一段完成。</p>
-      <el-alert v-if="!report.stages?.length" type="info" :closable="false" data-testid="stages-unavailable"
+      <CompatAlert v-if="!report.stages?.length" type="info" :closable="false" data-testid="stages-unavailable"
         title="服务端没有返回阶段状态，无法判断资料确认、发布与业务就绪" />
       <ol v-else class="stage-list" data-testid="readiness-stages">
         <li v-for="stage in report.stages" :key="stage.key">
           <span class="stage-label">{{ stage.label }}</span>
-          <el-tag size="small" :type="tagType(stage.state)">{{ stageState[stage.state] }}</el-tag>
+          <CompatTag size="small" :type="tagType(stage.state)">{{ stageState[stage.state] }}</CompatTag>
           <span class="stage-evidence">{{ stage.evidence }}</span>
         </li>
       </ol>
       <h4>能否开展采购、生产、发货</h4>
-      <el-alert v-if="!report.businessReadiness?.length" type="info" :closable="false" data-testid="business-unavailable"
+      <CompatAlert v-if="!report.businessReadiness?.length" type="info" :closable="false" data-testid="business-unavailable"
         title="服务端没有返回业务就绪状态，不能据此判断可以开工" />
       <template v-else>
-        <el-alert v-if="!ownFactory" type="warning" :closable="false" show-icon class="cross-factory"
+        <CompatAlert v-if="!ownFactory" type="warning" :closable="false" show-icon class="cross-factory"
           title="补齐页面只显示登录账号所属工厂的数据"
           description="请由这家工厂的管理员登录后，在下面列出的页面补齐，保存后回到这里点「刷新核对」。" />
         <div v-for="domain in report.businessReadiness" :key="domain.domain" class="domain" :data-testid="`domain-${domain.domain}`">
           <div class="domain-head">
             <strong>{{ domain.label }}</strong>
-            <el-tag size="small" :type="tagType(domain.state)">{{ domainState[domain.state] }}</el-tag>
+            <CompatTag size="small" :type="tagType(domain.state)">{{ domainState[domain.state] }}</CompatTag>
             <span class="domain-basis">{{ domain.applicabilityBasis }}</span>
           </div>
           <ul v-if="domain.applicability === 'APPLICABLE' && missingChecks(domain).length" class="missing">
@@ -127,26 +138,26 @@ onBeforeUnmount(() => { alive = false; ++sequence })
           </p>
         </div>
       </template>
-      <el-switch v-model="showAll" active-text="同时显示本次不适用项" />
-      <el-table :data="visible" size="small" empty-text="本次尚未选择配置能力">
-        <el-table-column prop="label" label="能力" min-width="150" />
-        <el-table-column label="配置验收状态" min-width="130"><template #default="{ row }"><el-tag :type="row.stage === 'BLOCKED' ? 'danger' : row.stage === 'CONFIGURATION_ACCEPTED' ? 'success' : 'info'">{{ stageLabel[row.stage as keyof typeof stageLabel] }}</el-tag></template></el-table-column>
-        <el-table-column prop="receiptCount" label="配置回执" width="90" />
-        <el-table-column prop="nextStep" label="下一步" min-width="270" />
-      </el-table>
+      <CompatSwitch v-model="showAll" active-text="同时显示本次不适用项" />
+      <CompatTable :data="visible" size="small" empty-text="本次尚未选择配置能力">
+        <CompatTableColumn prop="label" label="能力" min-width="150" />
+        <CompatTableColumn label="配置验收状态" min-width="130"><template #default="{ row }"><CompatTag :type="row.stage === 'BLOCKED' ? 'danger' : row.stage === 'CONFIGURATION_ACCEPTED' ? 'success' : 'info'">{{ stageLabel[row.stage as keyof typeof stageLabel] }}</CompatTag></template></CompatTableColumn>
+        <CompatTableColumn prop="receiptCount" label="配置回执" width="90" />
+        <CompatTableColumn prop="nextStep" label="下一步" min-width="270" />
+      </CompatTable>
       <h4>当前已生效的工艺与BOM</h4>
       <p>这里读取现有运行绑定；新蓝图预览不会替换它们，也不代表本次候选已发布。</p>
-      <el-table :data="report.currentRuntime" size="small" empty-text="尚无可核对的在用成品，请先补齐基础资料">
-        <el-table-column prop="productName" label="成品" min-width="140" />
-        <el-table-column label="工艺版本" width="100"><template #default="{ row }">{{ row.workflowVersion == null ? '待发布' : `第${row.workflowVersion}版` }}</template></el-table-column>
-        <el-table-column label="BOM版本" width="100"><template #default="{ row }">{{ row.bomVersion == null ? '待发布' : `第${row.bomVersion}版` }}</template></el-table-column>
-        <el-table-column prop="reason" label="运行核对" min-width="300" />
-      </el-table>
+      <CompatTable :data="report.currentRuntime" size="small" empty-text="尚无可核对的在用成品，请先补齐基础资料">
+        <CompatTableColumn prop="productName" label="成品" min-width="140" />
+        <CompatTableColumn label="工艺版本" width="100"><template #default="{ row }">{{ row.workflowVersion == null ? '待发布' : `第${row.workflowVersion}版` }}</template></CompatTableColumn>
+        <CompatTableColumn label="BOM版本" width="100"><template #default="{ row }">{{ row.bomVersion == null ? '待发布' : `第${row.bomVersion}版` }}</template></CompatTableColumn>
+        <CompatTableColumn prop="reason" label="运行核对" min-width="300" />
+      </CompatTable>
       <h4>指标口径预评估</h4>
       <IndicatorApplicability :factory-id="factoryId" :provided-report="report.plannedIndicators" />
-      <el-collapse><el-collapse-item title="查看当前运行配置的指标适用性" name="current"><IndicatorApplicability :factory-id="factoryId" :provided-report="report.currentIndicators" /></el-collapse-item></el-collapse>
+      <CompatCollapse><CompatCollapseItem title="查看当前运行配置的指标适用性" name="current"><IndicatorApplicability :factory-id="factoryId" :provided-report="report.currentIndicators" /></CompatCollapseItem></CompatCollapse>
     </template>
-  </el-card>
+  </UCard>
 </template>
 
 <style scoped>
@@ -154,14 +165,14 @@ onBeforeUnmount(() => { alive = false; ++sequence })
 .readiness-header, .version-summary { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .readiness-header { justify-content: space-between; }
 .version-summary { margin: 16px 0; font-size: 13px; }
-p { color: var(--el-text-color-secondary); font-size: 13px; line-height: 1.6; }
+p { color: var(--cs-muted); font-size: 13px; line-height: 1.6; }
 h4 { margin: 20px 0 8px; }
 .stage-list { margin: 0; padding-left: 20px; font-size: 13px; }
 .stage-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0; }
 .stage-label { min-width: 110px; }
-.stage-evidence, .domain-basis, .domain-note { color: var(--el-text-color-secondary); font-size: 12px; }
+.stage-evidence, .domain-basis, .domain-note { color: var(--cs-muted); font-size: 12px; }
 .cross-factory { margin-bottom: 12px; }
-.domain { padding: 10px 0; border-top: 1px solid var(--el-border-color-lighter); }
+.domain { padding: 10px 0; border-top: 1px solid var(--cs-border); }
 .domain-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .missing { margin: 8px 0; padding-left: 20px; font-size: 13px; }
 .missing li { margin: 4px 0; }

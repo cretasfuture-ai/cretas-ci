@@ -6,71 +6,71 @@
 -->
 <template>
   <div class="simulator">
-    <el-row :gutter="16">
-      <el-col :span="10">
-        <el-card shadow="never" class="input-card">
+    <CompatRow :gutter="16">
+      <CompatCol :span="10">
+        <UCard variant="outline" class="input-card">
           <template #header>
             <div class="card-title">输入场景</div>
           </template>
-          <el-form :model="form" label-width="120px" label-position="left" size="default">
-            <el-form-item label="商品 ID" required>
-              <el-input v-model="form.productId" placeholder="必填" />
-            </el-form-item>
-            <el-form-item label="数量">
-              <el-input-number v-model="form.quantity" :min="1" :step="1" controls-position="right" />
-            </el-form-item>
-            <el-form-item label="标价">
-              <el-input-number v-model="form.unitPriceList" :min="0" :step="10" :precision="2" controls-position="right" />
+          <CompatForm :model="form" label-width="120px" label-position="left" size="default">
+            <CompatFormItem label="商品 ID" required>
+              <CompatInput v-model="form.productId" placeholder="必填" />
+            </CompatFormItem>
+            <CompatFormItem label="数量">
+              <CompatInputNumber v-model="form.quantity" :min="1" :step="1" controls-position="right" />
+            </CompatFormItem>
+            <CompatFormItem label="标价">
+              <CompatInputNumber v-model="form.unitPriceList" :min="0" :step="10" :precision="2" controls-position="right" />
               <span class="suffix">元 / 件</span>
-            </el-form-item>
-            <el-form-item label="客户 ID">
-              <el-input-number v-model="form.customerId" :min="0" :step="1" controls-position="right" placeholder="可选" />
-            </el-form-item>
-            <el-form-item label="客户分组">
-              <el-select v-model="form.customerGroup" clearable placeholder="可选 (MEMBER 策略需要)" style="width: 100%">
-                <el-option label="VIP" value="VIP" />
-                <el-option label="IMPORTANT" value="IMPORTANT" />
-                <el-option label="NORMAL" value="NORMAL" />
-                <el-option label="LOW" value="LOW" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="商品类目">
-              <el-select v-model="form.productCategory" clearable filterable allow-create placeholder="可选 (类目过滤需要)" style="width: 100%">
-                <el-option label="frozen 冻品" value="frozen" />
-                <el-option label="deli 熟食" value="deli" />
-                <el-option label="dry 干货" value="dry" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="区域">
-              <el-select v-model="form.region" clearable filterable allow-create placeholder="可选" style="width: 100%">
-                <el-option label="east 华东" value="east" />
-                <el-option label="south 华南" value="south" />
-                <el-option label="north 华北" value="north" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="成本估算">
-              <el-input-number v-model="form.costEstimate" :min="0" :step="1" :precision="2" controls-position="right" placeholder="可选 (触发防呆 warning)" />
+            </CompatFormItem>
+            <CompatFormItem label="客户 ID">
+              <CompatInputNumber v-model="form.customerId" :min="0" :step="1" controls-position="right" placeholder="可选" />
+            </CompatFormItem>
+            <CompatFormItem label="客户分组">
+              <CompatSelect v-model="form.customerGroup" clearable placeholder="可选 (MEMBER 策略需要)" style="width: 100%">
+                <CompatOption label="VIP" value="VIP" />
+                <CompatOption label="IMPORTANT" value="IMPORTANT" />
+                <CompatOption label="NORMAL" value="NORMAL" />
+                <CompatOption label="LOW" value="LOW" />
+              </CompatSelect>
+            </CompatFormItem>
+            <CompatFormItem label="商品类目">
+              <CompatSelect v-model="form.productCategory" clearable filterable allow-create placeholder="可选 (类目过滤需要)" style="width: 100%">
+                <CompatOption label="frozen 冻品" value="frozen" />
+                <CompatOption label="deli 熟食" value="deli" />
+                <CompatOption label="dry 干货" value="dry" />
+              </CompatSelect>
+            </CompatFormItem>
+            <CompatFormItem label="区域">
+              <CompatSelect v-model="form.region" clearable filterable allow-create placeholder="可选" style="width: 100%">
+                <CompatOption label="east 华东" value="east" />
+                <CompatOption label="south 华南" value="south" />
+                <CompatOption label="north 华北" value="north" />
+              </CompatSelect>
+            </CompatFormItem>
+            <CompatFormItem label="成本估算">
+              <CompatInputNumber v-model="form.costEstimate" :min="0" :step="1" :precision="2" controls-position="right" placeholder="可选 (触发防呆 warning)" />
               <span class="suffix">元 / 件</span>
               <div class="hint">填入后引擎会检查 final price 是否 &lt; cost, 触发 warning (不阻塞)</div>
-            </el-form-item>
+            </CompatFormItem>
 
-            <el-button type="primary" :loading="loading" @click="onSimulate">
- {{ loading ? '计算中...' : ' 模拟计算' }}
-            </el-button>
-            <el-button @click="onReset">重置</el-button>
-          </el-form>
-        </el-card>
-      </el-col>
+            <CompatButton type="primary" :loading="loading" @click="onSimulate">
+              {{ loading ? '计算中...' : '模拟计算' }}
+            </CompatButton>
+            <CompatButton @click="onReset">重置</CompatButton>
+          </CompatForm>
+        </UCard>
+      </CompatCol>
 
-      <el-col :span="14">
-        <el-card shadow="never" class="result-card">
+      <CompatCol :span="14">
+        <UCard variant="outline" class="result-card">
           <template #header>
             <div class="card-title">计算结果</div>
           </template>
 
-          <el-empty v-if="!result && !error" description="填写左侧场景后点击模拟计算" />
+          <CompatEmpty v-if="!result && !error" description="填写左侧场景后点击模拟计算" />
 
-          <el-alert
+          <CompatAlert
             v-if="error"
             :title="error"
             type="error"
@@ -90,7 +90,7 @@
                 <span class="label">折扣总额</span>
                 <span class="value discount">- ¥{{ result.totalDiscount.toFixed(2) }}</span>
               </div>
-              <el-divider style="margin: 8px 0" />
+              <CompatDivider style="margin: 8px 0" />
               <div class="price-row final">
                 <span class="label">最终价</span>
                 <span class="value final">¥{{ result.finalPrice.toFixed(2) }}</span>
@@ -103,7 +103,7 @@
 
             <!-- Warnings (fool-proof) -->
             <div v-if="result.warnings && result.warnings.length" class="warnings-block">
-              <el-alert
+              <CompatAlert
                 v-for="(w, idx) in result.warnings"
                 :key="idx"
                 :title="w"
@@ -117,32 +117,51 @@
             <!-- Applied strategies -->
             <div class="applied-strategies">
               <div class="block-title">应用的策略 ({{ result.appliedStrategies.length }})</div>
-              <el-empty v-if="result.appliedStrategies.length === 0" description="未匹配到任何策略" :image-size="60" />
-              <el-table v-else :data="result.appliedStrategies" border size="small">
-                <el-table-column prop="strategyCode" label="策略代码" />
-                <el-table-column prop="strategyType" label="类型" width="120">
+              <CompatEmpty v-if="result.appliedStrategies.length === 0" description="未匹配到任何策略" :image-size="60" />
+              <CompatTable v-else :data="result.appliedStrategies" border size="small">
+                <CompatTableColumn prop="strategyCode" label="策略代码" />
+                <CompatTableColumn prop="strategyType" label="类型" width="120">
                   <template #default="{ row }">
-                    <el-tag size="small">{{ row.strategyType }}</el-tag>
+                    <CompatTag size="small">{{ row.strategyType }}</CompatTag>
                   </template>
-                </el-table-column>
-                <el-table-column label="折扣 (单件)" width="140">
+                </CompatTableColumn>
+                <CompatTableColumn label="折扣 (单件)" width="140">
                   <template #default="{ row }">
                     ¥{{ Number(row.discountApplied).toFixed(2) }}
                   </template>
-                </el-table-column>
-              </el-table>
+                </CompatTableColumn>
+              </CompatTable>
             </div>
           </template>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue';
-import { ElMessage } from 'element-plus';
+import {
+  CompatRow,
+  CompatCol,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatSelect,
+  CompatOption,
+  CompatButton,
+  CompatEmpty,
+  CompatAlert,
+  CompatDivider,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback';
 import { simulateStrategy, type PricingResult, type SimulateRequest } from '@/api/pricingStrategyApi';
+
+const { notify } = usePlatformBFeedback();
 
 const props = defineProps<{
   factoryId: string;
@@ -170,7 +189,7 @@ const discountPercent = computed(() => {
 
 async function onSimulate() {
   if (!form.productId?.trim()) {
-    ElMessage.warning('请填写商品 ID');
+    notify.warning('请填写商品 ID');
     return;
   }
   loading.value = true;
@@ -224,16 +243,16 @@ function onReset() {
 }
 .hint {
   font-size: 11px;
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   margin-top: 2px;
 }
 .suffix {
   margin-left: 6px;
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
 }
 .price-summary {
-  background: var(--el-fill-color-light);
+  background: var(--cs-surface-subtle);
   padding: 12px 16px;
   border-radius: 6px;
   margin-bottom: 12px;
@@ -245,13 +264,13 @@ function onReset() {
   padding: 4px 0;
   font-size: 14px;
 }
-.price-row .label { color: var(--el-text-color-regular); }
+.price-row .label { color: var(--cs-muted); }
 .price-row .value { font-weight: 600; }
-.price-row .value.original { color: var(--el-text-color-primary); }
-.price-row .value.discount { color: var(--el-color-warning); }
+.price-row .value.original { color: var(--cs-text); }
+.price-row .value.discount { color: var(--cs-warning); }
 .price-row.final { font-size: 16px; }
-.price-row .value.final { color: var(--el-color-success); font-size: 20px; }
-.price-row .value.pct { color: var(--el-color-primary); }
+.price-row .value.final { color: var(--cs-success); font-size: 20px; }
+.price-row .value.pct { color: var(--cs-primary); }
 .warnings-block {
   margin: 12px 0;
 }
@@ -261,7 +280,7 @@ function onReset() {
 .block-title {
   font-size: 13px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--cs-text);
   margin-bottom: 8px;
 }
 </style>

@@ -24,14 +24,16 @@ const promoApi = vi.hoisted(() => ({
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }))
 vi.mock('@/api/factoryBlueprintDraftApi', () => api)
 vi.mock('@/api/factoryBlueprintPromotionApi', () => promoApi)
-vi.mock('element-plus', () => ({ ElMessageBox: messageBox }))
+vi.mock('@/views/platform/platformBFeedback', () => ({ usePlatformBFeedback: () => ({ confirmBox: messageBox.confirm, alertBox: vi.fn(), promptBox: vi.fn(), notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }) }))
 
 import FactoryBlueprintDraftsPanel from '../components/FactoryBlueprintDraftsPanel.vue'
+import { nuxtPilotStubs } from '@/components/compat/testStubs'
 
 /** 真的 Element Plus 输入组件: 失焦夹值这种行为只有真组件才有, 桩测不出来 */
 const ep = await vi.importActual<typeof import('element-plus')>('element-plus')
 
 const stubs = {
+  ...nuxtPilotStubs,
   'el-alert': { props: ['title', 'description'], template: '<div class="alert">{{ title }} {{ description }}</div>' },
   'el-tag': { template: '<span class="tag"><slot /></span>' },
   'el-button': {

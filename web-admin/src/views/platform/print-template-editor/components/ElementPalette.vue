@@ -9,7 +9,7 @@
         draggable="true"
         @dragstart="onDragStart(opt.type, $event)"
       >
-        <el-icon class="icon"><component :is="opt.icon" /></el-icon>
+        <CompatIcon :icon="opt.icon" class="icon" />
         <div class="label">{{ opt.label }}</div>
       </div>
     </div>
@@ -18,27 +18,23 @@
 </template>
 
 <script setup lang="ts">
-import {
-  EditPen, Connection, Grid, Picture,
-  PieChart, OfficeBuilding, Document,
-} from '@element-plus/icons-vue'
-import type { Component } from 'vue'
+import { CompatIcon } from '@/components/compat'
 import type { ElementType } from '../utils/printSchemaTypes'
 
 interface PaletteOption {
   type: ElementType
   label: string
-  icon: Component
+  icon: string
 }
 
 const PALETTE_OPTIONS: PaletteOption[] = [
-  { type: 'text', label: '文本', icon: EditPen },
-  { type: 'field', label: '字段绑定', icon: Connection },
-  { type: 'table', label: '表格', icon: Grid },
-  { type: 'qr', label: '二维码', icon: PieChart },
-  { type: 'barcode', label: '条码', icon: Document },
-  { type: 'image', label: '图片', icon: Picture },
-  { type: 'stamp', label: '印章', icon: OfficeBuilding },
+  { type: 'text', label: '文本', icon: 'i-lucide-pen-line' },
+  { type: 'field', label: '字段绑定', icon: 'i-lucide-link-2' },
+  { type: 'table', label: '表格', icon: 'i-lucide-grid-3x3' },
+  { type: 'qr', label: '二维码', icon: 'i-lucide-qr-code' },
+  { type: 'barcode', label: '条码', icon: 'i-lucide-barcode' },
+  { type: 'image', label: '图片', icon: 'i-lucide-image' },
+  { type: 'stamp', label: '印章', icon: 'i-lucide-stamp' },
 ]
 
 function onDragStart(type: ElementType, e: DragEvent) {

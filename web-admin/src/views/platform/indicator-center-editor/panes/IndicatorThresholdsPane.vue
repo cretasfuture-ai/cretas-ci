@@ -6,7 +6,7 @@
 -->
 <template>
   <div class="pane">
-    <el-alert
+    <CompatAlert
       v-if="detail.thresholds.length === 0"
       type="info"
       :closable="false"
@@ -16,20 +16,20 @@
     />
 
     <template v-else>
-      <el-table :data="sortedThresholds" border style="width: 100%">
-        <el-table-column label="级别" width="120">
+      <CompatTable :data="sortedThresholds" border style="width: 100%">
+        <CompatTableColumn label="级别" width="120">
           <template #default="{ row }">
-            <el-tag :type="levelTagType(row.alertLevel)" effect="dark">
+            <CompatTag :type="levelTagType(row.alertLevel)" effect="dark">
               {{ ALERT_LEVEL_LABELS[String(row.alertLevel) as AlertLevel] }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="比较" width="80">
+        </CompatTableColumn>
+        <CompatTableColumn label="比较" width="80">
           <template #default="{ row }">
             <code>{{ THRESHOLD_OPERATOR_LABELS[String(row.operator) as ThresholdOperator] }}</code>
           </template>
-        </el-table-column>
-        <el-table-column label="阈值" min-width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="阈值" min-width="120">
           <template #default="{ row }">
             <span class="threshold-value">
               {{ row.thresholdValue }}
@@ -39,27 +39,27 @@
               <span class="unit">{{ detail.unit || '' }}</span>
             </span>
           </template>
-        </el-table-column>
-        <el-table-column label="解释" min-width="220">
+        </CompatTableColumn>
+        <CompatTableColumn label="解释" min-width="220">
           <template #default="{ row }">
             <span class="explain">{{ explain(row) }}</span>
           </template>
-        </el-table-column>
-        <el-table-column label="状态" width="80">
+        </CompatTableColumn>
+        <CompatTableColumn label="状态" width="80">
           <template #default="{ row }">
-            <el-tag size="small" :type="row.isActive ? 'success' : 'info'">
+            <CompatTag size="small" :type="row.isActive ? 'success' : 'info'">
               {{ row.isActive ? '启用' : '停用' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="legend">
         <p class="legend-title">三色预警规则</p>
         <ul>
-          <li><el-tag type="success" size="small" effect="dark">正常</el-tag> 指标处于安全区间</li>
-          <li><el-tag type="warning" size="small" effect="dark">黄色预警</el-tag> 需要关注, 接近异常</li>
-          <li><el-tag type="danger" size="small" effect="dark">红色预警</el-tag> 立即整改</li>
+          <li><CompatTag type="success" size="small" effect="dark">正常</CompatTag> 指标处于安全区间</li>
+          <li><CompatTag type="warning" size="small" effect="dark">黄色预警</CompatTag> 需要关注, 接近异常</li>
+          <li><CompatTag type="danger" size="small" effect="dark">红色预警</CompatTag> 立即整改</li>
         </ul>
       </div>
     </template>
@@ -68,6 +68,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { CompatAlert, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat'
 import {
   type IndicatorDetail,
   type IndicatorThreshold,

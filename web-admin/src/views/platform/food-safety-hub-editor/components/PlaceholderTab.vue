@@ -10,37 +10,42 @@
 -->
 <template>
   <div class="placeholder-tab">
-    <el-empty :description="title">
+    <CompatEmpty :description="title">
       <template #image>
-        <el-icon size="64" color="#909399">
-          <!-- text-only fallback rendered by Element Plus default Empty icon -->
-        </el-icon>
+        <CompatIcon :size="64" color="var(--cs-muted)" icon="i-lucide-inbox" />
       </template>
       <template #default>
-        <el-result
+        <CompatResult
           icon="info"
           :title="title"
           :sub-title="subtitle"
         >
           <template #extra>
-            <el-text type="info" size="small" style="display: block; margin-bottom: 12px;">
+            <CompatText type="info" size="small" style="display: block; margin-bottom: 12px;">
               法规依据: {{ regulation }}
-            </el-text>
-            <el-text type="info" size="small" style="display: block; margin-bottom: 12px;">
+            </CompatText>
+            <CompatText type="info" size="small" style="display: block; margin-bottom: 12px;">
               对应实体所在分支: {{ branch }}
-            </el-text>
-            <el-button type="primary" plain @click="goIndicatorCenter">
+            </CompatText>
+            <CompatButton type="primary" plain @click="goIndicatorCenter">
               前往指标中心查看完整度
-            </el-button>
+            </CompatButton>
           </template>
-        </el-result>
+        </CompatResult>
       </template>
-    </el-empty>
+    </CompatEmpty>
   </div>
 </template>
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
+import {
+  CompatButton,
+  CompatEmpty,
+  CompatIcon,
+  CompatResult,
+  CompatText,
+} from '@/components/compat'
 
 interface Props {
   title: string

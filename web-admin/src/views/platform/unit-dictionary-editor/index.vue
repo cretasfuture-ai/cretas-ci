@@ -8,12 +8,30 @@
  * 菜单位置: 系统管理 / 平台配置 / 计量单位字典
  */
 import { ref, computed, onMounted } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  CompatButton,
+  CompatDialog,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  type CompatFormInstance,
+  type CompatFormRules,
+} from '@/components/compat';
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post, put, del } from '@/api/request';
 import { handleCatchError } from '@/utils/errorToast';
-import { Plus, Refresh } from '@element-plus/icons-vue';
 
 interface UnitOfMeasurement {
   id?: string;
@@ -31,6 +49,7 @@ interface UnitOfMeasurement {
   sortOrder?: number;
 }
 
+const { notify, confirmBox } = usePlatformBFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
@@ -52,7 +71,7 @@ const CATEGORY_OPTIONS = [
 const loading = ref(false);
 const units = ref<UnitOfMeasurement[]>([]);
 const dialogVisible = ref(false);
-const formRef = ref();
+const formRef = ref<CompatFormInstance>();
 const isEditing = ref(false);
 const submitting = ref(false);
 
@@ -78,7 +97,7 @@ const formData = ref<UnitOfMeasurement>({
   sortOrder: 0,
 });
 
-const formRules = {
+const formRules: CompatFormRules = {
   unitCode: [
     { required: true, message: '请输入单位代码', trigger: 'blur' },
     { max: 20, message: '单位代码不超过 20 个字符', trigger: 'blur' },
@@ -140,18 +159,18 @@ function handleEdit(row: UnitOfMeasurement) {
 
 async function handleDelete(row: UnitOfMeasurement) {
   if (row.isSystem) {
-    ElMessage({ message: '系统内置单位不可删除（可将其停用）', type: 'warning', duration: 0, showClose: true });
+    notify.warning({ message: '系统内置单位不可删除（可将其停用）', duration: 0, showClose: true });
     return;
   }
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确定删除单位「${row.unitName} (${row.unitCode})」？删除后无法恢复。`,
       '删除确认',
       { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' }
     );
     const res = await del(`/${factoryId.value}/system-config/units/${row.unitCode}`);
     if (res.success) {
-      ElMessage.success('已删除');
+      notify.success('已删除');
       loadUnits();
     }
   } catch (e) {
@@ -174,7 +193,7 @@ async function handleSubmit() {
     }
 
     if (res.success) {
-      ElMessage.success(isEditing.value ? '更新成功' : '创建成功');
+      notify.success(isEditing.value ? '更新成功' : '创建成功');
       dialogVisible.value = false;
       loadUnits();
     }
@@ -205,7 +224,7 @@ function getCategoryShort(category?: string) {
 
 <template>
   <div class="unit-dictionary-editor">
-    <el-card shadow="never">
+    <UCard variant="outline">
       <template #header>
         <div class="card-header">
           <div class="header-left">
@@ -213,73 +232,73 @@ function getCategoryShort(category?: string) {
             <span class="subtitle">管理工厂使用的一级/二级单位 (筐/箱/盒等)</span>
           </div>
           <div class="header-right">
-            <el-button :icon="Refresh" @click="loadUnits">刷新</el-button>
-            <el-button v-if="canWrite" type="primary" :icon="Plus" @click="handleAdd">
+            <CompatButton icon="i-lucide-refresh-cw" @click="loadUnits">刷新</CompatButton>
+            <CompatButton v-if="canWrite" type="primary" icon="i-lucide-plus" @click="handleAdd">
               新增单位
-            </el-button>
+            </CompatButton>
           </div>
         </div>
       </template>
 
       <!-- 分类筛选 -->
       <div class="filter-bar">
-        <el-radio-group v-model="categoryFilter" @change="() => {}">
-          <el-radio-button label="" value="">全部</el-radio-button>
-          <el-radio-button
+        <CompatRadioGroup v-model="categoryFilter">
+          <CompatRadioButton label="" value="">全部</CompatRadioButton>
+          <CompatRadioButton
             v-for="cat in CATEGORY_OPTIONS"
             :key="cat.value"
             :label="cat.value"
             :value="cat.value"
           >
             {{ cat.label.split(' ')[0] }}
-          </el-radio-button>
-        </el-radio-group>
+          </CompatRadioButton>
+        </CompatRadioGroup>
       </div>
 
       <!-- 单位表格 -->
-      <el-table
+      <CompatTable
         :data="filteredUnits"
-        v-loading="loading"
+        :loading="loading"
         stripe
         border
         style="width: 100%"
       >
-        <el-table-column prop="unitCode" label="单位代码" width="120" />
-        <el-table-column prop="unitName" label="单位名称" width="120" />
-        <el-table-column prop="unitSymbol" label="符号" width="80" align="center">
+        <CompatTableColumn prop="unitCode" label="单位代码" width="120" />
+        <CompatTableColumn prop="unitName" label="单位名称" width="120" />
+        <CompatTableColumn prop="unitSymbol" label="符号" width="80" align="center">
           <template #default="{ row }">{{ row.unitSymbol || '-' }}</template>
-        </el-table-column>
-        <el-table-column label="分类" width="130">
+        </CompatTableColumn>
+        <CompatTableColumn label="分类" width="130">
           <template #default="{ row }">
-            <el-tag size="small" type="info">{{ getCategoryShort(row.category) }}</el-tag>
+            <CompatTag size="small" type="info">{{ getCategoryShort(row.category) }}</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="baseUnit" label="基础单位" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="baseUnit" label="基础单位" width="100" align="center">
           <template #default="{ row }">{{ row.baseUnit || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="conversionFactor" label="转换系数" width="120" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="conversionFactor" label="转换系数" width="120" align="right">
           <template #default="{ row }">
             <span v-if="row.conversionFactor != null">{{ row.conversionFactor }}</span>
             <span v-else class="text-muted">-</span>
           </template>
-        </el-table-column>
-        <el-table-column prop="sortOrder" label="排序" width="70" align="center" />
-        <el-table-column label="状态" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="sortOrder" label="排序" width="70" align="center" />
+        <CompatTableColumn label="状态" width="100" align="center">
           <template #default="{ row }">
-            <el-tag size="small" :type="row.isActive ? 'success' : 'info'">
+            <CompatTag size="small" :type="row.isActive ? 'success' : 'info'">
               {{ row.isActive ? '启用' : '停用' }}
-            </el-tag>
-            <el-tag v-if="row.isSystem" size="small" type="warning" style="margin-left:4px">
+            </CompatTag>
+            <CompatTag v-if="row.isSystem" size="small" type="warning" style="margin-left:4px">
               内置
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="160" fixed="right" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="160" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button v-if="canWrite" type="primary" link size="small" @click="handleEdit(row)">
+            <CompatButton v-if="canWrite" type="primary" link size="small" @click="handleEdit(row)">
               编辑
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="canWrite"
               type="danger"
               link
@@ -289,60 +308,60 @@ function getCategoryShort(category?: string) {
               @click="handleDelete(row)"
             >
               删除
-            </el-button>
+            </CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div v-if="units.length === 0 && !loading" class="empty-hint">
-        <el-empty description="暂无单位配置，点击「新增单位」添加" />
+        <CompatEmpty description="暂无单位配置，点击「新增单位」添加" />
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 新增/编辑弹窗 -->
-    <el-dialog
+    <CompatDialog
       v-model="dialogVisible"
       :title="isEditing ? `编辑单位: ${formData.unitCode}` : '新增计量单位'"
       width="520px"
       :close-on-click-modal="false"
     >
-      <el-form
+      <CompatForm
         ref="formRef"
         :model="formData"
         :rules="formRules"
         label-width="110px"
       >
-        <el-form-item label="单位代码" prop="unitCode">
-          <el-input
+        <CompatFormItem label="单位代码" prop="unitCode">
+          <CompatInput
             v-model="formData.unitCode"
             :disabled="isEditing"
             placeholder="如: kuang / he / xiang"
           />
           <div class="form-tip">代码唯一标识，创建后不可修改</div>
-        </el-form-item>
-        <el-form-item label="单位名称" prop="unitName">
-          <el-input v-model="formData.unitName" placeholder="如: 筐, 盒, 箱" />
+        </CompatFormItem>
+        <CompatFormItem label="单位名称" prop="unitName">
+          <CompatInput v-model="formData.unitName" placeholder="如: 筐, 盒, 箱" />
           <div class="form-tip">默认单位预设: 筐/箱/件/袋/桶/盒</div>
-        </el-form-item>
-        <el-form-item label="单位符号">
-          <el-input v-model="formData.unitSymbol" placeholder="如: 筐, kg, L" />
-        </el-form-item>
-        <el-form-item label="单位分类" prop="category">
-          <el-select v-model="formData.category" style="width: 100%" placeholder="选择分类">
-            <el-option
+        </CompatFormItem>
+        <CompatFormItem label="单位符号">
+          <CompatInput v-model="formData.unitSymbol" placeholder="如: 筐, kg, L" />
+        </CompatFormItem>
+        <CompatFormItem label="单位分类" prop="category">
+          <CompatSelect v-model="formData.category" style="width: 100%" placeholder="选择分类">
+            <CompatOption
               v-for="cat in CATEGORY_OPTIONS"
               :key="cat.value"
               :label="cat.label"
               :value="cat.value"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="基础单位">
-          <el-input v-model="formData.baseUnit" placeholder="如: kg, g, L, pcs" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="基础单位">
+          <CompatInput v-model="formData.baseUnit" placeholder="如: kg, g, L, pcs" />
           <div class="form-tip">同分类的换算基准单位</div>
-        </el-form-item>
-        <el-form-item label="转换系数">
-          <el-input-number
+        </CompatFormItem>
+        <CompatFormItem label="转换系数">
+          <CompatInputNumber
             v-model="formData.conversionFactor"
             :precision="6"
             :min="0"
@@ -351,38 +370,38 @@ function getCategoryShort(category?: string) {
             placeholder="相对于基础单位的系数"
           />
           <div class="form-tip">如: 1 筐 = 10 盒 → 转换系数 10 (相对于盒)</div>
-        </el-form-item>
-        <el-form-item label="小数位数">
-          <el-input-number
+        </CompatFormItem>
+        <CompatFormItem label="小数位数">
+          <CompatInputNumber
             v-model="formData.decimalPlaces"
             :min="0"
             :max="6"
             style="width: 120px"
           />
-        </el-form-item>
-        <el-form-item label="排序">
-          <el-input-number
+        </CompatFormItem>
+        <CompatFormItem label="排序">
+          <CompatInputNumber
             v-model="formData.sortOrder"
             :min="0"
             style="width: 120px"
           />
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-switch
+        </CompatFormItem>
+        <CompatFormItem label="状态">
+          <CompatSwitch
             v-model="formData.isActive"
             active-text="启用"
             inactive-text="停用"
           />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
 
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSubmit">
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="submitting" @click="handleSubmit">
           确定
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -405,12 +424,12 @@ function getCategoryShort(category?: string) {
     .page-title {
       font-size: 16px;
       font-weight: 600;
-      color: var(--text-color-primary, #303133);
+      color: var(--cs-text);
     }
 
     .subtitle {
       font-size: 12px;
-      color: var(--text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
 
@@ -425,12 +444,12 @@ function getCategoryShort(category?: string) {
 }
 
 .text-muted {
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .form-tip {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   margin-top: 4px;
   line-height: 1.4;
 }

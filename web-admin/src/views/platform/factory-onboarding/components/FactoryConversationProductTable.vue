@@ -6,20 +6,20 @@
         <h3 id="product-table-title">这些成品分别走哪条生产链？</h3>
         <p>先写顺序，再明确有没有并行、分支、合流、返工或不合格处置。复杂路线只记录为待编译事实，不会自动发布 Workflow。</p>
       </div>
-      <el-tag :type="confirmed ? 'success' : (suggestedFieldCount ? 'warning' : 'info')" effect="plain">
+      <CompatTag :type="confirmed ? 'success' : (suggestedFieldCount ? 'warning' : 'info')" effect="plain">
         {{ confirmed
           ? '已进入 Agent 上下文'
           : (suggestedFieldCount ? `参考预填 ${suggestedFieldCount} 项 · 待确认` : `${completeRows}/${rows.length} 个成品完整`) }}
-      </el-tag>
+      </CompatTag>
     </div>
 
     <label class="packaging-field">
       <span>
         <strong>销售规格与包装换算</strong>
         <small v-if="packagingHint">{{ packagingHint }}</small>
-        <el-tag v-if="packagingSuggested" size="small" type="warning" effect="plain">参考值待确认</el-tag>
+        <CompatTag v-if="packagingSuggested" size="small" type="warning" effect="plain">参考值待确认</CompatTag>
       </span>
-      <el-input
+      <CompatInput
         :model-value="packaging"
         type="textarea"
         :rows="2"
@@ -41,7 +41,7 @@
       <div v-for="row in rows" :key="row.sequence" class="product-row" role="row">
         <label role="cell">
           <small>成品 {{ String(row.sequence).padStart(2, '0') }}</small>
-          <el-input
+          <CompatInput
             :model-value="row.name"
             :disabled="confirmed"
             placeholder="成品名称和规格"
@@ -51,7 +51,7 @@
         </label>
         <label role="cell">
           <small>按先后顺序填写</small>
-          <el-input
+          <CompatInput
             :model-value="row.steps"
             :disabled="confirmed"
             placeholder="解冻修整 → 腌制 → 卤煮 → 包装"
@@ -61,7 +61,7 @@
         </label>
         <label role="cell">
           <small>必须明确确认，可多选</small>
-          <el-select
+          <CompatSelect
             :model-value="row.routeShape"
             multiple
             collapse-tags
@@ -71,13 +71,13 @@
             :aria-label="`第 ${row.sequence} 个成品路线形态`"
             @update:model-value="update(row.sequence, 'routeShape', $event)"
           >
-            <el-option
+            <CompatOption
               v-for="option in routeShapeOptions(row.sequence)"
               :key="option"
               :label="option"
               :value="option"
             />
-          </el-select>
+          </CompatSelect>
         </label>
         <span class="row-status" role="cell">
           <i :class="rowSuggestedCount(row) ? 'suggested' : (rowComplete(row) ? 'ready' : 'missing')" />
@@ -88,7 +88,7 @@
             <strong>路线条件和例外</strong>
             <small>{{ routeDetailsHint(row.sequence) }}</small>
           </span>
-          <el-input
+          <CompatInput
             :model-value="row.routeDetails"
             type="textarea"
             :rows="2"
@@ -98,34 +98,36 @@
             :aria-label="`第 ${row.sequence} 个成品路线条件和例外`"
             @update:model-value="update(row.sequence, 'routeDetails', $event)"
           />
-          <el-button
+          <CompatButton
             v-if="!confirmed && row.routeShape.length === 1 && row.routeShape[0] === '仅顺序' && !row.routeDetails.trim()"
             size="small"
             plain
             @click="update(row.sequence, 'routeDetails', '没有')"
           >
             确认没有路线例外
-          </el-button>
+          </CompatButton>
         </label>
       </div>
     </div>
 
     <div class="product-actions">
       <span>表格只更新访谈上下文；生成、写入和发布仍在后面的独立步骤完成。</span>
-      <el-button
+      <CompatButton
+        class="product-submit-btn"
         type="primary"
         :loading="sending"
         :disabled="confirmed || completeRows !== rows.length || !packaging.trim()"
         @click="$emit('submit')"
       >
         {{ confirmed ? '这张表已交给 Agent' : '把成品与工序链交给 Agent' }}
-      </el-button>
+      </CompatButton>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { CompatButton, CompatInput, CompatOption, CompatSelect, CompatTag } from '@/components/compat'
 import type { PendingItem } from '@/api/factoryOnboardingApi'
 import { normalizeProductRouteShape, type ProductFlowRow } from '../factoryConversationBlocks'
 
@@ -242,7 +244,7 @@ p { margin: 6px 0 0; color: #66758a; font-size: 12px; line-height: 1.55; }
   .product-row { grid-template-columns: 1fr; gap: 8px; margin-top: 10px; border: 1px solid #dbe7f1; border-radius: 10px; background: #fff; }
   .route-details { grid-column: auto; grid-template-columns: 1fr; }
   .product-row:first-child { margin-top: 0; border-top: 1px solid #dbe7f1; }
-  .product-actions .el-button { width: 100%; }
+  .product-actions .product-submit-btn { width: 100%; }
 }
 @media (max-width: 760px) {
   .product-head, .product-actions { align-items: stretch; flex-direction: column; }
@@ -252,6 +254,6 @@ p { margin: 6px 0 0; color: #66758a; font-size: 12px; line-height: 1.55; }
   .product-row { grid-template-columns: 1fr; gap: 8px; margin-top: 10px; border: 1px solid #dbe7f1; border-radius: 10px; background: #fff; }
   .route-details { grid-column: auto; grid-template-columns: 1fr; }
   .product-row:first-child { margin-top: 0; border-top: 1px solid #dbe7f1; }
-  .product-actions .el-button { width: 100%; }
+  .product-actions .product-submit-btn { width: 100%; }
 }
 </style>

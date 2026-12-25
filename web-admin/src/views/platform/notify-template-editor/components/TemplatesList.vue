@@ -13,7 +13,7 @@
 -->
 <template>
   <div class="templates-list">
-    <el-alert
+    <CompatAlert
       v-if="showInfoBanner"
       title="通知模板 5 channel 可用"
       type="success"
@@ -26,13 +26,13 @@
         SMTP / WeChat / DingTalk / Aliyun SMS credentials 在 env vars 配置后真发,
         未配置时进入 MOCK 模式 + 写 audit log.
       </template>
-    </el-alert>
+    </CompatAlert>
 
     <div class="toolbar">
-      <el-button type="primary" :icon="Plus" @click="openCreate">
+      <CompatButton type="primary" icon="i-lucide-plus" @click="openCreate">
         新建模板
-      </el-button>
-      <el-input
+      </CompatButton>
+      <CompatInput
         v-model="search"
         placeholder="搜索模板编码 / 标题"
         clearable
@@ -40,18 +40,18 @@
       />
     </div>
 
-    <el-table
-      v-loading="loading"
+    <CompatTable
+      :loading="loading"
       :data="filteredTemplates"
       class="table"
       empty-text="暂无通知模板 (Phase 3 上线后将开放新建)"
       stripe
     >
-      <el-table-column prop="templateCode" label="编码" min-width="180" />
-      <el-table-column prop="title" label="标题" min-width="240" show-overflow-tooltip />
-      <el-table-column label="渠道" min-width="220">
+      <CompatTableColumn prop="templateCode" label="编码" min-width="180" />
+      <CompatTableColumn prop="title" label="标题" min-width="240" show-overflow-tooltip />
+      <CompatTableColumn label="渠道" min-width="220">
         <template #default="{ row }">
-          <el-tag
+          <CompatTag
             v-for="ch in (row.channels || [])"
             :key="ch"
             :type="channelTagType(ch)"
@@ -59,29 +59,29 @@
             style="margin-right: 4px; margin-bottom: 2px;"
           >
             {{ channelLabel(ch) }}
-          </el-tag>
+          </CompatTag>
           <span v-if="!row.channels || row.channels.length === 0" class="muted">未配置</span>
         </template>
-      </el-table-column>
-      <el-table-column prop="updatedAt" label="更新时间" min-width="170">
+      </CompatTableColumn>
+      <CompatTableColumn prop="updatedAt" label="更新时间" min-width="170">
         <template #default="{ row }">
           {{ formatDate(row.updatedAt) }}
         </template>
-      </el-table-column>
-      <el-table-column label="操作" width="240" fixed="right">
+      </CompatTableColumn>
+      <CompatTableColumn label="操作" width="240" fixed="right">
         <template #default="{ row }">
-          <el-button type="primary" link size="small" @click="openTestSend(row)">
+          <CompatButton type="primary" link size="small" @click="openTestSend(row)">
             测试发送
-          </el-button>
-          <el-button type="primary" link size="small" @click="openEdit(row)">
+          </CompatButton>
+          <CompatButton type="primary" link size="small" @click="openEdit(row)">
             编辑
-          </el-button>
-          <el-button type="danger" link size="small" @click="handleDelete(row)">
+          </CompatButton>
+          <CompatButton type="danger" link size="small" @click="handleDelete(row)">
             删除
-          </el-button>
+          </CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
     <TemplateFormDialog
       v-if="dialogOpen"
@@ -96,8 +96,15 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatInput,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat'
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback'
 import {
   listTemplates,
   deleteTemplate,
@@ -107,6 +114,8 @@ import {
 } from '@/api/notifyTemplateApi'
 import { handleCatchError } from '@/utils/errorToast'
 import TemplateFormDialog from './TemplateFormDialog.vue'
+
+const { notify, confirmBox } = usePlatformBFeedback()
 
 interface Props {
   factoryId: string
@@ -166,13 +175,13 @@ function openEdit(row: NotifyTemplate) {
 
 async function handleDelete(row: NotifyTemplate) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认删除通知模板 "${row.templateCode}" (${row.title || ''})? 此操作不可恢复.`,
       '删除确认',
       { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' },
     )
     await deleteTemplate(props.factoryId, row.id)
-    ElMessage.success('通知模板已删除')
+    notify.success('通知模板已删除')
     await loadTemplates()
   } catch (e) {
     if (e !== 'cancel') {
@@ -228,7 +237,7 @@ onMounted(loadTemplates)
 }
 
 .phase3-banner :deep(strong) {
-  color: var(--el-color-info-dark-2);
+  color: var(--cs-info);
   font-weight: 600;
 }
 
@@ -238,7 +247,7 @@ onMounted(loadTemplates)
 }
 
 .muted {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 12px;
 }
 

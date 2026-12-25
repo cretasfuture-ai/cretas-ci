@@ -5,105 +5,117 @@
 -->
 <template>
   <div class="pane">
-    <el-descriptions :column="2" border>
-      <el-descriptions-item label="编码">
+    <CompatDescriptions :column="2" border>
+      <CompatDescriptionsItem label="编码">
         <code>{{ detail.code }}</code>
-      </el-descriptions-item>
-      <el-descriptions-item label="名称">{{ detail.name }}</el-descriptions-item>
-      <el-descriptions-item label="分类">
-        <el-tag>{{ INDICATOR_CATEGORY_LABELS[detail.category] }}</el-tag>
-      </el-descriptions-item>
-      <el-descriptions-item label="单位">{{ detail.unit || '—' }}</el-descriptions-item>
-      <el-descriptions-item label="计算策略">
+      </CompatDescriptionsItem>
+      <CompatDescriptionsItem label="名称">{{ detail.name }}</CompatDescriptionsItem>
+      <CompatDescriptionsItem label="分类">
+        <CompatTag>{{ INDICATOR_CATEGORY_LABELS[detail.category] }}</CompatTag>
+      </CompatDescriptionsItem>
+      <CompatDescriptionsItem label="单位">{{ detail.unit || '—' }}</CompatDescriptionsItem>
+      <CompatDescriptionsItem label="计算策略">
         {{ COMPUTE_STRATEGY_LABELS[detail.computeStrategy] }}
-      </el-descriptions-item>
-      <el-descriptions-item label="缓存 TTL">
+      </CompatDescriptionsItem>
+      <CompatDescriptionsItem label="缓存 TTL">
         {{ detail.cacheTtlSeconds || 0 }} 秒
-      </el-descriptions-item>
-      <el-descriptions-item label="状态">
-        <el-tag :type="detail.isActive ? 'success' : 'info'">
+      </CompatDescriptionsItem>
+      <CompatDescriptionsItem label="状态">
+        <CompatTag :type="detail.isActive ? 'success' : 'info'">
           {{ detail.isActive ? '启用' : '已停用' }}
-        </el-tag>
-      </el-descriptions-item>
-      <el-descriptions-item label="显示顺序">{{ detail.displayOrder ?? '—' }}</el-descriptions-item>
-      <el-descriptions-item label="最新值" :span="2">
+        </CompatTag>
+      </CompatDescriptionsItem>
+      <CompatDescriptionsItem label="显示顺序">{{ detail.displayOrder ?? '—' }}</CompatDescriptionsItem>
+      <CompatDescriptionsItem label="最新值" :span="2">
         <strong style="color: var(--el-color-primary)">
           {{ detail.lastValue ?? '—' }} {{ detail.unit || '' }}
         </strong>
         <span class="ts" v-if="detail.lastComputedAt">
           ({{ formatTs(detail.lastComputedAt) }})
         </span>
-      </el-descriptions-item>
-      <el-descriptions-item label="描述" :span="2">
+      </CompatDescriptionsItem>
+      <CompatDescriptionsItem label="描述" :span="2">
         <span class="desc">{{ detail.description || '—' }}</span>
-      </el-descriptions-item>
-    </el-descriptions>
+      </CompatDescriptionsItem>
+    </CompatDescriptions>
 
     <div class="actions">
-      <el-button @click="onEditClick" :icon="Edit">编辑</el-button>
-      <el-button type="primary" @click="onRecompute" :icon="Refresh" :loading="recomputing">
+      <CompatButton @click="onEditClick" icon="i-lucide-pencil">编辑</CompatButton>
+      <CompatButton type="primary" @click="onRecompute" icon="i-lucide-refresh-cw" :loading="recomputing">
         立即重算
-      </el-button>
-      <el-popconfirm
-        :title="`确认停用指标 ${detail.name}? 历史 snapshot 不会删除。`"
-        @confirm="onDeactivate"
+      </CompatButton>
+      <CompatButton
+        type="danger"
+        icon="i-lucide-trash-2"
+        :disabled="!detail.isActive"
+        @click="onDeactivateClick"
       >
-        <template #reference>
-          <el-button type="danger" :icon="Delete" :disabled="!detail.isActive">
-            停用
-          </el-button>
-        </template>
-      </el-popconfirm>
+        停用
+      </CompatButton>
     </div>
 
     <!-- Edit dialog -->
-    <el-dialog v-model="editVisible" :title="`编辑指标: ${detail.name}`" width="600px">
-      <el-form ref="formRef" :model="editForm" label-width="100px">
-        <el-form-item label="名称" prop="name" required>
-          <el-input v-model="editForm.name" maxlength="200" />
-        </el-form-item>
-        <el-form-item label="分类">
-          <el-select v-model="editForm.category" style="width: 100%">
-            <el-option
+    <CompatDialog v-model="editVisible" :title="`编辑指标: ${detail.name}`" width="600px">
+      <CompatForm :model="editForm" label-width="100px">
+        <CompatFormItem label="名称" prop="name" required>
+          <CompatInput v-model="editForm.name" maxlength="200" />
+        </CompatFormItem>
+        <CompatFormItem label="分类">
+          <CompatSelect v-model="editForm.category" style="width: 100%">
+            <CompatOption
               v-for="c in INDICATOR_CATEGORIES"
               :key="c"
               :label="INDICATOR_CATEGORY_LABELS[c]"
               :value="c"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="单位">
-          <el-input v-model="editForm.unit" maxlength="30" />
-        </el-form-item>
-        <el-form-item label="计算策略">
-          <el-radio-group v-model="editForm.computeStrategy">
-            <el-radio value="REALTIME">{{ COMPUTE_STRATEGY_LABELS.REALTIME }}</el-radio>
-            <el-radio value="CACHED">{{ COMPUTE_STRATEGY_LABELS.CACHED }}</el-radio>
-            <el-radio value="PRECOMPUTED">{{ COMPUTE_STRATEGY_LABELS.PRECOMPUTED }}</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="缓存 TTL (秒)">
-          <el-input-number v-model="editForm.cacheTtlSeconds" :min="0" :step="60" />
-        </el-form-item>
-        <el-form-item label="显示顺序">
-          <el-input-number v-model="editForm.displayOrder" :min="0" :step="10" />
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input v-model="editForm.description" type="textarea" :rows="3" />
-        </el-form-item>
-      </el-form>
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="单位">
+          <CompatInput v-model="editForm.unit" maxlength="30" />
+        </CompatFormItem>
+        <CompatFormItem label="计算策略">
+          <CompatRadioGroup v-model="editForm.computeStrategy">
+            <CompatRadio value="REALTIME">{{ COMPUTE_STRATEGY_LABELS.REALTIME }}</CompatRadio>
+            <CompatRadio value="CACHED">{{ COMPUTE_STRATEGY_LABELS.CACHED }}</CompatRadio>
+            <CompatRadio value="PRECOMPUTED">{{ COMPUTE_STRATEGY_LABELS.PRECOMPUTED }}</CompatRadio>
+          </CompatRadioGroup>
+        </CompatFormItem>
+        <CompatFormItem label="缓存 TTL (秒)">
+          <CompatInputNumber v-model="editForm.cacheTtlSeconds" :min="0" :step="60" />
+        </CompatFormItem>
+        <CompatFormItem label="显示顺序">
+          <CompatInputNumber v-model="editForm.displayOrder" :min="0" :step="10" />
+        </CompatFormItem>
+        <CompatFormItem label="描述">
+          <CompatInput v-model="editForm.description" type="textarea" :rows="3" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="editVisible = false">取消</el-button>
-        <el-button type="primary" @click="onSave" :loading="saving">保存</el-button>
+        <CompatButton @click="editVisible = false">取消</CompatButton>
+        <CompatButton type="primary" @click="onSave" :loading="saving">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Delete, Edit, Refresh } from '@element-plus/icons-vue'
+import {
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatRadio,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatTag,
+} from '@/components/compat'
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback'
 import {
   indicatorsApi,
   type IndicatorCategory,
@@ -119,6 +131,7 @@ interface Props {
   detail: IndicatorDetail
 }
 const props = defineProps<Props>()
+const { notify, confirmBox } = usePlatformBFeedback()
 const emit = defineEmits<{
   (e: 'updated'): void
   (e: 'deactivated'): void
@@ -150,7 +163,7 @@ function onEditClick() {
 
 async function onSave() {
   if (!editForm.value.name?.trim()) {
-    ElMessage.warning('请填写名称')
+    notify.warning('请填写名称')
     return
   }
   saving.value = true
@@ -178,7 +191,7 @@ async function onRecompute() {
   try {
     const resp = await indicatorsApi.recompute(props.factoryId, props.detail.id)
     const payload = resp.data
-    ElMessage.success(
+    notify.success(
       `重算完成 value=${payload?.value ?? '—'}${payload?.note ? ` (${payload.note})` : ''}`,
     )
     emit('updated')
@@ -187,6 +200,15 @@ async function onRecompute() {
   } finally {
     recomputing.value = false
   }
+}
+
+async function onDeactivateClick() {
+  try {
+    await confirmBox(`确认停用指标 ${props.detail.name}? 历史 snapshot 不会删除。`)
+  } catch {
+    return
+  }
+  await onDeactivate()
 }
 
 async function onDeactivate() {

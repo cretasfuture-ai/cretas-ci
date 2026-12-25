@@ -6,10 +6,10 @@
         <h3 id="blueprint-acceptance-title">逐能力留下明确结论</h3>
         <p>配置写入成功不等于已经验收。这里仅追加不可变验收回执，不会重写配置，也不会发布 Workflow。</p>
       </div>
-      <el-tag :type="overallTone" effect="plain">{{ overallLabel }}</el-tag>
+      <CompatTag :type="overallTone" effect="plain">{{ overallLabel }}</CompatTag>
     </div>
 
-    <el-alert
+    <CompatAlert
       v-if="!eligibleCapabilities.length"
       type="warning"
       :closable="false"
@@ -23,9 +23,9 @@
         <div class="capability-copy">
           <div class="capability-title">
             <strong>{{ capability.label }}</strong>
-            <el-tag size="small" :type="stateTone(capability.acceptanceState)" effect="plain">
+            <CompatTag size="small" :type="stateTone(capability.acceptanceState)" effect="plain">
               {{ stateLabel(capability.acceptanceState) }}
-            </el-tag>
+            </CompatTag>
           </div>
           <p>{{ capability.description }}</p>
           <small>
@@ -34,11 +34,11 @@
           </small>
         </div>
         <div class="decision-form">
-          <el-radio-group v-model="drafts[capability.id].decision" :aria-label="`${capability.label} 验收决定`">
-            <el-radio-button value="ACCEPTED">验收通过</el-radio-button>
-            <el-radio-button value="REJECTED">需要调整</el-radio-button>
-          </el-radio-group>
-          <el-input
+          <CompatRadioGroup v-model="drafts[capability.id].decision" :aria-label="`${capability.label} 验收决定`">
+            <CompatRadioButton value="ACCEPTED">验收通过</CompatRadioButton>
+            <CompatRadioButton value="REJECTED">需要调整</CompatRadioButton>
+          </CompatRadioGroup>
+          <CompatInput
             v-if="drafts[capability.id].decision === 'REJECTED'"
             v-model="drafts[capability.id].note"
             type="textarea"
@@ -47,7 +47,7 @@
             show-word-limit
             placeholder="必填：说明哪里不符合预期，以及修正后如何复验"
           />
-          <el-input
+          <CompatInput
             v-model="drafts[capability.id].evidence"
             type="textarea"
             :rows="2"
@@ -60,18 +60,26 @@
 
     <div v-if="eligibleCapabilities.length" class="acceptance-actions">
       <p>提交后会记录操作者、时间、来源 apply 回执和证据引用；历史决定不会被覆盖。</p>
-      <el-button
+      <CompatButton
         type="primary"
         :loading="loading"
         :disabled="!canSubmit"
         @click="submit"
-      >提交本次验收决定</el-button>
+      >提交本次验收决定</CompatButton>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, watch } from 'vue'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatInput,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatTag,
+} from '@/components/compat'
 import type {
   CanonicalBlueprintCapability,
   CanonicalCapabilityAcceptanceDecision,
@@ -187,7 +195,7 @@ function submit() {
   .acceptance-panel { padding: 14px; }
   .acceptance-head, .acceptance-actions { align-items: stretch; flex-direction: column; }
   .acceptance-item { grid-template-columns: 1fr; }
-  .decision-form :deep(.el-radio-group) { display: grid; grid-template-columns: 1fr 1fr; }
-  .decision-form :deep(.el-radio-button__inner) { width: 100%; }
+  .decision-form :deep([role="radiogroup"]) { display: grid; grid-template-columns: 1fr 1fr; }
+  .decision-form :deep([role="radiogroup"] > label) { width: 100%; justify-content: center; }
 }
 </style>

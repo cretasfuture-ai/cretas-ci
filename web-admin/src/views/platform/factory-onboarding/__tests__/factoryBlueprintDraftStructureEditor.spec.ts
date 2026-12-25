@@ -13,14 +13,16 @@ const messageBox = vi.hoisted(() => ({ confirm: vi.fn() }))
 
 vi.mock('@/api/factoryBlueprintDraftApi', () => api)
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ user: { id: 7, userType: 'factory' } }) }))
-vi.mock('element-plus', () => ({ ElMessageBox: messageBox }))
+vi.mock('@/views/platform/platformBFeedback', () => ({ usePlatformBFeedback: () => ({ confirmBox: messageBox.confirm, alertBox: vi.fn(), promptBox: vi.fn(), notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }) }))
 
 import FactoryBlueprintDraftItem from '../components/FactoryBlueprintDraftItem.vue'
+import { nuxtPilotStubs } from '@/components/compat/testStubs'
 
 /** 真的 Element Plus 输入框: 失焦行为(夹值)只有真组件才有 */
 const ep = await vi.importActual<typeof import('element-plus')>('element-plus')
 
 const stubs = {
+  ...nuxtPilotStubs,
   'el-alert': { props: ['title', 'description'], template: '<div class="alert">{{ title }} {{ description }}</div>' },
   'el-tag': { template: '<span class="tag"><slot /></span>' },
   'el-button': {

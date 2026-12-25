@@ -13,11 +13,14 @@ vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => reactive({ factoryI
 vi.mock('@/router', () => ({ useRouter: () => ({ push: harness.push }) }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: harness.push }) }))
 vi.mock('@/api/request', () => ({ default: { get: (...args: unknown[]) => harness.get(...args), post: (...args: unknown[]) => harness.post(...args) }, get: (...args: unknown[]) => harness.get(...args), post: (...args: unknown[]) => harness.post(...args) }))
-vi.mock('element-plus', () => ({ ElMessage: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }))
-vi.mock('@/components/compat/messages', async () => {
-  const { ElMessage } = await import('element-plus')
-  return { useCompatMessages: () => ({ ElMessage }) }
-})
+vi.mock('../../procurementFeedback', () => ({
+  useProcurementFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}))
 
 import PurchasePage from '../index.vue'
 import { executeDeferredControlledPurchase } from '@/api/controlledPurchase'

@@ -11,7 +11,14 @@ vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ replac
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F1' }) }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canWrite: () => false }) }));
 vi.mock('@/i18n-pilot/useT', () => ({ useT: () => ({ t: (key: string) => key }) }));
-vi.mock('element-plus', () => ({ ElMessage: api.error, ElMessageBox: {} }));
+vi.mock('../procurementFeedback', () => ({
+  useProcurementFeedback: () => ({
+    notify: { success: vi.fn(), error: api.error, warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/returnOrder', () => api);
 
 describe('purchase return navigation', () => {

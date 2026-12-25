@@ -21,6 +21,14 @@ vi.mock('@/store/modules/permission', () => ({
 }));
 vi.mock('vue-router', () => ({ useRouter: () => ({}), useRoute: () => ({ params: { id: 'PR1' } }) }));
 vi.mock('@/api/request', () => ({ get: vi.fn() }));
+vi.mock('../../procurementFeedback', () => ({
+  useProcurementFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/composables/useUserDirectory', () => ({
   useUserDirectory: () => ({ load: vi.fn(), personLabel: () => '申请人', personDepartment: () => '采购' }),
 }));
@@ -39,9 +47,9 @@ const table = defineComponent({
 const global = {
   directives: { loading: vi.fn() },
   stubs: {
-    UTable: table, UButton: passthrough, ElButton: passthrough, ElCard: passthrough,
-    ElTable: true, ElDialog: true, ElDescriptions: true, ElPageHeader: true, ElDivider: true,
-    ElTag: true, UBadge: true, USelect: true, UPagination: true, ListEmptyExplain: true,
+    UTable: table, UButton: passthrough, CompatButton: passthrough, UCard: passthrough,
+    CompatTable: true, CompatDialog: true, CompatDescriptions: true, CompatPageHeader: true, CompatDivider: true,
+    CompatTag: true, UBadge: true, USelect: true, UPagination: true, ListEmptyExplain: true,
   },
 };
 

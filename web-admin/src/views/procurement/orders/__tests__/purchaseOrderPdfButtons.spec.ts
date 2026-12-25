@@ -39,7 +39,7 @@ describe('procurement order PDF buttons', () => {
     expect(source).toContain('v-if="canViewPrice" label="未税小计"');
     expect(source).toContain('v-if="canViewPrice" label="税额"');
     expect(source).toContain('v-if="canViewPrice" label="含税小计"');
-    expect(source).toContain('<el-collapse v-if="canViewPrice"');
+    expect(source).toContain('<CompatCollapse v-if="canViewPrice"');
   });
 
   it('list shortcut always downloads the external supplier PDF', () => {

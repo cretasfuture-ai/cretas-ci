@@ -41,6 +41,15 @@ vi.mock('vue-router', async (original) => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
+vi.mock('@/views/procurement/procurementFeedback', () => ({
+  useProcurementFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
+
 import BatchesList from '@/views/production/batches/list.vue';
 import SalesOrderList from '@/views/sales/orders/list.vue';
 import PurchaseOrderList from '@/views/procurement/orders/list.vue';

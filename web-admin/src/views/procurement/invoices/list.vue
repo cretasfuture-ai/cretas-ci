@@ -7,12 +7,11 @@
     </div>
 
     <!-- 逾期提醒卡 (Fool-proof Rule 5: 有待办就导航) -->
-    <el-card
+    <UCard
       v-if="reminderPoIds.length > 0"
       class="reminder-card"
-      shadow="never"
     >
-      <el-alert
+      <CompatAlert
         type="warning"
         :closable="false"
         title=""
@@ -23,7 +22,7 @@
             <strong>{{ reminderPoIds.length }} 张采购单</strong>
             逾期未收票，请及时催收：
           </span>
-          <el-tag
+          <CompatTag
             v-for="poId in reminderPoIds.slice(0, 5)"
             :key="poId"
             type="warning"
@@ -32,22 +31,22 @@
             @click="filterByPoId(poId)"
           >
             {{ poId }}
-          </el-tag>
-          <span v-if="reminderPoIds.length > 5" style="margin-left: 6px; color: #E6A23C">
+          </CompatTag>
+          <span v-if="reminderPoIds.length > 5" style="margin-left: 6px; color: var(--cs-warning)">
             ...等 {{ reminderPoIds.length }} 张
           </span>
         </template>
-      </el-alert>
-    </el-card>
+      </CompatAlert>
+    </UCard>
 
-    <el-card class="data-card todo-card" shadow="never">
+    <UCard class="data-card todo-card">
       <template #header>
         <div class="card-title-row">
           <span>待收票任务</span>
-          <el-tag type="warning" effect="plain">{{ pendingOrders.length }} 单</el-tag>
+          <CompatTag type="warning" effect="plain">{{ pendingOrders.length }} 单</CompatTag>
         </div>
       </template>
-      <el-alert
+      <CompatAlert
         v-if="pendingOrdersError"
         type="error"
         :closable="false"
@@ -56,126 +55,126 @@
         show-icon
         class="pending-error"
       />
-      <el-button v-if="pendingOrdersError" type="primary" plain @click="fetchPendingOrders">重试加载</el-button>
-      <el-table
-        v-loading="pendingOrdersLoading"
+      <CompatButton v-if="pendingOrdersError" type="primary" plain @click="fetchPendingOrders">重试加载</CompatButton>
+      <CompatTable
+        :loading="pendingOrdersLoading"
         :data="pendingOrders"
         stripe
         row-key="purchaseOrderId"
         empty-text="暂无待收票采购单"
       >
-        <el-table-column prop="purchaseOrderNumber" label="采购单号" width="180" />
-        <el-table-column prop="supplierName" label="供应商" min-width="150">
+        <CompatTableColumn prop="purchaseOrderNumber" label="采购单号" width="180" />
+        <CompatTableColumn prop="supplierName" label="供应商" min-width="150">
           <template #default="{ row }">{{ row.supplierName || row.supplierId || '—' }}</template>
-        </el-table-column>
-        <el-table-column label="订单金额（含税）" width="150" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="订单金额（含税）" width="150" align="right">
           <template #default="{ row }">{{ row.orderAmount == null ? '—' : `¥${formatAmount(row.orderAmount)}` }}</template>
-        </el-table-column>
-        <el-table-column prop="orderDate" label="下单日期" width="120" />
-        <el-table-column label="状态" width="100" align="center">
-          <template #default><el-tag type="warning" size="small">待收票</el-tag></template>
-        </el-table-column>
-        <el-table-column label="操作" width="120" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="orderDate" label="下单日期" width="120" />
+        <CompatTableColumn label="状态" width="100" align="center">
+          <template #default><CompatTag type="warning" size="small">待收票</CompatTag></template>
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="120" fixed="right">
           <template #default="{ row }">
-            <el-button v-if="canWrite" type="primary" link @click="openUploadDialog(row)">登记发票</el-button>
+            <CompatButton v-if="canWrite" type="primary" link @click="openUploadDialog(row)">登记发票</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- 过滤栏 -->
-    <el-card class="filter-card" shadow="never">
-      <el-row :gutter="16" align="middle">
-        <el-col :span="5">
-          <el-select
+    <UCard class="filter-card">
+      <CompatRow :gutter="16" align="middle">
+        <CompatCol :span="5">
+          <CompatSelect
             v-model="filterStatus"
             placeholder="发票状态"
             clearable
             style="width: 100%"
             @change="handleFilterChange"
           >
-            <el-option label="全部" value="" />
-            <el-option label="待核对" value="PENDING" />
-            <el-option label="已核对" value="MATCHED" />
-            <el-option label="不符" value="MISMATCHED" />
-          </el-select>
-        </el-col>
-        <el-col :span="6">
-          <el-input
+            <CompatOption label="全部" value="" />
+            <CompatOption label="待核对" value="PENDING" />
+            <CompatOption label="已核对" value="MATCHED" />
+            <CompatOption label="不符" value="MISMATCHED" />
+          </CompatSelect>
+        </CompatCol>
+        <CompatCol :span="6">
+          <CompatInput
             v-model="filterPoId"
             placeholder="按采购单号查询"
             clearable
-            prefix-icon="Search"
+            prefix-icon="i-lucide-search"
             @clear="handleFilterChange"
             @keyup.enter="handleFilterChange"
           />
-        </el-col>
-        <el-col :span="4">
-          <el-button type="primary" @click="handleFilterChange">查询</el-button>
-          <el-button @click="resetFilter">重置</el-button>
-        </el-col>
-        <el-col :span="9" style="text-align: right">
-          <el-button
+        </CompatCol>
+        <CompatCol :span="4">
+          <CompatButton type="primary" @click="handleFilterChange">查询</CompatButton>
+          <CompatButton @click="resetFilter">重置</CompatButton>
+        </CompatCol>
+        <CompatCol :span="9" style="text-align: right">
+          <CompatButton
             v-if="canWrite"
             type="primary"
             @click="openUploadDialog()"
           >
             上传发票
-          </el-button>
-        </el-col>
-      </el-row>
-    </el-card>
+          </CompatButton>
+        </CompatCol>
+      </CompatRow>
+    </UCard>
 
     <!-- 数据表格 -->
-    <el-card class="data-card" shadow="never">
-      <el-table
-        v-loading="loading"
+    <UCard class="data-card">
+      <CompatTable
+        :loading="loading"
         :data="tableData"
         stripe
         row-key="id"
         style="width: 100%"
       >
-        <el-table-column label="发票号" prop="invoiceNumber" width="150" />
-        <el-table-column label="采购单号" prop="purchaseOrderNumber" width="160" />
-        <el-table-column label="供应商" prop="supplierName" min-width="120" />
+        <CompatTableColumn label="发票号" prop="invoiceNumber" width="150" />
+        <CompatTableColumn label="采购单号" prop="purchaseOrderNumber" width="160" />
+        <CompatTableColumn label="供应商" prop="supplierName" min-width="120" />
         <!-- @PriceSensitive -->
-        <el-table-column label="发票金额" prop="amount" width="120">
+        <CompatTableColumn label="发票金额" prop="amount" width="120">
           <template #default="{ row }">
             <span v-if="row.amount !== null && row.amount !== undefined">
               ¥{{ formatAmount(row.amount) }}
             </span>
             <span v-else class="price-hidden">—</span>
           </template>
-        </el-table-column>
-        <el-table-column label="状态" prop="reconcileStatus" width="100">
+        </CompatTableColumn>
+        <CompatTableColumn label="状态" prop="reconcileStatus" width="100">
           <template #default="{ row }">
-            <el-tag :type="statusTag(row.reconcileStatus)" size="small">
+            <CompatTag :type="statusTag(row.reconcileStatus)" size="small">
               {{ statusLabel(row.reconcileStatus) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="逐行三单" width="130">
+        </CompatTableColumn>
+        <CompatTableColumn label="逐行三单" width="130">
           <template #default="{ row }">
-            <el-tag v-if="!row.lines || row.lines.length === 0" type="info" size="small">无行级资料</el-tag>
-            <el-tag v-else-if="lineDifferenceCount(row) > 0" type="danger" size="small">
+            <CompatTag v-if="!row.lines || row.lines.length === 0" type="info" size="small">无行级资料</CompatTag>
+            <CompatTag v-else-if="lineDifferenceCount(row) > 0" type="danger" size="small">
               {{ lineDifferenceCount(row) }} 行有差异
-            </el-tag>
-            <el-tag v-else type="success" size="small">{{ row.lines.length }} 行一致</el-tag>
+            </CompatTag>
+            <CompatTag v-else type="success" size="small">{{ row.lines.length }} 行一致</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="核对备注" prop="reconcileNote" min-width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="核对备注" prop="reconcileNote" min-width="120">
           <template #default="{ row }">
             {{ row.reconcileNote || '—' }}
           </template>
-        </el-table-column>
-        <el-table-column label="上传时间" prop="createdAt" width="150">
+        </CompatTableColumn>
+        <CompatTableColumn label="上传时间" prop="createdAt" width="150">
           <template #default="{ row }">
             {{ formatDate(row.createdAt) }}
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="160" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="160" fixed="right">
           <template #default="{ row }">
-            <el-button
+            <CompatButton
               v-if="canWrite && row.reconcileStatus === 'PENDING'"
               type="primary"
               link
@@ -183,17 +182,17 @@
               @click="openReconcileDialog(row)"
             >
               核对
-            </el-button>
-            <el-button type="info" link size="small" @click="openDetailDialog(row)">
+            </CompatButton>
+            <CompatButton type="info" link size="small" @click="openDetailDialog(row)">
               详情
-            </el-button>
+            </CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <!-- 分页 -->
       <div class="pagination-wrap">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="page"
           v-model:page-size="pageSize"
           :total="total"
@@ -203,62 +202,63 @@
           @size-change="fetchData"
         />
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 上传发票 Dialog (Rule 2: 上传前需填采购单 ID，提供上下文) -->
-    <el-dialog
+    <CompatDialog
       v-model="uploadDialogVisible"
       :title="uploadMatch ? `上传采购发票 — ${uploadMatch.purchaseOrderNumber || uploadMatch.purchaseOrderId}` : '上传采购发票'"
       width="900px"
       :close-on-click-modal="false"
     >
-      <el-form
+      <CompatForm
         ref="uploadFormRef"
         :model="uploadForm"
         :rules="uploadRules"
         label-width="100px"
       >
-        <el-form-item label="采购单号" prop="purchaseOrderId">
+        <CompatFormItem label="采购单号" prop="purchaseOrderId">
           <div class="po-input-row">
-            <el-input
+            <CompatInput
               v-model="uploadForm.purchaseOrderId"
+              class="flex-1"
               placeholder="请填写采购单 ID"
               @change="loadUploadLines"
             />
-            <el-button :loading="uploadLinesLoading" @click="loadUploadLines">读取采购单行</el-button>
+            <CompatButton :loading="uploadLinesLoading" @click="loadUploadLines">读取采购单行</CompatButton>
           </div>
-        </el-form-item>
-        <el-form-item label="供应商 ID" prop="supplierId">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="供应商 ID" prop="supplierId">
+          <CompatInput
             v-model="uploadForm.supplierId"
             placeholder="请填写供应商 ID"
           />
-        </el-form-item>
-        <el-form-item label="发票号" prop="invoiceNumber">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="发票号" prop="invoiceNumber">
+          <CompatInput
             v-model="uploadForm.invoiceNumber"
             placeholder="请填写发票号码"
           />
-        </el-form-item>
-        <el-form-item label="发票金额" prop="amount">
-          <el-input-number
+        </CompatFormItem>
+        <CompatFormItem label="发票金额" prop="amount">
+          <CompatInputNumber
             v-model="uploadForm.amount"
             :precision="2"
             :min="0.01"
             style="width: 100%"
             placeholder="发票金额"
           />
-        </el-form-item>
-        <el-form-item label="逐行登记">
+        </CompatFormItem>
+        <CompatFormItem label="逐行登记">
           <div class="upload-lines">
-            <el-alert
+            <CompatAlert
               v-if="uploadLinesError"
               type="error"
               :closable="false"
               :title="uploadLinesError"
               show-icon
             />
-            <el-alert
+            <CompatAlert
               v-else-if="!uploadMatch"
               type="info"
               :closable="false"
@@ -266,52 +266,52 @@
               show-icon
             />
             <template v-else>
-              <el-table :data="uploadDrafts" size="small" border row-key="purchaseOrderItemId">
-                <el-table-column label="采购单行物料" min-width="120">
+              <CompatTable :data="uploadDrafts" size="small" border row-key="purchaseOrderItemId">
+                <CompatTableColumn label="采购单行物料" min-width="120">
                   <template #default="{ row }">{{ row.materialName || row.materialTypeId }}</template>
-                </el-table-column>
-                <el-table-column label="收货 / 退货 / 已开" min-width="150">
+                </CompatTableColumn>
+                <CompatTableColumn label="收货 / 退货 / 已开" min-width="150">
                   <template #default="{ row }">
                     <span v-if="row.blocker" class="line-blocker">{{ row.blocker }}</span>
                     <span v-else>
                       {{ fmtQty(row.receivedQuantity) }} / {{ fmtQty(row.returnedQuantity) }} / {{ fmtQty(row.invoicedQuantity) }} {{ row.unit }}
                     </span>
                   </template>
-                </el-table-column>
-                <el-table-column label="还可开" width="100">
+                </CompatTableColumn>
+                <CompatTableColumn label="还可开" width="100">
                   <template #default="{ row }">
                     <strong v-if="row.remainingQuantity !== null">{{ fmtQty(row.remainingQuantity) }} {{ row.unit }}</strong>
                     <span v-else>—</span>
                   </template>
-                </el-table-column>
-                <el-table-column label="收货行（可选）" min-width="140">
+                </CompatTableColumn>
+                <CompatTableColumn label="收货行（可选）" min-width="140">
                   <template #default="{ row }">
-                    <el-select v-model="row.receiveItemId" clearable placeholder="不指定" size="small" style="width: 100%">
-                      <el-option
+                    <CompatSelect v-model="row.receiveItemId" clearable placeholder="不指定" size="small" style="width: 100%">
+                      <CompatOption
                         v-for="r in row.receipts"
                         :key="r.receiveItemId"
                         :label="`${r.receiveNumber || r.receiveItemId} 剩 ${fmtQty(r.remainingQuantity)}`"
                         :value="r.receiveItemId"
                         :disabled="r.remainingQuantity <= 0"
                       />
-                    </el-select>
+                    </CompatSelect>
                   </template>
-                </el-table-column>
-                <el-table-column label="发票所列物料" min-width="130">
+                </CompatTableColumn>
+                <CompatTableColumn label="发票所列物料" min-width="130">
                   <template #default="{ row }">
-                    <el-select v-model="row.invoiceMaterialTypeId" size="small" filterable allow-create style="width: 100%">
-                      <el-option
+                    <CompatSelect v-model="row.invoiceMaterialTypeId" size="small" filterable allow-create style="width: 100%">
+                      <CompatOption
                         v-for="m in uploadMaterialOptions"
                         :key="m.value"
                         :label="m.label"
                         :value="m.value"
                       />
-                    </el-select>
+                    </CompatSelect>
                   </template>
-                </el-table-column>
-                <el-table-column label="本次数量" width="130">
+                </CompatTableColumn>
+                <CompatTableColumn label="本次数量" width="130">
                   <template #default="{ row }">
-                    <el-input-number
+                    <CompatInputNumber
                       v-model="row.quantity"
                       :min="0"
                       :max="lineMax(row)"
@@ -322,10 +322,10 @@
                       style="width: 100%"
                     />
                   </template>
-                </el-table-column>
-                <el-table-column label="发票行金额（含税）" width="150">
+                </CompatTableColumn>
+                <CompatTableColumn label="发票行金额（含税）" width="150">
                   <template #default="{ row }">
-                    <el-input-number
+                    <CompatInputNumber
                       v-model="row.amount"
                       :min="0"
                       :precision="2"
@@ -338,47 +338,47 @@
                       按采购价应开 ¥{{ formatAmount(round2(row.quantity * row.expectedUnitAmount)) }}
                     </div>
                   </template>
-                </el-table-column>
-              </el-table>
+                </CompatTableColumn>
+              </CompatTable>
               <div class="line-total" :class="{ 'line-total--diff': lineTotalDiffers }">
                 已填 {{ selectedUploadLines.length }} 行，行合计 ¥{{ formatAmount(uploadLineTotal) }}
                 <span v-if="lineTotalDiffers">，与发票金额不一致（不会自动相符）</span>
               </div>
             </template>
           </div>
-        </el-form-item>
-        <el-form-item label="OCR识别结果" prop="ocrRawResult">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="OCR识别结果" prop="ocrRawResult">
+          <CompatInput
             v-model="uploadForm.ocrRawResult"
             type="textarea"
             :rows="3"
             placeholder="可选：粘贴 OCR 识别原文"
           />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="uploadDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" :disabled="uploadLinesInvalid" @click="doUpload">上传</el-button>
+        <CompatButton @click="uploadDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="submitting" :disabled="uploadLinesInvalid" @click="doUpload">上传</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- 核对 Dialog (Rule 2: 含采购单号+供应商; Rule 3: 结果 dropdown) -->
-    <el-dialog
+    <CompatDialog
       v-model="reconcileDialogVisible"
       :title="`发票核对 — ${currentRow?.supplierName || ''} (${currentRow?.purchaseOrderNumber || ''})`"
       width="500px"
       :close-on-click-modal="false"
     >
       <div v-if="currentRow" class="dialog-context">
-        <el-descriptions :column="2" border size="small" style="margin-bottom: 16px">
-          <el-descriptions-item label="发票号">{{ currentRow.invoiceNumber }}</el-descriptions-item>
-          <el-descriptions-item label="采购单号">{{ currentRow.purchaseOrderNumber }}</el-descriptions-item>
-          <el-descriptions-item label="供应商">{{ currentRow.supplierName }}</el-descriptions-item>
-          <el-descriptions-item label="发票金额">
+        <CompatDescriptions :column="2" border size="small" style="margin-bottom: 16px">
+          <CompatDescriptionsItem label="发票号">{{ currentRow.invoiceNumber }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="采购单号">{{ currentRow.purchaseOrderNumber }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="供应商">{{ currentRow.supplierName }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="发票金额">
             {{ currentRow.amount !== null && currentRow.amount !== undefined ? `¥${formatAmount(currentRow.amount)}` : '—' }}
-          </el-descriptions-item>
-        </el-descriptions>
-        <el-alert
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
+        <CompatAlert
           v-if="!currentRow.lines || currentRow.lines.length === 0"
           type="warning"
           :closable="false"
@@ -386,7 +386,7 @@
           show-icon
           style="margin-bottom: 12px"
         />
-        <el-alert
+        <CompatAlert
           v-for="line in differenceLines(currentRow)"
           :key="line.id"
           type="error"
@@ -396,160 +396,184 @@
         />
       </div>
 
-      <el-form
+      <CompatForm
         ref="reconcileFormRef"
         :model="reconcileForm"
         :rules="reconcileRules"
         label-width="90px"
       >
         <!-- Rule 3: dropdown 而非自由文本 -->
-        <el-form-item label="核对结果" prop="reconcileStatus">
-          <el-select v-model="reconcileForm.reconcileStatus" placeholder="请选择核对结果" style="width: 100%">
-            <el-option
+        <CompatFormItem label="核对结果" prop="reconcileStatus">
+          <CompatSelect v-model="reconcileForm.reconcileStatus" placeholder="请选择核对结果" style="width: 100%">
+            <CompatOption
               :label="currentRow && lineDifferenceCount(currentRow) > 0 ? '相符 — 不可选：存在行级差异' : '三单相符 — 可结账'"
               value="MATCHED"
               :disabled="!!currentRow && lineDifferenceCount(currentRow) > 0"
             />
-            <el-option label="不符 — 需复查" value="MISMATCHED" />
-          </el-select>
-        </el-form-item>
-        <el-form-item
+            <CompatOption label="不符 — 需复查" value="MISMATCHED" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem
           v-if="reconcileForm.reconcileStatus === 'MISMATCHED'"
           label="差异原因"
           prop="note"
         >
-          <el-select v-model="reconcileForm.note" placeholder="请选择差异原因" style="width: 100%" allow-create filterable>
-            <el-option label="发票金额与采购单不符" value="发票金额与采购单不符" />
-            <el-option label="数量不符" value="数量不符" />
-            <el-option label="税率差异" value="税率差异" />
-            <el-option label="供应商开票错误" value="供应商开票错误" />
-            <el-option label="其他原因" value="其他原因" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="备注" prop="note" v-if="reconcileForm.reconcileStatus !== 'MISMATCHED'">
-          <el-input
+          <CompatSelect v-model="reconcileForm.note" placeholder="请选择差异原因" style="width: 100%" allow-create filterable>
+            <CompatOption label="发票金额与采购单不符" value="发票金额与采购单不符" />
+            <CompatOption label="数量不符" value="数量不符" />
+            <CompatOption label="税率差异" value="税率差异" />
+            <CompatOption label="供应商开票错误" value="供应商开票错误" />
+            <CompatOption label="其他原因" value="其他原因" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="备注" prop="note" v-if="reconcileForm.reconcileStatus !== 'MISMATCHED'">
+          <CompatInput
             v-model="reconcileForm.note"
             type="textarea"
             :rows="2"
             placeholder="核对备注（可选）"
           />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
 
       <template #footer>
-        <el-button @click="reconcileDialogVisible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="reconcileDialogVisible = false">取消</CompatButton>
+        <CompatButton
           :type="reconcileForm.reconcileStatus === 'MISMATCHED' ? 'danger' : 'success'"
           :loading="submitting"
           :disabled="!reconcileForm.reconcileStatus"
           @click="doReconcile"
         >
           确认核对
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- 详情 Dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="detailDialogVisible"
       :title="`发票详情 — ${currentRow?.invoiceNumber || ''}`"
       width="860px"
     >
       <div v-if="currentRow">
-        <el-descriptions :column="2" border>
-          <el-descriptions-item label="发票号">{{ currentRow.invoiceNumber }}</el-descriptions-item>
-          <el-descriptions-item label="采购单号">{{ currentRow.purchaseOrderNumber }}</el-descriptions-item>
-          <el-descriptions-item label="供应商">{{ currentRow.supplierName }}</el-descriptions-item>
-          <el-descriptions-item label="发票金额">
+        <CompatDescriptions :column="2" border>
+          <CompatDescriptionsItem label="发票号">{{ currentRow.invoiceNumber }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="采购单号">{{ currentRow.purchaseOrderNumber }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="供应商">{{ currentRow.supplierName }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="发票金额">
             {{ currentRow.amount !== null && currentRow.amount !== undefined ? `¥${formatAmount(currentRow.amount)}` : '—' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="状态">
-            <el-tag :type="statusTag(currentRow.reconcileStatus)" size="small">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="状态">
+            <CompatTag :type="statusTag(currentRow.reconcileStatus)" size="small">
               {{ statusLabel(currentRow.reconcileStatus) }}
-            </el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="核对备注" :span="2">{{ currentRow.reconcileNote || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="上传时间">{{ formatDate(currentRow.createdAt) }}</el-descriptions-item>
-          <el-descriptions-item label="更新时间">{{ formatDate(currentRow.updatedAt) }}</el-descriptions-item>
-          <el-descriptions-item label="OCR识别" :span="2">
-            <el-text v-if="currentRow.ocrRawResult" type="info" size="small" truncated>
+            </CompatTag>
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="核对备注" :span="2">{{ currentRow.reconcileNote || '—' }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="上传时间">{{ formatDate(currentRow.createdAt) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="更新时间">{{ formatDate(currentRow.updatedAt) }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="OCR识别" :span="2">
+            <CompatText v-if="currentRow.ocrRawResult" type="info" size="small" truncated>
               {{ currentRow.ocrRawResult }}
-            </el-text>
+            </CompatText>
             <span v-else>—</span>
-          </el-descriptions-item>
-        </el-descriptions>
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
 
         <h4 class="section-title">本票发票行</h4>
-        <el-table v-if="currentRow.lines && currentRow.lines.length" :data="currentRow.lines" size="small" border>
-          <el-table-column label="采购单行" width="90" prop="purchaseOrderItemId" />
-          <el-table-column label="发票物料" min-width="110">
+        <CompatTable v-if="currentRow.lines && currentRow.lines.length" :data="currentRow.lines" size="small" border>
+          <CompatTableColumn label="采购单行" width="90" prop="purchaseOrderItemId" />
+          <CompatTableColumn label="发票物料" min-width="110">
             <template #default="{ row }">{{ row.materialTypeId || '（同采购单行）' }}</template>
-          </el-table-column>
-          <el-table-column label="数量" width="100">
+          </CompatTableColumn>
+          <CompatTableColumn label="数量" width="100">
             <template #default="{ row }">{{ fmtQty(row.quantity) }} {{ row.unit }}</template>
-          </el-table-column>
-          <el-table-column label="金额 / 应开" width="170">
+          </CompatTableColumn>
+          <CompatTableColumn label="金额 / 应开" width="170">
             <template #default="{ row }">
               ¥{{ formatAmount(row.amount) }} / {{ row.expectedAmount === null ? '—' : `¥${formatAmount(row.expectedAmount)}` }}
             </template>
-          </el-table-column>
-          <el-table-column label="逐行核对" min-width="200">
+          </CompatTableColumn>
+          <CompatTableColumn label="逐行核对" min-width="200">
             <template #default="{ row }">
-              <el-tag :type="lineStatusTag(row.matchStatus)" size="small">{{ lineStatusLabel(row.matchStatus) }}</el-tag>
+              <CompatTag :type="lineStatusTag(row.matchStatus)" size="small">{{ lineStatusLabel(row.matchStatus) }}</CompatTag>
               <span v-if="row.matchNote" class="line-note">{{ row.matchNote }}</span>
             </template>
-          </el-table-column>
-        </el-table>
-        <el-empty v-else description="这张票登记时没有逐行资料" :image-size="48" />
+          </CompatTableColumn>
+        </CompatTable>
+        <CompatEmpty v-else description="这张票登记时没有逐行资料" :image-size="48" />
 
         <h4 class="section-title">
           采购单逐行开票进度
-          <el-tag v-if="detailMatch" :type="detailMatch.fullyMatched ? 'success' : 'warning'" size="small">
+          <CompatTag v-if="detailMatch" :type="detailMatch.fullyMatched ? 'success' : 'warning'" size="small">
             {{ detailMatch.fullyMatched ? '已全部核对' : '有未开 / 部分开票的行' }}
-          </el-tag>
+          </CompatTag>
         </h4>
-        <el-alert v-if="detailMatchError" type="error" :closable="false" :title="detailMatchError" show-icon />
-        <el-table v-else v-loading="detailMatchLoading" :data="detailMatch?.lines || []" size="small" border>
-          <el-table-column label="物料" min-width="110">
+        <CompatAlert v-if="detailMatchError" type="error" :closable="false" :title="detailMatchError" show-icon />
+        <CompatTable v-else :loading="detailMatchLoading" :data="detailMatch?.lines || []" size="small" border>
+          <CompatTableColumn label="物料" min-width="110">
             <template #default="{ row }">{{ row.materialName || row.materialTypeId }}</template>
-          </el-table-column>
-          <el-table-column label="订购" width="90">
+          </CompatTableColumn>
+          <CompatTableColumn label="订购" width="90">
             <template #default="{ row }">{{ fmtQty(row.orderedQuantity) }} {{ row.unit }}</template>
-          </el-table-column>
-          <el-table-column label="有效收货" width="90">
+          </CompatTableColumn>
+          <CompatTableColumn label="有效收货" width="90">
             <template #default="{ row }">{{ fmtQty(row.receivedQuantity) }}</template>
-          </el-table-column>
-          <el-table-column label="退货" width="80">
+          </CompatTableColumn>
+          <CompatTableColumn label="退货" width="80">
             <template #default="{ row }">{{ fmtQty(row.returnedQuantity) }}</template>
-          </el-table-column>
-          <el-table-column label="已开（核对中+已核对）" width="150">
+          </CompatTableColumn>
+          <CompatTableColumn label="已开（核对中+已核对）" width="150">
             <template #default="{ row }">{{ fmtQty(row.invoicedQuantity) }}（已核对 {{ fmtQty(row.matchedQuantity) }}）</template>
-          </el-table-column>
-          <el-table-column label="还可开" width="90">
+          </CompatTableColumn>
+          <CompatTableColumn label="还可开" width="90">
             <template #default="{ row }">{{ fmtQty(row.remainingQuantity) }}</template>
-          </el-table-column>
-          <el-table-column label="状态" min-width="120">
+          </CompatTableColumn>
+          <CompatTableColumn label="状态" min-width="120">
             <template #default="{ row }">
-              <el-tag :type="poLineStatusTag(row.status)" size="small">{{ poLineStatusLabel(row.status) }}</el-tag>
+              <CompatTag :type="poLineStatusTag(row.status)" size="small">{{ poLineStatusLabel(row.status) }}</CompatTag>
               <div v-if="row.blocker" class="line-blocker">{{ row.blocker }}</div>
             </template>
-          </el-table-column>
-        </el-table>
+          </CompatTableColumn>
+        </CompatTable>
       </div>
       <template #footer>
-        <el-button @click="detailDialogVisible = false">关闭</el-button>
+        <CompatButton @click="detailDialogVisible = false">关闭</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import type { FormInstance, FormRules } from 'element-plus'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCol,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatRow,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatText,
+  type CompatFormInstance,
+  type CompatFormRules,
+} from '@/components/compat'
+import { useProcurementFeedback } from '../procurementFeedback'
 import { get, post, put } from '@/api/request'
 import { useAuthStore } from '@/store/modules/auth'
 import { usePermissionStore } from '@/store/modules/permission'
+
+const { notify } = useProcurementFeedback()
 
 // ─── 类型定义 ───────────────────────────────────────────────
 type InvoiceStatus = 'PENDING' | 'MATCHED' | 'MISMATCHED'
@@ -625,8 +649,8 @@ interface MatchStatus {
 interface UploadLineDraft extends MatchLine {
   receiveItemId: number | null
   invoiceMaterialTypeId: string
-  quantity: number | null
-  amount: number | null
+  quantity: number | null | undefined
+  amount: number | null | undefined
 }
 
 interface PendingInvoiceOrder {
@@ -674,12 +698,12 @@ const detailDialogVisible = ref(false)
 const currentRow = ref<InvoiceRow | null>(null)
 
 // 上传表单
-const uploadFormRef = ref<FormInstance>()
+const uploadFormRef = ref<CompatFormInstance>()
 interface UploadInvoiceForm {
   purchaseOrderId: string
   supplierId: string
   invoiceNumber: string
-  amount: number | null
+  amount: number | null | undefined
   ocrRawResult: string
 }
 const uploadForm = ref<UploadInvoiceForm>({
@@ -689,7 +713,7 @@ const uploadForm = ref<UploadInvoiceForm>({
   amount: null,
   ocrRawResult: ''
 })
-const uploadRules: FormRules = {
+const uploadRules: CompatFormRules = {
   purchaseOrderId: [{ required: true, message: '请填写采购单 ID', trigger: 'blur' }],
   supplierId: [{ required: true, message: '请填写供应商 ID', trigger: 'blur' }],
   invoiceNumber: [{ required: true, message: '请填写发票号', trigger: 'blur' }],
@@ -700,9 +724,9 @@ const uploadRules: FormRules = {
 }
 
 // 核对表单
-const reconcileFormRef = ref<FormInstance>()
+const reconcileFormRef = ref<CompatFormInstance>()
 const reconcileForm = ref({ reconcileStatus: '', note: '' })
-const reconcileRules: FormRules = {
+const reconcileRules: CompatFormRules = {
   reconcileStatus: [{ required: true, message: '请选择核对结果', trigger: 'change' }]
 }
 
@@ -987,9 +1011,8 @@ async function doUpload() {
       })
       if (res.success) {
         const status = (res.data as { reconcileStatus?: string } | null)?.reconcileStatus
-        ElMessage({
+        notify.success({
           message: status === 'MATCHED' ? '发票已登记，逐行三单相符' : '发票已登记，待人工核对',
-          type: 'success',
           duration: 3000,
         })
         uploadDialogVisible.value = false
@@ -997,7 +1020,7 @@ async function doUpload() {
         fetchReminders()
         fetchPendingOrders()
       } else {
-        ElMessage({ message: res.message || '上传失败', type: 'error', duration: 0, showClose: true })
+        notify.error({ message: res.message || '上传失败', duration: 0, showClose: true })
       }
     } catch (err: unknown) {
       // 超开 409 的原因和剩余量留在弹窗里，紧挨着要改的行
@@ -1040,15 +1063,15 @@ async function doReconcile() {
         }
       )
       if (res.success) {
-        ElMessage({ message: '发票核对完成', type: 'success', duration: 3000 })
+        notify.success({ message: '发票核对完成', duration: 3000 })
         reconcileDialogVisible.value = false
         fetchData()
       } else {
-        ElMessage({ message: res.message || '核对失败', type: 'error', duration: 0, showClose: true })
+        notify.error({ message: res.message || '核对失败', duration: 0, showClose: true })
       }
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '核对失败，请检查网络'
-      ElMessage({ message: msg, type: 'error', duration: 0, showClose: true })
+      notify.error({ message: msg, duration: 0, showClose: true })
     } finally {
       submitting.value = false
     }
@@ -1083,7 +1106,7 @@ onMounted(() => {
 <style scoped>
 .page-container {
   padding: 20px;
-  background: #F4F6F9;
+  background: var(--cs-bg);
   min-height: 100%;
 }
 
@@ -1094,20 +1117,20 @@ onMounted(() => {
 .page-title {
   font-size: 20px;
   font-weight: 600;
-  color: #1B65A8;
+  color: var(--cs-primary);
   margin: 0 0 4px;
 }
 
 .page-subtitle {
   font-size: 13px;
-  color: #909399;
+  color: var(--cs-muted);
   margin: 0;
 }
 
 .reminder-card {
   border-radius: 10px;
   margin-bottom: 16px;
-  border-color: #F0A030;
+  border-color: var(--cs-warning);
   box-shadow: 0 2px 12px rgba(240, 160, 48, 0.1);
 }
 
@@ -1133,7 +1156,7 @@ onMounted(() => {
 }
 
 .price-hidden {
-  color: #C0C4CC;
+  color: var(--cs-border);
   font-style: italic;
 }
 
@@ -1143,10 +1166,10 @@ onMounted(() => {
 
 .po-input-row { display: flex; gap: 8px; width: 100%; }
 .upload-lines { width: 100%; }
-.line-total { margin-top: 8px; font-size: 13px; color: #606266; }
-.line-total--diff { color: #E6A23C; }
-.line-expected { font-size: 12px; color: #909399; margin-top: 2px; }
-.line-blocker { color: #F56C6C; font-size: 12px; }
-.line-note { margin-left: 6px; font-size: 12px; color: #606266; }
+.line-total { margin-top: 8px; font-size: 13px; color: var(--cs-muted); }
+.line-total--diff { color: var(--cs-warning); }
+.line-expected { font-size: 12px; color: var(--cs-muted); margin-top: 2px; }
+.line-blocker { color: var(--cs-danger); font-size: 12px; }
+.line-note { margin-left: 6px; font-size: 12px; color: var(--cs-muted); }
 .section-title { margin: 16px 0 8px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
 </style>

@@ -52,11 +52,18 @@ vi.mock('@/api/supplierManagement', () => ({
   listSupplierMaterials: (...args: unknown[]) => harness.listSupplierMaterials(...args),
   listSupplierPurchaseSpecs: (...args: unknown[]) => harness.listSupplierPurchaseSpecs(...args),
 }));
-vi.mock('element-plus', () => ({
-  ElMessage: Object.assign((...a: unknown[]) => harness.message(...a), {
-    success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn(),
+vi.mock('../../procurementFeedback', () => ({
+  useProcurementFeedback: () => ({
+    notify: {
+      success: vi.fn(),
+      warning: (...a: unknown[]) => harness.message(...a),
+      error: (...a: unknown[]) => harness.message(...a),
+      info: vi.fn(),
+    },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
   }),
-  ElMessageBox: { confirm: vi.fn().mockResolvedValue('confirm') },
 }));
 
 import PurchaseOrderList from '../list.vue';
@@ -72,10 +79,6 @@ interface FormItem {
   taxRate?: number | null;
 }
 
-vi.mock('@/components/compat/messages', async () => {
-  const { ElMessage, ElMessageBox } = await import('element-plus');
-  return { useCompatMessages: () => ({ ElMessage, ElMessageBox }) };
-});
 interface Vm {
   handleAiFill: (params: Record<string, unknown>) => Promise<void>;
   openEditDialog: (id: string) => Promise<void>;

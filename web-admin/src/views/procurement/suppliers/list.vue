@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { useProcurementFeedback } from '../procurementFeedback';
+const { notify, promptBox } = useProcurementFeedback();
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
@@ -163,7 +164,7 @@ async function submitCreate(): Promise<void> {
   creating.value = true;
   try {
     const created = await createSupplier(factoryId.value, normalizeSupplierPayload(createForm));
-    ElMessage.success('供应商已创建');
+    notify.success('供应商已创建');
     createVisible.value = false;
     await loadData();
   } finally {
@@ -181,13 +182,13 @@ async function changeStatus(supplier: SupplierRecord): Promise<void> {
   const active = supplierStatus(supplier) !== 'ACTIVE';
   const action = active ? '恢复合作' : '暂停合作';
   try {
-    const result = await ElMessageBox.prompt(
+    const result = await promptBox(
       active ? '恢复后可继续创建采购业务，请填写原因。' : '暂停后禁止新增采购业务，历史记录仍可查看，请填写原因。',
       action,
       { inputPlaceholder: `请输入${action}原因`, inputValidator: (value) => Boolean(value?.trim()) || '原因不能为空' },
     );
     await updateSupplierStatus(factoryId.value, supplier, active, result.value);
-    ElMessage.success(`${action}成功`);
+    notify.success(`${action}成功`);
     await loadData();
   } catch (error) {
     if (error !== 'cancel' && error !== 'close') console.error('Supplier status update failed', error);
@@ -201,7 +202,7 @@ function handleRowCommand(command: string, supplier: SupplierRecord): void {
 
 async function handleDownloadTemplate(): Promise<void> {
   await downloadSupplierTemplate(factoryId.value);
-  ElMessage.success('供应商标准模板已下载');
+  notify.success('供应商标准模板已下载');
 }
 </script>
 

@@ -36,9 +36,13 @@ vi.mock('@/api/request', () => ({
 }));
 vi.mock('@/api/documentTrace', () => ({ getPurchaseOrderDocumentTrace: vi.fn() }));
 vi.mock('@/demo/f006NativeBridge', () => ({ useNativeDemoAdapters: vi.fn() }));
-vi.mock('element-plus', () => ({
-  ElMessage: Object.assign(vi.fn(), { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() }),
-  ElMessageBox: { confirm: vi.fn().mockResolvedValue('confirm') },
+vi.mock('../../procurementFeedback', () => ({
+  useProcurementFeedback: () => ({
+    notify: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 
 import PurchaseOrderDetail from '../detail.vue';
@@ -98,13 +102,13 @@ function mountDetail() {
   return shallowMount(PurchaseOrderDetail, {
     global: {
       stubs: {
-        ElTable: ElTableStub,
-        ElTableColumn: ElTableColumnStub,
-        ElDescriptions: PassThrough('ElDescriptions'),
-        ElDescriptionsItem: DescriptionsItemStub,
-        ElCard: PassThrough('ElCard'),
-        ElCollapse: PassThrough('ElCollapse'),
-        ElCollapseItem: PassThrough('ElCollapseItem'),
+        CompatTable: ElTableStub,
+        CompatTableColumn: ElTableColumnStub,
+        CompatDescriptions: PassThrough('CompatDescriptions'),
+        CompatDescriptionsItem: DescriptionsItemStub,
+        UCard: PassThrough('UCard'),
+        CompatCollapse: PassThrough('CompatCollapse'),
+        CompatCollapseItem: PassThrough('CompatCollapseItem'),
       },
     },
   });

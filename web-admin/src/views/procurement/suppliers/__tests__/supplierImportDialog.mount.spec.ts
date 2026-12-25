@@ -29,8 +29,13 @@ vi.mock('../supplierImport', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   parseSupplierWorkbook: api.parseSupplierWorkbook,
 }));
-vi.mock('element-plus', () => ({
-  ElMessage: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() },
+vi.mock('../../procurementFeedback', () => ({
+  useProcurementFeedback: () => ({
+    notify: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 
 import SupplierImportDialog from '../SupplierImportDialog.vue';

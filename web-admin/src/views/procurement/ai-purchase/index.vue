@@ -2,8 +2,8 @@
 import { CompatInput } from '@/components/compat';
 
 import { CompatAlert, CompatDatePicker, CompatForm, CompatFormItem, CompatOption, CompatSelect } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useProcurementFeedback } from '../procurementFeedback';
+const { notify } = useProcurementFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -225,7 +225,7 @@ async function submitPreview(): Promise<void> {
     || (grantId.value && ['PENDING', 'UNKNOWN', 'EXECUTING', 'RECOVERY_ERROR'].includes(recoveryState.value))
     || !factoryId.value || !recoveryReady.value || recoveryLoading.value) return;
   if (!form.value.supplierId || !form.value.materialTypeId || !form.value.quantity || !form.value.unitPrice || !form.value.amountCap) {
-    ElMessage.warning(t('procurement.ai_purchase_index.message_900a980336c9'));
+    notify.warning(t('procurement.ai_purchase_index.message_900a980336c9'));
     return;
   }
   loading.value = true;
@@ -247,7 +247,7 @@ async function submitPreview(): Promise<void> {
     recoveryVersion.value = null;
     previewResponse.value = response;
     localStorage.setItem(storageKey.value, JSON.stringify({ grantId: id }));
-  } catch (error) { if (isCurrent(scope, run)) ElMessage.error(error instanceof Error ? error.message : t('procurement.ai_purchase_index.message_7470023ef1d0')); }
+  } catch (error) { if (isCurrent(scope, run)) notify.error(error instanceof Error ? error.message : t('procurement.ai_purchase_index.message_7470023ef1d0')); }
   finally { if (isCurrent(scope, run)) loading.value = false; }
 }
 
@@ -309,7 +309,7 @@ async function authorizeLater(): Promise<void> {
     recoveryVersion.value = outcome.version ?? null;
     previewResponse.value = null;
     blockedReason.value = t('procurement.ai_purchase_index.text_fcbc3109e641');
-    ElMessage.success(t('procurement.ai_purchase_index.message_0beb0fc62ff7'));
+    notify.success(t('procurement.ai_purchase_index.message_0beb0fc62ff7'));
   } catch (error) {
     if (!isCurrent(scope, run)) return;
     recoveryState.value = 'UNKNOWN';

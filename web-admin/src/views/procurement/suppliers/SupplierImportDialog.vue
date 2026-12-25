@@ -122,7 +122,8 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import { useProcurementFeedback } from '../procurementFeedback';
+const { notify } = useProcurementFeedback();
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { badgeColor, type ElementTagType } from '@/utils/csBadge';
 import {
@@ -243,7 +244,7 @@ async function handleFile(file: File): Promise<void> {
     localRows.value = mappedSupplierRows(table, mapping.value);
   } catch (error) {
     resetFile();
-    ElMessage.error((error as Error).message);
+    notify.error((error as Error).message);
   }
 }
 
@@ -279,7 +280,7 @@ async function buildPreview(): Promise<void> {
 async function confirmImport(): Promise<void> {
   if (!preview.value || !selectedValidRows.value.length) return;
   if (selectedValidRows.value.length > MAX_CONFIRM_ROWS) {
-    ElMessage.warning(`单次最多确认 ${MAX_CONFIRM_ROWS} 条，请减少勾选数量后重试`);
+    notify.warning(`单次最多确认 ${MAX_CONFIRM_ROWS} 条，请减少勾选数量后重试`);
     return;
   }
   confirming.value = true;
@@ -290,7 +291,7 @@ async function confirmImport(): Promise<void> {
       idempotencyKey: `supplier-import:${preview.value.fileDigest}:${rowKey}`,
       rows: selectedValidRows.value.flatMap((row) => row.data ? [row.data] : []),
     });
-    ElMessage.success(`导入完成：新增 ${result.createdCount}，跳过 ${result.skippedCount}，失败 ${result.failedCount}`);
+    notify.success(`导入完成：新增 ${result.createdCount}，跳过 ${result.skippedCount}，失败 ${result.failedCount}`);
     emit('imported');
     emit('update:modelValue', false);
   } finally {

@@ -7,8 +7,14 @@ const io = vi.hoisted(() => ({ create: vi.fn(), confirm: vi.fn() }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006', factoryType: 'RESTAURANT' }) }));
 vi.mock('@/api/request', () => ({ get: vi.fn() }));
 vi.mock('@/api/purchaseRequisition', () => ({ createRequisition: io.create }));
-vi.mock('element-plus', () => ({ ElMessage: { warning: vi.fn(), success: vi.fn() } }));
-vi.mock('@/components/compat/messages', () => ({ useCompatMessages: () => ({ ElMessageBox: { confirm: io.confirm } }) }));
+vi.mock('../../procurementFeedback', () => ({
+  useProcurementFeedback: () => ({
+    notify: { warning: vi.fn(), success: vi.fn(), error: vi.fn(), info: vi.fn() },
+    confirmBox: io.confirm,
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 const modal = defineComponent({
   setup: (_props, { slots }) => () => h('section', [slots.body?.(), slots.footer?.()]),

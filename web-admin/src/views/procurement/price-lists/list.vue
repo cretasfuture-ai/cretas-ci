@@ -6,7 +6,8 @@ import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post, del } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { useProcurementFeedback } from '../procurementFeedback';
+const { notify, confirmBox } = useProcurementFeedback();
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { formatAmount } from '@/utils/tableFormatters';
 import type { TableRow } from '@/types/api';
@@ -146,7 +147,7 @@ async function loadData() {
       pagination.value.total = res.data.totalElements || 0;
       pagination.value.page = 1;
     } else if (res.success === false) {
-      ElMessage.error(res.message || '加载价格表失败');
+      notify.error(res.message || '加载价格表失败');
     }
   } catch { /* axios interceptor already displayed error toast */ }
   finally { loading.value = false; }
@@ -182,18 +183,18 @@ async function handleCreate() {
       name: name.trim(),
       effectiveTo: form.value.effectiveTo || null,
     });
-    if (res.success) { ElMessage.success('创建成功'); dialogVisible.value = false; loadData(); }
-    else { ElMessage.error(res.message || '创建失败'); }
+    if (res.success) { notify.success('创建成功'); dialogVisible.value = false; loadData(); }
+    else { notify.error(res.message || '创建失败'); }
   } catch { /* axios interceptor already displayed error toast */ }
   finally { creating.value = false; }
 }
 
 async function handleDelete(id: string) {
   try {
-    await ElMessageBox.confirm('确认删除此价格表？', '提示');
+    await confirmBox('确认删除此价格表？', '提示');
     const res = await del(`/${factoryId.value}/price-lists/${id}`);
-    if (res.success) { ElMessage.success('删除成功'); loadData(); }
-    else { ElMessage.error(res.message || '删除失败'); }
+    if (res.success) { notify.success('删除成功'); loadData(); }
+    else { notify.error(res.message || '删除失败'); }
   } catch (error) { /* axios interceptor handles API errors; cancel from MessageBox is silent */ }
 }
 

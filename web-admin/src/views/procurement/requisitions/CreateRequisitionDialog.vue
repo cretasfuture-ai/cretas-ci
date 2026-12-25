@@ -2,7 +2,7 @@
 import OrderQuantityField from '@/views/procurement/orders/OrderQuantityField.vue';
 import { confirmPastDelivery, quantityIsValid } from '@/views/procurement/orders/orderEntryValidation';
 import { useT } from '@/i18n-pilot/useT';
-import { useCompatMessages } from '@/components/compat/messages';
+import { useProcurementFeedback } from '../procurementFeedback';
 import CsDateField from '@/components/cs/CsDateField.vue';
 /**
  * 新建请购单 dialog — Sprint 6 W2-A.
@@ -18,7 +18,6 @@ import CsDateField from '@/components/cs/CsDateField.vue';
  *   - 提交按 :disabled 控制 (必填校验失败时 disable)
  */
 import { ref, reactive, computed, watch } from 'vue';
-import { ElMessage } from 'element-plus';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
 import { usePinyinFilter } from '@/utils/pinyinSearch';
@@ -47,7 +46,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useT();
-const { ElMessageBox } = useCompatMessages();
+const { notify, confirmBox } = useProcurementFeedback();
 const authStore = useAuthStore();
 const factoryId = computed(() => authStore.factoryId);
 const isRestaurant = computed(() => authStore.factoryType === 'RESTAURANT');
@@ -126,7 +125,7 @@ const materials = ref<Material[]>([]);
 // 所以 `海天` `haitian` `ht` 都能找到 `13.9kg海天草菇老抽`。
 // ⛔ 不在这里再抄一份匹配逻辑 —— 那个文件头部已经把「两份会漂」登记在案, 并且
 //    明写了物料下拉是它预期要推广到的场景之一。
-// ⚠️ 用了 `:filter-method` 之后 el-select 会**关掉内建的字面过滤**,
+// ⚠️ 用了 `:filter-method` 之后下拉组件会**关掉内建的字面过滤**,
 //    过滤结果必须自己维护并喂给 v-for (见 usePinyinFilter 内部注释) ⇒ 下面用 filteredMaterials。
 const materialFilter = usePinyinFilter(
   () => materials.value,
@@ -139,11 +138,11 @@ const materialSearch = materialFilter.query;
 const filteredMaterials = materialFilter.filtered;
 
 // 🔴 空态文案要挂 `no-data-text`, ⛔ 不能只挂 `no-match-text`。
-// 读过 element-plus 2.13.0 的 useSelect.mjs `emptyText`:
-//     filterable && inputValue && states.options.size > 0 && filteredCount === 0 → noMatchText
-//     states.options.size === 0                                                  → noDataText
-// `states.options` 数的是**真正渲染出来的 <el-option> 组件**。我们用 filter-method
-// 自己过滤 v-for 列表 ⇒ 没命中时**一个 el-option 都不渲染** ⇒ options.size === 0
+// 读过原有 select 实现的 `emptyText` 语义:
+//     filterable && inputValue && options.size > 0 && filteredCount === 0 → noMatchText
+//     options.size === 0                                                  → noDataText
+// `options` 数的是真正渲染出来的选项组件。我们用 filter-method
+// 自己过滤 v-for 列表 ⇒ 没命中时一个选项都不渲染 ⇒ options.size === 0
 // ⇒ 走的是 **noDataText** 那一支, noMatchText 永远到不了。
 // (只挂 noMatchText 就是「机制在、没接上」—— 文案写了但用户永远看不到。)
 // ⇒ 两个都挂同一份文案, 由 query 是否为空区分「搜不到」和「本来就没有」。
@@ -200,7 +199,7 @@ function onMaterialChange(row: FormItemRow) {
   }
 }
 
-// 单位允许手输新值（原 el-select allow-create）：USelectMenu create-item 触发后直接写回该行
+// 单位允许手输新值（原下拉 allow-create）：USelectMenu create-item 触发后直接写回该行
 function onUnitCreate(row: FormItemRow, name: string) {
   row.unit = name;
 }
@@ -227,12 +226,12 @@ async function handleCreate() {
   if (!canSubmit.value || submitting.value || !factoryId.value) return;
   const invalidQtyIndex = form.items.findIndex(item => !quantityIsValid(item.quantity, 0));
   if (invalidQtyIndex >= 0) {
-    ElMessage.warning(t('validation.order.rowPositiveQuantity', { row: invalidQtyIndex + 1 }));
+    notify.warning(t('validation.order.rowPositiveQuantity', { row: invalidQtyIndex + 1 }));
     return;
   }
   submitting.value = true;
   try {
-    if (!await confirmPastDelivery(form.expectedDate, ElMessageBox.confirm)) return;
+    if (!await confirmPastDelivery(form.expectedDate, confirmBox)) return;
     const requestedItems: RequisitionItem[] = form.items.map((it) => ({
       materialTypeId: it.materialTypeId,
       materialName: it.materialName || null,
@@ -250,11 +249,11 @@ async function handleCreate() {
     const res = await createRequisition(factoryId.value, payload);
     if (res?.success) {
       const created = res.data;
-      ElMessage.success(`${createdMessagePrefix.value} ${created?.requisitionNumber || ''}`);
+      notify.success(`${createdMessagePrefix.value} ${created?.requisitionNumber || ''}`);
       visible.value = false;
       emit('created');
     } else {
-      ElMessage.error(res?.message || '创建失败');
+      notify.error(res?.message || '创建失败');
     }
   } catch (e) {
     // Interceptor shows toast; log for dev

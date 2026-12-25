@@ -9,8 +9,14 @@ vi.mock('vue-router', () => ({ useRouter: () => ({ push: io.push }) }))
 vi.mock('@/api/request', () => ({ get: io.get, post: io.post }))
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'TEST', user: { id: 1 }, currentRole: 'factory_super_admin' }) }))
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canWrite: () => true, canAccess: () => io.warehouse }) }))
-vi.mock('element-plus', async (original) => ({ ...await original<typeof import('element-plus')>(), ElMessage: io.message, ElMessageBox: { confirm: io.confirm } }))
-vi.mock('@/components/compat/messages', () => ({ useCompatMessages: () => ({ ElMessage: io.message, ElMessageBox: { confirm: io.confirm } }) }))
+vi.mock('../../procurementFeedback', () => ({
+  useProcurementFeedback: () => ({
+    notify: { success: io.message, error: io.message, warning: io.message, info: io.message },
+    confirmBox: io.confirm,
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}))
 import Exceptions from '../list.vue'
 
 const row = { id: 'exception-1', exceptionNumber: 'EX-1', purchaseOrderId: 'po-original', supplierId: 'supplier-1', materialName: '面粉', exceptionType: 'UNDER_RECEIVE', exceptionQty: 2, unit: '箱', status: 'RESOLVED', decision: 'REQUEST_RESUPPLY', ownerUserId: 1, returnOrderId: null }
@@ -69,6 +75,6 @@ describe('补货决定继续原采购单收货', () => {
     expect(io.post).toHaveBeenCalledOnce()
     expect(io.push).not.toHaveBeenCalled(); expect(io.confirm).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('确认处理')
-    expect(io.message).toHaveBeenCalledWith(expect.objectContaining({ message: '异常单已处理', type: 'error' }))
+    expect(io.message).toHaveBeenCalledWith(expect.objectContaining({ message: '异常单已处理', duration: 0, showClose: true }))
   })
 })

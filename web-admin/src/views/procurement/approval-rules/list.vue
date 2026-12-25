@@ -10,7 +10,8 @@
  * 评估: 任一条件触发 → PENDING_FINANCE_REVIEW. 都不触发 → APPROVED.
  */
 import { ref, computed, onMounted, reactive } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { useProcurementFeedback } from '../procurementFeedback';
+const { notify, confirmBox } = useProcurementFeedback();
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { get, post, put, del } from '@/api/request';
 import { getFactoryId } from '@/api/smartbi/common';
@@ -69,7 +70,7 @@ const factoryId = computed(() => {
 
 async function loadRules() {
   if (!factoryId.value) {
-    ElMessage.error('未登录或工厂 ID 缺失');
+    notify.error('未登录或工厂 ID 缺失');
     return;
   }
   loading.value = true;
@@ -77,7 +78,7 @@ async function loadRules() {
     const resp = await get<ApprovalRule[]>(`/${factoryId.value}/purchase-approval-rules`);
     rules.value = resp?.data ?? [];
   } catch (e) {
-    ElMessage.error('加载规则失败: ' + (e instanceof Error ? e.message : String(e)));
+    notify.error('加载规则失败: ' + (e instanceof Error ? e.message : String(e)));
   } finally {
     loading.value = false;
   }
@@ -112,41 +113,41 @@ async function handleSave() {
     };
     if (editingId.value) {
       await put(`/${factoryId.value}/purchase-approval-rules/${editingId.value}`, payload);
-      ElMessage.success('规则更新成功');
+      notify.success('规则更新成功');
     } else {
       await post(`/${factoryId.value}/purchase-approval-rules`, payload);
-      ElMessage.success('规则创建成功');
+      notify.success('规则创建成功');
     }
     dialogVisible.value = false;
     await loadRules();
   } catch (e) {
-    ElMessage.error('保存失败: ' + (e instanceof Error ? e.message : String(e)));
+    notify.error('保存失败: ' + (e instanceof Error ? e.message : String(e)));
   }
 }
 
 async function handleToggle(row: ApprovalRule) {
   try {
     await post(`/${factoryId.value}/purchase-approval-rules/${row.id}/toggle`, {});
-    ElMessage.success(row.enabled ? '规则已禁用' : '规则已启用');
+    notify.success(row.enabled ? '规则已禁用' : '规则已启用');
     await loadRules();
   } catch (e) {
-    ElMessage.error('操作失败: ' + (e instanceof Error ? e.message : String(e)));
+    notify.error('操作失败: ' + (e instanceof Error ? e.message : String(e)));
   }
 }
 
 async function handleDelete(row: ApprovalRule) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确定删除规则「${row.ruleName}」? 删除后此工厂将使用系统默认 (10% 偏差, 无金额阈值).`,
       '确认删除',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
     );
     await del(`/${factoryId.value}/purchase-approval-rules/${row.id}`);
-    ElMessage.success('规则已删除');
+    notify.success('规则已删除');
     await loadRules();
   } catch (e) {
     if (e === 'cancel' || (e as Error)?.message === 'cancel') return;
-    ElMessage.error('删除失败: ' + (e instanceof Error ? e.message : String(e)));
+    notify.error('删除失败: ' + (e instanceof Error ? e.message : String(e)));
   }
 }
 

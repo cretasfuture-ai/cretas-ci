@@ -20,9 +20,27 @@
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatLink,
+  CompatOption,
+  CompatRadio,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useProcurementFeedback } from '../procurementFeedback';
 import { buildSupplierPricePayload, type SupplierPriceForm } from './quotePayload';
-import { Refresh } from '@element-plus/icons-vue';
 import {
   getInquiry,
   submitInquiry,
@@ -41,6 +59,7 @@ import { listActiveSuppliers, type SupplierRecord } from '@/api/supplierManageme
 const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
+const { notify, confirmBox } = useProcurementFeedback();
 
 const inquiryId = computed(() => String(route.params.id));
 const factoryId = computed(() => authStore.factoryId);
@@ -126,7 +145,7 @@ async function loadSuppliers() {
 async function doSubmit() {
   if (!factoryId.value || !quote.value) return;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认提交核价单 ${quote.value.inquiryNumber} 询价?`,
       '提交询价',
       { type: 'warning' },
@@ -136,7 +155,7 @@ async function doSubmit() {
   }
   const res = await submitInquiry(factoryId.value, inquiryId.value);
   if (res.success) {
-    ElMessage.success(res.message || '已提交询价');
+    notify.success(res.message || '已提交询价');
     load();
   }
 }
@@ -144,7 +163,7 @@ async function doSubmit() {
 async function doCancel() {
   if (!factoryId.value || !quote.value) return;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认取消核价单 ${quote.value.inquiryNumber}? 取消后不可恢复.`,
       '取消核价单',
       { type: 'warning' },
@@ -154,7 +173,7 @@ async function doCancel() {
   }
   const res = await cancelInquiry(factoryId.value, inquiryId.value);
   if (res.success) {
-    ElMessage.success(res.message || '已取消');
+    notify.success(res.message || '已取消');
     load();
   }
 }
@@ -166,11 +185,11 @@ function openAddPrice() {
 async function submitAddPrice() {
   if (!factoryId.value || !quote.value) return;
   if (!addPriceForm.value.supplierId) {
-    ElMessage.warning('请选择供应商');
+    notify.warning('请选择供应商');
     return;
   }
   if (!addPriceForm.value.unitPrice || addPriceForm.value.unitPrice <= 0) {
-    ElMessage.warning('未税单价必须 > 0');
+    notify.warning('未税单价必须 > 0');
     return;
   }
   addPriceSubmitting.value = true;
@@ -181,7 +200,7 @@ async function submitAddPrice() {
       buildSupplierPricePayload(addPriceForm.value),
     );
     if (res.success) {
-      ElMessage.success(res.message || '报价提交成功');
+      notify.success(res.message || '报价提交成功');
       openAddPrice();
       load();
     }
@@ -194,14 +213,14 @@ async function doSelectAndConvert() {
   if (!factoryId.value || !quote.value) return;
   const selected = selectedRow.value;
   if (!selected) {
-    ElMessage.warning('请先勾选一条可选定的报价');
+    notify.warning('请先勾选一条可选定的报价');
     return;
   }
   const target = fillsExistingDraft.value
     ? '回填发起比价的采购草稿 (不新建采购单)'
     : '生成采购单';
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `核价单 ${quote.value.inquiryNumber}: 选定「${selected.supplierName || selected.supplierId}」` +
         ` 未税单价 ${formatPrice(selected.unitPrice)}/${selected.quotedUnit}、税率 ${selected.taxRate}%，` +
         `${target}? 重复点击会被服务端拒绝。`,
@@ -218,7 +237,7 @@ async function doSelectAndConvert() {
       selectedSupplierId: selected.supplierId,
     });
     if (res.success && res.data) {
-      ElMessage.success(res.message || `已写入采购单 ${res.data.orderNumber}`);
+      notify.success(res.message || `已写入采购单 ${res.data.orderNumber}`);
     }
   } finally {
     convertSubmitting.value = false;
@@ -265,69 +284,71 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="inquiry-quote-detail" v-loading="loading">
+  <div class="inquiry-quote-detail">
     <div class="page-header">
       <div>
-        <el-button text @click="router.back()">‹ 返回</el-button>
+        <CompatButton text @click="router.back()">‹ 返回</CompatButton>
         <h2 v-if="quote" class="title">
           {{ quote.inquiryNumber }}
-          <el-tag class="status-tag" effect="light" :type="isConverted ? 'success' : 'primary'">
+          <CompatTag class="status-tag" effect="light" :type="isConverted ? 'success' : 'primary'">
             {{ quote.status }}
-          </el-tag>
+          </CompatTag>
         </h2>
       </div>
       <div class="actions">
-        <el-button :icon="Refresh" @click="load">刷新</el-button>
-        <el-button
+        <CompatButton icon="i-lucide-refresh-cw" @click="load">刷新</CompatButton>
+        <CompatButton
           v-if="quote && quote.status === 'DRAFT'"
           type="primary"
           @click="doSubmit"
         >
           提交询价
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           v-if="quote && !isConverted && quote.status !== 'CANCELLED'"
           type="danger"
           plain
           @click="doCancel"
         >
           取消核价单
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           v-if="isConverted && quote?.purchaseOrderId"
           type="success"
           @click="goPurchaseOrder(quote?.purchaseOrderId)"
         >
           查看采购单 {{ quote.purchaseOrderNumber }}
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
-    <el-card v-if="quote" class="info-card" shadow="never">
-      <el-descriptions :column="2" border>
-        <el-descriptions-item label="标题">{{ quote.title || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="物料">{{ quote.materialName || quote.materialTypeId }}</el-descriptions-item>
-        <el-descriptions-item label="规格">{{ quote.specification || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="数量">{{ quote.quantity }} {{ quote.unit }}</el-descriptions-item>
-        <el-descriptions-item label="询价日期">{{ quote.inquiryDate }}</el-descriptions-item>
-        <el-descriptions-item label="期望到货">{{ quote.requiredDate || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="采购草稿" :span="2">
+    <USkeleton v-if="loading && !quote" class="info-card h-36 w-full" />
+
+    <UCard v-if="quote" class="info-card">
+      <CompatDescriptions :column="2" border>
+        <CompatDescriptionsItem label="标题">{{ quote.title || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="物料">{{ quote.materialName || quote.materialTypeId }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="规格">{{ quote.specification || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="数量">{{ quote.quantity }} {{ quote.unit }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="询价日期">{{ quote.inquiryDate }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="期望到货">{{ quote.requiredDate || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="采购草稿" :span="2">
           <template v-if="quote.sourcePurchaseOrderId">
-            <el-link type="primary" @click="goPurchaseOrder(quote.sourcePurchaseOrderId)">
+            <CompatLink type="primary" @click="goPurchaseOrder(quote.sourcePurchaseOrderId)">
               查看发起比价的草稿
-            </el-link>
+            </CompatLink>
             <span class="hint">（选定报价会回填这张草稿，不另建采购单）</span>
           </template>
           <template v-else>未挂采购草稿（选定报价会生成新的采购单）</template>
-        </el-descriptions-item>
-        <el-descriptions-item label="中标供应商" :span="2">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="中标供应商" :span="2">
           {{ quote.selectedSupplierName || quote.selectedSupplierId || '尚未选定' }}
-        </el-descriptions-item>
-        <el-descriptions-item label="备注" :span="2">{{ quote.remark || '-' }}</el-descriptions-item>
-      </el-descriptions>
-    </el-card>
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="备注" :span="2">{{ quote.remark || '-' }}</CompatDescriptionsItem>
+      </CompatDescriptions>
+    </UCard>
 
-    <el-card class="prices-card" shadow="never">
+    <UCard class="prices-card">
       <template #header>
         <div class="card-header">
           <span>
@@ -337,7 +358,7 @@ onMounted(async () => {
         </div>
       </template>
 
-      <el-alert v-if="comparison" type="info" :closable="false" show-icon class="basis">
+      <CompatAlert v-if="comparison" type="info" :closable="false" show-icon class="basis">
         <template #title>
           比较基准：{{ comparison.referenceCurrency }} · 计价单位「{{ comparison.referenceUnit }}」
           <template v-if="comparison.referenceSpecification">
@@ -348,23 +369,25 @@ onMounted(async () => {
           （{{ comparison.referenceTaxRateSource }}）
         </template>
         {{ comparison.rankingBasis }}
-      </el-alert>
+      </CompatAlert>
 
-      <el-table :data="rows" stripe empty-text="尚无报价" row-key="priceId">
-        <el-table-column v-if="canConvert" label="选定" width="60" align="center">
+      <CompatTable :loading="loading" :data="rows" stripe empty-text="尚无报价" row-key="priceId">
+        <CompatTableColumn v-if="canConvert" label="选定" width="60" align="center">
           <template #default="{ row }">
-            <el-radio
+            <CompatRadio
               v-model="selectedSupplierId"
               :value="row.supplierId"
               :disabled="!row.selectable"
-            />
+            >
+              <span class="sr-only">{{ row.supplierName || row.supplierId }}</span>
+            </CompatRadio>
           </template>
-        </el-table-column>
-        <el-table-column label="可比 / 名次" min-width="230">
+        </CompatTableColumn>
+        <CompatTableColumn label="可比 / 名次" min-width="230">
           <template #default="{ row }">
-            <el-tag v-if="row.rank" type="success" effect="light">第 {{ row.rank }} 低</el-tag>
-            <el-tag v-else-if="!row.comparable" type="danger" effect="light">不可比</el-tag>
-            <el-tag v-else type="info" effect="light">不排序</el-tag>
+            <CompatTag v-if="row.rank" type="success" effect="light">第 {{ row.rank }} 低</CompatTag>
+            <CompatTag v-else-if="!row.comparable" type="danger" effect="light">不可比</CompatTag>
+            <CompatTag v-else type="info" effect="light">不排序</CompatTag>
             <ul v-if="row.blockingReasons.length" class="issues blocking">
               <li v-for="issue in row.blockingReasons" :key="issue.code">{{ issue.message }}</li>
             </ul>
@@ -372,30 +395,30 @@ onMounted(async () => {
               <li v-for="issue in row.warnings" :key="issue.code">{{ issue.message }}</li>
             </ul>
           </template>
-        </el-table-column>
-        <el-table-column label="供应商" min-width="150">
+        </CompatTableColumn>
+        <CompatTableColumn label="供应商" min-width="150">
           <template #default="{ row }">{{ row.supplierName || row.supplierId }}</template>
-        </el-table-column>
-        <el-table-column label="未税单价" min-width="120" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="未税单价" min-width="120" align="right">
           <template #default="{ row }">
             {{ formatPrice(row.unitPrice) }}<span v-if="row.quotedUnit">/{{ row.quotedUnit }}</span>
           </template>
-        </el-table-column>
-        <el-table-column label="税率" min-width="80" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="税率" min-width="80" align="right">
           <template #default="{ row }">
             <span v-if="row.taxRate != null">{{ row.taxRate }}%</span>
-            <el-tag v-else type="warning" size="small">未知</el-tag>
+            <CompatTag v-else type="warning" size="small">未知</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="含税单价" min-width="110" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="含税单价" min-width="110" align="right">
           <template #default="{ row }">{{ formatPrice(row.taxInclusiveUnitPrice) }}</template>
-        </el-table-column>
-        <el-table-column label="币种 / 规格" min-width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="币种 / 规格" min-width="120">
           <template #default="{ row }">
             {{ row.currency || '币种未注明' }} · {{ row.specification || '规格未注明' }}
           </template>
-        </el-table-column>
-        <el-table-column label="起订量" min-width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="起订量" min-width="120">
           <template #default="{ row }">
             <template v-if="row.minOrderQuantity != null">
               {{ row.minOrderQuantity }} {{ row.minOrderQuantityUnit || '' }}
@@ -403,8 +426,8 @@ onMounted(async () => {
             </template>
             <template v-else>-</template>
           </template>
-        </el-table-column>
-        <el-table-column label="交期" min-width="140">
+        </CompatTableColumn>
+        <CompatTableColumn label="交期" min-width="140">
           <template #default="{ row }">
             <template v-if="row.leadTimeDays != null">
               {{ row.leadTimeDays }} 天 <span class="hint">({{ sourceLabel(row.leadTimeSource) }})</span>
@@ -412,66 +435,66 @@ onMounted(async () => {
             </template>
             <template v-else>-</template>
           </template>
-        </el-table-column>
-        <el-table-column label="有效期 / 生效日" min-width="140">
+        </CompatTableColumn>
+        <CompatTableColumn label="有效期 / 生效日" min-width="140">
           <template #default="{ row }">
             <div>至 {{ row.validUntil || '未注明' }}</div>
             <div class="hint">{{ row.priceEffectiveDate ? `${row.priceEffectiveDate} 起生效` : '生效日未注明' }}</div>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="110" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="110" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openImpact(row)">BOM 影响</el-button>
+            <CompatButton link type="primary" @click="openImpact(row)">BOM 影响</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div v-if="canConvert" class="convert-bar">
-        <el-button
+        <CompatButton
           type="primary"
           :loading="convertSubmitting"
           :disabled="!selectedRow || !selectedRow.selectable"
           @click="doSelectAndConvert"
         >
           {{ fillsExistingDraft ? '选定并回填采购草稿' : '选定并生成采购单' }}
-        </el-button>
+        </CompatButton>
         <span class="hint">
           只有「可选定」的报价能勾选；重复提交不会写出第二张采购单
         </span>
       </div>
-    </el-card>
+    </UCard>
 
-    <el-card v-if="isEditable" class="add-price-card" shadow="never">
+    <UCard v-if="isEditable" class="add-price-card">
       <template #header>
         <span>添加 / 更新供应商报价</span>
       </template>
-      <el-form :model="addPriceForm" label-width="96px" class="price-form">
-        <el-form-item label="供应商" required>
-          <el-select
+      <CompatForm :model="addPriceForm" label-width="96px" class="price-form">
+        <CompatFormItem label="供应商" required>
+          <CompatSelect
             v-model="addPriceForm.supplierId"
             filterable
             placeholder="选择供应商"
             style="width: 280px"
           >
-            <el-option
+            <CompatOption
               v-for="s in suppliers"
               :key="s.id"
               :label="s.displayName || s.name"
               :value="s.id"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="未税单价" required>
-          <el-input-number v-model="addPriceForm.unitPrice" :min="0" :precision="4" />
-          <el-input v-model="addPriceForm.currency" maxlength="8" style="width: 90px; margin-left: 8px">
-            <template #prepend>币种</template>
-          </el-input>
-          <el-input v-model="addPriceForm.quotedUnit" maxlength="20" style="width: 140px; margin-left: 8px">
-            <template #prepend>每</template>
-          </el-input>
-        </el-form-item>
-        <el-form-item label="税率(%)">
-          <el-input-number
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="未税单价" required>
+          <CompatInputNumber v-model="addPriceForm.unitPrice" :min="0" :precision="4" />
+          <CompatInput v-model="addPriceForm.currency" maxlength="8" style="width: 110px; margin-left: 8px">
+            <template #prepend><span class="prepend-label">币种</span></template>
+          </CompatInput>
+          <CompatInput v-model="addPriceForm.quotedUnit" maxlength="20" style="width: 140px; margin-left: 8px">
+            <template #prepend><span class="prepend-label">每</span></template>
+          </CompatInput>
+        </CompatFormItem>
+        <CompatFormItem label="税率(%)">
+          <CompatInputNumber
             v-model="addPriceForm.taxRate"
             :min="0"
             :max="100"
@@ -480,79 +503,80 @@ onMounted(async () => {
             placeholder="不知道就留空"
           />
           <span class="hint">留空 = 税率未知，这条报价会标为「不可比」，不会按 0% 算</span>
-        </el-form-item>
-        <el-form-item label="规格">
-          <el-input v-model="addPriceForm.specification" maxlength="200" style="width: 280px" />
-        </el-form-item>
-        <el-form-item label="起订量">
-          <el-input-number v-model="addPriceForm.minOrderQuantity" :min="0" :value-on-clear="null" />
+        </CompatFormItem>
+        <CompatFormItem label="规格">
+          <CompatInput v-model="addPriceForm.specification" maxlength="200" style="width: 280px" />
+        </CompatFormItem>
+        <CompatFormItem label="起订量">
+          <CompatInputNumber v-model="addPriceForm.minOrderQuantity" :min="0" :value-on-clear="null" />
           <span class="hint">按上面的计价单位；不填则读供应关系里维护的起订量</span>
-        </el-form-item>
-        <el-form-item label="交货天数">
-          <el-input-number v-model="addPriceForm.deliveryDays" :min="0" :value-on-clear="null" />
-        </el-form-item>
-        <el-form-item label="价格生效日">
-          <el-date-picker v-model="addPriceForm.priceEffectiveDate" type="date" value-format="YYYY-MM-DD" />
-        </el-form-item>
-        <el-form-item label="报价有效期至">
-          <el-date-picker v-model="addPriceForm.validUntil" type="date" value-format="YYYY-MM-DD" />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="addPriceForm.remark" maxlength="500" style="width: 280px" />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :loading="addPriceSubmitting" @click="submitAddPrice">
+        </CompatFormItem>
+        <CompatFormItem label="交货天数">
+          <CompatInputNumber v-model="addPriceForm.deliveryDays" :min="0" :value-on-clear="null" />
+        </CompatFormItem>
+        <CompatFormItem label="价格生效日">
+          <CompatDatePicker v-model="addPriceForm.priceEffectiveDate" type="date" value-format="YYYY-MM-DD" />
+        </CompatFormItem>
+        <CompatFormItem label="报价有效期至">
+          <CompatDatePicker v-model="addPriceForm.validUntil" type="date" value-format="YYYY-MM-DD" />
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput v-model="addPriceForm.remark" maxlength="500" style="width: 280px" />
+        </CompatFormItem>
+        <CompatFormItem>
+          <CompatButton type="primary" :loading="addPriceSubmitting" @click="submitAddPrice">
             提交报价
-          </el-button>
+          </CompatButton>
           <span class="hint">同供应商已报价则更新</span>
-        </el-form-item>
-      </el-form>
-    </el-card>
+        </CompatFormItem>
+      </CompatForm>
+    </UCard>
 
-    <el-dialog
+    <CompatDialog
       v-model="impactVisible"
       :title="impact ? `价格变化对 BOM 的影响 — ${impact.materialName || ''} (${impact.supplierName || ''})` : '价格变化对 BOM 的影响'"
       width="860px"
     >
-      <div v-loading="impactLoading">
-        <template v-if="impact">
-          <el-alert type="warning" :closable="false" show-icon class="basis">
+      <div>
+        <USkeleton v-if="impactLoading && !impact" class="h-32 w-full" />
+        <template v-else-if="impact">
+          <CompatAlert type="warning" :closable="false" show-icon class="basis">
             <template #title>
               估算：未税单价 {{ formatPrice(impact.quotedUnitPrice) }}/{{ impact.quotedUnit }}，
               {{ impact.priceEffectiveDate }} 起生效
             </template>
             {{ impact.note }}
             <span v-if="impact.hiddenRecipeCount">另有 {{ impact.hiddenRecipeCount }} 个配方因工艺保密未显示。</span>
-          </el-alert>
-          <el-table :data="impact.rows" stripe empty-text="没有 BOM 用到这个物料">
-            <el-table-column label="配方" min-width="180">
+          </CompatAlert>
+          <CompatTable :loading="impactLoading" :data="impact.rows" stripe empty-text="没有 BOM 用到这个物料">
+            <CompatTableColumn label="配方" min-width="180">
               <template #default="{ row }">
                 {{ row.productName || row.recipeCode }}
                 <span class="hint">v{{ row.recipeVersion }} · {{ row.recipeStatus }}</span>
               </template>
-            </el-table-column>
-            <el-table-column label="用量" min-width="90" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn label="用量" min-width="90" align="right">
               <template #default="{ row }">{{ row.standardQuantity ?? '-' }} {{ row.priceUnit || '' }}</template>
-            </el-table-column>
-            <el-table-column label="现行单价" min-width="100" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn label="现行单价" min-width="100" align="right">
               <template #default="{ row }">{{ formatPrice(row.currentUnitPrice) }}</template>
-            </el-table-column>
-            <el-table-column label="现行行成本" min-width="100" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn label="现行行成本" min-width="100" align="right">
               <template #default="{ row }">{{ formatPrice(row.currentItemCost) }}</template>
-            </el-table-column>
-            <el-table-column label="估算行成本" min-width="100" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn label="估算行成本" min-width="100" align="right">
               <template #default="{ row }">
                 <template v-if="row.computable">{{ formatPrice(row.estimatedItemCost) }}</template>
                 <span v-else class="hint">{{ row.notComputableReason }}</span>
               </template>
-            </el-table-column>
-            <el-table-column label="变化" min-width="90" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn label="变化" min-width="90" align="right">
               <template #default="{ row }">{{ formatPrice(row.deltaItemCost) }}</template>
-            </el-table-column>
-          </el-table>
+            </CompatTableColumn>
+          </CompatTable>
         </template>
       </div>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -570,11 +594,16 @@ onMounted(async () => {
   font-size: 20px;
   font-weight: 600;
   margin: 4px 0 0;
-  color: #303133;
+  color: var(--cs-text);
 }
 .status-tag {
   margin-left: 8px;
   vertical-align: middle;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .info-card,
 .prices-card,
@@ -589,9 +618,21 @@ onMounted(async () => {
 .basis {
   margin-bottom: 12px;
 }
+.prepend-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  border: 1px solid var(--cs-border);
+  border-right: none;
+  border-radius: var(--cs-radius-sm) 0 0 var(--cs-radius-sm);
+  background: var(--cs-surface-subtle);
+  color: var(--cs-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
 .hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   margin-left: 6px;
 }
 .issues {
@@ -601,10 +642,10 @@ onMounted(async () => {
   line-height: 1.5;
 }
 .issues.blocking {
-  color: #c45656;
+  color: var(--cs-danger);
 }
 .issues.warning {
-  color: #b88230;
+  color: var(--cs-warning);
 }
 .convert-bar {
   margin-top: 16px;

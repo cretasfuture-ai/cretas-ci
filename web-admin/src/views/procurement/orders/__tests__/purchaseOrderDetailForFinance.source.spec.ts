@@ -53,7 +53,7 @@ describe('采购订单详情页按「财务视角」裁剪 (owner 2026-08-20)', 
   it('前提: 剥注释的尺子既没剥过头也没漏剥, 且切得到 template', () => {
     // 阳性对照 —— 剥完之后代码还在。剥过头会让本文件所有 not.toContain 变成恒真式。
     expect(source).toContain('const pdfDownloading = ref(false)');
-    expect(source).toContain('<el-descriptions');
+    expect(source).toContain('<CompatDescriptions');
     expect(source.length).toBeGreaterThan(rawSource.length * 0.5);
 
     // 阴性对照 —— 注释确实被剥掉了。detail.vue 的注释里原样引用了那个已停用的接口路径,
@@ -64,7 +64,7 @@ describe('采购订单详情页按「财务视角」裁剪 (owner 2026-08-20)', 
     const template = templateBlock();
     expect(template.length).toBeGreaterThan(500);
     expect(template).toContain('明细');
-    expect(template).toContain('el-table-column');
+    expect(template).toContain('CompatTableColumn');
   });
 
   it('逐行的收货进度列不在这一页 (财务不需要看)', () => {
@@ -181,12 +181,12 @@ describe('第二轮: 审批后才产生的内容不出现在这一页 (owner 202
    * ⚠️ 收尾**不能**用「card-header 之后的第一个 `</template>`」: 那一个是
    * `<template v-if="canWrite">` 自己的闭合, 切出来的 header 里就没有它,
    * canWriteBlock() 于是永远切不到 (第一版实测就是这么红的)。
-   * 改用「正文的第一张 el-descriptions」当边界 —— 头部按钮全在它之前。
+   * 改用「正文的第一张 CompatDescriptions」当边界 —— 头部按钮全在它之前。
    */
   function headerBlock(): string {
     const template = templateBlock();
     const start = template.indexOf('<div class="card-header">');
-    const end = template.indexOf('<el-descriptions', start);
+    const end = template.indexOf('<CompatDescriptions', start);
     if (start < 0 || end <= start) {
       throw new Error('切不到 card-header 块 —— 本组断言全部无意义');
     }
@@ -205,9 +205,9 @@ describe('第二轮: 审批后才产生的内容不出现在这一页 (owner 202
   }
 
   it('前提: 两个切片都切得到东西', () => {
-    expect(headerBlock()).toContain('el-button');
+    expect(headerBlock()).toContain('CompatButton');
     expect(headerBlock().length).toBeGreaterThan(200);
-    expect(canWriteBlock()).toContain('el-button');
+    expect(canWriteBlock()).toContain('CompatButton');
   });
 
   it('采购动作按角色区分, ⛔ 不是从代码里删掉 (这一页采购也在用)', () => {
@@ -229,7 +229,7 @@ describe('第二轮: 审批后才产生的内容不出现在这一页 (owner 202
     const header = headerBlock();
     const oaLabelAt = header.indexOf('查看审批进度');
     expect(oaLabelAt).toBeGreaterThan(-1);
-    const oaEntry = header.slice(header.lastIndexOf('<el-button', oaLabelAt), oaLabelAt);
+    const oaEntry = header.slice(header.lastIndexOf('<CompatButton', oaLabelAt), oaLabelAt);
     expect(oaEntry).toContain('v-if="order.status !== \'DRAFT\'"');
     expect(oaEntry).not.toContain('canWrite');
   });

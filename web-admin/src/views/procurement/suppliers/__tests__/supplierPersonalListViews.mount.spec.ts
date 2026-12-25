@@ -9,6 +9,14 @@ vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canW
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }));
 vi.mock('../SupplierDetailDrawer.vue', () => ({ default: { template: '<div />' } }));
 vi.mock('../SupplierImportDialog.vue', () => ({ default: { template: '<div />' } }));
+vi.mock('../../procurementFeedback', () => ({
+  useProcurementFeedback: () => ({
+    notify: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/supplierManagement', () => ({
   listSuppliers: async () => [
     { id: 'a', name: 'QA-A', contactPerson: 'Shared', address: 'QA-A-address' },

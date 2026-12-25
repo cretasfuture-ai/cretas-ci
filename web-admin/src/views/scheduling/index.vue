@@ -16,7 +16,7 @@ import {
   CompatTag,
   CompatTooltip,
 } from '@/components/compat';
-import { useSchedulingFeedback } from '../schedulingFeedback';
+import { useSchedulingFeedback } from './schedulingFeedback';
 import ShiftTemplateCreator from '@/views/hr/attendance/ShiftTemplateCreator.vue';
 
 const { notify } = useSchedulingFeedback();

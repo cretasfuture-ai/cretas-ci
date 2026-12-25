@@ -77,7 +77,7 @@ public class OutsourceTaskQueryTool extends AbstractBusinessTool {
         }
         return buildSimpleResult(
                 "当前工厂暂无委外加工台账数据（未接入外部委外快照）。",
-                Map.of("factoryId", factoryId, "items", List.of(), "total", 0));
+                Map.of("factoryId", factoryId, "items", List.of(), "itemCount", 0));
     }
 
     @Override

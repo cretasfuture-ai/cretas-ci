@@ -164,6 +164,29 @@ public class PurchaseOrderItem extends BaseEntity {
     @Column(name = "box_quantity", precision = 15, scale = 2)
     private BigDecimal boxQuantity;
 
+    // ==================== B039: 费用分摊（按重量） ====================
+
+    /** 分摊重量（kg），非价格敏感字段。 */
+    @Column(name = "allocation_weight_kg", precision = 15, scale = 4)
+    private BigDecimal allocationWeightKg;
+
+    @PriceSensitive(permission = PriceSensitive.PURCHASE)
+    @Column(name = "allocated_freight_cost", precision = 15, scale = 2)
+    private BigDecimal allocatedFreightCost;
+
+    @PriceSensitive(permission = PriceSensitive.PURCHASE)
+    @Column(name = "allocated_misc_cost", precision = 15, scale = 2)
+    private BigDecimal allocatedMiscCost;
+
+    @PriceSensitive(permission = PriceSensitive.PURCHASE)
+    @Column(name = "allocated_cost_total", precision = 15, scale = 2)
+    private BigDecimal allocatedCostTotal;
+
+    /** 落地单价 = (行金额 + 分摊合计) / (数量 × 计价换算系数) */
+    @PriceSensitive(permission = PriceSensitive.PURCHASE)
+    @Column(name = "landed_unit_cost", precision = 15, scale = 4)
+    private BigDecimal landedUnitCost;
+
     // ==================== 关联 ====================
 
     @JsonIgnore

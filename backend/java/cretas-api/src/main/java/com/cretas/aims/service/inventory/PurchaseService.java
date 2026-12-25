@@ -144,6 +144,17 @@ public interface PurchaseService {
     PurchaseOrder updateDraftOrder(String factoryId, String orderId, UpdatePurchaseOrderRequest request);
 
     /**
+     * B039: 按重量分摊采购订单运费与杂费。
+     *
+     * <p>校验状态非 CANCELLED/CLOSED，乐观锁版本一致（不匹配返回 409），
+     * 费用与重量均非负；总附加费用大于 0 时要求有效分摊总重量大于 0。
+     */
+    PurchaseOrder allocateOrderCosts(String factoryId,
+                                     String orderId,
+                                     com.cretas.aims.dto.inventory.AllocatePurchaseOrderCostRequest request,
+                                     Long userId);
+
+    /**
      * 把选定报价回填到<b>已有</b>采购草稿的对应物料行 (L3 报价可比, S5-01)。
      *
      * <p>只改这一行的单价 / 计价单位 / 税率 / 供应关系快照, 以及单头供应商与合计;

@@ -2148,6 +2148,8 @@ public class PurchaseServiceImpl implements PurchaseService {
         order.getItems().addAll(items);
         order.setTotalAmount(totalAmount);
         order.setTaxAmount(taxAmount);
+        // B039: Replacing items invalidates prior weight-based cost allocation.
+        clearOrderCostAllocation(order);
         } else if (priceMode == PurchasePriceMode.SERVER_DETERMINED || supplierChanged || orderDateChanged) {
             // A header-only save can be the first save after switching away from client-preserved labels.
             for (PurchaseOrderItem item : existingItems) {
@@ -2160,6 +2162,237 @@ public class PurchaseServiceImpl implements PurchaseService {
 
         log.info("编辑草稿采购订单: orderId={}, orderNumber={}", orderId, order.getOrderNumber());
         return order;
+    }
+
+    private static void clearOrderCostAllocation(PurchaseOrder order) {
+        order.setFreightCost(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+        order.setMiscCost(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+        order.setAllocatedCostTotal(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+        order.setAllocationBasis(null);
+        order.setCostAllocatedAt(null);
+        order.setCostAllocatedBy(null);
+    }
+
+    @Override
+    @Transactional
+    @Loggable(module = "PURCHASE_ORDER", action = "ALLOCATE_COST", entityType = "PurchaseOrder",
+              entityIdParam = "orderId")
+    public PurchaseOrder allocateOrderCosts(String factoryId,
+                                            String orderId,
+                                            com.cretas.aims.dto.inventory.AllocatePurchaseOrderCostRequest request,
+                                            Long userId) {
+        PurchaseOrder order = purchaseOrderRepository.findByIdAndFactoryIdForUpdate(orderId, factoryId)
+                .orElseThrow(() -> new ResourceNotFoundException("采购订单不存在或不属于当前组织"));
+
+        if (order.getStatus() == PurchaseOrderStatus.CANCELLED || order.getStatus() == PurchaseOrderStatus.CLOSED) {
+            throw new BusinessException(400, "已取消或已关闭的采购订单不能进行费用分摊");
+        }
+        if (request == null) {
+            throw new BusinessException(400, "费用分摊请求不能为空");
+        }
+        if (request.getVersion() != null && !request.getVersion().equals(order.getVersion())) {
+            throw new BusinessException(409, "采购订单已被其他人修改，请刷新后重试")
+                    .withHint("请刷新采购订单后重新提交费用分摊");
+        }
+
+        BigDecimal rawFreight = request.getFreightCost() != null ? request.getFreightCost() : BigDecimal.ZERO;
+        BigDecimal rawMisc = request.getMiscCost() != null ? request.getMiscCost() : BigDecimal.ZERO;
+        if (rawFreight.compareTo(BigDecimal.ZERO) < 0) {
+            throw new BusinessException(400, "运费不能为负数");
+        }
+        if (rawMisc.compareTo(BigDecimal.ZERO) < 0) {
+            throw new BusinessException(400, "杂费不能为负数");
+        }
+        BigDecimal freightCost = rawFreight.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal miscCost = rawMisc.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal totalExtra = freightCost.add(miscCost).setScale(2, RoundingMode.HALF_UP);
+
+        List<PurchaseOrderItem> items = purchaseOrderItemRepository.findByPurchaseOrderId(orderId);
+        Map<Long, BigDecimal> weightUpdates = new java.util.LinkedHashMap<>();
+        if (request.getItemWeights() != null) {
+            Set<Long> validItemIds = new java.util.HashSet<>();
+            for (PurchaseOrderItem item : items) {
+                if (item.getId() != null) {
+                    validItemIds.add(item.getId());
+                }
+            }
+            for (com.cretas.aims.dto.inventory.AllocatePurchaseOrderCostRequest.ItemWeight entry : request.getItemWeights()) {
+                if (entry == null || entry.getItemId() == null) {
+                    throw new BusinessException(400, "明细行ID不能为空");
+                }
+                if (!validItemIds.contains(entry.getItemId())) {
+                    throw new BusinessException(400, "明细行不属于当前采购订单: " + entry.getItemId());
+                }
+                if (weightUpdates.containsKey(entry.getItemId())) {
+                    throw new BusinessException(400, "明细行重量重复提交: " + entry.getItemId());
+                }
+                BigDecimal weight = entry.getWeightKg();
+                if (weight != null && weight.compareTo(BigDecimal.ZERO) < 0) {
+                    throw new BusinessException(400, "分摊重量不能为负数");
+                }
+                weightUpdates.put(entry.getItemId(),
+                        weight != null ? weight.setScale(4, RoundingMode.HALF_UP) : null);
+            }
+        }
+
+        for (PurchaseOrderItem item : items) {
+            if (item.getId() != null && weightUpdates.containsKey(item.getId())) {
+                item.setAllocationWeightKg(weightUpdates.get(item.getId()));
+            }
+        }
+
+        BigDecimal zero2 = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        if (totalExtra.compareTo(BigDecimal.ZERO) == 0) {
+            for (PurchaseOrderItem item : items) {
+                item.setAllocatedFreightCost(zero2);
+                item.setAllocatedMiscCost(zero2);
+                item.setAllocatedCostTotal(zero2);
+                item.setLandedUnitCost(null);
+            }
+            clearOrderCostAllocation(order);
+            purchaseOrderItemRepository.saveAll(items);
+            order.setItems(items);
+            order = purchaseOrderRepository.save(order);
+            log.info("清空采购订单费用分摊: orderId={}, orderNumber={}", orderId, order.getOrderNumber());
+            return order;
+        }
+
+        List<PurchaseOrderItem> positiveItems = new ArrayList<>();
+        BigDecimal totalWeight = BigDecimal.ZERO;
+        for (PurchaseOrderItem item : items) {
+            BigDecimal w = item.getAllocationWeightKg();
+            if (w != null && w.compareTo(BigDecimal.ZERO) > 0) {
+                positiveItems.add(item);
+                totalWeight = totalWeight.add(w);
+            }
+        }
+        if (positiveItems.isEmpty() || totalWeight.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException(400, "存在待分摊费用时，有效分摊总重量必须大于 0");
+        }
+
+        positiveItems.sort(java.util.Comparator.comparing(
+                PurchaseOrderItem::getId,
+                java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())));
+
+        int absorberIndex = 0;
+        for (int i = 1; i < positiveItems.size(); i++) {
+            PurchaseOrderItem candidate = positiveItems.get(i);
+            PurchaseOrderItem current = positiveItems.get(absorberIndex);
+            int weightCmp = candidate.getAllocationWeightKg().compareTo(current.getAllocationWeightKg());
+            if (weightCmp > 0 || (weightCmp == 0 && compareItemId(candidate.getId(), current.getId()) > 0)) {
+                absorberIndex = i;
+            }
+        }
+
+        BigDecimal[] freightShares = allocateAmountByWeight(freightCost, positiveItems, totalWeight, absorberIndex);
+        BigDecimal[] miscShares = allocateAmountByWeight(miscCost, positiveItems, totalWeight, absorberIndex);
+        Map<PurchaseOrderItem, Integer> positiveIndexMap = new java.util.IdentityHashMap<>();
+        for (int i = 0; i < positiveItems.size(); i++) {
+            positiveIndexMap.put(positiveItems.get(i), i);
+        }
+
+        for (PurchaseOrderItem item : items) {
+            Integer idx = positiveIndexMap.get(item);
+            BigDecimal allocatedFreight = idx != null ? freightShares[idx] : zero2;
+            BigDecimal allocatedMisc = idx != null ? miscShares[idx] : zero2;
+            BigDecimal lineAllocatedTotal = allocatedFreight.add(allocatedMisc).setScale(2, RoundingMode.HALF_UP);
+            item.setAllocatedFreightCost(allocatedFreight);
+            item.setAllocatedMiscCost(allocatedMisc);
+            item.setAllocatedCostTotal(lineAllocatedTotal);
+            item.setLandedUnitCost(computeLandedUnitCost(item, lineAllocatedTotal));
+        }
+
+        order.setFreightCost(freightCost);
+        order.setMiscCost(miscCost);
+        order.setAllocatedCostTotal(totalExtra);
+        order.setAllocationBasis("WEIGHT");
+        order.setCostAllocatedAt(LocalDateTime.now());
+        order.setCostAllocatedBy(userId);
+
+        purchaseOrderItemRepository.saveAll(items);
+        order.setItems(items);
+        order = purchaseOrderRepository.save(order);
+        log.info("采购订单费用分摊完成: orderId={}, freight={}, misc={}, total={}, totalWeight={}",
+                orderId, freightCost, miscCost, totalExtra, totalWeight);
+        return order;
+    }
+
+    private static int compareItemId(Long a, Long b) {
+        if (a == null && b == null) return 0;
+        if (a == null) return -1;
+        if (b == null) return 1;
+        return a.compareTo(b);
+    }
+
+    private static BigDecimal[] allocateAmountByWeight(BigDecimal amount,
+                                                       List<PurchaseOrderItem> positiveItems,
+                                                       BigDecimal totalWeight,
+                                                       int absorberIndex) {
+        int n = positiveItems.size();
+        BigDecimal[] result = new BigDecimal[n];
+        BigDecimal zero2 = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        if (amount.compareTo(BigDecimal.ZERO) == 0) {
+            java.util.Arrays.fill(result, zero2);
+            return result;
+        }
+
+        BigDecimal othersSum = BigDecimal.ZERO;
+        for (int i = 0; i < n; i++) {
+            if (i == absorberIndex) continue;
+            BigDecimal w = positiveItems.get(i).getAllocationWeightKg();
+            BigDecimal share = amount.multiply(w).divide(totalWeight, 2, RoundingMode.HALF_UP);
+            result[i] = share;
+            othersSum = othersSum.add(share);
+        }
+        BigDecimal absorberShare = amount.subtract(othersSum).setScale(2, RoundingMode.HALF_UP);
+        if (absorberShare.compareTo(BigDecimal.ZERO) >= 0) {
+            result[absorberIndex] = absorberShare;
+            return result;
+        }
+
+        // Fallback: floor to 2 decimals + largest-fractional-remainder distribution
+        BigDecimal floorSum = BigDecimal.ZERO;
+        BigDecimal[] remainders = new BigDecimal[n];
+        Integer[] order = new Integer[n];
+        for (int i = 0; i < n; i++) {
+            BigDecimal w = positiveItems.get(i).getAllocationWeightKg();
+            BigDecimal exact = amount.multiply(w).divide(totalWeight, 12, RoundingMode.DOWN);
+            BigDecimal floored = exact.setScale(2, RoundingMode.DOWN);
+            result[i] = floored;
+            floorSum = floorSum.add(floored);
+            remainders[i] = exact.subtract(floored);
+            order[i] = i;
+        }
+        int remainingCents = amount.subtract(floorSum).movePointRight(2).intValueExact();
+        java.util.Arrays.sort(order, (i, j) -> {
+            int remCmp = remainders[j].compareTo(remainders[i]);
+            if (remCmp != 0) return remCmp;
+            int wCmp = positiveItems.get(j).getAllocationWeightKg()
+                    .compareTo(positiveItems.get(i).getAllocationWeightKg());
+            if (wCmp != 0) return wCmp;
+            return compareItemId(positiveItems.get(j).getId(), positiveItems.get(i).getId());
+        });
+        BigDecimal cent = new BigDecimal("0.01");
+        for (int k = 0; k < remainingCents && k < n; k++) {
+            result[order[k]] = result[order[k]].add(cent);
+        }
+        return result;
+    }
+
+    private static BigDecimal computeLandedUnitCost(PurchaseOrderItem item, BigDecimal lineAllocatedTotal) {
+        BigDecimal lineAmount = item.getLineAmount();
+        if (lineAmount == null || item.getQuantity() == null || item.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
+            return null;
+        }
+        BigDecimal factor = item.getQuantityToPriceFactor() != null
+                && item.getQuantityToPriceFactor().compareTo(BigDecimal.ZERO) > 0
+                ? item.getQuantityToPriceFactor()
+                : BigDecimal.ONE;
+        BigDecimal effectiveQty = item.getQuantity().multiply(factor);
+        if (effectiveQty.compareTo(BigDecimal.ZERO) <= 0) {
+            return null;
+        }
+        return lineAmount.add(lineAllocatedTotal).divide(effectiveQty, 4, RoundingMode.HALF_UP);
     }
 
     @Override
@@ -2314,6 +2547,8 @@ public class PurchaseServiceImpl implements PurchaseService {
         // 重置状态字段
         newOrder.setStatus(PurchaseOrderStatus.DRAFT);
         newOrder.setCreatedBy(userId);
+        // B039: 复制单据不携带已分摊费用，仅保留行级重量参考。
+        clearOrderCostAllocation(newOrder);
         // 不复制 approvedBy/approvedAt/finance*/vflag/markerColor (默认值已 OK)
 
         newOrder = purchaseOrderRepository.save(newOrder);
@@ -2346,6 +2581,7 @@ public class PurchaseServiceImpl implements PurchaseService {
             newItem.setRemark(srcItem.getRemark());
             newItem.setSpecification(srcItem.getSpecification());
             newItem.setBoxQuantity(srcItem.getBoxQuantity());
+            newItem.setAllocationWeightKg(srcItem.getAllocationWeightKg());
             snapshotPurchaseAmounts(newItem);
             // receivedQuantity 默认 ZERO — 不复制源 receivedQuantity
             newItems.add(newItem);

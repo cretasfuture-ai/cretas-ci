@@ -42,13 +42,13 @@ class PurchaseActorIdentityContractTest {
                     new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 42L, "DENIED", "user")}) {
                 request.setAttribute(AuthenticatedActor.REQUEST_ATTRIBUTE, actor);
                 assertThrows(RuntimeException.class, () -> controller.getOrderPriceComparison("OWN", "po", request));
-                controller.downloadOrderPdf("OWN", "po", false, "Bearer token");
+                controller.downloadOrderPdf("OWN", "po", false, false, "Bearer token");
             }
             verify(pdf, times(3)).generatePurchaseOrderPdf("OWN", "po", true, false);
             request.setAttribute(AuthenticatedActor.REQUEST_ATTRIBUTE,
                     new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 42L, "OWN", "user"));
             assertNotNull(controller.getOrderPriceComparison("OWN", "po", request));
-            controller.downloadOrderPdf("OWN", "po", false, "Bearer token");
+            controller.downloadOrderPdf("OWN", "po", false, false, "Bearer token");
             verify(pdf).generatePurchaseOrderPdf("OWN", "po", false, false);
         } finally { RequestContextHolder.resetRequestAttributes(); }
     }

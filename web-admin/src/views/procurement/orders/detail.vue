@@ -42,6 +42,8 @@ import { canDownloadSupplyOrder } from './purchaseOrderActionIa';
 import { buildDraftInquiryQuery } from '../inquiry-quotes/draftInquiryPrefill';
 import { purchaseTaxIncludedUnitPrice } from './purchaseOrderTaxInclusivePricing';
 import { formatPurchaseTaxRate, purchaseLineMoney, purchaseOrderMoneySummary } from './purchaseOrderMoney';
+import { calculateWeightAllocation, prefillWeightKg } from './purchaseOrderCostAllocation';
+import PurchaseOrderPrintPreviewModal from './PurchaseOrderPrintPreviewModal.vue';
 import { getOrderReceiveSequence, type ReceiveSequenceEntry } from '@/api/purchaseReceive';
 // M-10 (2026-08-20 手动测试台账): 只借用类型做完全映射防漂移检查 (Record 要求覆盖
 // PurchaseOrderStatus 全部 11 个值), 详情页本身仍显示精确状态、不做归类, 所以不引入
@@ -513,23 +515,134 @@ function priceRowClassName({ row }: { row: PriceComparison }): string {
 /**
  * P0/N3 (六扇门): 下载对外供货单 PDF — 后端 `external=true` 会完全移除价格列。
  *
- * 🔴 2026-08-20 owner: 原来这里还有一个内部版按钮 (`external=false`), 已移除。
- *    owner 实测「点了任何图标没用, 下载下来是一个我打不开的东西」。
- *
- *    **坏因 (已定位到行, 不是「本来就该没有」)**:
- *    `PurchaseOrderPdfServiceImpl.java:205-219` 内部版分支里
- *      `grandTotal = grandTotal.add(lineAmount);`
- *    而 `PurchaseOrderItem.getLineAmount()` 在 `unitPrice == null || quantity == null`
- *    时**故意返回 null** (实体注释: 返回 null 而不是 ZERO, 避免把缺价泄露成"免费"),
- *    且 `unit_price` 是 nullable 列 ⇒ 只要有一行没填单价就 NPE。
- *    NPE 被 `catch (Exception e)` 吞成 `BusinessException(500, "PDF 生成失败: null")`。
- *    对外版免疫: 它强制 `hidePrice=true`, 那一行根本不执行。
- *    ⚠️ 触发条件恰好只覆盖内部版按钮的可见人群 —— 该按钮 `v-if="canViewPrice"`,
- *    而只有有看价权限的人才会走到累加那一行。
- *
- *    ⛔ 按钮虽然移除了, 后端那个 NPE 仍在。要恢复内部版必须先修后端那一行
- *    (null 要么跳过累加、要么让整单显式报"存在未定价行"), ⛔ 不要只把按钮加回来。
+ * 注：后端内部版 PDF 对未定价行 (lineAmount == null) 的 NPE 已修复，
+ * 现在通过「打印预览」弹窗 (PurchaseOrderPrintPreviewModal) 安全提供对外/内部双版本预览与打印。
  */
+const printPreviewOpen = ref(false);
+const allocationModalOpen = ref(false);
+const allocationSaving = ref(false);
+const allocationFreight = ref<string>('0');
+const allocationMisc = ref<string>('0');
+const allocationWeights = ref<Record<string, string>>({});
+
+const canAllocateCost = computed(() =>
+  Boolean(
+    order.value
+    && canWrite.value
+    && canViewPrice.value
+    && !['CANCELLED', 'CLOSED'].includes(String(order.value.status || '')),
+  ),
+);
+
+const hasAllocatedCost = computed(() => Boolean(order.value?.costAllocatedAt));
+
+function openAllocationModal() {
+  if (!order.value) return;
+  allocationFreight.value = String(order.value.freightCost ?? 0);
+  allocationMisc.value = String(order.value.miscCost ?? 0);
+  const nextWeights: Record<string, string> = {};
+  const items = Array.isArray(order.value.items) ? (order.value.items as TableRow[]) : [];
+  for (const item of items) {
+    const key = String(item.id);
+    if (item.allocationWeightKg !== null && item.allocationWeightKg !== undefined && item.allocationWeightKg !== '') {
+      nextWeights[key] = String(item.allocationWeightKg);
+    } else {
+      const prefilled = prefillWeightKg(item.quantity, item.unit);
+      nextWeights[key] = prefilled !== null ? String(prefilled) : '';
+    }
+  }
+  allocationWeights.value = nextWeights;
+  allocationModalOpen.value = true;
+}
+
+function applyUnitWeightPrefill() {
+  if (!order.value) return;
+  const items = Array.isArray(order.value.items) ? (order.value.items as TableRow[]) : [];
+  const nextWeights: Record<string, string> = { ...allocationWeights.value };
+  for (const item of items) {
+    const prefilled = prefillWeightKg(item.quantity, item.unit);
+    if (prefilled !== null) {
+      nextWeights[String(item.id)] = String(prefilled);
+    }
+  }
+  allocationWeights.value = nextWeights;
+}
+
+const allocationPreview = computed(() => {
+  const items = Array.isArray(order.value?.items) ? (order.value!.items as TableRow[]) : [];
+  return calculateWeightAllocation(
+    allocationFreight.value,
+    allocationMisc.value,
+    items.map((item) => ({
+      itemId: item.id as number | string,
+      weightKg: allocationWeights.value[String(item.id)],
+      quantity: item.quantity as number | string | null,
+      quantityToPriceFactor: item.quantityToPriceFactor as number | string | null,
+      lineAmount: purchaseLineAmount(item).amount,
+    })),
+  );
+});
+
+const allocationPreviewById = computed(() => {
+  const map = new Map<string, typeof allocationPreview.value.lines[number]>();
+  for (const line of allocationPreview.value.lines) {
+    map.set(String(line.itemId), line);
+  }
+  return map;
+});
+
+const allocationErrorMessage = computed(() => {
+  const code = allocationPreview.value.errorCode;
+  if (code === 'NEGATIVE_FREIGHT') return t('procurement.costAllocation.errorNegativeFreight');
+  if (code === 'NEGATIVE_MISC') return t('procurement.costAllocation.errorNegativeMisc');
+  if (code === 'NEGATIVE_WEIGHT') return t('procurement.costAllocation.errorNegativeWeight');
+  if (code === 'ZERO_TOTAL_WEIGHT') return t('procurement.costAllocation.errorZeroWeight');
+  return '';
+});
+
+async function handleSaveAllocation() {
+  if (!order.value || !factoryId.value || !orderId.value || allocationSaving.value) return;
+  if (allocationPreview.value.errorCode) {
+    notify.error(allocationErrorMessage.value);
+    return;
+  }
+  allocationSaving.value = true;
+  try {
+    const items = Array.isArray(order.value.items) ? (order.value.items as TableRow[]) : [];
+    const payload = {
+      freightCost: Number(allocationFreight.value || 0),
+      miscCost: Number(allocationMisc.value || 0),
+      version: order.value.version,
+      itemWeights: items.map((item) => {
+        const raw = allocationWeights.value[String(item.id)];
+        return {
+          itemId: item.id,
+          weightKg: raw === '' || raw === null || raw === undefined ? null : Number(raw),
+        };
+      }),
+    };
+    const res = await post(`/${factoryId.value}/purchase/orders/${orderId.value}/allocate-costs`, payload);
+    if (res.success) {
+      notify.success(t('procurement.costAllocation.saveSuccess'));
+      allocationModalOpen.value = false;
+      await loadOrder();
+    } else {
+      notify.error(res.message || t('procurement.costAllocation.saveFailed'));
+    }
+  } catch (err: any) {
+    const status = err?.status ?? err?.response?.status;
+    if (status === 409) {
+      notify.error(t('procurement.costAllocation.conflictError'));
+      await loadOrder();
+      allocationModalOpen.value = false;
+    } else {
+      handleCatchError(err, t('procurement.costAllocation.saveFailed'));
+    }
+  } finally {
+    allocationSaving.value = false;
+  }
+}
+
 const pdfDownloading = ref(false);
 async function handleDownloadSupplyOrderPdf() {
   if (!factoryId.value || !orderId.value || pdfDownloading.value) return;
@@ -598,6 +711,8 @@ async function handleDownloadSupplyOrderPdf() {
                  `canDownloadSupplyOrder` 挡掉 DRAFT 正是因为这个。财务在审批时不做这件事,
                  所以同样收进 canWrite (采购仍然照旧看得到, 行为一个字没改)。 -->
             <CompatButton v-if="canWrite && canDownloadSupplyOrder(order.status)" type="primary" icon="i-lucide-download" :loading="pdfDownloading" @click="handleDownloadSupplyOrderPdf()">对外供货单</CompatButton>
+            <CompatButton icon="i-lucide-printer" data-testid="po-open-print-preview" @click="printPreviewOpen = true">{{ t('procurement.printPreview.openButton') }}</CompatButton>
+            <CompatButton v-if="canAllocateCost" icon="i-lucide-calculator" data-testid="po-open-cost-allocation" @click="openAllocationModal">{{ t('procurement.costAllocation.openButton') }}</CompatButton>
             <template v-if="canWrite">
             <CompatButton v-if="order.status === 'DRAFT'" icon="i-lucide-pencil" @click="goEditDraft">编辑草稿</CompatButton>
             <CompatButton data-testid="purchase-submit" v-if="order.status === 'DRAFT'" type="warning" :loading="submitting" @click="handleAction('submit')">提交审批</CompatButton>
@@ -689,6 +804,18 @@ async function handleDownloadSupplyOrderPdf() {
           <CompatDescriptionsItem label="付款到期日">{{ order.paymentDueDate || order.dueDate || '-' }}</CompatDescriptionsItem>
         </CompatDescriptions>
 
+        <template v-if="canViewPrice && hasAllocatedCost">
+          <div class="section-heading">
+            <h3>{{ t('procurement.costAllocation.sectionTitle') }}</h3>
+            <CompatTag type="success" size="small">{{ t('procurement.costAllocation.basisWeight') }}</CompatTag>
+          </div>
+          <CompatDescriptions :column="3" border data-testid="po-cost-allocation-summary">
+            <CompatDescriptionsItem :label="t('procurement.costAllocation.freightCost')">{{ formatAmount(order.freightCost) }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem :label="t('procurement.costAllocation.miscCost')">{{ formatAmount(order.miscCost) }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem :label="t('procurement.costAllocation.allocatedTotal')">{{ formatAmount(order.allocatedCostTotal) }}</CompatDescriptionsItem>
+          </CompatDescriptions>
+        </template>
+
         <h3 style="margin: 20px 0 12px">{{ label('rawMaterial') }}明细</h3>
         <!-- T3-6 fix (issue #523): widen 规格 + 原料名称 columns + scroll-x fallback to prevent 字段挤压 / tooltip overlay 盖住邻列. -->
         <CompatTable :data="order.items || []" border stripe style="width: 100%">
@@ -741,6 +868,16 @@ async function handleDownloadSupplyOrderPdf() {
           <CompatTableColumn v-if="canViewPrice" label="含税小计" width="120" align="right">
             <template #default="{ row }">
               <span data-testid="po-line-tax-included">{{ purchaseLineTaxMoney(row) ? formatAmount(purchaseLineTaxMoney(row)?.taxIncluded) : '-' }}</span>
+            </template>
+          </CompatTableColumn>
+          <CompatTableColumn v-if="canViewPrice && hasAllocatedCost" :label="t('procurement.costAllocation.allocatedColumn')" width="120" align="right">
+            <template #default="{ row }">
+              <span data-testid="po-line-allocated-cost">{{ row.allocatedCostTotal == null ? '-' : formatAmount(row.allocatedCostTotal) }}</span>
+            </template>
+          </CompatTableColumn>
+          <CompatTableColumn v-if="canViewPrice && hasAllocatedCost" :label="t('procurement.costAllocation.landedUnitCostColumn')" width="120" align="right">
+            <template #default="{ row }">
+              <span data-testid="po-line-landed-unit-cost">{{ row.landedUnitCost == null ? '-' : formatUnitPrice(row.landedUnitCost) }}</span>
             </template>
           </CompatTableColumn>
           <!-- L3 报价可比: 草稿行发起比价, 选定报价回填这张草稿 (不另建采购单) -->
@@ -888,6 +1025,116 @@ async function handleDownloadSupplyOrderPdf() {
       anchor-label="采购订单"
       :fetcher="loadDocumentTrace"
     />
+
+    <PurchaseOrderPrintPreviewModal
+      v-model:open="printPreviewOpen"
+      :factory-id="factoryId || ''"
+      :order-id="orderId"
+      :order-number="String(order?.orderNumber || '')"
+      :can-view-price="canViewPrice"
+    />
+
+    <UModal
+      v-model:open="allocationModalOpen"
+      :title="t('procurement.costAllocation.modalTitle')"
+      :description="t('procurement.costAllocation.modalDescription')"
+      :dismissible="false"
+      :ui="{ content: 'max-w-[900px] w-[92vw]', footer: 'justify-end', description: 'sr-only' }"
+    >
+      <template #body>
+        <div class="allocation-form-top">
+          <div class="allocation-input-group">
+            <label class="allocation-label">{{ t('procurement.costAllocation.freightCost') }}</label>
+            <UInput v-model="allocationFreight" type="number" min="0" step="0.01" data-testid="po-alloc-freight-input" />
+          </div>
+          <div class="allocation-input-group">
+            <label class="allocation-label">{{ t('procurement.costAllocation.miscCost') }}</label>
+            <UInput v-model="allocationMisc" type="number" min="0" step="0.01" data-testid="po-alloc-misc-input" />
+          </div>
+          <div class="allocation-summary-inline">
+            <span class="allocation-meta">{{ t('procurement.costAllocation.totalWeightLabel') }}: {{ allocationPreview.totalWeightKg }}</span>
+            <CompatTag :type="allocationPreview.balanced ? 'success' : 'danger'" size="small" data-testid="po-alloc-balance-badge">
+              {{ allocationPreview.balanced ? t('procurement.costAllocation.balancedBadge') : t('procurement.costAllocation.unbalancedBadge') }}
+            </CompatTag>
+          </div>
+        </div>
+
+        <CompatAlert
+          type="info"
+          :closable="false"
+          show-icon
+          :title="t('procurement.costAllocation.prefillHint')"
+          class="mb-3"
+        />
+
+        <CompatAlert
+          v-if="allocationErrorMessage"
+          type="error"
+          :closable="false"
+          show-icon
+          :title="allocationErrorMessage"
+          class="mb-3"
+        />
+
+        <div class="allocation-toolbar">
+          <CompatButton size="small" icon="i-lucide-wand-sparkles" @click="applyUnitWeightPrefill">
+            {{ t('procurement.costAllocation.prefillButton') }}
+          </CompatButton>
+        </div>
+
+        <CompatTable :data="order?.items || []" border stripe size="small" style="width: 100%">
+          <CompatTableColumn :label="t('procurement.costAllocation.materialColumn')" min-width="160">
+            <template #default="{ row }">{{ itemMaterialName(row) }}</template>
+          </CompatTableColumn>
+          <CompatTableColumn prop="quantity" :label="t('procurement.costAllocation.quantityColumn')" width="90" align="right" />
+          <CompatTableColumn prop="unit" :label="t('procurement.costAllocation.unitColumn')" width="70" align="center" />
+          <CompatTableColumn :label="t('procurement.costAllocation.weightKgColumn')" width="140" align="right">
+            <template #default="{ row }">
+              <UInput
+                v-model="allocationWeights[String(row.id)]"
+                type="number"
+                min="0"
+                step="0.0001"
+                size="sm"
+                :data-testid="`po-alloc-weight-${row.id}`"
+              />
+            </template>
+          </CompatTableColumn>
+          <CompatTableColumn :label="t('procurement.costAllocation.allocatedFreightColumn')" width="110" align="right">
+            <template #default="{ row }">
+              {{ formatAmount(allocationPreviewById.get(String(row.id))?.allocatedFreightCost ?? 0) }}
+            </template>
+          </CompatTableColumn>
+          <CompatTableColumn :label="t('procurement.costAllocation.allocatedMiscColumn')" width="110" align="right">
+            <template #default="{ row }">
+              {{ formatAmount(allocationPreviewById.get(String(row.id))?.allocatedMiscCost ?? 0) }}
+            </template>
+          </CompatTableColumn>
+          <CompatTableColumn :label="t('procurement.costAllocation.allocatedSumColumn')" width="110" align="right">
+            <template #default="{ row }">
+              {{ formatAmount(allocationPreviewById.get(String(row.id))?.allocatedCostTotal ?? 0) }}
+            </template>
+          </CompatTableColumn>
+          <CompatTableColumn :label="t('procurement.costAllocation.landedUnitCostColumn')" width="110" align="right">
+            <template #default="{ row }">
+              {{ allocationPreviewById.get(String(row.id))?.landedUnitCost == null ? '-' : formatUnitPrice(allocationPreviewById.get(String(row.id))?.landedUnitCost) }}
+            </template>
+          </CompatTableColumn>
+        </CompatTable>
+      </template>
+      <template #footer>
+        <CompatButton :disabled="allocationSaving" @click="allocationModalOpen = false">{{ t('procurement.costAllocation.cancel') }}</CompatButton>
+        <CompatButton
+          type="primary"
+          :loading="allocationSaving"
+          :disabled="Boolean(allocationPreview.errorCode) || !allocationPreview.balanced"
+          data-testid="po-alloc-save"
+          @click="handleSaveAllocation"
+        >
+          {{ t('procurement.costAllocation.save') }}
+        </CompatButton>
+      </template>
+    </UModal>
   </div>
 </template>
 
@@ -910,4 +1157,10 @@ async function handleDownloadSupplyOrderPdf() {
 }
 .variance-up { color: var(--cs-danger); font-weight: 600; }
 .variance-down { color: var(--cs-success); font-weight: 600; }
+.allocation-form-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; margin-bottom: 12px; }
+.allocation-input-group { display: flex; flex-direction: column; gap: 4px; width: 180px; }
+.allocation-label { font-size: 13px; color: var(--cs-text-muted); }
+.allocation-summary-inline { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.allocation-meta { font-size: 13px; color: var(--cs-text); }
+.allocation-toolbar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 </style>

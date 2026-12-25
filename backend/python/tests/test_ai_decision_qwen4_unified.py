@@ -1,0 +1,202 @@
+"""Unit tests for P1 AI_DECISION_QWEN4_UNIFIED structured routing + conditional escalation."""
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+import pytest
+
+from ai.config import AIConfig
+from ai.dto import CandidateIntentDto, MatchMethod
+from ai.matcher import qwen4_unified
+from ai.orchestrator import Orchestrator
+
+
+VISIBLE = [
+    {"id": "1", "intent_code": "REPORT_PRODUCTION", "intent_name": "生产报表", "intent_category": "REPORT", "required_permission": "production:read", "description": "查询今日报工产量统计"},
+    {"id": "2", "intent_code": "WORK_PROCESS_TASK_COMPLETE", "intent_name": "完成工序", "intent_category": "PRODUCTION", "sensitivity_level": "HIGH", "required_permission": "production:read_write", "description": "提交报工写入完成数量"},
+    {"id": "3", "intent_code": "SKU_GROSS_MARGIN", "intent_name": "SKU毛利率查询", "intent_category": "REPORT", "required_permission": "finance:read", "description": "查询产品毛利率高低排行"},
+    {"id": "4", "intent_code": "SALES_ORDER_CREATE", "intent_name": "新建销售订单", "intent_category": "DATA_OPERATION", "sensitivity_level": "HIGH", "required_permission": "sales:read_write", "description": "新增销售订单"},
+    {"id": "5", "intent_code": "ORDER_STATUS", "intent_name": "订单状态", "intent_category": "QUERY", "required_permission": "sales:read", "description": "查询指定销售订单状态"},
+    {"id": "6", "intent_code": "MATERIAL_BATCH_QUERY", "intent_name": "原料库存查询", "intent_category": "QUERY", "required_permission": "warehouse:read", "description": "查询原料库存余量"},
+]
+
+
+def _make_orch(*, unified: bool = True, escalate: bool = True, rerank_scores=None, rerank_fail=False):
+    cfg = AIConfig(
+        decision_business_types="FACTORY",
+        decision_qwen4_unified=unified,
+        qwen4_unified_escalation=escalate,
+        decision_candidates="rerank" if (rerank_scores is not None or rerank_fail) else "shortlist",
+    )
+    sem = SimpleNamespace(match=AsyncMock(return_value=[
+        CandidateIntentDto(intentCode=r["intent_code"], intentName=r["intent_name"], confidence=0.8) for r in VISIBLE
+    ]))
+    dm = SimpleNamespace(
+        shortlist=AsyncMock(return_value=[r["intent_code"] for r in VISIBLE]),
+        choose_luna=AsyncMock(return_value={"SKU_GROSS_MARGIN": 0.9}),
+        choose=AsyncMock(return_value={"SKU_GROSS_MARGIN": 0.9}),
+        request_purpose=AsyncMock(return_value=None),
+    )
+    rerank = None
+    if rerank_scores is not None or rerank_fail:
+        rerank = SimpleNamespace(
+            scores=AsyncMock(return_value=None if rerank_fail else rerank_scores)
+        )
+    return Orchestrator(
+        semantic_matcher=sem,
+        classifier_matcher=None,
+        llm_matcher=None,
+        decision_matcher=dm,
+        config=cfg,
+        rerank_client=rerank,
+    ), dm
+
+
+def _llm_reply(obj):
+    return {"choices": [{"message": {"content": json.dumps(obj, ensure_ascii=False)}}]}
+
+
+@pytest.mark.asyncio
+async def test_flag_off_never_calls_unified():
+    orch, dm = _make_orch(unified=False)
+    with patch("ai.matcher.qwen4_unified.decide_unified", new_callable=AsyncMock) as mock_u:
+        res = await orch.match("毛利最低的产品", "LIUSHANMEN", "FACTORY", "u1", "factory_super_admin", VISIBLE, [], 0.5)
+    mock_u.assert_not_called()
+    assert res is not None
+    assert dm.choose.called or dm.choose_luna.called
+
+
+@pytest.mark.asyncio
+async def test_fast_path_single_call_clear_read():
+    orch, _ = _make_orch(unified=True)
+    call_mock = AsyncMock(return_value=_llm_reply({
+        "purpose": "CURRENT",
+        "read_or_write": "READ",
+        "selected_intents": ["SKU_GROSS_MARGIN"],
+        "confidence": "HIGH",
+        "need_clarify": False,
+        "clarify_question": None,
+        "reason": "查询毛利最低产品",
+    }))
+    with patch("common.llm_router.call_chain", call_mock):
+        res = await orch.match("毛利最低的产品有哪些", "LIUSHANMEN", "FACTORY", "u1", "factory_super_admin", VISIBLE, [], 0.5)
+    assert call_mock.call_count == 1
+    assert call_mock.call_args[0][1]["reasoning_effort"] == "none"
+    assert res.bestMatch is not None and res.bestMatch.intentCode == "SKU_GROSS_MARGIN"
+    assert res.matchMethod == MatchMethod.LLM
+    assert res.timingMs["qwen4Unified"] == 1
+    assert res.timingMs["qwen4UnifiedEscalated"] == 0
+    assert res.timingMs["purposeReadOnly"] == 1
+
+
+@pytest.mark.asyncio
+async def test_escalation_on_write_vs_read_competition_b883():
+    orch, _ = _make_orch(unified=True)
+    # Pass 1 wrongly guesses WRITE with competing READ intents -> triggers effort=low escalation -> fixes to READ
+    call_mock = AsyncMock(side_effect=[
+        _llm_reply({
+            "purpose": "CURRENT",
+            "read_or_write": "WRITE",
+            "selected_intents": ["WORK_PROCESS_TASK_COMPLETE"],
+            "confidence": "HIGH",
+            "need_clarify": False,
+            "clarify_question": None,
+            "reason": "报工",
+        }),
+        _llm_reply({
+            "purpose": "CURRENT",
+            "read_or_write": "READ",
+            "selected_intents": ["REPORT_PRODUCTION"],
+            "confidence": "HIGH",
+            "need_clarify": False,
+            "clarify_question": None,
+            "reason": "查询今日报工产量属于只读",
+        }),
+    ])
+    with patch("common.llm_router.call_chain", call_mock):
+        res = await orch.match("查今天报工产量", "LIUSHANMEN", "FACTORY", "u1", "factory_super_admin", VISIBLE, [], 0.5)
+    assert call_mock.call_count == 2
+    assert call_mock.call_args_list[0][0][1]["reasoning_effort"] == "none"
+    assert call_mock.call_args_list[1][0][1]["reasoning_effort"] == "low"
+    assert res.bestMatch is not None and res.bestMatch.intentCode == "REPORT_PRODUCTION"
+    assert res.timingMs["qwen4UnifiedEscalated"] == 1
+
+
+def test_should_escalate_triggers():
+    by_code = {r["intent_code"]: r for r in VISIBLE}
+    high_read = qwen4_unified.ParsedUnifiedDecision("CURRENT", "READ", ["SKU_GROSS_MARGIN"], "HIGH", False, None, "")
+    med_read = qwen4_unified.ParsedUnifiedDecision("CURRENT", "READ", ["SKU_GROSS_MARGIN"], "MEDIUM", False, None, "")
+    amb_rw = qwen4_unified.ParsedUnifiedDecision("CURRENT", "AMBIGUOUS", ["SKU_GROSS_MARGIN"], "HIGH", False, None, "")
+    multi = qwen4_unified.ParsedUnifiedDecision("CURRENT", "READ", ["SKU_GROSS_MARGIN", "ORDER_STATUS"], "HIGH", False, None, "")
+
+    assert qwen4_unified.should_escalate(med_read, by_code, VISIBLE)[0] is True
+    assert qwen4_unified.should_escalate(amb_rw, by_code, VISIBLE)[0] is True
+    assert qwen4_unified.should_escalate(high_read, by_code, VISIBLE, rerank_degraded=True) == (True, "rerank_degraded")
+    assert qwen4_unified.should_escalate(high_read, by_code, VISIBLE, rerank_margin=0.05, rerank_margin_threshold=0.12) == (True, "narrow_rerank_margin")
+    assert qwen4_unified.should_escalate(high_read, by_code, VISIBLE, rerank_margin=0.05, rerank_margin_threshold=0.0) == (False, "fast_confident")
+    assert qwen4_unified.should_escalate(multi, by_code, VISIBLE) == (True, "multi_intent")
+    assert qwen4_unified.should_escalate(high_read, by_code, VISIBLE, rerank_margin=0.35) == (False, "fast_confident")
+
+
+@pytest.mark.asyncio
+async def test_clarification_returns_question_and_requires_confirmation():
+    orch, _ = _make_orch(unified=True)
+    call_mock = AsyncMock(return_value=_llm_reply({
+        "purpose": "UNRESOLVED",
+        "read_or_write": "AMBIGUOUS",
+        "selected_intents": [],
+        "confidence": "LOW",
+        "need_clarify": True,
+        "clarify_question": "请问您指的是哪个单据？",
+        "reason": "指代不明",
+    }))
+    with patch("common.llm_router.call_chain", call_mock):
+        res = await orch.match("帮我看看那个单子", "LIUSHANMEN", "FACTORY", "u1", "factory_super_admin", VISIBLE, [], 0.5)
+    assert res.requiresConfirmation is True
+    assert res.bestMatch is None
+    assert "单据" in (res.clarificationQuestion or "")
+    assert res.timingMs["qwen4Unified"] == 1
+
+
+@pytest.mark.asyncio
+async def test_consultation_returns_none_result():
+    orch, _ = _make_orch(unified=True)
+    call_mock = AsyncMock(return_value=_llm_reply({
+        "purpose": "CONSULTATION",
+        "read_or_write": "READ",
+        "selected_intents": [],
+        "confidence": "HIGH",
+        "need_clarify": False,
+        "clarify_question": None,
+        "reason": "咨询操作方法",
+    }))
+    with patch("common.llm_router.call_chain", call_mock):
+        res = await orch.match("系统怎么新建销售订单？", "LIUSHANMEN", "FACTORY", "u1", "factory_super_admin", VISIBLE, [], 0.5)
+    assert res.bestMatch is None
+    assert res.timingMs["decisionNone"] == 1
+    assert res.conversationMessage
+
+
+def test_parse_filters_hallucinated_codes():
+    raw = json.dumps({
+        "purpose": "CURRENT",
+        "read_or_write": "READ",
+        "selected_intents": ["FAKE_INTENT", "SKU_GROSS_MARGIN", "SKU_GROSS_MARGIN"],
+        "confidence": "HIGH",
+        "need_clarify": False,
+    })
+    parsed = qwen4_unified.parse_unified_response(raw, [r["intent_code"] for r in VISIBLE])
+    assert parsed is not None
+    assert parsed.selected_intents == ["SKU_GROSS_MARGIN"]
+
+
+@pytest.mark.asyncio
+async def test_llm_error_falls_back_cleanly():
+    orch, dm = _make_orch(unified=True)
+    with patch("common.llm_router.call_chain", AsyncMock(side_effect=RuntimeError("boom"))):
+        res = await orch.match("毛利最低的产品有哪些", "LIUSHANMEN", "FACTORY", "u1", "factory_super_admin", VISIBLE, [], 0.5)
+    assert res is not None
+    assert res.timingMs.get("qwen4UnifiedFallback") == 1
+    assert dm.choose.called or dm.choose_luna.called

@@ -416,7 +416,12 @@ class Orchestrator:
             return purpose
 
         special = bool(getattr(self.config, "decision_special_options", False))
-        purpose_task = asyncio.create_task(measure_purpose()) if special or write_options is not None else None
+        use_unified = bool(getattr(self.config, "decision_qwen4_unified", False)) and write_options is None
+        purpose_task = (
+            None
+            if use_unified
+            else (asyncio.create_task(measure_purpose()) if special or write_options is not None else None)
+        )
 
         # ===== ② 候选 (重排路): 向量 Top-N → 微调重排 → 前 K, 0 token =====
         # 带对话历史的轮次不走这条: 重排只看这一句, LLM 粗选能看到前文。
@@ -492,6 +497,25 @@ class Orchestrator:
             codes = upload_first(codes, self.config.decision_k)
         if not codes:
             exit_metrics.set_decision_none_reason("decision_no_candidates")
+
+        if use_unified and codes:
+            unified_result = await self._match_qwen4_unified(
+                query=query,
+                role=role,
+                codes=codes,
+                by_code=by_code,
+                visible_intents=visible_intents,
+                history=history,
+                timing=timing,
+                t0=t0,
+                locale=locale,
+                multi_read=multi_read,
+            )
+            if unified_result is not None:
+                return unified_result
+            timing["qwen4UnifiedFallback"] = 1
+            if special or write_options is not None:
+                purpose_task = asyncio.create_task(measure_purpose())
 
         # ===== ② 决策: 读概率 =====
         t = time.time()
@@ -1217,6 +1241,147 @@ class Orchestrator:
         return self._build_result(query=query, top_candidates=candidates, method=MatchMethod.LLM,
                                   visible_intents=visible_intents, min_confidence=1.01, timing=timing)
 
+    async def _match_qwen4_unified(
+        self,
+        *,
+        query: str,
+        role: str,
+        codes: List[str],
+        by_code: Dict[str, Any],
+        visible_intents: List[Dict[str, Any]],
+        history: Optional[List[Dict[str, Any]]],
+        timing: Dict[str, int],
+        t0: float,
+        locale: Optional[str],
+        multi_read: bool,
+    ) -> Optional[IntentMatchResultDto]:
+        """P1 canary route: single structured qwen4 call + conditional low-effort escalation."""
+        from ai.matcher.qwen4_unified import CONFIDENCE_SCORES, decide_unified
+
+        cap = max(int(getattr(self.config, "qwen4_unified_top_k", 12)), 16)
+        candidate_rows = [by_code[c] for c in codes[:cap] if c in by_code]
+        if not candidate_rows:
+            return None
+
+        rerank_degraded = bool(timing.get("rerankFallback"))
+        rerank_margin = (
+            timing["rerankMarginMilli"] / 1000.0 if "rerankMarginMilli" in timing else None
+        )
+        decision = await decide_unified(
+            query=query,
+            role=role,
+            candidates=candidate_rows,
+            by_code=by_code,
+            history=history,
+            locale=locale,
+            escalation_enabled=bool(getattr(self.config, "qwen4_unified_escalation", True)),
+            rerank_degraded=rerank_degraded,
+            rerank_margin=rerank_margin,
+            rerank_margin_threshold=float(getattr(self.config, "qwen4_unified_rerank_margin", 0.0)),
+            timeout_s=float(getattr(self.config, "qwen4_unified_timeout_s", 8.0)),
+            max_intents=multi_read_limit(self.config),
+        )
+        if decision is None:
+            return None
+
+        parsed = decision.parsed
+        timing["qwen4Unified"] = 1
+        timing["qwen4UnifiedEscalated"] = 1 if decision.escalated else 0
+        timing["rerankDegraded"] = 1 if rerank_degraded else 0
+        timing["qwen4UnifiedMs"] = decision.total_ms
+        timing["decisionMs"] = decision.total_ms
+        exit_metrics.note_trace("decisionMode", "qwen4_unified")
+        exit_metrics.note_trace("qwen4UnifiedEscalationReason", decision.escalation_reason)
+        exit_metrics.note_trace("rerankDegraded", int(rerank_degraded))
+
+        # 1) Non-action turns (consultation / social / info-only) or empty without clarification
+        if parsed.purpose in ("CONSULTATION", "SOCIAL", "INFORMATION_ONLY"):
+            return self._none_result(query, timing, t0, message=reply_text("none", locale or DEFAULT_LANGUAGE))
+
+        if parsed.need_clarify or (not parsed.selected_intents and parsed.purpose == "UNRESOLVED"):
+            timing["purposeConfirmationOnly"] = 1
+            timing["totalMs"] = int((time.time() - t0) * 1000)
+            cands = [
+                CandidateIntentDto(
+                    intentCode=c,
+                    intentName=by_code[c].get("intent_name") or c,
+                    intentCategory=by_code[c].get("intent_category"),
+                    confidence=CONFIDENCE_SCORES.get("LOW", 0.55),
+                    matchMethod=MatchMethod.LLM,
+                    description=by_code[c].get("description"),
+                )
+                for c in (parsed.selected_intents or [r["intent_code"] for r in candidate_rows[:4]])
+                if c in by_code
+            ][:4]
+            result = IntentMatchResultDto.empty(userInput=query)
+            result.matchMethod = MatchMethod.LLM
+            result.topCandidates = cands
+            result.requiresConfirmation = True
+            result.clarificationQuestion = parsed.clarify_question or reply_text(
+                "discussOrDo", locale or DEFAULT_LANGUAGE
+            )
+            result.timingMs = timing
+            return result
+
+        if not parsed.selected_intents:
+            return self._none_result(query, timing, t0, message=reply_text("none", locale or DEFAULT_LANGUAGE))
+
+        conf = CONFIDENCE_SCORES.get(parsed.confidence, 0.55)
+        valid_selected = [c for c in parsed.selected_intents if c in by_code]
+        if not valid_selected:
+            return self._none_result(query, timing, t0, message=reply_text("none", locale or DEFAULT_LANGUAGE))
+
+        top_candidates = [
+            CandidateIntentDto(
+                intentCode=c,
+                intentName=by_code[c].get("intent_name") or c,
+                intentCategory=by_code[c].get("intent_category"),
+                confidence=round(conf - (0.01 * idx), 4),
+                matchMethod=MatchMethod.LLM,
+                description=by_code[c].get("description"),
+            )
+            for idx, c in enumerate(valid_selected)
+        ]
+
+        # LOW confidence on a single choice asks for confirmation instead of blind execution
+        min_conf = 0.70 if parsed.confidence == "LOW" else 0.0
+        if parsed.confidence != "LOW":
+            primary_row = by_code.get(valid_selected[0])
+            if primary_row is not None and not _is_write_row(primary_row):
+                timing["purposeReadOnly"] = 1
+        timing["totalMs"] = int((time.time() - t0) * 1000)
+        result = self._build_result(
+            query=query,
+            top_candidates=top_candidates,
+            method=MatchMethod.LLM,
+            visible_intents=visible_intents,
+            min_confidence=min_conf,
+            timing=timing,
+        )
+        if result.bestMatch is not None:
+            if (
+                multi_read
+                and len(valid_selected) >= 2
+                and all(not _is_write_row(by_code[c]) for c in valid_selected)
+                and parsed.confidence != "LOW"
+            ):
+                timing.update({"multiRead": 1, "multiReadExecute": 1, "multiReadCount": len(valid_selected)})
+                result.questionType = QuestionType.OPERATIONAL_COMMAND
+                result.isMultiIntent = True
+                result.additionalIntents = [
+                    IntentMatchInner(
+                        intentCode=c,
+                        intentName=by_code[c].get("intent_name") or c,
+                        confidence=conf,
+                        executionOrder=i + 2,
+                    )
+                    for i, c in enumerate(valid_selected[1:])
+                ]
+                result.executionStrategy = ExecutionStrategy.PARALLEL
+        if parsed.clarify_question and result.requiresConfirmation:
+            result.clarificationQuestion = parsed.clarify_question
+        return result
+
     async def _rerank_candidates(self, query, factoryId, businessType, retriever, by_code, timing):
         """向量 Top-N → 重排 → 前 K 个意图码; 任何一步拿不到结果 → None (调用方走 LLM 粗选)。"""
         t = time.time()
@@ -1237,7 +1402,10 @@ class Orchestrator:
             timing["rerankFallback"] = 1
             return None
         timing["rerankOk"] = 1
-        ranked = [c for c, _ in sorted(zip(pool_codes, scores), key=lambda kv: -kv[1])]
+        ordered = sorted(zip(pool_codes, scores), key=lambda kv: -kv[1])
+        if len(ordered) >= 2:
+            timing["rerankMarginMilli"] = int(max(0.0, float(ordered[0][1]) - float(ordered[1][1])) * 1000)
+        ranked = [c for c, _ in ordered]
         return ranked[: self.config.rerank_top_k]
 
     async def _match_legacy(

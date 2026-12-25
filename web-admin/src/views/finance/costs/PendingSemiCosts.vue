@@ -53,7 +53,7 @@ function displayProduct(value: string): string {
   return `${value.slice(0, 8)}…`;
 }
 async function resolveProductNames() {
-  if (!pools.value.some(row => isUuid(row.product) && !productNames.value[row.product])) return;
+  if (!Array.isArray(pools.value) || !pools.value.some(row => isUuid(row.product) && !productNames.value[row.product])) return;
   try {
     const res = await get<{ content?: Array<{ id?: string; name?: string }> }>(
       `/${props.factoryId}/product-types`,

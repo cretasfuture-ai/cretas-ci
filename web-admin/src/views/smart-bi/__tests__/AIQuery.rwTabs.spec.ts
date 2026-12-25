@@ -8,12 +8,21 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { setExplicitLocale } from '@/i18n/preferences';
 
 const executeIntentMock = vi.fn();
 const confirmIntentActionMock = vi.fn();
 const chatAnalysisStreamMock = vi.fn(() => ({ abort: vi.fn() }));
 const getUploadHistoryMock = vi.fn();
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/api/smartbi/intent-chat', () => ({
   executeIntent: (...args: unknown[]) => executeIntentMock(...args),
   confirmIntentAction: (...args: unknown[]) => confirmIntentActionMock(...args),
@@ -60,6 +69,7 @@ import AIQuery from '../AIQuery.vue';
 import { usePermissionStore } from '@/store/modules/permission';
 
 const globalStubs = {
+  ...nuxtPilotStubs,
   'el-button': {
     props: ['disabled', 'loading'],
     emits: ['click'],

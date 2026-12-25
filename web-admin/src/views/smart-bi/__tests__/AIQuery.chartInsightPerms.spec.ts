@@ -91,6 +91,14 @@ const chatAnalysisStreamMock = vi.fn((_params: unknown, cb: StreamCallbacks) => 
   return { abort: vi.fn() };
 });
 
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/api/smartbi/intent-chat', () => ({
   executeIntent: vi.fn(),
   confirmIntentAction: vi.fn(),

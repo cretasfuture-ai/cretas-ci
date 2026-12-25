@@ -26,6 +26,14 @@ const chatAnalysisStreamMock = vi.fn<typeof import('@/api/smartbi').chatAnalysis
 const chatAnalysisMock = vi.fn(async () => ({ success: false }));
 const listFactoryTemplatesMock = vi.fn(async () => ({ success: true, templates: [] as unknown[] }));
 
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/api/smartbi/intent-chat', () => ({
   executeIntent: (...a: unknown[]) => executeIntentMock(...a),
   confirmIntentAction: vi.fn(),

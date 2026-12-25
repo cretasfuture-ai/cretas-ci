@@ -14,6 +14,14 @@ const chatAnalysisStreamMock = vi.fn(() => ({ abort: vi.fn() }));
 const chatAnalysisMock = vi.fn(async () => ({ success: false }));
 const entryEnabledMock = vi.fn(async (_factoryId: string) => true);
 
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/api/smartbi/intent-chat', () => ({
   executeIntent: (...args: unknown[]) => executeIntentMock(...args),
   confirmIntentAction: vi.fn(),

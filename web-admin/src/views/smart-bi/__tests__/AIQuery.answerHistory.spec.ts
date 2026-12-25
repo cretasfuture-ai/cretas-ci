@@ -11,6 +11,14 @@ import type { StoredAskMessage, AskHistoryRead } from '@/api/smartbi/askHistory'
 const readMock = vi.fn<(sessionId: string) => Promise<AskHistoryRead>>();
 const saveMock = vi.fn<(sessionId: string, seq: number, message: StoredAskMessage) => Promise<boolean>>(async () => true);
 
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/api/smartbi/askHistory', () => ({
   readAskHistory: (sessionId: string) => readMock(sessionId),
   saveAskHistoryMessage: (sessionId: string, seq: number, message: StoredAskMessage) => saveMock(sessionId, seq, message),

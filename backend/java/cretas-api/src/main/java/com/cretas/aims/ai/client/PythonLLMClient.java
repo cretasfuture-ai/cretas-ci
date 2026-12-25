@@ -180,15 +180,29 @@ public class PythonLLMClient implements RoutedLlmClient {
 
     public ChatCompletionResponse chatForAutomaticReport(PythonAnalysisIdentity identity, String systemPrompt,
                                                           String userInput) {
-        return chatForAnalysis(identity, systemPrompt, userInput, null, true);
+        return chatForAnalysis(identity, systemPrompt, userInput, null, true, null, null);
+    }
+
+    public ChatCompletionResponse chatForAutomaticReport(PythonAnalysisIdentity identity, String systemPrompt,
+                                                          String userInput, String reasoningEffort, Integer maxTokens) {
+        return chatForAnalysis(identity, systemPrompt, userInput, null, true, reasoningEffort, maxTokens);
     }
 
     private ChatCompletionResponse chatForAnalysis(PythonAnalysisIdentity identity, String systemPrompt,
                                                    String userInput, Integer thinkingBudget, boolean automatic) {
+        return chatForAnalysis(identity, systemPrompt, userInput, thinkingBudget, automatic, null, null);
+    }
+
+    private ChatCompletionResponse chatForAnalysis(PythonAnalysisIdentity identity, String systemPrompt,
+                                                   String userInput, Integer thinkingBudget, boolean automatic,
+                                                   String reasoningEffort, Integer maxTokens) {
         String slot = thinkingBudget == null ? "chat" : "reasoning";
-        LlmRequest request = buildSimpleRequest(systemPrompt, userInput, slot, null, null);
+        LlmRequest request = buildSimpleRequest(systemPrompt, userInput, slot, null, maxTokens);
         request.caller = "llm.report";
         if (automatic) request.automatic_report = true;
+        if (reasoningEffort != null && !reasoningEffort.isBlank()) {
+            request.reasoning_effort = reasoningEffort.trim().toLowerCase(java.util.Locale.ROOT);
+        }
         if (thinkingBudget != null) {
             request.enable_thinking = true;
             request.extra_body = new ExtraBodyDto(true, thinkingBudget);
@@ -1166,6 +1180,8 @@ public class PythonLLMClient implements RoutedLlmClient {
         public String caller;
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
         public Boolean automatic_report;
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        public String reasoning_effort;
         public Double temperature;
         public Integer max_tokens;
         public Boolean enable_thinking;

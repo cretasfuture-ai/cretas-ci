@@ -1,0 +1,189 @@
+package com.cretas.aims.service.reports;
+
+import com.cretas.aims.ai.client.PythonLLMClient;
+import com.cretas.aims.entity.EquipmentAlert;
+import com.cretas.aims.entity.Factory;
+import com.cretas.aims.entity.ProductionBatch;
+import com.cretas.aims.entity.QualityInspection;
+import com.cretas.aims.entity.enums.AlertStatus;
+import com.cretas.aims.entity.enums.DeviceAlertLevel;
+import com.cretas.aims.entity.enums.FactoryType;
+import com.cretas.aims.entity.enums.ProductionBatchStatus;
+import com.cretas.aims.entity.enums.PurchaseOrderStatus;
+import com.cretas.aims.entity.inventory.PurchaseOrder;
+import com.cretas.aims.repository.EquipmentAlertRepository;
+import com.cretas.aims.repository.FactoryRepository;
+import com.cretas.aims.repository.ProductionBatchRepository;
+import com.cretas.aims.repository.QualityInspectionRepository;
+import com.cretas.aims.repository.config.AIReportPromptConfigRepository;
+import com.cretas.aims.repository.inventory.PurchaseOrderRepository;
+import com.cretas.aims.service.PermissionService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+class OperatingReportOperationalV2ContractTest {
+    private static final String FACTORY = "LSMDEMO_TEST";
+    private static final LocalDate DAY = LocalDate.of(2026, 12, 24);
+    private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+    private final OperatingReportCodec codec = new OperatingReportCodec(mapper);
+
+    private OperatingReportOperationalCollector collectorWithData() {
+        var collector = new OperatingReportOperationalCollector();
+        var pb = mock(ProductionBatchRepository.class);
+        var qi = mock(QualityInspectionRepository.class);
+        var po = mock(PurchaseOrderRepository.class);
+        var ea = mock(EquipmentAlertRepository.class);
+
+        ProductionBatch b1 = new ProductionBatch();
+        b1.setStatus(ProductionBatchStatus.COMPLETED);
+        b1.setYieldRate(new BigDecimal("94.50"));
+        ProductionBatch b2 = new ProductionBatch();
+        b2.setStatus(ProductionBatchStatus.IN_PROGRESS);
+        b2.setYieldRate(null);
+        when(pb.findByFactoryIdAndCreatedAtBetween(eq(FACTORY), any(), any())).thenReturn(List.of(b1, b2));
+
+        QualityInspection q1 = new QualityInspection();
+        q1.setResult("PASS");
+        QualityInspection q2 = new QualityInspection();
+        q2.setResult("FAIL");
+        when(qi.searchForAdminList(eq(FACTORY), isNull(), isNull(), eq(DAY), eq(DAY), isNull(), eq(List.of()), eq(Pageable.unpaged())))
+                .thenReturn(new PageImpl<>(List.of(q1, q2)));
+
+        PurchaseOrder p1 = new PurchaseOrder();
+        p1.setStatus(PurchaseOrderStatus.COMPLETED);
+        PurchaseOrder p2 = new PurchaseOrder();
+        p2.setStatus(PurchaseOrderStatus.APPROVED);
+        PurchaseOrder p3 = new PurchaseOrder();
+        p3.setStatus(PurchaseOrderStatus.CANCELLED);
+        when(po.searchListPage(eq(FACTORY), isNull(), isNull(), eq(""), eq(DAY), eq(DAY), eq(Pageable.unpaged())))
+                .thenReturn(new PageImpl<>(List.of(p1, p2, p3)));
+
+        EquipmentAlert a1 = new EquipmentAlert();
+        a1.setStatus(AlertStatus.ACTIVE);
+        a1.setLevel(DeviceAlertLevel.CRITICAL);
+        a1.setTriggeredAt(DAY.atTime(10, 0));
+        EquipmentAlert a2 = new EquipmentAlert();
+        a2.setStatus(AlertStatus.ACTIVE);
+        a2.setLevel(DeviceAlertLevel.WARNING);
+        a2.setTriggeredAt(DAY.minusDays(5).atTime(10, 0));
+        when(ea.findByFactoryIdOrderByTriggeredAtDesc(FACTORY)).thenReturn(List.of(a1, a2));
+
+        ReflectionTestUtils.setField(collector, "productionBatches", pb);
+        ReflectionTestUtils.setField(collector, "qualityInspections", qi);
+        ReflectionTestUtils.setField(collector, "purchaseOrders", po);
+        ReflectionTestUtils.setField(collector, "equipmentAlerts", ea);
+        return collector;
+    }
+
+    @Test
+    void operationalCollectorComputesFourDomainsAndPreservesNullOnEmptyPeriod() {
+        var result = collectorWithData().collect(FACTORY, DAY, DAY);
+        assertEquals(4, result.sections().size());
+        assertEquals(4, result.receipts().size());
+        var prod = result.sections().get(0);
+        assertEquals("production", prod.id());
+        assertFalse(prod.priceSensitive());
+        assertEquals(0, new BigDecimal("2").compareTo(prod.metrics().get(0).value()));
+        assertEquals(0, new BigDecimal("1").compareTo(prod.metrics().get(1).value()));
+        assertEquals(0, new BigDecimal("50").compareTo(prod.metrics().get(2).value()));
+        assertEquals(0, new BigDecimal("94.50").compareTo(prod.metrics().get(3).value()));
+
+        var qc = result.sections().get(1);
+        assertEquals(0, new BigDecimal("2").compareTo(qc.metrics().get(0).value()));
+        assertEquals(0, new BigDecimal("50").compareTo(qc.metrics().get(3).value()));
+
+        var proc = result.sections().get(2);
+        assertEquals(0, new BigDecimal("3").compareTo(proc.metrics().get(0).value()));
+        assertEquals(0, new BigDecimal("1").compareTo(proc.metrics().get(1).value()));
+        assertEquals(0, new BigDecimal("1").compareTo(proc.metrics().get(2).value()));
+
+        var eq = result.sections().get(3);
+        assertEquals(0, new BigDecimal("1").compareTo(eq.metrics().get(0).value()));
+        assertEquals(0, new BigDecimal("1").compareTo(eq.metrics().get(2).value()));
+
+        // Empty period keeps rates/yield null (never zero).
+        var empty = new OperatingReportOperationalCollector();
+        var pbEmpty = mock(ProductionBatchRepository.class);
+        var qiEmpty = mock(QualityInspectionRepository.class);
+        var poEmpty = mock(PurchaseOrderRepository.class);
+        var eaEmpty = mock(EquipmentAlertRepository.class);
+        when(pbEmpty.findByFactoryIdAndCreatedAtBetween(anyString(), any(), any())).thenReturn(List.of());
+        when(qiEmpty.searchForAdminList(anyString(), any(), any(), any(), any(), any(), any(), any())).thenReturn(new PageImpl<>(List.of()));
+        when(poEmpty.searchListPage(anyString(), any(), any(), anyString(), any(), any(), any())).thenReturn(new PageImpl<>(List.of()));
+        when(eaEmpty.findByFactoryIdOrderByTriggeredAtDesc(anyString())).thenReturn(List.of());
+        ReflectionTestUtils.setField(empty, "productionBatches", pbEmpty);
+        ReflectionTestUtils.setField(empty, "qualityInspections", qiEmpty);
+        ReflectionTestUtils.setField(empty, "purchaseOrders", poEmpty);
+        ReflectionTestUtils.setField(empty, "equipmentAlerts", eaEmpty);
+
+        var er = empty.collect(FACTORY, DAY, DAY);
+        assertNull(er.sections().get(0).metrics().get(2).value());
+        assertNull(er.sections().get(0).metrics().get(3).value());
+        assertNull(er.sections().get(1).metrics().get(3).value());
+    }
+
+    @Test
+    void generatorFlagOffStaysV1AndFlagOnUsesV2FourDomainsAndReasoningConfig() throws Exception {
+        Factory factory = new Factory();
+        factory.setId(FACTORY);
+        factory.setType(FactoryType.FACTORY);
+        var factories = mock(FactoryRepository.class);
+        when(factories.findById(FACTORY)).thenReturn(Optional.of(factory));
+
+        var collector = mock(OperatingReportCollector.class);
+        var input = new OperatingReportAssembler.Input("daily", DAY, DAY, DAY + "T20:00:00", List.of(),
+                Map.of("summary", Map.of("orderCount", 1, "totalAmountWithTax", 100)),
+                Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(), Map.of(), List.of(), Map.of());
+        when(collector.collect(any(), eq("daily"), eq(DAY), eq(DAY))).thenReturn(input);
+
+        var store = mock(OperatingReportStore.class);
+        when(store.save(eq(FACTORY), any(), eq(true))).thenAnswer(inv -> {
+            var r = new com.cretas.aims.entity.AIAnalysisResult();
+            r.setAnalysisText(codec.encode(inv.getArgument(1)));
+            return r;
+        });
+
+        var prompts = mock(AIReportPromptConfigRepository.class);
+        var model = mock(PythonLLMClient.class);
+        when(model.chatForAutomaticReport(any(), anyString(), anyString()))
+                .thenReturn(OperatingReportTestResponse.completed());
+        when(model.chatForAutomaticReport(any(), anyString(), anyString(), eq("medium"), eq(3072)))
+                .thenReturn(OperatingReportTestResponse.completed());
+
+        var gen = new OperatingReportGenerator(factories, mock(PermissionService.class), collector,
+                new OperatingReportAssembler(), codec, store, model, prompts);
+        ReflectionTestUtils.setField(gen, "operationalCollector", collectorWithData());
+
+        // Flag OFF (default): v1 3-arg call, 12 sections (no ar-ap/ ledger receipt in mock input).
+        var v1 = codec.decode(gen.scheduled(FACTORY, "daily", DAY, DAY).getAnalysisText()).orElseThrow();
+        assertEquals(12, v1.sections().size());
+        verify(model, times(1)).chatForAutomaticReport(any(), anyString(), anyString());
+        verify(model, never()).chatForAutomaticReport(any(), anyString(), anyString(), anyString(), anyInt());
+
+        // Flag ON: v2 5-arg call with medium/3072 and 16 sections (12 + 4 operational domains).
+        ReflectionTestUtils.setField(gen, "v2Enabled", true);
+        var v2 = codec.decode(gen.scheduled(FACTORY, "daily", DAY, DAY).getAnalysisText()).orElseThrow();
+        assertEquals(16, v2.sections().size());
+        verify(model, times(1)).chatForAutomaticReport(any(), anyString(), anyString(), eq("medium"), eq(3072));
+    }
+
+    @Test
+    void modelInputV2ExpandsBudgetTo24kWithoutTouchingV1() {
+        assertEquals(10_000, OperatingReportModelInput.MAX_CHARS);
+        assertEquals(24_000, OperatingReportModelInput.MAX_CHARS_V2);
+    }
+}

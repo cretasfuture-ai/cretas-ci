@@ -23,14 +23,25 @@ import java.util.Set;
  */
 record OperatingReportModelInput(OperatingReportSnapshot snapshot, String json, boolean partial, Map<String, String> ids) {
     static final int MAX_CHARS = 10_000;
+    static final int MAX_CHARS_V2 = 24_000;
     private static final int[] ROWS = {8, 5, 3, 2, 1};
+    private static final int[] ROWS_V2 = {12, 8, 5, 3, 2, 1};
     private static final int MISSING_COST_ROWS = 2;
 
     static OperatingReportModelInput of(OperatingReportSnapshot full, ObjectMapper mapper) {
+        return buildBounded(full, mapper, MAX_CHARS, ROWS);
+    }
+
+    static OperatingReportModelInput ofV2(OperatingReportSnapshot full, ObjectMapper mapper) {
+        return buildBounded(full, mapper, MAX_CHARS_V2, ROWS_V2);
+    }
+
+    private static OperatingReportModelInput buildBounded(OperatingReportSnapshot full, ObjectMapper mapper,
+                                                          int maxChars, int[] rowSteps) {
         OperatingReportModelInput result = null;
-        for (int rows : ROWS) {
+        for (int rows : rowSteps) {
             result = limited(full, rows, mapper);
-            if (result.json().length() <= MAX_CHARS) return result;
+            if (result.json().length() <= maxChars) return result;
         }
         return result;
     }

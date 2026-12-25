@@ -139,7 +139,10 @@ function clearFilters() { filterStatus.value = ''; handleSearch(); }
 // to /return-orders — footer and paginator would diverge as soon as a
 // status filter was applied. Fix: mirror the same status filter.
 const summaryRequest = computed<ListSummaryRequest>(() => ({
-  filterConditions: filterStatus.value ? { status: filterStatus.value } : {},
+  filterConditions: {
+    returnType: 'SALES_RETURN',
+    ...(filterStatus.value ? { status: filterStatus.value } : {}),
+  },
 }));
 const { summary: footerSummary, loading: footerLoading } = useListSummary('returnOrder', summaryRequest);
 
@@ -235,7 +238,9 @@ function viewDetail(row: TableRow) { router.push(`/sales/returns/${row.id}`); }
             @clear-filter="clearFilters"
           />
         </template>
-        <CompatTableColumn prop="returnNumber" :label="t('sales.returns_list.label_07c4a05db006')" width="200" />
+        <CompatTableColumn prop="returnNumber" :label="t('sales.returns_list.label_07c4a05db006')" width="200">
+          <template #default="{ row }">{{ row.returnNumber || row.return_number || row.id || '-' }}</template>
+        </CompatTableColumn>
         <CompatTableColumn :label="t('sales.returns_list.label_ad4af312dbc2')" min-width="160" show-overflow-tooltip>
           <template #default="{ row }">{{ row.counterpartyName || row.customerName || row.counterpartyId || '-' }}</template>
         </CompatTableColumn>

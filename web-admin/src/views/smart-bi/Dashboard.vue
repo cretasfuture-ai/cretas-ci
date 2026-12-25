@@ -37,6 +37,7 @@ import TourChartPoint from '@/views/demo-tour/TourChartPoint.vue';
 import { formatLocalizedNumber, formatPlainNumber, formatCount, formatAxisValue } from '@/utils/format-number';
 import { CHART_COLORS } from '@/constants/chart-colors';
 import { sparklinePath } from '@/utils/sparkline';
+import { last7DaysRange, last30DaysRange } from '@/utils/date-shortcuts';
 import SmartBIEmptyState from '@/components/smartbi/SmartBIEmptyState.vue';
 import BlacklakeProductionOverview from '@/components/dashboard/BlacklakeProductionOverview.vue';
 import { useBlacklakeOverview } from '@/composables/useBlacklakeOverview';
@@ -829,7 +830,28 @@ function savedFallbackKey(factoryId: string) {
   return `smartbi-dashboard-fallback:${factoryId}`;
 }
 
+function last12MonthsRange(): [string, string] {
+  const end = new Date();
+  const start = new Date();
+  start.setFullYear(start.getFullYear() - 1);
+  return [fmtYmd(start), fmtYmd(end)];
+}
+
 const dateRangeShortcuts = computed(() => [
+  {
+    text: t('smartbi.dashboard.range.last7Days'),
+    value: () => {
+      const [start, end] = last7DaysRange();
+      return [fmtYmd(start), fmtYmd(end)];
+    },
+  },
+  {
+    text: t('smartbi.dashboard.range.last30Days'),
+    value: () => {
+      const [start, end] = last30DaysRange();
+      return [fmtYmd(start), fmtYmd(end)];
+    },
+  },
   {
     text: t('smartbi.dashboard.range.month'),
     value: () => {
@@ -850,12 +872,7 @@ const dateRangeShortcuts = computed(() => [
   },
   {
     text: t('common.dashboard.last12Months'),
-    value: () => {
-      const end = new Date();
-      const start = new Date();
-      start.setFullYear(start.getFullYear() - 1);
-      return [fmtYmd(start), fmtYmd(end)];
-    },
+    value: last12MonthsRange,
   },
   {
     text: t('smartbi.dashboard.range.last24Months'),
@@ -895,7 +912,7 @@ function onDateRangeChange(range: [string, string] | null) {
 
 // 导览演示用近 12 个月: 当月常没有上传的销售数据, 选「本月」会让后两步(图表悬停/一图一分析)被跳过。
 function showTourPeriod() {
-  const [start, end] = dateRangeShortcuts.value[2].value();
+  const [start, end] = last12MonthsRange();
   tourTrendChart.value = undefined;
   dateRange.value = [start, end];
   onDateRangeChange(dateRange.value);
@@ -1143,9 +1160,9 @@ async function loadGoldDashboardData(signal: AbortSignal) {
 
     const allCards: KPICard[] = [
       { key: 'total_revenue', title: zh('smartbi.dashboard.kpi.revenue'), rawValue: kpi.revenue ?? null, trend: 'flat' },
-      { key: 'bill_count', title: zh('smartbi.dashboard.kpi.restaurantOrders'), rawValue: kpi.billCount, trend: 'flat' },
-      { key: 'avg_bill_value', title: zh('smartbi.dashboard.kpi.avgBill'), rawValue: kpi.avgBillValue ?? null, trend: 'flat' },
-      { key: 'store_count', title: zh('smartbi.dashboard.kpi.stores'), rawValue: kpi.storeCount, trend: 'flat' },
+      { key: 'bill_count', title: zh(isRestaurantTenant.value ? 'smartbi.dashboard.kpi.restaurantOrders' : 'smartbi.dashboard.kpi.orders'), rawValue: kpi.billCount, trend: 'flat' },
+      { key: 'avg_bill_value', title: zh(isRestaurantTenant.value ? 'smartbi.dashboard.kpi.avgBill' : 'smartbi.dashboard.kpi.avgTransaction'), rawValue: kpi.avgBillValue ?? null, trend: 'flat' },
+      { key: 'store_count', title: zh(isRestaurantTenant.value ? 'smartbi.dashboard.kpi.stores' : 'smartbi.dashboard.kpi.outlets'), rawValue: kpi.storeCount, trend: 'flat' },
     ];
     const kpiCards = allCards.filter(card => !kpi.amountsHidden || card.key === 'bill_count' || card.key === 'store_count');
 

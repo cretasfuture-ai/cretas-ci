@@ -457,5 +457,7 @@
   "smartbi.skuMargin.skusWithOrderMargins": "{v0} / {v1} SKUs with order gross margin percentages",
   "smartbi.skuMargin.top10ProductsByOrderMargin": "Top 10 products by order gross margin percentage",
   "smartbi.skuMargin.skuMarginDetails": "SKU gross margin percentage details",
-  "smartbi.skuMargin.noSKUMarginData": "No SKU gross margin percentage data"
+  "smartbi.skuMargin.noSKUMarginData": "No SKU gross margin percentage data",
+  "smartbi.dashboard.range.last7Days": "Last 7 days",
+  "smartbi.dashboard.range.last30Days": "Last 30 days"
 }

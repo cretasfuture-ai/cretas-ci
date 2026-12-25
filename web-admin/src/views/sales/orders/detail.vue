@@ -2417,26 +2417,26 @@ async function handleQuickPayFull() {
     <section class="cs-card page-card">
       <header class="cs-card-head card-header">
         <div class="header-left">
-          <UButton color="neutral" variant="outline" icon="i-lucide-arrow-left" @click="router.push('/sales/orders')">返回</UButton>
-          <h2 class="page-title">{{ label('salesOrder') }}详情</h2>
-          <UButton v-if="order" color="neutral" variant="outline" @click="documentTraceVisible = true">单据追溯</UButton>
+          <UButton color="neutral" variant="outline" icon="i-lucide-arrow-left" @click="router.push('/sales/orders')">{{ t('sales.orderDetail.back') }}</UButton>
+          <h2 class="page-title">{{ t('sales.orderDetail.title', { name: label('salesOrder') }) }}</h2>
+          <UButton v-if="order" color="neutral" variant="outline" @click="documentTraceVisible = true">{{ t('sales.orderDetail.documentTrace') }}</UButton>
           <UBadge v-if="order" :color="mapColor(statusMap, order.status)" variant="soft" size="lg">
             {{ mapText(statusMap, order.status) }}
           </UBadge>
           <UBadge v-if="order" :color="mapColor(orderPaymentStatusMap, order.paymentStatus, 'neutral')" variant="soft">
-            收款: {{ orderPaymentStatusMap[order.paymentStatus]?.text || '待收款' }}
+            {{ t('sales.orderDetail.paymentStatus') }}: {{ orderPaymentStatusMap[order.paymentStatus]?.text || t('sales.orderDetail.unpaid') }}
           </UBadge>
           <UBadge v-if="order" :color="mapColor(orderInvoiceStatusMap, order.invoiceStatus, 'neutral')" variant="soft">
-            开票: {{ orderInvoiceStatusMap[order.invoiceStatus]?.text || '待开票' }}
+            {{ t('sales.orderDetail.invoiceStatus') }}: {{ orderInvoiceStatusMap[order.invoiceStatus]?.text || t('sales.orderDetail.uninvoiced') }}
           </UBadge>
           <UBadge v-if="order" :color="mapColor(orderTransportStatusMap, order.transportPlanStatus, 'neutral')" variant="soft">
-            运输: {{ orderTransportStatusMap[transportDisplayStatus]?.text || '待出厂' }}
+            {{ t('sales.orderDetail.transportStatus') }}: {{ orderTransportStatusMap[transportDisplayStatus]?.text || t('sales.orderDetail.awaitingDispatch') }}
           </UBadge>
         </div>
         <div v-if="order && canWrite" class="header-right">
-          <UButton data-testid="sales-order-submit" v-if="order.status === 'DRAFT'" color="success" :loading="submitting" @click="handleAction('confirm')">确认并提交 OA 审批</UButton>
-          <UButton data-testid="sales-order-resubmit" v-if="order.status === 'CONFIRMED'" color="warning" :loading="submitting" @click="handleAction('submit-for-review')">提交 OA 审批</UButton>
-          <UButton v-if="order.status === 'PENDING_FINANCE_REVIEW'" variant="outline" @click="goToApprovalProgress">前往 OA 审批中心</UButton>
+          <UButton data-testid="sales-order-submit" v-if="order.status === 'DRAFT'" color="success" :loading="submitting" @click="handleAction('confirm')">{{ t('sales.orderDetail.confirmAndSubmitOa') }}</UButton>
+          <UButton data-testid="sales-order-resubmit" v-if="order.status === 'CONFIRMED'" color="warning" :loading="submitting" @click="handleAction('submit-for-review')">{{ t('sales.orderDetail.submitOa') }}</UButton>
+          <UButton v-if="order.status === 'PENDING_FINANCE_REVIEW'" variant="outline" @click="goToApprovalProgress">{{ t('sales.orderDetail.goOaCenter') }}</UButton>
           <!-- 提示放 title (原生), 不用 UTooltip: 它未包 UApp 会整页渲染失败 -->
           <span
             v-if="order.status === 'FINANCE_APPROVED'"
@@ -2452,7 +2452,7 @@ async function handleQuickPayFull() {
             v-if="productionAction.relatedId"
             variant="link"
             @click="router.push(`/production/plans?salesOrderId=${orderId}`)"
-          >查看生产计划</UButton>
+          >{{ t('sales.orderDetail.viewProductionPlan') }}</UButton>
           <!-- 销售只创建发货任务；库存扣减固定由仓库出货管理确认。 -->
           <span
             v-if="['CONFIRMED','FINANCE_APPROVED','PROCESSING','PARTIAL_DELIVERED'].includes(order.status)"
@@ -2464,7 +2464,7 @@ async function handleQuickPayFull() {
               @click="openDeliveryDialog"
             >{{ deliveryAction.label }}</UButton>
           </span>
-          <UButton v-if="isOrderDrivenCustomerSuppliedOrder" color="warning" variant="outline" @click="goWarehouseReceiving">前往仓储收货任务</UButton>
+          <UButton v-if="isOrderDrivenCustomerSuppliedOrder" color="warning" variant="outline" @click="goWarehouseReceiving">{{ t('sales.orderDetail.goWarehouseReceiving') }}</UButton>
           <!-- T-SHORT-SHIP (owner 2026-09-04 拍板): 短交必须同时支持「补发」和「关单/短交
                结案」两条路, 且都是显式确认点击。两个按钮只在部分发货且实发有缺口时并排出现,
                不做任何默认/自动的那一条。 -->
@@ -2472,18 +2472,18 @@ async function handleQuickPayFull() {
             v-if="showShortShipmentActions"
             variant="outline"
             @click="handleReshipOutstanding"
-          >补发剩余 {{ shortShipment.outstanding }}{{ localizedUnit(shortShipment.unit) }}</UButton>
+          >{{ t('sales.orderDetail.reshipRemaining', { qty: shortShipment.outstanding, unit: localizedUnit(shortShipment.unit) }) }}</UButton>
           <UButton
             v-if="showShortShipmentActions"
             color="error"
             variant="outline"
             @click="openShortCloseDialog"
-          >短交结案</UButton>
+          >{{ t('sales.orderDetail.shortClose') }}</UButton>
           <!-- T-RTA (issue #531): F006 客户反馈 第四次会议 956-1037 — 申请退货 入口.
                Opens dialog that builds CreateReturnOrderRequest with returnType=SALES_RETURN. -->
           <UButton v-if="['PARTIAL_DELIVERED','DELIVERED','COMPLETED'].includes(order.status)"
-                   color="warning" :loading="submitting" @click="openReturnDialog">申请退货</UButton>
-          <UButton v-if="['DRAFT','CONFIRMED'].includes(order.status)" color="error" variant="outline" :disabled="submitting" @click="handleAction('cancel')">取消</UButton>
+                   color="warning" :loading="submitting" @click="openReturnDialog">{{ t('sales.orderDetail.requestReturn') }}</UButton>
+          <UButton v-if="['DRAFT','CONFIRMED'].includes(order.status)" color="error" variant="outline" :disabled="submitting" @click="handleAction('cancel')">{{ t('sales.orderDetail.cancel') }}</UButton>
           <!-- Sprint 4 Wave 2 S-PROFIT-DETAIL-1: per-product profit drill-down.
                Only meaningful for non-DRAFT orders with line items + visible to price-cleared roles. -->
           <!-- 🔴 2026-08-22: 加 canViewProfitReport。这一页调 /reports/sales/profit-detail/,
@@ -2494,44 +2494,44 @@ async function handleQuickPayFull() {
             color="neutral"
             variant="outline"
             @click="router.push(`/sales/orders/${orderId}/profit`)"
-          >产品级利润分析</UButton>
+          >{{ t('sales.orderDetail.profitAnalysis') }}</UButton>
         </div>
         <div v-else-if="order && isOrderDrivenCustomerSuppliedOrder" class="header-right">
-          <UButton color="warning" variant="outline" @click="goWarehouseReceiving">前往仓储收货任务</UButton>
+          <UButton color="warning" variant="outline" @click="goWarehouseReceiving">{{ t('sales.orderDetail.goWarehouseReceiving') }}</UButton>
         </div>
       </header>
 
       <div class="cs-card-body page-body">
-      <div v-if="loading && !order" class="loading-state" data-testid="sales-order-loading">正在读取订单…</div>
+      <div v-if="loading && !order" class="loading-state" data-testid="sales-order-loading">{{ t('sales.orderDetail.loading') }}</div>
 
       <!-- R18-ext #283: explicit empty state for 404 / not-found -->
       <UEmpty
         v-if="notFound"
         icon="i-lucide-file-x"
-        :description="`订单 ${orderId} 不存在或已被删除`"
-        :actions="[{ label: '返回订单列表', onClick: () => router.push('/sales/orders') }, { label: '返回上页', color: 'neutral', variant: 'outline', onClick: () => router.back() }]"
+        :description="t('sales.orderDetail.notFoundDesc', { id: orderId })"
+        :actions="[{ label: t('sales.orderDetail.backToList'), onClick: () => router.push('/sales/orders') }, { label: t('sales.orderDetail.goBack'), color: 'neutral', variant: 'outline', onClick: () => router.back() }]"
       />
 
       <template v-if="order && !notFound">
         <!-- 订单头部摘要 (4 状态联动) -->
         <dl class="desc-grid cols-4">
-          <div><dt>订单编号</dt><dd>{{ order.orderNumber }}</dd></div>
+          <div><dt>{{ t('sales.orderDetail.orderNumber') }}</dt><dd>{{ order.orderNumber }}</dd></div>
           <div><dt>{{ label('customer') }}</dt><dd>{{ order.customerName || order.customer?.name || order.customerId }}</dd></div>
-          <div><dt>下单日期</dt><dd>{{ order.orderDate || '—' }}</dd></div>
-          <div><dt>业务员</dt><dd>{{ order.salesperson || '—' }}</dd></div>
-          <div><dt>加工方式</dt><dd>{{ processingModeLabel(order.processingMode) }}</dd></div>
+          <div><dt>{{ t('sales.orderDetail.orderDate') }}</dt><dd>{{ order.orderDate || '—' }}</dd></div>
+          <div><dt>{{ t('sales.orderDetail.salesperson') }}</dt><dd>{{ order.salesperson || '—' }}</dd></div>
+          <div><dt>{{ t('sales.orderDetail.processingMode') }}</dt><dd>{{ processingModeLabel(order.processingMode) }}</dd></div>
           <div>
-            <dt>物料供应方式</dt>
+            <dt>{{ t('sales.orderDetail.materialSupplyMode') }}</dt>
             <dd>
               <UBadge :color="order.materialSupplyMode === 'CUSTOMER_SUPPLIED' ? 'warning' : 'neutral'" variant="soft">
                 {{ materialSupplyModeLabel(order.materialSupplyMode) }}
               </UBadge>
             </dd>
           </div>
-          <div v-if="canViewSales"><dt>未税总额</dt><dd class="num">{{ formatAmount(order.totalAmount) }}</dd></div>
-          <div v-if="canViewSales"><dt>已发货金额</dt><dd class="num">{{ formatAmount(order.actualShippedAmount || 0) }}</dd></div>
-          <div v-if="canViewSales"><dt>已开票</dt><dd class="num">{{ formatAmount(order.invoicedAmount || 0) }}</dd></div>
-          <div v-if="canViewSales"><dt>已收款</dt><dd class="num">{{ formatAmount(order.paidAmount || 0) }}</dd></div>
+          <div v-if="canViewSales"><dt>{{ t('sales.orderDetail.totalExclTax') }}</dt><dd class="num">{{ formatAmount(order.totalAmount) }}</dd></div>
+          <div v-if="canViewSales"><dt>{{ t('sales.orderDetail.shippedAmount') }}</dt><dd class="num">{{ formatAmount(order.actualShippedAmount || 0) }}</dd></div>
+          <div v-if="canViewSales"><dt>{{ t('sales.orderDetail.invoicedAmount') }}</dt><dd class="num">{{ formatAmount(order.invoicedAmount || 0) }}</dd></div>
+          <div v-if="canViewSales"><dt>{{ t('sales.orderDetail.paidAmount') }}</dt><dd class="num">{{ formatAmount(order.paidAmount || 0) }}</dd></div>
         </dl>
 
         <!-- 4 tab 业务中心 (V3 P0-11 — 金矿截图 49m17s) -->
@@ -2545,14 +2545,14 @@ async function handleQuickPayFull() {
           <!-- ─── Tab 1: 订单详情 ─── -->
           <template #detail>
             <dl class="desc-grid cols-3">
-              <div><dt>交货日期</dt><dd>{{ order.requiredDeliveryDate || '—' }}</dd></div>
-              <div><dt>下单箱数</dt><dd>{{ order.boxQuantity || '—' }}</dd></div>
-              <div v-if="canViewSales"><dt>折扣</dt><dd class="num">{{ order.discountAmount ? formatAmount(order.discountAmount) : '—' }}</dd></div>
-              <div><dt>含运费</dt><dd>{{ order.shippingIncluded ? '是' : '否' }}</dd></div>
-              <div v-if="canViewSales"><dt>运费</dt><dd class="num">{{ order.shippingFee ? formatAmount(order.shippingFee) : '—' }}</dd></div>
-              <div v-if="canViewPrice"><dt>预估利润</dt><dd class="num">{{ order.estimatedProfit ? formatAmount(order.estimatedProfit) : '—' }}</dd></div>
-              <div class="wide"><dt>交货地址</dt><dd>{{ order.deliveryAddress || '—' }}</dd></div>
-              <div class="wide"><dt>备注</dt><dd>{{ order.remark || '—' }}</dd></div>
+              <div><dt>{{ t('sales.orderDetail.deliveryDate') }}</dt><dd>{{ order.requiredDeliveryDate || '—' }}</dd></div>
+              <div><dt>{{ t('sales.orderDetail.boxQuantity') }}</dt><dd>{{ order.boxQuantity || '—' }}</dd></div>
+              <div v-if="canViewSales"><dt>{{ t('sales.orderDetail.discount') }}</dt><dd class="num">{{ order.discountAmount ? formatAmount(order.discountAmount) : '—' }}</dd></div>
+              <div><dt>{{ t('sales.orderDetail.shippingIncluded') }}</dt><dd>{{ order.shippingIncluded ? t('sales.orderDetail.yes') : t('sales.orderDetail.no') }}</dd></div>
+              <div v-if="canViewSales"><dt>{{ t('sales.orderDetail.shippingFee') }}</dt><dd class="num">{{ order.shippingFee ? formatAmount(order.shippingFee) : '—' }}</dd></div>
+              <div v-if="canViewPrice"><dt>{{ t('sales.orderDetail.estimatedProfit') }}</dt><dd class="num">{{ order.estimatedProfit ? formatAmount(order.estimatedProfit) : '—' }}</dd></div>
+              <div class="wide"><dt>{{ t('sales.orderDetail.deliveryAddress') }}</dt><dd>{{ order.deliveryAddress || '—' }}</dd></div>
+              <div class="wide"><dt>{{ t('sales.orderDetail.remark') }}</dt><dd>{{ order.remark || '—' }}</dd></div>
             </dl>
 
             <section v-if="isPrestockedCustomerStock" class="customer-supplied-progress" aria-label="客户已有成品库存预留">

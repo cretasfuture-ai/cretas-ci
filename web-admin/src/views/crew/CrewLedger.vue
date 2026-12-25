@@ -7,7 +7,9 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { crewApi, STATUS_TONE, type CrewLedger } from '@/api/digitalCrew';
+import { useT } from '@/i18n-pilot/useT';
 
+const { t: tr } = useT();
 const auth = useAuthStore();
 const data = ref<CrewLedger | null>(null);
 // reka-ui 不允许空字符串作选项值，「全部」用哨兵值，发请求时再映射回「不传参数」
@@ -18,11 +20,11 @@ async function load() {
   if (!auth.factoryId) return;
   error.value = '';
   try { data.value = await crewApi.ledger(auth.factoryId, member.value === ALL_MEMBERS ? undefined : member.value); }
-  catch (e) { data.value = null; error.value = e instanceof Error ? e.message : '读取失败'; }
+  catch (e) { data.value = null; error.value = e instanceof Error ? e.message : tr('common.crew.loadFailed'); }
 }
 onMounted(load);
 watch([() => auth.factoryId, member], load);
-const memberItems = computed(() => [{ label: '全部数字员工', value: ALL_MEMBERS },
+const memberItems = computed(() => [{ label: tr('common.crew.ledger.allMembers'), value: ALL_MEMBERS },
   ...(data.value?.perMember || []).map((m) => ({ label: m.memberName, value: m.memberKey }))]);
 const t = (s?: string | null) => (s ? s.replace('T', ' ').slice(0, 16) : '');
 </script>
@@ -30,31 +32,31 @@ const t = (s?: string | null) => (s ? s.replace('T', ' ').slice(0, 16) : '');
 <template>
   <div class="crew-ledger" data-testid="crew-ledger">
     <header class="head">
-      <div><h1>工作记录与额度</h1>
-        <p class="why">额度口径：每件「已办成」的事 1 个额度（确认执行后回读核实才算）；已交办、没办成、结果不明都不扣。按真实日期计数。额度和件数是全厂合计，所有人看到同一个数；下面的明细只列你有读权限的模块的事，最多最近 300 条。「办理中」超过 15 分钟没结果的，打开本页时会按回读凭据自动定为已办成 / 已交办 / 结果不明。</p></div>
-      <UButton to="/crew" variant="ghost" color="neutral">回数字班组</UButton>
+      <div><h1>{{ tr('common.crew.ledger.title') }}</h1>
+        <p class="why">{{ tr('common.crew.ledger.subtitle') }}</p></div>
+      <UButton to="/crew" variant="ghost" color="neutral">{{ tr('common.crew.ledger.backHome') }}</UButton>
     </header>
-    <UAlert v-if="error" color="error" variant="soft" title="工作记录没读到" :description="`${error}。不显示数量，也不推算。`">
-      <template #actions><UButton color="error" variant="outline" @click="load">再试一次</UButton></template>
+    <UAlert v-if="error" color="error" variant="soft" :title="tr('common.crew.ledger.loadErrorTitle')" :description="tr('common.crew.ledger.loadErrorDesc', { error })">
+      <template #actions><UButton color="error" variant="outline" @click="load">{{ tr('common.crew.retry') }}</UButton></template>
     </UAlert>
     <template v-if="data">
       <div class="tiles">
-        <div><span>今天消耗额度（{{ data.today }}）</span><b data-testid="crew-quota-today">{{ data.quotaToday }}</b></div>
-        <div><span>本月消耗额度</span><b data-testid="crew-quota-month">{{ data.quotaThisMonth }}</b></div>
-        <div><span>累计消耗额度</span><b data-testid="crew-quota-total">{{ data.quotaTotal }}</b></div>
-        <div><span>已办成</span><b data-testid="crew-done">{{ data.done }}</b></div>
-        <div><span>已交办（等人确认，不扣）</span><b data-testid="crew-delegated-count">{{ data.delegated }}</b></div>
+        <div><span>{{ tr('common.crew.ledger.quotaToday', { date: data.today }) }}</span><b data-testid="crew-quota-today">{{ data.quotaToday }}</b></div>
+        <div><span>{{ tr('common.crew.ledger.quotaMonth') }}</span><b data-testid="crew-quota-month">{{ data.quotaThisMonth }}</b></div>
+        <div><span>{{ tr('common.crew.ledger.quotaTotal') }}</span><b data-testid="crew-quota-total">{{ data.quotaTotal }}</b></div>
+        <div><span>{{ tr('common.crew.ledger.done') }}</span><b data-testid="crew-done">{{ data.done }}</b></div>
+        <div><span>{{ tr('common.crew.ledger.delegatedNoCharge') }}</span><b data-testid="crew-delegated-count">{{ data.delegated }}</b></div>
       </div>
       <section class="panel">
-        <h2>按数字员工</h2>
-        <table class="list"><thead><tr><th>数字员工</th><th class="n">已交办</th><th class="n">办理中</th><th class="n">已办成</th><th class="n">没办成</th><th class="n">结果不明</th><th class="n">额度</th></tr></thead>
+        <h2>{{ tr('common.crew.ledger.byMember') }}</h2>
+        <table class="list"><thead><tr><th>{{ tr('common.crew.ledger.colMember') }}</th><th class="n">{{ tr('common.crew.ledger.colDelegated') }}</th><th class="n">{{ tr('common.crew.ledger.colConfirming') }}</th><th class="n">{{ tr('common.crew.ledger.colDone') }}</th><th class="n">{{ tr('common.crew.ledger.colNotDone') }}</th><th class="n">{{ tr('common.crew.ledger.colUnknown') }}</th><th class="n">{{ tr('common.crew.ledger.colQuota') }}</th></tr></thead>
           <tbody><tr v-for="p in data.perMember" :key="p.memberKey"><td>{{ p.memberName }}</td><td class="n">{{ p.delegated }}</td><td class="n">{{ p.confirming }}</td><td class="n">{{ p.done }}</td><td class="n">{{ p.notDone }}</td><td class="n">{{ p.outcomeUnknown }}</td><td class="n">{{ p.quota }}</td></tr></tbody></table>
       </section>
       <section class="panel">
-        <div class="bar"><h2>工作记录 <small>{{ data.records.length }} 条</small></h2>
-          <USelect v-model="member" :items="memberItems" aria-label="按数字员工筛选" class="sel" /></div>
-        <p v-if="!data.records.length" class="muted">还没有记录。对数字员工说要办的事，它会记「已交办」；有权限的人确认执行、回读核实后才记「已办成」。</p>
-        <table v-else class="list" data-testid="crew-ledger-table"><thead><tr><th>交办时间</th><th>数字员工</th><th>事项</th><th>结果</th><th class="n">额度</th><th>依据（回读）</th><th>交办人 / 确认人</th></tr></thead>
+        <div class="bar"><h2>{{ tr('common.crew.ledger.recordsTitle') }} <small>{{ tr('common.crew.ledger.recordCount', { count: data.records.length }) }}</small></h2>
+          <USelect v-model="member" :items="memberItems" :aria-label="tr('common.crew.ledger.filterByMember')" class="sel" /></div>
+        <p v-if="!data.records.length" class="muted">{{ tr('common.crew.ledger.emptyRecords') }}</p>
+        <table v-else class="list" data-testid="crew-ledger-table"><thead><tr><th>{{ tr('common.crew.ledger.colCreatedAt') }}</th><th>{{ tr('common.crew.ledger.colMember') }}</th><th>{{ tr('common.crew.ledger.colTask') }}</th><th>{{ tr('common.crew.ledger.colOutcome') }}</th><th class="n">{{ tr('common.crew.ledger.colQuota') }}</th><th>{{ tr('common.crew.ledger.colEvidence') }}</th><th>{{ tr('common.crew.ledger.colActors') }}</th></tr></thead>
           <tbody><tr v-for="r in data.records" :key="r.id">
             <td>{{ t(r.createdAt) }}</td><td>{{ r.memberName }}</td><td>{{ r.title }}</td>
             <td><UBadge :label="r.statusLabel" :color="STATUS_TONE[r.status]" variant="soft" /><div v-if="r.resultNote" class="muted">{{ r.resultNote }}</div></td>

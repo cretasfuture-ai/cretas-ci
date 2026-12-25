@@ -3,24 +3,24 @@
  * Used by FinanceAnalysis.vue, SalesAnalysis.vue, and other SmartBI pages.
  */
 
+export function recentDaysRange(days: number): [Date, Date] {
+  const end = new Date()
+  const start = new Date()
+  start.setTime(start.getTime() - 3600 * 1000 * 24 * days)
+  return [start, end]
+}
+
+export const last7DaysRange = (): [Date, Date] => recentDaysRange(7)
+export const last30DaysRange = (): [Date, Date] => recentDaysRange(30)
+
 export const dateShortcuts = [
   {
     text: '最近7天',
-    value: () => {
-      const end = new Date()
-      const start = new Date()
-      start.setTime(start.getTime() - 3600 * 1000 * 24 * 7)
-      return [start, end]
-    }
+    value: last7DaysRange
   },
   {
     text: '最近30天',
-    value: () => {
-      const end = new Date()
-      const start = new Date()
-      start.setTime(start.getTime() - 3600 * 1000 * 24 * 30)
-      return [start, end]
-    }
+    value: last30DaysRange
   },
   {
     text: '本月',

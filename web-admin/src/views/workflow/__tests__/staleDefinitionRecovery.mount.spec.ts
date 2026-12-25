@@ -46,9 +46,31 @@ vi.mock('@/store/modules/auth', () => ({
   useAuthStore: () => ({ factoryId: 'F006', hasRole: harness.hasRole }),
 }));
 vi.mock('@/utils/errorToast', () => ({ handleCatchError: harness.handleCatchError }));
-vi.mock('element-plus', () => ({
-  ElMessage: { success: harness.success, info: vi.fn(), error: vi.fn() },
-  ElMessageBox: { confirm: harness.confirm, prompt: harness.prompt, alert: harness.alert },
+vi.mock('@nuxt/ui/composables/useToast', () => ({
+  useToast: () => ({
+    add: (opts: { color?: string; description?: string }) => {
+      if (opts.color === 'success') harness.success(opts.description);
+    },
+  }),
+}));
+vi.mock('@nuxt/ui/composables/useOverlay', () => ({
+  useOverlay: () => ({
+    create: (_comp: unknown, cfg: { props: { mode: string; message: string; title: string; options?: unknown } }) => ({
+      open: async () => {
+        const { mode, message, title, options } = cfg.props;
+        if (mode === 'confirm') {
+          await harness.confirm(message, title, options);
+          return { action: 'confirm', value: '' };
+        }
+        if (mode === 'prompt') {
+          const res = await harness.prompt(message, title, options);
+          return { action: 'confirm', value: res?.value ?? '' };
+        }
+        await harness.alert(message, title, options);
+        return { action: 'confirm', value: '' };
+      },
+    }),
+  }),
 }));
 
 import PendingApprovals from '../pending.vue';
@@ -92,17 +114,17 @@ const PassThrough = (name: string) => defineComponent({
 function mountPending() {
   return mount(PendingApprovals, {
     global: {
-      directives: { loading: {} },
       stubs: {
-        ElTable: ElTableStub,
-        ElTableColumn: ElTableColumnStub,
-        ElButton: ElButtonStub,
-        ElCard: PassThrough('ElCard'),
-        ElTag: PassThrough('ElTag'),
-        ElTooltip: PassThrough('ElTooltip'),
-        ElSelect: PassThrough('ElSelect'),
-        ElOption: PassThrough('ElOption'),
-        ElPagination: PassThrough('ElPagination'),
+        CompatTable: ElTableStub,
+        CompatTableColumn: ElTableColumnStub,
+        CompatButton: ElButtonStub,
+        UCard: PassThrough('UCard'),
+        CompatTag: PassThrough('CompatTag'),
+        CompatTooltip: PassThrough('CompatTooltip'),
+        CompatSelect: PassThrough('CompatSelect'),
+        CompatOption: PassThrough('CompatOption'),
+        CompatPagination: PassThrough('CompatPagination'),
+        UIcon: true,
       },
     },
   });

@@ -4,7 +4,22 @@ import ListEmptyExplain from '@/components/common/ListEmptyExplain.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { MODULE_LABELS } from './moduleLabels';
 import { useRoute, useRouter } from 'vue-router';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  CompatButton,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
+import { useToast } from '@nuxt/ui/composables/useToast';
+import { useOverlay } from '@nuxt/ui/composables/useOverlay';
+import DOMPurify from 'dompurify';
+import CompatMessageDialog from '@/components/compat/CompatMessageDialog.vue';
+import type { BoxMode, BoxOptions, BoxResult } from '@/components/compat/messageContracts';
+import '@/components/compat/messages.css';
 import { get, post } from '@/api/request';
 import { useAuthStore } from '@/store/modules/auth';
 import { useWorkspaceStore } from '@/store/modules/workspace';
@@ -82,6 +97,32 @@ const workspace = useWorkspaceStore();
 const route = useRoute();
 const router = useRouter();
 const permissionStore = usePermissionStore();
+const toast = useToast();
+const overlay = useOverlay();
+
+function notify(description: string, color: 'success' | 'error' | 'warning' | 'info' = 'info') {
+  toast.add({
+    description,
+    color,
+    duration: color === 'error' ? Infinity : 3000,
+    progress: color !== 'error',
+    close: color === 'error',
+    class: ['compat-message-toast'],
+  });
+}
+
+async function openMessageBox(mode: BoxMode, message: string, title: string, options: BoxOptions = {}): Promise<BoxResult> {
+  const sanitized = options.dangerouslyUseHTMLString ? DOMPurify.sanitize(message) : message;
+  const instance = overlay.create(CompatMessageDialog, {
+    destroyOnClose: true,
+    props: { mode, title, message: sanitized, options },
+  });
+  const result = await instance.open() as BoxResult;
+  if (result.action !== 'confirm') {
+    throw result.action === 'close' && !options.distinguishCancelAndClose ? 'cancel' : result.action;
+  }
+  return result;
+}
 const factoryId = computed(() => authStore.factoryId);
 // 本人审批 (纪律排查 B2): 盘点差异的发起 / 录入 / 提交人本人审批时, 审批意见即本人审批原因 (后端必填)
 const { allowSelfApproval } = useSelfApprovalSwitch(factoryId);
@@ -171,7 +212,7 @@ async function act(row: PendingApproval, action: 'APPROVE' | 'REJECT') {
   let notes = '';
   try {
     if (action === 'REJECT') {
-      const result = await ElMessageBox.prompt('请填写驳回原因', '驳回审批', {
+      const result = await openMessageBox('prompt', '请填写驳回原因', '驳回审批', {
         confirmButtonText: '确认驳回',
         cancelButtonText: '取消',
         inputValidator: value => Boolean(value?.trim()) || '驳回原因不能为空',
@@ -183,23 +224,20 @@ async function act(row: PendingApproval, action: 'APPROVE' | 'REJECT') {
       // 目的是让金额等关键信息在按下去之前真的被看到一次。
       const selfMode = stocktakeSelfApprovalMode(row);
       if (selfMode === 'none') {
-        await ElMessageBox.confirm(
-          approveConfirmMessage(row),
-          '通过前请确认单据信息',
-          {
-            confirmButtonText: '审批通过',
-            cancelButtonText: '取消',
-            dangerouslyUseHTMLString: true,
-          },
-        );
+        await openMessageBox('confirm', approveConfirmMessage(row), '通过前请确认单据信息', {
+          confirmButtonText: '审批通过',
+          cancelButtonText: '取消',
+          dangerouslyUseHTMLString: true,
+        });
       } else {
-        const result = await ElMessageBox.prompt(
+        const result = await openMessageBox(
+          'prompt',
           approveConfirmMessage(row)
             + (selfMode === 'required' && row.moduleCode === 'FORCE_INSERT'
-              ? '<p style="margin-top:8px;color:#E6A23C">这张强制插单是你自己提交的。本厂已允许本人审批：必须写明本人审批原因，审批记录会标注为本人审批。</p>'
+              ? '<p style="margin-top:8px;color:var(--cs-warning)">这张强制插单是你自己提交的。本厂已允许本人审批：必须写明本人审批原因，审批记录会标注为本人审批。</p>'
               : selfMode === 'required'
-              ? '<p style="margin-top:8px;color:#E6A23C">这张盘点是你自己发起的。本厂已允许本人审批：有盘盈盘亏时必须写明本人审批原因，审批记录会标注为本人审批。</p>'
-              : '<p style="margin-top:8px;color:#909399">如果你是这张盘点的录入人或提交人且有盘盈盘亏，必须写明本人审批原因（本厂已允许本人审批）；不是本人可不填。</p>'),
+              ? '<p style="margin-top:8px;color:var(--cs-warning)">这张盘点是你自己发起的。本厂已允许本人审批：有盘盈盘亏时必须写明本人审批原因，审批记录会标注为本人审批。</p>'
+              : '<p style="margin-top:8px;color:var(--cs-muted)">如果你是这张盘点的录入人或提交人且有盘盈盘亏，必须写明本人审批原因（本厂已允许本人审批）；不是本人可不填。</p>'),
           '通过前请确认单据信息',
           {
             confirmButtonText: '审批通过',
@@ -236,7 +274,7 @@ async function act(row: PendingApproval, action: 'APPROVE' | 'REJECT') {
       );
     });
     if (!res.success) throw new Error(res.message || '审批操作失败');
-    ElMessage.success(action === 'APPROVE' ? '审批已通过' : '审批已驳回');
+    notify(action === 'APPROVE' ? '审批已通过' : '审批已驳回', 'success');
     /*
      * 🔴 2026-08-20 owner 实测:「点击通过以后, 再点到财务管理里面还是待审批; 到仓储管理的
      *    入库任务与批次点进去没有任何东西。刷新一下网页就更新好了。」
@@ -256,7 +294,8 @@ async function act(row: PendingApproval, action: 'APPROVE' | 'REJECT') {
       const resultData = (res as { data?: Record<string, unknown> }).data;
       const view = toForceInsertScheduleView(resultData);
       if (view) {
-        await ElMessageBox.alert(
+        await openMessageBox(
+          'alert',
           scheduleOutcomeHtml(view, typeof resultData?.planNumber === 'string' ? resultData.planNumber : null),
           '插单排程结果',
           { confirmButtonText: '知道了', dangerouslyUseHTMLString: true },
@@ -268,7 +307,8 @@ async function act(row: PendingApproval, action: 'APPROVE' | 'REJECT') {
     // 实测客户 3 张单卡在 APPROVED, 最早一张卡了 6 周。
     if (action === 'APPROVE' && row.moduleCode === 'INVENTORY_TRANSFER' && row.businessEntityId) {
       try {
-        await ElMessageBox.confirm(
+        await openMessageBox(
+          'confirm',
           '审批通过后库存还没有过账。需要回到调拨单点一次「确认调拨入库」，调出仓才会扣减、调入仓才会收到货。',
           '还差最后一步：确认入库',
           { confirmButtonText: '去确认入库', cancelButtonText: '稍后处理', type: 'warning' },
@@ -360,7 +400,8 @@ async function handleStaleDefinition(error: unknown, row: PendingApproval): Prom
   // ⛔ 只有能真正执行恢复的人才看到"恢复"按钮 —— 给看不到权限的人一个点了必 403 的
   //    按钮, 只是把死胡同往后挪一格。后端同样按这两个角色守门。
   if (!authStore.hasRole(['factory_super_admin', 'platform_admin'])) {
-    await ElMessageBox.alert(
+    await openMessageBox(
+      'alert',
       `${what} 绑定的审批流已经被修改过，这张单在旧流程上无法继续审批。\n\n`
         + '请联系工厂管理员，对该单据执行「按当前审批流重新发起」，之后你会重新收到待办。',
       '该单据的审批流已变更',
@@ -371,7 +412,8 @@ async function handleStaleDefinition(error: unknown, row: PendingApproval): Prom
 
   let reason: string;
   try {
-    const prompt = await ElMessageBox.prompt(
+    const prompt = await openMessageBox(
+      'prompt',
       `${what} 绑定的审批流已经被修改过，无法在旧流程上继续。\n\n`
         + '继续将：作废当前审批实例 → 按【当前】审批流从头重新发起。\n'
         + '⚠️ 这张单此前已通过的审批会作废，需要重新审一遍；此次操作会记录在审批历史里。',
@@ -394,7 +436,7 @@ async function handleStaleDefinition(error: unknown, row: PendingApproval): Prom
       { reason, confirm: true },
     );
     if (!res.success) throw new Error(res.message || '重新发起失败');
-    ElMessage.success('已按当前审批流重新发起，请重新处理该单据');
+    notify('已按当前审批流重新发起，请重新处理该单据', 'success');
     workspace.invalidateModules(oaInvalidatedModules(row.moduleCode));
     await loadPending();
   } catch (e) {
@@ -528,12 +570,12 @@ function approveConfirmMessage(row: PendingApproval): string {
       ['修正后', reportCorrectionValues(row.reportCorrectionDetails.after)],
     );
   }
-  // ⚠️ ElMessageBox 挂在 App 根节点之外, 本组件的 scoped CSS 够不着它 —— 用行内样式,
+  // 确认框挂在 App 根节点之外, 本组件的 scoped CSS 够不着它 —— 用行内样式,
   // 不要指望 <style scoped> 里的 class 生效。
   const rowsHtml = fields
     .map(([label, value]) => (
       `<div style="display:flex;justify-content:space-between;gap:16px;padding:4px 0;">`
-      + `<span style="color:var(--el-text-color-secondary);">${escapeHtml(label)}</span>`
+      + `<span style="color:var(--cs-muted);">${escapeHtml(label)}</span>`
       + `<span style="font-weight:500;">${escapeHtml(value)}</span>`
       + `</div>`
     ))
@@ -562,6 +604,17 @@ function primaryAmountOf(row: PendingApproval): number | null {
   return hasStatedTaxBasis(row) ? taxInclusiveAmountOf(row) : amountOf(row);
 }
 
+const amountSort = ref<'none' | 'asc' | 'desc'>('none');
+const sortedRows = computed(() => {
+  if (amountSort.value === 'none') return rows.value;
+  const factor = amountSort.value === 'asc' ? 1 : -1;
+  return [...rows.value].sort((a, b) => sortByAmount(a, b) * factor);
+});
+
+function toggleAmountSort(): void {
+  amountSort.value = amountSort.value === 'none' ? 'asc' : amountSort.value === 'asc' ? 'desc' : 'none';
+}
+
 function sortByAmount(a: PendingApproval, b: PendingApproval): number {
   const x = primaryAmountOf(a);
   const y = primaryAmountOf(b);
@@ -588,7 +641,7 @@ function openDetail(row: PendingApproval): void {
   const target = routeByModule[row.moduleCode];
   if (!target) {
     // ⛔ 不静默失败: 说清楚是「这个业务域还没接详情页」, 而不是让人以为点坏了。
-    ElMessage.info(`「${row.moduleLabel || row.moduleCode}」暂未接入单据详情页`);
+    notify(`「${row.moduleLabel || row.moduleCode}」暂未接入单据详情页`, 'info');
     return;
   }
   // 缺陷 30 (2026-09-01 LIUSHANMEN 生产): 审批链把采购单派给财务审, 而财务点开
@@ -615,7 +668,7 @@ function openApprovalDoc(target: string, moduleCode: string, entityId: string, l
     return;
   }
   // ⛔ 不静默失败, 也不再把人送去 /403 丢掉上下文。
-  ElMessage.info(`你没有查看「${label}」详情的权限, 且该单据暂无只读速览`);
+  notify(`你没有查看「${label}」详情的权限, 且该单据暂无只读速览`, 'info');
 }
 
 
@@ -625,36 +678,36 @@ onMounted(() => { mounted = true; });
 
 <template>
   <div class="approval-center-page">
-    <el-card shadow="never">
+    <UCard>
       <template #header>
         <div class="header">
           <div>
             <h2>OA 审批中心</h2>
             <p>这里只显示当前账号有权处理的本工厂待办。</p>
           </div>
-          <el-select v-model="moduleCode" clearable placeholder="全部业务类型" style="width: 190px" @change="page = 1; loadPending()">
-            <el-option
+          <CompatSelect v-model="moduleCode" clearable placeholder="全部业务类型" style="width: 190px" @change="page = 1; loadPending()">
+            <CompatOption
               v-for="(label, code) in MODULE_LABELS"
               :key="code"
               :label="label"
               :value="code"
             />
-          </el-select>
+          </CompatSelect>
         </div>
       </template>
 
-      <el-table
-        v-loading="loading"
-        :data="rows"
+      <CompatTable
+        :loading="loading"
+        :data="sortedRows"
         :row-class-name="rowClassName"
         border
         stripe
       >
         <template #empty><ListEmptyExplain empty-title="没有待您审批的任务" empty-hint="别人发起并轮到您审批的单据会出现在这里；没有则说明暂无需要您处理的审批。" /></template>
         <!-- 权威表在后端, moduleLabel 由 DTO 下发; MODULE_LABELS 仅兜底 (见其定义处注释) -->
-        <el-table-column label="业务类型" width="120">
+        <CompatTableColumn label="业务类型" width="120">
           <template #default="{ row }">{{ row.moduleLabel || enumLabel(row.moduleCode, MODULE_LABELS) }}</template>
-        </el-table-column>
+        </CompatTableColumn>
         <!--
           🔴 M-12 (2026-08-20, 财务主管实测): 这一列原来是后端拼好的一句话
           businessSummary = "PO-20260820-0002 ¥35000.00 (北京飞熊)" —— 点不动、展不开。
@@ -667,17 +720,17 @@ onMounted(() => { mounted = true; });
           ⚠️ businessSummary 保留为兜底: 后端未下发结构化字段的模块仍显示原来那句话,
           ⛔ 不要因为拆列就让它们变空白。
         -->
-        <el-table-column label="业务单据" min-width="200" show-overflow-tooltip>
+        <CompatTableColumn label="业务单据" min-width="200" show-overflow-tooltip>
           <template #default="{ row }">
-            <el-button v-if="row.businessEntityId" link type="primary" @click="openDetail(row)">
+            <CompatButton v-if="row.businessEntityId" link type="primary" @click="openDetail(row)">
               {{ businessCodeOf(row) }}
-            </el-button>
+            </CompatButton>
             <span v-else>{{ row.businessSummary || '—' }}</span>
             <div v-if="row.reportCorrectionDetails" class="correction-summary">
               {{ row.reportCorrectionDetails.processCategory || '工序未标注' }} · {{ reportCorrectionKindLabel(row.reportCorrectionDetails.reportKind) }} · {{ row.reportCorrectionDetails.outputUnit || '单位未知' }} · {{ row.reportCorrectionDetails.reason || '未填写原因' }}
             </div>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
         <!--
           缺陷 30 续 (2026-09-01, LIUSHANMEN 生产, 财务主管 lsm009): 这一列原来只显示
           formatAmount(amountOf(row)) —— 而 amountOf 取的是 businessAmount, **未税**额,
@@ -688,7 +741,13 @@ onMounted(() => { mounted = true; });
           ⚠️ 税额未知/为 0 (hasStatedTaxBasis=false) 时拆分没有意义, 退回单一个未税数,
           与确认框(approveConfirmMessage)同一条判据, ⛔ 不另写一份。
         -->
-        <el-table-column label="金额" width="190" align="right" sortable :sort-method="sortByAmount">
+        <CompatTableColumn label="金额" width="190" align="right">
+          <template #header="{ column }">
+            <button type="button" class="inline-flex cursor-pointer items-center gap-1" @click="toggleAmountSort">
+              <span>{{ column.label }}</span>
+              <UIcon :name="amountSort === 'asc' ? 'i-lucide-arrow-up' : amountSort === 'desc' ? 'i-lucide-arrow-down' : 'i-lucide-arrow-up-down'" class="size-3.5" />
+            </button>
+          </template>
           <template #default="{ row }">
             <template v-if="amountOf(row) !== null">
               <template v-if="hasStatedTaxBasis(row)">
@@ -699,11 +758,11 @@ onMounted(() => { mounted = true; });
             </template>
             <span v-else>—</span>
           </template>
-        </el-table-column>
-        <el-table-column label="往来单位" min-width="140" show-overflow-tooltip>
+        </CompatTableColumn>
+        <CompatTableColumn label="往来单位" min-width="140" show-overflow-tooltip>
           <template #default="{ row }">{{ counterpartyOf(row) || '—' }}</template>
-        </el-table-column>
-        <el-table-column label="修正内容" min-width="280">
+        </CompatTableColumn>
+        <CompatTableColumn label="修正内容" min-width="280">
           <template #default="{ row }">
             <div v-if="row.reportCorrectionDetails" class="correction-summary">
               <div>前：{{ reportCorrectionValues(row.reportCorrectionDetails.before) }}</div>
@@ -713,33 +772,33 @@ onMounted(() => { mounted = true; });
             </div>
             <span v-else>—</span>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
         <!--
           「当前节点」已说明该谁审(如「财务审批」), 原来紧挨着的「授权角色」列写的是
           「财务主管」—— 同一件事说两遍。Steve:「授权角色我觉得也没必要, 如果要具体到人,
           就在财务审批后面加上他的名字就好了。」⇒ 删掉该列, 需指到人时并进本列。
         -->
-        <el-table-column prop="currentNodeLabel" label="当前节点" min-width="170" show-overflow-tooltip>
+        <CompatTableColumn prop="currentNodeLabel" label="当前节点" min-width="170" show-overflow-tooltip>
           <template #default="{ row }">
             {{ currentNodeText(row)
             }}<template v-if="approverHint(row)"> · {{ approverHint(row) }}</template>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
         <!--
           申请人为空有两种成因, 不能混为一谈:
             systemInitiated=true  → 定时任务等系统流程发起, 本来就没有人 (如月度会计期间结账)
             username 查不到       → 用户已删, 该显示「—」
           后端的判据是 initiatedBy == null, 不是 username 是否为空。
         -->
-        <el-table-column label="申请人" width="130">
+        <CompatTableColumn label="申请人" width="130">
           <template #default="{ row }">
             <span v-if="row.systemInitiated" class="system-initiator">系统自动发起</span>
             <span v-else>{{ row.initiatedByUsername || '—' }}</span>
           </template>
-        </el-table-column>
-        <el-table-column label="提交时间" min-width="180">
+        </CompatTableColumn>
+        <CompatTableColumn label="提交时间" min-width="180">
           <template #default="{ row }">{{ formatDateTime(row.initiatedAt) }}</template>
-        </el-table-column>
+        </CompatTableColumn>
         <!--
           操作列不再 fixed: fixed 列在 Element Plus 里是独立浮层, 宽度与主表分别计算,
           内容一换行两边就对不齐(实测调拨待办的表头与内容错位)。本表 7 列合计约 1190px,
@@ -749,29 +808,30 @@ onMounted(() => { mounted = true; });
           M-13 (2026-08-20): 加「详情」按钮, 独立于 canAct —— 只读域的单据也该能看细节。
           原 170px 放不下三个按钮会挤成两行, 同步加宽到 220px。
         -->
-        <el-table-column label="操作" width="220">
+        <CompatTableColumn label="操作" width="220">
           <template #default="{ row }">
             <template v-if="canAct(row)">
-              <el-button :data-testid="row.moduleCode === 'PURCHASE_ORDER' ? `workflow-approve-purchase-${row.businessEntityId}` : row.moduleCode === 'SALES_ORDER' ? `workflow-approve-sales-${row.businessEntityId}` : undefined" link type="primary" :loading="operatingId === row.instanceId" @click="act(row, 'APPROVE')">通过</el-button>
-              <el-button link type="danger" :disabled="Boolean(operatingId)" @click="act(row, 'REJECT')">驳回</el-button>
+              <CompatButton :data-testid="row.moduleCode === 'PURCHASE_ORDER' ? `workflow-approve-purchase-${row.businessEntityId}` : row.moduleCode === 'SALES_ORDER' ? `workflow-approve-sales-${row.businessEntityId}` : undefined" link type="primary" :loading="operatingId === row.instanceId" @click="act(row, 'APPROVE')">通过</CompatButton>
+              <CompatButton link type="danger" :disabled="Boolean(operatingId)" @click="act(row, 'REJECT')">驳回</CompatButton>
             </template>
-            <el-tooltip v-else content="该业务域正在接入统一 OA，当前仅可查看审批进度">
-              <el-tag type="info">只读</el-tag>
-            </el-tooltip>
-            <el-button v-if="row.businessEntityId" link type="primary" @click="openDetail(row)">详情</el-button>
+            <CompatTooltip v-else content="该业务域正在接入统一 OA，当前仅可查看审批进度">
+              <CompatTag type="info">只读</CompatTag>
+            </CompatTooltip>
+            <CompatButton v-if="row.businessEntityId" link type="primary" @click="openDetail(row)">详情</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
-      <el-pagination
-        v-if="total > size"
-        v-model:current-page="page"
-        v-model:page-size="size"
-        :total="total"
-        layout="total, prev, pager, next"
-        @current-change="loadPending"
-      />
-    </el-card>
+      <div v-if="total > size" class="pagination-wrapper">
+        <CompatPagination
+          v-model:current-page="page"
+          v-model:page-size="size"
+          :total="total"
+          layout="total, prev, pager, next"
+          @current-change="loadPending"
+        />
+      </div>
+    </UCard>
   </div>
   <OrderPeekDrawer v-model:visible="peekVisible" :order-id="peekOrderId" :kind="peekKind" />
 </template>
@@ -779,18 +839,18 @@ onMounted(() => { mounted = true; });
 <style scoped>
 .approval-center-page { padding: 20px; }
 /* 系统发起没有人类申请人, 弱化处理以免被当成某个真实用户名 */
-.system-initiator { color: var(--el-text-color-secondary); }
+.system-initiator { color: var(--cs-muted); }
 /*
   M-12: 金额右对齐 + 等宽数字 —— 上下行的小数点对齐, 才能一眼扫出哪单大。
   ⛔ 不要用普通比例字体: "¥35,000.00" 和 "¥1,081.00" 的位数一错开, 排序就白做了。
 */
 .amount-cell { font-variant-numeric: tabular-nums; font-weight: 500; }
 /* 缺陷 30 续: 含税领先(主行) + 未税/税率殿后(副行, 小字弱化) —— 右对齐跟主行一致。 */
-.amount-sub { font-size: 12px; color: var(--el-text-color-secondary); text-align: right; white-space: nowrap; }
-.correction-summary { font-size: 12px; line-height: 1.55; color: var(--el-text-color-regular); }
+.amount-sub { font-size: 12px; color: var(--cs-muted); text-align: right; white-space: nowrap; }
+.correction-summary { font-size: 12px; line-height: 1.55; color: var(--cs-text); }
 .header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .header h2 { margin: 0 0 6px; }
-.header p { margin: 0; color: var(--el-text-color-secondary); }
-.el-pagination { margin-top: 16px; justify-content: flex-end; }
-:deep(.deep-linked-approval-row > td.el-table__cell) { background: var(--el-color-primary-light-9) !important; }
+.header p { margin: 0; color: var(--cs-muted); }
+.pagination-wrapper { margin-top: 16px; display: flex; justify-content: flex-end; }
+:deep(.deep-linked-approval-row > td) { background: var(--cs-primary-soft) !important; }
 </style>

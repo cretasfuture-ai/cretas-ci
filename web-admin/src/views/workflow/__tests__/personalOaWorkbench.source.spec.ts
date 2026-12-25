@@ -131,20 +131,20 @@ describe('personal OA workbench contract', () => {
     // 详情按钮复用既有 openDetail, ⛔ 不新写一套跳转; 且不依赖 canAct(row) ——
     // 只读域(如 BUDGET)的单据也该能点开看细节。
     const opColumn = pending.match(
-      /<el-table-column label="操作"[\s\S]*?<\/el-table-column>/,
+      /<CompatTableColumn label="操作"[\s\S]*?<\/CompatTableColumn>/,
     )?.[0] ?? '';
     expect(opColumn, '操作列里应有一个独立于 canAct 分支的详情按钮').toMatch(
-      /v-if="row\.businessEntityId"[^>]*>\s*<el-button[^>]*@click="openDetail\(row\)"[^>]*>\s*详情|<el-button v-if="row\.businessEntityId"[^>]*@click="openDetail\(row\)"[^>]*>\s*详情/,
+      /v-if="row\.businessEntityId"[^>]*>\s*<CompatButton[^>]*@click="openDetail\(row\)"[^>]*>\s*详情|<CompatButton v-if="row\.businessEntityId"[^>]*@click="openDetail\(row\)"[^>]*>\s*详情/,
     );
     // 三个按钮撑不下 170px 的旧宽度, 必须同步加宽。
-    expect(pending).toMatch(/<el-table-column label="操作" width="(\d+)"/);
-    const width = Number(pending.match(/<el-table-column label="操作" width="(\d+)"/)?.[1] ?? 0);
+    expect(pending).toMatch(/<CompatTableColumn label="操作" width="(\d+)"/);
+    const width = Number(pending.match(/<CompatTableColumn label="操作" width="(\d+)"/)?.[1] ?? 0);
     expect(width, '操作列加了第三个按钮后仍是旧宽度, 会挤成两行').toBeGreaterThan(170);
   });
 
   it('M-13 「通过」前的确认框必须带金额等单据关键信息, 不能是空洞的"确定吗?"', () => {
     // 确认文案由 approveConfirmMessage 生成, 且用 HTML 渲染(要带 dangerouslyUseHTMLString)。
-    expect(pending).toMatch(/ElMessageBox\.confirm\(\s*approveConfirmMessage\(row\)/);
+    expect(pending).toMatch(/openMessageBox\(\s*'confirm',\s*approveConfirmMessage\(row\)/);
     expect(pending).toMatch(/approveConfirmMessage\(row\)[\s\S]{0,200}dangerouslyUseHTMLString:\s*true/);
 
     // 正文必须列出这几项 —— 复用既有取值函数, ⛔ 不再拼一份新口径。

@@ -33,8 +33,52 @@
 import { ref, onMounted, computed, reactive } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { get, post, put, del } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useToast } from '@nuxt/ui/composables/useToast';
+import { useOverlay } from '@nuxt/ui/composables/useOverlay';
+import CompatMessageDialog from '@/components/compat/CompatMessageDialog.vue';
+import type { BoxMode, BoxOptions, BoxResult } from '@/components/compat/messageContracts';
+import '@/components/compat/messages.css';
 import { handleCatchError } from '@/utils/errorToast';
+
+const toast = useToast();
+const overlay = useOverlay();
+
+function notify(description: string, color: 'success' | 'error' | 'warning' | 'info' = 'info', duration?: number) {
+  toast.add({
+    description,
+    color,
+    duration: duration ?? (color === 'error' ? Infinity : 3000),
+    progress: color !== 'error',
+    close: color === 'error',
+    class: ['compat-message-toast'],
+  });
+}
+
+async function openMessageBox(mode: BoxMode, message: string, title: string, options: BoxOptions = {}): Promise<BoxResult> {
+  const instance = overlay.create(CompatMessageDialog, {
+    destroyOnClose: true,
+    props: { mode, title, message, options },
+  });
+  const result = await instance.open() as BoxResult;
+  if (result.action !== 'confirm') {
+    throw result.action === 'close' && !options.distinguishCancelAndClose ? 'cancel' : result.action;
+  }
+  return result;
+}
 
 interface ApprovalWorkflow {
   id: string;
@@ -128,7 +172,7 @@ async function loadWorkflows(): Promise<void> {
         await loadRules();
       }
     } else {
-      ElMessage.error(resp.message || '加载工作流列表失败');
+      notify(resp.message || '加载工作流列表失败', 'error');
     }
   } catch (e: unknown) {
     // UX polish (2026-05-20): interceptor handles 4xx/5xx with backend message;
@@ -153,7 +197,7 @@ async function loadRules(): Promise<void> {
     if (resp.success && resp.data) {
       rules.value = resp.data || [];
     } else {
-      ElMessage.error(resp.message || '加载规则列表失败');
+      notify(resp.message || '加载规则列表失败', 'error');
     }
   } catch (e: unknown) {
     // UX polish (2026-05-20): interceptor handles 4xx/5xx with backend message;
@@ -170,7 +214,7 @@ function handleWorkflowChange(): void {
 
 function openCreate(): void {
   if (!selectedWorkflowId.value) {
-    ElMessage.warning('请先选择工作流');
+    notify('请先选择工作流', 'warning');
     return;
   }
   dialogMode.value = 'create';
@@ -222,11 +266,11 @@ async function handleSubmit(): Promise<void> {
     parsedExpression = JSON.parse(form.expressionJson);
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : '未知错误';
-    ElMessage.error(`expression JSON 解析失败: ${msg}`);
+    notify(`expression JSON 解析失败: ${msg}`, 'error');
     return;
   }
   if (!form.nodeId) {
-    ElMessage.error('nodeId 不能为空');
+    notify('nodeId 不能为空', 'error');
     return;
   }
 
@@ -247,20 +291,20 @@ async function handleSubmit(): Promise<void> {
     if (dialogMode.value === 'create') {
       const resp = await post(`/${factoryId.value}/workflow-rules`, payload);
       if (resp.success) {
-        ElMessage.success(resp.message || '创建成功');
+        notify(resp.message || '创建成功', 'success');
         dialogVisible.value = false;
         loadRules();
       } else {
-        ElMessage.error(resp.message || '创建失败');
+        notify(resp.message || '创建失败', 'error');
       }
     } else if (form.id) {
       const resp = await put(`/${factoryId.value}/workflow-rules/${form.id}`, payload);
       if (resp.success) {
-        ElMessage.success(resp.message || '更新成功');
+        notify(resp.message || '更新成功', 'success');
         dialogVisible.value = false;
         loadRules();
       } else {
-        ElMessage.error(resp.message || '更新失败');
+        notify(resp.message || '更新失败', 'error');
       }
     }
   } catch (e: unknown) {
@@ -274,20 +318,21 @@ async function handleDelete(rule: WorkflowRule): Promise<void> {
   if (!factoryId.value) return;
   try {
     // Rule 2: dialog 标题带 context (规则名/类型)
-    await ElMessageBox.confirm(
+    await openMessageBox(
+      'confirm',
       `确认删除规则? 类型: ${ruleTypeLabel(rule.ruleType)}, 节点: ${rule.nodeId}, 优先级: ${rule.priority}`,
       '删除流转规则',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
     );
     const resp = await del(`/${factoryId.value}/workflow-rules/${rule.id}`);
     if (resp.success) {
-      ElMessage.success(resp.message || '已删除');
+      notify(resp.message || '已删除', 'success');
       loadRules();
     } else {
-      ElMessage.error(resp.message || '删除失败');
+      notify(resp.message || '删除失败', 'error');
     }
   } catch (e: unknown) {
-    // 用户 cancel 是 ElMessageBox 抛 'cancel' 字符串, 不报错
+    // 用户 cancel 时确认框抛 'cancel' 字符串, 不报错
     if (e === 'cancel') return;
     // UX polish (2026-05-20): interceptor handles 4xx/5xx with backend message;
     // fallback only for network errors (避免双 toast).
@@ -298,7 +343,8 @@ async function handleDelete(rule: WorkflowRule): Promise<void> {
 async function handleTest(rule: WorkflowRule): Promise<void> {
   if (!factoryId.value) return;
   // MVP: 用空 context 测试. Sprint 6 W4+ 加完整 mock context builder UI.
-  const mockContextStr = await ElMessageBox.prompt(
+  const mockContextStr = await openMessageBox(
+    'prompt',
     `测试规则 (${ruleTypeLabel(rule.ruleType)}). 请输入 mock context JSON:`,
     '测试规则',
     {
@@ -326,15 +372,15 @@ async function handleTest(rule: WorkflowRule): Promise<void> {
     );
     if (resp.success) {
       const hit = resp.data?.result;
-      ElMessage({
-        message: hit
- ? `规则命中 — 将路由到 trueTargetNodeId`
- : `规则未命中 — 将路由到 falseTargetNodeId 或下一规则`,
-        type: hit ? 'success' : 'info',
-        duration: 5000,
-      });
+      notify(
+        hit
+          ? '规则命中 — 将路由到 trueTargetNodeId'
+          : '规则未命中 — 将路由到 falseTargetNodeId 或下一规则',
+        hit ? 'success' : 'info',
+        5000,
+      );
     } else {
-      ElMessage.error(resp.message || '测试失败');
+      notify(resp.message || '测试失败', 'error');
     }
   } catch (e: unknown) {
     // UX polish (2026-05-20): interceptor handles 4xx/5xx with backend message;
@@ -350,140 +396,142 @@ onMounted(() => {
 
 <template>
   <div class="workflow-rules">
-    <el-card shadow="never">
+    <UCard>
       <template #header>
         <div class="card-header">
           <div class="header-left">
             <h3>流转规则设置</h3>
-            <el-tag size="small" type="info">{{ rules.length }} 条规则</el-tag>
+            <CompatTag size="small" type="info">{{ rules.length }} 条规则</CompatTag>
           </div>
           <div class="header-right">
-            <el-button type="primary" :loading="loading" @click="loadRules">刷新</el-button>
-            <el-button type="success" :disabled="!selectedWorkflowId" @click="openCreate">
+            <CompatButton type="primary" :loading="loading" @click="loadRules">刷新</CompatButton>
+            <CompatButton type="success" :disabled="!selectedWorkflowId" @click="openCreate">
               新建规则
-            </el-button>
+            </CompatButton>
           </div>
         </div>
       </template>
 
       <div class="filter-row">
         <span class="filter-label">工作流:</span>
-        <el-select
+        <CompatSelect
           v-model="selectedWorkflowId"
           placeholder="请选择工作流"
           :loading="workflowsLoading"
           style="width: 320px;"
           @change="handleWorkflowChange"
         >
-          <el-option
+          <CompatOption
             v-for="wf in workflows"
             :key="wf.id"
             :value="wf.id"
             :label="wf.name + (wf.decisionType ? ` (${wf.decisionType})` : '')"
           />
-        </el-select>
+        </CompatSelect>
       </div>
 
-      <el-table
-        v-loading="loading"
+      <CompatTable
+        :loading="loading"
         :data="rules"
         stripe
         empty-text="此工作流暂无流转规则"
         style="margin-top: 12px;"
       >
-        <el-table-column label="节点 ID" width="120" prop="nodeId" />
-        <el-table-column label="类型" width="130">
+        <CompatTableColumn label="节点 ID" width="120" prop="nodeId" />
+        <CompatTableColumn label="类型" width="130">
           <template #default="{ row }">
-            <el-tag size="small">{{ ruleTypeLabel(row.ruleType) }}</el-tag>
+            <CompatTag size="small">{{ ruleTypeLabel(row.ruleType) }}</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="表达式" min-width="280">
+        </CompatTableColumn>
+        <CompatTableColumn label="表达式" min-width="280">
           <template #default="{ row }">
             <code class="expression-cell">{{ row.expression }}</code>
           </template>
-        </el-table-column>
-        <el-table-column label="优先级" width="80" prop="priority" align="center" />
-        <el-table-column label="启用" width="80" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="优先级" width="80" prop="priority" align="center" />
+        <CompatTableColumn label="启用" width="80" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.enabled ? 'success' : 'info'" size="small">
+            <CompatTag :type="row.enabled ? 'success' : 'info'" size="small">
               {{ row.enabled ? '是' : '否' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="说明" min-width="200" show-overflow-tooltip>
+        </CompatTableColumn>
+        <CompatTableColumn label="说明" min-width="200" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="text-muted">{{ row.description || '-' }}</span>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="220" fixed="right">
           <template #default="{ row }">
-            <el-button type="primary" link @click="openEdit(row)">编辑</el-button>
-            <el-button type="success" link @click="handleTest(row)">测试</el-button>
-            <el-button type="danger" link @click="handleDelete(row)">删除</el-button>
+            <div class="inline-flex items-center gap-2 whitespace-nowrap">
+              <CompatButton type="primary" link @click="openEdit(row)">编辑</CompatButton>
+              <CompatButton type="success" link @click="handleTest(row)">测试</CompatButton>
+              <CompatButton type="danger" link @click="handleDelete(row)">删除</CompatButton>
+            </div>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- 创建/编辑 Dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="dialogVisible"
       :title="dialogMode === 'create' ? '新建流转规则' : '编辑流转规则'"
       width="640px"
     >
-      <el-form label-width="120px">
-        <el-form-item label="规则类型" required>
-          <el-select v-model="form.ruleType" style="width: 100%;" @change="handleRuleTypeChange">
-            <el-option
+      <CompatForm label-width="120px">
+        <CompatFormItem label="规则类型" required>
+          <CompatSelect v-model="form.ruleType" class="w-full" @change="handleRuleTypeChange">
+            <CompatOption
               v-for="opt in ruleTypeOptions"
               :key="opt.value"
               :value="opt.value"
               :label="opt.label"
             >
               <span>{{ opt.label }}</span>
-              <span style="float: right; color: #909399; font-size: 12px;">{{ opt.desc }}</span>
-            </el-option>
-          </el-select>
-        </el-form-item>
-        <el-form-item label="绑定节点 ID" required>
-          <el-input v-model="form.nodeId" placeholder="condition 节点 ID (workflow graph)" />
-        </el-form-item>
-        <el-form-item label="表达式 (JSON)" required>
-          <el-input
+              <span style="float: right; color: var(--cs-muted); font-size: 12px;">{{ opt.desc }}</span>
+            </CompatOption>
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="绑定节点 ID" required>
+          <CompatInput v-model="form.nodeId" placeholder="condition 节点 ID (workflow graph)" class="w-full" />
+        </CompatFormItem>
+        <CompatFormItem label="表达式 (JSON)" required>
+          <CompatInput
             v-model="form.expressionJson"
             type="textarea"
             :rows="6"
             placeholder="按规则类型 schema 填写 JSON"
-            class="monospace-textarea"
+            class="monospace-textarea w-full"
           />
           <p class="form-help">
             schema per ruleType — 见 backend WorkflowRule.expression javadoc.
           </p>
-        </el-form-item>
-        <el-form-item label="命中目标节点">
-          <el-input v-model="form.trueTargetNodeId" placeholder="可选 — rule eval=true 时路由到的 nodeId" />
-        </el-form-item>
-        <el-form-item label="未命中目标节点">
-          <el-input v-model="form.falseTargetNodeId" placeholder="可选 — NULL 即继续下一规则" />
-        </el-form-item>
-        <el-form-item label="优先级">
-          <el-input-number v-model="form.priority" :min="0" :step="1" />
+        </CompatFormItem>
+        <CompatFormItem label="命中目标节点">
+          <CompatInput v-model="form.trueTargetNodeId" placeholder="可选 — rule eval=true 时路由到的 nodeId" class="w-full" />
+        </CompatFormItem>
+        <CompatFormItem label="未命中目标节点">
+          <CompatInput v-model="form.falseTargetNodeId" placeholder="可选 — NULL 即继续下一规则" class="w-full" />
+        </CompatFormItem>
+        <CompatFormItem label="优先级">
+          <CompatInputNumber v-model="form.priority" :min="0" :step="1" />
           <span class="form-help" style="margin-left: 12px;">数值越小越优先</span>
-        </el-form-item>
-        <el-form-item label="启用">
-          <el-switch v-model="form.enabled" />
-        </el-form-item>
-        <el-form-item label="说明">
-          <el-input v-model="form.description" type="textarea" :rows="2" maxlength="500" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="启用">
+          <CompatSwitch v-model="form.enabled" />
+        </CompatFormItem>
+        <CompatFormItem label="说明">
+          <CompatInput v-model="form.description" type="textarea" :rows="2" maxlength="500" class="w-full" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSubmit">
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" @click="handleSubmit">
           {{ dialogMode === 'create' ? '创建' : '保存' }}
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -521,7 +569,7 @@ onMounted(() => {
     margin-bottom: 12px;
 
     .filter-label {
-      color: #606266;
+      color: var(--cs-muted);
       font-size: 14px;
     }
   }
@@ -529,8 +577,8 @@ onMounted(() => {
   .expression-cell {
     font-family: monospace;
     font-size: 12px;
-    color: #303133;
-    background: #f5f7fa;
+    color: var(--cs-text);
+    background: var(--cs-surface-subtle);
     padding: 4px 8px;
     border-radius: 3px;
     display: inline-block;
@@ -541,13 +589,13 @@ onMounted(() => {
   }
 
   .text-muted {
-    color: #909399;
+    color: var(--cs-muted);
     font-size: 13px;
   }
 
   .form-help {
     margin: 4px 0 0;
-    color: #909399;
+    color: var(--cs-muted);
     font-size: 12px;
   }
 

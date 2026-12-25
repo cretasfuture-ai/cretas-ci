@@ -11,22 +11,22 @@
     <div class="page-header">
       <h2>商机看板</h2>
       <div class="header-actions">
-        <el-switch
+        <CompatSwitch
           v-model="onlyMine"
           active-text="我的商机"
           inactive-text="全部"
           @change="fetchAll"
         />
-        <el-button :icon="Refresh" @click="fetchAll">刷新</el-button>
-        <el-button type="primary" :icon="Plus" @click="goCreate">
+        <CompatButton icon="i-lucide-refresh-cw" @click="fetchAll">刷新</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-plus" @click="goCreate">
           新增商机
-        </el-button>
-        <el-button :icon="DataLine" @click="goList">列表视图</el-button>
+        </CompatButton>
+        <CompatButton icon="i-lucide-chart-line" @click="goList">列表视图</CompatButton>
       </div>
     </div>
 
     <!-- Funnel summary bar -->
-    <el-card v-if="!loading && totalCount > 0" class="summary-bar" shadow="never">
+    <UCard v-if="!loading && totalCount > 0" class="summary-bar">
       <div class="summary-row">
         <div class="summary-item">
           <div class="summary-label">总商机</div>
@@ -45,9 +45,9 @@
           <div class="summary-value">{{ wonCount }}</div>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
-    <div v-loading="loading" class="kanban-board">
+    <div class="kanban-board" :class="{ 'pointer-events-none opacity-60': loading }">
       <div
         v-for="meta in STAGE_META"
         :key="meta.value"
@@ -59,9 +59,9 @@
       >
         <div class="column-header" :style="{ borderTopColor: meta.color }">
           <div class="column-title">
-            <el-tag :type="meta.tagType" effect="dark">
+            <CompatTag :type="meta.tagType" effect="dark">
               {{ meta.label }}
-            </el-tag>
+            </CompatTag>
             <span class="column-count">
               {{ columnsByStage[meta.value]?.length || 0 }}
             </span>
@@ -100,17 +100,17 @@
             v-if="(columnsByStage[meta.value] || []).length === 0"
             class="empty-column-hint"
           >
-            <el-icon><DocumentAdd /></el-icon>
+            <UIcon name="i-lucide-file-plus-2" class="size-4" />
             <span>无商机</span>
-            <el-button
+            <CompatButton
               v-if="meta.value === 'LEAD'"
               type="primary"
               size="small"
-              :icon="Plus"
+              icon="i-lucide-plus"
               @click="goCreate"
             >
               新增
-            </el-button>
+            </CompatButton>
           </div>
         </div>
       </div>
@@ -121,15 +121,15 @@
       v-if="!loading && totalCount === 0"
       class="empty-kanban"
     >
-      <el-empty description="暂无商机数据">
-        <el-button type="primary" :icon="Plus" @click="goCreate">
+      <CompatEmpty description="暂无商机数据">
+        <CompatButton type="primary" icon="i-lucide-plus" @click="goCreate">
           新增首个商机
-        </el-button>
-      </el-empty>
+        </CompatButton>
+      </CompatEmpty>
     </div>
 
     <!-- Drop confirmation dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="dropDialogVisible"
       title="变更商机阶段"
       width="540px"
@@ -140,74 +140,83 @@
           <strong>{{ pendingDrop.opp.title }}</strong>
           <div>
             从
-            <el-tag :type="stageMeta(pendingDrop.opp.stage).tagType" effect="light">
+            <CompatTag :type="stageMeta(pendingDrop.opp.stage).tagType" effect="light">
               {{ stageLabel(pendingDrop.opp.stage) }}
-            </el-tag>
+            </CompatTag>
             →
-            <el-tag :type="stageMeta(pendingDrop.toStage).tagType" effect="dark">
+            <CompatTag :type="stageMeta(pendingDrop.toStage).tagType" effect="dark">
               {{ stageLabel(pendingDrop.toStage) }}
-            </el-tag>
+            </CompatTag>
           </div>
         </div>
 
-        <el-form label-width="100px">
-          <el-form-item
+        <CompatForm label-width="100px">
+          <CompatFormItem
             v-if="dropReasonRequired"
             label="原因"
             required
           >
-            <el-select
+            <CompatSelect
               v-model="dropReasonPreset"
               placeholder="选择标准原因"
-              style="width: 100%; margin-bottom: 6px"
+              class="mb-1.5 w-full"
             >
-              <el-option
+              <CompatOption
                 v-for="r in reasonPresets"
                 :key="r"
                 :label="r"
                 :value="r"
               />
-              <el-option label="其他 (自定义)" value="OTHER" />
-            </el-select>
-            <el-input
+              <CompatOption label="其他 (自定义)" value="OTHER" />
+            </CompatSelect>
+            <CompatInput
               v-if="dropReasonPreset === 'OTHER'"
               v-model="dropReasonCustom"
               type="textarea"
               :rows="2"
               placeholder="补充原因详情"
+              class="w-full"
             />
-          </el-form-item>
-          <el-form-item v-if="dropSkipForward" label="跳级确认">
-            <el-checkbox v-model="dropConfirmSkip">
+          </CompatFormItem>
+          <CompatFormItem v-if="dropSkipForward" label="跳级确认">
+            <CompatCheckbox v-model="dropConfirmSkip">
               确认跨越多个阶段直接转换
-            </el-checkbox>
-          </el-form-item>
-        </el-form>
+            </CompatCheckbox>
+          </CompatFormItem>
+        </CompatForm>
       </div>
       <template #footer>
-        <el-button @click="cancelDrop">取消</el-button>
-        <el-button
+        <CompatButton @click="cancelDrop">取消</CompatButton>
+        <CompatButton
           type="primary"
           :loading="dropping"
           @click="confirmDrop"
         >
           确认变更
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
 import {
-  Plus,
-  Refresh,
-  DataLine,
-  DocumentAdd,
-} from '@element-plus/icons-vue';
+  CompatButton,
+  CompatCheckbox,
+  CompatDialog,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+  CompatTag,
+} from '@/components/compat';
+import { useToast } from '@nuxt/ui/composables/useToast';
+import '@/components/compat/messages.css';
 import {
   STAGE_META,
   type OpportunityStage,
@@ -223,6 +232,18 @@ import { useAuthStore } from '@/store/modules/auth';
 
 const router = useRouter();
 const authStore = useAuthStore();
+const toast = useToast();
+
+function notify(description: string, color: 'success' | 'error' | 'warning' | 'info' = 'info') {
+  toast.add({
+    description,
+    color,
+    duration: color === 'error' ? Infinity : 3000,
+    progress: color !== 'error',
+    close: color === 'error',
+    class: ['compat-message-toast'],
+  });
+}
 const factoryId = computed(() => authStore.factoryId || '');
 const currentUserId = computed<number>(
   () => Number((authStore.user as { id?: number } | null)?.id || 0),
@@ -284,7 +305,7 @@ async function fetchAll() {
     allOpportunities.value = res.content || [];
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : '加载商机失败';
-    ElMessage.error(msg);
+    notify(msg, 'error');
   } finally {
     loading.value = false;
   }
@@ -387,11 +408,11 @@ function cancelDrop() {
 async function confirmDrop() {
   if (!pendingDrop.value) return;
   if (dropReasonRequired.value && !dropReasonPreset.value) {
-    ElMessage.warning('请选择变更原因');
+    notify('请选择变更原因', 'warning');
     return;
   }
   if (dropReasonPreset.value === 'OTHER' && !dropReasonCustom.value.trim()) {
-    ElMessage.warning('请填写原因详情');
+    notify('请填写原因详情', 'warning');
     return;
   }
 
@@ -408,15 +429,13 @@ async function confirmDrop() {
       confirmSkip: dropConfirmSkip.value,
       changedBy: currentUserId.value,
     });
-    ElMessage.success(
-      `已变更为 ${stageLabel(pendingDrop.value.toStage)}`,
-    );
+    notify(`已变更为 ${stageLabel(pendingDrop.value.toStage)}`, 'success');
     dropDialogVisible.value = false;
     pendingDrop.value = null;
     await fetchAll();
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : '阶段变更失败';
-    ElMessage.error(msg);
+    notify(msg, 'error');
   } finally {
     dropping.value = false;
   }
@@ -469,7 +488,7 @@ onMounted(() => {
   text-align: center;
 }
 .summary-label {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 12px;
 }
 .summary-value {
@@ -478,7 +497,7 @@ onMounted(() => {
   margin-top: 4px;
 }
 .summary-value.highlight {
-  color: var(--el-color-primary);
+  color: var(--cs-primary);
 }
 .kanban-board {
   display: flex;
@@ -489,19 +508,19 @@ onMounted(() => {
 }
 .kanban-column {
   flex: 0 0 240px;
-  background: var(--el-fill-color-light);
+  background: var(--cs-surface-subtle);
   border-radius: 8px;
   display: flex;
   flex-direction: column;
-  border-top: 4px solid var(--el-color-info);
+  border-top: 4px solid var(--cs-muted);
   transition: background 0.2s;
 }
 .kanban-column.drag-over {
-  background: var(--el-color-primary-light-9);
+  background: var(--cs-primary-soft);
 }
 .column-header {
   padding: 12px;
-  border-bottom: 1px solid var(--el-border-color-light);
+  border-bottom: 1px solid var(--cs-border);
 }
 .column-title {
   display: flex;
@@ -511,14 +530,14 @@ onMounted(() => {
 }
 .column-count {
   font-weight: 600;
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
 }
 .column-stats {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
 }
 .column-stats .expected {
-  color: var(--el-color-primary);
+  color: var(--cs-primary);
   font-weight: 600;
 }
 .column-body {
@@ -528,8 +547,8 @@ onMounted(() => {
   min-height: 200px;
 }
 .opp-card {
-  background: white;
-  border: 1px solid var(--el-border-color);
+  background: var(--cs-surface);
+  border: 1px solid var(--cs-border);
   border-radius: 6px;
   padding: 10px;
   margin-bottom: 8px;
@@ -545,11 +564,11 @@ onMounted(() => {
 .opp-title {
   font-weight: 600;
   margin-bottom: 8px;
-  color: var(--el-color-primary);
+  color: var(--cs-primary);
 }
 .opp-meta {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -560,7 +579,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   padding: 24px 8px;
-  color: var(--el-text-color-placeholder);
+  color: var(--cs-muted);
   gap: 8px;
   font-size: 12px;
 }
@@ -569,7 +588,7 @@ onMounted(() => {
 }
 .context-bar {
   padding: 12px;
-  background: var(--el-fill-color-light);
+  background: var(--cs-surface-subtle);
   border-radius: 4px;
   margin-bottom: 16px;
 }

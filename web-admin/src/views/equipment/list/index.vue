@@ -6,11 +6,56 @@ import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post, put, del } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Edit, Delete as DeleteIcon, Search, Refresh } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useToast } from '@nuxt/ui/composables/useToast';
+import { useOverlay } from '@nuxt/ui/composables/useOverlay';
+import CompatMessageDialog from '@/components/compat/CompatMessageDialog.vue';
+import type { BoxMode, BoxOptions, BoxResult } from '@/components/compat/messageContracts';
+import '@/components/compat/messages.css';
 import type { TableRow } from '@/types/api';
 import SopFilesDrawer from '@/components/attachment/SopFilesDrawer.vue';
 import { useT } from '@/i18n-pilot/useT';
+
+const toast = useToast();
+const overlay = useOverlay();
+
+function notify(description: string, color: 'success' | 'error' | 'warning' | 'info' = 'info') {
+  toast.add({
+    description,
+    color,
+    duration: color === 'error' ? Infinity : 3000,
+    progress: color !== 'error',
+    close: color === 'error',
+    class: ['compat-message-toast'],
+  });
+}
+
+async function openMessageBox(mode: BoxMode, message: string, title: string, options: BoxOptions = {}): Promise<BoxResult> {
+  const instance = overlay.create(CompatMessageDialog, {
+    destroyOnClose: true,
+    props: { mode, title, message, options },
+  });
+  const result = await instance.open() as BoxResult;
+  if (result.action !== 'confirm') {
+    throw result.action === 'close' && !options.distinguishCancelAndClose ? 'cancel' : result.action;
+  }
+  return result;
+}
 
 const { t } = useT();
 
@@ -65,11 +110,11 @@ async function loadData() {
       tableData.value = response.data.content || [];
       pagination.value.total = response.data.totalElements || 0;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载数据失败');
+      notify(response.message || '加载数据失败', 'error');
     }
   } catch (error) {
     console.error('加载失败:', error);
-    ElMessage.error('加载数据失败');
+    notify('加载数据失败', 'error');
   } finally {
     loading.value = false;
   }
@@ -112,11 +157,11 @@ async function handleView(row: TableRow) {
       detailData.value = response.data;
       detailVisible.value = true;
     } else {
-      ElMessage.error(response.message || '获取设备详情失败');
+      notify(response.message || '获取设备详情失败', 'error');
     }
   } catch (error) {
     console.error('获取设备详情失败:', error);
-    ElMessage.error('获取设备详情失败');
+    notify('获取设备详情失败', 'error');
   }
 }
 
@@ -179,8 +224,8 @@ function handleEdit(row: TableRow) {
 }
 
 async function handleSave() {
-  if (!form.value.name) return ElMessage.warning('请填写设备名称');
-  if (!form.value.equipmentCode) return ElMessage.warning('请填写设备编号');
+  if (!form.value.name) return notify('请填写设备名称', 'warning');
+  if (!form.value.equipmentCode) return notify('请填写设备编号', 'warning');
   submitting.value = true;
   try {
     const { maintenanceIntervalDays, ...rest } = form.value;
@@ -190,10 +235,10 @@ async function handleSave() {
     };
     if (editingId.value) {
       const res = await put(`/${factoryId.value}/equipment/${editingId.value}`, payload);
-      if (res.success) ElMessage.success('更新成功');
+      if (res.success) notify('更新成功', 'success');
     } else {
       const res = await post(`/${factoryId.value}/equipment`, payload);
-      if (res.success) ElMessage.success('创建成功');
+      if (res.success) notify('创建成功', 'success');
     }
     formDialogVisible.value = false;
     loadData();
@@ -203,14 +248,15 @@ async function handleSave() {
 
 async function handleDelete(row: TableRow) {
   try {
-    await ElMessageBox.confirm(
+    await openMessageBox(
+      'confirm',
       `确定删除设备「${row.name}」? 该设备的维护记录、告警历史仍保留, 但无法新分配工单.`,
       '删除确认',
       { type: 'warning' },
     );
     const res = await del(`/${factoryId.value}/equipment/${row.id}`);
     if (res.success) {
-      ElMessage.success('删除成功');
+      notify('删除成功', 'success');
       loadData();
     }
   } catch { /* user cancelled */ }
@@ -219,7 +265,7 @@ async function handleDelete(row: TableRow) {
 
 <template>
   <div class="page-wrapper">
-    <el-card class="page-card" shadow="never">
+    <UCard class="page-card" :ui="{ header: 'px-5 py-4 border-b border-[var(--cs-border)]', body: 'flex flex-1 flex-col p-5' }">
       <template #header>
         <div class="card-header">
           <div class="header-left">
@@ -227,50 +273,52 @@ async function handleDelete(row: TableRow) {
             <span class="data-count">共 {{ pagination.total }} 条记录</span>
           </div>
           <div class="header-right">
-            <el-button v-if="canWrite" type="primary" :icon="Plus" @click="handleAdd">添加设备</el-button>
+            <CompatButton v-if="canWrite" type="primary" icon="i-lucide-plus" @click="handleAdd">添加设备</CompatButton>
           </div>
         </div>
       </template>
 
       <div class="search-bar">
-        <el-input
+        <CompatInput
           v-model="searchKeyword"
           placeholder="搜索设备编号/名称"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           clearable
           style="width: 280px"
           @keyup.enter="handleSearch"
         />
-        <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-        <el-button :icon="Refresh" @click="handleRefresh">重置</el-button>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">搜索</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">重置</CompatButton>
       </div>
 
-      <el-table :data="tableData" v-loading="loading" empty-text="暂无数据" stripe border style="width: 100%">
-        <el-table-column prop="equipmentCode" label="设备编号" width="140" />
-        <el-table-column prop="name" label="设备名称" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="model" label="型号" width="120" />
-        <el-table-column prop="location" label="位置" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="status" label="状态" width="100" align="center">
+      <CompatTable :data="tableData" :loading="loading" empty-text="暂无数据" stripe border class="flex-1" style="width: 100%">
+        <CompatTableColumn prop="equipmentCode" label="设备编号" min-width="180" class-name="whitespace-nowrap" />
+        <CompatTableColumn prop="name" label="设备名称" min-width="160" show-overflow-tooltip />
+        <CompatTableColumn prop="model" label="型号" min-width="120" show-overflow-tooltip />
+        <CompatTableColumn prop="location" label="位置" min-width="150" show-overflow-tooltip />
+        <CompatTableColumn prop="status" label="状态" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="getStatusType(row.status)" size="small">
+            <CompatTag :type="getStatusType(row.status)" size="small">
               {{ getStatusText(row.status) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="lastMaintenanceDate" label="上次维护" width="120" />
-        <el-table-column label="操作" width="340" fixed="right" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="lastMaintenanceDate" label="上次维护" width="120" class-name="whitespace-nowrap" />
+        <CompatTableColumn label="操作" width="320" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button type="primary" link size="small" @click="handleView(row)">查看</el-button>
-            <el-button type="primary" link size="small" data-testid="equipment-sop-button" @click="openSop(row)">SOP 文件</el-button>
-            <el-button v-if="canWrite" type="primary" link size="small" @click="handleMaintenance(row)">维护</el-button>
-            <el-button v-if="canWrite" type="primary" link size="small" :icon="Edit" @click="handleEdit(row)">编辑</el-button>
-            <el-button v-if="canWrite" type="danger" link size="small" :icon="DeleteIcon" @click="handleDelete(row)">删除</el-button>
+            <div class="inline-flex items-center justify-center gap-2 whitespace-nowrap">
+              <CompatButton type="primary" link size="small" @click="handleView(row)">查看</CompatButton>
+              <CompatButton type="primary" link size="small" data-testid="equipment-sop-button" @click="openSop(row)">SOP 文件</CompatButton>
+              <CompatButton v-if="canWrite" type="primary" link size="small" @click="handleMaintenance(row)">维护</CompatButton>
+              <CompatButton v-if="canWrite" type="primary" link size="small" icon="i-lucide-pencil" @click="handleEdit(row)">编辑</CompatButton>
+              <CompatButton v-if="canWrite" type="danger" link size="small" icon="i-lucide-trash-2" @click="handleDelete(row)">删除</CompatButton>
+            </div>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="pagination-wrapper">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="pagination.page"
           v-model:page-size="pagination.size"
           :page-sizes="[10, 20, 50, 100]"
@@ -280,7 +328,7 @@ async function handleDelete(row: TableRow) {
           @size-change="handleSizeChange"
         />
       </div>
-    </el-card>
+    </UCard>
 
     <SopFilesDrawer
       v-if="sopRow"
@@ -292,66 +340,66 @@ async function handleDelete(row: TableRow) {
       :factory-id="factoryId"
     />
 
-    <el-dialog v-model="formDialogVisible" :title="dialogTitle" width="600px" destroy-on-close>
-      <el-form :model="form" label-width="100px">
-        <el-form-item label="设备编号" required>
-          <el-input v-model="form.equipmentCode" placeholder="如 EQ001" :disabled="!!editingId" />
-        </el-form-item>
-        <el-form-item label="设备名称" required>
-          <el-input v-model="form.name" placeholder="如 卤煮锅 1 号 / 真空包装机" />
-        </el-form-item>
-        <el-form-item label="型号">
-          <el-input v-model="form.model" placeholder="如 LZG-200L" />
-        </el-form-item>
-        <el-form-item label="生产厂商">
-          <el-input v-model="form.manufacturer" placeholder="如 苏泊尔" />
-        </el-form-item>
-        <el-form-item label="位置">
-          <el-input v-model="form.location" placeholder="如 一楼车间 A 区" />
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="form.status" style="width: 100%">
-            <el-option :label="t('production.equipmentStatus.IDLE')" value="IDLE" />
-            <el-option :label="t('production.equipmentStatus.RUNNING')" value="RUNNING" />
-            <el-option :label="t('production.equipmentStatus.MAINTENANCE')" value="MAINTENANCE" />
-            <el-option :label="t('production.equipmentStatus.FAULT')" value="FAULT" />
-            <el-option :label="t('production.equipmentStatus.OFFLINE')" value="OFFLINE" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="维护间隔(天)">
-          <el-input-number
+    <CompatDialog v-model="formDialogVisible" :title="dialogTitle" width="600px" destroy-on-close>
+      <CompatForm :model="form" label-width="100px">
+        <CompatFormItem label="设备编号" required>
+          <CompatInput v-model="form.equipmentCode" placeholder="如 EQ001" :disabled="!!editingId" class="w-full" />
+        </CompatFormItem>
+        <CompatFormItem label="设备名称" required>
+          <CompatInput v-model="form.name" placeholder="如 卤煮锅 1 号 / 真空包装机" class="w-full" />
+        </CompatFormItem>
+        <CompatFormItem label="型号">
+          <CompatInput v-model="form.model" placeholder="如 LZG-200L" class="w-full" />
+        </CompatFormItem>
+        <CompatFormItem label="生产厂商">
+          <CompatInput v-model="form.manufacturer" placeholder="如 苏泊尔" class="w-full" />
+        </CompatFormItem>
+        <CompatFormItem label="位置">
+          <CompatInput v-model="form.location" placeholder="如 一楼车间 A 区" class="w-full" />
+        </CompatFormItem>
+        <CompatFormItem label="状态">
+          <CompatSelect v-model="form.status" class="w-full">
+            <CompatOption :label="t('production.equipmentStatus.IDLE')" value="IDLE" />
+            <CompatOption :label="t('production.equipmentStatus.RUNNING')" value="RUNNING" />
+            <CompatOption :label="t('production.equipmentStatus.MAINTENANCE')" value="MAINTENANCE" />
+            <CompatOption :label="t('production.equipmentStatus.FAULT')" value="FAULT" />
+            <CompatOption :label="t('production.equipmentStatus.OFFLINE')" value="OFFLINE" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="维护间隔(天)">
+          <CompatInputNumber
             v-model="form.maintenanceIntervalDays"
             :min="1"
             :precision="0"
-            style="width: 100%"
+            class="w-full"
             placeholder="不填则不进入待维护提醒"
           />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="form.notes" type="textarea" :rows="2" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput v-model="form.notes" type="textarea" :rows="2" class="w-full" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="formDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSave">保存</el-button>
+        <CompatButton @click="formDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="submitting" @click="handleSave">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
-    <el-dialog v-model="detailVisible" title="设备详情" width="500px">
+    <CompatDialog v-model="detailVisible" title="设备详情" width="500px">
       <ClayIllustration v-if="deviceArt" :name="deviceArt" :width="160" :height="120" class="mx-auto mb-3" />
-      <el-descriptions :column="1" border>
-        <el-descriptions-item label="设备编号">{{ detailData.equipmentCode || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="设备名称">{{ detailData.name || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="型号">{{ detailData.model || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="位置">{{ detailData.location || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="状态">
-          <el-tag :type="getStatusType(detailData.status as string)" size="small">
+      <CompatDescriptions :column="1" border>
+        <CompatDescriptionsItem label="设备编号">{{ detailData.equipmentCode || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="设备名称">{{ detailData.name || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="型号">{{ detailData.model || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="位置">{{ detailData.location || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="状态">
+          <CompatTag :type="getStatusType(detailData.status as string)" size="small">
             {{ getStatusText(detailData.status as string) }}
-          </el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="上次维护">{{ detailData.lastMaintenanceDate || '-' }}</el-descriptions-item>
-      </el-descriptions>
-    </el-dialog>
+          </CompatTag>
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="上次维护">{{ detailData.lastMaintenanceDate || '-' }}</CompatDescriptionsItem>
+      </CompatDescriptions>
+    </CompatDialog>
   </div>
 </template>
 
@@ -367,18 +415,6 @@ async function handleDelete(row: TableRow) {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
-  }
 }
 
 .card-header {
@@ -394,12 +430,12 @@ async function handleDelete(row: TableRow) {
     .page-title {
       font-size: 16px;
       font-weight: 600;
-      color: var(--text-color-primary, #303133);
+      color: var(--cs-text);
     }
 
     .data-count {
       font-size: 13px;
-      color: var(--text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
 }
@@ -411,15 +447,11 @@ async function handleDelete(row: TableRow) {
   flex-wrap: wrap;
 }
 
-.el-table {
-  flex: 1;
-}
-
 .pagination-wrapper {
   display: flex;
   justify-content: flex-end;
   padding-top: 16px;
-  border-top: 1px solid var(--border-color-lighter, #ebeef5);
+  border-top: 1px solid var(--cs-border);
   margin-top: 16px;
 }
 </style>

@@ -8,8 +8,37 @@ import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Search, Refresh, Tools, Check } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useToast } from '@nuxt/ui/composables/useToast';
+import '@/components/compat/messages.css';
+
+const toast = useToast();
+
+function notify(description: string, color: 'success' | 'error' | 'warning' | 'info' = 'info') {
+  toast.add({
+    description,
+    color,
+    duration: color === 'error' ? Infinity : 3000,
+    progress: color !== 'error',
+    close: color === 'error',
+    class: ['compat-message-toast'],
+  });
+}
 
 interface MaintenanceEquipment {
   id: string;
@@ -85,11 +114,11 @@ async function openMaintenanceForEquipmentId(equipmentId: string) {
         status: '', lastMaintenanceDate: '', nextMaintenanceDate: '', daysUntilMaintenance: 0,
       });
     } else {
-      ElMessage.warning('未找到该设备，请从设备列表重新进入');
+      notify('未找到该设备，请从设备列表重新进入', 'warning');
     }
   } catch (error) {
     console.error('加载设备详情失败:', error);
-    ElMessage.warning('未找到该设备，请从设备列表重新进入');
+    notify('未找到该设备，请从设备列表重新进入', 'warning');
   }
 }
 
@@ -109,7 +138,7 @@ async function loadData() {
       tableData.value = response.data.content || response.data || [];
       pagination.value.total = response.data.totalElements || tableData.value.length;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载数据失败');
+      notify(response.message || '加载数据失败', 'error');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -138,7 +167,7 @@ async function loadStatistics() {
         ).length;
       }
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载统计数据失败');
+      notify(response.message || '加载统计数据失败', 'error');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -182,7 +211,7 @@ function handleMaintenance(row: MaintenanceEquipment) {
 
 async function submitMaintenance() {
   if (!maintenanceForm.value.maintenanceType || !maintenanceForm.value.description) {
-    ElMessage.warning('请填写完整信息');
+    notify('请填写完整信息', 'warning');
     return;
   }
 
@@ -194,12 +223,12 @@ async function submitMaintenance() {
       cost: maintenanceForm.value.cost
     });
     if (response.success) {
-      ElMessage.success('维护记录已提交');
+      notify('维护记录已提交', 'success');
       dialogVisible.value = false;
       loadData();
       loadStatistics();
     } else {
-      ElMessage.error(response.message || '提交失败');
+      notify(response.message || '提交失败', 'error');
     }
   } catch (error) {
     // Interceptor shows specific toast; dedupe fallback
@@ -249,27 +278,27 @@ function getUrgencyText(days: number | null | undefined) {
   <div class="page-wrapper">
     <!-- 统计卡片 -->
     <div class="statistics-row">
-      <el-card class="stat-card warning" shadow="hover">
+      <UCard class="stat-card warning">
         <div class="stat-content">
           <div class="stat-value">{{ statistics.needingMaintenance }}</div>
           <div class="stat-label">待维护设备</div>
         </div>
-      </el-card>
-      <el-card class="stat-card danger" shadow="hover">
+      </UCard>
+      <UCard class="stat-card danger">
         <div class="stat-content">
           <div class="stat-value">{{ statistics.overdue }}</div>
           <div class="stat-label">逾期未维护</div>
         </div>
-      </el-card>
-      <el-card class="stat-card success" shadow="hover">
+      </UCard>
+      <UCard class="stat-card success">
         <div class="stat-content">
           <div class="stat-value">{{ statistics.completedThisMonth }}</div>
           <div class="stat-label">本月已完成</div>
         </div>
-      </el-card>
+      </UCard>
     </div>
 
-    <el-card class="page-card" shadow="never">
+    <UCard class="page-card" :ui="{ header: 'px-5 py-4 border-b border-[var(--cs-border)]', body: 'flex flex-1 flex-col p-5' }">
       <template #header>
         <div class="card-header">
           <div class="header-left">
@@ -280,60 +309,62 @@ function getUrgencyText(days: number | null | undefined) {
       </template>
 
       <div class="search-bar">
-        <el-input
+        <CompatInput
           v-model="searchKeyword"
           placeholder="搜索设备名称/编号"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           clearable
           style="width: 280px"
           @keyup.enter="handleSearch"
         />
-        <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-        <el-button :icon="Refresh" @click="handleRefresh">重置</el-button>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">搜索</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">重置</CompatButton>
       </div>
 
-      <el-table :data="tableData" v-loading="loading" :empty-text="t('common.emptyTable')" stripe border style="width: 100%">
+      <CompatTable :data="tableData" :loading="loading" :empty-text="t('common.emptyTable')" stripe border class="flex-1" style="width: 100%">
         <template #empty>
           <ClayIllustration class="mx-auto" name="empty-equipment" :width="96" :height="96" />
           <div>{{ t('common.emptyTable') }}</div>
         </template>
-        <el-table-column prop="code" label="设备编号" width="140" />
-        <el-table-column prop="name" label="设备名称" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="type" label="设备类型" width="120" />
-        <el-table-column prop="location" label="位置" width="150" />
-        <el-table-column prop="lastMaintenanceDate" label="上次维护" width="120" />
-        <el-table-column prop="nextMaintenanceDate" label="下次维护" width="120" />
-        <el-table-column label="紧急程度" width="120" align="center">
+        <CompatTableColumn prop="code" label="设备编号" min-width="160" class-name="whitespace-nowrap" />
+        <CompatTableColumn prop="name" label="设备名称" min-width="150" show-overflow-tooltip />
+        <CompatTableColumn prop="type" label="设备类型" width="120" />
+        <CompatTableColumn prop="location" label="位置" width="150" />
+        <CompatTableColumn prop="lastMaintenanceDate" label="上次维护" width="120" />
+        <CompatTableColumn prop="nextMaintenanceDate" label="下次维护" width="120" />
+        <CompatTableColumn label="紧急程度" width="120" align="center">
           <template #default="{ row }">
-            <el-tag :type="getUrgencyType(row.daysUntilMaintenance)" size="small">
+            <CompatTag :type="getUrgencyType(row.daysUntilMaintenance)" size="small">
               {{ getUrgencyText(row.daysUntilMaintenance) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="status" label="设备状态" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="status" label="设备状态" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.status === 'RUNNING' ? 'success' : 'warning'" size="small">
+            <CompatTag :type="row.status === 'RUNNING' ? 'success' : 'warning'" size="small">
               {{ row.status === 'RUNNING' ? '运行中' : '停机' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="180" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button type="primary" link size="small" @click="handleView(row)">查看</el-button>
-            <el-button
-              v-if="canWrite"
-              type="success"
-              link
-              size="small"
-              :icon="Tools"
-              @click="handleMaintenance(row)"
-            >记录维护</el-button>
+            <div class="inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+              <CompatButton type="primary" link size="small" @click="handleView(row)">查看</CompatButton>
+              <CompatButton
+                v-if="canWrite"
+                type="success"
+                link
+                size="small"
+                icon="i-lucide-wrench"
+                @click="handleMaintenance(row)"
+              >记录维护</CompatButton>
+            </div>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="pagination-wrapper">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="pagination.page"
           v-model:page-size="pagination.size"
           :page-sizes="[10, 20, 50, 100]"
@@ -343,56 +374,56 @@ function getUrgencyText(days: number | null | undefined) {
           @size-change="handleSizeChange"
         />
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 查看详情 -->
-    <el-dialog v-model="viewDialogVisible" title="设备详情" width="500px" destroy-on-close>
-      <el-descriptions v-if="viewEquipment" :column="1" border>
-        <el-descriptions-item label="设备编号">{{ viewEquipment.code }}</el-descriptions-item>
-        <el-descriptions-item label="设备名称">{{ viewEquipment.name }}</el-descriptions-item>
-        <el-descriptions-item label="设备类型">{{ viewEquipment.type }}</el-descriptions-item>
-        <el-descriptions-item label="位置">{{ viewEquipment.location || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="设备状态">
-          <el-tag :type="viewEquipment.status === 'RUNNING' ? 'success' : 'warning'" size="small">
+    <CompatDialog v-model="viewDialogVisible" title="设备详情" width="500px" destroy-on-close>
+      <CompatDescriptions v-if="viewEquipment" :column="1" border>
+        <CompatDescriptionsItem label="设备编号">{{ viewEquipment.code }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="设备名称">{{ viewEquipment.name }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="设备类型">{{ viewEquipment.type }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="位置">{{ viewEquipment.location || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="设备状态">
+          <CompatTag :type="viewEquipment.status === 'RUNNING' ? 'success' : 'warning'" size="small">
             {{ viewEquipment.status === 'RUNNING' ? '运行中' : '停机' }}
-          </el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="上次维护">{{ viewEquipment.lastMaintenanceDate || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="下次维护">{{ viewEquipment.nextMaintenanceDate || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="紧急程度">
-          <el-tag :type="getUrgencyType(viewEquipment.daysUntilMaintenance)" size="small">
+          </CompatTag>
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="上次维护">{{ viewEquipment.lastMaintenanceDate || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="下次维护">{{ viewEquipment.nextMaintenanceDate || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="紧急程度">
+          <CompatTag :type="getUrgencyType(viewEquipment.daysUntilMaintenance)" size="small">
             {{ getUrgencyText(viewEquipment.daysUntilMaintenance) }}
-          </el-tag>
-        </el-descriptions-item>
-      </el-descriptions>
-    </el-dialog>
+          </CompatTag>
+        </CompatDescriptionsItem>
+      </CompatDescriptions>
+    </CompatDialog>
 
     <!-- 维护记录对话框 -->
-    <el-dialog v-model="dialogVisible" title="记录维护" width="500px" :close-on-click-modal="false">
-      <el-form :model="maintenanceForm" label-width="100px">
-        <el-form-item label="设备名称">
-          <el-input v-model="maintenanceForm.equipmentName" disabled />
-        </el-form-item>
-        <el-form-item label="维护类型" required>
-          <el-select v-model="maintenanceForm.maintenanceType" placeholder="选择维护类型" style="width: 100%">
-            <el-option label="日常保养" value="ROUTINE" />
-            <el-option label="预防性维护" value="PREVENTIVE" />
-            <el-option label="故障维修" value="CORRECTIVE" />
-            <el-option label="紧急维修" value="EMERGENCY" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="维护描述" required>
-          <el-input v-model="maintenanceForm.description" type="textarea" :rows="3" placeholder="请描述维护内容" />
-        </el-form-item>
-        <el-form-item label="维护费用">
-          <el-input-number v-model="maintenanceForm.cost" :min="0" :precision="2" style="width: 100%" />
-        </el-form-item>
-      </el-form>
+    <CompatDialog v-model="dialogVisible" title="记录维护" width="500px" :close-on-click-modal="false">
+      <CompatForm :model="maintenanceForm" label-width="100px">
+        <CompatFormItem label="设备名称">
+          <CompatInput v-model="maintenanceForm.equipmentName" disabled class="w-full" />
+        </CompatFormItem>
+        <CompatFormItem label="维护类型" required>
+          <CompatSelect v-model="maintenanceForm.maintenanceType" placeholder="选择维护类型" class="w-full">
+            <CompatOption label="日常保养" value="ROUTINE" />
+            <CompatOption label="预防性维护" value="PREVENTIVE" />
+            <CompatOption label="故障维修" value="CORRECTIVE" />
+            <CompatOption label="紧急维修" value="EMERGENCY" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="维护描述" required>
+          <CompatInput v-model="maintenanceForm.description" type="textarea" :rows="3" placeholder="请描述维护内容" class="w-full" />
+        </CompatFormItem>
+        <CompatFormItem label="维护费用">
+          <CompatInputNumber v-model="maintenanceForm.cost" :min="0" :precision="2" class="w-full" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="dialogLoading" @click="submitMaintenance">提交</el-button>
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="dialogLoading" @click="submitMaintenance">提交</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -420,25 +451,25 @@ function getUrgencyText(days: number | null | undefined) {
   .stat-value {
     font-size: 28px;
     font-weight: 600;
-    color: var(--el-color-primary);
+    color: var(--cs-primary);
   }
 
   .stat-label {
     font-size: 14px;
-    color: #909399;
+    color: var(--cs-muted);
     margin-top: 8px;
   }
 
   &.warning .stat-value {
-    color: #e6a23c;
+    color: var(--cs-warning);
   }
 
   &.danger .stat-value {
-    color: #f56c6c;
+    color: var(--cs-danger);
   }
 
   &.success .stat-value {
-    color: #67c23a;
+    color: var(--cs-success);
   }
 }
 
@@ -446,18 +477,6 @@ function getUrgencyText(days: number | null | undefined) {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
-  }
 }
 
 .card-header {
@@ -473,12 +492,12 @@ function getUrgencyText(days: number | null | undefined) {
     .page-title {
       font-size: 16px;
       font-weight: 600;
-      color: var(--text-color-primary, #303133);
+      color: var(--cs-text);
     }
 
     .data-count {
       font-size: 13px;
-      color: var(--text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
 }
@@ -490,15 +509,11 @@ function getUrgencyText(days: number | null | undefined) {
   flex-wrap: wrap;
 }
 
-.el-table {
-  flex: 1;
-}
-
 .pagination-wrapper {
   display: flex;
   justify-content: flex-end;
   padding-top: 16px;
-  border-top: 1px solid var(--border-color-lighter, #ebeef5);
+  border-top: 1px solid var(--cs-border);
   margin-top: 16px;
 }
 </style>

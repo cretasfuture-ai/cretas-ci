@@ -39,6 +39,12 @@ vi.mock('@/utils/enumDisplay', () => ({
 vi.mock('@/utils/errorToast', () => ({
   handleCatchError: vi.fn(),
 }));
+vi.mock('@nuxt/ui/composables/useToast', () => ({
+  useToast: () => ({ add: vi.fn() }),
+}));
+vi.mock('@nuxt/ui/composables/useOverlay', () => ({
+  useOverlay: () => ({ create: () => ({ open: vi.fn() }) }),
+}));
 
 import PendingApprovals from '../pending.vue';
 
@@ -75,8 +81,9 @@ describe('pending OA route query synchronization', () => {
     const wrapper = shallowMount(PendingApprovals, {
       global: {
         stubs: {
-          ElTable: ElTableStub,
-          'el-table': ElTableStub,
+          CompatTable: ElTableStub,
+          'compat-table': ElTableStub,
+          UCard: { template: '<div><slot name="header" /><slot /></div>' },
         },
       },
     });

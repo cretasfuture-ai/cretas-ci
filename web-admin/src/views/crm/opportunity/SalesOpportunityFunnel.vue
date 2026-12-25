@@ -8,19 +8,19 @@
     <div class="page-header">
       <h2>商机漏斗</h2>
       <div class="header-actions">
-        <el-switch
+        <CompatSwitch
           v-model="onlyMine"
           active-text="我的商机"
           inactive-text="全部"
           @change="loadStats"
         />
-        <el-button :icon="Refresh" @click="loadStats">刷新</el-button>
-        <el-button :icon="DataLine" @click="goList">列表视图</el-button>
-        <el-button :icon="View" @click="goKanban">看板视图</el-button>
+        <CompatButton icon="i-lucide-refresh-cw" @click="loadStats">刷新</CompatButton>
+        <CompatButton icon="i-lucide-chart-line" @click="goList">列表视图</CompatButton>
+        <CompatButton icon="i-lucide-eye" @click="goKanban">看板视图</CompatButton>
       </div>
     </div>
 
-    <el-card v-loading="loading" shadow="never">
+    <UCard :class="{ 'pointer-events-none opacity-60': loading }">
       <!-- Summary KPI -->
       <div class="kpi-row" v-if="stats.length > 0">
         <div class="kpi-item">
@@ -60,46 +60,54 @@
       />
 
       <!-- Stats table -->
-      <el-table :data="stats" style="margin-top: 24px">
-        <el-table-column label="阶段" width="160">
+      <CompatTable :data="stats" :loading="loading" style="margin-top: 24px">
+        <CompatTableColumn label="阶段" width="160">
           <template #default="{ row }">
-            <el-tag :type="stageMeta(row.stage).tagType" effect="light">
+            <CompatTag :type="stageMeta(row.stage).tagType" effect="light">
               {{ row.stageDisplay || stageLabel(row.stage) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="count" label="数量" width="120" align="right" />
-        <el-table-column label="金额" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="count" label="数量" width="120" align="right" />
+        <CompatTableColumn label="金额" align="right">
           <template #default="{ row }">
             {{ formatCurrency(row.totalValue) }}
           </template>
-        </el-table-column>
-        <el-table-column label="预期值 (× 概率)" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="预期值 (× 概率)" align="right">
           <template #default="{ row }">
             {{ formatCurrency(row.expectedValue) }}
           </template>
-        </el-table-column>
-        <el-table-column label="阶段默认概率" width="140" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="阶段默认概率" width="140" align="center">
           <template #default="{ row }">
             {{ stageMeta(row.stage).probability }}%
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div v-if="!loading && stats.length === 0" class="empty-state">
-        <el-empty description="暂无商机数据">
-          <el-button type="primary" @click="goList">新增商机</el-button>
-        </el-empty>
+        <CompatEmpty description="暂无商机数据">
+          <CompatButton type="primary" @click="goList">新增商机</CompatButton>
+        </CompatEmpty>
       </div>
-    </el-card>
+    </UCard>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
-import { Refresh, DataLine, View } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatEmpty,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useToast } from '@nuxt/ui/composables/useToast';
+import '@/components/compat/messages.css';
 import * as echarts from 'echarts';
 import type { ECharts } from 'echarts';
 import {
@@ -118,6 +126,18 @@ import { funnelInsightChart } from './funnelInsight';
 
 const router = useRouter();
 const authStore = useAuthStore();
+const toast = useToast();
+
+function notify(description: string, color: 'success' | 'error' | 'warning' | 'info' = 'info') {
+  toast.add({
+    description,
+    color,
+    duration: color === 'error' ? Infinity : 3000,
+    progress: color !== 'error',
+    close: color === 'error',
+    class: ['compat-message-toast'],
+  });
+}
 const factoryId = computed(() => authStore.factoryId || '');
 const currentUserId = computed<number>(
   () => Number((authStore.user as { id?: number } | null)?.id || 0),
@@ -169,7 +189,7 @@ async function loadStats() {
   } catch (e: unknown) {
     loaded.value = false;
     const msg = e instanceof Error ? e.message : '加载漏斗数据失败';
-    ElMessage.error(msg);
+    notify(msg, 'error');
   } finally {
     loading.value = false;
   }
@@ -304,7 +324,7 @@ watch(() => stats.value, () => {
   display: flex;
   gap: 32px;
   padding: 16px;
-  background: var(--el-fill-color-light);
+  background: var(--cs-surface-subtle);
   border-radius: 6px;
   margin-bottom: 24px;
 }
@@ -313,7 +333,7 @@ watch(() => stats.value, () => {
   flex: 1;
 }
 .kpi-label {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 12px;
 }
 .kpi-value {
@@ -322,13 +342,13 @@ watch(() => stats.value, () => {
   margin-top: 6px;
 }
 .kpi-value.highlight {
-  color: var(--el-color-primary);
+  color: var(--cs-primary);
 }
 .kpi-value.won {
-  color: var(--el-color-success);
+  color: var(--cs-success);
 }
 .kpi-value.lost {
-  color: var(--el-color-danger);
+  color: var(--cs-danger);
 }
 .chart-area {
   width: 100%;

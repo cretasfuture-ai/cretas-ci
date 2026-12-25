@@ -169,17 +169,16 @@ export default function ProductionPlanManagementScreen() {
   const commitPickedDate = useCallback(
     (date: Date) => {
       if (!datePickerField) return;
-      const ymd = formatDate(date);
       if (datePickerField === 'filterStartDate') {
-        setDraftStartDate(ymd);
+        setDraftStartDate(formatDate(date));
         return;
       }
       if (datePickerField === 'filterEndDate') {
-        setDraftEndDate(ymd);
+        setDraftEndDate(formatDate(date));
         return;
       }
       const field = datePickerField;
-      setFormData((prev) => ({ ...prev, [field]: ymd }));
+      setFormData((prev) => ({ ...prev, [field]: formatDate(date) }));
     },
     [datePickerField],
   );
@@ -782,12 +781,12 @@ export default function ProductionPlanManagementScreen() {
                 contentStyle={styles.filterSheetButtonContent}
               >
                 {activeSheetFilterCount > 0
-                  ? `${t('productionPlanMobile.filterSheet.open', { defaultValue: '筛选' })} (${activeSheetFilterCount})`
-                  : t('productionPlanMobile.filterSheet.open', { defaultValue: '筛选' })}
+                  ? `${t('productionPlanMobile.filterOpen')} (${activeSheetFilterCount})`
+                  : t('productionPlanMobile.filterOpen')}
               </Button>
               {activeSheetFilterCount > 0 && (
                 <Button mode="text" onPress={resetFilterSheet} contentStyle={styles.filterSheetButtonContent}>
-                  {t('productionPlanMobile.filterSheet.reset', { defaultValue: '重置' })}
+                  {t('productionPlanMobile.filterReset')}
                 </Button>
               )}
             </View>
@@ -1090,8 +1089,8 @@ export default function ProductionPlanManagementScreen() {
           onDismiss={() => setFilterSheetVisible(false)}
           contentContainerStyle={styles.filterSheetModal}
         >
-          <Text style={styles.modalTitle}>{t('productionPlanMobile.filterSheet.title', { defaultValue: '筛选生产计划' })}</Text>
-          <Text style={styles.sectionLabel}>{t('productionPlanMobile.filterSheet.status', { defaultValue: '计划状态' })}</Text>
+          <Text style={styles.modalTitle}>{t('productionPlanMobile.filterTitle')}</Text>
+          <Text style={styles.sectionLabel}>{t('productionPlanMobile.filterStatus')}</Text>
           <View style={styles.filterOptions}>
             {[
               { value: 'UNFINISHED', label: t('productionPlanMobile.unfinished') },
@@ -1115,11 +1114,11 @@ export default function ProductionPlanManagementScreen() {
           </View>
 
           <Text style={[styles.sectionLabel, styles.filterSheetSectionSpacing]}>
-            {t('productionPlanMobile.filterSheet.planType', { defaultValue: '计划类型' })}
+            {t('productionPlanMobile.filterPlanType')}
           </Text>
           <View style={styles.filterOptions}>
             {[
-              { value: 'all' as const, label: t('productionPlanMobile.filterSheet.allTypes', { defaultValue: '全部类型' }) },
+              { value: 'all' as const, label: t('productionPlanMobile.filterAllTypes') },
               { value: 'FROM_INVENTORY' as const, label: t('productionPlan.planType.fromInventory') },
               { value: 'FUTURE' as const, label: t('productionPlan.planType.future') },
             ].map(({ value, label }) => {
@@ -1142,8 +1141,8 @@ export default function ProductionPlanManagementScreen() {
               <TouchableOpacity onPress={() => setDatePickerField('filterStartDate')}>
                 <View pointerEvents="none">
                   <TextInput
-                    label={t('productionPlanMobile.filterSheet.dateFrom', { defaultValue: '开始日期' })}
-                    value={draftStartDate || t('productionPlanMobile.filterSheet.notSet', { defaultValue: '不限' })}
+                    label={t('productionPlanMobile.filterDateFrom')}
+                    value={draftStartDate || t('productionPlanMobile.filterNotSet')}
                     mode="outlined"
                     editable={false}
                     style={styles.dateInput}
@@ -1156,8 +1155,8 @@ export default function ProductionPlanManagementScreen() {
               <TouchableOpacity onPress={() => setDatePickerField('filterEndDate')}>
                 <View pointerEvents="none">
                   <TextInput
-                    label={t('productionPlanMobile.filterSheet.dateTo', { defaultValue: '结束日期' })}
-                    value={draftEndDate || t('productionPlanMobile.filterSheet.notSet', { defaultValue: '不限' })}
+                    label={t('productionPlanMobile.filterDateTo')}
+                    value={draftEndDate || t('productionPlanMobile.filterNotSet')}
                     mode="outlined"
                     editable={false}
                     style={styles.dateInput}
@@ -1176,7 +1175,7 @@ export default function ProductionPlanManagementScreen() {
               }}
               style={styles.clearDatesButton}
             >
-              {t('productionPlanMobile.filterSheet.clearDates', { defaultValue: '清空日期' })}
+              {t('productionPlanMobile.filterClearDates')}
             </Button>
           ) : null}
 
@@ -1188,7 +1187,7 @@ export default function ProductionPlanManagementScreen() {
               contentStyle={styles.filterSheetButtonContent}
               style={styles.filterSheetActionButton}
             >
-              {t('productionPlanMobile.filterSheet.reset', { defaultValue: '重置' })}
+              {t('productionPlanMobile.filterReset')}
             </Button>
             <Button
               mode="contained"
@@ -1197,7 +1196,7 @@ export default function ProductionPlanManagementScreen() {
               contentStyle={styles.filterSheetButtonContent}
               style={styles.filterSheetActionButton}
             >
-              {t('productionPlanMobile.filterSheet.confirm', { defaultValue: '确认' })}
+              {t('productionPlanMobile.filterConfirm')}
             </Button>
           </View>
         </Modal>
@@ -1617,8 +1616,8 @@ export default function ProductionPlanManagementScreen() {
                 : datePickerField === 'expectedCompletionDate'
                   ? t('productionPlanMobile.chooseEndDate')
                   : datePickerField === 'filterStartDate'
-                    ? t('productionPlanMobile.filterSheet.dateFrom', { defaultValue: '开始日期' })
-                    : t('productionPlanMobile.filterSheet.dateTo', { defaultValue: '结束日期' })}
+                    ? t('productionPlanMobile.filterDateFrom')
+                    : t('productionPlanMobile.filterDateTo')}
             </Dialog.Title>
             <Dialog.Content>
               <DateTimePicker

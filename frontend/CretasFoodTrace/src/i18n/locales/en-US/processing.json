@@ -650,20 +650,17 @@
     "noProductTypes": "No product types yet",
     "selectorEmptyHint": "Contact an administrator to add product SKUs",
     "selectorFooter": "💡 Administrators configure product SKUs",
-    "filterSheet": {
-      "open": "Filter",
-      "title": "Filter Production Plans",
-      "status": "Status",
-      "planType": "Plan Type",
-      "allTypes": "All Types",
-      "dateFrom": "Start Date",
-      "dateTo": "End Date",
-      "notSet": "Any",
-      "clearDates": "Clear Dates",
-      "confirm": "Confirm",
-      "reset": "Reset",
-      "close": "Close"
-    }
+    "filterOpen": "Filter",
+    "filterTitle": "Filter production plans",
+    "filterStatus": "Plan status",
+    "filterPlanType": "Plan type",
+    "filterAllTypes": "All types",
+    "filterDateFrom": "Start date",
+    "filterDateTo": "End date",
+    "filterNotSet": "Any",
+    "filterClearDates": "Clear dates",
+    "filterConfirm": "Apply",
+    "filterReset": "Reset"
   },
   "equipmentMonitoring": {
     "title": "Equipment Monitoring",

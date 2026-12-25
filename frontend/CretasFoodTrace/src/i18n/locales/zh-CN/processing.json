@@ -650,20 +650,17 @@
     "noProductTypes": "暂无产品类型",
     "selectorEmptyHint": "请联系管理员添加产品SKU",
     "selectorFooter": "💡 提示: 产品SKU由管理员统一配置",
-    "filterSheet": {
-      "open": "筛选",
-      "title": "筛选生产计划",
-      "status": "计划状态",
-      "planType": "计划类型",
-      "allTypes": "全部类型",
-      "dateFrom": "开始日期",
-      "dateTo": "结束日期",
-      "notSet": "不限",
-      "clearDates": "清空日期",
-      "confirm": "确认",
-      "reset": "重置",
-      "close": "关闭"
-    }
+    "filterOpen": "筛选",
+    "filterTitle": "筛选生产计划",
+    "filterStatus": "计划状态",
+    "filterPlanType": "计划类型",
+    "filterAllTypes": "全部类型",
+    "filterDateFrom": "开始日期",
+    "filterDateTo": "结束日期",
+    "filterNotSet": "不限",
+    "filterClearDates": "清空日期",
+    "filterConfirm": "确认",
+    "filterReset": "重置"
   },
   "equipmentMonitoring": {
     "title": "设备监控",

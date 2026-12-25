@@ -650,20 +650,17 @@
     "noProductTypes": "Nessun tipo di prodotto",
     "selectorEmptyHint": "Contatta l’amministratore per aggiungere gli SKU",
     "selectorFooter": "💡 Gli amministratori configurano gli SKU dei prodotti",
-    "filterSheet": {
-      "open": "Filtri",
-      "title": "Filtra piani di produzione",
-      "status": "Stato",
-      "planType": "Tipo piano",
-      "allTypes": "Tutti i tipi",
-      "dateFrom": "Data inizio",
-      "dateTo": "Data fine",
-      "notSet": "Qualsiasi",
-      "clearDates": "Cancella date",
-      "confirm": "Conferma",
-      "reset": "Reimposta",
-      "close": "Chiudi"
-    }
+    "filterOpen": "Filtra",
+    "filterTitle": "Filtra piani di produzione",
+    "filterStatus": "Stato piano",
+    "filterPlanType": "Tipo piano",
+    "filterAllTypes": "Tutti i tipi",
+    "filterDateFrom": "Data inizio",
+    "filterDateTo": "Data fine",
+    "filterNotSet": "Qualsiasi",
+    "filterClearDates": "Cancella date",
+    "filterConfirm": "Conferma",
+    "filterReset": "Ripristina"
   },
   "equipmentMonitoring": {
     "title": "Monitoraggio delle apparecchiature",

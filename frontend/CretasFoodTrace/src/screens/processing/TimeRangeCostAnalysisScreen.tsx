@@ -172,8 +172,8 @@ export default function TimeRangeCostAnalysisScreen() {
   // 加载成本汇总 + 按计划差异报表
   const loadCostData = async (start: Date, end: Date) => {
     const factoryId = user?.factoryUser?.factoryId;
-    const startLocal = formatLocalYmd(start) ?? start.toISOString().split('T')[0] ?? '';
-    const endLocal = formatLocalYmd(end) ?? end.toISOString().split('T')[0] ?? '';
+    const startLocal = formatLocalYmd(start);
+    const endLocal = formatLocalYmd(end);
     setLoading(true);
     setVarianceError(false);
     setExpandedPlanId(null);

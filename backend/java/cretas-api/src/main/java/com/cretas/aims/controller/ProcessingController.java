@@ -508,8 +508,12 @@ public class ProcessingController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             @Parameter(description = "检验日期起 yyyy-MM-dd (含)") java.time.LocalDate dateFrom,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            @Parameter(description = "检验日期止 yyyy-MM-dd (含)") java.time.LocalDate dateTo) {
-        return qualityInspectionPage(factoryId, batchId, page, size, result, keyword, batchNos, dateFrom, dateTo, null, false);
+            @Parameter(description = "检验日期止 yyyy-MM-dd (含)") java.time.LocalDate dateTo,
+            @RequestParam(required = false)
+            @Parameter(description = "检验阶段过滤 (INCOMING / IN_PROCESS / WAREHOUSE_IN / OUTBOUND / OTHER / UNASSIGNED)", example = "INCOMING")
+            String inspectionStage) {
+        String normalizedStage = (inspectionStage == null || inspectionStage.isBlank()) ? null : inspectionStage.trim();
+        return qualityInspectionPage(factoryId, batchId, page, size, result, keyword, batchNos, dateFrom, dateTo, normalizedStage, false);
     }
 
     public record StageListQuery(String batchId, Integer page, Integer size, String result, String keyword, String batchNos,
@@ -528,9 +532,11 @@ public class ProcessingController {
     @RequirePermission({QualityReadAccess.READ, QualityReadAccess.READ_WRITE})
     @GetMapping(value = "/quality/inspections", params = {"!stage", "includeStageCounts=true"})
     public ApiResponse<PageResponse<Map<String, Object>>> getInspectionsWithStageCounts(
-            @PathVariable String factoryId, @ModelAttribute StageListQuery query) {
+            @PathVariable String factoryId, @ModelAttribute StageListQuery query,
+            @RequestParam(required = false) String inspectionStage) {
+        String normalizedStage = (inspectionStage == null || inspectionStage.isBlank()) ? null : inspectionStage.trim();
         return qualityInspectionPage(factoryId, query.batchId(), query.page(), query.size(), query.result(),
-                query.keyword(), query.batchNos(), query.dateFrom(), query.dateTo(), null, true);
+                query.keyword(), query.batchNos(), query.dateFrom(), query.dateTo(), normalizedStage, true);
     }
 
     private ApiResponse<PageResponse<Map<String, Object>>> qualityInspectionPage(

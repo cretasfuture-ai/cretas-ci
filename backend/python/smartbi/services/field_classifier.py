@@ -20,6 +20,7 @@ Usage:
 from __future__ import annotations
 
 import logging
+import re
 from typing import Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
@@ -60,11 +61,20 @@ _TIME_KEYWORDS: Tuple[str, ...] = (
     "转桌时间", "撤单时间", "营业日期",
 )
 
+# Phone / mobile identifier keywords (never summable measures even when numeric)
+_PHONE_LIKE_KEYWORDS: Tuple[str, ...] = (
+    "联系电话", "电话号码", "手机号", "电话", "手机", "联系方式",
+    "phone", "mobile", "telephone",
+)
+
+# 11-digit PRC mobile number (string form after stripping optional ".0")
+_PRC_MOBILE_RE = re.compile(r"^1[3-9]\d{9}$")
+
 # Identifier-like keywords that should be dimensions even if numeric-looking
 _ID_LIKE_KEYWORDS: Tuple[str, ...] = (
     "账单号", "单号", "编号", "流水号", "发票号", "会员号", "员工号", "房号",
     "id", "uuid", "code",
-)
+) + _PHONE_LIKE_KEYWORDS
 
 # Strong measure keywords (money/count/percent)
 _MEASURE_KEYWORDS: Tuple[str, ...] = (
@@ -246,8 +256,7 @@ def _infer_semantic_type(name: str, role: str) -> Optional[str]:
         return None
     lower = name.lower()
     # ID-like names (checked first so 账单号 → id, not 账单(dimension))
-    for kw in ("账单号", "发票号", "会员号", "员工号", "房号", "单号", "编号", "流水号",
-               "id", "uuid", "code"):
+    for kw in _ID_LIKE_KEYWORDS:
         if kw.lower() in lower:
             return "id"
     pairs = [
@@ -349,6 +358,47 @@ def infer_agg_strategy(
 
     # Rule 4: default
     return "sum"
+
+
+def _looks_like_prc_mobile_series(series) -> bool:
+    """Return True when all non-null values match 11-digit PRC mobile numbers."""
+    import math
+
+    seen = 0
+    for raw in series:
+        if raw is None:
+            continue
+        if isinstance(raw, bool):
+            return False
+        if isinstance(raw, float):
+            if not math.isfinite(raw) or not raw.is_integer():
+                return False
+            text = str(int(raw))
+        elif isinstance(raw, int):
+            text = str(raw)
+        else:
+            text = str(raw).strip()
+            if not text or text.lower() in ("nan", "none", "<na>"):
+                continue
+            if text.endswith(".0") and text[:-2].isdigit():
+                text = text[:-2]
+        if not _PRC_MOBILE_RE.match(text):
+            return False
+        seen += 1
+    return seen > 0
+
+
+def is_phone_or_id_column(name: str, series=None) -> bool:
+    """Return True for phone/mobile/ID identifier columns that must not be aggregated."""
+    text = (name or "").strip()
+    if _matches_any(text, _PHONE_LIKE_KEYWORDS):
+        return True
+    if _matches_any(text, _ID_LIKE_KEYWORDS):
+        return True
+    if series is not None and not _matches_any(text, _MEASURE_KEYWORDS):
+        if _looks_like_prc_mobile_series(series):
+            return True
+    return False
 
 
 # ─── Duplicate-header dedup ──────────────────────────────────────────────────

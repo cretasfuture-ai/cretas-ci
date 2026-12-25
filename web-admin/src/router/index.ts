@@ -2663,6 +2663,12 @@ meta: { requiresAuth: true, title: '校准列表', module: 'system', roles: plat
         path, redirect: '/404',
       })),
 
+      // B323: process-time-limits events deep link redirects to quality release timeout tab
+      {
+        path: '/process-time-limits/events',
+        redirect: (to) => ({ path: '/quality/release', query: { ...to.query, tab: 'timeout' }, hash: to.hash }),
+      },
+
       // CRM 会员与营销 (P0 — 会员分析; 导入自模块)
       ...crmRoutes,
 

@@ -39,7 +39,14 @@ const authStore = useAuthStore();
 const router = useRouter();
 const factoryId = computed(() => authStore.factoryId || '');
 
-const activeTab = ref<'pending' | 'records' | 'timeout'>('pending');
+// Route alias '/process-time-limits/events' redirects here with ?tab=timeout (B323).
+const VALID_RELEASE_TABS = new Set(['pending', 'records', 'timeout']);
+const initialQueryTab = router.currentRoute?.value.query.tab;
+const activeTab = ref<'pending' | 'records' | 'timeout'>(
+  typeof initialQueryTab === 'string' && VALID_RELEASE_TABS.has(initialQueryTab)
+    ? (initialQueryTab as 'pending' | 'records' | 'timeout')
+    : 'pending',
+);
 const timeoutTabRef = ref<InstanceType<typeof ProcessTimeoutEventsTab> | null>(null);
 const timeoutCount = ref(0);
 const loading = ref(false);

@@ -58,21 +58,21 @@
       <span class="system-inference-badge">
         {{ t('production.workflow_ui.reportable_ports', { inputs: inputPorts.length, outputs: outputPorts.length }) }}
       </span>
-      <el-tooltip placement="right" :content="t('production.workflow_ui.reporting_help')">
+      <CompatTooltip placement="right" :content="t('production.workflow_ui.reporting_help')">
         <span class="io-help-mark nodrag" data-testid="reporting-help">?</span>
-      </el-tooltip>
+      </CompatTooltip>
     </div>
 
     <section class="port-section">
       <div class="section-title">
         <span class="section-label">
           {{ t('production.workflow_ui.input_materials') }}
-          <el-tooltip
+          <CompatTooltip
             placement="right"
             :content="t('production.workflow_ui.input_help')"
-          ><span class="io-help-mark nodrag" data-testid="input-help">?</span></el-tooltip>
+          ><span class="io-help-mark nodrag" data-testid="input-help">?</span></CompatTooltip>
         </span>
-        <el-button v-if="canWrite && allowAddInput" text size="small" type="primary" class="nodrag" @click="emit('addInput')">{{ t('production.workflow_ui.add_source_merge') }}</el-button>
+        <CompatButton v-if="canWrite && allowAddInput" text size="small" type="primary" class="nodrag" @click="emit('addInput')">{{ t('production.workflow_ui.add_source_merge') }}</CompatButton>
       </div>
       <!--
         🔴 说明文字收进小问号(owner 2026-09-01:「工序里面的文字稍微节俭一点, 要不然
@@ -81,7 +81,7 @@
         删了那些误解会回来。⇒ 换成按需查看。
       -->
       <div v-for="port in inputPorts" :key="port.id" class="port-row" :class="{ 'is-check-target': checkPortId === port.id }">
-        <el-input
+        <CompatInput
           class="nodrag"
           :model-value="port.materialName || t('production.workflow_ui.auto_from_upstream')"
           readonly
@@ -89,12 +89,12 @@
         />
         <span class="unit-chip" data-testid="input-unit-chip">{{ unitLabel(port.unit) }}</span>
         <!-- 主原料份额(%): owner 2026-09-02 走 (a)。多于一个投入才有「配比」可言; 单投入不显示。 -->
-        <el-tooltip
+        <CompatTooltip
           v-if="inputPorts.length > 1"
           placement="top"
           :content="t('production.workflow_ui.input_share_tip')"
         >
-          <!-- 原生 input 而不是 el-input-number: 画布上有一道闸「ElInputNumber 必须为 0 个」
+          <!-- 原生 input 而不是 CompatInputNumber: 画布上有一道闸「不渲染数字数量输入组件」
                守的是「这里不录投入产出数量」; 份额不是数量, 但用同一个组件会让那道闸失去意义。 -->
           <input
             class="nodrag share-input"
@@ -106,7 +106,7 @@
             :aria-label="t('production.workflow_ui.share_aria', { name: port.materialName || t('production.workflow_ui.input_fallback') })"
             @change="onShareInput(port.id, $event)"
           />
-        </el-tooltip>
+        </CompatTooltip>
         <span v-if="port.timeLimit" class="time-limit-badge" data-testid="time-limit-badge">{{ timeLimitBadge(port.timeLimit) }}</span>
       </div>
       <div v-if="inputShareWarning" class="share-warning" data-testid="input-share-warning">{{ inputShareWarning }}</div>
@@ -127,19 +127,19 @@
       <div class="section-title">
         <span class="section-label">
           {{ t('production.workflow_ui.output_materials') }}
-          <el-tooltip placement="right" :content="outputHelp">
+          <CompatTooltip placement="right" :content="outputHelp">
             <span class="io-help-mark nodrag" data-testid="output-help">?</span>
-          </el-tooltip>
+          </CompatTooltip>
         </span>
         <span v-if="canWrite" class="section-actions">
-          <el-button
+          <CompatButton
             text
             size="small"
             type="primary"
             class="nodrag"
             data-testid="add-output-inline"
             @click.stop="emit('addOutput')"
-          >{{ t('production.workflow_ui.add_output_split') }}</el-button>
+          >{{ t('production.workflow_ui.add_output_split') }}</CompatButton>
         </span>
       </div>
       <!-- 食品 DAG 缺口 10: 多产出才谈得上分摊。按重量 = 现状(默认); 固定比例随工艺版本冻结, 报工时自动带出。 -->
@@ -208,9 +208,9 @@
       <div class="section-title"><span>{{ t('production.workflow_ui.unit_relations') }}</span></div>
       <div class="unit-only-summary" data-testid="unit-only-summary">
         <strong>{{ unitRelationshipSummary }}</strong>
-        <el-tooltip placement="right" :content="unitHelp">
+        <CompatTooltip placement="right" :content="unitHelp">
           <span class="io-help-mark nodrag" data-testid="unit-help">?</span>
-        </el-tooltip>
+        </CompatTooltip>
         <small
           v-if="primaryOutputSpecification"
           :title="t('production.workflow_ui.spec_title', { spec: primaryOutputSpecification })"
@@ -226,7 +226,7 @@
           :class="{ 'is-long-name': isLongMaterialName(port.materialName) }"
         >
           <div class="unit-port-name">
-            <el-tag size="small" type="info">{{ t('production.workflow_ui.input_tag', { n: index + 1 }) }}</el-tag>
+            <CompatTag size="small" type="info">{{ t('production.workflow_ui.input_tag', { n: index + 1 }) }}</CompatTag>
             <span>{{ port.materialName || t('production.workflow_ui.input_name_fallback', { n: index + 1 }) }}</span>
           </div>
           <div class="unit-flow-chip" data-testid="unit-flow-input">
@@ -235,7 +235,7 @@
         </div>
         <div v-for="(port, index) in outputPorts" :key="`unit:${port.id}`" class="unit-relationship-row">
           <div class="unit-port-name">
-            <el-tag size="small" type="success">{{ t('production.workflow_ui.output_tag', { n: index + 1 }) }}</el-tag>
+            <CompatTag size="small" type="success">{{ t('production.workflow_ui.output_tag', { n: index + 1 }) }}</CompatTag>
             <span>{{ port.materialName || t('production.workflow_ui.output_name_fallback', { n: index + 1 }) }}</span>
           </div>
           <div class="unit-flow-chip" data-testid="unit-flow-output">
@@ -254,13 +254,13 @@
          只允许按写权限(canWrite)收, ⛔ 不允许按「有没有特殊产出」收。
     -->
     <div v-if="canWrite" class="special-output-dock nodrag">
-      <el-button
+      <CompatButton
         text
         size="small"
         class="nodrag special-output-add"
         data-testid="add-special-output"
         @click.stop="emit('addSpecialOutput')"
-      >{{ t('production.workflow_ui.add_special_output') }}</el-button>
+      >{{ t('production.workflow_ui.add_special_output') }}</CompatButton>
       <span class="special-output-hint">{{ t('production.workflow_ui.special_output_hint') }}</span>
     </div>
 
@@ -423,14 +423,14 @@
 
     <div class="reporting-row nodrag">
       <span>{{ t('production.workflow_ui.reporting_required') }}</span>
-      <el-switch
+      <CompatSwitch
         :model-value="data.reportingRequired"
         :disabled="!canWrite"
         inline-prompt
         :active-text="t('production.workflow_ui.report_yes')"
         :inactive-text="t('production.workflow_ui.report_no')"
         size="small"
-        @change="(value: boolean) => emit('update', { reportingRequired: value })"
+        @change="(value) => emit('update', { reportingRequired: Boolean(value) })"
       />
     </div>
   </div>
@@ -439,6 +439,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Handle, Position } from '@vue-flow/core';
+import { CompatButton, CompatInput, CompatSwitch, CompatTag, CompatTooltip } from '@/components/compat';
 import { useT } from '@/i18n-pilot/useT';
 import { AUX_OVERLAY_TARGET_HANDLE } from './bomOverlay';
 import WorkflowSkuPicker, { type WorkflowSkuPickerOption } from './WorkflowSkuPicker.vue';
@@ -672,7 +673,7 @@ function handleStyle(index: number, count: number): Record<string, string> {
   width: 58px; margin-left: 4px; padding: 2px 6px; font-size: 11px;
   border: 1px solid #dcdfe6; border-radius: 4px; text-align: right; background: #fff;
 }
-.share-input:focus { outline: none; border-color: var(--el-color-primary); }
+.share-input:focus { outline: none; border-color: var(--cs-primary); }
 .share-warning { margin: 2px 0 4px; color: #b7791f; font-size: 11px; }
 .time-limit-badge {
   grid-column: 1 / -1; justify-self: start; padding: 0 6px; border-radius: 4px;
@@ -683,7 +684,7 @@ function handleStyle(index: number, count: number): Record<string, string> {
   padding: 1px 8px; border: 1px solid #b9d8f4; border-radius: 4px;
   background: #fff; color: #1b65a8; font-size: 12px; cursor: pointer;
 }
-.time-limit-config:hover { border-color: var(--el-color-primary); background: #eef6ff; }
+.time-limit-config:hover { border-color: var(--cs-primary); background: #eef6ff; }
 .pending-section { margin: 6px 0; padding: 6px 8px; border: 1px solid #dfe6ee; border-radius: 6px; background: #fbfcfe; }
 .pending-section.has-pending { border-color: #e6a23c; background: #fffaf0; }
 .pending-badge { color: #b7791f; font-size: 12px; font-weight: 600; }
@@ -745,7 +746,7 @@ function handleStyle(index: number, count: number): Record<string, string> {
 
 .process-node {
   position: relative;
-  width: 440px; padding: 14px; border: 1px solid #b9d8f4; border-left: 4px solid var(--el-color-primary);
+  width: 440px; padding: 14px; border: 1px solid #b9d8f4; border-left: 4px solid var(--cs-primary);
   border-radius: 10px; background: #fff; box-shadow: 0 2px 12px rgba(27, 101, 168, 0.09);
 }
 .process-node.selected { box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.3); }
@@ -756,7 +757,7 @@ function handleStyle(index: number, count: number): Record<string, string> {
   padding: 0 10px; border: 1px solid #b9d8f4; border-radius: 6px; background: #fff;
   color: #1b65a8; cursor: pointer; font-size: 12px; font-weight: 600;
 }
-.quick-edit-process:hover { border-color: var(--el-color-primary); background: #eef6ff; }
+.quick-edit-process:hover { border-color: var(--cs-primary); background: #eef6ff; }
 .step-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: #1b65a8; background: #eaf4ff; font-weight: 700; }
 .eyebrow { color: #7a8599; font-size: 11px; }
 .process-name { color: #1a2332; font-size: 15px; font-weight: 700; }
@@ -785,15 +786,12 @@ function handleStyle(index: number, count: number): Record<string, string> {
   display: grid; grid-template-columns: auto minmax(78px, 1fr) auto;
   align-items: center; gap: 5px; color: #475467; font-size: 12px;
 }
-.output-contract-row :deep(.el-select),
-.output-contract-row :deep(.el-input-number) { width: 100%; }
 .output-contract-help {
   margin-top: 6px; padding: 7px 8px; border-radius: 7px;
   background: #fff7e8; color: #8a6116; font-size: 11px; line-height: 1.5;
 }
 .port-relation { margin: 5px 0 7px; padding: 7px 8px; border-radius: 7px; background: #f7f9fc; }
 .port-relation-control { display: grid; grid-template-columns: auto minmax(150px, 1fr); align-items: center; gap: 8px; color: #475467; font-size: 12px; font-weight: 650; }
-.port-relation-control :deep(.el-select) { width: 100%; }
 .port-relation-help { margin-top: 5px; color: #667085; font-size: 12px; line-height: 1.5; }
 .port-relation-labels { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
 .quantity-rule-note {
@@ -834,12 +832,12 @@ function handleStyle(index: number, count: number): Record<string, string> {
 .port-remove {
   display: flex; align-items: center; justify-content: center;
   flex: 0 0 auto; width: 24px; height: 24px; padding: 0;
-  border: 1px solid #e4e7ed; border-radius: 6px;
+  border: 1px solid var(--cs-border); border-radius: 6px;
   background: #fff; color: #98a2b3; font-size: 12px; line-height: 1;
   cursor: pointer; transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
 }
 .port-remove:hover { color: #f56c6c; border-color: #f56c6c; background: #fef0f0; }
-.port-remove:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 1px; }
+.port-remove:focus-visible { outline: 2px solid var(--cs-primary); outline-offset: 1px; }
 .unit-chip {
   display: flex;
   align-items: center;

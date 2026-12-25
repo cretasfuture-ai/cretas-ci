@@ -1,7 +1,6 @@
 import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { mount, flushPromises } from '@vue/test-utils';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import ElementPlus from 'element-plus';
 
 /**
  * 工序 hub —— 行为验收 (硬约束 9)。见 inventoryQueryHub.mount.spec.ts 头部说明。
@@ -9,6 +8,15 @@ import ElementPlus from 'element-plus';
 
 const mockRoute: { query: Record<string, unknown> } = { query: { tab: 'work-processes' } };
 const routerReplace = vi.fn();
+
+vi.mock('@/views/system/systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 vi.mock('vue-router', () => ({
   useRoute: () => mockRoute,
@@ -61,7 +69,7 @@ beforeEach(() => {
 });
 
 function mountHub() {
-  return mount(ProcessConfigHub, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
+  return mount(ProcessConfigHub, { global: { stubs: nuxtPilotStubs } });
 }
 
 describe('工序 hub —— 2 个视角逐一挂载真实子页面 (LIUSHANMEN IA 收拢)', () => {

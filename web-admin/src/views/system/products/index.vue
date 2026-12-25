@@ -8,9 +8,34 @@ import { get, post, put, del } from '@/api/request';
 import { getBusinessFileUrl, isOssStorageReference } from '@/api/attachment';
 import PrivateFilePreview from '@/components/attachment/PrivateFilePreview.vue';
 import { useT } from '@/i18n-pilot/useT';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCol,
+  CompatCollapse,
+  CompatCollapseItem,
+  CompatDialog,
+  CompatDivider,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatRow,
+  CompatSelect,
+  CompatSwitch,
+  CompatTabPane,
+  CompatTable,
+  CompatTableColumn,
+  CompatTabs,
+  CompatTag,
+  CompatTooltip,
+  type CompatFormInstance,
+} from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import { handleCatchError } from '@/utils/errorToast';
-import { Plus, Search, Refresh, Download, Upload, Picture, ChatDotRound, Setting, Rank, Delete as DeleteIcon } from '@element-plus/icons-vue';
 import AiEntryDrawer from '@/components/ai-entry/AiEntryDrawer.vue';
 import { PRODUCT_CONFIG } from '@/components/ai-entry/types';
 import DynamicEntityForm from '@/components/DynamicEntityForm.vue';
@@ -33,6 +58,7 @@ import { dailyCapacityBlockReason, saveDailyCapacityIfChanged } from './productD
 import { reworkRatioBlockReason, reworkRatioRequestValue } from './productReworkRatio';
 
 const { t } = useT();
+const { notify, confirmBox } = useSystemFeedback();
 
 // T137: 转换数 placeholder 动态显示实际单位名 ("1 筐 = ? 盒 填 20")
 const conversionPlaceholder = computed(() => {
@@ -53,7 +79,7 @@ const gramsPerUnitPlaceholder = computed(() => '每基本单位数量');
 //   改为内联行渲染「1 [一级单位▼] ＝ [换算数] [二级单位▼]」,始终显示
 const productExtendedFields = computed<FieldConfig[]>(() => [
   // ---- 规格信息 (成品/原料均显示) ----
-  // T148: level1Unit + boxConversionCoefficient 已移为内联行 (见模板中「装箱换算」el-form-item)
+  // T148: level1Unit + boxConversionCoefficient 已移为内联行 (见模板中「装箱换算」CompatFormItem)
   // T146 Fix4: gramsPerUnit placeholder 动态替换二级单位名 (如 "每盒多少克")
   // T157 (2026-07-13) 双模式表单瘦身: 组重打 —— 克重=规格; 出成率/单锅产能=产能; 研发人工=成本。
   //   驱动模板里「规格 section (标准克重内联)」+「高级设置」下的 成本/产能/库存 分组渲染。
@@ -198,6 +224,19 @@ const canEditMarginRedline = computed(() => permissionStore.canWrite('finance'))
 const loading = ref(false);
 const tableData = ref<ProductType[]>([]);
 const imagePreview = ref<InstanceType<typeof PrivateFilePreview>>();
+const failedImageUrls = ref<Record<string, boolean>>({});
+const formImageLoadFailed = ref(false);
+const imageLightboxVisible = ref(false);
+const imageLightboxSrc = ref('');
+
+function markImageError(url: string) {
+  failedImageUrls.value = { ...failedImageUrls.value, [url]: true };
+}
+
+function openImageLightbox(url: string) {
+  imageLightboxSrc.value = url;
+  imageLightboxVisible.value = true;
+}
 
 function openSkuImage(id: string) {
   if (!factoryId.value) return;
@@ -298,18 +337,18 @@ async function loadTemplateRecipe(templateId: string) {
 }
 
 async function handleAssembleSku() {
-  if (!skuForm.value.templateId) { ElMessage.warning('请选择产品模板'); return; }
+  if (!skuForm.value.templateId) { notify.warning('请选择产品模板'); return; }
   skuLoading.value = true;
   try {
     const res = await post(`/${factoryId.value}/product-types/assemble-sku`, skuForm.value);
     if (res.success) {
-      ElMessage.success(`SKU创建成功: ${res.data?.code || ''}`);
+      notify.success(`SKU创建成功: ${res.data?.code || ''}`);
       skuDialogVisible.value = false;
       skuForm.value = { templateId: '', customerId: '', recipeVersion: 'default' };
       templateRecipes.value = [];
       loadData();
     } else {
-      ElMessage.error(res.message || 'SKU创建失败');
+      notify.error(res.message || 'SKU创建失败');
     }
   } catch (e: unknown) {
     // UX polish (2026-05-20): interceptor handles 4xx/5xx with backend message;
@@ -324,7 +363,7 @@ async function handleAssembleSku() {
 const dialogVisible = ref(false);
 const dialogTitle = ref('新增产品');
 const isEditing = ref(false);
-const formRef = ref();
+const formRef = ref<CompatFormInstance>();
 const submitting = ref(false);
 const notesMasked = ref(false);
 
@@ -397,7 +436,7 @@ function handleNetContentUnitChange(nextUnit: NetContentUnit): void {
     const converted = convertNetContent(amount, previousNetContentUnit, nextUnit);
     if (converted == null) {
       netContentAmount.value = null;
-      ElMessage.info('重量与容量不能自动互转，请重新填写净含量');
+      notify.info('重量与容量不能自动互转，请重新填写净含量');
     } else {
       netContentAmount.value = Number(converted.toFixed(6));
     }
@@ -442,25 +481,44 @@ function packagingSpecText(spec: PackagingSpec): string {
 }
 
 // T123: baseProductName autocomplete 建议 (从已加载产品名/baseProductName 去重)
-const baseProductNameSuggestions = ref<{ value: string }[]>([]);
-function queryBaseProductName(query: string, cb: (suggestions: { value: string }[]) => void) {
+const showBaseProductSuggestions = ref(false);
+const filteredBaseProductNameSuggestions = computed(() => {
+  const query = (formData.baseProductName || '').toLowerCase();
   const existing = new Set<string>();
   for (const p of tableData.value.filter((item) => item.productCategory === formData.productCategory)) {
     const bpn = (p as ProductType).baseProductName;
     if (bpn) existing.add(bpn);
     if (p.name) existing.add(p.name);
   }
-  const arr = Array.from(existing)
-    .filter(s => !query || s.toLowerCase().includes(query.toLowerCase()))
-    .map(v => ({ value: v }));
-  cb(arr);
+  return Array.from(existing)
+    .filter((s) => !query || s.toLowerCase().includes(query))
+    .map((value) => ({ value }));
+});
+
+function handleBaseProductNameInput() {
+  markBaseProductNameEdited();
+  showBaseProductSuggestions.value = true;
 }
 
-// T147 Fix1: 关联客户改「下拉」(el-select filterable + allow-create).
+function selectBaseProductName(value: string) {
+  formData.baseProductName = value;
+  markBaseProductNameEdited();
+  showBaseProductSuggestions.value = false;
+}
+
+function handleBaseProductNameBlur() {
+  showBaseProductSuggestions.value = false;
+}
+
+watch(() => formData.imageUrl, () => {
+  formImageLoadFailed.value = false;
+});
+
+// T147 Fix1: 关联客户改「下拉」(CompatSelect filterable + allow-create).
 // v-model 绑 relatedCustomer(名称); change 时按名称回查 customerId 同步 entity link.
 // - 选中已有客户名 → 设置对应 customerId (绑定)
 // - allow-create 手输新客户名 → 找不到匹配 → 清空 customerId (新客户, 仅存名称, 兼容 T123 行为)
-function handleCustomerChange(name: string | null) {
+function handleCustomerChange(name: string | null | undefined) {
   if (!name) {
     formData.relatedCustomer = '';
     formData.customerId = '';
@@ -901,7 +959,7 @@ async function loadData() {
       tableData.value = response.data.content || [];
       pagination.value.total = response.data.totalElements || 0;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载数据失败');
+      notify.error(response.message || '加载数据失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -1050,7 +1108,7 @@ async function handleEdit(row: ProductType) {
         }];
   } catch {
     // 详情或多箱规加载失败时不能用分页行的残缺字段继续编辑，否则保存会覆盖权威数据。
-    ElMessage.error('产品详情或包装规格加载失败，请重试后再编辑产品');
+    notify.error('产品详情或包装规格加载失败，请重试后再编辑产品');
     isEditing.value = false;
     dialogVisible.value = false;
     return;
@@ -1067,7 +1125,7 @@ async function handleEdit(row: ProductType) {
 
 async function handleDelete(row: ProductType) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确定要删除产品 "${row.name}" 吗？`,
       '删除确认',
       {
@@ -1079,10 +1137,10 @@ async function handleDelete(row: ProductType) {
 
     const response = await del(`/${factoryId.value}/product-types/${row.id}`);
     if (response.success) {
-      ElMessage.success('删除成功');
+      notify.success('删除成功');
       loadData();
     } else {
-      ElMessage.error(response.message || '删除失败');
+      notify.error(response.message || '删除失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -1102,7 +1160,7 @@ async function handleSubmit() {
     applyCategoryUnitContract();
     const netContentMessage = netContentGateMessage(netContentAmount.value, isSemiFinishedSku.value);
     if (netContentMessage) {
-      ElMessage.warning(netContentMessage);
+      notify.warning(netContentMessage);
       return;
     }
     // 提交前再次收敛，保证 API 永远收到规范文本和与基本单位一致的包装右侧单位。
@@ -1113,7 +1171,7 @@ async function handleSubmit() {
       return hasAny && !complete;
     });
     if (partiallyConfigured) {
-      ElMessage.warning('请完整填写每条包装规格的包装单位和换算数量');
+      notify.warning('请完整填写每条包装规格的包装单位和换算数量');
       return;
     }
     const fractionalPackage = packagingSpecs.value.some((spec) => {
@@ -1121,17 +1179,17 @@ async function handleSubmit() {
       return Number.isFinite(factor) && factor > 0 && !Number.isInteger(factor);
     });
     if (fractionalPackage) {
-      ElMessage.warning('装箱换算数量必须是正整数，例如 1箱=10袋');
+      notify.warning('装箱换算数量必须是正整数，例如 1箱=10袋');
       return;
     }
     const capacityBlock = dailyCapacityBlockReason(dailyCapacityAmount.value, dailyCapacityUnit.value);
     if (capacityBlock) {
-      ElMessage.warning(capacityBlock);
+      notify.warning(capacityBlock);
       return;
     }
     const reworkBlock = reworkRatioBlockReason(maxReworkRatio.value);
     if (reworkBlock) {
-      ElMessage.warning(reworkBlock);
+      notify.warning(reworkBlock);
       return;
     }
     submitting.value = true;
@@ -1203,12 +1261,12 @@ async function handleSubmit() {
         );
       } catch (capacityError) {
         console.error('日产能保存失败:', capacityError);
-        ElMessage.warning('产品已保存，但日产能没有保存成功，请重新打开编辑再填一次');
+        notify.warning('产品已保存，但日产能没有保存成功，请重新打开编辑再填一次');
         dialogVisible.value = false;
         await Promise.all([loadData(), loadFilterOptionsSource()]);
         return;
       }
-      ElMessage.success(isEditing.value ? '产品已保存，毛利红线配置已同步' : '产品已新增，毛利红线配置已同步');
+      notify.success(isEditing.value ? '产品已保存，毛利红线配置已同步' : '产品已新增，毛利红线配置已同步');
       dialogVisible.value = false;
       await Promise.all([loadData(), loadFilterOptionsSource()]);
       if (!isEditing.value && response.data?.id) {
@@ -1224,7 +1282,7 @@ async function handleSubmit() {
         }
       }
     } else {
-      ElMessage.error(response.message || '提交失败');
+      notify.error(response.message || '提交失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -1279,7 +1337,7 @@ async function offerWorkProcessRecommendation(product: ProductType) {
         : nestedProvenance?.sourceProductName || nestedProvenance?.workflowName || nestedProvenance?.sourceProductCode)
       || '历史完整 Workflow';
 
-    // 非阻塞：用全局单例通知代替 ElMessageBox.confirm，
+    // 非阻塞：用全局单例通知代替 confirmBox，
     // 用户可继续操作产品列表，通知自动展示在角落，点击"去查看"再跳转。
     showSingletonNotification({
       title: 'AI 工序推荐',
@@ -1305,7 +1363,7 @@ async function offerWorkProcessRecommendation(product: ProductType) {
 
 function handleExport() {
   if (tableData.value.length === 0) {
-    ElMessage.warning('暂无数据可导出');
+    notify.warning('暂无数据可导出');
     return;
   }
   const headers = ['产品编号', '产品名称', '分类', '单位', '规格', '关联客户', '状态', '备注'];
@@ -1326,7 +1384,7 @@ function handleExport() {
   link.download = `产品列表_${toDateString(new Date())}.csv`;
   link.click();
   URL.revokeObjectURL(link.href);
-  ElMessage.success('导出成功');
+  notify.success('导出成功');
 }
 
 interface SkuImportIssue {
@@ -1387,13 +1445,16 @@ function handleImport() {
   importDialogVisible.value = true;
 }
 
-function handleImportExcelChange(file: { raw?: File }) {
-  importExcelFile.value = file.raw || null;
+function handleImportExcelChange(file: File | { raw?: File } | null | undefined) {
+  importExcelFile.value = file instanceof File ? file : (file?.raw || null);
   importPreview.value = null;
 }
 
-function handleImportImagesChange(_file: unknown, files: Array<{ raw?: File }>) {
-  importImageFiles.value = files.map((item) => item.raw).filter((file): file is File => !!file);
+function handleImportImagesChange(files: Array<File | { raw?: File }> | File | { raw?: File } | null | undefined) {
+  const list = Array.isArray(files) ? files : files ? [files] : [];
+  importImageFiles.value = list
+    .map((item) => (item instanceof File ? item : item?.raw))
+    .filter((file): file is File => !!file);
   importPreview.value = null;
 }
 
@@ -1414,15 +1475,15 @@ function parseImageUrlMappings(): ImageMapping[] | null {
     try {
       parsedUrl = new URL(url);
     } catch {
-      ElMessage.warning(`图片 URL 第 ${index + 1} 行格式错误，请使用“SKU编号,https://...”`);
+      notify.warning(`图片 URL 第 ${index + 1} 行格式错误，请使用“SKU编号,https://...”`);
       return null;
     }
     if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
-      ElMessage.warning(`图片 URL 第 ${index + 1} 行必须使用 http 或 https`);
+      notify.warning(`图片 URL 第 ${index + 1} 行必须使用 http 或 https`);
       return null;
     }
     if (codes.has(skuCode)) {
-      ElMessage.warning(`图片 URL 中 SKU 编号 ${skuCode} 重复`);
+      notify.warning(`图片 URL 中 SKU 编号 ${skuCode} 重复`);
       return null;
     }
     codes.add(skuCode);
@@ -1437,12 +1498,12 @@ function importRowErrorText(row: SkuImportPreviewRow): string {
 
 async function uploadImportImages(): Promise<ImageMapping[] | null> {
   if (duplicateImageCodes.value.size > 0) {
-    ElMessage.warning(`存在重复图片编号：${[...duplicateImageCodes.value].join('、')}`);
+    notify.warning(`存在重复图片编号：${[...duplicateImageCodes.value].join('、')}`);
     return null;
   }
   const invalid = importImageFiles.value.find((file) => !validImportImage(file));
   if (invalid) {
-    ElMessage.warning(`图片 ${invalid.name} 不是 5MB 以内的 JPG/PNG`);
+    notify.warning(`图片 ${invalid.name} 不是 5MB 以内的 JPG/PNG`);
     return null;
   }
   importImageUploading.value = importImageFiles.value.length > 0;
@@ -1485,15 +1546,15 @@ async function downloadSkuImportTemplate() {
 
 async function previewSkuImport() {
   if (!factoryId.value || !importExcelFile.value) {
-    ElMessage.warning('请先选择 Excel 文件');
+    notify.warning('请先选择 Excel 文件');
     return;
   }
   if (!importExcelFile.value.name.toLowerCase().endsWith('.xlsx')) {
-    ElMessage.warning('仅支持后端模板生成的 .xlsx 文件');
+    notify.warning('仅支持后端模板生成的 .xlsx 文件');
     return;
   }
   if (importExcelFile.value.size > 10 * 1024 * 1024) {
-    ElMessage.warning('Excel 文件不能超过 10MB');
+    notify.warning('Excel 文件不能超过 10MB');
     return;
   }
   const urlMappings = parseImageUrlMappings();
@@ -1501,7 +1562,7 @@ async function previewSkuImport() {
   const fileCodes = new Set(importImageFiles.value.map((file) => file.name.replace(/\.[^.]+$/, '').trim()));
   const overlapping = urlMappings.find((mapping) => fileCodes.has(mapping.skuCode));
   if (overlapping) {
-    ElMessage.warning(`SKU 编号 ${overlapping.skuCode} 同时配置了图片 URL 和本地图片，请保留一种来源`);
+    notify.warning(`SKU 编号 ${overlapping.skuCode} 同时配置了图片 URL 和本地图片，请保留一种来源`);
     return;
   }
   importPreviewing.value = true;
@@ -1513,7 +1574,7 @@ async function previewSkuImport() {
       allMappings.findIndex((candidate) => candidate.skuCode === mapping.skuCode) !== index
     ));
     if (duplicate) {
-      ElMessage.warning(`SKU 编号 ${duplicate.skuCode} 同时配置了多张图片，请保留一种来源`);
+      notify.warning(`SKU 编号 ${duplicate.skuCode} 同时配置了多张图片，请保留一种来源`);
       return;
     }
     const formData = new FormData();
@@ -1538,7 +1599,7 @@ async function confirmSkuImport() {
       { previewToken: importPreview.value.previewToken },
     );
     if (!response.success || !response.data) throw new Error(response.message || '确认导入失败');
-    ElMessage.success(`导入完成：成功创建 ${response.data.createdCount} 个 SKU`);
+    notify.success(`导入完成：成功创建 ${response.data.createdCount} 个 SKU`);
     importDialogVisible.value = false;
     await loadData();
   } catch (error) {
@@ -1666,7 +1727,7 @@ function buildAiProductBody(): Record<string, string> {
 
 async function handleAiProductPreview() {
   if (!aiProductForm.productName.trim()) {
-    ElMessage.warning('请输入产品名称');
+    notify.warning('请输入产品名称');
     return;
   }
   if (!factoryId.value) return;
@@ -1681,7 +1742,7 @@ async function handleAiProductPreview() {
     if (res.success && res.data) {
       const data = res.data;
       if (!data.confirmationToken?.trim()) {
-        ElMessage.error('预览未返回有效确认凭证，请重新预览');
+        notify.error('预览未返回有效确认凭证，请重新预览');
         return;
       }
       aiProductConfirmationToken.value = data.confirmationToken;
@@ -1696,7 +1757,7 @@ async function handleAiProductPreview() {
         confirmationExpiresAt: data.confirmationExpiresAt,
       };
     } else {
-      ElMessage({ message: res.message || '预览失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '预览失败', duration: 0, showClose: true });
     }
   } catch (e: unknown) {
     handleCatchError(e, '预览失败');
@@ -1707,7 +1768,7 @@ async function handleAiProductPreview() {
 
 async function handleAiProductCreate() {
   if (!factoryId.value || !aiProductPreview.value || !aiProductConfirmationToken.value) {
-    ElMessage.warning('请先完成预览并取得有效确认凭证');
+    notify.warning('请先完成预览并取得有效确认凭证');
     return;
   }
   aiProductCreating.value = true;
@@ -1722,12 +1783,12 @@ async function handleAiProductCreate() {
       },
     );
     if (res.success) {
-      ElMessage.success((res.data as { message?: string })?.message || '产品已创建');
+      notify.success((res.data as { message?: string })?.message || '产品已创建');
       aiProductDialogVisible.value = false;
       resetAiProductDialog();
       await loadData();
     } else {
-      ElMessage({ message: res.message || '创建失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '创建失败', duration: 0, showClose: true });
     }
   } catch (e: unknown) {
     handleCatchError(e, '创建失败');
@@ -1769,7 +1830,10 @@ watch(aiProductDialogVisible, (visible) => {
       other-path="/warehouse/materials"
       consequence="建错位置会导致采购订单的「原料」下拉看不到选项"
     />
-    <el-card class="page-card" shadow="never">
+    <UCard
+      class="page-card"
+      :ui="{ header: 'px-5 py-4 border-b border-[var(--cs-border)]', body: 'flex-1 flex flex-col p-5' }"
+    >
       <!-- 页面标题和操作 -->
       <template #header>
         <div class="card-header">
@@ -1778,144 +1842,142 @@ watch(aiProductDialogVisible, (visible) => {
             <span class="data-count">共 {{ pagination.total }} 条记录</span>
           </div>
           <div class="header-right">
-            <el-button :icon="Download" @click="handleExport">导出</el-button>
-            <el-button v-if="canWrite" :icon="Upload" @click="handleImport">导入</el-button>
-            <el-button v-if="canWrite" type="success" :icon="ChatDotRound" @click="aiEntryVisible = true">
+            <CompatButton icon="i-lucide-download" @click="handleExport">导出</CompatButton>
+            <CompatButton v-if="canWrite" icon="i-lucide-upload" @click="handleImport">导入</CompatButton>
+            <CompatButton v-if="canWrite" type="success" icon="i-lucide-message-circle" @click="aiEntryVisible = true">
               AI录入
-            </el-button>
-            <el-tooltip content="选择产品模板+客户+配方组装为定制SKU" placement="bottom">
-              <el-button type="warning" :disabled="!canWrite" @click="skuDialogVisible = true">
+            </CompatButton>
+            <CompatTooltip content="选择产品模板+客户+配方组装为定制SKU" placement="bottom">
+              <CompatButton type="warning" :disabled="!canWrite" @click="skuDialogVisible = true">
                 SKU组装
-              </el-button>
-            </el-tooltip>
-            <el-button v-if="canWrite" type="warning" :icon="ChatDotRound" @click="aiProductDialogVisible = true; resetAiProductDialog()">
+              </CompatButton>
+            </CompatTooltip>
+            <CompatButton v-if="canWrite" type="warning" icon="i-lucide-message-circle" @click="aiProductDialogVisible = true; resetAiProductDialog()">
               AI 智能建产品
-            </el-button>
-            <el-button v-if="canWrite" type="primary" :icon="Plus" @click="handleAdd">
+            </CompatButton>
+            <CompatButton v-if="canWrite" type="primary" icon="i-lucide-plus" @click="handleAdd">
               新增 SKU
-            </el-button>
+            </CompatButton>
           </div>
         </div>
       </template>
 
       <!-- 分类Tab切换 -->
       <div class="category-tabs">
-        <el-tabs v-model="activeTab" @tab-change="handleTabChange">
-          <el-tab-pane
+        <CompatTabs v-model="activeTab" @tab-change="(tab) => handleTabChange(tab as ProductCategory)">
+          <CompatTabPane
             v-for="category in PRODUCT_TABS"
             :key="category.value"
             :label="category.label"
             :name="category.value"
           />
-        </el-tabs>
+        </CompatTabs>
       </div>
 
       <!-- 搜索区域 -->
       <div class="search-bar">
-        <el-input
+        <CompatInput
           v-model="searchKeyword"
           placeholder="搜索产品名称/编号/客户"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           clearable
           style="width: 300px"
           @keyup.enter="handleSearch"
         />
-        <el-select
+        <CompatSelect
           v-model="filterUnit"
           placeholder="全部单位"
           clearable
           style="width: 120px"
           @change="handleFilterChange"
         >
-          <el-option v-for="u in unitFilterOptions" :key="u" :label="localizedUnit(u)" :value="u" />
-        </el-select>
-        <el-select
+          <CompatOption v-for="u in unitFilterOptions" :key="u" :label="localizedUnit(u)" :value="u" />
+        </CompatSelect>
+        <CompatSelect
           v-model="filterTemperatureZone"
           placeholder="全部温区"
           clearable
           style="width: 120px"
           @change="handleFilterChange"
         >
-          <el-option v-for="tz in temperatureZoneFilterOptions" :key="tz" :label="tz" :value="tz" />
-        </el-select>
-        <el-button type="primary" :icon="Search" @click="handleSearch">
+          <CompatOption v-for="tz in temperatureZoneFilterOptions" :key="tz" :label="tz" :value="tz" />
+        </CompatSelect>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">
           搜索
-        </el-button>
-        <el-button :icon="Refresh" @click="handleRefresh">
+        </CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">
           重置
-        </el-button>
+        </CompatButton>
       </div>
 
       <!-- 数据表格 -->
-      <el-table
+      <CompatTable
+        class="product-table"
         :data="tableData"
-        v-loading="loading"
+        :loading="loading"
         stripe
         border
         style="width: 100%"
       >
-        <el-table-column prop="relatedCustomer" label="关联客户" width="140" show-overflow-tooltip>
+        <CompatTableColumn prop="relatedCustomer" label="关联客户" width="140" show-overflow-tooltip>
           <template #default="{ row }">
             {{ row.relatedCustomer || '-' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="code" label="产品编号" width="140" />
-        <el-table-column prop="name" label="产品名称" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="specification" label="规格" width="160" show-overflow-tooltip>
+        </CompatTableColumn>
+        <CompatTableColumn prop="code" label="产品编号" width="140" />
+        <CompatTableColumn prop="name" label="产品名称" min-width="180" show-overflow-tooltip />
+        <CompatTableColumn prop="specification" label="规格" width="160" show-overflow-tooltip>
           <template #default="{ row }">
             {{ displayProductSpecification(row.specification) || '-' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="unit" label="单位" width="80" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="unit" label="单位" width="80" align="center">
           <template #default="{ row }">{{ localizedUnit(row.unit) }}</template>
-        </el-table-column>
-        <el-table-column prop="productCategory" label="产品大类" width="130" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="productCategory" label="产品大类" width="130" align="center">
           <template #default="{ row }">
-            <el-tag size="small" type="info">
+            <CompatTag size="small" type="info">
               {{ getCategoryLabel(row.productCategory || row.category) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="temperatureZone" label="温区" width="90" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="temperatureZone" label="温区" width="90" align="center">
           <template #default="{ row }">
-            <el-tag v-if="row.temperatureZone" size="small" :type="row.temperatureZone === '冷冻' ? 'primary' : row.temperatureZone === '冷藏' ? 'info' : 'warning'">
+            <CompatTag v-if="row.temperatureZone" size="small" :type="row.temperatureZone === '冷冻' ? 'primary' : row.temperatureZone === '冷藏' ? 'info' : 'warning'">
               {{ row.temperatureZone }}
-            </el-tag>
+            </CompatTag>
             <span v-else>-</span>
           </template>
-        </el-table-column>
-        <el-table-column prop="imageUrl" label="图片" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="imageUrl" label="图片" width="100" align="center">
           <template #default="{ row }">
-            <el-button v-if="row.imageUrl && isOssStorageReference(row.imageUrl, factoryId)" link type="primary"
-              @click="openSkuImage(row.id)">{{ t('common.attachmentlist.photo') }}</el-button>
-            <el-image
+            <CompatButton v-if="row.imageUrl && isOssStorageReference(row.imageUrl, factoryId)" link type="primary"
+              @click="openSkuImage(row.id)">{{ t('common.attachmentlist.photo') }}</CompatButton>
+            <div v-else-if="row.imageUrl && failedImageUrls[row.imageUrl]" class="image-error">
+              <CompatIcon icon="i-lucide-image" />
+            </div>
+            <img
               v-else-if="row.imageUrl"
               :src="row.imageUrl"
-              :preview-src-list="[row.imageUrl]"
-              fit="cover"
-              style="width: 50px; height: 50px; border-radius: 4px;"
-              preview-teleported
-            >
-              <template #error>
-                <div class="image-error">
-                  <el-icon><Picture /></el-icon>
-                </div>
-              </template>
-            </el-image>
+              alt=""
+              class="sku-thumbnail"
+              @click="openImageLightbox(row.imageUrl)"
+              @error="markImageError(row.imageUrl)"
+            />
             <span v-else class="no-image">-</span>
           </template>
-        </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" width="168" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="createdAt" label="创建时间" width="168" align="center">
           <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
-        </el-table-column>
-        <el-table-column prop="notes" label="备注" min-width="150" show-overflow-tooltip>
+        </CompatTableColumn>
+        <CompatTableColumn prop="notes" label="备注" min-width="150" show-overflow-tooltip>
           <template #default="{ row }">
             {{ row.notes || '-' }}
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="200" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button type="primary" link size="small" @click="handleEdit(row)">编辑</el-button>
+            <CompatButton type="primary" link size="small" @click="handleEdit(row)">编辑</CompatButton>
             <!--
               2026-09-03: 这里原来开一个「工序配置」抽屉, 是 product_work_processes 的
               **第二个**编辑入口, 且比 /system/product-processes 那个少 update / copy-chain,
@@ -1923,17 +1985,17 @@ watch(aiProductDialogVisible, (visible) => {
               是不是没用了」)。⇒ 抽屉去掉, 入口改成跳到那个全功能页面。
               ⛔ 不加权限 v-if: 打开是 GET, 与「编辑入口不藏」同一条口径(见 productWriteGate.spec)。
             -->
-            <el-button type="warning" link size="small" @click="goProcessConfig(row)">
-              <el-icon><Setting /></el-icon>工序
-            </el-button>
-            <el-button v-if="canWrite" type="danger" link size="small" @click="handleDelete(row)">删除</el-button>
+            <CompatButton type="warning" link size="small" @click="goProcessConfig(row)">
+              <CompatIcon icon="i-lucide-settings" />工序
+            </CompatButton>
+            <CompatButton v-if="canWrite" type="danger" link size="small" @click="handleDelete(row)">删除</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <!-- 分页 -->
       <div class="pagination-wrapper">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="pagination.page"
           v-model:page-size="pagination.size"
           :page-sizes="[10, 20, 50, 100]"
@@ -1943,18 +2005,23 @@ watch(aiProductDialogVisible, (visible) => {
           @size-change="handleSizeChange"
         />
       </div>
-    </el-card>
+    </UCard>
+
+    <CompatDialog v-model="imageLightboxVisible" :title="t('common.attachmentlist.photo')" width="640px">
+      <div class="image-lightbox-body">
+        <img v-if="imageLightboxSrc" :src="imageLightboxSrc" alt="" class="image-lightbox-img" />
+      </div>
+    </CompatDialog>
 
     <!-- 新增/编辑弹窗 -->
-    <el-dialog
+    <CompatDialog
       v-model="dialogVisible"
       :title="dialogTitle"
       width="600px"
       class="product-edit-dialog"
-      :modal-class="'product-edit-modal'"
       :close-on-click-modal="false"
     >
-      <el-form
+      <CompatForm
         ref="formRef"
         :model="formData"
         :rules="formRules"
@@ -1962,8 +2029,8 @@ watch(aiProductDialogVisible, (visible) => {
         label-position="right"
       >
         <!-- T147 Fix2: 新增模式下实时预览将生成的编号并回填 (用户可手输覆盖); 编辑模式显示既有编号(禁用) -->
-        <el-form-item label="产品编号" prop="code">
-          <el-input
+        <CompatFormItem label="产品编号" prop="code">
+          <CompatInput
             v-model="formData.code"
             :placeholder="isEditing ? '' : (codePreviewLoading ? '生成中…' : '将根据大类+客户自动生成')"
             :disabled="isEditing"
@@ -1974,30 +2041,30 @@ watch(aiProductDialogVisible, (visible) => {
             将生成: <strong>{{ codePreview }}</strong>（CP + 客户首字母 + 序号）— 可手动覆盖，留空则保存时自动生成
           </div>
           <div v-else class="form-tip">选定「产品大类」与「关联客户」后将自动生成编号（如 CPDD0001）；也可手动输入</div>
-        </el-form-item>
+        </CompatFormItem>
         <!-- 先定产品大类，再录名称；历史建议只在该大类内查询，不会反写大类。 -->
-        <el-form-item label="产品大类" prop="productCategory">
-          <el-select v-model="formData.productCategory" placeholder="请选择产品大类" style="width: 100%" @change="handleCategoryChange">
-            <el-option
+        <CompatFormItem label="产品大类" prop="productCategory">
+          <CompatSelect v-model="formData.productCategory" placeholder="请选择产品大类" style="width: 100%" @change="handleCategoryChange">
+            <CompatOption
               v-for="category in PRODUCT_TABS"
               :key="category.value"
               :label="category.label"
               :value="category.value"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="产品名称" prop="name">
-          <el-input
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="产品名称" prop="name">
+          <CompatInput
             v-model="formData.name"
             placeholder="请输入产品名称"
             :disabled="!formData.productCategory"
             @input="handleNameInput"
           />
           <div class="form-tip">历史建议仅匹配当前产品大类，不会改变已选大类</div>
-          <div v-if="suggestHint && !isEditing" class="form-tip" style="color:#67c23a;">
+          <div v-if="suggestHint && !isEditing" class="form-tip" style="color: var(--cs-success);">
             ✨ {{ suggestHint }}
           </div>
-          <el-alert
+          <CompatAlert
             v-if="exactNameDuplicate"
             class="exact-duplicate-alert"
             type="warning"
@@ -2005,17 +2072,17 @@ watch(aiProductDialogVisible, (visible) => {
             show-icon
             :title="`同厂已存在同名 SKU「${exactNameDuplicate.name}」（${exactNameDuplicate.productCategory || '未分类'}）`"
           />
-        </el-form-item>
+        </CompatFormItem>
         <!-- ========== 规格 section (T157 双模式表单瘦身): 基本单位 + 标准克重 + 装箱换算 + 规格(只读自动) ========== -->
-        <el-divider content-position="left">规格</el-divider>
-        <el-alert
+        <CompatDivider content-position="left">规格</CompatDivider>
+        <CompatAlert
           class="spec-authority-tip"
           type="info"
           :closable="false"
           show-icon
           title="这里定义库存/销售规格；保存后系统会自动生成明确的单位换算，Workflow 可直接绑定。工序报工单位仍以 Workflow 端口为准。"
         />
-        <el-form-item label="基础规格" prop="unit" class="sku-measure-form-item">
+        <CompatFormItem label="基础规格" prop="unit" class="sku-measure-form-item">
           <div class="sku-measure-row">
             <div class="sku-measure-field">
               <span class="sku-measure-label">销售单位</span>
@@ -2032,7 +2099,7 @@ watch(aiProductDialogVisible, (visible) => {
               <span class="sku-measure-label">净含量</span>
               <div class="net-content-expression">
                 <span class="measure-separator">每 1 {{ localizedUnit(formData.unit) || '销售单位' }}</span>
-                <el-input-number
+                <CompatInputNumber
                   v-model="netContentAmount"
                   :min="0.001"
                   :precision="3"
@@ -2042,68 +2109,68 @@ watch(aiProductDialogVisible, (visible) => {
                   class="net-content-input"
                   @change="handleNetContentAmountChange"
                 />
-                <el-select
+                <CompatSelect
                   v-model="netContentUnit"
                   aria-label="净含量单位"
                   class="net-content-unit-select"
-                  @change="handleNetContentUnitChange"
+                  @change="(val) => handleNetContentUnitChange(val as NetContentUnit)"
                 >
-                  <el-option v-for="option in NET_CONTENT_UNIT_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
-                </el-select>
+                  <CompatOption v-for="option in NET_CONTENT_UNIT_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
+                </CompatSelect>
               </div>
             </div>
           </div>
           <div class="form-tip" v-if="isSemiFinishedSku">半成品只维护销售单位；重量型报工单位在 Workflow 中统一约束</div>
           <div class="form-tip" v-else>销售单位用于库存和销售；净含量仅支持 g/kg/ml/L，同维度自动等值换算，重量与容量不互转</div>
-        </el-form-item>
+        </CompatFormItem>
         <!-- 同一 SKU 允许多条装箱换算；标准克重仍保持唯一。第一条是默认箱规。 -->
-        <el-form-item v-if="!isSemiFinishedSku" label="装箱换算" label-width="120px">
+        <CompatFormItem v-if="!isSemiFinishedSku" label="装箱换算" label-width="120px">
           <div class="packaging-spec-list">
             <div class="packaging-rule-note">
               一个 SKU 只有一个基本单位和一份标准克重；下面每一条都只是不同外箱对基本单位的换算规则。
             </div>
             <div v-for="(spec, index) in packagingSpecs" :key="spec.id || index" class="packaging-spec-item">
               <div class="spec-conversion-row">
-                <el-tag v-if="index === 0" size="small" type="success">默认</el-tag>
+                <CompatTag v-if="index === 0" size="small" type="success">默认</CompatTag>
                 <span v-else class="packaging-spec-index">规格 {{ index + 1 }}</span>
                 <span class="spec-conversion-one">1</span>
                 <UnitSelect v-model="spec.packageUnit" :factory-id="factoryId" placeholder="大包装单位"
                   class="spec-unit-select" @change="markLevel1UnitEdited" />
                 <span class="spec-conversion-eq">＝</span>
-                <el-input-number v-model="spec.conversionFactor" :min="1" :precision="0" :controls="false"
+                <CompatInputNumber v-model="spec.conversionFactor" :min="1" :precision="0" :controls="false"
                   placeholder="换算数" class="spec-coef-input" @change="markBoxCoefEdited" />
-                <el-input :model-value="localizedUnit(formData.unit)" disabled placeholder="销售单位" class="spec-unit-select" />
-                <el-button v-if="index > 0" link type="danger" @click="removePackagingSpec(index)">删除</el-button>
+                <CompatInput :model-value="localizedUnit(formData.unit)" disabled placeholder="销售单位" class="spec-unit-select" />
+                <CompatButton v-if="index > 0" link type="danger" @click="removePackagingSpec(index)">删除</CompatButton>
               </div>
               <div v-if="spec.packageUnit && formData.unit && spec.packageUnit === formData.unit" class="spec-same-warn">
                 ⚠️ 大包装单位应与基本单位不同（大包装如「箱」，基本如「盒」）
               </div>
               <div v-else-if="packagingSpecText(spec)" class="spec-echo">= {{ packagingSpecText(spec) }}</div>
             </div>
-            <el-button type="primary" plain @click="addPackagingSpec">添加多装箱包装规则</el-button>
+            <CompatButton type="primary" plain @click="addPackagingSpec">添加多装箱包装规则</CompatButton>
           </div>
-        </el-form-item>
+        </CompatFormItem>
         <!-- 规格 = 上面结构化字段自动拼 (只读, 不再手输文字+数字混排) -->
-        <el-form-item v-if="!isSemiFinishedSku" label="规格">
-          <el-input v-model="formData.specification" readonly placeholder="由上方「标准克重 + 装箱换算」自动生成" />
+        <CompatFormItem v-if="!isSemiFinishedSku" label="规格">
+          <CompatInput v-model="formData.specification" readonly placeholder="由上方「标准克重 + 装箱换算」自动生成" />
           <div class="form-tip">规格由上面结构化字段自动生成，无需手填（如「200g/袋 10袋/箱 2kg/箱」）</div>
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="备注" prop="notes">
-          <el-input v-model="formData.notes" type="textarea" :rows="3" :readonly="notesMasked"
+        <CompatFormItem label="备注" prop="notes">
+          <CompatInput v-model="formData.notes" type="textarea" :rows="3" :readonly="notesMasked"
             :placeholder="notesMasked ? t('production.product.notesMasked') : t('production.product.notesPlaceholder')" />
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="质检放行">
-          <el-switch v-model="formData.inspectionRequired" active-text="需检" inactive-text="不需检"
+        <CompatFormItem label="质检放行">
+          <CompatSwitch v-model="formData.inspectionRequired" active-text="需检" inactive-text="不需检"
             data-testid="product-inspection-required" />
           <div class="form-tip">{{ inspectionRequiredTip }}</div>
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="回料上限">
+        <CompatFormItem label="回料上限">
           <div class="daily-capacity-row">
             <span>回料最多占主料</span>
-            <el-input-number
+            <CompatInputNumber
               v-model="maxReworkRatio"
               :min="0.01"
               :max="100"
@@ -2120,12 +2187,12 @@ watch(aiProductDialogVisible, (visible) => {
           <div v-if="reworkRatioBlockReason(maxReworkRatio)" class="form-tip warning-tip">
             {{ reworkRatioBlockReason(maxReworkRatio) }}
           </div>
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="日产能">
+        <CompatFormItem label="日产能">
           <div class="daily-capacity-row">
             <span>一天能做</span>
-            <el-input-number
+            <CompatInputNumber
               v-model="dailyCapacityAmount"
               :min="0.01"
               :precision="2"
@@ -2133,7 +2200,7 @@ watch(aiProductDialogVisible, (visible) => {
               placeholder="不知道可留空"
               data-testid="product-daily-capacity"
             />
-            <el-input
+            <CompatInput
               v-model="dailyCapacityUnit"
               :placeholder="formData.unit || '单位'"
               style="width: 110px"
@@ -2148,83 +2215,111 @@ watch(aiProductDialogVisible, (visible) => {
           <div v-if="dailyCapacityBlockReason(dailyCapacityAmount, dailyCapacityUnit)" class="form-tip warning-tip">
             {{ dailyCapacityBlockReason(dailyCapacityAmount, dailyCapacityUnit) }}
           </div>
-        </el-form-item>
+        </CompatFormItem>
 
         <!-- ========== 高级设置 (T157): 非必要项收起, 内分 关联客户/温区/图片 + 成本 + 产能 + 库存 ========== -->
-        <el-collapse class="product-advanced">
-          <el-collapse-item name="advanced">
+        <CompatCollapse class="product-advanced">
+          <CompatCollapseItem name="advanced">
             <template #title>
               <span style="font-weight:600">高级设置（关联客户 / 温区 / 图片 / 成本 / 产能 / 库存 — 可选）</span>
             </template>
 
-            <el-form-item label="关联客户" prop="relatedCustomer">
-              <el-select v-model="formData.relatedCustomer" placeholder="选择客户（可输入新客户名）"
+            <CompatFormItem label="关联客户" prop="relatedCustomer">
+              <CompatSelect v-model="formData.relatedCustomer" placeholder="选择客户（可输入新客户名）"
                 filterable allow-create default-first-option clearable style="width: 100%" @change="handleCustomerChange">
-                <el-option v-for="c in customers" :key="c.id" :label="c.name" :value="c.name" />
-              </el-select>
-              <div v-if="formData.customerId" class="form-tip" style="color:#67c23a;">已绑定客户ID: {{ formData.customerId }}</div>
+                <CompatOption v-for="c in customers" :key="c.id" :label="c.name" :value="c.name" />
+              </CompatSelect>
+              <div v-if="formData.customerId" class="form-tip" style="color: var(--cs-success);">已绑定客户ID: {{ formData.customerId }}</div>
               <div v-else-if="formData.relatedCustomer" class="form-tip">新客户（仅记录名称，未绑定客户档案）</div>
-            </el-form-item>
-            <el-form-item label="基础名称">
-              <el-autocomplete v-model="formData.baseProductName" :fetch-suggestions="queryBaseProductName"
-                placeholder="如: 好食光卤猪蹄（RN优先显示，留空用产品名）" clearable style="width: 100%"
-                @input="markBaseProductNameEdited" @select="markBaseProductNameEdited" />
-              <div class="form-tip">仅含产品本身名称，不含客户/规格后缀；RN 展示优先用此字段</div>
-            </el-form-item>
-            <el-form-item label="温区" prop="temperatureZone">
-              <el-select v-model="formData.temperatureZone" placeholder="请选择温区" clearable style="width: 100%" @change="markTemperatureZoneEdited">
-                <el-option label="常温" value="常温" />
-                <el-option label="冷藏" value="冷藏" />
-                <el-option label="冷冻" value="冷冻" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="产品图片" prop="imageUrl">
-              <el-input v-model="formData.imageUrl" placeholder="请输入图片URL" />
-              <el-button v-if="formData.id && formData.imageUrl && isOssStorageReference(formData.imageUrl, factoryId)"
-                link type="primary" @click="openSkuImage(String(formData.id))">{{ t('common.attachmentlist.photo') }}</el-button>
-              <div v-else-if="formData.imageUrl && !isOssStorageReference(formData.imageUrl, factoryId)" class="image-preview">
-                <el-image :src="formData.imageUrl" fit="contain" style="width: 100px; height: 100px; margin-top: 8px;">
-                  <template #error><div class="image-error">图片加载失败</div></template>
-                </el-image>
+            </CompatFormItem>
+            <CompatFormItem label="基础名称">
+              <div class="autocomplete-wrap">
+                <CompatInput
+                  v-model="formData.baseProductName"
+                  placeholder="如: 好食光卤猪蹄（RN优先显示，留空用产品名）"
+                  clearable
+                  style="width: 100%"
+                  @input="handleBaseProductNameInput"
+                  @focus="showBaseProductSuggestions = true"
+                  @blur="handleBaseProductNameBlur"
+                />
+                <ul
+                  v-if="showBaseProductSuggestions && filteredBaseProductNameSuggestions.length > 0"
+                  class="autocomplete-dropdown"
+                  role="listbox"
+                >
+                  <li
+                    v-for="item in filteredBaseProductNameSuggestions"
+                    :key="item.value"
+                    role="option"
+                    class="autocomplete-option"
+                    @mousedown.prevent="selectBaseProductName(item.value)"
+                  >
+                    {{ item.value }}
+                  </li>
+                </ul>
               </div>
-            </el-form-item>
+              <div class="form-tip">仅含产品本身名称，不含客户/规格后缀；RN 展示优先用此字段</div>
+            </CompatFormItem>
+            <CompatFormItem label="温区" prop="temperatureZone">
+              <CompatSelect v-model="formData.temperatureZone" placeholder="请选择温区" clearable style="width: 100%" @change="markTemperatureZoneEdited">
+                <CompatOption label="常温" value="常温" />
+                <CompatOption label="冷藏" value="冷藏" />
+                <CompatOption label="冷冻" value="冷冻" />
+              </CompatSelect>
+            </CompatFormItem>
+            <CompatFormItem label="产品图片" prop="imageUrl">
+              <CompatInput v-model="formData.imageUrl" placeholder="请输入图片URL" />
+              <CompatButton v-if="formData.id && formData.imageUrl && isOssStorageReference(formData.imageUrl, factoryId)"
+                link type="primary" @click="openSkuImage(String(formData.id))">{{ t('common.attachmentlist.photo') }}</CompatButton>
+              <div v-else-if="formData.imageUrl && !isOssStorageReference(formData.imageUrl, factoryId)" class="image-preview">
+                <img
+                  v-if="!formImageLoadFailed"
+                  :src="formData.imageUrl"
+                  alt=""
+                  class="form-image-preview"
+                  @error="formImageLoadFailed = true"
+                />
+                <div v-else class="image-error">图片加载失败</div>
+              </div>
+            </CompatFormItem>
 
             <!-- 成本 -->
-            <el-divider content-position="left">成本</el-divider>
+            <CompatDivider content-position="left">成本</CompatDivider>
             <template v-if="canEditMarginRedline">
-              <el-alert class="margin-redline-tip" type="info" :closable="false" show-icon
+              <CompatAlert class="margin-redline-tip" type="info" :closable="false" show-icon
                 title="用于销售低价拦截：最低售价 = 标准成本 ÷ (1 - 目标毛利率)。留空则产品级配置不生效。" />
-              <el-row :gutter="16">
-                <el-col :xs="24" :sm="12">
-                  <el-form-item label="标准成本">
-                    <el-input-number v-model="formData.standardCost" :min="0" :precision="4" :controls="false"
+              <CompatRow :gutter="16">
+                <CompatCol :xs="24" :sm="12">
+                  <CompatFormItem label="标准成本">
+                    <CompatInputNumber v-model="formData.standardCost" :min="0" :precision="4" :controls="false"
                       placeholder="例如 12.5000，留空跳过产品红线" style="width: 100%" />
                     <div class="form-tip">单位成本，范围 ≥ 0；作为毛利红线成本基准。</div>
-                  </el-form-item>
-                </el-col>
-                <el-col :xs="24" :sm="12">
-                  <el-form-item label="目标毛利率">
-                    <el-input-number v-model="formData.targetGrossMarginPercent" :min="0" :max="99.99" :precision="2" :controls="false"
+                  </CompatFormItem>
+                </CompatCol>
+                <CompatCol :xs="24" :sm="12">
+                  <CompatFormItem label="目标毛利率">
+                    <CompatInputNumber v-model="formData.targetGrossMarginPercent" :min="0" :max="99.99" :precision="2" :controls="false"
                       placeholder="例如 10 表示 10%" style="width: 100%" />
                     <div class="form-tip">百分比 0-99.99，提交按小数存储（10% 存 0.10）。</div>
-                  </el-form-item>
-                </el-col>
-              </el-row>
+                  </CompatFormItem>
+                </CompatCol>
+              </CompatRow>
             </template>
             <DynamicEntityForm v-if="costExtendedFields.length" :fields="costExtendedFields"
               :model-value="formData as TableRow" @update:model-value="handleExtendedFormUpdate" :columns="2" label-width="120px" />
 
             <!-- 产能 -->
             <template v-if="capacityExtendedFields.length">
-              <el-divider content-position="left">产能</el-divider>
+              <CompatDivider content-position="left">产能</CompatDivider>
               <DynamicEntityForm :fields="capacityExtendedFields" :model-value="formData as TableRow"
                 @update:model-value="handleExtendedFormUpdate" :columns="2" label-width="120px" />
             </template>
 
             <!-- 库存采购 -->
             <template v-if="inventoryExtendedFields.length">
-              <el-divider content-position="left">库存采购</el-divider>
-              <el-alert
+              <CompatDivider content-position="left">库存采购</CompatDivider>
+              <CompatAlert
                 :title="t('common.product_inventory.unit_hint_sys1218')"
                 type="info"
                 :closable="false"
@@ -2234,121 +2329,130 @@ watch(aiProductDialogVisible, (visible) => {
               <DynamicEntityForm :fields="inventoryExtendedFields" :model-value="formData as TableRow"
                 @update:model-value="handleExtendedFormUpdate" :columns="2" label-width="120px" />
             </template>
-          </el-collapse-item>
-        </el-collapse>
-      </el-form>
+          </CompatCollapseItem>
+        </CompatCollapse>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-tooltip :disabled="canWrite" content="需要生产或研发写权限才能保存产品资料" placement="top">
-          <span>
-        <el-button type="primary" :loading="submitting" :disabled="!canWrite" @click="handleSubmit">
-          确定
-        </el-button>
-          </span>
-        </el-tooltip>
+        <div class="product-edit-footer">
+          <CompatButton @click="dialogVisible = false">取消</CompatButton>
+          <CompatTooltip :disabled="canWrite" content="需要生产或研发写权限才能保存产品资料" placement="top">
+            <span>
+              <CompatButton type="primary" :loading="submitting" :disabled="!canWrite" @click="handleSubmit">
+                确定
+              </CompatButton>
+            </span>
+          </CompatTooltip>
+        </div>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
-    <el-dialog
+    <CompatDialog
       v-model="importDialogVisible"
       title="批量导入 SKU"
       width="920px"
       :close-on-click-modal="false"
       destroy-on-close
     >
-      <el-alert type="info" :closable="false" show-icon style="margin-bottom: 12px">
+      <CompatAlert type="info" :closable="false" show-icon style="margin-bottom: 12px">
         <template #title>使用后端提供的四工作表模板</template>
         <template #default>
           模板包含成品、半成品、客户自带原料加工、纯代工。先预览校验，确认后才会原子写入；示例行不会导入。
         </template>
-      </el-alert>
+      </CompatAlert>
       <div class="import-actions">
-        <el-button :icon="Download" :loading="importDownloading" @click="downloadSkuImportTemplate">下载 Excel 模板</el-button>
-        <el-upload
+        <CompatButton icon="i-lucide-download" :loading="importDownloading" @click="downloadSkuImportTemplate">下载 Excel 模板</CompatButton>
+        <UFileUpload
+          :model-value="importExcelFile"
           accept=".xlsx"
-          :auto-upload="false"
-          :limit="1"
-          :show-file-list="true"
-          :on-change="handleImportExcelChange"
-          :on-remove="() => { importExcelFile = null; importPreview = null; }"
-        >
-          <el-button :icon="Upload" type="primary">选择 Excel</el-button>
-        </el-upload>
+          :multiple="false"
+          :dropzone="true"
+          :file-image="false"
+          file-icon="i-lucide-file-spreadsheet"
+          icon="i-lucide-upload"
+          position="outside"
+          layout="list"
+          label="选择 Excel"
+          class="import-excel-upload"
+          @update:model-value="handleImportExcelChange"
+        />
       </div>
-      <el-divider content-position="left">SKU 图片（可选）</el-divider>
-      <el-row :gutter="16">
-        <el-col :span="12">
-          <el-form-item label="图片 URL">
-            <el-input
+      <CompatDivider content-position="left">SKU 图片（可选）</CompatDivider>
+      <CompatRow :gutter="16">
+        <CompatCol :span="12">
+          <CompatFormItem label="图片 URL">
+            <CompatInput
               v-model="importImageUrlText"
               type="textarea"
               :rows="5"
               placeholder="每行：SKU编号,https://example.com/image.jpg"
               @input="importPreview = null"
             />
-          </el-form-item>
-        </el-col>
-        <el-col :span="12">
-          <el-form-item label="批量图片匹配">
-            <el-upload
+          </CompatFormItem>
+        </CompatCol>
+        <CompatCol :span="12">
+          <CompatFormItem label="批量图片匹配">
+            <UFileUpload
+              :model-value="importImageFiles"
               accept="image/jpeg,image/png"
-              multiple
-              :auto-upload="false"
-              :show-file-list="true"
-              :on-change="handleImportImagesChange"
-              :on-remove="handleImportImagesChange"
-            >
-              <el-button :icon="Picture">选择 JPG / PNG</el-button>
-            </el-upload>
+              :multiple="true"
+              :dropzone="true"
+              :file-image="true"
+              icon="i-lucide-image"
+              position="outside"
+              layout="list"
+              label="选择 JPG / PNG"
+              class="w-full"
+              @update:model-value="handleImportImagesChange"
+            />
             <div class="form-tip">图片文件名（不含扩展名）必须等于 SKU 编号；单张不超过 5MB。</div>
-            <el-alert
+            <CompatAlert
               v-if="duplicateImageCodes.size"
               type="error"
               :closable="false"
               :title="`重复编号：${[...duplicateImageCodes].join('、')}`"
             />
-          </el-form-item>
-        </el-col>
-      </el-row>
+          </CompatFormItem>
+        </CompatCol>
+      </CompatRow>
       <div class="import-preview-action">
-        <el-button
+        <CompatButton
           type="primary"
           :loading="importPreviewing || importImageUploading"
           :disabled="!importExcelFile"
           @click="previewSkuImport"
-        >上传并预览</el-button>
+        >上传并预览</CompatButton>
       </div>
       <template v-if="importPreview">
-        <el-divider content-position="left">导入预览</el-divider>
+        <CompatDivider content-position="left">导入预览</CompatDivider>
         <div class="import-summary">
-          <el-tag>总计 {{ importPreview.totalRows }}</el-tag>
-          <el-tag type="success">有效 {{ importPreview.validRows }}</el-tag>
-          <el-tag :type="importPreview.invalidRows ? 'danger' : 'info'">错误 {{ importPreview.invalidRows }}</el-tag>
+          <CompatTag>总计 {{ importPreview.totalRows }}</CompatTag>
+          <CompatTag type="success">有效 {{ importPreview.validRows }}</CompatTag>
+          <CompatTag :type="importPreview.invalidRows ? 'danger' : 'info'">错误 {{ importPreview.invalidRows }}</CompatTag>
         </div>
-        <el-table :data="importPreview.rows" border stripe size="small" max-height="340">
-          <el-table-column prop="sheetName" label="工作表" width="130" />
-          <el-table-column prop="rowNumber" label="行" width="60" align="center" />
-          <el-table-column prop="skuCode" label="SKU 编号" width="140" show-overflow-tooltip />
-          <el-table-column prop="name" label="名称" min-width="140" show-overflow-tooltip />
-          <el-table-column prop="unit" label="单位" width="70" />
-          <el-table-column prop="specification" label="生成规格" min-width="180" show-overflow-tooltip>
+        <CompatTable :data="importPreview.rows" border stripe size="small" max-height="340">
+          <CompatTableColumn prop="sheetName" label="工作表" width="130" />
+          <CompatTableColumn prop="rowNumber" label="行" width="60" align="center" />
+          <CompatTableColumn prop="skuCode" label="SKU 编号" width="140" show-overflow-tooltip />
+          <CompatTableColumn prop="name" label="名称" min-width="140" show-overflow-tooltip />
+          <CompatTableColumn prop="unit" label="单位" width="70" />
+          <CompatTableColumn prop="specification" label="生成规格" min-width="180" show-overflow-tooltip>
             <template #default="{ row }">{{ row.specification || '—' }}</template>
-          </el-table-column>
-          <el-table-column label="图片" width="130" show-overflow-tooltip>
+          </CompatTableColumn>
+          <CompatTableColumn label="图片" width="130" show-overflow-tooltip>
             <template #default="{ row }">{{ row.matchedImageName || row.imageUrl || '未匹配' }}</template>
-          </el-table-column>
-          <el-table-column label="状态" width="100" align="center">
+          </CompatTableColumn>
+          <CompatTableColumn label="状态" width="100" align="center">
             <template #default="{ row }">
-              <el-tag :type="row.status === 'VALID' ? 'success' : row.status === 'INVALID' ? 'danger' : 'info'">
+              <CompatTag :type="row.status === 'VALID' ? 'success' : row.status === 'INVALID' ? 'danger' : 'info'">
                 {{ row.status === 'VALID' ? '可导入' : row.status === 'INVALID' ? '有错误' : '示例行跳过' }}
-              </el-tag>
+              </CompatTag>
             </template>
-          </el-table-column>
-          <el-table-column label="错误" min-width="220" show-overflow-tooltip>
+          </CompatTableColumn>
+          <CompatTableColumn label="错误" min-width="220" show-overflow-tooltip>
             <template #default="{ row }">{{ importRowErrorText(row) }}</template>
-          </el-table-column>
-        </el-table>
-        <el-alert
+          </CompatTableColumn>
+        </CompatTable>
+        <CompatAlert
           v-if="importPreview.errors.length"
           type="error"
           :closable="false"
@@ -2357,123 +2461,123 @@ watch(aiProductDialogVisible, (visible) => {
         />
       </template>
       <template #footer>
-        <el-button @click="importDialogVisible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="importDialogVisible = false">取消</CompatButton>
+        <CompatButton
           type="primary"
           :loading="importConfirming"
           :disabled="!importPreview || importPreview.invalidRows > 0 || importPreview.validRows === 0"
           @click="confirmSkuImport"
-        >确认导入 {{ importPreview?.validRows || 0 }} 个 SKU</el-button>
+        >确认导入 {{ importPreview?.validRows || 0 }} 个 SKU</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- SKU 组装对话框 -->
-    <el-dialog
+    <CompatDialog
       v-model="skuDialogVisible"
       title="SKU组装 — 产品模板 + 客户 + 配方"
       width="600px"
       @open="loadSkuOptions"
     >
-      <el-form :model="skuForm" label-width="100px">
-        <el-form-item label="产品模板" required>
-          <el-select
+      <CompatForm :model="skuForm" label-width="100px">
+        <CompatFormItem label="产品模板" required>
+          <CompatSelect
             v-model="skuForm.templateId"
             placeholder="选择基础产品"
             filterable
             style="width: 100%"
-            @change="(val: string) => { if (val) loadTemplateRecipe(val); }"
+            @change="(val) => { if (val) loadTemplateRecipe(String(val)); }"
           >
-            <el-option
+            <CompatOption
               v-for="t in templateOptions"
               :key="t.id"
               :label="`${t.name} (${t.unit})`"
               :value="t.id"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="客户">
-          <el-select
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="客户">
+          <CompatSelect
             v-model="skuForm.customerId"
             placeholder="选择客户"
             filterable
             clearable
             style="width: 100%"
           >
-            <el-option
+            <CompatOption
               v-for="c in customerOptions"
               :key="c.id"
               :label="c.name"
               :value="c.id"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="配方版本">
-          <el-input v-model="skuForm.recipeVersion" placeholder="default" />
-        </el-form-item>
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="配方版本">
+          <CompatInput v-model="skuForm.recipeVersion" placeholder="default" />
+        </CompatFormItem>
 
-        <el-form-item v-if="templateRecipes.length > 0" label="配方预览">
-          <el-table :data="templateRecipes" size="small" border stripe style="width: 100%">
-            <el-table-column prop="materialType.name" label="原料" width="120">
+        <CompatFormItem v-if="templateRecipes.length > 0" label="配方预览">
+          <CompatTable :data="templateRecipes" size="small" border stripe style="width: 100%">
+            <CompatTableColumn prop="materialType.name" label="原料" width="120">
               <template #default="{ row }">
                 {{ row.materialType?.name || row.materialTypeId }}
               </template>
-            </el-table-column>
-            <el-table-column label="转换率" width="80" align="center">
+            </CompatTableColumn>
+            <CompatTableColumn label="转换率" width="80" align="center">
               <template #default="{ row }">{{ row.conversionRate }}</template>
-            </el-table-column>
-            <el-table-column label="损耗率" width="80" align="center">
+            </CompatTableColumn>
+            <CompatTableColumn label="损耗率" width="80" align="center">
               <template #default="{ row }">{{ row.wastageRate || 0 }}%</template>
-            </el-table-column>
-            <el-table-column label="标准用量" width="90" align="center">
+            </CompatTableColumn>
+            <CompatTableColumn label="标准用量" width="90" align="center">
               <template #default="{ row }">{{ row.standardUsage || '-' }}</template>
-            </el-table-column>
-          </el-table>
-        </el-form-item>
-      </el-form>
+            </CompatTableColumn>
+          </CompatTable>
+        </CompatFormItem>
+      </CompatForm>
 
       <template #footer>
-        <el-button @click="skuDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="skuLoading" @click="handleAssembleSku">
+        <CompatButton @click="skuDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="skuLoading" @click="handleAssembleSku">
           创建SKU
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- AI 智能建产品 (飞轮衔接) -->
-    <el-dialog
+    <CompatDialog
       v-model="aiProductDialogVisible"
       title="AI 智能建产品 (飞轮衔接)"
       width="700px"
       :close-on-click-modal="false"
       @closed="resetAiProductDialog"
     >
-      <el-form :model="aiProductForm" label-width="100px">
-        <el-form-item label="产品名称" required>
-          <el-input v-model="aiProductForm.productName" placeholder="请输入产品名称（必填）" clearable />
-        </el-form-item>
-        <el-form-item label="单位">
-          <el-input v-model="aiProductForm.unit" placeholder="如 盒、份、kg（可选）" clearable />
-        </el-form-item>
-        <el-form-item label="规格">
-          <el-input v-model="aiProductForm.specification" placeholder="如 120g/盒（可选）" clearable />
-        </el-form-item>
-        <el-form-item label="关联客户">
-          <el-input v-model="aiProductForm.customerName" placeholder="客户名称（可选）" clearable />
-        </el-form-item>
-        <el-form-item label="参照产品">
-          <el-input v-model="aiProductForm.inheritFrom" placeholder="参照产品名，飞轮按此继承工序链（可选）" clearable />
-        </el-form-item>
-      </el-form>
+      <CompatForm :model="aiProductForm" label-width="100px">
+        <CompatFormItem label="产品名称" required>
+          <CompatInput v-model="aiProductForm.productName" placeholder="请输入产品名称（必填）" clearable />
+        </CompatFormItem>
+        <CompatFormItem label="单位">
+          <CompatInput v-model="aiProductForm.unit" placeholder="如 盒、份、kg（可选）" clearable />
+        </CompatFormItem>
+        <CompatFormItem label="规格">
+          <CompatInput v-model="aiProductForm.specification" placeholder="如 120g/盒（可选）" clearable />
+        </CompatFormItem>
+        <CompatFormItem label="关联客户">
+          <CompatInput v-model="aiProductForm.customerName" placeholder="客户名称（可选）" clearable />
+        </CompatFormItem>
+        <CompatFormItem label="参照产品">
+          <CompatInput v-model="aiProductForm.inheritFrom" placeholder="参照产品名，飞轮按此继承工序链（可选）" clearable />
+        </CompatFormItem>
+      </CompatForm>
 
       <div style="margin-bottom: 16px;">
-        <el-button type="info" :loading="aiProductPreviewing" @click="handleAiProductPreview">
+        <CompatButton type="info" :loading="aiProductPreviewing" @click="handleAiProductPreview">
           预览飞轮方案
-        </el-button>
+        </CompatButton>
       </div>
 
       <!-- 预览结果 -->
       <template v-if="aiProductPreview">
-        <el-alert
+        <CompatAlert
           :title="aiProductPreview.message"
           type="success"
           :closable="false"
@@ -2482,75 +2586,75 @@ watch(aiProductDialogVisible, (visible) => {
         />
 
         <div style="margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
-          <span style="font-size: 13px; color: #606266; flex-shrink: 0;">最相似产品:</span>
-          <el-tag v-if="aiProductPreview.inheritFromProduct" type="success">
+          <span style="font-size: 13px; color: var(--cs-muted); flex-shrink: 0;">最相似产品:</span>
+          <CompatTag v-if="aiProductPreview.inheritFromProduct" type="success">
             {{ aiProductPreview.inheritFromProduct }}
-          </el-tag>
-          <span v-else style="font-size: 13px; color: #909399;">飞轮未找到相似产品，工序需手动配</span>
+          </CompatTag>
+          <span v-else style="font-size: 13px; color: var(--cs-muted);">飞轮未找到相似产品，工序需手动配</span>
         </div>
 
         <template v-if="aiProductPreview.suggestedProcessChain.length > 0">
           <div class="ai-section-title">将自动继承的工序链（大框架）</div>
           <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px;">
-            <el-tag
+            <CompatTag
               v-for="(proc, idx) in aiProductPreview.suggestedProcessChain"
               :key="idx"
               type="primary"
             >
               {{ idx + 1 }}. {{ proc }}
-            </el-tag>
+            </CompatTag>
           </div>
         </template>
 
         <template v-if="aiProductPreview.suggestedBom.length > 0">
           <div class="ai-section-title">BOM 建议（细节请自行调）</div>
-          <el-table
+          <CompatTable
             :data="aiProductPreview.suggestedBom"
             size="small"
             border
             stripe
             style="width: 100%; margin-bottom: 14px;"
           >
-            <el-table-column prop="materialName" label="原料名" min-width="120" show-overflow-tooltip />
-            <el-table-column prop="materialCategory" label="分类" width="90" align="center" />
-            <el-table-column prop="standardQuantity" label="标准用量" width="90" align="center" />
-            <el-table-column label="出成率" width="80" align="center">
+            <CompatTableColumn prop="materialName" label="原料名" min-width="120" show-overflow-tooltip />
+            <CompatTableColumn prop="materialCategory" label="分类" width="90" align="center" />
+            <CompatTableColumn prop="standardQuantity" label="标准用量" width="90" align="center" />
+            <CompatTableColumn label="出成率" width="80" align="center">
               <template #default="{ row }">
                 {{ row.yieldRate != null ? (row.yieldRate * 100).toFixed(1) + '%' : '-' }}
               </template>
-            </el-table-column>
-            <el-table-column prop="unit" label="单位" width="60" align="center" />
-          </el-table>
+            </CompatTableColumn>
+            <CompatTableColumn prop="unit" label="单位" width="60" align="center" />
+          </CompatTable>
         </template>
 
         <template v-if="aiProductPreview.suggestedSeasoning.length > 0">
           <div class="ai-section-title">调料配方建议</div>
-          <el-table
+          <CompatTable
             :data="aiProductPreview.suggestedSeasoning"
             size="small"
             border
             stripe
             style="width: 100%; margin-bottom: 14px;"
           >
-            <el-table-column prop="name" label="调料名" min-width="120" show-overflow-tooltip />
-            <el-table-column prop="section" label="工序段" width="110" />
-            <el-table-column prop="dosagePerKgG" label="用量 (g/kg)" width="100" align="center" />
-          </el-table>
+            <CompatTableColumn prop="name" label="调料名" min-width="120" show-overflow-tooltip />
+            <CompatTableColumn prop="section" label="工序段" width="110" />
+            <CompatTableColumn prop="dosagePerKgG" label="用量 (g/kg)" width="100" align="center" />
+          </CompatTable>
         </template>
       </template>
 
       <template #footer>
-        <el-button @click="aiProductDialogVisible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="aiProductDialogVisible = false">取消</CompatButton>
+        <CompatButton
           type="primary"
           :loading="aiProductCreating"
           :disabled="!aiProductPreview || !aiProductConfirmationToken"
           @click="handleAiProductCreate"
         >
           确认建产品
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- AI 对话录入 -->
     <AiEntryDrawer
@@ -2578,18 +2682,6 @@ watch(aiProductDialogVisible, (visible) => {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
-  }
 }
 
 .card-header {
@@ -2605,12 +2697,12 @@ watch(aiProductDialogVisible, (visible) => {
     .page-title {
       font-size: 16px;
       font-weight: 600;
-      color: var(--text-color-primary, #303133);
+      color: var(--cs-text);
     }
 
     .data-count {
       font-size: 13px;
-      color: var(--text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
 
@@ -2623,11 +2715,7 @@ watch(aiProductDialogVisible, (visible) => {
 .category-tabs {
   margin-bottom: 16px;
 
-  :deep(.el-tabs__nav-wrap::after) {
-    display: none;
-  }
-
-  :deep(.el-tabs__item) {
+  :deep([role="tab"]) {
     font-size: 14px;
     padding: 0 20px;
   }
@@ -2640,7 +2728,7 @@ watch(aiProductDialogVisible, (visible) => {
   flex-wrap: wrap;
 }
 
-.el-table {
+.product-table {
   flex: 1;
 }
 
@@ -2648,8 +2736,16 @@ watch(aiProductDialogVisible, (visible) => {
   display: flex;
   justify-content: flex-end;
   padding-top: 16px;
-  border-top: 1px solid var(--border-color-lighter, #ebeef5);
+  border-top: 1px solid var(--cs-border);
   margin-top: 16px;
+}
+
+.sku-thumbnail {
+  width: 50px;
+  height: 50px;
+  border-radius: 4px;
+  object-fit: cover;
+  cursor: pointer;
 }
 
 .image-error {
@@ -2658,13 +2754,13 @@ watch(aiProductDialogVisible, (visible) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #f5f7fa;
+  background-color: var(--cs-surface-subtle);
   border-radius: 4px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .no-image {
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .image-preview {
@@ -2672,12 +2768,64 @@ watch(aiProductDialogVisible, (visible) => {
   display: flex;
   justify-content: flex-start;
 
+  .form-image-preview {
+    width: 100px;
+    height: 100px;
+    margin-top: 8px;
+    object-fit: contain;
+  }
+
   .image-error {
     width: 100px;
     height: 100px;
     margin-top: 8px;
     font-size: 12px;
-    border: 1px dashed #dcdfe6;
+    border: 1px dashed var(--cs-border);
+  }
+}
+
+.image-lightbox-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.image-lightbox-img {
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+}
+
+.autocomplete-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.autocomplete-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  margin: 4px 0 0;
+  padding: 4px 0;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+  background: var(--cs-surface);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-sm);
+  box-shadow: var(--cs-shadow);
+}
+
+.autocomplete-option {
+  padding: 6px 12px;
+  font-size: 13px;
+  color: var(--cs-text);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--cs-surface-subtle);
   }
 }
 
@@ -2688,16 +2836,20 @@ watch(aiProductDialogVisible, (visible) => {
   align-items: center;
   gap: 10px;
 }
+.import-excel-upload {
+  flex: 1;
+  min-width: 240px;
+}
 .import-preview-action { justify-content: flex-end; margin-top: 12px; }
 .import-summary { margin-bottom: 10px; }
 
 .form-tip {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   margin-top: 4px;
   line-height: 1.4;
 
-  &.warning-tip { color: #b88230; }
+  &.warning-tip { color: var(--cs-warning); }
 }
 
 .daily-capacity-row {
@@ -2728,34 +2880,17 @@ watch(aiProductDialogVisible, (visible) => {
 
 .packaging-rule-note {
   padding: 10px 12px;
-  color: #7a8599;
+  color: var(--cs-muted);
   font-size: 12px;
   line-height: 1.6;
-  background: #f4f6f9;
-  border: 1px solid #edf2f7;
+  background: var(--cs-bg);
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
 }
 
 .exact-duplicate-alert {
   width: 100%;
   margin-top: 8px;
-}
-
-.standard-weight-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-}
-
-.standard-weight-row :deep(.el-input-number) {
-  width: 220px;
-}
-
-.standard-weight-unit {
-  min-width: 54px;
-  color: var(--el-text-color-primary, #303133);
-  font-weight: 500;
 }
 
 .sku-measure-row {
@@ -2769,15 +2904,15 @@ watch(aiProductDialogVisible, (visible) => {
 .sku-measure-field {
   min-width: 0;
   padding: 10px 12px;
-  background: var(--el-fill-color-extra-light, #fafafa);
-  border: 1px solid var(--el-border-color-lighter, #ebeef5);
+  background: var(--cs-surface-subtle);
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
 }
 
 .sku-measure-label {
   display: block;
   margin-bottom: 6px;
-  color: var(--el-text-color-secondary, #7a8599);
+  color: var(--cs-muted);
   font-size: 12px;
   line-height: 1;
 }
@@ -2796,48 +2931,44 @@ watch(aiProductDialogVisible, (visible) => {
 }
 
 .measure-separator {
-  color: var(--el-text-color-regular, #606266);
+  color: var(--cs-muted);
   white-space: nowrap;
 }
 
-:global(.product-edit-modal .el-dialog__body) {
-  max-height: calc(100vh - 190px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-:global(.product-edit-modal .el-dialog__footer) {
+.product-edit-footer {
   position: sticky;
   bottom: 0;
-  z-index: 2;
-  padding-top: 12px;
-  background: var(--el-bg-color, #fff);
-  border-top: 1px solid var(--el-border-color-lighter, #ebeef5);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+  background: var(--cs-surface);
 }
 
 .packaging-spec-item {
   padding: 10px 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
-  background: #fafafa;
+  background: var(--cs-surface-subtle);
 }
 
 .packaging-spec-index {
   min-width: 48px;
-  color: #606266;
+  color: var(--cs-muted);
   font-size: 12px;
 }
 
 .spec-conversion-one {
   font-size: 14px;
-  color: #303133;
+  color: var(--cs-text);
   font-weight: 500;
   flex-shrink: 0;
 }
 
 .spec-conversion-eq {
   font-size: 16px;
-  color: #606266;
+  color: var(--cs-muted);
   flex-shrink: 0;
   padding: 0 2px;
 }
@@ -2854,14 +2985,14 @@ watch(aiProductDialogVisible, (visible) => {
 
 .spec-same-warn {
   font-size: 12px;
-  color: #e6a23c;
+  color: var(--cs-warning);
   margin-top: 4px;
   line-height: 1.4;
 }
 
 .spec-echo {
   font-size: 12px;
-  color: #67c23a;
+  color: var(--cs-success);
   margin-top: 4px;
   font-weight: 500;
 }
@@ -2882,7 +3013,7 @@ watch(aiProductDialogVisible, (visible) => {
 .ai-section-title {
   font-size: 13px;
   font-weight: 600;
-  color: #303133;
+  color: var(--cs-text);
   margin-bottom: 6px;
 }
 </style>

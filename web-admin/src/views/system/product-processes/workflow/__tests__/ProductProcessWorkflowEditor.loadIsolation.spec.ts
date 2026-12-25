@@ -1,8 +1,23 @@
 import { flushPromises, shallowMount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, nextTick } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import ProductProcessWorkflowEditor from '../ProductProcessWorkflowEditor.vue';
+
+const feedbackMocks = vi.hoisted(() => ({
+  notify: {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+  },
+  confirmBox: vi.fn(),
+  alertBox: vi.fn(),
+  promptBox: vi.fn(),
+}));
+
+vi.mock('../../../systemFeedback', () => ({
+  useSystemFeedback: () => feedbackMocks,
+}));
 import type { ProductProcessWorkflowDefinition } from '../types';
 
 const apiMocks = vi.hoisted(() => ({
@@ -150,8 +165,12 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
       success: true,
       data: definitionFor('PT-A'),
     });
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
-    vi.spyOn(ElMessageBox, 'alert').mockResolvedValue('confirm');
+    feedbackMocks.notify.success.mockReset();
+    feedbackMocks.notify.error.mockReset();
+    feedbackMocks.notify.warning.mockReset();
+    feedbackMocks.notify.info.mockReset();
+    feedbackMocks.confirmBox.mockReset().mockResolvedValue('confirm');
+    feedbackMocks.alertBox.mockReset().mockResolvedValue('confirm');
   });
 
   it('focuses and marks every unbound SKU Cell, then clears each marker as it is handled', async () => {
@@ -389,8 +408,8 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
         data: definitionWithOutput(factoryId, productTypeId),
       }),
     );
-    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined);
-    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined);
+    const successSpy = feedbackMocks.notify.success;
+    const errorSpy = feedbackMocks.notify.error;
     const wrapper = mountEditor();
     await flushPromises();
     editorVm(wrapper).selectOutputSku('process:shared', 'output:shared', '__CREATE__');
@@ -428,8 +447,8 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
         data: definitionWithOutput(factoryId, productTypeId),
       }),
     );
-    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined);
-    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined);
+    const successSpy = feedbackMocks.notify.success;
+    const errorSpy = feedbackMocks.notify.error;
     const wrapper = mountEditor();
     await flushPromises();
     editorVm(wrapper).selectOutputSku('process:shared', 'output:shared', '__CREATE__');
@@ -458,7 +477,7 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
   it('does not apply an A graph edit confirmed after switching to B', async () => {
     const b = deferred<ApiResponse>();
     const confirmation = deferred<'confirm'>();
-    vi.mocked(ElMessageBox.confirm).mockReturnValue(confirmation.promise);
+    feedbackMocks.confirmBox.mockReturnValue(confirmation.promise);
     apiMocks.getProductProcessWorkflow.mockImplementation(
       (_factoryId: string, productTypeId: string) => (
         productTypeId === 'PT-A'
@@ -508,7 +527,7 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
       }],
     }, { factoryId: 'F006', productTypeId: 'PT-A' });
 
-    expect(ElMessageBox.confirm).not.toHaveBeenCalled();
+    expect(feedbackMocks.confirmBox).not.toHaveBeenCalled();
     expect(editorVm(wrapper).flowNodes[0]).toMatchObject({
       id: 'material:raw',
       data: { name: 'PT-B raw' },
@@ -543,7 +562,7 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
       code: 'PRODUCT_PROCESS_WORKFLOW_CONFLICT',
       message: 'Workflow was updated by another user',
     });
-    vi.mocked(ElMessageBox.confirm).mockReturnValue(recoveryChoice.promise);
+    feedbackMocks.confirmBox.mockReturnValue(recoveryChoice.promise);
     const wrapper = mountEditor();
     await flushPromises();
     const vm = editorVm(wrapper);
@@ -555,7 +574,7 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
     const savePromise = vm.saveDraft();
     await flushPromises();
 
-    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1);
+    expect(feedbackMocks.confirmBox).toHaveBeenCalledTimes(1);
     expect(vm.flowNodes).toEqual(nodesBeforeConflict);
     expect(vm.history).toEqual(historyBeforeConflict);
     expect(vm.dirty).toBe(true);
@@ -620,7 +639,7 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
         },
       },
     });
-    vi.mocked(ElMessageBox.confirm).mockRejectedValue('cancel');
+    feedbackMocks.confirmBox.mockRejectedValue('cancel');
     const writeText = installClipboardMock();
     const wrapper = mountEditor();
     await flushPromises();
@@ -647,7 +666,7 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
       status: 409,
       code: 'PRODUCT_PROCESS_WORKFLOW_CONFLICT',
     });
-    vi.mocked(ElMessageBox.confirm).mockReturnValue(recoveryChoice.promise);
+    feedbackMocks.confirmBox.mockReturnValue(recoveryChoice.promise);
     const writeText = installClipboardMock();
     const wrapper = mountEditor();
     await flushPromises();
@@ -676,7 +695,7 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
       status: 409,
       code: 'PRODUCT_PROCESS_WORKFLOW_CONFLICT',
     });
-    vi.mocked(ElMessageBox.confirm).mockRejectedValue('close');
+    feedbackMocks.confirmBox.mockRejectedValue('close');
     const writeText = installClipboardMock();
     const wrapper = mountEditor();
     await flushPromises();
@@ -706,7 +725,7 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
 
     await vm.saveDraft();
 
-    expect(ElMessageBox.confirm).not.toHaveBeenCalled();
+    expect(feedbackMocks.confirmBox).not.toHaveBeenCalled();
     expect(vm.currentDefinition()).toEqual(localSnapshot);
     expect(vm.dirty).toBe(true);
   });
@@ -728,7 +747,7 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
 
     await vm.saveDraft();
 
-    expect(ElMessageBox.confirm).not.toHaveBeenCalled();
+    expect(feedbackMocks.confirmBox).not.toHaveBeenCalled();
     expect(vm.dirty).toBe(true);
   });
 
@@ -742,7 +761,7 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
       code: 'OPTIMISTIC_LOCK_CONFLICT',
       actionHint: 'Refresh latest data',
     });
-    vi.mocked(ElMessageBox.confirm).mockRejectedValue('close');
+    feedbackMocks.confirmBox.mockRejectedValue('close');
     const wrapper = mountEditor();
     await flushPromises();
     const vm = editorVm(wrapper);
@@ -750,7 +769,7 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
 
     await vm.saveDraft();
 
-    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1);
+    expect(feedbackMocks.confirmBox).toHaveBeenCalledTimes(1);
     expect(vm.dirty).toBe(true);
   });
 
@@ -767,7 +786,7 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
 
     await vm.saveDraft();
 
-    expect(ElMessageBox.confirm).not.toHaveBeenCalled();
+    expect(feedbackMocks.confirmBox).not.toHaveBeenCalled();
     expect(vm.dirty).toBe(true);
   });
 
@@ -783,7 +802,7 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
       status: 409,
       code: 'PRODUCT_PROCESS_WORKFLOW_CONFLICT',
     });
-    vi.mocked(ElMessageBox.confirm).mockReturnValue(recoveryChoice.promise);
+    feedbackMocks.confirmBox.mockReturnValue(recoveryChoice.promise);
     const wrapper = mountEditor();
     await flushPromises();
     const vm = editorVm(wrapper);
@@ -815,7 +834,7 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
       status: 409,
       code: 'PRODUCT_PROCESS_WORKFLOW_CONFLICT',
     });
-    vi.mocked(ElMessageBox.confirm).mockReturnValue(recoveryChoice.promise);
+    feedbackMocks.confirmBox.mockReturnValue(recoveryChoice.promise);
     const writeText = installClipboardMock();
     const wrapper = mountEditor();
     await flushPromises();
@@ -851,7 +870,7 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
       status: 409,
       code: 'PRODUCT_PROCESS_WORKFLOW_CONFLICT',
     });
-    vi.mocked(ElMessageBox.confirm).mockResolvedValue('confirm');
+    feedbackMocks.confirmBox.mockResolvedValue('confirm');
     const wrapper = mountEditor();
     await flushPromises();
     const vm = editorVm(wrapper);
@@ -888,7 +907,7 @@ describe('ProductProcessWorkflowEditor load identity isolation', () => {
       status: 409,
       code: 'PRODUCT_PROCESS_WORKFLOW_CONFLICT',
     });
-    vi.mocked(ElMessageBox.confirm)
+    feedbackMocks.confirmBox
       .mockResolvedValueOnce('confirm')
       .mockRejectedValueOnce('cancel');
     const writeText = installClipboardMock();

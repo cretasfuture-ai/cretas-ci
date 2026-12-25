@@ -1,5 +1,5 @@
 <template>
-  <el-drawer
+  <CompatDrawer
     :model-value="visible"
     :title="`工序时限 · ${processName || '未命名工序'}`"
     direction="rtl"
@@ -25,115 +25,141 @@
         <template v-if="drafts[index]">
           <div class="time-limit-card__head">
             <span class="time-limit-card__name" :title="port.materialName">{{ port.materialName || `投入 ${index + 1}` }}</span>
-            <el-switch
-              v-model="drafts[index].enabled"
+            <CompatSwitch
+              :model-value="drafts[index].enabled"
               :disabled="!canWrite"
               inline-prompt
               active-text="限时"
               inactive-text="不限"
               :aria-label="`${port.materialName || `投入 ${index + 1}`} 是否限时`"
               data-testid="time-limit-enabled"
+              @update:model-value="(value) => { drafts[index].enabled = Boolean(value); }"
             />
           </div>
-          <el-form v-if="drafts[index].enabled" label-width="156px" label-position="left" size="small">
-            <el-form-item label="时限(分钟)" required>
-              <el-input-number
-                v-model="drafts[index].maxMinutes"
+          <CompatForm v-if="drafts[index].enabled" class="time-limit-card__form" label-width="156px" label-position="left" size="small">
+            <CompatFormItem label="时限(分钟)" required>
+              <CompatInputNumber
+                class="time-limit-card__control"
+                :model-value="drafts[index].maxMinutes"
                 :disabled="!canWrite"
                 :min="1"
                 :precision="0"
                 :controls="false"
                 data-testid="time-limit-max"
+                @update:model-value="(value) => { drafts[index].maxMinutes = value ?? null; }"
               />
-            </el-form-item>
-            <el-form-item label="临近提醒(分钟)">
-              <el-input-number
-                v-model="drafts[index].warnMinutes"
+            </CompatFormItem>
+            <CompatFormItem label="临近提醒(分钟)">
+              <CompatInputNumber
+                class="time-limit-card__control"
+                :model-value="drafts[index].warnMinutes"
                 :disabled="!canWrite"
                 :min="1"
                 :precision="0"
                 :controls="false"
                 placeholder="不提醒就留空"
                 data-testid="time-limit-warn"
+                @update:model-value="(value) => { drafts[index].warnMinutes = value ?? null; }"
               />
-            </el-form-item>
-            <el-form-item label="起算点">
-              <el-select v-model="drafts[index].startEvent" :disabled="!canWrite" :teleported="false" data-testid="time-limit-start">
-                <el-option v-for="option in startEventOptions(port.raw)" :key="option.value" :label="option.label" :value="option.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="允许冷藏暂停">
-              <el-switch v-model="drafts[index].pauseAllowed" :disabled="!canWrite" data-testid="time-limit-pause" />
-            </el-form-item>
-            <el-form-item v-if="drafts[index].pauseAllowed" label="最多暂停(分钟)">
-              <el-input-number
-                v-model="drafts[index].maxPauseMinutes"
+            </CompatFormItem>
+            <CompatFormItem label="起算点">
+              <CompatSelect v-model="drafts[index].startEvent" class="time-limit-card__control" :disabled="!canWrite" :teleported="false" data-testid="time-limit-start">
+                <CompatOption v-for="option in startEventOptions(port.raw)" :key="option.value" :label="option.label" :value="option.value" />
+              </CompatSelect>
+            </CompatFormItem>
+            <CompatFormItem label="允许冷藏暂停">
+              <CompatSwitch
+                :model-value="drafts[index].pauseAllowed"
+                :disabled="!canWrite"
+                data-testid="time-limit-pause"
+                @update:model-value="(value) => { drafts[index].pauseAllowed = Boolean(value); }"
+              />
+            </CompatFormItem>
+            <CompatFormItem v-if="drafts[index].pauseAllowed" label="最多暂停(分钟)">
+              <CompatInputNumber
+                class="time-limit-card__control"
+                :model-value="drafts[index].maxPauseMinutes"
                 :disabled="!canWrite"
                 :min="1"
                 :precision="0"
                 :controls="false"
                 placeholder="不封顶就留空"
                 data-testid="time-limit-max-pause"
+                @update:model-value="(value) => { drafts[index].maxPauseMinutes = value ?? null; }"
               />
-            </el-form-item>
-            <el-form-item label="混批">
-              <el-select v-model="drafts[index].mixRule" :disabled="!canWrite" :teleported="false" data-testid="time-limit-mix">
-                <el-option v-for="option in MIX_RULE_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="拆批">
-              <el-select v-model="drafts[index].splitRule" :disabled="!canWrite" :teleported="false" data-testid="time-limit-split">
-                <el-option v-for="option in SPLIT_RULE_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="回料">
-              <el-select v-model="drafts[index].reworkRule" :disabled="!canWrite" :teleported="false" data-testid="time-limit-rework">
-                <el-option v-for="option in REWORK_RULE_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="回料时限(分钟)">
-              <el-input-number
-                v-model="drafts[index].reworkMaxMinutes"
+            </CompatFormItem>
+            <CompatFormItem label="混批">
+              <CompatSelect v-model="drafts[index].mixRule" class="time-limit-card__control" :disabled="!canWrite" :teleported="false" data-testid="time-limit-mix">
+                <CompatOption v-for="option in MIX_RULE_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
+              </CompatSelect>
+            </CompatFormItem>
+            <CompatFormItem label="拆批">
+              <CompatSelect v-model="drafts[index].splitRule" class="time-limit-card__control" :disabled="!canWrite" :teleported="false" data-testid="time-limit-split">
+                <CompatOption v-for="option in SPLIT_RULE_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
+              </CompatSelect>
+            </CompatFormItem>
+            <CompatFormItem label="回料">
+              <CompatSelect v-model="drafts[index].reworkRule" class="time-limit-card__control" :disabled="!canWrite" :teleported="false" data-testid="time-limit-rework">
+                <CompatOption v-for="option in REWORK_RULE_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
+              </CompatSelect>
+            </CompatFormItem>
+            <CompatFormItem label="回料时限(分钟)">
+              <CompatInputNumber
+                class="time-limit-card__control"
+                :model-value="drafts[index].reworkMaxMinutes"
                 :disabled="!canWrite"
                 :min="1"
                 :precision="0"
                 :controls="false"
                 placeholder="留空同上面的时限"
                 data-testid="time-limit-rework-max"
+                @update:model-value="(value) => { drafts[index].reworkMaxMinutes = value ?? null; }"
               />
-            </el-form-item>
-            <el-form-item label="复检放行有效期(分钟)">
-              <el-input-number
-                v-model="drafts[index].recheckValidMinutes"
+            </CompatFormItem>
+            <CompatFormItem label="复检放行有效期(分钟)">
+              <CompatInputNumber
+                class="time-limit-card__control"
+                :model-value="drafts[index].recheckValidMinutes"
                 :disabled="!canWrite"
                 :min="1"
                 :precision="0"
                 :controls="false"
                 placeholder="留空就是放行后不再限时"
                 data-testid="time-limit-recheck"
+                @update:model-value="(value) => { drafts[index].recheckValidMinutes = value ?? null; }"
               />
-            </el-form-item>
-          </el-form>
+            </CompatFormItem>
+          </CompatForm>
           <p v-if="problems[index]" class="time-limit-card__problem" data-testid="time-limit-problem">{{ problems[index] }}</p>
         </template>
       </section>
     </div>
 
     <template #footer>
-      <el-button data-testid="time-limit-cancel" @click="handleBeforeClose(() => emit('update:visible', false))">取消</el-button>
-      <el-button
+      <CompatButton data-testid="time-limit-cancel" @click="handleBeforeClose(() => emit('update:visible', false))">取消</CompatButton>
+      <CompatButton
         type="primary"
         :disabled="!canWrite || hasProblem"
         data-testid="time-limit-save"
         @click="save"
-      >保存</el-button>
+      >保存</CompatButton>
     </template>
-  </el-drawer>
+  </CompatDrawer>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { ElMessageBox } from 'element-plus';
+import {
+  CompatButton,
+  CompatDrawer,
+  CompatForm,
+  CompatFormItem,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+} from '@/components/compat';
+import { useSystemFeedback } from '../../systemFeedback';
 import type { WorkflowPortTimeLimit } from '@/api/processTimeLimit';
 import {
   MIX_RULE_OPTIONS,
@@ -147,6 +173,7 @@ import {
   type TimeLimitPortRow,
 } from './workflowTimeLimit';
 
+const { confirmBox } = useSystemFeedback();
 const props = defineProps<{
   visible: boolean;
   canWrite: boolean;
@@ -191,7 +218,7 @@ function save(): void {
 
 function handleBeforeClose(done: () => void): void {
   if (snapshot() === initialSnapshot.value) { done(); return; }
-  ElMessageBox.confirm('工序时限有未保存的修改，确认放弃？', '放弃修改', {
+  confirmBox('工序时限有未保存的修改，确认放弃？', '放弃修改', {
     type: 'warning', confirmButtonText: '放弃', cancelButtonText: '继续编辑',
   }).then(() => done()).catch(() => { /* 继续编辑 */ });
 }
@@ -202,16 +229,14 @@ function handleBeforeClose(done: () => void): void {
 .time-limit-drawer__scope { margin: 0; color: #667085; font-size: 12px; line-height: 1.6; }
 .time-limit-card { padding: 8px 10px; border: 1px solid #e6ebf2; border-radius: 8px; background: #fff; }
 /* 已开不只靠颜色: 开关本身 + 左侧色条 + 展开的表单。 */
-.time-limit-card.is-enabled { border-color: var(--el-color-primary); border-left-width: 4px; }
+.time-limit-card.is-enabled { border-color: var(--cs-primary); border-left-width: 4px; }
 .time-limit-card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .time-limit-card__name {
   flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: #1f2d3d; font-size: 13px; font-weight: 700;
 }
-.time-limit-card :deep(.el-form) { margin-top: 8px; }
-.time-limit-card :deep(.el-form-item) { margin-bottom: 8px; }
-.time-limit-card :deep(.el-input-number),
-.time-limit-card :deep(.el-select) { width: 100%; }
-.time-limit-card :deep(.el-input-number .el-input__inner) { text-align: left; }
+.time-limit-card__form { margin-top: 8px; }
+.time-limit-card__control { width: 100%; }
+.time-limit-card__control :deep(input) { text-align: left; }
 .time-limit-card__problem { margin: 4px 0 0; color: #c0392b; font-size: 12px; }
 </style>

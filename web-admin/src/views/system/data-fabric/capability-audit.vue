@@ -11,6 +11,15 @@
 -->
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
+import {
+  CompatButton,
+  CompatCol,
+  CompatEmpty,
+  CompatRow,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
 import { useCapability } from '@/composables/useCapability';
 import { CARD_MANIFEST, type CardManifestEntry } from '@/capability/card-manifest';
 
@@ -61,70 +70,75 @@ function refresh() {
         <h1>能力驱动渲染审计</h1>
         <span class="subtitle">当前 factory 的 capability 字段、卡片渲染状态、解锁建议</span>
       </div>
-      <el-button type="primary" :loading="loading" @click="refresh">刷新</el-button>
+      <CompatButton type="primary" :loading="loading" @click="refresh">刷新</CompatButton>
     </div>
 
-    <el-row v-loading="loading" :gutter="16">
-      <el-col :span="8">
-        <el-card>
-          <template #header>可用 canonical 字段 ({{ fieldsCount }})</template>
-          <el-tag
-            v-for="f in availableFieldsList"
-            :key="f"
-            type="info"
-            size="small"
-            style="margin: 2px"
-          >
-            {{ f }}
-          </el-tag>
-          <el-empty
-            v-if="availableFieldsList.length === 0"
-            description="暂无可用字段"
-            :image-size="60"
-          />
-        </el-card>
-      </el-col>
+    <div class="loading-wrap">
+      <div v-if="loading" class="compat-loading-mask" aria-busy="true">
+        <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+      </div>
+      <CompatRow :gutter="16">
+        <CompatCol :span="8">
+          <UCard>
+            <template #header>可用 canonical 字段 ({{ fieldsCount }})</template>
+            <CompatTag
+              v-for="f in availableFieldsList"
+              :key="f"
+              type="info"
+              size="small"
+              style="margin: 2px"
+            >
+              {{ f }}
+            </CompatTag>
+            <CompatEmpty
+              v-if="availableFieldsList.length === 0"
+              description="暂无可用字段"
+              :image-size="60"
+            />
+          </UCard>
+        </CompatCol>
 
-      <el-col :span="8">
-        <el-card>
-          <template #header>卡片渲染状态 (CARD_MANIFEST {{ CARD_MANIFEST.length }} 张)</template>
-          <p>
-            满足:
-            <strong style="color: var(--el-color-success)">{{ cardSatisfied }}</strong>
-          </p>
-          <p>
-            缺数据:
-            <strong style="color: var(--el-color-warning)">{{ cardUnsatisfied }}</strong>
-          </p>
-        </el-card>
-      </el-col>
+        <CompatCol :span="8">
+          <UCard>
+            <template #header>卡片渲染状态 (CARD_MANIFEST {{ CARD_MANIFEST.length }} 张)</template>
+            <p>
+              满足:
+              <strong style="color: var(--cs-success)">{{ cardSatisfied }}</strong>
+            </p>
+            <p>
+              缺数据:
+              <strong style="color: var(--cs-warning)">{{ cardUnsatisfied }}</strong>
+            </p>
+          </UCard>
+        </CompatCol>
 
-      <el-col :span="8">
-        <el-card>
-          <template #header>解锁建议 (top 5)</template>
-          <el-empty v-if="suggestions.length === 0" description="无解锁建议" :image-size="60" />
-          <div
-            v-for="s in suggestions"
-            :key="s.missing_field"
-            class="suggestion-row"
-          >
-            <strong>{{ s.cta }}</strong>
-            <p class="examples">{{ s.unlocks_examples.join(', ') }}</p>
-          </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        <CompatCol :span="8">
+          <UCard>
+            <template #header>解锁建议 (top 5)</template>
+            <CompatEmpty v-if="suggestions.length === 0" description="无解锁建议" :image-size="60" />
+            <div
+              v-for="s in suggestions"
+              :key="s.missing_field"
+              class="suggestion-row"
+            >
+              <strong>{{ s.cta }}</strong>
+              <p class="examples">{{ s.unlocks_examples.join(', ') }}</p>
+            </div>
+          </UCard>
+        </CompatCol>
+      </CompatRow>
+    </div>
 
-    <el-card style="margin-top: 16px">
+    <UCard style="margin-top: 16px">
       <template #header>卡片详情 (按页面分组)</template>
       <div v-for="(cards, page) in cardsByPage" :key="page" class="page-group">
         <h3>{{ page }} ({{ cards.length }})</h3>
-        <el-table :data="cards" stripe>
-          <el-table-column prop="id" label="card-id" width="280" />
-          <el-table-column prop="title" label="标题" width="180" />
-          <el-table-column label="requires" width="280">
+        <CompatTable :data="cards" stripe>
+          <CompatTableColumn prop="id" label="card-id" width="280" />
+          <CompatTableColumn prop="title" label="标题" width="180" />
+          <CompatTableColumn label="requires" width="280">
             <template #default="{ row }">
-              <el-tag
+              <CompatTag
                 v-for="r in row.requires"
                 :key="r"
                 size="small"
@@ -132,18 +146,18 @@ function refresh() {
                 style="margin: 2px"
               >
                 {{ r }}
-              </el-tag>
+              </CompatTag>
             </template>
-          </el-table-column>
-          <el-table-column label="状态" width="120">
+          </CompatTableColumn>
+          <CompatTableColumn label="状态" width="120">
             <template #default="{ row }">
- <el-tag v-if="row.satisfied" type="success"> 满足</el-tag>
- <el-tag v-else type="warning"> 缺 {{ row.missing.length }}</el-tag>
+              <CompatTag v-if="row.satisfied" type="success"> 满足</CompatTag>
+              <CompatTag v-else type="warning"> 缺 {{ row.missing.length }}</CompatTag>
             </template>
-          </el-table-column>
-          <el-table-column label="缺失字段">
+          </CompatTableColumn>
+          <CompatTableColumn label="缺失字段">
             <template #default="{ row }">
-              <el-tag
+              <CompatTag
                 v-for="m in row.missing"
                 :key="m"
                 size="small"
@@ -151,13 +165,13 @@ function refresh() {
                 style="margin: 2px"
               >
                 {{ m }}
-              </el-tag>
+              </CompatTag>
               <span v-if="row.missing.length === 0" class="empty-hint">—</span>
             </template>
-          </el-table-column>
-        </el-table>
+          </CompatTableColumn>
+        </CompatTable>
       </div>
-    </el-card>
+    </UCard>
   </div>
 </template>
 
@@ -175,28 +189,42 @@ function refresh() {
   margin: 0 0 8px 0;
 }
 .subtitle {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
+}
+.loading-wrap {
+  position: relative;
+}
+.compat-loading-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--cs-surface) 75%, transparent);
+  color: var(--cs-primary);
+  font-size: 20px;
 }
 .page-group {
   margin-bottom: 24px;
 }
 .page-group h3 {
   margin: 16px 0 8px 0;
-  color: var(--el-text-color-primary);
+  color: var(--cs-text);
 }
 .suggestion-row {
   padding: 8px 0;
-  border-bottom: 1px solid var(--el-border-color-extra-light);
+  border-bottom: 1px solid var(--cs-border);
 }
 .suggestion-row:last-child {
   border-bottom: none;
 }
 .examples {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   margin: 4px 0 0;
 }
 .empty-hint {
-  color: var(--el-text-color-disabled);
+  color: color-mix(in srgb, var(--cs-muted) 65%, var(--cs-surface));
 }
 </style>

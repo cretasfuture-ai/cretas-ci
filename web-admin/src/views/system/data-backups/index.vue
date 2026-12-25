@@ -2,15 +2,15 @@
   <div class="data-backups-page">
     <div class="page-header">
       <h2>数据备份</h2>
-      <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
+      <CompatButton icon="i-lucide-refresh-cw" :loading="loading" @click="load">刷新</CompatButton>
     </div>
 
-    <el-card shadow="never" class="plan-card">
+    <UCard class="plan-card">
       <template v-if="plan && plan.enabled">
         <div class="plan-line">
           <span class="plan-main">{{ FREQUENCY_LABELS[plan.frequency] }}备份，保留 {{ retentionLabel(plan.retentionDays) }}</span>
-          <el-tag size="small" disable-transitions>{{ plan.keyHolder === 'CUSTOMER' ? '本厂自持钥匙' : '平台钥匙加密' }}</el-tag>
-          <el-tag size="small" type="info" disable-transitions>{{ plan.includeAttachments ? '含图片录音原文件' : '图片录音只存清单' }}</el-tag>
+          <CompatTag size="small">{{ plan.keyHolder === 'CUSTOMER' ? '本厂自持钥匙' : '平台钥匙加密' }}</CompatTag>
+          <CompatTag size="small" type="info">{{ plan.includeAttachments ? '含图片录音原文件' : '图片录音只存清单' }}</CompatTag>
         </div>
         <div class="muted">
           每次备份导出本厂全部业务数据，加密后存到异地，超过保留期自动清理。
@@ -21,51 +21,56 @@
       <div v-else class="muted">
         本厂尚未开通单独的数据备份（平台整库灾备照常进行）。如需开通或调整，请联系平台。
       </div>
-    </el-card>
+    </UCard>
 
-    <el-card shadow="never">
-      <el-table v-loading="loading" :data="runs" stripe border>
-        <el-table-column label="时间" width="170">
+    <UCard>
+      <CompatTable :loading="loading" :data="runs" stripe border>
+        <CompatTableColumn label="时间" width="170">
           <template #default="{ row }">{{ formatTime(row.startedAt) }}</template>
-        </el-table-column>
-        <el-table-column label="方式" width="90">
+        </CompatTableColumn>
+        <CompatTableColumn label="方式" width="90">
           <template #default="{ row }">{{ triggerLabel(row.triggerSource) }}</template>
-        </el-table-column>
-        <el-table-column label="结果" width="90">
+        </CompatTableColumn>
+        <CompatTableColumn label="结果" width="90">
           <template #default="{ row }">
-            <el-tag size="small" disable-transitions :type="RUN_TAG[row.status as BackupRunStatus]">{{ RUN_STATUS_LABELS[row.status as BackupRunStatus] }}</el-tag>
+            <CompatTag size="small" :type="RUN_TAG[row.status as BackupRunStatus]">{{ RUN_STATUS_LABELS[row.status as BackupRunStatus] }}</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="大小" width="100">
+        </CompatTableColumn>
+        <CompatTableColumn label="大小" width="100">
           <template #default="{ row }">{{ formatBytes(row.encryptedBytes) }}</template>
-        </el-table-column>
-        <el-table-column label="说明" min-width="220">
+        </CompatTableColumn>
+        <CompatTableColumn label="说明" min-width="220">
           <template #default="{ row }">
             <span v-if="row.status === 'FAILED'" class="error-text">备份未成功，平台已收到提醒并会处理。</span>
             <span v-else-if="row.status === 'SKIPPED'" class="muted">{{ row.errorMessage || '未执行' }}</span>
             <span v-else-if="row.status === 'RUNNING'" class="muted">正在备份…</span>
             <span v-else class="muted">保留 {{ retentionLabel(row.retentionDays) }}</span>
           </template>
-        </el-table-column>
-        <el-table-column label="下载" width="110">
+        </CompatTableColumn>
+        <CompatTableColumn label="下载" width="110">
           <template #default="{ row }">
-            <el-button v-if="row.status === 'SUCCEEDED' && row.keyHolder === 'CUSTOMER'" link type="primary"
-              :loading="downloading === row.id" @click="download(row)">下载</el-button>
+            <CompatButton v-if="row.status === 'SUCCEEDED' && row.keyHolder === 'CUSTOMER'" link type="primary"
+              :loading="downloading === row.id" @click="download(row)">下载</CompatButton>
             <span v-else-if="row.status === 'SUCCEEDED'" class="muted">找平台取</span>
             <span v-else class="muted">—</span>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
         <template #empty>
           <div class="empty">还没有备份记录。</div>
         </template>
-      </el-table>
-    </el-card>
+      </CompatTable>
+    </UCard>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { Refresh } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
 import { useAuthStore } from '@/store/modules/auth';
 import {
   FREQUENCY_LABELS,
@@ -135,7 +140,7 @@ onMounted(load);
 .plan-card { margin-bottom: 12px; }
 .plan-line { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
 .plan-main { font-size: 15px; font-weight: 600; }
-.muted { color: #909399; }
-.error-text { color: #f56c6c; }
-.empty { padding: 24px 0; color: #909399; }
+.muted { color: var(--cs-muted); }
+.error-text { color: var(--cs-danger); }
+.empty { padding: 24px 0; color: var(--cs-muted); }
 </style>

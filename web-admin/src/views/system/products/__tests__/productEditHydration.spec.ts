@@ -23,7 +23,7 @@ describe('SKU edit hydration source contract', () => {
   });
 
   it('does not leave the dialog in editing mode when either authoritative request fails', () => {
-    expect(source).toContain("ElMessage.error('产品详情或包装规格加载失败，请重试后再编辑产品')");
+    expect(source).toContain("notify.error('产品详情或包装规格加载失败，请重试后再编辑产品')");
     expect(source).toContain('isEditing.value = false;');
   });
 });

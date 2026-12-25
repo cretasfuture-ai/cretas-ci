@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CompatButton, CompatInput, CompatOption, CompatPagination, CompatSelect, CompatTable, CompatTableColumn } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
+import { useSystemFeedback } from '../systemFeedback';
 import { useT } from '@/i18n-pilot/useT';
 import { navigationLabel, systemRuntimeLogTitle } from '@/i18n/navigation';
 import ListEmptyExplain from '@/components/common/ListEmptyExplain.vue';
@@ -8,11 +8,10 @@ import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
 import { formatDateTimeCell } from '@/utils/tableFormatters';
-import { Search, Refresh } from '@element-plus/icons-vue';
 import type { TableRow } from '@/types/api';
 
 const authStore = useAuthStore();
-const { ElMessage } = useCompatMessages();
+const { notify } = useSystemFeedback();
 const { t } = useT();
 const factoryId = computed(() => authStore.factoryId);
 
@@ -56,7 +55,7 @@ async function loadData() {
       pagination.value.total = response.data.totalElements || 0;
     }
   } catch {
-    ElMessage.error('加载日志失败');
+    notify.error('加载日志失败');
   } finally {
     loading.value = false;
   }
@@ -102,17 +101,17 @@ function handlePageChange(page: number) { pagination.value.page = page; loadData
         <CompatInput
           v-model="filterKeyword"
           placeholder="按日志内容关键词搜索"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           clearable
           style="width: 220px"
           @keyup.enter="handleFilterChange"
           @clear="handleFilterChange"
         />
-        <CompatButton type="primary" :icon="Search" @click="handleFilterChange">搜索</CompatButton>
-        <CompatButton :icon="Refresh" @click="handleFilterReset">重置</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleFilterChange">搜索</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleFilterReset">重置</CompatButton>
       </div>
 
-      <CompatTable :data="tableData" v-loading="loading" stripe border>
+      <CompatTable :data="tableData" :loading="loading" stripe border>
         <template #empty><ListEmptyExplain empty-title="所选条件下没有日志" empty-hint="系统日志按时间记录登录与关键操作；可放宽时间范围或清除筛选条件。" /></template>
         <CompatTableColumn prop="action" label="操作类型" width="140" :formatter="actionLabel" show-overflow-tooltip />
         <CompatTableColumn prop="username" label="操作人" width="120" />

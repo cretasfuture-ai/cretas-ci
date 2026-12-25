@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { CompatAlert, CompatButton, CompatInput, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat'
 import { decisionTypeLabel } from '@/views/platform/approval-workflow-editor/decisionTypeLabel'
 import { useAuthStore } from '@/store/modules/auth'
 import { usePermissionStore } from '@/store/modules/permission'
@@ -195,10 +196,10 @@ onMounted(loadData)
         <h1>审批业务</h1>
         <p>选择要配置的业务。每个业务使用独立审批画布，不会混用其他部门的流程。</p>
       </div>
-      <el-button :loading="loading" @click="loadData">刷新</el-button>
+      <CompatButton :loading="loading" @click="loadData">刷新</CompatButton>
     </section>
 
-    <el-alert
+    <CompatAlert
       v-if="loadError"
       class="load-error"
       type="error"
@@ -207,9 +208,9 @@ onMounted(loadData)
     >
       <template #default>
         <span>{{ loadError }}</span>
-        <el-button link type="primary" @click="loadData">重新加载</el-button>
+        <CompatButton link type="primary" @click="loadData">重新加载</CompatButton>
       </template>
-    </el-alert>
+    </CompatAlert>
 
     <section class="summary-grid" aria-label="审批业务概况">
       <div class="summary-card">
@@ -242,7 +243,7 @@ onMounted(loadData)
       </div>
     </section>
 
-    <el-card shadow="never" class="business-card">
+    <UCard class="business-card">
       <template #header>
         <div class="card-heading">
           <div>
@@ -254,8 +255,9 @@ onMounted(loadData)
       </template>
 
       <div class="filters" role="search">
-        <el-input
+        <CompatInput
           v-model="keyword"
+          class="business-search"
           clearable
           placeholder="搜索部门或审批业务…"
           aria-label="搜索部门或审批业务"
@@ -279,20 +281,20 @@ onMounted(loadData)
         </div>
       </div>
 
-      <el-table
-        v-loading="loading"
+      <CompatTable
+        :loading="loading"
         :data="filteredCatalog"
         border
         row-key="decisionType"
         class="business-table"
         empty-text="没有符合条件的审批业务"
       >
-        <el-table-column prop="category" label="部门" width="140" sortable>
+        <CompatTableColumn prop="category" label="部门" width="140" sortable>
           <template #default="{ row }">
             <strong class="department-name">{{ departmentLabel(row.category) }}</strong>
           </template>
-        </el-table-column>
-        <el-table-column prop="chineseName" label="审批业务" min-width="260" sortable>
+        </CompatTableColumn>
+        <CompatTableColumn prop="chineseName" label="审批业务" min-width="260" sortable>
           <template #default="{ row }">
             <div class="business-name">
               <strong>{{ row.chineseName }}</strong>
@@ -320,20 +322,20 @@ onMounted(loadData)
               <span>{{ row.description }}</span>
             </div>
           </template>
-        </el-table-column>
-        <el-table-column label="审批状态" width="140" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="审批状态" width="140" align="center">
           <template #default="{ row }">
-            <el-tag :type="statusTagType(row)" effect="light">
+            <CompatTag :type="statusTagType(row)" effect="light">
               {{ statusLabel(row) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="金额阈值" width="190" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="金额阈值" width="190" align="center">
           <template #default="{ row }">
             <span class="amount-threshold">{{ amountThresholdLabel(row) }}</span>
           </template>
-        </el-table-column>
-        <el-table-column label="版本状态" min-width="210">
+        </CompatTableColumn>
+        <CompatTableColumn label="版本状态" min-width="210">
           <template #default="{ row }">
             <div class="version-cell">
               <strong>{{ versionSummary(row) }}</strong>
@@ -350,27 +352,26 @@ onMounted(loadData)
               <span v-else-if="!row.approvalEnabled">业务提交后直接进入下一环节</span>
             </div>
           </template>
-        </el-table-column>
-        <el-table-column label="最后更新" width="170" sortable>
+        </CompatTableColumn>
+        <CompatTableColumn label="最后更新" width="170" sortable>
           <template #default="{ row }">{{ formatUpdatedAt(row.latestUpdatedAt) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="140" fixed="right" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="140" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button v-if="!canConfigure" type="primary" disabled>
+            <CompatButton v-if="!canConfigure" type="primary" disabled>
               {{ actionLabel(row) }}
-            </el-button>
-            <el-button
+            </CompatButton>
+            <UButton
               v-else
-              tag="a"
-              type="primary"
+              color="primary"
               :href="canvasHref(row)"
               :aria-label="`${row.chineseName}：${actionLabel(row)}`"
             >
               {{ actionLabel(row) }}
-            </el-button>
+            </UButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="continuity-note">
         <strong>无缝衔接</strong>
@@ -378,7 +379,7 @@ onMounted(loadData)
           新画布只影响发布后的新审批；在途单据继续固定原版本。旧配置未迁移时系统会阻止新单据静默放行。
         </span>
       </div>
-    </el-card>
+    </UCard>
   </div>
 </template>
 
@@ -457,7 +458,7 @@ h1 {
 .summary-card.no-approval { border-top: 3px solid #a8b1bf; }
 .summary-card.draft { border-top: 3px solid #e6a23c; }
 .summary-card.migration { border-top: 3px solid #d97706; }
-.summary-card.unwired { border-top: 3px solid #909399; }
+.summary-card.unwired { border-top: 3px solid var(--cs-muted); }
 .summary-card.conflict { border-top: 3px solid #c45656; }
 
 .business-card {
@@ -486,7 +487,7 @@ h1 {
   margin-bottom: 14px;
 }
 
-.filters .el-input {
+.filters .business-search {
   width: min(420px, 48%);
 }
 
@@ -516,17 +517,17 @@ h1 {
 }
 
 .status-switch button:focus-visible {
-  outline: 2px solid var(--el-color-primary);
+  outline: 2px solid var(--cs-primary);
   outline-offset: 1px;
 }
 
-.business-table :deep(th.el-table__cell) {
+.business-table :deep(th) {
   height: 44px;
-  background: #f7f9fc;
+  background: var(--cs-surface-subtle);
   color: #5d6879;
 }
 
-.business-table :deep(td.el-table__cell) {
+.business-table :deep(td) {
   height: 62px;
 }
 
@@ -564,7 +565,7 @@ h1 {
 
 /* 缺陷 23: 内部配置名弱化 —— 它对一线没有意义, 但排查时要看得到(挂在 title 上) */
 .business-name .workflow-name--internal {
-  color: #909399;
+  color: var(--cs-muted);
   font-weight: 400;
   cursor: help;
 }
@@ -602,7 +603,7 @@ h1 {
     flex-direction: column;
   }
 
-  .filters .el-input {
+  .filters .business-search {
     width: 100%;
   }
 

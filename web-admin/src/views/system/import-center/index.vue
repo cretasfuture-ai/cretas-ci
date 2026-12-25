@@ -3,146 +3,146 @@
     <div class="page-header">
       <h2>导入中心</h2>
       <div class="header-actions">
-        <el-button :icon="Plus" @click="openCreate">新建规则</el-button>
-        <el-button type="primary" :icon="Upload" @click="openUniversalUpload">通用上传</el-button>
+        <CompatButton icon="i-lucide-plus" @click="openCreate">新建规则</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-upload" @click="openUniversalUpload">通用上传</CompatButton>
       </div>
     </div>
 
     <!-- Rules table -->
-    <el-card shadow="never" class="filter-card">
+    <UCard class="filter-card">
       <template #header><strong>导入规则列表</strong></template>
-      <el-table :data="rules" stripe v-loading="loadingRules" border>
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="ruleName" label="规则名" min-width="180" />
-        <el-table-column prop="moduleCode" label="模块" width="140" />
-        <el-table-column prop="targetEntity" label="目标 Entity" min-width="220">
+      <CompatTable :data="rules" stripe :loading="loadingRules" border>
+        <CompatTableColumn prop="id" label="ID" width="80" />
+        <CompatTableColumn prop="ruleName" label="规则名" min-width="180" />
+        <CompatTableColumn prop="moduleCode" label="模块" width="140" />
+        <CompatTableColumn prop="targetEntity" label="目标 Entity" min-width="220">
           <template #default="{ row }">
             <code class="muted">{{ shortClass(row.targetEntity) }}</code>
           </template>
-        </el-table-column>
-        <el-table-column prop="dedupStrategy" label="去重" width="100">
+        </CompatTableColumn>
+        <CompatTableColumn prop="dedupStrategy" label="去重" width="100">
           <template #default="{ row }">
-            <el-tag size="small" :type="row.dedupStrategy === 'ERROR' ? 'danger' : ''">{{ row.dedupStrategy }}</el-tag>
+            <CompatTag size="small" :type="row.dedupStrategy === 'ERROR' ? 'danger' : ''">{{ row.dedupStrategy }}</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="300" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="300" fixed="right">
           <template #default="{ row }">
-            <el-button-group>
-              <el-button size="small" type="primary" @click="openImportWizard(row)">导入</el-button>
-              <el-button size="small" @click="openEdit(row)">编辑</el-button>
-              <el-button size="small" type="danger" @click="onDelete(row)">删除</el-button>
-            </el-button-group>
+            <div class="inline-flex items-center gap-1">
+              <CompatButton size="small" type="primary" @click="openImportWizard(row)">导入</CompatButton>
+              <CompatButton size="small" @click="openEdit(row)">编辑</CompatButton>
+              <CompatButton size="small" type="danger" @click="onDelete(row)">删除</CompatButton>
+            </div>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- Recent jobs -->
-    <el-card shadow="never" style="margin-top: 12px">
+    <UCard style="margin-top: 12px">
       <template #header>
         <div style="display: flex; justify-content: space-between; align-items: center">
           <strong>最近任务</strong>
-          <el-button :icon="Refresh" link @click="loadJobs">刷新</el-button>
+          <CompatButton icon="i-lucide-refresh-cw" link @click="loadJobs">刷新</CompatButton>
         </div>
       </template>
-      <el-table :data="jobs" stripe v-loading="loadingJobs" border size="small">
-        <el-table-column prop="sourceFilename" label="文件" min-width="200" />
-        <el-table-column label="状态" width="120">
+      <CompatTable :data="jobs" stripe :loading="loadingJobs" border size="small">
+        <CompatTableColumn prop="sourceFilename" label="文件" min-width="200" />
+        <CompatTableColumn label="状态" width="120">
           <template #default="{ row }">
-            <el-tag :type="jobStatusType(row.status)" size="small">{{ row.status }}</el-tag>
+            <CompatTag :type="jobStatusType(row.status)" size="small">{{ row.status }}</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="totalRows" label="总" width="70" />
-        <el-table-column prop="validRows" label="通过" width="70" />
-        <el-table-column prop="errorRows" label="错误" width="70" />
-        <el-table-column prop="committedRows" label="已提交" width="80" />
-        <el-table-column prop="completedAt" label="完成时间" width="170">
+        </CompatTableColumn>
+        <CompatTableColumn prop="totalRows" label="总" width="70" />
+        <CompatTableColumn prop="validRows" label="通过" width="70" />
+        <CompatTableColumn prop="errorRows" label="错误" width="70" />
+        <CompatTableColumn prop="committedRows" label="已提交" width="80" />
+        <CompatTableColumn prop="completedAt" label="完成时间" width="170">
           <template #default="{ row }">{{ formatTime(row.completedAt) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="160">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="160">
           <template #default="{ row }">
-            <el-button
+            <CompatButton
               v-if="row.status === 'DRYRUN_DONE' && (row.errorRows ?? 0) === 0"
               size="small"
               type="primary"
               @click="onCommit(row)"
-            >提交</el-button>
-            <el-button
+            >提交</CompatButton>
+            <CompatButton
               v-if="row.errors && row.errors.length > 0"
               size="small"
               link
               @click="showErrors(row)"
-            >查看错误</el-button>
+            >查看错误</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- Universal upload classifier -->
-    <el-dialog v-model="uploadClassifierOpen" title="选择导入文件类型" width="560px" destroy-on-close>
-      <el-radio-group v-model="uploadTarget" class="upload-type-list">
+    <CompatDialog v-model="uploadClassifierOpen" title="选择导入文件类型" width="560px" destroy-on-close>
+      <CompatRadioGroup v-model="uploadTarget" class="upload-type-list">
         <label
           class="upload-type-option"
           :class="{ active: uploadTarget === 'genericImportRule' }"
         >
-          <el-radio value="genericImportRule">按系统导入规则处理</el-radio>
+          <CompatRadio value="genericImportRule">按系统导入规则处理</CompatRadio>
           <span>选择已配置的工厂导入规则，继续执行校验和提交。</span>
         </label>
         <label
           class="upload-type-option"
           :class="{ active: uploadTarget === 'genericImportRule' }"
         >
-          <el-radio value="genericImportRule">
+          <CompatRadio value="genericImportRule">
             按系统导入规则处理
-          </el-radio>
+          </CompatRadio>
           <span>选择已配置的导入规则，继续执行 dryrun 校验和提交。</span>
         </label>
-      </el-radio-group>
+      </CompatRadioGroup>
 
-      <el-form v-if="uploadTarget === 'genericImportRule'" label-width="90px" style="margin-top: 16px">
-        <el-form-item label="导入规则">
-          <el-select
+      <CompatForm v-if="uploadTarget === 'genericImportRule'" label-width="90px" style="margin-top: 16px">
+        <CompatFormItem label="导入规则">
+          <CompatSelect
             v-model="genericRuleId"
             placeholder="请选择导入规则"
             filterable
             style="width: 100%"
             :disabled="selectableRules.length === 0"
           >
-            <el-option
+            <CompatOption
               v-for="rule in selectableRules"
               :key="rule.id"
               :label="`${rule.ruleName} (${rule.moduleCode})`"
               :value="rule.id"
             />
-          </el-select>
+          </CompatSelect>
           <div v-if="selectableRules.length === 0" class="select-hint">
             当前没有可用导入规则，请先新建规则。
           </div>
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
 
       <template #footer>
-        <el-button @click="uploadClassifierOpen = false">取消</el-button>
-        <el-button
+        <CompatButton @click="uploadClassifierOpen = false">取消</CompatButton>
+        <CompatButton
           type="primary"
           :disabled="uploadTarget === 'genericImportRule' && !selectedGenericRule"
           @click="continueUniversalUpload"
         >
           下一步
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- Wizard -->
-    <el-dialog v-model="wizardOpen" :title="'导入: ' + (wizardRule?.ruleName || '')" width="780px" destroy-on-close>
-      <el-steps :active="wizardStep" finish-status="success" simple style="margin-bottom: 18px">
-        <el-step title="上传 Excel" />
-        <el-step title="dryrun 校验" />
-        <el-step title="确认提交" />
-      </el-steps>
+    <CompatDialog v-model="wizardOpen" :title="'导入: ' + (wizardRule?.ruleName || '')" width="780px" destroy-on-close>
+      <CompatSteps :active="wizardStep" finish-status="success" simple style="margin-bottom: 18px">
+        <CompatStep title="上传 Excel" />
+        <CompatStep title="dryrun 校验" />
+        <CompatStep title="确认提交" />
+      </CompatSteps>
 
       <div v-if="wizardStep === 0">
-        <el-alert type="info" :closable="false" style="margin-bottom: 12px">
+        <CompatAlert type="info" :closable="false" style="margin-bottom: 12px">
           <p>请上传 .xlsx Excel 文件. 表头将按规则 mapping 匹配 entity 字段:</p>
           <ul style="margin: 8px 0; padding-left: 18px">
             <li v-for="(m, i) in wizardRule?.mapping || []" :key="i">
@@ -150,56 +150,60 @@
               <span v-if="m.validator" class="muted">({{ m.validator }})</span>
             </li>
           </ul>
-        </el-alert>
-        <el-upload
-          drag
-          :auto-upload="false"
-          :on-change="onFileSelected"
-          :show-file-list="true"
-          :limit="1"
+        </CompatAlert>
+        <UFileUpload
+          :model-value="selectedFile"
           accept=".xlsx,.xls"
+          :multiple="false"
+          :dropzone="true"
+          :file-image="false"
+          file-icon="i-lucide-file-spreadsheet"
+          icon="i-lucide-cloud-upload"
+          position="outside"
+          layout="list"
+          class="w-full"
+          @update:model-value="onFileSelected"
         >
-          <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
-          <div class="el-upload__text">拖拽 Excel 或 <em>点击上传</em></div>
-        </el-upload>
+          <template #label>拖拽 Excel 或 <em>点击上传</em></template>
+        </UFileUpload>
       </div>
 
       <div v-else-if="wizardStep === 1">
-        <el-descriptions :column="3" border>
-          <el-descriptions-item label="总行数">{{ wizardJob?.totalRows }}</el-descriptions-item>
-          <el-descriptions-item label="通过校验">
-            <el-tag type="success">{{ wizardJob?.validRows }}</el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="错误行数">
-            <el-tag :type="(wizardJob?.errorRows ?? 0) > 0 ? 'danger' : 'success'">
+        <CompatDescriptions :column="3" border>
+          <CompatDescriptionsItem label="总行数">{{ wizardJob?.totalRows }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="通过校验">
+            <CompatTag type="success">{{ wizardJob?.validRows }}</CompatTag>
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="错误行数">
+            <CompatTag :type="(wizardJob?.errorRows ?? 0) > 0 ? 'danger' : 'success'">
               {{ wizardJob?.errorRows }}
-            </el-tag>
-          </el-descriptions-item>
-        </el-descriptions>
+            </CompatTag>
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
         <div v-if="wizardJob?.errors && wizardJob.errors.length" style="margin-top: 12px">
           <h4>校验错误明细</h4>
-          <el-table :data="wizardJob.errors" border size="small" max-height="280">
-            <el-table-column prop="row" label="行号" width="80" />
-            <el-table-column prop="col" label="列" width="150" />
-            <el-table-column prop="msg" label="错误信息" />
-          </el-table>
+          <CompatTable :data="wizardJob.errors" border size="small" max-height="280">
+            <CompatTableColumn prop="row" label="行号" width="80" />
+            <CompatTableColumn prop="col" label="列" width="150" />
+            <CompatTableColumn prop="msg" label="错误信息" />
+          </CompatTable>
         </div>
       </div>
 
       <div v-else-if="wizardStep === 2">
-        <el-alert
+        <CompatAlert
           v-if="wizardJob?.status === 'COMMITTED'"
           type="success"
           :title="`成功导入 ${wizardJob.committedRows} 行`"
           :closable="false"
         />
-        <el-alert
+        <CompatAlert
           v-else-if="wizardJob?.status === 'FAILED'"
           type="error"
           :title="`部分失败 — ${wizardJob.committedRows} 成功 / ${wizardJob.errorRows ?? 0} 失败`"
           :closable="false"
         />
-        <el-alert
+        <CompatAlert
           v-else
           type="info"
           title="处理中..."
@@ -208,76 +212,98 @@
       </div>
 
       <template #footer>
-        <el-button @click="wizardOpen = false">关闭</el-button>
-        <el-button
+        <CompatButton @click="wizardOpen = false">关闭</CompatButton>
+        <CompatButton
           v-if="wizardStep === 0"
           type="primary"
           :disabled="!selectedFile"
           :loading="dryrunning"
           @click="onDryrun"
-        >下一步: 校验</el-button>
-        <el-button
+        >下一步: 校验</CompatButton>
+        <CompatButton
           v-if="wizardStep === 1"
           type="primary"
           :disabled="(wizardJob?.errorRows ?? 0) > 0"
           :loading="committing"
           @click="onCommitWizard"
-        >提交</el-button>
+        >提交</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- Rule editor (simplified) -->
-    <el-dialog v-model="editorOpen" :title="editorTitle" width="720px" destroy-on-close>
-      <el-form :model="form" label-width="120px" :rules="formRules" ref="formRef">
-        <el-form-item label="规则名" prop="ruleName">
-          <el-input v-model="form.ruleName" />
-        </el-form-item>
-        <el-form-item label="模块代码" prop="moduleCode">
-          <el-input v-model="form.moduleCode" />
-        </el-form-item>
-        <el-form-item label="目标 Entity" prop="targetEntity">
-          <el-input v-model="form.targetEntity" placeholder="com.cretas.aims.entity.Customer" />
-        </el-form-item>
-        <el-form-item label="去重策略">
-          <el-radio-group v-model="form.dedupStrategy">
-            <el-radio value="ERROR">报错</el-radio>
-            <el-radio value="SKIP">跳过</el-radio>
-            <el-radio value="UPDATE">更新</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="去重字段">
-          <el-input v-model="form.dedupKeyField" placeholder="entityField 名称 (可空)" />
-        </el-form-item>
-        <el-form-item label="字段映射 (JSON)" prop="mappingJson">
-          <el-input
+    <CompatDialog v-model="editorOpen" :title="editorTitle" width="720px" destroy-on-close>
+      <CompatForm :model="form" label-width="120px" :rules="formRules" ref="formRef">
+        <CompatFormItem label="规则名" prop="ruleName">
+          <CompatInput v-model="form.ruleName" />
+        </CompatFormItem>
+        <CompatFormItem label="模块代码" prop="moduleCode">
+          <CompatInput v-model="form.moduleCode" />
+        </CompatFormItem>
+        <CompatFormItem label="目标 Entity" prop="targetEntity">
+          <CompatInput v-model="form.targetEntity" placeholder="com.cretas.aims.entity.Customer" />
+        </CompatFormItem>
+        <CompatFormItem label="去重策略">
+          <CompatRadioGroup v-model="form.dedupStrategy">
+            <CompatRadio value="ERROR">报错</CompatRadio>
+            <CompatRadio value="SKIP">跳过</CompatRadio>
+            <CompatRadio value="UPDATE">更新</CompatRadio>
+          </CompatRadioGroup>
+        </CompatFormItem>
+        <CompatFormItem label="去重字段">
+          <CompatInput v-model="form.dedupKeyField" placeholder="entityField 名称 (可空)" />
+        </CompatFormItem>
+        <CompatFormItem label="字段映射 (JSON)" prop="mappingJson">
+          <CompatInput
             v-model="form.mappingJson"
             type="textarea"
             :rows="8"
             placeholder='[{"excelCol":"客户名","entityField":"name","validator":"required|maxLength:100"}]'
           />
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input v-model="form.description" type="textarea" :rows="2" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="描述">
+          <CompatInput v-model="form.description" type="textarea" :rows="2" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="editorOpen = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="onSave">{{ form.id ? '保存' : '创建' }}</el-button>
+        <CompatButton @click="editorOpen = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="saving" @click="onSave">{{ form.id ? '保存' : '创建' }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage, ElMessageBox, type FormInstance, type UploadFile } from 'element-plus';
-import { Plus, Refresh, Upload, UploadFilled } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatRadio,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatStep,
+  CompatSteps,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  type CompatFormInstance,
+} from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import { importRuleApi, type ImportRule, type ImportJob } from '@/api/dataCenter';
 
+type LocalUploadFile = { raw?: File; name: string; size?: number };
+
 const authStore = useAuthStore();
 const router = useRouter();
+const { notify, confirmBox, alertBox } = useSystemFeedback();
 const factoryId = computed(() => authStore.factoryId);
 
 const rules = ref<ImportRule[]>([]);
@@ -301,7 +327,7 @@ const selectedGenericRule = computed<ImportRule | null>(
 const editorOpen = ref(false);
 const editorTitle = ref('');
 const saving = ref(false);
-const formRef = ref<FormInstance>();
+const formRef = ref<CompatFormInstance>();
 const form = ref({
   id: undefined as number | undefined,
   ruleName: '',
@@ -336,7 +362,7 @@ async function loadRules() {
     rules.value = resp.data?.content || [];
   } catch (e) {
     console.error('[ImportCenter] loadRules', e);
-    ElMessage.error('加载规则失败');
+    notify.error('加载规则失败');
   } finally {
     loadingRules.value = false;
   }
@@ -378,7 +404,7 @@ function openUniversalUpload() {
 
 function continueUniversalUpload() {
   if (!selectedGenericRule.value) {
-    ElMessage.warning('请先选择一个导入规则');
+    notify.warning('请先选择一个导入规则');
     return;
   }
 
@@ -412,7 +438,7 @@ async function onSave() {
       throw new Error('mapping 必须是非空数组');
     }
   } catch (e) {
-    ElMessage.error('mapping JSON 解析失败: ' + (e as Error).message);
+    notify.error('mapping JSON 解析失败: ' + (e as Error).message);
     return;
   }
   saving.value = true;
@@ -429,10 +455,10 @@ async function onSave() {
     };
     if (form.value.id) {
       await importRuleApi.update(factoryId.value, form.value.id, payload);
-      ElMessage.success('规则已更新');
+      notify.success('规则已更新');
     } else {
       await importRuleApi.create(factoryId.value, payload);
-      ElMessage.success('规则已创建');
+      notify.success('规则已创建');
     }
     editorOpen.value = false;
     loadRules();
@@ -445,13 +471,13 @@ async function onSave() {
 
 async function onDelete(rule: ImportRule) {
   try {
-    await ElMessageBox.confirm(`确定删除规则 "${rule.ruleName}"?`, '删除确认', { type: 'warning' });
+    await confirmBox(`确定删除规则 "${rule.ruleName}"?`, '删除确认', { type: 'warning' });
   } catch {
     return;
   }
   try {
     await importRuleApi.delete(factoryId.value, rule.id!);
-    ElMessage.success('已删除');
+    notify.success('已删除');
     loadRules();
   } catch (e) {
     console.error('[ImportCenter] delete', e);
@@ -466,8 +492,12 @@ function openImportWizard(rule: ImportRule) {
   wizardOpen.value = true;
 }
 
-function onFileSelected(file: UploadFile) {
-  selectedFile.value = file.raw || null;
+function onFileSelected(file: File | LocalUploadFile | null | undefined) {
+  if (!file) {
+    selectedFile.value = null;
+    return;
+  }
+  selectedFile.value = file instanceof File ? file : (file.raw || null);
 }
 
 async function onDryrun() {
@@ -502,13 +532,13 @@ async function onCommitWizard() {
 
 async function onCommit(job: ImportJob) {
   try {
-    await ElMessageBox.confirm(`确认提交 ${job.validRows} 行数据?`, '提交确认', { type: 'warning' });
+    await confirmBox(`确认提交 ${job.validRows} 行数据?`, '提交确认', { type: 'warning' });
   } catch {
     return;
   }
   try {
     await importRuleApi.commit(factoryId.value, job.id);
-    ElMessage.success('提交成功');
+    notify.success('提交成功');
     loadJobs();
   } catch (e) {
     console.error('[ImportCenter] commit', e);
@@ -516,7 +546,7 @@ async function onCommit(job: ImportJob) {
 }
 
 function showErrors(job: ImportJob) {
-  ElMessageBox.alert(
+  alertBox(
     job.errors?.map((e) => `行 ${e.row} - ${e.col}: ${e.msg}`).join('\n') || '无错误明细',
     `Job ${job.id} 错误明细`,
     { customStyle: { whiteSpace: 'pre-wrap', maxHeight: '500px', overflow: 'auto' } }
@@ -554,19 +584,18 @@ onMounted(() => {
 .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .page-header h2 { margin: 0; font-size: 18px; }
 .header-actions { display: flex; gap: 8px; align-items: center; }
-.filter-card :deep(.el-form-item) { margin-bottom: 0; }
-.muted { color: #909399; font-size: 12px; }
-.upload-type-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.muted { color: var(--cs-muted); font-size: 12px; }
+.upload-type-list { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 100%; }
 .upload-type-option {
   display: flex;
   flex-direction: column;
   gap: 6px;
   padding: 12px;
-  border: 1px solid var(--el-border-color);
+  border: 1px solid var(--cs-border);
   border-radius: 6px;
   cursor: pointer;
 }
-.upload-type-option.active { border-color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
-.upload-type-option span { padding-left: 24px; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5; }
-.select-hint { margin-top: 6px; color: var(--el-color-warning); font-size: 12px; }
+.upload-type-option.active { border-color: var(--cs-primary); background: var(--cs-primary-soft); }
+.upload-type-option span { padding-left: 24px; color: var(--cs-muted); font-size: 12px; line-height: 1.5; }
+.select-hint { margin-top: 6px; color: var(--cs-warning); font-size: 12px; }
 </style>

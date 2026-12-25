@@ -1,9 +1,33 @@
-import ElementPlus, { ElOption, ElOptionGroup } from 'element-plus';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import WorkflowMaterialNode from '../WorkflowMaterialNode.vue';
 import type { MaterialNodeData } from '../types';
+
+const CompatOptionStub = defineComponent({
+  name: 'CompatOption',
+  props: { label: String, value: String, disabled: Boolean },
+  setup() { return () => h('div', { class: 'compat-option-stub' }); },
+});
+const CompatOptionGroupStub = defineComponent({
+  name: 'CompatOptionGroup',
+  props: { label: String },
+  setup(_, { slots }) { return () => h('div', { class: 'compat-option-group-stub' }, slots.default?.()); },
+});
+const CompatSelectStub = defineComponent({
+  name: 'CompatSelect',
+  props: {
+    modelValue: [String, Array],
+    placeholder: String,
+    filterable: Boolean,
+    size: String,
+    teleported: { type: Boolean, default: true },
+    popperClass: String,
+    filterMethod: Function,
+  },
+  emits: ['update:modelValue', 'change', 'visible-change'],
+  setup(_, { slots }) { return () => h('div', { class: 'compat-select-stub' }, slots.default?.()); },
+});
 
 // WorkflowMaterialNode 用 @vue-flow/core 的 <Handle>，真实实现要求组件挂在
 // <VueFlow> provider 下才能拿到画布上下文；单测只关心原料 picker 本身的分组/
@@ -81,9 +105,19 @@ function mountNode(overrides: {
       excludedRawMaterialIds: overrides.excludedRawMaterialIds ?? [],
     },
     global: {
-      plugins: [ElementPlus],
       stubs: {
         Handle: HandleStub,
+        CompatSelect: CompatSelectStub,
+        CompatOptionGroup: CompatOptionGroupStub,
+        CompatOption: CompatOptionStub,
+        CompatTag: { name: 'CompatTag', props: ['type', 'size'], template: '<span><slot /></span>' },
+        CompatButton: { name: 'CompatButton', props: ['type', 'size', 'text', 'plain', 'loading'], template: '<button><slot /></button>' },
+        CompatInput: {
+          name: 'CompatInput',
+          props: ['modelValue', 'placeholder', 'clearable', 'size'],
+          emits: ['update:modelValue'],
+          template: '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+        },
         // 组件里的 <router-link> 需要真实/桩装的 vue-router 才能 resolve；单测只关心
         // "BOM 为空时有一个跳转出口"这件事本身，不关心真实路由跳转行为，桩装即可。
         RouterLink: { template: '<a class="router-link-stub"><slot /></a>', props: ['to'] },
@@ -96,13 +130,13 @@ describe('WorkflowMaterialNode raw material picker — BOM priority grouping (#3
   it('splits candidates into a "本产品 BOM 原料" group (top) and an "其它原料" group when the product has a BOM', () => {
     const wrapper = mountNode({ bomRawMaterialIds: ['RM-PIG'] });
 
-    const groups = wrapper.findAllComponents(ElOptionGroup);
+    const groups = wrapper.findAllComponents(CompatOptionGroupStub);
     expect(groups).toHaveLength(2);
     expect(groups[0].props('label')).toBe('本产品 BOM 原料');
     expect(groups[1].props('label')).toBe('其它原料');
 
-    const bomGroupOptions = groups[0].findAllComponents(ElOption).map((o) => o.props('value'));
-    const otherGroupOptions = groups[1].findAllComponents(ElOption).map((o) => o.props('value'));
+    const bomGroupOptions = groups[0].findAllComponents(CompatOptionStub).map((o) => o.props('value'));
+    const otherGroupOptions = groups[1].findAllComponents(CompatOptionStub).map((o) => o.props('value'));
     expect(bomGroupOptions).toEqual(['RM-PIG']);
     expect(otherGroupOptions).toEqual(['RM-CHICKEN']);
   });
@@ -110,18 +144,18 @@ describe('WorkflowMaterialNode raw material picker — BOM priority grouping (#3
   it('does not hard-block selecting a raw material outside the BOM (soft constraint per Steve)', () => {
     const wrapper = mountNode({ bomRawMaterialIds: ['RM-PIG'] });
 
-    const groups = wrapper.findAllComponents(ElOptionGroup);
-    const otherOption = groups[1].findAllComponents(ElOption).find((o) => o.props('value') === 'RM-CHICKEN');
+    const groups = wrapper.findAllComponents(CompatOptionGroupStub);
+    const otherOption = groups[1].findAllComponents(CompatOptionStub).find((o) => o.props('value') === 'RM-CHICKEN');
     expect(otherOption?.props('disabled')).toBeFalsy();
   });
 
   it('shows a single "全部原料" group (no BOM/other split) and a configure-BOM hint with a next-action link when the product has no BOM configured', async () => {
     const wrapper = mountNode({ bomRawMaterialIds: [] });
 
-    const groups = wrapper.findAllComponents(ElOptionGroup);
+    const groups = wrapper.findAllComponents(CompatOptionGroupStub);
     expect(groups).toHaveLength(1);
     expect(groups[0].props('label')).toBe('全部原料');
-    expect(groups[0].findAllComponents(ElOption).map((o) => o.props('value')))
+    expect(groups[0].findAllComponents(CompatOptionStub).map((o) => o.props('value')))
       .toEqual(['RM-PIG', 'RM-CHICKEN']);
 
     // 缺失 BOM 的提示已统一移动到 Workflow 顶部 banner，原料 Cell 不重复展示。
@@ -130,29 +164,22 @@ describe('WorkflowMaterialNode raw material picker — BOM priority grouping (#3
 
   it('filters both groups by pinyin-initial match, keeping BOM priority grouping intact while searching', async () => {
     const wrapper = mountNode({ bomRawMaterialIds: ['RM-CHICKEN'] });
-    const select = wrapper.getComponent({ name: 'ElSelect' });
+    const select = wrapper.getComponent(CompatSelectStub);
 
-    // filter-method 场景下真正驱动可见性的是组件自己的 filteredBomRawOptions/
-    // filteredOtherRawOptions computed（不依赖 el-select 内部私有过滤），所以直接
-    // 调用绑定给 el-select 的 filter-method prop 函数，贴近真实输入触发路径。
     const filterMethod = select.props('filterMethod') as (query: string) => void;
     filterMethod('zt');
     await wrapper.vm.$nextTick();
 
-    const groups = wrapper.findAllComponents(ElOptionGroup);
-    // BOM 组本身只有「鸡胸肉」，拼音 zt 不命中鸡胸肉 -> BOM 组应该整体消失
-    // (bomRawOptions.length === 0 分支之外，这里 bomRawOptions 本身不为空，只是
-    // filteredBomRawOptions 过滤后为空 —— 组的 v-if 只看 bomRawOptions 是否为空,
-    // 所以分组标题仍在，只是组内没有可见 option)。
+    const groups = wrapper.findAllComponents(CompatOptionGroupStub);
     const bomGroup = groups.find((g) => g.props('label') === '本产品 BOM 原料');
-    expect(bomGroup?.findAllComponents(ElOption)).toHaveLength(0);
+    expect(bomGroup?.findAllComponents(CompatOptionStub)).toHaveLength(0);
     const otherGroup = groups.find((g) => g.props('label') === '其它原料');
-    expect(otherGroup?.findAllComponents(ElOption).map((o) => o.props('value'))).toEqual(['RM-PIG']);
+    expect(otherGroup?.findAllComponents(CompatOptionStub).map((o) => o.props('value'))).toEqual(['RM-PIG']);
   });
 
   it('emits selectRawSku with the picked SKU id', async () => {
     const wrapper = mountNode({ bomRawMaterialIds: ['RM-PIG'] });
-    const select = wrapper.getComponent({ name: 'ElSelect' });
+    const select = wrapper.getComponent(CompatSelectStub);
 
     await select.vm.$emit('change', 'RM-PIG');
 
@@ -167,7 +194,7 @@ describe('WorkflowMaterialNode raw material picker — BOM priority grouping (#3
 
     await wrapper.get('[data-testid="change-raw-material"]').trigger('click');
 
-    expect(wrapper.findAllComponents(ElOption).map((option) => option.props('value')))
+    expect(wrapper.findAllComponents(CompatOptionStub).map((option) => option.props('value')))
       .toEqual(['RM-CHICKEN']);
   });
 
@@ -178,22 +205,22 @@ describe('WorkflowMaterialNode raw material picker — BOM priority grouping (#3
 
     expect(wrapper.text()).toContain('猪蹄');
     expect(wrapper.text()).toContain('已绑定');
-    expect(wrapper.findComponent({ name: 'ElSelect' }).exists()).toBe(false);
-    expect(wrapper.findComponent({ name: 'ElCascader' }).exists()).toBe(false);
+    expect(wrapper.findComponent(CompatSelectStub).exists()).toBe(false);
+    expect(wrapper.find('[data-testid="raw-segment-filter"]').exists()).toBe(false);
 
     await wrapper.get('[data-testid="change-raw-material"]').trigger('click');
-    expect(wrapper.findComponent({ name: 'ElSelect' }).exists()).toBe(true);
-    expect(wrapper.findComponent({ name: 'ElCascader' }).exists()).toBe(true);
+    expect(wrapper.findComponent(CompatSelectStub).exists()).toBe(true);
+    expect(wrapper.find('[data-testid="raw-segment-filter"]').exists()).toBe(true);
 
-    wrapper.getComponent({ name: 'ElSelect' }).vm.$emit('change', 'RM-CHICKEN');
+    wrapper.getComponent(CompatSelectStub).vm.$emit('change', 'RM-CHICKEN');
     await wrapper.vm.$nextTick();
     expect(wrapper.emitted('selectRawSku')).toEqual([['RM-CHICKEN']]);
-    expect(wrapper.findComponent({ name: 'ElSelect' }).exists()).toBe(false);
+    expect(wrapper.findComponent(CompatSelectStub).exists()).toBe(false);
   });
 
   it('never offers seasoning or packaging entries in a raw Cell', () => {
     const wrapper = mountNode();
-    const values = wrapper.findAllComponents(ElOption).map((option) => option.props('value'));
+    const values = wrapper.findAllComponents(CompatOptionStub).map((option) => option.props('value'));
 
     expect(values).toEqual(['RM-PIG', 'RM-CHICKEN']);
     expect(values).not.toContain('RM-SALT');
@@ -202,22 +229,18 @@ describe('WorkflowMaterialNode raw material picker — BOM priority grouping (#3
 
   it('filters raw candidates by the selected L1/L2/L3 segment while retaining text search', async () => {
     const wrapper = mountNode();
-    const cascader = wrapper.getComponent({ name: 'ElCascader' });
+    await wrapper.get('[data-testid="raw-segment-filter"]').trigger('click');
+    await wrapper.get('[data-testid="raw-segment-option-001"]').trigger('click');
+    await wrapper.get('[data-testid="raw-segment-option-001003"]').trigger('click');
 
-    await cascader.vm.$emit('update:modelValue', ['001', '001003']);
-    await wrapper.vm.$nextTick();
-
-    expect(wrapper.findAllComponents(ElOption).map((option) => option.props('value')))
+    expect(wrapper.findAllComponents(CompatOptionStub).map((option) => option.props('value')))
       .toEqual(['RM-CHICKEN']);
   });
 
   it('keeps the category popper local, preserves wheel scrolling, and closes on leaf, Esc, or outside click', async () => {
     const wrapper = mountNode();
-    const cascader = wrapper.getComponent({ name: 'ElCascader' });
-    const rawSelect = wrapper.getComponent({ name: 'ElSelect' });
-    expect(cascader.props('teleported')).toBe(false);
+    const rawSelect = wrapper.getComponent(CompatSelectStub);
     expect(rawSelect.props('teleported')).toBe(false);
-    expect(cascader.props('popperClass')).toContain('nowheel');
     const shell = wrapper.get('[data-testid="raw-segment-filter-shell"]');
     expect(shell.classes()).toContain('nowheel');
     const parentWheel = vi.fn();
@@ -225,19 +248,28 @@ describe('WorkflowMaterialNode raw material picker — BOM priority grouping (#3
     await shell.trigger('wheel', { deltaY: 120 });
     expect(parentWheel).not.toHaveBeenCalled();
 
-    const exposed = cascader.vm.$.exposed as { togglePopperVisible: (visible: boolean) => void };
-    const closeSpy = vi.spyOn(exposed, 'togglePopperVisible');
+    await wrapper.get('[data-testid="raw-segment-filter"]').trigger('click');
+    const popper = wrapper.get('[data-testid="raw-segment-popper"]');
+    expect(popper.classes()).toContain('nowheel');
+    expect(wrapper.element.contains(popper.element)).toBe(true);
 
-    await cascader.vm.$emit('change', ['001', '001003', '0010030001']);
-    expect(closeSpy).toHaveBeenCalledWith(false);
+    await wrapper.get('[data-testid="raw-segment-option-001"]').trigger('click');
+    expect(wrapper.find('[data-testid="raw-segment-popper"]').exists()).toBe(true);
+    await wrapper.get('[data-testid="raw-segment-option-001003"]').trigger('click');
+    expect(wrapper.find('[data-testid="raw-segment-popper"]').exists()).toBe(true);
+    await wrapper.get('[data-testid="raw-segment-option-0010030001"]').trigger('click');
+    expect(wrapper.find('[data-testid="raw-segment-popper"]').exists()).toBe(false);
 
-    cascader.vm.$emit('keydown', new KeyboardEvent('keydown', { key: 'Escape' }));
-    await wrapper.vm.$nextTick();
-    expect(closeSpy).toHaveBeenCalledTimes(2);
+    await wrapper.get('[data-testid="raw-segment-filter"]').trigger('click');
+    expect(wrapper.find('[data-testid="raw-segment-popper"]').exists()).toBe(true);
+    await wrapper.get('[data-testid="raw-segment-popper"]').trigger('keydown', { key: 'Escape' });
+    expect(wrapper.find('[data-testid="raw-segment-popper"]').exists()).toBe(false);
 
-    cascader.vm.$emit('visible-change', true);
+    await wrapper.get('[data-testid="raw-segment-filter"]').trigger('click');
+    expect(wrapper.find('[data-testid="raw-segment-popper"]').exists()).toBe(true);
     document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-    expect(closeSpy).toHaveBeenCalledTimes(3);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[data-testid="raw-segment-popper"]').exists()).toBe(false);
   });
 
   it('shows the unit-contract error on the affected material cell', () => {

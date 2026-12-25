@@ -119,7 +119,7 @@ const rootStyle = computed<CSSProperties>(() => ({
   position: relative;
   box-sizing: border-box;
   /* 无缝相接: 与 owner 相邻的那条边不留圆角, 也不留外边距。 */
-  border: 1px solid var(--fused-border, #e4e7ed);
+  border: 1px solid var(--fused-border, var(--cs-border));
   background: var(--fused-bg, #fff);
 }
 .fused-strip--above { border-radius: 10px 10px 0 0; border-bottom-width: 0; }

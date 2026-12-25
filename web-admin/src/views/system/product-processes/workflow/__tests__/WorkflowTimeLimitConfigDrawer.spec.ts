@@ -1,10 +1,60 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
-import ElementPlus from 'element-plus';
+import { describe, expect, it, vi } from 'vitest';
 import WorkflowTimeLimitConfigDrawer from '../WorkflowTimeLimitConfigDrawer.vue';
 import WorkflowProcessNode from '../WorkflowProcessNode.vue';
 import type { ProcessNodeData } from '../types';
 import type { TimeLimitPortRow } from '../workflowTimeLimit';
+
+vi.mock('@/views/system/systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(() => Promise.resolve('confirm')),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
+
+const compatStubs = {
+  CompatDrawer: {
+    name: 'CompatDrawer',
+    props: ['modelValue', 'title'],
+    template: '<div v-if="modelValue"><slot /><slot name="footer" /></div>',
+  },
+  CompatForm: { name: 'CompatForm', template: '<form><slot /></form>' },
+  CompatFormItem: { name: 'CompatFormItem', props: ['label', 'required'], template: '<div><slot /></div>' },
+  CompatSwitch: {
+    name: 'CompatSwitch',
+    props: ['modelValue', 'disabled', 'inlinePrompt', 'activeText', 'inactiveText'],
+    emits: ['update:modelValue', 'change'],
+    template: '<button type="button" role="switch" :aria-checked="String(Boolean(modelValue))" :disabled="disabled"'
+      + ' @click="$emit(\'update:modelValue\', !modelValue); $emit(\'change\', !modelValue)" />',
+  },
+  CompatInputNumber: {
+    name: 'CompatInputNumber',
+    props: ['modelValue', 'disabled', 'min', 'precision', 'controls', 'placeholder'],
+    emits: ['update:modelValue'],
+    template: '<input type="number" :value="modelValue" :disabled="disabled" />',
+  },
+  CompatSelect: {
+    name: 'CompatSelect',
+    props: ['modelValue', 'disabled', 'teleported'],
+    emits: ['update:modelValue'],
+    template: '<select :value="modelValue" :disabled="disabled"><slot /></select>',
+  },
+  CompatOption: {
+    name: 'CompatOption',
+    props: ['label', 'value'],
+    template: '<option :value="value">{{ label }}</option>',
+  },
+  CompatButton: {
+    name: 'CompatButton',
+    props: ['disabled', 'type', 'size', 'text'],
+    template: '<button :disabled="disabled"><slot /></button>',
+  },
+  CompatTooltip: { name: 'CompatTooltip', props: ['content', 'placement'], template: '<span><slot /></span>' },
+  CompatInput: { name: 'CompatInput', props: ['modelValue', 'readonly', 'size'], template: '<input :value="modelValue" :readonly="readonly" />' },
+  CompatTag: { name: 'CompatTag', props: ['type', 'size'], template: '<span><slot /></span>' },
+};
 
 /** 缺口 14: 抽屉的存取 + 节点上的入口与角标。 */
 const ports: TimeLimitPortRow[] = [
@@ -15,7 +65,7 @@ const ports: TimeLimitPortRow[] = [
 function mountDrawer(canWrite = true) {
   return mount(WorkflowTimeLimitConfigDrawer, {
     props: { visible: true, canWrite, processName: '卤制', ports },
-    global: { plugins: [ElementPlus] },
+    global: { stubs: compatStubs },
     attachTo: document.body,
   });
 }
@@ -41,7 +91,7 @@ describe('WorkflowTimeLimitConfigDrawer', () => {
   it('打开限时但没填时限: 写明原因, 不能保存', async () => {
     const wrapper = mountDrawer();
     await flushPromises();
-    (body('[data-testid="time-limit-port-in-raw"]').querySelector('.el-switch') as HTMLElement).click();
+    (body('[data-testid="time-limit-port-in-raw"]').querySelector('[role="switch"]') as HTMLElement).click();
     await flushPromises();
     expect(body('[data-testid="time-limit-port-in-raw"]').textContent).toContain('请填时限（分钟）');
     expect(saveButton().disabled).toBe(true);
@@ -92,7 +142,7 @@ describe('WorkflowProcessNode 时限入口', () => {
   function mountNode(canWrite: boolean) {
     return mount(WorkflowProcessNode, {
       props: { data, canWrite, semiOptions: [], finishedOptions: [] },
-      global: { plugins: [ElementPlus], stubs: { Handle: true, WorkflowSkuPicker: true } },
+      global: { stubs: { Handle: true, WorkflowSkuPicker: true, ...compatStubs } },
     });
   }
 

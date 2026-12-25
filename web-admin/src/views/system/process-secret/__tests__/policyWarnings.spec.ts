@@ -32,7 +32,7 @@ describe('process-secret page shows the save warnings', () => {
   it('reads warnings from the upsert response and shows them as a warning message', () => {
     const save = src.slice(src.indexOf('async function savePolicy'), src.indexOf('async function confirmDisable'));
     expect(save).toContain('policySaveWarnings(res.data)');
-    expect(save).toContain("type: 'warning'");
+    expect(save).toContain('notify.warning(');
     expect(save).toContain('policySaveWarningText(row.name, warnings)');
   });
 });

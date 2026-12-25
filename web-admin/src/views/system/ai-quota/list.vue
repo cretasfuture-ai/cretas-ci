@@ -7,10 +7,22 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { get, post, put, del } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Edit, Delete as DeleteIcon, Refresh } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import type { TableRow } from '@/types/api';
 
+const { notify, confirmBox } = useSystemFeedback();
 const authStore = useAuthStore();
 const factoryId = computed(() => authStore.factoryId);
 
@@ -71,15 +83,15 @@ function openEdit(row: TableRow) {
 }
 
 async function handleSave() {
-  if (!form.value.questionType) return ElMessage.warning('请填写问题类型');
+  if (!form.value.questionType) return notify.warning('请填写问题类型');
   submitting.value = true;
   try {
     if (editingId.value) {
       const res = await put(`/${factoryId.value}/ai-quota-configs/${editingId.value}`, form.value);
-      if (res.success) ElMessage.success('更新成功');
+      if (res.success) notify.success('更新成功');
     } else {
       const res = await post(`/${factoryId.value}/ai-quota-configs`, form.value);
-      if (res.success) ElMessage.success('创建成功');
+      if (res.success) notify.success('创建成功');
     }
     dialogVisible.value = false;
     loadData();
@@ -89,16 +101,16 @@ async function handleSave() {
 
 async function handleDelete(row: TableRow) {
   try {
-    await ElMessageBox.confirm(`确定删除配额规则「${row.questionType}」?`, '删除确认', { type: 'warning' });
+    await confirmBox(`确定删除配额规则「${row.questionType}」?`, '删除确认', { type: 'warning' });
     const res = await del(`/${factoryId.value}/ai-quota-configs/${row.id}`);
-    if (res.success) { ElMessage.success('删除成功'); loadData(); }
+    if (res.success) { notify.success('删除成功'); loadData(); }
   } catch { /* cancel */ }
 }
 </script>
 
 <template>
   <div class="page-wrapper">
-    <el-card shadow="never">
+    <UCard>
       <template #header>
         <div class="card-header">
           <div class="header-left">
@@ -106,60 +118,60 @@ async function handleDelete(row: TableRow) {
             <span class="data-count">控制各类问题的每周调用配额 / 单次成本</span>
           </div>
           <div class="header-right">
-            <el-button :icon="Refresh" @click="loadData">刷新</el-button>
-            <el-button type="primary" :icon="Plus" @click="openCreate">新建配额规则</el-button>
+            <CompatButton icon="i-lucide-refresh-cw" @click="loadData">刷新</CompatButton>
+            <CompatButton type="primary" icon="i-lucide-plus" @click="openCreate">新建配额规则</CompatButton>
           </div>
         </div>
       </template>
 
-      <el-table v-loading="loading" :data="tableData" stripe>
-        <el-table-column prop="questionType" label="问题类型" width="200" />
-        <el-table-column prop="quotaCost" label="单次成本" width="100" align="center" />
-        <el-table-column prop="weeklyLimit" label="每周限额" width="120" align="center" />
-        <el-table-column prop="description" label="说明" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="priority" label="优先级" width="80" align="center" />
-        <el-table-column label="状态" width="80">
+      <CompatTable :loading="loading" :data="tableData" stripe>
+        <CompatTableColumn prop="questionType" label="问题类型" width="200" />
+        <CompatTableColumn prop="quotaCost" label="单次成本" width="100" align="center" />
+        <CompatTableColumn prop="weeklyLimit" label="每周限额" width="120" align="center" />
+        <CompatTableColumn prop="description" label="说明" min-width="200" show-overflow-tooltip />
+        <CompatTableColumn prop="priority" label="优先级" width="80" align="center" />
+        <CompatTableColumn label="状态" width="80">
           <template #default="{ row }">
-            <el-tag v-if="row.enabled" type="success" size="small">启用</el-tag>
-            <el-tag v-else type="info" size="small">停用</el-tag>
+            <CompatTag v-if="row.enabled" type="success" size="small">启用</CompatTag>
+            <CompatTag v-else type="info" size="small">停用</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="160" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="160" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" :icon="Edit" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="danger" :icon="DeleteIcon" @click="handleDelete(row)">删除</el-button>
+            <CompatButton link type="primary" icon="i-lucide-pencil" @click="openEdit(row)">编辑</CompatButton>
+            <CompatButton link type="danger" icon="i-lucide-trash-2" @click="handleDelete(row)">删除</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="500px" destroy-on-close>
-      <el-form :model="form" label-width="100px">
-        <el-form-item label="问题类型" required>
-          <el-input v-model="form.questionType" placeholder="如 SMARTBI_QUERY / FORECAST / DATA_EXPORT" />
-        </el-form-item>
-        <el-form-item label="单次成本">
-          <el-input-number v-model="form.quotaCost" :min="0" :max="100" style="width: 100%" />
-          <span style="font-size: 12px; color: #909399; margin-left: 8px">每次调用消耗的配额数</span>
-        </el-form-item>
-        <el-form-item label="每周限额">
-          <el-input-number v-model="form.weeklyLimit" :min="0" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="优先级">
-          <el-input-number v-model="form.priority" :min="0" :max="100" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="启用状态">
-          <el-switch v-model="form.enabled" />
-        </el-form-item>
-        <el-form-item label="说明">
-          <el-input v-model="form.description" type="textarea" :rows="3" placeholder="如 SmartBI 自然语言查询 - 每次扣 1, 每周 200" />
-        </el-form-item>
-      </el-form>
+    <CompatDialog v-model="dialogVisible" :title="dialogTitle" width="500px" destroy-on-close>
+      <CompatForm :model="form" label-width="100px">
+        <CompatFormItem label="问题类型" required>
+          <CompatInput v-model="form.questionType" placeholder="如 SMARTBI_QUERY / FORECAST / DATA_EXPORT" />
+        </CompatFormItem>
+        <CompatFormItem label="单次成本">
+          <CompatInputNumber v-model="form.quotaCost" :min="0" :max="100" style="width: 100%" />
+          <span style="font-size: 12px; color: var(--cs-muted); margin-left: 8px">每次调用消耗的配额数</span>
+        </CompatFormItem>
+        <CompatFormItem label="每周限额">
+          <CompatInputNumber v-model="form.weeklyLimit" :min="0" style="width: 100%" />
+        </CompatFormItem>
+        <CompatFormItem label="优先级">
+          <CompatInputNumber v-model="form.priority" :min="0" :max="100" style="width: 100%" />
+        </CompatFormItem>
+        <CompatFormItem label="启用状态">
+          <CompatSwitch v-model="form.enabled" />
+        </CompatFormItem>
+        <CompatFormItem label="说明">
+          <CompatInput v-model="form.description" type="textarea" :rows="3" placeholder="如 SmartBI 自然语言查询 - 每次扣 1, 每周 200" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSave">保存</el-button>
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="submitting" @click="handleSave">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -168,5 +180,5 @@ async function handleDelete(row: TableRow) {
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .header-left { display: flex; align-items: baseline; gap: 12px; }
 .page-title { font-size: 18px; font-weight: 600; }
-.data-count { font-size: 13px; color: #909399; }
+.data-count { font-size: 13px; color: var(--cs-muted); }
 </style>

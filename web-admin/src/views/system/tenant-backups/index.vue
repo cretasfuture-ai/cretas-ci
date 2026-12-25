@@ -2,30 +2,30 @@
   <div class="tenant-backups-page">
     <div class="page-header">
       <h2>工厂数据备份</h2>
-      <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
+      <CompatButton icon="i-lucide-refresh-cw" :loading="loading" @click="load">刷新</CompatButton>
     </div>
 
-    <el-alert type="info" :closable="false" show-icon class="intro">
+    <CompatAlert type="info" :closable="false" show-icon class="intro">
       <template #title>
         平台整库灾备每天自动进行，所有工厂都有，这里不显示。本页管理的是在它之上、按工厂单独开通的「工厂数据备份」：
         按套餐定时导出本厂数据、加密后存到异地，超过保留期自动清理。套餐跟合同走，只有平台能改，每次改动都会留痕。
       </template>
-    </el-alert>
+    </CompatAlert>
 
-    <el-card shadow="never">
+    <UCard>
       <div class="toolbar">
-        <el-input v-model="keyword" placeholder="按工厂编号或名称筛选" clearable class="search" />
-        <el-checkbox v-model="onlyEnabled">只看已开通</el-checkbox>
+        <CompatInput v-model="keyword" placeholder="按工厂编号或名称筛选" clearable class="search" />
+        <CompatCheckbox v-model="onlyEnabled">只看已开通</CompatCheckbox>
         <span class="muted">已开通 {{ enabledCount }} 个工厂；需关注 {{ attentionCount }} 个</span>
       </div>
-      <el-table v-loading="loading" :data="filtered" stripe border>
-        <el-table-column label="工厂" min-width="180">
+      <CompatTable :loading="loading" :data="filtered" stripe border>
+        <CompatTableColumn label="工厂" min-width="180">
           <template #default="{ row }">
             <div>{{ row.factoryName || '—' }}</div>
             <div class="muted sub">{{ row.factoryId }}</div>
           </template>
-        </el-table-column>
-        <el-table-column label="套餐" min-width="150">
+        </CompatTableColumn>
+        <CompatTableColumn label="套餐" min-width="150">
           <template #default="{ row }">
             <template v-if="row.plan && row.plan.enabled">
               <div>{{ planText(row.plan) }}</div>
@@ -36,137 +36,159 @@
             </template>
             <span v-else class="muted">{{ row.plan ? '已关闭' : '未开通' }}</span>
           </template>
-        </el-table-column>
-        <el-table-column label="最近一次成功" width="170">
+        </CompatTableColumn>
+        <CompatTableColumn label="最近一次成功" width="170">
           <template #default="{ row }">
             <div>{{ formatTime(row.lastSuccess?.startedAt) }}</div>
             <div v-if="row.lastSuccess" class="muted sub">{{ formatBytes(row.lastSuccess.encryptedBytes) }}</div>
           </template>
-        </el-table-column>
-        <el-table-column label="状态" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="状态" width="120">
           <template #default="{ row }">
-            <el-tooltip v-if="row.health === 'LAST_FAILED'" :content="row.lastRun?.errorMessage || ''" placement="top">
-              <el-tag type="danger" disable-transitions>最近失败</el-tag>
-            </el-tooltip>
-            <el-tag v-else :type="HEALTH[row.health as BackupHealth].type" disable-transitions>{{ HEALTH[row.health as BackupHealth].label }}</el-tag>
+            <CompatTooltip v-if="row.health === 'LAST_FAILED'" :content="row.lastRun?.errorMessage || ''" placement="top">
+              <CompatTag type="danger">最近失败</CompatTag>
+            </CompatTooltip>
+            <CompatTag v-else :type="HEALTH[row.health as BackupHealth].type">{{ HEALTH[row.health as BackupHealth].label }}</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="230" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="230" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">{{ row.plan ? '修改套餐' : '开通' }}</el-button>
-            <el-button link type="primary" :disabled="!row.plan?.enabled" @click="runNow(row)">立即备份</el-button>
-            <el-button link @click="openDetail(row)">记录</el-button>
+            <CompatButton link type="primary" @click="openEdit(row)">{{ row.plan ? '修改套餐' : '开通' }}</CompatButton>
+            <CompatButton link type="primary" :disabled="!row.plan?.enabled" @click="runNow(row)">立即备份</CompatButton>
+            <CompatButton link @click="openDetail(row)">记录</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- 修改套餐 -->
-    <el-dialog v-model="edit.visible" :title="`备份套餐 — ${edit.factoryName} (${edit.factoryId})`" width="560px">
-      <el-form label-width="110px">
-        <el-form-item label="开通">
-          <el-switch v-model="edit.form.enabled" active-text="开通" inactive-text="关闭" />
-        </el-form-item>
+    <CompatDialog v-model="edit.visible" :title="`备份套餐 — ${edit.factoryName} (${edit.factoryId})`" width="560px">
+      <CompatForm label-width="110px">
+        <CompatFormItem label="开通">
+          <CompatSwitch v-model="edit.form.enabled" active-text="开通" inactive-text="关闭" />
+        </CompatFormItem>
         <template v-if="edit.form.enabled">
-          <el-form-item label="备份频率">
-            <el-radio-group v-model="edit.form.frequency">
-              <el-radio-button value="DAILY">每天</el-radio-button>
-              <el-radio-button value="WEEKLY">每周</el-radio-button>
-              <el-radio-button value="MONTHLY">每月</el-radio-button>
-            </el-radio-group>
-          </el-form-item>
-          <el-form-item label="保留期">
-            <el-radio-group v-model="edit.form.retentionDays">
-              <el-radio-button v-for="d in RETENTION_OPTIONS" :key="d" :value="d">{{ retentionLabel(d) }}</el-radio-button>
-            </el-radio-group>
+          <CompatFormItem label="备份频率">
+            <CompatRadioGroup v-model="edit.form.frequency">
+              <CompatRadioButton value="DAILY">每天</CompatRadioButton>
+              <CompatRadioButton value="WEEKLY">每周</CompatRadioButton>
+              <CompatRadioButton value="MONTHLY">每月</CompatRadioButton>
+            </CompatRadioGroup>
+          </CompatFormItem>
+          <CompatFormItem label="保留期">
+            <CompatRadioGroup v-model="edit.form.retentionDays">
+              <CompatRadioButton v-for="d in RETENTION_OPTIONS" :key="d" :value="d">{{ retentionLabel(d) }}</CompatRadioButton>
+            </CompatRadioGroup>
             <div class="hint">同时保留约 {{ copiesKept }} 份，超过保留期的自动清理（最新一份始终保留）。</div>
-          </el-form-item>
-          <el-form-item label="附件原文件">
-            <el-switch v-model="edit.form.includeAttachments" active-text="一起备份" inactive-text="只存清单" />
+          </CompatFormItem>
+          <CompatFormItem label="附件原文件">
+            <CompatSwitch v-model="edit.form.includeAttachments" active-text="一起备份" inactive-text="只存清单" />
             <div class="hint">图片、录音等原文件可能比数据本身大很多，按合同约定开启。</div>
-          </el-form-item>
-          <el-form-item label="加密钥匙">
-            <el-radio-group v-model="edit.form.keyHolder">
-              <el-radio value="PLATFORM">平台钥匙（默认）</el-radio>
-              <el-radio value="CUSTOMER">客户自持钥匙</el-radio>
-            </el-radio-group>
-          </el-form-item>
-          <el-form-item v-if="edit.form.keyHolder === 'CUSTOMER'" label="客户公钥">
-            <el-input v-model="edit.form.customerRecipient" placeholder="age1 开头，共 62 位" />
-            <el-alert type="warning" :closable="false" show-icon class="key-warning">
+          </CompatFormItem>
+          <CompatFormItem label="加密钥匙">
+            <CompatRadioGroup v-model="edit.form.keyHolder">
+              <CompatRadio value="PLATFORM">平台钥匙（默认）</CompatRadio>
+              <CompatRadio value="CUSTOMER">客户自持钥匙</CompatRadio>
+            </CompatRadioGroup>
+          </CompatFormItem>
+          <CompatFormItem v-if="edit.form.keyHolder === 'CUSTOMER'" label="客户公钥">
+            <CompatInput v-model="edit.form.customerRecipient" placeholder="age1 开头，共 62 位" />
+            <CompatAlert type="warning" :closable="false" show-icon class="key-warning">
               <template #title>
                 用客户自己的钥匙加密后，平台也解不开；客户丢了私钥，这些备份就无法恢复。
                 客户可在自己的「数据备份」页面下载备份件。
               </template>
-            </el-alert>
+            </CompatAlert>
             <div v-if="edit.form.customerRecipient && !recipientValid" class="error-text">公钥格式不对：应以 age1 开头，共 62 位小写字母和数字。</div>
-          </el-form-item>
+          </CompatFormItem>
         </template>
-        <el-form-item label="修改原因" required>
-          <el-select v-model="edit.reasonKind" placeholder="请选择" class="full">
-            <el-option v-for="r in REASONS" :key="r" :label="r" :value="r" />
-          </el-select>
-          <el-input v-model="edit.reasonText" :placeholder="edit.reasonKind === '其他' ? '请说明原因' : '合同编号或补充说明（选填）'" class="reason-text" />
-        </el-form-item>
-      </el-form>
+        <CompatFormItem label="修改原因" required>
+          <CompatSelect v-model="edit.reasonKind" placeholder="请选择" class="full">
+            <CompatOption v-for="r in REASONS" :key="r" :label="r" :value="r" />
+          </CompatSelect>
+          <CompatInput v-model="edit.reasonText" :placeholder="edit.reasonKind === '其他' ? '请说明原因' : '合同编号或补充说明（选填）'" class="reason-text" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="edit.visible = false">取消</el-button>
-        <el-button type="primary" :loading="edit.saving" :disabled="!canSave" @click="save">保存</el-button>
+        <CompatButton @click="edit.visible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="edit.saving" :disabled="!canSave" @click="save">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- 记录 -->
-    <el-drawer v-model="detail.visible" :title="`备份记录 — ${detail.data?.factoryName || ''} (${detail.factoryId})`" size="760px">
-      <div v-loading="detail.loading">
+    <CompatDrawer v-model="detail.visible" :title="`备份记录 — ${detail.data?.factoryName || ''} (${detail.factoryId})`" size="760px">
+      <div class="loading-wrap" :aria-busy="detail.loading || undefined">
+        <div v-if="detail.loading" class="compat-loading-mask" aria-busy="true">
+          <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+        </div>
         <template v-if="detail.data">
           <h4>执行记录（最近 50 次）</h4>
-          <el-table :data="detail.data.runs" size="small" border>
-            <el-table-column label="开始" width="160"><template #default="{ row }">{{ formatTime(row.startedAt) }}</template></el-table-column>
-            <el-table-column label="触发" width="80"><template #default="{ row }">{{ triggerLabel(row.triggerSource) }}</template></el-table-column>
-            <el-table-column label="结果" width="80">
+          <CompatTable :data="detail.data.runs" size="small" border>
+            <CompatTableColumn label="开始" width="160"><template #default="{ row }">{{ formatTime(row.startedAt) }}</template></CompatTableColumn>
+            <CompatTableColumn label="触发" width="80"><template #default="{ row }">{{ triggerLabel(row.triggerSource) }}</template></CompatTableColumn>
+            <CompatTableColumn label="结果" width="80">
               <template #default="{ row }">
-                <el-tag size="small" disable-transitions :type="RUN_TAG[row.status as BackupRunStatus]">{{ RUN_STATUS_LABELS[row.status as BackupRunStatus] }}</el-tag>
+                <CompatTag size="small" :type="RUN_TAG[row.status as BackupRunStatus]">{{ RUN_STATUS_LABELS[row.status as BackupRunStatus] }}</CompatTag>
               </template>
-            </el-table-column>
-            <el-table-column label="大小" width="90"><template #default="{ row }">{{ formatBytes(row.encryptedBytes) }}</template></el-table-column>
-            <el-table-column label="说明" min-width="200">
+            </CompatTableColumn>
+            <CompatTableColumn label="大小" width="90"><template #default="{ row }">{{ formatBytes(row.encryptedBytes) }}</template></CompatTableColumn>
+            <CompatTableColumn label="说明" min-width="200">
               <template #default="{ row }">
                 <span v-if="row.errorMessage" class="error-text">{{ row.errorMessage }}</span>
                 <span v-else class="muted mono">{{ row.objectKey || '—' }}</span>
               </template>
-            </el-table-column>
-          </el-table>
+            </CompatTableColumn>
+          </CompatTable>
 
           <h4>异地现存备份件</h4>
-          <el-alert v-if="detail.data.storedError" type="error" :closable="false" :title="detail.data.storedError" />
-          <el-table v-else :data="detail.data.stored" size="small" border>
-            <el-table-column label="时间" width="160"><template #default="{ row }">{{ formatTime(row.takenAt) }}</template></el-table-column>
-            <el-table-column label="大小" width="100"><template #default="{ row }">{{ formatBytes(row.size) }}</template></el-table-column>
-            <el-table-column label="对象" min-width="260"><template #default="{ row }"><span class="mono">{{ row.key }}</span></template></el-table-column>
+          <CompatAlert v-if="detail.data.storedError" type="error" :closable="false" :title="detail.data.storedError" />
+          <CompatTable v-else :data="detail.data.stored" size="small" border>
+            <CompatTableColumn label="时间" width="160"><template #default="{ row }">{{ formatTime(row.takenAt) }}</template></CompatTableColumn>
+            <CompatTableColumn label="大小" width="100"><template #default="{ row }">{{ formatBytes(row.size) }}</template></CompatTableColumn>
+            <CompatTableColumn label="对象" min-width="260"><template #default="{ row }"><span class="mono">{{ row.key }}</span></template></CompatTableColumn>
             <template #empty><div class="muted">还没有备份件。</div></template>
-          </el-table>
+          </CompatTable>
 
           <h4>套餐改动记录</h4>
-          <el-table :data="detail.data.changes" size="small" border>
-            <el-table-column label="时间" width="160"><template #default="{ row }">{{ formatTime(row.changedAt) }}</template></el-table-column>
-            <el-table-column label="操作人" width="110">
+          <CompatTable :data="detail.data.changes" size="small" border>
+            <CompatTableColumn label="时间" width="160"><template #default="{ row }">{{ formatTime(row.changedAt) }}</template></CompatTableColumn>
+            <CompatTableColumn label="操作人" width="110">
               <template #default="{ row }">{{ row.actorType === 'SYSTEM' ? '系统' : `平台 #${row.actorId}` }}</template>
-            </el-table-column>
-            <el-table-column label="改动" min-width="220">
+            </CompatTableColumn>
+            <CompatTableColumn label="改动" min-width="220">
               <template #default="{ row }">{{ describeChange(row.beforePlan, row.afterPlan) }}</template>
-            </el-table-column>
-            <el-table-column label="原因" min-width="140"><template #default="{ row }">{{ row.reason || '—' }}</template></el-table-column>
-          </el-table>
+            </CompatTableColumn>
+            <CompatTableColumn label="原因" min-width="140"><template #default="{ row }">{{ row.reason || '—' }}</template></CompatTableColumn>
+          </CompatTable>
         </template>
       </div>
-    </el-drawer>
+    </CompatDrawer>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Refresh } from '@element-plus/icons-vue';
+import { useSystemFeedback } from '../systemFeedback';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCheckbox,
+  CompatDialog,
+  CompatDrawer,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatRadio,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
 import {
   FREQUENCY_LABELS,
   RETENTION_OPTIONS,
@@ -207,6 +229,8 @@ const RUN_TAG: Record<BackupRunStatus, TagType> = {
 
 const REASONS = ['新签合同', '合同变更', '合同到期', '客户申请', '其他'];
 const AGE_RECIPIENT = /^age1[02-9ac-hj-np-z]{58}$/;
+
+const { notify, confirmBox } = useSystemFeedback();
 
 const rows = ref<BackupFactoryRow[]>([]);
 const loading = ref(false);
@@ -296,7 +320,7 @@ async function save() {
       reason: reason.value,
     });
     if (res.success) {
-      ElMessage.success(`「${edit.factoryName}」的备份套餐已保存`);
+      notify.success(`「${edit.factoryName}」的备份套餐已保存`);
       edit.visible = false;
       await load();
     }
@@ -308,13 +332,13 @@ async function save() {
 async function runNow(row: BackupFactoryRow) {
   const name = row.factoryName || row.factoryId;
   try {
-    await ElMessageBox.confirm(`现在为「${name}」(${row.factoryId}) 执行一次备份？在后台进行，几分钟后在「记录」里查看结果。`,
+    await confirmBox(`现在为「${name}」(${row.factoryId}) 执行一次备份？在后台进行，几分钟后在「记录」里查看结果。`,
       '立即备份', { confirmButtonText: '开始', cancelButtonText: '取消' });
   } catch {
     return;
   }
   const res = await runTenantBackupNow(row.factoryId);
-  if (res.success) ElMessage.success(res.data || '已开始');
+  if (res.success) notify.success(res.data || '已开始');
 }
 
 // ------------------------------------------------------------------ 记录
@@ -369,10 +393,21 @@ onMounted(load);
 .intro { margin-bottom: 12px; }
 .toolbar { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
 .search { width: 240px; }
-.muted { color: #909399; }
+.loading-wrap { position: relative; }
+.compat-loading-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--cs-surface) 75%, transparent);
+  color: var(--cs-primary);
+}
+.muted { color: var(--cs-muted); }
 .sub { font-size: 12px; margin-top: 2px; }
 .mono { font-family: Consolas, monospace; font-size: 12px; }
-.hint { font-size: 12px; color: #909399; line-height: 1.5; width: 100%; }
+.hint { font-size: 12px; color: var(--cs-muted); line-height: 1.5; width: 100%; }
 .key-warning { margin-top: 8px; }
 .error-text { color: #f56c6c; font-size: 12px; }
 .full { width: 100%; }

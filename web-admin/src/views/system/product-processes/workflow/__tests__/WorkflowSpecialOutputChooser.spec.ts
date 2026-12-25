@@ -12,8 +12,8 @@ function mountChooser() {
     props: { visible: true },
     global: {
       stubs: {
-        'el-dialog': { template: '<div><slot /><slot name="footer" /></div>' },
-        'el-button': { template: '<button><slot /></button>' },
+        CompatDialog: { template: '<div><slot /><slot name="footer" /></div>' },
+        CompatButton: { template: '<button><slot /></button>' },
       },
     },
   });

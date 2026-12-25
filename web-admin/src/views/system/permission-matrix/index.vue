@@ -315,17 +315,17 @@ onMounted(() => {
 .pm-sub { margin: 2px 0; color: #606266; font-size: 12px; }
 .pm-summary { display: flex; gap: 16px; margin: 12px 0; font-size: 13px; }
 .pm-note { font-size: 12px; color: #606266; margin: 4px 0; }
-.pm-chip-off { margin-right: 6px; background: #f4f4f5; padding: 0 4px; border-radius: 3px; }
+.pm-chip-off { margin-right: 6px; background: var(--cs-surface-subtle); padding: 0 4px; border-radius: 3px; }
 .pm-error { color: #f56c6c; padding: 12px 0; }
-.pm-denied { color: #909399; padding: 24px 0; }
+.pm-denied { color: var(--cs-muted); padding: 24px 0; }
 .pm-table-wrap { overflow: auto; max-height: 70vh; }
 .pm-table { border-collapse: collapse; font-size: 12px; }
-.pm-table th, .pm-table td { border: 1px solid #ebeef5; padding: 4px 6px; text-align: center; white-space: nowrap; }
+.pm-table th, .pm-table td { border: 1px solid var(--cs-border); padding: 4px 6px; text-align: center; white-space: nowrap; }
 .pm-table thead th { position: sticky; top: 0; background: #fafafa; z-index: 1; }
 .pm-role-col { text-align: left; position: sticky; left: 0; background: #fff; }
-.pm-role-code { display: block; color: #909399; font-size: 10px; }
+.pm-role-code { display: block; color: var(--cs-muted); font-size: 10px; }
 .pm-module-col--off { color: #c0c4cc; text-decoration: line-through; }
-.pm-group-row td { background: #f5f7fa; text-align: left; font-weight: 600; }
+.pm-group-row td { background: var(--cs-surface-subtle); text-align: left; font-weight: 600; }
 .pm-cell--diff { background: #fdf6ec; }
 .pm-cell--fallback { outline: 1px dashed #e6a23c; }
 .pm-cell--override { background: #fef0f0; }
@@ -336,7 +336,7 @@ onMounted(() => {
 .pm-last-write { color: #67c23a; }
 .pm-cell--editable { cursor: pointer; }
 .pm-cell--editable:hover { outline: 1px solid var(--el-color-primary); }
-.pm-cell--readonly { cursor: not-allowed; color: #909399; background: #fafafa; }
+.pm-cell--readonly { cursor: not-allowed; color: var(--cs-muted); background: #fafafa; }
 .pm-editor { display: flex; gap: 4px; align-items: center; }
 .pm-editor select, .pm-editor input, .pm-editor button { font-size: 12px; }
 .pm-editor-reason { width: 120px; }

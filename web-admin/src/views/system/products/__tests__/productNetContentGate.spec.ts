@@ -27,7 +27,7 @@ describe('SKU 净含量必须大于 0 (客户端先拦)', () => {
     const gate = submit.indexOf('netContentGateMessage(netContentAmount.value, isSemiFinishedSku.value)');
     expect(gate).toBeGreaterThan(-1);
     const afterGate = submit.slice(gate, gate + 300);
-    expect(afterGate).toMatch(/ElMessage\.warning\(netContentMessage\);\s*return;/);
+    expect(afterGate).toMatch(/notify\.warning\(netContentMessage\);\s*return;/);
     // 闸必须在发请求 (post/put) 之前
     const firstRequest = submit.search(/await (post|put)\(/);
     expect(firstRequest).toBeGreaterThan(gate);

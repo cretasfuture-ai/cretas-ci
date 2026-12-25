@@ -7,6 +7,14 @@ import router from '@/router';
 // 就在文件加载阶段直接炸。⛔ 不改生产行为(echarts.ts 保留静态 import), 只替身
 // 词云插件本身。见 utils/echarts.ts 头部说明 + productionAnalysisHub.mount.spec.ts。
 vi.mock('echarts-wordcloud', () => ({}));
+vi.mock('@/views/system/systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 // 预热: 静态 import 5 个 hub 组件, 让 vitest 在**文件加载阶段**(不计入单条测试的
 // timeout)就转译完它们及其内嵌的真实大页面。router.push() 命中同一个模块时走缓存,

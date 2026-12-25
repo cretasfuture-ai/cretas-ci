@@ -42,14 +42,18 @@ vi.mock('@/api/request', () => ({
   put: (...args: unknown[]) => harness.put(...args),
   del: (...args: unknown[]) => harness.del(...args),
 }));
-vi.mock('element-plus', () => ({
-  ElMessage: {
-    success: (...a: unknown[]) => harness.success(...a),
-    error: (...a: unknown[]) => harness.error(...a),
-    warning: vi.fn(),
-    info: vi.fn(),
-  },
-  ElMessageBox: { confirm: (...a: unknown[]) => harness.confirm(...a) },
+vi.mock('../../systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: {
+      success: (...a: unknown[]) => harness.success(...a),
+      error: (...a: unknown[]) => harness.error(...a),
+      warning: vi.fn(),
+      info: vi.fn(),
+    },
+    confirmBox: (...a: unknown[]) => harness.confirm(...a),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 
 import GrantsPage from '../index.vue';
@@ -58,8 +62,8 @@ import GrantsPage from '../index.vue';
 
 const ROWS_KEY = 'stub-table-rows';
 
-const ElTableStub = defineComponent({
-  name: 'ElTable',
+const CompatTableStub = defineComponent({
+  name: 'CompatTable',
   props: { data: { type: Array, default: () => [] } },
   setup(props, { slots }) {
     provide(ROWS_KEY, computed(() => props.data));
@@ -68,8 +72,8 @@ const ElTableStub = defineComponent({
 });
 
 /** 每一行调用一次 scoped default slot, 把真实行内容渲染出来。 */
-const ElTableColumnStub = defineComponent({
-  name: 'ElTableColumn',
+const CompatTableColumnStub = defineComponent({
+  name: 'CompatTableColumn',
   props: { label: { type: String, default: '' } },
   setup(props, { slots }) {
     const rows = inject<ComputedRef<unknown[]>>(ROWS_KEY, computed(() => []));
@@ -78,9 +82,9 @@ const ElTableColumnStub = defineComponent({
   },
 });
 
-/** 开关 stub: 点一下就按 Element Plus 的语义 emit update:modelValue(!当前值)。 */
-const ElSwitchStub = defineComponent({
-  name: 'ElSwitch',
+/** 开关 stub: 点一下就按 CompatSwitch 的语义 emit update:modelValue(!当前值)。 */
+const CompatSwitchStub = defineComponent({
+  name: 'CompatSwitch',
   props: {
     modelValue: { type: Boolean, default: false },
     disabled: { type: Boolean, default: false },
@@ -98,8 +102,8 @@ const ElSwitchStub = defineComponent({
   },
 });
 
-const ElInputStub = defineComponent({
-  name: 'ElInput',
+const CompatInputStub = defineComponent({
+  name: 'CompatInput',
   props: { modelValue: { type: String, default: '' } },
   emits: ['update:modelValue'],
   setup(props, { emit }) {
@@ -111,8 +115,8 @@ const ElInputStub = defineComponent({
   },
 });
 
-const ElCheckboxStub = defineComponent({
-  name: 'ElCheckbox',
+const CompatCheckboxStub = defineComponent({
+  name: 'CompatCheckbox',
   props: { modelValue: { type: Boolean, default: false } },
   emits: ['update:modelValue'],
   setup(props, { emit, slots }) {
@@ -127,8 +131,8 @@ const ElCheckboxStub = defineComponent({
   },
 });
 
-const ElAlertStub = defineComponent({
-  name: 'ElAlert',
+const CompatAlertStub = defineComponent({
+  name: 'CompatAlert',
   props: { title: { type: String, default: '' } },
   setup(props, { slots }) {
     return () => h('div', { class: 'stub-alert' }, [props.title, slots.default?.()]);
@@ -143,16 +147,16 @@ const PassThrough = (name: string, tag = 'div') => defineComponent({
 });
 
 const stubs = {
-  ElTable: ElTableStub,
-  ElTableColumn: ElTableColumnStub,
-  ElSwitch: ElSwitchStub,
-  ElInput: ElInputStub,
-  ElCheckbox: ElCheckboxStub,
-  ElAlert: ElAlertStub,
-  ElCard: PassThrough('ElCard'),
-  ElTag: PassThrough('ElTag', 'span'),
-  ElTooltip: PassThrough('ElTooltip', 'span'),
-  ElButton: PassThrough('ElButton', 'button'),
+  CompatTable: CompatTableStub,
+  CompatTableColumn: CompatTableColumnStub,
+  CompatSwitch: CompatSwitchStub,
+  CompatInput: CompatInputStub,
+  CompatCheckbox: CompatCheckboxStub,
+  CompatAlert: CompatAlertStub,
+  UCard: PassThrough('UCard'),
+  CompatTag: PassThrough('CompatTag', 'span'),
+  CompatTooltip: PassThrough('CompatTooltip', 'span'),
+  CompatButton: PassThrough('CompatButton', 'button'),
 };
 
 // ── fixtures ─────────────────────────────────────────────────────────────
@@ -200,7 +204,7 @@ function overview(): FrontlineGrantsOverview {
 
 async function mountPage() {
   const wrapper = mount(GrantsPage, {
-    global: { stubs, directives: { loading: {} } },
+    global: { stubs },
   });
   await flushPromises();
   return wrapper;

@@ -2,8 +2,16 @@
 import { ref, computed, onMounted, nextTick } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
-import { ElMessage } from 'element-plus';
-import { Search, Printer, Select, Check } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatCheckbox,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInput,
+  CompatTag,
+} from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import QRCode from 'qrcode';
 import { ROLE_LABELS } from '@/utils/enumDisplay';
 
@@ -22,6 +30,7 @@ interface Employee {
 
 // ---------- state ----------
 const authStore = useAuthStore();
+const { notify } = useSystemFeedback();
 const factoryId = computed(() => authStore.factoryId);
 
 const loading = ref(false);
@@ -65,7 +74,7 @@ async function loadEmployees() {
     }
   } catch (error) {
     console.error('Failed to load employees:', error);
-    ElMessage.error('加载员工列表失败');
+    notify.error('加载员工列表失败');
   } finally {
     loading.value = false;
   }
@@ -128,7 +137,7 @@ function setCanvasRef(el: HTMLCanvasElement | null, empId: number) {
 
 async function generateBadges() {
   if (selectedEmployees.value.length === 0) {
-    ElMessage.warning('请先选择至少一名员工');
+    notify.warning('请先选择至少一名员工');
     return;
   }
 
@@ -156,13 +165,13 @@ async function generateBadges() {
     }
   }
 
-  ElMessage.success(`已生成 ${selectedEmployees.value.length} 张工牌`);
+  notify.success(`已生成 ${selectedEmployees.value.length} 张工牌`);
 }
 
 // ---------- printing ----------
 function handlePrint() {
   if (!badgesGenerated.value || selectedEmployees.value.length === 0) {
-    ElMessage.warning('请先生成工牌');
+    notify.warning('请先生成工牌');
     return;
   }
   window.print();
@@ -172,7 +181,7 @@ function handlePrint() {
 <template>
   <div class="page-container badge-generator-page">
     <!-- Header + controls (hidden when printing) -->
-    <el-card class="no-print">
+    <UCard class="no-print">
       <template #header>
         <div class="card-header">
           <span class="page-title">员工工牌生成</span>
@@ -180,39 +189,42 @@ function handlePrint() {
       </template>
 
       <!-- Factory name config -->
-      <el-form inline class="controls-form">
-        <el-form-item label="工厂名称">
-          <el-input
+      <CompatForm inline class="controls-form">
+        <CompatFormItem label="工厂名称">
+          <CompatInput
             v-model="factoryName"
             placeholder="显示在工牌上的名称"
             style="width: 200px"
           />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
 
       <!-- Search + actions -->
       <div class="toolbar">
-        <el-input
+        <CompatInput
           v-model="searchQuery"
           placeholder="搜索姓名、用户名或工号"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           clearable
           style="width: 280px"
         />
         <div class="toolbar-actions">
-          <el-button @click="toggleSelectAll">
-            <el-icon><Select /></el-icon>
+          <CompatButton @click="toggleSelectAll">
+            <CompatIcon icon="i-lucide-check-check" />
             {{ allFilteredSelected ? '取消全选' : '全选' }}
-          </el-button>
-          <el-button type="primary" @click="generateBadges" :disabled="selectedIds.size === 0">
-            <el-icon><Check /></el-icon>
+          </CompatButton>
+          <CompatButton type="primary" @click="generateBadges" :disabled="selectedIds.size === 0">
+            <CompatIcon icon="i-lucide-check" />
             生成工牌 ({{ selectedIds.size }})
-          </el-button>
+          </CompatButton>
         </div>
       </div>
 
       <!-- Employee list -->
-      <div v-loading="loading" class="employee-list">
+      <div class="employee-list">
+        <div v-if="loading" class="compat-loading-mask" aria-busy="true">
+          <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+        </div>
         <div v-if="filteredEmployees.length === 0 && !loading" class="empty-text">
           暂无员工数据
         </div>
@@ -223,12 +235,12 @@ function handlePrint() {
           :class="{ selected: isSelected(emp) }"
           @click="toggleSelect(emp)"
         >
-          <el-checkbox :model-value="isSelected(emp)" @click.stop @change="toggleSelect(emp)" />
+          <CompatCheckbox :model-value="isSelected(emp)" @click.stop @change="toggleSelect(emp)" />
           <div class="emp-info">
             <span class="emp-name">{{ emp.fullName || emp.username }}</span>
-            <el-tag v-if="emp.employeeCode" size="small" type="info" class="emp-code">
+            <CompatTag v-if="emp.employeeCode" size="small" type="info" class="emp-code">
               {{ emp.employeeCode }}
-            </el-tag>
+            </CompatTag>
             <span class="emp-role">{{ emp.roleDisplayName || getRoleText(emp.roleCode) }}</span>
             <span v-if="emp.departmentDisplayName" class="emp-dept">
               {{ emp.departmentDisplayName }}
@@ -236,15 +248,15 @@ function handlePrint() {
           </div>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- Badge preview (visible on screen and when printing) -->
     <div v-if="badgesGenerated && selectedEmployees.length > 0" class="badges-section">
       <div class="section-header no-print">
         <h3>工牌预览</h3>
-        <el-button type="success" :icon="Printer" @click="handlePrint">
+        <CompatButton type="success" icon="i-lucide-printer" @click="handlePrint">
           打印工牌
-        </el-button>
+        </CompatButton>
       </div>
 
       <div class="badges-grid" id="printable-badges">
@@ -307,16 +319,29 @@ function handlePrint() {
 
 /* Employee list */
 .employee-list {
+  position: relative;
   max-height: 400px;
   overflow-y: auto;
-  border: 1px solid var(--el-border-color-lighter);
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
+}
+
+.compat-loading-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--cs-surface) 75%, transparent);
+  color: var(--cs-primary);
+  font-size: 20px;
 }
 
 .empty-text {
   text-align: center;
   padding: 40px;
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
 }
 
 .employee-row {
@@ -326,18 +351,18 @@ function handlePrint() {
   padding: 10px 16px;
   cursor: pointer;
   transition: background-color 0.15s;
-  border-bottom: 1px solid var(--el-border-color-extra-light);
+  border-bottom: 1px solid var(--cs-border);
 
   &:last-child {
     border-bottom: none;
   }
 
   &:hover {
-    background-color: var(--el-fill-color-light);
+    background-color: var(--cs-surface-subtle);
   }
 
   &.selected {
-    background-color: var(--el-color-primary-light-9);
+    background-color: var(--cs-primary-soft);
   }
 }
 
@@ -358,18 +383,18 @@ function handlePrint() {
 }
 
 .emp-role {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 13px;
 }
 
 .emp-dept {
-  color: var(--el-text-color-placeholder);
+  color: color-mix(in srgb, var(--cs-muted) 65%, var(--cs-surface));
   font-size: 12px;
 
   &::before {
     content: '|';
     margin-right: 8px;
-    color: var(--el-border-color);
+    color: var(--cs-border);
   }
 }
 

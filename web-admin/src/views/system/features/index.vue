@@ -3,7 +3,23 @@ import { CS_TOKENS } from '@/styles/csTokens';
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  CompatButton,
+  CompatCheckbox,
+  CompatCheckboxGroup,
+  CompatDivider,
+  CompatDrawer,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatOption,
+  CompatRadio,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatSwitch,
+  CompatTag,
+} from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import {
   getFeatureConfigs, toggleModule, updateModuleConfig, initDefaultConfigs
 } from '@/api/factory';
@@ -13,6 +29,7 @@ import { getFactoryModuleMenuOptions } from '@/components/layout/factoryMenuVisi
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
+const { notify, confirmBox } = useSystemFeedback();
 const factoryId = computed(() => authStore.factoryId);
 const canWrite = computed(() => permissionStore.canWrite('system'));
 const isFactoryAccount = computed(() => authStore.isFactory);
@@ -144,11 +161,11 @@ async function loadData() {
     if (response.success && response.data) {
       configs.value = response.data;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载功能配置失败');
+      notify.error(response.message || '加载功能配置失败');
     }
   } catch (error) {
     console.error('加载功能配置失败:', error);
-    ElMessage.error('加载功能配置失败');
+    notify.error('加载功能配置失败');
   } finally {
     loading.value = false;
   }
@@ -157,7 +174,7 @@ async function loadData() {
 async function handleInitDefaults() {
   if (!factoryId.value) return;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       '将为当前工厂初始化所有默认功能模块配置，已有配置不会被覆盖。',
       '初始化默认配置',
       { confirmButtonText: '确定', cancelButtonText: '取消', type: 'info' }
@@ -166,13 +183,13 @@ async function handleInitDefaults() {
     const response = await initDefaultConfigs(factoryId.value);
     if (response.success && response.data) {
       configs.value = response.data;
-      ElMessage.success('默认配置初始化成功');
+      notify.success('默认配置初始化成功');
     } else if (response.success === false) {
-      ElMessage.error(response.message || '初始化失败');
+      notify.error(response.message || '初始化失败');
     }
   } catch (error) {
     if (error !== 'cancel') {
-      ElMessage.error('初始化失败');
+      notify.error('初始化失败');
     }
   } finally {
     loading.value = false;
@@ -184,10 +201,10 @@ async function handleToggle(config: FeatureConfig) {
   try {
     const response = await toggleModule(factoryId.value, config.moduleId, config.enabled);
     if (response.success) {
-      ElMessage.success(`${config.moduleName} 已${config.enabled ? '启用' : '禁用'}`);
+      notify.success(`${config.moduleName} 已${config.enabled ? '启用' : '禁用'}`);
     } else {
       config.enabled = !config.enabled;
-      ElMessage.error(response.message || '操作失败');
+      notify.error(response.message || '操作失败');
     }
   } catch (error) {
     // Revert on failure
@@ -226,13 +243,13 @@ async function saveConfig() {
       if (idx !== -1) {
         configs.value[idx].config = { ...editConfig.value };
       }
-      ElMessage.success('配置已保存');
+      notify.success('配置已保存');
       window.dispatchEvent(new CustomEvent('cretas:factory-features-updated', {
         detail: { factoryId: factoryId.value },
       }));
       drawerVisible.value = false;
     } else {
-      ElMessage.error(response.message || '保存失败');
+      notify.error(response.message || '保存失败');
     }
   } catch (error) {
     // Interceptor shows specific toast; dedupe fallback
@@ -248,7 +265,7 @@ function getModuleColor(moduleId: string): string {
     warehouse: '#67C23A',
     quality: '#E6A23C',
     procurement: '#F56C6C',
-    sales: '#909399',
+    sales: CS_TOKENS.muted,
     hr: '#b37feb',
     equipment: '#36cfc9',
     finance: '#ff85c0',
@@ -257,45 +274,51 @@ function getModuleColor(moduleId: string): string {
   };
   return colors[moduleId] || CS_TOKENS.primary;
 }
+
+function onPriorityInput(event: Event) {
+  editConfig.value.priority = Number((event.target as HTMLInputElement).value);
+}
 </script>
 
 <template>
   <div class="page-container">
     <!-- Header -->
-    <el-card class="header-card">
+    <UCard class="header-card">
       <div class="header-row">
         <div>
           <h2 class="page-title">功能模块配置</h2>
           <p class="page-desc">管理工厂功能模块的启用状态和详细配置。手机 App 登录后会自动使用最新配置。</p>
         </div>
         <div class="header-actions">
-          <el-tag type="info" size="large">工厂: {{ factoryId }}</el-tag>
-          <el-button
+          <CompatTag type="info" size="large">工厂: {{ factoryId }}</CompatTag>
+          <CompatButton
             v-if="canWrite && configs.length === 0"
             type="primary"
             @click="handleInitDefaults"
             :loading="loading"
           >
             初始化默认配置
-          </el-button>
+          </CompatButton>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- Module Cards Grid -->
-    <div v-loading="loading" class="module-grid">
-      <el-card
+    <div class="module-grid">
+      <div v-if="loading" class="compat-loading-mask" aria-busy="true">
+        <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+      </div>
+      <UCard
         v-for="config in configs"
         :key="config.moduleId"
         class="module-card"
         :class="{ 'is-disabled': !config.enabled }"
-        shadow="hover"
       >
         <div class="module-header">
           <div class="module-info">
             <div
               class="module-icon"
-              :style="{ backgroundColor: config.enabled ? getModuleColor(config.moduleId) : '#dcdfe6' }"
+              :style="{ backgroundColor: config.enabled ? getModuleColor(config.moduleId) : 'var(--cs-border)' }"
             >
               {{ config.moduleName.charAt(0) }}
             </div>
@@ -304,7 +327,7 @@ function getModuleColor(moduleId: string): string {
               <p class="module-desc">{{ moduleDescriptions[config.moduleId] || '' }}</p>
             </div>
           </div>
-          <el-switch
+          <CompatSwitch
             v-model="config.enabled"
             :disabled="!canWrite"
             @change="handleToggle(config)"
@@ -313,24 +336,24 @@ function getModuleColor(moduleId: string): string {
           />
         </div>
 
-        <el-divider />
+        <CompatDivider />
 
         <div class="module-stats">
           <div class="stat-item">
             <span class="stat-label">隐藏页面</span>
-            <el-tag size="small" :type="(config.config?.disabledScreens?.length || 0) > 0 ? 'warning' : 'success'">
+            <CompatTag size="small" :type="(config.config?.disabledScreens?.length || 0) > 0 ? 'warning' : 'success'">
               {{ config.config?.disabledScreens?.length || 0 }}
-            </el-tag>
+            </CompatTag>
           </div>
           <div class="stat-item">
             <span class="stat-label">快捷操作</span>
-            <el-tag size="small" type="info">
+            <CompatTag size="small" type="info">
               {{ config.config?.quickActions?.length || 0 }}
-            </el-tag>
+            </CompatTag>
           </div>
         </div>
 
-        <el-button
+        <CompatButton
           v-if="canWrite"
           type="primary"
           text
@@ -338,11 +361,11 @@ function getModuleColor(moduleId: string): string {
           @click="openConfigDrawer(config)"
         >
           配置详情 &rarr;
-        </el-button>
-      </el-card>
+        </CompatButton>
+      </UCard>
 
       <!-- Empty state -->
-      <el-empty
+      <CompatEmpty
         v-if="!loading && configs.length === 0"
         description="暂无功能配置，请点击「初始化默认配置」"
         class="empty-state"
@@ -350,7 +373,7 @@ function getModuleColor(moduleId: string): string {
     </div>
 
     <!-- Config Drawer -->
-    <el-drawer
+    <CompatDrawer
       v-model="drawerVisible"
       :title="`${editingModule?.moduleName || ''} — 详细配置`"
       size="480px"
@@ -360,11 +383,11 @@ function getModuleColor(moduleId: string): string {
         <div v-if="webMenuOptions.length" class="config-section">
           <h4>隐藏的网页子菜单</h4>
           <p class="section-hint">勾选后隐藏当前工厂的菜单入口，其他工厂不受影响；已有数据和操作权限保持不变。</p>
-          <el-checkbox-group v-model="editConfig.disabledMenuPaths">
-            <el-checkbox v-for="item in webMenuOptions" :key="item.path" :value="item.path">
+          <CompatCheckboxGroup v-model="editConfig.disabledMenuPaths" class="checkbox-list">
+            <CompatCheckbox v-for="item in webMenuOptions" :key="item.path" :value="item.path">
               {{ item.label }}
-            </el-checkbox>
-          </el-checkbox-group>
+            </CompatCheckbox>
+          </CompatCheckboxGroup>
         </div>
         <!-- Disabled Screens -->
         <div
@@ -373,16 +396,16 @@ function getModuleColor(moduleId: string): string {
         >
           <h4>隐藏的页面</h4>
           <p class="section-hint">勾选的页面将在手机 App 中隐藏</p>
-          <el-checkbox-group v-model="editConfig.disabledScreens">
-            <el-checkbox
+          <CompatCheckboxGroup v-model="editConfig.disabledScreens" class="checkbox-list">
+            <CompatCheckbox
               v-for="screen in moduleScreens[editingModule.moduleId]"
               :key="screen.id"
               :label="screen.id"
               :value="screen.id"
             >
               {{ screen.label }}
-            </el-checkbox>
-          </el-checkbox-group>
+            </CompatCheckbox>
+          </CompatCheckboxGroup>
         </div>
 
         <!-- Quick Actions -->
@@ -392,16 +415,16 @@ function getModuleColor(moduleId: string): string {
         >
           <h4>快捷操作</h4>
           <p class="section-hint">选中的操作将出现在手机 App 首页的快捷入口</p>
-          <el-checkbox-group v-model="editConfig.quickActions">
-            <el-checkbox
+          <CompatCheckboxGroup v-model="editConfig.quickActions" class="checkbox-list">
+            <CompatCheckbox
               v-for="action in moduleQuickActions[editingModule.moduleId]"
               :key="action.id"
               :label="action.id"
               :value="action.id"
             >
               {{ action.label }}
-            </el-checkbox>
-          </el-checkbox-group>
+            </CompatCheckbox>
+          </CompatCheckboxGroup>
         </div>
 
         <!-- Report Types (disabledReports) -->
@@ -411,16 +434,16 @@ function getModuleColor(moduleId: string): string {
         >
           <h4>禁用的报表类型</h4>
           <p class="section-hint">勾选的报表将在手机 App 的报表中心隐藏</p>
-          <el-checkbox-group v-model="editConfig.disabledReports">
-            <el-checkbox
+          <CompatCheckboxGroup v-model="editConfig.disabledReports" class="checkbox-list">
+            <CompatCheckbox
               v-for="report in moduleReportTypes[editingModule.moduleId]"
               :key="report.id"
               :label="report.id"
               :value="report.id"
             >
               {{ report.label }}
-            </el-checkbox>
-          </el-checkbox-group>
+            </CompatCheckbox>
+          </CompatCheckboxGroup>
         </div>
 
         <!-- Production Mode (only for 'production' module) -->
@@ -430,73 +453,85 @@ function getModuleColor(moduleId: string): string {
         >
           <h4>生产模式</h4>
           <p class="section-hint">选择工厂的生产组织模式，影响签到/报工/任务的绑定维度</p>
-          <el-radio-group v-model="editConfig.mode" class="mode-radio-group">
-            <el-radio value="BATCH">
+          <CompatRadioGroup :model-value="editConfig.mode as string | undefined" class="mode-radio-group" @update:model-value="(val) => { editConfig.mode = val }">
+            <CompatRadio value="BATCH">
               <div class="mode-option">
                 <strong>批次模式</strong>
                 <span class="mode-desc">默认 — 按批次组织签到和报工</span>
               </div>
-            </el-radio>
-            <el-radio value="PROCESS">
+            </CompatRadio>
+            <CompatRadio value="PROCESS">
               <div class="mode-option">
                 <strong>工序模式</strong>
                 <span class="mode-desc">按工序任务组织，支持累计报工和审批</span>
               </div>
-            </el-radio>
-            <el-radio value="ORDER" disabled>
+            </CompatRadio>
+            <CompatRadio value="ORDER" disabled>
               <div class="mode-option">
                 <strong>订单模式</strong>
                 <span class="mode-desc">按客户订单排产（暂未开放）</span>
               </div>
-            </el-radio>
-          </el-radio-group>
+            </CompatRadio>
+          </CompatRadioGroup>
 
           <template v-if="editConfig.mode === 'PROCESS'">
-            <el-divider />
+            <CompatDivider />
             <h4>工序模式配置</h4>
-            <el-form label-width="120px" size="small">
-              <el-form-item label="累计报工">
-                <el-switch v-model="editConfig.cumulativeReporting" />
-              </el-form-item>
-              <el-form-item label="完成规则">
-                <el-select v-model="editConfig.completionRule" style="width: 100%">
-                  <el-option value="manual_with_prompt" label="达标后手动确认" />
-                  <el-option value="auto" label="自动完成" />
-                  <el-option value="manual" label="手动完成" />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="报工间隔">
-                <el-select v-model="editConfig.reportingInterval" style="width: 100%">
-                  <el-option value="hourly" label="每小时" />
-                  <el-option value="shift" label="每班次" />
-                  <el-option value="daily" label="每日" />
-                </el-select>
-              </el-form-item>
-            </el-form>
+            <CompatForm label-width="120px" size="small">
+              <CompatFormItem label="累计报工">
+                <CompatSwitch :model-value="Boolean(editConfig.cumulativeReporting)" @update:model-value="(val) => { editConfig.cumulativeReporting = Boolean(val) }" />
+              </CompatFormItem>
+              <CompatFormItem label="完成规则">
+                <CompatSelect :model-value="editConfig.completionRule as string | undefined" style="width: 100%" @update:model-value="(val) => { editConfig.completionRule = val }">
+                  <CompatOption value="manual_with_prompt" label="达标后手动确认" />
+                  <CompatOption value="auto" label="自动完成" />
+                  <CompatOption value="manual" label="手动完成" />
+                </CompatSelect>
+              </CompatFormItem>
+              <CompatFormItem label="报工间隔">
+                <CompatSelect :model-value="editConfig.reportingInterval as string | undefined" style="width: 100%" @update:model-value="(val) => { editConfig.reportingInterval = val }">
+                  <CompatOption value="hourly" label="每小时" />
+                  <CompatOption value="shift" label="每班次" />
+                  <CompatOption value="daily" label="每日" />
+                </CompatSelect>
+              </CompatFormItem>
+            </CompatForm>
           </template>
         </div>
 
         <!-- Priority -->
         <div class="config-section">
-          <h4>模块优先级</h4>
+          <h4 id="module-priority-label">模块优先级</h4>
           <p class="section-hint">数值越大，在手机 App 中排序越靠前（1-10）</p>
-          <el-slider
-            v-model="editConfig.priority"
-            :min="1"
-            :max="10"
-            :step="1"
-            show-stops
-            :marks="{ 1: '1', 5: '5', 10: '10' }"
-          />
+          <div class="priority-slider">
+            <div class="priority-slider-row">
+              <input
+                type="range"
+                class="priority-range"
+                :value="editConfig.priority ?? 1"
+                :min="1"
+                :max="10"
+                :step="1"
+                aria-labelledby="module-priority-label"
+                @input="onPriorityInput"
+              />
+              <span class="priority-value">{{ editConfig.priority ?? 1 }}</span>
+            </div>
+            <div class="priority-marks" aria-hidden="true">
+              <span class="mark-start">1</span>
+              <span class="mark-mid">5</span>
+              <span class="mark-end">10</span>
+            </div>
+          </div>
         </div>
 
         <!-- Save -->
         <div class="drawer-footer">
-          <el-button @click="drawerVisible = false">取消</el-button>
-          <el-button type="primary" :loading="saving" @click="saveConfig">保存配置</el-button>
+          <CompatButton @click="drawerVisible = false">取消</CompatButton>
+          <CompatButton type="primary" :loading="saving" @click="saveConfig">保存配置</CompatButton>
         </div>
       </div>
-    </el-drawer>
+    </CompatDrawer>
   </div>
 </template>
 
@@ -522,7 +557,7 @@ function getModuleColor(moduleId: string): string {
 
 .page-desc {
   margin: 0;
-  color: #909399;
+  color: var(--cs-muted);
   font-size: 14px;
 }
 
@@ -533,14 +568,31 @@ function getModuleColor(moduleId: string): string {
 }
 
 .module-grid {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: 16px;
   min-height: 200px;
 }
 
+.compat-loading-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--cs-surface) 72%, transparent);
+  color: var(--cs-primary);
+  font-size: 24px;
+}
+
 .module-card {
-  transition: opacity 0.3s;
+  transition: opacity 0.3s, box-shadow 0.2s;
+
+  &:hover {
+    box-shadow: var(--cs-shadow);
+  }
 
   &.is-disabled {
     opacity: 0.6;
@@ -580,7 +632,7 @@ function getModuleColor(moduleId: string): string {
 .module-desc {
   margin: 4px 0 0 0;
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .module-stats {
@@ -596,7 +648,7 @@ function getModuleColor(moduleId: string): string {
 
 .stat-label {
   font-size: 13px;
-  color: #606266;
+  color: var(--cs-muted);
 }
 
 .config-btn {
@@ -624,12 +676,13 @@ function getModuleColor(moduleId: string): string {
 .section-hint {
   margin: 0 0 12px 0;
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 
-.el-checkbox {
-  display: block;
-  margin-bottom: 8px;
+.checkbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .drawer-footer {
@@ -637,18 +690,14 @@ function getModuleColor(moduleId: string): string {
   justify-content: flex-end;
   gap: 8px;
   padding-top: 20px;
-  border-top: 1px solid #ebeef5;
+  border-top: 1px solid var(--cs-border);
 }
 
 .mode-radio-group {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 12px;
-
-  .el-radio {
-    height: auto;
-    margin-right: 0;
-  }
 }
 
 .mode-option {
@@ -659,7 +708,56 @@ function getModuleColor(moduleId: string): string {
 
 .mode-desc {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   font-weight: normal;
+}
+
+.priority-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.priority-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.priority-range {
+  flex: 1;
+  accent-color: var(--cs-primary);
+}
+
+.priority-value {
+  min-width: 24px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cs-text);
+}
+
+.priority-marks {
+  position: relative;
+  height: 16px;
+  margin-right: 36px;
+  font-size: 12px;
+  color: var(--cs-muted);
+
+  .mark-start {
+    position: absolute;
+    left: 0;
+  }
+
+  .mark-mid {
+    position: absolute;
+    left: 44.44%;
+    transform: translateX(-50%);
+  }
+
+  .mark-end {
+    position: absolute;
+    right: 0;
+  }
 }
 </style>

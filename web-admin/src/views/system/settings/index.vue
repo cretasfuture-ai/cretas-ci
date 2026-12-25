@@ -3,14 +3,31 @@ import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, put } from '@/api/request';
-import { ElMessage } from 'element-plus';
-import { Setting, Bell, Lock, Monitor, Coin, Odometer, Stamp } from '@element-plus/icons-vue';
+import { useSystemFeedback } from '../systemFeedback';
+import {
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDivider,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+  CompatTabPane,
+  CompatTabs,
+  CompatTag,
+  CompatTimeSelect,
+} from '@/components/compat';
 import ApprovalPolicySettings from '@/components/approval/ApprovalPolicySettings.vue';
 import ApprovalPermissionMatrix from '@/components/approval/ApprovalPermissionMatrix.vue';
 import FactoryOnboardingPolicyEditor from '@/views/platform/factory-onboarding/FactoryOnboardingPolicyEditor.vue';
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
+const { notify } = useSystemFeedback();
 const factoryId = computed(() => authStore.factoryId);
 // 审批规则 (允许本人审批 / 改价阈值): 后端只许工厂超管 / 权限管理员改, 其他角色不显示这一页
 const canEditApprovalPolicy = computed(() => authStore.hasRole(['factory_super_admin', 'permission_admin']));
@@ -48,13 +65,13 @@ const securitySettings = ref({
 });
 
 // 成本设置
-const laborHourlyRate = ref<number | null>(null);
+const laborHourlyRate = ref<number | null | undefined>(null);
 
 // 生产设置 (FactorySettingsDTO.ProductionSettings)
 // PUT /settings/production merges supplied fields and retains omitted settings.
 const productionSettings = ref<Record<string, unknown>>({});
 // 超收容差: 后端存【小数】(0.30), 这里给用户录【百分比】(30) —— 与毛利红线页同一约定。
-const yieldOverReceiptTolerancePct = ref<number | null>(null);
+const yieldOverReceiptTolerancePct = ref<number | null | undefined>(null);
 
 // 系统状态
 const systemStatus = ref({
@@ -88,7 +105,7 @@ async function loadSettings() {
         securitySettings.value = { ...securitySettings.value, ...response.data.security };
       }
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载设置失败');
+      notify.error(response.message || '加载设置失败');
     }
   } catch {
     // Settings may not be initialized yet — use defaults silently
@@ -109,7 +126,7 @@ async function loadSystemStatus() {
         databaseSize: response.data.databaseSize || ''
       };
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载系统状态失败');
+      notify.error(response.message || '加载系统状态失败');
     }
   } catch {
     // Use defaults — system status is non-critical
@@ -123,9 +140,9 @@ async function saveBasicSettings() {
   try {
     const response = await put(`/${factoryId.value}/settings/basic`, basicSettings.value);
     if (response.success) {
-      ElMessage.success('基础设置已保存');
+      notify.success('基础设置已保存');
     } else {
-      ElMessage.error(response.message || '保存失败');
+      notify.error(response.message || '保存失败');
     }
   } catch (error) {
     // Interceptor shows specific toast; dedupe fallback
@@ -142,9 +159,9 @@ async function saveNotificationSettings() {
   try {
     const response = await put(`/${factoryId.value}/settings/notification`, notificationSettings.value);
     if (response.success) {
-      ElMessage.success('通知设置已保存');
+      notify.success('通知设置已保存');
     } else {
-      ElMessage.error(response.message || '保存失败');
+      notify.error(response.message || '保存失败');
     }
   } catch (error) {
     // Interceptor shows specific toast; dedupe fallback
@@ -161,9 +178,9 @@ async function saveSecuritySettings() {
   try {
     const response = await put(`/${factoryId.value}/settings/security`, securitySettings.value);
     if (response.success) {
-      ElMessage.success('安全设置已保存');
+      notify.success('安全设置已保存');
     } else {
-      ElMessage.error(response.message || '保存失败');
+      notify.error(response.message || '保存失败');
     }
   } catch (error) {
     // Interceptor shows specific toast; dedupe fallback
@@ -180,7 +197,7 @@ async function loadCostSettings() {
     if (response.success && response.data) {
       laborHourlyRate.value = response.data.laborHourlyRate ?? null;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载成本设置失败');
+      notify.error(response.message || '加载成本设置失败');
     }
   } catch {
     // Use defaults — cost settings may not be initialized yet
@@ -200,7 +217,7 @@ async function loadProductionSettings() {
       yieldOverReceiptTolerancePct.value =
         rate == null ? null : Number((Number(rate) * 100).toFixed(4));
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载生产设置失败');
+      notify.error(response.message || '加载生产设置失败');
     }
   } catch {
     // Production settings may not be initialized yet — leave blank, backend default applies
@@ -219,10 +236,10 @@ async function saveProductionSettings() {
       yieldOverReceiptTolerance: pct == null ? null : Number((pct / 100).toFixed(6)),
     });
     if (response.success) {
-      ElMessage.success('生产设置已保存');
+      notify.success('生产设置已保存');
       await loadProductionSettings();
     } else {
-      ElMessage.error(response.message || '保存失败');
+      notify.error(response.message || '保存失败');
     }
   } catch (error) {
     // Interceptor shows specific toast; dedupe fallback
@@ -238,13 +255,13 @@ async function saveCostSettings() {
   saving.value = true;
   try {
     const response = await put(`/${factoryId.value}/config/cost-settings`, {
-      laborHourlyRate: laborHourlyRate.value
+      laborHourlyRate: laborHourlyRate.value ?? null
     });
     if (response.success) {
-      ElMessage.success('工时单价已保存');
+      notify.success('工时单价已保存');
       await loadCostSettings();
     } else {
-      ElMessage.error(response.message || '保存失败');
+      notify.error(response.message || '保存失败');
     }
   } catch (error) {
     // Interceptor shows specific toast; dedupe fallback
@@ -257,50 +274,53 @@ async function saveCostSettings() {
 
 <template>
   <div class="page-wrapper">
-    <el-card class="page-card" shadow="never">
+    <UCard class="page-card">
       <template #header>
         <div class="card-header">
           <span class="page-title">系统设置</span>
         </div>
       </template>
 
-      <el-tabs v-model="activeTab" class="settings-tabs">
+      <CompatTabs v-model="activeTab" class="settings-tabs">
         <!-- 基础设置 -->
-        <el-tab-pane name="basic">
+        <CompatTabPane name="basic">
           <template #label>
             <span class="tab-label">
-              <el-icon><Setting /></el-icon>
+              <UIcon name="i-lucide-settings" />
               基础设置
             </span>
           </template>
 
-          <div class="settings-section" v-loading="loading">
-            <el-form :model="basicSettings" label-width="120px" style="max-width: 600px">
-              <el-form-item label="工厂名称">
-                <el-input v-model="basicSettings.factoryName" placeholder="请输入工厂名称" />
-              </el-form-item>
-              <el-form-item label="时区">
-                <el-select v-model="basicSettings.timezone" style="width: 100%">
-                  <el-option label="中国标准时间 (UTC+8)" value="Asia/Shanghai" />
-                  <el-option label="日本标准时间 (UTC+9)" value="Asia/Tokyo" />
-                  <el-option label="韩国标准时间 (UTC+9)" value="Asia/Seoul" />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="语言">
-                <el-select v-model="basicSettings.language" style="width: 100%">
-                  <el-option label="简体中文" value="zh-CN" />
-                  <el-option label="English" value="en-US" />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="日期格式">
-                <el-select v-model="basicSettings.dateFormat" style="width: 100%">
-                  <el-option label="YYYY-MM-DD" value="YYYY-MM-DD" />
-                  <el-option label="DD/MM/YYYY" value="DD/MM/YYYY" />
-                  <el-option label="MM/DD/YYYY" value="MM/DD/YYYY" />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="工作开始时间">
-                <el-time-select
+          <div class="settings-section loading-wrap" :aria-busy="loading || undefined">
+            <div v-if="loading" class="compat-loading-mask" aria-busy="true">
+              <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+            </div>
+            <CompatForm :model="basicSettings" label-width="120px" style="max-width: 600px">
+              <CompatFormItem label="工厂名称">
+                <CompatInput v-model="basicSettings.factoryName" placeholder="请输入工厂名称" />
+              </CompatFormItem>
+              <CompatFormItem label="时区">
+                <CompatSelect v-model="basicSettings.timezone" style="width: 100%">
+                  <CompatOption label="中国标准时间 (UTC+8)" value="Asia/Shanghai" />
+                  <CompatOption label="日本标准时间 (UTC+9)" value="Asia/Tokyo" />
+                  <CompatOption label="韩国标准时间 (UTC+9)" value="Asia/Seoul" />
+                </CompatSelect>
+              </CompatFormItem>
+              <CompatFormItem label="语言">
+                <CompatSelect v-model="basicSettings.language" style="width: 100%">
+                  <CompatOption label="简体中文" value="zh-CN" />
+                  <CompatOption label="English" value="en-US" />
+                </CompatSelect>
+              </CompatFormItem>
+              <CompatFormItem label="日期格式">
+                <CompatSelect v-model="basicSettings.dateFormat" style="width: 100%">
+                  <CompatOption label="YYYY-MM-DD" value="YYYY-MM-DD" />
+                  <CompatOption label="DD/MM/YYYY" value="DD/MM/YYYY" />
+                  <CompatOption label="MM/DD/YYYY" value="MM/DD/YYYY" />
+                </CompatSelect>
+              </CompatFormItem>
+              <CompatFormItem label="工作开始时间">
+                <CompatTimeSelect
                   v-model="basicSettings.workStartTime"
                   :max-time="basicSettings.workEndTime"
                   placeholder="选择时间"
@@ -309,9 +329,9 @@ async function saveCostSettings() {
                   end="12:00"
                   style="width: 100%"
                 />
-              </el-form-item>
-              <el-form-item label="工作结束时间">
-                <el-time-select
+              </CompatFormItem>
+              <CompatFormItem label="工作结束时间">
+                <CompatTimeSelect
                   v-model="basicSettings.workEndTime"
                   :min-time="basicSettings.workStartTime"
                   placeholder="选择时间"
@@ -320,131 +340,137 @@ async function saveCostSettings() {
                   end="23:00"
                   style="width: 100%"
                 />
-              </el-form-item>
-              <el-form-item>
-                <el-button type="primary" :loading="saving" @click="saveBasicSettings" :disabled="!canWrite">
+              </CompatFormItem>
+              <CompatFormItem>
+                <CompatButton type="primary" :loading="saving" @click="saveBasicSettings" :disabled="!canWrite">
                   保存设置
-                </el-button>
-              </el-form-item>
-            </el-form>
+                </CompatButton>
+              </CompatFormItem>
+            </CompatForm>
           </div>
-        </el-tab-pane>
+        </CompatTabPane>
 
         <!-- 通知设置 -->
-        <el-tab-pane name="notification">
+        <CompatTabPane name="notification">
           <template #label>
             <span class="tab-label">
-              <el-icon><Bell /></el-icon>
+              <UIcon name="i-lucide-bell" />
               通知设置
             </span>
           </template>
 
-          <div class="settings-section" v-loading="loading">
-            <el-form :model="notificationSettings" label-width="150px" style="max-width: 600px">
-              <el-form-item label="邮件通知">
-                <el-switch v-model="notificationSettings.emailNotification" />
+          <div class="settings-section loading-wrap" :aria-busy="loading || undefined">
+            <div v-if="loading" class="compat-loading-mask" aria-busy="true">
+              <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+            </div>
+            <CompatForm :model="notificationSettings" label-width="150px" style="max-width: 600px">
+              <CompatFormItem label="邮件通知">
+                <CompatSwitch v-model="notificationSettings.emailNotification" />
                 <span class="form-tip">接收系统邮件通知</span>
-              </el-form-item>
-              <el-form-item label="短信通知">
-                <el-switch v-model="notificationSettings.smsNotification" />
+              </CompatFormItem>
+              <CompatFormItem label="短信通知">
+                <CompatSwitch v-model="notificationSettings.smsNotification" />
                 <span class="form-tip">接收短信提醒（可能产生费用）</span>
-              </el-form-item>
-              <el-form-item label="告警通知">
-                <el-switch v-model="notificationSettings.alertNotification" />
+              </CompatFormItem>
+              <CompatFormItem label="告警通知">
+                <CompatSwitch v-model="notificationSettings.alertNotification" />
                 <span class="form-tip">接收设备告警通知</span>
-              </el-form-item>
-              <el-form-item label="维护提醒">
-                <el-switch v-model="notificationSettings.maintenanceReminder" />
+              </CompatFormItem>
+              <CompatFormItem label="维护提醒">
+                <CompatSwitch v-model="notificationSettings.maintenanceReminder" />
                 <span class="form-tip">设备维护到期提醒</span>
-              </el-form-item>
-              <el-form-item label="提前提醒天数">
-                <el-input-number v-model="notificationSettings.reminderDays" :min="1" :max="30" />
+              </CompatFormItem>
+              <CompatFormItem label="提前提醒天数">
+                <CompatInputNumber v-model="notificationSettings.reminderDays" :min="1" :max="30" />
                 <span class="form-tip">维护到期前几天提醒</span>
-              </el-form-item>
-              <el-form-item>
-                <el-button type="primary" :loading="saving" @click="saveNotificationSettings" :disabled="!canWrite">
+              </CompatFormItem>
+              <CompatFormItem>
+                <CompatButton type="primary" :loading="saving" @click="saveNotificationSettings" :disabled="!canWrite">
                   保存设置
-                </el-button>
-              </el-form-item>
-            </el-form>
+                </CompatButton>
+              </CompatFormItem>
+            </CompatForm>
           </div>
-        </el-tab-pane>
+        </CompatTabPane>
 
         <!-- 安全设置 -->
-        <el-tab-pane name="security">
+        <CompatTabPane name="security">
           <template #label>
             <span class="tab-label">
-              <el-icon><Lock /></el-icon>
+              <UIcon name="i-lucide-lock" />
               安全设置
             </span>
           </template>
 
-          <div class="settings-section" v-loading="loading">
-            <el-form :model="securitySettings" label-width="150px" style="max-width: 600px">
-              <el-form-item label="密码最小长度">
-                <el-input-number v-model="securitySettings.passwordMinLength" :min="6" :max="20" />
-              </el-form-item>
-              <el-form-item label="要求包含大写字母">
-                <el-switch v-model="securitySettings.passwordRequireUppercase" />
-              </el-form-item>
-              <el-form-item label="要求包含数字">
-                <el-switch v-model="securitySettings.passwordRequireNumber" />
-              </el-form-item>
-              <el-form-item label="最大登录尝试次数">
-                <el-input-number v-model="securitySettings.maxLoginAttempts" :min="3" :max="10" />
+          <div class="settings-section loading-wrap" :aria-busy="loading || undefined">
+            <div v-if="loading" class="compat-loading-mask" aria-busy="true">
+              <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+            </div>
+            <CompatForm :model="securitySettings" label-width="150px" style="max-width: 600px">
+              <CompatFormItem label="密码最小长度">
+                <CompatInputNumber v-model="securitySettings.passwordMinLength" :min="6" :max="20" />
+              </CompatFormItem>
+              <CompatFormItem label="要求包含大写字母">
+                <CompatSwitch v-model="securitySettings.passwordRequireUppercase" />
+              </CompatFormItem>
+              <CompatFormItem label="要求包含数字">
+                <CompatSwitch v-model="securitySettings.passwordRequireNumber" />
+              </CompatFormItem>
+              <CompatFormItem label="最大登录尝试次数">
+                <CompatInputNumber v-model="securitySettings.maxLoginAttempts" :min="3" :max="10" />
                 <span class="form-tip">超过次数后锁定账户</span>
-              </el-form-item>
-              <el-form-item>
-                <el-button type="primary" :loading="saving" @click="saveSecuritySettings" :disabled="!canWrite">
+              </CompatFormItem>
+              <CompatFormItem>
+                <CompatButton type="primary" :loading="saving" @click="saveSecuritySettings" :disabled="!canWrite">
                   保存设置
-                </el-button>
-              </el-form-item>
-            </el-form>
+                </CompatButton>
+              </CompatFormItem>
+            </CompatForm>
           </div>
-        </el-tab-pane>
+        </CompatTabPane>
 
         <!-- 系统状态 -->
-        <el-tab-pane name="status">
+        <CompatTabPane name="status">
           <template #label>
             <span class="tab-label">
-              <el-icon><Monitor /></el-icon>
+              <UIcon name="i-lucide-monitor" />
               系统状态
             </span>
           </template>
 
           <div class="settings-section">
-            <el-descriptions :column="1" border style="max-width: 600px">
-              <el-descriptions-item label="系统版本">
+            <CompatDescriptions :column="1" border style="max-width: 600px">
+              <CompatDescriptionsItem label="系统版本">
                 {{ systemStatus.version }}
-              </el-descriptions-item>
-              <el-descriptions-item label="服务器状态">
-                <el-tag :type="systemStatus.serverStatus === 'running' ? 'success' : 'danger'">
+              </CompatDescriptionsItem>
+              <CompatDescriptionsItem label="服务器状态">
+                <CompatTag :type="systemStatus.serverStatus === 'running' ? 'success' : 'danger'">
                   {{ systemStatus.serverStatus === 'running' ? '运行中' : '异常' }}
-                </el-tag>
-              </el-descriptions-item>
-              <el-descriptions-item label="上次备份">
+                </CompatTag>
+              </CompatDescriptionsItem>
+              <CompatDescriptionsItem label="上次备份">
                 {{ systemStatus.lastBackup || '暂无备份记录' }}
-              </el-descriptions-item>
-              <el-descriptions-item label="数据库大小">
+              </CompatDescriptionsItem>
+              <CompatDescriptionsItem label="数据库大小">
                 {{ systemStatus.databaseSize || '-' }}
-              </el-descriptions-item>
-            </el-descriptions>
+              </CompatDescriptionsItem>
+            </CompatDescriptions>
           </div>
-        </el-tab-pane>
+        </CompatTabPane>
 
         <!-- 成本设置 -->
-        <el-tab-pane name="cost">
+        <CompatTabPane name="cost">
           <template #label>
             <span class="tab-label">
-              <el-icon><Coin /></el-icon>
+              <UIcon name="i-lucide-coins" />
               成本设置
             </span>
           </template>
 
           <div class="settings-section">
-            <el-form label-width="160px" style="max-width: 600px">
-              <el-form-item label="工时单价 (¥/工时)">
-                <el-input-number
+            <CompatForm label-width="160px" style="max-width: 600px">
+              <CompatFormItem label="工时单价 (¥/工时)">
+                <CompatInputNumber
                   v-model="laborHourlyRate"
                   :min="0.01"
                   :precision="2"
@@ -452,32 +478,32 @@ async function saveCostSettings() {
                   placeholder="按默认 26"
                   style="width: 200px"
                 />
-                <div v-if="laborHourlyRate === null" class="form-tip" style="margin-left: 0; margin-top: 6px; display: block">
+                <div v-if="laborHourlyRate == null" class="form-tip" style="margin-left: 0; margin-top: 6px; display: block">
                   未配置时按默认 ¥26/工时计入人工成本
                 </div>
-              </el-form-item>
-              <el-form-item>
-                <el-button type="primary" :loading="saving" @click="saveCostSettings" :disabled="!canWrite">
+              </CompatFormItem>
+              <CompatFormItem>
+                <CompatButton type="primary" :loading="saving" @click="saveCostSettings" :disabled="!canWrite">
                   保存设置
-                </el-button>
-              </el-form-item>
-            </el-form>
+                </CompatButton>
+              </CompatFormItem>
+            </CompatForm>
           </div>
-        </el-tab-pane>
+        </CompatTabPane>
 
         <!-- 生产设置 -->
-        <el-tab-pane name="production">
+        <CompatTabPane name="production">
           <template #label>
             <span class="tab-label">
-              <el-icon><Odometer /></el-icon>
+              <UIcon name="i-lucide-gauge" />
               生产设置
             </span>
           </template>
 
           <div class="settings-section">
-            <el-form label-width="180px" style="max-width: 680px">
-              <el-form-item label="出成报工超收容差 (%)">
-                <el-input-number
+            <CompatForm label-width="180px" style="max-width: 680px">
+              <CompatFormItem label="出成报工超收容差 (%)">
+                <CompatInputNumber
                   v-model="yieldOverReceiptTolerancePct"
                   :min="0"
                   :max="200"
@@ -491,39 +517,39 @@ async function saveCostSettings() {
                 <div class="form-tip" style="margin-left: 0; margin-top: 6px; display: block">
                   报工产出的告警上限 = 目标产出 × (1 + 本容差)。目标产出 = 投入量 × 工序的「标准出成率上限」。
                 </div>
-                <div v-if="yieldOverReceiptTolerancePct === null" class="form-tip" style="margin-left: 0; margin-top: 4px; display: block">
+                <div v-if="yieldOverReceiptTolerancePct == null" class="form-tip" style="margin-left: 0; margin-top: 4px; display: block">
                   未配置时按系统默认容差计算；App 报工界面显示的百分比会跟着这里改。
                 </div>
-              </el-form-item>
-              <el-form-item>
-                <el-button type="primary" :loading="saving" @click="saveProductionSettings" :disabled="!canWrite">
+              </CompatFormItem>
+              <CompatFormItem>
+                <CompatButton type="primary" :loading="saving" @click="saveProductionSettings" :disabled="!canWrite">
                   保存设置
-                </el-button>
-              </el-form-item>
-            </el-form>
+                </CompatButton>
+              </CompatFormItem>
+            </CompatForm>
           </div>
           <FactoryOnboardingPolicyEditor
             v-if="activeTab === 'production' && factoryId && authStore.currentRole === 'factory_super_admin'"
             :factory-id="factoryId"
           />
-        </el-tab-pane>
+        </CompatTabPane>
 
         <!-- 审批规则 (纪律排查 B1–B3 / B11 / B15) -->
-        <el-tab-pane v-if="canEditApprovalPolicy && factoryId" name="approval">
+        <CompatTabPane v-if="canEditApprovalPolicy && factoryId" name="approval">
           <template #label>
             <span class="tab-label">
-              <el-icon><Stamp /></el-icon>
+              <UIcon name="i-lucide-stamp" />
               审批规则
             </span>
           </template>
           <div class="settings-section">
             <ApprovalPolicySettings :factory-id="factoryId" />
-            <el-divider content-position="left">谁能审批</el-divider>
+            <CompatDivider content-position="left">谁能审批</CompatDivider>
             <ApprovalPermissionMatrix :factory-id="factoryId" />
           </div>
-        </el-tab-pane>
-      </el-tabs>
-    </el-card>
+        </CompatTabPane>
+      </CompatTabs>
+    </UCard>
   </div>
 </template>
 
@@ -539,43 +565,18 @@ async function saveCostSettings() {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 0;
-  }
 }
 
 .card-header {
   .page-title {
     font-size: 16px;
     font-weight: 600;
-    color: var(--text-color-primary, #303133);
+    color: var(--cs-text);
   }
 }
 
 .settings-tabs {
   height: 100%;
-
-  :deep(.el-tabs__header) {
-    padding: 0 20px;
-    margin-bottom: 0;
-    background: #fafafa;
-    border-bottom: 1px solid #ebeef5;
-  }
-
-  :deep(.el-tabs__content) {
-    padding: 20px;
-    height: calc(100% - 55px);
-    overflow: auto;
-  }
 }
 
 .tab-label {
@@ -588,9 +589,24 @@ async function saveCostSettings() {
   padding: 20px 0;
 }
 
+.loading-wrap {
+  position: relative;
+}
+
+.compat-loading-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--cs-surface) 75%, transparent);
+  color: var(--cs-primary);
+}
+
 .form-tip {
   margin-left: 12px;
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 </style>

@@ -19,7 +19,7 @@ describe('Workflow 自动分叉与历史预览编辑闸', () => {
     expect(source).toMatch(/publishActionCompleted\.value\s*\?\s*workflowText\('production\.workflow_apply\.applied'\)\s*:\s*workflowText\('production\.workflow_apply\.apply'\)/);
     expect(source).toContain("workflowText('production.workflow_apply.update_plan_behavior')");
     expect(zhProduction['production.workflow_apply.update_plan_behavior']).toContain('不需要另存版本');
-    expect(source).not.toContain('>另存独立版本</el-button>');
+    expect(source).not.toMatch(/>另存独立版本<\/(?:el-button|CompatButton)>/);
     expect(source).not.toContain('data-testid="snapshot-workflow"');
     expect(apiSource).not.toContain('snapshotProductProcessWorkflow');
     expect(apiSource).not.toContain('/snapshot');
@@ -66,7 +66,7 @@ describe('Workflow 自动分叉与历史预览编辑闸', () => {
   });
 
   it('停用失败必须把后端业务原因展示给操作者', () => {
-    expect(source).toContain("ElMessage.error(workflowErrorMessage(error, workflowText('production.workflow_apply.deactivate_failed')))");
+    expect(source).toContain("notify.error(workflowErrorMessage(error, workflowText('production.workflow_apply.deactivate_failed')))");
     expect(zhProduction['production.workflow_apply.deactivate_failed']).toBe('Workflow 停用失败，请稍后重试');
     expect(source).toContain('responseData?.message');
     expect(source).toContain('responseData?.actionHint');

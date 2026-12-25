@@ -35,6 +35,6 @@ describe('workflow deep link and workspace layout', () => {
 
   it('removes the legacy compatibility list from the visible workflow workspace', () => {
     expect(pageSource).not.toContain('保存兼容列表');
-    expect(pageSource).toContain('<el-collapse\n      v-if="false"');
+    expect(pageSource).toContain('<CompatCollapse\n      v-if="false"');
   });
 });

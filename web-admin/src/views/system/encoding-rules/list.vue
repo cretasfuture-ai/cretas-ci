@@ -7,12 +7,26 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { get, post, put, del } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Edit, Delete as DeleteIcon, Refresh } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import type { TableRow } from '@/types/api';
 import { ENTITY_TYPE_LABELS, SYSTEM_NUMBERED_NOTE, isSystemNumbered, selectableEntityTypes } from './encodingRuleTypes';
 
 const authStore = useAuthStore();
+const { notify, confirmBox } = useSystemFeedback();
 const factoryId = computed(() => authStore.factoryId);
 
 const loading = ref(false);
@@ -99,16 +113,16 @@ function openEdit(row: TableRow) {
 }
 
 async function handleSave() {
-  if (!form.value.ruleName) return ElMessage.warning('请填写规则名称');
-  if (!form.value.encodingPattern) return ElMessage.warning('请填写编码模板 (如 {PREFIX}-{YYYY}{MM}{DD}-{SEQ:4})');
+  if (!form.value.ruleName) return notify.warning('请填写规则名称');
+  if (!form.value.encodingPattern) return notify.warning('请填写编码模板 (如 {PREFIX}-{YYYY}{MM}{DD}-{SEQ:4})');
   submitting.value = true;
   try {
     if (editingId.value) {
       const res = await put(`/${factoryId.value}/encoding-rules/${editingId.value}`, form.value);
-      if (res.success) ElMessage.success('更新成功');
+      if (res.success) notify.success('更新成功');
     } else {
       const res = await post(`/${factoryId.value}/encoding-rules`, form.value);
-      if (res.success) ElMessage.success('创建成功');
+      if (res.success) notify.success('创建成功');
     }
     dialogVisible.value = false;
     loadData();
@@ -118,9 +132,9 @@ async function handleSave() {
 
 async function handleDelete(row: TableRow) {
   try {
-    await ElMessageBox.confirm(`确定删除规则「${row.ruleName}」?`, '删除确认', { type: 'warning' });
+    await confirmBox(`确定删除规则「${row.ruleName}」?`, '删除确认', { type: 'warning' });
     const res = await del(`/${factoryId.value}/encoding-rules/${row.id}`);
-    if (res.success) { ElMessage.success('删除成功'); loadData(); }
+    if (res.success) { notify.success('删除成功'); loadData(); }
   } catch { /* cancel */ }
 }
 
@@ -133,7 +147,7 @@ const entityTypeOptions = computed(() => editingId.value
 
 <template>
   <div class="page-wrapper">
-    <el-card shadow="never">
+    <UCard>
       <template #header>
         <div class="card-header">
           <div class="header-left">
@@ -141,116 +155,122 @@ const entityTypeOptions = computed(() => editingId.value
             <span class="data-count">控制各业务单据编号格式 (前缀+日期+序号)</span>
           </div>
           <div class="header-right">
-            <el-button :icon="Refresh" @click="loadData">刷新</el-button>
-            <el-button type="primary" :icon="Plus" @click="openCreate">新建规则</el-button>
+            <CompatButton icon="i-lucide-refresh-cw" @click="loadData">刷新</CompatButton>
+            <CompatButton type="primary" icon="i-lucide-plus" @click="openCreate">新建规则</CompatButton>
           </div>
         </div>
       </template>
 
-      <el-table v-loading="loading" :data="tableData" stripe>
-        <el-table-column label="单据类型" width="140">
+      <CompatTable :loading="loading" :data="tableData" stripe>
+        <CompatTableColumn label="单据类型" width="140">
           <template #default="{ row }">
             {{ entityTypeMap[row.entityType] || row.entityType }}
-            <el-tag v-if="isSystemNumbered(row.entityType)" type="info" size="small">{{ SYSTEM_NUMBERED_NOTE }}</el-tag>
+            <CompatTag v-if="isSystemNumbered(row.entityType)" type="info" size="small">{{ SYSTEM_NUMBERED_NOTE }}</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="ruleName" label="规则名称" min-width="160" />
-        <el-table-column prop="prefix" label="前缀" width="100" />
-        <el-table-column prop="dateFormat" label="日期格式" width="120" />
-        <el-table-column prop="sequenceLength" label="序号位数" width="100" align="center" />
-        <el-table-column prop="resetCycle" label="重置周期" width="100" />
-        <el-table-column label="状态" width="80">
+        </CompatTableColumn>
+        <CompatTableColumn prop="ruleName" label="规则名称" min-width="160" />
+        <CompatTableColumn prop="prefix" label="前缀" width="100" />
+        <CompatTableColumn prop="dateFormat" label="日期格式" width="120" />
+        <CompatTableColumn prop="sequenceLength" label="序号位数" width="100" align="center" />
+        <CompatTableColumn prop="resetCycle" label="重置周期" width="100" />
+        <CompatTableColumn label="状态" width="80">
           <template #default="{ row }">
-            <el-tag v-if="row.enabled" type="success" size="small">启用</el-tag>
-            <el-tag v-else type="info" size="small">停用</el-tag>
+            <CompatTag v-if="row.enabled" type="success" size="small">启用</CompatTag>
+            <CompatTag v-else type="info" size="small">停用</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="160" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="160" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" :icon="Edit" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="danger" :icon="DeleteIcon" @click="handleDelete(row)">删除</el-button>
+            <CompatButton link type="primary" icon="i-lucide-pencil" @click="openEdit(row)">编辑</CompatButton>
+            <CompatButton link type="danger" icon="i-lucide-trash" @click="handleDelete(row)">删除</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="600px" destroy-on-close>
-      <el-form :model="form" label-width="100px">
-        <el-form-item label="单据类型" required>
-          <el-select v-model="form.entityType" style="width: 100%" :disabled="!!editingId">
-            <el-option v-for="t in entityTypeOptions" :key="t.value" :label="`${t.label} (${t.value})`" :value="t.value" />
-          </el-select>
+    <CompatDialog v-model="dialogVisible" :title="dialogTitle" width="600px" destroy-on-close>
+      <CompatForm :model="form" label-width="100px">
+        <CompatFormItem label="单据类型" required>
+          <CompatSelect v-model="form.entityType" style="width: 100%" :disabled="!!editingId">
+            <CompatOption v-for="t in entityTypeOptions" :key="t.value" :label="`${t.label} (${t.value})`" :value="t.value" />
+          </CompatSelect>
           <div v-if="isSystemNumbered(form.entityType)" class="system-numbered-note">
             质检记录{{ SYSTEM_NUMBERED_NOTE }}：编号按工厂按天自动生成（QI-日期-序号），无需在这里配置。
           </div>
           <div v-else class="system-numbered-note">质检记录由系统自动编号（QI-日期-序号），不在可配置类型中。</div>
-        </el-form-item>
-        <el-form-item label="规则名称" required>
-          <el-input v-model="form.ruleName" placeholder="如 销售订单编号规则" />
-        </el-form-item>
-        <el-form-item label="编码模板" required>
-          <el-input v-model="form.encodingPattern" placeholder="如 {PREFIX}-{YYYY}{MM}{DD}-{SEQ:4}" />
-          <div style="margin-top: 6px; font-size: 12px; color: #909399; line-height: 1.6">
+        </CompatFormItem>
+        <CompatFormItem label="规则名称" required>
+          <CompatInput v-model="form.ruleName" placeholder="如 销售订单编号规则" />
+        </CompatFormItem>
+        <CompatFormItem label="编码模板" required>
+          <CompatInput v-model="form.encodingPattern" placeholder="如 {PREFIX}-{YYYY}{MM}{DD}-{SEQ:4}" />
+          <div style="margin-top: 6px; font-size: 12px; color: var(--cs-muted); line-height: 1.6">
             占位符: <code>{PREFIX}</code> 前缀 / <code>{FACTORY}</code> 工厂码 /
             <code>{YYYY}{MM}{DD}</code> 日期 / <code>{SEQ:4}</code> 4位序号
           </div>
           <div style="margin-top: 8px;">
-            <span style="font-size: 12px; color: #606266; margin-right: 8px">常用模板:</span>
-            <el-button
+            <span style="font-size: 12px; color: var(--cs-muted); margin-right: 8px">常用模板:</span>
+            <CompatButton
               v-for="t in patternTemplates"
               :key="t.value"
               size="small"
               link
               type="primary"
               @click="applyTemplate(t.value)"
-            >{{ t.label }}</el-button>
+            >{{ t.label }}</CompatButton>
           </div>
-        </el-form-item>
-        <el-form-item label="前缀">
-          <el-input v-model="form.prefix" placeholder="如 SO / PO / PP" />
-        </el-form-item>
-        <el-form-item label="日期格式">
-          <el-select v-model="form.dateFormat" style="width: 100%">
-            <el-option label="yyyyMMdd (20260429)" value="yyyyMMdd" />
-            <el-option label="yyyyMM (202604)" value="yyyyMM" />
-            <el-option label="yyMMdd (260429)" value="yyMMdd" />
-            <el-option label="无日期" value="" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="分隔符">
-          <el-input v-model="form.separator" placeholder="-" maxlength="3" />
-        </el-form-item>
-        <el-form-item label="序号位数">
-          <el-input-number v-model="form.sequenceLength" :min="1" :max="10" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="重置周期">
-          <el-select v-model="form.resetCycle" style="width: 100%">
-            <el-option label="每天 (DAILY)" value="DAILY" />
-            <el-option label="每月 (MONTHLY)" value="MONTHLY" />
-            <el-option label="每年 (YEARLY)" value="YEARLY" />
-            <el-option label="不重置 (NONE)" value="NONE" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="启用状态">
-          <el-switch v-model="form.enabled" />
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input v-model="form.ruleDescription" type="textarea" :rows="2" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="前缀">
+          <CompatInput v-model="form.prefix" placeholder="如 SO / PO / PP" />
+        </CompatFormItem>
+        <CompatFormItem label="日期格式">
+          <CompatSelect v-model="form.dateFormat" style="width: 100%">
+            <CompatOption label="yyyyMMdd (20260429)" value="yyyyMMdd" />
+            <CompatOption label="yyyyMM (202604)" value="yyyyMM" />
+            <CompatOption label="yyMMdd (260429)" value="yyMMdd" />
+            <CompatOption label="无日期" value="" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="分隔符">
+          <CompatInput v-model="form.separator" placeholder="-" maxlength="3" />
+        </CompatFormItem>
+        <CompatFormItem label="序号位数">
+          <CompatInputNumber
+            :model-value="form.sequenceLength"
+            :min="1"
+            :max="10"
+            style="width: 100%"
+            @update:model-value="form.sequenceLength = $event ?? 4"
+          />
+        </CompatFormItem>
+        <CompatFormItem label="重置周期">
+          <CompatSelect v-model="form.resetCycle" style="width: 100%">
+            <CompatOption label="每天 (DAILY)" value="DAILY" />
+            <CompatOption label="每月 (MONTHLY)" value="MONTHLY" />
+            <CompatOption label="每年 (YEARLY)" value="YEARLY" />
+            <CompatOption label="不重置 (NONE)" value="NONE" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="启用状态">
+          <CompatSwitch v-model="form.enabled" />
+        </CompatFormItem>
+        <CompatFormItem label="描述">
+          <CompatInput v-model="form.ruleDescription" type="textarea" :rows="2" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSave">保存</el-button>
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="submitting" @click="handleSave">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <style scoped>
-.system-numbered-note { margin-top: 6px; font-size: 12px; line-height: 1.6; color: var(--cs-muted, #909399); }
+.system-numbered-note { margin-top: 6px; font-size: 12px; line-height: 1.6; color: var(--cs-muted); }
 .page-wrapper { padding: 20px; }
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .header-left { display: flex; align-items: baseline; gap: 12px; }
 .page-title { font-size: 18px; font-weight: 600; }
-.data-count { font-size: 13px; color: #909399; }
+.data-count { font-size: 13px; color: var(--cs-muted); }
 </style>

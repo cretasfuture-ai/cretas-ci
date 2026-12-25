@@ -1,5 +1,5 @@
 <template>
-  <el-dialog
+  <CompatDialog
     :model-value="visible"
     :title="t('production.workflow_ui.special_chooser_title')"
     width="520px"
@@ -27,12 +27,13 @@
       </li>
     </ul>
     <template #footer>
-      <el-button data-testid="special-output-cancel" @click="emit('update:visible', false)">{{ t('production.workflow_ui.cancel') }}</el-button>
+      <CompatButton data-testid="special-output-cancel" @click="emit('update:visible', false)">{{ t('production.workflow_ui.cancel') }}</CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <script setup lang="ts">
+import { CompatButton, CompatDialog } from '@/components/compat';
 import { useT } from '@/i18n-pilot/useT';
 import type { SpecialOutputKind } from './workflowSpecialOutputs';
 import { SPECIAL_OUTPUT_OPTIONS } from './workflowSpecialOutputs';
@@ -56,7 +57,7 @@ const options = SPECIAL_OUTPUT_OPTIONS;
   padding: 12px; border: 1px solid #dfe6f2; border-radius: 10px; background: #fff;
   cursor: pointer; text-align: left;
 }
-.chooser-option:hover { border-color: var(--el-color-primary); background: #f5faff; }
+.chooser-option:hover { border-color: var(--cs-primary); background: #f5faff; }
 .chooser-option:focus-visible { outline: 2px solid #1b65a8; outline-offset: 2px; }
 .chooser-option__badge {
   flex: none; display: grid; place-items: center; width: 30px; height: 30px;

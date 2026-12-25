@@ -13,7 +13,6 @@ import { resolve } from 'node:path';
 import WorkProcessAIChatPanel from '../WorkProcessAIChatPanel.vue';
 import {
   AI_FONT_STACK_SNIPPET,
-  ELEMENT_STUBS,
   avatarNodes,
   declsFor,
   englishLeaks,
@@ -23,6 +22,23 @@ import {
   readSfc,
   tinyFontSizes,
 } from '@/utils/__tests__/aiPanelStdHelpers';
+
+const COMPAT_STUBS = {
+  CompatButton: {
+    props: ['disabled', 'type', 'size', 'link', 'loading', 'text', 'circle'],
+    emits: ['click'],
+    template: '<button class="compat-button" :data-size="size" :data-loading="loading ? 1 : 0" :disabled="disabled" @click="$emit(\'click\', $event)"><slot /></button>',
+  },
+  CompatInput: {
+    props: ['modelValue'],
+    emits: ['update:modelValue', 'keydown'],
+    template: '<textarea class="stub-input" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+  },
+  CompatTag: { props: ['type', 'size'], template: '<span class="compat-tag"><slot /></span>' },
+  CompatAlert: { props: ['title'], template: '<div class="compat-alert" role="alert">{{ title }}</div>' },
+  CompatIcon: { props: ['icon'], template: '<i class="compat-icon"><slot /></i>' },
+  CompatPopover: { template: '<div class="compat-popover-stub"><slot name="reference" /><div class="popover-body"><slot /></div></div>' },
+};
 
 const h = vi.hoisted(() => ({ post: undefined as unknown as ReturnType<typeof import('vitest').vi.fn> }));
 vi.mock('@/api/request', () => ({ default: { post: (...a: unknown[]) => h.post(...a) } }));
@@ -56,7 +72,7 @@ let wrappers: VueWrapper[] = [];
 function mountPanel() {
   const w = mount(WorkProcessAIChatPanel, {
     props: { factoryId: 'F006', productTypeId: 'PT-A', endpoint: '/workflow-ai', moduleCode: 'product_process_workflow_config', context: { selectedNodeIds: ['n1'] } },
-    global: { stubs: ELEMENT_STUBS },
+    global: { stubs: COMPAT_STUBS },
     attachTo: document.body,
   });
   wrappers.push(w);
@@ -209,8 +225,8 @@ describe('🔴 H2 / H3: 应用到草稿这一步', () => {
     await send(w, '加一道杀菌');
     expect(w.findAll('.draft-step-card')).toHaveLength(BASELINE.stepCards);
     expect(w.findAll('.diff-item')).toHaveLength(BASELINE.diffItems);
-    expect(w.findAll('.el-alert')).toHaveLength(BASELINE.missingAlerts);
-    expect(w.find('.el-alert').text()).toContain('1 个工序未匹配');
+    expect(w.findAll('.compat-alert')).toHaveLength(BASELINE.missingAlerts);
+    expect(w.find('.compat-alert').text()).toContain('1 个工序未匹配');
     expect(applyButtons(w)).toHaveLength(BASELINE.applyButtons);
     for (const name of ['解冻', '切片', '包装', '张三', '李四', '删除原料节点']) expect(w.text()).toContain(name);
   });

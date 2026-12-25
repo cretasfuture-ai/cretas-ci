@@ -1,12 +1,32 @@
 <script setup lang="ts">
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
+const { notify, confirmBox } = useSystemFeedback();
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Delete, Rank, Refresh, QuestionFilled } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCollapse,
+  CompatCollapseItem,
+  CompatDialog,
+  CompatDivider,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+  CompatTag,
+  CompatText,
+  CompatTooltip,
+} from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import { handleCatchError } from '@/utils/errorToast';
 import {
   getActiveWorkProcesses,
@@ -165,11 +185,11 @@ async function confirmCopyChain() {
       {}
     );
     if (res.success) {
-      ElMessage.success(t('production.product_processes.text_27aa44b5035f', [res.data?.copiedCount ?? 0]));
+      notify.success(t('production.product_processes.text_27aa44b5035f', [res.data?.copiedCount ?? 0]));
       copyChainDialogVisible.value = false;
       await loadLinkedProcesses();
     } else {
-      ElMessage.error(res.message || t('production.product_processes.text_753d8bb0da99'));
+      notify.error(res.message || t('production.product_processes.text_753d8bb0da99'));
     }
   } catch (e) {
     handleCatchError(e, t('production.product_processes.text_19814cadb639'));
@@ -227,7 +247,7 @@ function markDirty(op: PendingOp) {
 async function guardUnsaved(): Promise<boolean> {
   if (!dirty.value) return true;
   try {
-    await ElMessageBox.confirm(t('production.product_processes.text_4376a3a0479f'), t('production.product_processes.text_f56c6c82203b'), {
+    await confirmBox(t('production.product_processes.text_4376a3a0479f'), t('production.product_processes.text_f56c6c82203b'), {
       confirmButtonText: t('production.product_processes.text_9d14d6e3fdb6'),
       cancelButtonText: t('production.product_processes.text_fd4b9e3b6c68'),
       type: 'warning',
@@ -360,7 +380,7 @@ async function handleSave() {
       await batchSortProductWorkProcesses(factoryId.value, sortItems);
     }
 
-    ElMessage.success(t('production.product_processes.text_e05ddf992cc5'));
+    notify.success(t('production.product_processes.text_e05ddf992cc5'));
     await loadLinkedProcesses(); // reload to sync draft
   } catch (e) {
     handleCatchError(e, t('production.product_processes.text_6309a3bb5ba4'));
@@ -501,7 +521,7 @@ async function loadOperators() {
       operators.value = Array.isArray(res.data) ? res.data : [];
     }
   } catch (e) {
-    ElMessage.warning(t('production.product_processes.text_0661af6f7528'));
+    notify.warning(t('production.product_processes.text_0661af6f7528'));
   }
 }
 
@@ -528,7 +548,7 @@ async function applyRouteRecommendationDraft() {
   try {
     const res = await getProductWorkProcessRecommendation(factoryId.value, selectedProductId.value, 5);
     if (!res.success || !res.data || res.data.recommendations.length === 0) {
-      ElMessage.warning(res.message || res.data?.message || t('production.product_processes.text_a965a78222df'));
+      notify.warning(res.message || res.data?.message || t('production.product_processes.text_a965a78222df'));
       return;
     }
 
@@ -551,11 +571,11 @@ async function applyRouteRecommendationDraft() {
     const skippedSuffix = skippedCount > 0 ? t('production.product_processes.text_a11343331a58', [skippedCount]) : '';
     recommendationNotice.value = t('production.product_processes.text_933cc8035526', [res.data.notice, addedCount, skippedSuffix]);
     if (addedCount > 0) {
-      ElMessage.success(t('production.product_processes.text_c3b6c5124693', [addedCount]));
+      notify.success(t('production.product_processes.text_c3b6c5124693', [addedCount]));
     } else if (skippedCount > 0) {
-      ElMessage.warning(t('production.product_processes.text_370a433bf12c', [skippedCount]));
+      notify.warning(t('production.product_processes.text_370a433bf12c', [skippedCount]));
     } else {
-      ElMessage.info(t('production.product_processes.text_b793793e0916'));
+      notify.info(t('production.product_processes.text_b793793e0916'));
     }
   } catch (e) {
     handleCatchError(e, t('production.product_processes.text_166de0cc40dc'));
@@ -713,7 +733,7 @@ function responsibleLabel(item: ProductWorkProcessItem): string {
 
 /** Product selector change: guard unsaved first */
 async function handleProductChange(newId: string) {
-  // At this point el-select has already updated selectedProductId to newId via v-model.
+  // At this point CompatSelect has already updated selectedProductId to newId via v-model.
   // We need the old product id before the change.
   const prevProductId = draftLinked.value.length > 0
     ? draftLinked.value[0].productTypeId
@@ -782,7 +802,7 @@ function normalizeAIDraftStep(value: unknown): AIDraftStep | null {
 function handleApplyAIDraft(payload: Record<string, unknown>): void {
   const rawDraft = payload.draft;
   if (!Array.isArray(rawDraft)) {
-    ElMessage.warning(t('production.product_processes.text_b082458626fe'));
+    notify.warning(t('production.product_processes.text_b082458626fe'));
     return;
   }
 
@@ -841,9 +861,9 @@ function handleApplyAIDraft(payload: Record<string, unknown>): void {
   }
 
   if (missingNames.length > 0) {
-    ElMessage.warning(t('production.product_processes.text_ef5aeda95da1', [[...new Set(missingNames)].join('、')]));
+    notify.warning(t('production.product_processes.text_ef5aeda95da1', [[...new Set(missingNames)].join('、')]));
   } else {
-    ElMessage.success(t('production.product_processes.text_dd789914889a'));
+    notify.success(t('production.product_processes.text_dd789914889a'));
   }
 }
 
@@ -1143,7 +1163,7 @@ async function saveCostConfig() {
     if (costForm.value.auxUnitPrice != null) payload.auxUnitPrice = costForm.value.auxUnitPrice;
     if (costForm.value.auxBasis) payload.auxBasis = costForm.value.auxBasis;
     await updateProductWorkProcess(factoryId.value, costEditId.value, payload as Partial<ProductWorkProcessItem>);
-    ElMessage.success(t('production.product_processes.text_4098f83e703c'));
+    notify.success(t('production.product_processes.text_4098f83e703c'));
     costDialogVisible.value = false;
     await loadLinkedProcesses();
   } catch (e) {
@@ -1180,11 +1200,11 @@ async function onCustomFieldsSaved() {
 
 <template>
   <div class="page-container">
-    <el-card>
+    <UCard>
       <div class="toolbar">
         <div class="toolbar-left">
           <h2 style="margin: 0">{{ t('production.product_processes.text_3a875beb0493') }}</h2>
-          <el-tag type="info">{{ factoryId }}</el-tag>
+          <CompatTag type="info">{{ factoryId }}</CompatTag>
           <!-- SOP 全程称这个下拉框为「归属对象」(成品归属主路线 / 原料归属分流路线), 但界面上原本
                只有 placeholder 没有标签, 照 SOP 操作的人根本找不到它 (客户 2026-07-28 反馈
                「找不到成品归属」). 补一个与 SOP 同词的可见标签, 让文档和界面对得上.
@@ -1195,12 +1215,12 @@ async function onCustomFieldsSaved() {
                真正说明这张图做什么的是画布顶部的「本图产出：…」。 -->
           <span class="toolbar-field-label toolbar-field-label--secondary">
             {{ t('production.product_processes.text_ad5201a21a40') }}
-            <el-tooltip
+            <CompatTooltip
               placement="bottom"
               :content="t('production.product_processes.text_5a3295e96d20')"
             >
-              <el-icon class="toolbar-field-hint-icon"><QuestionFilled /></el-icon>
-            </el-tooltip>
+              <CompatIcon class="toolbar-field-hint-icon" icon="i-lucide-circle-question-mark" />
+            </CompatTooltip>
           </span>
           <!--
             联产(多原料多成品)不显示具体归属对象 (Steve 2026-08-11 拍板:
@@ -1212,10 +1232,10 @@ async function onCustomFieldsSaved() {
           -->
           <div v-if="canvasTopologyType === 'JOINT_PRODUCTION'" class="joint-anchor-note"
                data-testid="joint-production-anchor">
-            <el-tag type="warning" effect="plain">{{ t('production.product_processes.text_c1c2d9f5df74') }}</el-tag>
+            <CompatTag type="warning" effect="plain">{{ t('production.product_processes.text_c1c2d9f5df74') }}</CompatTag>
             <span>{{ t('production.product_processes.text_7cde0b691fe2') }}</span>
           </div>
-          <el-select
+          <CompatSelect
             v-else
             v-model="selectedProductId"
             :placeholder="t('production.product_processes.text_a39a390c4b97')"
@@ -1226,23 +1246,23 @@ async function onCustomFieldsSaved() {
             @visible-change="handleTopProductVisibleChange"
             @change="handleProductChange"
           >
-            <el-option
+            <CompatOption
               v-for="p in filteredTopProducts"
               :key="p.id"
               :label="`${workflowAnchorLabel(p)} · ${p.code ? `${p.code} — ` : ''}${p.name}`"
               :value="p.id"
             />
-          </el-select>
+          </CompatSelect>
           <span class="workflow-mode-hint">{{ t('production.product_processes.text_b6a1ff646cf1') }}</span>
         </div>
         <div class="toolbar-right">
-          <el-button :icon="Refresh" @click="handleRefresh" />
+          <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh" />
         </div>
       </div>
 
       <!-- 按产出反查: 这个成品还被别的图产出。光看「存放位置」这些图是找不到的 —— 它们
            存放在别的锚点下(通常是那条分流路线的原料)。 -->
-      <el-alert
+      <CompatAlert
         v-if="producingElsewhere.length"
         data-testid="produced-by-other-workflows"
         class="produced-by-alert"
@@ -1260,13 +1280,13 @@ async function onCustomFieldsSaved() {
         >
           <span class="produced-by-outputs">{{ t('production.product_processes.text_59e9fbe34333') }}{{ producingOutputSummary(entry) }}</span>
           <span class="produced-by-anchor">{{ t('production.product_processes.text_21a824be8e2d') }}{{ entry.ownerProductName }}{{ t('production.product_processes.text_ed10f87155e1') }}</span>
-          <el-button link type="primary" @click="openProducingWorkflow(entry)">{{ t('production.product_processes.text_05c19a50b003') }}</el-button>
+          <CompatButton link type="primary" @click="openProducingWorkflow(entry)">{{ t('production.product_processes.text_05c19a50b003') }}</CompatButton>
         </div>
-      </el-alert>
+      </CompatAlert>
 
       <!-- ⛔ 明确空态, 不是一张看不出所以然的空白画布。只有真的查过并且确实一张都没有时才显示
            (反查失败时 producingCheckedProductId 保持空, 这里不会误报成「没有」)。 -->
-      <el-alert
+      <CompatAlert
         v-else-if="noWorkflowProducesSelection"
         data-testid="no-workflow-produces-selection"
         class="produced-by-alert"
@@ -1278,10 +1298,10 @@ async function onCustomFieldsSaved() {
         <div class="produced-by-row">
           {{ t('production.product_processes.text_e0435a87f0de') }}
         </div>
-      </el-alert>
-    </el-card>
+      </CompatAlert>
+    </UCard>
 
-    <el-alert
+    <CompatAlert
       v-if="routeOwnerError"
       data-testid="workflow-owner-unavailable"
       type="error"
@@ -1303,26 +1323,26 @@ async function onCustomFieldsSaved() {
         @topology-change="canvasTopologyType = $event"
       />
 
-    <el-collapse
+    <CompatCollapse
       v-if="false"
       v-model="legacyCompatibilityExpanded"
       class="legacy-compatibility"
       data-testid="workflow-legacy-compatibility"
     >
-      <el-collapse-item name="legacy">
+      <CompatCollapseItem name="legacy">
         <template #title>
           <div class="legacy-title">
             <span>{{ t('production.product_processes.text_d522b0a6707d') }}</span>
-            <el-tag size="small" type="info">{{ t('production.product_processes.text_ea75dff157ee') }}</el-tag>
+            <CompatTag size="small" type="info">{{ t('production.product_processes.text_ea75dff157ee') }}</CompatTag>
           </div>
         </template>
     <div class="content-layout">
       <!-- 左：产品选择 (fixed 280px) -->
-      <el-card class="product-panel">
+      <UCard class="product-panel">
         <template #header>
           <span style="font-weight: 600">{{ t('production.product_processes.text_8c2224e3daf9') }}</span>
         </template>
-        <el-select
+        <CompatSelect
           v-model="selectedProductId"
           :placeholder="t('production.product_processes.text_8c2224e3daf9')"
           filterable
@@ -1330,20 +1350,20 @@ async function onCustomFieldsSaved() {
           :loading="productsLoading"
           @change="handleProductChange"
         >
-          <el-option v-for="p in products" :key="p.id" :label="p.name" :value="p.id" />
-        </el-select>
+          <CompatOption v-for="p in products" :key="p.id" :label="p.name" :value="p.id" />
+        </CompatSelect>
 
         <div v-if="selectedProductId" class="product-info">
-          <el-tag>{{ selectedProductName }}</el-tag>
-          <el-text type="info" size="small" style="margin-top: 8px; display: block">
+          <CompatTag>{{ selectedProductName }}</CompatTag>
+          <CompatText type="info" size="small" style="margin-top: 8px; display: block">
             {{ t('production.product_processes.text_008ecfa121ff') }} {{ draftLinked.length }} {{ t('production.product_processes.text_46b393e3d684') }}
-          </el-text>
+          </CompatText>
         </div>
 
-      </el-card>
+      </UCard>
 
       <!-- 右：C2 — 左右两栏布局 (工序流程 | 可添加工序池) -->
-      <el-card class="process-panel" v-loading="linkedLoading">
+      <UCard class="process-panel loading-wrap" :aria-busy="linkedLoading">
         <template #header>
           <div class="card-header">
             <div class="panel-titles">
@@ -1352,13 +1372,16 @@ async function onCustomFieldsSaved() {
             </div>
           </div>
         </template>
+        <div v-if="linkedLoading" class="compat-loading-mask" aria-busy="true">
+          <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+        </div>
 
         <div v-if="!selectedProductId" class="no-product-hint">
-          <el-empty :description="t('production.product_processes.text_1ec9825f57e1')" :image-size="80" />
+          <CompatEmpty :description="t('production.product_processes.text_1ec9825f57e1')" :image-size="80" />
         </div>
 
         <template v-else>
-          <el-alert
+          <CompatAlert
             v-if="recommendationNotice"
             :title="recommendationNotice"
             type="warning"
@@ -1372,7 +1395,7 @@ async function onCustomFieldsSaved() {
           <!-- ───── LEFT column: 工序链 (C1 drag + C4 draft) ───── -->
           <div class="chain-column">
             <div v-if="draftLinked.length === 0" class="empty-state">
-              <el-empty :description="t('production.product_processes.text_8975f01d5b10')" :image-size="60" />
+              <CompatEmpty :description="t('production.product_processes.text_8975f01d5b10')" :image-size="60" />
             </div>
 
             <div
@@ -1397,99 +1420,99 @@ async function onCustomFieldsSaved() {
               <div class="step-info">
                 <div class="step-name">
                   {{ item.processName || item.workProcessId }}
-                  <el-tag v-if="item.isPending" size="small" type="warning" style="margin-left: 6px">{{ t('production.product_processes.text_75b554d94fb4') }}</el-tag>
+                  <CompatTag v-if="item.isPending" size="small" type="warning" style="margin-left: 6px">{{ t('production.product_processes.text_75b554d94fb4') }}</CompatTag>
                 </div>
                 <div class="step-meta">
-                  <el-tag v-if="item.processCategory" size="small" type="info">{{ item.processCategory }}</el-tag>
+                  <CompatTag v-if="item.processCategory" size="small" type="info">{{ item.processCategory }}</CompatTag>
                   <span class="step-unit">{{ t('production.product_processes.text_43791c715566') }} {{ item.unitOverride || item.defaultUnit || '-' }}</span>
                   <!-- Wave2 可配置报工粒度: 是否需报工 (默认勾选=逐道报; 取消=该工序免报) -->
                   <span class="step-reporting" v-if="canWrite">
-                    <el-switch
+                    <CompatSwitch
                       :model-value="item.reportingRequired !== false"
                       size="small"
                       inline-prompt
                       :active-text="t('production.product_processes.text_ffadae4a5588')"
                       :inactive-text="t('production.product_processes.text_357b363a8d2e')"
-                      @change="(val: boolean) => handleReportingRequiredChange(item, val)"
+                      @change="(val) => handleReportingRequiredChange(item, val === true)"
                     />
-                    <el-tooltip
+                    <CompatTooltip
                       :content="t('production.product_processes.text_770aba23d4d6')"
                       placement="top"
                     >
-                      <el-icon class="reporting-hint"><QuestionFilled /></el-icon>
-                    </el-tooltip>
+                      <CompatIcon class="reporting-hint" icon="i-lucide-circle-question-mark" />
+                    </CompatTooltip>
                   </span>
-                  <el-tag v-else-if="item.reportingRequired === false" size="small" type="warning">{{ t('production.product_processes.text_357b363a8d2e') }}</el-tag>
+                  <CompatTag v-else-if="item.reportingRequired === false" size="small" type="warning">{{ t('production.product_processes.text_357b363a8d2e') }}</CompatTag>
                   <!-- 张权 R4 半成品注入工序: 开启后该工序逐道录入可从库里选已有半成品/成品直接投料 -->
                   <span class="step-injection" v-if="canWrite">
-                    <el-switch
+                    <CompatSwitch
                       :model-value="item.allowSemiFinishedInjection === true"
                       size="small"
                       inline-prompt
                       :active-text="t('production.product_processes.text_af4c8afcf762')"
                       :inactive-text="t('production.product_processes.text_3debd53fecd7')"
-                      @change="(val: boolean) => handleInjectionChange(item, val)"
+                      @change="(val) => handleInjectionChange(item, val === true)"
                     />
-                    <el-tooltip placement="top">
+                    <CompatTooltip placement="top">
                       <template #content>
                         {{ t('production.product_processes.text_fd59501c3ba6') }}<br />
                         {{ t('production.product_processes.text_504adebee52f') }}<br />
                         {{ t('production.product_processes.text_aa9713b6dc9b') }}
                       </template>
-                      <el-icon class="reporting-hint"><QuestionFilled /></el-icon>
-                    </el-tooltip>
+                      <CompatIcon class="reporting-hint" icon="i-lucide-circle-question-mark" />
+                    </CompatTooltip>
                   </span>
-                  <el-tag v-else-if="item.allowSemiFinishedInjection === true" size="small" type="success">{{ t('production.product_processes.text_af4c8afcf762') }}</el-tag>
+                  <CompatTag v-else-if="item.allowSemiFinishedInjection === true" size="small" type="success">{{ t('production.product_processes.text_af4c8afcf762') }}</CompatTag>
                   <!-- 多上游混批: 开启后本道报工可添加多个上游来源批, 关闭后只允许单一上游批次 -->
                   <span class="step-injection" v-if="canWrite">
-                    <el-switch
+                    <CompatSwitch
                       :model-value="item.allowMultipleUpstreamSources === true"
                       size="small"
                       inline-prompt
                       :active-text="t('production.product_processes.text_fd370509ba3c')"
                       :inactive-text="t('production.product_processes.text_d1085fb77bc4')"
-                      @change="(val: boolean) => handleMultipleUpstreamSourcesChange(item, val)"
+                      @change="(val) => handleMultipleUpstreamSourcesChange(item, val === true)"
                     />
-                    <el-tooltip placement="top">
+                    <CompatTooltip placement="top">
                       <template #content>
                         {{ t('production.product_processes.text_0fca2db70c5e') }}<br />
                         {{ t('production.product_processes.text_71ce28435159') }}
                       </template>
-                      <el-icon class="reporting-hint"><QuestionFilled /></el-icon>
-                    </el-tooltip>
+                      <CompatIcon class="reporting-hint" icon="i-lucide-circle-question-mark" />
+                    </CompatTooltip>
                   </span>
                   <!-- 5988 成品源: 开启后报工来源可额外选择同产品族成品库存 -->
                   <span class="step-injection" v-if="canWrite">
-                    <el-switch
+                    <CompatSwitch
                       :model-value="item.allowFinishedGoodsSource === true"
                       size="small"
                       inline-prompt
                       :active-text="t('production.product_processes.text_c2370827c4d1')"
                       :inactive-text="t('production.product_processes.text_92be9e0f7c65')"
-                      @change="(val: boolean) => handleFinishedGoodsSourceChange(item, val)"
+                      @change="(val) => handleFinishedGoodsSourceChange(item, val === true)"
                     />
-                    <el-tooltip
+                    <CompatTooltip
                       :content="t('production.product_processes.text_422e6804bafd')"
                       placement="top"
                     >
-                      <el-icon class="reporting-hint"><QuestionFilled /></el-icon>
-                    </el-tooltip>
+                      <CompatIcon class="reporting-hint" icon="i-lucide-circle-question-mark" />
+                    </CompatTooltip>
                   </span>
                   <template v-else>
-                    <el-tag v-if="item.allowMultipleUpstreamSources === true" size="small" type="success">{{ t('production.product_processes.text_fd370509ba3c') }}</el-tag>
-                    <el-tag v-if="item.allowFinishedGoodsSource === true" size="small" type="warning">{{ t('production.product_processes.text_c2370827c4d1') }}</el-tag>
+                    <CompatTag v-if="item.allowMultipleUpstreamSources === true" size="small" type="success">{{ t('production.product_processes.text_fd370509ba3c') }}</CompatTag>
+                    <CompatTag v-if="item.allowFinishedGoodsSource === true" size="small" type="warning">{{ t('production.product_processes.text_c2370827c4d1') }}</CompatTag>
                   </template>
                   <!-- G2 自定义字段: 已配置且至少 1 个启用项时显示提示 (Rule 1: 预先显示边界); 与读写模式无关, 始终展示汇总 -->
-                  <el-tag
+                  <CompatTag
                     v-if="Array.isArray(item.customFieldSchema) && item.customFieldSchema.some((f: any) => f.enabled !== false)"
                     size="small" type="success">
                     {{ t('production.product_processes.text_77fa575e2174') }}{{ item.customFieldSchema.filter((f: any) => f.enabled !== false).length }}
-                  </el-tag>
+                  </CompatTag>
                 </div>
 
                 <!-- C3 / T121 — 多人负责多选下拉 (filterable, multiple) -->
                 <div class="step-leader" v-if="canWrite">
-                  <el-select
+                  <CompatSelect
                     :model-value="item.assigneeWorkerIds ?? (item.responsibleWorkerId ? [item.responsibleWorkerId] : [])"
                     multiple
                     collapse-tags
@@ -1500,35 +1523,35 @@ async function onCustomFieldsSaved() {
                     :filter-method="(q: string) => { operatorFilterQuery[item.draftKey] = q }"
                     size="small"
                     style="width: 200px"
-                    @change="(vals: number[]) => handleAssigneesChange(item, vals)"
+                    @change="(vals) => handleAssigneesChange(item, Array.isArray(vals) ? vals.map(Number) : [])"
                   >
-                    <el-option
+                    <CompatOption
                       v-for="op in filteredOperators(item.draftKey)"
                       :key="op.id"
                       :label="operatorDisplayName(op)"
                       :value="op.id"
                     />
-                  </el-select>
+                  </CompatSelect>
                 </div>
                 <div class="step-leader-readonly" v-else-if="item.responsibleWorkerId || (item.assigneeWorkerIds && item.assigneeWorkerIds.length > 0)">
-                  <el-text type="info" size="small">
+                  <CompatText type="info" size="small">
                     {{ t('production.product_processes.text_a1bee1c3eaad') }} {{ responsibleLabel(item) }}
-                  </el-text>
+                  </CompatText>
                 </div>
               </div>
 
               <div class="step-actions" v-if="canWrite">
-                <el-button text size="small" v-if="!item.isPending" @click="openCostConfig(item)" :title="t('production.product_processes.text_7dc2c480abc4')">{{ t('production.product_processes.text_639de58eb608') }}</el-button>
-                <el-button text size="small" v-if="!item.isPending" @click="openCustomFieldConfig(item)" :title="t('production.product_processes.text_3e41cabc0d7a')">{{ t('production.product_processes.text_49ecd0e342d6') }}</el-button>
-                <el-button text size="small" :disabled="index === 0" @click="handleMoveUp(index)" :title="t('production.product_processes.text_f853a70b1204')">
-                  <el-icon><Rank /></el-icon>
-                </el-button>
-                <el-button text size="small" :disabled="index === draftLinked.length - 1" @click="handleMoveDown(index)" :title="t('production.product_processes.text_e75e8b4e5c97')">
-                  <el-icon><Rank /></el-icon>
-                </el-button>
-                <el-button type="danger" text size="small" @click="handleRemove(item)" :title="t('production.product_processes.text_6135d4159e89')">
-                  <el-icon><Delete /></el-icon>
-                </el-button>
+                <CompatButton text size="small" v-if="!item.isPending" @click="openCostConfig(item)" :title="t('production.product_processes.text_7dc2c480abc4')">{{ t('production.product_processes.text_639de58eb608') }}</CompatButton>
+                <CompatButton text size="small" v-if="!item.isPending" @click="openCustomFieldConfig(item)" :title="t('production.product_processes.text_3e41cabc0d7a')">{{ t('production.product_processes.text_49ecd0e342d6') }}</CompatButton>
+                <CompatButton text size="small" :disabled="index === 0" @click="handleMoveUp(index)" :title="t('production.product_processes.text_f853a70b1204')">
+                  <CompatIcon icon="i-lucide-arrow-up" />
+                </CompatButton>
+                <CompatButton text size="small" :disabled="index === draftLinked.length - 1" @click="handleMoveDown(index)" :title="t('production.product_processes.text_e75e8b4e5c97')">
+                  <CompatIcon icon="i-lucide-arrow-down" />
+                </CompatButton>
+                <CompatButton type="danger" text size="small" @click="handleRemove(item)" :title="t('production.product_processes.text_6135d4159e89')">
+                  <CompatIcon icon="i-lucide-trash" />
+                </CompatButton>
               </div>
             </div>
           </div>
@@ -1539,94 +1562,94 @@ async function onCustomFieldsSaved() {
           <!-- ───── RIGHT column: 可添加工序池 ───── -->
           <div class="pool-column" v-if="canWrite">
             <div class="pool-filter">
-              <el-select
+              <CompatSelect
                 v-model="poolCategoryFilter"
                 :placeholder="t('production.product_processes.text_267c4a7a86dd')"
                 clearable
                 size="small"
                 style="width: 100%"
               >
-                <el-option :label="t('production.product_processes.text_267c4a7a86dd')" value="" />
-                <el-option v-for="cat in poolCategories" :key="cat" :label="cat" :value="cat" />
-              </el-select>
+                <CompatOption :label="t('production.product_processes.text_267c4a7a86dd')" value="" />
+                <CompatOption v-for="cat in poolCategories" :key="cat" :label="cat" :value="cat" />
+              </CompatSelect>
             </div>
             <div v-if="filteredAvailableProcesses.length === 0" class="empty-hint">
-              <el-text type="info" size="small">
+              <CompatText type="info" size="small">
                 {{ availableProcesses.length === 0 ? t('production.product_processes.text_76de08266dc9') : t('production.product_processes.text_53ab7f3ddfc5') }}
-              </el-text>
+              </CompatText>
             </div>
             <div v-for="wp in filteredAvailableProcesses" :key="wp.id" class="available-item">
               <div class="available-info">
                 <span class="available-name">{{ wp.processName }}</span>
-                <el-tag v-if="wp.processCategory" size="small" type="info">{{ wp.processCategory }}</el-tag>
+                <CompatTag v-if="wp.processCategory" size="small" type="info">{{ wp.processCategory }}</CompatTag>
                 <span class="available-unit">{{ wp.unit }}</span>
               </div>
-              <el-button type="primary" text size="small" :icon="Plus" @click="handleAdd(wp)">{{ t('production.product_processes.text_7a8a11ead507') }}</el-button>
+              <CompatButton type="primary" text size="small" icon="i-lucide-plus" @click="handleAdd(wp)">{{ t('production.product_processes.text_7a8a11ead507') }}</CompatButton>
             </div>
           </div>
         </div>
-      </el-card>
+      </UCard>
     </div>
-      </el-collapse-item>
-    </el-collapse>
+      </CompatCollapseItem>
+    </CompatCollapse>
     </section>
 
     <!-- 工序成本配置 dialog (报工自动继承) -->
-    <el-dialog v-model="costDialogVisible" :title="t('production.product_processes.text_d055c9882470', [costEditName])" width="540px">
-      <el-alert type="info" :closable="false" show-icon style="margin-bottom: 12px"
+    <CompatDialog v-model="costDialogVisible" :title="t('production.product_processes.text_d055c9882470', [costEditName])" width="540px">
+      <CompatAlert type="info" :closable="false" show-icon style="margin-bottom: 12px"
         :title="t('production.product_processes.text_7011bceb6123')" />
-      <el-form label-width="120px">
-        <el-form-item :label="t('production.product_processes.text_b4325094197f')">
-          <el-select v-model="costForm.defaultCostCategory" clearable :placeholder="t('production.product_processes.text_f36f3d52e1df')" style="width: 100%">
-            <el-option :label="t('production.product_processes.text_b0763eae66e2')" value="RAW_MATERIAL" />
-            <el-option :label="t('production.product_processes.text_128a4d9d5753')" value="SEASONING" />
-            <el-option :label="t('production.product_processes.text_e0c5a8062d15')" value="AUXILIARY" />
-            <el-option :label="t('production.product_processes.text_914402eaeacb')" value="PACKAGING" />
-            <el-option :label="t('production.product_processes.text_caabd2e0031b')" value="OTHER" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="t('production.product_processes.text_de9d8fb3f046')">
-          <el-select v-model="costForm.auxAllocMethod" clearable :placeholder="t('production.product_processes.text_4e30d7c9ed2b')" style="width: 100%">
-            <el-option :label="t('production.product_processes.text_7c0d0cbc2184')" value="BY_OUTPUT" />
-            <el-option :label="t('production.product_processes.text_e09920c8ad50')" value="FIXED_RATIO" />
-          </el-select>
-        </el-form-item>
-        <el-divider content-position="left" style="margin: 4px 0 12px">{{ t('production.product_processes.text_44228cb1384d') }}</el-divider>
-        <el-form-item :label="t('production.product_processes.text_ec72c7dc86e0')">
+      <CompatForm label-width="120px">
+        <CompatFormItem :label="t('production.product_processes.text_b4325094197f')">
+          <CompatSelect v-model="costForm.defaultCostCategory" clearable :placeholder="t('production.product_processes.text_f36f3d52e1df')" style="width: 100%">
+            <CompatOption :label="t('production.product_processes.text_b0763eae66e2')" value="RAW_MATERIAL" />
+            <CompatOption :label="t('production.product_processes.text_128a4d9d5753')" value="SEASONING" />
+            <CompatOption :label="t('production.product_processes.text_e0c5a8062d15')" value="AUXILIARY" />
+            <CompatOption :label="t('production.product_processes.text_914402eaeacb')" value="PACKAGING" />
+            <CompatOption :label="t('production.product_processes.text_caabd2e0031b')" value="OTHER" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem :label="t('production.product_processes.text_de9d8fb3f046')">
+          <CompatSelect v-model="costForm.auxAllocMethod" clearable :placeholder="t('production.product_processes.text_4e30d7c9ed2b')" style="width: 100%">
+            <CompatOption :label="t('production.product_processes.text_7c0d0cbc2184')" value="BY_OUTPUT" />
+            <CompatOption :label="t('production.product_processes.text_e09920c8ad50')" value="FIXED_RATIO" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatDivider content-position="left" style="margin: 4px 0 12px">{{ t('production.product_processes.text_44228cb1384d') }}</CompatDivider>
+        <CompatFormItem :label="t('production.product_processes.text_ec72c7dc86e0')">
           <!-- 工艺保密: 无授权时后端不下发标准出成率; 不给输入框, 免得把空当成「没填」再去填 -->
-          <el-tag v-if="costYieldHidden" type="info" effect="plain">{{ PROCESS_SECRET_LABEL }}{{ t('production.product_processes.text_edc88e391078') }}</el-tag>
-          <el-input-number v-else v-model="costForm.standardYieldPct" :min="0" :max="300" :precision="2"
+          <CompatTag v-if="costYieldHidden" type="info" effect="plain">{{ PROCESS_SECRET_LABEL }}{{ t('production.product_processes.text_edc88e391078') }}</CompatTag>
+          <CompatInputNumber v-else v-model="costForm.standardYieldPct" :min="0" :max="300" :precision="2"
             controls-position="right" :placeholder="t('production.product_processes.text_0c6661763a3f')" style="width: 200px" />
-          <span style="margin-left: 8px; color: #909399; font-size: 12px">{{ t('production.product_processes.text_e54ee98f8750') }}</span>
-        </el-form-item>
-        <el-form-item :label="t('production.product_processes.text_2d53478a4ef2')">
-          <el-input-number v-model="costForm.auxUnitPrice" :min="0" :precision="4"
+          <span style="margin-left: 8px; color: var(--cs-muted); font-size: 12px">{{ t('production.product_processes.text_e54ee98f8750') }}</span>
+        </CompatFormItem>
+        <CompatFormItem :label="t('production.product_processes.text_2d53478a4ef2')">
+          <CompatInputNumber v-model="costForm.auxUnitPrice" :min="0" :precision="4"
             controls-position="right" :placeholder="t('production.product_processes.text_9323c9559882')" style="width: 200px" />
-          <span style="margin-left: 8px; color: #909399; font-size: 12px">{{ t('production.product_processes.text_d650075ea9f2') }}</span>
-        </el-form-item>
-        <el-form-item :label="t('production.product_processes.text_015858f39cf6')">
-          <el-select v-model="costForm.auxBasis" clearable :placeholder="t('production.product_processes.text_98d29b39de8f')" style="width: 200px">
-            <el-option :label="t('production.product_processes.text_82cb1c14f05a')" value="INPUT" />
-            <el-option :label="t('production.product_processes.text_9868b2b2cfe0')" value="OUTPUT" />
-          </el-select>
-          <span style="margin-left: 8px; color: #909399; font-size: 12px">{{ t('production.product_processes.text_70359d7d7fd6') }}</span>
-        </el-form-item>
-        <el-form-item :label="t('production.product_processes.text_e2c45eed3714')">
+          <span style="margin-left: 8px; color: var(--cs-muted); font-size: 12px">{{ t('production.product_processes.text_d650075ea9f2') }}</span>
+        </CompatFormItem>
+        <CompatFormItem :label="t('production.product_processes.text_015858f39cf6')">
+          <CompatSelect v-model="costForm.auxBasis" clearable :placeholder="t('production.product_processes.text_98d29b39de8f')" style="width: 200px">
+            <CompatOption :label="t('production.product_processes.text_82cb1c14f05a')" value="INPUT" />
+            <CompatOption :label="t('production.product_processes.text_9868b2b2cfe0')" value="OUTPUT" />
+          </CompatSelect>
+          <span style="margin-left: 8px; color: var(--cs-muted); font-size: 12px">{{ t('production.product_processes.text_70359d7d7fd6') }}</span>
+        </CompatFormItem>
+        <CompatFormItem :label="t('production.product_processes.text_e2c45eed3714')">
           <div style="width: 100%">
             <div v-for="(row, i) in costForm.packagingTemplate" :key="i" style="display:flex; gap:8px; margin-bottom:6px">
-              <el-input v-model="row.name" :placeholder="t('production.product_processes.text_fa9d9841f621')" style="flex:1" />
-              <el-input-number v-model="row.cost" :min="0" :precision="2" controls-position="right" style="width:140px" />
-              <el-button text type="danger" @click="removePkgRow(i)">{{ t('production.product_processes.text_8d3ba65b9421') }}</el-button>
+              <CompatInput v-model="row.name" :placeholder="t('production.product_processes.text_fa9d9841f621')" style="flex:1" />
+              <CompatInputNumber v-model="row.cost" :min="0" :precision="2" controls-position="right" style="width:140px" />
+              <CompatButton text type="danger" @click="removePkgRow(i)">{{ t('production.product_processes.text_8d3ba65b9421') }}</CompatButton>
             </div>
-            <el-button text type="primary" @click="addPkgRow">{{ t('production.product_processes.text_c841bacba358') }}</el-button>
+            <CompatButton text type="primary" @click="addPkgRow">{{ t('production.product_processes.text_c841bacba358') }}</CompatButton>
           </div>
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="costDialogVisible = false">{{ t('production.product_processes.text_2cd0f3be8738') }}</el-button>
-        <el-button type="primary" :loading="costSaving" @click="saveCostConfig">{{ t('production.product_processes.text_a3030bf8f16d') }}</el-button>
+        <CompatButton @click="costDialogVisible = false">{{ t('production.product_processes.text_2cd0f3be8738') }}</CompatButton>
+        <CompatButton type="primary" :loading="costSaving" @click="saveCostConfig">{{ t('production.product_processes.text_a3030bf8f16d') }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- G2 工序自定义字段 dialog (与工序目录页同一个组件) -->
     <WorkProcessCustomFieldsDialog
@@ -1638,33 +1661,33 @@ async function onCustomFieldsSaved() {
     />
 
     <!-- 从产品复制工序链 dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="copyChainDialogVisible"
       :title="t('production.product_processes.text_8c0028129555')"
       width="420px"
       :close-on-click-modal="false"
     >
-      <el-form label-width="90px">
-        <el-form-item :label="t('production.product_processes.text_6bf1b15bb068')">
-          <el-tag>{{ selectedProductName }}</el-tag>
-        </el-form-item>
-        <el-form-item :label="t('production.product_processes.text_bc5fb37a26de')">
-          <el-select
+      <CompatForm label-width="90px">
+        <CompatFormItem :label="t('production.product_processes.text_6bf1b15bb068')">
+          <CompatTag>{{ selectedProductName }}</CompatTag>
+        </CompatFormItem>
+        <CompatFormItem :label="t('production.product_processes.text_bc5fb37a26de')">
+          <CompatSelect
             v-model="copyChainSourceId"
             :placeholder="t('production.product_processes.text_4f4ef63498b2')"
             filterable
             style="width: 100%"
           >
-            <el-option
+            <CompatOption
               v-for="p in copySourceProducts"
               :key="p.id"
               :label="p.name"
               :value="p.id"
             />
-          </el-select>
-        </el-form-item>
-      </el-form>
-      <el-alert
+          </CompatSelect>
+        </CompatFormItem>
+      </CompatForm>
+      <CompatAlert
         type="warning"
         :closable="false"
         show-icon
@@ -1672,15 +1695,15 @@ async function onCustomFieldsSaved() {
         :title="t('production.product_processes.text_fb0c1698196b')"
       />
       <template #footer>
-        <el-button @click="copyChainDialogVisible = false">{{ t('production.product_processes.text_2cd0f3be8738') }}</el-button>
-        <el-button
+        <CompatButton @click="copyChainDialogVisible = false">{{ t('production.product_processes.text_2cd0f3be8738') }}</CompatButton>
+        <CompatButton
           type="primary"
           :disabled="!copyChainSourceId"
           :loading="copyChainLoading"
           @click="confirmCopyChain"
-        >{{ t('production.product_processes.text_559e976912d7') }}</el-button>
+        >{{ t('production.product_processes.text_559e976912d7') }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -1691,42 +1714,42 @@ async function onCustomFieldsSaved() {
   align-items: center;
   gap: 8px;
   width: 360px;
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 13px;
   line-height: 1.5;
 }
 .page-container { padding: 20px; }
 .toolbar { display: flex; justify-content: space-between; align-items: center; }
 .toolbar-left { display: flex; align-items: center; gap: 12px; }
-.toolbar-field-label { color: #606266; font-size: 14px; white-space: nowrap; }
+.toolbar-field-label { color: var(--cs-muted); font-size: 14px; white-space: nowrap; }
 /* 归属对象已降为次要信息 —— 真正说明这张图做什么的是画布顶部的「本图产出」。 */
-.toolbar-field-label--secondary { color: #909399; font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
-.toolbar-field-hint-icon { color: #909399; font-size: 14px; }
+.toolbar-field-label--secondary { color: var(--cs-muted); font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
+.toolbar-field-hint-icon { color: var(--cs-muted); font-size: 14px; }
 .produced-by-alert { margin-top: 10px; }
 .produced-by-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; line-height: 1.9; }
 .produced-by-outputs { font-weight: 600; }
-.produced-by-anchor { color: #909399; }
+.produced-by-anchor { color: var(--cs-muted); }
 .toolbar-right { display: flex; align-items: center; gap: 8px; }
-.workflow-mode-hint { margin: 0 6px 0 4px; color: #909399; cursor: pointer; vertical-align: middle; }
-.workflow-mode-hint:hover, .workflow-mode-hint:focus { color: var(--el-color-primary); outline: none; }
+.workflow-mode-hint { margin: 0 6px 0 4px; color: var(--cs-muted); cursor: pointer; vertical-align: middle; }
+.workflow-mode-hint:hover, .workflow-mode-hint:focus { color: var(--cs-primary); outline: none; }
 .workflow-viewport { position: relative; isolation: isolate; margin-top: 12px; }
 .workflow-section { margin: 0; }
 .legacy-compatibility {
   position: absolute; left: 12px; bottom: 12px; z-index: 48;
   width: min(620px, calc(100% - 430px)); max-height: min(56%, 420px);
-  overflow: auto; border: 1px solid #edf2f7; border-radius: 10px; background: #fff;
+  overflow: auto; border: 1px solid var(--cs-border); border-radius: 10px; background: var(--cs-surface);
   box-shadow: 0 6px 24px rgb(27 101 168 / 14%);
 }
-.legacy-compatibility :deep(.el-collapse-item__header) { padding: 0 16px; border-radius: 10px; }
-.legacy-compatibility :deep(.el-collapse-item__content) { padding: 0 16px 16px; max-height: 360px; overflow: auto; }
-.legacy-title { display: flex; align-items: center; gap: 8px; color: #475467; font-weight: 600; }
+.legacy-compatibility :deep([data-slot="trigger"]) { padding: 0 16px; border-radius: 10px; }
+.legacy-compatibility :deep([data-slot="content"]) { padding: 0 16px 16px; max-height: 360px; overflow: auto; }
+.legacy-title { display: flex; align-items: center; gap: 8px; color: var(--cs-muted); font-weight: 600; }
 @media (max-width: 900px) {
   .legacy-compatibility { position: relative; left: auto; bottom: auto; width: auto; max-height: none; margin-top: 12px; }
 }
 
 /* C4 status indicators */
-.dirty-indicator { font-size: 13px; color: #e6a23c; font-weight: 500; }
-.clean-indicator { font-size: 13px; color: #67c23a; font-weight: 500; }
+.dirty-indicator { font-size: 13px; color: var(--cs-warning); font-weight: 500; }
+.clean-indicator { font-size: 13px; color: var(--cs-success); font-weight: 500; }
 
 .content-layout {
   display: flex;
@@ -1735,6 +1758,17 @@ async function onCustomFieldsSaved() {
 }
 .product-panel { width: 340px; flex-shrink: 0; }
 .process-panel { flex: 1; min-width: 0; }
+.loading-wrap { position: relative; }
+.compat-loading-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--cs-surface) 75%, transparent);
+  color: var(--cs-primary);
+}
 
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .product-info { padding: 8px 0; }
@@ -1755,9 +1789,9 @@ async function onCustomFieldsSaved() {
   flex-shrink: 0;
   font-weight: 600;
   font-size: 14px;
-  color: #606266;
+  color: var(--cs-muted);
   padding-left: 16px;
-  border-left: 1px solid #e4e7ed;
+  border-left: 1px solid var(--cs-border);
   box-sizing: border-box;
 }
 
@@ -1781,7 +1815,7 @@ async function onCustomFieldsSaved() {
 /* Separator */
 .column-divider {
   width: 1px;
-  background: #e4e7ed;
+  background: var(--cs-border);
   flex-shrink: 0;
   margin: 0 4px;
 }
@@ -1800,7 +1834,7 @@ async function onCustomFieldsSaved() {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #fff;
+  background: var(--cs-surface);
   padding-bottom: 8px;
   margin-bottom: 4px;
 }
@@ -1811,35 +1845,35 @@ async function onCustomFieldsSaved() {
   align-items: center;
   padding: 10px 8px;
   margin-bottom: 8px;
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
-  background: #fafafa;
+  background: var(--cs-surface-subtle);
   transition: background 0.15s, border-color 0.15s;
   cursor: grab;
   user-select: none;
 }
 .linked-item:active { cursor: grabbing; }
-.linked-item:hover { background: #f0f9ff; border-color: var(--el-color-primary); }
-.linked-item.is-draft { border-style: dashed; border-color: #e6a23c; background: #fffbe6; }
-.linked-item.drag-over { border-color: var(--el-color-primary); background: #ecf5ff; border-style: solid; }
+.linked-item:hover { background: var(--cs-primary-soft); border-color: var(--cs-primary); }
+.linked-item.is-draft { border-style: dashed; border-color: var(--cs-warning); background: var(--cs-warning-soft); }
+.linked-item.drag-over { border-color: var(--cs-primary); background: var(--cs-primary-soft); border-style: solid; }
 
 /* Drag handle */
 .drag-handle {
   font-size: 18px;
-  color: #c0c4cc;
+  color: var(--cs-border);
   cursor: grab;
   padding: 0 4px 0 0;
   flex-shrink: 0;
   line-height: 1;
 }
-.drag-handle:hover { color: #909399; }
+.drag-handle:hover { color: var(--cs-muted); }
 
 .step-number {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--el-color-primary);
-  color: #fff;
+  background: var(--cs-primary);
+  color: var(--cs-surface);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1849,9 +1883,9 @@ async function onCustomFieldsSaved() {
   margin-right: 10px;
 }
 .step-info { flex: 1; min-width: 0; }
-.step-name { font-weight: 600; font-size: 14px; color: #333; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.step-name { font-weight: 600; font-size: 14px; color: var(--cs-text); display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .step-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
-.step-unit { font-size: 12px; color: #909399; }
+.step-unit { font-size: 12px; color: var(--cs-muted); }
 .step-actions { display: flex; gap: 2px; flex-shrink: 0; margin-left: 4px; }
 
 .step-leader { margin-top: 6px; }
@@ -1863,12 +1897,12 @@ async function onCustomFieldsSaved() {
   justify-content: space-between;
   align-items: center;
   padding: 8px 4px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--cs-border);
 }
 .available-item:last-child { border-bottom: none; }
 .available-info { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
-.available-name { font-size: 13px; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.available-unit { font-size: 12px; color: #909399; flex-shrink: 0; }
+.available-name { font-size: 13px; color: var(--cs-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.available-unit { font-size: 12px; color: var(--cs-muted); flex-shrink: 0; }
 
 .empty-state { padding: 20px 0; }
 .empty-hint { padding: 12px; text-align: center; }

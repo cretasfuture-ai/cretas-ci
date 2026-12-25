@@ -2,12 +2,30 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { get, put } from '@/api/request';
-import { ElMessage } from 'element-plus';
+import { useSystemFeedback } from '../systemFeedback';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatInput,
+  CompatPagination,
+  CompatRadio,
+  CompatRadioGroup,
+  CompatTable,
+  CompatTableColumn,
+  CompatTabPane,
+  CompatTabs,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
 import { i18n } from '@/i18n';
 import type { TableRow } from '@/types/api';
 import { ROLE_LABELS } from '@/utils/enumDisplay';
 
 const authStore = useAuthStore();
+const { notify } = useSystemFeedback();
 const factoryId = computed(() => authStore.factoryId);
 // 2026-09-07: 原有 `canWrite = permissionStore.canWrite('system')` —— 声明了但**全文件零处使用**,
 // 连同 usePermissionStore 一起删。进得了这一页本身就要 system 读权限 (路由 meta.module='system'),
@@ -78,7 +96,7 @@ async function saveDataScope() {
       { scope: selectedScope.value, version: roleScope.value.version });
     if (!current()) return;
     if (!response.success || !validScope(response.data, role)) throw new Error(response.message || '数据范围保存失败');
-    ElMessage.success('数据范围已保存'); await loadDataScope('data');
+    notify.success('数据范围已保存'); await loadDataScope('data');
   } catch (error) {
     if (current()) scopeError.value = error instanceof Error ? error.message : '数据范围保存失败';
   } finally { if (saveRequest === scopeSaveRequest) scopeSaving.value = false; }
@@ -268,20 +286,20 @@ onMounted(async () => {
 
 <template>
   <div class="page-container">
-    <el-card>
+    <UCard>
       <template #header>
         <div class="card-header">
           <span>角色权限</span>
           <!-- 2026-09-07: 这里原本写死「共 14 种工厂角色」, 而那张表当时渲染 17 行 ——
                页面上一个可以直接数出来的假话 (screensMustNotShowFalsehoods 那一族)。
                现在数字由 roles.length 算出, 而 roles 本身来自 GET /{factoryId}/roles。 -->
-          <el-tag type="info" data-testid="role-count-badge">共 {{ roles.length }} 种工厂角色</el-tag>
+          <CompatTag type="info" data-testid="role-count-badge">共 {{ roles.length }} 种工厂角色</CompatTag>
         </div>
       </template>
 
       <!-- 拉不到角色清单就说拉不到 —— 与权限对话框同一条纪律。
            ⛔ 一张空表看起来像「这个工厂没有角色」, 那与「这次没读到」不是一回事。 -->
-      <el-alert
+      <CompatAlert
         v-if="rolesError"
         type="error"
         :closable="false"
@@ -291,11 +309,11 @@ onMounted(async () => {
       >
         <p>{{ rolesError }}</p>
         <p>这不代表该工厂没有角色，只代表这次没读到。</p>
-        <el-button size="small" type="primary" @click="loadRoles">重试</el-button>
-      </el-alert>
+        <CompatButton size="small" type="primary" @click="loadRoles">重试</CompatButton>
+      </CompatAlert>
 
       <!-- 用户数没读到就说出来 —— ⛔ 不靠一列「—」让人自己猜。 -->
-      <el-alert
+      <CompatAlert
         v-if="!rolesError && userCountsError"
         type="warning"
         :closable="false"
@@ -305,10 +323,10 @@ onMounted(async () => {
       >
         <p>{{ userCountsError }}</p>
         <p>角色与权限不受影响；「用户数」列显示「—」表示没读到，不是 0 人。</p>
-      </el-alert>
+      </CompatAlert>
 
       <div v-if="!rolesError" class="roles-toolbar">
-        <el-input
+        <CompatInput
           v-model="roleSearch"
           clearable
           style="width: 260px"
@@ -318,48 +336,48 @@ onMounted(async () => {
         />
       </div>
 
-      <el-table v-if="!rolesError" v-loading="rolesLoading" :data="pagedRoles" stripe border>
-        <el-table-column prop="displayName" label="角色名称" width="120" />
-        <el-table-column prop="name" label="角色标识" width="180">
+      <CompatTable v-if="!rolesError" :loading="rolesLoading" :data="pagedRoles" stripe border>
+        <CompatTableColumn prop="displayName" label="角色名称" width="120" />
+        <CompatTableColumn prop="name" label="角色标识" width="180">
           <template #default="{ row }">
-            <el-tooltip :content="`系统代码：${row.name}`" placement="top">
+            <CompatTooltip :content="`系统代码：${row.name}`" placement="top">
               <span data-testid="role-ident" :data-role-code="row.name">{{ ROLE_LABELS[row.name] || row.displayName || row.name }}</span>
-            </el-tooltip>
+            </CompatTooltip>
           </template>
-        </el-table-column>
-        <el-table-column prop="description" label="描述" />
-        <el-table-column prop="level" label="级别" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn prop="description" label="描述" />
+        <CompatTableColumn prop="level" label="级别" width="120">
           <template #default="{ row }">
-            <el-tooltip content="权威值 FactoryUserRole.level，数字越小权限越高" placement="top">
-              <el-tag type="info" data-testid="role-level">{{ levelText(row.level) }}</el-tag>
-            </el-tooltip>
+            <CompatTooltip content="权威值 FactoryUserRole.level，数字越小权限越高" placement="top">
+              <CompatTag type="info" data-testid="role-level">{{ levelText(row.level) }}</CompatTag>
+            </CompatTooltip>
           </template>
-        </el-table-column>
-        <el-table-column prop="userCount" label="用户数" width="100">
+        </CompatTableColumn>
+        <CompatTableColumn prop="userCount" label="用户数" width="100">
           <template #default="{ row }">
             <!-- null = 还没读到, 渲染「—」而不是「0 人」。0 只在真的读到 0 时出现。 -->
-            <el-tag v-if="row.userCount === null" type="info" data-testid="user-count-unknown">—</el-tag>
-            <el-tag v-else>{{ row.userCount }} 人</el-tag>
+            <CompatTag v-if="row.userCount === null" type="info" data-testid="user-count-unknown">—</CompatTag>
+            <CompatTag v-else>{{ row.userCount }} 人</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="150" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="150" fixed="right">
           <template #default="{ row }">
-            <el-button type="primary" link @click="handleViewPermissions(row)">查看权限</el-button>
+            <CompatButton type="primary" link @click="handleViewPermissions(row)">查看权限</CompatButton>
             <!-- ⚠️ 仍然 disabled: 改角色名称/描述需要一个全仓还不存在的写端点 (已登记)。
                  但 tooltip 不再只说「开发中」—— 用户来这一页多半是想改**权限**,
                  而那件事今天就办得到 (权限矩阵页, 写 L1 带审计)。fool-proof Rule 5。 -->
-            <el-tooltip placement="top">
+            <CompatTooltip placement="top">
               <template #content>
                 角色名称/描述的编辑尚未开放。<br />
                 要改<b>权限</b>请到「系统管理 → 权限矩阵」，按角色 × 模块逐格修改。
               </template>
-              <el-button type="info" link disabled class="role-edit-disabled" data-testid="role-edit-disabled">编辑</el-button>
-            </el-tooltip>
+              <CompatButton type="info" link disabled class="role-edit-disabled" data-testid="role-edit-disabled">编辑</CompatButton>
+            </CompatTooltip>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
       <div v-if="!rolesError && filteredRoles.length > 0" class="roles-pagination">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="rolePage"
           v-model:page-size="rolePageSize"
           :page-sizes="[10, 20, 50]"
@@ -368,16 +386,16 @@ onMounted(async () => {
           @size-change="rolePage = 1"
         />
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 查看权限 Dialog -->
-    <el-dialog v-model="viewDialogVisible" @closed="clearScope" :title="`${viewingRole?.displayName} — 权限详情`" width="600px" destroy-on-close>
-      <el-tabs v-model="viewTab" type="border-card" @tab-change="loadDataScope">
+    <CompatDialog v-model="viewDialogVisible" @closed="clearScope" :title="`${viewingRole?.displayName} — 权限详情`" width="600px" destroy-on-close>
+      <CompatTabs v-model="viewTab" type="border-card" @tab-change="loadDataScope">
         <!-- Tab 1: 功能权限 (existing) -->
-        <el-tab-pane label="功能权限" name="function">
+        <CompatTabPane label="功能权限" name="function">
           <!-- 取不到就说取不到 (核心原则 1)。⛔ 这里以前会现编一张表填进去,
                而「编出来的权限」与「这个角色真的没有权限」在页面上长得一模一样。 -->
-          <el-alert
+          <CompatAlert
             v-if="permissionsError"
             type="error"
             :closable="false"
@@ -387,59 +405,62 @@ onMounted(async () => {
           >
             <p>{{ permissionsError }}</p>
             <p>这不代表该角色没有权限，只代表这次没读到。</p>
-            <el-button size="small" type="primary" @click="retryPermissions">重试</el-button>
-          </el-alert>
-          <el-table v-else :data="rolePermissions" v-loading="permissionsLoading" stripe border>
-            <el-table-column prop="label" label="功能模块" width="140" />
-            <el-table-column prop="access" label="权限" width="120" align="center">
+            <CompatButton size="small" type="primary" @click="retryPermissions">重试</CompatButton>
+          </CompatAlert>
+          <CompatTable v-else :data="rolePermissions" :loading="permissionsLoading" stripe border>
+            <CompatTableColumn prop="label" label="功能模块" width="140" />
+            <CompatTableColumn prop="access" label="权限" width="120" align="center">
               <template #default="{ row }">
-                <el-tag :type="getAccessTag(row.access).type" size="small">
+                <CompatTag :type="getAccessTag(row.access).type" size="small">
                   {{ getAccessTag(row.access).label }}
-                </el-tag>
+                </CompatTag>
               </template>
-            </el-table-column>
-          </el-table>
-        </el-tab-pane>
+            </CompatTableColumn>
+          </CompatTable>
+        </CompatTabPane>
 
         <!-- Tab 2: 数据权限 (Sprint 5 Track G stub — backend live, frontend Sprint 6 sweep) -->
-        <el-tab-pane label="数据权限" name="data">
-          <div v-loading="scopeLoading">
-            <el-alert title="工厂内角色数据范围" type="info" :closable="false"
+        <CompatTabPane label="数据权限" name="data">
+          <div class="loading-wrap" :aria-busy="scopeLoading || undefined">
+            <div v-if="scopeLoading" class="compat-loading-mask" aria-busy="true">
+              <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+            </div>
+            <CompatAlert title="工厂内角色数据范围" type="info" :closable="false"
               description="按记录创建人限制已接入的销售、采购、客户、原料批次和退货列表/详情。功能权限仍需单独授权；同部门不包含下级部门；上级或部门资料未维护时只显示本人创建记录。关联收发货继承来源订单范围，无订单发货继承客户范围。自定义范围暂不支持。受限账号尚未接入范围筛选的快捷查询、统计、导出和批量操作会明确拒绝，请使用主列表。" />
-            <el-alert v-if="scopeError" data-testid="role-data-scope-error" title="无法读取或保存数据范围"
+            <CompatAlert v-if="scopeError" data-testid="role-data-scope-error" title="无法读取或保存数据范围"
               :description="scopeError" type="error" :closable="false" />
             <div v-if="roleScope" data-testid="role-data-scope-result">
               <p>当前生效：{{ scopeLabels[roleScope.scope] }}</p>
               <p>{{ roleScope.configured ? '本工厂已配置' : '继承角色默认范围' }}</p>
-              <el-radio-group v-model="selectedScope" :disabled="!roleScope.editable || scopeSaving">
-                <el-radio v-for="(text, code) in scopeLabels" :key="code" :value="code">{{ text }}</el-radio>
-              </el-radio-group>
-              <el-button v-if="roleScope.editable" type="primary" :loading="scopeSaving"
-                :disabled="selectedScope === roleScope.scope" @click="saveDataScope">保存数据范围</el-button>
+              <CompatRadioGroup v-model="selectedScope" :disabled="!roleScope.editable || scopeSaving">
+                <CompatRadio v-for="(text, code) in scopeLabels" :key="code" :value="code">{{ text }}</CompatRadio>
+              </CompatRadioGroup>
+              <CompatButton v-if="roleScope.editable" type="primary" :loading="scopeSaving"
+                :disabled="selectedScope === roleScope.scope" @click="saveDataScope">保存数据范围</CompatButton>
               <p v-else>当前角色或账号不允许修改数据范围。</p>
             </div>
           </div>
-        </el-tab-pane>
-      </el-tabs>
+        </CompatTabPane>
+      </CompatTabs>
       <template #footer>
-        <el-button @click="viewDialogVisible = false">关闭</el-button>
+        <CompatButton @click="viewDialogVisible = false">关闭</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- 2026-09-07: 「编辑角色」弹窗整块删除 —— 见 script 里同日的说明:
          入口按钮 disabled, 且提交打向一个全仓不存在的 PUT 端点。 -->
 
-    <el-card style="margin-top: 20px;">
+    <UCard style="margin-top: 20px;">
       <template #header>
         <span>权限说明</span>
       </template>
-      <el-descriptions :column="2" border>
-        <el-descriptions-item label="rw">读写权限 - 可查看和修改</el-descriptions-item>
-        <el-descriptions-item label="r">只读权限 - 仅可查看</el-descriptions-item>
-        <el-descriptions-item label="w">只写权限 - 仅可创建</el-descriptions-item>
-        <el-descriptions-item label="-">无权限 - 不可访问</el-descriptions-item>
-      </el-descriptions>
-    </el-card>
+      <CompatDescriptions :column="2" border>
+        <CompatDescriptionsItem label="rw">读写权限 - 可查看和修改</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="r">只读权限 - 仅可查看</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="w">只写权限 - 仅可创建</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="-">无权限 - 不可访问</CompatDescriptionsItem>
+      </CompatDescriptions>
+    </UCard>
   </div>
 </template>
 
@@ -462,14 +483,28 @@ onMounted(async () => {
   justify-content: flex-end;
   margin-top: 16px;
 }
-:deep(.role-edit-disabled.is-disabled) {
+:deep(.role-edit-disabled:disabled),
+:deep(.role-edit-disabled[disabled]) {
   color: var(--cs-muted);
   opacity: 0.72;
   text-decoration: line-through;
   cursor: not-allowed;
 }
+.loading-wrap {
+  position: relative;
+}
+.compat-loading-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--cs-surface) 75%, transparent);
+  color: var(--cs-primary);
+}
 code {
-  background-color: #f5f7fa;
+  background-color: var(--cs-surface-subtle);
   padding: 2px 8px;
   border-radius: 4px;
   font-family: monospace;

@@ -1,16 +1,17 @@
 <template>
   <div ref="panelRef" class="work-process-ai-chat-panel" data-testid="workflow-ai-compose-bar">
     <div v-if="hasSelectionContext" ref="contextChipRef" class="ai-context-attachment" :title="contextLabel">
-      <el-icon><Aim /></el-icon>
+      <CompatIcon class="ai-context-icon" icon="i-lucide-crosshair" />
       <span>{{ contextDisplayLabel }}</span>
     </div>
 
-    <el-input
+    <CompatInput
       v-model="input"
       class="ai-single-input"
       type="textarea"
-      :autosize="{ minRows: 1, maxRows: 4 }"
-      resize="none"
+      :rows="1"
+      autoresize
+      :maxrows="4"
       :disabled="checkDisabled || loading || hasApplyingProposal"
       :placeholder="placeholder"
       @keydown.enter.exact.prevent="send()"
@@ -19,18 +20,17 @@
 
     <div class="ai-composer-footer">
       <div class="ai-composer-tools">
-        <el-popover
+        <CompatPopover
           v-model:visible="historyVisible"
           placement="top-start"
           :width="720"
           trigger="click"
-          popper-class="workflow-ai-history-popper"
         >
           <template #reference>
-            <el-button class="ai-history-button" text aria-label="打开 AI 对话记录">
-              <el-icon><MagicStick /></el-icon>
+            <CompatButton class="ai-history-button" text aria-label="打开 AI 对话记录">
+              <CompatIcon class="ai-btn-icon" icon="i-lucide-wand-sparkles" />
               <span>AI 对话</span>
-            </el-button>
+            </CompatButton>
           </template>
           <div class="ai-history" data-testid="ai-history">
           <div class="panel-header">
@@ -85,8 +85,8 @@
                         </li>
                       </ol>
                       <div v-if="diff.proposal.state === 'pending'" class="workflow-preview-actions">
-                        <el-button type="primary" :disabled="disabled || loading || diff.proposal.applying || unconfirmedClearCount(diff) > 0" data-testid="workflow-spec-apply" @click="applySpecProposal(diff, msg.sourceIdentity)">应用配置</el-button>
-                        <el-button :disabled="diff.proposal.applying" data-testid="workflow-spec-cancel" @click="cancelSpecProposal(diff)">取消</el-button>
+                        <CompatButton type="primary" :disabled="disabled || loading || diff.proposal.applying || unconfirmedClearCount(diff) > 0" data-testid="workflow-spec-apply" @click="applySpecProposal(diff, msg.sourceIdentity)">应用配置</CompatButton>
+                        <CompatButton :disabled="diff.proposal.applying" data-testid="workflow-spec-cancel" @click="cancelSpecProposal(diff)">取消</CompatButton>
                       </div>
                       <p v-else role="status">{{ diff.proposal.state === 'cancelled' ? '已取消，画布没有改动。' : '已提交应用，请检查画布后保存。' }}</p>
                     </template>
@@ -101,32 +101,32 @@
                     >
                       <span class="step-order">{{ step.processOrder }}</span>
                       <span class="step-name">{{ step.processName }}</span>
-                      <el-tag v-if="step.processCategory" size="small" type="info">{{ step.processCategory }}</el-tag>
+                      <CompatTag v-if="step.processCategory" size="small" type="info">{{ step.processCategory }}</CompatTag>
                       <span v-if="step.responsibleWorkerName" class="step-assignee">{{ step.responsibleWorkerName }}</span>
-                      <el-tag size="small" :type="step.operation === 'update' ? 'warning' : 'success'">
+                      <CompatTag size="small" :type="step.operation === 'update' ? 'warning' : 'success'">
                         {{ step.operation === 'update' ? '更新' : '新建' }}
-                      </el-tag>
+                      </CompatTag>
                     </div>
                     <div v-if="getMissingProcesses(diff.params).length" class="missing-warning">
-                      <el-alert
+                      <CompatAlert
                         :title="`${getMissingProcesses(diff.params).length} 个工序未匹配，请先在工序管理中新建`"
                         type="warning"
                         :closable="false"
                         show-icon
                       />
                     </div>
-                    <el-button class="apply-draft-btn" type="primary" data-testid="ai-diff-apply" @click="emitDraft(diff.params, msg.sourceIdentity)">
+                    <CompatButton class="apply-draft-btn" type="primary" data-testid="ai-diff-apply" @click="emitDraft(diff.params, msg.sourceIdentity)">
                       应用 {{ getDraftSteps(diff.params).length }} 道工序到草稿
-                    </el-button>
+                    </CompatButton>
                   </div>
                   <div v-else class="diff-item" data-testid="ai-diff-item">
                     <div class="diff-text">
-                      <el-tag size="small" type="warning" data-testid="ai-diff-type">{{ diffTypeLabel(diff.type) }}</el-tag>
+                      <CompatTag size="small" type="warning" data-testid="ai-diff-type">{{ diffTypeLabel(diff.type) }}</CompatTag>
                       <span>{{ diff.description }}</span>
                     </div>
-                    <el-button class="diff-apply" type="primary" link data-testid="ai-diff-apply" @click="emitDraft(diff.params, msg.sourceIdentity)">
+                    <CompatButton class="diff-apply" type="primary" link data-testid="ai-diff-apply" @click="emitDraft(diff.params, msg.sourceIdentity)">
                       应用到草稿
-                    </el-button>
+                    </CompatButton>
                   </div>
                 </template>
               </div>
@@ -147,16 +147,16 @@
             </div>
           </div>
           </div>
-        </el-popover>
+        </CompatPopover>
 
       </div>
       <div class="ai-composer-tools">
-        <el-button type="primary" data-testid="workflow-ai-check" :disabled="!canSend" @click="send()">
+        <CompatButton type="primary" data-testid="workflow-ai-check" :disabled="!canSend" @click="send()">
           {{ t('production.workflow_ai.check') }}
-        </el-button>
-        <el-button v-if="!disabled" data-testid="workflow-ai-propose" :disabled="!canSend" @click="send('propose')">
+        </CompatButton>
+        <CompatButton v-if="!disabled" data-testid="workflow-ai-propose" :disabled="!canSend" @click="send('propose')">
           {{ t('production.workflow_ai.propose') }}
-        </el-button>
+        </CompatButton>
       </div>
     </div>
   </div>
@@ -164,7 +164,14 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { Aim, MagicStick } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatIcon,
+  CompatInput,
+  CompatPopover,
+  CompatTag,
+} from '@/components/compat';
 import { gsap } from 'gsap';
 import request from '@/api/request';
 import { useT } from '@/i18n-pilot/useT';
@@ -573,20 +580,21 @@ function getMissingProcesses(params: Record<string, unknown>): MissingProcess[] 
   width: 100%;
   min-height: 84px;
   padding: 10px 10px 8px;
-  border: 1px solid var(--el-border-color-light);
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
-  background: var(--el-bg-color);
+  background: var(--cs-surface);
   box-shadow: 0 4px 10px rgb(31 62 92 / 13%);
   transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
 .work-process-ai-chat-panel:focus-within {
-  border-color: var(--el-color-primary-light-5);
+  border-color: var(--cs-primary);
   box-shadow: 0 5px 12px rgb(31 62 92 / 16%);
 }
 
 /* T1: 对话区自己声明系统字体栈 (不改全局 --font-family) */
 .ai-history {
+  max-width: calc(100vw - 32px);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }
 
@@ -599,7 +607,7 @@ function getMissingProcesses(params: Record<string, unknown>): MissingProcess[] 
 
 .panel-title {
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--cs-text);
 }
 
 .chat-messages {
@@ -623,29 +631,26 @@ function getMissingProcesses(params: Record<string, unknown>): MissingProcess[] 
 .ai-composer-tools { gap: 2px; min-width: 0; }
 .ai-history-button {
   min-height: 32px; margin: 0; padding-inline: 9px; border-radius: 8px;
-  color: var(--el-text-color-regular); font-weight: 550;
+  color: var(--cs-muted); font-weight: 550;
 }
-.ai-history-button :deep(.el-icon) { font-size: 14px; }
+.ai-btn-icon { font-size: 14px; }
 .ai-context-attachment {
   align-self: flex-start; gap: 6px; max-width: min(100%, 520px); min-height: 32px;
-  overflow: hidden; padding: 0 9px; border: 1px solid var(--el-border-color-lighter);
-  border-radius: 999px; color: var(--el-text-color-regular); background: var(--el-fill-color-lighter);
+  overflow: hidden; padding: 0 9px; border: 1px solid var(--cs-border);
+  border-radius: 999px; color: var(--cs-muted); background: var(--cs-surface-subtle);
   font-size: 13px; font-weight: 550; white-space: nowrap;
 }
 .ai-context-attachment > span { overflow: hidden; text-overflow: ellipsis; }
-.ai-context-attachment :deep(.el-icon) { flex: 0 0 auto; color: var(--el-color-primary); }
+.ai-context-icon { flex: 0 0 auto; color: var(--cs-primary); }
 .ai-single-input { width: 100%; }
-.ai-single-input :deep(.el-textarea__inner) {
+.ai-single-input :deep(textarea) {
   min-height: 40px !important; max-height: 104px; padding: 8px 2px;
   border: 0; border-radius: 0; background: transparent; box-shadow: none;
-  font-size: 16px; line-height: 24px; overflow-y: auto;
+  font-size: 16px; line-height: 24px; overflow-y: auto; resize: none;
 }
-.ai-single-input :deep(.el-textarea__inner:hover),
-.ai-single-input :deep(.el-textarea__inner:focus) { box-shadow: none; }
-.ai-single-input :deep(.el-textarea__inner::placeholder) { color: var(--el-text-color-placeholder); }
-:global(.workflow-ai-history-popper) {
-  max-width: calc(100vw - 32px); padding: 14px !important; border-radius: 12px !important;
-}
+.ai-single-input :deep(textarea:hover),
+.ai-single-input :deep(textarea:focus) { box-shadow: none; }
+.ai-single-input :deep(textarea::placeholder) { color: var(--cs-muted); }
 
 /* T2: 正文 16px / 行高 1.6 */
 .message {
@@ -663,7 +668,7 @@ function getMissingProcesses(params: Record<string, unknown>): MissingProcess[] 
 }
 
 .message.system {
-  color: var(--el-text-color-regular);
+  color: var(--cs-muted);
 }
 
 /* L2: 只有用户消息是浅色气泡, 靠右, 最宽 min(78%, 320px), 四角圆角 12, 内边距 10px 12px */
@@ -672,7 +677,7 @@ function getMissingProcesses(params: Record<string, unknown>): MissingProcess[] 
   max-width: min(78%, 320px);
   padding: 10px 12px;
   border-radius: 12px;
-  background: var(--el-color-primary-light-9);
+  background: var(--cs-primary-soft);
 }
 
 .message-content {
@@ -683,11 +688,11 @@ function getMissingProcesses(params: Record<string, unknown>): MissingProcess[] 
 .loading-skeleton { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
 .skeleton-bar {
   display: block; height: 14px; border-radius: 5px;
-  background: linear-gradient(90deg, var(--el-fill-color, #f0f2f5) 25%, var(--el-fill-color-darker, #e6e8eb) 37%, var(--el-fill-color, #f0f2f5) 63%);
+  background: linear-gradient(90deg, var(--cs-surface-subtle) 25%, var(--cs-border) 37%, var(--cs-surface-subtle) 63%);
   background-size: 400% 100%;
   animation: wp-ai-skeleton-shimmer 1.5s ease-in-out infinite;
 }
-.skeleton-caption { margin-top: 4px; font-size: 13px; color: var(--el-text-color-secondary); }
+.skeleton-caption { margin-top: 4px; font-size: 13px; color: var(--cs-muted); }
 @keyframes wp-ai-skeleton-shimmer {
   0% { background-position: 100% 50%; }
   100% { background-position: 0 50%; }
@@ -702,14 +707,14 @@ function getMissingProcesses(params: Record<string, unknown>): MissingProcess[] 
 
 .workflow-change-preview { min-width: 0; }
 .workflow-plan-steps { display: grid; gap: 8px; margin: 8px 0; }
-.workflow-plan-steps > div { padding: 6px 8px; border-left: 2px solid var(--el-border-color); overflow-wrap: anywhere; }
-.preview-impact { color: var(--el-text-color-secondary); margin: 6px 0; }
+.workflow-plan-steps > div { padding: 6px 8px; border-left: 2px solid var(--cs-border); overflow-wrap: anywhere; }
+.preview-impact { color: var(--cs-muted); margin: 6px 0; }
 .workflow-change-list { padding-left: 22px; margin: 8px 0; }
 .workflow-change-list li { margin: 5px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-.preview-clears-hint { color: var(--el-color-danger); margin: 6px 0; font-weight: 600; }
-.workflow-change-list li.workflow-change-row--clears { color: var(--el-color-danger); }
+.preview-clears-hint { color: var(--cs-danger); margin: 6px 0; font-weight: 600; }
+.workflow-change-list li.workflow-change-row--clears { color: var(--cs-danger); }
 .clear-confirm { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; cursor: pointer; }
-.clear-confirm input { margin: 0; accent-color: var(--el-color-danger); }
+.clear-confirm input { margin: 0; accent-color: var(--cs-danger); }
 .workflow-preview-actions { display: flex; gap: 8px; margin-top: 10px; }
 
 .diff-item {
@@ -719,9 +724,9 @@ function getMissingProcesses(params: Record<string, unknown>): MissingProcess[] 
   gap: 8px;
   padding: 6px;
   font-size: 13px;
-  border: 1px dashed var(--el-border-color);
+  border: 1px dashed var(--cs-border);
   border-radius: 6px;
-  background: var(--el-bg-color);
+  background: var(--cs-surface);
 }
 
 .diff-text {
@@ -744,23 +749,23 @@ function getMissingProcesses(params: Record<string, unknown>): MissingProcess[] 
   align-items: center;
   gap: 6px;
   padding: 5px 8px;
-  border: 1px solid var(--el-border-color-light);
+  border: 1px solid var(--cs-border);
   border-radius: 6px;
-  background: var(--el-bg-color);
+  background: var(--cs-surface);
   font-size: 13px;
 }
 
 .step-order {
   min-width: 20px;
   font-weight: 700;
-  color: var(--el-color-primary);
+  color: var(--cs-primary);
   text-align: center;
 }
 
 .step-name {
   flex: 1;
   font-weight: 500;
-  color: var(--el-text-color-primary);
+  color: var(--cs-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -768,7 +773,7 @@ function getMissingProcesses(params: Record<string, unknown>): MissingProcess[] 
 
 .step-assignee {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
 }
 
 .missing-warning {

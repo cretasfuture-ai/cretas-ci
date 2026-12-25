@@ -2,46 +2,46 @@
   <div class="platform-access-log-page">
     <div class="page-header">
       <h2>平台访问记录</h2>
-      <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
+      <CompatButton icon="i-lucide-refresh-cw" :loading="loading" @click="load">刷新</CompatButton>
     </div>
 
-    <el-alert type="info" :closable="false" show-icon class="intro">
+    <CompatAlert type="info" :closable="false" show-icon class="intro">
       <template #title>
         平台工作人员每次查看本厂数据，系统都会自动记录：谁、什么时候、看了哪个功能。
         这里只显示平台人员的访问，本厂员工自己的操作不在此列。标「后台自动」的是页面自己发出的请求（如刷新未读消息数），不含业务数据。
       </template>
-    </el-alert>
+    </CompatAlert>
 
-    <el-card shadow="never">
-      <el-table v-loading="loading" :data="rows" stripe border>
+    <UCard>
+      <CompatTable :loading="loading" :data="rows" stripe border>
         <!-- 窄屏: 时间 / 访问人 / 身份合成一列、隐藏来源 IP, 把宽度让给「访问内容」 -->
-        <el-table-column v-if="compact" label="时间 / 访问人" width="170">
+        <CompatTableColumn v-if="compact" label="时间 / 访问人" width="170">
           <template #default="{ row }">
             <div class="one-line">{{ formatTime(row.accessedAt) }}</div>
             <div class="muted sub one-line" :title="`${actorText(row)} · ${roleLabel(row.actorRole)}`">
               {{ actorText(row) }} · {{ roleLabel(row.actorRole) }}
             </div>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
         <template v-else>
-          <el-table-column label="访问时间" width="170">
+          <CompatTableColumn label="访问时间" width="170">
             <template #default="{ row }">{{ formatTime(row.accessedAt) }}</template>
-          </el-table-column>
-          <el-table-column label="访问人" min-width="120">
+          </CompatTableColumn>
+          <CompatTableColumn label="访问人" min-width="120">
             <template #default="{ row }">
               <span :class="{ muted: !row.actorUsername }">{{ actorText(row) }}</span>
             </template>
-          </el-table-column>
-          <el-table-column label="身份" min-width="100">
+          </CompatTableColumn>
+          <CompatTableColumn label="身份" min-width="100">
             <template #default="{ row }">{{ roleLabel(row.actorRole) }}</template>
-          </el-table-column>
+          </CompatTableColumn>
         </template>
-        <el-table-column label="操作" :width="compact ? 92 : 96">
+        <CompatTableColumn label="操作" :width="compact ? 92 : 96">
           <template #default="{ row }">
-            <el-tag size="small" disable-transitions :type="methodTagType(row)">{{ methodLabel(row) }}</el-tag>
+            <CompatTag size="small" :type="methodTagType(row)">{{ methodLabel(row) }}</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="访问内容" :min-width="compact ? 110 : 260">
+        </CompatTableColumn>
+        <CompatTableColumn label="访问内容" :min-width="compact ? 110 : 260">
           <template #default="{ row }">
             <div :class="{ muted: describeAccessPath(row.requestPath).background }">
               {{ describeAccessPath(row.requestPath).label }}
@@ -49,23 +49,23 @@
             <!-- 原始路径只占一行, 超出用省略号, 悬停看完整路径 (长 UUID 曾把一行撑到 4-5 行) -->
             <div class="path muted one-line" :title="fullPath(row)">{{ fullPath(row) }}</div>
           </template>
-        </el-table-column>
-        <el-table-column label="结果" :width="compact ? 70 : 80">
+        </CompatTableColumn>
+        <CompatTableColumn label="结果" :width="compact ? 70 : 80">
           <template #default="{ row }">
-            <el-tag v-if="row.responseStatus != null && row.responseStatus < 400" size="small" disable-transitions type="success">成功</el-tag>
-            <el-tag v-else-if="row.responseStatus != null" size="small" disable-transitions type="danger">被拒绝</el-tag>
+            <CompatTag v-if="row.responseStatus != null && row.responseStatus < 400" size="small" type="success">成功</CompatTag>
+            <CompatTag v-else-if="row.responseStatus != null" size="small" type="danger">被拒绝</CompatTag>
             <span v-else class="muted">—</span>
           </template>
-        </el-table-column>
-        <el-table-column v-if="!compact" label="来源 IP" width="140">
+        </CompatTableColumn>
+        <CompatTableColumn v-if="!compact" label="来源 IP" width="140">
           <template #default="{ row }">{{ row.clientIp || '—' }}</template>
-        </el-table-column>
+        </CompatTableColumn>
         <template #empty>
           <div class="empty">平台工作人员还没有访问过本厂数据。</div>
         </template>
-      </el-table>
+      </CompatTable>
 
-      <el-pagination
+      <CompatPagination
         v-model:current-page="page"
         v-model:page-size="size"
         :total="total"
@@ -75,13 +75,20 @@
         @current-change="load"
         @size-change="load"
       />
-    </el-card>
+    </UCard>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { Refresh } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatPagination,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
 import { useAuthStore } from '@/store/modules/auth';
 import { listPlatformAccessLog, type PlatformAccessLogEntry } from '@/api/platformAccessLog';
 import { describeAccessPath } from './pathLabels';
@@ -165,8 +172,8 @@ onMounted(load);
 .intro { margin-bottom: 12px; }
 .path { font-family: Consolas, monospace; font-size: 11px; margin-top: 2px; }
 .one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.muted { color: #909399; }
+.muted { color: var(--cs-muted); }
 .sub { font-size: 12px; margin-top: 2px; }
-.empty { padding: 24px 0; color: #909399; }
+.empty { padding: 24px 0; color: var(--cs-muted); }
 .pager { margin-top: 12px; justify-content: flex-end; }
 </style>

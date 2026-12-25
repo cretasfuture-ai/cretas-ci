@@ -19,11 +19,20 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { nextTick } from 'vue';
-import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import type { FactoryThreshold } from '@/api/thresholdsHub';
 
 const harness = vi.hoisted(() => ({
   listThresholds: vi.fn(),
+}));
+
+vi.mock('../../systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006' }) }));
@@ -70,13 +79,13 @@ const DATA: Record<string, FactoryThreshold[]> = {
 function mountThresholds() {
   return mount(BusinessThresholds, {
     global: {
-      plugins: [ElementPlus],
+      stubs: nuxtPilotStubs,
     },
   });
 }
 
 function tableRowKeys(wrapper: ReturnType<typeof mountThresholds>): string[] {
-  return wrapper.findAll('.el-table__row .key-cell').map((n) => n.attributes('data-key') ?? '');
+  return wrapper.findAll('tbody tr .key-cell').map((n) => n.attributes('data-key') ?? '');
 }
 
 describe('业务阈值配置 — tab 与表格不再共享重复渲染', () => {
@@ -95,11 +104,11 @@ describe('业务阈值配置 — tab 与表格不再共享重复渲染', () => {
     wrapper.unmount();
   });
 
-  it('依次点开全部 15 个分类 tab 之后, 页面上仍然只存在 1 份 el-table 行 (不是 15 份重复行)', async () => {
+  it('依次点开全部 15 个分类 tab 之后, 页面上仍然只存在 1 份表格行 (不是 15 份重复行)', async () => {
     const wrapper = mountThresholds();
     await flushPromises();
 
-    const tabs = wrapper.findAll('.el-tabs__item');
+    const tabs = wrapper.findAll('[role="tab"]');
     expect(tabs, '页签数量应仍是 15 个分类').toHaveLength(15);
 
     for (const tab of tabs) {
@@ -112,7 +121,7 @@ describe('业务阈值配置 — tab 与表格不再共享重复渲染', () => {
     // (已经是当前 tab), 点它不触发 tab-change, 之后 14 个分类各触发一次 -> 共 15 次。
     expect(harness.listThresholds).toHaveBeenCalledTimes(15);
 
-    expect(wrapper.findAll('.el-table__row')).toHaveLength(1);
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1);
     wrapper.unmount();
   });
 
@@ -128,7 +137,7 @@ describe('业务阈值配置 — tab 与表格不再共享重复渲染', () => {
     await flushPromises();
     expect(tableRowKeys(wrapper)).toEqual(['inventory.min_stock_ratio']);
 
-    const salesTab = wrapper.findAll('.el-tabs__item').find((n) => n.text() === '销售');
+    const salesTab = wrapper.findAll('[role="tab"]').find((n) => n.text() === '销售');
     expect(salesTab, '找不到「销售」页签 —— 后面的断言没有意义').toBeTruthy();
     await salesTab!.trigger('click');
     await nextTick();
@@ -136,7 +145,7 @@ describe('业务阈值配置 — tab 与表格不再共享重复渲染', () => {
 
     // 请求还没 resolve: 旧分类那一行不该还留在 DOM 里 (串台), 也不该叠加成 2 行
     expect(wrapper.text()).not.toContain('inventory.min_stock_ratio');
-    expect(wrapper.findAll('.el-table__row').length).toBeLessThanOrEqual(1);
+    expect(wrapper.findAll('tbody tr').length).toBeLessThanOrEqual(1);
 
     resolveSales(DATA.SALES);
     await flushPromises();

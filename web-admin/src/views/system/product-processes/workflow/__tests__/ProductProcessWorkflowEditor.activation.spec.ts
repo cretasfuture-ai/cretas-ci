@@ -1,5 +1,4 @@
 import { flushPromises, mount, shallowMount } from '@vue/test-utils';
-import { ElAlert, ElMessage, ElMessageBox } from 'element-plus';
 import { defineComponent, nextTick, type VNode } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { i18n, loadLocaleModule } from '@/i18n';
@@ -17,6 +16,22 @@ import type {
 } from '../types';
 
 await loadLocaleModule('production');
+
+const feedbackMocks = vi.hoisted(() => ({
+  notify: {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+  },
+  confirmBox: vi.fn(),
+  alertBox: vi.fn(),
+  promptBox: vi.fn(),
+}));
+
+vi.mock('../../../systemFeedback', () => ({
+  useSystemFeedback: () => feedbackMocks,
+}));
 
 const apiMocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -93,7 +108,7 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
       expect(wrapper.get('[data-testid="publish-workflow"]').text()).not.toMatch(/[\p{Script=Han}]/u);
       apiMocks.checkProductProcessWorkflowCompleteness.mockResolvedValue({ success: true, data: [missingCategory] });
       await (wrapper.vm as unknown as { publishWorkflow: () => Promise<void> }).publishWorkflow();
-      const call = vi.mocked(ElMessageBox.confirm).mock.calls[0];
+      const call = vi.mocked(feedbackMocks.confirmBox).mock.calls[0];
       expect(call).toBeDefined();
       expect(JSON.stringify(call.slice(1))).not.toMatch(/[\p{Script=Han}]/u);
       const dialog = mount(defineComponent({ render: () => call[0] as VNode }));
@@ -113,7 +128,12 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    feedbackMocks.notify.success.mockReset();
+    feedbackMocks.notify.error.mockReset();
+    feedbackMocks.notify.warning.mockReset();
+    feedbackMocks.notify.info.mockReset();
+    feedbackMocks.confirmBox.mockReset().mockResolvedValue('confirm');
+    feedbackMocks.alertBox.mockReset().mockResolvedValue('confirm');
     apiMocks.get.mockImplementation((url: string) => Promise.resolve({
       success: true,
       data: url.includes('/bom/recipes/by-product/')
@@ -355,8 +375,8 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
       if (!url.includes('/bom/recipes/by-product/')) return get(url);
       return Promise.resolve({ success: true, data: url.endsWith('/versions') ? [draft, active] : active });
     });
-    const success = vi.spyOn(ElMessage, 'success').mockImplementation(() => ({ close: vi.fn() }) as never);
-    const error = vi.spyOn(ElMessage, 'error').mockImplementation(() => ({ close: vi.fn() }) as never);
+    const success = feedbackMocks.notify.success.mockReset();
+    const error = feedbackMocks.notify.error.mockReset();
     const wrapper = mountEditor();
     try {
       await flushPromises();
@@ -371,10 +391,10 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
         await wrapper.get('[data-testid="bom-draft-activate"]').trigger('click');
         await flushPromises();
       };
-      vi.mocked(ElMessageBox.confirm).mockRejectedValueOnce('cancel');
+      feedbackMocks.confirmBox.mockRejectedValueOnce('cancel');
       await click();
       expect(apiMocks.post).not.toHaveBeenCalled();
-      const [body, title, options] = vi.mocked(ElMessageBox.confirm).mock.calls[0];
+      const [body, title, options] = feedbackMocks.confirmBox.mock.calls[0];
       expect.soft(body).toContain('Product A');
       expect.soft(body).toContain('v4');
       expect.soft(body).toContain(en ? 'only active BOM' : 'unica distinta base attiva');
@@ -678,13 +698,13 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
         success: true, data: definition('PT-A', 'DRAFT', 1, 43),
       });
       let confirm!: () => void;
-      vi.mocked(ElMessageBox.confirm).mockImplementationOnce(() => new Promise((resolve) => {
+      feedbackMocks.confirmBox.mockImplementationOnce(() => new Promise((resolve) => {
         confirm = () => resolve('confirm');
       }));
       await nextTick();
       await wrapper.get('[data-testid="save-workflow"]').trigger('click');
       await flushPromises();
-      expect(ElMessageBox.confirm).toHaveBeenCalledWith(expect.any(Object), '保存前检查',
+      expect(feedbackMocks.confirmBox).toHaveBeenCalledWith(expect.any(Object), '保存前检查',
         expect.objectContaining({ confirmButtonText: '仍然保存', cancelButtonText: '去修改' }));
       expect(apiMocks.saveProductProcessWorkflowDraft).not.toHaveBeenCalled();
       confirm();
@@ -703,7 +723,7 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
       await flushPromises();
       (wrapper.vm as unknown as { dirty: boolean }).dirty = true;
       apiMocks.checkProductProcessWorkflowCompleteness.mockResolvedValue({ success: true, data: [missingCategory] });
-      vi.mocked(ElMessageBox.confirm).mockRejectedValueOnce('cancel');
+      feedbackMocks.confirmBox.mockRejectedValueOnce('cancel');
       await nextTick();
       await wrapper.get('[data-testid="save-workflow"]').trigger('click');
       await flushPromises();
@@ -726,7 +746,7 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
       await flushPromises();
       apiMocks.checkProductProcessWorkflowCompleteness.mockResolvedValue({ success: true, data: [missingCategory] });
       await (wrapper.vm as unknown as { publishWorkflow: () => Promise<void> }).publishWorkflow();
-      expect(ElMessageBox.confirm).toHaveBeenCalledWith(expect.any(Object), i18n.global.t('production.workflow_apply.check_apply'),
+      expect(feedbackMocks.confirmBox).toHaveBeenCalledWith(expect.any(Object), i18n.global.t('production.workflow_apply.check_apply'),
         expect.objectContaining({ confirmButtonText: i18n.global.t('production.workflow_apply.apply_anyway') }));
       expect(apiMocks.publishAndActivateProductProcessWorkflow).toHaveBeenCalledWith('F006', 'PT-A',
         expect.objectContaining({ completenessAcknowledged: true, revisionId: 71, revisionHash: 'revision-current' }));
@@ -748,7 +768,7 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
       };
       const publish = vm.publishWorkflow();
       await flushPromises();
-      expect(ElMessageBox.confirm).toHaveBeenCalledWith(expect.any(Object), i18n.global.t('production.workflow_apply.check_apply'), expect.any(Object));
+      expect(feedbackMocks.confirmBox).toHaveBeenCalledWith(expect.any(Object), i18n.global.t('production.workflow_apply.check_apply'), expect.any(Object));
       expect(apiMocks.getProductConfigurationReadiness).toHaveBeenCalledTimes(1);
       vm.updateProcessData('process', { processCategory: '包装' });
       readiness.resolve({ success: true, data: { issues: [] } });
@@ -825,7 +845,7 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
       await flushPromises();
       await wrapper.get('[data-testid="publish-workflow"]').trigger('click');
       await flushPromises();
-      const calls = vi.mocked(ElMessageBox.confirm).mock.calls;
+      const calls = feedbackMocks.confirmBox.mock.calls;
       expect(calls).toHaveLength(2);
       expect(calls[0][0]).toContain(body);
       expect(calls[0][1]).toBe(auxiliary);
@@ -1160,7 +1180,7 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
 
   it('prevents a second publish while the confirmation dialog is pending', async () => {
     const confirmation = deferred<'confirm'>();
-    vi.spyOn(ElMessageBox, 'confirm').mockReturnValueOnce(confirmation.promise as never);
+    feedbackMocks.confirmBox.mockReturnValueOnce(confirmation.promise as never);
     const wrapper = mountEditor();
     await flushPromises();
     const vm = wrapper.vm as unknown as {
@@ -1172,7 +1192,7 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
     await flushPromises();
     expect(vm.publishDisabledReason).toContain('正在发布 Workflow');
     await vm.publishWorkflow();
-    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1);
+    expect(feedbackMocks.confirmBox).toHaveBeenCalledTimes(1);
     expect(apiMocks.publishAndActivateProductProcessWorkflow).not.toHaveBeenCalled();
 
     confirmation.resolve('confirm');
@@ -1227,7 +1247,7 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
         },
       },
     });
-    const errorMessage = vi.spyOn(ElMessage, 'error').mockImplementation(() => ({ close: vi.fn() }) as never);
+    const errorMessage = feedbackMocks.notify.error.mockReset();
     const wrapper = mountEditor();
     await flushPromises();
     await (wrapper.vm as unknown as { deactivateWorkflow: () => Promise<void> }).deactivateWorkflow();
@@ -1277,7 +1297,26 @@ describe('ProductProcessWorkflowEditor activation controls', () => {
 function mountEditor(productTypeId = 'PT-A') {
   return shallowMount(ProductProcessWorkflowEditor, {
     global: {
-      stubs: { WorkflowCompletenessBadge: false, WorkflowCompletenessList: false, ElAlert },
+      stubs: {
+        WorkflowCompletenessBadge: false,
+        WorkflowCompletenessList: false,
+        CompatAlert: {
+          props: ['title', 'type', 'closable', 'showIcon'],
+          template: '<div class="compat-alert"><div class="compat-alert-title"><slot name="title">{{ title }}</slot></div><div class="compat-alert-body"><slot /></div></div>',
+        },
+        CompatTooltip: {
+          props: ['content', 'disabled', 'placement'],
+          template: '<span :data-tooltip-content="content" :data-tooltip-disabled="String(!!disabled)"><slot /></span>',
+        },
+        CompatButton: {
+          props: ['disabled', 'loading', 'type', 'plain', 'link', 'text', 'size'],
+          template: '<compat-button-stub :disabled="String(!!disabled)" :loading="String(!!loading)" :type="type" :plain="String(!!plain)" :link="String(!!link)" :text="String(!!text)" :size="size"><slot /></compat-button-stub>',
+        },
+        CompatTag: {
+          props: ['type', 'size'],
+          template: '<span :type="type" :size="size"><slot /></span>',
+        },
+      },
     },
     props: {
       factoryId: 'F006',

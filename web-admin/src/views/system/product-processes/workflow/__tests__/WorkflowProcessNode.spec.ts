@@ -1,4 +1,3 @@
-import ElementPlus, { ElOption } from 'element-plus';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import { defineComponent, h } from 'vue';
@@ -7,12 +6,26 @@ import WorkflowSkuPicker from '../WorkflowSkuPicker.vue';
 import type { ProcessNodeData, ProcessPort } from '../types';
 
 /**
- * 说明文案 2026-09-01 起收进 `?` 的 el-tooltip(owner: 工序 cell 太高)。
+ * 说明文案 2026-09-01 起收进 `?` 的 CompatTooltip(owner: 工序 cell 太高)。
  * ⛔ 断言不能因此删掉 —— 它守的是「这里不配比例/主副角色」这个**意思**还在被告知，
  *    不是那段文字长在页面上。⇒ 改成读 tooltip 的 content，性质不变、载体变了。
  */
 const tooltipCopy = (wrapper: { findAllComponents: (m: { name: string }) => Array<{ props: (k: string) => unknown }> }) =>
-  wrapper.findAllComponents({ name: 'ElTooltip' }).map((t) => String(t.props('content') ?? '')).join(' | ');
+  wrapper.findAllComponents({ name: 'CompatTooltip' }).map((t) => String(t.props('content') ?? '')).join(' | ');
+
+const processNodeStubs = {
+  CompatTooltip: { name: 'CompatTooltip', props: ['content', 'placement'], template: '<span><slot /></span>' },
+  CompatButton: { name: 'CompatButton', props: ['disabled', 'type', 'size', 'text'], template: '<button :disabled="disabled"><slot /></button>' },
+  CompatInput: { name: 'CompatInput', props: ['modelValue', 'readonly', 'size'], template: '<input :value="modelValue" :readonly="readonly" />' },
+  CompatTag: { name: 'CompatTag', props: ['type', 'size'], template: '<span><slot /></span>' },
+  CompatSwitch: {
+    name: 'CompatSwitch',
+    props: ['modelValue', 'disabled', 'inlinePrompt', 'activeText', 'inactiveText', 'size'],
+    emits: ['update:modelValue', 'change'],
+    template: '<button type="button" role="switch" :disabled="disabled" />',
+  },
+  CompatOption: { name: 'CompatOption', props: ['label', 'value'], template: '<div />' },
+};
 
 const SEMI_OPTIONS = [{ id: 'SKU-SEMI-1', name: '半成品 A', unit: 'kg' }];
 const FINISHED_OPTIONS = [{ id: 'SKU-FIN-1', name: '成品 A', unit: '盒' }];
@@ -74,8 +87,7 @@ function mountNode(selected = true, data: ProcessNodeData = processData) {
       },
     },
     global: {
-      plugins: [ElementPlus],
-      stubs: { Handle: PositionedHandleStub },
+      stubs: { Handle: PositionedHandleStub, ...processNodeStubs },
     },
   });
 }
@@ -128,7 +140,7 @@ describe('WorkflowProcessNode output gestures', () => {
         finishedOptions: FINISHED_OPTIONS,
         skuSpecifications: {},
       },
-      global: { plugins: [ElementPlus], stubs: { Handle: PositionedHandleStub } },
+      global: { stubs: { Handle: PositionedHandleStub, ...processNodeStubs } },
     });
 
     expect(wrapper.find('[data-testid="remove-output-port"]').exists()).toBe(false);
@@ -225,6 +237,7 @@ describe('WorkflowProcessNode 系统研判 + 数量关系 (P2)', () => {
     expect(wrapper.get('[data-testid="unit-only-summary"]').text()).toContain('投入单位：kg · 产出单位：kg');
     expect(wrapper.get('[data-testid="unit-flow-input"]').text()).toContain('kg投入 → kg产出');
     expect(tooltipCopy(wrapper)).toContain('实际投入、实际产出和出成率以正式报工为准');
+    expect(wrapper.findComponent({ name: 'CompatInputNumber' }).exists()).toBe(false);
     expect(wrapper.findComponent({ name: 'ElInputNumber' }).exists()).toBe(false);
   });
 
@@ -252,7 +265,7 @@ describe('WorkflowProcessNode 系统研判 + 数量关系 (P2)', () => {
   it('does not offer a generic conversion mode selector', () => {
     const wrapper = mountNode();
 
-    const modeOptionValues = wrapper.findAllComponents(ElOption)
+    const modeOptionValues = wrapper.findAllComponents({ name: 'CompatOption' })
       .map((option) => option.props('value'))
       .filter((value): value is string => (
         typeof value === 'string' && ['ACTUAL_WEIGHT', 'FIXED_RATIO', 'SUM_OUTPUTS', 'FORMULA'].includes(value)
@@ -275,7 +288,7 @@ describe('WorkflowProcessNode 系统研判 + 数量关系 (P2)', () => {
     expect(wrapper.text()).not.toContain('主投入');
     expect(wrapper.text()).not.toContain('追加投入');
     expect(wrapper.text()).not.toContain('端口');
-    const quantityInputs = wrapper.findAllComponents({ name: 'ElInputNumber' });
+    const quantityInputs = wrapper.findAllComponents({ name: 'CompatInputNumber' });
     expect(quantityInputs).toHaveLength(0);
     expect(wrapper.findAll('[data-testid="unit-flow-input"]')).toHaveLength(2);
     expect(wrapper.findAll('[data-testid="unit-flow-input"]')[0].text()).toContain('kg投入 → kg产出');
@@ -315,6 +328,7 @@ describe('WorkflowProcessNode 系统研判 + 数量关系 (P2)', () => {
     expect(wrapper.get('[data-testid="unit-only-summary"] small').attributes('title'))
       .toBe('成品 SKU 规格：1盒 = 800g，计划、报工与结单需要折算时自动使用。');
     expect(wrapper.get('[data-testid="unit-flow-input"]').text()).toContain('kg投入 → 盒产出');
+    expect(wrapper.findComponent({ name: 'CompatInputNumber' }).exists()).toBe(false);
     expect(wrapper.findComponent({ name: 'ElInputNumber' }).exists()).toBe(false);
   });
 
@@ -326,6 +340,7 @@ describe('WorkflowProcessNode 系统研判 + 数量关系 (P2)', () => {
     const wrapper = mountNode(true, withPorts({ ports }));
 
     expect(wrapper.get('[data-testid="unit-flow-input"]').text()).toContain('只投入 → 件产出');
+    expect(wrapper.findComponent({ name: 'CompatInputNumber' }).exists()).toBe(false);
     expect(wrapper.findComponent({ name: 'ElInputNumber' }).exists()).toBe(false);
     expect(wrapper.emitted('update')).toBeUndefined();
   });

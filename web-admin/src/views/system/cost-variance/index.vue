@@ -12,8 +12,23 @@
  */
 import { ref, computed, onMounted, reactive } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Edit, Delete } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import { get } from '@/api/request';
 import type { ApiResponse } from '@/types/api';
 import {
@@ -24,6 +39,7 @@ import {
   type ProductCostVarianceConfig,
 } from '@/api/costVarianceConfig';
 
+const { notify, confirmBox } = useSystemFeedback();
 const authStore = useAuthStore();
 const factoryId = computed(() => authStore.factoryId);
 
@@ -75,10 +91,10 @@ async function loadList() {
       configs.value = res.data.content;
       total.value = res.data.totalElements;
     } else {
-      ElMessage({ message: res.message || '加载失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '加载失败', duration: 0, showClose: true });
     }
   } catch (e) {
-    ElMessage({ message: '网络错误，请重试', type: 'error', duration: 0, showClose: true });
+    notify.error({ message: '网络错误，请重试', duration: 0, showClose: true });
   } finally {
     listLoading.value = false;
   }
@@ -145,7 +161,7 @@ function openEdit(row: ProductCostVarianceConfig) {
 
 async function handleSubmit() {
   if (formData.varianceThreshold <= 0 || formData.varianceThreshold > 100) {
-    ElMessage({ message: '方差阈值须在 0%~100% 之间', type: 'warning', duration: 3000 });
+    notify.warning({ message: '方差阈值须在 0%~100% 之间', duration: 3000 });
     return;
   }
   submitting.value = true;
@@ -167,14 +183,14 @@ async function handleSubmit() {
       });
     }
     if (res.success) {
-      ElMessage.success(dialogMode.value === 'create' ? '已创建方差配置' : '已更新方差配置');
+      notify.success(dialogMode.value === 'create' ? '已创建方差配置' : '已更新方差配置');
       dialogVisible.value = false;
       await loadList();
     } else {
-      ElMessage({ message: res.message || '操作失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '操作失败', duration: 0, showClose: true });
     }
   } catch {
-    ElMessage({ message: '网络错误，请重试', type: 'error', duration: 0, showClose: true });
+    notify.error({ message: '网络错误，请重试', duration: 0, showClose: true });
   } finally {
     submitting.value = false;
   }
@@ -187,7 +203,7 @@ async function handleSubmit() {
 async function handleDelete(row: ProductCostVarianceConfig) {
   const scopeLabel = productTypeName(row.productTypeId);
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认删除「${scopeLabel}」的方差阈值配置 (${row.varianceThreshold}%)？删除后将使用系统默认阈值。`,
       '删除确认',
       { type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消' },
@@ -198,13 +214,13 @@ async function handleDelete(row: ProductCostVarianceConfig) {
   try {
     const res = await deleteVarianceConfig(factoryId.value, row.id);
     if (res.success) {
-      ElMessage.success('已删除');
+      notify.success('已删除');
       await loadList();
     } else {
-      ElMessage({ message: res.message || '删除失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '删除失败', duration: 0, showClose: true });
     }
   } catch {
-    ElMessage({ message: '网络错误，请重试', type: 'error', duration: 0, showClose: true });
+    notify.error({ message: '网络错误，请重试', duration: 0, showClose: true });
   }
 }
 
@@ -221,53 +237,53 @@ onMounted(async () => {
   <div class="cost-variance-page">
     <div class="page-header">
       <h2 class="title">方差阈值配置</h2>
-      <el-button type="primary" :icon="Plus" @click="openCreate">新建配置</el-button>
+      <CompatButton type="primary" icon="i-lucide-plus" @click="openCreate">新建配置</CompatButton>
     </div>
 
-    <el-alert
+    <CompatAlert
       type="info"
       :closable="false"
       title="方差阈值控制财审成本超支告警 — productTypeId=null 表示工厂级全局默认阈值 (10%)。产品级配置优先级高于全局。"
       style="margin-bottom: 16px"
     />
 
-    <el-card shadow="never" v-loading="listLoading">
-      <el-table :data="configs" stripe empty-text="暂无方差配置">
-        <el-table-column label="适用范围" min-width="200">
+    <UCard>
+      <CompatTable :data="configs" :loading="listLoading" stripe empty-text="暂无方差配置">
+        <CompatTableColumn label="适用范围" min-width="200">
           <template #default="{ row }">
             <span v-if="row.productTypeId == null" class="global-badge">
-              <el-tag type="info" size="small">全局默认</el-tag>
+              <CompatTag type="info" size="small">全局默认</CompatTag>
             </span>
             <span v-else>{{ productTypeName(row.productTypeId) }}</span>
           </template>
-        </el-table-column>
-        <el-table-column label="方差阈值" align="right" min-width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="方差阈值" align="right" min-width="120">
           <template #default="{ row }">
             <strong>{{ row.varianceThreshold }}%</strong>
           </template>
-        </el-table-column>
-        <el-table-column label="状态" align="center" min-width="80">
+        </CompatTableColumn>
+        <CompatTableColumn label="状态" align="center" min-width="80">
           <template #default="{ row }">
-            <el-tag :type="row.isActive ? 'success' : 'info'" size="small">
+            <CompatTag :type="row.isActive ? 'success' : 'info'" size="small">
               {{ row.isActive ? '启用' : '禁用' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="remark" label="备注" min-width="200">
+        </CompatTableColumn>
+        <CompatTableColumn prop="remark" label="备注" min-width="200">
           <template #default="{ row }">{{ row.remark || '—' }}</template>
-        </el-table-column>
-        <el-table-column label="更新时间" min-width="160">
+        </CompatTableColumn>
+        <CompatTableColumn label="更新时间" min-width="160">
           <template #default="{ row }">{{ row.updatedAt ?? row.createdAt }}</template>
-        </el-table-column>
-        <el-table-column label="操作" align="center" min-width="140" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" align="center" min-width="140" fixed="right">
           <template #default="{ row }">
-            <el-button :icon="Edit" link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button :icon="Delete" link type="danger" @click="handleDelete(row)">删除</el-button>
+            <CompatButton icon="i-lucide-pencil" link type="primary" @click="openEdit(row)">编辑</CompatButton>
+            <CompatButton icon="i-lucide-trash-2" link type="danger" @click="handleDelete(row)">删除</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
-      <el-pagination
+      <CompatPagination
         v-if="total > pageSize"
         style="margin-top: 16px; justify-content: flex-end; display: flex"
         :total="total"
@@ -276,35 +292,35 @@ onMounted(async () => {
         layout="total, prev, pager, next"
         @current-change="handlePageChange"
       />
-    </el-card>
+    </UCard>
 
     <!-- 新建/编辑 Dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="dialogVisible"
       :title="dialogTitle"
       width="520px"
       :close-on-click-modal="false"
     >
-      <el-form label-position="top">
-        <el-form-item label="适用产品 (留空 = 全局默认)">
-          <el-select
+      <CompatForm label-position="top">
+        <CompatFormItem label="适用产品 (留空 = 全局默认)">
+          <CompatSelect
             v-model="formData.productTypeId"
             clearable
             placeholder="全局默认 (所有产品)"
             style="width: 100%"
           >
-            <el-option
+            <CompatOption
               v-for="pt in productTypes"
               :key="pt.id"
               :label="pt.name"
               :value="Number(pt.id)"
             />
-          </el-select>
+          </CompatSelect>
           <div class="form-hint">留空表示工厂级全局默认阈值，优先级低于产品级配置</div>
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="方差阈值 (%)" required>
-          <el-input-number
+        <CompatFormItem label="方差阈值 (%)" required>
+          <CompatInputNumber
             v-model="formData.varianceThreshold"
             :min="0.01"
             :max="100"
@@ -313,18 +329,18 @@ onMounted(async () => {
             style="width: 200px"
           />
           <div class="form-hint">实际成本超出 BOM 标准成本超过此百分比时触发超支告警</div>
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="状态">
-          <el-switch
+        <CompatFormItem label="状态">
+          <CompatSwitch
             v-model="formData.isActive"
             active-text="启用"
             inactive-text="禁用"
           />
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="备注">
-          <el-input
+        <CompatFormItem label="备注">
+          <CompatInput
             v-model="formData.remark"
             type="textarea"
             :rows="2"
@@ -332,16 +348,16 @@ onMounted(async () => {
             maxlength="200"
             show-word-limit
           />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
 
       <template #footer>
-        <el-button @click="dialogVisible = false" :disabled="submitting">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSubmit">
+        <CompatButton @click="dialogVisible = false" :disabled="submitting">取消</CompatButton>
+        <CompatButton type="primary" :loading="submitting" @click="handleSubmit">
           {{ dialogMode === 'create' ? '创建' : '保存' }}
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -359,11 +375,11 @@ onMounted(async () => {
   font-size: 20px;
   font-weight: 600;
   margin: 0;
-  color: #303133;
+  color: var(--cs-text);
 }
 .form-hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   margin-top: 4px;
 }
 </style>

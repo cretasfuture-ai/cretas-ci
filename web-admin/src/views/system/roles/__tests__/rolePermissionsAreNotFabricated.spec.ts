@@ -34,8 +34,11 @@ vi.mock('@/api/request', () => ({
   get: (...args: unknown[]) => apiGet(...args),
   put: (...args: unknown[]) => apiPut(...args),
 }));
-vi.mock('element-plus', () => ({
-  ElMessage: { error: vi.fn(), warning: vi.fn(), success: vi.fn() },
+vi.mock('@nuxt/ui/composables/useToast', () => ({
+  useToast: () => ({ add: vi.fn() }),
+}));
+vi.mock('@nuxt/ui/composables/useOverlay', () => ({
+  useOverlay: () => ({ create: () => ({ open: vi.fn().mockResolvedValue({ action: 'cancel', value: '' }), close: vi.fn() }) }),
 }));
 
 import RolesList from '../list.vue';
@@ -83,38 +86,37 @@ function routeGet(permissions: unknown, rolesResponse: unknown = { success: true
 }
 
 /**
- * Element Plus 桩 —— 与 `views/admin/__tests__/data-quality-queue.spec.ts` 同一套做法。
- * ⚠️ `el-table` 必须把 `row` 传进 `#default` 作用域插槽: 不传的话模板里
+ * Nuxt UI + Compat 桩 —— 与 `views/admin/__tests__/data-quality-queue.spec.ts` 同一套做法。
+ * ⚠️ `CompatTable` 必须把 `row` 传进 `#default` 作用域插槽: 不传的话模板里
  * `#default="{ row }"` 会在 undefined 上解构而炸, 那是**桩的故障**, 不是产品的。
  */
 const STUBS = {
   'router-link': { template: '<a><slot /></a>' },
   // ⚠️ 必须渲染具名 header 插槽: 只写 <slot /> 会把卡片头整段吞掉, 于是「徽标不见了」
   //    与「徽标写错了」在断言里长得一模一样 —— 那是桩的故障, 不是产品的。
-  'el-card': { template: '<div><header><slot name="header" /></header><slot /></div>' },
-  'el-tooltip': { template: '<div><slot /></div>' },
-  'el-text': { template: '<span><slot /></span>' },
-  'el-tag': { template: '<span class="el-tag"><slot /></span>' },
-  'el-form': { template: '<form><slot /></form>' },
-  'el-form-item': { props: ['label'], template: '<div><label>{{ label }}</label><slot /></div>' },
-  'el-input': { props: ['modelValue'], template: '<input :value="modelValue" />' },
-  'el-radio': { template: '<label><slot /></label>' },
-  'el-radio-group': { template: '<div><slot /></div>' },
-  'el-tabs': { template: '<div><slot /></div>' },
-  'el-tab-pane': { props: ['label'], template: '<section><slot /></section>' },
-  'el-dialog': { props: ['modelValue'], template: '<div><slot /><slot name="footer" /></div>' },
-  'el-descriptions': { template: '<dl><slot /></dl>' },
-  'el-descriptions-item': { props: ['label'], template: '<div><dt>{{ label }}</dt><dd><slot /></dd></div>' },
-  'el-alert': {
+  UCard: { template: '<div><header><slot name="header" /></header><slot /></div>' },
+  UIcon: { template: '<i />' },
+  CompatTooltip: { template: '<div><slot /><slot name="content" /></div>' },
+  CompatTag: { template: '<span class="compat-tag"><slot /></span>' },
+  CompatInput: { props: ['modelValue'], template: '<input :value="modelValue" />' },
+  CompatRadio: { template: '<label><slot /></label>' },
+  CompatRadioGroup: { template: '<div><slot /></div>' },
+  CompatTabs: { template: '<div><slot /></div>' },
+  CompatTabPane: { props: ['label'], template: '<section><slot /></section>' },
+  CompatDialog: { props: ['modelValue'], template: '<div><slot /><slot name="footer" /></div>' },
+  CompatDescriptions: { template: '<dl><slot /></dl>' },
+  CompatDescriptionsItem: { props: ['label'], template: '<div><dt>{{ label }}</dt><dd><slot /></dd></div>' },
+  CompatAlert: {
     props: ['title', 'type', 'closable', 'description'],
-    template: '<div class="el-alert" :data-testid="$attrs[\'data-testid\']">{{ title }}{{ description }}<slot /></div>',
+    template: '<div class="compat-alert" :data-testid="$attrs[\'data-testid\']">{{ title }}{{ description }}<slot /></div>',
   },
-  'el-button': { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' },
-  'el-table': {
+  CompatButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' },
+  CompatPagination: { template: '<nav />' },
+  CompatTable: {
     props: ['data'],
     template: '<table><tbody><tr v-for="(row, $index) in (data || [])" :key="$index"><slot :row="row" /></tr></tbody></table>',
   },
-  'el-table-column': {
+  CompatTableColumn: {
     props: ['prop', 'label'],
     template: '<td><slot :row="$parent.$props.data?.[0] ?? {}" /></td>',
   },

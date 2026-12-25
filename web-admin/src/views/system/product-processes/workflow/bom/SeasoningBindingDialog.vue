@@ -1,6 +1,20 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDrawer,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+  CompatTag,
+  type CompatFormInstance,
+} from '@/components/compat';
+import { useSystemFeedback } from '../../../systemFeedback';
 import { showSingletonNotification } from '@/utils/singletonNotification';
 import { useRoute, useRouter } from 'vue-router';
 import { bomSeasoningApi, type BomItemSubstituteView, type SeasoningBindingView, type SeasoningProcessView } from '@/api/bom';
@@ -47,6 +61,7 @@ const emit = defineEmits<{
   saved: [];
   conflict: [];
 }>();
+const { notify } = useSystemFeedback();
 const router = useRouter();
 const route = useRoute();
 
@@ -61,7 +76,7 @@ const form = reactive({
   substituteFactors: {} as Record<string, number | null>,
 });
 const saving = reactive({ value: false });
-const formRef = ref<{ validate: () => Promise<boolean> } | null>(null);
+const formRef = ref<CompatFormInstance | null>(null);
 let operationGeneration = 0;
 const dosageUnit = ref('g');
 const dosageUnitFactorsToG = ref<Record<string, number>>({ g: 1, kg: 1000 });
@@ -192,16 +207,16 @@ async function submit() {
   const generation = operationGeneration;
   if (!props.process) return;
   if (props.process.standardUsageSupported !== true) {
-    return ElMessage.warning('该工序的投入基准单位尚未形成可换算契约，暂不能保存标准辅料用量');
+    return notify.warning('该工序的投入基准单位尚未形成可换算契约，暂不能保存标准辅料用量');
   }
-  if (!form.materialTypeId) return ElMessage.warning('请选择调料');
-  if (materialUnitError.value) return ElMessage.warning('请先完善辅料档案的单位换算关系');
-  if (form.dosagePerKgG == null || form.dosagePerKgG <= 0) return ElMessage.warning('投入量必须大于 0');
+  if (!form.materialTypeId) return notify.warning('请选择调料');
+  if (materialUnitError.value) return notify.warning('请先完善辅料档案的单位换算关系');
+  if (form.dosagePerKgG == null || form.dosagePerKgG <= 0) return notify.warning('投入量必须大于 0');
   if (form.potEnabled && (form.subsequentPercent == null || form.subsequentPercent < 0 || form.subsequentPercent > 100)) {
-    return ElMessage.warning('后续锅比例必须在 0% 到 100% 之间');
+    return notify.warning('后续锅比例必须在 0% 到 100% 之间');
   }
   const duplicate = findDuplicateBinding(props.process, form.materialTypeId, props.binding?.id);
-  if (duplicate) return ElMessage.warning('该调料已在本工序配置');
+  if (duplicate) return notify.warning('该调料已在本工序配置');
   if (missingEffectivePrice.value) {
     // 2026-09-02: 无价不再拦保存 (后端同步放开)。只提醒: 报工核算时该调料成本暂记 0 并会提示。
     showSingletonNotification({
@@ -215,12 +230,12 @@ async function submit() {
     return canonicalUnitCode(candidate?.unit) !== canonicalUnitCode(selectedMaterial.value?.unit)
       && (!form.substituteFactors[materialTypeId] || Number(form.substituteFactors[materialTypeId]) <= 0);
   });
-  if (missingFactor) return ElMessage.warning('不同单位的替代辅料必须填写明确的等价换算系数');
+  if (missingFactor) return notify.warning('不同单位的替代辅料必须填写明确的等价换算系数');
 
   try {
     if (formRef.value && !(await formRef.value.validate())) return;
   } catch {
-    ElMessage.warning('请检查表单填写内容');
+    notify.warning('请检查表单填写内容');
     return;
   }
   if (!isCurrentOperation(generation)) return;
@@ -253,10 +268,10 @@ async function submit() {
     emit('saved');
   } catch (error: unknown) {
     if (isRevisionConflict(error)) {
-      ElMessage.warning('配方已被其他人修改，请重新加载后再操作');
+      notify.warning('配方已被其他人修改，请重新加载后再操作');
       emit('conflict');
     } else {
-      ElMessage.error((error as { message?: string }).message || '保存调料失败');
+      notify.error((error as { message?: string }).message || '保存调料失败');
     }
   } finally {
     saving.value = false;
@@ -290,10 +305,10 @@ async function refreshSelectedMaterialPrice() {
       materialReferencePrice: material?.materialReferencePrice ?? null,
     };
     if (!missingEffectivePrice.value && effectivePrice.value) {
-      ElMessage.success(`已读取${effectivePrice.value.source}，可继续保存`);
+      notify.success(`已读取${effectivePrice.value.source}，可继续保存`);
     }
   } catch {
-    ElMessage.warning('价格读取失败，请稍后点击“重新读取价格”');
+    notify.warning('价格读取失败，请稍后点击“重新读取价格”');
   }
 }
 </script>
@@ -309,26 +324,27 @@ async function refreshSelectedMaterialPrice() {
 
     ⛔ 只换外壳: 里面的表单、校验、保存逻辑一个字都没动(它们是已经在跑的东西)。
   -->
-  <el-drawer
+  <CompatDrawer
     :model-value="modelValue"
     :title="binding ? '编辑工序调料' : '添加工序调料'"
     size="min(560px, 100vw)"
     direction="rtl"
     append-to-body
     @close="close"
+    @update:model-value="(value: boolean) => { if (!value) close(); }"
   >
-    <el-form ref="formRef" :model="form" label-width="145px" data-testid="seasoning-binding-dialog">
-      <el-form-item label="投入工序">
-        <el-input data-testid="locked-process-context" :model-value="process?.processName" disabled />
+    <CompatForm ref="formRef" :model="form" label-width="145px" data-testid="seasoning-binding-dialog">
+      <CompatFormItem label="投入工序">
+        <CompatInput data-testid="locked-process-context" :model-value="process?.processName" disabled />
         <div class="form-tip">工序由入口锁定，保存只影响本工序。</div>
-      </el-form-item>
-      <el-form-item label="调料" required>
-        <el-select v-model="form.materialTypeId" filterable placeholder="从辅料/调料档案选择…" style="width: 100%">
-          <el-option v-for="material in materials" :key="material.id" :label="material.name" :value="material.id" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="替代辅料（可选）">
-        <el-select
+      </CompatFormItem>
+      <CompatFormItem label="调料" required>
+        <CompatSelect v-model="form.materialTypeId" filterable placeholder="从辅料/调料档案选择…" style="width: 100%">
+          <CompatOption v-for="material in materials" :key="material.id" :label="material.name" :value="material.id" />
+        </CompatSelect>
+      </CompatFormItem>
+      <CompatFormItem label="替代辅料（可选）">
+        <CompatSelect
           v-model="form.substituteMaterialTypeIds"
           multiple
           filterable
@@ -338,29 +354,31 @@ async function refreshSelectedMaterialPrice() {
           style="width: 100%"
           data-testid="seasoning-substitute-select"
         >
-          <el-option
+          <CompatOption
             v-for="material in materials.filter((item) => item.id !== form.materialTypeId)"
             :key="material.id"
             :label="`${material.name}${material.code ? `（${material.code}）` : ''}`"
             :value="material.id"
           />
-        </el-select>
+        </CompatSelect>
         <div class="form-tip">替代辅料仅适用于当前 Workflow 工序；不会作为额外需求或重复计入成本。</div>
         <div v-if="form.substituteMaterialTypeIds.length" class="substitute-factors">
           <div v-for="materialTypeId in form.substituteMaterialTypeIds" :key="materialTypeId" class="substitute-factor-row">
             <span>{{ materials.find((item) => item.id === materialTypeId)?.name }}</span>
-            <el-input-number
-              v-model="form.substituteFactors[materialTypeId]"
+            <CompatInputNumber
+              class="substitute-factor-row__input"
+              :model-value="form.substituteFactors[materialTypeId]"
               :data-testid="`seasoning-substitute-factor-${materialTypeId}`"
               :min="0.000001"
               :precision="6"
               :controls="false"
               :placeholder="canonicalUnitCode(materials.find((item) => item.id === materialTypeId)?.unit) === canonicalUnitCode(selectedMaterial?.unit) ? '同单位默认1:1' : '填写等价系数'"
+              @update:model-value="(value) => { form.substituteFactors[materialTypeId] = value ?? null; }"
             />
           </div>
         </div>
-      </el-form-item>
-      <el-form-item label="投入数量" required>
+      </CompatFormItem>
+      <CompatFormItem label="投入数量" required>
         <div class="dosage-contract" data-testid="seasoning-dosage-sentence">
           <!--
             🔴 2026-08-08 真机实测改正: 这里原本写「每生产 {basisLabel} {basisObjectLabel}」,
@@ -384,13 +402,15 @@ async function refreshSelectedMaterialPrice() {
           </div>
           <span class="dosage-contract__arrow">需要投入</span>
           <div class="dosage-contract__input">
-            <el-input-number
-              v-model="dosageDisplayValue"
+            <CompatInputNumber
+              class="dosage-contract__number"
+              :model-value="dosageDisplayValue"
               :aria-label="i18n.global.t('production.workflow_seasoning.auxiliary_dosage_aria')"
               :disabled="materialUnitLoading || Boolean(materialUnitError)"
               :min="0"
               :precision="4"
               :controls="false"
+              @update:model-value="(value) => { dosageDisplayValue = value ?? null; }"
             />
             <span v-if="selectedMaterialUnit" class="dosage-contract__unit" data-testid="seasoning-dosage-unit">
               {{ materialUnitLoading ? '读取中…' : `${i18n.global.t('production.workflow_seasoning.archive_unit_prefix')}${businessUnitLabel(dosageUnit)}` }}
@@ -400,7 +420,7 @@ async function refreshSelectedMaterialPrice() {
         <div v-if="process?.standardUsageSupported === true" class="dosage-preview">
           辅料单位由物料档案固定带入；BOM 不提供单位切换。
         </div>
-        <el-alert
+        <CompatAlert
           v-if="materialUnitError"
           type="warning"
           :closable="false"
@@ -408,7 +428,7 @@ async function refreshSelectedMaterialPrice() {
           :title="materialUnitError"
           description="请先在物料档案维护该单位的权威成本换算关系；系统不会猜测或按 0 成本保存。"
         />
-        <el-alert
+        <CompatAlert
           v-else-if="process?.standardUsageSupported !== true"
           type="warning"
           :closable="false"
@@ -416,23 +436,34 @@ async function refreshSelectedMaterialPrice() {
           title="本工序缺少可换算为 kg 的投入基准，当前不能保存"
           description="请回到 Workflow，为该工序的投入端口绑定 kg 或 g 的原料/半成品后重新保存修订。"
         />
-      </el-form-item>
-      <el-form-item label="按锅序计算"><el-switch v-model="form.potEnabled" /></el-form-item>
+      </CompatFormItem>
+      <CompatFormItem label="按锅序计算">
+        <CompatSwitch
+          :model-value="form.potEnabled"
+          @update:model-value="(value) => { form.potEnabled = Boolean(value); }"
+        />
+      </CompatFormItem>
       <template v-if="form.potEnabled">
-        <el-form-item label="第一锅"><el-input model-value="100%" disabled /></el-form-item>
-        <el-form-item label="后续锅占第一锅">
-          <el-input-number v-model="form.subsequentPercent" :min="0" :max="100" :precision="2" /><span class="suffix">%</span>
-        </el-form-item>
+        <CompatFormItem label="第一锅"><CompatInput model-value="100%" disabled /></CompatFormItem>
+        <CompatFormItem label="后续锅占第一锅">
+          <CompatInputNumber
+            :model-value="form.subsequentPercent"
+            :min="0"
+            :max="100"
+            :precision="2"
+            @update:model-value="(value) => { form.subsequentPercent = value ?? null; }"
+          /><span class="suffix">%</span>
+        </CompatFormItem>
       </template>
-      <el-form-item label="自动单价">
+      <CompatFormItem label="自动单价">
         <div class="automatic-price" data-testid="seasoning-automatic-price">
-          <el-input :model-value="automaticPriceLabel" disabled />
-          <el-tag v-if="effectivePrice" :type="effectivePrice.source === '移动平均库存成本' ? 'success' : 'warning'">
+          <CompatInput class="automatic-price__input" :model-value="automaticPriceLabel" disabled />
+          <CompatTag v-if="effectivePrice" :type="effectivePrice.source === '移动平均库存成本' ? 'success' : 'warning'">
             {{ effectivePrice.source }}
-          </el-tag>
+          </CompatTag>
         </div>
-      </el-form-item>
-      <el-alert
+      </CompatFormItem>
+      <CompatAlert
         v-if="missingEffectivePrice"
         type="warning"
         :closable="false"
@@ -441,10 +472,10 @@ async function refreshSelectedMaterialPrice() {
       >
         <template #default>
           <span>当前表单会保留。</span>
-          <el-button link type="primary" data-testid="configure-seasoning-price" @click="goConfigureMaterialPrice">去配置价格</el-button>
-          <el-button link type="primary" data-testid="refresh-seasoning-price" @click="refreshSelectedMaterialPrice">重新读取价格</el-button>
+          <CompatButton link type="primary" data-testid="configure-seasoning-price" @click="goConfigureMaterialPrice">去配置价格</CompatButton>
+          <CompatButton link type="primary" data-testid="refresh-seasoning-price" @click="refreshSelectedMaterialPrice">重新读取价格</CompatButton>
         </template>
-      </el-alert>
+      </CompatAlert>
       <!--
         🔴 2026-08-09: 标签原为「成本核算」, 只说了一半。这个开关(countInSeasoning)同时管两件事:
           · RecipeCostCalculator —— 关掉后这条不计入调料成本;
@@ -454,41 +485,46 @@ async function refreshSelectedMaterialPrice() {
         实体注释写着本意: 「老汤/高汤 = false (熟制段不计入调料)」—— 反复使用的底料不按批扣,
         这是对的; 错的是界面没把「不扣料」这一半说出来。
       -->
-      <el-form-item label="计入调料">
+      <CompatFormItem label="计入调料">
         <div>
-          <el-switch v-model="form.countInSeasoning" active-text="计入" inactive-text="不计入" />
+          <CompatSwitch
+            :model-value="form.countInSeasoning"
+            active-text="计入"
+            inactive-text="不计入"
+            @update:model-value="(value) => { form.countInSeasoning = Boolean(value); }"
+          />
           <div class="seasoning-count-hint">
             不计入 = 既不算调料成本，<strong>也不会按它扣料</strong>；用于老汤/高汤这类反复使用的底料。
           </div>
         </div>
-      </el-form-item>
-      <el-form-item label="备注"><el-input v-model="form.remark" type="textarea" :rows="2" /></el-form-item>
-    </el-form>
+      </CompatFormItem>
+      <CompatFormItem label="备注"><CompatInput v-model="form.remark" type="textarea" :rows="2" /></CompatFormItem>
+    </CompatForm>
     <template #footer>
-      <el-button @click="close">取消</el-button>
-      <el-button type="primary" :loading="saving.value" :disabled="!canWrite" @click="submit">保存到本工序</el-button>
+      <CompatButton @click="close">取消</CompatButton>
+      <CompatButton type="primary" :loading="saving.value" :disabled="!canWrite" @click="submit">保存到本工序</CompatButton>
     </template>
-  </el-drawer>
+  </CompatDrawer>
 </template>
 
 <style scoped>
-.form-tip { margin-top: 4px; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.4; }
+.form-tip { margin-top: 4px; color: var(--cs-muted); font-size: 12px; line-height: 1.4; }
 .suffix { margin-left: 6px; }
-.dosage-contract { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; padding: 12px; border: 1px solid var(--el-border-color-lighter); border-radius: 8px; background: var(--el-fill-color-light); }
+.dosage-contract { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; padding: 12px; border: 1px solid var(--cs-border); border-radius: 8px; background: var(--cs-surface-subtle); }
 .dosage-contract__basis { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
-.dosage-contract__eyebrow { color: var(--el-text-color-secondary); font-size: 12px; }
-.dosage-contract__arrow { color: var(--el-text-color-secondary); font-size: 12px; white-space: nowrap; }
+.dosage-contract__eyebrow { color: var(--cs-muted); font-size: 12px; }
+.dosage-contract__arrow { color: var(--cs-muted); font-size: 12px; white-space: nowrap; }
 .dosage-contract__input { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px; }
-.dosage-contract__input :deep(.el-input-number) { width: 130px; max-width: 100%; }
-.dosage-contract__unit { overflow-wrap: anywhere; line-height: 1.4; color: var(--el-text-color-regular); font-weight: 600; }
-.seasoning-count-hint { margin-top: 4px; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5; }
-.dosage-preview { width: 100%; margin-top: 6px; color: var(--el-text-color-secondary); font-size: 12px; }
+.dosage-contract__number { width: 130px; max-width: 100%; }
+.dosage-contract__unit { overflow-wrap: anywhere; line-height: 1.4; color: var(--cs-text); font-weight: 600; }
+.seasoning-count-hint { margin-top: 4px; color: var(--cs-muted); font-size: 12px; line-height: 1.5; }
+.dosage-preview { width: 100%; margin-top: 6px; color: var(--cs-muted); font-size: 12px; }
 .automatic-price { display: flex; align-items: center; gap: 8px; width: 100%; }
-.automatic-price :deep(.el-input) { flex: 1; }
+.automatic-price__input { flex: 1; min-width: 0; }
 .substitute-factors { display: grid; gap: 6px; width: 100%; margin-top: 8px; }
 .substitute-factor-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.substitute-factor-row span { overflow: hidden; color: var(--el-text-color-regular); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.substitute-factor-row :deep(.el-input-number) { width: 150px; }
+.substitute-factor-row span { overflow: hidden; color: var(--cs-text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.substitute-factor-row__input { width: 150px; }
 @media (max-width: 680px) {
   .dosage-contract { grid-template-columns: 1fr; }
   .dosage-contract__arrow { justify-self: start; }

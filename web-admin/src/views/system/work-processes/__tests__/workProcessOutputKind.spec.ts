@@ -23,14 +23,14 @@ describe('work process output kind', () => {
     expect(source).not.toContain('label="投入单位" prop="unit"');
     expect(source).not.toContain('label="产出单位" prop="outputUnit"');
     expect(source).not.toContain('outputUnitManuallyEdited');
-    expect(source).toContain('<el-radio-group');
+    expect(source).toContain('<CompatRadioGroup');
     expect(source).toContain('title="高级设置（可选）"');
     expect(source.indexOf('title="高级设置（可选）"')).toBeLessThan(source.indexOf('label="预估工时"'));
     expect(source).toContain('placeholder="默认留空；需要固定识别码时再配置"');
   });
 
   it('supports controlled category creation, search filters, and created-time display', () => {
-    expect(source).toContain(':fetch-suggestions="queryProcessNames"');
+    expect(source).toContain("queryProcessNames(formData.processName || ''");
     expect(source).toContain('v-for="category in processCategoryOptions"');
     expect(source).toContain('label="＋ 创建新类别"');
     expect(source).toContain('function confirmNewCategory()');

@@ -25,7 +25,17 @@
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { ElMessage } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatInputNumber,
+  CompatPageHeader,
+  CompatSkeleton,
+  CompatTable,
+  CompatTableColumn,
+  CompatTooltip,
+} from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import { pythonFetch } from '@/api/smartbi/common';
 import { useAuthStore } from '@/store/modules/auth';
 
@@ -73,6 +83,7 @@ const FALLBACK_BOUNDS: ConfigBounds = {
 };
 
 const auth = useAuthStore();
+const { notify } = useSystemFeedback();
 
 const loading = ref<boolean>(true);
 const saving = ref<boolean>(false);
@@ -156,7 +167,7 @@ async function load(): Promise<void> {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     error.value = msg;
-    ElMessage.error(`Provenance 配置读取失败: ${msg}`);
+    notify.error(`Provenance 配置读取失败: ${msg}`);
   } finally {
     loading.value = false;
   }
@@ -164,7 +175,7 @@ async function load(): Promise<void> {
 
 async function save(): Promise<void> {
   if (!auth.factoryId) {
-    ElMessage.error('当前用户无 factoryId — 请重新登录');
+    notify.error('当前用户无 factoryId — 请重新登录');
     return;
   }
   saving.value = true;
@@ -205,10 +216,10 @@ async function save(): Promise<void> {
 
     serverSnapshot.value = resp;
     snapshotToForm(resp);
-    ElMessage.success('配置已保存');
+    notify.success('配置已保存');
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    ElMessage.error(`配置保存失败: ${msg}`);
+    notify.error(`配置保存失败: ${msg}`);
   } finally {
     saving.value = false;
   }
@@ -224,17 +235,17 @@ onMounted(load);
 
 <template>
   <div class="provenance-config-page">
-    <el-page-header class="page-hdr" content="Provenance 配置">
+    <CompatPageHeader class="page-hdr" content="Provenance 配置">
       <template #extra>
         <span class="hdr-meta">
           上次保存: {{ updatedAtDisplay }} 由 {{ updatedByDisplay }}
         </span>
       </template>
-    </el-page-header>
+    </CompatPageHeader>
 
-    <el-skeleton v-if="loading" :rows="10" animated />
+    <CompatSkeleton v-if="loading" :rows="10" animated />
 
-    <el-alert
+    <CompatAlert
       v-else-if="error"
       type="error"
       :title="error"
@@ -245,45 +256,51 @@ onMounted(load);
 
     <template v-else>
       <!-- Q1: diff threshold -->
-      <el-card class="q-card" shadow="never">
+      <UCard class="q-card">
         <template #header>
-          <strong>差异阈值 (Q1)</strong>
+          <strong id="diff-threshold-label">差异阈值 (Q1)</strong>
         </template>
         <p class="q-desc">
           新数据与现有值差异超过此比例 → 弹审, 不直接覆盖.
         </p>
-        <el-slider
-          v-model="formDiffThreshold"
-          :min="bounds.diffThreshold.min"
-          :max="bounds.diffThreshold.max"
-          :step="0.05"
-          :format-tooltip="formatThresholdTooltip"
-        />
+        <div class="threshold-slider">
+          <input
+            v-model.number="formDiffThreshold"
+            type="range"
+            class="threshold-range"
+            :min="bounds.diffThreshold.min"
+            :max="bounds.diffThreshold.max"
+            :step="0.05"
+            :aria-valuetext="formatThresholdTooltip(formDiffThreshold)"
+            aria-labelledby="diff-threshold-label"
+          />
+          <span class="threshold-value">{{ formatThresholdTooltip(formDiffThreshold) }}</span>
+        </div>
         <p class="q-current">
           当前: {{ (formDiffThreshold * 100).toFixed(0) }}% (默认 30%)
         </p>
-      </el-card>
+      </UCard>
 
       <!-- Q2: source priorities -->
-      <el-card class="q-card" shadow="never">
+      <UCard class="q-card">
         <template #header>
           <strong>来源优先级 (Q2)</strong>
         </template>
         <p class="q-desc">
           多源数据冲突时, 系统按此优先级决定听谁的 (数字小 = 优先级高).
         </p>
-        <el-table
+        <CompatTable
           :data="formSourcePriorities"
           stripe
           size="small"
           class="q-table"
         >
-          <el-table-column prop="name" label="数据来源" min-width="160" />
-          <el-table-column prop="globalDefault" label="全局默认" width="120" align="center" />
-          <el-table-column label="本 factory 设置" min-width="180">
+          <CompatTableColumn prop="name" label="数据来源" min-width="160" />
+          <CompatTableColumn prop="globalDefault" label="全局默认" width="120" align="center" />
+          <CompatTableColumn label="本 factory 设置" min-width="180">
             <template #default="{ row }">
-              <el-input-number
-                v-model="row.factoryOverride"
+              <CompatInputNumber
+                :model-value="row.factoryOverride"
                 :min="bounds.priority.min"
                 :max="bounds.priority.max"
                 :step="1"
@@ -292,36 +309,37 @@ onMounted(load);
                 placeholder="(用全局)"
                 controls-position="right"
                 style="width: 140px"
+                @update:model-value="row.factoryOverride = $event ?? null"
               />
             </template>
-          </el-table-column>
-        </el-table>
-      </el-card>
+          </CompatTableColumn>
+        </CompatTable>
+      </UCard>
 
       <!-- Q3: industry defaults -->
-      <el-card class="q-card" shadow="never">
+      <UCard class="q-card">
         <template #header>
           <strong>行业默认成本率 (Q3)</strong>
         </template>
         <p class="q-desc">
           菜品无配方时, 按品类用此默认值估算成本.
         </p>
-        <el-table
+        <CompatTable
           :data="formIndustryDefaults"
           stripe
           size="small"
           class="q-table"
         >
-          <el-table-column prop="category" label="品类" min-width="160" />
-          <el-table-column prop="globalDefault" label="行业平均" width="140" align="center">
+          <CompatTableColumn prop="category" label="品类" min-width="160" />
+          <CompatTableColumn prop="globalDefault" label="行业平均" width="140" align="center">
             <template #default="{ row }">
               {{ (row.globalDefault * 100).toFixed(0) }}%
             </template>
-          </el-table-column>
-          <el-table-column label="本 factory 自定义" min-width="200">
+          </CompatTableColumn>
+          <CompatTableColumn label="本 factory 自定义" min-width="200">
             <template #default="{ row }">
-              <el-input-number
-                v-model="row.override"
+              <CompatInputNumber
+                :model-value="row.override"
                 :min="bounds.costRate.min"
                 :max="bounds.costRate.max"
                 :step="0.01"
@@ -330,30 +348,31 @@ onMounted(load);
                 placeholder="(用全局)"
                 controls-position="right"
                 style="width: 160px"
+                @update:model-value="row.override = $event ?? null"
               />
             </template>
-          </el-table-column>
-        </el-table>
-      </el-card>
+          </CompatTableColumn>
+        </CompatTable>
+      </UCard>
 
       <!-- Footer -->
       <div class="footer-bar">
         <!-- P2-9 (post-D27 review): tooltip when save is disabled tells the
              user *why* — usually because they haven't edited anything yet. -->
-        <el-tooltip
+        <CompatTooltip
           :disabled="!saveDisabled || saving"
           content="未做任何修改"
           placement="top"
         >
           <span>
-            <el-button :disabled="saveDisabled" :loading="saving" type="primary" @click="save">
+            <CompatButton :disabled="saveDisabled" :loading="saving" type="primary" @click="save">
               保存
-            </el-button>
+            </CompatButton>
           </span>
-        </el-tooltip>
-        <el-button :disabled="loading || saving" @click="cancel">
+        </CompatTooltip>
+        <CompatButton :disabled="loading || saving" @click="cancel">
           取消
-        </el-button>
+        </CompatButton>
       </div>
     </template>
   </div>
@@ -372,7 +391,7 @@ onMounted(load);
 }
 
 .hdr-meta {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 12px;
 }
 
@@ -385,13 +404,33 @@ onMounted(load);
 }
 
 .q-desc {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 13px;
   margin: 0 0 12px;
 }
 
+.threshold-slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.threshold-range {
+  flex: 1;
+  accent-color: var(--cs-primary);
+  cursor: pointer;
+}
+
+.threshold-value {
+  min-width: 40px;
+  text-align: right;
+  color: var(--cs-text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 .q-current {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 12px;
   margin-top: 8px;
 }

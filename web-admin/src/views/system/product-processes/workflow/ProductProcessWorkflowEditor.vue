@@ -17,76 +17,76 @@
     <div class="workflow-main">
       <div class="workflow-toolbar" :aria-label="workflowText('production.workflow_ui.toolbar_aria')">
         <div class="toolbar-status">
-          <el-tag v-if="definition" :type="definition.status === 'PUBLISHED' ? 'success' : 'warning'">
+          <CompatTag v-if="definition" :type="definition.status === 'PUBLISHED' ? 'success' : 'warning'">
             {{ definition.status === 'PUBLISHED' ? workflowText('production.workflow_ui.status_published') : workflowText('production.workflow_ui.status_draft') }} v{{ definition.version }}
-          </el-tag>
-          <el-tag
+          </CompatTag>
+          <CompatTag
             data-testid="activation-status"
             :type="activation?.enabled ? 'success' : 'info'"
           >
             {{ activation?.enabled ? workflowText('production.workflow_ui.enabled_version', { version: activation.activeDefinitionVersion }) : workflowText('production.workflow_ui.not_enabled') }}
-          </el-tag>
-          <el-tag data-testid="workflow-system-classification" type="info">
+          </CompatTag>
+          <CompatTag data-testid="workflow-system-classification" type="info">
             {{ workflowText('production.workflow_ui.system_classification', { label: workflowClassificationLabel }) }}
-          </el-tag>
+          </CompatTag>
           <!-- 「本图产出」才是这张图真正做出来的东西, 由画布研判驱动。
                归属对象(index.vue 顶部那个下拉)只是这张图的存放位置, 已降为次要信息 ——
                用户 2026-08-11 真机看到的正是这两个数在同一屏打架(研判说原料分流,
                归属对象却写着某一个成品)。 -->
-          <el-tag
+          <CompatTag
             v-if="terminalOutputNames.length"
             data-testid="workflow-terminal-outputs"
             type="success"
           >
             {{ workflowText('production.workflow_ui.terminal_outputs', { names: terminalOutputNames.join('、') }) }}
-          </el-tag>
-          <el-tag v-else data-testid="workflow-terminal-outputs" type="warning">
+          </CompatTag>
+          <CompatTag v-else data-testid="workflow-terminal-outputs" type="warning">
             {{ workflowText('production.workflow_ui.terminal_outputs_empty') }}
-          </el-tag>
+          </CompatTag>
           <span v-if="dirty" class="dirty-status">{{ workflowText('production.workflow_ui.dirty') }}</span>
           <span v-else-if="unsavedNewDefinition" class="dirty-status" data-testid="workflow-unsaved-new">{{ workflowText('production.workflow_ui.unsaved_new') }}</span>
           <span v-else-if="definition" class="saved-status">{{ workflowText('production.workflow_ui.saved') }}</span>
           <span class="stage-note">{{ workflowText('production.workflow_ui.stage_note') }}</span>
         </div>
         <div class="toolbar-actions">
-          <el-button data-testid="add-raw-cell" :disabled="!canEdit" @click="addStandaloneRaw">{{ workflowText('production.workflow_ui.add_raw_cell') }}</el-button>
-          <el-button :disabled="!canEdit || history.length === 0" @click="undo">{{ workflowText('production.workflow_ui.undo') }}</el-button>
-          <el-button :disabled="!productTypeId || flowNodes.length === 0" @click="fitCanvas">{{ workflowText('production.workflow_ui.fit_canvas') }}</el-button>
-          <el-button
+          <CompatButton data-testid="add-raw-cell" :disabled="!canEdit" @click="addStandaloneRaw">{{ workflowText('production.workflow_ui.add_raw_cell') }}</CompatButton>
+          <CompatButton :disabled="!canEdit || history.length === 0" @click="undo">{{ workflowText('production.workflow_ui.undo') }}</CompatButton>
+          <CompatButton :disabled="!productTypeId || flowNodes.length === 0" @click="fitCanvas">{{ workflowText('production.workflow_ui.fit_canvas') }}</CompatButton>
+          <CompatButton
             type="primary"
             data-testid="save-workflow"
             :disabled="!canEdit || manualCompletenessInProgress || (!dirty && !unsavedNewDefinition)"
             :loading="saving"
             @click="saveDraftWithCompleteness"
-          >{{ saveActionLabel }}</el-button>
+          >{{ saveActionLabel }}</CompatButton>
           <!-- #12a: 发布版本 = 发布并启用当前版本 (一步); 不再有单独「启用版本」按钮 -->
-          <el-tooltip :content="publishDisabledReason" :disabled="!publishDisabledReason" placement="bottom">
+          <CompatTooltip :content="publishDisabledReason" :disabled="!publishDisabledReason" placement="bottom">
             <span class="disabled-action-tooltip" data-testid="publish-workflow-tooltip">
-              <el-button
+              <CompatButton
                 data-testid="publish-workflow"
                 type="success"
                 :plain="publishActionCompleted"
                 :disabled="!!publishDisabledReason"
                 :loading="publishing"
                 @click="publishWorkflow"
-              >{{ publishActionLabel }}</el-button>
+              >{{ publishActionLabel }}</CompatButton>
             </span>
-          </el-tooltip>
+          </CompatTooltip>
           <!-- #12b: 版本浏览 (查看之前发布过的版本) -->
-          <el-button data-testid="browse-versions" :disabled="!productTypeId" @click="openVersionDrawer">{{ workflowText('production.workflow_ui.version_history') }}</el-button>
+          <CompatButton data-testid="browse-versions" :disabled="!productTypeId" @click="openVersionDrawer">{{ workflowText('production.workflow_ui.version_history') }}</CompatButton>
           <!--
             导出工艺与 BOM (2026-09-05)。会上被问了三次 ([14:18]/[14:48]/[28:07]):
             「好多客户他是要一个这种 Excel 表格, 自己作为线下的存档备份」。
             画布对**维护**是好的, 但对**核对和存档**不是 —— 演示时就出现过找不到某项配置在哪。
             ⛔ 只读投影, 不接受回写: 会上还提过「再复制一个模块」, 那会做出两份可编辑的配方。
           -->
-          <el-button
+          <CompatButton
             data-testid="export-workflow-bom"
             :disabled="!productTypeId"
             :loading="exportingBom"
             @click="exportWorkflowBomToExcel"
-          >{{ workflowText('production.workflow_ui.export_excel') }}</el-button>
-          <el-button
+          >{{ workflowText('production.workflow_ui.export_excel') }}</CompatButton>
+          <CompatButton
             v-if="activation?.enabled"
             data-testid="deactivate-workflow"
             type="danger"
@@ -94,7 +94,7 @@
             :disabled="!canEdit"
             :loading="activationChanging"
             @click="deactivateWorkflow"
-          >{{ workflowText('production.workflow_apply.deactivate') }}</el-button>
+          >{{ workflowText('production.workflow_apply.deactivate') }}</CompatButton>
           <!--
             🔴 全屏开关排在工具栏**行内最后**, ⛔ 不再 position:absolute。
             2026-09-01 owner 实拍: 绝对定位的「⤢ 全屏」正好压在「生产版本记录」上 ——
@@ -121,7 +121,7 @@
         </div>
       </div>
 
-      <el-alert
+      <CompatAlert
         v-if="unitReviewPending"
         class="unit-review-alert"
         type="warning"
@@ -130,7 +130,7 @@
         :title="workflowText('production.workflow_apply.unit_review_republish')"
       />
 
-      <el-alert
+      <CompatAlert
         v-if="editingEnabledWorkflow && dirty"
         class="workflow-auto-fork-alert"
         data-testid="workflow-auto-fork-notice"
@@ -140,9 +140,9 @@
         :title="workflowText('production.workflow_apply.updating_configuration')"
       >
         {{ workflowText('production.workflow_apply.update_plan_behavior') }}
-      </el-alert>
+      </CompatAlert>
 
-      <el-alert
+      <CompatAlert
         v-if="publishBindingErrors.length > 0"
         class="workflow-validation-alert"
         type="error"
@@ -153,10 +153,12 @@
           {{ workflowText('production.workflow_apply.sku_missing_title', { count: publishBindingErrors.length }) }}
         </template>
         <template #default>
-          <span>{{ workflowText('production.workflow_apply.sku_missing_body') }}</span>
-          <el-button link type="danger" @click="focusFirstPublishBindingError">{{ workflowText('production.workflow_apply.sku_missing_locate') }}</el-button>
+          <div class="workflow-validation-body">
+            <span>{{ workflowText('production.workflow_apply.sku_missing_body') }}</span>
+            <CompatButton link type="danger" @click="focusFirstPublishBindingError">{{ workflowText('production.workflow_apply.sku_missing_locate') }}</CompatButton>
+          </div>
         </template>
-      </el-alert>
+      </CompatAlert>
 
       <!--
         版本状态合并条 (2026-08-11)。原先这里是三条独立的 BOM 横幅 + 一条工艺草稿横幅,
@@ -212,7 +214,7 @@
           >
             <strong>{{ line.productName }}</strong>
             {{ bomVersionLineText(line) }}
-            <el-button
+            <CompatButton
               v-if="line.notice"
               link
               type="primary"
@@ -221,7 +223,7 @@
               @click="activateBomDraft(line.notice)"
             >
               {{ bomDraftAction }} →
-            </el-button>
+            </CompatButton>
           </p>
           <p v-if="pendingAnchorMove" class="version-status-row" data-testid="pending-anchor-move">
             <strong>{{ anchorSuggestion.label }}</strong>
@@ -231,7 +233,7 @@
         </div>
       </div>
 
-      <el-alert
+      <CompatAlert
         v-if="workflowBomSyncPreflight"
         class="workflow-bom-alert"
         data-testid="workflow-bom-sync-preflight"
@@ -248,7 +250,7 @@
             >
               {{ bomIssueText(issue) }}
               <span v-if="issue.action">（{{ issue.action }}）</span>
-              <el-button
+              <CompatButton
                 v-if="canEdit && issue.code === 'BOM_SUBSTITUTE_CYCLE' && issue.repairProductTypeId && issue.processNodeId && issue.materialTypeId"
                 link
                 type="primary"
@@ -256,8 +258,8 @@
                 data-testid="repair-substitute-cycle"
                 :disabled="dirty || openingSubstituteCycle || repairingSeasoning || publishing"
                 @click="openSubstituteCycleEditor(issue)"
-              >{{ workflowText('production.workflow_apply.substitute_cycle_repair') }}</el-button>
-              <el-button
+              >{{ workflowText('production.workflow_apply.substitute_cycle_repair') }}</CompatButton>
+              <CompatButton
                 v-else-if="canEdit && issue.repairProductTypeId && issue.repairActionLabel"
                 link
                 type="danger"
@@ -265,7 +267,7 @@
                 data-testid="repair-seasoning-binding"
                 :disabled="repairingSeasoning || publishing"
                 @click="repairInvalidSeasoning(issue)"
-              >{{ issue.repairActionLabel }}</el-button>
+              >{{ issue.repairActionLabel }}</CompatButton>
             </li>
           </ul>
         </template>
@@ -275,9 +277,12 @@
         <template v-else-if="definition?.status === 'DRAFT' && activation?.enabled" #default>
           {{ workflowText('production.workflow_apply.preflight_version_body', { draft: definition.version, active: activation.activeDefinitionVersion }) }}
         </template>
-      </el-alert>
+      </CompatAlert>
 
-      <div ref="canvasRef" class="canvas-shell" :class="{ 'is-connecting': !!connectingFromKind }" v-loading="loading">
+      <div ref="canvasRef" class="canvas-shell loading-wrap" :class="{ 'is-connecting': !!connectingFromKind }" :aria-busy="loading">
+        <div v-if="loading" class="compat-loading-mask" aria-hidden="true">
+          <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+        </div>
         <WorkflowCompletenessBadge
           v-if="completenessInput"
           v-model:open="completenessOpen"
@@ -291,8 +296,8 @@
         <div v-if="previewingVersion !== null" class="version-preview-bar" data-testid="version-preview-bar">
           <span>{{ workflowText('production.workflow_ui.previewing_version') }} <strong>v{{ previewingVersion }}</strong>{{ workflowText('production.workflow_ui.previewing_readonly') }}</span>
           <span v-if="bomHistoryNotice" class="version-preview-notice" data-testid="bom-history-notice">{{ bomHistoryNotice }}</span>
-          <el-button size="small" type="primary" @click="restorePreviewAsDraft">{{ workflowText('production.workflow_ui.restore_preview') }}</el-button>
-          <el-button size="small" @click="exitVersionPreview">{{ workflowText('production.workflow_ui.exit_preview') }}</el-button>
+          <CompatButton size="small" type="primary" @click="restorePreviewAsDraft">{{ workflowText('production.workflow_ui.restore_preview') }}</CompatButton>
+          <CompatButton size="small" @click="exitVersionPreview">{{ workflowText('production.workflow_ui.exit_preview') }}</CompatButton>
         </div>
         <div
           v-if="!productTypeId && catalogLoading"
@@ -300,10 +305,10 @@
           aria-busy="true"
           aria-live="polite"
         >
-          <el-skeleton :rows="5" animated />
+          <CompatSkeleton :rows="5" animated />
           <span>{{ workflowText('production.workflow_ui.loading_workspace') }}</span>
         </div>
-        <el-empty v-else-if="!productTypeId" :description="workflowText('production.workflow_ui.select_product_first')" :image-size="90" />
+        <CompatEmpty v-else-if="!productTypeId" :description="workflowText('production.workflow_ui.select_product_first')" :image-size="90" />
         <VueFlow
           v-else
           id="product-process-workflow"
@@ -513,29 +518,28 @@
           data-testid="canvas-floating-tools"
         >
           <div class="canvas-tool-actions">
-            <el-button-group>
-            <el-button
-              :type="interactionMode === 'PAN' ? 'primary' : 'default'"
-              @click="interactionMode = 'PAN'"
-            >{{ workflowText('production.workflow_ui.pan_canvas') }}</el-button>
-            <el-button
-              :type="interactionMode === 'SELECT' ? 'primary' : 'default'"
-              :disabled="!canEdit"
-              @click="interactionMode = 'SELECT'"
-            >{{ workflowText('production.workflow_ui.batch_select') }}</el-button>
-            </el-button-group>
-            <el-tooltip
+            <div class="inline-flex items-center gap-1">
+              <CompatButton
+                :type="interactionMode === 'PAN' ? 'primary' : 'default'"
+                @click="interactionMode = 'PAN'"
+              >{{ workflowText('production.workflow_ui.pan_canvas') }}</CompatButton>
+              <CompatButton
+                :type="interactionMode === 'SELECT' ? 'primary' : 'default'"
+                :disabled="!canEdit"
+                @click="interactionMode = 'SELECT'"
+              >{{ workflowText('production.workflow_ui.batch_select') }}</CompatButton>
+            </div>
+            <CompatTooltip
               :content="workflowText('production.workflow_ui.auto_layout_tip')"
               placement="bottom"
               :show-after="500"
               :hide-after="0"
-              :enterable="false"
             >
-              <el-button
+              <CompatButton
                 :disabled="!canEdit || flowNodes.length === 0"
                 @click="handleAutoLayout"
-              >{{ workflowText('production.workflow_ui.auto_layout') }}</el-button>
-            </el-tooltip>
+              >{{ workflowText('production.workflow_ui.auto_layout') }}</CompatButton>
+            </CompatTooltip>
           </div>
           <div v-if="interactionMode === 'SELECT'" class="batch-selection-guide" data-testid="batch-selection-guide">
             <strong>{{ workflowText('production.workflow_ui.batch_guide_title') }}</strong>
@@ -545,13 +549,13 @@
               <span class="batch-selection-count">
                 {{ workflowText('production.workflow_ui.selected_cells', { count: selectedCellCount }) }}<span v-if="selectedEdgeCount > 0">{{ workflowText('production.workflow_ui.selected_edges', { count: selectedEdgeCount }) }}</span>
               </span>
-              <el-button
+              <CompatButton
                 size="small"
                 type="danger"
                 plain
                 data-testid="delete-selected-cells"
                 @click="removeSelectedElements"
-              >{{ workflowText('production.workflow_ui.delete_selected') }}</el-button>
+              >{{ workflowText('production.workflow_ui.delete_selected') }}</CompatButton>
             </div>
           </div>
         </div>
@@ -559,14 +563,14 @@
         <!-- #9: 选中连线时浮出可见删除入口 (不只靠 Delete 键; 防呆) -->
         <div v-if="selectedEdgeId && canEdit" class="edge-delete-bar">
           <span>{{ workflowText('production.workflow_ui.edge_selected') }}</span>
-          <el-button size="small" type="danger" @click="removeEdgeById(selectedEdgeId)">{{ workflowText('production.workflow_ui.delete_edge') }}</el-button>
-          <el-button size="small" text @click="clearEdgeSelection">{{ workflowText('production.workflow_ui.cancel') }}</el-button>
+          <CompatButton size="small" type="danger" @click="removeEdgeById(selectedEdgeId)">{{ workflowText('production.workflow_ui.delete_edge') }}</CompatButton>
+          <CompatButton size="small" text @click="clearEdgeSelection">{{ workflowText('production.workflow_ui.cancel') }}</CompatButton>
         </div>
 
         <div v-if="productTypeId && flowNodes.length === 0 && !loading" class="empty-canvas-action">
-          <el-empty :description="emptyCanvasDescription">
-            <el-button v-if="canEdit" type="primary" @click="addStandaloneRaw">{{ workflowText('production.workflow_ui.add_first_raw') }}</el-button>
-          </el-empty>
+          <CompatEmpty :description="emptyCanvasDescription">
+            <CompatButton v-if="canEdit" type="primary" @click="addStandaloneRaw">{{ workflowText('production.workflow_ui.add_first_raw') }}</CompatButton>
+          </CompatEmpty>
         </div>
 
         <section
@@ -581,13 +585,13 @@
               <strong>Workflow AI</strong>
               <span>{{ aiContextLabel }}</span>
             </div>
-            <el-button
+            <CompatButton
               text
               size="small"
               :aria-expanded="!aiCollapsed"
               aria-controls="workflow-ai-composer"
               @click="aiCollapsed = !aiCollapsed"
-            >{{ aiCollapsed ? workflowText('production.workflow_ui.expand') : workflowText('production.workflow_ui.collapse') }}</el-button>
+            >{{ aiCollapsed ? workflowText('production.workflow_ui.expand') : workflowText('production.workflow_ui.collapse') }}</CompatButton>
           </div>
           <div id="workflow-ai-composer" v-show="!aiCollapsed" class="workflow-ai-dock__composer">
             <WorkProcessAIChatPanel
@@ -619,64 +623,64 @@
       那条路当时不只是把用户支走, 它**走不通**: updateMaterialType 漏了 setIsByproduct,
       勾完回来下拉还是空的。后端已在同 PR 修; 这里让这一步不必换页面。
     -->
-    <el-dialog
+    <CompatDialog
       v-model="byproductMarkVisible"
       :title="workflowText('production.workflow_ui.dlg_byproduct_title')"
       width="520px"
       append-to-body
       data-testid="byproduct-quick-mark-dialog"
     >
-      <el-alert
+      <CompatAlert
         type="info"
         :closable="false"
         show-icon
         :title="workflowText('production.workflow_ui.dlg_byproduct_hint')"
       />
-      <el-input
+      <CompatInput
         v-model="byproductMarkKeyword"
         class="byproduct-mark-search"
         :placeholder="workflowText('production.workflow_ui.dlg_byproduct_search')"
         clearable
       />
-      <el-radio-group v-model="byproductMarkSelectedId" class="byproduct-mark-list">
-        <el-radio
+      <CompatRadioGroup v-model="byproductMarkSelectedId" class="byproduct-mark-list">
+        <CompatRadio
           v-for="item in byproductMarkFiltered"
           :key="item.id"
           :value="item.id"
           class="byproduct-mark-item"
         >
           {{ item.code ? `${item.code} — ` : '' }}{{ item.name }} · {{ item.unit || '-' }}
-        </el-radio>
-      </el-radio-group>
+        </CompatRadio>
+      </CompatRadioGroup>
       <p v-if="byproductMarkFiltered.length === 0" class="byproduct-mark-empty">
         {{ workflowText('production.workflow_ui.dlg_byproduct_empty') }}
       </p>
       <template #footer>
-        <el-button @click="byproductMarkVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</el-button>
-        <el-button
+        <CompatButton @click="byproductMarkVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</CompatButton>
+        <CompatButton
           type="primary"
           :disabled="!byproductMarkSelectedId"
           :loading="byproductMarkSubmitting"
           data-testid="byproduct-quick-mark-confirm"
           @click="confirmByproductQuickMark"
-        >{{ workflowText('production.workflow_ui.dlg_byproduct_confirm') }}</el-button>
+        >{{ workflowText('production.workflow_ui.dlg_byproduct_confirm') }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
-    <el-dialog v-model="processDialogVisible" :title="workflowText('production.workflow_ui.dlg_add_process_title')" width="480px" destroy-on-close>
-      <el-form label-width="90px">
-        <el-form-item :label="workflowText('production.workflow_ui.dlg_upstream_material')">
-          <el-tag>{{ sourceMaterialLabel }}</el-tag>
-        </el-form-item>
-        <el-form-item :label="workflowText('production.workflow_ui.dlg_process_source')">
-          <el-radio-group v-model="processCreateMode">
-            <el-radio-button label="existing">{{ workflowText('production.workflow_ui.dlg_existing_process') }}</el-radio-button>
-            <el-radio-button label="create">{{ workflowText('production.workflow_ui.dlg_create_process') }}</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
+    <CompatDialog v-model="processDialogVisible" :title="workflowText('production.workflow_ui.dlg_add_process_title')" width="480px" destroy-on-close>
+      <CompatForm label-width="90px">
+        <CompatFormItem :label="workflowText('production.workflow_ui.dlg_upstream_material')">
+          <CompatTag>{{ sourceMaterialLabel }}</CompatTag>
+        </CompatFormItem>
+        <CompatFormItem :label="workflowText('production.workflow_ui.dlg_process_source')">
+          <CompatRadioGroup v-model="processCreateMode">
+            <CompatRadioButton label="existing">{{ workflowText('production.workflow_ui.dlg_existing_process') }}</CompatRadioButton>
+            <CompatRadioButton label="create">{{ workflowText('production.workflow_ui.dlg_create_process') }}</CompatRadioButton>
+          </CompatRadioGroup>
+        </CompatFormItem>
 
-        <el-form-item v-if="processCreateMode === 'existing'" :label="workflowText('production.workflow_ui.dlg_select_process')" required>
-          <el-select
+        <CompatFormItem v-if="processCreateMode === 'existing'" :label="workflowText('production.workflow_ui.dlg_select_process')" required>
+          <CompatSelect
             v-model="selectedWorkProcessId"
             filterable
             :placeholder="workflowText('production.workflow_ui.dlg_select_process_ph')"
@@ -684,32 +688,32 @@
             :filter-method="handleWorkProcessFilter"
             @visible-change="handleWorkProcessVisibleChange"
           >
-            <el-option
+            <CompatOption
               v-for="process in filteredWorkProcessOptions"
               :key="process.id"
               :label="process.processCategory ? `${process.processName} · ${process.processCategory}` : process.processName"
               :value="process.id"
             />
-          </el-select>
-        </el-form-item>
+          </CompatSelect>
+        </CompatFormItem>
 
         <template v-else>
-          <el-form-item :label="workflowText('production.workflow_ui.dlg_process_name')" required>
-            <el-input v-model="newProcessForm.name" :placeholder="workflowText('production.workflow_ui.dlg_process_name_ph')" data-testid="new-process-name" />
-          </el-form-item>
-          <el-form-item :label="workflowText('production.workflow_ui.dlg_process_category')" required>
-            <el-select
+          <CompatFormItem :label="workflowText('production.workflow_ui.dlg_process_name')" required>
+            <CompatInput v-model="newProcessForm.name" :placeholder="workflowText('production.workflow_ui.dlg_process_name_ph')" data-testid="new-process-name" />
+          </CompatFormItem>
+          <CompatFormItem :label="workflowText('production.workflow_ui.dlg_process_category')" required>
+            <CompatSelect
               v-model="newProcessForm.processCategory"
               filterable
               :placeholder="workflowText('production.workflow_ui.dlg_process_category_ph')"
               style="width: 100%"
               data-testid="new-process-category"
             >
-              <el-option v-for="category in workProcessCategories" :key="category" :label="category" :value="category" />
-            </el-select>
-          </el-form-item>
+              <CompatOption v-for="category in workProcessCategories" :key="category" :label="category" :value="category" />
+            </CompatSelect>
+          </CompatFormItem>
           <!-- #13 相似检测防重: 有相似工序时提示复用, 不硬禁创建 -->
-          <el-alert
+          <CompatAlert
             v-if="similarProcesses.length"
             type="warning"
             :closable="false"
@@ -719,54 +723,54 @@
           >
             <div style="margin-bottom: 4px;">{{ workflowText('production.workflow_ui.dlg_similar_process') }}</div>
             <div class="similar-proc-list">
-              <el-button
+              <CompatButton
                 v-for="p in similarProcesses"
                 :key="p.id"
                 link
                 type="primary"
                 size="small"
                 @click="reuseSimilarProcess(p)"
-              >{{ workflowText('production.workflow_ui.dlg_reuse_process', { name: p.processName }) }}</el-button>
+              >{{ workflowText('production.workflow_ui.dlg_reuse_process', { name: p.processName }) }}</CompatButton>
             </div>
-          </el-alert>
-          <el-alert type="info" :closable="false" :title="workflowText('production.workflow_ui.dlg_unit_inherit_hint')" />
-          <el-form-item :label="workflowText('production.workflow_ui.dlg_output_kind')">
-            <el-radio-group v-model="newProcessForm.outputKind">
-              <el-radio-button label="SEMI_FINISHED">{{ workflowText('production.workflow_ui.dlg_semi_finished') }}</el-radio-button>
-              <el-radio-button label="FINISHED_GOOD">{{ workflowText('production.workflow_ui.dlg_finished_good') }}</el-radio-button>
-            </el-radio-group>
-          </el-form-item>
+          </CompatAlert>
+          <CompatAlert type="info" :closable="false" :title="workflowText('production.workflow_ui.dlg_unit_inherit_hint')" />
+          <CompatFormItem :label="workflowText('production.workflow_ui.dlg_output_kind')">
+            <CompatRadioGroup v-model="newProcessForm.outputKind">
+              <CompatRadioButton label="SEMI_FINISHED">{{ workflowText('production.workflow_ui.dlg_semi_finished') }}</CompatRadioButton>
+              <CompatRadioButton label="FINISHED_GOOD">{{ workflowText('production.workflow_ui.dlg_finished_good') }}</CompatRadioButton>
+            </CompatRadioGroup>
+          </CompatFormItem>
         </template>
-      </el-form>
-      <el-alert
+      </CompatForm>
+      <CompatAlert
         type="info"
         :closable="false"
         :title="workflowText('production.workflow_ui.dlg_add_process_note')"
       />
       <template #footer>
-        <el-button @click="processDialogVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</el-button>
-        <el-button
+        <CompatButton @click="processDialogVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</CompatButton>
+        <CompatButton
           v-if="processCreateMode === 'existing'"
           type="primary"
           :disabled="!selectedWorkProcessId"
           @click="confirmAddProcess"
-        >{{ workflowText('production.workflow_ui.dlg_confirm_add') }}</el-button>
-        <el-button
+        >{{ workflowText('production.workflow_ui.dlg_confirm_add') }}</CompatButton>
+        <CompatButton
           v-else
           type="primary"
           :loading="creatingProcess"
           :disabled="!newProcessForm.name.trim() || !newProcessForm.processCategory"
           @click="confirmCreateAndAddProcess"
-        >{{ workflowText('production.workflow_ui.dlg_create_and_add') }}</el-button>
+        >{{ workflowText('production.workflow_ui.dlg_create_and_add') }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!--
       联产图上「这份辅料算在哪个成品头上」。
       ⛔ 它不是一道门禁, 是一次**提问** —— 旧行为是弹一句警告然后什么都不做,
          而归属定不出来的唯一常见原因就是这张图产出多个成品(那是合法配置, 不是错误)。
     -->
-    <el-dialog
+    <CompatDialog
       v-model="auxOwnerPickerVisible"
       :title="workflowText('production.workflow_ui.dlg_aux_owner_title')"
       width="460px"
@@ -777,113 +781,113 @@
       <p class="aux-owner-lead">
         {{ workflowText('production.workflow_ui.dlg_aux_owner_lead') }}
       </p>
-      <el-radio-group v-model="auxOwnerPickerChoice" class="aux-owner-options">
-        <el-radio
+      <CompatRadioGroup v-model="auxOwnerPickerChoice" class="aux-owner-options">
+        <CompatRadio
           v-for="skuId in auxOwnerPickerCandidates"
           :key="skuId"
           :value="skuId"
           :data-testid="`aux-owner-${skuId}`"
-        >{{ skuOptions.find((option) => option.id === skuId)?.name || skuId }}</el-radio>
-      </el-radio-group>
+        >{{ skuOptions.find((option) => option.id === skuId)?.name || skuId }}</CompatRadio>
+      </CompatRadioGroup>
       <template #footer>
-        <el-button @click="auxOwnerPickerVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</el-button>
-        <el-button
+        <CompatButton @click="auxOwnerPickerVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</CompatButton>
+        <CompatButton
           type="primary"
           :disabled="!auxOwnerPickerChoice"
           data-testid="aux-owner-confirm"
           @click="confirmAuxOwner"
-        >{{ workflowText('production.workflow_ui.dlg_continue') }}</el-button>
+        >{{ workflowText('production.workflow_ui.dlg_continue') }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
-    <el-dialog v-model="skuDialogVisible" :title="workflowText('production.workflow_ui.dlg_create_sku_title')" width="500px" destroy-on-close>
-      <el-form label-width="90px">
-        <el-form-item :label="workflowText('production.workflow_ui.dlg_semi_name')" required>
-          <el-input v-model="skuForm.name" :placeholder="workflowText('production.workflow_ui.dlg_semi_name_ph')" />
-        </el-form-item>
-        <el-form-item :label="workflowText('production.workflow_ui.dlg_base_unit')" required>
+    <CompatDialog v-model="skuDialogVisible" :title="workflowText('production.workflow_ui.dlg_create_sku_title')" width="500px" destroy-on-close>
+      <CompatForm label-width="90px">
+        <CompatFormItem :label="workflowText('production.workflow_ui.dlg_semi_name')" required>
+          <CompatInput v-model="skuForm.name" :placeholder="workflowText('production.workflow_ui.dlg_semi_name_ph')" />
+        </CompatFormItem>
+        <CompatFormItem :label="workflowText('production.workflow_ui.dlg_base_unit')" required>
           <UnitSelect
             v-model="skuForm.unit"
             :factory-id="factoryId"
             :placeholder="workflowText('production.workflow_ui.dlg_base_unit_ph')"
             :clearable="false"
           />
-        </el-form-item>
-      </el-form>
-      <el-alert
+        </CompatFormItem>
+      </CompatForm>
+      <CompatAlert
         type="info"
         :closable="false"
         :title="workflowText('production.workflow_ui.dlg_create_sku_hint')"
       />
       <template #footer>
-        <el-button @click="skuDialogVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</el-button>
-        <el-button type="primary" :loading="creatingSku" @click="confirmCreateSku">{{ workflowText('production.workflow_ui.dlg_confirm_bind') }}</el-button>
+        <CompatButton @click="skuDialogVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</CompatButton>
+        <CompatButton type="primary" :loading="creatingSku" @click="confirmCreateSku">{{ workflowText('production.workflow_ui.dlg_confirm_bind') }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
-    <el-dialog v-model="quickEditVisible" :title="workflowText('production.workflow_ui.dlg_quick_edit_sku')" width="480px" destroy-on-close>
-      <el-alert
+    <CompatDialog v-model="quickEditVisible" :title="workflowText('production.workflow_ui.dlg_quick_edit_sku')" width="480px" destroy-on-close>
+      <CompatAlert
         type="warning"
         :closable="false"
         :title="workflowText('production.workflow_ui.dlg_quick_edit_sku_warn')"
         style="margin-bottom: 16px"
       />
-      <el-form label-width="90px">
-        <el-form-item :label="workflowText('production.workflow_ui.dlg_sku_name')" required>
-          <el-input v-model="quickEditForm.name" maxlength="100" />
-        </el-form-item>
-        <el-form-item :label="workflowText('production.workflow_ui.dlg_base_unit')" required>
+      <CompatForm label-width="90px">
+        <CompatFormItem :label="workflowText('production.workflow_ui.dlg_sku_name')" required>
+          <CompatInput v-model="quickEditForm.name" maxlength="100" />
+        </CompatFormItem>
+        <CompatFormItem :label="workflowText('production.workflow_ui.dlg_base_unit')" required>
           <UnitSelect
             v-model="quickEditForm.unit"
             :factory-id="factoryId"
             :placeholder="workflowText('production.workflow_ui.dlg_base_unit_ph')"
             :clearable="false"
           />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="quickEditVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</el-button>
-        <el-button type="primary" :loading="quickEditSaving" @click="saveQuickEditSku">{{ workflowText('production.workflow_ui.dlg_save_master') }}</el-button>
+        <CompatButton @click="quickEditVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</CompatButton>
+        <CompatButton type="primary" :loading="quickEditSaving" @click="saveQuickEditSku">{{ workflowText('production.workflow_ui.dlg_save_master') }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
-    <el-dialog v-model="processEditVisible" :title="workflowText('production.workflow_ui.dlg_quick_edit_proc')" width="560px" destroy-on-close>
-      <el-alert
+    <CompatDialog v-model="processEditVisible" :title="workflowText('production.workflow_ui.dlg_quick_edit_proc')" width="560px" destroy-on-close>
+      <CompatAlert
         type="warning"
         :closable="false"
         :title="workflowText('production.workflow_ui.dlg_quick_edit_proc_warn')"
         style="margin-bottom: 16px"
       />
-      <el-form label-width="120px" data-testid="process-edit-form">
-        <el-form-item :label="workflowText('production.workflow_ui.dlg_process_name')" required>
-          <el-input v-model="processEditForm.processName" maxlength="100" />
-        </el-form-item>
-        <el-form-item :label="workflowText('production.workflow_ui.dlg_process_category')" required>
-          <el-select
+      <CompatForm label-width="120px" data-testid="process-edit-form">
+        <CompatFormItem :label="workflowText('production.workflow_ui.dlg_process_name')" required>
+          <CompatInput v-model="processEditForm.processName" maxlength="100" />
+        </CompatFormItem>
+        <CompatFormItem :label="workflowText('production.workflow_ui.dlg_process_category')" required>
+          <CompatSelect
             v-model="processEditForm.processCategory"
             filterable
             :placeholder="workflowText('production.workflow_ui.dlg_process_category_ph')"
             style="width: 100%"
             data-testid="edit-process-category"
           >
-            <el-option v-for="category in workProcessCategories" :key="category" :label="category" :value="category" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="workflowText('production.workflow_ui.dlg_current_output_kind')" required>
-          <el-radio-group v-model="processEditForm.defaultOutputMaterialKind">
-            <el-radio-button label="SEMI_FINISHED">{{ workflowText('production.workflow_ui.dlg_semi_finished') }}</el-radio-button>
-            <el-radio-button label="FINISHED_GOOD">{{ workflowText('production.workflow_ui.dlg_finished_good') }}</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item :label="workflowText('production.workflow_ui.dlg_needs_input')">
-          <el-switch v-model="processEditForm.needsInput" :active-text="workflowText('production.workflow_ui.dlg_yes')" :inactive-text="workflowText('production.workflow_ui.dlg_no')" />
-        </el-form-item>
-      </el-form>
+            <CompatOption v-for="category in workProcessCategories" :key="category" :label="category" :value="category" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem :label="workflowText('production.workflow_ui.dlg_current_output_kind')" required>
+          <CompatRadioGroup v-model="processEditForm.defaultOutputMaterialKind">
+            <CompatRadioButton label="SEMI_FINISHED">{{ workflowText('production.workflow_ui.dlg_semi_finished') }}</CompatRadioButton>
+            <CompatRadioButton label="FINISHED_GOOD">{{ workflowText('production.workflow_ui.dlg_finished_good') }}</CompatRadioButton>
+          </CompatRadioGroup>
+        </CompatFormItem>
+        <CompatFormItem :label="workflowText('production.workflow_ui.dlg_needs_input')">
+          <CompatSwitch v-model="processEditForm.needsInput" :active-text="workflowText('production.workflow_ui.dlg_yes')" :inactive-text="workflowText('production.workflow_ui.dlg_no')" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="processEditVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</el-button>
-        <el-button type="primary" :loading="processEditSaving" data-testid="save-process-edit" @click="saveQuickEditProcess">{{ workflowText('production.workflow_ui.save') }}</el-button>
+        <CompatButton @click="processEditVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</CompatButton>
+        <CompatButton type="primary" :loading="processEditSaving" data-testid="save-process-edit" @click="saveQuickEditProcess">{{ workflowText('production.workflow_ui.save') }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- #Task6: 辅料编辑弹窗 —— 直接复用既有 SeasoningBindingDialog, 不新建编辑面 -->
     <SeasoningBindingDialog
@@ -974,11 +978,11 @@
         </div>
 
         <div class="bom-detail-foot">
-          <button type="button" class="el-button" data-testid="bom-detail-dismiss" @click="closeBomDetail()">{{ workflowText('production.workflow_apply.close') }}</button>
+          <button type="button" class="workflow-native-btn" data-testid="bom-detail-dismiss" @click="closeBomDetail()">{{ workflowText('production.workflow_apply.close') }}</button>
           <button
             v-if="canEdit"
             type="button"
-            class="el-button el-button--primary"
+            class="workflow-native-btn workflow-native-btn--primary"
             data-testid="bom-detail-edit"
             @click="beginEditingBomDetail"
           >{{ workflowText('production.workflow_apply.edit') }}</button>
@@ -1054,7 +1058,7 @@
           >
             {{ workflowText('production.workflow_ui.dlg_ext_hint') }}
           </p>
-          <el-select
+          <CompatSelect
             v-model="rawInputDialog.skuId"
             filterable
             :placeholder="rawInputDialog.inputSource === 'EXTERNAL'
@@ -1064,7 +1068,7 @@
             :data-testid="rawInputDialog.inputSource === 'EXTERNAL'
               ? 'external-semi-input-sku' : 'raw-input-sku'"
           >
-            <el-option
+            <CompatOption
               v-for="option in rawInputDialog.inputSource === 'EXTERNAL'
                 ? externalSemiInputOptions : rawMaterialOptions"
               :key="option.id"
@@ -1073,7 +1077,7 @@
                 : option.name"
               :value="option.id"
             />
-          </el-select>
+          </CompatSelect>
         </div>
 
         <div v-if="rawInputDialog.inputSource === 'RAW_MATERIAL'" class="raw-input-field">
@@ -1103,13 +1107,13 @@
         <div class="raw-input-actions">
           <button
             type="button"
-            class="el-button"
+            class="workflow-native-btn"
             data-testid="raw-input-cancel"
             @click="closeRawInputDialog"
           >{{ workflowText('production.workflow_ui.cancel') }}</button>
           <button
             type="button"
-            class="el-button el-button--primary"
+            class="workflow-native-btn workflow-native-btn--primary"
             :disabled="!rawInputDialogReady"
             data-testid="raw-input-confirm"
             @click="confirmAddRawInput"
@@ -1119,16 +1123,19 @@
     </div>
 
     <!-- 版本记录只展示当前生效配置及真实绑定过生产计划的历史配置。 -->
-    <el-drawer v-model="versionDrawerVisible" :title="workflowText('production.workflow_ui.version_history')" direction="rtl" size="520px">
-      <div v-loading="versionLoading" class="version-list">
-        <el-empty v-if="!versionList.length && !versionLoading" :description="workflowText('production.workflow_ui.no_version_history')" :image-size="80" />
+    <CompatDrawer v-model="versionDrawerVisible" :title="workflowText('production.workflow_ui.version_history')" direction="rtl" size="520px">
+      <div class="version-list loading-wrap" :aria-busy="versionLoading">
+        <div v-if="versionLoading" class="compat-loading-mask" aria-hidden="true">
+          <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+        </div>
+        <CompatEmpty v-if="!versionList.length && !versionLoading" :description="workflowText('production.workflow_ui.no_version_history')" :image-size="80" />
         <div v-for="v in versionList" :key="v.definitionVersion" class="version-row" data-testid="version-row">
           <div class="version-meta">
             <span class="version-num">v{{ v.definitionVersion }}</span>
-            <el-tag size="small" :type="v.status === 'PUBLISHED' ? 'success' : v.status === 'SNAPSHOT' ? 'warning' : 'info'">
+            <CompatTag size="small" :type="v.status === 'PUBLISHED' ? 'success' : v.status === 'SNAPSHOT' ? 'warning' : 'info'">
               {{ v.active ? workflowText('production.workflow_ui.version_current_active') : workflowText('production.workflow_ui.version_history_tag') }}
-            </el-tag>
-            <el-tag v-if="v.active" size="small" type="warning">{{ workflowText('production.workflow_ui.version_enabled_tag') }}</el-tag>
+            </CompatTag>
+            <CompatTag v-if="v.active" size="small" type="warning">{{ workflowText('production.workflow_ui.version_enabled_tag') }}</CompatTag>
             <span class="version-time">{{ (v.updatedAt || '').replace('T', ' ').slice(0, 16) }}</span>
           </div>
           <div v-if="v.productionPlans.length" class="version-plan-list">
@@ -1136,15 +1143,15 @@
             <div v-for="plan in v.productionPlans" :key="plan.planId" class="version-plan-row">
               <span class="version-plan-number">{{ plan.planNumber || plan.planId }}</span>
               <span class="version-plan-status">{{ workflowPlanStatusLabel(plan.status) }}</span>
-              <el-tag size="small" :type="plan.productionStarted ? 'warning' : 'info'">
+              <CompatTag size="small" :type="plan.productionStarted ? 'warning' : 'info'">
                 {{ plan.productionStarted ? workflowText('production.workflow_ui.plan_started') : workflowText('production.workflow_ui.plan_not_started') }}
-              </el-tag>
+              </CompatTag>
             </div>
           </div>
-          <el-button size="small" @click="previewVersion(v)">{{ workflowText('production.workflow_ui.view') }}</el-button>
+          <CompatButton size="small" @click="previewVersion(v)">{{ workflowText('production.workflow_ui.view') }}</CompatButton>
         </div>
       </div>
-    </el-drawer>
+    </CompatDrawer>
   </div>
 </template>
 
@@ -1181,7 +1188,26 @@ import {
 } from '@vue-flow/core';
 import { Background } from '@vue-flow/background';
 import { Controls } from '@vue-flow/controls';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDialog,
+  CompatDrawer,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatRadio,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatSkeleton,
+  CompatSwitch,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
+import { useSystemFeedback } from '../../systemFeedback';
 import { useRouter } from 'vue-router';
 import { get, patch, post, put } from '@/api/request';
 import { i18n } from '@/i18n';
@@ -1434,6 +1460,7 @@ interface SkuBindingTarget {
 }
 
 const { t: workflowText } = useT();
+const { notify, confirmBox, alertBox } = useSystemFeedback();
 
 const props = defineProps<{
   canUseCanvasAi?: boolean;
@@ -1534,7 +1561,7 @@ async function openSubstituteCycleEditor(issue: WorkflowBomSyncIssue): Promise<v
     if (relations.length === 0) throw new Error(openFailed());
     showAuxiliaryEditor(identity.factoryId, draft.id, workspace.seasoningRevision, process, binding, relations);
   } catch (error) {
-    if (stillCurrent()) ElMessage.error(error instanceof Error ? error.message : openFailed());
+    if (stillCurrent()) notify.error(error instanceof Error ? error.message : openFailed());
   } finally {
     openingSubstituteCycle.value = false;
   }
@@ -1555,7 +1582,7 @@ async function repairInvalidSeasoning(issue: WorkflowBomSyncIssue): Promise<void
     && canEdit.value && !dirty.value;
   repairingSeasoning.value = true;
   try {
-    await ElMessageBox.confirm([issue.message, issue.action].filter(Boolean).join('\n'), action, {
+    await confirmBox([issue.message, issue.action].filter(Boolean).join('\n'), action, {
       type: 'warning',
       confirmButtonText: action,
     });
@@ -1592,8 +1619,7 @@ async function repairInvalidSeasoning(issue: WorkflowBomSyncIssue): Promise<void
     await loadBomOverlayData({ preferredDraft: draft });
   } catch (error) {
     if (error === 'cancel' || error === 'close' || !stillCurrent()) return;
-    ElMessage({
-      type: 'error',
+    notify.error({
       message: error instanceof Error ? error.message : i18n.global.t('production.workflow_seasoning_repair.delete_failed'),
       duration: 0,
       showClose: true,
@@ -1981,7 +2007,7 @@ async function activateBomDraft(notice: DraftBomNotice | undefined): Promise<voi
     || workflowText('production.workflow_apply.unnamed_material');
   const copy = bomActivationText(name, notice.draftVersion ?? '-');
   try {
-    await ElMessageBox.confirm(copy.body, copy.title, {
+    await confirmBox(copy.body, copy.title, {
       confirmButtonText: copy.confirm, cancelButtonText: copy.cancel, type: 'warning',
     });
   } catch {
@@ -1992,14 +2018,14 @@ async function activateBomDraft(notice: DraftBomNotice | undefined): Promise<voi
   try {
     const response = await bomRecipeApi.activate(props.factoryId, notice.recipeId);
     if (!response?.success) {
-      ElMessage.error(visibleWorkflowLabel(response?.message) || copy.failed);
+      notify.error(visibleWorkflowLabel(response?.message) || copy.failed);
       return;
     }
-    ElMessage.success(copy.success);
+    notify.success(copy.success);
     await loadBomOverlayData();
     await loadProductBom({ force: true });
   } catch (error) {
-    ElMessage.error((error instanceof Error && visibleWorkflowLabel(error.message)) || copy.retry);
+    notify.error((error instanceof Error && visibleWorkflowLabel(error.message)) || copy.retry);
   } finally {
     activatingBomDraft.value = false;
   }
@@ -2067,7 +2093,7 @@ async function repairObsoleteBomInputs(productTypeId: string, error: unknown): P
 
   const names = obsolete.map((item) => item.materialName || item.materialTypeId).join('、');
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `这 ${obsolete.length} 行配方绑在旧工艺的投入口上，新画布里已经没有对应位置：\n\n${names}\n\n`
       + '移除它们之后就能继续。⚠️ 会一并删掉这几行的用量与成本，删除后需要在新画布上重新配。',
       '移除旧工艺遗留的配方行',
@@ -2128,13 +2154,13 @@ async function resolveWritableRecipeId(
         await ensureBomDraftRecipe(
           props.factoryId, productTypeId, definition.value?.revisionId, true);
         if (!isCurrentBomWriteAccess(identity, accessGeneration)) return null;
-        ElMessage.success('已移除旧工艺遗留的配方行');
+        notify.success('已移除旧工艺遗留的配方行');
       } catch (retryError) {
-        ElMessage.error(retryError instanceof Error ? retryError.message : '移除后仍无法创建 BOM 草稿');
+        notify.error(retryError instanceof Error ? retryError.message : '移除后仍无法创建 BOM 草稿');
         return null;
       }
     } else {
-      ElMessage.error(error instanceof Error ? error.message : '无法创建 BOM 草稿，请稍后重试');
+      notify.error(error instanceof Error ? error.message : '无法创建 BOM 草稿，请稍后重试');
       return null;
     }
   }
@@ -2142,7 +2168,7 @@ async function resolveWritableRecipeId(
   // 重载后浮层已指向草稿, 重新读一次映射, 不要沿用旧 id。
   const refreshed = reread();
   if (!refreshed || !bomOverlayRecipeWritable.value[refreshed]) {
-    ElMessage.error('BOM 草稿已创建，但画布未刷新到草稿版本，请手动刷新后重试');
+    notify.error('BOM 草稿已创建，但画布未刷新到草稿版本，请手动刷新后重试');
     return null;
   }
   return refreshed;
@@ -2389,7 +2415,7 @@ function onImmersiveEscape(event: KeyboardEvent): void {
   }
   if (!immersive.value) return;
   // ⛔ 有弹窗/抽屉开着时不抢 Esc: 那一下是用户要关弹窗, 不是要退全屏。
-  if (document.querySelector('.el-dialog__wrapper:not([style*="display: none"]), .el-drawer.open, .el-overlay')) return;
+  if (document.querySelector('.el-dialog__wrapper:not([style*="display: none"]), .el-drawer.open, .el-overlay, [role="dialog"][data-state="open"]')) return;
   immersive.value = false;
 }
 onMounted(() => window.addEventListener('keydown', onImmersiveEscape));
@@ -2697,7 +2723,7 @@ async function confirmCreateAndAddProcess(): Promise<void> {
   const processCategory = newProcessForm.value.processCategory.trim();
   if (!identity || !name || !processCategory || creatingProcess.value) return;
   if (!workProcessCategories.value.includes(processCategory)) {
-    ElMessage.warning('请选择有效的工序类别');
+    notify.warning('请选择有效的工序类别');
     return;
   }
   creatingProcess.value = true;
@@ -2710,12 +2736,12 @@ async function confirmCreateAndAddProcess(): Promise<void> {
     };
     const response = await createWorkProcess(identity.factoryId, payload);
     if (!response.success || !response.data) {
-      ElMessage.error(response.message || '工序创建失败');
+      notify.error(response.message || '工序创建失败');
       return;
     }
     workProcessOptions.value = [response.data, ...workProcessOptions.value];
     selectedWorkProcessId.value = response.data.id;
-    ElMessage.success(`工序「${name}」已创建`);
+    notify.success(`工序「${name}」已创建`);
     confirmAddProcess(); // 用刚建好的工序直接增加后续工序
   } catch (error) {
     console.error('[createWorkProcess] failed', error);
@@ -3210,13 +3236,12 @@ async function exportWorkflowBomToExcel(): Promise<void> {
     a.download = `工艺与BOM_${toDateString(new Date())}.xlsx`;
     a.click();
     URL.revokeObjectURL(url);
-    ElMessage.success('已导出');
+    notify.success('已导出');
   } catch (error) {
     console.error('[ProductProcessWorkflow] exportWorkflowBom failed', error);
     // ⛔ 不吞错: 导出失败而界面无反应, 用户会以为浏览器拦了下载, 然后反复点
-    ElMessage({
+    notify.error({
       message: `导出失败：${(error as Error)?.message || error}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -3253,7 +3278,7 @@ async function previewVersion(v: WorkflowVersionSummary): Promise<void> {
   if (!identity) return;
   try {
     const resp = await getProductProcessWorkflowVersion(identity.factoryId, identity.productTypeId, v.definitionVersion);
-    if (!resp.success || !resp.data) { ElMessage.error('加载该版本失败'); return; }
+    if (!resp.success || !resp.data) { notify.error('加载该版本失败'); return; }
     hydrate(resp.data);
     previewingVersion.value = v.definitionVersion;
     dirty.value = false; // 预览历史版本不算改动, 不触发自动保存 (否则会把旧版覆盖当前草稿)
@@ -3282,7 +3307,7 @@ async function restorePreviewAsDraft(): Promise<void> {
   try {
     const current = await getProductProcessWorkflow(identity.factoryId, identity.productTypeId);
     if (!current.success || !current.data || !definitionMatchesIdentity(current.data, identity)) {
-      ElMessage.error('当前 Workflow 草稿加载失败，历史版本仍保持只读预览');
+      notify.error('当前 Workflow 草稿加载失败，历史版本仍保持只读预览');
       return;
     }
     hydrate({
@@ -3295,7 +3320,7 @@ async function restorePreviewAsDraft(): Promise<void> {
     bomHistoryNotice.value = '';
     dirty.value = true;
     void loadBomOverlayData(); // 恢复成草稿后配方格子换回当前配方
-    ElMessage.success('已将该历史版本恢复为当前草稿，正在自动保存');
+    notify.success('已将该历史版本恢复为当前草稿，正在自动保存');
   } catch (error) {
     console.error('[ProductProcessWorkflow] restore preview failed', error);
   }
@@ -3387,7 +3412,7 @@ async function loadCatalogs(): Promise<void> {
       unitCatalog.value = unitCatalogResponse.data;
     } else {
       unitCatalog.value = [];
-      ElMessage.warning('系统单位目录加载失败，当前仅使用内建质量、体积和长度换算规则');
+      notify.warning('系统单位目录加载失败，当前仅使用内建质量、体积和长度换算规则');
     }
     loadedCatalogFactoryId.value = factoryId;
     loadedCatalogCanWrite.value = canWrite;
@@ -3396,7 +3421,7 @@ async function loadCatalogs(): Promise<void> {
     if (!isCurrentCatalogLoad(generation, factoryId)) return;
     invalidateCatalogs();
     console.error('[ProductProcessWorkflow] catalog loading failed', error);
-    ElMessage.error('Workflow 所需的工序或 SKU 字典加载失败');
+    notify.error('Workflow 所需的工序或 SKU 字典加载失败');
   } finally {
     if (isCurrentCatalogLoad(generation, factoryId)) {
       catalogLoading.value = false;
@@ -3560,7 +3585,7 @@ async function reconcileForPersistence(
     current = currentDefinition();
     if (seq === editSeq) break;
     if (attempt === 2) {
-      if (showErrors) ElMessage.warning(workflowText('production.workflow_apply.unit_check_changed'));
+      if (showErrors) notify.warning(workflowText('production.workflow_apply.unit_check_changed'));
       return null;
     }
   }
@@ -3578,7 +3603,7 @@ async function reconcileForPersistence(
 }
 
 function showUnitIssues(issues: WorkflowUnitIssue[]): void {
-  void ElMessageBox.alert(
+  void alertBox(
     issues.slice(0, 8).map((issue) => `• ${issue.message}`).join('\n'),
     workflowText('production.workflow_apply.unit_check_failed'),
     { type: 'warning' },
@@ -3666,7 +3691,7 @@ async function loadDefinition(): Promise<void> {
     if (!isCurrentLoad(generation, identity)) return;
     invalidateLoadedDefinition(false);
     console.error('[ProductProcessWorkflow] definition loading failed', error);
-    ElMessage.error('Workflow 图定义加载失败');
+    notify.error('Workflow 图定义加载失败');
   } finally {
     if (isCurrentLoad(generation, identity)) {
       loading.value = false;
@@ -4265,7 +4290,7 @@ async function openByproductQuickMark(materialNodeId: string): Promise<void> {
         unit: row.unit ?? null,
       }));
   } catch {
-    ElMessage.error('物料档案加载失败');
+    notify.error('物料档案加载失败');
   }
 }
 
@@ -4299,11 +4324,10 @@ async function confirmByproductQuickMark(): Promise<void> {
     await ensureByproductMaterialOptions();
     selectByproductSku(nodeId, materialTypeId);
     byproductMarkVisible.value = false;
-    ElMessage.success('已标记为副产并选入本 Cell');
+    notify.success('已标记为副产并选入本 Cell');
   } catch (error) {
-    ElMessage({
+    notify.error({
       message: error instanceof Error ? error.message : '标记失败',
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -4325,7 +4349,7 @@ async function ensureByproductMaterialOptions(): Promise<void> {
     }));
     byproductMaterialsLoaded.value = true;
   } catch {
-    ElMessage.error('副产物料档案加载失败');
+    notify.error('副产物料档案加载失败');
   }
 }
 
@@ -4339,7 +4363,7 @@ async function ensureBomOverlayMaterials(): Promise<void> {
     bomOverlayMaterials.value = selectAuxiliaryMaterials(rows);
     bomOverlayMaterialsLoaded.value = true;
   } catch {
-    ElMessage.error('辅料档案加载失败');
+    notify.error('辅料档案加载失败');
   }
 }
 
@@ -4388,7 +4412,7 @@ async function openAuxiliaryEditor(
   // 纯编辑表单、没有只读展示态(重写它不在本轮范围内), 所以这里不能替只读用户打开它;
   // 能做、且必须做的, 是把"什么都不做"换成一句解释。
   if (!canEdit.value) {
-    ElMessage.info('当前无编辑权限，无法打开辅料编辑弹窗。Cell 上显示的是用量与标记，备注、单价、替代物料明细需有权限后在弹窗内查看。');
+    notify.info('当前无编辑权限，无法打开辅料编辑弹窗。Cell 上显示的是用量与标记，备注、单价、替代物料明细需有权限后在弹窗内查看。');
     return;
   }
   const accessGeneration = writeAccessGeneration;
@@ -4428,7 +4452,7 @@ async function openAuxiliaryEditor(
       auxProductTypeId = candidates[0];
     } else {
       // 真的一个成品都走不到 —— 这时那句「去建 BOM」才是**成立**的下一步。
-      ElMessage.warning('这道工序往下走不到任何成品 Cell，无法确定辅料算在哪个成品的 BOM 上；请先把它接到成品线上');
+      notify.warning('这道工序往下走不到任何成品 Cell，无法确定辅料算在哪个成品的 BOM 上；请先把它接到成品线上');
       return;
     }
   }
@@ -4448,7 +4472,7 @@ async function openAuxiliaryEditor(
     // 走到这一行时草稿刚刚 ensure 成功、workspace 也已重载, "没加载完"不成立,
     // 用户按提示重试一百次也是同一个结果。真实条件是**这道工序不在该配方的工序清单里**
     // (联合生产走到别的产出 / 画布工序与已生效 BOM 的工序目录不符), 说清楚才有下一步。
-    ElMessage.warning(
+    notify.warning(
       writableWorkspace
         ? '该工序不在当前 BOM 草稿的工序清单里，通常是画布工序与已生效 BOM 的工序目录不一致。请先保存画布草稿，让 BOM 跟着当前工艺重新对齐。'
         : '该产品的 BOM 草稿尚未就绪，请先保存画布草稿再配置辅料。',
@@ -4481,7 +4505,7 @@ async function ensureBomOverlayPackagingMaterials(): Promise<void> {
     bomOverlayPackagingMaterials.value = selectPackagingMaterials(rows);
     bomOverlayPackagingMaterialsLoaded.value = true;
   } catch {
-    ElMessage.error('包材档案加载失败');
+    notify.error('包材档案加载失败');
   }
 }
 
@@ -4490,7 +4514,7 @@ async function ensureBomOverlayPackagingMaterials(): Promise<void> {
 // Phase 3-1 遗留的 should-fix(点某一行只能开抽屉页签, 跳不到该行)。
 async function openPackagingEditor(outputNodeId: string, rowId?: string): Promise<void> {
   if (!canEdit.value) {
-    ElMessage.info('当前无编辑权限，无法打开包材编辑弹窗。Cell 上显示的是用量与标记，备注、单价、替代物料明细需有权限后在弹窗内查看。');
+    notify.info('当前无编辑权限，无法打开包材编辑弹窗。Cell 上显示的是用量与标记，备注、单价、替代物料明细需有权限后在弹窗内查看。');
     return;
   }
   const accessGeneration = writeAccessGeneration;
@@ -4498,7 +4522,7 @@ async function openPackagingEditor(outputNodeId: string, rowId?: string): Promis
   if (!identity || !isCurrentBomWriteAccess(identity, accessGeneration)) return;
   const node = flowNodes.value.find((candidate) => candidate.id === outputNodeId);
   if (node?.data?.kind !== 'FINISHED_GOOD' || !node.data?.skuId) {
-    ElMessage.warning('包材数据尚未加载完成，请稍后重试');
+    notify.warning('包材数据尚未加载完成，请稍后重试');
     return;
   }
   // 同辅料: 零版本(冷启动)不早退, 交给 ensureDraft 建首版草稿。
@@ -4507,7 +4531,7 @@ async function openPackagingEditor(outputNodeId: string, rowId?: string): Promis
     ? bomOverlayPackagingRawByOutput.value[outputNodeId]?.find((item) => String(item.id) === rowId) ?? null
     : null;
   if (rowId && !row) {
-    ElMessage.warning('未找到对应的包材行，请刷新后重试');
+    notify.warning('未找到对应的包材行，请刷新后重试');
     return;
   }
   await ensureBomOverlayPackagingMaterials();
@@ -4516,7 +4540,7 @@ async function openPackagingEditor(outputNodeId: string, rowId?: string): Promis
   // 与辅料同因: 包材 item 也只能写进 DRAFT, 生效版返回「只有 DRAFT 状态可加 item」。
   const packProductTypeId = String(node.data.skuId ?? '') || bomOverlayProductIdByRecipe.value[recipeId];
   if (!packProductTypeId) {
-    ElMessage.warning('未能确定该产出对应的成品，请刷新后重试');
+    notify.warning('未能确定该产出对应的成品，请刷新后重试');
     return;
   }
   const writablePackRecipeId = await resolveWritableRecipeId(
@@ -4531,7 +4555,7 @@ async function openPackagingEditor(outputNodeId: string, rowId?: string): Promis
     ? bomOverlayPackagingRawByOutput.value[outputNodeId]?.find((item) => String(item.id) === rowId) ?? null
     : null;
   if (rowId && !writableRow) {
-    ElMessage.warning('该包材行在草稿版本中不存在，请刷新后重试');
+    notify.warning('该包材行在草稿版本中不存在，请刷新后重试');
     return;
   }
 
@@ -4598,14 +4622,14 @@ let bomDetailTriggerElement: HTMLElement | null = null;
 function openBomDetail(kind: BomDetailKind, ownerNodeId: string, rowId?: string): void {
   const identity = currentLoadedIdentity();
   if (!identity || !isBomOverlayIdentityCurrent(identity)) {
-    ElMessage.warning(workflowText('production.workflow_apply.detail_loading'));
+    notify.warning(workflowText('production.workflow_apply.detail_loading'));
     return;
   }
   const overlayId = `${BOM_OVERLAY_PREFIX}${kind === 'auxiliary' ? 'aux' : 'pack'}:${ownerNodeId}`;
   const node = flowNodes.value.find((candidate) => candidate.id === overlayId);
   if (!node) {
     // 禁止降级处理: 拿不到浮层节点就说拿不到, 不要开一个空抽屉冒充「没配」。
-    ElMessage.warning(workflowText('production.workflow_apply.detail_unavailable'));
+    notify.warning(workflowText('production.workflow_apply.detail_unavailable'));
     return;
   }
   const activeElement = document.activeElement instanceof HTMLElement
@@ -4727,24 +4751,24 @@ async function beginEditingBomDetail(): Promise<void> {
     || !isBomOverlayIdentityCurrent(context.identity)
     || !identitiesMatch(identity, context.identity)) {
     closeBomDetail(false);
-    ElMessage.info('画布已切换产品，旧 BOM 明细已失效，请从当前产品重新打开');
+    notify.info('画布已切换产品，旧 BOM 明细已失效，请从当前产品重新打开');
     return;
   }
   if (!canEdit.value) {
-    ElMessage.info('当前无编辑权限，只能查看 BOM 明细。');
+    notify.info('当前无编辑权限，只能查看 BOM 明细。');
     return;
   }
   const overlayId = `${BOM_OVERLAY_PREFIX}${context.kind === 'auxiliary' ? 'aux' : 'pack'}:${context.ownerNodeId}`;
   const node = flowNodes.value.find((candidate) => candidate.id === overlayId);
   if (!node) {
     closeBomDetail(false);
-    ElMessage.warning('未找到当前产品的 BOM 明细 Cell，请刷新后重试');
+    notify.warning('未找到当前产品的 BOM 明细 Cell，请刷新后重试');
     return;
   }
   const rows = (node.data as { rows?: Array<{ id: string }> }).rows;
   if (context.rowId && (!Array.isArray(rows) || !rows.some((row) => String(row.id) === context.rowId))) {
     closeBomDetail(false);
-    ElMessage.warning('该 BOM 行已随版本更新失效，请刷新后重试');
+    notify.warning('该 BOM 行已随版本更新失效，请刷新后重试');
     return;
   }
   bomDetailVisible.value = false;
@@ -5238,7 +5262,7 @@ function onConnect(connection: Connection): void {
   const dataPorts = (process.data as ProcessNodeData).ports;
   const dir = materialToProcess ? 'INPUT' : 'OUTPUT';
   if (dataPorts.some((p) => p.direction === dir && p.materialNodeId === material.id)) {
-    ElMessage.info(materialToProcess ? '该物料已是本工序的投入' : '该物料已是本工序的产出');
+    notify.info(materialToProcess ? '该物料已是本工序的投入' : '该物料已是本工序的产出');
     return;
   }
   let boundPortId = '';
@@ -5388,7 +5412,7 @@ function blockedByLastOutputRule(removed: {
   if (losing.length === 0) return false;
   // ⛔ 出口必须是**能走通**的动作: 要么补一个产出, 要么连工序一起删。
   //    (不能像别处那样把用户指回他刚被拦下的那个动作。)
-  ElMessageBox.alert(
+  alertBox(
     `工序「${losing.join('」「')}」将没有任何产出 Cell。`
     + '每道工序必须至少保留一个产出 —— 否则报工时无处填写本次产出的 SKU 与数量。\n\n'
     + '请改为：先用「+ 产出 Cell（分流）」补一个产出，再删这个；'
@@ -5478,7 +5502,7 @@ function removeNode(nodeId: string): void {
     clearPublishBindingError(nodeId);
   };
   const impact = touching > 0 ? `并同时移除 ${touching} 条相连连线` : '（当前没有相连连线）';
-  ElMessageBox.confirm(
+  confirmBox(
     `确认从当前 Workflow 草稿移除「${label}」${impact}？这不会删除工序/SKU 主数据，删除后可用「撤销」恢复。`,
     '移除 Workflow Cell',
     { type: 'warning', confirmButtonText: '从草稿移除', cancelButtonText: '取消' },
@@ -5526,9 +5550,9 @@ function removeSelectedElements(): void {
     if (idSet.has(selectedNodeId.value)) selectedNodeId.value = '';
     if (!flowEdges.value.some((edge) => edge.id === selectedEdgeId.value)) clearEdgeSelection();
     ids.forEach(clearPublishBindingError);
-    ElMessage.success(`已删除 ${ids.length} 个 Cell、${removedEdgeIds.size} 条线，可用“撤销”恢复`);
+    notify.success(`已删除 ${ids.length} 个 Cell、${removedEdgeIds.size} 条线，可用“撤销”恢复`);
   };
-  ElMessageBox.confirm(
+  confirmBox(
     `确定删除已选的 ${ids.length} 个 Cell 和 ${removedEdgeIds.size} 条线？删除 Cell 时关联线会一并删除，可用“撤销”恢复。`,
     '批量删除所选内容',
     { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
@@ -5705,7 +5729,7 @@ function confirmAddRawInput(): void {
     if (!option || classifyOutputSkuCategory(option.productCategory) !== 'SEMI_FINISHED'
       || option.isActive === false || !option.unit?.trim()
       || workflowReportingUnit('SEMI_FINISHED', option.unit) !== 'kg') {
-      ElMessage.warning('请选择当前工厂启用且按 kg 投入的半成品 SKU');
+      notify.warning('请选择当前工厂启用且按 kg 投入的半成品 SKU');
       return;
     }
     const duplicate = flowNodes.value.some((node) => (
@@ -5714,7 +5738,7 @@ function confirmAddRawInput(): void {
       && String(node.data?.skuId || '') === option.id
     ));
     if (duplicate) {
-      ElMessage.warning('该外部半成品 SKU 已在当前 Workflow 中使用');
+      notify.warning('该外部半成品 SKU 已在当前 Workflow 中使用');
       return;
     }
     createExternalSemiInputCell(rawInputDialog.processId, option);
@@ -5723,7 +5747,7 @@ function confirmAddRawInput(): void {
   }
   const option = rawMaterialOptions.value.find((item) => item.id === rawInputDialog.skuId);
   if (!option) {
-    ElMessage.warning('请选择一个原料 SKU');
+    notify.warning('请选择一个原料 SKU');
     return;
   }
   const duplicate = flowNodes.value.some((node) => (
@@ -5731,7 +5755,7 @@ function confirmAddRawInput(): void {
     && String(node.data?.skuId || '') === option.id
   ));
   if (duplicate) {
-    ElMessage.warning('该原料已在当前 Workflow 中使用');
+    notify.warning('该原料已在当前 Workflow 中使用');
     return;
   }
   createRawInputCell(rawInputDialog.processId, {
@@ -6253,7 +6277,7 @@ function selectRawSku(materialNodeId: string, skuId: string): void {
     && String(node.data?.skuId || '') === skuId
   ));
   if (duplicate) {
-    ElMessage.warning('该原料已在当前 Workflow 中使用');
+    notify.warning('该原料已在当前 Workflow 中使用');
     return;
   }
   const nextUnit = workflowReportingUnit(
@@ -6297,7 +6321,7 @@ async function selectMaterialSku(materialNodeId: string, skuId: string): Promise
   if (!canEdit.value) return;
   const owner = findOutputPortOwner(materialNodeId);
   if (!owner) {
-    ElMessage.warning('未找到该产出 Cell 对应的工序，无法绑定 SKU');
+    notify.warning('未找到该产出 Cell 对应的工序，无法绑定 SKU');
     return;
   }
   await selectOutputSku(owner.processId, owner.portId, skuId);
@@ -6346,7 +6370,7 @@ async function ensurePrimaryOutputKind(
   const currentLabel = currentKind === 'FINISHED_GOOD' ? '成品' : '半成品';
   const nextLabel = nextKind === 'FINISHED_GOOD' ? '成品' : '半成品';
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `当前 Workflow 中，工序“${data.processName}”的主产出是“${currentLabel}”。是否将这个产出 Cell 改为${nextKind === 'FINISHED_GOOD' ? '成品' : '半成品'}并绑定所选 SKU？`,
       '产出类型不一致',
       {
@@ -6372,7 +6396,7 @@ async function selectOutputSku(processId: string, portId: string, skuId: string)
     const data = process?.data as ProcessNodeData | undefined;
     const port = data?.ports.find((candidate) => candidate.id === portId);
     if (data && isPrimaryOutputPort(data, portId) && processOutputKind(data) === 'FINISHED_GOOD') {
-      ElMessage.warning('成品出品工序不能现场创建半成品 SKU，请选择已有成品 SKU，或先到 SKU 管理创建成品');
+      notify.warning('成品出品工序不能现场创建半成品 SKU，请选择已有成品 SKU，或先到 SKU 管理创建成品');
       return;
     }
     skuBindingTarget.value = { processId, portId };
@@ -6386,7 +6410,7 @@ async function selectOutputSku(processId: string, portId: string, skuId: string)
   const option = await ensureSkuDetail(skuId);
   const kind = classifyOutputSkuCategory(option?.productCategory);
   if (!option || !kind) {
-    ElMessage.error('所选 SKU 分类不能作为工序产出');
+    notify.error('所选 SKU 分类不能作为工序产出');
     return;
   }
   const process = flowNodes.value.find((node) => node.id === processId);
@@ -6415,7 +6439,7 @@ function bindOutputSku(
 ): boolean {
   const kind = classifyOutputSkuCategory(option.productCategory);
   if (!kind) {
-    ElMessage.error('所选 SKU 分类不能作为工序产出');
+    notify.error('所选 SKU 分类不能作为工序产出');
     return false;
   }
   const process = flowNodes.value.find((node) => node.id === processId);
@@ -6432,7 +6456,7 @@ function bindOutputSku(
     needsPrimaryOutputKindUpdate(expectedKind, kind, primaryOutputPort?.id === port.id)
     && !bindOptions.allowPrimaryKindChange
   ) {
-    ElMessage.error(`工序“${data.processName}”的主产出类型与所选 SKU 不一致，请先修改工序产出类型`);
+    notify.error(`工序“${data.processName}”的主产出类型与所选 SKU 不一致，请先修改工序产出类型`);
     return false;
   }
   const nextUnit = workflowReportingUnit(kind, option.unit || port.unit);
@@ -6478,7 +6502,7 @@ function openQuickEditProcess(processNodeId: string): void {
   const data = node.data as ProcessNodeData;
   const master = workProcessOptions.value.find((option) => option.id === data.workProcessId);
   if (!master) {
-    ElMessage.warning('未找到该工序主数据，请刷新后重试');
+    notify.warning('未找到该工序主数据，请刷新后重试');
     return;
   }
   processEditNodeId.value = processNodeId;
@@ -6500,17 +6524,17 @@ async function saveQuickEditProcess(): Promise<void> {
   if (!identity || !node || node.data?.kind !== 'PROCESS' || processEditSaving.value) return;
   const form = processEditForm.value;
   if (!form.processName.trim() || !form.processCategory.trim()) {
-    ElMessage.warning('请完整填写工序名称和类别');
+    notify.warning('请完整填写工序名称和类别');
     return;
   }
   if (!workProcessCategories.value.includes(form.processCategory.trim())) {
-    ElMessage.warning('请选择有效的工序类别');
+    notify.warning('请选择有效的工序类别');
     return;
   }
   const data = node.data as ProcessNodeData;
   const master = workProcessOptions.value.find((option) => option.id === data.workProcessId);
   if (!master) {
-    ElMessage.warning('未找到该工序主数据，请刷新后重试');
+    notify.warning('未找到该工序主数据，请刷新后重试');
     return;
   }
   const nextProcessName = form.processName.trim();
@@ -6531,7 +6555,7 @@ async function saveQuickEditProcess(): Promise<void> {
     const currentLabel = currentOutputKind === 'FINISHED_GOOD' ? '成品' : '半成品';
     const nextLabel = nextOutputKind === 'FINISHED_GOOD' ? '成品' : '半成品';
     try {
-      await ElMessageBox.confirm(
+      await confirmBox(
         `当前 Workflow 中该工序已有 ${incompatibleOutputPorts.length} 个${currentLabel}产出 Cell。确认修改后，这些 Cell 将改为${nextLabel}并解绑现有 ${currentLabel} SKU，需要重新选择兼容的 ${nextLabel} SKU。`,
         '确认修改产出类型',
         {
@@ -6594,13 +6618,13 @@ async function saveQuickEditProcess(): Promise<void> {
       });
     });
     if (processEditNodeId.value === nodeId) processEditVisible.value = false;
-    ElMessage.success(masterFieldsChanged
+    notify.success(masterFieldsChanged
       ? '工序信息及当前 Workflow 产出类型已更新'
       : '当前 Workflow 产出类型已更新');
   } catch (error) {
     if (!isLoadedIdentityCurrent(identity) || accessGeneration !== writeAccessGeneration) return;
     console.error('[ProductProcessWorkflow] quick edit process failed', error);
-    ElMessage.error(error instanceof Error ? error.message : '工序修改失败');
+    notify.error(error instanceof Error ? error.message : '工序修改失败');
   } finally {
     if (accessGeneration === writeAccessGeneration) processEditSaving.value = false;
   }
@@ -6628,7 +6652,7 @@ async function saveQuickEditSku(): Promise<void> {
   const name = quickEditForm.value.name.trim();
   const unit = quickEditForm.value.unit.trim();
   if (!name || !unit || !skuId) {
-    ElMessage.warning('请填写 SKU 名称和基本单位');
+    notify.warning('请填写 SKU 名称和基本单位');
     return;
   }
   quickEditSaving.value = true;
@@ -6654,11 +6678,11 @@ async function saveQuickEditSku(): Promise<void> {
       });
     }
     if (quickEditNodeId.value === nodeId && quickEditSkuId.value === skuId) quickEditVisible.value = false;
-    ElMessage.success('SKU 主数据已更新；当前 Workflow 单位已同步，请核对后重新发布');
+    notify.success('SKU 主数据已更新；当前 Workflow 单位已同步，请核对后重新发布');
   } catch (error) {
     if (!isLoadedIdentityCurrent(identity) || accessGeneration !== writeAccessGeneration) return;
     console.error('[ProductProcessWorkflow] quick edit sku failed', error);
-    ElMessage.error(error instanceof Error ? error.message : 'SKU 修改失败');
+    notify.error(error instanceof Error ? error.message : 'SKU 修改失败');
   } finally {
     if (accessGeneration === writeAccessGeneration) quickEditSaving.value = false;
   }
@@ -6671,16 +6695,16 @@ async function confirmCreateSku(): Promise<void> {
   const name = skuForm.value.name.trim();
   const unit = skuForm.value.unit.trim();
   if (!name) {
-    ElMessage.warning('请填写半成品名称');
+    notify.warning('请填写半成品名称');
     return;
   }
   if (!unit) {
-    ElMessage.warning('请选择或输入基本单位');
+    notify.warning('请选择或输入基本单位');
     return;
   }
   const duplicate = skuOptions.value.find((item) => item.name.trim() === name);
   if (duplicate) {
-    ElMessage.info(`发现同名 SKU，已复用 ${duplicate.code || duplicate.id}`);
+    notify.info(`发现同名 SKU，已复用 ${duplicate.code || duplicate.id}`);
     if (bindOutputSku(bindingTarget.processId, bindingTarget.portId, duplicate)) {
       skuDialogVisible.value = false;
     }
@@ -6699,17 +6723,17 @@ async function confirmCreateSku(): Promise<void> {
     });
     if (!isCreateSkuOperationCurrent(generation, identity, bindingTarget)) return;
     if (!response.success || !response.data) {
-      ElMessage.error(response.message || '半成品 SKU 创建失败');
+      notify.error(response.message || '半成品 SKU 创建失败');
       return;
     }
     skuOptions.value.unshift(response.data);
     bindOutputSku(bindingTarget.processId, bindingTarget.portId, response.data);
     skuDialogVisible.value = false;
-    ElMessage.success('半成品 SKU 已创建并绑定');
+    notify.success('半成品 SKU 已创建并绑定');
   } catch (error) {
     if (!isCreateSkuOperationCurrent(generation, identity, bindingTarget)) return;
     console.error('[ProductProcessWorkflow] create sku failed', error);
-    ElMessage.error('半成品 SKU 创建失败');
+    notify.error('半成品 SKU 创建失败');
   } finally {
     if (generation === createSkuGeneration) {
       creatingSku.value = false;
@@ -6924,12 +6948,10 @@ async function confirmWorkflowCompleteness(action: 'save' | 'apply'): Promise<Co
     h('div', { style: { maxHeight: '45vh', overflow: 'auto' } }, [h(WorkflowCompletenessList, { groups })]),
   ]) : workflowText('production.workflow_completeness.confirm_failed');
   try {
-    await ElMessageBox.confirm(content, action === 'apply' ? workflowText('production.workflow_apply.check_apply') : workflowText('production.workflow_apply.check_save'), {
+    await confirmBox(content, action === 'apply' ? workflowText('production.workflow_apply.check_apply') : workflowText('production.workflow_apply.check_save'), {
       type: 'warning',
       confirmButtonText: action === 'apply' ? workflowText('production.workflow_apply.apply_anyway') : workflowText('production.workflow_apply.save_anyway'),
       cancelButtonText: workflowText('production.workflow_apply.revise'),
-      autofocus: false,
-      customClass: 'workflow-completeness-confirm',
     });
   } catch {
     if (completenessInput.value?.key === input.key) {
@@ -6944,7 +6966,7 @@ async function confirmWorkflowCompleteness(action: 'save' | 'apply'): Promise<Co
 function sameCheckedGraph(key: string): boolean {
   const current = completenessInput.value;
   if (current?.key === key) return true;
-  if (current) ElMessage.warning(workflowText('production.workflow_apply.graph_changed'));
+  if (current) notify.warning(workflowText('production.workflow_apply.graph_changed'));
   return false;
 }
 
@@ -6973,7 +6995,7 @@ async function saveDraft(options: {
   const errors = validateWorkflow(nextDefinition, 'draft');
   if (errors.length > 0) {
     // 自动保存(silent)时不弹错——用户可能正编到一半暂时非法, 等下次改动再存
-    if (!options.silent) ElMessage.error(errors[0].message);
+    if (!options.silent) notify.error(errors[0].message);
     return false;
   }
   const generation = ++saveGeneration;
@@ -6987,7 +7009,7 @@ async function saveDraft(options: {
     );
     if (generation !== saveGeneration || !isLoadedIdentityCurrent(identity)) return false;
     if (!response.success || !response.data) {
-      ElMessage.error(response.message || workflowText('production.workflow_apply.save_failed'));
+      notify.error(response.message || workflowText('production.workflow_apply.save_failed'));
       return false;
     }
     if (!definitionMatchesIdentity(response.data, identity)) return false;
@@ -6996,7 +7018,7 @@ async function saveDraft(options: {
       // (lockVersion/id/version) 更新到 definition 供下次保存, 本地节点保留, dirty 保持 true, 重排补存。
       definition.value = toPlainWorkflowValue(response.data);
       if (!options.silent) {
-        ElMessage.success(response.data.autoForked
+        notify.success(response.data.autoForked
           ? workflowText('production.workflow_apply.saved_fork', { version: response.data.forkedFromVersion ?? '?' })
           : workflowText('production.workflow_apply.saved'));
       }
@@ -7010,7 +7032,7 @@ async function saveDraft(options: {
       history.value = [];
     }
     if (!options.silent) {
-      ElMessage.success(response.data.autoForked
+      notify.success(response.data.autoForked
         ? workflowText('production.workflow_apply.saved_fork', { version: response.data.forkedFromVersion ?? '?' })
         : workflowText('production.workflow_apply.saved'));
     }
@@ -7044,22 +7066,22 @@ async function publishWorkflow(): Promise<void> {
   const identity = currentLoadedIdentity();
   if (!identity || !canEdit.value || manualCompletenessInProgress.value || publishConfirming.value || publishing.value) return;
   if (currentDefinitionIsEnabled.value && !dirty.value) {
-    ElMessage.info(workflowText('production.workflow_apply.enabled', { version: definition.value?.version }));
+    notify.info(workflowText('production.workflow_apply.enabled', { version: definition.value?.version }));
     return;
   }
   if (definition.value?.status === 'PUBLISHED' && !dirty.value) {
-    ElMessage.info(workflowText('production.workflow_apply.published', { version: definition.value.version }));
+    notify.info(workflowText('production.workflow_apply.published', { version: definition.value.version }));
     return;
   }
   if (definition.value && definition.value.status !== 'DRAFT' && !dirty.value) {
-    ElMessage.info(workflowText('production.workflow_apply.nothing_to_apply'));
+    notify.info(workflowText('production.workflow_apply.nothing_to_apply'));
     return;
   }
   manualCompletenessInProgress.value = true;
   try {
     await withAutoSaveBarrier(async () => {
       if (!(await waitForWorkflowSave())) {
-        ElMessage.warning(workflowText('production.workflow_apply.autosave_pending'));
+        notify.warning(workflowText('production.workflow_apply.autosave_pending'));
         return;
       }
       const decision = await confirmWorkflowCompleteness('apply');
@@ -7079,8 +7101,7 @@ async function publishCheckedWorkflow(identity: WorkflowIdentity, decision: Conf
   // 后端发布闸是真闸; 这里只是提前、逐项告诉人缺什么, 不必等一次 409。
   const pendingItems = listPendingItems(currentDefinition().nodes);
   if (pendingItems.length > 0) {
-    ElMessage({
-      type: 'error',
+    notify.error({
       duration: 0,
       showClose: true,
       message: workflowText('production.workflow_apply.pending_items', { count: pendingItems.length, items: pendingItems.map((item) => item.text).join(workflowText('production.workflow_apply.pending_item_separator')) }),
@@ -7116,7 +7137,7 @@ async function confirmSeasoningAbsence(identity: WorkflowIdentity): Promise<bool
   }
   if (!warning) return true;
   try {
-    await ElMessageBox.confirm(workflowText('production.workflow_apply.auxiliary_absent_body'), workflowText('production.workflow_apply.auxiliary_absent'), {
+    await confirmBox(workflowText('production.workflow_apply.auxiliary_absent_body'), workflowText('production.workflow_apply.auxiliary_absent'), {
       confirmButtonText: workflowText('production.workflow_apply.continue_publish'),
       cancelButtonText: workflowText('production.workflow_apply.configure_auxiliary'),
       type: 'warning',
@@ -7136,13 +7157,13 @@ async function publishWorkflowUnderBarrier(
   identity = currentLoadedIdentity();
   if (!identity || !canEdit.value) return;
   if (!definition.value?.lockVersion && definition.value?.lockVersion !== 0) {
-    ElMessage.warning(workflowText('production.workflow_apply.save_first'));
+    notify.warning(workflowText('production.workflow_apply.save_first'));
     return;
   }
   const errors = validateWorkflow(currentDefinition(), 'publish');
   if (errors.length > 0) {
     await markPublishBindingErrors(errors);
-    void ElMessageBox.alert(errors.slice(0, 8).map((error) => `• ${error.message}`).join('\n'), workflowText('production.workflow_apply.checks_failed'), {
+    void alertBox(errors.slice(0, 8).map((error) => `• ${error.message}`).join('\n'), workflowText('production.workflow_apply.checks_failed'), {
       type: 'warning',
     });
     return;
@@ -7169,13 +7190,13 @@ async function publishWorkflowUnderBarrier(
     );
     if (generation !== publishGeneration || !isLoadedIdentityCurrent(identity)) return;
     if (!preflightResponse.success || !preflightResponse.data) {
-      ElMessage.error(preflightResponse.message || workflowText('production.workflow_apply.preflight_failed'));
+      notify.error(preflightResponse.message || workflowText('production.workflow_apply.preflight_failed'));
       return;
     }
     const freshPreflight = preflightResponse.data;
     workflowBomSyncPreflight.value = freshPreflight;
     if (!canPublishWorkflowWithBomSync(freshPreflight)) {
-      ElMessage.warning(workflowText('production.workflow_apply.preflight_blocked'));
+      notify.warning(workflowText('production.workflow_apply.preflight_blocked'));
       return;
     }
 
@@ -7189,7 +7210,7 @@ async function publishWorkflowUnderBarrier(
     if (generation !== publishGeneration || !isLoadedIdentityCurrent(identity)) return;
     if (!refreshedResponse.success || !refreshedResponse.data
       || !definitionMatchesIdentity(refreshedResponse.data, identity)) {
-      ElMessage.error(refreshedResponse.message || workflowText('production.workflow_apply.revision_refresh_failed'));
+      notify.error(refreshedResponse.message || workflowText('production.workflow_apply.revision_refresh_failed'));
       return;
     }
     if (!samePersistedWorkflowGraph(
@@ -7198,25 +7219,25 @@ async function publishWorkflowUnderBarrier(
     )) {
       hydrate(refreshedResponse.data);
       dirty.value = false;
-      ElMessage.warning(workflowText('production.workflow_apply.preflight_graph_changed'));
+      notify.warning(workflowText('production.workflow_apply.preflight_graph_changed'));
       return;
     }
     const inputSelectionMigrated = hydrate(refreshedResponse.data);
     dirty.value = inputSelectionMigrated;
     if (inputSelectionMigrated) {
-      ElMessage.warning(workflowText('production.workflow_apply.input_slots_unsaved'));
+      notify.warning(workflowText('production.workflow_apply.input_slots_unsaved'));
       return;
     }
     if (freshPreflight.targetWorkflowRevisionId !== null
       && freshPreflight.targetWorkflowRevisionId !== definition.value?.revisionId) {
-      ElMessage.warning(workflowText('production.workflow_apply.revision_changed'));
+      notify.warning(workflowText('production.workflow_apply.revision_changed'));
       return;
     }
     const lockVersion = definition.value?.lockVersion;
     if (definition.value?.status !== 'DRAFT'
       || lockVersion === undefined
       || lockVersion === null) {
-      ElMessage.warning(workflowText('production.workflow_apply.draft_state_changed'));
+      notify.warning(workflowText('production.workflow_apply.draft_state_changed'));
       return;
     }
 
@@ -7225,14 +7246,14 @@ async function publishWorkflowUnderBarrier(
       const confirmMessage = freshPreflight.classification === 'AUTO_MIGRATABLE'
         ? workflowText('production.workflow_apply.sync_bom_body')
         : workflowText('production.workflow_apply.sync_workflow_body');
-      await ElMessageBox.confirm(
+      await confirmBox(
         confirmMessage,
         workflowText('production.workflow_apply.sync_publish'),
         {
           type: 'warning',
           confirmButtonText: workflowText('production.workflow_apply.confirm_sync_publish'),
           cancelButtonText: workflowText('common.action.cancel'),
-          customStyle: { '--el-messagebox-width': 'min(520px, calc(100vw - 32px))' },
+          customStyle: { width: 'min(520px, calc(100vw - 32px))' },
         },
       );
     } catch {
@@ -7242,7 +7263,7 @@ async function publishWorkflowUnderBarrier(
     }
     if (generation !== publishGeneration || !isLoadedIdentityCurrent(identity)) return;
     if (definition.value?.lockVersion !== lockVersion || dirty.value) {
-      ElMessage.warning(workflowText('production.workflow_apply.confirmation_stale'));
+      notify.warning(workflowText('production.workflow_apply.confirmation_stale'));
       return;
     }
 
@@ -7271,12 +7292,12 @@ async function publishWorkflowUnderBarrier(
     if (!response) return;
     if (generation !== publishGeneration || !isLoadedIdentityCurrent(identity)) return;
     if (!response.success || !response.data) {
-      ElMessage.error(response.message || workflowText('production.workflow_apply.sync_publish_failed'));
+      notify.error(response.message || workflowText('production.workflow_apply.sync_publish_failed'));
       return;
     }
     workflowBomSyncPreflight.value = response.data.bomSync;
     if (!canPublishWorkflowWithBomSync(response.data.bomSync)) {
-      ElMessage.warning(workflowText('production.workflow_apply.recheck_blocked'));
+      notify.warning(workflowText('production.workflow_apply.recheck_blocked'));
       return;
     }
     const publishedWorkflow = response.data.workflow;
@@ -7285,7 +7306,7 @@ async function publishWorkflowUnderBarrier(
       || !publishedActivation
       || !definitionMatchesIdentity(publishedWorkflow, identity)
       || !activationMatchesIdentity(publishedActivation, identity)) {
-      ElMessage.error(workflowText('production.workflow_apply.sync_response_incomplete'));
+      notify.error(workflowText('production.workflow_apply.sync_response_incomplete'));
       return;
     }
     hydrate(publishedWorkflow);
@@ -7301,7 +7322,7 @@ async function publishWorkflowUnderBarrier(
     const historyMessage = planRebind?.preservedStartedPlanCount
       ? workflowText('production.workflow_apply.plans_preserved', { count: planRebind.preservedStartedPlanCount })
       : '';
-    ElMessage.success(response.data.replayed
+    notify.success(response.data.replayed
       ? workflowText('production.workflow_apply.replay_confirmed')
       : workflowText('production.workflow_apply.applied_success', { updated: appliedMessage, preserved: historyMessage }));
   } catch (error) {
@@ -7327,7 +7348,7 @@ async function publishWorkflowUnderBarrier(
       }
     }
     console.error('[ProductProcessWorkflow] atomic publish failed', error);
-    ElMessage.error(workflowText('production.workflow_apply.sync_retry'));
+    notify.error(workflowText('production.workflow_apply.sync_retry'));
   } finally {
     if (generation === publishGeneration) {
       publishing.value = false;
@@ -7340,7 +7361,7 @@ async function activateWorkflow(): Promise<void> {
   const workflowId = definition.value?.id;
   if (!identity || !canEdit.value || definition.value?.status !== 'PUBLISHED' || !workflowId) return;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       workflowText('production.workflow_apply.activate_body'),
       workflowText('production.workflow_apply.activate'),
       {
@@ -7361,7 +7382,7 @@ async function activateWorkflow(): Promise<void> {
     if (!response.success || !response.data
       || !activationMatchesIdentity(response.data, identity)) return;
     activation.value = response.data;
-    ElMessage.success(workflowText('production.workflow_apply.activated', { version: response.data.activeDefinitionVersion }));
+    notify.success(workflowText('production.workflow_apply.activated', { version: response.data.activeDefinitionVersion }));
   } catch (error) {
     if (generation === activationMutationGeneration && isLoadedIdentityCurrent(identity)) {
       console.error('[ProductProcessWorkflow] activation failed', error);
@@ -7376,7 +7397,7 @@ async function deactivateWorkflow(): Promise<void> {
   const current = activation.value;
   if (!identity || !canEdit.value || !current?.enabled) return;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       workflowText('production.workflow_apply.deactivate_body'),
       workflowText('production.workflow_apply.deactivate'),
       {
@@ -7401,14 +7422,14 @@ async function deactivateWorkflow(): Promise<void> {
     if (!response.success || !response.data
       || !activationMatchesIdentity(response.data, identity)) return;
     activation.value = response.data;
-    ElMessage.success(workflowText('production.workflow_apply.deactivated'));
+    notify.success(workflowText('production.workflow_apply.deactivated'));
   } catch (error) {
     if (generation === activationMutationGeneration && isLoadedIdentityCurrent(identity)) {
       console.error('[ProductProcessWorkflow] deactivation failed', error);
       // Rich business 409 is already shown by request.ts; only add a local message for
       // transport/unclassified failures to avoid duplicate toasts.
       if (!workflowErrorCode(error)) {
-        ElMessage.error(workflowErrorMessage(error, workflowText('production.workflow_apply.deactivate_failed')));
+        notify.error(workflowErrorMessage(error, workflowText('production.workflow_apply.deactivate_failed')));
       }
     }
   } finally {
@@ -7483,7 +7504,7 @@ async function recoverWorkflowConflict(
   identity: WorkflowIdentity,
 ): Promise<void> {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       workflowText('production.workflow_apply.conflict_body'),
       workflowText('production.workflow_apply.conflict'),
       {
@@ -7501,10 +7522,10 @@ async function recoverWorkflowConflict(
     if (!isLoadedIdentityCurrent(identity)) return;
     try {
       await navigator.clipboard.writeText(JSON.stringify(currentDefinition(), null, 2));
-      ElMessage.success(workflowText('production.workflow_apply.copied'));
+      notify.success(workflowText('production.workflow_apply.copied'));
     } catch (error) {
       console.error('[ProductProcessWorkflow] copy conflict draft failed', error);
-      ElMessage.error(workflowText('production.workflow_apply.copy_failed'));
+      notify.error(workflowText('production.workflow_apply.copy_failed'));
     }
   }
 }
@@ -7528,11 +7549,11 @@ async function reloadLatestDefinition(identity: WorkflowIdentity): Promise<void>
     await nextTick();
     if (!isCurrentLoad(generation, identity)) return;
     await setViewport(response.data.viewport);
-    ElMessage.success(workflowText('production.workflow_apply.reloaded'));
+    notify.success(workflowText('production.workflow_apply.reloaded'));
   } catch (error) {
     if (!isCurrentLoad(generation, identity)) return;
     console.error('[ProductProcessWorkflow] conflict reload failed', error);
-    ElMessage.error(workflowText('production.workflow_apply.reload_failed'));
+    notify.error(workflowText('production.workflow_apply.reload_failed'));
   } finally {
     if (isCurrentLoad(generation, identity)) {
       loading.value = false;
@@ -7573,7 +7594,7 @@ async function applyWorkflowAIDraft(
   const target = resolveAiDraftTarget(sourceIdentity);
   if (!target.ok) {
     // sticky: 这是一次「你点了但什么都没发生」的解释, 3 秒消失等于没说。
-    ElMessage.warning({ message: target.reason, duration: 0, showClose: true });
+    notify.warning({ message: target.reason, duration: 0, showClose: true });
     return { status: 'aborted' };
   }
   const { identity } = target;
@@ -7598,7 +7619,7 @@ async function applyWorkflowAIDraft(
         if (!materialized || !isLoadedIdentityCurrent(identity) || !canApplyAiDraft.value) return { status: 'aborted' };
         const actual = previewWorkflowAiDefinitions(before, materialized);
         if (reviewed.ok && actual.ok && reviewed.revision !== actual.revision) {
-          ElMessage.warning({
+          notify.warning({
             message: '工序目录创建后方案发生变化，画布保持原样，请重新审核。',
             duration: 0,
             showClose: true,
@@ -7617,7 +7638,7 @@ async function applyWorkflowAIDraft(
       const applied = prepared;
       if (!applied) return { status: 'aborted' };
       if (!isLoadedIdentityCurrent(identity) || !canApplyAiDraft.value) {
-        ElMessage.warning({
+        notify.warning({
           message: '确认之后画布已经切换或变为不可编辑，本次 Workflow 没有应用，草稿保持原样。',
           duration: 0,
           showClose: true,
@@ -7635,20 +7656,20 @@ async function applyWorkflowAIDraft(
     }
   }
   if (!Array.isArray(payload.patches)) {
-    ElMessage.warning('AI 没有返回合法的 Workflow 描述');
+    notify.warning('AI 没有返回合法的 Workflow 描述');
     return { status: 'aborted' };
   }
   const proposed = applyWorkflowPatches(currentDefinition(), payload.patches);
   if (proposed.errors.length > 0) {
-    ElMessage.warning(proposed.errors[0]);
+    notify.warning(proposed.errors[0]);
     return { status: 'aborted' };
   }
   if (proposed.summary.length === 0) {
-    ElMessage.warning('AI 补丁均未通过安全校验，未修改本地草稿');
+    notify.warning('AI 补丁均未通过安全校验，未修改本地草稿');
     return { status: 'aborted' };
   }
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       proposed.summary.map((item) => `• ${item}`).join('\n'),
       '审核 Workflow AI 补丁',
       { type: 'warning', confirmButtonText: '应用到草稿' },
@@ -7659,7 +7680,7 @@ async function applyWorkflowAIDraft(
   // ⛔ 也曾是裸 return —— 而这一条最伤: 用户**已经**在确认框里点了「应用到草稿」,
   // 然后什么都没发生。画布在确认框打开期间被切走 / 权限被回收都会走到这里。
   if (!isLoadedIdentityCurrent(identity) || !canApplyAiDraft.value) {
-    ElMessage.warning({
+    notify.warning({
       message: '确认之后画布已经切换或变为不可编辑，本次补丁没有应用，草稿保持原样。请切回原产品重试。',
       duration: 0,
       showClose: true,
@@ -7679,7 +7700,7 @@ async function applyPreparedWorkflowDefinition(
   identity: WorkflowIdentity,
 ): Promise<boolean> {
   if (!isLoadedIdentityCurrent(identity) || !canApplyAiDraft.value) {
-    ElMessage.warning({
+    notify.warning({
       message: '确认之后画布已经切换或变为不可编辑，本次 Workflow 没有应用，草稿保持原样。',
       duration: 0,
       showClose: true,
@@ -7803,7 +7824,7 @@ async function compileWorkflowSpec(
     ? spec.steps.filter((s) => s && (s.process || '').trim())
     : [];
   if (!steps.length) {
-    if (!dryRun) ElMessage.warning('AI 规格里没有可用的工序步骤');
+    if (!dryRun) notify.warning('AI 规格里没有可用的工序步骤');
     return null;
   }
   // 缺口 20: 「牛肉猪肉 3:7」这类一开始就混投的原料, LLM 常把第二种放进 rawMaterials[1] 而不是首道工序的 inputs。
@@ -7838,7 +7859,7 @@ async function compileWorkflowSpec(
       const outKind = step.outputs?.[0]?.kind === 'FINISHED_GOOD' ? 'FINISHED_GOOD' : 'SEMI_FINISHED';
       const processCategory = (step.processCategory || '').trim();
       if (!workProcessCategories.value.includes(processCategory)) {
-        if (!dryRun) ElMessage.error(`工序「${name}」缺少有效类别，请先在工序管理中维护或在 AI 规格中选择已有类别`);
+        if (!dryRun) notify.error(`工序「${name}」缺少有效类别，请先在工序管理中维护或在 AI 规格中选择已有类别`);
         return null;
       }
       if (dryRun) {
@@ -7860,7 +7881,7 @@ async function compileWorkflowSpec(
           isActive: true,
         });
         if (!canContinue()) {
-          ElMessage.warning({
+          notify.warning({
             message: '工序目录创建期间画布身份或权限已变化，已停止后续创建；请重新审核剩余工序。',
             duration: 0,
             showClose: true,
@@ -7876,7 +7897,7 @@ async function compileWorkflowSpec(
       }
     }
     if (!wp) {
-      if (!dryRun) ElMessage.error(`工序「${name}」无法匹配或创建，AI 建流程中止`);
+      if (!dryRun) notify.error(`工序「${name}」无法匹配或创建，AI 建流程中止`);
       return null;
     }
     resolved.push(wp);
@@ -7886,7 +7907,7 @@ async function compileWorkflowSpec(
   // Catalog creation above must only run after that confirmation; cancellation never enters here.
   // ⛔ 同上: 用户已经点过「生成并替换」, 再静默退出就是「AI 没起作用」的观感。
   if (!isLoadedIdentityCurrent(identity) || !canApplyAiDraft.value) {
-    if (!dryRun) ElMessage.warning({
+    if (!dryRun) notify.warning({
       message: '确认之后画布已经切换或变为不可编辑，本次没有生成任何工序，画布保持原样。请切回原产品重试。',
       duration: 0,
       showClose: true,
@@ -8250,20 +8271,18 @@ async function compileWorkflowSpec(
   if (mergeInputCount > 0) parts.push(`含 ${mergeInputCount} 处合流投入原料 (待绑定原料 SKU)`);
   if (autoBoundCount > 0) parts.push(`已自动绑定 ${autoBoundCount} 个产出 SKU`);
   parts.push('请检查并绑定剩余产出/原料 SKU 后保存');
-  ElMessage.success(parts.join('，'));
+  notify.success(parts.join('，'));
   // ⛔ 被拒的调味行必须说出来。静默丢弃 = 用户以为 AI 照做了, 到扣料时才发现没配 ——
   //    那时已经排产了。用 warning 且 duration 0(不自动消失), 因为这条要被读到。
   if (seasoningRejections.length > 0) {
-    ElMessage({
-      type: 'warning',
+    notify.warning({
       duration: 0,
       showClose: true,
       message: `以下调味配置未采纳（AI 给的值不符合规则）：${seasoningRejections.join('；')}`,
     });
   }
   if (specNotices.length > 0) {
-    ElMessage({
-      type: 'warning',
+    notify.warning({
       duration: 0,
       showClose: true,
       message: `以下配置 AI 没说清或不符合规则，已忽略或留作「待确认」，补齐前不能发布：${specNotices.join('；')}`,
@@ -8399,43 +8418,42 @@ function identitiesMatch(left: WorkflowIdentity, right: WorkflowIdentity): boole
 /* 版本状态合并条 (2026-08-11) —— 取代原先纵向堆叠的 3 条 BOM 横幅 + 1 条工艺草稿横幅。
    折叠态一行, 展开才给细节; 画布上方从 ~140px 压到 ~32px。 */
 .aux-owner-lead { margin: 0 0 12px; color: #667085; font-size: 13px; line-height: 1.6; }
-.aux-owner-options { display: flex; flex-direction: column; gap: 10px; }
+.aux-owner-options { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .byproduct-mark-search { margin: 12px 0 8px; }
-.byproduct-mark-list { display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow-y: auto; }
+.byproduct-mark-list { display: flex; flex-direction: column; align-items: stretch; gap: 4px; max-height: 300px; overflow-y: auto; }
 .byproduct-mark-item { display: flex; height: auto; padding: 6px 4px; margin-right: 0; }
-.byproduct-mark-empty { margin: 12px 0 0; color: var(--el-text-color-secondary); line-height: 1.6; }
+.byproduct-mark-empty { margin: 12px 0 0; color: var(--cs-muted); line-height: 1.6; }
 .version-status-strip {
   margin: 4px 0 8px;
-  border: 1px solid var(--el-border-color-lighter);
+  border: 1px solid color-mix(in srgb, var(--cs-border) 55%, #fff);
   border-radius: 4px;
-  background: var(--el-fill-color-blank);
+  background: var(--cs-surface);
   font-size: 13px;
 }
-.version-status-strip.is-actionable { border-color: var(--el-color-warning-light-5); background: var(--el-color-warning-light-9); }
+.version-status-strip.is-actionable { border-color: color-mix(in srgb, var(--cs-warning) 50%, #fff); background: var(--cs-warning-soft); }
 .version-status-summary {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   width: 100%; padding: 6px 10px;
   background: none; border: 0; cursor: pointer; text-align: left;
-  color: var(--el-text-color-regular); font: inherit;
+  color: var(--cs-muted); font: inherit;
 }
-.version-status-summary:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; }
-.version-status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--el-color-info); flex: none; }
-.is-actionable .version-status-dot { background: var(--el-color-warning); }
+.version-status-summary:focus-visible { outline: 2px solid var(--cs-primary); outline-offset: -2px; }
+.version-status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cs-muted); flex: none; }
+.is-actionable .version-status-dot { background: var(--cs-warning); }
 .version-chip {
   padding: 1px 8px; border-radius: 10px;
-  background: var(--el-fill-color-light); color: var(--el-text-color-regular);
+  background: var(--cs-surface-subtle); color: var(--cs-muted);
   white-space: nowrap;
 }
-.version-chip--move { background: var(--el-color-primary-light-9); color: var(--el-color-primary); }
-.version-status-more { margin-left: auto; color: var(--el-color-primary); flex: none; }
-.version-status-detail { padding: 2px 12px 10px 28px; border-top: 1px dashed var(--el-border-color-lighter); }
-.version-status-row { margin: 6px 0; line-height: 1.6; color: var(--el-text-color-regular); }
-.version-status-row strong { margin-right: 6px; color: var(--el-text-color-primary); }
-.version-status-hint { margin: 8px 0 0; color: var(--el-text-color-secondary); line-height: 1.6; }
+.version-chip--move { background: var(--cs-primary-soft); color: var(--cs-primary); }
+.version-status-more { margin-left: auto; color: var(--cs-primary); flex: none; }
+.version-status-detail { padding: 2px 12px 10px 28px; border-top: 1px dashed color-mix(in srgb, var(--cs-border) 55%, #fff); }
+.version-status-row { margin: 6px 0; line-height: 1.6; color: var(--cs-muted); }
+.version-status-row strong { margin-right: 6px; color: var(--cs-text); }
+.version-status-hint { margin: 8px 0 0; color: var(--cs-muted); line-height: 1.6; }
 
-.workflow-validation-alert :deep(.el-alert__content) { width: 100%; }
-.workflow-validation-alert :deep(.el-alert__description) {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+.workflow-validation-body {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
 }
 /* #8: 选中的边高亮 (提示可按 Delete 删除) + 连线中光标 */
 .canvas-shell :deep(.vue-flow__edge.selected .vue-flow__edge-path) {
@@ -8469,14 +8487,55 @@ function identitiesMatch(left: WorkflowIdentity, right: WorkflowIdentity): boole
   padding: 8px 16px; background: #fdf6ec; border-bottom: 1px solid #f5dab1;
   font-size: 13px; color: #b88230;
 }
-.version-list { display: flex; flex-direction: column; gap: 8px; }
+.loading-wrap { position: relative; }
+.compat-loading-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--cs-surface) 78%, transparent);
+  color: var(--cs-primary);
+  font-size: 24px;
+}
+.workflow-native-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 15px;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-surface);
+  color: var(--cs-text);
+  font-size: 13px;
+  cursor: pointer;
+}
+.workflow-native-btn:hover:not(:disabled) {
+  border-color: var(--cs-primary);
+  color: var(--cs-primary);
+  background: var(--cs-primary-soft);
+}
+.workflow-native-btn:disabled { cursor: not-allowed; opacity: 0.6; }
+.workflow-native-btn--primary {
+  border-color: var(--cs-primary);
+  background: var(--cs-primary);
+  color: #fff;
+}
+.workflow-native-btn--primary:hover:not(:disabled) {
+  border-color: var(--cs-primary-hover);
+  background: var(--cs-primary-hover);
+  color: #fff;
+}
+.version-list { display: flex; flex-direction: column; gap: 8px; min-height: 80px; }
 .version-row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 10px 12px;
-  padding: 10px 12px; border: 1px solid #ebeef5; border-radius: 8px;
+  padding: 10px 12px; border: 1px solid var(--cs-border); border-radius: 8px;
 }
 .version-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .version-num { font-weight: 700; color: #1a2332; }
-.version-time { font-size: 12px; color: #909399; }
+.version-time { font-size: 12px; color: var(--cs-muted); }
 .version-plan-list {
   grid-column: 1 / -1;
   display: flex;
@@ -8520,7 +8579,7 @@ function identitiesMatch(left: WorkflowIdentity, right: WorkflowIdentity): boole
 }
 .canvas-tool-actions { display: flex; gap: 8px; }
 .canvas-floating-tools.is-batch-selecting {
-  border-color: var(--el-color-primary);
+  border-color: var(--cs-primary);
   box-shadow: 0 5px 18px rgb(64 158 255 / 22%);
 }
 .batch-selection-guide {
@@ -8562,7 +8621,7 @@ function identitiesMatch(left: WorkflowIdentity, right: WorkflowIdentity): boole
  * 于是最左边那个按钮 —— 正好是「+ 原料 Cell」—— 既被 .toolbar-status 盖住,
  * 又滚不到。#2477 往 .toolbar-status 里加了「本图产出：…」标签之后必然触发。
  *
- * Chromium 实测 (1180px 编辑器宽度, 真 element-plus + 真 CSS):
+ * Chromium 实测 (1180px 编辑器宽度, 真 Element Plus + 真 CSS):
  *   按钮 box left=293.72, 而它自己的滚动容器 left=572.56 —— 整个按钮在容器**外面** 278.84px
  *   scrollWidth/clientWidth = 596/596 ⇒ maxScrollLeft = 0 ⇒ **滚不过去**
  *   在按钮自己的中心点做 elementFromPoint → 命中 SPAN.el-tag__content
@@ -8626,7 +8685,7 @@ function identitiesMatch(left: WorkflowIdentity, right: WorkflowIdentity): boole
 }
 .workflow-ai-dock__spark {
   flex: 0 0 auto;
-  color: var(--el-color-primary);
+  color: var(--cs-primary);
   font-size: 15px;
   line-height: 1;
 }
@@ -8635,7 +8694,7 @@ function identitiesMatch(left: WorkflowIdentity, right: WorkflowIdentity): boole
   font-size: 12px;
 }
 .workflow-ai-dock__identity > span:last-child {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -8649,8 +8708,8 @@ function identitiesMatch(left: WorkflowIdentity, right: WorkflowIdentity): boole
 .workflow-ai-dock__permission {
   margin: 0;
   padding: 10px 14px;
-  background: var(--el-bg-color);
-  color: var(--el-text-color-secondary);
+  background: var(--cs-surface);
+  color: var(--cs-muted);
   font-size: 13px;
 }
 .workflow-ai-dock :deep(.work-process-ai-chat-panel) {
@@ -8689,7 +8748,7 @@ function identitiesMatch(left: WorkflowIdentity, right: WorkflowIdentity): boole
 }
 @keyframes workflow-selected-cell-glow {
   from {
-    outline-color: var(--el-color-primary);
+    outline-color: var(--cs-primary);
     box-shadow: 0 0 0 7px rgb(64 158 255 / 18%), 0 0 20px 5px rgb(22 119 255 / 38%);
     filter: drop-shadow(0 0 6px rgb(22 119 255 / 68%)) drop-shadow(0 0 13px rgb(64 158 255 / 44%));
   }
@@ -8704,7 +8763,7 @@ function identitiesMatch(left: WorkflowIdentity, right: WorkflowIdentity): boole
   .workflow-canvas.is-batch-selecting :deep(.vue-flow__node.selected > *) { animation: none; }
 }
 .empty-canvas-action { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
-.empty-canvas-action :deep(.el-button) { pointer-events: auto; }
+.empty-canvas-action :deep(button) { pointer-events: auto; }
 @media (max-width: 1180px) {
   .toolbar-status .stage-note { display: none; }
 }
@@ -8736,7 +8795,7 @@ function identitiesMatch(left: WorkflowIdentity, right: WorkflowIdentity): boole
   width: min(520px, calc(100vw - 32px));
   padding: 20px 24px 16px;
   border-radius: 8px;
-  background: var(--el-bg-color, #fff);
+  background: var(--cs-surface);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
 }
 .raw-input-title { margin: 0 0 16px; font-size: 16px; font-weight: 600; }
@@ -8745,7 +8804,7 @@ function identitiesMatch(left: WorkflowIdentity, right: WorkflowIdentity): boole
   display: block;
   margin-bottom: 8px;
   font-size: 13px;
-  color: var(--el-text-color-regular, #606266);
+  color: var(--cs-muted);
 }
 .raw-input-modes { display: flex; gap: 8px; }
 .raw-input-mode {
@@ -8753,16 +8812,16 @@ function identitiesMatch(left: WorkflowIdentity, right: WorkflowIdentity): boole
   align-items: center;
   gap: 6px;
   padding: 7px 10px;
-  border: 1px solid var(--el-border-color, #dcdfe6);
+  border: 1px solid var(--cs-border);
   border-radius: 4px;
   cursor: pointer;
-  color: var(--el-text-color-regular, #606266);
+  color: var(--cs-muted);
   font-size: 13px;
 }
 .raw-input-mode.is-active {
-  border-color: var(--el-color-primary, var(--cs-primary));
-  color: var(--el-color-primary, var(--cs-primary));
-  background: var(--el-color-primary-light-9, #ecf5ff);
+  border-color: var(--cs-primary);
+  color: var(--cs-primary);
+  background: var(--cs-primary-soft);
 }
 .raw-input-relations { display: grid; gap: 8px; }
 .raw-input-relation {
@@ -8771,13 +8830,13 @@ function identitiesMatch(left: WorkflowIdentity, right: WorkflowIdentity): boole
   grid-template-areas: 'radio title' '. hint';
   gap: 2px 8px;
   padding: 10px 12px;
-  border: 1px solid var(--el-border-color, #dcdfe6);
+  border: 1px solid var(--cs-border);
   border-radius: 6px;
   cursor: pointer;
 }
 .raw-input-relation.is-active {
-  border-color: var(--el-color-primary, var(--cs-primary));
-  background: var(--el-color-primary-light-9, #ecf5ff);
+  border-color: var(--cs-primary);
+  background: var(--cs-primary-soft);
 }
 .raw-input-relation input { grid-area: radio; margin-top: 3px; }
 .raw-input-relation-title { grid-area: title; font-size: 14px; font-weight: 500; }
@@ -8785,7 +8844,7 @@ function identitiesMatch(left: WorkflowIdentity, right: WorkflowIdentity): boole
   grid-area: hint;
   font-size: 12px;
   line-height: 1.5;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
 }
 .raw-input-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px; }
 
@@ -8806,26 +8865,26 @@ function identitiesMatch(left: WorkflowIdentity, right: WorkflowIdentity): boole
 }
 .bom-detail-head { display: flex; align-items: flex-start; gap: 12px; }
 .bom-detail-head > div { flex: 1; min-width: 0; }
-.bom-detail-eyebrow { color: #909399; font-size: 12px; }
+.bom-detail-eyebrow { color: var(--cs-muted); font-size: 12px; }
 .bom-detail-title { color: #303133; font-size: 17px; font-weight: 700; }
 .bom-detail-subtitle { margin-top: 2px; color: #606266; font-size: 12px; }
 .bom-detail-close {
   flex: 0 0 auto; width: 28px; height: 28px; border: none; border-radius: 6px;
-  background: transparent; color: #909399; cursor: pointer; font-size: 14px;
+  background: transparent; color: var(--cs-muted); cursor: pointer; font-size: 14px;
 }
 .bom-detail-close:hover { background: #f2f3f5; color: #303133; }
 .bom-detail-empty {
   padding: 14px; border: 1px dashed #dcdfe6; border-radius: 8px;
-  color: #909399; font-size: 13px; text-align: center;
+  color: var(--cs-muted); font-size: 13px; text-align: center;
 }
 .bom-detail-rows { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .bom-detail-row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center; gap: 8px; padding: 8px 10px;
-  border: 1px solid #ebeef5; border-radius: 8px; font-size: 13px;
+  border: 1px solid var(--cs-border); border-radius: 8px; font-size: 13px;
 }
 /* 用户点的是哪一行 —— 抽屉里必须认得出来, 否则一行都定位不到就等于没带 rowId。 */
-.bom-detail-row.is-focused { border-color: var(--el-color-primary); background: #ecf5ff; }
+.bom-detail-row.is-focused { border-color: var(--cs-primary); background: var(--cs-primary-soft); }
 .bom-detail-row-name { color: #303133; font-weight: 600; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .bom-detail-row-markers { display: flex; gap: 4px; }
 .bom-detail-marker {
@@ -8833,13 +8892,13 @@ function identitiesMatch(left: WorkflowIdentity, right: WorkflowIdentity): boole
   border-radius: 5px; background: #f2f3f5; color: #606266; font-size: 11px;
 }
 .bom-detail-row-dosage { color: #303133; font-variant-numeric: tabular-nums; }
-.bom-detail-row-hint { grid-column: 1 / -1; color: #909399; font-size: 12px; }
+.bom-detail-row-hint { grid-column: 1 / -1; color: var(--cs-muted); font-size: 12px; }
 .bom-detail-scope {
   padding: 10px; border-radius: 8px; background: #f4f6f8;
   color: #606266; font-size: 12px; line-height: 1.6;
 }
 .bom-detail-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: auto; }
-.bom-detail-readonly-hint { color: #909399; font-size: 12px; }
+.bom-detail-readonly-hint { color: var(--cs-muted); font-size: 12px; }
 </style>
 
 <!--

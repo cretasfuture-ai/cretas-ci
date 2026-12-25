@@ -28,15 +28,21 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ back: vi.fn(), push: vi.fn() }),
 }));
 
-// ── Mock Element Plus ElMessage ──────────────────────────────────────
-const elMessageError = vi.fn();
-const elMessageSuccess = vi.fn();
-vi.mock('element-plus', () => ({
-  ElMessage: {
-    error: (...a: unknown[]) => elMessageError(...a),
-    success: (...a: unknown[]) => elMessageSuccess(...a),
-    warning: vi.fn(),
-  },
+// ── Mock system feedback composable ──────────────────────────────────
+const notifyError = vi.fn();
+const notifySuccess = vi.fn();
+vi.mock('../../systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: {
+      error: (...a: unknown[]) => notifyError(...a),
+      success: (...a: unknown[]) => notifySuccess(...a),
+      warning: vi.fn(),
+      info: vi.fn(),
+    },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 
 // ── Mock pythonFetch ─────────────────────────────────────────────────
@@ -45,46 +51,40 @@ vi.mock('@/api/smartbi/common', () => ({
   pythonFetch: (...args: unknown[]) => mockPythonFetch(...args),
 }));
 
-// ── Element Plus stubs (mirror cell-audit.spec.ts) ───────────────────
-const globalStubs = {
-  'el-page-header': {
+// ── Compat + Nuxt UI stubs (mirror cell-audit.spec.ts) ───────────────
+vi.mock('@/components/compat', () => ({
+  CompatPageHeader: {
     props: ['content'],
     template:
-      '<div class="el-page-header"><span class="page-content">{{ content }}</span><div class="page-extra"><slot name="extra" /></div><slot /></div>',
+      '<div class="compat-page-header"><span class="page-content">{{ content }}</span><div class="page-extra"><slot name="extra" /></div><slot /></div>',
   },
-  'el-skeleton': { template: '<div class="el-skeleton" />' },
-  'el-alert': {
+  CompatSkeleton: { template: '<div class="compat-skeleton" />' },
+  CompatAlert: {
     props: ['type', 'title'],
-    template: '<div class="el-alert" :class="`alert-${type}`">{{ title }}</div>',
+    template: '<div class="compat-alert" :class="`alert-${type}`">{{ title }}</div>',
   },
-  'el-card': {
-    template:
-      '<div class="el-card"><div class="el-card__header"><slot name="header" /></div><div class="el-card__body"><slot /></div></div>',
+  CompatTooltip: {
+    props: ['disabled', 'content', 'placement'],
+    template: '<span class="compat-tooltip"><slot /></span>',
   },
-  'el-slider': {
-    props: ['modelValue', 'min', 'max', 'step', 'formatTooltip'],
-    emits: ['update:modelValue'],
-    template:
-      '<input type="range" class="el-slider" :min="min" :max="max" :step="step" :value="modelValue" @input="$emit(\'update:modelValue\', parseFloat($event.target.value))" />',
-  },
-  'el-input-number': {
+  CompatInputNumber: {
     props: ['modelValue', 'min', 'max', 'step', 'precision', 'placeholder', 'controlsPosition', 'size'],
     emits: ['update:modelValue'],
     template:
-      '<input type="number" class="el-input-number" :min="min" :max="max" :step="step" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value === \'\' ? null : parseFloat($event.target.value))" />',
+      '<input type="number" class="compat-input-number" :min="min" :max="max" :step="step" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value === \'\' ? undefined : parseFloat($event.target.value))" />',
   },
-  'el-button': {
+  CompatButton: {
     props: ['type', 'disabled', 'loading'],
     emits: ['click'],
     template:
-      '<button class="el-button" :class="`type-${type}`" :disabled="disabled" @click="$emit(\'click\')"><slot /></button>',
+      '<button class="compat-button" :class="`type-${type}`" :disabled="disabled" @click="$emit(\'click\')"><slot /></button>',
   },
-  // Same provide/inject dance as cell-audit.spec.ts so el-table-column
+  // Same provide/inject dance as cell-audit.spec.ts so CompatTableColumn
   // default slots see their row.
-  'el-table': {
+  CompatTable: {
     props: ['data'],
     template: `
-      <table class="el-table">
+      <table class="compat-table">
         <tbody>
           <fake-row v-for="(row, idx) in (data || [])" :key="idx" :row="row">
             <slot />
@@ -100,11 +100,11 @@ const globalStubs = {
             currentRow: () => (this as unknown as { row: unknown }).row,
           };
         },
-        template: '<tr class="el-table__row"><slot /></tr>',
+        template: '<tr class="compat-table__row"><slot /></tr>',
       },
     },
   },
-  'el-table-column': {
+  CompatTableColumn: {
     props: ['label', 'prop'],
     inject: {
       currentRow: { default: () => () => ({}) },
@@ -114,8 +114,7 @@ const globalStubs = {
         return (this as unknown as { currentRow: () => Record<string, unknown> }).currentRow();
       },
       // When no default slot is supplied, fall back to row[prop] so plain
-      // <el-table-column prop="name" /> still shows the value (matches
-      // Element Plus's runtime behavior).
+      // <CompatTableColumn prop="name" /> still shows the value.
       propValue(): unknown {
         const self = this as unknown as {
           prop?: string;
@@ -124,7 +123,14 @@ const globalStubs = {
         return self.prop ? self.rowSlot[self.prop] : '';
       },
     },
-    template: '<td class="el-table__cell"><slot :row="rowSlot">{{ propValue }}</slot></td>',
+    template: '<td class="compat-table__cell"><slot :row="rowSlot">{{ propValue }}</slot></td>',
+  },
+}));
+
+const globalStubs = {
+  UCard: {
+    template:
+      '<div class="u-card"><div class="u-card__header"><slot name="header" /></div><div class="u-card__body"><slot /></div></div>',
   },
 };
 
@@ -159,8 +165,8 @@ function makeConfigResponse(overrides: Record<string, unknown> = {}) {
 describe('provenance-config.vue (Sub-Project C Day 27)', () => {
   beforeEach(() => {
     mockPythonFetch.mockReset();
-    elMessageError.mockReset();
-    elMessageSuccess.mockReset();
+    notifyError.mockReset();
+    notifySuccess.mockReset();
   });
 
   it('loads + renders all 3 cards with N rows', async () => {
@@ -184,10 +190,10 @@ describe('provenance-config.vue (Sub-Project C Day 27)', () => {
     // Q1 slider initialized at 0.30 (30%).
     expect(html).toContain('30%');
     // Q2 priority table — 6 rows for source types.
-    const slider = wrapper.find('.el-slider');
+    const slider = wrapper.find('input[type="range"]');
     expect((slider.element as HTMLInputElement).value).toBe('0.3');
     // 6 source priority rows + 4 industry default rows = 10 table rows.
-    const tableRows = wrapper.findAll('.el-table__row');
+    const tableRows = wrapper.findAll('.compat-table__row');
     expect(tableRows.length).toBe(10);
     // Q2 row labels appear.
     expect(html).toContain('客户手动确认');
@@ -214,12 +220,12 @@ describe('provenance-config.vue (Sub-Project C Day 27)', () => {
     await flushPromises();
 
     // Change the slider from 0.30 → 0.40 to make the form dirty.
-    const slider = wrapper.find('.el-slider');
+    const slider = wrapper.find('input[type="range"]');
     await slider.setValue(0.4);
     await flushPromises();
 
     // Click 保存 (the type=primary button, first one).
-    const buttons = wrapper.findAll('.el-button');
+    const buttons = wrapper.findAll('.compat-button');
     const saveBtn = buttons.find((b) => b.text() === '保存');
     expect(saveBtn).toBeDefined();
     expect((saveBtn!.element as HTMLButtonElement).disabled).toBe(false);
@@ -241,7 +247,7 @@ describe('provenance-config.vue (Sub-Project C Day 27)', () => {
     });
 
     // Success toast shown.
-    expect(elMessageSuccess).toHaveBeenCalledWith('配置已保存');
+    expect(notifySuccess).toHaveBeenCalledWith('配置已保存');
   });
 
   it('save button is disabled when form is not dirty', async () => {
@@ -251,16 +257,16 @@ describe('provenance-config.vue (Sub-Project C Day 27)', () => {
     await flushPromises();
 
     // Fresh load — no edits — Save should be disabled.
-    let buttons = wrapper.findAll('.el-button');
+    let buttons = wrapper.findAll('.compat-button');
     let saveBtn = buttons.find((b) => b.text() === '保存')!;
     expect((saveBtn.element as HTMLButtonElement).disabled).toBe(true);
 
     // Edit the slider — Save should now be enabled.
-    const slider = wrapper.find('.el-slider');
+    const slider = wrapper.find('input[type="range"]');
     await slider.setValue(0.45);
     await flushPromises();
 
-    buttons = wrapper.findAll('.el-button');
+    buttons = wrapper.findAll('.compat-button');
     saveBtn = buttons.find((b) => b.text() === '保存')!;
     expect((saveBtn.element as HTMLButtonElement).disabled).toBe(false);
   });
@@ -273,18 +279,18 @@ describe('provenance-config.vue (Sub-Project C Day 27)', () => {
     await flushPromises();
 
     // Make form dirty to enable Save.
-    const slider = wrapper.find('.el-slider');
+    const slider = wrapper.find('input[type="range"]');
     await slider.setValue(0.45);
     await flushPromises();
 
     const saveBtn = wrapper
-      .findAll('.el-button')
+      .findAll('.compat-button')
       .find((b) => b.text() === '保存')!;
     await saveBtn.trigger('click');
     await flushPromises();
 
-    expect(elMessageError).toHaveBeenCalled();
-    const errMsg = elMessageError.mock.calls[0][0] as string;
+    expect(notifyError).toHaveBeenCalled();
+    const errMsg = notifyError.mock.calls[0][0] as string;
     expect(errMsg).toContain('400: bad threshold');
   });
 
@@ -296,14 +302,14 @@ describe('provenance-config.vue (Sub-Project C Day 27)', () => {
     await flushPromises();
 
     // Edit locally.
-    const slider = wrapper.find('.el-slider');
+    const slider = wrapper.find('input[type="range"]');
     await slider.setValue(0.45);
     await flushPromises();
     expect((slider.element as HTMLInputElement).value).toBe('0.45');
 
     // Click 取消.
     const cancelBtn = wrapper
-      .findAll('.el-button')
+      .findAll('.compat-button')
       .find((b) => b.text() === '取消')!;
     await cancelBtn.trigger('click');
     await flushPromises();
@@ -311,7 +317,7 @@ describe('provenance-config.vue (Sub-Project C Day 27)', () => {
     // pythonFetch called twice (mount + cancel-reload).
     expect(mockPythonFetch).toHaveBeenCalledTimes(2);
     // Slider reverted to server snapshot (0.30).
-    const sliderAfter = wrapper.find('.el-slider');
+    const sliderAfter = wrapper.find('input[type="range"]');
     expect((sliderAfter.element as HTMLInputElement).value).toBe('0.3');
   });
 });

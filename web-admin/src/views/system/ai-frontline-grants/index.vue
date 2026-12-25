@@ -11,7 +11,18 @@
  * 前端判据比后端宽的那部分角色会拿到 403, 由失败回退 + 提示兜住。
  */
 import { computed, onMounted, reactive, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCheckbox,
+  CompatInput,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
+import { useSystemFeedback } from '../systemFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import {
@@ -26,6 +37,7 @@ import type {
 } from '@/api/aiFrontlineGrants';
 import { ApiError } from '@/types/api';
 
+const { notify, confirmBox } = useSystemFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
@@ -147,7 +159,7 @@ async function handleToggle(intent: FrontlineGrantIntent, role: FrontlineRole, n
 
   if (next && HIGH_SENSITIVITY.has(intent.sensitivityLevel)) {
     try {
-      await ElMessageBox.confirm(
+      await confirmBox(
         `这是高敏感操作（例如放行、销毁、调拨），确定对「${role.name}」开放吗？`,
         `开放「${intent.intentName}」`,
         { confirmButtonText: '确定开放', cancelButtonText: '取消', type: 'warning' },
@@ -165,12 +177,12 @@ async function handleToggle(intent: FrontlineGrantIntent, role: FrontlineRole, n
       : await revokeFrontlineIntent(factoryId.value, role.code, intent.intentCode);
     if (response.success && response.data) {
       replaceIntent(response.data);
-      ElMessage.success(`已对「${role.name}」${verb}「${intent.intentName}」`);
+      notify.success(`已对「${role.name}」${verb}「${intent.intentName}」`);
     } else {
-      ElMessage.error(`${verb}失败：${response.message || '请稍后重试'}`);
+      notify.error(`${verb}失败：${response.message || '请稍后重试'}`);
     }
   } catch (error) {
-    ElMessage.error(`${verb}失败：${failureText(error)}`);
+    notify.error(`${verb}失败：${failureText(error)}`);
   } finally {
     // 成功时行已按后端返回替换; 失败时删掉乐观值 = 开关回到原状态
     pending.delete(key);
@@ -180,7 +192,7 @@ async function handleToggle(intent: FrontlineGrantIntent, role: FrontlineRole, n
 
 <template>
   <div class="page-container">
-    <el-card class="header-card">
+    <UCard class="header-card">
       <div class="header-row">
         <div>
           <h2 class="page-title">一线角色 AI 操作权限</h2>
@@ -188,9 +200,9 @@ async function handleToggle(intent: FrontlineGrantIntent, role: FrontlineRole, n
             一线角色在 App 的 AI 助手里「查询」不受限制；「会改数据的操作」默认只开放日常工作，其余需要在这里逐个开放。开放后，员工在 AI 里办理时仍会先看到确认卡，点确认才执行。
           </p>
         </div>
-        <el-tag type="info" size="large">工厂: {{ factoryId || '—' }}</el-tag>
+        <CompatTag type="info" size="large">工厂: {{ factoryId || '—' }}</CompatTag>
       </div>
-      <el-alert
+      <CompatAlert
         v-if="!canWrite"
         class="readonly-alert"
         type="info"
@@ -198,21 +210,21 @@ async function handleToggle(intent: FrontlineGrantIntent, role: FrontlineRole, n
         show-icon
         title="你当前只能查看。如需开放或关闭，请联系工厂超级管理员或权限管理员。"
       />
-    </el-card>
+    </UCard>
 
-    <el-card>
+    <UCard>
       <div class="toolbar">
-        <el-input
+        <CompatInput
           v-model="keyword"
           class="search-input"
           clearable
           placeholder="搜索操作名称或编码"
         />
-        <el-checkbox v-model="onlyOpened" class="only-opened">只看已开放</el-checkbox>
+        <CompatCheckbox v-model="onlyOpened" class="only-opened">只看已开放</CompatCheckbox>
         <span class="toolbar-hint">标「默认」的格子是日常工作，固定开放，不能在这里关闭。</span>
       </div>
 
-      <el-alert
+      <CompatAlert
         v-if="loadError"
         class="load-error"
         type="error"
@@ -220,38 +232,38 @@ async function handleToggle(intent: FrontlineGrantIntent, role: FrontlineRole, n
         show-icon
         :title="`加载失败：${loadError}`"
       >
-        <el-button size="small" @click="loadData">重新加载</el-button>
-      </el-alert>
+        <CompatButton size="small" @click="loadData">重新加载</CompatButton>
+      </CompatAlert>
 
-      <el-table
+      <CompatTable
         v-else
-        v-loading="loading"
+        :loading="loading"
         :data="filteredIntents"
         row-key="intentCode"
         border
         class="grant-table"
         empty-text="没有符合条件的操作"
       >
-        <el-table-column label="操作" min-width="260">
+        <CompatTableColumn label="操作" min-width="260">
           <template #default="{ row }">
             <div class="intent-cell" :data-intent="row.intentCode">
               <div class="intent-title">
                 <span class="intent-name">{{ row.intentName }}</span>
-                <el-tag
+                <CompatTag
                   size="small"
                   :type="sensitivityType(row.sensitivityLevel)"
                   :effect="row.sensitivityLevel === 'CRITICAL' ? 'dark' : 'light'"
                 >
                   {{ sensitivityLabel(row.sensitivityLevel) }}
-                </el-tag>
+                </CompatTag>
               </div>
               <div v-if="row.description" class="intent-desc">{{ row.description }}</div>
               <div class="intent-code">{{ row.intentCode }}</div>
             </div>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
-        <el-table-column
+        <CompatTableColumn
           v-for="role in roles"
           :key="role.code"
           :label="role.name"
@@ -261,14 +273,14 @@ async function handleToggle(intent: FrontlineGrantIntent, role: FrontlineRole, n
           <template #default="{ row }">
             <div class="grant-cell" :data-cell="`${row.intentCode}::${role.code}`">
               <template v-if="isDefaultOpen(row, role.code)">
-                <el-tooltip content="日常工作，默认开放，不能关闭" placement="top">
+                <CompatTooltip content="日常工作，默认开放，不能关闭" placement="top">
                   <span class="default-cell">
-                    <el-switch :model-value="true" disabled data-state="default" />
-                    <el-tag size="small" type="info" class="default-tag">默认</el-tag>
+                    <CompatSwitch :model-value="true" disabled data-state="default" />
+                    <CompatTag size="small" type="info" class="default-tag">默认</CompatTag>
                   </span>
-                </el-tooltip>
+                </CompatTooltip>
               </template>
-              <el-switch
+              <CompatSwitch
                 v-else
                 :model-value="cellOn(row, role.code)"
                 :disabled="!canWrite"
@@ -278,9 +290,9 @@ async function handleToggle(intent: FrontlineGrantIntent, role: FrontlineRole, n
               />
             </div>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
   </div>
 </template>
 
@@ -303,13 +315,13 @@ async function handleToggle(intent: FrontlineGrantIntent, role: FrontlineRole, n
 .page-title {
   margin: 0 0 4px 0;
   font-size: 20px;
-  color: var(--el-text-color-primary);
+  color: var(--cs-text);
 }
 
 .page-desc {
   margin: 0;
   max-width: 760px;
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -332,7 +344,7 @@ async function handleToggle(intent: FrontlineGrantIntent, role: FrontlineRole, n
 
 .toolbar-hint {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
 }
 
 .load-error {
@@ -353,19 +365,19 @@ async function handleToggle(intent: FrontlineGrantIntent, role: FrontlineRole, n
 
 .intent-name {
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--cs-text);
 }
 
 .intent-desc {
   font-size: 12px;
-  color: var(--el-text-color-regular);
+  color: var(--cs-text);
   line-height: 1.5;
 }
 
 .intent-code {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
-  font-family: var(--el-font-family-mono, monospace);
+  color: var(--cs-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 .grant-cell {

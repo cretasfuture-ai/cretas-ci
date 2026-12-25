@@ -30,27 +30,33 @@ vi.mock('@/api/request', () => ({
   put: (...args: unknown[]) => harness.put(...args),
   post: (...args: unknown[]) => harness.post(...args),
 }));
-vi.mock('element-plus', () => ({
-  ElMessage: { success: (...a: unknown[]) => harness.success(...a), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
-  ElMessageBox: {
-    prompt: (...a: unknown[]) => harness.prompt(...a),
-    confirm: (...a: unknown[]) => harness.confirm(...a),
-  },
+vi.mock('../../systemFeedback', () => ({
+  useSystemFeedback: () => ({
+    notify: {
+      success: (...a: unknown[]) => harness.success(...a),
+      error: vi.fn(),
+      warning: vi.fn(),
+      info: vi.fn(),
+    },
+    promptBox: (...a: unknown[]) => harness.prompt(...a),
+    confirmBox: (...a: unknown[]) => harness.confirm(...a),
+    alertBox: vi.fn(),
+  }),
 }));
 
 import AutonomousWritesPage from '../index.vue';
 
 const ROWS_KEY = 'stub-table-rows';
-const ElTableStub = defineComponent({
-  name: 'ElTable',
+const CompatTableStub = defineComponent({
+  name: 'CompatTable',
   props: { data: { type: Array, default: () => [] } },
   setup(props, { slots }) {
     provide(ROWS_KEY, computed(() => props.data));
     return () => h('div', { class: 'stub-table' }, slots.default?.());
   },
 });
-const ElTableColumnStub = defineComponent({
-  name: 'ElTableColumn',
+const CompatTableColumnStub = defineComponent({
+  name: 'CompatTableColumn',
   props: { label: { type: String, default: '' }, prop: { type: String, default: '' } },
   setup(props, { slots }) {
     const rows = inject<ComputedRef<Record<string, unknown>[]>>(ROWS_KEY, computed(() => []));
@@ -66,19 +72,20 @@ const PassThrough = (name: string, tag = 'div') => defineComponent({
   },
 });
 const stubs = {
-  ElTable: ElTableStub,
-  ElTableColumn: ElTableColumnStub,
-  ElCard: PassThrough('ElCard'),
-  ElTag: PassThrough('ElTag', 'span'),
-  ElButton: PassThrough('ElButton', 'button'),
-  ElDialog: PassThrough('ElDialog'),
-  ElForm: PassThrough('ElForm'),
-  ElFormItem: PassThrough('ElFormItem'),
-  ElSelect: PassThrough('ElSelect'),
-  ElOption: PassThrough('ElOption'),
-  ElInputNumber: PassThrough('ElInputNumber'),
-  ElDatePicker: PassThrough('ElDatePicker'),
-  ElAlert: defineComponent({ name: 'ElAlert', props: { title: { type: String, default: '' } },
+  CompatTable: CompatTableStub,
+  CompatTableColumn: CompatTableColumnStub,
+  UCard: PassThrough('UCard'),
+  UIcon: true,
+  CompatTag: PassThrough('CompatTag', 'span'),
+  CompatButton: PassThrough('CompatButton', 'button'),
+  CompatDialog: PassThrough('CompatDialog'),
+  CompatForm: PassThrough('CompatForm'),
+  CompatFormItem: PassThrough('CompatFormItem'),
+  CompatSelect: PassThrough('CompatSelect'),
+  CompatOption: PassThrough('CompatOption'),
+  CompatInputNumber: PassThrough('CompatInputNumber'),
+  CompatDatePicker: PassThrough('CompatDatePicker'),
+  CompatAlert: defineComponent({ name: 'CompatAlert', props: { title: { type: String, default: '' } },
     setup(props) { return () => h('div', { class: 'stub-alert' }, props.title); } }),
 };
 
@@ -115,7 +122,7 @@ function routeGet(switchView: Record<string, unknown>) {
 
 async function mountPage() {
   const wrapper = mount(AutonomousWritesPage, {
-    global: { stubs, directives: { loading: {} } },
+    global: { stubs },
   });
   await flushPromises();
   return wrapper;

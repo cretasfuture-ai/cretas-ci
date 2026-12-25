@@ -21,10 +21,14 @@ vi.mock('@/api/request', () => ({ get: (...args: unknown[]) => get(...args), pos
 vi.mock('vue-router', () => ({ useRoute: () => routeState, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/api/attachment', () => ({ getUploadUrl: vi.fn(), putFileWithProgress: vi.fn() }));
 vi.mock('@/api/factoryRecall', () => ({ getFactoryRecall: vi.fn() }));
-vi.mock('element-plus', async () => {
-  const actual = await vi.importActual<typeof import('element-plus')>('element-plus');
-  return { ...actual, ElMessageBox: { ...actual.ElMessageBox, confirm } };
-});
+vi.mock('../qualityFeedback', () => ({
+  useQualityFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: confirm,
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 const stubs = {
   ...nuxtPilotStubs,
@@ -39,7 +43,7 @@ const stubs = {
 async function mountAs(role: Partial<typeof writable>) {
   writable.quality = role.quality === true;
   writable.finance = role.finance === true;
-  const wrapper = shallowMount(DisposalList, { global: { stubs, directives: { loading: () => {} } } });
+  const wrapper = shallowMount(DisposalList, { global: { stubs } });
   await flushPromises();
   return wrapper;
 }

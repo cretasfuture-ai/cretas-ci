@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CompatInput } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useQualityFeedback } from '../qualityFeedback';
+const { notify, confirmBox } = useQualityFeedback();
 
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
@@ -14,17 +14,6 @@ import {
   watch,
 } from 'vue';
 
-import {
-  Aim,
-  Check,
-  Close,
-  Delete,
-  Minus,
-  Plus,
-  RefreshLeft,
-  Right,
-  Warning,
-} from '@element-plus/icons-vue';
 import type {
   LabelQcBoundingBox,
   LabelQcLabel,
@@ -443,7 +432,7 @@ function undoRejectedAiCandidate(item: LabelQcReviewDraft): void {
   if (!restored) return;
   selectedKey.value = restored.key;
   setDirty(true);
-  ElMessage.info(t('quality.label_qc_review_workbench.text_ac7dff85e5dc'));
+  notify.info(t('quality.label_qc_review_workbench.text_ac7dff85e5dc'));
 }
 
 function setHumanLabel(label: Exclude<LabelQcLabel, 'NO_DEFECT'>): void {
@@ -474,7 +463,7 @@ function confirmCurrentObjectBeforeSwitch(target: '盒子' | '照片' | '提交'
   if (!tray || !props.canReview) return true;
   const error = validateTrayObjectDraft(tray);
   if (error) {
-    ElMessage.warning(({
+    notify.warning(({
       '提交': t('quality.label_qc_review_workbench.copy_c794cb2771ff', { error }),
       '盒子': t('quality.label_qc_review_workbench.copy_820fb7dbfdf0', { error }),
       '照片': t('quality.label_qc_review_workbench.copy_73ac44e352b0', { error })
@@ -530,7 +519,7 @@ function beginLabelSupplement(type: LabelQcObjectType): void {
   supplementalLabelType.value = type;
   activeLabel.value = null;
   selectedKey.value = null;
-  ElMessage.info(t('quality.label_qc_review_workbench.copy_6848d52885d3', { label: objectLabelText(type) }));
+  notify.info(t('quality.label_qc_review_workbench.copy_6848d52885d3', { label: objectLabelText(type) }));
 }
 
 function addSupplementalLabel(bbox: LabelQcBoundingBox, preferredTray?: LabelQcTrayObjectDraft): void {
@@ -539,7 +528,7 @@ function addSupplementalLabel(bbox: LabelQcBoundingBox, preferredTray?: LabelQcT
   if (!draft || !type || !props.canReview) return;
   const tray = preferredTray ?? findTrayForLabelBox(draft, bbox);
   if (!tray) {
-    ElMessage.warning(t('quality.label_qc_review_workbench.copy_2600418b032f'));
+    notify.warning(t('quality.label_qc_review_workbench.copy_2600418b032f'));
     return;
   }
 
@@ -552,7 +541,7 @@ function addSupplementalLabel(bbox: LabelQcBoundingBox, preferredTray?: LabelQcT
   selectedTrayKey.value = tray.key;
   selectedObjectKey.value = item.key;
   setDirty(true);
-  ElMessage.success(t('quality.label_qc_review_workbench.copy_3de6b0a8d98f', { box: tray.trayIndex + 1, label: objectLabelText(type) }));
+  notify.success(t('quality.label_qc_review_workbench.copy_3de6b0a8d98f', { box: tray.trayIndex + 1, label: objectLabelText(type) }));
 }
 
 function addSupplementalLabelAt(clientX: number, clientY: number): void {
@@ -565,7 +554,7 @@ function addSupplementalLabelAt(clientX: number, clientY: number): void {
   const y = (clientY - rect.top) / rect.height;
   const suggestion = suggestPointLabelBox(draft, type, x, y);
   if (!suggestion) {
-    ElMessage.warning(t('quality.label_qc_review_workbench.copy_2600418b032f'));
+    notify.warning(t('quality.label_qc_review_workbench.copy_2600418b032f'));
     return;
   }
   addSupplementalLabel(suggestion.bbox, suggestion.tray);
@@ -828,12 +817,12 @@ function confirmCurrentPhoto(): void {
   if (!activeDraft.value || !props.canReview || !currentPhotoAvailable.value) return;
   const error = markPhotoReviewed(activeDraft.value);
   if (error) {
-    ElMessage.warning(t('quality.label_qc_review_workbench.copy_59a9812f194e', { error }));
+    notify.warning(t('quality.label_qc_review_workbench.copy_59a9812f194e', { error }));
     choosePreferredItem();
     return;
   }
   setDirty(true);
-  ElMessage.success(t('quality.label_qc_review_workbench.copy_d5b177f096f5', { count: activePhotoIndex.value + 1 }));
+  notify.success(t('quality.label_qc_review_workbench.copy_d5b177f096f5', { count: activePhotoIndex.value + 1 }));
 }
 
 async function confirmCurrentPhotoNormal(): Promise<void> {
@@ -841,12 +830,12 @@ async function confirmCurrentPhotoNormal(): Promise<void> {
   if (currentHumanItemCount.value > 0) {
     const firstHuman = activeDraft.value.items.find((item) => item.source === 'HUMAN');
     if (firstHuman) selectedKey.value = firstHuman.key;
-    ElMessage.warning(t('quality.label_qc_review_workbench.copy_5933a69b2db0', { count: currentHumanItemCount.value }));
+    notify.warning(t('quality.label_qc_review_workbench.copy_5933a69b2db0', { count: currentHumanItemCount.value }));
     return;
   }
   if (normalAiImpactCount.value > 0) {
     try {
-      await ElMessageBox.confirm(
+      await confirmBox(
         t('quality.label_qc_review_workbench.copy_2831f5bc21a8', { count: normalAiImpactCount.value }),
         t('quality.label_qc_labelqcreviewworkbench.message_b37607067a35'),
         {
@@ -864,12 +853,12 @@ async function confirmCurrentPhotoNormal(): Promise<void> {
   try {
     markPhotoNormal(activeDraft.value);
   } catch (error) {
-    ElMessage.warning(error instanceof Error ? error.message : t('quality.label_qc_review_workbench.text_ca970b85faeb'));
+    notify.warning(error instanceof Error ? error.message : t('quality.label_qc_review_workbench.text_ca970b85faeb'));
     return;
   }
   selectedKey.value = null;
   setDirty(true);
-  ElMessage.success(t('quality.label_qc_review_workbench.text_26014d011ad6'));
+  notify.success(t('quality.label_qc_review_workbench.text_26014d011ad6'));
 }
 
 function reopenCurrentPhoto(): void {
@@ -982,7 +971,7 @@ function confirmAndGoNext(): void {
   if (!activeDraft.value.reviewed) {
     const error = markPhotoReviewed(activeDraft.value);
     if (error) {
-      ElMessage.warning(t('quality.label_qc_review_workbench.copy_0414dbf2574f', { error }));
+      notify.warning(t('quality.label_qc_review_workbench.copy_0414dbf2574f', { error }));
       choosePreferredItem();
       return;
     }
@@ -1151,7 +1140,7 @@ function nextPhoto(): void {
   const incompleteIndex = firstIncompletePhotoIndex(drafts.value, activePhotoIndex.value);
   if (incompleteIndex >= 0) {
     selectPhoto(incompleteIndex);
-    ElMessage.warning(t('quality.label_qc_review_workbench.copy_831ffca49ae8', { count: incompleteIndex + 1 }));
+    notify.warning(t('quality.label_qc_review_workbench.copy_831ffca49ae8', { count: incompleteIndex + 1 }));
   }
 }
 
@@ -1162,7 +1151,7 @@ function submitReview(keyboardConfirmed = false): void {
   if (validation) {
     const incompleteIndex = firstIncompletePhotoIndex(drafts.value);
     if (incompleteIndex >= 0) selectPhoto(incompleteIndex);
-    ElMessage.warning(validation);
+    notify.warning(validation);
     return;
   }
   emit('submit', toReviewRequest(drafts.value), keyboardConfirmed);
@@ -1308,8 +1297,8 @@ onBeforeUnmount(() => {
           <span v-else class="photo-unavailable">{{ t('quality.label_qc_review_workbench.photoUnavailable') }}</span>
           <span class="photo-index">{{ index + 1 }}</span>
           <span class="photo-badge">
-            <Check v-if="drafts[index] && isPhotoComplete(drafts[index]!)" />
-            <Warning v-else />
+            <UIcon v-if="drafts[index] && isPhotoComplete(drafts[index]!)" name="i-lucide-check" />
+            <UIcon v-else name="i-lucide-triangle-alert" />
           </span>
         </button>
       </aside>
@@ -1337,10 +1326,10 @@ onBeforeUnmount(() => {
               </button>
             </div>
             <div class="zoom-tools" :aria-label="t('quality.label_qc_review_workbench.aria_label_0e003e40027b')">
-              <button type="button" :aria-label="t('quality.label_qc_review_workbench.aria_label_32e95c834ba2')" @click="changeZoom(-0.25)"><Minus /></button>
+              <button type="button" :aria-label="t('quality.label_qc_review_workbench.aria_label_32e95c834ba2')" @click="changeZoom(-0.25)"><UIcon name="i-lucide-minus" /></button>
               <span>{{ Math.round(zoom * 100) }}%</span>
-              <button type="button" :aria-label="t('quality.label_qc_review_workbench.aria_label_ef3113dcb444')" @click="changeZoom(0.25)"><Plus /></button>
-              <button type="button" class="reset-view" @click="resetView"><RefreshLeft />{{ t('quality.label_qc_review_workbench.text_95ac0ce3b08b') }}</button>
+              <button type="button" :aria-label="t('quality.label_qc_review_workbench.aria_label_ef3113dcb444')" @click="changeZoom(0.25)"><UIcon name="i-lucide-plus" /></button>
+              <button type="button" class="reset-view" @click="resetView"><UIcon name="i-lucide-rotate-ccw" />{{ t('quality.label_qc_review_workbench.text_95ac0ce3b08b') }}</button>
             </div>
           </div>
         </div>
@@ -1392,7 +1381,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="gesture-hint">
-          <Aim />
+          <UIcon name="i-lucide-crosshair" />
           <span v-if="supplementalLabelType">
             <strong>{{ t('quality.label_qc_review_workbench.copy_ca8cfaad63c3', { label: objectLabelText(supplementalLabelType) }) }}</strong> {{ t('quality.label_qc_review_workbench.copy_a64a0c1edaa4') }}
           </span>
@@ -1501,7 +1490,7 @@ onBeforeUnmount(() => {
             @pointerdown.stop
             @click.stop
           >
-            <Warning aria-hidden="true" />
+            <UIcon name="i-lucide-triangle-alert" aria-hidden="true" />
             <strong>{{ t('quality.label_qc_review_workbench.text_e225969c8c99') }}</strong>
             <span>{{ mainImageErrorText }}</span>
             <div class="image-fallback-actions">
@@ -1547,10 +1536,10 @@ onBeforeUnmount(() => {
               <p v-if="selectedItem.aiEvidence" class="evidence">{{ selectedItem.aiEvidence }}</p>
               <div class="primary-decisions">
                 <button type="button" class="confirm" :disabled="!canReview" @click="confirmAiCandidate">
-                  <Check /> {{ t('quality.label_qc_review_workbench.copy_cad0c33ce93b', { label: labelText(selectedItem.aiLabel) }) }} <kbd>Q</kbd>
+                  <UIcon name="i-lucide-check" /> {{ t('quality.label_qc_review_workbench.copy_cad0c33ce93b', { label: labelText(selectedItem.aiLabel) }) }} <kbd>Q</kbd>
                 </button>
                 <button type="button" class="reject" :disabled="!canReview" @click="rejectAiCandidate">
-                  <Close /> {{ t('quality.label_qc_review_workbench.copy_f99295686ca7') }} <kbd>W</kbd>
+                  <UIcon name="i-lucide-x" /> {{ t('quality.label_qc_review_workbench.copy_f99295686ca7') }} <kbd>W</kbd>
                 </button>
               </div>
               <div class="correction-row">
@@ -1572,13 +1561,13 @@ onBeforeUnmount(() => {
                 <button type="button" :disabled="!canReview" @click="setHumanLabel('MISSING_WHITE_LABEL')">{{ labelText('MISSING_WHITE_LABEL') }} <kbd>E</kbd></button>
                 <button type="button" :disabled="!canReview" @click="setHumanLabel('MISSING_COLOR_LABEL')">{{ labelText('MISSING_COLOR_LABEL') }} <kbd>R</kbd></button>
                 <button type="button" :disabled="!canReview" @click="setHumanLabel('UNJUDGEABLE')">{{ labelText('UNJUDGEABLE') }} <kbd>T</kbd></button>
-                <button type="button" class="delete" :disabled="!canReview" @click="deleteHumanItem"><Delete />{{ t('quality.label_qc_review_workbench.text_3033a9d3e9c1') }}</button>
+                <button type="button" class="delete" :disabled="!canReview" @click="deleteHumanItem"><UIcon name="i-lucide-trash-2" />{{ t('quality.label_qc_review_workbench.text_3033a9d3e9c1') }}</button>
               </div>
             </template>
 
             <div v-else class="no-selection">
-              <Check v-if="pendingItems.length === 0" />
-              <Aim v-else />
+              <UIcon v-if="pendingItems.length === 0" name="i-lucide-check" />
+              <UIcon v-else name="i-lucide-crosshair" />
               <strong>{{ pendingItems.length === 0 ? t('quality.label_qc_review_workbench.text_cf2bf0e7b48d') : t('quality.label_qc_review_workbench.text_42b232823095') }}</strong>
               <span>{{ pendingItems.length === 0 ? t('quality.label_qc_review_workbench.text_004ec4a85345') : t('quality.label_qc_review_workbench.text_b7ea2e5f6ae7') }}</span>
             </div>
@@ -1768,7 +1757,7 @@ onBeforeUnmount(() => {
           </section>
 
           <section v-if="activePhoto.analysisError" class="analysis-error">
-            <Warning />
+            <UIcon name="i-lucide-triangle-alert" />
             <div>
               <strong>{{ t('quality.label_qc_review_workbench.text_c84c302d2735') }}</strong>
               <span>{{ activePhoto.analysisError }}</span>
@@ -1795,7 +1784,7 @@ onBeforeUnmount(() => {
               :disabled="!canReview || !currentPhotoAvailable || pendingItemCount(activeDraft) > 0"
               @click="confirmCurrentPhoto"
             >
-              <Check /> {{ t('quality.label_qc_review_workbench.copy_364dcc22774f') }}
+              <UIcon name="i-lucide-check" /> {{ t('quality.label_qc_review_workbench.copy_364dcc22774f') }}
             </button>
             <button
               type="button"
@@ -1815,7 +1804,7 @@ onBeforeUnmount(() => {
             </button>
           </template>
           <button v-else type="button" class="reopen" :disabled="!canReview" @click="reopenCurrentPhoto">
-            <Check /> {{ t('quality.label_qc_review_workbench.copy_d6588c2129f6') }}
+            <UIcon name="i-lucide-check" /> {{ t('quality.label_qc_review_workbench.copy_d6588c2129f6') }}
           </button>
         </section>
       </aside>
@@ -1842,7 +1831,7 @@ onBeforeUnmount(() => {
         @click="nextPhoto"
       >
         {{ nextButtonText }} <kbd>Space / Enter</kbd>
-        <Right />
+        <UIcon name="i-lucide-chevron-right" />
       </button>
       <button
         v-else
@@ -1851,7 +1840,7 @@ onBeforeUnmount(() => {
         :disabled="!canReview || submitting || hasUnavailablePhoto"
         @click="submitReview()"
       >
-        <Check /> {{ submitting ? t('quality.label_qc_review_workbench.text_18931020ad52') : t('quality.labelChecks.title') }} <kbd v-if="!submitting">Space / Enter</kbd>
+        <UIcon name="i-lucide-check" /> {{ submitting ? t('quality.label_qc_review_workbench.text_18931020ad52') : t('quality.labelChecks.title') }} <kbd v-if="!submitting">Space / Enter</kbd>
       </button>
     </footer>
   </section>
@@ -2028,8 +2017,10 @@ button {
   background: var(--orange);
 }
 
-.photo-badge :deep(svg) {
+.photo-badge :deep(svg),
+.photo-badge :deep(.iconify) {
   width: 13px;
+  height: 13px;
 }
 
 .image-column {
@@ -2099,8 +2090,10 @@ button {
   padding: 0;
 }
 
-.zoom-tools :deep(svg) {
+.zoom-tools :deep(svg),
+.zoom-tools :deep(.iconify) {
   width: 14px;
+  height: 14px;
 }
 
 .zoom-tools > span {
@@ -2121,8 +2114,10 @@ button {
   font-size: 12px;
 }
 
-.gesture-hint :deep(svg) {
+.gesture-hint :deep(svg),
+.gesture-hint :deep(.iconify) {
   width: 16px;
+  height: 16px;
   color: #62d0b5;
 }
 
@@ -2190,8 +2185,10 @@ button {
   animation: image-spin .8s linear infinite;
 }
 
-.image-load-error :deep(svg) {
+.image-load-error :deep(svg),
+.image-load-error :deep(.iconify) {
   width: 32px;
+  height: 32px;
   color: #f5a524;
 }
 
@@ -2240,7 +2237,7 @@ button {
   flex-wrap: wrap;
   gap: 8px;
   padding: 6px 10px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
+  border-bottom: 1px solid var(--cs-border);
 }
 
 .tool-group { display: flex; gap: 6px; }
@@ -2249,7 +2246,7 @@ button {
 .bar-sep {
   width: 1px;
   height: 18px;
-  background: var(--el-border-color);
+  background: var(--cs-border);
 }
 
 .tool-btn {
@@ -2258,10 +2255,10 @@ button {
   gap: 5px;
   height: 28px;
   padding: 0 10px;
-  border: 1px solid var(--el-border-color);
+  border: 1px solid var(--cs-border);
   border-radius: 999px;
-  background: var(--el-fill-color-blank);
-  color: var(--el-text-color-primary);
+  background: var(--cs-surface);
+  color: var(--cs-text);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -2481,8 +2478,12 @@ button {
 
 .primary-decisions :deep(svg),
 .whole-photo-card :deep(svg),
-.human-decisions :deep(svg) {
+.human-decisions :deep(svg),
+.primary-decisions :deep(.iconify),
+.whole-photo-card :deep(.iconify),
+.human-decisions :deep(.iconify) {
   width: 15px;
+  height: 15px;
 }
 
 .primary-decisions kbd,
@@ -2550,8 +2551,10 @@ button:disabled {
   text-align: center;
 }
 
-.no-selection :deep(svg) {
+.no-selection :deep(svg),
+.no-selection :deep(.iconify) {
   width: 30px;
+  height: 30px;
   color: var(--green);
 }
 
@@ -2685,8 +2688,10 @@ button:disabled {
   background: #fff8e9;
 }
 
-.analysis-error :deep(svg) {
+.analysis-error :deep(svg),
+.analysis-error :deep(.iconify) {
   width: 20px;
+  height: 20px;
 }
 
 .analysis-error div {
@@ -2724,7 +2729,7 @@ button:disabled {
   align-items: center;
   gap: 5px;
   font-size: 11px;
-  color: var(--el-text-color-secondary, #8a94a6);
+  color: var(--cs-muted);
   white-space: nowrap;
 }
 
@@ -2773,12 +2778,12 @@ button:disabled {
   display: inline-block;
   min-width: 18px;
   padding: 1px 6px;
-  border: 1px solid var(--el-border-color, #d9dde5);
+  border: 1px solid var(--cs-border);
   border-bottom-width: 2px;
   border-radius: 4px;
-  background: var(--el-fill-color-light, #f4f6f9);
+  background: var(--cs-surface-subtle);
   font: 600 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--el-text-color-regular, #4a5262);
+  color: var(--cs-text);
 }
 
 .review-navigation > button {
@@ -2805,8 +2810,10 @@ button:disabled {
   background: var(--green);
 }
 
-.review-navigation :deep(svg) {
+.review-navigation :deep(svg),
+.review-navigation :deep(.iconify) {
   width: 17px;
+  height: 17px;
 }
 
 .current-state {

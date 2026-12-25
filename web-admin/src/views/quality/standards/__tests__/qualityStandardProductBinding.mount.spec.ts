@@ -6,8 +6,8 @@ const harness = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), d
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006' }) }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canWrite: () => true }) }));
 vi.mock('@/api/request', () => ({ get: (...args: unknown[]) => harness.get(...args), post: (...args: unknown[]) => harness.post(...args), put: (...args: unknown[]) => harness.put(...args), del: (...args: unknown[]) => harness.del(...args) }));
-// 页面经 useCompatMessages 弹提示（不再直接用 element-plus 的 ElMessage）：同一组 success/error 探针挂在它的返回值上。
-vi.mock('@/components/compat/messages', () => ({ useCompatMessages: () => ({ ElMessage: { success: harness.success, error: harness.error, warning: vi.fn() }, ElMessageBox: { confirm: vi.fn() } }) }));
+// 页面经 useQualityFeedback 弹提示（不再使用 element-plus 的 ElMessage）：同一组 success/error 探针挂在它的返回值上。
+vi.mock('../../qualityFeedback', () => ({ useQualityFeedback: () => ({ notify: { success: harness.success, error: harness.error, warning: vi.fn(), info: vi.fn() }, confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn() }) }));
 
 import StandardsList from '../list.vue';
 

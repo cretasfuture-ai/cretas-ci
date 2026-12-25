@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CompatAlert, CompatButton, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatForm, CompatFormItem, CompatInput, CompatRadio, CompatRadioGroup, CompatTabPane, CompatTable, CompatTableColumn, CompatTabs, CompatTag } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useQualityFeedback } from '../qualityFeedback';
+const { notify } = useQualityFeedback();
 import { translateUnitLabel } from '@/i18n/unitLabels';
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
@@ -23,7 +23,6 @@ import ListEmptyExplain from '@/components/common/ListEmptyExplain.vue';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
-import { Refresh } from '@element-plus/icons-vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { handleCatchError } from '@/utils/errorToast';
 import {
@@ -161,7 +160,7 @@ async function submitDecision() {
       conclusion: conclusion.value.trim(),
     });
     if (res.success) {
-      ElMessage.success(decision.value === 'RELEASED'
+      notify.success(decision.value === 'RELEASED'
         ? t('quality.release.releasedYouCanNow', { v0: current.value.batchNumber ?? '', v1: afterRelease(current.value) })
         : t('quality.release.rejected', { v0: current.value.batchNumber ?? '' }));
       dialogVisible.value = false;
@@ -195,13 +194,13 @@ onMounted(() => {
           {{ t('quality.release_index.text_f2b775edce89') }}
         </p>
       </div>
-      <CompatButton :icon="Refresh" :loading="loading || recordsLoading" @click="loadPending(); loadRecords(); timeoutTabRef?.reload()">{{ t('quality.release_index.action_aee887434131') }}</CompatButton>
+      <CompatButton icon="i-lucide-refresh-cw" :loading="loading || recordsLoading" @click="loadPending(); loadRecords(); timeoutTabRef?.reload()">{{ t('quality.release_index.action_aee887434131') }}</CompatButton>
     </div>
 
     <CompatTabs data-tour="quality.release" v-model="activeTab">
       <CompatTabPane :label="t('quality.release.pendingInspection', { v0: pending.length })" name="pending">
         <CompatAlert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon class="mb" />
-        <CompatTable class="cs-table" v-loading="loading" :data="pending" stripe data-testid="qc-pending-table"
+        <CompatTable class="cs-table" :loading="loading" :data="pending" stripe data-testid="qc-pending-table"
           data-tour="quality.pending-data" :data-tour-data="loading || loadError ? 'loading' : pending.length ? 'ready' : 'empty'">
           <template #empty><ListEmptyExplain :empty-title="t('quality.release.noBatchesAwaitingInspection')" :empty-hint="t('quality.release.batchesRequiringReleaseAppearHereAfter')" /></template>
           <CompatTableColumn :label="t('quality.release_index.label_b81375e09f24')" width="110">
@@ -242,7 +241,7 @@ onMounted(() => {
 
       <CompatTabPane name="records">
         <template #label><span data-tour="quality.release-records" data-tour-action="read-only-tab">{{ t('quality.release_index.label_749b6929ce12') }}</span></template>
-        <CompatTable class="cs-table" v-loading="recordsLoading" :data="records" stripe>
+        <CompatTable class="cs-table" :loading="recordsLoading" :data="records" stripe>
           <template #empty><ListEmptyExplain :empty-title="t('quality.release.noReleaseRecordsYet')" :empty-hint="t('quality.release.batchReleasesAndRejectionsWillAppear')" /></template>
           <CompatTableColumn :label="t('quality.release_index.label_14163a5df29f')" width="100">
             <template #default="{ row }">
@@ -360,15 +359,15 @@ onMounted(() => {
   font-size: 20px;
   font-weight: 600;
   margin: 0 0 4px;
-  color: #303133;
+  color: var(--cs-text);
 }
 .page-header .subtitle {
   font-size: 13px;
-  color: #606266;
+  color: var(--cs-muted);
   margin: 0;
 }
 .muted {
-  color: #909399;
+  color: var(--cs-muted);
   font-size: 13px;
 }
 .mb {
@@ -376,7 +375,7 @@ onMounted(() => {
 }
 .form-tip {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   line-height: 1.5;
   margin-top: 4px;
 }
@@ -390,7 +389,7 @@ onMounted(() => {
   margin-left: 0;
 }
 .disabled-reason {
-  color: #f56c6c;
+  color: var(--cs-danger);
   font-size: 12px;
   margin-right: 12px;
 }

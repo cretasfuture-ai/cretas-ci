@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CompatAlert } from '@/components/compat';
+import { CompatAlert, CompatSkeleton } from '@/components/compat';
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -57,14 +57,15 @@ onBeforeUnmount(()=>{active=false;++sequence;});
 </script>
 
 <template>
-  <section :aria-label="t('quality.disposals_disposalvoucherlinks.aria_label_56b825a23ff0')" v-loading="loading">
+  <section :aria-label="t('quality.disposals_disposalvoucherlinks.aria_label_56b825a23ff0')" :aria-busy="loading">
     <h3>{{ t('quality.disposals_disposalvoucherlinks.text_56b825a23ff0') }}</h3>
     <p v-if="vouchers.some(v=>v.sourceBusinessType==='VOUCHER_REVERSAL')">{{ t('quality.disposals_disposalvoucherlinks.text_62398c67cdd5') }}</p>
     <p v-else>{{ t('quality.disposals_disposalvoucherlinks.text_4f20febd889b') }}</p>
     <CompatAlert v-if="error" :title="error" type="error" :closable="false" show-icon>
       <UButton variant="link" color="primary" @click="load">{{ t('quality.disposals_disposalvoucherlinks.action_3f0d2af24bc0') }}</UButton>
     </CompatAlert>
-    <p v-else-if="!loading && !vouchers.length">{{ t('quality.disposals_disposalvoucherlinks.text_cbcabf47032c') }}</p>
+    <CompatSkeleton v-else-if="loading" :rows="2" />
+    <p v-else-if="!vouchers.length">{{ t('quality.disposals_disposalvoucherlinks.text_cbcabf47032c') }}</p>
     <ul v-else>
       <li v-for="v in vouchers" :key="v.id">
         {{ label(v) }} · {{ VOUCHER_STATUS_LABEL[v.status]?.text || v.status }} · {{ formatAmount(v.totalDebit) }}
@@ -77,7 +78,7 @@ onBeforeUnmount(()=>{active=false;++sequence;});
 <style scoped>
 section { margin-top:16px; }
 h3 { margin:0 0 8px; font-size:14px; }
-p { color:var(--el-text-color-secondary); font-size:12px; }
+p { color:var(--cs-muted); font-size:12px; }
 ul { padding-left:16px; margin-bottom:0; }
 li { margin-top:8px; }
 </style>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CompatAlert, CompatButton, CompatDatePicker, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatForm, CompatFormItem, CompatInput, CompatInputNumber, CompatOption, CompatPagination, CompatRadioButton, CompatRadioGroup, CompatSelect, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { useQualityFeedback } from '../qualityFeedback';
 
 import ListEmptyExplain from '@/components/common/ListEmptyExplain.vue';
 import { ref, computed, onMounted, watch } from 'vue';
@@ -9,7 +9,6 @@ import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post, put } from '@/api/request';
 
-import { Plus, Search, Refresh, Check, Close } from '@element-plus/icons-vue';
 import { formatAmount, formatDateTimeCell } from '@/utils/tableFormatters';
 import type { TableRow } from '@/types/api';
 import { getBusinessFileUrl, getUploadUrl, isOssStorageReference, putFileWithProgress } from '@/api/attachment';
@@ -27,6 +26,7 @@ import DisposalResubmit from './DisposalResubmit.vue';
 import { useT } from '@/i18n-pilot/useT';
 
 const { t } = useT();
+const { notify, confirmBox } = useQualityFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const route = useRoute();
@@ -201,7 +201,7 @@ async function loadData(expectedRequest = contextRequestSequence.value, expected
       if (expectedRequest === contextRequestSequence.value && expectedFg === scopedFinishedGoodsBatchId.value) {
         contextError.value = response.message || '加载报损记录失败';
       }
-      ElMessage.error(response.message || t('quality.disposals_list.message_d1abfa54a4ac'));
+      notify.error(response.message || t('quality.disposals_list.message_d1abfa54a4ac'));
     }
   } catch (error: any) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -259,7 +259,7 @@ async function loadBatches() {
     }
   } catch (error: any) {
     console.error('加载批次列表失败:', error);
-    if (!error?.actionHint) ElMessage.error(t('quality.disposals_list.message_ec1c17253520'));
+    if (!error?.actionHint) notify.error(t('quality.disposals_list.message_ec1c17253520'));
   }
 }
 
@@ -281,14 +281,14 @@ async function loadFgBatches(expectedRequest = contextRequestSequence.value, exp
       if (expectedRequest === contextRequestSequence.value && expectedFg === scopedFinishedGoodsBatchId.value) {
         contextError.value = response.message || '加载成品批次列表失败';
       }
-      ElMessage.error(response.message || t('quality.disposals_list.message_71e8882c5a41'));
+      notify.error(response.message || t('quality.disposals_list.message_71e8882c5a41'));
     }
   } catch (error: any) {
     console.error('加载成品批次列表失败:', error);
     if (expectedRequest === contextRequestSequence.value && expectedFg === scopedFinishedGoodsBatchId.value) {
       contextError.value = error instanceof Error ? error.message : '加载成品批次列表失败';
     }
-    if (!error?.actionHint) ElMessage.error(t('quality.disposals_list.message_71e8882c5a41'));
+    if (!error?.actionHint) notify.error(t('quality.disposals_list.message_71e8882c5a41'));
   } finally {
     if (expectedRequest === contextRequestSequence.value && expectedFg === scopedFinishedGoodsBatchId.value) {
       fgLoading.value = false;
@@ -320,7 +320,7 @@ function handleSizeChange(size: number) {
 
 function handleCreate() {
   if (createDisabled.value) {
-    ElMessage.warning(contextError.value || t('quality.disposals_list.message_031731eeb983'));
+    notify.warning(contextError.value || t('quality.disposals_list.message_031731eeb983'));
     return;
   }
   disposalForm.value = {
@@ -343,53 +343,53 @@ function handleCreate() {
 async function submitDisposal() {
   // 防呆: 字段级提示, 明确告诉用户缺哪个 (不再笼统 "请填写完整信息")
   if (!disposalForm.value.batchId) {
-    ElMessage.warning(t('quality.disposals_list.message_a426f8e3ed07'));
+    notify.warning(t('quality.disposals_list.message_a426f8e3ed07'));
     return;
   }
   if (disposalForm.value.targetType === 'FINISHED'
       && (selectedBatchMax.value == null || selectedBatchMax.value <= 0)) {
-    ElMessage.warning(t('quality.disposals_list.message_25f2ad4405b7'));
+    notify.warning(t('quality.disposals_list.message_25f2ad4405b7'));
     return;
   }
   if (!disposalForm.value.disposalType) {
-    ElMessage.warning(t('quality.disposals_list.message_f303a8611851'));
+    notify.warning(t('quality.disposals_list.message_f303a8611851'));
     return;
   }
   if (!disposalForm.value.reasonCategory) {
-    ElMessage.warning(t('quality.disposals_list.message_3f1b99bdf64d'));
+    notify.warning(t('quality.disposals_list.message_3f1b99bdf64d'));
     return;
   }
   if (!disposalForm.value.quantity) {
-    ElMessage.warning(t('quality.disposals_list.message_4a723b8f552c'));
+    notify.warning(t('quality.disposals_list.message_4a723b8f552c'));
     return;
   }
   if (!disposalForm.value.reason) {
-    ElMessage.warning(t('quality.disposals_list.message_8b3f1a6e427b'));
+    notify.warning(t('quality.disposals_list.message_8b3f1a6e427b'));
     return;
   }
   // F-FP-1 防呆: 报废必须留证据 (转录硬约束). 至少 1 个证据 URL。
   if (!disposalForm.value.evidenceImages.trim()) {
-    ElMessage.warning(t('quality.disposals_list.message_05657f081527'));
+    notify.warning(t('quality.disposals_list.message_05657f081527'));
     return;
   }
   if (selectedCustomerOwned.value) {
     const who = returningToCustomer.value ? '客户签收人' : '客户同意人';
     if (!disposalForm.value.customerConfirmedBy.trim()) {
-      ElMessage.warning(`客户自有货请填写${who}`);
+      notify.warning(`客户自有货请填写${who}`);
       return;
     }
     if (!disposalForm.value.customerConfirmedAt) {
-      ElMessage.warning(`客户自有货请选择${returningToCustomer.value ? '签收' : '同意'}日期`);
+      notify.warning(`客户自有货请选择${returningToCustomer.value ? '签收' : '同意'}日期`);
       return;
     }
     if (!disposalForm.value.customerConfirmationEvidence.trim()) {
-      ElMessage.warning(returningToCustomer.value ? t('quality.disposals_list.message_c22d55aa4a51') : t('quality.disposals_list.message_378e307717dd'));
+      notify.warning(returningToCustomer.value ? t('quality.disposals_list.message_c22d55aa4a51') : t('quality.disposals_list.message_378e307717dd'));
       return;
     }
   }
   // F-FP-2 防呆: 报废数量不得超过批次可用量。
   if (selectedBatchMax.value != null && disposalForm.value.quantity > selectedBatchMax.value) {
-    ElMessage.warning(`报废数量不能超过批次可用量 ${selectedBatchMax.value}`);
+    notify.warning(`报废数量不能超过批次可用量 ${selectedBatchMax.value}`);
     return;
   }
 
@@ -421,11 +421,11 @@ async function submitDisposal() {
   try {
     const response = await post(`/${factoryId.value}/disposal-records`, payload);
     if (response.success) {
-      ElMessage.success(t('quality.disposals_list.message_2799445efd2a'));
+      notify.success(t('quality.disposals_list.message_2799445efd2a'));
       dialogVisible.value = false;
       loadData();
     } else {
-      ElMessage.error(response.message || t('quality.disposals_list.message_7e6a71efbf63'));
+      notify.error(response.message || t('quality.disposals_list.message_7e6a71efbf63'));
     }
   } catch (error: any) {
     // Interceptor shows specific toast; dedupe fallback
@@ -448,7 +448,7 @@ async function handleApprove(row: TableRow) {
   const ctx = approvalContextHtml(row);
   try {
     const action = row.disposalType === 'RETURN_TO_CUSTOMER' ? '批准退还客户' : '批准报废';
-    await ElMessageBox.confirm(ctx, `审批确认 — ${action}`, {
+    await confirmBox(ctx, `审批确认 — ${action}`, {
       type: 'warning',
       dangerouslyUseHTMLString: true,
       confirmButtonText: t('quality.disposals_list.confirmbuttontext_38034be43042'),
@@ -462,13 +462,13 @@ async function handleApprove(row: TableRow) {
     const response = await put(`/${sourceFactory}/disposal-records/${row.id}/approve`, {});
     if (response.success) {
       if (!isCurrent()) return;
-      ElMessage.success(t('quality.disposals_list.message_b42cb548c1d4'));
+      notify.success(t('quality.disposals_list.message_b42cb548c1d4'));
       await loadData(expectedRequest, expectedFg);
       if (expectedFg && expectedRequest === contextRequestSequence.value && expectedFg === scopedFinishedGoodsBatchId.value) {
         await loadFgBatches(expectedRequest, expectedFg);
       }
     } else {
-      ElMessage.error(response.message || t('quality.disposals_list.message_0c3b4cf7aa25'));
+      notify.error(response.message || t('quality.disposals_list.message_0c3b4cf7aa25'));
     }
   } catch (e: any) {
     // Interceptor shows specific toast; dedupe fallback
@@ -502,8 +502,8 @@ function approvalContextHtml(row: TableRow): string {
   const parts = [batch, qty, `类型 ${type}`, loss].filter(Boolean);
   return `<div style="line-height:1.8">
     <div><b>${name}</b></div>
-    <div style="color:#606266">${parts.join(' · ')}</div>
-    <div style="margin-top:6px;color:#e6a23c">批准后将扣减对应库存, 不可撤销。</div>
+    <div style="color:var(--cs-muted)">${parts.join(' · ')}</div>
+    <div style="margin-top:6px;color:var(--cs-warning)">批准后将扣减对应库存, 不可撤销。</div>
   </div>`;
 }
 
@@ -516,12 +516,12 @@ function handleReject(row: TableRow) {
 
 async function submitReject() {
   if (!rejectForm.value.reasonCode) {
-    ElMessage.warning(t('quality.disposals_list.message_4cb2089d2209'));
+    notify.warning(t('quality.disposals_list.message_4cb2089d2209'));
     return;
   }
   // "其他" 必须补充说明
   if (rejectForm.value.reasonCode === '其他' && !rejectForm.value.detail.trim()) {
-    ElMessage.warning(t('quality.disposals_list.message_247a5bf3a816'));
+    notify.warning(t('quality.disposals_list.message_247a5bf3a816'));
     return;
   }
   const reason = rejectForm.value.reasonCode === '其他'
@@ -537,11 +537,11 @@ async function submitReject() {
       reason
     });
     if (response.success) {
-      ElMessage.success(t('quality.disposals_list.message_f098218a3032'));
+      notify.success(t('quality.disposals_list.message_f098218a3032'));
       rejectDialogVisible.value = false;
       loadData();
     } else {
-      ElMessage.error(response.message || t('quality.disposals_list.message_0c3b4cf7aa25'));
+      notify.error(response.message || t('quality.disposals_list.message_0c3b4cf7aa25'));
     }
   } catch (e: any) {
     console.error('[操作失败]', e);
@@ -619,7 +619,7 @@ async function uploadPhotoInto(event: Event, field: 'evidenceImages' | 'customer
   input.value = '';
   if (!file) return;
   if (!file.type.startsWith('image/')) {
-    ElMessage.error(t('quality.disposals_list.message_35fc560913c0'));
+    notify.error(t('quality.disposals_list.message_35fc560913c0'));
     return;
   }
   evidenceUploading.value = true;
@@ -632,9 +632,9 @@ async function uploadPhotoInto(event: Event, field: 'evidenceImages' | 'customer
     const urls = disposalForm.value[field].split(',').map((url) => url.trim()).filter(Boolean);
     if (!urls.includes(response.data.fileUrl)) urls.push(response.data.fileUrl);
     disposalForm.value[field] = urls.join(',');
-    ElMessage.success(t('quality.disposals_list.message_6ca224db4ec7'));
+    notify.success(t('quality.disposals_list.message_6ca224db4ec7'));
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : t('quality.disposals_list.message_8263ae6cc3c7'));
+    notify.error(error instanceof Error ? error.message : t('quality.disposals_list.message_8263ae6cc3c7'));
   } finally {
     evidenceUploading.value = false;
   }
@@ -675,7 +675,7 @@ function getDisposalReason(row: TableRow): string {
             <span class="data-count">{{ t('quality.disposals_list.text_76e547a8fa54') }} {{ pagination.total }} {{ t('quality.disposals_list.text_6016bf63b0ff') }}</span>
           </div>
           <div class="header-right">
-            <CompatButton v-if="canWrite" data-activity-action="disposal.create.open" type="primary" :icon="Plus" :disabled="createDisabled || contextLoading || actionLoading" @click="handleCreate">
+            <CompatButton v-if="canWrite" data-activity-action="disposal.create.open" type="primary" icon="i-lucide-plus" :disabled="createDisabled || contextLoading || actionLoading" @click="handleCreate">
               {{ t('quality.disposals_list.action_c73a81586d96') }}
             </CompatButton>
           </div>
@@ -694,7 +694,7 @@ function getDisposalReason(row: TableRow): string {
         <CompatInput
           v-model="searchForm.keyword"
           :placeholder="t('quality.disposals_list.placeholder_97c3d2cd2b40')"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           clearable
           style="width: 280px"
           @keyup.enter="handleSearch"
@@ -706,11 +706,11 @@ function getDisposalReason(row: TableRow): string {
           <CompatOption :label="t('quality.disposals_list.label_f098218a3032')" value="REJECTED" />
           <CompatOption :label="t('quality.disposals_list.label_f28461bb49c8')" value="COMPLETED" />
         </CompatSelect>
-        <CompatButton type="primary" :icon="Search" @click="handleSearch">{{ t('quality.disposals_list.action_44ce7ae909bb') }}</CompatButton>
-        <CompatButton :icon="Refresh" @click="handleRefresh">{{ t('quality.disposals_list.action_cb5d682bac3d') }}</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">{{ t('quality.disposals_list.action_44ce7ae909bb') }}</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">{{ t('quality.disposals_list.action_cb5d682bac3d') }}</CompatButton>
       </div>
 
-      <CompatTable class="cs-table" :data="tableData" v-loading="loading" stripe border style="width: 100%">
+      <CompatTable class="cs-table" :data="tableData" :loading="loading" stripe border style="width: 100%">
         <template #empty><ListEmptyExplain empty-title="还没有废弃/报废处理单" empty-hint="不良品或过期物料需要报废时，点右上角新建处理单，审批通过后才会扣减库存。" /></template>
         <CompatTableColumn :label="t('quality.disposals_list.label_1de967ae1805')" width="160">
           <template #default="{ row }">
@@ -760,7 +760,7 @@ function getDisposalReason(row: TableRow): string {
               type="success"
               link
               size="small"
-              :icon="Check"
+              icon="i-lucide-check"
               :disabled="actionLoading"
               @click="handleApprove(row)"
             >{{ t('quality.disposals_list.action_8cbe697b1573') }}</CompatButton>
@@ -770,7 +770,7 @@ function getDisposalReason(row: TableRow): string {
               type="danger"
               link
               size="small"
-              :icon="Close"
+              icon="i-lucide-x"
               :disabled="actionLoading"
               @click="handleReject(row)"
             >{{ t('quality.disposals_list.action_136de7a8c46f') }}</CompatButton>
@@ -805,7 +805,7 @@ function getDisposalReason(row: TableRow): string {
         </CompatDescriptionsItem>
         <CompatDescriptionsItem :label="t('quality.disposals_list.label_877243068f8a')">
           {{ formatAmount(viewRecord.actualLoss) }}
-          <div v-if="viewRecord.finishedGoodsBatchId" style="font-size:12px;color:#909399">{{ t('quality.disposals_list.text_1032d70d06e5') }}</div>
+          <div v-if="viewRecord.finishedGoodsBatchId" style="font-size:12px;color:var(--cs-muted)">{{ t('quality.disposals_list.text_1032d70d06e5') }}</div>
         </CompatDescriptionsItem>
         <CompatDescriptionsItem :label="t('quality.disposals_list.label_13fec5c6bac2')">{{ viewRecord.approverName || viewRecord.approvedByName || '-' }}</CompatDescriptionsItem>
         <CompatDescriptionsItem :label="t('quality.disposals_list.label_85e9184c863c')">{{ formatDateTimeCell(null, null, viewRecord.approvedAt || viewRecord.approvalDate) }}</CompatDescriptionsItem>
@@ -907,7 +907,7 @@ function getDisposalReason(row: TableRow): string {
             :precision="disposalForm.targetType === 'FINISHED' ? 2 : 6"
             style="width: 100%"
           />
-          <div v-if="selectedBatchMax != null" style="font-size:12px;color:#909399;margin-top:4px">
+          <div v-if="selectedBatchMax != null" style="font-size:12px;color:var(--cs-muted);margin-top:4px">
             {{ t('quality.disposals_list.text_31bf7f9319ef') }} {{ selectedBatchMax }}{{ t('quality.disposals_list.text_47d767558378') }}
           </div>
         </CompatFormItem>
@@ -917,14 +917,14 @@ function getDisposalReason(row: TableRow): string {
         <CompatFormItem :label="t('quality.disposals_list.label_dc82a76cda0f')" required>
           <input ref="evidenceInput" type="file" accept="image/*" hidden @change="handleEvidencePhotoChange" />
           <UButton color="primary" variant="outline" :loading="evidenceUploading" @click="chooseEvidencePhoto">{{ t('quality.disposals_list.action_5cb9c06330b2') }}</UButton>
-          <span v-if="evidenceUploading" style="font-size:12px;color:#909399;margin-left:8px">{{ t('quality.disposals_list.text_403b055e56f5') }} {{ evidenceProgress }}%</span>
+          <span v-if="evidenceUploading" style="font-size:12px;color:var(--cs-muted);margin-left:8px">{{ t('quality.disposals_list.text_403b055e56f5') }} {{ evidenceProgress }}%</span>
           <CompatInput
             v-model="disposalForm.evidenceImages"
             type="textarea"
             :rows="3"
             :placeholder="t('quality.disposals_list.placeholder_ec73711c372b')"
           />
-          <div style="font-size:12px;color:#e6a23c;margin-top:4px">{{ t('quality.disposals_list.text_31147f3fea1f') }}</div>
+          <div style="font-size:12px;color:var(--cs-warning);margin-top:4px">{{ t('quality.disposals_list.text_31147f3fea1f') }}</div>
         </CompatFormItem>
         <CompatFormItem :label="t('quality.disposals_list.label_daede9881787')">
           <CompatInput v-model="disposalForm.notes" type="textarea" :rows="2" />
@@ -941,7 +941,7 @@ function getDisposalReason(row: TableRow): string {
       <CompatForm label-width="90px">
         <CompatFormItem :label="t('quality.disposals_list.label_83881cd20b30')">
           <span>{{ rejectRow ? getBatchDisplayName(rejectRow) : '-' }}
-            <span v-if="rejectRow && getBatchNumber(rejectRow) !== '-'" style="color:#909399">
+            <span v-if="rejectRow && getBatchNumber(rejectRow) !== '-'" style="color:var(--cs-muted)">
               ({{ getBatchNumber(rejectRow) }})
             </span>
           </span>
@@ -980,18 +980,6 @@ function getDisposalReason(row: TableRow): string {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
-  }
 }
 
 .card-header {
@@ -1007,12 +995,12 @@ function getDisposalReason(row: TableRow): string {
     .page-title {
       font-size: 16px;
       font-weight: 600;
-      color: var(--text-color-primary, #303133);
+      color: var(--cs-text);
     }
 
     .data-count {
       font-size: 13px;
-      color: var(--text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
 }
@@ -1028,15 +1016,11 @@ function getDisposalReason(row: TableRow): string {
   margin-bottom: 12px;
 }
 
-.el-table {
-  flex: 1;
-}
-
 .pagination-wrapper {
   display: flex;
   justify-content: flex-end;
   padding-top: 16px;
-  border-top: 1px solid var(--border-color-lighter, #ebeef5);
+  border-top: 1px solid var(--cs-border);
   margin-top: 16px;
 }
 </style>

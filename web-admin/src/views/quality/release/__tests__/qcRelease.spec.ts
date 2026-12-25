@@ -8,6 +8,14 @@ import ElementPlus from 'element-plus';
  * 断言打在真正发出去的请求体和按钮的可用性上 (不是文案存在与否)。
  */
 const state = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), push: vi.fn() }));
+vi.mock('@/views/quality/qualityFeedback', () => ({
+  useQualityFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F-QC' }) }));
 vi.mock('@/api/request', () => ({

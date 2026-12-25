@@ -6,6 +6,14 @@ import ElementPlus from 'element-plus';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), evaluate: vi.fn(), execute: vi.fn() }));
 const route = reactive({ query: { batchId: '7', inspectionId: 'qi-7' } });
+vi.mock('@/views/quality/qualityFeedback', () => ({
+  useQualityFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'VISION-ENTRY-A', user: { id: 93001, username: 'daily_factory_a' } }) }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canWrite: () => true }) }));

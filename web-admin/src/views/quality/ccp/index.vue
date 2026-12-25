@@ -13,7 +13,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { useQualityFeedback } from '../qualityFeedback';
 import type { CsTableColumn as TableColumn, CsTabItem as TabsItem } from '@/types/csTable';
 import { badgeColor } from '@/utils/csBadge';
 import iconCcp from '@/assets/quality/icon-ccp.webp';
@@ -33,6 +33,7 @@ import {
 } from '@/api/ccp';
 
 const authStore = useAuthStore();
+const { notify } = useQualityFeedback();
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
@@ -131,7 +132,7 @@ async function loadOpen() {
 async function searchBatch() {
   const no = batchNumber.value.trim();
   if (!no) {
-    ElMessage.warning('请输入批次号');
+    notify.warning('请输入批次号');
     return;
   }
   batchLoading.value = true;
@@ -149,7 +150,7 @@ async function searchBatch() {
 async function doExport() {
   const no = batchNumber.value.trim();
   if (!no) {
-    ElMessage.warning('请先输入批次号');
+    notify.warning('请先输入批次号');
     return;
   }
   exporting.value = true;
@@ -238,7 +239,7 @@ async function submitHandle() {
   try {
     const res = await handleCcpDeviation(factoryId.value, handling.value.id, action.value.trim());
     if (res.success) {
-      ElMessage.success(`偏离已处理。批次 ${handling.value.batchNumber} 可以到「质检放行」放行了（如无其他未处理偏离）`);
+      notify.success(`偏离已处理。批次 ${handling.value.batchNumber} 可以到「质检放行」放行了（如无其他未处理偏离）`);
       handleVisible.value = false;
       await loadOpen();
       if (batchRows.value) await searchBatch();

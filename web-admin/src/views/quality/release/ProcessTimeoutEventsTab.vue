@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useQualityFeedback } from '../qualityFeedback';
+const { notify } = useQualityFeedback();
 import { translateUnitLabel } from '@/i18n/unitLabels';
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
@@ -178,7 +178,7 @@ async function submitDecision(): Promise<void> {
       conclusion: conclusion.value.trim(),
     });
     if (res.success) {
-      ElMessage.success(`${res.message || t('quality.release.handled')} ${item.batchNumber ?? ''}`.trim());
+      notify.success(`${res.message || t('quality.release.handled')} ${item.batchNumber ?? ''}`.trim());
       dialogVisible.value = false;
       await reload();
     }

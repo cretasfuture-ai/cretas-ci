@@ -6,6 +6,14 @@ import { loadLocaleModule } from '@/i18n';
 import { setExplicitLocale } from '@/i18n/preferences';
 import Workbench from './LabelQcReviewWorkbench.vue';
 
+vi.mock('@/views/quality/qualityFeedback', () => ({
+  useQualityFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/labelQc', () => ({
   getLabelQcPhotoImageBlob: vi.fn().mockRejectedValue(new Error('Fixture has no image file')),
 }));

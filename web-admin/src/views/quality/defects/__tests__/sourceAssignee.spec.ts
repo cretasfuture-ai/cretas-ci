@@ -1,5 +1,5 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import ElementPlus, { ElMessage } from 'element-plus';
+import ElementPlus from 'element-plus';
 import { reactive } from 'vue';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { i18n, loadLocaleModule } from '@/i18n';
@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   post: vi.fn(),
   put: vi.fn(),
   push: vi.fn(),
+  warning: vi.fn(),
 }));
 const route = reactive<{ query: Record<string, string> }>({ query: {} });
 const authState = reactive<{ factoryId: string }>({ factoryId: 'F006' });
@@ -21,6 +22,14 @@ vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => authState }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canWrite: () => true }) }));
 vi.mock('@/composables/useListSummary', () => ({ useListSummary: () => ({ summary: null, loading: false }) }));
 vi.mock('@/composables/useCreateAndReturn', () => ({ useCreateAndReturn: () => ({ goCreate: vi.fn() }) }));
+vi.mock('../../qualityFeedback', () => ({
+  useQualityFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: (...args: unknown[]) => state.warning(...args), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/request', () => ({
   get: (...args: unknown[]) => state.get(...args),
   post: (...args: unknown[]) => state.post(...args),
@@ -150,16 +159,14 @@ describe('S3-11 source and assignee workflow', () => {
       }
       return Promise.resolve(ok([]));
     });
-    const warning = vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({ close: vi.fn() }));
     const wrapper = mountPage();
     await flushPromises();
     await clickText(wrapper, '分派');
     expect(wrapper.text()).toContain('当前处理人已失效或不属于当前工厂');
     await clickText(wrapper, '提交');
     expect(state.put).not.toHaveBeenCalled();
-    expect(warning).toHaveBeenCalledWith('处理人已失效或不属于当前工厂，请重新选择');
+    expect(state.warning).toHaveBeenCalledWith('处理人已失效或不属于当前工厂，请重新选择');
     wrapper.unmount();
-    warning.mockRestore();
   });
 
   it('saves a selected active assignee by id and refreshes the list', async () => {

@@ -19,6 +19,14 @@ import {
 const routeState = reactive<{ query: Record<string, string> }>({ query: { batchId: '7' } });
 const router = { push: vi.fn(), replace: vi.fn() };
 
+vi.mock('@/views/quality/qualityFeedback', () => ({
+  useQualityFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/factoryRecall', () => ({
   acknowledgeFactoryRecallShipment: vi.fn(),
   closeFactoryRecall: vi.fn(),
@@ -126,10 +134,11 @@ async function openPage(extraStubs: Record<string, unknown> = {}) {
       plugins: [i18n],
       renderStubDefaultSlot: true,
       stubs: {
-        'el-card': { template: '<section><slot name="header" /><slot /></section>' },
-        'el-button': { props: { disabled: Boolean }, template: '<button :disabled="disabled"><slot /></button>' },
-        'el-table': { template: '<div><slot /></div>' },
-        'el-table-column': { template: '<div />' },
+        UCard: { template: '<section><slot name="header" /><slot /></section>' },
+        CompatButton: { props: { disabled: Boolean }, template: '<button :disabled="disabled"><slot /></button>' },
+        CompatTable: { template: '<div><slot /></div>' },
+        CompatTableColumn: { template: '<div />' },
+        CompatForm: { template: '<form><slot /></form>' },
         ...extraStubs,
       },
     },
@@ -290,7 +299,7 @@ describe('quality recalls page', () => {
     const partial: RecallTraceMatch = { ...matchedTrace, status: 'PARTIAL', reason: null };
     vi.mocked(listFactoryRecalls).mockResolvedValue([]);
     vi.mocked(previewFactoryRecall).mockResolvedValue({ ...detail, status: 'COMPLETED', trace: partial });
-    const wrapper = await openPage({ 'el-alert': { template: '<div><slot name="title" /><slot /></div>' } });
+    const wrapper = await openPage({ CompatAlert: { template: '<div><slot name="title" /><slot /></div>' } });
     expect(wrapper.text()).toContain('部分追溯：已关联 1 个成品批');
     expect(wrapper.text()).not.toContain('没查到成品追溯结果');
     wrapper.unmount();
@@ -334,7 +343,7 @@ describe('quality recalls page', () => {
     expect(trace.text()).not.toMatch(/库存\s*0|已发\s*0/);
     const button = wrapper.findAll('button').find(item => item.text() === '发起并隔离剩余成品');
     expect(button?.attributes()).toHaveProperty('disabled');
-    await wrapper.get('.start-card el-form').trigger('submit');
+    await wrapper.get('.start-card form').trigger('submit');
     expect(createFactoryRecall).not.toHaveBeenCalled();
     wrapper.unmount();
   });

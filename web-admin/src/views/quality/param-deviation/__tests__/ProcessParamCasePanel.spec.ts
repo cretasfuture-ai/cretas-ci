@@ -13,6 +13,14 @@ const api = vi.hoisted(() => ({
   resolve: vi.fn(),
 }));
 
+vi.mock('@/views/quality/qualityFeedback', () => ({
+  useQualityFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/processParamDeviationCase', () => ({
   listProcessParamCases: api.list,
   listProcessParamCaseAssignees: api.assignees,

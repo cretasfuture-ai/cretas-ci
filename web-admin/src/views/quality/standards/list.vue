@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CompatButton, CompatCheckbox, CompatDialog, CompatForm, CompatFormItem, CompatIcon, CompatInput, CompatInputNumber, CompatOption, CompatPagination, CompatSelect, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useQualityFeedback } from '../qualityFeedback';
+const { notify, confirmBox } = useQualityFeedback();
 
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
@@ -9,7 +9,6 @@ import { usePermissionStore } from '@/store/modules/permission';
 import { get, post, put, del } from '@/api/request';
 import { useT } from '@/i18n-pilot/useT';
 
-import { Plus, Search, Refresh, Check, Close } from '@element-plus/icons-vue';
 import type { TableRow } from '@/types/api';
 
 const authStore = useAuthStore();
@@ -118,8 +117,8 @@ async function submitBinding() {
   try {
     const response = await post(`/${factoryId.value}/quality-check-items/bindings`, { qualityCheckItemId: bindingItem.value.id, ...bindingForm.value, enabled: true });
     if (!response.success) throw new Error(response.message || t('quality.standards.linkFailed'));
-    ElMessage.success(t('quality.standards.productStandardLinked')); bindingVisible.value = false; loadData();
-  } catch (error) { ElMessage.error(error instanceof Error ? error.message : t('quality.standards.linkFailed')); }
+    notify.success(t('quality.standards.productStandardLinked')); bindingVisible.value = false; loadData();
+  } catch (error) { notify.error(error instanceof Error ? error.message : t('quality.standards.linkFailed')); }
   finally { bindingLoading.value = false; }
 }
 
@@ -139,7 +138,7 @@ async function loadData() {
       tableData.value = response.data.content || [];
       pagination.value.total = response.data.totalElements || 0;
     } else if (response.success === false) {
-      ElMessage.error(response.message || t('quality.standards.failedToLoadData'));
+      notify.error(response.message || t('quality.standards.failedToLoadData'));
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -234,7 +233,7 @@ function handleEdit(row: TableRow) {
 
 async function submitForm() {
   if (!itemForm.value.itemName || !itemForm.value.category) {
-    ElMessage.warning(t('quality.standards.enterANameAndCategory'));
+    notify.warning(t('quality.standards.enterANameAndCategory'));
     return;
   }
 
@@ -253,12 +252,12 @@ async function submitForm() {
       response = await post(`/${factoryId.value}/quality-check-items`, payload);
     }
     if (response.success) {
-      ElMessage.success(editingId.value ? t('quality.standards.updated') : t('quality.standards.created'));
+      notify.success(editingId.value ? t('quality.standards.updated') : t('quality.standards.created'));
       dialogVisible.value = false;
       loadData();
       loadStatistics();
     } else {
-      ElMessage.error(response.message || t('quality.standards.operationFailed'));
+      notify.error(response.message || t('quality.standards.operationFailed'));
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast; debug-only log.
@@ -270,17 +269,17 @@ async function submitForm() {
 
 async function handleDelete(row: TableRow) {
   try {
-    await ElMessageBox.confirm(t('quality.standards.deleteInspectionItem', { v0: row.itemName }), t('quality.standards.confirmDeletion'), { type: 'warning' });
+    await confirmBox(t('quality.standards.deleteInspectionItem', { v0: row.itemName }), t('quality.standards.confirmDeletion'), { type: 'warning' });
   } catch { return; }
 
   try {
     const response = await del(`/${factoryId.value}/quality-check-items/${row.id}`);
     if (response.success) {
-      ElMessage.success(t('quality.standards.deleted'));
+      notify.success(t('quality.standards.deleted'));
       loadData();
       loadStatistics();
     } else {
-      ElMessage.error(response.message || t('quality.standards.deletionFailed'));
+      notify.error(response.message || t('quality.standards.deletionFailed'));
     }
   } catch (e) {
     // Interceptor shows specific toast; dedupe fallback
@@ -295,10 +294,10 @@ async function handleToggleEnabled(row: TableRow) {
     const response = await post(`/${factoryId.value}/quality-check-items/batch/${action}`, [row.id]);
     if (response.success) {
       row.enabled = newEnabled;
-      ElMessage.success(newEnabled ? t('quality.standards.enabled') : t('quality.standards.disabled'));
+      notify.success(newEnabled ? t('quality.standards.enabled') : t('quality.standards.disabled'));
       loadStatistics();
     } else {
-      ElMessage.error(response.message || t('quality.standards.operationFailed'));
+      notify.error(response.message || t('quality.standards.operationFailed'));
     }
   } catch (e) {
     // Interceptor shows specific toast; dedupe fallback
@@ -419,7 +418,7 @@ const filteredData = computed(() => {
             <span class="data-count">{{ t('quality.standards.records', { v0: pagination.total }) }}</span>
           </div>
           <div class="header-right">
-            <CompatButton v-if="canWrite" type="primary" :icon="Plus" @click="handleCreate">
+            <CompatButton v-if="canWrite" type="primary" icon="i-lucide-plus" @click="handleCreate">
               {{ t('quality.standards.newStandard') }}
             </CompatButton>
           </div>
@@ -430,7 +429,7 @@ const filteredData = computed(() => {
         <CompatInput
           v-model="searchForm.keyword"
           :placeholder="t('quality.standards.searchByNameOrCode')"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           clearable
           style="width: 220px"
           @keyup.enter="handleSearch"
@@ -443,11 +442,11 @@ const filteredData = computed(() => {
             :value="cat.value"
           />
         </CompatSelect>
-        <CompatButton type="primary" :icon="Search" @click="handleSearch">{{ t('quality.standards.search') }}</CompatButton>
-        <CompatButton :icon="Refresh" @click="handleRefresh">{{ t('quality.standards.reset') }}</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">{{ t('quality.standards.search') }}</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">{{ t('quality.standards.reset') }}</CompatButton>
       </div>
 
-      <CompatTable :data="filteredData" v-loading="loading" :empty-text="t('quality.standards.noData')" stripe border style="width: 100%">
+      <CompatTable :data="filteredData" :loading="loading" :empty-text="t('quality.standards.noData')" stripe border style="width: 100%">
         <CompatTableColumn prop="itemCode" :label="t('quality.standards.code')" width="120" />
         <CompatTableColumn prop="itemName" :label="t('quality.standards.inspectionItem')" min-width="150" show-overflow-tooltip />
         <CompatTableColumn :label="t('quality.inspectionStage.version')" width="110">
@@ -475,7 +474,7 @@ const filteredData = computed(() => {
         </CompatTableColumn>
         <CompatTableColumn prop="isRequired" :label="t('quality.standards.required')" width="70" align="center">
           <template #default="{ row }">
-            <CompatIcon v-if="row.isRequired" color="#67C23A"><Check /></CompatIcon>
+            <CompatIcon v-if="row.isRequired" color="var(--cs-success)" icon="i-lucide-check" />
             <span v-else>-</span>
           </template>
         </CompatTableColumn>
@@ -640,31 +639,19 @@ const filteredData = computed(() => {
 
   .stat-label {
     font-size: 14px;
-    color: #909399;
+    color: var(--cs-muted);
     margin-top: 8px;
   }
 
-  &.success .stat-value { color: #67c23a; }
-  &.warning .stat-value { color: #e6a23c; }
-  &.danger .stat-value { color: #f56c6c; }
+  &.success .stat-value { color: var(--cs-success); }
+  &.warning .stat-value { color: var(--cs-warning); }
+  &.danger .stat-value { color: var(--cs-danger); }
 }
 
 .page-card {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
-  }
 }
 
 .card-header {
@@ -680,12 +667,12 @@ const filteredData = computed(() => {
     .page-title {
       font-size: 16px;
       font-weight: 600;
-      color: var(--text-color-primary, #303133);
+      color: var(--cs-text);
     }
 
     .data-count {
       font-size: 13px;
-      color: var(--text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
 }
@@ -697,15 +684,11 @@ const filteredData = computed(() => {
   flex-wrap: wrap;
 }
 
-.el-table {
-  flex: 1;
-}
-
 .pagination-wrapper {
   display: flex;
   justify-content: flex-end;
   padding-top: 16px;
-  border-top: 1px solid var(--border-color-lighter, #ebeef5);
+  border-top: 1px solid var(--cs-border);
   margin-top: 16px;
 }
 

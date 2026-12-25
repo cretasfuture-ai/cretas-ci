@@ -3,9 +3,9 @@
   <div class="trigger-chain-designer">
     <div v-for="chain in chains" :key="chain.chainCode" class="chain-card">
       <div class="chain-header">
-        <el-switch v-model="chain.enabled" @change="saveChain(chain)" />
+        <CompatSwitch v-model="chain.enabled" @change="saveChain(chain)" />
         <strong>{{ chain.chainCode }}</strong>
-        <el-tag size="small" type="info">{{ chain.eventType }}</el-tag>
+        <CompatTag size="small" type="info">{{ chain.eventType }}</CompatTag>
         <span class="chain-desc">{{ chain.description }}</span>
       </div>
 
@@ -20,17 +20,17 @@
           @drop="dropStep(chain, idx)"
         >
           <span class="step-order">{{ step.order }}</span>
-          <el-switch v-model="step.enabled" size="small" />
-          <el-select v-model="step.tool" size="small" filterable style="width:200px">
-            <el-option v-for="t in toolNames" :key="t" :label="t" :value="t" />
-          </el-select>
-          <el-input v-model="step.condition" size="small" placeholder="条件 (always)" style="width:180px" />
-          <el-button link type="danger" size="small" @click="removeStep(chain, idx)">删除</el-button>
+          <CompatSwitch v-model="step.enabled" size="small" />
+          <CompatSelect v-model="step.tool" size="small" filterable style="width:200px">
+            <CompatOption v-for="t in toolNames" :key="t" :label="t" :value="t" />
+          </CompatSelect>
+          <CompatInput v-model="step.condition" size="small" placeholder="条件 (always)" style="width:180px" />
+          <CompatButton link type="danger" size="small" @click="removeStep(chain, idx)">删除</CompatButton>
         </div>
       </div>
 
-      <el-button size="small" @click="addStep(chain)">+ 添加步骤</el-button>
-      <el-button size="small" type="primary" @click="saveChain(chain)">保存</el-button>
+      <CompatButton size="small" @click="addStep(chain)">+ 添加步骤</CompatButton>
+      <CompatButton size="small" type="primary" @click="saveChain(chain)">保存</CompatButton>
     </div>
   </div>
 </template>
@@ -38,8 +38,11 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { getTriggerChains, setTriggerChain, getToolConfigs } from '@/api/canvasApi'
-import { ElMessage } from 'element-plus'
+import { CompatButton, CompatInput, CompatOption, CompatSelect, CompatSwitch, CompatTag } from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import type { TriggerChain, TriggerStep } from '@/types/canvas'
+
+const { notify } = usePlatformAFeedback()
 
 const props = defineProps<{ factoryId: string }>()
 
@@ -77,7 +80,7 @@ function dropStep(chain: TriggerChain, targetIdx: number) {
 async function saveChain(chain: TriggerChain) {
   try {
     await setTriggerChain(props.factoryId, chain.chainCode, chain)
-    ElMessage.success(`触发链 ${chain.chainCode} 已保存`)
+    notify.success(`触发链 ${chain.chainCode} 已保存`)
   } catch (e) {
     // Interceptor shows specific toast; dedupe fallback
     console.error('[失败]', e);

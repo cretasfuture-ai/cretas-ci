@@ -15,15 +15,15 @@
     <!-- Toolbar -->
     <div class="toolbar">
       <div class="filter-chips">
-        <el-tag
+        <CompatTag
           :type="statusFilter === undefined ? 'primary' : 'info'"
           :effect="statusFilter === undefined ? 'dark' : 'plain'"
           class="chip"
           @click="setFilter(undefined)"
         >
           全部
-        </el-tag>
-        <el-tag
+        </CompatTag>
+        <CompatTag
           v-for="s in (['OPEN', 'ACKNOWLEDGED', 'RESOLVED'] as AlertEventStatus[])"
           :key="s"
           :type="statusFilter === s ? 'primary' : 'info'"
@@ -32,49 +32,49 @@
           @click="setFilter(s)"
         >
           {{ ALERT_EVENT_STATUS_LABELS[s] }}
-        </el-tag>
+        </CompatTag>
       </div>
 
-      <el-button :icon="Refresh" circle plain @click="loadEvents" :loading="loading" />
+      <CompatButton icon="i-lucide-refresh-cw" circle plain @click="loadEvents" :loading="loading" />
     </div>
 
     <!-- Table -->
-    <el-table
+    <CompatTable
       :data="events"
-      v-loading="loading"
+      :loading="loading"
       empty-text="暂无告警事件"
       style="margin-top: 12px"
       stripe
     >
-      <el-table-column prop="createdAt" label="触发时间" width="170">
+      <CompatTableColumn prop="createdAt" label="触发时间" width="170">
         <template #default="{ row }">
           <span>{{ formatTime(row.createdAt) }}</span>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="状态" width="90">
+      <CompatTableColumn label="状态" width="90">
         <template #default="{ row }">
-          <el-tag
+          <CompatTag
             :type="ALERT_EVENT_STATUS_TYPES[row.status as AlertEventStatus]"
             size="small"
           >
             {{ ALERT_EVENT_STATUS_LABELS[row.status as AlertEventStatus] || row.status }}
-          </el-tag>
+          </CompatTag>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="严重度" width="80">
+      <CompatTableColumn label="严重度" width="80">
         <template #default="{ row }">
-          <el-tag
+          <CompatTag
             :type="ALERT_SEVERITY_TYPES[row.severity as AlertSeverity]"
             size="small"
           >
             {{ ALERT_SEVERITY_LABELS[row.severity as AlertSeverity] || row.severity }}
-          </el-tag>
+          </CompatTag>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column prop="message" label="事件描述" min-width="240">
+      <CompatTableColumn prop="message" label="事件描述" min-width="240">
         <template #default="{ row }">
           <div>{{ row.message }}</div>
           <div v-if="row.businessEntityType" class="entity-line">
@@ -82,9 +82,9 @@
             <code v-if="row.businessEntityId" class="entity-id">{{ row.businessEntityId }}</code>
           </div>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="处理人" width="160">
+      <CompatTableColumn label="处理人" width="160">
         <template #default="{ row }">
           <div v-if="row.ackedByUserId" class="actor-line">
             <span class="muted">确认:</span> user#{{ row.ackedByUserId }}
@@ -96,40 +96,40 @@
           </div>
           <span v-if="!row.ackedByUserId && !row.resolvedByUserId" class="muted">—</span>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="操作" width="170" fixed="right">
+      <CompatTableColumn label="操作" width="170" fixed="right">
         <template #default="{ row }">
-          <el-button
+          <CompatButton
             v-if="row.status === 'OPEN'"
             type="primary"
             link
             size="small"
-            :icon="Check"
+            icon="i-lucide-check"
             :loading="actionId === row.id"
             @click="onAck(row)"
           >
             确认
-          </el-button>
-          <el-button
+          </CompatButton>
+          <CompatButton
             v-if="row.status === 'OPEN' || row.status === 'ACKNOWLEDGED'"
             type="success"
             link
             size="small"
-            :icon="CircleCheck"
+            icon="i-lucide-circle-check"
             :loading="actionId === row.id"
             @click="onResolve(row)"
           >
             解决
-          </el-button>
+          </CompatButton>
           <span v-if="row.status === 'RESOLVED'" class="muted">已完结</span>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
     <!-- Pagination -->
     <div class="pagination-bar">
-      <el-pagination
+      <CompatPagination
         v-model:current-page="pageOneBased"
         v-model:page-size="pageSize"
         :page-sizes="[10, 20, 50, 100]"
@@ -145,8 +145,14 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { Check, CircleCheck, Refresh } from '@element-plus/icons-vue'
+import {
+  CompatButton,
+  CompatPagination,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import {
   listAlertEvents,
   acknowledgeAlertEvent,
@@ -161,6 +167,8 @@ import {
 } from '@/api/alertRuleApi'
 
 // ==================== Props ====================
+
+const { notify, confirmBox } = usePlatformAFeedback()
 
 const props = defineProps<{
   factoryId: string
@@ -211,7 +219,7 @@ async function loadEvents() {
 
 async function onAck(event: AlertEvent) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认告警 "${event.message}" ?\n\n` +
         `确认后状态变为 ACKNOWLEDGED, 表示你已看到此告警, 后续处理.`,
       '确认告警',
@@ -225,7 +233,7 @@ async function onAck(event: AlertEvent) {
   try {
     const res = await acknowledgeAlertEvent(props.factoryId, event.id)
     if (res.success) {
-      ElMessage.success('已确认')
+      notify.success('已确认')
       await loadEvents()
     }
   } catch (e) {
@@ -237,7 +245,7 @@ async function onAck(event: AlertEvent) {
 
 async function onResolve(event: AlertEvent) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `标记告警 "${event.message}" 为已解决?\n\n` +
         `解决后告警将归档, 不再出现在 OPEN 列表.`,
       '解决告警',
@@ -251,7 +259,7 @@ async function onResolve(event: AlertEvent) {
   try {
     const res = await resolveAlertEvent(props.factoryId, event.id)
     if (res.success) {
-      ElMessage.success('已解决')
+      notify.success('已解决')
       await loadEvents()
     }
   } catch (e) {

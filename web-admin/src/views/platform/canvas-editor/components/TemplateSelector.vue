@@ -18,21 +18,24 @@
         </div>
       </div>
     </div>
-    <el-button
+    <CompatButton
       type="primary"
       :disabled="!selected"
       @click="apply"
       style="margin-top:12px"
     >
       应用模板: {{ selected || '未选择' }}
-    </el-button>
+    </CompatButton>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { getTemplates, applyTemplate } from '@/api/canvasApi'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { CompatButton } from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
+
+const { notify, confirmBox } = usePlatformAFeedback()
 
 const props = defineProps<{ factoryId: string }>()
 const emit = defineEmits<{ applied: [] }>()
@@ -46,12 +49,12 @@ async function load() {
 }
 
 async function apply() {
-  await ElMessageBox.confirm(
+  await confirmBox(
     `确定将模板 "${selected.value}" 应用到当前工厂？这会覆盖现有模块配置。`,
     '应用模板'
   )
   await applyTemplate(props.factoryId, selected.value)
-  ElMessage.success('模板已应用')
+  notify.success('模板已应用')
   emit('applied')
 }
 

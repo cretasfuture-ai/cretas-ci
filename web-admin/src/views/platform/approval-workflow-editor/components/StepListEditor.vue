@@ -23,7 +23,20 @@
  */
 import { i18n } from '@/i18n'
 import { computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatTag,
+} from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import type {
   ApprovalDirectory,
   ApprovalRoleDirectoryItem,
@@ -45,6 +58,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:steps', steps: ApprovalStep[]): void
 }>()
+const { notify } = usePlatformAFeedback()
 
 const roles = computed<ApprovalRoleDirectoryItem[]>(() => props.directory?.roles ?? [])
 const users = computed<ApprovalUserDirectoryItem[]>(() => props.directory?.users ?? [])
@@ -124,7 +138,7 @@ function canRemove(index: number): boolean {
 
 function removeStep(index: number) {
   if (!canRemove(index)) {
-    ElMessage.warning('审批流至少要保留一个审批步骤')
+    notify.warning('审批流至少要保留一个审批步骤')
     return
   }
   commit(props.steps.filter((_, i) => i !== index))
@@ -184,12 +198,12 @@ function approverSummary(step: ApprovalStep): string {
         </p>
       </div>
       <div class="sl-head-meta">
-        <el-tag v-if="decisionLabel" type="info" effect="plain">{{ decisionLabel }}</el-tag>
+        <CompatTag v-if="decisionLabel" type="info" effect="plain">{{ decisionLabel }}</CompatTag>
         <span>{{ approvalStepCount }} 级审批</span>
       </div>
     </header>
 
-    <el-alert
+    <CompatAlert
       v-if="directoryError"
       type="error"
       :closable="false"
@@ -215,9 +229,9 @@ function approverSummary(step: ApprovalStep): string {
           <span v-if="index < steps.length - 1" class="sl-line" />
         </div>
 
-        <el-card shadow="never" class="sl-card" :class="{ cc: step.type === 'cc' }">
+        <UCard class="sl-card" :class="{ cc: step.type === 'cc' }">
           <div class="sl-card-head">
-            <el-input
+            <CompatInput
               :model-value="step.label"
               :disabled="readOnly"
               class="sl-label-input"
@@ -226,35 +240,35 @@ function approverSummary(step: ApprovalStep): string {
               show-word-limit
               @update:model-value="(v: string) => patchStep(index, { label: v })"
             />
-            <el-tag :type="step.type === 'cc' ? 'info' : 'primary'" effect="plain">
+            <CompatTag :type="step.type === 'cc' ? 'info' : 'primary'" effect="plain">
               {{ step.type === 'cc' ? '抄送' : '审批' }}
-            </el-tag>
+            </CompatTag>
             <div class="sl-card-actions">
-              <el-button text :disabled="readOnly || index === 0" @click="move(index, -1)">
+              <CompatButton text :disabled="readOnly || index === 0" @click="move(index, -1)">
                 上移
-              </el-button>
-              <el-button
+              </CompatButton>
+              <CompatButton
                 text
                 :disabled="readOnly || index === steps.length - 1"
                 @click="move(index, 1)"
               >
                 下移
-              </el-button>
-              <el-button
+              </CompatButton>
+              <CompatButton
                 text
                 type="danger"
                 :disabled="readOnly || !canRemove(index)"
                 @click="removeStep(index)"
               >
                 删除
-              </el-button>
+              </CompatButton>
             </div>
           </div>
 
-          <el-form label-position="top" class="sl-form">
+          <CompatForm label-position="top" class="sl-form">
             <div class="sl-form-row">
-              <el-form-item v-if="!singleSigner" :label="step.type === 'cc' ? '抄送角色' : '审批角色'">
-                <el-select
+              <CompatFormItem v-if="!singleSigner" :label="step.type === 'cc' ? '抄送角色' : '审批角色'">
+                <CompatSelect
                   :model-value="step.approver.roles"
                   multiple
                   filterable
@@ -267,17 +281,17 @@ function approverSummary(step: ApprovalStep): string {
                   class="sl-select"
                   @update:model-value="(v: string[]) => patchApprover(index, { roles: v })"
                 >
-                  <el-option
+                  <CompatOption
                     v-for="r in roles"
                     :key="r.name"
                     :label="r.department ? `${r.displayName}（${r.department}）` : r.displayName"
                     :value="r.name"
                   />
-                </el-select>
-              </el-form-item>
+                </CompatSelect>
+              </CompatFormItem>
 
-              <el-form-item :label="step.type === 'cc' ? '抄送指定人员' : '指定审批人'">
-                <el-select
+              <CompatFormItem :label="step.type === 'cc' ? '抄送指定人员' : '指定审批人'">
+                <CompatSelect
                   :model-value="selectedUsers(step)"
                   :multiple="!singleSigner"
                   filterable
@@ -290,43 +304,43 @@ function approverSummary(step: ApprovalStep): string {
                   class="sl-select"
                   @update:model-value="updateUsers(index, $event)"
                 >
-                  <el-option
+                  <CompatOption
                     v-for="u in users"
                     :key="u.id"
                     :label="userLabel(u)"
                     :value="String(u.id)"
                   />
-                </el-select>
-              </el-form-item>
+                </CompatSelect>
+              </CompatFormItem>
             </div>
 
             <div v-if="step.type === 'approval'" class="sl-form-row">
-              <el-form-item v-if="!singleSigner" label="多人时怎么算通过">
-                <el-radio-group
+              <CompatFormItem v-if="!singleSigner" label="多人时怎么算通过">
+                <CompatRadioGroup
                   :model-value="step.mode ?? 'or'"
                   :disabled="readOnly"
-                  @update:model-value="(v: 'or' | 'and') => patchStep(index, { mode: v })"
+                  @update:model-value="(v) => patchStep(index, { mode: v as 'or' | 'and' })"
                 >
-                  <el-radio-button value="or">任一人通过即可</el-radio-button>
-                  <el-radio-button value="and">全部通过才算</el-radio-button>
-                </el-radio-group>
-              </el-form-item>
+                  <CompatRadioButton value="or">任一人通过即可</CompatRadioButton>
+                  <CompatRadioButton value="and">全部通过才算</CompatRadioButton>
+                </CompatRadioGroup>
+              </CompatFormItem>
 
-              <el-form-item label="没有审批人时">
-                <el-radio-group
+              <CompatFormItem label="没有审批人时">
+                <CompatRadioGroup
                   :model-value="step.emptyAction ?? 'pass'"
                   :disabled="readOnly || singleSigner"
-                  @update:model-value="(v: 'pass' | 'block') => patchStep(index, { emptyAction: v })"
+                  @update:model-value="(v) => patchStep(index, { emptyAction: v as 'pass' | 'block' })"
                 >
-                  <el-radio-button v-if="!singleSigner" value="pass">自动通过</el-radio-button>
-                  <el-radio-button value="block">停在这一步</el-radio-button>
-                </el-radio-group>
-              </el-form-item>
+                  <CompatRadioButton v-if="!singleSigner" value="pass">自动通过</CompatRadioButton>
+                  <CompatRadioButton value="block">停在这一步</CompatRadioButton>
+                </CompatRadioGroup>
+              </CompatFormItem>
             </div>
 
             <div v-if="step.type === 'approval'" class="sl-form-row">
-              <el-form-item label="超时多久没人审（小时，留空=不限时）">
-                <el-input-number
+              <CompatFormItem label="超时多久没人审（小时，留空=不限时）">
+                <CompatInputNumber
                   :model-value="step.timeoutMinutes == null ? undefined : step.timeoutMinutes / 60"
                   :min="1"
                   :max="720"
@@ -336,10 +350,10 @@ function approverSummary(step: ApprovalStep): string {
                   @update:model-value="(v: number | undefined) =>
                     patchStep(index, { timeoutMinutes: v == null ? undefined : Math.round(v * 60) })"
                 />
-              </el-form-item>
+              </CompatFormItem>
 
-              <el-form-item v-if="!singleSigner" label="超时转派给谁">
-                <el-select
+              <CompatFormItem v-if="!singleSigner" label="超时转派给谁">
+                <CompatSelect
                   :model-value="step.delegateUserId ?? ''"
                   filterable
                   clearable
@@ -354,26 +368,26 @@ function approverSummary(step: ApprovalStep): string {
                     })
                   }"
                 >
-                  <el-option
+                  <CompatOption
                     v-for="u in users"
                     :key="u.id"
                     :label="userLabel(u)"
                     :value="String(u.id)"
                   />
-                </el-select>
-              </el-form-item>
+                </CompatSelect>
+              </CompatFormItem>
             </div>
-          </el-form>
+          </CompatForm>
 
           <p class="sl-summary" :class="{ warn: approverSummary(step).startsWith('⚠️') }">
             {{ approverSummary(step) }}
           </p>
-        </el-card>
+        </UCard>
       </div>
 
       <div class="sl-add-row">
-        <el-button v-if="!singleSigner || !approvalStepCount" :disabled="readOnly" @click="addStep('approval')">+ 加一级审批</el-button>
-        <el-button v-if="!singleSigner" :disabled="readOnly" @click="addStep('cc')">+ 加一个抄送</el-button>
+        <CompatButton v-if="!singleSigner || !approvalStepCount" :disabled="readOnly" @click="addStep('approval')">+ 加一级审批</CompatButton>
+        <CompatButton v-if="!singleSigner" :disabled="readOnly" @click="addStep('cc')">+ 加一个抄送</CompatButton>
       </div>
 
       <div class="sl-terminal sl-end">
@@ -402,7 +416,7 @@ function approverSummary(step: ApprovalStep): string {
   padding: 20px 24px 32px;
   overflow-y: auto;
   height: 100%;
-  background: var(--el-bg-color-page, #f5f7fa);
+  background: var(--cs-surface-subtle);
 }
 
 .sl-head {
@@ -552,7 +566,7 @@ function approverSummary(step: ApprovalStep): string {
   flex-wrap: wrap;
 }
 
-.sl-form-row > .el-form-item {
+.sl-form-row > * {
   flex: 1 1 260px;
   margin-bottom: 12px;
 }

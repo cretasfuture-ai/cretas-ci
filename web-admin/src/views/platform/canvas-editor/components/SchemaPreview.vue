@@ -3,8 +3,8 @@
   <div class="schema-preview">
     <div class="preview-header">
       <h4>配置预览</h4>
-      <el-button size="small" @click="refresh">刷新</el-button>
-      <el-button size="small" @click="copy">复制 JSON</el-button>
+      <CompatButton size="small" @click="refresh">刷新</CompatButton>
+      <CompatButton size="small" @click="copy">复制 JSON</CompatButton>
     </div>
     <pre class="json-view"><code>{{ formattedJson }}</code></pre>
   </div>
@@ -13,7 +13,10 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useConfigStore } from '@/store/modules/config'
-import { ElMessage } from 'element-plus'
+import { CompatButton } from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
+
+const { notify } = usePlatformAFeedback()
 
 const props = defineProps<{
   factoryId: string
@@ -34,7 +37,7 @@ async function refresh() {
 
 function copy() {
   navigator.clipboard.writeText(formattedJson.value)
-  ElMessage.success('已复制到剪贴板')
+  notify.success('已复制到剪贴板')
 }
 
 watch(() => props.moduleCode, refresh)

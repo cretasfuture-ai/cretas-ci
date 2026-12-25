@@ -4,13 +4,13 @@
       <span class="promo-name">
         <strong>{{ draft.label }}</strong>
         <code>{{ draft.naturalKey }}</code>
-        <el-tag size="small" effect="plain" disable-transitions>草稿 {{ draft.status }}</el-tag>
+        <CompatTag size="small" effect="plain" disable-transitions>草稿 {{ draft.status }}</CompatTag>
       </span>
 
-      <el-tag v-if="promoted" type="success" size="small" disable-transitions data-testid="promo-done">
+      <CompatTag v-if="promoted" type="success" size="small" disable-transitions data-testid="promo-done">
         已转正 · 正式记录 {{ promoted.liveTargetId }}
-      </el-tag>
-      <el-button
+      </CompatTag>
+      <CompatButton
         v-else
         size="small"
         type="primary"
@@ -18,7 +18,7 @@
         :loading="previewing"
         data-testid="promo-start"
         @click="runPreview"
-      >{{ actionLabel }}</el-button>
+      >{{ actionLabel }}</CompatButton>
     </div>
 
     <!-- 预览卡片: 写入前把效果和字段摆出来 -->
@@ -37,9 +37,9 @@
           <dd>{{ row.value }}</dd>
         </template>
       </dl>
-      <el-form-item v-if="capabilityId === 'materials' && preview.after?.['classification.packagingCategory'] === true" label="含税采购参考价">
-        <el-input-number v-model="taxIncludedUnitPrice" :min="preview.action === 'UPDATE' ? 0.0001 : 0.01" :precision="preview.action === 'UPDATE' ? 4 : 2" :step="0.01" placeholder="留空则保留现有价格" data-testid="promo-material-price" @change="materialPriceChanged" />
-      </el-form-item>
+      <CompatFormItem v-if="capabilityId === 'materials' && preview.after?.['classification.packagingCategory'] === true" label="含税采购参考价">
+        <CompatInputNumber v-model="taxIncludedUnitPrice" :min="preview.action === 'UPDATE' ? 0.0001 : 0.01" :precision="preview.action === 'UPDATE' ? 4 : 2" :step="0.01" placeholder="留空则保留现有价格" data-testid="promo-material-price" @change="materialPriceChanged" />
+      </CompatFormItem>
 
       <label v-for="choice in packagingChoices" :key="choice.workflowPortId">
         {{ choice.label }} · 包装角色
@@ -60,8 +60,9 @@
         </li>
       </ul>
 
-      <el-alert
+      <CompatAlert
         v-if="stale"
+        class="promo-alert"
         type="warning" :closable="false" show-icon
         data-testid="promo-stale"
         :title="staleMessage"
@@ -69,26 +70,26 @@
       />
 
       <div class="promo-actions">
-        <el-button
+        <CompatButton
           type="warning"
           :disabled="!canExecute"
           :loading="executing"
           :data-key-ready="idempotencyKey ? 'true' : 'false'"
           data-testid="promo-execute"
           @click="confirmExecute"
-        >{{ actionLabel }}</el-button>
-        <el-button v-if="stale" data-testid="promo-repreview" :loading="previewing" @click="runPreview">重新预览</el-button>
+        >{{ actionLabel }}</CompatButton>
+        <CompatButton v-if="stale" data-testid="promo-repreview" :loading="previewing" @click="runPreview">重新预览</CompatButton>
         <small v-if="blockers.length" class="promo-hint">有 {{ blockers.length }} 个阻断项，处理后重新预览才能转正</small>
         <small v-else-if="keyError" class="promo-hint">{{ keyError }}</small>
       </div>
     </section>
 
-    <el-alert v-if="error" type="error" :closable="false" show-icon data-testid="promo-error"
+    <CompatAlert v-if="error" class="promo-alert" type="error" :closable="false" show-icon data-testid="promo-error"
               :title="error" :description="errorNextStep ? `下一步：${errorNextStep}` : undefined" />
 
     <div v-if="receipt" class="promo-receipt" data-testid="promo-receipt">
       已转正为正式{{ noun }}，正式记录 <code>{{ receipt.liveTargetId }}</code>
-      <el-tag v-if="receipt.replayed" type="info" size="small" disable-transitions>重复提交，沿用已转正的那一条</el-tag>
+      <CompatTag v-if="receipt.replayed" type="info" size="small" disable-transitions>重复提交，沿用已转正的那一条</CompatTag>
     </div>
   </div>
 </template>
@@ -99,7 +100,14 @@
  * → 执行(带预览摘要 + 固定幂等键) → 回执。已转正的只显示「已转正 · 正式记录 X」。
  */
 import { computed, ref, watch } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatFormItem,
+  CompatInputNumber,
+  CompatTag,
+} from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import type { WrittenDraft } from '@/api/factoryBlueprintDraftApi'
 import {
   executePromotion,
@@ -136,6 +144,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ (e: 'changed'): void }>()
+const { confirmBox } = usePlatformAFeedback()
 
 const noun = computed(() => promotionNoun(props.capabilityId))
 const actionLabel = computed(() => promotionActionLabel(props.capabilityId, preview.value?.action))
@@ -235,7 +244,7 @@ async function runPreview() {
 async function confirmExecute() {
   if (!canExecute.value || !preview.value?.promotionPreviewDigest) return
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       promotionConfirmText(props.capabilityId, props.factoryName, props.factoryId, props.draft.label, preview.value?.action),
       actionLabel.value,
       { type: 'warning', confirmButtonText: actionLabel.value, cancelButtonText: '先不转正' }
@@ -292,5 +301,5 @@ async function confirmExecute() {
 .promo-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .promo-hint { color: var(--el-text-color-secondary); }
 .promo-receipt { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-.promo :deep(.el-alert) { margin-top: 8px; }
+.promo-alert { margin-top: 8px; }
 </style>

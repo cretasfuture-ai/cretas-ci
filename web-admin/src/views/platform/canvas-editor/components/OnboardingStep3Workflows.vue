@@ -7,20 +7,22 @@
       <div v-for="mod in modules" :key="mod" class="workflow-card">
         <div class="wf-header">
           <span class="wf-name">{{ moduleNames[mod] || mod }}</span>
- <el-tag size="small" type="success"> 就绪</el-tag>
+ <CompatTag size="small" type="success"> 就绪</CompatTag>
         </div>
         <div class="wf-preview">
           <span v-for="(state, i) in getStates(mod)" :key="i" class="wf-state">
             {{ state }}<span v-if="i < getStates(mod).length - 1"> → </span>
           </span>
         </div>
-        <el-button link size="small" type="primary">编辑流程</el-button>
+        <CompatButton link size="small" type="primary">编辑流程</CompatButton>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { CompatButton, CompatTag } from '@/components/compat'
+
 defineProps<{ factoryId: string; modules: string[] }>()
 
 const moduleNames: Record<string, string> = {

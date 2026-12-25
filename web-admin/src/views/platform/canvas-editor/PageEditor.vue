@@ -2,7 +2,7 @@
   <div class="page-editor">
     <div class="editor-palette">
       <FieldPalette @field-added="onFieldAdded" />
-      <el-divider />
+      <CompatDivider />
       <TabLayoutEditor v-model="tabLayout" />
     </div>
 
@@ -15,30 +15,31 @@
     </div>
 
     <div class="editor-right">
-      <el-tabs v-model="rightTab" class="right-tabs">
-        <el-tab-pane label="属性" name="properties">
+      <CompatTabs v-model="rightTab" class="right-tabs">
+        <CompatTabPane label="属性" name="properties">
           <FieldPropertyDrawer
             v-if="selectedField"
             :field="(selectedField as unknown as EffectiveField)"
             @update="onFieldPropertyUpdate"
           />
-          <el-empty v-else description="点击字段编辑属性" :image-size="60" />
-        </el-tab-pane>
-        <el-tab-pane label="预览" name="preview">
+          <CompatEmpty v-else description="点击字段编辑属性" :image-size="60" />
+        </CompatTabPane>
+        <CompatTabPane label="预览" name="preview">
           <PreviewPanel
             :module-code="moduleCode"
             :factory-id="factoryId"
             :config="previewConfig"
           />
-        </el-tab-pane>
-      </el-tabs>
+        </CompatTabPane>
+      </CompatTabs>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { CompatDivider, CompatEmpty, CompatTabPane, CompatTabs } from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import FieldPalette from './components/FieldPalette.vue'
 import FormCanvas from './components/FormCanvas.vue'
 import TabLayoutEditor from './components/TabLayoutEditor.vue'
@@ -48,6 +49,8 @@ import { usePageEditor } from './composables/usePageEditor'
 import { getDynamicFields, createDynamicField, deleteDynamicField } from '@/api/canvasApi'
 import type { DynamicField } from '@/types/canvas'
 import type { EffectiveField } from '@/types/config'
+
+const { notify } = usePlatformAFeedback()
 
 const props = defineProps<{
   moduleCode: string
@@ -96,9 +99,9 @@ async function onFieldAdded(field: Partial<DynamicField>) {
     const { data } = await createDynamicField(props.factoryId, field)
     dynamicFields.value.push(data)
     setDirty()
-    ElMessage.success(`已添加字段: ${field.label}`)
+    notify.success(`已添加字段: ${field.label}`)
   } catch (e) {
-    ElMessage.error('添加字段失败')
+    notify.error('添加字段失败')
   }
 }
 
@@ -109,9 +112,9 @@ async function onRemoveField(index: number) {
       await deleteDynamicField(props.factoryId, field.fieldCode, props.moduleCode)
       dynamicFields.value = dynamicFields.value.filter(f => f.fieldCode !== field.fieldCode)
       setDirty()
-      ElMessage.success('已移除字段')
+      notify.success('已移除字段')
     } catch (e) {
-      ElMessage.error('移除字段失败')
+      notify.error('移除字段失败')
     }
   }
 }
@@ -122,7 +125,7 @@ function onFieldPropertyUpdate(_updated: any) {
 </script>
 
 <style scoped>
-.page-editor { display: flex; height: 100%; gap: 1px; background: #ebeef5; }
+.page-editor { display: flex; height: 100%; gap: 1px; background: var(--cs-border); }
 .editor-palette { width: 240px; background: #fff; overflow-y: auto; flex-shrink: 0; }
 .editor-canvas { flex: 1; background: #fafafa; overflow-y: auto; }
 .editor-right { width: 320px; background: #fff; overflow-y: auto; flex-shrink: 0; }

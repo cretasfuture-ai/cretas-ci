@@ -51,6 +51,34 @@ const stubs = {
     props: ['modelValue'], emits: ['update:modelValue'],
     template: '<label><input type="checkbox" :checked="modelValue" @change="$emit(\'update:modelValue\', $event.target.checked)" /><slot /></label>',
   },
+  CompatInput: {
+    props: ['modelValue', 'maxlength', 'placeholder', 'inputmode'], emits: ['update:modelValue', 'change', 'blur'],
+    template: '<input :value="modelValue" :maxlength="maxlength" :placeholder="placeholder" :inputmode="inputmode" @input="$emit(\'update:modelValue\', $event.target.value)" @change="$emit(\'change\', $event.target.value)" @blur="$emit(\'blur\', $event)" />',
+  },
+  CompatSelect: {
+    props: ['modelValue'], emits: ['update:modelValue'],
+    template: '<select :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"><option value=""></option><slot /></select>',
+  },
+  CompatOption: { props: ['label', 'value'], template: '<option :value="value">{{ label }}</option>' },
+  CompatRadioGroup: {
+    props: ['modelValue'], emits: ['update:modelValue'],
+    provide() {
+      return { radioGroup: { set: (v: unknown) => (this as unknown as { $emit: (e: string, v: unknown) => void }).$emit('update:modelValue', v) } }
+    },
+    template: '<div class="radio-group"><slot /></div>',
+  },
+  CompatRadioButton: {
+    props: ['value'], inject: ['radioGroup'],
+    template: '<button class="radio" @click="radioGroup.set(value)"><slot /></button>',
+  },
+  CompatDatePicker: {
+    props: ['modelValue', 'valueFormat'], emits: ['update:modelValue'],
+    template: '<input class="date" :data-format="valueFormat" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+  },
+  CompatCheckbox: {
+    props: ['modelValue'], emits: ['update:modelValue'],
+    template: '<label><input type="checkbox" :checked="modelValue" @change="$emit(\'update:modelValue\', $event.target.checked)" /><slot /></label>',
+  },
 }
 
 const field = (path: string, over: Record<string, unknown> = {}) => ({

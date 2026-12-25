@@ -1,6 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCheckbox,
+  CompatCheckboxGroup,
+  CompatEmpty,
+  CompatInput,
+  CompatSkeleton,
+  CompatSwitch,
+  CompatTabPane,
+  CompatTabs,
+  CompatTag,
+} from '@/components/compat';
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback';
 import { useRouter } from 'vue-router';
 import { configurableMenuConfig, type MenuItem } from '@/components/layout/menuConfig';
 import { getFactoryModuleMenuOptions } from '@/components/layout/factoryMenuVisibility';
@@ -18,6 +31,7 @@ import FactorySecrecyPanel from '@/components/FactorySecrecyPanel.vue';
 import FactoryIntegrationsPanel from '@/components/FactoryIntegrationsPanel.vue';
 
 const router = useRouter();
+const { notify } = usePlatformAFeedback();
 const factoryView = usePlatformFactoryContextStore();
 const factories = ref<PlatformFactory[]>([]);
 const selectedFactoryId = ref('');
@@ -102,9 +116,9 @@ async function saveModule(module: FactoryMenuModule): Promise<void> {
     const response = await updateFactoryMenuConfig(targetFactoryId, module.moduleId, snapshot);
     if (!response.success) throw new Error(response.message || '菜单配置保存失败');
     if (selectedFactoryId.value === targetFactoryId) await loadMenuConfig(targetFactoryId);
-    ElMessage.success('菜单显示配置已保存并回读');
+    notify.success('菜单显示配置已保存并回读');
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '菜单配置保存失败');
+    notify.error(error instanceof Error ? error.message : '菜单配置保存失败');
     if (selectedFactoryId.value === targetFactoryId) await loadMenuConfig(targetFactoryId);
   } finally {
     savingModule.value = null;
@@ -116,7 +130,7 @@ async function enterReadOnly(factory: PlatformFactory): Promise<void> {
     await factoryView.enterFactoryView(factory.id);
     await router.push('/dashboard');
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '无法进入工厂只读查看');
+    notify.error(error instanceof Error ? error.message : '无法进入工厂只读查看');
   }
 }
 
@@ -135,21 +149,21 @@ onMounted(() => { void loadFactories(); });
         <h2>工厂管理</h2>
         <p>选择工厂，统一调整功能开通、岗位权限、员工授权、保密设置和菜单显示。</p>
       </div>
-      <el-button v-if="factoryView.isViewingFactory" type="primary" plain @click="returnToPlatform">
+      <CompatButton v-if="factoryView.isViewingFactory" type="primary" plain @click="returnToPlatform">
         返回平台
-      </el-button>
+      </CompatButton>
     </div>
 
-    <el-alert v-if="errorMessage" :title="errorMessage" type="error" show-icon :closable="false" class="error-alert" />
+    <CompatAlert v-if="errorMessage" :title="errorMessage" type="error" show-icon :closable="false" class="error-alert" />
 
     <div class="factory-console">
-      <el-card shadow="never" class="factory-list-card">
+      <UCard variant="outline" class="factory-list-card">
         <template #header>
-          <div class="card-title"><span>工厂列表</span><el-tag type="info">{{ factories.length }}</el-tag></div>
+          <div class="card-title"><span>工厂列表</span><CompatTag type="info">{{ factories.length }}</CompatTag></div>
         </template>
-        <el-input v-model="search" clearable placeholder="按工厂名称或 ID 搜索" class="factory-search" />
-        <el-skeleton v-if="loadingFactories" :rows="5" animated />
-        <el-empty v-else-if="!filteredFactories.length" description="没有可用工厂" />
+        <CompatInput v-model="search" clearable placeholder="按工厂名称或 ID 搜索" class="factory-search" />
+        <CompatSkeleton v-if="loadingFactories" :rows="5" animated />
+        <CompatEmpty v-else-if="!filteredFactories.length" description="没有可用工厂" />
         <div v-else class="factory-list">
           <button
             v-for="factory in filteredFactories"
@@ -161,37 +175,41 @@ onMounted(() => { void loadFactories(); });
             @click="!savingModule && !accessSaving && (selectedFactoryId = factory.id)"
           >
             <span><strong>{{ factory.name }}</strong><small>{{ factory.id }}</small></span>
-            <el-tag v-if="factory.isActive === false" type="info" size="small">停用</el-tag>
+            <CompatTag v-if="factory.isActive === false" type="info" size="small">停用</CompatTag>
           </button>
         </div>
-      </el-card>
+      </UCard>
 
-      <el-card shadow="never" class="config-card">
+      <UCard variant="outline" class="config-card">
         <template #header>
           <div class="card-title">
             <span>{{ menuConfigState?.factoryName || '选择工厂后配置菜单显示' }}</span>
-            <el-tag v-if="activeTab === 'menu' && menuConfigState" type="warning">菜单显示配置</el-tag>
+            <CompatTag v-if="activeTab === 'menu' && menuConfigState" type="warning">菜单显示配置</CompatTag>
           </div>
         </template>
-        <el-tabs v-model="activeTab" class="access-tabs">
-          <el-tab-pane label="功能开通" name="activation" :disabled="accessSaving">
+        <CompatTabs
+          :model-value="activeTab"
+          class="access-tabs"
+          @update:model-value="(name) => { activeTab = String(name) as typeof activeTab; }"
+        >
+          <CompatTabPane label="功能开通" name="activation" :disabled="accessSaving">
             <FactoryAccessPanel v-if="activeTab === 'activation'" :factory-id="selectedFactoryId" active-tab="activation" @writing-change="accessSaving = $event" />
-          </el-tab-pane>
-          <el-tab-pane label="岗位权限" name="roles" :disabled="accessSaving">
+          </CompatTabPane>
+          <CompatTabPane label="岗位权限" name="roles" :disabled="accessSaving">
             <FactoryAccessPanel v-if="activeTab === 'roles'" :factory-id="selectedFactoryId" active-tab="roles" @writing-change="accessSaving = $event" />
-          </el-tab-pane>
-          <el-tab-pane label="员工授权" name="employees" :disabled="accessSaving">
+          </CompatTabPane>
+          <CompatTabPane label="员工授权" name="employees" :disabled="accessSaving">
             <FactoryAccessPanel v-if="activeTab === 'employees'" :factory-id="selectedFactoryId" active-tab="employees" @writing-change="accessSaving = $event" />
-          </el-tab-pane>
-          <el-tab-pane label="保密设置" name="secrecy" :disabled="accessSaving">
+          </CompatTabPane>
+          <CompatTabPane label="保密设置" name="secrecy" :disabled="accessSaving">
             <FactorySecrecyPanel v-if="activeTab === 'secrecy'" :factory-id="selectedFactoryId" @writing-change="accessSaving = $event" />
-          </el-tab-pane>
-          <el-tab-pane label="外部软件" name="integrations" :disabled="accessSaving">
+          </CompatTabPane>
+          <CompatTabPane label="外部软件" name="integrations" :disabled="accessSaving">
             <FactoryIntegrationsPanel v-if="activeTab === 'integrations'" :factory-id="selectedFactoryId" @writing-change="accessSaving = $event" />
-          </el-tab-pane>
-          <el-tab-pane label="菜单显示" name="menu" :disabled="accessSaving">
-            <el-skeleton v-if="loadingConfig" :rows="8" animated />
-            <el-empty v-else-if="!menuConfigState" description="请选择左侧工厂" />
+          </CompatTabPane>
+          <CompatTabPane label="菜单显示" name="menu" :disabled="accessSaving">
+            <CompatSkeleton v-if="loadingConfig" :rows="8" animated />
+            <CompatEmpty v-else-if="!menuConfigState" description="请选择左侧工厂" />
             <div v-else class="module-list">
               <section v-for="module in menuModules" :key="module.moduleId" class="module-card">
                 <div class="module-heading">
@@ -199,32 +217,38 @@ onMounted(() => { void loadFactories(); });
                     <h3>{{ module.moduleName }}</h3>
                     <p>{{ module.configured ? '已配置显示规则' : '沿用当前显示逻辑，尚未单独配置' }}</p>
                   </div>
-                  <el-switch :model-value="module.visible" :disabled="!!savingModule" :loading="savingModule === module.moduleId" @change="(value: boolean) => { module.visible = value; saveModule(module); }" />
+                  <CompatSwitch :model-value="module.visible" :disabled="!!savingModule" :loading="savingModule === module.moduleId" @change="(value) => { module.visible = value === true; saveModule(module); }" />
                 </div>
                 <p class="module-note">关闭只隐藏网页入口，不修改模块开通、发布版本或接口权限。</p>
                 <div v-if="menuOptions(module.moduleId).length" class="menu-options">
                   <span class="options-label">隐藏网页子菜单</span>
-                  <el-checkbox-group v-model="module.disabledMenuPaths">
-                    <el-checkbox v-for="option in menuOptions(module.moduleId)" :key="option.path" :disabled="!!savingModule" :value="option.path">
+                  <CompatCheckboxGroup
+                    :model-value="module.disabledMenuPaths"
+                    class="menu-checkbox-group"
+                    @update:model-value="(vals) => { module.disabledMenuPaths = vals.map(String); }"
+                  >
+                    <CompatCheckbox v-for="option in menuOptions(module.moduleId)" :key="option.path" :disabled="!!savingModule" :value="option.path">
                       {{ option.label }}
-                    </el-checkbox>
-                  </el-checkbox-group>
-                  <el-button size="small" type="primary" plain :disabled="!!savingModule" :loading="savingModule === module.moduleId" @click="saveModule(module)">
+                    </CompatCheckbox>
+                  </CompatCheckboxGroup>
+                  <CompatButton size="small" type="primary" plain :disabled="!!savingModule" :loading="savingModule === module.moduleId" @click="saveModule(module)">
                     保存本组
-                  </el-button>
+                  </CompatButton>
                 </div>
                 <span v-else class="no-options">当前大菜单没有可配置子菜单</span>
               </section>
             </div>
-          </el-tab-pane>
-        </el-tabs>
-      </el-card>
+          </CompatTabPane>
+        </CompatTabs>
+      </UCard>
     </div>
 
-    <el-card shadow="never" class="read-only-card">
-      <div class="read-only-copy"><strong>进入指定工厂</strong><span>查看所选工厂的业务信息。当前为只读模式，可随时返回平台。</span></div>
-      <el-button v-if="selectedFactoryId" type="primary" @click="enterReadOnly(factories.find(f => f.id === selectedFactoryId)!)">进入只读查看</el-button>
-    </el-card>
+    <UCard variant="outline" class="read-only-card">
+      <div class="read-only-row">
+        <div class="read-only-copy"><strong>进入指定工厂</strong><span>查看所选工厂的业务信息。当前为只读模式，可随时返回平台。</span></div>
+        <CompatButton v-if="selectedFactoryId" type="primary" @click="enterReadOnly(factories.find(f => f.id === selectedFactoryId)!)">进入只读查看</CompatButton>
+      </div>
+    </UCard>
   </div>
 </template>
 
@@ -249,12 +273,13 @@ h2 { margin: 0 0 6px; color: #1A2332; }
 .module-heading h3 { margin: 0; font-size: 16px; }
 .module-heading p, .module-note { margin: 5px 0 0; color: #7A8599; font-size: 12px; }
 .module-note { padding-bottom: 10px; border-bottom: 1px solid #EDF2F7; }
-.menu-options { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.menu-options { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 10px; }
 .options-label { font-size: 13px; font-weight: 600; }
-.el-checkbox { display: block; margin: 0 0 6px; }
+.menu-checkbox-group { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .no-options { display: block; margin-top: 12px; color: #a0a8b5; font-size: 12px; }
-.read-only-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; }
+.read-only-card { margin-top: 16px; }
+.read-only-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .read-only-copy { display: flex; flex-direction: column; gap: 5px; }
 .read-only-copy span { color: #7A8599; font-size: 13px; }
-@media (max-width: 900px) { .factory-console { grid-template-columns: 1fr; } .read-only-card { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 900px) { .factory-console { grid-template-columns: 1fr; } .read-only-row { align-items: flex-start; flex-direction: column; } }
 </style>

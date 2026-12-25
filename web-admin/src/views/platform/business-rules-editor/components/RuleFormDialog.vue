@@ -6,14 +6,14 @@
   for actionConfigJson based on selection.
 -->
 <template>
-  <el-dialog
+  <CompatDialog
     :model-value="visible"
     :title="dialogTitle"
     width="720px"
     :close-on-click-modal="false"
     @update:model-value="$emit('update:visible', $event)"
   >
-    <el-form
+    <CompatForm
       ref="formRef"
       :model="form"
       :rules="formRules"
@@ -21,34 +21,34 @@
       label-position="right"
       size="default"
     >
-      <el-form-item label="规则代码" prop="ruleCode" required>
-        <el-input
+      <CompatFormItem label="规则代码" prop="ruleCode" required>
+        <CompatInput
           v-model="form.ruleCode"
           placeholder="po_blacklist (unique within factory)"
           :disabled="mode === 'edit'"
           maxlength="100"
         />
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item label="规则名称" prop="ruleName">
-        <el-input
+      <CompatFormItem label="规则名称" prop="ruleName">
+        <CompatInput
           v-model="form.ruleName"
           placeholder="例: 黑名单供应商拒单"
           maxlength="255"
         />
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item label="Scope" prop="scope" required>
-        <el-select v-model="form.scope" placeholder="选择规则作用域">
-          <el-option label="订单 (ORDER) — 采购/销售下单" value="ORDER" />
-          <el-option label="库存 (INVENTORY) — 库存变动" value="INVENTORY" />
-          <el-option label="客户 (CUSTOMER) — 客户更新/升级" value="CUSTOMER" />
-          <el-option label="自定义 (CUSTOM) — 其他场景" value="CUSTOM" />
-        </el-select>
-      </el-form-item>
+      <CompatFormItem label="Scope" prop="scope" required>
+        <CompatSelect v-model="form.scope" placeholder="选择规则作用域">
+          <CompatOption label="订单 (ORDER) — 采购/销售下单" value="ORDER" />
+          <CompatOption label="库存 (INVENTORY) — 库存变动" value="INVENTORY" />
+          <CompatOption label="客户 (CUSTOMER) — 客户更新/升级" value="CUSTOMER" />
+          <CompatOption label="自定义 (CUSTOM) — 其他场景" value="CUSTOM" />
+        </CompatSelect>
+      </CompatFormItem>
 
-      <el-form-item label="条件 (SpEL)" prop="conditionSpel">
-        <el-input
+      <CompatFormItem label="条件 (SpEL)" prop="conditionSpel">
+        <CompatInput
           v-model="form.conditionSpel"
           type="textarea"
           :rows="3"
@@ -77,19 +77,23 @@
             bracket 是 Map 字段访问的必需写法 (ORDER/INVENTORY/CUSTOMER/CUSTOM 全部 scope 均适用)。
           </span>
         </div>
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item label="动作类型" prop="actionType" required>
-        <el-radio-group v-model="form.actionType" @change="onActionTypeChange">
-          <el-radio-button value="LOG">LOG 记录日志</el-radio-button>
-          <el-radio-button value="REJECT">REJECT 拒绝</el-radio-button>
-          <el-radio-button value="MODIFY">MODIFY 修改字段</el-radio-button>
-          <el-radio-button value="TRIGGER_WORKFLOW">TRIGGER_WORKFLOW 触发流程</el-radio-button>
-        </el-radio-group>
-      </el-form-item>
+      <CompatFormItem label="动作类型" prop="actionType" required>
+        <CompatRadioGroup
+          :model-value="form.actionType"
+          @update:model-value="(v) => (form.actionType = v as RuleActionType)"
+          @change="onActionTypeChange"
+        >
+          <CompatRadioButton value="LOG">LOG 记录日志</CompatRadioButton>
+          <CompatRadioButton value="REJECT">REJECT 拒绝</CompatRadioButton>
+          <CompatRadioButton value="MODIFY">MODIFY 修改字段</CompatRadioButton>
+          <CompatRadioButton value="TRIGGER_WORKFLOW">TRIGGER_WORKFLOW 触发流程</CompatRadioButton>
+        </CompatRadioGroup>
+      </CompatFormItem>
 
-      <el-form-item label="动作配置 (JSON)" prop="actionConfigJsonText">
-        <el-input
+      <CompatFormItem label="动作配置 (JSON)" prop="actionConfigJsonText">
+        <CompatInput
           v-model="actionConfigJsonText"
           type="textarea"
           :rows="6"
@@ -102,34 +106,51 @@
  ️ TRIGGER_WORKFLOW 依赖 Phase 1 Canvas-Workflow 合并后才能实际触发。当前可保存规则，执行时会失败。
           </span>
         </div>
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item label="优先级" prop="priority">
-        <el-input-number
-          v-model="form.priority"
+      <CompatFormItem label="优先级" prop="priority">
+        <CompatInputNumber
+          :model-value="form.priority"
           :min="1"
           :max="9999"
           controls-position="right"
+          @update:model-value="(v) => (form.priority = v ?? 100)"
         />
         <span class="form-hint-inline">越小越早执行 (default 100)。REJECT 会短路后续规则。</span>
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item label="启用" prop="enabled">
-        <el-switch v-model="form.enabled" />
-      </el-form-item>
-    </el-form>
+      <CompatFormItem label="启用" prop="enabled">
+        <CompatSwitch
+          :model-value="form.enabled"
+          @update:model-value="(v) => (form.enabled = Boolean(v))"
+        />
+      </CompatFormItem>
+    </CompatForm>
 
     <template #footer>
-      <el-button @click="$emit('update:visible', false)">取消</el-button>
-      <el-button type="primary" :loading="saving" @click="onSave">保存</el-button>
+      <CompatButton @click="$emit('update:visible', false)">取消</CompatButton>
+      <CompatButton type="primary" :loading="saving" @click="onSave">保存</CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <script setup lang="ts">
 import { ref, watch, computed, nextTick } from 'vue'
-import { ElMessage } from 'element-plus'
-import type { FormInstance, FormRules } from 'element-plus'
+import {
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatSwitch,
+} from '@/components/compat'
+import type { CompatFormInstance as FormInstance, CompatFormRules as FormRules } from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import {
   createBusinessRule,
   updateBusinessRule,
@@ -139,6 +160,8 @@ import type {
   RuleActionType,
   RuleScope,
 } from '@/api/businessRuleApi'
+
+const { notify } = usePlatformAFeedback()
 
 const props = defineProps<{
   visible: boolean
@@ -311,7 +334,7 @@ async function onSave() {
     }
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'JSON 格式错误'
-    ElMessage.error(`actionConfigJson JSON 解析失败: ${msg}`)
+    notify.error(`actionConfigJson JSON 解析失败: ${msg}`)
     return
   }
 
@@ -329,10 +352,10 @@ async function onSave() {
     }
     if (props.mode === 'create') {
       await createBusinessRule(props.factoryId, body)
-      ElMessage.success('规则已创建')
+      notify.success('规则已创建')
     } else if (props.rule?.id) {
       await updateBusinessRule(props.factoryId, props.rule.id, body)
-      ElMessage.success('规则已更新')
+      notify.success('规则已更新')
     }
     emit('saved')
   } catch (e) {

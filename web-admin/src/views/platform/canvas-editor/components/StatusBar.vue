@@ -7,14 +7,15 @@
       <span v-if="dirtyCount > 0" class="dirty-label">· {{ dirtyCount }} 项未保存</span>
     </div>
     <div class="status-right">
-      <el-button v-if="!hideTechnicalDetails" link size="small" @click="$emit('show-json')">JSON 预览</el-button>
-      <el-button link size="small" @click="$emit('show-history')">版本历史</el-button>
-      <el-button link size="small" @click="$emit('show-publish-window')">发布窗口</el-button>
+      <CompatButton v-if="!hideTechnicalDetails" link size="small" @click="$emit('show-json')">JSON 预览</CompatButton>
+      <CompatButton link size="small" @click="$emit('show-history')">版本历史</CompatButton>
+      <CompatButton link size="small" @click="$emit('show-publish-window')">发布窗口</CompatButton>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { CompatButton } from '@/components/compat'
 import { useCanvasEditor } from '../composables/useCanvasEditor'
 
 const { dirtyCount } = useCanvasEditor()

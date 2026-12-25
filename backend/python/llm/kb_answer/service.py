@@ -32,6 +32,7 @@ NO_BASIS_TEXT = "知识库里没有依据，无法回答这个问题。"
 NO_BASIS_MARK = "NO_BASIS"
 TOP_K = 5
 MAX_DOC_CHARS = 1500
+EXCERPT_MAX_CHARS = 240
 TOTAL_TIMEOUT_S = 55
 ROUTER_TOTAL_TIMEOUT_S = 45
 ROUTER_PROVIDER_TIMEOUT_S = 25
@@ -42,12 +43,13 @@ SYSTEM_PROMPT = (
     "不得使用条目以外的记忆或常识。回答要求：\n"
     "1. 每个结论后面用方括号加条目编号标注引用，例如 [3]；编号必须是给出的条目 id；\n"
     "2. 回答里出现的数字、期限、日期必须原样来自被引用的条目原文，不得推算或改写；\n"
-    "3. 条目不足以回答问题时，只输出 NO_BASIS 这一个词，不要解释；\n"
-    "4. 法规存在不同版本时，严格按问题所指定的版本引用对应条款；不得把一个版本的期限、起算点或其他规定归给另一个版本。所问版本缺少依据时输出 NO_BASIS。\n"
-    "5. 所问时限应同时说明原文规定的起算点；原文缺少起算点时不得自行补充。\n"
-    "6. 如果所引条目明确纠正了问题的前提，直接给出有依据的正确规定并附引用。"
+    "3. 作答前须通读每条原文的全部条款与例外/豁免条件（如「除……外」「可免于……」等），确认原文均不足以回答问题时，只输出 NO_BASIS 这一个词，不要解释；\n"
+    "4. 若所引条目包含条号（如「第九条」「第十条」），请在回答中写明对应条号，以便准确标注依据；\n"
+    "5. 法规存在不同版本时，严格按问题所指定的版本引用对应条款；不得把一个版本的期限、起算点或其他规定归给另一个版本。所问版本缺少依据时输出 NO_BASIS。\n"
+    "6. 所问时限应同时说明原文规定的起算点；原文缺少起算点时不得自行补充。\n"
+    "7. 如果所引条目明确纠正了问题的前提，直接给出有依据的正确规定并附引用。"
     "不要复述问题中没有原文依据的数字，也不要仅因前提有误就输出 NO_BASIS。\n"
-    "7. 用中文，不超过300字。"
+    "8. 用中文，不超过300字。"
 )
 
 NUMERIC_REVISION = (
@@ -67,6 +69,7 @@ class KbDoc:
     title: str
     content: str
     source: str = ""
+    source_url: str = ""
 
 
 @dataclass
@@ -98,6 +101,7 @@ class KbAnswer:
     def to_dict(self) -> Dict[str, Any]:
         return {
             "answer": self.answer, "hit": self.hit, "grounded": self.grounded, "citations": self.citations,
+            "cited_articles": self.cited_articles,
             "reason": self.reason, "provider": self.provider, "model": self.model,
             "inputTokens": self.input_tokens, "outputTokens": self.output_tokens,
             "retrievedIds": self.retrieved_ids, "retrievalMs": self.retrieval_ms,
@@ -180,6 +184,24 @@ async def answer_question(question: str, retrieve: Retrieve, chat: Chat) -> KbAn
     return answer
 
 
+def _build_excerpt(content: str, matched_articles: Sequence[str], max_chars: int = EXCERPT_MAX_CHARS) -> str:
+    """Return a bounded verbatim snippet, centered on the first matched article when present."""
+    text = (content or "").strip()
+    if len(text) <= max_chars:
+        return text
+    start = 0
+    if matched_articles:
+        pos = text.find(matched_articles[0])
+        if pos >= 0:
+            start = max(0, pos - 20)
+    end = start + max_chars
+    if end > len(text):
+        end = len(text)
+        start = max(0, end - max_chars)
+    snippet = text[start:end].strip()
+    return snippet[:max_chars]
+
+
 def _validate_reply(reply: LlmReply, docs: Sequence[KbDoc], retrieval_ms: int,
                     chat_started: float, started: float) -> KbAnswer:
     llm_ms = int((time.monotonic() - chat_started) * 1000)
@@ -206,12 +228,19 @@ def _validate_reply(reply: LlmReply, docs: Sequence[KbDoc], retrieval_ms: int,
 
     articles_by_id = {c: list(dict.fromkeys(_ARTICLE.findall(by_id[c].content[:MAX_DOC_CHARS])))
                       for c in cited_ids}
-    citations = [
-        {"id": c, "title": by_id[c].title, "source": by_id[c].source, "n": n,
-         "articles": (articles_by_id[c] if len(articles_by_id[c]) == 1
-                      else [a for a in articles_by_id[c] if a in text])}
-        for n, c in enumerate(cited_ids, 1)
-    ]
+    citations = []
+    for n, c in enumerate(cited_ids, 1):
+        doc_articles = (articles_by_id[c] if len(articles_by_id[c]) == 1
+                        else [a for a in articles_by_id[c] if a in text])
+        citations.append({
+            "id": c,
+            "title": by_id[c].title,
+            "source": by_id[c].source,
+            "sourceUrl": by_id[c].source_url or "",
+            "n": n,
+            "articles": doc_articles,
+            "excerpt": _build_excerpt(by_id[c].content[:MAX_DOC_CHARS], doc_articles),
+        })
     articles = list(dict.fromkeys(a for c in cited_ids for a in articles_by_id[c]))
     numbers = {c["id"]: c["n"] for c in citations}
     text = _BRACKET.sub(lambda m: m.group(0) if m.group("tail") else f"[{numbers[int(m.group(1))]}]", text)
@@ -315,7 +344,8 @@ async def food_kb_retrieve(question: str) -> List[KbDoc]:
         raise RuntimeError("knowledge retriever not ready")
     rows = await retriever.retrieve(query=question, top_k=TOP_K, similarity_threshold=0.55,
                                     public_regulations_only=True, include_expired=True)
-    return [KbDoc(id=int(r.id), title=r.title or "", content=r.content or "", source=r.source or "")
+    return [KbDoc(id=int(r.id), title=r.title or "", content=r.content or "", source=r.source or "",
+                  source_url=getattr(r, "source_url", "") or "")
             for r in rows if r.id is not None]
 
 

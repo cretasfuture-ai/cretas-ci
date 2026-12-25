@@ -56,10 +56,9 @@ public class AdditiveComplianceCheckQualityTool extends AbstractBusinessTool {
 
     @Override
     public String getDescription() {
-        return "质量主管放行前添加剂合规判定 (GB 2760-2014) — 给出整体 compliant + 超限项 + "
-                + "放行建议. 客户端必须传 ingredients (从 BOM 取). "
-                + "LLM 触发: 'B-X 添加剂合规吗' / '卤猪蹄添加剂超限了吗' / "
-                + "'放行前添加剂检查' / 'GB 2760 合规'. read-only. "
+        return "质量主管放行前指定批次 GB 2760 添加剂合规判定 (企业数据工具) — 仅用于核验特定工厂批次 (batchNumber) "
+                + "及其 BOM 实际投料用量 (ingredients), 给出整体 compliant + 超限项 + 放行建议. "
+                + "不适用于一般国家标准条文、法规条款或抽象添加剂使用规定问答 (应走 NONE / 食品知识库问答). read-only. "
                 + "默认食品类目 '08.02 熟肉制品' (卤味).";
     }
 
@@ -83,7 +82,7 @@ public class AdditiveComplianceCheckQualityTool extends AbstractBusinessTool {
         Map<String, Object> ingredients = new HashMap<>();
         ingredients.put("type", "array");
         ingredients.put("description",
-                "BOM ingredients 列表 (可选). 每项 {additiveCode, usageAmount, unit}. " +
+                "该批次 BOM 实际 ingredients 投料用量列表 (可选). 每项 {additiveCode, usageAmount, unit}. " +
                 "缺省时返回 R5 dead-end actionHint 提示去 BOM 页面登记");
         properties.put("ingredients", ingredients);
 

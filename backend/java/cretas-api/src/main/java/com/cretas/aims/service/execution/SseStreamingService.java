@@ -2662,7 +2662,7 @@ public class SseStreamingService {
         Map<String, Object> source = new LinkedHashMap<>();
         source.put("path", "kb-answer");
         source.put("grounded", supported);
-        source.put("citations", supported ? result.citations() : java.util.List.of());
+        source.put("citations", supported ? normalizeKbCitations(result.citations()) : java.util.List.of());
         source.put("provider", result == null ? null : result.provider());
         source.put("model", result == null ? null : result.model());
         streamTerminalResponse(emitter, IntentExecuteResponse.builder()
@@ -2670,6 +2670,26 @@ public class SseStreamingService {
                 .message(content).formattedText(content).resultData(source)
                 .executedAt(LocalDateTime.now()).build(), startTime);
         return true;
+    }
+
+    private List<Map<String, Object>> normalizeKbCitations(List<Map<String, Object>> rawCitations) {
+        List<Map<String, Object>> normalized = new ArrayList<>(rawCitations.size());
+        for (int i = 0; i < rawCitations.size(); i++) {
+            Map<String, Object> raw = rawCitations.get(i);
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("id", raw.get("id"));
+            entry.put("n", raw.get("n") != null ? raw.get("n") : i + 1);
+            entry.put("title", raw.get("title") != null ? raw.get("title") : "");
+            entry.put("source", raw.get("source") != null ? raw.get("source") : "");
+            Object sourceUrl = raw.get("sourceUrl") != null ? raw.get("sourceUrl") : raw.get("source_url");
+            entry.put("sourceUrl", sourceUrl != null ? sourceUrl : "");
+            Object articles = raw.get("articles");
+            entry.put("articles", articles instanceof List<?> list ? list : List.of());
+            Object excerpt = raw.get("excerpt");
+            entry.put("excerpt", excerpt != null ? excerpt : "");
+            normalized.add(entry);
+        }
+        return normalized;
     }
 
     private void streamConversationalResponse(SseEmitter emitter, String factoryId,

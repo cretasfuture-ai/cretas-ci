@@ -212,6 +212,7 @@ _FROZEN_REGISTRY = {
     # 2026-11-03 Steve 裁定「换模型 用aurora或者加拿大macmini的模型」→ 加拿大 Mac mini 上的
     # ollama qwen3:8b 作文本槽最后一跳兜底(自有机器, 无计费面)。
     ("local_canada", "qwen3:8b"): None,
+    ("local_canada", "qwen4:35b-a3b"): None,
 }
 
 

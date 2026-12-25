@@ -277,6 +277,12 @@ _REGISTRY_AUDIT_PROBE: Dict[Tuple[str, str], str] = {
     ("aliyun_b_vl", "deepseek-v4.1-flash"): "ok 200 (11-30, B key 标准端点 max_tokens=1)",
     ("aliyun_b_vl", "kimi-k3.1-pro"): "ok 200 (11-30, B key 标准端点 max_tokens=1)",
     ("local_canada", "qwen3:8b"): "ok 200 ×5/项: chat 0.52s / mapper 0.81s / chart 0.92s 全对 / 工具 9/9 / 流式首字 0.16s; insights 8/10(1 次说错事实) / 粗选 4/8 目的 6/8 / 无 logprobs",
+    ("local_canada", "qwen4:35b-a3b"): (
+        "2026-12-25 47:11437 canada-mini MLX 16k ctx (25-26GB resident, 51% free RAM): "
+        "intent 30/30 (p50 750ms, p95 1891ms, reasoning_len=0, valid JSON 30/30), "
+        "purpose 10/10 (p50 273ms), coarse recall@8 8/8 (p50 610ms), "
+        "extraction 8/8 <4s (p50 594ms, max 1214ms), logprobs_present=False"
+    ),
 }
 # 2026-08-09 三账号控制台截图 ∩ 生产探针(经 _apply_slot_params, 判据为非空
 # content)全量核对。判据: 控制台显示有余量 ∩ 探针通过 —— 单边证据一律不收
@@ -547,7 +553,8 @@ def decision_choice_available() -> bool:
 _LOCAL_FIRST_SLOTS: frozenset = frozenset()  # 在 SLOT 定义之后填, 见下方 _LOCAL_FIRST_SLOT_NAMES
 # 2026-12-01 Steve 定: 三个槽保持本地优先；27B 可选进 CHAT/EXTRACTION/INSIGHTS，14B Aurora 隔离、4B 跳过。
 _LOCAL_FIRST_SLOT_NAMES: Tuple[str, ...] = ("simple_text", "chart", "mapper")
-_LOCAL_PAIR: Tuple[str, str] = ("local_canada", "qwen3:8b")
+_LOCAL_CANADA_MODEL = (os.getenv("LLM_LOCAL_CANADA_MODEL") or "").strip() or "qwen3:8b"
+_LOCAL_PAIR: Tuple[str, str] = ("local_canada", _LOCAL_CANADA_MODEL)
 _LOCAL_27B_MODEL = (os.getenv("LLM_LOCAL_27B_MODEL") or "").strip()
 _LOCAL_27B_PAIR = ("local_canada", _LOCAL_27B_MODEL) if _LOCAL_27B_MODEL else None
 # The opt-in, on-demand chart gateway has its own fixed local pair. Keeping it
@@ -684,6 +691,7 @@ _SAFE_MODELS: Dict[Tuple[str, str], Optional[datetime.date]] = {
     # 没有计费面(None = 无到期概念, 不是「额度未知」): 机器离线时请求在连接层失败 → 下一跳 /
     # LLMChainExhausted, ⛔ 不会落到任何付费端点。数据不出我们自己的机器。
     ("local_canada", "qwen3:8b"): None,
+    ("local_canada", "qwen4:35b-a3b"): None,
     **({_LOCAL_27B_PAIR: None} if _LOCAL_27B_PAIR else {}),
     # ══ 2026-10-07 三类账号出局 ════════════════════════════════════
     # 原在此处的 aistore ×3(09-13 真额度到期)、deepseek 官方 ×2(2026-11-15 是自设
@@ -854,6 +862,7 @@ _MINIMAL_SAFE_SET: frozenset = frozenset({
     ("openai", "gpt-6-luna"),
     # 2026-11-03: 本地兜底在 registry 超龄时也必须保留 —— 它是 aliyun 全部欠费/耗尽时唯一还能答的一跳。
     ("local_canada", "qwen3:8b"),
+    ("local_canada", "qwen4:35b-a3b"),
     *([_LOCAL_27B_PAIR] if _LOCAL_27B_PAIR else []),
     *_ALIYUN_FREE_QUOTA,
     # 2026-10-07: aistore ×3 / deepseek 官方 ×2 / zhipu ×1 随注册表一并删除
@@ -1789,7 +1798,7 @@ _TEXT_TAIL: List[Tuple[str, str]] = [
     #    并发 2 串行。运维与回落见 docs/ops/local-llm-canada-mini.md。
     #    ⛔ 它不是「多一条付费后备」: 机器离线 ⇒ 连接失败 ⇒ call_chain 照常抛 LLMChainExhausted
     #       并逐条列出原因, 不静默降级。
-    ("local_canada", "qwen3:8b"),
+    _LOCAL_PAIR,
     # (原此处的 zhipu/glm-4.5-air 及其「必须留在最后一位」的 08-09 事故判据, 迁到
     #  `_ABSOLUTE_LAST` 注释里存档 —— 那条判据针对的候选已不在册, 机制仍在。)
 ]
@@ -2032,7 +2041,7 @@ _SLOT_POOLS: Dict[SLOT, List[Tuple[str, str]]] = {
 _ABSOLUTE_LAST: frozenset = frozenset({
     # 2026-11-03: 本地模型只在 aliyun 三账号都不可用时才轮到它(隧道 + 单并发, 比云端慢 ~2-3x);
     # 证据 = 同日合成基准, 见 `_TEXT_TAIL` 里那段。
-    ("local_canada", "qwen3:8b"),
+    _LOCAL_PAIR,
 })
 
 # VL 槽不追加文本地板 —— 文本模型看不见图片, 追加只会把「明确失败」变成

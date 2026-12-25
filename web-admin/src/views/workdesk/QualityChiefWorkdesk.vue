@@ -33,7 +33,7 @@
         
       </div>
       <div class="header-actions">
-        <CompatButton :loading="loading" :icon="Refresh" @click="triggerPendingQuery">
+        <CompatButton :loading="loading" icon="i-lucide-refresh-cw" @click="triggerPendingQuery">
           重新查询
         </CompatButton>
       </div>
@@ -68,7 +68,7 @@
     <!-- Loading -->
     <UCard v-if="loading && !digitalEmployee" class="loading-card">
       <div class="loading-content">
-        <CompatIcon class="is-loading"><Loading /></CompatIcon>
+        <CompatIcon icon="i-lucide-loader-circle" class="is-loading" />
         <span>AI 正在综合 4 项 audit (质检 + HACCP + 添加剂 + 客户标准), 预计 3-5 秒...</span>
       </div>
     </UCard>
@@ -131,7 +131,7 @@
             <CompatButton
               type="success"
               size="default"
-              :icon="CircleCheck"
+              icon="i-lucide-circle-check"
               :disabled="!batch.canRelease || !canAct"
               @click="openReleaseDialog(batch, 'RELEASED')">
  一键放行
@@ -139,14 +139,14 @@
             <CompatButton
               type="danger"
               size="default"
-              :icon="CircleClose"
+              icon="i-lucide-circle-x"
               :disabled="!canAct"
               @click="openReleaseDialog(batch, 'REJECTED')">
  退货
             </CompatButton>
             <CompatButton
               size="default"
-              :icon="View"
+              icon="i-lucide-eye"
               @click="queryBatchDetail(batch.batchNumber)">
               详情
             </CompatButton>
@@ -268,10 +268,8 @@
 <script setup lang="ts">
 import { CompatAlert, CompatButton, CompatCol, CompatDialog, CompatForm, CompatFormItem, CompatIcon, CompatInput, CompatRow, CompatTag } from '@/components/compat';
 import { ref, computed, reactive, watch } from 'vue';
-import { ElMessage } from 'element-plus';
-import {
-  Refresh, Loading, CircleCheck, CircleClose, View,
-} from '@element-plus/icons-vue';
+import { useWorkdeskFeedback } from './workdeskFeedback';
+const { notify } = useWorkdeskFeedback();
 import request from '@/api/request';
 import { useAuthStore } from '@/store/modules/auth';
 import { intentNonAnswerLabel } from '@/utils/intentResponseStatus';
@@ -505,9 +503,8 @@ async function sendQuery(forcePending = false) {
     if (!isCurrentRequest(guard) || (err && typeof err === 'object' && 'stale' in err && (err as { stale?: boolean }).stale)) return;
     const msg = extractErrorMessage(err);
     errorMessage.value = `查询失败: ${msg}`;
-    ElMessage({
+    notify.error({
       message: errorMessage.value,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -616,12 +613,11 @@ async function queryBatchDetail(batchNumber: string) {
       console.warn('详细 audit 部分失败', innerErr);
     }
 
-    ElMessage.success('详细 audit 已加载');
+    notify.success('详细 audit 已加载');
   } catch (err) {
     if (!isCurrentRequest(guard)) return;
-    ElMessage({
+    notify.error({
       message: `查询失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -681,11 +677,11 @@ function resetReleaseDialog() {
 async function previewRelease() {
   if (!canAct.value) return;
   if (!releaseDialog.batchNumber) {
-    ElMessage.warning('批次号必填');
+    notify.warning('批次号必填');
     return;
   }
   if (releaseDialog.decision === 'REJECTED' && !releaseDialog.form.notes.trim()) {
-    ElMessage.warning('退货必填理由');
+    notify.warning('退货必填理由');
     return;
   }
   const guard = captureRequestGuard(true);
@@ -713,9 +709,8 @@ async function previewRelease() {
       && previewData.status !== 'MISSING_REJECT_REASON';
   } catch (err) {
     if (!isCurrentRequest(guard)) return;
-    ElMessage({
+    notify.error({
       message: `预览失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -727,7 +722,7 @@ async function previewRelease() {
 async function executeRelease() {
   if (!canAct.value) return;
   if (!releaseDialog.canSubmit) {
-    ElMessage.warning('请先点击 [预览] 验证可提交');
+    notify.warning('请先点击 [预览] 验证可提交');
     return;
   }
   const guard = captureRequestGuard(true);
@@ -746,16 +741,15 @@ async function executeRelease() {
       guard,
     );
     if (!isCurrentRequest(guard)) return;
-    ElMessage.success(response.message
+    notify.success(response.message
       || `批次 ${releaseDialog.batchNumber} ${releaseDialog.decisionLabel} 完成`);
     releaseDialog.visible = false;
     // 重新查询
     await triggerPendingQuery();
   } catch (err) {
     if (!isCurrentRequest(guard)) return;
-    ElMessage({
+    notify.error({
       message: `决策失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -826,7 +820,7 @@ watch([() => props.employeeNavigationPending, factoryId, actorId, actorRole, () 
 
 .header-hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   font-weight: normal;
 }
 
@@ -862,7 +856,7 @@ watch([() => props.employeeNavigationPending, factoryId, actorId, actorRole, () 
 }
 
 .batch-card {
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
   padding: 12px 16px;
   background: #fff;
@@ -950,7 +944,7 @@ watch([() => props.employeeNavigationPending, factoryId, actorId, actorRole, () 
 
 .metric-label {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   margin-bottom: 6px;
 }
 

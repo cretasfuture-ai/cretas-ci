@@ -26,42 +26,12 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
-import { defineComponent, h } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import SchemaTableRenderer from '../SchemaTableRenderer.vue';
 import type { EffectiveField } from '@/types/config';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
-// Element Plus table primitives are stubbed to a flat slot expansion so the
-// cell template is rendered into queryable DOM and the priceSensitive branch
-// is visible to assertions.
-const stubs = {
-  'el-table': defineComponent({
-    props: ['data'],
-    setup(props, { slots }) {
-      return () =>
-        h('table', { class: 'el-table' }, [
-          h('tbody', (props.data as Record<string, unknown>[]).map((row, idx) =>
-            h('tr', { key: idx }, slots.default ? slots.default() : []),
-          )),
-        ]);
-    },
-  }),
-  'el-table-column': defineComponent({
-    props: ['prop', 'label'],
-    setup(props, { slots }) {
-      const cellSlot = slots.default;
-      return () =>
-        h('td', { class: 'el-table-column', 'data-prop': props.prop, 'data-label': props.label },
-          cellSlot
-            ? cellSlot({ row: { totalAmount: null, unitPrice: 9.99, orderNumber: 'SO-001' } })
-            : [],
-        );
-    },
-  }),
-  'el-tag': true,
-  'el-pagination': true,
-  'el-button': true,
-};
+const stubs = nuxtPilotStubs;
 
 function field(opts: Partial<EffectiveField> & { code: string }): EffectiveField {
   return {
@@ -141,18 +111,7 @@ describe('SchemaTableRenderer priceSensitive null rendering (P1-D)', () => {
         pagination: { page: 1, size: 20, total: 1 },
       },
       global: {
-        stubs: {
-          ...stubs,
-          'el-table-column': defineComponent({
-            props: ['prop', 'label'],
-            setup(props, { slots }) {
-              return () =>
-                h('td', { 'data-prop': props.prop },
-                  slots.default ? slots.default({ row: { totalAmount: 1234.56 } }) : [],
-                );
-            },
-          }),
-        },
+        stubs,
       },
     });
     expect(wrapper.find('span.price-masked').exists()).toBe(false);
@@ -179,18 +138,7 @@ describe('SchemaTableRenderer priceSensitive null rendering (P1-D)', () => {
         pagination: { page: 1, size: 20, total: 1 },
       },
       global: {
-        stubs: {
-          ...stubs,
-          'el-table-column': defineComponent({
-            props: ['prop'],
-            setup(props, { slots }) {
-              return () =>
-                h('td', { 'data-prop': props.prop },
-                  slots.default ? slots.default({ row: { remark: null } }) : [],
-                );
-            },
-          }),
-        },
+        stubs,
       },
     });
     expect(wrapper.find('span.price-masked').exists()).toBe(false);
@@ -221,18 +169,7 @@ describe('SchemaTableRenderer priceSensitive null rendering (P1-D)', () => {
         pagination: { page: 1, size: 20, total: 1 },
       },
       global: {
-        stubs: {
-          ...stubs,
-          'el-table-column': defineComponent({
-            props: ['prop'],
-            setup(props, { slots }) {
-              return () =>
-                h('td', { 'data-prop': props.prop },
-                  slots.default ? slots.default({ row: {} }) : [],
-                );
-            },
-          }),
-        },
+        stubs,
       },
     });
     expect(wrapper.find('span.price-masked').exists()).toBe(true);

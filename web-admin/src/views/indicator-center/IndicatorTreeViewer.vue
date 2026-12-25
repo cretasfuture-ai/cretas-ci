@@ -1,74 +1,81 @@
 <template>
   <div class="tree-viewer">
     <div class="toolbar">
-      <el-input
+      <CompatInput
         v-model="searchKey"
         placeholder="搜索指标名/编码"
         clearable
         size="small"
-        :prefix-icon="Search"
+        prefix-icon="i-lucide-search"
         class="search-input"
       />
-      <el-button :icon="Refresh" size="small" @click="loadTree">刷新</el-button>
-      <el-button :icon="Expand" size="small" @click="expandAll">展开</el-button>
-      <el-button :icon="Fold" size="small" @click="collapseAll">折叠</el-button>
+      <CompatButton icon="i-lucide-refresh-cw" size="small" @click="loadTree">刷新</CompatButton>
+      <CompatButton icon="i-lucide-chevrons-down" size="small" @click="expandAll">展开</CompatButton>
+      <CompatButton icon="i-lucide-chevrons-up" size="small" @click="collapseAll">折叠</CompatButton>
     </div>
 
     <div v-if="loading" class="loading-block">
-      <el-skeleton :rows="8" animated />
+      <CompatSkeleton :rows="8" />
     </div>
 
-    <el-empty
+    <CompatEmpty
       v-else-if="treeData.length === 0"
       :image-size="80"
       description="暂无指标树数据"
     />
 
-    <div v-else class="tree-wrapper">
-      <el-tree
-        ref="treeRef"
-        :data="treeData"
-        :props="{ children: 'children', label: 'name' }"
-        :filter-node-method="filterNode"
-        :default-expand-all="false"
-        :expand-on-click-node="false"
-        node-key="nodeId"
-        @node-click="onNodeClick"
+    <div v-else class="tree-wrapper" role="tree">
+      <div
+        v-for="item in visibleRows"
+        :key="item.node.nodeId"
+        class="tree-row"
+        role="treeitem"
+        :aria-expanded="item.hasChildren ? item.isExpanded : undefined"
+        :style="{ paddingLeft: `${item.depth * 18 + 6}px` }"
+        @click="onNodeClick(item.node)"
       >
-        <template #default="{ data }">
-          <div class="tree-node" :class="alertClass(data.alertLevel)">
-            <span class="node-name">{{ data.name }}</span>
-            <span class="node-code">{{ data.code }}</span>
-            <el-tag v-if="data.weight" size="small" type="info" effect="plain">
-              权重 {{ data.weight }}
-            </el-tag>
-            <el-tag v-if="data.valueHidden" size="small" type="info" effect="plain" class="node-hidden-tag">
-              无权限查看
-            </el-tag>
-            <span v-else-if="hasValue(data)" class="node-value" :class="`value-${alertLevelClass(data.alertLevel)}`">
-              {{ formatValue(data.lastValue) }}{{ data.unit || '' }}
-            </span>
-            <el-tag
-              v-if="data.alertLevel"
-              :type="alertTagType(data.alertLevel)"
-              size="small"
-              effect="dark"
-              class="node-alert-tag"
-            >
-              {{ alertText(data.alertLevel) }}
-            </el-tag>
-            <el-button
-              link
-              type="primary"
-              size="small"
-              class="node-detail-btn"
-              @click.stop="emit('select', data.code)"
-            >
-              详情
-            </el-button>
-          </div>
-        </template>
-      </el-tree>
+        <button
+          v-if="item.hasChildren"
+          type="button"
+          class="tree-toggle"
+          :aria-label="item.isExpanded ? t('common.compatTable.collapse') : t('common.compatTable.expand')"
+          @click.stop="toggleNode(item.node.nodeId)"
+        >
+          <CompatIcon :icon="item.isExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" :size="14" />
+        </button>
+        <span v-else class="tree-toggle-placeholder" />
+        <div class="tree-node" :class="alertClass(item.node.alertLevel)">
+          <span class="node-name">{{ item.node.name }}</span>
+          <span class="node-code">{{ item.node.code }}</span>
+          <CompatTag v-if="item.node.weight" size="small" type="info" effect="plain">
+            权重 {{ item.node.weight }}
+          </CompatTag>
+          <CompatTag v-if="item.node.valueHidden" size="small" type="info" effect="plain" class="node-hidden-tag">
+            无权限查看
+          </CompatTag>
+          <span v-else-if="hasValue(item.node)" class="node-value" :class="`value-${alertLevelClass(item.node.alertLevel)}`">
+            {{ formatValue(item.node.lastValue) }}{{ item.node.unit || '' }}
+          </span>
+          <CompatTag
+            v-if="item.node.alertLevel"
+            :type="alertTagType(item.node.alertLevel)"
+            size="small"
+            effect="dark"
+            class="node-alert-tag"
+          >
+            {{ alertText(item.node.alertLevel) }}
+          </CompatTag>
+          <CompatButton
+            link
+            type="primary"
+            size="small"
+            class="node-detail-btn"
+            @click.stop="emit('select', item.node.code)"
+          >
+            详情
+          </CompatButton>
+        </div>
+      </div>
     </div>
 
     <!-- 树统计信息 — Sprint 11 BI deep-audit Finding-3 P2 fix:
@@ -82,12 +89,12 @@
         <span class="dot dot-yellow" /> 待配置 {{ valueStats.uncomputed }}
         <template v-if="valueStats.hidden"> · 无权限查看 {{ valueStats.hidden }}</template>
       </span>
-      <el-tooltip
+      <CompatTooltip
         content="树视图节点状态显示数据可用性 (已计算 vs 待配置). 红黄绿告警状态见'指标列表'视图各 card."
         placement="top"
       >
-        <el-icon class="stats-hint"><InfoFilled /></el-icon>
-      </el-tooltip>
+        <CompatIcon icon="i-lucide-info" class="stats-hint" />
+      </CompatTooltip>
     </div>
   </div>
 </template>
@@ -99,9 +106,17 @@
  * 用 Element Plus el-tree 渲染. 父子关系由后端 IndicatorTreeNodeResponse.children 提供.
  * 点击节点 emit 'select' 到父组件 (Dashboard).
  */
-import { ref, computed, watch, onMounted, nextTick } from 'vue';
-import { ElTree } from 'element-plus';
-import { Search, Refresh, Expand, Fold, InfoFilled } from '@element-plus/icons-vue';
+import { ref, computed, onMounted } from 'vue';
+import { useT } from '@/i18n-pilot/useT';
+import {
+  CompatButton,
+  CompatEmpty,
+  CompatIcon,
+  CompatInput,
+  CompatSkeleton,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
 import { getIndicatorTree, type IndicatorTreeNodeResponse } from '@/api/indicator';
 
 interface Props {
@@ -113,10 +128,11 @@ const emit = defineEmits<{
   (e: 'select', code: string): void;
 }>();
 
+const { t } = useT();
 const treeData = ref<IndicatorTreeNodeResponse[]>([]);
 const loading = ref(false);
 const searchKey = ref('');
-const treeRef = ref<InstanceType<typeof ElTree> | null>(null);
+const expandedIds = ref<Set<string>>(new Set());
 
 async function loadTree() {
   loading.value = true;
@@ -130,16 +146,46 @@ async function loadTree() {
   }
 }
 
-watch(searchKey, (val) => {
-  treeRef.value?.filter(val);
+function matchesSearch(node: IndicatorTreeNodeResponse, keyword: string): boolean {
+  if (!keyword) return true;
+  const name = String(node.name || '').toLowerCase();
+  const code = String(node.code || '').toLowerCase();
+  return name.includes(keyword) || code.includes(keyword);
+}
+
+function subtreeMatches(node: IndicatorTreeNodeResponse, keyword: string): boolean {
+  if (!keyword) return true;
+  if (matchesSearch(node, keyword)) return true;
+  return Boolean(node.children?.some((child) => subtreeMatches(child, keyword)));
+}
+
+const visibleRows = computed(() => {
+  const keyword = searchKey.value.trim().toLowerCase();
+  const rows: Array<{
+    node: IndicatorTreeNodeResponse;
+    depth: number;
+    hasChildren: boolean;
+    isExpanded: boolean;
+  }> = [];
+  const walk = (nodes: IndicatorTreeNodeResponse[], depth: number) => {
+    for (const node of nodes) {
+      if (keyword && !subtreeMatches(node, keyword)) continue;
+      const children = node.children ?? [];
+      const hasChildren = children.length > 0;
+      const isExpanded = Boolean(keyword) || expandedIds.value.has(node.nodeId);
+      rows.push({ node, depth, hasChildren, isExpanded });
+      if (hasChildren && isExpanded) walk(children, depth + 1);
+    }
+  };
+  walk(treeData.value, 0);
+  return rows;
 });
 
-function filterNode(value: string, data: Record<string, unknown>): boolean {
-  if (!value) return true;
-  const v = value.toLowerCase();
-  const name = String(data.name || '').toLowerCase();
-  const code = String(data.code || '').toLowerCase();
-  return name.includes(v) || code.includes(v);
+function toggleNode(nodeId: string) {
+  const next = new Set(expandedIds.value);
+  if (next.has(nodeId)) next.delete(nodeId);
+  else next.add(nodeId);
+  expandedIds.value = next;
 }
 
 function onNodeClick(data: IndicatorTreeNodeResponse) {
@@ -147,34 +193,21 @@ function onNodeClick(data: IndicatorTreeNodeResponse) {
 }
 
 function expandAll() {
-  // el-tree 展开/折叠所有 — 需要遍历 collect nodeIds 然后逐个 setExpanded
-  if (!treeRef.value) return;
-  const allIds: string[] = [];
+  const next = new Set<string>();
   const walk = (nodes: IndicatorTreeNodeResponse[]) => {
-    nodes.forEach(n => {
-      allIds.push(n.nodeId);
-      if (n.children?.length) walk(n.children);
+    nodes.forEach((n) => {
+      if (n.children?.length) {
+        next.add(n.nodeId);
+        walk(n.children);
+      }
     });
   };
   walk(treeData.value);
-  nextTick(() => {
-    allIds.forEach(id => {
-      const node = treeRef.value?.getNode(id);
-      if (node && !node.expanded) node.expand();
-    });
-  });
+  expandedIds.value = next;
 }
 
 function collapseAll() {
-  if (!treeRef.value) return;
-  const walk = (nodes: IndicatorTreeNodeResponse[]) => {
-    nodes.forEach(n => {
-      const node = treeRef.value?.getNode(n.nodeId);
-      if (node?.expanded) node.collapse();
-      if (n.children?.length) walk(n.children);
-    });
-  };
-  walk(treeData.value);
+  expandedIds.value = new Set();
 }
 
 // ============ 统计信息 ============
@@ -290,6 +323,37 @@ defineExpose({ loadTree });
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 4px;
   padding: 8px;
+}
+
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 4px 6px;
+}
+
+.tree-row:hover {
+  background: var(--cs-surface-subtle);
+}
+
+.tree-toggle,
+.tree-toggle-placeholder {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tree-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--cs-muted);
+  cursor: pointer;
+  padding: 0;
 }
 
 .tree-node {

@@ -14,7 +14,14 @@ vi.mock('@/store/modules/auth', async () => {
   return { useAuthStore: () => h.auth }
 })
 vi.mock('@/api/request', () => ({ get: h.get }))
-vi.mock('@/components/compat/messages', () => ({ useCompatMessages: () => ({ ElMessage: { error: h.showError } }) }))
+vi.mock('@/views/dashboard/dashboardFeedback', () => ({
+  useDashboardFeedback: () => ({
+    notify: { success: vi.fn(), error: h.showError, warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 const busy = {
   date: '2026-10-02',

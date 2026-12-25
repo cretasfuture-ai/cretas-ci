@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CompatButton, CompatInput, CompatInputNumber, CompatTable, CompatTableColumn } from '@/components/compat'
 import { useT } from '@/i18n-pilot/useT';
 /**
  * DynamicArrayEditor — JSON 数组行内编辑器
@@ -64,15 +65,15 @@ function updateField(rowIndex: number, fieldCode: string, value: unknown) {
 
 <template>
   <div class="dynamic-array-editor">
-    <el-table :data="rows" border size="small" style="width: 100%">
-      <el-table-column
+    <CompatTable :data="rows" border size="small" style="width: 100%">
+      <CompatTableColumn
         v-for="field in itemSchema.fields"
         :key="field.code"
         :label="field.label"
         :min-width="field.type === 'string' ? 140 : 100"
       >
         <template #default="{ row, $index }">
-          <el-input-number
+          <CompatInputNumber
             v-if="field.type === 'decimal' || field.type === 'integer'"
             :model-value="(row[field.code] as number) ?? 0"
             :min="field.min ?? undefined"
@@ -83,7 +84,7 @@ function updateField(rowIndex: number, fieldCode: string, value: unknown) {
             style="width: 100%"
             @update:model-value="(v: number | undefined) => updateField($index, field.code, v)"
           />
-          <el-input
+          <CompatInput
             v-else
             :model-value="String(row[field.code] ?? '')"
             :disabled="disabled"
@@ -91,14 +92,14 @@ function updateField(rowIndex: number, fieldCode: string, value: unknown) {
             @update:model-value="(v: string) => updateField($index, field.code, v)"
           />
         </template>
-      </el-table-column>
-      <el-table-column :label="localize('common.dynamicarrayeditor.label_ed31fbb483ee')" width="60" v-if="!disabled">
+      </CompatTableColumn>
+      <CompatTableColumn :label="localize('common.dynamicarrayeditor.label_ed31fbb483ee')" width="60" v-if="!disabled">
         <template #default="{ $index }">
-          <el-button type="danger" link size="small" @click="removeRow($index)">{{ localize('common.dynamicarrayeditor.text_2f9daa828907') }}</el-button>
+          <CompatButton type="danger" link size="small" @click="removeRow($index)">{{ localize('common.dynamicarrayeditor.text_2f9daa828907') }}</CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
-    <el-button
+      </CompatTableColumn>
+    </CompatTable>
+    <CompatButton
       v-if="!disabled"
       type="primary"
       link
@@ -107,6 +108,6 @@ function updateField(rowIndex: number, fieldCode: string, value: unknown) {
       @click="addRow"
     >
       {{ localize('common.dynamicarrayeditor.text_a27f5e856e12') }}
-    </el-button>
+    </CompatButton>
   </div>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CompatButton, CompatPagination, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat'
 import { useT } from '@/i18n-pilot/useT';
 /**
  * SchemaTableRenderer — Schema 驱动动态列表
@@ -161,7 +162,7 @@ function isPriceSensitiveNull(row: Record<string, unknown>, field: EffectiveFiel
 
 <template>
   <div class="schema-table-renderer">
-    <el-table
+    <CompatTable
       :data="data"
       :loading="loading"
       border
@@ -170,9 +171,9 @@ function isPriceSensitiveNull(row: Record<string, unknown>, field: EffectiveFiel
       @row-click="(row: Record<string, unknown>) => emit('row-click', row)"
       style="width: 100%"
     >
-      <el-table-column type="index" label="#" width="50" />
+      <CompatTableColumn type="index" label="#" width="50" />
 
-      <el-table-column
+      <CompatTableColumn
         v-for="field in listFields"
         :key="field.code"
         :prop="field.code"
@@ -183,13 +184,13 @@ function isPriceSensitiveNull(row: Record<string, unknown>, field: EffectiveFiel
       >
         <template #default="{ row }">
           <!-- 状态字段用 Tag (Bug J: friendly Chinese label) -->
-          <el-tag
+          <CompatTag
             v-if="isStatusField(field)"
             :type="getTagType(String(row[field.code] || ''))"
             size="small"
           >
             {{ getStatusLabel(String(row[field.code] || '')) }}
-          </el-tag>
+          </CompatTag>
           <!--
             P1-D (PR #442 follow-up): mirror the static-Vue v-if defense from
             procurement/orders/list.vue + procurement/receives/list.vue + sales/orders/list.vue.
@@ -206,12 +207,12 @@ function isPriceSensitiveNull(row: Record<string, unknown>, field: EffectiveFiel
           <!-- 其他字段用 formatter; reference 字段优先显示 joined name (Bug I) -->
           <span v-else>{{ formatCell(resolveDisplayValue(row, field), field) }}</span>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
       <!-- 操作列 (工作流按钮) -->
-      <el-table-column :label="localize('common.schematablerenderer.label_ed31fbb483ee')" fixed="right" min-width="180" v-if="workflowTransitions.length">
+      <CompatTableColumn :label="localize('common.schematablerenderer.label_ed31fbb483ee')" fixed="right" min-width="180" v-if="workflowTransitions.length">
         <template #default="{ row }">
-          <el-button
+          <CompatButton
             v-for="t in getAvailableTransitions(row)"
             :key="t.action"
             :type="(t.buttonType as any) || 'primary'"
@@ -220,17 +221,17 @@ function isPriceSensitiveNull(row: Record<string, unknown>, field: EffectiveFiel
             @click.stop="emit('action', row, t)"
           >
             {{ t.label }}
-          </el-button>
-          <el-button type="primary" size="small" link @click.stop="emit('row-click', row)">
+          </CompatButton>
+          <CompatButton type="primary" size="small" link @click.stop="emit('row-click', row)">
             {{ localize('common.schematablerenderer.text_979a332955c8') }}
-          </el-button>
+          </CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
     <!-- 分页 -->
     <div style="display: flex; justify-content: flex-end; margin-top: 16px" v-if="pagination.total > 0">
-      <el-pagination
+      <CompatPagination
         v-model:current-page="pagination.page"
         v-model:page-size="pagination.size"
         :total="pagination.total"

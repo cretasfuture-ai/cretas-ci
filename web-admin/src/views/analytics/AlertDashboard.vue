@@ -5,12 +5,26 @@
  *
  */
 import { ref, onMounted, computed } from 'vue'
-import { Refresh } from '@element-plus/icons-vue'
 import { get, post } from '@/api/request'
 import request from '@/api/request'
 import { useAuthStore } from '@/store/modules/auth'
 import { usePermissionStore } from '@/store/modules/permission'
-import { ElMessage } from 'element-plus'
+import { useAnalyticsFeedback } from './analyticsFeedback'
+import {
+  CompatButton,
+  CompatDialog,
+  CompatDrawer,
+  CompatInput,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatSkeleton,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatTimeline,
+  CompatTimelineItem,
+} from '@/components/compat'
 import { renderAiMarkdown } from '@/utils/aiMarkdown'
 import ListEmptyExplain from '@/components/common/ListEmptyExplain.vue'
 import { loadErrorText } from '@/utils/listEmptyState'
@@ -28,6 +42,7 @@ const canReadRecon = computed(() => !!factoryId.value && (
 const reconRefresh = ref(0)
 const reconWarnings = ref(false)
 const { t } = useT()
+const { notify } = useAnalyticsFeedback()
 // 🔴 2026-08-22: 「手动检测」POST /alerts/detect 要 equipment:read_write ⇒
 //   finance_manager / operations_coordinator / production_clerk 在数据分析菜单里
 //   看得见这个按钮, 点下去必 403。触发设备告警检测是运维动作。
@@ -147,7 +162,7 @@ function metricLabel(metric: string): string {
 async function loadData() {
   if (!factoryId.value) {
     console.error('No factoryId available')
-    ElMessage.error('无法获取工厂信息，请重新登录')
+    notify.error('无法获取工厂信息，请重新登录')
     return
   }
   loading.value = true
@@ -158,12 +173,12 @@ async function loadData() {
       summary.value = res.data || {}
     } else {
       summaryError.value = res?.message || '加载告警汇总失败'
-      ElMessage.error(res?.message || '加载告警汇总失败')
+      notify.error(res?.message || '加载告警汇总失败')
     }
   } catch (e) {
     console.error('Load alert summary failed:', e)
     summaryError.value = loadErrorText(e, '加载告警汇总失败')
-    ElMessage.error('加载告警汇总失败，请稍后重试')
+    notify.error('加载告警汇总失败，请稍后重试')
   } finally {
     loading.value = false
     summaryLoaded.value = true
@@ -199,13 +214,13 @@ async function loadAlerts() {
     } else {
       alerts.value = []
       alertsError.value = res?.message || '加载告警列表失败'
-      ElMessage.error(alertsError.value)
+      notify.error(alertsError.value)
     }
   } catch (e) {
     console.error('Load alerts failed:', e)
     alerts.value = []
     alertsError.value = loadErrorText(e, '加载告警列表失败')
-    ElMessage.error('加载告警列表失败，请稍后重试')
+    notify.error('加载告警列表失败，请稍后重试')
   } finally {
     loadingAlerts.value = false
     alertsLoaded.value = true
@@ -234,13 +249,13 @@ async function triggerDetection() {
   try {
     const res = await post<{ newAlerts: number }>(`/${factoryId.value}/alerts/detect`, {})
     if (res?.success) {
-      ElMessage.success(`检测完成，发现 ${res?.data?.newAlerts || 0} 条新告警`)
+      notify.success(`检测完成，发现 ${res?.data?.newAlerts || 0} 条新告警`)
       await loadData()
     } else {
-      ElMessage.error(res?.message || '检测失败')
+      notify.error(res?.message || '检测失败')
     }
   } catch (e) {
-    ElMessage.error('检测失败')
+    notify.error('检测失败')
   } finally {
     detecting.value = false
   }
@@ -250,7 +265,7 @@ async function acknowledgeAlert(alert: AlertRecord) {
   try {
     const userId = authStore.user?.id || (authStore.user as { userId?: number | string } | null)?.userId
     if (!userId) {
-      ElMessage.error('无法获取当前用户信息')
+      notify.error('无法获取当前用户信息')
       return
     }
     // 后端 userId 是 @RequestParam，必须走 query string
@@ -260,11 +275,11 @@ async function acknowledgeAlert(alert: AlertRecord) {
       { params: { userId } }
     ) as unknown as { success: boolean; message?: string }
     if (res?.success) {
-      ElMessage.success('已确认')
+      notify.success('已确认')
       // Apr 18 2026 bug #49: 原来只刷 summary, 告警列表不更新 -> 用户看到行状态未变以为"没同步"。
       await Promise.all([loadData(), loadAlerts()])
     } else {
-      ElMessage.error(res?.message || '操作失败')
+      notify.error(res?.message || '操作失败')
     }
   } catch (e) {
     // Interceptor shows specific toast; dedupe fallback
@@ -284,7 +299,7 @@ async function resolveAlert() {
   try {
     const userId = authStore.user?.id || (authStore.user as { userId?: number | string } | null)?.userId
     if (!userId) {
-      ElMessage.error('无法获取当前用户信息')
+      notify.error('无法获取当前用户信息')
       resolving.value = false
       return
     }
@@ -295,12 +310,12 @@ async function resolveAlert() {
       { params: { userId } }
     ) as unknown as { success: boolean; message?: string }
     if (res?.success) {
-      ElMessage.success('已解决')
+      notify.success('已解决')
       resolveDialogVisible.value = false
       // Apr 18 2026 bug #49: 同 acknowledgeAlert, 解决后也必须同时刷新列表。
       await Promise.all([loadData(), loadAlerts()])
     } else {
-      ElMessage.error(res?.message || '操作失败')
+      notify.error(res?.message || '操作失败')
     }
   } catch (e) {
     // Interceptor shows specific toast; dedupe fallback
@@ -330,10 +345,10 @@ onMounted(() => {
     <div class="page-header">
       <h2>生产异常预警</h2>
       <div class="controls">
-        <el-button v-if="canTriggerDetection" type="primary" @click="triggerDetection" :loading="detecting">
+        <CompatButton v-if="canTriggerDetection" type="primary" @click="triggerDetection" :loading="detecting">
           手动检测
-        </el-button>
-        <el-button @click="reconRefresh++; loadData()" :icon="Refresh">刷新</el-button>
+        </CompatButton>
+        <CompatButton @click="reconRefresh++; loadData()" icon="i-lucide-refresh-cw">刷新</CompatButton>
       </div>
     </div>
 
@@ -341,7 +356,7 @@ onMounted(() => {
       @change="reconWarnings = $event" />
 
     <!-- Summary Cards -->
-    <div class="summary-row" v-loading="loading" empty-text="暂无数据">
+    <div class="summary-row" :aria-busy="loading">
       <div class="summary-card critical">
         <div class="summary-count">{{ summary.criticalCount || 0 }}</div>
         <div class="summary-label">严重告警</div>
@@ -362,21 +377,21 @@ onMounted(() => {
 
     <!-- Filters -->
     <div class="filter-bar">
-      <el-select v-model="filterStatus" placeholder="状态筛选" clearable @change="loadAlerts" style="width: 140px">
-        <el-option label="待处理" value="ACTIVE" />
-        <el-option label="已确认" value="ACKNOWLEDGED" />
-        <el-option label="已解决" value="RESOLVED" />
-        <el-option label="已验证" value="VERIFIED" />
-      </el-select>
-      <el-select v-model="filterLevel" placeholder="级别筛选" clearable @change="loadAlerts" style="width: 140px; margin-left: 12px">
-        <el-option label="严重" value="CRITICAL" />
-        <el-option label="警告" value="WARNING" />
-        <el-option label="信息" value="INFO" />
-      </el-select>
+      <CompatSelect v-model="filterStatus" placeholder="状态筛选" clearable @change="loadAlerts" style="width: 140px">
+        <CompatOption label="待处理" value="ACTIVE" />
+        <CompatOption label="已确认" value="ACKNOWLEDGED" />
+        <CompatOption label="已解决" value="RESOLVED" />
+        <CompatOption label="已验证" value="VERIFIED" />
+      </CompatSelect>
+      <CompatSelect v-model="filterLevel" placeholder="级别筛选" clearable @change="loadAlerts" style="width: 140px; margin-left: 12px">
+        <CompatOption label="严重" value="CRITICAL" />
+        <CompatOption label="警告" value="WARNING" />
+        <CompatOption label="信息" value="INFO" />
+      </CompatSelect>
     </div>
 
     <!-- Alert List -->
-    <el-table :data="alerts" stripe border v-loading="loadingAlerts" style="margin-top: 16px">
+    <CompatTable :data="alerts" stripe border :loading="loadingAlerts" style="margin-top: 16px">
       <template #empty>
         <ListEmptyExplain
           illustration="all-clear"
@@ -388,55 +403,55 @@ onMounted(() => {
           @clear-filter="clearAlertFilters"
         />
       </template>
-      <el-table-column prop="level" label="级别" width="80">
+      <CompatTableColumn prop="level" label="级别" width="80">
         <template #default="{ row }">
-          <el-tag :type="row.level === 'CRITICAL' ? 'danger' : row.level === 'WARNING' ? 'warning' : 'info'" size="small">
+          <CompatTag :type="row.level === 'CRITICAL' ? 'danger' : row.level === 'WARNING' ? 'warning' : 'info'" size="small">
             {{ levelLabel(row.level) }}
-          </el-tag>
+          </CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column prop="alertType" label="类型" width="120">
+      </CompatTableColumn>
+      <CompatTableColumn prop="alertType" label="类型" width="120">
         <template #default="{ row }">
           {{ alertTypeLabel(row.alertType) }}
         </template>
-      </el-table-column>
-      <el-table-column prop="metricName" label="指标" width="120">
+      </CompatTableColumn>
+      <CompatTableColumn prop="metricName" label="指标" width="120">
         <template #default="{ row }">
           {{ metricLabel(row.metricName) }}
         </template>
-      </el-table-column>
-      <el-table-column prop="description" label="描述" min-width="200" show-overflow-tooltip />
-      <el-table-column prop="currentValue" label="当前值" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn prop="description" label="描述" min-width="200" show-overflow-tooltip />
+      <CompatTableColumn prop="currentValue" label="当前值" width="100">
         <template #default="{ row }">
           {{ row.currentValue != null ? Number(row.currentValue).toFixed(1) : '-' }}
         </template>
-      </el-table-column>
-      <el-table-column prop="baselineValue" label="基线值" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn prop="baselineValue" label="基线值" width="100">
         <template #default="{ row }">
           {{ row.baselineValue != null ? Number(row.baselineValue).toFixed(1) : '-' }}
         </template>
-      </el-table-column>
-      <el-table-column prop="status" label="状态" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn prop="status" label="状态" width="100">
         <template #default="{ row }">
-          <el-tag :type="statusTagType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag>
+          <CompatTag :type="statusTagType(row.status)" size="small">{{ statusLabel(row.status) }}</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column label="时间" width="160">
+      </CompatTableColumn>
+      <CompatTableColumn label="时间" width="160">
         <template #default="{ row }">
           {{ row.createdAt ? row.createdAt.replace('T', ' ').substring(0, 19) : '-' }}
         </template>
-      </el-table-column>
-      <el-table-column label="操作" width="200" fixed="right">
+      </CompatTableColumn>
+      <CompatTableColumn label="操作" width="200" fixed="right">
         <template #default="{ row }">
-          <el-button v-if="row.status === 'ACTIVE'" type="warning" size="small" @click="acknowledgeAlert(row)">确认</el-button>
-          <el-button v-if="row.status === 'ACTIVE' || row.status === 'ACKNOWLEDGED'" type="success" size="small" @click="openResolveDialog(row)">解决</el-button>
-          <el-button type="primary" size="small" link @click="showDetail(row)">详情</el-button>
+          <CompatButton v-if="row.status === 'ACTIVE'" type="warning" size="small" @click="acknowledgeAlert(row)">确认</CompatButton>
+          <CompatButton v-if="row.status === 'ACTIVE' || row.status === 'ACKNOWLEDGED'" type="success" size="small" @click="openResolveDialog(row)">解决</CompatButton>
+          <CompatButton type="primary" size="small" link @click="showDetail(row)">详情</CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
     <!-- Pagination -->
-    <el-pagination
+    <CompatPagination
       v-if="totalAlerts > pageSize"
       :current-page="currentPage"
       :page-size="pageSize"
@@ -447,13 +462,13 @@ onMounted(() => {
     />
 
     <!-- Resolve Dialog -->
-    <el-dialog v-model="resolveDialogVisible" title="解决告警" width="500px" destroy-on-close>
-      <el-input v-model="resolutionNotes" type="textarea" :rows="4" placeholder="请输入解决说明..." />
+    <CompatDialog v-model="resolveDialogVisible" title="解决告警" width="500px" destroy-on-close>
+      <CompatInput v-model="resolutionNotes" type="textarea" :rows="4" placeholder="请输入解决说明..." />
       <template #footer>
-        <el-button @click="resolveDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="resolveAlert" :loading="resolving">确认解决</el-button>
+        <CompatButton @click="resolveDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" @click="resolveAlert" :loading="resolving">确认解决</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- Detail Drawer -->
     <!-- Apr 18 2026 bug #52 (用户报 "title 与实际数据不符"):
@@ -461,7 +476,7 @@ onMounted(() => {
          抽屉直接显示原始枚举码 (如 THRESHOLD_EXCEEDED / CRITICAL), 导致
          用户看表格"严重 · 阈值超标"进详情变"CRITICAL · THRESHOLD_EXCEEDED"
          误以为 title 绑错。统一用 *Label() 函数。 -->
-    <el-drawer v-model="detailDrawerVisible" title="告警详情" size="500px">
+    <CompatDrawer v-model="detailDrawerVisible" title="告警详情" size="500px">
       <div v-if="selectedAlert" class="alert-detail">
         <div class="detail-row">
           <span class="detail-label">告警类型:</span>
@@ -469,7 +484,7 @@ onMounted(() => {
         </div>
         <div class="detail-row">
           <span class="detail-label">级别:</span>
-          <el-tag :type="selectedAlert.level === 'CRITICAL' ? 'danger' : 'warning'" size="small">{{ levelLabel(selectedAlert.level) }}</el-tag>
+          <CompatTag :type="selectedAlert.level === 'CRITICAL' ? 'danger' : 'warning'" size="small">{{ levelLabel(selectedAlert.level) }}</CompatTag>
         </div>
         <div class="detail-row">
           <span class="detail-label">指标:</span>
@@ -501,19 +516,19 @@ onMounted(() => {
         </div>
         <div class="status-timeline">
           <h4>状态时间线</h4>
-          <el-timeline>
-            <el-timeline-item :timestamp="selectedAlert.createdAt" type="danger">创建告警</el-timeline-item>
-            <el-timeline-item v-if="selectedAlert.acknowledgedAt" :timestamp="selectedAlert.acknowledgedAt" type="warning">已确认</el-timeline-item>
-            <el-timeline-item v-if="selectedAlert.resolvedAt" :timestamp="selectedAlert.resolvedAt" type="success">
+          <CompatTimeline>
+            <CompatTimelineItem :timestamp="selectedAlert.createdAt" type="danger">创建告警</CompatTimelineItem>
+            <CompatTimelineItem v-if="selectedAlert.acknowledgedAt" :timestamp="selectedAlert.acknowledgedAt" type="warning">已确认</CompatTimelineItem>
+            <CompatTimelineItem v-if="selectedAlert.resolvedAt" :timestamp="selectedAlert.resolvedAt" type="success">
               已解决{{ selectedAlert.resolutionNotes ? ': ' + selectedAlert.resolutionNotes : '' }}
-            </el-timeline-item>
-            <el-timeline-item v-if="selectedAlert.verifiedAt" :timestamp="selectedAlert.verifiedAt" type="primary">
+            </CompatTimelineItem>
+            <CompatTimelineItem v-if="selectedAlert.verifiedAt" :timestamp="selectedAlert.verifiedAt" type="primary">
               {{ selectedAlert.autoVerified ? '自动验证通过' : '人工验证通过' }}
-            </el-timeline-item>
-          </el-timeline>
+            </CompatTimelineItem>
+          </CompatTimeline>
         </div>
       </div>
-    </el-drawer>
+    </CompatDrawer>
   </div>
 </template>
 

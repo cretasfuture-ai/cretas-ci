@@ -24,6 +24,14 @@ vi.mock('@/store/modules/permission', () => ({
 }));
 vi.mock('vue-router', () => ({ useRoute: () => reactive({ query: {} }), useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/utils/echarts', () => ({ default: { init: vi.fn() } }));
+vi.mock('@/views/indicator-center/indicatorCenterFeedback', () => ({
+  useIndicatorCenterFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 const mounted: VueWrapper[] = [];
 beforeEach(() => {
@@ -77,9 +85,12 @@ describe('IndicatorCenterDashboard valueHidden', () => {
       { id: 'b', code: 'OTHER_INDICATOR', name: '其它', category: 'FACTORY', isActive: true, computeStrategy: 'CACHED', lastValue: null, lastComputedAt: null },
     ] as never);
     vi.mocked(getIndicatorValue).mockResolvedValue({ code: 'X', name: 'X', value: null, alertLevel: null, fromCache: false } as never);
-    const wrapper = shallowMount(Dashboard, { global: { stubs: {
-      IndicatorTreeViewer: { template: '<div />', methods: { loadTree: vi.fn() } },
-    } } });
+    const wrapper = shallowMount(Dashboard, { global: {
+      renderStubDefaultSlot: true,
+      stubs: {
+        IndicatorTreeViewer: { template: '<div />', methods: { loadTree: vi.fn() } },
+      },
+    } });
     mounted.push(wrapper);
     await flushPromises();
     expect(wrapper.find('[data-testid="indicator-hidden-count"]').text()).toContain('1 个无权限查看');

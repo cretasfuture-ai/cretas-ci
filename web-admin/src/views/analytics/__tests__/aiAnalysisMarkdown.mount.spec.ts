@@ -1,9 +1,19 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AlertDashboard from '../AlertDashboard.vue';
 import ProductionAnalysis from '@/views/smart-bi/ProductionAnalysis.vue';
 import FinancialDashboardPBI from '@/views/smart-bi/FinancialDashboardPBI.vue';
+
+vi.mock('@/views/analytics/analyticsFeedback', () => ({
+  useAnalyticsFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 const h = vi.hoisted(() => ({ get: vi.fn(), batchGenerate: vi.fn(), analyzeChart: vi.fn() }));
 vi.mock('@/api/request', async original => ({
@@ -25,7 +35,7 @@ vi.mock('@/utils/echarts', () => ({
 }));
 
 const answer = '观测结果\n产量为 20 kg\n\n- 复核记录';
-const global = { plugins: [ElementPlus] };
+const global = { plugins: [ElementPlus], stubs: nuxtPilotStubs };
 afterEach(() => vi.unstubAllGlobals());
 
 function expectAnswer(body: Element | null): void {

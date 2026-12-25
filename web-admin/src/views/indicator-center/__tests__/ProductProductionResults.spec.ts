@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import ElementPlus from 'element-plus';
 import { createPinia, setActivePinia } from 'pinia';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { usePermissionStore } from '@/store/modules/permission';
 function setAccess(granted: boolean) {
   usePermissionStore().$patch({ dbPermissions: { production: granted ? 'r' : '-', analytics: 'rw' } });
@@ -23,7 +24,7 @@ const fixture = (): ProductProductionMetrics => ({
 const wrappers: VueWrapper[] = [];
 function render(canRead = true) {
   setAccess(canRead);
-  const wrapper = mount(Results, { props: { factoryId: 'F-TEST', actorKey: 'actor-1', period: ['2026-10-16', '2026-10-16'] }, global: { plugins: [ElementPlus] } });
+  const wrapper = mount(Results, { props: { factoryId: 'F-TEST', actorKey: 'actor-1', period: ['2026-10-16', '2026-10-16'] }, global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
   wrappers.push(wrapper); return wrapper;
 }
 beforeEach(() => {
@@ -43,9 +44,9 @@ it.each(['mixed', 'complete', 'masked', 'page-only'])('shows product and result 
   const wrapper = render(); await flushPromises();
   expect(wrapper.text()).toContain('200');
   if (mode === 'mixed') {
-    expect(wrapper.get('.el-alert').text()).toContain('成本不完整 · 人工成本未知 · Batch B2');
-    expect(wrapper.get('.el-table').text()).toContain('成本不完整 · 人工成本未知 · Batch B2');
-  } else if (mode === 'page-only') expect(wrapper.get('.el-alert').text()).toContain('Period P1');
+    expect(wrapper.get('[role="alert"]').text()).toContain('成本不完整 · 人工成本未知 · Batch B2');
+    expect(wrapper.get('table').text()).toContain('成本不完整 · 人工成本未知 · Batch B2');
+  } else if (mode === 'page-only') expect(wrapper.get('[role="alert"]').text()).toContain('Period P1');
   else {
     expect(wrapper.text()).not.toMatch(/成本不完整|Batch B2/);
     expect(wrapper.text()).toContain(mode === 'masked' ? '权限隐藏' : '300');

@@ -9,9 +9,9 @@ import { CS_TOKENS } from '@/styles/csTokens'
 import { ref, onMounted, onBeforeUnmount, computed, nextTick } from 'vue'
 import { useProductionProgress } from './useProductionProgress'
 import { useAuthStore } from '@/store/modules/auth'
-import { useCompatMessages } from '@/components/compat/messages'
+import { useDashboardFeedback } from './dashboardFeedback'
 
-const { ElMessage } = useCompatMessages()
+const { notify } = useDashboardFeedback()
 const authStore = useAuthStore()
 const factoryId = computed(() => authStore.factoryId)
 const { loading, data, today, nowText, errorMsg, stale, lastSuccessText,
@@ -35,11 +35,11 @@ async function toggleFullscreen() {
       await nextTick()
       await screen.value.requestFullscreen()
     }
-    else ElMessage.error('当前浏览器不支持全屏展示')
+    else notify.error('当前浏览器不支持全屏展示')
     syncFullscreen()
   } catch {
     syncFullscreen()
-    ElMessage.error('无法切换全屏展示，请重试')
+    notify.error('无法切换全屏展示，请重试')
   } finally {
     enteringFullscreen.value = false
   }
@@ -48,7 +48,7 @@ async function toggleFullscreen() {
 function statusColor(status: string): string {
   if (status === 'DONE') return '#67c23a'
   if (status === 'IN_PROGRESS') return CS_TOKENS.primary
-  return '#909399'
+  return CS_TOKENS.muted
 }
 function statusText(status: string): string {
   if (status === 'DONE') return '已完成'

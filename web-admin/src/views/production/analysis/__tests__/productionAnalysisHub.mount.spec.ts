@@ -11,6 +11,14 @@ import type { ExternalProductionData } from '@/api/smartbi/factoryGold';
 // utils/echarts.ts 头部说明)，测试侧规避即可：只替身词云插件本身，echarts.ts 里其余
 // 17 种真实图表类型的注册逻辑照常执行。
 vi.mock('echarts-wordcloud', () => ({}));
+vi.mock('@/views/analytics/analyticsFeedback', () => ({
+  useAnalyticsFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 const mockRoute: { query: Record<string, unknown> } = { query: { tab: 'bom-achievement' } };
 const routerReplace = vi.fn();

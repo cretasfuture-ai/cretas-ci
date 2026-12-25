@@ -11,8 +11,19 @@ import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
-import { ElMessage } from 'element-plus';
-import { Refresh } from '@element-plus/icons-vue';
+import { useAnalyticsFeedback } from './analyticsFeedback';
+import {
+  CompatButton,
+  CompatCol,
+  CompatDatePicker,
+  CompatRow,
+  CompatSkeleton,
+  CompatTable,
+  CompatTableColumn,
+  CompatTabPane,
+  CompatTabs,
+  CompatTag,
+} from '@/components/compat';
 import { formatNumber } from '@/utils/format-number';
 import { formatDateTimeCell } from '@/utils/tableFormatters';
 import { materialReceiptDateText } from './materialBatchReceipt';
@@ -33,6 +44,7 @@ import { buildSupplyChainAiContexts } from './supplyChainAiContexts';
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
+const { notify } = useAnalyticsFeedback();
 const canViewPrice = computed(() => permissionStore.canViewPrice);
 /** S5-12: 采购金额按配置的采购读权限显示, 与后端采购价口径一致。 */
 const canViewPurchasePrice = computed(() => permissionStore.canViewPurchasePrice);
@@ -250,7 +262,7 @@ async function loadAllData() {
     renderSankeyChart();
   } catch (error) {
     console.error('加载进销存数据失败:', error);
-    ElMessage.error('加载数据失败，请稍后重试');
+    notify.error('加载数据失败，请稍后重试');
   } finally {
     loading.value = false;
   }
@@ -431,7 +443,7 @@ function salesStatusText(status: unknown): string {
 
 <template>
   <div class="page-wrapper">
-    <el-card class="page-card" shadow="never">
+    <UCard class="page-card">
       <template #header>
         <div class="card-header">
           <div class="header-left" data-tour="supply.overview">
@@ -439,7 +451,7 @@ function salesStatusText(status: unknown): string {
             <span class="subtitle">采购 → 入库 → 领用 → 生产 → 成品 → 出库 全流程追踪</span>
           </div>
           <div class="header-right">
-            <el-date-picker
+            <CompatDatePicker
               v-model="dateRange"
               type="daterange"
               range-separator="至"
@@ -449,13 +461,14 @@ function salesStatusText(status: unknown): string {
               style="width: 280px"
               @change="handleDateChange"
             />
-            <el-button :icon="Refresh" @click="handleRefresh">刷新</el-button>
+            <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">刷新</CompatButton>
           </div>
         </div>
       </template>
 
       <!-- Sankey Flow Diagram -->
-      <div class="sankey-section" v-loading="loading">
+      <div class="sankey-section" :aria-busy="loading">
+        <CompatSkeleton v-if="loading && !loaded" :rows="3" class="mb-3" />
         <h3 class="section-title">供应链流向</h3>
         <div ref="sankeyChartRef" class="sankey-chart" />
         <ChartInsightProvider
@@ -469,21 +482,21 @@ function salesStatusText(status: unknown): string {
       </div>
 
       <!-- Summary Cards -->
-      <el-row :gutter="16" class="summary-cards">
-        <el-col v-if="canViewPurchasePrice" :xs="12" :sm="8" :md="4">
-          <el-card class="stat-card purchase" shadow="hover">
+      <CompatRow :gutter="16" class="summary-cards">
+        <CompatCol v-if="canViewPurchasePrice" :xs="12" :sm="8" :md="4">
+          <UCard class="stat-card purchase">
             <div class="stat-value">{{ summary.purchaseTotal === null ? '—' : formatNumber(summary.purchaseTotal) }}</div>
             <div class="stat-label">采购总额</div>
-          </el-card>
-        </el-col>
-        <el-col :xs="12" :sm="8" :md="4">
-          <el-card class="stat-card receive" shadow="hover">
+          </UCard>
+        </CompatCol>
+        <CompatCol :xs="12" :sm="8" :md="4">
+          <UCard class="stat-card receive">
             <div class="stat-value">{{ formatNumber(summary.receivedQuantity, 0) }}</div>
             <div class="stat-label">入库批次</div>
-          </el-card>
-        </el-col>
-        <el-col :xs="12" :sm="8" :md="4">
-          <el-card class="stat-card consume" shadow="hover">
+          </UCard>
+        </CompatCol>
+        <CompatCol :xs="12" :sm="8" :md="4">
+          <UCard class="stat-card consume">
             <!--
               保留多单位/缺单位保护，直到后端提供「规范化汇总值 + 单位」契约。
               不能把 piece/box/kg 等批次数量直接相加，更不能统一硬贴 kg。
@@ -495,16 +508,16 @@ function salesStatusText(status: unknown): string {
               <span v-else class="stat-unavailable" :title="quantitySummaryHint(summary.consumedQuantity)">{{ quantitySummaryFallback(summary.consumedQuantity) }}</span>
             </div>
             <div class="stat-label">领用数量</div>
-          </el-card>
-        </el-col>
-        <el-col :xs="12" :sm="8" :md="4">
-          <el-card class="stat-card production" shadow="hover">
+          </UCard>
+        </CompatCol>
+        <CompatCol :xs="12" :sm="8" :md="4">
+          <UCard class="stat-card production">
             <div class="stat-value">{{ formatNumber(summary.productionBatches, 0) }}</div>
             <div class="stat-label">生产批次</div>
-          </el-card>
-        </el-col>
-        <el-col :xs="12" :sm="8" :md="4">
-          <el-card class="stat-card finished" shadow="hover">
+          </UCard>
+        </CompatCol>
+        <CompatCol :xs="12" :sm="8" :md="4">
+          <UCard class="stat-card finished">
             <div class="stat-value">
               <template v-if="summary.finishedGoods.value !== null">
                 {{ formatNumber(summary.finishedGoods.value, 2) }}<span v-if="summary.finishedGoods.unit" class="stat-unit">{{ summary.finishedGoods.unit }}</span>
@@ -512,140 +525,140 @@ function salesStatusText(status: unknown): string {
               <span v-else class="stat-unavailable" :title="quantitySummaryHint(summary.finishedGoods)">{{ quantitySummaryFallback(summary.finishedGoods) }}</span>
             </div>
             <div class="stat-label">成品数量</div>
-          </el-card>
-        </el-col>
-        <el-col v-if="canViewPrice" :xs="12" :sm="8" :md="4">
-          <el-card class="stat-card sales" shadow="hover">
+          </UCard>
+        </CompatCol>
+        <CompatCol v-if="canViewPrice" :xs="12" :sm="8" :md="4">
+          <UCard class="stat-card sales">
             <div class="stat-value">{{ formatNumber(summary.salesTotal) }}</div>
             <div class="stat-label">出库/销售额</div>
-          </el-card>
-        </el-col>
-      </el-row>
+          </UCard>
+        </CompatCol>
+      </CompatRow>
 
       <!-- Detail Tabs -->
       <div class="detail-section">
-        <el-tabs v-model="activeTab">
+        <CompatTabs v-model="activeTab">
           <!-- 采购 -->
-          <el-tab-pane v-if="canReadPurchaseOrders" label="采购订单" name="purchase">
-            <el-table
+          <CompatTabPane v-if="canReadPurchaseOrders" label="采购订单" name="purchase">
+            <CompatTable
               :data="purchaseOrders"
-              v-loading="loading"
+              :loading="loading"
               empty-text="暂无采购数据"
               stripe
               border
               style="width: 100%"
             >
-              <el-table-column prop="orderNumber" label="订单号" min-width="150" show-overflow-tooltip />
-              <el-table-column prop="supplierName" label="供应商" min-width="150" show-overflow-tooltip />
-              <el-table-column v-if="canViewPurchasePrice" prop="totalAmount" label="总金额" width="120" align="right">
+              <CompatTableColumn prop="orderNumber" label="订单号" min-width="150" show-overflow-tooltip />
+              <CompatTableColumn prop="supplierName" label="供应商" min-width="150" show-overflow-tooltip />
+              <CompatTableColumn v-if="canViewPurchasePrice" prop="totalAmount" label="总金额" width="120" align="right">
                 <template #default="{ row }">
                   {{ row.totalAmount === null || row.totalAmount === undefined ? '—' : formatNumber(row.totalAmount) }}
                 </template>
-              </el-table-column>
-              <el-table-column label="状态" width="100" align="center">
+              </CompatTableColumn>
+              <CompatTableColumn label="状态" width="100" align="center">
                 <template #default="{ row }">
-                  <el-tag :type="getStatusType(row.status)" size="small">
+                  <CompatTag :type="getStatusType(row.status)" size="small">
                     {{ purchaseStatusText(row.status) }}
-                  </el-tag>
+                  </CompatTag>
                 </template>
-              </el-table-column>
-              <el-table-column prop="createdAt" label="创建时间" width="180" :formatter="formatDateTimeCell" />
-            </el-table>
-          </el-tab-pane>
+              </CompatTableColumn>
+              <CompatTableColumn prop="createdAt" label="创建时间" width="180" :formatter="formatDateTimeCell" />
+            </CompatTable>
+          </CompatTabPane>
 
           <!-- 入库 -->
-          <el-tab-pane label="入库记录" name="receive">
-            <el-table
+          <CompatTabPane label="入库记录" name="receive">
+            <CompatTable
               :data="materialBatches"
-              v-loading="loading"
+              :loading="loading"
               empty-text="暂无入库数据"
               stripe
               border
               style="width: 100%"
             >
-              <el-table-column prop="batchNumber" label="批次号" min-width="150" show-overflow-tooltip />
-              <el-table-column prop="materialName" label="物料名称" min-width="150" show-overflow-tooltip />
-              <el-table-column prop="receiptQuantity" label="数量" width="120" align="right">
+              <CompatTableColumn prop="batchNumber" label="批次号" min-width="150" show-overflow-tooltip />
+              <CompatTableColumn prop="materialName" label="物料名称" min-width="150" show-overflow-tooltip />
+              <CompatTableColumn prop="receiptQuantity" label="数量" width="120" align="right">
                 <template #default="{ row }">
                   {{ formatNumber(row.receiptQuantity, 1) }} {{ row.unit || '' }}
                 </template>
-              </el-table-column>
-              <el-table-column label="状态" width="100" align="center">
+              </CompatTableColumn>
+              <CompatTableColumn label="状态" width="100" align="center">
                 <template #default="{ row }">
-                  <el-tag :type="getStatusType(row.status)" size="small">
+                  <CompatTag :type="getStatusType(row.status)" size="small">
                     {{ materialBatchStatusText(row.status) }}
-                  </el-tag>
+                  </CompatTag>
                 </template>
-              </el-table-column>
-              <el-table-column label="入库时间" width="180">
+              </CompatTableColumn>
+              <CompatTableColumn label="入库时间" width="180">
                 <template #default="{ row }">{{ materialReceiptDateText(row) }}</template>
-              </el-table-column>
-            </el-table>
-          </el-tab-pane>
+              </CompatTableColumn>
+            </CompatTable>
+          </CompatTabPane>
 
           <!-- 生产 -->
-          <el-tab-pane label="生产批次" name="production">
-            <el-table
+          <CompatTabPane label="生产批次" name="production">
+            <CompatTable
               :data="productionBatchList"
-              v-loading="loading"
+              :loading="loading"
               empty-text="暂无生产数据"
               stripe
               border
               style="width: 100%"
             >
-              <el-table-column prop="batchNumber" label="批次号" min-width="150" show-overflow-tooltip />
-              <el-table-column label="产品名称" min-width="150" show-overflow-tooltip>
+              <CompatTableColumn prop="batchNumber" label="批次号" min-width="150" show-overflow-tooltip />
+              <CompatTableColumn label="产品名称" min-width="150" show-overflow-tooltip>
                 <template #default="{ row }">{{ row.productTypeName || row.productName || row.productTypeId || '-' }}</template>
-              </el-table-column>
-              <el-table-column label="计划数量" width="130" align="right">
+              </CompatTableColumn>
+              <CompatTableColumn label="计划数量" width="130" align="right">
                 <template #default="{ row }">{{ row.plannedQuantity ?? '-' }}{{ row.unit ? ` ${row.unit}` : '' }}</template>
-              </el-table-column>
-              <el-table-column prop="actualQuantity" label="实际数量" width="110" align="right">
+              </CompatTableColumn>
+              <CompatTableColumn prop="actualQuantity" label="实际数量" width="110" align="right">
                 <template #default="{ row }">
                   {{ row.actualQuantity ?? '-' }}{{ row.actualQuantity != null && row.unit ? ` ${row.unit}` : '' }}
                 </template>
-              </el-table-column>
-              <el-table-column label="状态" width="100" align="center">
+              </CompatTableColumn>
+              <CompatTableColumn label="状态" width="100" align="center">
                 <template #default="{ row }">
-                  <el-tag :type="getStatusType(row.status)" size="small">
+                  <CompatTag :type="getStatusType(row.status)" size="small">
                     {{ productionBatchStatusText(row.status) }}
-                  </el-tag>
+                  </CompatTag>
                 </template>
-              </el-table-column>
-              <el-table-column prop="createdAt" label="创建时间" width="180" :formatter="formatDateTimeCell" />
-            </el-table>
-          </el-tab-pane>
+              </CompatTableColumn>
+              <CompatTableColumn prop="createdAt" label="创建时间" width="180" :formatter="formatDateTimeCell" />
+            </CompatTable>
+          </CompatTabPane>
 
           <!-- 出库/销售 -->
-          <el-tab-pane label="出库/销售" name="sales">
-            <el-table
+          <CompatTabPane label="出库/销售" name="sales">
+            <CompatTable
               :data="salesOrders"
-              v-loading="loading"
+              :loading="loading"
               empty-text="暂无销售数据"
               stripe
               border
               style="width: 100%"
             >
-              <el-table-column prop="orderNumber" label="订单号" min-width="150" show-overflow-tooltip />
-              <el-table-column prop="customerName" label="客户名称" min-width="150" show-overflow-tooltip />
-              <el-table-column v-if="canViewPrice" prop="totalAmount" label="总金额" width="120" align="right">
+              <CompatTableColumn prop="orderNumber" label="订单号" min-width="150" show-overflow-tooltip />
+              <CompatTableColumn prop="customerName" label="客户名称" min-width="150" show-overflow-tooltip />
+              <CompatTableColumn v-if="canViewPrice" prop="totalAmount" label="总金额" width="120" align="right">
                 <template #default="{ row }">
                   {{ formatNumber(row.totalAmount) }}
                 </template>
-              </el-table-column>
-              <el-table-column label="状态" width="100" align="center">
+              </CompatTableColumn>
+              <CompatTableColumn label="状态" width="100" align="center">
                 <template #default="{ row }">
-                  <el-tag :type="getStatusType(row.status)" size="small">
+                  <CompatTag :type="getStatusType(row.status)" size="small">
                     {{ salesStatusText(row.status) }}
-                  </el-tag>
+                  </CompatTag>
                 </template>
-              </el-table-column>
-              <el-table-column prop="createdAt" label="创建时间" width="180" :formatter="formatDateTimeCell" />
-            </el-table>
-          </el-tab-pane>
-        </el-tabs>
+              </CompatTableColumn>
+              <CompatTableColumn prop="createdAt" label="创建时间" width="180" :formatter="formatDateTimeCell" />
+            </CompatTable>
+          </CompatTabPane>
+        </CompatTabs>
       </div>
-    </el-card>
+    </UCard>
   </div>
 </template>
 
@@ -662,17 +675,8 @@ function salesStatusText(status: unknown): string {
   display: flex;
   flex-direction: column;
 
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
-  }
+  display: flex;
+  flex-direction: column;
 }
 
 .card-header {
@@ -695,7 +699,7 @@ function salesStatusText(status: unknown): string {
 
     .subtitle {
       font-size: 13px;
-      color: var(--text-color-secondary, #909399);
+      color: var(--text-color-secondary, var(--cs-muted));
     }
   }
 
@@ -723,7 +727,7 @@ function salesStatusText(status: unknown): string {
 .sankey-chart {
   width: 100%;
   height: 260px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
   background: #fafbfc;
 }
@@ -742,9 +746,7 @@ function salesStatusText(status: unknown): string {
     transform: translateY(-3px);
   }
 
-  :deep(.el-card__body) {
-    padding: 16px 12px;
-  }
+  padding: 0;
 
   .stat-value {
     font-size: 24px;
@@ -769,7 +771,7 @@ function salesStatusText(status: unknown): string {
 
   .stat-label {
     font-size: 12px;
-    color: #909399;
+    color: var(--cs-muted);
     margin-top: 6px;
   }
 

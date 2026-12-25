@@ -5,11 +5,19 @@ import { useT } from '@/i18n-pilot/useT';
  * 渲染动态子表格作为可编辑的 el-table
  */
 import { ref, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
+import { useModulesFeedback } from '../modulesFeedback'
+import {
+  CompatButton,
+  CompatDatePicker,
+  CompatInput,
+  CompatInputNumber,
+  CompatTable,
+  CompatTableColumn,
+} from '@/components/compat'
 import { getSubTableRows, addSubTableRow, updateSubTableRow, deleteSubTableRow } from '@/api/canvasApi'
 
 const { t: localize } = useT();
+const { notify } = useModulesFeedback();
 
 interface SubTableColumn {
   code: string
@@ -128,7 +136,7 @@ async function saveAll() {
 
   // Clear dirty flags
   rows.value = rows.value.map((r) => ({ ...r, _dirty: false }))
-  ElMessage.success(localize('common.subtableeditor.text_e05ddf992cc5'))
+  notify.success(localize('common.subtableeditor.text_e05ddf992cc5'))
 }
 
 defineExpose({ saveAll })
@@ -137,9 +145,9 @@ defineExpose({ saveAll })
 <template>
   <div class="sub-table-editor">
     <div v-if="label" class="sub-table-label">{{ label }}</div>
-    <el-table v-loading="loading" :data="rows" border size="small" style="width: 100%">
-      <el-table-column type="index" label="#" width="44" />
-      <el-table-column
+    <CompatTable :loading="loading" :data="rows" border size="small" style="width: 100%">
+      <CompatTableColumn type="index" label="#" width="44" />
+      <CompatTableColumn
         v-for="col in columns"
         :key="col.code"
         :label="col.label"
@@ -147,7 +155,7 @@ defineExpose({ saveAll })
       >
         <template #default="{ row, $index }">
           <!-- integer -->
-          <el-input-number
+          <CompatInputNumber
             v-if="col.type === 'integer'"
             :model-value="(row[col.code] as number) ?? 0"
             :precision="0"
@@ -158,7 +166,7 @@ defineExpose({ saveAll })
             @update:model-value="(v: number | undefined) => updateCell($index, col.code, v)"
           />
           <!-- decimal -->
-          <el-input-number
+          <CompatInputNumber
             v-else-if="col.type === 'decimal'"
             :model-value="(row[col.code] as number) ?? 0"
             :precision="2"
@@ -169,7 +177,7 @@ defineExpose({ saveAll })
             @update:model-value="(v: number | undefined) => updateCell($index, col.code, v)"
           />
           <!-- date -->
-          <el-date-picker
+          <CompatDatePicker
             v-else-if="col.type === 'date'"
             :model-value="(row[col.code] as string)"
             type="date"
@@ -177,26 +185,26 @@ defineExpose({ saveAll })
             :disabled="readonly"
             size="small"
             style="width: 100%"
-            @update:model-value="(v: string) => updateCell($index, col.code, v)"
+            @update:model-value="(v: unknown) => updateCell($index, col.code, String(v ?? ''))"
           />
           <!-- string / text fallback -->
-          <el-input
+          <CompatInput
             v-else
             :model-value="String(row[col.code] ?? '')"
             :disabled="readonly"
             size="small"
-            @update:model-value="(v: string) => updateCell($index, col.code, v)"
+            @update:model-value="(v: unknown) => updateCell($index, col.code, String(v ?? ''))"
           />
         </template>
-      </el-table-column>
-      <el-table-column v-if="!readonly" :label="localize('common.subtableeditor.label_ed31fbb483ee')" width="64">
+      </CompatTableColumn>
+      <CompatTableColumn v-if="!readonly" :label="localize('common.subtableeditor.label_ed31fbb483ee')" width="64">
         <template #default="{ $index }">
-          <el-button type="danger" link size="small" @click="deleteRow($index)">{{ localize('common.subtableeditor.text_2f9daa828907') }}</el-button>
+          <CompatButton type="danger" link size="small" @click="deleteRow($index)">{{ localize('common.subtableeditor.text_2f9daa828907') }}</CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
     <div v-if="!readonly" style="margin-top: 8px">
-      <el-button type="primary" link size="small" :icon="Plus" @click="addRow">{{ localize('common.subtableeditor.text_371b80cec18c') }}</el-button>
+      <CompatButton type="primary" link size="small" icon="i-lucide-plus" @click="addRow">{{ localize('common.subtableeditor.text_371b80cec18c') }}</CompatButton>
     </div>
   </div>
 </template>

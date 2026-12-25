@@ -29,10 +29,10 @@
         
       </div>
       <div class="header-actions">
-        <CompatButton type="danger" :icon="Warning" :disabled="!canAct" @click="openRecallStartDialog">
+        <CompatButton type="danger" icon="i-lucide-triangle-alert" :disabled="!canAct" @click="openRecallStartDialog">
  启动召回
         </CompatButton>
-        <CompatButton :loading="loading" :icon="Refresh" @click="triggerHaccpQuery">
+        <CompatButton :loading="loading" icon="i-lucide-refresh-cw" @click="triggerHaccpQuery">
           重新查询
         </CompatButton>
       </div>
@@ -67,7 +67,7 @@
     <!-- 加载中提示 -->
     <UCard v-if="loading && !digitalEmployee" class="loading-card">
       <div class="loading-content">
-        <CompatIcon class="is-loading"><Loading /></CompatIcon>
+        <CompatIcon icon="i-lucide-loader-circle" class="is-loading" />
         <span>AI 正在运行 food-safety-recall Skill (串 8 Tool: batch 追溯 + HACCP audit + GB 2760 + 影响客户 + 损失预估), 预计 5-15 秒...</span>
       </div>
     </UCard>
@@ -257,7 +257,7 @@
         <CompatButton
           type="primary"
           size="large"
-          :icon="Box"
+          icon="i-lucide-box"
           :disabled="!canAct"
           @click="openInventoryFreezeDialog">
  冻结库存
@@ -265,7 +265,7 @@
         <CompatButton
           type="warning"
           size="large"
-          :icon="Bell"
+          icon="i-lucide-bell"
           :disabled="!canAct"
           @click="openCustomerNotifyDialog">
  通知客户
@@ -273,7 +273,7 @@
         <CompatButton
           type="info"
           size="large"
-          :icon="Document"
+          icon="i-lucide-file-text"
           :disabled="!canAct"
           @click="openRegulatoryReportDialog">
  生成监管文件
@@ -281,7 +281,7 @@
         <CompatButton
           type="success"
           size="large"
-          :icon="CircleCheck"
+          icon="i-lucide-circle-check"
           :disabled="!canAct"
           @click="openCloseEventDialog">
  关闭事件
@@ -521,10 +521,8 @@
 <script setup lang="ts">
 import { CompatAlert, CompatButton, CompatDatePicker, CompatDialog, CompatForm, CompatFormItem, CompatIcon, CompatInput, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
 import { ref, computed, reactive, watch } from 'vue';
-import { ElMessage } from 'element-plus';
-import {
-  Refresh, Loading, Warning, Box, Bell, Document, CircleCheck,
-} from '@element-plus/icons-vue';
+import { useWorkdeskFeedback } from './workdeskFeedback';
+const { notify } = useWorkdeskFeedback();
 import request from '@/api/request';
 import { useAuthStore } from '@/store/modules/auth';
 import { intentNonAnswerLabel } from '@/utils/intentResponseStatus';
@@ -815,9 +813,8 @@ async function sendQuery() {
     if (!isCurrentRequest(guard) || (err && typeof err === 'object' && 'stale' in err && (err as { stale?: boolean }).stale)) return;
     const msg = extractErrorMessage(err);
     errorMessage.value = `查询失败: ${msg}`;
-    ElMessage({
+    notify.error({
       message: errorMessage.value,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -981,16 +978,15 @@ async function startRecallAnalysis() {
     recallStartDialog.visible = false;
     if (recallNonAnswer) {
       resultTitle.value = recallNonAnswer;
-      ElMessage.warning(`召回分析未完成: ${recallNonAnswer}`);
+      notify.warning(`召回分析未完成: ${recallNonAnswer}`);
     } else {
-      ElMessage.success('召回分析完成, 请查看下方结果并执行后续行动');
+      notify.success('召回分析完成, 请查看下方结果并执行后续行动');
     }
   } catch (err: unknown) {
     if (!isCurrentRequest(guard)) return;
     const msg = extractErrorMessage(err);
-    ElMessage({
+    notify.error({
       message: `召回分析失败: ${msg}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1014,7 +1010,7 @@ const freezeDialog = reactive({
 function openInventoryFreezeDialog() {
   if (!canAct.value) return;
   if (!recallContext.batchNumber) {
-    ElMessage.warning('请先启动召回分析获取批次号');
+    notify.warning('请先启动召回分析获取批次号');
     return;
   }
   freezeDialog.visible = true;
@@ -1030,7 +1026,7 @@ function resetFreezeDialog() {
 async function previewFreeze() {
   if (!canAct.value) return;
   if (!recallContext.batchNumber || !freezeDialog.form.reason.trim()) {
-    ElMessage.warning('批次号 + 冻结原因必填');
+    notify.warning('批次号 + 冻结原因必填');
     return;
   }
   const guard = captureRequestGuard(true);
@@ -1054,9 +1050,8 @@ async function previewFreeze() {
         && previewData.status !== 'ALREADY_FROZEN';
   } catch (err) {
     if (!isCurrentRequest(guard)) return;
-    ElMessage({
+    notify.error({
       message: `预览失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1068,7 +1063,7 @@ async function previewFreeze() {
 async function executeFreeze() {
   if (!canAct.value) return;
   if (!freezeDialog.canSubmit) {
-    ElMessage.warning('请先点击 [预览] 验证可提交');
+    notify.warning('请先点击 [预览] 验证可提交');
     return;
   }
   const guard = captureRequestGuard(true);
@@ -1086,13 +1081,12 @@ async function executeFreeze() {
       guard,
     );
     if (!isCurrentRequest(guard)) return;
-    ElMessage.success(response.message || '已冻结批次, 此批次无法再用于生产/出货');
+    notify.success(response.message || '已冻结批次, 此批次无法再用于生产/出货');
     freezeDialog.visible = false;
   } catch (err) {
     if (!isCurrentRequest(guard)) return;
-    ElMessage({
+    notify.error({
       message: `冻结失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1116,7 +1110,7 @@ const notifyDialog = reactive({
 function openCustomerNotifyDialog() {
   if (!canAct.value) return;
   if (!recallContext.batchNumber) {
-    ElMessage.warning('请先启动召回分析获取批次号');
+    notify.warning('请先启动召回分析获取批次号');
     return;
   }
   notifyDialog.visible = true;
@@ -1131,7 +1125,7 @@ function resetNotifyDialog() {
 async function previewNotify() {
   if (!canAct.value) return;
   if (!recallContext.batchNumber) {
-    ElMessage.warning('批次号必填');
+    notify.warning('批次号必填');
     return;
   }
   const guard = captureRequestGuard(true);
@@ -1161,9 +1155,8 @@ async function previewNotify() {
         && previewData.status !== 'ALREADY_NOTIFIED';
   } catch (err) {
     if (!isCurrentRequest(guard)) return;
-    ElMessage({
+    notify.error({
       message: `预览失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1175,7 +1168,7 @@ async function previewNotify() {
 async function executeNotify() {
   if (!canAct.value) return;
   if (!notifyDialog.canSubmit) {
-    ElMessage.warning('请先点击 [预览] 验证可提交');
+    notify.warning('请先点击 [预览] 验证可提交');
     return;
   }
   const guard = captureRequestGuard(true);
@@ -1199,13 +1192,12 @@ async function executeNotify() {
       guard,
     );
     if (!isCurrentRequest(guard)) return;
-    ElMessage.success(response.message || '已群发召回通知');
+    notify.success(response.message || '已群发召回通知');
     notifyDialog.visible = false;
   } catch (err) {
     if (!isCurrentRequest(guard)) return;
-    ElMessage({
+    notify.error({
       message: `通知失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1225,7 +1217,7 @@ const reportDialog = reactive({
 function openRegulatoryReportDialog() {
   if (!canAct.value) return;
   if (!recallContext.recallEventId) {
-    ElMessage.warning('请先启动召回分析创建召回事件');
+    notify.warning('请先启动召回分析创建召回事件');
     return;
   }
   reportDialog.visible = true;
@@ -1256,12 +1248,11 @@ async function executeGenerateReport() {
         || (data['content'] as string)
         || response.formattedText
         || '(无 markdown 内容)';
-    ElMessage.success(response.message || '监管文件已生成');
+    notify.success(response.message || '监管文件已生成');
   } catch (err) {
     if (!isCurrentRequest(guard)) return;
-    ElMessage({
+    notify.error({
       message: `生成失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1295,7 +1286,7 @@ const closeDialog = reactive({
 function openCloseEventDialog() {
   if (!canAct.value) return;
   if (!recallContext.recallEventId) {
-    ElMessage.warning('请先启动召回分析创建召回事件');
+    notify.warning('请先启动召回分析创建召回事件');
     return;
   }
   closeDialog.visible = true;
@@ -1327,16 +1318,15 @@ async function executeCloseEvent() {
       guard,
     );
     if (!isCurrentRequest(guard)) return;
-    ElMessage.success(response.message
+    notify.success(response.message
         || `召回事件 #${recallContext.recallEventId} 已关闭`);
     closeDialog.visible = false;
   } catch (err) {
     if (!isCurrentRequest(guard)) return;
     // R5 dead-end: stub 失败提示前往详情页手动关闭
     const msg = extractErrorMessage(err);
-    ElMessage({
+    notify.error({
       message: `关闭失败 (Phase 1 stub): ${msg}. 后续 Phase 接入 RecallEventService`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1401,7 +1391,7 @@ watch([factoryId, actorId, actorRole, () => props.employeeNavigationPending, () 
 
 .header-hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   font-weight: normal;
 }
 
@@ -1448,7 +1438,7 @@ watch([factoryId, actorId, actorRole, () => props.employeeNavigationPending, () 
 }
 
 .info-row .label {
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .info-row .value {
@@ -1477,7 +1467,7 @@ watch([factoryId, actorId, actorRole, () => props.employeeNavigationPending, () 
 
 .loss-item {
   padding: 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--cs-border);
   border-radius: 6px;
   text-align: center;
 }
@@ -1489,7 +1479,7 @@ watch([factoryId, actorId, actorRole, () => props.employeeNavigationPending, () 
 
 .loss-label {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   margin-bottom: 6px;
 }
 
@@ -1524,7 +1514,7 @@ watch([factoryId, actorId, actorRole, () => props.employeeNavigationPending, () 
 
 .sms-label {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   margin-bottom: 4px;
 }
 

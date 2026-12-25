@@ -1,6 +1,6 @@
 <template>
-  <el-tabs v-model="activeTab" type="border-card">
-    <el-tab-pane v-for="tab in tabs" :key="tab.code" :label="tab.label" :name="tab.code">
+  <CompatTabs v-model="activeTab" type="border-card">
+    <CompatTabPane v-for="tab in tabs" :key="tab.code" :label="tab.label" :name="tab.code">
       <template v-if="!tab.type || tab.type === 'fields'">
         <SchemaFormRenderer
           :module-code="moduleCode"
@@ -25,14 +25,15 @@
       </template>
       <template v-else-if="tab.type === 'ref_table'">
         <div class="ref-table-placeholder">
-          <el-empty :description="localize('common.tablayoutrenderer.description_b9d8ab6601a7')" />
+          <CompatEmpty :description="localize('common.tablayoutrenderer.description_b9d8ab6601a7')" />
         </div>
       </template>
-    </el-tab-pane>
-  </el-tabs>
+    </CompatTabPane>
+  </CompatTabs>
 </template>
 
 <script setup lang="ts">
+import { CompatEmpty, CompatTabPane, CompatTabs } from '@/components/compat'
 import { useT } from '@/i18n-pilot/useT';
 import { ref } from 'vue'
 import SchemaFormRenderer from './SchemaFormRenderer.vue'

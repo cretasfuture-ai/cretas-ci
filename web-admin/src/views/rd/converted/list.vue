@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { CompatButton, CompatInput, CompatPagination, CompatTable, CompatTableColumn } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { CompatButton, CompatInput, CompatPagination, CompatSkeleton, CompatTable, CompatTableColumn } from '@/components/compat';
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -10,7 +8,6 @@ import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
 
-import { Search, Refresh } from '@element-plus/icons-vue';
 import type { TableRow } from '@/types/api';
 
 // V3 P1-3 / v1 §2.1 — "已转样品库" 专用视图
@@ -86,7 +83,7 @@ onMounted(() => loadData());
 </script>
 
 <template>
-  <div class="page-wrapper" v-loading="loading">
+  <div class="page-wrapper" :aria-busy="loading">
     <UCard >
       <template #header>
         <div style="display:flex;justify-content:space-between;align-items:center">
@@ -101,7 +98,7 @@ onMounted(() => loadData());
           :placeholder="t('rd.converted_list.placeholder_4198a6b3c066')"
           clearable
           style="width:180px"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           @keyup.enter="handleSearch"
         />
         <CompatInput
@@ -111,11 +108,12 @@ onMounted(() => loadData());
           style="width:160px"
           @keyup.enter="handleSearch"
         />
-        <CompatButton type="primary" :icon="Search" @click="handleSearch">{{ t('rd.converted_list.action_44ce7ae909bb') }}</CompatButton>
-        <CompatButton :icon="Refresh" @click="resetSearch">{{ t('rd.converted_list.action_cb5d682bac3d') }}</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">{{ t('rd.converted_list.action_44ce7ae909bb') }}</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="resetSearch">{{ t('rd.converted_list.action_cb5d682bac3d') }}</CompatButton>
       </div>
 
-      <CompatTable :data="tableData" border stripe>
+      <CompatSkeleton v-if="loading && !tableData.length" :rows="4" />
+      <CompatTable v-else :data="tableData" :loading="loading" border stripe>
         <template #empty><ListEmptyExplain :empty-title="t('rd.converted.noTransfersToTheSampleLibrary')" :empty-hint="t('rd.converted.approvedSamplesAppearHereOnceTransferred')" /></template>
         <CompatTableColumn prop="sampleCode" :label="t('rd.converted_list.label_83412a7aea0b')" width="180" />
         <CompatTableColumn prop="name" :label="t('rd.converted_list.label_4198a6b3c066')" min-width="140" />

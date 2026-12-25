@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatEmpty,
+  CompatInput,
+  CompatTable,
+  CompatTableColumn,
+} from '@/components/compat';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
 import { dateOnly, isCalendarDay, isValidPeriod, type ActualFlowPeriod } from './actualFlowPeriod';
@@ -95,25 +103,25 @@ onBeforeUnmount(() => { alive = false; ++requestSequence; });
 </script>
 
 <template>
-  <el-card class="finished-batch-evidence" shadow="never">
+  <UCard class="finished-batch-evidence">
     <template #header>
-      <div class="evidence-header"><span>本期完工批次</span><el-button size="small" :loading="loading" @click="load">刷新批次</el-button></div>
+      <div class="evidence-header"><span>本期完工批次</span><CompatButton size="small" :loading="loading" @click="load">刷新批次</CompatButton></div>
     </template>
     <p class="evidence-note">完工批次不等于已满足指标纳入口径。可逐批核对投料、质量和成本完整性；不同单位的数量不混加。</p>
-    <el-input v-model="productFilter" clearable placeholder="按成品名称筛选" aria-label="按成品名称筛选" size="small" class="product-filter" />
+    <CompatInput v-model="productFilter" clearable placeholder="按成品名称筛选" aria-label="按成品名称筛选" size="small" class="product-filter" />
     <div v-if="loading" role="status">正在读取完工批次…</div>
-    <el-alert v-else-if="error" type="error" :closable="false" :title="error"><el-button size="small" @click="load">重试</el-button></el-alert>
-    <el-alert v-else-if="coverageWarning" type="warning" :closable="false" :title="coverageWarning" />
-    <el-empty v-else-if="filteredBatches.length === 0" :description="productFilter ? '没有匹配该成品的完工批次' : '该期间没有可显示的完工批次'" />
-    <el-table v-else :data="filteredBatches" size="small" stripe>
-      <el-table-column prop="productName" label="成品" min-width="160" />
-      <el-table-column prop="batchNumber" label="批次" min-width="230" />
-      <el-table-column label="登记产量" min-width="120"><template #default="{ row }">{{ row.actualQty ?? '未记录' }} {{ row.unit || '（单位未记录）' }}</template></el-table-column>
-      <el-table-column label="完工日期" min-width="110"><template #default="{ row }">{{ row.completedAt.slice(0, 10) }}</template></el-table-column>
-      <el-table-column label="数据来源" width="110"><template #default="{ row }"><el-button link type="primary" @click="openTrace(row.batchNumber)">查看追溯</el-button></template></el-table-column>
-    </el-table>
+    <CompatAlert v-else-if="error" type="error" :closable="false" :title="error"><CompatButton size="small" @click="load">重试</CompatButton></CompatAlert>
+    <CompatAlert v-else-if="coverageWarning" type="warning" :closable="false" :title="coverageWarning" />
+    <CompatEmpty v-else-if="filteredBatches.length === 0" :description="productFilter ? '没有匹配该成品的完工批次' : '该期间没有可显示的完工批次'" />
+    <CompatTable v-else :data="filteredBatches" size="small" stripe>
+      <CompatTableColumn prop="productName" label="成品" min-width="160" />
+      <CompatTableColumn prop="batchNumber" label="批次" min-width="230" />
+      <CompatTableColumn label="登记产量" min-width="120"><template #default="{ row }">{{ row.actualQty ?? '未记录' }} {{ row.unit || '（单位未记录）' }}</template></CompatTableColumn>
+      <CompatTableColumn label="完工日期" min-width="110"><template #default="{ row }">{{ row.completedAt.slice(0, 10) }}</template></CompatTableColumn>
+      <CompatTableColumn label="数据来源" width="110"><template #default="{ row }"><CompatButton link type="primary" @click="openTrace(row.batchNumber)">查看追溯</CompatButton></template></CompatTableColumn>
+    </CompatTable>
     <p v-if="anomalies.length" class="anomaly">数据待核对：{{ anomalies.join('；') }}</p>
-  </el-card>
+  </UCard>
 </template>
 
 <style scoped>

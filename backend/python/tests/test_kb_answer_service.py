@@ -293,7 +293,11 @@ def test_shadow_control_signals_from_the_revision_call_still_answer_409(monkeypa
 def test_version_citation_source_and_prompt(question, doc, answer, source):
     chat = chat_returning(answer)
     result = run(answer_question(question, retrieve_returning(doc), chat))
-    assert result.grounded and result.citations == [{"id": doc.id, "title": doc.title, "source": source, "n": 1, "articles": []}]
+    assert result.grounded and result.citations == [{
+        "id": doc.id, "title": doc.title, "source": source, "sourceUrl": "",
+        "n": 1, "articles": [], "excerpt": doc.content,
+    }]
+    assert result.to_dict()["cited_articles"] == []
     assert f"来源={source}" in chat.calls[0][1]
     assert "起算点" in chat.calls[0][0]
 

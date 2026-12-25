@@ -528,20 +528,19 @@ public class SkillRegistryImpl implements SkillRegistry {
         count++;
 
         // ===== Skill 2: 食品添加剂合规 =====
-        // 用户问 "X 批次添加剂合规吗" → additive_compliance_check →
-        // LLM 输出合规清单 + 超限警告 + 营养标签草稿
+        // 仅针对具体工厂批次 / BOM / 配方的实际添加剂用量校验; 通用 GB 2760 标准条文问答交由 KB QA.
         registerWithSource(SkillDefinition.builder()
                 .name("food-additive-compliance")
                 .displayName("食品添加剂合规校验")
-                .description("GB 2760-2014 食品添加剂限量校验 — 查指定批次 ingredients 的添加剂限量, " +
-                             "标记超限项 + 营养标签草稿. 合规风险预警 + 客户提供合规标签.")
+                .description("工厂批次/BOM/配方添加剂实际用量合规校验 — 仅用于查指定批次 (batchNumber) 或配方的 " +
+                             "ingredients 实际用量是否超限 + 营养标签草稿. 不用于一般国家标准条文或抽象添加剂规定问答.")
                 .version("1.0.0")
                 .category("QUALITY")
                 .priority(60)
                 .triggers(java.util.Arrays.asList(
-                        "添加剂", "GB 2760", "添加剂合规", "添加剂限量", "亚硝酸盐",
-                        "防腐剂", "X 批次添加剂超限了吗", "营养标签", "添加剂校验",
-                        "合规标签", "GB 2760 合规"))
+                        "批次添加剂合规", "批次添加剂校验", "这批添加剂超限了吗", "X 批次添加剂超限了吗",
+                        "BOM 添加剂合规", "配方添加剂校验", "GB 2760 批次校验", "GB 2760 配方合规",
+                        "营养标签草稿", "合规标签草稿"))
                 .tools(java.util.Arrays.asList("additive_compliance_check"))
                 .contextNeeded(java.util.Arrays.asList("factoryId"))
                 .promptTemplate(

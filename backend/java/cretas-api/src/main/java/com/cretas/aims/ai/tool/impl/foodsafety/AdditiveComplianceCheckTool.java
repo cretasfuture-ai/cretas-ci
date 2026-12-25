@@ -64,9 +64,9 @@ public class AdditiveComplianceCheckTool extends AbstractBusinessTool {
 
     @Override
     public String getDescription() {
-        return "GB 2760-2014 食品添加剂合规校验 — 查指定批次 ingredients 的添加剂限量, 标记超限项 + "
-                + "提供合规标签建议. LLM 触发: 'B-X 添加剂超限了吗' / '这批添加剂合规吗' / "
-                + "'X 产品 GB 2760 合规' / '亚硝酸盐有没有超'. read-only. "
+        return "GB 2760 工厂批次添加剂合规校验 (企业数据工具) — 仅用于核验指定工厂批次 (batchNumber) 或具体配方实际投料用量 (ingredients) "
+                + "是否超限, 并提供营养标签草稿建议. 不适用于一般国家标准条文、法规条款或抽象添加剂使用规定问答 "
+                + "(此类通用标准/法规问题应走 NONE / 食品知识库问答). read-only. "
                 + "默认食品类目 '08.02 熟肉制品' (卤味), 可指定 productCategory 切换.";
     }
 
@@ -91,8 +91,8 @@ public class AdditiveComplianceCheckTool extends AbstractBusinessTool {
         Map<String, Object> ingredients = new HashMap<>();
         ingredients.put("type", "array");
         ingredients.put("description",
-                "ingredients 列表 (可选). 每项 {additiveCode, usageAmount, unit}. " +
-                "缺省时返回该 productCategory 的限量参考表 (营养标签草稿模式)");
+                "指定批次/配方的实际 ingredients 投料用量列表 (可选). 每项 {additiveCode, usageAmount, unit}. " +
+                "缺省时仅返回该工厂对应 productCategory 的限量参考表 (营养标签草稿模式)");
         properties.put("ingredients", ingredients);
 
         schema.put("properties", properties);

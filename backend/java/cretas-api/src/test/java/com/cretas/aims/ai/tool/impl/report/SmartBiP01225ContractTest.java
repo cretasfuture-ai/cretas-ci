@@ -88,11 +88,11 @@ class SmartBiP01225ContractTest {
                 .doesNotContain(orphanUuid)
                 .contains("合计：");
 
-        Map<String, Object> totalsByUnit = (Map<String, Object>) result.get("totalsByUnit");
-        assertThat(totalsByUnit).containsKeys("kg", "盒");
-        assertThat(((Map<String, Object>) totalsByUnit.get("kg")).get("availableQuantity"))
+        Map<String, Object> unitQuantities = (Map<String, Object>) result.get("unitQuantities");
+        assertThat(unitQuantities).containsKeys("kg", "盒");
+        assertThat(((Map<String, Object>) unitQuantities.get("kg")).get("availableQuantity"))
                 .isEqualTo(new BigDecimal("5"));
-        assertThat(((Map<String, Object>) totalsByUnit.get("盒")).get("availableQuantity"))
+        assertThat(((Map<String, Object>) unitQuantities.get("盒")).get("availableQuantity"))
                 .isEqualTo(new BigDecimal("3"));
     }
 

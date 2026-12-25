@@ -226,9 +226,9 @@ public class ReportFinishedGoodsStockTool extends AbstractBusinessTool {
         if (lotsCount > LOT_LIMIT) {
             text.add(InterfaceMessages.text("finishedStock.truncated", LOT_LIMIT, lotsCount));
             return Map.of("message", text.toString(), "products", summaries, "lots", lots,
-                    "totalsByUnit", unitSummary, "lotsTruncated", true, "lotsCount", lotsCount);
+                    "unitQuantities", unitSummary, "lotsTruncated", true, "lotsCount", lotsCount);
         }
-        return Map.of("message", text.toString(), "products", summaries, "lots", lots, "totalsByUnit", unitSummary);
+        return Map.of("message", text.toString(), "products", summaries, "lots", lots, "unitQuantities", unitSummary);
     }
 
     private Optional<Customer> visibleOwner(String factory, String id, Map<String, Object> context) {

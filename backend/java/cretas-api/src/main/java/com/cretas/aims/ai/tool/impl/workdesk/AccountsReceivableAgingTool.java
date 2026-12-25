@@ -1,14 +1,18 @@
 package com.cretas.aims.ai.tool.impl.workdesk;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.entity.enums.CounterpartyType;
 import com.cretas.aims.service.finance.ArApService;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -52,6 +56,12 @@ public class AccountsReceivableAgingTool extends AbstractBusinessTool {
     @Autowired(required = false)
     private com.cretas.aims.security.ArApAmountAccess amountAccess;
 
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
+
     @Override
     public String getToolName() {
         return "accounts_receivable_aging";
@@ -93,6 +103,15 @@ public class AccountsReceivableAgingTool extends AbstractBusinessTool {
         if (!access.visible()) {
             throw new com.cretas.aims.exception.BusinessException(403,
                     com.cretas.aims.security.ArApAmountAccess.deniedMessage());
+        }
+        if (access.wholeFactory()) {
+            LocalDate today = LocalDate.now();
+            Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                    externalIntegrationService, blacklakeMetricClient, factoryId,
+                    "partner_ledger", null, "customer", today, today, "客户应收与待开票");
+            if (blacklake != null) {
+                return blacklake;
+            }
         }
         var owners = businessRowScope.recordAccessForExecution(factoryId, getUserId(context), getUserRole(context)).creatorIds();
         if ("overdue".equalsIgnoreCase(getString(params, "view"))) {

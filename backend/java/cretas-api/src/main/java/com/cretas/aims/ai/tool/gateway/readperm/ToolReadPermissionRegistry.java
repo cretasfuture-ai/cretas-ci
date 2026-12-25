@@ -145,6 +145,7 @@ public final class ToolReadPermissionRegistry {
             Map.entry("report_finance", EnumSet.of(SensitiveField.RECEIVABLE, SensitiveField.AMOUNT, SensitiveField.COST)),
             Map.entry("finance_stats", EnumSet.of(SensitiveField.RECEIVABLE, SensitiveField.AMOUNT)),
             Map.entry("accounts_receivable_aging", EnumSet.of(SensitiveField.RECEIVABLE, SensitiveField.AMOUNT)),
+            Map.entry("accounts_payable_query", EnumSet.of(SensitiveField.RECEIVABLE, SensitiveField.AMOUNT)),
             Map.entry("income_statement_query", EnumSet.of(SensitiveField.AMOUNT, SensitiveField.COST)),
             Map.entry("balance_sheet_query", EnumSet.of(SensitiveField.AMOUNT, SensitiveField.COST, SensitiveField.RECEIVABLE)),
             Map.entry("cashflow_statement_query", EnumSet.of(SensitiveField.AMOUNT, SensitiveField.COST)),

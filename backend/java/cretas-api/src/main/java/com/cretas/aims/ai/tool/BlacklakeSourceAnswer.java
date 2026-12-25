@@ -38,6 +38,15 @@ public final class BlacklakeSourceAnswer {
     public static Map<String, Object> answerIfBlacklake(ExternalIntegrationService integrations, BlacklakeMetricClient client,
                                                         String factoryId, String metric, String scope,
                                                         LocalDate from, LocalDate to, String what) {
+        return answerIfBlacklake(integrations, client, factoryId, metric, scope, null, from, to, what);
+    }
+
+    /**
+     * P2.3: 支持按产品名 / 仓库 / 往来方关键字下传给 Python 黑湖结构化查询。
+     */
+    public static Map<String, Object> answerIfBlacklake(ExternalIntegrationService integrations, BlacklakeMetricClient client,
+                                                        String factoryId, String metric, String scope, String keyword,
+                                                        LocalDate from, LocalDate to, String what) {
         if (integrations == null || !integrations.hasActiveIntegration(factoryId, ExternalSystem.BLACKLAKE)) {
             return null;
         }
@@ -46,11 +55,16 @@ public final class BlacklakeSourceAnswer {
         result.put("metric", metric);
         result.put("startDate", from.toString());
         result.put("endDate", to.toString());
+        if (keyword != null && !keyword.isBlank()) {
+            result.put("keyword", keyword.trim());
+        }
         // Tool 已按这对日期查过 (TimeRangeFilter: 以工具回报的实际起止为准)
         result.put(TimeRangeFilter.APPLIED, Map.of("from", from.toString(), "to", to.toString()));
         try {
             if (client == null) throw new java.io.IOException("blacklake metric client unavailable");
-            String text = client.answer(factoryId, metric, from, to, scope);
+            String text = (keyword != null && !keyword.isBlank())
+                    ? client.answer(factoryId, metric, from, to, scope, keyword.trim())
+                    : client.answer(factoryId, metric, from, to, scope);
             result.put(KEY, text);
             result.put("message", text);
         } catch (Exception e) {

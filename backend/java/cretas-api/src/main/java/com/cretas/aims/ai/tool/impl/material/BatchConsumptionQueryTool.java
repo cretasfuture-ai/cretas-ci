@@ -1,14 +1,18 @@
 package com.cretas.aims.ai.tool.impl.material;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
 import com.cretas.aims.ai.tool.ToolParameterGroups;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.entity.ProductionBatch;
 import com.cretas.aims.repository.ProductionBatchRepository;
 import com.cretas.aims.service.BatchConsumptionService;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,6 +26,12 @@ public class BatchConsumptionQueryTool extends AbstractBusinessTool {
     private BatchConsumptionService batchConsumptionService;
     @Autowired
     private ProductionBatchRepository productionBatchRepository;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -76,9 +86,16 @@ public class BatchConsumptionQueryTool extends AbstractBusinessTool {
     @Override
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params,
                                             Map<String, Object> context) throws Exception {
+        LocalDate today = LocalDate.now();
+        String batchNumber = getString(params, "batchNumber");
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "stock_movement", null, batchNumber, today.minusDays(29), today, "领料与消耗");
+        if (blacklake != null) {
+            return blacklake;
+        }
         Long batchId = getLong(params, "batchId");
         if (batchId == null) {
-            String batchNumber = getString(params, "batchNumber");
             if (batchNumber != null && !batchNumber.isBlank()) {
                 batchId = productionBatchRepository.findByFactoryIdAndBatchNumber(factoryId, batchNumber)
                         .map(ProductionBatch::getId)

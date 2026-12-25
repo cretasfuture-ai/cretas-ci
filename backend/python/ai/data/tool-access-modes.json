@@ -5,6 +5,7 @@
   "abaca_weight_summary": "READ",
   "account_query": "READ",
   "account_tree_lookup": "READ",
+  "accounts_payable_query": "READ",
   "accounts_receivable_aging": "READ",
   "additive_bom_compliance_check": "READ",
   "additive_compliance_check": "READ",

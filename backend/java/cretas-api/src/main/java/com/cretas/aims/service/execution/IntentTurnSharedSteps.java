@@ -281,6 +281,12 @@ public final class IntentTurnSharedSteps {
      */
     public static void applyTextFallback(IntentExecuteResponse response, WorkdeskOutputSummarizer summarizer,
                                          String factoryId, boolean priceMasked) {
+        applyTextFallback(response, summarizer, null, factoryId, null, priceMasked);
+    }
+
+    public static void applyTextFallback(IntentExecuteResponse response, WorkdeskOutputSummarizer summarizer,
+                                         IntelligentReadReplySynthesizer smartReply,
+                                         String factoryId, String userInput, boolean priceMasked) {
         if (response == null) {
             return;
         }
@@ -316,6 +322,14 @@ public final class IntentTurnSharedSteps {
                 summarizer.apply(response, factoryId);
             } catch (Exception e) {
                 log.warn("WorkdeskOutputSummarizer 应用失败 (non-blocking): {}", e.getMessage());
+            }
+        }
+        // P2.3: 默认关闭、带数字出处硬校验的自然语言解读 (替换僵硬分号模板)
+        if (!localizedOrders && smartReply != null && priceMasked) {
+            try {
+                smartReply.apply(response, factoryId, userInput, priceMasked);
+            } catch (Exception e) {
+                log.warn("IntelligentReadReplySynthesizer 应用失败 (non-blocking): {}", e.getMessage());
             }
         }
         String arApNotice = ArApReportProjection.noticeInToolResult(response.getResultData());

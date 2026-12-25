@@ -147,6 +147,9 @@ public class IntentExecutionOrchestrator {
     @Autowired(required = false)
     private WorkdeskOutputSummarizer workdeskOutputSummarizer;
 
+    @Autowired(required = false)
+    private IntelligentReadReplySynthesizer intelligentReadReplySynthesizer;
+
     /** 数字出处闸 (带经营报告上下文的咨询回答)。默认实例保证裸构造的单测也走闸。 */
     @Autowired(required = false)
     private com.cretas.aims.ai.grounding.FactoryNumberProvenance numberProvenance =
@@ -551,7 +554,7 @@ public class IntentExecutionOrchestrator {
             captureReadMemory(request, result, intent);
             boolean priceMasked = applyCallerPriceView(result, userId);
             applyResultFormatting(result, userId);
-            applyFormattedTextFallback(factoryId, result, priceMasked);
+            applyFormattedTextFallback(factoryId, result, request.getUserInput(), priceMasked);
             applyAiModeStamp(result, intent, toolName);
         };
         response = ToolReadPriceGuard.beforeSend(response, prepare);
@@ -2112,7 +2115,13 @@ public class IntentExecutionOrchestrator {
     }
 
     private void applyFormattedTextFallback(String factoryId, IntentExecuteResponse response, boolean priceMasked) {
-        IntentTurnSharedSteps.applyTextFallback(response, workdeskOutputSummarizer, factoryId, priceMasked);
+        applyFormattedTextFallback(factoryId, response, null, priceMasked);
+    }
+
+    private void applyFormattedTextFallback(String factoryId, IntentExecuteResponse response,
+                                            String userInput, boolean priceMasked) {
+        IntentTurnSharedSteps.applyTextFallback(response, workdeskOutputSummarizer,
+                intelligentReadReplySynthesizer, factoryId, userInput, priceMasked);
     }
 
     // ==================== 对话记忆 ====================

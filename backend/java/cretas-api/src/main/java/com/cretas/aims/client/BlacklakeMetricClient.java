@@ -118,6 +118,12 @@ public class BlacklakeMetricClient {
 
     /** 结构化查询, 返回 Python 生成的完整回答 (含期间与「来源：黑湖」)。scope 为 null 时按指标默认口径。 */
     public String answer(String factoryId, String metric, LocalDate from, LocalDate to, String scope) throws IOException {
+        return answer(factoryId, metric, from, to, scope, null);
+    }
+
+    /** 结构化查询 (支持可选 SKU / 仓库 / 往来方关键字过滤), 返回 Python 生成的完整回答。 */
+    public String answer(String factoryId, String metric, LocalDate from, LocalDate to,
+                         String scope, String keyword) throws IOException {
         if (internalSecret.isEmpty()) {
             throw new IOException("INTERNAL_API_SECRET not configured");
         }
@@ -127,6 +133,10 @@ public class BlacklakeMetricClient {
         body.put("startDate", from.toString());
         body.put("endDate", to.toString());
         if (scope != null) body.put("scope", scope);
+        if (keyword != null && !keyword.isBlank()) {
+            String trimmed = keyword.trim();
+            body.put("keyword", trimmed.length() > 64 ? trimmed.substring(0, 64) : trimmed);
+        }
 
         Request.Builder builder = new Request.Builder()
                 .url(config.getUrl() + PATH)

@@ -99,9 +99,9 @@ it('shows the no-chart message in the sheet even when there is no AI insight', a
     global: { plugins: [ElementPlus] },
   });
   expect(wrapper.text()).toContain(message);
-  expect(wrapper.get('.el-tag--info').text()).toBe(message);
+  expect(wrapper.get('ubadge[color="info"]').text()).toBe(message);
   await wrapper.setProps({ chartNotice: undefined });
-  expect(wrapper.get('.el-tag--success').text()).toBe('bar');
+  expect(wrapper.get('ubadge[color="success"]').text()).toBe('bar');
 });
 
 it.each([true, false])('keeps the local 12-month line on no_chart (label=%s)', async hasLabel => {

@@ -5,9 +5,15 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
-import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 const mocks = vi.hoisted(() => ({ table: vi.fn() }));
+vi.mock('@/views/smart-bi/smartBiAFeedback', () => ({
+  useSmartBiAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/smartbi', async (orig) => ({
   ...(await orig<typeof import('@/api/smartbi')>()),
   getUploadTableData: mocks.table,
@@ -24,7 +30,7 @@ async function openPreview(payload: Record<string, unknown>) {
   mocks.table.mockResolvedValue({ success: true, data: payload });
   const w = mount(DataPreviewDialog, {
     props: { getColumnLabel: (c: string) => c },
-    global: { plugins: [ElementPlus], stubs: { teleport: true, ElDialog: { template: '<div><slot /></div>' } } },
+    global: { stubs: { ...nuxtPilotStubs, teleport: true, CompatDialog: { template: '<div><slot /></div>' } } },
   });
   await (w.vm as unknown as { open: (s: { uploadId: number; sheetName: string }) => Promise<void> })
     .open({ uploadId: 9, sheetName: '一月' });

@@ -4,6 +4,7 @@
  * 用于验证所有支持的图表类型都能正确渲染
  */
 import { ref } from 'vue';
+import { CompatCol, CompatRow } from '@/components/compat';
 import DynamicChartRenderer from '@/components/smartbi/DynamicChartRenderer.vue';
 import type { LegacyChartConfig } from '@/types/smartbi';
 
@@ -233,15 +234,15 @@ const chartTypes = Object.keys(testCharts.value);
     <h1>SmartBI 图表类型测试</h1>
     <p class="subtitle">验证所有 {{ chartTypes.length }} 种图表类型正确渲染</p>
 
-    <el-row :gutter="20">
-      <el-col
+    <CompatRow :gutter="20">
+      <CompatCol
         v-for="(config, key) in testCharts"
         :key="key"
         :xs="24"
         :sm="12"
         :lg="8"
       >
-        <el-card class="chart-card">
+        <UCard class="chart-card">
           <template #header>
             <div class="card-header">
               <span class="chart-type">{{ config.chartType }}</span>
@@ -249,16 +250,16 @@ const chartTypes = Object.keys(testCharts.value);
             </div>
           </template>
           <DynamicChartRenderer :config="config" :height="300" />
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
   </div>
 </template>
 
 <style lang="scss" scoped>
 .chart-test-page {
   padding: 20px;
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   min-height: 100vh;
 
   h1 {

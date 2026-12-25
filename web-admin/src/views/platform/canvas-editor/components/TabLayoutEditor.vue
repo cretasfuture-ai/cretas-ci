@@ -2,23 +2,23 @@
   <div class="tab-layout-editor">
     <div class="tab-header">
       <span class="title">Tab 布局配置</span>
-      <el-button size="small" @click="addTab">添加 Tab</el-button>
+      <CompatButton size="small" @click="addTab">添加 Tab</CompatButton>
     </div>
 
     <draggable v-model="tabs" item-key="code" handle=".tab-drag" ghost-class="ghost">
       <template #item="{ element, index }">
         <div class="tab-item">
-          <el-icon class="tab-drag"><Rank /></el-icon>
-          <el-input v-model="element.label" size="small" style="width: 120px" />
-          <el-select v-model="element.type" size="small" style="width: 110px" @change="onTypeChange(element)">
-            <el-option label="字段分组" value="fields" />
-            <el-option label="子表" value="sub_table" />
-            <el-option label="关联表" value="ref_table" />
-          </el-select>
-          <el-tag size="small" type="info">{{ element.code }}</el-tag>
-          <el-button type="danger" text size="small" @click="removeTab(index)">
-            <el-icon><Delete /></el-icon>
-          </el-button>
+          <UIcon name="i-lucide-grip-vertical" class="tab-drag" />
+          <CompatInput v-model="element.label" size="small" style="width: 120px" />
+          <CompatSelect v-model="element.type" size="small" style="width: 110px" @change="onTypeChange(element)">
+            <CompatOption label="字段分组" value="fields" />
+            <CompatOption label="子表" value="sub_table" />
+            <CompatOption label="关联表" value="ref_table" />
+          </CompatSelect>
+          <CompatTag size="small" type="info">{{ element.code }}</CompatTag>
+          <CompatButton type="danger" text size="small" @click="removeTab(index)">
+            <UIcon name="i-lucide-trash-2" />
+          </CompatButton>
         </div>
       </template>
     </draggable>
@@ -27,7 +27,7 @@
 
 <script setup lang="ts">
 import draggable from 'vuedraggable'
-import { Rank, Delete } from '@element-plus/icons-vue'
+import { CompatButton, CompatInput, CompatOption, CompatSelect, CompatTag } from '@/components/compat'
 
 interface TabItem {
   code: string
@@ -63,7 +63,7 @@ function onTypeChange(tab: TabItem) {
 .tab-layout-editor { padding: 12px; }
 .tab-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .title { font-weight: 600; font-size: 14px; }
-.tab-item { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid #ebeef5; border-radius: 4px; margin-bottom: 6px; }
+.tab-item { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--cs-border); border-radius: 4px; margin-bottom: 6px; }
 .tab-drag { cursor: grab; color: #c0c4cc; }
 .ghost { opacity: 0.5; }
 </style>

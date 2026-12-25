@@ -18,7 +18,8 @@
  * styling, adds the 聚焦 selector + context-embedding on top).
  */
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
-import { ElButton, ElInput, ElMessage, ElRadioButton, ElRadioGroup } from 'element-plus';
+import { CompatButton, CompatInput, CompatRadioButton, CompatRadioGroup } from '@/components/compat';
+import { useSmartBiAFeedback } from '../../smartBiAFeedback';
 import ChatBubble from '../chat/ChatBubble.vue';
 import AiReadOnlyWriteNotice from '../chat/AiReadOnlyWriteNotice.vue';
 import { executeIntent } from '@/api/smartbi/intent-chat';
@@ -47,6 +48,7 @@ const FRIENDLY_FAILURE_TEXT = '这次没分析完，请再问一次。';
 const EXAMPLE_QUESTIONS = ['用3条要点解读并给出建议', '这个数据说明什么问题', '有哪些值得关注的异常'] as const;
 
 const ALL_FOCUS = '__all__';
+const { notify } = useSmartBiAFeedback();
 const focusKey = ref<string>(ALL_FOCUS);
 
 const turns = ref<Array<ChatTurn & { degradedNotice?: string }>>([]);
@@ -127,7 +129,7 @@ function setFocus(key: string) {
   if (nextKey === focusKey.value) return;
   focusKey.value = nextKey;
   resetConversation();
-  ElMessage.success(`已聚焦到 ${nextKey === ALL_FOCUS ? '全页' : focusedContext.value.title}`);
+  notify.success(`已聚焦到 ${nextKey === ALL_FOCUS ? '全页' : focusedContext.value.title}`);
 }
 
 function onFocusChange() {
@@ -221,7 +223,7 @@ async function sendMessage(text?: string) {
           content: FRIENDLY_FAILURE_TEXT,
           timestamp: Date.now(),
         });
-        ElMessage.error(FRIENDLY_FAILURE_TEXT);
+        notify.error(FRIENDLY_FAILURE_TEXT);
       } else {
         // Honest failure: real backend/network message, never a fabricated answer.
         const errMsg = response.message || '分析失败，请稍后重试';
@@ -233,7 +235,7 @@ async function sendMessage(text?: string) {
           timestamp: Date.now(),
           error: errMsg,
         });
-        ElMessage.error('分析请求失败: ' + errMsg);
+        notify.error('分析请求失败: ' + errMsg);
       }
     } else {
       turns.value.push({
@@ -260,7 +262,7 @@ async function sendMessage(text?: string) {
         content: FRIENDLY_FAILURE_TEXT,
         timestamp: Date.now(),
       });
-      ElMessage.error(FRIENDLY_FAILURE_TEXT);
+      notify.error(FRIENDLY_FAILURE_TEXT);
     } else {
       const errMsg = error instanceof Error ? error.message : String(error);
       turns.value.push({
@@ -270,7 +272,7 @@ async function sendMessage(text?: string) {
         timestamp: Date.now(),
         error: errMsg,
       });
-      ElMessage.error('分析请求失败: ' + errMsg);
+      notify.error('分析请求失败: ' + errMsg);
     }
   } finally {
     if (timer) clearTimeout(timer);
@@ -295,15 +297,15 @@ async function copyTurn(turn: ChatTurn) {
   if (!turn.content) return;
   try {
     await navigator.clipboard.writeText(turn.content);
-    ElMessage.success('已复制');
+    notify.success('已复制');
   } catch {
-    ElMessage.error('复制失败，请手动选中文字复制');
+    notify.error('复制失败，请手动选中文字复制');
   }
 }
 
 function clearConversation() {
   resetConversation();
-  ElMessage.success('对话已清空');
+  notify.success('对话已清空');
 }
 
 /** Honest degraded-source note shown under a turn (never hidden — fool-proof 4位一体). */
@@ -323,26 +325,26 @@ defineExpose({ setFocus, sendMessage, clearConversation });
         <span class="acp-title-dot"></span>
         AI 分析 · {{ pageTitle }}
       </div>
-      <el-button size="default" link @click="clearConversation">清空对话</el-button>
+      <CompatButton size="default" link @click="clearConversation">清空对话</CompatButton>
     </div>
 
     <div class="acp-focus-row">
       <span class="acp-focus-label">聚焦:</span>
-      <el-radio-group v-model="focusKey" size="default" @change="onFocusChange">
-        <el-radio-button :value="ALL_FOCUS">全页</el-radio-button>
-        <el-radio-button v-for="ctx in contexts" :key="ctx.key" :value="ctx.key">
+      <CompatRadioGroup v-model="focusKey" size="default" @change="onFocusChange">
+        <CompatRadioButton :value="ALL_FOCUS">全页</CompatRadioButton>
+        <CompatRadioButton v-for="ctx in contexts" :key="ctx.key" :value="ctx.key">
           {{ ctx.title }}
-        </el-radio-button>
-      </el-radio-group>
+        </CompatRadioButton>
+      </CompatRadioGroup>
     </div>
 
     <div ref="chatContainer" class="acp-body">
       <div v-if="turns.length === 0" class="acp-empty">
         <div class="acp-empty-text">当前聚焦 {{ focusLabel }}。直接问，或点下面的示例问题：</div>
         <div class="acp-examples">
-          <el-button v-for="q in EXAMPLE_QUESTIONS" :key="q" round class="acp-example" data-testid="acp-example" :disabled="isTyping" @click="sendMessage(q)">
+          <CompatButton v-for="q in EXAMPLE_QUESTIONS" :key="q" round class="acp-example" data-testid="acp-example" :disabled="isTyping" @click="sendMessage(q)">
             {{ q }}
-          </el-button>
+          </CompatButton>
         </div>
       </div>
 
@@ -359,7 +361,7 @@ defineExpose({ setFocus, sendMessage, clearConversation });
               v-if="turn.role === 'ai' && turn.followUpActions?.length"
               class="acp-followups"
             >
-              <el-button
+              <CompatButton
                 v-for="action in turn.followUpActions"
                 :key="action.question"
                 size="default"
@@ -367,12 +369,12 @@ defineExpose({ setFocus, sendMessage, clearConversation });
                 @click="sendMessage(action.question)"
               >
                 {{ action.label }}
-              </el-button>
+              </CompatButton>
             </div>
           </template>
           <template #actions>
             <div class="acp-actions">
-              <el-button text class="acp-copy" data-testid="acp-copy" @click="copyTurn(turn)">复制</el-button>
+              <CompatButton text class="acp-copy" data-testid="acp-copy" @click="copyTurn(turn)">复制</CompatButton>
             </div>
           </template>
         </ChatBubble>
@@ -398,19 +400,19 @@ defineExpose({ setFocus, sendMessage, clearConversation });
     </div>
 
     <div class="acp-input">
-      <el-input
+      <CompatInput
         v-model="inputText"
         placeholder="输入问题, 回车发送..."
         size="large"
         :disabled="isTyping"
         @keyup.enter="sendMessage()"
       />
-      <el-button
+      <CompatButton
         type="primary"
         size="large"
         :loading="isTyping"
         @click="sendMessage()"
-      >发送</el-button>
+      >发送</CompatButton>
     </div>
   </div>
 </template>
@@ -422,14 +424,14 @@ defineExpose({ setFocus, sendMessage, clearConversation });
   height: 100%;
   min-height: 420px;
   background: var(--el-bg-color, #fff);
-  border: 1px solid var(--el-border-color-lighter, #ebeef5);
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
   overflow: hidden;
   --el-radio-button-checked-text-color: #fff;
 }
 .acp-header {
   padding: 12px 16px;
-  border-bottom: 1px solid var(--el-border-color-lighter, #ebeef5);
+  border-bottom: 1px solid var(--cs-border);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -455,12 +457,12 @@ defineExpose({ setFocus, sendMessage, clearConversation });
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  border-bottom: 1px solid var(--el-border-color-lighter, #ebeef5);
+  border-bottom: 1px solid var(--cs-border);
   flex-wrap: wrap;
 }
 .acp-focus-label {
   font-size: 12px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
   flex-shrink: 0;
 }
 .acp-body {
@@ -472,7 +474,7 @@ defineExpose({ setFocus, sendMessage, clearConversation });
 .acp-empty {
   text-align: center;
   padding: 40px 16px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
 }
 .acp-empty-text {
   font-size: 13px;
@@ -491,7 +493,7 @@ defineExpose({ setFocus, sendMessage, clearConversation });
 }
 .acp-input {
   padding: 12px 16px;
-  border-top: 1px solid var(--el-border-color-lighter, #ebeef5);
+  border-top: 1px solid var(--cs-border);
   display: flex;
   gap: 8px;
 }
@@ -557,7 +559,7 @@ defineExpose({ setFocus, sendMessage, clearConversation });
 }
 .acp-std .acp-copy {
   font-size: 13px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
 }
 /* W1: 骨架屏 3 条, 1.5s 闪烁 */
 .acp-std .acp-skeleton {
@@ -583,7 +585,7 @@ defineExpose({ setFocus, sendMessage, clearConversation });
 .acp-std .acp-skeleton-caption {
   margin-top: 4px;
   font-size: 13px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
 }
 @keyframes acp-skeleton-shimmer {
   0% { background-position: 100% 50%; }

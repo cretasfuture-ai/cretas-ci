@@ -6,84 +6,99 @@
 <template>
   <div class="wage-policies-panel">
     <div class="toolbar">
-      <el-button type="primary" @click="openCreate">新增策略</el-button>
-      <el-button @click="loadData">刷新</el-button>
+      <CompatButton type="primary" @click="openCreate">新增策略</CompatButton>
+      <CompatButton @click="loadData">刷新</CompatButton>
     </div>
 
-    <el-table v-loading="loading" :data="rows" stripe>
-      <el-table-column label="范围" width="180">
+    <CompatTable :loading="loading" :data="rows" stripe>
+      <CompatTableColumn label="范围" width="180">
         <template #default="{ row }">
-          <el-tag v-if="row.employeeId == null" type="warning">工厂默认</el-tag>
-          <el-tag v-else type="success">员工 #{{ row.employeeId }}</el-tag>
+          <CompatTag v-if="row.employeeId == null" type="warning">工厂默认</CompatTag>
+          <CompatTag v-else type="success">员工 #{{ row.employeeId }}</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column label="模式" width="120">
+      </CompatTableColumn>
+      <CompatTableColumn label="模式" width="120">
         <template #default="{ row }">
-          <el-tag :type="modeTagType(row.mode)">{{ MODE_LABELS[row.mode as WageMode] }}</el-tag>
+          <CompatTag :type="modeTagType(row.mode)">{{ MODE_LABELS[row.mode as WageMode] }}</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column prop="mixedFormulaHint" label="MIXED 公式提示" min-width="180" show-overflow-tooltip />
-      <el-table-column label="启用" width="80">
+      </CompatTableColumn>
+      <CompatTableColumn prop="mixedFormulaHint" label="MIXED 公式提示" min-width="180" show-overflow-tooltip />
+      <CompatTableColumn label="启用" width="80">
         <template #default="{ row }">
-          <el-tag v-if="row.isActive" type="success">启用</el-tag>
-          <el-tag v-else type="info">停用</el-tag>
+          <CompatTag v-if="row.isActive" type="success">启用</CompatTag>
+          <CompatTag v-else type="info">停用</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column prop="notes" label="备注" min-width="180" show-overflow-tooltip />
-      <el-table-column label="操作" width="180" fixed="right">
+      </CompatTableColumn>
+      <CompatTableColumn prop="notes" label="备注" min-width="180" show-overflow-tooltip />
+      <CompatTableColumn label="操作" width="180" fixed="right">
         <template #default="{ row }">
-          <el-button size="small" @click="openEdit(row)">编辑</el-button>
-          <el-button
+          <CompatButton size="small" @click="openEdit(row)">编辑</CompatButton>
+          <CompatButton
             size="small"
             :type="row.isActive ? 'danger' : 'success'"
             @click="toggleActive(row)"
           >
             {{ row.isActive ? '停用' : '启用' }}
-          </el-button>
+          </CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
-    <el-dialog v-model="dialogOpen" :title="dialogTitle" width="520px">
-      <el-form :model="form" label-width="140px">
-        <el-form-item label="员工 ID">
-          <el-input-number v-model="form.employeeId" :min="0" />
-          <el-text type="info" size="small" style="margin-left: 8px">(留空 = 工厂默认)</el-text>
-        </el-form-item>
-        <el-form-item label="工资模式" required>
-          <el-select v-model="form.mode" placeholder="选择计酬方式">
-            <el-option
+    <CompatDialog v-model="dialogOpen" :title="dialogTitle" width="520px">
+      <CompatForm :model="form" label-width="140px">
+        <CompatFormItem label="员工 ID">
+          <CompatInputNumber v-model="form.employeeId" :min="0" />
+          <CompatText type="info" size="small" style="margin-left: 8px">(留空 = 工厂默认)</CompatText>
+        </CompatFormItem>
+        <CompatFormItem label="工资模式" required>
+          <CompatSelect v-model="form.mode" placeholder="选择计酬方式">
+            <CompatOption
               v-for="m in MODE_OPTIONS"
               :key="m.value"
               :label="m.label"
               :value="m.value"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="form.mode === 'MIXED'" label="混合公式提示">
-          <el-input
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem v-if="form.mode === 'MIXED'" label="混合公式提示">
+          <CompatInput
             v-model="form.mixedFormulaHint"
             placeholder="例: 基础工时 + 80% 计件提成 (UI 提示, 计算用 HOURLY + PIECE_RATE 全额相加)"
           />
-        </el-form-item>
-        <el-form-item label="启用">
-          <el-switch v-model="form.isActive" />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="form.notes" type="textarea" :rows="3" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="启用">
+          <CompatSwitch v-model="form.isActive" />
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput v-model="form.notes" type="textarea" :rows="3" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogOpen = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="onSave">保存</el-button>
+        <CompatButton @click="dialogOpen = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="saving" @click="onSave">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import {
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatText,
+} from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import {
   listWagePolicies,
   createWagePolicy,
@@ -92,6 +107,8 @@ import {
   type WagePolicy,
   type WageMode,
 } from '@/api/factoryConfigHub'
+
+const { notify } = usePlatformAFeedback()
 
 interface Props {
   factoryId: string
@@ -157,24 +174,24 @@ function openEdit(row: WagePolicy) {
 
 async function onSave() {
   if (!form.mode) {
-    ElMessage.warning('请选择工资模式')
+    notify.warning('请选择工资模式')
     return
   }
   saving.value = true
   try {
     if (editingId.value == null) {
       await createWagePolicy(props.factoryId, form)
-      ElMessage.success('策略已创建')
+      notify.success('策略已创建')
     } else {
       await updateWagePolicy(props.factoryId, editingId.value, form)
-      ElMessage.success('策略已更新')
+      notify.success('策略已更新')
     }
     dialogOpen.value = false
     await loadData()
   } catch (e: any) {
     const errorCode = e?.response?.data?.errorCode
     if (errorCode === 'VERSION_CONFLICT') {
-      ElMessage.warning('策略被他人修改, 刷新后重试')
+      notify.warning('策略被他人修改, 刷新后重试')
       await loadData()
       dialogOpen.value = false
     }
@@ -190,12 +207,12 @@ async function toggleActive(row: WagePolicy) {
       version: row.version,
       isActive: !row.isActive,
     })
-    ElMessage.success(row.isActive ? '已停用' : '已启用')
+    notify.success(row.isActive ? '已停用' : '已启用')
     await loadData()
   } catch (e: any) {
     const errorCode = e?.response?.data?.errorCode
     if (errorCode === 'VERSION_CONFLICT') {
-      ElMessage.warning('策略被他人修改, 刷新后重试')
+      notify.warning('策略被他人修改, 刷新后重试')
       await loadData()
     }
   }

@@ -92,7 +92,20 @@ const safeSelectMenu = {
 };
 async function mountPage() {
   const Wrapped = defineComponent({ setup: () => () => h(PageAiChatHost, null, { default: () => h(ProductionAnalysis) }) });
-  w = mount(Wrapped, { global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, USelectMenu: safeSelectMenu, ChartInsight: true, BlacklakeProductionAnalysis: true } }, attachTo: document.body });
+  w = mount(Wrapped, {
+    global: {
+      plugins: [ElementPlus],
+      stubs: {
+        ...nuxtPilotStubs,
+        USelectMenu: safeSelectMenu,
+        ChartInsight: true,
+        BlacklakeProductionAnalysis: true,
+        CompatButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' },
+        CompatDrawer: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' },
+      },
+    },
+    attachTo: document.body,
+  });
   await flushPromises();
   await new Promise((r) => setTimeout(r, 150)); // renderCharts 的 100ms 防抖
   await flushPromises();
@@ -155,7 +168,20 @@ describe('纯函数', () => {
     const spy = vi.spyOn(document, 'querySelectorAll');
     try {
       const Wrapped = defineComponent({ setup: () => () => h(PageAiChatHost, null, { default: () => h(ProductionAnalysis) }) });
-      w = mount(Wrapped, { global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, USelectMenu: safeSelectMenu, ChartInsight: true, BlacklakeProductionAnalysis: true } }, attachTo: document.body });
+      w = mount(Wrapped, {
+        global: {
+          plugins: [ElementPlus],
+          stubs: {
+            ...nuxtPilotStubs,
+            USelectMenu: safeSelectMenu,
+            ChartInsight: true,
+            BlacklakeProductionAnalysis: true,
+            CompatButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' },
+            CompatDrawer: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' },
+          },
+        },
+        attachTo: document.body,
+      });
       w.unmount();
       w = null;
       await new Promise((r) => setTimeout(r, 260));

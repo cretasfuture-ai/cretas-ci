@@ -1,29 +1,29 @@
 <template>
   <div class="approval-workflow-editor" :class="{ embedded: props.embedded }">
-    <el-card shadow="never" class="header-card">
+    <UCard class="header-card">
       <div v-if="props.lockDecisionType" class="business-context">
-        <el-button link type="primary" @click="emit('exit-context')">返回审批业务</el-button>
+        <CompatButton link type="primary" @click="emit('exit-context')">返回审批业务</CompatButton>
         <span class="context-divider" aria-hidden="true" />
         <div>
           <strong>正在配置：{{ selectedDecisionTypeLabel }}</strong>
           <span>当前业务用线性步骤列表配置；在途审批不会被修改（无在途实例时可直接改已发布版本）。</span>
         </div>
-        <el-tag :type="runtimeApprovalEnabled ? 'success' : 'info'" effect="plain">
+        <CompatTag :type="runtimeApprovalEnabled ? 'success' : 'info'" effect="plain">
           {{ runtimeApprovalEnabled ? '审批已启用' : '无需审批' }}
-        </el-tag>
+        </CompatTag>
       </div>
 
       <div class="header-row">
         <div class="header-left">
           <h2 v-if="!props.embedded">审批工作流编辑器</h2>
           <strong v-else>{{ workflowName || selectedDecisionTypeLabel }}</strong>
-          <el-tag v-if="currentWorkflow" :type="publishStatusType" size="small">
+          <CompatTag v-if="currentWorkflow" :type="publishStatusType" size="small">
             {{ publishStatusLabel }} v{{ currentWorkflow.version }}
-          </el-tag>
+          </CompatTag>
           <span v-if="draftDirty" class="draft-dirty">有未保存修改</span>
         </div>
         <div class="header-actions">
-          <el-select
+          <CompatSelect
             v-if="!props.lockDecisionType"
             v-model="selectedDecisionType"
             placeholder="选择审批业务"
@@ -33,20 +33,20 @@
             aria-label="审批业务类型"
             @change="onDecisionTypeChange"
           >
-            <el-option-group
+            <CompatOptionGroup
               v-for="(items, catLabel) in groupedDecisionTypeOptions"
               :key="catLabel"
               :label="catLabel"
             >
-              <el-option
+              <CompatOption
                 v-for="dt in items"
                 :key="dt.decisionType"
                 :label="decisionTypeLabel(dt.decisionType, dt.chineseName)"
                 :value="dt.decisionType"
               />
-            </el-option-group>
-          </el-select>
-          <el-select
+            </CompatOptionGroup>
+          </CompatSelect>
+          <CompatSelect
             v-if="workflowList.length"
             v-model="selectedWorkflowId"
             placeholder="选择版本"
@@ -54,14 +54,14 @@
             aria-label="审批工作流版本"
             @change="onWorkflowSelectionChange"
           >
-            <el-option
+            <CompatOption
               v-for="workflow in workflowList"
               :key="workflow.id"
               :label="workflowVersionLabel(workflow)"
               :value="workflow.id"
             />
-          </el-select>
-          <el-input
+          </CompatSelect>
+          <CompatInput
             v-if="!showNoApproval"
             v-model="workflowName"
             placeholder="审批流程名称"
@@ -72,14 +72,14 @@
             autocomplete="off"
             @change="markDraftChanged"
           />
-          <el-button
+          <CompatButton
             v-if="isPublishedOrArchived"
             type="primary"
             :loading="saving"
             @click="cloneCurrentAsDraft"
           >
             克隆为新版本
-          </el-button>
+          </CompatButton>
           <!--
             🔴 2026-09-01: 这里原来还有一个「仍然直接改」按钮(forceEditUnlocked -> force=true),
             已移除。理由见 readOnlyWorkflow 上方那段。文案同时改写 ——
@@ -87,24 +87,24 @@
             ⚠️ 措辞描述的是【现在仍然存在的状态】(锁定 + 只能克隆), ⛔ 不描述已经删掉的按钮。
           -->
           <template v-if="readOnlyWorkflow && runningInstanceCount">
-            <el-tag type="warning" class="running-instance-tag">
+            <CompatTag type="warning" class="running-instance-tag">
               有 {{ runningInstanceCount }} 条在途审批，本版本已锁定
-            </el-tag>
+            </CompatTag>
             <span class="running-instance-hint">
               直接改会让这些单据找不到当前审批节点、再也无法推进；请用「克隆为新版本」。
             </span>
           </template>
-          <el-button v-if="!showNoApproval" :disabled="nodes.length === 0" @click="handleValidate">
+          <CompatButton v-if="!showNoApproval" :disabled="nodes.length === 0" @click="handleValidate">
             校验画布
-          </el-button>
-          <el-button
+          </CompatButton>
+          <CompatButton
             v-if="!props.lockDecisionType && !showNoApproval"
             :disabled="nodes.length === 0"
             @click="openSimulator"
           >
             模拟运行
-          </el-button>
-          <el-button
+          </CompatButton>
+          <CompatButton
             v-if="!showNoApproval && !readOnlyWorkflow"
             type="primary"
             :disabled="!canSave"
@@ -112,35 +112,35 @@
             @click="handleSave"
           >
             {{ saveButtonLabel }}
-          </el-button>
-          <el-button
+          </CompatButton>
+          <CompatButton
             v-if="!showNoApproval && !readOnlyWorkflow"
             type="success"
             :disabled="!canPublish"
             @click="handlePublish"
           >
             发布并启用
-          </el-button>
-          <el-button
+          </CompatButton>
+          <CompatButton
             v-if="currentWorkflow?.publishStatus === 'published'"
             type="warning"
             @click="handleArchive"
           >
             停用审批
-          </el-button>
-          <el-button
+          </CompatButton>
+          <CompatButton
             v-if="currentWorkflow?.publishStatus === 'draft'"
             type="danger"
             @click="handleDelete"
           >
             删除草稿
-          </el-button>
+          </CompatButton>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <template v-if="!showNoApproval && !useStepList">
-      <el-alert
+      <CompatAlert
         v-if="props.lockDecisionType && stepModeFallbackReason"
         type="warning"
         :closable="false"
@@ -151,12 +151,12 @@
       />
       <div v-if="inForcedGraphMode && canEditDraft" class="graph-mode-back">
         <span>正在用画布编辑。没加分支类节点的话可以切回步骤列表。</span>
-        <el-button
+        <CompatButton
           text
           type="primary"
           data-testid="switch-to-step-list"
           @click="switchBackToStepList"
-        >回到步骤列表</el-button>
+        >回到步骤列表</CompatButton>
       </div>
     </template>
 
@@ -166,7 +166,7 @@
         <h2>{{ selectedDecisionTypeLabel }} 当前不需要审批</h2>
         <p>业务提交后直接进入下一环节。没有空画布、没有隐藏审批人，也不会影响历史单据。</p>
       </div>
-      <el-button type="primary" @click="enableApprovalDraft">启用该业务审批</el-button>
+      <CompatButton type="primary" @click="enableApprovalDraft">启用该业务审批</CompatButton>
     </section>
 
     <template v-else>
@@ -198,12 +198,12 @@
             <strong>要加条件分支、并行审批或汇签？</strong>
             <span>步骤列表只能配「一级一级往下审」和「抄送」。这几种结构要用画布拉节点。</span>
           </div>
-          <el-button
+          <CompatButton
             type="primary"
             plain
             data-testid="switch-to-graph"
             @click="switchToGraphMode"
-          >改用画布</el-button>
+          >改用画布</CompatButton>
         </div>
       </div>
 
@@ -268,33 +268,33 @@
           </VueFlow>
 
           <div class="canvas-text-tools" aria-label="画布操作">
-            <el-button
+            <CompatButton
               :type="interactionMode === 'PAN' ? 'primary' : 'default'"
               @click="interactionMode = 'PAN'"
             >
               拖动画布
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               :type="interactionMode === 'SELECT' ? 'primary' : 'default'"
               @click="interactionMode = 'SELECT'"
             >
               批量选择
-            </el-button>
-            <el-button :disabled="!canUndo" @click="undo">撤销</el-button>
-            <el-button :disabled="!canRedo" @click="redo">重做</el-button>
-            <el-button @click="zoomCanvasOut">缩小</el-button>
-            <el-button @click="zoomCanvasIn">放大</el-button>
-            <el-button @click="fitCanvas">适应画布</el-button>
-            <el-button :disabled="!canEditDraft || nodes.length < 2" @click="autoLayout">
+            </CompatButton>
+            <CompatButton :disabled="!canUndo" @click="undo">撤销</CompatButton>
+            <CompatButton :disabled="!canRedo" @click="redo">重做</CompatButton>
+            <CompatButton @click="zoomCanvasOut">缩小</CompatButton>
+            <CompatButton @click="zoomCanvasIn">放大</CompatButton>
+            <CompatButton @click="fitCanvas">适应画布</CompatButton>
+            <CompatButton :disabled="!canEditDraft || nodes.length < 2" @click="autoLayout">
               自动布局
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               type="danger"
               :disabled="!canEditDraft || selectedCount === 0"
               @click="deleteSelectedElements"
             >
               删除所选
-            </el-button>
+            </CompatButton>
           </div>
 
           <div v-if="interactionMode === 'SELECT'" class="selection-guide">
@@ -312,9 +312,9 @@
                 <strong>Workflow AI</strong>
                 <span>{{ aiContextLabel }}</span>
               </div>
-              <el-button text @click="aiCollapsed = !aiCollapsed">
+              <CompatButton text @click="aiCollapsed = !aiCollapsed">
                 {{ aiCollapsed ? '展开' : '收起' }}
-              </el-button>
+              </CompatButton>
             </div>
             <ApprovalWorkflowAIComposer
               v-show="!aiCollapsed"
@@ -396,7 +396,16 @@ import {
   type NodeTypesObject,
 } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatInput,
+  CompatOption,
+  CompatOptionGroup,
+  CompatSelect,
+  CompatTag,
+} from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import { useAuthStore } from '@/store/modules/auth'
 import StartNode from './components/nodes/StartNode.vue'
 import ApprovalNode from './components/nodes/ApprovalNode.vue'
@@ -469,6 +478,7 @@ const emit = defineEmits<{
 // ==================== State ====================
 
 const authStore = useAuthStore()
+const { notify, confirmBox, alertBox } = usePlatformAFeedback()
 const factoryId = computed(() => authStore.factoryId)
 const { fitView, zoomIn, zoomOut, screenToFlowCoordinate } = useVueFlow('approval-workflow-canvas')
 
@@ -601,16 +611,16 @@ const rulesPanelCandidateNodes = ref<ApprovalWorkflowNode[]>([])
 function openRulesPanel() {
   const sel = selectedElement.value
   if (!sel || sel.kind !== 'node' || sel.type !== 'condition') {
-    ElMessage.warning('仅 condition 节点支持流转规则')
+    notify.warning('仅 condition 节点支持流转规则')
     return
   }
   if (selectedDecisionType.value === 'SALES_ORDER_APPROVAL') {
-    ElMessage.info('销售订单金额分流请选中通向审批节点的连线，在右侧填写金额阈值')
+    notify.info('销售订单金额分流请选中通向审批节点的连线，在右侧填写金额阈值')
     return
   }
   if (!currentWorkflow.value?.id) {
     // R5 (fool-proof): 不要 dead-end. 提示用户去保存草稿后再回来.
-    ElMessageBox.confirm(
+    confirmBox(
       '配置流转规则需要先保存工作流草稿. 是否立即保存当前编辑内容为草稿?',
       '未保存工作流',
       { confirmButtonText: '保存草稿并继续', cancelButtonText: '取消', type: 'info' },
@@ -1135,7 +1145,7 @@ async function cloneCurrentAsDraft() {
   try {
     const response = await cloneWorkflowDraft(factoryId.value, currentWorkflow.value.id)
     if (!response.success || !response.data) {
-      ElMessage.error(response.message || '克隆草稿失败')
+      notify.error(response.message || '克隆草稿失败')
       return
     }
     approvalSetupStarted.value = true
@@ -1145,10 +1155,10 @@ async function cloneCurrentAsDraft() {
     ]
     selectedWorkflowId.value = response.data.id
     await loadWorkflow(response.data.id, true)
-    ElMessage.success('已克隆为独立草稿，运行版本不受影响')
+    notify.success('已克隆为独立草稿，运行版本不受影响')
   } catch (error) {
     console.error('[clone approval workflow draft failed]', error)
-    ElMessage.error('克隆草稿失败')
+    notify.error('克隆草稿失败')
   } finally {
     saving.value = false
   }
@@ -1245,7 +1255,7 @@ async function applyAiSpec(spec: unknown): Promise<boolean> {
     await autoLayoutWithoutHistory()
     return true
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : 'AI 草稿无法应用')
+    notify.error(error instanceof Error ? error.message : 'AI 草稿无法应用')
     return false
   }
 }
@@ -1290,7 +1300,7 @@ function addPaletteNode(schema: PaletteSchema, position?: { x: number; y: number
   if (!canEditDraft.value) return
   // Enforce singleton for start (only one entry node allowed).
   if (schema.type === 'start' && nodes.value.some(n => n.type === 'start')) {
-    ElMessage.warning('工作流只能有一个 start 节点')
+    notify.warning('工作流只能有一个 start 节点')
     return
   }
   captureHistory()
@@ -1313,7 +1323,7 @@ function addPaletteNode(schema: PaletteSchema, position?: { x: number; y: number
 
 function onConnect(connection: Connection) {
   if (!isValidConnection(connection)) {
-    ElMessage.warning('这条连线会重复、回到自身或形成循环')
+    notify.warning('这条连线会重复、回到自身或形成循环')
     return
   }
   captureHistory()
@@ -1401,7 +1411,7 @@ function onDeleteSelected() {
   const sel = selectedElement.value
   if (sel.kind === 'node') {
     if (sel.type === 'start') {
-      ElMessage.warning('start 节点不可删除 (工作流入口)')
+      notify.warning('start 节点不可删除 (工作流入口)')
       return
     }
     captureHistory()
@@ -1437,7 +1447,7 @@ function serializeStepFlow(): CreateWorkflowRequest | null {
       startNodeId: graph.startNodeId,
     }
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '审批步骤不完整，无法保存')
+    notify.error(error instanceof Error ? error.message : '审批步骤不完整，无法保存')
     return null
   }
 }
@@ -1446,7 +1456,7 @@ function serializeGraph(): CreateWorkflowRequest | null {
   if (useStepList.value) return serializeStepFlow()
   const startNode = nodes.value.find(n => n.type === 'start')
   if (!startNode) {
-    ElMessage.warning('工作流必须包含一个 start 节点')
+    notify.warning('工作流必须包含一个 start 节点')
     return null
   }
   const wireNodes: ApprovalWorkflowNode[] = nodes.value.map(n => ({
@@ -1578,7 +1588,7 @@ async function switchToGraphMode(): Promise<void> {
   const steps = stepFlow.value
   if (!steps) return
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       // 用模板字面量而不是 '…\n…' —— 换行直接写在源码里, 不经过任何转义。
       `画布可以配「条件分支 / 并行审批 / 汇签」这些步骤列表表达不了的结构。
 
@@ -1596,7 +1606,7 @@ async function switchToGraphMode(): Promise<void> {
   } catch (error) {
     // stepsToGraph 出口自检没过 —— 说明当前步骤本身就不完整, 那就别切,
     // ⛔ 不要切到一个空画布上去(那等于把问题换个地方再暴露一次)。
-    ElMessage.error(error instanceof Error ? error.message : '审批步骤不完整，无法转为画布')
+    notify.error(error instanceof Error ? error.message : '审批步骤不完整，无法转为画布')
     return
   }
   await applyGraphToCanvas(graph.nodes, graph.edges)
@@ -1615,7 +1625,7 @@ function switchBackToStepList(): void {
   const flow = graphToSteps(wire.nodes, wire.edges, wire.startNodeId)
   if (!flow) {
     const reason = explainStepListFallback(wire.nodes, wire.edges, wire.startNodeId)
-    ElMessageBox.alert(
+    alertBox(
       `${reason ?? '当前画布上的流程不是一条直线。'}
 
 继续用画布编辑即可，功能不受影响。`,
@@ -1710,7 +1720,7 @@ async function handleSave() {
      * 不存在"用户确实想这么做"的场景。
      */
     if (payload.edges.length === 0 && loadedEdgeCount.value > 0) {
-      ElMessage.error(
+      notify.error(
         `已阻止保存: 载入时有 ${loadedEdgeCount.value} 条连线, 现在是 0 条。`
         + '这通常是连线未能正确加载, 直接保存会清空审批流并使其永久无法路由。'
         + '请刷新页面重新载入后再操作。',
@@ -1741,10 +1751,10 @@ async function handleSave() {
         //   (a) 以为没保存成功而重复操作, 或 (b) 以为钉死了某个具体审批人而其实没有。
         await redrawCanvasPreservingSelection(res.data)
         draftDirty.value = false
-        ElMessage.success(res.data.publishStatus === 'draft' ? '草稿已保存' : '修改已保存')
+        notify.success(res.data.publishStatus === 'draft' ? '草稿已保存' : '修改已保存')
         await refreshWorkflowList()
       } else {
-        ElMessage.error(res.message ?? '保存失败')
+        notify.error(res.message ?? '保存失败')
       }
     } else {
       // Create new
@@ -1753,10 +1763,10 @@ async function handleSave() {
         currentWorkflow.value = res.data
         selectedWorkflowId.value = res.data.id
         draftDirty.value = false
-        ElMessage.success('草稿已创建')
+        notify.success('草稿已创建')
         await refreshWorkflowList()
       } else {
-        ElMessage.error(res.message ?? '保存失败')
+        notify.error(res.message ?? '保存失败')
       }
     }
   } catch (e) {
@@ -1769,7 +1779,7 @@ async function handleSave() {
 async function handlePublish() {
   if (!factoryId.value || !currentWorkflow.value?.id) return
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       '发布后，新提交的业务将使用此审批流程；正在审批的单据仍按原版本运行。',
       '发布并启用审批',
       { type: 'warning' },
@@ -1782,10 +1792,10 @@ async function handlePublish() {
     if (res.success && res.data) {
       currentWorkflow.value = res.data
       draftDirty.value = false
-      ElMessage.success('审批流程已发布并启用')
+      notify.success('审批流程已发布并启用')
       await refreshWorkflowList()
     } else {
-      ElMessage.error(res.message ?? '发布失败')
+      notify.error(res.message ?? '发布失败')
     }
   } catch (e) {
     console.error('[publish failed]', e)
@@ -1795,7 +1805,7 @@ async function handlePublish() {
 async function handleArchive() {
   if (!factoryId.value || !currentWorkflow.value?.id) return
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       '停用后，新业务将不再进入此审批流程；在途审批不受影响。',
       '停用审批',
       { type: 'warning' },
@@ -1806,17 +1816,17 @@ async function handleArchive() {
   const res = await archiveWorkflow(factoryId.value, currentWorkflow.value.id)
   if (res.success && res.data) {
     currentWorkflow.value = res.data
-    ElMessage.success('审批已停用')
+    notify.success('审批已停用')
     await refreshWorkflowList()
   } else {
-    ElMessage.error(res.message ?? '归档失败')
+    notify.error(res.message ?? '归档失败')
   }
 }
 
 async function handleDelete() {
   if (!factoryId.value || !currentWorkflow.value?.id) return
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确定删除草稿“${currentWorkflow.value.name}”吗？已发布的运行版本不受影响。`,
       '删除草稿',
       { type: 'error' },
@@ -1826,11 +1836,11 @@ async function handleDelete() {
   }
   const res = await deleteWorkflow(factoryId.value, currentWorkflow.value.id)
   if (res.success) {
-    ElMessage.success('已删除')
+    notify.success('已删除')
     resetEditor()
     await refreshWorkflowList()
   } else {
-    ElMessage.error(res.message ?? '删除失败')
+    notify.error(res.message ?? '删除失败')
   }
 }
 
@@ -1853,15 +1863,15 @@ async function handleValidate() {
   if (res.success && res.data) {
     const result = res.data
     if (result.valid) {
-      ElMessage.success(`校验通过 ${result.warnings.length ? `(${result.warnings.length} 警告)` : ''}`)
+      notify.success(`校验通过 ${result.warnings.length ? `(${result.warnings.length} 警告)` : ''}`)
       if (result.warnings.length) {
-        ElMessageBox.alert(result.warnings.join('\n'), '校验警告', { type: 'warning' })
+        alertBox(result.warnings.join('\n'), '校验警告', { type: 'warning' })
       }
     } else {
-      ElMessageBox.alert(result.errors.join('\n'), '校验失败', { type: 'error' })
+      alertBox(result.errors.join('\n'), '校验失败', { type: 'error' })
     }
   } else {
-    ElMessage.error(res.message ?? '校验请求失败')
+    notify.error(res.message ?? '校验请求失败')
   }
 }
 
@@ -1970,12 +1980,12 @@ async function loadWorkflow(id: string | undefined, silent: boolean) {
       await nextTick()
       await fitCanvas()
       if (!silent) {
-        ElMessage.success(`已加载: ${res.data.name} v${res.data.version}`)
+        notify.success(`已加载: ${res.data.name} v${res.data.version}`)
       }
     }
   } catch (e) {
     console.error('[load workflow failed]', e)
-    ElMessage.error('加载工作流失败')
+    notify.error('加载工作流失败')
   }
 }
 
@@ -2086,7 +2096,7 @@ onMounted(async () => {
   display: block;
   overflow: hidden;
   background: #fff;
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--cs-border);
   border-radius: 4px;
 }
 
@@ -2100,11 +2110,11 @@ onMounted(async () => {
   padding: 14px 16px;
   border: 1px dashed var(--el-border-color, #dcdfe6);
   border-radius: 8px;
-  background: var(--el-fill-color-lighter, #f5f7fa);
+  background: var(--cs-surface-subtle);
 }
 .step-mode-escape-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .step-mode-escape-text strong { font-size: 13px; color: var(--el-text-color-primary, #303133); }
-.step-mode-escape-text span { font-size: 12px; color: var(--el-text-color-secondary, #909399); }
+.step-mode-escape-text span { font-size: 12px; color: var(--cs-muted); }
 /* Notices occupy editor rows above the horizontal palette/canvas/properties area. */
 .graph-mode-back {
   display: flex;
@@ -2118,7 +2128,7 @@ onMounted(async () => {
   background: var(--el-bg-color-overlay, #fff);
   box-shadow: 0 1px 4px rgb(0 0 0 / 8%);
   font-size: 12px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
 }
 .step-fallback-alert {
   flex-shrink: 0;
@@ -2127,7 +2137,7 @@ onMounted(async () => {
 
 .palette {
   width: 220px; flex-shrink: 0; background: #fff;
-  border: 1px solid #e4e7ed; border-radius: 4px; padding: 12px; overflow-y: auto;
+  border: 1px solid var(--cs-border); border-radius: 4px; padding: 12px; overflow-y: auto;
 }
 .palette h4 { margin: 0 0 12px; font-size: 14px; color: #303133; }
 
@@ -2135,7 +2145,7 @@ onMounted(async () => {
   display: flex; align-items: center; gap: 8px;
   width: 100%; text-align: left; background: #fff; color: inherit; font: inherit;
   padding: 8px; margin-bottom: 4px;
-  border: 1px solid #e4e7ed; border-radius: 6px;
+  border: 1px solid var(--cs-border); border-radius: 6px;
   cursor: grab; transition: border-color 0.2s, background-color 0.2s;
 }
 .palette-node:hover { border-color: var(--cs-primary); background: #f0f7ff; }
@@ -2151,20 +2161,20 @@ onMounted(async () => {
 }
 .palette-info { display: flex; flex-direction: column; min-width: 0; }
 .palette-name { font-size: 13px; font-weight: 500; }
-.palette-desc { font-size: 11px; color: #909399; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-desc { font-size: 11px; color: var(--cs-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .canvas-container {
   flex: 1; background: #fafafa;
-  border: 1px solid #e4e7ed; border-radius: 4px; min-height: 400px;
+  border: 1px solid var(--cs-border); border-radius: 4px; min-height: 400px;
 }
 
 .properties-panel {
   width: 320px; flex-shrink: 0; background: #fff;
-  border: 1px solid #e4e7ed; border-radius: 4px; padding: 12px; overflow-y: auto;
+  border: 1px solid var(--cs-border); border-radius: 4px; padding: 12px; overflow-y: auto;
 }
 .properties-panel h4 { margin: 0 0 8px; font-size: 14px; color: #303133; }
 .placeholder p { margin: 4px 0; font-size: 13px; }
-.placeholder .hint { color: #909399; font-family: monospace; font-size: 11px; }
+.placeholder .hint { color: var(--cs-muted); font-family: monospace; font-size: 11px; }
 
 /* Phase 1 B.5 Task 4: Simulator DAG path highlighting */
 :deep(.vue-flow__node.sim-traversed) {
@@ -2361,10 +2371,6 @@ onMounted(async () => {
   border-radius: 9px;
   background: rgb(255 255 255 / 96%);
   box-shadow: 0 4px 12px rgb(31 62 92 / 11%);
-}
-
-.canvas-text-tools :deep(.el-button + .el-button) {
-  margin-left: 0;
 }
 
 .selection-guide {

@@ -1,5 +1,13 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, inject, provide, ref, shallowRef, watch } from 'vue';
+import {
+  CompatButton,
+  CompatDatePicker,
+  CompatDrawer,
+  CompatEmpty,
+  CompatTabPane,
+  CompatTabs,
+} from '@/components/compat';
 import { getExternalCost, getExternalProduction, type ExternalProductionOverview } from '@/api/smartbi/factoryGold';
 import type { FactoryAnalysisPointFocus } from '@/api/smartbi/factory-analysis';
 import { getReportComparison } from '@/api/externalIntegrations';
@@ -229,23 +237,23 @@ const collectedAt = computed(() => {
     <header class="scope" data-tour="dashboard.kpi" data-tour-data="empty">
       <div data-tour="supply.overview"><h2 data-tour="supply.flow">{{ t(module.titleKey) }}</h2><p>{{ t('common.blacklakeFixed.board.snapshot', { time: collectedAt }) }}</p></div>
       <div class="filters" data-tour="supply.price">
-        <el-button v-if="!hasPageAiHost" type="primary" plain data-testid="blacklake-board-ask"
-          aria-haspopup="dialog" @click="openAi()">{{ t('common.blacklakeFixed.board.ask') }}</el-button>
+        <CompatButton v-if="!hasPageAiHost" type="primary" plain data-testid="blacklake-board-ask"
+          aria-haspopup="dialog" @click="openAi()">{{ t('common.blacklakeFixed.board.ask') }}</CompatButton>
         <template v-if="!showingLabor">
-          <el-date-picker data-tour="supply.price-filter" :model-value="selection" :aria-label="t('common.blacklakeFixed.board.periodLabel')" type="daterange" value-format="YYYY-MM-DD"
-            :start-placeholder="t('common.blacklakeFixed.board.start')" :end-placeholder="t('common.blacklakeFixed.board.end')" @update:model-value="dateRange = $event" />
-          <el-button data-tour="dashboard.period" data-tour-action="click"
+          <CompatDatePicker data-tour="supply.price-filter" :model-value="selection" :aria-label="t('common.blacklakeFixed.board.periodLabel')" type="daterange" value-format="YYYY-MM-DD"
+            :start-placeholder="t('common.blacklakeFixed.board.start')" :end-placeholder="t('common.blacklakeFixed.board.end')" @update:model-value="(v: unknown) => dateRange = Array.isArray(v) && v.length === 2 ? [String(v[0]), String(v[1])] : null" />
+          <CompatButton data-tour="dashboard.period" data-tour-action="click"
             :title="t('common.blacklakeFixed.board.matchPeriodHelp')"
             :data-tour-data="!loaded ? 'loading' : snapshot.charts.length ? 'ready' : 'empty'"
-            @click="useComparisonPeriod">{{ t('common.blacklakeFixed.board.matchPeriod') }}</el-button>
+            @click="useComparisonPeriod">{{ t('common.blacklakeFixed.board.matchPeriod') }}</CompatButton>
         </template>
       </div>
       <p v-if="compareError && !showingLabor" role="alert">{{ t('common.blacklakeFixed.board.comparisonFailed') }}</p>
     </header>
-    <el-tabs v-if="props.module === 'cost'" v-model="costTab">
-      <el-tab-pane name="summary" :label="t('production.costLaborReview.summaryTab')" />
-      <el-tab-pane name="labor" :label="t('production.costLaborReview.title')" />
-    </el-tabs>
+    <CompatTabs v-if="props.module === 'cost'" v-model="costTab">
+      <CompatTabPane name="summary" :label="t('production.costLaborReview.summaryTab')" />
+      <CompatTabPane name="labor" :label="t('production.costLaborReview.title')" />
+    </CompatTabs>
     <template v-if="showingLabor">
       <BlacklakeCostAnalysis v-if="current.cost" :data="current.cost" :factory-id="factoryId"
         :can-view-price="!current.cost.permissionMessage" :labor-review-dates="selection ?? initialReviewPeriod" />
@@ -260,7 +268,7 @@ const collectedAt = computed(() => {
           <div v-if="summaryItems.length" data-tour="dashboard.finding"><AnalysisSummaryList :items="summaryItems" :title="t('common.blacklakeFixed.board.summary')" /></div>
           <p v-if="!conciseSynthesis.findings.length">{{ t('common.blacklakeFixed.board.noSnapshot') }}</p>
           <ul v-if="errors.length"><li v-for="error in errors" :key="error.key + error.period">{{ t(error.key, { period: t(error.period) }) }}</li></ul>
-          <el-button v-if="errors.length" @click="revision++">{{ t('common.blacklakeFixed.board.retry') }}</el-button>
+          <CompatButton v-if="errors.length" @click="revision++">{{ t('common.blacklakeFixed.board.retry') }}</CompatButton>
       </section>
       <section v-if="entryAlerts.length" class="entry-alerts" role="alert" data-testid="blacklake-entry-alerts">
         <h3>{{ t('common.blacklakeFixed.alert.title') }}</h3>
@@ -280,20 +288,20 @@ const collectedAt = computed(() => {
           <h3>{{ t(`common.blacklakeFixed.synthesis.group.${group}`) }}</h3>
           <p>{{ t('common.blacklakeFixed.synthesis.groupSummary', { count: visibleCharts.filter(c => chartGroup(c.key) === group).length }) }}</p>
           <router-link v-if="props.module === 'dashboard'" :to="`/smart-bi/analysis-hub?tab=factory#blacklake-${group}`">{{ t('common.blacklakeFixed.synthesis.viewAll') }}</router-link>
-          <template v-else><el-button @click="expanded = expanded.includes(group) ? expanded.filter(g => g !== group) : [...expanded, group]">{{ t(expanded.includes(group) ? 'common.blacklakeFixed.synthesis.collapse' : 'common.blacklakeFixed.synthesis.expandGroup', { count: visibleCharts.filter(c => chartGroup(c.key) === group).length }) }}</el-button>
+          <template v-else><CompatButton @click="expanded = expanded.includes(group) ? expanded.filter(g => g !== group) : [...expanded, group]">{{ t(expanded.includes(group) ? 'common.blacklakeFixed.synthesis.collapse' : 'common.blacklakeFixed.synthesis.expandGroup', { count: visibleCharts.filter(c => chartGroup(c.key) === group).length }) }}</CompatButton>
             <div v-if="expanded.includes(group)" class="charts"><BlacklakeFixedChart v-for="chart in visibleCharts.filter(c => chartGroup(c.key) === group && !featured.includes(c))" :key="chart.key" :chart="chart" /></div>
           </template>
         </section>
       </section>
-      <el-empty v-else-if="!isKpi && !isCost" :description="t('common.blacklakeFixed.board.noCharts')" />
+      <CompatEmpty v-else-if="!isKpi && !isCost" :description="t('common.blacklakeFixed.board.noCharts')" />
     </template>
     </div>
     <div class="related">
       <router-link to="/external-software">{{ t('common.blacklakeFixed.board.verifyExternal') }}</router-link>
     </div>
-    <el-drawer v-model="aiPanelOpen" :title="t('common.blacklakeFixed.board.askTitle')" destroy-on-close size="min(860px, 100%)">
+    <CompatDrawer v-model="aiPanelOpen" :title="t('common.blacklakeFixed.board.askTitle')" destroy-on-close size="min(860px, 100%)">
       <FactoryAnalysisChat :key="aiSeedRevision" blacklake :seed-question="aiSeed" :seed-point-focus="aiPointFocus" :auto-send="aiAutoSend" />
-    </el-drawer>
+    </CompatDrawer>
   </section>
 </template>
 

@@ -1,16 +1,16 @@
 <template>
   <span class="custom-tab-label" :class="{ 'is-index': isIndex, 'is-failed': !success }">
-    <el-icon v-if="!success" color="#F56C6C"><WarningFilled /></el-icon>
-    <el-icon v-else-if="isIndex"><List /></el-icon>
-    <el-icon v-else><Document /></el-icon>
+    <CompatIcon v-if="!success" color="var(--cs-danger)" icon="i-lucide-triangle-alert" />
+    <CompatIcon v-else-if="isIndex" icon="i-lucide-list" />
+    <CompatIcon v-else icon="i-lucide-file-text" />
     <span>{{ displayName }}</span>
-    <el-tag v-if="!success" size="small" type="danger">失败</el-tag>
-    <el-tag v-else-if="!isIndex" size="small" type="info">{{ savedRows }}行</el-tag>
+    <CompatTag v-if="!success" size="small" type="danger">失败</CompatTag>
+    <CompatTag v-else-if="!isIndex" size="small" type="info">{{ savedRows }}行</CompatTag>
   </span>
 </template>
 
 <script setup lang="ts">
-import { WarningFilled, List, Document } from '@element-plus/icons-vue';
+import { CompatIcon, CompatTag } from '@/components/compat';
 
 defineProps<{
   isIndex: boolean;

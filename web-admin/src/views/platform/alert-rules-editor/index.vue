@@ -15,16 +15,21 @@
     <div class="header-card">
       <h2 v-if="!props.embedded">预警规则</h2>
       <div v-if="!hasFactoryId" class="no-factory">
-        <el-alert type="warning" :closable="false" show-icon>
+        <CompatAlert type="warning" :closable="false" show-icon>
           <template #title>
             未找到工厂 ID — 请先登录工厂账号 (factory_super_admin / permission_admin)
           </template>
-        </el-alert>
+        </CompatAlert>
       </div>
     </div>
 
-    <el-tabs v-if="hasFactoryId" v-model="innerTab" class="alerts-tabs">
-      <el-tab-pane label="规则列表" name="rules">
+    <CompatTabs
+      v-if="hasFactoryId"
+      :model-value="innerTab"
+      class="alerts-tabs"
+      @update:model-value="(v) => (innerTab = v as 'rules' | 'events')"
+    >
+      <CompatTabPane label="规则列表" name="rules">
         <RulesList
           v-if="innerTab === 'rules'"
           :factory-id="effectiveFactoryId"
@@ -32,14 +37,14 @@
           @create="openCreateDialog"
           @edit="openEditDialog"
         />
-      </el-tab-pane>
-      <el-tab-pane label="事件历史" name="events">
+      </CompatTabPane>
+      <CompatTabPane label="事件历史" name="events">
         <EventsList
           v-if="innerTab === 'events'"
           :factory-id="effectiveFactoryId"
         />
-      </el-tab-pane>
-    </el-tabs>
+      </CompatTabPane>
+    </CompatTabs>
 
     <!-- Create / Edit form dialog (shared between RulesList and toolbar 新建 button) -->
     <RuleFormDialog
@@ -54,6 +59,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import { CompatAlert, CompatTabPane, CompatTabs } from '@/components/compat'
 import { useAuthStore } from '@/store/modules/auth'
 import RulesList from './components/RulesList.vue'
 import EventsList from './components/EventsList.vue'
@@ -142,14 +148,5 @@ watch(formDialogVisible, (open) => {
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-
-:deep(.alerts-tabs .el-tabs__content) {
-  flex: 1;
-  overflow: auto;
-}
-
-:deep(.alerts-tabs .el-tab-pane) {
-  height: 100%;
 }
 </style>

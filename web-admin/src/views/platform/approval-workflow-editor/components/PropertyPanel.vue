@@ -3,29 +3,29 @@
     <!-- Node properties -->
     <template v-if="kind === 'node'">
       <h4>{{ nodeTypeLabel }} 属性</h4>
-      <el-form label-position="top" size="small" :disabled="props.readOnly" @submit.prevent>
+      <CompatForm label-position="top" size="small" :disabled="props.readOnly" @submit.prevent>
         <div
           v-if="directoryError && (nodeType === 'approval' || nodeType === 'notify')"
           class="directory-error"
         >
-          <el-alert
+          <CompatAlert
             type="error"
             :closable="false"
             show-icon
             title="审批人员目录加载失败"
             description="暂时不能选择审批角色或人员。请重试；系统不会回退为手工填写角色代码或用户 ID。"
           />
-          <el-button size="small" plain @click="loadApprovalDirectory(true)">重新加载</el-button>
+          <CompatButton size="small" plain @click="loadApprovalDirectory(true)">重新加载</CompatButton>
         </div>
         <div class="section-heading">基础配置</div>
-        <el-form-item label="显示名称">
-          <el-input v-model="localData.label" @change="emitUpdate" placeholder="节点标签" />
-        </el-form-item>
+        <CompatFormItem label="显示名称">
+          <CompatInput :model-value="String(localData.label ?? '')" @update:model-value="(v) => { localData.label = v }" @change="emitUpdate" placeholder="节点标签" />
+        </CompatFormItem>
 
         <!-- approval — 审批节点 -->
         <template v-if="nodeType === 'approval'">
-          <el-form-item label="审批人角色">
-            <el-select
+          <CompatFormItem label="审批人角色">
+            <CompatSelect
               v-model="approverRoles"
               multiple filterable clearable
               :loading="directoryLoading"
@@ -33,7 +33,7 @@
               placeholder="请选择审批角色…"
               style="width: 100%"
             >
-              <el-option
+              <CompatOption
                 v-for="role in approverRoleOptions"
                 :key="role.value"
                 :label="role.label"
@@ -44,30 +44,37 @@
                   <span>{{ role.label }}</span>
                   <small v-if="role.description">{{ role.description }}</small>
                 </div>
-              </el-option>
-            </el-select>
+              </CompatOption>
+            </CompatSelect>
             <div class="hint">从当前工厂角色目录选择，不能手工输入角色代码。</div>
-          </el-form-item>
-          <el-form-item label="指定审批人（可选）">
-            <el-select-v2
+          </CompatFormItem>
+          <CompatFormItem label="指定审批人（可选）">
+            <CompatSelect
               v-model="approverUserIds"
               multiple filterable clearable
-              :options="approverUserOptions"
               :loading="directoryLoading"
               :disabled="Boolean(directoryError)"
               placeholder="按姓名或账号搜索…"
               style="width: 100%"
-            />
+            >
+              <CompatOption
+                v-for="user in approverUserOptions"
+                :key="user.value"
+                :label="user.label"
+                :value="user.value"
+                :disabled="user.disabled"
+              />
+            </CompatSelect>
             <div class="hint">明确指定人员优先用于精确路由；未指定时按上方角色匹配。</div>
-          </el-form-item>
-          <el-form-item label="必需审批人数">
-            <el-input-number
+          </CompatFormItem>
+          <CompatFormItem label="必需审批人数">
+            <CompatInputNumber
               v-model="requiredApprovers"
               :min="1" :max="20"
               @change="(v: number | undefined) => syncConfig({ requiredApprovers: v ?? 1 })"
             />
             <div class="hint">填写 2 人及以上时按会签处理。</div>
-          </el-form-item>
+          </CompatFormItem>
 
           <button
             type="button"
@@ -79,23 +86,23 @@
           </button>
           <div v-show="advancedOpen" class="advanced-section">
             <div class="section-heading">高级配置</div>
-            <el-alert
+            <CompatAlert
               class="self-approval-note"
               type="info"
               :closable="false"
               title="自审规则"
               description="只有“指定审批人”明确包含发起人本人时才允许自审；仅角色相同不会放开自审。"
             />
-            <el-form-item label="审批时限（分钟）">
-              <el-input-number
+            <CompatFormItem label="审批时限（分钟）">
+              <CompatInputNumber
                 v-model="timeoutMinutes"
                 :min="0" :step="30"
                 @change="(v: number | undefined) => syncConfig({ timeoutMinutes: v ?? 0 })"
               />
               <div class="hint">填写 0 表示不设置超时。</div>
-            </el-form-item>
-            <el-form-item label="限定部门（可选）">
-              <el-select
+            </CompatFormItem>
+            <CompatFormItem label="限定部门（可选）">
+              <CompatSelect
                 v-model="departmentIds"
                 multiple filterable clearable
                 placeholder="选择审批人所属部门"
@@ -104,46 +111,53 @@
                 style="width: 100%"
                 @change="(v: number[]) => syncConfig({ departmentIds: v })"
               >
-                <el-option
+                <CompatOption
                   v-for="dept in deptOptions"
                   :key="dept.id"
                   :label="dept.name"
                   :value="dept.id"
                 />
-              </el-select>
+              </CompatSelect>
               <div class="hint">留空表示全工厂范围。</div>
               <div v-if="deptError" class="hint warn">
                 部门目录加载失败。
-                <el-button link type="warning" @click="loadDepartments">重新加载</el-button>
+                <CompatButton link type="warning" @click="loadDepartments">重新加载</CompatButton>
               </div>
-            </el-form-item>
-            <el-form-item label="超时转派（可选）">
-              <el-select-v2
+            </CompatFormItem>
+            <CompatFormItem label="超时转派（可选）">
+              <CompatSelect
                 v-model="delegateUserId"
                 filterable clearable
-                :options="delegateUserOptions"
                 :loading="directoryLoading"
                 :disabled="Boolean(directoryError) || props.readOnly"
                 placeholder="请选择转派人员…"
                 style="width: 100%"
-              />
+              >
+                <CompatOption
+                  v-for="user in delegateUserOptions"
+                  :key="user.value"
+                  :label="user.label"
+                  :value="user.value"
+                  :disabled="user.disabled"
+                />
+              </CompatSelect>
               <div class="hint">审批超时后转派给当前工厂的有效人员。</div>
-            </el-form-item>
+            </CompatFormItem>
             <template v-if="!props.businessMode">
-              <el-form-item label="自动通过条件">
-                <el-input
+              <CompatFormItem label="自动通过条件">
+                <CompatInput
                   v-model="autoApproveCondition"
                   @change="syncConfig({ autoApproveCondition })"
                 />
-              </el-form-item>
-              <el-form-item label="自动拒绝条件">
-                <el-input
+              </CompatFormItem>
+              <CompatFormItem label="自动拒绝条件">
+                <CompatInput
                   v-model="autoRejectCondition"
                   @change="syncConfig({ autoRejectCondition })"
                 />
-              </el-form-item>
+              </CompatFormItem>
             </template>
-            <el-alert
+            <CompatAlert
               v-else-if="hasAdvancedApprovalConditions"
               type="warning"
               :closable="false"
@@ -154,8 +168,8 @@
 
         <!-- condition — 条件分叉 -->
         <template v-if="nodeType === 'condition'">
-          <el-form-item label="说明">
-            <el-input
+          <CompatFormItem label="说明">
+            <CompatInput
               v-model="description"
               type="textarea" :rows="2"
               placeholder="如: 按金额阈值分流"
@@ -164,14 +178,14 @@
             <div v-if="isSalesOrderDecision" class="hint">销售订单分支只使用运行引擎读取的连线条件，不使用独立 WorkflowRule。</div>
             <div v-else-if="props.businessMode" class="hint">选择对应连线设置业务分流条件。</div>
             <div v-else class="hint">平台管理员可配置结构化规则或高级表达式。</div>
-          </el-form-item>
-          <el-form-item v-if="!isSalesOrderDecision && !props.businessMode">
-            <el-button type="primary" plain size="small" @click="$emit('manage-rules')">
+          </CompatFormItem>
+          <CompatFormItem v-if="!isSalesOrderDecision && !props.businessMode">
+            <CompatButton type="primary" plain size="small" @click="$emit('manage-rules')">
               管理流转规则
-            </el-button>
+            </CompatButton>
             <div class="hint">配置金额、部门、角色和平台级规则。</div>
-          </el-form-item>
-          <el-alert
+          </CompatFormItem>
+          <CompatAlert
             v-else
             type="info"
             :closable="false"
@@ -184,39 +198,39 @@
 
         <!-- parallel — 并行 -->
         <template v-if="nodeType === 'parallel'">
-          <el-form-item label="说明">
-            <el-input
+          <CompatFormItem label="说明">
+            <CompatInput
               v-model="description"
               type="textarea" :rows="2"
               placeholder="如: 启动质检和采购同时审批"
               @change="syncConfig({ description })"
             />
             <div class="hint">所有 outgoing 分支同时启动, 必须配套 join 节点汇聚</div>
-          </el-form-item>
+          </CompatFormItem>
         </template>
 
         <!-- join — 汇聚 -->
         <template v-if="nodeType === 'join'">
-          <el-form-item label="汇聚模式">
-            <el-select v-model="joinMode" @change="syncConfig({ mode: joinMode })">
-              <el-option label="ALL — 所有分支到达" value="ALL" />
-              <el-option label="N_OF_M — N 个分支到达" value="N_OF_M" />
-              <el-option label="ANY — 任一分支到达" value="ANY" />
-            </el-select>
-          </el-form-item>
-          <el-form-item v-if="joinMode === 'N_OF_M'" label="N (需要到达的分支数)">
-            <el-input-number
+          <CompatFormItem label="汇聚模式">
+            <CompatSelect v-model="joinMode" @change="syncConfig({ mode: joinMode })">
+              <CompatOption label="ALL — 所有分支到达" value="ALL" />
+              <CompatOption label="N_OF_M — N 个分支到达" value="N_OF_M" />
+              <CompatOption label="ANY — 任一分支到达" value="ANY" />
+            </CompatSelect>
+          </CompatFormItem>
+          <CompatFormItem v-if="joinMode === 'N_OF_M'" label="N (需要到达的分支数)">
+            <CompatInputNumber
               v-model="joinN"
               :min="2"
               @change="(v: number | undefined) => syncConfig({ n: v ?? 2 })"
             />
-          </el-form-item>
+          </CompatFormItem>
         </template>
 
         <!-- notify — 通知 -->
         <template v-if="nodeType === 'notify'">
-          <el-form-item label="通知对象">
-            <el-select
+          <CompatFormItem label="通知对象">
+            <CompatSelect
               v-model="notifyRoles"
               multiple filterable clearable
               :loading="directoryLoading"
@@ -224,31 +238,31 @@
               placeholder="请选择通知角色…"
               style="width: 100%"
             >
-              <el-option
+              <CompatOption
                 v-for="role in notifyRoleOptions"
                 :key="role.value"
                 :label="role.label"
                 :value="role.value"
                 :disabled="role.disabled"
               />
-            </el-select>
+            </CompatSelect>
             <div class="hint">通知对象来自当前工厂角色目录，不能手工新增。</div>
-          </el-form-item>
+          </CompatFormItem>
           <!-- Phase 1 B.5 Task 3: 通知渠道 (微信 / 钉钉 / 邮件) -->
-          <el-form-item label="通知渠道">
-            <el-checkbox-group
+          <CompatFormItem label="通知渠道">
+            <CompatCheckboxGroup
               v-model="notifyChannels"
-              @change="(v: string[]) => syncConfig({ channels: v })"
+              @change="(v) => syncConfig({ channels: v.map(String) })"
             >
- <el-checkbox label="wechat"> 微信</el-checkbox>
- <el-checkbox label="dingtalk"> 钉钉</el-checkbox>
- <el-checkbox label="email"> 邮件</el-checkbox>
-            </el-checkbox-group>
+ <CompatCheckbox value="wechat"> 微信</CompatCheckbox>
+ <CompatCheckbox value="dingtalk"> 钉钉</CompatCheckbox>
+ <CompatCheckbox value="email"> 邮件</CompatCheckbox>
+            </CompatCheckboxGroup>
             <div v-if="notifyChannels.length === 0" class="hint warn">
  未选渠道, 通知不会发送
             </div>
             <div v-else class="hint">已选 {{ notifyChannels.length }} 个渠道</div>
-          </el-form-item>
+          </CompatFormItem>
           <button
             type="button"
             class="advanced-toggle"
@@ -259,36 +273,36 @@
           </button>
           <div v-show="advancedOpen" class="advanced-section">
             <div class="section-heading">高级配置</div>
-            <el-form-item label="通知模板（可选）">
-              <el-input
+            <CompatFormItem label="通知模板（可选）">
+              <CompatInput
                 v-model="notifyTemplate"
                 placeholder="选择或填写通知模板"
                 @change="syncConfig({ notifyTemplate })"
               />
-            </el-form-item>
+            </CompatFormItem>
           </div>
         </template>
 
         <!-- end — 结束 -->
         <template v-if="nodeType === 'end'">
-          <el-form-item label="终态结果">
-            <el-select v-model="outcome" @change="syncConfig({ outcome })">
-              <el-option label="APPROVED — 通过" value="APPROVED" />
-              <el-option label="REJECTED — 拒绝" value="REJECTED" />
-              <el-option label="TIMEOUT — 超时" value="TIMEOUT" />
-              <el-option label="CANCELLED — 取消" value="CANCELLED" />
-            </el-select>
-          </el-form-item>
+          <CompatFormItem label="终态结果">
+            <CompatSelect v-model="outcome" @change="syncConfig({ outcome })">
+              <CompatOption label="APPROVED — 通过" value="APPROVED" />
+              <CompatOption label="REJECTED — 拒绝" value="REJECTED" />
+              <CompatOption label="TIMEOUT — 超时" value="TIMEOUT" />
+              <CompatOption label="CANCELLED — 取消" value="CANCELLED" />
+            </CompatSelect>
+          </CompatFormItem>
         </template>
 
         <!-- start — 入口 -->
         <template v-if="nodeType === 'start'">
-          <el-alert type="info" :closable="false" title="入口节点无额外配置" />
+          <CompatAlert type="info" :closable="false" title="入口节点无额外配置" />
         </template>
-      </el-form>
+      </CompatForm>
 
-      <el-divider />
-      <el-button
+      <CompatDivider />
+      <CompatButton
         v-if="nodeType !== 'start' && !props.readOnly"
         type="danger"
         size="small"
@@ -296,20 +310,20 @@
         @click="$emit('delete')"
       >
         删除节点
-      </el-button>
+      </CompatButton>
     </template>
 
     <!-- Edge properties -->
     <template v-if="kind === 'edge'">
       <h4>边属性</h4>
-      <el-form label-position="top" size="small" :disabled="props.readOnly">
+      <CompatForm label-position="top" size="small" :disabled="props.readOnly">
         <div class="section-heading">基础配置</div>
-        <el-form-item label="标签">
-          <el-input v-model="localData.label" @change="emitUpdate" placeholder="如: >10000 / DEFAULT" />
+        <CompatFormItem label="标签">
+          <CompatInput :model-value="String(localData.label ?? '')" @update:model-value="(v) => { localData.label = v }" @change="emitUpdate" placeholder="如: >10000 / DEFAULT" />
           <div class="hint">设 label=DEFAULT 时, condition 节点优先评估其他 edge 后兜底走这里</div>
-        </el-form-item>
-        <el-form-item v-if="isSalesAmountThresholdEdge" label="销售订单金额阈值（元）">
-          <el-input-number
+        </CompatFormItem>
+        <CompatFormItem v-if="isSalesAmountThresholdEdge" label="销售订单金额阈值（元）">
+          <CompatInputNumber
             :model-value="salesAmountThreshold"
             :min="0"
             :precision="2"
@@ -323,18 +337,18 @@
           <div class="hint">订单金额大于该值时进入此分支；保存后直接写入运行引擎读取的连线条件。</div>
           <div v-if="hasCustomSalesCondition" class="hint warn">
             当前连线包含自定义条件，数字输入不会自动覆盖它。
-            <el-button link type="warning" @click="clearCustomSalesCondition">改用金额阈值</el-button>
+            <CompatButton link type="warning" @click="clearCustomSalesCondition">改用金额阈值</CompatButton>
           </div>
-        </el-form-item>
-        <el-form-item v-else-if="!isSalesOrderDecision && !props.businessMode" label="条件 (SpEL)">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem v-else-if="!isSalesOrderDecision && !props.businessMode" label="条件 (SpEL)">
+          <CompatInput
             :model-value="(localData.condition as string) ?? ''"
             placeholder="如: #amount > 10000"
             @change="(v: string | number) => updateEdgeCondition(String(v))"
           />
           <div class="hint">空 = 总是走 (无条件)</div>
-        </el-form-item>
-        <el-alert
+        </CompatFormItem>
+        <CompatAlert
           v-else-if="!isSalesOrderDecision && hasAdvancedEdgeCondition"
           type="warning"
           :closable="false"
@@ -352,26 +366,39 @@
         </button>
         <div v-show="advancedOpen" class="advanced-section">
           <div class="section-heading">高级配置</div>
-          <el-form-item label="分支优先级">
-            <el-input-number
+          <CompatFormItem label="分支优先级">
+            <CompatInputNumber
               :model-value="Number(localData.priority ?? 0)"
               :min="0"
               @change="(v: number | undefined) => updateEdgePriority(v ?? 0)"
             />
             <div class="hint">数字越小越先判断。</div>
-          </el-form-item>
+          </CompatFormItem>
         </div>
-      </el-form>
-      <el-divider />
-      <el-button v-if="!props.readOnly" type="danger" size="small" text @click="$emit('delete')">
+      </CompatForm>
+      <CompatDivider />
+      <CompatButton v-if="!props.readOnly" type="danger" size="small" text @click="$emit('delete')">
         删除连线
-      </el-button>
+      </CompatButton>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCheckbox,
+  CompatCheckboxGroup,
+  CompatDivider,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+} from '@/components/compat'
 import {
   getApprovalDirectory,
   type ApprovalRoleDirectoryItem,
@@ -678,7 +705,7 @@ h4 { margin: 0 0 12px; font-size: 14px; color: #303133; }
   border-radius: 8px;
   background: #fafbfd;
 }
-.hint { font-size: 11px; color: #909399; margin-top: 2px; }
+.hint { font-size: 11px; color: var(--cs-muted); margin-top: 2px; }
 .hint.warn { color: #e6a23c; font-weight: 500; }
 .directory-error,
 .self-approval-note { margin-bottom: 12px; }

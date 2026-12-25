@@ -164,7 +164,7 @@ async function handleVote(vote: 'up' | 'down'): Promise<void> {
   padding: 6px 10px;
   margin-top: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   font-style: italic;
 }
 
@@ -306,7 +306,7 @@ async function handleVote(vote: 'up' | 'down'): Promise<void> {
 
 .feedback-ack {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   white-space: nowrap;
 }
 </style>

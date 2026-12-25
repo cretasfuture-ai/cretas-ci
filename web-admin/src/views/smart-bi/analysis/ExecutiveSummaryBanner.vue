@@ -16,21 +16,22 @@
       </div>
       <!-- Risk/Opportunity/Sensitivity tags (mapped from AIInsight: negative=risks, suggestions=opportunities) -->
       <div v-if="structuredInsight" class="summary-tags">
-        <el-tag v-if="structuredInsight.negative?.items?.length" type="danger" size="small" effect="plain">
+        <CompatTag v-if="structuredInsight.negative?.items?.length" type="danger" size="small" effect="plain">
           {{ structuredInsight.negative.items.length }} 个风险
-        </el-tag>
-        <el-tag v-if="structuredInsight.suggestions?.items?.length" type="success" size="small" effect="plain">
+        </CompatTag>
+        <CompatTag v-if="structuredInsight.suggestions?.items?.length" type="success" size="small" effect="plain">
           {{ structuredInsight.suggestions.items.length }} 个机会
-        </el-tag>
-        <el-tag v-if="sensitivityCount > 0" type="warning" size="small" effect="plain">
+        </CompatTag>
+        <CompatTag v-if="sensitivityCount > 0" type="warning" size="small" effect="plain">
           {{ sensitivityCount }} 项敏感性
-        </el-tag>
+        </CompatTag>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { CompatTag } from '@/components/compat';
 import type { SmartKPI } from '@/api/smartbi';
 import type { AIInsight } from '@/components/smartbi/AIInsightPanel.vue';
 

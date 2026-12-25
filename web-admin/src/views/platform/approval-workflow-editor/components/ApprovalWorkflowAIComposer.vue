@@ -1,10 +1,11 @@
 <template>
   <div class="approval-ai-composer" data-testid="approval-workflow-ai-composer">
-    <el-input
+    <CompatInput
       v-model="input"
       type="textarea"
-      :autosize="{ minRows: 1, maxRows: 4 }"
-      resize="none"
+      autoresize
+      :rows="1"
+      :maxrows="4"
       :disabled="disabled || loading"
       :placeholder="placeholder"
       name="approval-workflow-ai-request"
@@ -16,9 +17,9 @@
 
     <div class="composer-footer">
       <div class="composer-tools">
-        <el-popover v-model:visible="historyVisible" placement="top-start" :width="520" trigger="click">
+        <CompatPopover v-model:visible="historyVisible" placement="top-start" :width="520" trigger="click">
           <template #reference>
-            <el-button text>AI 对话</el-button>
+            <CompatButton text>AI 对话</CompatButton>
           </template>
           <div class="history-panel" data-testid="approval-ai-history">
             <strong>审批 Workflow AI</strong>
@@ -40,7 +41,7 @@
                     </li>
                   </ul>
                   <div v-if="message.proposal.state === 'pending' || message.proposal.state === 'applying'" class="change-actions">
-                    <el-button
+                    <CompatButton
                       type="primary"
                       data-testid="ai-diff-apply"
                       :loading="message.proposal.state === 'applying'"
@@ -48,14 +49,14 @@
                       @click="applyProposal(message.proposal)"
                     >
                       应用配置
-                    </el-button>
-                    <el-button
+                    </CompatButton>
+                    <CompatButton
                       data-testid="ai-diff-cancel"
                       :disabled="message.proposal.state === 'applying'"
                       @click="cancelProposal(message.proposal)"
                     >
                       取消
-                    </el-button>
+                    </CompatButton>
                   </div>
                   <span v-else class="change-state" data-testid="ai-diff-state">{{ PROPOSAL_STATE_LABELS[message.proposal.state] }}</span>
                 </div>
@@ -76,35 +77,43 @@
               </div>
             </div>
           </div>
-        </el-popover>
+        </CompatPopover>
 
-        <el-dropdown trigger="click" :disabled="disabled || loading" @command="runQuickPrompt">
-          <el-button text>快捷问题</el-button>
+        <CompatDropdown trigger="click" :disabled="disabled || loading" @command="(cmd) => runQuickPrompt(String(cmd))">
+          <CompatButton text>快捷问题</CompatButton>
           <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item v-for="prompt in quickPrompts" :key="prompt" :command="prompt">
+            <CompatDropdownMenu>
+              <CompatDropdownItem v-for="prompt in quickPrompts" :key="prompt" :command="prompt">
                 {{ prompt }}
-              </el-dropdown-item>
-            </el-dropdown-menu>
+              </CompatDropdownItem>
+            </CompatDropdownMenu>
           </template>
-        </el-dropdown>
+        </CompatDropdown>
         <span v-if="lastStatus" class="last-status" role="status">{{ lastStatus }}</span>
       </div>
 
-      <el-button
+      <CompatButton
         type="primary"
         :loading="loading"
         :disabled="disabled || !input.trim()"
         @click="send"
       >
         发送
-      </el-button>
+      </CompatButton>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, toRaw, watch } from 'vue'
+import {
+  CompatButton,
+  CompatDropdown,
+  CompatDropdownItem,
+  CompatDropdownMenu,
+  CompatInput,
+  CompatPopover,
+} from '@/components/compat'
 import request from '@/api/request'
 import {
   AI_TIMEOUT_MESSAGE,
@@ -393,8 +402,9 @@ async function runQuickPrompt(prompt: string) {
 }
 
 /* S4: 输入框 16px 字, 单行 40px */
-.approval-ai-composer :deep(.el-textarea__inner) {
+.approval-ai-composer :deep(textarea) {
   min-height: 40px !important;
+  resize: none;
   font-size: 16px;
   line-height: 24px;
 }
@@ -459,7 +469,7 @@ async function runQuickPrompt(prompt: string) {
   background-size: 400% 100%;
   animation: approval-ai-skeleton-shimmer 1.5s ease-in-out infinite;
 }
-.skeleton-caption { margin-top: 4px; font-size: 13px; color: var(--el-text-color-secondary, #909399); }
+.skeleton-caption { margin-top: 4px; font-size: 13px; color: var(--cs-muted); }
 @keyframes approval-ai-skeleton-shimmer {
   0% { background-position: 100% 50%; }
   100% { background-position: 0 50%; }

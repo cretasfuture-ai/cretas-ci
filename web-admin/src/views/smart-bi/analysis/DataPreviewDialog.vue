@@ -1,29 +1,39 @@
 <template>
-  <el-dialog v-model="visible" :title="`数据预览 - ${sheetName}`" width="90%" top="5vh">
-    <div v-loading="loading">
-      <el-table v-if="data?.data" :data="data.data" border stripe max-height="500" size="small">
-        <el-table-column v-for="header in data.headers" :key="header"
+  <CompatDialog v-model="visible" :title="`数据预览 - ${sheetName}`" width="90%" top="5vh">
+    <div>
+      <CompatTable v-if="data?.data" :data="data.data" :loading="loading" border stripe max-height="500" size="small">
+        <CompatTableColumn v-for="header in data.headers" :key="header"
           :prop="header" :label="getColumnLabel(header)" min-width="120" show-overflow-tooltip>
           <template #default="{ row }">
             <span v-if="row[header] == null && data.maskedColumns?.includes(header)" class="price-masked">{{ PRICE_MASKED_TEXT }}</span>
             <template v-else>{{ previewCell(row, header) }}</template>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
+      <CompatSkeleton v-else-if="loading" :rows="6" animated />
       <div v-if="data?.total" style="margin-top: 12px; display: flex; justify-content: center;">
-        <el-pagination layout="prev, pager, next, total"
+        <CompatPagination layout="prev, pager, next, total"
           :total="data.total" :page-size="50" :current-page="page"
           @current-change="handlePageChange" />
       </div>
     </div>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { ElMessage } from 'element-plus';
+import {
+  CompatDialog,
+  CompatPagination,
+  CompatSkeleton,
+  CompatTable,
+  CompatTableColumn,
+} from '@/components/compat';
 import { getUploadTableData } from '@/api/smartbi';
 import { PRICE_MASKED_TEXT, previewCell } from '@/utils/priceMask';
+import { useSmartBiAFeedback } from '../smartBiAFeedback';
+
+const { notify } = useSmartBiAFeedback();
 
 interface PreviewData {
   headers: string[];
@@ -53,7 +63,7 @@ const loadPage = async () => {
     if (res.success && res.data) {
       data.value = res.data;
     } else {
-      ElMessage.error(res.message || '获取数据失败');
+      notify.error(res.message || '获取数据失败');
     }
   } catch (error) {
     console.error('[失败]', error);
@@ -69,7 +79,7 @@ const handlePageChange = (p: number) => {
 
 const open = async (sheet: { uploadId?: number | null; sheetName: string }) => {
   if (!sheet.uploadId) {
-    ElMessage.warning('该 Sheet 没有持久化数据');
+    notify.warning('该 Sheet 没有持久化数据');
     return;
   }
   uploadId.value = sheet.uploadId;

@@ -13,9 +13,9 @@
       <div v-if="enriching && !rawAnalysis">
         <ChartSkeleton type="ai" />
       </div>
-      <el-card v-else shadow="never" class="analysis-card">
+      <UCard v-else class="analysis-card">
         <div class="analysis-content" v-html="formatAnalysis(rawAnalysis)"></div>
-      </el-card>
+      </UCard>
     </template>
 
     <div v-if="waiting && enriching && !rawAnalysis" role="status">

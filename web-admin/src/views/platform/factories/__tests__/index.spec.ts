@@ -19,6 +19,14 @@ vi.mock('@/store/modules/platformFactoryContext', () => ({
   usePlatformFactoryContextStore: () => contextMocks,
 }));
 vi.mock('vue-router', () => ({ useRouter: () => routerMock }));
+vi.mock('@/views/platform/platformAFeedback', () => ({
+  usePlatformAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 import FactoryConsole from '../index.vue';
 
@@ -36,17 +44,16 @@ const menu = (factoryId: string) => ({
 
 function mountPage() {
   return shallowMount(FactoryConsole, { global: { stubs: {
-    ElMessage: true,
-    'el-alert': true,
-    'el-button': true,
-    'el-card': true,
-    'el-checkbox': true,
-    'el-checkbox-group': true,
-    'el-empty': true,
-    'el-input': true,
-    'el-skeleton': true,
-    'el-switch': true,
-    'el-tag': true,
+    CompatAlert: true,
+    CompatButton: true,
+    UCard: true,
+    CompatCheckbox: true,
+    CompatCheckboxGroup: true,
+    CompatEmpty: true,
+    CompatInput: true,
+    CompatSkeleton: true,
+    CompatSwitch: true,
+    CompatTag: true,
   } } });
 }
 

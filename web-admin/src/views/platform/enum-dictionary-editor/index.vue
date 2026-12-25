@@ -19,26 +19,31 @@
     <div class="panel-header">
       <h3>枚举字典</h3>
       <div class="panel-actions">
-        <el-tag size="small" type="info">factoryId: {{ factoryId }}</el-tag>
-        <el-button type="primary" size="small" @click="openCreateDialog" :disabled="loading">
+        <CompatTag size="small" type="info">factoryId: {{ factoryId }}</CompatTag>
+        <CompatButton type="primary" size="small" @click="openCreateDialog" :disabled="loading">
           新增枚举值
-        </el-button>
-        <el-button size="small" @click="loadCurrent" :disabled="loading">刷新</el-button>
+        </CompatButton>
+        <CompatButton size="small" @click="loadCurrent" :disabled="loading">刷新</CompatButton>
       </div>
     </div>
 
     <div class="filter-bar">
-      <el-radio-group v-model="categoryFilter" size="small" @change="loadCurrent">
-        <el-radio-button label="">全部</el-radio-button>
-        <el-radio-button
+      <CompatRadioGroup
+        :model-value="categoryFilter"
+        size="small"
+        @update:model-value="(v) => { categoryFilter = String(v ?? ''); }"
+        @change="loadCurrent"
+      >
+        <CompatRadioButton value="">全部</CompatRadioButton>
+        <CompatRadioButton
           v-for="cat in STANDARD_CATEGORIES"
           :key="cat"
-          :label="cat"
+          :value="cat"
         >
           {{ EnumCategoryLabels[cat] || cat }}
-        </el-radio-button>
-      </el-radio-group>
-      <el-input
+        </CompatRadioButton>
+      </CompatRadioGroup>
+      <CompatInput
         v-model="searchKeyword"
         placeholder="按 code/label 搜索..."
         size="small"
@@ -47,57 +52,57 @@
       />
     </div>
 
-    <el-table
-      v-loading="loading"
+    <CompatTable
+      :loading="loading"
       :data="filteredRows"
       stripe
       style="width: 100%"
       empty-text="暂无枚举值, 点击 '新增枚举值' 创建"
     >
-      <el-table-column label="类别" width="160">
+      <CompatTableColumn label="类别" width="160">
         <template #default="{ row }">
-          <el-tag size="small">{{ EnumCategoryLabels[row.category] || row.category }}</el-tag>
+          <CompatTag size="small">{{ EnumCategoryLabels[row.category] || row.category }}</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column label="code" min-width="180">
+      </CompatTableColumn>
+      <CompatTableColumn label="code" min-width="180">
         <template #default="{ row }">
           <code class="code-cell">{{ row.code }}</code>
           <span v-if="row.parentCode" class="parent-hint"> ↳ {{ row.parentCode }}</span>
         </template>
-      </el-table-column>
-      <el-table-column prop="label" label="显示文本" min-width="180" />
-      <el-table-column prop="displayOrder" label="顺序" width="80" />
-      <el-table-column label="状态" width="80">
+      </CompatTableColumn>
+      <CompatTableColumn prop="label" label="显示文本" min-width="180" />
+      <CompatTableColumn prop="displayOrder" label="顺序" width="80" />
+      <CompatTableColumn label="状态" width="80">
         <template #default="{ row }">
-          <el-tag size="small" :type="row.enabled ? 'success' : 'info'">
+          <CompatTag size="small" :type="row.enabled ? 'success' : 'info'">
             {{ row.enabled ? '启用' : '禁用' }}
-          </el-tag>
+          </CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column prop="description" label="描述" min-width="200" show-overflow-tooltip />
-      <el-table-column label="操作" width="160" fixed="right">
+      </CompatTableColumn>
+      <CompatTableColumn prop="description" label="描述" min-width="200" show-overflow-tooltip />
+      <CompatTableColumn label="操作" width="160" fixed="right">
         <template #default="{ row }">
-          <el-button size="small" type="primary" link @click="openEditDialog(row)">编辑</el-button>
-          <el-button size="small" type="danger" link @click="onDeleteRow(row)">删除</el-button>
+          <CompatButton size="small" type="primary" link @click="openEditDialog(row)">编辑</CompatButton>
+          <CompatButton size="small" type="danger" link @click="onDeleteRow(row)">删除</CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
     <!-- Create / Edit Dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="dialogVisible"
       :title="editingRow ? `编辑枚举值: ${editingRow.code}` : '新增枚举值'"
       width="560px"
       :close-on-click-modal="false"
     >
-      <el-form
+      <CompatForm
         ref="formRef"
         :model="form"
         :rules="formRules"
         label-width="120px"
       >
-        <el-form-item label="类别" prop="category">
-          <el-select
+        <CompatFormItem label="类别" prop="category">
+          <CompatSelect
             v-model="form.category"
             placeholder="选择标准类别 (或手动输入)"
             filterable
@@ -106,70 +111,87 @@
             :disabled="!!editingRow"
             style="width: 100%"
           >
-            <el-option
+            <CompatOption
               v-for="cat in STANDARD_CATEGORIES"
               :key="cat"
               :label="`${cat} - ${EnumCategoryLabels[cat] || ''}`"
               :value="cat"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="code" prop="code">
-          <el-input
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="code" prop="code">
+          <CompatInput
             v-model="form.code"
             placeholder="例: CUSTOMER_CANCEL (UPPER_SNAKE_CASE)"
             :disabled="!!editingRow"
             maxlength="50"
             show-word-limit
           />
-        </el-form-item>
-        <el-form-item label="显示文本" prop="label">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="显示文本" prop="label">
+          <CompatInput
             v-model="form.label"
             placeholder="例: 客户撤单"
             maxlength="200"
             show-word-limit
           />
-        </el-form-item>
-        <el-form-item label="顺序">
-          <el-input-number v-model="form.displayOrder" :min="0" :max="9999" />
+        </CompatFormItem>
+        <CompatFormItem label="顺序">
+          <CompatInputNumber v-model="form.displayOrder" :min="0" :max="9999" />
           <span class="form-hint" style="margin-left: 12px;">小到大排序, 默认 0</span>
-        </el-form-item>
-        <el-form-item label="父级 code">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="父级 code">
+          <CompatInput
             v-model="form.parentCode"
             placeholder="可选 — 同 category 内嵌套层级"
             clearable
             maxlength="50"
           />
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="描述">
+          <CompatInput
             v-model="form.description"
             type="textarea"
             :rows="2"
             maxlength="500"
             show-word-limit
           />
-        </el-form-item>
-        <el-form-item label="启用">
-          <el-switch v-model="form.enabled" />
+        </CompatFormItem>
+        <CompatFormItem label="启用">
+          <CompatSwitch v-model="form.enabled" />
           <span class="form-hint" style="margin-left: 12px;">
             禁用时不出现在 dropdown.
           </span>
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="onSave">保存</el-button>
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="saving" @click="onSave">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, watch } from 'vue';
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
+import {
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import type { CompatFormInstance as FormInstance, CompatFormRules as FormRules } from '@/components/compat';
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback';
 import {
   listEnums,
   createEnum,
@@ -180,6 +202,8 @@ import {
   type CreateEnumRequest,
   type UpdateEnumRequest,
 } from '@/api/enumDictionary';
+
+const { notify, confirmBox } = usePlatformAFeedback();
 
 const props = defineProps<{
   factoryId: string;
@@ -317,7 +341,7 @@ async function onSave() {
         version: editingRow.value.version,
       };
       await updateEnum(props.factoryId, editingRow.value.id, payload);
-      ElMessage.success('枚举值已更新');
+      notify.success('枚举值已更新');
     } else {
       const payload: CreateEnumRequest = {
         category: form.category.toUpperCase(),
@@ -329,7 +353,7 @@ async function onSave() {
         description: form.description ? form.description : null,
       };
       await createEnum(props.factoryId, payload);
-      ElMessage.success('枚举值已创建');
+      notify.success('枚举值已创建');
     }
     dialogVisible.value = false;
     await loadCurrent();
@@ -343,7 +367,7 @@ async function onSave() {
 
 async function onDeleteRow(row: EnumDictionary) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `删除枚举值 "${row.code}" (${row.label})?`,
       '删除确认',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
@@ -353,7 +377,7 @@ async function onDeleteRow(row: EnumDictionary) {
   }
   try {
     await deleteEnum(props.factoryId, row.id);
-    ElMessage.success('枚举值已删除');
+    notify.success('枚举值已删除');
     await loadCurrent();
   } catch (e) {
     console.error('[EnumDictionary] delete failed:', e);

@@ -1,36 +1,36 @@
 <template>
-  <el-dialog v-model="open" title="工作流模拟器" width="720px" :before-close="onClose">
+  <CompatDialog v-model="open" title="工作流模拟器" width="720px" :before-close="onClose">
     <div class="simulator">
       <!-- Business context input -->
-      <el-card shadow="never" class="ctx-card">
+      <UCard class="ctx-card">
         <template #header>
           <div class="card-header">
             <span>业务上下文 (SpEL 变量)</span>
-            <el-button size="small" text type="primary" @click="addCtxRow">+ 添加变量</el-button>
+            <CompatButton size="small" text type="primary" @click="addCtxRow">+ 添加变量</CompatButton>
           </div>
         </template>
         <div v-for="(row, idx) in ctxRows" :key="idx" class="ctx-row">
-          <el-input v-model="row.key" placeholder="key (e.g. amount)" style="width: 180px" />
-          <el-input v-model="row.value" placeholder="value (e.g. 15000 / true / 'finance')" style="flex: 1" />
-          <el-button size="small" text type="danger" @click="ctxRows.splice(idx, 1)">×</el-button>
+          <CompatInput v-model="row.key" placeholder="key (e.g. amount)" style="width: 180px" />
+          <CompatInput v-model="row.value" placeholder="value (e.g. 15000 / true / 'finance')" style="flex: 1" />
+          <CompatButton size="small" text type="danger" @click="ctxRows.splice(idx, 1)">×</CompatButton>
         </div>
-      </el-card>
+      </UCard>
 
       <!-- Control row -->
       <div class="controls">
-        <el-button type="primary" :disabled="ctxRunning" @click="onStart">▶ 启动模拟</el-button>
-        <el-button :disabled="!ctxRunning" @click="onCancel">取消</el-button>
-        <el-button @click="onReset">重置</el-button>
-        <el-tag :type="statusTagType" effect="dark" size="large">
+        <CompatButton type="primary" :disabled="ctxRunning" @click="onStart">▶ 启动模拟</CompatButton>
+        <CompatButton :disabled="!ctxRunning" @click="onCancel">取消</CompatButton>
+        <CompatButton @click="onReset">重置</CompatButton>
+        <CompatTag :type="statusTagType" effect="dark" size="large">
           {{ statusLabel }}
-        </el-tag>
-        <el-tag v-if="ctx?.finalOutcome" type="info" size="large">
+        </CompatTag>
+        <CompatTag v-if="ctx?.finalOutcome" type="info" size="large">
           {{ ctx.finalOutcome }}
-        </el-tag>
+        </CompatTag>
       </div>
 
       <!-- Pending approvals -->
-      <el-card v-if="ctxRunning && pendingNodes.length" shadow="never" class="pending-card">
+      <UCard v-if="ctxRunning && pendingNodes.length" class="pending-card">
         <template #header>
           <span>待审批节点 ({{ pendingNodes.length }})</span>
         </template>
@@ -43,33 +43,34 @@
             </span>
           </div>
           <div class="pending-actions">
-            <el-button size="small" type="success" @click="onApprove(pending.id)">通过</el-button>
-            <el-button size="small" type="danger" @click="onReject(pending.id)">拒绝</el-button>
+            <CompatButton size="small" type="success" @click="onApprove(pending.id)">通过</CompatButton>
+            <CompatButton size="small" type="danger" @click="onReject(pending.id)">拒绝</CompatButton>
           </div>
         </div>
-      </el-card>
+      </UCard>
 
       <!-- History -->
-      <el-card v-if="historyEntries.length" shadow="never" class="history-card">
+      <UCard v-if="historyEntries.length" class="history-card">
         <template #header><span>执行历史</span></template>
         <div v-for="(h, i) in historyEntries" :key="i" class="history-row">
-          <el-tag
+          <CompatTag
             :type="h.decision === 'APPROVED' ? 'success' : h.decision === 'REJECTED' ? 'danger' : 'info'"
             size="small"
           >
             {{ h.decision || (h.joinArrivalFrom ? 'JOIN' : 'SYS') }}
-          </el-tag>
+          </CompatTag>
           <span class="history-node">{{ h.nodeId }}</span>
           <span v-if="h.comment" class="history-comment">{{ h.comment }}</span>
         </div>
-      </el-card>
+      </UCard>
     </div>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { CompatButton, CompatDialog, CompatInput, CompatTag } from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import type { ApprovalWorkflowEdge, ApprovalWorkflowNode } from '@/api/approvalWorkflow'
 import {
   cancelSimulation,
@@ -94,6 +95,7 @@ const emit = defineEmits<{
   // Phase 1 B.5 Task 4: emit traversed sets so parent canvas can highlight DAG path
   'traversal-update': [payload: { traversedNodeIds: string[]; traversedEdgeIds: string[]; activeNodeIds: string[] }]
 }>()
+const { notify } = usePlatformAFeedback()
 
 const open = computed({
   get: () => props.modelValue,
@@ -245,14 +247,14 @@ const historyEntries = computed<SimApprovalRecord[]>(() => {
 
 function onStart() {
   if (!props.startNodeId) {
-    ElMessage.warning('工作流缺少 start 节点')
+    notify.warning('工作流缺少 start 节点')
     return
   }
   try {
     ctx.value = startSimulation(buildInput(), buildBusinessContext())
     emitTraversal()
   } catch (e) {
-    ElMessage.error(`启动模拟失败: ${e instanceof Error ? e.message : e}`)
+    notify.error(`启动模拟失败: ${e instanceof Error ? e.message : e}`)
   }
 }
 
@@ -264,7 +266,7 @@ function onApprove(nodeId: string) {
     ctx.value = { ...ctx.value }
     emitTraversal()
   } catch (e) {
-    ElMessage.error(`提交失败: ${e instanceof Error ? e.message : e}`)
+    notify.error(`提交失败: ${e instanceof Error ? e.message : e}`)
   }
 }
 
@@ -275,7 +277,7 @@ function onReject(nodeId: string) {
     ctx.value = { ...ctx.value }
     emitTraversal()
   } catch (e) {
-    ElMessage.error(`提交失败: ${e instanceof Error ? e.message : e}`)
+    notify.error(`提交失败: ${e instanceof Error ? e.message : e}`)
   }
 }
 
@@ -303,12 +305,12 @@ function onClose(done: () => void) {
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .ctx-row { display: flex; gap: 8px; margin-bottom: 6px; align-items: center; }
 .controls { display: flex; gap: 8px; align-items: center; padding: 8px 0; }
-.pending-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px dashed #ebeef5; }
+.pending-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--cs-border); }
 .pending-row:last-child { border-bottom: none; }
 .pending-info { display: flex; flex-direction: column; gap: 2px; }
 .pending-actions { display: flex; gap: 6px; }
-.hint { font-size: 11px; color: #909399; }
+.hint { font-size: 11px; color: var(--cs-muted); }
 .history-row { display: flex; gap: 8px; align-items: center; padding: 3px 0; font-size: 12px; }
 .history-node { font-family: monospace; color: #303133; }
-.history-comment { color: #909399; font-style: italic; }
+.history-comment { color: var(--cs-muted); font-style: italic; }
 </style>

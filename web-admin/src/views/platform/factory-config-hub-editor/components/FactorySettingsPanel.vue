@@ -5,169 +5,183 @@
 -->
 <template>
   <div class="factory-settings-panel">
-    <el-skeleton v-if="loading" :rows="5" animated />
-    <el-form
+    <CompatSkeleton v-if="loading" :rows="5" animated />
+    <CompatForm
       v-else
       :model="form"
       label-width="200px"
       class="form"
       :disabled="saving"
     >
-      <el-divider content-position="left">基本信息</el-divider>
-      <el-form-item label="工厂名称">
-        <el-input v-model="form.factoryName" />
-      </el-form-item>
-      <el-form-item label="工厂地址">
-        <el-input v-model="form.factoryAddress" />
-      </el-form-item>
-      <el-form-item label="联系电话">
-        <el-input v-model="form.contactPhone" />
-      </el-form-item>
-      <el-form-item label="联系邮箱">
-        <el-input v-model="form.contactEmail" />
-      </el-form-item>
-      <el-form-item label="工作小时/天">
-        <el-input-number v-model="form.workingHours" :min="0" :max="24" />
-      </el-form-item>
+      <CompatDivider content-position="left">基本信息</CompatDivider>
+      <CompatFormItem label="工厂名称">
+        <CompatInput v-model="form.factoryName" />
+      </CompatFormItem>
+      <CompatFormItem label="工厂地址">
+        <CompatInput v-model="form.factoryAddress" />
+      </CompatFormItem>
+      <CompatFormItem label="联系电话">
+        <CompatInput v-model="form.contactPhone" />
+      </CompatFormItem>
+      <CompatFormItem label="联系邮箱">
+        <CompatInput v-model="form.contactEmail" />
+      </CompatFormItem>
+      <CompatFormItem label="工作小时/天">
+        <CompatInputNumber v-model="form.workingHours" :min="0" :max="24" />
+      </CompatFormItem>
 
-      <el-divider content-position="left">国际化 / 显示</el-divider>
-      <el-form-item label="语言">
-        <el-select v-model="form.language">
-          <el-option label="简体中文" value="zh-CN" />
-          <el-option label="English" value="en-US" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="时区">
-        <el-select v-model="form.timezone">
-          <el-option label="Asia/Shanghai" value="Asia/Shanghai" />
-          <el-option label="UTC" value="UTC" />
-          <el-option label="America/New_York" value="America/New_York" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="货币">
-        <el-select v-model="form.currency">
-          <el-option label="人民币 (CNY)" value="CNY" />
-          <el-option label="美元 (USD)" value="USD" />
-          <el-option label="欧元 (EUR)" value="EUR" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="日期格式">
-        <el-input v-model="form.dateFormat" placeholder="yyyy-MM-dd" />
-      </el-form-item>
+      <CompatDivider content-position="left">国际化 / 显示</CompatDivider>
+      <CompatFormItem label="语言">
+        <CompatSelect v-model="form.language">
+          <CompatOption label="简体中文" value="zh-CN" />
+          <CompatOption label="English" value="en-US" />
+        </CompatSelect>
+      </CompatFormItem>
+      <CompatFormItem label="时区">
+        <CompatSelect v-model="form.timezone">
+          <CompatOption label="Asia/Shanghai" value="Asia/Shanghai" />
+          <CompatOption label="UTC" value="UTC" />
+          <CompatOption label="America/New_York" value="America/New_York" />
+        </CompatSelect>
+      </CompatFormItem>
+      <CompatFormItem label="货币">
+        <CompatSelect v-model="form.currency">
+          <CompatOption label="人民币 (CNY)" value="CNY" />
+          <CompatOption label="美元 (USD)" value="USD" />
+          <CompatOption label="欧元 (EUR)" value="EUR" />
+        </CompatSelect>
+      </CompatFormItem>
+      <CompatFormItem label="日期格式">
+        <CompatInput v-model="form.dateFormat" placeholder="yyyy-MM-dd" />
+      </CompatFormItem>
 
-      <el-divider content-position="left">用户注册</el-divider>
-      <el-form-item label="允许自注册">
-        <el-switch v-model="form.allowSelfRegistration" />
-      </el-form-item>
-      <el-form-item label="需要管理员审批">
-        <el-switch v-model="form.requireAdminApproval" />
-      </el-form-item>
-      <el-form-item label="默认用户角色">
-        <el-input v-model="form.defaultUserRole" placeholder="viewer / operator" />
-      </el-form-item>
+      <CompatDivider content-position="left">用户注册</CompatDivider>
+      <CompatFormItem label="允许自注册">
+        <CompatSwitch v-model="form.allowSelfRegistration" />
+      </CompatFormItem>
+      <CompatFormItem label="需要管理员审批">
+        <CompatSwitch v-model="form.requireAdminApproval" />
+      </CompatFormItem>
+      <CompatFormItem label="默认用户角色">
+        <CompatInput v-model="form.defaultUserRole" placeholder="viewer / operator" />
+      </CompatFormItem>
 
-      <el-divider content-position="left">功能开关</el-divider>
-      <el-form-item label="启用二维码">
-        <el-switch v-model="form.enableQrCode" />
-      </el-form-item>
-      <el-form-item label="启用批次管理">
-        <el-switch v-model="form.enableBatchManagement" />
-      </el-form-item>
-      <el-form-item label="启用质量检测">
-        <el-switch v-model="form.enableQualityCheck" />
-      </el-form-item>
-      <el-form-item label="启用成本核算">
-        <el-switch v-model="form.enableCostCalculation" />
-      </el-form-item>
-      <el-form-item label="发货收入口径">
-        <el-select v-model="form.shippedRevenueBasis" aria-label="发货收入口径">
-          <el-option label="折扣前，未扣退货" value="GROSS" />
-          <el-option label="扣折扣与退货后净额" value="NET" />
-        </el-select>
-        <el-text type="info" size="small">用于经营分析的系统毛利，收入均为不含税金额。</el-text>
-      </el-form-item>
-      <el-form-item label="启用设备管理">
-        <el-switch v-model="form.enableEquipmentManagement" />
-      </el-form-item>
-      <el-form-item label="启用考勤管理">
-        <el-switch v-model="form.enableAttendance" />
-      </el-form-item>
-      <el-form-item label="新建计划默认两点报工（仅头尾报）">
+      <CompatDivider content-position="left">功能开关</CompatDivider>
+      <CompatFormItem label="启用二维码">
+        <CompatSwitch v-model="form.enableQrCode" />
+      </CompatFormItem>
+      <CompatFormItem label="启用批次管理">
+        <CompatSwitch v-model="form.enableBatchManagement" />
+      </CompatFormItem>
+      <CompatFormItem label="启用质量检测">
+        <CompatSwitch v-model="form.enableQualityCheck" />
+      </CompatFormItem>
+      <CompatFormItem label="启用成本核算">
+        <CompatSwitch v-model="form.enableCostCalculation" />
+      </CompatFormItem>
+      <CompatFormItem label="发货收入口径">
+        <CompatSelect v-model="form.shippedRevenueBasis" aria-label="发货收入口径">
+          <CompatOption label="折扣前，未扣退货" value="GROSS" />
+          <CompatOption label="扣折扣与退货后净额" value="NET" />
+        </CompatSelect>
+        <CompatText type="info" size="small">用于经营分析的系统毛利，收入均为不含税金额。</CompatText>
+      </CompatFormItem>
+      <CompatFormItem label="启用设备管理">
+        <CompatSwitch v-model="form.enableEquipmentManagement" />
+      </CompatFormItem>
+      <CompatFormItem label="启用考勤管理">
+        <CompatSwitch v-model="form.enableAttendance" />
+      </CompatFormItem>
+      <CompatFormItem label="新建计划默认两点报工（仅头尾报）">
         <div class="reporting-mode-setting">
-          <el-switch v-model="form.skipProcessReportingDefault" />
-          <el-text type="info" size="small">
+          <CompatSwitch v-model="form.skipProcessReportingDefault" />
+          <CompatText type="info" size="small">
             开启=新计划默认只报领料投入+末道产出两点（适合头尾两点报工的工厂）；关闭=逐道报工（每工序都报）。单计划仍可单独覆盖。
-          </el-text>
+          </CompatText>
         </div>
-      </el-form-item>
-      <el-form-item label="报工前必须领料确认">
+      </CompatFormItem>
+      <CompatFormItem label="报工前必须领料确认">
         <div class="reporting-mode-setting">
-          <el-switch v-model="form.requireRequisitionBeforeReport" />
-          <el-text type="info" size="small">
+          <CompatSwitch v-model="form.requireRequisitionBeforeReport" />
+          <CompatText type="info" size="small">
             开启=生产报工前，该计划必须先生成领料单、由仓管拣货确认并调拨到生产仓，否则报工被拦截（强制"仓管没确认领料，生产不能报工"料流）。关闭（默认）=报工照旧，从物料所在原料仓/物流仓消耗。请在仓管培训到位后再逐工厂开启。
-          </el-text>
+          </CompatText>
         </div>
-      </el-form-item>
-      <el-form-item label="缺料时拦开工">
+      </CompatFormItem>
+      <CompatFormItem label="缺料时拦开工">
         <div class="reporting-mode-setting">
-          <el-switch v-model="form.blockStartOnOpenShortage" />
-          <el-text type="info" size="small">
+          <CompatSwitch v-model="form.blockStartOnOpenShortage" />
+          <CompatText type="info" size="small">
             开启=计划所属订单的缺料还没解决时不能开工；确需开工要填写原因，原因记入「缺料异常」的处理记录。关闭（默认）=开工照旧，缺料只提示不拦（六膳门现行做法）。
-          </el-text>
+          </CompatText>
         </div>
-      </el-form-item>
-      <el-form-item :label="t('factory.settings_panel.voucherOaGateLabel')">
+      </CompatFormItem>
+      <CompatFormItem :label="t('factory.settings_panel.voucherOaGateLabel')">
         <div class="reporting-mode-setting">
-          <el-switch v-model="form.blockVoucherBeforeSalesApproval" data-testid="voucher-oa-gate-switch" />
-          <el-text type="info" size="small">
+          <CompatSwitch v-model="form.blockVoucherBeforeSalesApproval" data-testid="voucher-oa-gate-switch" />
+          <CompatText type="info" size="small">
             {{ t('factory.settings_panel.voucherOaGateHint') }}
-          </el-text>
+          </CompatText>
         </div>
-      </el-form-item>
-      <el-form-item :label="t('factory.settings_panel.wipOverflowLabel')">
+      </CompatFormItem>
+      <CompatFormItem :label="t('factory.settings_panel.wipOverflowLabel')">
         <div class="reporting-mode-setting">
-          <el-switch v-model="form.wipOverflowOffsetsOtherOrders" data-testid="wip-overflow-switch" />
-          <el-text type="info" size="small">
+          <CompatSwitch v-model="form.wipOverflowOffsetsOtherOrders" data-testid="wip-overflow-switch" />
+          <CompatText type="info" size="small">
             {{ t('factory.settings_panel.wipOverflowHint') }}
-          </el-text>
+          </CompatText>
         </div>
-      </el-form-item>
-      <el-form-item label="允许本人审批">
+      </CompatFormItem>
+      <CompatFormItem label="允许本人审批">
         <div class="reporting-mode-setting">
-          <el-switch v-model="form.allowSelfApproval" data-testid="allow-self-approval-switch" />
-          <el-text type="info" size="small">
+          <CompatSwitch v-model="form.allowSelfApproval" data-testid="allow-self-approval-switch" />
+          <CompatText type="info" size="small">
             开启=报工撤回、盘点差异、不合格品处置/特批、改价、退款可以由提交人自己审批，但每次必须写原因，审批记录标注为本人审批。关闭（默认）=审批人不能是提交人（四眼）。只有一个人能审批的小厂才建议开启。
-          </el-text>
+          </CompatText>
         </div>
-      </el-form-item>
-      <el-form-item label="改价审批阈值">
+      </CompatFormItem>
+      <CompatFormItem label="改价审批阈值">
         <div class="reporting-mode-setting">
           <span>降价超过</span>
-          <el-input-number v-model="form.priceDecreaseApprovalPct" :min="0.01" :max="999.99" :precision="2" :step="1" controls-position="right" style="width: 130px" />
+          <CompatInputNumber v-model="form.priceDecreaseApprovalPct" :min="0.01" :max="999.99" :precision="2" :step="1" controls-position="right" style="width: 130px" />
           <span>% 或 涨价超过</span>
-          <el-input-number v-model="form.priceIncreaseApprovalPct" :min="0.01" :max="999.99" :precision="2" :step="1" controls-position="right" style="width: 130px" />
+          <CompatInputNumber v-model="form.priceIncreaseApprovalPct" :min="0.01" :max="999.99" :precision="2" :step="1" controls-position="right" style="width: 130px" />
           <span>% 需要审批（默认 10% / 20%）</span>
         </div>
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item>
-        <el-button type="primary" :loading="saving" @click="onSave">保存设置</el-button>
-        <el-button @click="loadData">刷新</el-button>
-        <el-text type="info" size="small" style="margin-left: 12px">
+      <CompatFormItem>
+        <CompatButton type="primary" :loading="saving" @click="onSave">保存设置</CompatButton>
+        <CompatButton @click="loadData">刷新</CompatButton>
+        <CompatText type="info" size="small" style="margin-left: 12px">
           v{{ form.version ?? 0 }} (并发控制)
-        </el-text>
-      </el-form-item>
-    </el-form>
+        </CompatText>
+      </CompatFormItem>
+    </CompatForm>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  CompatButton,
+  CompatDivider,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatSkeleton,
+  CompatSwitch,
+  CompatText,
+} from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import { getSettings, updateSettings, type FactorySettings } from '@/api/factoryConfigHub'
 
 const { t } = useI18n()
+const { notify, confirmBox } = usePlatformAFeedback()
 
 interface Props {
   factoryId: string
@@ -222,12 +236,12 @@ async function onSave() {
     const res = await updateSettings(props.factoryId, { ...form })
     if (res.success && res.data) {
       Object.assign(form, res.data)
-      ElMessage.success('工厂设置已保存')
+      notify.success('工厂设置已保存')
     }
   } catch (e: any) {
     const errorCode = e?.response?.data?.errorCode
     if (errorCode === 'VERSION_CONFLICT') {
-      await ElMessageBox.confirm(
+      await confirmBox(
         '设置已被他人修改, 是否加载最新版本?',
         '并发冲突',
         { type: 'warning', confirmButtonText: '加载最新', cancelButtonText: '保留我的编辑' },

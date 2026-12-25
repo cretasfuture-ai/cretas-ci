@@ -14,20 +14,20 @@
   <div class="rules-list">
     <!-- Toolbar: 新建 button + filter chips -->
     <div class="toolbar">
-      <el-button type="primary" :icon="Plus" @click="$emit('create')">
+      <CompatButton type="primary" icon="i-lucide-plus" @click="$emit('create')">
         新建规则
-      </el-button>
+      </CompatButton>
 
       <div class="filter-chips">
-        <el-tag
+        <CompatTag
           :type="!typeFilter ? 'primary' : 'info'"
           :effect="!typeFilter ? 'dark' : 'plain'"
           class="chip"
           @click="typeFilter = null"
         >
           全部 ({{ rules.length }})
-        </el-tag>
-        <el-tag
+        </CompatTag>
+        <CompatTag
           v-for="t in ALERT_TYPES"
           :key="t"
           :type="typeFilter === t ? 'primary' : 'info'"
@@ -36,58 +36,58 @@
           @click="typeFilter = typeFilter === t ? null : t"
         >
           {{ ALERT_TYPE_LABELS[t] }} ({{ countByType[t] || 0 }})
-        </el-tag>
+        </CompatTag>
       </div>
 
-      <el-button :icon="Refresh" circle plain @click="loadRules" :loading="loading" />
+      <CompatButton icon="i-lucide-refresh-cw" circle plain @click="loadRules" :loading="loading" />
     </div>
 
     <!-- Table -->
-    <el-table
+    <CompatTable
       :data="filteredRules"
-      v-loading="loading"
+      :loading="loading"
       empty-text="暂无告警规则 — 点击右上角「新建规则」配置第一条"
       style="margin-top: 12px"
       stripe
     >
-      <el-table-column prop="ruleName" label="规则名称" min-width="180">
+      <CompatTableColumn prop="ruleName" label="规则名称" min-width="180">
         <template #default="{ row }">
           <strong>{{ row.ruleName }}</strong>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column prop="alertType" label="类型" width="140">
+      <CompatTableColumn prop="alertType" label="类型" width="140">
         <template #default="{ row }">
-          <el-tag size="small" effect="plain">
+          <CompatTag size="small" effect="plain">
             {{ ALERT_TYPE_LABELS[row.alertType as AlertType] || row.alertType }}
-          </el-tag>
+          </CompatTag>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column prop="severity" label="严重度" width="80">
+      <CompatTableColumn prop="severity" label="严重度" width="80">
         <template #default="{ row }">
-          <el-tag
+          <CompatTag
             :type="ALERT_SEVERITY_TYPES[row.severity as AlertSeverity]"
             size="small"
           >
             {{ ALERT_SEVERITY_LABELS[row.severity as AlertSeverity] || row.severity }}
-          </el-tag>
+          </CompatTag>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="触发条件" min-width="220">
+      <CompatTableColumn label="触发条件" min-width="220">
         <template #default="{ row }">
           <code v-if="row.triggerConditionSpel" class="spel-snippet">
             {{ row.triggerConditionSpel }}
           </code>
           <span v-else class="muted">（业务事件命中即触发）</span>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="通知" min-width="140">
+      <CompatTableColumn label="通知" min-width="140">
         <template #default="{ row }">
           <div class="notify-row">
-            <el-tag
+            <CompatTag
               v-for="ch in row.notifyChannels"
               :key="ch"
               size="small"
@@ -95,7 +95,7 @@
               type="info"
             >
               {{ NOTIFY_CHANNEL_LABELS[ch as NotifyChannel] || ch }}
-            </el-tag>
+            </CompatTag>
             <span v-if="!row.notifyChannels || row.notifyChannels.length === 0" class="muted">
               —
             </span>
@@ -106,11 +106,11 @@
             </span>
           </div>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="启用" width="70" align="center">
+      <CompatTableColumn label="启用" width="70" align="center">
         <template #default="{ row }">
-          <el-switch
+          <CompatSwitch
             :model-value="row.enabled"
             size="small"
             :loading="togglingId === row.id"
@@ -118,38 +118,44 @@
             @change="onToggle(row)"
           />
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="操作" width="160" fixed="right">
+      <CompatTableColumn label="操作" width="160" fixed="right">
         <template #default="{ row }">
-          <el-button
+          <CompatButton
             type="primary"
             link
             size="small"
-            :icon="Edit"
+            icon="i-lucide-pencil"
             @click="$emit('edit', row)"
           >
             编辑
-          </el-button>
-          <el-button
+          </CompatButton>
+          <CompatButton
             type="danger"
             link
             size="small"
-            :icon="Delete"
+            icon="i-lucide-trash-2"
             @click="onDelete(row)"
           >
             删除
-          </el-button>
+          </CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Edit, Delete, Refresh } from '@element-plus/icons-vue'
+import {
+  CompatButton,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import {
   listAlertRules,
   toggleAlertRule,
@@ -166,6 +172,8 @@ import {
 } from '@/api/alertRuleApi'
 
 // ==================== Props / Emits ====================
+
+const { notify, confirmBox } = usePlatformAFeedback()
 
 const props = defineProps<{
   factoryId: string
@@ -234,7 +242,7 @@ async function onToggle(rule: AlertRule) {
       if (idx !== -1) {
         rules.value[idx] = res.data
       }
-      ElMessage.success(`规则 "${rule.ruleName}" 已${targetEnabled ? '启用' : '禁用'}`)
+      notify.success(`规则 "${rule.ruleName}" 已${targetEnabled ? '启用' : '禁用'}`)
     }
   } catch (e) {
     console.error('[RulesList] toggle failed:', e)
@@ -249,7 +257,7 @@ async function onToggle(rule: AlertRule) {
  */
 async function onDelete(rule: AlertRule) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认删除告警规则 "${rule.ruleName}" (${ALERT_TYPE_LABELS[rule.alertType] || rule.alertType})?\n\n` +
         `软删除可恢复, 但 UI 上不再显示, 历史事件保留.`,
       '删除告警规则',
@@ -266,7 +274,7 @@ async function onDelete(rule: AlertRule) {
   try {
     const res = await deleteAlertRule(props.factoryId, rule.id)
     if (res.success) {
-      ElMessage.success(`规则 "${rule.ruleName}" 已删除`)
+      notify.success(`规则 "${rule.ruleName}" 已删除`)
       await loadRules()
     }
   } catch (e) {

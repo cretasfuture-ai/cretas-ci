@@ -23,6 +23,14 @@ vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }))
 vi.mock('@/api/factoryBlueprintDraftApi', () => draftApi)
 vi.mock('@/api/factoryBlueprintPromotionApi', () => promoApi)
 vi.mock('element-plus', () => ({ ElMessageBox: messageBox }))
+vi.mock('@/views/platform/platformAFeedback', () => ({
+  usePlatformAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: messageBox.confirm,
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}))
 
 import FactoryBlueprintDraftsPanel from '../components/FactoryBlueprintDraftsPanel.vue'
 
@@ -31,6 +39,14 @@ const stubs = {
   'el-alert': { props: ['title', 'description'], template: '<div class="alert">{{ title }} {{ description }}</div>' },
   'el-tag': { template: '<span class="tag"><slot /></span>' },
   'el-button': {
+    props: ['disabled', 'loading'], emits: ['click'],
+    template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>',
+  },
+  CompatInputNumber: { props: ['modelValue'], emits: ['update:modelValue', 'change'], template: '<input type="number" :value="modelValue" @input="$emit(\'update:modelValue\', Number($event.target.value))" @change="$emit(\'change\')" />' },
+  CompatFormItem: { template: '<label><slot /></label>' },
+  CompatAlert: { props: ['title', 'description'], template: '<div class="alert">{{ title }} {{ description }}</div>' },
+  CompatTag: { template: '<span class="tag"><slot /></span>' },
+  CompatButton: {
     props: ['disabled', 'loading'], emits: ['click'],
     template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>',
   },

@@ -1,7 +1,7 @@
 <template>
   <div v-if="visible" class="industry-templates-bar">
     <span class="templates-label">食品行业模板:</span>
-    <el-tag
+    <CompatTag
       v-for="tpl in templates"
       :key="tpl.id"
       :type="activeTemplate === tpl.id ? 'primary' : 'success'"
@@ -10,11 +10,12 @@
       @click="$emit('apply', tpl)"
     >
       {{ tpl.name }}
-    </el-tag>
+    </CompatTag>
   </div>
 </template>
 
 <script setup lang="ts">
+import { CompatTag } from '@/components/compat';
 import type { FoodTemplate } from '@/api/smartbi';
 
 defineProps<{

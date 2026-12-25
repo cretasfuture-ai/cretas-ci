@@ -54,7 +54,7 @@ describe('B529 chart drill-down', () => {
     const drill = vi.fn((point: { key?: string }) => ({ columns: ['Order', 'Total'], rows: [[`WO-${point.key}`, '30']] }));
     const wrapper = mount(BlacklakeFixedChart, {
       props: { chart: chartOf(4, { drill }) },
-      global: { plugins: [ElementPlus], provide: { [askAiKey as symbol]: askAi }, stubs: { teleport: true, 'el-drawer': overlayStub } },
+      global: { plugins: [ElementPlus], provide: { [askAiKey as symbol]: askAi }, stubs: { teleport: true, CompatDrawer: overlayStub, CompatButton: { template: '<button><slot /></button>' } } },
     });
     wrapper.findComponent({ name: 'VChart' }).vm.$emit('click', { componentType: 'series', name: day(2) });
     await flushPromises();
@@ -76,7 +76,7 @@ describe('B529 chart drill-down', () => {
 
   it('shows no AI button without a page-level 问 AI host (no duplicate chat UI)', async () => {
     const wrapper = mount(BlacklakeFixedChart, {
-      props: { chart: chartOf(3) }, global: { plugins: [ElementPlus], stubs: { teleport: true, 'el-drawer': overlayStub } },
+      props: { chart: chartOf(3) }, global: { plugins: [ElementPlus], stubs: { teleport: true, CompatDrawer: overlayStub, CompatButton: { template: '<button><slot /></button>' } } },
     });
     wrapper.findComponent({ name: 'VChart' }).vm.$emit('click', { componentType: 'series', name: day(1) });
     await flushPromises();

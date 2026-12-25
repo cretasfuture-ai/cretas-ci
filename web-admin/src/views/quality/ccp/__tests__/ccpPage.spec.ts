@@ -7,6 +7,14 @@ import ElementPlus from 'element-plus';
  * 路由带 batchNumber 时直接按批次查询。
  */
 const state = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), push: vi.fn(), query: {} as Record<string, string> }));
+vi.mock('@/views/quality/qualityFeedback', () => ({
+  useQualityFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: state.query }), useRouter: () => ({ push: state.push }) }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F-CCP' }) }));
 vi.mock('@/api/request', () => ({

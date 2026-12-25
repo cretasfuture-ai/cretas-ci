@@ -1,26 +1,17 @@
 <script setup lang="ts">
 import { CompatDatePicker } from '@/components/compat';
 
-import { CompatButton, CompatDrawer, CompatInput, CompatOption, CompatRadioButton, CompatRadioGroup, CompatSelect, CompatTag } from '@/components/compat';
+import { CompatButton, CompatDrawer, CompatInput, CompatOption, CompatRadioButton, CompatRadioGroup, CompatSelect, CompatSkeleton, CompatTag } from '@/components/compat';
 
 import { CompatPagination, CompatTable, CompatTableColumn } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useQualityFeedback } from '../qualityFeedback';
+const { notify, confirmBox } = useQualityFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
 import { computed, ref } from 'vue';
 import { useWorkspaceListRefresh } from '@/composables/useWorkspaceListRefresh';
 
-import {
-  Aim,
-  Check,
-  Download,
-  EditPen,
-  Refresh,
-  RefreshRight,
-  Warning,
-} from '@element-plus/icons-vue';
 import { useAuthStore } from '@/store/modules/auth';
 import {
   archiveLabelQcTask,
@@ -116,7 +107,7 @@ const canReview = computed(() => {
 
 async function load() {
   if (!factoryId.value) {
-    ElMessage.warning(t('quality.label_qc_index.message_4e5a6d0c6d20'));
+    notify.warning(t('quality.label_qc_index.message_4e5a6d0c6d20'));
     return;
   }
   queueTableRef.value?.clearSelection();
@@ -243,7 +234,7 @@ async function submitReview() {
       },
     );
     if (!response.success) {
-      ElMessage.error(response.message || t('quality.label_qc_index.message_bf2316cb5bb7'));
+      notify.error(response.message || t('quality.label_qc_index.message_bf2316cb5bb7'));
       return;
     }
     detail.value = response.data;
@@ -256,13 +247,13 @@ async function submitReview() {
     pendingReviewAttempt.value = null;
   } catch (error) {
     const message = error instanceof Error ? error.message : t('quality.label_qc_index.text_d536d47bd3da');
-    ElMessage.warning(t('quality.label_qc_index.text_b674b169acfe', { value1: String(message) }));
+    notify.warning(t('quality.label_qc_index.text_b674b169acfe', { value1: String(message) }));
     return;
   } finally {
     submitting.value = false;
   }
 
-  ElMessage.success(t('quality.label_qc_index.message_44ac0bd649f6'));
+  notify.success(t('quality.label_qc_index.message_44ac0bd649f6'));
   try {
     await load();
 
@@ -271,22 +262,22 @@ async function submitReview() {
       ? rows.value.find((row) => row.id !== taskId && row.status === 'NEEDS_REVIEW')
       : undefined;
     if (next) {
-      ElMessage.success(t('quality.label_qc_index.next_batch_b07cdd23975e', { value1: next.batchNumber || t('quality.label_qc_index.batch_unspecified_fa21ec82ce7b') }));
+      notify.success(t('quality.label_qc_index.next_batch_b07cdd23975e', { value1: next.batchNumber || t('quality.label_qc_index.batch_unspecified_fa21ec82ce7b') }));
       await openReview(next);
     } else {
       drawerVisible.value = false;
-      ElMessage.success(t('quality.label_qc_index.message_88f9fb861b34'));
+      notify.success(t('quality.label_qc_index.message_88f9fb861b34'));
     }
   } catch {
     drawerVisible.value = false;
-    ElMessage.warning(t('quality.label_qc_index.message_df1734713da6'));
+    notify.warning(t('quality.label_qc_index.message_df1734713da6'));
   }
 }
 
 async function archiveTask(row: LabelQcTaskSummary) {
   if (!factoryId.value) return;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('quality.label_qc_index.message_8a31ff1d02e7'),
       t('quality.label_qc_index.message_10919ca358da'),
       {
@@ -302,7 +293,7 @@ async function archiveTask(row: LabelQcTaskSummary) {
   try {
     const response = await archiveLabelQcTask(factoryId.value, row.id);
     if (response.success) {
-      ElMessage.success(t('quality.label_qc_index.message_86c27d331a6c'));
+      notify.success(t('quality.label_qc_index.message_86c27d331a6c'));
       await load();
     }
   } finally {
@@ -316,7 +307,7 @@ async function restoreTask(row: LabelQcTaskSummary) {
   try {
     const response = await restoreLabelQcTask(factoryId.value, row.id);
     if (response.success) {
-      ElMessage.success(t('quality.label_qc_index.message_396e8265a73a'));
+      notify.success(t('quality.label_qc_index.message_396e8265a73a'));
       await load();
     }
   } finally {
@@ -345,13 +336,13 @@ async function backupTask(row: LabelQcTaskSummary) {
     try {
       archive = await createPhotoArchive(detailResponse.data);
     } catch (error) {
-      ElMessage.error(error instanceof Error ? error.message : t('quality.label_qc_index.message_9d0e421bfc17'));
+      notify.error(error instanceof Error ? error.message : t('quality.label_qc_index.message_9d0e421bfc17'));
       return;
     }
     const recordResponse = await backupLabelQcTask(factoryId.value, row.id);
     if (!recordResponse.success) return;
     downloadPhotoArchive(archive);
-    ElMessage.success(t('quality.label_qc_index.text_b3a812b0da2f', { value1: String(archive.photoCount) }));
+    notify.success(t('quality.label_qc_index.text_b3a812b0da2f', { value1: String(archive.photoCount) }));
     await load();
   } finally {
     actionTaskId.value = null;
@@ -362,7 +353,7 @@ async function backupSelectedTasks() {
   if (!factoryId.value || !selectedPhotoTasks.value.length) return;
   const selected = [...selectedPhotoTasks.value];
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('quality.label_qc_index.archive_confirm_5974e678b26b', { value1: selected.length, value2: selectedPhotoCount.value, value3: selectedPhotoCount.value > 100 ? t('quality.label_qc_index.archive_large_1546695b262c') : '' }),
       t('quality.label_qc_index.message_14c78ee55527'),
       {
@@ -395,16 +386,16 @@ async function backupSelectedTasks() {
 
     const failedRecords = recordResults.filter((result) => result.status === 'rejected').length;
     if (failedRecords) {
-      ElMessage.warning({
+      notify.warning({
         message: t('quality.label_qc_index.text_522adf5d708b', { value1: String(selected.length), value2: String(archive.photoCount), value3: String(failedRecords) }),
         duration: 7000,
       });
     } else {
-      ElMessage.success(t('quality.label_qc_index.text_38df10df756a', { value1: String(selected.length), value2: String(archive.photoCount) }));
+      notify.success(t('quality.label_qc_index.text_38df10df756a', { value1: String(selected.length), value2: String(archive.photoCount) }));
     }
     await load();
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : t('quality.label_qc_index.message_5430f209a7b6'));
+    notify.error(error instanceof Error ? error.message : t('quality.label_qc_index.message_5430f209a7b6'));
   } finally {
     bulkBackupLoading.value = false;
   }
@@ -413,7 +404,7 @@ async function backupSelectedTasks() {
 async function decideTraining(row: LabelQcTaskSummary, approved: boolean) {
   if (!factoryId.value || !canManageTraining.value) return;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       approved
         ? t('quality.label_qc_index.message_4791b0ba909b')
         : t('quality.label_qc_index.message_5d3373b24238'),
@@ -435,7 +426,7 @@ async function decideTraining(row: LabelQcTaskSummary, approved: boolean) {
       notes: approved ? '技术管理员已复核' : '技术管理员拒绝进入训练集',
     });
     if (response.success) {
-      ElMessage.success(approved ? t('quality.label_qc_index.message_45976041ff96') : t('quality.label_qc_index.message_a5c47822f718'));
+      notify.success(approved ? t('quality.label_qc_index.message_45976041ff96') : t('quality.label_qc_index.message_a5c47822f718'));
       await load();
     }
   } finally {
@@ -449,7 +440,7 @@ async function retryAnalysis(row: LabelQcTaskSummary): Promise<boolean> {
   try {
     const response = await retryLabelQcTask(factoryId.value, row.id);
     if (response.success) {
-      ElMessage.success(t('quality.label_qc_index.message_c82ddcdfcbc4'));
+      notify.success(t('quality.label_qc_index.message_c82ddcdfcbc4'));
       await load();
       return true;
     }
@@ -463,7 +454,7 @@ async function retryCurrentTask() {
   if (!detail.value) return;
   if (hasReviewChanges.value) {
     try {
-      await ElMessageBox.confirm(
+      await confirmBox(
         t('quality.label_qc_index.message_1f9c2efaf0d2'),
         t('quality.label_qc_index.message_26a6d3f192ac'),
         {
@@ -499,7 +490,7 @@ async function handleReviewBeforeClose(done: () => void): Promise<void> {
     return;
   }
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('quality.label_qc_index.message_975bcc0968d6'),
       t('quality.label_qc_index.message_950ddcf51b1c'),
       {
@@ -531,7 +522,7 @@ async function exportTrainingData() {
     response.data,
     `label-qc-training-approved-${toDateString(to)}.json`,
   );
-  ElMessage.success(t('quality.label_qc_index.text_afeac185a00d', { value1: String(response.data.length) }));
+  notify.success(t('quality.label_qc_index.text_afeac185a00d', { value1: String(response.data.length) }));
 }
 
 useWorkspaceListRefresh(async () => {
@@ -550,32 +541,32 @@ useWorkspaceListRefresh(async () => {
       <div class="header-actions">
         <CompatButton
           v-if="canManageTraining"
-          :icon="Download"
+          icon="i-lucide-download"
           @click="exportTrainingData"
         >
           {{ t('quality.label_qc_index.action_90384af131b5') }}
         </CompatButton>
-        <CompatButton :icon="Refresh" :loading="loading" @click="load">{{ t('quality.label_qc_index.action_aee887434131') }}</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" :loading="loading" @click="load">{{ t('quality.label_qc_index.action_aee887434131') }}</CompatButton>
       </div>
     </header>
 
     <section class="summary-grid" :aria-label="t('quality.label_qc_index.aria_label_5a7b0f327a64')">
       <article class="summary-card urgent">
-        <div class="summary-icon"><Warning /></div>
+        <div class="summary-icon"><UIcon name="i-lucide-triangle-alert" class="size-[22px]" /></div>
         <div>
           <span>{{ t('quality.label_qc_index.text_8fb733f15296') }}</span>
           <strong>{{ counts.NEEDS_REVIEW ?? 0 }}</strong>
         </div>
       </article>
       <article class="summary-card">
-        <div class="summary-icon"><Aim /></div>
+        <div class="summary-icon"><UIcon name="i-lucide-crosshair" class="size-[22px]" /></div>
         <div>
           <span>{{ t('quality.label_qc_index.text_ec6a0355d92f') }}</span>
           <strong>{{ (counts.QUEUED ?? 0) + (counts.ANALYZING ?? 0) }}</strong>
         </div>
       </article>
       <article class="summary-card success">
-        <div class="summary-icon"><Check /></div>
+        <div class="summary-icon"><UIcon name="i-lucide-check" class="size-[22px]" /></div>
         <div>
           <span>{{ t('quality.label_qc_index.text_f28461bb49c8') }}</span>
           <strong>{{ (counts.AUTO_PASSED ?? 0) + (counts.REVIEWED ?? 0) }}</strong>
@@ -654,7 +645,7 @@ useWorkspaceListRefresh(async () => {
         </div>
         <CompatButton
           type="primary"
-          :icon="Download"
+          icon="i-lucide-download"
           :disabled="selectedPhotoTasks.length === 0"
           :loading="bulkBackupLoading"
           @click="backupSelectedTasks"
@@ -665,7 +656,7 @@ useWorkspaceListRefresh(async () => {
 
       <CompatTable
         ref="queueTableRef"
-        v-loading="loading || bulkBackupLoading"
+        :loading="loading || bulkBackupLoading"
         :data="rows"
         row-key="id"
         class="queue-table"
@@ -744,7 +735,7 @@ useWorkspaceListRefresh(async () => {
             <CompatButton
               v-if="row.status === 'NEEDS_REVIEW' || row.status === 'ANALYSIS_FAILED'"
               type="primary"
-              :icon="EditPen"
+              icon="i-lucide-square-pen"
               @click="openReview(row)"
             >
               {{ t('quality.label_qc_index.action_cee45f307836') }}
@@ -753,7 +744,7 @@ useWorkspaceListRefresh(async () => {
             <CompatButton
               v-if="row.status === 'ANALYSIS_FAILED'"
               text
-              :icon="RefreshRight"
+              icon="i-lucide-rotate-cw"
               :loading="retryingTaskId === row.id"
               @click="retryAnalysis(row)"
             >
@@ -809,7 +800,7 @@ useWorkspaceListRefresh(async () => {
         </CompatTableColumn>
         <template #empty>
           <div class="empty-state">
-            <Check />
+            <UIcon name="i-lucide-check" class="size-[34px] text-[#00a987]" />
             <strong>{{ t('quality.label_qc_index.text_e6bb20a080e6') }}</strong>
             <span>{{ t('quality.label_qc_index.text_250cff123338') }}</span>
           </div>
@@ -855,7 +846,8 @@ useWorkspaceListRefresh(async () => {
         </div>
       </template>
 
-      <div v-loading="detailLoading" class="drawer-body">
+      <div :aria-busy="detailLoading" class="drawer-body">
+        <CompatSkeleton v-if="detailLoading && !detail" :rows="6" />
         <LabelQcReviewWorkbench
           v-if="detail"
           :factory-id="factoryId"
@@ -1170,31 +1162,7 @@ useWorkspaceListRefresh(async () => {
   min-height: 400px;
 }
 
-:deep(.review-drawer .el-drawer__header) {
-  height: 62px;
-  margin: 0;
-  padding: 10px 18px;
-  border-bottom: 1px solid #dfe7e2;
-}
-
-:deep(.review-drawer .el-drawer__body) {
-  overflow: hidden;
-  padding: 0;
-}
-
-/* 标签密集审核必须保留整图、图层开关和逐盒判定三栏。全局短屏规则会把
-   普通抽屉压到 560px，这个专用工作台在桌面短屏仍保持接近全屏。 */
-:deep(.review-drawer.el-drawer) {
-  width: 96% !important;
-  max-width: 96vw;
-}
-
 @media (max-width: 900px) {
-  :deep(.review-drawer.el-drawer) {
-    width: 100% !important;
-    max-width: 100vw;
-  }
-
   .summary-grid {
     grid-template-columns: 1fr;
   }

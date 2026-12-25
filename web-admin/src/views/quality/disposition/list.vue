@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { CompatAlert, CompatBadge, CompatButton, CompatDialog, CompatDivider, CompatForm, CompatFormItem, CompatInput, CompatOption, CompatRadioButton, CompatRadioGroup, CompatSelect, CompatTabPane, CompatTable, CompatTableColumn, CompatTabs, CompatTag } from '@/components/compat';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { CompatAlert, CompatBadge, CompatButton, CompatDialog, CompatDivider, CompatForm, CompatFormItem, CompatIcon, CompatInput, CompatOption, CompatRadioButton, CompatRadioGroup, CompatSelect, CompatSkeleton, CompatTabPane, CompatTable, CompatTableColumn, CompatTabs, CompatTag } from '@/components/compat';
+import { useQualityFeedback } from '../qualityFeedback';
+const { notify, confirmBox } = useQualityFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -21,7 +22,6 @@ import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
 
-import { Refresh, WarningFilled } from '@element-plus/icons-vue';
 import { formatDateTimeCell } from '@/utils/tableFormatters';
 import ProductionBatchPicker from '../ProductionBatchPicker.vue';
 import type { TableRow } from '@/types/api';
@@ -90,7 +90,7 @@ async function loadHeldBatches() {
 async function handleReleaseHeld(row: HeldGoodsBatchDTO) {
   if (!factoryId.value || releasingHeldId.value != null) return;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `批次 ${row.batchNumber}${row.productName ? '（' + row.productName + '）' : ''} 已放行，`
         + `所在计划 ${row.productionPlanId}：这次能放 ${row.releasableNow} 个成品批次`
         + (row.unclearOwnership > 0 ? `，${row.unclearOwnership} 个因分不清归属卡住（补齐血缘后才放得出）` : '')
@@ -106,9 +106,9 @@ async function handleReleaseHeld(row: HeldGoodsBatchDTO) {
   try {
     const result = await releaseHeldGoods(factoryId.value, row.productionBatchId);
     if ((result.finishedGoodsHeld ?? 0) > 0) {
-      ElMessage({ type: 'warning', message: result.message, duration: 0, showClose: true });
+      notify.warning({ message: result.message, duration: 0, showClose: true });
     } else {
-      ElMessage.success(result.message);
+      notify.success(result.message);
     }
     await loadHeldBatches();
   } catch (error) {
@@ -374,16 +374,16 @@ const requiresComment = computed(() => selectedAction.value !== '' && selectedAc
 
 async function submitDisposition() {
   if (!dispositionRow.value || !factoryId.value || currentUserId.value == null) {
-    ElMessage.error(t('quality.disposition_list.message_1d2eb99d6207'));
+    notify.error(t('quality.disposition_list.message_1d2eb99d6207'));
     return;
   }
   const executorId = currentUserId.value;
   if (!selectedAction.value) {
-    ElMessage.warning(t('quality.disposition_list.message_fb91b3ff5740'));
+    notify.warning(t('quality.disposition_list.message_fb91b3ff5740'));
     return;
   }
   if (requiresComment.value && !comment.value.trim()) {
-    ElMessage.warning(t('quality.disposition_list.message_50ce9404bdc2'));
+    notify.warning(t('quality.disposition_list.message_50ce9404bdc2'));
     return;
   }
   executing.value = true;
@@ -396,17 +396,16 @@ async function submitDisposition() {
       executorId,
     });
     if (result.approvalInitiated) {
-      ElMessage({
-        type: 'warning',
+      notify.warning({
         message: `${result.message} — 请到"待审批处置"页签跟进`,
         duration: 0,
         showClose: true,
       });
     } else if ((result.finishedGoodsHeld ?? 0) > 0) {
       // Q2/Q4: 还有成品留在隔离 (要复核 / 同计划还有批次没解除 / 报废召回批次的货等), 原因在 message 里, 不能一闪而过
-      ElMessage({ type: 'warning', message: result.message, duration: 0, showClose: true });
+      notify.warning({ message: result.message, duration: 0, showClose: true });
     } else {
-      ElMessage.success(`${result.message}${result.nextSteps ? ' — ' + result.nextSteps : ''}`);
+      notify.success(`${result.message}${result.nextSteps ? ' — ' + result.nextSteps : ''}`);
     }
     dispositionDialogVisible.value = false;
     loadPendingInspections();
@@ -435,7 +434,7 @@ watch([inspectionRows, approvalRows, hasBatchContext, factoryId], async () => {
   try {
     await loadBatchLookup(missing, token);
   } catch (error) {
-    if (token === lookupRequest) ElMessage.error(error instanceof Error && error.message
+    if (token === lookupRequest) notify.error(error instanceof Error && error.message
       ? error.message : t('quality.inspections_list.message_5c05bb94dc40'));
   }
 });
@@ -501,18 +500,18 @@ function openApproveDialog(row: PendingDispositionDTO) {
 
 async function submitApprove() {
   if (!approveRow.value || !factoryId.value || currentUserId.value == null) {
-    ElMessage.error(t('quality.disposition_list.message_1d2eb99d6207'));
+    notify.error(t('quality.disposition_list.message_1d2eb99d6207'));
     return;
   }
   const approverId = currentUserId.value;
   if (!approveForm.value.approved && !approveForm.value.comment.trim()) {
-    ElMessage.warning(t('quality.disposition_list.message_eaba46526bf7'));
+    notify.warning(t('quality.disposition_list.message_eaba46526bf7'));
     return;
   }
   if (isSelfApprove.value) {
     const invalid = validateSelfApprovalReason(selfApprovalReason.value);
     if (invalid) {
-      ElMessage({ message: invalid, type: 'error', duration: 0, showClose: true });
+      notify.error({ message: invalid, duration: 0, showClose: true });
       return;
     }
   }
@@ -526,9 +525,9 @@ async function submitApprove() {
       selfApprovalReason: isSelfApprove.value ? selfApprovalReason.value.trim() : undefined,
     });
     if ((result.finishedGoodsHeld ?? 0) > 0) {
-      ElMessage({ type: 'warning', message: result.message, duration: 0, showClose: true });
+      notify.warning({ message: result.message, duration: 0, showClose: true });
     } else {
-      ElMessage.success(result.message);
+      notify.success(result.message);
     }
     approveDialogVisible.value = false;
     loadPendingApprovals();
@@ -567,7 +566,7 @@ onMounted(() => {
             <span class="page-title">{{ t('quality.disposition_list.text_53c63bad8b6a') }}</span>
           </div>
           <div class="header-right">
-            <CompatButton :icon="Refresh" @click="handleRefresh">{{ t('quality.disposition_list.action_aee887434131') }}</CompatButton>
+            <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">{{ t('quality.disposition_list.action_aee887434131') }}</CompatButton>
           </div>
         </div>
       </template>
@@ -592,7 +591,7 @@ onMounted(() => {
           <UButton v-else class="mb-3" variant="outline" @click="filterBatch()">{{ t('quality.disposition_list.action_cb5d682bac3d') }}</UButton>
           <CompatTable class="cs-table"
             :data="inspectionRows"
-            v-loading="inspectionLoading"
+            :loading="inspectionLoading"
             stripe
             border
             style="width: 100%"
@@ -667,12 +666,12 @@ onMounted(() => {
             >
               <CompatOption v-for="name in ruleConfigNameOptions" :key="name" :label="name" :value="name" />
             </CompatSelect>
-            <CompatButton :icon="Refresh" @click="handleApprovalFilterReset">{{ t('quality.disposition_list.action_cb5d682bac3d') }}</CompatButton>
+            <CompatButton icon="i-lucide-refresh-cw" @click="handleApprovalFilterReset">{{ t('quality.disposition_list.action_cb5d682bac3d') }}</CompatButton>
           </div>
 
           <CompatTable class="cs-table"
             :data="filteredApprovalRows"
-            v-loading="approvalLoading"
+            :loading="approvalLoading"
             stripe
             border
             style="width: 100%"
@@ -718,7 +717,7 @@ onMounted(() => {
         <CompatTabPane v-if="heldBatches.length > 0" name="heldGoods" :label="`成品仍在隔离 (${heldBatches.length})`">
           <CompatAlert type="info" :closable="false" show-icon style="margin-bottom: 12px"
             :title="t('quality.disposition_list.title_6944479cbd28')" />
-          <CompatTable class="cs-table" v-loading="heldLoading" :data="heldBatches" border stripe>
+          <CompatTable class="cs-table" :loading="heldLoading" :data="heldBatches" border stripe>
             <CompatTableColumn prop="batchNumber" :label="t('quality.disposition_list.label_c675b0572236')" min-width="180" />
             <CompatTableColumn prop="productName" :label="t('quality.disposition_list.label_7d432cf3863b')" min-width="140" />
             <CompatTableColumn prop="productionPlanId" :label="t('quality.disposition_list.label_d8393f4287a5')" min-width="200" />
@@ -772,8 +771,9 @@ onMounted(() => {
       </div>
 
       <CompatDivider content-position="left">{{ t('quality.disposition_list.text_14990b71f837') }}</CompatDivider>
-      <div v-loading="evaluating" style="min-height: 60px">
-        <template v-if="evaluation">
+      <div :aria-busy="evaluating" style="min-height: 60px">
+        <CompatSkeleton v-if="evaluating" :rows="2" />
+        <template v-else-if="evaluation">
           <div class="eval-row">
             <span>{{ t('quality.disposition_list.text_c7af8558dae3') }}</span>
             <CompatTag :type="actionTagType(evaluation.recommendedAction)" size="small">
@@ -783,7 +783,7 @@ onMounted(() => {
           </div>
           <div class="eval-reason">{{ evaluationReasonText(evaluation.reason, evaluation.recommendedAction) }}</div>
           <div v-if="evaluation.requiresApproval" class="eval-approval-hint">
-            <span><WarningFilled /></span>
+            <CompatIcon icon="i-lucide-triangle-alert" />
             {{ t('quality.disposition_list.text_2a1a595a0e2d') }}
           </div>
           <div v-if="evaluation.alternativeActions?.length" class="eval-alternatives">
@@ -888,18 +888,6 @@ onMounted(() => {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
-  }
 }
 
 .card-header {
@@ -910,7 +898,7 @@ onMounted(() => {
   .page-title {
     font-size: 16px;
     font-weight: 600;
-    color: var(--text-color-primary, #303133);
+    color: var(--cs-text);
   }
 }
 
@@ -920,9 +908,6 @@ onMounted(() => {
 
 .tab-badge {
   margin-left: 6px;
-  :deep(.el-badge__content) {
-    transform: translateY(-2px);
-  }
 }
 
 .filter-bar {
@@ -941,11 +926,11 @@ onMounted(() => {
     gap: 12px;
     align-items: center;
     flex-wrap: wrap;
-    color: var(--text-color-secondary, #606266);
+    color: var(--cs-muted);
   }
 
   .context-notes {
-    color: var(--text-color-secondary, #909399);
+    color: var(--cs-muted);
     font-size: 13px;
   }
 }
@@ -959,12 +944,12 @@ onMounted(() => {
 
 .eval-confidence {
   font-size: 12px;
-  color: var(--text-color-secondary, #909399);
+  color: var(--cs-muted);
 }
 
 .eval-reason {
   font-size: 13px;
-  color: var(--text-color-secondary, #606266);
+  color: var(--cs-muted);
   margin-bottom: 8px;
 }
 
@@ -972,14 +957,14 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #e6a23c;
+  color: var(--cs-warning);
   font-size: 13px;
   margin-bottom: 8px;
 }
 
 .eval-alternatives {
   font-size: 13px;
-  color: var(--text-color-secondary, #909399);
+  color: var(--cs-muted);
   margin-bottom: 8px;
 
   .alt-tag {
@@ -989,7 +974,7 @@ onMounted(() => {
 }
 
 .eval-empty {
-  color: var(--text-color-secondary, #909399);
+  color: var(--cs-muted);
   font-size: 13px;
 }
 

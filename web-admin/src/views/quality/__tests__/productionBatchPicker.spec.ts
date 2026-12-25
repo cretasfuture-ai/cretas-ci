@@ -9,6 +9,14 @@ import Inspections from '../inspections/list.vue';
 import Picker from '../ProductionBatchPicker.vue';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), push: vi.fn(), replace: vi.fn() }));
+vi.mock('@/views/quality/qualityFeedback', () => ({
+  useQualityFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/request', () => ({ get: api.get, post: vi.fn() }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () => api }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006', user: { id: 1 } }) }));

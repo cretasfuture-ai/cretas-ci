@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CompatAlert, CompatDialog, CompatForm, CompatFormItem, CompatInput, CompatInputNumber, CompatOption, CompatSelect, CompatTabPane, CompatTabs } from '@/components/compat';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { useQualityFeedback } from '../qualityFeedback';
 
 /**
  * Sprint4-H Q-PROCESS-1 — 工序质检不良记录列表 (PC).
@@ -43,6 +43,7 @@ import {
 } from '@/api/qualityDefect';
 
 const authStore = useAuthStore();
+const { notify } = useQualityFeedback();
 const factoryId = computed(() => authStore.factoryId);
 const route = useRoute();
 const { t } = useI18n({ useScope: 'global' });
@@ -118,7 +119,7 @@ function clearFilters() {
 
 async function load() {
   if (!factoryId.value) {
-    ElMessage.warning('未登录或缺少工厂上下文');
+    notify.warning('未登录或缺少工厂上下文');
     return;
   }
   loading.value = true;
@@ -247,15 +248,15 @@ function openRecordDialog(initialInspectionId = typeof route.query.inspectionId 
 
 async function handleRecordSubmit() {
   if (!recordForm.value.qualityInspectionId.trim()) {
-    ElMessage.warning('请选择质检来源');
+    notify.warning('请选择质检来源');
     return;
   }
   if (recordForm.value.quantity <= 0) {
-    ElMessage.warning('不良数量必须 > 0');
+    notify.warning('不良数量必须 > 0');
     return;
   }
   if (sourceError.value || !selectedSource.value) {
-    ElMessage.warning('请选择当前工厂可用的真实质检来源');
+    notify.warning('请选择当前工厂可用的真实质检来源');
     return;
   }
   submitting.value = true;
@@ -267,7 +268,7 @@ async function handleRecordSubmit() {
       cause: recordForm.value.cause.trim() || null,
     });
     if (res.success) {
-      ElMessage.success('已登记不良');
+      notify.success('已登记不良');
       showRecordDialog.value = false;
       await load();
     }
@@ -305,17 +306,17 @@ async function handleActionSubmit() {
   try {
     if (actionMode.value === 'assign') {
       if (!actionForm.value.handlingAction.trim()) {
-        ElMessage.warning('处置动作必填');
+        notify.warning('处置动作必填');
         submitting.value = false;
         return;
       }
       if (!selectedAssigneeIsValid.value) {
-        ElMessage.warning('处理人已失效或不属于当前工厂，请重新选择');
+        notify.warning('处理人已失效或不属于当前工厂，请重新选择');
         submitting.value = false;
         return;
       }
       if (directoryError.value && actionForm.value.assignedTo != null) {
-        ElMessage.warning('处理人员工厂名录不可用，请刷新后重新选择');
+        notify.warning('处理人员工厂名录不可用，请刷新后重新选择');
         submitting.value = false;
         return;
       }
@@ -324,7 +325,7 @@ async function handleActionSubmit() {
         assignedTo: actionForm.value.assignedTo,
       });
       if (res.success) {
-        ElMessage.success('已分派处理');
+        notify.success('已分派处理');
         showActionDialog.value = false;
         await load();
       }
@@ -333,7 +334,7 @@ async function handleActionSubmit() {
         closeNotes: actionForm.value.closeNotes.trim() || null,
       });
       if (res.success) {
-        ElMessage.success('已闭环');
+        notify.success('已闭环');
         showActionDialog.value = false;
         await load();
       }

@@ -6,13 +6,21 @@ import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { flushPromises, mount } from '@vue/test-utils';
 import { reactive } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import ElementPlus, { ElMessageBox } from 'element-plus';
+import ElementPlus from 'element-plus';
 
-const mocks = vi.hoisted(() => ({ held: vi.fn(), release: vi.fn(), canWrite: { value: true } }));
+const mocks = vi.hoisted(() => ({ held: vi.fn(), release: vi.fn(), confirm: vi.fn(), canWrite: { value: true } }));
 const route = reactive({ query: {} as Record<string, string> });
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F-HELD', user: { id: 7, username: 'qc' } }) }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canWrite: () => mocks.canWrite.value }) }));
+vi.mock('../../qualityFeedback', () => ({
+  useQualityFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: (...args: unknown[]) => mocks.confirm(...args),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/request', () => ({ get: vi.fn().mockResolvedValue({ success: true, data: { content: [] } }) }));
 vi.mock('@/api/quality-disposition', () => ({
   getAvailableActions: vi.fn().mockResolvedValue([]),
@@ -31,7 +39,7 @@ const row = { productionBatchId: 100, batchNumber: 'PB-100', productionPlanId: '
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.canWrite.value = true;
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never);
+  mocks.confirm.mockResolvedValue('confirm' as never);
 });
 
 describe('成品仍在隔离的已放行批次', () => {
@@ -57,7 +65,7 @@ describe('成品仍在隔离的已放行批次', () => {
     await button.trigger('click');
     await flushPromises();
 
-    expect(ElMessageBox.confirm).toHaveBeenCalledWith(expect.stringContaining('PB-100'), '重新核对并放行成品',
+    expect(mocks.confirm).toHaveBeenCalledWith(expect.stringContaining('PB-100'), '重新核对并放行成品',
       expect.anything());
     expect(mocks.release).toHaveBeenCalledWith('F-HELD', 100);
     expect(mocks.held).toHaveBeenCalledTimes(2);   // 放完重新拉一遍
@@ -97,7 +105,7 @@ describe('成品仍在隔离的已放行批次', () => {
     expect(wrapper.text()).toContain('3 个：分不清归属');
     await wrapper.find('[data-testid="disposition-release-held-goods"]').trigger('click');
     await flushPromises();
-    expect(ElMessageBox.confirm).toHaveBeenCalledWith(
+    expect(mocks.confirm).toHaveBeenCalledWith(
       expect.stringContaining('这次能放 0 个成品批次，3 个因分不清归属卡住'), '重新核对并放行成品', expect.anything());
     wrapper.unmount();
   });

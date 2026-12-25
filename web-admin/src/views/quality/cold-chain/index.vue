@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { CompatAlert, CompatDrawer, CompatTag, CompatTooltip } from '@/components/compat';
+import { CompatAlert, CompatDrawer, CompatSkeleton, CompatTag, CompatTooltip } from '@/components/compat';
 
 import { CompatDatePicker, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatForm, CompatFormItem, CompatOption, CompatSelect, CompatTable, CompatTableColumn } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useQualityFeedback } from '../qualityFeedback';
+const { notify, confirmBox } = useQualityFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -142,7 +142,7 @@ async function holdSelected() {
     .map((b) => t('quality.cold_chain_index.text_afca2c1f6582', { value1: String(b.formLabel), value2: String(b.batchNumber ?? b.targetId), value3: String(b.itemName ?? '—'), value4: String(exposureText(b)) }))
     .join('\n');
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('quality.cold_chain_index.hold_description_97c6a305d893', {
         equipment: r.alert.equipmentName ?? '', code: r.alert.equipmentCode ?? '',
         start: formatLocalDateTimeMinute(r.excursion.start), end: formatLocalDateTimeMinute(r.excursion.end),
@@ -161,7 +161,7 @@ async function holdSelected() {
     if (res.success && Array.isArray(res.data)) {
       const held = res.data.filter((o) => o.outcome === 'HELD').length;
       const others = res.data.filter((o) => o.outcome !== 'HELD');
-      ElMessage.success(others.length ? t('quality.cold_chain_index.hold_partial_d44e1f69e70f', { count: held, remaining: others.length, details: others.map((o) => `${o.batchNumber ?? o.targetId} ${o.message}`).join('；') })
+      notify.success(others.length ? t('quality.cold_chain_index.hold_partial_d44e1f69e70f', { count: held, remaining: others.length, details: others.map((o) => `${o.batchNumber ?? o.targetId} ${o.message}`).join('；') })
         : t('quality.cold_chain_index.hold_result_8371546cbaa5', { count: held }));
       await Promise.all([openAlert(r.alert.id), loadAlerts()]);
     }
@@ -234,7 +234,7 @@ async function submitAssign() {
       remark: assignRemark.value.trim() || null,
     });
     if (res.success) {
-      ElMessage.success(t('quality.cold_chain_index.text_462e8120f89e', { value1: String(assignTarget.value.equipmentName), value2: String(res.data.effectiveFrom), value3: String(res.data.warehouseName ?? '') }));
+      notify.success(t('quality.cold_chain_index.text_462e8120f89e', { value1: String(assignTarget.value.equipmentName), value2: String(res.data.effectiveFrom), value3: String(res.data.warehouseName ?? '') }));
       assignVisible.value = false;
       await loadEquipment();
       if (historyFor.value?.id === assignTarget.value.id) await showHistory(assignTarget.value);
@@ -321,7 +321,9 @@ onMounted(async () => {
     </section>
 
     <CompatDrawer v-model="drawerVisible" size="80%" :title="t('quality.cold_chain_index.title_833d08a14e5f')" data-testid="cc-drawer">
-      <div v-loading="reportLoading">
+      <div :aria-busy="reportLoading">
+        <CompatSkeleton v-if="reportLoading" :rows="4" />
+        <template v-else>
         <CompatAlert v-if="reportError" :title="reportError" type="error" :closable="false" show-icon class="mb" />
         <template v-if="report">
           <CompatDescriptions :column="3" border size="small" class="mb">
@@ -380,6 +382,7 @@ onMounted(async () => {
               </template>
             </CompatTableColumn>
           </CompatTable>
+        </template>
         </template>
       </div>
       <template #footer>

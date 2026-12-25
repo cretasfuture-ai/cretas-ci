@@ -1,13 +1,21 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
-import ElementPlus, { ElMessage } from 'element-plus';
+import ElementPlus from 'element-plus';
 
-const state = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), push: vi.fn(), canWrite: true }));
+const state = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), push: vi.fn(), error: vi.fn(), canWrite: true }));
 const route = reactive<{ query: Record<string, string> }>({ query: {} });
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: state.push }) }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'VISION-ENTRY-A' }) }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canWrite: () => state.canWrite }) }));
+vi.mock('../../qualityFeedback', () => ({
+  useQualityFeedback: () => ({
+    notify: { success: vi.fn(), error: (...args: unknown[]) => state.error(...args), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/request', () => ({ get: (...args: unknown[]) => state.get(...args), post: (...args: unknown[]) => state.post(...args) }));
 vi.mock('@/composables/useListSummary', () => ({ useListSummary: () => ({ summary: null, loading: false }) }));
 vi.mock('@/composables/useCreateAndReturn', () => ({ useCreateAndReturn: () => ({ goCreate: vi.fn() }) }));
@@ -137,7 +145,6 @@ describe('追溯进入既有质检页面', () => {
     wrapper.unmount();
   });
   it('提交失败保留原表单并显示业务原因', async () => {
-    const error = vi.spyOn(ElMessage, 'error').mockImplementation(() => ({ close: vi.fn() }));
     state.post.mockRejectedValue(new Error('抽样数与结果不一致'));
     const wrapper = mountPage();
     await flushPromises();
@@ -145,9 +152,8 @@ describe('追溯进入既有质检页面', () => {
     wrapper.findAllComponents({ name: 'CompatInputNumber' }).forEach((input, i) => input.vm.$emit('update:modelValue', [5, 5, 0][i]));
     wrapper.findAllComponents({ name: 'CompatSelect' }).at(-1)!.vm.$emit('update:modelValue', 'PASS');
     await clickText(wrapper, '确定');
-    expect(error).toHaveBeenCalledWith('抽样数与结果不一致');
+    expect(state.error).toHaveBeenCalledWith('抽样数与结果不一致');
     expect(wrapper.findAllComponents({ name: 'CompatInputNumber' })[0].props('modelValue')).toBe(5);
     wrapper.unmount();
-    error.mockRestore();
   });
 });

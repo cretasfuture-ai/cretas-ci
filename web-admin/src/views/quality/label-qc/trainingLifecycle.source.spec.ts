@@ -143,10 +143,10 @@ describe('label QC training lifecycle UI contract', () => {
     expect(workbench.indexOf('<section class="must-act-card"'))
       .toBeLessThan(workbench.indexOf('class="object-review-card object-review-summary"'));
     expect(workbench).toContain("{ keys: 'Q / W / E / R / T', text: '确认 / 误报 / 缺白 / 缺彩 / 无法判断' }");
-    const confirmLabel = workbench.match(/<Check \/> \{\{ t\('([^']+)', \{ label: labelText\(selectedItem\.aiLabel\) \}\) \}\} <kbd>Q<\/kbd>/);
+    const confirmLabel = workbench.match(/<UIcon name="i-lucide-check" \/> \{\{ t\('([^']+)', \{ label: labelText\(selectedItem\.aiLabel\) \}\) \}\} <kbd>Q<\/kbd>/);
     expect(confirmLabel).not.toBeNull();
     expect(useT().zh(confirmLabel![1]!, { label: '缺白标' })).toBe('确认问题：缺白标');
-    expect(workbench).toContain('<Close /> 误报 / 无问题 <kbd>W</kbd>');
+    expect(workbench).toContain('<UIcon name="i-lucide-x" /> 误报 / 无问题 <kbd>W</kbd>');
     for (const [label, copy, shortcut] of [
       ['MISSING_WHITE_LABEL', '缺白标', 'E'],
       ['MISSING_COLOR_LABEL', '缺彩标', 'R'],
@@ -184,7 +184,7 @@ describe('label QC training lifecycle UI contract', () => {
   it('releases the submitting state before queue refresh and keeps timeout retries idempotent', () => {
     expect(page).toContain('prepareLabelQcReviewAttempt(');
     expect(page).toContain('reviewRequestId: attempt.requestId');
-    const warningKey = page.match(/ElMessage\.warning\(t\('([^']+)', \{ value1: String\(message\) \}\)\)/)?.[1];
+    const warningKey = page.match(/notify\.warning\(t\('([^']+)', \{ value1: String\(message\) \}\)\)/)?.[1];
     expect(warningKey).toBeDefined();
     expect(useT().zh(warningKey!, { value1: '超时' })).toBe('本批暂未确认提交成功，标注已保留，可直接重试：超时');
     expect(page).toContain('本批已提交成功，但待审列表刷新失败');

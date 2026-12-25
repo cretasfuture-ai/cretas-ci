@@ -10,6 +10,14 @@ import {
   type DynamicQualityItem,
 } from '../dynamicQualityInspection';
 
+vi.mock('@/views/quality/qualityFeedback', () => ({
+  useQualityFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/request', () => ({ get: vi.fn(), post: vi.fn() }));
 
 // 形状取自后端 DynamicQualityFormDTO.Item: valueType 为 NUMERIC/RANGE/TEXT/BOOLEAN,

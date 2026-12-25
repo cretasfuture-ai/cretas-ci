@@ -7,6 +7,14 @@ import type { DynamicQualityForm } from '../dynamicQualityInspection';
 import { ApiError } from '@/types/api';
 
 const state = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+vi.mock('@/views/quality/qualityFeedback', () => ({
+  useQualityFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/request', () => ({ get: (...args: unknown[]) => state.get(...args), post: (...args: unknown[]) => state.post(...args) }));
 
 const form: DynamicQualityForm = {

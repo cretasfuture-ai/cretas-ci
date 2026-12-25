@@ -3,8 +3,24 @@ import ListEmptyExplain from '@/components/common/ListEmptyExplain.vue';
 import { useI18n } from 'vue-i18n';
 import { computed, onActivated, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
-import { Refresh } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatSkeleton,
+  CompatStep,
+  CompatSteps,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useQualityFeedback } from '../qualityFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import ProductionBatchPicker from '../ProductionBatchPicker.vue';
@@ -38,6 +54,7 @@ type ScopedDetail = Omit<FactoryRecallDetail, 'shipments' | 'blockers'> & Recall
 };
 
 const authStore = useAuthStore();
+const { notify } = useQualityFeedback();
 const permissionStore = usePermissionStore();
 const route = useRoute();
 const router = useRouter();
@@ -351,7 +368,7 @@ async function selectRecall(
 async function startRecall(): Promise<void> {
   if (!factoryId.value || !preview.value || !canWrite.value || startBlockedReason.value || loading.value || actionLoading.value) return;
   if (!recallReason.value) {
-    ElMessage.warning('请选择召回理由并补充必要说明');
+    notify.warning('请选择召回理由并补充必要说明');
     return;
   }
   const expectedRequest = requestSequence;
@@ -364,7 +381,7 @@ async function startRecall(): Promise<void> {
       reason: recallReason.value,
     });
     if (!isCurrentBatchContext(expectedRequest, expectedBatchId)) return;
-    ElMessage.success(t('quality.recall.startedScope'));
+    notify.success(t('quality.recall.startedScope'));
     reasonChoice.value = '';
     customReason.value = '';
     await loadBatchContext(expectedBatchId);
@@ -389,7 +406,7 @@ function openAck(shipment: RecallShipmentSummary): void {
 async function submitAck(): Promise<void> {
   if (!factoryId.value || !detail.value || !ackShipment.value) return;
   if (!ackNote.value.trim()) {
-    ElMessage.warning('请填写客户联系或回复凭据');
+    notify.warning('请填写客户联系或回复凭据');
     return;
   }
   const context = captureRecallContext();
@@ -410,7 +427,7 @@ async function submitAck(): Promise<void> {
     if (!isCurrentRecallContext(context)) return;
     ackDialogVisible.value = false;
     actionNotice.value = '客户联系凭据已记录';
-    ElMessage.success('客户联系凭据已记录');
+    notify.success('客户联系凭据已记录');
   } catch (error) {
     if (isCurrentRecallContext(context)) {
       errorMessage.value = error instanceof Error ? error.message : '记录客户联系凭据失败，请重试';
@@ -435,11 +452,11 @@ async function submitReturn(): Promise<void> {
   const quantity = Number(returnQuantity.value);
   const maximum = Number(returnShipment.value.remainingReturnQuantity);
   if (!Number.isFinite(quantity) || quantity <= 0 || quantity > maximum) {
-    ElMessage.warning(`请输入 0 至 ${maximum} ${returnShipment.value.unit} 内的实际退货量`);
+    notify.warning(`请输入 0 至 ${maximum} ${returnShipment.value.unit} 内的实际退货量`);
     return;
   }
   if (!returnReason.value.trim()) {
-    ElMessage.warning('请填写退货理由');
+    notify.warning('请填写退货理由');
     return;
   }
   actionLoading.value = true;
@@ -452,7 +469,7 @@ async function submitReturn(): Promise<void> {
     if (!isCurrentRecallContext(context)) return;
     returnDialogVisible.value = false;
     actionNotice.value = '退货草稿已创建，请进入退货审批';
-    ElMessage.success('退货草稿已创建，请进入退货审批');
+    notify.success('退货草稿已创建，请进入退货审批');
     const event = detail.value;
     if (event) await selectRecall(event, context.requestSequence, context.batchId);
   } catch (error) {
@@ -480,7 +497,7 @@ async function submitClose(): Promise<void> {
     recalls.value = recalls.value.map(item => String(item.id) === context.eventId
       ? { ...item, ...result, trace: detail.value?.trace } : item);
     closeNote.value = '';
-    ElMessage.success('召回已结案');
+    notify.success('召回已结案');
   } catch (error) {
     if (isCurrentRecallContext(context)) {
       errorMessage.value = error instanceof Error ? error.message : '召回结案失败，请先完成阻塞项';
@@ -643,7 +660,7 @@ onActivated(() => {
 
 <template>
   <div class="recall-page">
-    <el-card shadow="never" class="page-card">
+    <UCard class="page-card">
       <template #header>
         <div class="page-header">
           <div>
@@ -651,14 +668,14 @@ onActivated(() => {
             <div class="page-subtitle">{{ t('quality.recall.subtitle') }}</div>
           </div>
           <div>
-            <el-button v-if="route.query.recallId" @click="selectBatch('')">{{ t('quality.recall.back') }}</el-button>
-            <el-button :icon="Refresh" :loading="loading" @click="selectedBatchId ? loadBatchContext(selectedBatchId) : loadRecalls()">{{ t('quality.recall.refresh') }}</el-button>
+            <CompatButton v-if="route.query.recallId" @click="selectBatch('')">{{ t('quality.recall.back') }}</CompatButton>
+            <CompatButton icon="i-lucide-refresh-cw" :loading="loading" @click="selectedBatchId ? loadBatchContext(selectedBatchId) : loadRecalls()">{{ t('quality.recall.refresh') }}</CompatButton>
           </div>
         </div>
       </template>
 
-      <el-alert v-if="errorMessage" type="error" :closable="false" show-icon class="page-error" :title="errorMessage" />
-      <el-alert v-if="actionNotice" type="success" :closable="false" show-icon class="page-notice" :title="actionNotice" />
+      <CompatAlert v-if="errorMessage" type="error" :closable="false" show-icon class="page-error" :title="errorMessage" />
+      <CompatAlert v-if="actionNotice" type="success" :closable="false" show-icon class="page-notice" :title="actionNotice" />
 
       <div v-if="!route.query.batchId" data-tour="quality.recalls" class="batch-picker">
         <span class="picker-label">{{ t('quality.recall.selectBatch') }}</span>
@@ -668,51 +685,51 @@ onActivated(() => {
         <span class="picker-hint">{{ t('quality.recall.selectBatchHint') }}</span>
       </div>
 
-      <el-alert v-if="preview" type="info" :closable="false" class="batch-context">
+      <CompatAlert v-if="preview" type="info" :closable="false" class="batch-context">
         <template #title>
           <strong>{{ preview.batchNumber }} · {{ preview.productName }}</strong>
-          <el-tag v-for="hold in holdRecalls(recalls)" :key="hold.eventCode" type="warning" size="small" class="hold-tag" data-testid="recall-hold-tag">
+          <CompatTag v-for="hold in holdRecalls(recalls)" :key="hold.eventCode" type="warning" size="small" class="hold-tag" data-testid="recall-hold-tag">
             {{ t('quality.recall.heldEvent', { code: hold.eventCode }) }}
-          </el-tag>
+          </CompatTag>
           <span> · {{ matchText(preview.trace) }}</span>
         </template>
         <template #default>
-          <el-button link type="primary" @click="openTrace">{{ t('quality.recall.viewTrace') }}</el-button>
-          <el-button link type="primary" @click="openInspections">{{ t('quality.recall.viewInspections') }}</el-button>
-          <el-button link type="primary" @click="openDisposition">{{ t('quality.recall.viewDisposition') }}</el-button>
+          <CompatButton link type="primary" @click="openTrace">{{ t('quality.recall.viewTrace') }}</CompatButton>
+          <CompatButton link type="primary" @click="openInspections">{{ t('quality.recall.viewInspections') }}</CompatButton>
+          <CompatButton link type="primary" @click="openDisposition">{{ t('quality.recall.viewDisposition') }}</CompatButton>
         </template>
-      </el-alert>
+      </CompatAlert>
 
       <ListEmptyExplain v-if="!route.query.batchId && !recalls.length && !loading" :empty-title="t('quality.recall.emptyTitle')" :empty-hint="t('quality.recall.emptyHint')" />
 
-      <el-table v-if="!route.query.batchId && recalls.length" :data="recalls" stripe border>
-        <el-table-column prop="eventCode" :label="t('quality.recall.eventCode')" min-width="150" />
-        <el-table-column prop="batchNumber" :label="t('quality.recall.productionBatch')" min-width="150" />
-        <el-table-column prop="productName" :label="t('quality.recall.product')" min-width="130" />
-        <el-table-column :label="t('quality.recall.match')" min-width="210">
+      <CompatTable v-if="!route.query.batchId && recalls.length" :data="recalls" stripe border>
+        <CompatTableColumn prop="eventCode" :label="t('quality.recall.eventCode')" min-width="150" />
+        <CompatTableColumn prop="batchNumber" :label="t('quality.recall.productionBatch')" min-width="150" />
+        <CompatTableColumn prop="productName" :label="t('quality.recall.product')" min-width="130" />
+        <CompatTableColumn :label="t('quality.recall.match')" min-width="210">
           <template #default="{ row }">{{ matchText(row.trace) }}</template>
-        </el-table-column>
-        <el-table-column :label="t('quality.recall.actions')" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('quality.recall.actions')" width="100" align="center">
           <template #default="{ row }">
-            <el-button v-if="row.batchId != null" link type="primary"
+            <CompatButton v-if="row.batchId != null" link type="primary"
               @click="router.replace({ query: { ...route.query, batchId: String(row.batchId), recallId: String(row.id) } })">
               {{ t('quality.recall.open') }}
-            </el-button>
+            </CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div v-if="preview" class="recall-workspace">
-        <el-card shadow="never" data-testid="recall-trace">
+        <UCard data-testid="recall-trace">
           <template #header><span class="section-title">{{ t('quality.recall.traceTitle') }}</span></template>
-          <el-alert v-if="preview.scopeIncomplete" data-testid="recall-scope-incomplete"
+          <CompatAlert v-if="preview.scopeIncomplete" data-testid="recall-scope-incomplete"
             type="warning" :closable="false" :title="t('quality.recall.scopeIncomplete')" />
           <p v-if="preview.scopedBatches?.length" data-testid="recall-scoped-batches">
             {{ t('quality.recall.inScope', { batches: preview.scopedBatches.map(batch => batch.batchNumber).join(t('quality.recall.batchSeparator')) }) }}
           </p>
-          <el-alert v-if="transferWarning" data-testid="recall-transfer-warning" type="warning" :closable="false"
+          <CompatAlert v-if="transferWarning" data-testid="recall-transfer-warning" type="warning" :closable="false"
             :title="transferWarning" :description="t('quality.recall.transferProvenance')" />
-          <el-alert v-else-if="preview.traceWarning && !preview.scopeIncomplete" data-testid="recall-trace-warning"
+          <CompatAlert v-else-if="preview.traceWarning && !preview.scopeIncomplete" data-testid="recall-trace-warning"
             type="warning" :closable="false" :title="preview.traceWarning" />
           <ul v-if="transferNotes.length" class="trace-transfer-notes">
             <li v-for="note in transferNotes" :key="note">{{ note }}</li>
@@ -746,67 +763,67 @@ onActivated(() => {
               </div>
             </template>
           </div>
-        </el-card>
+        </UCard>
 
-        <el-card shadow="never" class="start-card">
+        <UCard class="start-card">
           <template #header><span class="section-title">{{ t('quality.recall.startTitle') }}</span></template>
-          <el-alert v-if="startBlockedReason" type="warning" :closable="false" :title="startBlockedReason" class="blocker-alert" />
-          <el-form inline @submit.prevent="startRecall">
-            <el-form-item :label="t('quality.recall.reason')">
-              <el-select v-model="reasonChoice" :placeholder="t('quality.recall.selectReason')" style="width: 220px">
-                <el-option v-for="reason in reasonOptions" :key="reason.value" :label="t(reason.label)" :value="reason.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="t('quality.recall.notes')">
-              <el-input v-model="customReason" maxlength="200" show-word-limit :placeholder="t('quality.recall.notesHint')" style="width: 300px" />
-            </el-form-item>
-            <el-form-item>
-              <el-button v-if="canWrite" type="primary" :loading="actionLoading" :disabled="!!startBlockedReason || loading" @click="startRecall">{{ t('quality.recall.start') }}</el-button>
-            </el-form-item>
-          </el-form>
-        </el-card>
+          <CompatAlert v-if="startBlockedReason" type="warning" :closable="false" :title="startBlockedReason" class="blocker-alert" />
+          <CompatForm inline @submit.prevent="startRecall">
+            <CompatFormItem :label="t('quality.recall.reason')">
+              <CompatSelect v-model="reasonChoice" :placeholder="t('quality.recall.selectReason')" style="width: 220px">
+                <CompatOption v-for="reason in reasonOptions" :key="reason.value" :label="t(reason.label)" :value="reason.value" />
+              </CompatSelect>
+            </CompatFormItem>
+            <CompatFormItem :label="t('quality.recall.notes')">
+              <CompatInput v-model="customReason" maxlength="200" show-word-limit :placeholder="t('quality.recall.notesHint')" style="width: 300px" />
+            </CompatFormItem>
+            <CompatFormItem>
+              <CompatButton v-if="canWrite" type="primary" :loading="actionLoading" :disabled="!!startBlockedReason || loading" @click="startRecall">{{ t('quality.recall.start') }}</CompatButton>
+            </CompatFormItem>
+          </CompatForm>
+        </UCard>
 
-        <el-card shadow="never" class="event-card">
+        <UCard class="event-card">
           <template #header><span class="section-title">{{ t('quality.recall.events') }}</span></template>
-          <el-table :data="recalls" stripe border :empty-text="t('quality.recall.noEvents')">
-            <el-table-column prop="eventCode" :label="t('quality.recall.eventCode')" min-width="150" />
-            <el-table-column :label="t('quality.recall.status')" width="110" align="center">
-              <template #default="{ row }"><el-tag :type="statusType(row.status)" size="small">{{ statusText(row.status) }}</el-tag></template>
-            </el-table-column>
-            <el-table-column prop="reason" :label="t('quality.recall.reason')" min-width="220" show-overflow-tooltip />
-            <el-table-column :label="t('quality.recall.match')" min-width="210">
+          <CompatTable :data="recalls" stripe border :empty-text="t('quality.recall.noEvents')">
+            <CompatTableColumn prop="eventCode" :label="t('quality.recall.eventCode')" min-width="150" />
+            <CompatTableColumn :label="t('quality.recall.status')" width="110" align="center">
+              <template #default="{ row }"><CompatTag :type="statusType(row.status)" size="small">{{ statusText(row.status) }}</CompatTag></template>
+            </CompatTableColumn>
+            <CompatTableColumn prop="reason" :label="t('quality.recall.reason')" min-width="220" show-overflow-tooltip />
+            <CompatTableColumn :label="t('quality.recall.match')" min-width="210">
               <template #default="{ row }">{{ matchText(row.trace) }}</template>
-            </el-table-column>
-            <el-table-column :label="t('quality.recall.actions')" width="100" align="center">
-              <template #default="{ row }"><el-button link type="primary" :disabled="actionLoading" @click="selectRecall(row)">{{ t('quality.recall.manage') }}</el-button></template>
-            </el-table-column>
-          </el-table>
-        </el-card>
+            </CompatTableColumn>
+            <CompatTableColumn :label="t('quality.recall.actions')" width="100" align="center">
+              <template #default="{ row }"><CompatButton link type="primary" :disabled="actionLoading" @click="selectRecall(row)">{{ t('quality.recall.manage') }}</CompatButton></template>
+            </CompatTableColumn>
+          </CompatTable>
+        </UCard>
 
-        <el-card v-if="detail" shadow="never" class="detail-card">
+        <UCard v-if="detail" class="detail-card">
           <PrivateFilePreview ref="reportPreview" />
           <template #header>
             <div class="detail-header">
               <span class="section-title">{{ t('quality.recall.details') }}</span>
-              <el-tag v-if="detail.scopeIncomplete" type="warning" effect="plain">{{ t('quality.recall.partialScopeLabel') }}</el-tag>
-              <el-tag :type="statusType(detail.status)">{{ statusText(detail.status) }}</el-tag>
-              <el-button v-if="canDownloadReport" link type="primary" @click="openRegulatoryReport">PDF</el-button>
+              <CompatTag v-if="detail.scopeIncomplete" type="warning" effect="plain">{{ t('quality.recall.partialScopeLabel') }}</CompatTag>
+              <CompatTag :type="statusType(detail.status)">{{ statusText(detail.status) }}</CompatTag>
+              <CompatButton v-if="canDownloadReport" link type="primary" @click="openRegulatoryReport">PDF</CompatButton>
             </div>
           </template>
-          <el-steps :active="detail.status === 'COMPLETED' || detail.status === 'CLOSED' ? 3 : 1" finish-status="success" simple>
-            <el-step :title="t('quality.recall.isolateStep')" />
-            <el-step :title="t('quality.recall.recoverStep')" />
-            <el-step :title="t('quality.recall.closeStep')" />
-          </el-steps>
+          <CompatSteps :active="detail.status === 'COMPLETED' || detail.status === 'CLOSED' ? 3 : 1" finish-status="success" simple>
+            <CompatStep :title="t('quality.recall.isolateStep')" />
+            <CompatStep :title="t('quality.recall.recoverStep')" />
+            <CompatStep :title="t('quality.recall.closeStep')" />
+          </CompatSteps>
 
-          <el-alert v-if="detail.blockers?.length" type="warning" :closable="false" class="blocker-alert">
+          <CompatAlert v-if="detail.blockers?.length" type="warning" :closable="false" class="blocker-alert">
             <template #title>当前不能结案</template>
             <template #default>
               <div v-for="(blocker, index) in detail.blockers" :key="index">
                 {{ blocker.finishedBatchNumber ? `${blocker.finishedBatchNumber} · ` : '' }}{{ blocker.message }}
               </div>
             </template>
-          </el-alert>
+          </CompatAlert>
 
           <div v-if="detail.shipments.length" class="shipment-list">
             <strong>{{ t('quality.recall.workflowShipments') }}</strong>
@@ -821,49 +838,49 @@ onActivated(() => {
                 </div>
                 <div v-if="shipment.returnOrders.length" class="return-list">
                   <span v-for="order in shipment.returnOrders" :key="order.id" class="return-item">
-                    <el-button link type="primary" @click="openReturnOrder(order.id)">{{ order.returnNumber }}</el-button>
-                    <el-tag size="small" effect="plain">{{ order.status === 'COMPLETED' ? '已完成' : statusText(order.status) }} · {{ order.quantity }} {{ shipment.unit }}</el-tag>
+                    <CompatButton link type="primary" @click="openReturnOrder(order.id)">{{ order.returnNumber }}</CompatButton>
+                    <CompatTag size="small" effect="plain">{{ order.status === 'COMPLETED' ? '已完成' : statusText(order.status) }} · {{ order.quantity }} {{ shipment.unit }}</CompatTag>
                   </span>
                 </div>
               </div>
               <div class="shipment-actions">
-                <el-tag v-if="shipment.acknowledged" type="success" size="small">已记录联系</el-tag>
-                <el-button v-else-if="canWrite" size="small" @click="openAck(shipment)">记录客户联系</el-button>
-                <el-button v-if="canWrite && shipment.remainingReturnQuantity > 0" type="primary" plain size="small" @click="openReturn(shipment)">登记实际退货</el-button>
+                <CompatTag v-if="shipment.acknowledged" type="success" size="small">已记录联系</CompatTag>
+                <CompatButton v-else-if="canWrite" size="small" @click="openAck(shipment)">记录客户联系</CompatButton>
+                <CompatButton v-if="canWrite && shipment.remainingReturnQuantity > 0" type="primary" plain size="small" @click="openReturn(shipment)">登记实际退货</CompatButton>
               </div>
             </div>
           </div>
 
-          <el-card v-if="followUp || followUpLoading || followUpError" shadow="never" class="follow-up-card">
+          <UCard v-if="followUp || followUpLoading || followUpError" class="follow-up-card">
             <template #header>
               <div class="detail-header">
                 <span class="section-title">后续处理核对</span>
-                <el-tag v-if="followUp" :type="recallClosed ? 'warning' : followUpStatusType(followUp.completed)">
+                <CompatTag v-if="followUp" :type="recallClosed ? 'warning' : followUpStatusType(followUp.completed)">
                   {{ recallClosed ? '事件已结案，后续单独核对' : (followUp.completed ? '三项均已核对' : '仍有待办') }}
-                </el-tag>
+                </CompatTag>
               </div>
             </template>
-            <el-skeleton v-if="followUpLoading" :rows="3" animated />
-            <el-alert v-else-if="followUpError" type="error" :closable="false" show-icon :title="followUpError" />
+            <CompatSkeleton v-if="followUpLoading" :rows="3" animated />
+            <CompatAlert v-else-if="followUpError" type="error" :closable="false" show-icon :title="followUpError" />
             <template v-else-if="followUp">
               <div class="follow-up-summary">
                 <div class="follow-up-state">
                   <span>客户收回</span>
-                  <el-tag :type="followUpStatusType(followUp.recallCompleted)" size="small">{{ followUp.recallCompleted ? '已完成' : '待处理' }}</el-tag>
+                  <CompatTag :type="followUpStatusType(followUp.recallCompleted)" size="small">{{ followUp.recallCompleted ? '已完成' : '待处理' }}</CompatTag>
                 </div>
                 <div class="follow-up-state">
                   <span>库存处置</span>
-                  <el-tag :type="followUpStatusType(followUp.inventoryResolved)" size="small">{{ followUp.inventoryResolved ? '已核对' : '待处理' }}</el-tag>
+                  <CompatTag :type="followUpStatusType(followUp.inventoryResolved)" size="small">{{ followUp.inventoryResolved ? '已核对' : '待处理' }}</CompatTag>
                 </div>
                 <div class="follow-up-state">
                   <span>应收调整</span>
-                  <el-tag :type="followUpStatusType(followUp.receivableResolved)" size="small">{{ followUp.receivableResolved ? '已核对' : '待处理' }}</el-tag>
+                  <CompatTag :type="followUpStatusType(followUp.receivableResolved)" size="small">{{ followUp.receivableResolved ? '已核对' : '待处理' }}</CompatTag>
                 </div>
               </div>
-              <el-alert v-if="!followUp.completed && followUp.issues.length" type="warning" :closable="false" class="follow-up-issues">
+              <CompatAlert v-if="!followUp.completed && followUp.issues.length" type="warning" :closable="false" class="follow-up-issues">
                 <template #title>待办事项</template>
                 <div v-for="issue in followUp.issues" :key="issue.code">{{ issue.message }}</div>
-              </el-alert>
+              </CompatAlert>
               <div v-if="followUp.stock.length" class="follow-up-section">
                 <div class="follow-up-section-title">库存处置</div>
                 <div v-for="stock in followUp.stock" :key="`${stock.finishedGoodsBatchId}-${stock.origin}`" class="follow-up-row">
@@ -873,10 +890,10 @@ onActivated(() => {
                     <div class="follow-up-muted">数量核对：{{ stock.evidenceComplete ? '已核对' : '待核对' }}</div>
                   </div>
                   <div class="follow-up-actions">
-                    <el-button v-if="stock.finishedGoodsBatchId != null" link type="primary" @click="openFollowUpDisposal(stock)">去处理</el-button>
+                    <CompatButton v-if="stock.finishedGoodsBatchId != null" link type="primary" @click="openFollowUpDisposal(stock)">去处理</CompatButton>
                     <span v-for="disposal in stock.disposals" :key="disposal.id" class="follow-up-disposal">
-                      <el-button link type="primary" @click="openFollowUpDisposal(stock, disposal.id)">记录 #{{ disposal.id }}</el-button>
-                      <el-tag size="small" effect="plain">{{ statusText(disposal.status) }} · {{ disposal.quantity }} {{ stock.unit }}</el-tag>
+                      <CompatButton link type="primary" @click="openFollowUpDisposal(stock, disposal.id)">记录 #{{ disposal.id }}</CompatButton>
+                      <CompatTag size="small" effect="plain">{{ statusText(disposal.status) }} · {{ disposal.quantity }} {{ stock.unit }}</CompatTag>
                     </span>
                   </div>
                 </div>
@@ -893,49 +910,49 @@ onActivated(() => {
                     </div>
                   </div>
                   <div class="follow-up-actions">
-                    <el-button link type="primary" @click="openReceivable(item.returnOrderId)">查看应收</el-button>
-                    <el-button v-if="canOpenAdjustment(item.receivableStatus)" link type="primary" @click="openAdjustment(item.returnOrderId)">查看调整</el-button>
+                    <CompatButton link type="primary" @click="openReceivable(item.returnOrderId)">查看应收</CompatButton>
+                    <CompatButton v-if="canOpenAdjustment(item.receivableStatus)" link type="primary" @click="openAdjustment(item.returnOrderId)">查看调整</CompatButton>
                   </div>
                 </div>
               </div>
             </template>
-          </el-card>
+          </UCard>
 
           <div class="close-bar">
-            <el-input v-model="closeNote" :disabled="recallClosed" maxlength="200" show-word-limit
+            <CompatInput v-model="closeNote" :disabled="recallClosed" maxlength="200" show-word-limit
               :placeholder="detail.scopeIncomplete ? t('quality.recall.closeReason') : '结案备注（可选）'" style="width: 320px" />
-            <el-button v-if="canWrite" type="primary"
+            <CompatButton v-if="canWrite" type="primary"
               :disabled="!detail.canClose || recallClosed || (!!detail.scopeIncomplete && !closeNote.trim())"
-              :loading="actionLoading" @click="submitClose">{{ recallClosed ? '已结案' : '确认结案' }}</el-button>
+              :loading="actionLoading" @click="submitClose">{{ recallClosed ? '已结案' : '确认结案' }}</CompatButton>
           </div>
-        </el-card>
-        <el-skeleton v-else-if="detailLoading" :rows="5" animated />
+        </UCard>
+        <CompatSkeleton v-else-if="detailLoading" :rows="5" animated />
       </div>
-    </el-card>
+    </UCard>
 
-    <el-dialog v-model="ackDialogVisible" title="记录客户联系凭据" width="480px" destroy-on-close>
+    <CompatDialog v-model="ackDialogVisible" title="记录客户联系凭据" width="480px" destroy-on-close>
       <div class="dialog-hint">只记录人工联系或客户回复凭据，不会发送短信、邮件或站内消息。</div>
-      <el-input v-model="ackNote" type="textarea" :rows="4" maxlength="500" show-word-limit placeholder="例如：2026-10-16 电话确认客户已收到通知" />
+      <CompatInput v-model="ackNote" type="textarea" :rows="4" maxlength="500" show-word-limit placeholder="例如：2026-10-16 电话确认客户已收到通知" />
       <template #footer>
-        <el-button @click="ackDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="actionLoading" @click="submitAck">保存记录</el-button>
+        <CompatButton @click="ackDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="actionLoading" @click="submitAck">保存记录</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
-    <el-dialog v-model="returnDialogVisible" title="登记实际退货" width="480px" destroy-on-close>
+    <CompatDialog v-model="returnDialogVisible" title="登记实际退货" width="480px" destroy-on-close>
       <p v-if="returnShipment?.finishedBatchNumber">{{ t('quality.recall.finishedBatch', { batch: returnShipment.finishedBatchNumber }) }}</p>
       <div v-if="returnShipment" class="dialog-hint">
         {{ returnShipment.shipmentNumber }} · {{ returnShipment.customerName }}；最多可登记 {{ returnShipment.remainingReturnQuantity }} {{ returnShipment.unit }}。提交后进入既有退货审批，不代表已收货入库。
       </div>
-      <el-form label-width="90px">
-        <el-form-item label="实际退货量"><el-input-number v-model="returnQuantity" :min="0" :max="returnShipment?.remainingReturnQuantity || 0" :precision="4" /></el-form-item>
-        <el-form-item label="退货理由"><el-input v-model="returnReason" maxlength="200" show-word-limit /></el-form-item>
-      </el-form>
+      <CompatForm label-width="90px">
+        <CompatFormItem label="实际退货量"><CompatInputNumber v-model="returnQuantity" :min="0" :max="returnShipment?.remainingReturnQuantity || 0" :precision="4" /></CompatFormItem>
+        <CompatFormItem label="退货理由"><CompatInput v-model="returnReason" maxlength="200" show-word-limit /></CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="returnDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="actionLoading" @click="submitReturn">创建退货草稿</el-button>
+        <CompatButton @click="returnDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="actionLoading" @click="submitReturn">创建退货草稿</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -946,38 +963,38 @@ onActivated(() => {
 .page-header, .detail-header, .batch-picker, .close-bar { display: flex; align-items: center; gap: 12px; }
 .page-header, .detail-header { justify-content: space-between; }
 .page-title { font-size: 20px; font-weight: 600; }
-.page-subtitle, .picker-hint, .dialog-hint { color: var(--el-text-color-secondary); font-size: 13px; line-height: 1.6; }
+.page-subtitle, .picker-hint, .dialog-hint { color: var(--cs-muted); font-size: 13px; line-height: 1.6; }
 .page-error, .batch-context, .blocker-alert { margin-bottom: 16px; }
 .batch-picker { flex-wrap: wrap; margin-bottom: 16px; }
 .picker-label { font-weight: 600; }
 .batch-select { width: 360px; }
 .recall-workspace { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
 .section-title { font-weight: 600; }
-.start-card :deep(.el-form) { margin-bottom: -18px; }
-.trace-row { display: grid; grid-template-columns: 1.1fr 0.65fr 1.25fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--el-border-color-lighter); overflow-wrap: anywhere; }
+.start-card :deep(form) { margin-bottom: -18px; }
+.trace-row { display: grid; grid-template-columns: 1.1fr 0.65fr 1.25fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--cs-border); overflow-wrap: anywhere; }
 .trace-row:last-child { border-bottom: 0; }
-.trace-candidate { grid-column: span 2; color: var(--el-text-color-secondary); }
-.trace-batch-caption, .trace-transfer-notes { color: var(--el-text-color-secondary); }
+.trace-candidate { grid-column: span 2; color: var(--cs-muted); }
+.trace-batch-caption, .trace-transfer-notes { color: var(--cs-muted); }
 .trace-transfer-notes { margin: 8px 0; padding-inline-start: 24px; }
 .shipment-list { margin-top: 20px; }
-.shipment-row { display: flex; justify-content: space-between; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--el-border-color-lighter); }
+.shipment-row { display: flex; justify-content: space-between; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--cs-border); }
 .shipment-row:last-child { border-bottom: 0; }
 .shipment-main { min-width: 0; }
 .shipment-title { font-weight: 600; margin-bottom: 6px; }
-.shipment-boundary { color: var(--el-text-color-secondary); font-size: 13px; line-height: 1.6; }
+.shipment-boundary { color: var(--cs-muted); font-size: 13px; line-height: 1.6; }
 .shipment-actions, .return-list, .return-item { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .shipment-actions { flex-shrink: 0; align-content: center; justify-content: flex-end; }
 .return-list { margin-top: 8px; }
-.follow-up-card { margin-top: 18px; background: var(--el-fill-color-extra-light); }
+.follow-up-card { margin-top: 18px; background: var(--cs-surface-subtle); }
 .follow-up-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.follow-up-state { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: var(--el-bg-color); border: 1px solid var(--el-border-color-lighter); border-radius: 6px; }
+.follow-up-state { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: var(--cs-surface); border: 1px solid var(--cs-border); border-radius: 6px; }
 .follow-up-issues { margin-top: 12px; }
 .follow-up-section { margin-top: 16px; }
 .follow-up-section-title { margin-bottom: 8px; font-weight: 600; }
-.follow-up-row { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--el-border-color-lighter); }
-.follow-up-muted { color: var(--el-text-color-secondary); font-size: 13px; line-height: 1.6; }
+.follow-up-row { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--cs-border); }
+.follow-up-muted { color: var(--cs-muted); font-size: 13px; line-height: 1.6; }
 .follow-up-actions, .follow-up-disposal { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.close-bar { justify-content: flex-end; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--el-border-color-lighter); }
+.close-bar { justify-content: flex-end; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--cs-border); }
 @media (max-width: 768px) {
   .recall-page { padding: 12px; }
   .shipment-row, .follow-up-row, .close-bar { align-items: stretch; flex-direction: column; }

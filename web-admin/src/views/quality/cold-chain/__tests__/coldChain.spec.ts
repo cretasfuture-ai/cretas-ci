@@ -17,14 +17,14 @@ vi.mock('@/api/request', () => ({
   post: (...args: unknown[]) => state.post(...args),
   default: { get: (...args: unknown[]) => state.get(...args) },
 }));
-vi.mock('element-plus', async (orig) => {
-  const mod = await orig<typeof import('element-plus')>();
-  return { ...mod, ElMessageBox: { ...mod.ElMessageBox, confirm: (...a: unknown[]) => state.confirm(...a) } };
-});
-vi.mock('@/components/compat/messages', async () => {
-  const { ElMessage, ElMessageBox } = await import('element-plus');
-  return { useCompatMessages: () => ({ ElMessage, ElMessageBox }) };
-});
+vi.mock('../../qualityFeedback', () => ({
+  useQualityFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: (...a: unknown[]) => state.confirm(...a),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 import Page from '../index.vue';
 import { nuxtUiStubs } from '@/__tests__/helpers/nuxtUiStubs';
 

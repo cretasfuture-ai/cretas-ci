@@ -7,6 +7,14 @@ import ElementPlus from 'element-plus';
  * 空状态分两种 —— 「没有偏离」(有参数记录都在范围内) 与「没配参数所以没有数据」(分母为 0)。
  */
 const state = vi.hoisted(() => ({ get: vi.fn(), push: vi.fn(), toast: vi.fn() }));
+vi.mock('@/views/quality/qualityFeedback', () => ({
+  useQualityFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: state.push }) }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F-PD' }) }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canWrite: () => true }) }));

@@ -36,10 +36,14 @@ const router = { push: vi.fn() };
 vi.mock('vue-router', () => ({ useRoute: () => routeState, useRouter: () => router }));
 vi.mock('@/api/attachment', () => ({ getUploadUrl: vi.fn(), putFileWithProgress: vi.fn() }));
 vi.mock('@/api/factoryRecall', () => ({ getFactoryRecall: vi.fn() }));
-vi.mock('element-plus', async () => {
-  const actual = await vi.importActual<typeof import('element-plus')>('element-plus');
-  return { ...actual, ElMessageBox: { ...actual.ElMessageBox, confirm } };
-});
+vi.mock('../qualityFeedback', () => ({
+  useQualityFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: confirm,
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 describe('disposal finished-goods selector wiring', () => {
   it('keeps six decimal input precision for raw materials and two for finished goods', () => {
@@ -68,8 +72,7 @@ describe('disposal finished-goods selector wiring', () => {
 
   it('loads the disposal endpoint and submits only the unshipped balance batch', async () => {
     const wrapper = shallowMount(DisposalList, { global: {
-      stubs: { 'el-table': { template: '<div />' }, 'el-dialog': { template: '<div />' } },
-      directives: { loading: () => {} }
+      stubs: { CompatTable: { template: '<div />' }, CompatDialog: { template: '<div />' } },
     } });
     const vm = wrapper.vm as unknown as DisposalVm;
     await flushPromises();
@@ -100,8 +103,7 @@ describe('disposal finished-goods selector wiring', () => {
       ? { success: true, data: { content: [{ id: 'RAW-A', batchNumber: 'QA-RAW-A', currentQuantity: 10, quantityUnit: 'kg' }] } }
       : { success: true, data: [] });
     const wrapper = shallowMount(DisposalList, { global: {
-      stubs: { 'el-table': { template: '<div />' }, 'el-dialog': { template: '<div />' } },
-      directives: { loading: () => {} }
+      stubs: { CompatTable: { template: '<div />' }, CompatDialog: { template: '<div />' } },
     } });
     await flushPromises();
     const vm = wrapper.vm as unknown as DisposalVm;
@@ -129,8 +131,7 @@ describe('disposal finished-goods selector wiring', () => {
         ] }
       : { success: true, data: [] });
     const wrapper = shallowMount(DisposalList, { global: {
-      stubs: { 'el-table': { template: '<div />' }, 'el-dialog': { template: '<div />' } },
-      directives: { loading: () => {} }
+      stubs: { CompatTable: { template: '<div />' }, CompatDialog: { template: '<div />' } },
     } });
     const vm = wrapper.vm as unknown as DisposalVm;
     await flushPromises();
@@ -177,7 +178,7 @@ describe('disposal finished-goods selector wiring', () => {
       if (url.includes('disposal-records')) return { success: true, data: [], totalElements: 0 };
       return { success: true, data: [] };
     });
-    const wrapper = shallowMount(DisposalList, { global: { stubs: { 'el-table': { template: '<div />' }, 'el-dialog': { template: '<div />' } }, directives: { loading: () => {} } } });
+    const wrapper = shallowMount(DisposalList, { global: { stubs: { CompatTable: { template: '<div />' }, CompatDialog: { template: '<div />' } } } });
     const vm = wrapper.vm as unknown as DisposalVm & { searchForm: { keyword: string; status: string } };
     await flushPromises();
     vm.searchForm.keyword = '17';
@@ -192,7 +193,7 @@ describe('disposal finished-goods selector wiring', () => {
 
   it('blocks creation when route-selected finished goods has no eligible balance', async () => {
     routeState.query = { finishedGoodsBatchId: 'SHIPPED' };
-    const wrapper = shallowMount(DisposalList, { global: { stubs: { 'el-table': { template: '<div />' }, 'el-dialog': { template: '<div />' } }, directives: { loading: () => {} } } });
+    const wrapper = shallowMount(DisposalList, { global: { stubs: { CompatTable: { template: '<div />' }, CompatDialog: { template: '<div />' } } } });
     const vm = wrapper.vm as unknown as DisposalVm;
     await flushPromises();
     expect(vm.createDisabled).toBe(true);
@@ -202,7 +203,7 @@ describe('disposal finished-goods selector wiring', () => {
   });
 
   it('uploads a selected evidence photo through the signed URL and keeps URL compatibility', async () => {
-    const wrapper = shallowMount(DisposalList, { global: { stubs: { 'el-table': { template: '<div />' }, 'el-dialog': { template: '<div />' } }, directives: { loading: () => {} } } });
+    const wrapper = shallowMount(DisposalList, { global: { stubs: { CompatTable: { template: '<div />' }, CompatDialog: { template: '<div />' } } } });
     const vm = wrapper.vm as unknown as DisposalVm;
     vi.mocked(getUploadUrl).mockResolvedValue({ data: { uploadUrl: 'https://oss.test/put', fileUrl: 'https://cdn.test/photo.jpg' } });
     vi.mocked(putFileWithProgress).mockResolvedValue();
@@ -227,8 +228,7 @@ describe('disposal finished-goods selector wiring', () => {
     });
     confirm.mockResolvedValue(true);
     const wrapper = shallowMount(DisposalList, { global: {
-      stubs: { 'el-table': { template: '<div />' }, 'el-dialog': { template: '<div />' } },
-      directives: { loading: () => {} },
+      stubs: { CompatTable: { template: '<div />' }, CompatDialog: { template: '<div />' } },
     } });
     const vm = wrapper.vm as unknown as DisposalVm & { handleApprove: (row: Record<string, unknown>) => Promise<void> };
     await flushPromises();
@@ -245,8 +245,7 @@ describe('disposal finished-goods selector wiring', () => {
     let resolve!: (value: boolean) => void;
     confirm.mockReturnValue(new Promise<boolean>(done => { resolve = done; }));
     const wrapper = shallowMount(DisposalList, { global: {
-      stubs: { 'el-table': { template: '<div />' }, 'el-dialog': { template: '<div />' } },
-      directives: { loading: () => {} },
+      stubs: { CompatTable: { template: '<div />' }, CompatDialog: { template: '<div />' } },
     } });
     const vm = wrapper.vm as unknown as DisposalVm & { handleApprove: (row: Record<string, unknown>) => Promise<void> };
     await flushPromises();
@@ -260,8 +259,7 @@ describe('disposal finished-goods selector wiring', () => {
 
   it('keeps evidence URLs empty after a failed photo upload and clears uploading state', async () => {
     const wrapper = shallowMount(DisposalList, { global: {
-      stubs: { 'el-table': { template: '<div />' }, 'el-dialog': { template: '<div />' } },
-      directives: { loading: () => {} },
+      stubs: { CompatTable: { template: '<div />' }, CompatDialog: { template: '<div />' } },
     } });
     const vm = wrapper.vm as unknown as DisposalVm;
     vi.mocked(getUploadUrl).mockResolvedValue({ data: { uploadUrl: 'https://oss.test/put', fileUrl: 'https://cdn.test/photo.jpg' } });

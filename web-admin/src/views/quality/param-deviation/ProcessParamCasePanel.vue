@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { CompatAlert, CompatButton, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatInput, CompatOption, CompatRadioButton, CompatRadioGroup, CompatSelect, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { CompatAlert, CompatButton, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatInput, CompatOption, CompatRadioButton, CompatRadioGroup, CompatSelect, CompatSkeleton, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
+import { useQualityFeedback } from '../qualityFeedback';
+const { notify } = useQualityFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
 import { computed, onMounted, ref, watch } from 'vue';
 
-import { Refresh } from '@element-plus/icons-vue';
 import { ApiError } from '@/types/api';
 import {
   assignProcessParamCase,
@@ -223,7 +222,7 @@ async function assign(): Promise<void> {
       version,
     });
     if (!response.success) throw new Error(response.message || '指定负责人失败');
-    ElMessage.success(t('quality.param_deviation_processparamcasepanel.message_fd755e9dde97'));
+    notify.success(t('quality.param_deviation_processparamcasepanel.message_fd755e9dde97'));
     await refreshAfterAction(factoryId, caseId);
   } catch (error) {
     actionError.value = conflictText(error);
@@ -243,7 +242,7 @@ async function startVerify(): Promise<void> {
   try {
     const response = await startProcessParamCaseVerify(factoryId, caseId, { version });
     if (!response.success) throw new Error(response.message || '开始核查失败');
-    ElMessage.success(t('quality.param_deviation_processparamcasepanel.message_b85e0510ba5e'));
+    notify.success(t('quality.param_deviation_processparamcasepanel.message_b85e0510ba5e'));
     await refreshAfterAction(factoryId, caseId);
   } catch (error) {
     actionError.value = conflictText(error);
@@ -269,7 +268,7 @@ async function resolveCase(): Promise<void> {
       version,
     });
     if (!response.success) throw new Error(response.message || '提交处理结果失败');
-    ElMessage.success(t('quality.param_deviation_processparamcasepanel.message_42077382ee8e'));
+    notify.success(t('quality.param_deviation_processparamcasepanel.message_42077382ee8e'));
     await refreshAfterAction(factoryId, caseId);
   } catch (error) {
     // Keep the note and selected resolution after a 409 so the user can refresh
@@ -298,7 +297,7 @@ onMounted(() => { void loadCases(); });
         <h3>{{ t('quality.param_deviation_processparamcasepanel.text_003d5b36d213') }}</h3>
         <p>{{ t('quality.param_deviation_processparamcasepanel.text_e087b1a31a1b') }}</p>
       </div>
-      <CompatButton :icon="Refresh" :loading="loading" data-testid="param-case-refresh" @click="loadCases">{{ t('quality.param_deviation_processparamcasepanel.action_aee887434131') }}</CompatButton>
+      <CompatButton icon="i-lucide-refresh-cw" :loading="loading" data-testid="param-case-refresh" @click="loadCases">{{ t('quality.param_deviation_processparamcasepanel.action_aee887434131') }}</CompatButton>
     </div>
 
     <div class="case-filter-row">
@@ -315,7 +314,7 @@ onMounted(() => { void loadCases(); });
     </CompatAlert>
     <UEmpty v-else-if="!loading && rows.length === 0" :description="emptyDescription" data-testid="param-case-empty" />
 
-    <CompatTable class="cs-table" v-else v-loading="loading" :data="rows" stripe data-testid="param-case-table">
+    <CompatTable class="cs-table" v-else :loading="loading" :data="rows" stripe data-testid="param-case-table">
       <CompatTableColumn :label="t('quality.param_deviation_processparamcasepanel.label_5d3997d3b6a1')" min-width="190">
         <template #default="{ row }">
           <div>{{ row.processName || '—' }}</div>
@@ -353,7 +352,9 @@ onMounted(() => { void loadCases(); });
       width="640px"
       @close="detail = null; detailError = ''; actionError = ''"
     >
-      <div v-if="detailLoading && !detail" v-loading="true" data-testid="param-case-detail-loading" style="min-height: 120px" />
+      <div v-if="detailLoading && !detail" aria-busy="true" data-testid="param-case-detail-loading" style="min-height: 120px">
+        <CompatSkeleton :rows="3" />
+      </div>
       <CompatAlert v-if="detailError" type="error" :closable="false" data-testid="param-case-detail-error">
         {{ detailError }}
         <UButton variant="link" color="error" data-testid="param-case-detail-retry" @click="refreshDetail">{{ t('quality.param_deviation_processparamcasepanel.action_b8784c8dd563') }}</UButton>
@@ -390,6 +391,7 @@ onMounted(() => { void loadCases(); });
             :placeholder="t('quality.param_deviation_processparamcasepanel.placeholder_002cea26709d')"
             :loading="assigneesLoading"
             :disabled="actionLoading"
+            class="owner-select"
             data-testid="param-case-owner"
           >
             <CompatOption v-for="user in assignees" :key="user.id" :label="`${user.name} · ${user.role}`" :value="user.id" />
@@ -400,7 +402,7 @@ onMounted(() => { void loadCases(); });
         <p v-if="assigneesError" class="inline-error" data-testid="param-case-assignee-error">{{ assigneesError }}</p>
 
         <div v-if="canResolve" class="resolve-form" data-testid="param-case-resolve-form">
-          <CompatSelect v-model="resolution" :placeholder="t('quality.param_deviation_processparamcasepanel.placeholder_b1aade8f9687')" data-testid="param-case-resolution">
+          <CompatSelect v-model="resolution" class="resolution-select" :placeholder="t('quality.param_deviation_processparamcasepanel.placeholder_b1aade8f9687')" data-testid="param-case-resolution">
             <CompatOption v-for="option in resolutionOptions" :key="option.value" :label="option.label" :value="option.value" />
           </CompatSelect>
           <CompatInput v-model="resolutionNote" type="textarea" :rows="3" maxlength="1000" show-word-limit :placeholder="t('quality.param_deviation_processparamcasepanel.placeholder_01a20f15fb57')" data-testid="param-case-note" />
@@ -424,9 +426,9 @@ onMounted(() => { void loadCases(); });
 .case-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 12px; color: var(--cs-muted); font-size: 13px; }
 .detail-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; color: var(--cs-muted); font-size: 12px; }
 .case-actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
-.case-actions .el-select { width: 250px; }
+.case-actions .owner-select { width: 250px; }
 .resolve-form { display: grid; gap: 10px; margin-top: 16px; }
-.resolve-form .el-select { width: 260px; }
+.resolve-form .resolution-select { width: 260px; }
 .action-error { margin-top: 12px; }
 .inline-error { margin: 8px 0 0; color: var(--cs-danger); font-size: 12px; }
 .resolution-readback { margin-top: 16px; padding: 10px 12px; color: var(--cs-muted); background: var(--cs-surface-subtle); border-radius: 4px; line-height: 1.6; }

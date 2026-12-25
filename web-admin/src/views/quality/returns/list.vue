@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { useQualityFeedback } from '../qualityFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useT } from '@/i18n-pilot/useT';
@@ -14,6 +14,7 @@ import {
 } from '@/api/qualityReturn';
 
 const auth = useAuthStore();
+const { notify, confirmBox } = useQualityFeedback();
 const permissions = usePermissionStore();
 const factoryId = computed(() => auth.factoryId);
 const canWrite = computed(() => permissions.canWrite('quality'));
@@ -148,7 +149,7 @@ async function submitCreate() {
     });
     if (!res.success) return;
     showCreate.value = false;
-    ElMessage.success(label('created', { number: res.data?.returnNumber ?? '' }));
+    notify.success(label('created', { number: res.data?.returnNumber ?? '' }));
     changePage(1);
   } finally {
     submitting.value = false;
@@ -192,7 +193,7 @@ async function submitAction() {
       ? await shipReturn(factoryId.value, row.id, value, isRework(row))
       : await resolveReturn(factoryId.value, row.id, next, value);
     if (!res.success) return;
-    ElMessage.success(statusLabel(res.data.status));
+    notify.success(statusLabel(res.data.status));
     action.value = undefined;
     await load();
   } finally {
@@ -205,7 +206,7 @@ async function changeDraft(row: QualityReturnOrder, next: 'confirm' | 'cancelDra
   submitting.value = true;
   try {
     try {
-      await ElMessageBox.confirm(label('actionPrompt', { action: label(next), number: row.returnNumber }),
+      await confirmBox(label('actionPrompt', { action: label(next), number: row.returnNumber }),
         label(next), { type: 'warning', confirmButtonText: label(next), cancelButtonText: label('cancel') });
     } catch {
       return;

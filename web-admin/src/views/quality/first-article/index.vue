@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useQualityFeedback } from '../qualityFeedback';
+const { notify } = useQualityFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -9,7 +9,7 @@ const { t } = useT();
  * 三个页签: 工序首检 (要首检的工序任务 + 首检状态) / 首检单 / 首检标准; 顶部是本厂首检开关 (默认关)。
  * 写操作一律「预览 → 确认」: 存标准、判定先调服务端 preview, 送检 / 作废 / 改开关先在确认层里写明会发生什么。
  * 按钮只是方便; 谁能判定以服务端 @RequirePermission 为准 (质量写权限), 被拒时把服务端原话显示出来。
- * 组件全部 Nuxt UI + --cs-*; 错误提示用 ElMessage (命令式服务)。
+ * 组件全部 Nuxt UI + --cs-*; 错误提示用 useQualityFeedback (命令式服务)。
  */
 import { computed, onMounted, ref } from 'vue';
 
@@ -74,11 +74,11 @@ async function loadPolicy() {
 async function confirmPolicy() {
   try {
     const res = await updatePolicy(factoryId.value, modeDraft.value);
-    if (!res.success) { ElMessage.error(res.message || t('quality.first_article_index.message_6309a3bb5ba4')); return; }
+    if (!res.success) { notify.error(res.message || t('quality.first_article_index.message_6309a3bb5ba4')); return; }
     policy.value = res.data;
     policyConfirm.value = false;
-    ElMessage.success(t('quality.firstArticle.firstArticleModeChangedTo', { v0: MODE_LABEL[modeDraft.value] }));
-  } catch (e) { ElMessage.error(errorText(e, t('quality.firstArticle.saveFailed'))); }
+    notify.success(t('quality.firstArticle.firstArticleModeChangedTo', { v0: MODE_LABEL[modeDraft.value] }));
+  } catch (e) { notify.error(errorText(e, t('quality.firstArticle.saveFailed'))); }
 }
 
 // ==================== 页签 ====================
@@ -112,8 +112,8 @@ async function loadTasks() {
   try {
     const res = await listTasks(factoryId.value, { openOnly: openOnly.value, page: taskPage.value, size: 20 });
     if (res.success && res.data) { taskRows.value = res.data.content ?? []; taskTotal.value = res.data.totalElements ?? 0; }
-    else { taskFailed.value = true; ElMessage.error(res.message || t('quality.first_article_index.message_892c598f642e')); }
-  } catch (e) { taskFailed.value = true; ElMessage.error(errorText(e, t('quality.firstArticle.failedToLoadFirstArticleTasks'))); }
+    else { taskFailed.value = true; notify.error(res.message || t('quality.first_article_index.message_892c598f642e')); }
+  } catch (e) { taskFailed.value = true; notify.error(errorText(e, t('quality.firstArticle.failedToLoadFirstArticleTasks'))); }
   finally { taskLoading.value = false; }
 }
 function faColor(row: TaskRow) {
@@ -141,18 +141,18 @@ async function confirmRequest() {
   if (!requestTarget.value) return;
   const q = requestForm.value.quantity.trim();
   const quantity = q ? Number(q) : null;
-  if (quantity !== null && !Number.isFinite(quantity)) { ElMessage.error(t('quality.first_article_index.message_b49ce1d9b3b6')); return; }
+  if (quantity !== null && !Number.isFinite(quantity)) { notify.error(t('quality.first_article_index.message_b49ce1d9b3b6')); return; }
   requestSubmitting.value = true;
   try {
     const res = await requestInspection(factoryId.value, {
       taskId: requestTarget.value.taskId, sampleQuantity: quantity,
       sampleUnit: requestForm.value.unit.trim() || null, notes: requestForm.value.notes.trim() || null,
     });
-    if (!res.success) { ElMessage.error(res.message || t('quality.first_article_index.message_ad8b0af7691f')); return; }
-    ElMessage.success(t('quality.first_article_index.message_a0c652da89a9'));
+    if (!res.success) { notify.error(res.message || t('quality.first_article_index.message_ad8b0af7691f')); return; }
+    notify.success(t('quality.first_article_index.message_a0c652da89a9'));
     requestTarget.value = null;
     await Promise.all([loadTasks(), loadInspections()]);
-  } catch (e) { ElMessage.error(errorText(e, t('quality.firstArticle.inspectionRequestFailed'))); }
+  } catch (e) { notify.error(errorText(e, t('quality.firstArticle.inspectionRequestFailed'))); }
   finally { requestSubmitting.value = false; }
 }
 
@@ -168,18 +168,18 @@ const VERDICT_ITEMS = computed(() => [{ label: t('quality.first_article_index.la
 async function openJudge(inspectionId: number) {
   try {
     const res = await getInspection(factoryId.value, inspectionId);
-    if (!res.success || !res.data) { ElMessage.error(res.message || t('quality.first_article_index.message_b03dd6c13c71')); return; }
+    if (!res.success || !res.data) { notify.error(res.message || t('quality.first_article_index.message_b03dd6c13c71')); return; }
     judgeTarget.value = res.data;
     judgeValues.value = {};
     judgeVerdict.value = null;
     judgeNotes.value = '';
     judgeSelfReason.value = '';
     judgePreviewData.value = null;
-  } catch (e) { ElMessage.error(errorText(e, t('quality.firstArticle.failedToReadInspection'))); }
+  } catch (e) { notify.error(errorText(e, t('quality.firstArticle.failedToReadInspection'))); }
 }
 function judgeBody() {
   const built = buildResults(judgeTarget.value?.standardItems ?? [], judgeValues.value);
-  if (built.error) { ElMessage.error(built.error); return null; }
+  if (built.error) { notify.error(built.error); return null; }
   return {
     results: built.results, verdict: judgeVerdict.value, notes: judgeNotes.value.trim() || null,
     selfJudgeReason: judgeSelfReason.value.trim() || null,
@@ -192,10 +192,10 @@ async function runJudgePreview() {
   judgeBusy.value = true;
   try {
     const res = await previewJudge(factoryId.value, judgeTarget.value.id, body);
-    if (!res.success || !res.data) { judgePreviewData.value = null; ElMessage.error(res.message || t('quality.first_article_index.message_9094e63b8f45')); return; }
+    if (!res.success || !res.data) { judgePreviewData.value = null; notify.error(res.message || t('quality.first_article_index.message_9094e63b8f45')); return; }
     judgePreviewData.value = res.data;
     if (!judgeVerdict.value && res.data.autoVerdict) judgeVerdict.value = res.data.autoVerdict;
-  } catch (e) { judgePreviewData.value = null; ElMessage.error(errorText(e, t('quality.firstArticle.previewFailed'))); }
+  } catch (e) { judgePreviewData.value = null; notify.error(errorText(e, t('quality.firstArticle.previewFailed'))); }
   finally { judgeBusy.value = false; }
 }
 function onJudgeInputChanged() {
@@ -208,15 +208,15 @@ async function confirmJudge() {
   judgeBusy.value = true;
   try {
     const check = await previewJudge(factoryId.value, judgeTarget.value.id, body);
-    if (!check.success || !check.data) { ElMessage.error(check.message || t('quality.first_article_index.message_9094e63b8f45')); return; }
+    if (!check.success || !check.data) { notify.error(check.message || t('quality.first_article_index.message_9094e63b8f45')); return; }
     judgePreviewData.value = check.data;
-    if (!check.data.canSubmit) { ElMessage.warning(check.data.message); return; }
+    if (!check.data.canSubmit) { notify.warning(check.data.message); return; }
     const res = await judgeInspection(factoryId.value, judgeTarget.value.id, body);
-    if (!res.success) { ElMessage.error(res.message || t('quality.first_article_index.message_932117448417')); return; }
-    ElMessage.success(t('quality.firstArticle.verdictRecorded', { v0: res.data ? STATUS_LABEL[res.data.status] : '' }));
+    if (!res.success) { notify.error(res.message || t('quality.first_article_index.message_932117448417')); return; }
+    notify.success(t('quality.firstArticle.verdictRecorded', { v0: res.data ? STATUS_LABEL[res.data.status] : '' }));
     judgeTarget.value = null;
     await Promise.all([loadTasks(), loadInspections()]);
-  } catch (e) { ElMessage.error(errorText(e, t('quality.firstArticle.verdictFailed'))); }
+  } catch (e) { notify.error(errorText(e, t('quality.firstArticle.verdictFailed'))); }
   finally { judgeBusy.value = false; }
 }
 
@@ -251,8 +251,8 @@ async function loadInspections() {
       status: inspectionStatus.value === 'ALL' ? null : inspectionStatus.value, page: inspectionPage.value, size: 20,
     });
     if (res.success && res.data) { inspectionRows.value = res.data.content ?? []; inspectionTotal.value = res.data.totalElements ?? 0; }
-    else { inspectionFailed.value = true; ElMessage.error(res.message || t('quality.first_article_index.message_f5682bfdd0ba')); }
-  } catch (e) { inspectionFailed.value = true; ElMessage.error(errorText(e, t('quality.firstArticle.failedToLoadInspections'))); }
+    else { inspectionFailed.value = true; notify.error(res.message || t('quality.first_article_index.message_f5682bfdd0ba')); }
+  } catch (e) { inspectionFailed.value = true; notify.error(errorText(e, t('quality.firstArticle.failedToLoadInspections'))); }
   finally { inspectionLoading.value = false; }
 }
 function inspectionNote(i: InspectionView) {
@@ -267,15 +267,15 @@ const voidTarget = ref<InspectionView | null>(null);
 const voidReason = ref('');
 async function confirmVoid() {
   if (!voidTarget.value) return;
-  if (!voidReason.value.trim()) { ElMessage.warning(t('quality.first_article_index.message_ddf7821d1dce')); return; }
+  if (!voidReason.value.trim()) { notify.warning(t('quality.first_article_index.message_ddf7821d1dce')); return; }
   try {
     const res = await voidInspection(factoryId.value, voidTarget.value.id, voidReason.value.trim());
-    if (!res.success) { ElMessage.error(res.message || t('quality.first_article_index.message_34e66aee8f29')); return; }
-    ElMessage.success(t('quality.first_article_index.message_5fdb7e007851'));
+    if (!res.success) { notify.error(res.message || t('quality.first_article_index.message_34e66aee8f29')); return; }
+    notify.success(t('quality.first_article_index.message_5fdb7e007851'));
     voidTarget.value = null;
     voidReason.value = '';
     await Promise.all([loadTasks(), loadInspections()]);
-  } catch (e) { ElMessage.error(errorText(e, t('quality.firstArticle.couldNotVoidInspection'))); }
+  } catch (e) { notify.error(errorText(e, t('quality.firstArticle.couldNotVoidInspection'))); }
 }
 
 // ==================== 首检标准 ====================
@@ -298,8 +298,8 @@ async function loadStandards() {
   try {
     const res = await listStandards(factoryId.value, includeInactive.value);
     if (res.success && res.data) standards.value = res.data;
-    else { standardsFailed.value = true; ElMessage.error(res.message || t('quality.first_article_index.message_ed6025acd05a')); }
-  } catch (e) { standardsFailed.value = true; ElMessage.error(errorText(e, t('quality.firstArticle.failedToLoadFirstArticleStandards'))); }
+    else { standardsFailed.value = true; notify.error(res.message || t('quality.first_article_index.message_ed6025acd05a')); }
+  } catch (e) { standardsFailed.value = true; notify.error(errorText(e, t('quality.firstArticle.failedToLoadFirstArticleStandards'))); }
   finally { standardsLoading.value = false; }
 }
 async function loadProcesses() {
@@ -336,7 +336,7 @@ function openEdit(s: StandardView) {
 }
 function standardBody(): StandardRequest | null {
   const { items, error } = draftsToItems(editDrafts.value);
-  if (error) { ElMessage.error(error); return null; }
+  if (error) { notify.error(error); return null; }
   return { id: editId.value, workProcessId: editProcessId.value ?? null, name: editName.value, items };
 }
 function onEditChanged() { editPreview.value = null; }
@@ -346,9 +346,9 @@ async function runStandardPreview() {
   editBusy.value = true;
   try {
     const res = await previewStandard(factoryId.value, body);
-    if (!res.success || !res.data) { editPreview.value = null; ElMessage.error(res.message || t('quality.first_article_index.message_9094e63b8f45')); return; }
+    if (!res.success || !res.data) { editPreview.value = null; notify.error(res.message || t('quality.first_article_index.message_9094e63b8f45')); return; }
     editPreview.value = res.data;
-  } catch (e) { editPreview.value = null; ElMessage.error(errorText(e, t('quality.firstArticle.previewFailed'))); }
+  } catch (e) { editPreview.value = null; notify.error(errorText(e, t('quality.firstArticle.previewFailed'))); }
   finally { editBusy.value = false; }
 }
 async function confirmStandard() {
@@ -357,11 +357,11 @@ async function confirmStandard() {
   editBusy.value = true;
   try {
     const res = await saveStandard(factoryId.value, body);
-    if (!res.success || !res.data) { ElMessage.error(res.message || t('quality.first_article_index.message_6309a3bb5ba4')); return; }
-    ElMessage.success(t('quality.firstArticle.savedRevisionChecks', { v0: res.data.name, v1: res.data.revision, v2: res.data.items.length }));
+    if (!res.success || !res.data) { notify.error(res.message || t('quality.first_article_index.message_6309a3bb5ba4')); return; }
+    notify.success(t('quality.firstArticle.savedRevisionChecks', { v0: res.data.name, v1: res.data.revision, v2: res.data.items.length }));
     editOpen.value = false;
     await Promise.all([loadStandards(), loadTasks()]);
-  } catch (e) { ElMessage.error(errorText(e, t('quality.firstArticle.saveFailed'))); }
+  } catch (e) { notify.error(errorText(e, t('quality.firstArticle.saveFailed'))); }
   finally { editBusy.value = false; }
 }
 
@@ -369,15 +369,15 @@ const deactivateTarget = ref<StandardView | null>(null);
 const deactivateReason = ref('');
 async function confirmDeactivate() {
   if (!deactivateTarget.value) return;
-  if (!deactivateReason.value.trim()) { ElMessage.warning(t('quality.first_article_index.message_9f3ba3bdbf74')); return; }
+  if (!deactivateReason.value.trim()) { notify.warning(t('quality.first_article_index.message_9f3ba3bdbf74')); return; }
   try {
     const res = await deactivateStandard(factoryId.value, deactivateTarget.value.id, deactivateReason.value.trim());
-    if (!res.success) { ElMessage.error(res.message || t('quality.first_article_index.message_f965cd88dade')); return; }
-    ElMessage.success(t('quality.first_article_index.message_96cf30a1a03e'));
+    if (!res.success) { notify.error(res.message || t('quality.first_article_index.message_f965cd88dade')); return; }
+    notify.success(t('quality.first_article_index.message_96cf30a1a03e'));
     deactivateTarget.value = null;
     deactivateReason.value = '';
     await Promise.all([loadStandards(), loadTasks()]);
-  } catch (e) { ElMessage.error(errorText(e, t('quality.firstArticle.couldNotDeactivate'))); }
+  } catch (e) { notify.error(errorText(e, t('quality.firstArticle.couldNotDeactivate'))); }
 }
 
 onMounted(async () => {

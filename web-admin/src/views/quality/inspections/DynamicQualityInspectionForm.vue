@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CompatAlert, CompatForm, CompatFormItem, CompatInput, CompatOption, CompatRadioButton, CompatRadioGroup, CompatSelect } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useQualityFeedback } from '../qualityFeedback';
+const { notify } = useQualityFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -119,7 +119,7 @@ async function submit(): Promise<void> {
     const message = messageFromError(errorValue, '提交失败，请检查标准版本后重试');
     stale.value = isStaleError(errorValue, message);
     error.value = message;
-    ElMessage.error(message);
+    notify.error(message);
   } finally {
     submitGuard.value = false;
     submitting.value = false;
@@ -143,7 +143,7 @@ async function refreshStandard(): Promise<void> {
   } catch (errorValue) {
     const message = messageFromError(errorValue, '刷新标准失败，当前填写内容已保留');
     error.value = message;
-    ElMessage.error(message);
+    notify.error(message);
   } finally {
     refreshGuard.value = false;
   }
@@ -222,11 +222,11 @@ async function refreshStandard(): Promise<void> {
 
 <style lang="scss" scoped>
 .dynamic-quality-form { padding: 4px 0; }
-.dynamic-hint { display: block; margin-top: 6px; color: var(--text-color-secondary, #606266); }
-.sample-size-note { margin-top: 12px; padding: 8px 12px; color: var(--text-color-primary, #303133); background: var(--el-color-info-light-9); border-radius: 4px; font-size: 13px; }
+.dynamic-hint { display: block; margin-top: 6px; color: var(--cs-muted); }
+.sample-size-note { margin-top: 12px; padding: 8px 12px; color: var(--cs-text); background: var(--cs-info-soft); border-radius: 4px; font-size: 13px; }
 .sample-unit-select { width: 100px; margin-left: 8px; vertical-align: middle; }
 .dynamic-fields { margin-top: 16px; }
-.dynamic-field-meta { display: flex; gap: 12px; margin-bottom: 6px; color: var(--text-color-secondary, #909399); font-size: 12px; }
-.range-warning { margin-top: 6px; color: var(--el-color-danger); font-size: 12px; }
+.dynamic-field-meta { display: flex; gap: 12px; margin-bottom: 6px; color: var(--cs-muted); font-size: 12px; }
+.range-warning { margin-top: 6px; color: var(--cs-danger); font-size: 12px; }
 .dynamic-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 </style>

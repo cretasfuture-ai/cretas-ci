@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CompatAlert, CompatDialog, CompatForm, CompatFormItem, CompatInput, CompatInputNumber, CompatOption, CompatSelect, CompatTag } from '@/components/compat';
-import { ElMessage } from 'element-plus';
+import { useQualityFeedback } from '../qualityFeedback';
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -37,6 +37,7 @@ import {
 } from './inspectionStage';
 
 const authStore = useAuthStore();
+const { notify } = useQualityFeedback();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
 const props = defineProps<{ analysisOnly?: boolean }>();
@@ -291,7 +292,7 @@ async function lookUpObject() {
     }
     selectedObject.value = result.data;
   } catch (error) {
-    if (request === objectRequest) ElMessage.error(error instanceof Error ? error.message : t('quality.inspectionStage.objectRequired'));
+    if (request === objectRequest) notify.error(error instanceof Error ? error.message : t('quality.inspectionStage.objectRequired'));
   } finally {
     if (request === objectRequest) lookingUpObject.value = false;
   }
@@ -516,7 +517,7 @@ async function loadData() {
       pagination.value.total = response.data.totalElements || 0;
       stageCounts.value = response.data.stageCounts ?? {};
     } else if (response.success === false) {
-      ElMessage.error(response.message || t('quality.inspections_list.message_c3179becd1a4'));
+      notify.error(response.message || t('quality.inspections_list.message_c3179becd1a4'));
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -620,7 +621,7 @@ function closeDynamicDialog(): void {
 }
 
 function onDynamicSubmitted(_response: DynamicQualitySubmitResponse): void {
-  ElMessage.success(t('quality.inspections_list.message_6831c3d43d0a'));
+  notify.success(t('quality.inspections_list.message_6831c3d43d0a'));
   closeDynamicDialog();
   void loadData();
 }
@@ -628,19 +629,19 @@ function onDynamicSubmitted(_response: DynamicQualitySubmitResponse): void {
 async function submitCreateForm() {
   if (submitting.value || !factoryId.value) return;
   if (entryIsProduction.value && !dialogForm.value.batchId) {
-    ElMessage.warning(t('quality.inspections_list.message_87aa4082ca86'));
+    notify.warning(t('quality.inspections_list.message_87aa4082ca86'));
     return;
   }
   if (!entryIsProduction.value && !selectedObject.value) {
-    ElMessage.warning(t('quality.inspectionStage.objectRequired'));
+    notify.warning(t('quality.inspectionStage.objectRequired'));
     return;
   }
   if (!entryIsProduction.value && !selectedStandard.value) {
-    ElMessage.warning(t('quality.inspectionStage.standardRequired'));
+    notify.warning(t('quality.inspectionStage.standardRequired'));
     return;
   }
   if (!dialogForm.value.sampleSize || dialogForm.value.sampleSize <= 0) {
-    ElMessage.warning(t('quality.inspections_list.message_c939073bafef'));
+    notify.warning(t('quality.inspections_list.message_c939073bafef'));
     return;
   }
   if (!balanceStatus.value.ok) {
@@ -648,11 +649,11 @@ async function submitCreateForm() {
     // duration:0 + showClose in main.ts) so user can't dismiss accidentally
     // while still reading the count. .warning auto-dismisses in 3s and the
     // 剩余 N 数字 was easy to miss.
-    ElMessage.error(balanceStatus.value.msg);
+    notify.error(balanceStatus.value.msg);
     return;
   }
   if (!dialogForm.value.result) {
-    ElMessage.warning(t('quality.inspections_list.message_2f97060a7ab2'));
+    notify.warning(t('quality.inspections_list.message_2f97060a7ab2'));
     return;
   }
   submitting.value = true;
@@ -681,14 +682,14 @@ async function submitCreateForm() {
       body
     );
     if (response.success) {
-      ElMessage.success(t('quality.inspections_list.message_17e4761576b7'));
+      notify.success(t('quality.inspections_list.message_17e4761576b7'));
       dialogVisible.value = false;
       loadData();
     } else {
-      ElMessage.error(response.message || t('quality.inspections_list.message_7e6a71efbf63'));
+      notify.error(response.message || t('quality.inspections_list.message_7e6a71efbf63'));
     }
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : t('quality.inspections_list.message_2bd59cb742b0'));
+    notify.error(error instanceof Error ? error.message : t('quality.inspections_list.message_2bd59cb742b0'));
   } finally {
     submitting.value = false;
   }
@@ -759,7 +760,7 @@ function registerDefect(row: TableRow) {
         <template #stage-cell="{ row }">{{ t(`quality.inspectionStage.${row.original.inspectionStage ?? 'UNASSIGNED'}`) }}</template>
         <template #batchNumber-cell="{ row }">{{ row.original.inspectionObjectNumber || row.original.batchNumber || '—' }}</template>
         <template #standardVersion-cell="{ row }">
-          <span class="block truncate" :title="readStandardVersions(row.original.standardSnapshot).join(' · ')">
+          <span class="block truncate" :title="readStandardVersions(row.original.standardSnapshot).join(' · ') || undefined">
             {{ readStandardVersions(row.original.standardSnapshot).join(' · ') || '—' }}
           </span>
         </template>
@@ -797,7 +798,7 @@ function registerDefect(row: TableRow) {
         :stats="footerStats"
         :loading="footerLoading"
         :show-export="false"
-        @ai-analyze="() => ElMessage.info({ message: `AI 分析 (待接 SmartBI): 分析当前质检${formatSummaryForAI(footerSummary)}`, duration: 8000, showClose: true })"
+        @ai-analyze="() => notify.info({ message: `AI 分析 (待接 SmartBI): 分析当前质检${formatSummaryForAI(footerSummary)}`, duration: 8000, showClose: true })"
       />
 
       <div class="pager">
@@ -1000,7 +1001,7 @@ function registerDefect(row: TableRow) {
 .sample-input-row > :first-child { flex: 1; }
 .object-exact-lookup { display: flex; gap: 8px; margin-top: 8px; }
 .object-exact-lookup > :first-child { flex: 1; }
-.object-error { display: block; margin-top: 6px; color: var(--el-color-danger); font-size: 12px; }
+.object-error { display: block; margin-top: 6px; color: var(--cs-danger); font-size: 12px; }
 .detail { display: grid; gap: var(--cs-space-3); margin: 0; }
 .mono { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .unnumbered, .detail dd.unnumbered { color: var(--cs-muted); white-space: nowrap; }

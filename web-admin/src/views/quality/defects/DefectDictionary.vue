@@ -180,7 +180,7 @@ async function save() {
 </script>
 
 <template>
-  <section v-loading="loading" class="cs-card dictionary-card">
+  <section :aria-busy="loading" class="cs-card dictionary-card">
     <div class="dictionary-toolbar">
       <CompatSelect v-model="processId" clearable :placeholder="t('quality.defectDictionary.allProcesses')" :aria-label="t('quality.defectDictionary.process')" class="dictionary-select">
         <CompatOption v-for="process in processes" :key="process.id" :label="process.name" :value="process.id" />
@@ -189,7 +189,7 @@ async function save() {
       <UButton v-if="canWrite" icon="i-lucide-plus" @click="openEdit(null)">{{ t('quality.defectDictionary.create') }}</UButton>
     </div>
     <CompatAlert v-if="listError" type="error" :title="listError" :closable="false" />
-    <CompatTable :data="rows" :empty-text="t('quality.defectDictionary.empty')">
+    <CompatTable :data="rows" :loading="loading" :empty-text="t('quality.defectDictionary.empty')">
       <CompatTableColumn prop="code" :label="t('quality.defectDictionary.code')" min-width="110" />
       <CompatTableColumn prop="name" :label="t('quality.defectDictionary.name')" min-width="135" />
       <CompatTableColumn prop="category" :label="t('quality.defectDictionary.category')" min-width="115" />
@@ -220,7 +220,7 @@ async function save() {
     </CompatTable>
   </section>
 
-  <section v-loading="statsLoading" class="cs-card dictionary-card">
+  <section :aria-busy="statsLoading" class="cs-card dictionary-card">
     <h3>{{ t('quality.defectDictionary.distribution') }}</h3>
     <div class="dictionary-toolbar">
       <label>{{ t('quality.defectDictionary.from') }} <input v-model="from" type="date" :max="to"></label>
@@ -230,7 +230,7 @@ async function save() {
       </UButton>
     </div>
     <CompatAlert v-if="statsError" type="error" :title="statsError" :closable="false" />
-    <CompatTable :data="distribution" :empty-text="t('quality.defectDictionary.empty')">
+    <CompatTable :data="distribution" :loading="statsLoading" :empty-text="t('quality.defectDictionary.empty')">
       <CompatTableColumn :label="t('quality.defectDictionary.process')">
         <template #default="{ row }: { row: DistributionRow }">
           {{ row.workProcessId ? processNames.get(row.workProcessId) ?? row.workProcessId : t('quality.defectDictionary.unknownProcess') }}

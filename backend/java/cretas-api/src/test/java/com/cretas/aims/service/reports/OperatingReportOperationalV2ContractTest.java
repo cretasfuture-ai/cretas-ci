@@ -264,4 +264,55 @@ class OperatingReportOperationalV2ContractTest {
         assertTrue(result.receipts().get(0).basis().contains("unavailable"));
         verifyNoInteractions(pb, qi);
     }
+
+    @Test
+    void blacklakeFullDomainsSplitPriceSensitiveLedgerAndReplaceProcurement() throws Exception {
+        var collector = new OperatingReportOperationalCollector();
+        var pb = mock(ProductionBatchRepository.class);
+        var qi = mock(QualityInspectionRepository.class);
+        var po = mock(PurchaseOrderRepository.class);
+        var ea = mock(EquipmentAlertRepository.class);
+        var ext = mock(com.cretas.aims.service.integration.ExternalIntegrationService.class);
+        var bl = mock(com.cretas.aims.client.BlacklakeMetricClient.class);
+
+        when(ext.hasActiveIntegration("LIUSHANMEN", com.cretas.aims.service.integration.ExternalSystem.BLACKLAKE))
+                .thenReturn(true);
+        when(bl.operationalSummary(eq("LIUSHANMEN"), any(), any()))
+                .thenReturn(new com.cretas.aims.client.BlacklakeMetricClient.OperationalSummary(
+                        "answered", "2026-12-25T00:04:50+00:00", false, 8, 299, 14, 33, 241, 0,
+                        BigDecimal.ZERO,
+                        List.of(new com.cretas.aims.client.BlacklakeMetricClient.UnitTotal("KG", new BigDecimal("73402.07"), BigDecimal.ZERO)),
+                        new com.cretas.aims.client.BlacklakeMetricClient.WorkOrderStats(459, 200, 100, 15, new BigDecimal("43.57")),
+                        new com.cretas.aims.client.BlacklakeMetricClient.FinishedReceiptStats(468,
+                                List.of(new com.cretas.aims.client.BlacklakeMetricClient.QtyByUnit("KG", new BigDecimal("5000")))),
+                        new com.cretas.aims.client.BlacklakeMetricClient.InventoryStats("2026-12-25", 22, 373, 235, 35, List.of()),
+                        new com.cretas.aims.client.BlacklakeMetricClient.ProcurementStats(67, 40, 27),
+                        new com.cretas.aims.client.BlacklakeMetricClient.SalesFulfillmentStats(124, 50, 3, new BigDecimal("800000"), new BigDecimal("500000")),
+                        new com.cretas.aims.client.BlacklakeMetricClient.BomStats(108, 42),
+                        new com.cretas.aims.client.BlacklakeMetricClient.PartnerLedgerStats(23, 30, new BigDecimal("297968.29"), BigDecimal.ZERO, new BigDecimal("12000"))
+                ));
+        when(ea.findByFactoryIdOrderByTriggeredAtDesc("LIUSHANMEN")).thenReturn(List.of());
+
+        ReflectionTestUtils.setField(collector, "productionBatches", pb);
+        ReflectionTestUtils.setField(collector, "qualityInspections", qi);
+        ReflectionTestUtils.setField(collector, "purchaseOrders", po);
+        ReflectionTestUtils.setField(collector, "equipmentAlerts", ea);
+        ReflectionTestUtils.setField(collector, "externalIntegrationService", ext);
+        ReflectionTestUtils.setField(collector, "blacklakeMetricClient", bl);
+
+        var result = collector.collect("LIUSHANMEN", DAY.minusDays(9), DAY);
+        // production, quality, procurement, blacklakeInventory, blacklakeFulfillment, blacklakeLedger, equipment = 7
+        assertEquals(7, result.sections().size());
+        var byId = result.sections().stream().collect(java.util.stream.Collectors.toMap(
+                OperatingReportSnapshot.Section::id, s -> s));
+        assertFalse(byId.get("production").priceSensitive());
+        assertFalse(byId.get("quality").priceSensitive());
+        assertFalse(byId.get("procurement").priceSensitive());
+        assertFalse(byId.get("blacklakeInventory").priceSensitive());
+        assertFalse(byId.get("blacklakeFulfillment").priceSensitive());
+        assertTrue(byId.get("blacklakeLedger").priceSensitive());
+        assertEquals(0, new BigDecimal("35").compareTo(byId.get("blacklakeInventory").metrics().get(3).value()));
+        assertEquals(0, new BigDecimal("67").compareTo(byId.get("procurement").metrics().get(0).value()));
+        verifyNoInteractions(pb, qi, po);
+    }
 }

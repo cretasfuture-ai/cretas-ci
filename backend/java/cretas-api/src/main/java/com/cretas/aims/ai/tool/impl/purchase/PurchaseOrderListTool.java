@@ -1,9 +1,12 @@
 package com.cretas.aims.ai.tool.impl.purchase;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
 import com.cretas.aims.ai.tool.FinanceReviewStatusGuard;
 import com.cretas.aims.ai.tool.StatusFilter;
 import com.cretas.aims.ai.tool.TimeRangeFilter;
+import com.cretas.aims.client.BlacklakeMetricClient;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import com.cretas.aims.dto.common.PageResponse;
 import com.cretas.aims.entity.enums.PurchaseOrderStatus;
 import com.cretas.aims.entity.inventory.PurchaseOrder;
@@ -33,6 +36,12 @@ public class PurchaseOrderListTool extends AbstractBusinessTool {
 
     @Autowired
     private BusinessRowScope rowScope;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -99,6 +108,14 @@ public class PurchaseOrderListTool extends AbstractBusinessTool {
                 ? null : PurchaseOrderStatus.valueOf(statusStr);
         LocalDate from = TimeRangeFilter.parseDate(params.get("startDate"), "startDate");
         LocalDate to = TimeRangeFilter.parseDate(params.get("endDate"), "endDate");
+        LocalDate blTo = to != null ? to : LocalDate.now();
+        LocalDate blFrom = from != null ? from : blTo.minusDays(29);
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "purchase_order", null, blFrom, blTo, "采购订单");
+        if (blacklake != null) {
+            return blacklake;
+        }
         boolean excludePendingFinanceReview = (from != null || to != null)
                 && !PermissionServiceImpl.canViewFinanceReview(access.role());
         PageResponse<PurchaseOrder> result = purchaseService.searchPurchaseOrdersForChat(factoryId, status, from, to,

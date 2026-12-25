@@ -26,7 +26,18 @@ router = APIRouter(prefix=PREFIX)
 class MetricBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     factory_id: str = Field(alias="factoryId", min_length=1, max_length=128)
-    metric: Literal["good", "defects", "defect_rate", "yield"]
+    metric: Literal[
+        "good",
+        "defects",
+        "defect_rate",
+        "yield",
+        "finished_receipt",
+        "stock",
+        "work_order",
+        "purchase_order",
+        "sale_order",
+        "bom_variance",
+    ]
     start_date: date = Field(alias="startDate")
     end_date: date = Field(alias="endDate")
     scope: Optional[Literal["finished", "process", "all_stages"]] = None
@@ -116,5 +127,12 @@ async def query_operational_summary(body: OperationalSummaryBody, request: Reque
             "nonzeroDefectRows": res.nonzero_defect_rows,
             "defectRatePct": res.defect_rate_pct,
             "unitTotals": res.unit_totals,
+            "workOrders": res.work_orders,
+            "finishedReceipts": res.finished_receipts,
+            "inventory": res.inventory,
+            "procurement": res.procurement,
+            "salesFulfillment": res.sales_fulfillment,
+            "bom": res.bom,
+            "partnerLedger": res.partner_ledger,
         },
     }

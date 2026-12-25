@@ -5,6 +5,9 @@ import java.time.LocalDate;
 import com.cretas.aims.ai.tool.TimeRangeFilter;
 import com.cretas.aims.ai.tool.StatusFilter;
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
+import com.cretas.aims.client.BlacklakeMetricClient;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import com.cretas.aims.dto.ai.IntentExecuteRequest;
 import com.cretas.aims.dto.common.PageResponse;
 import com.cretas.aims.entity.enums.SalesOrderStatus;
@@ -34,6 +37,8 @@ public class OrderListTool extends AbstractBusinessTool {
     @Autowired private com.cretas.aims.repository.CustomerRepository customerRepository;
     /** SEC-PERSON-GRANT-1202: customer:name:view_all (岗位或按人授权) 放开客户身份投影。 */
     @Autowired private com.cretas.aims.ai.tool.PersonalViewGrants personalViewGrants;
+    @Autowired(required = false) private ExternalIntegrationService externalIntegrationService;
+    @Autowired(required = false) private BlacklakeMetricClient blacklakeMetricClient;
 
     private static final int WIDENED_DAYS = 30;
 
@@ -126,6 +131,14 @@ public class OrderListTool extends AbstractBusinessTool {
         }
         if (from != null && to != null && from.isAfter(to)) {
             throw new IllegalArgumentException("订单开始日期不能晚于结束日期，请核对后重试。");
+        }
+        LocalDate blTo = to != null ? to : today;
+        LocalDate blFrom = from != null ? from : blTo.minusDays(29);
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "sale_order", null, blFrom, blTo, "销售订单");
+        if (blacklake != null) {
+            return blacklake;
         }
         SalesOrderStatus status = null;
         if (statusValue != null && !statusValue.isBlank()) {

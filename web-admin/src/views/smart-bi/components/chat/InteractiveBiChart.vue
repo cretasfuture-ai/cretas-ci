@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useI18n } from 'vue-i18n';
+import { i18n } from '@/i18n';
 import {
   buildChartCsv,
   compatibleChartTypes,
@@ -33,7 +33,7 @@ const emit = defineEmits<{
   (e: 'update:viewState', state: ChartViewState): void;
 }>();
 
-const { t } = useI18n();
+const t = (key: string): string => String(i18n.global.t(key));
 const containerRef = ref<HTMLElement | null>(null);
 const internalState = ref<ChartViewState>(
   props.viewState ? { ...props.viewState } : defaultChartViewState(props.chartConfig),

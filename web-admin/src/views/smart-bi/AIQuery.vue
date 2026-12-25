@@ -638,7 +638,9 @@ function renderRestoredCharts(messages: ChatMessage[]): void {
       if (message.role !== 'assistant' || answerTable(message.blocks)) continue;
       // 渲染会就地补 grid/label 等选项; 用副本渲染, 回读的消息保持与已存版本一致, 不触发回写。
       const copy = (chart: ChartConfig): ChartConfig => JSON.parse(JSON.stringify(chart)) as ChartConfig;
-      // 单图 chartConfig 由 <InteractiveBiChart> 自主挂载并响应交互; 仅多图继续走 renderChartFromConfig。
+      if (message.chartConfig && !usesInteractiveBiChart(message)) {
+        renderChartFromConfig(message.id, copy(message.chartConfig));
+      }
       message.charts?.forEach((chart, index) => renderChartFromConfig(`${message.id}__${index}`, copy(chart)));
     }
   });
@@ -1932,7 +1934,10 @@ async function tryJavaIntentChat(
       }
       msg.content = customerSafeAnswer(displayMessage);
       msg.loading = false;
-      // 单图 msg.chartConfig 由 <InteractiveBiChart> 自主渲染与交互。
+      if (msg.chartConfig && !usesInteractiveBiChart(msg)) {
+        const cfg = msg.chartConfig;
+        nextTick(() => renderChartFromConfig(assistantId, cfg));
+      }
       // P2: render the multi-chart stack (each into its own container id).
       if (msg.charts && msg.charts.length) {
         const cs = msg.charts;
@@ -2262,6 +2267,10 @@ function sendPage(message: ChatMessage, action: PageAction) {
   void sendMessage(label, undefined, { action, token: message.pagination.token, sessionId: message.pagination.sessionId });
 }
 
+function usesInteractiveBiChart(msg: ChatMessage): boolean {
+  return Boolean(msg.chartConfig?.option && (msg.chartConfig.biMeta || msg.source === 'bi_chart_followup'));
+}
+
 function handleBiChartFollowUp(question: string) {
   if (!question.trim()) return;
   inputQuery.value = question;
@@ -2521,6 +2530,7 @@ function startAnalysisStream(
       streamedChartKeys.add(key);
       if (!message.chartConfig) {
         message.chartConfig = chart;
+        if (!usesInteractiveBiChart(message)) added.push({ id: assistantId, chart });
       } else {
         message.charts ??= [];
         const index = message.charts.push(chart) - 1;
@@ -2745,7 +2755,9 @@ function startAnalysisStream(
               userMessageId: chatHistory.value[idx].userMessageId,
             };
             await nextTick();
-            // 单图 chartConfig 由 <InteractiveBiChart> 自主挂载并响应交互。
+            if (chart && !usesInteractiveBiChart(chatHistory.value[idx])) {
+              renderChartFromConfig(assistantId, chart);
+            }
           } else {
             chatHistory.value[idx] = {
               id: assistantId,
@@ -3802,8 +3814,8 @@ function handleKeydown(event: KeyboardEvent) {
                   </CompatButton>
                 </div>
 
-                <!-- 图表展示 (单图走 InteractiveBiChart，支持切换/排序/TopN/单位/下钻/导出；旧版 chart 兜底) -->
-                <div v-if="!answerTable(message.blocks) && message.chartConfig?.option" class="message-chart">
+                <!-- 图表展示 (BI 元数据图或追问改图走 InteractiveBiChart；旧版/上传图保持 renderChartFromConfig 与 .chart-container) -->
+                <div v-if="!answerTable(message.blocks) && usesInteractiveBiChart(message)" class="message-chart">
                   <InteractiveBiChart
                     :chart-config="(message.chartConfig as BiChartConfig)"
                     :view-state="message.chartViewState"
@@ -3811,7 +3823,7 @@ function handleKeydown(event: KeyboardEvent) {
                     @follow-up="handleBiChartFollowUp"
                   />
                 </div>
-                <div v-else-if="!answerTable(message.blocks) && message.chart" class="message-chart">
+                <div v-else-if="!answerTable(message.blocks) && ((message.chartConfig && message.chartConfig.option) || message.chart)" class="message-chart">
                   <div :id="`chart-${message.id}`" class="chart-container"></div>
                 </div>
                 <!-- Chart Insight for single-chart message (bar/line/pie wired; exotic→null→renders nothing) -->

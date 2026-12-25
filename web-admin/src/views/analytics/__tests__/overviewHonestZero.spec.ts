@@ -32,27 +32,27 @@ vi.mock('@/store/modules/permission', () => ({
 vi.mock('@/api/request', () => ({ get: (...a: unknown[]) => apiGet(...a) }));
 vi.mock('@/api/smartbi/common', () => ({ pythonFetch: (...a: unknown[]) => pythonFetchMock(...a) }));
 
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 const elMessageError = vi.fn();
 const elMessageWarning = vi.fn();
-vi.mock('element-plus', () => ({
-  ElMessage: { error: (...a: unknown[]) => elMessageError(...a), warning: (...a: unknown[]) => elMessageWarning(...a) },
+vi.mock('@/views/analytics/analyticsFeedback', () => ({
+  useAnalyticsFeedback: () => ({
+    notify: {
+      success: vi.fn(),
+      error: (...a: unknown[]) => elMessageError(...a),
+      warning: (...a: unknown[]) => elMessageWarning(...a),
+      info: vi.fn(),
+    },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 
 import AnalyticsOverview from '../index.vue';
 
 const stubs = {
-  'el-card': { template: '<div class="el-card"><slot name="header" /><slot /></div>' },
-  'el-row': { template: '<div><slot /></div>' },
-  'el-col': { template: '<div><slot /></div>' },
-  'el-button': { template: '<button><slot /></button>' },
-  'el-icon': { template: '<i><slot /></i>' },
-  'el-alert': { props: ['title', 'type'], template: '<div class="el-alert" :data-type="type">{{ title }}<slot /></div>' },
-  // ⚠️ 不渲染默认插槽: el-table-column 的默认插槽是**作用域插槽**(`{ row }`),
-  //    照搬 `<slot />` 会让 row 为 undefined, 渲染期抛错 → 组件停在上一帧,
-  //    所有断言都读到过期 DOM。这是仪器的坑, 不是被测组件的。
-  //    Top5 表格不在本 spec 的断言范围内, 直接不渲染它的内容。
-  'el-table': { template: '<div class="el-table" />' },
-  'el-table-column': { template: '<div />' },
+  ...nuxtPilotStubs,
   'router-link': { template: '<a><slot /></a>' },
 };
 
@@ -232,7 +232,7 @@ describe('餐饮租户概览 —— 暂不可用', () => {
   it('明确提示暂不可用, 不渲染任何指标卡 (⛔ 不印 0)', async () => {
     const wrapper = await mountView();
 
-    expect(wrapper.find('.el-alert').text()).toContain('餐饮运营概览暂不可用');
+    expect(wrapper.find('[role="alert"]').text()).toContain('餐饮运营概览暂不可用');
     expect(wrapper.find('[data-stat]').exists()).toBe(false);
   });
 

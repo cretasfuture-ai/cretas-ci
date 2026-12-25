@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { ElMessage } from 'element-plus';
+import { useProductionFeedback } from '../productionFeedback';
+const { notify } = useProductionFeedback();
 import { useT } from '@/i18n-pilot/useT';
 import { get } from '@/api/request';
 import { listActiveSuppliers } from '@/api/supplierManagement';
@@ -69,7 +70,7 @@ async function save() {
       })),
     });
     if (!response.success || !response.data) throw new Error(response.message);
-    ElMessage.success(t('production.outsource.saved'));
+    notify.success(t('production.outsource.saved'));
     emit('created', response.data);
   } catch (error) {
     saveError.value = error instanceof Error && error.message ? error.message : t('production.outsource.createError');

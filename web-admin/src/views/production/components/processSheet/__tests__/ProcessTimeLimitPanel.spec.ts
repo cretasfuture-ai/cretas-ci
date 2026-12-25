@@ -23,6 +23,15 @@ import { setExplicitLocale } from '@/i18n/preferences';
 
 /** 缺口 14 工序时限面板: 断言打在发出去的请求和按钮的有无上。 */
 const state = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+const feedbackMock = vi.hoisted(() => ({
+  notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+  confirmBox: vi.fn().mockResolvedValue('confirm'),
+  alertBox: vi.fn().mockResolvedValue('confirm'),
+  promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+}));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => feedbackMock,
+}));
 vi.mock('@/api/request', () => ({
   get: (...args: unknown[]) => state.get(...args),
   post: (...args: unknown[]) => state.post(...args),
@@ -237,7 +246,7 @@ describe('ProcessTimeLimitPanel', () => {
   });
 
   it('要登记解冻: 确认后发 START/THAW, 然后刷新', async () => {
-    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never);
+    const confirm = feedbackMock.confirmBox.mockResolvedValue('confirm' as never);
     state.get.mockResolvedValue(ok([status({
       state: 'START_MISSING', deadlineAt: null, remainingMinutes: null, reason: '还没有登记开始解冻，不能投料',
     })]));
@@ -253,7 +262,7 @@ describe('ProcessTimeLimitPanel', () => {
   });
 
   it('解冻确认框点取消: 不发登记', async () => {
-    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel');
+    feedbackMock.confirmBox.mockRejectedValue('cancel');
     state.get.mockResolvedValue(ok([status({ state: 'START_MISSING', deadlineAt: null, remainingMinutes: null })]));
     const wrapper = mountPanel();
     await flushPromises();

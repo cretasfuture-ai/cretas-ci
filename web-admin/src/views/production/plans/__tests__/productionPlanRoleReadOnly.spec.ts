@@ -9,6 +9,14 @@ import Plans from '../list.vue';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), sales: '-', finance: '-',
   customerFailure: false, customerMalformed: false }));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/api/request', () => ({ get: mocks.get, post: mocks.post, put: mocks.put, default: { get: mocks.get, post: mocks.post } }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006', user: {}, isAuthenticated: true }) }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => reactive({

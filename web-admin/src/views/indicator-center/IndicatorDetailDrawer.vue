@@ -1,5 +1,5 @@
 <template>
-  <el-drawer
+  <CompatDrawer
     v-model="visible"
     :title="drawerTitle"
     direction="rtl"
@@ -8,67 +8,67 @@
     @close="onClose"
   >
     <div v-if="loading" class="loading-block">
-      <el-skeleton :rows="6" animated />
+      <CompatSkeleton :rows="6" />
     </div>
 
     <div v-else-if="loadError" class="error-block">
-      <el-result
+      <CompatResult
         icon="error"
         :title="'加载失败'"
         :sub-title="loadError"
       >
         <template #extra>
-          <el-button type="primary" @click="loadDetail">重试</el-button>
+          <CompatButton type="primary" @click="loadDetail">重试</CompatButton>
         </template>
-      </el-result>
+      </CompatResult>
     </div>
 
     <div v-else-if="detail" class="detail-content">
       <!-- 顶部: 基础信息 + 操作 -->
       <div class="meta-section">
-        <el-descriptions :column="2" border size="small">
-          <el-descriptions-item label="编码">
+        <CompatDescriptions :column="2" border size="small">
+          <CompatDescriptionsItem label="编码">
             <code class="code-text">{{ detail.code }}</code>
-          </el-descriptions-item>
-          <el-descriptions-item label="分类">
-            <el-tag size="small">{{ categoryText(detail.category) }}</el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="单位">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="分类">
+            <CompatTag size="small">{{ categoryText(detail.category) }}</CompatTag>
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="单位">
             {{ detail.unit || '—' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="状态">
-            <el-tag :type="detail.isActive ? 'success' : 'info'" size="small">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="状态">
+            <CompatTag :type="detail.isActive ? 'success' : 'info'" size="small">
               {{ detail.isActive ? '启用' : '停用' }}
-            </el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="计算策略">
+            </CompatTag>
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="计算策略">
             {{ strategyText(detail.computeStrategy) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="缓存 TTL">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="缓存 TTL">
             {{ detail.cacheTtlSeconds ? `${detail.cacheTtlSeconds} 秒` : '—' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="说明" :span="2">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="说明" :span="2">
             {{ detail.description || '—' }}
-          </el-descriptions-item>
-        </el-descriptions>
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
 
         <div class="action-bar">
-          <el-button
+          <CompatButton
             v-if="canRecompute"
             type="primary"
             :loading="recomputing"
-            :icon="Refresh"
+            icon="i-lucide-refresh-cw"
             @click="onRecompute"
           >
             强制重算
-          </el-button>
-          <el-button :icon="Refresh" @click="refreshDrawer">刷新</el-button>
+          </CompatButton>
+          <CompatButton icon="i-lucide-refresh-cw" @click="refreshDrawer">刷新</CompatButton>
         </div>
 
         <div v-if="formulaDefinition" class="formula-panel" data-testid="formula-basis">
           <div class="formula-panel-header">
             <span class="section-title">业务口径</span>
-            <el-tag size="small" type="success">{{ formulaDefinition.sourceLabel }}</el-tag>
+            <CompatTag size="small" type="success">{{ formulaDefinition.sourceLabel }}</CompatTag>
           </div>
           <div class="formula-line"><span class="formula-label">计算公式</span>{{ formulaDefinition.formula }}</div>
           <div class="formula-note">{{ formulaDefinition.basisNote }}；历史表格保留所选期间的旧口径记录，图表仅使用本页当前口径记录。</div>
@@ -76,12 +76,12 @@
 
         <div v-if="isActualFlowMetric" class="period-selector" data-testid="period-selector">
           <span class="period-label">统计期间</span>
-          <el-radio-group v-model="periodPreset" size="small">
-            <el-radio-button label="today">今天</el-radio-button>
-            <el-radio-button label="month">本月</el-radio-button>
-            <el-radio-button label="custom">自定义</el-radio-button>
-          </el-radio-group>
-          <el-date-picker
+          <CompatRadioGroup v-model="periodPreset" size="small">
+            <CompatRadioButton label="today">今天</CompatRadioButton>
+            <CompatRadioButton label="month">本月</CompatRadioButton>
+            <CompatRadioButton label="custom">自定义</CompatRadioButton>
+          </CompatRadioGroup>
+          <CompatDatePicker
             v-if="periodPreset === 'custom'"
             v-model="customPeriodRange"
             type="daterange"
@@ -97,7 +97,7 @@
       </div>
 
       <!-- 当前值 + 阈值色带 -->
-      <el-card class="section-card" shadow="never">
+      <UCard class="section-card">
         <template #header>
           <span class="section-title">当前指标值</span>
         </template>
@@ -122,26 +122,26 @@
         >
           使用当前成本快照计算，不代表历史成本还原；成本未完整覆盖时不出值。
         </p>
-      </el-card>
+      </UCard>
 
       <!-- 历史快照 -->
-      <el-card class="section-card" shadow="never">
+      <UCard class="section-card">
         <template #header>
           <div class="section-header-flex">
             <span class="section-title">{{ isActualFlowMetric ? '所选期间的计算记录' : '历史趋势' }}</span>
-            <el-radio-group v-model="historyView" size="small">
-              <el-radio-button label="chart">图表</el-radio-button>
-              <el-radio-button label="table">表格</el-radio-button>
-            </el-radio-group>
+            <CompatRadioGroup v-model="historyView" size="small">
+              <CompatRadioButton label="chart">图表</CompatRadioButton>
+              <CompatRadioButton label="table">表格</CompatRadioButton>
+            </CompatRadioGroup>
           </div>
         </template>
 
         <div v-if="versionsLoading" class="loading-block">
-          <el-skeleton :rows="3" animated />
+          <CompatSkeleton :rows="3" />
         </div>
 
-        <el-alert v-else-if="versionsError" :title="versionsError" type="error" :closable="false" />
-        <el-empty
+        <CompatAlert v-else-if="versionsError" :title="versionsError" type="error" :closable="false" />
+        <CompatEmpty
           v-else-if="versions.length === 0"
           :image-size="60"
           :description="isActualFlowMetric ? '该统计期间暂无计算记录' : '暂无历史快照'"
@@ -163,7 +163,7 @@
           />
 
           <!-- 表格视图 (始终可切换, 数据少时默认显示) -->
-          <el-table
+          <CompatTable
             v-show="historyView === 'table' || chartVersions.length <= 5"
             :data="versions"
             size="small"
@@ -171,47 +171,47 @@
             stripe
             max-height="320"
           >
-            <el-table-column prop="computedAt" label="计算时间" min-width="160">
+            <CompatTableColumn prop="computedAt" label="计算时间" min-width="160">
               <template #default="{ row }">
                 {{ formatDateTime(row.computedAt) }}
               </template>
-            </el-table-column>
-            <el-table-column prop="periodStart" label="期间起" min-width="100">
+            </CompatTableColumn>
+            <CompatTableColumn prop="periodStart" label="期间起" min-width="100">
               <template #default="{ row }">
                 {{ row.periodStart }}
               </template>
-            </el-table-column>
-            <el-table-column prop="periodEnd" label="期间止" min-width="100">
+            </CompatTableColumn>
+            <CompatTableColumn prop="periodEnd" label="期间止" min-width="100">
               <template #default="{ row }">
                 {{ row.periodEnd }}
               </template>
-            </el-table-column>
-            <el-table-column prop="value" label="数值" min-width="100" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn prop="value" label="数值" min-width="100" align="right">
               <template #default="{ row }">
                 <span class="version-value">{{ formatValue(row.value) }}</span>
               </template>
-            </el-table-column>
-            <el-table-column v-if="isActualFlowMetric" label="计算口径" min-width="180">
+            </CompatTableColumn>
+            <CompatTableColumn v-if="isActualFlowMetric" label="计算口径" min-width="180">
               <template #default="{ row }">
                 {{ formulaSourceText(row.computeSource) }}
               </template>
-            </el-table-column>
-            <el-table-column prop="alertLevel" label="告警" min-width="80" align="center">
+            </CompatTableColumn>
+            <CompatTableColumn prop="alertLevel" label="告警" min-width="80" align="center">
               <template #default="{ row }">
-                <el-tag
+                <CompatTag
                   v-if="row.alertLevel"
                   :type="alertTagType(row.alertLevel)"
                   size="small"
                   effect="dark"
                 >
                   {{ alertLevelText(row.alertLevel) }}
-                </el-tag>
+                </CompatTag>
                 <span v-else class="muted">—</span>
               </template>
-            </el-table-column>
-          </el-table>
+            </CompatTableColumn>
+          </CompatTable>
 
-          <el-pagination
+          <CompatPagination
             v-if="versionsTotal > pageSize"
             class="version-pagination"
             small
@@ -223,9 +223,9 @@
             @current-change="onPageChange"
           />
         </div>
-      </el-card>
+      </UCard>
     </div>
-  </el-drawer>
+  </CompatDrawer>
 </template>
 
 <script setup lang="ts">
@@ -235,8 +235,24 @@
  * v-model:visible 控制开关. props.code 切换时自动 reload.
  */
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue';
-import { ElMessage } from 'element-plus';
-import { Refresh } from '@element-plus/icons-vue';
+import { useIndicatorCenterFeedback } from './indicatorCenterFeedback';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDrawer,
+  CompatEmpty,
+  CompatPagination,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatResult,
+  CompatSkeleton,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
 import echarts from '@/utils/echarts';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useChartInsight } from '@/composables/useChartInsight';
@@ -271,6 +287,7 @@ const emit = defineEmits<{
 }>();
 
 const permissionStore = usePermissionStore();
+const { notify } = useIndicatorCenterFeedback();
 const canRecompute = computed(() => permissionStore.canWrite('analytics'));
 
 const visible = computed({
@@ -564,14 +581,14 @@ async function onRecompute() {
     currentValueData.value = result;
     valueError.value = null;
     if (result.status === 'FAILED') {
-      ElMessage.error('指标重算失败，请检查数据源后重试');
+      notify.error('指标重算失败，请检查数据源后重试');
       return;
     }
     if (result.status !== 'AVAILABLE' || result.value == null || !Number.isFinite(result.value)) {
-      ElMessage.warning(result.status === 'NO_DATA' ? '暂无业务数据，未生成新的计算快照' : '暂无可用计算结果');
+      notify.warning(result.status === 'NO_DATA' ? '暂无业务数据，未生成新的计算快照' : '暂无可用计算结果');
       return;
     }
-    ElMessage.success(`重算完成: ${result.value ?? '—'}`);
+    notify.success(`重算完成: ${result.value ?? '—'}`);
     if (!isCurrent()) return;
     emit('recomputed', props.code);
     // 重新加载详情 + 历史 (新增了一条 version)
@@ -745,7 +762,7 @@ function alertColor(level: AlertLevel): string {
     case 'GREEN': return '#67c23a';
     case 'YELLOW': return '#e6a23c';
     case 'RED': return '#f56c6c';
-    default: return '#909399';
+    default: return 'var(--cs-muted)';
   }
 }
 

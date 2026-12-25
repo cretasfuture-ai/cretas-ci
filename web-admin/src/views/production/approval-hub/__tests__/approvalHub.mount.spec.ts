@@ -26,6 +26,14 @@ import ElementPlus from 'element-plus';
 const mockRoute: { query: Record<string, unknown> } = { query: { tab: 'approval' } };
 const routerReplace = vi.fn();
 
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('vue-router', () => ({
   useRoute: () => mockRoute,
   useRouter: () => ({ replace: routerReplace, push: vi.fn() }),

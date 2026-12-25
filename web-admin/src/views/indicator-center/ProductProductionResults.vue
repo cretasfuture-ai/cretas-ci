@@ -2,6 +2,13 @@
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { incompleteCost, costReasons } from '@/views/production-analytics/costSummaryTotal';
 import { useRouter } from 'vue-router';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatEmpty,
+  CompatTable,
+  CompatTableColumn,
+} from '@/components/compat';
 import { usePermissionStore } from '@/store/modules/permission';
 import { getProductProductionMetrics, type ProductProductionMetrics, type ProductProductionResult } from '@/api/productProductionMetrics';
 import { isValidPeriod, type ActualFlowPeriod } from './actualFlowPeriod';
@@ -85,26 +92,26 @@ onBeforeUnmount(() => { alive = false; ++sequence; });
 </script>
 
 <template>
-  <el-card class="product-production-results" shadow="never" data-testid="product-production-results">
-    <template #header><div class="results-header"><span>按成品查看本期结果</span><el-button size="small" :loading="loading" @click="load">刷新成品结果</el-button></div></template>
+  <UCard class="product-production-results" data-testid="product-production-results">
+    <template #header><div class="results-header"><span>按成品查看本期结果</span><CompatButton size="small" :loading="loading" @click="load">刷新成品结果</CompatButton></div></template>
     <p class="results-period">统计期间：{{ periodLabel }}</p>
     <p class="results-note">按完工日期统计，盒、袋等沿用生产时固定的重量。联产时，本成品产出公斤数÷同计划全部新鲜原料公斤数为贡献出成率，各成品贡献相加才是计划总出成率；共享投入只计一次，成本沿用正式结单分摊。缺少完整报工、质量计数或成本时显示“待补数据”。</p>
     <div v-if="loading" role="status">正在读取成品经营结果…</div>
-    <el-alert v-else-if="error" :title="error" type="error" :closable="false"><el-button size="small" @click="load">重试</el-button></el-alert>
-    <el-alert v-else-if="notice" :title="notice" type="warning" :closable="false" />
-    <el-empty v-else-if="!products.length" description="该期间没有已完工且已结单的成品批次" />
-    <el-alert v-if="products.length && costWarning" type="warning" :closable="false" :title="costWarning" />
-    <el-table v-if="products.length" :data="products" :row-key="rowKey" :expand-row-keys="expandedRows" size="small" stripe>
-      <el-table-column type="expand" width="40"><template #default="{ row }"><div class="batch-links"><span>本行来源批次：</span><el-button v-for="batch in row.batchNumbers" :key="batch" link type="primary" @click="openTrace(batch)">{{ batch }} · 查看追溯</el-button></div></template></el-table-column>
-      <el-table-column prop="productName" label="成品" min-width="190" />
-      <el-table-column prop="batchCount" label="完工批次" width="90" />
-      <el-table-column label="实际出成率" min-width="110"><template #default="{ row }">{{ number(row.yieldRate) }}{{ row.yieldRate == null ? '' : '%' }}</template></el-table-column>
-      <el-table-column label="生产良品率" min-width="110"><template #default="{ row }">{{ number(row.goodOutputRate) }}{{ row.goodOutputRate == null ? '' : '%' }}</template></el-table-column>
-      <el-table-column label="完整成本（元）" min-width="130"><template #default="{ row }">{{ row.costMasked ? '权限隐藏' : number(row.totalCost) }}<div v-if="!row.costMasked && row.costComplete === false">{{ incompleteCost(row) }}</div></template></el-table-column>
-      <el-table-column label="每公斤合格品成本（元）" min-width="170"><template #default="{ row }">{{ row.costMasked ? '权限隐藏' : number(row.unitCost) }}</template></el-table-column>
-      <el-table-column label="来源" width="100"><template #default="{ row }"><el-button link type="primary" @click="toggleBatches(row)">查看批次</el-button></template></el-table-column>
-    </el-table>
-  </el-card>
+    <CompatAlert v-else-if="error" :title="error" type="error" :closable="false"><CompatButton size="small" @click="load">重试</CompatButton></CompatAlert>
+    <CompatAlert v-else-if="notice" :title="notice" type="warning" :closable="false" />
+    <CompatEmpty v-else-if="!products.length" description="该期间没有已完工且已结单的成品批次" />
+    <CompatAlert v-if="products.length && costWarning" type="warning" :closable="false" :title="costWarning" />
+    <CompatTable v-if="products.length" :data="products" :row-key="rowKey" :expand-row-keys="expandedRows" size="small" stripe>
+      <CompatTableColumn type="expand" width="40"><template #default="{ row }"><div class="batch-links"><span>本行来源批次：</span><CompatButton v-for="batch in row.batchNumbers" :key="batch" link type="primary" @click="openTrace(batch)">{{ batch }} · 查看追溯</CompatButton></div></template></CompatTableColumn>
+      <CompatTableColumn prop="productName" label="成品" min-width="190" />
+      <CompatTableColumn prop="batchCount" label="完工批次" width="90" />
+      <CompatTableColumn label="实际出成率" min-width="110"><template #default="{ row }">{{ number(row.yieldRate) }}{{ row.yieldRate == null ? '' : '%' }}</template></CompatTableColumn>
+      <CompatTableColumn label="生产良品率" min-width="110"><template #default="{ row }">{{ number(row.goodOutputRate) }}{{ row.goodOutputRate == null ? '' : '%' }}</template></CompatTableColumn>
+      <CompatTableColumn label="完整成本（元）" min-width="130"><template #default="{ row }">{{ row.costMasked ? '权限隐藏' : number(row.totalCost) }}<div v-if="!row.costMasked && row.costComplete === false">{{ incompleteCost(row) }}</div></template></CompatTableColumn>
+      <CompatTableColumn label="每公斤合格品成本（元）" min-width="170"><template #default="{ row }">{{ row.costMasked ? '权限隐藏' : number(row.unitCost) }}</template></CompatTableColumn>
+      <CompatTableColumn label="来源" min-width="140"><template #default="{ row }"><CompatButton link type="primary" @click="toggleBatches(row)">查看批次</CompatButton><div v-if="expandedRows.includes(rowKey(row))" class="batch-links-inline"><CompatButton v-for="batch in row.batchNumbers" :key="batch" link type="primary" @click="openTrace(batch)">{{ batch }}</CompatButton></div></template></CompatTableColumn>
+    </CompatTable>
+  </UCard>
 </template>
 
 <style scoped>

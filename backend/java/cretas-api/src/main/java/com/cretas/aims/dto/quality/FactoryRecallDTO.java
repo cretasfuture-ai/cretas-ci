@@ -294,4 +294,73 @@ public final class FactoryRecallDTO {
         private String transactionNumber;
         private String approvalStatus;
     }
+
+    /** Strictly read-only downstream lineage preview anchored on one raw material batch. */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class MaterialBatchRecallPreview {
+        private MaterialBatchBrief materialBatch;
+        private List<MaterialImpactedProductionBatch> productionBatches;
+        private List<MaterialImpactedFinishedBatch> finishedBatches;
+        private List<MaterialImpactedShipment> shipments;
+        private com.cretas.aims.dto.traceability.TraceabilityDTO.LineageCompleteness completeness;
+        private com.cretas.aims.dto.supplyimpact.SupplyImpactBoxExposure boxExposure;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class MaterialBatchBrief {
+        private String id;
+        private String batchNumber;
+        private String materialName;
+        private String ownership;
+        private String status;
+        private BigDecimal remainingQuantity;
+        private String unit;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class MaterialImpactedProductionBatch {
+        private String id;
+        private String batchNumber;
+        private String productName;
+        private LocalDateTime eventTime;
+        private Boolean resolved;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class MaterialImpactedFinishedBatch {
+        private String id;
+        private String batchNumber;
+        private String productName;
+        private MatchBasis basis;
+        private String reason;
+        private BigDecimal quantity;
+        private String unit;
+        private Boolean resolved;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class MaterialImpactedShipment {
+        private String id;
+        private String shipmentNumber;
+        private String customerName;
+        private Double quantity;
+        private String unit;
+        private LocalDateTime eventTime;
+        private Boolean resolved;
+    }
 }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { CompatButton, CompatDatePicker, CompatEmpty, CompatTabPane, CompatTable, CompatTableColumn, CompatTabs } from '@/components/compat';
 import { ref, onMounted, onBeforeUnmount, computed } from 'vue';
-import { ElMessage } from 'element-plus';
-import { Refresh } from '@element-plus/icons-vue';
+import { useProductionFeedback } from '@/views/production/productionFeedback';
+const { notify } = useProductionFeedback();
 import echarts from '@/utils/echarts';
 import { getEfficiencyDashboard, type KPIItem, type EfficiencyDashboard } from '@/api/productionAnalytics';
 import { useAuthStore } from '@/store/modules/auth';
@@ -39,10 +40,10 @@ async function loadBudgetVsActual() {
           : item.actualLaborCost,
       }));
     } else {
-      ElMessage.warning(res.message || '加载预算数据失败');
+      notify.warning(res.message || '加载预算数据失败');
     }
   } catch (e: unknown) {
-    if (!(e as { actionHint?: unknown })?.actionHint) ElMessage.error('加载预算 vs 实际数据失败');
+    if (!(e as { actionHint?: unknown })?.actionHint) notify.error('加载预算 vs 实际数据失败');
     console.error(e);
   } finally {
     budgetLoading.value = false;
@@ -86,10 +87,10 @@ async function loadData() {
       dashboard.value = res.data;
       renderCharts();
     } else {
-      ElMessage.warning(res.message || '加载失败');
+      notify.warning(res.message || '加载失败');
     }
   } catch (e: unknown) {
-    if (!(e as { actionHint?: unknown })?.actionHint) ElMessage.error('加载人效分析数据失败');
+    if (!(e as { actionHint?: unknown })?.actionHint) notify.error('加载人效分析数据失败');
     console.error(e);
   } finally {
     loading.value = false;
@@ -266,7 +267,7 @@ function renderHeatmapChart() {
 
 // chart audit P1-4: per-chart hasData computeds (mirror P1-3 in
 // ProductionAnalysis.vue). Empty echarts skeleton is replaced by
-// <el-empty> "该期暂无XX数据" so users distinguish "no data" from "broken".
+// <CompatEmpty> "该期暂无XX数据" so users distinguish "no data" from "broken".
 
 const hasEffTrendData = computed(() => {
   const data = dashboard.value?.dailyTrend ?? [];
@@ -408,14 +409,14 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="efficiency-analysis">
-    <el-tabs v-model="activeMainTab" @tab-change="onMainTabChange" style="margin-bottom: 0;">
-      <el-tab-pane label="人效分析" name="efficiency">
-        <div v-loading="loading">
+    <CompatTabs v-model="activeMainTab" @tab-change="(tab) => onMainTabChange(String(tab))" style="margin-bottom: 0;">
+      <CompatTabPane label="人效分析" name="efficiency">
+        <div :aria-busy="loading ? 'true' : undefined">
     <!-- 顶部控件 -->
     <div class="toolbar">
       <h2 class="page-title">人效分析</h2>
       <div class="toolbar-actions">
-        <el-date-picker
+        <CompatDatePicker
           v-model="dateRange"
           type="daterange"
           range-separator="至"
@@ -426,7 +427,7 @@ onBeforeUnmount(() => {
           @change="onDateChange"
           style="width: 280px"
         />
-        <el-button :icon="Refresh" @click="loadData" circle />
+        <CompatButton icon="i-lucide-refresh-cw" @click="loadData" circle />
       </div>
     </div>
 
@@ -451,28 +452,28 @@ onBeforeUnmount(() => {
       <div class="chart-card">
         <div class="chart-title">人效趋势</div>
         <div v-show="hasEffTrendData" ref="trendChartRef" class="chart-body" />
-        <el-empty v-if="!hasEffTrendData" description="该期暂无人效数据" :image-size="80" class="chart-empty" />
+        <CompatEmpty v-if="!hasEffTrendData" description="该期暂无人效数据" :image-size="80" class="chart-empty" />
         <!-- Insight: LINE TREND (factory, xDim:time, yMetric:quantity/efficiency) -->
         <ChartInsight :insight="effTrendInsight" :loading="effTrendInsightLoading" depth="detailed" />
       </div>
       <div class="chart-card">
         <div class="chart-title">员工人效排名 (Top 15)</div>
         <div v-show="hasRankingData" ref="rankingChartRef" class="chart-body" />
-        <el-empty v-if="!hasRankingData" description="该期暂无员工排名数据" :image-size="80" class="chart-empty" />
+        <CompatEmpty v-if="!hasRankingData" description="该期暂无员工排名数据" :image-size="80" class="chart-empty" />
         <!-- Insight: BAR RANKING (factory, xDim:category, yMetric:quantity) -->
         <ChartInsight :insight="effRankingInsight" :loading="effRankingInsightLoading" depth="detailed" />
       </div>
       <div class="chart-card">
         <div class="chart-title">产品工时分布</div>
         <div v-show="hasHoursData" ref="hoursChartRef" class="chart-body" />
-        <el-empty v-if="!hasHoursData" description="该期暂无工时数据" :image-size="80" class="chart-empty" />
+        <CompatEmpty v-if="!hasHoursData" description="该期暂无工时数据" :image-size="80" class="chart-empty" />
         <!-- Insight: BAR RANKING (factory, xDim:category, yMetric:quantity/minutes) -->
         <ChartInsight :insight="effHoursInsight" :loading="effHoursInsightLoading" depth="detailed" />
       </div>
       <div class="chart-card">
         <div class="chart-title">员工 × 工序 热力图</div>
         <div v-show="hasHeatmapData" ref="heatmapChartRef" class="chart-body" />
-        <el-empty v-if="!hasHeatmapData" description="该期暂无员工×工序数据" :image-size="80" class="chart-empty" />
+        <CompatEmpty v-if="!hasHeatmapData" description="该期暂无员工×工序数据" :image-size="80" class="chart-empty" />
         <!-- Insight: HEATMAP — SKIPPED (exotic chart type, no insight family) -->
       </div>
     </div>
@@ -480,57 +481,57 @@ onBeforeUnmount(() => {
     <!-- 排名表格 -->
     <div class="detail-section" v-if="rankingTable.length">
       <h3>员工人效排名</h3>
-      <el-table empty-text="暂无数据" :data="rankingTable" stripe border size="small" style="width: 100%">
-        <el-table-column prop="rank" label="排名" width="60" align="center" />
-        <el-table-column prop="workerName" label="员工姓名" min-width="120" />
-        <el-table-column prop="totalOutput" label="总产出" width="100" align="right" />
-        <el-table-column prop="totalHours" label="总工时(h)" width="100" align="right" />
-        <el-table-column prop="efficiency" label="人效(产出/h)" width="120" align="right">
+      <CompatTable empty-text="暂无数据" :data="rankingTable" stripe border size="small" style="width: 100%">
+        <CompatTableColumn prop="rank" label="排名" width="60" align="center" />
+        <CompatTableColumn prop="workerName" label="员工姓名" min-width="120" />
+        <CompatTableColumn prop="totalOutput" label="总产出" width="100" align="right" />
+        <CompatTableColumn prop="totalHours" label="总工时(h)" width="100" align="right" />
+        <CompatTableColumn prop="efficiency" label="人效(产出/h)" width="120" align="right">
           <template #default="{ row }">
             <span :style="{ color: row.efficiency >= 10 ? 'var(--cs-success)' : row.efficiency >= 5 ? 'var(--cs-warning)' : 'var(--cs-danger)', fontWeight: 600 }">
               {{ row.efficiency }}
             </span>
           </template>
-        </el-table-column>
-        <el-table-column prop="yieldRate" label="良率(%)" width="90" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="yieldRate" label="良率(%)" width="90" align="center">
           <template #default="{ row }">{{ row.yieldRate }}%</template>
-        </el-table-column>
-        <el-table-column prop="workDays" label="出勤天数" width="90" align="center" />
-      </el-table>
+        </CompatTableColumn>
+        <CompatTableColumn prop="workDays" label="出勤天数" width="90" align="center" />
+      </CompatTable>
     </div>
 
     <!-- 空状态 -->
-    <el-empty v-if="!loading && !dashboard?.kpis?.length" description="暂无人效数据，请先提交生产报工和工时记录" />
+    <CompatEmpty v-if="!loading && !dashboard?.kpis?.length" description="暂无人效数据，请先提交生产报工和工时记录" />
         </div>
-      </el-tab-pane>
+      </CompatTabPane>
 
-      <el-tab-pane label="预算 vs 实际" name="budget">
-        <div v-loading="budgetLoading" style="padding: 20px;">
+      <CompatTabPane label="预算 vs 实际" name="budget">
+        <div :aria-busy="budgetLoading ? 'true' : undefined" style="padding: 20px;">
           <div style="display: flex; justify-content: flex-end; margin-bottom: 16px;">
-            <el-button :icon="Refresh" @click="loadBudgetVsActual">刷新</el-button>
+            <CompatButton icon="i-lucide-refresh-cw" @click="loadBudgetVsActual">刷新</CompatButton>
           </div>
-          <el-table
+          <CompatTable
             :data="budgetData"
             empty-text="暂无预算对比数据"
             stripe
             border
             style="width: 100%"
           >
-            <el-table-column prop="period" label="期间" width="120" />
-            <el-table-column prop="productName" label="产品" min-width="150" show-overflow-tooltip />
-            <el-table-column prop="budgetQuantity" label="预算数量" width="110" align="right" />
-            <el-table-column prop="actualQuantity" label="实际数量" width="110" align="right" />
-            <el-table-column prop="budgetCost" label="预算成本" width="120" align="right">
+            <CompatTableColumn prop="period" label="期间" width="120" />
+            <CompatTableColumn prop="productName" label="产品" min-width="150" show-overflow-tooltip />
+            <CompatTableColumn prop="budgetQuantity" label="预算数量" width="110" align="right" />
+            <CompatTableColumn prop="actualQuantity" label="实际数量" width="110" align="right" />
+            <CompatTableColumn prop="budgetCost" label="预算成本" width="120" align="right">
               <template #default="{ row }">
                 {{ row.budgetCost != null ? Number(row.budgetCost).toFixed(2) : '-' }}
               </template>
-            </el-table-column>
-            <el-table-column prop="actualCost" label="实际成本" width="120" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn prop="actualCost" label="实际成本" width="120" align="right">
               <template #default="{ row }">
                 {{ row.actualCost != null ? Number(row.actualCost).toFixed(2) : '-' }}
               </template>
-            </el-table-column>
-            <el-table-column label="成本差异" width="120" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn label="成本差异" width="120" align="right">
               <template #default="{ row }">
                 <span
                   v-if="row.budgetCost != null && row.actualCost != null"
@@ -540,20 +541,20 @@ onBeforeUnmount(() => {
                 </span>
                 <span v-else>-</span>
               </template>
-            </el-table-column>
-            <el-table-column label="达成率" width="100" align="center">
+            </CompatTableColumn>
+            <CompatTableColumn label="达成率" width="100" align="center">
               <template #default="{ row }">
                 <span v-if="row.budgetQuantity > 0">
                   {{ ((row.actualQuantity / row.budgetQuantity) * 100).toFixed(1) }}%
                 </span>
                 <span v-else>-</span>
               </template>
-            </el-table-column>
-          </el-table>
-          <el-empty v-if="!budgetLoading && budgetData.length === 0" description="暂无预算对比数据" />
+            </CompatTableColumn>
+          </CompatTable>
+          <CompatEmpty v-if="!budgetLoading && budgetData.length === 0" description="暂无预算对比数据" />
         </div>
-      </el-tab-pane>
-    </el-tabs>
+      </CompatTabPane>
+    </CompatTabs>
   </div>
 </template>
 

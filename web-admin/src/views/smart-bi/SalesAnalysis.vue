@@ -10,15 +10,23 @@ import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
 import { formatNumber, formatCount, formatAxisValue } from '@/utils/format-number';
 import { toApiDateString, toDateString } from '@/utils/dateFormat';
-import { ElMessage } from 'element-plus';
 import {
-  Refresh,
-  TrendCharts,
-  User,
-  Calendar,
-  Filter,
-  Download,
-} from '@element-plus/icons-vue';
+  CompatAlert,
+  CompatButton,
+  CompatCol,
+  CompatDatePicker,
+  CompatIcon,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatRow,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTooltip,
+} from '@/components/compat';
+import { useSmartBiBFeedback } from './smartBiBFeedback';
+import { CS_TOKENS } from '@/styles/csTokens';
 import echarts from '@/utils/echarts';
 import DynamicChartRenderer from '@/components/smartbi/DynamicChartRenderer.vue';
 import SmartBIEmptyState from '@/components/smartbi/SmartBIEmptyState.vue';
@@ -31,6 +39,7 @@ import { getGoldDataRange } from '@/api/smartbi/dataRange';
 import { resolveAllHistoryRange } from './analysisDefaults';
 import type { TableRow } from '@/types/api';
 
+const { notify } = useSmartBiBFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
@@ -220,7 +229,7 @@ function sparklinePath(data: number[]): string {
 }
 
 function sparklineColor(data: number[]): string {
-  if (!data || data.length < 2) return '#909399';
+  if (!data || data.length < 2) return CS_TOKENS.muted;
   return data[data.length - 1] >= data[0] ? '#36B37E' : '#FF5630';
 }
 
@@ -728,7 +737,7 @@ function updateTrendChart() {
           text: '暂无趋势数据',
           left: 'center',
           top: 'center',
-          textStyle: { color: '#909399', fontSize: 14 }
+          textStyle: { color: CS_TOKENS.muted, fontSize: 14 }
         }
       });
     }
@@ -894,7 +903,7 @@ function updatePieChart() {
           text: '暂无产品分布数据',
           left: 'center',
           top: 'center',
-          textStyle: { color: '#909399', fontSize: 14 }
+          textStyle: { color: CS_TOKENS.muted, fontSize: 14 }
         }
       });
     }
@@ -930,7 +939,7 @@ function updatePieChart() {
   if (!pieChart) return;
 
   // 预定义颜色
-  const colors = ['#2D8B57', '#36B37E', '#E6A23C', '#FF5630', '#909399', '#00CED1', '#FF69B4', '#8A2BE2'];
+  const colors = ['#2D8B57', '#36B37E', '#E6A23C', '#FF5630', CS_TOKENS.muted, '#00CED1', '#FF69B4', '#8A2BE2'];
 
   // 从 API 数据中提取饼图数据
   const pieData = config.data.map((item, index) => ({
@@ -1082,10 +1091,10 @@ async function handleExport() {
 
     const fileName = `销售分析报告-${toDateString(new Date())}.xlsx`;
     XLSX.writeFile(wb, fileName);
-    ElMessage.success(`已导出: ${fileName}`);
+    notify.success(`已导出: ${fileName}`);
   } catch (error) {
     console.error('Export failed:', error);
-    ElMessage.error('导出失败，请重试');
+    notify.error('导出失败，请重试');
   }
 }
 
@@ -1119,20 +1128,20 @@ onUnmounted(() => {
         <h1>销售分析</h1>
       </div>
       <div class="header-right">
-        <el-button :icon="Download" @click="handleExport">导出报表</el-button>
-        <el-button type="primary" :icon="Refresh" @click="handleRefresh">刷新</el-button>
+        <CompatButton icon="i-lucide-download" @click="handleExport">导出报表</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-refresh-cw" @click="handleRefresh">刷新</CompatButton>
       </div>
     </div>
 
     <!-- 筛选栏 -->
-    <el-card class="filter-card">
+    <UCard variant="outline" class="filter-card">
       <div class="filter-bar">
         <div class="filter-item">
           <span class="filter-label">
-            <el-icon><Calendar /></el-icon>
+            <CompatIcon icon="i-lucide-calendar" />
             日期范围
           </span>
-          <el-date-picker
+          <CompatDatePicker
             v-model="dateRange"
             type="daterange"
             range-separator="至"
@@ -1145,40 +1154,40 @@ onUnmounted(() => {
         </div>
         <div class="filter-item">
           <span class="filter-label">
-            <el-icon><TrendCharts /></el-icon>
+            <CompatIcon icon="i-lucide-trending-up" />
             统计维度
           </span>
-          <el-radio-group v-model="dimensionType">
-            <el-radio-button value="daily">按日</el-radio-button>
-            <el-radio-button value="weekly">按周</el-radio-button>
-            <el-radio-button value="monthly">按月</el-radio-button>
-          </el-radio-group>
+          <CompatRadioGroup v-model="dimensionType">
+            <CompatRadioButton value="daily">按日</CompatRadioButton>
+            <CompatRadioButton value="weekly">按周</CompatRadioButton>
+            <CompatRadioButton value="monthly">按月</CompatRadioButton>
+          </CompatRadioGroup>
         </div>
         <div class="filter-item">
           <span class="filter-label">
-            <el-icon><Filter /></el-icon>
+            <CompatIcon icon="i-lucide-filter" />
             产品类别
           </span>
-          <el-select v-model="categoryFilter" placeholder="选择类别">
-            <el-option
+          <CompatSelect v-model="categoryFilter" placeholder="选择类别">
+            <CompatOption
               v-for="cat in categories"
               :key="cat.value"
               :label="cat.label"
               :value="cat.value"
             />
-          </el-select>
+          </CompatSelect>
         </div>
 
         <div class="filter-item" v-if="dateRange || dimensionType !== 'daily' || categoryFilter !== 'all'">
-          <el-button text type="info" size="small" @click="resetFilters">
+          <CompatButton text type="info" size="small" @click="resetFilters">
             重置筛选
-          </el-button>
+          </CompatButton>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 加载错误提示 -->
-    <el-alert
+    <CompatAlert
       v-if="loadError"
       type="error"
       :title="loadError"
@@ -1187,10 +1196,10 @@ onUnmounted(() => {
       style="margin-bottom: 16px"
       @close="loadError = ''"
     >
-      <el-button size="small" type="primary" @click="handleRefresh" style="margin-top: 8px">重试</el-button>
-    </el-alert>
+      <CompatButton size="small" type="primary" @click="handleRefresh" style="margin-top: 8px">重试</CompatButton>
+    </CompatAlert>
 
-    <el-alert
+    <CompatAlert
       v-if="amountsHidden && !loading && !overviewFailed"
       type="info"
       :closable="false"
@@ -1201,7 +1210,7 @@ onUnmounted(() => {
     />
 
     <!-- 系统数据为空提示 -->
-    <el-alert
+    <CompatAlert
       v-if="noSystemSalesData && !loading && !overviewFailed"
       type="info"
       :title="t('common.dashboard.analysis.sales.emptyTitle')"
@@ -1212,28 +1221,28 @@ onUnmounted(() => {
     />
 
     <!-- KPI 卡片 -->
-    <el-row v-if="kpiLoading && kpiCards.length === 0" :gutter="16" class="kpi-section">
-      <el-col :xs="12" :sm="8" class="kpi-col-5" v-for="i in 5" :key="'skel-'+i">
-        <el-card class="kpi-card"><ChartSkeleton type="kpi" /></el-card>
-      </el-col>
-    </el-row>
-    <el-row v-else-if="!overviewFailed" :gutter="16" class="kpi-section">
-      <el-col
+    <CompatRow v-if="kpiLoading && kpiCards.length === 0" :gutter="16" class="kpi-section">
+      <CompatCol :xs="12" :sm="8" class="kpi-col-5" v-for="i in 5" :key="'skel-'+i">
+        <UCard variant="outline" class="kpi-card"><ChartSkeleton type="kpi" /></UCard>
+      </CompatCol>
+    </CompatRow>
+    <CompatRow v-else-if="!overviewFailed" :gutter="16" class="kpi-section">
+      <CompatCol
         v-for="card in kpiCards"
         :key="card.key"
         :xs="12"
         :sm="8"
         class="kpi-col-5"
       >
-        <el-card class="kpi-card" :class="['kpi-accent-' + (kpiCards.indexOf(card) % 5), { 'kpi-no-data': card.rawValue == null }]" role="group" :aria-label="card.title + ': ' + formatKpiValue(card)">
+        <UCard variant="outline" class="kpi-card" :class="['kpi-accent-' + (kpiCards.indexOf(card) % 5), { 'kpi-no-data': card.rawValue == null }]" role="group" :aria-label="card.title + ': ' + formatKpiValue(card)">
           <div class="kpi-label">{{ card.title }}</div>
           <div class="kpi-value-row">
             <div class="kpi-value">{{ formatKpiValue(card) }}</div>
-            <el-tooltip v-if="kpiSparklineMap[kpiCards.indexOf(card)]?.length >= 2" :content="sparklineTooltip(kpiSparklineMap[kpiCards.indexOf(card)])" placement="top" :show-after="300" raw-content>
+            <CompatTooltip v-if="kpiSparklineMap[kpiCards.indexOf(card)]?.length >= 2" :content="sparklineTooltip(kpiSparklineMap[kpiCards.indexOf(card)])" placement="top" :show-after="300" raw-content>
               <svg class="kpi-sparkline" width="60" height="22" viewBox="0 0 60 22">
                 <path :d="sparklinePath(kpiSparklineMap[kpiCards.indexOf(card)])" fill="none" :stroke="sparklineColor(kpiSparklineMap[kpiCards.indexOf(card)])" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
-            </el-tooltip>
+            </CompatTooltip>
           </div>
           <div
             class="kpi-trend"
@@ -1246,32 +1255,32 @@ onUnmounted(() => {
             <span v-else-if="card.rawValue == null" class="no-data-text">暂无数据</span>
             <span v-else-if="card.compareText" class="compare-text">{{ card.compareText }}</span>
           </div>
-        </el-card>
-      </el-col>
+        </UCard>
+      </CompatCol>
       <!-- 无数据时的占位 -->
-      <el-col v-if="kpiCards.length === 0 && !kpiLoading && !amountsHidden" :span="24">
+      <CompatCol v-if="kpiCards.length === 0 && !kpiLoading && !amountsHidden" :span="24">
         <SmartBIEmptyState
           type="no-data"
           :show-action="false"
           :title="t('common.dashboard.analysis.sales.emptyTitle')"
           :description="t('common.dashboard.analysis.sales.emptyNoDataDesc')"
         />
-      </el-col>
-    </el-row>
+      </CompatCol>
+    </CompatRow>
 
     <!-- 销售员排行榜 (按金额排序, 看不到金额时整块不给; v-show 保留图容器) -->
-    <el-row v-show="!overviewFailed && (!amountsHidden || useDynamicTrend)" :gutter="16" class="content-section">
-      <el-col v-show="!amountsHidden" :xs="24" :lg="10">
-        <el-card class="ranking-card" v-loading="rankingLoading">
+    <CompatRow v-show="!overviewFailed && (!amountsHidden || useDynamicTrend)" :gutter="16" class="content-section">
+      <CompatCol v-show="!amountsHidden" :xs="24" :lg="10">
+        <UCard variant="outline" class="ranking-card" :class="{ 'pointer-events-none opacity-60': rankingLoading }" :aria-busy="rankingLoading || undefined">
           <template #header>
             <div class="card-header">
-              <el-icon><User /></el-icon>
+              <CompatIcon icon="i-lucide-user" />
               <span>销售员排行榜</span>
             </div>
           </template>
           <template v-if="salesPersonRanking.length > 0">
-            <el-table :data="salesPersonRanking" stripe :show-header="true" size="small" :max-height="400">
-              <el-table-column label="排名" width="60" align="center">
+            <CompatTable :data="salesPersonRanking" stripe :show-header="true" size="small" :max-height="400">
+              <CompatTableColumn label="排名" width="60" align="center">
                 <template #default="{ $index }">
                   <div
                     class="rank-badge"
@@ -1280,9 +1289,9 @@ onUnmounted(() => {
                     {{ $index + 1 }}
                   </div>
                 </template>
-              </el-table-column>
-              <el-table-column label="销售员" prop="name" width="100" />
-              <el-table-column v-if="canViewPrice" label="销售额" prop="sales" min-width="140">
+              </CompatTableColumn>
+              <CompatTableColumn label="销售员" prop="name" width="100" />
+              <CompatTableColumn v-if="canViewPrice" label="销售额" prop="sales" min-width="140">
                 <template #default="{ row }">
                   <div class="sales-bar-cell">
                     <div class="sales-bar-bg">
@@ -1291,21 +1300,21 @@ onUnmounted(() => {
                     <span class="sales-bar-value">{{ formatMoney(row.sales) }}</span>
                   </div>
                 </template>
-              </el-table-column>
-              <el-table-column v-if="hasRankingOrderData" label="订单数" prop="orderCount" width="80" align="center">
+              </CompatTableColumn>
+              <CompatTableColumn v-if="hasRankingOrderData" label="订单数" prop="orderCount" width="80" align="center">
                 <template #default="{ row }">
                   {{ row.orderCount > 0 ? row.orderCount : '--' }}
                 </template>
-              </el-table-column>
-              <el-table-column v-if="hasRankingGrowthData" label="增长" width="80" align="right">
+              </CompatTableColumn>
+              <CompatTableColumn v-if="hasRankingGrowthData" label="增长" width="80" align="right">
                 <template #default="{ row }">
                   <span v-if="row.growth !== 0" :class="getGrowthClass(row.growth)">
                     {{ formatPercent(row.growth) }}
                   </span>
-                  <span v-else style="color: #909399;">--</span>
+                  <span v-else style="color: var(--cs-muted);">--</span>
                 </template>
-              </el-table-column>
-            </el-table>
+              </CompatTableColumn>
+            </CompatTable>
           </template>
           <div v-else-if="!rankingLoading" class="empty-ranking">
             <SmartBIEmptyState
@@ -1319,15 +1328,15 @@ onUnmounted(() => {
                 : t('common.dashboard.analysis.sales.rankingEmptyDesc')"
             />
           </div>
-        </el-card>
-      </el-col>
+        </UCard>
+      </CompatCol>
 
       <!-- 图表区 -->
-      <el-col :xs="24" :lg="14">
-        <el-card class="chart-card" v-loading="trendLoading">
+      <CompatCol :xs="24" :lg="14">
+        <UCard variant="outline" class="chart-card" :class="{ 'pointer-events-none opacity-60': trendLoading }" :aria-busy="trendLoading || undefined">
           <template #header>
             <div class="card-header">
-              <el-icon><TrendCharts /></el-icon>
+              <CompatIcon icon="i-lucide-trending-up" />
               <span>销售趋势</span>
             </div>
           </template>
@@ -1347,17 +1356,17 @@ onUnmounted(() => {
           />
           <!-- Legacy ECharts for system data mode -->
           <div v-else id="sales-trend-chart" ref="trendChartRef" class="chart-container"></div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
 
     <!-- 产品占比图 -->
-    <el-row v-show="!overviewFailed && (!amountsHidden || useDynamicPie)" :gutter="16" class="pie-section">
-      <el-col :span="24">
-        <el-card class="chart-card" v-loading="pieLoading">
+    <CompatRow v-show="!overviewFailed && (!amountsHidden || useDynamicPie)" :gutter="16" class="pie-section">
+      <CompatCol :span="24">
+        <UCard variant="outline" class="chart-card" :class="{ 'pointer-events-none opacity-60': pieLoading }" :aria-busy="pieLoading || undefined">
           <template #header>
             <div class="card-header">
-              <el-icon><TrendCharts /></el-icon>
+              <CompatIcon icon="i-lucide-trending-up" />
               <span>产品类别销售占比</span>
             </div>
           </template>
@@ -1377,7 +1386,7 @@ onUnmounted(() => {
           />
           <!-- Single category: show stat instead of useless full-circle pie -->
           <div v-else-if="useDynamicPie && pieDynamicConfig && pieLegacyData.length === 1" class="single-category-stat">
-            <el-icon :size="40" color="#2D8B57"><TrendCharts /></el-icon>
+            <CompatIcon :size="40" color="#2D8B57" icon="i-lucide-trending-up" />
             <div class="stat-info">
               <div class="stat-label">{{ pieLegacyData[0]?.[pieXAxisField] || '产品类别' }}</div>
               <div class="stat-value">100%</div>
@@ -1386,9 +1395,9 @@ onUnmounted(() => {
           </div>
           <!-- Legacy ECharts for system data mode -->
           <div v-else id="sales-pie-chart" ref="pieChartRef" class="pie-chart-container"></div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
 
   </div>
 </template>
@@ -1489,13 +1498,13 @@ onUnmounted(() => {
     opacity: 0.7;
 
     .kpi-value {
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
 
   .kpi-label {
     font-size: 13px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
     margin-bottom: 8px;
   }
 
@@ -1533,7 +1542,7 @@ onUnmounted(() => {
     .compare-text {
       margin-left: 4px;
       font-size: 12px;
-      color: var(--el-text-color-secondary, #909399);
+      color: var(--cs-muted);
       font-weight: normal;
     }
 
@@ -1635,7 +1644,7 @@ onUnmounted(() => {
   height: 24px;
   border-radius: 50%;
   background: var(--el-fill-color, #f0f2f5);
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1698,7 +1707,7 @@ onUnmounted(() => {
 
   .stat-hint {
     font-size: 12px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
   }
 }
 
@@ -1711,7 +1720,7 @@ onUnmounted(() => {
 
   .datasource-meta {
     font-size: 12px;
-    color: var(--el-text-color-secondary, #909399);
+    color: var(--cs-muted);
   }
 }
 
@@ -1784,7 +1793,7 @@ onUnmounted(() => {
   background: var(--el-fill-color-lighter, #fafbfc);
   border-radius: 8px;
   padding: 12px;
-  border: 1px solid var(--el-border-color-light, #ebeef5);
+  border: 1px solid var(--cs-border);
   transition: box-shadow 0.3s;
 
   &:hover {
@@ -1817,7 +1826,7 @@ onUnmounted(() => {
     align-items: center;
     margin-bottom: 16px;
     padding: 8px 12px;
-    background: var(--el-fill-color-light, #f5f7fa);
+    background: var(--cs-surface-subtle);
     border-radius: 4px;
     font-size: 13px;
     color: var(--el-text-color-regular, #606266);

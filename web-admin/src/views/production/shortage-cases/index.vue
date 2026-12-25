@@ -4,8 +4,8 @@ import { CompatTimeline, CompatTimelineItem } from '@/components/compat';
 import { CompatAlert, CompatButton, CompatCollapse, CompatCollapseItem, CompatDrawer, CompatSwitch, CompatTag } from '@/components/compat';
 
 import { CompatDescriptions, CompatDescriptionsItem, CompatTable, CompatTableColumn } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useProductionFeedback } from '../productionFeedback';
+const { notify, confirmBox, promptBox } = useProductionFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -15,7 +15,6 @@ const { t } = useT();
  */
 import { ref, computed, onMounted } from 'vue';
 
-import { Refresh } from '@element-plus/icons-vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { traceStatusLabel } from '@/utils/enumDisplay';
@@ -132,11 +131,11 @@ async function load() {
       rows.value = res.data ?? [];
     } else {
       loadFailed.value = true;
-      ElMessage.error(res.message || t('production.shortage_cases_index.message_7f5d3dcca3a9'));
+      notify.error(res.message || t('production.shortage_cases_index.message_7f5d3dcca3a9'));
     }
   } catch {
     loadFailed.value = true;
-    ElMessage.error(t('production.shortage_cases_index.message_47aefd3b60ce'));
+    notify.error(t('production.shortage_cases_index.message_47aefd3b60ce'));
   } finally {
     loading.value = false;
   }
@@ -153,10 +152,10 @@ async function openDetail(row: ShortageCase) {
       detail.value = res.data;
       await Promise.all([loadProposals(row.id), loadOutcomeChecks(row.id)]);
     } else {
-      ElMessage.error(res.message || t('production.shortage_cases_index.message_19a7ca44a09a'));
+      notify.error(res.message || t('production.shortage_cases_index.message_19a7ca44a09a'));
     }
   } catch {
-    ElMessage.error(t('production.shortage_cases_index.message_19a7ca44a09a'));
+    notify.error(t('production.shortage_cases_index.message_19a7ca44a09a'));
   } finally {
     detailLoading.value = false;
   }
@@ -168,14 +167,14 @@ async function refreshCase() {
   try {
     const res = await refreshShortageCase(factoryId.value, detail.value.case.id);
     if (res.success) {
-      ElMessage.success(t('production.shortage_cases_index.message_6fbcac1655ce'));
+      notify.success(t('production.shortage_cases_index.message_6fbcac1655ce'));
       await openDetail(detail.value.case);
       await load();
     } else {
-      ElMessage.error(res.message || t('production.shortage_cases_index.message_39c3c2517f1d'));
+      notify.error(res.message || t('production.shortage_cases_index.message_39c3c2517f1d'));
     }
   } catch (e: unknown) {
-    ElMessage.error((e as { message?: string })?.message || t('production.shortage_cases_index.message_39c3c2517f1d'));
+    notify.error((e as { message?: string })?.message || t('production.shortage_cases_index.message_39c3c2517f1d'));
   } finally {
     refreshing.value = false;
   }
@@ -201,17 +200,17 @@ async function draft(materialTypeId: string) {
     const res = await createProcurementDraft(factoryId.value, detail.value.case.id, materialTypeId);
     const unitLabel = detail.value.lines.find((l) => l.materialTypeId === materialTypeId)?.unitLabel ?? '';
     if (res.success && res.data) {
-      ElMessage.success(
+      notify.success(
         res.data.reused
           ? t('production.shortage_cases_index.text_0c90a1549c40', { value1: String(res.data.purchaseOrderNumber) })
           : t('production.shortage_cases_index.text_87dcc845bb30', { value1: String(res.data.purchaseOrderNumber), value2: String(res.data.quantity), value3: String(unitLabel) }),
       );
       await openDetail(detail.value.case);
     } else {
-      ElMessage.error(res.message || t('production.shortage_cases_index.message_a1b544b2f1da'));
+      notify.error(res.message || t('production.shortage_cases_index.message_a1b544b2f1da'));
     }
   } catch (e: unknown) {
-    ElMessage.error((e as { message?: string })?.message || t('production.shortage_cases_index.message_a1b544b2f1da'));
+    notify.error((e as { message?: string })?.message || t('production.shortage_cases_index.message_a1b544b2f1da'));
   } finally {
     drafting.value = null;
   }
@@ -257,13 +256,13 @@ async function recheck() {
   try {
     const res = await recheckOutcome(factoryId.value, detail.value.case.id);
     if (res.success) {
-      ElMessage.success(res.message || t('production.shortage_cases_index.message_b69f0137d3b9'));
+      notify.success(res.message || t('production.shortage_cases_index.message_b69f0137d3b9'));
       await loadOutcomeChecks(detail.value.case.id);
     } else {
-      ElMessage.error(res.message || t('production.shortage_cases_index.message_39c3c2517f1d'));
+      notify.error(res.message || t('production.shortage_cases_index.message_39c3c2517f1d'));
     }
   } catch (e: unknown) {
-    ElMessage.error(errorText(e, t('production.shortage_cases_index.text_39c3c2517f1d')));
+    notify.error(errorText(e, t('production.shortage_cases_index.text_39c3c2517f1d')));
   } finally {
     rechecking.value = false;
   }
@@ -305,10 +304,10 @@ async function propose() {
     if (res.success && res.data) {
       reschedule.value = res.data;
     } else {
-      ElMessage.error(res.message || t('production.shortage_cases_index.message_d495e05d12a8'));
+      notify.error(res.message || t('production.shortage_cases_index.message_d495e05d12a8'));
     }
   } catch (e: unknown) {
-    ElMessage.error(errorText(e, t('production.shortage_cases_index.text_d495e05d12a8')));
+    notify.error(errorText(e, t('production.shortage_cases_index.text_d495e05d12a8')));
   } finally {
     proposing.value = false;
   }
@@ -317,7 +316,7 @@ async function propose() {
 async function applyCandidate(key: string, label: string) {
   if (!detail.value || !reschedule.value) return;
   try {
-    await ElMessageBox.confirm(t('production.shortage_cases_index.text_cc04fa59ffff', { value1: String(label) }), t('production.shortage_cases_index.message_7c8b3e741bed'), { confirmButtonText: t('production.shortage_cases_index.confirmbuttontext_63c73c4730f4'), cancelButtonText: t('production.shortage_cases_index.cancelbuttontext_a4d2f6abc99e') });
+    await confirmBox(t('production.shortage_cases_index.text_cc04fa59ffff', { value1: String(label) }), t('production.shortage_cases_index.message_7c8b3e741bed'), { confirmButtonText: t('production.shortage_cases_index.confirmbuttontext_63c73c4730f4'), cancelButtonText: t('production.shortage_cases_index.cancelbuttontext_a4d2f6abc99e') });
   } catch {
     return;
   }
@@ -325,16 +324,16 @@ async function applyCandidate(key: string, label: string) {
   try {
     const res = await applyReschedule(factoryId.value, detail.value.case.id, reschedule.value.id, key);
     if (res.success) {
-      ElMessage.success(t('production.shortage_cases_index.message_309a8fc8e38b'));
+      notify.success(t('production.shortage_cases_index.message_309a8fc8e38b'));
       reschedule.value = null;
       await openDetail(detail.value.case);
       await load();
     } else {
-      ElMessage.error(res.message || t('production.shortage_cases_index.message_1aac91aa8634'));
+      notify.error(res.message || t('production.shortage_cases_index.message_1aac91aa8634'));
     }
   } catch (e: unknown) {
     // 409 方案已过期: 丢掉旧方案, 让用户重新生成
-    ElMessage.error(errorText(e, t('production.shortage_cases_index.text_1aac91aa8634')));
+    notify.error(errorText(e, t('production.shortage_cases_index.text_1aac91aa8634')));
     reschedule.value = null;
   } finally {
     applying.value = null;
@@ -358,7 +357,7 @@ async function decide(decision: ShortageCaseDecision) {
   const label = t(decisionLabelKeys[decision]);
   let reason: string;
   try {
-    const r = await ElMessageBox.prompt(t('production.shortage_cases_index.text_28d437a739d4', { value1: label }), label, {
+    const r = await promptBox(t('production.shortage_cases_index.text_28d437a739d4', { value1: label }), label, {
       inputValidator: (v: string) => (v && v.trim().length > 0) || t('production.shortage_cases_index.text_aae88bfdc590'),
       confirmButtonText: t('production.shortage_cases_index.confirmbuttontext_fac2a67ad878'),
       cancelButtonText: t('production.shortage_cases_index.cancelbuttontext_a4d2f6abc99e'),
@@ -371,14 +370,14 @@ async function decide(decision: ShortageCaseDecision) {
   try {
     const res = await decideShortageCase(factoryId.value, detail.value.case.id, { decision, reason });
     if (res.success) {
-      ElMessage.success(t(decisionResultKeys[decision]));
+      notify.success(t(decisionResultKeys[decision]));
       await openDetail(detail.value.case);
       await load();
     } else {
-      ElMessage.error(res.message || t('production.shortage_cases_index.message_ae173945fb80'));
+      notify.error(res.message || t('production.shortage_cases_index.message_ae173945fb80'));
     }
   } catch (e: unknown) {
-    ElMessage.error((e as { message?: string })?.message || t('production.shortage_cases_index.message_ae173945fb80'));
+    notify.error((e as { message?: string })?.message || t('production.shortage_cases_index.message_ae173945fb80'));
   } finally {
     deciding.value = false;
   }
@@ -398,14 +397,14 @@ onMounted(load);
           </div>
           <div class="actions">
             <CompatSwitch v-model="openOnly" :active-text="t('production.shortage_cases_index.active_text_f7d7892af68b')" @change="load" />
-            <CompatButton :icon="Refresh" :loading="loading" @click="load">{{ t('production.shortage_cases_index.action_aee887434131') }}</CompatButton>
+            <CompatButton icon="i-lucide-refresh-cw" :loading="loading" @click="load">{{ t('production.shortage_cases_index.action_aee887434131') }}</CompatButton>
           </div>
         </div>
       </template>
 
       <CompatAlert v-if="loadFailed" type="error" :closable="false" :title="t('production.shortage_cases_index.title_a52867afb388')" show-icon />
 
-      <CompatTable v-loading="loading" :data="rows" :empty-text="t('production.shortage_cases_index.empty_text_b3aefcc22a49')" @row-click="openDetail">
+      <CompatTable :loading="loading" :data="rows" :empty-text="t('production.shortage_cases_index.empty_text_b3aefcc22a49')" @row-click="openDetail">
         <CompatTableColumn :label="t('production.shortage_cases_index.label_472876096b98')" min-width="150">
           <template #default="{ row }">{{ row.salesOrderNumber || row.sourceId }}</template>
         </CompatTableColumn>
@@ -433,7 +432,7 @@ onMounted(load);
     </UCard>
 
     <CompatDrawer v-model="detailVisible" size="760px" :title="t('production.shortage_cases_index.title_35465d2bffee')">
-      <div v-loading="detailLoading" class="shortage-case-detail">
+      <div :aria-busy="detailLoading ? 'true' : undefined" class="shortage-case-detail">
         <template v-if="detail">
           <CompatDescriptions :column="2" border size="small">
             <CompatDescriptionsItem :label="t('production.shortage_cases_index.label_472876096b98')">{{ detail.case.salesOrderNumber || detail.case.sourceId }}</CompatDescriptionsItem>
@@ -446,7 +445,7 @@ onMounted(load);
 
           <div class="section-head">
             <h4>{{ t('production.shortage_cases_index.text_245cdcd5fad2') }}</h4>
-            <CompatButton v-if="canRefreshCase && isOpen" size="small" :icon="Refresh" :loading="refreshing" @click="refreshCase">{{ t('production.shortage_cases_index.action_766315fa6acc') }}</CompatButton>
+            <CompatButton v-if="canRefreshCase && isOpen" size="small" icon="i-lucide-refresh-cw" :loading="refreshing" @click="refreshCase">{{ t('production.shortage_cases_index.action_766315fa6acc') }}</CompatButton>
           </div>
           <CompatTable class="shortage-gap-table" :data="detail.lines" size="small" border>
             <CompatTableColumn :label="t('production.shortage_cases_index.label_6446454e8e36')" min-width="120">

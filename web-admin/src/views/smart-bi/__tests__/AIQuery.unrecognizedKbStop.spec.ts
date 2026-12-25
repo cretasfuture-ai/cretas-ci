@@ -22,6 +22,14 @@ const h = vi.hoisted(() => ({
   uploads: [] as unknown[],
 }));
 
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/api/request', () => {
   const ok = async () => ({ success: true, data: null });
   const request = { post: h.post, get: vi.fn(ok), put: vi.fn(ok), patch: vi.fn(ok), delete: vi.fn(ok) };

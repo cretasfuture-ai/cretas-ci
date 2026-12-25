@@ -5,7 +5,7 @@ const { t } = useT();
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
-import { useCompatMessages } from '@/components/compat/messages';
+import { useProductionFeedback } from '../productionFeedback';
 import type { CsTableColumn as TableColumn } from '@/types/csTable';
 import { badgeColor } from '@/utils/csBadge';
 import type { TableRow } from '@/types/api';
@@ -17,7 +17,7 @@ import type { TableRow } from '@/types/api';
  * 返回 4 个预警等级 (OVERDUE / URGENT / WARN / NORMAL) 的 list, 按到期日期升序。
  */
 const authStore = useAuthStore();
-const { ElMessage } = useCompatMessages();
+const { notify } = useProductionFeedback();
 const factoryId = computed(() => authStore.factoryId);
 
 const loading = ref(false);
@@ -86,13 +86,13 @@ async function loadData() {
       // ⛔ 失败时不留着上一窗口的数据 —— 那会把过期读数冒充成当前窗口的。
       tableData.value = [];
       loaded.value = false;
-      ElMessage.error(response.message || t('production.delivery_warnings_list.display_b929ae5d7cbb'));
+      notify.error(response.message || t('production.delivery_warnings_list.display_b929ae5d7cbb'));
     }
   } catch (error) {
     console.error('加载交货预警失败:', error);
     tableData.value = [];
     loaded.value = false;
-    ElMessage.error(t('production.delivery_warnings_list.display_b929ae5d7cbb'));
+    notify.error(t('production.delivery_warnings_list.display_b929ae5d7cbb'));
   } finally {
     loading.value = false;
   }

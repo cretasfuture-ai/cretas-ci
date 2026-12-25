@@ -18,6 +18,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 // ── 解析结果: revenue 列是货币格式 → detectFieldType 判成「金额」 ──────
 // 表头与样本值刻意全 ASCII: 断言本身不该因为编码往返而变色。
@@ -45,6 +46,14 @@ const uploadAndAnalyzeMock = vi.fn(async () => ({
   requiresConfirmation: false,
 }));
 
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/api/smartbi', () => ({
   uploadAndAnalyze: (...a: unknown[]) => uploadAndAnalyzeMock(...(a as [])),
   uploadFileAsync: vi.fn(),
@@ -120,6 +129,13 @@ const UploadStub = {
 const passthrough = (cls: string) => ({ template: `<div class="${cls}"><slot /></div>` });
 
 const stubs = {
+  ...nuxtPilotStubs,
+  CompatTable: TableStub,
+  CompatTableColumn: TableColumnStub,
+  CompatSelect: SelectStub,
+  CompatOption: { props: ['label', 'value'], template: '<div class="el-option-stub" />' },
+  CompatTag: passthrough('el-tag'),
+  CompatButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' },
   'el-upload': UploadStub,
   'el-table': TableStub,
   'el-table-column': TableColumnStub,
@@ -146,12 +162,8 @@ async function mountAndParse(canViewPrice: boolean): Promise<VueWrapper> {
     global: { stubs, directives: { loading: () => undefined } },
   });
 
-  // 产品真实入口: el-upload 的 on-change 就是 handleUpload。
-  const onChange = wrapper.findComponent(UploadStub).props('onChange') as
-    (f: unknown) => Promise<unknown>;
-  expect(typeof onChange).toBe('function');
-
-  await onChange({
+  // 产品真实入口: handleUpload (file input change / drop)。
+  await (wrapper.vm as unknown as { handleUpload: (f: unknown) => Promise<unknown> }).handleUpload({
     name: 'sales.csv',
     raw: new File(['store,revenue,qty\n'], 'sales.csv', { type: 'text/csv' }),
   });

@@ -28,7 +28,7 @@
         
       </div>
       <div class="header-actions">
-        <CompatButton :loading="loading" :icon="Refresh" @click="triggerFollowupQuery">
+        <CompatButton :loading="loading" icon="i-lucide-refresh-cw" @click="triggerFollowupQuery">
           重新分析
         </CompatButton>
       </div>
@@ -63,7 +63,7 @@
     <!-- 加载中提示 -->
     <UCard v-if="loading && !digitalEmployee" class="loading-card">
       <div class="loading-content">
-        <CompatIcon class="is-loading"><Loading /></CompatIcon>
+        <CompatIcon icon="i-lucide-loader-circle" class="is-loading" />
         <span>{{ digitalEmployee ? "正在核对当前企业的业务记录，请稍候…" : "AI 正在聚合 5 个数据源 (客户优先级 + 微信跟进 + 通话 + 商机 + 收入), 预计 5-10 秒..." }}</span>
       </div>
     </UCard>
@@ -230,7 +230,7 @@
             <CompatButton
               size="small"
               :loading="shipmentLoading"
-              :icon="Refresh"
+              icon="i-lucide-refresh-cw"
               data-testid="sprint10-refresh-pending-btn"
               @click="loadTodayPendingShipments">
               刷新待发
@@ -528,8 +528,8 @@ const props = withDefaults(defineProps<{ digitalEmployee?: boolean; employeePath
 const showNativeActions = computed(() => !props.employeeNavigationPending && !props.wholesaleMode && (!props.digitalEmployee || props.employeeCanWrite));
 import { nextTick, ref, computed, watch, reactive } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
-import { Refresh, Loading } from '@element-plus/icons-vue';
+import { useWorkdeskFeedback } from './workdeskFeedback';
+const { notify } = useWorkdeskFeedback();
 import request from '@/api/request';
 import { useAuthStore } from '@/store/modules/auth';
 import B2BRealDataSection from '@/views/indicator-center/B2BRealDataSection.vue';
@@ -732,9 +732,8 @@ async function sendQuery(forceFollowup = false) {
     if (isWorkdeskScopeChanged(err)) return;
     const msg = extractErrorMessage(err);
     errorMessage.value = `查询失败: ${msg}`;
-    ElMessage({
+    notify.error({
       message: errorMessage.value,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -868,7 +867,7 @@ async function previewWechatCreate() {
   if (!showNativeActions.value) return;
   const isCurrentOperation = scopedRequests.capture();
   if (!wechatDialog.form.messageContent.trim()) {
-    ElMessage.warning('消息内容必填');
+    notify.warning('消息内容必填');
     return;
   }
   wechatDialog.previewing = true;
@@ -895,9 +894,8 @@ async function previewWechatCreate() {
         && previewData.status !== 'DUPLICATE';
   } catch (err: unknown) {
     if (isWorkdeskScopeChanged(err)) return;
-    ElMessage({
+    notify.error({
       message: `预览失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -911,7 +909,7 @@ async function executeWechatCreate() {
   if (!showNativeActions.value) return;
   const isCurrentOperation = scopedRequests.capture();
   if (!wechatDialog.canSubmit) {
-    ElMessage.warning('请先点击 [预览] 验证可提交');
+    notify.warning('请先点击 [预览] 验证可提交');
     return;
   }
   wechatDialog.submitting = true;
@@ -930,13 +928,12 @@ async function executeWechatCreate() {
         },
       });
     const data = (res as { data: ExecuteResponse }).data;
-    ElMessage.success(data.message || '微信记录已补录');
+    notify.success(data.message || '微信记录已补录');
     wechatDialog.visible = false;
   } catch (err: unknown) {
     if (isWorkdeskScopeChanged(err)) return;
-    ElMessage({
+    notify.error({
       message: `提交失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1023,7 +1020,7 @@ async function previewOpportunityTransition() {
   if (!showNativeActions.value) return;
   const isCurrentOperation = scopedRequests.capture();
   if (!opportunityDialog.form.id || !opportunityDialog.form.newStage) {
-    ElMessage.warning('请选择商机 + 目标阶段');
+    notify.warning('请选择商机 + 目标阶段');
     return;
   }
   opportunityDialog.previewing = true;
@@ -1049,9 +1046,8 @@ async function previewOpportunityTransition() {
         && previewData.status === 'PREVIEW';
   } catch (err: unknown) {
     if (isWorkdeskScopeChanged(err)) return;
-    ElMessage({
+    notify.error({
       message: `预览失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1065,7 +1061,7 @@ async function executeOpportunityTransition() {
   if (!showNativeActions.value) return;
   const isCurrentOperation = scopedRequests.capture();
   if (!opportunityDialog.canSubmit) {
-    ElMessage.warning('请先点击 [预览] 验证可提交');
+    notify.warning('请先点击 [预览] 验证可提交');
     return;
   }
   opportunityDialog.submitting = true;
@@ -1083,15 +1079,14 @@ async function executeOpportunityTransition() {
         },
       });
     const data = (res as { data: ExecuteResponse }).data;
-    ElMessage.success(data.message || '商机已推进');
+    notify.success(data.message || '商机已推进');
     opportunityDialog.visible = false;
     // Refresh
     await triggerFollowupQuery();
   } catch (err: unknown) {
     if (isWorkdeskScopeChanged(err)) return;
-    ElMessage({
+    notify.error({
       message: `推进失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1200,9 +1195,8 @@ async function loadTodayPendingShipments() {
   } catch (err: unknown) {
     if (isWorkdeskScopeChanged(err)) return;
     pendingShipments.value = [];
-    ElMessage({
+    notify.error({
       message: `今日待发查询失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1244,7 +1238,7 @@ async function submitShipment() {
   if (!showNativeActions.value) return;
   const isCurrentOperation = scopedRequests.capture();
   if (!shipmentCanSubmit.value) {
-    ElMessage.warning('请检查发货数量 (≥1 行 > 0 且不超过剩余可发)');
+    notify.warning('请检查发货数量 (≥1 行 > 0 且不超过剩余可发)');
     return;
   }
   shipmentDialog.submitting = true;
@@ -1289,9 +1283,8 @@ async function submitShipment() {
     };
 
     if (status === 'CREATED') {
-      ElMessage({
+      notify.success({
         message: msg,
-        type: 'success',
         duration: 5000,
         showClose: true,
       });
@@ -1299,9 +1292,8 @@ async function submitShipment() {
       await loadTodayPendingShipments();
       // Keep dialog open for user to see feedback + print link (R5 dead-end avoid)
     } else if (status === 'IDEMPOTENT_HIT') {
-      ElMessage({
+      notify.warning({
         message: msg,
-        type: 'warning',
         duration: 0,
         showClose: true,
       });
@@ -1310,9 +1302,8 @@ async function submitShipment() {
     if (isWorkdeskScopeChanged(err)) return;
     const msg = extractErrorMessage(err);
     shipmentDialog.feedback = { status: 'ERROR', message: msg };
-    ElMessage({
+    notify.error({
       message: `发货失败: ${msg}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1395,7 +1386,7 @@ watch(showNativeActions, (allowed) => {
 
 .header-hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   font-weight: normal;
 }
 
@@ -1453,8 +1444,8 @@ watch(showNativeActions, (allowed) => {
   color: #e6a23c;
 }
 .pnl-headline-gray {
-  background-color: #f4f4f5;
-  color: #909399;
+  background-color: var(--cs-surface-subtle);
+  color: var(--cs-muted);
 }
 .pnl-table {
   margin-top: 8px;
@@ -1481,7 +1472,7 @@ watch(showNativeActions, (allowed) => {
 }
 
 .customer-card {
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
   padding: 12px;
   background: #fff;
@@ -1532,7 +1523,7 @@ watch(showNativeActions, (allowed) => {
 }
 
 .info-row .label {
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .info-row .value {

@@ -16,14 +16,20 @@ vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => router })
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => permission }));
 vi.mock('@/api/aiReports', () => api);
-vi.mock('element-plus', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('element-plus')>()),
-  ElMessage: { error: vi.fn(), success: vi.fn() },
+vi.mock('@/views/analytics/analyticsFeedback', () => ({
+  useAnalyticsFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 
 import ElementPlus from 'element-plus';
+import { CompatSelect } from '@/components/compat';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ReportsView from '../index.vue';
-const globalOptions = { global: { plugins: [ElementPlus] } };
+const globalOptions = { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } };
 
 const row = { id: 7, reportType: 'daily', periodStart: '2026-11-17', periodEnd: '2026-11-17', createdAt: '2026-11-17T20:00:00', generationStatus: 'SUCCESS' };
 
@@ -54,7 +60,7 @@ describe('AI 经营报告页', () => {
     api.getAIReport.mockResolvedValue({ success: true, data: { reportId: 7, success: true, analysis: '存档结论' } });
     const wrapper = mount(ReportsView, globalOptions);
     await flushPromises();
-    const select = wrapper.findComponent({ name: 'ElSelect' });
+    const select = wrapper.findComponent(CompatSelect);
     select.vm.$emit('update:modelValue', 'monthly');
     await flushPromises();
     expect(wrapper.get('[data-testid="latest-archive"]').text()).toContain('存档结论');
@@ -118,7 +124,7 @@ describe('AI 经营报告页', () => {
     });
     const wrapper = mount(ReportsView, { ...globalOptions, attachTo: document.body });
     await flushPromises();
-    await wrapper.find('tbody tr').trigger('click');
+    await wrapper.find('tbody tr button').trigger('click');
     await flushPromises();
     const body = document.querySelector('[data-testid="report-body"]');
     expect(body?.querySelector('br')).not.toBeNull();

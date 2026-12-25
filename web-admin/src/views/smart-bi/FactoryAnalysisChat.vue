@@ -1,7 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
-import { ChatDotRound, Download, Search, Refresh } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatEmpty,
+  CompatIcon,
+  CompatInput,
+  CompatOption,
+  CompatSelect,
+  CompatSkeleton,
+  CompatSwitch,
+} from '@/components/compat';
+import { useSmartBiBFeedback } from './smartBiBFeedback';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { ApiError } from '@/types/api';
@@ -142,6 +152,7 @@ function factoryScopeFromRoute(query: Record<string, unknown>): FactoryRouteScop
   };
 }
 
+const { notify } = useSmartBiBFeedback();
 const route = useRoute();
 const authStore = useAuthStore();
 const initialScope = factoryScopeFromRoute(route.query as Record<string, unknown>);
@@ -830,7 +841,7 @@ async function exportAnswer(turn: ChatTurn, format: 'excel' | 'pdf' | 'ppt') {
     if (capturedVersion !== requestVersion.value || capturedIdentity !== identityKey.value || capturedScope !== turnScopeKey.value) return;
     await downloadFactoryChartExport(format, payload, `${t('common.factoryChat.exportFile')}_${toDateString(new Date())}.${extension}`);
   } catch (err) {
-    ElMessage.error(errorMessage(err, t('common.factoryChat.exportFailed')));
+    notify.error(errorMessage(err, t('common.factoryChat.exportFailed')));
   } finally {
     exportLoading.value = '';
   }
@@ -877,14 +888,14 @@ onBeforeUnmount(() => { requestVersion.value += 1; clearChartReadiness(); });
   <section class="factory-analysis-chat" data-testid="factory-analysis-chat">
     <header class="factory-analysis-chat__header" data-tour="ask.examples" data-tour-data="empty">
       <div>
-        <h2><el-icon><ChatDotRound /></el-icon> {{ t('common.factoryChat.title') }}</h2>
+        <h2><CompatIcon icon="i-lucide-message-circle" /> {{ t('common.factoryChat.title') }}</h2>
         <p>{{ t('common.factoryChat.help') }}</p>
       </div>
-      <el-button :icon="Refresh" :disabled="pending" @click="resetConversation(t('common.factoryChat.newSession'))">{{ t('common.factoryChat.newAnalysis') }}</el-button>
+      <CompatButton icon="i-lucide-refresh-cw" :disabled="pending" @click="resetConversation(t('common.factoryChat.newSession'))">{{ t('common.factoryChat.newAnalysis') }}</CompatButton>
     </header>
 
-    <el-alert v-if="notice" type="warning" show-icon :closable="false" class="state-alert">{{ notice }}</el-alert>
-    <el-alert v-if="error" type="error" show-icon :closable="false" class="state-alert">{{ error }}</el-alert>
+    <CompatAlert v-if="notice" type="warning" show-icon :closable="false" class="state-alert">{{ notice }}</CompatAlert>
+    <CompatAlert v-if="error" type="error" show-icon :closable="false" class="state-alert">{{ error }}</CompatAlert>
 
     <div ref="turnsElement" class="turns" data-testid="factory-analysis-turns" @scroll="trackScroll">
       <template v-for="(turn, index) in turns" :key="turn.id">
@@ -893,11 +904,11 @@ onBeforeUnmount(() => { requestVersion.value += 1; clearChartReadiness(); });
         <div v-if="turn.metadata" class="turn__scope" data-testid="factory-analysis-turn-scope">{{ t('common.factoryChat.factoryLabel', { factory: factoryId }) }} · {{ turn.metadata.sourceLabel }} · {{ turn.metadata.periodLabel }} · {{ turn.metadata.scopeLabel || t('common.factoryChat.allFactory') }}</div>
         <div class="turn__text" :data-testid="turn.role === 'assistant' ? 'factory-analysis-answer' : 'factory-analysis-question'">{{ turn.text }}</div>
         <div v-if="turn.permissionChanged" class="clarification-note" role="status" data-testid="factory-analysis-permission-changed">{{ t('common.factoryChat.permissionChangedAskAgain') }}</div>
-        <el-skeleton v-if="turn.loading" :rows="2" animated />
+        <CompatSkeleton v-if="turn.loading" :rows="2" animated />
         <template v-if="turn.role === 'assistant' && !turn.loading">
           <div v-if="turn.clarification && turn.clarificationHasSubjects" class="clarification-note">{{ t('common.factoryChat.clarifyProduct') }}</div>
           <div v-else-if="turn.clarification" class="clarification-note">{{ t('common.factoryChat.clarifyPeriod') }}</div>
-          <el-button v-if="turn.clarification && turn.clarificationHasSubjects && analysisSubject" size="small" type="primary" @click="sendClarification(turn.question || lastQuestion)">{{ t('common.factoryChat.retryProduct') }}</el-button>
+          <CompatButton v-if="turn.clarification && turn.clarificationHasSubjects && analysisSubject" size="small" type="primary" @click="sendClarification(turn.question || lastQuestion)">{{ t('common.factoryChat.retryProduct') }}</CompatButton>
           <div v-if="turn.facts?.length" class="facts" data-testid="factory-analysis-facts">
             <div v-for="fact in turn.facts" :key="fact.id" class="fact">
               <span>{{ fact.label }}</span>
@@ -906,8 +917,8 @@ onBeforeUnmount(() => { requestVersion.value += 1; clearChartReadiness(); });
             </div>
           </div>
           <div v-if="turn.limitations?.length" class="limitations" data-testid="factory-analysis-limitations"><strong>{{ t('common.factoryChat.limitations') }}</strong><ul><li v-for="item in turn.limitations" :key="item">{{ item }}</li></ul></div>
-          <el-alert v-if="turn.sourceErrors?.length" type="warning" :closable="false" show-icon data-testid="factory-analysis-source-errors"><template #title>{{ t('common.factoryChat.partialSourceError') }}</template><ul><li v-for="item in turn.sourceErrors" :key="`${item.source}-${sourceErrorText(item)}`">{{ sourceErrorText(item) }}</li></ul></el-alert>
-          <div v-if="turn.recommendations?.length" class="answer-tools"><span>{{ t('common.factoryChat.chartCount', { count: turn.recommendations.length }) }}</span><el-button size="small" :loading="exportLoading === 'excel'" :icon="Download" @click="exportAnswer(turn, 'excel')">Excel</el-button><el-button size="small" :loading="exportLoading === 'pdf'" @click="exportAnswer(turn, 'pdf')">PDF</el-button><el-button size="small" :loading="exportLoading === 'ppt'" @click="exportAnswer(turn, 'ppt')">PPT</el-button></div>
+          <CompatAlert v-if="turn.sourceErrors?.length" type="warning" :closable="false" show-icon data-testid="factory-analysis-source-errors"><template #title>{{ t('common.factoryChat.partialSourceError') }}</template><ul><li v-for="item in turn.sourceErrors" :key="`${item.source}-${sourceErrorText(item)}`">{{ sourceErrorText(item) }}</li></ul></CompatAlert>
+          <div v-if="turn.recommendations?.length" class="answer-tools"><span>{{ t('common.factoryChat.chartCount', { count: turn.recommendations.length }) }}</span><CompatButton size="small" :loading="exportLoading === 'excel'" icon="i-lucide-download" @click="exportAnswer(turn, 'excel')">Excel</CompatButton><CompatButton size="small" :loading="exportLoading === 'pdf'" @click="exportAnswer(turn, 'pdf')">PDF</CompatButton><CompatButton size="small" :loading="exportLoading === 'ppt'" @click="exportAnswer(turn, 'ppt')">PPT</CompatButton></div>
           <div v-if="turn.id === activeTurnId && turn.recommendations?.length" class="answer-charts">
             <div v-for="item in turn.recommendations" :key="item.id" class="answer-chart" :data-testid="`factory-chart-card-${item.id}`">
               <div class="answer-chart__heading"><strong>{{ item.title }}</strong><span>{{ catalogChartTypeLabel(item.chart.chartType) }} · {{ item.unit }}</span></div>
@@ -915,17 +926,17 @@ onBeforeUnmount(() => { requestVersion.value += 1; clearChartReadiness(); });
                 :product-category-labels="item.analysis?.familyId === 'blacklake-production.finished.ranking'
                   || item.analysis?.familyId === 'blacklake-cost.work-order-total.product'"
                 @ready="markChartReady(turn, item)" @click="openDetails(item, $event, turn)" />
-              <el-button link type="primary" @click="openDetails(item, undefined, turn)">{{ t('common.factoryChat.rawDetails') }}</el-button>
+              <CompatButton link type="primary" @click="openDetails(item, undefined, turn)">{{ t('common.factoryChat.rawDetails') }}</CompatButton>
               <p v-if="item.detailStatus" class="detail-status">{{ item.detailStatus.message }}</p>
             </div>
           </div>
-          <div v-if="turn.followUps?.length" class="followups"><el-button v-for="followUp in turn.followUps" :key="followUp" size="small" plain @click="sendFollowUp(followUp)">{{ followUp }}</el-button></div>
+          <div v-if="turn.followUps?.length" class="followups"><CompatButton v-for="followUp in turn.followUps" :key="followUp" size="small" plain @click="sendFollowUp(followUp)">{{ followUp }}</CompatButton></div>
           <div v-if="turn.cacheToken && turn.status === 'answered' && !turn.clarification">
-            <el-button v-if="turn.feedback !== 'sent'" link size="small" :loading="turn.feedback === 'sending'" @click="sendAnalysisFeedback(turn)">{{ t('common.factoryChat.unhelpful') }}</el-button>
+            <CompatButton v-if="turn.feedback !== 'sent'" link size="small" :loading="turn.feedback === 'sending'" @click="sendAnalysisFeedback(turn)">{{ t('common.factoryChat.unhelpful') }}</CompatButton>
             <small v-if="turn.feedback === 'sent'" role="status">{{ t('common.factoryChat.feedbackThanks') }}</small>
             <small v-if="turn.feedback === 'error'" role="status">{{ t('common.factoryChat.feedbackFailed') }}</small>
           </div>
-          <el-button v-if="retryQuestion && turn === turns[turns.length - 1]" size="small" type="primary" @click="retryExpired">{{ t('common.factoryChat.resend') }}</el-button>
+          <CompatButton v-if="retryQuestion && turn === turns[turns.length - 1]" size="small" type="primary" @click="retryExpired">{{ t('common.factoryChat.resend') }}</CompatButton>
         </template>
       </article>
       </template>
@@ -933,51 +944,53 @@ onBeforeUnmount(() => { requestVersion.value += 1; clearChartReadiness(); });
 
     <form class="composer" data-tour="ask.input" @submit.prevent="sendQuestion()">
       <button type="button" class="scope-toggle" :aria-expanded="scopeOpen" @click="scopeOpen = !scopeOpen">{{ sourceLabel }} · {{ subjectLabel(analysisSubject) }} · {{ t('common.factoryChat.setPeriodAndProduct') }}</button>
-    <el-card shadow="never" v-show="scopeOpen" class="factory-analysis-chat__scope">
+    <UCard variant="outline" v-show="scopeOpen" class="factory-analysis-chat__scope">
       <div class="scope-row">
         <label>{{ t('common.factoryChat.source') }}</label>
-        <el-select :model-value="source" data-testid="factory-analysis-source" @update:model-value="onSourceChange">
-          <el-option :label="businessSourceLabel" value="business" />
-          <el-option :label="t('common.factoryChat.uploadReport')" value="upload" />
-        </el-select>
+        <CompatSelect :model-value="source" data-testid="factory-analysis-source" @update:model-value="onSourceChange">
+          <CompatOption :label="businessSourceLabel" value="business" />
+          <CompatOption :label="t('common.factoryChat.uploadReport')" value="upload" />
+        </CompatSelect>
         <template v-if="source === 'upload'">
           <label>{{ t(jointMode ? 'common.factoryChat.productionReport' : 'common.factoryChat.report') }}</label>
-          <el-select v-model="uploadId" filterable :loading="uploadsLoading" :placeholder="t('common.factoryChat.selectReport')" data-testid="factory-analysis-upload">
-            <el-option v-for="item in uploads" :key="item.id" :label="uploadLabel(item)" :value="item.id" />
-          </el-select>
-          <el-switch v-model="jointMode" :active-text="t('common.factoryChat.jointMode')" data-testid="factory-analysis-joint-mode" />
+          <CompatSelect v-model="uploadId" filterable :loading="uploadsLoading" :placeholder="t('common.factoryChat.selectReport')" data-testid="factory-analysis-upload">
+            <CompatOption v-for="item in uploads" :key="item.id" :label="uploadLabel(item)" :value="item.id" />
+          </CompatSelect>
+          <CompatSwitch v-model="jointMode" :active-text="t('common.factoryChat.jointMode')" data-testid="factory-analysis-joint-mode" />
           <span v-if="uploadError" class="scope-error">{{ uploadError }}</span>
         </template>
       </div>
       <p v-if="blacklake && source === 'business'">{{ t('common.blacklakeFixed.ask.help') }}</p>
       <div v-if="source === 'upload' && jointMode" class="scope-row" data-testid="factory-analysis-joint-selection">
         <label>{{ t('common.factoryChat.inspectionReport') }}</label>
-        <el-select v-model="inspectionUploadId" filterable clearable :loading="uploadsLoading" :placeholder="t('common.factoryChat.selectInspectionReport')" data-testid="factory-analysis-inspection-upload">
-          <el-option v-for="item in uploads" :key="item.id" :label="uploadLabel(item)" :value="item.id" :disabled="item.id === uploadId || item.id === costUploadId" />
-        </el-select>
+        <CompatSelect v-model="inspectionUploadId" filterable clearable :loading="uploadsLoading" :placeholder="t('common.factoryChat.selectInspectionReport')" data-testid="factory-analysis-inspection-upload">
+          <CompatOption v-for="item in uploads" :key="item.id" :label="uploadLabel(item)" :value="item.id" :disabled="item.id === uploadId || item.id === costUploadId" />
+        </CompatSelect>
         <label>{{ t('common.factoryChat.costReport') }}</label>
-        <el-select v-model="costUploadId" filterable clearable :loading="uploadsLoading" :placeholder="t('common.factoryChat.selectCostReport')" data-testid="factory-analysis-cost-upload">
-          <el-option v-for="item in uploads" :key="item.id" :label="uploadLabel(item)" :value="item.id" :disabled="item.id === uploadId || item.id === inspectionUploadId" />
-        </el-select>
+        <CompatSelect v-model="costUploadId" filterable clearable :loading="uploadsLoading" :placeholder="t('common.factoryChat.selectCostReport')" data-testid="factory-analysis-cost-upload">
+          <CompatOption v-for="item in uploads" :key="item.id" :label="uploadLabel(item)" :value="item.id" :disabled="item.id === uploadId || item.id === inspectionUploadId" />
+        </CompatSelect>
         <span class="scope-hint">{{ t('common.factoryChat.joinHint') }}</span>
       </div>
       <div class="scope-row">
         <label>{{ t('common.factoryChat.period') }}</label>
         <PeriodSelector :model-value="period" :show-all-history="true" :show-compare="false" data-testid="factory-analysis-period" @change="periodChanged" />
         <label>{{ t('common.factoryChat.product') }}</label>
-        <el-select-v2 :model-value="analysisSubject" :options="subjectOptions.map(item => ({ label: item.label, value: item.id }))" filterable clearable :placeholder="t('common.factoryChat.allProducts')" data-testid="factory-analysis-subject" @update:model-value="onSubjectChange" />
+        <CompatSelect :model-value="analysisSubject" filterable clearable :placeholder="t('common.factoryChat.allProducts')" data-testid="factory-analysis-subject" @update:model-value="onSubjectChange">
+          <CompatOption v-for="item in subjectOptions" :key="item.id" :label="item.label" :value="item.id" />
+        </CompatSelect>
       </div>
       <div class="scope-hint">{{ factoryId ? t('common.factoryChat.currentFactory', { factory: factoryId, subject: subjectLabel(analysisSubject) }) : t('common.factoryChat.noFactory') }}</div>
-    </el-card>
+    </UCard>
 
-    <el-card v-if="catalog.length" shadow="never" class="catalog-card">
-      <div class="catalog-header"><strong>{{ t('common.factoryChat.availableCharts') }}</strong><span>{{ t('common.factoryChat.directoryCount', { count: catalog.length }) }}</span><el-button text @click="catalogOpen = !catalogOpen">{{ t(catalogOpen ? 'common.factoryChat.collapseDirectory' : 'common.factoryChat.expandDirectory') }}</el-button></div>
-      <div v-if="catalogOpen"><el-input v-model="catalogSearch" clearable :prefix-icon="Search" :placeholder="t('common.factoryChat.searchCharts')" :aria-label="t('common.factoryChat.chartDirectorySearch')" /><div class="catalog-list"><div v-for="item in filteredCatalog" :key="item.id" class="catalog-item"><strong>{{ item.familyLabel?.trim() || t('common.factoryChat.missingTopic') }}</strong><span>{{ item.domain || t('common.factoryChat.missingDomain') }} · {{ catalogChartTypeLabel(item.chartType) }} · {{ item.unit || t('common.factoryChat.missingUnit') }}</span></div><el-empty v-if="!filteredCatalog.length" :description="t('common.factoryChat.noChartsMatch')" :image-size="50" /></div></div>
-    </el-card>
+    <UCard v-if="catalog.length" variant="outline" class="catalog-card">
+      <div class="catalog-header"><strong>{{ t('common.factoryChat.availableCharts') }}</strong><span>{{ t('common.factoryChat.directoryCount', { count: catalog.length }) }}</span><CompatButton text @click="catalogOpen = !catalogOpen">{{ t(catalogOpen ? 'common.factoryChat.collapseDirectory' : 'common.factoryChat.expandDirectory') }}</CompatButton></div>
+      <div v-if="catalogOpen"><CompatInput v-model="catalogSearch" clearable prefix-icon="i-lucide-search" :placeholder="t('common.factoryChat.searchCharts')" :aria-label="t('common.factoryChat.chartDirectorySearch')" /><div class="catalog-list"><div v-for="item in filteredCatalog" :key="item.id" class="catalog-item"><strong>{{ item.familyLabel?.trim() || t('common.factoryChat.missingTopic') }}</strong><span>{{ item.domain || t('common.factoryChat.missingDomain') }} · {{ catalogChartTypeLabel(item.chartType) }} · {{ item.unit || t('common.factoryChat.missingUnit') }}</span></div><CompatEmpty v-if="!filteredCatalog.length" :description="t('common.factoryChat.noChartsMatch')" :image-size="50" /></div></div>
+    </UCard>
 
 
-      <el-input data-tour="ask.question" data-tour-control="input" data-tour-action="type" v-model="question" type="textarea" :autosize="{ minRows: 1, maxRows: 5 }" maxlength="1000" show-word-limit :disabled="pending" :placeholder="t('common.factoryChat.placeholder')" data-testid="factory-analysis-input" />
-      <div class="composer__footer"><span>{{ t(contextId ? 'common.factoryChat.contextExisting' : 'common.factoryChat.contextNew') }}</span><el-button type="primary" native-type="submit" :loading="pending" data-testid="factory-analysis-submit">{{ t('common.factoryChat.submit') }}</el-button></div>
+      <CompatInput data-tour="ask.question" data-tour-control="input" data-tour-action="type" v-model="question" type="textarea" :autosize="{ minRows: 1, maxRows: 5 }" maxlength="1000" show-word-limit :disabled="pending" :placeholder="t('common.factoryChat.placeholder')" data-testid="factory-analysis-input" />
+      <div class="composer__footer"><span>{{ t(contextId ? 'common.factoryChat.contextExisting' : 'common.factoryChat.contextNew') }}</span><CompatButton type="primary" native-type="submit" :loading="pending" data-testid="factory-analysis-submit">{{ t('common.factoryChat.submit') }}</CompatButton></div>
     </form>
     <FactoryChartDetails v-if="detailsVisible" :key="detailsRenderKey" v-model="detailsVisible" :candidate="detailsCandidate" :point="detailsPoint" :refresh-scope="detailsScope" />
   </section>

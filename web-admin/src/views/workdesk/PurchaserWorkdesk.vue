@@ -35,7 +35,7 @@
         
       </div>
       <div class="header-actions">
-        <CompatButton :loading="loading" :icon="Refresh" @click="triggerWeeklyPlan">
+        <CompatButton :loading="loading" icon="i-lucide-refresh-cw" @click="triggerWeeklyPlan">
           重新加载
         </CompatButton>
       </div>
@@ -70,7 +70,7 @@
     <!-- 加载中提示 -->
     <UCard v-if="loading && !digitalEmployee" class="loading-card">
       <div class="loading-content">
-        <CompatIcon class="is-loading"><Loading /></CompatIcon>
+        <CompatIcon icon="i-lucide-loader-circle" class="is-loading" />
         <span>{{ digitalEmployee ? "正在核对当前企业的业务记录，请稍候…" : "AI 正在聚合 5 品类预警 (低库存 + 销售预测), 预计 3-5 秒..." }}</span>
       </div>
     </UCard>
@@ -448,8 +448,8 @@ const props = withDefaults(defineProps<{ digitalEmployee?: boolean; employeePath
 });
 const showNativeActions = computed(() => !props.employeeNavigationPending && !props.wholesaleMode && (!props.digitalEmployee || props.employeeCanWrite));
 import { nextTick, ref, computed, watch, reactive, h, defineComponent } from 'vue';
-import { ElMessage } from 'element-plus';
-import { Refresh, Loading } from '@element-plus/icons-vue';
+import { useWorkdeskFeedback } from './workdeskFeedback';
+const { notify } = useWorkdeskFeedback();
 import request from '@/api/request';
 import { useAuthStore } from '@/store/modules/auth';
 import { toDateString } from '@/utils/dateFormat';
@@ -573,7 +573,7 @@ const PriceMiniChart = defineComponent({
     return () => {
       const pts = props.data;
       if (!pts || pts.length === 0) {
-        return h('span', { style: 'color:#909399;font-size:12px' }, '—');
+        return h('span', { style: 'color:var(--cs-muted);font-size:12px' }, '—');
       }
       const w = 100, hgt = 24, pad = 2;
       const prices = pts.map(p => Number(p.weightedAvgPrice) || 0);
@@ -588,7 +588,7 @@ const PriceMiniChart = defineComponent({
       }).join(' ');
       const last = prices[prices.length - 1];
       const first = prices[0];
-      const trendColor = last > first ? '#f56c6c' : last < first ? '#67c23a' : '#909399';
+      const trendColor = last > first ? '#f56c6c' : last < first ? '#67c23a' : 'var(--cs-muted)';
       return h('svg', {
         width: w, height: hgt,
         style: 'vertical-align:middle',
@@ -700,9 +700,8 @@ async function sendQuery(intentCode?: PurchaserReadIntent, includeSupplemental =
     if (isWorkdeskScopeChanged(err)) return;
     const msg = extractErrorMessage(err);
     errorMessage.value = `查询失败: ${msg}`;
-    ElMessage({
+    notify.error({
       message: errorMessage.value,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -858,7 +857,7 @@ async function previewRequisition() {
   if (!showNativeActions.value) return;
   const isCurrentOperation = scopedRequests.capture();
   if (!requisitionDialog.row || !canPreviewRequisition.value) {
-    ElMessage.warning('请填写数量 + 期望到货日');
+    notify.warning('请填写数量 + 期望到货日');
     return;
   }
   requisitionDialog.previewing = true;
@@ -876,9 +875,8 @@ async function previewRequisition() {
         && previewData.status === 'PREVIEW';
   } catch (err: unknown) {
     if (isWorkdeskScopeChanged(err)) return;
-    ElMessage({
+    notify.error({
       message: `预览失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -892,7 +890,7 @@ async function executeRequisition() {
   if (!showNativeActions.value) return;
   const isCurrentOperation = scopedRequests.capture();
   if (!requisitionDialog.canSubmit) {
-    ElMessage.warning('请先点击 [预览] 验证可提交');
+    notify.warning('请先点击 [预览] 验证可提交');
     return;
   }
   if (!requisitionDialog.row) return;
@@ -905,15 +903,14 @@ async function executeRequisition() {
       supplierId: requisitionDialog.form.supplierId || undefined,
       notes: requisitionDialog.form.notes,
     });
-    ElMessage.success(response.message || '请购单已创建');
+    notify.success(response.message || '请购单已创建');
     requisitionDialog.visible = false;
     // 刷新主表
     await triggerWeeklyPlan();
   } catch (err: unknown) {
     if (isWorkdeskScopeChanged(err)) return;
-    ElMessage({
+    notify.error({
       message: `提交失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1095,7 +1092,7 @@ async function previewProcurement() {
   if (!showNativeActions.value) return;
   const isCurrentOperation = scopedRequests.capture();
   if (!procurementDialog.row || !canPreviewProcurement.value) {
-    ElMessage.warning('请选供应商 + 填数量');
+    notify.warning('请选供应商 + 填数量');
     return;
   }
   procurementDialog.previewing = true;
@@ -1124,9 +1121,8 @@ async function previewProcurement() {
     }
   } catch (err: unknown) {
     if (isWorkdeskScopeChanged(err)) return;
-    ElMessage({
+    notify.error({
       message: `预览失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1140,7 +1136,7 @@ async function executeProcurement() {
   if (!showNativeActions.value) return;
   const isCurrentOperation = scopedRequests.capture();
   if (!procurementDialog.canSubmit) {
-    ElMessage.warning('请先点击 [预览] 验证可提交');
+    notify.warning('请先点击 [预览] 验证可提交');
     return;
   }
   if (!procurementDialog.row) return;
@@ -1165,9 +1161,8 @@ async function executeProcurement() {
     if (status === 'DUPLICATE') {
       const existingOrder = (data['existingOrderNumber'] || data['existingPoId']) as string;
       const url = (data['nextActionUrl'] || '/purchase/orders') as string;
-      ElMessage({
+      notify.warning({
         message: response.message || `已有近期采购单 ${existingOrder}`,
-        type: 'warning',
         duration: 0,
         showClose: true,
       });
@@ -1178,15 +1173,14 @@ async function executeProcurement() {
       procurementDialog.visible = false;
       return;
     }
-    ElMessage.success(response.message || '采购单已创建');
+    notify.success(response.message || '采购单已创建');
     procurementDialog.visible = false;
     // 刷新主表
     await triggerWeeklyPlan();
   } catch (err: unknown) {
     if (isWorkdeskScopeChanged(err)) return;
-    ElMessage({
+    notify.error({
       message: `提交失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1263,7 +1257,7 @@ watch(showNativeActions, (allowed) => {
 
 .header-hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   font-weight: normal;
 }
 
@@ -1302,7 +1296,7 @@ watch(showNativeActions, (allowed) => {
 
 .form-hint {
   margin-left: 8px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .preview-alert {

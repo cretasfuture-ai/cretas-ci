@@ -5,6 +5,14 @@ const confirmMock = vi.fn();
 const grantStatusMock = vi.fn();
 const revokeMock = vi.fn();
 const boxMock = vi.fn(async () => 'confirm');
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: (...args: unknown[]) => boxMock(...args),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/api/smartbi/intent-chat', () => ({
   confirmIntentAction: (...args: unknown[]) => confirmMock(...args),
   getPurchaseTaskGrantStatus: (...args: unknown[]) => grantStatusMock(...args),
@@ -19,6 +27,10 @@ vi.mock('element-plus', async (importOriginal) => {
 import AiOperationCard from '../AiOperationCard.vue';
 
 const stubs = {
+  UButton: { props: ['disabled', 'loading', 'type'], emits: ['click'], template: '<button :disabled="disabled || loading" :type="type || \'button\'" @click="$emit(\'click\', $event)"><slot /></button>' },
+  UIcon: { template: '<i><slot /></i>' },
+  UAlert: { props: ['title'], template: '<div>{{ title }}</div>' },
+  UBadge: { template: '<span><slot /></span>' },
   'el-button': { props: ['disabled', 'loading'], emits: ['click'], template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>' },
   'el-icon': { template: '<i><slot /></i>' },
   'el-alert': { props: ['title'], template: '<div>{{ title }}</div>' },

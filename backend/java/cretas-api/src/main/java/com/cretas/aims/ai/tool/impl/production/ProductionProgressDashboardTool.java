@@ -1,7 +1,10 @@
 package com.cretas.aims.ai.tool.impl.production;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
 import com.cretas.aims.ai.tool.TimeRangeFilter;
+import com.cretas.aims.client.BlacklakeMetricClient;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import com.cretas.aims.service.production.ProductionProgressDashboardService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +24,12 @@ public class ProductionProgressDashboardTool extends AbstractBusinessTool {
 
     @Autowired
     private ProductionProgressDashboardService dashboardService;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -80,6 +89,13 @@ public class ProductionProgressDashboardTool extends AbstractBusinessTool {
                                             Map<String, Object> context) throws Exception {
         String dateStr = getString(params, "date");
         LocalDate date = (dateStr != null && !dateStr.isBlank()) ? LocalDate.parse(dateStr) : null;
+        LocalDate target = date != null ? date : LocalDate.now();
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "work_order", null, target.minusDays(6), target, "生产工单进度");
+        if (blacklake != null) {
+            return blacklake;
+        }
         Map<String, Object> data = dashboardService.getDashboard(factoryId, date);
         Map<String, Object> result = buildSimpleResult("生产进度看板 " + data.get("date"), data);
         if (data.get("date") != null) {

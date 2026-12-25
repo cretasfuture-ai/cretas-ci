@@ -12,30 +12,30 @@
       <span class="divider">|</span>
       <span class="stat">容差: ±{{ data.tolerance_pct ?? 5 }}%</span>
     </div>
-    <el-table v-if="rows.length" :data="rows" size="small" stripe>
-      <el-table-column prop="ingredient" label="食材" width="120" />
-      <el-table-column prop="expected_closing" label="预期期末" align="right" width="90" />
-      <el-table-column prop="actual_closing" label="实际盘点" align="right" width="90" />
-      <el-table-column prop="variance" label="差异" align="right" width="80">
+    <CompatTable v-if="rows.length" :data="rows" size="small" stripe>
+      <CompatTableColumn prop="ingredient" label="食材" width="120" />
+      <CompatTableColumn prop="expected_closing" label="预期期末" align="right" width="90" />
+      <CompatTableColumn prop="actual_closing" label="实际盘点" align="right" width="90" />
+      <CompatTableColumn prop="variance" label="差异" align="right" width="80">
         <template #default="{ row }">
           <span :class="row.variance < 0 ? 'loss' : row.variance > 0 ? 'surplus' : 'ok'">
             {{ row.variance >= 0 ? '+' : '' }}{{ row.variance }}
           </span>
         </template>
-      </el-table-column>
-      <el-table-column prop="variance_pct" label="差异%" align="right" width="70">
+      </CompatTableColumn>
+      <CompatTableColumn prop="variance_pct" label="差异%" align="right" width="70">
         <template #default="{ row }">{{ row.variance_pct }}%</template>
-      </el-table-column>
-      <el-table-column label="状态" align="center" width="80">
+      </CompatTableColumn>
+      <CompatTableColumn label="状态" align="center" width="80">
         <template #default="{ row }">
-          <el-tag
+          <CompatTag
             :type="row.severity === 'HIGH' ? 'danger' : row.severity === 'MEDIUM' ? 'warning' : 'success'"
             size="small">
             {{ row.severity === 'OK' ? '正常' : row.severity }}
-          </el-tag>
+          </CompatTag>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
     <div v-if="alerts.length" class="alerts">
  <p v-for="(a, i) in alerts" :key="i" class="alert-item"> {{ a }}</p>
     </div>
@@ -43,6 +43,7 @@
 </template>
 <script setup lang="ts">
 import { computed } from 'vue';
+import { CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
 const props = defineProps<{ data: Record<string, unknown> }>();
 const rows = computed(() => (props.data?.reconciliation as Array<Record<string, unknown>>) ?? []);
 const alerts = computed(() => (props.data?.alerts as string[]) ?? []);

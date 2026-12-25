@@ -1,3 +1,4 @@
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 /**
  * 14c 回料验收缺陷 (2026-11-14 F006 PLAN-1794591097738-82F4762E, QA-3MIX 画布 v3):
  *
@@ -18,6 +19,15 @@ import type { ProcessSheetRowRequest, WorkflowPortDescriptor, WorkflowProcessDes
 const saveDraftRow = vi.fn();
 const submitRow = vi.fn();
 
+const feedbackMock = vi.hoisted(() => ({
+  notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+  confirmBox: vi.fn().mockResolvedValue('confirm'),
+  alertBox: vi.fn().mockResolvedValue('confirm'),
+  promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+}));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => feedbackMock,
+}));
 vi.mock('@/api/processSheet', async () => {
   const actual = await vi.importActual<typeof import('@/api/processSheet')>('@/api/processSheet');
   return {
@@ -88,7 +98,7 @@ function mountTable(mode: GroupMode) {
       isFirstProcess: true, initialRows: [], upstreamItems: [], ownInventoryItems: [],
       viewMode: 'card', workflowContext: context(mode),
     },
-    global: { plugins: [ElementPlus], stubs: { teleport: true, transition: false } },
+    global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs,  teleport: true, transition: false } },
   });
 }
 
@@ -97,16 +107,16 @@ async function fillReport(wrapper: ReturnType<typeof mountTable>, reworkKg: numb
   await wrapper.findAll('button').find((button) => button.text().includes('新增行'))!.trigger('click');
   await flushPromises();
   wrapper.find('[data-testid="material-input-total"]')
-    .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 10);
+    .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:modelValue', 10);
   wrapper.find('[data-testid="production-date"]')
-    .findComponent({ name: 'ElDatePicker' }).vm.$emit('update:model-value', '2026-11-14');
+    .findComponent({ name: 'CompatDatePicker' }).vm.$emit('update:modelValue', '2026-11-14');
   const mainLine = wrapper.find('[data-testid="workflow-output-line"]');
-  mainLine.find('[data-testid="port-selected"]').findComponent({ name: 'ElCheckbox' }).vm.$emit('change', true);
+  mainLine.findComponent({ name: 'CompatCheckbox' }).vm.$emit('change', true);
   await flushPromises();
   mainLine.find('[data-testid="output-quantity"]')
-    .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', 7);
+    .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:modelValue', 7);
   wrapper.find(`[data-testid="rework-inline-quantity-${REWORK_PORT_ID}"]`)
-    .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', reworkKg);
+    .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:modelValue', reworkKg);
   await flushPromises();
 }
 
@@ -121,7 +131,7 @@ describe('逐道录入: 多产出工序的回料产出要能选用并随报工�
     saveDraftRow.mockReset();
     submitRow.mockReset();
     vi.restoreAllMocks();
-    confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    confirm = feedbackMock.confirmBox.mockResolvedValue('confirm');
     submitRow.mockResolvedValue({
       success: true, data: { submissionStatus: 'SUBMITTED', materialized: true, outputs: [] },
     });
@@ -137,7 +147,7 @@ describe('逐道录入: 多产出工序的回料产出要能选用并随报工�
     expect(item.exists()).toBe(true);
     const selector = item.find(`[data-testid="rework-inline-selected-${REWORK_PORT_ID}"]`);
     expect(selector.exists()).toBe(true);
-    expect(selector.findComponent({ name: 'ElCheckbox' }).props('modelValue')).toBe(false);
+    expect(selector.findComponent({ name: 'CompatCheckbox' }).props('modelValue')).toBe(false);
   });
 
   it('🔴 ② 填了回料 3kg ⇒ 自动选用, 提交载荷带回料行, 确认框列出回料', async () => {
@@ -145,7 +155,7 @@ describe('逐道录入: 多产出工序的回料产出要能选用并随报工�
     await fillReport(wrapper, 3);
 
     expect(wrapper.find(`[data-testid="rework-inline-selected-${REWORK_PORT_ID}"]`)
-      .findComponent({ name: 'ElCheckbox' }).props('modelValue')).toBe(true);
+      .findComponent({ name: 'CompatCheckbox' }).props('modelValue')).toBe(true);
 
     await submitButton(wrapper).trigger('click');
     await flushPromises();
@@ -178,9 +188,9 @@ describe('逐道录入: 多产出工序的回料产出要能选用并随报工�
 
     // 互相替代组不自动选 (否则会顺手取消主产出)
     expect(wrapper.find(`[data-testid="rework-inline-selected-${REWORK_PORT_ID}"]`)
-      .findComponent({ name: 'ElCheckbox' }).props('modelValue')).toBe(false);
+      .findComponent({ name: 'CompatCheckbox' }).props('modelValue')).toBe(false);
     expect(submitButton(wrapper).attributes('disabled')).toBeDefined();
-    const reason = wrapper.findAllComponents({ name: 'ElTooltip' })
+    const reason = wrapper.findAllComponents({ name: 'CompatTooltip' })
       .map((component) => String(component.props('content') ?? ''))
       .find((content) => content.includes('QA-3MIX-回料'));
     expect(reason).toContain('不会入账');

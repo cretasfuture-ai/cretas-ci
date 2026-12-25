@@ -12,7 +12,7 @@ describe('UX-INVENTORY-MATERIAL-CODE-COLUMN-20260726 分仓库存物料编码列
   it('在原料库存表显示独立物料编码列并为缺失值提供占位符', () => {
     expect(pageSource).toContain('materialCode?: string;');
     expect(pageSource).toContain(
-      '<el-table-column prop="materialCode" :label="tAging(\'warehouse.byWarehouse.col.code\')" width="150" show-overflow-tooltip>',
+      '<CompatTableColumn prop="materialCode" :label="tAging(\'warehouse.byWarehouse.col.code\')" width="150" show-overflow-tooltip>',
     );
     expect(zhWarehouse['warehouse.byWarehouse.col.code']).toBe('物料编码');
     expect(pageSource).toContain("{{ row.materialCode || '-' }}");

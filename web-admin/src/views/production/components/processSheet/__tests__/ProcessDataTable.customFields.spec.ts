@@ -1,3 +1,4 @@
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import ElementPlus, { ElMessageBox } from 'element-plus';
@@ -5,6 +6,15 @@ import ElementPlus, { ElMessageBox } from 'element-plus';
 const saveDraftRow = vi.fn();
 const submitRow = vi.fn();
 
+const feedbackMock = vi.hoisted(() => ({
+  notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+  confirmBox: vi.fn().mockResolvedValue('confirm'),
+  alertBox: vi.fn().mockResolvedValue('confirm'),
+  promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+}));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => feedbackMock,
+}));
 vi.mock('@/api/processSheet', async () => {
   const actual = await vi.importActual<typeof import('@/api/processSheet')>('@/api/processSheet');
   return {
@@ -74,7 +84,7 @@ function mountTable(
       isFirstProcess: false, upstreamItems: availableUpstream, ownInventoryItems: [], initialRows,
       viewMode, workflowContext, customFieldSchema,
     },
-    global: { plugins: [ElementPlus], stubs: { teleport: true, transition: false } },
+    global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs,  teleport: true, transition: false } },
   });
 }
 
@@ -102,7 +112,7 @@ describe('ProcessDataTable custom field editors', () => {
     submitRow.mockReset();
     saveDraftRow.mockResolvedValue({ success: true, data: { submissionStatus: 'DRAFT', materialized: false } });
     submitRow.mockResolvedValue({ success: true, data: { batchNumber: 'FG-1', submissionStatus: 'SUBMITTED', materialized: true } });
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    feedbackMock.confirmBox.mockResolvedValue('confirm');
   });
 
   it('edits text and number custom fields in card mode and sends them to saveDraftRow', async () => {
@@ -171,7 +181,7 @@ describe('ProcessDataTable process standards on custom number fields', () => {
         isFirstProcess: false, upstreamItems: availableUpstream, ownInventoryItems: [], initialRows: [],
         viewMode, workflowContext, customFieldSchema: standardSchema,
       },
-      global: { plugins: [ElementPlus], stubs: { teleport: true, transition: false } },
+      global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs,  teleport: true, transition: false } },
     });
   }
 
@@ -200,7 +210,7 @@ describe('ProcessDataTable process standards on custom number fields', () => {
   it('asks for confirmation before a formal submit with an out-of-range value, and cancel keeps it unsubmitted', async () => {
     const titles: string[] = [];
     let rejectStandards = true;
-    vi.spyOn(ElMessageBox, 'confirm').mockImplementation(((message: string, title: string) => {
+    feedbackMock.confirmBox.mockImplementation(((message: string, title: string) => {
       titles.push(title);
       if (title === '工艺参数超出标准' && rejectStandards) {
         expect(message).toContain('油温 165℃，高于标准 155℃，范围 150–160℃');
@@ -229,7 +239,7 @@ describe('ProcessDataTable process standards on custom number fields', () => {
   });
 
   it('does not ask when every value is within range', async () => {
-    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    const confirm = feedbackMock.confirmBox.mockClear().mockResolvedValue('confirm');
     const wrapper = mountWithStandards('grid');
     await flushPromises();
     await addRow(wrapper as ReturnType<typeof mountTable>);

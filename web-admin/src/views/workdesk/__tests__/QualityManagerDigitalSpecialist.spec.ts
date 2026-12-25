@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { flushPromises, mount } from '@vue/test-utils';
 import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { api } = vi.hoisted(() => ({
@@ -11,6 +12,14 @@ const { api } = vi.hoisted(() => ({
 const auth = reactive({ factoryId: 'F002', user: { id: 42 }, factoryName: '质量测试企业' });
 let QualityManagerWorkdesk: typeof import('../QualityManagerWorkdesk.vue')['default'];
 vi.mock('@/api/request', () => ({ default: api }));
+vi.mock('@/views/workdesk/workdeskFeedback', () => ({
+  useWorkdeskFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }), useRoute: () => ({ query: {} }) }));
 
@@ -32,7 +41,7 @@ describe('QualityManager digital specialist', () => {
   it('mounts without an automatic query and sends free questions through READ mode', async () => {
     const wrapper = mount(QualityManagerWorkdesk, {
       props: { digitalEmployee: true, employeeNavigationPending: true },
-      global: { plugins: [ElementPlus], stubs: { DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
+      global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
     });
     await flushPromises();
     expect(api.post).not.toHaveBeenCalled();
@@ -51,7 +60,7 @@ describe('QualityManager digital specialist', () => {
   it('clears identity-bound recall state and never falls back to F006', async () => {
     const wrapper = mount(QualityManagerWorkdesk, {
       props: { digitalEmployee: true },
-      global: { plugins: [ElementPlus], stubs: { DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
+      global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
     });
     wrapper.findComponent(ConversationStub).vm.$emit('send', '查询批次');
     await flushPromises();
@@ -65,7 +74,7 @@ describe('QualityManager digital specialist', () => {
   it('does not apply a delayed free-question response after identity change', async () => {
     const wrapper = mount(QualityManagerWorkdesk, {
       props: { digitalEmployee: true },
-      global: { plugins: [ElementPlus], stubs: { DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
+      global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
     });
     let resolveOld!: (value: unknown) => void;
     api.post.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }));
@@ -88,7 +97,7 @@ describe('QualityManager digital specialist', () => {
   it('native inventory preview keeps the original WRITE intent payload', async () => {
     const wrapper = mount(QualityManagerWorkdesk, {
       props: { digitalEmployee: false, employeeCanWrite: true },
-      global: { plugins: [ElementPlus], stubs: { DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
+      global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
     });
     const vm = wrapper.vm as unknown as { recallContext: { batchNumber: string }; freezeDialog: { form: { reason: string } }; previewFreeze(): Promise<void> };
     vm.recallContext.batchNumber = 'B-1';
@@ -103,7 +112,7 @@ describe('QualityManager digital specialist', () => {
   it('blocks native preview while navigation is pending and write access is absent', async () => {
     const wrapper = mount(QualityManagerWorkdesk, {
       props: { digitalEmployee: true, employeeCanWrite: false, employeeNavigationPending: false },
-      global: { plugins: [ElementPlus], stubs: { DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
+      global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
     });
     const vm = wrapper.vm as unknown as { recallContext: { batchNumber: string }; freezeDialog: { form: { reason: string } }; previewFreeze(): Promise<void> };
     vm.recallContext.batchNumber = 'B-OLD';

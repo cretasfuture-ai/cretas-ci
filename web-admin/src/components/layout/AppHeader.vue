@@ -255,7 +255,7 @@ async function handleLogout() {
       <LanguageSelect allow-inherit />
       <p class="mt-2">{{ t('common.language.effective', { language: currentLanguage }) }}</p>
     </el-dialog>
-    <DefaultPasswordPrompt v-model:manual-open="passwordDialogOpen" />
+    <DefaultPasswordPrompt v-model:manual-open="passwordDialogOpen" :auto-prompt="false" />
   </header>
 </template>
 

@@ -5,7 +5,28 @@
  */
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute } from 'vue-router';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  CompatButton,
+  CompatDialog,
+  CompatDrawer,
+  CompatDropdown,
+  CompatDropdownItem,
+  CompatDropdownMenu,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInput,
+  CompatOption,
+  CompatPopover,
+  CompatProgress,
+  CompatSelect,
+  CompatStep,
+  CompatSteps,
+  CompatTabPane,
+  CompatTabs,
+  CompatTag,
+} from '@/components/compat';
+import { useSmartBiBFeedback } from './smartBiBFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import FinanceAnalysis from './FinanceAnalysis.vue';
@@ -32,7 +53,6 @@ import {
 } from './financialDashboardExport';
 // A3: 工厂成本卡 — 仅工厂租户 (FACTORY) 显示此 tab
 import FactoryCostAnalysis from '@/views/production-analytics/FactoryCostAnalysis.vue';
-import { DataAnalysis, Download, ArrowDown, Delete, Calendar, MoreFilled } from '@element-plus/icons-vue';
 import echarts from '@/utils/echarts';
 import { processEChartsOptions } from '@/utils/echarts-fmt';
 import { renderAiMarkdown } from '@/utils/aiMarkdown';
@@ -136,6 +156,7 @@ const isInDemoMode = ref(false); // Track demo mode for slicer re-generation
 // 修 #10: 餐饮租户默认落「财务数据分析」(gold 全历史, 进页即见数据); 工厂租户保持 PBI 看板默认。
 // 显式 ?section= 永远优先 (保书签 / 工厂用户主动选看板)。
 const route = useRoute();
+const { notify } = useSmartBiBFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const sectionTab = ref(resolveFinanceSection(route.query, authStore.factoryType));
@@ -707,7 +728,7 @@ let isComponentUnmounted = false;
 async function generate(useDemo?: boolean) {
   // Bug #2: dedupe — ignore if a generate is already in flight (prevents double-click canceled errors)
   if (isGenerating.value) {
-    ElMessage.info('正在生成中，请稍候...');
+    notify.info('正在生成中，请稍候...');
     return;
   }
   // If not explicitly passed, use tracked demo mode
@@ -715,17 +736,17 @@ async function generate(useDemo?: boolean) {
   const switchingSource = useDemo !== isInDemoMode.value;
   const id = uploadId.value ?? (uploadIdInput.value ? parseInt(uploadIdInput.value, 10) : null);
   if (!useDemo && !id) {
-    ElMessage.warning(t('common.dashboard.analysis.pbi.noData'));
+    notify.warning(t('common.dashboard.analysis.pbi.noData'));
     return;
   }
 
   if (id && isNaN(id)) {
-    ElMessage.warning('数据源ID格式不正确');
+    notify.warning('数据源ID格式不正确');
     return;
   }
 
   if (periodRequestError.value) {
-    ElMessage.warning(periodRequestError.value);
+    notify.warning(periodRequestError.value);
     return;
   }
 
@@ -797,7 +818,7 @@ async function generate(useDemo?: boolean) {
       if (viewMode.value === 'tab') nextTick(() => requestAnalysis(activeTab.value));
     } else {
       restoreLastApplied({ preserveSource: true });
-      ElMessage({ message: resp.error || resp.message || '图表生成失败，请检查数据源', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: resp.error || resp.message || '图表生成失败，请检查数据源', duration: 0, showClose: true });
     }
   } catch (err) {
     if (!isCurrent()) return;
@@ -805,7 +826,7 @@ async function generate(useDemo?: boolean) {
     restoreLastApplied({ preserveSource: true });
     // 后端给的原因 (如「未找到数据源 / 无权访问其他工厂的数据」) 原样显示, 错误提示不自动消失
     const serverMessage = (err as { serverMessage?: string } | null)?.serverMessage;
-    ElMessage({ message: serverMessage || '请求失败，请稍后重试', type: 'error', duration: 0, showClose: true });
+    notify.error({ message: serverMessage || '请求失败，请稍后重试', duration: 0, showClose: true });
   } finally {
     if (isCurrent()) isGenerating.value = false;
   }
@@ -929,7 +950,7 @@ function handleExportCommand(command: string) {
 
 async function handleExportPPT() {
   if (!dashboardResponse.value) {
-    ElMessage.warning('请先生成图表后再导出PPT');
+    notify.warning('请先生成图表后再导出PPT');
     return;
   }
 
@@ -965,14 +986,14 @@ async function handleExportPPT() {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       await advanceExportStep();
       if (!snapshot.isCurrent()) return;
-      ElMessage.success('PPT导出成功');
+      notify.success('PPT导出成功');
     } else {
-      ElMessage.error('PPT导出失败，请检查服务状态');
+      notify.error('PPT导出失败，请检查服务状态');
     }
   } catch (err) {
     if (!snapshot.isCurrent()) return;
     console.error('exportPPT failed:', err);
-    ElMessage.error('PPT导出失败');
+    notify.error('PPT导出失败');
   } finally {
     if (snapshot.isCurrent()) {
       isExportingPPT.value = false;
@@ -984,7 +1005,7 @@ async function handleExportPPT() {
 
 async function handleExportPDF() {
   if (!dashboardResponse.value) {
-    ElMessage.warning('请先生成图表后再导出PDF');
+    notify.warning('请先生成图表后再导出PDF');
     return;
   }
   isExportingPDF.value = true;
@@ -1018,14 +1039,14 @@ async function handleExportPDF() {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       await advanceExportStep();
       if (!snapshot.isCurrent()) return;
-      ElMessage.success('PDF导出成功');
+      notify.success('PDF导出成功');
     } else {
-      ElMessage.error('PDF导出失败，请检查服务状态');
+      notify.error('PDF导出失败，请检查服务状态');
     }
   } catch (err) {
     if (!snapshot.isCurrent()) return;
     console.error('exportPDF failed:', err);
-    ElMessage.error('PDF导出失败');
+    notify.error('PDF导出失败');
   } finally {
     if (snapshot.isCurrent()) {
       isExportingPDF.value = false;
@@ -1037,7 +1058,7 @@ async function handleExportPDF() {
 
 async function handleExportExcel() {
   if (!dashboardResponse.value) {
-    ElMessage.warning('请先生成图表后再导出Excel');
+    notify.warning('请先生成图表后再导出Excel');
     return;
   }
   isExportingExcel.value = true;
@@ -1073,14 +1094,14 @@ async function handleExportExcel() {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       await advanceExportStep();
       if (!snapshot.isCurrent()) return;
-      ElMessage.success('Excel导出成功');
+      notify.success('Excel导出成功');
     } else {
-      ElMessage.error('Excel导出失败，请检查服务状态');
+      notify.error('Excel导出失败，请检查服务状态');
     }
   } catch (err) {
     if (!snapshot.isCurrent()) return;
     console.error('exportExcel failed:', err);
-    ElMessage.error('Excel导出失败');
+    notify.error('Excel导出失败');
   } finally {
     if (snapshot.isCurrent()) {
       isExportingExcel.value = false;
@@ -1417,7 +1438,7 @@ function handleChartDrillDown(chartType: string, params: { name?: string; series
       type: 'month_range',
       value: [`${currentYear.value}-${String(month).padStart(2, '0')}`, `${currentYear.value}-${String(month).padStart(2, '0')}`],
     };
-    ElMessage.info(`下钻至 ${params.name}`);
+    notify.info(`下钻至 ${params.name}`);
     generate();
     drillDownVisible.value = true;
     return;
@@ -1752,15 +1773,15 @@ onBeforeUnmount(() => {
 <template>
   <div class="financial-dashboard-pbi" :data-theme="isDarkMode ? 'dark' : 'light'" role="main" aria-label="财务分析看板">
     <!-- P4: 顶层 section tabs — 财务 PBI 看板 / 财务数据分析 (合并自原 /smart-bi/finance) -->
-    <el-tabs v-model="sectionTab" class="finance-section-tabs">
-    <el-tab-pane :label="i18n.global.t('common.bizHub.pbiDashboard')" name="dashboard">
+    <CompatTabs v-model="sectionTab" class="finance-section-tabs">
+    <CompatTabPane :label="i18n.global.t('common.bizHub.pbiDashboard')" name="dashboard">
     <div class="pbi-dashboard-body">
     <!-- Top Toolbar -->
-    <el-card class="toolbar-card" shadow="never">
+    <UCard variant="outline" class="toolbar-card">
       <div class="toolbar-inner">
         <div class="toolbar-left">
           <span v-if="isInDemoMode" class="data-source-tag">演示数据</span>
-          <el-select
+          <CompatSelect
             v-model="uploadId"
             clearable
             filterable
@@ -1773,17 +1794,17 @@ onBeforeUnmount(() => {
             style="width: 260px; margin-right: 8px"
             @change="selectUpload"
           >
-            <el-option
+            <CompatOption
               v-for="upload in availableUploads"
               :key="upload.id"
               :label="uploadLabel(upload)"
               :value="upload.id"
             />
-          </el-select>
+          </CompatSelect>
           <span v-if="uploadsError" class="data-source-error">{{ uploadsError }}</span>
-          <el-popover :visible="periodPopoverOpen" placement="bottom-start" :width="440" popper-class="period-popover">
+          <CompatPopover :visible="periodPopoverOpen" placement="bottom-start" :width="440" popper-class="period-popover">
             <template #reference>
-              <el-button
+              <CompatButton
                 size="small"
                 class="period-trigger"
                 :class="{ 'is-invalid': periodRequestError }"
@@ -1791,10 +1812,10 @@ onBeforeUnmount(() => {
                 :aria-expanded="periodPopoverOpen"
                 @click="periodPopoverOpen ? closePeriod() : (periodPopoverOpen = true)"
               >
-                <el-icon><Calendar /></el-icon>
+                <CompatIcon icon="i-lucide-calendar" />
                 <span>{{ periodButtonLabel }}</span>
-                <el-icon class="el-icon--right"><ArrowDown /></el-icon>
-              </el-button>
+                <CompatIcon icon="i-lucide-chevron-down" class="ml-1" />
+              </CompatButton>
             </template>
             <PeriodSelector
               v-model="editorPeriod"
@@ -1807,78 +1828,78 @@ onBeforeUnmount(() => {
             />
             <div class="period-popover__footer">
               <span v-if="draftError" class="period-popover__error">{{ draftError }}</span>
-              <el-button size="small" @click="closePeriod">取消</el-button>
-              <el-button size="small" type="primary" :disabled="!!draftError" data-testid="period-apply" @click="applyPeriod">确定</el-button>
+              <CompatButton size="small" @click="closePeriod">取消</CompatButton>
+              <CompatButton size="small" type="primary" :disabled="!!draftError" data-testid="period-apply" @click="applyPeriod">确定</CompatButton>
             </div>
-          </el-popover>
-          <el-button
+          </CompatPopover>
+          <CompatButton
             type="primary"
             size="small"
             :loading="isGenerating"
             style="margin-left: 8px"
             @click="generate()"
           >
-            <el-icon v-if="!isGenerating"><DataAnalysis /></el-icon>
+            <CompatIcon v-if="!isGenerating" icon="i-lucide-chart-column" />
             {{ isGenerating ? '生成中...' : '生成看板' }}
-          </el-button>
+          </CompatButton>
         </div>
         <div class="toolbar-right">
-          <el-dropdown :disabled="!dashboardResponse" trigger="click" @command="handleExportCommand">
-            <el-button size="small" :disabled="!dashboardResponse" :loading="isExportingPPT || isExportingPDF || isExportingExcel">
-              <el-icon><Download /></el-icon>
-              {{ exportStageText || '导出报告' }} <el-icon v-if="!exportStageText" class="el-icon--right"><ArrowDown /></el-icon>
-            </el-button>
+          <CompatDropdown :disabled="!dashboardResponse" trigger="click" @command="(cmd: unknown) => handleExportCommand(String(cmd))">
+            <CompatButton size="small" :disabled="!dashboardResponse" :loading="isExportingPPT || isExportingPDF || isExportingExcel">
+              <CompatIcon icon="i-lucide-download" />
+              {{ exportStageText || '导出报告' }} <CompatIcon v-if="!exportStageText" icon="i-lucide-chevron-down" class="ml-1" />
+            </CompatButton>
             <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item command="ppt" :disabled="isExportingPPT">
+              <CompatDropdownMenu>
+                <CompatDropdownItem command="ppt" :disabled="isExportingPPT">
  导出PPT演示文稿
-                </el-dropdown-item>
-                <el-dropdown-item command="pdf" :disabled="isExportingPDF">
+                </CompatDropdownItem>
+                <CompatDropdownItem command="pdf" :disabled="isExportingPDF">
  导出PDF报告
-                </el-dropdown-item>
-                <el-dropdown-item command="excel" :disabled="isExportingExcel">
+                </CompatDropdownItem>
+                <CompatDropdownItem command="excel" :disabled="isExportingExcel">
  导出Excel数据
-                </el-dropdown-item>
-              </el-dropdown-menu>
+                </CompatDropdownItem>
+              </CompatDropdownMenu>
             </template>
-          </el-dropdown>
+          </CompatDropdown>
           <!-- 不常用的设置都收在这里: 看板默认只露出期间、生成、导出 -->
-          <el-dropdown trigger="click" :hide-on-click="true" @command="handleMoreCommand">
-            <el-button size="small" data-testid="toolbar-more">
-              <el-icon><MoreFilled /></el-icon>
+          <CompatDropdown trigger="click" :hide-on-click="true" @command="(cmd: unknown) => handleMoreCommand(String(cmd))">
+            <CompatButton size="small" data-testid="toolbar-more">
+              <CompatIcon icon="i-lucide-more-horizontal" />
               <span>更多</span>
-            </el-button>
+            </CompatButton>
             <template #dropdown>
-              <el-dropdown-menu class="toolbar-more-menu">
-                <el-dropdown-item command="demo">用演示数据看看</el-dropdown-item>
-                <el-dropdown-item divided command="view:tab">{{ viewMode === 'tab' ? '✓ ' : '' }}一次看一张图</el-dropdown-item>
-                <el-dropdown-item command="view:grid">{{ viewMode === 'grid' ? '✓ ' : '' }}所有图平铺</el-dropdown-item>
-                <el-dropdown-item command="split" :disabled="!dashboardResponse">{{ smallMultiplesVisible ? '✓ ' : '' }}按维度拆成小图</el-dropdown-item>
-                <el-dropdown-item command="format" :disabled="!dashboardResponse">条件格式…</el-dropdown-item>
-                <el-dropdown-item divided command="bookmark" :disabled="!dashboardResponse">书签</el-dropdown-item>
-                <el-dropdown-item command="present" :disabled="!dashboardResponse">演示模式</el-dropdown-item>
-                <el-dropdown-item command="dark">{{ isDarkMode ? '切换到亮色' : '切换到暗色' }}</el-dropdown-item>
-                <el-dropdown-item
+              <CompatDropdownMenu class="toolbar-more-menu">
+                <CompatDropdownItem command="demo">用演示数据看看</CompatDropdownItem>
+                <CompatDropdownItem divided command="view:tab">{{ viewMode === 'tab' ? '✓ ' : '' }}一次看一张图</CompatDropdownItem>
+                <CompatDropdownItem command="view:grid">{{ viewMode === 'grid' ? '✓ ' : '' }}所有图平铺</CompatDropdownItem>
+                <CompatDropdownItem command="split" :disabled="!dashboardResponse">{{ smallMultiplesVisible ? '✓ ' : '' }}按维度拆成小图</CompatDropdownItem>
+                <CompatDropdownItem command="format" :disabled="!dashboardResponse">条件格式…</CompatDropdownItem>
+                <CompatDropdownItem divided command="bookmark" :disabled="!dashboardResponse">书签</CompatDropdownItem>
+                <CompatDropdownItem command="present" :disabled="!dashboardResponse">演示模式</CompatDropdownItem>
+                <CompatDropdownItem command="dark">{{ isDarkMode ? '切换到亮色' : '切换到暗色' }}</CompatDropdownItem>
+                <CompatDropdownItem
                   v-for="(opt, i) in REFRESH_OPTIONS"
                   :key="opt.value"
                   :divided="i === 0"
                   :command="`refresh:${opt.value}`"
                   :disabled="!dashboardResponse"
-                >{{ autoRefreshInterval === opt.value ? '✓ ' : '' }}自动刷新：{{ opt.label }}</el-dropdown-item>
-              </el-dropdown-menu>
+                >{{ autoRefreshInterval === opt.value ? '✓ ' : '' }}自动刷新：{{ opt.label }}</CompatDropdownItem>
+              </CompatDropdownMenu>
             </template>
-          </el-dropdown>
+          </CompatDropdown>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
-    <el-dialog v-model="conditionalFormatOpen" title="条件格式" width="560px" append-to-body>
+    <CompatDialog v-model="conditionalFormatOpen" title="条件格式" width="560px" append-to-body>
       <ConditionalFormatPanel
         table-id="financial-dashboard"
         :available-fields="['value', 'budget', 'actual', 'variance']"
         @change="onFormattingRulesChange"
       />
-    </el-dialog>
+    </CompatDialog>
 
     <!-- 页首一句话结论: 后端按规则从同一指标库算出, 不经过 AI -->
     <p
@@ -1901,21 +1922,25 @@ onBeforeUnmount(() => {
       <span class="slicer-label">筛选器</span>
       <div v-for="dim in availableDimensions" :key="dim.name" class="slicer-group">
         <span class="slicer-dim-name">{{ dim.name }}:</span>
-        <el-check-tag
+        <button
           v-for="val in dim.values"
           :key="val"
-          :checked="slicerFilters[dim.name]?.includes(val)"
-          @change="(checked: boolean) => {
+          type="button"
+          class="slicer-check-tag"
+          :class="{ 'is-checked': slicerFilters[dim.name]?.includes(val) }"
+          :aria-pressed="Boolean(slicerFilters[dim.name]?.includes(val))"
+          @click="() => {
             if (!slicerFilters[dim.name]) slicerFilters[dim.name] = [];
-            if (checked) { slicerFilters[dim.name].push(val); }
-            else { slicerFilters[dim.name] = slicerFilters[dim.name].filter((v: string) => v !== val); }
+            const idx = slicerFilters[dim.name].indexOf(val);
+            if (idx === -1) slicerFilters[dim.name].push(val);
+            else slicerFilters[dim.name].splice(idx, 1);
             generate();
           }"
         >
           {{ val }}
-        </el-check-tag>
+        </button>
       </div>
-      <el-button
+      <CompatButton
         v-if="Object.values(slicerFilters).some((v: string[]) => v.length > 0)"
         size="small"
         text
@@ -1923,7 +1948,7 @@ onBeforeUnmount(() => {
         @click="slicerFilters = {}; generate()"
       >
         清除全部
-      </el-button>
+      </CompatButton>
     </div>
 
     <!-- B2: Drill-down breadcrumb -->
@@ -1932,13 +1957,13 @@ onBeforeUnmount(() => {
         <span style="cursor: pointer; text-decoration: underline" @click="drillUp">全年</span>
         <span v-for="(bc, idx) in drillBreadcrumb" :key="idx"> &gt; <b>{{ bc.value }}</b></span>
       </div>
-      <el-button size="small" text type="success" @click="drillUp">返回上级</el-button>
+      <CompatButton size="small" text type="success" @click="drillUp">返回上级</CompatButton>
     </div>
 
     <!-- B1: Active cross-filter indicator -->
     <div v-if="activeFilter" class="cross-filter-bar">
       <span>高亮中: <b>{{ activeFilter.value }}</b>（仅高亮图形，KPI 与 AI 分析仍为全部数据）</span>
-      <el-button size="small" text type="primary" @click="activeFilter = null; applyCrossFilter()">取消高亮</el-button>
+      <CompatButton size="small" text type="primary" @click="activeFilter = null; applyCrossFilter()">取消高亮</CompatButton>
     </div>
 
     <!-- Empty state -->
@@ -1948,7 +1973,7 @@ onBeforeUnmount(() => {
 
     <!-- Loading skeleton (grid mode) -->
     <div v-if="isGenerating && viewMode === 'grid'" class="charts-grid">
-      <el-card v-for="ct in chartTypes" :key="ct.key" class="chart-card chart-card--visible" shadow="hover">
+      <UCard variant="outline" v-for="ct in chartTypes" :key="ct.key" class="chart-card chart-card--visible">
         <template #header>
           <div class="chart-card-header">
             <span>{{ ct.icon }} {{ ct.label }}</span>
@@ -1956,7 +1981,7 @@ onBeforeUnmount(() => {
         </template>
         <ChartSkeleton type="kpi" />
         <ChartSkeleton type="chart" />
-      </el-card>
+      </UCard>
     </div>
 
     <!-- Charts Grid (grid mode) -->
@@ -1965,18 +1990,17 @@ onBeforeUnmount(() => {
     <div v-else-if="dashboardResponse && !isGenerating && viewMode === 'grid'" class="charts-grid">
 
       <!-- Chart: Cost Flow Sankey -->
-      <el-card
+      <UCard variant="outline"
         v-if="getChart('cost_flow_sankey')"
         :ref="(el: { $el?: HTMLElement } | null) => { if (el?.$el) observeChartCard(el.$el, 'cost_flow_sankey') }"
         class="chart-card chart-card--wide"
         :class="{ 'chart-card--visible': visibleCharts.has('cost_flow_sankey') }"
         data-chart-type="cost_flow_sankey"
-        shadow="hover"
       >
         <template #header>
           <div class="chart-card-header">
  <span> 成本流向图</span>
-            <el-button
+            <CompatButton
               size="small"
               text
               type="primary"
@@ -1984,7 +2008,7 @@ onBeforeUnmount(() => {
               @click="forceRequestAnalysis('cost_flow_sankey')"
             >
               {{ analysisByType['cost_flow_sankey'] ? '重新分析' : 'AI分析' }}
-            </el-button>
+            </CompatButton>
           </div>
         </template>
         <SankeyChart
@@ -1998,17 +2022,16 @@ onBeforeUnmount(() => {
           <ChartSkeleton v-if="analysisLoadingByType['cost_flow_sankey']" type="ai" />
           <div v-else class="analysis-text ai-answer-markdown" v-html="renderAiMarkdown(analysisByType['cost_flow_sankey'])" />
         </div>
-      </el-card>
+      </UCard>
 
       <!-- Generic Charts rendered via echartsOption from API -->
       <template v-for="ct in chartTypes.filter(c => c.key !== 'cost_flow_sankey')" :key="ct.key">
-      <el-card
+      <UCard variant="outline"
         v-if="getChart(ct.key)"
         :ref="(el: { $el?: HTMLElement } | null) => { if (el?.$el) observeChartCard(el.$el, ct.key) }"
         class="chart-card"
         :class="{ 'chart-card--wide chart-card--scorecard': ct.key === 'kpi_scorecard', 'chart-card--visible': visibleCharts.has(ct.key) }"
         :data-chart-type="ct.key"
-        shadow="hover"
         role="region"
         :aria-label="ct.label"
         tabindex="0"
@@ -2018,7 +2041,7 @@ onBeforeUnmount(() => {
           <div class="chart-card-header">
             <div class="chart-card-title-group">
               <span>{{ ct.icon }} {{ ct.label }}</span>
-              <el-tag
+              <CompatTag
                 v-if="getAnomalies(ct.key).length > 0"
                 type="warning"
                 size="small"
@@ -2027,19 +2050,19 @@ onBeforeUnmount(() => {
                 :title="getAnomalies(ct.key).join('\n')"
               >
  {{ getAnomalies(ct.key).length }}
-              </el-tag>
+              </CompatTag>
             </div>
             <div style="display: flex; align-items: center; gap: 4px">
               <!-- Fix 64: Spotlight button -->
-              <el-button
+              <CompatButton
                 size="small"
                 text
                 title="聚焦放大"
                 @click="enterSpotlight(ct.key)"
               >
  
-              </el-button>
-              <el-button
+              </CompatButton>
+              <CompatButton
                 v-if="annotations[ct.key]?.length"
                 size="small"
                 text
@@ -2047,10 +2070,10 @@ onBeforeUnmount(() => {
                 :title="`${annotations[ct.key].length} 个标注 (双击图表添加)`"
                 @click="clearAllAnnotations(ct.key)"
               >
-                <el-icon><Delete /></el-icon>
+                <CompatIcon icon="i-lucide-trash-2" />
                 {{ annotations[ct.key].length }}
-              </el-button>
-              <el-button
+              </CompatButton>
+              <CompatButton
                 v-if="getChart(ct.key)?.tableData"
                 size="small"
                 text
@@ -2058,8 +2081,8 @@ onBeforeUnmount(() => {
                 @click="tableVisibleByType[ct.key] = !tableVisibleByType[ct.key]"
               >
                 {{ tableVisibleByType[ct.key] ? '隐藏表格' : '数据表' }}
-              </el-button>
-              <el-button
+              </CompatButton>
+              <CompatButton
                 v-if="ct.key !== quantityChart.key"
                 size="small"
                 text
@@ -2069,7 +2092,7 @@ onBeforeUnmount(() => {
                 @click="forceRequestAnalysis(ct.key)"
               >
                 {{ analysisByType[ct.key] ? '重新分析' : 'AI分析' }}
-              </el-button>
+              </CompatButton>
             </div>
           </div>
         </template>
@@ -2107,7 +2130,7 @@ onBeforeUnmount(() => {
             class="q-progress-item"
           >
             <span class="q-label">{{ qp.quarter }}</span>
-            <el-progress
+            <CompatProgress
               :percentage="Math.min(qp.rate ?? 0, 100)"
               :color="achievementColor(qp.rate)"
               :stroke-width="10"
@@ -2207,7 +2230,7 @@ onBeforeUnmount(() => {
             </tbody>
           </table>
         </div>
-      </el-card>
+      </UCard>
       </template>
 
     </div>
@@ -2218,10 +2241,10 @@ onBeforeUnmount(() => {
         <span v-for="n in 5" :key="n" class="chart-switcher__placeholder" />
       </div>
       <main class="dash-content">
-        <el-card shadow="hover">
+        <UCard variant="outline">
           <ChartSkeleton type="kpi" />
           <ChartSkeleton type="chart" />
-        </el-card>
+        </UCard>
       </main>
     </div>
 
@@ -2245,7 +2268,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div class="chart-switcher__aside">
-          <el-popover
+          <CompatPopover
             v-if="chartNav.missing.length"
             placement="bottom-end"
             :width="360"
@@ -2276,7 +2299,7 @@ onBeforeUnmount(() => {
                 </ul>
               </template>
             </div>
-          </el-popover>
+          </CompatPopover>
           <button
             v-if="showConclusions"
             type="button"
@@ -2294,13 +2317,13 @@ onBeforeUnmount(() => {
       <main class="dash-content">
         <!-- Conclusions tab -->
         <template v-if="activeTab === 'conclusions'">
-          <el-card v-if="showConclusions" shadow="hover">
+          <UCard variant="outline" v-if="showConclusions">
             <template #header>
               <div class="chart-card-header">
  <span> 分析结论与建议</span>
-                <el-button v-if="!quantityOnly" size="small" type="primary" :loading="conclusionsLoading" @click="generateConclusions">
+                <CompatButton v-if="!quantityOnly" size="small" type="primary" :loading="conclusionsLoading" @click="generateConclusions">
                   {{ conclusionsText ? '重新生成' : '生成结论' }}
-                </el-button>
+                </CompatButton>
               </div>
             </template>
             <!-- 规则结论: 按表内数据算出来, 每条带数字; AI 的段落在下面作补充 -->
@@ -2320,10 +2343,10 @@ onBeforeUnmount(() => {
               <ChartSkeleton v-if="conclusionsLoading" type="ai" />
               <div v-else-if="conclusionsText" class="analysis-text ai-answer-markdown" v-html="renderAiMarkdown(conclusionsText)" />
               <div v-else class="findings__ai-empty">
-                <el-button type="primary" @click="generateConclusions">生成 AI 补充</el-button>
+                <CompatButton type="primary" @click="generateConclusions">生成 AI 补充</CompatButton>
               </div>
             </template>
-          </el-card>
+          </UCard>
         </template>
 
         <!-- Active chart tab -->
@@ -2352,7 +2375,7 @@ onBeforeUnmount(() => {
           >
             <div v-for="qp in getChart(activeTab)!.quarterlyProgress" :key="qp.quarter" class="q-progress-item">
               <span class="q-label">{{ qp.quarter }}</span>
-              <el-progress
+              <CompatProgress
                 :percentage="Math.min(qp.rate ?? 0, 100)"
                 :color="achievementColor(qp.rate)"
                 :stroke-width="10"
@@ -2363,12 +2386,12 @@ onBeforeUnmount(() => {
           </div>
 
           <!-- Chart -->
-          <el-card shadow="hover" class="tab-chart-card">
+          <UCard variant="outline" class="tab-chart-card">
             <template #header>
               <div class="chart-card-header">
                 <div class="chart-card-title-group">
                   <span>{{ chartTypes.find(c => c.key === activeTab)?.icon }} {{ chartTypes.find(c => c.key === activeTab)?.label }}</span>
-                  <el-tag
+                  <CompatTag
                     v-if="getAnomalies(activeTab).length > 0"
                     type="warning"
                     size="small"
@@ -2377,11 +2400,11 @@ onBeforeUnmount(() => {
                     :title="getAnomalies(activeTab).join('\n')"
                   >
  {{ getAnomalies(activeTab).length }}
-                  </el-tag>
+                  </CompatTag>
                 </div>
                 <div style="display: flex; align-items: center; gap: 4px">
- <el-button size="small" text title="聚焦放大" @click="enterSpotlight(activeTab)"></el-button>
-                  <el-button
+ <CompatButton size="small" text title="聚焦放大" @click="enterSpotlight(activeTab)"></CompatButton>
+                  <CompatButton
                     v-if="annotations[activeTab]?.length"
                     size="small"
                     text
@@ -2389,9 +2412,9 @@ onBeforeUnmount(() => {
                     :title="`${annotations[activeTab].length} 个标注`"
                     @click="clearAllAnnotations(activeTab)"
                   >
-                    <el-icon><Delete /></el-icon> {{ annotations[activeTab].length }}
-                  </el-button>
-                  <el-button
+                    <CompatIcon icon="i-lucide-trash-2" /> {{ annotations[activeTab].length }}
+                  </CompatButton>
+                  <CompatButton
                     v-if="getChart(activeTab)?.tableData"
                     size="small"
                     text
@@ -2399,8 +2422,8 @@ onBeforeUnmount(() => {
                     @click="tableVisibleByType[activeTab] = !tableVisibleByType[activeTab]"
                   >
                     {{ tableVisibleByType[activeTab] ? '隐藏表格' : '数据表' }}
-                  </el-button>
-                  <el-button
+                  </CompatButton>
+                  <CompatButton
                     v-if="activeTab !== quantityChart.key"
                     size="small"
                     text
@@ -2409,7 +2432,7 @@ onBeforeUnmount(() => {
                     @click="forceRequestAnalysis(activeTab)"
                   >
                     {{ analysisByType[activeTab] ? '重新分析' : 'AI分析' }}
-                  </el-button>
+                  </CompatButton>
                 </div>
               </div>
             </template>
@@ -2434,7 +2457,7 @@ onBeforeUnmount(() => {
             <ul v-if="chartNotes(getChart(activeTab)).length" class="chart-data-notes" data-testid="chart-data-notes">
               <li v-for="note in chartNotes(getChart(activeTab))" :key="note">{{ note }}</li>
             </ul>
-          </el-card>
+          </UCard>
 
           <!-- Monthly data rows (yoy_mom_comparison) -->
           <div
@@ -2461,9 +2484,8 @@ onBeforeUnmount(() => {
           </div>
 
           <!-- Data table -->
-          <el-card
+          <UCard variant="outline"
             v-if="tableVisibleByType[activeTab] && getChart(activeTab)?.tableData"
-            shadow="hover"
             style="margin-top: 16px"
           >
             <template #header>
@@ -2493,14 +2515,14 @@ onBeforeUnmount(() => {
                 </tbody>
               </table>
             </div>
-          </el-card>
+          </UCard>
 
           <!-- Financial analysis + follow-up conversation -->
-          <el-card v-if="activeTab !== quantityChart.key" shadow="hover" style="margin-top: 16px" class="analysis-card-tab">
+          <UCard variant="outline" v-if="activeTab !== quantityChart.key" style="margin-top: 16px" class="analysis-card-tab">
             <template #header>
               <div class="chart-card-header">
                 <span>AI 分析</span>
-                <el-button
+                <CompatButton
                   v-if="analysisByType[activeTab]"
                   size="small"
                   text
@@ -2509,16 +2531,16 @@ onBeforeUnmount(() => {
                   @click="forceRequestAnalysis(activeTab); followUpsByType[activeTab] = []"
                 >
                   重新分析
-                </el-button>
+                </CompatButton>
               </div>
             </template>
 
             <!-- Initial analysis -->
             <ChartSkeleton v-if="analysisLoadingByType[activeTab]" type="ai" />
             <div v-else-if="analysisByType[activeTab]" class="analysis-text ai-answer-markdown" v-html="renderAiMarkdown(analysisByType[activeTab])" />
-            <div v-else style="text-align: center; padding: 24px; color: #909399">
+            <div v-else style="text-align: center; padding: 24px; color: var(--cs-muted)">
               <p style="margin-bottom: 12px">点击下方按钮获取该图表的 AI 分析</p>
-              <el-button type="primary" size="small" @click="requestAnalysis(activeTab)">生成 AI 分析</el-button>
+              <CompatButton type="primary" size="small" @click="requestAnalysis(activeTab)">生成 AI 分析</CompatButton>
             </div>
 
             <!-- Follow-up conversation history -->
@@ -2539,14 +2561,14 @@ onBeforeUnmount(() => {
 
             <!-- Follow-up input -->
             <div v-if="analysisByType[activeTab]" class="follow-up-input">
-              <el-input
+              <CompatInput
                 v-model="followUpInput"
                 placeholder="对此分析有疑问？输入追问..."
                 size="small"
                 :disabled="followUpLoading"
                 @keyup.enter="submitFollowUp(activeTab)"
               />
-              <el-button
+              <CompatButton
                 type="primary"
                 size="small"
                 :loading="followUpLoading"
@@ -2554,9 +2576,9 @@ onBeforeUnmount(() => {
                 @click="submitFollowUp(activeTab)"
               >
                 发送
-              </el-button>
+              </CompatButton>
             </div>
-          </el-card>
+          </UCard>
         </template>
 
         <!-- No data -->
@@ -2572,25 +2594,24 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Small Multiples Section -->
-    <el-card
+    <UCard variant="outline"
       v-if="smallMultiplesVisible && dashboardResponse && !isGenerating"
       class="dashboard-card"
-      shadow="hover"
       style="margin-top: 16px"
     >
       <template #header>
         <div class="chart-card-header">
  <span> 维度对比 (Small Multiples)</span>
-          <el-select
+          <CompatSelect
             v-model="smallMultiplesDimension"
             size="small"
             placeholder="选择拆分维度"
             style="width: 130px"
           >
-            <el-option label="品类" value="category" />
-            <el-option label="月份" value="month" />
-            <el-option label="部门" value="department" />
-          </el-select>
+            <CompatOption label="品类" value="category" />
+            <CompatOption label="月份" value="month" />
+            <CompatOption label="部门" value="department" />
+          </CompatSelect>
         </div>
       </template>
       <SmallMultiplesChart
@@ -2600,27 +2621,27 @@ onBeforeUnmount(() => {
         y-field="actual"
         height="500px"
       />
-    </el-card>
+    </UCard>
     </div>
-    </el-tab-pane>
+    </CompatTabPane>
 
     <!-- P4: 财务数据分析 (embed FinanceAnalysis, 原 /smart-bi/finance) -->
-    <el-tab-pane :label="i18n.global.t('common.bizHub.financeAnalysis')" name="analysis">
+    <CompatTabPane :label="i18n.global.t('common.bizHub.financeAnalysis')" name="analysis">
       <FinanceAnalysis />
-    </el-tab-pane>
+    </CompatTabPane>
 
     <!-- A3: 生产成本 — 工厂租户专属 tab (gold production cost, 复用 useProductionGold composable) -->
-    <el-tab-pane
+    <CompatTabPane
       v-if="authStore.factoryType !== 'RESTAURANT'"
       :label="i18n.global.t('common.bizHub.productionCost')"
       name="production-cost"
     >
       <FactoryCostAnalysis />
-    </el-tab-pane>
-    </el-tabs>
+    </CompatTabPane>
+    </CompatTabs>
 
     <!-- Bookmark Drawer -->
-    <el-drawer
+    <CompatDrawer
       v-model="showBookmarkPanel"
       title="视图书签"
       direction="rtl"
@@ -2632,26 +2653,26 @@ onBeforeUnmount(() => {
         @apply="applyBookmark"
         @close="showBookmarkPanel = false"
       />
-    </el-drawer>
+    </CompatDrawer>
 
     <!-- D2: Annotation Dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="annotationDialogVisible"
       title="添加数据标注"
       width="400px"
       :close-on-click-modal="true"
     >
-      <el-form label-position="top">
-        <el-form-item label="标注内容">
-          <el-input
+      <CompatForm label-position="top">
+        <CompatFormItem label="标注内容">
+          <CompatInput
             v-model="annotationForm.text"
             placeholder="输入标注文字"
             maxlength="50"
             show-word-limit
             @keyup.enter="confirmAnnotation"
           />
-        </el-form-item>
-        <el-form-item label="标注颜色">
+        </CompatFormItem>
+        <CompatFormItem label="标注颜色">
           <div style="display: flex; gap: 8px">
             <span
               v-for="c in ['#e6a23c', '#FF5630', '#36B37E', '#2D8B57', '#6B778C']"
@@ -2661,13 +2682,13 @@ onBeforeUnmount(() => {
               @click="annotationForm.color = c"
             />
           </div>
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="annotationDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="confirmAnnotation" :disabled="!annotationForm.text.trim()">添加标注</el-button>
+        <CompatButton @click="annotationDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" @click="confirmAnnotation" :disabled="!annotationForm.text.trim()">添加标注</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- Presentation Mode -->
     <PresentationMode
@@ -2691,7 +2712,7 @@ onBeforeUnmount(() => {
         <div class="spotlight-container">
           <div class="spotlight-header">
             <span>{{ chartTypes.find(c => c.key === spotlightChart)?.icon }} {{ chartTypes.find(c => c.key === spotlightChart)?.label }}</span>
- <el-button size="small" text @click="exitSpotlight"> 退出聚焦</el-button>
+ <CompatButton size="small" text @click="exitSpotlight"> 退出聚焦</CompatButton>
           </div>
           <div
             ref="spotlightCanvas"
@@ -2702,20 +2723,37 @@ onBeforeUnmount(() => {
     </Teleport>
 
     <!-- Export progress dialog -->
-    <el-dialog v-model="exportProgress.visible" title="导出进度" width="400px" :close-on-click-modal="false" :show-close="false">
-      <el-steps :active="exportProgress.currentStep" finish-status="success" simple style="margin-bottom: 20px">
-        <el-step v-for="step in exportProgress.steps" :key="step" :title="step" />
-      </el-steps>
-      <el-progress :percentage="exportProgress.percentage" :stroke-width="8" />
-    </el-dialog>
+    <CompatDialog v-model="exportProgress.visible" title="导出进度" width="400px" :close-on-click-modal="false" :show-close="false">
+      <CompatSteps :active="exportProgress.currentStep" finish-status="success" simple style="margin-bottom: 20px">
+        <CompatStep v-for="step in exportProgress.steps" :key="step" :title="step" />
+      </CompatSteps>
+      <CompatProgress :percentage="exportProgress.percentage" :stroke-width="8" />
+    </CompatDialog>
   </div>
 </template>
 
 <style scoped>
+.slicer-check-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  font-size: 13px;
+  border-radius: var(--cs-radius-sm);
+  border: 1px solid var(--cs-border);
+  background: var(--cs-surface);
+  color: var(--cs-text);
+  cursor: pointer;
+}
+.slicer-check-tag.is-checked {
+  background: var(--cs-primary-soft);
+  border-color: var(--cs-primary);
+  color: var(--cs-primary);
+  font-weight: 500;
+}
 .financial-dashboard-pbi {
   padding: 16px;
   min-height: 100vh;
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
 }
 
 /* Toolbar */
@@ -2815,8 +2853,8 @@ onBeforeUnmount(() => {
 .generic-kpi-chip {
   flex: 1;
   min-width: 140px;
-  background: var(--el-fill-color-light, #f5f7fa);
-  border: 1px solid var(--el-border-color-lighter, #ebeef5);
+  background: var(--cs-surface-subtle);
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
   padding: 12px 14px;
   display: flex;
@@ -2908,7 +2946,7 @@ onBeforeUnmount(() => {
 .data-row-label {
   font-size: 11px;
   font-weight: 600;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
   width: 36px;
   flex-shrink: 0;
 }
@@ -2991,7 +3029,7 @@ onBeforeUnmount(() => {
   gap: 10px;
   margin: 0 0 12px;
   padding: 12px 16px;
-  border: 1px solid var(--el-border-color-lighter, #ebeef5);
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
   background: var(--el-bg-color, #fff);
   color: var(--el-text-color-primary, #303133);
@@ -3005,7 +3043,7 @@ onBeforeUnmount(() => {
   height: 8px;
   border-radius: 50%;
   transform: translateY(-1px);
-  background: var(--el-text-color-secondary, #909399);
+  background: var(--cs-muted);
 }
 
 .dashboard-headline--good .dashboard-headline__dot { background: #1B7A4A; }
@@ -3391,7 +3429,7 @@ onBeforeUnmount(() => {
 .slicer-label {
   font-size: 12px;
   font-weight: 600;
-  color: #909399;
+  color: var(--cs-muted);
   white-space: nowrap;
 }
 .slicer-group {
@@ -3469,7 +3507,7 @@ onBeforeUnmount(() => {
   gap: 12px;
   padding: 8px 12px;
   background: var(--el-bg-color, #fff);
-  border: 1px solid var(--el-border-color-lighter, #ebeef5);
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
 }
 
@@ -3518,7 +3556,7 @@ onBeforeUnmount(() => {
 }
 
 .chart-switcher__item:hover {
-  background: var(--el-fill-color-light, #f5f7fa);
+  background: var(--cs-surface-subtle);
 }
 
 .chart-switcher__item:focus-visible {
@@ -3550,7 +3588,7 @@ onBeforeUnmount(() => {
   width: 88px;
   height: 32px;
   border-radius: 6px;
-  background: var(--el-fill-color-light, #f5f7fa);
+  background: var(--cs-surface-subtle);
 }
 
 .missing-charts__hint {

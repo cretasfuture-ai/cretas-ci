@@ -132,6 +132,9 @@ public class FactoryRecallService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cretas.aims.repository.inventory.InternalTransferItemRepository internalTransferItemRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cretas.aims.repository.MaterialBatchRepository materialBatchRepository;
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -201,6 +204,137 @@ public class FactoryRecallService {
         } else {
             view.setTraceWarning(view.getTraceWarning() + " " + warning.message());
         }
+    }
+
+    /**
+     * Strictly read-only downstream recall preview anchored on a raw-material batch number.
+     * Never writes recall events, never locks inventory, and never relaxes {@code canFreezeRoot}.
+     */
+    @Transactional(readOnly = true)
+    public FactoryRecallDTO.MaterialBatchRecallPreview previewByMaterial(String factoryId, String batchNumber) {
+        String trimmed = batchNumber == null ? "" : batchNumber.trim();
+        if (trimmed.isEmpty()) {
+            throw new BusinessException(400, "原料批号不能为空").withHintTarget("batchNumber");
+        }
+        if (materialBatchRepository == null) {
+            throw new BusinessException(503, "原料批次服务未就绪，无法查询影响面");
+        }
+        com.cretas.aims.entity.MaterialBatch materialBatch = materialBatchRepository
+                .findByFactoryIdAndBatchNumber(factoryId, trimmed)
+                .orElseThrow(() -> new BusinessException(404, "未找到原料批次: " + trimmed)
+                        .withCode("MATERIAL_BATCH_NOT_FOUND"));
+        com.cretas.aims.dto.traceability.TraceabilityDTO.ImpactResponse impact =
+                traceabilityService.getImpact(factoryId, "MATERIAL_BATCH", materialBatch.getId(), 0);
+        if (impact == null) {
+            throw new BusinessException(503, "血缘引擎未就绪，无法计算召回影响面");
+        }
+
+        List<FactoryRecallDTO.MaterialImpactedProductionBatch> productionRows =
+                nullSafe(impact.getProductionBatches()).stream()
+                        .map(node -> FactoryRecallDTO.MaterialImpactedProductionBatch.builder()
+                                .id(node.getNodeId())
+                                .batchNumber(node.getBatchNumber())
+                                .productName(node.getName())
+                                .eventTime(node.getEventTime())
+                                .resolved(node.getResolved())
+                                .build())
+                        .toList();
+
+        // Read-only basis classification using the existing trace reader; never modifies freeze eligibility.
+        Map<String, FactoryRecallDTO.MaterialImpactedFinishedBatch> finishedById = new LinkedHashMap<>();
+        for (com.cretas.aims.dto.traceability.TraceabilityDTO.LineageNode node : nullSafe(impact.getFinishedBatches())) {
+            String key = node.getNodeId() != null ? node.getNodeId() : "BN:" + node.getBatchNumber();
+            finishedById.put(key, FactoryRecallDTO.MaterialImpactedFinishedBatch.builder()
+                    .id(node.getNodeId())
+                    .batchNumber(node.getBatchNumber())
+                    .productName(node.getName())
+                    .basis(FactoryRecallDTO.MatchBasis.LINEAGE)
+                    .quantity(node.getQuantity() == null ? null : BigDecimal.valueOf(node.getQuantity()))
+                    .unit(node.getUnit())
+                    .resolved(node.getResolved())
+                    .build());
+        }
+        if (traceReader != null && !productionRows.isEmpty()) {
+            Set<Long> pbIds = productionRows.stream()
+                    .map(row -> parseLong(row.getId()))
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+            for (Long pbId : pbIds) {
+                productionBatchRepository.findByIdAndFactoryId(pbId, factoryId).ifPresent(pb -> {
+                    FactoryRecallDTO.TraceMatch trace = traceReader.read(factoryId, pb, false);
+                    for (FactoryRecallDTO.FinishedBatchTrace fg : nullSafe(trace.finishedBatches())) {
+                        String key = fg.id() != null ? fg.id() : "BN:" + fg.batchNumber();
+                        FactoryRecallDTO.MaterialImpactedFinishedBatch existing = finishedById.get(key);
+                        if (existing == null) {
+                            finishedById.put(key, FactoryRecallDTO.MaterialImpactedFinishedBatch.builder()
+                                    .id(fg.id())
+                                    .batchNumber(fg.batchNumber())
+                                    .productName(fg.productName())
+                                    .basis(fg.basis())
+                                    .reason(fg.reason())
+                                    .quantity(fg.remainingInventory())
+                                    .unit(fg.unit())
+                                    .resolved(Boolean.TRUE)
+                                    .build());
+                        } else if (materialPreviewBasisRank(fg.basis()) > materialPreviewBasisRank(existing.getBasis())) {
+                            existing.setBasis(fg.basis());
+                            if (fg.reason() != null) {
+                                existing.setReason(fg.reason());
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        List<FactoryRecallDTO.MaterialImpactedShipment> shipmentRows =
+                nullSafe(impact.getShipments()).stream()
+                        .map(node -> FactoryRecallDTO.MaterialImpactedShipment.builder()
+                                .id(node.getNodeId())
+                                .shipmentNumber(node.getBatchNumber())
+                                .customerName(node.getName())
+                                .quantity(node.getQuantity())
+                                .unit(node.getUnit())
+                                .eventTime(node.getEventTime())
+                                .resolved(node.getResolved())
+                                .build())
+                        .toList();
+
+        String materialName = materialBatch.getMaterialType() != null
+                ? materialBatch.getMaterialType().getName()
+                : null;
+        FactoryRecallDTO.MaterialBatchBrief brief = FactoryRecallDTO.MaterialBatchBrief.builder()
+                .id(materialBatch.getId())
+                .batchNumber(materialBatch.getBatchNumber())
+                .materialName(materialName)
+                .ownership(materialBatch.getOwnership() != null ? materialBatch.getOwnership().name() : null)
+                .status(materialBatch.getStatus() != null ? materialBatch.getStatus().name() : null)
+                .remainingQuantity(materialBatch.getCurrentQuantity())
+                .unit(materialBatch.getQuantityUnit() != null ? materialBatch.getQuantityUnit()
+                        : (materialBatch.getMaterialType() != null ? materialBatch.getMaterialType().getUnit() : null))
+                .build();
+
+        return FactoryRecallDTO.MaterialBatchRecallPreview.builder()
+                .materialBatch(brief)
+                .productionBatches(productionRows)
+                .finishedBatches(new ArrayList<>(finishedById.values()))
+                .shipments(shipmentRows)
+                .completeness(impact.getCompleteness())
+                .boxExposure(impact.getBoxExposure())
+                .build();
+    }
+
+    private static int materialPreviewBasisRank(FactoryRecallDTO.MatchBasis basis) {
+        if (basis == null) return 0;
+        return switch (basis) {
+            case SHARED_LINEAGE -> 7;
+            case TRANSFER_CHILD -> 6;
+            case CANDIDATE -> 5;
+            case UNIQUE_PLAN -> 4;
+            case BATCH_NUMBER -> 3;
+            case LINEAGE -> 2;
+            case HISTORICAL_BATCH -> 1;
+        };
     }
 
     @Transactional(readOnly = true)

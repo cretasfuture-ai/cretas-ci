@@ -6,7 +6,7 @@
 -->
 <template>
   <div class="pane">
-    <el-alert
+    <CompatAlert
       type="info"
       :closable="false"
       title="版本快照"
@@ -15,40 +15,40 @@
       style="margin-bottom: 12px"
     />
 
-    <el-table
+    <CompatTable
       :data="versions"
-      v-loading="loading"
+      :loading="loading"
       border
       style="width: 100%"
     >
-      <el-table-column prop="computedAt" label="计算时刻" min-width="170">
+      <CompatTableColumn prop="computedAt" label="计算时刻" min-width="170">
         <template #default="{ row }">
           {{ formatTs(row.computedAt) }}
         </template>
-      </el-table-column>
-      <el-table-column label="业务时间窗" min-width="220">
+      </CompatTableColumn>
+      <CompatTableColumn label="业务时间窗" min-width="220">
         <template #default="{ row }">
           {{ row.periodStart }} ~ {{ row.periodEnd }}
         </template>
-      </el-table-column>
-      <el-table-column prop="value" label="值" min-width="120">
+      </CompatTableColumn>
+      <CompatTableColumn prop="value" label="值" min-width="120">
         <template #default="{ row }">
           <strong>{{ row.value }}</strong>
           <span class="unit">{{ detail.unit || '' }}</span>
         </template>
-      </el-table-column>
-      <el-table-column prop="alertLevel" label="告警" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn prop="alertLevel" label="告警" width="100">
         <template #default="{ row }">
-          <el-tag v-if="row.alertLevel" :type="levelType(row.alertLevel)" size="small">
+          <CompatTag v-if="row.alertLevel" :type="levelType(row.alertLevel)" size="small">
             {{ levelLabel(row.alertLevel) }}
-          </el-tag>
+          </CompatTag>
           <span v-else class="muted">—</span>
         </template>
-      </el-table-column>
-      <el-table-column prop="computeSource" label="计算源" min-width="240" show-overflow-tooltip />
-    </el-table>
+      </CompatTableColumn>
+      <CompatTableColumn prop="computeSource" label="计算源" min-width="240" show-overflow-tooltip />
+    </CompatTable>
 
-    <el-pagination
+    <CompatPagination
       v-if="totalElements > 0"
       v-model:current-page="currentPage"
       v-model:page-size="pageSize"
@@ -64,6 +64,13 @@
 
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
+import {
+  CompatAlert,
+  CompatPagination,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat'
 import {
   indicatorsApi,
   type IndicatorDetail,

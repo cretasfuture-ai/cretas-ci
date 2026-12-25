@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useProductionFeedback } from '../productionFeedback';
+const { notify } = useProductionFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -162,15 +162,15 @@ function handleEdit(row: TableRow) {
 async function submitForm() {
   // 防呆 Rule 2: 逐字段提示缺什么, 不再用 generic "请填写完整信息"
   if (!conversionForm.value.materialTypeId) {
-    ElMessage.warning(t('production.conversions_index.message_c23b611e58ad'));
+    notify.warning(t('production.conversions_index.message_c23b611e58ad'));
     return;
   }
   if (!conversionForm.value.productTypeId) {
-    ElMessage.warning(t('production.conversions_index.message_7ddb27f93df1'));
+    notify.warning(t('production.conversions_index.message_7ddb27f93df1'));
     return;
   }
   if (!conversionForm.value.conversionRate) {
-    ElMessage.warning(t('production.conversions_index.message_8eb6f9428368'));
+    notify.warning(t('production.conversions_index.message_8eb6f9428368'));
     return;
   }
 
@@ -183,11 +183,11 @@ async function submitForm() {
       response = await post(`/${factoryId.value}/conversions`, conversionForm.value);
     }
     if (response.success) {
-      ElMessage.success(isEdit.value ? t('production.conversions_index.message_7c0d2664869c') : t('production.conversions_index.message_1ab62884f4ee'));
+      notify.success(isEdit.value ? t('production.conversions_index.message_7c0d2664869c') : t('production.conversions_index.message_1ab62884f4ee'));
       dialogVisible.value = false;
       loadData();
     } else {
-      ElMessage.error(response.message || t('production.conversions_index.message_0c3b4cf7aa25'));
+      notify.error(response.message || t('production.conversions_index.message_0c3b4cf7aa25'));
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast; debug-only log.
@@ -208,11 +208,11 @@ async function doDelete() {
   try {
     const response = await del(`/${factoryId.value}/conversions/${deleteTarget.value.id}`);
     if (response.success) {
-      ElMessage.success(t('production.conversions_index.message_5223f91b9670'));
+      notify.success(t('production.conversions_index.message_5223f91b9670'));
       deleteVisible.value = false;
       loadData();
     } else {
-      ElMessage.error(response.message || t('production.conversions_index.message_c228558cf257'));
+      notify.error(response.message || t('production.conversions_index.message_c228558cf257'));
     }
   } catch (error) {
     // Interceptor shows specific toast; debug-only log.

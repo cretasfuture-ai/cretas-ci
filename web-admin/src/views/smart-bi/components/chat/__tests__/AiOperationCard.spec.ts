@@ -21,6 +21,14 @@ vi.mock('@/api/request', () => ({
 // 双重确认 (2026-07-24 写操作契约): ElMessageBox.confirm 默认放行;
 // 单测里可改 mockRejectedValueOnce 模拟用户在二次确认处取消。
 const messageBoxConfirmMock = vi.fn(async () => 'confirm');
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: (...args: unknown[]) => messageBoxConfirmMock(...args),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('element-plus', async (importOriginal) => {
   const actual = await importOriginal<typeof import('element-plus')>();
   return {
@@ -41,6 +49,17 @@ import AiOperationCard from '../AiOperationCard.vue';
 import { permissionDisplayName } from '../permissionNames';
 
 const globalStubs = {
+  UButton: {
+    props: ['disabled', 'loading', 'type'],
+    emits: ['click'],
+    template: '<button class="el-button" :disabled="disabled || loading" :type="type || \'button\'" @click="$emit(\'click\', $event)"><slot /></button>',
+  },
+  UIcon: { template: '<i><slot /></i>' },
+  UBadge: { template: '<span class="el-tag"><slot /></span>' },
+  UAlert: {
+    props: ['title', 'type'],
+    template: '<div class="el-alert">{{ title }}<slot /></div>',
+  },
   'el-button': {
     props: ['disabled', 'loading'],
     emits: ['click'],

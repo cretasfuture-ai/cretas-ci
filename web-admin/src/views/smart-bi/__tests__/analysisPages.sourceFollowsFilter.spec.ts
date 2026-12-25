@@ -4,8 +4,17 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), dynamic: vi.fn(), uploads: vi.fn(), table: vi.fn() }));
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('echarts-wordcloud', () => ({}));
 vi.mock('@/utils/echarts', () => ({ default: { init: vi.fn(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn(), on: vi.fn(), off: vi.fn(), clear: vi.fn() })), getInstanceByDom: vi.fn(), graphic: { LinearGradient: vi.fn() } } }));
 vi.mock('@/api/request', () => ({ get: mocks.get, post: vi.fn(), default: { get: vi.fn() } }));
@@ -27,6 +36,7 @@ import FinanceAnalysis from '../FinanceAnalysis.vue';
 import SalesAnalysis from '../SalesAnalysis.vue';
 
 const stubs = {
+  ...nuxtPilotStubs,
   teleport: true, TemplateGrid: true, UnlockMoreCTA: true, DynamicChartRenderer: true, ChartInsightProvider: true,
   ChartSkeleton: true, ShippedGrossProfitCard: true, CapabilityGate: { template: '<div><slot /></div>' },
   SmartBIEmptyState: { props: ['type'], template: '<div class="empty-state">{{ type }}</div>' },

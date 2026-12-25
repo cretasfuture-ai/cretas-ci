@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useProductionFeedback } from '../productionFeedback';
+const { notify } = useProductionFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -104,7 +104,7 @@ const queriedScope = ref({ startDate: '', endDate: '', productTypeId: null as st
 async function loadData() {
   if (!factoryId.value) return;
   if (!dateRange.value || !dateRange.value[0] || !dateRange.value[1]) {
-    ElMessage({ message: t('production.labor_efficiency_index.message_4942666cbc6f'), type: 'warning', duration: 3000 });
+    notify.warning({ message: t('production.labor_efficiency_index.message_4942666cbc6f'), duration: 3000 });
     return;
   }
   loading.value = true;
@@ -121,11 +121,11 @@ async function loadData() {
       compareRows.value = res.data;
     } else {
       compareError.value = res.message || t('production.labor_efficiency_index.text_d1d044826a45');
-      ElMessage({ message: res.message || t('production.labor_efficiency_index.text_d1d044826a45'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || t('production.labor_efficiency_index.text_d1d044826a45'), duration: 0, showClose: true });
     }
   } catch {
     compareError.value = t('production.labor_efficiency_index.text_88c035ff99b6');
-    ElMessage({ message: t('production.labor_efficiency_index.message_fa8326d4a0e5'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: t('production.labor_efficiency_index.message_fa8326d4a0e5'), duration: 0, showClose: true });
   } finally {
     loading.value = false;
     compareLoaded.value = true;

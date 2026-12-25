@@ -10,37 +10,37 @@
         <p class="sub">区间内每张订单按 SKU 口径展示出成率、总成本与元/SKU单位</p>
       </div>
       <div class="ctrls">
-        <el-date-picker v-model="range" type="daterange" value-format="YYYY-MM-DD" start-placeholder="起始下单日" end-placeholder="截止下单日" :clearable="false" />
-        <el-button type="primary" :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
+        <CompatDatePicker v-model="range" type="daterange" value-format="YYYY-MM-DD" start-placeholder="起始下单日" end-placeholder="截止下单日" :clearable="false" />
+        <CompatButton type="primary" icon="i-lucide-refresh-cw" :loading="loading" @click="load">刷新</CompatButton>
       </div>
     </div>
 
-    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="mb" />
+    <CompatAlert v-if="error" :title="error" type="error" show-icon :closable="false" class="mb" />
 
-    <el-table v-if="rows.length" :data="rows" border stripe show-summary :summary-method="summary" size="default" :scrollbar-always-on="true" class="wide-table">
-      <el-table-column prop="orderNumber" label="订单号" min-width="150" />
-      <el-table-column prop="orderDate" label="下单日期" width="120" />
-      <el-table-column prop="productName" label="产品" min-width="160"><template #default="{ row }">{{ row.productName || '—' }}</template></el-table-column>
+    <CompatTable v-if="rows.length" :data="rows" border stripe size="default" class="wide-table">
+      <CompatTableColumn prop="orderNumber" label="订单号" min-width="150" />
+      <CompatTableColumn prop="orderDate" label="下单日期" width="120" />
+      <CompatTableColumn prop="productName" label="产品" min-width="160"><template #default="{ row }">{{ row.productName || '—' }}</template></CompatTableColumn>
       <!-- productTypeId 是 UUID, 兜底展示它等于给操作员看一串乱码, 不如照实显示"—" -->
-      <el-table-column prop="skuCode" label="SKU" min-width="130"><template #default="{ row }">{{ row.skuCode || '—' }}</template></el-table-column>
-      <el-table-column label="SKU产出" min-width="120" align="right"><template #default="{ row }">{{ skuOutput(row) }}</template></el-table-column>
-      <el-table-column label="整批出成率" width="110" align="right">
+      <CompatTableColumn prop="skuCode" label="SKU" min-width="130"><template #default="{ row }">{{ row.skuCode || '—' }}</template></CompatTableColumn>
+      <CompatTableColumn label="SKU产出" min-width="120" align="right"><template #default="{ row }">{{ skuOutput(row) }}</template></CompatTableColumn>
+      <CompatTableColumn label="整批出成率" width="110" align="right">
         <template #default="{ row }"><span :class="yieldClass(row.overallYieldRate)">{{ isProcessSecretHidden(row, 'overallYieldRate') ? PROCESS_SECRET_LABEL : row.overallYieldRate == null ? '—' : (row.overallYieldRate * 100).toFixed(1) + '%' }}</span></template>
-      </el-table-column>
-      <el-table-column label="原料" width="100" align="right"><template #default="{ row }">{{ secretAwareCell(row, 'rawMaterialCost', moneyOf) }}</template></el-table-column>
-      <el-table-column label="人工" width="100" align="right"><template #default="{ row }">{{ secretAwareCell(row, 'laborCost', moneyOf) }}</template></el-table-column>
-      <el-table-column label="调料" width="100" align="right"><template #default="{ row }">{{ secretAwareCell(row, 'seasoningCost', moneyOf) }}</template></el-table-column>
-      <el-table-column label="包装" width="100" align="right"><template #default="{ row }">{{ secretAwareCell(row, 'packagingCost', moneyOf) }}</template></el-table-column>
+      </CompatTableColumn>
+      <CompatTableColumn label="原料" width="100" align="right"><template #default="{ row }">{{ secretAwareCell(row, 'rawMaterialCost', moneyOf) }}</template></CompatTableColumn>
+      <CompatTableColumn label="人工" width="100" align="right"><template #default="{ row }">{{ secretAwareCell(row, 'laborCost', moneyOf) }}</template></CompatTableColumn>
+      <CompatTableColumn label="调料" width="100" align="right"><template #default="{ row }">{{ secretAwareCell(row, 'seasoningCost', moneyOf) }}</template></CompatTableColumn>
+      <CompatTableColumn label="包装" width="100" align="right"><template #default="{ row }">{{ secretAwareCell(row, 'packagingCost', moneyOf) }}</template></CompatTableColumn>
       <!-- 成本项没采集齐时 totalCost 依约为 null (不伪造完整成本), 但仍把「已填的都算进去」的
            已知合计显示出来, 并挂上"待补"标记说明差什么 —— 否则一个光秃秃的数会被当成完整成本。 -->
-      <el-table-column prop="totalCost" label="总成本" min-width="170" align="right" fixed="right">
+      <CompatTableColumn prop="totalCost" label="总成本" min-width="170" align="right" fixed="right">
         <template #default="{ row }">
           <b>{{ totalCostCell(row) }}</b>
-          <el-tooltip v-if="needsCost(row)" :content="incompleteCost(row)" placement="top">
-            <el-tag type="warning" size="small" effect="plain" class="cost-partial-tag">{{ t('production.costStatus.pending') }}</el-tag>
-          </el-tooltip>
+          <CompatTooltip v-if="needsCost(row)" :content="incompleteCost(row)" placement="top">
+            <CompatTag type="warning" size="small" effect="plain" class="cost-partial-tag">{{ t('production.costStatus.pending') }}</CompatTag>
+          </CompatTooltip>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
       <!--
         🔴 2026-08-19 撤掉「元/kg」列 —— 它**结构上只能永远显示「—」**。
 
@@ -61,16 +61,20 @@
            最危险 (会让人以为还有利润空间)。
            净重来自 `product_unit_conversions` 的 NET_CONTENT 行 (盒 → g)。
       -->
-      <el-table-column label="元/SKU单位" width="140" align="right"><template #default="{ row }">{{ perSkuUnit(row) }}</template></el-table-column>
-    </el-table>
+      <CompatTableColumn label="元/SKU单位" width="140" align="right"><template #default="{ row }">{{ perSkuUnit(row) }}</template></CompatTableColumn>
+    </CompatTable>
+    <div v-if="rows.length" class="cost-summary-footer">
+      <span>{{ t('common.chartinsight.rules.total') }}</span>
+      <b>{{ costSummaryTotal(rows, money) }}</b>
+    </div>
 
-    <el-empty v-else-if="!loading && !error" :description="empties" />
+    <CompatEmpty v-else-if="!loading && !error" :description="empties" />
   </div>
 </template>
 
 <script setup lang="ts">
+import { CompatAlert, CompatButton, CompatDatePicker, CompatEmpty, CompatTable, CompatTableColumn, CompatTag, CompatTooltip } from '@/components/compat';
 import { ref, computed, onMounted } from 'vue';
-import { Refresh } from '@element-plus/icons-vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
 import { canonicalUnitCode } from '@/utils/unitPricing';
@@ -149,15 +153,6 @@ const perSkuUnit = (row: Row) => {
 
 const yieldClass = (y?: number | null) => (y == null ? '' : (y * 100 < 50 ? 'y-low' : (y * 100 > 130 ? 'y-high' : 'y-ok')));
 
-function summary({ columns, data }: { columns: Array<{ property?: string }>; data: Row[] }) {
-  return columns.map((column, index) => {
-    if (index === 0) return '合计';
-    // 与行内口径一致: 行显示已知合计, 合计就不能只加 totalCost (否则行有数、合计 ¥0.00 自相矛盾)。
-    // 只要有任一行不完整, 合计也标"含待补"。
-    if (column.property === 'totalCost') return costSummaryTotal(data, money);
-    return '';
-  });
-}
 
 async function load() {
   if (!factoryId.value || !range.value?.length) return;
@@ -188,4 +183,5 @@ onMounted(load);
 .y-ok { color: var(--cs-success); } .y-low { color: var(--cs-danger); font-weight: 600; } .y-high { color: var(--cs-warning); }
 .wide-table :deep(.el-scrollbar__bar.is-horizontal) { opacity: 1; }
 .cost-partial-tag { margin-left: 6px; cursor: help; }
+.cost-summary-footer { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border: 1px solid var(--cs-border); border-top: 0; background: var(--cs-surface-subtle); font-size: 13px; }
 </style>

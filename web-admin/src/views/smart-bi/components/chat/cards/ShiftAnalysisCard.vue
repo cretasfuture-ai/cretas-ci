@@ -8,12 +8,12 @@
       <span class="divider">|</span>
       <span class="stat">兼职: <strong>{{ data.part_time_count ?? 0 }}</strong></span>
       <span class="divider">|</span>
-      <el-tag :type="ftRatioTagType" size="small">全职占比 {{ data.full_time_ratio ?? 0 }}%</el-tag>
+      <CompatTag :type="ftRatioTagType" size="small">全职占比 {{ data.full_time_ratio ?? 0 }}%</CompatTag>
     </div>
-    <el-table :data="metricsRows" size="small" stripe class="metrics-table">
-      <el-table-column prop="label" label="指标" width="160" />
-      <el-table-column prop="value" label="数值" align="right" />
-    </el-table>
+    <CompatTable :data="metricsRows" size="small" stripe class="metrics-table">
+      <CompatTableColumn prop="label" label="指标" width="160" />
+      <CompatTableColumn prop="value" label="数值" align="right" />
+    </CompatTable>
     <div v-if="recommendations.length" class="recommendations">
       <div class="rec-title">建议</div>
       <ul>
@@ -26,6 +26,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import { CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
 const props = defineProps<{ data: Record<string, unknown> }>();
 const recommendations = computed(() => (props.data?.recommendations as string[]) ?? []);
 const ftRatioTagType = computed(() => {
@@ -52,5 +53,5 @@ h4 { margin: 0 0 10px; font-size: 14px; color: #303133; }
 .rec-title { font-weight: 600; font-size: 12px; color: #529b2e; margin-bottom: 6px; }
 .recommendations ul { margin: 0; padding-left: 16px; }
 .recommendations li { font-size: 12px; color: #529b2e; line-height: 1.6; }
-.benchmark { margin-top: 10px; font-size: 11px; color: #909399; font-style: italic; }
+.benchmark { margin-top: 10px; font-size: 11px; color: var(--cs-muted); font-style: italic; }
 </style>

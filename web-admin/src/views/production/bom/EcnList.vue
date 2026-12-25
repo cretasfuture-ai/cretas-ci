@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CompatButton, CompatCollapse, CompatCollapseItem, CompatDatePicker, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatForm, CompatFormItem, CompatInput, CompatOption, CompatPagination, CompatSelect, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useProductionFeedback } from '../productionFeedback';
+const { notify, confirmBox, promptBox } = useProductionFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -22,14 +22,13 @@ const { t } = useT();
  * 防呆 (per fool-proof-design.md):
  * - Rule 2 context: dialog header "ECN-{number} — {title} (影响 N 个 BomVersion)"
  * - Rule 3 reason dropdown (5 标准选项)
- * - Rule 5 dead-end: 无 ECN 审批流配置时 ElMessageBox.confirm → 跳审批链配置
+ * - Rule 5 dead-end: 无 ECN 审批流配置时 confirmBox → 跳审批链配置
  */
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 
-import { Plus, Search, Check, Close, View, DataAnalysis } from '@element-plus/icons-vue';
 import {
   ecnApi,
   ECN_REASON_LABEL,
@@ -108,17 +107,17 @@ const createLoading = ref(false);
 
 async function loadDetail() {
   if (!factoryId.value || !queryEcnId.value) {
-    ElMessage.warning(t('production.bom_ecnlist.message_912a8ba1f898'));
+    notify.warning(t('production.bom_ecnlist.message_912a8ba1f898'));
     return;
   }
   loading.value = true;
   try {
     const r = await ecnApi.getById(factoryId.value, queryEcnId.value);
     ecnDetail.value = r.success ? (r.data as EngineeringChangeNotice) : null;
-    if (!r.success) ElMessage.error(r.message || t('production.bom_ecnlist.message_99c526fdbef6'));
+    if (!r.success) notify.error(r.message || t('production.bom_ecnlist.message_99c526fdbef6'));
   } catch (e) {
     const err = e as { actionHint?: string } | undefined;
-    if (!err?.actionHint) ElMessage.error(t('production.bom_ecnlist.message_d1d044826a45'));
+    if (!err?.actionHint) notify.error(t('production.bom_ecnlist.message_d1d044826a45'));
   } finally {
     loading.value = false;
   }
@@ -126,7 +125,7 @@ async function loadDetail() {
 
 function openCreate() {
   if (!canWrite.value) {
-    ElMessage.warning(t('production.bom_ecnlist.message_580f50847a2a'));
+    notify.warning(t('production.bom_ecnlist.message_580f50847a2a'));
     return;
   }
   createForm.value = {
@@ -141,12 +140,12 @@ function openCreate() {
 
 async function submitCreate() {
   if (!factoryId.value || !userId.value) {
-    ElMessage.warning(t('production.bom_ecnlist.message_c1f658373079'));
+    notify.warning(t('production.bom_ecnlist.message_c1f658373079'));
     return;
   }
   const f = createForm.value;
   if (!f.bomRecipeId || !f.title || !f.reason) {
-    ElMessage.warning(t('production.bom_ecnlist.message_64f15e5c9d97'));
+    notify.warning(t('production.bom_ecnlist.message_64f15e5c9d97'));
     return;
   }
   createLoading.value = true;
@@ -160,14 +159,14 @@ async function submitCreate() {
       createdBy: userId.value,
     });
     if (r.success && r.data) {
-      ElMessage.success(t('production.bom_ecnlist.text_1dc0354cc31c', [r.data.ecnNumber]));
+      notify.success(t('production.bom_ecnlist.text_1dc0354cc31c', [r.data.ecnNumber]));
       queryEcnId.value = r.data.id;
       ecnDetail.value = r.data;
       createDialogVisible.value = false;
     }
   } catch (e) {
     const err = e as { actionHint?: string } | undefined;
-    if (!err?.actionHint) ElMessage.error(t('production.bom_ecnlist.message_7e6a71efbf63'));
+    if (!err?.actionHint) notify.error(t('production.bom_ecnlist.message_7e6a71efbf63'));
   } finally {
     createLoading.value = false;
   }
@@ -175,7 +174,7 @@ async function submitCreate() {
 
 async function submitForApproval() {
   if (!ecnDetail.value || !factoryId.value) return;
-  await ElMessageBox.confirm(
+  await confirmBox(
     t('production.bom_ecnlist.text_1caea05a9114', [ecnDetail.value.ecnNumber]),
     t('production.bom_ecnlist.message_9ebe36f8cf23'),
     { confirmButtonText: t('production.bom_ecnlist.confirmbuttontext_08a85f4ab4ba'), cancelButtonText: t('production.bom_ecnlist.cancelbuttontext_2cd0f3be8738'), type: 'info' },
@@ -183,18 +182,18 @@ async function submitForApproval() {
   try {
     const r = await ecnApi.submitForApproval(factoryId.value, ecnDetail.value.id);
     if (r.success) {
-      ElMessage.success(t('production.bom_ecnlist.message_ff5df69ea554'));
+      notify.success(t('production.bom_ecnlist.message_ff5df69ea554'));
       loadDetail();
     }
   } catch (e) {
     const err = e as { actionHint?: string } | undefined;
-    if (!err?.actionHint) ElMessage.error(t('production.bom_ecnlist.message_1440c7e23865'));
+    if (!err?.actionHint) notify.error(t('production.bom_ecnlist.message_1440c7e23865'));
   }
 }
 
 async function approve() {
   if (!ecnDetail.value || !factoryId.value || !userId.value) return;
-  await ElMessageBox.confirm(
+  await confirmBox(
     t('production.bom_ecnlist.text_fa15f8e060a2', [ecnDetail.value.ecnNumber]),
     t('production.bom_ecnlist.message_417c2afc004e'),
     { confirmButtonText: t('production.bom_ecnlist.confirmbuttontext_1e9f2561b7cf'), cancelButtonText: t('production.bom_ecnlist.cancelbuttontext_2cd0f3be8738'), type: 'success' },
@@ -202,18 +201,18 @@ async function approve() {
   try {
     const r = await ecnApi.approve(factoryId.value, ecnDetail.value.id, userId.value);
     if (r.success) {
-      ElMessage.success(t('production.bom_ecnlist.message_3dd87acd30b5'));
+      notify.success(t('production.bom_ecnlist.message_3dd87acd30b5'));
       loadDetail();
     }
   } catch (e) {
     const err = e as { actionHint?: string } | undefined;
-    if (!err?.actionHint) ElMessage.error(t('production.bom_ecnlist.message_b3aff95e48b0'));
+    if (!err?.actionHint) notify.error(t('production.bom_ecnlist.message_b3aff95e48b0'));
   }
 }
 
 async function reject() {
   if (!ecnDetail.value || !factoryId.value || !userId.value) return;
-  const reason = await ElMessageBox.prompt(
+  const reason = await promptBox(
     t('production.bom_ecnlist.text_6787453047d3', [ecnDetail.value.ecnNumber]),
     t('production.bom_ecnlist.message_136de7a8c46f'),
     {
@@ -231,12 +230,12 @@ async function reject() {
       reason.value,
     );
     if (r.success) {
-      ElMessage.success(t('production.bom_ecnlist.message_f098218a3032'));
+      notify.success(t('production.bom_ecnlist.message_f098218a3032'));
       loadDetail();
     }
   } catch (e) {
     const err = e as { actionHint?: string } | undefined;
-    if (!err?.actionHint) ElMessage.error(t('production.bom_ecnlist.message_0c3b4cf7aa25'));
+    if (!err?.actionHint) notify.error(t('production.bom_ecnlist.message_0c3b4cf7aa25'));
   }
 }
 
@@ -249,7 +248,7 @@ function formatDate(d?: string | null): string {
 
 async function loadList() {
   if (!factoryId.value) {
-    ElMessage.warning(t('production.bom_ecnlist.message_73cf5a52db01'));
+    notify.warning(t('production.bom_ecnlist.message_73cf5a52db01'));
     return;
   }
   listLoading.value = true;
@@ -270,7 +269,7 @@ async function loadList() {
     }
   } catch (e) {
     const err = e as { actionHint?: string } | undefined;
-    if (!err?.actionHint) ElMessage.error(t('production.bom_ecnlist.message_1ce8686d6b97'));
+    if (!err?.actionHint) notify.error(t('production.bom_ecnlist.message_1ce8686d6b97'));
   } finally {
     listLoading.value = false;
   }
@@ -315,7 +314,7 @@ async function openImpactReport(ecn: EngineeringChangeNotice) {
     }
   } catch (e) {
     const err = e as { actionHint?: string } | undefined;
-    if (!err?.actionHint) ElMessage.error(t('production.bom_ecnlist.message_2681b0a25722'));
+    if (!err?.actionHint) notify.error(t('production.bom_ecnlist.message_2681b0a25722'));
   } finally {
     impactLoading.value = false;
   }
@@ -323,7 +322,7 @@ async function openImpactReport(ecn: EngineeringChangeNotice) {
 
 /** 防呆 Rule 5 — 审批流未配置 → 跳审批链配置, 不让用户卡死. */
 function gotoWorkflowConfig() {
-  ElMessageBox.confirm(
+  confirmBox(
     t('production.bom_ecnlist.message_34e57e5fb3a7'),
     t('production.bom_ecnlist.message_3e4ddb3a4a6b'),
     {
@@ -396,18 +395,18 @@ onMounted(() => {
           />
         </CompatFormItem>
         <CompatFormItem>
-          <CompatButton type="primary" :icon="Search" :loading="listLoading" @click="loadList">
+          <CompatButton type="primary" icon="i-lucide-search" :loading="listLoading" @click="loadList">
             {{ t('production.bom_ecnlist.action_bcd6771e08ec') }}
           </CompatButton>
           <UButton color="neutral" variant="outline" @click="resetFilters">{{ t('production.bom_ecnlist.action_cb5d682bac3d') }}</UButton>
-          <CompatButton v-if="canWrite" :icon="Plus" type="success" @click="openCreate">
+          <CompatButton v-if="canWrite" icon="i-lucide-plus" type="success" @click="openCreate">
             {{ t('production.bom_ecnlist.action_5f362fc7f9e9') }}
           </CompatButton>
         </CompatFormItem>
       </CompatForm>
 
       <!-- 分页 list table -->
-      <CompatTable v-loading="listLoading" :data="listData" stripe @row-click="viewDetailFromList">
+      <CompatTable :loading="listLoading" :data="listData" stripe @row-click="viewDetailFromList">
         <CompatTableColumn prop="ecnNumber" :label="t('production.bom_ecnlist.label_fb5868e0b29d')" width="180" />
         <CompatTableColumn prop="bomRecipeId" label="BOM Recipe" min-width="180" show-overflow-tooltip />
         <CompatTableColumn :label="t('production.bom_ecnlist.label_f029d9cb4a76')" width="120">
@@ -434,13 +433,13 @@ onMounted(() => {
         </CompatTableColumn>
         <CompatTableColumn :label="t('production.bom_ecnlist.label_ed31fbb483ee')" width="200" fixed="right">
           <template #default="{ row }">
-            <CompatButton size="small" link :icon="View" type="primary" @click.stop="viewDetailFromList(row)">
+            <CompatButton size="small" link icon="i-lucide-eye" type="primary" @click.stop="viewDetailFromList(row)">
               {{ t('production.bom_ecnlist.action_979a332955c8') }}
             </CompatButton>
             <CompatButton
               size="small"
               link
-              :icon="DataAnalysis"
+              icon="i-lucide-bar-chart-3"
               type="warning"
               @click.stop="openImpactReport(row)"
             >
@@ -477,14 +476,14 @@ onMounted(() => {
           <CompatInput v-model="queryEcnId" placeholder="UUID" clearable style="width: 320px" />
         </CompatFormItem>
         <CompatFormItem>
-          <CompatButton type="primary" :icon="Search" :loading="loading" @click="loadDetail">
+          <CompatButton type="primary" icon="i-lucide-search" :loading="loading" @click="loadDetail">
             {{ t('production.bom_ecnlist.action_bcd6771e08ec') }}
           </CompatButton>
         </CompatFormItem>
       </CompatForm>
     </UCard>
 
-    <UCard v-if="ecnDetail" style="margin-top: 12px" v-loading="loading">
+    <UCard v-if="ecnDetail" style="margin-top: 12px" :aria-busy="loading ? 'true' : undefined">
       <template #header>
         <div class="header">
           <span>{{ ecnDetail.ecnNumber }} — {{ ecnDetail.title }}</span>
@@ -523,7 +522,7 @@ onMounted(() => {
         <CompatButton
           v-if="ecnDetail.status === 'SUBMITTED'"
           type="success"
-          :icon="Check"
+          icon="i-lucide-check"
           @click="approve"
         >
           {{ t('production.bom_ecnlist.action_6147f3a719f3') }}
@@ -531,7 +530,7 @@ onMounted(() => {
         <CompatButton
           v-if="ecnDetail.status === 'SUBMITTED'"
           type="danger"
-          :icon="Close"
+          icon="i-lucide-x"
           @click="reject"
         >
           {{ t('production.bom_ecnlist.action_cfe4caa9d50d') }}
@@ -545,7 +544,7 @@ onMounted(() => {
       :title="impactSourceEcn ? t('production.bom_ecnlist.text_484356fc9bf5', [impactSourceEcn.ecnNumber]) : t('production.bom_ecnlist.title_5bec115cae93')"
       width="640px"
     >
-      <div v-loading="impactLoading">
+      <div :aria-busy="impactLoading ? 'true' : undefined">
         <div v-if="impactSourceEcn" style="margin-bottom: 12px">
           <!-- 防呆 Rule 2: context (ECN 编号 + 标题 + BomRecipe + 影响 N 个) -->
           <CompatDescriptions :column="1" border size="small">

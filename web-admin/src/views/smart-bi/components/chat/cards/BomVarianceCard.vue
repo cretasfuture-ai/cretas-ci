@@ -2,33 +2,34 @@
   <div class="bom-variance-card">
     <h4>BOM 成本差异归因</h4>
     <div v-if="summary" class="summary">
-      <el-tag :type="severity === 'HIGH' ? 'danger' : severity === 'MEDIUM' ? 'warning' : 'success'" size="small">
+      <CompatTag :type="severity === 'HIGH' ? 'danger' : severity === 'MEDIUM' ? 'warning' : 'success'" size="small">
         {{ severity }}
-      </el-tag>
+      </CompatTag>
       <span class="dominant">主因: {{ summary.dominant_factor === 'supply_chain' ? '供应链 (采购价)' : '管理 (用量)' }}</span>
     </div>
-    <el-table v-if="items.length" :data="items" size="small" stripe>
-      <el-table-column prop="sku" label="SKU" width="120" />
-      <el-table-column prop="price_variance" label="供应链差异" align="right">
+    <CompatTable v-if="items.length" :data="items" size="small" stripe>
+      <CompatTableColumn prop="sku" label="SKU" width="120" />
+      <CompatTableColumn prop="price_variance" label="供应链差异" align="right">
         <template #default="{ row }">
           <span :class="row.price_variance > 0 ? 'red' : 'green'">{{ formatCurrency(row.price_variance) }}</span>
         </template>
-      </el-table-column>
-      <el-table-column prop="usage_variance" label="管理差异" align="right">
+      </CompatTableColumn>
+      <CompatTableColumn prop="usage_variance" label="管理差异" align="right">
         <template #default="{ row }">
           <span :class="row.usage_variance > 0 ? 'red' : 'green'">{{ formatCurrency(row.usage_variance) }}</span>
         </template>
-      </el-table-column>
-      <el-table-column prop="total_variance" label="总差异" align="right">
+      </CompatTableColumn>
+      <CompatTableColumn prop="total_variance" label="总差异" align="right">
         <template #default="{ row }">
           <strong :class="row.total_variance > 0 ? 'red' : 'green'">{{ formatCurrency(row.total_variance) }}</strong>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
   </div>
 </template>
 <script setup lang="ts">
 import { computed } from 'vue';
+import { CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
 const props = defineProps<{ data: Record<string, unknown> }>();
 const items = computed(() => (props.data?.items as Array<Record<string, unknown>>) ?? []);
 const summary = computed(() => props.data?.summary as Record<string, unknown> | undefined);

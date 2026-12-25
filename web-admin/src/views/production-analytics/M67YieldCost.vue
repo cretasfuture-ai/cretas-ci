@@ -12,7 +12,7 @@
         <p class="sub">全链路出成率 · 单盒成本 · 人工成本 (按订单批次)</p>
       </div>
       <div class="ctrls-wrap">
-        <el-select
+        <CompatSelect
           v-model="selectedBatchKey"
           filterable
           clearable
@@ -21,7 +21,7 @@
           :loading="batchesLoading"
           @change="onBatchSelect"
         >
-          <el-option
+          <CompatOption
             v-for="b in finishedBatches"
             :key="b.batchNumber"
             :value="b.batchNumber"
@@ -32,24 +32,24 @@
               <span class="batch-no">批次: {{ b.batchNumber }}<template v-if="b.orderNumber"> · 业务订单: {{ b.orderNumber }}</template><template v-else-if="b.orderId"> · 内部订单 ID: {{ b.orderId }}</template></span>
               <span class="batch-time">完工: {{ fmtTime(b.completedAt) }}</span>
             </div>
-          </el-option>
-        </el-select>
+          </CompatOption>
+        </CompatSelect>
         <span v-if="orderNumberWarning" class="order-number-warning">{{ orderNumberWarning }}</span>
         <div class="ctrls">
-          <el-radio-group v-model="queryMode" size="small">
-            <el-radio-button value="order">订单号</el-radio-button>
-            <el-radio-button value="batch">批次号</el-radio-button>
-          </el-radio-group>
-          <el-input v-if="queryMode === 'order'" v-model="orderId" placeholder="业务订单号 SO… / 内部ID" style="width: 240px" />
-          <el-input v-else v-model="batchNumber" placeholder="批次号" style="width: 220px" />
-          <el-button type="primary" :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
+          <CompatRadioGroup v-model="queryMode" size="small">
+            <CompatRadioButton value="order">订单号</CompatRadioButton>
+            <CompatRadioButton value="batch">批次号</CompatRadioButton>
+          </CompatRadioGroup>
+          <CompatInput v-if="queryMode === 'order'" v-model="orderId" placeholder="业务订单号 SO… / 内部ID" style="width: 240px" />
+          <CompatInput v-else v-model="batchNumber" placeholder="批次号" style="width: 220px" />
+          <CompatButton type="primary" icon="i-lucide-refresh-cw" :loading="loading" @click="load">刷新</CompatButton>
         </div>
-        <el-tag v-if="selectedBusinessOrderNumber" size="small" effect="plain">业务订单 {{ selectedBusinessOrderNumber }}</el-tag>
+        <CompatTag v-if="selectedBusinessOrderNumber" size="small" effect="plain">业务订单 {{ selectedBusinessOrderNumber }}</CompatTag>
       </div>
     </div>
 
-    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="mb" />
-    <el-alert v-if="costError" :title="costError" type="warning" show-icon :closable="false" class="mb" />
+    <CompatAlert v-if="error" :title="error" type="error" show-icon :closable="false" class="mb" />
+    <CompatAlert v-if="costError" :title="costError" type="warning" show-icon :closable="false" class="mb" />
 
     <template v-if="data">
       <ByproductAnalysisPanel
@@ -71,14 +71,14 @@
                  icon="Box" :subtitle="`末道产出 ${num(data.totalLastOutput)} ${displayAuditUnit(data.lastOutputUnit || 'kg')}`" />
       </div>
 
-      <el-card shadow="never" class="mb audit-ledger">
+      <UCard class="mb audit-ledger">
         <template #header>
           <div class="audit-header">
             <div><b>核算审计账</b><span class="hint">汇总金额可逐项追到数量 × 单价/费率；未知值不按 0 处理</span></div>
-            <el-button :icon="DocumentCopy" size="small" @click="copyAuditDetails">复制核算明细</el-button>
+            <CompatButton icon="i-lucide-copy" size="small" @click="copyAuditDetails">复制核算明细</CompatButton>
           </div>
         </template>
-        <el-alert
+        <CompatAlert
           v-if="!auditCostComplete"
           :title="`成本尚未完整归集：${missingCostItemCount} 项待处理${missingCostItems.length ? `（${missingCostItems.join('；')}）` : ''}`"
           type="warning"
@@ -89,16 +89,16 @@
 
         <section class="audit-section">
           <h3>核算对象</h3>
-          <el-descriptions :column="4" border size="small">
-            <el-descriptions-item label="业务订单号">{{ auditOrderNumber }}</el-descriptions-item>
-            <el-descriptions-item label="生产计划">{{ cb?.productionPlanNumber || cb?.productionPlanId || '未归集' }}</el-descriptions-item>
-            <el-descriptions-item label="成品批次">{{ auditBatchNumber }}</el-descriptions-item>
-            <el-descriptions-item label="SKU / 成品">{{ cb?.productSku || '未归集' }} · {{ cb?.productName || selectedFinishedBatch?.productName || '未归集' }}</el-descriptions-item>
-            <el-descriptions-item label="BOM pinned">{{ cb?.pinnedBomVersion ?? cb?.pinnedBomRecipeId ?? '未归集' }}</el-descriptions-item>
-            <el-descriptions-item label="Workflow pinned">{{ cb?.pinnedWorkflowVersion ?? cb?.pinnedWorkflowId ?? '未归集' }}</el-descriptions-item>
-            <el-descriptions-item label="核算时间">{{ cb?.calculatedAt || '未归集' }}</el-descriptions-item>
-            <el-descriptions-item label="核算状态"><el-tag :type="auditCostComplete ? 'success' : 'warning'" size="small">{{ calculationStatusLabel }}</el-tag></el-descriptions-item>
-          </el-descriptions>
+          <CompatDescriptions :column="4" border size="small">
+            <CompatDescriptionsItem label="业务订单号">{{ auditOrderNumber }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="生产计划">{{ cb?.productionPlanNumber || cb?.productionPlanId || '未归集' }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="成品批次">{{ auditBatchNumber }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="SKU / 成品">{{ cb?.productSku || '未归集' }} · {{ cb?.productName || selectedFinishedBatch?.productName || '未归集' }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="BOM pinned">{{ cb?.pinnedBomVersion ?? cb?.pinnedBomRecipeId ?? '未归集' }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="Workflow pinned">{{ cb?.pinnedWorkflowVersion ?? cb?.pinnedWorkflowId ?? '未归集' }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="核算时间">{{ cb?.calculatedAt || '未归集' }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="核算状态"><CompatTag :type="auditCostComplete ? 'success' : 'warning'" size="small">{{ calculationStatusLabel }}</CompatTag></CompatDescriptionsItem>
+          </CompatDescriptions>
         </section>
 
         <section class="audit-section">
@@ -113,54 +113,54 @@
 
         <section class="audit-section">
           <h3>原料明细</h3>
-          <el-table :data="auditRawMaterialLines" border size="small" empty-text="未归集原料明细">
-            <el-table-column label="批次" min-width="180"><template #default="{ row }">{{ row.batchNumber || '未归集' }}</template></el-table-column>
-            <el-table-column label="物料" min-width="180"><template #default="{ row }">{{ row.materialCode || '—' }} · {{ row.materialName || '未归集' }}</template></el-table-column>
-            <el-table-column label="实际耗用" min-width="120"><template #default="{ row }">{{ formatAuditQuantity(row.quantity, row.unit) }}</template></el-table-column>
-            <el-table-column label="单位成本" min-width="130"><template #default="{ row }">{{ formatAuditMoney(row.unitPrice) }}/{{ displayAuditUnit(row.unit) }}</template></el-table-column>
-            <el-table-column label="价格来源" min-width="140"><template #default="{ row }">{{ row.priceSource || '未归集' }}</template></el-table-column>
-            <el-table-column label="金额" min-width="110"><template #default="{ row }">{{ formatCollectedMoney(row.amount, row.collectionStatus, row.missingReason) }}</template></el-table-column>
-            <el-table-column label="归集状态" min-width="150"><template #default="{ row }"><span :class="collectionDisplay(row.amount, row.collectionStatus, row.missingReason).complete ? 'collected' : 'uncollected'">{{ collectionDisplay(row.amount, row.collectionStatus, row.missingReason).label }}</span></template></el-table-column>
-          </el-table>
+          <CompatTable :data="auditRawMaterialLines" border size="small" empty-text="未归集原料明细">
+            <CompatTableColumn label="批次" min-width="180"><template #default="{ row }">{{ row.batchNumber || '未归集' }}</template></CompatTableColumn>
+            <CompatTableColumn label="物料" min-width="180"><template #default="{ row }">{{ row.materialCode || '—' }} · {{ row.materialName || '未归集' }}</template></CompatTableColumn>
+            <CompatTableColumn label="实际耗用" min-width="120"><template #default="{ row }">{{ formatAuditQuantity(row.quantity, row.unit) }}</template></CompatTableColumn>
+            <CompatTableColumn label="单位成本" min-width="130"><template #default="{ row }">{{ formatAuditMoney(row.unitPrice) }}/{{ displayAuditUnit(row.unit) }}</template></CompatTableColumn>
+            <CompatTableColumn label="价格来源" min-width="140"><template #default="{ row }">{{ row.priceSource || '未归集' }}</template></CompatTableColumn>
+            <CompatTableColumn label="金额" min-width="110"><template #default="{ row }">{{ formatCollectedMoney(row.amount, row.collectionStatus, row.missingReason) }}</template></CompatTableColumn>
+            <CompatTableColumn label="归集状态" min-width="150"><template #default="{ row }"><span :class="collectionDisplay(row.amount, row.collectionStatus, row.missingReason).complete ? 'collected' : 'uncollected'">{{ collectionDisplay(row.amount, row.collectionStatus, row.missingReason).label }}</span></template></CompatTableColumn>
+          </CompatTable>
         </section>
 
         <section class="audit-section">
           <h3>包材明细</h3>
-          <el-table :data="auditPackagingLines" border size="small" empty-text="未归集包材明细">
-            <el-table-column label="包材" min-width="190"><template #default="{ row }">{{ row.materialCode || '—' }} · {{ row.materialName || '未归集' }}</template></el-table-column>
-            <el-table-column label="实际/标准耗用" min-width="140"><template #default="{ row }">{{ formatAuditQuantity(row.quantity, row.unit) }}</template></el-table-column>
-            <el-table-column label="单价" min-width="130"><template #default="{ row }">{{ formatAuditMoney(row.unitPrice) }}/{{ displayAuditUnit(row.unit) }}</template></el-table-column>
-            <el-table-column label="价格来源" min-width="150"><template #default="{ row }">{{ row.priceSource || '未归集' }}</template></el-table-column>
-            <el-table-column label="金额" min-width="110"><template #default="{ row }">{{ formatCollectedMoney(row.amount, row.collectionStatus, row.missingReason) }}</template></el-table-column>
-            <el-table-column label="归集状态" min-width="170"><template #default="{ row }"><span :class="collectionDisplay(row.amount, row.collectionStatus, row.missingReason).complete ? 'collected' : 'uncollected'">{{ collectionDisplay(row.amount, row.collectionStatus, row.missingReason).label }}</span></template></el-table-column>
-          </el-table>
+          <CompatTable :data="auditPackagingLines" border size="small" empty-text="未归集包材明细">
+            <CompatTableColumn label="包材" min-width="190"><template #default="{ row }">{{ row.materialCode || '—' }} · {{ row.materialName || '未归集' }}</template></CompatTableColumn>
+            <CompatTableColumn label="实际/标准耗用" min-width="140"><template #default="{ row }">{{ formatAuditQuantity(row.quantity, row.unit) }}</template></CompatTableColumn>
+            <CompatTableColumn label="单价" min-width="130"><template #default="{ row }">{{ formatAuditMoney(row.unitPrice) }}/{{ displayAuditUnit(row.unit) }}</template></CompatTableColumn>
+            <CompatTableColumn label="价格来源" min-width="150"><template #default="{ row }">{{ row.priceSource || '未归集' }}</template></CompatTableColumn>
+            <CompatTableColumn label="金额" min-width="110"><template #default="{ row }">{{ formatCollectedMoney(row.amount, row.collectionStatus, row.missingReason) }}</template></CompatTableColumn>
+            <CompatTableColumn label="归集状态" min-width="170"><template #default="{ row }"><span :class="collectionDisplay(row.amount, row.collectionStatus, row.missingReason).complete ? 'collected' : 'uncollected'">{{ collectionDisplay(row.amount, row.collectionStatus, row.missingReason).label }}</span></template></CompatTableColumn>
+          </CompatTable>
         </section>
 
         <section class="audit-section">
           <h3>人工明细</h3>
-          <el-table :data="auditLaborLines" border size="small" empty-text="未归集人工明细">
-            <el-table-column label="工序" min-width="150"><template #default="{ row }">{{ row.processName || `工序${row.processOrder ?? ''}` }}</template></el-table-column>
-            <el-table-column label="人数" width="70"><template #default="{ row }">{{ row.workerCount ?? '—' }}</template></el-table-column>
-            <el-table-column label="开始 / 结束" min-width="190"><template #default="{ row }">{{ row.startTime || '—' }} → {{ row.endTime || '—' }}</template></el-table-column>
-            <el-table-column label="耗时" width="100"><template #default="{ row }">{{ row.durationMinutes ?? '—' }} 分钟</template></el-table-column>
-            <el-table-column label="人工时" min-width="140"><template #default="{ row }">{{ row.laborMinutes ?? '未归集' }} 人分钟 / {{ row.laborHours == null ? '未归集' : Number(row.laborHours).toFixed(4) }} 人小时</template></el-table-column>
-            <el-table-column label="费率 / 来源" min-width="160"><template #default="{ row }">{{ formatAuditMoney(row.hourlyRate) }}/人时 · {{ row.rateSource || '未归集' }}</template></el-table-column>
-            <el-table-column label="金额 / 状态" min-width="170"><template #default="{ row }">{{ formatCollectedMoney(row.amount, row.collectionStatus, row.missingReason) }} · <span :class="collectionDisplay(row.amount, row.collectionStatus, row.missingReason).complete ? 'collected' : 'uncollected'">{{ collectionDisplay(row.amount, row.collectionStatus, row.missingReason).label }}</span></template></el-table-column>
-          </el-table>
+          <CompatTable :data="auditLaborLines" border size="small" empty-text="未归集人工明细">
+            <CompatTableColumn label="工序" min-width="150"><template #default="{ row }">{{ row.processName || `工序${row.processOrder ?? ''}` }}</template></CompatTableColumn>
+            <CompatTableColumn label="人数" width="70"><template #default="{ row }">{{ row.workerCount ?? '—' }}</template></CompatTableColumn>
+            <CompatTableColumn label="开始 / 结束" min-width="190"><template #default="{ row }">{{ row.startTime || '—' }} → {{ row.endTime || '—' }}</template></CompatTableColumn>
+            <CompatTableColumn label="耗时" width="100"><template #default="{ row }">{{ row.durationMinutes ?? '—' }} 分钟</template></CompatTableColumn>
+            <CompatTableColumn label="人工时" min-width="140"><template #default="{ row }">{{ row.laborMinutes ?? '未归集' }} 人分钟 / {{ row.laborHours == null ? '未归集' : Number(row.laborHours).toFixed(4) }} 人小时</template></CompatTableColumn>
+            <CompatTableColumn label="费率 / 来源" min-width="160"><template #default="{ row }">{{ formatAuditMoney(row.hourlyRate) }}/人时 · {{ row.rateSource || '未归集' }}</template></CompatTableColumn>
+            <CompatTableColumn label="金额 / 状态" min-width="170"><template #default="{ row }">{{ formatCollectedMoney(row.amount, row.collectionStatus, row.missingReason) }} · <span :class="collectionDisplay(row.amount, row.collectionStatus, row.missingReason).complete ? 'collected' : 'uncollected'">{{ collectionDisplay(row.amount, row.collectionStatus, row.missingReason).label }}</span></template></CompatTableColumn>
+          </CompatTable>
           <div class="audit-subtotal">合计：{{ totalLaborMinutes == null ? '人工时未完整归集' : `${totalLaborMinutes} 人分钟 = ${totalLaborHours!.toFixed(4)} 人小时` }}</div>
         </section>
 
         <section class="audit-section">
           <h3>设备、其他与总账勾稽</h3>
-          <el-descriptions :column="4" border size="small">
-            <el-descriptions-item label="设备成本">{{ equipmentCollection.complete ? formatAuditMoney(equipmentCostClosed) : '未归集' }} · {{ equipmentCollection.label }}</el-descriptions-item>
-            <el-descriptions-item label="其他成本">{{ otherCollection.complete ? formatAuditMoney(otherCostClosed) : '未归集' }} · {{ otherCollection.label }}</el-descriptions-item>
-            <el-descriptions-item label="已归集成本">{{ formatAuditMoney(knownCostTotal) }}</el-descriptions-item>
-            <el-descriptions-item label="完整成本">{{ formatAuditMoney(totalCostClosed) }}</el-descriptions-item>
-            <el-descriptions-item label="未归集项数">{{ missingCostItemCount }}</el-descriptions-item>
-            <el-descriptions-item label="实际产出">{{ formatAuditQuantity(auditCostDenominatorQuantity, auditCostDenominatorUnit) }}</el-descriptions-item>
-            <el-descriptions-item label="单盒成本公式" :span="2">{{ formatAuditMoney(totalCostClosed) }} ÷ {{ formatAuditQuantity(auditCostDenominatorQuantity, auditCostDenominatorUnit) }} = {{ formatAuditMoney(singleBoxCost) }}/盒</el-descriptions-item>
-          </el-descriptions>
+          <CompatDescriptions :column="4" border size="small">
+            <CompatDescriptionsItem label="设备成本">{{ equipmentCollection.complete ? formatAuditMoney(equipmentCostClosed) : '未归集' }} · {{ equipmentCollection.label }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="其他成本">{{ otherCollection.complete ? formatAuditMoney(otherCostClosed) : '未归集' }} · {{ otherCollection.label }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="已归集成本">{{ formatAuditMoney(knownCostTotal) }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="完整成本">{{ formatAuditMoney(totalCostClosed) }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="未归集项数">{{ missingCostItemCount }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="实际产出">{{ formatAuditQuantity(auditCostDenominatorQuantity, auditCostDenominatorUnit) }}</CompatDescriptionsItem>
+            <CompatDescriptionsItem label="单盒成本公式" :span="2">{{ formatAuditMoney(totalCostClosed) }} ÷ {{ formatAuditQuantity(auditCostDenominatorQuantity, auditCostDenominatorUnit) }} = {{ formatAuditMoney(singleBoxCost) }}/盒</CompatDescriptionsItem>
+          </CompatDescriptions>
         </section>
 
         <section class="audit-section">
@@ -170,12 +170,12 @@
           </div>
           <div class="yield-formula-row overall"><b>整批</b><span>{{ overallYieldFormula }}</span><strong>{{ formatPercent(resolvedOverallYieldRate) }}</strong></div>
         </section>
-      </el-card>
+      </UCard>
 
-      <el-row :gutter="16" class="mb">
+      <CompatRow :gutter="16" class="mb">
         <!-- 逐道出成率 -->
-        <el-col :span="14">
-          <el-card shadow="never">
+        <CompatCol :span="14">
+          <UCard>
             <template #header><b>逐道出成率 · 工序汇总</b><span class="hint">按工序聚合重复报工; 成本以右侧整批口径为准</span></template>
             <div class="step-summary-strip">
               <span>报工明细 {{ steps.length }} 条</span>
@@ -185,11 +185,11 @@
             <div v-for="g in groupedSteps" :key="g.key" class="step">
               <div class="step-top">
                 <span class="pname">{{ g.processName }}</span>
-                <el-tag v-if="g.count > 1" size="small" effect="plain">{{ g.count }} 条</el-tag>
+                <CompatTag v-if="g.count > 1" size="small" effect="plain">{{ g.count }} 条</CompatTag>
                 <span class="qty">{{ num(g.totalInput) }} {{ displayAuditUnit(g.inputUnit || 'kg') }} → {{ num(g.totalOutput) }} {{ displayAuditUnit(g.outputUnit || 'kg') }}</span>
                 <span class="yr" :class="yieldClass(g.avgYieldRate)">{{ g.avgYieldRate == null ? '—' : (g.avgYieldRate * 100).toFixed(1) + '%' }}</span>
               </div>
-              <el-progress :percentage="barPct(g.avgYieldRate)" :status="yieldStatus(g.avgYieldRate)" :stroke-width="12" :show-text="false" />
+              <CompatProgress :percentage="barPct(g.avgYieldRate)" :status="yieldStatus(g.avgYieldRate)" :stroke-width="12" :show-text="false" />
               <!-- 逐工序完整成本: 原料摊首道 · 包装摊末道 -->
               <div class="step-cost">
                 <template v-if="g.costValue !== null">
@@ -204,18 +204,18 @@
                 <span v-else class="sc-masked">{{ g.costReason }}</span>
               </div>
             </div>
-          </el-card>
-        </el-col>
+          </UCard>
+        </CompatCol>
 
         <!-- 单盒成本拆解 -->
-        <el-col :span="10">
-          <el-card shadow="never">
+        <CompatCol :span="10">
+          <UCard>
             <template #header><b>单盒成本拆解</b><span class="hint">{{ costBreakdownHint }}</span></template>
             <div class="total-box">{{ formatAuditMoney(singleBoxCost) }}<span v-if="singleBoxCost != null">/盒</span></div>
             <div v-for="c in costBreakdown" :key="c.name" class="cost-row">
               <span class="cdot" :style="{ background: c.color }"></span>
               <span class="cname">{{ c.name }}</span>
-              <el-progress :percentage="c.share" :color="c.color" :stroke-width="14" style="flex:1" />
+              <CompatProgress :percentage="c.share" :stroke-width="14" :style="{ flex: 1, '--ui-primary': c.color }" />
               <span class="cval" :class="{ uncollected: !c.collection.complete }">{{ c.perBox == null ? c.collection.label : `${money2(c.perBox)}/盒` }}</span>
             </div>
 
@@ -245,7 +245,7 @@
 
             <!-- 副产回收 (肥油/料头变现冲减成本) — AUDIT-001 -->
             <template v-if="hasByproduct">
-              <el-divider style="margin: 10px 0" />
+              <CompatDivider style="margin: 10px 0" />
               <div v-for="b in byproducts" :key="b.name" class="cost-row byp">
                 <span class="cdot" style="background:var(--cs-muted)"></span>
                 <span class="cname" style="width:auto">副产·{{ b.name }}</span>
@@ -259,7 +259,7 @@
 
             <!-- 留样扣减 (产出不可售 → 可售单盒成本) — AUDIT-006 -->
             <template v-if="sampleRetainCount > 0">
-              <el-divider style="margin: 10px 0" />
+              <CompatDivider style="margin: 10px 0" />
               <div class="cost-row byp">
                 <span class="cdot" style="background:var(--cs-muted)"></span>
                 <span class="cname" style="width:auto">留样 (不可售)</span>
@@ -270,19 +270,19 @@
                 可售单盒成本 <b>¥{{ sellablePerBox.toFixed(2) }}</b><span>/盒 (净成本 ÷ 可售 {{ sellableBoxCount }} 盒, 留样成本由售出盒承担)</span>
               </div>
             </template>
-          </el-card>
-        </el-col>
-      </el-row>
+          </UCard>
+        </CompatCol>
+      </CompatRow>
 
       <!-- 段2(B) 辅料标准单价对账: 标准应投 vs 实际投料 → 多投/误差 -->
-      <el-card v-if="recon" shadow="never" class="mb">
+      <UCard v-if="recon" class="mb">
         <template #header>
           <b>辅料标准单价对账</b>
           <span class="hint">标准配方率反推「应投」 vs 实际报工 → 抓多投 / 误差 / 浪费 (预警阈值 {{ reconThresholdPct }}%)</span>
         </template>
 
         <!-- WARN 预警 (常驻, 含 next-action — 防呆四位一体) -->
-        <el-alert v-for="iss in reconWarns" :key="iss.code" :title="iss.message" type="warning"
+        <CompatAlert v-for="iss in reconWarns" :key="iss.code" :title="iss.message" type="warning"
                   show-icon :closable="false" class="recon-warn" />
 
         <!-- 投料对账 (原料 kg) -->
@@ -340,10 +340,10 @@
         <div v-if="reconInfos.length" class="recon-info">
           <div v-for="iss in reconInfos" :key="iss.code" class="ri-line">· {{ iss.message }}</div>
         </div>
-      </el-card>
+      </UCard>
 
       <!-- 批次溯源桑基图 -->
-      <el-card shadow="never" class="mb">
+      <UCard class="mb">
         <template #header><b>批次溯源 (原料 → 各道工序 → 成品, 宽度=物料重量kg)</b></template>
         <div ref="sankeyEl" style="height: 320px"></div>
         <ChartInsightProvider
@@ -354,10 +354,10 @@
           depth="detailed"
           class="m67-insight"
         />
-      </el-card>
+      </UCard>
 
       <!-- 多批混锅溯源 (多对多) — 数据驱动, 仅当该批有多个上游来源时显示 -->
-      <el-card v-if="hasMix" shadow="never">
+      <UCard v-if="hasMix">
         <template #header>
           <b>多批混锅溯源</b>
           <span class="hint">实时从批次关联溯源 — 一锅熟制来自 {{ mixRels.length }} 个上游批次, 按实测投料量逐批归集 (Excel 做不到的"多对多")</span>
@@ -391,19 +391,20 @@
           <div class="mix-note">注意：各上游批次<b>单价可能不同</b>，因此<b>成本占比 ≠ 重量占比</b>——必须按实测投料量×各自单价精确归集，加权平均会引入误差。数据来源：后端单一权威成本服务 (/production/orders/.../cost-breakdown, 谱系遍历+上游成本回溯)。</div>
         </div>
         <div v-else class="mix-note">本批来自 {{ mixRels.length }} 个上游批次，按实测投料量逐批溯源。成本金额需价格查看权限。数据来源：后端成本拆分服务 (/cost-breakdown)。</div>
-      </el-card>
+      </UCard>
     </template>
 
-    <el-empty v-else-if="!loading && !error" :description="queryMode === 'batch' ? '输入批次号后点刷新' : '输入订单号后点刷新'" />
+    <CompatEmpty v-else-if="!loading && !error" :description="queryMode === 'batch' ? '输入批次号后点刷新' : '输入订单号后点刷新'" />
   </div>
 </template>
 
 <script setup lang="ts">
+import { CompatAlert, CompatButton, CompatCol, CompatDescriptions, CompatDescriptionsItem, CompatDivider, CompatEmpty, CompatInput, CompatOption, CompatProgress, CompatRadioButton, CompatRadioGroup, CompatRow, CompatSelect, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { sameUnit } from '@/utils/unitPricing';
 import { isProcessSecretHidden } from '@/utils/processSecretField';
-import { DocumentCopy, Refresh } from '@element-plus/icons-vue';
-import { ElMessage } from 'element-plus';
+import { useProductionFeedback } from '@/views/production/productionFeedback';
+const { notify } = useProductionFeedback();
 import { useRoute } from 'vue-router';
 import echarts from '@/utils/echarts';
 import { useAuthStore } from '@/store/modules/auth';
@@ -1104,9 +1105,9 @@ async function copyAuditDetails(): Promise<void> {
   try {
     if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
     await navigator.clipboard.writeText(auditCopyText.value);
-    ElMessage.success('核算明细已复制');
+    notify.success('核算明细已复制');
   } catch {
-    ElMessage.error('复制失败，请检查浏览器剪贴板权限');
+    notify.error('复制失败，请检查浏览器剪贴板权限');
   }
 }
 

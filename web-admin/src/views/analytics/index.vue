@@ -2,8 +2,14 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
-import { ElMessage } from 'element-plus';
-import { TrendCharts, DataAnalysis, Histogram, PieChart, Timer, Sunny, Goods, User } from '@element-plus/icons-vue';
+import { useAnalyticsFeedback } from './analyticsFeedback';
+import {
+  CompatAlert,
+  CompatCol,
+  CompatIcon,
+  CompatRow,
+  CompatSkeleton,
+} from '@/components/compat';
 import { formatNumber } from '@/utils/format-number';
 import { i18n } from '@/i18n';
 import { usePageAiContexts } from '@/views/smart-bi/components/analysis/pageAiChat';
@@ -15,6 +21,7 @@ const factoryId = computed(() => authStore.factoryId);
 const isRestaurant = computed(() => authStore.factoryType === 'RESTAURANT');
 
 const { t } = i18n.global;
+const { notify } = useAnalyticsFeedback();
 const loading = ref(false);
 
 /**
@@ -177,13 +184,13 @@ async function loadOverviewData() {
     //    而用户没法从界面上分辨哪一张是占位。现在失败的卡片直接印 '—',
     //    措辞也跟着改: 不再说「可能为占位 0」。
     if (failed.length > 0) {
-      ElMessage.warning(t('common.analyticsHome.partialFailed', { modules: failed.join(t('common.analyticsHome.listSeparator')) }));
+      notify.warning(t('common.analyticsHome.partialFailed', { modules: failed.join(t('common.analyticsHome.listSeparator')) }));
     }
   } catch (error) {
     // ⛔ 兜底路径同样不许让卡片停在 0。
     factoryFailed.value = { production: true, quality: true, warehouse: true, equipment: true };
     console.error('加载概览数据失败:', error);
-    ElMessage.error(t('common.analyticsHome.loadFailed'));
+    notify.error(t('common.analyticsHome.loadFailed'));
   } finally {
     loading.value = false;
     factoryLoaded.value = true;
@@ -199,11 +206,11 @@ async function loadTrendData() {
     if (response.success && response.data) {
       trendData.value = response.data;
     } else if (response.success === false) {
-      ElMessage.error(response.message || t('common.analyticsHome.trendFailed'));
+      notify.error(response.message || t('common.analyticsHome.trendFailed'));
     }
   } catch (error) {
     console.error('加载趋势数据失败:', error);
-    ElMessage.error(t('common.analyticsHome.trendFailedRetry'));
+    notify.error(t('common.analyticsHome.trendFailedRetry'));
   }
 }
 
@@ -226,7 +233,7 @@ function formatPercent(num: Reading): string {
   <div class="analytics-page">
     <div class="page-header">
       <h1>
-        <el-icon><DataAnalysis /></el-icon>
+        <CompatIcon icon="i-lucide-chart-column" />
         {{ t('common.analyticsHome.title') }}
       </h1>
       <p class="subtitle">{{ isRestaurant ? t('common.analyticsHome.subtitleRestaurant') : t('common.analyticsHome.subtitle') }}</p>
@@ -234,24 +241,25 @@ function formatPercent(num: Reading): string {
 
     <!-- 餐饮租户: 原 /api/smartbi/restaurant-ops/summary 后端从未提供 (2026-11-18 核实), 删除死调用与其展示。
          明确告知不可用, ⛔ 不回落到制造业卡片(会全是 0), 也不造数据。 -->
-    <el-alert v-if="isRestaurant" type="info" :closable="false" show-icon :title="t('common.analyticsHome.restaurantAlertTitle')">
+    <CompatAlert v-if="isRestaurant" type="info" :closable="false" show-icon :title="t('common.analyticsHome.restaurantAlertTitle')">
       <div style="font-size:13px">
         {{ t('common.analyticsHome.restaurantAlertBody') }}
       </div>
-    </el-alert>
+    </CompatAlert>
 
     <!-- Factory tenant: manufacturing overview (original flow) -->
-    <el-row v-else :gutter="16" class="overview-cards" v-loading="loading">
+    <CompatSkeleton v-else-if="loading && !factoryLoaded" :rows="4" class="overview-cards" />
+    <CompatRow v-else :gutter="16" class="overview-cards" :aria-busy="loading">
       <!-- 生产模块 -->
-      <el-col :xs="24" :sm="12" :md="8" :lg="4">
-        <el-card
+      <CompatCol :xs="24" :sm="12" :md="8" :lg="4">
+        <UCard
           class="stat-card production"
           :class="{ 'is-unavailable': factoryLoaded && factoryFailed.production }"
           data-stat="生产"
-          shadow="hover"
+         
         >
           <div class="card-header">
-            <el-icon class="module-icon"><TrendCharts /></el-icon>
+            <CompatIcon icon="i-lucide-trending-up" class="module-icon" />
             <span>{{ t('common.analyticsHome.production') }}</span>
           </div>
           <div class="stat-value">{{ readingText(factoryReading('production', overviewData.production.todayOutput)) }}</div>
@@ -260,19 +268,19 @@ function formatPercent(num: Reading): string {
             <span>{{ t('common.analyticsHome.completedBatches', { value: readingText(factoryReading('production', overviewData.production.completedBatches)) }) }}</span>
           </div>
           <div v-if="factoryLoaded && factoryFailed.production" class="stat-unavailable">{{ t('common.analyticsHome.readFailed') }}</div>
-        </el-card>
-      </el-col>
+        </UCard>
+      </CompatCol>
 
       <!-- 质量模块 -->
-      <el-col :xs="24" :sm="12" :md="8" :lg="4">
-        <el-card
+      <CompatCol :xs="24" :sm="12" :md="8" :lg="4">
+        <UCard
           class="stat-card quality"
           :class="{ 'is-unavailable': factoryLoaded && factoryFailed.quality }"
           data-stat="质量"
-          shadow="hover"
+         
         >
           <div class="card-header">
-            <el-icon class="module-icon"><Sunny /></el-icon>
+            <CompatIcon icon="i-lucide-sun" class="module-icon" />
             <span>{{ t('common.analyticsHome.quality') }}</span>
           </div>
           <div class="stat-value">{{ factoryReading('quality', overviewData.quality.totalInspections) === 0
@@ -282,19 +290,19 @@ function formatPercent(num: Reading): string {
             <span>{{ t('common.analyticsHome.pendingInspection', { value: readingText(factoryReading('quality', overviewData.quality.pendingCount)) }) }}</span>
           </div>
           <div v-if="factoryLoaded && factoryFailed.quality" class="stat-unavailable">{{ t('common.analyticsHome.readFailed') }}</div>
-        </el-card>
-      </el-col>
+        </UCard>
+      </CompatCol>
 
       <!-- 仓储模块 -->
-      <el-col :xs="24" :sm="12" :md="8" :lg="4">
-        <el-card
+      <CompatCol :xs="24" :sm="12" :md="8" :lg="4">
+        <UCard
           class="stat-card warehouse"
           :class="{ 'is-unavailable': factoryLoaded && factoryFailed.warehouse }"
           data-stat="仓储"
-          shadow="hover"
+         
         >
           <div class="card-header">
-            <el-icon class="module-icon"><Histogram /></el-icon>
+            <CompatIcon icon="i-lucide-bar-chart-3" class="module-icon" />
             <span>{{ t('common.analyticsHome.warehouse') }}</span>
           </div>
           <div class="stat-value">{{ readingText(factoryReading('warehouse', overviewData.warehouse.totalMaterialBatches)) }}</div>
@@ -306,19 +314,19 @@ function formatPercent(num: Reading): string {
             </span>
           </div>
           <div v-if="factoryLoaded && factoryFailed.warehouse" class="stat-unavailable">{{ t('common.analyticsHome.readFailed') }}</div>
-        </el-card>
-      </el-col>
+        </UCard>
+      </CompatCol>
 
       <!-- 设备模块 -->
-      <el-col :xs="24" :sm="12" :md="8" :lg="4">
-        <el-card
+      <CompatCol :xs="24" :sm="12" :md="8" :lg="4">
+        <UCard
           class="stat-card equipment"
           :class="{ 'is-unavailable': factoryLoaded && factoryFailed.equipment }"
           data-stat="设备"
-          shadow="hover"
+         
         >
           <div class="card-header">
-            <el-icon class="module-icon"><Timer /></el-icon>
+            <CompatIcon icon="i-lucide-timer" class="module-icon" />
             <span>{{ t('common.analyticsHome.equipment') }}</span>
           </div>
           <div class="stat-value">{{ readingText(factoryReading('equipment', overviewData.equipment.totalEquipments)) }}</div>
@@ -329,16 +337,16 @@ function formatPercent(num: Reading): string {
             </span>
           </div>
           <div v-if="factoryLoaded && factoryFailed.equipment" class="stat-unavailable">{{ t('common.analyticsHome.readFailed') }}</div>
-        </el-card>
-      </el-col>
+        </UCard>
+      </CompatCol>
 
       <!-- 销售模块 —— ⚠️ 这张卡**没有数据来源**(见 overviewData 上方注释):
            `overviewData.sales` 全文没有任何赋值点, 它印的永远是初值。
            ⛔ 所以它不许印 0; 印 '—' 并说明「未接入」。 -->
-      <el-col :xs="24" :sm="12" :md="8" :lg="4">
-        <el-card class="stat-card sales is-sourceless" data-stat="销售" shadow="hover">
+      <CompatCol :xs="24" :sm="12" :md="8" :lg="4">
+        <UCard class="stat-card sales is-sourceless" data-stat="销售">
           <div class="card-header">
-            <el-icon class="module-icon"><PieChart /></el-icon>
+            <CompatIcon icon="i-lucide-pie-chart" class="module-icon" />
             <span>{{ t('common.analyticsHome.sales') }}</span>
           </div>
           <div class="stat-value">—</div>
@@ -347,14 +355,14 @@ function formatPercent(num: Reading): string {
             <span>{{ t('common.analyticsHome.pendingShipments') }}</span>
           </div>
           <div class="stat-unavailable">{{ t('common.analyticsHome.salesHint') }} <router-link class="stat-link" to="/smart-bi/analysis-hub?tab=sales">{{ t('common.analyticsHome.goView') }}</router-link></div>
-        </el-card>
-      </el-col>
+        </UCard>
+      </CompatCol>
 
       <!-- 财务模块 —— 同上, `overviewData.finance` 同样没有赋值点。 -->
-      <el-col :xs="24" :sm="12" :md="8" :lg="4">
-        <el-card class="stat-card finance is-sourceless" data-stat="成本" shadow="hover">
+      <CompatCol :xs="24" :sm="12" :md="8" :lg="4">
+        <UCard class="stat-card finance is-sourceless" data-stat="成本">
           <div class="card-header">
-            <el-icon class="module-icon"><DataAnalysis /></el-icon>
+            <CompatIcon icon="i-lucide-chart-column" class="module-icon" />
             <span>{{ t('common.analyticsHome.cost') }}</span>
           </div>
           <div class="stat-value">—</div>
@@ -363,31 +371,31 @@ function formatPercent(num: Reading): string {
             <span>{{ t('common.analyticsHome.average') }}</span>
           </div>
           <div class="stat-unavailable">{{ t('common.analyticsHome.costHint') }} <router-link class="stat-link" to="/production-analytics/cost">{{ t('common.analyticsHome.goView') }}</router-link></div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
 
     <!-- 快捷导航 -->
-    <el-row :gutter="16" class="quick-nav">
-      <el-col :span="8">
+    <CompatRow :gutter="16" class="quick-nav">
+      <CompatCol :span="8">
         <router-link to="/analytics/trends" class="nav-card">
-          <el-card shadow="hover">
-            <el-icon size="32"><TrendCharts /></el-icon>
+          <UCard>
+            <CompatIcon icon="i-lucide-trending-up" :size="32" class="nav-icon" />
             <h3>{{ t('common.analyticsHome.trendTitle') }}</h3>
             <p>{{ t('common.analyticsHome.trendDesc') }}</p>
-          </el-card>
+          </UCard>
         </router-link>
-      </el-col>
-      <el-col :span="8">
+      </CompatCol>
+      <CompatCol :span="8">
         <router-link to="/analytics/kpi" class="nav-card">
-          <el-card shadow="hover">
-            <el-icon size="32"><Histogram /></el-icon>
+          <UCard>
+            <CompatIcon icon="i-lucide-bar-chart-3" :size="32" class="nav-icon" />
             <h3>{{ t('common.analyticsHome.kpiTitle') }}</h3>
             <p>{{ t('common.analyticsHome.kpiDesc') }}</p>
-          </el-card>
+          </UCard>
         </router-link>
-      </el-col>
-    </el-row>
+      </CompatCol>
+    </CompatRow>
   </div>
 </template>
 
@@ -410,7 +418,7 @@ function formatPercent(num: Reading): string {
   }
 
   .subtitle {
-    color: #909399;
+    color: var(--cs-muted);
     font-size: 14px;
     margin: 0;
   }
@@ -437,7 +445,7 @@ function formatPercent(num: Reading): string {
 .stat-unavailable {
   margin-top: 8px;
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .stat-unavailable .stat-link {
@@ -480,14 +488,14 @@ function formatPercent(num: Reading): string {
 
   .stat-label {
     font-size: 12px;
-    color: #909399;
+    color: var(--cs-muted);
     margin-top: 4px;
   }
 
   .stat-footer {
     margin-top: 12px;
     padding-top: 12px;
-    border-top: 1px solid #ebeef5;
+    border-top: 1px solid var(--cs-border);
     font-size: 12px;
     color: #606266;
   }
@@ -508,8 +516,8 @@ function formatPercent(num: Reading): string {
   }
 
   &.equipment {
-    border-top: 3px solid #909399;
-    .stat-value { color: #909399; }
+    border-top: 3px solid var(--cs-muted);
+    .stat-value { color: var(--cs-muted); }
   }
 
   &.sales {
@@ -538,7 +546,7 @@ function formatPercent(num: Reading): string {
     text-decoration: none;
     display: block;
 
-    .el-card {
+    .nav-u-card {
       text-align: center;
       padding: 24px;
       cursor: pointer;
@@ -550,7 +558,7 @@ function formatPercent(num: Reading): string {
         box-shadow: var(--shadow-xl);
       }
 
-      .el-icon {
+      .nav-icon {
         color: var(--cs-primary);
         margin-bottom: 12px;
       }
@@ -564,7 +572,7 @@ function formatPercent(num: Reading): string {
       p {
         margin: 0;
         font-size: 13px;
-        color: #909399;
+        color: var(--cs-muted);
       }
     }
   }

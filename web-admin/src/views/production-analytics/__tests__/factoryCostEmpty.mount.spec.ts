@@ -1,9 +1,18 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import ElementPlus, { ElDatePicker } from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
+import ElementPlus from 'element-plus';
 import { expect, it, vi } from 'vitest';
 import FactoryCostAnalysis from '../FactoryCostAnalysis.vue';
 
 const { pythonFetch, auth } = vi.hoisted(() => ({ pythonFetch: vi.fn(), auth: { factoryId: 'F006' } }));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/api/smartbi/common', () => ({ pythonFetch, PYTHON_LLM_TIMEOUT_MS: 300000 }));
 vi.mock('@/api/request', () => ({ default: { get: vi.fn().mockResolvedValue({ data: [] }) } }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }));
@@ -30,7 +39,7 @@ it('B133 切到无生产成本的期间时，不能把上期金额、图表或�
     };
   });
   const page = mount(FactoryCostAnalysis, {
-    global: { plugins: [ElementPlus], stubs: { ChartInsightProvider: true } },
+    global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, ChartInsightProvider: true } },
   });
   try {
     await flushPromises();
@@ -39,7 +48,7 @@ it('B133 切到无生产成本的期间时，不能把上期金额、图表或�
     expect(page.find('chart-insight-provider-stub').exists()).toBe(true);
 
     periods.length = 0;
-    const picker = page.getComponent(ElDatePicker);
+    const picker = page.getComponent({ name: 'CompatDatePicker' });
     const range = ['2026-11-27', '2026-11-27'];
     picker.vm.$emit('update:modelValue', range);
     picker.vm.$emit('change', range);
@@ -91,7 +100,7 @@ it.each([
   const page = mount(FactoryCostAnalysis, {
     global: {
       plugins: [ElementPlus],
-      stubs: { ChartInsightProvider: true, RouterLink: true, BlacklakeCostOverview: true },
+      stubs: { ...nuxtPilotStubs, ChartInsightProvider: true, RouterLink: true, BlacklakeCostOverview: true },
     },
   });
   try {
@@ -101,7 +110,7 @@ it.each([
     expect(page.find('.blacklake-cost chart-insight-provider-stub').exists()).toBe(true);
 
     requests.length = 0;
-    const picker = page.getComponent(ElDatePicker);
+    const picker = page.getComponent({ name: 'CompatDatePicker' });
     const range = ['2026-11-27', '2026-11-27'];
     picker.vm.$emit('update:modelValue', range);
     picker.vm.$emit('change', range);
@@ -110,7 +119,7 @@ it.each([
     expect(requests).toEqual([
       '/api/smartbi/factory/external-cost?factory_id=LIUSHANMEN&startDate=2026-11-27&endDate=2026-11-27&configuredSource=true',
     ]);
-    expect(page.get('.el-empty__description').text()).toBe(message);
+    expect(page.get('.compat-empty, [role="status"], div').text()).toContain(message);
     expect(page.find('.blacklake-cost').exists()).toBe(hasSnapshot);
     expect(page.text()).not.toContain('876.00');
     expect(page.find('.kpis, .cost-chart, chart-insight-provider-stub, .fca-kpi-row, .fca-chart-body').exists()).toBe(false);

@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { nextTick } from 'vue';
-import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import YieldCardTable from '../YieldCardTable.vue';
 
 const getInventoryYieldCard = vi.fn();
@@ -37,10 +37,14 @@ const DEFAULT_RENDERED_WIDTHS: Record<string, string> = {
   status: '100',
 };
 
+const widthUTable = {
+  props: ['data', 'columns'],
+  template: '<table><colgroup><col v-for="(c, i) in columns" :key="i" :width="c.size != null ? String(c.size) : undefined" /></colgroup><thead><tr><th v-for="(c, i) in columns" :key="i"><component :is="{ render: () => typeof c.header === \'function\' ? c.header() : c.header }" /></th></tr></thead><tbody><tr v-for="(r, i) in data" :key="i"><td v-for="(c, j) in columns" :key="j" /></tr></tbody></table>',
+};
 function mountTable(factoryId = 'F006') {
   return mount(YieldCardTable, {
     props: { factoryId, planId: 'PLAN-001' },
-    global: { plugins: [ElementPlus], stubs: { teleport: true, transition: false } },
+    global: { stubs: { ...nuxtPilotStubs, UTable: widthUTable, teleport: true, transition: false } },
   });
 }
 
@@ -103,7 +107,7 @@ describe('YieldCardTable 列宽记忆', () => {
     const wrapper = mountTable();
     await flushPromises();
 
-    const table = wrapper.findComponent({ name: 'ElTable' });
+    const table = wrapper.findComponent({ name: 'CompatTable' });
     table.vm.$emit('header-dragend', 260, 100, { property: 'produced' });
     await nextTick();
 

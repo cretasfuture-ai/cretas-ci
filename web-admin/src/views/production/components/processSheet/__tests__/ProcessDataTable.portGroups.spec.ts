@@ -8,6 +8,15 @@ import type { ProcessSheetRowRequest, ProcessSheetRowView, WorkflowPortDescripto
 const saveDraftRow = vi.fn();
 const submitRow = vi.fn();
 
+const feedbackMock = vi.hoisted(() => ({
+  notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+  confirmBox: vi.fn().mockResolvedValue('confirm'),
+  alertBox: vi.fn().mockResolvedValue('confirm'),
+  promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+}));
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => feedbackMock,
+}));
 vi.mock('@/api/processSheet', async () => {
   const actual = await vi.importActual<typeof import('@/api/processSheet')>('@/api/processSheet');
   return {
@@ -68,16 +77,16 @@ async function addRow(wrapper: ReturnType<typeof mountTable>) {
 }
 
 function fillQuantity(line: DOMWrapper<Element>, value: number) {
-  line.findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', value);
+  line.findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', value);
 }
 
 function fillOutputQuantity(line: DOMWrapper<Element>, value: number) {
   line.find('[data-testid="output-quantity"]')
-    .findComponent({ name: 'ElInputNumber' }).vm.$emit('update:model-value', value);
+    .findComponent({ name: 'CompatInputNumber' }).vm.$emit('update:model-value', value);
 }
 
 async function selectLine(line: DOMWrapper<Element>, selected = true) {
-  line.findComponent({ name: line.classes().includes('sp-src-line') ? 'CompatCheckbox' : 'ElCheckbox' }).vm.$emit('change', selected);
+  line.findComponent({ name: 'CompatCheckbox' }).vm.$emit('change', selected);
   await flushPromises();
 }
 
@@ -91,7 +100,7 @@ describe('ProcessDataTable port selection groups', () => {
     saveDraftRow.mockReset();
     submitRow.mockReset();
     vi.restoreAllMocks();
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm');
+    feedbackMock.confirmBox.mockResolvedValue('confirm');
     saveDraftRow.mockResolvedValue({ success: true, data: { submissionStatus: 'DRAFT', materialized: false } });
     submitRow.mockResolvedValue({ success: true, data: { submissionStatus: 'SUBMITTED', materialized: true, outputs: [] } });
   });
@@ -154,8 +163,8 @@ describe('ProcessDataTable port selection groups', () => {
     const submitButton = wrapper.findAll('button').find((button) => button.text().includes('正式报工'))!;
     expect(submitButton.attributes('disabled')).toBeDefined();
     // 阻塞原因移到 tooltip: disabled 元素不触发鼠标事件, 原生 title 弹不出来
-    const tooltip = wrapper.findAllComponents({ name: 'ElTooltip' })
-      .find((component) => String(component.props('content') ?? '').includes('原料 2'));
+    const tooltip = wrapper.findAllComponents({ name: 'CompatTooltip' })
+      .find((component) => String(component.props('content') ?? '').includes('原料 2') && component.find('[data-testid="process-report-submit"]').exists());
     expect(tooltip).toBeTruthy();
     expect(tooltip!.props('showAfter')).toBe(0);
   });
@@ -222,8 +231,8 @@ describe('ProcessDataTable port selection groups', () => {
     }]);
     await flushPromises();
     const restored = refreshed.findAll('[data-testid="material-input-total"]');
-    expect(restored.map((line) => line.findComponent({ name: 'ElCheckbox' }).props('modelValue')))
+    expect(restored.map((line) => line.findComponent({ name: 'CompatCheckbox' }).props('modelValue')))
       .toEqual([false, true, false, false]);
-    expect(restored[1].findComponent({ name: 'ElInputNumber' }).props('modelValue')).toBe(7);
+    expect(restored[1].findComponent({ name: 'CompatInputNumber' }).props('modelValue')).toBe(7);
   });
 });

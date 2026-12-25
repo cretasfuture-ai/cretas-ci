@@ -6,39 +6,39 @@
 -->
 <template>
   <div class="pane">
-    <el-tabs v-model="subView" type="card">
-      <el-tab-pane label="当前指标依赖" name="current">
+    <CompatTabs v-model="subView" type="card">
+      <CompatTabPane label="当前指标依赖" name="current">
         <div v-if="currentLineage">
-          <el-descriptions :column="2" border>
-            <el-descriptions-item label="上游指标 (依赖于本指标)">
-              <el-empty v-if="currentLineage.ancestors.length === 0" description="无上游" :image-size="40" />
-              <el-tag
+          <CompatDescriptions :column="2" border>
+            <CompatDescriptionsItem label="上游指标 (依赖于本指标)">
+              <CompatEmpty v-if="currentLineage.ancestors.length === 0" description="无上游" :image-size="40" />
+              <CompatTag
                 v-for="a in currentLineage.ancestors"
                 :key="a.id"
                 style="margin: 2px"
                 type="primary"
               >
                 {{ a.name }} ({{ a.code }})
-              </el-tag>
-            </el-descriptions-item>
-            <el-descriptions-item label="下游指标 (本指标依赖)">
-              <el-empty v-if="currentLineage.descendants.length === 0" description="无下游" :image-size="40" />
-              <el-tag
+              </CompatTag>
+            </CompatDescriptionsItem>
+            <CompatDescriptionsItem label="下游指标 (本指标依赖)">
+              <CompatEmpty v-if="currentLineage.descendants.length === 0" description="无下游" :image-size="40" />
+              <CompatTag
                 v-for="d in currentLineage.descendants"
                 :key="d.id"
                 style="margin: 2px"
                 type="success"
               >
                 {{ d.name }} ({{ d.code }})
-              </el-tag>
-            </el-descriptions-item>
-          </el-descriptions>
+              </CompatTag>
+            </CompatDescriptionsItem>
+          </CompatDescriptions>
         </div>
-      </el-tab-pane>
+      </CompatTabPane>
 
-      <el-tab-pane label="工厂全局 DAG" name="global">
+      <CompatTabPane label="工厂全局 DAG" name="global">
         <div class="dag-toolbar">
-          <el-button :icon="Refresh" @click="loadTree">刷新</el-button>
+          <CompatButton icon="i-lucide-refresh-cw" @click="loadTree">刷新</CompatButton>
           <span class="muted">
             节点数: {{ flowNodes.length }} / 边数: {{ flowEdges.length }}
           </span>
@@ -55,10 +55,10 @@
             <Background pattern-color="#ddd" :gap="20" />
             <Controls />
           </VueFlow>
-          <el-empty v-else description="暂无 DAG 数据" />
+          <CompatEmpty v-else description="暂无 DAG 数据" />
         </div>
-      </el-tab-pane>
-    </el-tabs>
+      </CompatTabPane>
+    </CompatTabs>
   </div>
 </template>
 
@@ -68,7 +68,15 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { VueFlow, type Node, type Edge } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
 import { Controls } from '@vue-flow/controls'
-import { Refresh } from '@element-plus/icons-vue'
+import {
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatEmpty,
+  CompatTabPane,
+  CompatTabs,
+  CompatTag,
+} from '@/components/compat'
 import {
   indicatorsApi,
   type IndicatorDetail,
@@ -95,7 +103,7 @@ const categoryColor: Record<string, string> = {
   FACTORY: CS_TOKENS.primary,
   RESTAURANT: '#E6A23C',
   QUALITY: '#67C23A',
-  FINANCE: '#909399',
+  FINANCE: CS_TOKENS.muted,
   INVENTORY: '#7B68EE',
   SALES: '#5cb87a',
   FOOD_SAFETY: '#F56C6C',
@@ -110,7 +118,7 @@ const flowNodes = computed<Node[]>(() => {
     data: { label: `${n.label}\n[${INDICATOR_CATEGORY_LABELS[n.category] ?? n.category}]` },
     label: n.label,
     style: {
-      background: categoryColor[n.category] ?? '#909399',
+      background: categoryColor[n.category] ?? CS_TOKENS.muted,
       color: '#fff',
       border: props.detail.id === n.id ? '3px solid #ff5500' : '1px solid #ccc',
       borderRadius: '6px',
@@ -130,7 +138,7 @@ const flowEdges = computed<Edge[]>(() => {
     label: e.weight !== null && e.weight !== undefined ? `权重 ${e.weight}` : undefined,
     type: 'smoothstep',
     animated: false,
-    style: { stroke: '#909399', strokeWidth: 2 },
+    style: { stroke: CS_TOKENS.muted, strokeWidth: 2 },
   }))
 })
 

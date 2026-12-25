@@ -40,7 +40,7 @@
         
       </div>
       <div class="header-actions">
-        <CompatButton :loading="loading" :icon="Refresh" @click="triggerTodayQuery">
+        <CompatButton :loading="loading" icon="i-lucide-refresh-cw" @click="triggerTodayQuery">
           重新加载
         </CompatButton>
       </div>
@@ -75,7 +75,7 @@
     <!-- 加载中提示 -->
     <UCard v-if="loading && !digitalEmployee" class="loading-card">
       <div class="loading-content">
-        <CompatIcon class="is-loading"><Loading /></CompatIcon>
+        <CompatIcon icon="i-lucide-loader-circle" class="is-loading" />
         <span>{{ digitalEmployee ? "正在核对当前企业的业务记录，请稍候…" : "AI 正在聚合今日待收清单 + 临期建议, 预计 3-5 秒..." }}</span>
       </div>
     </UCard>
@@ -524,8 +524,8 @@ const props = withDefaults(defineProps<{ digitalEmployee?: boolean; employeePath
 });
 const showNativeActions = computed(() => !props.employeeNavigationPending && !props.wholesaleMode && (!props.digitalEmployee || props.employeeCanWrite));
 import { nextTick, ref, computed, watch, reactive } from 'vue';
-import { ElMessage } from 'element-plus';
-import { Refresh, Loading } from '@element-plus/icons-vue';
+import { useWorkdeskFeedback } from './workdeskFeedback';
+const { notify } = useWorkdeskFeedback();
 import request from '@/api/request';
 import { useAuthStore } from '@/store/modules/auth';
 import QrCodeDisplay from '@/components/common/QrCodeDisplay.vue';
@@ -737,9 +737,8 @@ async function sendQuery(autoTrigger = false) {
     if (isWorkdeskScopeChanged(err)) return;
     const msg = extractErrorMessage(err);
     errorMessage.value = `查询失败: ${msg}`;
-    ElMessage({
+    notify.error({
       message: errorMessage.value,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -919,7 +918,7 @@ async function previewReceive() {
   if (!showNativeActions.value) return;
   const isCurrentOperation = scopedRequests.capture();
   if (!receiveDialog.row || receiveDialog.form.receivedQty == null) {
-    ElMessage.warning('请填写实收数量');
+    notify.warning('请填写实收数量');
     return;
   }
   receiveDialog.previewing = true;
@@ -936,9 +935,8 @@ async function previewReceive() {
         && previewData.status === 'PREVIEW';
   } catch (err: unknown) {
     if (isWorkdeskScopeChanged(err)) return;
-    ElMessage({
+    notify.error({
       message: `预览失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -952,7 +950,7 @@ async function executeReceive() {
   if (!showNativeActions.value) return;
   const isCurrentOperation = scopedRequests.capture();
   if (!receiveDialog.canSubmit) {
-    ElMessage.warning('请先点击 [预览边界] 验证可提交');
+    notify.warning('请先点击 [预览边界] 验证可提交');
     return;
   }
   if (!receiveDialog.row || receiveDialog.form.receivedQty == null) return;
@@ -964,15 +962,14 @@ async function executeReceive() {
       receivedQty: receiveDialog.form.receivedQty,
       remark: receiveDialog.form.remark,
     });
-    ElMessage.success(response.message || '草稿入库单已创建');
+    notify.success(response.message || '草稿入库单已创建');
     receiveDialog.visible = false;
     // 刷新今日清单
     await triggerTodayQuery();
   } catch (err: unknown) {
     if (isWorkdeskScopeChanged(err)) return;
-    ElMessage({
+    notify.error({
       message: `提交失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -992,7 +989,7 @@ const scanTaskDialog = reactive<{ visible: boolean; task: ScanTask | null }>({
 async function generateScanTask() {
   if (!showNativeActions.value) return;
   if (selectedRows.value.length === 0) {
-    ElMessage.warning('请先选中要扫码的 PO 行');
+    notify.warning('请先选中要扫码的 PO 行');
     return;
   }
   // 去重 PO ID (多行同 PO)
@@ -1006,13 +1003,12 @@ async function generateScanTask() {
       scanTaskDialog.task = data.task;
       scanTaskDialog.visible = true;
     } else {
-      ElMessage.info(response.message || '未生成任务');
+      notify.info(response.message || '未生成任务');
     }
   } catch (err: unknown) {
     if (isWorkdeskScopeChanged(err)) return;
-    ElMessage({
+    notify.error({
       message: `生成扫码任务失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1103,7 +1099,7 @@ async function previewConfirmReceive() {
   if (!showNativeActions.value) return;
   const isCurrentOperation = scopedRequests.capture();
   if (!confirmReceiveDialog.row || confirmReceiveDialog.form.receivedQty == null) {
-    ElMessage.warning('请填写实收数量');
+    notify.warning('请填写实收数量');
     return;
   }
   confirmReceiveDialog.previewing = true;
@@ -1123,9 +1119,8 @@ async function previewConfirmReceive() {
         && previewData.status === 'PREVIEW';
   } catch (err: unknown) {
     if (isWorkdeskScopeChanged(err)) return;
-    ElMessage({
+    notify.error({
       message: `预览失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1139,7 +1134,7 @@ async function executeConfirmReceive() {
   if (!showNativeActions.value) return;
   const isCurrentOperation = scopedRequests.capture();
   if (!confirmReceiveDialog.canSubmit) {
-    ElMessage.warning('请先点击 [预览边界] 验证可提交');
+    notify.warning('请先点击 [预览边界] 验证可提交');
     return;
   }
   if (!confirmReceiveDialog.row || confirmReceiveDialog.form.receivedQty == null) return;
@@ -1157,15 +1152,14 @@ async function executeConfirmReceive() {
       remark: confirmReceiveDialog.form.remark,
       testRun,
     });
- ElMessage.success(response.message || ' 入库成功');
+ notify.success(response.message || ' 入库成功');
     confirmReceiveDialog.visible = false;
     // 刷新今日清单
     await triggerTodayQuery();
   } catch (err: unknown) {
     if (isWorkdeskScopeChanged(err)) return;
-    ElMessage({
+    notify.error({
       message: `提交失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1243,7 +1237,7 @@ watch(showNativeActions, (allowed) => {
 
 .header-hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   font-weight: normal;
 }
 
@@ -1306,8 +1300,8 @@ watch(showNativeActions, (allowed) => {
   color: #e6a23c;
 }
 .pnl-headline-gray {
-  background-color: #f4f4f5;
-  color: #909399;
+  background-color: var(--cs-surface-subtle);
+  color: var(--cs-muted);
 }
 .pnl-table {
   margin-top: 8px;
@@ -1334,7 +1328,7 @@ watch(showNativeActions, (allowed) => {
 
 .form-hint {
   margin-left: 8px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .preview-alert {
@@ -1342,14 +1336,14 @@ watch(showNativeActions, (allowed) => {
 }
 
 .task-expire {
-  color: #909399;
+  color: var(--cs-muted);
   font-size: 12px;
 }
 
 .qr-display-box {
   margin: 12px 0;
   padding: 16px;
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   border-radius: 4px;
   display: flex;
   flex-direction: column;

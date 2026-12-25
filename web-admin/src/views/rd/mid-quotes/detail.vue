@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { CompatAlert, CompatDescriptions, CompatDescriptionsItem, CompatEmpty, CompatForm, CompatFormItem, CompatInputNumber, CompatOption, CompatSelect, CompatTag, CompatText } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { CompatAlert, CompatDescriptions, CompatDescriptionsItem, CompatEmpty, CompatForm, CompatFormItem, CompatInputNumber, CompatOption, CompatSelect, CompatSkeleton, CompatTag, CompatText } from '@/components/compat';
+import { useRdFeedback } from '../rdFeedback';
+const { notify } = useRdFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -57,11 +57,11 @@ async function loadTrialBatches() {
 
 async function handleCalculate() {
   if (!calcForm.value.trialBatchId) {
-    ElMessage.warning(t('rd.mid_quotes_detail.message_bb80fa694b36'));
+    notify.warning(t('rd.mid_quotes_detail.message_bb80fa694b36'));
     return;
   }
   if (calcForm.value.materialCostPerKg == null) {
-    ElMessage.warning(t('rd.mid_quotes_detail.message_fb442765fdb0'));
+    notify.warning(t('rd.mid_quotes_detail.message_fb442765fdb0'));
     return;
   }
   calculating.value = true;
@@ -77,18 +77,17 @@ async function handleCalculate() {
     const res = await post(`/${factoryId.value}/rd/quotations/${taskId.value}/calculate-mid-quote`, payload);
     if (res.success !== false) {
       midQuoteResult.value = res.data as TableRow;
-      ElMessage.success(t('rd.mid_quotes_detail.message_0a21420a5755'));
+      notify.success(t('rd.mid_quotes_detail.message_0a21420a5755'));
       // 超支预警 sticky
       if (res.data?.varianceAlert) {
-        ElMessage({
+        notify.warning({
           message: `⚠️ 中试成本超出预报价 ${res.data.costVariancePct?.toFixed(1)}%，超出设定阈值`,
-          type: 'warning',
           duration: 0,
           showClose: true,
         });
       }
     } else {
-      ElMessage({ message: res.message || '汇算失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '汇算失败', duration: 0, showClose: true });
     }
   } catch { /* interceptor */ }
   finally { calculating.value = false; }
@@ -98,8 +97,9 @@ onMounted(loadTrialBatches);
 </script>
 
 <template>
-  <div class="page-wrapper" v-loading="loading">
-    <UCard >
+  <div class="page-wrapper" :aria-busy="loading">
+    <CompatSkeleton v-if="loading" :rows="4" />
+    <UCard v-else>
       <template #header>
         <div style="display:flex;justify-content:space-between;align-items:center">
           <div style="display:flex;align-items:center;gap:12px">

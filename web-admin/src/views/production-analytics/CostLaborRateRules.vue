@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CompatAlert, CompatButton, CompatDatePicker, CompatDialog, CompatDrawer, CompatForm, CompatFormItem, CompatInput, CompatInputNumber, CompatOption, CompatPagination, CompatSelect, CompatTable, CompatTableColumn, CompatTag, CompatTimeline, CompatTimelineItem } from '@/components/compat';
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import { useT } from '@/i18n-pilot/useT';
 import { effectiveLocale } from '@/i18n/preferences';
@@ -208,67 +209,67 @@ onBeforeUnmount(() => controller.abort());
 </script>
 
 <template>
-  <el-card shadow="never" data-testid="cost-labor-rules">
+  <UCard data-testid="cost-labor-rules">
     <template #header>
       <div class="rule-toolbar">
         <h2>{{ tx('title') }}</h2>
         <div v-if="canWrite" class="rule-actions">
-          <el-button :disabled="loading || !!error || saving" @click="actionError = ''; copyOpen = true">
+          <CompatButton :disabled="loading || !!error || saving" @click="actionError = ''; copyOpen = true">
             {{ tx('copy') }}
-          </el-button>
-          <el-button type="primary" :disabled="!businessDate || !!error || loading || saving" @click="startEdit()">
+          </CompatButton>
+          <CompatButton type="primary" :disabled="!businessDate || !!error || loading || saving" @click="startEdit()">
             {{ tx('create') }}
-          </el-button>
+          </CompatButton>
         </div>
       </div>
     </template>
     <p>{{ tx('payrollFallbackPolicy') }}</p>
-    <el-alert v-if="notice" :title="notice" type="success" show-icon @close="notice = ''" />
-    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false">
-      <el-button link type="primary" @click="load">{{ tx('refresh') }}</el-button>
-    </el-alert>
-    <el-table v-else v-loading="loading" :data="visibleRules" row-key="ruleId" :empty-text="tx('empty')" stripe>
-      <el-table-column :label="tx('name')" prop="name" min-width="150" />
-      <el-table-column :label="tx('process')" min-width="150">
+    <CompatAlert v-if="notice" :title="notice" type="success" show-icon @close="notice = ''" />
+    <CompatAlert v-if="error" :title="error" type="error" show-icon :closable="false">
+      <CompatButton link type="primary" @click="load">{{ tx('refresh') }}</CompatButton>
+    </CompatAlert>
+    <CompatTable v-else :loading="loading" :data="visibleRules" row-key="ruleId" :empty-text="tx('empty')" stripe>
+      <CompatTableColumn :label="tx('name')" prop="name" min-width="150" />
+      <CompatTableColumn :label="tx('process')" min-width="150">
         <template #default="{ row }">{{ row.processId ? processName(row.processId) : row.processStageType || tx('allProcesses') }}</template>
-      </el-table-column>
-      <el-table-column :label="tx('product')" min-width="130">
+      </CompatTableColumn>
+      <CompatTableColumn :label="tx('product')" min-width="130">
         <template #default="{ row }">{{ row.productTypeId ? productName(row.productTypeId) : tx('allProducts') }}</template>
-      </el-table-column>
-      <el-table-column :label="tx('basis')" min-width="110">
+      </CompatTableColumn>
+      <CompatTableColumn :label="tx('basis')" min-width="110">
         <template #default="{ row }">{{ tx(row.basis) }}</template>
-      </el-table-column>
-      <el-table-column :label="tx('rate')" min-width="130">
+      </CompatTableColumn>
+      <CompatTableColumn :label="tx('rate')" min-width="130">
         <template #default="{ row }">{{ amountsMasked ? tx('masked') : rateLabel(row.rate) }} / {{ unitName(row.unit) }}</template>
-      </el-table-column>
-      <el-table-column :label="tx('priority')" prop="priority" min-width="90" />
-      <el-table-column :label="tx('period')" min-width="190">
+      </CompatTableColumn>
+      <CompatTableColumn :label="tx('priority')" prop="priority" min-width="90" />
+      <CompatTableColumn :label="tx('period')" min-width="190">
         <template #default="{ row }">{{ tx('periodValue', { from: row.effectiveFrom ?? '—', to: row.effectiveTo ?? '—' }) }}</template>
-      </el-table-column>
-      <el-table-column :label="tx('status')" min-width="105">
+      </CompatTableColumn>
+      <CompatTableColumn :label="tx('status')" min-width="105">
         <template #default="{ row }">
-          <el-tag effect="plain" :type="row.status === 'ACTIVE' ? 'success' : 'info'">{{ tx(row.status) }}</el-tag>
+          <CompatTag effect="plain" :type="row.status === 'ACTIVE' ? 'success' : 'info'">{{ tx(row.status) }}</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column :label="tx('actions')" :min-width="canWrite ? 210 : 125">
+      </CompatTableColumn>
+      <CompatTableColumn :label="tx('actions')" :min-width="canWrite ? 210 : 125">
         <template #default="{ row }">
-          <el-button link type="primary" @click="historyId = row.ruleId; historyOpen = true">{{ tx('history') }}</el-button>
+          <CompatButton link type="primary" @click="historyId = row.ruleId; historyOpen = true">{{ tx('history') }}</CompatButton>
           <template v-if="canWrite && row.status !== 'REVOKED'">
-            <el-button link type="primary" :disabled="saving" @click="startEdit(row)">{{ tx('edit') }}</el-button>
-            <el-button link type="danger" :disabled="saving" @click="startRevocation(row)">{{ tx('revoke') }}</el-button>
+            <CompatButton link type="primary" :disabled="saving" @click="startEdit(row)">{{ tx('edit') }}</CompatButton>
+            <CompatButton link type="danger" :disabled="saving" @click="startRevocation(row)">{{ tx('revoke') }}</CompatButton>
           </template>
         </template>
-      </el-table-column>
-    </el-table>
-    <el-pagination v-if="latest.length > pageSize && !error" v-model:current-page="page" class="rule-pagination"
+      </CompatTableColumn>
+    </CompatTable>
+    <CompatPagination v-if="latest.length > pageSize && !error" v-model:current-page="page" class="rule-pagination"
       :page-size="pageSize" :total="latest.length" layout="prev, pager, next, total" />
-  </el-card>
+  </UCard>
 
-  <el-drawer v-model="historyOpen" :title="tx('historyFor', { name: history[0]?.name ?? '' })"
+  <CompatDrawer v-model="historyOpen" :title="tx('historyFor', { name: history[0]?.name ?? '' })"
     size="min(760px, 95vw)" destroy-on-close>
     <p v-if="historyId" class="rule-id">{{ tx('ruleId', { id: historyId }) }}</p>
-    <el-timeline>
-      <el-timeline-item v-for="version in history" :key="version.version" :timestamp="version.createdAt">
+    <CompatTimeline>
+      <CompatTimelineItem v-for="version in history" :key="version.version" :timestamp="version.createdAt">
         <h3>{{ tx('version', { version: version.version }) }} · {{ version.name }} · {{ tx(version.status) }}</h3>
         <p>{{ tx('periodValue', { from: version.effectiveFrom ?? '—', to: version.effectiveTo ?? '—' }) }}
           · {{ version.processId ? processName(version.processId) : version.processStageType || tx('allProcesses') }}
@@ -284,63 +285,63 @@ onBeforeUnmount(() => controller.abort());
         <p v-if="version.revocationReason">
           {{ tx('reason') }} · {{ tx(version.revocationReason) }}<span v-if="version.revocationDetail"> · {{ version.revocationDetail }}</span>
         </p>
-      </el-timeline-item>
-    </el-timeline>
-  </el-drawer>
+      </CompatTimelineItem>
+    </CompatTimeline>
+  </CompatDrawer>
 
-  <el-dialog v-model="editorOpen" :title="editTarget ? tx('editFor', { name: editTarget.name }) : tx('create')"
+  <CompatDialog v-model="editorOpen" :title="editTarget ? tx('editFor', { name: editTarget.name }) : tx('create')"
     width="min(680px, 95vw)" :close-on-click-modal="false" :close-on-press-escape="!saving" :show-close="!saving">
-    <el-alert v-if="actionError" :title="actionError" type="error" :closable="false" show-icon />
-    <el-form v-if="draft" v-loading="loadingOptions" :disabled="saving" class="rule-form" label-position="top">
-      <el-form-item :label="tx('name')" required><el-input v-model="draft.name" maxlength="100" /></el-form-item>
-      <el-form-item :label="tx('basis')" required>
-        <el-select v-model="draft.basis" @change="changeBasis">
-          <el-option :label="tx('PIECE')" value="PIECE" />
-          <el-option :label="tx('TIME')" value="TIME" />
-        </el-select>
-      </el-form-item>
-      <el-form-item :label="tx('process')">
-        <el-select :model-value="draft.processId" filterable clearable
+    <CompatAlert v-if="actionError" :title="actionError" type="error" :closable="false" show-icon />
+    <CompatForm v-if="draft" :aria-busy="loadingOptions ? 'true' : undefined" :disabled="saving" class="rule-form" label-position="top">
+      <CompatFormItem :label="tx('name')" required><CompatInput v-model="draft.name" maxlength="100" /></CompatFormItem>
+      <CompatFormItem :label="tx('basis')" required>
+        <CompatSelect v-model="draft.basis" @change="changeBasis">
+          <CompatOption :label="tx('PIECE')" value="PIECE" />
+          <CompatOption :label="tx('TIME')" value="TIME" />
+        </CompatSelect>
+      </CompatFormItem>
+      <CompatFormItem :label="tx('process')">
+        <CompatSelect :model-value="draft.processId" filterable clearable
           :placeholder="draft.processStageType || tx('allProcesses')" @change="changeProcess">
-          <el-option v-if="draft.processId && !processOptions.some(option => option.id === draft?.processId)"
+          <CompatOption v-if="draft.processId && !processOptions.some(option => option.id === draft?.processId)"
             :label="draft.processId" :value="draft.processId" />
-          <el-option v-for="option in processOptions" :key="option.id" :label="option.processName" :value="option.id" />
-        </el-select>
-        <el-button v-if="draft.processStageType" link type="primary" @click="draft.processStageType = null">
+          <CompatOption v-for="option in processOptions" :key="option.id" :label="option.processName" :value="option.id" />
+        </CompatSelect>
+        <CompatButton v-if="draft.processStageType" link type="primary" @click="draft.processStageType = null">
           {{ tx('allProcesses') }}
-        </el-button>
-      </el-form-item>
-      <el-form-item :label="tx('product')">
-        <el-select v-model="draft.productTypeId" filterable clearable :placeholder="tx('allProducts')">
-          <el-option v-if="draft.productTypeId && !productOptions.some(option => option.id === draft?.productTypeId)"
+        </CompatButton>
+      </CompatFormItem>
+      <CompatFormItem :label="tx('product')">
+        <CompatSelect v-model="draft.productTypeId" filterable clearable :placeholder="tx('allProducts')">
+          <CompatOption v-if="draft.productTypeId && !productOptions.some(option => option.id === draft?.productTypeId)"
             :label="draft.productTypeId" :value="draft.productTypeId" />
-          <el-option v-for="option in productOptions" :key="option.id" :label="option.name" :value="option.id" />
-        </el-select>
-      </el-form-item>
-      <el-form-item :label="tx('rate')" required>
-        <el-input-number v-model="draft.rate" :min="0.0001" :max="999999.9999" :precision="4" :controls="false" />
-      </el-form-item>
-      <el-form-item :label="tx('unit')" required>
+          <CompatOption v-for="option in productOptions" :key="option.id" :label="option.name" :value="option.id" />
+        </CompatSelect>
+      </CompatFormItem>
+      <CompatFormItem :label="tx('rate')" required>
+        <CompatInputNumber v-model="draft.rate" :min="0.0001" :max="999999.9999" :precision="4" :controls="false" />
+      </CompatFormItem>
+      <CompatFormItem :label="tx('unit')" required>
         <span v-if="draft.basis === 'TIME'">{{ tx('hour') }}</span>
-        <el-select v-else v-model="draft.unit" filterable :placeholder="tx('chooseUnit')">
-          <el-option v-if="draft.unit && !unitOptions.some(option => option.code === draft?.unit)"
+        <CompatSelect v-else v-model="draft.unit" filterable :placeholder="tx('chooseUnit')">
+          <CompatOption v-if="draft.unit && !unitOptions.some(option => option.code === draft?.unit)"
             :label="draft.unit" :value="draft.unit" />
-          <el-option v-for="option in unitOptions.filter(option => option.active !== false
+          <CompatOption v-for="option in unitOptions.filter(option => option.active !== false
             && ['MASS', 'VOLUME', 'LENGTH', 'AREA', 'COUNT', 'PACKAGE'].includes(option.dimension))"
             :key="option.code" :label="option.label" :value="option.code" />
-        </el-select>
-      </el-form-item>
-      <el-form-item :label="tx('from')" required>
-        <el-date-picker v-model="draft.effectiveFrom" value-format="YYYY-MM-DD" type="date" :clearable="false" />
+        </CompatSelect>
+      </CompatFormItem>
+      <CompatFormItem :label="tx('from')" required>
+        <CompatDatePicker v-model="draft.effectiveFrom" value-format="YYYY-MM-DD" type="date" :clearable="false" />
         <small v-if="earliestEditDate">{{ tx('earliest', { date: earliestEditDate }) }}</small>
-      </el-form-item>
-      <el-form-item :label="tx('to')">
-        <el-date-picker v-model="draft.effectiveTo" value-format="YYYY-MM-DD" type="date" />
-      </el-form-item>
-      <el-form-item :label="tx('priority')" required>
-        <el-input-number v-model="draft.priority" :min="-2147483648" :max="2147483647" :step="1" :controls="false" />
-      </el-form-item>
-    </el-form>
+      </CompatFormItem>
+      <CompatFormItem :label="tx('to')">
+        <CompatDatePicker v-model="draft.effectiveTo" value-format="YYYY-MM-DD" type="date" />
+      </CompatFormItem>
+      <CompatFormItem :label="tx('priority')" required>
+        <CompatInputNumber v-model="draft.priority" :min="-2147483648" :max="2147483647" :step="1" :controls="false" />
+      </CompatFormItem>
+    </CompatForm>
     <div v-if="draft" class="rule-preview">
       <strong>{{ tx('preview') }}</strong>
       <p>{{ tx(draft.basis) }} · {{ rateLabel(draft.rate) }} / {{ draft.unit ? unitName(draft.unit) : '—' }}
@@ -348,42 +349,42 @@ onBeforeUnmount(() => controller.abort());
       <p v-if="editTarget?.source === 'COPIED_FROM_PAYROLL'">{{ tx('flatRateEdit') }}</p>
     </div>
     <template #footer>
-      <el-button :disabled="saving" @click="editorOpen = false">{{ tx('cancel') }}</el-button>
-      <el-button type="primary" :loading="saving" :disabled="!formValid || loadingOptions" @click="save">{{ tx('save') }}</el-button>
+      <CompatButton :disabled="saving" @click="editorOpen = false">{{ tx('cancel') }}</CompatButton>
+      <CompatButton type="primary" :loading="saving" :disabled="!formValid || loadingOptions" @click="save">{{ tx('save') }}</CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 
-  <el-dialog v-model="revokeOpen" :title="tx('revokeFor', { name: revokeTarget?.name ?? '' })"
+  <CompatDialog v-model="revokeOpen" :title="tx('revokeFor', { name: revokeTarget?.name ?? '' })"
     width="min(520px, 95vw)" :close-on-click-modal="false" :close-on-press-escape="!saving" :show-close="!saving">
-    <el-alert v-if="actionError" :title="actionError" type="error" :closable="false" show-icon />
+    <CompatAlert v-if="actionError" :title="actionError" type="error" :closable="false" show-icon />
     <p>{{ tx('revokeDate', { date: businessDate }) }}</p>
-    <el-form label-position="top" :disabled="saving">
-      <el-form-item :label="tx('reason')" required>
-        <el-select v-model="reason">
-          <el-option v-for="option in revocationReasons" :key="option" :label="tx(option)" :value="option" />
-        </el-select>
-      </el-form-item>
-      <el-form-item v-if="reason === 'OTHER'" :label="tx('detail')" required>
-        <el-input v-model="detail" type="textarea" maxlength="500" show-word-limit />
-      </el-form-item>
-    </el-form>
+    <CompatForm label-position="top" :disabled="saving">
+      <CompatFormItem :label="tx('reason')" required>
+        <CompatSelect v-model="reason">
+          <CompatOption v-for="option in revocationReasons" :key="option" :label="tx(option)" :value="option" />
+        </CompatSelect>
+      </CompatFormItem>
+      <CompatFormItem v-if="reason === 'OTHER'" :label="tx('detail')" required>
+        <CompatInput v-model="detail" type="textarea" maxlength="500" show-word-limit />
+      </CompatFormItem>
+    </CompatForm>
     <template #footer>
-      <el-button :disabled="saving" @click="revokeOpen = false">{{ tx('cancel') }}</el-button>
-      <el-button type="danger" :loading="saving" :disabled="!reason || (reason === 'OTHER' && !detail.trim())" @click="revoke">
+      <CompatButton :disabled="saving" @click="revokeOpen = false">{{ tx('cancel') }}</CompatButton>
+      <CompatButton type="danger" :loading="saving" :disabled="!reason || (reason === 'OTHER' && !detail.trim())" @click="revoke">
         {{ tx('revoke') }}
-      </el-button>
+      </CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 
-  <el-dialog v-model="copyOpen" :title="tx('copy')" width="min(520px, 95vw)"
+  <CompatDialog v-model="copyOpen" :title="tx('copy')" width="min(520px, 95vw)"
     :close-on-click-modal="false" :close-on-press-escape="!saving" :show-close="!saving">
-    <el-alert v-if="actionError" :title="actionError" type="error" :closable="false" show-icon />
+    <CompatAlert v-if="actionError" :title="actionError" type="error" :closable="false" show-icon />
     <p>{{ tx('copyConfirmation') }}</p>
     <template #footer>
-      <el-button :disabled="saving" @click="copyOpen = false">{{ tx('cancel') }}</el-button>
-      <el-button type="primary" :loading="saving" @click="copy">{{ tx('confirmCopy') }}</el-button>
+      <CompatButton :disabled="saving" @click="copyOpen = false">{{ tx('cancel') }}</CompatButton>
+      <CompatButton type="primary" :loading="saving" @click="copy">{{ tx('confirmCopy') }}</CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <style scoped>

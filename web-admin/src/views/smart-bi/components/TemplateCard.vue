@@ -1,5 +1,5 @@
 <template>
-  <el-card class="tpl-card" shadow="hover">
+  <UCard class="tpl-card" variant="outline">
     <template #header>
       <div class="tpl-header">
         <span
@@ -11,7 +11,7 @@
 
     <!-- Loading -->
     <div v-if="status === 'loading'" class="tpl-loading">
-      <el-skeleton :rows="4" animated />
+      <CompatSkeleton :rows="4" animated />
     </div>
 
     <!-- Loaded: real chart + KPI + insight -->
@@ -59,24 +59,25 @@
       <div class="tpl-empty-title">{{ t('smartbi.template.card.never', { title }) }}</div>
       <div class="tpl-empty-hint">{{ t('smartbi.template.card.neverHint', { fields: requiredFields }) }}</div>
       <!-- UX P2-10: 空工厂 onboarding — CTA 直接跳上传 -->
-      <el-button
+      <CompatButton
         class="tpl-empty-cta"
         type="primary"
         size="small"
         plain
         @click="$emit('go-upload', code)"
-      >{{ t('smartbi.template.card.upload') }}</el-button>
+      >{{ t('smartbi.template.card.upload') }}</CompatButton>
     </div>
 
     <!-- Footer: 数据来源 + 生成时间 (P2-17: 从标题挪到这里,不挤占卡片标题行) -->
     <div v-if="uploadLabel && status === 'loaded'" class="tpl-footer">
  <span :title="t('smartbi.template.card.file', { file: uploadLabel })"> {{ formattedDate }}</span>
     </div>
-  </el-card>
+  </UCard>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch, nextTick } from 'vue';
+import { CompatButton, CompatSkeleton } from '@/components/compat';
 import * as echarts from 'echarts';
 import type { ECharts } from 'echarts';
 import type { AnalysisResultItem } from '@/api/smartbi/analysisResults';
@@ -598,13 +599,13 @@ watch(
 }
 .tpl-badge {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 /* P2-17: card footer 来源日期小字,不挤占标题行 */
 .tpl-footer {
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px dashed #ebeef5;
+  border-top: 1px dashed var(--cs-border);
   font-size: 11px;
   color: #c0c4cc;
   text-align: right;
@@ -620,7 +621,7 @@ watch(
 }
 .tpl-kpi {
   padding: 8px 12px;
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   border-radius: 4px;
   min-width: 0;          /* grid handles sizing — let chip shrink if needed */
   overflow: hidden;
@@ -695,7 +696,7 @@ watch(
 .tpl-empty {
   text-align: center;
   padding: 32px 16px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 .tpl-empty-icon {
   font-size: 32px;

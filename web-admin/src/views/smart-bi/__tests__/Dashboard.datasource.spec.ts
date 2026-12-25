@@ -23,6 +23,14 @@ const getGoldDataRangeMock = vi.fn(async () => ({
   maxDate: '2026-04-30',
   dayCount: 485,
 }));
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/api/smartbi/dataRange', () => ({
   getGoldDataRange: (...a: unknown[]) => getGoldDataRangeMock(...a),
 }));

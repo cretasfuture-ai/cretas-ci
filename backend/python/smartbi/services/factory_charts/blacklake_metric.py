@@ -18,13 +18,36 @@ from decimal import Decimal
 from functools import partial
 
 from common.ai_output_language import DEFAULT_AI_LOCALE
+from smartbi.services import external_ops as ops_store
 from smartbi.services import external_production as snapshots
 
 from . import blacklake_ask, blacklake_gaps, blacklake_yield, configured_blacklake_ask
 
-METRICS = ("good", "defects", "defect_rate", "yield")
+METRICS = (
+    "good",
+    "defects",
+    "defect_rate",
+    "yield",
+    "finished_receipt",
+    "stock",
+    "work_order",
+    "purchase_order",
+    "sale_order",
+    "bom_variance",
+)
 SCOPES = ("finished", "process", "all_stages")
-_DEFAULT_SCOPE = {"good": "finished", "defects": "all_stages", "defect_rate": "finished", "yield": "finished"}
+_DEFAULT_SCOPE = {
+    "good": "finished",
+    "defects": "all_stages",
+    "defect_rate": "finished",
+    "yield": "finished",
+    "finished_receipt": "finished",
+    "stock": "all_stages",
+    "work_order": "all_stages",
+    "purchase_order": "all_stages",
+    "sale_order": "all_stages",
+    "bom_variance": "all_stages",
+}
 MAX_DAYS = 366
 
 
@@ -96,6 +119,9 @@ async def answer(http_request, factory_id: str, query: MetricQuery, locale: str 
                             text + configured_blacklake_ask._provenance(collected, reading["stale"], tr) + coverage, scope,
                             _iso(collected), bool(reading["stale"]))
 
+    if query.metric in ("finished_receipt", "stock", "work_order", "purchase_order", "sale_order", "bom_variance"):
+        return await _answer_extended(factory_id, query, scope, label, tr)
+
     data = await snapshots.load_external_production(factory_id, query.start, query.end, configured_source=True)
     rows = data.rows if data else []
     collected = data.collected_at if data else None
@@ -104,6 +130,11 @@ async def answer(http_request, factory_id: str, query: MetricQuery, locale: str 
     if query.metric == "good":
         text = configured_blacklake_ask.production_totals(
             rows, tr, stages=scope != "finished", unit_scope=unit, metric="good", locale=locale)
+        if not text and scope == "finished":
+            # Blacklake factories like LIUSHANMEN record finished goods in stock_order (成品入库) rather than output stages.
+            receipt_ans = await _answer_finished_receipt(factory_id, query.start, query.end, label, tr)
+            if receipt_ans.status == "answered":
+                return receipt_ans
         if text:
             text = period["label"] + tr("：", ": ", ": ") + text
     else:
@@ -129,6 +160,167 @@ def _fmt_dec(value: Decimal) -> str:
     return "0" if text in ("-0", "-0.0") else text
 
 
+async def _answer_finished_receipt(factory_id: str, start: date, end: date, label: str, tr) -> MetricAnswer:
+    rows = await ops_store.load_finished_receipts(factory_id, start, end)
+    if not rows:
+        return MetricAnswer("no_data", f"{label}，黑湖暂无成品入库单记录。来源：黑湖成品入库单。", "finished")
+    by_unit: dict[str, Decimal] = {}
+    for r in rows:
+        u = str(r["unit"] or "").strip() or "未知单位"
+        by_unit[u] = by_unit.get(u, Decimal("0")) + Decimal(str(r["quantity"] or 0))
+    parts = "；".join(f"{u} {_fmt_dec(q)}" for u, q in sorted(by_unit.items(), key=lambda kv: kv[1], reverse=True))
+    collected = rows[0]["snapshot_collected_at"]
+    text = f"{label}：成品入库共 {len(rows)} 行，按单位分别统计：{parts}（不跨单位相加）。来源：黑湖成品入库单。"
+    return MetricAnswer("answered", text, "finished", _iso(collected), False)
+
+
+async def _answer_extended(factory_id: str, query: MetricQuery, scope: str, label: str, tr) -> MetricAnswer:
+    if query.metric == "finished_receipt":
+        return await _answer_finished_receipt(factory_id, query.start, query.end, label, tr)
+    if query.metric == "stock":
+        rows = await ops_store.load_stock_balance(factory_id)
+        if not rows:
+            return MetricAnswer("no_data", "黑湖暂无分仓库存余额快照。来源：黑湖。", scope)
+        warehouses = {str(r["warehouse_name"] or r["warehouse_code"] or "").strip() for r in rows} - {""}
+        pos = sum(1 for r in rows if Decimal(str(r["quantity"] or 0)) > 0)
+        negs = [r for r in rows if Decimal(str(r["quantity"] or 0)) < 0]
+        as_of = str(rows[0]["as_of_date"])
+        neg_detail = "；".join(
+            f"{r['product_name'] or r['product_code']}（{r['warehouse_name'] or r['warehouse_code']}）"
+            f"{_fmt_dec(Decimal(str(r['quantity'])))} {r['unit'] or ''}".strip()
+            for r in negs[:5]
+        )
+        text = f"截至 {as_of}：黑湖覆盖 {len(warehouses)} 个仓库共 {len(rows)} 条库存余额，正库存 {pos} 条，负库存异常 {len(negs)} 条"
+        if neg_detail:
+            text += f"（示例：{neg_detail}）"
+        text += "。来源：黑湖分仓库存快照。"
+        return MetricAnswer("answered", text, scope, _iso(rows[0]["snapshot_collected_at"]), False)
+    if query.metric == "work_order":
+        rows = await ops_store.load_work_orders(factory_id, query.start, query.end)
+        if not rows:
+            return MetricAnswer("no_data", f"{label}，黑湖暂无生产工单记录。来源：黑湖。", scope)
+        stats = _summarize_work_orders(rows)
+        rate = f"{stats['completionRatePct']}%" if stats["completionRatePct"] is not None else "无可计算分母"
+        text = (f"{label}：黑湖生产工单共 {stats['total']} 单（完工 {stats['completed']} 单，"
+                f"进行中 {stats['inProgress']} 单，逾期未完 {stats['overdue']} 单，完工率 {rate}）。来源：黑湖工单快照。")
+        return MetricAnswer("answered", text, scope, None, False)
+    if query.metric == "purchase_order":
+        rows = await ops_store.load_purchase_orders(factory_id, query.start, query.end)
+        if not rows:
+            return MetricAnswer("no_data", f"{label}，黑湖暂无采购订单记录。来源：黑湖。", scope)
+        stats = _summarize_purchase_orders(rows)
+        text = (f"{label}：黑湖采购订单共 {stats['orderCount']} 单（已完成 {stats['completedCount']} 单，"
+                f"待闭环 {stats['openCount']} 单）。来源：黑湖采购订单快照（不含敏感单价）。")
+        return MetricAnswer("answered", text, scope, None, False)
+    if query.metric == "sale_order":
+        rows = await ops_store.load_sale_orders(factory_id, query.start, query.end)
+        if not rows:
+            return MetricAnswer("no_data", f"{label}，黑湖暂无销售订单记录。来源：黑湖。", scope)
+        stats = _summarize_sale_orders(rows)
+        text = (f"{label}：黑湖销售订单共 {stats['orderCount']} 单（待闭环 {stats['openCount']} 单，"
+                f"逾期 {stats['overdueCount']} 单）。来源：黑湖销售订单快照（不含敏感金额）。")
+        return MetricAnswer("answered", text, scope, None, False)
+    if query.metric == "bom_variance":
+        boms = await ops_store.load_bom_items(factory_id)
+        if not boms:
+            return MetricAnswer("no_data", "黑湖暂无 BOM 配方快照。来源：黑湖。", scope)
+        parents = {str(r["parent_product_code"]) for r in boms}
+        text = f"黑湖当前同步标准 BOM 配方 {len(boms)} 条，覆盖 {len(parents)} 个父项产品；可与黑湖领料明细联算损耗偏差。来源：黑湖 BOM 快照。"
+        return MetricAnswer("answered", text, scope, None, False)
+    return MetricAnswer("no_data", blacklake_ask.no_data_answer(label, locale=DEFAULT_AI_LOCALE), scope)
+
+
+def _summarize_work_orders(rows) -> dict:
+    total = len(rows)
+    completed = sum(1 for r in rows if str(r["status"]) in ("20", "30", "已完成", "已结束"))
+    in_progress = sum(1 for r in rows if str(r["status"]) in ("10", "进行中"))
+    today_str = date.today().isoformat()
+    overdue = sum(
+        1 for r in rows
+        if str(r["status"]) not in ("20", "30", "已完成", "已结束")
+        and r["plan_end_date"] and str(r["plan_end_date"])[:10] < today_str
+    )
+    pct = _fmt_dec((Decimal(completed) * Decimal(100) / Decimal(total)).quantize(Decimal("0.01"))) if total > 0 else None
+    return {
+        "total": total,
+        "completed": completed,
+        "inProgress": in_progress,
+        "overdue": overdue,
+        "completionRatePct": pct,
+    }
+
+
+def _summarize_finished_receipts(rows) -> dict:
+    buckets: dict[str, Decimal] = {}
+    for r in rows:
+        u = str(r["unit"] or "").strip() or "未知单位"
+        buckets[u] = buckets.get(u, Decimal("0")) + Decimal(str(r["quantity"] or 0))
+    ordered = sorted(buckets.items(), key=lambda kv: kv[1], reverse=True)[:4]
+    return {
+        "receiptCount": len(rows),
+        "unitTotals": [{"unit": u, "qty": _fmt_dec(q)} for u, q in ordered],
+    }
+
+
+def _summarize_inventory(rows) -> dict:
+    warehouses = {str(r["warehouse_name"] or r["warehouse_code"] or "").strip() for r in rows} - {""}
+    pos = sum(1 for r in rows if Decimal(str(r["quantity"] or 0)) > 0)
+    negs = [r for r in rows if Decimal(str(r["quantity"] or 0)) < 0]
+    neg_top = [
+        {
+            "productName": str(r["product_name"] or r["product_code"]),
+            "warehouseName": str(r["warehouse_name"] or r["warehouse_code"] or ""),
+            "qty": _fmt_dec(Decimal(str(r["quantity"]))),
+            "unit": str(r["unit"] or ""),
+        }
+        for r in negs[:5]
+    ]
+    return {
+        "asOfDate": str(rows[0]["as_of_date"]),
+        "warehouseCount": len(warehouses),
+        "totalRows": len(rows),
+        "positiveRows": pos,
+        "negativeRows": len(negs),
+        "negativeTop": neg_top,
+    }
+
+
+def _summarize_purchase_orders(rows) -> dict:
+    done = sum(1 for r in rows if any(k in str(r["status"]) for k in ("完成", "结束", "关闭", "COMPLETE", "CLOSED")))
+    return {"orderCount": len(rows), "completedCount": done, "openCount": max(0, len(rows) - done)}
+
+
+def _summarize_sale_orders(rows) -> dict:
+    done = sum(1 for r in rows if any(k in str(r["status"]) for k in ("完成", "结束", "关闭", "COMPLETE", "CLOSED")))
+    overdue = sum(1 for r in rows if str(r["is_overdue"] or "").lower() == "true")
+    total_amt = sum((Decimal(str(r["total_amount"])) for r in rows if r["total_amount"] is not None), Decimal("0"))
+    invoiced_amt = sum((Decimal(str(r["invoiced_amount"])) for r in rows if r["invoiced_amount"] is not None), Decimal("0"))
+    has_amt = any(r["total_amount"] is not None for r in rows)
+    has_inv = any(r["invoiced_amount"] is not None for r in rows)
+    return {
+        "orderCount": len(rows),
+        "openCount": max(0, len(rows) - done),
+        "overdueCount": overdue,
+        "totalAmount": _fmt_dec(total_amt) if has_amt else None,
+        "invoicedAmount": _fmt_dec(invoiced_amt) if has_inv else None,
+    }
+
+
+def _summarize_partner_ledger(rows) -> dict:
+    cust = [r for r in rows if r["partner_type"] == "customer"]
+    vend = [r for r in rows if r["partner_type"] == "vendor"]
+    c_inv = sum((Decimal(str(r["pending_invoice_amount"])) for r in cust if r["pending_invoice_amount"] is not None), Decimal("0"))
+    c_rec = sum((Decimal(str(r["pending_amount"])) for r in cust if r["pending_amount"] is not None), Decimal("0"))
+    v_pay = sum((Decimal(str(r["pending_amount"])) for r in vend if r["pending_amount"] is not None), Decimal("0"))
+    return {
+        "customerCount": len(cust),
+        "vendorCount": len(vend),
+        "customerPendingInvoiceAmount": _fmt_dec(c_inv) if any(r["pending_invoice_amount"] is not None for r in cust) else None,
+        "customerPendingReceiveAmount": _fmt_dec(c_rec) if any(r["pending_amount"] is not None for r in cust) else None,
+        "vendorPendingPaymentAmount": _fmt_dec(v_pay) if any(r["pending_amount"] is not None for r in vend) else None,
+    }
+
+
 @dataclass(frozen=True)
 class OperationalSummary:
     status: str  # answered | no_data | not_configured
@@ -142,10 +334,17 @@ class OperationalSummary:
     nonzero_defect_rows: int
     defect_rate_pct: str | None
     unit_totals: list[dict[str, str]]
+    work_orders: dict | None = None
+    finished_receipts: dict | None = None
+    inventory: dict | None = None
+    procurement: dict | None = None
+    sales_fulfillment: dict | None = None
+    bom: dict | None = None
+    partner_ledger: dict | None = None
 
 
 async def operational_summary(factory_id: str, start: date, end: date) -> OperationalSummary:
-    """Aggregate strictly non-monetary Blacklake daily production metrics without mixing units."""
+    """Aggregate Blacklake daily production metrics + optional P2.2 extended domains without mixing units."""
     if start > end:
         raise ValueError("startDate must not be after endDate")
     if (end - start).days + 1 > MAX_DAYS:
@@ -156,8 +355,31 @@ async def operational_summary(factory_id: str, start: date, end: date) -> Operat
     rows = data.rows if data else []
     collected = _iso(data.collected_at) if data else None
     stale = bool(data and data.stale)
+
+    wo_rows = await ops_store.load_work_orders(factory_id, start, end)
+    fr_rows = await ops_store.load_finished_receipts(factory_id, start, end)
+    st_rows = await ops_store.load_stock_balance(factory_id)
+    po_rows = await ops_store.load_purchase_orders(factory_id, start, end)
+    so_rows = await ops_store.load_sale_orders(factory_id, start, end)
+    bom_rows = await ops_store.load_bom_items(factory_id)
+    pl_rows = await ops_store.load_partner_ledger(factory_id)
+
+    ext = {
+        "work_orders": _summarize_work_orders(wo_rows) if wo_rows else None,
+        "finished_receipts": _summarize_finished_receipts(fr_rows) if fr_rows else None,
+        "inventory": _summarize_inventory(st_rows) if st_rows else None,
+        "procurement": _summarize_purchase_orders(po_rows) if po_rows else None,
+        "sales_fulfillment": _summarize_sale_orders(so_rows) if so_rows else None,
+        "bom": {"itemCount": len(bom_rows), "parentCount": len({str(r["parent_product_code"]) for r in bom_rows})} if bom_rows else None,
+        "partner_ledger": _summarize_partner_ledger(pl_rows) if pl_rows else None,
+    }
+    has_any_ext = any(v is not None for v in ext.values())
+
     if not rows:
-        return OperationalSummary("no_data", collected, stale, 0, 0, 0, 0, 0, 0, None, [])
+        return OperationalSummary(
+            "answered" if has_any_ext else "no_data", collected, stale,
+            0, 0, 0, 0, 0, 0, None, [], **ext
+        )
 
     report_days = len({r["report_date"] for r in rows if r["report_date"] is not None})
     report_count = sum(int(r["report_count"] or 0) for r in rows)
@@ -201,4 +423,5 @@ async def operational_summary(factory_id: str, start: date, end: date) -> Operat
         nonzero_defect_rows=nonzero_defect_rows,
         defect_rate_pct=defect_rate_pct,
         unit_totals=unit_totals,
+        **ext,
     )

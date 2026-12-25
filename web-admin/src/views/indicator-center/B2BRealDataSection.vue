@@ -1,7 +1,7 @@
 <template>
   <div class="b2b-real-section">
     <!-- 老板能用度: 简洁说明数据来源, 无技术术语 (per fool-proof-design + 无 emoji) -->
-    <el-alert
+    <CompatAlert
       type="success"
       :closable="false"
       show-icon
@@ -15,51 +15,51 @@
           下方卡片是贵厂销售订单的实时统计，反映真实经营数据，并非示例。
         </span>
       </template>
-    </el-alert>
+    </CompatAlert>
 
     <!-- B2B 真业务数据 section -->
-    <el-card class="b2b-section-card" shadow="never">
+    <UCard class="b2b-section-card">
       <template #header>
         <div class="section-header">
           <div class="section-title-block">
-            <el-icon class="section-icon"><DataAnalysis /></el-icon>
+            <CompatIcon icon="i-lucide-chart-column" class="section-icon" />
             <div>
               <h3 class="section-title">B2B 销售真业务数据</h3>
               <p class="section-subtitle">
                 来源: 销售订单 ·
-                <el-tag size="small" type="success" effect="plain">实时统计</el-tag>
+                <CompatTag size="small" type="success" effect="plain">实时统计</CompatTag>
               </p>
             </div>
           </div>
-          <el-button :icon="Refresh" :loading="loading" size="small" @click="loadData">
+          <CompatButton icon="i-lucide-refresh-cw" :loading="loading" size="small" @click="loadData">
             刷新
-          </el-button>
+          </CompatButton>
         </div>
       </template>
 
       <div v-if="loading" class="loading-block">
-        <el-skeleton :rows="3" animated />
+        <CompatSkeleton :rows="3" />
       </div>
 
-      <el-empty
+      <CompatEmpty
         v-else-if="orders.length === 0"
         :image-size="100"
         description="暂无销售订单数据 — 请联系销售员录入 sales_orders"
       >
-        <el-button type="primary" @click="goSalesOrders">前往销售订单</el-button>
-      </el-empty>
+        <CompatButton type="primary" @click="goSalesOrders">前往销售订单</CompatButton>
+      </CompatEmpty>
 
       <div v-else>
-        <el-row :gutter="16">
-          <el-col :xs="24" :sm="12" :md="8">
+        <CompatRow :gutter="16">
+          <CompatCol :xs="24" :sm="12" :md="8">
             <div class="b2b-card b2b-card-blue">
               <div class="b2b-card-label">订单总数</div>
               <div class="b2b-card-value">{{ stats.count }}</div>
               <div class="b2b-card-unit">单</div>
               <div class="b2b-card-source">销售订单数量</div>
             </div>
-          </el-col>
-          <el-col :xs="24" :sm="12" :md="8">
+          </CompatCol>
+          <CompatCol :xs="24" :sm="12" :md="8">
             <div class="b2b-card b2b-card-green">
               <div class="b2b-card-label">平均订单金额 (B2B)</div>
               <div class="b2b-card-value">¥ {{ formatMoney(stats.avgAmount) }}</div>
@@ -70,16 +70,16 @@
               </div>
               <div v-else class="b2b-card-source">销售总额 / 订单数</div>
             </div>
-          </el-col>
-          <el-col :xs="24" :sm="12" :md="8">
+          </CompatCol>
+          <CompatCol :xs="24" :sm="12" :md="8">
             <div class="b2b-card b2b-card-orange">
               <div class="b2b-card-label">销售总额 (累计)</div>
               <div class="b2b-card-value">¥ {{ formatMoney(stats.totalAmount) }}</div>
               <div class="b2b-card-unit">元</div>
               <div class="b2b-card-source">全部订单金额累计</div>
             </div>
-          </el-col>
-        </el-row>
+          </CompatCol>
+        </CompatRow>
 
         <div class="data-footer">
           <span>数据时间: {{ lastLoadedAt }}</span>
@@ -87,7 +87,7 @@
           <span>样本: 最近 {{ orders.length }} 个销售订单</span>
         </div>
       </div>
-    </el-card>
+    </UCard>
   </div>
 </template>
 
@@ -106,8 +106,17 @@
  */
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
-import { DataAnalysis, Refresh } from '@element-plus/icons-vue';
+import { useIndicatorCenterFeedback } from './indicatorCenterFeedback';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCol,
+  CompatEmpty,
+  CompatIcon,
+  CompatRow,
+  CompatSkeleton,
+  CompatTag,
+} from '@/components/compat';
 import { get } from '@/api/request';
 
 interface Props {
@@ -125,6 +134,7 @@ interface SalesOrderRow {
 }
 
 const router = useRouter();
+const { notify } = useIndicatorCenterFeedback();
 const orders = ref<SalesOrderRow[]>([]);
 const loading = ref(false);
 const lastLoadedAt = ref('');
@@ -163,7 +173,7 @@ async function loadData() {
       lastLoadedAt.value = new Date().toLocaleString('zh-CN');
     } else {
       orders.value = [];
-      ElMessage.warning('销售订单加载失败');
+      notify.warning('销售订单加载失败');
     }
   } catch (e) {
     console.warn('[B2BRealDataSection] sales orders fetch failed:', e);

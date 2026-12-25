@@ -143,6 +143,9 @@ public class MaterialBatchServiceImpl implements MaterialBatchService {
     @org.springframework.beans.factory.annotation.Autowired
     private com.cretas.aims.service.material.MaterialPreviewPrices previewPrices;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cretas.aims.service.material.MaterialBatchReceiptEnricher receiptEnricher;
+
     // Reservation consumes availability. Converting reservations to usage leaves availability unchanged.
     private static MaterialBatchStatus reservationStatus(MaterialBatchStatus prior, BigDecimal available,
                                                          BigDecimal pendingConsumption) {
@@ -1232,7 +1235,11 @@ public class MaterialBatchServiceImpl implements MaterialBatchService {
         }
         DataScopeResolver.requireRecordAccess(dataScopeResolver, factoryId, batch.getCreatedBy(), "material_batches");
 
-        return materialBatchMapper.toDTO(batch);
+        MaterialBatchDTO dto = materialBatchMapper.toDTO(batch);
+        if (receiptEnricher != null) {
+            receiptEnricher.enrichOne(factoryId, dto);
+        }
+        return dto;
     }
 
     /**
@@ -1349,6 +1356,9 @@ public class MaterialBatchServiceImpl implements MaterialBatchService {
         for (MaterialBatchDTO dto : batchDTOs) {
             // 已查询: 没有未结单预扣的批次预扣量就是 0(不是未知)。
             dto.setUnsettledConsumption(unsettledByBatch.getOrDefault(dto.getId(), BigDecimal.ZERO));
+        }
+        if (receiptEnricher != null) {
+            receiptEnricher.enrich(factoryId, batchDTOs);
         }
 
         return PageResponse.of(

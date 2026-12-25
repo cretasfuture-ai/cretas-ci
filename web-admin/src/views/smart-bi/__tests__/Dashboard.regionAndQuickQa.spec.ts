@@ -16,7 +16,7 @@ import type { FactorySalesSummaryLike } from '../components/analysis/factoryOver
 
 const ElEmpty = { props: ['description'], template: '<div class="el-empty">{{ description }}</div>' };
 const mountList = (items: { name: string; value: number }[]) =>
-  mount(RegionSalesList, { props: { items }, global: { stubs: { 'el-empty': ElEmpty } } });
+  mount(RegionSalesList, { props: { items }, global: { stubs: { 'UEmpty': ElEmpty, 'el-empty': ElEmpty } } });
 
 // 与线上症状同量级的金额(旧逻辑/脏数据下会出现千分位三位小数的百分比)
 const REAL = [

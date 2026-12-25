@@ -10,98 +10,98 @@
 <template>
   <div class="commission-rules-panel">
     <div class="toolbar">
-      <el-button type="primary" @click="openCreate">新增提成规则</el-button>
-      <el-button @click="loadData">刷新</el-button>
+      <CompatButton type="primary" @click="openCreate">新增提成规则</CompatButton>
+      <CompatButton @click="loadData">刷新</CompatButton>
     </div>
 
-    <el-table v-loading="loading" :data="rows" stripe>
-      <el-table-column label="模式" width="100">
+    <CompatTable :loading="loading" :data="rows" stripe>
+      <CompatTableColumn label="模式" width="100">
         <template #default="{ row }">
-          <el-tag v-if="row.tierConfig && row.tierConfig.length > 0" type="warning">阶梯</el-tag>
-          <el-tag v-else type="info">单一</el-tag>
+          <CompatTag v-if="row.tierConfig && row.tierConfig.length > 0" type="warning">阶梯</CompatTag>
+          <CompatTag v-else type="info">单一</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column prop="percentage" label="基础比率" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn prop="percentage" label="基础比率" width="100">
         <template #default="{ row }">
           {{ row.tierConfig && row.tierConfig.length > 0 ? '-' : `${row.percentage}%` }}
         </template>
-      </el-table-column>
-      <el-table-column label="阶梯" width="120">
+      </CompatTableColumn>
+      <CompatTableColumn label="阶梯" width="120">
         <template #default="{ row }">
           <span v-if="row.tierConfig && row.tierConfig.length > 0">
             {{ row.tierConfig.length }} 段
           </span>
           <span v-else>-</span>
         </template>
-      </el-table-column>
-      <el-table-column label="周期" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn label="周期" width="100">
         <template #default="{ row }">
           {{ PERIOD_LABELS[row.periodType as PeriodType] }}
         </template>
-      </el-table-column>
-      <el-table-column prop="salesId" label="销售员" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn prop="salesId" label="销售员" width="100">
         <template #default="{ row }">
           {{ row.salesId == null ? '全部销售' : `#${row.salesId}` }}
         </template>
-      </el-table-column>
-      <el-table-column prop="customerType" label="客户类型" width="120">
+      </CompatTableColumn>
+      <CompatTableColumn prop="customerType" label="客户类型" width="120">
         <template #default="{ row }">
           {{ row.customerType || '全部类型' }}
         </template>
-      </el-table-column>
-      <el-table-column prop="effectiveFrom" label="生效起" width="120" />
-      <el-table-column prop="effectiveTo" label="生效止" width="120">
+      </CompatTableColumn>
+      <CompatTableColumn prop="effectiveFrom" label="生效起" width="120" />
+      <CompatTableColumn prop="effectiveTo" label="生效止" width="120">
         <template #default="{ row }">{{ row.effectiveTo || '永久' }}</template>
-      </el-table-column>
-      <el-table-column label="状态" width="80">
+      </CompatTableColumn>
+      <CompatTableColumn label="状态" width="80">
         <template #default="{ row }">
-          <el-tag v-if="row.active" type="success">启用</el-tag>
-          <el-tag v-else type="info">停用</el-tag>
+          <CompatTag v-if="row.active" type="success">启用</CompatTag>
+          <CompatTag v-else type="info">停用</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column label="操作" width="200" fixed="right">
+      </CompatTableColumn>
+      <CompatTableColumn label="操作" width="200" fixed="right">
         <template #default="{ row }">
-          <el-button size="small" @click="openEdit(row)">编辑</el-button>
-          <el-button
+          <CompatButton size="small" @click="openEdit(row)">编辑</CompatButton>
+          <CompatButton
             size="small"
             :type="row.active ? 'warning' : 'success'"
             @click="toggleActive(row)"
           >
             {{ row.active ? '停用' : '启用' }}
-          </el-button>
-          <el-button size="small" type="danger" @click="onDelete(row)">删除</el-button>
+          </CompatButton>
+          <CompatButton size="small" type="danger" @click="onDelete(row)">删除</CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
-    <el-dialog v-model="dialogOpen" :title="dialogTitle" width="720px">
-      <el-alert
+    <CompatDialog v-model="dialogOpen" :title="dialogTitle" width="720px">
+      <CompatAlert
         type="info"
         :closable="false"
         title="提成模式二选一"
         description="可选择 flat percentage (单一比率) 或 tier ladder (阶梯). 两者只能填一个. 餐饮营销员阶梯按【月度累计复购业绩】跨档 (邓总方案): 当月累计每跨过一档下界, 之后该笔营收按更高档费率计提."
         style="margin-bottom: 16px"
       />
-      <el-form :model="form" label-width="140px">
-        <el-form-item label="提成模式">
-          <el-radio-group v-model="ruleMode">
-            <el-radio value="flat">单一比率 (flat)</el-radio>
-            <el-radio value="tier">阶梯比率 (tier)</el-radio>
-          </el-radio-group>
-        </el-form-item>
+      <CompatForm :model="form" label-width="140px">
+        <CompatFormItem label="提成模式">
+          <CompatRadioGroup v-model="ruleMode">
+            <CompatRadio value="flat">单一比率 (flat)</CompatRadio>
+            <CompatRadio value="tier">阶梯比率 (tier)</CompatRadio>
+          </CompatRadioGroup>
+        </CompatFormItem>
 
         <template v-if="ruleMode === 'flat'">
-          <el-form-item label="提成比率 (%)" required>
-            <el-input-number v-model="form.percentage" :min="0" :max="100" :step="0.5" :precision="2" />
-          </el-form-item>
+          <CompatFormItem label="提成比率 (%)" required>
+            <CompatInputNumber v-model="form.percentage" :min="0" :max="100" :step="0.5" :precision="2" />
+          </CompatFormItem>
         </template>
 
         <template v-if="ruleMode === 'tier'">
-          <el-form-item label="阶梯配置" required>
+          <CompatFormItem label="阶梯配置" required>
             <div class="tier-list">
               <div v-for="(tier, idx) in tierList" :key="idx" class="tier-row">
                 <span class="tier-idx">#{{ idx + 1 }}</span>
-                <el-input-number
+                <CompatInputNumber
                   v-model="tier.minAmount"
                   :min="0"
                   :step="10000"
@@ -109,7 +109,7 @@
                   style="width: 140px"
                 />
                 <span class="tier-sep">~</span>
-                <el-input-number
+                <CompatInputNumber
                   v-model="tier.maxAmount"
                   :min="0"
                   :step="10000"
@@ -117,7 +117,7 @@
                   style="width: 160px"
                 />
                 <span class="tier-sep">→</span>
-                <el-input-number
+                <CompatInputNumber
                   v-model="tier.rate"
                   :min="0"
                   :max="100"
@@ -126,21 +126,21 @@
                   style="width: 110px"
                 />
                 <span>%</span>
-                <el-button
+                <CompatButton
                   type="danger"
                   size="small"
                   text
                   @click="removeTier(idx)"
                 >
                   删除
-                </el-button>
+                </CompatButton>
               </div>
-              <el-button type="primary" size="small" @click="addTier">新增阶梯</el-button>
-              <el-text v-if="tierList.length > 0" type="info" size="small" style="display:block; margin-top:8px">
+              <CompatButton type="primary" size="small" @click="addTier">新增阶梯</CompatButton>
+              <CompatText v-if="tierList.length > 0" type="info" size="small" style="display:block; margin-top:8px">
                 例 (营销员月度累计复购业绩跨档): 0~15万 → 3% / 15万~30万 → 5% / 30万~∞ → 8%
-              </el-text>
+              </CompatText>
               <!-- 防呆: 区间重叠/缺口实时校验提示 -->
-              <el-alert
+              <CompatAlert
                 v-if="tierValidationError"
                 type="error"
                 :closable="false"
@@ -148,75 +148,95 @@
                 style="margin-top:8px"
               />
             </div>
-          </el-form-item>
+          </CompatFormItem>
 
           <!-- 防呆 Rule 1: tier 区间预览 — 输入一个月度累计业绩, 即时算落哪一档 + 该笔提成 -->
-          <el-form-item label="区间预览">
+          <CompatFormItem label="区间预览">
             <div class="tier-preview">
               <span style="margin-right:8px">月度累计业绩 ¥</span>
-              <el-input-number
+              <CompatInputNumber
                 v-model="previewRevenue"
                 :min="0"
                 :step="10000"
                 :precision="2"
                 style="width: 160px"
               />
-              <el-text type="info" size="small" style="margin-left:12px">
+              <CompatText type="info" size="small" style="margin-left:12px">
                 <template v-if="tierPreview">
                   落 <b>第 {{ tierPreview.tierIndex + 1 }} 档</b>
                   (费率 {{ tierPreview.rate }}%) → 该笔营收提成 ¥{{ tierPreview.commission }}
                 </template>
                 <template v-else>累计业绩低于所有档下界, 暂不计提成 (或先配最低档下界 = 0)</template>
-              </el-text>
+              </CompatText>
             </div>
-          </el-form-item>
+          </CompatFormItem>
         </template>
 
-        <el-divider />
+        <CompatDivider />
 
-        <el-form-item label="周期类型">
-          <el-select v-model="form.periodType">
-            <el-option label="按月 (MONTHLY)" value="MONTHLY" />
-            <el-option label="按季度 (QUARTERLY)" value="QUARTERLY" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="销售员 ID">
-          <el-input-number v-model="form.salesId" :min="1" />
-          <el-text type="info" size="small" style="margin-left: 8px">(留空 = 适用所有销售员)</el-text>
-        </el-form-item>
-        <el-form-item label="客户类型">
-          <el-input v-model="form.customerType" placeholder="大客户 / VIP / 普通 (留空 = 全部)" />
-        </el-form-item>
-        <el-form-item label="生效起始日" required>
-          <el-date-picker v-model="form.effectiveFrom" type="date" value-format="YYYY-MM-DD" />
-        </el-form-item>
-        <el-form-item label="生效结束日">
-          <el-date-picker v-model="form.effectiveTo" type="date" value-format="YYYY-MM-DD" />
-          <el-text type="info" size="small" style="margin-left: 8px">(留空 = 永久)</el-text>
-        </el-form-item>
-        <el-form-item label="排行榜公式">
-          <el-input
+        <CompatFormItem label="周期类型">
+          <CompatSelect v-model="form.periodType">
+            <CompatOption label="按月 (MONTHLY)" value="MONTHLY" />
+            <CompatOption label="按季度 (QUARTERLY)" value="QUARTERLY" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="销售员 ID">
+          <CompatInputNumber v-model="form.salesId" :min="1" />
+          <CompatText type="info" size="small" style="margin-left: 8px">(留空 = 适用所有销售员)</CompatText>
+        </CompatFormItem>
+        <CompatFormItem label="客户类型">
+          <CompatInput v-model="form.customerType" placeholder="大客户 / VIP / 普通 (留空 = 全部)" />
+        </CompatFormItem>
+        <CompatFormItem label="生效起始日" required>
+          <CompatDatePicker v-model="form.effectiveFrom" type="date" value-format="YYYY-MM-DD" />
+        </CompatFormItem>
+        <CompatFormItem label="生效结束日">
+          <CompatDatePicker v-model="form.effectiveTo" type="date" value-format="YYYY-MM-DD" />
+          <CompatText type="info" size="small" style="margin-left: 8px">(留空 = 永久)</CompatText>
+        </CompatFormItem>
+        <CompatFormItem label="排行榜公式">
+          <CompatInput
             v-model="form.leaderboardFormula"
             placeholder="例: SUM(amount) 或 SUM(amount) * rate"
             maxlength="500"
             show-word-limit
           />
-        </el-form-item>
-        <el-form-item label="启用">
-          <el-switch v-model="form.active" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="启用">
+          <CompatSwitch v-model="form.active" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogOpen = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="onSave">保存</el-button>
+        <CompatButton @click="dialogOpen = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="saving" @click="onSave">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatDivider,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatRadio,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatText,
+} from '@/components/compat'
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback'
 import {
   listRules,
   createRule,
@@ -234,6 +254,8 @@ interface Props {
 }
 const props = defineProps<Props>()
 const emit = defineEmits<{ refresh: [] }>()
+
+const { notify, confirmBox } = usePlatformBFeedback()
 
 const PERIOD_LABELS = PERIOD_TYPE_LABELS
 
@@ -367,7 +389,7 @@ function openEdit(row: CommissionRule) {
 
 function addTier() {
   if (tierList.value.length >= 20) {
-    ElMessage.warning('最多 20 个阶梯')
+    notify.warning('最多 20 个阶梯')
     return
   }
   const prevMax = tierList.value.length > 0
@@ -388,22 +410,22 @@ async function onSave() {
   // Validation
   if (ruleMode.value === 'flat') {
     if (form.percentage == null || form.percentage < 0 || form.percentage > 100) {
-      ElMessage.warning('提成比率必须 0-100')
+      notify.warning('提成比率必须 0-100')
       return
     }
   } else {
     if (tierList.value.length === 0) {
-      ElMessage.warning('请至少配置一个阶梯')
+      notify.warning('请至少配置一个阶梯')
       return
     }
     // 防呆: 区间重叠/缺口/rate 校验, 阻断提交
     if (tierValidationError.value) {
-      ElMessage.warning(tierValidationError.value)
+      notify.warning(tierValidationError.value)
       return
     }
   }
   if (!form.effectiveFrom) {
-    ElMessage.warning('请选择生效起始日')
+    notify.warning('请选择生效起始日')
     return
   }
 
@@ -415,7 +437,7 @@ async function onSave() {
         return `第${i + 1}档 ¥${Number(t.minAmount).toLocaleString()}~${max} → ${t.rate}%`
       })
       .join('\n')
-    const confirmed = await ElMessageBox.confirm(
+    const confirmed = await confirmBox(
       `请确认阶梯配置 (营销员月度累计业绩跨档):\n${summary}`,
       '保存前确认',
       { type: 'info', confirmButtonText: '确认保存', cancelButtonText: '再改改', dangerouslyUseHTMLString: false },
@@ -444,10 +466,10 @@ async function onSave() {
     if (editingId.value != null) {
       (body as any).version = (form as any).version
       await updateRule(props.factoryId, editingId.value, body)
-      ElMessage.success('规则已更新')
+      notify.success('规则已更新')
     } else {
       await createRule(props.factoryId, body)
-      ElMessage.success('规则已创建')
+      notify.success('规则已创建')
     }
     dialogOpen.value = false
     await loadData()
@@ -455,7 +477,7 @@ async function onSave() {
   } catch (e: any) {
     const errorCode = e?.response?.data?.errorCode
     if (errorCode === 'VERSION_CONFLICT') {
-      ElMessage.warning('规则被他人修改, 刷新后重试')
+      notify.warning('规则被他人修改, 刷新后重试')
       await loadData()
       dialogOpen.value = false
     }
@@ -471,13 +493,13 @@ async function toggleActive(row: CommissionRule) {
       version: row.version,
       active: !row.active,
     })
-    ElMessage.success(row.active ? '已停用' : '已启用')
+    notify.success(row.active ? '已停用' : '已启用')
     await loadData()
     emit('refresh')
   } catch (e: any) {
     const errorCode = e?.response?.data?.errorCode
     if (errorCode === 'VERSION_CONFLICT') {
-      ElMessage.warning('规则被他人修改, 刷新后重试')
+      notify.warning('规则被他人修改, 刷新后重试')
       await loadData()
     }
   }
@@ -485,7 +507,7 @@ async function toggleActive(row: CommissionRule) {
 
 async function onDelete(row: CommissionRule) {
   if (!row.id) return
-  await ElMessageBox.confirm(
+  await confirmBox(
     '确认删除此提成规则? (软删除, 不影响历史业绩)',
     '删除确认',
     { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
@@ -493,7 +515,7 @@ async function onDelete(row: CommissionRule) {
     if (!confirmed) return
     if (!row.id) return
     await deleteRule(props.factoryId, row.id)
-    ElMessage.success('规则已删除')
+    notify.success('规则已删除')
     await loadData()
     emit('refresh')
   })
@@ -522,10 +544,10 @@ onMounted(loadData)
 }
 .tier-idx {
   width: 30px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 .tier-sep {
-  color: #909399;
+  color: var(--cs-muted);
   margin: 0 4px;
 }
 .tier-preview {

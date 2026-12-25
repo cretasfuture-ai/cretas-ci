@@ -6,9 +6,25 @@ import router from '@/router';
 // 环境下同步 throw —— 下面这行「预热」静态 import 会把这条链一起转译, 不 mock
 // 就在文件加载阶段直接炸。⛔ 不改生产行为(echarts.ts 保留静态 import), 只替身
 // 词云插件本身。见 utils/echarts.ts 头部说明 + productionAnalysisHub.mount.spec.ts。
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('echarts-wordcloud', () => ({}));
 vi.mock('@/views/system/systemFeedback', () => ({
   useSystemFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
+vi.mock('@/views/analytics/analyticsFeedback', () => ({
+  useAnalyticsFeedback: () => ({
     notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
     confirmBox: vi.fn(),
     alertBox: vi.fn(),

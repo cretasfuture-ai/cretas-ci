@@ -69,35 +69,35 @@
     <!-- Rule 5: 没有工厂时不是死路 —— 页面自带选择器。
          ⚠️ web-admin 目前没有工厂列表页, 若这里只写「去列表选择」就会跳到 404,
             那是把死路换了个地方, 不是解决。 -->
-    <el-card v-if="!factoryId" shadow="never" class="content-card">
+    <UCard v-if="!factoryId" class="content-card">
       <div class="picker">
         <div class="picker-title">先选一个要配置的工厂</div>
-        <el-select
+        <CompatSelect
           v-model="pickedId"
           filterable
           :loading="factoriesLoading"
           placeholder="搜索工厂名称或编号"
           class="picker-select"
         >
-          <el-option
+          <CompatOption
             v-for="f in factories"
             :key="f.id"
             :label="`${f.name}（${f.id}）`"
             :value="f.id"
           />
-        </el-select>
-        <el-button type="primary" :disabled="!pickedId" @click="chooseFactory">开始</el-button>
+        </CompatSelect>
+        <CompatButton type="primary" :disabled="!pickedId" @click="chooseFactory">开始</CompatButton>
       </div>
-      <el-empty v-if="!factoriesLoading && factories.length === 0"
+      <CompatEmpty v-if="!factoriesLoading && factories.length === 0"
                 description="平台下还没有工厂，需要先创建工厂再来配置" />
-    </el-card>
+    </UCard>
 
     <template v-else>
-      <el-steps :active="step" align-center finish-status="success" class="steps" :class="{ 'steps--conversation': step === 0 }">
-        <el-step title="对话理解样例" :description="stepOneDesc" />
-        <el-step title="推演整厂流程" description="看图确认 AI 理解" />
-        <el-step title="写入与复核" description="写入后逐屏验收" />
-      </el-steps>
+      <CompatSteps :active="step" align-center finish-status="success" class="steps" :class="{ 'steps--conversation': step === 0 }">
+        <CompatStep title="对话理解样例" :description="stepOneDesc" />
+        <CompatStep title="推演整厂流程" description="看图确认 AI 理解" />
+        <CompatStep title="写入与复核" description="写入后逐屏验收" />
+      </CompatSteps>
 
       <div v-if="operationStage" class="operation-stage" role="status" aria-live="polite">
         <span class="operation-spinner" aria-hidden="true" />
@@ -105,9 +105,9 @@
           <strong>{{ operationStage.title }}</strong>
           <p>{{ operationStage.detail }}</p>
         </div>
-        <el-tag :type="operationStage.writes ? 'warning' : 'info'" effect="plain">
+        <CompatTag :type="operationStage.writes ? 'warning' : 'info'" effect="plain">
           {{ operationStage.writes ? '正在写入 · 请勿刷新' : '尚未写入' }}
-        </el-tag>
+        </CompatTag>
       </div>
 
       <div v-if="flowIssue" class="flow-issue" role="alert">
@@ -116,9 +116,9 @@
           <p>{{ flowIssue.detail }}</p>
           <small>{{ flowIssue.sideEffect }}</small>
         </div>
-        <el-button type="danger" plain :loading="flowRetrying" @click="retryFlowIssue">
+        <CompatButton type="danger" plain :loading="flowRetrying" @click="retryFlowIssue">
           {{ flowIssue.retryLabel }}
-        </el-button>
+        </CompatButton>
       </div>
 
       <!-- ============ 步骤 1: 对话 ============ -->
@@ -137,13 +137,13 @@
       </div>
 
       <div v-show="step === 0" class="split">
-        <el-card shadow="never" class="content-card talk-card">
+        <UCard class="content-card talk-card" :ui="{ body: 'flex flex-col gap-3 p-0 sm:p-0' }">
           <div class="conversation-context" aria-label="本轮对话范围">
             <div>
               <span class="context-kicker">本轮任务</span>
               <strong>用一个代表性产品，推演 {{ factoryName || factoryId }} 的整厂生产流程</strong>
             </div>
-            <el-tag type="info" effect="plain">对话阶段不会写入</el-tag>
+            <CompatTag type="info" effect="plain">对话阶段不会写入</CompatTag>
           </div>
           <section v-if="hasSeparateSavedCanonical" class="saved-canonical-callout" aria-labelledby="saved-canonical-title">
             <div>
@@ -151,9 +151,9 @@
               <strong id="saved-canonical-title">当前访谈之外，还有一份已保存蓝图</strong>
               <p>先回读蓝图来源并校验绑定的服务端访谈身份，再开放编辑；当前访谈答案不会挂到另一份蓝图上。</p>
             </div>
-            <el-button type="primary" plain :loading="canonicalViewLoading" @click="viewSavedCanonical">
+            <CompatButton type="primary" plain :loading="canonicalViewLoading" @click="viewSavedCanonical">
               查看已保存的蓝图
-            </el-button>
+            </CompatButton>
           </section>
           <div ref="logRef" class="log">
             <div v-for="(m, i) in messages" :key="i" class="turn" :class="m.role">
@@ -169,7 +169,7 @@
                   <strong>已准备 {{ suggestedPrefillCount }} 项可编辑建议</strong>
                   <small>这些内容尚未保存。可以逐项修改或清空，确认无误后再按组交给 Agent。</small>
                 </div>
-                <el-tag type="warning" effect="plain">待你确认</el-tag>
+                <CompatTag class="suggestion-prefill-tag" type="warning" effect="plain">待你确认</CompatTag>
               </div>
             </div>
             <div v-if="hasUserExample && processRows.length" class="turn ai structured-turn">
@@ -217,7 +217,7 @@
             </div>
             <div v-if="routeTopologyBlocker" class="turn ai structured-turn" data-testid="route-topology-blocker">
               <div class="av">AI</div>
-              <el-alert type="warning" :closable="false" show-icon :title="routeTopologyBlocker" />
+              <CompatAlert type="warning" :closable="false" show-icon :title="routeTopologyBlocker" />
             </div>
             <div v-if="routeTopologyDraft" class="turn ai structured-turn">
               <div class="av">AI</div>
@@ -248,28 +248,28 @@
                     <h3 id="structured-question-title">我从你的样例里提炼了几项需要确认的信息</h3>
                     <p>只确认样例没说清的地方；不确定的可以留空，我会继续追问，不需要你去填写整套配置表。</p>
                   </div>
-                  <el-tag v-if="questionnaire.length" type="info" effect="plain">已答 {{ questionnaireAnswerCount }}/{{ questionnaire.length }}</el-tag>
+                  <CompatTag v-if="questionnaire.length" type="info" effect="plain">已答 {{ questionnaireAnswerCount }}/{{ questionnaire.length }}</CompatTag>
                 </div>
                 <div v-if="questionnaire.length" class="questionnaire-grid">
                   <template v-for="item in questionnaire" :key="item.name">
                   <div v-if="item.name === 'stepCount'" class="question-field" role="group" aria-label="工序道数">
                     <span>{{ item.label }}</span>
                     <small v-if="item.hint">{{ item.hint }}</small>
-                    <el-tag v-if="questionnaireSuggestionMatches(item)" size="small" type="warning" effect="plain">参考值待确认</el-tag>
+                    <CompatTag v-if="questionnaireSuggestionMatches(item)" class="question-tag" size="small" type="warning" effect="plain">参考值待确认</CompatTag>
                     <div class="count-quick-options">
-                      <el-button
+                      <CompatButton
                         v-for="option in (item.options ?? []).filter(option => option !== STEP_COUNT_MORE_OPTION)"
                         :key="option"
                         size="small"
                         :type="questionnaireAnswers[item.name] === option ? 'primary' : 'default'"
                         @click="setQuestionnaireAnswer(item, option)"
-                      >{{ option }}</el-button>
-                      <el-button size="small" :type="stepCountMoreOpen ? 'primary' : 'default'" @click="openStepCountMore">
+                      >{{ option }}</CompatButton>
+                      <CompatButton size="small" :type="stepCountMoreOpen ? 'primary' : 'default'" @click="openStepCountMore">
                         更多（1-30）
-                      </el-button>
+                      </CompatButton>
                     </div>
                     <div v-if="stepCountMoreOpen" class="step-count-more">
-                      <el-input-number
+                      <CompatInputNumber
                         v-model="stepCountMoreValue"
                         :min="1"
                         :max="30"
@@ -278,33 +278,33 @@
                         controls-position="right"
                         aria-label="准确工序数，1到30"
                       />
-                      <el-button type="primary" plain :disabled="!stepCountMoreValue" @click="useStepCountMoreInQuestionnaire(item)">
+                      <CompatButton type="primary" plain :disabled="!stepCountMoreValue" @click="useStepCountMoreInQuestionnaire(item)">
                         加入信息卡
-                      </el-button>
+                      </CompatButton>
                     </div>
                   </div>
                   <label v-else class="question-field">
                     <span>{{ item.label }}</span>
                     <small v-if="item.hint">{{ item.hint }}</small>
-                    <el-tag v-if="questionnaireSuggestionMatches(item)" size="small" type="warning" effect="plain">参考值待确认</el-tag>
-                    <el-select :model-value="questionnaireAnswers[item.name]" :multiple="item.multiSelect" clearable collapse-tags placeholder="请选择" @update:model-value="setQuestionnaireAnswer(item, $event)">
-                      <el-option v-for="option in item.options ?? []" :key="option" :label="option" :value="option" />
-                    </el-select>
+                    <CompatTag v-if="questionnaireSuggestionMatches(item)" class="question-tag" size="small" type="warning" effect="plain">参考值待确认</CompatTag>
+                    <CompatSelect :model-value="questionnaireAnswers[item.name]" :multiple="item.multiSelect" clearable collapse-tags placeholder="请选择" @update:model-value="setQuestionnaireAnswer(item, $event)">
+                      <CompatOption v-for="option in item.options ?? []" :key="option" :label="option" :value="option" />
+                    </CompatSelect>
                   </label>
                   </template>
                 </div>
                 <details v-if="alertRows.length" class="preference-disclosure">
                   <summary>
                     <span><strong>这个工厂需要哪些提醒？</strong><small>{{ alertsNote }}</small></span>
-                    <el-tag size="small" type="info" effect="plain">按需展开</el-tag>
+                    <CompatTag size="small" type="info" effect="plain">按需展开</CompatTag>
                   </summary>
                   <div class="alerts-block inline-preference-block">
                     <div v-for="r in alertRows" :key="r.alertType" class="alert-row">
-                    <el-checkbox v-model="r.checked" :disabled="r.alreadyConfigured" class="alert-check">{{ r.label }}</el-checkbox>
+                    <CompatCheckbox v-model="r.checked" :disabled="r.alreadyConfigured" class="alert-check">{{ r.label }}</CompatCheckbox>
                     <span class="alert-detail">{{ r.detail }}</span>
-                    <el-tag v-if="r.alreadyConfigured" size="small" type="info">本厂已配</el-tag>
+                    <CompatTag v-if="r.alreadyConfigured" size="small" type="info">本厂已配</CompatTag>
                     <template v-else-if="r.needsAmount && r.checked">
-                      <el-input-number v-model="r.amountThreshold" :min="1" :step="1000" :controls="false" size="small" placeholder="金额" class="alert-amount" />
+                      <CompatInputNumber v-model="r.amountThreshold" :min="1" :step="1000" :controls="false" size="small" placeholder="金额" class="alert-amount" />
                       <span class="alert-unit">元以上提醒</span><span v-if="!r.amountThreshold" class="alert-warn">需要一个明确金额</span>
                     </template>
                     </div>
@@ -313,20 +313,20 @@
                 <details v-if="metricRows.length" class="preference-disclosure">
                   <summary>
                     <span><strong>平时最想盯哪些生产指标？</strong><small>{{ metricsNote }}</small></span>
-                    <el-tag size="small" type="info" effect="plain">按需展开</el-tag>
+                    <CompatTag size="small" type="info" effect="plain">按需展开</CompatTag>
                   </summary>
                   <div class="alerts-block inline-preference-block">
                     <div v-for="r in metricRows" :key="r.metricName" class="alert-row">
-                    <el-checkbox v-model="r.checked" :disabled="r.alreadyConfigured" class="alert-check">{{ r.label }}</el-checkbox>
+                    <CompatCheckbox v-model="r.checked" :disabled="r.alreadyConfigured" class="alert-check">{{ r.label }}</CompatCheckbox>
                     <span class="alert-detail">{{ r.detail }}</span>
-                    <el-tag v-if="r.alreadyConfigured" size="small" type="info">本厂已配</el-tag>
-                    <template v-else-if="r.checked"><span class="alert-unit">{{ r.direction }}</span><el-input-number v-model="r.threshold" :min="0" :controls="false" size="small" placeholder="阈值" class="alert-amount" /><span class="alert-unit">{{ r.unit }}就提醒</span></template>
+                    <CompatTag v-if="r.alreadyConfigured" size="small" type="info">本厂已配</CompatTag>
+                    <template v-else-if="r.checked"><span class="alert-unit">{{ r.direction }}</span><CompatInputNumber v-model="r.threshold" :min="0" :controls="false" size="small" placeholder="阈值" class="alert-amount" /><span class="alert-unit">{{ r.unit }}就提醒</span></template>
                     </div>
                   </div>
                 </details>
                 <div v-if="questionnaireCanSubmit" class="questionnaire-actions">
                   <span>这些答案会作为这段对话的一部分交给 Agent。</span>
-                  <el-button type="primary" :disabled="questionnaireAnswerCount === 0" :loading="sending" @click="submitQuestionnaire">发送这张信息卡</el-button>
+                  <CompatButton type="primary" :disabled="questionnaireAnswerCount === 0" :loading="sending" @click="submitQuestionnaire">发送这张信息卡</CompatButton>
                 </div>
               </section>
             </div>
@@ -354,10 +354,10 @@
           <div v-if="currentItem && !currentItemInStructuredCard && !currentDecision" class="asking">
             <div class="asking-head">
               <span class="asking-label">{{ currentItem.label }}</span>
-              <el-tag v-if="currentItem.repeatIndex" size="small" type="info">
+              <CompatTag v-if="currentItem.repeatIndex" size="small" type="info">
                 第 {{ currentItem.repeatIndex }} 项
-              </el-tag>
-              <el-tag v-if="currentItem.allowNone" size="small">没有也行</el-tag>
+              </CompatTag>
+              <CompatTag v-if="currentItem.allowNone" size="small">没有也行</CompatTag>
             </div>
             <div v-if="currentItem.hint" class="asking-hint">{{ currentItem.hint }}</div>
 
@@ -366,15 +366,15 @@
               <div class="suggest-text">
                 <span class="suggest-tag">建议</span>{{ currentItem.suggestion }}
               </div>
-              <el-button size="small" :loading="sending" @click="adopt(currentItem)">
+              <CompatButton size="small" :loading="sending" @click="adopt(currentItem)">
                 就按这个
-              </el-button>
+              </CompatButton>
             </div>
           </div>
 
           <!-- 枚举题: 直接给按钮, ⛔ 不让客户打字后再让模型去猜他选了哪个 -->
           <div v-if="isChoice && !currentItemInStructuredCard && !currentDecision" class="options">
-            <el-button
+            <CompatButton
               v-for="opt in currentItem?.options ?? []"
               :key="opt"
               :type="pickedOptions.includes(opt) ? 'primary' : 'default'"
@@ -382,19 +382,19 @@
               @click="pickOption(opt)"
             >
               {{ opt }}
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="currentItem?.multiSelect && pickedOptions.length"
               type="primary"
               :loading="sending"
               @click="submitPicked"
             >
               确定（选了 {{ pickedOptions.length }} 项）
-            </el-button>
+            </CompatButton>
           </div>
 
           <div v-if="stepCountMoreOpen && currentItem?.name === 'stepCount' && !currentItemInStructuredCard" class="step-count-more direct-count-more" role="group" aria-label="填写准确工序数">
-            <el-input-number
+            <CompatInputNumber
               v-model="stepCountMoreValue"
               :min="1"
               :max="30"
@@ -403,9 +403,9 @@
               controls-position="right"
               aria-label="准确工序数，1到30"
             />
-            <el-button type="primary" :loading="sending" :disabled="!stepCountMoreValue" @click="submitStepCountMore">
+            <CompatButton type="primary" :loading="sending" :disabled="!stepCountMoreValue" @click="submitStepCountMore">
               保存并继续
-            </el-button>
+            </CompatButton>
           </div>
 
           <div v-if="currentItemInStructuredCard" class="questionnaire-handoff">
@@ -435,8 +435,9 @@
             <span class="choice-composer-tip">
               {{ currentItemInStructuredCard ? '组件里不好表达？直接补充：' : '都不是？直接说也行：' }}
             </span>
-            <el-input
+            <CompatInput
               v-model="draft"
+              class="composer-input"
               type="textarea"
               :rows="2"
               :maxlength="10000"
@@ -444,20 +445,21 @@
               placeholder="比如「原料冷库（原料）、车间暂存（暂存）」"
               @keydown.enter.exact.prevent="send"
             />
-            <el-button
+            <CompatButton
               type="primary"
               :loading="sending"
               :disabled="!draft.trim() || !sessionId"
               @click="send"
             >
               发送
-            </el-button>
+            </CompatButton>
           </div>
 
           <!-- 自由题: 打字 -->
           <div v-else class="composer">
-            <el-input
+            <CompatInput
               v-model="draft"
+              class="composer-input"
               type="textarea"
               :rows="2"
               :maxlength="10000"
@@ -465,30 +467,30 @@
               :placeholder="currentItemInProcessDetails ? '细节卡里不好表达？只补充这个样例的例外' : (currentItem ? '像跟厂长介绍一样回答就行' : '还有补充或例外？继续告诉 Agent')"
               @keydown.enter.exact.prevent="send"
             />
-            <el-button
+            <CompatButton
               type="primary"
               :loading="sending"
               :disabled="!draft.trim() || !sessionId"
               @click="send"
             >
               发送
-            </el-button>
+            </CompatButton>
           </div>
             </div>
           </div>
-        </el-card>
+        </UCard>
 
-        <el-card shadow="never" class="content-card">
+        <UCard class="content-card">
           <template #header>
             <div class="card-head">
               <span>还差什么</span>
-              <el-tag v-if="progress" :type="progress.remaining === 0 ? 'success' : 'info'" size="small">
+              <CompatTag v-if="progress" :type="progress.remaining === 0 ? 'success' : 'info'" size="small">
                 还剩 {{ progress.remaining }} 项
-              </el-tag>
+              </CompatTag>
             </div>
           </template>
 
-          <el-progress
+          <CompatProgress
             v-if="progress"
             :percentage="collectPercent"
             :status="progress.remaining === 0 ? 'success' : undefined"
@@ -509,7 +511,7 @@
                 <strong>查看平台建议和全部进度</strong>
                 <small>已确认 {{ answeredKeys.length }} 项 · 待确认 {{ progress.pendingItems?.length ?? 0 }} 项</small>
               </span>
-              <el-tag size="small" type="info" effect="plain">建议与进度</el-tag>
+              <CompatTag size="small" type="info" effect="plain">建议与进度</CompatTag>
             </summary>
             <div class="progress-disclosure-body">
           <!-- 平台拥有的可编辑建议；公开响应和界面都不携带来源客户。 -->
@@ -527,7 +529,7 @@
           </div>
 
           <!-- ⛔ 这条不许静默：没有平台建议或道数与建议不一致都要让客户看见。 -->
-          <el-alert
+          <CompatAlert
             v-if="progress?.recommendationNote"
             type="warning"
             :closable="false"
@@ -537,7 +539,7 @@
           />
 
           <!-- S2-01/02: 沿用上一版已确认的资料只列出来让客户核对, 有不同再改; 与已确认值冲突的逐条选来源。 -->
-          <el-alert
+          <CompatAlert
             v-if="Object.keys(progress?.reusedFacts ?? {}).length"
             type="success"
             :closable="false"
@@ -549,8 +551,8 @@
             <ul class="reused-list">
               <li v-for="item in progress?.reusedFactItems ?? []" :key="item.field">{{ item.label || '其他事项' }}：{{ item.value }}</li>
             </ul>
-          </el-alert>
-          <el-alert
+          </CompatAlert>
+          <CompatAlert
             v-if="(progress?.carriedFacts ?? []).length"
             type="info"
             :closable="false"
@@ -562,13 +564,13 @@
             <ul class="reused-list">
               <li v-for="item in progress?.carriedFacts" :key="item.field">
                 {{ item.label || '其他事项' }}：{{ item.value }}
-                <el-button link type="primary" :disabled="sending" @click="confirmCarried([item.field])">确认这一项</el-button>
+                <CompatButton link type="primary" :disabled="sending" @click="confirmCarried([item.field])">确认这一项</CompatButton>
               </li>
             </ul>
-            <el-button type="primary" size="small" :loading="sending" data-testid="confirm-all-carried" @click="confirmCarried()">全部确认</el-button>
+            <CompatButton type="primary" size="small" :loading="sending" data-testid="confirm-all-carried" @click="confirmCarried()">全部确认</CompatButton>
             <span class="hint">有不同的直接回答对应问题即可修改。</span>
-          </el-alert>
-          <el-alert
+          </CompatAlert>
+          <CompatAlert
             v-if="(progress?.factConflicts ?? []).length"
             type="warning"
             :closable="false"
@@ -581,13 +583,13 @@
               <li v-for="item in progress?.factConflicts" :key="item.pendingId">{{ item.label || '其他事项' }}：已确认「{{ item.confirmedValue }}」，新回答「{{ item.newValue }}」</li>
             </ul>
             <span>请由本厂管理员在「建厂就绪 → 已确认资料与版本历史」逐条选择采用哪个来源。</span>
-          </el-alert>
+          </CompatAlert>
 
           <!-- 已答事实与来源逐条来自服务端 typed receipts；pending/skipped 继续留在清单。 -->
           <FactoryConversationFactLedger :facts="progress.factEvidence ?? []" @edit="startEditingFact" />
           <div class="checklist">
             <div v-for="it in (progress.pendingItems ?? [])" :key="it.name" class="ck">
-              <el-icon class="pending"><Clock /></el-icon>
+              <UIcon name="i-lucide-clock" class="pending" />
               <div class="ck-body">
                 <div class="ck-label">{{ it.label }}</div>
                 <div class="ck-empty">待确认</div>
@@ -595,14 +597,14 @@
             </div>
             <!-- 问过没拿到、已经放弃的 —— ⛔ 不许静默消失, 那是「被系统悄悄放弃」 -->
             <div v-for="it in (progress.skippedItems ?? [])" :key="'sk-' + it.name" class="ck">
-              <el-icon class="skipped"><WarningFilled /></el-icon>
+              <UIcon name="i-lucide-triangle-alert" class="skipped" />
               <div class="ck-body">
                 <div class="ck-label">{{ it.label }}</div>
                 <div class="ck-skipped">{{ it.why || '问过没拿到，先跳过了' }}，可以现在补一句</div>
               </div>
             </div>
             <div v-for="it in (progress.unresolvedDecisions ?? [])" :key="'unresolved-' + it.field" class="ck unresolved-decision">
-              <el-icon class="skipped"><WarningFilled /></el-icon>
+              <UIcon name="i-lucide-triangle-alert" class="skipped" />
               <div class="ck-body">
                 <div class="ck-label">{{ it.label }}</div>
                 <div class="ck-skipped">已明确标记为暂时不确定；完成方案确认前必须回补</div>
@@ -612,7 +614,7 @@
             </div>
           </details>
 
-          <el-alert
+          <CompatAlert
             v-if="maxRoundsReached"
             type="warning"
             :closable="false"
@@ -628,7 +630,7 @@
             按名字猜分类是错的: 实测有真实物料的两家工厂**根本没建过 L1 分类树**,
             猜也没有地方可写。真正的缺口是「这家厂还没定义分类」, 所以这里给的是去路。
           -->
-          <el-alert
+          <CompatAlert
             v-if="unclassified.count > 0"
             type="warning"
             :closable="false"
@@ -642,7 +644,7 @@
                 {{ r.name }}<em>{{ r.code }}</em>
               </span>
             </div>
-          </el-alert>
+          </CompatAlert>
 
           <section v-if="progress?.readyForGenerate || reconciliationIssues.length" class="reconciliation" aria-labelledby="reconciliation-title">
             <div class="reconciliation-head">
@@ -651,9 +653,9 @@
                 <h3 id="reconciliation-title">我先帮你反问一遍</h3>
                 <p>名称重复、数量对不上会阻止生成；没拿准的答案会一直带到预览和复核。</p>
               </div>
-              <el-tag :type="blockingIssues.length ? 'danger' : 'success'" effect="dark">
+              <CompatTag :type="blockingIssues.length ? 'danger' : 'success'" effect="dark">
                 {{ blockingIssues.length ? `${blockingIssues.length} 项必须修正` : '可以进入装配预览' }}
-              </el-tag>
+              </CompatTag>
             </div>
             <div v-if="reconciliationIssues.length" class="issue-list">
               <article v-for="issue in reconciliationIssues" :key="issue.id" class="issue-card" :class="issue.severity">
@@ -662,43 +664,43 @@
                   <p>{{ issue.detail }}</p>
                 </div>
                 <div v-if="issue.targetKey" class="issue-fix">
-                  <el-input
+                  <CompatInput
                     v-model="correctionDrafts[issue.id]"
                     :placeholder="`修正${issue.targetLabel ?? '这项'}，例如直接给出正确答案`"
                     @keydown.enter.exact.prevent="submitCorrection(issue)"
                   />
-                  <el-button :type="issue.severity === 'blocking' ? 'danger' : 'primary'" plain :disabled="!correctionDrafts[issue.id]?.trim()" @click="submitCorrection(issue)">
+                  <CompatButton :type="issue.severity === 'blocking' ? 'danger' : 'primary'" plain :disabled="!correctionDrafts[issue.id]?.trim()" @click="submitCorrection(issue)">
                     提交修正
-                  </el-button>
+                  </CompatButton>
                 </div>
               </article>
             </div>
-            <el-empty v-else :image-size="52" description="没有发现明显矛盾；生成后仍需核对图表和逐项差异。" />
+            <CompatEmpty v-else :image-size="52" description="没有发现明显矛盾；生成后仍需核对图表和逐项差异。" />
           </section>
 
           <div class="acts">
-            <el-button v-if="sessionId" @click="restart">重新开始</el-button>
-            <el-button
+            <CompatButton v-if="sessionId" @click="restart">重新开始</CompatButton>
+            <CompatButton
               type="primary"
               :disabled="!progress?.readyForGenerate || blockingIssues.length > 0"
               :loading="generating"
               @click="generate"
             >
               {{ progress?.readyForGenerate ? (blockingIssues.length ? `先修正 ${blockingIssues.length} 项矛盾` : '生成装配预览') : `还差 ${progress?.remaining ?? '…'} 项` }}
-            </el-button>
+            </CompatButton>
           </div>
-        </el-card>
+        </UCard>
       </div>
 
       <!-- ============ 步骤 2: 预览差异 ============ -->
-      <el-card v-show="step === 1 && (!canonicalViewMode || canonicalViewReady)" shadow="never" class="content-card">
+      <UCard v-show="step === 1 && (!canonicalViewMode || canonicalViewReady)" class="content-card">
         <template #header>
           <div class="card-head">
             <span>预览 —— 确认后会写入这些</span>
             <div class="head-right">
               <span class="ow-label">已存在的同名配置</span>
               <!-- Rule 3: 用开关二选一, 不让用户自由文本决定覆盖与否 -->
-              <el-switch
+              <CompatSwitch
                 v-model="overwrite"
                 inline-prompt
                 active-text="覆盖"
@@ -715,9 +717,9 @@
             <strong id="canonical-view-title">正在查看已保存的蓝图</strong>
             <p>当前编辑器只使用已保存蓝图的来源和当前工厂身份；原来的访谈可随时单独返回。</p>
           </div>
-          <el-button plain :loading="canonicalViewLoading" @click="returnToRecoveredConversation">
+          <CompatButton plain :loading="canonicalViewLoading" @click="returnToRecoveredConversation">
             返回原访谈
-          </el-button>
+          </CompatButton>
         </section>
 
         <div class="inference-summary">
@@ -726,7 +728,7 @@
             <strong>下面不是你填写的配置表，而是 Agent 根据代表性样例生成的整厂建议</strong>
             <p>先看流程图和覆盖范围；只有发现理解偏差时，才展开专业复核修改细节。</p>
           </div>
-          <el-tag type="warning" effect="plain">推断结果 · 写入前需确认</el-tag>
+          <CompatTag type="warning" effect="plain">推断结果 · 写入前需确认</CompatTag>
         </div>
 
         <section v-if="draftCapabilityIntentDefinitions.length" class="draft-intent-card" aria-labelledby="draft-intent-title">
@@ -736,17 +738,17 @@
               <h3 id="draft-intent-title">这家工厂还需要哪些能力方向？</h3>
               <p>这里只记录你希望纳入草稿的方向，不会代填事实、创建正式配置或直接写入业务数据。</p>
             </div>
-            <el-tag :type="previewDirty ? 'warning' : 'info'" effect="plain">
+            <CompatTag :type="previewDirty ? 'warning' : 'info'" effect="plain">
               {{ previewDirty ? '选择尚未保存' : '已从权威草稿回读' }}
-            </el-tag>
+            </CompatTag>
           </div>
-          <el-checkbox-group
+          <CompatCheckboxGroup
             v-model="draftCapabilityIntentSelection"
             class="draft-intent-grid"
             :disabled="previewing || generating"
             @change="markPreviewDirty"
           >
-            <el-checkbox
+            <CompatCheckbox
               v-for="definition in draftCapabilityIntentDefinitions"
               :key="definition.id"
               :label="definition.id"
@@ -754,11 +756,11 @@
             >
               <span>{{ definition.label }}</span>
               <small>{{ definition.description }}</small>
-            </el-checkbox>
-          </el-checkbox-group>
+            </CompatCheckbox>
+          </CompatCheckboxGroup>
           <div class="draft-intent-actions">
             <span>清空选择也是有效草稿；保存后会由服务端重新计算依赖和校验。</span>
-              <el-button
+              <CompatButton
                 type="primary"
                 plain
                 :loading="previewing"
@@ -766,10 +768,10 @@
                 @click="refreshPreview"
               >
               保存能力选择并刷新计划
-              </el-button>
+              </CompatButton>
           </div>
         </section>
-        <el-alert
+        <CompatAlert
           v-else-if="capabilityCatalogError"
           type="error"
           :closable="false"
@@ -778,10 +780,10 @@
           title="可选能力目录读取失败"
           :description="capabilityCatalogError"
         >
-          <el-button size="small" @click="hydrateCapabilityCatalog(canonicalBlueprint?.capabilityCatalogVersion)">
+          <CompatButton size="small" @click="hydrateCapabilityCatalog(canonicalBlueprint?.capabilityCatalogVersion)">
             重试读取能力目录
-          </el-button>
-        </el-alert>
+          </CompatButton>
+        </CompatAlert>
 
         <FactoryAssemblyPreview
           v-if="canonicalBlueprint"
@@ -790,7 +792,7 @@
           :catalog="capabilityCatalog"
           :catalog-error="capabilityCatalogError"
         />
-        <el-alert
+        <CompatAlert
           v-else
           type="error"
           :closable="false"
@@ -799,8 +801,8 @@
           description="不会用浏览器本地摘要替代服务端真值。对话和修改仍保留，请重试保存。"
         />
 
-        <el-collapse v-if="generated?.suggestedData && generated.schemas" class="expert-review">
-          <el-collapse-item name="expert-details">
+        <CompatCollapse v-if="generated?.suggestedData && generated.schemas" class="expert-review">
+          <CompatCollapseItem name="expert-details">
             <template #title>
               <div class="expert-review-title">
                 <strong>专业复核（可选）</strong>
@@ -813,17 +815,17 @@
               @changed="markPreviewDirty"
               @replace="replaceGeneratedPayload"
             />
-          </el-collapse-item>
-        </el-collapse>
+          </CompatCollapseItem>
+        </CompatCollapse>
 
         <div class="preview-validation" :class="previewValidationState.tone" role="status" aria-live="polite">
           <div>
             <strong>{{ previewValidationState.title }}</strong>
             <p>{{ previewValidationState.detail }}</p>
           </div>
-          <el-button :type="previewDirty ? 'primary' : 'default'" :loading="previewing" @click="refreshPreview">
+          <CompatButton :type="previewDirty ? 'primary' : 'default'" :loading="previewing" @click="refreshPreview">
             {{ previewValidationState.action }}
-          </el-button>
+          </CompatButton>
         </div>
 
         <section v-if="serverBlockingIssues.length" class="validation-blockers" aria-labelledby="validation-blockers-title">
@@ -839,17 +841,17 @@
           </ul>
         </section>
 
-        <el-alert v-if="generated?.aiSummary" type="info" :closable="false" show-icon class="mb16"
+        <CompatAlert v-if="generated?.aiSummary" type="info" :closable="false" show-icon class="mb16"
                   :title="generated.aiSummary" />
 
-        <el-alert
+        <CompatAlert
           v-if="currentLoadFailed"
           type="warning" :closable="false" show-icon class="mb16"
           title="读不到该工厂的现有配置"
           description="下面只能显示「将写入什么」，无法标出哪些是覆盖。建议确认后再核对一次工厂配置。"
         />
 
-        <el-alert
+        <CompatAlert
           v-if="planStale"
           type="warning"
           show-icon
@@ -858,29 +860,29 @@
           data-testid="plan-stale-alert"
         >
           <p>{{ PLAN_STALE_MESSAGE }}</p>
-          <el-button type="primary" size="small" :loading="generating" @click="generate">按最新答案重新生成</el-button>
-        </el-alert>
+          <CompatButton type="primary" size="small" :loading="generating" @click="generate">按最新答案重新生成</CompatButton>
+        </CompatAlert>
 
         <!-- Rule 1: 逐项显示 现值 → 结果 -->
-        <el-table :data="diffRows" size="small" border class="diff">
-          <el-table-column prop="group" label="类别" width="110" />
-          <el-table-column prop="key" label="标识" width="220">
+        <CompatTable :data="diffRows" size="small" border class="diff">
+          <CompatTableColumn prop="group" label="类别" width="110" />
+          <CompatTableColumn prop="key" label="标识" width="220">
             <template #default="{ row }"><code>{{ row.key }}</code></template>
-          </el-table-column>
-          <el-table-column prop="detail" label="内容" min-width="220" />
-          <el-table-column label="现值" width="110">
+          </CompatTableColumn>
+          <CompatTableColumn prop="detail" label="内容" min-width="220" />
+          <CompatTableColumn label="现值" width="110">
             <template #default="{ row }">
               <span :class="row.exists ? 'was' : 'none'">{{ row.exists ? '已存在' : '无' }}</span>
             </template>
-          </el-table-column>
-          <el-table-column label="确认后" width="130">
+          </CompatTableColumn>
+          <CompatTableColumn label="确认后" width="130">
             <template #default="{ row }">
-              <el-tag :type="actionTagType(row.action)" size="small" disable-transitions>
+              <CompatTag :type="actionTagType(row.action)" size="small">
                 {{ row.action }}
-              </el-tag>
+              </CompatTag>
             </template>
-          </el-table-column>
-        </el-table>
+          </CompatTableColumn>
+        </CompatTable>
 
         <div class="summary">
           将新建 <b>{{ createCount }}</b> 项<template v-if="overwriteCount">，覆盖 <b class="warn">{{ overwriteCount }}</b> 项</template>
@@ -902,40 +904,40 @@
         />
 
         <div class="acts">
-          <el-button @click="returnToConversation">{{ canonicalViewMode && recoveredConversation ? '返回原访谈' : (canResumeConversation ? '返回修改对话' : '开始新的访谈版本') }}</el-button>
-          <el-button
+          <CompatButton @click="returnToConversation">{{ canonicalViewMode && recoveredConversation ? '返回原访谈' : (canResumeConversation ? '返回修改对话' : '开始新的访谈版本') }}</CompatButton>
+          <CompatButton
             v-if="canonicalBlueprint?.lifecycleState === 'DRAFT'"
             type="primary"
             :loading="blueprintOperation === 'VALIDATE'"
             :disabled="previewDirty"
             @click="validateBlueprint"
-          >服务端验证</el-button>
-          <el-button
+          >服务端验证</CompatButton>
+          <CompatButton
             v-if="canonicalBlueprint?.lifecycleState === 'VALIDATED' && !canonicalBlueprint.simulation?.safe"
             type="primary"
             :loading="blueprintOperation === 'SIMULATE'"
             @click="simulateBlueprint"
-          >零写模拟</el-button>
-          <el-button
+          >零写模拟</CompatButton>
+          <CompatButton
             v-if="canonicalBlueprint?.lifecycleState === 'VALIDATED' && canonicalBlueprint.simulation?.safe"
             type="warning"
             plain
             :loading="blueprintOperation === 'PUBLISH'"
             @click="publishBlueprint"
-          >发布蓝图版本</el-button>
-          <el-button
+          >发布蓝图版本</CompatButton>
+          <CompatButton
             v-if="canonicalBlueprint?.lifecycleState === 'PUBLISHED'"
             type="primary"
             :loading="applying"
             @click="confirmApply"
-          >确认应用配置</el-button>
-          <el-tag v-if="canonicalBlueprint?.lifecycleState === 'APPLIED'" type="success" effect="plain">配置已应用 · Workflow 仍待单独发布</el-tag>
+          >确认应用配置</CompatButton>
+          <CompatTag v-if="canonicalBlueprint?.lifecycleState === 'APPLIED'" type="success" effect="plain">配置已应用 · Workflow 仍待单独发布</CompatTag>
         </div>
         <FactoryBasicsHandoff v-if="canonicalBlueprint?.lifecycleState === 'APPLIED'" />
-      </el-card>
+      </UCard>
 
-      <el-card v-if="step === 0 && proposalNeedsCorrection && generated?.suggestedData && generated.schemas"
-               shadow="never" class="content-card" data-testid="rejected-proposal-editor">
+      <UCard v-if="step === 0 && proposalNeedsCorrection && generated?.suggestedData && generated.schemas"
+               class="content-card" data-testid="rejected-proposal-editor">
         <template #header>修正尚未保存的配置建议</template>
         <FactoryAssemblyDetailEditor
           :suggested-data="generated.suggestedData"
@@ -943,11 +945,11 @@
           @changed="markPreviewDirty"
           @replace="replaceGeneratedPayload"
         />
-      </el-card>
+      </UCard>
 
       <!-- ============ 步骤 3: 结果 ============ -->
-      <el-card v-show="step === 2" shadow="never" class="content-card">
-        <el-result
+      <UCard v-show="step === 2" class="content-card">
+        <CompatResult
           :icon="applied?.success ? 'success' : 'warning'"
           :title="applied?.success ? '工厂配置已写入' : '部分模块需要复核'"
           :sub-title="applied?.message"
@@ -1025,8 +1027,8 @@
                 折叠层:偏系统内部的 5 类。⛔ 不能不给 —— 否则就成了「后端写了而没人说过」;
                 也不默认摊开 —— 产品目标写着「不是把所有内容一次性丢给客户消化」。
               -->
-              <el-collapse v-if="doneGroupsMore.length" class="done-more">
-                <el-collapse-item name="more">
+              <CompatCollapse v-if="doneGroupsMore.length" class="done-more">
+                <CompatCollapseItem name="more">
                   <template #title>
                     <span class="done-more-title">还写入了系统配置 {{ doneGroupsMore.length }} 类（点开查看）</span>
                   </template>
@@ -1036,8 +1038,8 @@
                     <span v-else class="done-none">—</span>
                     <span v-if="g.skipped.length" class="done-skip">跳过：{{ human(g.skipped) }}</span>
                   </div>
-                </el-collapse-item>
-              </el-collapse>
+                </CompatCollapseItem>
+              </CompatCollapse>
             </div>
             <div class="next-best-action">
               <div>
@@ -1045,7 +1047,7 @@
                 <strong>先逐屏复核这次配了什么</strong>
                 <p>按“当时怎么说 → 计划写什么 → 实际写了什么 → 现在库里是什么”逐屏核对。复核页只读，不会再次写库。</p>
               </div>
-              <el-button type="primary" @click="goReview">开始逐屏复核</el-button>
+              <CompatButton type="primary" @click="goReview">开始逐屏复核</CompatButton>
             </div>
             <div v-if="generatedWorkflowLanes.length" class="workflow-next">
               <div class="workflow-next-head">
@@ -1053,26 +1055,26 @@
                   <strong>复核之后：逐个核对并发布产品 Workflow</strong>
                   <p>工厂配置写入不等于 Workflow 已发布。建议先完成上面的逐屏复核，再进入画布核对节点、连线和 BOM。</p>
                 </div>
-                <el-tag :type="formalWorkflowReadbackCount ? 'success' : 'warning'" effect="plain">{{ formalWorkflowReadbackCount ? `本次已发布并回读 ${formalWorkflowReadbackCount} 条` : `待人工发布 ${generatedWorkflowLanes.length} 条` }}</el-tag>
+                <CompatTag :type="formalWorkflowReadbackCount ? 'success' : 'warning'" effect="plain">{{ formalWorkflowReadbackCount ? `本次已发布并回读 ${formalWorkflowReadbackCount} 条` : `待人工发布 ${generatedWorkflowLanes.length} 条` }}</CompatTag>
               </div>
               <div class="workflow-next-list">
-                <el-button
+                <CompatButton
                   v-for="lane in generatedWorkflowLanes"
                   :key="lane.productCode"
                   plain
                   @click="goWorkflow(lane.productCode)"
                 >
                   核对并发布 {{ lane.productName }} Workflow
-                </el-button>
+                </CompatButton>
               </div>
             </div>
             <div class="acts center">
-              <el-button @click="restart">再配一个</el-button>
-              <el-button @click="backToPicker">换一个工厂</el-button>
+              <CompatButton @click="restart">再配一个</CompatButton>
+              <CompatButton @click="backToPicker">换一个工厂</CompatButton>
             </div>
           </template>
-        </el-result>
-      </el-card>
+        </CompatResult>
+      </UCard>
     </template>
   </div>
 </template>
@@ -1080,8 +1082,29 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { Clock, WarningFilled } from '@element-plus/icons-vue'
+import { useToast } from '@nuxt/ui/composables/useToast'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCheckbox,
+  CompatCheckboxGroup,
+  CompatCollapse,
+  CompatCollapseItem,
+  CompatEmpty,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatProgress,
+  CompatResult,
+  CompatSelect,
+  CompatStep,
+  CompatSteps,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat'
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback'
 import { useAuthStore } from '@/store/modules/auth'
 import {
   startFactoryBuildConversation,
@@ -1189,6 +1212,8 @@ import {
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const toast = useToast()
+const { notify, confirmBox } = usePlatformBFeedback()
 
 /**
  * ⛔ 这里原先写死了 5 个题目 key 和一份中文标签表。
@@ -1686,13 +1711,15 @@ function errorMessage(error: unknown): string {
 }
 
 /** 页面有一万多像素高，顶部的错误条在保存按钮处看不到：同时弹一个不自动消失的错误提示，并把错误条滚到视野里 */
-let flowToast: { close: () => void } | null = null
+let flowToastId: string | number | null = null
 
 function clearFlowIssue() {
   flowIssue.value = null
   retryTask.value = null
-  flowToast?.close()
-  flowToast = null
+  if (flowToastId !== null) {
+    toast.remove(flowToastId)
+    flowToastId = null
+  }
 }
 
 function showFlowIssue(
@@ -1701,10 +1728,14 @@ function showFlowIssue(
 ) {
   flowIssue.value = issue
   retryTask.value = retry
-  flowToast?.close()
-  flowToast = ElMessage.error({
-    message: `${issue.title}：${issue.detail}`, duration: 0, showClose: true, grouping: true,
-  })
+  if (flowToastId !== null) toast.remove(flowToastId)
+  flowToastId = toast.add({
+    description: `${issue.title}：${issue.detail}`,
+    color: 'error',
+    duration: Infinity,
+    progress: false,
+    close: true,
+  }).id
   void nextTick(() => document.querySelector('.flow-issue')?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
 }
 
@@ -1777,7 +1808,7 @@ async function goWorkflow(productCode: string) {
     const productTypeId = await resolveProductTypeIdByCode(factoryId.value, productCode)
     if (!productTypeId) {
       const message = `找不到产品 ${productCode} 的真实档案，已停止打开 Workflow，避免进入错误画布。`
-      ElMessage.error(message)
+      notify.error(message)
       showFlowIssue({
         title: '没有进入 Workflow 画布',
         detail: message,
@@ -2737,7 +2768,7 @@ async function refreshPreview(): Promise<boolean> {
   try {
     await saveAuthoritativeDraft()
     previewDirty.value = false
-    ElMessage.success('权威蓝图草稿已保存并从服务端回读')
+    notify.success('权威蓝图草稿已保存并从服务端回读')
     return true
   } catch (error) {
     previewDirty.value = true
@@ -2796,7 +2827,7 @@ async function generate() {
     // A failed attempt may have left a persistent global error toast. Once the
     // same preserved input succeeds, the preview must not keep presenting that
     // stale failure as if the current result were invalid.
-    ElMessage.closeAll()
+    toast.clear()
     step.value = 1
   } catch (error) {
     proposalNeedsCorrection.value = generationReceived
@@ -2822,7 +2853,7 @@ async function confirmApply() {
     ? `将新建 ${createCount.value} 项，并覆盖 ${overwriteCount.value} 项已有配置。`
     : `将新建 ${createCount.value} 项，跳过 ${skipCount.value} 项已存在配置。`
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       detail,
       `写入工厂配置 — ${factoryName.value || factoryId.value}（${factoryId.value}）`,
       { type: overwriteCount.value > 0 ? 'warning' : 'info', confirmButtonText: '确认写入', cancelButtonText: '再看看' }
@@ -2848,9 +2879,9 @@ async function confirmApply() {
     operationKeys.delete('APPLY')
     step.value = 2
     if (applied.value.success) {
-      ElMessage.success(applied.value.message)
+      notify.success(applied.value.message)
     } else {
-      ElMessage.warning(applied.value.message)
+      notify.warning(applied.value.message)
     }
   } catch (error) {
     showFlowIssue({
@@ -2878,9 +2909,9 @@ async function validateBlueprint() {
     diffRows.value = response.data.plannedChanges
     operationKeys.delete('VALIDATE')
     if (response.data.validation?.valid) {
-      ElMessage.success('服务端依赖验证通过；业务配置写入为 0')
+      notify.success('服务端依赖验证通过；业务配置写入为 0')
     } else {
-      ElMessage.warning(`发现 ${response.data.validation?.blockingIssues.length ?? 0} 个依赖阻塞项，尚未允许模拟`)
+      notify.warning(`发现 ${response.data.validation?.blockingIssues.length ?? 0} 个依赖阻塞项，尚未允许模拟`)
     }
   } catch (error) {
     showFlowIssue({
@@ -2904,9 +2935,9 @@ async function simulateBlueprint() {
     diffRows.value = response.data.plannedChanges
     operationKeys.delete('SIMULATE')
     if (response.data.simulation?.safe) {
-      ElMessage.success('零写配置预检通过；Workflow 引擎尚未仿真或发布')
+      notify.success('零写配置预检通过；Workflow 引擎尚未仿真或发布')
     } else {
-      ElMessage.warning(`配置预检发现 ${response.data.simulation?.blockingIssues.length ?? 0} 个阻断项`)
+      notify.warning(`配置预检发现 ${response.data.simulation?.blockingIssues.length ?? 0} 个阻断项`)
     }
   } catch (error) {
     showFlowIssue({
@@ -2925,7 +2956,7 @@ async function publishBlueprint() {
   const blueprint = canonicalBlueprint.value
   if (!blueprint || !blueprint.simulation?.safe) return
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `将发布 ${blueprint.factoryName} 的蓝图 v${blueprint.version}。本动作只固化不可变快照，不应用配置、不发布 Workflow。${modulesDraftPending.value ? '有已写入但还没应用的模块草稿：发布之后这一版不能再应用模块配置，请先取消，在上方「配置应用」完成后再发布。' : ''}`,
       `发布 Factory Blueprint — ${blueprint.factoryId}`,
       { type: 'warning', confirmButtonText: '确认发布蓝图', cancelButtonText: '再看看' },
@@ -2940,7 +2971,7 @@ async function publishBlueprint() {
       factoryId.value, blueprint.id, operationPayload('PUBLISH'))
     canonicalBlueprint.value = response.data
     operationKeys.delete('PUBLISH')
-    ElMessage.success('蓝图不可变版本已发布；工厂配置与 Workflow 尚未应用')
+    notify.success('蓝图不可变版本已发布；工厂配置与 Workflow 尚未应用')
   } catch (error) {
     showFlowIssue({
       title: '蓝图版本没有确认发布', detail: errorMessage(error),
@@ -2980,7 +3011,7 @@ async function restart() {
   const remaining = progress.value?.remaining ?? 0
   if (sessionId.value || canonicalBlueprint.value) {
     try {
-      await ElMessageBox.confirm(
+      await confirmBox(
         `当前访谈已确认 ${answered} 项、还剩 ${remaining} 项。重新开始会创建新访谈版本，当前未完成会话将不再继续；已确认的资料会沿用到新版本（不会被清掉），已保存的蓝图也不会被删除。`,
         `重新开始 ${factoryName.value || factoryId.value} 的建厂访谈？`,
         {
@@ -3113,7 +3144,7 @@ async function returnToRecoveredConversation() {
       canonicalViewReady.value = false
       step.value = 0
       clearFlowIssue()
-      ElMessage.closeAll()
+      toast.clear()
     },
     onError: (error) => {
       // The canonical view is still the last identity-checked view, so keep it
@@ -3264,7 +3295,7 @@ async function hydrateRecoverableConversation(): Promise<'recovered' | 'empty' |
     // 既然服务端已经成功恢复了更新的权威会话，就关闭过期 toast 和旧蓝图的
     // 内联读取错误，避免它们在 390px 下压住当前问题或继续泄露旧 sessionId。
     clearFlowIssue()
-    ElMessage.closeAll()
+    toast.clear()
     draft.value = recoveredDraft
     step.value = 0
     return 'recovered'
@@ -3375,18 +3406,18 @@ onBeforeUnmount(() => {
 .unclass-note { line-height: 1.6; }
 .unclass-list { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 8px; }
 .unclass-item { font-size: 12px; }
-.unclass-item em { color: var(--el-text-color-secondary); font-style: normal; margin-left: 4px; }
+.unclass-item em { color: var(--cs-muted); font-style: normal; margin-left: 4px; }
 
 .alerts-block {
   margin-top: 16px;
   padding: 12px 14px;
-  border: 1px solid var(--el-border-color-light);
+  border: 1px solid var(--cs-border);
   border-radius: 6px;
 }
 .inline-preference-block { background: #fff; }
 .preference-disclosure {
   margin-top: 12px;
-  border: 1px solid var(--el-border-color-light);
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
   background: #fff;
 }
@@ -3404,11 +3435,11 @@ onBeforeUnmount(() => {
 .preference-disclosure summary > span { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
 .preference-disclosure summary strong { color: #1a2332; font-size: 13px; }
 .preference-disclosure summary small { overflow: hidden; color: #7a8599; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.preference-disclosure[open] summary { border-bottom: 1px solid var(--el-border-color-lighter); }
+.preference-disclosure[open] summary { border-bottom: 1px solid var(--cs-border); }
 .preference-disclosure .alerts-block { margin-top: 0; border: 0; }
 .alerts-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .alerts-title { font-weight: 600; }
-.alerts-note { color: var(--el-text-color-secondary); font-size: 12px; }
+.alerts-note { color: var(--cs-muted); font-size: 12px; }
 .alert-row {
   display: flex;
   align-items: center;
@@ -3416,12 +3447,12 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   padding: 6px 0;
 }
-.alert-row + .alert-row { border-top: 1px solid var(--el-border-color-lighter); }
+.alert-row + .alert-row { border-top: 1px solid var(--cs-border); }
 .alert-check { flex: 0 0 auto; min-width: 108px; }
-.alert-detail { color: var(--el-text-color-regular); font-size: 13px; flex: 1 1 240px; }
+.alert-detail { color: var(--cs-muted); font-size: 13px; flex: 1 1 240px; }
 .alert-amount { width: 120px; }
-.alert-unit { color: var(--el-text-color-secondary); font-size: 12px; }
-.alert-warn { color: var(--el-color-warning); font-size: 12px; }
+.alert-unit { color: var(--cs-muted); font-size: 12px; }
+.alert-warn { color: var(--cs-warning); font-size: 12px; }
 
 .reconciliation { margin-top: 18px; padding: 16px; border: 1px solid #c8d6e3; border-radius: 12px; background: #f8fafc; }
 .reconciliation-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
@@ -3500,9 +3531,9 @@ onBeforeUnmount(() => {
 .question-field { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
 .question-field > span { color: #1a2332; font-size: 13px; font-weight: 600; }
 .question-field > small { min-height: 30px; color: #7a8599; font-size: 11px; line-height: 1.4; }
-.question-field > .el-tag { align-self: flex-start; }
+.question-field > .question-tag { align-self: flex-start; }
 .count-quick-options { display: flex; flex-wrap: wrap; gap: 6px; }
-.count-quick-options .el-button { min-width: 42px; min-height: 36px; margin-left: 0; }
+.count-quick-options :deep(button) { min-width: 42px; min-height: 36px; margin-left: 0; }
 .step-count-more { display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid #d7e3ef; border-radius: 10px; background: #f4f6f9; }
 .direct-count-more { margin: 0 14px 14px; }
 .progress-change-notice { display: flex; flex-direction: column; gap: 3px; margin: -6px 0 16px; padding: 10px 12px; border-left: 3px solid #1b65a8; border-radius: 0 10px 10px 0; background: #eef5fb; color: #1a2332; }
@@ -3525,7 +3556,6 @@ onBeforeUnmount(() => {
 }
 @media (max-width: 1200px) { .split { grid-template-columns: 1fr; } }
 
-.talk-card :deep(.el-card__body) { display: flex; flex-direction: column; gap: 12px; padding: 0; }
 .conversation-context {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding: 14px 18px; border-bottom: 1px solid #edf2f7; background: #f8fafc;
@@ -3586,8 +3616,8 @@ onBeforeUnmount(() => {
 .composer { display: flex; gap: 8px; align-items: flex-end; }
 /* 枚举题下面那一行「都不是就自己说」—— 视觉上比按钮弱, 让选项仍是主入口 */
 .choice-composer { margin-top: 8px; }
-.choice-composer-tip { color: #909399; font-size: 12px; align-self: center; white-space: nowrap; }
-.composer :deep(.el-textarea) { flex: 1; }
+.choice-composer-tip { color: var(--cs-muted); font-size: 12px; align-self: center; white-space: nowrap; }
+.composer .composer-input { flex: 1; }
 
 .inference-summary {
   display: flex; align-items: center; justify-content: space-between; gap: 18px;
@@ -3605,7 +3635,7 @@ onBeforeUnmount(() => {
 .draft-intent-head p { margin: 6px 0 0; color: #66758a; font-size: 12px; line-height: 1.55; }
 .draft-intent-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; margin-top: 14px; }
 .draft-intent-option { display: flex; min-height: 52px; align-items: flex-start; margin: 0; padding: 9px 10px; border: 1px solid #dbe5ee; border-radius: 8px; background: #fff; }
-.draft-intent-option :deep(.el-checkbox__label) { display: flex; min-width: 0; flex-direction: column; gap: 3px; white-space: normal; line-height: 1.35; }
+.draft-intent-option :deep([data-slot="label"]) { display: flex; min-width: 0; flex-direction: column; gap: 3px; white-space: normal; line-height: 1.35; }
 .draft-intent-option small { color: #7a8599; font-size: 11px; line-height: 1.4; }
 .draft-intent-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; color: #66758a; font-size: 12px; }
 .saved-canonical-callout, .canonical-view-callout {
@@ -3664,7 +3694,7 @@ onBeforeUnmount(() => {
 .workflow-next-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .workflow-next-head p { margin: 5px 0 0; color: #6b5b35; font-size: 12px; line-height: 1.55; }
 .workflow-next-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.workflow-next-list .el-button { margin-left: 0; }
+.workflow-next-list :deep(button) { margin-left: 0; }
 .closeout-rail { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 880px; margin: 0 auto 18px; }
 .closeout-step { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid #dfe6ed; border-radius: 10px; background: #f8fafc; color: #7a8599; text-align: left; }
 .closeout-step > span { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 8px; background: #e9eef3; font-size: 12px; font-weight: 800; }
@@ -3698,22 +3728,22 @@ onBeforeUnmount(() => {
 .mt16 { margin-top: 16px; }
 
 /* 当前提问区 —— 题面/提示/建议 */
-.asking { padding: 12px 14px; border-top: 1px solid var(--el-border-color-lighter); }
+.asking { padding: 12px 14px; border-top: 1px solid var(--cs-border); }
 .asking-head { display: flex; align-items: center; gap: 8px; }
 .asking-label { font-weight: 600; font-size: 15px; }
-.asking-hint { margin-top: 4px; color: var(--el-text-color-secondary); font-size: 13px; line-height: 1.6; }
+.asking-hint { margin-top: 4px; color: var(--cs-muted); font-size: 13px; line-height: 1.6; }
 .suggest {
   margin-top: 10px; padding: 8px 10px; display: flex; align-items: center; gap: 10px;
-  background: var(--el-fill-color-light); border-radius: 6px;
+  background: var(--cs-surface-subtle); border-radius: 6px;
 }
 .suggest-text { flex: 1; font-size: 13px; line-height: 1.5; }
 .suggest-tag {
   display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 3px;
-  background: var(--el-color-primary-light-8); color: var(--el-color-primary); font-size: 12px;
+  background: var(--cs-primary-soft); color: var(--cs-primary); font-size: 12px;
 }
 /* 枚举题: 按钮换行铺开, 不用下拉 —— 选项少的时候下拉多一次点击 */
 .options { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 14px; }
-.options .el-button { margin-left: 0; }
+.options :deep(button) { margin-left: 0; }
 .unresolved-decision { border-color: #ead9ad; background: #fffaf0; }
 
 /* 平台建议流程 */
@@ -3729,12 +3759,12 @@ onBeforeUnmount(() => {
 .progress-disclosure > summary small { color: #7a8599; font-size: 11px; line-height: 1.45; }
 .progress-disclosure[open] > summary { border-bottom: 1px solid #e8edf2; }
 .progress-disclosure-body { padding: 12px; }
-.caseref { margin-bottom: 14px; padding: 10px 12px; background: var(--el-fill-color-lighter); border-radius: 6px; }
+.caseref { margin-bottom: 14px; padding: 10px 12px; background: var(--cs-surface-subtle); border-radius: 6px; }
 .caseref-head { font-weight: 600; font-size: 13px; margin-bottom: 6px; }
-.caseref-src { margin-left: 8px; font-weight: 400; color: var(--el-text-color-secondary); font-size: 12px; }
+.caseref-src { margin-left: 8px; font-weight: 400; color: var(--cs-muted); font-size: 12px; }
 .caseref-steps { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.9; }
-.caseref-io { margin-left: 8px; color: var(--el-text-color-secondary); font-size: 12px; }
-.ck-more { padding-left: 26px; color: var(--el-text-color-secondary); font-size: 12px; }
+.caseref-io { margin-left: 8px; color: var(--cs-muted); font-size: 12px; }
+.ck-more { padding-left: 26px; color: var(--cs-muted); font-size: 12px; }
 
 @keyframes turn-enter {
   from { opacity: 0; transform: translateY(8px); }
@@ -3772,27 +3802,27 @@ onBeforeUnmount(() => {
   .turn .av, .active-question-turn > .av { width: 25px; height: 25px; border-radius: 7px; font-size: 10px; }
   .structured-bubble { padding: 12px; }
   .suggestion-prefill { align-items: stretch; flex-direction: column; gap: 8px; padding: 12px; }
-  .suggestion-prefill .el-tag { align-self: flex-start; }
+  .suggestion-prefill .suggestion-prefill-tag { align-self: flex-start; }
   .active-question-turn { padding: 0 12px 12px; }
   .expert-review-title { align-items: flex-start; flex-direction: column; gap: 2px; }
   .questionnaire-actions, .reconciliation-head, .workflow-next-head, .next-best-action { align-items: stretch; flex-direction: column; }
-  .questionnaire-actions .el-button { width: 100%; }
+  .questionnaire-actions :deep(button) { width: 100%; }
   .draft-intent-head, .draft-intent-actions { align-items: stretch; flex-direction: column; }
   .draft-intent-grid { grid-template-columns: 1fr; }
-  .draft-intent-actions .el-button { width: 100%; }
+  .draft-intent-actions :deep(button) { width: 100%; }
   .saved-canonical-callout, .canonical-view-callout { align-items: stretch; flex-direction: column; margin: 12px; }
-  .saved-canonical-callout .el-button, .canonical-view-callout .el-button { width: 100%; }
+  .saved-canonical-callout :deep(button), .canonical-view-callout :deep(button) { width: 100%; }
   .issue-fix { grid-template-columns: 1fr; }
   .composer { align-items: stretch; flex-direction: column; }
   .step-count-more { align-items: stretch; flex-direction: column; }
-  .step-count-more :deep(.el-input-number), .step-count-more .el-button { width: 100%; }
+  .step-count-more > :deep(*), .step-count-more :deep(button) { width: 100%; }
   .choice-composer-tip { white-space: normal; }
   .picker-select { min-width: 0; width: 100%; }
   .operation-stage, .flow-issue { grid-template-columns: 1fr; }
   .operation-spinner { display: none; }
   .questionnaire-handoff { align-items: flex-start; flex-direction: column; }
-  .next-best-action .el-button, .flow-issue .el-button { width: 100%; }
-  .steps :deep(.el-step__description) { display: none; }
+  .next-best-action :deep(button), .flow-issue :deep(button) { width: 100%; }
+  .steps :deep([data-slot="description"]) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   :global(html) { scroll-behavior: auto !important; }

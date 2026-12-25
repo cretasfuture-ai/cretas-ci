@@ -2,15 +2,14 @@
 import { ListColumnSelector, useBusinessTableColumns } from '@/components/list';
 import { CompatTable, CompatTableColumn } from '@/components/compat';
 import { CompatAlert, CompatButton, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatEmpty, CompatForm, CompatFormItem, CompatInput, CompatInputNumber, CompatOption, CompatPagination, CompatSelect, CompatTag, CompatTooltip } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useProductionFeedback } from '../productionFeedback';
+const { notify, confirmBox, promptBox } = useProductionFeedback();
 
 import { ref, computed, onMounted, onUnmounted, onActivated, onDeactivated } from 'vue';
 import { displayProcessUnit } from '@/utils/processSheetUnits';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 
-import { Check, Close, Refresh } from '@element-plus/icons-vue';
 import { handleCatchError, getErrorMessage } from '@/utils/errorToast';
 import {
   getPendingApprovals, approveReport, rejectReport, batchApproveReports,
@@ -96,7 +95,7 @@ function openCorrection(row: CorrectableReportItem) {
 async function submitCorrection() {
   if (!factoryId.value || !correctionTarget.value || correctionSubmitting.value) return;
   if (!correctionForm.value.reason.trim()) {
-    ElMessage.warning(t('production.approval_list.message_7ac6b01889ff'));
+    notify.warning(t('production.approval_list.message_7ac6b01889ff'));
     return;
   }
   correctionSubmitting.value = true;
@@ -106,7 +105,7 @@ async function submitCorrection() {
       reason: correctionForm.value.reason.trim(),
       notes: correctionForm.value.notes.trim(),
     });
-    ElMessage.success(t('production.approval_list.message_b629dd43bf08'));
+    notify.success(t('production.approval_list.message_b629dd43bf08'));
     correctionDialogVisible.value = false;
     await Promise.all([loadCorrectableReports(), loadData()]);
   } catch (error) {
@@ -292,19 +291,19 @@ async function confirmApprove() {
   approveSubmitting.value = true;
   try {
     await approveReport(factoryId.value, row.id);
-    ElMessage.success(t('production.approval_list.message_3fa9b684903a'));
+    notify.success(t('production.approval_list.message_3fa9b684903a'));
     approveDialogVisible.value = false;
     approveTargetRow.value = null;
     loadData();
   } catch (e) {
     // R26 P1 (qa-prompt v2.4 Rule 7+8 real-window finding): pre-fix this catch
-    // unconditionally fired ElMessage.error('审批失败') on top of axios interceptor's
+    // unconditionally fired notify.error('审批失败') on top of axios interceptor's
     // rich actionHint toast → user saw BOTH "审批失败" + "请刷新报工列表查看最新审批状态".
     // Per R24 follow-up pattern: skip fallback when interceptor handled (rich error
     // identifiable by err.actionHint OR err.status === 409 — both routes axios already toasted).
     const err = e as { status?: number; actionHint?: string | null } | undefined;
     if (!err || (err.status !== 409 && !err.actionHint)) {
-      ElMessage.error(t('production.approval_list.message_b3aff95e48b0'));
+      notify.error(t('production.approval_list.message_b3aff95e48b0'));
     }
     // R26 follow-up (reviewer #16 concern #4): only reload on 409 (already-processed
     // race — backend state diverged from UI cache). On 502/network error, loadData()
@@ -325,7 +324,7 @@ function cancelApprove() {
   approveTargetRow.value = null;
 }
 
-// C-OPINION-1: 弹框 state + pending row reference (替代 ElMessageBox.prompt)
+// C-OPINION-1: 弹框 state + pending row reference (替代 promptBox)
 const rejectDialogVisible = ref(false);
 const rejectTargetRow = ref<ApprovalItem | null>(null);
 
@@ -340,7 +339,7 @@ async function handleRejectConfirm(reason: string) {
   if (!factoryId.value || !row) return;
   try {
     await rejectReport(factoryId.value, row.id, reason);
-    ElMessage.success(t('production.approval_list.message_4dbcdec8693b'));
+    notify.success(t('production.approval_list.message_4dbcdec8693b'));
     loadData();
   } catch (e) {
     // Interceptor shows specific toast; dedupe fallback
@@ -350,7 +349,7 @@ async function handleRejectConfirm(reason: string) {
   }
 }
 
-// Rule 4 幂等 UX 层: 批量确认本身已由 ElMessageBox.confirm 挡下误点; batchApproveSubmitting
+// Rule 4 幂等 UX 层: 批量确认本身已由 confirmBox 挡下误点; batchApproveSubmitting
 // 额外防"确认对话框关闭动画期间"的第二次点击(慢网络下 el-dialog 的关闭过渡可能让按钮短暂
 // 仍可点击)。
 const batchApproveSubmitting = ref(false);
@@ -358,14 +357,14 @@ const batchApproveSubmitting = ref(false);
 async function handleBatchApprove() {
   if (!factoryId.value || selectedIds.value.length === 0 || batchApproveSubmitting.value) return;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('production.approval_list.display_3dac3e4710df', { count: selectedIds.value.length }),
       t('production.approval_list.message_17c3c6de31fa'),
       { type: 'warning', confirmButtonText: t('production.approval_list.confirmbuttontext_313c1f19a2a5'), cancelButtonText: t('production.approval_list.cancelbuttontext_2cd0f3be8738') }
     );
     batchApproveSubmitting.value = true;
     await batchApproveReports(factoryId.value, selectedIds.value);
-    ElMessage.success(t('production.approval_list.display_e8a8131e6d84', { count: selectedIds.value.length }));
+    notify.success(t('production.approval_list.display_e8a8131e6d84', { count: selectedIds.value.length }));
     selectedIds.value = [];
     loadData();
   } catch (e) {
@@ -373,7 +372,7 @@ async function handleBatchApprove() {
     // R26 P1: skip fallback when interceptor handled rich error (same gate as handleApprove).
     const err = e as { status?: number; actionHint?: string | null } | undefined;
     if (!err || (err.status !== 409 && !err.actionHint)) {
-      ElMessage.error(t('production.approval_list.message_2e6dece58e41'));
+      notify.error(t('production.approval_list.message_2e6dece58e41'));
     }
     // R26 follow-up (reviewer #16 concern #4): only reload on 409 race.
     if (err?.status === 409) loadData();
@@ -624,7 +623,7 @@ const { visibleKeys: approvalTableDisplayKeys, columns: approvalTableDisplayColu
           <CompatButton
             v-if="canApproveReports && selectedIds.length > 0"
             type="success"
-            :icon="Check"
+            icon="i-lucide-check"
             :loading="batchApproveSubmitting"
             :disabled="batchApproveSubmitting"
             @click="handleBatchApprove"
@@ -657,7 +656,7 @@ const { visibleKeys: approvalTableDisplayKeys, columns: approvalTableDisplayColu
             <h3>{{ t('production.approval_list.text_286501acb544') }}</h3>
             <p>{{ t('production.approval_list.text_fff1b360cd6c') }}</p>
           </div>
-          <CompatButton :icon="Refresh" :loading="correctionLoading" @click="loadCorrectableReports">{{ t('production.approval_list.action_686aac5a5518') }}</CompatButton>
+          <CompatButton icon="i-lucide-refresh-cw" :loading="correctionLoading" @click="loadCorrectableReports">{{ t('production.approval_list.action_686aac5a5518') }}</CompatButton>
         </div>
       </template>
       <CompatAlert
@@ -762,7 +761,7 @@ const { visibleKeys: approvalTableDisplayKeys, columns: approvalTableDisplayColu
         <CompatSelect v-model="filterProcessCategory" :placeholder="t('production.approval_list.placeholder_814c40af3839')" clearable style="width: 140px" @change="handleFilterChange">
           <CompatOption v-for="cat in processCategoryOptions" :key="cat" :label="cat" :value="cat" />
         </CompatSelect>
-        <CompatButton :icon="Refresh" @click="handleFilterReset">{{ t('production.approval_list.action_cb5d682bac3d') }}</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleFilterReset">{{ t('production.approval_list.action_cb5d682bac3d') }}</CompatButton>
       </div>
 
       <div class="mb-2 flex justify-end">
@@ -935,13 +934,13 @@ const { visibleKeys: approvalTableDisplayKeys, columns: approvalTableDisplayColu
               type="success"
               text
               size="small"
-              :icon="Check"
+              icon="i-lucide-check"
               :disabled="approveSubmitting && approveTargetRow?.id === row.id"
               @click="handleApprove(row)"
             >
               {{ t('production.approval_list.action_1e9f2561b7cf') }}
             </CompatButton>
-            <CompatButton type="danger" text size="small" :icon="Close" @click="handleReject(row)">
+            <CompatButton type="danger" text size="small" icon="i-lucide-x" @click="handleReject(row)">
               {{ t('production.approval_list.action_089e6ed3f55f') }}
             </CompatButton>
           </template>

@@ -71,8 +71,8 @@ describe('process reporting information architecture', () => {
   });
 
   it('uses table as the default business view while preserving the explicit card alternative', () => {
-    expect(sheetSource).toContain("{ label: '表格', value: 'grid' }");
-    expect(sheetSource).toContain("{ label: '卡片', value: 'card' }");
+    expect(sheetSource).toContain('value="grid">表格</CompatRadioButton>');
+    expect(sheetSource).toContain('value="card">卡片</CompatRadioButton>');
     expect(sheetSource).toContain('initialProcessSheetViewMode(savedView)');
   });
 });

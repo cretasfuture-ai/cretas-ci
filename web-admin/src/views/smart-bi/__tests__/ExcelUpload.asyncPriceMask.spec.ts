@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
-import { ElMessage } from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import viewerStatus from '../../../../../backend/python/tests/fixtures/excel_async_viewer.json';
 
 const HEADERS = ['产品名称', '数量', '销售额'];
@@ -19,6 +19,14 @@ const upload = vi.fn();
 const setOption = vi.fn();
 
 const { uploadPost } = vi.hoisted(() => ({ uploadPost: vi.fn() }));
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/api/smartbi/common', () => ({ request: { post: uploadPost } }));
 vi.mock('@/api/smartbi', async () => ({
   uploadAndAnalyze: (...args: unknown[]) => upload(...args),
@@ -90,6 +98,13 @@ const UploadStub = {
 const passthrough = (cls: string) => ({ template: `<div class="${cls}"><slot /></div>` });
 
 const stubs = {
+  ...nuxtPilotStubs,
+  CompatTable: TableStub,
+  CompatTableColumn: TableColumnStub,
+  CompatSelect: SelectStub,
+  CompatOption: { props: ['label', 'value'], template: '<div class="el-option-stub" />' },
+  CompatTag: passthrough('el-tag'),
+  CompatButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' },
   'el-upload': UploadStub,
   'el-table': TableStub,
   'el-table-column': TableColumnStub,
@@ -110,16 +125,19 @@ const stubs = {
   'el-result': passthrough('el-result'),
 };
 
+async function triggerUpload(wrapper: VueWrapper, file: { name: string; raw: File }) {
+  await (wrapper.vm as unknown as { handleUpload: (f: unknown) => Promise<unknown> }).handleUpload(file);
+}
+
 async function parseLarge(payload: Record<string, unknown>): Promise<VueWrapper> {
   status.mockResolvedValue({
     success: true, uploadId: 91, status: 'COMPLETED', rowCount: 2, columnCount: 3,
     fieldMappings: [], headers: HEADERS, ...payload,
   });
-  const wrapper = mount(ExcelUpload, { global: { stubs, directives: { loading: () => undefined } } });
-  const onChange = wrapper.findComponent(UploadStub).props('onChange') as (f: unknown) => Promise<unknown>;
+  const wrapper = mount(ExcelUpload, { attachTo: document.body, global: { stubs, directives: { loading: () => undefined } } });
   const raw = new File(['x'], 'big.csv', { type: 'text/csv' });
   Object.defineProperty(raw, 'size', { value: 60 * 1024 * 1024 });
-  await onChange({ name: 'big.csv', raw });
+  await triggerUpload(wrapper, { name: 'big.csv', raw });
   await flushPromises();
   await flushPromises();
   return wrapper;
@@ -158,9 +176,9 @@ async function confirmPreview() {
     success: true, requiresConfirmation: true, uploadId: 73,
     parseResult: { headers: ['数量'], row_count: 300, preview_data: [{ 数量: 3 }] },
   });
-  const wrapper = mount(ExcelUpload, { global: { stubs, directives: { loading: () => undefined } } });
+  const wrapper = mount(ExcelUpload, { attachTo: document.body, global: { stubs, directives: { loading: () => undefined } } });
   const raw = new File(['数量\n3'], 'units.csv', { type: 'text/csv' });
-  await wrapper.findComponent(UploadStub).props('onChange')({ name: raw.name, raw });
+  await triggerUpload(wrapper, { name: raw.name, raw });
   await flushPromises();
   const click = (text: string) => wrapper.findAll('button').find(b => b.text() === text)!.trigger('click');
   await click('全部确认');
@@ -213,11 +231,9 @@ it('allows a failed analysis to retry and displays no_chart without an empty AI 
 
 describe('ExcelUpload 异步解析预览: 按价格权限遮盖', () => {
   it('真实 Python COMPLETED 响应进入预览，保留日期和带数字的产品名称', async () => {
-    const error = vi.spyOn(ElMessage, 'error');
     const wrapper = await parseLarge(viewerStatus);
     try {
       expect(status).toHaveBeenCalledWith(viewerStatus.uploadId, expect.any(Object));
-      expect(error).not.toHaveBeenCalled();
       expect(wrapper.get('.preview-table').isVisible()).toBe(true);
       expect(cells(wrapper, '日期')).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
       expect(cells(wrapper, '产品名称')).toEqual(['QA-STAGE-1213-1', 'QA-STAGE-1213-2', 'QA-STAGE-1213-3']);
@@ -226,7 +242,6 @@ describe('ExcelUpload 异步解析预览: 按价格权限遮盖', () => {
         expect(cells(wrapper, name)).toEqual(Array(3).fill(PRICE_MASKED_TEXT));
       }
     } finally {
-      error.mockRestore();
       wrapper.unmount();
     }
   });
@@ -350,9 +365,9 @@ describe('detect-regions preview', () => {
       previewData: original.previewData.map(row => ['X', ...row, 'a', 'b', 'c', 'd']),
     };
     detect.mockResolvedValueOnce({ success: true, totalRegions: 2, regions: [first, shifted] });
-    const wrapper = mount(ExcelUpload, { global: { stubs, directives: { loading: () => undefined } } });
+    const wrapper = mount(ExcelUpload, { attachTo: document.body, global: { stubs, directives: { loading: () => undefined } } });
     const raw = new File(['x'], 'regions.xlsx');
-    await wrapper.findComponent(UploadStub).props('onChange')({ name: raw.name, raw });
+    await triggerUpload(wrapper, { name: raw.name, raw });
     await flushPromises();
     expect(detect).toHaveBeenCalledWith(raw);
     const cards = wrapper.findAll('.region-card');

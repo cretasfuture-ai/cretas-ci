@@ -7,46 +7,46 @@
 <template>
   <div class="logs-list">
     <div class="filter-bar">
-      <el-input
+      <CompatInput
         v-model="filterEntityId"
         placeholder="按业务实体 ID 过滤 (SO line ID)"
         clearable
         style="width: 280px"
       />
-      <el-button type="primary" @click="loadLogs">查询</el-button>
-      <el-button @click="onClearFilter">清空过滤</el-button>
+      <CompatButton type="primary" @click="loadLogs">查询</CompatButton>
+      <CompatButton @click="onClearFilter">清空过滤</CompatButton>
     </div>
 
-    <el-table :data="logs" v-loading="loading" border size="small" style="margin-top: 12px">
-      <el-table-column prop="appliedAt" label="应用时间" width="160">
+    <CompatTable :data="logs" :loading="loading" border size="small" style="margin-top: 12px">
+      <CompatTableColumn prop="appliedAt" label="应用时间" width="160">
         <template #default="{ row }">
           <span>{{ formatDate(row.appliedAt) }}</span>
         </template>
-      </el-table-column>
-      <el-table-column prop="businessEntityType" label="实体类型" width="100" />
-      <el-table-column prop="businessEntityId" label="实体 ID" width="180" show-overflow-tooltip />
-      <el-table-column label="原价" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn prop="businessEntityType" label="实体类型" width="100" />
+      <CompatTableColumn prop="businessEntityId" label="实体 ID" width="180" show-overflow-tooltip />
+      <CompatTableColumn label="原价" width="100">
         <template #default="{ row }">
           ¥{{ Number(row.originalPrice).toFixed(2) }}
         </template>
-      </el-table-column>
-      <el-table-column label="最终价" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn label="最终价" width="100">
         <template #default="{ row }">
           <span class="final-price">¥{{ Number(row.finalPrice).toFixed(2) }}</span>
         </template>
-      </el-table-column>
-      <el-table-column label="折扣" width="100">
+      </CompatTableColumn>
+      <CompatTableColumn label="折扣" width="100">
         <template #default="{ row }">
           <span class="discount">- ¥{{ Number(row.discount).toFixed(2) }}</span>
         </template>
-      </el-table-column>
-      <el-table-column label="应用策略" min-width="240">
+      </CompatTableColumn>
+      <CompatTableColumn label="应用策略" min-width="240">
         <template #default="{ row }">
           <div v-if="!row.appliedStrategies || row.appliedStrategies.length === 0" class="empty-strategies">
             (未应用任何策略)
           </div>
           <div v-else class="applied-tags">
-            <el-tag
+            <CompatTag
               v-for="(s, idx) in row.appliedStrategies"
               :key="idx"
               size="small"
@@ -54,14 +54,14 @@
               style="margin-right: 4px"
             >
               {{ s.strategyCode || s.strategyId }} ({{ s.type }})
-            </el-tag>
+            </CompatTag>
           </div>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
     <div class="pagination">
-      <el-pagination
+      <CompatPagination
         v-model:current-page="currentPage"
         v-model:page-size="pageSize"
         :total="totalElements"
@@ -77,6 +77,14 @@
 
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue';
+import {
+  CompatInput,
+  CompatButton,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatPagination,
+} from '@/components/compat';
 import { listLogs, type PricingApplicationLog } from '@/api/pricingStrategyApi';
 
 const props = defineProps<{
@@ -153,14 +161,14 @@ onMounted(() => {
   align-items: center;
 }
 .final-price {
-  color: var(--el-color-success);
+  color: var(--cs-success);
   font-weight: 600;
 }
 .discount {
-  color: var(--el-color-warning);
+  color: var(--cs-warning);
 }
 .empty-strategies {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-style: italic;
   font-size: 12px;
 }

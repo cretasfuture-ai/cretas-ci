@@ -3,8 +3,13 @@ import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 import { ref, computed, watch } from 'vue';
 import { sameUnit } from '@/utils/unitPricing';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Delete, Check, Warning, ArrowDown, ArrowRight, Clock, Loading, QuestionFilled } from '@element-plus/icons-vue';
+import {
+  CompatAlert, CompatButton, CompatCheckbox, CompatDatePicker, CompatDialog, CompatEmpty,
+  CompatIcon, CompatInput, CompatInputNumber, CompatLink, CompatOption, CompatOptionGroup,
+  CompatSelect, CompatTag, CompatTimeline, CompatTimelineItem, CompatTooltip,
+} from '@/components/compat';
+import { useProductionFeedback } from '../../productionFeedback';
+const { notify, confirmBox } = useProductionFeedback();
 import {
   saveDraftRow, submitRow, deleteRow, getAvailableRawBatches, getRowHistory, getSemiFinishedInventory,
   getFinishedGoodsInventory,
@@ -685,7 +690,7 @@ async function ensureConsumableWarehouseIds(): Promise<string[] | null> {
   const warehouses = Array.isArray(resp.data) ? resp.data : [];
   const ids = pickConsumableWarehouseIds(warehouses);
   if (ids.length === 0) {
-    ElMessage.error(t('production.process_data_table.text_ba7b6001587f'));
+    notify.error(t('production.process_data_table.text_ba7b6001587f'));
     return null;
   }
   consumableWarehouseIds.value = ids;
@@ -732,7 +737,7 @@ async function loadRawBatches() {
   } catch (err) {
     if (seq !== rawBatchLoadSeq) return;
     rawBatchOptions.value = [];
-    ElMessage.error(err instanceof Error ? err.message : t('production.process_data_table.text_ef0f35dcbab0'));
+    notify.error(err instanceof Error ? err.message : t('production.process_data_table.text_ef0f35dcbab0'));
   } finally {
     if (seq === rawBatchLoadSeq) rawBatchLoading.value = false;
   }
@@ -1353,7 +1358,7 @@ watch(
 
 function addRow() {
   if (addRowBlockedReason.value) {
-    ElMessage({ message: addRowBlockedReason.value, type: 'warning', duration: 0, showClose: true });
+    notify.warning({ message: addRowBlockedReason.value, duration: 0, showClose: true });
     return;
   }
   rows.value.push(blankRow());
@@ -1682,7 +1687,7 @@ async function saveSpec(): Promise<void> {
   const draft = specDialog.value;
   if (!draft.productTypeId) return;
   if (draft.gramsPerUnit == null || draft.gramsPerUnit <= 0) {
-    ElMessage.warning(t('production.process_data_table.text_d6da624b6f19'));
+    notify.warning(t('production.process_data_table.text_d6da624b6f19'));
     return;
   }
   draft.saving = true;
@@ -1696,10 +1701,10 @@ async function saveSpec(): Promise<void> {
         if (line.productTypeId === draft.productTypeId) line.gramsPerUnit = draft.gramsPerUnit;
       });
     });
-    ElMessage.success(t('production.process_data_table.text_6d52c9b24756', { value1: String(draft.materialName), value2: String(draft.unit) }));
+    notify.success(t('production.process_data_table.text_6d52c9b24756', { value1: String(draft.materialName), value2: String(draft.unit) }));
     draft.visible = false;
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : t('production.process_data_table.text_6309a3bb5ba4'));
+    notify.error(error instanceof Error ? error.message : t('production.process_data_table.text_6309a3bb5ba4'));
   } finally {
     draft.saving = false;
   }
@@ -2599,7 +2604,7 @@ async function handleSave(row: SheetRow, action: 'draft' | 'submit') {
   if (reason) {
     if (action === 'submit') row.blockingMessage = reason;
     // 防呆 4位一体: type:error (非 warning) + sticky (duration:0) + showClose + next-action 明示
-    ElMessage({ message: reason, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: reason, duration: 0, showClose: true });
     return;
   }
   let ccpReadings: CcpReading[] | null = null;
@@ -2615,7 +2620,7 @@ async function handleSave(row: SheetRow, action: 'draft' | 'submit') {
     const deviations = collectParamDeviations(enabledCustomFields.value, row.fields);
     if (deviations.length > 0) {
       try {
-        await ElMessageBox.confirm(
+        await confirmBox(
           [t('production.process_data_table.params_out_of_range_1179f6ae4b0f'), ...deviations.map((d) => `· ${d.text}`), '',
             t('production.process_data_table.params_confirm_actual_ed3621fd92b2')].join('\n'),
           t('production.process_data_table.text_7eb29346da04'),
@@ -2633,7 +2638,7 @@ async function handleSave(row: SheetRow, action: 'draft' | 'submit') {
     }
     if (isPortOutputMode.value) {
       try {
-        await ElMessageBox.confirm(formalSubmitSummary(row), t('production.process_data_table.text_d551b97183c8'), {
+        await confirmBox(formalSubmitSummary(row), t('production.process_data_table.text_d551b97183c8'), {
           confirmButtonText: t('production.process_data_table.text_1bc6ccd8e67c'),
           cancelButtonText: t('production.process_data_table.text_d2bd032084bf'),
           type: 'warning',
@@ -2672,15 +2677,13 @@ async function handleSave(row: SheetRow, action: 'draft' | 'submit') {
     const autoRework = (result?.reworkAutoDeductions ?? []).filter((d) => (d.drawnKg ?? 0) > 0);
     if (autoRework.length) {
       const total = autoRework.reduce((sum, d) => sum + Number(d.drawnKg || 0), 0);
-      ElMessage({
-        message: t('production.process_data_table.auto_rework_deduction_c809a69f1fd8', { total, details: autoRework.map((d) => d.inputRatioPercent + '%：' + d.batches.map((b) => b.batchNumber + ' ' + b.quantityKg + 'kg').join('、')).join('；') }),
-        type: 'info', duration: 8000, showClose: true,
-      });
+      notify.info({
+        message: t('production.process_data_table.auto_rework_deduction_c809a69f1fd8', { total, details: autoRework.map((d) => d.inputRatioPercent + '%：' + d.batches.map((b) => b.batchNumber + ' ' + b.quantityKg + 'kg').join('、')).join('；') }), duration: 8000, showClose: true });
     }
     if (result?.warnings?.length) {
-      ElMessage({ message: t('production.process_data_table.save_with_warnings_06155b907750', { status: t(action === 'draft' ? 'production.process_data_table.text_ed6341cbd511' : 'production.process_data_table.text_8b43ca28bf78'), warnings: result.warnings.join('; ') }), type: 'warning', duration: 0, showClose: true });
+      notify.warning({ message: t('production.process_data_table.save_with_warnings_06155b907750', { status: t(action === 'draft' ? 'production.process_data_table.text_ed6341cbd511' : 'production.process_data_table.text_8b43ca28bf78'), warnings: result.warnings.join('; ') }), duration: 0, showClose: true });
     } else {
-      ElMessage.success(`${action === 'draft' ? t('production.process_data_table.text_ed6341cbd511') : t('production.process_data_table.text_8b43ca28bf78')}${row.batchNumber ? ' — ' + row.batchNumber : ''}`);
+      notify.success(`${action === 'draft' ? t('production.process_data_table.text_ed6341cbd511') : t('production.process_data_table.text_8b43ca28bf78')}${row.batchNumber ? ' — ' + row.batchNumber : ''}`);
     }
     emit('row-saved', row.submissionStatus);
   } catch (e: unknown) {
@@ -2701,10 +2704,10 @@ async function handleSave(row: SheetRow, action: 'draft' | 'submit') {
     if (/该行已存在|并发提交/.test(msg)) {
       row.rowStatus = 'SAVED';
       row.submissionStatus = action === 'submit' ? 'SUBMITTED' : 'DRAFT';
-      ElMessage.success(action === 'submit' ? t('production.process_data_table.text_8b43ca28bf78') : t('production.process_data_table.text_ed6341cbd511'));
+      notify.success(action === 'submit' ? t('production.process_data_table.text_8b43ca28bf78') : t('production.process_data_table.text_ed6341cbd511'));
       emit('row-saved', row.submissionStatus);
     } else {
-      ElMessage({ message: msg, type: 'error', duration: 0, showClose: true });
+      notify.error({ message: msg, duration: 0, showClose: true });
     }
   } finally {
     row.saving = false;
@@ -2713,7 +2716,7 @@ async function handleSave(row: SheetRow, action: 'draft' | 'submit') {
 
 async function handleDelete(row: SheetRow) {
   if (isReadOnlyRow(row)) {
-    ElMessage({ message: t('production.process_data_table.text_d387ddae8753'), type: 'error', duration: 0, showClose: true });
+    notify.error({ message: t('production.process_data_table.text_d387ddae8753'), duration: 0, showClose: true });
     return;
   }
   if (row.rowStatus === 'UNSAVED') {
@@ -2721,7 +2724,7 @@ async function handleDelete(row: SheetRow) {
     return;
   }
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('production.process_data_table.delete_row_confirm_0a7ec0d05926', { batch: row.batchNumber ? t('production.process_data_table.delete_row_batch_550752cc27a0', { batch: row.batchNumber }) : '' }),
       t('production.process_data_table.text_fe43bc43c294'), { type: 'warning' }
     );
@@ -2742,7 +2745,7 @@ async function handleDelete(row: SheetRow) {
     emit('row-saved', null);
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : t('production.process_data_table.text_c228558cf257');
-    ElMessage({ message: msg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: msg, duration: 0, showClose: true });
   } finally {
     row.deleting = false;
   }
@@ -2781,7 +2784,7 @@ async function openHistory(row: SheetRow) {
     historyRows.value = resp.data || [];
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : t('production.process_data_table.text_c0f0f7eebb77');
-    ElMessage({ message: msg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: msg, duration: 0, showClose: true });
   } finally {
     historyLoading.value = false;
   }
@@ -3002,7 +3005,7 @@ async function loadFgOptions() {
     if (seq !== fgLoadSeq) return;
     fgOptions.value = [];
     // 非阻断: FG 投料是增量能力, 加载失败仅丢失该选项, 不影响 in-plan WIP / SFI 投料。
-    ElMessage({ message: err instanceof Error ? err.message : t('production.process_data_table.text_5f5bd6953cef'), type: 'warning', duration: 3000 });
+    notify.warning({ message: err instanceof Error ? err.message : t('production.process_data_table.text_5f5bd6953cef'), duration: 3000 });
   } finally {
     if (seq === fgLoadSeq) fgLoading.value = false;
   }
@@ -3033,7 +3036,7 @@ async function loadSfiOptions() {
     if (seq !== sfiLoadSeq) return;
     sfiOptions.value = [];
     // 非阻断: SFI 投料是增量能力, 加载失败仅丢失该选项, 不影响 in-plan 在制 WIP 投料。
-    ElMessage({ message: err instanceof Error ? err.message : t('production.process_data_table.text_e80d3b4dcb11'), type: 'warning', duration: 3000 });
+    notify.warning({ message: err instanceof Error ? err.message : t('production.process_data_table.text_e80d3b4dcb11'), duration: 3000 });
   } finally {
     if (seq === sfiLoadSeq) sfiLoading.value = false;
   }
@@ -3044,9 +3047,9 @@ async function loadSfiOptions() {
 // 过滤, 大厂仍可能有几百条同族在库批次), 低文化素质操作员被淹没。
 // 方案: 未搜索时只显示按生产日期倒序最近 N 条 (最可能用到的排前面); 打字搜索时
 // 对全量按下拉展示文案(品名/批号/日期)子串过滤。WIP(本计划在制半成品)本就计划域
-// 内很小, 不裁剪数量, 但同样纳入统一查询词过滤 (自定义 filter-method 会关闭 el-select
+// 内很小, 不裁剪数量, 但同样纳入统一查询词过滤 (自定义 filter-method 会关闭 select
 // 原生过滤, 三组都要手动过滤, 否则 WIP 组会变成"打字也不过滤"的倒退)。
-// 多个 el-select 实例(每行/每来源一个)共享同一个查询词 ref; 下拉打开时重置, 避免上一个
+// 多个 select 实例(每行/每来源一个)共享同一个查询词 ref; 下拉打开时重置, 避免上一个
 // 下拉的过滤态串到下一个实例。
 // -------------------------------------------------------------------------
 const BATCH_OPTION_DEFAULT_LIMIT = 30;
@@ -3496,7 +3499,7 @@ const timeLimitPanelRef = ref<InstanceType<typeof ProcessTimeLimitPanel> | null>
 // Bug 1 修复 (fix/process-entry-cache-and-blend-cost, F006 现场走查): 半成品(SFI)/成品(FG)/
 // 原料批次余量是全局共享的常驻库存 (可被任意其它 process tab 选作投料来源), 但上面的 watch
 // 只在本组件挂载 / (factoryId, processCode, productTypeId) 变化时加载一次 —— 逐工序对话框内
-// 各 process tab 的 ProcessDataTable 实例长期挂载不销毁 (el-tabs 只是切换可见性), 这三份 key
+// 各 process tab 的 ProcessDataTable 实例长期挂载不销毁 (tabs 只是切换可见性), 这三份 key
 // 此后永不再变, 于是 sfiOptions/fgOptions/rawBatchOptions 从首次加载后就再没刷新过。
 //
 // 若另一 tab 保存了一行改变这些余量的产出 (如 焯水 postSfiOutput 把 SFI 锚余量从
@@ -3528,7 +3531,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
          仅 workflowContext 非 null (workflow-activated 计划) 时渲染; legacy 计划该 prop 恒为
          null, 这块整体不出现, 不影响任何现有布局/行为。
          ==================================================================== -->
-    <el-alert
+    <CompatAlert
       v-if="workflowContext"
       class="sp-workflow-banner"
       type="info"
@@ -3542,17 +3545,17 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
         </span>
         <span v-else-if="workflowOutput">
           {{ t('production.process_data_table.planned_output_banner_273647587bb2', { product: workflowOutputLabel }) }}
-          <el-tag size="small" :type="workflowOutput.finished ? 'success' : 'warning'" style="margin-left:6px">
+          <CompatTag size="small" :type="workflowOutput.finished ? 'success' : 'warning'" style="margin-left:6px">
             {{ workflowOutput.finished ? t('production.process_data_table.text_55bf161cae0a') : t('production.process_data_table.text_763f1c2543bd') }}
-          </el-tag>
+          </CompatTag>
         </span>
         <span v-else style="color:var(--cs-muted)">{{ t('production.process_data_table.text_4830d80976a4') }}</span>
         <span v-if="workflowRawInputsLabel" style="margin-left:12px;color:var(--cs-muted)">
           {{ t('production.process_data_table.required_material_banner_4a6867cddb5f', { materials: workflowRawInputsLabel }) }}
         </span>
       </template>
-    </el-alert>
-    <el-alert
+    </CompatAlert>
+    <CompatAlert
       v-if="workflowShareHidden"
       data-testid="workflow-share-secret"
       class="sp-workflow-banner"
@@ -3561,7 +3564,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
       show-icon
       :title="t('production.process_data_table.confidential_recipe_manual_entry_eea5193f1637')"
     />
-    <el-alert
+    <CompatAlert
       v-if="qcHeldStatusUnknown"
       data-testid="qc-held-status-unknown"
       class="sp-workflow-banner sp-workflow-banner-warning"
@@ -3574,10 +3577,10 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
       </template>
       <div>
         {{ t('production.process_data_table.qc_picker_limitation_30eccfc5df8e') }}
-        <el-link type="primary" underline="always" data-testid="qc-held-reload" @click="loadQcHeldBatches">{{ t('production.process_data_table.text_7bdd5ce1e298') }}</el-link>
+        <CompatLink type="primary" underline="always" data-testid="qc-held-reload" @click="loadQcHeldBatches">{{ t('production.process_data_table.text_7bdd5ce1e298') }}</CompatLink>
       </div>
-    </el-alert>
-    <el-alert
+    </CompatAlert>
+    <CompatAlert
       v-if="outputPorts.some((p) => p.skuResolved === false)"
       class="sp-workflow-banner sp-workflow-banner-warning"
       type="error"
@@ -3585,7 +3588,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
       show-icon
       :title="t('production.process_data_table.invalid_output_sku_e4d1fdd0cbae')"
     />
-    <el-alert
+    <CompatAlert
       v-if="unresolvedWorkflowRawInputs.length > 0"
       data-testid="workflow-input-invalid"
       class="sp-workflow-banner sp-workflow-banner-warning"
@@ -3598,12 +3601,12 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
       </template>
       <div>
         {{ t('production.process_data_table.invalid_raw_materials_dd7f61a98f19', { materials: unresolvedWorkflowRawInputs.map((p) => p.materialName || p.skuId).join('、') }) }}
-        <el-link :href="workflowConfigHref" type="primary" underline="always">
+        <CompatLink :href="workflowConfigHref" type="primary" underline="always">
           {{ t('production.process_data_table.text_d3f1d178f2ce') }}
-        </el-link>
+        </CompatLink>
         {{ t('production.process_data_table.recreate_plan_suffix_97829a0817aa') }}
       </div>
-    </el-alert>
+    </CompatAlert>
 
     <!-- 缺口 14: 时限配在 workflow 工艺版本上, legacy 计划没有; 这道工序有状态才显示 -->
     <ProcessTimeLimitPanel
@@ -3625,23 +3628,23 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
       <!-- ====== 已小结区块 (默认折叠，点击展开只读历史行) ====== -->
       <div v-if="settledRows.length > 0" class="sp-settled-section">
         <div class="sp-settled-header" @click="settledExpanded = !settledExpanded">
-          <el-icon style="margin-right:4px"><component :is="settledExpanded ? ArrowDown : ArrowRight" /></el-icon>
+          <CompatIcon style="margin-right:4px" :icon="settledExpanded  ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" />
           <span>{{ t('production.process_data_table.settled_step_count_92413098cf08', { count: settledRows.length }) }}</span>
-          <el-tag type="info" size="small" style="margin-left:8px">{{ t('production.process_data_table.text_3b5ec3533b0e') }}</el-tag>
+          <CompatTag type="info" size="small" style="margin-left:8px">{{ t('production.process_data_table.text_3b5ec3533b0e') }}</CompatTag>
         </div>
         <template v-if="settledExpanded">
           <div v-for="row in settledRows" :key="row.clientRowId" class="sp-card sp-card-settled">
             <div class="sp-card-header">
-              <el-tag type="info" size="small" style="white-space:nowrap">{{ t('production.process_data_table.text_ffe92f89c820') }}</el-tag>
+              <CompatTag type="info" size="small" style="white-space:nowrap">{{ t('production.process_data_table.text_ffe92f89c820') }}</CompatTag>
               <span v-if="row.batchNumber" class="sp-card-batchnum">{{ row.batchNumber }}</span>
               <span class="sp-settled-summary">{{ settledRowSummary(row) }}</span>
               <span v-if="row.interimSettledAt" class="sp-settled-ts">
                 {{ t('production.process_data_table.settled_at_00ba31352e9f', { time: formatSettledAt(row.interimSettledAt) }) }}
               </span>
               <div style="flex:1" />
-              <el-button
+              <CompatButton
                 v-if="hasHistory(row)"
-                link size="small" :icon="Clock"
+                link size="small" icon="i-lucide-clock"
                 :title="t('production.process_data_table.title_b2db0d03bb7d')"
                 @click="openHistory(row)" />
             </div>
@@ -3652,17 +3655,17 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
       <div v-if="historicalRows.length > 0" class="sp-settled-section" data-testid="legacy-readonly-row">
         <div class="sp-settled-header">
           <span>{{ t('production.process_data_table.historical_row_count_7a4d07e02d9f', { count: historicalRows.length }) }}</span>
-          <el-tag type="info" size="small" style="margin-left:8px">{{ t('production.process_data_table.text_f0502b6bfaaf') }}</el-tag>
+          <CompatTag type="info" size="small" style="margin-left:8px">{{ t('production.process_data_table.text_f0502b6bfaaf') }}</CompatTag>
         </div>
         <div v-for="row in historicalRows" :key="row.clientRowId" class="sp-card sp-card-settled">
           <div class="sp-card-header">
-            <el-tag type="info" size="small">{{ t('production.process_data_table.text_5467922dce50') }}</el-tag>
+            <CompatTag type="info" size="small">{{ t('production.process_data_table.text_5467922dce50') }}</CompatTag>
             <span v-if="row.batchNumber" class="sp-card-batchnum">{{ row.batchNumber }}</span>
             <span class="sp-settled-summary">{{ settledRowSummary(row) }}</span>
             <div style="flex:1" />
-            <el-button
+            <CompatButton
               v-if="hasHistory(row)"
-              link size="small" :icon="Clock"
+              link size="small" icon="i-lucide-clock"
               :title="t('production.process_data_table.title_cc7376fd5b69')"
               :aria-label="t('production.process_data_table.aria_label_cc7376fd5b69')"
               @click="openHistory(row)" />
@@ -3676,27 +3679,27 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
         <!-- Card header: row index + status tag + batch + warning + actions -->
         <div class="sp-card-header">
           <span class="sp-card-idx">#{{ ri + 1 }}</span>
-          <el-tag
+          <CompatTag
             :type="row.submissionStatus === 'SUBMITTED' ? 'success' : row.rowStatus === 'DRAFT' ? 'warning' : 'info'"
             size="small" style="white-space:nowrap">
             {{ row.submissionStatus === 'SUBMITTED' ? t('production.process_data_table.text_a33928383c09') : row.rowStatus === 'DRAFT' ? t('production.process_data_table.text_2a2fd29bd27a') : t('production.process_data_table.text_50ef2f4cf6a4') }}
-          </el-tag>
-          <el-tooltip v-if="upstreamWarning(row)" :content="upstreamWarning(row)!" placement="top">
-            <el-icon style="color:var(--cs-warning);cursor:pointer"><Warning /></el-icon>
-          </el-tooltip>
+          </CompatTag>
+          <CompatTooltip v-if="upstreamWarning(row)" :content="upstreamWarning(row)!" placement="top">
+            <CompatIcon style="color:var(--cs-warning);cursor:pointer" icon="i-lucide-triangle-alert" />
+          </CompatTooltip>
           <span v-if="row.batchNumber" class="sp-card-batchnum">{{ row.batchNumber }}</span>
           <span v-else class="sp-card-batchnum sp-card-batchnum-pending">{{ t('production.process_data_table.text_7a0226c7678e') }}</span>
           <div style="flex:1" />
-          <el-button
+          <CompatButton
             v-if="hasHistory(row)"
-            link size="small" :icon="Clock"
+            link size="small" icon="i-lucide-clock"
             :title="t('production.process_data_table.title_cc7376fd5b69')"
             :aria-label="t('production.process_data_table.aria_label_cc7376fd5b69')"
             @click="openHistory(row)"
             style="margin-left:4px" />
-          <el-button
+          <CompatButton
             v-if="row.submissionStatus !== 'SUBMITTED'"
-            type="danger" link size="small" :icon="Delete"
+            type="danger" link size="small" icon="i-lucide-trash-2"
             :loading="row.deleting"
             :title="t('production.process_data_table.title_7b5509fba8d3')"
             :aria-label="t('production.process_data_table.aria_label_7b5509fba8d3')"
@@ -3710,7 +3713,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
           :presentation="row.stockShortage"
           style="margin:8px 12px 0"
         />
-        <el-alert
+        <CompatAlert
           v-if="row.blockingMessage"
           :title="row.blockingMessage"
           type="error"
@@ -3736,7 +3739,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
             class="sp-card-field sp-card-field-full sp-reporting-date"
           >
             <label class="sp-card-label">{{ t('production.process_data_table.text_5f7ee6022bd9') }}</label>
-            <el-date-picker
+            <CompatDatePicker
               v-model="row.productionDate"
               type="date"
               value-format="YYYY-MM-DD"
@@ -3782,13 +3785,13 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                   :class="{ 'sp-port-unselected': !item.selected }"
                 >
                   <span v-if="anyInputSelector(row)" class="sp-in-cell">
-                    <el-checkbox
+                    <CompatCheckbox
                       v-if="showPortSelector(portById(item.workflowPortId))"
                       :model-value="item.selected"
                       :disabled="portSelectionDisabled(portById(item.workflowPortId))"
                       data-testid="port-selected"
                       :aria-label="t('production.process_data_table.text_089b06fbebfd', { value1: String(item.materialName) })"
-                      @change="(selected: boolean) => setPortSelected(row, portById(item.workflowPortId), selected)"
+                      @change="(selected) => setPortSelected(row, portById(item.workflowPortId), Boolean(selected))"
                     />
                   </span>
                   <span class="sp-in-cell">
@@ -3806,7 +3809,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                   </span>
                   <span class="sp-in-cell">
                     <span class="sp-inline-input" role="group" :aria-label="t('production.process_data_table.aria_label_555e44b15d02')">
-                      <el-input-number
+                      <CompatInputNumber
                         v-model="item.quantity"
                         :disabled="!item.selected"
                         :min="0"
@@ -3854,28 +3857,28 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
             <template v-else>
             <div data-testid="legacy-raw-batch-picker" class="sp-card-field">
               <label class="sp-card-label">{{ t('production.process_data_table.text_89c47ef5e018') }}</label>
-              <el-select
+              <CompatSelect
                 v-model="row.rawBatchId"
                 :loading="rawBatchLoading"
                 :placeholder="t('production.process_data_table.placeholder_c7eb4571fdba')"
                 filterable clearable
                 style="width:100%" size="small">
-                <el-option
+                <CompatOption
                   v-for="b in rawBatchOptions" :key="b.id"
                   :label="rawBatchLabel(b)" :value="b.id"
                   :disabled="rawBatchAvailable(b) <= 0" />
                 <!-- 防呆(load-race 修复): loading 时用独立 #loading slot, 不落回 #empty —— 否则
-                     el-select 内部逻辑 (loading || 无选项 → 渲染 #empty) 会在"还在加载"时也显示
+                     CompatSelect 内部逻辑 (loading || 无选项 → 渲染 #empty) 会在"还在加载"时也显示
                      "暂无可用批次", 让操作员误以为真无库存, 首次打开必闪现空态。 -->
                 <template #loading>
                   <span style="padding:8px;color:var(--cs-muted);font-size:12px">
-                    <el-icon class="is-loading" style="vertical-align:-2px"><Loading /></el-icon> {{ t('production.process_data_table.text_159874e8729d') }}
+                    <CompatIcon class="animate-spin" style="vertical-align:-2px" icon="i-lucide-loader-circle" /> {{ t('production.process_data_table.text_159874e8729d') }}
                   </span>
                 </template>
                 <template #empty>
                   <span style="padding:8px;color:var(--cs-muted);font-size:12px">{{ t('production.process_data_table.text_045d81519dbe') }}</span>
                 </template>
-              </el-select>
+              </CompatSelect>
               <!-- 防呆: 未选批次时内联红色提示 (Rule 1 + 4位一体: 预先显示边界) -->
               <span v-if="!row.rawBatchId" style="display:block;margin-top:3px;font-size:11px;color:var(--cs-danger)">
                 {{ t('production.process_data_table.text_d5eab3e72e31') }}
@@ -3888,7 +3891,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
             <div class="sp-card-field">
               <label class="sp-card-label">{{ firstProcessInputLabel }}</label>
               <span class="sp-inline-input" role="group" :aria-label="t('production.process_data_table.text_64f098f25a48', { value1: String(firstProcessInputLabel) })">
-                <el-input-number
+                <CompatInputNumber
                   v-model="row.rawBatchQty"
                   :min="0" :precision="2"
                   controls-position="right"
@@ -3917,7 +3920,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                 class="sp-fixed-batch"
                 :title="soleSingleUpstreamCandidate()!.label"
               >{{ soleSingleUpstreamCandidate()!.label }}</span>
-              <el-select
+              <CompatSelect
                 v-else
                 :model-value="singleUpstreamSelectKey(row)"
                 @change="(v: string) => onSingleUpstreamSelect(row, v)"
@@ -3928,34 +3931,34 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                 :loading="sfiLoading"
                 :aria-label="sourceTitle"
                 style="width:100%" size="small">
-                <el-option-group v-if="wipOptionsDisplay.length" :label="t('production.process_data_table.label_e38e6c379a4d')">
-                  <el-option
+                <CompatOptionGroup v-if="wipOptionsDisplay.length" :label="t('production.process_data_table.label_e38e6c379a4d')">
+                  <CompatOption
                     v-for="item in wipOptionsDisplay" :key="item.batchNumber"
                     :label="wipLabel(item)"
                     :value="srcKey(SRC_WIP, item.batchNumber)"
                     :disabled="wipDisabled(item)" />
-                </el-option-group>
-                <el-option-group v-if="sfiOptionsDisplay.length" :label="sfiGroupLabel">
-                  <el-option
+                </CompatOptionGroup>
+                <CompatOptionGroup v-if="sfiOptionsDisplay.length" :label="sfiGroupLabel">
+                  <CompatOption
                     v-for="s in sfiOptionsDisplay" :key="'sfi-' + s.intermediateBatchNo"
                     :label="sfiLabel(s)"
                     :value="srcKey(SRC_SFI, s.intermediateBatchNo)"
                     :disabled="sfiDisabled(s)" />
-                </el-option-group>
-                <el-option-group v-if="fgOptionsDisplay.length" :label="fgGroupLabel">
-                  <el-option
+                </CompatOptionGroup>
+                <CompatOptionGroup v-if="fgOptionsDisplay.length" :label="fgGroupLabel">
+                  <CompatOption
                     v-for="f in fgOptionsDisplay" :key="'fg-' + f.batchNumber"
                     :label="fgLabel(f)"
                     :value="srcKey(SRC_FG, f.batchNumber)"
                     :disabled="fgAvailable(f) <= 0" />
-                </el-option-group>
-              </el-select>
+                </CompatOptionGroup>
+              </CompatSelect>
             </div>
             <!-- 成品工序: 实际投入量可手填 (2026-07-30 Steve 拍板: 投入不一定等于上一道产出).
                  未填时沿用所选批次可用量; 超量只提示不阻断, 账实差异由盘点纠正. -->
             <div v-if="isQidiao" class="sp-card-field">
               <label class="sp-card-label">{{ t('production.process_data_table.text_570fcc849fd4') }}</label>
-              <el-input-number
+              <CompatInputNumber
                 v-model="row.finishedInputKg"
                 :min="0" :precision="3" :controls="false"
                 :placeholder="String(resolvedFinishedInputKg(row) ?? '')"
@@ -3975,10 +3978,10 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
           <template v-if="isMultiSource">
             <div data-testid="upstream-sources-toggle" class="sp-card-field sp-card-field-full">
               <label class="sp-card-label">{{ sourceTitle }}</label>
-              <el-button link size="small" @click="row.mixExpanded = !row.mixExpanded" style="font-size:12px">
-                <el-icon style="margin-right:3px"><component :is="row.mixExpanded ? ArrowDown : ArrowRight" /></el-icon>
+              <CompatButton link size="small" @click="row.mixExpanded = !row.mixExpanded" style="font-size:12px">
+                <CompatIcon style="margin-right:3px" :icon="row.mixExpanded  ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" />
                 {{ formatSourceFeedSummary(row.upstreamSources.length, row.upstreamSources.reduce((s, x) => s + (x.feedQuantityKg || 0), 0), processUnits.inputUnit) }}
-              </el-button>
+              </CompatButton>
             </div>
             <!--
               Mix expanded inline —— 行式投入表, 与产出表同一套观感。
@@ -4009,7 +4012,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
             class="sp-card-field sp-card-field-full sp-card-expand-section"
           >
             <label class="sp-card-label">{{ t('production.process_data_table.text_41524330e6d1') }}</label>
-            <el-input-number
+            <CompatInputNumber
               :model-value="row.potCount"
               @update:model-value="(v: number) => onPotCountChange(row, v)"
               :min="1"
@@ -4035,12 +4038,12 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
               <label class="sp-card-label">
                 {{ col.label }}
                 <!-- A: 自定义字段列头轻提示 (由管理员在工序配置里定义) -->
-                <el-tooltip v-if="isCustomFieldCol(col.key)" :content="t('production.process_data_table.content_b530655ba555')" placement="top">
-                  <el-icon class="sp-th-custom-hint"><QuestionFilled /></el-icon>
-                </el-tooltip>
+                <CompatTooltip v-if="isCustomFieldCol(col.key)" :content="t('production.process_data_table.content_b530655ba555')" placement="top">
+                  <CompatIcon class="sp-th-custom-hint" icon="i-lucide-circle-help" />
+                </CompatTooltip>
               </label>
 
-              <el-input-number
+              <CompatInputNumber
                 v-if="col.type === 'number'"
                 :model-value="(row.fields[col.key] as number) ?? undefined"
                 @update:model-value="(v: number) => row.fields[col.key] = v"
@@ -4059,18 +4062,18 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                 {{ paramStandardText(col.key) }}
               </div>
 
-              <el-date-picker
+              <CompatDatePicker
                 v-else-if="col.type === 'date'"
                 :model-value="(row.fields[col.key] as string) || undefined"
-                @update:model-value="(v: string) => row.fields[col.key] = v"
+                @update:model-value="(v) => row.fields[col.key] = v ? String(v) : ''"
                 type="date" value-format="YYYY-MM-DD"
                 style="width:160px" size="small" />
 
               <!-- daterange picker: card mode full-width -->
-              <el-date-picker
+              <CompatDatePicker
                 v-else-if="col.type === 'daterange'"
                 :model-value="(row.fields[col.key] as [string,string]) || null"
-                @update:model-value="(v: [string,string] | null) => row.fields[col.key] = v ?? null"
+                @update:model-value="(v) => row.fields[col.key] = Array.isArray(v) ? (v.map(String) as [string, string]) : null"
                 type="daterange"
                 range-separator="~"
                 :start-placeholder="t('production.process_data_table.start_placeholder_760506491eef')"
@@ -4078,10 +4081,10 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                 value-format="YYYY-MM-DD"
                 style="width:100%" size="small" />
 
-              <el-input
+              <CompatInput
                 v-else-if="col.type === 'text'"
                 :model-value="(row.fields[col.key] as string) ?? ''"
-                @update:model-value="(v: string) => row.fields[col.key] = v"
+                @update:model-value="(v) => row.fields[col.key] = v ? String(v) : ''"
                 :disabled="row.submissionStatus === 'SUBMITTED' || isReadOnlyRow(row)"
                 :data-testid="`custom-field-${col.key}`"
                 style="width:160px" size="small" />
@@ -4149,10 +4152,10 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
           <!-- Labor expander -->
           <div v-if="!isPortOutputMode" class="sp-card-field sp-card-field-full">
             <label class="sp-card-label">{{ t('production.process_data_table.text_b24c8b905cb4') }}</label>
-            <el-button link size="small" @click="row.laborExpanded = !row.laborExpanded" style="font-size:12px">
-              <el-icon style="margin-right:3px"><component :is="row.laborExpanded ? ArrowDown : ArrowRight" /></el-icon>
+            <CompatButton link size="small" @click="row.laborExpanded = !row.laborExpanded" style="font-size:12px">
+              <CompatIcon style="margin-right:3px" :icon="row.laborExpanded  ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" />
               {{ t('production.process_data_table.labor_hours_spaced_f4051b76ea63', { hours: calcTotalHours(row).toFixed(1), count: row.laborSegments.length }) }}
-            </el-button>
+            </CompatButton>
           </div>
           <div v-if="!isPortOutputMode && row.laborExpanded" class="sp-card-field sp-card-field-full sp-card-expand-section">
             <div style="font-size:12px;font-weight:600;color:var(--cs-text);margin-bottom:8px">
@@ -4169,7 +4172,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
           :aria-label="t('production.process_data_table.aria_label_819ecb2ee56f')"
         >
           <div class="sp-allocation-result-title">
-            <strong><el-icon><Check /></el-icon> {{ t('production.process_data_table.text_819ecb2ee56f') }}</strong>
+            <strong><CompatIcon icon="i-lucide-check" /> {{ t('production.process_data_table.text_819ecb2ee56f') }}</strong>
             <span>{{ t('production.process_data_table.text_567a4dd640c0') }}</span>
           </div>
           <div class="sp-allocation-result-list">
@@ -4179,9 +4182,9 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
               class="sp-allocation-result-item"
               data-testid="automatic-input-allocation"
             >
-              <el-tag size="small" :type="allocationSourceTagType(allocation.sourceType)">
+              <CompatTag size="small" :type="allocationSourceTagType(allocation.sourceType)">
                 {{ allocationSourceLabel(allocation.sourceType) }}
-              </el-tag>
+              </CompatTag>
               <strong>{{ allocation.materialName || allocation.materialTypeId }}</strong>
               <span>{{ t('production.process_output_table.copy_3a241f8adb1b', { batch: allocation.batchNumber || allocation.materialBatchId }) }}</span>
               <span>{{ allocation.quantity }} {{ displayProcessUnit(allocation.unit) }}</span>
@@ -4196,34 +4199,34 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
             <strong><b>④</b> {{ t('production.process_data_table.text_9ebe36f8cf23') }}</strong>
             <span>{{ t('production.process_data_table.submit_locks_and_allocates_2dc4f16666cf') }}</span>
           </div>
-          <el-button
+          <CompatButton
             plain
             class="sp-draft-action"
             :loading="row.saving"
             :disabled="!!draftSaveDisabledReason(row) || row.saving"
             :title="draftSaveDisabledReason(row) || t('production.process_data_table.text_d3aab059c70d')"
             @click="handleSave(row, 'draft')"
-          >{{ t('production.process_data_table.text_5329e3f0ee46') }}</el-button>
+          >{{ t('production.process_data_table.text_5329e3f0ee46') }}</CompatButton>
           <!--
             disabled 元素不触发鼠标事件, 原生 title 弹不出来也没法调速度。
-            用 el-tooltip 包一层 span 才能既显示原因又立刻弹出(show-after=0)。
+            用 CompatTooltip 包一层 span 才能既显示原因又立刻弹出(show-after=0)。
           -->
-          <el-tooltip
+          <CompatTooltip
             :content="submitDisabledReason(row) || t('production.process_data_table.text_e7897859664f')"
             placement="top"
             :show-after="0"
             :hide-after="0"
           >
             <span class="sp-submit-wrap">
-              <el-button
-                type="primary" size="large" :icon="Check"
+              <CompatButton
+                type="primary" size="large" icon="i-lucide-check"
                 class="sp-submit-primary" data-testid="process-report-submit"
                 :loading="row.saving"
                 :disabled="!!submitDisabledReason(row) || row.saving"
                 @click="handleSave(row, 'submit')"
-              >{{ t('production.process_data_table.text_d54c7cc9a5af') }}</el-button>
+              >{{ t('production.process_data_table.text_d54c7cc9a5af') }}</CompatButton>
             </span>
-          </el-tooltip>
+          </CompatTooltip>
         </div>
         <!--
           防呆 Rule 1「预先显示边界」: 提交按钮 disabled 时, 原因必须直接印在按钮旁边。
@@ -4232,14 +4235,14 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
           那条报错永远弹不出来。用户看到的就是一个灰按钮、点了没反应、悬停也没提示。
         -->
         <div v-if="submitDisabledReason(row)" class="sp-blocked-hint" role="status">
-          <el-icon><Warning /></el-icon>
+          <CompatIcon icon="i-lucide-triangle-alert" />
           <span>{{ t('production.process_data_table.submission_blocked_578aaeb67499', { reason: submitDisabledReason(row) }) }}</span>
         </div>
       </div><!-- /v-for cards -->
 
       <!-- Add row button (card mode) -->
       <div style="margin-top:8px">
-        <el-alert
+        <CompatAlert
           v-if="addRowBlockedReason && !sfiLoading && !fgLoading"
           :title="addRowBlockedReason"
           type="warning"
@@ -4247,14 +4250,14 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
           show-icon
           style="margin-bottom:8px"
         />
-        <el-button
+        <CompatButton
           data-testid="add-process-row"
-          :icon="Plus"
+          icon="i-lucide-plus"
           :disabled="!!addRowBlockedReason"
           :title="addRowBlockedReason || t('production.process_data_table.text_1a3f4d6fb64e')"
           @click="addRow"
           style="width:100%"
-          plain>{{ t('production.process_data_table.text_d6f516ba2ad3') }}</el-button>
+          plain>{{ t('production.process_data_table.text_d6f516ba2ad3') }}</CompatButton>
       </div>
     </template>
 
@@ -4308,9 +4311,9 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                   }">
                 {{ col.label }}
                 <!-- A: 自定义字段列头轻提示 (由管理员在工序配置里定义) -->
-                <el-tooltip v-if="isCustomFieldCol(col.key)" :content="t('production.process_data_table.content_b530655ba555')" placement="top">
-                  <el-icon class="sp-th-custom-hint"><QuestionFilled /></el-icon>
-                </el-tooltip>
+                <CompatTooltip v-if="isCustomFieldCol(col.key)" :content="t('production.process_data_table.content_b530655ba555')" placement="top">
+                  <CompatIcon class="sp-th-custom-hint" icon="i-lucide-circle-help" />
+                </CompatTooltip>
               </th>
             </template>
 
@@ -4330,21 +4333,21 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
           <!-- Banner row: 折叠/展开控制 -->
           <tr class="sp-settled-banner">
             <td :colspan="999">
-              <el-button link size="small" @click="settledExpanded = !settledExpanded"
+              <CompatButton link size="small" @click="settledExpanded = !settledExpanded"
                          style="font-size:12px;padding:2px 4px">
-                <el-icon style="margin-right:4px"><component :is="settledExpanded ? ArrowDown : ArrowRight" /></el-icon>
+                <CompatIcon style="margin-right:4px" :icon="settledExpanded  ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" />
                 {{ t('production.process_data_table.settled_step_count_92413098cf08', { count: settledRows.length }) }}
-              </el-button>
+              </CompatButton>
             </td>
           </tr>
           <!-- Settled rows: compact read-only -->
           <template v-if="settledExpanded">
             <tr v-for="row in settledRows" :key="row.clientRowId" class="sp-tr sp-tr-settled">
               <td class="sp-td sp-td-status">
-                <el-tag type="info" size="small" style="white-space:nowrap">{{ t('production.process_data_table.text_ffe92f89c820') }}</el-tag>
+                <CompatTag type="info" size="small" style="white-space:nowrap">{{ t('production.process_data_table.text_ffe92f89c820') }}</CompatTag>
               </td>
               <td v-if="isPortOutputMode" data-testid="production-date" class="sp-td sp-td-date">
-                <el-date-picker
+                <CompatDatePicker
                   v-model="row.productionDate"
                   type="date"
                   value-format="YYYY-MM-DD"
@@ -4364,9 +4367,9 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
               <!-- 已小结只读行: colspan=999 铺满剩余列, 不用 .sp-td-actions (sticky right:0
                    在跨列 colspan 单元格上会产生错位; 该按钮只是查看历史, 非防呆焦点)。 -->
               <td class="sp-td" style="text-align:center;white-space:nowrap" :colspan="999">
-                <el-button
+                <CompatButton
                   v-if="hasHistory(row)"
-                  link size="small" :icon="Clock"
+                  link size="small" icon="i-lucide-clock"
                   :title="t('production.process_data_table.title_b2db0d03bb7d')"
                   @click="openHistory(row)" />
               </td>
@@ -4379,13 +4382,13 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
             <td :colspan="999">{{ t('production.process_data_table.historical_rows_locked_443933c60596', { count: historicalRows.length }) }}</td>
           </tr>
           <tr v-for="row in historicalRows" :key="row.clientRowId" class="sp-tr sp-tr-settled">
-            <td class="sp-td"><el-tag type="info" size="small">{{ t('production.process_data_table.text_5467922dce50') }}</el-tag></td>
+            <td class="sp-td"><CompatTag type="info" size="small">{{ t('production.process_data_table.text_5467922dce50') }}</CompatTag></td>
             <td class="sp-td">{{ settledRowSummary(row) }}</td>
             <td class="sp-td sp-td-batch"><span class="sp-readonly sp-batch-num">{{ row.batchNumber || '—' }}</span></td>
             <td class="sp-td" :colspan="999">
-              <el-button
+              <CompatButton
                 v-if="hasHistory(row)"
-                link size="small" :icon="Clock"
+                link size="small" icon="i-lucide-clock"
                 :title="t('production.process_data_table.title_cc7376fd5b69')"
                 :aria-label="t('production.process_data_table.aria_label_cc7376fd5b69')"
                 @click="openHistory(row)" />
@@ -4402,14 +4405,14 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
 
               <!-- Status tag -->
               <td class="sp-td sp-td-status">
-                <el-tag
+                <CompatTag
                   :type="row.submissionStatus === 'SUBMITTED' ? 'success' : row.rowStatus === 'DRAFT' ? 'warning' : 'info'"
                   size="small" style="white-space:nowrap">
                   {{ row.submissionStatus === 'SUBMITTED' ? t('production.process_data_table.text_a33928383c09') : row.rowStatus === 'DRAFT' ? t('production.process_data_table.text_2a2fd29bd27a') : t('production.process_data_table.text_50ef2f4cf6a4') }}
-                </el-tag>
-                <el-tooltip v-if="upstreamWarning(row)" :content="upstreamWarning(row)!" placement="top">
-                  <el-icon style="color:var(--cs-warning);margin-left:3px;cursor:pointer"><Warning /></el-icon>
-                </el-tooltip>
+                </CompatTag>
+                <CompatTooltip v-if="upstreamWarning(row)" :content="upstreamWarning(row)!" placement="top">
+                  <CompatIcon style="color:var(--cs-warning);margin-left:3px;cursor:pointer" icon="i-lucide-triangle-alert" />
+                </CompatTooltip>
               </td>
 
               <!-- 生产日期 ——
@@ -4421,7 +4424,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                    「正式报工」永远点不亮。2026-08-01 走查时在 prod 撞到。
                    ⚠️ 卡片/表格两套模板本来就容易漂 (本文件多处注释都在提醒), 这里是又一例。 -->
               <td v-if="isPortOutputMode" data-testid="production-date" class="sp-td sp-td-date">
-                <el-date-picker
+                <CompatDatePicker
                   v-model="row.productionDate"
                   type="date"
                   value-format="YYYY-MM-DD"
@@ -4452,14 +4455,14 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                       :class="{ 'sp-port-unselected': !item.selected }"
                       style="display:flex;align-items:center;gap:4px;margin-bottom:4px"
                     >
-                      <el-checkbox
+                      <CompatCheckbox
                         v-if="showPortSelector(portById(item.workflowPortId))"
                         :model-value="item.selected"
                         :disabled="portSelectionDisabled(portById(item.workflowPortId))"
                         data-testid="port-selected"
-                        @change="(selected: boolean) => setPortSelected(row, portById(item.workflowPortId), selected)"
-                      >{{ t('production.process_data_table.text_ecf48370147e') }}</el-checkbox>
-                      <el-input-number
+                        @change="(selected) => setPortSelected(row, portById(item.workflowPortId), Boolean(selected))"
+                      >{{ t('production.process_data_table.text_ecf48370147e') }}</CompatCheckbox>
+                      <CompatInputNumber
                         v-model="item.quantity"
                         :disabled="!item.selected"
                         :min="0"
@@ -4504,7 +4507,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                 </template>
                 <template v-else>
                 <td class="sp-td">
-                  <el-select
+                  <CompatSelect
                     data-testid="legacy-raw-batch-picker"
                     v-model="row.rawBatchId"
                     :loading="rawBatchLoading"
@@ -4513,7 +4516,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                     clearable
                     style="width:220px"
                     size="small">
-                    <el-option
+                    <CompatOption
                       v-for="b in rawBatchOptions"
                       :key="b.id"
                       :label="rawBatchLabel(b)"
@@ -4522,27 +4525,27 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                     <!-- 防呆(load-race 修复): 见卡片视图同款注释 — 独立 #loading slot 防"加载中"误显"暂无" -->
                     <template #loading>
                       <span style="padding:8px;color:var(--cs-muted);font-size:12px">
-                        <el-icon class="is-loading" style="vertical-align:-2px"><Loading /></el-icon> {{ t('production.process_data_table.text_159874e8729d') }}
+                        <CompatIcon class="animate-spin" style="vertical-align:-2px" icon="i-lucide-loader-circle" /> {{ t('production.process_data_table.text_159874e8729d') }}
                       </span>
                     </template>
                     <template #empty>
                       <span style="padding:8px;color:var(--cs-muted);font-size:12px">{{ t('production.process_data_table.text_045d81519dbe') }}</span>
                     </template>
-                  </el-select>
+                  </CompatSelect>
                   <!-- 防呆: 未选批次时内联红色提示 (Rule 1 + 4位一体: 预先显示边界) -->
                   <div v-if="!row.rawBatchId" style="margin-top:2px;font-size:11px;color:var(--cs-danger);white-space:nowrap">
                     {{ t('production.process_data_table.text_fe6341164444') }}
                   </div>
                   <!-- 防呆: 未落仓批次已从下拉隐藏, 显式提示原因 (Rule 5: 不做 dead-end) -->
-                  <el-tooltip
+                  <CompatTooltip
                     v-if="rawBatchExcludedNoWarehouseCount > 0"
                     :content="t('production.process_data_table.batches_without_warehouse_0c5c169b3ffa', { count: rawBatchExcludedNoWarehouseCount })"
                     placement="top">
-                    <el-icon style="color:var(--cs-warning);margin-top:2px;cursor:pointer"><Warning /></el-icon>
-                  </el-tooltip>
+                    <CompatIcon style="color:var(--cs-warning);margin-top:2px;cursor:pointer" icon="i-lucide-triangle-alert" />
+                  </CompatTooltip>
                 </td>
                 <td class="sp-td sp-td-num">
-                  <el-input-number
+                  <CompatInputNumber
                     v-model="row.rawBatchQty"
                     :min="0" :precision="2"
                     controls-position="right"
@@ -4566,7 +4569,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                     class="sp-fixed-batch"
                     :title="soleSingleUpstreamCandidate()!.label"
                   >{{ soleSingleUpstreamCandidate()!.label }}</span>
-                  <el-select
+                  <CompatSelect
                     v-else
                     :model-value="singleUpstreamSelectKey(row)"
                     @change="(v: string) => onSingleUpstreamSelect(row, v)"
@@ -4577,33 +4580,33 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                     :loading="sfiLoading"
                     :aria-label="sourceTitle"
                     style="width:200px" size="small">
-                    <el-option-group v-if="wipOptionsDisplay.length" :label="t('production.process_data_table.label_e38e6c379a4d')">
-                      <el-option
+                    <CompatOptionGroup v-if="wipOptionsDisplay.length" :label="t('production.process_data_table.label_e38e6c379a4d')">
+                      <CompatOption
                         v-for="item in wipOptionsDisplay"
                         :key="item.batchNumber"
                         :label="wipLabel(item)"
                         :value="srcKey(SRC_WIP, item.batchNumber)"
                         :disabled="wipDisabled(item)" />
-                    </el-option-group>
-                    <el-option-group v-if="sfiOptionsDisplay.length" :label="sfiGroupLabel">
-                      <el-option
+                    </CompatOptionGroup>
+                    <CompatOptionGroup v-if="sfiOptionsDisplay.length" :label="sfiGroupLabel">
+                      <CompatOption
                         v-for="s in sfiOptionsDisplay" :key="'sfi-' + s.intermediateBatchNo"
                         :label="sfiLabel(s)"
                         :value="srcKey(SRC_SFI, s.intermediateBatchNo)"
                         :disabled="sfiDisabled(s)" />
-                    </el-option-group>
-                    <el-option-group v-if="fgOptionsDisplay.length" :label="fgGroupLabel">
-                      <el-option
+                    </CompatOptionGroup>
+                    <CompatOptionGroup v-if="fgOptionsDisplay.length" :label="fgGroupLabel">
+                      <CompatOption
                         v-for="f in fgOptionsDisplay" :key="'fg-' + f.batchNumber"
                         :label="fgLabel(f)"
                         :value="srcKey(SRC_FG, f.batchNumber)"
                         :disabled="fgAvailable(f) <= 0" />
-                    </el-option-group>
-                  </el-select>
+                    </CompatOptionGroup>
+                  </CompatSelect>
                   <!-- 成品工序: 实际投入量可手填, 与下拉同格避免新增列错位 (卡片模板有同一块, 改动需同步). -->
                   <div v-if="isQidiao" class="sp-inline-input-kg">
                     <span class="sp-inline-input-label">{{ t('production.process_data_table.text_21477bfd41fb') }}</span>
-                    <el-input-number
+                    <CompatInputNumber
                       v-model="row.finishedInputKg"
                       :min="0" :precision="3" :controls="false"
                       :placeholder="String(resolvedFinishedInputKg(row) ?? '')"
@@ -4624,18 +4627,18 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
               <!-- ---- 多来源混批 expander cell ---- -->
               <template v-else-if="isMultiSource">
                 <td class="sp-td">
-                  <el-button
+                  <CompatButton
                     link size="small"
                     @click="row.mixExpanded = !row.mixExpanded"
                     style="font-size:12px">
-                    <el-icon style="margin-right:3px"><component :is="row.mixExpanded ? ArrowDown : ArrowRight" /></el-icon>
+                    <CompatIcon style="margin-right:3px" :icon="row.mixExpanded  ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" />
                     {{ formatSourceFeedSummary(row.upstreamSources.length, row.upstreamSources.reduce((s, x) => s + (x.feedQuantityKg || 0), 0), processUnits.inputUnit) }}
-                  </el-button>
+                  </CompatButton>
                 </td>
               </template>
 
               <td v-if="needsPotCount" data-testid="seasoning-pot-count" class="sp-td sp-td-num">
-                <el-input-number
+                <CompatInputNumber
                   :model-value="row.potCount"
                   @update:model-value="(v: number) => onPotCountChange(row, v)"
                   :min="1"
@@ -4660,7 +4663,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                   }">
 
                   <!-- number input -->
-                  <el-input-number
+                  <CompatInputNumber
                     v-if="col.type === 'number'"
                     :model-value="(row.fields[col.key] as number) ?? undefined"
                     @update:model-value="(v: number) => row.fields[col.key] = v"
@@ -4680,18 +4683,18 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                   </div>
 
                   <!-- date picker (single) -->
-                  <el-date-picker
+                  <CompatDatePicker
                     v-else-if="col.type === 'date'"
                     :model-value="(row.fields[col.key] as string) || undefined"
-                    @update:model-value="(v: string) => row.fields[col.key] = v"
+                    @update:model-value="(v) => row.fields[col.key] = v ? String(v) : ''"
                     type="date" value-format="YYYY-MM-DD"
                     style="width:130px" size="small" />
 
                   <!-- daterange picker: 开始日期 ~ 结束日期 -->
-                  <el-date-picker
+                  <CompatDatePicker
                     v-else-if="col.type === 'daterange'"
                     :model-value="(row.fields[col.key] as [string,string]) || null"
-                    @update:model-value="(v: [string,string] | null) => row.fields[col.key] = v ?? null"
+                    @update:model-value="(v) => row.fields[col.key] = Array.isArray(v) ? (v.map(String) as [string, string]) : null"
                     type="daterange"
                     range-separator="~"
                     :start-placeholder="t('production.process_data_table.start_placeholder_d2bb025a2e51')"
@@ -4699,10 +4702,10 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                     value-format="YYYY-MM-DD"
                     style="width:230px" size="small" />
 
-                  <el-input
+                  <CompatInput
                     v-else-if="col.type === 'text'"
                     :model-value="(row.fields[col.key] as string) ?? ''"
-                    @update:model-value="(v: string) => row.fields[col.key] = v"
+                    @update:model-value="(v) => row.fields[col.key] = v ? String(v) : ''"
                     :disabled="row.submissionStatus === 'SUBMITTED' || isReadOnlyRow(row)"
                     :data-testid="`custom-field-${col.key}`"
                     style="width:160px" size="small" />
@@ -4757,27 +4760,27 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
 
               <!-- Labor expander trigger -->
               <td v-if="!isPortOutputMode" class="sp-td sp-td-labor">
-                <el-button link size="small" @click="row.laborExpanded = !row.laborExpanded" style="font-size:12px">
-                  <el-icon style="margin-right:3px"><component :is="row.laborExpanded ? ArrowDown : ArrowRight" /></el-icon>
+                <CompatButton link size="small" @click="row.laborExpanded = !row.laborExpanded" style="font-size:12px">
+                  <CompatIcon style="margin-right:3px" :icon="row.laborExpanded  ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" />
                   {{ t('production.process_data_table.labor_hours_compact_34c3e5921bf2', { hours: calcTotalHours(row).toFixed(1), count: row.laborSegments.length }) }}
-                </el-button>
+                </CompatButton>
               </td>
 
               <!-- Row actions -->
               <td class="sp-td sp-td-actions">
-                <el-button
+                <CompatButton
                   v-if="!isPortOutputMode"
                   size="small"
                   :loading="row.saving"
                           :disabled="!!draftSaveDisabledReason(row) || row.saving"
                           :title="draftSaveDisabledReason(row) || t('production.process_data_table.text_d3aab059c70d')"
                   @click="handleSave(row, 'draft')"
-                  style="padding:3px 6px">{{ t('production.process_data_table.text_5329e3f0ee46') }}</el-button>
+                  style="padding:3px 6px">{{ t('production.process_data_table.text_5329e3f0ee46') }}</CompatButton>
                 <!--
                   disabled 元素不触发鼠标事件, 原生 title 弹不出来(卡片模板同款注释, 见 3822 行)。
-                  用 el-tooltip 包一层 span 才能在按钮点不亮时也说清楚原因(缺陷 32)。
+                  用 CompatTooltip 包一层 span 才能在按钮点不亮时也说清楚原因(缺陷 32)。
                 -->
-                <el-tooltip
+                <CompatTooltip
                   v-if="!isPortOutputMode"
                   :content="submitDisabledReason(row) || t('production.process_data_table.text_2ee2442575fe')"
                   placement="top"
@@ -4785,24 +4788,24 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                   :hide-after="0"
                 >
                   <span class="sp-submit-wrap">
-                    <el-button
-                      type="primary" size="small" :icon="Check"
+                    <CompatButton
+                      type="primary" size="small" icon="i-lucide-check"
                       :loading="row.saving"
                       :disabled="!!submitDisabledReason(row) || row.saving"
                       data-testid="process-report-submit" @click="handleSave(row, 'submit')"
-                      style="padding:3px 6px;margin-left:4px">{{ t('production.process_data_table.text_d54c7cc9a5af') }}</el-button>
+                      style="padding:3px 6px;margin-left:4px">{{ t('production.process_data_table.text_d54c7cc9a5af') }}</CompatButton>
                   </span>
-                </el-tooltip>
-                <el-button
+                </CompatTooltip>
+                <CompatButton
                   v-if="hasHistory(row)"
-                  link size="small" :icon="Clock"
+                  link size="small" icon="i-lucide-clock"
                   :title="t('production.process_data_table.title_cc7376fd5b69')"
                   :aria-label="t('production.process_data_table.aria_label_cc7376fd5b69')"
                   @click="openHistory(row)"
                   style="margin-left:4px" />
-                <el-button
+                <CompatButton
                   v-if="row.submissionStatus !== 'SUBMITTED'"
-                  type="danger" link size="small" :icon="Delete"
+                  type="danger" link size="small" icon="i-lucide-trash-2"
                   :loading="row.deleting"
                   :title="t('production.process_data_table.title_7b5509fba8d3')"
                   :aria-label="t('production.process_data_table.aria_label_7b5509fba8d3')"
@@ -4875,7 +4878,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                   data-testid="stock-shortage-alert"
                   :presentation="row.stockShortage"
                 />
-                <el-alert
+                <CompatAlert
                   v-if="row.blockingMessage"
                   :title="row.blockingMessage"
                   type="error"
@@ -4889,7 +4892,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
               <td :colspan="999" class="sp-td-expand">
                 <section class="sp-allocation-result" data-testid="automatic-input-allocations" :aria-label="t('production.process_data_table.aria_label_819ecb2ee56f')">
                   <div class="sp-allocation-result-title">
-                    <strong><el-icon><Check /></el-icon> {{ t('production.process_data_table.text_819ecb2ee56f') }}</strong>
+                    <strong><CompatIcon icon="i-lucide-check" /> {{ t('production.process_data_table.text_819ecb2ee56f') }}</strong>
                     <span>{{ t('production.process_data_table.text_567a4dd640c0') }}</span>
                   </div>
                   <div class="sp-allocation-result-list">
@@ -4899,9 +4902,9 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                       class="sp-allocation-result-item"
                       data-testid="automatic-input-allocation"
                     >
-                      <el-tag size="small" :type="allocationSourceTagType(allocation.sourceType)">
+                      <CompatTag size="small" :type="allocationSourceTagType(allocation.sourceType)">
                         {{ allocationSourceLabel(allocation.sourceType) }}
-                      </el-tag>
+                      </CompatTag>
                       <strong>{{ allocation.materialName || allocation.materialTypeId }}</strong>
                       <span>{{ t('production.process_output_table.copy_3a241f8adb1b', { batch: allocation.batchNumber || allocation.materialBatchId }) }}</span>
                       <span>{{ allocation.quantity }} {{ displayProcessUnit(allocation.unit) }}</span>
@@ -4938,7 +4941,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                       <strong><b>④</b> {{ t('production.process_data_table.text_9ebe36f8cf23') }}</strong>
                       <span>{{ t('production.process_data_table.submit_allocates_and_records_e1407354aa37') }}</span>
                     </div>
-                    <el-button
+                    <CompatButton
                       size="small"
                       plain
                       class="sp-draft-action"
@@ -4946,34 +4949,34 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
                       :disabled="!!draftSaveDisabledReason(row) || row.saving"
                       :title="draftSaveDisabledReason(row) || t('production.process_data_table.text_d3aab059c70d')"
                       @click="handleSave(row, 'draft')"
-                    >{{ t('production.process_data_table.text_5329e3f0ee46') }}</el-button>
+                    >{{ t('production.process_data_table.text_5329e3f0ee46') }}</CompatButton>
                     <!--
                       disabled 元素不触发鼠标事件, 原生 title 弹不出来也没法调速度。
-                      用 el-tooltip 包一层 span 才能既显示原因又立刻弹出(show-after=0);
+                      用 CompatTooltip 包一层 span 才能既显示原因又立刻弹出(show-after=0);
                       卡片模板同款(见 3826 行) —— 缺陷 32: 表格模式此前没有这层, 混批分摊没填完时
                       按钮只是灰着, 悬停/点击都问不出原因。
                     -->
-                    <el-tooltip
+                    <CompatTooltip
                       :content="submitDisabledReason(row) || t('production.process_data_table.text_e7897859664f')"
                       placement="top"
                       :show-after="0"
                       :hide-after="0"
                     >
                       <span class="sp-submit-wrap">
-                        <el-button
-                          type="primary" size="large" :icon="Check"
+                        <CompatButton
+                          type="primary" size="large" icon="i-lucide-check"
                           class="sp-submit-primary" data-testid="process-report-submit"
                           :loading="row.saving"
                           :disabled="!!submitDisabledReason(row) || row.saving"
                           @click="handleSave(row, 'submit')"
-                        >{{ t('production.process_data_table.text_d54c7cc9a5af') }}</el-button>
+                        >{{ t('production.process_data_table.text_d54c7cc9a5af') }}</CompatButton>
                       </span>
-                    </el-tooltip>
+                    </CompatTooltip>
                   </div>
                   <!-- 防呆 Rule 1「预先显示边界」: 提交按钮 disabled 时, 原因必须直接印在按钮旁边
                        (卡片模板同款, 见 3849 行) —— 不能只靠 hover 才看得到。 -->
                   <div v-if="submitDisabledReason(row)" class="sp-blocked-hint" role="status">
-                    <el-icon><Warning /></el-icon>
+                    <CompatIcon icon="i-lucide-triangle-alert" />
                     <span>{{ t('production.process_data_table.submission_blocked_578aaeb67499', { reason: submitDisabledReason(row) }) }}</span>
                   </div>
                 </div>
@@ -5001,7 +5004,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
 
     <!-- Add row button (grid mode) -->
     <div style="margin-top:8px">
-      <el-alert
+      <CompatAlert
         v-if="addRowBlockedReason && !sfiLoading && !fgLoading"
         :title="addRowBlockedReason"
         type="warning"
@@ -5009,23 +5012,23 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
         show-icon
         style="margin-bottom:8px"
       />
-      <el-button
+      <CompatButton
         data-testid="add-process-row"
-        :icon="Plus"
+        icon="i-lucide-plus"
         :disabled="!!addRowBlockedReason"
         :title="addRowBlockedReason || t('production.process_data_table.text_1a3f4d6fb64e')"
         @click="addRow"
         style="width:100%"
         plain>
         {{ t('production.process_data_table.text_d6f516ba2ad3') }}
-      </el-button>
+      </CompatButton>
     </div>
     </template><!-- /grid layout -->
 
     <!-- ====================================================================
          SP-G P3: 操作记录 (行级 diff 时间线)
          ==================================================================== -->
-    <el-dialog
+    <CompatDialog
       v-model="historyVisible"
       :title="t('production.process_data_table.title_b2db0d03bb7d')"
       width="560px"
@@ -5033,20 +5036,20 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
       <div style="margin-bottom:8px;font-size:12px;color:var(--cs-muted)">
         {{ t('production.process_data_table.history_batch_efa545ae17e8') }} <span style="color:var(--cs-primary);font-weight:600">{{ historyBatchLabel }}</span>
       </div>
-      <div v-loading="historyLoading">
-        <el-empty
+      <div :aria-busy="historyLoading ? 'true' : undefined">
+        <CompatEmpty
           v-if="!historyLoading && historyRows.length === 0"
           :description="t('production.process_data_table.description_68c16d82a9bf')" :image-size="60" />
-        <el-timeline v-else>
-          <el-timeline-item
+        <CompatTimeline v-else>
+          <CompatTimelineItem
             v-for="h in historyRows" :key="h.id"
             :type="OP_TYPE[h.operation] || 'primary'"
             :timestamp="formatHistoryTime(h.createdAt)"
             placement="top">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-              <el-tag :type="OP_TYPE[h.operation] || 'info'" size="small">
+              <CompatTag :type="OP_TYPE[h.operation] || 'info'" size="small">
                 {{ OP_LABEL[h.operation] || h.operation }}
-              </el-tag>
+              </CompatTag>
               <span v-if="h.operatorId != null" style="font-size:11px;color:var(--cs-muted)">
                 {{ t('production.process_data_table.history_operator_0731c74ba088', { operator: h.operatorId }) }}
               </span>
@@ -5054,18 +5057,18 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
             <div style="font-size:12px;color:var(--cs-muted);white-space:pre-wrap;word-break:break-all">
               {{ h.diffSummary || t('production.process_data_table.text_623b7ce1f52b') }}
             </div>
-          </el-timeline-item>
-        </el-timeline>
+          </CompatTimelineItem>
+        </CompatTimeline>
       </div>
       <template #footer>
-        <el-button @click="historyVisible = false">{{ t('production.process_data_table.text_3fd47edce45b') }}</el-button>
+        <CompatButton @click="historyVisible = false">{{ t('production.process_data_table.text_3fd47edce45b') }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
   </div>
 
     <!-- 就地补「每单位重量」: 报工时只缺这一个字段, 不必打开完整产品表单 -->
-    <el-dialog
+    <CompatDialog
       v-model="specDialog.visible"
       :title="t('production.process_data_table.text_e6b36f8bd190', { value1: String(specDialog.materialName), value2: String(specDialog.unit) })"
       width="420px"
@@ -5076,7 +5079,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
           {{ t('production.process_data_table.yield_conversion_help_a17fd8e598bb') }}
           {{ t('production.process_data_table.net_weight_help_prefix_e7df51b687bb') }}<strong>{{ t('production.process_data_table.net_weight_per_unit_3e5549ae3719', { unit: specDialog.unit }) }}</strong>
         </p>
-        <el-input-number
+        <CompatInputNumber
           v-model="specDialog.gramsPerUnit"
           :min="0"
           :precision="3"
@@ -5086,10 +5089,10 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
         <span class="sp-spec-suffix">{{ t('production.process_data_table.grams_per_unit_5d565e9cdda0', { unit: specDialog.unit }) }}</span>
       </div>
       <template #footer>
-        <el-button @click="specDialog.visible = false">{{ t('production.process_data_table.text_2cd0f3be8738') }}</el-button>
-        <el-button type="primary" :loading="specDialog.saving" @click="saveSpec">{{ t('production.process_data_table.text_7a4f781445e2') }}</el-button>
+        <CompatButton @click="specDialog.visible = false">{{ t('production.process_data_table.text_2cd0f3be8738') }}</CompatButton>
+        <CompatButton type="primary" :loading="specDialog.saving" @click="saveSpec">{{ t('production.process_data_table.text_7a4f781445e2') }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 </template>
 
 <style scoped>
@@ -5581,7 +5584,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
   font-size: 12px;
   color: var(--cs-text);
 }
-.sp-in-cell :deep(.el-select) { min-width: 0; }
+.sp-in-cell :deep(.CompatSelect) { min-width: 0; }
 .sp-in-note { color: var(--cs-muted); font-size: 11px; }
 /* 投入行的可用量提示 (防呆 Rule 1, 2026-07-30) */
 .sp-in-stock { color: var(--el-text-color-secondary); font-size: 11px; white-space: nowrap; }
@@ -5601,7 +5604,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
   min-width: 0;
   white-space: nowrap;
 }
-.sp-inline-input :deep(.el-input-number) {
+.sp-inline-input :deep(.CompatInputNumber) {
   flex: 1;
   min-width: 0;
 }
@@ -5621,7 +5624,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
     flex: 1 1 100%;
     min-width: 100%;
   }
-  .sp-card-submit :deep(.el-button) {
+  .sp-card-submit :deep(.CompatButton) {
     width: 100%;
     min-height: 40px;
     margin-left: 0;
@@ -5643,7 +5646,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
   line-height: 1.5;
 }
 
-.sp-blocked-hint .el-icon {
+.sp-blocked-hint :deep(svg) {
   margin-top: 2px;
   flex: none;
 }
@@ -5670,7 +5673,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
   color: var(--el-color-warning-dark-2);
 }
 
-.sp-yield-blocked .el-icon { flex: none; }
+.sp-yield-blocked :deep(svg) { flex: none; }
 
 .sp-spec-dialog { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sp-spec-hint {
@@ -5681,7 +5684,7 @@ defineExpose({ hasUnsavedRows, refreshSharedInventories });
   color: var(--el-text-color-regular);
 }
 .sp-spec-suffix { font-size: 13px; color: var(--el-text-color-secondary); }
-/* 无替代料时物料名以文本呈现, 视觉重量对齐同列的 el-select (2026-07-30) */
+/* 无替代料时物料名以文本呈现, 视觉重量对齐同列的 CompatSelect (2026-07-30) */
 .sp-fixed-material { display: inline-block; padding: 1px 0; font-weight: 600; line-height: 1.5; }
 /* 唯一候选批次: 显示批次文案代替下拉 (卡片/表格两套模板共用同一个类) */
 .sp-fixed-batch {

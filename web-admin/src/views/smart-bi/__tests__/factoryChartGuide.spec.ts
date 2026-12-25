@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import ElementPlus from 'element-plus';
 import { describe, it, expect } from 'vitest';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import type { FactoryRecommendation } from '@/api/smartbi/factory-charts';
 import FactoryChartGuide from '../FactoryChartGuide.vue';
 import { analysisFamilies, chartVariantLabel, recommendedAnalysisIds, replaceFamilySelection } from '../factoryChartGuide';
@@ -38,26 +39,40 @@ describe('factory analysis families', () => {
   });
 });
 
+const guideStubs = {
+  ...nuxtPilotStubs,
+  UCheckbox: {
+    props: ['modelValue', 'disabled'],
+    emits: ['update:modelValue'],
+    template: '<label><input type="checkbox" :disabled="disabled" :checked="modelValue === true" @change="$emit(\'update:modelValue\', $event.target.checked)" /><slot name="label"><slot /></slot></label>',
+  },
+  USelectMenu: {
+    props: ['items', 'modelValue', 'disabled', 'multiple', 'placeholder'],
+    emits: ['update:modelValue'],
+    template: '<select :value="modelValue" :multiple="multiple" :disabled="disabled" :placeholder="placeholder"><slot /></select>',
+  },
+};
+
 describe('mounted factory analysis guide', () => {
   it('starts with business questions and emits a small local recommendation set', async () => {
-    const page = mount(FactoryChartGuide, { props: props(), global: { plugins: [ElementPlus] } });
+    const page = mount(FactoryChartGuide, { props: props(), global: { plugins: [ElementPlus], stubs: guideStubs } });
     expect(page.text()).toContain('1. 想了解什么？');
     expect(page.findAll('[data-testid="factory-chart-family"]')).toHaveLength(0);
     expect(page.text()).not.toContain('产品99');
     await page.get('[data-testid="factory-chart-guide-generate"]').trigger('click');
     expect(page.emitted('analysis')?.[0]).toEqual([['kg', 'cost']]);
     expect(page.emitted('selection')).toBeUndefined();
-    await page.get('[data-testid="factory-chart-guide-domain"] input[value="成本"]').setValue(true);
+    await page.findAll('[data-testid="factory-chart-guide-domain"] label').find(l => l.text().includes('成本'))!.get('input').setValue(true);
     await page.get('[data-testid="factory-chart-guide-generate"]').trigger('click');
     expect(page.emitted('analysis')?.at(-1)).toEqual([['cost']]);
     page.unmount();
   });
   it('shows one catalog row per family and supports unit/variant selection without adding product menus', async () => {
-    const page = mount(FactoryChartGuide, { props: props(), global: { plugins: [ElementPlus] } });
-    await page.get('[data-testid="factory-chart-mode"] input[value="browse"]').setValue(true);
+    const page = mount(FactoryChartGuide, { props: props(), global: { plugins: [ElementPlus], stubs: guideStubs } });
+    await page.findAll('[data-testid="factory-chart-mode"] label').find(l => l.text().includes('按分类浏览'))!.get('input').setValue(true);
     expect(page.findAll('[data-testid="factory-chart-family"]')).toHaveLength(2);
     const row = page.findAll('[data-testid="factory-chart-family"]')[0];
-    row.findComponent({ name: 'ElSelect' }).vm.$emit('update:modelValue', 'box');
+    row.findComponent({ name: 'CompatSelect' }).vm.$emit('update:modelValue', 'box');
     await nextTick();
     expect(page.emitted('preview')?.at(-1)).toEqual([['box']]);
     await page.get('[aria-label="搜索分析主题"]').setValue('cost');
@@ -66,8 +81,8 @@ describe('mounted factory analysis guide', () => {
     page.unmount();
   });
   it('retains the selected opaque product and emits actual product changes', async () => {
-    const page = mount(FactoryChartGuide, { props: { ...props(), subject: 'gone-product' }, global: { plugins: [ElementPlus] } });
-    const select = page.findComponent({ name: 'ElSelectV2' });
+    const page = mount(FactoryChartGuide, { props: { ...props(), subject: 'gone-product' }, global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
+    const select = page.find('[data-testid="factory-chart-guide-subject"]').findComponent({ name: 'CompatSelect' });
     expect(select.props('placeholder')).toBe('全部产品 / 全厂范围');
     expect(select.props('modelValue')).toBe('gone-product');
     select.vm.$emit('update:modelValue', 'product-99');

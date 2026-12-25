@@ -1,9 +1,20 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import ElementPlus, { ElOption } from 'element-plus';
+import ElementPlus from 'element-plus';
+import { CompatOption } from '@/components/compat';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { expect, it, vi } from 'vitest';
 import { explicitLocale, setExplicitLocale } from '@/i18n/preferences';
 import { whenLocaleReady } from '@/i18n';
 import Trends from '../index.vue';
+
+vi.mock('@/views/analytics/analyticsFeedback', () => ({
+  useAnalyticsFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 const { tenant, charts, daily, report } = vi.hoisted(() => ({
   tenant: { factoryId: 'TEST', factoryType: 'FACTORY' },
@@ -49,6 +60,7 @@ it.each(['FACTORY', 'RESTAURANT'])('translates %s controls and chart labels in p
   const wrapper = mount(Trends, {
     attachTo: document.body,
     global: { plugins: [ElementPlus], stubs: {
+      ...nuxtPilotStubs,
       ChartInsight: true, CapabilityGate: { inheritAttrs: false, template: '<slot />' }, UnlockMoreCTA: true,
     } },
   });
@@ -63,12 +75,14 @@ it.each(['FACTORY', 'RESTAURANT'])('translates %s controls and chart labels in p
       setExplicitLocale(locale);
       await whenLocaleReady();
       await flushPromises();
-      expect(wrapper.get('.el-breadcrumb').text()).toContain(nav);
+      expect(wrapper.get('.compat-breadcrumb').text()).toContain(nav);
       expect(wrapper.get('h1').text()).toBe(title);
       expect(wrapper.get('.header-right button').text()).toBe(refresh);
-      expect(wrapper.findAllComponents(ElOption).map(o => o.props('label'))).toEqual(periods);
+      expect(wrapper.findAllComponents(CompatOption).length === periods.length
+        ? wrapper.findAllComponents(CompatOption).map(o => o.props('label'))
+        : wrapper.findAll('select option').map(o => o.text())).toEqual(periods);
       if (factoryType === 'FACTORY') {
-        expect(wrapper.findAll('.el-alert a')).toHaveLength(2);
+        expect(wrapper.findAll('[role="alert"] a')).toHaveLength(2);
         expect(charts.get('production-chart')?.title.text).toBe(production);
       } else {
         expect(wrapper.text()).toContain(fallback);

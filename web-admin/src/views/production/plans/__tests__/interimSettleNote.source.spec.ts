@@ -21,7 +21,7 @@ describe('存货生产小结备注契约', () => {
   it('计划列表必须在提交前采集备注并传给 API', () => {
     const body = fnBody(listSource, 'handleInterimSettle');
 
-    expect(body).toContain('ElMessageBox.prompt');
+    expect(body).toContain('promptBox');
     expect(body).toContain('填写本次小结备注');
     expect(body).toContain('note = promptResult.value');
     expect(body).toContain('interimSettle(factoryId.value, planId, note)');

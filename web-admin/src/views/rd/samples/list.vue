@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { CompatButton, CompatDatePicker, CompatDialog, CompatEmpty, CompatForm, CompatFormItem, CompatInput, CompatInputNumber, CompatOption, CompatPagination, CompatRadioButton, CompatRadioGroup, CompatSelect, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { CompatButton, CompatDatePicker, CompatDialog, CompatEmpty, CompatForm, CompatFormItem, CompatInput, CompatInputNumber, CompatOption, CompatPagination, CompatRadioButton, CompatRadioGroup, CompatSelect, CompatSkeleton, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
+import { useRdFeedback } from '../rdFeedback';
+const { notify, confirmBox, promptBox } = useRdFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -12,7 +12,6 @@ import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post } from '@/api/request';
 
-import { Search, Refresh, PriceTag } from '@element-plus/icons-vue';
 import { useRouter } from 'vue-router';
 import type { TableRow } from '@/types/api';
 import { toDateString } from '@/utils/dateFormat';
@@ -111,16 +110,16 @@ async function handleSampleAction(id: string, action: string) {
   const labels: Record<string, string> = { submit: t('rd.samples.submitForReview'), approve: t('rd.samples.approve'), reject: t('rd.samples.reject') };
   try {
     if (action === 'reject') {
-      const { value: notes } = await ElMessageBox.prompt(t('rd.samples_list.message_70f54f6d21e4'), t('rd.samples_list.message_089e6ed3f55f'));
+      const { value: notes } = await promptBox(t('rd.samples_list.message_70f54f6d21e4'), t('rd.samples_list.message_089e6ed3f55f'));
       await post(`/${factoryId.value}/rd/samples/${id}/reject`, { notes });
     } else if (action === 'approve') {
-      const { value: notes } = await ElMessageBox.prompt(t('rd.samples_list.message_784aa3146be4'), t('rd.samples_list.message_70328c527b65'), { inputValue: '', inputValidator: () => true });
+      const { value: notes } = await promptBox(t('rd.samples_list.message_784aa3146be4'), t('rd.samples_list.message_70328c527b65'), { inputValue: '', inputValidator: () => true });
       await post(`/${factoryId.value}/rd/samples/${id}/approve`, { notes: notes || '' });
     } else {
-      await ElMessageBox.confirm(t('rd.samples.confirmAction', { v0: labels[action] }), t('rd.samples_list.message_36f33adaf094'));
+      await confirmBox(t('rd.samples.confirmAction', { v0: labels[action] }), t('rd.samples_list.message_36f33adaf094'));
       await post(`/${factoryId.value}/rd/samples/${id}/${action}`);
     }
-    ElMessage.success(t('rd.samples.actionCompleted', { v0: labels[action] }));
+    notify.success(t('rd.samples.actionCompleted', { v0: labels[action] }));
     loadData();
   } catch (e) { /* axios interceptor handles API errors; cancel from MessageBox is silent */ }
 }
@@ -132,13 +131,13 @@ const submitting = ref(false);
 
 async function handleCreateRequest() {
   if (!requestForm.value.customerName || !requestForm.value.requirements) {
-    ElMessage.warning(t('rd.samples_list.message_f8a356a6d200')); return;
+    notify.warning(t('rd.samples_list.message_f8a356a6d200')); return;
   }
   submitting.value = true;
   try {
     const res = await post(`/${factoryId.value}/rd/requests`, requestForm.value);
     if (res.success) {
-      ElMessage.success(t('rd.samples_list.message_2cd2982c5b5a'));
+      notify.success(t('rd.samples_list.message_2cd2982c5b5a'));
       requestDialogVisible.value = false;
       switchTab('requests');
     }
@@ -207,12 +206,12 @@ onMounted(() => {
 onBeforeUnmount(() => { window.removeEventListener('beforeunload', handleBeforeUnload); });
 
 async function handleCreateSample() {
-  if (!sampleForm.value.name) { ElMessage.warning(t('rd.samples_list.message_1af10e9b0d56')); return; }
+  if (!sampleForm.value.name) { notify.warning(t('rd.samples_list.message_1af10e9b0d56')); return; }
   submitting.value = true;
   try {
     const res = await post(`/${factoryId.value}/rd/samples`, sampleForm.value);
     if (res.success) {
-      ElMessage.success(t('rd.samples_list.message_980e8abdf3bd'));
+      notify.success(t('rd.samples_list.message_980e8abdf3bd'));
       sampleDialogVisible.value = false;
       switchTab('samples');
     }
@@ -240,7 +239,7 @@ async function fetchR14Suggestions() {
     if (res.success) {
       r14Results.value = Array.isArray(res.data) ? res.data : [];
     } else {
-      ElMessage.error(res.message || t('rd.samples_list.message_0020b5910b19'));
+      notify.error(res.message || t('rd.samples_list.message_0020b5910b19'));
     }
   } catch { /* axios interceptor shows toast */ }
   finally { r14Loading.value = false; }
@@ -285,7 +284,7 @@ async function openTrackingDialog(row: TableRow) {
 }
 
 async function addTrackingRecord() {
-  if (!newTracking.value.content) { ElMessage.warning(t('rd.samples_list.message_8ee79c642eb1')); return; }
+  if (!newTracking.value.content) { notify.warning(t('rd.samples_list.message_8ee79c642eb1')); return; }
   submitting.value = true;
   try {
     const res = await post(`/${factoryId.value}/rd/samples/${trackingSampleId.value}/progress`, {
@@ -295,18 +294,19 @@ async function addTrackingRecord() {
       date: newTracking.value.date,
     });
     if (res.success) {
-      ElMessage.success(t('rd.samples_list.message_9cc2bc6eaa58'));
+      notify.success(t('rd.samples_list.message_9cc2bc6eaa58'));
       trackingRecords.value.push({ ...newTracking.value });
       newTracking.value = { date: toDateString(new Date()), content: '', attachment: '', recorder: String(currentUser.value) };
       loadData();
-    } else { ElMessage.error(res.message || t('rd.samples_list.message_2ca15f1e2bb7')); }
+    } else { notify.error(res.message || t('rd.samples_list.message_2ca15f1e2bb7')); }
   } catch { /* axios interceptor already displayed error toast */ }
   finally { submitting.value = false; }
 }
 </script>
 
 <template>
-  <div class="page-wrapper" v-loading="loading">
+  <div class="page-wrapper" :aria-busy="loading">
+    <CompatSkeleton v-if="loading && !tableData.length" :rows="4" />
     <UCard >
       <template #header>
         <div style="display:flex;justify-content:space-between;align-items:center">
@@ -328,15 +328,15 @@ async function addTrackingRecord() {
 
       <!-- 样品搜索栏 -->
       <div v-if="activeTab === 'samples'" style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
-        <CompatInput v-model="searchForm.name" :placeholder="t('rd.samples_list.placeholder_7537a030f007')" clearable style="width:180px" :prefix-icon="Search" @keyup.enter="handleSearch" />
+        <CompatInput v-model="searchForm.name" :placeholder="t('rd.samples_list.placeholder_7537a030f007')" clearable style="width:180px" prefix-icon="i-lucide-search" @keyup.enter="handleSearch" />
         <CompatInput v-model="searchForm.customerName" :placeholder="t('rd.samples_list.placeholder_2cbab13565d8')" clearable style="width:160px" @keyup.enter="handleSearch" />
         <CompatSelect v-model="searchForm.status" :placeholder="t('rd.samples_list.placeholder_2b200a85b94a')" clearable style="width:140px" @change="handleSearch">
           <CompatOption v-for="(v, k) in sampleStatusMap" :key="k" :label="v.text" :value="k" />
         </CompatSelect>
-        <CompatButton type="primary" :icon="Search" @click="handleSearch">{{ t('rd.samples_list.action_44ce7ae909bb') }}</CompatButton>
-        <CompatButton :icon="Refresh" @click="resetSearch">{{ t('rd.samples_list.action_cb5d682bac3d') }}</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">{{ t('rd.samples_list.action_44ce7ae909bb') }}</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="resetSearch">{{ t('rd.samples_list.action_cb5d682bac3d') }}</CompatButton>
         <!-- R14: 价位选料入口 -->
-        <CompatButton :icon="PriceTag" @click="r14PanelVisible = !r14PanelVisible" :type="r14PanelVisible ? 'primary' : ''" plain>
+        <CompatButton icon="i-lucide-tag" @click="r14PanelVisible = !r14PanelVisible" :type="r14PanelVisible ? 'primary' : ''" plain>
           {{ t('rd.samples_list.action_4e0ada9307a7') }}
         </CompatButton>
       </div>
@@ -355,7 +355,7 @@ async function addTrackingRecord() {
                 style="width:150px"
                 controls-position="right"
               />
-              <span style="color:#909399">—</span>
+              <span style="color:var(--cs-muted)">—</span>
               <CompatInputNumber
                 v-model="r14MaxPrice"
                 :min="0"
@@ -365,7 +365,7 @@ async function addTrackingRecord() {
                 style="width:150px"
                 controls-position="right"
               />
-              <CompatButton type="primary" :loading="r14Loading" :icon="PriceTag" @click="fetchR14Suggestions">{{ t('rd.samples_list.action_93123421e1a4') }}</CompatButton>
+              <CompatButton type="primary" :loading="r14Loading" icon="i-lucide-tag" @click="fetchR14Suggestions">{{ t('rd.samples_list.action_93123421e1a4') }}</CompatButton>
               <UButton color="neutral" variant="outline" @click="r14Results = []; r14MinPrice = null; r14MaxPrice = null">{{ t('rd.samples_list.action_1ef3de06b32e') }}</UButton>
             </div>
             <div v-if="r14Results.length > 0" style="margin-top:12px">
@@ -381,7 +381,7 @@ async function addTrackingRecord() {
                   <template #default="{ row }">{{ row.storageType || '—' }}</template>
                 </CompatTableColumn>
               </CompatTable>
-              <div style="font-size:12px;color:#909399;margin-top:6px">{{ t('rd.samples_list.text_76e547a8fa54') }} {{ r14Results.length }} {{ t('rd.samples_list.text_dfd7ca3f06c0') }}</div>
+              <div style="font-size:12px;color:var(--cs-muted);margin-top:6px">{{ t('rd.samples_list.text_76e547a8fa54') }} {{ r14Results.length }} {{ t('rd.samples_list.text_dfd7ca3f06c0') }}</div>
             </div>
             <CompatEmpty v-else-if="!r14Loading && r14Results.length === 0 && (r14MinPrice != null || r14MaxPrice != null)" :description="t('rd.samples_list.description_ca6c9675595b')" :image-size="48" style="padding:12px 0" />
           </UCard>

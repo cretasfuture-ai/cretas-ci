@@ -21,7 +21,6 @@ import { useT } from '@/i18n-pilot/useT';
  *  - 数量**不自动带出**: 投入不一定等于上一道产出 (损耗/只用一部分/补料), 以实填为准
  *    (Steve 2026-07-30 拍板); 自动的只有「唯一候选批次自动选中」那一步。
  */
-import { Delete, Plus } from '@element-plus/icons-vue';
 import { inputSourceGridTemplate, type InputSourceLineView } from './processSheetInputs';
 
 const { t } = useT();
@@ -65,7 +64,7 @@ function gridStyle(): Record<string, string> {
       <CompatButton
         v-if="showAddSource"
         size="small"
-        :icon="Plus"
+        icon="i-lucide-plus"
         :aria-label="addSourceLabel"
         @click="emit('add-source')"
       >{{ addSourceLabel }}</CompatButton>
@@ -167,7 +166,7 @@ function gridStyle(): Record<string, string> {
               v-if="view.canClear"
               link
               type="danger"
-              :icon="Delete"
+              icon="i-lucide-trash-2"
               :title="t('production.process_input_source_table.text_4a4ad096e10c', { value1: String(view.materialName) })"
               :aria-label="t('production.process_input_source_table.text_4a4ad096e10c', { value1: String(view.materialName) })"
               @click="emit('remove', view.index)"
@@ -176,7 +175,7 @@ function gridStyle(): Record<string, string> {
               v-if="view.canAddSameMaterial"
               link
               type="primary"
-              :icon="Plus"
+              icon="i-lucide-plus"
               :title="t('production.process_input_source_table.text_63d44503d439', { value1: String(view.materialName) })"
               :aria-label="t('production.process_input_source_table.text_63d44503d439', { value1: String(view.materialName) })"
               @click="emit('add-same-material', view.index)"

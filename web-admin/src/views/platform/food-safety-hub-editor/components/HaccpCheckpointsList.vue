@@ -10,11 +10,11 @@
 <template>
   <div class="haccp-checkpoints-list">
     <div class="toolbar">
-      <el-button type="primary" @click="openCreate">新建 CCP</el-button>
-      <el-checkbox v-model="activeOnly" @change="reload" style="margin-left: 16px;">
+      <CompatButton type="primary" @click="openCreate">新建 CCP</CompatButton>
+      <CompatCheckbox v-model="activeOnly" @change="reload" style="margin-left: 16px;">
         仅显示启用
-      </el-checkbox>
-      <el-input
+      </CompatCheckbox>
+      <CompatInput
         v-model="search"
         placeholder="搜索编码 / 名称"
         clearable
@@ -22,99 +22,107 @@
       />
     </div>
 
-    <el-table
-      v-loading="loading"
+    <CompatTable
+      :loading="loading"
       :data="filteredRows"
       class="table"
       empty-text="暂无 HACCP 关键控制点 (CCP) 配置"
       stripe
     >
-      <el-table-column prop="checkpointCode" label="编码" width="120" />
-      <el-table-column prop="name" label="名称" min-width="160" show-overflow-tooltip />
-      <el-table-column label="危害类型" width="140">
+      <CompatTableColumn prop="checkpointCode" label="编码" width="120" />
+      <CompatTableColumn prop="name" label="名称" min-width="160" show-overflow-tooltip />
+      <CompatTableColumn label="危害类型" width="140">
         <template #default="{ row }">
-          <el-tag :type="hazardTagType(row.hazardType)" size="small">
+          <CompatTag :type="hazardTagType(row.hazardType)" size="small">
             {{ hazardLabel(row.hazardType) }}
-          </el-tag>
+          </CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column label="临界限值" width="180">
+      </CompatTableColumn>
+      <CompatTableColumn label="临界限值" width="180">
         <template #default="{ row }">
           {{ row.criticalLimitMin }} ~ {{ row.criticalLimitMax }} {{ row.unit }}
         </template>
-      </el-table-column>
-      <el-table-column label="所属工序" min-width="140">
+      </CompatTableColumn>
+      <CompatTableColumn label="所属工序" min-width="140">
         <template #default="{ row }">
           <span v-if="row.workProcessId">{{ workProcessName(row.workProcessId) }}</span>
           <span v-else class="muted">未挂工序（报工时不录）</span>
         </template>
-      </el-table-column>
-      <el-table-column label="启用" width="80">
+      </CompatTableColumn>
+      <CompatTableColumn label="启用" width="80">
         <template #default="{ row }">
-          <el-tag v-if="row.active" type="success" size="small">启用</el-tag>
-          <el-tag v-else type="info" size="small">已停用</el-tag>
+          <CompatTag v-if="row.active" type="success" size="small">启用</CompatTag>
+          <CompatTag v-else type="info" size="small">已停用</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column prop="updatedAt" label="更新时间" width="170">
+      </CompatTableColumn>
+      <CompatTableColumn prop="updatedAt" label="更新时间" width="170">
         <template #default="{ row }">
           {{ formatDate(row.updatedAt) }}
         </template>
-      </el-table-column>
-      <el-table-column label="操作" width="160" fixed="right">
+      </CompatTableColumn>
+      <CompatTableColumn label="操作" width="160" fixed="right">
         <template #default="{ row }">
-          <el-button type="primary" link size="small" @click="openEdit(row)">
+          <CompatButton type="primary" link size="small" @click="openEdit(row)">
             编辑
-          </el-button>
-          <el-button type="danger" link size="small" @click="confirmDelete(row)">
+          </CompatButton>
+          <CompatButton type="danger" link size="small" @click="confirmDelete(row)">
             停用
-          </el-button>
+          </CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
-    <el-dialog
+    <CompatDialog
       v-model="dialogOpen"
       :title="dialogTitle"
       width="640px"
       destroy-on-close
     >
-      <el-form
+      <CompatForm
         ref="formRef"
         :model="form"
         label-width="120px"
         :rules="formRules"
       >
-        <el-form-item label="CCP 编码" prop="checkpointCode">
-          <el-input
+        <CompatFormItem label="CCP 编码" prop="checkpointCode">
+          <CompatInput
             v-model="form.checkpointCode"
             placeholder="e.g. CCP-01"
             :disabled="dialogMode === 'edit'"
           />
-        </el-form-item>
-        <el-form-item label="CCP 名称" prop="name">
-          <el-input v-model="form.name" placeholder="e.g. 中心温度 / 冷却时间" />
-        </el-form-item>
-        <el-form-item label="危害类型" prop="hazardType">
-          <el-select v-model="form.hazardType" style="width: 100%">
-            <el-option
+        </CompatFormItem>
+        <CompatFormItem label="CCP 名称" prop="name">
+          <CompatInput v-model="form.name" placeholder="e.g. 中心温度 / 冷却时间" />
+        </CompatFormItem>
+        <CompatFormItem label="危害类型" prop="hazardType">
+          <CompatSelect v-model="form.hazardType" style="width: 100%">
+            <CompatOption
               v-for="t in HAZARD_TYPES"
               :key="t.value"
               :label="t.label"
               :value="t.value"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="临界限值下限" prop="criticalLimitMin">
-          <el-input-number v-model="form.criticalLimitMin" :precision="4" />
-        </el-form-item>
-        <el-form-item label="临界限值上限" prop="criticalLimitMax">
-          <el-input-number v-model="form.criticalLimitMax" :precision="4" />
-        </el-form-item>
-        <el-form-item label="单位" prop="unit">
-          <el-input v-model="form.unit" placeholder="e.g. ℃ / min / mg/kg" />
-        </el-form-item>
-        <el-form-item label="所属工序">
-          <el-select
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="临界限值下限" prop="criticalLimitMin">
+          <CompatInputNumber
+            :model-value="form.criticalLimitMin == null ? undefined : Number(form.criticalLimitMin)"
+            :precision="4"
+            @update:model-value="form.criticalLimitMin = $event ?? null"
+          />
+        </CompatFormItem>
+        <CompatFormItem label="临界限值上限" prop="criticalLimitMax">
+          <CompatInputNumber
+            :model-value="form.criticalLimitMax == null ? undefined : Number(form.criticalLimitMax)"
+            :precision="4"
+            @update:model-value="form.criticalLimitMax = $event ?? null"
+          />
+        </CompatFormItem>
+        <CompatFormItem label="单位" prop="unit">
+          <CompatInput v-model="form.unit" placeholder="e.g. ℃ / min / mg/kg" />
+        </CompatFormItem>
+        <CompatFormItem label="所属工序">
+          <CompatSelect
             v-model="form.workProcessId"
             clearable
             filterable
@@ -122,48 +130,64 @@
             style="width: 100%"
             data-testid="ccp-work-process"
           >
-            <el-option v-for="wp in workProcesses" :key="wp.id" :label="wp.processName" :value="wp.id" />
-          </el-select>
+            <CompatOption v-for="wp in workProcesses" :key="wp.id" :label="wp.processName" :value="wp.id" />
+          </CompatSelect>
           <div class="form-tip">
             挂上后：Workflow 里用到这个工序的每一道，报工时都要先录实测值；超出临界限值会自动记偏离，该批次转为待检。
           </div>
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input v-model="form.description" type="textarea" :rows="2" />
-        </el-form-item>
-        <el-form-item label="监控程序">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="描述">
+          <CompatInput v-model="form.description" type="textarea" :rows="2" />
+        </CompatFormItem>
+        <CompatFormItem label="监控程序">
+          <CompatInput
             v-model="form.monitoringProcedure"
             type="textarea"
             :rows="2"
             placeholder="e.g. 每批次产品出锅前用红外测温计测量中心位置"
           />
-        </el-form-item>
-        <el-form-item label="纠偏措施">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="纠偏措施">
+          <CompatInput
             v-model="form.correctiveAction"
             type="textarea"
             :rows="2"
             placeholder="e.g. 中心温度不达标 → 继续加热 5 min 重测"
           />
-        </el-form-item>
-        <el-form-item label="启用">
-          <el-switch v-model="form.active" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="启用">
+          <CompatSwitch v-model="form.active" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogOpen = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="onSave">
+        <CompatButton @click="dialogOpen = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="saving" @click="onSave">
           保存
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import {
+  CompatButton,
+  CompatCheckbox,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  type CompatFormInstance,
+} from '@/components/compat'
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback'
 import {
   listCheckpoints,
   createCheckpoint,
@@ -179,6 +203,7 @@ interface Props {
   factoryId: string
 }
 const props = defineProps<Props>()
+const { confirmBox } = usePlatformBFeedback()
 
 const loading = ref(false)
 const saving = ref(false)
@@ -227,7 +252,7 @@ const blankForm = (): HaccpCheckpoint => ({
   active: true,
 })
 const form = ref<HaccpCheckpoint>(blankForm())
-const formRef = ref()
+const formRef = ref<CompatFormInstance>()
 const formRules = {
   checkpointCode: [{ required: true, message: '请填写 CCP 编码', trigger: 'blur' }],
   name: [{ required: true, message: '请填写 CCP 名称', trigger: 'blur' }],
@@ -317,7 +342,7 @@ async function onSave() {
 
 async function confirmDelete(row: HaccpCheckpoint) {
   // fool-proof Rule 2: confirm dialog 显示 entity 身份
-  await ElMessageBox.confirm(
+  await confirmBox(
     `确定停用 ${row.checkpointCode} ${row.name}? 历史监控记录会保留, 但新批次将无法使用此 CCP.`,
     '停用确认',
     { confirmButtonText: '确定停用', cancelButtonText: '取消', type: 'warning' },
@@ -346,12 +371,12 @@ onMounted(() => {
   margin-top: 8px;
 }
 .muted {
-  color: #909399;
+  color: var(--cs-muted);
   font-size: 12px;
 }
 .form-tip {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   line-height: 1.5;
 }
 </style>

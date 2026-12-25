@@ -52,6 +52,14 @@ public class FactoryRecallController {
         return ResponseEntity.ok(ApiResponse.success(recallService.preview(factoryId, batchId)));
     }
 
+    @GetMapping("/preview-by-material")
+    @RequirePermission({"quality:read", "quality:read_write"})
+    public ResponseEntity<ApiResponse<FactoryRecallDTO.MaterialBatchRecallPreview>> previewByMaterial(
+            @PathVariable String factoryId,
+            @RequestParam String batchNumber) {
+        return ResponseEntity.ok(ApiResponse.success(recallService.previewByMaterial(factoryId, batchNumber)));
+    }
+
     @PostMapping
     @RequirePermission("quality:read_write")
     public ResponseEntity<ApiResponse<FactoryRecallDTO.RecallView>> create(

@@ -2,8 +2,8 @@
 import { CompatAlert, CompatButton, CompatDrawer, CompatInput, CompatRadioButton, CompatRadioGroup, CompatTag, CompatTooltip } from '@/components/compat';
 
 import { CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatForm, CompatFormItem, CompatOption, CompatPagination, CompatSelect, CompatTable, CompatTableColumn } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useProductionFeedback } from '../productionFeedback';
+const { notify, confirmBox } = useProductionFeedback();
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -18,7 +18,6 @@ const { t } = useT();
  */
 import { computed, onMounted, ref, watch } from 'vue';
 
-import { Refresh } from '@element-plus/icons-vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import {
@@ -135,7 +134,7 @@ function priceVisible(row: BomPriceProposal): boolean {
 async function handleApprove(row: BomPriceProposal) {
   if (!canApprove.value || row.status !== 'PENDING' || !currentUserId.value || !priceVisible(row)) return;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       t('production.bom_priceadjustmentlist.confirm_message_46fd4dec1f32', {
         value1: money(row.currentUnitPrice),
         value2: money(row.proposedUnitPrice),
@@ -150,14 +149,14 @@ async function handleApprove(row: BomPriceProposal) {
       // 传审批人看到的建议价: 看完之后建议被新收货更新过时后端 409, 不会悄悄批成新价
       expectedUnitPrice: row.proposedUnitPrice,
     });
-    ElMessage.success(t('production.bom_priceadjustmentlist.message_46b0ca7c8729'));
+    notify.success(t('production.bom_priceadjustmentlist.message_46b0ca7c8729'));
     detailOpen.value = false;
     loadData();
   } catch (e) {
     if (e === 'cancel') return;
     const err = e as { status?: number; actionHint?: string | null } | undefined;
     if (!err || (err.status !== 409 && err.status !== 403 && !err.actionHint)) {
-      ElMessage({ message: t('production.bom_priceadjustmentlist.message_c598ebcb5f6e'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: t('production.bom_priceadjustmentlist.message_c598ebcb5f6e'), duration: 0, showClose: true });
     }
     if (err?.status === 409) loadData();
   }
@@ -194,14 +193,14 @@ async function submitReject() {
   rejecting.value = true;
   try {
     await rejectBomPriceProposal(factoryId.value, row.id, rejectReason.value);
-    ElMessage.success(t('production.bom_priceadjustmentlist.message_5ab92e90127b'));
+    notify.success(t('production.bom_priceadjustmentlist.message_5ab92e90127b'));
     rejectOpen.value = false;
     detailOpen.value = false;
     loadData();
   } catch (e) {
     const err = e as { status?: number; actionHint?: string | null } | undefined;
     if (!err || (err.status !== 409 && err.status !== 403 && err.status !== 400 && !err.actionHint)) {
-      ElMessage({ message: t('production.bom_priceadjustmentlist.message_188fc644b59d'), type: 'error', duration: 0, showClose: true });
+      notify.error({ message: t('production.bom_priceadjustmentlist.message_188fc644b59d'), duration: 0, showClose: true });
     }
     if (err?.status === 409) {
       rejectOpen.value = false;
@@ -226,7 +225,7 @@ async function submitReject() {
               <CompatRadioButton value="REJECTED">{{ t('production.bom_priceadjustmentlist.text_4dbcdec8693b') }}</CompatRadioButton>
               <CompatRadioButton value="">{{ t('production.bom_priceadjustmentlist.text_5c55a67935af') }}</CompatRadioButton>
             </CompatRadioGroup>
-            <CompatButton :icon="Refresh" size="small" @click="loadData">{{ t('production.bom_priceadjustmentlist.action_aee887434131') }}</CompatButton>
+            <CompatButton icon="i-lucide-refresh-cw" size="small" @click="loadData">{{ t('production.bom_priceadjustmentlist.action_aee887434131') }}</CompatButton>
           </div>
         </div>
       </template>
@@ -242,7 +241,7 @@ async function submitReject() {
       />
       <CompatAlert v-if="loadError" type="error" :closable="false" show-icon class="hint" :title="loadError" />
 
-      <CompatTable v-loading="loading" :data="rows" stripe data-testid="bpa-table" :empty-text="t('production.bom_priceadjustmentlist.empty_text_ab1ccacff015')">
+      <CompatTable :loading="loading" :data="rows" stripe data-testid="bpa-table" :empty-text="t('production.bom_priceadjustmentlist.empty_text_ab1ccacff015')">
         <CompatTableColumn :label="t('production.bom_priceadjustmentlist.label_6446454e8e36')" min-width="150">
           <template #default="{ row }">{{ row.materialName || row.materialTypeId }}</template>
         </CompatTableColumn>

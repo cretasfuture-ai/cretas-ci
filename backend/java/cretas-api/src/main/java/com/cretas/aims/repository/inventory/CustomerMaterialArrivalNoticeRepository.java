@@ -27,6 +27,8 @@ public interface CustomerMaterialArrivalNoticeRepository
 
     Optional<CustomerMaterialArrivalNotice> findByIdAndFactoryId(String id, String factoryId);
 
+    List<CustomerMaterialArrivalNotice> findByFactoryIdAndIdIn(String factoryId, Collection<String> ids);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT n FROM CustomerMaterialArrivalNotice n "
             + "WHERE n.id = :id AND n.factoryId = :factoryId")

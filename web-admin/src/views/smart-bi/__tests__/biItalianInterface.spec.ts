@@ -10,7 +10,17 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { i18n, loadLocaleModule } from '@/i18n';
+
+vi.mock('@/views/analytics/analyticsFeedback', () => ({
+  useAnalyticsFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 const apiGet = vi.fn();
 const authState = { factoryType: 'FACTORY', currentRole: 'department_admin' };
@@ -42,7 +52,7 @@ import { roleDisplayName } from '@/utils/roleDisplay';
 
 const HAN = /\p{Script=Han}/u;
 const visible = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '');
-const stubs = { 'router-link': { template: '<a><slot /></a>' } };
+const stubs = { ...nuxtPilotStubs, 'router-link': { template: '<a><slot /></a>' } };
 
 async function mountOverview() {
   setActivePinia(createPinia());

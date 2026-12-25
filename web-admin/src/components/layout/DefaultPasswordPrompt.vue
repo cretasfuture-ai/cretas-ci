@@ -8,8 +8,10 @@ import { changePassword } from '@/api/auth';
 
 const props = withDefaults(defineProps<{
   manualOpen?: boolean;
+  autoPrompt?: boolean;
 }>(), {
   manualOpen: false,
+  autoPrompt: true,
 });
 
 const emit = defineEmits<{
@@ -29,7 +31,7 @@ const form = reactive({
 });
 
 const isOpen = computed({
-  get: () => props.manualOpen || authStore.shouldPromptDefaultPassword,
+  get: () => props.manualOpen || (props.autoPrompt && authStore.shouldPromptDefaultPassword),
   set: (value: boolean) => {
     if (!value) {
       handleDismiss();
@@ -50,7 +52,7 @@ watch(
 watch(
   () => authStore.shouldPromptDefaultPassword,
   (shouldPrompt) => {
-    if (shouldPrompt && !props.manualOpen) {
+    if (props.autoPrompt && shouldPrompt && !props.manualOpen) {
       step.value = 'suggest';
       resetForm();
     }
@@ -69,7 +71,7 @@ function handleDismiss() {
   if (props.manualOpen) {
     emit('update:manualOpen', false);
   }
-  if (authStore.shouldPromptDefaultPassword) {
+  if (props.autoPrompt && authStore.shouldPromptDefaultPassword) {
     authStore.dismissDefaultPasswordPrompt();
   }
   resetForm();

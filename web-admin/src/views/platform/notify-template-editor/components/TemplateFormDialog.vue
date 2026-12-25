@@ -10,14 +10,14 @@
   @since 2026-05-19
 -->
 <template>
-  <el-dialog
+  <CompatDialog
     v-model="dialogVisible"
     :title="dialogTitle"
     width="720px"
     :close-on-click-modal="false"
     @close="onClose"
   >
-    <el-form
+    <CompatForm
       v-if="mode !== 'test-send'"
       ref="formRef"
       :model="form"
@@ -25,8 +25,8 @@
       label-width="120px"
       label-position="right"
     >
-      <el-form-item label="编码" prop="templateCode">
-        <el-input
+      <CompatFormItem label="编码" prop="templateCode">
+        <CompatInput
           v-model="form.templateCode"
           placeholder="如 PO_APPROVAL_PENDING (字母 + 数字 + 下划线)"
           :disabled="mode === 'edit'"
@@ -34,39 +34,39 @@
           show-word-limit
         />
         <div class="hint">业务 key, 创建后不可修改; 工作流 notify 节点通过此 code 绑定模板.</div>
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item label="标题" prop="title">
-        <el-input
+      <CompatFormItem label="标题" prop="title">
+        <CompatInput
           v-model="form.title"
           placeholder="如 您有 {{count}} 笔待审采购单"
           maxlength="255"
           show-word-limit
         />
         <div class="hint">支持 {{ placeholderSyntax }} 占位符.</div>
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item label="正文" prop="bodyTemplate">
-        <el-input
+      <CompatFormItem label="正文" prop="bodyTemplate">
+        <CompatInput
           v-model="form.bodyTemplate"
           type="textarea"
           :rows="5"
           placeholder="如 请审核 {{poNumber}}, 金额 {{amount}} 元, 发起人 {{initiatorName}}"
         />
         <div class="hint">支持 {{ placeholderSyntax }} 占位符. 变量未提供时发送会报错 (防止残缺通知).</div>
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item label="渠道" prop="channels">
-        <el-checkbox-group v-model="form.channels">
-          <el-checkbox v-for="ch in ALL_CHANNELS" :key="ch" :label="ch" :value="ch">
+      <CompatFormItem label="渠道" prop="channels">
+        <CompatCheckboxGroup v-model="form.channels">
+          <CompatCheckbox v-for="ch in ALL_CHANNELS" :key="ch" :label="ch" :value="ch">
             {{ NotifyChannelLabels[ch] }}
-          </el-checkbox>
-        </el-checkbox-group>
+          </CompatCheckbox>
+        </CompatCheckboxGroup>
         <div class="hint">至少选 1 个; 工作流 notify 节点会调度全部勾选渠道.</div>
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item label="变量 schema">
-        <el-input
+      <CompatFormItem label="变量 schema">
+        <CompatInput
           v-model="variablesSchemaJsonText"
           type="textarea"
           :rows="3"
@@ -76,28 +76,28 @@
           JSON 对象描述每个变量的类型. 例: {{ schemaExample }}.
           Auto-detect 占位符: {{ detectedVars.join(', ') || '(无)' }}
         </div>
-      </el-form-item>
-    </el-form>
+      </CompatFormItem>
+    </CompatForm>
 
     <!-- Test-send section -->
     <div v-if="mode === 'test-send' || (mode === 'edit' && form.id)" class="test-send-section">
-      <el-divider v-if="mode === 'edit'" content-position="left">测试发送</el-divider>
-      <el-form label-width="120px" label-position="right">
-        <el-form-item label="收件用户 ID">
-          <el-input
+      <CompatDivider v-if="mode === 'edit'" content-position="left">测试发送</CompatDivider>
+      <CompatForm label-width="120px" label-position="right">
+        <CompatFormItem label="收件用户 ID">
+          <CompatInput
             v-model="testSendRecipientsText"
             placeholder="逗号分隔, 如 101,102 (空则用 -1 dry-run)"
           />
-        </el-form-item>
-        <el-form-item label="参数 (JSON)">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="参数 (JSON)">
+          <CompatInput
             v-model="testSendParamsText"
             type="textarea"
             :rows="3"
             placeholder='{"count": 3, "poNumber": "PO-001", "amount": 1000}'
           />
           <div class="hint">必须覆盖模板中所有 {{ placeholderSyntax }} 占位符.</div>
-        </el-form-item>
+        </CompatFormItem>
 
         <!-- Rule 1 preview: 边界预显, 用户提交前看到 -->
         <div v-if="previewTitle || previewBody" class="preview-box">
@@ -108,43 +108,58 @@
           </div>
         </div>
 
-        <el-form-item>
-          <el-button type="warning" :loading="testSending" @click="handleTestSend">
+        <CompatFormItem>
+          <CompatButton type="warning" :loading="testSending" @click="handleTestSend">
             测试发送
-          </el-button>
-        </el-form-item>
-      </el-form>
+          </CompatButton>
+        </CompatFormItem>
+      </CompatForm>
 
       <div v-if="lastTestSendResults.length > 0" class="test-result-box">
         <div class="preview-label">发送结果:</div>
-        <el-table :data="lastTestSendResults" size="small" stripe>
-          <el-table-column prop="channel" label="渠道" width="140">
+        <CompatTable :data="lastTestSendResults" size="small" stripe>
+          <CompatTableColumn prop="channel" label="渠道" width="140">
             <template #default="{ row }">{{ NotifyChannelLabels[String(row.channel) as NotifyChannel] || row.channel }}</template>
-          </el-table-column>
-          <el-table-column prop="status" label="状态" width="100">
+          </CompatTableColumn>
+          <CompatTableColumn prop="status" label="状态" width="100">
             <template #default="{ row }">
-              <el-tag :type="row.status === 'SENT' ? 'success' : 'danger'" size="small">
+              <CompatTag :type="row.status === 'SENT' ? 'success' : 'danger'" size="small">
                 {{ row.status === 'SENT' ? '已发送' : '失败' }}
-              </el-tag>
+              </CompatTag>
             </template>
-          </el-table-column>
-          <el-table-column prop="errorMsg" label="错误信息" min-width="280" show-overflow-tooltip />
-        </el-table>
+          </CompatTableColumn>
+          <CompatTableColumn prop="errorMsg" label="错误信息" min-width="280" show-overflow-tooltip />
+        </CompatTable>
       </div>
     </div>
 
     <template #footer>
-      <el-button @click="dialogVisible = false">取消</el-button>
-      <el-button v-if="mode !== 'test-send'" type="primary" :loading="saving" @click="handleSave">
+      <CompatButton @click="dialogVisible = false">取消</CompatButton>
+      <CompatButton v-if="mode !== 'test-send'" type="primary" :loading="saving" @click="handleSave">
         保存
-      </el-button>
+      </CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import {
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatCheckboxGroup,
+  CompatCheckbox,
+  CompatDivider,
+  CompatButton,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  type CompatFormInstance,
+  type CompatFormRules,
+} from '@/components/compat'
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback'
 import {
   createTemplate,
   updateTemplate,
@@ -155,6 +170,8 @@ import {
   ALL_NOTIFY_CHANNELS,
   NotifyChannelLabels,
 } from '@/api/notifyTemplateApi'
+
+const { notify } = usePlatformBFeedback()
 
 interface Props {
   open: boolean
@@ -191,7 +208,7 @@ const dialogTitle = computed(() => {
 
 // ==================== Form state ====================
 
-const formRef = ref<FormInstance | null>(null)
+const formRef = ref<CompatFormInstance | null>(null)
 const form = ref<NotifyTemplate>({
   templateCode: '',
   title: '',
@@ -202,7 +219,7 @@ const form = ref<NotifyTemplate>({
 const variablesSchemaJsonText = ref('{}')
 const saving = ref(false)
 
-const rules: FormRules = {
+const rules: CompatFormRules = {
   templateCode: [
     { required: true, message: 'templateCode 必填', trigger: 'blur' },
     {
@@ -328,7 +345,7 @@ async function handleSave() {
       throw new Error('必须是 JSON object')
     }
   } catch (e) {
-    ElMessage.error(`变量 schema JSON 解析失败: ${(e as Error).message}`)
+    notify.error(`变量 schema JSON 解析失败: ${(e as Error).message}`)
     return
   }
 
@@ -342,13 +359,13 @@ async function handleSave() {
     if (props.mode === 'create') {
       const res = await createTemplate(props.factoryId, payload)
       if (res.success) {
-        ElMessage.success('通知模板创建成功')
+        notify.success('通知模板创建成功')
         emit('saved')
       }
     } else {
       const res = await updateTemplate(props.factoryId, payload.id!, payload)
       if (res.success) {
-        ElMessage.success('通知模板更新成功')
+        notify.success('通知模板更新成功')
         emit('saved')
       }
     }
@@ -377,12 +394,12 @@ async function handleTestSend() {
   try {
     params = JSON.parse(testSendParamsText.value || '{}')
   } catch (e) {
-    ElMessage.error(`参数 JSON 解析失败: ${(e as Error).message}`)
+    notify.error(`参数 JSON 解析失败: ${(e as Error).message}`)
     return
   }
 
   if (!form.value.templateCode) {
-    ElMessage.error('请先保存模板再测试发送')
+    notify.error('请先保存模板再测试发送')
     return
   }
 
@@ -401,11 +418,11 @@ async function handleTestSend() {
       const okCount = res.data.results.filter((r) => r.status === 'SENT').length
       const totalCount = res.data.results.length
       if (okCount === totalCount) {
-        ElMessage.success(`测试发送完成 — ${okCount}/${totalCount} 渠道成功`)
+        notify.success(`测试发送完成 — ${okCount}/${totalCount} 渠道成功`)
       } else if (okCount > 0) {
-        ElMessage.warning(`部分成功 — ${okCount}/${totalCount} 渠道成功 (其余见下方表格)`)
+        notify.warning(`部分成功 — ${okCount}/${totalCount} 渠道成功 (其余见下方表格)`)
       } else {
-        ElMessage.error(`全部失败 — 见下方错误信息`)
+        notify.error(`全部失败 — 见下方错误信息`)
       }
     }
   } catch {
@@ -422,7 +439,7 @@ function onClose() {
 
 <style scoped>
 .hint {
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   font-size: 12px;
   line-height: 1.5;
   margin-top: 2px;
@@ -434,8 +451,8 @@ function onClose() {
 
 .preview-box,
 .test-result-box {
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color);
+  background: var(--cs-surface-subtle);
+  border: 1px solid var(--cs-border);
   border-radius: 4px;
   padding: 12px;
   margin: 8px 0;
@@ -445,12 +462,12 @@ function onClose() {
   font-size: 13px;
   font-weight: 600;
   margin-bottom: 6px;
-  color: var(--el-text-color-primary);
+  color: var(--cs-text);
 }
 
 .preview-content {
   font-size: 13px;
-  color: var(--el-text-color-regular);
+  color: var(--cs-muted);
 }
 
 .preview-line {

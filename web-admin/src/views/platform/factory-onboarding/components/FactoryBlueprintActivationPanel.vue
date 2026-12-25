@@ -36,12 +36,12 @@
           </select>
         </label>
       </template>
-      <el-button :disabled="!canConfirm || busy || (capability === 'modules' && modulesLocked)" :data-testid="`formal-preview-${capability}`" @click="preview(capability)">预览{{ label(capability) }}</el-button>
+      <CompatButton :disabled="!canConfirm || busy || (capability === 'modules' && modulesLocked)" :data-testid="`formal-preview-${capability}`" @click="preview(capability)">预览{{ label(capability) }}</CompatButton>
       <div v-if="plans[capability]" :data-testid="`formal-plan-${capability}`">
         <p>预览状态：{{ plans[capability]!.status }} · 摘要 {{ plans[capability]!.planDigest }}</p>
         <ul><li v-for="issue in plans[capability]!.issues" :key="issue.code">{{ issue.message }} · {{ issue.recovery }}</li></ul>
-        <el-button :disabled="!canConfirm || busy || plans[capability]!.status !== 'READY_FOR_APPROVAL'"
-          :data-testid="`formal-request-${capability}`" @click="requestApproval(capability)">确认申请{{ label(capability) }}</el-button>
+        <CompatButton :disabled="!canConfirm || busy || plans[capability]!.status !== 'READY_FOR_APPROVAL'"
+          :data-testid="`formal-request-${capability}`" @click="requestApproval(capability)">确认申请{{ label(capability) }}</CompatButton>
       </div>
       <div class="recoverable" :data-testid="`formal-recoverable-${capability}`">
         <p v-if="recoverableError" role="alert">{{ recoverableError }}</p>
@@ -51,10 +51,10 @@
             :data-testid="`formal-recoverable-item-${item.approval.approvalId}`">
             <span>{{ statusText(item.approval.status) }} · 蓝图第{{ item.blueprintVersion ?? '?' }}版 · {{ item.approval.approvalId }}</span>
             <span v-if="item.approval.status === 'APPROVED'"> · 有效期至 {{ item.approval.expiresAt ?? '未设定' }}</span>
-            <el-button v-if="continuable(item)" size="small" :disabled="!canConfirm || busy"
+            <CompatButton v-if="continuable(item)" size="small" :disabled="!canConfirm || busy"
               :data-testid="`formal-resume-${item.approval.approvalId}`" @click="resume(capability, item.approval.approvalId)">
               {{ item.recoverability === 'RECEIPT_ONLY' ? '查看原执行回执' : '继续此申请' }}
-            </el-button>
+            </CompatButton>
             <span v-else class="muted" :data-testid="`formal-readonly-${item.approval.approvalId}`">{{ readonlyReason(item) }}</span>
           </li>
         </ul>
@@ -62,17 +62,17 @@
       <label>确认申请编号
         <input v-model="approvalIds[capability]" :data-testid="`formal-approval-id-${capability}`" :disabled="busy" placeholder="输入本步骤的确认申请编号" />
       </label>
-      <el-button :disabled="!canConfirm || busy || !approvalIds[capability]" :data-testid="`formal-read-${capability}`" @click="readApproval(capability)">读取申请及审批结果</el-button>
+      <CompatButton :disabled="!canConfirm || busy || !approvalIds[capability]" :data-testid="`formal-read-${capability}`" @click="readApproval(capability)">读取申请及审批结果</CompatButton>
       <div v-if="approvals[capability]" :data-testid="`formal-approval-${capability}`">
         <p>申请 {{ approvals[capability]!.approvalId }} · {{ approvals[capability]!.status }}</p>
         <p>申请人 {{ actorText(approvals[capability]!.requestedActor) }}；审批人 {{ actorText(approvals[capability]!.approvedActor) }}</p>
         <label v-if="approvals[capability]!.status === 'REQUESTED'">审批说明<input v-model="reasons[capability]" :data-testid="`formal-reason-${capability}`" /></label>
-        <el-button v-if="approvals[capability]!.status === 'REQUESTED'" :disabled="!canConfirm || busy || !reasons[capability].trim()"
-          :data-testid="`formal-approve-${capability}`" @click="approve(capability)">由另一位操作人确认审批</el-button>
-        <el-button v-if="approvals[capability]!.status === 'APPROVED' || approvals[capability]!.status === 'EXECUTED'" :disabled="!canConfirm || busy || approverIsMe(capability)"
+        <CompatButton v-if="approvals[capability]!.status === 'REQUESTED'" :disabled="!canConfirm || busy || !reasons[capability].trim()"
+          :data-testid="`formal-approve-${capability}`" @click="approve(capability)">由另一位操作人确认审批</CompatButton>
+        <CompatButton v-if="approvals[capability]!.status === 'APPROVED' || approvals[capability]!.status === 'EXECUTED'" :disabled="!canConfirm || busy || approverIsMe(capability)"
           :data-testid="`formal-execute-${capability}`" @click="execute(capability)">
           {{ approvals[capability]!.status === 'EXECUTED' ? '回放原执行回执' : `执行${label(capability)}` }}
-        </el-button>
+        </CompatButton>
       </div>
       <p v-if="approverIsMe(capability)" class="muted" :data-testid="`formal-self-execute-${capability}`">
         这一步你自己审批了，不能再由你执行；请换另一位操作人登录后读取这个申请并执行。
@@ -91,7 +91,9 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { CompatButton } from '@/components/compat'
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback'
+const { confirmBox } = usePlatformBFeedback()
 import type { WrittenCapability } from '@/api/factoryBlueprintDraftApi'
 import { previewFormal, requestFormal, readFormal, readFormalReceipt, approveFormal, executeFormal,
   listRecoverableFormal,
@@ -133,7 +135,7 @@ async function preview(capability: FormalCapability) {
 async function requestApproval(capability: FormalCapability) {
   await action(capability, async () => {
     const plan = plans[capability]; if (!plan || plan.status !== 'READY_FOR_APPROVAL') return
-    await ElMessageBox.confirm(`单独申请${label(capability)}。服务端将在审批和执行时重新核对前置条件。`, label(capability), { type: 'warning' })
+    await confirmBox(`单独申请${label(capability)}。服务端将在审批和执行时重新核对前置条件。`, label(capability), { type: 'warning' })
     const approval = (await requestFormal(props.factoryId, props.blueprintId, selection(capability), plan.planDigest)).data
     approvals[capability] = approval; approvalIds[capability] = approval.approvalId
     void loadRecoverable()
@@ -154,7 +156,7 @@ async function readApproval(capability: FormalCapability) {
 async function approve(capability: FormalCapability) {
   await action(capability, async () => {
     const approval = approvals[capability]; if (!approval) return
-    await ElMessageBox.confirm(`由当前登录人审批${label(capability)}，不执行写入。`, '确认审批', { type: 'warning' })
+    await confirmBox(`由当前登录人审批${label(capability)}，不执行写入。`, '确认审批', { type: 'warning' })
     approvals[capability] = (await approveFormal(props.factoryId, props.blueprintId, approval, reasons[capability])).data
     void loadRecoverable()
   })
@@ -162,7 +164,7 @@ async function approve(capability: FormalCapability) {
 async function execute(capability: FormalCapability) {
   await action(capability, async () => {
     const approval = approvals[capability]; if (!approval || !approval.approvalDigest) return
-    await ElMessageBox.confirm(`单独执行${label(capability)}，将改变正式运行数据。`, label(capability), { type: 'warning' })
+    await confirmBox(`单独执行${label(capability)}，将改变正式运行数据。`, label(capability), { type: 'warning' })
     const result = (await executeFormal(props.factoryId, props.blueprintId, approval)).data
     results[capability] = result; approvals[capability] = result.approval
     emit('formalState', capability, result); emit('changed')

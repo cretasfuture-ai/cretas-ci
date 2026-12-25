@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CompatAlert, CompatButton, CompatDatePicker, CompatEmpty, CompatIcon, CompatTabPane, CompatTable, CompatTableColumn, CompatTabs } from '@/components/compat';
 /**
  * FactoryCostAnalysis.vue — 工厂生产成本分析
  *
@@ -14,8 +15,8 @@
  * 不碰后端 gold/ETL.
  */
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
-import { ElMessage } from 'element-plus';
-import { Refresh } from '@element-plus/icons-vue';
+import { useProductionFeedback } from '@/views/production/productionFeedback';
+const { notify } = useProductionFeedback();
 import echarts from '@/utils/echarts';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
@@ -84,7 +85,7 @@ const canViewPrice = computed(() => permissionStore.canViewPrice);
 
 // ── Date range ────────────────────────────────────────────────────────────────
 
-// value-format="YYYY-MM-DD" 的 el-date-picker 要字符串；传 Date 会显示成空框。
+// value-format="YYYY-MM-DD" 的 CompatDatePicker 要字符串；传 Date 会显示成空框。
 // B484: 默认近一年 (原来近 30 天: 味美数据在 10 月整月, 11-26 打开只覆盖 11 批)。
 const { dateRange, configuredSource, initialize: initializeDateScope } = useProductionDateScope(365);
 
@@ -514,7 +515,7 @@ async function loadData() {
     }
 
     if (!costRes.success && !yieldRes.success && !productRes.success) {
-      ElMessage.warning(costRes.message || '加载失败');
+      notify.warning(costRes.message || '加载失败');
     }
 
     renderAll();
@@ -522,7 +523,7 @@ async function loadData() {
     if (!current()) return;
     const msg = e instanceof Error ? e.message : '加载成本数据失败';
     loadError.value = msg;
-    ElMessage.error(msg);
+    notify.error(msg);
   } finally {
     if (current()) loading.value = false;
   }
@@ -629,23 +630,23 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="fca-root">
-    <el-tabs v-model="costTab">
-      <el-tab-pane name="summary" :label="costTabLabel('production.costLaborReview.summaryTab')" />
-      <el-tab-pane name="labor" :label="costTabLabel('production.costLaborReview.title')" />
-      <el-tab-pane name="rules" :label="costTabLabel('production.costLaborRules.title')" />
-    </el-tabs>
+    <CompatTabs v-model="costTab">
+      <CompatTabPane name="summary" :label="costTabLabel('production.costLaborReview.summaryTab')" />
+      <CompatTabPane name="labor" :label="costTabLabel('production.costLaborReview.title')" />
+      <CompatTabPane name="rules" :label="costTabLabel('production.costLaborRules.title')" />
+    </CompatTabs>
     <template v-if="costTab === 'labor' && factoryId">
       <BlacklakeCostAnalysis v-if="external.data.value" :data="external.data.value" :factory-id="factoryId"
         :can-view-price="canViewPrice" :labor-review-dates="dateRange" />
       <CostLaborReview v-else :factory-id="factoryId" :dates="dateRange" />
     </template>
     <CostLaborRateRules v-if="costTab === 'rules' && factoryId" :key="factoryId" :factory-id="factoryId" />
-    <div v-show="costTab === 'summary'" v-loading="loading">
+    <div v-show="costTab === 'summary'" :aria-busy="loading ? 'true' : undefined">
     <!-- ── 顶部工具栏 ─────────────────────────────────────── -->
     <div class="fca-toolbar">
       <h2 class="fca-title">生产成本分析</h2>
       <div class="fca-toolbar-actions">
-        <el-date-picker
+        <CompatDatePicker
           v-model="dateRange"
           type="daterange"
           range-separator="至"
@@ -657,28 +658,28 @@ onBeforeUnmount(() => {
           @change="onDateChange"
           style="width: 280px"
         />
-        <el-button :icon="Refresh" circle @click="loadData" />
+        <CompatButton icon="i-lucide-refresh-cw" circle @click="loadData" />
       </div>
     </div>
 
     <!-- ── 加载错误 ───────────────────────────────────────── -->
-    <el-alert
+    <CompatAlert
       v-if="loadError"
       :title="loadError"
       type="error"
       :closable="false"
       class="fca-error"
     />
-    <el-alert v-if="external.error.value" :title="external.error.value" type="warning" :closable="false" class="fca-error" />
-    <BlacklakeCostAnalysis v-if="external.data.value" v-loading="loading" :data="external.data.value" :factory-id="factoryId"
+    <CompatAlert v-if="external.error.value" :title="external.error.value" type="warning" :closable="false" class="fca-error" />
+    <BlacklakeCostAnalysis v-if="external.data.value" :aria-busy="loading ? 'true' : undefined" :data="external.data.value" :factory-id="factoryId"
       :can-view-price="canViewPrice" :date-range="externalDateRange" />
 
     <!-- ── 全局空状态: 无任何 gold 数据 ────────────────────── -->
-    <el-empty v-else-if="configuredSource" v-loading="loading"
+    <CompatEmpty v-else-if="configuredSource" :aria-busy="loading ? 'true' : undefined"
       :description="!loading && !external.error.value ? tx('common.blacklakeCost.periodEmpty') : ''" />
     <template v-else-if="!loading && !loadError && !hasAnyData">
       <div class="fca-empty-state">
-        <el-icon class="fca-empty-icon"><i class="fca-empty-icon-char">📊</i></el-icon>
+        <CompatIcon class="fca-empty-icon"><i class="fca-empty-icon-char">📊</i></CompatIcon>
         <div class="fca-empty-title">该工厂暂无生产成本数据</div>
         <div class="fca-empty-desc">
           报工时填写材料、人工成本后，生产成本分析将在此处展示。
@@ -711,7 +712,7 @@ onBeforeUnmount(() => {
 
         <!-- 无成本数据空状态 -->
         <div v-if="!hasAnyCostRows && !loading" class="fca-inline-empty">
-          <el-empty
+          <CompatEmpty
             description="该时间范围暂无成本数据，请在报工时填写材料/人工成本后再来查看"
             :image-size="80"
           />
@@ -722,7 +723,7 @@ onBeforeUnmount(() => {
           <div class="fca-chart-card fca-chart-half">
             <div class="fca-chart-title">成本结构占比</div>
             <div v-show="hasCostPie" ref="costPieRef" class="fca-chart-body" />
-            <el-empty
+            <CompatEmpty
               v-if="!hasCostPie && !loading"
               description="暂无成本拆分数据（可能报工时未填写各项成本）"
               :image-size="60"
@@ -742,7 +743,7 @@ onBeforeUnmount(() => {
           <div class="fca-chart-card fca-chart-half">
             <div class="fca-chart-title">每日成本趋势（堆叠）</div>
             <div v-show="hasCostTrendData" ref="costTrendRef" class="fca-chart-body" />
-            <el-empty
+            <CompatEmpty
               v-if="!hasCostTrendData && !loading"
               :description="tx('common.bizHub.cost.noCost')"
               :image-size="60"
@@ -762,7 +763,7 @@ onBeforeUnmount(() => {
 
       <!-- RBAC 遮挡：无价格权限 -->
       <div v-else class="fca-rbac-mask">
-        <el-icon><i class="el-icon--lock">🔒</i></el-icon>
+        <CompatIcon><i class="el-icon--lock">🔒</i></CompatIcon>
         <span>成本数据仅工厂管理员/超级管理员可见，如需查看请联系管理员开通权限</span>
       </div>
 
@@ -775,7 +776,7 @@ onBeforeUnmount(() => {
             <span class="fca-chart-note">{{ tx('common.bizHub.cost.yieldFormula') }}</span>
           </div>
           <div v-show="hasYieldTrend" ref="yieldTrendRef" class="fca-chart-body" />
-          <el-empty
+          <CompatEmpty
             v-if="!hasYieldTrend && !loading"
             :image-size="80"
             class="fca-chart-empty"
@@ -783,7 +784,7 @@ onBeforeUnmount(() => {
             <template #description>
               <span>{{ tx('common.bizHub.cost.yieldNoData') }}<br/>（需有 ≥ 2 天的报工记录且记录了实际产出量）</span>
             </template>
-          </el-empty>
+          </CompatEmpty>
           <ChartInsightProvider
             :chart="yieldInsight"
             :perms="insightPerms"
@@ -809,7 +810,7 @@ onBeforeUnmount(() => {
             <ChartSortControl v-if="hasProductBarData" v-model="productSortMode" />
           </div>
           <div v-show="hasProductBarData" ref="productBarRef" class="fca-chart-body fca-chart-body--bar" />
-          <el-empty
+          <CompatEmpty
             v-if="!hasProductBarData && !loading"
             :description="hasProducts ? tx('common.bizHub.cost.noCost') : '暂无产品成本对比数据'"
             :image-size="80"
@@ -860,55 +861,55 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </div>
-        <el-table v-else :data="productData!.products" stripe border size="small" empty-text="暂无数据">
-          <el-table-column label="产品" min-width="192" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => productLabel(r.productTypeId, r.productName))">
+        <CompatTable v-else :data="productData!.products" stripe border size="small" empty-text="暂无数据">
+          <CompatTableColumn label="产品" min-width="192" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => productLabel(r.productTypeId, r.productName))">
             <template #default="{ row }">
               <span :title="row.productTypeId">{{ productLabel(row.productTypeId, row.productName) }}</span>
             </template>
-          </el-table-column>
-          <el-table-column prop="batchCount" label="批次数" width="92" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.batchCount)" />
-          <el-table-column label="单位" width="102" align="center" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.unit)">
+          </CompatTableColumn>
+          <CompatTableColumn prop="batchCount" label="批次数" width="92" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.batchCount)" />
+          <CompatTableColumn label="单位" width="102" align="center" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.unit)">
             <template #default="{ row }">{{ productUnit(row) }}</template>
-          </el-table-column>
-          <el-table-column label="实际产出" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalActualQty)">
+          </CompatTableColumn>
+          <CompatTableColumn label="实际产出" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalActualQty)">
             <template #default="{ row }">
               {{ fmtQty(row.totalActualQty) }}
             </template>
-          </el-table-column>
-          <el-table-column :label="tx('common.bizHub.cost.yield')" width="102" align="center" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.avgYieldRate)">
+          </CompatTableColumn>
+          <CompatTableColumn :label="tx('common.bizHub.cost.yield')" width="102" align="center" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.avgYieldRate)">
             <template #default="{ row }">
               {{ fmtPercent(row.avgYieldRate) }}
             </template>
-          </el-table-column>
+          </CompatTableColumn>
           <!-- 成本列仅 canViewPrice 可见, 且至少有一个产品填了成本 -->
           <template v-if="showCostColumns">
-            <el-table-column label="材料成本(¥)" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalMaterialCost)">
+            <CompatTableColumn label="材料成本(¥)" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalMaterialCost)">
               <template #default="{ row }">
                 {{ fmtMoney(row.totalMaterialCost) }}
               </template>
-            </el-table-column>
-            <el-table-column label="人工成本(¥)" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalLaborCost)">
+            </CompatTableColumn>
+            <CompatTableColumn label="人工成本(¥)" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalLaborCost)">
               <template #default="{ row }">
                 {{ fmtMoney(row.totalLaborCost) }}
               </template>
-            </el-table-column>
+            </CompatTableColumn>
             <!-- 设备、其他两列：材料 + 人工 + 设备 + 其他 = 总成本，各列能加出来 -->
-            <el-table-column label="设备成本(¥)" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalEquipmentCost)">
+            <CompatTableColumn label="设备成本(¥)" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalEquipmentCost)">
               <template #default="{ row }">
                 {{ fmtMoney(row.totalEquipmentCost) }}
               </template>
-            </el-table-column>
-            <el-table-column label="其他成本(¥)" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalOtherCost)">
+            </CompatTableColumn>
+            <CompatTableColumn label="其他成本(¥)" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalOtherCost)">
               <template #default="{ row }">
                 {{ fmtMoney(row.totalOtherCost) }}
               </template>
-            </el-table-column>
-            <el-table-column label="总成本(¥)" width="112" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalCost)">
+            </CompatTableColumn>
+            <CompatTableColumn label="总成本(¥)" width="112" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalCost)">
               <template #default="{ row }">
                 {{ fmtMoney(row.totalCost) }}
               </template>
-            </el-table-column>
-            <el-table-column label="单位成本" width="162" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.costPerUnit)">
+            </CompatTableColumn>
+            <CompatTableColumn label="单位成本" width="162" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.costPerUnit)">
               <template #default="{ row }">
                 <template v-if="row.costPerUnit != null">
                   ¥{{ fmtMoney(row.costPerUnit, 2) }}/{{ productUnit(row) }}
@@ -918,9 +919,9 @@ onBeforeUnmount(() => {
                 </template>
                 <template v-else>—</template>
               </template>
-            </el-table-column>
+            </CompatTableColumn>
           </template>
-        </el-table>
+        </CompatTable>
       </div>
     </template>
     </div>
@@ -1244,5 +1245,5 @@ onBeforeUnmount(() => {
     height: 260px;
   }
 }
-.fca-no-cost-note { margin: 0 0 8px; font-size: 13px; color: var(--el-text-color-secondary, #909399); }
+.fca-no-cost-note { margin: 0 0 8px; font-size: 13px; color: var(--cs-muted); }
 </style>

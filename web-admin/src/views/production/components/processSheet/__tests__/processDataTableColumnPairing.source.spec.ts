@@ -28,7 +28,7 @@ describe('ProcessDataTable 表头与数据格必须成对', () => {
     expect(source).toMatch(/<th v-if="isPortOutputMode"[^>]*>生产日期<\/th>/);
     // 主编辑行的数据格
     expect(source).toMatch(
-      /<td v-if="isPortOutputMode" data-testid="production-date"[\s\S]{0,400}?el-date-picker/,
+      /<td v-if="isPortOutputMode" data-testid="production-date"[\s\S]{0,400}?CompatDatePicker/,
     );
   });
 

@@ -10,6 +10,7 @@ import BlacklakeFixedBoard from './BlacklakeFixedBoard.vue';
 import PageAiChatHost from './components/analysis/PageAiChatHost.vue';
 import type { FixedBiModule } from './blacklakeFixedBi';
 import { useT } from '@/i18n-pilot/useT';
+import { CompatAlert, CompatButton, CompatRadioButton, CompatRadioGroup, CompatTabPane, CompatTabs } from '@/components/compat';
 
 const props = defineProps<{ page: FixedBiModule | 'business' | 'productionHub'; sharedAiHost?: boolean }>();
 const { t } = useT();
@@ -53,48 +54,48 @@ const selectedModule = computed<FixedBiModule>(() => {
 function selectTab(tab: string | number) {
   void router.replace({ query: { ...route.query, tab: String(tab), section: undefined, sub: undefined }, hash: route.hash });
 }
-function selectKpi(sub: string | number) {
-  void router.replace({ query: { ...route.query, ...businessKpiQuery(sub) }, hash: route.hash });
+function selectKpi(sub: string | number | boolean) {
+  void router.replace({ query: { ...route.query, ...businessKpiQuery(String(sub)) }, hash: route.hash });
 }
 </script>
 
 <template>
   <div v-if="state === 'pending'" role="status">{{ t('common.blacklakeFixed.source.checking') }}</div>
-  <el-alert v-else-if="state === 'failed'" type="error" :closable="false" show-icon>
+  <CompatAlert v-else-if="state === 'failed'" type="error" :closable="false" show-icon>
     <template #title>{{ t('common.blacklakeFixed.source.failed') }}</template>
-    <el-button size="small" @click="reload">{{ t('common.blacklakeFixed.source.retry') }}</el-button>
-  </el-alert>
+    <CompatButton size="small" @click="reload">{{ t('common.blacklakeFixed.source.retry') }}</CompatButton>
+  </CompatAlert>
   <!-- Keep the controls and board inside a single workspace content root. -->
   <component :is="blacklakeAiHost" v-else-if="state === 'blacklake'">
     <div class="bi-source-control" data-testid="fixed-bi-source">
-      <el-radio-group v-model="nativeSelected" :aria-label="t('common.blacklakeFixed.source.label')">
-        <el-radio-button :value="false">{{ t('common.blacklakeFixed.source.blacklake') }}</el-radio-button>
-        <el-radio-button :value="true">{{ t('common.blacklakeFixed.source.native') }}</el-radio-button>
-      </el-radio-group>
+      <CompatRadioGroup v-model="nativeSelected" :aria-label="t('common.blacklakeFixed.source.label')">
+        <CompatRadioButton :value="false">{{ t('common.blacklakeFixed.source.blacklake') }}</CompatRadioButton>
+        <CompatRadioButton :value="true">{{ t('common.blacklakeFixed.source.native') }}</CompatRadioButton>
+      </CompatRadioGroup>
       <span v-if="nativeSelected">{{ t('common.blacklakeFixed.source.nativeHelp') }}</span>
       <span v-else>{{ t('common.blacklakeFixed.source.blacklakeHelp') }}</span>
     </div>
     <template v-if="!nativeSelected">
       <template v-if="page === 'business'">
-        <el-tabs data-tour="business.tabs" :model-value="businessTab" @tab-change="selectTab">
-          <el-tab-pane v-for="tab in businessTabs" :key="tab.key" :name="tab.key">
+        <CompatTabs data-tour="business.tabs" :model-value="businessTab" @tab-change="selectTab">
+          <CompatTabPane v-for="tab in businessTabs" :key="tab.key" :name="tab.key">
             <template #label>
               <span v-if="tab.key === 'trend'" data-tour="business.trend">{{ t(tab.labelKey) }}</span>
               <span v-else-if="tab.key === 'kpi'" data-tour="business.kpi">{{ t(tab.labelKey) }}</span>
               <span v-else>{{ t(tab.labelKey) }}</span>
             </template>
-          </el-tab-pane>
-        </el-tabs>
-        <el-radio-group v-if="businessTab === 'kpi'" class="bi-source-control"
+          </CompatTabPane>
+        </CompatTabs>
+        <CompatRadioGroup v-if="businessTab === 'kpi'" class="bi-source-control"
           :model-value="kpiSection" :aria-label="t('common.blacklakeFixed.source.kpiGroup')" @change="selectKpi">
-          <el-radio-button value="kpi">{{ t('common.blacklakeFixed.module.kpi') }}</el-radio-button>
-          <el-radio-button value="indicator">{{ t('common.blacklakeFixed.module.indicator') }}</el-radio-button>
-          <el-radio-button value="factory">{{ t('common.blacklakeFixed.module.factory') }}</el-radio-button>
-        </el-radio-group>
+          <CompatRadioButton value="kpi">{{ t('common.blacklakeFixed.module.kpi') }}</CompatRadioButton>
+          <CompatRadioButton value="indicator">{{ t('common.blacklakeFixed.module.indicator') }}</CompatRadioButton>
+          <CompatRadioButton value="factory">{{ t('common.blacklakeFixed.module.factory') }}</CompatRadioButton>
+        </CompatRadioGroup>
       </template>
-      <el-tabs v-if="page === 'productionHub'" :model-value="productionTab" @tab-change="selectTab">
-        <el-tab-pane v-for="tab in visibleProductionTabs" :key="tab.key" :name="tab.key" :label="t(tab.labelKey)" />
-      </el-tabs>
+      <CompatTabs v-if="page === 'productionHub'" :model-value="productionTab" @tab-change="selectTab">
+        <CompatTabPane v-for="tab in visibleProductionTabs" :key="tab.key" :name="tab.key" :label="t(tab.labelKey)" />
+      </CompatTabs>
       <!-- AI 存档报告按本系统的销售、财务、库存生成；黑湖厂在黑湖页签看黑湖报告板，存档留在「本系统」。 -->
       <p v-if="page === 'report'" class="bi-report-archive-note" data-testid="report-archive-note">{{ t('common.blacklakeFixed.source.reportArchiveNative') }}</p>
       <BlacklakeFixedBoard :factory-id="factoryId" :module="selectedModule" :default-period="period" :overview="overview" />

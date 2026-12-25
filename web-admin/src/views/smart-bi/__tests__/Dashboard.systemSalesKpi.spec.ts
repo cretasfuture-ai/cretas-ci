@@ -4,8 +4,17 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 const getGoldDataRangeMock = vi.fn(async () => ({ factoryId: 'LSMDEMO', minDate: null, maxDate: null, dayCount: 0 }));
+vi.mock('@/views/smart-bi/smartBiBFeedback', () => ({
+  useSmartBiBFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(async () => 'confirm'),
+    alertBox: vi.fn(async () => 'confirm'),
+    promptBox: vi.fn(async () => ({ action: 'confirm', value: '' })),
+  }),
+}));
 vi.mock('@/api/smartbi/dataRange', () => ({
   getGoldDataRange: (...a: unknown[]) => getGoldDataRangeMock(...a),
 }));
@@ -138,10 +147,11 @@ import Home from '@/views/dashboard/index.vue';
 
 // Element Plus stubs — keep slots rendering, expose v-model where it matters.
 const globalStubs = {
+  ...nuxtPilotStubs,
   DashboardAiDock: true,
   TemplateGrid: { template: '<div class="template-grid-stub" />' },
   UCard: { template: '<section><slot name="header" /><slot /></section>' },
-  UButton: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+  UButton: { props: ['to', 'disabled', 'loading', 'type'], emits: ['click'], template: '<a v-if="to" :href="to"><slot /></a><button v-else :disabled="disabled || loading" :type="type || \'button\'" @click="$emit(\'click\', $event)"><slot /></button>' },
   PendingApprovalsWidget: true,
   PendingTransferConfirmWidget: true,
   'el-card': { template: '<div class="el-card"><slot name="header" /><slot /></div>' },

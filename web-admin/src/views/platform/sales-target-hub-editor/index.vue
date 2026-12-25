@@ -12,43 +12,44 @@
 -->
 <template>
   <div class="sales-target-hub-editor">
-    <el-card class="summary-card" shadow="never">
+    <UCard class="summary-card" variant="outline">
       <template #header>
         <div class="summary-header">
           <span>销售目标中心 — 提成规则统计</span>
-          <el-button text type="primary" @click="loadOverview">刷新</el-button>
+          <CompatButton text type="primary" @click="loadOverview">刷新</CompatButton>
         </div>
       </template>
       <div class="summary-grid">
-        <el-statistic :value="overview.totalRules" title="规则总数" />
-        <el-statistic
+        <CompatStatistic :value="overview.totalRules" title="规则总数" />
+        <CompatStatistic
           :value="overview.activeRules"
           title="启用规则"
-          :value-style="overview.activeRules > 0 ? { color: '#67c23a' } : {}"
+          :value-style="overview.activeRules > 0 ? { color: 'var(--cs-success)' } : {}"
         />
-        <el-statistic
+        <CompatStatistic
           :value="overview.tieredRules"
           title="阶梯规则"
           :value-style="overview.tieredRules > 0 ? { color: 'var(--cs-primary)' } : {}"
         />
-        <el-statistic :value="overview.monthlyRules" title="按月规则" />
-        <el-statistic :value="overview.quarterlyRules" title="按季度规则" />
+        <CompatStatistic :value="overview.monthlyRules" title="按月规则" />
+        <CompatStatistic :value="overview.quarterlyRules" title="按季度规则" />
       </div>
-    </el-card>
+    </UCard>
 
-    <el-tabs v-model="subTab" type="card" class="sub-tabs">
-      <el-tab-pane label="规则列表 / 编辑" name="rules">
+    <CompatTabs v-model="subTab" type="card" class="sub-tabs">
+      <CompatTabPane label="规则列表 / 编辑" name="rules">
         <CommissionRulesPanel v-if="subTab === 'rules'" :factory-id="factoryId" @refresh="loadOverview" />
-      </el-tab-pane>
-      <el-tab-pane label="提成试算" name="preview">
+      </CompatTabPane>
+      <CompatTabPane label="提成试算" name="preview">
         <CommissionPreviewPanel v-if="subTab === 'preview'" :factory-id="factoryId" />
-      </el-tab-pane>
-    </el-tabs>
+      </CompatTabPane>
+    </CompatTabs>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { CompatButton, CompatStatistic, CompatTabPane, CompatTabs } from '@/components/compat'
 import { useAuthStore } from '@/store/modules/auth'
 import { getOverview, type SalesTargetOverview } from '@/api/salesTargetHub'
 import CommissionRulesPanel from './components/CommissionRulesPanel.vue'
@@ -108,7 +109,7 @@ onMounted(() => {
   grid-template-columns: repeat(5, 1fr);
   gap: 16px;
 }
-.sub-tabs :deep(.el-tabs__header) {
+.sub-tabs :deep([role="tablist"]) {
   margin-bottom: 12px;
 }
 </style>

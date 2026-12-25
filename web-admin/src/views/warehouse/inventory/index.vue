@@ -12,7 +12,10 @@ import { badgeColor, type ElementTagType } from '@/utils/csBadge';
 /* 组件全部是 Nuxt UI (UTable / UModal / UFormField / UInput / USelectMenu / UTextarea / UBadge / UPagination) + --cs-*；弹窗里不放 Element 控件。提示使用 useWarehouseFeedback；附件列头提示用原生 title（UTooltip 需 UApp）。 */
 // Sprint 6 W3-A — inline 3-chip link counter (文件 / 图片 / 合同).
 import LinkChipCell from '@/components/list/LinkChipCell.vue';
+import AttachmentList from '@/components/attachment/AttachmentList.vue';
+import { resolveBatchAttachmentTarget } from '../materials/batchAttachmentTarget';
 import { useLinkChipCounts } from '@/composables/useLinkChipCounts';
+import { useT } from '@/i18n-pilot/useT';
 import { WorkflowBar } from '@/components/workflow';
 import { useWorkflowStats } from '@/composables/useWorkflowStats';
 import { getBucketPrimaryStatus, getBucketLabel } from '@/types/workflow';
@@ -26,6 +29,7 @@ import { STOCKTAKING_CONFIG } from '@/components/ai-entry/types';
 import { toDateString } from '@/utils/dateFormat';
 
 const { notify } = useWarehouseFeedback();
+const { t } = useT();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
@@ -36,7 +40,7 @@ const canViewPrice = computed(() => permissionStore.canViewPrice);
 const { stats: workflowStats, loading: workflowLoading } = useWorkflowStats(factoryId, 'inventory');
 
 // Sprint 6 W3-A — inline 3-chip 链接计数 (文件 / 图片 / 合同).
-const { fetchLinkChipCounts, countsFor: linkCountsFor } =
+const { fetchLinkChipCounts, countsFor: linkCountsFor, totalFor: linkTotalFor } =
   useLinkChipCounts(factoryId, 'INVENTORY');
 function handleWorkflowNodeClick(nodeId: string) {
   const primary = getBucketPrimaryStatus('inventory', nodeId);
@@ -152,6 +156,34 @@ const adjustReasonOptions = [
 const detailDialogVisible = ref(false);
 const detailData = ref<TableRow | null>(null);
 const detailLoading = ref(false);
+const detailAttachmentTarget = computed(() => resolveBatchAttachmentTarget(detailData.value));
+
+function isCustomerOwnedRow(row: TableRow | null | undefined): boolean {
+  return String(row?.ownership || '').toUpperCase() === 'CUSTOMER_OWNED';
+}
+
+function formatSourceDoc(row: TableRow | null | undefined): string {
+  const type = String(row?.sourceDocType || '').trim();
+  const num = String(row?.sourceDocNumber || '').trim();
+  if (!type && !num) return '-';
+  const typeKey = type ? `warehouse.receipt.sourceDoc.${type}` : '';
+  const typeText = typeKey && t(typeKey) !== typeKey ? t(typeKey) : type;
+  return [typeText, num].filter(Boolean).join(' · ') || '-';
+}
+
+function receiptAttachmentCountOf(row: TableRow): number | null {
+  const raw = row.receiptAttachmentCount;
+  if (raw == null) return null;
+  const num = Number(raw);
+  return Number.isFinite(num) ? num : null;
+}
+
+function shouldShowReceiptBadge(row: TableRow): boolean {
+  const count = receiptAttachmentCountOf(row);
+  if (count == null || count <= 0) return false;
+  const target = resolveBatchAttachmentTarget(row);
+  return (target != null && target.entityType !== 'INVENTORY') || linkTotalFor(row.id) === 0;
+}
 
 const adjustedQuantity = computed(() => (Number(adjustForm.value.currentQuantity) || 0) + (Number(adjustForm.value.adjustQuantity) || 0));
 const R = { class: { th: 'text-right', td: 'text-right' } };
@@ -540,7 +572,15 @@ function getStatusText(status: string) {
           </span>
         </template>
         <template #attachments-cell="{ row }">
-          <LinkChipCell :counts="linkCountsFor(row.original.id)" />
+          <UBadge
+            v-if="shouldShowReceiptBadge(row.original)"
+            color="info"
+            variant="soft"
+            data-testid="inventory-receipt-count-badge"
+          >
+            {{ t('warehouse.receipt.countBadge', { count: receiptAttachmentCountOf(row.original) }) }}
+          </UBadge>
+          <LinkChipCell v-else :counts="linkCountsFor(row.original.id)" />
         </template>
         <template #actions-cell="{ row }">
           <div class="row-actions">
@@ -681,6 +721,46 @@ function getStatusText(status: string) {
             <span class="detail-label">备注</span>
             <span class="detail-value">{{ detailData.notes || '-' }}</span>
           </div>
+          <div class="detail-item">
+            <span class="detail-label">{{ t('warehouse.receipt.ownership') }}</span>
+            <span class="detail-value">
+              <UBadge :color="isCustomerOwnedRow(detailData) ? 'warning' : 'neutral'" variant="soft">
+                {{ isCustomerOwnedRow(detailData) ? t('warehouse.receipt.customerOwned') : t('warehouse.receipt.companyOwned') }}
+              </UBadge>
+              <span v-if="isCustomerOwnedRow(detailData) && detailData.ownerCustomerName" class="ml-2">
+                {{ detailData.ownerCustomerName }}
+              </span>
+            </span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">{{ t('warehouse.receipt.sourceDocument') }}</span>
+            <span class="detail-value">{{ formatSourceDoc(detailData) }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">{{ t('warehouse.receipt.receivedBy') }}</span>
+            <span class="detail-value">
+              {{ detailData.createdByName || '-' }}
+              <span v-if="detailData.createdAt"> · {{ String(detailData.createdAt).replace('T', ' ').substring(0, 16) }}</span>
+            </span>
+          </div>
+          <div v-if="detailData.reviewedByName || detailData.reviewedAt || detailData.reviewRemark" class="detail-item wide">
+            <span class="detail-label">{{ t('warehouse.receipt.reviewedBy') }}</span>
+            <span class="detail-value">
+              {{ detailData.reviewedByName || '-' }}
+              <span v-if="detailData.reviewedAt"> · {{ String(detailData.reviewedAt).replace('T', ' ').substring(0, 16) }}</span>
+              <div v-if="detailData.reviewRemark">{{ detailData.reviewRemark }}</div>
+            </span>
+          </div>
+        </div>
+
+        <div v-if="detailData && detailAttachmentTarget" class="history" data-testid="inventory-detail-attachments">
+          <div class="history-title">{{ t('warehouse.receipt.attachments') }}</div>
+          <AttachmentList
+            readonly
+            :entity-type="detailAttachmentTarget.entityType"
+            :entity-id="detailAttachmentTarget.entityId"
+            :factory-id="factoryId || undefined"
+          />
         </div>
 
         <!-- 调整历史 -->

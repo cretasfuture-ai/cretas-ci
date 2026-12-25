@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CompatButton, CompatInput, CompatInputNumber, CompatOption, CompatSelect, CompatTable, CompatTableColumn } from '@/components/compat'
 import { useT } from '@/i18n-pilot/useT';
 /**
  * LineItemsEditor — 订单行项目编辑器
@@ -180,11 +181,11 @@ defineExpose({ recomputeRow, onReferenceProject, updateField })
 
 <template>
   <div class="line-items-editor">
-    <el-table :data="rows" border size="small" style="width: 100%">
-      <el-table-column type="index" label="#" width="40" />
+    <CompatTable :data="rows" border size="small" style="width: 100%">
+      <CompatTableColumn type="index" label="#" width="40" />
       <template v-for="field in itemSchema.fields" :key="field.code">
         <!-- Round 4 Fix P2-23: Hide entire column if no row shows it; per-cell dim/hide via isCellVisible -->
-        <el-table-column v-if="isColumnVisible(field)" :label="field.label" :min-width="field.type === 'reference' ? 160 : 100">
+        <CompatTableColumn v-if="isColumnVisible(field)" :label="field.label" :min-width="field.type === 'reference' ? 160 : 100">
           <template #default="{ row, $index }">
             <!-- Per-row visibility: render placeholder if cell hidden for this row -->
             <span v-if="!isCellVisible(field, row)" class="cell-hidden">—</span>
@@ -201,7 +202,7 @@ defineExpose({ recomputeRow, onReferenceProject, updateField })
               @project="(projected: Record<string, unknown>) => onReferenceProject($index, projected)"
             />
             <!-- select -->
-            <el-select
+            <CompatSelect
               v-else-if="field.type === 'select'"
               :model-value="row[field.code]"
               :disabled="disabled"
@@ -209,15 +210,15 @@ defineExpose({ recomputeRow, onReferenceProject, updateField })
               style="width: 100%"
               @change="(v: string | number) => updateField($index, field.code, v)"
             >
-              <el-option
+              <CompatOption
                 v-for="opt in field.options"
                 :key="opt.value"
                 :label="opt.label"
                 :value="opt.value"
               />
-            </el-select>
+            </CompatSelect>
             <!-- decimal / integer (computed = readonly) -->
-            <el-input-number
+            <CompatInputNumber
               v-else-if="field.type === 'decimal' || field.type === 'integer'"
               :model-value="(row[field.code] as number) ?? 0"
               :min="field.min ?? undefined"
@@ -229,7 +230,7 @@ defineExpose({ recomputeRow, onReferenceProject, updateField })
               @update:model-value="(v: number | undefined) => updateField($index, field.code, v)"
             />
             <!-- string / text -->
-            <el-input
+            <CompatInput
               v-else
               :model-value="String(row[field.code] ?? '')"
               :disabled="disabled || !!field.computed"
@@ -237,16 +238,16 @@ defineExpose({ recomputeRow, onReferenceProject, updateField })
               @update:model-value="(v: string) => updateField($index, field.code, v)"
             />
           </template>
-        </el-table-column>
+        </CompatTableColumn>
       </template>
-      <el-table-column :label="localize('common.lineitemseditor.label_ed31fbb483ee')" width="60" v-if="!disabled">
+      <CompatTableColumn :label="localize('common.lineitemseditor.label_ed31fbb483ee')" width="60" v-if="!disabled">
         <template #default="{ $index }">
-          <el-button type="danger" link size="small" @click="removeRow($index)">{{ localize('common.lineitemseditor.text_8d3ba65b9421') }}</el-button>
+          <CompatButton type="danger" link size="small" @click="removeRow($index)">{{ localize('common.lineitemseditor.text_8d3ba65b9421') }}</CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
     <div style="display: flex; justify-content: space-between; margin-top: 8px; align-items: center">
-      <el-button v-if="!disabled" type="primary" link size="small" @click="addRow">{{ localize('common.lineitemseditor.text_a27f5e856e12') }}</el-button>
+      <CompatButton v-if="!disabled" type="primary" link size="small" @click="addRow">{{ localize('common.lineitemseditor.text_a27f5e856e12') }}</CompatButton>
       <span v-if="showTotalAmount" style="font-weight: 600; color: var(--cs-primary)">合计: ¥{{ totalAmount.toFixed(2) }}</span>
     </div>
   </div>

@@ -6,6 +6,16 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus from 'element-plus'
+import { nuxtPilotStubs } from '@/components/compat/testStubs'
+
+vi.mock('@/views/modules/modulesFeedback', () => ({
+  useModulesFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}))
 
 // ── Top-level store mocks (vi.mock is hoisted, must be at module scope) ──
 
@@ -63,7 +73,7 @@ async function mountAndFlush(
 ) {
   const wrapper = mount(SchemaFormRenderer, {
     props: { moduleCode: 'test_module', mode, initialData },
-    global: { plugins: [ElementPlus] },
+    global: { plugins: [ElementPlus], stubs: nuxtPilotStubs },
   })
   // Wait for onMounted async config load
   await wrapper.vm.$nextTick()

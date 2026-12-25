@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CompatEmpty, CompatOption, CompatSelect, CompatTable, CompatTableColumn } from '@/components/compat';
 import { computed, ref, watch, watchEffect, onBeforeUnmount } from 'vue';
 import echarts from '@/utils/echarts';
 import type { ExternalProductionData } from '@/api/smartbi/factoryGold';
@@ -108,29 +109,29 @@ onBeforeUnmount(() => {
     <BlacklakeProductionSource :data="data" />
     <p v-if="units.length"><RouterLink
       :to="{ path: '/smart-bi/analysis', query: { tab: 'query', mode: 'factory', source: 'business' } }">自由问数出图</RouterLink></p>
-    <el-empty v-if="!units.length" :description="data.rows.length ? '所选期间没有工序和单位均明确的黑湖记录' : '所选期间暂无黑湖生产报工'" />
+    <CompatEmpty v-if="!units.length" :description="data.rows.length ? '所选期间没有工序和单位均明确的黑湖记录' : '所选期间暂无黑湖生产报工'" />
     <template v-else>
-      <el-card shadow="never" class="blacklake-card">
+      <UCard class="blacklake-card">
         <template #header>
           <h3>每日报工趋势</h3>
           <div class="scope-controls">
             <label>
               单位
-              <el-select v-model="unit" aria-label="单位" class="scope-control">
-                <el-option v-for="item in units" :key="item" :label="item" :value="item" />
-              </el-select>
+              <CompatSelect v-model="unit" aria-label="单位" class="scope-control">
+                <CompatOption v-for="item in units" :key="item" :label="item" :value="item" />
+              </CompatSelect>
             </label>
             <label>
               工序
-              <el-select v-model="process" aria-label="工序" class="scope-control">
-                <el-option v-for="item in processes" :key="item" :label="item" :value="item" />
-              </el-select>
+              <CompatSelect v-model="process" aria-label="工序" class="scope-control">
+                <CompatOption v-for="item in processes" :key="item" :label="item" :value="item" />
+              </CompatSelect>
             </label>
             <label>
               产品
-              <el-select v-model="productCode" aria-label="产品" clearable filterable placeholder="全部产品" class="scope-product">
-                <el-option v-for="[code, name] in products" :key="code" :label="productLabel(code, name)" :value="code" />
-              </el-select>
+              <CompatSelect v-model="productCode" aria-label="产品" clearable filterable placeholder="全部产品" class="scope-product">
+                <CompatOption v-for="[code, name] in products" :key="code" :label="productLabel(code, name)" :value="code" />
+              </CompatSelect>
             </label>
           </div>
         </template>
@@ -142,35 +143,35 @@ onBeforeUnmount(() => {
             days: daily.length, quantity: quantity.format(dailyGoodTotal), unit,
           }) }}
         </p>
-        <el-table :data="daily" max-height="320" stripe empty-text="所选产品暂无报工">
-          <el-table-column prop="day" label="日期" min-width="112" />
-          <el-table-column :label="`良品（${unit}）`" align="right" min-width="100">
+        <CompatTable :data="daily" max-height="320" stripe empty-text="所选产品暂无报工">
+          <CompatTableColumn prop="day" label="日期" min-width="112" />
+          <CompatTableColumn :label="`良品（${unit}）`" align="right" min-width="100">
             <template #default="{ row }">{{ quantity.format(row.good) }}</template>
-          </el-table-column>
-          <el-table-column :label="`不良（${unit}）`" align="right" min-width="100">
+          </CompatTableColumn>
+          <CompatTableColumn :label="`不良（${unit}）`" align="right" min-width="100">
             <template #default="{ row }">{{ quantity.format(row.defect) }}</template>
-          </el-table-column>
-          <el-table-column label="不良率" align="right" min-width="96">
+          </CompatTableColumn>
+          <CompatTableColumn label="不良率" align="right" min-width="96">
             <template #default="{ row }">{{ row.good + row.defect > 0 ? percent.format(row.defect / (row.good + row.defect)) : '—' }}</template>
-          </el-table-column>
-        </el-table>
-      </el-card>
+          </CompatTableColumn>
+        </CompatTable>
+      </UCard>
 
-      <el-card shadow="never" class="blacklake-card">
+      <UCard class="blacklake-card">
         <template #header><h3>成品入库良品排行（{{ unit }}）</h3></template>
         <BlacklakeBarChart :points="rankingPoints" :title="`成品入库良品排行（${unit}）`" :unit="unit"
           :factory-id="factoryId" :basis="`${reportBasis} 仅纳入有产品编码的成品入库记录。`"
           :data-version="rankingVersion" />
-        <el-table :data="ranking" max-height="320" stripe empty-text="该单位暂无有编码的成品入库记录">
-          <el-table-column type="index" label="名次" width="68" />
-          <el-table-column label="产品" min-width="175">
+        <CompatTable :data="ranking" max-height="320" stripe empty-text="该单位暂无有编码的成品入库记录">
+          <CompatTableColumn type="index" label="名次" width="68" />
+          <CompatTableColumn label="产品" min-width="175">
             <template #default="{ row }">{{ productLabel(row.code, row.name) }}</template>
-          </el-table-column>
-          <el-table-column :label="`良品（${unit}）`" align="right" min-width="108">
+          </CompatTableColumn>
+          <CompatTableColumn :label="`良品（${unit}）`" align="right" min-width="108">
             <template #default="{ row }">{{ quantity.format(row.good) }}</template>
-          </el-table-column>
-        </el-table>
-      </el-card>
+          </CompatTableColumn>
+        </CompatTable>
+      </UCard>
     </template>
   </section>
 </template>

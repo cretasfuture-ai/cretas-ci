@@ -6,7 +6,7 @@
 -->
 <template>
   <div class="pane">
-    <el-alert
+    <CompatAlert
       type="success"
       :closable="false"
       title="批次溯源 — 食品行业核心能力"
@@ -15,113 +15,129 @@
       style="margin-bottom: 12px"
     />
 
-    <el-form :inline="true" :model="form" label-width="100px">
-      <el-form-item label="批次类型">
-        <el-select v-model="form.batchType" style="width: 200px">
-          <el-option label="原料批次 (MATERIAL_BATCH)" value="MATERIAL_BATCH" />
-          <el-option label="生产批次 (PRODUCTION_BATCH)" value="PRODUCTION_BATCH" />
-          <el-option label="成品批次 (FINISHED_BATCH)" value="FINISHED_BATCH" />
-          <el-option label="出货 (SHIPMENT_RECORD)" value="SHIPMENT_RECORD" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="批次 ID">
-        <el-input v-model="form.batchId" placeholder="输入批次 ID" style="width: 280px" />
-      </el-form-item>
-      <el-form-item label="最大跳数">
+    <CompatForm :inline="true" :model="form" label-width="100px">
+      <CompatFormItem label="批次类型">
+        <CompatSelect v-model="form.batchType" style="width: 200px">
+          <CompatOption label="原料批次 (MATERIAL_BATCH)" value="MATERIAL_BATCH" />
+          <CompatOption label="生产批次 (PRODUCTION_BATCH)" value="PRODUCTION_BATCH" />
+          <CompatOption label="成品批次 (FINISHED_BATCH)" value="FINISHED_BATCH" />
+          <CompatOption label="出货 (SHIPMENT_RECORD)" value="SHIPMENT_RECORD" />
+        </CompatSelect>
+      </CompatFormItem>
+      <CompatFormItem label="批次 ID">
+        <CompatInput v-model="form.batchId" placeholder="输入批次 ID" style="width: 280px" />
+      </CompatFormItem>
+      <CompatFormItem label="最大跳数">
         <!-- 上限 50 = 后端 LineageGraphAssembler.MAX_DEPTH_CAP; 每道工序占 2 跳 -->
-        <el-input-number v-model="form.maxDepth" :min="1" :max="50" />
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" :loading="loading" @click="onQuery">
+        <CompatInputNumber v-model="form.maxDepth" :min="1" :max="50" />
+      </CompatFormItem>
+      <CompatFormItem>
+        <CompatButton type="primary" icon="i-lucide-search" :loading="loading" @click="onQuery">
           溯源
-        </el-button>
-      </el-form-item>
-    </el-form>
+        </CompatButton>
+      </CompatFormItem>
+    </CompatForm>
 
-    <el-empty v-if="!result && !loading" description="请输入批次 ID 并点击溯源" />
+    <CompatEmpty v-if="!result && !loading" description="请输入批次 ID 并点击溯源" />
 
     <template v-if="result">
-      <el-card shadow="never" class="summary-card">
+      <UCard class="summary-card">
         <template #header>
           <strong>批次 {{ result.batchId }}</strong>
-          <el-tag size="small" style="margin-left: 8px">{{ result.batchType }}</el-tag>
+          <CompatTag size="small" style="margin-left: 8px">{{ result.batchType }}</CompatTag>
           <span class="muted" style="margin-left: 12px">
             上游 {{ result.ancestors.length }} / 下游 {{ result.descendants.length }} / 关联边 {{ result.edges.length }}
           </span>
         </template>
-      </el-card>
+      </UCard>
 
-      <el-row :gutter="12" style="margin-top: 12px">
-        <el-col :span="12">
-          <el-card shadow="never">
+      <CompatRow :gutter="12" style="margin-top: 12px">
+        <CompatCol :span="12">
+          <UCard>
             <template #header><strong>上游 (Ancestors — 此批次的原料 / 前置批次)</strong></template>
-            <el-empty v-if="result.ancestors.length === 0" description="无上游" :image-size="40" />
-            <el-table v-else :data="result.ancestors" border max-height="320">
-              <el-table-column prop="ancestorType" label="类型" width="160" />
-              <el-table-column prop="ancestorId" label="ID" show-overflow-tooltip />
-              <el-table-column prop="depth" label="跳数" width="80">
+            <CompatEmpty v-if="result.ancestors.length === 0" description="无上游" :image-size="40" />
+            <CompatTable v-else :data="result.ancestors" border max-height="320">
+              <CompatTableColumn prop="ancestorType" label="类型" width="160" />
+              <CompatTableColumn prop="ancestorId" label="ID" show-overflow-tooltip />
+              <CompatTableColumn prop="depth" label="跳数" width="80">
                 <template #default="{ row }">
-                  <el-tag size="small">depth {{ row.depth }}</el-tag>
+                  <CompatTag size="small">depth {{ row.depth }}</CompatTag>
                 </template>
-              </el-table-column>
-            </el-table>
-          </el-card>
-        </el-col>
-        <el-col :span="12">
-          <el-card shadow="never">
+              </CompatTableColumn>
+            </CompatTable>
+          </UCard>
+        </CompatCol>
+        <CompatCol :span="12">
+          <UCard>
             <template #header><strong>下游 (Descendants — 由此批次衍生的批次)</strong></template>
-            <el-empty v-if="result.descendants.length === 0" description="无下游" :image-size="40" />
-            <el-table v-else :data="result.descendants" border max-height="320">
-              <el-table-column prop="descendantType" label="类型" width="160" />
-              <el-table-column prop="descendantId" label="ID" show-overflow-tooltip />
-              <el-table-column prop="depth" label="跳数" width="80">
+            <CompatEmpty v-if="result.descendants.length === 0" description="无下游" :image-size="40" />
+            <CompatTable v-else :data="result.descendants" border max-height="320">
+              <CompatTableColumn prop="descendantType" label="类型" width="160" />
+              <CompatTableColumn prop="descendantId" label="ID" show-overflow-tooltip />
+              <CompatTableColumn prop="depth" label="跳数" width="80">
                 <template #default="{ row }">
-                  <el-tag size="small">depth {{ row.depth }}</el-tag>
+                  <CompatTag size="small">depth {{ row.depth }}</CompatTag>
                 </template>
-              </el-table-column>
-            </el-table>
-          </el-card>
-        </el-col>
-      </el-row>
+              </CompatTableColumn>
+            </CompatTable>
+          </UCard>
+        </CompatCol>
+      </CompatRow>
 
-      <el-card v-if="result.edges.length > 0" shadow="never" style="margin-top: 12px">
+      <UCard v-if="result.edges.length > 0" style="margin-top: 12px">
         <template #header><strong>直接关联边 (raw {@code batch_lineage_edges})</strong></template>
-        <el-table :data="result.edges" border max-height="320">
-          <el-table-column prop="edgeType" label="边类型" width="180" />
-          <el-table-column label="源 → 目标" min-width="320">
+        <CompatTable :data="result.edges" border max-height="320">
+          <CompatTableColumn prop="edgeType" label="边类型" width="180" />
+          <CompatTableColumn label="源 → 目标" min-width="320">
             <template #default="{ row }">
               <code>{{ row.sourceType }}/{{ row.sourceId }}</code>
               <span class="arrow"> → </span>
               <code>{{ row.targetType }}/{{ row.targetId }}</code>
             </template>
-          </el-table-column>
-          <el-table-column prop="quantityUsed" label="使用数量" width="140">
+          </CompatTableColumn>
+          <CompatTableColumn prop="quantityUsed" label="使用数量" width="140">
             <template #default="{ row }">
               {{ row.quantityUsed ?? '—' }}
               <span class="muted">{{ row.unit ?? '' }}</span>
             </template>
-          </el-table-column>
-          <el-table-column prop="eventTime" label="业务时刻" width="160">
+          </CompatTableColumn>
+          <CompatTableColumn prop="eventTime" label="业务时刻" width="160">
             <template #default="{ row }">
               {{ row.eventTime ? formatTs(row.eventTime) : '—' }}
             </template>
-          </el-table-column>
-        </el-table>
-      </el-card>
+          </CompatTableColumn>
+        </CompatTable>
+      </UCard>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Search } from '@element-plus/icons-vue'
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCol,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatRow,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat'
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback'
 import { indicatorsApi, type BatchLineageGraph } from '@/api/canvasIndicators'
 
 interface Props {
   factoryId: string
 }
 const props = defineProps<Props>()
+const { notify } = usePlatformBFeedback()
 
 const form = ref({
   batchType: 'PRODUCTION_BATCH',
@@ -134,7 +150,7 @@ const loading = ref(false)
 
 async function onQuery() {
   if (!form.value.batchId?.trim()) {
-    ElMessage.warning('请输入批次 ID')
+    notify.warning('请输入批次 ID')
     return
   }
   loading.value = true

@@ -70,6 +70,8 @@ public class WarehouseInventoryController {
     private final FactoryWarehouseRepository factoryWarehouseRepository;
     private final MaterialBatchMapper materialBatchMapper;
     private final MaterialBatchService materialBatchService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cretas.aims.service.material.MaterialBatchReceiptEnricher receiptEnricher;
     private final WarehouseDocumentQuery warehouseDocuments;
 
     /**
@@ -189,6 +191,9 @@ public class WarehouseInventoryController {
             for (MaterialBatchDTO dto : materials) {
                 // 已查询: 没有未结单预扣的批次预扣量就是 0(不是未知)。
                 dto.setUnsettledConsumption(unsettledByBatch.getOrDefault(dto.getId(), BigDecimal.ZERO));
+            }
+            if (receiptEnricher != null) {
+                receiptEnricher.enrich(effectiveFactoryId, materials);
             }
         }
 

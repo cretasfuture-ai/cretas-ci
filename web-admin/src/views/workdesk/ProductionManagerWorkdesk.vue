@@ -38,7 +38,7 @@
         
       </div>
       <div class="header-actions">
-        <CompatButton :loading="loading" :icon="Refresh" @click="triggerDemandQuery">
+        <CompatButton :loading="loading" icon="i-lucide-refresh-cw" @click="triggerDemandQuery">
           重新分析
         </CompatButton>
       </div>
@@ -73,7 +73,7 @@
     <!-- 加载中提示 -->
     <UCard v-if="loading && !digitalEmployee" class="loading-card">
       <div class="loading-content">
-        <CompatIcon class="is-loading"><Loading /></CompatIcon>
+        <CompatIcon icon="i-lucide-loader-circle" class="is-loading" />
         <span>AI 正在聚合销售订单 + 在产批次, 计算净缺量 + 推荐起产量, 预计 3-8 秒...</span>
       </div>
     </UCard>
@@ -253,8 +253,8 @@
 import { CompatAlert, CompatButton, CompatDatePicker, CompatDialog, CompatForm, CompatFormItem, CompatIcon, CompatInput, CompatInputNumber, CompatOption, CompatSelect, CompatTag } from '@/components/compat';
 import { ref, computed, watch, reactive } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { ElMessage } from 'element-plus';
-import { Refresh, Loading } from '@element-plus/icons-vue';
+import { useWorkdeskFeedback } from './workdeskFeedback';
+const { notify } = useWorkdeskFeedback();
 import request from '@/api/request';
 import { useAuthStore } from '@/store/modules/auth';
 import { toDateString } from '@/utils/dateFormat';
@@ -479,9 +479,8 @@ async function sendQuery(forceDemand = false) {
     if (!isCurrentRequest(guard) || (err && typeof err === 'object' && 'stale' in err && (err as { stale?: boolean }).stale)) return;
     const msg = extractErrorMessage(err);
     errorMessage.value = `查询失败: ${msg}`;
-    ElMessage({
+    notify.error({
       message: errorMessage.value,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -593,15 +592,15 @@ function resetBatchDialog() {
 async function previewBatchCreate() {
   if (!canAct.value) return;
   if (!batchDialog.form.quantity || batchDialog.form.quantity <= 0) {
-    ElMessage.warning('请输入正整数起产量');
+    notify.warning('请输入正整数起产量');
     return;
   }
   if (batchDialog.form.quantity > batchDialog.maxAllowed) {
-    ElMessage.warning(`起产量不能超过净缺量 ${batchDialog.maxAllowed}`);
+    notify.warning(`起产量不能超过净缺量 ${batchDialog.maxAllowed}`);
     return;
   }
   if (!batchDialog.form.scheduledDate) {
-    ElMessage.warning('请选择排程开工日');
+    notify.warning('请选择排程开工日');
     return;
   }
   const guard = captureRequestGuard(true);
@@ -626,9 +625,8 @@ async function previewBatchCreate() {
         && previewData.status === 'PREVIEW';
   } catch (err) {
     if (!isCurrentRequest(guard)) return;
-    ElMessage({
+    notify.error({
       message: `预览失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -640,7 +638,7 @@ async function previewBatchCreate() {
 async function executeBatchCreate() {
   if (!canAct.value) return;
   if (!batchDialog.canSubmit) {
-    ElMessage.warning('请先点击 [预览] 验证可提交');
+    notify.warning('请先点击 [预览] 验证可提交');
     return;
   }
   const guard = captureRequestGuard(true);
@@ -664,30 +662,27 @@ async function executeBatchCreate() {
     };
     const msg = result.message || data.message || '生产批次已创建';
     if (result.status === 'CREATED') {
-      ElMessage.success(msg);
+      notify.success(msg);
       batchDialog.visible = false;
       // 刷新需求列表
       await triggerDemandQuery();
     } else if (result.status === 'DUPLICATE') {
-      ElMessage({
+      notify.warning({
         message: msg,
-        type: 'warning',
         duration: 0,
         showClose: true,
       });
     } else {
-      ElMessage({
+      notify.error({
         message: msg,
-        type: 'error',
         duration: 0,
         showClose: true,
       });
     }
   } catch (err) {
     if (!isCurrentRequest(guard)) return;
-    ElMessage({
+    notify.error({
       message: `创建失败: ${extractErrorMessage(err)}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -758,7 +753,7 @@ watch([() => props.employeeNavigationPending, factoryId, actorId, actorRole, () 
 
 .header-hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   font-weight: normal;
 }
 
@@ -798,7 +793,7 @@ watch([() => props.employeeNavigationPending, factoryId, actorId, actorRole, () 
 }
 
 .demand-card {
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
   padding: 12px;
   background: #fff;
@@ -849,7 +844,7 @@ watch([() => props.employeeNavigationPending, factoryId, actorId, actorRole, () 
 }
 
 .info-row .label {
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .info-row .value {
@@ -871,7 +866,7 @@ watch([() => props.employeeNavigationPending, factoryId, actorId, actorRole, () 
 .form-hint {
   margin-left: 12px;
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .preview-alert {

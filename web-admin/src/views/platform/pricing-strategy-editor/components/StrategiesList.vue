@@ -7,32 +7,32 @@
 <template>
   <div class="strategies-list">
     <div class="filter-bar">
-      <el-input
+      <CompatInput
         v-model="searchKeyword"
         placeholder="搜索策略代码 / 名称"
         clearable
         size="default"
         style="width: 240px"
       />
-      <el-select v-model="filterType" placeholder="按类型筛选" clearable style="width: 160px">
-        <el-option label="TIERED 阶梯" value="TIERED" />
-        <el-option label="PROMOTION 促销" value="PROMOTION" />
-        <el-option label="MEMBER 会员" value="MEMBER" />
-        <el-option label="BUNDLE 套餐" value="BUNDLE" />
-        <el-option label="CYCLE 跨周期" value="CYCLE" />
-      </el-select>
-      <el-select v-model="filterEnabled" placeholder="按启用状态" clearable style="width: 140px">
-        <el-option label="启用中" :value="true" />
-        <el-option label="已禁用" :value="false" />
-      </el-select>
-      <el-button @click="emit('reload')" :loading="loading" size="default">刷新</el-button>
+      <CompatSelect v-model="filterType" placeholder="按类型筛选" clearable style="width: 160px">
+        <CompatOption label="TIERED 阶梯" value="TIERED" />
+        <CompatOption label="PROMOTION 促销" value="PROMOTION" />
+        <CompatOption label="MEMBER 会员" value="MEMBER" />
+        <CompatOption label="BUNDLE 套餐" value="BUNDLE" />
+        <CompatOption label="CYCLE 跨周期" value="CYCLE" />
+      </CompatSelect>
+      <CompatSelect v-model="filterEnabled" placeholder="按启用状态" clearable style="width: 140px">
+        <CompatOption label="启用中" :value="true" />
+        <CompatOption label="已禁用" :value="false" />
+      </CompatSelect>
+      <CompatButton @click="emit('reload')" :loading="loading" size="default">刷新</CompatButton>
     </div>
 
     <div v-if="loading" class="loading">
-      <el-skeleton :rows="4" animated />
+      <CompatSkeleton :rows="4" animated />
     </div>
 
-    <el-empty v-else-if="grouped.length === 0" description="暂无策略, 点击右上角新建" />
+    <CompatEmpty v-else-if="grouped.length === 0" description="暂无策略, 点击右上角新建" />
 
     <div v-else class="groups">
       <div v-for="group in grouped" :key="group.type" class="group">
@@ -43,10 +43,10 @@
         </div>
 
         <div class="cards">
-          <el-card
+          <UCard
             v-for="s in group.items"
             :key="s.id"
-            shadow="hover"
+            variant="outline"
             class="strategy-card"
             :class="{ 'is-disabled': !s.enabled }"
           >
@@ -55,24 +55,24 @@
                 <span class="strategy-code">{{ s.strategyCode }}</span>
                 <span v-if="s.strategyName" class="strategy-name">— {{ s.strategyName }}</span>
               </div>
-              <el-switch
-                v-model="s.enabled"
-                :before-change="() => toggleConfirm(s)"
+              <CompatSwitch
+                :model-value="s.enabled"
                 size="small"
+                @change="() => toggleConfirm(s)"
               />
             </div>
 
             <div class="card-meta">
-              <el-tag size="small" effect="plain">优先级 {{ s.priority }}</el-tag>
-              <el-tag v-if="s.scopeFilterJson?.productCategories?.length" size="small" type="info">
+              <CompatTag size="small" effect="plain">优先级 {{ s.priority }}</CompatTag>
+              <CompatTag v-if="s.scopeFilterJson?.productCategories?.length" size="small" type="info">
                 类目: {{ s.scopeFilterJson.productCategories.join(', ') }}
-              </el-tag>
-              <el-tag v-if="s.scopeFilterJson?.customerGroups?.length" size="small" type="info">
+              </CompatTag>
+              <CompatTag v-if="s.scopeFilterJson?.customerGroups?.length" size="small" type="info">
                 客户: {{ s.scopeFilterJson.customerGroups.join(', ') }}
-              </el-tag>
-              <el-tag v-if="s.scopeFilterJson?.regions?.length" size="small" type="info">
+              </CompatTag>
+              <CompatTag v-if="s.scopeFilterJson?.regions?.length" size="small" type="info">
                 区域: {{ s.scopeFilterJson.regions.join(', ') }}
-              </el-tag>
+              </CompatTag>
             </div>
 
             <div class="card-rules">
@@ -84,7 +84,7 @@
               <span class="validity-range">
                 {{ s.validFrom || '不限' }} → {{ s.validTo || '不限' }}
               </span>
-              <el-progress
+              <CompatProgress
                 v-if="s.validFrom && s.validTo"
                 :percentage="validityProgress(s.validFrom, s.validTo)"
                 :status="validityStatus(s.validFrom, s.validTo)"
@@ -94,14 +94,14 @@
             </div>
 
             <div class="card-actions">
-              <el-button link size="small" type="primary" @click="emit('edit', s)">
+              <CompatButton link size="small" type="primary" @click="emit('edit', s)">
                 编辑
-              </el-button>
-              <el-button link size="small" type="danger" @click="emit('delete', s)">
+              </CompatButton>
+              <CompatButton link size="small" type="danger" @click="emit('delete', s)">
                 删除
-              </el-button>
+              </CompatButton>
             </div>
-          </el-card>
+          </UCard>
         </div>
       </div>
     </div>
@@ -110,12 +110,25 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { ElMessageBox } from 'element-plus';
+import {
+  CompatInput,
+  CompatSelect,
+  CompatOption,
+  CompatButton,
+  CompatSkeleton,
+  CompatEmpty,
+  CompatSwitch,
+  CompatTag,
+  CompatProgress,
+} from '@/components/compat';
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback';
 import type {
   PricingStrategy,
   PricingStrategyType,
   TieredTier,
 } from '@/api/pricingStrategyApi';
+
+const { confirmBox } = usePlatformBFeedback();
 
 const props = defineProps<{
   factoryId: string;
@@ -177,11 +190,11 @@ function typeLabel(type: PricingStrategyType): string {
 
 function typeIcon(type: PricingStrategyType): string {
   const map: Record<PricingStrategyType, string> = {
- TIERED: '',
- PROMOTION: '',
- MEMBER: '',
- BUNDLE: '',
- CYCLE: '',
+    TIERED: '',
+    PROMOTION: '',
+    MEMBER: '',
+    BUNDLE: '',
+    CYCLE: '',
   };
   return map[type] || 'ⓘ';
 }
@@ -258,7 +271,7 @@ function validityStatus(from: string, to: string): 'success' | 'warning' | 'exce
 
 async function toggleConfirm(s: PricingStrategy): Promise<boolean> {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `${s.enabled ? '禁用' : '启用'}策略 "${s.strategyName || s.strategyCode}"?`,
       '操作确认',
       { type: 'warning' }
@@ -266,7 +279,7 @@ async function toggleConfirm(s: PricingStrategy): Promise<boolean> {
     emit('toggle', s);
     return true;
   } catch {
-    return false; // user cancelled, switch reverts
+    return false; // user cancelled, switch stays unchanged
   }
 }
 </script>
@@ -283,7 +296,7 @@ async function toggleConfirm(s: PricingStrategy): Promise<boolean> {
   align-items: center;
   flex-wrap: wrap;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--el-border-color-light);
+  border-bottom: 1px solid var(--cs-border);
 }
 .loading {
   padding: 16px;
@@ -304,16 +317,17 @@ async function toggleConfirm(s: PricingStrategy): Promise<boolean> {
   gap: 6px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--cs-text);
 }
 .group-icon { font-size: 18px; }
-.group-count { color: var(--el-text-color-secondary); font-weight: 400; }
+.group-count { color: var(--cs-muted); font-weight: 400; }
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
   gap: 12px;
 }
-.strategy-card { transition: opacity 0.2s; }
+.strategy-card { transition: opacity 0.2s, box-shadow 0.2s; }
+.strategy-card:hover { box-shadow: var(--cs-shadow); }
 .strategy-card.is-disabled { opacity: 0.55; }
 .card-top {
   display: flex;
@@ -324,9 +338,9 @@ async function toggleConfirm(s: PricingStrategy): Promise<boolean> {
 .card-title {
   font-size: 14px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--cs-text);
 }
-.strategy-name { color: var(--el-text-color-regular); font-weight: 400; margin-left: 4px; }
+.strategy-name { color: var(--cs-muted); font-weight: 400; margin-left: 4px; }
 .card-meta {
   display: flex;
   gap: 6px;
@@ -334,7 +348,7 @@ async function toggleConfirm(s: PricingStrategy): Promise<boolean> {
   margin-bottom: 8px;
 }
 .card-rules {
-  background: var(--el-fill-color-light);
+  background: var(--cs-surface-subtle);
   padding: 8px 10px;
   border-radius: 4px;
   margin-bottom: 8px;
@@ -344,23 +358,23 @@ async function toggleConfirm(s: PricingStrategy): Promise<boolean> {
 }
 .card-rules code {
   font-family: 'Courier New', monospace;
-  color: var(--el-color-primary);
+  color: var(--cs-primary);
 }
 .card-validity {
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
   margin-bottom: 6px;
 }
 .validity-label { font-weight: 500; }
-.validity-range { color: var(--el-text-color-regular); }
+.validity-range { color: var(--cs-muted); }
 .card-actions {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
-  border-top: 1px solid var(--el-border-color-lighter);
+  border-top: 1px solid var(--cs-border);
   padding-top: 6px;
 }
 </style>

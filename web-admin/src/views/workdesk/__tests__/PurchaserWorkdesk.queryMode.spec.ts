@@ -6,6 +6,14 @@ import PurchaserWorkdesk from '../PurchaserWorkdesk.vue';
 
 const { post, get } = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
 vi.mock('@/api/request', () => ({ default: { post, get } }));
+vi.mock('@/views/workdesk/workdeskFeedback', () => ({
+  useWorkdeskFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/store/modules/auth', () => ({
   useAuthStore: () => ({ factoryId: 'F006', user: { id: 1709 } }),
 }));

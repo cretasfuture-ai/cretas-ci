@@ -29,6 +29,17 @@ public interface SalesOrderSuppliedMaterialRequirementRepository
     @Query("""
             SELECT requirement
               FROM SalesOrderSuppliedMaterialRequirement requirement
+              LEFT JOIN FETCH requirement.salesOrder salesOrder
+             WHERE requirement.factoryId = :factoryId
+               AND requirement.id IN :ids
+            """)
+    List<SalesOrderSuppliedMaterialRequirement> findWithSalesOrderByFactoryIdAndIdIn(
+            @Param("factoryId") String factoryId,
+            @Param("ids") Collection<String> ids);
+
+    @Query("""
+            SELECT requirement
+              FROM SalesOrderSuppliedMaterialRequirement requirement
               JOIN FETCH requirement.salesOrder salesOrder
               JOIN FETCH requirement.materialType materialType
               JOIN FETCH requirement.targetWarehouse targetWarehouse

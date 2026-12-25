@@ -115,7 +115,7 @@
                 :key="profile"
               >{{ sectorProfileLabel(profile) }}</span>
             </div>
-            <el-popover
+            <CompatPopover
               placement="bottom-start"
               trigger="click"
               :width="360"
@@ -145,7 +145,7 @@
                   </li>
                 </ul>
               </div>
-            </el-popover>
+            </CompatPopover>
           </div>
           <small>{{ capability.nextStep }}</small>
           <b v-if="capability.plannedCount && capability.id !== 'factory'">{{ capability.plannedCount }} 项</b>
@@ -171,17 +171,17 @@
           <span class="bar-meta">新 {{ bar.create }} · 覆 {{ bar.overwrite }} · 跳 {{ bar.skip }}</span>
         </div>
       </div>
-      <el-collapse class="accessible-data">
-        <el-collapse-item title="查看装配覆盖表格" name="coverage-table">
-          <el-table :data="bars" size="small" border>
-            <el-table-column prop="group" label="类别" />
-            <el-table-column prop="count" label="合计" width="76" />
-            <el-table-column prop="create" label="新建" width="76" />
-            <el-table-column prop="overwrite" label="覆盖" width="76" />
-            <el-table-column prop="skip" label="跳过" width="76" />
-          </el-table>
-        </el-collapse-item>
-      </el-collapse>
+      <CompatCollapse class="accessible-data">
+        <CompatCollapseItem title="查看装配覆盖表格" name="coverage-table">
+          <CompatTable :data="bars" size="small" border>
+            <CompatTableColumn prop="group" label="类别" />
+            <CompatTableColumn prop="count" label="合计" width="76" />
+            <CompatTableColumn prop="create" label="新建" width="76" />
+            <CompatTableColumn prop="overwrite" label="覆盖" width="76" />
+            <CompatTableColumn prop="skip" label="跳过" width="76" />
+          </CompatTable>
+        </CompatCollapseItem>
+      </CompatCollapse>
     </div>
 
     <div class="workflow-preview" aria-labelledby="workflow-title">
@@ -198,9 +198,9 @@
           <div class="lane-product">
             <span>成品</span>
             <strong>{{ graph.productName }}</strong>
-            <el-tag size="small" :type="graph.validation.valid ? 'success' : 'danger'" effect="plain">
+            <CompatTag class="lane-status-tag" size="small" :type="graph.validation.valid ? 'success' : 'danger'" effect="plain">
               {{ graph.validation.valid ? '路线可达' : `${graph.validation.issues.length} 个结构问题` }}
-            </el-tag>
+            </CompatTag>
           </div>
           <div class="route-graph-body">
             <div class="route-node-list" role="list" :aria-label="`${graph.productName} 路线节点`">
@@ -233,13 +233,21 @@
         <strong>Workflow 发布方式已经固定</strong>
         <p>本屏只确认配置；写入后先形成草稿与发布身份，人在画布核对节点、连线和 BOM，再单独执行“发布并生效此产品 Workflow”。</p>
       </div>
-      <el-tag type="warning" effect="plain">此刻未发布</el-tag>
+      <CompatTag class="publish-status-tag" type="warning" effect="plain">此刻未发布</CompatTag>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import {
+  CompatCollapse,
+  CompatCollapseItem,
+  CompatPopover,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat'
 import type { FormalCapability, FormalExecution } from '@/api/factoryBlueprintActivationApi'
 import { formalAcceptanceLabel, formalConfigurationLabel, formalWorkflowLabel } from '../factoryBlueprintFormalState'
 import type {
@@ -542,7 +550,7 @@ const coverageTakeaway = computed(() => {
 .lane-product span, .lane-product strong { display: block; }
 .lane-product span { color: #718096; font-size: 12px; }
 .lane-product strong { margin-top: 5px; line-height: 1.45; }
-.lane-product .el-tag { margin-top: 9px; }
+.lane-product .lane-status-tag { margin-top: 9px; }
 .route-graph-body { min-width: 0; }
 .route-node-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 8px; }
 .process-node { min-width: 0; padding: 9px 10px; border: 1px solid #b9d8d2; border-radius: 10px; background: #f1faf8; }
@@ -578,7 +586,7 @@ const coverageTakeaway = computed(() => {
   .capability-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lane-product { padding: 0 0 10px; border-right: 0; border-bottom: 1px solid #e5ebf1; }
   .publish-contract { grid-template-columns: 38px minmax(0, 1fr); }
-  .publish-contract :deep(.el-tag) { grid-column: 2; justify-self: start; }
+  .publish-contract .publish-status-tag { grid-column: 2; justify-self: start; }
   .authority-reports { grid-template-columns: 1fr; }
   .catalog-contract { grid-template-columns: 36px minmax(0, 1fr); }
   .catalog-contract code { grid-column: 2; justify-self: start; }

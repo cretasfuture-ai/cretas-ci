@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage } = useCompatMessages();
+import { useProductionFeedback } from '../productionFeedback';
+const { notify } = useProductionFeedback();
 
 /**
  * 委外单 (生产管理 → 生产过程; DECISIONS 第十九节, 不新增委外菜单组)。
@@ -9,7 +9,7 @@ const { ElMessage } = useCompatMessages();
  * 详情三个页签: 任务行 / 委外厂结存 (物权仍是我方) / 收发明细。
  * 组件全部是 Nuxt UI (UTable / USlideover / UTabs / UBadge / UInput / USelectMenu / UPagination) + --cs-*；
  * 详情整体用 USlideover，里面不放 Element 控件（Element 下拉放进 Nuxt UI 弹层点不了）。
- * 错误提示仍用 ElMessage（命令式服务，不是可视组件，不受弹层限制）。
+ * 错误提示仍用 toast 通知（命令式服务，不是可视组件，不受弹层限制）。
  */
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -185,12 +185,12 @@ async function load() {
     } else {
       loadFailed.value = true;
       loadError.value = res.message || t('production.outsource_index.text_b0fdc160b135');
-      ElMessage.error(loadError.value);
+      notify.error(loadError.value);
     }
   } catch (e) {
     loadFailed.value = true;
     loadError.value = errorText(e, t('production.outsource_index.text_04a2f1428e4b'));
-    ElMessage.error(loadError.value);
+    notify.error(loadError.value);
   } finally {
     loading.value = false;
   }
@@ -217,7 +217,7 @@ async function downloadOrders() {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 0);
   } catch {
-    ElMessage.error(t('production.outsource.exportError'));
+    notify.error(t('production.outsource.exportError'));
   } finally {
     exporting.value = false;
   }

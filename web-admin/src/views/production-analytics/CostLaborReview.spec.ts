@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ElementPlus from 'element-plus';
 import { afterEach, expect, it, vi } from 'vitest';
 import { confirmLaborImport, getLaborReview, previewLaborImport } from '@/api/costLaborReview';
@@ -62,11 +63,12 @@ it.each([
     global: {
       plugins: [ElementPlus],
       stubs: {
-        ElDialog: {
+        ...nuxtPilotStubs,
+        CompatDialog: {
           props: ['modelValue'],
           template: '<section v-if="modelValue" data-dialog><slot /><slot name="footer" /></section>',
         },
-        ElButton: { template: '<button type="button"><slot /></button>' },
+        CompatButton: { template: '<button type="button"><slot /></button>' },
       },
     },
   });

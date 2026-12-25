@@ -5,74 +5,86 @@
 -->
 <template>
   <div class="commission-preview-panel">
-    <el-card shadow="never">
+    <UCard variant="outline">
       <template #header>
         <span>提成试算 — 选规则 + 输入订单金额, 立即计算应得提成</span>
       </template>
 
-      <el-form :model="form" label-width="120px">
-        <el-form-item label="提成规则">
-          <el-select v-model="form.ruleId" placeholder="请选择规则" filterable>
-            <el-option
+      <CompatForm :model="form" label-width="120px">
+        <CompatFormItem label="提成规则">
+          <CompatSelect v-model="form.ruleId" placeholder="请选择规则" filterable>
+            <CompatOption
               v-for="r in rules"
               :key="r.id"
               :label="formatRuleLabel(r)"
               :value="r.id"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="订单金额 (元)" required>
-          <el-input-number
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="订单金额 (元)" required>
+          <CompatInputNumber
             v-model="form.orderAmount"
             :min="0"
             :step="1000"
             :precision="2"
           />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :loading="loading" :disabled="!form.ruleId" @click="onPreview">
+        </CompatFormItem>
+        <CompatFormItem>
+          <CompatButton type="primary" :loading="loading" :disabled="!form.ruleId" @click="onPreview">
             试算
-          </el-button>
-          <el-button @click="form.orderAmount = 0; result = null">清空</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+          </CompatButton>
+          <CompatButton @click="form.orderAmount = 0; result = null">清空</CompatButton>
+        </CompatFormItem>
+      </CompatForm>
+    </UCard>
 
-    <el-card v-if="result" shadow="never" class="result-card">
+    <UCard v-if="result" variant="outline" class="result-card">
       <template #header>
         <span>试算结果</span>
       </template>
-      <el-descriptions :column="2" border>
-        <el-descriptions-item label="订单金额">
+      <CompatDescriptions :column="2" border>
+        <CompatDescriptionsItem label="订单金额">
           ¥{{ Number(result.orderAmount).toLocaleString('zh-CN', { minimumFractionDigits: 2 }) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="提成模式">
-          <el-tag :type="result.mode === 'TIER' ? 'warning' : 'info'">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="提成模式">
+          <CompatTag :type="result.mode === 'TIER' ? 'warning' : 'info'">
             {{ result.mode === 'TIER' ? '阶梯' : '单一' }}
-          </el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="生效比率">
+          </CompatTag>
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="生效比率">
           {{ result.rate ? `${result.rate}%` : '-' }}
-        </el-descriptions-item>
-        <el-descriptions-item label="提成金额">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="提成金额">
           <span class="commission-value">
             ¥{{ Number(result.commission).toLocaleString('zh-CN', { minimumFractionDigits: 2 }) }}
           </span>
-        </el-descriptions-item>
-        <el-descriptions-item v-if="result.matchedTier" label="匹配阶梯" :span="2">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem v-if="result.matchedTier" label="匹配阶梯" :span="2">
           {{ formatTier(result.matchedTier) }}
-        </el-descriptions-item>
-        <el-descriptions-item v-if="result.note" label="备注" :span="2">
-          <el-text type="warning">{{ result.note }}</el-text>
-        </el-descriptions-item>
-      </el-descriptions>
-    </el-card>
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem v-if="result.note" label="备注" :span="2">
+          <CompatText type="warning">{{ result.note }}</CompatText>
+        </CompatDescriptionsItem>
+      </CompatDescriptions>
+    </UCard>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import {
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatForm,
+  CompatFormItem,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatTag,
+  CompatText,
+} from '@/components/compat'
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback'
 import {
   listRules,
   previewCommission,
@@ -85,6 +97,8 @@ interface Props {
   factoryId: string
 }
 const props = defineProps<Props>()
+
+const { notify } = usePlatformBFeedback()
 
 const loading = ref(false)
 const rules = ref<CommissionRule[]>([])
@@ -117,11 +131,11 @@ function formatTier(t: CommissionTier): string {
 
 async function onPreview() {
   if (!form.ruleId) {
-    ElMessage.warning('请选择规则')
+    notify.warning('请选择规则')
     return
   }
   if (form.orderAmount == null || form.orderAmount < 0) {
-    ElMessage.warning('订单金额必须 ≥ 0')
+    notify.warning('订单金额必须 ≥ 0')
     return
   }
   loading.value = true
@@ -146,7 +160,7 @@ onMounted(loadRules)
   margin-top: 16px;
 }
 .commission-value {
-  color: #67c23a;
+  color: var(--cs-success);
   font-size: 20px;
   font-weight: 600;
 }

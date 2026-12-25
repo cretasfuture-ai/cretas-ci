@@ -11,6 +11,14 @@ const mockRoute: { query: Record<string, unknown> } = { query: { tab: 'pending-q
 const routerReplace = vi.fn();
 const routerPush = vi.fn();
 
+vi.mock('@/views/production/productionFeedback', () => ({
+  useProductionFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('vue-router', () => ({
   useRoute: () => mockRoute,
   useRouter: () => ({ replace: routerReplace, push: routerPush }),

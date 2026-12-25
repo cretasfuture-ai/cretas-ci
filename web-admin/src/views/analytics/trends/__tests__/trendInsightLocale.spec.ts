@@ -1,8 +1,18 @@
 import { mount } from '@vue/test-utils';
 import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { expect, it, vi } from 'vitest';
 import { explicitLocale, setExplicitLocale } from '@/i18n/preferences';
 import Trends from '../index.vue';
+
+vi.mock('@/views/analytics/analyticsFeedback', () => ({
+  useAnalyticsFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'TEST', factoryType: 'FACTORY' }) }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canViewPrice: true }) }));
@@ -28,7 +38,7 @@ it('sends localized series_metric values on initial load and language switches w
   setExplicitLocale('it-IT');
   const wrapper = mount(Trends, {
     attachTo: document.body,
-    global: { plugins: [ElementPlus], stubs: { CapabilityGate: true, UnlockMoreCTA: true, ChartInsight: true } },
+    global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, CapabilityGate: true, UnlockMoreCTA: true, ChartInsight: true } },
   });
   try {
     for (const [locale, expected] of [

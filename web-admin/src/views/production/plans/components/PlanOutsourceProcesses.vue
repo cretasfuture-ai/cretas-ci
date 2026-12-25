@@ -62,7 +62,7 @@ watch(() => [props.factoryId, props.planId], load, { immediate: true });
       {{ t('production.plan_outsource_processes.copy_bf038fb5a95a', { error }) }}
       <UButton variant="link" color="primary" @click="load">{{ t('production.plan_outsource_processes.text_b8784c8dd563') }}</UButton>
     </p>
-    <CompatTable v-else v-loading="loading" :data="links" size="small" border>
+    <CompatTable v-else :loading="loading" :data="links" size="small" border>
       <CompatTableColumn :label="t('production.plan_outsource_processes.label_ecf80ccae82d')" min-width="140">
         <template #default="{ row }">
           <UButton variant="link" color="primary" data-testid="plan-outsource-open" @click="openOrder(row.orderId)">{{ row.orderNo }}</UButton>

@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
-import { ElAlert } from 'element-plus';
+import { CompatAlert } from '@/components/compat';
 import type { ChatTurn } from '@/types/smartbi-chat';
 import { sanitizeCustomerAiText } from './customerAiText';
 
@@ -93,7 +93,7 @@ function alertType(level: string): 'error' | 'warning' {
       <!-- 🔒 反回扣(anti-kickback) alerts — shown ABOVE the answer (fool-proof
            Rule 1/2: visible before the narrative, never buried). -->
       <div v-if="turn.alerts && turn.alerts.length" class="bubble-alerts">
-        <el-alert
+        <CompatAlert
           v-for="(alert, idx) in turn.alerts"
           :key="idx"
           :type="alertType(alert.level)"
@@ -292,7 +292,7 @@ function alertType(level: string): 'error' | 'warning' {
 .bubble-std .bubble-content-markdown :deep(code) {
   padding: 2px 4px;
   border-radius: 3px;
-  background: var(--el-fill-color-light, #f5f7fa);
+  background: var(--cs-surface-subtle);
   font-size: 13px;
 }
 .bubble-std .bubble-content-markdown :deep(pre) {
@@ -300,22 +300,22 @@ function alertType(level: string): 'error' | 'warning' {
   overflow-x: auto;
   padding: 8px 12px;
   border-radius: 6px;
-  background: var(--el-fill-color-light, #f5f7fa);
+  background: var(--cs-surface-subtle);
 }
 .bubble-std .bubble-content-markdown :deep(blockquote) {
   margin: 0.4em 0;
   padding-left: 12px;
-  border-left: 3px solid var(--el-border-color, #dcdfe6);
-  color: var(--el-text-color-secondary, #909399);
+  border-left: 3px solid var(--cs-border);
+  color: var(--cs-muted);
 }
 .bubble-std .bubble-content-markdown :deep(.bubble-records) { display: flex; flex-direction: column; gap: 8px; margin: 0.5em 0; }
 .bubble-std .bubble-content-markdown :deep(.bubble-record) {
-  border: 1px solid var(--el-border-color-lighter, #ebeef5);
+  border: 1px solid var(--cs-border);
   border-radius: 8px;
   padding: 8px 12px;
 }
 .bubble-std .bubble-content-markdown :deep(.bubble-record-row) { display: flex; gap: 12px; justify-content: space-between; }
-.bubble-std .bubble-content-markdown :deep(.bubble-record-key) { font-size: 13px; color: var(--el-text-color-secondary, #909399); flex-shrink: 0; }
+.bubble-std .bubble-content-markdown :deep(.bubble-record-key) { font-size: 13px; color: var(--cs-muted); flex-shrink: 0; }
 .bubble-std .bubble-content-markdown :deep(.bubble-record-val) { text-align: right; min-width: 0; }
 .bubble-std .bubble-alert-item :deep(.el-alert__title) {
   font-family: var(--bubble-std-font);

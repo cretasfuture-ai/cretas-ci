@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import ElementPlus from 'element-plus';
 import { i18n } from '@/i18n';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 const h = vi.hoisted(() => ({ get: vi.fn(), recommend: vi.fn() }));
 vi.mock('@/api/smartbi/factory-charts', async () => {
@@ -19,7 +20,7 @@ describe('FactoryChartDetails mounted workflow', () => {
     const wholeChart = { ...candidate, detailContext: { ...candidate.detailContext, drilldown: false } };
     h.get.mockResolvedValue(page(1, [{ 批次: 'B1', 金额: 2.64 }], false));
     const wrapper = mount(FactoryChartDetails, { props: { modelValue: true, candidate: wholeChart,
-      point: { name: '客户 / 渠道 / 产品' } }, global: { plugins: [ElementPlus, i18n] } });
+      point: { name: '客户 / 渠道 / 产品' } }, global: { plugins: [ElementPlus, i18n], stubs: nuxtPilotStubs } });
     await flushPromises();
     expect(h.get).toHaveBeenCalledWith(expect.objectContaining({ context_id: 'ctx-1', point: undefined }));
     expect(wrapper.text()).toContain('显示当前图表的全部明细');
@@ -32,7 +33,7 @@ describe('FactoryChartDetails mounted workflow', () => {
     ] } };
     h.get.mockResolvedValue(withFilters);
     const shown = { ...candidate, source: 'production · 已完成生产批次 · 保留批次单位快照', sourceDisplay: '已完成生产批次 · 最后同步 2026-11-26 08:21' };
-    const wrapper = mount(FactoryChartDetails, { props: { modelValue: true, candidate: shown }, global: { plugins: [ElementPlus, i18n] } });
+    const wrapper = mount(FactoryChartDetails, { props: { modelValue: true, candidate: shown }, global: { plugins: [ElementPlus, i18n], stubs: nuxtPilotStubs } });
     await flushPromises();
     const placeholders = wrapper.findAll('.details-filters input').map(i => i.attributes('placeholder'));
     expect(placeholders).toEqual(['输入日期，如 2026-10-31', '输入批次关键词']);
@@ -48,7 +49,7 @@ describe('FactoryChartDetails mounted workflow', () => {
     const scope = { identity: 'F006:admin', periodLabel: '2026年3月', request: { factory_id: 'F006', source: 'business' as const, year: 2026, period_type: 'month_range' as const, start_month: 3, end_month: 3, include_optional: true, use_ai: false, analysis_subject: 'sku-1' } };
     h.recommend.mockResolvedValue({ success: true, data: { factoryId: 'F006', source: 'business', uploadId: null, period: { label: '2026年3月', year: 2026, periodType: 'month_range', startMonth: 3, endMonth: 3 }, analysisSubject: 'sku-1', recommendations: [{ ...expired, detailContext: { id: 'fresh', expiresAt: '2099-01-01' } }] } });
     h.get.mockResolvedValue(page(1, [{ 批次: 'B1', 金额: 2.64 }], false));
-    const wrapper = mount(FactoryChartDetails, { props: { modelValue: true, candidate: expired, refreshScope: scope }, global: { plugins: [ElementPlus, i18n] } });
+    const wrapper = mount(FactoryChartDetails, { props: { modelValue: true, candidate: expired, refreshScope: scope }, global: { plugins: [ElementPlus, i18n], stubs: nuxtPilotStubs } });
     await flushPromises();
     expect(wrapper.text()).toContain('已过期');
     expect(h.get).not.toHaveBeenCalled();
@@ -62,7 +63,7 @@ describe('FactoryChartDetails mounted workflow', () => {
     h.recommend.mockReturnValue(new Promise(r => { resolve = r; }));
     const expired = { ...candidate, detailSnapshotKey: 'same', detailContext: { id: 'expired', expiresAt: '2020-01-01' } };
     const scope = { identity: 'F006:admin', periodLabel: '2026年3月', request: { factory_id: 'F006', source: 'business' as const, year: 2026, period_type: 'all' as const, start_month: 1, end_month: 12, include_optional: true, use_ai: false } };
-    const wrapper = mount(FactoryChartDetails, { props: { modelValue: true, candidate: expired, refreshScope: scope }, global: { plugins: [ElementPlus, i18n] } });
+    const wrapper = mount(FactoryChartDetails, { props: { modelValue: true, candidate: expired, refreshScope: scope }, global: { plugins: [ElementPlus, i18n], stubs: nuxtPilotStubs } });
     await flushPromises(); await wrapper.get('.details-refresh').trigger('click');
     await wrapper.setProps({ modelValue: false });
     resolve({ success: true, data: { factoryId: 'F006', source: 'business', period: { label: '2026年3月' }, recommendations: [{ ...expired, detailContext: { id: 'new', expiresAt: '2099-01-01' } }] } });
@@ -70,14 +71,14 @@ describe('FactoryChartDetails mounted workflow', () => {
   });
   it('loads point details, supports retrying the same failed next page, and keeps duplicate rows', async () => {
     h.get.mockResolvedValueOnce(page(1, [{ 批次: 'B1', 金额: 2.64 }], true)).mockRejectedValueOnce(new Error('网络失败')).mockResolvedValueOnce(page(2, [{ 批次: 'B1', 金额: 2.64 }], false));
-    const wrapper = mount(FactoryChartDetails, { props: { modelValue: true, candidate, point: { name: '3月', dataIndex: 0 } }, global: { plugins: [ElementPlus, i18n] } });
+    const wrapper = mount(FactoryChartDetails, { props: { modelValue: true, candidate, point: { name: '3月', dataIndex: 0 } }, global: { plugins: [ElementPlus, i18n], stubs: nuxtPilotStubs } });
     await flushPromises();
     expect(h.get).toHaveBeenCalledWith(expect.objectContaining({ context_id: 'ctx-1', page: 1, point: { name: '3月', dataIndex: 0 } }));
     expect(wrapper.text()).toContain('3月');
-    await wrapper.get('.details-actions .el-button').trigger('click');
+    await wrapper.findAll('.details-actions button')[0].trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain('网络失败');
-    await wrapper.get('.details-actions .el-button').trigger('click');
+    await wrapper.findAll('.details-actions button')[0].trigger('click');
     await flushPromises();
     expect(h.get).toHaveBeenLastCalledWith(expect.objectContaining({ context_id: 'ctx-1', page: 2 }));
     expect(wrapper.text()).toContain('已加载全部 2 行');
@@ -86,7 +87,7 @@ describe('FactoryChartDetails mounted workflow', () => {
   it('drops late response after close and reloads when same candidate receives a new context', async () => {
     let resolve!: (value: unknown) => void;
     h.get.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
-    const wrapper = mount(FactoryChartDetails, { props: { modelValue: true, candidate, point: { name: '3月' } }, global: { plugins: [ElementPlus, i18n] } });
+    const wrapper = mount(FactoryChartDetails, { props: { modelValue: true, candidate, point: { name: '3月' } }, global: { plugins: [ElementPlus, i18n], stubs: nuxtPilotStubs } });
     await wrapper.setProps({ modelValue: false });
     resolve(page(1, [{ 批次: '旧', 金额: 1 }], false));
     await flushPromises();
@@ -102,11 +103,11 @@ describe('FactoryChartDetails mounted workflow', () => {
   it('renders mounted virtual-table cells from row values including zero, null, and structured Chinese data', async () => {
     const columns = ['批次', '数量', '备注', '空值'];
     h.get.mockResolvedValueOnce(page(1, [{ 批次: 'd273577c-b6f8-4d29-9a99-eff93c012e23', 数量: 0, 备注: { 来源: '业务系统' }, 空值: null }], false, columns, 1));
-    const wrapper = mount(FactoryChartDetails, { props: { modelValue: true, candidate }, global: { plugins: [ElementPlus, i18n] } });
+    const wrapper = mount(FactoryChartDetails, { props: { modelValue: true, candidate }, global: { plugins: [ElementPlus, i18n], stubs: nuxtPilotStubs } });
     await flushPromises();
-    const tableText = wrapper.find('.el-table-v2').text();
+    const tableText = wrapper.find('[data-testid="factory-chart-details-table"]').text();
     expect(tableText).toContain('d273577c-b6f8-4d29-9a99-eff93c012e23');
-    expect(wrapper.findAll('.el-table-v2__cell-text').map((cell) => cell.attributes('title'))).toContain('d273577c-b6f8-4d29-9a99-eff93c012e23');
+    expect(wrapper.findAll('.detail-cell-text').map((cell) => cell.attributes('title'))).toContain('d273577c-b6f8-4d29-9a99-eff93c012e23');
     expect(tableText).toContain('0');
     expect(tableText).toContain('{"来源":"业务系统"}');
     expect(tableText).toContain('—');

@@ -1,4 +1,4 @@
-package com.cretas.aims.service.execution;
+﻿package com.cretas.aims.service.execution;
 
 import com.cretas.aims.ai.client.RoutedLlmClient;
 import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
@@ -21,7 +21,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-class IntelligentReadReplySynthesizerTest {
+class IntelligentReadReplySynthesizerContractTest {
 
     private static final String BASELINE =
             "截至 2026-12-25：黑湖覆盖 20 个仓库共 373 条库存余额，正库存 235 条，负库存异常 35 条。来源：黑湖分仓库存快照。";

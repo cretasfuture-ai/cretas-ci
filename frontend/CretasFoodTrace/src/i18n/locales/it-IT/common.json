@@ -345,7 +345,8 @@
     "pendingReview": "In attesa di verifica",
     "viewerWelcome": "Il profilo di sola lettura consente di consultare i dati dello stabilimento.",
     "factoryInfoIncomplete": "Impossibile caricare le statistiche: dati dello stabilimento incompleti.",
-    "apiReturnedFailure": "Richiesta API non riuscita. Riprovare più tardi."
+    "apiReturnedFailure": "Richiesta API non riuscita. Riprovare più tardi.",
+    "loadFailedRetry": "Impossibile caricare le statistiche. Riprova."
   },
   "demo": {
     "formily": {

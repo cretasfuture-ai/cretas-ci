@@ -73,7 +73,7 @@ type ProductionPlanManagementRouteProp = RouteProp<ProcessingStackParamList, 'Pr
 // (formData 的默认值走 formatDate(new Date()) —— 本地日历日, 后端按 LocalDate 收)。
 // 滚轮选完之后必须经过这里再写回 formData, 不要在别处另拼一份。
 /** 这一屏有两个日期字段, picker 必须知道当前在选哪一个 */
-type PlanDateField = 'plannedDate' | 'expectedCompletionDate';
+type PlanDateField = 'plannedDate' | 'expectedCompletionDate' | 'filterStartDate' | 'filterEndDate';
 
 /**
  * 生产计划管理页面
@@ -90,6 +90,14 @@ export default function ProductionPlanManagementScreen() {
   const [loading, setLoading] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
   const [filterStatus, setFilterStatus] = useState('UNFINISHED');
+  const [filterPlanType, setFilterPlanType] = useState<'all' | 'FROM_INVENTORY' | 'FUTURE'>('all');
+  const [filterStartDate, setFilterStartDate] = useState('');
+  const [filterEndDate, setFilterEndDate] = useState('');
+  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
+  const [draftStatus, setDraftStatus] = useState('UNFINISHED');
+  const [draftPlanType, setDraftPlanType] = useState<'all' | 'FROM_INVENTORY' | 'FUTURE'>('all');
+  const [draftStartDate, setDraftStartDate] = useState('');
+  const [draftEndDate, setDraftEndDate] = useState('');
 
   // 权限控制
   const userType = user?.userType || 'factory';
@@ -151,17 +159,27 @@ export default function ProductionPlanManagementScreen() {
   // ============================================================
   const [datePickerField, setDatePickerField] = useState<PlanDateField | null>(null);
 
-  const pickerInitialDate = useMemo(
-    () => parseYmdOrToday(datePickerField ? formData[datePickerField] : undefined),
-    [datePickerField, formData],
-  );
+  const pickerInitialDate = useMemo(() => {
+    if (datePickerField === 'filterStartDate') return parseYmdOrToday(draftStartDate || undefined);
+    if (datePickerField === 'filterEndDate') return parseYmdOrToday(draftEndDate || undefined);
+    return parseYmdOrToday(datePickerField ? formData[datePickerField] : undefined);
+  }, [datePickerField, draftEndDate, draftStartDate, formData]);
 
   // ⛔ 写回一律走 formatYmd —— 后端按 YYYY-MM-DD 收, 这里拼错整单都建不了。
   const commitPickedDate = useCallback(
     (date: Date) => {
       if (!datePickerField) return;
+      const ymd = formatDate(date);
+      if (datePickerField === 'filterStartDate') {
+        setDraftStartDate(ymd);
+        return;
+      }
+      if (datePickerField === 'filterEndDate') {
+        setDraftEndDate(ymd);
+        return;
+      }
       const field = datePickerField;
-      setFormData((prev) => ({ ...prev, [field]: formatDate(date) }));
+      setFormData((prev) => ({ ...prev, [field]: ymd }));
     },
     [datePickerField],
   );
@@ -194,7 +212,7 @@ export default function ProductionPlanManagementScreen() {
   useEffect(() => {
     // 当筛选状态变化时重新加载数据
     loadPlans();
-  }, [filterStatus]);
+  }, [filterStatus, filterStartDate, filterEndDate]);
 
   // 当产品类型变化时，加载对应的原料库存
   useEffect(() => {
@@ -250,6 +268,8 @@ export default function ProductionPlanManagementScreen() {
         page: 1,
         size: 100,
         ...(filterStatus !== 'all' && { status: filterStatus }),
+        ...(filterStartDate && { startDate: filterStartDate }),
+        ...(filterEndDate && { endDate: filterEndDate }),
       });
 
       if (response.success && response.data) {
@@ -648,8 +668,41 @@ export default function ProductionPlanManagementScreen() {
     }
   };
 
-  // 后端已经按filterStatus筛选,不需要前端再次筛选
-  const filteredPlans = plans;
+  // 后端已按 status/startDate/endDate 筛选; planType 在前端按当前页二次过滤
+  const filteredPlans = useMemo(
+    () => (filterPlanType === 'all' ? plans : plans.filter((plan) => (plan.planType || 'FROM_INVENTORY') === filterPlanType)),
+    [plans, filterPlanType],
+  );
+  const activeSheetFilterCount =
+    (filterPlanType !== 'all' ? 1 : 0) + (filterStartDate ? 1 : 0) + (filterEndDate ? 1 : 0);
+
+  const openFilterSheet = () => {
+    setDraftStatus(filterStatus);
+    setDraftPlanType(filterPlanType);
+    setDraftStartDate(filterStartDate);
+    setDraftEndDate(filterEndDate);
+    setFilterSheetVisible(true);
+  };
+
+  const applyFilterSheet = () => {
+    setFilterStatus(draftStatus);
+    setFilterPlanType(draftPlanType);
+    setFilterStartDate(draftStartDate);
+    setFilterEndDate(draftEndDate);
+    setFilterSheetVisible(false);
+  };
+
+  const resetFilterSheet = () => {
+    setDraftStatus('UNFINISHED');
+    setDraftPlanType('all');
+    setDraftStartDate('');
+    setDraftEndDate('');
+    setFilterStatus('UNFINISHED');
+    setFilterPlanType('all');
+    setFilterStartDate('');
+    setFilterEndDate('');
+    setFilterSheetVisible(false);
+  };
 
   return (
     <View style={styles.container}>
@@ -720,6 +773,24 @@ export default function ProductionPlanManagementScreen() {
                 );
               })}
             </View>
+            <View style={styles.filterSheetTriggerRow}>
+              <Button
+                mode={activeSheetFilterCount > 0 ? 'contained-tonal' : 'outlined'}
+                icon="filter-variant"
+                onPress={openFilterSheet}
+                testID="production-plan-filter-open"
+                contentStyle={styles.filterSheetButtonContent}
+              >
+                {activeSheetFilterCount > 0
+                  ? `${t('productionPlanMobile.filterSheet.open', { defaultValue: '筛选' })} (${activeSheetFilterCount})`
+                  : t('productionPlanMobile.filterSheet.open', { defaultValue: '筛选' })}
+              </Button>
+              {activeSheetFilterCount > 0 && (
+                <Button mode="text" onPress={resetFilterSheet} contentStyle={styles.filterSheetButtonContent}>
+                  {t('productionPlanMobile.filterSheet.reset', { defaultValue: '重置' })}
+                </Button>
+              )}
+            </View>
           </Card.Content>
         </Card>
 
@@ -728,18 +799,18 @@ export default function ProductionPlanManagementScreen() {
           <Card.Content>
             <View style={styles.statsRow}>
               <View style={styles.statItem}>
-                <Text style={styles.statValue}>{plans.length}</Text>
+                <Text style={styles.statValue}>{filteredPlans.length}</Text>
                 <Text style={styles.statLabel}>{t('productionPlan.stats.totalPlans')}</Text>
               </View>
               <View style={styles.statItem}>
                 <Text style={styles.statValue}>
-                  {plans.filter(p => p.status?.toLowerCase() === 'in_progress').length}
+                  {filteredPlans.filter(p => p.status?.toLowerCase() === 'in_progress').length}
                 </Text>
                 <Text style={styles.statLabel}>{t('productionPlan.stats.inProgress')}</Text>
               </View>
               <View style={styles.statItem}>
                 <Text style={styles.statValue}>
-                  {plans.filter(p => p.status?.toLowerCase() === 'completed').length}
+                  {filteredPlans.filter(p => p.status?.toLowerCase() === 'completed').length}
                 </Text>
                 <Text style={styles.statLabel}>{t('productionPlan.stats.completed')}</Text>
               </View>
@@ -1011,6 +1082,126 @@ export default function ProductionPlanManagementScreen() {
 
         <View style={styles.bottomPadding} />
       </ScrollView>
+
+      {/* Filter Sheet Modal (B353) */}
+      <Portal>
+        <Modal
+          visible={filterSheetVisible}
+          onDismiss={() => setFilterSheetVisible(false)}
+          contentContainerStyle={styles.filterSheetModal}
+        >
+          <Text style={styles.modalTitle}>{t('productionPlanMobile.filterSheet.title', { defaultValue: '筛选生产计划' })}</Text>
+          <Text style={styles.sectionLabel}>{t('productionPlanMobile.filterSheet.status', { defaultValue: '计划状态' })}</Text>
+          <View style={styles.filterOptions}>
+            {[
+              { value: 'UNFINISHED', label: t('productionPlanMobile.unfinished') },
+              { value: 'all', label: t('productionPlan.filter.all') },
+              { value: 'pending', label: t('productionPlan.filter.pending') },
+              { value: 'in_progress', label: t('productionPlan.filter.inProgress') },
+              { value: 'completed', label: t('productionPlan.filter.completed') },
+            ].map(({ value, label }) => {
+              const selected = draftStatus === value;
+              return (
+                <TouchableRipple
+                  key={value}
+                  onPress={() => setDraftStatus(value)}
+                  style={[styles.filterOption, selected && styles.selectedFilterOption]}
+                  borderless
+                >
+                  <Text variant="labelLarge" style={selected && styles.selectedFilterLabel}>{label}</Text>
+                </TouchableRipple>
+              );
+            })}
+          </View>
+
+          <Text style={[styles.sectionLabel, styles.filterSheetSectionSpacing]}>
+            {t('productionPlanMobile.filterSheet.planType', { defaultValue: '计划类型' })}
+          </Text>
+          <View style={styles.filterOptions}>
+            {[
+              { value: 'all' as const, label: t('productionPlanMobile.filterSheet.allTypes', { defaultValue: '全部类型' }) },
+              { value: 'FROM_INVENTORY' as const, label: t('productionPlan.planType.fromInventory') },
+              { value: 'FUTURE' as const, label: t('productionPlan.planType.future') },
+            ].map(({ value, label }) => {
+              const selected = draftPlanType === value;
+              return (
+                <TouchableRipple
+                  key={value}
+                  onPress={() => setDraftPlanType(value)}
+                  style={[styles.filterOption, selected && styles.selectedFilterOption]}
+                  borderless
+                >
+                  <Text variant="labelLarge" style={selected && styles.selectedFilterLabel}>{label}</Text>
+                </TouchableRipple>
+              );
+            })}
+          </View>
+
+          <View style={[styles.dateRow, styles.filterSheetSectionSpacing]}>
+            <View style={styles.dateField}>
+              <TouchableOpacity onPress={() => setDatePickerField('filterStartDate')}>
+                <View pointerEvents="none">
+                  <TextInput
+                    label={t('productionPlanMobile.filterSheet.dateFrom', { defaultValue: '开始日期' })}
+                    value={draftStartDate || t('productionPlanMobile.filterSheet.notSet', { defaultValue: '不限' })}
+                    mode="outlined"
+                    editable={false}
+                    style={styles.dateInput}
+                    right={<TextInput.Icon icon="calendar" />}
+                  />
+                </View>
+              </TouchableOpacity>
+            </View>
+            <View style={styles.dateField}>
+              <TouchableOpacity onPress={() => setDatePickerField('filterEndDate')}>
+                <View pointerEvents="none">
+                  <TextInput
+                    label={t('productionPlanMobile.filterSheet.dateTo', { defaultValue: '结束日期' })}
+                    value={draftEndDate || t('productionPlanMobile.filterSheet.notSet', { defaultValue: '不限' })}
+                    mode="outlined"
+                    editable={false}
+                    style={styles.dateInput}
+                    right={<TextInput.Icon icon="calendar-check" />}
+                  />
+                </View>
+              </TouchableOpacity>
+            </View>
+          </View>
+          {(draftStartDate || draftEndDate) ? (
+            <Button
+              mode="text"
+              onPress={() => {
+                setDraftStartDate('');
+                setDraftEndDate('');
+              }}
+              style={styles.clearDatesButton}
+            >
+              {t('productionPlanMobile.filterSheet.clearDates', { defaultValue: '清空日期' })}
+            </Button>
+          ) : null}
+
+          <View style={styles.filterSheetActions}>
+            <Button
+              mode="outlined"
+              onPress={resetFilterSheet}
+              testID="production-plan-filter-reset"
+              contentStyle={styles.filterSheetButtonContent}
+              style={styles.filterSheetActionButton}
+            >
+              {t('productionPlanMobile.filterSheet.reset', { defaultValue: '重置' })}
+            </Button>
+            <Button
+              mode="contained"
+              onPress={applyFilterSheet}
+              testID="production-plan-filter-confirm"
+              contentStyle={styles.filterSheetButtonContent}
+              style={styles.filterSheetActionButton}
+            >
+              {t('productionPlanMobile.filterSheet.confirm', { defaultValue: '确认' })}
+            </Button>
+          </View>
+        </Modal>
+      </Portal>
 
       {/* Create Modal */}
       <Portal>
@@ -1421,7 +1612,13 @@ export default function ProductionPlanManagementScreen() {
         <Portal>
           <Dialog visible onDismiss={() => setDatePickerField(null)}>
             <Dialog.Title>
-              {datePickerField === 'plannedDate' ? t('productionPlanMobile.chooseDate') : t('productionPlanMobile.chooseEndDate')}
+              {datePickerField === 'plannedDate'
+                ? t('productionPlanMobile.chooseDate')
+                : datePickerField === 'expectedCompletionDate'
+                  ? t('productionPlanMobile.chooseEndDate')
+                  : datePickerField === 'filterStartDate'
+                    ? t('productionPlanMobile.filterSheet.dateFrom', { defaultValue: '开始日期' })
+                    : t('productionPlanMobile.filterSheet.dateTo', { defaultValue: '结束日期' })}
             </Dialog.Title>
             <Dialog.Content>
               <DateTimePicker
@@ -1488,6 +1685,37 @@ const styles = StyleSheet.create({
   filterCard: {
     margin: 16,
     marginBottom: 8,
+  },
+  filterSheetTriggerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: 8,
+    marginTop: 10,
+  },
+  filterSheetButtonContent: {
+    minHeight: 44,
+  },
+  filterSheetModal: {
+    backgroundColor: 'white',
+    padding: 20,
+    margin: 16,
+    borderRadius: 12,
+  },
+  filterSheetSectionSpacing: {
+    marginTop: 16,
+  },
+  clearDatesButton: {
+    alignSelf: 'flex-start',
+  },
+  filterSheetActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginTop: 20,
+  },
+  filterSheetActionButton: {
+    flex: 1,
   },
   mobileBoundaryCard: {
     marginHorizontal: 16,

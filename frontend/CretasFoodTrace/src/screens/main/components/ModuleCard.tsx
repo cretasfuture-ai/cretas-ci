@@ -68,7 +68,7 @@ export const ModuleCard: React.FC<ModuleCardProps> = ({
 
       {/* Content: Title and Description */}
       <View style={styles.content}>
-        <Text variant="titleMedium" style={styles.title} numberOfLines={1}>
+        <Text variant="titleMedium" style={styles.title} numberOfLines={2}>
           {module.name}
         </Text>
         <Text variant="bodySmall" style={styles.description} numberOfLines={2}>
@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
   container: {
     width: CARD_WIDTH,
     marginBottom: 12,
-    height: 160,
+    minHeight: 160,
     justifyContent: 'space-between',
   },
   header: {

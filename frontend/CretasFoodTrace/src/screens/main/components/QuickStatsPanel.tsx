@@ -129,7 +129,7 @@ export const QuickStatsPanel: React.FC<QuickStatsPanelProps> = ({ user }) => {
       });
 
       setError({
-        message: error instanceof Error ? error.message : '加载统计数据失败，请稍后重试',
+        message: error instanceof Error ? error.message : t('quickStats.loadFailedRetry'),
         canRetry: true,
       });
       setStatsData(null); // 不显示假数据

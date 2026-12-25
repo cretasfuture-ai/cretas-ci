@@ -280,7 +280,7 @@ const LoginFormView: React.FC<LoginFormViewProps> = ({
           {/* F2: 最近登录账号快选 chips — 低识字操作工点头像选账号免打字 */}
           {recentAccounts.length > 0 && (
             <View style={styles.recentAccountsWrap}>
-              <Text style={styles.recentAccountsLabel}>最近登录</Text>
+              <Text style={styles.recentAccountsLabel}>{t('login.recentAccounts')}</Text>
               <View style={styles.recentAccountsRow}>
                 {recentAccounts.map((acc) => (
                   <TouchableOpacity
@@ -291,7 +291,7 @@ const LoginFormView: React.FC<LoginFormViewProps> = ({
                     ]}
                     onPress={() => onSelectRecentAccount(acc)}
                     disabled={isLoading}
-                    accessibilityLabel={`使用账号 ${acc} 登录`}
+                    accessibilityLabel={t('login.useAccount', { account: acc })}
                   >
                     <View style={styles.recentAccountAvatar}>
                       <Text style={styles.recentAccountAvatarText}>

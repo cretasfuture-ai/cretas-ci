@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-native';
-import { Text, Avatar, List, Divider, Portal, Dialog, TextInput, HelperText, ActivityIndicator, Chip, Card } from 'react-native-paper';
+import { Text, Avatar, List, Divider, Portal, Dialog, TextInput, ActivityIndicator, Chip } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../store/authStore';
 import { useNavigation, CommonActions } from '@react-navigation/native';
 import { useLanguageStore, LANGUAGE_NAMES } from '../../store/languageStore';
+import { localeOptions } from '../../i18n/locales';
 import { userApiClient } from '../../services/api/userApiClient';
 import { platformAPI } from '../../services/api/platformApiClient';
 import { NeoCard, NeoButton, ScreenWrapper, StatusBadge } from '../../components/ui';
@@ -18,11 +20,13 @@ import { ROLE_METADATA } from '../../types/auth';
 const profileLogger = logger.createContextLogger('ProfileScreen');
 
 export default function ProfileScreen() {
+  const { t } = useTranslation('profile');
   const { user, logout, getUserRole } = useAuthStore();
   const navigation = useNavigation();
-  const { language, cycleLanguage } = useLanguageStore();
+  const { language, setLanguage } = useLanguageStore();
   const { isScreenEnabled } = useFactoryFeatureStore();
 
+  const [languageDialogVisible, setLanguageDialogVisible] = useState(false);
   const [passwordDialogVisible, setPasswordDialogVisible] = useState(false);
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -78,17 +82,17 @@ export default function ProfileScreen() {
   };
 
   const validatePassword = () => {
-    if (!oldPassword || !newPassword || !confirmPassword) return { valid: false, message: '请填写所有字段' };
-    if (newPassword.length < 6) return { valid: false, message: '新密码至少6位' };
-    if (newPassword === oldPassword) return { valid: false, message: '新密码不能与旧密码相同' };
-    if (newPassword !== confirmPassword) return { valid: false, message: '两次密码不一致' };
-    if (!(/[A-Za-z]/.test(newPassword) && /[0-9]/.test(newPassword))) return { valid: false, message: '需包含字母和数字' };
+    if (!oldPassword || !newPassword || !confirmPassword) return { valid: false, message: t('sharedProfile.fillAllFields') };
+    if (newPassword.length < 6) return { valid: false, message: t('sharedProfile.minLength') };
+    if (newPassword === oldPassword) return { valid: false, message: t('sharedProfile.samePassword') };
+    if (newPassword !== confirmPassword) return { valid: false, message: t('sharedProfile.mismatch') };
+    if (!(/[A-Za-z]/.test(newPassword) && /[0-9]/.test(newPassword))) return { valid: false, message: t('sharedProfile.needLetterAndDigit') };
     return { valid: true };
   };
 
   const handleChangePassword = async () => {
     const validation = validatePassword();
-    if (!validation.valid) return Alert.alert('验证失败', validation.message);
+    if (!validation.valid) return Alert.alert(t('sharedProfile.validationFailed'), validation.message);
 
     try {
       setChangingPassword(true);
@@ -99,11 +103,11 @@ export default function ProfileScreen() {
 
       setOldPassword(''); setNewPassword(''); setConfirmPassword('');
       setPasswordDialogVisible(false);
-      Alert.alert('成功', '密码已修改，请使用新密码登录');
+      Alert.alert(t('sharedProfile.passwordChangedTitle'), t('sharedProfile.passwordChangedMsg'));
     } catch (error) {
       handleError(error, {
-        title: '修改密码失败',
-        customMessage: '请检查旧密码是否正确',
+        title: t('sharedProfile.passwordChangeFailed'),
+        customMessage: t('sharedProfile.checkOldPassword'),
       });
     } finally {
       setChangingPassword(false);
@@ -122,21 +126,21 @@ export default function ProfileScreen() {
     };
 
     // Rule 2: 退出弹窗带账号上下文，让用户确认退出的是哪个账号
-    const accountLabel = displayName !== '未知用户'
+    const accountLabel = user?.fullName || user?.username
       ? `${displayName}（${getRoleName(roleCode)}）`
       : `@${user?.username ?? ''}`;
-    const confirmMessage = `确定退出 ${accountLabel} 吗？`;
+    const confirmMessage = t('sharedProfile.logoutConfirm', { account: accountLabel });
 
     // 2026-10-07: 不再走 Platform.OS === 'web' → window.confirm / Alert.alert。
     // Expo Web 上 Alert.alert 是 no-op, window.confirm 在内置浏览器 / 自动化 / iframe 里会被静默吞掉
     // (点「退出登录」没反应, 2026-10-06 真机); appAlert 用 RN <Modal> 渲染, web 与原生行为一致。
-    appAlert('退出登录', confirmMessage, [
-      { text: '取消', style: 'cancel' },
-      { text: '退出', style: 'destructive', onPress: doLogout }
+    appAlert(t('sharedProfile.logout'), confirmMessage, [
+      { text: t('sharedProfile.cancel'), style: 'cancel' },
+      { text: t('sharedProfile.confirmExit'), style: 'destructive', onPress: doLogout }
     ]);
   };
 
-  const displayName = user?.fullName || user?.username || '未知用户';
+  const displayName = user?.fullName || user?.username || t('sharedProfile.unknownUser');
   // A1 defensive fix: derive roleCode via the established Zustand getter getUserRole()
   // instead of reading user?.factoryUser?.role directly. This is consistent with how
   // other screens (e.g. YieldStepReportScreen) obtain the role, and is robust against
@@ -146,14 +150,16 @@ export default function ProfileScreen() {
   const isOperator = roleCode === 'operator' || roleCode === 'yield_operator';
 
   const getRoleName = (role: string | undefined | null) => {
-    return ROLE_METADATA[role ?? '']?.displayName || '未知角色';
+    const fallback = ROLE_METADATA[role ?? '']?.displayName || '未知角色';
+    if (!role) return fallback;
+    return t(`home:roles.${role.replace(/_([a-z])/g, (_m, c: string) => c.toUpperCase())}`, { defaultValue: fallback });
   };
 
   return (
     <ScreenWrapper edges={['top']} backgroundColor={theme.colors.background}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
-            <Text style={styles.headerTitle}>个人中心</Text>
+            <Text style={styles.headerTitle}>{t('sharedProfile.title')}</Text>
         </View>
 
         {/* Profile Card */}
@@ -164,7 +170,7 @@ export default function ProfileScreen() {
                     <Text style={styles.displayName}>{displayName}</Text>
                     <Text style={styles.username}>@{user?.username}</Text>
                     <View style={styles.badges}>
-                        <StatusBadge status={isPlatformAdmin ? '平台管理员' : '工厂用户'} variant={isPlatformAdmin ? 'info' : 'success'} />
+                        <StatusBadge status={isPlatformAdmin ? t('sharedProfile.platformAdmin') : t('sharedProfile.factoryUser')} variant={isPlatformAdmin ? 'info' : 'success'} />
                         <StatusBadge status={getRoleName(roleCode)} variant="warning" />
                     </View>
                 </View>
@@ -175,32 +181,32 @@ export default function ProfileScreen() {
         {isPlatformAdmin && (
           <NeoCard style={styles.card} padding="m">
             <View style={styles.statsHeader}>
-              <Text style={styles.sectionTitle}>数据概览</Text>
+              <Text style={styles.sectionTitle}>{t('sharedProfile.dataOverview')}</Text>
               {loadingStats && <ActivityIndicator size="small" color={theme.colors.primary} />}
             </View>
             <View style={styles.statsGrid}>
               <View style={styles.statBox}>
                 <Text style={[styles.statValue, { color: '#2196F3' }]}>{stats.totalFactories}</Text>
-                <Text style={styles.statLabel}>工厂数</Text>
+                <Text style={styles.statLabel}>{t('sharedProfile.factories')}</Text>
               </View>
               <View style={styles.statBox}>
                 <Text style={[styles.statValue, { color: '#4CAF50' }]}>{stats.totalUsers}</Text>
-                <Text style={styles.statLabel}>用户数</Text>
+                <Text style={styles.statLabel}>{t('sharedProfile.users')}</Text>
               </View>
               <View style={styles.statBox}>
                 <Text style={[styles.statValue, { color: '#FF9800' }]}>{stats.totalBatches}</Text>
-                <Text style={styles.statLabel}>总批次</Text>
+                <Text style={styles.statLabel}>{t('sharedProfile.totalBatches')}</Text>
               </View>
             </View>
             <Divider style={styles.divider} />
             <View style={styles.statsGrid}>
               <View style={styles.statBox}>
                 <Text style={[styles.statValue, { color: '#9C27B0' }]}>{stats.aiUsageThisWeek}</Text>
-                <Text style={styles.statLabel}>AI调用</Text>
+                <Text style={styles.statLabel}>{t('sharedProfile.aiCalls')}</Text>
               </View>
               <View style={styles.statBox}>
                 <Text style={[styles.statValue, { color: '#FF6B35' }]}>{stats.todayProduction.toFixed(1)}t</Text>
-                <Text style={styles.statLabel}>今日产量</Text>
+                <Text style={styles.statLabel}>{t('sharedProfile.todayOutput')}</Text>
               </View>
               <View style={styles.statBox}>
                 <Text style={[styles.statValue, { color: '#00BCD4' }]}>
@@ -208,7 +214,7 @@ export default function ProfileScreen() {
                     ? ((stats.completedBatches / stats.totalBatches) * 100).toFixed(0)
                     : '0'}%
                 </Text>
-                <Text style={styles.statLabel}>完成率</Text>
+                <Text style={styles.statLabel}>{t('sharedProfile.completionRate')}</Text>
               </View>
             </View>
           </NeoCard>
@@ -216,11 +222,11 @@ export default function ProfileScreen() {
 
         {/* Info Sections */}
         <NeoCard style={styles.card} padding="m">
-            <Text style={styles.sectionTitle}>账号信息</Text>
+            <Text style={styles.sectionTitle}>{t('sharedProfile.accountInfo')}</Text>
             <View style={styles.infoRow}>
                 <List.Icon icon="account-outline" color={theme.colors.textSecondary} />
                 <View style={styles.infoContent}>
-                    <Text style={styles.infoLabel}>用户名</Text>
+                    <Text style={styles.infoLabel}>{t('sharedProfile.username')}</Text>
                     <Text style={styles.infoValue}>{user?.username}</Text>
                 </View>
             </View>
@@ -228,16 +234,16 @@ export default function ProfileScreen() {
             <View style={styles.infoRow}>
                 <List.Icon icon="email-outline" color={theme.colors.textSecondary} />
                 <View style={styles.infoContent}>
-                    <Text style={styles.infoLabel}>邮箱</Text>
-                    <Text style={styles.infoValue}>{user?.email || '未设置'}</Text>
+                    <Text style={styles.infoLabel}>{t('sharedProfile.email')}</Text>
+                    <Text style={styles.infoValue}>{user?.email || t('sharedProfile.notSet')}</Text>
                 </View>
             </View>
             <Divider style={styles.divider} />
             <View style={styles.infoRow}>
                 <List.Icon icon="phone-outline" color={theme.colors.textSecondary} />
                 <View style={styles.infoContent}>
-                    <Text style={styles.infoLabel}>手机号</Text>
-                    <Text style={styles.infoValue}>{user?.phone || '未设置'}</Text>
+                    <Text style={styles.infoLabel}>{t('sharedProfile.phone')}</Text>
+                    <Text style={styles.infoValue}>{user?.phone || t('sharedProfile.notSet')}</Text>
                 </View>
             </View>
         </NeoCard>
@@ -254,7 +260,7 @@ export default function ProfileScreen() {
                 testID="profile-my-wage-entry"
                 style={styles.settingItem}
                 accessibilityRole="button"
-                accessibilityLabel="我的工资"
+                accessibilityLabel={t('sharedProfile.myWage')}
                 onPress={() => {
                     profileLogger.info('打开我的工资');
                     (navigation as any).navigate('MyWage');
@@ -263,9 +269,9 @@ export default function ProfileScreen() {
                 <View style={styles.settingLeft}>
                     <List.Icon icon="cash-multiple" color="#137A4B" />
                     <View>
-                        <Text style={[styles.settingText, { fontSize: 18, fontWeight: '700' }]}>我的工资</Text>
+                        <Text style={[styles.settingText, { fontSize: 18, fontWeight: '700' }]}>{t('sharedProfile.myWage')}</Text>
                         <Text style={{ fontSize: 13, color: theme.colors.textSecondary, marginTop: 2 }}>
-                            这个月做了多少件、发了多少钱
+                            {t('sharedProfile.myWageSubtitle')}
                         </Text>
                     </View>
                 </View>
@@ -275,16 +281,17 @@ export default function ProfileScreen() {
 
         {/* Settings */}
         <NeoCard style={styles.card} padding="m">
-            <Text style={styles.sectionTitle}>更多功能</Text>
+            <Text style={styles.sectionTitle}>{t('sharedProfile.moreFeatures')}</Text>
 
             {/* 语言切换 */}
-            <TouchableOpacity style={styles.settingItem} onPress={cycleLanguage}>
+            <TouchableOpacity style={styles.settingItem} onPress={() => setLanguageDialogVisible(true)} testID="profile-language-row">
                 <View style={styles.settingLeft}>
                     <List.Icon icon="translate" color="#9C27B0" />
-                    <Text style={styles.settingText}>语言 / Language</Text>
+                    <Text style={styles.settingText}>{t('sharedProfile.language')}</Text>
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                     <Text style={{ fontSize: 14, color: theme.colors.textSecondary, marginRight: 4 }}>{LANGUAGE_NAMES[language]}</Text>
+                    <List.Icon icon="chevron-right" color={theme.colors.textTertiary} />
                 </View>
             </TouchableOpacity>
             <Divider style={styles.divider} />
@@ -293,7 +300,7 @@ export default function ProfileScreen() {
             <TouchableOpacity style={styles.settingItem} onPress={() => setPasswordDialogVisible(true)}>
                 <View style={styles.settingLeft}>
                     <List.Icon icon="lock-reset" color={theme.colors.primary} />
-                    <Text style={styles.settingText}>修改密码</Text>
+                    <Text style={styles.settingText}>{t('sharedProfile.changePassword')}</Text>
                 </View>
                 <List.Icon icon="chevron-right" color={theme.colors.textTertiary} />
             </TouchableOpacity>
@@ -311,7 +318,7 @@ export default function ProfileScreen() {
                 >
                     <View style={styles.settingLeft}>
                         <List.Icon icon="bell-outline" color="#FF9800" />
-                        <Text style={styles.settingText}>通知设置</Text>
+                        <Text style={styles.settingText}>{t('sharedProfile.notificationSettings')}</Text>
                     </View>
                     <List.Icon icon="chevron-right" color={theme.colors.textTertiary} />
                 </TouchableOpacity>
@@ -326,12 +333,12 @@ export default function ProfileScreen() {
                   style={styles.settingItem}
                   onPress={() => {
                     profileLogger.info('数据导出');
-                    Alert.alert('数据导出', '可导出个人数据和操作记录');
+                    Alert.alert(t('sharedProfile.dataExport'), t('sharedProfile.dataExportMsg'));
                   }}
                 >
                     <View style={styles.settingLeft}>
                         <List.Icon icon="download-outline" color="#4CAF50" />
-                        <Text style={styles.settingText}>数据导出</Text>
+                        <Text style={styles.settingText}>{t('sharedProfile.dataExport')}</Text>
                     </View>
                     <List.Icon icon="chevron-right" color={theme.colors.textTertiary} />
                 </TouchableOpacity>
@@ -344,12 +351,12 @@ export default function ProfileScreen() {
               style={styles.settingItem}
               onPress={() => {
                 profileLogger.info('查看帮助文档');
-                Alert.alert('帮助文档', '查看使用手册和常见问题解答');
+                Alert.alert(t('sharedProfile.helpDocs'), t('sharedProfile.helpDocsMsg'));
               }}
             >
                 <View style={styles.settingLeft}>
                     <List.Icon icon="help-circle-outline" color="#2196F3" />
-                    <Text style={styles.settingText}>帮助文档</Text>
+                    <Text style={styles.settingText}>{t('sharedProfile.helpDocs')}</Text>
                 </View>
                 <List.Icon icon="chevron-right" color={theme.colors.textTertiary} />
             </TouchableOpacity>
@@ -360,12 +367,12 @@ export default function ProfileScreen() {
               style={styles.settingItem}
               onPress={() => {
                 profileLogger.info('隐私设置');
-                Alert.alert('隐私设置', '管理数据使用和隐私权限');
+                Alert.alert(t('sharedProfile.privacySettings'), t('sharedProfile.privacySettingsMsg'));
               }}
             >
                 <View style={styles.settingLeft}>
                     <List.Icon icon="shield-lock-outline" color="#9C27B0" />
-                    <Text style={styles.settingText}>隐私设置</Text>
+                    <Text style={styles.settingText}>{t('sharedProfile.privacySettings')}</Text>
                 </View>
                 <List.Icon icon="chevron-right" color={theme.colors.textTertiary} />
             </TouchableOpacity>
@@ -376,12 +383,12 @@ export default function ProfileScreen() {
               style={styles.settingItem}
               onPress={() => {
                 profileLogger.info('打开意见反馈');
-                Alert.alert('意见反馈', '请通过邮件或电话联系我们提交反馈');
+                Alert.alert(t('sharedProfile.feedback'), t('sharedProfile.feedbackMsg'));
               }}
             >
                 <View style={styles.settingLeft}>
                     <List.Icon icon="message-alert-outline" color="#00BCD4" />
-                    <Text style={styles.settingText}>意见反馈</Text>
+                    <Text style={styles.settingText}>{t('sharedProfile.feedback')}</Text>
                 </View>
                 <List.Icon icon="chevron-right" color={theme.colors.textTertiary} />
             </TouchableOpacity>
@@ -393,15 +400,15 @@ export default function ProfileScreen() {
               onPress={() => {
                 profileLogger.info('查看关于应用');
                 Alert.alert(
-                  '白垩纪AI Agent',
-                  '版本: 1.0.0\n\n© 2025 白垩纪科技\n\n为食品安全保驾护航',
-                  [{ text: '确定' }]
+                  t('sharedProfile.aboutTitle'),
+                  t('sharedProfile.aboutMsg'),
+                  [{ text: t('sharedProfile.ok') }]
                 );
               }}
             >
                 <View style={styles.settingLeft}>
                     <List.Icon icon="information-outline" color="#607D8B" />
-                    <Text style={styles.settingText}>关于应用</Text>
+                    <Text style={styles.settingText}>{t('sharedProfile.about')}</Text>
                 </View>
                 <List.Icon icon="chevron-right" color={theme.colors.textTertiary} />
             </TouchableOpacity>
@@ -418,9 +425,9 @@ export default function ProfileScreen() {
               >
                   <View style={styles.settingLeft}>
                       <List.Icon icon="server-network" color="#E91E63" />
-                      <Text style={styles.settingText}>服务器连接测试</Text>
+                      <Text style={styles.settingText}>{t('sharedProfile.serverTest')}</Text>
                   </View>
-                  <Chip mode="flat" style={{ backgroundColor: '#FFF3E0' }} textStyle={{ fontSize: 10, color: '#FF9800' }}>开发</Chip>
+                  <Chip mode="flat" style={{ backgroundColor: '#FFF3E0' }} textStyle={{ fontSize: 10, color: '#FF9800' }}>{t('sharedProfile.devTag')}</Chip>
               </TouchableOpacity>
             )}
 
@@ -435,35 +442,66 @@ export default function ProfileScreen() {
               >
                   <View style={styles.settingLeft}>
                       <List.Icon icon="brain" color="#9C27B0" />
-                      <Text style={styles.settingText}>意图执行测试</Text>
+                      <Text style={styles.settingText}>{t('sharedProfile.intentTest')}</Text>
                   </View>
                   <Chip mode="flat" style={{ backgroundColor: '#F3E5F5' }} textStyle={{ fontSize: 10, color: '#9C27B0' }}>AI</Chip>
               </TouchableOpacity>
             )}
         </NeoCard>
 
-        <NeoButton variant="danger" onPress={handleLogout} style={styles.logoutButton} icon="logout">退出登录</NeoButton>
+        <NeoButton variant="danger" onPress={handleLogout} style={styles.logoutButton} icon="logout">{t('sharedProfile.logout')}</NeoButton>
 
       </ScrollView>
+
+      {/* Language Picker Dialog */}
+      <Portal>
+        <Dialog visible={languageDialogVisible} onDismiss={() => setLanguageDialogVisible(false)} style={styles.dialog}>
+          <Dialog.Title>{t('sharedProfile.selectLanguage')}</Dialog.Title>
+          <Dialog.Content>
+            {localeOptions.map((option) => (
+              <List.Item
+                key={option.code}
+                title={option.name}
+                testID={`profile-lang-${option.code}`}
+                style={{ minHeight: 48, justifyContent: 'center' }}
+                onPress={() => {
+                  setLanguage(option.code);
+                  setLanguageDialogVisible(false);
+                }}
+                right={(props) => (
+                  <List.Icon
+                    {...props}
+                    icon={language === option.code ? 'radiobox-marked' : 'radiobox-blank'}
+                    color={language === option.code ? theme.colors.primary : theme.colors.textTertiary}
+                  />
+                )}
+              />
+            ))}
+          </Dialog.Content>
+          <Dialog.Actions>
+            <NeoButton variant="ghost" onPress={() => setLanguageDialogVisible(false)}>{t('sharedProfile.cancel')}</NeoButton>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
 
       {/* Password Dialog */}
       <Portal>
         <Dialog visible={passwordDialogVisible} onDismiss={() => !changingPassword && setPasswordDialogVisible(false)} style={styles.dialog}>
-            <Dialog.Title>修改密码</Dialog.Title>
+            <Dialog.Title>{t('sharedProfile.changePassword')}</Dialog.Title>
             <Dialog.Content>
-                <TextInput label="旧密码" value={oldPassword} onChangeText={setOldPassword} secureTextEntry={!showPasswords.old} 
+                <TextInput label={t('sharedProfile.oldPassword')} value={oldPassword} onChangeText={setOldPassword} secureTextEntry={!showPasswords.old} 
                     right={<TextInput.Icon icon={showPasswords.old ? "eye-off" : "eye"} onPress={() => setShowPasswords({...showPasswords, old: !showPasswords.old})} />} 
                     mode="outlined" style={styles.input} />
-                <TextInput label="新密码" value={newPassword} onChangeText={setNewPassword} secureTextEntry={!showPasswords.new}
+                <TextInput label={t('sharedProfile.newPassword')} value={newPassword} onChangeText={setNewPassword} secureTextEntry={!showPasswords.new}
                     right={<TextInput.Icon icon={showPasswords.new ? "eye-off" : "eye"} onPress={() => setShowPasswords({...showPasswords, new: !showPasswords.new})} />}
                     mode="outlined" style={styles.input} />
-                <TextInput label="确认新密码" value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry={!showPasswords.confirm}
+                <TextInput label={t('sharedProfile.confirmNewPassword')} value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry={!showPasswords.confirm}
                     right={<TextInput.Icon icon={showPasswords.confirm ? "eye-off" : "eye"} onPress={() => setShowPasswords({...showPasswords, confirm: !showPasswords.confirm})} />}
                     mode="outlined" style={styles.input} />
             </Dialog.Content>
             <Dialog.Actions>
-                <NeoButton variant="ghost" onPress={() => setPasswordDialogVisible(false)} disabled={changingPassword}>取消</NeoButton>
-                <NeoButton variant="primary" onPress={handleChangePassword} loading={changingPassword}>确认修改</NeoButton>
+                <NeoButton variant="ghost" onPress={() => setPasswordDialogVisible(false)} disabled={changingPassword}>{t('sharedProfile.cancel')}</NeoButton>
+                <NeoButton variant="primary" onPress={handleChangePassword} loading={changingPassword}>{t('sharedProfile.confirmChange')}</NeoButton>
             </Dialog.Actions>
         </Dialog>
       </Portal>

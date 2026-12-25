@@ -1375,5 +1375,30 @@
       "defective": "Non conforme",
       "expired": "Scaduto"
     }
+  },
+  "bossOverview": {
+    "title": "Panoramica operativa",
+    "fieldOps": "Attività sul campo",
+    "business": "Gestione",
+    "analytics": "Analisi",
+    "traceability": "Tracciabilità",
+    "visionVerify": "Verifica foto",
+    "sourceIndividual": "Unità origine",
+    "productionProgress": "Avanzamento produzione",
+    "salesOrders": "Ordini di vendita",
+    "purchaseOrders": "Ordini di acquisto",
+    "finishedGoods": "Prodotti finiti",
+    "aiReports": "Report analisi AI",
+    "timeRangeCost": "Analisi costi per periodo"
+  },
+  "mobileAccount": {
+    "title": "Account",
+    "currentAccount": "Account corrente",
+    "roleNotConfigured": "Ruolo non configurato",
+    "hint": "L'app mobile mostra solo le funzioni del tuo ruolo attuale.",
+    "language": "Lingua",
+    "selectLanguage": "Seleziona lingua",
+    "logout": "Esci",
+    "cancel": "Annulla"
   }
 }

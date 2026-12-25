@@ -73,7 +73,7 @@ const CASES: Case[] = [
     name: 'ProfileScreen (operator / 通用「我的」)',
     load: () => require('../../../screens/profile/ProfileScreen').default,
     role: 'operator',
-    press: () => screen.findByText('退出登录'),
+    press: () => screen.findByText('sharedProfile.logout'),
     resetsToAuth: true,
   },
   {

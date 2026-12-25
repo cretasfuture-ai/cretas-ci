@@ -1353,5 +1353,30 @@
     "rejectReasonPlaceholder": "Enter rejection reason (optional)",
     "confirmReject": "Confirm Rejection",
     "noReply": "Sorry, unable to get response"
+  },
+  "bossOverview": {
+    "title": "Operations Overview",
+    "fieldOps": "Field Operations",
+    "business": "Business",
+    "analytics": "Analytics",
+    "traceability": "Traceability",
+    "visionVerify": "Photo Verify",
+    "sourceIndividual": "Source Units",
+    "productionProgress": "Production Progress",
+    "salesOrders": "Sales Orders",
+    "purchaseOrders": "Purchase Orders",
+    "finishedGoods": "Finished Goods",
+    "aiReports": "AI Analysis Reports",
+    "timeRangeCost": "Time Range Cost Analysis"
+  },
+  "mobileAccount": {
+    "title": "Account",
+    "currentAccount": "Current Account",
+    "roleNotConfigured": "Role not configured",
+    "hint": "Mobile only shows entries matching your current role.",
+    "language": "Language",
+    "selectLanguage": "Select Language",
+    "logout": "Sign Out",
+    "cancel": "Cancel"
   }
 }

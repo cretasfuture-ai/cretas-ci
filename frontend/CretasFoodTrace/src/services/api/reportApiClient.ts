@@ -178,10 +178,69 @@ export interface CostVarianceItem {
   varianceRate: number | null;
 }
 
+export interface PlanCostVarianceLineDTO {
+  lineType: 'MATERIAL' | 'SUBSTITUTE' | 'UNPLANNED' | 'LABOR' | 'REWORK' | 'REWORK_OUTPUT';
+  materialTypeId: string | null;
+  materialName: string | null;
+  materialCategory: string | null;
+  parentMaterialTypeId: string | null;
+  priceUnit: string | null;
+  snapshotUnitPrice: number | null;
+  standardQuantity: number | null;
+  standardAmount: number | null;
+  actualQuantity: number | null;
+  actualUnitPrice: number | null;
+  actualAmount: number | null;
+  priceVariance: number | null;
+  usageVariance: number | null;
+  substituteVariance: number | null;
+  laborVariance: number | null;
+  reworkVariance?: number | null;
+  reworkPoolNo?: string | null;
+  priceSource?: string | null;
+  status: 'COMPARABLE' | 'PARTIAL' | 'INCOMPARABLE' | 'INTERNAL';
+  reasons: string[];
+}
+
+export interface PlanCostVarianceDTO {
+  amountsHidden?: boolean;
+  planId: string;
+  planNumber: string | null;
+  productTypeId: string | null;
+  productName: string | null;
+  planStatus: string | null;
+  comparable: boolean;
+  comparabilityReason: string | null;
+  snapshotCapturedAt: string | null;
+  outputQuantity: number | null;
+  outputUnit: string | null;
+  outputKg: number | null;
+  standardCost: number | null;
+  actualCost: number | null;
+  totalVariance: number | null;
+  varianceRate: number | null;
+  priceVariance: number | null;
+  usageVariance: number | null;
+  substituteVariance: number | null;
+  laborVariance: number | null;
+  reworkVariance?: number | null;
+  reworkStatus?: 'NONE' | 'COMPARABLE' | 'INTERNAL_ONLY' | 'INCOMPARABLE' | null;
+  reworkPriceMasked?: boolean;
+  reworkQuantityText?: string | null;
+  reworkOutputQuantityText?: string | null;
+  recoveredMaterialNote: string | null;
+  comparableItemCount: number;
+  incomparableItemCount: number;
+  customerSuppliedItemCount: number;
+  priceMasked: boolean;
+  lines: PlanCostVarianceLineDTO[];
+}
+
 export interface CostVarianceReportDTO {
   factoryId: string;
   startDate: string;
   endDate: string;
+  amountsHidden?: boolean;
   /**
    * 可比性。false = 没有独立于实际成本的标准成本, 标准 / 差异 / 差异率均为 null,
    * 页面必须显示「无法比较：缺少独立标准成本」(见 utils/costVarianceComparability)。
@@ -190,6 +249,8 @@ export interface CostVarianceReportDTO {
   comparable?: boolean;
   /** 不可比较的原因 */
   comparabilityReason?: string | null;
+  standardCostBasis?: string | null;
+  processSecretNote?: string | null;
   /** 后端字段名: 标准(BOM)成本; 不可比较时为 null */
   totalBomCost?: number | null;
   /** 旧字段名, 后端从未下发; 保留只为兼容 */
@@ -199,6 +260,10 @@ export interface CostVarianceReportDTO {
   totalVariance: number | null;
   /** 不可比较时为 null —— 原来恒约 5.26% (= 实际 × 0.95 当标准) */
   totalVarianceRate: number | null;
+  comparedPlanCount?: number | null;
+  incomparablePlanCount?: number | null;
+  batchCount?: number | null;
+  planVariances?: PlanCostVarianceDTO[] | null;
   varianceByCategory: Array<{
     category: string;
     plannedCost: number | null;
@@ -598,6 +663,17 @@ class ReportApiClient {
     const response = await apiClient.get<{ code: number; data: CostVarianceReportDTO; message: string; success: boolean }>(
       `${this.getPath(factoryId)}/cost-variance`,
       { params: queryParams }
+    );
+    return response.data;
+  }
+
+  /**
+   * 15b. 单张生产计划成本差异明细
+   * GET /api/mobile/{factoryId}/reports/cost-variance/plans/{planId}
+   */
+  async getPlanCostVariance(planId: string, factoryId?: string): Promise<PlanCostVarianceDTO> {
+    const response = await apiClient.get<{ code: number; data: PlanCostVarianceDTO; message: string; success: boolean }>(
+      `${this.getPath(factoryId)}/cost-variance/plans/${encodeURIComponent(planId)}`
     );
     return response.data;
   }

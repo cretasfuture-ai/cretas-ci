@@ -1343,5 +1343,30 @@
       "expired": "已过期",
       "frozen": "冷冻中"
     }
+  },
+  "bossOverview": {
+    "title": "经营总览",
+    "fieldOps": "现场作业",
+    "business": "经营",
+    "analytics": "经营分析",
+    "traceability": "溯源查询",
+    "visionVerify": "拍照核验",
+    "sourceIndividual": "源头个体",
+    "productionProgress": "生产进度",
+    "salesOrders": "销售订单",
+    "purchaseOrders": "采购订单",
+    "finishedGoods": "成品库存",
+    "aiReports": "AI 分析报告",
+    "timeRangeCost": "时间范围成本分析"
+  },
+  "mobileAccount": {
+    "title": "我的",
+    "currentAccount": "当前账号",
+    "roleNotConfigured": "角色未配置",
+    "hint": "移动端只展示与当前岗位匹配的工作入口。",
+    "language": "语言 / Language",
+    "selectLanguage": "选择语言",
+    "logout": "退出登录",
+    "cancel": "取消"
   }
 }

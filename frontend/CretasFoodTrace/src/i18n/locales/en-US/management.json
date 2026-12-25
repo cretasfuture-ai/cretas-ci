@@ -1579,5 +1579,39 @@
       "saveFailed": "Could not save",
       "saveSuccess": "Saved successfully"
     }
+  },
+  "priceList": {
+    "title": "Price Lists",
+    "detailTitle": "Price List Details",
+    "unauthorized": "You do not have permission to view price lists",
+    "errorTitle": "Error",
+    "loadError": "Failed to load price lists",
+    "effectiveBanner": "Active: {{count}} price list(s)",
+    "empty": "No price lists",
+    "emptyItems": "No price items",
+    "type": "Type",
+    "priceType": "Price Type",
+    "effectiveFrom": "Effective From",
+    "effectiveTo": "Effective To",
+    "permanent": "No expiry",
+    "remark": "Notes",
+    "itemCount": "Items",
+    "itemCountValue": "{{count}} items",
+    "detailCount": "Price Items ({{count}})",
+    "colName": "Item",
+    "colStd": "Standard",
+    "colMin": "Min",
+    "colMax": "Max",
+    "types": {
+      "PURCHASE_PRICE": "Purchase Price",
+      "SELLING_PRICE": "Selling Price",
+      "TRANSFER_PRICE": "Transfer Price"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "pending": "Scheduled",
+      "expired": "Expired"
+    }
   }
 }

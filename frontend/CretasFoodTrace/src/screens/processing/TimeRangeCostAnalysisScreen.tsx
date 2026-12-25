@@ -9,6 +9,7 @@ import { ProcessingStackParamList } from '../../types/navigation';
 import { DatePickerModal } from 'react-native-paper-dates';
 import { useAuthStore } from '../../store/authStore';
 import { processingApiClient } from '../../services/api/processingApiClient';
+import { reportApiClient, CostVarianceReportDTO, PlanCostVarianceDTO } from '../../services/api/reportApiClient';
 import { aiApiClient } from '../../services/api/aiApiClient';
 import { AIQuota } from '../../types/processing';
 import { handleError, getErrorMsg } from '../../utils/errorHandler';
@@ -19,6 +20,7 @@ import { AIModeIndicator } from '../../components/ai';
 import type { AnalysisMode } from '../../services/ai/types';
 import { MarkdownRenderer } from '../../components/common/MarkdownRenderer';
 import { formatDate as formatLocalYmd } from '../../utils/formatters';
+import { isReading } from '../../utils/costVarianceComparability';
 
 // 创建TimeRangeCostAnalysis专用logger
 const timeRangeLogger = logger.createContextLogger('TimeRangeCostAnalysis');
@@ -28,40 +30,60 @@ type TimeRangeCostAnalysisNavigationProp = NativeStackNavigationProp<
   'ProcessingDashboard'
 >;
 
-// 快速问题常量
-const QUICK_QUESTIONS = [
-  '如何降低这段时间的成本?',
-  '哪个时间段效率最高?',
-  '成本波动的原因是什么?',
-];
+interface CostSummaryState {
+  totalCost: number | null;
+  planCount: number | null;
+  avgCostPerPlan: number | null;
+  avgCostPerPlanNote: string | null;
+  costBreakdown: {
+    rawMaterials: number | null;
+    labor: number | null;
+    equipment: number | null;
+    overhead: number | null;
+  };
+}
+
+function datePickerLocaleFor(lang: string | undefined): string {
+  const code = (lang || 'zh-CN').toLowerCase();
+  if (code.startsWith('it')) return 'it';
+  if (code.startsWith('en')) return 'en';
+  return 'zh';
+}
 
 /**
  * 时间范围成本分析页面
  *
  * 功能：
- * - 选择时间范围（日期区间）
- * - 查看时间段内的成本汇总
- * - 显示批次列表和成本趋势
+ * - 选择时间范围（默认近30天，与 Web 成本差异口径对齐）
+ * - 查看时间段内的成本汇总（/reports/finance）
+ * - 查看按计划成本差异与明细（/reports/cost-variance & /reports/cost-variance/plans/{planId}）
  * - AI智能分析时间段数据
  */
 export default function TimeRangeCostAnalysisScreen() {
+  const { t, i18n } = useTranslation('processing');
   const navigation = useNavigation<TimeRangeCostAnalysisNavigationProp>();
   const { user } = useAuthStore();
 
-  // 状态管理
+  // 状态管理 — 默认近30天，与 Web 端成本差异页默认区间保持一致
   const [loading, setLoading] = useState(false);
-  const [quickRange, setQuickRange] = useState<string>('week');
+  const [quickRange, setQuickRange] = useState<string>('month');
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [dateRange, setDateRange] = useState<{
     startDate: Date;
     endDate: Date;
   }>({
-    startDate: new Date(),
+    startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
     endDate: new Date(),
   });
 
-  // 成本数据状态
-  const [costSummary, setCostSummary] = useState<any>(null);
+  // 成本汇总 + 按计划差异状态
+  const [costSummary, setCostSummary] = useState<CostSummaryState | null>(null);
+  const [varianceReport, setVarianceReport] = useState<CostVarianceReportDTO | null>(null);
+  const [varianceError, setVarianceError] = useState(false);
+  const [expandedPlanId, setExpandedPlanId] = useState<string | null>(null);
+  const [planDetailMap, setPlanDetailMap] = useState<Record<string, PlanCostVarianceDTO>>({});
+  const [planDetailLoadingId, setPlanDetailLoadingId] = useState<string | null>(null);
+  const [planDetailErrorMap, setPlanDetailErrorMap] = useState<Record<string, string>>({});
 
   // AI分析状态
   const [showAISection, setShowAISection] = useState(false);
@@ -79,12 +101,18 @@ export default function TimeRangeCostAnalysisScreen() {
   // AI 分析模式状态
   const [analysisMode, setAnalysisMode] = useState<AnalysisMode>('quick');
 
+  const quickQuestions = [
+    t('timeRangeCost.quickQ1'),
+    t('timeRangeCost.quickQ2'),
+    t('timeRangeCost.quickQ3'),
+  ];
+
   // 快捷时间范围选项
   const quickRangeOptions = [
-    { value: 'today', label: '今天' },
-    { value: 'week', label: '本周' },
-    { value: 'month', label: '本月' },
-    { value: 'custom', label: '自定义' },
+    { value: 'today', label: t('timeRangeCost.today') },
+    { value: 'week', label: t('timeRangeCost.week') },
+    { value: 'month', label: t('timeRangeCost.month') },
+    { value: 'custom', label: t('timeRangeCost.custom') },
   ];
 
   // 处理快捷范围选择
@@ -98,25 +126,26 @@ export default function TimeRangeCostAnalysisScreen() {
         start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
         break;
-      case 'week':
+      case 'week': {
         const dayOfWeek = now.getDay();
         const monday = new Date(now);
         monday.setDate(now.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
         start = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate());
         end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
         break;
+      }
       case 'month':
-        start = new Date(now.getFullYear(), now.getMonth(), 1);
+        // 对齐 Web cost-variance/index.vue 默认近 30 天
+        start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30);
         end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
         break;
       case 'custom':
-        // 自定义范围不自动设置，等待用户选择
         return;
     }
 
     setDateRange({ startDate: start, endDate: end });
     loadCostData(start, end);
-    loadAIQuota(); // 加载配额信息
+    loadAIQuota();
   }, [quickRange]);
 
   // 加载AI配额信息
@@ -125,10 +154,8 @@ export default function TimeRangeCostAnalysisScreen() {
       const factoryId = user?.factoryUser?.factoryId;
       if (!factoryId) return;
 
-      // getQuotaInfo 直接返回 AIQuotaInfo，需要转换为 AIQuota 格式
       const quotaInfo = await aiApiClient.getQuotaInfo(factoryId);
       if (quotaInfo) {
-        // 转换 AIQuotaInfo -> AIQuota
         setAiQuota({
           used: quotaInfo.usedQuota,
           limit: quotaInfo.weeklyQuota,
@@ -142,66 +169,104 @@ export default function TimeRangeCostAnalysisScreen() {
     }
   };
 
-  // 加载成本数据
+  // 加载成本汇总 + 按计划差异报表
   const loadCostData = async (start: Date, end: Date) => {
+    const factoryId = user?.factoryUser?.factoryId;
+    const startLocal = formatLocalYmd(start) ?? start.toISOString().split('T')[0] ?? '';
+    const endLocal = formatLocalYmd(end) ?? end.toISOString().split('T')[0] ?? '';
+    setLoading(true);
+    setVarianceError(false);
+    setExpandedPlanId(null);
+    setPlanDetailMap({});
+    setPlanDetailErrorMap({});
+
     try {
-      setLoading(true);
       timeRangeLogger.debug('加载时间范围成本数据', {
-        startDate: start.toISOString(),
-        endDate: end.toISOString(),
-        factoryId: user?.factoryUser?.factoryId,
+        startDate: startLocal,
+        endDate: endLocal,
+        factoryId,
       });
 
-      // 调用后端API
-      const response = await processingApiClient.getTimeRangeCostAnalysis({
-        startDate: start.toISOString(),
-        endDate: end.toISOString(),
-        factoryId: user?.factoryUser?.factoryId,
-      });
+      const [financeResult, varianceResult] = await Promise.allSettled([
+        processingApiClient.getTimeRangeCostAnalysis({
+          startDate: start.toISOString(),
+          endDate: end.toISOString(),
+          factoryId,
+        }),
+        reportApiClient.getCostVarianceReport({
+          startDate: startLocal,
+          endDate: endLocal,
+          factoryId,
+        }),
+      ]);
 
-      timeRangeLogger.info('成本数据加载成功', {
-        totalCost: response.data?.totalCost,
-        materialCost: response.data?.materialCost,
-      });
-
-      // 转换后端数据格式为前端期望的格式
-      if (response.data) {
-        const backendData = response.data;
-        const transformedData = {
-          // 成本未录时后端给 null (不是 0), 原样保留, 显示「—」
+      if (financeResult.status === 'fulfilled' && financeResult.value?.data) {
+        const backendData = financeResult.value.data as unknown as Record<string, unknown>;
+        setCostSummary({
           totalCost: backendData.totalCost == null ? null : Number(backendData.totalCost),
-          // 完工计划数 / 平均每计划成本: 口径与总成本一致 (结束时间在区间内的计划); 后端给 null 就显示「—」
-          planCount: backendData.planCount ?? null,
+          planCount: backendData.planCount == null ? null : Number(backendData.planCount),
           avgCostPerPlan: backendData.avgCostPerPlan == null ? null : Number(backendData.avgCostPerPlan),
-          // 有完工计划没录成本时平均值算不出, 后端给原因
-          avgCostPerPlanNote: backendData.avgCostPerPlanNote ?? null,
+          avgCostPerPlanNote: typeof backendData.avgCostPerPlanNote === 'string' ? backendData.avgCostPerPlanNote : null,
           costBreakdown: {
-            rawMaterials: Number(backendData.materialCost || 0),
-            labor: Number(backendData.laborCost || 0),
-            equipment: Number(backendData.equipmentCost || 0),
-            overhead: 0, // otherCost not in interface
+            rawMaterials: backendData.materialCost == null ? null : Number(backendData.materialCost),
+            labor: backendData.laborCost == null ? null : Number(backendData.laborCost),
+            equipment: backendData.equipmentCost == null ? null : Number(backendData.equipmentCost),
+            overhead: backendData.otherCost == null ? null : Number(backendData.otherCost),
           },
-          batches: [], // 后端未提供批次列表
-        };
-        setCostSummary(transformedData);
+        });
       } else {
-        // ✅ GOOD: 不返回假数据，设置为null让UI显示空状态
         setCostSummary(null);
+        if (financeResult.status === 'rejected') {
+          timeRangeLogger.error('加载成本汇总失败', financeResult.reason);
+          handleError(financeResult.reason, {
+            title: t('timeRangeCost.loadErrorTitle'),
+            customMessage: t('timeRangeCost.loadErrorMessage'),
+          });
+        }
       }
-    } catch (error) {
-      timeRangeLogger.error('加载成本数据失败', error, {
-        startDate: start.toISOString(),
-        endDate: end.toISOString(),
-      });
 
-      // ✅ GOOD: 不返回假数据，显示错误提示
-      handleError(error, {
-        title: '加载失败',
-        customMessage: '无法加载成本数据，请稍后重试',
-      });
-      setCostSummary(null); // 不显示假数据
+      if (varianceResult.status === 'fulfilled' && varianceResult.value) {
+        setVarianceReport(varianceResult.value);
+        setVarianceError(false);
+      } else {
+        setVarianceReport(null);
+        setVarianceError(true);
+        if (varianceResult.status === 'rejected') {
+          timeRangeLogger.error('加载按计划成本差异失败', varianceResult.reason);
+        }
+      }
     } finally {
       setLoading(false);
+    }
+  };
+
+  // 按需加载单计划成本差异明细
+  const togglePlanDetail = async (planId: string) => {
+    if (expandedPlanId === planId) {
+      setExpandedPlanId(null);
+      return;
+    }
+    setExpandedPlanId(planId);
+    if (planDetailMap[planId]) return;
+
+    const factoryId = user?.factoryUser?.factoryId;
+    setPlanDetailLoadingId(planId);
+    setPlanDetailErrorMap((prev) => {
+      const next = { ...prev };
+      delete next[planId];
+      return next;
+    });
+    try {
+      const detail = await reportApiClient.getPlanCostVariance(planId, factoryId);
+      setPlanDetailMap((prev) => ({ ...prev, [planId]: detail }));
+    } catch (error) {
+      timeRangeLogger.error('加载单计划成本差异明细失败', error as Error, { planId, factoryId });
+      setPlanDetailErrorMap((prev) => ({
+        ...prev,
+        [planId]: getErrorMsg(error) || t('timeRangeCost.detailLoadFailed'),
+      }));
+    } finally {
+      setPlanDetailLoadingId((curr) => (curr === planId ? null : curr));
     }
   };
 
@@ -212,28 +277,18 @@ export default function TimeRangeCostAnalysisScreen() {
       const userId = user?.id;
 
       if (!factoryId || !userId) {
-        appAlert('错误', '用户信息不完整');
+        appAlert(t('timeRangeCost.errorTitle'), t('timeRangeCost.userIncomplete'));
         return;
       }
 
-      // 检查配额
       if (aiQuota && aiQuota.remaining <= 0) {
-        appAlert('配额不足', '本周AI分析次数已用完，请等待下周重置');
+        appAlert(t('timeRangeCost.quotaExceededTitle'), t('timeRangeCost.aiExhaustedHint'));
         return;
       }
 
       setAiLoading(true);
       setShowAISection(true);
 
-      timeRangeLogger.debug('开始AI时间范围分析', {
-        factoryId,
-        startDate: formatLocalYmd(dateRange.startDate),
-        endDate: formatLocalYmd(dateRange.endDate),
-        hasQuestion: !!question,
-        enableThinking,
-      });
-
-      // 使用集中式 AI 服务进行成本分析
       const startDateStr = formatLocalYmd(dateRange.startDate) ?? '';
       const endDateStr = formatLocalYmd(dateRange.endDate) ?? '';
       const result = await aiService.analyzeCost({
@@ -244,23 +299,14 @@ export default function TimeRangeCostAnalysisScreen() {
         forceMode: enableThinking ? 'deep' : undefined,
       });
 
-      timeRangeLogger.info('AI分析完成', {
-        success: result.success,
-        mode: result.mode,
-        modeReason: result.modeReason,
-        responseTimeMs: result.responseTimeMs,
-      });
-
-      // 更新分析模式
       setAnalysisMode(result.mode);
 
       if (result.success && result.data) {
         setAiAnalysis(result.data.analysis || '');
-        // 清空自定义问题输入
         setCustomQuestion('');
         setShowQuestionInput(false);
       } else {
-        throw new Error(result.errorMessage || result.data?.message || 'AI分析失败');
+        throw new Error(result.errorMessage || result.data?.message || t('timeRangeCost.aiFailedTitle'));
       }
     } catch (error) {
       timeRangeLogger.error('AI分析失败', error, {
@@ -268,8 +314,8 @@ export default function TimeRangeCostAnalysisScreen() {
         hasQuestion: !!question,
       });
       appAlert(
-        'AI分析失败',
-        getErrorMsg(error) || '请稍后重试'
+        t('timeRangeCost.aiFailedTitle'),
+        getErrorMsg(error) || t('timeRangeCost.retryLater'),
       );
       setAiAnalysis('');
     } finally {
@@ -278,57 +324,70 @@ export default function TimeRangeCostAnalysisScreen() {
   };
 
   // 处理日期选择确认
-  const onDateRangeConfirm = ({ startDate, endDate }: any) => {
+  const onDateRangeConfirm = ({ startDate, endDate }: { startDate?: Date; endDate?: Date }) => {
     setShowDatePicker(false);
     if (startDate && endDate) {
-      setDateRange({
-        startDate: new Date(startDate),
-        endDate: new Date(endDate),
-      });
-      loadCostData(new Date(startDate), new Date(endDate));
+      const start = new Date(startDate);
+      const end = new Date(endDate);
+      setDateRange({ startDate: start, endDate: end });
+      loadCostData(start, end);
     }
   };
 
-  // 格式化日期
-  const formatDate = (date: Date) => {
-    return date.toLocaleDateString(getIntlLocale(), {
+  const formatDate = (date: Date) =>
+    date.toLocaleDateString(getIntlLocale(), {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
     });
+
+  const formatCurrency = (amount: number | null | undefined) => {
+    if (!isReading(amount)) return '—';
+    return `¥${amount.toLocaleString(getIntlLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
 
-  // 格式化金额
-  const formatCurrency = (amount: number) => {
-    return `¥${amount.toLocaleString(getIntlLocale(), { minimumFractionDigits: 2 })}`;
+  const formatSignedCurrency = (amount: number | null | undefined) => {
+    if (!isReading(amount)) return '—';
+    const prefix = amount > 0 ? '+' : '';
+    return `${prefix}${formatCurrency(amount)}`;
   };
 
-  // 配额重置文本
+  const getVarianceColor = (amount: number | null | undefined) => {
+    if (!isReading(amount)) return '#64748B';
+    if (amount > 0) return '#DC2626';
+    if (amount < 0) return '#15803D';
+    return '#64748B';
+  };
+
   const getResetText = () => {
     if (!aiQuota?.resetDate) return '';
-
     const reset = new Date(aiQuota.resetDate);
     const now = new Date();
     const days = Math.ceil((reset.getTime() - now.getTime()) / (24 * 60 * 60 * 1000));
-
-    if (days === 0) return '明日重置';
-    if (days === 1) return '1天后重置';
-    return `${days}天后重置`;
+    if (days <= 0) return t('timeRangeCost.resetToday');
+    if (days === 1) return t('timeRangeCost.resetOneDay');
+    return t('timeRangeCost.resetDays', { days });
   };
 
   const isQuotaExceeded = aiQuota && aiQuota.remaining <= 0;
+  const planVariances = varianceReport?.planVariances ?? [];
+  const comparedCount = varianceReport?.comparedPlanCount ?? 0;
+  const incomparableCount = varianceReport?.incomparablePlanCount ?? 0;
+  const varianceTotalCount = varianceReport?.comparedPlanCount != null || varianceReport?.incomparablePlanCount != null
+    ? comparedCount + incomparableCount
+    : planVariances.length;
 
   return (
     <View style={styles.container}>
       <Appbar.Header elevated>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="时间范围成本分析" />
+        <Appbar.Content title={t('timeRangeCost.title')} />
       </Appbar.Header>
 
       <ScrollView style={styles.content}>
         {/* 时间范围选择 */}
         <Card style={styles.card} mode="elevated">
-          <Card.Title title="选择时间范围" />
+          <Card.Title title={t('timeRangeCost.selectRange')} />
           <Card.Content>
             <SegmentedButtons
               value={quickRange}
@@ -344,7 +403,7 @@ export default function TimeRangeCostAnalysisScreen() {
                 onPress={() => setShowDatePicker(true)}
                 style={styles.customDateButton}
               >
-                选择日期范围
+                {t('timeRangeCost.pickDateRange')}
               </Button>
             )}
 
@@ -353,7 +412,7 @@ export default function TimeRangeCostAnalysisScreen() {
                 {formatDate(dateRange.startDate)}
               </Chip>
               <Text variant="bodyMedium" style={styles.dateRangeSeparator}>
-                至
+                {t('timeRangeCost.to')}
               </Text>
               <Chip icon="calendar-end" style={styles.dateChip}>
                 {formatDate(dateRange.endDate)}
@@ -367,7 +426,7 @@ export default function TimeRangeCostAnalysisScreen() {
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" />
             <Text variant="bodyMedium" style={styles.loadingText}>
-              加载成本数据中...
+              {t('timeRangeCost.loading')}
             </Text>
           </View>
         )}
@@ -376,15 +435,15 @@ export default function TimeRangeCostAnalysisScreen() {
         {!loading && costSummary && (
           <>
             <Card style={styles.card} mode="elevated">
-              <Card.Title title="成本汇总" />
+              <Card.Title title={t('timeRangeCost.summaryTitle')} />
               <Card.Content>
                 <View style={styles.summaryGrid}>
                   <View style={styles.summaryItem}>
                     <Text variant="headlineMedium" style={styles.summaryValue}>
-                      {costSummary.totalCost == null ? '—' : formatCurrency(costSummary.totalCost)}
+                      {formatCurrency(costSummary.totalCost)}
                     </Text>
                     <Text variant="bodySmall" style={styles.summaryLabel}>
-                      总成本
+                      {t('timeRangeCost.totalCost')}
                     </Text>
                   </View>
                   <View style={styles.summaryItem}>
@@ -392,20 +451,20 @@ export default function TimeRangeCostAnalysisScreen() {
                       {costSummary.planCount == null ? '—' : String(costSummary.planCount)}
                     </Text>
                     <Text variant="bodySmall" style={styles.summaryLabel}>
-                      完工计划数
+                      {t('timeRangeCost.planCount')}
                     </Text>
                   </View>
                   <View style={styles.summaryItem}>
                     <Text variant="headlineMedium" style={styles.summaryValue}>
-                      {costSummary.avgCostPerPlan == null ? '—' : formatCurrency(costSummary.avgCostPerPlan)}
+                      {formatCurrency(costSummary.avgCostPerPlan)}
                     </Text>
                     <Text variant="bodySmall" style={styles.summaryLabel}>
-                      平均每计划成本
+                      {t('timeRangeCost.avgCostPerPlan')}
                     </Text>
                   </View>
                 </View>
                 {costSummary.avgCostPerPlan == null && costSummary.avgCostPerPlanNote ? (
-                  <Text variant="bodySmall" style={styles.summaryLabel}>
+                  <Text variant="bodySmall" style={styles.summaryNote}>
                     {costSummary.avgCostPerPlanNote}
                   </Text>
                 ) : null}
@@ -414,239 +473,427 @@ export default function TimeRangeCostAnalysisScreen() {
 
             {/* 成本明细 */}
             <Card style={styles.card} mode="elevated">
-              <Card.Title title="成本明细" />
+              <Card.Title title={t('timeRangeCost.breakdownTitle')} />
               <Card.Content>
                 <View style={styles.breakdownItem}>
-                  <Text variant="bodyLarge">原材料成本</Text>
+                  <Text variant="bodyLarge">{t('timeRangeCost.rawMaterials')}</Text>
                   <Text variant="bodyLarge" style={styles.breakdownValue}>
                     {formatCurrency(costSummary.costBreakdown.rawMaterials)}
                   </Text>
                 </View>
                 <View style={styles.breakdownItem}>
-                  <Text variant="bodyLarge">人工成本</Text>
+                  <Text variant="bodyLarge">{t('timeRangeCost.labor')}</Text>
                   <Text variant="bodyLarge" style={styles.breakdownValue}>
                     {formatCurrency(costSummary.costBreakdown.labor)}
                   </Text>
                 </View>
                 <View style={styles.breakdownItem}>
-                  <Text variant="bodyLarge">设备成本</Text>
+                  <Text variant="bodyLarge">{t('timeRangeCost.equipment')}</Text>
                   <Text variant="bodyLarge" style={styles.breakdownValue}>
                     {formatCurrency(costSummary.costBreakdown.equipment)}
                   </Text>
                 </View>
                 <View style={styles.breakdownItem}>
-                  <Text variant="bodyLarge">管理费用</Text>
+                  <Text variant="bodyLarge">{t('timeRangeCost.overhead')}</Text>
                   <Text variant="bodyLarge" style={styles.breakdownValue}>
                     {formatCurrency(costSummary.costBreakdown.overhead)}
                   </Text>
                 </View>
               </Card.Content>
             </Card>
+          </>
+        )}
 
-            {/* AI智能分析区域 */}
-            <Card style={styles.aiCard} mode="elevated">
-              <Card.Content>
-                {/* AI标题和配额 */}
-                <View style={styles.aiHeader}>
-                  <View style={styles.aiTitleRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text variant="titleLarge" style={styles.aiTitle}>
-                        AI智能分析
-                      </Text>
-                      <Text variant="bodySmall" style={{ color: '#64748B', marginTop: 4 }}>
-                        基于AI技术的时间范围成本分析
-                      </Text>
-                    </View>
-
-                    {aiQuota && (
-                      <View style={styles.quotaBadge}>
-                        <Text variant="bodySmall" style={styles.quotaText}>
-                          {aiQuota.remaining}/{aiQuota.limit}次
-                        </Text>
-                        <Text variant="bodySmall" style={styles.resetText}>
-                          {getResetText()}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
+        {/* B139: 按计划成本差异与预估明细 (对齐 Web /reports/cost-variance) */}
+        {!loading && (varianceReport || varianceError) && (
+          <Card style={styles.card} mode="elevated" testID="time-range-plan-breakdown-card">
+            <Card.Title title={t('timeRangeCost.planBreakdownTitle')} />
+            <Card.Content>
+              {varianceError ? (
+                <View style={styles.emptyBox}>
+                  <Text variant="bodyMedium" style={styles.summaryLabel}>
+                    {t('timeRangeCost.varianceLoadError')}
+                  </Text>
+                  <Button
+                    mode="outlined"
+                    onPress={() => loadCostData(dateRange.startDate, dateRange.endDate)}
+                    style={{ marginTop: 8 }}
+                  >
+                    {t('timeRangeCost.retry')}
+                  </Button>
                 </View>
+              ) : (
+                <>
+                  <Text variant="bodySmall" style={styles.countNote}>
+                    {costSummary?.planCount != null
+                      ? t('timeRangeCost.planCountNote', {
+                          ended: costSummary.planCount,
+                          varianceTotal: varianceTotalCount,
+                          comparable: comparedCount,
+                          incomparable: incomparableCount,
+                        })
+                      : t('timeRangeCost.planCountVarianceOnly', {
+                          varianceTotal: varianceTotalCount,
+                          comparable: comparedCount,
+                          incomparable: incomparableCount,
+                        })}
+                  </Text>
 
-                {/* 思考模式开关 */}
-                <View style={styles.thinkingModeRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text variant="bodyMedium">深度思考模式</Text>
-                    <Text variant="bodySmall" style={{ color: '#64748B' }}>
-                      {enableThinking ? 'AI深度推理，结果更准确' : '普通模式，响应更快'}
+                  {varianceReport?.amountsHidden && (
+                    <Text variant="bodySmall" style={styles.hiddenNotice}>
+                      {t('timeRangeCost.amountsHidden')}
                     </Text>
-                  </View>
-                  <Switch
-                    value={enableThinking}
-                    onValueChange={setEnableThinking}
-                    color="#9C27B0"
-                  />
-                </View>
+                  )}
 
-                {/* 初始状态 */}
-                {!showAISection && (
-                  <View style={styles.aiInitial}>
-                    <Text variant="bodyMedium" style={styles.aiDescription}>
-                      点击下方按钮，AI将分析此时间段的成本数据，为您提供专业的优化建议
+                  {planVariances.length === 0 ? (
+                    <Text variant="bodyMedium" style={styles.emptyText}>
+                      {t('timeRangeCost.noPlansInRange')}
                     </Text>
-                    <Button
-                      mode="contained"
-                      onPress={() => handleAIAnalysis()}
-                      loading={aiLoading}
-                      disabled={aiLoading || (isQuotaExceeded ?? false)}
-                      style={styles.aiButton}
-                      icon="sparkles"
-                    >
-                      {isQuotaExceeded ? '本周次数已用完' : '获取AI分析报告'}
-                    </Button>
-                    {isQuotaExceeded && (
-                      <Text variant="bodySmall" style={styles.limitHint}>
-                        本周AI分析次数已用完，请等待下周重置
-                      </Text>
-                    )}
-                  </View>
-                )}
+                  ) : (
+                    planVariances.map((plan) => {
+                      const isExpanded = expandedPlanId === plan.planId;
+                      const detail = planDetailMap[plan.planId];
+                      const detailLoading = planDetailLoadingId === plan.planId;
+                      const detailError = planDetailErrorMap[plan.planId];
+                      const canCompare = plan.comparable && isReading(plan.totalVariance);
 
-                {/* 分析中 */}
-                {showAISection && aiLoading && !aiAnalysis && (
-                  <View style={styles.aiLoadingContainer}>
-                    <ActivityIndicator size="large" color="#3B82F6" />
-                    <Text variant="bodyMedium" style={styles.aiLoadingText}>
-                      AI正在分析您的成本数据...
-                    </Text>
-                  </View>
-                )}
+                      return (
+                        <View key={plan.planId} style={styles.planCard} testID={`plan-variance-${plan.planId}`}>
+                          <View style={styles.planHeaderRow}>
+                            <View style={{ flex: 1, marginRight: 8 }}>
+                              <Text variant="titleSmall" style={styles.planNumber}>
+                                {plan.planNumber || plan.planId}
+                              </Text>
+                              <Text variant="bodySmall" style={styles.planProduct}>
+                                {plan.productName || '—'}
+                                {plan.outputQuantity != null
+                                  ? ` · ${t('timeRangeCost.outputQty')} ${plan.outputQuantity}${plan.outputUnit ? ` ${plan.outputUnit}` : ''}`
+                                  : ''}
+                              </Text>
+                            </View>
+                            {plan.planStatus ? (
+                              <Chip compact style={styles.statusChip} textStyle={styles.statusChipText}>
+                                {plan.planStatus}
+                              </Chip>
+                            ) : null}
+                          </View>
 
-                {/* 分析结果 */}
-                {showAISection && aiAnalysis && (
-                  <View style={styles.aiResultSection}>
-                    {/* AI分析结果 */}
-                    <View style={styles.aiResultCard}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                          <Text variant="titleMedium" style={styles.aiResultTitle}>
-                            分析结果
-                          </Text>
-                          <AIModeIndicator mode={analysisMode} size="small" />
-                        </View>
-                        <IconButton
-                          icon="close"
-                          size={20}
-                          onPress={() => {
-                            setShowAISection(false);
-                            setAiAnalysis('');
-                          }}
-                        />
-                      </View>
-                      <Divider style={styles.aiDivider} />
-                      <MarkdownRenderer content={aiAnalysis} />
-                    </View>
-
-                    {/* 快速问题 */}
-                    {!isQuotaExceeded && (
-                      <View style={styles.quickQuestions}>
-                        <Text variant="bodyMedium" style={styles.quickQuestionsTitle}>
-                          继续提问
-                        </Text>
-                        {QUICK_QUESTIONS.map((question, index) => (
-                          <Button
-                            key={index}
-                            mode="outlined"
-                            onPress={() => handleAIAnalysis(question)}
-                            disabled={aiLoading}
-                            style={styles.quickQuestionButton}
-                            icon="comment-question"
-                          >
-                            {question}
-                          </Button>
-                        ))}
-                      </View>
-                    )}
-
-                    {/* 自定义问题 */}
-                    {!isQuotaExceeded && (
-                      <View style={styles.customQuestionSection}>
-                        {!showQuestionInput ? (
-                          <Button
-                            mode="text"
-                            onPress={() => setShowQuestionInput(true)}
-                            icon="plus"
-                          >
-                            自定义问题
-                          </Button>
-                        ) : (
-                          <View style={styles.questionInputContainer}>
-                            <TextInput
-                              mode="outlined"
-                              label="输入您的问题"
-                              value={customQuestion}
-                              onChangeText={setCustomQuestion}
-                              multiline
-                              numberOfLines={3}
-                              placeholder="例如：如何优化本月的成本结构？"
-                              style={styles.questionInput}
-                            />
-                            <View style={styles.questionActions}>
-                              <Button
-                                mode="outlined"
-                                onPress={() => {
-                                  setShowQuestionInput(false);
-                                  setCustomQuestion('');
-                                }}
-                                disabled={aiLoading}
-                                style={{ flex: 1 }}
+                          <View style={styles.planCostGrid}>
+                            <View style={styles.planCostCol}>
+                              <Text variant="bodySmall" style={styles.planCostLabel}>
+                                {t('timeRangeCost.standardCost')}
+                              </Text>
+                              <Text variant="bodyMedium" style={styles.planCostValue}>
+                                {isReading(plan.standardCost)
+                                  ? formatCurrency(plan.standardCost)
+                                  : t('timeRangeCost.unavailable')}
+                              </Text>
+                            </View>
+                            <View style={styles.planCostCol}>
+                              <Text variant="bodySmall" style={styles.planCostLabel}>
+                                {t('timeRangeCost.actualCost')}
+                              </Text>
+                              <Text variant="bodyMedium" style={styles.planCostValue}>
+                                {isReading(plan.actualCost)
+                                  ? formatCurrency(plan.actualCost)
+                                  : t('timeRangeCost.unavailable')}
+                              </Text>
+                            </View>
+                            <View style={styles.planCostCol}>
+                              <Text variant="bodySmall" style={styles.planCostLabel}>
+                                {t('timeRangeCost.variance')}
+                              </Text>
+                              <Text
+                                variant="bodyMedium"
+                                style={[
+                                  styles.planCostValue,
+                                  { color: canCompare ? getVarianceColor(plan.totalVariance) : '#64748B' },
+                                ]}
                               >
-                                取消
-                              </Button>
-                              <Button
-                                mode="contained"
-                                onPress={() => {
-                                  if (customQuestion.trim()) {
-                                    handleAIAnalysis(customQuestion.trim());
-                                  }
-                                }}
-                                disabled={aiLoading || !customQuestion.trim()}
-                                loading={aiLoading}
-                                style={{ flex: 1 }}
-                              >
-                                提问
-                              </Button>
+                                {canCompare
+                                  ? formatSignedCurrency(plan.totalVariance)
+                                  : t('timeRangeCost.notComparable')}
+                              </Text>
                             </View>
                           </View>
-                        )}
-                      </View>
-                    )}
 
-                    {/* 配额提示 */}
-                    {aiQuota && aiQuota.remaining <= 3 && aiQuota.remaining > 0 && (
-                      <Text variant="bodySmall" style={{ color: '#F59E0B', marginTop: 12, textAlign: 'center' }}>
-                        提示: 本周还剩 {aiQuota.remaining} 次分析机会
-                      </Text>
-                    )}
+                          {!canCompare && plan.comparabilityReason ? (
+                            <Text variant="bodySmall" style={styles.planReason}>
+                              {plan.comparabilityReason}
+                            </Text>
+                          ) : null}
+
+                          {canCompare && (
+                            <View style={styles.varianceBreakdownRow}>
+                              {isReading(plan.priceVariance) && (
+                                <Text variant="bodySmall" style={styles.miniTag}>
+                                  {t('timeRangeCost.priceVariance')}: {formatSignedCurrency(plan.priceVariance)}
+                                </Text>
+                              )}
+                              {isReading(plan.usageVariance) && (
+                                <Text variant="bodySmall" style={styles.miniTag}>
+                                  {t('timeRangeCost.usageVariance')}: {formatSignedCurrency(plan.usageVariance)}
+                                </Text>
+                              )}
+                              {isReading(plan.substituteVariance) && plan.substituteVariance !== 0 && (
+                                <Text variant="bodySmall" style={styles.miniTag}>
+                                  {t('timeRangeCost.substituteVariance')}: {formatSignedCurrency(plan.substituteVariance)}
+                                </Text>
+                              )}
+                              {isReading(plan.laborVariance) && (
+                                <Text variant="bodySmall" style={styles.miniTag}>
+                                  {t('timeRangeCost.laborVariance')}: {formatSignedCurrency(plan.laborVariance)}
+                                </Text>
+                              )}
+                              {isReading(plan.reworkVariance) && (
+                                <Text variant="bodySmall" style={styles.miniTag}>
+                                  {t('timeRangeCost.reworkVariance')}: {formatSignedCurrency(plan.reworkVariance)}
+                                </Text>
+                              )}
+                            </View>
+                          )}
+
+                          <Button
+                            mode="text"
+                            compact
+                            icon={isExpanded ? 'chevron-up' : 'chevron-down'}
+                            onPress={() => togglePlanDetail(plan.planId)}
+                            style={styles.detailToggleBtn}
+                          >
+                            {isExpanded ? t('timeRangeCost.hideDetails') : t('timeRangeCost.viewDetails')}
+                          </Button>
+
+                          {isExpanded && (
+                            <View style={styles.detailPanel}>
+                              {detailLoading ? (
+                                <ActivityIndicator size="small" />
+                              ) : detailError ? (
+                                <Text variant="bodySmall" style={styles.planReason}>{detailError}</Text>
+                              ) : detail?.lines && detail.lines.length > 0 ? (
+                                detail.lines.map((line, idx) => (
+                                  <View key={`${plan.planId}-line-${idx}`} style={styles.lineItemRow}>
+                                    <Text variant="bodySmall" style={styles.lineName} numberOfLines={2}>
+                                      {line.materialName || line.lineType}
+                                    </Text>
+                                    <Text variant="bodySmall" style={styles.lineValues}>
+                                      {t('timeRangeCost.lineStandard')}: {isReading(line.standardAmount) ? formatCurrency(line.standardAmount) : '—'}
+                                      {'  '}
+                                      {t('timeRangeCost.lineActual')}: {isReading(line.actualAmount) ? formatCurrency(line.actualAmount) : '—'}
+                                    </Text>
+                                  </View>
+                                ))
+                              ) : (
+                                <Text variant="bodySmall" style={styles.summaryLabel}>
+                                  {t('timeRangeCost.unavailable')}
+                                </Text>
+                              )}
+                            </View>
+                          )}
+                        </View>
+                      );
+                    })
+                  )}
+                </>
+              )}
+            </Card.Content>
+          </Card>
+        )}
+
+        {/* AI智能分析区域 */}
+        {!loading && costSummary && (
+          <Card style={styles.aiCard} mode="elevated">
+            <Card.Content>
+              <View style={styles.aiHeader}>
+                <View style={styles.aiTitleRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text variant="titleLarge" style={styles.aiTitle}>
+                      {t('timeRangeCost.aiTitle')}
+                    </Text>
+                    <Text variant="bodySmall" style={{ color: '#64748B', marginTop: 4 }}>
+                      {t('timeRangeCost.aiSubtitle')}
+                    </Text>
                   </View>
-                )}
-              </Card.Content>
-            </Card>
-          </>
+
+                  {aiQuota && (
+                    <View style={styles.quotaBadge}>
+                      <Text variant="bodySmall" style={styles.quotaText}>
+                        {t('timeRangeCost.quotaCount', { remaining: aiQuota.remaining, limit: aiQuota.limit })}
+                      </Text>
+                      <Text variant="bodySmall" style={styles.resetText}>
+                        {getResetText()}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+
+              <View style={styles.thinkingModeRow}>
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyMedium">{t('timeRangeCost.deepThinking')}</Text>
+                  <Text variant="bodySmall" style={{ color: '#64748B' }}>
+                    {enableThinking ? t('timeRangeCost.deepThinkingOn') : t('timeRangeCost.deepThinkingOff')}
+                  </Text>
+                </View>
+                <Switch
+                  value={enableThinking}
+                  onValueChange={setEnableThinking}
+                  color="#9C27B0"
+                />
+              </View>
+
+              {!showAISection && (
+                <View style={styles.aiInitial}>
+                  <Text variant="bodyMedium" style={styles.aiDescription}>
+                    {t('timeRangeCost.aiDescription')}
+                  </Text>
+                  <Button
+                    mode="contained"
+                    onPress={() => handleAIAnalysis()}
+                    loading={aiLoading}
+                    disabled={aiLoading || (isQuotaExceeded ?? false)}
+                    style={styles.aiButton}
+                    icon="sparkles"
+                  >
+                    {isQuotaExceeded ? t('timeRangeCost.aiExhausted') : t('timeRangeCost.aiStart')}
+                  </Button>
+                  {isQuotaExceeded && (
+                    <Text variant="bodySmall" style={styles.limitHint}>
+                      {t('timeRangeCost.aiExhaustedHint')}
+                    </Text>
+                  )}
+                </View>
+              )}
+
+              {showAISection && aiLoading && !aiAnalysis && (
+                <View style={styles.aiLoadingContainer}>
+                  <ActivityIndicator size="large" color="#3B82F6" />
+                  <Text variant="bodyMedium" style={styles.aiLoadingText}>
+                    {t('timeRangeCost.aiLoading')}
+                  </Text>
+                </View>
+              )}
+
+              {showAISection && aiAnalysis && (
+                <View style={styles.aiResultSection}>
+                  <View style={styles.aiResultCard}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Text variant="titleMedium" style={styles.aiResultTitle}>
+                          {t('timeRangeCost.aiResultTitle')}
+                        </Text>
+                        <AIModeIndicator mode={analysisMode} size="small" />
+                      </View>
+                      <IconButton
+                        icon="close"
+                        size={20}
+                        onPress={() => {
+                          setShowAISection(false);
+                          setAiAnalysis('');
+                        }}
+                      />
+                    </View>
+                    <Divider style={styles.aiDivider} />
+                    <MarkdownRenderer content={aiAnalysis} />
+                  </View>
+
+                  {!isQuotaExceeded && (
+                    <View style={styles.quickQuestions}>
+                      <Text variant="bodyMedium" style={styles.quickQuestionsTitle}>
+                        {t('timeRangeCost.quickQuestionsTitle')}
+                      </Text>
+                      {quickQuestions.map((question, index) => (
+                        <Button
+                          key={index}
+                          mode="outlined"
+                          onPress={() => handleAIAnalysis(question)}
+                          disabled={aiLoading}
+                          style={styles.quickQuestionButton}
+                          icon="comment-question"
+                        >
+                          {question}
+                        </Button>
+                      ))}
+                    </View>
+                  )}
+
+                  {!isQuotaExceeded && (
+                    <View style={styles.customQuestionSection}>
+                      {!showQuestionInput ? (
+                        <Button
+                          mode="text"
+                          onPress={() => setShowQuestionInput(true)}
+                          icon="plus"
+                        >
+                          {t('timeRangeCost.customQuestion')}
+                        </Button>
+                      ) : (
+                        <View style={styles.questionInputContainer}>
+                          <TextInput
+                            mode="outlined"
+                            label={t('timeRangeCost.customQuestionLabel')}
+                            value={customQuestion}
+                            onChangeText={setCustomQuestion}
+                            multiline
+                            numberOfLines={3}
+                            placeholder={t('timeRangeCost.customQuestionPlaceholder')}
+                            style={styles.questionInput}
+                          />
+                          <View style={styles.questionActions}>
+                            <Button
+                              mode="outlined"
+                              onPress={() => {
+                                setShowQuestionInput(false);
+                                setCustomQuestion('');
+                              }}
+                              disabled={aiLoading}
+                              style={{ flex: 1 }}
+                            >
+                              {t('timeRangeCost.cancel')}
+                            </Button>
+                            <Button
+                              mode="contained"
+                              onPress={() => {
+                                if (customQuestion.trim()) {
+                                  handleAIAnalysis(customQuestion.trim());
+                                }
+                              }}
+                              disabled={aiLoading || !customQuestion.trim()}
+                              loading={aiLoading}
+                              style={{ flex: 1 }}
+                            >
+                              {t('timeRangeCost.ask')}
+                            </Button>
+                          </View>
+                        </View>
+                      )}
+                    </View>
+                  )}
+
+                  {aiQuota && aiQuota.remaining <= 3 && aiQuota.remaining > 0 && (
+                    <Text variant="bodySmall" style={{ color: '#F59E0B', marginTop: 12, textAlign: 'center' }}>
+                      {t('timeRangeCost.quotaWarning', { remaining: aiQuota.remaining })}
+                    </Text>
+                  )}
+                </View>
+              )}
+            </Card.Content>
+          </Card>
         )}
       </ScrollView>
 
       {/* 日期选择器 */}
       <DatePickerModal
-        locale="zh"
+        locale={datePickerLocaleFor(i18n.language)}
         mode="range"
         visible={showDatePicker}
         onDismiss={() => setShowDatePicker(false)}
         startDate={dateRange.startDate}
         endDate={dateRange.endDate}
         onConfirm={onDateRangeConfirm}
-        label="选择日期范围"
-        saveLabel="确认"
-        startLabel="开始日期"
-        endLabel="结束日期"
+        label={t('timeRangeCost.pickDateRange')}
+        saveLabel={t('timeRangeCost.dateConfirm')}
+        startLabel={t('timeRangeCost.dateStart')}
+        endLabel={t('timeRangeCost.dateEnd')}
       />
     </View>
   );
@@ -707,6 +954,10 @@ const styles = StyleSheet.create({
     color: '#757575',
     marginTop: 4,
   },
+  summaryNote: {
+    color: '#64748B',
+    marginTop: 8,
+  },
   breakdownItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -718,6 +969,121 @@ const styles = StyleSheet.create({
   breakdownValue: {
     fontWeight: '600',
     color: '#1976D2',
+  },
+  // B139 per-plan breakdown styles
+  countNote: {
+    color: '#475569',
+    marginBottom: 12,
+  },
+  hiddenNotice: {
+    color: '#B45309',
+    backgroundColor: '#FEF3C7',
+    padding: 8,
+    borderRadius: 6,
+    marginBottom: 10,
+  },
+  emptyBox: {
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  emptyText: {
+    color: '#64748B',
+    textAlign: 'center',
+    paddingVertical: 12,
+  },
+  planCard: {
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 10,
+    backgroundColor: '#F8FAFC',
+  },
+  planHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 8,
+  },
+  planNumber: {
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  planProduct: {
+    color: '#475569',
+    marginTop: 2,
+  },
+  statusChip: {
+    minHeight: 28,
+    backgroundColor: '#E2E8F0',
+  },
+  statusChipText: {
+    fontSize: 11,
+    lineHeight: 16,
+    marginVertical: 4,
+  },
+  planCostGrid: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 6,
+  },
+  planCostCol: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    padding: 8,
+  },
+  planCostLabel: {
+    color: '#64748B',
+    fontSize: 11,
+  },
+  planCostValue: {
+    color: '#0F172A',
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  planReason: {
+    color: '#B45309',
+    marginTop: 4,
+  },
+  varianceBreakdownRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 6,
+  },
+  miniTag: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    color: '#334155',
+  },
+  detailToggleBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 4,
+  },
+  detailPanel: {
+    marginTop: 6,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+    gap: 6,
+  },
+  lineItemRow: {
+    paddingVertical: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  lineName: {
+    fontWeight: '600',
+    color: '#1E293B',
+  },
+  lineValues: {
+    color: '#475569',
+    marginTop: 2,
   },
   // AI样式
   aiCard: {
@@ -803,11 +1169,6 @@ const styles = StyleSheet.create({
   },
   aiDivider: {
     marginVertical: 12,
-  },
-  aiResultText: {
-    fontSize: 15,
-    lineHeight: 24,
-    color: '#334155',
   },
   quickQuestions: {
     marginTop: 16,

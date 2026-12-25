@@ -18,6 +18,7 @@ import {
 } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { FAManagementStackParamList } from '../../../types/navigation';
 import { purchaseApiClient, PriceList, PriceType } from '../../../services/api/purchaseApiClient';
 import { formatNumberWithCommas } from '../../../utils/formatters';
@@ -27,27 +28,45 @@ import { appAlert } from '../../../components/ui';
 
 type Nav = NativeStackNavigationProp<FAManagementStackParamList>;
 
-const PRICE_TYPE_MAP: Record<PriceType, { label: string; color: string }> = {
-  PURCHASE_PRICE: { label: '采购价', color: '#409eff' },
-  SELLING_PRICE: { label: '销售价', color: '#67c23a' },
-  TRANSFER_PRICE: { label: '调拨价', color: '#e6a23c' },
+const PRICE_TYPE_COLORS: Record<PriceType, string> = {
+  PURCHASE_PRICE: '#409eff',
+  SELLING_PRICE: '#67c23a',
+  TRANSFER_PRICE: '#e6a23c',
 };
 
-function getPriceListStatus(pl: PriceList): { label: string; color: string } {
+function getPriceTypeInfo(
+  priceType: PriceType,
+  t: (key: string, opts?: { defaultValue?: string }) => string,
+): { label: string; color: string } {
+  const defaults: Record<PriceType, string> = {
+    PURCHASE_PRICE: '采购价',
+    SELLING_PRICE: '销售价',
+    TRANSFER_PRICE: '调拨价',
+  };
+  return {
+    label: t(`priceList.types.${priceType}`, { defaultValue: defaults[priceType] ?? priceType }),
+    color: PRICE_TYPE_COLORS[priceType] ?? '#909399',
+  };
+}
+
+function getPriceListStatus(
+  pl: PriceList,
+  t: (key: string, opts?: { defaultValue?: string }) => string,
+): { label: string; color: string } {
   if (!pl.isActive) {
-    return { label: '已停用', color: '#909399' };
+    return { label: t('priceList.status.inactive', { defaultValue: '已停用' }), color: '#909399' };
   }
   const now = new Date();
   const from = new Date(pl.effectiveFrom);
   const to = pl.effectiveTo ? new Date(pl.effectiveTo) : null;
 
   if (now < from) {
-    return { label: '未生效', color: '#e6a23c' };
+    return { label: t('priceList.status.pending', { defaultValue: '未生效' }), color: '#e6a23c' };
   }
   if (to !== null && now > to) {
-    return { label: '已过期', color: '#f56c6c' };
+    return { label: t('priceList.status.expired', { defaultValue: '已过期' }), color: '#f56c6c' };
   }
-  return { label: '生效中', color: '#67c23a' };
+  return { label: t('priceList.status.active', { defaultValue: '生效中' }), color: '#67c23a' };
 }
 
 function formatPrice(val: number | null | undefined): string {
@@ -63,17 +82,15 @@ interface DetailViewProps {
 }
 
 function PriceListDetailView({ priceList, onClose }: DetailViewProps) {
-  const status = getPriceListStatus(priceList);
-  const typeInfo = PRICE_TYPE_MAP[priceList.priceType] ?? {
-    label: priceList.priceType,
-    color: '#909399',
-  };
+  const { t } = useTranslation('management');
+  const status = getPriceListStatus(priceList, t);
+  const typeInfo = getPriceTypeInfo(priceList.priceType, t);
 
   return (
     <View style={styles.detailContainer}>
       <Appbar.Header>
         <Appbar.BackAction onPress={onClose} />
-        <Appbar.Content title="价格表详情" />
+        <Appbar.Content title={t('priceList.detailTitle', { defaultValue: '价格表详情' })} />
       </Appbar.Header>
 
       <ScrollView style={styles.detailScroll}>
@@ -90,29 +107,34 @@ function PriceListDetailView({ priceList, onClose }: DetailViewProps) {
               </Chip>
             </View>
             <Divider style={styles.divider} />
-            <InfoRow label="价格类型" value={typeInfo.label} />
-            <InfoRow label="生效日期" value={priceList.effectiveFrom} />
-            <InfoRow label="失效日期" value={priceList.effectiveTo ?? '长期有效'} />
-            {priceList.remark ? <InfoRow label="备注" value={priceList.remark} /> : null}
+            <InfoRow label={t('priceList.priceType', { defaultValue: '价格类型' })} value={typeInfo.label} />
+            <InfoRow label={t('priceList.effectiveFrom', { defaultValue: '生效日期' })} value={priceList.effectiveFrom} />
+            <InfoRow
+              label={t('priceList.effectiveTo', { defaultValue: '失效日期' })}
+              value={priceList.effectiveTo ?? t('priceList.permanent', { defaultValue: '长期有效' })}
+            />
+            {priceList.remark ? (
+              <InfoRow label={t('priceList.remark', { defaultValue: '备注' })} value={priceList.remark} />
+            ) : null}
           </Card.Content>
         </Card>
 
         {/* 价格明细 */}
         <Card style={styles.card}>
           <Card.Title
-            title={`价格明细 (${priceList.items.length} 项)`}
+            title={t('priceList.detailCount', { count: priceList.items.length, defaultValue: `价格明细 (${priceList.items.length} 项)` })}
             titleVariant="titleSmall"
           />
           <Card.Content>
             {priceList.items.length === 0 ? (
-              <Text style={styles.empty}>暂无价格明细</Text>
+              <Text style={styles.empty}>{t('priceList.emptyItems', { defaultValue: '暂无价格明细' })}</Text>
             ) : (
               <DataTable>
                 <DataTable.Header>
-                  <DataTable.Title style={styles.colName}>物料名称</DataTable.Title>
-                  <DataTable.Title numeric>标准价</DataTable.Title>
-                  <DataTable.Title numeric>最低价</DataTable.Title>
-                  <DataTable.Title numeric>最高价</DataTable.Title>
+                  <DataTable.Title style={styles.colName}>{t('priceList.colName', { defaultValue: '物料名称' })}</DataTable.Title>
+                  <DataTable.Title numeric>{t('priceList.colStd', { defaultValue: '标准价' })}</DataTable.Title>
+                  <DataTable.Title numeric>{t('priceList.colMin', { defaultValue: '最低价' })}</DataTable.Title>
+                  <DataTable.Title numeric>{t('priceList.colMax', { defaultValue: '最高价' })}</DataTable.Title>
                 </DataTable.Header>
                 {priceList.items.map((item) => (
                   <DataTable.Row key={item.id}>
@@ -148,11 +170,9 @@ interface ListCardProps {
 }
 
 function PriceListCard({ item, isEffective, onPress }: ListCardProps) {
-  const status = getPriceListStatus(item);
-  const typeInfo = PRICE_TYPE_MAP[item.priceType] ?? {
-    label: item.priceType,
-    color: '#909399',
-  };
+  const { t } = useTranslation('management');
+  const status = getPriceListStatus(item, t);
+  const typeInfo = getPriceTypeInfo(item.priceType, t);
 
   return (
     <Card style={styles.card} onPress={() => onPress(item)}>
@@ -173,22 +193,26 @@ function PriceListCard({ item, isEffective, onPress }: ListCardProps) {
         </View>
 
         <View style={styles.cardRow}>
-          <Text style={styles.label}>类型</Text>
+          <Text style={styles.label}>{t('priceList.type', { defaultValue: '类型' })}</Text>
           <Text style={[styles.value, { color: typeInfo.color, fontWeight: '500' }]}>
             {typeInfo.label}
           </Text>
         </View>
         <View style={styles.cardRow}>
-          <Text style={styles.label}>生效日期</Text>
+          <Text style={styles.label}>{t('priceList.effectiveFrom', { defaultValue: '生效日期' })}</Text>
           <Text style={styles.value}>{item.effectiveFrom}</Text>
         </View>
         <View style={styles.cardRow}>
-          <Text style={styles.label}>失效日期</Text>
-          <Text style={styles.value}>{item.effectiveTo ?? '长期有效'}</Text>
+          <Text style={styles.label}>{t('priceList.effectiveTo', { defaultValue: '失效日期' })}</Text>
+          <Text style={styles.value}>
+            {item.effectiveTo ?? t('priceList.permanent', { defaultValue: '长期有效' })}
+          </Text>
         </View>
         <View style={styles.cardRow}>
-          <Text style={styles.label}>明细条数</Text>
-          <Text style={styles.value}>{item.items.length} 项</Text>
+          <Text style={styles.label}>{t('priceList.itemCount', { defaultValue: '明细条数' })}</Text>
+          <Text style={styles.value}>
+            {t('priceList.itemCountValue', { count: item.items.length, defaultValue: `${item.items.length} 项` })}
+          </Text>
         </View>
       </Card.Content>
     </Card>
@@ -198,19 +222,24 @@ function PriceListCard({ item, isEffective, onPress }: ListCardProps) {
 // ==================== Main Screen ====================
 
 export default function PriceListScreen() {
+  const { t } = useTranslation('management');
   const user = useAuthStore(state => state.user);
   const navigation = useNavigation<Nav>();
   const scope = getMobileFinancialScope(user, 'price');
   if (!scope) return (
     <View style={styles.container}>
-      <Appbar.Header><Appbar.BackAction onPress={() => navigation.goBack()} /><Appbar.Content title="价格表管理" /></Appbar.Header>
-      <Text style={styles.empty}>当前账号无权查看价格表</Text>
+      <Appbar.Header>
+        <Appbar.BackAction onPress={() => navigation.goBack()} />
+        <Appbar.Content title={t('priceList.title', { defaultValue: '价格表管理' })} />
+      </Appbar.Header>
+      <Text style={styles.empty}>{t('priceList.unauthorized', { defaultValue: '当前账号无权查看价格表' })}</Text>
     </View>
   );
   return <AuthorizedPriceListScreen key={scope.key} scope={scope} />;
 }
 
 function AuthorizedPriceListScreen({ scope }: { scope: MobileFinancialScope }) {
+  const { t } = useTranslation('management');
   const navigation = useNavigation<Nav>();
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -240,11 +269,16 @@ function AuthorizedPriceListScreen({ scope }: { scope: MobileFinancialScope }) {
         setEffectiveIds(new Set(effectiveRes.data.map((pl) => pl.id)));
       }
     } catch {
-      if (isCurrent()) void appAlert('错误', '加载价格表失败');
+      if (isCurrent()) {
+        void appAlert(
+          t('priceList.errorTitle', { defaultValue: '错误' }),
+          t('priceList.loadError', { defaultValue: '加载价格表失败' }),
+        );
+      }
     } finally {
       if (isCurrent()) { setLoading(false); setRefreshing(false); }
     }
-  }, [isCurrent, scope.factoryId]);
+  }, [isCurrent, scope.factoryId, t]);
 
   useEffect(() => {
     loadData();
@@ -271,7 +305,7 @@ function AuthorizedPriceListScreen({ scope }: { scope: MobileFinancialScope }) {
     <View style={styles.container}>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="价格表管理" />
+        <Appbar.Content title={t('priceList.title', { defaultValue: '价格表管理' })} />
         <Appbar.Action icon="refresh" onPress={onRefresh} />
       </Appbar.Header>
 
@@ -279,7 +313,7 @@ function AuthorizedPriceListScreen({ scope }: { scope: MobileFinancialScope }) {
       {effectiveCount > 0 && (
         <View style={styles.effectiveBanner}>
           <Text style={styles.effectiveBannerText}>
-            当前生效: {effectiveCount} 张价格表
+            {t('priceList.effectiveBanner', { count: effectiveCount, defaultValue: `当前生效: ${effectiveCount} 张价格表` })}
           </Text>
         </View>
       )}
@@ -299,7 +333,7 @@ function AuthorizedPriceListScreen({ scope }: { scope: MobileFinancialScope }) {
           )}
           contentContainerStyle={styles.list}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          ListEmptyComponent={<Text style={styles.empty}>暂无价格表</Text>}
+          ListEmptyComponent={<Text style={styles.empty}>{t('priceList.empty', { defaultValue: '暂无价格表' })}</Text>}
         />
       )}
     </View>

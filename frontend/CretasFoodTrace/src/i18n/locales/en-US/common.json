@@ -333,7 +333,8 @@
     "pendingReview": "Pending Review",
     "viewerWelcome": "You have viewer permissions and can browse factory data",
     "factoryInfoIncomplete": "Factory information incomplete, cannot load statistics",
-    "apiReturnedFailure": "API returned failure, please try again later"
+    "apiReturnedFailure": "API returned failure, please try again later",
+    "loadFailedRetry": "Failed to load statistics. Please try again."
   },
   "demo": {
     "formily": {

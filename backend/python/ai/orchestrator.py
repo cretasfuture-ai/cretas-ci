@@ -416,7 +416,18 @@ class Orchestrator:
             return purpose
 
         special = bool(getattr(self.config, "decision_special_options", False))
-        use_unified = bool(getattr(self.config, "decision_qwen4_unified", False)) and write_options is None
+        if hasattr(self.config, "unified_enabled_for"):
+            unified_allowed = bool(self.config.unified_enabled_for(factoryId))
+        elif bool(getattr(self.config, "decision_unified", False)):
+            _wanted = {
+                f.strip().upper()
+                for f in str(getattr(self.config, "unified_factories", "") or "").split(",")
+                if f.strip()
+            }
+            unified_allowed = (not _wanted) or ((factoryId or "").strip().upper() in _wanted)
+        else:
+            unified_allowed = False
+        use_unified = unified_allowed and write_options is None
         purpose_task = (
             None
             if use_unified
@@ -499,7 +510,7 @@ class Orchestrator:
             exit_metrics.set_decision_none_reason("decision_no_candidates")
 
         if use_unified and codes:
-            unified_result = await self._match_qwen4_unified(
+            unified_result = await self._match_unified_decision(
                 query=query,
                 role=role,
                 codes=codes,
@@ -513,7 +524,7 @@ class Orchestrator:
             )
             if unified_result is not None:
                 return unified_result
-            timing["qwen4UnifiedFallback"] = 1
+            timing["unifiedDecisionFallback"] = 1
             if special or write_options is not None:
                 purpose_task = asyncio.create_task(measure_purpose())
 
@@ -1241,7 +1252,7 @@ class Orchestrator:
         return self._build_result(query=query, top_candidates=candidates, method=MatchMethod.LLM,
                                   visible_intents=visible_intents, min_confidence=1.01, timing=timing)
 
-    async def _match_qwen4_unified(
+    async def _match_unified_decision(
         self,
         *,
         query: str,
@@ -1255,10 +1266,10 @@ class Orchestrator:
         locale: Optional[str],
         multi_read: bool,
     ) -> Optional[IntentMatchResultDto]:
-        """P1 canary route: single structured qwen4 call + conditional low-effort escalation."""
+        """P1 canary route: single structured routing call + conditional low-effort escalation."""
         from ai.matcher.qwen4_unified import CONFIDENCE_SCORES, decide_unified
 
-        cap = max(int(getattr(self.config, "qwen4_unified_top_k", 12)), 16)
+        cap = max(int(getattr(self.config, "unified_top_k", 12)), 16)
         candidate_rows = [by_code[c] for c in codes[:cap] if c in by_code]
         if not candidate_rows:
             return None
@@ -1274,24 +1285,24 @@ class Orchestrator:
             by_code=by_code,
             history=history,
             locale=locale,
-            escalation_enabled=bool(getattr(self.config, "qwen4_unified_escalation", True)),
+            escalation_enabled=bool(getattr(self.config, "unified_escalation", True)),
             rerank_degraded=rerank_degraded,
             rerank_margin=rerank_margin,
-            rerank_margin_threshold=float(getattr(self.config, "qwen4_unified_rerank_margin", 0.0)),
-            timeout_s=float(getattr(self.config, "qwen4_unified_timeout_s", 8.0)),
+            rerank_margin_threshold=float(getattr(self.config, "unified_rerank_margin", 0.0)),
+            timeout_s=float(getattr(self.config, "unified_timeout_s", 8.0)),
             max_intents=multi_read_limit(self.config),
         )
         if decision is None:
             return None
 
         parsed = decision.parsed
-        timing["qwen4Unified"] = 1
-        timing["qwen4UnifiedEscalated"] = 1 if decision.escalated else 0
+        timing["unifiedDecision"] = 1
+        timing["unifiedDecisionEscalated"] = 1 if decision.escalated else 0
         timing["rerankDegraded"] = 1 if rerank_degraded else 0
-        timing["qwen4UnifiedMs"] = decision.total_ms
+        timing["unifiedDecisionMs"] = decision.total_ms
         timing["decisionMs"] = decision.total_ms
-        exit_metrics.note_trace("decisionMode", "qwen4_unified")
-        exit_metrics.note_trace("qwen4UnifiedEscalationReason", decision.escalation_reason)
+        exit_metrics.note_trace("decisionMode", "unified_decision")
+        exit_metrics.note_trace("unifiedDecisionEscalationReason", decision.escalation_reason)
         exit_metrics.note_trace("rerankDegraded", int(rerank_degraded))
 
         # 1) Non-action turns (consultation / social / info-only) or empty without clarification

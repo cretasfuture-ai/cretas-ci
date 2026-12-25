@@ -1,7 +1,7 @@
 """P1 Unified Qwen4 structured intent router with conditional reasoning escalation.
 
 Replaces the legacy multi-hop chain (shortlist + purpose + choose_luna + ask_probability +
-fallback_combo) behind the canary flag ``AI_DECISION_QWEN4_UNIFIED=1`` (default OFF).
+fallback_combo) behind the canary flag ``AI_DECISION_UNIFIED=1`` (default OFF).
 
 Design invariants:
   * ZERO hardcoded sentence regex / keyword rules — strictly semantic LLM routing plus
@@ -302,13 +302,13 @@ async def decide_unified(
     try:
         fast_resp = await llm_router.call_chain(llm_router.SLOT.MAPPER, fast_payload, timeout=timeout_s)
     except Exception as exc:  # noqa: BLE001
-        logger.warning("qwen4_unified fast pass failed: %s", type(exc).__name__)
+        logger.warning("unified_decision fast pass failed: %s", type(exc).__name__)
         return None
     fast_ms = int((time.monotonic() - t0) * 1000)
 
     parsed = parse_unified_response(_extract_content_text(fast_resp), valid_codes, max_intents=max_intents)
     if parsed is None:
-        logger.warning("qwen4_unified fast pass returned invalid schema")
+        logger.warning("unified_decision fast pass returned invalid schema")
         return None
 
     escalate, reason = should_escalate(
@@ -352,7 +352,7 @@ async def decide_unified(
                 total_ms=fast_ms + esc_ms,
             )
     except Exception as exc:  # noqa: BLE001
-        logger.warning("qwen4_unified escalation pass failed (%s); keeping fast pass", type(exc).__name__)
+        logger.warning("unified_decision escalation pass failed (%s); keeping fast pass", type(exc).__name__)
         esc_ms = int((time.monotonic() - t1) * 1000)
 
     return UnifiedDecision(

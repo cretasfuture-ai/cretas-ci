@@ -1,4 +1,4 @@
-"""Unit tests for P1 AI_DECISION_QWEN4_UNIFIED structured routing + conditional escalation."""
+"""Unit tests for P1 AI_DECISION_UNIFIED structured routing + conditional escalation."""
 from __future__ import annotations
 
 import json
@@ -23,11 +23,12 @@ VISIBLE = [
 ]
 
 
-def _make_orch(*, unified: bool = True, escalate: bool = True, rerank_scores=None, rerank_fail=False):
+def _make_orch(*, unified: bool = True, unified_factories: str = "", escalate: bool = True, rerank_scores=None, rerank_fail=False):
     cfg = AIConfig(
         decision_business_types="FACTORY",
-        decision_qwen4_unified=unified,
-        qwen4_unified_escalation=escalate,
+        decision_unified=unified,
+        unified_factories=unified_factories,
+        unified_escalation=escalate,
         decision_candidates="rerank" if (rerank_scores is not None or rerank_fail) else "shortlist",
     )
     sem = SimpleNamespace(match=AsyncMock(return_value=[
@@ -86,8 +87,8 @@ async def test_fast_path_single_call_clear_read():
     assert call_mock.call_args[0][1]["reasoning_effort"] == "none"
     assert res.bestMatch is not None and res.bestMatch.intentCode == "SKU_GROSS_MARGIN"
     assert res.matchMethod == MatchMethod.LLM
-    assert res.timingMs["qwen4Unified"] == 1
-    assert res.timingMs["qwen4UnifiedEscalated"] == 0
+    assert res.timingMs["unifiedDecision"] == 1
+    assert res.timingMs["unifiedDecisionEscalated"] == 0
     assert res.timingMs["purposeReadOnly"] == 1
 
 
@@ -121,7 +122,7 @@ async def test_escalation_on_write_vs_read_competition_b883():
     assert call_mock.call_args_list[0][0][1]["reasoning_effort"] == "none"
     assert call_mock.call_args_list[1][0][1]["reasoning_effort"] == "low"
     assert res.bestMatch is not None and res.bestMatch.intentCode == "REPORT_PRODUCTION"
-    assert res.timingMs["qwen4UnifiedEscalated"] == 1
+    assert res.timingMs["unifiedDecisionEscalated"] == 1
 
 
 def test_should_escalate_triggers():
@@ -157,7 +158,7 @@ async def test_clarification_returns_question_and_requires_confirmation():
     assert res.requiresConfirmation is True
     assert res.bestMatch is None
     assert "单据" in (res.clarificationQuestion or "")
-    assert res.timingMs["qwen4Unified"] == 1
+    assert res.timingMs["unifiedDecision"] == 1
 
 
 @pytest.mark.asyncio
@@ -198,5 +199,23 @@ async def test_llm_error_falls_back_cleanly():
     with patch("common.llm_router.call_chain", AsyncMock(side_effect=RuntimeError("boom"))):
         res = await orch.match("毛利最低的产品有哪些", "LIUSHANMEN", "FACTORY", "u1", "factory_super_admin", VISIBLE, [], 0.5)
     assert res is not None
-    assert res.timingMs.get("qwen4UnifiedFallback") == 1
+    assert res.timingMs.get("unifiedDecisionFallback") == 1
     assert dm.choose.called or dm.choose_luna.called
+
+
+def test_unified_enabled_for_factory_canary_scope():
+    off = AIConfig(decision_unified=False, unified_factories="LIUSHANMEN,LSMDEMO")
+    assert off.unified_enabled_for("LIUSHANMEN") is False
+    assert off.unified_enabled_for("F001") is False
+
+    all_on = AIConfig(decision_unified=True, unified_factories="")
+    assert all_on.unified_enabled_for("LIUSHANMEN") is True
+    assert all_on.unified_enabled_for("F001") is True
+    assert all_on.unified_enabled_for(None) is True
+
+    scoped = AIConfig(decision_unified=True, unified_factories="LIUSHANMEN, LSMDEMO")
+    assert scoped.unified_enabled_for("LIUSHANMEN") is True
+    assert scoped.unified_enabled_for("lsmdemo") is True
+    assert scoped.unified_enabled_for("F001") is False
+    assert scoped.unified_enabled_for("F006") is False
+    assert scoped.unified_enabled_for(None) is False

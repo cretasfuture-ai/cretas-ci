@@ -2,7 +2,7 @@
   <div class="form-canvas">
     <div class="canvas-toolbar">
       <span class="toolbar-title">{{ props.moduleCode }} — 字段布局</span>
-      <el-tag size="small" type="info">{{ fields.length }} 个字段</el-tag>
+      <CompatTag size="small" type="info">{{ fields.length }} 个字段</CompatTag>
     </div>
 
     <draggable
@@ -19,28 +19,28 @@
           :class="{ selected: selectedField?.fieldCode === element.fieldCode, dynamic: element.source === 'dynamic' }"
           @click="selectField(element)"
         >
-          <el-icon class="drag-handle"><Rank /></el-icon>
+          <UIcon name="i-lucide-grip-vertical" class="drag-handle size-4" />
           <div class="field-info">
             <span class="field-label">{{ element.label }}</span>
-            <el-tag size="small" :type="element.source === 'dynamic' ? 'warning' : 'info'">
+            <CompatTag size="small" :type="element.source === 'dynamic' ? 'warning' : 'info'">
               {{ element.fieldType || element.type }}
-            </el-tag>
-            <el-tag v-if="element.status === 'PENDING_DDL'" size="small" type="danger">待发布</el-tag>
+            </CompatTag>
+            <CompatTag v-if="element.status === 'PENDING_DDL'" size="small" type="danger">待发布</CompatTag>
           </div>
           <div class="field-code">{{ element.fieldCode || element.code }}</div>
-          <el-button
+          <CompatButton
             v-if="element.source === 'dynamic'"
             type="danger" text size="small"
             @click.stop="$emit('remove-field', index)"
           >
-            <el-icon><Delete /></el-icon>
-          </el-button>
+            <UIcon name="i-lucide-trash-2" class="size-4" />
+          </CompatButton>
         </div>
       </template>
     </draggable>
 
     <div v-if="fields.length === 0" class="canvas-empty">
-      <el-empty description="从左侧拖入字段" :image-size="80" />
+      <CompatEmpty description="从左侧拖入字段" :image-size="80" />
     </div>
   </div>
 </template>
@@ -48,11 +48,13 @@
 <script setup lang="ts">
 import { onUnmounted } from 'vue'
 import draggable from 'vuedraggable'
-import { Rank, Delete } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { CompatButton, CompatEmpty, CompatTag } from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import { usePageEditor } from '../composables/usePageEditor'
 import { useCanvasEditor } from '../composables/useCanvasEditor'
 import { reorderFields } from '@/api/canvasApi'
+
+const { notify, confirmBox } = usePlatformAFeedback()
 
 const props = defineProps<{
   moduleCode?: string
@@ -123,7 +125,7 @@ async function onReorder() {
     )
     try {
       await inflightReorder
-      ElMessage.success({ message: '排序已保存', duration: 1500 })
+      notify.success({ message: '排序已保存', duration: 1500 })
       // Backend currently saves only FactoryModuleConfig (not FactoryConfiguration),
       // so rowVersion is NOT incremented server-side. We still call loadVersion()
       // to pick up any other version drift from concurrent sessions.
@@ -132,7 +134,7 @@ async function onReorder() {
       const msg = err instanceof Error ? err.message : String(err)
       if (msg.includes('版本冲突')) {
         try {
-          await ElMessageBox.confirm(
+          await confirmBox(
             '其他会话已修改此配置,需要刷新后重试。点击确定自动刷新。',
             '版本冲突',
             { type: 'warning', confirmButtonText: '刷新', cancelButtonText: '取消' },
@@ -142,7 +144,7 @@ async function onReorder() {
           /* user cancelled the refresh dialog */
         }
       } else {
-        ElMessage.error('字段排序保存失败: ' + msg)
+        notify.error('字段排序保存失败: ' + msg)
       }
     } finally {
       inflightReorder = null
@@ -171,7 +173,7 @@ onUnmounted(() => {
 .canvas-field-list { display: flex; flex-direction: column; gap: 4px; min-height: 200px; }
 .canvas-field-item {
   display: flex; align-items: center; gap: 8px; padding: 8px 12px;
-  border: 1px solid #ebeef5; border-radius: 4px; cursor: pointer; background: #fff;
+  border: 1px solid var(--cs-border); border-radius: 4px; cursor: pointer; background: #fff;
   transition: all 0.2s;
 }
 .canvas-field-item:hover { border-color: #c0c4cc; }
@@ -180,7 +182,7 @@ onUnmounted(() => {
 .drag-handle { cursor: grab; color: #c0c4cc; }
 .field-info { flex: 1; display: flex; align-items: center; gap: 6px; }
 .field-label { font-size: 13px; }
-.field-code { font-size: 11px; color: #909399; font-family: monospace; }
+.field-code { font-size: 11px; color: var(--cs-muted); font-family: monospace; }
 .ghost { opacity: 0.5; background: #ecf5ff; }
 .canvas-empty { padding: 40px 0; }
 </style>

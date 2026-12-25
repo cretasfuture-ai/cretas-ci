@@ -4,12 +4,12 @@
     <div class="onboarding-body">
       <!-- Left: Steps + Content -->
       <div class="onboarding-main">
-        <el-steps :active="step - 1" finish-status="success" align-center style="margin-bottom:24px">
-          <el-step title="选择模板" />
-          <el-step title="调整模块" />
-          <el-step title="流程确认" />
-          <el-step title="审核发布" />
-        </el-steps>
+        <CompatSteps :active="step - 1" finish-status="success" align-center style="margin-bottom:24px">
+          <CompatStep title="选择模板" />
+          <CompatStep title="调整模块" />
+          <CompatStep title="流程确认" />
+          <CompatStep title="审核发布" />
+        </CompatSteps>
 
         <OnboardingStep1Template v-if="step === 1" :factory-id="factoryId" v-model:selected="state.selectedTemplate" />
         <OnboardingStep2Modules v-else-if="step === 2" :factory-id="factoryId" v-model:modules="state.enabledModules" />
@@ -17,11 +17,11 @@
         <OnboardingStep4Review v-else-if="step === 4" :factory-id="factoryId" :state="state" />
 
         <div class="onboarding-nav">
-          <el-button v-if="step > 1" @click="step--">上一步</el-button>
-          <el-button v-if="step < 4" type="primary" :disabled="!canNext" @click="nextStep">
+          <CompatButton v-if="step > 1" @click="step--">上一步</CompatButton>
+          <CompatButton v-if="step < 4" type="primary" :disabled="!canNext" @click="nextStep">
             下一步 →
-          </el-button>
- <el-button v-if="step === 4" type="success" @click="finish">提交发布 </el-button>
+          </CompatButton>
+ <CompatButton v-if="step === 4" type="success" @click="finish">提交发布 </CompatButton>
         </div>
       </div>
 
@@ -38,7 +38,8 @@ import { ref, computed } from 'vue'
 import { useCanvasEditor } from './composables/useCanvasEditor'
 import { applyTemplate, submitForReview, publishNow } from '@/api/canvasApi'
 import { saveModuleConfig } from '@/api/configApi'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { CompatButton, CompatStep, CompatSteps } from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import type { OnboardingState } from '@/types/canvas'
 import AIChatPanel from './components/AIChatPanel.vue'
 import OnboardingStep1Template from './components/OnboardingStep1Template.vue'
@@ -46,6 +47,7 @@ import OnboardingStep2Modules from './components/OnboardingStep2Modules.vue'
 import OnboardingStep3Workflows from './components/OnboardingStep3Workflows.vue'
 import OnboardingStep4Review from './components/OnboardingStep4Review.vue'
 
+const { notify, confirmBox } = usePlatformAFeedback()
 const emit = defineEmits<{ complete: [] }>()
 const { factoryId, isOnboarding } = useCanvasEditor()
 
@@ -69,7 +71,7 @@ async function nextStep() {
     // Apply template
     try {
       await applyTemplate(factoryId.value, state.value.selectedTemplate)
-      ElMessage.success(`模板 ${state.value.selectedTemplate} 已应用`)
+      notify.success(`模板 ${state.value.selectedTemplate} 已应用`)
     } catch (e) { /* axios interceptor already displayed error toast */ }
   }
   step.value++
@@ -80,7 +82,7 @@ async function finish() {
   // Flow: for each selected enabled module → saveModuleConfig to persist enabled state →
   //       (optional) submit for review → immediate publish → mark onboarding complete.
   try {
-    const confirm = await ElMessageBox.confirm(
+    const confirm = await confirmBox(
       '完成向导将创建配置草稿并立即发布。是否继续？',
       '确认发布',
       { type: 'warning', confirmButtonText: '发布', cancelButtonText: '取消' }
@@ -99,17 +101,17 @@ async function finish() {
     // Try to publish — gracefully degrades if user lacks permission
     try {
       await publishNow(factoryId.value)
-      ElMessage.success('配置已发布')
+      notify.success('配置已发布')
     } catch (e: any) {
       // Not all roles can publish-now; leave as DRAFT for super_admin to approve later
       console.warn('Auto-publish failed, leaving as DRAFT:', e?.message)
-      ElMessage.info('配置已保存为草稿，请联系管理员审核发布')
+      notify.info('配置已保存为草稿，请联系管理员审核发布')
     }
 
     isOnboarding.value = false
     emit('complete')
   } catch (e: any) {
-    ElMessage.error('完成向导失败: ' + (e?.message || 'unknown'))
+    notify.error('完成向导失败: ' + (e?.message || 'unknown'))
   }
 }
 </script>

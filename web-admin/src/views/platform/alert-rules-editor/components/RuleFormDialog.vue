@@ -17,7 +17,7 @@
     - Rule 4: 由后端检测重名 (409), 前端 catch + 不重复 close 让用户改名
 -->
 <template>
-  <el-dialog
+  <CompatDialog
     :model-value="props.visible"
     :title="dialogTitle"
     width="600px"
@@ -25,45 +25,45 @@
     append-to-body
     @update:model-value="(v: boolean) => emit('update:visible', v)"
   >
-    <el-form
+    <CompatForm
       ref="formRef"
       :model="form"
       :rules="rules"
       label-width="120px"
       @submit.prevent
     >
-      <el-form-item label="告警类型" prop="alertType" required>
-        <el-select
+      <CompatFormItem label="告警类型" prop="alertType" required>
+        <CompatSelect
           v-model="form.alertType"
           placeholder="选择 8 种业务预警类型"
           :disabled="isEditing"
           style="width: 100%"
           @change="onAlertTypeChange"
         >
-          <el-option
+          <CompatOption
             v-for="t in ALERT_TYPES"
             :key="t"
             :label="`${ALERT_TYPE_LABELS[t]} (${t})`"
             :value="t"
           />
-        </el-select>
+        </CompatSelect>
         <div v-if="isEditing" class="hint muted">
           编辑模式下类型不可改 — 如需切类型, 请删除当前规则并创建新规则
         </div>
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item label="规则名称" prop="ruleName" required>
-        <el-input
+      <CompatFormItem label="规则名称" prop="ruleName" required>
+        <CompatInput
           v-model="form.ruleName"
           placeholder="如: 冻猪蹄低库存预警"
           maxlength="255"
           show-word-limit
           clearable
         />
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item label="触发条件 (SpEL)" prop="triggerConditionSpel">
-        <el-input
+      <CompatFormItem label="触发条件 (SpEL)" prop="triggerConditionSpel">
+        <CompatInput
           v-model="form.triggerConditionSpel"
           type="textarea"
           :rows="3"
@@ -74,54 +74,63 @@
           留空 = 业务事件命中即触发. 非空 = 业务事件 + SpEL eval=true 才触发.
           表达式可引用 <code>#context.{field}</code> (字段由 alert type 决定).
         </div>
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item label="严重度" prop="severity" required>
-        <el-radio-group v-model="form.severity">
-          <el-radio-button value="LOW">低 (仅站内)</el-radio-button>
-          <el-radio-button value="MID">中 (站内 + 渠道)</el-radio-button>
-          <el-radio-button value="HIGH">高 (全渠道 + 升级)</el-radio-button>
-        </el-radio-group>
-      </el-form-item>
+      <CompatFormItem label="严重度" prop="severity" required>
+        <CompatRadioGroup
+          :model-value="form.severity"
+          @update:model-value="(v) => (form.severity = v as AlertSeverity)"
+        >
+          <CompatRadioButton value="LOW">低 (仅站内)</CompatRadioButton>
+          <CompatRadioButton value="MID">中 (站内 + 渠道)</CompatRadioButton>
+          <CompatRadioButton value="HIGH">高 (全渠道 + 升级)</CompatRadioButton>
+        </CompatRadioGroup>
+      </CompatFormItem>
 
-      <el-form-item label="启用" prop="enabled">
-        <el-switch v-model="form.enabled" />
+      <CompatFormItem label="启用" prop="enabled">
+        <CompatSwitch
+          :model-value="form.enabled"
+          @update:model-value="(v) => (form.enabled = Boolean(v))"
+        />
         <span class="hint muted" style="margin-left: 12px">
           禁用后, 此规则不会触发任何事件 (历史事件保留).
         </span>
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item label="通知渠道" prop="notifyChannels">
-        <el-checkbox-group v-model="form.notifyChannels">
-          <el-checkbox
+      <CompatFormItem label="通知渠道" prop="notifyChannels">
+        <CompatCheckboxGroup
+          :model-value="form.notifyChannels"
+          @update:model-value="(v) => (form.notifyChannels = v as NotifyChannel[])"
+        >
+          <CompatCheckbox
             v-for="ch in NOTIFY_CHANNELS"
             :key="ch"
             :value="ch"
-            border
+            class="rounded border border-default px-2.5 py-1.5"
           >
             {{ NOTIFY_CHANNEL_LABELS[ch] }}
             <span v-if="ch !== 'IN_APP'" class="muted">(Phase 3)</span>
-          </el-checkbox>
-        </el-checkbox-group>
+          </CompatCheckbox>
+        </CompatCheckboxGroup>
         <div class="hint muted">
           Phase 2 仅站内消息 (IN_APP) 已工作, 其他渠道占位 (Phase 3 接 SDK).
         </div>
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item label="通知角色" prop="notifyRoles">
+      <CompatFormItem label="通知角色" prop="notifyRoles">
         <!-- Tag input — 用户输入角色 code (逗号分隔 / 回车确认). -->
-        <el-input
+        <CompatInput
           v-model="rolesInputBuffer"
           placeholder="输入角色 code 后按 回车 / 逗号 添加, 如: factory_super_admin"
           @keydown.enter.prevent="onRolesEnter"
           @keydown="onRolesKeyDown"
         >
           <template #append>
-            <el-button :icon="Plus" @click="onRolesEnter">添加</el-button>
+            <CompatButton icon="i-lucide-plus" @click="onRolesEnter">添加</CompatButton>
           </template>
-        </el-input>
+        </CompatInput>
         <div v-if="form.notifyRoles.length > 0" class="role-tags">
-          <el-tag
+          <CompatTag
             v-for="r in form.notifyRoles"
             :key="r"
             type="primary"
@@ -129,28 +138,43 @@
             @close="removeRole(r)"
           >
             {{ r }}
-          </el-tag>
+          </CompatTag>
         </div>
         <div class="hint muted">
           常用: factory_super_admin / permission_admin / procurement_manager /
           sales_manager / quality_inspector / warehouse_keeper
         </div>
-      </el-form-item>
-    </el-form>
+      </CompatFormItem>
+    </CompatForm>
 
     <template #footer>
-      <el-button @click="closeDialog">取消</el-button>
-      <el-button type="primary" :loading="saving" @click="onSave">
+      <CompatButton @click="closeDialog">取消</CompatButton>
+      <CompatButton type="primary" :loading="saving" @click="onSave">
         {{ isEditing ? '保存' : '创建' }}
-      </el-button>
+      </CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, reactive } from 'vue'
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
+import {
+  CompatButton,
+  CompatCheckbox,
+  CompatCheckboxGroup,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatSwitch,
+  CompatTag,
+} from '@/components/compat'
+import type { CompatFormInstance as FormInstance, CompatFormRules as FormRules } from '@/components/compat'
+import { usePlatformAFeedback } from '@/views/platform/platformAFeedback'
 import {
   createAlertRule,
   updateAlertRule,
@@ -168,6 +192,8 @@ import {
 } from '@/api/alertRuleApi'
 
 // ==================== Props / Emits ====================
+
+const { notify } = usePlatformAFeedback()
 
 const props = defineProps<{
   visible: boolean
@@ -220,7 +246,7 @@ const spelPlaceholder = computed(() => {
   return `示例: ${ALERT_TYPE_SPEL_HINTS[form.alertType] || '#context.someField >= 100'}`
 })
 
-const rules: FormRules<FormState> = {
+const rules: FormRules = {
   alertType: [{ required: true, message: '请选择告警类型', trigger: 'change' }],
   ruleName: [
     { required: true, message: '请输入规则名称', trigger: 'blur' },
@@ -317,7 +343,7 @@ async function onSave() {
       }
       const res = await updateAlertRule(props.factoryId, props.editingRule.id, payload)
       if (res.success && res.data) {
-        ElMessage.success('告警规则已更新')
+        notify.success('告警规则已更新')
         emit('saved', res.data)
       }
     } else {
@@ -332,7 +358,7 @@ async function onSave() {
       }
       const res = await createAlertRule(props.factoryId, payload)
       if (res.success && res.data) {
-        ElMessage.success('告警规则已创建')
+        notify.success('告警规则已创建')
         emit('saved', res.data)
       }
     }

@@ -28,11 +28,11 @@
         <div class="message-content" :data-testid="msg.role === 'user' ? 'ai-chat-user-bubble' : 'ai-chat-assistant-body'">{{ msg.content }}</div>
         <div v-if="msg.diffPreview" class="diff-preview" data-testid="ai-diff-preview">
           <div v-for="(diff, j) in msg.diffPreview" :key="j" class="diff-item" data-testid="ai-diff-item">
-            <el-tag :type="(diff.type ?? '').includes('TOGGLE') ? 'warning' : 'info'" class="diff-type" data-testid="ai-diff-type">
+            <CompatTag :type="(diff.type ?? '').includes('TOGGLE') ? 'warning' : 'info'" class="diff-type" data-testid="ai-diff-type">
               {{ diffTypeLabel(diff.type) }}
-            </el-tag>
+            </CompatTag>
             <span class="diff-desc">{{ diff.description }}</span>
-            <el-button class="diff-apply" type="primary" link data-testid="ai-diff-apply" @click="applyDiff(diff)">应用</el-button>
+            <CompatButton class="diff-apply" type="primary" link data-testid="ai-diff-apply" @click="applyDiff(diff)">应用</CompatButton>
           </div>
         </div>
       </div>
@@ -53,20 +53,21 @@
     </div>
 
     <div class="chat-input">
-      <el-input
+      <CompatInput
         v-model="input"
         type="textarea"
         :rows="2"
         placeholder="描述你的配置需求..."
         @keydown.enter.ctrl="send"
       />
-      <el-button type="primary" :loading="loading" data-testid="ai-chat-send" @click="send">发送</el-button>
+      <CompatButton type="primary" :loading="loading" data-testid="ai-chat-send" @click="send">发送</CompatButton>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, nextTick, onBeforeUnmount } from 'vue'
+import { CompatButton, CompatInput, CompatTag } from '@/components/compat'
 import request from '@/api/request'
 import type { AIAgentMode, AIMessage, CanvasDiffProof, ConfigDiff } from '@/types/canvas'
 import {
@@ -221,5 +222,5 @@ function applyDiff(diff: ConfigDiff) {
 
 /* S4: 输入框圆角 8 */
 .chat-input { display: flex; gap: 8px; margin-top: 12px; }
-.chat-input :deep(.el-textarea__inner) { border-radius: 8px; font-size: 16px; line-height: 1.6; }
+.chat-input :deep(textarea) { border-radius: 8px; font-size: 16px; line-height: 1.6; }
 </style>

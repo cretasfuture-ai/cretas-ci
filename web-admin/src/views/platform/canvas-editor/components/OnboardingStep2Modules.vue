@@ -7,8 +7,8 @@
       <div v-for="mod in allModules" :key="mod.code" class="module-row"
         draggable="true" @dragstart="dragStart($event, mod)" @dragover.prevent @drop="drop($event, mod)">
         <span class="drag-grip">⠿</span>
-        <el-checkbox v-model="mod.enabled" @change="emitModules">{{ mod.name }}</el-checkbox>
-        <el-tag size="small" type="info">{{ mod.category }}</el-tag>
+        <CompatCheckbox v-model="mod.enabled" @change="emitModules">{{ mod.name }}</CompatCheckbox>
+        <CompatTag size="small" type="info">{{ mod.category }}</CompatTag>
       </div>
     </div>
   </div>
@@ -16,6 +16,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { CompatCheckbox, CompatTag } from '@/components/compat'
 import { getModules } from '@/api/configApi'
 
 const props = defineProps<{ factoryId: string; modules: string[] }>()

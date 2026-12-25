@@ -47,6 +47,14 @@ vi.mock('../composables/useCanvasEditor', async () => {
 });
 
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006' }) }));
+vi.mock('@/views/platform/platformAFeedback', () => ({
+  usePlatformAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ currentRole: 'factory_super_admin' }) }));
 vi.mock('@/api/approvalWorkflow', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/approvalWorkflow')>(),
@@ -113,7 +121,7 @@ describe('Canvas editor route query synchronization', () => {
     chains.unmount();
     routerHarness.route.query = target.query;
     const wrapper = shallowMount(CanvasEditor, {
-      global: { stubs: { ApprovalWorkflowEditor: false, StepListEditor: false } },
+      global: { stubs: { ...nuxtPilotStubs, ApprovalWorkflowEditor: false, StepListEditor: false } },
     });
     await flushPromises();
     const editor = wrapper.getComponent(ApprovalWorkflowEditor);

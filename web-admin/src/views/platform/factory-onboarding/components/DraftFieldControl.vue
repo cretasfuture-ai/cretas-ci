@@ -31,31 +31,30 @@
         @update="(s: DraftStructState) => emit('update', { kind: 'value', value: s })"
       />
 
-      <el-radio-group
+      <CompatRadioGroup
         v-else-if="spec.type === 'BOOLEAN'"
-        :model-value="value"
+        :model-value="typeof value === 'boolean' ? value : undefined"
         @update:model-value="(v: unknown) => setValue(typeof v === 'boolean' ? v : undefined)"
       >
-        <el-radio-button :value="true">是</el-radio-button>
-        <el-radio-button :value="false">否</el-radio-button>
-      </el-radio-group>
+        <CompatRadioButton :value="true">是</CompatRadioButton>
+        <CompatRadioButton :value="false">否</CompatRadioButton>
+      </CompatRadioGroup>
 
-      <el-select
+      <CompatSelect
         v-else-if="spec.type === 'ENUM' || spec.type === 'MULTI_ENUM'"
-        :model-value="value"
+        :model-value="selectValue"
         :multiple="spec.type === 'MULTI_ENUM'"
-        :multiple-limit="spec.type === 'MULTI_ENUM' && spec.max !== null ? spec.max : 0"
         filterable
         clearable
         placeholder="请选择"
         @update:model-value="setSelect"
       >
-        <el-option v-for="o in spec.options" :key="o.value" :label="o.label" :value="o.value" />
-      </el-select>
+        <CompatOption v-for="o in spec.options" :key="o.value" :label="o.label" :value="o.value" />
+      </CompatSelect>
 
-      <!-- ⛔ 不用 el-input-number: 它失焦时把越界值静默改成 min/max(用户填 1 变成 2 且不说为什么)。
+      <!-- ⛔ 不用数字步进框: 它失焦时把越界值静默改成 min/max(用户填 1 变成 2 且不说为什么)。
            这里原样保留用户输入, 越界就在旁边说原因、不算填完。 -->
-      <el-input
+      <CompatInput
         v-else-if="spec.type === 'INTEGER' || spec.type === 'DECIMAL'"
         class="draft-number-input"
         :model-value="numberText"
@@ -64,16 +63,16 @@
         @update:model-value="setNumber"
       />
 
-      <el-date-picker
+      <CompatDatePicker
         v-else-if="spec.type === 'DATE'"
-        :model-value="value"
+        :model-value="typeof value === 'string' ? value : undefined"
         type="date"
         value-format="YYYY-MM-DD"
         placeholder="选择日期"
         @update:model-value="(v: unknown) => setValue(typeof v === 'string' && v ? v : undefined)"
       />
 
-      <el-input
+      <CompatInput
         v-else
         :model-value="typeof value === 'string' ? value : ''"
         :maxlength="spec.maxLength ?? undefined"
@@ -84,11 +83,11 @@
 
       <small v-if="problem" class="draft-field-error" data-testid="draft-input-problem">{{ problem }}</small>
       <small v-if="isErrorHere" class="draft-field-error" data-testid="draft-input-server-error">{{ errorMessage }}</small>
-      <el-checkbox
+      <CompatCheckbox
         v-if="spec && spec.nullable"
         :model-value="emptied"
         @update:model-value="(v: unknown) => setEmptied(v === true)"
-      >明确留空</el-checkbox>
+      >明确留空</CompatCheckbox>
     </div>
   </div>
 </template>
@@ -99,6 +98,15 @@
  * 免得两处各写一套而漂开。STRUCTURE 交给 DraftStructureEditor(它的每个子字段又回到这里)。
  */
 import { computed, ref } from 'vue'
+import {
+  CompatCheckbox,
+  CompatDatePicker,
+  CompatInput,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSelect,
+} from '@/components/compat'
 import type { DraftRequiredInput } from '@/api/factoryBlueprintDraftApi'
 import {
   draftAnswerProblem,
@@ -137,6 +145,12 @@ const shownReason = computed(() => draftSubFieldReason(props.input.reason, props
 const shownConstraint = computed(() => draftConstraintText(props.input.constraint, props.spec?.options))
 const emptied = computed(() => props.answer?.kind === 'empty')
 const value = computed(() => (props.answer?.kind === 'value' ? props.answer.value : undefined))
+const selectValue = computed(() => {
+  const v = value.value
+  if (Array.isArray(v)) return v as (string | number | boolean)[]
+  if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return v
+  return undefined
+})
 const isErrorHere = computed(() => !!props.errorPath && props.errorPath === props.absPath)
 
 const structState = computed<DraftStructState>(() => {

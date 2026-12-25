@@ -298,9 +298,9 @@ const columns = computed<CsTableColumn<TableRow>[]>(() => {
         <template #paymentMethod-cell="{ row }">{{ methodText(row.original.paymentMethod) }}</template>
         <template #paymentReference-cell="{ row }">{{ row.original.paymentReference || '—' }}</template>
         <template #receiptUrl-cell="{ row }">
-          <el-button v-if="row.original.receiptUrl" link type="primary" @click="openReceipt(String(row.original.id))">
+          <UButton v-if="row.original.receiptUrl" color="primary" variant="link" size="xs" @click="openReceipt(String(row.original.id))">
             {{ t('common.attachmentlist.previewOpen') }}
-          </el-button>
+          </UButton>
           <span v-else>—</span>
         </template>
         <template #status-cell="{ row }">

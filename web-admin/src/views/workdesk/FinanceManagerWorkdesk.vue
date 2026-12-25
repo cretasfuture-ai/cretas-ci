@@ -27,14 +27,14 @@
         
       </div>
       <div class="header-actions">
-        <el-button :loading="loading" :icon="Refresh" @click="triggerMonthlyClose">
+        <CompatButton :loading="loading" :icon="Refresh" @click="triggerMonthlyClose">
           重新分析
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <!-- AI Chat 输入区 -->
-    <el-card v-if="!digitalEmployee" class="chat-card" shadow="never">
+    <UCard v-if="!digitalEmployee" class="chat-card">
       <template #header>
         <div class="card-header">
  <span> 与 AI 对话</span>
@@ -42,33 +42,33 @@
         </div>
       </template>
       <div class="chat-input">
-        <el-input
+        <CompatInput
           v-model="userInput"
           type="textarea"
           :rows="2"
           placeholder="例如: 本月经营怎么样? / 应收账龄分析 / 待付提成多少 / 5 月利润表"
           @keydown.enter.ctrl="sendQuery"
         />
-        <el-button
+        <CompatButton
           type="primary"
           :loading="loading"
           :disabled="!userInput.trim()"
           @click="sendQuery">
           发送 (Ctrl+Enter)
-        </el-button>
+        </CompatButton>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 加载中提示 -->
-    <el-card v-if="loading && !digitalEmployee" class="loading-card" shadow="never">
+    <UCard v-if="loading && !digitalEmployee" class="loading-card">
       <div class="loading-content">
-        <el-icon class="is-loading"><Loading /></el-icon>
+        <CompatIcon class="is-loading"><Loading /></CompatIcon>
         <span>AI 正在聚合 8 个数据源 (期间状态 + 三表 + 工资 + 漏斗 + 应付提成 + 应收账龄), 预计 5-15 秒...</span>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 错误显示 -->
-    <el-alert
+    <CompatAlert
       v-if="errorMessage && !digitalEmployee"
       :title="errorMessage"
       type="error"
@@ -77,7 +77,7 @@
       class="error-alert" />
 
     <!-- AI 输出 -->
-    <el-card v-if="formattedText && !digitalEmployee" class="result-card" shadow="never">
+    <UCard v-if="formattedText && !digitalEmployee" class="result-card">
       <template #header>
         <div class="card-header">
  <span> {{ resultTitle }}</span>
@@ -87,48 +87,48 @@
         </div>
       </template>
       <div class="formatted-output" v-html="renderedFormattedText"></div>
-    </el-card>
+    </UCard>
 
     <!-- 关键指标卡 (R2: 含 period status + 三大数字) -->
     <div v-if="hasKeyMetrics" class="metrics-grid">
-      <el-card class="metric-card" shadow="hover">
+      <UCard class="metric-card">
  <div class="metric-label"> 期间状态 ({{ periodLabel }})</div>
         <div class="metric-value" :class="periodStatusClass">
           {{ periodStatusDisplay }}
         </div>
         <div class="metric-hint" v-if="periodStatus !== 'CLOSED'">
-          <el-button size="small" type="primary" link @click="gotoAccountingPeriod">
+          <CompatButton size="small" type="primary" link @click="gotoAccountingPeriod">
             管理期间结账 →
-          </el-button>
+          </CompatButton>
         </div>
-      </el-card>
+      </UCard>
 
-      <el-card class="metric-card" shadow="hover">
+      <UCard class="metric-card">
  <div class="metric-label"> 营业收入</div>
         <div class="metric-value">¥{{ formatAmount(totalRevenue) }}</div>
         <div class="metric-hint" v-if="grossMarginPercent !== null">
           毛利率 {{ grossMarginPercent }}%
         </div>
-      </el-card>
+      </UCard>
 
-      <el-card class="metric-card" shadow="hover">
+      <UCard class="metric-card">
  <div class="metric-label"> 净利润</div>
         <div class="metric-value" :class="netProfit >= 0 ? 'positive' : 'negative'">
           ¥{{ formatAmount(netProfit) }}
         </div>
-      </el-card>
+      </UCard>
 
-      <el-card class="metric-card" shadow="hover">
+      <UCard class="metric-card">
  <div class="metric-label"> 工资成本</div>
         <div class="metric-value">¥{{ formatAmount(wageTotalAmount) }}</div>
         <div class="metric-hint" v-if="wageEmployeeCount > 0">
           {{ wageEmployeeCount }} 员工
         </div>
-      </el-card>
+      </UCard>
     </div>
 
     <!-- 三大报表跳转卡 (R5: 一键跳到 Sprint 7 T3 真页) -->
-    <el-card v-if="hasKeyMetrics" class="reports-card" shadow="never">
+    <UCard v-if="hasKeyMetrics" class="reports-card">
       <template #header>
         <div class="card-header">
  <span> 三大报表 (点击跳转)</span>
@@ -136,88 +136,88 @@
         </div>
       </template>
       <div class="reports-grid">
-        <el-button
+        <CompatButton
           type="primary"
           size="large"
           plain
           @click="gotoReport('balance-sheet')">
  资产负债表
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           type="success"
           size="large"
           plain
           @click="gotoReport('income-statement')">
  利润表
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           type="warning"
           size="large"
           plain
           @click="gotoReport('cashflow')">
  现金流量表
-        </el-button>
+        </CompatButton>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 应收账龄警告卡 (R5: 60+ 天高风险跳到 AR-AP 页) -->
-    <el-card v-if="highRiskARCount > 0" class="alert-card" shadow="never">
+    <UCard v-if="highRiskARCount > 0" class="alert-card" shadow="never">
       <template #header>
         <div class="card-header">
  <span> 应收账龄警告 — 60+ 天高风险</span>
-          <el-tag type="danger" size="small">{{ highRiskARCount }} 客户</el-tag>
+          <CompatTag type="danger" size="small">{{ highRiskARCount }} 客户</CompatTag>
         </div>
       </template>
       <div class="alert-content">
         <div class="alert-value">¥{{ formatAmount(highRiskARAmount) }}</div>
         <div class="alert-hint">建议立即催收, 防止形成坏账</div>
-        <el-button type="danger" plain size="small" @click="gotoArAp">
+        <CompatButton type="danger" plain size="small" @click="gotoArAp">
           查看应收账龄详情 →
-        </el-button>
+        </CompatButton>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 待付提成卡 -->
-    <el-card v-if="pendingCommissionAmount > 0" class="alert-card" shadow="never">
+    <UCard v-if="pendingCommissionAmount > 0" class="alert-card" shadow="never">
       <template #header>
         <div class="card-header">
  <span> 待付提成</span>
-          <el-tag type="warning" size="small">{{ pendingCommissionCount }} 笔</el-tag>
+          <CompatTag type="warning" size="small">{{ pendingCommissionCount }} 笔</CompatTag>
         </div>
       </template>
       <div class="alert-content">
         <div class="alert-value">¥{{ formatAmount(pendingCommissionAmount) }}</div>
         <div class="alert-hint">下月发放 · 提前预留现金</div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 商机漏斗摘要 -->
-    <el-card v-if="funnelActiveCount > 0" class="alert-card" shadow="never">
+    <UCard v-if="funnelActiveCount > 0" class="alert-card" shadow="never">
       <template #header>
         <div class="card-header">
  <span> 商机漏斗摘要</span>
-          <el-tag type="info" size="small">{{ funnelActiveCount }} 活跃</el-tag>
+          <CompatTag type="info" size="small">{{ funnelActiveCount }} 活跃</CompatTag>
         </div>
       </template>
       <div class="alert-content">
         <div class="alert-value">¥{{ formatAmount(funnelExpectedValue) }} <span class="alert-sub">加权预期</span></div>
         <div class="alert-hint">总 pipeline ¥{{ formatAmount(funnelTotalValue) }} 预估</div>
-        <el-button type="info" plain size="small" @click="gotoFunnel">
+        <CompatButton type="info" plain size="small" @click="gotoFunnel">
           查看商机漏斗 →
-        </el-button>
+        </CompatButton>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- Sprint 10 Loop 4 — 审批闭环 panel (付款/开票/调价/采购/销售订单 通用) -->
-    <el-card class="approval-card" shadow="never" data-testid="approval-loop-panel">
+    <UCard class="approval-card" data-testid="approval-loop-panel">
       <template #header>
         <div class="card-header">
  <span> 待我审批</span>
           <div>
-            <el-tag :type="approvalPendingCount > 0 ? 'warning' : 'info'" size="small">
+            <CompatTag :type="approvalPendingCount > 0 ? 'warning' : 'info'" size="small">
               {{ approvalPendingCount }} 项待审
-            </el-tag>
-            <el-button
+            </CompatTag>
+            <CompatButton
               size="small"
               type="primary"
               link
@@ -225,18 +225,18 @@
               @click="loadPendingApprovals"
               data-testid="approval-refresh-btn">
  刷新
-            </el-button>
+            </CompatButton>
           </div>
         </div>
       </template>
 
       <!-- 空 / 加载状态 (R5 dead-end nav fix) -->
       <div v-if="approvalLoading" class="approval-empty">
-        <el-icon class="is-loading"><Loading /></el-icon>
+        <CompatIcon class="is-loading"><Loading /></CompatIcon>
         正在查询待审清单...
       </div>
       <div v-else-if="approvalError" class="approval-empty">
-        <el-alert
+        <CompatAlert
           :title="approvalError"
           type="error"
           show-icon
@@ -249,56 +249,56 @@
       </div>
 
       <!-- 待审列表 (Rule 2 context: 必带 businessSummary / nodeLabel / initiator) -->
-      <el-table
+      <CompatTable
         v-else
         :data="approvalPendingItems"
         size="small"
         stripe
         data-testid="approval-pending-table">
-        <el-table-column prop="businessSummary" label="单据" min-width="220">
+        <CompatTableColumn prop="businessSummary" label="单据" min-width="220">
           <template #default="scope">
-            <el-tag size="small" type="info">{{ scope.row.moduleCode }}</el-tag>
+            <CompatTag size="small" type="info">{{ scope.row.moduleCode }}</CompatTag>
             <span class="business-summary" style="margin-left: 6px;">
               {{ scope.row.businessSummary }}
             </span>
           </template>
-        </el-table-column>
-        <el-table-column prop="currentNodeLabel" label="当前节点" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn prop="currentNodeLabel" label="当前节点" width="120">
           <template #default="scope">
-            <el-tag type="warning" size="small">{{ scope.row.currentNodeLabel || '审批中' }}</el-tag>
+            <CompatTag type="warning" size="small">{{ scope.row.currentNodeLabel || '审批中' }}</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="initiatedByUsername" label="发起人" width="100">
+        </CompatTableColumn>
+        <CompatTableColumn prop="initiatedByUsername" label="发起人" width="100">
           <template #default="scope">
             {{ scope.row.initiatedByUsername || '系统' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="initiatedAt" label="发起时间" width="140" />
-        <el-table-column label="操作" width="200" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="initiatedAt" label="发起时间" width="140" />
+        <CompatTableColumn label="操作" width="200" fixed="right">
           <template #default="scope">
-            <el-button
+            <CompatButton
               size="small"
               type="success"
               :disabled="!canAct"
               @click="openApprovalDialog(scope.row, 'APPROVE')"
               data-testid="approval-approve-btn">
               批准
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               size="small"
               type="danger"
               :disabled="!canAct"
               @click="openApprovalDialog(scope.row, 'REJECT')"
               data-testid="approval-reject-btn">
               拒绝
-            </el-button>
+            </CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- Approval Dialog (Fool-proof R1 confirm + R2 context + R3 dropdown reason) -->
-    <el-dialog
+    <CompatDialog
       v-model="approvalDialogVisible"
       :title="approvalDialogTitle"
       width="540px"
@@ -306,25 +306,25 @@
       data-testid="approval-dialog">
       <div v-if="approvalDialogTarget">
         <!-- R2: context display 单据 + 当前节点 + 发起人 -->
-        <el-descriptions :column="1" border size="small">
-          <el-descriptions-item label="业务模块">
-            <el-tag size="small" type="info">{{ approvalDialogTarget.moduleCode }}</el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="单据">
+        <CompatDescriptions :column="1" border size="small">
+          <CompatDescriptionsItem label="业务模块">
+            <CompatTag size="small" type="info">{{ approvalDialogTarget.moduleCode }}</CompatTag>
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="单据">
             {{ approvalDialogTarget.businessSummary }}
-          </el-descriptions-item>
-          <el-descriptions-item label="当前节点">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="当前节点">
             {{ approvalDialogTarget.currentNodeLabel || '审批中' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="发起人">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="发起人">
             {{ approvalDialogTarget.initiatedByUsername || '系统' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="发起时间">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="发起时间">
             {{ approvalDialogTarget.initiatedAt }}
-          </el-descriptions-item>
-        </el-descriptions>
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
 
-        <el-alert
+        <CompatAlert
           v-if="approvalPreview"
           type="warning"
           :closable="false"
@@ -333,72 +333,73 @@
           :title="approvalPreview.message || t('common.financeApproval.previewFallbackTitle')"
           data-testid="approval-preview-panel" />
 
-        <el-divider />
+        <CompatDivider />
 
         <!-- R3: reason dropdown enum + "其他" → textarea -->
-        <el-form
+        <CompatForm
           :model="approvalForm"
           :disabled="!!approvalPreview || approvalSubmitting"
           label-width="90px"
           size="small"
           style="margin-top: 8px;">
-          <el-form-item label="决定">
-            <el-radio-group v-model="approvalForm.action" data-testid="approval-action-radio">
- <el-radio value="APPROVE"> 批准</el-radio>
- <el-radio value="REJECT"> 拒绝</el-radio>
-            </el-radio-group>
-          </el-form-item>
+          <CompatFormItem label="决定">
+            <CompatRadioGroup v-model="approvalForm.action" data-testid="approval-action-radio">
+ <CompatRadio value="APPROVE"> 批准</CompatRadio>
+ <CompatRadio value="REJECT"> 拒绝</CompatRadio>
+            </CompatRadioGroup>
+          </CompatFormItem>
 
-          <el-form-item label="原因">
-            <el-select
+          <CompatFormItem label="原因">
+            <CompatSelect
               v-model="approvalForm.reasonOption"
               placeholder="选择审批意见模板"
               style="width: 100%;"
               data-testid="approval-reason-select">
-              <el-option-group v-if="approvalForm.action === 'APPROVE'" label="批准理由">
-                <el-option label="符合预算 / 流程合规" value="符合预算 / 流程合规" />
-                <el-option label="紧急业务 / 优先处理" value="紧急业务 / 优先处理" />
-                <el-option label="审核无异常" value="审核无异常" />
-                <el-option label="其他 (自定义)" value="OTHER" />
-              </el-option-group>
-              <el-option-group v-else label="拒绝原因">
-                <el-option label="金额超限 / 预算不足" value="金额超限 / 预算不足" />
-                <el-option label="资料不完整 / 缺凭证" value="资料不完整 / 缺凭证" />
-                <el-option label="供应商资质问题" value="供应商资质问题" />
-                <el-option label="单据信息有误" value="单据信息有误" />
-                <el-option label="其他 (自定义)" value="OTHER" />
-              </el-option-group>
-            </el-select>
-          </el-form-item>
+              <CompatOptionGroup v-if="approvalForm.action === 'APPROVE'" label="批准理由">
+                <CompatOption label="符合预算 / 流程合规" value="符合预算 / 流程合规" />
+                <CompatOption label="紧急业务 / 优先处理" value="紧急业务 / 优先处理" />
+                <CompatOption label="审核无异常" value="审核无异常" />
+                <CompatOption label="其他 (自定义)" value="OTHER" />
+              </CompatOptionGroup>
+              <CompatOptionGroup v-else label="拒绝原因">
+                <CompatOption label="金额超限 / 预算不足" value="金额超限 / 预算不足" />
+                <CompatOption label="资料不完整 / 缺凭证" value="资料不完整 / 缺凭证" />
+                <CompatOption label="供应商资质问题" value="供应商资质问题" />
+                <CompatOption label="单据信息有误" value="单据信息有误" />
+                <CompatOption label="其他 (自定义)" value="OTHER" />
+              </CompatOptionGroup>
+            </CompatSelect>
+          </CompatFormItem>
 
-          <el-form-item v-if="approvalForm.reasonOption === 'OTHER'" label="备注">
-            <el-input
+          <CompatFormItem v-if="approvalForm.reasonOption === 'OTHER'" label="备注">
+            <CompatInput
               v-model="approvalForm.notes"
               type="textarea"
               :rows="2"
               placeholder="请补充审批理由"
               data-testid="approval-notes-textarea" />
-          </el-form-item>
-        </el-form>
+          </CompatFormItem>
+        </CompatForm>
       </div>
 
       <template #footer>
-        <el-button v-if="approvalPreview" :disabled="approvalSubmitting" @click="approvalPreview = null" data-testid="approval-preview-back-btn">{{ t('common.financeApproval.back') }}</el-button>
-        <el-button :disabled="approvalSubmitting" @click="approvalDialogVisible = false">取消</el-button>
-        <el-button
+        <CompatButton v-if="approvalPreview" :disabled="approvalSubmitting" @click="approvalPreview = null" data-testid="approval-preview-back-btn">{{ t('common.financeApproval.back') }}</CompatButton>
+        <CompatButton :disabled="approvalSubmitting" @click="approvalDialogVisible = false">取消</CompatButton>
+        <CompatButton
           :type="approvalForm.action === 'APPROVE' ? 'success' : 'danger'"
           :loading="approvalSubmitting"
           :disabled="!isApprovalFormValid || !canAct"
           @click="submitApproval"
           data-testid="approval-submit-btn">
           {{ approvalPreview ? (approvalForm.action === 'APPROVE' ? t('common.financeApproval.confirmApprove') : t('common.financeApproval.confirmReject')) : t('common.financeApproval.next') }}
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </DigitalEmployeeFrame>
 </template>
 
 <script setup lang="ts">
+import { CompatAlert, CompatButton, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatDivider, CompatForm, CompatFormItem, CompatIcon, CompatInput, CompatOption, CompatOptionGroup, CompatRadio, CompatRadioGroup, CompatSelect, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
 import { ref, computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
@@ -1024,7 +1025,7 @@ watch([() => props.employeeNavigationPending, factoryId, actorId, actorRole, () 
   align-items: flex-start;
 }
 
-.chat-input .el-input {
+.chat-input > :first-child {
   flex: 1;
 }
 
@@ -1103,7 +1104,7 @@ watch([() => props.employeeNavigationPending, factoryId, actorId, actorRole, () 
   gap: 12px;
 }
 
-.reports-grid .el-button {
+.reports-grid :deep(button) {
   height: 60px;
   font-size: 16px;
 }

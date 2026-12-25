@@ -27,11 +27,20 @@ const DatePicker = defineComponent({
   emits: ['update:modelValue'],
   template: '<input type="date" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
 });
+const Pass = defineComponent({ template: '<div><slot /></div>' });
 const mountPage = (component: typeof Sales, extra = {}) => shallowMount(component, {
   props: { digitalEmployee: true, employeeNavigationPending: true, ...extra },
   global: {
     stubs: {
-      DigitalEmployeeFrame: Frame, DigitalEmployeeConversation: Conversation, UButton: Button,
+      DigitalEmployeeFrame: Frame, DigitalEmployeeConversation: Conversation, UButton: Button, UCard: Card,
+      CompatButton: Button, CompatDialog: Dialog, CompatDatePicker: DatePicker,
+      CompatForm: Pass, CompatFormItem: Pass, CompatAlert: Pass, CompatTag: Pass,
+      CompatInput: Pass, CompatInputNumber: Pass, CompatSelect: Pass, CompatOption: Pass,
+      CompatCheckbox: Pass, CompatText: Pass, CompatLink: Pass, CompatIcon: Pass,
+      CompatEmpty: Pass, CompatResult: Pass, CompatRow: Pass, CompatCol: Pass,
+      CompatDescriptions: Pass, CompatDescriptionsItem: Pass, CompatDivider: Pass,
+      CompatRadio: Pass, CompatRadioGroup: Pass, CompatOptionGroup: Pass,
+      CompatTable: defineComponent({ template: '<div />' }), CompatTableColumn: defineComponent({ template: '<div />' }),
       ElButton: Button, ElCard: Card, ElDialog: Dialog, ElDatePicker: DatePicker,
       ElTable: defineComponent({ template: '<div />' }), ElTableColumn: defineComponent({ template: '<div />' }),
     },

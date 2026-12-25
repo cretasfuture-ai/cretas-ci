@@ -484,7 +484,7 @@ onMounted(() => {
       </CompatForm>
     </UCard>
 
-    <el-card v-if="ecnDetail" style="margin-top: 12px" v-loading="loading">
+    <UCard v-if="ecnDetail" style="margin-top: 12px" v-loading="loading">
       <template #header>
         <div class="header">
           <span>{{ ecnDetail.ecnNumber }} — {{ ecnDetail.title }}</span>
@@ -537,7 +537,7 @@ onMounted(() => {
           {{ t('production.bom_ecnlist.action_cfe4caa9d50d') }}
         </CompatButton>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- Sprint 6 W4-C — Impact report dialog -->
     <CompatDialog

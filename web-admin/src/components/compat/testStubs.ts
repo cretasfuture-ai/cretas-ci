@@ -20,8 +20,8 @@ export const nuxtPilotStubs = {
     template: '<textarea :value="modelValue" :rows="rows" :disabled="disabled" :readonly="readonly" @input="$emit(\'update:modelValue\', $event.target.value)" />',
   },
   UInputNumber: {
-    props: ['modelValue', 'disabled', 'readonly', 'formatOptions'], emits: ['update:modelValue'],
-    template: '<input type="number" :disabled="disabled" :readonly="readonly" :value="modelValue == null ? \'\' : formatOptions?.minimumFractionDigits == null ? modelValue : modelValue.toFixed(formatOptions.minimumFractionDigits)" @input="$emit(\'update:modelValue\', $event.target.value === \'\' ? undefined : Number($event.target.value))" />',
+    props: ['modelValue', 'disabled', 'readonly', 'formatOptions', 'min', 'max'], emits: ['update:modelValue'],
+    template: '<input type="number" :disabled="disabled" :readonly="readonly" :aria-valuemin="min" :aria-valuemax="max" :value="modelValue == null ? \'\' : formatOptions?.minimumFractionDigits == null ? modelValue : modelValue.toFixed(formatOptions.minimumFractionDigits)" @input="$emit(\'update:modelValue\', $event.target.value === \'\' ? undefined : Number($event.target.value))" />',
   },
   UTabs: {
     props: ['items', 'modelValue'], emits: ['update:modelValue'],
@@ -64,7 +64,7 @@ export const nuxtPilotStubs = {
   },
   UPagination: true,
   USelect: true,
-  UAlert: { props: ['title', 'description'], template: '<div class="alert" role="alert"><slot name="title">{{ title }}</slot><slot name="description">{{ description }}</slot></div>' },
+  UAlert: { props: ['title', 'description'], template: '<div class="alert" role="alert"><span v-if="title || $slots.title" class="compat-alert-title"><slot name="title">{{ title }}</slot></span><slot name="description">{{ description }}</slot><slot name="actions" /></div>' },
   UModal: {
     props: ['open', 'title'], template: '<div class="dialog-stub" role="dialog" :data-title="title" v-if="open"><slot name="content" /></div>',
   },

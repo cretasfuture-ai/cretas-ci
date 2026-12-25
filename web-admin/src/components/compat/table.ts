@@ -47,10 +47,12 @@ export const TableAdapter = defineComponent({
     'selection-change': (_rows: Row[]) => true,
     'row-click': (_row: Row, _column: undefined, _event: Event) => true,
     'current-change': (_current: Row | undefined, _previous: Row | undefined) => true,
+    'expand-change': (_row: Row, _expandedRows: Row[]) => true,
   },
   setup(props, { slots, attrs, emit, expose }) {
     const { t } = useT();
     const selected = ref<Set<string>>(new Set());
+    const expandedKeys = ref<Set<string>>(new Set());
     const current = ref<Row>();
     const keyFor = (row: Row, index: number) => String(typeof props.rowKey === 'function' ? props.rowKey(row as never)
       : props.rowKey ? fieldValue(row, props.rowKey) ?? index : index);
@@ -80,6 +82,7 @@ export const TableAdapter = defineComponent({
       const keys = new Set(rows.map(keyFor));
       if (props.clearSelectionOnDataChange) clearSelection();
       else setSelection(new Set([...selected.value].filter(key => props.rowKey && keys.has(key))));
+      expandedKeys.value = new Set([...expandedKeys.value].filter(key => props.rowKey && keys.has(key)));
       if (current.value && !rows.includes(current.value)) setCurrentRow();
     });
     expose({ clearSelection, getSelectionRows, toggleRowSelection, setCurrentRow });
@@ -140,7 +143,16 @@ export const TableAdapter = defineComponent({
               class: 'inline-flex size-7 cursor-pointer items-center justify-center rounded hover:bg-elevated',
               'aria-expanded': row.getIsExpanded(),
               'aria-label': t(row.getIsExpanded() ? 'common.compatTable.collapse' : 'common.compatTable.expand'),
-              onClick: (event: Event) => { event.stopPropagation(); row.toggleExpanded(); },
+              onClick: (event: Event) => {
+                event.stopPropagation();
+                const nextExpanded = !row.getIsExpanded();
+                row.toggleExpanded();
+                const nextKeys = new Set(expandedKeys.value);
+                if (nextExpanded) nextKeys.add(row.id);
+                else nextKeys.delete(row.id);
+                expandedKeys.value = nextKeys;
+                emit('expand-change', row.original, props.data.filter((item, itemIndex) => nextKeys.has(keyFor(item, itemIndex))));
+              },
             }, row.getIsExpanded() ? '⌄' : '›');
             if (column.type === 'index') return typeof column.index === 'function' ? column.index(row.index) : row.index + (column.index ?? 1);
             if (column.type === 'selection') return h(CompatSelectionCheckbox, {

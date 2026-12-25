@@ -35,14 +35,14 @@
         
       </div>
       <div class="header-actions">
-        <el-button :loading="loading" :icon="Refresh" @click="triggerWeeklyPlan">
+        <CompatButton :loading="loading" :icon="Refresh" @click="triggerWeeklyPlan">
           重新加载
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <!-- AI Chat 输入区 -->
-    <el-card v-if="!digitalEmployee" class="chat-card" shadow="never">
+    <UCard v-if="!digitalEmployee" class="chat-card">
       <template #header>
         <div class="card-header">
  <span> 与 AI 对话</span>
@@ -50,33 +50,33 @@
         </div>
       </template>
       <div class="chat-input">
-        <el-input
+        <CompatInput
           v-model="userInput"
           type="textarea"
           :rows="2"
           placeholder="例如: 下周采购什么? / 价格历史 / 供应商交期"
           @keydown.enter.ctrl="sendQuery()"
         />
-        <el-button
+        <CompatButton
           type="primary"
           :loading="loading"
           :disabled="!userInput.trim()"
           @click="sendQuery()">
           发送 (Ctrl+Enter)
-        </el-button>
+        </CompatButton>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 加载中提示 -->
-    <el-card v-if="loading && !digitalEmployee" class="loading-card" shadow="never">
+    <UCard v-if="loading && !digitalEmployee" class="loading-card">
       <div class="loading-content">
-        <el-icon class="is-loading"><Loading /></el-icon>
+        <CompatIcon class="is-loading"><Loading /></CompatIcon>
         <span>{{ digitalEmployee ? "正在核对当前企业的业务记录，请稍候…" : "AI 正在聚合 5 品类预警 (低库存 + 销售预测), 预计 3-5 秒..." }}</span>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 错误显示 -->
-    <el-alert
+    <CompatAlert
       v-if="errorMessage && !digitalEmployee"
       :title="errorMessage"
       type="error"
@@ -85,7 +85,7 @@
       class="error-alert" />
 
     <!-- AI 输出 -->
-    <el-card v-if="formattedText && !digitalEmployee" class="result-card" shadow="never">
+    <UCard v-if="formattedText && !digitalEmployee" class="result-card">
       <template #header>
         <div class="card-header">
  <span> {{ resultTitle }}</span>
@@ -95,168 +95,168 @@
         </div>
       </template>
       <div class="formatted-output">{{ formattedText }}</div>
-    </el-card>
+    </UCard>
 
     <!-- 低库存清单 (主表 — R1 max 灵魂: 直接显缺口 + 推荐补货) -->
-    <el-card v-if="lowStockRows.length > 0" class="low-stock-card" shadow="never">
+    <UCard v-if="lowStockRows.length > 0" class="low-stock-card" shadow="never">
       <template #header>
         <div class="card-header">
  <span> 低库存清单 ({{ lowStockRows.length }})</span>
           <span class="header-hint">{{ digitalEmployee ? '按安全库存核对，补货请到采购订单办理' : '已附推荐补货量, 一键创建请购单' }}</span>
         </div>
       </template>
-      <el-table
+      <CompatTable
         :data="lowStockRows"
         size="small"
         style="width: 100%">
-        <el-table-column prop="materialName" label="物料名" min-width="160">
+        <CompatTableColumn prop="materialName" label="物料名" min-width="160">
           <template #default="{ row }">
             <span>{{ row.materialName }}</span>
-            <el-tag v-if="row.category" size="small" type="info" class="spec-tag">
+            <CompatTag v-if="row.category" size="small" type="info" class="spec-tag">
               {{ row.category }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="当前库存" width="100" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="当前库存" width="100" align="right">
           <template #default="{ row }">
             {{ formatQty(row.currentStock) }}{{ row.unit }}
           </template>
-        </el-table-column>
-        <el-table-column label="安全库存" width="100" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="安全库存" width="100" align="right">
           <template #default="{ row }">
             {{ formatQty(row.safetyStock) }}{{ row.unit }}
           </template>
-        </el-table-column>
-        <el-table-column label="缺口" width="100" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="缺口" width="100" align="right">
           <template #default="{ row }">
-            <el-tag type="danger" effect="plain" size="small">
+            <CompatTag type="danger" effect="plain" size="small">
               {{ formatQty(row.gap) }}{{ row.unit }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="建议补货" width="120" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="建议补货" width="120" align="right">
           <template #default="{ row }">
-            <el-tag type="warning" effect="plain" size="small">
+            <CompatTag type="warning" effect="plain" size="small">
               {{ digitalEmployee && row.recommendedReplenishQty == null ? '未提供' : formatQty(row.recommendedReplenishQty) + (row.unit || '') }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column v-if="!wholesaleMode" label="预测下周用量" width="140" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn v-if="!wholesaleMode" label="预测下周用量" width="140" align="right">
           <template #default="{ row }">
-            <el-text v-if="forecastByMaterial[row.materialTypeId]" size="small" type="info">
+            <CompatText v-if="forecastByMaterial[row.materialTypeId]" size="small" type="info">
               {{ formatQty(forecastByMaterial[row.materialTypeId]) }}{{ row.unit }}
-            </el-text>
-            <el-text v-else size="small" type="info">—</el-text>
+            </CompatText>
+            <CompatText v-else size="small" type="info">—</CompatText>
           </template>
-        </el-table-column>
-        <el-table-column v-if="!wholesaleMode" label="价格趋势" width="140">
+        </CompatTableColumn>
+        <CompatTableColumn v-if="!wholesaleMode" label="价格趋势" width="140">
           <template #default="{ row }">
             <PriceMiniChart :data="priceTrendByMaterial[row.materialTypeId] || []" />
           </template>
-        </el-table-column>
-        <el-table-column v-if="showNativeActions" label="操作" width="240" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn v-if="showNativeActions" label="操作" width="240" fixed="right">
           <template #default="{ row }">
-            <el-button v-if="showNativeActions" size="small" type="primary" @click="openRequisitionDialog(row)">
+            <CompatButton v-if="showNativeActions" size="small" type="primary" @click="openRequisitionDialog(row)">
               一键请购
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               size="small"
               type="warning"
               data-testid="loop3-procurement-create-btn"
               v-if="showNativeActions"
               @click="openProcurementDialog(row)">
               一键采购下单
-            </el-button>
+            </CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- 销售预测侧栏 -->
-    <el-card v-if="forecastRows.length > 0" class="forecast-card" shadow="never">
+    <UCard v-if="forecastRows.length > 0" class="forecast-card" shadow="never">
       <template #header>
         <div class="card-header">
  <span> 7 天销售预测 ({{ forecastRows.length }})</span>
           <span class="header-hint">最近 14 天 AVG × 7 × 1.1 buffer</span>
         </div>
       </template>
-      <el-table :data="forecastRows" size="small" style="width: 100%">
-        <el-table-column prop="productName" label="产品" min-width="160" />
-        <el-table-column label="过去 14 天" width="120" align="right">
+      <CompatTable :data="forecastRows" size="small" style="width: 100%">
+        <CompatTableColumn prop="productName" label="产品" min-width="160" />
+        <CompatTableColumn label="过去 14 天" width="120" align="right">
           <template #default="{ row }">
             {{ formatQty(row.last14dTotal) }}{{ row.unit }}
           </template>
-        </el-table-column>
-        <el-table-column label="日均" width="100" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="日均" width="100" align="right">
           <template #default="{ row }">
             {{ formatQty(row.dailyAvg) }}{{ row.unit }}
           </template>
-        </el-table-column>
-        <el-table-column label="预测 7 天" width="140" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="预测 7 天" width="140" align="right">
           <template #default="{ row }">
-            <el-tag type="primary" effect="plain" size="small">
+            <CompatTag type="primary" effect="plain" size="small">
               {{ formatQty(row.predicted7DayDemand) }}{{ row.unit }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- ===== 一键请购 Dialog (R1+R2 灵魂) ===== -->
-    <el-dialog
+    <CompatDialog
       v-model="requisitionDialog.visible"
       :title="requisitionDialogTitle"
       width="640px"
       @close="resetRequisitionDialog">
-      <el-form :model="requisitionDialog.form" label-width="120px">
-        <el-form-item label="物料">
-          <el-input :value="requisitionDialog.row?.materialName || ''" disabled />
-        </el-form-item>
-        <el-form-item label="物料编码">
-          <el-input :value="requisitionDialog.row?.materialCode || ''" disabled />
-        </el-form-item>
-        <el-form-item label="当前库存">
-          <el-text>
+      <CompatForm :model="requisitionDialog.form" label-width="120px">
+        <CompatFormItem label="物料">
+          <CompatInput :value="requisitionDialog.row?.materialName || ''" disabled />
+        </CompatFormItem>
+        <CompatFormItem label="物料编码">
+          <CompatInput :value="requisitionDialog.row?.materialCode || ''" disabled />
+        </CompatFormItem>
+        <CompatFormItem label="当前库存">
+          <CompatText>
             {{ formatQty(requisitionDialog.row?.currentStock) }}{{ requisitionDialog.row?.unit }}
             / 安全 {{ formatQty(requisitionDialog.row?.safetyStock) }}{{ requisitionDialog.row?.unit }}
             (缺 {{ formatQty(requisitionDialog.row?.gap) }}{{ requisitionDialog.row?.unit }})
-          </el-text>
-        </el-form-item>
-        <el-form-item label="请购数量" required>
-          <el-input-number
+          </CompatText>
+        </CompatFormItem>
+        <CompatFormItem label="请购数量" required>
+          <CompatInputNumber
             v-model="requisitionDialog.form.quantity"
             :min="0.01"
             :precision="2"
             :step="1"
             placeholder="输入请购数量"
             style="width: 220px" />
-          <el-text size="small" class="form-hint">
+          <CompatText size="small" class="form-hint">
             {{ requisitionDialog.row?.unit || '' }} (建议 {{ formatQty(requisitionDialog.row?.recommendedReplenishQty) }})
-          </el-text>
-        </el-form-item>
-        <el-form-item label="期望到货日" required>
-          <el-date-picker
+          </CompatText>
+        </CompatFormItem>
+        <CompatFormItem label="期望到货日" required>
+          <CompatDatePicker
             v-model="requisitionDialog.form.expectedDeliveryDate"
             type="date"
             placeholder="选择期望到货日"
             value-format="YYYY-MM-DD"
             :disabled-date="disablePastDates"
             style="width: 220px" />
-        </el-form-item>
-        <el-form-item label="建议供应商">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="建议供应商">
+          <CompatInput
             v-model="requisitionDialog.form.supplierId"
             placeholder="(可选) 供应商 ID — 留空仅建议不绑定"
             style="width: 320px" />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput
             v-model="requisitionDialog.form.notes"
             placeholder="(可选) 例如: 低库存补货 / 客户大单备料"
             maxlength="200"
             show-word-limit />
-        </el-form-item>
-        <el-alert
+        </CompatFormItem>
+        <CompatAlert
           v-if="requisitionDialog.preview"
           :type="previewAlertType(requisitionDialog.preview)"
           :closable="false"
@@ -270,7 +270,7 @@
               <p v-if="requisitionDialog.preview.estimatedBudget != null" class="preview-line">
  预算 ¥{{ formatQty(requisitionDialog.preview.estimatedBudget) }}
                 (按 ¥{{ formatQty(requisitionDialog.preview.estimatedUnitPrice) }}/单位)
-                <el-text size="small" type="info">— {{ requisitionDialog.preview.priceSource }}</el-text>
+                <CompatText size="small" type="info">— {{ requisitionDialog.preview.priceSource }}</CompatText>
               </p>
               <p v-if="requisitionDialog.preview.supplierName" class="preview-line">
  建议供应商: {{ requisitionDialog.preview.supplierName }}
@@ -281,63 +281,63 @@
               </p>
             </div>
           </template>
-        </el-alert>
-      </el-form>
+        </CompatAlert>
+      </CompatForm>
       <template #footer>
-        <el-button @click="requisitionDialog.visible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="requisitionDialog.visible = false">取消</CompatButton>
+        <CompatButton
           :loading="requisitionDialog.previewing"
           :disabled="!canPreviewRequisition"
           @click="previewRequisition">
           预览
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           type="primary"
           :loading="requisitionDialog.submitting"
           :disabled="!requisitionDialog.canSubmit"
           @click="executeRequisition">
           确认提交
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- ===== Sprint 10 Loop 3 — 一键采购下单 Dialog ===== -->
-    <el-dialog
+    <CompatDialog
       v-model="procurementDialog.visible"
       :title="procurementDialogTitle"
       width="680px"
       data-testid="loop3-procurement-dialog"
       @close="resetProcurementDialog">
-      <el-form :model="procurementDialog.form" label-width="120px">
-        <el-form-item label="物料 (R2 context)">
-          <el-input :value="procurementDialog.row?.materialName || ''" disabled />
-          <el-text size="small" class="form-hint">
+      <CompatForm :model="procurementDialog.form" label-width="120px">
+        <CompatFormItem label="物料 (R2 context)">
+          <CompatInput :value="procurementDialog.row?.materialName || ''" disabled />
+          <CompatText size="small" class="form-hint">
             编码 {{ procurementDialog.row?.materialCode || procurementDialog.row?.materialTypeId }}
-          </el-text>
-        </el-form-item>
-        <el-form-item label="当前库存">
-          <el-text>
+          </CompatText>
+        </CompatFormItem>
+        <CompatFormItem label="当前库存">
+          <CompatText>
             {{ formatQty(procurementDialog.row?.currentStock) }}{{ procurementDialog.row?.unit }}
             / 安全 {{ formatQty(procurementDialog.row?.safetyStock) }}{{ procurementDialog.row?.unit }}
             (缺 {{ formatQty(procurementDialog.row?.gap) }}{{ procurementDialog.row?.unit }})
-          </el-text>
-        </el-form-item>
-        <el-form-item label="推荐供应商" required>
-          <el-select
+          </CompatText>
+        </CompatFormItem>
+        <CompatFormItem label="推荐供应商" required>
+          <CompatSelect
             v-model="procurementDialog.form.supplierId"
             placeholder="请选择供应商 (Top 3 ranked by last-PO + price)"
             style="width: 100%"
             data-testid="loop3-supplier-select"
             @change="onSupplierChange">
-            <el-option
+            <CompatOption
               v-for="s in procurementDialog.suppliers"
               :key="s.supplierId"
               :label="`${s.supplierName}${s.recommendReason ? ' — ' + s.recommendReason : ''}${s.deliveryDays ? ' (交期 ' + s.deliveryDays + 'd)' : ''}`"
               :value="s.supplierId" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="采购数量" required>
-          <el-input-number
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="采购数量" required>
+          <CompatInputNumber
             v-model="procurementDialog.form.quantity"
             :min="0.01"
             :max="procurementDialog.maxQuantity || undefined"
@@ -346,30 +346,30 @@
             placeholder="输入采购数量"
             data-testid="loop3-quantity-input"
             style="width: 220px" />
-          <el-text size="small" class="form-hint">
+          <CompatText size="small" class="form-hint">
             {{ procurementDialog.row?.unit || '' }}
             <span v-if="procurementDialog.maxQuantity">
               — 上限 {{ formatQty(procurementDialog.maxQuantity) }} (月均 × 3)
             </span>
-          </el-text>
-        </el-form-item>
-        <el-form-item label="期望到货日">
-          <el-date-picker
+          </CompatText>
+        </CompatFormItem>
+        <CompatFormItem label="期望到货日">
+          <CompatDatePicker
             v-model="procurementDialog.form.expectedDeliveryDate"
             type="date"
             placeholder="可选 — 默认下单后 7 天"
             value-format="YYYY-MM-DD"
             :disabled-date="disablePastDates"
             style="width: 220px" />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput
             v-model="procurementDialog.form.remark"
             placeholder="(可选) 例如: 低库存补货"
             maxlength="200"
             show-word-limit />
-        </el-form-item>
-        <el-alert
+        </CompatFormItem>
+        <CompatAlert
           v-if="procurementDialog.preview"
           :type="procurementPreviewAlertType(procurementDialog.preview)"
           :closable="false"
@@ -383,15 +383,15 @@
             <div v-if="procurementDialog.preview.canDo">
               <p v-if="procurementDialog.preview.estimatedBudget != null" class="preview-line">
  预算 ¥{{ formatQty(procurementDialog.preview.estimatedBudget) }}
-                <el-text v-if="procurementDialog.preview.estimatedUnitPrice" size="small" type="info">
+                <CompatText v-if="procurementDialog.preview.estimatedUnitPrice" size="small" type="info">
                   (¥{{ formatQty(procurementDialog.preview.estimatedUnitPrice) }}/单位 × {{ formatQty(procurementDialog.form.quantity) }})
-                </el-text>
+                </CompatText>
               </p>
               <p v-if="procurementDialog.preview.supplierName" class="preview-line">
  供应商: {{ procurementDialog.preview.supplierName }}
-                <el-text v-if="procurementDialog.preview.supplierDeliveryDays" size="small" type="info">
+                <CompatText v-if="procurementDialog.preview.supplierDeliveryDays" size="small" type="info">
                   — 主数据交期 {{ procurementDialog.preview.supplierDeliveryDays }} 天
-                </el-text>
+                </CompatText>
               </p>
               <p v-if="procurementDialog.preview.monthlyAvgUsage" class="preview-line">
  月均用量 {{ formatQty(procurementDialog.preview.monthlyAvgUsage) }}{{ procurementDialog.row?.unit }}
@@ -403,38 +403,39 @@
             </div>
             <div v-else>
               <p v-if="procurementDialog.preview.nextActionUrl" class="preview-line">
-                <el-link type="primary" underline="hover" @click="gotoPreviewNextAction(procurementDialog.preview.nextActionUrl)">
+                <CompatLink type="primary" underline="hover" @click="gotoPreviewNextAction(procurementDialog.preview.nextActionUrl)">
                   前往: {{ procurementDialog.preview.nextActionUrl }}
-                </el-link>
+                </CompatLink>
               </p>
             </div>
           </template>
-        </el-alert>
-      </el-form>
+        </CompatAlert>
+      </CompatForm>
       <template #footer>
-        <el-button @click="procurementDialog.visible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="procurementDialog.visible = false">取消</CompatButton>
+        <CompatButton
           :loading="procurementDialog.previewing"
           :disabled="!canPreviewProcurement"
           data-testid="loop3-preview-btn"
           @click="previewProcurement">
           预览
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           type="primary"
           :loading="procurementDialog.submitting"
           :disabled="!procurementDialog.canSubmit"
           data-testid="loop3-submit-btn"
           @click="executeProcurement">
           确认提交
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
     </DigitalEmployeeFrame>
   </div>
 </template>
 
 <script setup lang="ts">
+import { CompatAlert, CompatButton, CompatDatePicker, CompatDialog, CompatForm, CompatFormItem, CompatIcon, CompatInput, CompatInputNumber, CompatLink, CompatOption, CompatSelect, CompatTable, CompatTableColumn, CompatTag, CompatText } from '@/components/compat';
 import DigitalEmployeeFrame from '@/components/workdesk/DigitalEmployeeFrame.vue';
 import DigitalEmployeeConversation from '@/components/workdesk/DigitalEmployeeConversation.vue';
 import { useWorkdeskIntent } from '@/composables/useWorkdeskIntent';
@@ -1272,7 +1273,7 @@ watch(showNativeActions, (allowed) => {
   align-items: flex-start;
 }
 
-.chat-input .el-input {
+.chat-input > :first-child {
   flex: 1;
 }
 

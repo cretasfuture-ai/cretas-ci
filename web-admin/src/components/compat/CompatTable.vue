@@ -11,6 +11,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'selection-change': [rows: T[]]; 'row-click': [row: T, column: undefined, event: Event];
   'current-change': [current: T | undefined, previous: T | undefined];
+  'expand-change': [row: T, expandedRows: T[]];
 }>();
 const table = ref<{
   clearSelection: () => void; getSelectionRows: () => T[];
@@ -34,7 +35,8 @@ defineExpose({
   <TableAdapter ref="table" v-bind="adapterProps()"
     @selection-change="rows => emit('selection-change', rows as T[])"
     @row-click="(row, column, event) => emit('row-click', row as T, column, event)"
-    @current-change="(current, previous) => emit('current-change', current as T | undefined, previous as T | undefined)">
+    @current-change="(current, previous) => emit('current-change', current as T | undefined, previous as T | undefined)"
+    @expand-change="(row, expandedRows) => emit('expand-change', row as T, expandedRows as T[])">
     <slot />
     <template v-if="$slots.empty" #empty><slot name="empty" /></template>
   </TableAdapter>

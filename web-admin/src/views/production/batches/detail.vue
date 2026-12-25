@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CompatAlert, CompatButton, CompatCheckbox, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatDrawer, CompatEmpty, CompatInput, CompatOption, CompatSelect, CompatSkeleton, CompatTable, CompatTableColumn, CompatTag, CompatText, CompatTooltip } from '@/components/compat';
+import { CompatAlert, CompatButton, CompatCheckbox, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatDrawer, CompatEmpty, CompatInput, CompatOption, CompatSelect, CompatSkeleton, CompatTable, CompatTableColumn, CompatTag, CompatText, CompatTimeline, CompatTimelineItem, CompatTooltip } from '@/components/compat';
 import { useCompatMessages } from '@/components/compat/messages';
 const { ElMessage, ElMessageBox } = useCompatMessages();
 
@@ -792,6 +792,16 @@ function galleryImageInitialIndex(url: string): number {
   return idx >= 0 ? idx : 0;
 }
 
+const imageLightboxOpen = ref(false);
+const imageLightboxUrls = ref<string[]>([]);
+const imageLightboxIndex = ref(0);
+function openImageLightbox(urls: string[], initialIndex: number) {
+  if (!urls.length) return;
+  imageLightboxUrls.value = urls;
+  imageLightboxIndex.value = Math.max(0, Math.min(initialIndex, urls.length - 1));
+  imageLightboxOpen.value = true;
+}
+
 function phaseLabel(phase: GalleryItem['phase']): string {
   if (phase === 'input') return t('production.batches_detail.text_21477bfd41fb');
   if (phase === 'output') return t('production.batches_detail.text_4c97f9db086d');
@@ -1333,14 +1343,12 @@ function goToReversalList() {
                             controls
                             preload="metadata"
                           />
-                          <el-image
+                          <img
                             v-else
                             :src="media.url"
-                            fit="cover"
-                            :preview-src-list="evidenceImageUrls(stepInputPhotos(row))"
-                            :initial-index="evidenceImageInitialIndex(stepInputPhotos(row), media.url)"
+                            alt=""
                             class="trad-thumb"
-                            preview-teleported
+                            @click="openImageLightbox(evidenceImageUrls(stepInputPhotos(row)), evidenceImageInitialIndex(stepInputPhotos(row), media.url))"
                           />
                           <!-- T161 annotation badge (label + note), only shown when present -->
                           <template v-if="stepInputPhotoAnnotations(row)[i]?.label || stepInputPhotoAnnotations(row)[i]?.note">
@@ -1378,14 +1386,12 @@ function goToReversalList() {
                             controls
                             preload="metadata"
                           />
-                          <el-image
+                          <img
                             v-else
                             :src="media.url"
-                            fit="cover"
-                            :preview-src-list="evidenceImageUrls(stepOutputPhotos(row))"
-                            :initial-index="evidenceImageInitialIndex(stepOutputPhotos(row), media.url)"
+                            alt=""
                             class="trad-thumb"
-                            preview-teleported
+                            @click="openImageLightbox(evidenceImageUrls(stepOutputPhotos(row)), evidenceImageInitialIndex(stepOutputPhotos(row), media.url))"
                           />
                           <!-- T161 annotation badge (label + note), only shown when present -->
                           <template v-if="stepOutputPhotoAnnotations(row)[i]?.label || stepOutputPhotoAnnotations(row)[i]?.note">
@@ -1421,14 +1427,12 @@ function goToReversalList() {
                           controls
                           preload="metadata"
                         />
-                        <el-image
+                        <img
                           v-else
                           :src="media.url"
-                          fit="cover"
-                          :preview-src-list="evidenceImageUrls(stepLegacyFallbackPhotos(row))"
-                          :initial-index="evidenceImageInitialIndex(stepLegacyFallbackPhotos(row), media.url)"
+                          alt=""
                           class="trad-thumb"
-                          preview-teleported
+                          @click="openImageLightbox(evidenceImageUrls(stepLegacyFallbackPhotos(row)), evidenceImageInitialIndex(stepLegacyFallbackPhotos(row), media.url))"
                         />
                       </template>
                     </div>
@@ -1555,14 +1559,12 @@ function goToReversalList() {
                     controls
                     preload="metadata"
                   />
-                  <el-image
+                  <img
                     v-else
                     :src="firstEvidenceMedia(row)?.url || ''"
-                    fit="cover"
-                    :preview-src-list="evidenceImageUrls(stepPhotos(row))"
-                    :initial-index="evidenceImageInitialIndex(stepPhotos(row), firstEvidenceMedia(row)?.url || '')"
+                    alt=""
                     class="evidence-thumb"
-                    preview-teleported
+                    @click="openImageLightbox(evidenceImageUrls(stepPhotos(row)), evidenceImageInitialIndex(stepPhotos(row), firstEvidenceMedia(row)?.url || ''))"
                   />
                   <span v-if="stepPhotos(row).length > 1" class="evidence-badge">📷{{ stepPhotos(row).length }}</span>
                 </div>
@@ -1634,14 +1636,12 @@ function goToReversalList() {
                 preload="metadata"
               />
               <!-- image — opens lightbox for all images in the gallery -->
-              <el-image
+              <img
                 v-else
                 :src="item.url"
-                fit="cover"
-                :preview-src-list="galleryImageUrls"
-                :initial-index="galleryImageInitialIndex(item.url)"
+                alt=""
                 class="gallery-thumb"
-                preview-teleported
+                @click="openImageLightbox(galleryImageUrls, galleryImageInitialIndex(item.url))"
               />
               <!-- label: 道序 · 工序名 · 阶段 -->
               <div class="gallery-label">
@@ -1899,7 +1899,7 @@ function goToReversalList() {
 
             <div class="assignment-field">
               <label>{{ t('production.batches_detail.text_a6359cf3e756') }}</label>
-              <el-select
+              <CompatSelect
                 v-model="assignmentTarget"
                 filterable
                 :placeholder="t('production.batches_detail.placeholder_35b84bfdff7f')"
@@ -1908,14 +1908,14 @@ function goToReversalList() {
                 :disabled="assignmentSaving"
                 :no-data-text="t('production.batches_detail.text_4601efded387')"
               >
-                <el-option
+                <CompatOption
                   v-for="op in operators"
                   :key="op.id"
                   :label="operatorLabel(op)"
                   :value="op.id"
                 />
-                <el-option :label="t('production.batches_detail.label_053b7576b6b0')" value="__UNASSIGNED__" />
-              </el-select>
+                <CompatOption :label="t('production.batches_detail.label_053b7576b6b0')" value="__UNASSIGNED__" />
+              </CompatSelect>
               <p class="field-help">{{ t('production.batches_detail.text_7622c7d41da4') }}</p>
             </div>
 
@@ -1962,8 +1962,8 @@ function goToReversalList() {
           <template #header>
             <span class="section-title">{{ t('production.batches_detail.text_aef9de85a8b0') }}</span>
           </template>
-          <el-timeline>
-            <el-timeline-item
+          <CompatTimeline>
+            <CompatTimelineItem
               v-for="(item, index) in timeline"
               :key="index"
               :type="getTimelineIcon(item.status || item.type || item.action)"
@@ -1975,8 +1975,8 @@ function goToReversalList() {
                 <p v-if="item.description || item.notes">{{ item.description || item.notes }}</p>
                 <p v-if="item.operatorName" class="timeline-operator">{{ t('production.batches_detail.text_854a0bb8bb67') }} {{ item.operatorName }}</p>
               </div>
-            </el-timeline-item>
-          </el-timeline>
+            </CompatTimelineItem>
+          </CompatTimeline>
         </UCard>
         <!-- Fallback: timeline empty (no events yet, batch just created without startTime/endTime) -->
         <UCard v-else  class="detail-card">
@@ -1985,6 +1985,17 @@ function goToReversalList() {
           </template>
           <CompatEmpty :description="t('production.batches_detail.description_c1b1bafea73a')" :image-size="60" />
         </UCard>
+
+        <CompatDialog v-model="imageLightboxOpen" width="min(960px, 92vw)">
+          <div v-if="imageLightboxUrls.length" style="display:flex;flex-direction:column;align-items:center;gap:12px">
+            <img :src="imageLightboxUrls[imageLightboxIndex]" alt="" style="max-width:100%;max-height:70vh;object-fit:contain;border-radius:6px" />
+            <div v-if="imageLightboxUrls.length > 1" style="display:flex;align-items:center;gap:12px">
+              <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-chevron-left" :disabled="imageLightboxIndex <= 0" @click="imageLightboxIndex--" />
+              <span>{{ imageLightboxIndex + 1 }} / {{ imageLightboxUrls.length }}</span>
+              <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-chevron-right" :disabled="imageLightboxIndex >= imageLightboxUrls.length - 1" @click="imageLightboxIndex++" />
+            </div>
+          </div>
+        </CompatDialog>
 
         <!-- T161: 附件卡澄清 — 此处是通用附件 (上传的单据/质检报告), 非逐道报工证据.
              报工证据照片见上方「报工证据」相册卡 (来自手机端逐道报工). -->

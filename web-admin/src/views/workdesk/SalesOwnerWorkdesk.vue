@@ -28,14 +28,14 @@
         
       </div>
       <div class="header-actions">
-        <el-button :loading="loading" :icon="Refresh" @click="triggerFollowupQuery">
+        <CompatButton :loading="loading" :icon="Refresh" @click="triggerFollowupQuery">
           重新分析
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <!-- AI Chat 输入区 -->
-    <el-card v-if="!digitalEmployee" class="chat-card" shadow="never">
+    <UCard v-if="!digitalEmployee" class="chat-card">
       <template #header>
         <div class="card-header">
  <span> 与 AI 对话</span>
@@ -43,33 +43,33 @@
         </div>
       </template>
       <div class="chat-input">
-        <el-input
+        <CompatInput
           v-model="userInput"
           type="textarea"
           :rows="2"
           placeholder="例如: 今天该跟谁? / 哪些商机超过 21 天没推进? / 今日产能"
           @keydown.enter.ctrl="sendQuery()"
         />
-        <el-button
+        <CompatButton
           type="primary"
           :loading="loading"
           :disabled="!userInput.trim()"
           @click="sendQuery()">
           发送 (Ctrl+Enter)
-        </el-button>
+        </CompatButton>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 加载中提示 -->
-    <el-card v-if="loading && !digitalEmployee" class="loading-card" shadow="never">
+    <UCard v-if="loading && !digitalEmployee" class="loading-card">
       <div class="loading-content">
-        <el-icon class="is-loading"><Loading /></el-icon>
+        <CompatIcon class="is-loading"><Loading /></CompatIcon>
         <span>{{ digitalEmployee ? "正在核对当前企业的业务记录，请稍候…" : "AI 正在聚合 5 个数据源 (客户优先级 + 微信跟进 + 通话 + 商机 + 收入), 预计 5-10 秒..." }}</span>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 错误显示 -->
-    <el-alert
+    <CompatAlert
       v-if="errorMessage && !digitalEmployee"
       :title="errorMessage"
       type="error"
@@ -90,7 +90,7 @@
          numbers render once backend RESTAURANT_ECONOMICS_ANALYSIS data wiring (S13-001)
          lands. When dataAvailable=false the card stays hidden and formattedText carries
          the honest "部分数据不可用" degradation message. -->
-    <el-card v-if="restaurantPnl" class="restaurant-pnl-card" shadow="never">
+    <UCard v-if="restaurantPnl" class="restaurant-pnl-card">
       <template #header>
         <div class="card-header">
           <span>餐厅经营分析 — {{ restaurantPnl.storeName }}{{ restaurantPnl.period ? ' (' + restaurantPnl.period + ')' : '' }}</span>
@@ -102,32 +102,32 @@
       <div class="pnl-headline" :class="'pnl-headline-' + restaurantPnl.headlineColor">
         {{ restaurantPnl.headline }}
       </div>
-      <el-table :data="restaurantPnl.pnlLines" stripe size="small" class="pnl-table">
-        <el-table-column prop="label" label="项目" min-width="120" />
-        <el-table-column label="金额 ¥" min-width="140" align="right">
+      <CompatTable :data="restaurantPnl.pnlLines" stripe size="small" class="pnl-table">
+        <CompatTableColumn prop="label" label="项目" min-width="120" />
+        <CompatTableColumn label="金额 ¥" min-width="140" align="right">
           <template #default="{ row }">
             {{ formatPnlAmount(row.amount) }}
           </template>
-        </el-table-column>
-        <el-table-column label="占营收 %" min-width="100" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="占营收 %" min-width="100" align="right">
           <template #default="{ row }">
             {{ row.pctOfRevenue != null ? (row.pctOfRevenue * 100).toFixed(2) + '%' : '—' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="statusEmoji" label="状态" width="80" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="statusEmoji" label="状态" width="80" align="center">
           <template #default="{ row }">{{ row.statusEmoji || '' }}</template>
-        </el-table-column>
-        <el-table-column prop="note" label="备注" min-width="160">
+        </CompatTableColumn>
+        <CompatTableColumn prop="note" label="备注" min-width="160">
           <template #default="{ row }">
             <span v-if="row.note">{{ row.note }}</span>
             <span v-else class="cell-empty">—</span>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- AI 输出 -->
-    <el-card v-if="formattedText && !digitalEmployee" class="result-card" shadow="never">
+    <UCard v-if="formattedText && !digitalEmployee" class="result-card">
       <template #header>
         <div class="card-header">
  <span> {{ resultTitle }}</span>
@@ -137,10 +137,10 @@
         </div>
       </template>
       <div class="formatted-output" v-html="renderedFormattedText"></div>
-    </el-card>
+    </UCard>
 
     <!-- 客户行动卡片清单 (R2: 含 customerName + 推荐行动) -->
-    <el-card v-if="customers.length > 0" class="customers-card" shadow="never">
+    <UCard v-if="customers.length > 0" class="customers-card" shadow="never">
       <template #header>
         <div class="card-header">
  <span> 客户优先级清单 ({{ customers.length }})</span>
@@ -155,9 +155,9 @@
           <div class="customer-header">
             <span class="priority-emoji">{{ priorityEmoji(c.priorityScore) }}</span>
             <div class="customer-name">{{ c.customerName || '(未命名)' }}</div>
-            <el-tag v-if="c.importanceDisplay" size="small" :type="importanceTagType(c.importance)">
+            <CompatTag v-if="c.importanceDisplay" size="small" :type="importanceTagType(c.importance)">
               {{ c.importanceDisplay }}
-            </el-tag>
+            </CompatTag>
           </div>
           <div class="customer-info">
             <div v-if="c.highestStageDisplay" class="info-row">
@@ -178,119 +178,119 @@
             </div>
           </div>
           <div class="customer-actions">
-            <el-button v-if="showNativeActions" size="small" type="primary" @click="openWechatDialog(c)">
+            <CompatButton v-if="showNativeActions" size="small" type="primary" @click="openWechatDialog(c)">
  补录微信
-            </el-button>
-            <el-button size="small" @click="gotoCustomerDetail(c)">
+            </CompatButton>
+            <CompatButton size="small" @click="gotoCustomerDetail(c)">
  查看详情
-            </el-button>
-            <el-button v-if="showNativeActions" size="small" type="warning" @click="openOpportunityDialog(c)">
+            </CompatButton>
+            <CompatButton v-if="showNativeActions" size="small" type="warning" @click="openOpportunityDialog(c)">
  更新商机
-            </el-button>
+            </CompatButton>
           </div>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 商机预警 -->
-    <el-card v-if="staleOpportunities.length > 0" class="alerts-card" shadow="never">
+    <UCard v-if="staleOpportunities.length > 0" class="alerts-card" shadow="never">
       <template #header>
         <div class="card-header">
  <span>️ 商机超 SLA 警告 ({{ staleOpportunities.length }})</span>
           <span class="header-hint">超 21 天未推进, 建议立即跟进</span>
         </div>
       </template>
-      <el-table :data="staleOpportunities" size="small" style="width: 100%">
-        <el-table-column prop="title" label="商机标题" min-width="180" />
-        <el-table-column prop="customerName" label="客户" min-width="140" />
-        <el-table-column prop="stageDisplay" label="当前阶段" width="120" />
-        <el-table-column prop="stagnantDays" label="停滞天数" width="100">
+      <CompatTable :data="staleOpportunities" size="small" style="width: 100%">
+        <CompatTableColumn prop="title" label="商机标题" min-width="180" />
+        <CompatTableColumn prop="customerName" label="客户" min-width="140" />
+        <CompatTableColumn prop="stageDisplay" label="当前阶段" width="120" />
+        <CompatTableColumn prop="stagnantDays" label="停滞天数" width="100">
           <template #default="{ row }">
-            <el-tag :type="row.stagnantDays > 30 ? 'danger' : 'warning'" size="small">
+            <CompatTag :type="row.stagnantDays > 30 ? 'danger' : 'warning'" size="small">
               {{ row.stagnantDays }} 天
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="180">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="180">
           <template #default="{ row }">
-            <el-button v-if="showNativeActions" size="small" type="primary" @click="openOpportunityTransitionById(row)">
+            <CompatButton v-if="showNativeActions" size="small" type="primary" @click="openOpportunityTransitionById(row)">
               推进阶段
-            </el-button>
+            </CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- Sprint 10 Loop 1 — 今日待发清单 (AI 闭环发货入口) -->
-    <el-card class="shipment-card" shadow="never">
+    <UCard class="shipment-card">
       <template #header>
         <div class="card-header">
  <span> 今日待发清单 ({{ pendingShipments.length }})</span>
           <div>
-            <el-button
+            <CompatButton
               size="small"
               :loading="shipmentLoading"
               :icon="Refresh"
               data-testid="sprint10-refresh-pending-btn"
               @click="loadTodayPendingShipments">
               刷新待发
-            </el-button>
+            </CompatButton>
             
           </div>
         </div>
       </template>
       <div v-if="!shipmentLoading && pendingShipments.length === 0" class="empty-shipment">
-        <el-empty description="今日暂无待发销售订单" :image-size="60" />
+        <CompatEmpty description="今日暂无待发销售订单" :image-size="60" />
       </div>
-      <el-table
+      <CompatTable
         v-if="pendingShipments.length > 0"
         :data="pendingShipments"
         size="small"
         data-testid="sprint10-pending-shipments-table"
         style="width: 100%">
-        <el-table-column prop="orderNumber" label="订单号" min-width="170" />
-        <el-table-column prop="customerName" label="客户" min-width="140">
+        <CompatTableColumn prop="orderNumber" label="订单号" min-width="170" />
+        <CompatTableColumn prop="customerName" label="客户" min-width="140">
           <template #default="{ row }">
             {{ row.customerName || '(未命名)' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="statusDisplay" label="状态" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn prop="statusDisplay" label="状态" width="120">
           <template #default="{ row }">
-            <el-tag size="small" :type="statusTagType(row.status)">
+            <CompatTag size="small" :type="statusTagType(row.status)">
               {{ row.statusDisplay }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="requiredDeliveryDate" label="要求交货" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn prop="requiredDeliveryDate" label="要求交货" width="120">
           <template #default="{ row }">
             <span v-if="row.requiredDeliveryDate">{{ row.requiredDeliveryDate }}</span>
-            <el-tag v-else size="small" type="info">未指定</el-tag>
+            <CompatTag v-else size="small" type="info">未指定</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="itemCount" label="待发行数" width="100" align="center" />
-        <el-table-column label="操作" width="160" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="itemCount" label="待发行数" width="100" align="center" />
+        <CompatTableColumn label="操作" width="160" fixed="right">
           <template #default="{ row }">
-            <el-button
+            <CompatButton
               size="small"
               type="primary"
               data-testid="sprint10-confirm-shipment-btn"
               v-if="showNativeActions"
               @click="openShipmentDialog(row)">
               一键确认发货
-            </el-button>
+            </CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- Sprint 10 Loop 1 — 确认发货 Dialog (R1 max + R2 context + R4 idempotent) -->
-    <el-dialog
+    <CompatDialog
       v-model="shipmentDialog.visible"
       :title="`确认发货 — ${shipmentDialog.customerName || '客户'} (${shipmentDialog.orderNumber || ''})`"
       width="720px"
       data-testid="sprint10-shipment-dialog"
       @close="resetShipmentDialog">
-      <el-alert
+      <CompatAlert
         type="info"
         :closable="false"
         show-icon
@@ -298,27 +298,27 @@
         <template #title>
           R1 提示: 每行最多发剩余可发数量, 超额 disable 提交.
         </template>
-      </el-alert>
-      <el-table
+      </CompatAlert>
+      <CompatTable
         :data="shipmentDialog.itemForms"
         size="small"
         style="margin-top: 12px; width: 100%">
-        <el-table-column prop="productName" label="品名" min-width="180">
+        <CompatTableColumn prop="productName" label="品名" min-width="180">
           <template #default="{ row }">
             {{ row.productName || row.productTypeId }}
           </template>
-        </el-table-column>
-        <el-table-column prop="orderedQuantity" label="订单量" width="80" align="right" />
-        <el-table-column prop="deliveredQuantity" label="已发" width="80" align="right" />
-        <el-table-column label="剩余可发" width="110" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="orderedQuantity" label="订单量" width="80" align="right" />
+        <CompatTableColumn prop="deliveredQuantity" label="已发" width="80" align="right" />
+        <CompatTableColumn label="剩余可发" width="110" align="right">
           <template #default="{ row }">
             <span style="color: #67c23a; font-weight: 600;">{{ row.pendingQuantity }}</span>
             {{ row.unit }}
           </template>
-        </el-table-column>
-        <el-table-column label="本次发货量" width="200">
+        </CompatTableColumn>
+        <CompatTableColumn label="本次发货量" width="200">
           <template #default="{ row }">
-            <el-input-number
+            <CompatInputNumber
               v-model="row.actualQty"
               :min="0"
               :max="Number(row.pendingQuantity)"
@@ -329,26 +329,26 @@
               :data-testid="`sprint10-actualqty-input-${row.salesOrderItemId}`"
               style="width: 140px" />
           </template>
-        </el-table-column>
-      </el-table>
-      <el-form label-width="100px" style="margin-top: 16px;">
-        <el-form-item label="发货日期">
-          <el-date-picker
+        </CompatTableColumn>
+      </CompatTable>
+      <CompatForm label-width="100px" style="margin-top: 16px;">
+        <CompatFormItem label="发货日期">
+          <CompatDatePicker
             v-model="shipmentDialog.deliveryDate"
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="默认今天"
             data-testid="sprint10-delivery-date-picker" />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput
             v-model="shipmentDialog.remark"
             placeholder="(可选) 司机/物流单号等"
             maxlength="200"
             show-word-limit />
-        </el-form-item>
-      </el-form>
-      <el-alert
+        </CompatFormItem>
+      </CompatForm>
+      <CompatAlert
         v-if="shipmentDialog.feedback"
         :type="shipmentFeedbackType(shipmentDialog.feedback)"
         :closable="false"
@@ -362,54 +362,54 @@
             提示: {{ shipmentDialog.feedback.actionHint }}
           </div>
         </template>
-      </el-alert>
+      </CompatAlert>
       <template #footer>
-        <el-button @click="shipmentDialog.visible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="shipmentDialog.visible = false">取消</CompatButton>
+        <CompatButton
           type="primary"
           :loading="shipmentDialog.submitting"
           :disabled="!shipmentCanSubmit"
           data-testid="sprint10-shipment-submit-btn"
           @click="submitShipment">
           确认提交发货
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- 微信补录 Dialog (R1 max + R2 context + R3 dropdown + R4 dedup) -->
-    <el-dialog
+    <CompatDialog
       v-model="wechatDialog.visible"
       :title="`补录微信 — ${wechatDialog.customerName || '客户'}`"
       width="540px"
       @close="resetWechatDialog">
-      <el-form :model="wechatDialog.form" label-width="100px">
-        <el-form-item label="客户">
-          <el-input :value="wechatDialog.customerName || '(未命名)'" disabled />
-        </el-form-item>
-        <el-form-item label="方向" required>
-          <el-select v-model="wechatDialog.form.direction" placeholder="选择消息方向">
-            <el-option label="客户来信 (INBOUND)" value="INBOUND" />
-            <el-option label="我方去信 (OUTBOUND)" value="OUTBOUND" />
-            <el-option label="内部备注 (INTERNAL)" value="INTERNAL" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="消息内容" required>
-          <el-input
+      <CompatForm :model="wechatDialog.form" label-width="100px">
+        <CompatFormItem label="客户">
+          <CompatInput :value="wechatDialog.customerName || '(未命名)'" disabled />
+        </CompatFormItem>
+        <CompatFormItem label="方向" required>
+          <CompatSelect v-model="wechatDialog.form.direction" placeholder="选择消息方向">
+            <CompatOption label="客户来信 (INBOUND)" value="INBOUND" />
+            <CompatOption label="我方去信 (OUTBOUND)" value="OUTBOUND" />
+            <CompatOption label="内部备注 (INTERNAL)" value="INTERNAL" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="消息内容" required>
+          <CompatInput
             v-model="wechatDialog.form.messageContent"
             type="textarea"
             :rows="4"
             placeholder="粘贴微信对话或概括关键点 (最少 1 字)"
             maxlength="2000"
             show-word-limit />
-        </el-form-item>
-        <el-form-item label="联系人">
-          <el-input v-model="wechatDialog.form.contactPerson" placeholder="(可选) 客户端联系人" />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="wechatDialog.form.remark" placeholder="(可选) 内部备注" />
-        </el-form-item>
+        </CompatFormItem>
+        <CompatFormItem label="联系人">
+          <CompatInput v-model="wechatDialog.form.contactPerson" placeholder="(可选) 客户端联系人" />
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput v-model="wechatDialog.form.remark" placeholder="(可选) 内部备注" />
+        </CompatFormItem>
         <!-- Preview 结果显示 -->
-        <el-alert
+        <CompatAlert
           v-if="wechatDialog.preview"
           :type="wechatDialog.preview.status === 'DUPLICATE' ? 'warning' : 'info'"
           :closable="false"
@@ -418,73 +418,73 @@
           <template #title>
             <span>{{ wechatDialog.preview.message }}</span>
           </template>
-        </el-alert>
-      </el-form>
+        </CompatAlert>
+      </CompatForm>
       <template #footer>
-        <el-button @click="wechatDialog.visible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="wechatDialog.visible = false">取消</CompatButton>
+        <CompatButton
           :loading="wechatDialog.previewing"
           @click="previewWechatCreate">
           预览
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           type="primary"
           :loading="wechatDialog.submitting"
           :disabled="!wechatDialog.canSubmit"
           @click="executeWechatCreate">
           确认提交
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- 商机推进 Dialog (R1 当前/目标阶段 + R2 context + R3 stage dropdown) -->
-    <el-dialog
+    <CompatDialog
       v-model="opportunityDialog.visible"
       :title="`推进商机 — ${opportunityDialog.customerName || '客户'}`"
       width="600px"
       @close="resetOpportunityDialog">
-      <el-form :model="opportunityDialog.form" label-width="100px">
-        <el-form-item label="客户">
-          <el-input :value="opportunityDialog.customerName || '(未命名)'" disabled />
-        </el-form-item>
-        <el-form-item label="选择商机" required>
-          <el-select
+      <CompatForm :model="opportunityDialog.form" label-width="100px">
+        <CompatFormItem label="客户">
+          <CompatInput :value="opportunityDialog.customerName || '(未命名)'" disabled />
+        </CompatFormItem>
+        <CompatFormItem label="选择商机" required>
+          <CompatSelect
             v-model="opportunityDialog.form.id"
             placeholder="选择要推进的商机"
             @change="onOpportunitySelect">
-            <el-option
+            <CompatOption
               v-for="o in opportunityDialog.opportunityList"
               :key="o.id"
               :label="`${o.title} (当前: ${o.stageDisplay || o.stage})`"
               :value="o.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="目标阶段" required>
-          <el-select v-model="opportunityDialog.form.newStage" placeholder="选择目标阶段">
-            <el-option label="LEAD — 线索 (10%)" value="LEAD" />
-            <el-option label="QUALIFIED — 已资格化 (30%)" value="QUALIFIED" />
-            <el-option label="DEMO — 产品演示 (50%)" value="DEMO" />
-            <el-option label="PROPOSAL — 方案报价 (70%)" value="PROPOSAL" />
-            <el-option label="NEGOTIATE — 商务谈判 (85%)" value="NEGOTIATE" />
-            <el-option label="VERBAL — 口头承诺 (95%)" value="VERBAL" />
-            <el-option label="CLOSED_WON — 赢单 (100%)" value="CLOSED_WON" />
-            <el-option label="CLOSED_LOST — 丢单 (0%)" value="CLOSED_LOST" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="原因">
-          <el-input
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="目标阶段" required>
+          <CompatSelect v-model="opportunityDialog.form.newStage" placeholder="选择目标阶段">
+            <CompatOption label="LEAD — 线索 (10%)" value="LEAD" />
+            <CompatOption label="QUALIFIED — 已资格化 (30%)" value="QUALIFIED" />
+            <CompatOption label="DEMO — 产品演示 (50%)" value="DEMO" />
+            <CompatOption label="PROPOSAL — 方案报价 (70%)" value="PROPOSAL" />
+            <CompatOption label="NEGOTIATE — 商务谈判 (85%)" value="NEGOTIATE" />
+            <CompatOption label="VERBAL — 口头承诺 (95%)" value="VERBAL" />
+            <CompatOption label="CLOSED_WON — 赢单 (100%)" value="CLOSED_WON" />
+            <CompatOption label="CLOSED_LOST — 丢单 (0%)" value="CLOSED_LOST" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="原因">
+          <CompatInput
             v-model="opportunityDialog.form.reason"
             type="textarea"
             :rows="2"
             placeholder="(回退 / 跳级 / 终态重激活 时必填)" />
-        </el-form-item>
-        <el-form-item>
-          <el-checkbox v-model="opportunityDialog.form.confirmSkip">
+        </CompatFormItem>
+        <CompatFormItem>
+          <CompatCheckbox v-model="opportunityDialog.form.confirmSkip">
             允许跨阶段跳级 (如 LEAD → PROPOSAL)
-          </el-checkbox>
-        </el-form-item>
+          </CompatCheckbox>
+        </CompatFormItem>
         <!-- Preview 结果 -->
-        <el-alert
+        <CompatAlert
           v-if="opportunityDialog.preview"
           :type="previewAlertType(opportunityDialog.preview)"
           :closable="false"
@@ -493,29 +493,30 @@
           <template #title>
             <span>{{ opportunityDialog.preview.message }}</span>
           </template>
-        </el-alert>
-      </el-form>
+        </CompatAlert>
+      </CompatForm>
       <template #footer>
-        <el-button @click="opportunityDialog.visible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="opportunityDialog.visible = false">取消</CompatButton>
+        <CompatButton
           :loading="opportunityDialog.previewing"
           @click="previewOpportunityTransition">
           预览
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           type="primary"
           :loading="opportunityDialog.submitting"
           :disabled="!opportunityDialog.canSubmit"
           @click="executeOpportunityTransition">
           确认推进
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
     </DigitalEmployeeFrame>
   </div>
 </template>
 
 <script setup lang="ts">
+import { CompatAlert, CompatButton, CompatCheckbox, CompatDatePicker, CompatDialog, CompatEmpty, CompatForm, CompatFormItem, CompatIcon, CompatInput, CompatInputNumber, CompatOption, CompatSelect, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
 import DigitalEmployeeFrame from '@/components/workdesk/DigitalEmployeeFrame.vue';
 import DigitalEmployeeConversation from '@/components/workdesk/DigitalEmployeeConversation.vue';
 import { useWorkdeskIntent } from '@/composables/useWorkdeskIntent';
@@ -1404,7 +1405,7 @@ watch(showNativeActions, (allowed) => {
   align-items: flex-start;
 }
 
-.chat-input .el-input {
+.chat-input > :first-child {
   flex: 1;
 }
 

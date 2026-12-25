@@ -1,4 +1,14 @@
 <script setup lang="ts">
+import {
+  CompatAlert,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+} from '@/components/compat';
 import HeldBatchLinks from '@/components/HeldBatchLinks.vue';
 import { heldBatches, type HeldBatch } from '@/utils/finishedGoodsDisplay';
 import { useT } from '@/i18n-pilot/useT';
@@ -3086,8 +3096,8 @@ async function handleQuickPayFull() {
       </template>
     </UModal>
 
-    <!-- ─── 客户签收对话框: 内含 AttachmentDropZone (Element 专有上传组件), 整弹层保留 Element ─── -->
-    <el-dialog
+    <!-- ─── 客户签收对话框: CompatDialog 统一包装 Nuxt UI 弹层与内部上传控件 ─── -->
+    <CompatDialog
       v-model="signatureDialogVisible"
       :title="`客户签收 — ${signatureTarget?.deliveryNumber || ''}`"
       width="620px"
@@ -3096,30 +3106,30 @@ async function handleQuickPayFull() {
       :close-on-press-escape="signatureQueue.pending === 0"
       :show-close="signatureQueue.pending === 0"
     >
-      <el-alert
+      <CompatAlert
         type="warning"
         :closable="false"
         title="先核对发货单，再上传客户签收照片"
         description="必须填写签收人并至少上传 1 张真实签收凭证。照片上传成功后才能确认；资料不一致时请停止，不要先点签收。"
         style="margin-bottom: 16px"
       />
-      <el-descriptions :column="2" border class="signature-context">
-        <el-descriptions-item label="销售订单">{{ order?.orderNumber || orderId }}</el-descriptions-item>
-        <el-descriptions-item label="发货单">{{ signatureTarget?.deliveryNumber || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="客户" :span="2">
+      <CompatDescriptions :column="2" border class="signature-context">
+        <CompatDescriptionsItem label="销售订单">{{ order?.orderNumber || orderId }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="发货单">{{ signatureTarget?.deliveryNumber || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="客户" :span="2">
           {{ order?.customerName || signatureTarget?.customerName || '-' }}
-        </el-descriptions-item>
-      </el-descriptions>
-      <el-form label-width="92px" class="signature-form">
-        <el-form-item label="签收人" required>
-          <el-input
+        </CompatDescriptionsItem>
+      </CompatDescriptions>
+      <CompatForm label-width="92px" class="signature-form">
+        <CompatFormItem label="签收人" required>
+          <CompatInput
             v-model="signatureForm.signedByName"
             maxlength="100"
             show-word-limit
             placeholder="填写客户现场实际签收人姓名"
           />
-        </el-form-item>
-        <el-form-item label="签收凭证" required>
+        </CompatFormItem>
+        <CompatFormItem label="签收凭证" required>
           <div class="signature-upload-field">
             <AttachmentDropZone
               v-if="signatureTarget"
@@ -3142,9 +3152,9 @@ async function handleQuickPayFull() {
               <span v-if="signatureQueue.failed > 0"> · {{ signatureQueue.failed }} 张失败，请删除后重传</span>
             </div>
           </div>
-        </el-form-item>
-        <el-form-item label="签收备注">
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="签收备注">
+          <CompatInput
             v-model="signatureForm.remark"
             type="textarea"
             :rows="3"
@@ -3152,21 +3162,21 @@ async function handleQuickPayFull() {
             show-word-limit
             placeholder="可填写外箱、数量或客户现场异常；无异常可留空"
           />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button :disabled="submitting || signatureQueue.pending > 0" @click="signatureDialogVisible = false">取消</el-button>
-        <el-button
-          type="success"
+        <UButton color="neutral" variant="outline" :disabled="submitting || signatureQueue.pending > 0" @click="signatureDialogVisible = false">取消</UButton>
+        <UButton
+          color="success"
           :loading="submitting"
           :disabled="!signatureSubmissionReady"
           @click="submitDeliveredWithSignature"
-        >保存凭证并确认签收</el-button>
+        >保存凭证并确认签收</UButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
-    <!-- ─── 签收凭证查看: DeliverySignatureReceipt 是 Element 组件, 整弹层保留 Element ─── -->
-    <el-dialog :model-value="Boolean(signatureReceiptTarget)" title="查看签收凭证" width="620px"
+    <!-- ─── 签收凭证查看 ─── -->
+    <CompatDialog :model-value="Boolean(signatureReceiptTarget)" title="查看签收凭证" width="620px"
       destroy-on-close @update:model-value="(value: boolean) => { if (!value) signatureReceiptTarget = null; }">
       <DeliverySignatureReceipt v-if="signatureReceiptTarget" :key="String(signatureReceiptTarget.id)"
         :factory-id="factoryId" :delivery-id="String(signatureReceiptTarget.id)"
@@ -3174,12 +3184,12 @@ async function handleQuickPayFull() {
         :signed-by-name="String(signatureReceiptTarget.signedByName || '')"
         :signed-at="String(signatureReceiptTarget.signedAt || '')"
         :remark="String(signatureReceiptTarget.signatureRemark || '')" />
-      <template #footer><el-button @click="signatureReceiptTarget = null">关闭</el-button></template>
-    </el-dialog>
+      <template #footer><UButton color="neutral" variant="outline" @click="signatureReceiptTarget = null">关闭</UButton></template>
+    </CompatDialog>
 
-    <!-- ─── 批次分配对话框 (P0-13 强制批次追溯): 提交时会调 ElMessageBox 确认规格换算, Nuxt UI 模态层下点不了, 整弹层保留 Element ─── -->
-    <el-dialog v-model="batchAllocDialogVisible" title="成品批次分配" width="880px" destroy-on-close>
-      <el-alert
+    <!-- ─── 批次分配对话框 (P0-13 强制批次追溯): CompatDialog 内置 legacyOverlay 放行确认框 ─── -->
+    <CompatDialog v-model="batchAllocDialogVisible" title="成品批次分配" width="880px" destroy-on-close>
+      <CompatAlert
         v-if="batchAllocForm.hasFifoPrefill"
         type="info"
         :closable="false"
@@ -3209,9 +3219,9 @@ async function handleQuickPayFull() {
              确认发货时按 FIFO 自动扣。这里必须说清楚, 否则会落到下面那条
              「全厂无可发货成品库存, 请先完成生产入库」的空态上, 把仓管指向错误的方向。 -->
         <!-- 旧分配不满足库存所有权 (ineligibleNotice 只在成品行上设置): 说明原因, 下面展示重新推荐的批次 -->
-        <el-alert v-if="item.ineligibleNotice" type="warning" :closable="false" show-icon
+        <CompatAlert v-if="item.ineligibleNotice" type="warning" :closable="false" show-icon
           style="margin-bottom: 8px;" title="原分配批次不能发出" :description="item.ineligibleNotice" />
-        <el-alert v-if="item.isMaterial" type="success" :closable="false" show-icon
+        <CompatAlert v-if="item.isMaterial" type="success" :closable="false" show-icon
           title="物料无需分配批次"
           description="原料 / 辅料 / 包材在确认发货时按先进先出自动扣减物料库存，本行可直接提交。"
         />
@@ -3239,7 +3249,7 @@ async function handleQuickPayFull() {
                   </div>
                 </td>
                 <td>
-                  <el-input-number v-model="row.allocatedQty" :min="0" :max="row.allocationLimit" :precision="2" :step="1"
+                  <CompatInputNumber v-model="row.allocatedQty" :min="0" :max="row.allocationLimit" :precision="2" :step="1"
                     size="small" style="width: 120px" :aria-label="`${row.batchNumber} ${t('sales.deliveryAllocation.allocatedQuantity')}`" />
                   <span style="margin-left: 4px;">{{ localizedUnit(row.unit || item.unit) }}</span>
                 </td>
@@ -3247,7 +3257,7 @@ async function handleQuickPayFull() {
             </tbody>
           </table>
         </div>
-        <el-alert
+        <CompatAlert
           v-else
           :type="item.stockWarehouses.length > 0 ? 'error' : 'warning'"
           :closable="false"
@@ -3256,17 +3266,17 @@ async function handleQuickPayFull() {
             ? item.stockHint
             : item.holdNotice ? undefined : emptyStateDesc(item)"
         />
-        <el-alert v-if="item.allocations.length && item.holdNotice" type="warning"
+        <CompatAlert v-if="item.allocations.length && item.holdNotice" type="warning"
           :closable="false" :title="item.holdNotice" />
-        <el-alert v-if="item.allocations.length && item.stockHint && item.stockHint !== item.holdNotice" type="warning"
+        <CompatAlert v-if="item.allocations.length && item.stockHint && item.stockHint !== item.holdNotice" type="warning"
           :closable="false" :title="item.stockHint" />
         <HeldBatchLinks :rows="item.held" />
       </div>
       <template #footer>
-        <el-button @click="batchAllocDialogVisible = false">取消</el-button>
-        <el-button data-testid="sales-batch-allocate" type="primary" :loading="submitting" @click="handleBatchAllocate">确认分配</el-button>
+        <UButton color="neutral" variant="outline" @click="batchAllocDialogVisible = false">取消</UButton>
+        <UButton data-testid="sales-batch-allocate" color="primary" :loading="submitting" @click="handleBatchAllocate">确认分配</UButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- ─── 上传发票 PDF 对话框 (V3 P0-3c — 4 步开票闭环最后一环) ─── -->
     <UModal v-model:open="issueDialogVisible" title="开具发票 — 上传 PDF 附件" description="上传财务开具的发票 PDF" :ui="{ content: 'max-w-[540px]', description: 'sr-only', footer: 'justify-end' }">
@@ -3350,8 +3360,8 @@ async function handleQuickPayFull() {
       </template>
     </UModal>
 
-    <!-- ─── Task 4: 编辑产品行对话框: OrderItemsEditor 是 Element 行内编辑组件 (其它页也在用), 整弹层保留 Element ─── -->
-    <el-dialog
+    <!-- ─── Task 4: 编辑产品行对话框 ─── -->
+    <CompatDialog
       v-model="editItemsVisible"
       :title="`编辑产品行 — ${order?.orderNumber || ''}`"
       width="820px"
@@ -3370,10 +3380,10 @@ async function handleQuickPayFull() {
         </template>
       </OrderItemsEditor>
       <template #footer>
-        <el-button @click="editItemsVisible = false">取消</el-button>
-        <el-button type="primary" :loading="editItemsSaving" @click="saveEditItems">保存</el-button>
+        <UButton color="neutral" variant="outline" @click="editItemsVisible = false">取消</UButton>
+        <UButton color="primary" :loading="editItemsSaving" @click="saveEditItems">保存</UButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <DocumentTraceDrawer
       v-model="documentTraceVisible"

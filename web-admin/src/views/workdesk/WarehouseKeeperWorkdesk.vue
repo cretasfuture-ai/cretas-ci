@@ -40,14 +40,14 @@
         
       </div>
       <div class="header-actions">
-        <el-button :loading="loading" :icon="Refresh" @click="triggerTodayQuery">
+        <CompatButton :loading="loading" :icon="Refresh" @click="triggerTodayQuery">
           重新加载
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <!-- AI Chat 输入区 -->
-    <el-card v-if="!digitalEmployee" class="chat-card" shadow="never">
+    <UCard v-if="!digitalEmployee" class="chat-card">
       <template #header>
         <div class="card-header">
  <span> 与 AI 对话</span>
@@ -55,33 +55,33 @@
         </div>
       </template>
       <div class="chat-input">
-        <el-input
+        <CompatInput
           v-model="userInput"
           type="textarea"
           :rows="2"
           placeholder="例如: 今天要收什么货? / 临期物料建议 / 今天哪些要质检?"
           @keydown.enter.ctrl="sendQuery()"
         />
-        <el-button
+        <CompatButton
           type="primary"
           :loading="loading"
           :disabled="!userInput.trim()"
           @click="sendQuery()">
           发送 (Ctrl+Enter)
-        </el-button>
+        </CompatButton>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 加载中提示 -->
-    <el-card v-if="loading && !digitalEmployee" class="loading-card" shadow="never">
+    <UCard v-if="loading && !digitalEmployee" class="loading-card">
       <div class="loading-content">
-        <el-icon class="is-loading"><Loading /></el-icon>
+        <CompatIcon class="is-loading"><Loading /></CompatIcon>
         <span>{{ digitalEmployee ? "正在核对当前企业的业务记录，请稍候…" : "AI 正在聚合今日待收清单 + 临期建议, 预计 3-5 秒..." }}</span>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 错误显示 -->
-    <el-alert
+    <CompatAlert
       v-if="errorMessage && !digitalEmployee"
       :title="errorMessage"
       type="error"
@@ -93,7 +93,7 @@
          when RESTAURANT_ECONOMICS_ANALYSIS intent returns dataAvailable=true.
          Without this card, customer only saw "部分数据不可用" message and never
          saw the ¥1,935,193 number that backend already computed. -->
-    <el-card v-if="restaurantPnl" class="restaurant-pnl-card" shadow="never">
+    <UCard v-if="restaurantPnl" class="restaurant-pnl-card">
       <template #header>
         <div class="card-header">
           <span>餐厅经营分析 — {{ restaurantPnl.storeName }}{{ restaurantPnl.period ? ' (' + restaurantPnl.period + ')' : '' }}</span>
@@ -105,32 +105,32 @@
       <div class="pnl-headline" :class="'pnl-headline-' + restaurantPnl.headlineColor">
         {{ restaurantPnl.headline }}
       </div>
-      <el-table :data="restaurantPnl.pnlLines" stripe size="small" class="pnl-table">
-        <el-table-column prop="label" label="项目" min-width="120" />
-        <el-table-column label="金额 ¥" min-width="140" align="right">
+      <CompatTable :data="restaurantPnl.pnlLines" stripe size="small" class="pnl-table">
+        <CompatTableColumn prop="label" label="项目" min-width="120" />
+        <CompatTableColumn label="金额 ¥" min-width="140" align="right">
           <template #default="{ row }">
             {{ formatPnlAmount(row.amount) }}
           </template>
-        </el-table-column>
-        <el-table-column label="占营收 %" min-width="100" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="占营收 %" min-width="100" align="right">
           <template #default="{ row }">
             {{ row.pctOfRevenue != null ? (row.pctOfRevenue * 100).toFixed(2) + '%' : '—' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="statusEmoji" label="状态" width="80" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="statusEmoji" label="状态" width="80" align="center">
           <template #default="{ row }">{{ row.statusEmoji || '' }}</template>
-        </el-table-column>
-        <el-table-column prop="note" label="备注" min-width="160">
+        </CompatTableColumn>
+        <CompatTableColumn prop="note" label="备注" min-width="160">
           <template #default="{ row }">
             <span v-if="row.note">{{ row.note }}</span>
             <span v-else class="cell-empty">—</span>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- AI 输出 -->
-    <el-card v-if="formattedText && !digitalEmployee" class="result-card" shadow="never">
+    <UCard v-if="formattedText && !digitalEmployee" class="result-card">
       <template #header>
         <div class="card-header">
  <span> {{ resultTitle }}</span>
@@ -140,184 +140,184 @@
         </div>
       </template>
       <div class="formatted-output">{{ formattedText }}</div>
-    </el-card>
+    </UCard>
 
     <!-- 待收行清单 (R1 max 灵魂: 直接显已订/已收/可入) -->
-    <el-card v-if="receivingRows.length > 0" class="receiving-card" shadow="never">
+    <UCard v-if="receivingRows.length > 0" class="receiving-card" shadow="never">
       <template #header>
         <div class="card-header">
  <span> 待收行项目 ({{ receivingRows.length }})</span>
           <span class="header-hint">已订/已收/还可入 直接告诉你要收多少</span>
         </div>
         <div class="header-actions-inline">
-          <el-button
+          <CompatButton
             size="small"
             type="primary"
             :disabled="selectedRows.length === 0"
             v-if="showNativeActions"
             @click="generateScanTask">
  一键扫码 ({{ selectedRows.length }})
-          </el-button>
+          </CompatButton>
         </div>
       </template>
-      <el-table
+      <CompatTable
         :data="receivingRows"
         size="small"
         style="width: 100%"
         @selection-change="onSelectionChange">
-        <el-table-column type="selection" width="48" />
-        <el-table-column prop="orderNumber" label="PO 单号" width="140" />
-        <el-table-column prop="supplierName" label="供应商" min-width="120" />
-        <el-table-column prop="materialName" label="物料名" min-width="160">
+        <CompatTableColumn type="selection" width="48" />
+        <CompatTableColumn prop="orderNumber" label="PO 单号" width="140" />
+        <CompatTableColumn prop="supplierName" label="供应商" min-width="120" />
+        <CompatTableColumn prop="materialName" label="物料名" min-width="160">
           <template #default="{ row }">
             <span>{{ row.materialName }}</span>
-            <el-tag v-if="row.specification" size="small" type="info" class="spec-tag">
+            <CompatTag v-if="row.specification" size="small" type="info" class="spec-tag">
               {{ row.specification }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="已订" width="90" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="已订" width="90" align="right">
           <template #default="{ row }">
             {{ formatQty(row.orderedQuantity) }}{{ row.unit }}
           </template>
-        </el-table-column>
-        <el-table-column label="已收" width="90" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="已收" width="90" align="right">
           <template #default="{ row }">
             {{ formatQty(row.receivedQuantity) }}{{ row.unit }}
           </template>
-        </el-table-column>
-        <el-table-column label="还要收" width="120" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="还要收" width="120" align="right">
           <template #default="{ row }">
-            <el-tag type="warning" effect="plain" size="small">
+            <CompatTag type="warning" effect="plain" size="small">
               {{ formatQty(row.pendingQuantity) }}{{ row.unit }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="超收上限" width="120" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="超收上限" width="120" align="right">
           <template #default="{ row }">
-            <el-text size="small" type="info">
+            <CompatText size="small" type="info">
               ≤ {{ formatQty(row.remainingCap) }}{{ row.unit }}
-            </el-text>
+            </CompatText>
           </template>
-        </el-table-column>
-        <el-table-column label="预计到货" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="预计到货" width="120">
           <template #default="{ row }">
             <span v-if="row.isOverdue" class="overdue-text">
               {{ row.expectedDeliveryDate }} (已延)
             </span>
             <span v-else>{{ row.expectedDeliveryDate }}</span>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="180" fixed="right">
           <template #default="{ row }">
-            <el-button v-if="showNativeActions" size="small" @click="openReceiveDialog(row)">
+            <CompatButton v-if="showNativeActions" size="small" @click="openReceiveDialog(row)">
               快速收货
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               size="small"
               type="primary"
               data-testid="confirm-receive-btn"
               v-if="showNativeActions"
               @click="openConfirmReceiveDialog(row)">
               确认收货
-            </el-button>
+            </CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- 临期物料处置建议侧栏 -->
-    <el-card v-if="disposalRecommendations.length > 0" class="disposal-card" shadow="never">
+    <UCard v-if="disposalRecommendations.length > 0" class="disposal-card" shadow="never">
       <template #header>
         <div class="card-header">
  <span>️ 临期物料处置建议 ({{ disposalRecommendations.length }})</span>
           <span class="header-hint">系统按规则给出推荐行动</span>
         </div>
       </template>
-      <el-table :data="disposalRecommendations" size="small" style="width: 100%">
-        <el-table-column prop="materialName" label="物料名" min-width="140" />
-        <el-table-column prop="batchNumber" label="批次号" min-width="140" />
-        <el-table-column label="剩余天数" width="100">
+      <CompatTable :data="disposalRecommendations" size="small" style="width: 100%">
+        <CompatTableColumn prop="materialName" label="物料名" min-width="140" />
+        <CompatTableColumn prop="batchNumber" label="批次号" min-width="140" />
+        <CompatTableColumn label="剩余天数" width="100">
           <template #default="{ row }">
-            <el-tag
+            <CompatTag
               :type="row.daysRemaining != null && row.daysRemaining <= 2 ? 'danger' : 'warning'"
               size="small">
               {{ row.isExpired ? '已过期' : (row.daysRemaining + ' 天') }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="数量" width="100" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="数量" width="100" align="right">
           <template #default="{ row }">
             {{ formatQty(row.currentQuantity) }}
           </template>
-        </el-table-column>
-        <el-table-column prop="recommendedActionDisplay" label="推荐行动" min-width="160" />
-        <el-table-column prop="recommendedReason" label="原因" min-width="200" />
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+        <CompatTableColumn prop="recommendedActionDisplay" label="推荐行动" min-width="160" />
+        <CompatTableColumn prop="recommendedReason" label="原因" min-width="200" />
+      </CompatTable>
+    </UCard>
 
     <!-- 待质检批次 -->
-    <el-card v-if="qcInspecting.length > 0" class="qc-card" shadow="never">
+    <UCard v-if="qcInspecting.length > 0" class="qc-card" shadow="never">
       <template #header>
         <div class="card-header">
  <span> 待质检批次 ({{ qcInspecting.length }})</span>
           <span class="header-hint">通知质量主管尽快验收</span>
         </div>
       </template>
-      <el-table :data="qcInspecting" size="small" style="width: 100%">
-        <el-table-column prop="materialName" label="物料名" min-width="140" />
-        <el-table-column prop="batchNumber" label="批次号" min-width="140" />
-        <el-table-column prop="receiptDate" label="入库日期" width="120" />
-        <el-table-column label="数量" width="100" align="right">
+      <CompatTable :data="qcInspecting" size="small" style="width: 100%">
+        <CompatTableColumn prop="materialName" label="物料名" min-width="140" />
+        <CompatTableColumn prop="batchNumber" label="批次号" min-width="140" />
+        <CompatTableColumn prop="receiptDate" label="入库日期" width="120" />
+        <CompatTableColumn label="数量" width="100" align="right">
           <template #default="{ row }">
             {{ formatQty(row.receiptQuantity) }}{{ row.quantityUnit }}
           </template>
-        </el-table-column>
-        <el-table-column prop="daysWaiting" label="等待天数" width="100">
+        </CompatTableColumn>
+        <CompatTableColumn prop="daysWaiting" label="等待天数" width="100">
           <template #default="{ row }">
-            <el-tag :type="row.daysWaiting > 1 ? 'warning' : 'info'" size="small">
+            <CompatTag :type="row.daysWaiting > 1 ? 'warning' : 'info'" size="small">
               {{ row.daysWaiting }} 天
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="storageLocation" label="库位" min-width="120" />
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+        <CompatTableColumn prop="storageLocation" label="库位" min-width="120" />
+      </CompatTable>
+    </UCard>
 
     <!-- ===== 快速收货 Dialog (R1 max 灵魂体现) ===== -->
-    <el-dialog
+    <CompatDialog
       v-model="receiveDialog.visible"
       :title="receiveDialogTitle"
       width="560px"
       @close="resetReceiveDialog">
-      <el-form :model="receiveDialog.form" label-width="120px">
-        <el-form-item label="PO 单号">
-          <el-input :value="receiveDialog.row?.orderNumber || ''" disabled />
-        </el-form-item>
-        <el-form-item label="供应商">
-          <el-input :value="receiveDialog.row?.supplierName || ''" disabled />
-        </el-form-item>
-        <el-form-item label="物料">
-          <el-input :value="receiveDialog.row?.materialName || ''" disabled />
-        </el-form-item>
+      <CompatForm :model="receiveDialog.form" label-width="120px">
+        <CompatFormItem label="PO 单号">
+          <CompatInput :value="receiveDialog.row?.orderNumber || ''" disabled />
+        </CompatFormItem>
+        <CompatFormItem label="供应商">
+          <CompatInput :value="receiveDialog.row?.supplierName || ''" disabled />
+        </CompatFormItem>
+        <CompatFormItem label="物料">
+          <CompatInput :value="receiveDialog.row?.materialName || ''" disabled />
+        </CompatFormItem>
         <!-- R1 max: 直接显已订/已收/剩余/超收上限 -->
-        <el-form-item label="已订 / 已收">
-          <el-text>
+        <CompatFormItem label="已订 / 已收">
+          <CompatText>
             {{ formatQty(receiveDialog.row?.orderedQuantity) }}{{ receiveDialog.row?.unit }}
             / {{ formatQty(receiveDialog.row?.receivedQuantity) }}{{ receiveDialog.row?.unit }}
-          </el-text>
-        </el-form-item>
-        <el-form-item label="还可入">
+          </CompatText>
+        </CompatFormItem>
+        <CompatFormItem label="还可入">
           <div class="qty-hint-block">
-            <el-text size="small">
+            <CompatText size="small">
               还要收 <b>{{ formatQty(receiveDialog.row?.pendingQuantity) }}</b>
               {{ receiveDialog.row?.unit }}
               · 含超收上限最多可入 {{ formatQty(receiveDialog.row?.remainingCap) }}{{ receiveDialog.row?.unit }}
-            </el-text>
+            </CompatText>
           </div>
-        </el-form-item>
-        <el-form-item label="本次实收" required>
-          <el-input-number
+        </CompatFormItem>
+        <CompatFormItem label="本次实收" required>
+          <CompatInputNumber
             v-model="receiveDialog.form.receivedQty"
             :min="0"
             :max="maxAllowedReceive"
@@ -325,18 +325,18 @@
             :step="1"
             placeholder="输入本次实收数量"
             style="width: 220px" />
-          <el-text size="small" class="form-hint">
+          <CompatText size="small" class="form-hint">
             {{ receiveDialog.row?.unit || '' }} (上限 {{ formatQty(maxAllowedReceive) }})
-          </el-text>
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input
+          </CompatText>
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput
             v-model="receiveDialog.form.remark"
             placeholder="(可选) 例如: 到货品相好 / 部分包装破损"
             maxlength="200"
             show-word-limit />
-        </el-form-item>
-        <el-alert
+        </CompatFormItem>
+        <CompatAlert
           v-if="receiveDialog.preview"
           :type="previewAlertType(receiveDialog.preview)"
           :closable="false"
@@ -345,62 +345,62 @@
           <template #title>
             <span>{{ receiveDialog.preview.message }}</span>
           </template>
-        </el-alert>
-      </el-form>
+        </CompatAlert>
+      </CompatForm>
       <template #footer>
-        <el-button @click="receiveDialog.visible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="receiveDialog.visible = false">取消</CompatButton>
+        <CompatButton
           :loading="receiveDialog.previewing"
           :disabled="!canPreviewReceive"
           @click="previewReceive">
           预览边界
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           type="primary"
           :loading="receiveDialog.submitting"
           :disabled="!receiveDialog.canSubmit || isOverLimit"
           @click="executeReceive">
           确认提交
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- ===== Sprint 10 Loop 2 确认收货 Dialog (R1 max + R2 context + R3 status + R4 idempotent) ===== -->
-    <el-dialog
+    <CompatDialog
       v-model="confirmReceiveDialog.visible"
       :title="confirmReceiveDialogTitle"
       width="600px"
       data-testid="confirm-receive-dialog"
       @close="resetConfirmReceiveDialog">
-      <el-form :model="confirmReceiveDialog.form" label-width="120px">
+      <CompatForm :model="confirmReceiveDialog.form" label-width="120px">
         <!-- R2: 供应商 + PO 单号 + 物料 必显 (Context) -->
-        <el-form-item label="PO 单号">
-          <el-input :value="confirmReceiveDialog.row?.orderNumber || ''" disabled />
-        </el-form-item>
-        <el-form-item label="供应商">
-          <el-input :value="confirmReceiveDialog.row?.supplierName || ''" disabled />
-        </el-form-item>
-        <el-form-item label="物料">
-          <el-input :value="confirmReceiveDialog.row?.materialName || ''" disabled />
-        </el-form-item>
+        <CompatFormItem label="PO 单号">
+          <CompatInput :value="confirmReceiveDialog.row?.orderNumber || ''" disabled />
+        </CompatFormItem>
+        <CompatFormItem label="供应商">
+          <CompatInput :value="confirmReceiveDialog.row?.supplierName || ''" disabled />
+        </CompatFormItem>
+        <CompatFormItem label="物料">
+          <CompatInput :value="confirmReceiveDialog.row?.materialName || ''" disabled />
+        </CompatFormItem>
         <!-- R1: 已订 / 已收 / 还可入 (边界 max) -->
-        <el-form-item label="已订 / 已收">
-          <el-text>
+        <CompatFormItem label="已订 / 已收">
+          <CompatText>
             {{ formatQty(confirmReceiveDialog.row?.orderedQuantity) }}{{ confirmReceiveDialog.row?.unit }}
             / {{ formatQty(confirmReceiveDialog.row?.receivedQuantity) }}{{ confirmReceiveDialog.row?.unit }}
-          </el-text>
-        </el-form-item>
-        <el-form-item label="还可入">
+          </CompatText>
+        </CompatFormItem>
+        <CompatFormItem label="还可入">
           <div class="qty-hint-block">
-            <el-text size="small">
+            <CompatText size="small">
               还要收 <b>{{ formatQty(confirmReceiveDialog.row?.pendingQuantity) }}</b>
               {{ confirmReceiveDialog.row?.unit }}
               · 含超收上限最多可入 {{ formatQty(confirmReceiveDialog.row?.remainingCap) }}{{ confirmReceiveDialog.row?.unit }}
-            </el-text>
+            </CompatText>
           </div>
-        </el-form-item>
-        <el-form-item label="本次实收" required>
-          <el-input-number
+        </CompatFormItem>
+        <CompatFormItem label="本次实收" required>
+          <CompatInputNumber
             v-model="confirmReceiveDialog.form.receivedQty"
             :min="0"
             :max="confirmMaxAllowedReceive"
@@ -409,38 +409,38 @@
             placeholder="输入本次实收数量"
             data-testid="confirm-received-qty-input"
             style="width: 220px" />
-          <el-text size="small" class="form-hint">
+          <CompatText size="small" class="form-hint">
             {{ confirmReceiveDialog.row?.unit || '' }} (上限 {{ formatQty(confirmMaxAllowedReceive) }})
-          </el-text>
-        </el-form-item>
+          </CompatText>
+        </CompatFormItem>
         <!-- R3: 收货状态 dropdown (标准枚举, 不让仓管员自由文本) -->
-        <el-form-item label="收货状态" required>
-          <el-select
+        <CompatFormItem label="收货状态" required>
+          <CompatSelect
             v-model="confirmReceiveDialog.form.receiveStatus"
             data-testid="receive-status-select"
             style="width: 220px">
-            <el-option label="PASS — 全数完好" value="PASS" />
-            <el-option label="PARTIAL_LOST — 数量短少" value="PARTIAL_LOST" />
-            <el-option label="DAMAGED — 包装破损" value="DAMAGED" />
-            <el-option label="OTHER — 其他 (备注详述)" value="OTHER" />
-          </el-select>
-        </el-form-item>
+            <CompatOption label="PASS — 全数完好" value="PASS" />
+            <CompatOption label="PARTIAL_LOST — 数量短少" value="PARTIAL_LOST" />
+            <CompatOption label="DAMAGED — 包装破损" value="DAMAGED" />
+            <CompatOption label="OTHER — 其他 (备注详述)" value="OTHER" />
+          </CompatSelect>
+        </CompatFormItem>
         <!-- 验签 checkbox -->
-        <el-form-item label="现场验签">
-          <el-checkbox
+        <CompatFormItem label="现场验签">
+          <CompatCheckbox
             v-model="confirmReceiveDialog.form.signatureConfirmed"
             data-testid="signature-confirmed-checkbox">
             已现场签收/验签
-          </el-checkbox>
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input
+          </CompatCheckbox>
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput
             v-model="confirmReceiveDialog.form.remark"
             placeholder="(可选) 例如: 到货 OK / 部分破损 / 验签人: 张师傅"
             maxlength="200"
             show-word-limit />
-        </el-form-item>
-        <el-alert
+        </CompatFormItem>
+        <CompatAlert
           v-if="confirmReceiveDialog.preview"
           :type="previewAlertType(confirmReceiveDialog.preview)"
           :closable="false"
@@ -449,34 +449,34 @@
           <template #title>
             <span data-testid="confirm-preview-message">{{ confirmReceiveDialog.preview.message }}</span>
           </template>
-        </el-alert>
-      </el-form>
+        </CompatAlert>
+      </CompatForm>
       <template #footer>
-        <el-button @click="confirmReceiveDialog.visible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="confirmReceiveDialog.visible = false">取消</CompatButton>
+        <CompatButton
           :loading="confirmReceiveDialog.previewing"
           :disabled="!canPreviewConfirm"
           data-testid="confirm-preview-btn"
           @click="previewConfirmReceive">
           预览边界
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           type="primary"
           :loading="confirmReceiveDialog.submitting"
           :disabled="!confirmReceiveDialog.canSubmit || isConfirmOverLimit"
           data-testid="confirm-submit-btn"
           @click="executeConfirmReceive">
           确认提交
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- ===== PDA 扫码任务 Dialog ===== -->
-    <el-dialog
+    <CompatDialog
       v-model="scanTaskDialog.visible"
  title=" PDA / 手机扫码任务"
       width="540px">
-      <el-result
+      <CompatResult
         v-if="scanTaskDialog.task"
         icon="success"
         title="扫码任务已生成">
@@ -493,27 +493,28 @@
               :size="220"
               :show-label="false"
               error-correction-level="M" />
-            <el-text size="small" type="info" class="qr-payload-hint">
+            <CompatText size="small" type="info" class="qr-payload-hint">
               用 PDA 摄像头 / 手机微信扫一扫扫描上方二维码
-            </el-text>
+            </CompatText>
             <details class="qr-payload-details">
               <summary>
-                <el-text size="small" type="info">展开原始 URL (备用)</el-text>
+                <CompatText size="small" type="info">展开原始 URL (备用)</CompatText>
               </summary>
               <pre class="qr-payload-text">{{ scanTaskDialog.task.qrPayload }}</pre>
             </details>
           </div>
-          <el-text size="small">
+          <CompatText size="small">
             <strong>下一步</strong>: 扫码后任务会自动加载. 扫码完成后一键提交即转入入库流程.
-          </el-text>
+          </CompatText>
         </template>
-      </el-result>
-    </el-dialog>
+      </CompatResult>
+    </CompatDialog>
     </DigitalEmployeeFrame>
   </div>
 </template>
 
 <script setup lang="ts">
+import { CompatAlert, CompatButton, CompatCheckbox, CompatDialog, CompatForm, CompatFormItem, CompatIcon, CompatInput, CompatInputNumber, CompatOption, CompatResult, CompatSelect, CompatTable, CompatTableColumn, CompatTag, CompatText } from '@/components/compat';
 import DigitalEmployeeFrame from '@/components/workdesk/DigitalEmployeeFrame.vue';
 import DigitalEmployeeConversation from '@/components/workdesk/DigitalEmployeeConversation.vue';
 import { useWorkdeskIntent } from '@/composables/useWorkdeskIntent';
@@ -1257,7 +1258,7 @@ watch(showNativeActions, (allowed) => {
   align-items: flex-start;
 }
 
-.chat-input .el-input {
+.chat-input > :first-child {
   flex: 1;
 }
 

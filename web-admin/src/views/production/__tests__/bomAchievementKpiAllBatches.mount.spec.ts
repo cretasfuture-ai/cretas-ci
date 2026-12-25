@@ -9,6 +9,7 @@ import ElementPlus from 'element-plus';
 const apiGet = vi.fn();
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'FOOD_X' }) }));
 vi.mock('@/api/request', () => ({ get: (...args: unknown[]) => apiGet(...args) }));
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import View from '../BomAchievementView.vue';
 
 /** 25 个批次: 前 10 个用量比 100%, 后 15 个 50% (planned 100, actual 100/50)。 */
@@ -40,7 +41,7 @@ const pagerStub = {
 };
 
 async function open() {
-  const wrapper = mount(View, { global: { plugins: [ElementPlus], stubs: { UPagination: pagerStub } } });
+  const wrapper = mount(View, { global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, UPagination: pagerStub } } });
   await flushPromises();
   return wrapper;
 }
@@ -53,7 +54,7 @@ function kpi(wrapper: Awaited<ReturnType<typeof open>>, label: string) {
 describe('B6 BOM 用量对比 KPI 基于全部批次', () => {
   it('表格只显示 10 行, 但 KPI 的总数/平均/最低来自全部 25 个批次', async () => {
     const wrapper = await open();
-    expect(wrapper.findAll('tbody tr.el-table__row')).toHaveLength(10);
+    expect(wrapper.findAll('tbody tr')).toHaveLength(10);
     expect(kpi(wrapper, '总批次数')).toContain('25');
     // 全部: (10×100 + 15×50)/25 = 70; 只算当前页(前 10 条)会是 100
     expect(kpi(wrapper, '平均用量比')).toContain('70%');
@@ -85,6 +86,6 @@ describe('B6 BOM 用量对比 KPI 基于全部批次', () => {
     });
     const wrapper = await open();
     expect(wrapper.text()).not.toContain('基于全部');
-    expect(wrapper.findAll('tbody tr.el-table__row')).toHaveLength(0);
+    expect(wrapper.findAll('tbody tr')).toHaveLength(0);
   });
 });

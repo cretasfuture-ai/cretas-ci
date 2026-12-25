@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CompatButton, CompatEmpty, CompatInput } from '@/components/compat';
+import { CompatAlert, CompatButton, CompatEmpty, CompatInput, CompatTable, CompatTableColumn } from '@/components/compat';
 
 import { useCompatMessages } from '@/components/compat/messages';
 const { ElMessage } = useCompatMessages();
@@ -305,20 +305,20 @@ onBeforeUnmount(() => {
         <h3>{{ row.name }} · {{ formatPrice(row.amount) }}</h3>
         <BlacklakeMaterialChart :name="row.name" :unit="row.unit" :points="row.points" :warning="row.warning" />
       </section>
-      <el-table :data="blacklakeRows" row-key="code">
-        <el-table-column prop="name" :label="t('warehouse.materialpricetrendview.label_fa53c33f04aa')" />
-        <el-table-column :label="t('warehouse.blacklakeMaterial.amount')">
+      <CompatTable :data="blacklakeRows" row-key="code">
+        <CompatTableColumn prop="name" :label="t('warehouse.materialpricetrendview.label_fa53c33f04aa')" />
+        <CompatTableColumn :label="t('warehouse.blacklakeMaterial.amount')">
           <template #default="{ row }">{{ formatPrice(row.amount) }}</template>
-        </el-table-column>
-        <el-table-column :label="t('warehouse.blacklakeMaterial.trend')">
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('warehouse.blacklakeMaterial.trend')">
           <template #default="{ row }">
             <div v-for="point in row.points" :key="point.lineId">{{ point.issueDate }}: {{ point.effectiveUnitPrice }} / {{ row.unit }}</div>
-            <el-alert v-if="row.warning" type="warning" :closable="false" :title="t('warehouse.blacklakeMaterial.warning')" />
+            <CompatAlert v-if="row.warning" type="warning" :closable="false" :title="t('warehouse.blacklakeMaterial.warning')" />
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
     </UCard>
-    <el-alert v-if="!external && externalError" type="error" :closable="false" :title="t('warehouse.blacklakeMaterial.error')" />
+    <CompatAlert v-if="!external && externalError" type="error" :closable="false" :title="t('warehouse.blacklakeMaterial.error')" />
     <UCard v-if="!external" class="page-card" >
       <template #header>
         <div class="card-header">
@@ -345,7 +345,7 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Main Table -->
-      <el-table
+      <CompatTable
         :data="filteredData"
         v-loading="loading"
         :empty-text="t('warehouse.materialpricetrendview.empty_text_dc708c82bb4d')"
@@ -355,7 +355,7 @@ onBeforeUnmount(() => {
         row-key="id"
         @expand-change="handleExpandChange"
       >
-        <el-table-column v-if="canViewPrice" type="expand">
+        <CompatTableColumn v-if="canViewPrice" type="expand">
           <template #default="{ row }">
             <div class="expand-content" v-loading="expandLoading[row.id]">
               <div
@@ -373,38 +373,38 @@ onBeforeUnmount(() => {
               />
             </div>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
 
-        <el-table-column prop="name" :label="t('warehouse.materialpricetrendview.label_fa53c33f04aa')" min-width="160" show-overflow-tooltip />
-        <el-table-column prop="category" :label="t('warehouse.materialpricetrendview.label_0d12cbd6562b')" width="120" show-overflow-tooltip>
+        <CompatTableColumn prop="name" :label="t('warehouse.materialpricetrendview.label_fa53c33f04aa')" min-width="160" show-overflow-tooltip />
+        <CompatTableColumn prop="category" :label="t('warehouse.materialpricetrendview.label_0d12cbd6562b')" width="120" show-overflow-tooltip>
           <template #default="{ row }">
             <UBadge v-if="row.category" size="sm" color="info" variant="outline">
               {{ row.category }}
             </UBadge>
             <span v-else>-</span>
           </template>
-        </el-table-column>
-        <el-table-column v-if="canViewPrice" :label="t('warehouse.materialpricetrendview.label_61a83fd55d6f')" width="130" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn v-if="canViewPrice" :label="t('warehouse.materialpricetrendview.label_61a83fd55d6f')" width="130" align="right">
           <template #default="{ row }">
             <span class="price-value">
               {{ formatPrice(row.movingAvgPrice ?? row.unitPrice) }}
             </span>
           </template>
-        </el-table-column>
-        <el-table-column v-if="canViewPrice" :label="t('warehouse.materialpricetrendview.label_eaabe18d641f')" width="130" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn v-if="canViewPrice" :label="t('warehouse.materialpricetrendview.label_eaabe18d641f')" width="130" align="right">
           <template #default="{ row }">
             {{ formatPrice(row.unitPrice) }}
           </template>
-        </el-table-column>
-        <el-table-column :label="t('warehouse.materialpricetrendview.label_5254a4ea9783')" width="120" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('warehouse.materialpricetrendview.label_5254a4ea9783')" width="120" align="right">
           <template #default="{ row }">
             {{ row.currentStock ?? row.totalStock ?? '-' }}
             <span v-if="row.unit && (row.currentStock ?? row.totalStock) != null" class="unit-text">
               {{ row.unit }}
             </span>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
     </UCard>
   </div>
 </template>

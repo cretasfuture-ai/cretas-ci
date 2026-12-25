@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import PurchaserWorkdesk from '../PurchaserWorkdesk.vue';
 
 const { post, get } = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
@@ -18,7 +19,7 @@ async function openWorkdesk() {
   // Real Element Plus input/button: their native events must reach the original
   // template bindings. A click stub emitting no MouseEvent hides this defect.
   const wrapper = mount(PurchaserWorkdesk, {
-    global: { plugins: [ElementPlus] },
+    global: { plugins: [ElementPlus], stubs: nuxtPilotStubs },
   });
   await flushPromises();
   return wrapper;
@@ -34,7 +35,7 @@ describe('PurchaserWorkdesk query mode through mounted user events', () => {
 
   it('waits for tenant navigation before using the live wholesale low-stock query', async () => {
     const wrapper = mount(PurchaserWorkdesk, {
-      props: { employeeNavigationPending: true }, global: { plugins: [ElementPlus] },
+      props: { employeeNavigationPending: true }, global: { plugins: [ElementPlus], stubs: nuxtPilotStubs },
     });
     await flushPromises();
     expect(post).not.toHaveBeenCalled();
@@ -68,7 +69,7 @@ describe('PurchaserWorkdesk query mode through mounted user events', () => {
   });
 
   it('uses the emitted original question after the new conversation clears its input', async () => {
-    const wrapper = mount(PurchaserWorkdesk, { props: { digitalEmployee: true, wholesaleMode: true }, global: { plugins: [ElementPlus] } });
+    const wrapper = mount(PurchaserWorkdesk, { props: { digitalEmployee: true, wholesaleMode: true }, global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
     await flushPromises();
     post.mockClear();
     const conversation = wrapper.findComponent({ name: 'DigitalEmployeeConversation' });
@@ -83,7 +84,7 @@ describe('PurchaserWorkdesk query mode through mounted user events', () => {
     post.mockResolvedValue({ data: { status: 'SUCCESS', intentCode: 'MATERIAL_LOW_STOCK_ALERT', formattedText: '库存充足', resultData: { warnings: [
       { materialTypeId: 'RAW_TEST', materialName: '验收原料', currentStock: 2, safetyStock: 10, gap: 8, unit: 'kg' },
     ], thresholdNotice: '1 种物料未设安全库存，无法判断这些物料的库存是否充足：花椒' } } });
-    const wrapper = mount(PurchaserWorkdesk, { props: { digitalEmployee: true, wholesaleMode: true }, global: { plugins: [ElementPlus] } });
+    const wrapper = mount(PurchaserWorkdesk, { props: { digitalEmployee: true, wholesaleMode: true }, global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
     await flushPromises();
     const text = wrapper.findComponent({ name: 'DigitalEmployeeConversation' }).props('response');
     expect(text).toContain('1 项原料库存低于安全库存');
@@ -101,7 +102,7 @@ describe('PurchaserWorkdesk query mode through mounted user events', () => {
     '已设置安全库存的原材料暂无低库存预警项。\n1 种物料未设安全库存，无法判断这些物料的库存是否充足：花椒',
   ])('shows the server stock assessment unchanged when there are no warning rows', async (formattedText) => {
     post.mockResolvedValue({ data: { status: 'SUCCESS', intentCode: 'MATERIAL_LOW_STOCK_ALERT', formattedText, resultData: { warnings: [] } } });
-    const wrapper = mount(PurchaserWorkdesk, { props: { digitalEmployee: true, wholesaleMode: true }, global: { plugins: [ElementPlus] } });
+    const wrapper = mount(PurchaserWorkdesk, { props: { digitalEmployee: true, wholesaleMode: true }, global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
     await flushPromises();
     expect(post.mock.calls).toEqual([[endpoint, controlledLowStock]]);
     expect(get).not.toHaveBeenCalled();
@@ -120,6 +121,7 @@ describe('PurchaserWorkdesk query mode through mounted user events', () => {
       global: {
         plugins: [ElementPlus],
         stubs: {
+          ...nuxtPilotStubs,
           UButton: { template: '<button type="button"><slot /></button>' },
           UAlert: { template: '<div><slot name="actions" /></div>' },
         },

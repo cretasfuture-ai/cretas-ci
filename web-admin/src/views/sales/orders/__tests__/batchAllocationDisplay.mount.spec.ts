@@ -3,6 +3,7 @@ import ElementPlus from 'element-plus';
 import { expect, it, vi } from 'vitest';
 import { get } from '@/api/request';
 import { loadLocaleModule } from '@/i18n';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import SalesOrderDetail from '../detail.vue';
 
 vi.mock('@/api/request', () => ({
@@ -24,9 +25,8 @@ function mountDetail() {
     global: {
       plugins: [ElementPlus],
       stubs: {
-        DocumentTraceDrawer: true, UTabs: true, UModal: true, UButton: true, UBadge: true,
-        UEmpty: true, UAlert: true, UTable: true, UIcon: true, UInput: true, UFormField: true,
-        URadioGroup: true, UInputNumber: true, UTextarea: true, USelectMenu: true, UCheckbox: true,
+        ...nuxtPilotStubs,
+        DocumentTraceDrawer: true,
       },
     },
   });

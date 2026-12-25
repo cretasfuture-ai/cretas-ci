@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import ElementPlus from 'element-plus';
 import { get } from '@/api/request';
 import { loadLocaleModule } from '@/i18n';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import SalesOrderDetail from '../detail.vue';
 import { splitFifo } from '../fifoRecommendation';
 
@@ -80,10 +81,9 @@ describe('FIFO allocation and hold notices', () => {
       global: {
         plugins: [ElementPlus],
         stubs: {
-          USelect: true, RouterLink: true,
-          DocumentTraceDrawer: true, UTabs: true, UModal: true, UButton: true, UBadge: true,
-          UEmpty: true, UAlert: true, UTable: true, UIcon: true, UInput: true, UFormField: true,
-          URadioGroup: true, UInputNumber: true, UTextarea: true, USelectMenu: true, UCheckbox: true,
+          ...nuxtPilotStubs,
+          RouterLink: true,
+          DocumentTraceDrawer: true,
         },
       },
     });
@@ -107,7 +107,7 @@ describe('FIFO allocation and hold notices', () => {
       }
       expect(text.includes('Batch A unknown. Check unit.')).toBe(notice);
       if (actionHint) {
-        const hints = dialog!.findAll('.el-alert__title').map(node => node.text());
+        const hints = dialog!.findAll('.compat-alert-title').map(node => node.text());
         const expected = notice ? ['Batch A unknown. Check unit.'] : [];
         const normalizedHint = actionHint.trim();
         if (prefilled && normalizedHint && normalizedHint !== 'Batch A unknown. Check unit.') expected.push(normalizedHint);

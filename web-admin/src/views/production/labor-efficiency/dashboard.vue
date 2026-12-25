@@ -521,7 +521,7 @@ onMounted(async () => {
     </CompatRow>
 
     <!-- 批次明细表 -->
-    <el-card shadow="never" v-loading="loading" class="data-card">
+    <UCard v-loading="loading" class="data-card">
       <template #header>
         <span>{{ t('production.labor_efficiency_dashboard.text_3c6e65d7fb94') }}</span>
       </template>
@@ -564,7 +564,7 @@ onMounted(async () => {
         v-if="!loading && summaryList.length === 0"
         :description="t('production.labor_efficiency_dashboard.description_752af77450f8')"
       />
-    </el-card>
+    </UCard>
 
     <!-- Step-breakdown 抽屉 -->
     <CompatDrawer

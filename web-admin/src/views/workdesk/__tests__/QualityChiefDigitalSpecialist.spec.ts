@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { flushPromises, mount } from '@vue/test-utils';
 import ElementPlus from 'element-plus';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 const { api } = vi.hoisted(() => ({
   api: { post: vi.fn(), get: vi.fn() },
@@ -32,7 +33,7 @@ describe('QualityChief digital specialist', () => {
   it('waits for navigation and then performs the pending-batch READ query in the real tenant', async () => {
     const wrapper = mount(QualityChiefWorkdesk, {
       props: { digitalEmployee: true, employeeNavigationPending: true },
-      global: { plugins: [ElementPlus], stubs: { DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
+      global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
     });
     await flushPromises();
     expect(api.post).not.toHaveBeenCalled();
@@ -46,7 +47,7 @@ describe('QualityChief digital specialist', () => {
   it('uses a new tenant scope after identity change and never reuses F006', async () => {
     const wrapper = mount(QualityChiefWorkdesk, {
       props: { digitalEmployee: true },
-      global: { plugins: [ElementPlus], stubs: { DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
+      global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
     });
     await flushPromises();
     api.post.mockClear();
@@ -61,7 +62,7 @@ describe('QualityChief digital specialist', () => {
     api.post.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }));
     const wrapper = mount(QualityChiefWorkdesk, {
       props: { digitalEmployee: true },
-      global: { plugins: [ElementPlus], stubs: { DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
+      global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
     });
     await flushPromises();
     api.post.mockResolvedValueOnce({ data: { status: 'SUCCESS', formattedText: '新质检结果', resultData: {} } });
@@ -95,7 +96,7 @@ describe('QualityChief digital specialist', () => {
     });
     const wrapper = mount(QualityChiefWorkdesk, {
       props: { digitalEmployee: false, employeeCanWrite: true },
-      global: { plugins: [ElementPlus], stubs: { DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
+      global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
     });
     await flushPromises();
     const release = wrapper.findAll('button').find(button => button.text().includes('一键放行'));
@@ -114,7 +115,7 @@ describe('QualityChief digital specialist', () => {
   it('blocks native release confirmation while navigation is pending and write access is absent', async () => {
     const wrapper = mount(QualityChiefWorkdesk, {
       props: { digitalEmployee: true, employeeCanWrite: false, employeeNavigationPending: false },
-      global: { plugins: [ElementPlus], stubs: { DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
+      global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, DigitalEmployeeFrame: FrameStub, DigitalEmployeeConversation: ConversationStub } },
     });
     const vm = wrapper.vm as unknown as { releaseDialog: { batchNumber: string; canSubmit: boolean }; executeRelease(): Promise<void> };
     vm.releaseDialog.batchNumber = 'B-OLD';

@@ -21,22 +21,19 @@ from common.llm_router import SLOT
 def test_decision_pool_is_exactly_the_verified_entries_in_written_order():
     chain = llm_router.SLOT_MODELS[SLOT.DECISION]
     assert chain, "DECISION 链为空 —— 意图决策层会整体回落旧路径"
-    # 2026-11-12: 登记表里的付费候选(openai/gpt-4.1-mini)默认不进链, 只在可选启用时追加。
-    # 2026-11-30 (AI-DECISION-HOTFIX-1130): 阿里云部分 = 白名单内的 ③④⑤ 书写顺序。
+    # Lane 9: local_canada/qwen4:35b-a3b leads SLOT.DECISION; OpenAI gpt-4.1-mini enters only when paid generative is enabled.
     expected = [p for p in llm_router._DECISION_ALIYUN_ORDER if llm_router._in_decision_allowlist(p)]
-    # 12-11 (DECISION-JSON-FREE-1211): 短 JSON 的免费尾巴 C → B qwen4-35b-a3b(只服务生成短 JSON, 不读概率)
     tail = [("aliyun_c_vl", "qwen4-35b-a3b"), ("aliyun_b_vl", "qwen4-35b-a3b")]
+    assert chain[0] == llm_router._LOCAL_QWEN4_PAIR
     assert chain[-1] == llm_router._LOCAL_PAIR
-    assert chain[:-1] == expected + tail == [
+    assert chain[1:-1] == expected + tail == [
         ("aliyun_b_vl", "qwen4-max"), ("aliyun_b_vl", "deepseek-v4.1-flash-1017"),
         ("aliyun_b_vl", "kimi-k3.1-pro"),
     ] + tail
     assert ("aliyun_c_vl", "qwen3.8-max-0902") not in chain
-    # 读首 token logprobs 的两跳(③④)有读概率登记; 尾巴两条虽在登记表里, 只供动作池(见 call_chain 的摘除)
-    assert [p for p in chain[:-3] if p in llm_router._LOGPROB_VERIFIED] == chain[:2]
+    assert [p for p in chain[:-3] if p in llm_router._LOGPROB_VERIFIED] == [llm_router._LOCAL_QWEN4_PAIR] + chain[1:3]
     for pair in chain[:-3]:
         assert pair in llm_router._SAFE_MODELS, f"{pair} 有能力证据但不在计费白名单"
-        # registry 超龄时也必须可用, 否则 21 天后决策层静默死掉(与 VL 同一个坑)
         assert pair in llm_router._MINIMAL_SAFE_SET, f"{pair} 不在 _MINIMAL_SAFE_SET"
 
 
@@ -56,7 +53,7 @@ def test_decision_has_no_text_floor():
     #    2026-11-25 起只剩 local)。
     expected = [p for p in llm_router._DECISION_ALIYUN_ORDER if llm_router._in_decision_allowlist(p)]
     chain = llm_router.SLOT_MODELS[SLOT.DECISION]
-    assert chain == expected + list(llm_router._QWEN4_35B_STRICT_JSON_PAIRS) + [llm_router._LOCAL_PAIR]
+    assert chain == [llm_router._LOCAL_QWEN4_PAIR] + expected + list(llm_router._QWEN4_35B_STRICT_JSON_PAIRS) + [llm_router._LOCAL_PAIR]
     assert not set(llm_router._TEXT_TAIL) & set(chain[:-1]), (
         "文本地板里不在 logprob 登记表的那条被追加进来了")
 

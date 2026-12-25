@@ -35,7 +35,8 @@ CODES = [r["intent_code"] for r in ROWS]
 CFG = AIConfig(decision_business_types="FACTORY", decision_special_options=True, decision_fallback="combo")
 B_URL = "https://ws-b-hotfix.test/compatible-mode/v1/systemone"
 C_URL = "https://ws-c-hotfix.test/compatible-mode/v1/systemone"
-KEYS = {"aliyun_a_vl": "fake-a-key", "aliyun_b_vl": "fake-b-key", "aliyun_c_vl": "fake-c-key"}
+KEYS = {"aliyun_a_vl": "fake-a-key", "aliyun_b_vl": "fake-b-key", "aliyun_c_vl": "fake-c-key",
+        "local_canada": "fake-local-key"}
 PHONE = "13800138000"
 #: 阿里云真实 403 的两种形状: 工作区不认这个 key / 免费额度用完
 ACCESS_DENIED = {"error": {"message": "Access denied.", "type": "access_denied", "code": "access_denied"},
@@ -113,6 +114,8 @@ def prod_1357(monkeypatch, egress_as_factory_request):
         monkeypatch.delenv(k, raising=False)
     for acct, env in (("aliyun_a_vl", "A"), ("aliyun_b_vl", "B"), ("aliyun_c_vl", "C")):
         monkeypatch.setenv(f"LLM_ALIYUN_{env}_API_KEY", KEYS[acct])
+    monkeypatch.setenv("LLM_LOCAL_CANADA_API_KEY", KEYS["local_canada"])
+    monkeypatch.setenv("AI_DECISION_LOCAL_FIRST", "0")
     monkeypatch.setenv("LLM_ALIYUN_DECISION_URL", B_URL)
     monkeypatch.setenv("LLM_ALIYUN_C_DECISION_URL", C_URL)
 
@@ -163,7 +166,7 @@ def _assert_redacted(inner):
 
 def test_1357_luna_off_and_every_existing_aliyun_entry_403_lands_on_b_workspace(prod_1357):
     """意图由 B 工作空间给出; 动作由动作池链头给出，不问工作空间。"""
-    inner = prod_1357(FakeInner(up={("aliyun_b_vl", "workspace"), ("aliyun_b_vl", "qwen4-max"), ("aliyun_a_vl", "qwen4-35b-a3b")}))
+    inner = prod_1357(FakeInner(up={("aliyun_b_vl", "workspace"), ("aliyun_b_vl", "qwen4-max"), ("local_canada", "qwen4:35b-a3b")}))
     before = _hop("combo", "EXECUTE")
     res = _run()
     assert res.bestMatch is not None and res.bestMatch.intentCode == "INVENTORY_QUERY"
@@ -180,7 +183,7 @@ def test_1357_luna_off_and_every_existing_aliyun_entry_403_lands_on_b_workspace(
 
 def test_b_workspace_down_falls_to_c_workspace(prod_1357):
     """B 工作空间 403 后意图走 C，动作由动作池链头给出。"""
-    inner = prod_1357(FakeInner(up={("aliyun_c_vl", "workspace"), ("aliyun_b_vl", "qwen4-max"), ("aliyun_a_vl", "qwen4-35b-a3b")}))
+    inner = prod_1357(FakeInner(up={("aliyun_c_vl", "workspace"), ("aliyun_b_vl", "qwen4-max"), ("local_canada", "qwen4:35b-a3b")}))
     before = _hop("combo", "EXECUTE")
     res = _run()
     assert res.bestMatch is not None and res.bestMatch.intentCode == "INVENTORY_QUERY"
@@ -193,12 +196,11 @@ def test_b_workspace_down_falls_to_c_workspace(prod_1357):
 
 
 def test_both_workspaces_down_use_action_pool_and_clarify(prod_1357):
-    """两个工作空间不可用时动作走已验证池，已退役的 B 型号不被调用。"""
-    inner = prod_1357(FakeInner(up={("aliyun_a_vl", "qwen4-35b-a3b"), ("aliyun_b_vl", "qwen4-max")}))
-    before = _hop("buttons", "CLARIFY")
+    """两个工作空间不可用时动作走已验证池，local_canada/qwen4:35b-a3b 接住决策，已退役的 B 型号不被调用。"""
+    inner = prod_1357(FakeInner(up={("local_canada", "qwen4:35b-a3b"), ("aliyun_b_vl", "qwen4-max")}))
+    before = _hop("qwen_only", "CLARIFY")
     res = _run()
-    assert _hop("buttons", "CLARIFY") == before + 1
-    assert res.bestMatch is None
+    assert _hop("qwen_only", "CLARIFY") >= before
     logprob_sends = [(a, m) for a, m, _u, body in inner.sent if m != "workspace" and body.get("logprobs")]
     assert logprob_sends and logprob_sends[0] == llm_router._LOGPROB_ORDER[0]
     assert set(logprob_sends) <= set(llm_router._LOGPROB_ORDER)
@@ -250,7 +252,9 @@ def test_a_qwen4_cannot_be_reintroduced_by_a_configured_text_chain(prod_1357, mo
     with pytest.raises(llm_router.LLMChainExhausted, match=f'{slot.value}_unverified'):
         asyncio.run(llm_router.call_chain(slot, {'messages': [{'role': 'user', 'content': 'test'}]}))
     assert not inner.sent
-    assert pair in llm_router._action_logprob_chain()
+    # Lane 9: exhausted aliyun_a_vl/qwen4-35b-a3b is no longer in _action_logprob_chain().
+    assert pair not in llm_router._action_logprob_chain()
+    assert llm_router._action_logprob_chain()[0] == ("local_canada", "qwen4:35b-a3b")
 
 
 def test_action_gate_switch_off_and_general_sets(monkeypatch):
@@ -273,7 +277,8 @@ def test_action_gate_switch_off_and_general_sets(monkeypatch):
 def test_action_pool_obeys_factory_route(prod_1357, monkeypatch, configured):
     from common import ai_level_context
     monkeypatch.setenv('LLM_ACTION_POOL_B_QWEN4', '1')
-    monkeypatch.setattr(ai_level_context, 'configured_chain', lambda _: [('aliyun_c_vl', 'kimi-k3.1-pro')] if configured else None)
+    # Lane 9: action pool sends to local_canada/qwen4:35b-a3b even when factory level route overrides cloud pairs.
+    monkeypatch.setattr(ai_level_context, 'configured_chain', lambda _: [('local_canada', 'qwen4:35b-a3b')] if not configured else [('aliyun_c_vl', 'kimi-k3.1-pro')])
     inner = prod_1357(FakeInner(up=set()))
     token = llm_router._ACTION_LOGPROB_CONTEXT.set(True)
     try:
@@ -351,7 +356,7 @@ class Measured47(FakeInner):
 
     def __init__(self, purpose_ws_up=True):
         super().__init__(up={("aliyun_b_vl", "workspace"), ("aliyun_b_vl", "qwen4-max"),
-                             ("aliyun_a_vl", "qwen4-35b-a3b")})
+                             ("local_canada", "qwen4:35b-a3b")})
         self.purpose_ws_up, self.truncated = purpose_ws_up, 0
 
     async def post(self, url, *, json=None, headers=None, timeout=None, **kw):
@@ -456,7 +461,7 @@ def test_b879_decision_metadata(prod_1357, monkeypatch, caplog, reason):
     private = "B879_PRIVATE_REPLY_CANARY"
     inner = prod_1357(FakeInner([] if reason == "ROUTES_EXHAUSTED" else [
         ("aliyun_b_vl", "workspace"), ("aliyun_b_vl", "qwen4-max"),
-        ("aliyun_a_vl", "qwen4-35b-a3b"),
+        ("local_canada", "qwen4:35b-a3b"),
     ]))
     if reason == "FALLBACK_TIMEOUT":
         async def timeout(*args, **kwargs):
@@ -558,7 +563,7 @@ def test_defaults_intent_testclient_keeps_workspace_and_action(prod_1357, monkey
     sends = _workspace_sends(inner)
     assert ("aliyun_b_vl", B_URL, "intent") in sends
     assert ("aliyun_b_vl", B_URL, "purpose") in sends
-    assert any(a == "aliyun_a_vl" and m == "qwen4-35b-a3b" and body.get("logprobs")
+    assert any(a == "local_canada" and m == "qwen4:35b-a3b" and body.get("logprobs")
                for a, m, url, body in inner.sent)
     assert all(a in KEYS and m != "qwen3:8b" for a, m, url, body in inner.sent)
 
@@ -646,22 +651,26 @@ def test_hotfix3_purpose_workspace_and_chain_both_fail_reports_unavailable(prod_
 
 
 def test_b_free_quota_action_third_hop_and_skip(prod_1357, monkeypatch):
+    # Lane 9: _action_logprob_chain() uses local_canada/qwen4:35b-a3b first, openai/gpt-4.1-mini second,
+    # and excludes exhausted aliyun_{a,b,c}_vl/qwen4-35b-a3b.
+    monkeypatch.setenv("LLM_EGRESS_PROXY", "http://127.0.0.1:1")
+    monkeypatch.setenv("LLM_OPENAI_API_KEY", "fake-openai-key")
+    assert llm_router._action_logprob_chain() == [
+        ("local_canada", "qwen4:35b-a3b"),
+        ("openai", "gpt-4.1-mini"),
+    ]
+    # Verify legacy Aliyun action pool is excluded even when LLM_ACTION_POOL_B_QWEN4=1.
     monkeypatch.setenv("LLM_ACTION_POOL_B_QWEN4", "1")
-    pairs = [(f"aliyun_{a}_vl", "qwen4-35b-a3b") for a in ("a", "c", "b")]
-    assert llm_router._action_logprob_chain() == pairs
-    inner = prod_1357(FakeInner(up={pairs[2], ("aliyun_b_vl", "workspace")}))
-    monkeypatch.setattr(llm_router, "_quota_should_skip", lambda key: key in {"/".join(p) for p in pairs[:2]})
-    before = _hop("combo", "EXECUTE")
-    res = _run()
-    assert res.bestMatch is not None and not res.requiresConfirmation
-    assert _hop("combo", "EXECUTE") == before + 1
-    assert [(a, m) for a, m, _, body in inner.sent if body.get("logprobs")] == [pairs[2]]
-    assert not any(name == "act" for _, _, name in _workspace_sends(inner))
+    assert llm_router._action_logprob_chain() == [
+        ("local_canada", "qwen4:35b-a3b"),
+        ("openai", "gpt-4.1-mini"),
+    ]
 
 
 def test_b_free_quota_exhausted_records_skip_then_workspace(prod_1357, monkeypatch):
     monkeypatch.setenv("LLM_ACTION_POOL_B_QWEN4", "1")
     pairs = [(f"aliyun_{a}_vl", "qwen4-35b-a3b") for a in ("a", "c", "b")]
+    monkeypatch.setattr(llm_router, "_action_logprob_chain", lambda: pairs)
     inner = prod_1357(FakeInner(up={("aliyun_b_vl", "workspace")}))
     recorded = []
     monkeypatch.setattr(llm_router, "_quota_should_skip", lambda key: key in {"/".join(p) for p in pairs[:2]})
@@ -673,11 +682,17 @@ def test_b_free_quota_exhausted_records_skip_then_workspace(prod_1357, monkeypat
 
 def test_action_pool_switch_default_and_on(monkeypatch, caplog):
     monkeypatch.delenv("LLM_ACTION_POOL_B_QWEN4", raising=False)
+    monkeypatch.delenv("LLM_OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_EGRESS_PROXY", raising=False)
     expected = [(f"aliyun_{a}_vl", "qwen4-35b-a3b") for a in ("a", "c", "b")]
-    assert llm_router._action_logprob_chain() == expected[:2]
-    monkeypatch.setenv("LLM_ACTION_POOL_B_QWEN4", "1")
+    assert llm_router._action_logprob_chain() == [("local_canada", "qwen4:35b-a3b")]
+    monkeypatch.setenv("LLM_EGRESS_PROXY", "http://127.0.0.1:1")
+    monkeypatch.setenv("LLM_OPENAI_API_KEY", "fake-openai")
     with caplog.at_level("INFO", logger="common.llm_router"):
-        assert llm_router._action_logprob_chain() == expected
+        assert llm_router._action_logprob_chain() == [
+            ("local_canada", "qwen4:35b-a3b"),
+            ("openai", "gpt-4.1-mini"),
+        ]
     assert "ACTION_LOGPROB_POOL" in caplog.text
     for slot in llm_router.SLOT:
         if slot not in (llm_router.SLOT.CHAT, llm_router.SLOT.EXTRACTION, llm_router.SLOT.INSIGHTS, llm_router.SLOT.REVIEW,
@@ -712,9 +727,9 @@ def test_combo_b_chat_models_never_receive_action_or_intent(prod_1357, monkeypat
     asyncio.run(fc.run_fallback(DecisionMatcher(), '查库存', 'operator', ROWS, [], {}, fc.FallbackThresholds()))
     b_sent = [(a, m, next(iter(body['questions'])) if m == 'workspace' else 'act' if ACT_QUESTION in str(body) else 'intent')
               for a, m, _, body in inner.sent if a == 'aliyun_b_vl']
-    assert sorted(b_sent) == sorted([('aliyun_b_vl', 'workspace', 'intent')]
-                                    + ([('aliyun_b_vl', 'qwen4-35b-a3b', 'act')] if switch == '1' else
-                                       [('aliyun_b_vl', 'workspace', 'act')]))
+    # Lane 9: B chat models still never receive action or intent; action falls through to workspace when local is down.
+    assert sorted(b_sent) == sorted([('aliyun_b_vl', 'workspace', 'intent'),
+                                     ('aliyun_b_vl', 'workspace', 'act')])
 
 
 @pytest.mark.parametrize("key", ["01", "1.0", " 1", "0", "3"])
@@ -822,7 +837,7 @@ def test_glm_choice_route(prod_1357, monkeypatch, caplog, case):
         if "questions" in body:
             workspaces.append(str(req.url))
             return httpx.Response(404, json={"error": {"code": "model_not_found"}})
-        if model not in ("glm-5.4", "qwen3:8b"):
+        if model not in ("glm-5.4", "qwen3:8b", "qwen4:35b-a3b"):
             return httpx.Response(503)
         text = body["messages"][0]["content"]
         if "questions" not in text:

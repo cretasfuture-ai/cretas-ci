@@ -50,9 +50,11 @@ def test_shared_chart_chain_and_f006_stay_on_their_original_routes():
     # 12-01 Steve 定 Q1：chart 本地 8B 优先、B 白名单在其后降级；本条守的是 chart 走 8B 原路线、不上 Aurora。
     chart = llm_router.SLOT_MODELS[llm_router.SLOT.CHART]; assert chart[0] == REX and AURORA not in chart
     assert all(AURORA not in chain for chain in llm_router.SLOT_MODELS.values())
+    # Lane 9: CHAT is local-first (REX at index 0), followed by fallback entries; Aurora stays isolated.
     assert llm_router.SLOT_MODELS[llm_router.SLOT.CHAT] == [
+        REX,
         *llm_router._Q1_B_FALLBACK_ORDER,
-        *llm_router._QWEN4_35B_TEXT_PAIRS, REX,
+        *llm_router._QWEN4_35B_TEXT_PAIRS,
     ]
     assert f006_mini_provider.PROVIDER == "mac-mini"
     assert f006_mini_provider.MODEL == "qwen3.8:27b"

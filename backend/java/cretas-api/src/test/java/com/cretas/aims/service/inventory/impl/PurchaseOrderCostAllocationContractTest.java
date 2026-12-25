@@ -38,7 +38,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("B039: PurchaseOrder weight-based cost allocation & PDF boundary")
-class PurchaseOrderCostAllocationTest {
+class PurchaseOrderCostAllocationContractTest {
 
     @Mock private PurchaseOrderRepository purchaseOrderRepository;
     @Mock private PurchaseOrderItemRepository purchaseOrderItemRepository;

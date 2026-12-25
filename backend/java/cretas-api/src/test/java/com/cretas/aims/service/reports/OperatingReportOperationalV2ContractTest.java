@@ -186,4 +186,82 @@ class OperatingReportOperationalV2ContractTest {
         assertEquals(10_000, OperatingReportModelInput.MAX_CHARS);
         assertEquals(24_000, OperatingReportModelInput.MAX_CHARS_V2);
     }
+
+    @Test
+    void blacklakeFactoryRoutesProductionAndQualityToBlacklakeWithoutTouchingLocalTables() throws Exception {
+        var collector = new OperatingReportOperationalCollector();
+        var pb = mock(ProductionBatchRepository.class);
+        var qi = mock(QualityInspectionRepository.class);
+        var po = mock(PurchaseOrderRepository.class);
+        var ea = mock(EquipmentAlertRepository.class);
+        var ext = mock(com.cretas.aims.service.integration.ExternalIntegrationService.class);
+        var bl = mock(com.cretas.aims.client.BlacklakeMetricClient.class);
+
+        when(ext.hasActiveIntegration("LIUSHANMEN", com.cretas.aims.service.integration.ExternalSystem.BLACKLAKE))
+                .thenReturn(true);
+        when(bl.operationalSummary("LIUSHANMEN", DAY.minusDays(9), DAY))
+                .thenReturn(new com.cretas.aims.client.BlacklakeMetricClient.OperationalSummary(
+                        "answered", "2026-12-25T00:04:50+00:00", false, 8, 299, 14, 33, 241, 0,
+                        BigDecimal.ZERO,
+                        List.of(
+                                new com.cretas.aims.client.BlacklakeMetricClient.UnitTotal("KG", new BigDecimal("73402.07"), BigDecimal.ZERO),
+                                new com.cretas.aims.client.BlacklakeMetricClient.UnitTotal("盒", new BigDecimal("67812.5"), BigDecimal.ZERO)
+                        )));
+        when(po.searchListPage(eq("LIUSHANMEN"), isNull(), isNull(), eq(""), any(), any(), eq(Pageable.unpaged())))
+                .thenReturn(new PageImpl<>(List.of()));
+        when(ea.findByFactoryIdOrderByTriggeredAtDesc("LIUSHANMEN")).thenReturn(List.of());
+
+        ReflectionTestUtils.setField(collector, "productionBatches", pb);
+        ReflectionTestUtils.setField(collector, "qualityInspections", qi);
+        ReflectionTestUtils.setField(collector, "purchaseOrders", po);
+        ReflectionTestUtils.setField(collector, "equipmentAlerts", ea);
+        ReflectionTestUtils.setField(collector, "externalIntegrationService", ext);
+        ReflectionTestUtils.setField(collector, "blacklakeMetricClient", bl);
+
+        var result = collector.collect("LIUSHANMEN", DAY.minusDays(9), DAY);
+        assertEquals(4, result.sections().size());
+        assertEquals("blacklake/operational-summary", result.receipts().get(0).endpoint());
+        var prod = result.sections().get(0);
+        assertFalse(prod.priceSensitive());
+        assertEquals(6, prod.metrics().size()); // 4 counts + 2 separate units (never summed)
+        assertEquals("KG", prod.metrics().get(4).unit());
+        assertEquals(0, new BigDecimal("73402.07").compareTo(prod.metrics().get(4).value()));
+        assertEquals("盒", prod.metrics().get(5).unit());
+        assertEquals(0, new BigDecimal("67812.5").compareTo(prod.metrics().get(5).value()));
+        var qc = result.sections().get(1);
+        assertEquals(0, BigDecimal.ZERO.compareTo(qc.metrics().get(2).value()));
+        verifyNoInteractions(pb, qi);
+    }
+
+    @Test
+    void blacklakeFactoryFailsClosedWithNullMetricsWhenBlacklakeUnavailable() throws Exception {
+        var collector = new OperatingReportOperationalCollector();
+        var pb = mock(ProductionBatchRepository.class);
+        var qi = mock(QualityInspectionRepository.class);
+        var po = mock(PurchaseOrderRepository.class);
+        var ea = mock(EquipmentAlertRepository.class);
+        var ext = mock(com.cretas.aims.service.integration.ExternalIntegrationService.class);
+        var bl = mock(com.cretas.aims.client.BlacklakeMetricClient.class);
+
+        when(ext.hasActiveIntegration("LIUSHANMEN", com.cretas.aims.service.integration.ExternalSystem.BLACKLAKE))
+                .thenReturn(true);
+        when(bl.operationalSummary(eq("LIUSHANMEN"), any(), any()))
+                .thenThrow(new java.io.IOException("blacklake unavailable"));
+        when(po.searchListPage(eq("LIUSHANMEN"), isNull(), isNull(), eq(""), any(), any(), eq(Pageable.unpaged())))
+                .thenReturn(new PageImpl<>(List.of()));
+        when(ea.findByFactoryIdOrderByTriggeredAtDesc("LIUSHANMEN")).thenReturn(List.of());
+
+        ReflectionTestUtils.setField(collector, "productionBatches", pb);
+        ReflectionTestUtils.setField(collector, "qualityInspections", qi);
+        ReflectionTestUtils.setField(collector, "purchaseOrders", po);
+        ReflectionTestUtils.setField(collector, "equipmentAlerts", ea);
+        ReflectionTestUtils.setField(collector, "externalIntegrationService", ext);
+        ReflectionTestUtils.setField(collector, "blacklakeMetricClient", bl);
+
+        var result = collector.collect("LIUSHANMEN", DAY.minusDays(9), DAY);
+        assertTrue(result.sections().get(0).metrics().stream().allMatch(m -> m.value() == null));
+        assertTrue(result.sections().get(1).metrics().stream().allMatch(m -> m.value() == null));
+        assertTrue(result.receipts().get(0).basis().contains("unavailable"));
+        verifyNoInteractions(pb, qi);
+    }
 }

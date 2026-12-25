@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ListColumnSelector, useBusinessTableColumns } from '@/components/list';
 import { CompatAlert, CompatButton, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatForm, CompatFormItem, CompatInput, CompatInputNumber, CompatOption, CompatPagination, CompatSelect, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
+const { notify, confirmBox } = useFinanceFeedback();
 import { useT } from '@/i18n-pilot/useT';
 import { REQUISITION_STATUS_FILTER_ORDER, resolveRequisitionStatus } from './requisitionStatus';
 const { t } = useT();
@@ -14,7 +14,6 @@ import { useRouter } from 'vue-router';
 import { useNativeDemoAdapters } from '@/demo/f006NativeBridge';
 import { createNativeProductionAdapters } from '@/demo/nativeProductionSteps';
 import { showSingletonNotification } from '@/utils/singletonNotification';
-import { Plus, Refresh, View, Tickets, Printer } from '@element-plus/icons-vue';
 import request, { get, post, put } from '@/api/request';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
@@ -384,11 +383,11 @@ function openCreateDialog() {
 async function handleCreate() {
   if (submitting.value) return;
   if (!createForm.value.productionPlanId) {
-    ElMessage.warning(t('factory.material_requisitions_list.message_7d9fc983ad6a'));
+    notify.warning(t('factory.material_requisitions_list.message_7d9fc983ad6a'));
     return;
   }
   if (createForm.value.plannedRawInputKg !== null && createForm.value.plannedRawInputKg <= 0) {
-    ElMessage.warning(t('factory.material_requisitions_list.message_d621df0312b2'));
+    notify.warning(t('factory.material_requisitions_list.message_d621df0312b2'));
     return;
   }
   submitting.value = true;
@@ -405,14 +404,13 @@ async function handleCreate() {
       // 不能报一句「已生成」了事 —— 看起来会像「这个配方没有调料」, 车间就漏调料。
       const seasoningStatus = (res.data as { seasoningItemsStatus?: string } | undefined)?.seasoningItemsStatus;
       if (seasoningStatus === 'UNAVAILABLE') {
-        ElMessage({
-          type: 'warning',
+        notify.warning({
           message: t('factory.material_requisitions_list.message_1ffd53e311c0'),
           duration: 0,
           showClose: true,
         });
       } else {
-        ElMessage.success(t('factory.material_requisitions_list.message_4d5be10d3ec4'));
+        notify.success(t('factory.material_requisitions_list.message_4d5be10d3ec4'));
       }
       loadData();
     }
@@ -476,10 +474,10 @@ async function handlePrint(row: Requisition) {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    ElMessage.success(t('factory.material_requisitions_list.message_a9efba84a267'));
+    notify.success(t('factory.material_requisitions_list.message_a9efba84a267'));
   } catch (e) {
     console.error('[领料单打印失败]', e);
-    ElMessage.error(t('factory.material_requisitions_list.message_e375afc2b11f'));
+    notify.error(t('factory.material_requisitions_list.message_e375afc2b11f'));
   } finally {
     printingIds.value.delete(id);
   }
@@ -488,11 +486,11 @@ async function handlePrint(row: Requisition) {
 async function handleAction(row: Requisition, action: string, confirmMsg: string, successMsg: string) {
   if (submitting.value) return;
   try {
-    await ElMessageBox.confirm(confirmMsg, t('factory.material_requisitions_list.message_36f33adaf094'), { type: 'warning' });
+    await confirmBox(confirmMsg, t('factory.material_requisitions_list.message_36f33adaf094'), { type: 'warning' });
     submitting.value = true;
     const res = await put(`/${factoryId.value}/material-requisitions/${row.id}/${action}`, {});
     if (res.success) {
-      ElMessage.success(successMsg);
+      notify.success(successMsg);
       loadData();
     }
   } catch {
@@ -510,7 +508,7 @@ const handleStartPicking = (row: Requisition) =>
 // 缺陷43 (owner 2026-09-02 演示走查, 同一屏): 11 行里 8 行「× 0kg」占了 73% 篇幅,
 // 真正要看的 3 行反而要滚动。⛔ 不删零值行 —— 0 是明确的事实 (#469: 0=这次不领,
 // 审计要留痕), 只是不该占主视野。非零行照常逐行列出、排最前; 零值行折进一条可展开
-// 摘要。这段 HTML 走 ElMessageBox 的 dangerouslyUseHTMLString, 没有 Vue 事件绑定,
+// 摘要。这段 HTML 走确认弹窗的 dangerouslyUseHTMLString, 没有 Vue 事件绑定,
 // 折叠交互只能用原生 <details>/<summary> (浏览器原生行为, 不需要 JS)。
 function buildItemsSummaryHtml(items: RequisitionItem[], qtyField: 'pickedQty' | 'issuedQty'): string {
   if (items.length === 0) return `<div style="color:var(--cs-muted)">${t('factory.material_requisitions_list.noMaterialLines')}</div>`;
@@ -617,13 +615,13 @@ async function handleTransfer(row: Requisition) {
     if (!data) return;
     const items = data.items || [];
     if (!hasPickedQuantity(items)) {
-      ElMessage.warning(t('factory.material_requisitions_list.message_8bd278b054ea'));
+      notify.warning(t('factory.material_requisitions_list.message_8bd278b054ea'));
       void prepareConfirmDialog(data);
       return;
     }
     const from = warehouseName(data.sourceWarehouseId);
     const to = warehouseName(data.targetWarehouseId);
-    await ElMessageBox.confirm(
+    await confirmBox(
       `<div>${t('factory.material_requisitions_list.transferNumber')}<b>${data.requisitionNo}</b></div>` +
         `<div style="margin-top:4px">${from} → ${to}</div>` +
         buildItemsSummaryHtml(items, 'pickedQty'),
@@ -633,7 +631,7 @@ async function handleTransfer(row: Requisition) {
     submitting.value = true;
     const res = await put(`/${factoryId.value}/material-requisitions/${row.id}/transfer`, {});
     if (res.success) {
-      ElMessage.success(t('factory.material_requisitions_list.message_bce527cb6a49'));
+      notify.success(t('factory.material_requisitions_list.message_bce527cb6a49'));
       loadData();
     }
   } catch {
@@ -652,7 +650,7 @@ async function handleReceive(row: Requisition) {
     const items = data.items || [];
     const from = warehouseName(data.sourceWarehouseId);
     const to = warehouseName(data.targetWarehouseId);
-    await ElMessageBox.confirm(
+    await confirmBox(
       `<div>${t('factory.material_requisitions_list.receiptNumber')}<b>${data.requisitionNo}</b></div>` +
         `<div style="margin-top:4px">${from} → ${to}</div>` +
         buildItemsSummaryHtml(items, 'issuedQty'),
@@ -662,7 +660,7 @@ async function handleReceive(row: Requisition) {
     submitting.value = true;
     const res = await put(`/${factoryId.value}/material-requisitions/${row.id}/receive`, {});
     if (res.success) {
-      ElMessage.success(t('factory.material_requisitions_list.message_ce5b2e0c1dad'));
+      notify.success(t('factory.material_requisitions_list.message_ce5b2e0c1dad'));
       loadData();
     }
   } catch {
@@ -688,7 +686,7 @@ async function submitConfirm() {
   if (!confirmTarget.value || submitting.value) return;
   const invalid = confirmRows.value.filter((row) => Number(row.pickedInput) < 0);
   if (invalid.length > 0) {
-    ElMessage.warning(t('factory.material_requisitions_list.message_a0c7f26c166e'));
+    notify.warning(t('factory.material_requisitions_list.message_a0c7f26c166e'));
     return;
   }
   // 「用量待定」行没有参考数字可对照 —— 留空提交后 issuedQty=null, 调拨时那一味料会被整个跳过
@@ -714,11 +712,10 @@ async function submitConfirm() {
     // 用户看不清自己在改什么。⛔ 不改成非 sticky —— 4-位一体规定 error/警示类必须
     // duration:0 + showClose 由用户手动关; 该修的是「堆多层」, 不是「不常驻」。
     // grouping:true 是 Element Plus 内置去重: 相同文案合并成一条并带次数徽标, 不再重复入栈。
-    ElMessage({
+    notify.warning({
       message: t('factory.material_requisitions_list.missingPickedQuantity', {
         materials: missingPending.map((row) => row.materialName).join('」「'),
       }),
-      type: 'warning',
       duration: 0,
       showClose: true,
       grouping: true,
@@ -731,7 +728,7 @@ async function submitConfirm() {
       items: confirmRows.value.map((row) => ({ itemId: row.id, pickedQty: row.pickedInput ?? 0 })),
     });
     if (res.success) {
-      ElMessage.success(t('factory.material_requisitions_list.message_97707f32da03'));
+      notify.success(t('factory.material_requisitions_list.message_97707f32da03'));
       confirmDialogVisible.value = false;
       loadData();
     }
@@ -777,13 +774,13 @@ async function submitClose() {
     return;
   }
   try {
-    await ElMessageBox.confirm(t('factory.material_requisitions_list.display_5af9e4046287', { number: closeTarget.value.requisitionNo }), t('factory.material_requisitions_list.message_cf12281e2c0b'), { type: 'warning' });
+    await confirmBox(t('factory.material_requisitions_list.display_5af9e4046287', { number: closeTarget.value.requisitionNo }), t('factory.material_requisitions_list.message_cf12281e2c0b'), { type: 'warning' });
     submitting.value = true;
     const res = await put(`/${factoryId.value}/material-requisitions/${closeTarget.value.id}/close`, {
       items: closeRows.value.map((row) => ({ itemId: row.id, wastageQty: row.wastageInput || '0' })),
     });
     if (res.success) {
-      ElMessage.success(t('factory.material_requisitions_list.message_95e70eb8f22e'));
+      notify.success(t('factory.material_requisitions_list.message_95e70eb8f22e'));
       closeDialogVisible.value = false;
       loadData();
     }
@@ -804,11 +801,11 @@ function openCancelDialog(row: Requisition) {
 async function submitCancel() {
   if (!cancelTarget.value || submitting.value) return;
   if (!cancelForm.value.reason) {
-    ElMessage.warning(t('factory.material_requisitions_list.message_59e5542fcb33'));
+    notify.warning(t('factory.material_requisitions_list.message_59e5542fcb33'));
     return;
   }
   if (cancelForm.value.reason === '其他' && !cancelForm.value.otherReason.trim()) {
-    ElMessage.warning(t('factory.material_requisitions_list.message_2f3818cf536f'));
+    notify.warning(t('factory.material_requisitions_list.message_2f3818cf536f'));
     return;
   }
   const reason = cancelForm.value.reason === '其他' ? cancelForm.value.otherReason.trim() : cancelForm.value.reason;
@@ -816,7 +813,7 @@ async function submitCancel() {
     submitting.value = true;
     const res = await put(`/${factoryId.value}/material-requisitions/${cancelTarget.value.id}/cancel`, { reason });
     if (res.success) {
-      ElMessage.success(t('factory.material_requisitions_list.message_a37778f17c5f'));
+      notify.success(t('factory.material_requisitions_list.message_a37778f17c5f'));
       cancelDialogVisible.value = false;
       loadData();
     }
@@ -854,9 +851,9 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
         <CompatSelect v-model="statusFilter" :placeholder="t('factory.material_requisitions_list.placeholder_6320b4a8722a')" clearable class="status-filter" @change="handleStatusChange">
           <CompatOption v-for="code in REQUISITION_STATUS_FILTER_ORDER" :key="code" :label="resolveRequisitionStatus(code).text" :value="code" />
         </CompatSelect>
-        <CompatButton :icon="Tickets" @click="router.push('/production/material-returns')">{{ t('factory.material_requisitions_list.action_b2195b3972d2') }}</CompatButton>
-        <CompatButton :icon="Refresh" @click="loadData">{{ t('factory.material_requisitions_list.action_aee887434131') }}</CompatButton>
-        <CompatButton data-testid="material-requisition-create" v-if="canWrite" type="primary" :icon="Plus" @click="openCreateDialog">{{ t('factory.material_requisitions_list.action_e4ad15ba50a0') }}</CompatButton>
+        <CompatButton icon="i-lucide-ticket" @click="router.push('/production/material-returns')">{{ t('factory.material_requisitions_list.action_b2195b3972d2') }}</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="loadData">{{ t('factory.material_requisitions_list.action_aee887434131') }}</CompatButton>
+        <CompatButton data-testid="material-requisition-create" v-if="canWrite" type="primary" icon="i-lucide-plus" @click="openCreateDialog">{{ t('factory.material_requisitions_list.action_e4ad15ba50a0') }}</CompatButton>
       </div>
     </div>
 
@@ -903,8 +900,8 @@ const { visibleKeys: tableDisplayKeys, columns: tableDisplayColumns } = tableDis
         </CompatTableColumn>
         <CompatTableColumn key="actions" :label="t('factory.material_requisitions_list.label_ed31fbb483ee')" width="360" align="center" fixed="right">
           <template #default="{ row }">
-            <CompatButton type="primary" link size="small" :icon="View" @click="openDetail(row)">{{ t('factory.material_requisitions_list.action_979a332955c8') }}</CompatButton>
-            <CompatButton type="info" link size="small" :icon="Printer" :loading="printingIds.has(row.id)" @click="handlePrint(row)">{{ t('factory.material_requisitions_list.action_d7bfe7b5055c') }}</CompatButton>
+            <CompatButton type="primary" link size="small" icon="i-lucide-eye" @click="openDetail(row)">{{ t('factory.material_requisitions_list.action_979a332955c8') }}</CompatButton>
+            <CompatButton type="info" link size="small" icon="i-lucide-printer" :loading="printingIds.has(row.id)" @click="handlePrint(row)">{{ t('factory.material_requisitions_list.action_d7bfe7b5055c') }}</CompatButton>
             <UButton :data-testid="`material-requisition-start-${row.id}`" v-if="row.status === 'PENDING' && canPick" color="primary" variant="link" size="sm" @click="handleStartPicking(row)">{{ t('factory.material_requisitions_list.action_ab4256b2a479') }}</UButton>
             <UButton :data-testid="`material-requisition-confirm-${row.id}`" v-if="row.status === 'PICKING' && canPick" color="primary" variant="link" size="sm" @click="openConfirmDialog(row)">{{ t('factory.material_requisitions_list.action_0926bbd0d722') }}</UButton>
             <UButton :data-testid="`material-requisition-transfer-${row.id}`" v-if="row.status === 'PICKING' && canPick" color="primary" variant="link" size="sm" @click="handleTransfer(row)">{{ t('factory.material_requisitions_list.action_aa967b319af6') }}</UButton>

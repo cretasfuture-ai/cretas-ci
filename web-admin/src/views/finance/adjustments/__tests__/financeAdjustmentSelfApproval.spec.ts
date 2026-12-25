@@ -13,6 +13,14 @@ import { adjustmentStubs, closeConfirmModal, confirmButton } from './adjustmentS
 const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), }));
 const identity = reactive<{ factoryId: string; user: { id: number } }>({ factoryId: 'F006', user: { id: 7 } });
 
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock('@/api/request', () => ({ get: mocks.get, post: mocks.post }));
 vi.mock('@/api/inventory', () => ({ getReturnRefundByRequest: vi.fn() }));

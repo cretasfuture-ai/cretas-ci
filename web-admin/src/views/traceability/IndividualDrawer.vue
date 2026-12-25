@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CompatAlert, CompatButton, CompatDrawer, CompatSkeleton, CompatTag } from '@/components/compat';
+import { CompatAlert, CompatButton, CompatDrawer, CompatIcon, CompatSkeleton, CompatTag, CompatTimeline, CompatTimelineItem } from '@/components/compat';
 import { useT } from '@/i18n-pilot/useT';
 const { t } = useT();
 
@@ -20,7 +20,6 @@ const { t } = useT();
  */
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { ArrowLeft, ArrowRight, Edit } from '@element-plus/icons-vue';
 import {
   getSourceIndividualDetail,
   type SourceIndividualBatchSummary,
@@ -193,12 +192,12 @@ const historicalGroups = computed(() => downstreamGroups(detail.value?.previousl
   <CompatDrawer v-model="visible" size="560px" class="individual-drawer" data-testid="individual-drawer">
     <template #header>
       <div class="drawer-header">
-        <CompatButton v-if="stack.length > 0" text :icon="ArrowLeft" data-testid="drawer-back" @click="goBack">{{ t('traceability.individualdrawer.action_572cf45ba436') }}</CompatButton>
+        <CompatButton v-if="stack.length > 0" text icon="i-lucide-arrow-left" data-testid="drawer-back" @click="goBack">{{ t('traceability.individualdrawer.action_572cf45ba436') }}</CompatButton>
         <span class="drawer-header__title" data-testid="drawer-title">{{ title }}</span>
         <CompatButton
           v-if="individual && !hideEdit"
           size="small"
-          :icon="Edit"
+          icon="i-lucide-pencil"
           data-testid="drawer-edit"
           @click="goEdit"
         >
@@ -265,7 +264,7 @@ const historicalGroups = computed(() => downstreamGroups(detail.value?.previousl
             >
               {{ dnaStatusLabel(parent.summary.dnaVerificationStatus) }}
             </CompatTag>
-            <span class="row__chevron"><ArrowRight /></span>
+            <span class="row__chevron"><CompatIcon icon="i-lucide-chevron-right" /></span>
           </div>
           <div v-else class="row" :data-testid="`drawer-${parent.key}`">
             <div class="row__body">
@@ -281,64 +280,68 @@ const historicalGroups = computed(() => downstreamGroups(detail.value?.previousl
       <!-- 去了哪: 原料批次 → 生产批次 → 成品 → 出货 -->
       <section class="drawer-section">
         <h4 class="section-title">{{ t('traceability.individualdrawer.text_ed940fccfaeb') }}</h4>
-        <el-timeline class="whereabouts">
-          <el-timeline-item type="primary" placement="top" :timestamp="t('traceability.traceability_individualdrawer.text_827e3689a27f')" data-testid="drawer-batches">
-            <p v-if="detail.batches.length === 0" class="muted" data-testid="drawer-batches-empty">
-              {{ t('traceability.individualdrawer.text_72b9ace9d74a') }}
-            </p>
-            <LineageNodeRow v-for="b in detail.batches" :key="b.id" :node="batchNode(b)" :show-quantity="false">
-              <!-- 条件挂在 slot 上: 没入库日期就不传 slot, 行里不留一个空 div -->
-              <template v-if="b.receiptDate" #default>{{ t('traceability.individualdrawer.text_29bd64b1fc7d') }}{{ b.receiptDate }}</template>
-            </LineageNodeRow>
-            <p v-if="detail.batches.length > 0 && !hasDownstream" class="muted" data-testid="drawer-not-in-production">
-              {{ t('traceability.individualdrawer.text_08bc75576185') }}
-            </p>
-          </el-timeline-item>
-          <el-timeline-item
+        <CompatTimeline class="whereabouts">
+          <CompatTimelineItem type="primary" placement="top" :timestamp="t('traceability.traceability_individualdrawer.text_827e3689a27f')">
+            <div data-testid="drawer-batches">
+              <p v-if="detail.batches.length === 0" class="muted" data-testid="drawer-batches-empty">
+                {{ t('traceability.individualdrawer.text_72b9ace9d74a') }}
+              </p>
+              <LineageNodeRow v-for="b in detail.batches" :key="b.id" :node="batchNode(b)" :show-quantity="false">
+                <!-- 条件挂在 slot 上: 没入库日期就不传 slot, 行里不留一个空 div -->
+                <template v-if="b.receiptDate" #default>{{ t('traceability.individualdrawer.text_29bd64b1fc7d') }}{{ b.receiptDate }}</template>
+              </LineageNodeRow>
+              <p v-if="detail.batches.length > 0 && !hasDownstream" class="muted" data-testid="drawer-not-in-production">
+                {{ t('traceability.individualdrawer.text_08bc75576185') }}
+              </p>
+            </div>
+          </CompatTimelineItem>
+          <CompatTimelineItem
             v-for="g in whereaboutGroups"
             :key="g.key"
             type="primary"
             hollow
             placement="top"
             :timestamp="g.label"
-            :data-testid="`drawer-group-${g.key}`"
           >
-            <LineageNodeRow
-              v-for="node in g.nodes"
-              :key="`${node.nodeType}#${node.nodeId || node.batchNumber || 'unnamed'}`"
-              :node="node"
-              :show-quantity="false"
-            />
-          </el-timeline-item>
-          <el-timeline-item
+            <div :data-testid="`drawer-group-${g.key}`">
+              <LineageNodeRow
+                v-for="node in g.nodes"
+                :key="`${node.nodeType}#${node.nodeId || node.batchNumber || 'unnamed'}`"
+                :node="node"
+                :show-quantity="false"
+              />
+            </div>
+          </CompatTimelineItem>
+          <CompatTimelineItem
             v-if="detail.previouslyLinkedBatches?.length"
             type="info"
             hollow
             placement="top"
             :timestamp="t('traceability.traceability_individualdrawer.text_1219af4ac6bb')"
-            data-testid="drawer-previously-linked"
           >
-            <LineageNodeRow
-              v-for="batch in detail.previouslyLinkedBatches"
-              :key="batch.batchId"
-              :node="historicalBatchNode(batch)"
-              :show-quantity="false"
-            >
-              <div>{{ t('traceability.individualdrawer.text_8b348ad01977') }}{{ formatDateTime(batch.unlinkedAt) }}</div>
-              <div>{{ t('traceability.individualdrawer.text_b9fbb8ede4cb') }}{{ batch.reason || t('traceability.individualdrawer.text_727ad2e101c8') }}</div>
-              <div>{{ t('traceability.individualdrawer.text_b0a12efde7fd') }}{{ batch.operatorId != null ? t('traceability.traceability_individualdrawer.text_e3a6cf0ab4ef', [batch.operatorId]) : t('traceability.individualdrawer.text_727ad2e101c8') }}</div>
-            </LineageNodeRow>
-            <div v-for="group in historicalGroups" :key="group.key">
-              <p class="meta">{{ t('traceability.individualdrawer.text_bdff49cd053a') }}{{ group.label }}</p>
+            <div data-testid="drawer-previously-linked">
               <LineageNodeRow
-                v-for="node in group.nodes"
-                :key="`${node.nodeType}#${node.nodeId}`"
-                :node="node"
+                v-for="batch in detail.previouslyLinkedBatches"
+                :key="batch.batchId"
+                :node="historicalBatchNode(batch)"
                 :show-quantity="false"
-              />
+              >
+                <div>{{ t('traceability.individualdrawer.text_8b348ad01977') }}{{ formatDateTime(batch.unlinkedAt) }}</div>
+                <div>{{ t('traceability.individualdrawer.text_b9fbb8ede4cb') }}{{ batch.reason || t('traceability.individualdrawer.text_727ad2e101c8') }}</div>
+                <div>{{ t('traceability.individualdrawer.text_b0a12efde7fd') }}{{ batch.operatorId != null ? t('traceability.traceability_individualdrawer.text_e3a6cf0ab4ef', [batch.operatorId]) : t('traceability.individualdrawer.text_727ad2e101c8') }}</div>
+              </LineageNodeRow>
+              <div v-for="group in historicalGroups" :key="group.key">
+                <p class="meta">{{ t('traceability.individualdrawer.text_bdff49cd053a') }}{{ group.label }}</p>
+                <LineageNodeRow
+                  v-for="node in group.nodes"
+                  :key="`${node.nodeType}#${node.nodeId}`"
+                  :node="node"
+                  :show-quantity="false"
+                />
+              </div>
             </div>
-          </el-timeline-item>
-        </el-timeline>
+          </CompatTimelineItem>
+        </CompatTimeline>
       </section>
 
       <!-- 同父后代 -->
@@ -364,7 +367,7 @@ const historicalGroups = computed(() => downstreamGroups(detail.value?.previousl
           <CompatTag v-if="dnaStatusLabel(s.dnaVerificationStatus)" :type="dnaStatusTag(s.dnaVerificationStatus)" size="small" round>
             {{ dnaStatusLabel(s.dnaVerificationStatus) }}
           </CompatTag>
-          <span class="row__chevron"><ArrowRight /></span>
+          <span class="row__chevron"><CompatIcon icon="i-lucide-chevron-right" /></span>
         </div>
       </section>
 
@@ -389,7 +392,7 @@ const historicalGroups = computed(() => downstreamGroups(detail.value?.previousl
           <CompatTag v-if="dnaStatusLabel(s.dnaVerificationStatus)" :type="dnaStatusTag(s.dnaVerificationStatus)" size="small" round>
             {{ dnaStatusLabel(s.dnaVerificationStatus) }}
           </CompatTag>
-          <span class="row__chevron"><ArrowRight /></span>
+          <span class="row__chevron"><CompatIcon icon="i-lucide-chevron-right" /></span>
         </div>
       </section>
     </div>

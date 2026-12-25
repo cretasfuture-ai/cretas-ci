@@ -16,6 +16,14 @@ const mocks = vi.hoisted(() => ({
   perm: { canWrite: (_m?: string) => true, canAccess: (_m?: string) => true, canViewPrice: true, canViewPurchasePrice: true },
   getVoucherDetail: vi.fn(), postVoucher: vi.fn(), voidVoucher: vi.fn(),
 }));
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/api/request', async (orig) => ({
   ...(await orig<typeof import('@/api/request')>()),
   get: mocks.get, post: mocks.post, put: mocks.put, del: mocks.del,

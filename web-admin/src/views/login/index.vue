@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import LanguageSelect from '@/components/layout/LanguageSelect.vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import heroImage from '@/assets/login/login-hero.webp';
 import iconWeighing from '@/assets/login/feature-weighing.webp';
 import iconTrace from '@/assets/login/feature-trace.webp';
@@ -17,6 +17,7 @@ const { t } = useI18n();
 const router = useRouter();
 const route = useRoute();
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const brand = computed(() => authStore.factoryName || t('common.login.brand'));
 
 const formRef = ref();
@@ -62,8 +63,8 @@ async function handleLogin() {
     const success = await authStore.login(loginForm.username, loginForm.password);
 
     if (success) {
-      if (loginForm.password === '123456') ElMessage.info(t('validation.initialPassword.advice'));
-      else ElMessage.success(t('common.login.success'));
+      if (loginForm.password === '123456') notify.info(t('validation.initialPassword.advice'));
+      else notify.success(t('common.login.success'));
 
       // 跳转到原页面或首页
       const redirect = route.query.redirect as string;

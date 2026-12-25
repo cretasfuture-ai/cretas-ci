@@ -3278,5 +3278,8 @@
   "common.dashboardAiDock.expand": "Expand chat",
   "common.dashboardAiDock.thinking": "Thinking...",
   "common.dashboardAiDock.emptyReply": "Query completed with no additional details.",
-  "common.dashboardAiDock.requestFailed": "AI Assistant is temporarily unavailable, please try again later."
+  "common.dashboardAiDock.requestFailed": "AI Assistant is temporarily unavailable, please try again later.",
+  "common.savedViews.listHeader": "My & shared views",
+  "common.savedViews.resultHeader": "View results",
+  "common.savedViews.resultHeaderNamed": "View results: {name}"
 }

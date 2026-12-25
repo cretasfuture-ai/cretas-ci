@@ -9,6 +9,14 @@ const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 const identity = vi.hoisted(() => ({ factoryId: 'F001', user: { id: 1 } }));
 const permission = vi.hoisted(() => ({ canViewPrice: true }));
 
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock('@/api/request', () => ({ get: api.get, post: api.post }));
 vi.mock('@/api/inventory', () => ({ getReturnRefundByRequest: vi.fn() }));

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { useT } from '@/i18n-pilot/useT'
+import { CompatAlert, CompatButton, CompatCheckbox, CompatCheckboxGroup, CompatCol, CompatDialog, CompatEmpty, CompatForm, CompatFormItem, CompatInput, CompatInputNumber, CompatOption, CompatRadio, CompatRadioGroup, CompatRow, CompatSelect, CompatSkeleton, CompatSwitch, CompatTable, CompatTableColumn } from '@/components/compat'
+import { useFinanceFeedback } from '@/views/finance/financeFeedback'
 import {
   createSavedView, deleteSavedView, executeSavedView, getViewOptions, listSavedViews,
   type SavedViewSummary, type ViewDefinition, type ViewEntityOption, type ViewExecuteResult,
@@ -10,6 +12,8 @@ import { useAuthStore } from '@/store/modules/auth'
 // 动态业务视图：保存的是「查询定义」，不是结果。每次打开由服务端按当前账号的权限和本厂范围重算，
 // 所以同一个视图换一个权限更少的人打开，看到的行列只会更少。
 const auth = useAuthStore()
+const { t } = useT()
+const { notify, confirmBox } = useFinanceFeedback()
 const factoryId = computed(() => auth.factoryId)
 
 const options = ref<ViewEntityOption[]>([])
@@ -109,8 +113,8 @@ function setSortField(field: string | undefined) {
 
 async function save() {
   const { name, shared, def } = form.value
-  if (!name.trim()) { ElMessage.error('请填写视图名称'); return }
-  if (!def.entity || def.columns.length === 0) { ElMessage.error('请选择数据范围和至少一列'); return }
+  if (!name.trim()) { notify.error('请填写视图名称'); return }
+  if (!def.entity || def.columns.length === 0) { notify.error('请选择数据范围和至少一列'); return }
   saving.value = true
   try {
     const res = await createSavedView(factoryId.value, {
@@ -119,11 +123,11 @@ async function save() {
       definition: { ...def, sort: def.sort ?? null },
     })
     dialog.value = false
-    ElMessage.success('视图已保存')
+    notify.success('视图已保存')
     await load()
     await openView(res.data)
   } catch (reason) {
-    ElMessage.error(messageOf(reason, '保存失败'))
+    notify.error(messageOf(reason, '保存失败'))
   } finally {
     saving.value = false
   }
@@ -131,14 +135,14 @@ async function save() {
 
 async function remove(view: SavedViewSummary) {
   try {
-    await ElMessageBox.confirm(`删除视图「${view.name}」？只删除定义，不影响任何业务数据。`, '删除视图', { type: 'warning' })
+    await confirmBox(`删除视图「${view.name}」？只删除定义，不影响任何业务数据。`, '删除视图', { type: 'warning' })
   } catch { return }
   try {
     await deleteSavedView(factoryId.value, view.id)
     if (opened.value?.viewId === view.id) opened.value = null
     await load()
   } catch (reason) {
-    ElMessage.error(messageOf(reason, '删除失败'))
+    notify.error(messageOf(reason, '删除失败'))
   }
 }
 
@@ -158,107 +162,113 @@ onMounted(load)
         <h2>业务视图</h2>
         <p class="hint">保存的是查询条件，不是数据。每次打开都会按您当前的权限重新计算，权限更少的同事打开同一个视图只会看到更少。</p>
       </div>
-      <el-button type="primary" data-testid="saved-view-new" @click="startCreate">新建视图</el-button>
+      <CompatButton type="primary" data-testid="saved-view-new" @click="startCreate">新建视图</CompatButton>
     </div>
 
-    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
+    <CompatAlert v-if="error" :title="error" type="error" show-icon :closable="false" />
 
-    <el-row :gutter="16">
-      <el-col :span="8">
-        <el-card v-loading="loading" header="我的与共享的视图">
-          <el-empty v-if="!loading && views.length === 0" description="还没有视图" />
-          <div v-for="v in views" :key="v.id" class="view-row" :data-testid="`saved-view-${v.id}`">
-            <div class="meta">
-              <b>{{ v.name }}</b>
-              <span class="sub">{{ entityLabel(v.entity) }} · v{{ v.version }}<template v-if="!v.mine"> · 同事共享</template><template v-else-if="v.shared"> · 已共享</template></span>
-            </div>
-            <div>
-              <el-button size="small" @click="openView(v)">打开</el-button>
-              <el-button v-if="v.mine" size="small" type="danger" plain @click="remove(v)">删除</el-button>
-            </div>
-          </div>
-        </el-card>
-      </el-col>
-
-      <el-col :span="16">
-        <el-card :header="openedName ? `视图结果：${openedName}` : '视图结果'" v-loading="opening">
-          <el-alert v-if="openError" :title="openError" type="error" show-icon :closable="false" data-testid="saved-view-error" />
-          <el-empty v-else-if="!opened" description="从左侧打开一个视图" />
+    <CompatRow :gutter="16">
+      <CompatCol :span="8">
+        <UCard>
+          <template #header>{{ t('common.savedViews.listHeader') }}</template>
+          <CompatSkeleton v-if="loading" :rows="4" animated />
+          <CompatEmpty v-else-if="views.length === 0" description="还没有视图" />
           <template v-else>
-            <el-alert
+            <div v-for="v in views" :key="v.id" class="view-row" :data-testid="`saved-view-${v.id}`">
+              <div class="meta">
+                <b>{{ v.name }}</b>
+                <span class="sub">{{ entityLabel(v.entity) }} · v{{ v.version }}<template v-if="!v.mine"> · 同事共享</template><template v-else-if="v.shared"> · 已共享</template></span>
+              </div>
+              <div>
+                <CompatButton size="small" @click="openView(v)">打开</CompatButton>
+                <CompatButton v-if="v.mine" size="small" type="danger" plain @click="remove(v)">删除</CompatButton>
+              </div>
+            </div>
+          </template>
+        </UCard>
+      </CompatCol>
+
+      <CompatCol :span="16">
+        <UCard>
+          <template #header>{{ openedName ? t('common.savedViews.resultHeaderNamed', { name: openedName }) : t('common.savedViews.resultHeader') }}</template>
+          <CompatSkeleton v-if="opening" :rows="4" animated />
+          <CompatAlert v-else-if="openError" :title="openError" type="error" show-icon :closable="false" data-testid="saved-view-error" />
+          <CompatEmpty v-else-if="!opened" description="从左侧打开一个视图" />
+          <template v-else>
+            <CompatAlert
               v-if="opened.hiddenColumns.length"
               type="warning" show-icon :closable="false" data-testid="saved-view-hidden"
               :title="`您的账号无权查看这些列，已隐藏：${opened.hiddenColumns.map((c) => fieldLabel(opened!.entity, c)).join('、')}`"
             />
-            <el-table :data="opened.rows" border size="small" data-testid="saved-view-table">
-              <el-table-column v-for="c in opened.columns" :key="c" :label="fieldLabel(opened.entity, c)">
+            <CompatTable :data="opened.rows" border size="small" data-testid="saved-view-table">
+              <CompatTableColumn v-for="c in opened.columns" :key="c" :label="fieldLabel(opened.entity, c)">
                 <template #default="{ row }">{{ cell(row[c]) }}</template>
-              </el-table-column>
-            </el-table>
+              </CompatTableColumn>
+            </CompatTable>
             <p class="sub">
               共 {{ opened.rowCount }} 行<template v-if="opened.truncated">（已达上限，仅显示前 {{ opened.rowCount }} 行）</template>，
               计算时间 {{ opened.executedAt }}
             </p>
           </template>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
 
-    <el-dialog v-model="dialog" title="新建视图" width="640px">
-      <el-form label-width="90px">
-        <el-form-item label="名称"><el-input v-model="form.name" maxlength="100" data-testid="saved-view-name" /></el-form-item>
-        <el-form-item label="数据范围">
-          <el-select v-model="form.def.entity" placeholder="选择" data-testid="saved-view-entity" @change="onEntityChange">
-            <el-option v-for="e in allowedEntities" :key="e.key" :label="e.label" :value="e.key" />
-          </el-select>
-        </el-form-item>
+    <CompatDialog v-model="dialog" title="新建视图" width="640px">
+      <CompatForm label-width="90px">
+        <CompatFormItem label="名称"><CompatInput v-model="form.name" maxlength="100" data-testid="saved-view-name" /></CompatFormItem>
+        <CompatFormItem label="数据范围">
+          <CompatSelect v-model="form.def.entity" placeholder="选择" data-testid="saved-view-entity" @change="onEntityChange">
+            <CompatOption v-for="e in allowedEntities" :key="e.key" :label="e.label" :value="e.key" />
+          </CompatSelect>
+        </CompatFormItem>
         <template v-if="form.def.entity">
-          <el-form-item label="显示列">
-            <el-checkbox-group v-model="form.def.columns">
-              <el-checkbox v-for="f in allowedFields" :key="f.name" :value="f.name">{{ f.label }}</el-checkbox>
-            </el-checkbox-group>
-          </el-form-item>
-          <el-form-item label="筛选">
+          <CompatFormItem label="显示列">
+            <CompatCheckboxGroup v-model="form.def.columns">
+              <CompatCheckbox v-for="f in allowedFields" :key="f.name" :value="f.name">{{ f.label }}</CompatCheckbox>
+            </CompatCheckboxGroup>
+          </CompatFormItem>
+          <CompatFormItem label="筛选">
             <div v-for="(f, i) in form.def.filters" :key="i" class="filter">
-              <el-select v-model="f.field" style="width: 130px" @change="onFilterFieldChange(i)">
-                <el-option v-for="o in allowedFields" :key="o.name" :label="o.label" :value="o.name" />
-              </el-select>
-              <el-select v-model="f.op" style="width: 110px">
-                <el-option v-for="op in opsFor(f.field)" :key="op" :label="OP_LABEL[op]" :value="op" />
-              </el-select>
-              <el-input v-model="f.value" style="width: 140px" />
-              <el-button link type="danger" @click="form.def.filters.splice(i, 1)">移除</el-button>
+              <CompatSelect v-model="f.field" style="width: 130px" @change="onFilterFieldChange(i)">
+                <CompatOption v-for="o in allowedFields" :key="o.name" :label="o.label" :value="o.name" />
+              </CompatSelect>
+              <CompatSelect v-model="f.op" style="width: 110px">
+                <CompatOption v-for="op in opsFor(f.field)" :key="op" :label="OP_LABEL[op]" :value="op" />
+              </CompatSelect>
+              <CompatInput v-model="f.value" style="width: 140px" />
+              <CompatButton link type="danger" @click="form.def.filters.splice(i, 1)">移除</CompatButton>
             </div>
-            <el-button size="small" @click="addFilter">添加条件</el-button>
-          </el-form-item>
-          <el-form-item label="排序">
-            <el-select :model-value="form.def.sort?.field" clearable style="width: 160px" @update:model-value="setSortField">
-              <el-option v-for="o in allowedFields" :key="o.name" :label="o.label" :value="o.name" />
-            </el-select>
-            <el-radio-group v-if="form.def.sort" v-model="form.def.sort.direction" class="dir">
-              <el-radio value="asc">升序</el-radio>
-              <el-radio value="desc">降序</el-radio>
-            </el-radio-group>
-          </el-form-item>
-          <el-form-item label="最多行数"><el-input-number v-model="form.def.limit" :min="1" :max="200" /></el-form-item>
+            <CompatButton size="small" @click="addFilter">添加条件</CompatButton>
+          </CompatFormItem>
+          <CompatFormItem label="排序">
+            <CompatSelect :model-value="form.def.sort?.field" clearable style="width: 160px" @update:model-value="setSortField">
+              <CompatOption v-for="o in allowedFields" :key="o.name" :label="o.label" :value="o.name" />
+            </CompatSelect>
+            <CompatRadioGroup v-if="form.def.sort" v-model="form.def.sort.direction" class="dir">
+              <CompatRadio value="asc">升序</CompatRadio>
+              <CompatRadio value="desc">降序</CompatRadio>
+            </CompatRadioGroup>
+          </CompatFormItem>
+          <CompatFormItem label="最多行数"><CompatInputNumber v-model="form.def.limit" :min="1" :max="200" /></CompatFormItem>
         </template>
-        <el-form-item label="共享">
-          <el-switch v-model="form.shared" active-text="本厂同事可打开（各自按自己的权限看）" />
-        </el-form-item>
-      </el-form>
+        <CompatFormItem label="共享">
+          <CompatSwitch v-model="form.shared" active-text="本厂同事可打开（各自按自己的权限看）" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialog = false">取消</el-button>
-        <el-button type="primary" :loading="saving" data-testid="saved-view-save" @click="save">保存并打开</el-button>
+        <CompatButton @click="dialog = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="saving" data-testid="saved-view-save" @click="save">保存并打开</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <style scoped>
 .saved-views { padding: 16px; }
 .head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
-.hint, .sub { color: var(--el-text-color-secondary); font-size: 13px; margin: 4px 0; }
-.view-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--el-border-color-lighter); }
+.hint, .sub { color: var(--cs-muted); font-size: 13px; margin: 4px 0; }
+.view-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--cs-border); }
 .meta { display: flex; flex-direction: column; }
 .filter { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
 .dir { margin-left: 12px; }

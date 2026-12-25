@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { CompatAlert, CompatButton, CompatInputNumber, CompatTable, CompatTableColumn } from '@/components/compat';
-import { ElMessage } from 'element-plus';
+import { CompatAlert, CompatButton, CompatInputNumber, CompatSkeleton, CompatTable, CompatTableColumn } from '@/components/compat';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import { dispatchWarehouseTransfer, getWarehouseTransferDelivery, receiveWarehouseTransfer, type WarehouseTransferDelivery } from '@/api/warehouseTransferDelivery';
 import { useAuthStore } from '@/store/modules/auth';
 
 const props = defineProps<{ transferId: string; status: string; canWrite: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
 const auth = useAuthStore();
+const { notify } = useFinanceFeedback();
 const factoryId = computed(() => auth.factoryId || '');
 const userId = computed(() => String(auth.user?.id || 'unknown'));
 const delivery = ref<WarehouseTransferDelivery | null>(null);
@@ -26,12 +27,13 @@ const load = async () => { if (!factoryId.value) return; loading.value = true; e
 onMounted(load);
 const canDispatch = computed(() => props.canWrite && props.status === 'APPROVED' && !!delivery.value?.supported && !delivery.value.staged);
 const canReceive = computed(() => props.canWrite && !!delivery.value?.staged && delivery.value.items.some(i => i.pendingQuantity > 0));
-async function dispatch() { if (!canDispatch.value || submitting.value) return; submitting.value = true; try { const r = await dispatchWarehouseTransfer(factoryId.value, props.transferId); if (r.success) { await load(); emit('changed'); ElMessage.success('仓内发运成功'); } else ElMessage.error(r.message || '仓内发运失败，请检查权限和批次。'); } catch (e) { ElMessage.error(e instanceof Error ? e.message : '仓内发运失败，请刷新查看真实状态'); } finally { submitting.value = false; } }
-async function receive() { if (!delivery.value || submitting.value) return; const rows = delivery.value.items.map(i => ({ itemId: i.id, unit: i.unit, pendingQuantity: i.pendingQuantity, quantity: quantities.value[i.id] || 0 })); const checked = validateReceipt(rows); if (!checked.valid) { ElMessage.warning(checked.reason || '请检查本次收货数量'); return; } const envelope: PendingEnvelope = { factoryId: factoryId.value, userId: userId.value, transferId: props.transferId, requestKey: requestKey.value, itemQuantities: checked.quantities, state: 'pending' }; if (pending.value && JSON.stringify(pending.value.itemQuantities) !== JSON.stringify(checked.quantities)) { ElMessage.error('待核请求不可修改，请保持原数量和请求号后刷新核对。'); return; } if (!savePending(envelope)) { ElMessage.error('本机存储不可用，已阻止收货发送以避免重复收货。'); return; } submitting.value = true; try { const r = await receiveWarehouseTransfer(factoryId.value, props.transferId, { requestKey: envelope.requestKey, itemQuantities: envelope.itemQuantities }); if (!r.success) { savePending({ ...envelope, state: 'unknown' }); unknown.value = true; ElMessage.error(r.message || '收货未完成，请刷新查看真实状态。'); return; } delivery.value = r.data; if (!receiptMatches(r.data, envelope)) { savePending({ ...envelope, state: 'unknown' }); unknown.value = true; ElMessage.error('收货结果未知，请刷新核对相同请求。'); return; } if (!persistResolved(envelope)) { pending.value = envelope; unknown.value = true; ElMessage.error('收货已提交但本机未完成安全轮换，请刷新核对后再继续。'); return; } quantities.value = {}; unknown.value = false; emit('changed'); ElMessage.success('本次收货已记录'); } catch (e) { savePending({ ...envelope, state: 'unknown' }); unknown.value = true; await load(); ElMessage.error(e instanceof Error ? e.message : '收货结果未知，请刷新查看真实状态'); } finally { submitting.value = false; } }
+async function dispatch() { if (!canDispatch.value || submitting.value) return; submitting.value = true; try { const r = await dispatchWarehouseTransfer(factoryId.value, props.transferId); if (r.success) { await load(); emit('changed'); notify.success('仓内发运成功'); } else notify.error(r.message || '仓内发运失败，请检查权限和批次。'); } catch (e) { notify.error(e instanceof Error ? e.message : '仓内发运失败，请刷新查看真实状态'); } finally { submitting.value = false; } }
+async function receive() { if (!delivery.value || submitting.value) return; const rows = delivery.value.items.map(i => ({ itemId: i.id, unit: i.unit, pendingQuantity: i.pendingQuantity, quantity: quantities.value[i.id] || 0 })); const checked = validateReceipt(rows); if (!checked.valid) { notify.warning(checked.reason || '请检查本次收货数量'); return; } const envelope: PendingEnvelope = { factoryId: factoryId.value, userId: userId.value, transferId: props.transferId, requestKey: requestKey.value, itemQuantities: checked.quantities, state: 'pending' }; if (pending.value && JSON.stringify(pending.value.itemQuantities) !== JSON.stringify(checked.quantities)) { notify.error('待核请求不可修改，请保持原数量和请求号后刷新核对。'); return; } if (!savePending(envelope)) { notify.error('本机存储不可用，已阻止收货发送以避免重复收货。'); return; } submitting.value = true; try { const r = await receiveWarehouseTransfer(factoryId.value, props.transferId, { requestKey: envelope.requestKey, itemQuantities: envelope.itemQuantities }); if (!r.success) { savePending({ ...envelope, state: 'unknown' }); unknown.value = true; notify.error(r.message || '收货未完成，请刷新查看真实状态。'); return; } delivery.value = r.data; if (!receiptMatches(r.data, envelope)) { savePending({ ...envelope, state: 'unknown' }); unknown.value = true; notify.error('收货结果未知，请刷新核对相同请求。'); return; } if (!persistResolved(envelope)) { pending.value = envelope; unknown.value = true; notify.error('收货已提交但本机未完成安全轮换，请刷新核对后再继续。'); return; } quantities.value = {}; unknown.value = false; emit('changed'); notify.success('本次收货已记录'); } catch (e) { savePending({ ...envelope, state: 'unknown' }); unknown.value = true; await load(); notify.error(e instanceof Error ? e.message : '收货结果未知，请刷新查看真实状态'); } finally { submitting.value = false; } }
 </script>
 <template>
-  <UCard class="warehouse-delivery-panel" v-loading="loading">
+  <UCard class="warehouse-delivery-panel">
     <template #header><div class="panel-header"><span>仓内分步交付</span><CompatButton size="small" :loading="loading" @click="load">刷新状态</CompatButton></div></template>
+    <CompatSkeleton v-if="loading && !delivery" :rows="3" animated />
     <CompatAlert v-if="error" type="error" show-icon :closable="false" :title="error" />
     <CompatAlert v-else-if="delivery && !delivery.supported" type="warning" show-icon :closable="false" title="此单暂不支持仓内分步交付，请使用原一次确认流程或完善批次后重试。" />
     <template v-if="delivery?.supported">

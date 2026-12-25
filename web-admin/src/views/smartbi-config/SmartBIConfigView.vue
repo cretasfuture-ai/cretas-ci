@@ -2,8 +2,23 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
-import { ElMessage } from 'element-plus';
-import { Setting, Connection, PieChart, Collection, Odometer } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCol,
+  CompatEmpty,
+  CompatIcon,
+  CompatInputNumber,
+  CompatRow,
+  CompatStatistic,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTabPane,
+  CompatTabs,
+  CompatTag,
+} from '@/components/compat';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import {
   getThresholds,
   updateThreshold,
@@ -13,6 +28,7 @@ import {
 const router = useRouter();
 const route = useRoute();
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const factoryId = computed(() => authStore.factoryId);
 
 // 当前选中的 Tab
@@ -54,11 +70,11 @@ async function loadThresholds() {
           ? (data as { content: ThresholdConfig[] }).content
           : [];
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载阈值配置失败');
+      notify.error(response.message || '加载阈值配置失败');
     }
   } catch (error) {
     console.error('加载阈值配置失败:', error);
-    ElMessage.error('加载阈值配置失败');
+    notify.error('加载阈值配置失败');
   } finally {
     thresholdLoading.value = false;
   }
@@ -79,9 +95,9 @@ async function saveThreshold(row: ThresholdConfig) {
       isActive: row.isActive
     });
     if (response.success) {
-      ElMessage.success('阈值已更新');
+      notify.success('阈值已更新');
     } else {
-      ElMessage.error(response.message || '保存失败');
+      notify.error(response.message || '保存失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -139,7 +155,7 @@ function getOperatorType(op?: string) {
 
 <template>
   <div class="page-wrapper">
-    <el-card class="page-card" shadow="never">
+    <UCard class="page-card">
       <template #header>
         <div class="card-header">
           <span class="page-title">SmartBI 配置管理</span>
@@ -147,111 +163,111 @@ function getOperatorType(op?: string) {
         </div>
       </template>
 
-      <el-tabs v-model="activeTab" class="config-tabs">
+      <CompatTabs v-model="activeTab" class="config-tabs">
         <!-- 概览 Tab -->
-        <el-tab-pane name="overview">
+        <CompatTabPane name="overview">
           <template #label>
             <span class="tab-label">
-              <el-icon><Setting /></el-icon>
+              <CompatIcon icon="i-lucide-settings" />
               配置概览
             </span>
           </template>
 
           <div class="overview-section">
             <!-- 快捷入口卡片 -->
-            <el-row :gutter="20" class="quick-actions">
-              <el-col :span="8">
-                <el-card class="action-card" shadow="hover" @click="goToPage('data-sources')">
+            <CompatRow :gutter="20" class="quick-actions">
+              <CompatCol :span="8">
+                <UCard class="action-card" @click="goToPage('data-sources')">
                   <div class="action-content">
-                    <el-icon class="action-icon" :size="40"><Connection /></el-icon>
+                    <CompatIcon class="action-icon" :size="40" icon="i-lucide-plug" />
                     <div class="action-info">
                       <h3>数据源配置</h3>
                       <p>管理 SmartBI 数据源连接</p>
                     </div>
                   </div>
-                  <el-button type="primary" link class="action-btn">
+                  <CompatButton type="primary" link class="action-btn">
                     进入管理 &gt;
-                  </el-button>
-                </el-card>
-              </el-col>
-              <el-col :span="8">
-                <el-card class="action-card" shadow="hover" @click="goToPage('chart-templates')">
+                  </CompatButton>
+                </UCard>
+              </CompatCol>
+              <CompatCol :span="8">
+                <UCard class="action-card" @click="goToPage('chart-templates')">
                   <div class="action-content">
-                    <el-icon class="action-icon" :size="40"><PieChart /></el-icon>
+                    <CompatIcon class="action-icon" :size="40" icon="i-lucide-pie-chart" />
                     <div class="action-info">
                       <h3>图表模板</h3>
                       <p>配置可视化图表模板</p>
                     </div>
                   </div>
-                  <el-button type="primary" link class="action-btn">
+                  <CompatButton type="primary" link class="action-btn">
                     进入管理 &gt;
-                  </el-button>
-                </el-card>
-              </el-col>
-              <el-col :span="8">
-                <el-card class="action-card action-card-disabled" shadow="hover">
+                  </CompatButton>
+                </UCard>
+              </CompatCol>
+              <CompatCol :span="8">
+                <UCard class="action-card action-card-disabled">
                   <div class="action-content">
-                    <el-icon class="action-icon" :size="40"><Collection /></el-icon>
+                    <CompatIcon class="action-icon" :size="40" icon="i-lucide-layers" />
                     <div class="action-info">
                       <h3>计算公式</h3>
                       <p>定义业务指标计算公式</p>
                     </div>
                   </div>
-                  <el-tag size="small" type="info">即将推出</el-tag>
-                </el-card>
-              </el-col>
-            </el-row>
+                  <CompatTag size="small" type="info">即将推出</CompatTag>
+                </UCard>
+              </CompatCol>
+            </CompatRow>
 
             <!-- 配置统计 -->
-            <el-card class="stats-card" shadow="never">
+            <UCard class="stats-card">
               <template #header>
                 <span>配置状态</span>
               </template>
-              <el-row :gutter="20">
-                <el-col :span="6">
-                  <el-statistic title="活跃阈值规则" :value="stats.activeThresholds">
+              <CompatRow :gutter="20">
+                <CompatCol :span="6">
+                  <CompatStatistic title="活跃阈值规则" :value="stats.activeThresholds">
                     <template #suffix>
                       <span class="stat-suffix">/ {{ stats.totalThresholds }}</span>
                     </template>
-                  </el-statistic>
-                </el-col>
-                <el-col :span="6">
-                  <el-statistic title="数据源数量" value="-">
+                  </CompatStatistic>
+                </CompatCol>
+                <CompatCol :span="6">
+                  <CompatStatistic title="数据源数量" value="-">
                     <template #suffix>
                       <span class="stat-suffix">个</span>
                     </template>
-                  </el-statistic>
-                </el-col>
-                <el-col :span="6">
-                  <el-statistic title="图表模板" value="-">
+                  </CompatStatistic>
+                </CompatCol>
+                <CompatCol :span="6">
+                  <CompatStatistic title="图表模板" value="-">
                     <template #suffix>
                       <span class="stat-suffix">个</span>
                     </template>
-                  </el-statistic>
-                </el-col>
-                <el-col :span="6">
-                  <el-statistic title="自定义公式" value="-">
+                  </CompatStatistic>
+                </CompatCol>
+                <CompatCol :span="6">
+                  <CompatStatistic title="自定义公式" value="-">
                     <template #suffix>
                       <span class="stat-suffix">个</span>
                     </template>
-                  </el-statistic>
-                </el-col>
-              </el-row>
-            </el-card>
+                  </CompatStatistic>
+                </CompatCol>
+              </CompatRow>
+            </UCard>
           </div>
-        </el-tab-pane>
+        </CompatTabPane>
 
         <!-- 阈值配置 Tab -->
-        <el-tab-pane name="thresholds">
+        <CompatTabPane name="thresholds">
           <template #label>
             <span class="tab-label">
-              <el-icon><Odometer /></el-icon>
+              <CompatIcon icon="i-lucide-gauge" />
               阈值配置
             </span>
           </template>
 
-          <div class="threshold-section" v-loading="thresholdLoading">
-            <el-alert
+          <div class="threshold-section">
+            <CompatAlert
               type="info"
               :closable="false"
               show-icon
@@ -260,25 +276,25 @@ function getOperatorType(op?: string) {
               <template #title>
                 阈值配置用于设置 SmartBI 分析中的预警规则。当指标超过阈值时，系统会自动生成预警提示。
               </template>
-            </el-alert>
+            </CompatAlert>
 
-            <el-table :data="thresholdList" border stripe empty-text="暂无阈值配置">
-              <el-table-column prop="metricCode" label="指标代码" width="150">
+            <CompatTable :data="thresholdList" :loading="thresholdLoading" border stripe empty-text="暂无阈值配置">
+              <CompatTableColumn prop="metricCode" label="指标代码" width="150">
                 <template #default="{ row }">
                   <code class="metric-code">{{ row.metricCode }}</code>
                 </template>
-              </el-table-column>
-              <el-table-column prop="metricName" label="指标名称" width="180" />
-              <el-table-column prop="comparisonOperator" label="比较操作" width="120" align="center">
+              </CompatTableColumn>
+              <CompatTableColumn prop="metricName" label="指标名称" width="180" />
+              <CompatTableColumn prop="comparisonOperator" label="比较操作" width="120" align="center">
                 <template #default="{ row }">
-                  <el-tag :type="getOperatorType(row.comparisonOperator)" size="small">
+                  <CompatTag :type="getOperatorType(row.comparisonOperator)" size="small">
                     {{ getOperatorText(row.comparisonOperator) }}
-                  </el-tag>
+                  </CompatTag>
                 </template>
-              </el-table-column>
-              <el-table-column label="警告阈值" width="150" align="center">
+              </CompatTableColumn>
+              <CompatTableColumn label="警告阈值" width="150" align="center">
                 <template #default="{ row }">
-                  <el-input-number
+                  <CompatInputNumber
                     v-model="row.warningValue"
                     :min="0"
                     :precision="2"
@@ -287,10 +303,10 @@ function getOperatorType(op?: string) {
                     style="width: 120px"
                   />
                 </template>
-              </el-table-column>
-              <el-table-column label="严重阈值" width="150" align="center">
+              </CompatTableColumn>
+              <CompatTableColumn label="严重阈值" width="150" align="center">
                 <template #default="{ row }">
-                  <el-input-number
+                  <CompatInputNumber
                     v-model="row.criticalValue"
                     :min="0"
                     :precision="2"
@@ -299,41 +315,41 @@ function getOperatorType(op?: string) {
                     style="width: 120px"
                   />
                 </template>
-              </el-table-column>
-              <el-table-column prop="unit" label="单位" width="80" align="center">
+              </CompatTableColumn>
+              <CompatTableColumn prop="unit" label="单位" width="80" align="center">
                 <template #default="{ row }">
                   {{ row.unit || '-' }}
                 </template>
-              </el-table-column>
-              <el-table-column prop="isActive" label="状态" width="80" align="center">
+              </CompatTableColumn>
+              <CompatTableColumn prop="isActive" label="状态" width="80" align="center">
                 <template #default="{ row }">
-                  <el-switch
+                  <CompatSwitch
                     v-model="row.isActive"
                     @change="saveThreshold(row)"
                   />
                 </template>
-              </el-table-column>
-              <el-table-column label="操作" width="100" align="center" fixed="right">
+              </CompatTableColumn>
+              <CompatTableColumn label="操作" width="100" align="center" fixed="right">
                 <template #default="{ row }">
-                  <el-button
+                  <CompatButton
                     type="primary"
                     link
                     :loading="thresholdSavingIds.has(row.id)"
                     @click="saveThreshold(row)"
                   >
                     保存
-                  </el-button>
+                  </CompatButton>
                 </template>
-              </el-table-column>
-            </el-table>
+              </CompatTableColumn>
+            </CompatTable>
 
             <div v-if="thresholdList.length === 0 && !thresholdLoading" class="empty-state">
-              <el-empty description="暂无阈值配置" />
+              <CompatEmpty description="暂无阈值配置" />
             </div>
           </div>
-        </el-tab-pane>
-      </el-tabs>
-    </el-card>
+        </CompatTabPane>
+      </CompatTabs>
+    </UCard>
   </div>
 </template>
 
@@ -352,7 +368,7 @@ function getOperatorType(op?: string) {
 
   :deep(.el-card__header) {
     padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
+    border-bottom: 1px solid var(--cs-border);
   }
 
   :deep(.el-card__body) {
@@ -377,7 +393,7 @@ function getOperatorType(op?: string) {
 
   .page-subtitle {
     font-size: 14px;
-    color: var(--text-color-secondary, #909399);
+    color: var(--cs-muted);
   }
 }
 
@@ -389,8 +405,8 @@ function getOperatorType(op?: string) {
   :deep(.el-tabs__header) {
     padding: 0 20px;
     margin-bottom: 0;
-    background: #fafafa;
-    border-bottom: 1px solid #ebeef5;
+    background: var(--cs-surface-subtle);
+    border-bottom: 1px solid var(--cs-border);
   }
 
   :deep(.el-tabs__content) {

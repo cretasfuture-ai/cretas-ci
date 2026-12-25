@@ -8,6 +8,14 @@ const stubs = { ...nuxtUiStubs, UIcon: { template: '<i />' } };
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), push: vi.fn(), replace: vi.fn() }));
 const route = reactive({ query: {} as Record<string, unknown> });
 const identity = reactive({ factoryId: 'A', user: { id: 1 } });
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: api.push, replace: api.replace }) }));
 vi.mock('@/api/request', () => ({ get: api.get, post: api.post }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => identity }));

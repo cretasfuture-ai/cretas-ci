@@ -73,13 +73,93 @@ export interface RecallBatchContext {
   batchNumber: string;
   productName: string;
   unit: string;
-  remainingInventory: number;
+  remainingInventory: number | null;
   shipments: RecallShipmentSummary[];
   trace?: RecallTraceMatch | null;
   operationBlockedReason?: string | null;
   operationBlockedReasonCode?: string | null;
   traceWarning?: string | null;
   traceWarningCode?: string | null;
+}
+
+export interface MaterialBatchBrief {
+  id: string;
+  batchNumber: string;
+  materialName: string | null;
+  ownership: string | null;
+  status: string | null;
+  remainingQuantity: number | null;
+  unit: string | null;
+}
+
+export interface MaterialImpactedProductionBatch {
+  id: string | null;
+  batchNumber: string | null;
+  productName: string | null;
+  eventTime?: string | null;
+  resolved?: boolean | null;
+}
+
+export interface MaterialImpactedFinishedBatch {
+  id: string | null;
+  batchNumber: string | null;
+  productName: string | null;
+  basis: 'LINEAGE' | 'BATCH_NUMBER' | 'UNIQUE_PLAN' | 'SHARED_LINEAGE' | 'CANDIDATE' | 'TRANSFER_CHILD' | 'HISTORICAL_BATCH';
+  reason?: string | null;
+  quantity: number | null;
+  unit: string | null;
+  resolved?: boolean | null;
+}
+
+export interface MaterialImpactedShipment {
+  id: string | null;
+  shipmentNumber: string | null;
+  customerName: string | null;
+  quantity: number | null;
+  unit: string | null;
+  eventTime?: string | null;
+  resolved?: boolean | null;
+}
+
+export interface MaterialLineageGap {
+  kind: string;
+  nodeType: string;
+  nodeId: string;
+  batchNumber: string | null;
+  depth: number | null;
+  direction: string;
+  reason: string | null;
+}
+
+export interface MaterialLineageCompleteness {
+  status: 'COMPLETE' | 'INCOMPLETE';
+  summary: string | null;
+  truncated?: boolean | null;
+  truncatedAtDepth?: number | null;
+  gaps: MaterialLineageGap[];
+  pendingEdgeWrites?: number | null;
+}
+
+export interface MaterialBoxExposureTotals {
+  complete: boolean;
+  totalBoxQuantity: string | null;
+  knownBoxSubtotal?: string | null;
+  knownSourceCount: number;
+  unknownSourceCount: number;
+}
+
+export interface MaterialBoxExposure {
+  stock: MaterialBoxExposureTotals | null;
+  shipped: MaterialBoxExposureTotals | null;
+}
+
+export interface MaterialBatchRecallPreview {
+  materialBatch: MaterialBatchBrief;
+  productionBatches: MaterialImpactedProductionBatch[];
+  finishedBatches: MaterialImpactedFinishedBatch[];
+  shipments: MaterialImpactedShipment[];
+  completeness: MaterialLineageCompleteness | null;
+  boxExposure: MaterialBoxExposure | null;
 }
 
 export interface FactoryRecallDetail extends RecallBatchContext {
@@ -207,6 +287,16 @@ export async function listFactoryRecalls(factoryId: string, batchId?: number): P
 export async function previewFactoryRecall(factoryId: string, batchId: number): Promise<FactoryRecallDetail> {
   const response = await get<FactoryRecallDetail>(`${basePath(factoryId)}/preview`, { params: { batchId } });
   return unwrap(response, '批次召回预览加载失败');
+}
+
+export async function previewFactoryRecallByMaterial(
+  factoryId: string,
+  batchNumber: string,
+): Promise<MaterialBatchRecallPreview> {
+  const response = await get<MaterialBatchRecallPreview>(`${basePath(factoryId)}/preview-by-material`, {
+    params: { batchNumber: batchNumber.trim() },
+  });
+  return unwrap(response, '原料批次影响预览加载失败');
 }
 
 export async function createFactoryRecall(

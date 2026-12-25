@@ -35,8 +35,11 @@ import {
   getFactoryRecallFollowUp,
   listFactoryRecalls,
   previewFactoryRecall,
+  previewFactoryRecallByMaterial,
   type FactoryRecallDetail,
   type FactoryRecallSummary,
+  type MaterialBatchRecallPreview,
+  type MaterialBoxExposureTotals,
   type RecallBatchContext,
   type RecallFollowUp,
   type RecallShipmentSummary,
@@ -62,6 +65,11 @@ const factoryId = computed(() => authStore.factoryId);
 const canWrite = computed(() => permissionStore.canWrite('quality'));
 
 const selectedBatchId = ref('');
+const searchMode = ref<'production' | 'material'>('production');
+const materialBatchNumber = ref('');
+const materialPreview = ref<MaterialBatchRecallPreview | null>(null);
+const materialPreviewLoading = ref(false);
+const materialPreviewError = ref('');
 const preview = ref<(RecallBatchContext & RecallScopeFields) | null>(null);
 const startBlockedReason = ref<string | null>(null);
 const recalls = ref<FactoryRecallSummary[]>([]);
@@ -284,6 +292,65 @@ async function selectBatch(batchId: string): Promise<void> {
   if (batchId) query.batchId = batchId;
   else delete query.batchId;
   await router.replace({ query });
+}
+
+let materialRequestSequence = 0;
+
+function switchSearchMode(mode: 'production' | 'material'): void {
+  searchMode.value = mode;
+  materialPreviewError.value = '';
+  if (mode === 'production') {
+    materialRequestSequence += 1;
+    materialPreview.value = null;
+  }
+}
+
+async function searchByMaterialBatch(): Promise<void> {
+  const trimmed = materialBatchNumber.value.trim();
+  if (!factoryId.value) return;
+  if (!trimmed) {
+    materialPreviewError.value = t('quality.recall.material.emptyInput');
+    return;
+  }
+  const req = ++materialRequestSequence;
+  materialPreviewLoading.value = true;
+  materialPreviewError.value = '';
+  materialPreview.value = null;
+  try {
+    const result = await previewFactoryRecallByMaterial(factoryId.value, trimmed);
+    if (req !== materialRequestSequence) return;
+    materialPreview.value = result;
+  } catch (error) {
+    if (req === materialRequestSequence) {
+      materialPreviewError.value = error instanceof Error ? error.message : t('quality.recall.material.loadError');
+    }
+  } finally {
+    if (req === materialRequestSequence) materialPreviewLoading.value = false;
+  }
+}
+
+function formatBoxExposure(totals: MaterialBoxExposureTotals | null | undefined): string {
+  if (!totals || !totals.complete || totals.totalBoxQuantity == null || totals.totalBoxQuantity === '') {
+    return '—';
+  }
+  return String(totals.totalBoxQuantity);
+}
+
+function materialBasisTagType(basis: string): 'success' | 'warning' | 'danger' | 'info' {
+  if (basis === 'SHARED_LINEAGE' || basis === 'CANDIDATE') return 'warning';
+  if (basis === 'TRANSFER_CHILD' || basis === 'HISTORICAL_BATCH') return 'info';
+  return 'success';
+}
+
+function materialBasisLabel(basis: string): string {
+  const key = `quality.recall.material.basis.${basis}`;
+  return t(key) !== key ? t(key) : basis;
+}
+
+function openImpactedProductionBatch(batchId: string | null | undefined): void {
+  if (batchId && /^[1-9]\d*$/.test(batchId)) {
+    void selectBatch(batchId);
+  }
 }
 
 function captureRecallContext(): RecallContextSnapshot | null {
@@ -677,12 +744,140 @@ onActivated(() => {
       <CompatAlert v-if="errorMessage" type="error" :closable="false" show-icon class="page-error" :title="errorMessage" />
       <CompatAlert v-if="actionNotice" type="success" :closable="false" show-icon class="page-notice" :title="actionNotice" />
 
-      <div v-if="!route.query.batchId" data-tour="quality.recalls" class="batch-picker">
-        <span class="picker-label">{{ t('quality.recall.selectBatch') }}</span>
-        <ProductionBatchPicker data-tour="quality.recall-picker" class="batch-select"
-          :factory-id="factoryId" :model-value="selectedBatchId" :disabled="actionLoading"
-          @update:model-value="selectBatch" />
-        <span class="picker-hint">{{ t('quality.recall.selectBatchHint') }}</span>
+      <div v-if="!route.query.batchId" data-tour="quality.recalls" class="batch-picker-block">
+        <div class="mode-toggle" role="tablist" data-testid="recall-mode-toggle">
+          <CompatButton
+            :type="searchMode === 'production' ? 'primary' : 'default'"
+            data-testid="recall-mode-production"
+            @click="switchSearchMode('production')"
+          >{{ t('quality.recall.modeProduction') }}</CompatButton>
+          <CompatButton
+            :type="searchMode === 'material' ? 'primary' : 'default'"
+            data-testid="recall-mode-material"
+            @click="switchSearchMode('material')"
+          >{{ t('quality.recall.modeMaterial') }}</CompatButton>
+        </div>
+
+        <div v-if="searchMode === 'production'" class="batch-picker">
+          <span class="picker-label">{{ t('quality.recall.selectBatch') }}</span>
+          <ProductionBatchPicker data-tour="quality.recall-picker" class="batch-select"
+            :factory-id="factoryId" :model-value="selectedBatchId" :disabled="actionLoading"
+            @update:model-value="selectBatch">
+            <template #empty>
+              <span class="picker-hint" data-testid="recall-batch-picker-empty">{{ t('quality.batchPicker.empty') }}</span>
+            </template>
+          </ProductionBatchPicker>
+          <span class="picker-hint">{{ t('quality.recall.selectBatchHint') }}</span>
+        </div>
+
+        <form v-else class="batch-picker" data-testid="recall-material-search" @submit.prevent="searchByMaterialBatch">
+          <span class="picker-label">{{ t('quality.recall.material.inputLabel') }}</span>
+          <CompatInput
+            v-model="materialBatchNumber"
+            class="batch-select"
+            :placeholder="t('quality.recall.material.inputPlaceholder')"
+            data-testid="recall-material-input"
+            @keyup.enter="searchByMaterialBatch"
+          />
+          <CompatButton type="primary" :loading="materialPreviewLoading" data-testid="recall-material-submit" @click="searchByMaterialBatch">
+            {{ t('quality.recall.material.search') }}
+          </CompatButton>
+          <span class="picker-hint">{{ t('quality.recall.material.readOnlyHint') }}</span>
+        </form>
+
+        <CompatAlert v-if="searchMode === 'material' && materialPreviewError" type="error" :closable="false" show-icon class="page-error" :title="materialPreviewError" data-testid="recall-material-error" />
+
+        <UCard v-if="searchMode === 'material' && materialPreview" class="material-preview-card" data-testid="recall-material-preview">
+          <template #header>
+            <div class="detail-header">
+              <span class="section-title">{{ t('quality.recall.material.previewTitle') }}</span>
+              <CompatTag type="info" size="small">{{ t('quality.recall.material.readOnlyBadge') }}</CompatTag>
+            </div>
+          </template>
+
+          <div class="material-summary">
+            <strong>{{ materialPreview.materialBatch.batchNumber }}</strong>
+            <span v-if="materialPreview.materialBatch.materialName"> · {{ materialPreview.materialBatch.materialName }}</span>
+            <CompatTag v-if="materialPreview.materialBatch.ownership === 'CUSTOMER_OWNED'" type="warning" size="small" class="hold-tag">
+              {{ t('quality.recall.material.customerOwned') }}
+            </CompatTag>
+            <span class="picker-hint">
+              · {{ t('quality.recall.material.remaining', {
+                value: materialPreview.materialBatch.remainingQuantity == null
+                  ? '—'
+                  : `${materialPreview.materialBatch.remainingQuantity} ${materialPreview.materialBatch.unit || ''}`.trim()
+              }) }}
+            </span>
+          </div>
+
+          <div class="material-box-exposure" data-testid="recall-material-box-exposure">
+            <span>{{ t('quality.recall.material.boxStock', { value: formatBoxExposure(materialPreview.boxExposure?.stock) }) }}</span>
+            <span>{{ t('quality.recall.material.boxShipped', { value: formatBoxExposure(materialPreview.boxExposure?.shipped) }) }}</span>
+          </div>
+
+          <CompatAlert
+            v-if="materialPreview.completeness && materialPreview.completeness.gaps?.length"
+            type="warning"
+            :closable="false"
+            class="blocker-alert"
+            :title="materialPreview.completeness.summary || t('quality.recall.material.incompleteTitle')"
+            data-testid="recall-material-gaps"
+          >
+            <ul class="trace-transfer-notes">
+              <li v-for="(gap, idx) in materialPreview.completeness.gaps" :key="`${gap.nodeType}-${gap.nodeId}-${idx}`">
+                {{ gap.batchNumber || `${gap.nodeType}:${gap.nodeId}` }} · {{ gap.reason || gap.kind }}
+              </li>
+            </ul>
+          </CompatAlert>
+
+          <div class="material-section">
+            <div class="follow-up-section-title">{{ t('quality.recall.material.productionBatches') }} ({{ materialPreview.productionBatches.length }})</div>
+            <p v-if="!materialPreview.productionBatches.length" class="follow-up-muted">{{ t('quality.recall.material.none') }}</p>
+            <div v-for="pb in materialPreview.productionBatches" :key="`${pb.id}-${pb.batchNumber}`" class="follow-up-row">
+              <div>
+                <strong>{{ pb.batchNumber || pb.id || '—' }}</strong>
+                <span v-if="pb.productName"> · {{ pb.productName }}</span>
+              </div>
+              <CompatButton
+                v-if="pb.id && /^[1-9]\d*$/.test(pb.id)"
+                link
+                type="primary"
+                data-testid="recall-material-open-pb"
+                @click="openImpactedProductionBatch(pb.id)"
+              >{{ t('quality.recall.material.openProductionRecall') }}</CompatButton>
+            </div>
+          </div>
+
+          <div class="material-section">
+            <div class="follow-up-section-title">{{ t('quality.recall.material.finishedBatches') }} ({{ materialPreview.finishedBatches.length }})</div>
+            <p v-if="!materialPreview.finishedBatches.length" class="follow-up-muted">{{ t('quality.recall.material.none') }}</p>
+            <div v-for="fg in materialPreview.finishedBatches" :key="`${fg.id}-${fg.batchNumber}`" class="follow-up-row" data-testid="recall-material-fg-row">
+              <div>
+                <strong>{{ fg.batchNumber || fg.id || '—' }}</strong>
+                <span v-if="fg.productName"> · {{ fg.productName }}</span>
+                <CompatTag :type="materialBasisTagType(fg.basis)" size="small" class="hold-tag">{{ materialBasisLabel(fg.basis) }}</CompatTag>
+                <div v-if="fg.reason" class="follow-up-muted">{{ fg.reason }}</div>
+              </div>
+              <span class="follow-up-muted">
+                {{ fg.quantity == null ? '—' : `${fg.quantity} ${fg.unit || ''}`.trim() }}
+              </span>
+            </div>
+          </div>
+
+          <div class="material-section">
+            <div class="follow-up-section-title">{{ t('quality.recall.material.shipments') }} ({{ materialPreview.shipments.length }})</div>
+            <p v-if="!materialPreview.shipments.length" class="follow-up-muted">{{ t('quality.recall.material.none') }}</p>
+            <div v-for="(s, idx) in materialPreview.shipments" :key="`${s.id}-${idx}`" class="follow-up-row">
+              <div>
+                <strong>{{ s.shipmentNumber || s.id || '—' }}</strong>
+                <span v-if="s.customerName"> · {{ s.customerName }}</span>
+              </div>
+              <span class="follow-up-muted">
+                {{ s.quantity == null ? '—' : `${s.quantity} ${s.unit || ''}`.trim() }}
+              </span>
+            </div>
+          </div>
+        </UCard>
       </div>
 
       <CompatAlert v-if="preview" type="info" :closable="false" class="batch-context">
@@ -965,7 +1160,13 @@ onActivated(() => {
 .page-title { font-size: 20px; font-weight: 600; }
 .page-subtitle, .picker-hint, .dialog-hint { color: var(--cs-muted); font-size: 13px; line-height: 1.6; }
 .page-error, .batch-context, .blocker-alert { margin-bottom: 16px; }
-.batch-picker { flex-wrap: wrap; margin-bottom: 16px; }
+.batch-picker-block { margin-bottom: 16px; }
+.mode-toggle { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.batch-picker { flex-wrap: wrap; margin-bottom: 12px; }
+.material-preview-card { margin-top: 12px; }
+.material-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.material-box-exposure { display: flex; gap: 20px; flex-wrap: wrap; color: var(--cs-muted); font-size: 13px; margin-bottom: 12px; }
+.material-section { margin-top: 14px; }
 .picker-label { font-weight: 600; }
 .batch-select { width: 360px; }
 .recall-workspace { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }

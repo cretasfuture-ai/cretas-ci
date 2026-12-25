@@ -34,6 +34,8 @@ import { toDateString } from '@/utils/dateFormat';
 import { groupBatchesBySourceDocument, type DocumentBatchGroup } from './groupBySourceDocument';
 import { getSourceIndividual } from '@/api/sourceIndividual';
 import { UNLINK_REASON_MAX_LENGTH, unlinkSourceIndividualPath, validateUnlinkReason } from './sourceIndividualUnlink';
+import AttachmentList from '@/components/attachment/AttachmentList.vue';
+import { resolveBatchAttachmentTarget } from './batchAttachmentTarget';
 
 const { notify, confirmBox, promptBox } = useWarehouseFeedback();
 const router = useRouter();
@@ -361,6 +363,20 @@ function batchTagType(row: TableRow | null): string {
 // ==================== View Dialog ====================
 const viewDialogVisible = ref(false);
 const viewRecord = ref<TableRow | null>(null);
+const viewAttachmentTarget = computed(() => resolveBatchAttachmentTarget(viewRecord.value));
+
+function isCustomerOwnedBatch(row: TableRow | null | undefined): boolean {
+  return String(row?.ownership || '').toUpperCase() === 'CUSTOMER_OWNED';
+}
+
+function sourceDocLabel(row: TableRow | null | undefined): string {
+  const type = String(row?.sourceDocType || '').trim();
+  const num = String(row?.sourceDocNumber || '').trim();
+  if (!type && !num) return '-';
+  const typeKey = type ? `warehouse.receipt.sourceDoc.${type}` : '';
+  const typeText = typeKey && t(typeKey) !== typeKey ? t(typeKey) : type;
+  return [typeText, num].filter(Boolean).join(' · ') || '-';
+}
 
 function handleView(row: TableRow) {
   viewRecord.value = row;
@@ -1194,7 +1210,34 @@ async function handleGenerateLabel(row: TableRow) {
         <CompatDescriptionsItem :label="t('warehouse.materials_list.label_07ece109f912')">{{ viewRecord.supplierBatchNumber || '-' }}</CompatDescriptionsItem>
         <CompatDescriptionsItem :label="t('warehouse.materials_list.label_3b1242372913')">{{ viewRecord.factoryNumber || '-' }}</CompatDescriptionsItem>
         <CompatDescriptionsItem :label="t('warehouse.materials_list.label_f4807f3dc756')">{{ viewRecord.originPlace || '-' }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem :label="t('warehouse.receipt.ownership')">
+          <CompatTag :type="isCustomerOwnedBatch(viewRecord) ? 'warning' : 'info'" size="small">
+            {{ isCustomerOwnedBatch(viewRecord) ? t('warehouse.receipt.customerOwned') : t('warehouse.receipt.companyOwned') }}
+          </CompatTag>
+          <span v-if="isCustomerOwnedBatch(viewRecord) && viewRecord.ownerCustomerName" class="ml-2">
+            {{ viewRecord.ownerCustomerName }}
+          </span>
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem :label="t('warehouse.receipt.sourceDocument')">{{ sourceDocLabel(viewRecord) }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem :label="t('warehouse.receipt.receivedBy')">
+          {{ viewRecord.createdByName || '-' }}
+          <span v-if="viewRecord.createdAt" class="text-secondary"> · {{ formatDateTimeMinute(viewRecord.createdAt) }}</span>
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem v-if="viewRecord.reviewedByName || viewRecord.reviewedAt || viewRecord.reviewRemark" :label="t('warehouse.receipt.reviewedBy')">
+          {{ viewRecord.reviewedByName || '-' }}
+          <span v-if="viewRecord.reviewedAt" class="text-secondary"> · {{ formatDateTimeMinute(viewRecord.reviewedAt) }}</span>
+          <div v-if="viewRecord.reviewRemark" class="text-secondary">{{ viewRecord.reviewRemark }}</div>
+        </CompatDescriptionsItem>
       </CompatDescriptions>
+      <div v-if="viewRecord && viewAttachmentTarget" class="mt-4" data-testid="material-batch-receipt-attachments">
+        <div class="mb-2 font-medium">{{ t('warehouse.receipt.attachments') }}</div>
+        <AttachmentList
+          readonly
+          :entity-type="viewAttachmentTarget.entityType"
+          :entity-id="viewAttachmentTarget.entityId"
+          :factory-id="factoryId || undefined"
+        />
+      </div>
     </CompatDialog>
 
     <!-- 扫码查询结果 Dialog -->

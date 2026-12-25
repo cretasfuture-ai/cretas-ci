@@ -152,6 +152,21 @@ public class MaterialBatchDTO {
     @Schema(description = "库存归属客户ID（仅客户自有）")
     private String ownerCustomerId;
 
+    @Schema(description = "库存归属客户名称（仅客户自有，由批量查询回填）")
+    private String ownerCustomerName;
+
+    @Schema(description = "收货凭证附件数（按来源单据映射查询；未查询时为 null，不伪造 0）")
+    private Integer receiptAttachmentCount;
+
+    @Schema(description = "来料到货单审核人姓名（仅 CUSTOMER_MATERIAL_ARRIVAL 适用）")
+    private String reviewedByName;
+
+    @Schema(description = "来料到货单审核时间（仅 CUSTOMER_MATERIAL_ARRIVAL 适用）")
+    private LocalDateTime reviewedAt;
+
+    @Schema(description = "来料到货单审核备注（仅 CUSTOMER_MATERIAL_ARRIVAL 适用）")
+    private String reviewRemark;
+
     /**
      * 来源单据类型。`PRODUCTION_BATCH` = 在制半成品工件 (materialTypeId 是原料血缘,
      * warehouseId=WH-WKS), **不是真实原料库存** —— 调拨侧 FEFO 明确排除它。
@@ -167,10 +182,11 @@ public class MaterialBatchDTO {
     private String sourceDocId;
 
     /**
-     * 收货单号 (仅 sourceDocType=PURCHASE_RECEIVE 非空)。与 sourceDocId 配套，
-     * 是给用户看的人能读的单号 —— 见 {@link com.cretas.aims.entity.MaterialBatch#getSourceDocNumber()}。
+     * 来源单据编号。采购收货由 @Formula 填 receive_number；
+     * 客供来料(SALES_ORDER_CUSTOMER_SUPPLIED) 与来料到货通知(CUSTOMER_MATERIAL_ARRIVAL)
+     * 由批量富化回填销售单号 / 到货通知单号。
      */
-    @Schema(description = "收货单号 (仅采购收货批次非空, 分组表头展示用)")
+    @Schema(description = "来源单据编号 (采购收货单号 / 销售订单号 / 来料到货单号)")
     private String sourceDocNumber;
 
     @Schema(description = "来源销售订单ID快照")

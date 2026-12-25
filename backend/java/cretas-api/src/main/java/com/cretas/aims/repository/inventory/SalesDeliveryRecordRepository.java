@@ -96,4 +96,33 @@ public interface SalesDeliveryRecordRepository extends JpaRepository<SalesDelive
             @Param("statuses") List<SalesDeliveryStatus> statuses,
             @Param("creators") List<Long> creators,
             Pageable pageable);
+    @Query("SELECT d FROM SalesDeliveryRecord d "
+            + "WHERE d.factoryId = :factoryId "
+            + "AND (:byCustomer = false OR d.customerId = :customerId) "
+            + "AND (:byFrom = false OR d.deliveryDate >= :dateFrom) "
+            + "AND (:byTo = false OR d.deliveryDate <= :dateTo) "
+            + "AND (d.recordRole IS NULL OR d.recordRole <> 'MASTER') "
+            + "AND d.status <> com.cretas.aims.entity.enums.SalesDeliveryStatus.CANCELLED "
+            + "ORDER BY d.deliveryDate DESC")
+    List<SalesDeliveryRecord> findForShipmentStatsBound(
+            @Param("factoryId") String factoryId,
+            @Param("byCustomer") boolean byCustomer,
+            @Param("customerId") String customerId,
+            @Param("byFrom") boolean byFrom,
+            @Param("dateFrom") java.time.LocalDate dateFrom,
+            @Param("byTo") boolean byTo,
+            @Param("dateTo") java.time.LocalDate dateTo);
+
+    /**
+     * B333/B411: 出货统计查询真实承载表 {@code sales_delivery_records}, 排除 MASTER 母单和已取消单据。
+     */
+    default List<SalesDeliveryRecord> findForShipmentStats(
+            String factoryId, String customerId,
+            java.time.LocalDate dateFrom, java.time.LocalDate dateTo) {
+        return findForShipmentStatsBound(factoryId,
+                customerId != null && !customerId.isBlank(),
+                customerId != null ? customerId : "",
+                dateFrom != null, dateFrom != null ? dateFrom : java.time.LocalDate.of(1970, 1, 1),
+                dateTo != null, dateTo != null ? dateTo : java.time.LocalDate.of(9999, 12, 31));
+    }
 }

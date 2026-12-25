@@ -10,6 +10,11 @@ import org.springframework.stereotype.Component;
 
 import com.cretas.aims.ai.tool.TimeRangeFilter;
 import com.cretas.aims.repository.FactoryTimezoneRepository;
+import com.cretas.aims.entity.enums.SalesDeliveryStatus;
+import com.cretas.aims.entity.inventory.SalesDeliveryItem;
+import com.cretas.aims.entity.inventory.SalesDeliveryRecord;
+import com.cretas.aims.repository.inventory.SalesDeliveryItemRepository;
+import com.cretas.aims.repository.inventory.SalesDeliveryRecordRepository;
 import com.cretas.aims.util.DateRangeUtils;
 import java.time.Clock;
 import java.time.ZoneId;
@@ -35,6 +40,10 @@ public class ShipmentStatsQueryTool extends AbstractBusinessTool {
     private ShipmentRecordService shipmentRecordService;
     @Autowired
     private FactoryTimezoneRepository factoryTimezoneRepository;
+    @Autowired(required = false)
+    private SalesDeliveryRecordRepository salesDeliveryRecordRepository;
+    @Autowired(required = false)
+    private SalesDeliveryItemRepository salesDeliveryItemRepository;
     private Clock clock = Clock.systemDefaultZone();
 
     @Override
@@ -114,14 +123,24 @@ public class ShipmentStatsQueryTool extends AbstractBusinessTool {
         } else if (!"all".equalsIgnoreCase(period)) {
             Clock local = factoryTimezoneRepository.findTimezoneByFactoryId(factoryId)
                     .filter(zone -> !zone.isBlank()).map(zone -> clock.withZone(ZoneId.of(zone.trim()))).orElse(clock);
-            endDate = LocalDate.now(local);
-            startDate = switch (period.toLowerCase(Locale.ROOT)) {
-                case "today" -> endDate;
-                case "week" -> DateRangeUtils.getWeekStart(endDate);
-                case "month" -> DateRangeUtils.getMonthStart(endDate);
-                default -> null;
-            };
-            if (startDate == null) return clarifyPeriod();
+            LocalDate ref = LocalDate.now(local);
+            switch (period.toLowerCase(Locale.ROOT)) {
+                case "today" -> {
+                    startDate = ref;
+                    endDate = ref;
+                }
+                case "week" -> {
+                    startDate = DateRangeUtils.getWeekStart(ref);
+                    endDate = DateRangeUtils.getWeekEnd(ref);
+                }
+                case "month" -> {
+                    startDate = DateRangeUtils.getMonthStart(ref);
+                    endDate = DateRangeUtils.getMonthEnd(ref);
+                }
+                default -> {
+                    return clarifyPeriod();
+                }
+            }
         }
 
         // 3. 获取统计数据
@@ -131,27 +150,82 @@ public class ShipmentStatsQueryTool extends AbstractBusinessTool {
         long delivered;
         long returned;
 
+        String normalizedCustomerId = customerId == null || customerId.isBlank() ? null : customerId;
         List<ShipmentRecord> records = new ArrayList<>();
         int page = 0;
         org.springframework.data.domain.Page<ShipmentRecord> batch;
         do {
             batch = shipmentRecordService.searchFiltered(factoryId,
-                    customerId == null || customerId.isBlank() ? null : customerId, null,
+                    normalizedCustomerId, null,
                     startDate, startDate == null ? null : endDate, page++, 500);
             batch.getContent().stream().filter(r -> r.getDeletedAt() == null).forEach(records::add);
         } while (batch.hasNext());
-        total = records.size();
-        pending = countByStatus(records, "pending");
-        shipped = countByStatus(records, "shipped");
-        delivered = countByStatus(records, "delivered");
-        returned = countByStatus(records, "returned");
         Map<String, BigDecimal> quantitiesByUnit = new TreeMap<>();
-        for (ShipmentRecord record : records) {
-            if (("shipped".equalsIgnoreCase(record.getStatus()) || "delivered".equalsIgnoreCase(record.getStatus()))
-                    && record.getQuantity() != null) {
-                String unit = record.getUnit() == null || record.getUnit().isBlank() ? "单位未记录" : record.getUnit().trim();
-                quantitiesByUnit.merge(unit, record.getQuantity(), BigDecimal::add);
+        boolean hasMissingQuantity = false;
+        if (!records.isEmpty()) {
+            total = records.size();
+            pending = countByStatus(records, "pending");
+            shipped = countByStatus(records, "shipped");
+            delivered = countByStatus(records, "delivered");
+            returned = countByStatus(records, "returned");
+            for (ShipmentRecord record : records) {
+                if ("shipped".equalsIgnoreCase(record.getStatus()) || "delivered".equalsIgnoreCase(record.getStatus())) {
+                    if (record.getQuantity() != null) {
+                        String unit = record.getUnit() == null || record.getUnit().isBlank() ? "单位未记录" : record.getUnit().trim();
+                        quantitiesByUnit.merge(unit, record.getQuantity(), BigDecimal::add);
+                    } else {
+                        hasMissingQuantity = true;
+                    }
+                }
             }
+        } else if (salesDeliveryRecordRepository != null) {
+            // B333/B411: 生产环境 shipment_records 已冻结为空表, 实际出货单据承载于 sales_delivery_records
+            List<SalesDeliveryRecord> deliveries = salesDeliveryRecordRepository.findForShipmentStats(
+                    factoryId, normalizedCustomerId, startDate, startDate == null ? null : endDate);
+            if (deliveries == null) deliveries = List.of();
+            total = deliveries.size();
+            pending = 0;
+            shipped = 0;
+            delivered = 0;
+            returned = 0;
+            List<String> shippedIds = new ArrayList<>();
+            for (SalesDeliveryRecord d : deliveries) {
+                SalesDeliveryStatus st = d.getStatus();
+                if (st == null) continue;
+                switch (st) {
+                    case DRAFT, PENDING_WAREHOUSE_CONFIRM, PICKED, PENDING_SPLIT,
+                         PARTIALLY_SCHEDULED, FULLY_SCHEDULED -> pending++;
+                    case PARTIALLY_SHIPPED, SHIPPED -> {
+                        shipped++;
+                        if (d.getId() != null) shippedIds.add(d.getId());
+                    }
+                    case DELIVERED -> {
+                        delivered++;
+                        if (d.getId() != null) shippedIds.add(d.getId());
+                    }
+                    case RETURNED -> returned++;
+                    case CANCELLED -> { }
+                }
+            }
+            if (!shippedIds.isEmpty() && salesDeliveryItemRepository != null) {
+                List<SalesDeliveryItem> items = salesDeliveryItemRepository.findByDeliveryRecordIdIn(shippedIds);
+                if (items != null) {
+                    for (SalesDeliveryItem item : items) {
+                        if (item.getDeliveredQuantity() != null) {
+                            String unit = item.getUnit() == null || item.getUnit().isBlank() ? "单位未记录" : item.getUnit().trim();
+                            quantitiesByUnit.merge(unit, item.getDeliveredQuantity(), BigDecimal::add);
+                        } else {
+                            hasMissingQuantity = true;
+                        }
+                    }
+                }
+            }
+        } else {
+            total = 0;
+            pending = 0;
+            shipped = 0;
+            delivered = 0;
+            returned = 0;
         }
 
         // 4. 计算完成率
@@ -187,8 +261,7 @@ public class ShipmentStatsQueryTool extends AbstractBusinessTool {
                 "出货统计（%s）：单据总计%d条，待发货%d，已发货%d，已送达%d，已退回%d",
                 range, total, pending, shipped, delivered, returned);
         if (total > 0) summary += "，完成率" + stats.get("completionRate");
-        if (records.stream().anyMatch(r -> r.getQuantity() == null &&
-                ("shipped".equalsIgnoreCase(r.getStatus()) || "delivered".equalsIgnoreCase(r.getStatus())))) {
+        if (hasMissingQuantity) {
             summary += "；有单据数量缺失，仅汇总已记录数量";
         }
         if (!quantitiesByUnit.isEmpty()) {

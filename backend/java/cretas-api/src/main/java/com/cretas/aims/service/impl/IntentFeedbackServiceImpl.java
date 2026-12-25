@@ -108,8 +108,9 @@ public class IntentFeedbackServiceImpl implements IntentFeedbackService {
                     first);
         }
         if (records.isEmpty()) {
-            log.info("No intent_match_records row found; creating feedback-only record factory={} user={} intent={} input={}",
-                    factoryId, userId, request.getMatchedIntentCode(), normalizedInput);
+            log.info("No intent_match_records row found; creating feedback-only record factory={} user={} intent={} {}",
+                    factoryId, userId, request.getMatchedIntentCode(),
+                    com.cretas.aims.utils.IntentLogPrivacy.intentInputSummary(normalizedInput));
             IntentMatchRecord record = buildFeedbackOnlyRecord(factoryId, userId, request, normalizedInput);
             intentMatchRecordRepository.save(record);
             return;

@@ -129,11 +129,35 @@ public class ProductionReportServiceImpl implements ProductionReportService {
     public Map<String, Object> getProductionReport(String factoryId, LocalDate startDate, LocalDate endDate) {
         log.info("获取生产报表: factoryId={}, startDate={}, endDate={}", factoryId, startDate, endDate);
         Map<String, Object> report = new HashMap<>();
-        // 产量统计
-        BigDecimal totalOutput = productionPlanRepository.calculateOutputBetweenDates(factoryId, startDate.atStartOfDay(), endDate.atTime(23, 59, 59));
-        report.put("totalOutput", totalOutput != null ? totalOutput : BigDecimal.ZERO);
+        // 产量统计 (B314/B423/B689: 按单位分组, 不把不同单位混加成 kg)
+        LocalDateTime rangeStart = startDate.atStartOfDay();
+        LocalDateTime rangeEnd = endDate.atTime(23, 59, 59);
+        List<Object[]> unitRows = productionPlanRepository.sumOutputByUnitBetweenDates(factoryId, rangeStart, rangeEnd);
+        Map<String, BigDecimal> outputByUnit = new TreeMap<>();
+        if (unitRows != null) {
+            for (Object[] row : unitRows) {
+                if (row == null || row.length < 2 || row[1] == null) continue;
+                String unit = row[0] instanceof String s && !s.isBlank() ? s.trim() : "单位未记录";
+                BigDecimal qty = row[1] instanceof BigDecimal bd ? bd : new BigDecimal(row[1].toString());
+                outputByUnit.merge(unit, qty, BigDecimal::add);
+            }
+        }
+        boolean mixedUnits = outputByUnit.size() > 1;
+        report.put("outputByUnit", outputByUnit);
+        report.put("outputMixedUnits", mixedUnits);
+        if (outputByUnit.size() == 1) {
+            Map.Entry<String, BigDecimal> only = outputByUnit.entrySet().iterator().next();
+            report.put("outputUnit", only.getKey());
+            report.put("totalOutput", only.getValue());
+        } else if (mixedUnits) {
+            // 混单位时不返回无意义的跨单位总和
+            report.put("totalOutput", null);
+        } else {
+            BigDecimal totalOutput = productionPlanRepository.calculateOutputBetweenDates(factoryId, rangeStart, rangeEnd);
+            report.put("totalOutput", totalOutput != null ? totalOutput : BigDecimal.ZERO);
+        }
         // 成本统计
-        BigDecimal totalCost = totalCostFor(factoryId, startDate.atStartOfDay(), endDate.atTime(23, 59, 59), report);
+        BigDecimal totalCost = totalCostFor(factoryId, rangeStart, rangeEnd, report);
         report.put("totalCost", totalCost != null ? totalCost : BigDecimal.ZERO);
         // 日产量趋势
         List<Map<String, Object>> dailyOutput = new ArrayList<>();

@@ -121,7 +121,8 @@ public class ReportProductionTool extends AbstractBusinessTool {
 
     @Override
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) throws Exception {
-        log.info("执行生产报表查询 - 工厂ID: {}, 参数: {}", factoryId, params);
+        log.info("执行生产报表查询 - 工厂ID: {}, 参数: {}", factoryId,
+                com.cretas.aims.utils.IntentLogPrivacy.safeParamsSummary(params));
 
         // 解析时间参数
         String period = getString(params, "period", "week");
@@ -158,8 +159,8 @@ public class ReportProductionTool extends AbstractBusinessTool {
         result.put("generatedAt", today.format(DateTimeFormatter.ISO_DATE));
         if (OperationalCostVisibility.masked(priceMaskResolver)) {
             productionData = new HashMap<>(productionData);
-            productionData.keySet().retainAll(List.of("totalOutput", "dailyOutput", "processSecretNote",
-                    "excludedProtectedProductCount"));
+            productionData.keySet().retainAll(List.of("totalOutput", "outputByUnit", "outputUnit", "outputMixedUnits",
+                    "dailyOutput", "processSecretNote", "excludedProtectedProductCount"));
         }
         result.put("data", productionData);
 

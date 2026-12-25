@@ -1,13 +1,17 @@
 package com.cretas.aims.ai.tool.impl.bom;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.entity.bom.BomRecipe;
 import com.cretas.aims.service.bom.BomRecipeService;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.util.*;
 
 /**
@@ -32,6 +36,12 @@ public class BomRecipeQueryTool extends AbstractBusinessTool {
     /** 按产品名找产品: 与成本 / 毛利类报表工具同一份解析 (去「演示·」前缀与规格, 多命中列候选, 查不到如实说)。 */
     @Autowired
     private com.cretas.aims.repository.ProductTypeRepository productTypeRepository;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -81,6 +91,18 @@ public class BomRecipeQueryTool extends AbstractBusinessTool {
                                             Map<String, Object> context) throws Exception {
         String productTypeId = getString(params, "productTypeId");
         String recipeId = getString(params, "recipeId");
+        if (externalIntegrationService != null
+                && externalIntegrationService.hasActiveIntegration(factoryId, com.cretas.aims.service.integration.ExternalSystem.BLACKLAKE)) {
+            LocalDate today = LocalDate.now();
+            String blKw = getString(params, "productName");
+            if (blKw == null || blKw.isBlank()) blKw = productTypeId;
+            Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                    externalIntegrationService, blacklakeMetricClient, factoryId,
+                    "bom_variance", null, blKw, today.minusDays(29), today, "BOM 配方");
+            if (blacklake != null) {
+                return blacklake;
+            }
+        }
 
         if ((productTypeId == null || productTypeId.isBlank())
                 && (recipeId == null || recipeId.isBlank())) {

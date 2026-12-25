@@ -18,10 +18,26 @@ OPS_DATASETS = (
     "sale_order_ext",
     "bom_item",
     "partner_ledger",
+    "invoicing_detail",
+    "process_task",
+    "work_order_audit",
+    "purchase_requirement",
+    "outsource_task",
+    "outsource_movement",
+    "partner_price",
+    "ar_document",
 )
 
 # Point-in-time datasets replace factory rows atomically so deleted/zeroed entries do not linger.
-_REPLACE_DATASETS = frozenset({"stock_balance", "bom_item", "partner_ledger"})
+_REPLACE_DATASETS = frozenset({
+    "stock_balance",
+    "bom_item",
+    "partner_ledger",
+    "work_order_audit",
+    "purchase_requirement",
+    "partner_price",
+    "ar_document",
+})
 
 _LATEST_SQL = """
     SELECT DISTINCT ON (s.dataset)
@@ -184,6 +200,191 @@ def _partner_ledger_rows(payload: list[dict]) -> list[tuple]:
     ]
 
 
+def _invoicing_detail_rows(payload: list[dict]) -> list[tuple]:
+    return [
+        (
+            row["lineId"],
+            date.fromisoformat(row["bizDate"]),
+            row["orderNo"],
+            row["bizType"],
+            row.get("partnerType"),
+            row.get("partnerName"),
+            row.get("warehouseName"),
+            row["productCode"],
+            row.get("productName"),
+            row.get("unit"),
+            row.get("associatedOrderCode"),
+            _quantity(row["qty"]),
+            _opt_dec(row.get("totalInvoiceQty")),
+            _opt_dec(row.get("realInvoiceQty")),
+            _opt_dec(row.get("restInvoiceQty")),
+            _opt_dec(row.get("restInvoiceAmount")),
+            _opt_dec(row.get("unitPrice")),
+            _opt_dec(row.get("taxRate")),
+        )
+        for row in payload
+    ]
+
+
+def _process_task_rows(payload: list[dict]) -> list[tuple]:
+    return [
+        (
+            row["taskId"],
+            date.fromisoformat(row["updatedDate"]),
+            row.get("workOrderCode"),
+            row["processName"],
+            row["processStatus"],
+            row["productCode"],
+            row.get("productName"),
+            row.get("unit"),
+            row.get("isCurrentStage"),
+            _opt_dec(row.get("planQty")),
+            _opt_dec(row.get("goodQty")),
+            _opt_dec(row.get("defectQty")),
+            _opt_dec(row.get("durationSeconds")),
+            _opt_dec(row.get("effectiveSeconds")),
+            _opt_dec(row.get("outputSalary")),
+        )
+        for row in payload
+    ]
+
+
+def _work_order_audit_rows(payload: list[dict]) -> list[tuple]:
+    return [
+        (
+            row["auditKey"],
+            date.fromisoformat(row["asOfDate"]),
+            row["auditType"],
+            row["workOrderCode"],
+            row.get("status"),
+            row.get("currentProcessName"),
+            row.get("lastSeenDate"),
+            row.get("actionNote"),
+        )
+        for row in payload
+    ]
+
+
+def _purchase_requirement_rows(payload: list[dict]) -> list[tuple]:
+    return [
+        (
+            row["reqCode"],
+            date.fromisoformat(row["createdDate"]),
+            row.get("arrivalPlanDate"),
+            row["productCode"],
+            row.get("productName"),
+            row.get("productSpec"),
+            row.get("unit"),
+            row.get("vendorName"),
+            row["approveStatus"],
+            row["lackStatus"],
+            _quantity(row["reqQty"]),
+            _opt_dec(row.get("releasedQty")),
+            _opt_dec(row.get("receivedQty")),
+            _opt_dec(row.get("lackQty")),
+            _opt_dec(row.get("lossRate")),
+        )
+        for row in payload
+    ]
+
+
+def _outsource_task_rows(payload: list[dict]) -> list[tuple]:
+    return [
+        (
+            row["taskId"],
+            date.fromisoformat(row["outsourceDate"]),
+            row["orderCode"],
+            row["taskCode"],
+            row.get("workOrderCode"),
+            row.get("vendorCode"),
+            row.get("vendorName"),
+            row["productCode"],
+            row.get("productName"),
+            row["processName"],
+            row.get("unit"),
+            row.get("orderStatus"),
+            row.get("taskStatus"),
+            row.get("expectEndDate"),
+            _opt_dec(row.get("planQty")),
+            _opt_dec(row.get("issuedQty")),
+            _opt_dec(row.get("receivedGoodQty")),
+            _opt_dec(row.get("receivedDefectQty")),
+            _opt_dec(row.get("pendingIssueQty")),
+            _opt_dec(row.get("pendingReceiveQty")),
+            _opt_dec(row.get("returnQty")),
+            _opt_dec(row.get("returnMaterialQty")),
+            _opt_dec(row.get("unitPrice")),
+            _opt_dec(row.get("totalAmount")),
+            _opt_dec(row.get("taxExclusiveAmount")),
+        )
+        for row in payload
+    ]
+
+
+def _outsource_movement_rows(payload: list[dict]) -> list[tuple]:
+    return [
+        (
+            row["movementId"],
+            date.fromisoformat(row["bizDate"]),
+            row["direction"],
+            row["postTypeName"],
+            row["orderCode"],
+            row.get("taskCode"),
+            row.get("workOrderCode"),
+            row.get("vendorName"),
+            row["productCode"],
+            row.get("productName"),
+            row.get("processName"),
+            row.get("unit"),
+            _quantity(row["qty"]),
+            _opt_dec(row.get("unitPrice")),
+            _opt_dec(row.get("taskAmount")),
+        )
+        for row in payload
+    ]
+
+
+def _partner_price_rows(payload: list[dict]) -> list[tuple]:
+    return [
+        (
+            row["priceKey"],
+            date.fromisoformat(row["updatedDate"]),
+            row["partnerType"],
+            row.get("partnerName"),
+            row["productCode"],
+            row.get("productName"),
+            row.get("productSpec"),
+            _opt_dec(row.get("price")),
+            _opt_dec(row.get("lastPrice")),
+            _opt_dec(row.get("avgPrice")),
+            _opt_dec(row.get("minPrice")),
+            _opt_dec(row.get("maxPrice")),
+        )
+        for row in payload
+    ]
+
+
+def _ar_document_rows(payload: list[dict]) -> list[tuple]:
+    return [
+        (
+            row["docKey"],
+            date.fromisoformat(row["docDate"]),
+            row["docType"],
+            row["docNo"],
+            row.get("customerName"),
+            row.get("payMode"),
+            row.get("typeDesc"),
+            row.get("dueDate"),
+            row.get("overdueStatus"),
+            _opt_dec(row.get("overdueDays")),
+            _opt_dec(row.get("amount")),
+            _opt_dec(row.get("pendingAmount")),
+            _opt_dec(row.get("settledAmount")),
+        )
+        for row in payload
+    ]
+
+
 _SPECS = {
     "finished_receipt": (
         "fact_external_finished_receipt",
@@ -241,6 +442,72 @@ _SPECS = {
         ("partner_key", "as_of_date", "partner_type", "partner_code", "partner_name",
          "contract_amount", "pending_invoice_amount", "pending_amount", "settled_amount"),
         _partner_ledger_rows,
+    ),
+    "invoicing_detail": (
+        "fact_external_invoicing_detail",
+        "line_id",
+        ("line_id", "biz_date", "order_no", "biz_type", "partner_type", "partner_name",
+         "warehouse_name", "product_code", "product_name", "unit", "associated_order_code",
+         "qty", "total_invoice_qty", "real_invoice_qty", "rest_invoice_qty",
+         "rest_invoice_amount", "unit_price", "tax_rate"),
+        _invoicing_detail_rows,
+    ),
+    "process_task": (
+        "fact_external_process_task",
+        "task_id",
+        ("task_id", "updated_date", "work_order_code", "process_name", "process_status",
+         "product_code", "product_name", "unit", "is_current_stage", "plan_qty", "good_qty",
+         "defect_qty", "duration_seconds", "effective_seconds", "output_salary"),
+        _process_task_rows,
+    ),
+    "work_order_audit": (
+        "fact_external_work_order_audit",
+        "audit_key",
+        ("audit_key", "as_of_date", "audit_type", "work_order_code", "status",
+         "current_process_name", "last_seen_date", "action_note"),
+        _work_order_audit_rows,
+    ),
+    "purchase_requirement": (
+        "fact_external_purchase_requirement",
+        "req_code",
+        ("req_code", "created_date", "arrival_plan_date", "product_code", "product_name",
+         "product_spec", "unit", "vendor_name", "approve_status", "lack_status", "req_qty",
+         "released_qty", "received_qty", "lack_qty", "loss_rate"),
+        _purchase_requirement_rows,
+    ),
+    "outsource_task": (
+        "fact_external_outsource_task",
+        "task_id",
+        ("task_id", "outsource_date", "order_code", "task_code", "work_order_code",
+         "vendor_code", "vendor_name", "product_code", "product_name", "process_name",
+         "unit", "order_status", "task_status", "expect_end_date", "plan_qty", "issued_qty",
+         "received_good_qty", "received_defect_qty", "pending_issue_qty",
+         "pending_receive_qty", "return_qty", "return_material_qty", "unit_price",
+         "total_amount", "tax_exclusive_amount"),
+        _outsource_task_rows,
+    ),
+    "outsource_movement": (
+        "fact_external_outsource_movement",
+        "movement_id",
+        ("movement_id", "biz_date", "direction", "post_type_name", "order_code", "task_code",
+         "work_order_code", "vendor_name", "product_code", "product_name", "process_name",
+         "unit", "qty", "unit_price", "task_amount"),
+        _outsource_movement_rows,
+    ),
+    "partner_price": (
+        "fact_external_partner_price",
+        "price_key",
+        ("price_key", "updated_date", "partner_type", "partner_name", "product_code",
+         "product_name", "product_spec", "price", "last_price", "avg_price", "min_price", "max_price"),
+        _partner_price_rows,
+    ),
+    "ar_document": (
+        "fact_external_ar_document",
+        "doc_key",
+        ("doc_key", "doc_date", "doc_type", "doc_no", "customer_name", "pay_mode",
+         "type_desc", "due_date", "overdue_status", "overdue_days", "amount",
+         "pending_amount", "settled_amount"),
+        _ar_document_rows,
     ),
 }
 

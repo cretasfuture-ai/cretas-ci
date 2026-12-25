@@ -1,11 +1,14 @@
 package com.cretas.aims.ai.tool.impl.workdesk;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.entity.inventory.PurchaseOrder;
 import com.cretas.aims.entity.inventory.PurchaseOrderItem;
 import com.cretas.aims.entity.enums.PurchaseOrderStatus;
 import com.cretas.aims.repository.inventory.PurchaseOrderItemRepository;
 import com.cretas.aims.repository.inventory.PurchaseOrderRepository;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -53,6 +56,12 @@ public class PriceHistoryQueryTool extends AbstractBusinessTool {
 
     @Autowired(required = false)
     private com.cretas.aims.repository.UserRepository userRepository;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -112,6 +121,14 @@ public class PriceHistoryQueryTool extends AbstractBusinessTool {
                     "采购价历史只对有采购价查看权限的人开放 (按工厂权限配置; 未配置时为采购岗)。");
         }
         String materialTypeId = getString(params, "materialTypeId");
+        LocalDate blToday = LocalDate.now();
+        String blKeyword = (materialTypeId != null && !materialTypeId.isBlank()) ? materialTypeId.trim() : "vendor";
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "partner_price", null, blKeyword, blToday.minusDays(90), blToday, "历史协议价格");
+        if (blacklake != null) {
+            return blacklake;
+        }
         if (materialTypeId == null || materialTypeId.isBlank()) {
             return doRiseRanking(factoryId, params);
         }

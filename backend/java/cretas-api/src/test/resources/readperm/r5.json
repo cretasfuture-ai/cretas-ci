@@ -78,7 +78,8 @@
     },
     {
       "tools": [
-        "accounts_receivable_aging"
+        "accounts_receivable_aging",
+        "accounts_payable_query"
       ],
       "granted": [
         "department_admin",
@@ -1030,6 +1031,7 @@
       "tools": [
         "haccp_checkpoint_review",
         "lineage_query",
+        "outsource_task_query",
         "production_batch_count",
         "production_line_output_rank",
         "production_plan_open_list"

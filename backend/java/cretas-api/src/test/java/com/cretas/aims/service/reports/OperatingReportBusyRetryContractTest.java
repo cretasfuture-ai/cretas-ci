@@ -32,6 +32,7 @@ class OperatingReportBusyRetryContractTest {
     private final List<AIAnalysisResult> rows = new ArrayList<>();
     private final LocalDate day = LocalDate.now();
     private final BusinessException busy = new BusinessException("busy").withCode("LOCAL_MODEL_BUSY");
+    private OperatingReportGenerator generator;
 
     @BeforeEach void wire() throws Exception {
         var factories = mock(FactoryRepository.class);
@@ -59,9 +60,10 @@ class OperatingReportBusyRetryContractTest {
         when(collector.collect(any(), eq("daily"), eq(day), eq(day))).thenReturn(
                 new OperatingReportAssembler.Input("daily", day, day, day+"T20:00:00", List.of(),
                         Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(), Map.of(), List.of(), Map.of()));
-        var generator = new OperatingReportGenerator(factories, mock(PermissionService.class), collector,
+        generator = new OperatingReportGenerator(factories, mock(PermissionService.class), collector,
                 new OperatingReportAssembler(), codec, new OperatingReportStore(repository, codec), model,
                 mock(AIReportPromptConfigRepository.class));
+        generator.manualBusyBackoffMs = 0L;
         var service = new AIEnterpriseService();
         ReflectionTestUtils.setField(service, "operatingReports", generator);
         var locale = mock(FactoryLocaleResolver.class);
@@ -138,5 +140,38 @@ class OperatingReportBusyRetryContractTest {
         restOfEvening();
         verify(model, times(2)).chatForAutomaticReport(any(), anyString(), anyString());
         assertEquals(OperatingReportSnapshot.Failure.MODEL_UNAVAILABLE, snapshot().failure());
+    }
+
+    @Test void manualBusyRetriesAndSucceeds() {
+        var actor = new com.cretas.aims.entity.User();
+        actor.setId(9L);
+        actor.setFactoryId("SYNTH-A");
+        actor.setRoleCode("factory_super_admin");
+        var perms = mock(PermissionService.class);
+        when(perms.hasPermission(actor, "procurement:price:view")).thenReturn(true);
+        ReflectionTestUtils.setField(generator, "permissions", perms);
+        when(model.chat(anyString(), anyString()))
+                .thenThrow(busy)
+                .thenReturn(OperatingReportTestResponse.completed().getContent());
+        var row = generator.manual("SYNTH-A", actor, "daily", day, day);
+        var snap = codec.decode(row.getAnalysisText()).orElseThrow();
+        assertEquals(OperatingReportSnapshot.Status.SUCCESS, snap.status());
+        verify(model, times(2)).chat(anyString(), anyString());
+    }
+
+    @Test void manualBusyExhaustsBudgetAndRecordsModelBusy() {
+        var actor = new com.cretas.aims.entity.User();
+        actor.setId(9L);
+        actor.setFactoryId("SYNTH-A");
+        actor.setRoleCode("factory_super_admin");
+        var perms = mock(PermissionService.class);
+        when(perms.hasPermission(actor, "procurement:price:view")).thenReturn(true);
+        ReflectionTestUtils.setField(generator, "permissions", perms);
+        when(model.chat(anyString(), anyString())).thenThrow(busy);
+        var row = generator.manual("SYNTH-A", actor, "daily", day, day);
+        var snap = codec.decode(row.getAnalysisText()).orElseThrow();
+        assertEquals(OperatingReportSnapshot.Status.FAILED, snap.status());
+        assertEquals(OperatingReportSnapshot.Failure.MODEL_BUSY, snap.failure());
+        verify(model, times(3)).chat(anyString(), anyString());
     }
 }

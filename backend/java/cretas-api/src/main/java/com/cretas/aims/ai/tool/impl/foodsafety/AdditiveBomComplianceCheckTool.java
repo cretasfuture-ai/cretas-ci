@@ -95,11 +95,11 @@ public class AdditiveBomComplianceCheckTool extends AbstractBusinessTool {
 
     @Override
     public String getDescription() {
-        return "BOM 反查 + GB 2760-2014 综合合规校验 — 查 BomRecipe → 遍历 items → fuzzy match GB 2760 → "
+        return "工厂 BOM/配方反查 + 添加剂综合合规校验 (企业数据工具) — 仅用于检查本厂特定产品/BOM 配方 "
+                + "(productTypeId 或 bomRecipeId) 的实际配料用量: 查 BomRecipe → 遍历 items → fuzzy match GB 2760 → "
                 + "算每 kg 产品添加剂用量 (perKgUsage = stdQty / outputQty × 1000 mg/kg) → "
                 + "跟 max_limit 比 → 0-80% green / 80-100% yellow / >100% red 综合 report. "
-                + "LLM 触发: '叮咚卤猪蹄 BOM 合规吗' / '产品 P-2020 配方添加剂查一下' / "
-                + "'BOM B-2020 添加剂超限' / '全表检查配方有没有违法添加剂'. read-only.";
+                + "不适用于一般国家标准条文、法规条款或抽象添加剂使用规定问答 (应走 NONE / 食品知识库问答). read-only.";
     }
 
     @Override

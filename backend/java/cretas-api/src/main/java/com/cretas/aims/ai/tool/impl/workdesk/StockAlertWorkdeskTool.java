@@ -1,15 +1,19 @@
 package com.cretas.aims.ai.tool.impl.workdesk;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
 import com.cretas.aims.ai.tool.LowStockAlertText;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.entity.SupplierMaterial;
 import com.cretas.aims.repository.SupplierMaterialRepository;
 import com.cretas.aims.repository.SupplierRepository;
 import com.cretas.aims.service.MaterialBatchService;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -49,6 +53,12 @@ public class StockAlertWorkdeskTool extends AbstractBusinessTool {
 
     @Autowired
     private SupplierRepository supplierRepository;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -95,6 +105,13 @@ public class StockAlertWorkdeskTool extends AbstractBusinessTool {
             Map<String, Object> params, Map<String, Object> context) throws Exception {
         String materialCategory = getString(params, "materialCategory");
         log.info("stock_alert — factory={} category={}", factoryId, materialCategory);
+        LocalDate today = LocalDate.now();
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "stock", null, materialCategory, today, today, "库存预警");
+        if (blacklake != null) {
+            return blacklake;
+        }
 
         // 复用业务 Service (不重写)
         var assessment = materialBatchService.assessLowStock(factoryId, materialCategory);

@@ -533,16 +533,52 @@ public class BatchConsumptionServiceImpl implements BatchConsumptionService {
         List<MaterialConsumption> consumptions = consumptionRepository
                 .findByProductionBatchIdAndFactoryId(batchId, factoryId);
 
-        // 按物料类型聚合
-        Map<String, List<MaterialConsumption>> byType = consumptions.stream()
-                .filter(c -> c.getMaterialTypeId() != null)
-                .collect(Collectors.groupingBy(MaterialConsumption::getMaterialTypeId));
+        // B877: 消耗行可能只有 batchId 而 materialTypeId 为空; 回填来源批次的 materialTypeId, 避免整行被丢弃导致 items=[]
+        Set<String> fallbackBatchIds = consumptions.stream()
+                .filter(c -> (c.getMaterialTypeId() == null || c.getMaterialTypeId().isBlank())
+                        && c.getBatchId() != null && !c.getBatchId().isBlank())
+                .map(MaterialConsumption::getBatchId)
+                .collect(Collectors.toSet());
+        Map<String, MaterialBatch> fallbackBatches = new HashMap<>();
+        if (!fallbackBatchIds.isEmpty()) {
+            Iterable<MaterialBatch> loaded = materialBatchRepository.findAllById(fallbackBatchIds);
+            if (loaded != null) {
+                for (MaterialBatch b : loaded) {
+                    if (b != null && b.getId() != null
+                            && (b.getFactoryId() == null || factoryId.equals(b.getFactoryId()))) {
+                        fallbackBatches.put(b.getId(), b);
+                    }
+                }
+            }
+        }
+
+        // 按物料类型聚合（缺失时回退批次所属物料类型，仍缺失则按 batchId / UNKNOWN 归组，绝不静默丢行）
+        Map<String, List<MaterialConsumption>> byType = new LinkedHashMap<>();
+        Map<String, String> fallbackDisplayNames = new HashMap<>();
+        for (MaterialConsumption c : consumptions) {
+            String key = c.getMaterialTypeId();
+            if (key == null || key.isBlank()) {
+                MaterialBatch batch = c.getBatchId() != null ? fallbackBatches.get(c.getBatchId()) : null;
+                if (batch != null && batch.getMaterialTypeId() != null && !batch.getMaterialTypeId().isBlank()) {
+                    key = batch.getMaterialTypeId();
+                } else if (c.getBatchId() != null && !c.getBatchId().isBlank()) {
+                    key = "batch:" + c.getBatchId();
+                    fallbackDisplayNames.put(key, batch != null && batch.getBatchNumber() != null && !batch.getBatchNumber().isBlank()
+                            ? batch.getBatchNumber() : c.getBatchId());
+                } else {
+                    key = "UNKNOWN";
+                    fallbackDisplayNames.put(key, "未知原料");
+                }
+            }
+            byType.computeIfAbsent(key, k -> new ArrayList<>()).add(c);
+        }
 
         // 批量查询物料类型名称
         Set<String> typeIds = byType.keySet();
-        Map<String, String> typeNameMap = new HashMap<>();
+        Map<String, String> typeNameMap = new HashMap<>(fallbackDisplayNames);
         if (!typeIds.isEmpty()) {
             for (String typeId : typeIds) {
+                if (fallbackDisplayNames.containsKey(typeId)) continue;
                 rawMaterialTypeRepository.findById(typeId)
                         .ifPresent(t -> typeNameMap.put(typeId, t.getName()));
             }
@@ -562,7 +598,7 @@ public class BatchConsumptionServiceImpl implements BatchConsumptionService {
                     .orElse(BigDecimal.ZERO);
 
             BigDecimal actualQty = typeConsumptions.stream()
-                    .map(MaterialConsumption::getQuantity)
+                    .map(c -> c.getQuantity() != null ? c.getQuantity() : BigDecimal.ZERO)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             BigDecimal cost = typeConsumptions.stream()

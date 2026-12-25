@@ -41,6 +41,13 @@ _MINI_PUBLIC_DOCUMENT_SHA256 = {
         "db6f0d4a150bcc016cf85b20d5b3661bae663e31938bbe4f6c47345c90ab683d",
     ),
     900000001: ("d8bb44ffd76789723d0247b5fc7676bb11c4b557768a1cff580b75713be5a11c",),
+    # Verified GB 2760-2024 public standard/additive rows (B643), hashed from
+    # DocumentIngester._chunk_document(_clean_text(content)) over repo seed files.
+    1: ("e619a484d83255a01c72c5218cb26116738cbb700a14554bb2bbcd3e3ab653bf",),
+    2: ("5f628e1cd8df6b64cdbeff0e08108d75ed686420e24e468ff4a4ffca7f087ea1",),
+    175: ("3b9765eb2c08248089899e14774f5af974a9c7f24f16b58e49f39d6148bd2e4e",),
+    176: ("27b36081752ab9f837d7355114f2e25541cdf12d2cd94f7a255623ee71cd276c",),
+    688: ("ab897c5ccec95f3232bb3470cd74003d3d37b53b45c00b1c65a6be7b234007cf",),
 }
 
 
@@ -81,7 +88,10 @@ def _public_regulation_predicate(params: list) -> str:
     return f"""
         AND metadata->>'factory_id' IS NULL
         AND subcategory IS NULL
-        AND category = 'regulation'
+        AND (
+            category = 'regulation'
+            OR (category IN ('standard', 'additive') AND source LIKE 'GB 2760%')
+        )
         AND EXISTS (
             SELECT 1 FROM unnest(${id_param}::bigint[], ${sha_param}::text[]) AS approved(doc_id, digest)
             WHERE approved.doc_id = id
@@ -99,6 +109,7 @@ class KnowledgeDocument:
         self.content = row.get("content", "")
         self.category = row.get("category", "")
         self.source = row.get("source", "")
+        self.source_url = row.get("source_url") or ""
         self.version = row.get("version", "")
         effective_date = row.get("effective_date")
         self.effective_date = str(effective_date) if effective_date else None
@@ -112,6 +123,7 @@ class KnowledgeDocument:
             "content": self.content,
             "category": self.category,
             "source": self.source,
+            "source_url": self.source_url,
             "version": self.version,
             "effective_date": self.effective_date,
             "similarity": round(self.similarity, 4),
@@ -409,7 +421,7 @@ class KnowledgeRetriever:
             param_idx = 1
 
             sql = f"""
-                SELECT id, title, content, category, source, version, effective_date, metadata,
+                SELECT id, title, content, category, source, source_url, version, effective_date, metadata,
                        ts_rank_cd(
                            to_tsvector('simple', COALESCE(search_tokens, '')),
                            to_tsquery('simple', ${param_idx})
@@ -699,7 +711,7 @@ class KnowledgeRetriever:
 
         # Base query with cosine similarity
         sql = """
-            SELECT id, title, content, category, source, version, effective_date, metadata,
+            SELECT id, title, content, category, source, source_url, version, effective_date, metadata,
                    1 - (embedding <=> $1::vector) as similarity
             FROM food_knowledge_documents
             WHERE is_active = TRUE
@@ -763,7 +775,7 @@ class KnowledgeRetriever:
             param_idx = 1
 
             sql = f"""
-                SELECT id, title, content, category, source, version, effective_date, metadata,
+                SELECT id, title, content, category, source, source_url, version, effective_date, metadata,
                        ts_rank(to_tsvector('simple', title || ' ' || content),
                                plainto_tsquery('simple', ${param_idx})) as similarity
                 FROM food_knowledge_documents

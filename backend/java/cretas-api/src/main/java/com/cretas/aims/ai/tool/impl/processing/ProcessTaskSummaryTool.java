@@ -1,14 +1,19 @@
 package com.cretas.aims.ai.tool.impl.processing;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.dto.WorkProcessTaskDTO;
 import com.cretas.aims.service.ProcessWorkReportingService;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import com.cretas.aims.service.workprocess.WorkProcessTaskService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +28,12 @@ public class ProcessTaskSummaryTool extends AbstractBusinessTool {
     private final ProcessWorkReportingService reportingService;
     /** 工艺保密: 输出带批次的产品 / 计划, 裁剪按这两个字段认, 不依赖读库时的打标。 */
     private final com.cretas.aims.repository.ProductionBatchRepository productionBatchRepository;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -53,6 +64,13 @@ public class ProcessTaskSummaryTool extends AbstractBusinessTool {
             Map<String, Object> params,
             Map<String, Object> context) {
         String taskId = getString(params, "taskId");
+        LocalDate today = LocalDate.now();
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "process_task", null, null, today.minusDays(90), today, "工序任务摘要");
+        if (blacklake != null) {
+            return blacklake;
+        }
         Long canonicalId = Long.valueOf(taskId.startsWith("WPT-") ? taskId.substring(4) : taskId);
         WorkProcessTaskDTO task = workProcessTaskService.getById(factoryId, canonicalId);
         List<WorkProcessTaskDTO.WorkerSummary> workers = reportingService

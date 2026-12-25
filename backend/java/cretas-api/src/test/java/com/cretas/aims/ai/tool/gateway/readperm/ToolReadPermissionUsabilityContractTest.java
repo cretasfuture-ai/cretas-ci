@@ -172,10 +172,10 @@ class ToolReadPermissionUsabilityContractTest {
             assertThat(admins).isPositive();
         }
         System.out.printf("R6 pairs=%d granted=%d original=%d extended=%d%n", pairs, granted, original, restricted);
-        assertThat(pairs).isEqualTo(17284);
-        assertThat(granted).isEqualTo(10222); // bom_recipe_query moved from LOGIN_ONLY to ROLE_DECLARATIONS (-22 roles/factory)
-        assertThat(original).isEqualTo(210);
-        assertThat(restricted).isEqualTo(8306); // -21 restricted role/tool combinations per factory
+        assertThat(pairs).isEqualTo(17400); // 2026-12-26 P2.4: +1 READ tool outsource_task_query (+2*29=58)
+        assertThat(granted).isEqualTo(10276); // +1 outsource_task_query (+19*2=38)
+        assertThat(original).isEqualTo(216); // +1 outsource_task_query (+0)
+        assertThat(restricted).isEqualTo(8348); // +1 outsource_task_query (+16*2=32)
     }
 
     private static boolean changedProseOrCount(JsonNode before, JsonNode after) {

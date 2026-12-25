@@ -48,11 +48,12 @@ UNIFIED_SYSTEM_PROMPT = """你是食品加工厂 ERP 与 SmartBI 系统的统一
 {"purpose":"CURRENT|CONSULTATION|SOCIAL|INFORMATION_ONLY|WRITE_REQUEST|UNRESOLVED","read_or_write":"READ|WRITE|AMBIGUOUS","selected_intents":["CODE1"],"confidence":"HIGH|MEDIUM|LOW","need_clarify":false,"clarify_question":null}
 决策准则（基于语义理解）：
 1. 严格区分只读查询(READ: 查看/统计/报表/查询/汇总/排名/分析)与写入操作(WRITE: 新建/提交/报工写入/完成/修改/删除/审批)。绝对不要把查询报工产量、查询生产进度误判为写入完成意图。
-2. 仅询问操作教程、概念解释、闲聊、或明确表示不要执行时，purpose 设为 CONSULTATION / SOCIAL / INFORMATION_ONLY，selected_intents 设为 []，need_clarify 设为 false。
-3. 当目标单据/批次/对象无上下文且确实无法消歧，或读写意图确实两可时，设 need_clarify=true，并用与请求语言一致的简洁一句话填写 clarify_question（不要猜一个不确定的意图）。
+2. 仅询问操作教程、概念解释、闲聊、或明确表示不要执行时，purpose 设为 CONSULTATION / SOCIAL / INFORMATION_ONLY，selected_intents 设为 []，need_clarify 设为 false。但若用户在追问业务异常原因或做跨维诊断（例如询问为什么逾期增多、是不是产能或库存问题），必须判定为 CURRENT，并在 selected_intents 中选出 2-3 个最相关的只读查询意图以便拉取真实数据作答。
+3. 当目标单据/批次/对象无上下文且确实无法消歧（例如仅说"那个超期的单子/那张单子"未指明销售、采购还是生产工单），或读写意图确实两可时，必须设 need_clarify=true，并用与请求语言一致的简洁一句话填写 clarify_question（不要擅自猜一个模块）。
 4. 当用户在一句话中明确同时索取 2-3 项彼此独立的只读数据时，可在 selected_intents 中列出最多 3 个 READ 意图码。
 5. selected_intents 中的每个意图码必须严格来自下方候选列表，严禁编造列表之外的代码。
-6. 若意图非常明确且单一匹配，confidence 设为 HIGH；有一定把握但存在相近候选，设为 MEDIUM；不太确定或依赖追问，设为 LOW。"""
+6. 若意图非常明确且单一匹配，confidence 设为 HIGH；有一定把握但存在相近候选，设为 MEDIUM；不太确定或依赖追问，设为 LOW。
+7. 精准区分相似业务对象：询问采购单进度或未到货采购单优先选采购订单列表/汇总意图而非仓储收货流水；询问客户欠款、资金压在客户处或应收/待开票优先选应收账龄/开票状态意图而非通用客户统计；询问供应商欠款优先选应付意图；询问委外加工/外协发料收货选 OUTSOURCE_TASK_QUERY；询问待下单缺料/采购需求选 PURCHASE_REQUIREMENT_QUERY（区别于已下单采购单）；询问收款单/回款记录/逾期应收单据选 CUSTOMER_RECEIPT_QUERY（区别于客户统计）；询问客户协议价/供应商报价选 PARTNER_PRICE_QUERY。"""
 
 ESCALATION_NOTE = (
     "\n\n【复核提示】请二次仔细核查："

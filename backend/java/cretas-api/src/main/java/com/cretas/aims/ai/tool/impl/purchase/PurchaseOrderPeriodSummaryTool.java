@@ -1,12 +1,16 @@
 package com.cretas.aims.ai.tool.impl.purchase;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
 import com.cretas.aims.ai.tool.TimeRangeFilter;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.exception.BusinessException;
 import com.cretas.aims.security.BusinessRowScope;
 import com.cretas.aims.security.PriceSensitive;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import com.cretas.aims.service.listsummary.ListSummaryService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -22,6 +26,12 @@ public class PurchaseOrderPeriodSummaryTool extends AbstractBusinessTool {
 
     private final ListSummaryService listSummaryService;
     private final BusinessRowScope rowScope;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -63,6 +73,12 @@ public class PurchaseOrderPeriodSummaryTool extends AbstractBusinessTool {
         LocalDate to = TimeRangeFilter.parseDate(params.get("endDate"), "endDate");
         if (from == null || to == null || from.isAfter(to)) {
             throw new BusinessException(400, "请输入有效的下单日期范围（开始日期不晚于结束日期）");
+        }
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "purchase_order", null, null, from, to, "采购订单汇总");
+        if (blacklake != null) {
+            return blacklake;
         }
         var access = rowScope.recordAccessForExecution(factoryId, getUserId(context), getUserRole(context));
         boolean includeAmount = access.factoryUser() && replyShowsPriceSpec(context, PriceSensitive.PURCHASE_PRICE);

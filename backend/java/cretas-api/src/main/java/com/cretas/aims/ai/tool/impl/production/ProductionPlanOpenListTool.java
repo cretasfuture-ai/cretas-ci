@@ -1,13 +1,18 @@
 package com.cretas.aims.ai.tool.impl.production;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.entity.enums.ProductionPlanStatus;
 import com.cretas.aims.security.FactoryModuleAccess;
 import com.cretas.aims.service.ProductionPlanService;
 import com.cretas.aims.service.ProductionPlanService.PlanStatusSummary;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,6 +26,12 @@ public class ProductionPlanOpenListTool extends AbstractBusinessTool {
     private static final String STATUS_SCOPE = "含已计划、待处理、进行中和暂停。草稿、已完成、已取消、已完工待撤回审批均不计。";
     private final ProductionPlanService plans;
     private final FactoryModuleAccess modules;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -40,6 +51,13 @@ public class ProductionPlanOpenListTool extends AbstractBusinessTool {
     @Override
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) {
         modules.requireForExecution(factoryId, "production_plan");
+        LocalDate to = LocalDate.now();
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "work_order", null, to.minusDays(29), to, "未完工生产工单");
+        if (blacklake != null) {
+            return blacklake;
+        }
         List<PlanStatusSummary> rows = plans.getProductionPlansByStatusForExecution(
                 factoryId, OPEN, getLong(context, "userId"), getString(context, "userRole"));
         StringBuilder message = new StringBuilder("当前可见的未完成生产计划共 ").append(rows.size())

@@ -217,6 +217,26 @@ public class OperatingReportOperationalCollector {
                     fm.add(metric("bom.blacklake.items", "黑湖标准BOM配方行数",
                             BigDecimal.valueOf(s.bom().itemCount()), "行", null, null, "blacklake.bom.itemCount"));
                 }
+                if (s.purchaseRequirementShortageCount() != null) {
+                    fm.add(metric("procurement.blacklake.shortageReqs", "黑湖采购缺料需求条数",
+                            BigDecimal.valueOf(s.purchaseRequirementShortageCount()), "条", null, null,
+                            "blacklake.purchaseRequirementShortageCount"));
+                }
+                if (s.outsourceTaskCount() != null) {
+                    fm.add(metric("outsource.blacklake.tasks", "黑湖委外任务数",
+                            BigDecimal.valueOf(s.outsourceTaskCount()), "项", null, null,
+                            "blacklake.outsourceTaskCount"));
+                }
+                if (s.unreturnedWorkOrderCount() != null) {
+                    fm.add(metric("workOrder.blacklake.unreturned", "黑湖历史未返回工单数",
+                            BigDecimal.valueOf(s.unreturnedWorkOrderCount()), "张", null, null,
+                            "blacklake.unreturnedWorkOrderCount"));
+                }
+                if (s.overdueReceivableCount() != null) {
+                    fm.add(metric("receivable.blacklake.overdueDocs", "黑湖逾期应收单数",
+                            BigDecimal.valueOf(s.overdueReceivableCount()), "张", null, null,
+                            "blacklake.overdueReceivableCount"));
+                }
                 sections.add(new Section("blacklakeFulfillment", "销售履约与BOM覆盖（黑湖）", false,
                         "来源：黑湖销售订单与标准BOM快照（非金额指标）。", List.copyOf(fm)));
             }

@@ -99,8 +99,9 @@ public class FactoryAssemblyConversationServiceImpl implements FactoryAssemblyCo
     public ConversationResponse startConversation(
             String factoryId, ConversationActor actor, String userInput) {
         Long userId = actor.userId();
-        log.info("开始多轮对话: factory={}, actorType={}, user={}, input={}",
-                factoryId, actor.type(), userId, truncate(userInput, 50));
+        log.info("开始多轮对话: factory={}, actorType={}, user={}, {}",
+                factoryId, actor.type(), userId,
+                com.cretas.aims.utils.IntentLogPrivacy.intentInputSummary(userInput));
 
         // 取消之前的活跃会话
         sessionRepository.cancelActiveSessionsForActor(

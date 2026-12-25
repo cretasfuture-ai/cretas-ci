@@ -248,7 +248,9 @@ public class GatedDataToolAiPathPermissionTest {
         assertThat(scan.uninstantiable).as("tools the scan cannot name are invisible to it").isEmpty();
         // INTENT-FIX-1127 adds material_catalog_search and finished_goods_receipt_status.
         // 2026-12-14 B728: hr_leave_withdraw adds one explicit WRITE/MEDIUM tool with preview.
-        assertThat(scan.toolCalls).hasSize(515);
+        // 2026-12-25 P2.3: accounts_payable_query adds one explicit READ tool (finance:read / finance:read_write).
+        // 2026-12-26 P2.4: outsource_task_query adds one explicit READ tool (production:read / production:read_write).
+        assertThat(scan.toolCalls).hasSize(517);
         assertThat(scan.handlers).isGreaterThan(1000);
         for (String known : List.of("balance_sheet_query", "attendance_stats", "purchase_statistics", "order_list")) {
             assertThat(scan.gatedCalls(known)).as("%s must read gated data per the scan", known).isNotEmpty();

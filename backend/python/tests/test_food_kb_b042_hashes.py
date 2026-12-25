@@ -40,3 +40,48 @@ def test_old_regulation_exact_document_is_admitted():
     assert (900000001, digest(body)) in pairs
     assert (900000001, digest(body + '字')) not in pairs
     assert (42108, digest(body)) not in pairs
+
+
+def test_gb2760_public_standard_and_additive_docs_are_admitted():
+    import sys
+    kb_dir = Path(__file__).resolve().parents[3] / "scripts" / "food-kb"
+    sys.path.insert(0, str(kb_dir))
+    try:
+        import seed_test_data
+        import _docs_standard_update
+        import _docs_phase8_additive
+        from food_kb.services.document_ingester import DocumentIngester
+    finally:
+        sys.path.remove(str(kb_dir))
+
+    ingester = DocumentIngester()
+    digest = lambda value: hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+    def chunk_hashes(doc):
+        clean = ingester._clean_text(doc["content"])
+        return [
+            digest(c.content)
+            for c in ingester._chunk_document(
+                doc["title"], clean, doc["category"], doc["source"],
+                doc.get("version"), doc.get("metadata"),
+            )
+        ]
+
+    params = []
+    sql = kb._public_regulation_predicate(params)
+    pairs = set(zip(*params))
+
+    assert "category IN ('standard', 'additive') AND source LIKE 'GB 2760%'" in sql
+    assert "metadata->>'factory_id' IS NULL" in sql
+    assert "subcategory IS NULL" in sql
+
+    assert (1, chunk_hashes(seed_test_data.SEED_DOCUMENTS[0])[0]) in pairs
+    assert (2, chunk_hashes(seed_test_data.SEED_DOCUMENTS[1])[0]) in pairs
+    std_upd = chunk_hashes(_docs_standard_update.DOCS_STANDARD_UPDATE[0])
+    assert (175, std_upd[0]) in pairs
+    assert (176, std_upd[1]) in pairs
+    benzoate = chunk_hashes(_docs_phase8_additive.DOCS_PHASE8_ADDITIVE[1])[0]
+    assert (688, benzoate) in pairs
+    # Tampered body or wrong doc ID must still be rejected.
+    assert (688, digest("tampered")) not in pairs
+    assert (689, benzoate) not in pairs

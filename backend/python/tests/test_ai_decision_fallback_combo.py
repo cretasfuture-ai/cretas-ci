@@ -864,8 +864,10 @@ def test_combo_logprobs_only_send_to_free_ac_pairs(monkeypatch, _isolate, config
     slot = llm_router.SLOT.DECISION
     paid = ("openai", "gpt-4.1-mini")
     anthropic = ("anthropic", "claude-haiku-5-5")
-    # 读概率回落使用生产验证顺序的前两对 A/C。
-    allowed_a, allowed_c = llm_router._LOGPROB_ORDER[:2]
+    # Lane 9: _LOGPROB_ORDER leads with local_canada/qwen4:35b-a3b then openai/gpt-4.1-mini;
+    # this test exercises the legacy Aliyun free-quota A/C logprob filtering path.
+    allowed_a, allowed_c = ("aliyun_a_vl", "qwen4-35b-a3b"), ("aliyun_c_vl", "qwen4-35b-a3b")
+    monkeypatch.setattr(llm_router, "_action_logprob_chain", lambda: [allowed_a, allowed_c])
     assert ("aliyun_b_vl", "qwen4-max") not in llm_router._LOGPROB_ORDER
     assert ("aliyun_b_vl", "deepseek-v4.1-flash-1017") not in llm_router._LOGPROB_ORDER
     unverified = ("aliyun_b_vl", "kimi-k3.1-pro")
@@ -877,14 +879,12 @@ def test_combo_logprobs_only_send_to_free_ac_pairs(monkeypatch, _isolate, config
         assert all(llm_router._refuse_reason(*pair) is None for pair in (allowed_a, allowed_c))
     finally:
         llm_router._ACTION_LOGPROB_CONTEXT.reset(token)
-    # 12-11 (DECISION-JSON-FREE-1211): C/B 35B 是短 JSON 的免费尾巴, 现在在池里; A 35B(文本 403)不在。
-    # 它们不进读概率调用: 见 test_decision_json_free_tail.py(非动作上下文 + logprobs 请求会把它们摘掉)。
     assert allowed_a not in pool and allowed_c in pool
     assert all(llm_router._refuse_reason(*pair) is None for pair in (paid, anthropic, unverified))
-    monkeypatch.setitem(llm_router.SLOT_MODELS, slot, pool)
+    # Remove local_canada/qwen4:35b-a3b here so we isolate the legacy free-quota A/C filter assertion.
+    pool_no_local = [p for p in pool if p != llm_router._LOCAL_QWEN4_PAIR]
+    monkeypatch.setitem(llm_router.SLOT_MODELS, slot, pool_no_local)
     if configured:
-        # DB configuration can even put paid choices first or include A/C models
-        # that are not verified for logprobs.
         override = (paid, anthropic, unverified, allowed_a, allowed_c)
         monkeypatch.setattr(ai_level_context, "configured_chain", lambda _: override)
 
@@ -932,8 +932,8 @@ def test_combo_logprobs_only_send_to_free_ac_pairs(monkeypatch, _isolate, config
         # DECISION call can still send to the paid candidate, so zero combo sends
         # cannot be explained by an unconfigured provider or a broken fixture.
         asyncio.run(DecisionMatcher().choose_qwen("查询订单", "operator", ROWS))
-        # 缺省池里 B kimi(白名单内、未做读概率实测)排在付费之前 (AI-DECISION-HOTFIX-1130)
-        assert sent == [((*paid, "intent") if configured else (*unverified, "intent"))]
+        # Lane 9: when LLM_PAID_GENERATIVE=1 and local qwen4 is removed, openai/gpt-4.1-mini leads ahead of Aliyun.
+        assert sent == [(*paid, "intent")]
 
 
 URL = "https://ws-test.example/compatible-mode/v1/systemone"
@@ -1146,8 +1146,8 @@ def test_action_failure_keeps_logprob_reason(monkeypatch, _isolate, workspace_en
 def test_decision_chain_rejects_b_chat_models_and_banned_models():
     assert all(account not in llm_router._B_ACCOUNT_NAMES for account, _ in llm_router.ALIYUN_DECISION_PAIRS[1:])
     assert [p for p in llm_router._action_logprob_chain() if p[0] in llm_router._B_ACCOUNT_NAMES] == []
-    assert llm_router._LOGPROB_ORDER[:2] == [('aliyun_a_vl', 'qwen4-35b-a3b'),
-                                             ('aliyun_c_vl', 'qwen4-35b-a3b')]
+    assert llm_router._LOGPROB_ORDER[:2] == [('local_canada', 'qwen4:35b-a3b'),
+                                             ('openai', 'gpt-4.1-mini')]
     assert all(pair in llm_router._LOGPROB_VERIFIED for pair in llm_router._LOGPROB_ORDER)
     for chain in llm_router.SLOT_MODELS.values():
         assert all('qwen3.8-flash' not in model.lower() for _, model in chain)
@@ -1197,8 +1197,9 @@ def test_b_busy_falls_through_to_c_without_waiting(monkeypatch, aliyun_env):
 
 
 def test_action_logprob_missing_probabilities_tries_next_pair(monkeypatch, _isolate):
-    for name in ('A', 'C'):
-        monkeypatch.setenv(f'LLM_ALIYUN_{name}_API_KEY', 'test-key')
+    monkeypatch.setenv('LLM_LOCAL_CANADA_API_KEY', 'test-local-key')
+    monkeypatch.setenv('LLM_EGRESS_PROXY', 'http://127.0.0.1:1')
+    monkeypatch.setenv('LLM_OPENAI_API_KEY', 'test-openai-key')
     monkeypatch.setattr(llm_router, '_cb_should_skip', lambda _: False)
     monkeypatch.setattr(llm_router, '_quota_should_skip', lambda _: False)
     sent = []
@@ -1206,11 +1207,11 @@ def test_action_logprob_missing_probabilities_tries_next_pair(monkeypatch, _isol
         def __init__(self, account): self.account = account
         async def post(self, url, headers=None, json=None, timeout=None):
             sent.append((self.account, json['model']))
-            body = {'choices': [{'message': {'content': 'A'}}]} if self.account == 'aliyun_a_vl' else _act_body(NEW)
+            body = {'choices': [{'message': {'content': 'A'}}]} if self.account == 'local_canada' else _act_body(NEW)
             return _Resp(200, body)
     monkeypatch.setattr(llm_router, '_client_for', Client)
     result = asyncio.run(fc.qwen_act(DecisionMatcher(), '查订单', 'operator', []))
-    assert sent == [('aliyun_a_vl', 'qwen4-35b-a3b'), ('aliyun_c_vl', 'qwen4-35b-a3b')]
+    assert sent == [('local_canada', 'qwen4:35b-a3b'), ('openai', 'gpt-4.1-mini')]
     assert result['NEW_TASK'] == pytest.approx(.9)
 
 @pytest.mark.parametrize("failure,score", [("timeout", .9999), ("cb_open", .995), ("model_refusal", .9998)])

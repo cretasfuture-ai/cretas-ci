@@ -45,6 +45,7 @@ def _option_set_hash(rows) -> str:
     return option_set_hash(rows)
 from ai.db import _is_write_row
 from ai.matcher.decision import (ASK_KEY, ASK_UNAVAILABLE_KEY, CLARIFY_KEY, DIALOGUE_ACTS,
+                                 local_first_decision_enabled,
                                  NONE_KEY, NON_INTENT_KEYS, RequestPurpose, WriteRequest,
                                  intent_text, is_unique_choice_winner)
 from ai.matcher.fallback_combo import HOPS, FallbackDecision, FallbackThresholds, run_fallback
@@ -532,34 +533,60 @@ class Orchestrator:
         t = time.time()
         probs = None
         fallback = None
+        luna_reason = None
         ask_tier = None  # 本厂先问档位; 只有 Luna 主路径 (combo) 用得上
         if codes and getattr(self.config, "decision_fallback", "legacy") == "combo":
-            # Luna → 组合退路 (阿里云意图 ‖ qwen 动作/先问 → qwen 单用 → 保守先问 → 按钮), 见 fallback_combo
+            # Lane 9: when local qwen4:35b-a3b is primary, run local intent+action (2-3s timeout) first
+            # (router falls back to gpt-4.1-mini), and fall back to OpenAI Luna Decisions API only if needed.
             options = [by_code[c] for c in codes]
             ask_tier, ask_source = resolve_ask_tier(self.config, ask_policy)
             if ask_tier is not None:
                 timing["askTier" + ask_tier.name.capitalize()] = 1
                 if ask_source.startswith("default"):
                     timing["askPolicyDefaulted"] = 1  # 请求没带 / 认不出档位 ⇒ 默认档 (已计数 + WARNING)
-            probs = await self.decision_matcher.choose_luna(
-                query, role, options, history, special_options=special,
-                ask=ask_tier is not None, ask_rules=ask_tier.rules if ask_tier is not None else None)
-            if probs is not None and ASK_UNAVAILABLE_KEY in probs:
-                timing["lunaPredicateUnavailable"] = 1
-                probs = {code: p for code, p in probs.items() if code != ASK_UNAVAILABLE_KEY} or None
-            if probs is None:
-                luna_reason = exit_metrics.get_luna_failure_reason()  # None = 没启用 Luna
+            if local_first_decision_enabled():
                 modes = {c: ("WRITE" if _is_write_row(by_code[c]) else "READ") for c in codes}
-                fallback = await run_fallback(self.decision_matcher, query, role, options, history, modes,
-                                              FallbackThresholds.from_env(),
-                                              ask_policy=ask_tier.name.lower() if ask_tier else 'aggressive')
-                if (timing.get("emptyCandidatesFallback") and fallback.outcome == "EXECUTE"
-                        and modes.get(fallback.intent) == "WRITE"):
-                    fallback.outcome = "CLARIFY"
-                # This counter records the original outcome before any promotion.
-                exit_metrics.record_fallback(fallback.hop, fallback.outcome, fallback.failures)
-                if luna_reason is not None:
-                    exit_metrics.record_luna_outcome(luna_reason, "fallback_" + fallback.hop)
+                fallback = await run_fallback(
+                    self.decision_matcher, query, role, options, history, modes,
+                    FallbackThresholds.from_env(),
+                    ask_policy=ask_tier.name.lower() if ask_tier else 'aggressive',
+                )
+                if fallback.hop == "buttons" and fallback.intent is None:
+                    probs = await self.decision_matcher.choose_luna(
+                        query, role, options, history, special_options=special,
+                        ask=ask_tier is not None, ask_rules=ask_tier.rules if ask_tier is not None else None,
+                    )
+                    if probs is not None and ASK_UNAVAILABLE_KEY in probs:
+                        timing["lunaPredicateUnavailable"] = 1
+                        probs = {code: p for code, p in probs.items() if code != ASK_UNAVAILABLE_KEY} or None
+                    if probs is not None:
+                        fallback = None
+                if fallback is not None:
+                    if (timing.get("emptyCandidatesFallback") and fallback.outcome == "EXECUTE"
+                            and modes.get(fallback.intent) == "WRITE"):
+                        fallback.outcome = "CLARIFY"
+                    exit_metrics.record_fallback(fallback.hop, fallback.outcome, fallback.failures)
+            else:
+                # Luna → 组合退路 (阿里云意图 ‖ qwen 动作/先问 → qwen 单用 → 保守先问 → 按钮), 见 fallback_combo
+                probs = await self.decision_matcher.choose_luna(
+                    query, role, options, history, special_options=special,
+                    ask=ask_tier is not None, ask_rules=ask_tier.rules if ask_tier is not None else None)
+                if probs is not None and ASK_UNAVAILABLE_KEY in probs:
+                    timing["lunaPredicateUnavailable"] = 1
+                    probs = {code: p for code, p in probs.items() if code != ASK_UNAVAILABLE_KEY} or None
+                if probs is None:
+                    luna_reason = exit_metrics.get_luna_failure_reason()  # None = 没启用 Luna
+                    modes = {c: ("WRITE" if _is_write_row(by_code[c]) else "READ") for c in codes}
+                    fallback = await run_fallback(self.decision_matcher, query, role, options, history, modes,
+                                                  FallbackThresholds.from_env(),
+                                                  ask_policy=ask_tier.name.lower() if ask_tier else 'aggressive')
+                    if (timing.get("emptyCandidatesFallback") and fallback.outcome == "EXECUTE"
+                            and modes.get(fallback.intent) == "WRITE"):
+                        fallback.outcome = "CLARIFY"
+                    # This counter records the original outcome before any promotion.
+                    exit_metrics.record_fallback(fallback.hop, fallback.outcome, fallback.failures)
+                    if luna_reason is not None:
+                        exit_metrics.record_luna_outcome(luna_reason, "fallback_" + fallback.hop)
         elif codes and special:
             probs = await self.decision_matcher.choose(query, role, [by_code[c] for c in codes], history,
                                                        special_options=True)

@@ -1,12 +1,16 @@
 package com.cretas.aims.ai.tool.impl.material;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
 import com.cretas.aims.ai.tool.LowStockAlertText;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.service.MaterialBatchService;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.util.*;
 
 /**
@@ -25,6 +29,12 @@ public class MaterialLowStockAlertTool extends AbstractBusinessTool {
 
     @Autowired
     private MaterialBatchService materialBatchService;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     /** 复合问法「库存快不够了？有没有快过期的？」第二问的触发词; 同样的临期口径见 MaterialExpiringAlertTool (默认 7 天)。 */
     private static final java.util.regex.Pattern EXPIRY_WORDS =
@@ -84,6 +94,13 @@ public class MaterialLowStockAlertTool extends AbstractBusinessTool {
     @Override
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) throws Exception {
         log.info("查询低库存预警: factoryId={}", factoryId);
+        LocalDate today = LocalDate.now();
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "stock", null, today, today, "库存预警");
+        if (blacklake != null) {
+            return blacklake;
+        }
 
         var assessment = materialBatchService.assessLowStock(factoryId, null);
         List<Map<String, Object>> lowStockWarnings = assessment.warnings();

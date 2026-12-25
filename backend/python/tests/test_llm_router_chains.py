@@ -212,7 +212,9 @@ def test_stale_capability_table_falls_back_to_expiry_order(monkeypatch):
                    and p[0] not in llm_router._PAID_ACCOUNTS]
         expiry_only = llm_router._dedup_chain(
             sorted(entries, key=lambda p: llm_router._expiry_of(*p)))
-        if slot in llm_router._LOCAL_FIRST_SLOTS and llm_router._LOCAL_PAIR in expiry_only:
+        if slot is llm_router.SLOT.DECISION and llm_router._LOCAL_QWEN4_PAIR in expiry_only:
+            expiry_only = [llm_router._LOCAL_QWEN4_PAIR] + [p for p in expiry_only if p != llm_router._LOCAL_QWEN4_PAIR]
+        elif slot in llm_router._LOCAL_FIRST_SLOTS and llm_router._LOCAL_PAIR in expiry_only:
             expiry_only = [llm_router._LOCAL_PAIR] + [p for p in expiry_only if p != llm_router._LOCAL_PAIR]
 
         with mock.patch.object(llm_router, "_today", lambda: far):

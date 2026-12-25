@@ -166,6 +166,12 @@ class OperatingReportFreeNarrativeExportContractTest {
             for (var slide : show.getSlides()) for (var shape : slide.getShapes())
                 if (shape instanceof org.apache.poi.xslf.usermodel.XSLFTextShape t) all.append(t.getText()).append('\n');
             assertTrue(all.toString().contains("55%"), all.toString());
+            for (var slide : show.getSlides()) for (var shape : slide.getShapes()) {
+                if (shape instanceof org.apache.poi.xslf.usermodel.XSLFTextShape t && !t.getTextParagraphs().isEmpty()) {
+                    assertFalse(t.getTextParagraphs().get(0).getText().isEmpty(),
+                            "PPTX text box must not start with a blank leading paragraph");
+                }
+            }
         }
     }
 }

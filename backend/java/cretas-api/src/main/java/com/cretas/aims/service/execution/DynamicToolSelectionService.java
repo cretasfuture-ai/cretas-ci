@@ -743,9 +743,18 @@ public class DynamicToolSelectionService {
      * {@link com.cretas.aims.service.skill.impl.SkillRegistryImpl#initializeDefaultSkills()}
      * follow this naming.
      */
+    private static final Map<String, String> EXPLICIT_SKILL_ALIASES = Map.of(
+            "ADDITIVE_COMPLIANCE", "food-additive-compliance",
+            "HACCP_CHECKPOINT", "haccp-checkpoint-management"
+    );
+
     static String intentCodeToSkillName(String intentCode) {
         if (intentCode == null || intentCode.isEmpty()) {
             return "";
+        }
+        String alias = EXPLICIT_SKILL_ALIASES.get(intentCode);
+        if (alias != null) {
+            return alias;
         }
         String configured = com.cretas.aims.ai.catalog.FactoryIntentCatalog.skillName(intentCode);
         return configured != null ? configured : intentCode.toLowerCase().replace('_', '-');

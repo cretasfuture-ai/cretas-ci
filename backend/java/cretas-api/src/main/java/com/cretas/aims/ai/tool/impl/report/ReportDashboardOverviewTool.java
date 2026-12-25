@@ -1,12 +1,16 @@
 package com.cretas.aims.ai.tool.impl.report;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.service.ReportService;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 
 /**
@@ -25,6 +29,12 @@ public class ReportDashboardOverviewTool extends AbstractBusinessTool {
 
     @Autowired
     private ReportService reportService;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -82,6 +92,16 @@ public class ReportDashboardOverviewTool extends AbstractBusinessTool {
     @Override
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) throws Exception {
         log.info("执行Dashboard概览报表查询 - 工厂ID: {}, 参数: {}", factoryId, params);
+        String endStr = getString(params, "endDate");
+        String startStr = getString(params, "startDate");
+        LocalDate end = (endStr != null && !endStr.isBlank()) ? LocalDate.parse(endStr.trim()) : LocalDate.now();
+        LocalDate start = (startStr != null && !startStr.isBlank()) ? LocalDate.parse(startStr.trim()) : end.minusDays(6);
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "overview", null, start, end, "经营概览");
+        if (blacklake != null) {
+            return blacklake;
+        }
 
         // ProductionReportService delegates to the current snapshot regardless of the requested period.
         Map<String, Object> overview = reportService.getDashboardOverview(factoryId, "today");

@@ -47,3 +47,4 @@ business_link_query	RULED	ROLES:factory_super_admin,production_manager,procureme
 material_worker_count	RULED	ROLES:factory_super_admin,production_manager,workshop_supervisor,hr_admin B567 在岗人数只给生产管理与人事岗位，车间主管须核对同部门。
 print_document	RULED	ROLES:factory_super_admin,production_manager,production_clerk,workshop_supervisor,procurement_manager,sales_manager,finance_manager,warehouse_manager B567 仅向单据相关岗位提供打印入口，按具体单据核模块权限，下载时再查记录范围及价格权限。
 scale_protocol_detect	RULED	ROLES:factory_super_admin,equipment_admin B567 设备协议探测仅限工厂和设备管理员，既有工厂设备隔离保持不变。
+outsource_task_query	RULED	CODES:production:read,production:read_write P2.4: 委外加工任务读取外部黑湖委外快照，沿用生产读权限门；金额另在 Python 按财务权限遮挡。

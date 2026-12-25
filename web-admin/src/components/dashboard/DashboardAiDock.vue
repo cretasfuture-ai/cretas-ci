@@ -5,12 +5,25 @@ import { MagicStick, Promotion, RefreshRight, ArrowDown, ArrowUp } from '@elemen
 import { useAuthStore } from '@/store/modules/auth';
 import { useAppStore } from '@/store/modules/app';
 import { executeIntent, type IntentExecuteResponse } from '@/api/smartbi/intent-chat';
+import { renderAiMarkdown } from '@/utils/aiMarkdown';
+
+interface DockSuggestion {
+  label: string;
+  question: string;
+}
+
+interface DockChartConfig {
+  type?: string;
+  title?: string;
+  option: Record<string, unknown>;
+}
 
 interface DockMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
-  suggestions?: string[];
+  suggestions?: DockSuggestion[];
+  chartConfig?: DockChartConfig;
   isError?: boolean;
 }
 
@@ -58,12 +71,62 @@ function handleOutsidePointerDown(event: Event): void {
   }
 }
 
+const chartDomMap = new Map<string, HTMLElement>();
+const chartInstanceMap = new Map<string, { dispose: () => void; resize: () => void }>();
+
+function setChartDom(id: string, el: unknown): void {
+  if (el instanceof HTMLElement) {
+    chartDomMap.set(id, el);
+  } else {
+    chartDomMap.delete(id);
+  }
+}
+
+function disposeCharts(): void {
+  for (const instance of chartInstanceMap.values()) {
+    try { instance.dispose(); } catch { /* noop */ }
+  }
+  chartInstanceMap.clear();
+}
+
+async function renderChartForMessage(id: string, cfg?: DockChartConfig): Promise<void> {
+  if (!cfg?.option) return;
+  await nextTick();
+  const dom = chartDomMap.get(id);
+  if (!dom) return;
+  try {
+    const { default: echarts } = await import('@/utils/echarts');
+    const prev = chartInstanceMap.get(id);
+    if (prev) prev.dispose();
+    const instance = echarts.init(dom);
+    instance.setOption(cfg.option, true);
+    chartInstanceMap.set(id, instance);
+  } catch {
+    // Graceful no-op in headless/jsdom environments where canvas is unavailable.
+  }
+}
+
+function extractChartConfig(res: IntentExecuteResponse): DockChartConfig | undefined {
+  const rd = res.resultData as Record<string, unknown> | null | undefined;
+  const inner = (rd?.data && typeof rd.data === 'object') ? rd.data as Record<string, unknown> : undefined;
+  const candidate = (rd?.chartConfig ?? inner?.chartConfig) as Record<string, unknown> | undefined;
+  if (candidate && candidate.option && typeof candidate.option === 'object') {
+    return {
+      type: typeof candidate.type === 'string' ? candidate.type : undefined,
+      title: typeof candidate.title === 'string' ? candidate.title : undefined,
+      option: candidate.option as Record<string, unknown>,
+    };
+  }
+  return undefined;
+}
+
 onMounted(() => {
   document.addEventListener('pointerdown', handleOutsidePointerDown, true);
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', handleOutsidePointerDown, true);
+  disposeCharts();
 });
 
 async function scrollToBottom(): Promise<void> {
@@ -81,18 +144,33 @@ function extractReplyText(res: IntentExecuteResponse): string {
   return t('common.dashboardAiDock.emptyReply');
 }
 
-function extractSuggestions(res: IntentExecuteResponse): string[] {
-  const out: string[] = [];
+function extractSuggestions(res: IntentExecuteResponse): DockSuggestion[] {
+  const out: DockSuggestion[] = [];
+  const seen = new Set<string>();
+  const push = (label: string, question: string) => {
+    const q = question.trim();
+    const l = label.trim() || q;
+    if (!q || seen.has(q)) return;
+    seen.add(q);
+    out.push({ label: l, question: q });
+  };
+  if (Array.isArray(res.followUps)) {
+    for (const item of res.followUps) {
+      if (item && typeof item.question === 'string') {
+        push(typeof item.label === 'string' ? item.label : item.question, item.question);
+      }
+    }
+  }
   if (Array.isArray(res.suggestedActions)) {
     for (const action of res.suggestedActions) {
       const label = action?.actionName?.trim();
-      if (label && !out.includes(label)) out.push(label);
+      if (label) push(label, label);
     }
   }
   if (Array.isArray(res.clarificationQuestions)) {
     for (const q of res.clarificationQuestions) {
       const label = q?.trim();
-      if (label && !out.includes(label)) out.push(label);
+      if (label) push(label, label);
     }
   }
   return out.slice(0, 3);
@@ -116,12 +194,18 @@ async function sendPrompt(overrideText?: string): Promise<void> {
       mode: 'READ',
     });
     if (res.sessionId) sessionId.value = res.sessionId;
+    const msgId = nextMessageId();
+    const chartConfig = extractChartConfig(res);
     messages.value.push({
-      id: nextMessageId(),
+      id: msgId,
       role: 'assistant',
       text: extractReplyText(res),
       suggestions: extractSuggestions(res),
+      chartConfig,
     });
+    if (chartConfig) {
+      void renderChartForMessage(msgId, chartConfig);
+    }
   } catch (err: unknown) {
     const errMsg = (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message
       || (err as { message?: string })?.message
@@ -140,6 +224,7 @@ async function sendPrompt(overrideText?: string): Promise<void> {
 
 function resetConversation(): void {
   restoreOpacity();
+  disposeCharts();
   messages.value = [];
   sessionId.value = undefined;
   draft.value = '';
@@ -152,6 +237,9 @@ function toggleExpanded(): void {
   expanded.value = !expanded.value;
   if (expanded.value) {
     void scrollToBottom();
+    for (const msg of messages.value) {
+      if (msg.chartConfig) void renderChartForMessage(msg.id, msg.chartConfig);
+    }
   }
 }
 
@@ -218,16 +306,29 @@ function handleInputKeydown(event: KeyboardEvent): void {
           :data-testid="msg.role === 'user' ? 'dock-bubble-user' : 'dock-bubble-assistant'"
         >
           <div class="dock-bubble" :class="{ 'is-error': msg.isError }">
-            <div class="dock-bubble-text">{{ msg.text }}</div>
+            <div
+              v-if="msg.role === 'assistant' && !msg.isError"
+              class="dock-bubble-text ai-answer-markdown"
+              v-html="renderAiMarkdown(msg.text)"
+            />
+            <div v-else class="dock-bubble-text">{{ msg.text }}</div>
+            <div
+              v-if="msg.chartConfig"
+              class="dock-chart-card"
+              data-testid="dock-bubble-chart"
+            >
+              <div :ref="(el) => setChartDom(msg.id, el)" class="dock-chart-canvas" />
+            </div>
             <div v-if="msg.suggestions?.length" class="dock-suggestions">
               <button
                 v-for="sug in msg.suggestions"
-                :key="sug"
+                :key="sug.question"
                 type="button"
                 class="dock-suggestion-chip"
-                @click="sendPrompt(sug)"
+                data-testid="dock-suggestion-chip"
+                @click="sendPrompt(sug.question)"
               >
-                {{ sug }}
+                {{ sug.label }}
               </button>
             </div>
           </div>
@@ -395,13 +496,36 @@ function handleInputKeydown(event: KeyboardEvent): void {
 }
 
 .dock-bubble {
-  max-width: 82%;
-  padding: 10px 14px;
+  max-width: 86%;
+  padding: 11px 15px;
   border-radius: 16px;
-  font-size: 13.5px;
-  line-height: 1.55;
-  white-space: pre-wrap;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: 14.5px;
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
   word-break: break-word;
+}
+
+.dock-bubble-text:not(.ai-answer-markdown) {
+  white-space: pre-wrap;
+}
+
+.dock-bubble :deep(.ai-answer-markdown) {
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.dock-chart-card {
+  margin-top: 10px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--cs-surface, #ffffff);
+  border: 1px solid var(--cs-border, #dce3ec);
+}
+
+.dock-chart-canvas {
+  width: 100%;
+  height: 200px;
 }
 
 .dock-bubble-row.is-user .dock-bubble {

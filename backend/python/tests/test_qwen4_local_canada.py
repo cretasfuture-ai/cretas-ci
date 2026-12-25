@@ -45,7 +45,8 @@ def test_env_switches_local_pair_cleanly_to_qwen4(monkeypatch):
 
     assert router._LOCAL_PAIR == QWEN4_LOCAL
     assert router._TEXT_TAIL == [QWEN4_LOCAL]
-    assert router._ABSOLUTE_LAST == frozenset({QWEN4_LOCAL})
+    # Lane 9: qwen4:35b-a3b is promoted to local-first and NOT sunk in _ABSOLUTE_LAST.
+    assert QWEN4_LOCAL not in router._ABSOLUTE_LAST
     assert router._refuse_reason(*QWEN4_LOCAL) is None
 
     for slot in router.SLOT:
@@ -90,7 +91,8 @@ def test_no_duplicates_when_only_local_27b_is_qwen4(monkeypatch):
     for slot in (router.SLOT.CHAT, router.SLOT.INSIGHTS):
         chain = router._build_chain(slot)
         assert len(chain) == len(set(chain)), f"duplicate entry in {slot.value}: {chain}"
-        assert chain[-2:] == [QWEN4_LOCAL, QWEN3_8B], f"{slot.value}: {chain}"
+        # Lane 9: _LOCAL_PAIR leads local-first slots, _Q1_LOCAL_27B remains at the tail.
+        assert chain[0] == QWEN3_8B and chain[-1] == QWEN4_LOCAL, f"{slot.value}: {chain}"
 
 
 def test_alert_local_ai_models_contains_qwen4(monkeypatch):

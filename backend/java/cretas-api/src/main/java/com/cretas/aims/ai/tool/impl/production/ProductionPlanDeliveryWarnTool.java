@@ -1,13 +1,17 @@
 package com.cretas.aims.ai.tool.impl.production;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.dto.production.DeliveryWarnDTO;
 import com.cretas.aims.enums.DeliveryWarnLevel;
 import com.cretas.aims.service.ProductionPlanService;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -48,6 +52,12 @@ public class ProductionPlanDeliveryWarnTool extends AbstractBusinessTool {
 
     @Autowired
     private ProductionPlanService productionPlanService;
+
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
 
     @Override
     public String getToolName() {
@@ -103,6 +113,13 @@ public class ProductionPlanDeliveryWarnTool extends AbstractBusinessTool {
         Integer windowDays = getInteger(params, "windowDays", 7);
         if (windowDays == null || windowDays <= 0) {
             windowDays = 7;  // service 内部 fallback 也会再 cover, 但前置防御让 message 更准
+        }
+        LocalDate blTo = LocalDate.now();
+        Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
+                externalIntegrationService, blacklakeMetricClient, factoryId,
+                "sale_order", null, blTo.minusDays(Math.max(windowDays, 29)), blTo, "交货逾期预警");
+        if (blacklake != null) {
+            return blacklake;
         }
         String rawLevel = getString(params, "warnLevel", null);
         String warnLevelFilter = (rawLevel != null && !rawLevel.isBlank())

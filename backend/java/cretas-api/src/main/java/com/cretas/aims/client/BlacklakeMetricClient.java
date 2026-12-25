@@ -65,6 +65,8 @@ public class BlacklakeMetricClient {
     public record PartnerLedgerStats(int customerCount, int vendorCount, BigDecimal customerPendingInvoiceAmount,
                                      BigDecimal customerPendingReceiveAmount, BigDecimal vendorPendingPaymentAmount) { }
 
+    public record MetricQueryResult(String answer, Map<String, Object> chartConfig) { }
+
     public record OperationalSummary(
             String status,
             String collectedAt,
@@ -83,7 +85,12 @@ public class BlacklakeMetricClient {
             ProcurementStats procurement,
             SalesFulfillmentStats salesFulfillment,
             BomStats bom,
-            PartnerLedgerStats partnerLedger
+            PartnerLedgerStats partnerLedger,
+            Integer purchaseRequirementShortageCount,
+            Integer outsourceTaskCount,
+            Integer outsourceOpenCount,
+            Integer unreturnedWorkOrderCount,
+            Integer overdueReceivableCount
     ) {
         public OperationalSummary(
                 String status, String collectedAt, boolean stale, int reportDays, long reportCount,
@@ -91,7 +98,23 @@ public class BlacklakeMetricClient {
                 BigDecimal defectRatePct, List<UnitTotal> unitTotals) {
             this(status, collectedAt, stale, reportDays, reportCount, processCount, productCount,
                     rowCount, nonzeroDefectRows, defectRatePct, unitTotals,
-                    null, null, null, null, null, null, null);
+                    null, null, null, null, null, null, null,
+                    null, null, null, null, null);
+        }
+
+        public OperationalSummary(
+                String status, String collectedAt, boolean stale, int reportDays, long reportCount,
+                int processCount, int productCount, int rowCount, long nonzeroDefectRows,
+                BigDecimal defectRatePct, List<UnitTotal> unitTotals,
+                WorkOrderStats workOrders, FinishedReceiptStats finishedReceipts,
+                InventoryStats inventory, ProcurementStats procurement,
+                SalesFulfillmentStats salesFulfillment, BomStats bom,
+                PartnerLedgerStats partnerLedger) {
+            this(status, collectedAt, stale, reportDays, reportCount, processCount, productCount,
+                    rowCount, nonzeroDefectRows, defectRatePct, unitTotals,
+                    workOrders, finishedReceipts, inventory, procurement,
+                    salesFulfillment, bom, partnerLedger,
+                    null, null, null, null, null);
         }
     }
 
@@ -118,6 +141,19 @@ public class BlacklakeMetricClient {
 
     /** 结构化查询, 返回 Python 生成的完整回答 (含期间与「来源：黑湖」)。scope 为 null 时按指标默认口径。 */
     public String answer(String factoryId, String metric, LocalDate from, LocalDate to, String scope) throws IOException {
+        return answer(factoryId, metric, from, to, scope, null);
+    }
+
+    /** 结构化查询 (支持可选 SKU / 仓库 / 往来方关键字过滤), 返回 Python 生成的完整回答。 */
+    public String answer(String factoryId, String metric, LocalDate from, LocalDate to,
+                         String scope, String keyword) throws IOException {
+        return query(factoryId, metric, from, to, scope, keyword).answer();
+    }
+
+    /** P2.4: 结构化查询, 返回回答文本以及可选的 grounded ECharts chartConfig。 */
+    @SuppressWarnings("unchecked")
+    public MetricQueryResult query(String factoryId, String metric, LocalDate from, LocalDate to,
+                                   String scope, String keyword) throws IOException {
         if (internalSecret.isEmpty()) {
             throw new IOException("INTERNAL_API_SECRET not configured");
         }
@@ -127,6 +163,10 @@ public class BlacklakeMetricClient {
         body.put("startDate", from.toString());
         body.put("endDate", to.toString());
         if (scope != null) body.put("scope", scope);
+        if (keyword != null && !keyword.isBlank()) {
+            String trimmed = keyword.trim();
+            body.put("keyword", trimmed.length() > 64 ? trimmed.substring(0, 64) : trimmed);
+        }
 
         Request.Builder builder = new Request.Builder()
                 .url(config.getUrl() + PATH)
@@ -146,7 +186,11 @@ public class BlacklakeMetricClient {
                     || !(data.get("answer") instanceof String answer) || answer.isBlank()) {
                 throw new IOException("blacklake-metric returned no answer");
             }
-            return answer;
+            Map<String, Object> chartConfig = data.get("chartConfig") instanceof Map<?, ?> rawChart
+                    && !rawChart.isEmpty()
+                    ? (Map<String, Object>) rawChart
+                    : null;
+            return new MetricQueryResult(answer, chartConfig);
         }
     }
 
@@ -209,7 +253,12 @@ public class BlacklakeMetricClient {
                     parseProcurement(data.get("procurement")),
                     parseSalesFulfillment(data.get("salesFulfillment")),
                     parseBom(data.get("bom")),
-                    parsePartnerLedger(data.get("partnerLedger"))
+                    parsePartnerLedger(data.get("partnerLedger")),
+                    toOptInt(data.get("purchaseRequirementShortageCount")),
+                    toOptInt(data.get("outsourceTaskCount")),
+                    toOptInt(data.get("outsourceOpenCount")),
+                    toOptInt(data.get("unreturnedWorkOrderCount")),
+                    toOptInt(data.get("overdueReceivableCount"))
             );
         }
     }
@@ -287,6 +336,10 @@ public class BlacklakeMetricClient {
 
     private static int toInt(Object value) {
         return value instanceof Number n ? n.intValue() : 0;
+    }
+
+    private static Integer toOptInt(Object value) {
+        return value instanceof Number n ? n.intValue() : null;
     }
 
     private static long toLong(Object value) {

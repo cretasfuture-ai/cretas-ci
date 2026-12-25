@@ -23,7 +23,9 @@ def test_disabled_chain(slot, monkeypatch):
         if value is not None:
             monkeypatch.setenv("LLM_ALIYUN_ENABLED", value)
         expected = [] if slot in (SLOT.VL, SLOT.WAREHOUSE_VL) else [router._LOCAL_PAIR]
-        if slot in (SLOT.CHAT, SLOT.INSIGHTS):
+        if slot is SLOT.DECISION:
+            expected = [router._LOCAL_QWEN4_PAIR]
+        elif slot in (SLOT.CHAT, SLOT.INSIGHTS):
             expected = router._Q1_LOCAL_27B
         elif slot is SLOT.REVIEW:  # EXTRACTION is 8B only since B803
             expected = router._Q1_LOCAL_27B + expected

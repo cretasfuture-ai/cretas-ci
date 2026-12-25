@@ -125,10 +125,14 @@ public class ReportInventoryTool extends AbstractBusinessTool {
             reportDate = LocalDate.parse(endDateStr);
         }
 
-        // P2.2: 黑湖来源工厂的库存余额在黑湖快照里，不读本系统空表
+        // P2.2/P2.3: 黑湖来源工厂的库存余额在黑湖快照里，不读本系统空表；支持按物料/仓库关键字筛选
+        String blKeyword = getString(params, "productName");
+        if (blKeyword == null || blKeyword.isBlank()) blKeyword = getString(params, "materialName");
+        if (blKeyword == null || blKeyword.isBlank()) blKeyword = getString(params, "warehouseId");
+        if (blKeyword == null || blKeyword.isBlank()) blKeyword = getString(params, "category");
         Map<String, Object> blacklake = BlacklakeSourceAnswer.answerIfBlacklake(
                 externalIntegrationService, blacklakeMetricClient, factoryId,
-                "stock", null, reportDate, reportDate, "库存");
+                "stock", null, blKeyword, reportDate, reportDate, "库存");
         if (blacklake != null) {
             blacklake.put("reportType", "INVENTORY");
             blacklake.put("reportDate", reportDate.format(DateTimeFormatter.ISO_DATE));

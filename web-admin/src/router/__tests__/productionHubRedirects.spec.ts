@@ -15,6 +15,14 @@ vi.mock('@/views/system/systemFeedback', () => ({
     promptBox: vi.fn(),
   }),
 }));
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 // 预热: 静态 import 5 个 hub 组件, 让 vitest 在**文件加载阶段**(不计入单条测试的
 // timeout)就转译完它们及其内嵌的真实大页面。router.push() 命中同一个模块时走缓存,

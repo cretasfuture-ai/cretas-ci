@@ -614,6 +614,23 @@ def parse_understanding(raw: str, visible_codes: set, size: int = 8,
     )
 
 
+def local_first_decision_enabled() -> bool:
+    """Whether intent choice and action decision try local qwen4:35b-a3b before cloud/Luna APIs.
+
+    Explicit ``AI_DECISION_LOCAL_FIRST=1|0`` always wins. Otherwise enabled automatically
+    when ``LLM_LOCAL_CANADA_MODEL=qwen4:35b-a3b`` and ``LLM_LOCAL_CANADA_API_KEY`` is set.
+    """
+    raw = os.environ.get("AI_DECISION_LOCAL_FIRST", "").strip().lower()
+    if raw in ("1", "true", "yes", "on"):
+        return True
+    if raw in ("0", "false", "no", "off"):
+        return False
+    return (
+        os.environ.get("LLM_LOCAL_CANADA_MODEL", "").strip() == "qwen4:35b-a3b"
+        and bool(os.environ.get("LLM_LOCAL_CANADA_API_KEY", "").strip())
+    )
+
+
 class DecisionMatcher:
     def __init__(self, timeout_s: float = 6.0, k: int = 20, shortlist_size: int = 8):
         self.timeout_s = timeout_s
@@ -1087,6 +1104,16 @@ class DecisionMatcher:
         # 阿里云 qwen 读 logprobs 链, 都拿不到 -> None。概率**不重新归一化**(与原契约一致)。
         from ai import legacy_exit_metrics as exit_metrics  # 只计数 (INTENT-DISTILL-20261111)
 
+        if local_first_decision_enabled():
+            try:
+                out = await self.choose_qwen(query, role, options, history, special_options)
+                if out and any(out.values()):
+                    return out
+            except Exception as ex:  # noqa: BLE001
+                note_decision_failure(ex)
+                logger.warning("decision local-first choose failed, falling back to native: %s", classify_exception(ex))
+            return await self.choose_luna(query, role, options, history, special_options)
+
         out = await self.choose_luna(query, role, options, history, special_options)
         if out is not None:
             return out
@@ -1180,6 +1207,7 @@ def build_read_set_prompt(query: str, role: Optional[str], rows: List[Dict[str, 
 
 
 __all__ = ["DecisionMatcher", "Decision", "letter_probs", "parse_shortlist", "build_choice_messages",
+           "local_first_decision_enabled",
            "NONE_KEY", "CLARIFY_KEY", "ASK_KEY", "ASK_UNAVAILABLE_KEY", "NON_INTENT_KEYS", "SPECIAL_OPTIONS",
            "ASK_PREDICATE_RULES", "ASK_PREDICATE_RULES_AGGRESSIVE",
            "ask_predicate_text",

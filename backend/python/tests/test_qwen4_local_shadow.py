@@ -58,9 +58,10 @@ def test_qwen4_local_in_logprob_verified_but_not_logprob_order():
     evidence = llm_router._LOGPROB_VERIFIED[QWEN4_LOCAL]
     assert "47:11437" in evidence
     assert "gold300" in evidence
-    # CRITICAL: production decision chain must remain unchanged until cutover approval.
-    assert QWEN4_LOCAL not in llm_router._LOGPROB_ORDER
-    assert QWEN4_LOCAL not in llm_router.SLOT_MODELS[llm_router.SLOT.DECISION]
+    # 2026-12-25 (Lane 9): cutover approved — promoted to first in _LOGPROB_ORDER and SLOT.DECISION.
+    assert llm_router._LOGPROB_ORDER[0] == QWEN4_LOCAL
+    assert llm_router._LOGPROB_ORDER[1] == ("openai", "gpt-4.1-mini")
+    assert llm_router.SLOT_MODELS[llm_router.SLOT.DECISION][0] == QWEN4_LOCAL
 
 
 def test_shadow_disabled_by_default_spawns_nothing(monkeypatch):

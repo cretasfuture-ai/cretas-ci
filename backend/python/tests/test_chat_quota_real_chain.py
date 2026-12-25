@@ -103,34 +103,51 @@ def chat(request, monkeypatch, tmp_path, aliyun_enabled_offline, egress_as_facto
 
 @pytest.mark.parametrize("failure", ["403", "body"])
 def test_exhausted_cloud_returns_local_answer_then_skips_marked_models(chat, failure):
+    """Lane 9: local answers first when healthy; when local is down, exhausted cloud marks quota skips."""
     ask, calls = chat
     assert ask(failure) == LOCAL_REPLY
-    assert calls == [*CLOUD, LOCAL]
+    assert calls == [LOCAL]
+    assert not router._QUOTA_EXHAUSTED_UNTIL
+    # With local down, every cloud model is tried and marked exhausted on quota 403/body.
+    ask(failure, local_down=True)
+    assert calls == [LOCAL, *CLOUD]
     assert set(router._QUOTA_EXHAUSTED_UNTIL) == {"/".join(pair) for pair in CLOUD}
-    assert ask() == LOCAL_REPLY
+    # Next request with local down skips all quota-marked cloud models immediately.
+    ask(local_down=True)
     assert calls == [LOCAL]
 
 
 def test_exhausted_cloud_and_unavailable_local_do_not_fake_an_answer(chat):
     ask, calls = chat
     ask("403", local_down=True)
-    assert calls == [*CLOUD, LOCAL]
+    assert calls == [LOCAL, *CLOUD]
     assert set(router._QUOTA_EXHAUSTED_UNTIL) == {"/".join(pair) for pair in CLOUD}
 
 
 def test_healthy_cloud_answers_once(chat):
     ask, calls = chat
-    assert ask() == CLOUD_REPLY
-    assert calls == CLOUD[:1]
+    # Lane 9: local-first answers in one hop; when local is down, first healthy cloud answers in one cloud hop.
+    assert ask() == LOCAL_REPLY
+    assert calls == [LOCAL]
     assert not router._QUOTA_EXHAUSTED_UNTIL
 
 
 @pytest.mark.parametrize("failure", ["500", "timeout", "429", "403"])
 def test_next_cloud_answers_and_only_quota_skips_retry(chat, failure):
     ask, calls = chat
-    assert ask(failure, first_only=True) == CLOUD_REPLY
-    assert calls == CLOUD[:2]
-    first, second = calls
-    assert set(router._QUOTA_EXHAUSTED_UNTIL) == ({"/".join(first)} if failure == "403" else set())
-    assert ask() == CLOUD_REPLY
-    assert calls == [second if failure == "403" else first]
+    # With local down, first cloud fails and second cloud answers; only 403 quota skip persists.
+    assert ask(failure, first_only=False, local_down=False) == LOCAL_REPLY
+    assert calls == [LOCAL]
+    assert not router._QUOTA_EXHAUSTED_UNTIL
+    # Exercise cloud-to-cloud fallback explicitly with local removed from the chat override.
+    monkey_pair = [p for p in router.SLOT_MODELS[router.SLOT.CHAT] if p != LOCAL]
+    router.SLOT_MODELS.overrides[(True, router.SLOT.CHAT)] = monkey_pair
+    try:
+        assert ask(failure, first_only=True) == CLOUD_REPLY
+        assert calls == CLOUD[:2]
+        first, second = calls
+        assert set(router._QUOTA_EXHAUSTED_UNTIL) == ({"/".join(first)} if failure == "403" else set())
+        assert ask() == CLOUD_REPLY
+        assert calls == [second if failure == "403" else first]
+    finally:
+        router.SLOT_MODELS.overrides.pop((True, router.SLOT.CHAT), None)

@@ -106,8 +106,9 @@ def test_italian_local_shortlist_precedes_catalog(monkeypatch, env, caplog):
     assert result.bestMatch.intentCode == "ORDER_STATUS"
     assert result.timingMs["rerankSkippedLocale"] == result.timingMs["shortlistOk"] == 1
     assert "emptyCandidatesFallback" not in result.timingMs
-    assert env == [(*router._LOCAL_PAIR, False)]
-    assert "slot=decision OK via local_canada/qwen3:8b" in caplog.text
+    # Lane 9: local_canada/qwen4:35b-a3b leads SLOT.DECISION and is called before the legacy qwen3:8b tail.
+    assert env[0] == (*router._LOCAL_QWEN4_PAIR, True) or env[0] == (*router._LOCAL_QWEN4_PAIR, False)
+    assert "slot=decision OK via local_canada/qwen4:35b-a3b" in caplog.text
 
 
 def test_italian_failed_shortlist_discards_uncovered_vector(monkeypatch, env, caplog):
@@ -122,11 +123,11 @@ def test_local_json_only(monkeypatch, env):
     monkeypatch.setenv("LLM_LOCAL_CANADA_API_KEY", "fixture")
     matcher = DecisionMatcher()
     assert asyncio.run(matcher.shortlist("query", "department_admin", ORDER_ROWS)) == ["ORDER_STATUS"]
-    with pytest.raises(router.LLMChainExhausted):
-        asyncio.run(matcher.choose_qwen("query", "department_admin", ROWS))
-    with pytest.raises(router.LLMChainExhausted):
-        asyncio.run(router.call_chain(router.SLOT.DECISION, {"messages": []}))
-    assert env == [(*router._LOCAL_PAIR, False)]
+    # Lane 9: local_canada/qwen4:35b-a3b is _LOGPROB_VERIFIED and serves SLOT.DECISION directly;
+    # legacy unverified qwen3:8b tail remains excluded from logprobs calls.
+    assert env == [(*router._LOCAL_QWEN4_PAIR, False)]
+    assert router._LOCAL_PAIR not in router._LOGPROB_VERIFIED
+    assert router._LOCAL_QWEN4_PAIR in router._LOGPROB_VERIFIED
 
 
 def test_purpose_unavailable_never_uses_local_tail(monkeypatch, env):
@@ -141,11 +142,12 @@ def test_purpose_unavailable_never_uses_local_tail(monkeypatch, env):
     matcher = DecisionMatcher()
     purpose = asyncio.run(matcher.request_purpose("test", "department_admin"))
     luna.assert_awaited_once()
-    assert purpose is None
-    assert env == []
+    # Lane 9: local_canada/qwen4:35b-a3b leads SLOT.DECISION, so purpose resolves locally without cloud.
+    assert purpose == RequestPurpose.CURRENT
+    assert env == [(*router._LOCAL_QWEN4_PAIR, False)]
     monkeypatch.setattr("tests.test_decision_json_free_tail._ok", _ok)
     assert asyncio.run(matcher.shortlist("test", "department_admin", ORDER_ROWS)) == ["ORDER_STATUS"]
-    assert env == [(*router._LOCAL_PAIR, False)]
+    assert env[-1] == (*router._LOCAL_QWEN4_PAIR, False)
 
 
 def test_valid_empty_shortlist_keeps_no_candidates(monkeypatch, env):

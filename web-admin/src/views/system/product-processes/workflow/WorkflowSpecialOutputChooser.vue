@@ -1,14 +1,14 @@
 <template>
   <el-dialog
     :model-value="visible"
-    title="添加特殊产出"
+    :title="t('production.workflow_ui.special_chooser_title')"
     width="520px"
     append-to-body
     data-testid="special-output-chooser"
     @update:model-value="(value: boolean) => emit('update:visible', value)"
   >
     <p class="chooser-lead">
-      选择一类特殊产出，确认后直接进入该类的配置，不会先生成一个空壳 Cell。
+      {{ t('production.workflow_ui.special_chooser_lead') }}
     </p>
     <ul class="chooser-list">
       <li v-for="option in options" :key="option.kind">
@@ -20,21 +20,24 @@
         >
           <span class="chooser-option__badge" aria-hidden="true">{{ option.badge }}</span>
           <span class="chooser-option__text">
-            <span class="chooser-option__title">{{ option.title }}</span>
-            <span class="chooser-option__desc">{{ option.description }}</span>
+            <span class="chooser-option__title">{{ t(`production.workflow_ui.special_opt_${option.kind}_title`) }}</span>
+            <span class="chooser-option__desc">{{ t(`production.workflow_ui.special_opt_${option.kind}_desc`) }}</span>
           </span>
         </button>
       </li>
     </ul>
     <template #footer>
-      <el-button data-testid="special-output-cancel" @click="emit('update:visible', false)">取消</el-button>
+      <el-button data-testid="special-output-cancel" @click="emit('update:visible', false)">{{ t('production.workflow_ui.cancel') }}</el-button>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
+import { useT } from '@/i18n-pilot/useT';
 import type { SpecialOutputKind } from './workflowSpecialOutputs';
 import { SPECIAL_OUTPUT_OPTIONS } from './workflowSpecialOutputs';
+
+const { t } = useT();
 
 defineProps<{ visible: boolean }>();
 const emit = defineEmits<{

@@ -10,7 +10,7 @@
     badge="包"
     :owner-width="FUSED_MATERIAL_OWNER_WIDTH"
     :collapsed="!!collapsed"
-    eyebrow="包材 cell"
+    :eyebrow="t('production.workflow_ui.pack_eyebrow')"
     :title="data.outputName"
     :summary="subtitleText"
     :full-label="stripFullLabel"
@@ -23,8 +23,8 @@
     <div class="packaging-heading">
       <span class="step-mark">包</span>
       <div>
-        <div class="eyebrow">包材 cell</div>
-        <div class="packaging-title">{{ data.outputName }} · 包材</div>
+        <div class="eyebrow">{{ t('production.workflow_ui.pack_eyebrow') }}</div>
+        <div class="packaging-title">{{ t('production.workflow_ui.pack_title', { name: data.outputName }) }}</div>
       </div>
     </div>
 
@@ -61,13 +61,13 @@
     </section>
 
     <div v-else class="packaging-empty" data-testid="pack-empty">
-      <div class="empty-headline">0 种 · 未配</div>
+      <div class="empty-headline">{{ t('production.workflow_ui.pack_empty_headline') }}</div>
       <!-- ⛔ must-fix #4: 曾经写的是「缺包材，本条工艺发布不了」——查证后这条规则不存在:
            workflowModel.ts#validateWorkflow('publish') 全文没有任何包材相关校验; 后端
            BomRecipeServiceImpl#validateActivatableItems 只要求 BOM 整体 ≥1 条明细(原料/
            辅料/包材任一都算数), 不专门要求包材。一个只有包材是空、但有原料行的 BOM 照样
            能发布/激活。旧文案是代码给不出证据的具体诊断(禁止降级处理), 已改成如实描述。 -->
-      <div class="empty-consequence">该产出尚未配置包材</div>
+      <div class="empty-consequence">{{ t('production.workflow_ui.pack_empty_desc') }}</div>
     </div>
 
     <button
@@ -132,22 +132,23 @@ const levelRows = computed(() =>
 );
 
 const subtitleText = computed(() => {
-  const denominator = `每 1 ${workflowDisplayUnit(props.data.baseUnit)}成品`;
+  const denom = t('production.workflow_ui.pack_denom', { unit: workflowDisplayUnit(props.data.baseUnit) });
   if (levelRows.value.length > 0) {
-    return `分 ${levelRows.value.length} 层 · ${denominator}`;
+    return t('production.workflow_ui.pack_sub_layers', { count: levelRows.value.length, denom });
   }
-  return `${props.data.rows.length} 种 · ${denominator}`;
+  return t('production.workflow_ui.pack_sub_items', { count: props.data.rows.length, denom });
 });
 
 /** 窄条一行文案: 类型 · 归属产出 · 层数/种数。全文进 title/aria-label。 */
-const stripSummary = computed(() => `包材 · ${props.data.outputName} · ${subtitleText.value}`);
-const stripFullLabel = computed(() => (
-  `${props.collapsed ? '展开' : '收起'}包材附属卡片：${stripSummary.value}`
-));
+const stripFullLabel = computed(() => t('production.workflow_ui.pack_strip_label', {
+  action: props.collapsed ? t('production.workflow_ui.expand') : t('production.workflow_ui.collapse'),
+  name: props.data.outputName,
+  summary: subtitleText.value,
+}));
 
 // 禁止降级处理: 用量缺失时给出明确占位, 不能悄悄显示 0 或空白。
 function quantityDisplay(row: PackagingCellRow): string {
-  return row.dosageText && row.dosageText.trim() ? row.dosageText : '用量待补全';
+  return row.dosageText && row.dosageText.trim() ? row.dosageText : t('production.workflow_ui.pack_qty_missing');
 }
 </script>
 

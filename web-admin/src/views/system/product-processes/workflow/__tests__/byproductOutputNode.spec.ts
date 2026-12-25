@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import zhProduction from '@/locales/zh-CN/production.json';
 import {
   BOM_OVERLAY_PREFIX,
   deriveBomOverlay,
@@ -224,9 +225,11 @@ describe('入口与选择器', () => {
     expect(MATERIAL_NODE).toContain('data-testid="byproduct-material-empty"');
     const at = MATERIAL_NODE.indexOf('data-testid="byproduct-material-empty"');
     const block = MATERIAL_NODE.slice(at, at + 500);
-    expect(block).toMatch(/物料档案/);
+    expect(block).toContain("t('production.workflow_ui.byproduct_empty_text')");
+    expect(zhProduction['production.workflow_ui.byproduct_empty_text']).toMatch(/物料档案/);
     expect(block).toContain('data-testid="byproduct-quick-mark"');
-    expect(block).toMatch(/就地标记/);
+    expect(block).toContain("t('production.workflow_ui.byproduct_quick_mark_btn')");
+    expect(zhProduction['production.workflow_ui.byproduct_quick_mark_btn']).toMatch(/就地标记/);
   });
 
   it('就地标记是真入口: 事件声明、编辑器绑定、弹窗与写接口都在', () => {
@@ -252,7 +255,8 @@ describe('入口与选择器', () => {
   it('副产在画布上与主产出视觉可分 —— owner 明确要求颜色区分', () => {
     expect(MATERIAL_NODE).toMatch(/\.material-node\.byproduct\s*\{/);
     expect(MATERIAL_NODE).toContain("data.skuId ? 'success' : 'warning'");
-    expect(MATERIAL_NODE).toMatch(/isByproduct\.value \? '副产 Cell'/);
+    expect(MATERIAL_NODE).toMatch(/isByproduct\.value \? t\('production\.workflow_ui\.cell_kind_byproduct'\)/);
+    expect(zhProduction['production.workflow_ui.cell_kind_byproduct']).toBe('副产 Cell');
   });
 });
 

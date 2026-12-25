@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import { Bell } from '@element-plus/icons-vue';
 import { getReminderBadge } from '@/api/reminder';
 import { ApiError } from '@/types/api';
 import { usePermissionStore } from '@/store/modules/permission';
 
 const router = useRouter();
+const { t } = useI18n();
 const permissionStore = usePermissionStore();
 const pending = ref<number>(0);
 // 后端仍返回 403(前端权限快照与后端矩阵不一致)时的兜底: 隐藏铃铛并停止轮询。
@@ -58,7 +60,7 @@ onBeforeUnmount(stop);
 </script>
 
 <template>
-  <el-tooltip v-if="canSeeReminders && !forbidden" content="我的提醒" placement="bottom">
+  <el-tooltip v-if="canSeeReminders && !forbidden" :content="t('common.notifications.reminders')" placement="bottom">
     <el-badge :value="pending" :hidden="pending === 0" :max="99" class="reminder-bell">
       <el-icon class="header-action" @click="goToReminders">
         <Bell />

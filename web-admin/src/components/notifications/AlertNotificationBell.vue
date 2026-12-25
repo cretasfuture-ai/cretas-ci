@@ -9,6 +9,7 @@
  */
 import { ref, onMounted, onBeforeUnmount, computed } from 'vue';
 import { useRouter } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import { Bell, WarningFilled, InfoFilled, CircleCheckFilled } from '@element-plus/icons-vue';
 import { useAuthStore } from '@/store/modules/auth';
 import {
@@ -21,7 +22,9 @@ import {
 
 const authStore = useAuthStore();
 const router = useRouter();
+const { t } = useI18n();
 
+const popoverVisible = ref(false);
 const unreadCount = ref(0);
 const recent = ref<AppNotification[]>([]);
 const loading = ref(false);
@@ -113,10 +116,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <el-popover placement="bottom-end" width="360" trigger="click" @show="onPopoverShow">
+  <el-popover v-model:visible="popoverVisible" placement="bottom-end" width="360" trigger="click" @show="onPopoverShow">
     <template #reference>
-      <button type="button" class="notif-trigger" aria-label="站内通知">
-        <el-tooltip content="站内通知" placement="bottom">
+      <button type="button" class="notif-trigger" :aria-label="t('common.notifications.title')">
+        <el-tooltip :content="t('common.notifications.title')" placement="bottom" :disabled="popoverVisible">
           <el-badge :value="unreadCount" :hidden="unreadCount === 0" :max="99" class="notif-bell">
             <el-icon class="header-action">
               <Bell />
@@ -128,17 +131,17 @@ onBeforeUnmount(() => {
 
     <div class="notif-panel">
       <div class="notif-header">
-        <span>站内通知</span>
+        <span>{{ t('common.notifications.title') }}</span>
         <el-button link type="primary" size="small" :disabled="unreadCount === 0" @click="handleMarkAllRead">
-          全部已读
+          {{ t('common.notifications.markAllRead') }}
         </el-button>
       </div>
       <el-scrollbar max-height="360px">
         <template v-if="loading">
-          <div class="notif-empty">加载中...</div>
+          <div class="notif-empty">{{ t('common.notifications.loading') }}</div>
         </template>
         <template v-else-if="recent.length === 0">
-          <div class="notif-empty">暂无通知</div>
+          <div class="notif-empty">{{ t('common.notifications.empty') }}</div>
         </template>
         <template v-else>
           <div

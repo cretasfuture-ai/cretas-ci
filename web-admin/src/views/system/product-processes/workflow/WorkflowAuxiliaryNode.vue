@@ -12,7 +12,7 @@
     badge="辅"
     :owner-width="FUSED_PROCESS_OWNER_WIDTH"
     :collapsed="!!collapsed"
-    eyebrow="辅料 cell"
+    :eyebrow="t('production.workflow_ui.aux_eyebrow')"
     :title="data.processName"
     :summary="subtitleText"
     :full-label="stripFullLabel"
@@ -26,25 +26,25 @@
     <div class="aux-heading">
       <span class="aux-step-mark">辅</span>
       <div>
-        <div class="aux-eyebrow">辅料 cell</div>
-        <div class="aux-title">{{ data.processName }} · 辅料</div>
+        <div class="aux-eyebrow">{{ t('production.workflow_ui.aux_eyebrow') }}</div>
+        <div class="aux-title">{{ t('production.workflow_ui.aux_title', { name: data.processName }) }}</div>
       </div>
       <button
         type="button"
         class="aux-detail nodrag"
-        title="打开辅料详情"
-        aria-label="打开辅料详情"
+        :title="t('production.workflow_ui.aux_open_detail')"
+        :aria-label="t('production.workflow_ui.aux_open_detail')"
         data-testid="aux-open-detail"
         @click.stop="emit('open-detail')"
-      >详情</button>
+      >{{ t('production.workflow_ui.detail') }}</button>
       <button
         v-if="canWrite"
         type="button"
         class="aux-detail nodrag"
-        title="本工序不用辅料 —— 折叠这个 Cell(只影响你自己的视图, 随时可展开)"
+        :title="t('production.workflow_ui.aux_collapse_tip')"
         data-testid="aux-collapse"
         @click.stop="emit('set-collapsed', true)"
-      >不用辅料</button>
+      >{{ t('production.workflow_ui.aux_none_btn') }}</button>
     </div>
 
     <div class="aux-subtitle" :class="{ 'is-warning': isEmptySubtitle }">{{ subtitleText }}</div>
@@ -52,28 +52,27 @@
     <!-- 联合生产: 这道工序被 >1 份配方共用, 当前展示的是"先到先得"命中的那份 ——
          没有这一行, 用户会以为在编另一个产出的配方(见 task 8 决策)。 -->
     <div v-if="data.sharedAcrossRecipes" class="aux-shared-notice" data-testid="aux-shared-recipe">
-      ⚠ 与其它产出共用此工序，当前显示/编辑的是「{{ data.recipeOutputName || '未知产出' }}」的配方
+      {{ t('production.workflow_ui.aux_shared_notice', { name: data.recipeOutputName || t('production.workflow_ui.unknown_output') }) }}
     </div>
 
     <!-- ⛔ 三态: 「已确认不可换算」(false) 与「尚未确定/无法判断」(null) 必须分开说 ——
          二者渲染成同一句话就是给用户一个代码给不出证据的具体诊断(禁止降级处理)。 -->
     <div v-if="usageState === 'unsupported'" class="aux-greyed-reason" data-testid="aux-greyed-reason">
-      标准用量不可用 —— 该工序的投入基准缺少可换算的单位契约，「每 kg 投入」没有分母可算。
-      请先到该工序 Cell 的「单位关系」中补上换算契约，再回来配置辅料。
+      {{ t('production.workflow_ui.aux_unsupported_reason') }}
     </div>
     <!-- 🔴 缺席不是否定 (2026-08-10): 这句以前写的是「暂不能新增辅料」, 而 unknown 的真因
          往往在别处(别条工序的目录不符 / 数据没加载 / 该产品还没建过配方) —— 跟"这道工序
          能不能加辅料"没有任何关系。「没有可确认的结论」不能渲染成「已确认不行」, 更不能
          据此把入口关掉: 那是替用户下了一个代码给不出证据的结论。 -->
     <div v-else-if="usageState === 'unknown'" class="aux-greyed-reason aux-unknown-reason" data-testid="aux-unknown-reason">
-      尚未建立配方，点「+ 加辅料」即可创建。已配置的辅料仍会照常显示。
+      {{ t('production.workflow_ui.aux_unknown_reason') }}
     </div>
 
     <!-- 已配置的行必须无条件渲染 —— 灰态只应该关掉"新增"入口, 不能连已有数据一起藏起来
          (否则一道有 3 种辅料的工序在灰态下会显示成空盒子)。 -->
     <div v-if="data.rows.length === 0 && usageState === 'supported'" class="aux-empty" data-testid="aux-empty">
       <span class="aux-empty-icon">!</span>
-      <span>0 种 · 尚未配置辅料</span>
+      <span>{{ t('production.workflow_ui.aux_empty') }}</span>
     </div>
 
     <div v-if="data.rows.length > 0" class="aux-rows">
@@ -83,7 +82,7 @@
         class="aux-row nodrag"
         role="button"
         tabindex="0"
-        :aria-label="`查看辅料明细：${row.materialName} ${formatDosage(row)}`"
+        :aria-label="t('production.workflow_ui.aux_row_aria', { name: row.materialName, dosage: formatDosage(row) })"
         @click="emit('open-row-detail', row.id)"
         @keydown.enter.prevent="emit('open-row-detail', row.id)"
         @keydown.space.prevent="emit('open-row-detail', row.id)"
@@ -113,7 +112,7 @@
       class="aux-add nodrag"
       data-testid="aux-add"
       @click.stop="emit('add-row')"
-    >+ 加辅料</button>
+    >{{ t('production.workflow_ui.aux_add') }}</button>
   </div>
   </WorkflowFusedStrip>
 </template>
@@ -121,6 +120,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Handle, Position } from '@vue-flow/core';
+import { useT } from '@/i18n-pilot/useT';
 import WorkflowFusedStrip from './WorkflowFusedStrip.vue';
 import { FUSED_PROCESS_OWNER_WIDTH } from './workflowFusedGroups';
 import { AUX_OVERLAY_SOURCE_HANDLE } from './bomOverlay';
@@ -131,6 +131,7 @@ import type { AuxiliaryCellData, AuxiliaryCellRow } from './bomOverlayTypes';
 // (WorkflowAuxiliaryNode.spec.ts 等文件不需要跟着改导入)。
 export type { AuxiliaryCellRow, AuxiliaryCellData } from './bomOverlayTypes';
 
+const { t } = useT();
 const props = defineProps<{
   id: string;
   data: AuxiliaryCellData;
@@ -173,22 +174,24 @@ const usageState = computed<'supported' | 'unsupported' | 'unknown'>(() => {
 const isEmptySubtitle = computed(() => usageState.value === 'supported' && props.data.rows.length === 0);
 
 const subtitleText = computed(() => {
-  if (usageState.value === 'unsupported') return '标准用量不可用';
-  if (usageState.value === 'unknown') return '状态尚未确定';
-  if (props.data.rows.length === 0) return '0 种 · 未配';
-  const base = `${props.data.rows.length} 种`;
-  return hasPotMarker.value ? `${base} · 报工需录锅数` : base;
+  if (usageState.value === 'unsupported') return t('production.workflow_ui.aux_sub_unsupported');
+  if (usageState.value === 'unknown') return t('production.workflow_ui.aux_sub_unknown');
+  if (props.data.rows.length === 0) return t('production.workflow_ui.aux_sub_empty');
+  return hasPotMarker.value
+    ? t('production.workflow_ui.aux_sub_pot', { count: props.data.rows.length })
+    : t('production.workflow_ui.aux_sub_count', { count: props.data.rows.length });
 });
 
 /** 窄条一行文案: 类型 · 归属 · 配置状态/数量。过长由 CSS 省略, 全文进 title/aria-label。 */
 /** 完整文案仍然是拼起来的一句 —— 三行被省略时用户靠 tooltip 读全。 */
-const stripSummary = computed(() => `辅料 · ${props.data.processName} · ${subtitleText.value}`);
-const stripFullLabel = computed(() => (
-  `${props.collapsed ? '展开' : '收起'}辅料附属卡片：${stripSummary.value}`
-));
+const stripFullLabel = computed(() => t('production.workflow_ui.aux_strip_label', {
+  action: props.collapsed ? t('production.workflow_ui.expand') : t('production.workflow_ui.collapse'),
+  name: props.data.processName,
+  summary: subtitleText.value,
+}));
 
 function formatDosage(row: AuxiliaryCellRow): string {
-  return row.dosageText && row.dosageText.trim() ? row.dosageText : '未填用量';
+  return row.dosageText && row.dosageText.trim() ? row.dosageText : t('production.workflow_ui.aux_no_dosage');
 }
 </script>
 

@@ -61,7 +61,8 @@ describe('Workflow 自动分叉与历史预览编辑闸', () => {
     expect(zhProduction['production.workflow_apply.plans_updated']).toContain('{count} 个未报工计划已同步更新');
     expect(zhProduction['production.workflow_apply.plans_preserved']).toContain('{count} 个已报工计划保留旧版');
     expect(source).toContain('v.productionPlans');
-    expect(source).toContain('已开始报工 · 固定此版本');
+    expect(source).toContain("workflowText('production.workflow_ui.plan_started')");
+    expect(zhProduction['production.workflow_ui.plan_started']).toBe('已开始报工 · 固定此版本');
   });
 
   it('停用失败必须把后端业务原因展示给操作者', () => {

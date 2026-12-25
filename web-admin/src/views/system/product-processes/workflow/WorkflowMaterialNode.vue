@@ -40,30 +40,30 @@
       v-if="canWrite"
       type="button"
       class="cell-delete nodrag"
-      title="删除此 Cell"
+      :title="t('production.workflow_ui.delete_cell')"
       data-testid="delete-material-cell"
       @click.stop="emit('delete')"
-    >✕ 删除</button>
+    >{{ t('production.workflow_ui.delete_btn') }}</button>
 
     <div class="node-heading">
       <span class="kind-mark">{{ kindMark }}</span>
       <div class="kind-label">{{ kindLabel }}</div>
       <div class="heading-actions">
         <el-tag size="small" :type="data.skuId ? 'success' : 'warning'">
-          {{ data.skuId ? '已绑定' : '待绑定' }}
+          {{ data.skuId ? t('production.workflow_ui.bound') : t('production.workflow_ui.unbound') }}
         </el-tag>
         <el-tag
           v-if="data.inputSource === 'EXTERNAL'"
           size="small"
           type="info"
           data-testid="external-source-badge"
-        >外部来源</el-tag>
+        >{{ t('production.workflow_ui.external_source') }}</el-tag>
         <button
           v-if="canWrite && data.skuId && (kind === 'SEMI_FINISHED' || kind === 'FINISHED_GOOD')"
           type="button"
           class="quick-edit nodrag"
-          title="快捷修改该 SKU"
-          aria-label="快捷修改 SKU"
+          :title="t('production.workflow_ui.quick_edit_sku_title')"
+          :aria-label="t('production.workflow_ui.quick_edit_sku_aria')"
           @click.stop="emit('editSku')"
         >✎</button>
       </div>
@@ -81,7 +81,7 @@
       {{ unitError }}
     </div>
     <div v-if="validationError" class="validation-error-message" data-testid="binding-validation-error">
-      <strong>请在这里绑定 SKU</strong>
+      <strong>{{ t('production.workflow_ui.bind_sku_here') }}</strong>
       <span>{{ validationError }}</span>
     </div>
 
@@ -97,7 +97,7 @@
         class="raw-category-filter"
         :options="rawMaterialSegments"
         :props="rawSegmentCascaderProps"
-        placeholder="按 L1 / L2 / L3 筛选"
+        :placeholder="t('production.workflow_ui.filter_segment_ph')"
         filterable
         clearable
         size="small"
@@ -115,7 +115,7 @@
       ref="rawSelectorRef"
       class="nodrag nowheel raw-selector"
       :model-value="data.skuId"
-      placeholder="选择入口原料 SKU"
+      :placeholder="t('production.workflow_ui.select_raw_ph')"
       filterable
       size="small"
       :teleported="false"
@@ -124,7 +124,7 @@
       @visible-change="handleRawVisibleChange"
       @change="handleSelectRawSku"
     >
-      <el-option-group v-if="bomRawOptions.length > 0" label="本产品 BOM 原料" data-testid="bom-raw-group">
+      <el-option-group v-if="bomRawOptions.length > 0" :label="t('production.workflow_ui.bom_raw_group')" data-testid="bom-raw-group">
         <el-option
           v-for="option in filteredBomRawOptions"
           :key="option.id"
@@ -158,7 +158,7 @@
       ⛔ 也不许写成「复查通过会自动变回料」: 没有那个流转, 回投是人在回料 Cell 那边报的。
     -->
     <p v-if="isDefective" class="defective-note" data-testid="defective-note">
-      剔出来、还没复查的那部分。照常报工入库存着；复查通过后从回料那边回投。
+      {{ t('production.workflow_ui.defective_note') }}
     </p>
 
     <!--
@@ -168,18 +168,18 @@
     -->
     <div v-if="isRework" class="rework-config nodrag" data-testid="rework-config">
       <div class="rework-config__line">
-        <span class="rework-config__label">允许回投的目标工序</span>
+        <span class="rework-config__label">{{ t('production.workflow_ui.rework_allowed_targets') }}</span>
         <span
           class="rework-config__count"
           :class="{ 'is-empty': reworkTargetCount === 0 }"
           data-testid="rework-target-count"
-        >{{ reworkTargetCount === 0 ? '未配置（可选）' : `已选 ${reworkTargetCount} 道` }}</span>
+        >{{ reworkTargetCount === 0 ? t('production.workflow_ui.rework_unconfigured') : t('production.workflow_ui.rework_selected_count', { count: reworkTargetCount }) }}</span>
       </div>
       <p v-if="reworkTargetCount === 0" class="rework-config__hint" data-testid="rework-missing-target">
-        还没配回投目标。⛔ 这不拦保存也不拦发布 —— 回料是可选项。
+        {{ t('production.workflow_ui.rework_missing_hint') }}
       </p>
       <!-- 与抽屉同一条纪律(owner 2026-09-01「说法太复杂了」): 卡片上只留结论, 推导在 types.ts。 -->
-      <p class="rework-config__scope">按主料比例投，核算自动扣减（尚未接通）。</p>
+      <p class="rework-config__scope">{{ t('production.workflow_ui.rework_scope_note') }}</p>
       <el-button
         v-if="canWrite"
         size="small"
@@ -188,7 +188,7 @@
         class="nodrag"
         data-testid="configure-rework"
         @click.stop="emit('configureRework')"
-      >配置回投目标</el-button>
+      >{{ t('production.workflow_ui.configure_rework') }}</el-button>
     </div>
 
     <!--
@@ -202,7 +202,7 @@
         class="nodrag nowheel sku-selector"
         data-testid="byproduct-material-select"
         :model-value="data.skuId"
-        placeholder="选择副产物料"
+        :placeholder="t('production.workflow_ui.byproduct_select_ph')"
         filterable
         size="small"
         :teleported="false"
@@ -228,14 +228,14 @@
         后端已修(同 PR); 这里进一步把它变成就地操作 —— 直接在画布上挑物料并标记, 不跳页。
       -->
       <div v-else class="byproduct-empty" data-testid="byproduct-material-empty">
-        物料档案里还没有标记为副产的物料。
+        {{ t('production.workflow_ui.byproduct_empty_text') }}
         <el-button
           text
           type="primary"
           size="small"
           data-testid="byproduct-quick-mark"
           @click="emit('quickMarkByproduct')"
-        >就地标记一个 →</el-button>
+        >{{ t('production.workflow_ui.byproduct_quick_mark_btn') }}</el-button>
       </div>
     </template>
 
@@ -258,7 +258,7 @@
         :loading="bomStatusActivating"
         data-testid="bom-status-bubble-activate"
         @click.stop="emit('activateBomDraft')"
-      >生效</el-button>
+      >{{ t('production.workflow_ui.activate') }}</el-button>
     </div>
 
     <div v-if="kind !== 'FINISHED_GOOD' && canWrite" class="node-actions nodrag">
@@ -268,8 +268,8 @@
         size="small"
         data-testid="change-raw-material"
         @click="rawBindingEditing = true"
-      >更换原料</el-button>
-      <el-button size="small" text type="primary" @click="emit('addNext')">+ 后续工序</el-button>
+      >{{ t('production.workflow_ui.change_raw_material') }}</el-button>
+      <el-button size="small" text type="primary" @click="emit('addNext')">{{ t('production.workflow_ui.add_next_process') }}</el-button>
     </div>
   </div>
 </template>
@@ -469,7 +469,9 @@ const otherRawOptions = computed(() => rawCandidateOptions.value
   .filter((option) => !bomRawMaterialIdSet.value.has(option.id)));
 // BOM 为空时不硬禁选其它原料 (fool-proof-design Rule 5: 不留死胡同)，只是不再
 // 有"其它"和"BOM"的区分，组名相应改成「全部原料」避免暗示一个空的 BOM 分组。
-const otherRawGroupLabel = computed(() => (bomRawOptions.value.length > 0 ? '其它原料' : '全部原料'));
+const otherRawGroupLabel = computed(() => (bomRawOptions.value.length > 0
+  ? t('production.workflow_ui.other_raw_group')
+  : t('production.workflow_ui.all_raw_group')));
 
 const bomRawFilter = usePinyinFilter(() => bomRawOptions.value, (option) => [option.name, option.code]);
 const otherRawFilter = usePinyinFilter(() => otherRawOptions.value, (option) => [option.name, option.code]);
@@ -502,13 +504,13 @@ const isRework = computed(() => props.data?.isRework === true);
 const isDefective = computed(() => props.data?.isDefective === true);
 
 const kindLabel = computed(() => (isRework.value
-  ? '回料 Cell'
+  ? t('production.workflow_ui.cell_kind_rework')
   : isDefective.value
-    ? '不良品 Cell'
-    : isByproduct.value ? '副产 Cell' : {
-      RAW_MATERIAL: '原料 Cell',
-      SEMI_FINISHED: '半成品 Cell',
-      FINISHED_GOOD: '成品 Cell',
+    ? t('production.workflow_ui.cell_kind_defective')
+    : isByproduct.value ? t('production.workflow_ui.cell_kind_byproduct') : {
+      RAW_MATERIAL: t('production.workflow_ui.cell_kind_raw'),
+      SEMI_FINISHED: t('production.workflow_ui.cell_kind_semi'),
+      FINISHED_GOOD: t('production.workflow_ui.cell_kind_finished'),
     }[props.kind]));
 
 const kindMark = computed(() => (isRework.value

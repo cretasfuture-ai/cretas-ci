@@ -32,33 +32,33 @@
       v-if="canWrite"
       type="button"
       class="cell-delete nodrag"
-      title="删除此工序 Cell"
+      :title="t('production.workflow_ui.delete_process_title')"
       data-testid="delete-process-cell"
       @click.stop="emit('delete')"
-    >✕ 删除</button>
+    >{{ t('production.workflow_ui.delete_btn') }}</button>
 
     <div class="process-heading">
       <span class="step-mark">序</span>
       <div>
-        <div class="eyebrow">工序 Cell</div>
+        <div class="eyebrow">{{ t('production.workflow_ui.process_eyebrow') }}</div>
         <div class="process-name">{{ data.processName }}</div>
       </div>
       <button
         v-if="canWrite"
         type="button"
         class="quick-edit-process nodrag"
-        title="快捷编辑工序"
-        aria-label="快捷编辑工序"
+        :title="t('production.workflow_ui.dlg_quick_edit_proc')"
+        :aria-label="t('production.workflow_ui.dlg_quick_edit_proc')"
         data-testid="quick-edit-process"
         @click.stop="emit('editProcess')"
-      >编辑工序</button>
+      >{{ t('production.workflow_ui.edit_process') }}</button>
     </div>
 
     <div class="system-inference" data-testid="system-inference">
       <span class="system-inference-badge">
-        可报工接口 · {{ inputPorts.length }} 个投入 · {{ outputPorts.length }} 个产出
+        {{ t('production.workflow_ui.reportable_ports', { inputs: inputPorts.length, outputs: outputPorts.length }) }}
       </span>
-      <el-tooltip placement="right" content="正式报工时按实际情况选择，投入和产出至少各一项">
+      <el-tooltip placement="right" :content="t('production.workflow_ui.reporting_help')">
         <span class="io-help-mark nodrag" data-testid="reporting-help">?</span>
       </el-tooltip>
     </div>
@@ -66,13 +66,13 @@
     <section class="port-section">
       <div class="section-title">
         <span class="section-label">
-          投入物料
+          {{ t('production.workflow_ui.input_materials') }}
           <el-tooltip
             placement="right"
-            :content="'Workflow 只声明可投入物料；主料和替代料由生产计划固定的 BOM 自动限定。'"
+            :content="t('production.workflow_ui.input_help')"
           ><span class="io-help-mark nodrag" data-testid="input-help">?</span></el-tooltip>
         </span>
-        <el-button v-if="canWrite && allowAddInput" text size="small" type="primary" class="nodrag" @click="emit('addInput')">+ 来源 Cell（合流）</el-button>
+        <el-button v-if="canWrite && allowAddInput" text size="small" type="primary" class="nodrag" @click="emit('addInput')">{{ t('production.workflow_ui.add_source_merge') }}</el-button>
       </div>
       <!--
         🔴 说明文字收进小问号(owner 2026-09-01:「工序里面的文字稍微节俭一点, 要不然
@@ -83,7 +83,7 @@
       <div v-for="port in inputPorts" :key="port.id" class="port-row" :class="{ 'is-check-target': checkPortId === port.id }">
         <el-input
           class="nodrag"
-          :model-value="port.materialName || '由上游 Cell 自动带入'"
+          :model-value="port.materialName || t('production.workflow_ui.auto_from_upstream')"
           readonly
           size="small"
         />
@@ -92,7 +92,7 @@
         <el-tooltip
           v-if="inputPorts.length > 1"
           placement="top"
-          content="主原料份额(%)。填 30/70 后, 领料与报工时填任一原料的量, 其余按比例自动跳。留空=不参与推算"
+          :content="t('production.workflow_ui.input_share_tip')"
         >
           <!-- 原生 input 而不是 el-input-number: 画布上有一道闸「ElInputNumber 必须为 0 个」
                守的是「这里不录投入产出数量」; 份额不是数量, 但用同一个组件会让那道闸失去意义。 -->
@@ -101,9 +101,9 @@
             type="text"
             inputmode="decimal"
             :value="port.inputShareRatio ?? ''"
-            placeholder="份额%"
+            :placeholder="t('production.workflow_ui.share_ph')"
             data-testid="input-share"
-            :aria-label="`${port.materialName || '投入'} 份额%`"
+            :aria-label="t('production.workflow_ui.share_aria', { name: port.materialName || t('production.workflow_ui.input_fallback') })"
             @change="onShareInput(port.id, $event)"
           />
         </el-tooltip>
@@ -112,22 +112,22 @@
       <div v-if="inputShareWarning" class="share-warning" data-testid="input-share-warning">{{ inputShareWarning }}</div>
       <!-- 食品 DAG 缺口 14: 时限挂在投入上, 字段多, 进抽屉配; 只读用户也能进去看。 -->
       <div v-if="inputPorts.length > 0" class="cost-allocation-row" data-testid="time-limit-row">
-        <span class="cost-allocation-label">工序时限</span>
+        <span class="cost-allocation-label">{{ t('production.workflow_ui.time_limit') }}</span>
         <span class="time-limit-summary" data-testid="time-limit-summary">{{ timeLimitSummary }}</span>
         <button
           type="button"
           class="nodrag time-limit-config"
           data-testid="time-limit-config"
           @click.stop="emit('configureTimeLimit')"
-        >{{ canWrite ? '配置' : '查看' }}</button>
+        >{{ canWrite ? t('production.workflow_ui.configure') : t('production.workflow_ui.view') }}</button>
       </div>
     </section>
 
     <section class="port-section output-section">
       <div class="section-title">
         <span class="section-label">
-          产出物料
-          <el-tooltip placement="right" :content="OUTPUT_HELP">
+          {{ t('production.workflow_ui.output_materials') }}
+          <el-tooltip placement="right" :content="outputHelp">
             <span class="io-help-mark nodrag" data-testid="output-help">?</span>
           </el-tooltip>
         </span>
@@ -139,22 +139,22 @@
             class="nodrag"
             data-testid="add-output-inline"
             @click.stop="emit('addOutput')"
-          >+ 产出 Cell（分流）</el-button>
+          >{{ t('production.workflow_ui.add_output_split') }}</el-button>
         </span>
       </div>
       <!-- 食品 DAG 缺口 10: 多产出才谈得上分摊。按重量 = 现状(默认); 固定比例随工艺版本冻结, 报工时自动带出。 -->
       <div v-if="outputPorts.length > 1" class="cost-allocation-row" data-testid="cost-allocation-method">
-        <span class="cost-allocation-label">成本分摊</span>
+        <span class="cost-allocation-label">{{ t('production.workflow_ui.cost_allocation') }}</span>
         <select
           class="nodrag cost-allocation-select"
           :value="costAllocationMethod"
           :disabled="!canWrite"
-          aria-label="成本分摊方式"
+          :aria-label="t('production.workflow_ui.cost_allocation_aria')"
           data-testid="cost-allocation-method-select"
           @change="onCostAllocationMethod($event)"
         >
-          <option value="WEIGHT">按重量</option>
-          <option value="FIXED_RATIO">固定比例</option>
+          <option value="WEIGHT">{{ t('production.workflow_ui.cost_by_weight') }}</option>
+          <option value="FIXED_RATIO">{{ t('production.workflow_ui.cost_fixed_ratio') }}</option>
         </select>
       </div>
       <div v-for="port in outputPorts" :key="port.id" class="output-entry">
@@ -166,7 +166,7 @@
             :semi-options="semiOptions"
             :finished-options="finishedOptions"
             :disabled="!canWrite"
-            placeholder="选择或现场创建产出 SKU"
+            :placeholder="t('production.workflow_ui.select_output_sku_ph')"
             @change="(skuId) => emit('selectOutput', port.id, skuId)"
           />
           <span class="unit-chip" data-testid="output-unit-chip">{{ unitLabel(port.unit) }}</span>
@@ -177,9 +177,9 @@
             inputmode="decimal"
             :value="port.fixedCostShare ?? ''"
             :disabled="!canWrite"
-            placeholder="占比%"
+            :placeholder="t('production.workflow_ui.ratio_ph')"
             data-testid="output-fixed-cost-share"
-            :aria-label="`${port.materialName || '产出'} 成本占比%`"
+            :aria-label="t('production.workflow_ui.cost_ratio_aria', { name: port.materialName || t('production.workflow_ui.output_fallback') })"
             @change="onFixedShareInput(port.id, $event)"
           />
           <!--
@@ -194,8 +194,8 @@
             v-if="canWrite"
             type="button"
             class="port-remove nodrag"
-            :title="`移除产出「${port.materialName || '未命名'}」`"
-            :aria-label="`移除产出 ${port.materialName || '未命名'}`"
+            :title="t('production.workflow_ui.remove_output_title', { name: port.materialName || t('production.workflow_ui.unnamed') })"
+            :aria-label="t('production.workflow_ui.remove_output_aria', { name: port.materialName || t('production.workflow_ui.unnamed') })"
             data-testid="remove-output-port"
             @click.stop="emit('removeOutput', port.id)"
           >✕</button>
@@ -205,17 +205,17 @@
     </section>
 
     <section class="unit-rule-section">
-      <div class="section-title"><span>单位关系</span></div>
+      <div class="section-title"><span>{{ t('production.workflow_ui.unit_relations') }}</span></div>
       <div class="unit-only-summary" data-testid="unit-only-summary">
         <strong>{{ unitRelationshipSummary }}</strong>
-        <el-tooltip placement="right" :content="UNIT_HELP">
+        <el-tooltip placement="right" :content="unitHelp">
           <span class="io-help-mark nodrag" data-testid="unit-help">?</span>
         </el-tooltip>
         <small
           v-if="primaryOutputSpecification"
-          :title="`成品 SKU 规格：${primaryOutputSpecification}，计划、报工与结单需要折算时自动使用。`"
+          :title="t('production.workflow_ui.spec_title', { spec: primaryOutputSpecification })"
         >
-          规格 {{ primaryOutputSpecification }}
+          {{ t('production.workflow_ui.spec_label', { spec: primaryOutputSpecification }) }}
         </small>
       </div>
       <div class="unit-relationship-list" data-testid="unit-relationship-list">
@@ -226,20 +226,20 @@
           :class="{ 'is-long-name': isLongMaterialName(port.materialName) }"
         >
           <div class="unit-port-name">
-            <el-tag size="small" type="info">投入{{ index + 1 }}</el-tag>
-            <span>{{ port.materialName || `投入 ${index + 1}` }}</span>
+            <el-tag size="small" type="info">{{ t('production.workflow_ui.input_tag', { n: index + 1 }) }}</el-tag>
+            <span>{{ port.materialName || t('production.workflow_ui.input_name_fallback', { n: index + 1 }) }}</span>
           </div>
           <div class="unit-flow-chip" data-testid="unit-flow-input">
-            {{ unitLabel(port.unit) }}投入 <span>→</span> {{ unitLabel(primaryOutput?.unit) }}产出
+            {{ t('production.workflow_ui.unit_flow_in', { unit: unitLabel(port.unit) }) }} <span>→</span> {{ t('production.workflow_ui.unit_flow_out', { unit: unitLabel(primaryOutput?.unit) }) }}
           </div>
         </div>
         <div v-for="(port, index) in outputPorts" :key="`unit:${port.id}`" class="unit-relationship-row">
           <div class="unit-port-name">
-            <el-tag size="small" type="success">产出{{ index + 1 }}</el-tag>
-            <span>{{ port.materialName || `产出 ${index + 1}` }}</span>
+            <el-tag size="small" type="success">{{ t('production.workflow_ui.output_tag', { n: index + 1 }) }}</el-tag>
+            <span>{{ port.materialName || t('production.workflow_ui.output_name_fallback', { n: index + 1 }) }}</span>
           </div>
           <div class="unit-flow-chip" data-testid="unit-flow-output">
-            报工单位：{{ unitLabel(port.unit) }}
+            {{ t('production.workflow_ui.reporting_unit', { unit: unitLabel(port.unit) }) }}
           </div>
         </div>
       </div>
@@ -260,8 +260,8 @@
         class="nodrag special-output-add"
         data-testid="add-special-output"
         @click.stop="emit('addSpecialOutput')"
-      >+ 添加特殊产出</el-button>
-      <span class="special-output-hint">副产 / 不良品 / 回料产出</span>
+      >{{ t('production.workflow_ui.add_special_output') }}</el-button>
+      <span class="special-output-hint">{{ t('production.workflow_ui.special_output_hint') }}</span>
     </div>
 
     <!--
@@ -271,7 +271,7 @@
       这里是配对的**另一半**：回料 Cell 上有 R1，允许它回投的工序上也有 R1。
     -->
     <div v-if="reworkPairs.length > 0" class="rework-pair-row nodrag" data-testid="rework-pair-row">
-      <span class="rework-pair-row__label">可接回料</span>
+      <span class="rework-pair-row__label">{{ t('production.workflow_ui.rework_pairs_label') }}</span>
       <!--
         可点 —— 原型里 `.pair-chip` 是 `cursor:pointer`。点一下钉住这一对:
         画布压暗，只留这道工序和那块回料，并在**远端**打上信标。
@@ -286,7 +286,7 @@
         :class="{ 'is-active': activePairLabel === pair.label }"
         :style="{ background: pair.color }"
         :aria-pressed="activePairLabel === pair.label"
-        :title="`${pair.label} 回料可回投到本工序 —— 点一下在画布上定位它`"
+        :title="t('production.workflow_ui.rework_pair_title', { label: pair.label })"
         :data-testid="`rework-pair-${pair.label}`"
         @click.stop="emit('togglePair', pair.reworkNodeId)"
       >{{ pair.label }}</button>
@@ -304,9 +304,9 @@
       data-testid="pending-section"
     >
       <div class="section-title">
-        <span class="section-label">控制点（CCP）、工艺参数与待确认</span>
-        <span v-if="pendingTotal > 0" class="pending-badge" data-testid="pending-badge">待确认 {{ pendingTotal }}</span>
-        <span v-else class="pending-ok" data-testid="pending-ok">已齐全</span>
+        <span class="section-label">{{ t('production.workflow_ui.ccp_section_title') }}</span>
+        <span v-if="pendingTotal > 0" class="pending-badge" data-testid="pending-badge">{{ t('production.workflow_ui.pending_count', { count: pendingTotal }) }}</span>
+        <span v-else class="pending-ok" data-testid="pending-ok">{{ t('production.workflow_ui.pending_ok') }}</span>
       </div>
       <div v-for="(point, index) in ccpList" :key="point.id || index" class="ccp-row" data-testid="ccp-row">
         <div class="ccp-name">{{ point.name }}</div>
@@ -316,11 +316,11 @@
           :value="point.hazardType ?? ''"
           :disabled="!canWrite"
           data-testid="ccp-hazard"
-          aria-label="危害类型"
+          :aria-label="t('production.workflow_ui.hazard_type')"
           @change="onCcpHazard(index, $event)"
         >
-          <option value="">危害类型 待确认</option>
-          <option v-for="type in CCP_HAZARD_TYPES" :key="type" :value="type">{{ CCP_HAZARD_LABELS[type] }}</option>
+          <option value="">{{ t('production.workflow_ui.hazard_pending') }}</option>
+          <option v-for="type in CCP_HAZARD_TYPES" :key="type" :value="type">{{ t(`production.workflow_ui.hazard_${type}`) }}</option>
         </select>
         <input
           class="ccp-field ccp-num"
@@ -329,9 +329,9 @@
           inputmode="decimal"
           :value="point.criticalLimitMin ?? ''"
           :disabled="!canWrite"
-          placeholder="下限 待确认"
+          :placeholder="t('production.workflow_ui.min_pending')"
           data-testid="ccp-min"
-          aria-label="下限"
+          :aria-label="t('production.workflow_ui.min_label')"
           @change="onCcpNumber(index, 'criticalLimitMin', $event)"
         />
         <input
@@ -341,9 +341,9 @@
           inputmode="decimal"
           :value="point.criticalLimitMax ?? ''"
           :disabled="!canWrite"
-          placeholder="上限 待确认"
+          :placeholder="t('production.workflow_ui.max_pending')"
           data-testid="ccp-max"
-          aria-label="上限"
+          :aria-label="t('production.workflow_ui.max_label')"
           @change="onCcpNumber(index, 'criticalLimitMax', $event)"
         />
         <input
@@ -352,12 +352,12 @@
           type="text"
           :value="point.unit ?? ''"
           :disabled="!canWrite"
-          placeholder="单位 待确认"
+          :placeholder="t('production.workflow_ui.unit_pending_ph')"
           data-testid="ccp-unit"
-          aria-label="单位"
+          :aria-label="t('production.workflow_ui.unit_label')"
           @change="onCcpUnit(index, $event)"
         />
-        <div v-if="ccpLimitsContradict(point)" class="ccp-error" data-testid="ccp-contradict">下限不能大于上限</div>
+        <div v-if="ccpLimitsContradict(point)" class="ccp-error" data-testid="ccp-contradict">{{ t('production.workflow_ui.min_gt_max') }}</div>
       </div>
       <div v-for="(param, index) in paramList" :key="param.id || index" class="ccp-row" data-testid="param-row">
         <div class="ccp-name">{{ param.label }}</div>
@@ -368,9 +368,9 @@
           inputmode="decimal"
           :value="param.min ?? ''"
           :disabled="!canWrite"
-          placeholder="下限 待确认"
+          :placeholder="t('production.workflow_ui.min_pending')"
           data-testid="param-min"
-          aria-label="下限"
+          :aria-label="t('production.workflow_ui.min_label')"
           @change="onParamNumber(index, 'min', $event)"
         />
         <input
@@ -380,9 +380,9 @@
           inputmode="decimal"
           :value="param.max ?? ''"
           :disabled="!canWrite"
-          placeholder="上限 待确认"
+          :placeholder="t('production.workflow_ui.max_pending')"
           data-testid="param-max"
-          aria-label="上限"
+          :aria-label="t('production.workflow_ui.max_label')"
           @change="onParamNumber(index, 'max', $event)"
         />
         <input
@@ -391,9 +391,9 @@
           inputmode="decimal"
           :value="param.standardValue ?? ''"
           :disabled="!canWrite"
-          placeholder="标准值（可选）"
+          :placeholder="t('production.workflow_ui.standard_optional')"
           data-testid="param-standard"
-          aria-label="标准值"
+          :aria-label="t('production.workflow_ui.standard_label')"
           @change="onParamNumber(index, 'standardValue', $event)"
         />
         <input
@@ -402,9 +402,9 @@
           type="text"
           :value="param.unit ?? ''"
           :disabled="!canWrite"
-          placeholder="单位 待确认"
+          :placeholder="t('production.workflow_ui.unit_pending_ph')"
           data-testid="param-unit"
-          aria-label="单位"
+          :aria-label="t('production.workflow_ui.unit_label')"
           @change="onParamUnit(index, $event)"
         />
         <div v-if="processParamContradiction(param)" class="ccp-error" data-testid="param-contradict">{{ processParamContradiction(param) }}</div>
@@ -417,18 +417,18 @@
           class="pending-confirm nodrag"
           data-testid="pending-confirm"
           @click.stop="confirmPending(item.code)"
-        >已核对</button>
+        >{{ t('production.workflow_ui.verified_btn') }}</button>
       </div>
     </section>
 
     <div class="reporting-row nodrag">
-      <span>本道是否报工</span>
+      <span>{{ t('production.workflow_ui.reporting_required') }}</span>
       <el-switch
         :model-value="data.reportingRequired"
         :disabled="!canWrite"
         inline-prompt
-        active-text="报工"
-        inactive-text="免报"
+        :active-text="t('production.workflow_ui.report_yes')"
+        :inactive-text="t('production.workflow_ui.report_no')"
         size="small"
         @change="(value: boolean) => emit('update', { reportingRequired: value })"
       />
@@ -439,6 +439,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Handle, Position } from '@vue-flow/core';
+import { useT } from '@/i18n-pilot/useT';
 import { AUX_OVERLAY_TARGET_HANDLE } from './bomOverlay';
 import WorkflowSkuPicker, { type WorkflowSkuPickerOption } from './WorkflowSkuPicker.vue';
 import { workflowDisplayUnit, workflowSkuSpecificationEquation } from './workflowUnits';
@@ -461,6 +462,7 @@ import {
 } from './workflowPendingConfirmations';
 import type { ProcessNodeData } from './types';
 
+const { t } = useT();
 const props = withDefaults(defineProps<{
   /** 允许回投到本工序的回料 R 角标（同色配对，见模板里的说明）。 */
   reworkPairs?: Array<{ label: string; color: string; reworkNodeId: string }>;
@@ -484,11 +486,8 @@ const isValidConnectTarget = computed(() => props.connectingFromKind === 'MATERI
 const isConnectDimmed = computed(() => !!props.connectingFromKind && !isValidConnectTarget.value);
 
 /** 收进问号里的两段长说明。⛔ 不要塞回模板 —— 它们是 cell 变高的主因。 */
-const OUTPUT_HELP = '这里不配置产出关系、主副角色或固定比例；每次报工填写本次实际产出的 SKU 和数量。'
-  + '副产同理——只在这里指定它是哪个 SKU，产出多少在报工时填。'
-  + '回料同理——标记为回料的产出会保留在报工选项里，供操作员登记退回复投的数量。';
-const UNIT_HELP = '这里只约定各物料的报工单位，不预设投入产出数量；'
-  + '实际投入、实际产出和出成率以正式报工为准。';
+const outputHelp = computed(() => t('production.workflow_ui.output_help'));
+const unitHelp = computed(() => t('production.workflow_ui.unit_help'));
 
 const emit = defineEmits<{
   update: [patch: Partial<ProcessNodeData>];
@@ -527,7 +526,9 @@ const inputPorts = computed(() => props.data.ports.filter((port) => port.directi
 const inputShareWarning = computed(() => shareSumWarning(inputPorts.value.map((p) => p.inputShareRatio)));
 const timeLimitSummary = computed(() => {
   const limited = inputPorts.value.filter((port) => port.timeLimit).length;
-  return limited > 0 ? `已配 ${limited} / ${inputPorts.value.length}` : '不限时';
+  return limited > 0
+    ? t('production.workflow_ui.time_limit_configured', { count: limited, total: inputPorts.value.length })
+    : t('production.workflow_ui.time_limit_none');
 });
 /** 只改这一条端口的份额, 其余端口原样; 通过统一的 update 出口回写(会进 nodesJson ⇒ 发布时成为新修订)。 */
 function onShareInput(portId: string, event: Event): void {
@@ -610,7 +611,10 @@ const unitRelationshipSummary = computed(() => {
   const outputUnits = [...new Set(outputPorts.value.map((port) => unitLabel(port.unit)).filter(Boolean))];
   const inputLabel = inputUnits.length === 1 ? inputUnits[0] : inputUnits.join(' / ');
   const outputLabel = outputUnits.length === 1 ? outputUnits[0] : outputUnits.join(' / ');
-  return `投入单位：${inputLabel || '待绑定'} · 产出单位：${outputLabel || '待绑定'}`;
+  return t('production.workflow_ui.unit_summary', {
+    input: inputLabel || t('production.workflow_ui.unit_pending'),
+    output: outputLabel || t('production.workflow_ui.unit_pending'),
+  });
 });
 const primaryOutputSpecification = computed(() => {
   const port = primaryOutput.value;

@@ -79,7 +79,7 @@ async function loadFactoryNetwork() {
         selectedFactoryId.value = ownFactoryId.value;
       }
     } else if (resp.success === false) {
-      ElMessage.error(resp.message || '加载工厂列表失败');
+      ElMessage.error(resp.message || tAging('warehouse.byWarehouse.err.loadFactories'));
     }
   } catch (e) {
     console.error('加载工厂网络失败:', e);
@@ -121,7 +121,7 @@ async function loadWarehouses(factoryId: string, isCurrentFactory: () => boolean
         warehouseOptions.value[0];
       selectedWarehouseId.value = defaultWh ? defaultWh.id : '';
     } else if (resp.success === false) {
-      ElMessage.error(resp.message || '加载仓库列表失败');
+      ElMessage.error(resp.message || tAging('warehouse.byWarehouse.err.loadWarehouses'));
       warehouseOptions.value = [];
       selectedWarehouseId.value = '';
     }
@@ -305,18 +305,18 @@ async function loadInventory() {
         || !Array.isArray(resp.data.materials) || !Array.isArray(resp.data.products)
         || !isCompleteInventory(resp.data.materials, resp.data.materialCount)
         || !isCompleteInventory(resp.data.products, resp.data.productCount)) {
-        throw new Error('库存响应范围不一致或批次数据不完整，无法显示仓库汇总，请刷新重试');
+        throw new Error(tAging('warehouse.byWarehouse.err.incomplete'));
       }
       stockNotices.value = heldBatches(resp);
       data.value = resp.data;
     } else if (resp.success === false) {
-      inventoryError.value = resp.message || '查询库存失败';
-      ElMessage.error(resp.message || '查询库存失败');
+      inventoryError.value = resp.message || tAging('warehouse.byWarehouse.err.query');
+      ElMessage.error(resp.message || tAging('warehouse.byWarehouse.err.query'));
       data.value = null;
     }
   } catch (e) {
     if (!isCurrentRequest()) return;
-    inventoryError.value = e instanceof Error ? e.message : '查询库存失败';
+    inventoryError.value = e instanceof Error ? e.message : tAging('warehouse.byWarehouse.err.query');
     console.error('查询库存失败:', e);
     data.value = null;
   } finally {
@@ -362,27 +362,27 @@ function getExpireDateClass(row: { expireDate?: string; expirationDate?: string;
   return '';
 }
 
-const STATUS_MAP: Record<string, { text: string; type: '' | 'success' | 'info' | 'warning' | 'danger' }> = {
-  AVAILABLE: { text: '可用', type: 'success' },
-  IN_STOCK: { text: '库存中', type: 'success' },
-  FRESH: { text: '鲜品', type: '' },
-  FROZEN: { text: '冻品', type: 'info' },
-  RESERVED: { text: '已预留', type: 'warning' },
-  INSPECTING: { text: '质检中', type: 'warning' },
-  DEPLETED: { text: '已耗尽', type: 'info' },
-  USED_UP: { text: '已用完', type: 'info' },
-  EXPIRED: { text: '已过期', type: 'danger' },
-  SCRAPPED: { text: '已报废', type: 'danger' },
+const STATUS_TYPES: Record<string, '' | 'success' | 'info' | 'warning' | 'danger'> = {
+  AVAILABLE: 'success',
+  IN_STOCK: 'success',
+  FRESH: '',
+  FROZEN: 'info',
+  RESERVED: 'warning',
+  INSPECTING: 'warning',
+  DEPLETED: 'info',
+  USED_UP: 'info',
+  EXPIRED: 'danger',
+  SCRAPPED: 'danger',
 };
 
 function getStatusType(status?: string) {
   if (!status) return 'info' as const;
-  return STATUS_MAP[status]?.type ?? 'info';
+  return STATUS_TYPES[status] ?? 'info';
 }
 
 function getStatusText(status?: string) {
   if (!status) return '-';
-  return STATUS_MAP[status]?.text ?? status;
+  return status in STATUS_TYPES ? tAging(`warehouse.byWarehouse.status.${status}`) : status;
 }
 
 // 可用数量 (成品: produced - shipped - 抽样消耗 - reserved)
@@ -437,20 +437,25 @@ function getMaterialAvailableQty(row: MaterialBatchRow): number | null {
 // 与 procurement/orders/materialDropdownEmptyState.ts (#459) 同一判定顺序:
 // 先看这一类批次总数(与搜索词无关), 再看有没有搜索词。
 
+function localizedEmptyText(kind: 'materials' | 'products', totalCount: number): string {
+  const result = resolveWarehouseInventoryEmpty({ totalCount, query: keywordFilter.value, kind });
+  const kindLabel = tAging(`warehouse.byWarehouse.empty.kind.${kind}`);
+  if (result.state === 'warehouse-empty') {
+    return tAging('warehouse.byWarehouse.empty.warehouseEmpty', { kind: kindLabel });
+  }
+  const query = keywordFilter.value.trim();
+  const total = Number(totalCount) || 0;
+  return query
+    ? tAging('warehouse.byWarehouse.empty.noMatchWithQuery', { kind: kindLabel, query, total })
+    : tAging('warehouse.byWarehouse.empty.noMatch', { kind: kindLabel, total });
+}
+
 const materialEmptyText = computed<string>(() =>
-  resolveWarehouseInventoryEmpty({
-    totalCount: data.value?.materialCount ?? 0,
-    query: keywordFilter.value,
-    kind: 'materials',
-  }).text,
+  localizedEmptyText('materials', data.value?.materialCount ?? 0),
 );
 
 const productEmptyText = computed<string>(() =>
-  resolveWarehouseInventoryEmpty({
-    totalCount: data.value?.productCount ?? 0,
-    query: keywordFilter.value,
-    kind: 'products',
-  }).text,
+  localizedEmptyText('products', data.value?.productCount ?? 0),
 );
 
 // ==================== 联动 watch ====================
@@ -521,17 +526,17 @@ onMounted(async () => {
     <el-card class="filter-card" shadow="never">
       <template #header>
         <div class="card-header">
-          <span class="page-title">分仓库存查询</span>
-          <span class="hint">按工厂 × 仓库查看当前快照</span>
+          <span class="page-title">{{ tAging('warehouse.byWarehouse.title') }}</span>
+          <span class="hint">{{ tAging('warehouse.byWarehouse.subtitle') }}</span>
         </div>
       </template>
       <div class="filter-row">
         <div class="filter-item">
-          <label>工厂:</label>
+          <label>{{ tAging('warehouse.byWarehouse.factory') }}</label>
           <el-select
             v-model="selectedFactoryId"
             :loading="factoryLoading"
-            placeholder="选择工厂"
+            :placeholder="tAging('warehouse.byWarehouse.selectFactory')"
             style="width: 220px"
             filterable
           >
@@ -548,13 +553,13 @@ onMounted(async () => {
         </div>
 
         <div class="filter-item">
-          <label>仓库:</label>
+          <label>{{ tAging('warehouse.byWarehouse.warehouse') }}</label>
           <el-select
             v-model="selectedWarehouseId"
             :loading="warehouseLoading"
             @change="handleWarehouseChange"
             :disabled="!selectedFactoryId"
-            placeholder="选择仓库"
+            :placeholder="tAging('warehouse.byWarehouse.selectWarehouse')"
             style="width: 220px"
           >
             <el-option
@@ -567,24 +572,24 @@ onMounted(async () => {
         </div>
 
         <div class="filter-item">
-          <label>搜索:</label>
+          <label>{{ tAging('warehouse.byWarehouse.search') }}</label>
           <el-input
             v-model="keywordFilter"
-            placeholder="批次号 / 物料编码 / 物料名称"
+            :placeholder="tAging('warehouse.byWarehouse.searchPlaceholder')"
             :prefix-icon="Search"
             clearable
             style="width: 240px"
           />
         </div>
 
-        <el-button :icon="Refresh" @click="handleRefresh">刷新</el-button>
+        <el-button :icon="Refresh" @click="handleRefresh">{{ tAging('warehouse.byWarehouse.refresh') }}</el-button>
       </div>
     </el-card>
 
     <el-card v-if="data" class="summary-card" shadow="never">
       <div class="summary-row">
         <div class="summary-item">
-          <div class="summary-label">当前选择</div>
+          <div class="summary-label">{{ tAging('warehouse.byWarehouse.currentSelection') }}</div>
           <div class="summary-value">
             <strong>{{ data.factoryId }}</strong>
             <span class="separator">/</span>
@@ -593,11 +598,11 @@ onMounted(async () => {
           </div>
         </div>
         <div class="summary-item">
-          <div class="summary-label">原料批次</div>
+          <div class="summary-label">{{ tAging('warehouse.byWarehouse.materialBatches') }}</div>
           <div class="summary-value strong-blue">{{ data.materialCount }}</div>
         </div>
         <div class="summary-item">
-          <div class="summary-label">成品批次</div>
+          <div class="summary-label">{{ tAging('warehouse.byWarehouse.productBatches') }}</div>
           <div class="summary-value strong-green">{{ data.productCount }}</div>
         </div>
       </div>
@@ -606,34 +611,34 @@ onMounted(async () => {
     <el-card class="result-card" shadow="never">
       <el-alert v-if="inventoryError" :title="inventoryError" type="error" :closable="false" show-icon />
       <div v-if="activeTab !== 'overview'" class="view-controls">
-        <el-radio-group v-model="viewMode" aria-label="库存展示方式">
-          <el-radio-button value="summary">按物品汇总</el-radio-button>
-          <el-radio-button value="batches">批次明细</el-radio-button>
+        <el-radio-group v-model="viewMode" :aria-label="tAging('warehouse.byWarehouse.displayModeAria')">
+          <el-radio-button value="summary">{{ tAging('warehouse.byWarehouse.modeSummary') }}</el-radio-button>
+          <el-radio-button value="batches">{{ tAging('warehouse.byWarehouse.modeBatches') }}</el-radio-button>
         </el-radio-group>
         <el-button v-if="activeTab === 'products' && viewMode === 'summary'" :icon="Download"
           data-testid="finished-summary-export" :disabled="!canExportFinishedSummary" :loading="exporting"
           @click="exportFinishedSummary">{{ t('warehouse.finishedSummaryExport.action') }}</el-button>
       </div>
       <template v-if="viewMode === 'summary' && activeTab !== 'overview' && data">
-        <p class="hint">当前仓库全部批次，按筛选结果汇总；不同物品、单位与状态分别列出。原料余量扣除在途消耗，成品余量扣除预留；余量不代表质量放行。未提供的成本估值显示“—”。</p>
+        <p class="hint">{{ tAging('warehouse.byWarehouse.summaryHint') }}</p>
         <el-table :data="aggregateRows" :empty-text="activeTab === 'products' ? productEmptyText : materialEmptyText" border stripe data-testid="inventory-aggregate">
-          <el-table-column prop="code" label="物料编码" width="140" />
-          <el-table-column prop="name" label="物品名称" min-width="160" />
-          <el-table-column prop="itemId" label="物品ID" min-width="140" />
-          <el-table-column label="归属" min-width="150"><template #default="{ row }">{{ row.ownerCustomerId ? `客户 ${row.ownerCustomerId}` : stockLabel(row.ownership) }}</template></el-table-column>
-          <el-table-column prop="batchCount" label="批次数" width="90" />
-          <el-table-column label="账面合计" width="130"><template #default="{ row }">{{ row.quantity == null ? '—' : fmtQty(row.quantity) }}</template></el-table-column>
-          <el-table-column label="扣减后余量" width="130"><template #default="{ row }">{{ row.available == null ? '—' : fmtQty(row.available) }}</template></el-table-column>
-          <el-table-column label="单位" width="80"><template #default="{ row }">{{ localizedUnit(row.unit) || '—' }}</template></el-table-column>
-          <el-table-column label="状态" width="110"><template #default="{ row }">{{ activeTab === 'products' ? stockLabel(row.status) : getStatusText(row.status) }}
+          <el-table-column prop="code" :label="tAging('warehouse.byWarehouse.col.code')" width="140" />
+          <el-table-column prop="name" :label="tAging('warehouse.byWarehouse.col.itemName')" min-width="160" />
+          <el-table-column prop="itemId" :label="tAging('warehouse.byWarehouse.col.itemId')" min-width="140" />
+          <el-table-column :label="tAging('warehouse.byWarehouse.col.ownership')" min-width="150"><template #default="{ row }">{{ row.ownerCustomerId ? tAging('warehouse.byWarehouse.col.customerOwner', { id: row.ownerCustomerId }) : stockLabel(row.ownership) }}</template></el-table-column>
+          <el-table-column prop="batchCount" :label="tAging('warehouse.byWarehouse.col.batchCount')" width="90" />
+          <el-table-column :label="tAging('warehouse.byWarehouse.col.ledgerTotal')" width="130"><template #default="{ row }">{{ row.quantity == null ? '—' : fmtQty(row.quantity) }}</template></el-table-column>
+          <el-table-column :label="tAging('warehouse.byWarehouse.col.availableRemainder')" width="130"><template #default="{ row }">{{ row.available == null ? '—' : fmtQty(row.available) }}</template></el-table-column>
+          <el-table-column :label="tAging('warehouse.byWarehouse.col.unit')" width="80"><template #default="{ row }">{{ localizedUnit(row.unit) || '—' }}</template></el-table-column>
+          <el-table-column :label="tAging('warehouse.byWarehouse.col.status')" width="110"><template #default="{ row }">{{ activeTab === 'products' ? stockLabel(row.status) : getStatusText(row.status) }}
             <div v-if="activeTab === 'products'">{{ stockHelp(row.status) }}</div></template></el-table-column>
-          <el-table-column v-if="priceVisible" label="库存成本估值" width="140"><template #default="{ row }">{{ row.value == null ? '—' : formatAmount(row.value) }}</template></el-table-column>
+          <el-table-column v-if="priceVisible" :label="tAging('warehouse.byWarehouse.col.costValue')" width="140"><template #default="{ row }">{{ row.value == null ? '—' : formatAmount(row.value) }}</template></el-table-column>
         </el-table>
       </template>
       <el-tabs v-model="activeTab">
         <el-tab-pane name="materials">
           <template #label>
-            原料库存
+            {{ tAging('warehouse.byWarehouse.tab.materials') }}
             <span v-if="data" class="tab-count">({{ filteredMaterials.length }})</span>
           </template>
 
@@ -646,59 +651,59 @@ onMounted(async () => {
             border
             style="width: 100%"
           >
-            <el-table-column prop="batchNumber" label="批次号" width="180" show-overflow-tooltip />
-            <el-table-column prop="materialCode" label="物料编码" width="150" show-overflow-tooltip>
+            <el-table-column prop="batchNumber" :label="tAging('warehouse.byWarehouse.col.batchNumber')" width="180" show-overflow-tooltip />
+            <el-table-column prop="materialCode" :label="tAging('warehouse.byWarehouse.col.code')" width="150" show-overflow-tooltip>
               <template #default="{ row }">
                 {{ row.materialCode || '-' }}
               </template>
             </el-table-column>
-            <el-table-column prop="materialName" label="原料名称" min-width="160" show-overflow-tooltip />
+            <el-table-column prop="materialName" :label="tAging('warehouse.byWarehouse.col.materialName')" min-width="160" show-overflow-tooltip />
             <!-- 缺陷 A (2026-09-02): 「当前数量」拆成账面/可用两列, 各自标清口径,
                  ⛔ 不互相覆盖 —— 见脚本区 getMaterialLedgerQty / getMaterialAvailableQty 注释。 -->
-            <el-table-column label="账面数量" width="110" align="right">
+            <el-table-column :label="tAging('warehouse.byWarehouse.col.ledgerQty')" width="110" align="right">
               <template #header>
-                <el-tooltip content="收货量 − 已用 − 预留（不含报工在途尚未结单的预扣量）" placement="top">
-                  <span>账面数量</span>
+                <el-tooltip :content="tAging('warehouse.byWarehouse.col.ledgerQtyTip')" placement="top">
+                  <span>{{ tAging('warehouse.byWarehouse.col.ledgerQty') }}</span>
                 </el-tooltip>
               </template>
               <template #default="{ row }">
                 {{ getMaterialLedgerQty(row) ?? '-' }}
               </template>
             </el-table-column>
-            <el-table-column label="可用数量" width="110" align="right">
+            <el-table-column :label="tAging('warehouse.byWarehouse.col.availableQty')" width="110" align="right">
               <template #header>
-                <el-tooltip content="账面数量 − 报工在途未结单预扣量，即当前可投料量" placement="top">
-                  <span>可用数量</span>
+                <el-tooltip :content="tAging('warehouse.byWarehouse.col.availableQtyTip')" placement="top">
+                  <span>{{ tAging('warehouse.byWarehouse.col.availableQty') }}</span>
                 </el-tooltip>
               </template>
               <template #default="{ row }">
                 <strong>{{ getMaterialAvailableQty(row) ?? '-' }}</strong>
               </template>
             </el-table-column>
-            <el-table-column label="单位" width="80" align="center">
+            <el-table-column :label="tAging('warehouse.byWarehouse.col.unit')" width="80" align="center">
               <template #default="{ row }">
                 {{ localizedUnit(row.quantityUnit || row.unit) || '-' }}
               </template>
             </el-table-column>
-            <el-table-column label="仓库" width="150">
+            <el-table-column :label="tAging('warehouse.byWarehouse.col.warehouse')" width="150">
               <template #default="{ row }">
                 {{ warehouseDisplayName(row.warehouseName, row.warehouseCode) }}
                 <span class="muted" v-if="row.warehouseCode">({{ row.warehouseCode }})</span>
               </template>
             </el-table-column>
-            <el-table-column prop="storageLocation" label="存储位置" width="130" show-overflow-tooltip />
-            <el-table-column prop="supplierName" label="供应商" width="140" show-overflow-tooltip />
+            <el-table-column prop="storageLocation" :label="tAging('warehouse.byWarehouse.col.storageLocation')" width="130" show-overflow-tooltip />
+            <el-table-column prop="supplierName" :label="tAging('warehouse.byWarehouse.col.supplier')" width="140" show-overflow-tooltip />
             <el-table-column :label="t('warehouse.materialReceiptAge')" width="120" align="right">
               <template #default="{ row }"><span data-testid="receipt-age">{{ getReceiptAge(row.receiptDate) ?? '—' }}</span></template>
             </el-table-column>
-            <el-table-column label="过期日期" width="120">
+            <el-table-column :label="tAging('warehouse.byWarehouse.col.expireDate')" width="120">
               <template #default="{ row }">
                 <span :class="getExpireDateClass(row)">
                   {{ row.expireDate || row.expirationDate || row.expiryDate || '-' }}
                 </span>
               </template>
             </el-table-column>
-            <el-table-column label="状态" width="100" align="center">
+            <el-table-column :label="tAging('warehouse.byWarehouse.col.status')" width="100" align="center">
               <template #default="{ row }">
                 <el-tag :type="getStatusType(row.status)" size="small">{{ getStatusText(row.status) }}</el-tag>
               </template>
@@ -708,7 +713,7 @@ onMounted(async () => {
 
         <el-tab-pane name="products">
           <template #label>
-            成品库存
+            {{ tAging('warehouse.byWarehouse.tab.products') }}
             <span v-if="data" class="tab-count">({{ filteredProducts.length }})</span>
           </template>
 
@@ -721,51 +726,51 @@ onMounted(async () => {
             border
             style="width: 100%"
           >
-            <el-table-column prop="batchNumber" label="批次号" width="180" show-overflow-tooltip />
-            <el-table-column prop="productName" label="产品名称" min-width="160" show-overflow-tooltip />
+            <el-table-column prop="batchNumber" :label="tAging('warehouse.byWarehouse.col.batchNumber')" width="180" show-overflow-tooltip />
+            <el-table-column prop="productName" :label="tAging('warehouse.byWarehouse.col.productName')" min-width="160" show-overflow-tooltip />
             <el-table-column :label="tAging('warehouse.inventoryAging.warehouseDays')" width="134" align="right">
               <template #default="{ row }"><span data-testid="warehouse-age">{{ finishedGoodsAge(row.id, 'warehouseDate') }}</span></template>
             </el-table-column>
             <el-table-column :label="tAging('warehouse.inventoryAging.originalDays')" width="155" align="right">
               <template #default="{ row }"><span data-testid="original-age">{{ finishedGoodsAge(row.id, 'originalDate') }}</span></template>
             </el-table-column>
-            <el-table-column label="生产数量" width="110" align="right">
+            <el-table-column :label="tAging('warehouse.byWarehouse.col.producedQty')" width="110" align="right">
               <template #default="{ row }">
                 {{ row.producedQuantity ?? '-' }}
               </template>
             </el-table-column>
-            <el-table-column label="已发货" width="100" align="right">
+            <el-table-column :label="tAging('warehouse.byWarehouse.col.shippedQty')" width="100" align="right">
               <template #default="{ row }">
                 {{ row.shippedQuantity ?? 0 }}
               </template>
             </el-table-column>
-            <el-table-column label="预留" width="100" align="right">
+            <el-table-column :label="tAging('warehouse.byWarehouse.col.reservedQty')" width="100" align="right">
               <template #default="{ row }">
                 {{ row.reservedQuantity ?? 0 }}
               </template>
             </el-table-column>
-            <el-table-column label="可用数量" width="110" align="right">
+            <el-table-column :label="tAging('warehouse.byWarehouse.col.availableQty')" width="110" align="right">
               <template #default="{ row }">
                 <strong>{{ getProductAvailable(row) }}</strong>
               </template>
             </el-table-column>
-            <el-table-column label="单位" width="80" align="center">
+            <el-table-column :label="tAging('warehouse.byWarehouse.col.unit')" width="80" align="center">
               <template #default="{ row }">
                 {{ localizedUnit(row.unit) || '-' }}
               </template>
             </el-table-column>
-            <el-table-column prop="storageLocation" label="存储位置" width="130" show-overflow-tooltip />
-            <el-table-column label="生产日期" width="110">
+            <el-table-column prop="storageLocation" :label="tAging('warehouse.byWarehouse.col.storageLocation')" width="130" show-overflow-tooltip />
+            <el-table-column :label="tAging('warehouse.byWarehouse.col.productionDate')" width="110">
               <template #default="{ row }">
                 {{ row.productionDate || '-' }}
               </template>
             </el-table-column>
-            <el-table-column label="过期日期" width="120">
+            <el-table-column :label="tAging('warehouse.byWarehouse.col.expireDate')" width="120">
               <template #default="{ row }">
                 <span :class="getExpireDateClass(row)">{{ row.expireDate || '-' }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="状态" min-width="210">
+            <el-table-column :label="tAging('warehouse.byWarehouse.col.status')" min-width="210">
               <template #default="{ row }">
                 <el-tag :type="getStatusType(row.status)" size="small">{{ stockLabel(row.status) }}</el-tag>
                 <div>{{ stockLabel(row.ownership) }}</div>
@@ -778,22 +783,22 @@ onMounted(async () => {
 
         <el-tab-pane name="overview">
           <template #label>
-            总览
+            {{ tAging('warehouse.byWarehouse.tab.overview') }}
           </template>
-          <div v-if="!data" class="empty-overview">请先选择工厂和仓库</div>
+          <div v-if="!data" class="empty-overview">{{ tAging('warehouse.byWarehouse.overview.empty') }}</div>
           <div v-else class="overview-grid">
             <div class="overview-block">
-              <div class="overview-title">仓库信息</div>
-              <div class="overview-row"><span class="overview-label">工厂ID</span><span>{{ data.factoryId }}</span></div>
-              <div class="overview-row"><span class="overview-label">仓库</span><span>{{ warehouseDisplayName(data.warehouseName, data.warehouseCode) }} ({{ data.warehouseCode }})</span></div>
-              <div class="overview-row" v-if="data.warehouseType"><span class="overview-label">类型</span><span>{{ data.warehouseType }}</span></div>
-              <div class="overview-row"><span class="overview-label">仓库UUID</span><span class="muted small">{{ data.warehouseId }}</span></div>
+              <div class="overview-title">{{ tAging('warehouse.byWarehouse.overview.warehouseInfo') }}</div>
+              <div class="overview-row"><span class="overview-label">{{ tAging('warehouse.byWarehouse.overview.factoryId') }}</span><span>{{ data.factoryId }}</span></div>
+              <div class="overview-row"><span class="overview-label">{{ tAging('warehouse.byWarehouse.col.warehouse') }}</span><span>{{ warehouseDisplayName(data.warehouseName, data.warehouseCode) }} ({{ data.warehouseCode }})</span></div>
+              <div class="overview-row" v-if="data.warehouseType"><span class="overview-label">{{ tAging('warehouse.byWarehouse.overview.type') }}</span><span>{{ data.warehouseType }}</span></div>
+              <div class="overview-row"><span class="overview-label">{{ tAging('warehouse.byWarehouse.overview.warehouseUuid') }}</span><span class="muted small">{{ data.warehouseId }}</span></div>
             </div>
             <div class="overview-block">
-              <div class="overview-title">汇总</div>
-              <div class="overview-row"><span class="overview-label">原料批次数</span><strong class="strong-blue">{{ data.materialCount }}</strong></div>
-              <div class="overview-row"><span class="overview-label">成品批次数</span><strong class="strong-green">{{ data.productCount }}</strong></div>
-              <div class="overview-row"><span class="overview-label">查询时间</span><span>{{ new Date().toLocaleString() }}</span></div>
+              <div class="overview-title">{{ tAging('warehouse.byWarehouse.overview.summary') }}</div>
+              <div class="overview-row"><span class="overview-label">{{ tAging('warehouse.byWarehouse.overview.materialCount') }}</span><strong class="strong-blue">{{ data.materialCount }}</strong></div>
+              <div class="overview-row"><span class="overview-label">{{ tAging('warehouse.byWarehouse.overview.productCount') }}</span><strong class="strong-green">{{ data.productCount }}</strong></div>
+              <div class="overview-row"><span class="overview-label">{{ tAging('warehouse.byWarehouse.overview.queryTime') }}</span><span>{{ new Date().toLocaleString() }}</span></div>
             </div>
           </div>
         </el-tab-pane>

@@ -53,7 +53,7 @@
         <span class="fused-strip__name">{{ title }}</span>
         <span v-if="collapsed && summary" class="fused-strip__summary">{{ summary }}</span>
       </span>
-      <span class="fused-strip__toggle" aria-hidden="true">{{ collapsed ? '展开' : '收起' }}</span>
+      <span class="fused-strip__toggle" aria-hidden="true">{{ collapsed ? t('production.workflow_ui.expand') : t('production.workflow_ui.collapse') }}</span>
     </button>
     <div v-if="!collapsed" class="fused-strip__body" :data-testid="`${testid}-body`">
       <slot />
@@ -64,7 +64,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { CSSProperties } from 'vue';
+import { useT } from '@/i18n-pilot/useT';
 import { fusedStripTransform, type FusedAttachmentSide } from './workflowFusedGroups';
+
+const { t } = useT();
 
 const props = withDefaults(defineProps<{
   side: FusedAttachmentSide;

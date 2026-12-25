@@ -7,6 +7,7 @@ const mock = vi.hoisted(() => ({
 }));
 vi.mock('@/api/reminder', () => ({ getReminderBadge: (...a: unknown[]) => mock.badge(...a) }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (k: string) => k }) }));
 vi.mock('@/store/modules/permission', () => ({
   usePermissionStore: () => ({ getPermissionLevel: (m: string) => mock.levels[m] ?? '-' }),
 }));

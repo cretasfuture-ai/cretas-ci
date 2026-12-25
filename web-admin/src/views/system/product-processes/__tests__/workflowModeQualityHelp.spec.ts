@@ -46,10 +46,10 @@ describe('product-process unified Workflow entry', () => {
 
   it('shows the derived read-only classification beside activation status', () => {
     expect(editorSource).toContain('data-testid="workflow-system-classification"');
-    expect(editorSource).toContain('系统研判：{{ workflowClassificationLabel }}');
-    expect(editorSource).toContain("case 'SINGLE_OUTPUT_PRODUCT': return '单产出产品'");
-    expect(editorSource).toContain("case 'RAW_MATERIAL_SPLIT': return '原料分流'");
-    expect(editorSource).toContain("case 'JOINT_PRODUCTION': return '联产'");
+    expect(editorSource).toContain("workflowText('production.workflow_ui.system_classification', { label: workflowClassificationLabel })");
+    expect(editorSource).toContain("case 'SINGLE_OUTPUT_PRODUCT': return workflowText('production.workflow_ui.type_single')");
+    expect(editorSource).toContain("case 'RAW_MATERIAL_SPLIT': return workflowText('production.workflow_ui.type_raw_split')");
+    expect(editorSource).toContain("case 'JOINT_PRODUCTION': return workflowText('production.workflow_ui.type_joint')");
   });
 
   /**
@@ -60,10 +60,10 @@ describe('product-process unified Workflow entry', () => {
    */
   it('renders the canvas-derived outputs at the top instead of the storage anchor', () => {
     expect(editorSource).toContain('data-testid="workflow-terminal-outputs"');
-    expect(editorSource).toContain("本图产出：{{ terminalOutputNames.join('、') }}");
+    expect(editorSource).toContain("workflowText('production.workflow_ui.terminal_outputs', { names: terminalOutputNames.join('、') })");
     expect(editorSource).toContain('const terminalOutputNames = computed(() => terminalOutputLabels(');
     // 空画布也要有明确说法, 不是把标签整个藏掉让用户以为「没这回事」。
-    expect(editorSource).toContain('本图产出：尚未画出终端产出');
+    expect(editorSource).toContain("workflowText('production.workflow_ui.terminal_outputs_empty')");
   });
 
   /** 归属对象降为次要信息, 并且当场说清它只是存放位置。 */

@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
-import ElementPlus from 'element-plus';
 import { defineComponent } from 'vue';
 
 import { setExplicitLocale } from '@/i18n/preferences';
@@ -11,6 +10,14 @@ import EmployeeList from '../list.vue';
 
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({}) }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canWrite: () => true }) }));
+vi.mock('../../hrFeedback', () => ({
+    useHrFeedback: () => ({
+        notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+        confirmBox: vi.fn(),
+        alertBox: vi.fn(),
+        promptBox: vi.fn(),
+    }),
+}));
 
 const { enumLabel } = enumDisplay;
 
@@ -90,9 +97,34 @@ describe('员工档案的角色与部门显示', () => {
         const renderLabel = vi.spyOn(enumDisplay, 'enumLabel');
         const wrapper = mount(EmployeeList, {
             global: {
-                plugins: [ElementPlus],
                 stubs: {
-                    ElDialog: defineComponent({
+                    UCard: { template: '<div><slot name="header" /><slot /></div>' },
+                    DepartmentSwitcherRow: true,
+                    CompatButton: {
+                        props: ['disabled', 'loading'],
+                        emits: ['click'],
+                        template: '<button :disabled="disabled || loading" @click="$emit(\'click\', $event)"><slot /></button>',
+                    },
+                    CompatInput: true,
+                    CompatSelect: defineComponent({
+                        name: 'CompatSelect',
+                        props: ['modelValue', 'placeholder'],
+                        template: '<div><slot /></div>',
+                    }),
+                    CompatOption: defineComponent({
+                        name: 'CompatOption',
+                        props: ['value', 'label'],
+                        template: '<span />',
+                    }),
+                    CompatTable: true,
+                    CompatTableColumn: true,
+                    CompatTag: true,
+                    CompatPagination: true,
+                    CompatAlert: true,
+                    CompatSwitch: true,
+                    CompatForm: { template: '<form><slot /></form>' },
+                    CompatFormItem: { template: '<div><slot /></div>' },
+                    CompatDialog: defineComponent({
                         props: { modelValue: Boolean },
                         setup: (props, { slots }) => () => props.modelValue ? slots.default?.() : null,
                     }),
@@ -104,10 +136,10 @@ describe('员工档案的角色与部门显示', () => {
         await createButton!.trigger('click');
         await flushPromises();
 
-        const roleSelect = wrapper.findAllComponents({ name: 'ElSelect' })
+        const roleSelect = wrapper.findAllComponents({ name: 'CompatSelect' })
             .find(select => select.props('placeholder') === '请选择角色');
         expect(roleSelect).toBeDefined();
-        const options = () => roleSelect!.findAllComponents({ name: 'ElOption' }).map(option => ({
+        const options = () => roleSelect!.findAllComponents({ name: 'CompatOption' }).map(option => ({
             value: option.props('value'),
             label: option.props('label'),
         }));

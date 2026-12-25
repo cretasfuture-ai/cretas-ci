@@ -1,5 +1,4 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import ElementPlus from 'element-plus';
 import { defineComponent } from 'vue';
 import { expect, it, vi } from 'vitest';
 import { post } from '@/api/request';
@@ -8,6 +7,14 @@ import EmployeeList from '../list.vue';
 
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006' }) }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canWrite: () => true }) }));
+vi.mock('../../hrFeedback', () => ({
+  useHrFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/api/request', () => ({
   get: vi.fn(async (path: string) => ({
     success: true,
@@ -18,13 +25,47 @@ vi.mock('@/api/request', () => ({
   del: vi.fn(),
 }));
 
+const CompatSelectStub = defineComponent({
+  name: 'CompatSelect',
+  props: ['modelValue', 'placeholder', 'disabled', 'loading'],
+  emits: ['update:modelValue', 'change'],
+  template: '<div class="compat-select-stub"><slot /></div>',
+});
+
 it.each(['123456', 'Example!Pass9'])('allows an initial password of %s', async (password) => {
   vi.clearAllMocks();
   const wrapper = mount(EmployeeList, {
     global: {
-      plugins: [ElementPlus],
       stubs: {
-        ElDialog: defineComponent({
+        UCard: { template: '<div><slot name="header" /><slot /></div>' },
+        DepartmentSwitcherRow: true,
+        CompatButton: {
+          props: ['disabled', 'loading'],
+          emits: ['click'],
+          template: '<button :disabled="disabled || loading" @click="$emit(\'click\', $event)"><slot /></button>',
+        },
+        CompatInput: {
+          props: ['modelValue', 'type', 'placeholder', 'disabled', 'maxlength'],
+          emits: ['update:modelValue', 'input'],
+          template: '<input :value="modelValue" :type="type || \'text\'" :placeholder="placeholder" :disabled="disabled" @input="$emit(\'update:modelValue\', $event.target.value); $emit(\'input\', $event.target.value)" />',
+        },
+        CompatSelect: CompatSelectStub,
+        CompatOption: { props: ['value', 'label'], template: '<span />' },
+        CompatTable: { template: '<table><slot /></table>' },
+        CompatTableColumn: true,
+        CompatTag: { template: '<span><slot /></span>' },
+        CompatPagination: true,
+        CompatAlert: { props: ['title'], template: '<div role="alert">{{ title }}</div>' },
+        CompatSwitch: true,
+        CompatForm: {
+          template: '<form><slot /></form>',
+          methods: { validate: async () => true, clearValidate() {} },
+        },
+        CompatFormItem: {
+          props: ['label', 'error'],
+          template: '<div><label>{{ label }}</label><slot /><span v-if="error">{{ error }}</span></div>',
+        },
+        CompatDialog: defineComponent({
           props: { modelValue: Boolean },
           setup: (props, { slots }) => () =>
             props.modelValue ? [...(slots.default?.() ?? []), ...(slots.footer?.() ?? [])] : null,
@@ -42,7 +83,7 @@ it.each(['123456', 'Example!Pass9'])('allows an initial password of %s', async (
     await flushPromises();
     await wrapper.get('input[placeholder="请输入姓名"]').setValue('QA Employee');
     await wrapper.get('input[placeholder="请输入用户名"]').setValue('qa_employee');
-    const role = wrapper.findAllComponents({ name: 'ElSelect' })
+    const role = wrapper.findAllComponents({ name: 'CompatSelect' })
       .find(select => select.props('placeholder') === '请选择角色');
     if (!role) throw new Error('Missing role select');
     role.vm.$emit('update:modelValue', 'operator');

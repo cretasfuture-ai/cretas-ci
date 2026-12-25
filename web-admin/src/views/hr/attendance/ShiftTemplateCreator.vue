@@ -1,32 +1,42 @@
 <script setup lang="ts">
+import {
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatTag,
+  type CompatFormInstance,
+  type CompatFormRules,
+} from '@/components/compat';
+import { useHrFeedback } from '../hrFeedback';
 import { computed, reactive, ref, onMounted, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { loadLocaleModule } from '@/i18n';
-import type { FormInstance, FormItemRule, FormRules } from 'element-plus';
-import { ElMessage } from 'element-plus';
 import { createShiftTemplate, getShiftTemplateAccess, listShiftTemplates } from '@/api/hrShiftAssignment';
 
 const props = defineProps<{ factoryId: string | null | undefined }>();
 const emit = defineEmits<{ created: [] }>();
 const { t } = useI18n();
+const { notify } = useHrFeedback();
 
 const accessChecked = ref(false);
 const templateCanWrite = ref(false);
 const templateDialogVisible = ref(false);
 const templateSubmitting = ref(false);
-const templateFormRef = ref<FormInstance>();
+const templateFormRef = ref<CompatFormInstance>();
 const templates = ref<Array<{ id: string; shiftCode: string; shiftName: string; startTime: string; endTime: string }>>([]);
 let loadSequence = 0;
 const templateForm = reactive({ shiftCode: '', shiftName: '', startTime: '', endTime: '' });
 const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
-const differentTime: FormItemRule = {
-  validator: (_rule, value, callback) => {
+const differentTime = {
+  validator: (_rule: unknown, value: unknown, callback: (error?: Error) => void) => {
     if (typeof value === 'string' && value && value === templateForm.startTime) callback(new Error(t('hr.shiftTemplate.timeMustDiffer')));
     else callback();
   },
   trigger: 'blur',
 };
-const templateRules = computed<FormRules>(() => ({
+const templateRules = computed<CompatFormRules>(() => ({
   shiftCode: [{ required: true, message: t('hr.shiftTemplate.codeRequired'), trigger: 'blur' }],
   shiftName: [{ required: true, message: t('hr.shiftTemplate.nameRequired'), trigger: 'blur' }],
   startTime: [
@@ -82,7 +92,7 @@ function resetForm() {
 
 function open() {
   if (!templateCanWrite.value) {
-    ElMessage.warning(t('hr.shiftTemplate.permissionDenied'));
+    notify.warning(t('hr.shiftTemplate.permissionDenied'));
     return;
   }
   resetForm();
@@ -94,7 +104,7 @@ async function submit() {
   const savedFactoryId = props.factoryId;
   const savedSequence = loadSequence;
   if (!templateCanWrite.value || !savedFactoryId) {
-    ElMessage.warning(t('hr.shiftTemplate.permissionDenied'));
+    notify.warning(t('hr.shiftTemplate.permissionDenied'));
     return;
   }
   templateSubmitting.value = true;
@@ -117,7 +127,7 @@ async function submit() {
     if (savedFactoryId !== props.factoryId || savedSequence !== loadSequence) return;
     if (response.success && response.data) {
       templateDialogVisible.value = false;
-      ElMessage.success(t('hr.shiftTemplate.created'));
+      notify.success(t('hr.shiftTemplate.created'));
       emit('created');
       try {
         const templatesResponse = await listShiftTemplates(savedFactoryId);
@@ -125,13 +135,13 @@ async function submit() {
           templates.value = templatesResponse.data;
         }
       } catch {
-        if (savedSequence === loadSequence) ElMessage.warning(t('hr.shiftTemplate.refreshFailed'));
+        if (savedSequence === loadSequence) notify.warning(t('hr.shiftTemplate.refreshFailed'));
       }
     } else if (!response.success) {
-      ElMessage.error(response.message || t('hr.shiftTemplate.createFailed'));
+      notify.error(response.message || t('hr.shiftTemplate.createFailed'));
     }
   } catch {
-    if (savedSequence === loadSequence) ElMessage.error(t('hr.shiftTemplate.createFailed'));
+    if (savedSequence === loadSequence) notify.error(t('hr.shiftTemplate.createFailed'));
   } finally {
     templateSubmitting.value = false;
   }
@@ -140,33 +150,33 @@ async function submit() {
 
 <template>
   <div class="shift-template-tools">
-    <el-button v-if="accessChecked && templateCanWrite" type="success" @click="open">
+    <CompatButton v-if="accessChecked && templateCanWrite" type="success" @click="open">
       {{ t('hr.shiftTemplate.createButton') }}
-    </el-button>
-    <el-tag v-for="template in templates" :key="template.id" size="small" type="info">
+    </CompatButton>
+    <CompatTag v-for="template in templates" :key="template.id" size="small" type="info">
       {{ template.shiftCode }} · {{ template.shiftName }} ({{ template.startTime.slice(0, 5) }}-{{ template.endTime.slice(0, 5) }})
-    </el-tag>
+    </CompatTag>
   </div>
-  <el-dialog v-if="localeReady" v-model="templateDialogVisible" :title="t('hr.shiftTemplate.dialogTitle')" width="min(520px, 94vw)" @closed="resetForm">
-    <el-form ref="templateFormRef" :model="templateForm" :rules="templateRules" label-width="110px">
-      <el-form-item :label="t('hr.shiftTemplate.codeLabel')" prop="shiftCode">
-        <el-input v-model="templateForm.shiftCode" :placeholder="t('hr.shiftTemplate.codePlaceholder')" maxlength="30" show-word-limit />
-      </el-form-item>
-      <el-form-item :label="t('hr.shiftTemplate.nameLabel')" prop="shiftName">
-        <el-input v-model="templateForm.shiftName" :placeholder="t('hr.shiftTemplate.namePlaceholder')" maxlength="100" show-word-limit />
-      </el-form-item>
-      <el-form-item :label="t('hr.shiftTemplate.startLabel')" prop="startTime">
-        <el-time-picker v-model="templateForm.startTime" format="HH:mm" value-format="HH:mm" :placeholder="t('hr.shiftTemplate.timePlaceholder')" style="width:100%" />
-      </el-form-item>
-      <el-form-item :label="t('hr.shiftTemplate.endLabel')" prop="endTime">
-        <el-time-picker v-model="templateForm.endTime" format="HH:mm" value-format="HH:mm" :placeholder="t('hr.shiftTemplate.timePlaceholder')" style="width:100%" />
-      </el-form-item>
-    </el-form>
+  <CompatDialog v-if="localeReady" v-model="templateDialogVisible" :title="t('hr.shiftTemplate.dialogTitle')" width="min(520px, 94vw)" @closed="resetForm">
+    <CompatForm ref="templateFormRef" :model="templateForm" :rules="templateRules" label-width="110px">
+      <CompatFormItem :label="t('hr.shiftTemplate.codeLabel')" prop="shiftCode">
+        <CompatInput v-model="templateForm.shiftCode" :placeholder="t('hr.shiftTemplate.codePlaceholder')" maxlength="30" show-word-limit />
+      </CompatFormItem>
+      <CompatFormItem :label="t('hr.shiftTemplate.nameLabel')" prop="shiftName">
+        <CompatInput v-model="templateForm.shiftName" :placeholder="t('hr.shiftTemplate.namePlaceholder')" maxlength="100" show-word-limit />
+      </CompatFormItem>
+      <CompatFormItem :label="t('hr.shiftTemplate.startLabel')" prop="startTime">
+        <CompatInput v-model="templateForm.startTime" type="time" :placeholder="t('hr.shiftTemplate.timePlaceholder')" style="width:100%" />
+      </CompatFormItem>
+      <CompatFormItem :label="t('hr.shiftTemplate.endLabel')" prop="endTime">
+        <CompatInput v-model="templateForm.endTime" type="time" :placeholder="t('hr.shiftTemplate.timePlaceholder')" style="width:100%" />
+      </CompatFormItem>
+    </CompatForm>
     <template #footer>
-      <el-button @click="templateDialogVisible = false">{{ t('hr.shiftTemplate.cancel') }}</el-button>
-      <el-button type="primary" :loading="templateSubmitting" @click="submit">{{ t('hr.shiftTemplate.save') }}</el-button>
+      <CompatButton @click="templateDialogVisible = false">{{ t('hr.shiftTemplate.cancel') }}</CompatButton>
+      <CompatButton type="primary" :loading="templateSubmitting" @click="submit">{{ t('hr.shiftTemplate.save') }}</CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <style scoped>

@@ -1,14 +1,26 @@
 <script setup lang="ts">
+import {
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+} from '@/components/compat';
+import { useHrFeedback } from '../hrFeedback';
 import ClayIllustration from '@/components/common/ClayIllustration.vue';
 import { useT } from '@/i18n-pilot/useT';
 
 const { t } = useT();
+const { notify, confirmBox } = useHrFeedback();
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post, put, del } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Search, Refresh, Edit, Delete } from '@element-plus/icons-vue';
 import type { TableRow } from '@/types/api';
 
 const authStore = useAuthStore();
@@ -59,7 +71,7 @@ async function loadData() {
       // 用于父部门选择
       parentDepartments.value = response.data.content || [];
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载数据失败');
+      notify.error(response.message || '加载数据失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -80,7 +92,7 @@ async function loadUsers() {
     }
   } catch (error) {
     console.error('加载用户列表失败:', error);
-    ElMessage.error('加载用户列表失败');
+    notify.error('加载用户列表失败');
   }
 }
 
@@ -134,7 +146,7 @@ function handleEdit(row: TableRow) {
 
 async function submitForm() {
   if (!departmentForm.value.name) {
-    ElMessage.warning('请填写部门名称');
+    notify.warning('请填写部门名称');
     return;
   }
 
@@ -147,11 +159,11 @@ async function submitForm() {
       response = await post(`/${factoryId.value}/departments`, departmentForm.value);
     }
     if (response.success) {
-      ElMessage.success(isEdit.value ? '更新成功' : '创建成功');
+      notify.success(isEdit.value ? '更新成功' : '创建成功');
       dialogVisible.value = false;
       loadData();
     } else {
-      ElMessage.error(response.message || '操作失败');
+      notify.error(response.message || '操作失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast; debug-only log.
@@ -163,13 +175,13 @@ async function submitForm() {
 
 async function handleDelete(row: TableRow) {
   try {
-    await ElMessageBox.confirm('确定删除此部门? 请确保部门下没有员工。', '提示', { type: 'warning' });
+    await confirmBox('确定删除此部门? 请确保部门下没有员工。', '提示', { type: 'warning' });
     const response = await del(`/${factoryId.value}/departments/${row.id}`);
     if (response.success) {
-      ElMessage.success('删除成功');
+      notify.success('删除成功');
       loadData();
     } else {
-      ElMessage.error(response.message || '删除失败');
+      notify.error(response.message || '删除失败');
     }
   } catch (error) {
     // Interceptor shows specific toast; dedupe fallback
@@ -180,7 +192,7 @@ async function handleDelete(row: TableRow) {
 
 <template>
   <div class="page-wrapper">
-    <el-card class="page-card" shadow="never">
+    <UCard class="page-card">
       <template #header>
         <div class="card-header">
           <div class="header-left">
@@ -188,70 +200,70 @@ async function handleDelete(row: TableRow) {
             <span class="data-count">共 {{ pagination.total }} 个部门</span>
           </div>
           <div class="header-right">
-            <el-button v-if="canWrite" type="primary" :icon="Plus" @click="handleCreate">
+            <CompatButton v-if="canWrite" type="primary" icon="i-lucide-plus" @click="handleCreate">
               新建部门
-            </el-button>
+            </CompatButton>
           </div>
         </div>
       </template>
 
       <div class="search-bar">
-        <el-input
+        <CompatInput
           v-model="searchKeyword"
           placeholder="搜索部门名称/编码"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           clearable
           style="width: 280px"
           @keyup.enter="handleSearch"
         />
-        <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-        <el-button :icon="Refresh" @click="handleRefresh">重置</el-button>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">搜索</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">重置</CompatButton>
       </div>
 
-      <el-table :data="tableData" v-loading="loading" :empty-text="t('common.emptyTable')" stripe border style="width: 100%">
+      <CompatTable :data="tableData" :loading="loading" :empty-text="t('common.emptyTable')" stripe border style="width: 100%">
         <template #empty>
           <ClayIllustration class="mx-auto" name="empty-people" :width="96" :height="96" />
           <div>{{ t('common.emptyTable') }}</div>
         </template>
-        <el-table-column prop="name" label="部门名称" min-width="150" />
-        <el-table-column prop="code" label="部门编码" width="120" />
-        <el-table-column prop="parentName" label="上级部门" width="150">
+        <CompatTableColumn prop="name" label="部门名称" min-width="150" />
+        <CompatTableColumn prop="code" label="部门编码" width="120" />
+        <CompatTableColumn prop="parentName" label="上级部门" width="150">
           <template #default="{ row }">
             {{ row.parentName || '-' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="managerName" label="负责人" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn prop="managerName" label="负责人" width="120">
           <template #default="{ row }">
             {{ row.managerName || '-' }}
           </template>
-        </el-table-column>
-        <el-table-column prop="memberCount" label="成员数" width="100" align="center" />
-        <el-table-column prop="description" label="描述" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="createdAt" label="创建时间" width="180" />
-        <el-table-column label="操作" width="150" fixed="right" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn prop="memberCount" label="成员数" width="100" align="center" />
+        <CompatTableColumn prop="description" label="描述" min-width="200" show-overflow-tooltip />
+        <CompatTableColumn prop="createdAt" label="创建时间" width="180" />
+        <CompatTableColumn label="操作" width="150" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button
+            <CompatButton
               v-if="canWrite"
               type="primary"
               link
               size="small"
-              :icon="Edit"
+              icon="i-lucide-pencil"
               @click="handleEdit(row)"
-            >编辑</el-button>
-            <el-button
+            >编辑</CompatButton>
+            <CompatButton
               v-if="canWrite"
               type="danger"
               link
               size="small"
-              :icon="Delete"
+              icon="i-lucide-trash-2"
               @click="handleDelete(row)"
-            >删除</el-button>
+            >删除</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="pagination-wrapper">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="pagination.page"
           v-model:page-size="pagination.size"
           :page-sizes="[10, 20, 50, 100]"
@@ -261,46 +273,46 @@ async function handleDelete(row: TableRow) {
           @size-change="handleSizeChange"
         />
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 编辑对话框 -->
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑部门' : '新建部门'" width="500px">
-      <el-form :model="departmentForm" label-width="100px">
-        <el-form-item label="部门名称" required>
-          <el-input v-model="departmentForm.name" placeholder="请输入部门名称" />
-        </el-form-item>
-        <el-form-item label="部门编码">
-          <el-input v-model="departmentForm.code" placeholder="请输入部门编码" />
-        </el-form-item>
-        <el-form-item label="上级部门">
-          <el-select v-model="departmentForm.parentId" placeholder="选择上级部门" clearable style="width: 100%">
-            <el-option
+    <CompatDialog v-model="dialogVisible" :title="isEdit ? '编辑部门' : '新建部门'" width="500px">
+      <CompatForm :model="departmentForm" label-width="100px">
+        <CompatFormItem label="部门名称" required>
+          <CompatInput v-model="departmentForm.name" placeholder="请输入部门名称" />
+        </CompatFormItem>
+        <CompatFormItem label="部门编码">
+          <CompatInput v-model="departmentForm.code" placeholder="请输入部门编码" />
+        </CompatFormItem>
+        <CompatFormItem label="上级部门">
+          <CompatSelect v-model="departmentForm.parentId" placeholder="选择上级部门" clearable style="width: 100%">
+            <CompatOption
               v-for="item in parentDepartments.filter(d => d.id !== departmentForm.id)"
               :key="item.id"
               :label="item.name"
               :value="item.id"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="负责人">
-          <el-select v-model="departmentForm.managerId" placeholder="选择负责人" clearable filterable style="width: 100%">
-            <el-option
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="负责人">
+          <CompatSelect v-model="departmentForm.managerId" placeholder="选择负责人" clearable filterable style="width: 100%">
+            <CompatOption
               v-for="item in users"
               :key="item.id"
               :label="`${item.realName || item.username} (${item.phoneNumber})`"
               :value="item.id"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input v-model="departmentForm.description" type="textarea" :rows="3" placeholder="请输入部门描述" />
-        </el-form-item>
-      </el-form>
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="描述">
+          <CompatInput v-model="departmentForm.description" type="textarea" :rows="3" placeholder="请输入部门描述" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="dialogLoading" @click="submitForm">确定</el-button>
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="dialogLoading" @click="submitForm">确定</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -316,18 +328,6 @@ async function handleDelete(row: TableRow) {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
-  }
 }
 
 .card-header {
@@ -343,12 +343,12 @@ async function handleDelete(row: TableRow) {
     .page-title {
       font-size: 16px;
       font-weight: 600;
-      color: var(--text-color-primary, #303133);
+      color: var(--cs-text);
     }
 
     .data-count {
       font-size: 13px;
-      color: var(--text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
 }
@@ -360,15 +360,11 @@ async function handleDelete(row: TableRow) {
   flex-wrap: wrap;
 }
 
-.el-table {
-  flex: 1;
-}
-
 .pagination-wrapper {
   display: flex;
   justify-content: flex-end;
   padding-top: 16px;
-  border-top: 1px solid var(--border-color-lighter, #ebeef5);
+  border-top: 1px solid var(--cs-border);
   margin-top: 16px;
 }
 </style>

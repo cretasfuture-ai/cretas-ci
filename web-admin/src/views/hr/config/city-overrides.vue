@@ -15,9 +15,26 @@
  *
  * @since 2026-05-18
  */
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCheckbox,
+  CompatDatePicker,
+  CompatDialog,
+  CompatDivider,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInput,
+  CompatInputNumber,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatText,
+} from '@/components/compat';
+import { useHrFeedback } from '../hrFeedback';
 import { computed, onMounted, ref, watch } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Refresh, Setting, Delete } from '@element-plus/icons-vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import {
@@ -28,6 +45,8 @@ import {
   type HrCityInsuranceOverride,
   type SaveCityOverridePayload,
 } from '@/api/cityInsuranceOverride';
+
+const { notify, confirmBox, alertBox } = useHrFeedback();
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -222,7 +241,7 @@ async function handleSave() {
   if (!factoryId.value) return;
   const err = validateForm();
   if (err) {
-    ElMessage.error(err);
+    notify.error(err);
     return;
   }
 
@@ -236,7 +255,7 @@ async function handleSave() {
 
   try {
     const action = editing.value ? '更新' : '保存';
-    await ElMessageBox.confirm(
+    await confirmBox(
       `${action}后将归档当前 [${formData.value.cityCode}] 城市覆盖, 新配置从 ${formData.value.effectiveFrom} 起生效. 确认?`,
       `${action}城市覆盖`,
       { confirmButtonText: action, cancelButtonText: '取消', type: 'warning' }
@@ -258,7 +277,7 @@ async function handleSave() {
     };
     const res = await saveCityOverride(factoryId.value, payload);
     if (res.success) {
-      ElMessage.success(res.message || '已保存');
+      notify.success(res.message || '已保存');
       dialogVisible.value = false;
       await loadRows();
     }
@@ -274,7 +293,7 @@ async function handleSave() {
 async function handleDelete(row: HrCityInsuranceOverride) {
   if (!factoryId.value) return;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `删除 [${row.cityCode}${row.cityName ? ' / ' + row.cityName : ''}] 城市覆盖? 该城市员工后续按工厂默认配置计算 (不影响历史工资单).`,
       '删除城市覆盖',
       { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' }
@@ -285,7 +304,7 @@ async function handleDelete(row: HrCityInsuranceOverride) {
   try {
     const res = await deleteCityOverride(factoryId.value, row.id);
     if (res.success) {
-      ElMessage.success(res.message || '已删除');
+      notify.success(res.message || '已删除');
       await loadRows();
     }
   } catch (e) {
@@ -308,7 +327,7 @@ async function handlePreviewEffective(row: HrCityInsuranceOverride) {
         `个人社保: 养老 ${formatPct(cfg.employeePensionRate)} + 医疗 ${formatPct(cfg.employeeMedicalRate)} + 失业 ${formatPct(cfg.employeeUnemploymentRate)}`,
         `个人公积金: ${formatPct(cfg.employeeProvidentFundRate)}`,
       ].join('\n');
-      void ElMessageBox.alert(msg, `[工厂 ${factoryId.value}] 合并后生效配置`, {
+      void alertBox(msg, `[工厂 ${factoryId.value}] 合并后生效配置`, {
         confirmButtonText: '了解',
       });
     }
@@ -346,67 +365,67 @@ watch(
 
 <template>
   <div class="city-overrides-page">
-    <el-card shadow="never">
+    <UCard>
       <template #header>
         <div class="card-header">
           <span>
-            <el-icon><Setting /></el-icon>
+            <CompatIcon icon="i-lucide-settings" />
             城市差异化社保
-            <el-text size="small" type="info">
+            <CompatText size="small" type="info">
               工厂级配置的覆盖层. 用于解决不同城市缴费基数 / 费率差异.
-            </el-text>
+            </CompatText>
           </span>
-          <el-button-group>
-            <el-button :icon="Refresh" :loading="loading" @click="loadRows">
+          <div class="inline-flex items-center gap-2">
+            <CompatButton icon="i-lucide-refresh-cw" :loading="loading" @click="loadRows">
               刷新
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               type="primary"
-              :icon="Plus"
+              icon="i-lucide-plus"
               :disabled="!canWrite"
               @click="openAddDialog"
             >
               添加城市覆盖
-            </el-button>
-          </el-button-group>
+            </CompatButton>
+          </div>
         </div>
       </template>
 
       <!-- R5 防呆: 空状态 -->
-      <el-empty
+      <CompatEmpty
         v-if="!loading && rows.length === 0"
         description="当前工厂尚未配置任何城市覆盖, 所有员工按工厂默认计算"
       >
-        <el-button
+        <CompatButton
           type="primary"
-          :icon="Plus"
+          icon="i-lucide-plus"
           :disabled="!canWrite"
           @click="openAddDialog"
         >
           添加首个城市覆盖
-        </el-button>
-      </el-empty>
+        </CompatButton>
+      </CompatEmpty>
 
-      <el-table v-else :data="rows" v-loading="loading" border>
-        <el-table-column prop="cityCode" label="城市代号" width="140" />
-        <el-table-column prop="cityName" label="中文名" width="120">
+      <CompatTable v-else :data="rows" :loading="loading" border>
+        <CompatTableColumn prop="cityCode" label="城市代号" width="140" />
+        <CompatTableColumn prop="cityName" label="中文名" width="120">
           <template #default="{ row }">
             {{ row.cityName || '-' }}
           </template>
-        </el-table-column>
-        <el-table-column label="缴费基数下限" width="160" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="缴费基数下限" width="160" align="right">
           <template #default="{ row }">
             {{ formatCurrency(row.baseSalaryLowerBound) }}
           </template>
-        </el-table-column>
-        <el-table-column label="缴费基数上限" width="160" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="缴费基数上限" width="160" align="right">
           <template #default="{ row }">
             {{ formatCurrency(row.baseSalaryUpperBound) }}
           </template>
-        </el-table-column>
-        <el-table-column label="费率覆盖项" min-width="200">
+        </CompatTableColumn>
+        <CompatTableColumn label="费率覆盖项" min-width="200">
           <template #default="{ row }">
-            <el-tag
+            <CompatTag
               v-for="(_v, k) in row.overrideRates || {}"
               :key="k"
               size="small"
@@ -414,24 +433,24 @@ watch(
               class="rate-tag"
             >
               {{ k }}: {{ formatPct(Number(_v)) }}
-            </el-tag>
+            </CompatTag>
             <span v-if="!row.overrideRates || Object.keys(row.overrideRates).length === 0" class="text-muted">
               -
             </span>
           </template>
-        </el-table-column>
-        <el-table-column prop="effectiveFrom" label="生效日期" width="120" />
-        <el-table-column label="操作" width="240" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="effectiveFrom" label="生效日期" width="120" />
+        <CompatTableColumn label="操作" width="240" fixed="right">
           <template #default="{ row }">
-            <el-button
+            <CompatButton
               link
               size="small"
               :loading="previewLoading"
               @click="handlePreviewEffective(row)"
             >
               预览生效
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               link
               size="small"
               type="primary"
@@ -439,30 +458,30 @@ watch(
               @click="openEditDialog(row)"
             >
               编辑
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               link
               size="small"
               type="danger"
-              :icon="Delete"
+              icon="i-lucide-trash-2"
               :disabled="!canWrite"
               @click="handleDelete(row)"
             >
               删除
-            </el-button>
+            </CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+      </CompatTable>
+    </UCard>
 
     <!-- 添加 / 编辑 dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="dialogVisible"
       :title="editing ? `编辑城市覆盖 — ${editing.cityCode}` : '添加城市覆盖'"
       width="720px"
       destroy-on-close
     >
-      <el-alert
+      <CompatAlert
         v-if="!editing"
         type="info"
         :closable="false"
@@ -470,18 +489,18 @@ watch(
         description="保存后该城市员工的工资单将按此基数 / 费率计算. 老 ACTIVE 自动归档."
       />
 
-      <el-form :model="formData" label-width="120px" style="margin-top: 16px;">
+      <CompatForm :model="formData" label-width="120px" style="margin-top: 16px;">
         <!-- 城市代号 -->
-        <el-form-item label="城市代号 *" required>
-          <el-input
+        <CompatFormItem label="城市代号 *" required>
+          <CompatInput
             v-model="formData.cityCode"
             placeholder="e.g. SHANGHAI / BEIJING (大写 ASCII)"
             :disabled="editing != null"
             style="width: 260px; margin-right: 12px;"
           />
           <span class="quick-pick">
-            <el-text size="small" type="info">快捷:</el-text>
-            <el-tag
+            <CompatText size="small" type="info">快捷:</CompatText>
+            <CompatTag
               v-for="c in COMMON_CITIES"
               :key="c.code"
               size="small"
@@ -490,22 +509,22 @@ watch(
               @click="pickCommonCity(c.code, c.name)"
             >
               {{ c.code }} ({{ c.name }})
-            </el-tag>
+            </CompatTag>
           </span>
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="中文名">
-          <el-input
+        <CompatFormItem label="中文名">
+          <CompatInput
             v-model="formData.cityName"
             placeholder="e.g. 上海 / 北京 (用于消息展示)"
             style="width: 260px;"
           />
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-divider content-position="left">缴费基数 (必填)</el-divider>
+        <CompatDivider content-position="left">缴费基数 (必填)</CompatDivider>
 
-        <el-form-item label="基数下限 *" required>
-          <el-input-number
+        <CompatFormItem label="基数下限 *" required>
+          <CompatInputNumber
             v-model="formData.baseSalaryLowerBound"
             :min="0"
             :max="100000"
@@ -513,12 +532,12 @@ watch(
             :precision="2"
             controls-position="right"
           />
-          <el-text type="info" size="small" style="margin-left: 8px;">
+          <CompatText type="info" size="small" style="margin-left: 8px;">
             通常 = 当地社平工资的 60%
-          </el-text>
-        </el-form-item>
-        <el-form-item label="基数上限 *" required>
-          <el-input-number
+          </CompatText>
+        </CompatFormItem>
+        <CompatFormItem label="基数上限 *" required>
+          <CompatInputNumber
             v-model="formData.baseSalaryUpperBound"
             :min="0"
             :max="200000"
@@ -526,14 +545,14 @@ watch(
             :precision="2"
             controls-position="right"
           />
-          <el-text type="info" size="small" style="margin-left: 8px;">
+          <CompatText type="info" size="small" style="margin-left: 8px;">
             通常 = 当地社平工资的 300%
-          </el-text>
-        </el-form-item>
+          </CompatText>
+        </CompatFormItem>
 
         <!-- R1 防呆 preview -->
-        <el-form-item label="缴基预览">
-          <el-input-number
+        <CompatFormItem label="缴基预览">
+          <CompatInputNumber
             v-model="previewMonthlySalary"
             :min="0"
             :step="500"
@@ -542,33 +561,33 @@ watch(
           />
           <span style="margin-left: 12px;">
             月薪 → 缴基
-            <strong style="color: var(--el-color-primary);">
+            <strong style="color: var(--cs-primary);">
               {{ formatCurrency(previewCappedBase) }}
             </strong>
           </span>
-          <el-text
+          <CompatText
             type="info"
             size="small"
             style="display: block; margin-top: 4px;"
           >
             {{ previewCapReason }}
-          </el-text>
-        </el-form-item>
+          </CompatText>
+        </CompatFormItem>
 
-        <el-divider content-position="left">费率覆盖 (可选)</el-divider>
-        <el-form-item label="" :show-message="false">
-          <el-text type="info" size="small">
+        <CompatDivider content-position="left">费率覆盖 (可选)</CompatDivider>
+        <CompatFormItem label="" :show-message="false">
+          <CompatText type="info" size="small">
             勾选要覆盖工厂默认费率的项. 未勾选保持工厂默认.
-          </el-text>
-        </el-form-item>
+          </CompatText>
+        </CompatFormItem>
 
-        <el-form-item
+        <CompatFormItem
           v-for="r in rateOverrides"
           :key="r.key"
           :label="r.label"
         >
-          <el-checkbox v-model="r.enabled" />
-          <el-input-number
+          <CompatCheckbox v-model="r.enabled" />
+          <CompatInputNumber
             v-if="r.enabled"
             v-model="r.percent"
             :min="0"
@@ -579,17 +598,17 @@ watch(
             style="margin-left: 12px;"
           />
           <span v-if="r.enabled" style="margin-left: 8px;">%</span>
-          <el-text v-else type="info" size="small" style="margin-left: 12px;">
+          <CompatText v-else type="info" size="small" style="margin-left: 12px;">
             按工厂默认
-          </el-text>
-        </el-form-item>
+          </CompatText>
+        </CompatFormItem>
 
-        <el-divider />
+        <CompatDivider />
 
-        <el-form-item label="生效起始月 *" required>
+        <CompatFormItem label="生效起始月 *" required>
           <!-- 月选择器: 后端只认每月 1 号(probe = yearMonth.atDay(1)), 日选择器会让人
                挑到月中, 那样会静默推迟一个月生效。控件只产出 1 号, 提交处另有 fail-closed 校验。 -->
-          <el-date-picker
+          <CompatDatePicker
             v-model="formData.effectiveFrom"
             type="month"
             format="YYYY-MM"
@@ -597,28 +616,28 @@ watch(
             placeholder="选择月份"
             style="width: 200px;"
           />
-          <el-text type="info" size="small" style="margin-left: 8px;">
+          <CompatText type="info" size="small" style="margin-left: 8px;">
             从所选月份 1 号起生效
-          </el-text>
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input
+          </CompatText>
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput
             v-model="formData.remark"
             type="textarea"
             :rows="2"
             :maxlength="500"
             show-word-limit
           />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
 
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSave">
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="submitting" @click="handleSave">
           {{ editing ? '保存修改' : '保存' }}
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -647,6 +666,6 @@ watch(
   gap: 4px;
 }
 .text-muted {
-  color: #909399;
+  color: var(--cs-muted);
 }
 </style>

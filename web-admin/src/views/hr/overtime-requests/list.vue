@@ -1,10 +1,29 @@
 <script setup lang="ts">
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTabPane,
+  CompatTabs,
+  CompatTag,
+} from '@/components/compat';
+import { useHrFeedback } from '../hrFeedback';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Refresh, Plus } from '@element-plus/icons-vue';
+
+const { notify, confirmBox } = useHrFeedback();
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -199,11 +218,11 @@ function openCreate() {
 
 async function handleCreate(submitNow: boolean) {
   if (!createForm.value.startTime || !createForm.value.endTime) {
-    ElMessage.error('请选择开始/结束时间');
+    notify.error('请选择开始/结束时间');
     return;
   }
   if (createForm.value.hours <= 0) {
-    ElMessage.error('时长必须 > 0');
+    notify.error('时长必须 > 0');
     return;
   }
   createSubmitting.value = true;
@@ -213,9 +232,9 @@ async function handleCreate(submitNow: boolean) {
       const id = (res.data as { id: string }).id;
       if (submitNow) {
         await post(`/${factoryId.value}/hr/overtime-requests/${id}/submit`);
-        ElMessage.success('已提交审批');
+        notify.success('已提交审批');
       } else {
-        ElMessage.success('已保存草稿');
+        notify.success('已保存草稿');
       }
       createDialogVisible.value = false;
       await loadData();
@@ -230,13 +249,13 @@ async function handleCreate(submitNow: boolean) {
 // R2 防呆: approve dialog 显示申请人+类型+时长+补偿
 async function approveRow(row: OvtRow) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `批准 [申请人 ${row.userId}] ${OVT_TYPE_LABEL[row.overtimeType]} ${row.hours}h, 转${COMP_LABEL[row.compensationType]}?`,
       '审批确认',
       { confirmButtonText: '批准', cancelButtonText: '取消', type: 'warning' }
     );
     const res = await post(`/${factoryId.value}/hr/overtime-requests/${row.id}/approve`);
-    if (res.success) { ElMessage.success('已批准'); await loadData(); }
+    if (res.success) { notify.success('已批准'); await loadData(); }
   } catch (e) { if (e !== 'cancel') console.error(e); }
 }
 
@@ -252,7 +271,7 @@ async function confirmReject() {
     ? rejectForm.value.otherDetail.trim()
     : rejectForm.value.reasonKey;
   if (!finalReason) {
-    ElMessage.error('请填写"其他"补充说明');
+    notify.error('请填写"其他"补充说明');
     return;
   }
   try {
@@ -261,7 +280,7 @@ async function confirmReject() {
       { reason: finalReason }
     );
     if (res.success) {
-      ElMessage.success('已拒绝');
+      notify.success('已拒绝');
       rejectDialogVisible.value = false;
       await loadData();
     }
@@ -270,95 +289,95 @@ async function confirmReject() {
 
 async function cancelRow(row: OvtRow) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `撤回 ${OVT_TYPE_LABEL[row.overtimeType]} ${row.hours}h?`, '撤回确认'
     );
     const res = await post(`/${factoryId.value}/hr/overtime-requests/${row.id}/cancel`);
-    if (res.success) { ElMessage.success('已撤回'); await loadData(); }
+    if (res.success) { notify.success('已撤回'); await loadData(); }
   } catch (e) { if (e !== 'cancel') console.error(e); }
 }
 </script>
 
 <template>
   <div class="overtime-requests-page" style="padding: 16px;">
-    <el-card>
+    <UCard>
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
         <h2 style="margin: 0;">加班/调休申请</h2>
         <div>
-          <el-button type="primary" :icon="Plus" @click="openCreate">新建加班</el-button>
-          <el-button :icon="Refresh" @click="activeTab === 'summary' ? loadSummary() : loadData()">刷新</el-button>
+          <CompatButton type="primary" icon="i-lucide-plus" @click="openCreate">新建加班</CompatButton>
+          <CompatButton icon="i-lucide-refresh-cw" @click="activeTab === 'summary' ? loadSummary() : loadData()">刷新</CompatButton>
         </div>
       </div>
 
-      <el-tabs v-model="activeTab">
-        <el-tab-pane label="我的申请" name="mine" />
-        <el-tab-pane v-if="canWrite" label="待审批" name="pending" />
-        <el-tab-pane v-if="canWrite" label="全部" name="all" />
-        <el-tab-pane v-if="canWrite" label="月汇总" name="summary" />
-      </el-tabs>
+      <CompatTabs v-model="activeTab">
+        <CompatTabPane label="我的申请" name="mine" />
+        <CompatTabPane v-if="canWrite" label="待审批" name="pending" />
+        <CompatTabPane v-if="canWrite" label="全部" name="all" />
+        <CompatTabPane v-if="canWrite" label="月汇总" name="summary" />
+      </CompatTabs>
 
       <div v-if="activeTab === 'summary'">
-        <el-form inline>
-          <el-form-item label="月份">
-            <el-input v-model="summaryYearMonth" placeholder="YYYY-MM" style="width: 140px;" @change="loadSummary" />
-          </el-form-item>
-        </el-form>
-        <el-table :data="Object.entries(summaryData).map(([k, v]) => ({ compType: k, hours: v }))" v-loading="loading">
-          <el-table-column prop="compType" label="补偿方式" width="200">
+        <CompatForm inline>
+          <CompatFormItem label="月份">
+            <CompatInput v-model="summaryYearMonth" placeholder="YYYY-MM" style="width: 140px;" @change="loadSummary" />
+          </CompatFormItem>
+        </CompatForm>
+        <CompatTable :data="Object.entries(summaryData).map(([k, v]) => ({ compType: k, hours: v }))" :loading="loading">
+          <CompatTableColumn prop="compType" label="补偿方式" width="200">
             <template #default="{ row }">{{ COMP_LABEL[row.compType] || row.compType }}</template>
-          </el-table-column>
-          <el-table-column prop="hours" label="总小时数" />
-        </el-table>
+          </CompatTableColumn>
+          <CompatTableColumn prop="hours" label="总小时数" />
+        </CompatTable>
       </div>
 
       <div v-else>
         <!-- 筛选 (仅"全部"tab, 类型/补偿方式/状态均为固定业务枚举) -->
         <div v-if="activeTab === 'all'" class="filter-bar">
-          <el-select v-model="filterOvertimeType" placeholder="全部类型" clearable style="width: 160px" @change="handleFilterChange">
-            <el-option v-for="t in OVT_TYPES" :key="t.value" :label="t.label" :value="t.value" />
-          </el-select>
-          <el-select v-model="filterCompensationType" placeholder="全部补偿方式" clearable style="width: 150px" @change="handleFilterChange">
-            <el-option v-for="(label, value) in COMP_LABEL" :key="value" :label="label" :value="value" />
-          </el-select>
-          <el-select v-model="filterStatus" placeholder="全部状态" clearable style="width: 130px" @change="handleFilterChange">
-            <el-option v-for="(label, value) in STATUS_LABEL" :key="value" :label="label" :value="value" />
-          </el-select>
-          <el-button :icon="Refresh" @click="handleFilterReset">重置</el-button>
+          <CompatSelect v-model="filterOvertimeType" placeholder="全部类型" clearable style="width: 160px" @change="handleFilterChange">
+            <CompatOption v-for="t in OVT_TYPES" :key="t.value" :label="t.label" :value="t.value" />
+          </CompatSelect>
+          <CompatSelect v-model="filterCompensationType" placeholder="全部补偿方式" clearable style="width: 150px" @change="handleFilterChange">
+            <CompatOption v-for="(label, value) in COMP_LABEL" :key="value" :label="label" :value="value" />
+          </CompatSelect>
+          <CompatSelect v-model="filterStatus" placeholder="全部状态" clearable style="width: 130px" @change="handleFilterChange">
+            <CompatOption v-for="(label, value) in STATUS_LABEL" :key="value" :label="label" :value="value" />
+          </CompatSelect>
+          <CompatButton icon="i-lucide-refresh-cw" @click="handleFilterReset">重置</CompatButton>
         </div>
 
-        <el-table :data="tableData" v-loading="loading" stripe>
-          <el-table-column prop="overtimeType" label="加班类型" width="120">
+        <CompatTable :data="tableData" :loading="loading" stripe>
+          <CompatTableColumn prop="overtimeType" label="加班类型" width="120">
             <template #default="{ row }">{{ OVT_TYPE_LABEL[row.overtimeType] }}</template>
-          </el-table-column>
-          <el-table-column v-if="activeTab !== 'mine'" prop="userId" label="申请人" width="100" />
-          <el-table-column prop="startTime" label="开始" width="160" />
-          <el-table-column prop="endTime" label="结束" width="160" />
-          <el-table-column prop="hours" label="时长(h)" width="100" />
-          <el-table-column prop="compensationType" label="补偿" width="100">
+          </CompatTableColumn>
+          <CompatTableColumn v-if="activeTab !== 'mine'" prop="userId" label="申请人" width="100" />
+          <CompatTableColumn prop="startTime" label="开始" width="160" />
+          <CompatTableColumn prop="endTime" label="结束" width="160" />
+          <CompatTableColumn prop="hours" label="时长(h)" width="100" />
+          <CompatTableColumn prop="compensationType" label="补偿" width="100">
             <template #default="{ row }">{{ COMP_LABEL[row.compensationType] }}</template>
-          </el-table-column>
-          <el-table-column prop="reason" label="原因" show-overflow-tooltip />
-          <el-table-column prop="status" label="状态" width="100">
+          </CompatTableColumn>
+          <CompatTableColumn prop="reason" label="原因" show-overflow-tooltip />
+          <CompatTableColumn prop="status" label="状态" width="100">
             <template #default="{ row }">
-              <el-tag :type="STATUS_TAG_TYPE[row.status]">{{ STATUS_LABEL[row.status] }}</el-tag>
+              <CompatTag :type="STATUS_TAG_TYPE[row.status]">{{ STATUS_LABEL[row.status] }}</CompatTag>
             </template>
-          </el-table-column>
-          <el-table-column label="操作" width="220" fixed="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="操作" width="220" fixed="right">
             <template #default="{ row }">
               <template v-if="activeTab === 'mine' && (row.status === 'DRAFT' || row.status === 'SUBMITTED')">
-                <el-button size="small" type="danger" @click="cancelRow(row)">撤回</el-button>
+                <CompatButton size="small" type="danger" @click="cancelRow(row)">撤回</CompatButton>
               </template>
               <template v-if="activeTab === 'pending' && canWrite && row.status === 'SUBMITTED'">
-                <el-button size="small" type="success" @click="approveRow(row)">批准</el-button>
-                <el-button size="small" type="danger" @click="openReject(row)">拒绝</el-button>
+                <CompatButton size="small" type="success" @click="approveRow(row)">批准</CompatButton>
+                <CompatButton size="small" type="danger" @click="openReject(row)">拒绝</CompatButton>
               </template>
-              <span v-if="row.status === 'REJECTED' && row.rejectReason" style="color: #f56c6c; font-size: 12px;">
+              <span v-if="row.status === 'REJECTED' && row.rejectReason" style="color: var(--cs-danger); font-size: 12px;">
                 拒绝: {{ row.rejectReason }}
               </span>
             </template>
-          </el-table-column>
-        </el-table>
-        <el-pagination
+          </CompatTableColumn>
+        </CompatTable>
+        <CompatPagination
           v-model:current-page="pagination.page"
           v-model:page-size="pagination.size"
           :total="pagination.total"
@@ -369,70 +388,70 @@ async function cancelRow(row: OvtRow) {
           @size-change="loadData"
         />
       </div>
-    </el-card>
+    </UCard>
 
     <!-- R1+R3 防呆 新建对话框 -->
-    <el-dialog v-model="createDialogVisible" title="新建加班申请" width="560px">
-      <el-form :model="createForm" label-width="120px">
-        <el-form-item label="加班类型" required>
-          <el-select v-model="createForm.overtimeType" style="width: 100%;">
-            <el-option v-for="t in OVT_TYPES" :key="t.value" :label="t.label" :value="t.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="开始时间" required>
-          <el-date-picker v-model="createForm.startTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss"
+    <CompatDialog v-model="createDialogVisible" title="新建加班申请" width="560px">
+      <CompatForm :model="createForm" label-width="120px">
+        <CompatFormItem label="加班类型" required>
+          <CompatSelect v-model="createForm.overtimeType" style="width: 100%;">
+            <CompatOption v-for="t in OVT_TYPES" :key="t.value" :label="t.label" :value="t.value" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="开始时间" required>
+          <CompatDatePicker v-model="createForm.startTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss"
             placeholder="选择开始时间" style="width: 100%;" />
-        </el-form-item>
-        <el-form-item label="结束时间" required>
-          <el-date-picker v-model="createForm.endTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss"
+        </CompatFormItem>
+        <CompatFormItem label="结束时间" required>
+          <CompatDatePicker v-model="createForm.endTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss"
             placeholder="选择结束时间" style="width: 100%;" />
-        </el-form-item>
-        <el-form-item label="时长 (小时)" required>
-          <el-input-number v-model="createForm.hours" :min="0.5" :step="0.5" :precision="2" />
-        </el-form-item>
-        <el-form-item label="补偿方式" required>
-          <el-select v-model="createForm.compensationType" style="width: 100%;">
-            <el-option v-for="o in compOptions" :key="o.value" :label="o.label" :value="o.value" />
-          </el-select>
-        </el-form-item>
+        </CompatFormItem>
+        <CompatFormItem label="时长 (小时)" required>
+          <CompatInputNumber v-model="createForm.hours" :min="0.5" :step="0.5" :precision="2" />
+        </CompatFormItem>
+        <CompatFormItem label="补偿方式" required>
+          <CompatSelect v-model="createForm.compensationType" style="width: 100%;">
+            <CompatOption v-for="o in compOptions" :key="o.value" :label="o.label" :value="o.value" />
+          </CompatSelect>
+        </CompatFormItem>
         <!-- R1 防呆: 本月加班 hint -->
-        <el-alert v-if="monthlyOvtHours !== null"
+        <CompatAlert v-if="monthlyOvtHours !== null"
           type="info"
           :title="`本月已批准加班 ${monthlyOvtHours}h`"
           :closable="false" show-icon style="margin-bottom: 16px;" />
-        <el-form-item label="原因">
-          <el-input v-model="createForm.reason" type="textarea" :rows="3" placeholder="简要说明加班缘由" />
-        </el-form-item>
-      </el-form>
+        <CompatFormItem label="原因">
+          <CompatInput v-model="createForm.reason" type="textarea" :rows="3" placeholder="简要说明加班缘由" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="createDialogVisible = false">取消</el-button>
-        <el-button :loading="createSubmitting" @click="handleCreate(false)">保存草稿</el-button>
-        <el-button type="primary" :loading="createSubmitting" @click="handleCreate(true)">保存并提交</el-button>
+        <CompatButton @click="createDialogVisible = false">取消</CompatButton>
+        <CompatButton :loading="createSubmitting" @click="handleCreate(false)">保存草稿</CompatButton>
+        <CompatButton type="primary" :loading="createSubmitting" @click="handleCreate(true)">保存并提交</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
-    <el-dialog v-model="rejectDialogVisible" title="拒绝申请" width="480px">
-      <div v-if="rejectingRow" style="margin-bottom: 16px; color: #909399; font-size: 13px;">
+    <CompatDialog v-model="rejectDialogVisible" title="拒绝申请" width="480px">
+      <div v-if="rejectingRow" style="margin-bottom: 16px; color: var(--cs-muted); font-size: 13px;">
         申请人 {{ rejectingRow.userId }} ·
         {{ OVT_TYPE_LABEL[rejectingRow.overtimeType] }} ·
         {{ rejectingRow.hours }}h ·
         转{{ COMP_LABEL[rejectingRow.compensationType] }}
       </div>
-      <el-form :model="rejectForm" label-width="80px">
-        <el-form-item label="原因" required>
-          <el-select v-model="rejectForm.reasonKey" style="width: 100%;">
-            <el-option v-for="r in REJECT_REASONS" :key="r" :label="r" :value="r" />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="rejectForm.reasonKey === '其他'" label="补充说明" required>
-          <el-input v-model="rejectForm.otherDetail" type="textarea" :rows="3" />
-        </el-form-item>
-      </el-form>
+      <CompatForm :model="rejectForm" label-width="80px">
+        <CompatFormItem label="原因" required>
+          <CompatSelect v-model="rejectForm.reasonKey" style="width: 100%;">
+            <CompatOption v-for="r in REJECT_REASONS" :key="r" :label="r" :value="r" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem v-if="rejectForm.reasonKey === '其他'" label="补充说明" required>
+          <CompatInput v-model="rejectForm.otherDetail" type="textarea" :rows="3" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="rejectDialogVisible = false">取消</el-button>
-        <el-button type="danger" @click="confirmReject">确认拒绝</el-button>
+        <CompatButton @click="rejectDialogVisible = false">取消</CompatButton>
+        <CompatButton type="danger" @click="confirmReject">确认拒绝</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 

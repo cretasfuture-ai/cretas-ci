@@ -6,13 +6,29 @@
  * 13 个后端实体引用 work_type_id (TimeClockRecord/WorkSession/PieceRateRule/
  * EmployeeProcessSegment), 没工种数据 → 计件工资/打卡分类/工时统计全断.
  */
+import {
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useHrFeedback } from '../hrFeedback';
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post, put, del } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Edit, Delete as DeleteIcon, Search, Refresh } from '@element-plus/icons-vue';
 import type { TableRow } from '@/types/api';
+
+const { notify, confirmBox } = useHrFeedback();
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -97,16 +113,16 @@ function openEdit(row: TableRow) {
 
 const submitting = ref(false);
 async function handleSave() {
-  if (!form.value.name) return ElMessage.warning('请填写工种名称');
-  if (!form.value.code) return ElMessage.warning('请填写工种编码');
+  if (!form.value.name) return notify.warning('请填写工种名称');
+  if (!form.value.code) return notify.warning('请填写工种编码');
   submitting.value = true;
   try {
     if (editingId.value) {
       const res = await put(`/${factoryId.value}/work-types/${editingId.value}`, form.value);
-      if (res.success) ElMessage.success('更新成功');
+      if (res.success) notify.success('更新成功');
     } else {
       const res = await post(`/${factoryId.value}/work-types`, form.value);
-      if (res.success) ElMessage.success('创建成功');
+      if (res.success) notify.success('创建成功');
     }
     dialogVisible.value = false;
     loadData();
@@ -116,14 +132,14 @@ async function handleSave() {
 
 async function handleDelete(row: TableRow) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确定删除工种「${row.name}」? 已分配此工种的员工的历史记录仍保留, 但无法新分配.`,
       '删除确认',
       { type: 'warning' },
     );
     const res = await del(`/${factoryId.value}/work-types/${row.id}`);
     if (res.success) {
-      ElMessage.success('删除成功');
+      notify.success('删除成功');
       loadData();
     }
   } catch { /* user cancelled */ }
@@ -133,7 +149,7 @@ async function handleToggleStatus(row: TableRow) {
   try {
     const res = await put(`/${factoryId.value}/work-types/${row.id}/toggle-status`, {});
     if (res.success) {
-      ElMessage.success('状态已更新');
+      notify.success('状态已更新');
       loadData();
     }
   } catch (e) { console.error(e); }
@@ -154,7 +170,7 @@ const billingTypeMap: Record<string, string> = {
 
 <template>
   <div class="page-wrapper">
-    <el-card class="page-card" shadow="never">
+    <UCard class="page-card">
       <template #header>
         <div class="card-header">
           <div class="header-left">
@@ -162,61 +178,61 @@ const billingTypeMap: Record<string, string> = {
             <span class="data-count">共 {{ pagination.total }} 条记录</span>
           </div>
           <div class="header-right">
-            <el-button v-if="canWrite" type="primary" :icon="Plus" @click="openCreate">
+            <CompatButton v-if="canWrite" type="primary" icon="i-lucide-plus" @click="openCreate">
               新建工种
-            </el-button>
+            </CompatButton>
           </div>
         </div>
       </template>
 
       <div class="search-bar">
-        <el-input
+        <CompatInput
           v-model="searchKeyword"
           placeholder="搜索工种名称 / 编码"
           clearable
           style="width: 280px"
           @keyup.enter="handleSearch"
         />
-        <el-button :icon="Search" @click="handleSearch">搜索</el-button>
-        <el-button :icon="Refresh" @click="handleRefresh">重置</el-button>
+        <CompatButton icon="i-lucide-search" @click="handleSearch">搜索</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">重置</CompatButton>
       </div>
 
-      <el-table v-loading="loading" :data="tableData" stripe>
-        <el-table-column prop="code" label="工种编码" width="140" />
-        <el-table-column prop="name" label="工种名称" min-width="160" />
-        <el-table-column prop="department" label="所属部门" width="120" />
-        <el-table-column label="计费方式" width="100">
+      <CompatTable :loading="loading" :data="tableData" stripe>
+        <CompatTableColumn prop="code" label="工种编码" width="140" />
+        <CompatTableColumn prop="name" label="工种名称" min-width="160" />
+        <CompatTableColumn prop="department" label="所属部门" width="120" />
+        <CompatTableColumn label="计费方式" width="100">
           <template #default="{ row }">{{ billingTypeMap[row.billingType] || row.billingType || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="hourlyRate" label="时薪 (元)" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn prop="hourlyRate" label="时薪 (元)" width="120">
           <template #default="{ row }">
             {{ row.hourlyRate != null ? `¥${Number(row.hourlyRate).toFixed(2)}` : '-' }}
           </template>
-        </el-table-column>
-        <el-table-column label="证书要求" width="100">
+        </CompatTableColumn>
+        <CompatTableColumn label="证书要求" width="100">
           <template #default="{ row }">
-            <el-tag v-if="row.certificationRequired" type="warning" size="small">需证书</el-tag>
+            <CompatTag v-if="row.certificationRequired" type="warning" size="small">需证书</CompatTag>
             <span v-else>—</span>
           </template>
-        </el-table-column>
-        <el-table-column label="状态" width="80">
+        </CompatTableColumn>
+        <CompatTableColumn label="状态" width="80">
           <template #default="{ row }">
-            <el-tag v-if="row.isActive" type="success" size="small">启用</el-tag>
-            <el-tag v-else type="info" size="small">停用</el-tag>
+            <CompatTag v-if="row.isActive" type="success" size="small">启用</CompatTag>
+            <CompatTag v-else type="info" size="small">停用</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="220" fixed="right">
           <template #default="{ row }">
-            <el-button v-if="canWrite" link type="primary" :icon="Edit" @click="openEdit(row)">编辑</el-button>
-            <el-button v-if="canWrite" link type="warning" @click="handleToggleStatus(row)">
+            <CompatButton v-if="canWrite" link type="primary" icon="i-lucide-pencil" @click="openEdit(row)">编辑</CompatButton>
+            <CompatButton v-if="canWrite" link type="warning" @click="handleToggleStatus(row)">
               {{ row.isActive ? '停用' : '启用' }}
-            </el-button>
-            <el-button v-if="canWrite" link type="danger" :icon="DeleteIcon" @click="handleDelete(row)">删除</el-button>
+            </CompatButton>
+            <CompatButton v-if="canWrite" link type="danger" icon="i-lucide-trash-2" @click="handleDelete(row)">删除</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
-      <el-pagination
+      <CompatPagination
         v-model:current-page="pagination.page"
         v-model:page-size="pagination.size"
         :total="pagination.total"
@@ -226,57 +242,57 @@ const billingTypeMap: Record<string, string> = {
         @current-change="handlePageChange"
         @size-change="handleSizeChange"
       />
-    </el-card>
+    </UCard>
 
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="600px" destroy-on-close>
-      <el-form :model="form" label-width="100px">
-        <el-form-item label="工种编码" required>
-          <el-input v-model="form.code" placeholder="如 WT001" :disabled="!!editingId" />
-        </el-form-item>
-        <el-form-item label="工种名称" required>
-          <el-input v-model="form.name" placeholder="如 卤煮工 / 包装工 / 质检员" />
-        </el-form-item>
-        <el-form-item label="所属部门">
-          <el-input v-model="form.department" placeholder="如 生产车间 / 包装车间" />
-        </el-form-item>
-        <el-form-item label="计费方式">
-          <el-select v-model="form.billingType" style="width: 100%">
-            <el-option label="小时工 (HOURLY)" value="HOURLY" />
-            <el-option label="计件 (PIECE)" value="PIECE" />
-            <el-option label="日薪 (DAILY)" value="DAILY" />
-            <el-option label="月薪 (MONTHLY)" value="MONTHLY" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="时薪 (元)">
-          <el-input-number v-model="form.hourlyRate" :min="0" :precision="2" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="风险等级">
-          <el-select v-model="form.hazardLevel" style="width: 100%">
-            <el-option label="1 - 普通" :value="1" />
-            <el-option label="2 - 较低" :value="2" />
-            <el-option label="3 - 中等" :value="3" />
-            <el-option label="4 - 较高" :value="4" />
-            <el-option label="5 - 高危" :value="5" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="证书要求">
-          <el-switch v-model="form.certificationRequired" />
-          <span style="margin-left: 12px; color: #909399; font-size: 13px">
+    <CompatDialog v-model="dialogVisible" :title="dialogTitle" width="600px" destroy-on-close>
+      <CompatForm :model="form" label-width="100px">
+        <CompatFormItem label="工种编码" required>
+          <CompatInput v-model="form.code" placeholder="如 WT001" :disabled="!!editingId" />
+        </CompatFormItem>
+        <CompatFormItem label="工种名称" required>
+          <CompatInput v-model="form.name" placeholder="如 卤煮工 / 包装工 / 质检员" />
+        </CompatFormItem>
+        <CompatFormItem label="所属部门">
+          <CompatInput v-model="form.department" placeholder="如 生产车间 / 包装车间" />
+        </CompatFormItem>
+        <CompatFormItem label="计费方式">
+          <CompatSelect v-model="form.billingType" style="width: 100%">
+            <CompatOption label="小时工 (HOURLY)" value="HOURLY" />
+            <CompatOption label="计件 (PIECE)" value="PIECE" />
+            <CompatOption label="日薪 (DAILY)" value="DAILY" />
+            <CompatOption label="月薪 (MONTHLY)" value="MONTHLY" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="时薪 (元)">
+          <CompatInputNumber v-model="form.hourlyRate" :min="0" :precision="2" style="width: 100%" />
+        </CompatFormItem>
+        <CompatFormItem label="风险等级">
+          <CompatSelect v-model="form.hazardLevel" style="width: 100%">
+            <CompatOption label="1 - 普通" :value="1" />
+            <CompatOption label="2 - 较低" :value="2" />
+            <CompatOption label="3 - 中等" :value="3" />
+            <CompatOption label="4 - 较高" :value="4" />
+            <CompatOption label="5 - 高危" :value="5" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="证书要求">
+          <CompatSwitch v-model="form.certificationRequired" />
+          <span style="margin-left: 12px; color: var(--cs-muted); font-size: 13px">
             勾选后, 分配此工种时会校验员工是否有相应证书
           </span>
-        </el-form-item>
-        <el-form-item label="启用状态">
-          <el-switch v-model="form.isActive" />
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input v-model="form.description" type="textarea" :rows="2" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="启用状态">
+          <CompatSwitch v-model="form.isActive" />
+        </CompatFormItem>
+        <CompatFormItem label="描述">
+          <CompatInput v-model="form.description" type="textarea" :rows="2" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSave">保存</el-button>
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="submitting" @click="handleSave">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -285,6 +301,6 @@ const billingTypeMap: Record<string, string> = {
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .header-left { display: flex; align-items: baseline; gap: 12px; }
 .page-title { font-size: 18px; font-weight: 600; }
-.data-count { font-size: 13px; color: #909399; }
+.data-count { font-size: 13px; color: var(--cs-muted); }
 .search-bar { display: flex; gap: 8px; margin-bottom: 16px; }
 </style>

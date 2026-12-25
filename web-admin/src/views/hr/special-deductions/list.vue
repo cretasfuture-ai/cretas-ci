@@ -1,9 +1,24 @@
 <script setup lang="ts">
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useHrFeedback } from '../hrFeedback';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Refresh, Plus } from '@element-plus/icons-vue';
 import {
   listDeductions,
   createDeduction,
@@ -16,6 +31,8 @@ import {
   type DeductionStatus,
   type DeductionMonthPreview,
 } from '@/api/specialDeduction';
+
+const { notify, confirmBox } = useHrFeedback();
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -192,7 +209,7 @@ function openCreate() {
 
 function openEdit(row: SalarySpecialDeduction) {
   if (row.status !== 'ACTIVE') {
-    ElMessage.warning(`仅 ACTIVE 状态可编辑, 当前=${STATUS_LABEL[row.status]}`);
+    notify.warning(`仅 ACTIVE 状态可编辑, 当前=${STATUS_LABEL[row.status]}`);
     return;
   }
   dialogMode.value = 'edit';
@@ -213,19 +230,19 @@ function openEdit(row: SalarySpecialDeduction) {
 async function handleSubmit() {
   if (!factoryId.value) return;
   if (!formData.value.userId || formData.value.userId <= 0) {
-    ElMessage.error('请填写员工 userId');
+    notify.error('请填写员工 userId');
     return;
   }
   if (formData.value.monthlyAmount < 0) {
-    ElMessage.error('月扣金额必须 ≥ 0');
+    notify.error('月扣金额必须 ≥ 0');
     return;
   }
   if (!formData.value.validFrom || !/^\d{4}-\d{2}-\d{2}$/.test(formData.value.validFrom)) {
-    ElMessage.error('validFrom 格式必须为 YYYY-MM-DD');
+    notify.error('validFrom 格式必须为 YYYY-MM-DD');
     return;
   }
   if (formData.value.validTo && !/^\d{4}-\d{2}-\d{2}$/.test(formData.value.validTo)) {
-    ElMessage.error('validTo 格式必须为 YYYY-MM-DD (留空 = 长期有效)');
+    notify.error('validTo 格式必须为 YYYY-MM-DD (留空 = 长期有效)');
     return;
   }
 
@@ -241,7 +258,7 @@ async function handleSubmit() {
         notes: formData.value.notes || undefined,
       });
       if (res.success) {
-        ElMessage.success(res.message || '已创建');
+        notify.success(res.message || '已创建');
         dialogVisible.value = false;
         await loadList();
       }
@@ -252,7 +269,7 @@ async function handleSubmit() {
         notes: formData.value.notes || undefined,
       });
       if (res.success) {
-        ElMessage.success(res.message || '已更新');
+        notify.success(res.message || '已更新');
         dialogVisible.value = false;
         await loadList();
       }
@@ -269,7 +286,7 @@ async function handleSubmit() {
 async function handleChangeStatus(row: SalarySpecialDeduction, target: DeductionStatus) {
   const targetLabel = STATUS_LABEL[target];
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `将 [用户 ${row.userId} / ${TYPE_LABEL[row.deductionType]} / 月扣 ¥${row.monthlyAmount}] 状态改为 [${targetLabel}] ?`,
       `变更为 ${targetLabel}`,
       { confirmButtonText: '确认', cancelButtonText: '取消', type: 'warning' }
@@ -277,7 +294,7 @@ async function handleChangeStatus(row: SalarySpecialDeduction, target: Deduction
     if (!factoryId.value) return;
     const res = await changeDeductionStatus(factoryId.value, row.id, target);
     if (res.success) {
-      ElMessage.success(res.message || `已变更为 ${targetLabel}`);
+      notify.success(res.message || `已变更为 ${targetLabel}`);
       await loadList();
     }
   } catch (e) {
@@ -287,7 +304,7 @@ async function handleChangeStatus(row: SalarySpecialDeduction, target: Deduction
 
 async function handleDelete(row: SalarySpecialDeduction) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `永久删除 [用户 ${row.userId} / ${TYPE_LABEL[row.deductionType]} / 月扣 ¥${row.monthlyAmount} / ${STATUS_LABEL[row.status]}] ?`,
       '删除确认',
       { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' }
@@ -295,7 +312,7 @@ async function handleDelete(row: SalarySpecialDeduction) {
     if (!factoryId.value) return;
     const res = await deleteDeduction(factoryId.value, row.id);
     if (res.success) {
-      ElMessage.success('已删除');
+      notify.success('已删除');
       await loadList();
     }
   } catch (e) {
@@ -306,28 +323,28 @@ async function handleDelete(row: SalarySpecialDeduction) {
 
 <template>
   <div class="special-deductions-page" style="padding: 16px;">
-    <el-card>
+    <UCard>
       <div
         style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;"
       >
         <div>
           <h2 style="margin: 0;">个税专项附加扣除</h2>
-          <p style="margin: 4px 0 0 0; color: #909399; font-size: 12px;">
+          <p style="margin: 4px 0 0 0; color: var(--cs-muted); font-size: 12px;">
             China 个税 6 大附加扣除. 月度计税时自动减去 ACTIVE 项合计.
           </p>
         </div>
         <div>
-          <el-button v-if="canWrite" type="primary" :icon="Plus" @click="openCreate">
+          <CompatButton v-if="canWrite" type="primary" icon="i-lucide-plus" @click="openCreate">
             新增扣除项
-          </el-button>
-          <el-button :icon="Refresh" @click="loadList">刷新</el-button>
+          </CompatButton>
+          <CompatButton icon="i-lucide-refresh-cw" @click="loadList">刷新</CompatButton>
         </div>
       </div>
 
       <!-- 列表 filter (R3 防呆: 类型/状态复用已有固定业务枚举 dropdown, 不自由文本) -->
-      <el-form inline class="filter-bar" style="margin-bottom: 12px;">
-        <el-form-item label="员工 userId">
-          <el-input-number
+      <CompatForm inline class="filter-bar" style="margin-bottom: 12px;">
+        <CompatFormItem label="员工 userId">
+          <CompatInputNumber
             v-model="filterUserId"
             :min="1"
             :precision="0"
@@ -335,93 +352,93 @@ async function handleDelete(row: SalarySpecialDeduction) {
             clearable
             style="width: 180px;"
           />
-        </el-form-item>
-        <el-form-item label="类型">
-          <el-select
+        </CompatFormItem>
+        <CompatFormItem label="类型">
+          <CompatSelect
             v-model="filterType"
             placeholder="全部"
             clearable
             style="width: 160px;"
           >
-            <el-option
+            <CompatOption
               v-for="opt in TYPE_OPTIONS"
               :key="opt.value"
               :label="opt.label"
               :value="opt.value"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="filterStatus" placeholder="全部" clearable style="width: 140px;">
-            <el-option
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="状态">
+          <CompatSelect v-model="filterStatus" placeholder="全部" clearable style="width: 140px;">
+            <CompatOption
               v-for="(label, value) in STATUS_LABEL"
               :key="value"
               :label="label"
               :value="value"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button :icon="Refresh" @click="handleFilterReset">重置</el-button>
-        </el-form-item>
-      </el-form>
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem>
+          <CompatButton icon="i-lucide-refresh-cw" @click="handleFilterReset">重置</CompatButton>
+        </CompatFormItem>
+      </CompatForm>
 
-      <el-table :data="tableData" v-loading="loading" stripe>
-        <el-table-column prop="userId" label="员工ID" width="100" />
-        <el-table-column prop="deductionType" label="扣除类型" width="160">
+      <CompatTable :data="tableData" :loading="loading" stripe>
+        <CompatTableColumn prop="userId" label="员工ID" width="100" />
+        <CompatTableColumn prop="deductionType" label="扣除类型" width="160">
           <template #default="{ row }">
             {{ TYPE_LABEL[row.deductionType as DeductionType] || row.deductionType }}
           </template>
-        </el-table-column>
-        <el-table-column prop="monthlyAmount" label="月扣金额" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn prop="monthlyAmount" label="月扣金额" width="120">
           <template #default="{ row }">
             <strong>¥{{ Number(row.monthlyAmount).toFixed(2) }}</strong>
           </template>
-        </el-table-column>
-        <el-table-column prop="validFrom" label="生效日" width="120" />
-        <el-table-column prop="validTo" label="失效日" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn prop="validFrom" label="生效日" width="120" />
+        <CompatTableColumn prop="validTo" label="失效日" width="120">
           <template #default="{ row }">
             <span v-if="row.validTo">{{ row.validTo }}</span>
-            <el-tag v-else size="small" type="info">长期</el-tag>
+            <CompatTag v-else size="small" type="info">长期</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="status" label="状态" width="100">
+        </CompatTableColumn>
+        <CompatTableColumn prop="status" label="状态" width="100">
           <template #default="{ row }">
-            <el-tag :type="STATUS_TAG_TYPE[row.status as DeductionStatus]">
+            <CompatTag :type="STATUS_TAG_TYPE[row.status as DeductionStatus]">
               {{ STATUS_LABEL[row.status as DeductionStatus] || row.status }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="notes" label="备注" show-overflow-tooltip />
-        <el-table-column label="操作" width="280" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="notes" label="备注" show-overflow-tooltip />
+        <CompatTableColumn label="操作" width="280" fixed="right">
           <template #default="{ row }">
             <template v-if="canWrite && row.status === 'ACTIVE'">
-              <el-button size="small" @click="openEdit(row)">编辑</el-button>
-              <el-button
+              <CompatButton size="small" @click="openEdit(row)">编辑</CompatButton>
+              <CompatButton
                 size="small"
                 type="warning"
                 @click="handleChangeStatus(row, 'EXPIRED')"
               >
                 结束
-              </el-button>
-              <el-button
+              </CompatButton>
+              <CompatButton
                 size="small"
                 type="danger"
                 @click="handleChangeStatus(row, 'CANCELLED')"
               >
                 撤销
-              </el-button>
+              </CompatButton>
             </template>
             <template v-else-if="canWrite">
-              <el-button size="small" type="danger" @click="handleDelete(row)">
+              <CompatButton size="small" type="danger" @click="handleDelete(row)">
                 删除
-              </el-button>
+              </CompatButton>
             </template>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
-      <el-pagination
+      <CompatPagination
         v-model:current-page="pagination.page"
         v-model:page-size="pagination.size"
         :total="pagination.total"
@@ -431,33 +448,33 @@ async function handleDelete(row: SalarySpecialDeduction) {
         @current-change="loadList"
         @size-change="loadList"
       />
-    </el-card>
+    </UCard>
 
     <!-- R1 防呆: 创建/编辑对话框, 显示该 user 当月所有 ACTIVE 扣除明细 + 合计 -->
-    <el-dialog
+    <CompatDialog
       v-model="dialogVisible"
       :title="dialogMode === 'create' ? '新增专项扣除' : '编辑专项扣除'"
       width="720px"
     >
-      <el-form :model="formData" label-width="120px">
-        <el-form-item label="员工 userId" required>
-          <el-input-number
+      <CompatForm :model="formData" label-width="120px">
+        <CompatFormItem label="员工 userId" required>
+          <CompatInputNumber
             v-model="formData.userId"
             :min="1"
             :precision="0"
             :disabled="dialogMode === 'edit'"
             style="width: 200px;"
           />
-        </el-form-item>
+        </CompatFormItem>
 
         <!-- R3 防呆: 类型走 dropdown (6 enum 值) -->
-        <el-form-item label="扣除类型" required>
-          <el-select
+        <CompatFormItem label="扣除类型" required>
+          <CompatSelect
             v-model="formData.deductionType"
             :disabled="dialogMode === 'edit'"
             style="width: 240px;"
           >
-            <el-option
+            <CompatOption
               v-for="opt in TYPE_OPTIONS"
               :key="opt.value"
               :label="opt.label"
@@ -465,27 +482,27 @@ async function handleDelete(row: SalarySpecialDeduction) {
             >
               <div style="display: flex; justify-content: space-between;">
                 <span>{{ opt.label }}</span>
-                <span style="color: #909399; font-size: 12px;">{{ opt.hint }}</span>
+                <span style="color: var(--cs-muted); font-size: 12px;">{{ opt.hint }}</span>
               </div>
-            </el-option>
-          </el-select>
-        </el-form-item>
+            </CompatOption>
+          </CompatSelect>
+        </CompatFormItem>
 
-        <el-form-item label="月扣金额" required>
-          <el-input-number
+        <CompatFormItem label="月扣金额" required>
+          <CompatInputNumber
             v-model="formData.monthlyAmount"
             :min="0"
             :step="100"
             :precision="2"
             style="width: 200px;"
           />
-          <span style="margin-left: 12px; color: #909399; font-size: 12px;">
+          <span style="margin-left: 12px; color: var(--cs-muted); font-size: 12px;">
             ¥/月 (MVP 由 HR 输入实际金额, 不强制上限)
           </span>
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="生效起始日" required>
-          <el-date-picker
+        <CompatFormItem label="生效起始日" required>
+          <CompatDatePicker
             v-model="formData.validFrom"
             type="date"
             format="YYYY-MM-DD"
@@ -494,12 +511,10 @@ async function handleDelete(row: SalarySpecialDeduction) {
             :disabled="dialogMode === 'edit'"
             style="width: 200px;"
           />
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="失效日">
-          <!-- value-on-clear="" : 清空后回落到空字符串 (而非默认的 null),
-               与 formData.validTo 的 string 类型和「空字符串 = 长期有效」契约一致. -->
-          <el-date-picker
+        <CompatFormItem label="失效日">
+          <CompatDatePicker
             v-model="formData.validTo"
             type="date"
             format="YYYY-MM-DD"
@@ -507,21 +522,21 @@ async function handleDelete(row: SalarySpecialDeduction) {
             placeholder="留空 = 长期有效"
             style="width: 240px;"
             clearable
-            value-on-clear=""
+            @clear="formData.validTo = ''"
           />
-        </el-form-item>
+        </CompatFormItem>
 
-        <el-form-item label="备注">
-          <el-input
+        <CompatFormItem label="备注">
+          <CompatInput
             v-model="formData.notes"
             type="textarea"
             :rows="2"
             placeholder="可选, 简要说明 (如孩子姓名 / 贷款合同号 / 兄弟姐妹分摊比例)"
           />
-        </el-form-item>
+        </CompatFormItem>
 
         <!-- R1 防呆: 该 user 当月已有的 ACTIVE 扣除合计预览 -->
-        <el-alert
+        <CompatAlert
           v-if="monthPreview && monthPreview.activeDeductions.length > 0"
           type="info"
           :closable="false"
@@ -546,14 +561,14 @@ async function handleDelete(row: SalarySpecialDeduction) {
                 <span><strong>¥{{ Number(d.monthlyAmount).toFixed(2) }}</strong></span>
               </div>
               <div
-                style="margin-top: 4px; padding-top: 4px; border-top: 1px dashed #ddd; color: #909399;"
+                style="margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--cs-border); color: var(--cs-muted);"
               >
                 月度计税时此合计将从 (base - 个人社保 - 个人公积金 - 5000) 应税收入中减去
               </div>
             </div>
           </template>
-        </el-alert>
-        <el-alert
+        </CompatAlert>
+        <CompatAlert
           v-else-if="monthPreview && monthPreview.activeDeductions.length === 0"
           type="success"
           :title="`用户 ${monthPreview.userId} ${monthPreview.yearMonth} 暂无 ACTIVE 专项扣除`"
@@ -561,26 +576,26 @@ async function handleDelete(row: SalarySpecialDeduction) {
           show-icon
           style="margin-top: 12px;"
         />
-        <el-alert
+        <CompatAlert
           v-else-if="previewLoading"
           type="info"
           title="加载当月扣除明细..."
           :closable="false"
           style="margin-top: 12px;"
         />
-      </el-form>
+      </CompatForm>
 
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton
           type="primary"
           :loading="dialogSubmitting"
           @click="handleSubmit"
         >
           {{ dialogMode === 'create' ? '保存' : '保存修改' }}
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 

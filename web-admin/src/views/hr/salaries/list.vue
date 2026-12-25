@@ -1,9 +1,28 @@
 <script setup lang="ts">
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDialog,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatSkeleton,
+  CompatStatistic,
+  CompatTable,
+  CompatTableColumn,
+  CompatTabPane,
+  CompatTabs,
+  CompatTag,
+} from '@/components/compat';
+import { useHrFeedback } from '../hrFeedback';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Refresh, Plus } from '@element-plus/icons-vue';
 import {
   listSalaries,
   createSalary,
@@ -26,6 +45,8 @@ import {
   type SalarySpecialDeduction,
 } from '@/api/specialDeduction';
 import { exportPayslipPDF } from './payslipExport';
+
+const { notify, confirmBox } = useHrFeedback();
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -190,7 +211,7 @@ function openCreate() {
 
 function openEdit(row: SalaryItem) {
   if (row.status === 'PAID') {
-    ElMessage.warning('已发放工资单不可编辑');
+    notify.warning('已发放工资单不可编辑');
     return;
   }
   dialogMode.value = 'edit';
@@ -210,16 +231,16 @@ async function handleSubmit() {
   if (!factoryId.value) return;
   if (dialogMode.value === 'create') {
     if (!formData.value.userId || formData.value.userId <= 0) {
-      ElMessage.error('请填写员工 userId');
+      notify.error('请填写员工 userId');
       return;
     }
     if (!formData.value.yearMonth || !/^\d{4}-\d{2}$/.test(formData.value.yearMonth)) {
-      ElMessage.error('yearMonth 格式必须为 YYYY-MM');
+      notify.error('yearMonth 格式必须为 YYYY-MM');
       return;
     }
   }
   if (formData.value.baseSalary < 0) {
-    ElMessage.error('基本工资必须 ≥ 0');
+    notify.error('基本工资必须 ≥ 0');
     return;
   }
 
@@ -233,7 +254,7 @@ async function handleSubmit() {
         remark: formData.value.remark || undefined,
       });
       if (res.success) {
-        ElMessage.success(res.message || '已创建');
+        notify.success(res.message || '已创建');
         dialogVisible.value = false;
         await loadList();
       }
@@ -243,7 +264,7 @@ async function handleSubmit() {
         remark: formData.value.remark || undefined,
       });
       if (res.success) {
-        ElMessage.success(res.message || '已更新');
+        notify.success(res.message || '已更新');
         dialogVisible.value = false;
         await loadList();
       }
@@ -259,7 +280,7 @@ async function handleSubmit() {
 // R2 防呆: confirm dialog 显示 user+yearMonth+netSalary context
 async function handleConfirm(row: SalaryItem) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认工资单 [用户 ${row.userId} / ${row.yearMonth} / 实发 ¥${row.netSalary}] ?`,
       '确认工资单',
       { confirmButtonText: '确认', cancelButtonText: '取消', type: 'warning' }
@@ -267,7 +288,7 @@ async function handleConfirm(row: SalaryItem) {
     if (!factoryId.value) return;
     const res = await confirmSalary(factoryId.value, row.id);
     if (res.success) {
-      ElMessage.success(res.message || '已确认');
+      notify.success(res.message || '已确认');
       await loadList();
     }
   } catch (e) {
@@ -278,7 +299,7 @@ async function handleConfirm(row: SalaryItem) {
 // R2 防呆: 发放确认含 amount context
 async function handleMarkPaid(row: SalaryItem) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `标记工资单已发放 [用户 ${row.userId} / ${row.yearMonth} / 实发 ¥${row.netSalary}] ?`,
       '标记发放',
       {
@@ -290,7 +311,7 @@ async function handleMarkPaid(row: SalaryItem) {
     if (!factoryId.value) return;
     const res = await markSalaryPaid(factoryId.value, row.id);
     if (res.success) {
-      ElMessage.success(res.message || '已标记发放');
+      notify.success(res.message || '已标记发放');
       await loadList();
     }
   } catch (e) {
@@ -300,7 +321,7 @@ async function handleMarkPaid(row: SalaryItem) {
 
 async function handleDelete(row: SalaryItem) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `删除草稿工资单 [用户 ${row.userId} / ${row.yearMonth}] ?`,
       '删除确认',
       { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' }
@@ -308,7 +329,7 @@ async function handleDelete(row: SalaryItem) {
     if (!factoryId.value) return;
     const res = await deleteSalary(factoryId.value, row.id);
     if (res.success) {
-      ElMessage.success('已删除');
+      notify.success('已删除');
       await loadList();
     }
   } catch (e) {
@@ -331,7 +352,7 @@ function canEditAnnualBonus(row: SalaryItem): boolean {
 
 function openAnnualBonusDialog(row: SalaryItem) {
   if (!canEditAnnualBonus(row)) {
-    ElMessage.warning(`已发放工资单不可修改年终奖 [用户 ${row.userId} / ${row.yearMonth}]`);
+    notify.warning(`已发放工资单不可修改年终奖 [用户 ${row.userId} / ${row.yearMonth}]`);
     return;
   }
   bonusEditingRow.value = row;
@@ -378,7 +399,7 @@ async function handleSubmitAnnualBonus() {
   if (!factoryId.value || !bonusEditingRow.value) return;
   const amount = bonusForm.value.bonusAmount;
   if (amount != null && amount < 0) {
-    ElMessage.error('年终奖必须 ≥ 0');
+    notify.error('年终奖必须 ≥ 0');
     return;
   }
   bonusSubmitting.value = true;
@@ -389,7 +410,7 @@ async function handleSubmitAnnualBonus() {
       amount === 0 ? null : amount  // 0 视为清空
     );
     if (res.success) {
-      ElMessage.success(res.message || '已设置年终奖');
+      notify.success(res.message || '已设置年终奖');
       bonusDialogVisible.value = false;
       await loadList();
     }
@@ -430,10 +451,10 @@ async function handleExportPayslip(row: SalaryItem) {
       salary: row,
       deductions,
     });
-    ElMessage.success(`已下载 ${fileName}`);
+    notify.success(`已下载 ${fileName}`);
   } catch (e) {
     console.error('工资条 PDF 生成失败:', e);
-    ElMessage.error('PDF 生成失败');
+    notify.error('PDF 生成失败');
   } finally {
     exportingId.value = null;
   }
@@ -442,169 +463,170 @@ async function handleExportPayslip(row: SalaryItem) {
 
 <template>
   <div class="salaries-page" style="padding: 16px;">
-    <el-card>
+    <UCard>
       <div
         style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;"
       >
         <h2 style="margin: 0;">月度工资单</h2>
         <div>
-          <el-button v-if="canWrite" type="primary" :icon="Plus" @click="openCreate">
+          <CompatButton v-if="canWrite" type="primary" icon="i-lucide-plus" @click="openCreate">
             新建工资单
-          </el-button>
-          <el-button
-            :icon="Refresh"
+          </CompatButton>
+          <CompatButton
+            icon="i-lucide-refresh-cw"
             @click="activeTab === 'summary' ? loadSummary() : loadList()"
           >
             刷新
-          </el-button>
+          </CompatButton>
         </div>
       </div>
 
-      <el-tabs v-model="activeTab">
-        <el-tab-pane label="工资单列表" name="list" />
-        <el-tab-pane label="月度汇总" name="summary" />
-      </el-tabs>
+      <CompatTabs v-model="activeTab">
+        <CompatTabPane label="工资单列表" name="list" />
+        <CompatTabPane label="月度汇总" name="summary" />
+      </CompatTabs>
 
       <!-- 月汇总视图 -->
       <div v-if="activeTab === 'summary'">
-        <el-form inline>
-          <el-form-item label="月份">
-            <el-input
+        <CompatForm inline>
+          <CompatFormItem label="月份">
+            <CompatInput
               v-model="summaryYearMonth"
               placeholder="YYYY-MM"
               style="width: 140px;"
               @change="loadSummary"
             />
-          </el-form-item>
-        </el-form>
-        <div v-if="summaryData" v-loading="loading" class="summary-grid">
-          <el-statistic
+          </CompatFormItem>
+        </CompatForm>
+        <CompatSkeleton v-if="loading" :rows="2" animated />
+        <div v-else-if="summaryData" class="summary-grid">
+          <CompatStatistic
             title="总应发 (¥)"
             :value="Number(summaryData.totalBase)"
             :precision="2"
           />
-          <el-statistic
+          <CompatStatistic
             title="总个人社保 (¥)"
             :value="Number(summaryData.totalSocialEmployee)"
             :precision="2"
           />
-          <el-statistic
+          <CompatStatistic
             title="总个税 (¥)"
             :value="Number(summaryData.totalPersonalTax)"
             :precision="2"
           />
-          <el-statistic
+          <CompatStatistic
             title="总实发 (¥)"
             :value="Number(summaryData.totalNet)"
             :precision="2"
           />
-          <el-statistic title="工资单数量" :value="summaryRecordCount" />
+          <CompatStatistic title="工资单数量" :value="summaryRecordCount" />
         </div>
-        <el-empty v-else description="暂无数据" />
+        <CompatEmpty v-else description="暂无数据" />
       </div>
 
       <!-- 列表视图 -->
       <div v-else>
-        <el-form inline style="margin-bottom: 12px;">
-          <el-form-item label="月份">
-            <el-input
+        <CompatForm inline style="margin-bottom: 12px;">
+          <CompatFormItem label="月份">
+            <CompatInput
               v-model="filterYearMonth"
               placeholder="YYYY-MM (留空看全部)"
               clearable
               style="width: 180px;"
             />
-          </el-form-item>
-          <el-form-item label="状态">
-            <el-select
+          </CompatFormItem>
+          <CompatFormItem label="状态">
+            <CompatSelect
               v-model="filterStatus"
               placeholder="全部"
               clearable
               style="width: 140px;"
             >
-              <el-option label="草稿" value="DRAFT" />
-              <el-option label="已确认" value="CONFIRMED" />
-              <el-option label="已发放" value="PAID" />
-            </el-select>
-          </el-form-item>
-        </el-form>
-        <el-table :data="tableData" v-loading="loading" stripe>
-          <el-table-column prop="userId" label="员工ID" width="100" />
-          <el-table-column prop="yearMonth" label="月份" width="100" />
-          <el-table-column prop="baseSalary" label="基本工资" width="110">
+              <CompatOption label="草稿" value="DRAFT" />
+              <CompatOption label="已确认" value="CONFIRMED" />
+              <CompatOption label="已发放" value="PAID" />
+            </CompatSelect>
+          </CompatFormItem>
+        </CompatForm>
+        <CompatTable :data="tableData" :loading="loading" stripe>
+          <CompatTableColumn prop="userId" label="员工ID" width="100" />
+          <CompatTableColumn prop="yearMonth" label="月份" width="100" />
+          <CompatTableColumn prop="baseSalary" label="基本工资" width="110">
             <template #default="{ row }">¥{{ Number(row.baseSalary).toFixed(2) }}</template>
-          </el-table-column>
-          <el-table-column prop="socialInsuranceEmployee" label="个人社保" width="110">
+          </CompatTableColumn>
+          <CompatTableColumn prop="socialInsuranceEmployee" label="个人社保" width="110">
             <template #default="{ row }">¥{{ Number(row.socialInsuranceEmployee).toFixed(2) }}</template>
-          </el-table-column>
-          <el-table-column prop="providentFundEmployee" label="个人公积金" width="110">
+          </CompatTableColumn>
+          <CompatTableColumn prop="providentFundEmployee" label="个人公积金" width="110">
             <template #default="{ row }">¥{{ Number(row.providentFundEmployee).toFixed(2) }}</template>
-          </el-table-column>
-          <el-table-column prop="personalTax" label="个税" width="100">
+          </CompatTableColumn>
+          <CompatTableColumn prop="personalTax" label="个税" width="100">
             <template #default="{ row }">¥{{ Number(row.personalTax).toFixed(2) }}</template>
-          </el-table-column>
+          </CompatTableColumn>
           <!-- #833 follow-up: 年终奖 + 年终奖个税 (nullable) -->
-          <el-table-column prop="annualBonus" label="年终奖" width="110">
+          <CompatTableColumn prop="annualBonus" label="年终奖" width="110">
             <template #default="{ row }">
               <span v-if="row.annualBonus != null">¥{{ Number(row.annualBonus).toFixed(2) }}</span>
-              <span v-else style="color: #c0c4cc;">—</span>
+              <span v-else style="color: var(--cs-muted);">—</span>
             </template>
-          </el-table-column>
-          <el-table-column prop="annualBonusTax" label="年终奖个税" width="110">
+          </CompatTableColumn>
+          <CompatTableColumn prop="annualBonusTax" label="年终奖个税" width="110">
             <template #default="{ row }">
               <span v-if="row.annualBonusTax != null">¥{{ Number(row.annualBonusTax).toFixed(2) }}</span>
-              <span v-else style="color: #c0c4cc;">—</span>
+              <span v-else style="color: var(--cs-muted);">—</span>
             </template>
-          </el-table-column>
-          <el-table-column prop="netSalary" label="实发" width="110">
+          </CompatTableColumn>
+          <CompatTableColumn prop="netSalary" label="实发" width="110">
             <template #default="{ row }">
               <strong>¥{{ Number(row.netSalary).toFixed(2) }}</strong>
             </template>
-          </el-table-column>
-          <el-table-column prop="status" label="状态" width="100">
+          </CompatTableColumn>
+          <CompatTableColumn prop="status" label="状态" width="100">
             <template #default="{ row }">
-              <el-tag :type="STATUS_TAG_TYPE[row.status as SalaryStatus]">
+              <CompatTag :type="STATUS_TAG_TYPE[row.status as SalaryStatus]">
                 {{ STATUS_LABEL[row.status as SalaryStatus] || row.status }}
-              </el-tag>
+              </CompatTag>
             </template>
-          </el-table-column>
-          <el-table-column prop="remark" label="备注" show-overflow-tooltip />
-          <el-table-column label="操作" width="380" fixed="right">
+          </CompatTableColumn>
+          <CompatTableColumn prop="remark" label="备注" show-overflow-tooltip />
+          <CompatTableColumn label="操作" width="380" fixed="right">
             <template #default="{ row }">
               <template v-if="canWrite && row.status === 'DRAFT'">
-                <el-button size="small" @click="openEdit(row)">编辑</el-button>
-                <el-button size="small" type="success" @click="handleConfirm(row)">
+                <CompatButton size="small" @click="openEdit(row)">编辑</CompatButton>
+                <CompatButton size="small" type="success" @click="handleConfirm(row)">
                   确认
-                </el-button>
-                <el-button size="small" type="danger" @click="handleDelete(row)">
+                </CompatButton>
+                <CompatButton size="small" type="danger" @click="handleDelete(row)">
                   删除
-                </el-button>
+                </CompatButton>
               </template>
               <template v-else-if="canWrite && row.status === 'CONFIRMED'">
-                <el-button size="small" @click="openEdit(row)">编辑备注</el-button>
-                <el-button size="small" type="primary" @click="handleMarkPaid(row)">
+                <CompatButton size="small" @click="openEdit(row)">编辑备注</CompatButton>
+                <CompatButton size="small" type="primary" @click="handleMarkPaid(row)">
                   标记发放
-                </el-button>
+                </CompatButton>
               </template>
               <!-- #833 follow-up: 设置年终奖 — DRAFT/CONFIRMED 可改, PAID 锁 -->
-              <el-button
+              <CompatButton
                 v-if="canEditAnnualBonus(row)"
                 size="small"
                 @click="openAnnualBonusDialog(row)"
               >
                 {{ row.annualBonus != null ? '改年终奖' : '设年终奖' }}
-              </el-button>
+              </CompatButton>
               <!-- #833 / #844 follow-up: 工资条 PDF — 全状态可下载 (草稿亦可预览) -->
-              <el-button
+              <CompatButton
                 size="small"
                 :loading="exportingId === row.id"
                 @click="handleExportPayslip(row)"
               >
                 下载工资条
-              </el-button>
+              </CompatButton>
             </template>
-          </el-table-column>
-        </el-table>
-        <el-pagination
+          </CompatTableColumn>
+        </CompatTable>
+        <CompatPagination
           v-model:current-page="pagination.page"
           v-model:page-size="pagination.size"
           :total="pagination.total"
@@ -615,47 +637,47 @@ async function handleExportPayslip(row: SalaryItem) {
           @size-change="loadList"
         />
       </div>
-    </el-card>
+    </UCard>
 
     <!-- R1 防呆: 创建/编辑对话框, base 变化实时显示 social/tax/net preview -->
-    <el-dialog
+    <CompatDialog
       v-model="dialogVisible"
       :title="dialogMode === 'create' ? '新建月度工资单' : '编辑月度工资单'"
       width="640px"
     >
-      <el-form :model="formData" label-width="100px">
-        <el-form-item label="员工 userId" required>
-          <el-input-number
+      <CompatForm :model="formData" label-width="100px">
+        <CompatFormItem label="员工 userId" required>
+          <CompatInputNumber
             v-model="formData.userId"
             :min="1"
             :precision="0"
             :disabled="dialogMode === 'edit'"
             style="width: 200px;"
           />
-        </el-form-item>
-        <el-form-item label="月份" required>
-          <el-input
+        </CompatFormItem>
+        <CompatFormItem label="月份" required>
+          <CompatInput
             v-model="formData.yearMonth"
             placeholder="YYYY-MM"
             :disabled="dialogMode === 'edit'"
             style="width: 200px;"
           />
-        </el-form-item>
-        <el-form-item label="基本工资" required>
-          <el-input-number
+        </CompatFormItem>
+        <CompatFormItem label="基本工资" required>
+          <CompatInputNumber
             v-model="formData.baseSalary"
             :min="0"
             :step="100"
             :precision="2"
             style="width: 200px;"
           />
-          <span style="margin-left: 12px; color: #909399; font-size: 12px;">
+          <span style="margin-left: 12px; color: var(--cs-muted); font-size: 12px;">
             (输入后实时算社保 + 个税 + 实发)
           </span>
-        </el-form-item>
+        </CompatFormItem>
 
         <!-- R1 防呆: 实时 preview -->
-        <el-alert
+        <CompatAlert
           v-if="previewData"
           :type="previewData.netSalary > 0 ? 'success' : 'info'"
           :closable="false"
@@ -678,14 +700,14 @@ async function handleExportPayslip(row: SalaryItem) {
                 应税收入 ¥{{ Number(previewData.taxableIncome).toFixed(2) }}
                 → 个税 ¥{{ Number(previewData.personalTax).toFixed(2) }}
               </div>
-              <div style="color: #909399; margin-top: 4px;">
+              <div style="color: var(--cs-muted); margin-top: 4px;">
                 单位社保 ¥{{ Number(previewData.socialInsuranceEmployer).toFixed(2) }} (26%) +
                 单位公积金 ¥{{ Number(previewData.providentFundEmployer).toFixed(2) }} (8%) (info-only)
               </div>
             </div>
           </template>
-        </el-alert>
-        <el-alert
+        </CompatAlert>
+        <CompatAlert
           v-else-if="previewLoading"
           type="info"
           title="计算中..."
@@ -693,55 +715,55 @@ async function handleExportPayslip(row: SalaryItem) {
           style="margin-bottom: 16px;"
         />
 
-        <el-form-item label="备注">
-          <el-input
+        <CompatFormItem label="备注">
+          <CompatInput
             v-model="formData.remark"
             type="textarea"
             :rows="2"
             placeholder="可选, 简要说明"
           />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
 
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton
           type="primary"
           :loading="dialogSubmitting"
           @click="handleSubmit"
         >
           {{ dialogMode === 'create' ? '保存草稿' : '保存修改' }}
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- #833 follow-up: 年终奖编辑对话框 — R1 防呆 实时预览 tax + bracket -->
-    <el-dialog
+    <CompatDialog
       v-model="bonusDialogVisible"
       title="设置年终奖"
       width="640px"
     >
-      <div v-if="bonusEditingRow" style="margin-bottom: 12px; color: #606266; font-size: 13px;">
+      <div v-if="bonusEditingRow" style="margin-bottom: 12px; color: var(--cs-muted); font-size: 13px;">
         <strong>员工 {{ bonusEditingRow.userId }}</strong> / 月份
         <strong>{{ bonusEditingRow.yearMonth }}</strong> / 实发
         <strong>¥{{ Number(bonusEditingRow.netSalary).toFixed(2) }}</strong>
       </div>
-      <el-form :model="bonusForm" label-width="100px">
-        <el-form-item label="年终奖 (¥)" required>
-          <el-input-number
+      <CompatForm :model="bonusForm" label-width="100px">
+        <CompatFormItem label="年终奖 (¥)" required>
+          <CompatInputNumber
             v-model="bonusForm.bonusAmount"
             :min="0"
             :step="1000"
             :precision="2"
             style="width: 240px;"
           />
-          <span style="margin-left: 12px; color: #909399; font-size: 12px;">
+          <span style="margin-left: 12px; color: var(--cs-muted); font-size: 12px;">
             (留 0 = 该月无年终奖)
           </span>
-        </el-form-item>
+        </CompatFormItem>
 
         <!-- R1 防呆: 实时 tax + bracket preview -->
-        <el-alert
+        <CompatAlert
           v-if="bonusPreview"
           :type="bonusPreview.annualBonusTax > 0 ? 'warning' : 'info'"
           :closable="false"
@@ -767,32 +789,32 @@ async function handleExportPayslip(row: SalaryItem) {
                 − ¥{{ Number(bonusPreview.quickDeduction).toFixed(2) }} (速算扣除)
                 = ¥{{ Number(bonusPreview.annualBonusTax).toFixed(2) }}
               </div>
-              <div style="color: #909399; margin-top: 4px;">
+              <div style="color: var(--cs-muted); margin-top: 4px;">
                 按中国一次性年终奖税法 (独立于月度个税)
               </div>
             </div>
           </template>
-        </el-alert>
-        <el-alert
+        </CompatAlert>
+        <CompatAlert
           v-else-if="bonusPreviewLoading"
           type="info"
           title="计算中..."
           :closable="false"
           style="margin-bottom: 16px;"
         />
-      </el-form>
+      </CompatForm>
 
       <template #footer>
-        <el-button @click="bonusDialogVisible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="bonusDialogVisible = false">取消</CompatButton>
+        <CompatButton
           type="primary"
           :loading="bonusSubmitting"
           @click="handleSubmitAnnualBonus"
         >
           保存
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 

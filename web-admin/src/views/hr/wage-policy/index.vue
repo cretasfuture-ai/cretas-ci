@@ -13,10 +13,26 @@
  *
  * @since 2026-05-19
  */
+import {
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTabPane,
+  CompatTabs,
+  CompatTag,
+} from '@/components/compat';
+import { useHrFeedback } from '../hrFeedback';
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Refresh, Delete, Setting } from '@element-plus/icons-vue';
 import {
   listPolicies,
   savePolicy,
@@ -34,6 +50,8 @@ import {
   type WageCalculation,
 } from '@/api/wagePolicy';
 import { toDateString } from '@/utils/dateFormat';
+
+const { notify, confirmBox } = useHrFeedback();
 
 const authStore = useAuthStore();
 const factoryId = computed(() => authStore.factoryId || '');
@@ -144,7 +162,7 @@ async function savePolicyForm() {
   };
   try {
     await savePolicy(factoryId.value, payload);
-    ElMessage.success('保存成功');
+    notify.success('保存成功');
     policyDialog.value.visible = false;
     await refreshPolicies();
   } catch (e) {
@@ -155,14 +173,14 @@ async function savePolicyForm() {
 
 async function removePolicy(item: WagePolicy) {
   if (!item.id) return;
-  await ElMessageBox.confirm(
+  await confirmBox(
     `确定删除该 wage policy ${item.employeeId ? `(员工 ${item.employeeId})` : '(factory default)'}?`,
     '删除确认',
     { type: 'warning' },
   );
   try {
     await deletePolicy(factoryId.value, item.id);
-    ElMessage.success('已删除');
+    notify.success('已删除');
     await refreshPolicies();
   } catch (e) {
     console.error('deletePolicy failed', e);
@@ -213,7 +231,7 @@ const hourlyOverLimit = computed(() => {
 
 async function saveHourlyForm() {
   if (!hourlyFormValid.value) {
-    ElMessage.warning('表单填写不完整或超出限制');
+    notify.warning('表单填写不完整或超出限制');
     return;
   }
   const f = hourlyDialog.value.form;
@@ -229,7 +247,7 @@ async function saveHourlyForm() {
   };
   try {
     await saveHourlyRule(factoryId.value, payload);
-    ElMessage.success('保存成功');
+    notify.success('保存成功');
     hourlyDialog.value.visible = false;
     await refreshHourlyRules();
   } catch (e) {
@@ -239,10 +257,10 @@ async function saveHourlyForm() {
 
 async function removeHourlyRule(item: HourlyRateRule) {
   if (!item.id) return;
-  await ElMessageBox.confirm(`确定删除员工 ${item.employeeId} 的时薪规则?`, '删除确认', { type: 'warning' });
+  await confirmBox(`确定删除员工 ${item.employeeId} 的时薪规则?`, '删除确认', { type: 'warning' });
   try {
     await deleteHourlyRule(factoryId.value, item.id);
-    ElMessage.success('已删除');
+    notify.success('已删除');
     await refreshHourlyRules();
   } catch (e) {
     console.error('deleteHourlyRule failed', e);
@@ -254,10 +272,10 @@ const triggering = ref(false);
 
 async function triggerMonthlyBatch() {
   if (!selectedMonth.value) {
-    ElMessage.warning('请选择月份');
+    notify.warning('请选择月份');
     return;
   }
-  await ElMessageBox.confirm(
+  await confirmBox(
     `确定 trigger 月份 ${selectedMonth.value} 全工厂员工的月度工资计算?`,
     '批量计算确认',
     { type: 'info' },
@@ -267,7 +285,7 @@ async function triggerMonthlyBatch() {
     const res = await calculateMonthlyBatch(factoryId.value, selectedMonth.value);
     const data = res.data;
     if (data) {
-      ElMessage.success(
+      notify.success(
         `批量计算完成: 共 ${data.workerCount} 员工, 成功 ${data.successCount}, 失败 ${data.failedCount}`,
       );
     }
@@ -281,12 +299,12 @@ async function triggerMonthlyBatch() {
 
 async function triggerSingleCalc(employeeId: number) {
   if (!selectedMonth.value) {
-    ElMessage.warning('请选择月份');
+    notify.warning('请选择月份');
     return;
   }
   try {
     await calculateMonthly(factoryId.value, employeeId, selectedMonth.value);
-    ElMessage.success(`员工 ${employeeId} 月度计算完成`);
+    notify.success(`员工 ${employeeId} 月度计算完成`);
     await refreshCalculations();
   } catch (e) {
     console.error('calculateMonthly failed', e);
@@ -310,92 +328,92 @@ function modeTagType(m: WageMode): '' | 'success' | 'warning' | 'info' {
 
 <template>
   <div class="wage-policy-page">
-    <el-card>
+    <UCard>
       <template #header>
         <div class="header">
           <span>工资策略配置</span>
-          <el-button :icon="Refresh" @click="refreshAll" :loading="loading">刷新</el-button>
+          <CompatButton icon="i-lucide-refresh-cw" @click="refreshAll" :loading="loading">刷新</CompatButton>
         </div>
       </template>
 
-      <el-tabs v-model="activeTab">
+      <CompatTabs v-model="activeTab">
         <!-- ========== Tab 1: WagePolicy 列表 ========== -->
-        <el-tab-pane label="工资策略 (mode)" name="policies">
+        <CompatTabPane label="工资策略 (mode)" name="policies">
           <div class="tab-toolbar">
-            <el-button type="primary" :icon="Plus" @click="openPolicyDialog(null)">新增 Policy</el-button>
+            <CompatButton type="primary" icon="i-lucide-plus" @click="openPolicyDialog(null)">新增 Policy</CompatButton>
           </div>
-          <el-table :data="policies" v-loading="loading" border>
-            <el-table-column prop="id" label="ID" width="80" />
-            <el-table-column prop="employeeId" label="员工 ID" width="120">
+          <CompatTable :data="policies" :loading="loading" border>
+            <CompatTableColumn prop="id" label="ID" width="80" />
+            <CompatTableColumn prop="employeeId" label="员工 ID" width="120">
               <template #default="{ row }">
                 <span v-if="row.employeeId">{{ row.employeeId }}</span>
-                <el-tag v-else type="info" size="small">factory default</el-tag>
+                <CompatTag v-else type="info" size="small">factory default</CompatTag>
               </template>
-            </el-table-column>
-            <el-table-column prop="mode" label="模式" width="180">
+            </CompatTableColumn>
+            <CompatTableColumn prop="mode" label="模式" width="180">
               <template #default="{ row }">
-                <el-tag :type="modeTagType(row.mode)">{{ modeLabel(row.mode) }}</el-tag>
+                <CompatTag :type="modeTagType(row.mode)">{{ modeLabel(row.mode) }}</CompatTag>
               </template>
-            </el-table-column>
-            <el-table-column prop="mixedFormulaHint" label="混合公式提示" min-width="180" />
-            <el-table-column prop="isActive" label="启用" width="80">
+            </CompatTableColumn>
+            <CompatTableColumn prop="mixedFormulaHint" label="混合公式提示" min-width="180" />
+            <CompatTableColumn prop="isActive" label="启用" width="80">
               <template #default="{ row }">
-                <el-tag :type="row.isActive ? 'success' : 'info'" size="small">
+                <CompatTag :type="row.isActive ? 'success' : 'info'" size="small">
                   {{ row.isActive ? '启用' : '停用' }}
-                </el-tag>
+                </CompatTag>
               </template>
-            </el-table-column>
-            <el-table-column prop="notes" label="备注" min-width="120" show-overflow-tooltip />
-            <el-table-column label="操作" width="160" fixed="right">
+            </CompatTableColumn>
+            <CompatTableColumn prop="notes" label="备注" min-width="120" show-overflow-tooltip />
+            <CompatTableColumn label="操作" width="160" fixed="right">
               <template #default="{ row }">
-                <el-button size="small" @click="openPolicyDialog(row)">编辑</el-button>
-                <el-button size="small" type="danger" :icon="Delete" @click="removePolicy(row)" />
+                <CompatButton size="small" @click="openPolicyDialog(row)">编辑</CompatButton>
+                <CompatButton size="small" type="danger" icon="i-lucide-trash-2" @click="removePolicy(row)" />
               </template>
-            </el-table-column>
-          </el-table>
-        </el-tab-pane>
+            </CompatTableColumn>
+          </CompatTable>
+        </CompatTabPane>
 
         <!-- ========== Tab 2: HourlyRateRule 列表 ========== -->
-        <el-tab-pane label="时薪规则" name="hourly">
+        <CompatTabPane label="时薪规则" name="hourly">
           <div class="tab-toolbar">
-            <el-button type="primary" :icon="Plus" @click="openHourlyDialog(null)">新增时薪规则</el-button>
+            <CompatButton type="primary" icon="i-lucide-plus" @click="openHourlyDialog(null)">新增时薪规则</CompatButton>
  <span class="hint">️ 时薪上限 ¥{{ MAX_HOURLY_RATE }}/h (防呆 Rule 1)</span>
           </div>
-          <el-table :data="hourlyRules" v-loading="loading" border>
-            <el-table-column prop="id" label="ID" width="80" />
-            <el-table-column prop="employeeId" label="员工 ID" width="120" />
-            <el-table-column prop="baseHourlyRate" label="基础时薪 (¥/h)" width="140">
+          <CompatTable :data="hourlyRules" :loading="loading" border>
+            <CompatTableColumn prop="id" label="ID" width="80" />
+            <CompatTableColumn prop="employeeId" label="员工 ID" width="120" />
+            <CompatTableColumn prop="baseHourlyRate" label="基础时薪 (¥/h)" width="140">
               <template #default="{ row }">¥{{ row.baseHourlyRate }}</template>
-            </el-table-column>
-            <el-table-column prop="overtimeMultiplier" label="加班倍率" width="120" />
-            <el-table-column prop="effectiveFrom" label="生效起" width="120" />
-            <el-table-column prop="effectiveTo" label="生效止" width="120">
+            </CompatTableColumn>
+            <CompatTableColumn prop="overtimeMultiplier" label="加班倍率" width="120" />
+            <CompatTableColumn prop="effectiveFrom" label="生效起" width="120" />
+            <CompatTableColumn prop="effectiveTo" label="生效止" width="120">
               <template #default="{ row }">
                 <span v-if="row.effectiveTo">{{ row.effectiveTo }}</span>
-                <el-tag v-else type="success" size="small">长期</el-tag>
+                <CompatTag v-else type="success" size="small">长期</CompatTag>
               </template>
-            </el-table-column>
-            <el-table-column prop="isActive" label="启用" width="80">
+            </CompatTableColumn>
+            <CompatTableColumn prop="isActive" label="启用" width="80">
               <template #default="{ row }">
-                <el-tag :type="row.isActive ? 'success' : 'info'" size="small">
+                <CompatTag :type="row.isActive ? 'success' : 'info'" size="small">
                   {{ row.isActive ? '启用' : '停用' }}
-                </el-tag>
+                </CompatTag>
               </template>
-            </el-table-column>
-            <el-table-column label="操作" width="160" fixed="right">
+            </CompatTableColumn>
+            <CompatTableColumn label="操作" width="160" fixed="right">
               <template #default="{ row }">
-                <el-button size="small" @click="openHourlyDialog(row)">编辑</el-button>
-                <el-button size="small" type="danger" :icon="Delete" @click="removeHourlyRule(row)" />
+                <CompatButton size="small" @click="openHourlyDialog(row)">编辑</CompatButton>
+                <CompatButton size="small" type="danger" icon="i-lucide-trash-2" @click="removeHourlyRule(row)" />
               </template>
-            </el-table-column>
-          </el-table>
-        </el-tab-pane>
+            </CompatTableColumn>
+          </CompatTable>
+        </CompatTabPane>
 
         <!-- ========== Tab 3: WageCalculation 月度计算 ========== -->
-        <el-tab-pane label="月度计算" name="calculations">
+        <CompatTabPane label="月度计算" name="calculations">
           <div class="tab-toolbar">
             <span>选择月份:</span>
-            <el-date-picker
+            <CompatDatePicker
               v-model="selectedMonth"
               type="month"
               format="YYYY-MM"
@@ -404,117 +422,117 @@ function modeTagType(m: WageMode): '' | 'success' | 'warning' | 'info' {
               @change="refreshCalculations"
               style="width: 150px"
             />
-            <el-button :icon="Refresh" @click="refreshCalculations">刷新</el-button>
-            <el-button
+            <CompatButton icon="i-lucide-refresh-cw" @click="refreshCalculations">刷新</CompatButton>
+            <CompatButton
               type="warning"
-              :icon="Setting"
+              icon="i-lucide-settings"
               :loading="triggering"
               @click="triggerMonthlyBatch"
             >
               批量计算 (manual trigger)
-            </el-button>
+            </CompatButton>
             <span class="hint">月底 1 号 01:00 自动 trigger (cron 0 0 1 1 * ?)</span>
           </div>
-          <el-table :data="calculations" v-loading="loading" border>
-            <el-table-column prop="id" label="ID" width="80" />
-            <el-table-column prop="employeeId" label="员工 ID" width="100" />
-            <el-table-column prop="employeeName" label="姓名" width="120" />
-            <el-table-column prop="mode" label="模式" width="180">
+          <CompatTable :data="calculations" :loading="loading" border>
+            <CompatTableColumn prop="id" label="ID" width="80" />
+            <CompatTableColumn prop="employeeId" label="员工 ID" width="100" />
+            <CompatTableColumn prop="employeeName" label="姓名" width="120" />
+            <CompatTableColumn prop="mode" label="模式" width="180">
               <template #default="{ row }">
-                <el-tag :type="modeTagType(row.mode)">{{ modeLabel(row.mode) }}</el-tag>
+                <CompatTag :type="modeTagType(row.mode)">{{ modeLabel(row.mode) }}</CompatTag>
               </template>
-            </el-table-column>
-            <el-table-column prop="hourlyAmount" label="按时金额" width="120">
+            </CompatTableColumn>
+            <CompatTableColumn prop="hourlyAmount" label="按时金额" width="120">
               <template #default="{ row }">¥{{ row.hourlyAmount }}</template>
-            </el-table-column>
-            <el-table-column prop="overtimeAmount" label="加班金额" width="120">
+            </CompatTableColumn>
+            <CompatTableColumn prop="overtimeAmount" label="加班金额" width="120">
               <template #default="{ row }">¥{{ row.overtimeAmount }}</template>
-            </el-table-column>
-            <el-table-column prop="pieceRateAmount" label="计件金额" width="120">
+            </CompatTableColumn>
+            <CompatTableColumn prop="pieceRateAmount" label="计件金额" width="120">
               <template #default="{ row }">¥{{ row.pieceRateAmount }}</template>
-            </el-table-column>
-            <el-table-column prop="totalAmount" label="总金额" width="120">
+            </CompatTableColumn>
+            <CompatTableColumn prop="totalAmount" label="总金额" width="120">
               <template #default="{ row }">
                 <strong>¥{{ row.totalAmount }}</strong>
               </template>
-            </el-table-column>
-            <el-table-column prop="totalHours" label="总工时" width="100" />
-            <el-table-column prop="overtimeHours" label="加班工时" width="110" />
-            <el-table-column prop="totalPieceCount" label="件数" width="100" />
-            <el-table-column prop="notes" label="备注" min-width="120" show-overflow-tooltip />
-            <el-table-column label="操作" width="120" fixed="right">
+            </CompatTableColumn>
+            <CompatTableColumn prop="totalHours" label="总工时" width="100" />
+            <CompatTableColumn prop="overtimeHours" label="加班工时" width="110" />
+            <CompatTableColumn prop="totalPieceCount" label="件数" width="100" />
+            <CompatTableColumn prop="notes" label="备注" min-width="120" show-overflow-tooltip />
+            <CompatTableColumn label="操作" width="120" fixed="right">
               <template #default="{ row }">
-                <el-button size="small" @click="triggerSingleCalc(row.employeeId)">重算</el-button>
+                <CompatButton size="small" @click="triggerSingleCalc(row.employeeId)">重算</CompatButton>
               </template>
-            </el-table-column>
-          </el-table>
-        </el-tab-pane>
-      </el-tabs>
-    </el-card>
+            </CompatTableColumn>
+          </CompatTable>
+        </CompatTabPane>
+      </CompatTabs>
+    </UCard>
 
     <!-- ========== Policy dialog (Rule 2 context, Rule 3 dropdown) ========== -->
-    <el-dialog
+    <CompatDialog
       v-model="policyDialog.visible"
       :title="policyDialog.editing
         ? `编辑 wage policy — 员工 ${policyDialog.editing.employeeId ?? '(factory default)'}`
         : '新增 wage policy'"
       width="560px"
     >
-      <el-form :model="policyDialog.form" label-width="120px">
-        <el-form-item label="员工 ID">
-          <el-input-number
+      <CompatForm :model="policyDialog.form" label-width="120px">
+        <CompatFormItem label="员工 ID">
+          <CompatInputNumber
             v-model="policyDialog.form.employeeId"
             :min="1"
             placeholder="留空 = 工厂默认 policy"
             style="width: 240px"
           />
           <span class="hint" style="margin-left: 8px">留空 = factory default (兜底所有未单独配置员工)</span>
-        </el-form-item>
-        <el-form-item label="工资模式" required>
-          <el-select v-model="policyDialog.form.mode" style="width: 240px">
-            <el-option label="PIECE_RATE — 按件 (PR #57 默认)" value="PIECE_RATE" />
-            <el-option label="HOURLY — 按时 (工时 × 时薪)" value="HOURLY" />
-            <el-option label="MIXED — 混合 (按时 + 计件)" value="MIXED" />
-          </el-select>
-        </el-form-item>
-        <el-form-item
+        </CompatFormItem>
+        <CompatFormItem label="工资模式" required>
+          <CompatSelect v-model="policyDialog.form.mode" style="width: 240px">
+            <CompatOption label="PIECE_RATE — 按件 (PR #57 默认)" value="PIECE_RATE" />
+            <CompatOption label="HOURLY — 按时 (工时 × 时薪)" value="HOURLY" />
+            <CompatOption label="MIXED — 混合 (按时 + 计件)" value="MIXED" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem
           v-if="policyDialog.form.mode === 'MIXED'"
           label="混合公式提示"
         >
-          <el-input
+          <CompatInput
             v-model="policyDialog.form.mixedFormulaHint"
             placeholder="例: 基础工时 + 80% 计件提成"
             maxlength="200"
             show-word-limit
           />
-        </el-form-item>
-        <el-form-item label="启用">
-          <el-switch v-model="policyDialog.form.isActive" />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="policyDialog.form.notes" type="textarea" :rows="2" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="启用">
+          <CompatSwitch v-model="policyDialog.form.isActive" />
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput v-model="policyDialog.form.notes" type="textarea" :rows="2" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="policyDialog.visible = false">取消</el-button>
-        <el-button type="primary" @click="savePolicyForm">保存</el-button>
+        <CompatButton @click="policyDialog.visible = false">取消</CompatButton>
+        <CompatButton type="primary" @click="savePolicyForm">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- ========== Hourly rule dialog (Rule 1 max 防呆) ========== -->
-    <el-dialog
+    <CompatDialog
       v-model="hourlyDialog.visible"
       :title="hourlyDialog.editing
         ? `编辑时薪规则 — 员工 ${hourlyDialog.editing.employeeId}`
         : '新增时薪规则'"
       width="560px"
     >
-      <el-form :model="hourlyDialog.form" label-width="120px">
-        <el-form-item label="员工 ID" required>
-          <el-input-number v-model="hourlyDialog.form.employeeId" :min="1" style="width: 240px" />
-        </el-form-item>
-        <el-form-item label="基础时薪 ¥/h" required>
-          <el-input-number
+      <CompatForm :model="hourlyDialog.form" label-width="120px">
+        <CompatFormItem label="员工 ID" required>
+          <CompatInputNumber v-model="hourlyDialog.form.employeeId" :min="1" style="width: 240px" />
+        </CompatFormItem>
+        <CompatFormItem label="基础时薪 ¥/h" required>
+          <CompatInputNumber
             v-model="hourlyDialog.form.baseHourlyRate"
             :min="0.01"
             :max="MAX_HOURLY_RATE"
@@ -525,9 +543,9 @@ function modeTagType(m: WageMode): '' | 'success' | 'warning' | 'info' {
           <span :class="['hint', hourlyOverLimit ? 'hint-error' : '']" style="margin-left: 8px">
  ️ 时薪上限 ¥{{ MAX_HOURLY_RATE }}/h, 防误输 (防呆 Rule 1)
           </span>
-        </el-form-item>
-        <el-form-item label="加班倍率">
-          <el-input-number
+        </CompatFormItem>
+        <CompatFormItem label="加班倍率">
+          <CompatInputNumber
             v-model="hourlyDialog.form.overtimeMultiplier"
             :min="1"
             :max="3"
@@ -536,18 +554,18 @@ function modeTagType(m: WageMode): '' | 'success' | 'warning' | 'info' {
             style="width: 240px"
           />
           <span class="hint" style="margin-left: 8px">默认 1.5 (常见 1.5 / 2.0)</span>
-        </el-form-item>
-        <el-form-item label="生效起" required>
-          <el-date-picker
+        </CompatFormItem>
+        <CompatFormItem label="生效起" required>
+          <CompatDatePicker
             v-model="hourlyDialog.form.effectiveFrom"
             type="date"
             format="YYYY-MM-DD"
             value-format="YYYY-MM-DD"
             style="width: 240px"
           />
-        </el-form-item>
-        <el-form-item label="生效止">
-          <el-date-picker
+        </CompatFormItem>
+        <CompatFormItem label="生效止">
+          <CompatDatePicker
             v-model="hourlyDialog.form.effectiveTo"
             type="date"
             format="YYYY-MM-DD"
@@ -555,21 +573,21 @@ function modeTagType(m: WageMode): '' | 'success' | 'warning' | 'info' {
             placeholder="留空 = 长期有效"
             style="width: 240px"
           />
-        </el-form-item>
-        <el-form-item label="启用">
-          <el-switch v-model="hourlyDialog.form.isActive" />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="hourlyDialog.form.notes" type="textarea" :rows="2" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="启用">
+          <CompatSwitch v-model="hourlyDialog.form.isActive" />
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput v-model="hourlyDialog.form.notes" type="textarea" :rows="2" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="hourlyDialog.visible = false">取消</el-button>
-        <el-button type="primary" :disabled="!hourlyFormValid" @click="saveHourlyForm">
+        <CompatButton @click="hourlyDialog.visible = false">取消</CompatButton>
+        <CompatButton type="primary" :disabled="!hourlyFormValid" @click="saveHourlyForm">
           保存
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -593,11 +611,11 @@ function modeTagType(m: WageMode): '' | 'success' | 'warning' | 'info' {
 
 .hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .hint-error {
-  color: #f56c6c;
+  color: var(--cs-danger);
   font-weight: bold;
 }
 </style>

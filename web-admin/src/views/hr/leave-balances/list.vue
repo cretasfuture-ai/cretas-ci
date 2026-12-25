@@ -1,9 +1,20 @@
 <script setup lang="ts">
+import {
+  CompatButton,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTabPane,
+  CompatTabs,
+} from '@/components/compat';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
-import { Refresh } from '@element-plus/icons-vue';
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -86,68 +97,68 @@ async function loadFactory() {
 
 <template>
   <div class="leave-balances-page" style="padding: 16px;">
-    <el-card>
+    <UCard>
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
         <h2 style="margin: 0;">假期余额</h2>
-        <el-button :icon="Refresh" @click="activeTab === 'mine' ? loadMine() : loadFactory()">刷新</el-button>
+        <CompatButton icon="i-lucide-refresh-cw" @click="activeTab === 'mine' ? loadMine() : loadFactory()">刷新</CompatButton>
       </div>
 
-      <el-tabs v-model="activeTab">
-        <el-tab-pane label="我的余额" name="mine" />
-        <el-tab-pane v-if="canWrite" label="工厂余额(HR)" name="factory" />
-      </el-tabs>
+      <CompatTabs v-model="activeTab">
+        <CompatTabPane label="我的余额" name="mine" />
+        <CompatTabPane v-if="canWrite" label="工厂余额(HR)" name="factory" />
+      </CompatTabs>
 
       <!-- 我的余额 -->
       <div v-if="activeTab === 'mine'">
-        <el-form inline>
-          <el-form-item label="月份(留空看全部)">
-            <el-input v-model="mineYearMonth" placeholder="YYYY-MM" style="width: 140px;" @change="loadMine" />
-          </el-form-item>
-        </el-form>
-        <el-table :data="tableData" v-loading="loading" stripe>
-          <el-table-column prop="yearMonth" label="月份" width="120" />
-          <el-table-column prop="leaveType" label="类型" width="120">
+        <CompatForm inline>
+          <CompatFormItem label="月份(留空看全部)">
+            <CompatInput v-model="mineYearMonth" placeholder="YYYY-MM" style="width: 140px;" @change="loadMine" />
+          </CompatFormItem>
+        </CompatForm>
+        <CompatTable :data="tableData" :loading="loading" stripe>
+          <CompatTableColumn prop="yearMonth" label="月份" width="120" />
+          <CompatTableColumn prop="leaveType" label="类型" width="120">
             <template #default="{ row }">{{ LEAVE_TYPE_LABEL[row.leaveType] || row.leaveType }}</template>
-          </el-table-column>
-          <el-table-column prop="earnedHours" label="累计获得(h)" />
-          <el-table-column prop="usedHours" label="已用(h)" />
-          <el-table-column prop="balanceHours" label="剩余(h)">
+          </CompatTableColumn>
+          <CompatTableColumn prop="earnedHours" label="累计获得(h)" />
+          <CompatTableColumn prop="usedHours" label="已用(h)" />
+          <CompatTableColumn prop="balanceHours" label="剩余(h)">
             <template #default="{ row }">
-              <span :style="{ color: row.balanceHours <= 0 ? '#f56c6c' : '#67c23a', fontWeight: 600 }">
+              <span :style="{ color: row.balanceHours <= 0 ? 'var(--cs-danger)' : 'var(--cs-success)', fontWeight: 600 }">
                 {{ row.balanceHours }}
               </span>
             </template>
-          </el-table-column>
-          <el-table-column prop="lastCalculatedAt" label="最近计算" width="160" />
-        </el-table>
+          </CompatTableColumn>
+          <CompatTableColumn prop="lastCalculatedAt" label="最近计算" width="160" />
+        </CompatTable>
       </div>
 
       <!-- 工厂余额 (HR) -->
       <div v-else>
-        <el-form inline>
-          <el-form-item label="类型">
-            <el-select v-model="factoryLeaveType" style="width: 140px;" @change="loadFactory">
-              <el-option v-for="(label, val) in LEAVE_TYPE_LABEL" :key="val" :label="label" :value="val" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="月份">
-            <el-input v-model="factoryYearMonth" placeholder="YYYY-MM" style="width: 140px;" @change="loadFactory" />
-          </el-form-item>
-        </el-form>
-        <el-table :data="tableData" v-loading="loading" stripe>
-          <el-table-column prop="userId" label="员工ID" width="100" />
-          <el-table-column prop="yearMonth" label="月份" width="120" />
-          <el-table-column prop="earnedHours" label="累计获得(h)" />
-          <el-table-column prop="usedHours" label="已用(h)" />
-          <el-table-column prop="balanceHours" label="剩余(h)">
+        <CompatForm inline>
+          <CompatFormItem label="类型">
+            <CompatSelect v-model="factoryLeaveType" style="width: 140px;" @change="loadFactory">
+              <CompatOption v-for="(label, val) in LEAVE_TYPE_LABEL" :key="val" :label="label" :value="val" />
+            </CompatSelect>
+          </CompatFormItem>
+          <CompatFormItem label="月份">
+            <CompatInput v-model="factoryYearMonth" placeholder="YYYY-MM" style="width: 140px;" @change="loadFactory" />
+          </CompatFormItem>
+        </CompatForm>
+        <CompatTable :data="tableData" :loading="loading" stripe>
+          <CompatTableColumn prop="userId" label="员工ID" width="100" />
+          <CompatTableColumn prop="yearMonth" label="月份" width="120" />
+          <CompatTableColumn prop="earnedHours" label="累计获得(h)" />
+          <CompatTableColumn prop="usedHours" label="已用(h)" />
+          <CompatTableColumn prop="balanceHours" label="剩余(h)">
             <template #default="{ row }">
-              <span :style="{ color: row.balanceHours <= 0 ? '#f56c6c' : '#67c23a', fontWeight: 600 }">
+              <span :style="{ color: row.balanceHours <= 0 ? 'var(--cs-danger)' : 'var(--cs-success)', fontWeight: 600 }">
                 {{ row.balanceHours }}
               </span>
             </template>
-          </el-table-column>
-        </el-table>
+          </CompatTableColumn>
+        </CompatTable>
       </div>
-    </el-card>
+    </UCard>
   </div>
 </template>

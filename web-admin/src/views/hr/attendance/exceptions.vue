@@ -1,10 +1,29 @@
 <script setup lang="ts">
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTabPane,
+  CompatTabs,
+  CompatTag,
+} from '@/components/compat';
+import { useHrFeedback } from '../hrFeedback';
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Refresh, Search } from '@element-plus/icons-vue';
+
+const { notify } = useHrFeedback();
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -174,7 +193,7 @@ function openDetect() {
 
 async function runDetect() {
   if (!detectYearMonth.value || !/^\d{4}-\d{2}$/.test(detectYearMonth.value)) {
-    ElMessage.error('请输入 YYYY-MM 格式');
+    notify.error('请输入 YYYY-MM 格式');
     return;
   }
   detectSubmitting.value = true;
@@ -184,7 +203,7 @@ async function runDetect() {
     });
     if (res.success && res.data) {
       lastDetectResult.value = res.data as { scanned: number; created: number; skipped: number; yearMonth?: string };
-      ElMessage.success(`检测完成: 扫描 ${lastDetectResult.value.scanned} 条, 新增 ${lastDetectResult.value.created}, 跳过 ${lastDetectResult.value.skipped}`);
+      notify.success(`检测完成: 扫描 ${lastDetectResult.value.scanned} 条, 新增 ${lastDetectResult.value.created}, 跳过 ${lastDetectResult.value.skipped}`);
       await loadData();
     }
   } catch (e) {
@@ -210,7 +229,7 @@ async function confirmApprove() {
       { notes: approveNotes.value }
     );
     if (res.success) {
-      ElMessage.success('已批准');
+      notify.success('已批准');
       approveDialogVisible.value = false;
       await loadData();
     }
@@ -235,7 +254,7 @@ async function confirmReject() {
       ? rejectForm.value.otherDetail.trim()
       : rejectForm.value.reasonKey;
   if (!finalNotes) {
-    ElMessage.error('请填写"其他"补充说明');
+    notify.error('请填写"其他"补充说明');
     return;
   }
   rejectSubmitting.value = true;
@@ -245,7 +264,7 @@ async function confirmReject() {
       { notes: finalNotes }
     );
     if (res.success) {
-      ElMessage.success('已驳回');
+      notify.success('已驳回');
       rejectDialogVisible.value = false;
       await loadData();
     }
@@ -259,97 +278,97 @@ async function confirmReject() {
 
 <template>
   <div class="attendance-exceptions-page" style="padding: 16px;">
-    <el-card>
+    <UCard>
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
         <h2 style="margin: 0;">考勤异常处理</h2>
         <div>
-          <el-button v-if="canWrite" type="primary" :icon="Search" @click="openDetect">
+          <CompatButton v-if="canWrite" type="primary" icon="i-lucide-search" @click="openDetect">
             重新检测
-          </el-button>
-          <el-button :icon="Refresh" @click="loadData">刷新</el-button>
+          </CompatButton>
+          <CompatButton icon="i-lucide-refresh-cw" @click="loadData">刷新</CompatButton>
         </div>
       </div>
 
-      <el-tabs v-model="activeTab" @tab-change="(t: string | number) => switchTab(String(t) as 'pending' | 'all')">
-        <el-tab-pane label="待处理" name="pending" />
-        <el-tab-pane label="全部" name="all" />
-      </el-tabs>
+      <CompatTabs v-model="activeTab" @tab-change="(t: string | number) => switchTab(String(t) as 'pending' | 'all')">
+        <CompatTabPane label="待处理" name="pending" />
+        <CompatTabPane label="全部" name="all" />
+      </CompatTabs>
 
       <!-- 搜索栏 (仅 all tab) -->
-      <el-form v-if="activeTab === 'all'" :model="searchForm" inline style="margin-bottom: 12px;">
-        <el-form-item label="类型">
-          <el-select v-model="searchForm.exceptionType" style="width: 140px;" placeholder="全部类型">
-            <el-option v-for="t in EXCEPTION_TYPES" :key="t.value" :label="t.label" :value="t.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="searchForm.status" style="width: 130px;" placeholder="全部状态">
-            <el-option v-for="s in STATUS_OPTIONS" :key="s.value" :label="s.label" :value="s.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="起">
-          <el-date-picker v-model="searchForm.startDate" type="date" value-format="YYYY-MM-DD"
+      <CompatForm v-if="activeTab === 'all'" :model="searchForm" inline style="margin-bottom: 12px;">
+        <CompatFormItem label="类型">
+          <CompatSelect v-model="searchForm.exceptionType" style="width: 140px;" placeholder="全部类型">
+            <CompatOption v-for="t in EXCEPTION_TYPES" :key="t.value" :label="t.label" :value="t.value" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="状态">
+          <CompatSelect v-model="searchForm.status" style="width: 130px;" placeholder="全部状态">
+            <CompatOption v-for="s in STATUS_OPTIONS" :key="s.value" :label="s.label" :value="s.value" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="起">
+          <CompatDatePicker v-model="searchForm.startDate" type="date" value-format="YYYY-MM-DD"
             placeholder="开始日期" style="width: 150px;" />
-        </el-form-item>
-        <el-form-item label="止">
-          <el-date-picker v-model="searchForm.endDate" type="date" value-format="YYYY-MM-DD"
+        </CompatFormItem>
+        <CompatFormItem label="止">
+          <CompatDatePicker v-model="searchForm.endDate" type="date" value-format="YYYY-MM-DD"
             placeholder="结束日期" style="width: 150px;" />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="loadData">查询</el-button>
-          <el-button @click="resetSearch">重置</el-button>
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem>
+          <CompatButton type="primary" @click="loadData">查询</CompatButton>
+          <CompatButton @click="resetSearch">重置</CompatButton>
+        </CompatFormItem>
+      </CompatForm>
 
       <!-- R5 防呆: 空状态 + next-action button -->
-      <el-empty v-if="!loading && tableData.length === 0 && activeTab === 'pending'"
+      <CompatEmpty v-if="!loading && tableData.length === 0 && activeTab === 'pending'"
         description="暂无待处理异常">
-        <el-button v-if="canWrite" type="primary" :icon="Search" @click="openDetect">
+        <CompatButton v-if="canWrite" type="primary" icon="i-lucide-search" @click="openDetect">
           重新检测本月异常
-        </el-button>
-      </el-empty>
+        </CompatButton>
+      </CompatEmpty>
 
-      <el-empty v-else-if="!loading && tableData.length === 0" description="无符合条件的异常记录" />
+      <CompatEmpty v-else-if="!loading && tableData.length === 0" description="无符合条件的异常记录" />
 
       <!-- 列表 -->
-      <el-table v-else :data="tableData" v-loading="loading" stripe>
-        <el-table-column prop="workDate" label="日期" width="110" />
-        <el-table-column prop="userId" label="员工 ID" width="100" />
-        <el-table-column prop="exceptionType" label="异常类型" width="120">
+      <CompatTable v-else :data="tableData" :loading="loading" stripe>
+        <CompatTableColumn prop="workDate" label="日期" width="110" />
+        <CompatTableColumn prop="userId" label="员工 ID" width="100" />
+        <CompatTableColumn prop="exceptionType" label="异常类型" width="120">
           <template #default="{ row }">
-            <el-tag :type="EXCEPTION_TYPE_TAG[row.exceptionType]" size="small">
+            <CompatTag :type="EXCEPTION_TYPE_TAG[row.exceptionType]" size="small">
               {{ EXCEPTION_TYPE_LABEL[row.exceptionType] || row.exceptionType }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="deltaMinutes" label="差异(分)" width="100">
+        </CompatTableColumn>
+        <CompatTableColumn prop="deltaMinutes" label="差异(分)" width="100">
           <template #default="{ row }">
             <span v-if="row.deltaMinutes != null">{{ row.deltaMinutes }}</span>
-            <span v-else style="color: #c0c4cc;">—</span>
+            <span v-else style="color: var(--cs-muted);">—</span>
           </template>
-        </el-table-column>
-        <el-table-column prop="description" label="说明" show-overflow-tooltip min-width="260" />
-        <el-table-column prop="status" label="状态" width="100">
+        </CompatTableColumn>
+        <CompatTableColumn prop="description" label="说明" show-overflow-tooltip min-width="260" />
+        <CompatTableColumn prop="status" label="状态" width="100">
           <template #default="{ row }">
-            <el-tag :type="STATUS_TAG[row.status]" size="small">
+            <CompatTag :type="STATUS_TAG[row.status]" size="small">
               {{ STATUS_LABEL[row.status] || row.status }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="processedAt" label="处理时间" width="160" />
-        <el-table-column prop="notes" label="处理备注" show-overflow-tooltip min-width="160" />
-        <el-table-column label="操作" width="180" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="processedAt" label="处理时间" width="160" />
+        <CompatTableColumn prop="notes" label="处理备注" show-overflow-tooltip min-width="160" />
+        <CompatTableColumn label="操作" width="180" fixed="right">
           <template #default="{ row }">
             <template v-if="canWrite && row.status === 'PENDING'">
-              <el-button size="small" type="success" @click="openApprove(row)">批准</el-button>
-              <el-button size="small" type="danger" @click="openReject(row)">驳回</el-button>
+              <CompatButton size="small" type="success" @click="openApprove(row)">批准</CompatButton>
+              <CompatButton size="small" type="danger" @click="openReject(row)">驳回</CompatButton>
             </template>
-            <span v-else style="color: #909399; font-size: 12px;">—</span>
+            <span v-else style="color: var(--cs-muted); font-size: 12px;">—</span>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
-      <el-pagination v-if="tableData.length > 0"
+      <CompatPagination v-if="tableData.length > 0"
         v-model:current-page="pagination.page"
         v-model:page-size="pagination.size"
         :total="pagination.total"
@@ -358,85 +377,85 @@ async function confirmReject() {
         style="margin-top: 16px; justify-content: flex-end;"
         @current-change="loadData"
         @size-change="loadData" />
-    </el-card>
+    </UCard>
 
     <!-- 重新检测 dialog -->
-    <el-dialog v-model="detectDialogVisible" title="重新检测考勤异常" width="480px">
-      <el-form label-width="100px">
-        <el-form-item label="月份" required>
-          <el-input v-model="detectYearMonth" placeholder="YYYY-MM" style="width: 200px;" />
-        </el-form-item>
-        <el-alert type="info" :closable="false" show-icon
+    <CompatDialog v-model="detectDialogVisible" title="重新检测考勤异常" width="480px">
+      <CompatForm label-width="100px">
+        <CompatFormItem label="月份" required>
+          <CompatInput v-model="detectYearMonth" placeholder="YYYY-MM" style="width: 200px;" />
+        </CompatFormItem>
+        <CompatAlert type="info" :closable="false" show-icon
           title="检测原理"
           description="扫描该月所有员工排班 vs 打卡记录, 自动识别 迟到/早退/缺勤/超工时. 同 (员工, 日期, 类型) 已有记录会跳过 (幂等)." />
-        <el-alert v-if="lastDetectResult" type="success" :closable="false" show-icon
+        <CompatAlert v-if="lastDetectResult" type="success" :closable="false" show-icon
           style="margin-top: 12px;"
           :title="`上次检测 ${lastDetectResult.yearMonth || ''} 结果`"
           :description="`扫描 ${lastDetectResult.scanned} 条排班, 新增异常 ${lastDetectResult.created} 条, 跳过 (已存在) ${lastDetectResult.skipped} 条`" />
-      </el-form>
+      </CompatForm>
       <template #footer>
-        <el-button @click="detectDialogVisible = false">关闭</el-button>
-        <el-button type="primary" :loading="detectSubmitting" @click="runDetect">开始检测</el-button>
+        <CompatButton @click="detectDialogVisible = false">关闭</CompatButton>
+        <CompatButton type="primary" :loading="detectSubmitting" @click="runDetect">开始检测</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- R2 防呆: 批准 dialog 显示完整 context -->
-    <el-dialog v-model="approveDialogVisible" title="批准考勤异常" width="520px">
-      <div v-if="approvingRow" style="margin-bottom: 16px; padding: 12px; background: #f5f7fa; border-radius: 4px;">
+    <CompatDialog v-model="approveDialogVisible" title="批准考勤异常" width="520px">
+      <div v-if="approvingRow" style="margin-bottom: 16px; padding: 12px; background: var(--cs-surface-subtle); border-radius: 4px;">
         <div style="margin-bottom: 6px;">
-          <el-tag :type="EXCEPTION_TYPE_TAG[approvingRow.exceptionType]" size="small">
+          <CompatTag :type="EXCEPTION_TYPE_TAG[approvingRow.exceptionType]" size="small">
             {{ EXCEPTION_TYPE_LABEL[approvingRow.exceptionType] }}
-          </el-tag>
-          <span style="margin-left: 8px; color: #606266;">
+          </CompatTag>
+          <span style="margin-left: 8px; color: var(--cs-muted);">
             员工 {{ approvingRow.userId }} · {{ approvingRow.workDate }}
           </span>
         </div>
-        <div style="color: #303133; font-size: 13px;">{{ approvingRow.description }}</div>
+        <div style="color: var(--cs-text); font-size: 13px;">{{ approvingRow.description }}</div>
       </div>
-      <el-form label-width="80px">
-        <el-form-item label="备注">
-          <el-input v-model="approveNotes" type="textarea" :rows="3"
+      <CompatForm label-width="80px">
+        <CompatFormItem label="备注">
+          <CompatInput v-model="approveNotes" type="textarea" :rows="3"
             placeholder="可选, 处理意见 (e.g. 已与员工沟通, 接受异常)" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="approveDialogVisible = false">取消</el-button>
-        <el-button type="success" :loading="approveSubmitting" @click="confirmApprove">确认批准</el-button>
+        <CompatButton @click="approveDialogVisible = false">取消</CompatButton>
+        <CompatButton type="success" :loading="approveSubmitting" @click="confirmApprove">确认批准</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- R3 防呆: 驳回原因 dropdown + R2 context -->
-    <el-dialog v-model="rejectDialogVisible" title="驳回考勤异常" width="520px">
-      <div v-if="rejectingRow" style="margin-bottom: 16px; padding: 12px; background: #f5f7fa; border-radius: 4px;">
+    <CompatDialog v-model="rejectDialogVisible" title="驳回考勤异常" width="520px">
+      <div v-if="rejectingRow" style="margin-bottom: 16px; padding: 12px; background: var(--cs-surface-subtle); border-radius: 4px;">
         <div style="margin-bottom: 6px;">
-          <el-tag :type="EXCEPTION_TYPE_TAG[rejectingRow.exceptionType]" size="small">
+          <CompatTag :type="EXCEPTION_TYPE_TAG[rejectingRow.exceptionType]" size="small">
             {{ EXCEPTION_TYPE_LABEL[rejectingRow.exceptionType] }}
-          </el-tag>
-          <span style="margin-left: 8px; color: #606266;">
+          </CompatTag>
+          <span style="margin-left: 8px; color: var(--cs-muted);">
             员工 {{ rejectingRow.userId }} · {{ rejectingRow.workDate }}
           </span>
         </div>
-        <div style="color: #303133; font-size: 13px;">{{ rejectingRow.description }}</div>
+        <div style="color: var(--cs-text); font-size: 13px;">{{ rejectingRow.description }}</div>
       </div>
-      <el-form :model="rejectForm" label-width="100px">
-        <el-form-item label="驳回原因" required>
-          <el-select v-model="rejectForm.reasonKey" style="width: 100%;">
-            <el-option v-for="r in REJECT_REASONS" :key="r" :label="r" :value="r" />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="rejectForm.reasonKey === '其他'" label="补充说明" required>
-          <el-input v-model="rejectForm.otherDetail" type="textarea" :rows="3"
+      <CompatForm :model="rejectForm" label-width="100px">
+        <CompatFormItem label="驳回原因" required>
+          <CompatSelect v-model="rejectForm.reasonKey" style="width: 100%;">
+            <CompatOption v-for="r in REJECT_REASONS" :key="r" :label="r" :value="r" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem v-if="rejectForm.reasonKey === '其他'" label="补充说明" required>
+          <CompatInput v-model="rejectForm.otherDetail" type="textarea" :rows="3"
             placeholder="请填写具体驳回原因" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="rejectDialogVisible = false">取消</el-button>
-        <el-button type="danger" :loading="rejectSubmitting" @click="confirmReject">确认驳回</el-button>
+        <CompatButton @click="rejectDialogVisible = false">取消</CompatButton>
+        <CompatButton type="danger" :loading="rejectSubmitting" @click="confirmReject">确认驳回</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <style scoped>
-.attendance-exceptions-page { background: #f5f7fa; min-height: calc(100vh - 64px); }
+.attendance-exceptions-page { background: var(--cs-surface-subtle); min-height: calc(100vh - 64px); }
 </style>

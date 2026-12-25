@@ -10,11 +10,28 @@
  *
  * @since 2026-05-18
  */
+import {
+  CompatButton,
+  CompatCol,
+  CompatDatePicker,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDivider,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatRow,
+  CompatSkeleton,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useHrFeedback } from '../hrFeedback';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Refresh, RefreshLeft } from '@element-plus/icons-vue';
 import {
   getCurrentInsuranceConfig,
   saveInsuranceConfig,
@@ -23,6 +40,8 @@ import {
   type HrInsuranceConfig,
   type SaveInsuranceConfigPayload,
 } from '@/api/insuranceConfig';
+
+const { notify, confirmBox } = useHrFeedback();
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -238,11 +257,11 @@ async function handleSave() {
   if (!factoryId.value) return;
   const err = validateForm();
   if (err) {
-    ElMessage.error(err);
+    notify.error(err);
     return;
   }
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `保存后将归档当前配置, 新费率从 ${formData.value.effectiveFrom} 起生效. 确认?`,
       '保存配置',
       { confirmButtonText: '保存', cancelButtonText: '取消', type: 'warning' }
@@ -269,7 +288,7 @@ async function handleSave() {
     };
     const res = await saveInsuranceConfig(factoryId.value, payload);
     if (res.success) {
-      ElMessage.success(res.message || '已保存');
+      notify.success(res.message || '已保存');
       await Promise.all([loadCurrent(), loadHistory()]);
     }
   } catch (e) {
@@ -288,7 +307,7 @@ function round4(v: number): number {
 async function handleReset() {
   if (!factoryId.value) return;
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       '将归档当前配置并恢复为法定默认值 (个人养老8% / 医疗2% / 失业0.5% / 公积金8%; 单位养老16% / 医疗8% / 失业0.5% / 公积金8%). 确认?',
       '重置为法定默认',
       { confirmButtonText: '重置', cancelButtonText: '取消', type: 'warning' }
@@ -300,7 +319,7 @@ async function handleReset() {
   try {
     const res = await resetInsuranceConfigDefaults(factoryId.value);
     if (res.success) {
-      ElMessage.success(res.message || '已重置为法定默认');
+      notify.success(res.message || '已重置为法定默认');
       await Promise.all([loadCurrent(), loadHistory()]);
     }
   } catch (e) {
@@ -325,82 +344,83 @@ function formatTs(v?: string | null): string {
 <template>
   <div class="insurance-config-page" style="padding: 16px;">
     <!-- ============ 当前配置 ============ -->
-    <el-card v-loading="loading">
+    <UCard>
       <template #header>
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <span style="font-size: 16px; font-weight: 600;">
             社保 / 公积金 费率配置 (工厂级)
           </span>
-          <el-button :icon="Refresh" @click="loadCurrent">刷新</el-button>
+          <CompatButton icon="i-lucide-refresh-cw" @click="loadCurrent">刷新</CompatButton>
         </div>
       </template>
 
-      <el-descriptions
-        v-if="currentConfig"
+      <CompatSkeleton v-if="loading && !currentConfig" :rows="4" animated />
+      <CompatDescriptions
+        v-else-if="currentConfig"
         :column="4"
         border
         title="当前生效"
       >
-        <el-descriptions-item label="生效起始">
+        <CompatDescriptionsItem label="生效起始">
           {{ currentConfig.effectiveFrom }}
-        </el-descriptions-item>
-        <el-descriptions-item label="状态">
-          <el-tag type="success">{{ currentConfig.status }}</el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="个人社保合计">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="状态">
+          <CompatTag type="success">{{ currentConfig.status }}</CompatTag>
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="个人社保合计">
           <strong>{{ currentEmployeeSocialPct.toFixed(2) }}%</strong>
-        </el-descriptions-item>
-        <el-descriptions-item label="单位社保合计">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="单位社保合计">
           {{ currentEmployerSocialPct.toFixed(2) }}%
-        </el-descriptions-item>
+        </CompatDescriptionsItem>
 
-        <el-descriptions-item label="个人养老">{{ formatPct(currentConfig.employeePensionRate) }}</el-descriptions-item>
-        <el-descriptions-item label="个人医疗">{{ formatPct(currentConfig.employeeMedicalRate) }}</el-descriptions-item>
-        <el-descriptions-item label="个人失业">{{ formatPct(currentConfig.employeeUnemploymentRate) }}</el-descriptions-item>
-        <el-descriptions-item label="个人公积金">{{ formatPct(currentConfig.employeeProvidentFundRate) }}</el-descriptions-item>
+        <CompatDescriptionsItem label="个人养老">{{ formatPct(currentConfig.employeePensionRate) }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="个人医疗">{{ formatPct(currentConfig.employeeMedicalRate) }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="个人失业">{{ formatPct(currentConfig.employeeUnemploymentRate) }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="个人公积金">{{ formatPct(currentConfig.employeeProvidentFundRate) }}</CompatDescriptionsItem>
 
-        <el-descriptions-item label="单位养老">{{ formatPct(currentConfig.employerPensionRate) }}</el-descriptions-item>
-        <el-descriptions-item label="单位医疗">{{ formatPct(currentConfig.employerMedicalRate) }}</el-descriptions-item>
-        <el-descriptions-item label="单位失业">{{ formatPct(currentConfig.employerUnemploymentRate) }}</el-descriptions-item>
-        <el-descriptions-item label="单位公积金">{{ formatPct(currentConfig.employerProvidentFundRate) }}</el-descriptions-item>
+        <CompatDescriptionsItem label="单位养老">{{ formatPct(currentConfig.employerPensionRate) }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="单位医疗">{{ formatPct(currentConfig.employerMedicalRate) }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="单位失业">{{ formatPct(currentConfig.employerUnemploymentRate) }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="单位公积金">{{ formatPct(currentConfig.employerProvidentFundRate) }}</CompatDescriptionsItem>
 
-        <el-descriptions-item label="缴费基数下限" :span="2">
+        <CompatDescriptionsItem label="缴费基数下限" :span="2">
           {{ currentConfig.baseSalaryLowerBound != null ? '¥' + currentConfig.baseSalaryLowerBound : '不限' }}
-        </el-descriptions-item>
-        <el-descriptions-item label="缴费基数上限" :span="2">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="缴费基数上限" :span="2">
           {{ currentConfig.baseSalaryUpperBound != null ? '¥' + currentConfig.baseSalaryUpperBound : '不限' }}
-        </el-descriptions-item>
-        <el-descriptions-item label="备注" :span="4">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="备注" :span="4">
           {{ currentConfig.remark || '-' }}
-        </el-descriptions-item>
-      </el-descriptions>
+        </CompatDescriptionsItem>
+      </CompatDescriptions>
 
-      <el-empty v-else description="尚无配置" />
-    </el-card>
+      <CompatEmpty v-else description="尚无配置" />
+    </UCard>
 
     <!-- ============ 编辑表单 ============ -->
-    <el-card v-if="canWrite" style="margin-top: 16px;">
+    <UCard v-if="canWrite" style="margin-top: 16px;">
       <template #header>
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <span style="font-size: 16px; font-weight: 600;">修改费率 (将创建新版本)</span>
-          <el-button
-            :icon="RefreshLeft"
+          <CompatButton
+            icon="i-lucide-rotate-ccw"
             type="warning"
             plain
             :loading="resetting"
             @click="handleReset"
           >
             重置为法定默认
-          </el-button>
+          </CompatButton>
         </div>
       </template>
 
-      <el-form label-width="160px" label-position="right">
-        <el-divider content-position="left">个人缴费 (从工资扣)</el-divider>
-        <el-row :gutter="16">
-          <el-col :span="6">
-            <el-form-item label="养老 %">
-              <el-input-number
+      <CompatForm label-width="160px" label-position="right">
+        <CompatDivider content-position="left">个人缴费 (从工资扣)</CompatDivider>
+        <CompatRow :gutter="16">
+          <CompatCol :span="6">
+            <CompatFormItem label="养老 %">
+              <CompatInputNumber
                 v-model="formData.employeePensionRate"
                 :min="0"
                 :max="30"
@@ -408,11 +428,11 @@ function formatTs(v?: string | null): string {
                 :step="0.1"
                 style="width: 100%;"
               />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="医疗 %">
-              <el-input-number
+            </CompatFormItem>
+          </CompatCol>
+          <CompatCol :span="6">
+            <CompatFormItem label="医疗 %">
+              <CompatInputNumber
                 v-model="formData.employeeMedicalRate"
                 :min="0"
                 :max="30"
@@ -420,11 +440,11 @@ function formatTs(v?: string | null): string {
                 :step="0.1"
                 style="width: 100%;"
               />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="失业 %">
-              <el-input-number
+            </CompatFormItem>
+          </CompatCol>
+          <CompatCol :span="6">
+            <CompatFormItem label="失业 %">
+              <CompatInputNumber
                 v-model="formData.employeeUnemploymentRate"
                 :min="0"
                 :max="30"
@@ -432,11 +452,11 @@ function formatTs(v?: string | null): string {
                 :step="0.1"
                 style="width: 100%;"
               />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="公积金 %">
-              <el-input-number
+            </CompatFormItem>
+          </CompatCol>
+          <CompatCol :span="6">
+            <CompatFormItem label="公积金 %">
+              <CompatInputNumber
                 v-model="formData.employeeProvidentFundRate"
                 :min="0"
                 :max="30"
@@ -444,15 +464,15 @@ function formatTs(v?: string | null): string {
                 :step="0.1"
                 style="width: 100%;"
               />
-            </el-form-item>
-          </el-col>
-        </el-row>
+            </CompatFormItem>
+          </CompatCol>
+        </CompatRow>
 
-        <el-divider content-position="left">单位缴费 (info-only, 不扣员工)</el-divider>
-        <el-row :gutter="16">
-          <el-col :span="6">
-            <el-form-item label="养老 %">
-              <el-input-number
+        <CompatDivider content-position="left">单位缴费 (info-only, 不扣员工)</CompatDivider>
+        <CompatRow :gutter="16">
+          <CompatCol :span="6">
+            <CompatFormItem label="养老 %">
+              <CompatInputNumber
                 v-model="formData.employerPensionRate"
                 :min="0"
                 :max="30"
@@ -460,11 +480,11 @@ function formatTs(v?: string | null): string {
                 :step="0.1"
                 style="width: 100%;"
               />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="医疗 %">
-              <el-input-number
+            </CompatFormItem>
+          </CompatCol>
+          <CompatCol :span="6">
+            <CompatFormItem label="医疗 %">
+              <CompatInputNumber
                 v-model="formData.employerMedicalRate"
                 :min="0"
                 :max="30"
@@ -472,11 +492,11 @@ function formatTs(v?: string | null): string {
                 :step="0.1"
                 style="width: 100%;"
               />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="失业 %">
-              <el-input-number
+            </CompatFormItem>
+          </CompatCol>
+          <CompatCol :span="6">
+            <CompatFormItem label="失业 %">
+              <CompatInputNumber
                 v-model="formData.employerUnemploymentRate"
                 :min="0"
                 :max="30"
@@ -484,11 +504,11 @@ function formatTs(v?: string | null): string {
                 :step="0.1"
                 style="width: 100%;"
               />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="公积金 %">
-              <el-input-number
+            </CompatFormItem>
+          </CompatCol>
+          <CompatCol :span="6">
+            <CompatFormItem label="公积金 %">
+              <CompatInputNumber
                 v-model="formData.employerProvidentFundRate"
                 :min="0"
                 :max="30"
@@ -496,15 +516,15 @@ function formatTs(v?: string | null): string {
                 :step="0.1"
                 style="width: 100%;"
               />
-            </el-form-item>
-          </el-col>
-        </el-row>
+            </CompatFormItem>
+          </CompatCol>
+        </CompatRow>
 
-        <el-divider content-position="left">缴费基数 (¥元, 留空 = 不限)</el-divider>
-        <el-row :gutter="16">
-          <el-col :span="8">
-            <el-form-item label="基数下限">
-              <el-input-number
+        <CompatDivider content-position="left">缴费基数 (¥元, 留空 = 不限)</CompatDivider>
+        <CompatRow :gutter="16">
+          <CompatCol :span="8">
+            <CompatFormItem label="基数下限">
+              <CompatInputNumber
                 v-model="formData.baseSalaryLowerBound"
                 :min="0"
                 :precision="2"
@@ -512,11 +532,11 @@ function formatTs(v?: string | null): string {
                 placeholder="例: 3000"
                 style="width: 100%;"
               />
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item label="基数上限">
-              <el-input-number
+            </CompatFormItem>
+          </CompatCol>
+          <CompatCol :span="8">
+            <CompatFormItem label="基数上限">
+              <CompatInputNumber
                 v-model="formData.baseSalaryUpperBound"
                 :min="0"
                 :precision="2"
@@ -524,12 +544,12 @@ function formatTs(v?: string | null): string {
                 placeholder="例: 30000"
                 style="width: 100%;"
               />
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item label="生效起始月">
+            </CompatFormItem>
+          </CompatCol>
+          <CompatCol :span="8">
+            <CompatFormItem label="生效起始月">
               <!-- 月选择器: 同 city-overrides —— 后端只认每月 1 号。 -->
-              <el-date-picker
+              <CompatDatePicker
                 v-model="formData.effectiveFrom"
                 type="month"
                 format="YYYY-MM"
@@ -537,86 +557,86 @@ function formatTs(v?: string | null): string {
                 placeholder="选择月份"
                 style="width: 100%;"
               />
-            </el-form-item>
-          </el-col>
-        </el-row>
+            </CompatFormItem>
+          </CompatCol>
+        </CompatRow>
 
-        <el-form-item label="备注">
-          <el-input
+        <CompatFormItem label="备注">
+          <CompatInput
             v-model="formData.remark"
             type="textarea"
             :rows="2"
             placeholder="可选: 例如 '2026 年 6 月昆山市公积金率调整'"
           />
-        </el-form-item>
+        </CompatFormItem>
 
         <!-- ============ R1 防呆 试算 ============ -->
-        <el-divider content-position="left">R1 试算: 当前 vs 改后 (实时)</el-divider>
-        <el-form-item label="试算基本工资 ¥">
-          <el-input-number
+        <CompatDivider content-position="left">R1 试算: 当前 vs 改后 (实时)</CompatDivider>
+        <CompatFormItem label="试算基本工资 ¥">
+          <CompatInputNumber
             v-model="previewBaseSalary"
             :min="0"
             :precision="2"
             :step="500"
             style="width: 200px;"
           />
-        </el-form-item>
-        <el-table
+        </CompatFormItem>
+        <CompatTable
           v-if="currentConfig"
           :data="previewRows"
           stripe
           style="margin-bottom: 16px;"
         >
-          <el-table-column prop="label" label="项目" min-width="200" />
-          <el-table-column label="当前 (DB)" min-width="120" align="right">
+          <CompatTableColumn prop="label" label="项目" min-width="200" />
+          <CompatTableColumn label="当前 (DB)" min-width="120" align="right">
             <template #default="{ row }">¥{{ row.currentAmount.toFixed(2) }}</template>
-          </el-table-column>
-          <el-table-column label="改后" min-width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="改后" min-width="120" align="right">
             <template #default="{ row }">¥{{ row.newAmount.toFixed(2) }}</template>
-          </el-table-column>
-          <el-table-column label="差额" min-width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="差额" min-width="120" align="right">
             <template #default="{ row }">
               <span
                 :style="{
-                  color: row.diff > 0 ? '#f56c6c' : row.diff < 0 ? '#67c23a' : '#909399',
+                  color: row.diff > 0 ? 'var(--cs-danger)' : row.diff < 0 ? 'var(--cs-success)' : 'var(--cs-muted)',
                   fontWeight: row.diff !== 0 ? '600' : 'normal',
                 }"
               >
                 {{ row.diff > 0 ? '+' : '' }}¥{{ row.diff.toFixed(2) }}
               </span>
             </template>
-          </el-table-column>
-        </el-table>
+          </CompatTableColumn>
+        </CompatTable>
 
-        <el-form-item>
-          <el-button
+        <CompatFormItem>
+          <CompatButton
             type="primary"
             :loading="submitting"
             @click="handleSave"
           >
             保存配置 (创建新版本)
-          </el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+          </CompatButton>
+        </CompatFormItem>
+      </CompatForm>
+    </UCard>
 
     <!-- ============ 历史版本 (R2 防呆: admin + timestamp) ============ -->
-    <el-card style="margin-top: 16px;">
+    <UCard style="margin-top: 16px;">
       <template #header>
         <span style="font-size: 16px; font-weight: 600;">
           历史版本 ({{ historyList.length }})
         </span>
       </template>
-      <el-table :data="historyList" stripe>
-        <el-table-column label="生效起始" prop="effectiveFrom" min-width="120" />
-        <el-table-column label="状态" min-width="100">
+      <CompatTable :data="historyList" stripe>
+        <CompatTableColumn label="生效起始" prop="effectiveFrom" min-width="120" />
+        <CompatTableColumn label="状态" min-width="100">
           <template #default="{ row }">
-            <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'">
+            <CompatTag :type="row.status === 'ACTIVE' ? 'success' : 'info'">
               {{ row.status === 'ACTIVE' ? '当前生效' : '已归档' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="个人社保%" min-width="110" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="个人社保%" min-width="110" align="right">
           <template #default="{ row }">
             {{ (
               (Number(row.employeePensionRate) +
@@ -624,8 +644,8 @@ function formatTs(v?: string | null): string {
                 Number(row.employeeUnemploymentRate)) * 100
             ).toFixed(2) }}%
           </template>
-        </el-table-column>
-        <el-table-column label="单位社保%" min-width="110" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="单位社保%" min-width="110" align="right">
           <template #default="{ row }">
             {{ (
               (Number(row.employerPensionRate) +
@@ -633,29 +653,29 @@ function formatTs(v?: string | null): string {
                 Number(row.employerUnemploymentRate)) * 100
             ).toFixed(2) }}%
           </template>
-        </el-table-column>
-        <el-table-column label="个人公积金%" min-width="110" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="个人公积金%" min-width="110" align="right">
           <template #default="{ row }">
             {{ formatPct(row.employeeProvidentFundRate) }}
           </template>
-        </el-table-column>
-        <el-table-column label="单位公积金%" min-width="110" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="单位公积金%" min-width="110" align="right">
           <template #default="{ row }">
             {{ formatPct(row.employerProvidentFundRate) }}
           </template>
-        </el-table-column>
-        <el-table-column label="操作人 (userId)" prop="createdBy" min-width="120" />
-        <el-table-column label="创建时间" min-width="150">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作人 (userId)" prop="createdBy" min-width="120" />
+        <CompatTableColumn label="创建时间" min-width="150">
           <template #default="{ row }">{{ formatTs(row.createdAt) }}</template>
-        </el-table-column>
-        <el-table-column label="备注" prop="remark" min-width="200" show-overflow-tooltip />
-      </el-table>
-    </el-card>
+        </CompatTableColumn>
+        <CompatTableColumn label="备注" prop="remark" min-width="200" show-overflow-tooltip />
+      </CompatTable>
+    </UCard>
   </div>
 </template>
 
 <style scoped>
-.insurance-config-page :deep(.el-descriptions__label) {
-  width: 100px;
+.insurance-config-page :deep(dt) {
+  min-width: 100px;
 }
 </style>

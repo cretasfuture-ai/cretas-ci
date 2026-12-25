@@ -100,7 +100,9 @@ export function registerBalanceCase(number: number) {
   afterEach(async () => {
     // The repository setup's enableAutoUnmount owns component teardown.
     wrapper = undefined;
-    closeConfirmModal(); ElMessage.closeAll(); await flushPromises();
+    closeConfirmModal(); ElMessage.closeAll();
+    document.body.querySelectorAll('[data-mock-toast]').forEach((el) => el.remove());
+    await flushPromises();
   });
   describe('FIN fresh rendered balance contract', () => {
     it(names[number - 1], async () => {

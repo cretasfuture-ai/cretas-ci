@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ElementPlus from 'element-plus'
 import { createPinia, setActivePinia } from 'pinia'
+import { nuxtPilotStubs } from '@/components/compat/testStubs'
 import FactorySelfReadinessPage from '../index.vue'
 import { getMyFactoryReadiness, loadMyFactoryReadiness, type FactorySelfReadiness } from '@/api/factorySelfReadiness'
 import type { FactoryReadinessReport } from '@/api/factoryReadiness'
@@ -33,7 +34,7 @@ function signIn(factoryId: string) {
 const wrappers: VueWrapper[] = []
 function render() {
   const wrapper = mount(FactorySelfReadinessPage, {
-    global: { plugins: [ElementPlus], stubs: { FactoryReadiness: FactoryReadinessStub } },
+    global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, FactoryReadiness: FactoryReadinessStub } },
   })
   wrappers.push(wrapper)
   return wrapper
@@ -111,7 +112,7 @@ describe('工厂自己的建厂就绪页', () => {
     const wrapper = render(); await flushPromises()
 
     const refresh = wrapper.find('[data-testid="self-readiness-refresh"]')
-    expect(refresh.classes()).toContain('is-loading')
+    expect(refresh.attributes('disabled')).toBeDefined()
     await refresh.trigger('click'); await flushPromises()
     expect(getMyFactoryReadiness).toHaveBeenCalledTimes(1)
 

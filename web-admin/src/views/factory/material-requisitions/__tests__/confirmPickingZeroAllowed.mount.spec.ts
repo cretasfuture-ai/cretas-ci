@@ -49,6 +49,23 @@ vi.mock('@/api/request', () => ({
   put: (...args: unknown[]) => harness.put(...args),
   default: { get: (...args: unknown[]) => harness.requestGet(...args) },
 }));
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: {
+      success: (...a: unknown[]) => harness.success(...a),
+      warning: (...a: unknown[]) => {
+        const arg = a[0];
+        if (typeof arg === 'object' && arg !== null) harness.message({ ...(arg as object), type: 'warning' });
+        else harness.warning(...a);
+      },
+      error: (...a: unknown[]) => harness.error(...a),
+      info: vi.fn(),
+    },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/components/compat/messages', () => ({ useCompatMessages: () => ({
   // 生产代码里 missingPending 走的是 `ElMessage({...})` 可调用形式 (不是 .warning),
   // 必须桩成 Object.assign 的可调用对象, 否则 `ElMessage({...})` 会报 "not a function"。

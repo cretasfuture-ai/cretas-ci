@@ -17,6 +17,14 @@ const identity = reactive<{ factoryId: string; user: { id: number | undefined } 
   factoryId: 'F001', user: { id: 7 },
 });
 
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('vue-router', () => ({
   useRoute: () => route,
   useRouter: () => ({ push: mocks.push, replace: vi.fn() }),

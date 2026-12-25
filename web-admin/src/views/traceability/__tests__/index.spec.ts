@@ -80,7 +80,12 @@ function ok<T>(data: T) {
 
 const mounted: VueWrapper[] = [];
 function mountPage() {
-  const wrapper = mount(TracePage, { global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs } } });
+  const wrapper = mount(TracePage, {
+    global: {
+      plugins: [ElementPlus],
+      stubs: { ...nuxtPilotStubs, UIcon: { props: ['name'], template: '<svg :data-icon="name" />' } },
+    },
+  });
   mounted.push(wrapper);
   return wrapper;
 }
@@ -530,7 +535,7 @@ describe('溯源查询页 — 来源链三态', () => {
     const wrapper = mountPage();
     await search(wrapper, 'PB-2026-001');
 
-    const labels = wrapper.findAll('.el-timeline-item__timestamp').map((el) => el.text());
+    const labels = wrapper.findAll('[data-testid="lineage-timeline"] .text-xs.text-muted').map((el) => el.text());
     expect(labels).toEqual(['上游第 2 层', '直接上游']);
   });
 });

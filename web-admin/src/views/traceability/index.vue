@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CompatAlert, CompatButton, CompatCol, CompatDescriptions, CompatDescriptionsItem, CompatEmpty, CompatInput, CompatRadioButton, CompatRadioGroup, CompatResult, CompatRow, CompatSkeleton, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
+import { CompatAlert, CompatButton, CompatCol, CompatDescriptions, CompatDescriptionsItem, CompatEmpty, CompatIcon, CompatInput, CompatRadioButton, CompatRadioGroup, CompatResult, CompatRow, CompatSkeleton, CompatTable, CompatTableColumn, CompatTag, CompatTimeline, CompatTimelineItem } from '@/components/compat';
 
 import ClayIllustration from '@/components/common/ClayIllustration.vue';
 /**
@@ -17,7 +17,6 @@ import ClayIllustration from '@/components/common/ClayIllustration.vue';
  */
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Connection, Search } from '@element-plus/icons-vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import {
@@ -524,7 +523,7 @@ function openIndividual(id: string) {
           data-tour="trace.input"
           data-tour-control="input"
           data-tour-action="type"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           clearable
           :placeholder="t('traceability.index.placeholder_b47327edad8f')"
           data-testid="batch-input"
@@ -699,7 +698,7 @@ function openIndividual(id: string) {
 
       <!-- 「本批来自 N 头牛」横幅 —— 前面一个图标让投屏时一眼抓到, 文案本身不变 -->
       <div v-if="banner" class="source-banner" data-testid="source-individual-banner">
-        <span class="source-banner__icon" data-testid="source-individual-banner-icon"><Connection /></span>
+        <span class="source-banner__icon" data-testid="source-individual-banner-icon"><CompatIcon icon="i-lucide-git-branch" /></span>
         <span>{{ banner }}</span>
       </div>
 
@@ -754,17 +753,16 @@ function openIndividual(id: string) {
           {{ t('traceability.index.text_fe8f47ee16d6') }}
         </p>
         <!-- ③ 有链 -->
-        <el-timeline v-else class="lineage-timeline" data-testid="lineage-timeline">
-          <el-timeline-item
+        <CompatTimeline v-else class="lineage-timeline" data-testid="lineage-timeline">
+          <CompatTimelineItem
             v-for="group in lineageGroups"
             :key="group.depth"
             type="primary"
             :hollow="group.depth !== 1"
             placement="top"
             :timestamp="depthLabel(group.depth)"
-            :data-depth="group.depth"
           >
-            <div class="lineage-group">
+            <div class="lineage-group" :data-depth="group.depth">
               <LineageNodeRow
                 v-for="node in group.nodes"
                 :key="`${node.nodeType}#${node.nodeId || node.batchNumber || 'unnamed'}`"
@@ -773,8 +771,8 @@ function openIndividual(id: string) {
                 @open-individual="openIndividual"
               />
             </div>
-          </el-timeline-item>
-        </el-timeline>
+          </CompatTimelineItem>
+        </CompatTimeline>
 
         <!-- 一跳原料: 只在没有多跳祖先时退回显示 (有祖先时来源链已经画过 depth=1 那层) -->
         <CompatTable

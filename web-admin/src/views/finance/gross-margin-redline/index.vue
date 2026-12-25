@@ -20,7 +20,7 @@
 import { ref, computed, onMounted, reactive } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import type { CsTableColumn } from '@/types/csTable';
 import { formatDateTime } from '@/utils/dateFormat';
 import SalesConfirmModal from '@/views/sales/components/SalesConfirmModal.vue';
@@ -35,6 +35,7 @@ import {
 } from '@/api/grossMarginConfig';
 
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
 const confirmRef = ref<InstanceType<typeof SalesConfirmModal>>();
@@ -92,12 +93,12 @@ async function loadList() {
       configs.value = res.data;
     } else {
       loadFailed.value = true;
-      ElMessage({ message: res.message || '加载失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '加载失败', duration: 0, showClose: true });
     }
   } catch (e: any) {
     loadFailed.value = true;
     const msg = e?.response?.data?.message || '网络错误，请重试';
-    ElMessage({ message: msg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: msg, duration: 0, showClose: true });
   } finally {
     listLoading.value = false;
   }
@@ -160,7 +161,7 @@ function openEdit(row: FactoryGrossMarginConfig) {
 
 async function handleSubmit() {
   if (formData.marginPercent <= 0 || formData.marginPercent >= 100) {
-    ElMessage({ message: '目标毛利率须在 0%~100% 之间 (不含端点)', type: 'warning', duration: 3000 });
+    notify.warning({ message: '目标毛利率须在 0%~100% 之间 (不含端点)', duration: 3000 });
     return;
   }
   // 百分比 → 小数, 4 位精度对齐后端 scale=4
@@ -183,16 +184,16 @@ async function handleSubmit() {
       });
     }
     if (res.success) {
-      ElMessage.success(dialogMode.value === 'create' ? '已创建毛利红线' : '已更新毛利红线');
+      notify.success(dialogMode.value === 'create' ? '已创建毛利红线' : '已更新毛利红线');
       dialogVisible.value = false;
       await loadList();
     } else {
-      ElMessage({ message: res.message || '操作失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '操作失败', duration: 0, showClose: true });
     }
   } catch (e: any) {
     // 4-in-1: 原样显示后端 message (e.g. 409 "工厂全局默认 的毛利红线已存在")
     const msg = e?.response?.data?.message || '网络错误，请重试';
-    ElMessage({ message: msg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: msg, duration: 0, showClose: true });
   } finally {
     submitting.value = false;
   }
@@ -215,14 +216,14 @@ async function handleDelete(row: FactoryGrossMarginConfig) {
   try {
     const res = await deleteGrossMarginConfig(factoryId.value, row.id);
     if (res.success) {
-      ElMessage.success('已删除');
+      notify.success('已删除');
       await loadList();
     } else {
-      ElMessage({ message: res.message || '删除失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '删除失败', duration: 0, showClose: true });
     }
   } catch (e: any) {
     const msg = e?.response?.data?.message || '网络错误，请重试';
-    ElMessage({ message: msg, type: 'error', duration: 0, showClose: true });
+    notify.error({ message: msg, duration: 0, showClose: true });
   }
 }
 

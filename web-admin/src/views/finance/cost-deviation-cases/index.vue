@@ -4,7 +4,7 @@
  * 未配置阈值的那一类不告警, 页面明说「未配置」; 金额 / 用量算不出写「未知」, ⛔ 不在前端补 0。
  */
 import { computed, onMounted, ref } from 'vue';
-import { ElMessage } from 'element-plus';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
@@ -36,6 +36,7 @@ const RESOLUTIONS: { value: CostDeviationResolution; label: string }[] = [
 ];
 
 const authStore = useAuthStore();
+const { notify } = useFinanceFeedback();
 const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
 const canWrite = computed(() => permissionStore.canWrite('finance') || permissionStore.canWrite('production'));
@@ -93,7 +94,7 @@ const isOpen = computed(() => detail.value != null && detail.value.case.stage !=
 const isVerifying = computed(() => detail.value?.case.stage === 'EXECUTING');
 
 function fail(e: unknown, fallback: string) {
-  ElMessage({ message: e instanceof Error && e.message ? e.message : fallback, type: 'error', duration: 0, showClose: true });
+  notify.error({ message: e instanceof Error && e.message ? e.message : fallback, duration: 0, showClose: true });
 }
 function pct(v: number | null): string {
   return v == null ? '未配置' : `${v}%`;
@@ -142,7 +143,7 @@ async function saveThresholds() {
     if (res.success) {
       thresholds.value = res.data;
       thresholdsOpen.value = false;
-      ElMessage.success('阈值已保存');
+      notify.success('阈值已保存');
     }
   } catch (e: unknown) {
     fail(e, '阈值保存失败');
@@ -197,7 +198,7 @@ async function act(run: (factory: string, id: string) => Promise<unknown>, done:
   acting.value = true;
   try {
     await run(factoryId.value, id);
-    ElMessage.success(done);
+    notify.success(done);
     await Promise.all([reloadDetail(id), loadCases()]);
   } catch (e: unknown) {
     fail(e, '操作失败');

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watchPostEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { ArrowLeft, ArrowRight, Close, RefreshRight, VideoPause, VideoPlay } from '@element-plus/icons-vue';
+import { CompatButton } from '@/components/compat';
 import { customerTour } from '@/demo/tour/customer';
 import type { Progress } from '@/demo/tour/model';
 import { placeBubble, type BubbleSide } from '@/demo/tour/target';
@@ -89,9 +89,9 @@ function keyboard(event: KeyboardEvent): void {
       <span v-if="!isDone" class="tour-progress">
         {{ t('common.demoTour.progress', { current: index + 1, total: customerTour.length }) }}
       </span>
-      <el-button :icon="Close" :aria-label="t('common.demoTour.exit')" @click="emit('exit', origin)">
+      <CompatButton icon="i-lucide-x" :aria-label="t('common.demoTour.exit')" @click="emit('exit', origin)">
         {{ t('common.demoTour.exit') }}
-      </el-button>
+      </CompatButton>
     </header>
 
     <div ref="stage" class="tour-stage">
@@ -124,33 +124,33 @@ function keyboard(event: KeyboardEvent): void {
       <div v-else-if="phase === 'error'" class="tour-status tour-status-card" data-testid="tour-error">
         <p role="alert">{{ t('common.demoTour.failure', { reason: failureReason }) }}</p>
         <div class="tour-actions">
-          <el-button type="primary" :aria-label="t('common.demoTour.retry')" @click="go(index, true)">{{ t('common.demoTour.retry') }}</el-button>
-          <el-button :aria-label="t('common.demoTour.skip')" @click="move(1, true)">{{ t('common.demoTour.skip') }}</el-button>
-          <el-button :aria-label="t('common.demoTour.exit')" @click="emit('exit', origin)">{{ t('common.demoTour.exit') }}</el-button>
+          <CompatButton type="primary" :aria-label="t('common.demoTour.retry')" @click="go(index, true)">{{ t('common.demoTour.retry') }}</CompatButton>
+          <CompatButton :aria-label="t('common.demoTour.skip')" @click="move(1, true)">{{ t('common.demoTour.skip') }}</CompatButton>
+          <CompatButton :aria-label="t('common.demoTour.exit')" @click="emit('exit', origin)">{{ t('common.demoTour.exit') }}</CompatButton>
         </div>
       </div>
       <div v-else-if="isDone" class="tour-status tour-status-card" role="status">
         <p>{{ t(phase === 'empty' ? 'common.demoTour.empty' : 'common.demoTour.complete') }}</p>
         <div v-if="phase === 'complete'" class="tour-actions">
-          <el-button type="primary" :aria-label="t('common.demoTour.restart')" @click="restart">{{ t('common.demoTour.restart') }}</el-button>
+          <CompatButton type="primary" :aria-label="t('common.demoTour.restart')" @click="restart">{{ t('common.demoTour.restart') }}</CompatButton>
         </div>
       </div>
     </div>
 
     <footer class="tour-controls">
       <div class="tour-actions">
-        <el-button :icon="ArrowLeft" :disabled="previous === undefined" :aria-label="t('common.demoTour.previous')" @click="move(-1)">
+        <CompatButton icon="i-lucide-arrow-left" :disabled="previous === undefined" :aria-label="t('common.demoTour.previous')" @click="move(-1)">
           {{ t('common.demoTour.previous') }}
-        </el-button>
-        <el-button :icon="paused ? VideoPlay : VideoPause" :disabled="isDone || phase === 'error' || mode === 'manual'"
+        </CompatButton>
+        <CompatButton :icon="paused ? 'i-lucide-play' : 'i-lucide-pause'" :disabled="isDone || phase === 'error' || mode === 'manual'"
           :aria-label="t(paused ? 'common.demoTour.resume' : 'common.demoTour.pause')" @click="togglePause">
           {{ t(paused ? 'common.demoTour.resume' : 'common.demoTour.pause') }}
-        </el-button>
-        <el-button type="primary" :icon="ArrowRight" :disabled="isDone || phase === 'error'"
-          :aria-label="t('common.demoTour.next')" @click="move(1, true)">{{ t('common.demoTour.next') }}</el-button>
-        <el-button :icon="RefreshRight" :disabled="isDone" :aria-label="t('common.demoTour.replay')" @click="go(index, phase === 'error')">
+        </CompatButton>
+        <CompatButton type="primary" icon="i-lucide-arrow-right" :disabled="isDone || phase === 'error'"
+          :aria-label="t('common.demoTour.next')" @click="move(1, true)">{{ t('common.demoTour.next') }}</CompatButton>
+        <CompatButton icon="i-lucide-rotate-cw" :disabled="isDone" :aria-label="t('common.demoTour.replay')" @click="go(index, phase === 'error')">
           {{ t('common.demoTour.replay') }}
-        </el-button>
+        </CompatButton>
       </div>
       <div class="tour-options">
         <label>{{ t('common.demoTour.speed') }}

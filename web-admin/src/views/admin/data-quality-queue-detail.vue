@@ -28,8 +28,8 @@ import {
   CompatText,
 } from '@/components/compat';
 import { ref, computed, onMounted } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { useRouter, useRoute } from 'vue-router';
+import { useFinanceFeedback } from '@/views/finance/financeFeedback';
 import {
   fetchQueueHistory,
   type HistoryItem,
@@ -39,6 +39,7 @@ import {
 
 const route = useRoute();
 const router = useRouter();
+const { notify } = useFinanceFeedback();
 
 const itemId = computed<number>(() => {
   const raw = route.params.id;
@@ -82,7 +83,7 @@ async function load(): Promise<void> {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     loadError.value = msg;
-    ElMessage.error(`加载历史失败: ${msg}`);
+    notify.error(`加载历史失败: ${msg}`);
   } finally {
     loading.value = false;
   }

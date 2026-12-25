@@ -16,6 +16,14 @@ const mocks = vi.hoisted(() => ({
   perm: { canWrite: (_m?: string) => true, canViewPrice: true, getPermissionLevel: vi.fn(), canAccess: vi.fn() },
   list: vi.fn(), del: vi.fn(), setDefault: vi.fn(),
 }));
+vi.mock('@/views/finance/financeFeedback', () => ({
+  useFinanceFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn().mockResolvedValue('confirm'),
+    alertBox: vi.fn().mockResolvedValue('confirm'),
+    promptBox: vi.fn().mockResolvedValue({ action: 'confirm', value: '' }),
+  }),
+}));
 vi.mock('@/api/request', () => ({ get: mocks.get, post: mocks.post, default: { get: vi.fn() } }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => mocks.auth }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => mocks.perm }));

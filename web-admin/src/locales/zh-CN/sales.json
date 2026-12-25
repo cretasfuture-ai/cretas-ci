@@ -999,8 +999,6 @@
   "sales.orderDetail.boxQuantity": "下单箱数",
   "sales.orderDetail.discount": "折扣",
   "sales.orderDetail.shippingIncluded": "含运费",
-  "sales.orderDetail.yes": "是",
-  "sales.orderDetail.no": "否",
   "sales.orderDetail.shippingFee": "运费",
   "sales.orderDetail.estimatedProfit": "预估利润",
   "sales.orderDetail.deliveryAddress": "交货地址",

@@ -2548,7 +2548,7 @@ async function handleQuickPayFull() {
               <div><dt>{{ t('sales.orderDetail.deliveryDate') }}</dt><dd>{{ order.requiredDeliveryDate || '—' }}</dd></div>
               <div><dt>{{ t('sales.orderDetail.boxQuantity') }}</dt><dd>{{ order.boxQuantity || '—' }}</dd></div>
               <div v-if="canViewSales"><dt>{{ t('sales.orderDetail.discount') }}</dt><dd class="num">{{ order.discountAmount ? formatAmount(order.discountAmount) : '—' }}</dd></div>
-              <div><dt>{{ t('sales.orderDetail.shippingIncluded') }}</dt><dd>{{ order.shippingIncluded ? t('sales.orderDetail.yes') : t('sales.orderDetail.no') }}</dd></div>
+              <div><dt>{{ t('sales.orderDetail.shippingIncluded') }}</dt><dd>{{ order.shippingIncluded ? t('common.dynamic_entity_form.boolean_b5141d3d19e9') : t('common.dynamic_entity_form.boolean_0c70665b6eb6') }}</dd></div>
               <div v-if="canViewSales"><dt>{{ t('sales.orderDetail.shippingFee') }}</dt><dd class="num">{{ order.shippingFee ? formatAmount(order.shippingFee) : '—' }}</dd></div>
               <div v-if="canViewPrice"><dt>{{ t('sales.orderDetail.estimatedProfit') }}</dt><dd class="num">{{ order.estimatedProfit ? formatAmount(order.estimatedProfit) : '—' }}</dd></div>
               <div class="wide"><dt>{{ t('sales.orderDetail.deliveryAddress') }}</dt><dd>{{ order.deliveryAddress || '—' }}</dd></div>

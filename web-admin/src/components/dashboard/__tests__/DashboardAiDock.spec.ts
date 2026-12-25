@@ -219,4 +219,74 @@ describe('DashboardAiDock (/dashboard 底部居中 Gemini 风格浮窗 AI 对话
 
     wrapper.unmount();
   });
+
+  it('显示「咨询 · 只读」徽章，支持本地图表追问改动，并在只读拦截时展示前往操作页按钮', async () => {
+    mockExecuteIntent
+      .mockResolvedValueOnce({
+        intentRecognized: true,
+        status: 'SUCCESS',
+        formattedText: '已统计各工序产量。',
+        message: 'ok',
+        sessionId: 'sess-bi',
+        resultData: {
+          chartConfig: {
+            type: 'bar',
+            title: '各工序产量',
+            biMeta: {
+              metric: 'good',
+              dimension: '工序',
+              unit: 'KG',
+              summaryKpis: [{ label: '最高工序', value: '出料 1000 KG', tone: 'good' }],
+              canSwitchTypes: ['bar', 'horizontalBar', 'line', 'pie'],
+            },
+            option: {
+              xAxis: { type: 'category', data: ['出料', '切片'] },
+              yAxis: { type: 'value', name: 'KG' },
+              series: [{ name: '良品量(KG)', type: 'bar', data: [1000, 600] }],
+            },
+          },
+        },
+      })
+      .mockResolvedValueOnce({
+        intentRecognized: true,
+        status: 'READ_MODE_WRITE_BLOCKED',
+        formattedText: '这是写入操作，请前往操作页执行。',
+        message: 'blocked',
+        sessionId: 'sess-bi',
+        writeNotAllowed: {
+          type: 'WRITE_NOT_ALLOWED_HERE',
+          intentCode: 'SALES_ORDER_CREATE',
+          destination: 'WEB_AI_OPERATE',
+        },
+      });
+
+    const wrapper = mountDock();
+    await wrapper.get('[data-testid="dashboard-ai-dock-input"]').setValue('各工序产量');
+    await wrapper.get('[data-testid="dashboard-ai-dock-send"]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="dock-mode-badge"]').text()).toContain('只读');
+    expect(wrapper.get('[data-testid="bi-chart-kpis"]').text()).toContain('出料 1000 KG');
+    expect(mockExecuteIntent).toHaveBeenCalledTimes(1);
+
+    // 对话式改图：本地即时切换，不再请求后端
+    await wrapper.get('[data-testid="dashboard-ai-dock-input"]').setValue('改成折线图');
+    await wrapper.get('[data-testid="dashboard-ai-dock-send"]').trigger('click');
+    await flushPromises();
+    expect(mockExecuteIntent).toHaveBeenCalledTimes(1);
+    expect(wrapper.findAll('[data-testid="dock-bubble-assistant"]')[1].text()).toContain('折线图');
+
+    // 只读拦截写操作 → 显示前往操作页按钮并跳转到 ?operate=1
+    const mockPush = vi.fn();
+    wrapper.vm.$.appContext.config.globalProperties.$router = { push: mockPush };
+    await wrapper.get('[data-testid="dashboard-ai-dock-input"]').setValue('帮我新建销售订单');
+    await wrapper.get('[data-testid="dashboard-ai-dock-send"]').trigger('click');
+    await flushPromises();
+    expect(mockExecuteIntent).toHaveBeenCalledTimes(2);
+    const navBtn = wrapper.get('[data-testid="dock-navigate-operate"]');
+    await navBtn.trigger('click');
+    expect(mockPush).toHaveBeenCalledWith('/smart-bi/query?operate=1');
+
+    wrapper.unmount();
+  });
 });

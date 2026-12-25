@@ -252,3 +252,33 @@ async def test_partner_price_and_ar_document_allowed_with_finance(monkeypatch):
     assert "136084.00" in ar.text
     assert ar.chart_config is not None
     assert ar.chart_config["option"]["yAxis"]["name"] == "元"
+    assert ar.chart_config["biMeta"]["metric"] == "ar_document"
+    assert ar.chart_config["biMeta"]["summaryKpis"]
+    assert ar.chart_config["biMeta"]["drillPromptTemplate"]
+
+
+@pytest.mark.asyncio
+async def test_bi_meta_unit_options_and_executive_option_features():
+    rows = [
+        {"process_name": "出料", "unit": "KG", "good_qty": Decimal("1000")},
+        {"process_name": "修毛", "unit": "KG", "good_qty": Decimal("800")},
+        {"process_name": "切片", "unit": "KG", "good_qty": Decimal("600")},
+        {"process_name": "气调", "unit": "盒", "good_qty": Decimal("500")},
+        {"process_name": "封口", "unit": "盒", "good_qty": Decimal("400")},
+    ]
+    chart = bm._process_good_chart(rows, "各工序良品产量", period_label="2026-12")
+    assert chart is not None
+    meta = chart["biMeta"]
+    assert meta["unit"] == "KG"
+    assert meta["period"] == "2026-12"
+    assert [u["unit"] for u in meta["unitOptions"]] == ["KG", "盒"]
+    assert meta["canSwitchTypes"] == ["bar", "horizontalBar", "line", "pie"]
+    assert chart["option"]["series"][0]["markLine"]["data"][0]["type"] == "average"
+    assert chart["option"]["series"][0]["markPoint"]["data"][0]["type"] == "max"
+
+    many_cats = [f"P{i}" for i in range(10)]
+    many_vals = [float(100 - i * 5) for i in range(10)]
+    wide = bm._bar_chart("宽维度", many_cats, [("产量", many_vals, None)], y_name="KG", show_avg=True)
+    assert wide is not None
+    assert "dataZoom" in wide["option"]
+    assert any(z["type"] == "slider" for z in wide["option"]["dataZoom"])

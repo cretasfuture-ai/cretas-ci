@@ -278,17 +278,40 @@ def _is_write_row(r: Dict[str, Any]) -> bool:
     return bool(actions) and all(a in _WRITE_PERMISSION_ACTIONS for a in actions)
 
 
+def _required_roles(r: Dict[str, Any]) -> List[str]:
+    raw = r.get("required_roles")
+    if not raw:
+        return []
+    if isinstance(raw, list):
+        return [str(x).strip() for x in raw if str(x).strip()]
+    text = str(raw).strip()
+    if not text:
+        return []
+    if text.startswith("["):
+        try:
+            parsed = json.loads(text)
+            if isinstance(parsed, list):
+                return [str(x).strip() for x in parsed if str(x).strip()]
+        except ValueError:
+            pass
+    return [part.strip() for part in text.split(",") if part.strip()]
+
+
+_ADMIN_BYPASS_ROLES = frozenset({"factory_super_admin", "platform_admin"})
+
+
 def filter_rows_by_rw_mode(
     rows: List[Dict[str, Any]],
     mode: Any,
     user_permissions: Any,
+    user_role: Any = None,
 ) -> List[Dict[str, Any]]:
-    """P1 读写分块 (2026-07-23 spec §4.3): 识别层目录过滤。
+    """P1/P3 读写分块: 识别层目录过滤。
 
-    - mode == "READ" (咨询tab): 剔除全部写意图 — 咨询区永远匹配不到写。
-    - mode == "OPERATE" 且 user_permissions 非 None: 剔除用户无权限码的
-      写意图 (精确匹配; Java hasAnyPermission 的通配等高级语义不在此镜像,
-      执行期 Java 仍是权威 — 这里只是让无权限用户不被错误引导)。
+    - mode == "READ" (咨询tab): 剔除全部写意图 — 咨询区永远匹配不到写
+      (但保留全部读意图, 以便 Java 返回诚实的 PERMISSION_DENIED)。
+    - mode == "OPERATE": 剔除无权限码或角色不符的写意图 (P3 增加 required_roles
+      校验, 超级管理员角色不受限; user_permissions 为 None 时仍只做角色校验)。
     - mode 为 None/其他 (老客户端): 不过滤, 行为与 P1 之前逐字节一致。
 
     Fail-open: 任何异常返回原 rows (过滤是 UX 优化, 不是安全边界)。
@@ -297,15 +320,24 @@ def filter_rows_by_rw_mode(
         m = str(mode).upper() if mode else ""
         if m == "READ":
             return [r for r in rows if not _is_write_row(r)]
-        if m == "OPERATE" and user_permissions is not None:
-            allowed = {str(p) for p in user_permissions}
+        if m == "OPERATE":
+            allowed = {str(p) for p in user_permissions} if user_permissions is not None else None
+            role = str(user_role).strip() if user_role else ""
+            enforce_role = bool(role) and role not in _ADMIN_BYPASS_ROLES
+            if allowed is None and not enforce_role:
+                return rows
             out = []
             for r in rows:
                 if _is_write_row(r):
-                    codes = _perm_codes(r)
-                    # any-of: 用户命中任一码即可 (P1-M 逗号语义)
-                    if codes and not any(c in allowed for c in codes):
-                        continue
+                    if allowed is not None:
+                        codes = _perm_codes(r)
+                        # any-of: 用户命中任一码即可 (P1-M 逗号语义)
+                        if codes and not any(c in allowed for c in codes):
+                            continue
+                    if enforce_role:
+                        roles = _required_roles(r)
+                        if roles and role not in roles:
+                            continue
                 out.append(r)
             return out
         return rows

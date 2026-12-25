@@ -119,7 +119,7 @@ async def _do_match(
             row["intent_code"]: row.get("intent_name") or row["intent_code"]
             for row in visible_rows if _is_write_row(row)
         }
-    visible_rows = filter_rows_by_rw_mode(visible_rows, body.mode, body.userPermissions)
+    visible_rows = filter_rows_by_rw_mode(visible_rows, body.mode, body.userPermissions, body.role)
     allowed_reads = body.allowedReadIntentCodes
     if allowed_reads is not None:
         allowed = set(allowed_reads)
@@ -190,6 +190,7 @@ async def _orchestrate(orchestrator, body, visible_rows, allowed_reads, upload_c
         **({"require_decision": True} if body.requireDecision or allowed_reads is not None else {}),
         **({"upload_candidate": True} if upload_candidate else {}),
         **({"write_options": write_options} if write_options is not None else {}),
+        **({"mode": body.mode} if body.mode else {}),
         # 默认语言不传: 与改动前的调用逐字相同 (老的假编排器签名不受影响)
         **({"locale": locale} if locale is not None else {}),
         **({"multi_read": True} if body.multiReadCapable else {}),

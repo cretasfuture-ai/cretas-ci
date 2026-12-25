@@ -122,11 +122,41 @@ class MetricAnswer:
     chart_config: dict | None = None
 
 
-_CHART_PALETTE = ("#2d6a9f", "#3b8c6e", "#d97706", "#c0392b", "#64748b")
+_CHART_PALETTE = ("#2563eb", "#059669", "#d97706", "#dc2626", "#475569", "#0891b2")
 
 
 def _round_num(value: Decimal) -> float:
     return float(value.quantize(Decimal("0.01")))
+
+
+def _make_bi_meta(
+    *,
+    metric: str,
+    dimension: str,
+    unit: str,
+    period: str,
+    source: str,
+    summary_kpis: list[dict[str, str]] | None = None,
+    drill_prompt_template: str | None = None,
+    can_switch_types: list[str] | None = None,
+    unit_options: list[dict] | None = None,
+) -> dict:
+    meta: dict = {
+        "metric": metric,
+        "dimension": dimension,
+        "unit": unit,
+        "period": period,
+        "source": source,
+    }
+    if summary_kpis:
+        meta["summaryKpis"] = summary_kpis[:4]
+    if drill_prompt_template:
+        meta["drillPromptTemplate"] = drill_prompt_template
+    if can_switch_types:
+        meta["canSwitchTypes"] = can_switch_types
+    if unit_options and len(unit_options) >= 2:
+        meta["unitOptions"] = unit_options
+    return meta
 
 
 def _bar_chart(
@@ -136,9 +166,15 @@ def _bar_chart(
     *,
     y_name: str = "",
     stacked: bool = False,
+    subtitle: str = "",
+    show_avg: bool = False,
+    show_max: bool = False,
+    bi_meta: dict | None = None,
 ) -> dict | None:
     if len(categories) < 2 or not series_list:
         return None
+    single = len(series_list) == 1
+    show_zoom = len(categories) > 8
     series = []
     for idx, (name, values, color) in enumerate(series_list):
         item: dict = {
@@ -146,52 +182,135 @@ def _bar_chart(
             "type": "bar",
             "data": values,
             "barMaxWidth": 36,
-            "itemStyle": {"color": color or _CHART_PALETTE[idx % len(_CHART_PALETTE)]},
+            "itemStyle": {
+                "color": color or _CHART_PALETTE[idx % len(_CHART_PALETTE)],
+                "borderRadius": [0, 0, 0, 0] if stacked else [4, 4, 0, 0],
+            },
+            "label": {
+                "show": (not stacked) and len(categories) <= 12,
+                "position": "top",
+                "fontSize": 11,
+                "color": "#334155",
+            },
         }
         if stacked:
             item["stack"] = "total"
+        if single and len(values) >= 3:
+            if show_avg:
+                item["markLine"] = {
+                    "silent": True,
+                    "symbol": "none",
+                    "lineStyle": {"type": "dashed", "color": "#d97706", "width": 1.5},
+                    "label": {"formatter": "均值 {c}", "fontSize": 11, "color": "#b45309"},
+                    "data": [{"type": "average", "name": "均值"}],
+                }
+            if show_max:
+                item["markPoint"] = {
+                    "symbolSize": 42,
+                    "label": {"fontSize": 10},
+                    "data": [{"type": "max", "name": "峰值"}],
+                }
         series.append(item)
+    bottom = 34 if len(categories) <= 5 else 48
+    if len(series) > 1:
+        bottom += 22
+    if show_zoom:
+        bottom += 24
     option: dict = {
-        "title": {"text": title, "left": "center", "textStyle": {"fontSize": 14, "fontWeight": 600, "color": "#1e293b"}},
-        "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
-        "grid": {"left": 16, "right": 16, "top": 44, "bottom": 36 if len(categories) <= 6 else 52, "containLabel": True},
+        "color": list(_CHART_PALETTE),
+        "title": {
+            "text": title,
+            "subtext": subtitle,
+            "left": "left",
+            "itemGap": 4,
+            "textStyle": {"fontSize": 14, "fontWeight": 600, "color": "#0f172a"},
+            "subtextStyle": {"fontSize": 11.5, "color": "#64748b"},
+        },
+        "tooltip": {
+            "trigger": "axis",
+            "confine": True,
+            "backgroundColor": "rgba(15, 23, 42, 0.92)",
+            "borderWidth": 0,
+            "textStyle": {"color": "#f8fafc", "fontSize": 12},
+            "axisPointer": {"type": "shadow", "shadowStyle": {"color": "rgba(37, 99, 235, 0.06)"}},
+        },
+        "grid": {"left": 14, "right": 20, "top": 58 if subtitle else 46, "bottom": bottom, "containLabel": True},
         "xAxis": {
             "type": "category",
             "data": categories,
+            "axisTick": {"show": False},
+            "axisLine": {"lineStyle": {"color": "#cbd5e1"}},
             "axisLabel": {"fontSize": 12, "color": "#475569", "interval": 0, "rotate": 0 if len(categories) <= 5 else 24},
         },
-        "yAxis": {"type": "value", "name": y_name, "axisLabel": {"fontSize": 12, "color": "#475569"}},
+        "yAxis": {
+            "type": "value",
+            "name": y_name,
+            "nameTextStyle": {"fontSize": 11, "color": "#64748b"},
+            "axisLabel": {"fontSize": 12, "color": "#475569"},
+            "splitLine": {"lineStyle": {"type": "dashed", "color": "#e2e8f0"}},
+        },
         "series": series,
     }
     if len(series) > 1:
-        option["legend"] = {"bottom": 0, "textStyle": {"fontSize": 12, "color": "#475569"}}
-        option["grid"]["bottom"] = 58 if len(categories) <= 6 else 68
-    return {"type": "bar", "title": title, "option": option}
+        option["legend"] = {"bottom": 26 if show_zoom else 2, "textStyle": {"fontSize": 12, "color": "#475569"}}
+    if show_zoom:
+        option["dataZoom"] = [
+            {"type": "inside"},
+            {"type": "slider", "height": 16, "bottom": 4},
+        ]
+    result: dict = {"type": "bar", "title": title, "option": option}
+    if bi_meta:
+        result["biMeta"] = bi_meta
+    return result
 
 
-def _pie_chart(title: str, items: list[tuple[str, float]]) -> dict | None:
+def _pie_chart(
+    title: str,
+    items: list[tuple[str, float]],
+    *,
+    subtitle: str = "",
+    bi_meta: dict | None = None,
+) -> dict | None:
     positive = [(name, val) for name, val in items if val > 0]
     if len(positive) < 2:
         return None
     option = {
         "color": list(_CHART_PALETTE),
-        "title": {"text": title, "left": "center", "textStyle": {"fontSize": 14, "fontWeight": 600, "color": "#1e293b"}},
-        "tooltip": {"trigger": "item"},
-        "legend": {"bottom": 0, "textStyle": {"fontSize": 12, "color": "#475569"}},
+        "title": {
+            "text": title,
+            "subtext": subtitle,
+            "left": "left",
+            "itemGap": 4,
+            "textStyle": {"fontSize": 14, "fontWeight": 600, "color": "#0f172a"},
+            "subtextStyle": {"fontSize": 11.5, "color": "#64748b"},
+        },
+        "tooltip": {
+            "trigger": "item",
+            "confine": True,
+            "backgroundColor": "rgba(15, 23, 42, 0.92)",
+            "borderWidth": 0,
+            "textStyle": {"color": "#f8fafc", "fontSize": 12},
+            "formatter": "{b}: {c} ({d}%)",
+        },
+        "legend": {"bottom": 2, "textStyle": {"fontSize": 12, "color": "#475569"}},
         "series": [{
             "name": title,
             "type": "pie",
-            "radius": ["40%", "66%"],
-            "center": ["50%", "48%"],
-            "label": {"fontSize": 12, "formatter": "{b}: {c}"},
+            "radius": ["44%", "68%"],
+            "center": ["50%", "52%"],
+            "itemStyle": {"borderRadius": 4, "borderColor": "#ffffff", "borderWidth": 2},
+            "label": {"fontSize": 12, "color": "#334155", "formatter": "{b}\n{c} ({d}%)"},
             "data": [{"name": n, "value": v} for n, v in positive],
         }],
     }
-    return {"type": "pie", "title": title, "option": option}
+    result: dict = {"type": "pie", "title": title, "option": option}
+    if bi_meta:
+        result["biMeta"] = bi_meta
+    return result
 
 
-def _process_good_chart(rows, title_prefix: str) -> dict | None:
-    """Chart per-process good qty for the dominant unit only (never mixes units)."""
+def _process_good_chart(rows, title_prefix: str, *, period_label: str = "") -> dict | None:
+    """Chart per-process good qty per unit with unitOptions switcher (never mixes units)."""
     unit_totals: dict[str, Decimal] = {}
     by_unit_proc: dict[str, dict[str, Decimal]] = {}
     for r in rows:
@@ -206,12 +325,45 @@ def _process_good_chart(rows, title_prefix: str) -> dict | None:
     if not unit_totals:
         return None
     dominant_unit = max(unit_totals.items(), key=lambda kv: kv[1])[0]
-    ranked = sorted(by_unit_proc[dominant_unit].items(), key=lambda kv: kv[1], reverse=True)[:10]
+    unit_options = []
+    for u, _tot in sorted(unit_totals.items(), key=lambda kv: kv[1], reverse=True):
+        ranked_u = sorted(by_unit_proc[u].items(), key=lambda kv: kv[1], reverse=True)[:12]
+        if len(ranked_u) >= 2:
+            unit_options.append({
+                "unit": u,
+                "title": f"{title_prefix}（{u}）",
+                "categories": [p for p, _ in ranked_u],
+                "series": [{"name": f"良品量({u})", "data": [_round_num(q) for _, q in ranked_u], "color": _CHART_PALETTE[0]}],
+            })
+    ranked = sorted(by_unit_proc[dominant_unit].items(), key=lambda kv: kv[1], reverse=True)[:12]
+    top_proc, top_val = ranked[0]
+    kpis = [
+        {"label": "主单位", "value": dominant_unit, "tone": "neutral"},
+        {"label": "涉及工序", "value": f"{len(by_unit_proc[dominant_unit])} 道", "tone": "neutral"},
+        {"label": "最高工序", "value": f"{top_proc} {_fmt_dec(top_val)} {dominant_unit}", "tone": "good"},
+    ]
+    if len(unit_options) >= 2:
+        kpis.append({"label": "可切单位", "value": f"{len(unit_options)} 种", "tone": "neutral"})
+    meta = _make_bi_meta(
+        metric="good",
+        dimension="工序",
+        unit=dominant_unit,
+        period=period_label,
+        source="黑湖报工",
+        summary_kpis=kpis,
+        drill_prompt_template="查看「{name}」工序的详细产量、任务进度和人工成本",
+        can_switch_types=["bar", "horizontalBar", "line", "pie"],
+        unit_options=unit_options,
+    )
     return _bar_chart(
         f"{title_prefix}（{dominant_unit}）",
         [p for p, _ in ranked],
         [(f"良品量({dominant_unit})", [_round_num(q) for _, q in ranked], _CHART_PALETTE[0])],
         y_name=dominant_unit,
+        subtitle=f"{period_label} · 黑湖报工 · 单单位独立统计" if period_label else "黑湖报工 · 单单位独立统计",
+        show_avg=True,
+        show_max=True,
+        bi_meta=meta,
     )
 
 
@@ -281,7 +433,11 @@ async def answer(http_request, factory_id: str, query: MetricQuery, locale: str 
     if not text:
         return MetricAnswer("no_data", blacklake_ask.no_data_answer(label, locale) + provenance, scope,
                             _iso(collected), stale)
-    chart_cfg = _process_good_chart(rows, "各工序良品产量") if (query.metric == "good" and scope != "finished") else None
+    chart_cfg = (
+        _process_good_chart(rows, "各工序良品产量", period_label=label)
+        if (query.metric == "good" and scope != "finished")
+        else None
+    )
     return MetricAnswer("answered", text + provenance, scope, _iso(collected), stale, chart_cfg)
 
 
@@ -387,8 +543,23 @@ async def _answer_extended(http_request, factory_id: str, query: MetricQuery, sc
             elif qty < 0:
                 slot[1] += 1
         top_wh = sorted(wh_stats.items(), key=lambda kv: (kv[1][1], kv[1][0]), reverse=True)[:10]
+        stock_meta = _make_bi_meta(
+            metric="stock",
+            dimension="仓库",
+            unit="条",
+            period=f"截至 {as_of}",
+            source="黑湖分仓库存快照",
+            summary_kpis=[
+                {"label": "覆盖仓库", "value": f"{len(warehouses)} 个", "tone": "neutral"},
+                {"label": "监控条目", "value": f"{len(rows)} 条", "tone": "neutral"},
+                {"label": "正库存", "value": f"{pos} 条", "tone": "good"},
+                {"label": "负库存异常", "value": f"{len(negs)} 条", "tone": "danger" if negs else "good"},
+            ],
+            drill_prompt_template="查看「{name}」仓库的库存余额与负库存明细",
+            can_switch_types=["bar", "horizontalBar", "line"],
+        )
         chart_cfg = _bar_chart(
-            "各仓库库存条数分布（按负库存优先）",
+            "各仓库库存条数分布",
             [w for w, _ in top_wh],
             [
                 ("正库存条数", [float(v[0]) for _, v in top_wh], _CHART_PALETTE[1]),
@@ -396,6 +567,8 @@ async def _answer_extended(http_request, factory_id: str, query: MetricQuery, sc
             ],
             y_name="条数",
             stacked=True,
+            subtitle=f"截至 {as_of} · 按负库存异常降序",
+            bi_meta=stock_meta,
         )
         return MetricAnswer("answered", text, scope, collected, False, chart_cfg)
     if query.metric == "stock_movement":
@@ -448,6 +621,21 @@ async def _answer_extended(http_request, factory_id: str, query: MetricQuery, sc
                 text += f"异常核查：发现 {len(unret)} 张历史未返回工单（{codes}），建议核对是否归档或权限变更。"
         text += "来源：黑湖工单快照。"
         other_cnt = max(0, stats["total"] - stats["completed"] - stats["inProgress"])
+        wo_meta = _make_bi_meta(
+            metric="work_order",
+            dimension="工单状态",
+            unit="单",
+            period=label,
+            source="黑湖工单快照",
+            summary_kpis=[
+                {"label": "工单总数", "value": f"{stats['total']} 单", "tone": "neutral"},
+                {"label": "已完工", "value": f"{stats['completed']} 单", "tone": "good"},
+                {"label": "进行中", "value": f"{stats['inProgress']} 单", "tone": "neutral"},
+                {"label": "逾期未完", "value": f"{stats['overdue']} 单", "tone": "warn" if stats["overdue"] > 0 else "good"},
+            ],
+            drill_prompt_template="查看状态为「{name}」的生产工单详情",
+            can_switch_types=["pie", "bar", "horizontalBar"],
+        )
         chart_cfg = _pie_chart(
             "生产工单状态分布（单）",
             [
@@ -455,6 +643,8 @@ async def _answer_extended(http_request, factory_id: str, query: MetricQuery, sc
                 ("进行中", float(stats["inProgress"])),
                 ("其他/待开始", float(other_cnt)),
             ],
+            subtitle=f"{label} · 黑湖工单快照 · 完工率 {rate}",
+            bi_meta=wo_meta,
         )
         return MetricAnswer("answered", text, scope, None, False, chart_cfg)
     if query.metric == "purchase_order":
@@ -477,12 +667,42 @@ async def _answer_extended(http_request, factory_id: str, query: MetricQuery, sc
             by_vendor[vn] = (cnt + 1, amt + Decimal(str(r.get("total_amount") or 0)))
         if has_fin and any(v[1] > 0 for v in by_vendor.values()):
             top_v = sorted(by_vendor.items(), key=lambda kv: kv[1][1], reverse=True)[:8]
-            chart_cfg = _bar_chart("采购订单金额 Top 供应商（元）", [v for v, _ in top_v],
-                                   [("采购金额(元)", [_round_num(val[1]) for _, val in top_v], _CHART_PALETTE[0])], y_name="元")
+            po_meta = _make_bi_meta(
+                metric="purchase_order",
+                dimension="供应商",
+                unit="元",
+                period=label,
+                source="黑湖采购订单快照",
+                summary_kpis=[
+                    {"label": "采购单数", "value": f"{stats['orderCount']} 单", "tone": "neutral"},
+                    {"label": "已完成", "value": f"{stats['completedCount']} 单", "tone": "good"},
+                    {"label": "待闭环", "value": f"{stats['openCount']} 单", "tone": "warn" if stats["openCount"] > 0 else "good"},
+                ],
+                drill_prompt_template="查看供应商「{name}」的采购订单与应付情况",
+                can_switch_types=["bar", "horizontalBar", "line", "pie"],
+            )
+            chart_cfg = _bar_chart("采购订单金额 Top 供应商", [v for v, _ in top_v],
+                                   [("采购金额(元)", [_round_num(val[1]) for _, val in top_v], _CHART_PALETTE[0])],
+                                   y_name="元", subtitle=f"{label} · 黑湖采购快照", show_avg=True, show_max=True, bi_meta=po_meta)
         else:
             top_v = sorted(by_vendor.items(), key=lambda kv: kv[1][0], reverse=True)[:8]
-            chart_cfg = _bar_chart("采购订单数 Top 供应商（单）", [v for v, _ in top_v],
-                                   [("订单数(单)", [float(val[0]) for _, val in top_v], _CHART_PALETTE[0])], y_name="单")
+            po_meta = _make_bi_meta(
+                metric="purchase_order",
+                dimension="供应商",
+                unit="单",
+                period=label,
+                source="黑湖采购订单快照",
+                summary_kpis=[
+                    {"label": "采购单数", "value": f"{stats['orderCount']} 单", "tone": "neutral"},
+                    {"label": "已完成", "value": f"{stats['completedCount']} 单", "tone": "good"},
+                    {"label": "待闭环", "value": f"{stats['openCount']} 单", "tone": "warn" if stats["openCount"] > 0 else "good"},
+                ],
+                drill_prompt_template="查看供应商「{name}」的采购订单进度",
+                can_switch_types=["bar", "horizontalBar", "line", "pie"],
+            )
+            chart_cfg = _bar_chart("采购订单数 Top 供应商", [v for v, _ in top_v],
+                                   [("订单数(单)", [float(val[0]) for _, val in top_v], _CHART_PALETTE[0])],
+                                   y_name="单", subtitle=f"{label} · 黑湖采购快照", show_max=True, bi_meta=po_meta)
         return MetricAnswer("answered", text, scope, None, False, chart_cfg)
     if query.metric == "sale_order":
         rows = await ops_store.load_sale_orders(factory_id, query.start, query.end)
@@ -504,12 +724,42 @@ async def _answer_extended(http_request, factory_id: str, query: MetricQuery, sc
             by_cust[cn] = (cnt + 1, amt + Decimal(str(r.get("total_amount") or 0)))
         if has_fin and any(v[1] > 0 for v in by_cust.values()):
             top_c = sorted(by_cust.items(), key=lambda kv: kv[1][1], reverse=True)[:8]
-            chart_cfg = _bar_chart("销售订单金额 Top 客户（元）", [c for c, _ in top_c],
-                                   [("销售金额(元)", [_round_num(val[1]) for _, val in top_c], _CHART_PALETTE[0])], y_name="元")
+            so_meta = _make_bi_meta(
+                metric="sale_order",
+                dimension="客户",
+                unit="元",
+                period=label,
+                source="黑湖销售订单快照",
+                summary_kpis=[
+                    {"label": "销售单数", "value": f"{stats['orderCount']} 单", "tone": "neutral"},
+                    {"label": "待闭环", "value": f"{stats['openCount']} 单", "tone": "warn" if stats["openCount"] > 0 else "good"},
+                    {"label": "逾期", "value": f"{stats['overdueCount']} 单", "tone": "danger" if stats["overdueCount"] > 0 else "good"},
+                ],
+                drill_prompt_template="查看客户「{name}」的销售订单、待开票与应收情况",
+                can_switch_types=["bar", "horizontalBar", "line", "pie"],
+            )
+            chart_cfg = _bar_chart("销售订单金额 Top 客户", [c for c, _ in top_c],
+                                   [("销售金额(元)", [_round_num(val[1]) for _, val in top_c], _CHART_PALETTE[0])],
+                                   y_name="元", subtitle=f"{label} · 黑湖销售快照", show_avg=True, show_max=True, bi_meta=so_meta)
         else:
             top_c = sorted(by_cust.items(), key=lambda kv: kv[1][0], reverse=True)[:8]
-            chart_cfg = _bar_chart("销售订单数 Top 客户（单）", [c for c, _ in top_c],
-                                   [("订单数(单)", [float(val[0]) for _, val in top_c], _CHART_PALETTE[0])], y_name="单")
+            so_meta = _make_bi_meta(
+                metric="sale_order",
+                dimension="客户",
+                unit="单",
+                period=label,
+                source="黑湖销售订单快照",
+                summary_kpis=[
+                    {"label": "销售单数", "value": f"{stats['orderCount']} 单", "tone": "neutral"},
+                    {"label": "待闭环", "value": f"{stats['openCount']} 单", "tone": "warn" if stats["openCount"] > 0 else "good"},
+                    {"label": "逾期", "value": f"{stats['overdueCount']} 单", "tone": "danger" if stats["overdueCount"] > 0 else "good"},
+                ],
+                drill_prompt_template="查看客户「{name}」的销售订单履约进度",
+                can_switch_types=["bar", "horizontalBar", "line", "pie"],
+            )
+            chart_cfg = _bar_chart("销售订单数 Top 客户", [c for c, _ in top_c],
+                                   [("订单数(单)", [float(val[0]) for _, val in top_c], _CHART_PALETTE[0])],
+                                   y_name="单", subtitle=f"{label} · 黑湖销售快照", show_max=True, bi_meta=so_meta)
         return MetricAnswer("answered", text, scope, None, False, chart_cfg)
     if query.metric == "bom_variance":
         boms = await ops_store.load_bom_items(factory_id)
@@ -567,14 +817,30 @@ async def _answer_extended(http_request, factory_id: str, query: MetricQuery, sc
             )
             parts.append(f"客户 {len(cust)} 家：待开票合计 {_fmt_money(c_inv)} 元，待收款合计 {_fmt_money(c_rec)} 元（前几位：{top_c_txt}）")
             chart_items = [r for r in top_c if Decimal(str(r["pending_invoice_amount"] or 0)) > 0 or Decimal(str(r["pending_amount"] or 0)) > 0]
+            pl_meta = _make_bi_meta(
+                metric="partner_ledger",
+                dimension="客户",
+                unit="元",
+                period=f"截至 {as_of}",
+                source="黑湖往来台账",
+                summary_kpis=[
+                    {"label": "往来客户", "value": f"{len(cust)} 家", "tone": "neutral"},
+                    {"label": "待开票合计", "value": f"{_fmt_money(c_inv)} 元", "tone": "warn" if c_inv > 0 else "good"},
+                    {"label": "待收款合计", "value": f"{_fmt_money(c_rec)} 元", "tone": "danger" if c_rec > 0 else "good"},
+                ],
+                drill_prompt_template="查看客户「{name}」的销售订单、待开票与应收情况",
+                can_switch_types=["bar", "horizontalBar", "line"],
+            )
             chart_cfg = _bar_chart(
-                "客户待开票与待收款 Top（元）",
+                "客户待开票与待收款 Top",
                 [str(r["partner_name"] or r["partner_code"]) for r in chart_items],
                 [
                     ("待开票(元)", [_round_num(Decimal(str(r["pending_invoice_amount"] or 0))) for r in chart_items], _CHART_PALETTE[2]),
                     ("待收款(元)", [_round_num(Decimal(str(r["pending_amount"] or 0))) for r in chart_items], _CHART_PALETTE[3]),
                 ],
                 y_name="元",
+                subtitle=f"截至 {as_of} · 黑湖往来台账",
+                bi_meta=pl_meta,
             )
         if vend:
             v_pay = sum((Decimal(str(r["pending_amount"])) for r in vend if r["pending_amount"] is not None), Decimal("0"))
@@ -586,11 +852,28 @@ async def _answer_extended(http_request, factory_id: str, query: MetricQuery, sc
             parts.append(f"供应商 {len(vend)} 家：待付款合计 {_fmt_money(v_pay)} 元（前几位：{top_v_txt}）")
             if chart_cfg is None:
                 v_items = [r for r in top_v if Decimal(str(r["pending_amount"] or 0)) > 0]
+                pl_v_meta = _make_bi_meta(
+                    metric="partner_ledger",
+                    dimension="供应商",
+                    unit="元",
+                    period=f"截至 {as_of}",
+                    source="黑湖往来台账",
+                    summary_kpis=[
+                        {"label": "往来供应商", "value": f"{len(vend)} 家", "tone": "neutral"},
+                        {"label": "待付款合计", "value": f"{_fmt_money(v_pay)} 元", "tone": "danger" if v_pay > 0 else "good"},
+                    ],
+                    drill_prompt_template="查看供应商「{name}」的采购订单与应付情况",
+                    can_switch_types=["bar", "horizontalBar", "line", "pie"],
+                )
                 chart_cfg = _bar_chart(
                     "供应商待付款 Top（元）",
                     [str(r["partner_name"] or r["partner_code"]) for r in v_items],
                     [("待付款(元)", [_round_num(Decimal(str(r["pending_amount"] or 0))) for r in v_items], _CHART_PALETTE[3])],
                     y_name="元",
+                    subtitle=f"截至 {as_of} · 黑湖往来台账",
+                    show_avg=True,
+                    show_max=True,
+                    bi_meta=pl_v_meta,
                 )
         return MetricAnswer("answered", f"截至 {as_of}：黑湖往来台账——" + "；".join(parts) + "。来源：黑湖往来台账。", scope, None, False, chart_cfg)
     if query.metric == "process_cost":
@@ -617,11 +900,29 @@ async def _answer_extended(http_request, factory_id: str, query: MetricQuery, sc
         scope_txt = f"（筛选：{kw}）" if kw else ""
         text = (f"{label}：黑湖工序人工成本{scope_txt}共覆盖 {len(ranked)} 道工序、"
                 f"合计 {_fmt_money(total_amt)} 元（不含制造费用）。排行：{top_txt}。来源：黑湖工单工序成本。")
+        pc_meta = _make_bi_meta(
+            metric="process_cost",
+            dimension="工序",
+            unit="元",
+            period=label,
+            source="黑湖工单工序成本",
+            summary_kpis=[
+                {"label": "覆盖工序", "value": f"{len(ranked)} 道", "tone": "neutral"},
+                {"label": "人工成本合计", "value": f"{_fmt_money(total_amt)} 元", "tone": "neutral"},
+                {"label": "最高工序", "value": f"{ranked[0][0]} {_fmt_money(ranked[0][1][0])} 元", "tone": "warn"},
+            ],
+            drill_prompt_template="查看「{name}」工序的详细产量、任务进度和人工成本",
+            can_switch_types=["bar", "horizontalBar", "line", "pie"],
+        )
         chart_cfg = _bar_chart(
-            "各工序人工成本排行（元）",
+            "各工序人工成本排行",
             [p for p, _ in ranked[:10]],
             [("人工成本(元)", [_round_num(v[0]) for _, v in ranked[:10]], _CHART_PALETTE[0])],
             y_name="元",
+            subtitle=f"{label} · 不含制造费用",
+            show_avg=True,
+            show_max=True,
+            bi_meta=pc_meta,
         )
         return MetricAnswer("answered", text, scope, None, False, chart_cfg)
     if query.metric == "invoicing_detail":
@@ -660,11 +961,53 @@ async def _answer_extended(http_request, factory_id: str, query: MetricQuery, sc
                 f"按业务类型：{type_txt}{amt_note}。来源：黑湖开票流水明细。")
         ranked_t = sorted(by_type.items(), key=lambda kv: (kv[1][1] if has_fin else Decimal(kv[1][0])), reverse=True)
         if has_fin and any(v[1] > 0 for _, v in ranked_t):
-            chart_cfg = _bar_chart("各业务类型待开票金额（元）", [k for k, _ in ranked_t],
-                                   [("待开票金额(元)", [_round_num(v[1]) for _, v in ranked_t], _CHART_PALETTE[2])], y_name="元")
+            inv_meta = _make_bi_meta(
+                metric="invoicing_detail",
+                dimension="业务类型",
+                unit="元",
+                period=label,
+                source="黑湖开票流水明细",
+                summary_kpis=[
+                    {"label": "流水行数", "value": f"{len(rows)} 行", "tone": "neutral"},
+                    {"label": "待开票行", "value": f"{pending_lines} 行", "tone": "warn" if pending_lines > 0 else "good"},
+                    {"label": "业务类型", "value": f"{len(ranked_t)} 类", "tone": "neutral"},
+                ],
+                drill_prompt_template="查看业务类型「{name}」的开票流水与客户待开票明细",
+                can_switch_types=["bar", "horizontalBar", "line", "pie"],
+            )
+            chart_cfg = _bar_chart(
+                "各业务类型待开票金额（元）",
+                [k for k, _ in ranked_t],
+                [("待开票金额(元)", [_round_num(v[1]) for _, v in ranked_t], _CHART_PALETTE[2])],
+                y_name="元",
+                subtitle=f"{label} · 黑湖开票流水明细",
+                show_max=True,
+                bi_meta=inv_meta,
+            )
         else:
-            chart_cfg = _bar_chart("各业务类型开票流水行数（行）", [k for k, _ in ranked_t],
-                                   [("行数", [float(v[0]) for _, v in ranked_t], _CHART_PALETTE[0])], y_name="行")
+            inv_meta = _make_bi_meta(
+                metric="invoicing_detail",
+                dimension="业务类型",
+                unit="行",
+                period=label,
+                source="黑湖开票流水明细",
+                summary_kpis=[
+                    {"label": "流水行数", "value": f"{len(rows)} 行", "tone": "neutral"},
+                    {"label": "待开票行", "value": f"{pending_lines} 行", "tone": "warn" if pending_lines > 0 else "good"},
+                    {"label": "业务类型", "value": f"{len(ranked_t)} 类", "tone": "neutral"},
+                ],
+                drill_prompt_template="查看业务类型「{name}」的开票进度行数明细",
+                can_switch_types=["bar", "horizontalBar", "line", "pie"],
+            )
+            chart_cfg = _bar_chart(
+                "各业务类型开票流水行数（行）",
+                [k for k, _ in ranked_t],
+                [("行数", [float(v[0]) for _, v in ranked_t], _CHART_PALETTE[0])],
+                y_name="行",
+                subtitle=f"{label} · 黑湖开票流水（仅行数）",
+                show_max=True,
+                bi_meta=inv_meta,
+            )
         return MetricAnswer("answered", text, scope, None, False, chart_cfg)
     if query.metric == "process_task":
         rows = await ops_store.load_process_tasks(factory_id, query.start, query.end)
@@ -694,9 +1037,26 @@ async def _answer_extended(http_request, factory_id: str, query: MetricQuery, sc
         scope_txt = f"（筛选：{kw}）" if kw else ""
         text = (f"{label}：黑湖工序任务{scope_txt}共 {len(rows)} 项（已完工 {done} 项、进行中 {doing} 项、"
                 f"未开始 {todo} 项{active_txt}{sal_txt}）。来源：黑湖工序任务快照。")
+        tk_meta = _make_bi_meta(
+            metric="process_task",
+            dimension="任务状态",
+            unit="项",
+            period=label,
+            source="黑湖工序任务快照",
+            summary_kpis=[
+                {"label": "任务总数", "value": f"{len(rows)} 项", "tone": "neutral"},
+                {"label": "已完工", "value": f"{done} 项", "tone": "good"},
+                {"label": "进行中", "value": f"{doing} 项", "tone": "neutral"},
+                {"label": "未开始", "value": f"{todo} 项", "tone": "warn" if todo > 0 else "good"},
+            ],
+            drill_prompt_template="查看状态为「{name}」的工序任务明细",
+            can_switch_types=["pie", "bar", "horizontalBar"],
+        )
         chart_cfg = _pie_chart(
             "工序任务状态分布（项）",
             [("已完工", float(done)), ("进行中", float(doing)), ("未开始", float(todo))],
+            subtitle=f"{label} · 黑湖工序任务快照",
+            bi_meta=tk_meta,
         )
         return MetricAnswer("answered", text, scope, None, False, chart_cfg)
     if query.metric == "purchase_requirement":
@@ -728,6 +1088,34 @@ async def _answer_extended(http_request, factory_id: str, query: MetricQuery, sc
                 by_u.setdefault(u, []).append(r)
             dom_u, items = max(by_u.items(), key=lambda kv: len(kv[1]))
             top_items = sorted(items, key=lambda r: Decimal(str(r.get("lack_qty") or 0)), reverse=True)[:8]
+            unit_options = []
+            for u, u_items in sorted(by_u.items(), key=lambda kv: len(kv[1]), reverse=True):
+                if len(u_items) >= 2:
+                    ti = sorted(u_items, key=lambda r: Decimal(str(r.get("lack_qty") or 0)), reverse=True)[:8]
+                    unit_options.append({
+                        "unit": u,
+                        "title": f"采购需求缺口（{u}）",
+                        "categories": [str(r.get("product_name") or r.get("product_code")) for r in ti],
+                        "series": [
+                            {"name": "需求量", "data": [_round_num(Decimal(str(r.get("req_qty") or 0))) for r in ti], "color": _CHART_PALETTE[0]},
+                            {"name": "待补缺口", "data": [_round_num(Decimal(str(r.get("lack_qty") or 0))) for r in ti], "color": _CHART_PALETTE[3]},
+                        ],
+                    })
+            pr_meta = _make_bi_meta(
+                metric="purchase_requirement",
+                dimension="物料",
+                unit=dom_u,
+                period="当前快照",
+                source="黑湖采购需求快照",
+                summary_kpis=[
+                    {"label": "需求总数", "value": f"{len(rows)} 条", "tone": "neutral"},
+                    {"label": "缺口条目", "value": f"{len(shortage)} 条", "tone": "danger" if shortage else "good"},
+                    {"label": "主单位", "value": dom_u, "tone": "neutral"},
+                ],
+                drill_prompt_template="查看物料「{name}」的库存余额与采购订单进度",
+                can_switch_types=["bar", "horizontalBar", "line"],
+                unit_options=unit_options,
+            )
             chart_cfg = _bar_chart(
                 f"采购需求缺口（{dom_u}）",
                 [str(r.get("product_name") or r.get("product_code")) for r in top_items],
@@ -736,6 +1124,8 @@ async def _answer_extended(http_request, factory_id: str, query: MetricQuery, sc
                     ("待补缺口", [_round_num(Decimal(str(r.get("lack_qty") or 0))) for r in top_items], _CHART_PALETTE[3]),
                 ],
                 y_name=dom_u,
+                subtitle="当前快照 · 黑湖采购需求 · 单单位统计",
+                bi_meta=pr_meta,
             )
         return MetricAnswer("answered", text, scope, None, False, chart_cfg)
     if query.metric == "outsource":
@@ -780,6 +1170,20 @@ async def _answer_extended(http_request, factory_id: str, query: MetricQuery, sc
                 by_u.setdefault(u, []).append(r)
             dom_u, items = max(by_u.items(), key=lambda kv: len(kv[1]))
             if len(items) >= 2:
+                os_meta = _make_bi_meta(
+                    metric="outsource",
+                    dimension="委外任务",
+                    unit=dom_u,
+                    period=label,
+                    source="黑湖委外任务与流水",
+                    summary_kpis=[
+                        {"label": "委外任务", "value": f"{len(tasks)} 项", "tone": "neutral"},
+                        {"label": "未完全收齐", "value": f"{open_cnt} 项", "tone": "warn" if open_cnt > 0 else "good"},
+                        {"label": "收发流水", "value": f"{len(moves)} 条", "tone": "neutral"},
+                    ],
+                    drill_prompt_template="查看委外任务「{name}」的收发退料进度",
+                    can_switch_types=["bar", "horizontalBar", "line"],
+                )
                 chart_cfg = _bar_chart(
                     f"委外任务执行对比（{dom_u}）",
                     [str(r.get("task_code")) for r in items[:8]],
@@ -789,6 +1193,8 @@ async def _answer_extended(http_request, factory_id: str, query: MetricQuery, sc
                         ("待收量", [_round_num(Decimal(str(r.get("pending_receive_qty") or 0))) for r in items[:8]], _CHART_PALETTE[2]),
                     ],
                     y_name=dom_u,
+                    subtitle=f"{label} · 黑湖委外快照 · 单单位统计",
+                    bi_meta=os_meta,
                 )
         return MetricAnswer("answered", text, scope, None, False, chart_cfg)
     if query.metric == "partner_price":
@@ -850,8 +1256,30 @@ async def _answer_extended(http_request, factory_id: str, query: MetricQuery, sc
             cn = str(r.get("customer_name") or r.get("doc_no")).strip()
             by_cust[cn] = by_cust.get(cn, Decimal("0")) + Decimal(str(r.get("amount") or 0))
         top_c = sorted(by_cust.items(), key=lambda kv: kv[1], reverse=True)[:8]
-        chart_cfg = _bar_chart("已收款客户汇总（元）", [c for c, _ in top_c],
-                               [("实收金额(元)", [_round_num(v) for _, v in top_c], _CHART_PALETTE[1])], y_name="元")
+        ar_meta = _make_bi_meta(
+            metric="ar_document",
+            dimension="客户",
+            unit="元",
+            period="当前快照",
+            source="黑湖收款单与应收单据",
+            summary_kpis=[
+                {"label": "收款单", "value": f"{len(receipts)} 张", "tone": "neutral"},
+                {"label": "实收合计", "value": f"{_fmt_money(rec_sum)} 元", "tone": "good"},
+                {"label": "逾期应收", "value": f"{len(overdue)} 张", "tone": "danger" if overdue else "good"},
+            ],
+            drill_prompt_template="查看客户「{name}」的销售订单、收款与逾期应收明细",
+            can_switch_types=["bar", "horizontalBar", "line", "pie"],
+        )
+        chart_cfg = _bar_chart(
+            "已收款客户汇总（元）",
+            [c for c, _ in top_c],
+            [("实收金额(元)", [_round_num(v) for _, v in top_c], _CHART_PALETTE[1])],
+            y_name="元",
+            subtitle="当前快照 · 黑湖收款单与应收单据",
+            show_avg=True,
+            show_max=True,
+            bi_meta=ar_meta,
+        )
         return MetricAnswer("answered", text, scope, None, False, chart_cfg)
     if query.metric == "overview":
         s = await operational_summary(factory_id, query.start, query.end)
@@ -900,8 +1328,23 @@ async def _answer_extended(http_request, factory_id: str, query: MetricQuery, sc
             chart_cats.append("未返回工单")
             chart_vals.append(float(s.unreturned_work_order_count))
         text = f"{label}：黑湖经营总览——" + "；".join(parts) + "。来源：黑湖综合快照（敏感金额按权限独立查询，不跨单位相加）。"
-        chart_cfg = _bar_chart("黑湖核心指标与待关注项概览（单/条/项）", chart_cats,
-                               [("数量", chart_vals, _CHART_PALETTE[0])], y_name="计数")
+        ov_meta = _make_bi_meta(
+            metric="overview",
+            dimension="核心指标",
+            unit="项",
+            period=label,
+            source="黑湖综合快照",
+            summary_kpis=[
+                {"label": "工单总数", "value": f"{s.work_orders['total']} 单", "tone": "neutral"} if s.work_orders else {"label": "报工笔数", "value": f"{s.report_count} 笔", "tone": "neutral"},
+                {"label": "负库存异常", "value": f"{s.inventory['negativeRows']} 条", "tone": "danger" if s.inventory["negativeRows"] > 0 else "good"} if s.inventory else {"label": "工序数", "value": f"{s.process_count} 道", "tone": "neutral"},
+                {"label": "销售逾期", "value": f"{s.sales_fulfillment['overdueCount']} 单", "tone": "danger" if s.sales_fulfillment["overdueCount"] > 0 else "good"} if s.sales_fulfillment else {"label": "产品数", "value": f"{s.product_count} 种", "tone": "neutral"},
+            ],
+            drill_prompt_template="展开查看「{name}」的明细和异常原因",
+            can_switch_types=["bar", "horizontalBar", "line"],
+        )
+        chart_cfg = _bar_chart("黑湖核心指标与待关注项概览", chart_cats,
+                               [("数量", chart_vals, _CHART_PALETTE[0])],
+                               y_name="计数", subtitle=f"{label} · 非金额指标总览", show_max=True, bi_meta=ov_meta)
         return MetricAnswer("answered", text, scope, s.collected_at, s.stale, chart_cfg)
     return MetricAnswer("no_data", blacklake_ask.no_data_answer(label, locale=DEFAULT_AI_LOCALE), scope)
 

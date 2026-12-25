@@ -274,3 +274,87 @@ async def test_orchestrator_respects_unified_top_k():
     with patch("ai.matcher.qwen4_unified.decide_unified", side_effect=fake_decide):
         await orch.match("查询", "LIUSHANMEN", "FACTORY", "u1", "factory_super_admin", many_intents, [], 0.5)
     assert captured["count"] == 10
+
+
+def test_read_mode_write_request_validates_write_intent_code():
+    write_opts = {"SALES_ORDER_CREATE": "新建销售订单"}
+    raw = json.dumps({
+        "purpose": "WRITE_REQUEST",
+        "read_or_write": "WRITE",
+        "selected_intents": [],
+        "write_intent_code": "SALES_ORDER_CREATE",
+        "confidence": "HIGH",
+        "need_clarify": False,
+    })
+    parsed = qwen4_unified.parse_unified_response(raw, ["SKU_GROSS_MARGIN"], write_options=write_opts)
+    assert parsed is not None
+    assert parsed.purpose == "WRITE_REQUEST"
+    assert parsed.write_intent_code == "SALES_ORDER_CREATE"
+    assert qwen4_unified.should_escalate(parsed, {}, VISIBLE, mode="READ") == (False, "read_mode_write_request")
+
+    bad_raw = json.dumps({
+        "purpose": "WRITE_REQUEST",
+        "read_or_write": "WRITE",
+        "selected_intents": [],
+        "write_intent_code": "HALLUCINATED_WRITE",
+        "confidence": "HIGH",
+        "need_clarify": False,
+    })
+    bad_parsed = qwen4_unified.parse_unified_response(bad_raw, ["SKU_GROSS_MARGIN"], write_options=write_opts)
+    assert bad_parsed is not None
+    assert bad_parsed.write_intent_code is None
+
+
+def test_build_messages_includes_mode_addendums():
+    read_msgs = qwen4_unified.build_messages(
+        "新建销售订单",
+        "factory_super_admin",
+        [{"intent_code": "ORDER_STATUS", "intent_name": "订单状态"}],
+        mode="READ",
+        write_options={"SALES_ORDER_CREATE": "新建销售订单"},
+    )
+    assert "咨询（只读 READ）" in read_msgs[0]["content"]
+    assert "SALES_ORDER_CREATE" in read_msgs[1]["content"]
+
+    op_msgs = qwen4_unified.build_messages(
+        "新建销售订单",
+        "factory_super_admin",
+        [{"intent_code": "SALES_ORDER_CREATE", "intent_name": "新建销售订单"}],
+        mode="OPERATE",
+    )
+    assert "操作（执行 OPERATE）" in op_msgs[0]["content"]
+
+
+@pytest.mark.asyncio
+async def test_orchestrator_uses_unified_router_in_read_mode_and_blocks_write():
+    orch, _ = _make_orch(unified=True)
+    read_rows = [r for r in VISIBLE if r["intent_code"] in ("ORDER_STATUS", "SKU_GROSS_MARGIN")]
+    write_opts = {"SALES_ORDER_CREATE": "新建销售订单"}
+    call_mock = AsyncMock(return_value=_llm_reply({
+        "purpose": "WRITE_REQUEST",
+        "read_or_write": "WRITE",
+        "selected_intents": [],
+        "write_intent_code": "SALES_ORDER_CREATE",
+        "confidence": "HIGH",
+        "need_clarify": False,
+        "clarify_question": None,
+        "reason": "用户要求新建订单",
+    }))
+    with patch("common.llm_router.call_chain", call_mock):
+        res = await orch.match(
+            "帮我新建一个销售订单",
+            "LIUSHANMEN",
+            "FACTORY",
+            "u1",
+            "factory_super_admin",
+            read_rows,
+            [],
+            0.5,
+            write_options=write_opts,
+            mode="READ",
+        )
+    assert call_mock.call_count == 1
+    assert res.readOnlyWriteRequest is not None
+    assert res.readOnlyWriteRequest.intentCode == "SALES_ORDER_CREATE"
+    assert res.timingMs["unifiedReadOnlyWriteBlocked"] == 1
+    assert res.bestMatch is None

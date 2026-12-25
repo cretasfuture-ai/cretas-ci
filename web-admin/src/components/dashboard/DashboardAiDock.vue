@@ -1,21 +1,27 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { MagicStick, Promotion, RefreshRight, ArrowDown, ArrowUp } from '@element-plus/icons-vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { useAppStore } from '@/store/modules/app';
 import { executeIntent, type IntentExecuteResponse } from '@/api/smartbi/intent-chat';
 import { renderAiMarkdown } from '@/utils/aiMarkdown';
+import InteractiveBiChart from '@/views/smart-bi/components/chat/InteractiveBiChart.vue';
+import {
+  defaultChartViewState,
+  parseChartFollowUpCommand,
+  type BiChartConfig,
+  type ChartViewState,
+} from '@/views/smart-bi/components/chat/chartModifier';
 
 interface DockSuggestion {
   label: string;
   question: string;
 }
 
-interface DockChartConfig {
-  type?: string;
-  title?: string;
-  option: Record<string, unknown>;
+interface DockNavigateAction {
+  label: string;
+  destination: string;
 }
 
 interface DockMessage {
@@ -23,13 +29,16 @@ interface DockMessage {
   role: 'user' | 'assistant';
   text: string;
   suggestions?: DockSuggestion[];
-  chartConfig?: DockChartConfig;
+  chartConfig?: BiChartConfig;
+  chartViewState?: ChartViewState;
+  navigateAction?: DockNavigateAction;
   isError?: boolean;
 }
 
 const { t } = useI18n();
 const authStore = useAuthStore();
 const appStore = useAppStore();
+const instance = getCurrentInstance();
 
 const dockRef = ref<HTMLElement | null>(null);
 const scrollRef = ref<HTMLElement | null>(null);
@@ -71,53 +80,30 @@ function handleOutsidePointerDown(event: Event): void {
   }
 }
 
-const chartDomMap = new Map<string, HTMLElement>();
-const chartInstanceMap = new Map<string, { dispose: () => void; resize: () => void }>();
-
-function setChartDom(id: string, el: unknown): void {
-  if (el instanceof HTMLElement) {
-    chartDomMap.set(id, el);
-  } else {
-    chartDomMap.delete(id);
-  }
-}
-
-function disposeCharts(): void {
-  for (const instance of chartInstanceMap.values()) {
-    try { instance.dispose(); } catch { /* noop */ }
-  }
-  chartInstanceMap.clear();
-}
-
-async function renderChartForMessage(id: string, cfg?: DockChartConfig): Promise<void> {
-  if (!cfg?.option) return;
-  await nextTick();
-  const dom = chartDomMap.get(id);
-  if (!dom) return;
-  try {
-    const { default: echarts } = await import('@/utils/echarts');
-    const prev = chartInstanceMap.get(id);
-    if (prev) prev.dispose();
-    const instance = echarts.init(dom);
-    instance.setOption(cfg.option, true);
-    chartInstanceMap.set(id, instance);
-  } catch {
-    // Graceful no-op in headless/jsdom environments where canvas is unavailable.
-  }
-}
-
-function extractChartConfig(res: IntentExecuteResponse): DockChartConfig | undefined {
+function extractChartConfig(res: IntentExecuteResponse): BiChartConfig | undefined {
   const rd = res.resultData as Record<string, unknown> | null | undefined;
   const inner = (rd?.data && typeof rd.data === 'object') ? rd.data as Record<string, unknown> : undefined;
   const candidate = (rd?.chartConfig ?? inner?.chartConfig) as Record<string, unknown> | undefined;
   if (candidate && candidate.option && typeof candidate.option === 'object') {
-    return {
-      type: typeof candidate.type === 'string' ? candidate.type : undefined,
-      title: typeof candidate.title === 'string' ? candidate.title : undefined,
-      option: candidate.option as Record<string, unknown>,
-    };
+    return candidate as unknown as BiChartConfig;
   }
   return undefined;
+}
+
+function extractNavigateAction(res: IntentExecuteResponse): DockNavigateAction | undefined {
+  if (res.writeNotAllowed?.destination === 'WEB_AI_OPERATE') {
+    return { label: '前往操作页执行', destination: '/smart-bi/query?operate=1' };
+  }
+  return undefined;
+}
+
+function navigateTo(destination: string): void {
+  const router = instance?.appContext.config.globalProperties.$router as { push?: (p: string) => unknown } | undefined;
+  if (router && typeof router.push === 'function') {
+    void router.push(destination);
+  } else if (typeof window !== 'undefined') {
+    window.location.assign(destination);
+  }
 }
 
 onMounted(() => {
@@ -126,7 +112,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', handleOutsidePointerDown, true);
-  disposeCharts();
 });
 
 async function scrollToBottom(): Promise<void> {
@@ -176,6 +161,34 @@ function extractSuggestions(res: IntentExecuteResponse): DockSuggestion[] {
   return out.slice(0, 3);
 }
 
+function tryChartFollowUp(text: string): boolean {
+  let lastChartMsg: DockMessage | undefined;
+  for (let i = messages.value.length - 1; i >= 0; i -= 1) {
+    const m = messages.value[i];
+    if (m.role === 'assistant' && m.chartConfig?.option) {
+      lastChartMsg = m;
+      break;
+    }
+  }
+  if (!lastChartMsg?.chartConfig) return false;
+  const followUp = parseChartFollowUpCommand(text, lastChartMsg.chartConfig);
+  if (!followUp) return false;
+
+  const baseState = lastChartMsg.chartViewState ?? defaultChartViewState(lastChartMsg.chartConfig);
+  const nextState: ChartViewState = { ...baseState, ...followUp.patch };
+  const clonedChart = JSON.parse(JSON.stringify(lastChartMsg.chartConfig)) as BiChartConfig;
+
+  messages.value.push({ id: nextMessageId(), role: 'user', text });
+  messages.value.push({
+    id: nextMessageId(),
+    role: 'assistant',
+    text: followUp.summary,
+    chartConfig: clonedChart,
+    chartViewState: nextState,
+  });
+  return true;
+}
+
 async function sendPrompt(overrideText?: string): Promise<void> {
   const text = (overrideText ?? draft.value).trim();
   if (!text || loading.value || !factoryId.value) return;
@@ -183,6 +196,11 @@ async function sendPrompt(overrideText?: string): Promise<void> {
   restoreOpacity();
   expanded.value = true;
   if (!overrideText) draft.value = '';
+
+  if (tryChartFollowUp(text)) {
+    await scrollToBottom();
+    return;
+  }
 
   messages.value.push({ id: nextMessageId(), role: 'user', text });
   loading.value = true;
@@ -202,10 +220,9 @@ async function sendPrompt(overrideText?: string): Promise<void> {
       text: extractReplyText(res),
       suggestions: extractSuggestions(res),
       chartConfig,
+      chartViewState: chartConfig ? defaultChartViewState(chartConfig) : undefined,
+      navigateAction: extractNavigateAction(res),
     });
-    if (chartConfig) {
-      void renderChartForMessage(msgId, chartConfig);
-    }
   } catch (err: unknown) {
     const errMsg = (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message
       || (err as { message?: string })?.message
@@ -224,7 +241,6 @@ async function sendPrompt(overrideText?: string): Promise<void> {
 
 function resetConversation(): void {
   restoreOpacity();
-  disposeCharts();
   messages.value = [];
   sessionId.value = undefined;
   draft.value = '';
@@ -237,9 +253,6 @@ function toggleExpanded(): void {
   expanded.value = !expanded.value;
   if (expanded.value) {
     void scrollToBottom();
-    for (const msg of messages.value) {
-      if (msg.chartConfig) void renderChartForMessage(msg.id, msg.chartConfig);
-    }
   }
 }
 
@@ -274,6 +287,7 @@ function handleInputKeydown(event: KeyboardEvent): void {
         <span class="dock-panel-title">
           <el-icon><MagicStick /></el-icon>
           <span>{{ t('common.dashboardAiDock.title') }}</span>
+          <span class="dock-mode-badge" data-testid="dock-mode-badge">咨询 · 只读</span>
         </span>
         <div class="dock-panel-actions">
           <button
@@ -317,7 +331,23 @@ function handleInputKeydown(event: KeyboardEvent): void {
               class="dock-chart-card"
               data-testid="dock-bubble-chart"
             >
-              <div :ref="(el) => setChartDom(msg.id, el)" class="dock-chart-canvas" />
+              <InteractiveBiChart
+                compact
+                :chart-config="msg.chartConfig"
+                :view-state="msg.chartViewState"
+                @update:view-state="(s) => { msg.chartViewState = s; }"
+                @follow-up="(q) => sendPrompt(q)"
+              />
+            </div>
+            <div v-if="msg.navigateAction" class="dock-nav-row">
+              <button
+                type="button"
+                class="dock-nav-btn"
+                data-testid="dock-navigate-operate"
+                @click="navigateTo(msg.navigateAction.destination)"
+              >
+                {{ msg.navigateAction.label }}
+              </button>
             </div>
             <div v-if="msg.suggestions?.length" class="dock-suggestions">
               <button
@@ -446,6 +476,35 @@ function handleInputKeydown(event: KeyboardEvent): void {
   font-size: 13px;
   font-weight: 600;
   color: var(--cs-text, #1a2332);
+}
+
+.dock-mode-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #0369a1;
+  background: #e0f2fe;
+  border: 1px solid #bae6fd;
+}
+
+.dock-nav-row {
+  margin-top: 8px;
+}
+
+.dock-nav-btn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--cs-primary, #1b65a8);
+  background: var(--cs-primary, #1b65a8);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.dock-nav-btn:hover {
+  opacity: 0.92;
 }
 
 .dock-panel-actions {

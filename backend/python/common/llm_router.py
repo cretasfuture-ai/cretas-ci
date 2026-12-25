@@ -2815,10 +2815,20 @@ _LOCAL_ACCOUNT = "local_canada"
 _LOCAL_MAX_INFLIGHT = max(1, int((os.getenv("LLM_LOCAL_MAX_INFLIGHT") or "1").strip() or 1))
 _LOCAL_ATTEMPT_TIMEOUT_S = float((os.getenv("LLM_LOCAL_ATTEMPT_TIMEOUT_S") or "8").strip() or 8)
 _LOCAL_27B_MAX_ELAPSED_S = float((os.getenv("LLM_LOCAL_27B_MAX_ELAPSED_S") or "12").strip() or 12)
-_LOCAL_27B_ATTEMPT_TIMEOUT_S = 4.0
+_LOCAL_27B_ATTEMPT_TIMEOUT_S = float((os.getenv("LLM_LOCAL_27B_ATTEMPT_TIMEOUT_S") or "4.0").strip() or 4.0)
 _CHAT_27B_WINDOW_S = 5.0
 _local_inflight: Dict[Tuple[str, str], int] = {}
 _LOCAL_DEADLINE_HEADER = "X-Cretas-Deadline-Ms"  # 与 docs/ops/local-llm-canada-mini/proxy.py 的 DEADLINE_HEADER 同名
+_LOCAL_PRIORITY_HEADER = "X-Cretas-Priority"  # 与 proxy.py 的 PRIORITY_HEADER 同名
+
+
+def _local_priority_for(slot: SLOT) -> str:
+    """Interactive slots preempt scheduled batch reports on canada-mini's single GPU slot."""
+    if slot is SLOT.INSIGHTS:
+        return "low"
+    if slot in (SLOT.DECISION, SLOT.MAPPER, SLOT.EXTRACTION, SLOT.SIMPLE_TEXT, SLOT.CHART, SLOT.CHAT):
+        return "high"
+    return "normal"
 
 
 def _local_deadline_ms(request_timeout: float) -> int:
@@ -3854,7 +3864,11 @@ async def _call_chain_attempts(
                     # 告诉 mini 上的代理我们最多等多久: 到点没轮到就不再发给模型, 到点没答完就停掉这次生成。
                     # 否则这边超时了, 那边照样排队跑完, 下一个请求排在没人读的工作后面 (CHAT-BUSY-1213)。
                     # 比自己的超时早一点 (最多 0.5s), 让代理的「没轮到」回得来, 而不是和这边的超时撞在一起。
-                    headers = {**headers, _LOCAL_DEADLINE_HEADER: str(_local_deadline_ms(request_timeout))}
+                    headers = {
+                        **headers,
+                        _LOCAL_DEADLINE_HEADER: str(_local_deadline_ms(request_timeout)),
+                        _LOCAL_PRIORITY_HEADER: _local_priority_for(slot),
+                    }
                 is_aurora_chart = account == _AURORA_CHART_PAIR[0]
                 # Apr 28 2026 (post-review P1, then reviewer round 2 correction):
                 # API consistency only — bare `timeout=timeout` and
@@ -4931,6 +4945,8 @@ async def _call_chain_stream_attempts(
             _normalize_payload_for_provider({**payload, "model": model}, account),
         )
         headers = _auth_headers(account, api_key)
+        if account == _LOCAL_ACCOUNT:
+            headers = {**headers, _LOCAL_PRIORITY_HEADER: _local_priority_for(slot)}
         client = _client_for(account)
         holds_local = False
         if account in (_LOCAL_ACCOUNT, _AURORA_ACCOUNT):

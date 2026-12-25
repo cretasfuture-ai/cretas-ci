@@ -88,6 +88,8 @@ class FakeOllama:
 @pytest.fixture
 def rig(monkeypatch):
     def build(gate="1", min_useful_ms="0", min_useful_main_ms=None):
+        monkeypatch.setenv("CRETAS_LLM_MODEL", M8)
+        monkeypatch.setenv("CRETAS_LLM_ALIASES", "")
         monkeypatch.setenv("CRETAS_LLM_EXTRA_MODELS", M27)
         monkeypatch.setenv("CRETAS_LLM_SLOT_GATE", gate)
         monkeypatch.setenv("CRETAS_LLM_MIN_USEFUL_MS", min_useful_ms)

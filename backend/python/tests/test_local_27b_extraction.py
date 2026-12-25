@@ -168,40 +168,36 @@ def request_proxy(mod, model, *, resident=None, **extra):
 
 def test_proxy_default_and_extra(monkeypatch):
     mod = load_proxy(monkeypatch)
+    assert mod.MODEL == 'qwen4:35b-a3b'
     h, up = request_proxy(mod, mod.MODEL); sent = json.loads(up.request.call_args.args[2])
-    assert 'keep_alive' not in sent and sent['reasoning_effort'] == 'none' and 'enable_thinking' not in sent
-    h, up = request_proxy(mod, P27[1]); assert h.send_response.call_args.args[0] == 400 and not up.request.called
-    mod = load_proxy(monkeypatch, P27[1])
-    h, up = request_proxy(mod, P27[1]); sent = json.loads(up.request.call_args.args[2])
     assert sent['keep_alive'] == -1 and sent['reasoning_effort'] == 'none' and 'enable_thinking' not in sent
+    # Legacy alias routes transparently to the unified resident model instead of 400 or model_warming 503.
+    h, up = request_proxy(mod, P27[1]); sent = json.loads(up.request.call_args.args[2])
+    assert h.send_response.call_args.args[0] == 200
+    assert sent['model'] == mod.MODEL and sent['keep_alive'] == -1 and sent['reasoning_effort'] == 'none'
     _, up = request_proxy(mod, P27[1], keep_alive=0)
     assert json.loads(up.request.call_args.args[2])['keep_alive'] == -1
-    h, up = request_proxy(mod, P27[1], resident={mod.MODEL})
-    assert h.send_response.call_args.args[0] == 503
-    assert json.loads(h.wfile.getvalue()) == {'error': 'model_warming'}
-    assert not up.request.called
     h, up = request_proxy(mod, 'unknown'); assert h.send_response.call_args.args[0] == 400 and not up.request.called
     h.path = '/v1/models'; h._send = mock.Mock(); h.do_GET()
-    assert [x['id'] for x in h._send.call_args.args[1]['data']] == [mod.MODEL, P27[1]]
+    ids = [x['id'] for x in h._send.call_args.args[1]['data']]
+    assert mod.MODEL in ids and P27[1] in ids and P8[1] in ids
 
-@pytest.mark.parametrize('enabled, resident, installed, expected', [
-    (False, set(), set(), [P8[1]]),
-    (True, {P8[1]}, {P8[1], P27[1]}, [P8[1], P27[1]]),
-    (True, {P8[1]}, {P8[1], 'qwen3.8:27b'}, [P8[1]]),
-    (True, {P8[1], 'qwen3:14b'}, {P8[1], P27[1]}, [P8[1]]),
+@pytest.mark.parametrize('installed, expected', [
+    (set(), []),
+    ({'qwen4:35b-a3b'}, ['qwen4:35b-a3b']),
+    ({'qwen4:35b-a3b', P27[1], P8[1]}, ['qwen4:35b-a3b']),
 ])
-def test_warm_respects_two_model_capacity(monkeypatch, enabled, resident, installed, expected):
-    mod = load_proxy(monkeypatch, P27[1] if enabled else '')
+def test_warm_respects_two_model_capacity(monkeypatch, installed, expected):
+    mod = load_proxy(monkeypatch)
     conn = mock.Mock()
     conn.getresponse.return_value.status = 200
-    monkeypatch.setattr(mod, '_resident_models', lambda: resident)
     monkeypatch.setattr(mod, '_installed_models', lambda: installed)
     monkeypatch.setattr(mod.time, 'sleep', mock.Mock(side_effect=KeyboardInterrupt))
     with mock.patch.object(mod.http.client, 'HTTPConnection', return_value=conn):
         with pytest.raises(KeyboardInterrupt):
             mod._warm()
     assert [json.loads(call.args[2]) for call in conn.request.call_args_list] == [
-        {'model': model, 'prompt': '', 'keep_alive': -1} for model in expected
+        {'model': model, 'prompt': '', 'keep_alive': -1, 'options': {'num_ctx': 16384}} for model in expected
     ]
 
 

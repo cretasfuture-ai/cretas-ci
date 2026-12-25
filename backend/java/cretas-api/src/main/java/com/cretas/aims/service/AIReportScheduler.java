@@ -3,6 +3,9 @@ package com.cretas.aims.service;
 import com.cretas.aims.entity.Factory;
 import com.cretas.aims.i18n.FactoryLocaleResolver;
 import com.cretas.aims.i18n.RequestLocaleContext;
+import com.cretas.aims.repository.AIAnalysisResultRepository;
+import com.cretas.aims.repository.AIAuditLogRepository;
+import com.cretas.aims.repository.AIQuotaUsageRepository;
 import com.cretas.aims.repository.FactoryRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,6 +14,7 @@ import org.springframework.beans.factory.annotation.Value;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
@@ -49,6 +53,21 @@ public class AIReportScheduler {
 
     @Autowired
     private FactoryLocaleResolver localeResolver;
+
+    @Autowired(required = false)
+    private AIAnalysisResultRepository analysisResultRepository;
+
+    @Autowired(required = false)
+    private AIQuotaUsageRepository quotaUsageRepository;
+
+    @Autowired(required = false)
+    private AIAuditLogRepository auditLogRepository;
+
+    /**
+     * P0 safety switch: cleanup jobs default to dry-run (log-only) until verified in production.
+     */
+    @Value("${cretas.ai.report.cleanup.dry-run:true}")
+    private boolean cleanupDryRun = true;
 
     /**
      * 不生成定时 AI 报告的工厂 (逗号分隔)。2026-10-29 MOCK_REST AI writes stopped, owner-approved:
@@ -287,18 +306,25 @@ public class AIReportScheduler {
      */
     @Scheduled(cron = "0 0 2 * * *")
     @SchedulerLock(name = "AIReportScheduler.cleanExpiredReports", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
+    @Transactional
     public void cleanExpiredReports() {
-        log.info("========== 开始清理过期报告 ==========");
+        log.info("========== 开始清理过期报告 (dryRun={}) ==========", cleanupDryRun);
         long startTime = System.currentTimeMillis();
 
         try {
-            // 使用Repository的deleteExpiredReports方法清理
-            // 该方法在AIAnalysisResultRepository中定义
-            int deletedCount = 0; // TODO: 调用repository.deleteExpiredReports(LocalDateTime.now());
+            java.time.LocalDateTime now = java.time.LocalDateTime.now();
+            int deletedCount = 0;
+            if (cleanupDryRun) {
+                log.info("dry-run 模式已开启，跳过删除过期报告 (cutoff={})", now);
+            } else if (analysisResultRepository != null) {
+                deletedCount = analysisResultRepository.deleteExpiredReports(now);
+            } else {
+                log.warn("AIAnalysisResultRepository 未注入，跳过清理过期报告");
+            }
 
             long duration = System.currentTimeMillis() - startTime;
             log.info("========== 过期报告清理完成 ==========");
-            log.info("删除 {} 条过期报告 | 耗时: {}ms", deletedCount, duration);
+            log.info("删除 {} 条过期报告 (dryRun={}) | 耗时: {}ms", deletedCount, cleanupDryRun, duration);
 
         } catch (Exception e) {
             log.error("过期报告清理任务异常: {}", e.getMessage(), e);
@@ -318,18 +344,25 @@ public class AIReportScheduler {
     @Scheduled(cron = "0 0 3 * * SUN")
     @SchedulerLock(name = "AIReportScheduler.cleanOldQuotaRecords", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
     public void cleanOldQuotaRecords() {
-        log.info("========== 开始清理旧配额记录 ==========");
+        log.info("========== 开始清理旧配额记录 (dryRun={}) ==========", cleanupDryRun);
         long startTime = System.currentTimeMillis();
 
         try {
             // 保留最近26周（半年）的配额记录
             LocalDate cutoffDate = LocalDate.now().minusWeeks(26);
-            int deletedCount = 0; // TODO: 调用quotaUsageRepository.deleteOldQuotaRecords(cutoffDate);
+            int deletedCount = 0;
+            if (cleanupDryRun) {
+                log.info("dry-run 模式已开启，跳过删除旧配额记录 (cutoff={})", cutoffDate);
+            } else if (quotaUsageRepository != null) {
+                deletedCount = quotaUsageRepository.deleteOldQuotaRecords(cutoffDate);
+            } else {
+                log.warn("AIQuotaUsageRepository 未注入，跳过清理旧配额记录");
+            }
 
             long duration = System.currentTimeMillis() - startTime;
             log.info("========== 旧配额记录清理完成 ==========");
-            log.info("删除 {} 条旧配额记录（早于{}） | 耗时: {}ms",
-                    deletedCount, cutoffDate, duration);
+            log.info("删除 {} 条旧配额记录（早于{}, dryRun={}） | 耗时: {}ms",
+                    deletedCount, cutoffDate, cleanupDryRun, duration);
 
         } catch (Exception e) {
             log.error("旧配额记录清理任务异常: {}", e.getMessage(), e);
@@ -348,19 +381,27 @@ public class AIReportScheduler {
      */
     @Scheduled(cron = "0 0 4 1 * *")
     @SchedulerLock(name = "AIReportScheduler.cleanOldAuditLogs", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
+    @Transactional
     public void cleanOldAuditLogs() {
-        log.info("========== 开始清理旧审计日志 ==========");
+        log.info("========== 开始清理旧审计日志 (dryRun={}) ==========", cleanupDryRun);
         long startTime = System.currentTimeMillis();
 
         try {
             // 保留3年的审计日志（ISO 27001合规）
             java.time.LocalDateTime cutoffDate = java.time.LocalDateTime.now().minusYears(3);
-            int deletedCount = 0; // TODO: 调用auditLogRepository.deleteOldAuditLogs(cutoffDate);
+            int deletedCount = 0;
+            if (cleanupDryRun) {
+                log.info("dry-run 模式已开启，跳过删除旧审计日志 (cutoff={})", cutoffDate);
+            } else if (auditLogRepository != null) {
+                deletedCount = auditLogRepository.deleteOldAuditLogs(cutoffDate);
+            } else {
+                log.warn("AIAuditLogRepository 未注入，跳过清理旧审计日志");
+            }
 
             long duration = System.currentTimeMillis() - startTime;
             log.info("========== 旧审计日志清理完成 ==========");
-            log.info("删除 {} 条旧审计日志（早于{}） | 耗时: {}ms",
-                    deletedCount, cutoffDate, duration);
+            log.info("删除 {} 条旧审计日志（早于{}, dryRun={}） | 耗时: {}ms",
+                    deletedCount, cutoffDate, cleanupDryRun, duration);
 
         } catch (Exception e) {
             log.error("旧审计日志清理任务异常: {}", e.getMessage(), e);

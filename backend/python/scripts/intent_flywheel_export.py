@@ -16,8 +16,11 @@ rule as Java: any of a / c / d / e on; factory unknown = on), not by its ``secre
 PLAIN row of a factory that has since turned secret comes out with ``input`` / ``context`` null and
 ``textWithheld: secrecy_turned_on_since_write`` (the rules are not re-implemented here: one copy, in Java).
 
-Training withdrawal: NOT applied yet (Steve 2026-11-14: deferred). A withdrawn factory's rows are exported
-like any other; check the training-withdrawal runbook before handing an export to training.
+Training withdrawal & Claude provenance (P0 hardening 2026-12-25):
+Each exported line carries ``trainingWithdrawn`` (resolved from current ``factory_secrecy_settings``
+``TRAINING_FILTER``) and ``claudeProvenance`` (heuristic check on ``decision_source`` / ``decision_path``).
+Default exports remain backwards-compatible for auditing; pass ``--for-training`` to exclude withdrawn
+factories and any Claude/Anthropic-originated rows before handing data to training or eval gold sets.
 
 Reaction: the stored value when the next turn / the confirm entry judged it. Rows without one get a
 derived value, marked ``reactionDerived: true`` and never written back:
@@ -122,6 +125,40 @@ def current_secrecy(cur, ids: Sequence[str]) -> Dict[str, bool]:
     return resolve_secrecy(ids, cur.fetchall())
 
 
+def _is_claude_provenance(row: Dict[str, Any]) -> bool:
+    """Detect forbidden Claude/Anthropic provenance in decision metadata (no-claude-output-in-training)."""
+    markers = ("claude", "anthropic")
+    src = str(row.get("decision_source") or "").lower()
+    if any(m in src for m in markers):
+        return True
+    path = row.get("decision_path")
+    if isinstance(path, str):
+        path_text = path.lower()
+    elif path is not None:
+        path_text = json.dumps(path, ensure_ascii=False).lower()
+    else:
+        path_text = ""
+    return any(m in path_text for m in markers)
+
+
+def current_training_withdrawn(cur, ids: Sequence[str]) -> Dict[str, bool]:
+    """Per-factory TRAINING_FILTER switch from current factory_secrecy_settings (fail closed)."""
+    if not ids:
+        return {}
+    try:
+        from common import factory_secrecy
+    except ImportError:
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        from common import factory_secrecy
+    cur.execute(SECRECY_SQL, {"ids": list(ids)})
+    stored: Dict[str, Dict[str, Any]] = {}
+    for fid, item, enabled in cur.fetchall():
+        settings = stored.setdefault(fid, {})
+        if item is not None:
+            settings[item] = enabled
+    return {fid: factory_secrecy.resolve(stored.get(fid), "TRAINING_FILTER") for fid in ids}
+
+
 def to_line(row: Dict[str, Any], now: datetime) -> Dict[str, Any]:
     reaction, derived = derive_reaction(row, now)
     confidence = row.get("confidence")
@@ -131,6 +168,8 @@ def to_line(row: Dict[str, Any], now: datetime) -> Dict[str, Any]:
     if withheld:
         row = {**row, "user_input_export": None, "context_export": None}
     line = _line(row, reaction, derived, confidence)
+    line["trainingWithdrawn"] = bool(row.get("_training_withdrawn", False))
+    line["claudeProvenance"] = _is_claude_provenance(row)
     if withheld:
         line["textWithheld"] = "secrecy_turned_on_since_write"
     return line
@@ -181,9 +220,12 @@ def read_rows(conn, since: str, until: Optional[str], factory: Optional[str]) ->
                         {"since": since, "until": until, "factory": factory})
             names = [d[0] for d in cur.description]
             rows = [dict(zip(names, r)) for r in cur.fetchall()]
-            secret = current_secrecy(cur, sorted({r["factory_id"] for r in rows if r.get("factory_id")}))
+            factory_ids = sorted({r["factory_id"] for r in rows if r.get("factory_id")})
+            secret = current_secrecy(cur, factory_ids)
+            withdrawn = current_training_withdrawn(cur, factory_ids)
             for r in rows:
                 r["_current_secret"] = secret.get(r.get("factory_id"), True)
+                r["_training_withdrawn"] = withdrawn.get(r.get("factory_id"), True)
             return rows
     finally:
         conn.rollback()
@@ -234,7 +276,38 @@ def self_test() -> List[str]:
                                 "user_input_export": "给老张家下五十斤", "context_export": "x", "created_at": old}, now)
     if plain_now_secret["input"] is not None or plain_now_secret["context"] is not None             or plain_now_secret.get("textWithheld") != "secrecy_turned_on_since_write":
         failures.append(f"PLAIN row of a now-secret factory leaked text: {plain_now_secret}")
+    claude_row = to_line({"turn_id": "tc", "decision_source": "CLAUDE_AUDIT", "decision_path": '["anthropic"]',
+                          "created_at": old}, now)
+    if not claude_row.get("claudeProvenance"):
+        failures.append(f"claude provenance not detected: {claude_row}")
+    withdrawn_row = to_line({"turn_id": "tw", "_training_withdrawn": True, "created_at": old}, now)
+    if not withdrawn_row.get("trainingWithdrawn"):
+        failures.append(f"training withdrawal not flagged: {withdrawn_row}")
+    kept = filter_training_rows([line, claude_row, withdrawn_row])
+    if [item["turnId"] for item in kept["rows"]] != ["t"] \
+            or kept["excluded_claude_provenance"] != 1 \
+            or kept["excluded_training_withdrawn"] != 1:
+        failures.append(f"filter_training_rows wrong: {kept}")
     return failures
+
+
+def filter_training_rows(lines: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    rows_out: List[Dict[str, Any]] = []
+    excl_claude = 0
+    excl_withdrawn = 0
+    for item in lines:
+        if item.get("claudeProvenance"):
+            excl_claude += 1
+            continue
+        if item.get("trainingWithdrawn"):
+            excl_withdrawn += 1
+            continue
+        rows_out.append(item)
+    return {
+        "rows": rows_out,
+        "excluded_claude_provenance": excl_claude,
+        "excluded_training_withdrawn": excl_withdrawn,
+    }
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -243,6 +316,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--since")
     parser.add_argument("--until")
     parser.add_argument("--factory")
+    parser.add_argument("--for-training", action="store_true",
+                        help="Exclude rows from TRAINING_FILTER-withdrawn factories and Claude/Anthropic provenance.")
     args = parser.parse_args(argv)
     failures = self_test()
     if failures:
@@ -259,14 +334,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(json.dumps({"error": f"database unreadable: {type(e).__name__}: {e}"}, ensure_ascii=False), file=sys.stderr)
         return 2
     now = datetime.now()
-    for row in rows:
-        print(json.dumps(to_line(row, now), ensure_ascii=False))
-    summary = {"rows": len(rows), "since": args.since, "until": args.until, "factory": args.factory,
+    exported = [to_line(row, now) for row in rows]
+    excl_claude = excl_withdrawn = 0
+    if args.for_training:
+        filtered = filter_training_rows(exported)
+        exported = filtered["rows"]
+        excl_claude = filtered["excluded_claude_provenance"]
+        excl_withdrawn = filtered["excluded_training_withdrawn"]
+    for item in exported:
+        print(json.dumps(item, ensure_ascii=False))
+    summary = {"rows": len(exported), "since": args.since, "until": args.until, "factory": args.factory,
+               "for_training": args.for_training,
+               "excluded_claude_provenance": excl_claude,
+               "excluded_training_withdrawn": excl_withdrawn,
                "by_secrecy_mode": _count(r.get("secrecy_mode") for r in rows),
                "text_withheld_secrecy_turned_on": sum(1 for r in rows
                                                       if r.get("secrecy_mode") == "PLAIN" and r.get("_current_secret"))}
     print(json.dumps(summary, ensure_ascii=False), file=sys.stderr)
-    if not rows:
+    if not exported:
         print(json.dumps({"note": "no row in the window: nothing exported"}), file=sys.stderr)
         return 2
     return 0

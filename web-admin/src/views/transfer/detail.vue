@@ -669,7 +669,7 @@ async function submitDecide() {
           <CompatTableColumn v-if="canSelectBatch" label="发货批次" width="280" align="left">
             <template #header>
               <CompatTooltip
-                content="留空 = 默认按 FEFO (最早过期先扣减); 选具体批次 = 优先扣该批次. 卤味业务建议选新货."
+                content="留空 = 默认按 FEFO (最早过期) 扣减; 选具体批次 = 优先扣该批次. 卤味业务建议选新货."
                 placement="top">
                 <span>发货批次 <CompatIcon style="vertical-align: -2px"><InfoFilled /></CompatIcon></span>
               </CompatTooltip>

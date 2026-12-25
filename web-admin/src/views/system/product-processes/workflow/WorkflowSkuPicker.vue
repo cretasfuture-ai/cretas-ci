@@ -7,7 +7,7 @@
     :model-value="modelValue"
     :options="cascaderOptions"
     :props="cascaderProps"
-    :placeholder="placeholder || '先选半成品/成品，再选 SKU'"
+    :placeholder="placeholder || t('production.workflow_ui.sku_picker_ph')"
     filterable
     :filter-method="filterNode"
     :disabled="disabled"
@@ -32,7 +32,7 @@
           :model-value="searchQuery(data.searchKind)"
           size="small"
           clearable
-          :placeholder="`搜索${data.searchKind === 'SEMI' ? '半成品' : '成品'}名称 / 编码 / 拼音`"
+          :placeholder="data.searchKind === 'SEMI' ? t('production.workflow_ui.sku_search_semi') : t('production.workflow_ui.sku_search_finished')"
           @update:model-value="setSearchQuery(data.searchKind, String($event || ''))"
         />
       </div>
@@ -61,6 +61,7 @@ export const CREATE_SKU_SENTINEL = '__CREATE__';
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
+import { useT } from '@/i18n-pilot/useT';
 import { matchesSearchText } from './pinyinInitials';
 
 /**
@@ -114,6 +115,7 @@ interface CascaderExpose {
   togglePopperVisible: (visible?: boolean) => void;
 }
 
+const { t } = useT();
 const cascaderRef = ref<CascaderExpose | null>(null);
 const pickerRootRef = ref<HTMLElement | null>(null);
 const semiSearch = ref('');
@@ -182,18 +184,18 @@ function matchesOption(option: WorkflowSkuPickerOption, query: string): boolean 
 const cascaderOptions = computed<SkuCascaderNode[]>(() => [
   {
     value: '__SEMI__',
-    label: '半成品',
+    label: t('production.workflow_ui.dlg_semi_finished'),
     children: [
-      { value: '__SEARCH_SEMI__', label: '搜索半成品', isSearch: true, searchKind: 'SEMI' },
-      { value: CREATE_SKU_SENTINEL, label: '＋ 现场创建半成品 SKU', isCreate: true },
+      { value: '__SEARCH_SEMI__', label: t('production.workflow_ui.sku_search_semi_label'), isSearch: true, searchKind: 'SEMI' },
+      { value: CREATE_SKU_SENTINEL, label: t('production.workflow_ui.sku_create_semi'), isCreate: true },
       ...props.semiOptions.filter((option) => matchesOption(option, semiSearch.value)).map(toNode),
     ],
   },
   {
     value: '__FIN__',
-    label: '成品',
+    label: t('production.workflow_ui.dlg_finished_good'),
     children: [
-      { value: '__SEARCH_FINISHED__', label: '搜索成品', isSearch: true, searchKind: 'FINISHED' },
+      { value: '__SEARCH_FINISHED__', label: t('production.workflow_ui.sku_search_finished_label'), isSearch: true, searchKind: 'FINISHED' },
       ...props.finishedOptions.filter((option) => matchesOption(option, finishedSearch.value)).map(toNode),
     ],
   },

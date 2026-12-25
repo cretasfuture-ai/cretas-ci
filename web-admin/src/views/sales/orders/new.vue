@@ -119,9 +119,9 @@ const sourceWarehouses = computed(() => warehouses.value.filter((warehouse) =>
   warehouse.isActive !== false && allowedWarehouseTypes.has(String(warehouse.type || '').toUpperCase()),
 ));
 const warehouseGroups = computed(() => [
-  { label: '生产相关仓（RAW / WORKSHOP / WIP / LINESIDE）', types: ['RAW', 'WORKSHOP', 'WIP', 'LINESIDE'] },
-  { label: '物流仓（LOGISTICS）', types: ['LOGISTICS'] },
-  { label: '成品仓（FINISHED）', types: ['FINISHED'] },
+  { label: t('sales.orderNew.whGroup.production'), types: ['RAW', 'WORKSHOP', 'WIP', 'LINESIDE'] },
+  { label: t('sales.orderNew.whGroup.logistics'), types: ['LOGISTICS'] },
+  { label: t('sales.orderNew.whGroup.finished'), types: ['FINISHED'] },
 ].map((group) => ({
   ...group,
   warehouses: sourceWarehouses.value.filter((warehouse) => group.types.includes(String(warehouse.type || '').toUpperCase())),
@@ -149,7 +149,7 @@ async function loadCustomers(): Promise<void> {
   try {
     const customerResponse = await get(`/${factoryId.value}/customers`, { params: { page: 1, size: 100 }, _silent: true } as never);
     customers.value = unwrap<Customer>(customerResponse?.data);
-  } catch { ElMessage.error('客户选项加载失败，请稍后重试'); }
+  } catch { ElMessage.error(t('sales.orderNew.err.loadCustomers')); }
   finally { loadingCustomers.value = false; }
 }
 
@@ -159,7 +159,7 @@ async function loadProducts(): Promise<void> {
   try {
     const productResponse = await get(`/${factoryId.value}/product-types/sellable`, { _silent: true } as never);
     products.value = unwrap<Product>(productResponse?.data).filter(isSalesOrderProduct);
-  } catch { ElMessage.error('销售产品加载失败，请稍后重试'); }
+  } catch { ElMessage.error(t('sales.orderNew.err.loadProducts')); }
   finally { loadingProducts.value = false; }
 }
 
@@ -169,7 +169,7 @@ async function loadWarehouses(): Promise<void> {
   try {
     const warehouseResponse = await get(`/${factoryId.value}/factory/warehouses`, { _silent: true } as never);
     warehouses.value = unwrap<Warehouse>(warehouseResponse?.data).filter((warehouse) => warehouse.isActive !== false);
-  } catch { ElMessage.error('仓库选项加载失败，请稍后重试'); }
+  } catch { ElMessage.error(t('sales.orderNew.err.loadWarehouses')); }
   finally { loadingWarehouses.value = false; }
 }
 
@@ -189,7 +189,7 @@ async function loadSuppliedMaterialOptions(): Promise<void> {
   try {
     const response = await get(`/${factoryId.value}/raw-material-types/active`, { _silent: true } as never);
     suppliedMaterialOptions.value = unwrap<TableRow>(response?.data);
-  } catch { ElMessage.error('客供物料选项加载失败，请稍后重试'); }
+  } catch { ElMessage.error(t('sales.orderNew.err.loadMaterials')); }
   finally { loadingMaterials.value = false; }
 }
 
@@ -223,17 +223,17 @@ function warehouseLabel(warehouse: Warehouse): string {
 async function addProduct(product: Product): Promise<void> {
   if (!isSalesOrderProduct(product)) return;
   if (form.value.items.some((line) => String(line.product.id) === String(product.id))) {
-    ElMessage.warning('同一订单不能重复添加产品');
+    ElMessage.warning(t('sales.orderNew.err.duplicateProduct'));
     return;
   }
   const requestedFactoryId = factoryId.value;
   try {
     const response = await get<SalesOrderPackagingSpec[]>(`/${requestedFactoryId}/product-types/${product.id}/packaging-specs`);
-    if (!response.success || !Array.isArray(response.data)) throw new Error('包装规格响应无效');
+    if (!response.success || !Array.isArray(response.data)) throw new Error(t('sales.orderNew.err.invalidPackagingResp'));
     if (factoryId.value !== requestedFactoryId || form.value.items.some(line => String(line.product.id) === String(product.id))) return;
     product = { ...product, packagingSpecs: response.data };
   } catch {
-    ElMessage.error('包装规格加载失败，未添加产品，请重试');
+    ElMessage.error(t('sales.orderNew.err.loadPackaging'));
     return;
   }
   const unit = salesOrderUnitOptions(product)[0]
@@ -316,7 +316,7 @@ function priceSourceText(line: SalesLine): string {
   const hint = line.priceHint;
   if (!hint) return '';
   if (Math.abs(line.unitPrice - hint.price) <= 0.01) return `${priceSourceLabel(hint.source)}${hint.ref ? ' · ' + hint.ref : ''}`;
-  return hint.applied ? '已改为手填' : '';
+  return hint.applied ? t('sales.orderNew.manualPriceOverride') : '';
 }
 
 function recalculateSalesUnitPrice(line: SalesLine): void {
@@ -342,7 +342,13 @@ function onSuppliedMaterialChange(row: SuppliedMaterial): void {
 }
 
 function suppliedMaterialCategory(material: TableRow): string {
-  return customerMaterialCategoryLabel(material.mainCategory, material.category);
+  const code = customerMaterialCategoryLabel(material.mainCategory, material.category);
+  const keyMap: Record<string, string> = {
+    原料: 'sales.orderNew.category.RAW',
+    辅料: 'sales.orderNew.category.AUXILIARY',
+    包材: 'sales.orderNew.category.PACKAGING',
+  };
+  return t(keyMap[code] ?? 'sales.orderNew.category.UNKNOWN');
 }
 
 function onProcessingModeChange(): void {
@@ -361,27 +367,27 @@ function onMaterialSupplyModeChange(): void {
 }
 
 function validate(): string | null {
-  if (requestedQuoteId && !orderQuote.value) return quoteLoadError.value || '引用报价尚未加载成功，不能保存订单';
-  if (!form.value.customerId) return '请选择客户';
-  if (!form.value.processingMode || !form.value.materialSupplyMode) return '请选择加工方式和物料供应方式';
-  if (!form.value.items.length) return '请至少添加一个成品或半成品';
+  if (requestedQuoteId && !orderQuote.value) return quoteLoadError.value || t('sales.orderNew.val.quoteNotLoaded');
+  if (!form.value.customerId) return t('sales.orderNew.val.customerRequired');
+  if (!form.value.processingMode || !form.value.materialSupplyMode) return t('sales.orderNew.val.supplyModeRequired');
+  if (!form.value.items.length) return t('sales.orderNew.val.itemRequired');
   const invalidQtyIndex = form.value.items.findIndex(line => !quantityIsValid(line.quantity));
   if (invalidQtyIndex >= 0) return t('validation.order.rowMinimumQuantity', { row: invalidQtyIndex + 1 });
-  if (form.value.items.some((line) => !line.unit || line.taxIncludedUnitPrice <= 0)) return '请完善产品数量、单位和含税销售单价';
+  if (form.value.items.some((line) => !line.unit || line.taxIncludedUnitPrice <= 0)) return t('sales.orderNew.val.lineIncomplete');
   if (form.value.items.some((line) => !salesTaxRateIsValid(line.taxRate))) return t('validation.order.salesTaxRange');
   for (const line of form.value.items) {
     const error = salesPackagingSelectionError(line.product, line.unit, line.packagingSpecId);
     if (error) return error;
   }
-  if (form.value.items.some((line) => !line.sourceWarehouseCode)) return '请为每个产品选择来源仓库';
-  if (form.value.items.some((line) => !sourceWarehouses.value.some((warehouse) => warehouse.code === line.sourceWarehouseCode))) return '来源仓库无效或不属于销售允许的仓库类型';
+  if (form.value.items.some((line) => !line.sourceWarehouseCode)) return t('sales.orderNew.val.sourceWarehouseRequired');
+  if (form.value.items.some((line) => !sourceWarehouses.value.some((warehouse) => warehouse.code === line.sourceWarehouseCode))) return t('sales.orderNew.val.sourceWarehouseInvalid');
   const suppliedMaterialError = suppliedMaterialsValidationError({
     processingMode: form.value.processingMode,
     materialSupplyMode: form.value.materialSupplyMode,
     customerStockFulfillmentMode: 'ORDER_DRIVEN',
   }, form.value.suppliedMaterials);
   if (suppliedMaterialError) return suppliedMaterialError;
-  if (sourceWarehouses.value.length === 0) return '当前工厂没有可用的 RAW/WORKSHOP/WIP/LINESIDE/LOGISTICS/FINISHED 仓库，请先配置仓库';
+  if (sourceWarehouses.value.length === 0) return t('sales.orderNew.val.noAvailableWarehouse');
   return null;
 }
 
@@ -401,7 +407,9 @@ async function focusFirstInvalidSuppliedMaterial(): Promise<void> {
 }
 
 function productCategory(product: Product): string {
-  return salesProductCategory(product) === 'SEMI_FINISHED' ? '半成品' : '成品';
+  return salesProductCategory(product) === 'SEMI_FINISHED'
+    ? t('sales.orderNew.filterSemi')
+    : t('sales.orderNew.filterFinished');
 }
 
 function formatPickerStock(product: Product & { availableQuantity?: number; inventoryUnit?: string }): string {
@@ -412,7 +420,7 @@ function formatPickerStock(product: Product & { availableQuantity?: number; inve
     || product.measurementUnit
     || product.defaultUnit
     || '';
-  return `${Number(quantity.toFixed(3))} ${localizedUnit(unit) || '单位'}`;
+  return `${Number(quantity.toFixed(3))} ${localizedUnit(unit) || t('sales.orderNew.unitFallback')}`;
 }
 
 async function submit(): Promise<void> {
@@ -420,7 +428,7 @@ async function submit(): Promise<void> {
   if (deliveryDatePicker.value?.validate() === false) return;
   const error = validate();
   if (error) { ElMessage.warning(error); await focusFirstInvalidSuppliedMaterial(); return; }
-  if (!canWrite.value) { ElMessage.warning('当前账号没有销售订单写权限'); return; }
+  if (!canWrite.value) { ElMessage.warning(t('sales.orderNew.val.noWritePermission')); return; }
   loading.value = true;
   try {
     if (!await confirmPastDelivery(form.value.requiredDeliveryDate, ElMessageBox.confirm)) return;
@@ -450,7 +458,7 @@ async function submit(): Promise<void> {
     });
     const orderId = String(response?.data?.id || '');
     dirty.value = false;
-    ElMessage.success(`已创建${label('salesOrder')}，请在订单详情中选择一次性全量或分批发运方式`);
+    ElMessage.success(t('sales.orderNew.createdSuccess', { entity: label('salesOrder') }));
     await router.push(orderId ? `/sales/orders/${orderId}` : '/sales/orders');
   } catch {
     // request interceptor surfaces the server reason; values remain in the form for retry.
@@ -490,7 +498,7 @@ useNativeDemoAdapters('sales-order-new', [
 async function leave(): Promise<void> {
   if (!dirty.value) { await router.push('/sales/orders'); return; }
   try {
-    await ElMessageBox.confirm('当前页面有未保存内容，确定离开吗？', '离开建单', { type: 'warning', confirmButtonText: '离开', cancelButtonText: '继续编辑' });
+    await ElMessageBox.confirm(t('sales.orderNew.leaveConfirm'), t('sales.orderNew.leaveTitle'), { type: 'warning', confirmButtonText: t('sales.orderNew.leaveBtn'), cancelButtonText: t('sales.orderNew.stayBtn') });
     dirty.value = false;
     await router.push('/sales/orders');
   } catch { /* keep editing */ }
@@ -502,14 +510,14 @@ async function loadOrderQuote(): Promise<void> {
     const response = await get<OrderQuote>(`/${factoryId.value}/quotes/${encodeURIComponent(requestedQuoteId)}`);
     const quote = response.data;
     if (!response.success || !quote || quote.factoryId !== factoryId.value || !canOrderFromQuote(quote, toDateString(new Date())))
-      throw new Error('报价尚未批准、已过期或不属于当前工厂');
+      throw new Error(t('sales.orderNew.quoteInvalid'));
     const product = products.value.find(p => String(p.id) === quote.productTypeId);
-    if (!product || !customers.value.some(c => String(c.id) === quote.customerId)) throw new Error('报价客户或产品当前不可用');
+    if (!product || !customers.value.some(c => String(c.id) === quote.customerId)) throw new Error(t('sales.orderNew.quoteTargetUnavailable'));
     const unit = canonicalUnitCodeKeepingCount(quote.unit);
-    if (!salesOrderUnitOptions(product).includes(unit)) throw new Error('报价单位不属于当前SKU可销售单位，请修订报价');
+    if (!salesOrderUnitOptions(product).includes(unit)) throw new Error(t('sales.orderNew.quoteUnitInvalid'));
     await addProduct(product);
     const line = form.value.items.find(i => String(i.product.id) === quote.productTypeId);
-    if (!line) throw new Error('报价产品的包装规格未加载成功');
+    if (!line) throw new Error(t('sales.orderNew.quotePackagingFailed'));
     form.value.customerId = quote.customerId;
     line.unit = unit;
     line.quantity = Math.max(1, Number(quote.minOrderQty) || 0);
@@ -517,7 +525,7 @@ async function loadOrderQuote(): Promise<void> {
     recalculateSalesUnitPrice(line);
     orderQuote.value = quote;
   } catch (error) {
-    quoteLoadError.value = error instanceof Error ? error.message : '引用报价加载失败，请重试';
+    quoteLoadError.value = error instanceof Error ? error.message : t('sales.orderNew.quoteLoadFailed');
     ElMessage.error(quoteLoadError.value);
   }
 }
@@ -531,11 +539,11 @@ async function applyReadinessPrefill(): Promise<void> {
   if (customer) {
     form.value.customerId = String(customer.id);
     await onCustomerChange();
-  } else if (prefill.customerId) missing.push('客户');
+  } else if (prefill.customerId) missing.push(t('sales.orderNew.customer'));
   const product = pickPrefilled(products.value, prefill.productId);
   if (product) await addProduct(product);
-  else if (prefill.productId) missing.push('成品');
-  if (missing.length) ElMessage.warning(`就绪页指定的${missing.join('、')}已不在可选范围，请手动选择`);
+  else if (prefill.productId) missing.push(t('sales.orderNew.filterFinished'));
+  if (missing.length) ElMessage.warning(t('sales.orderNew.prefillMissing', { items: missing.join(', ') }));
 }
 
 onMounted(async () => {
@@ -551,92 +559,92 @@ onMounted(async () => {
   <div class="sales-order-new-page">
     <div class="page-header">
       <div>
-        <el-button link @click="leave">返回销售订单</el-button>
-        <h2>新建{{ label('salesOrder') }}</h2>
-        <p>只选择可销售的成品/半成品；客户自带物料请登记在客供物料区。</p>
+        <el-button link @click="leave">{{ t('sales.orderNew.backToOrders') }}</el-button>
+        <h2>{{ t('sales.orderNew.title', { entity: label('salesOrder') }) }}</h2>
+        <p>{{ t('sales.orderNew.subtitle') }}</p>
       </div>
       <div class="page-actions">
-        <el-button @click="leave">取消</el-button>
-        <el-button data-testid="sales-order-create-submit" type="primary" :loading="loading" @click="submit">保存草稿</el-button>
+        <el-button @click="leave">{{ t('sales.orderNew.cancel') }}</el-button>
+        <el-button data-testid="sales-order-create-submit" type="primary" :loading="loading" @click="submit">{{ t('sales.orderNew.saveDraft') }}</el-button>
       </div>
     </div>
 
-    <el-alert v-if="!sourceWarehouses.length && !loadingWarehouses" type="warning" :closable="false" show-icon title="当前没有合法来源仓库，保存会被阻止。请先配置 RAW / WORKSHOP / WIP / LINESIDE / LOGISTICS / FINISHED 仓库。" />
-    <el-alert v-if="orderQuote" type="info" :closable="false" :title="`引用已批准报价 ${orderQuote.quoteNo}：含税 ${orderQuote.unitPrice}/${orderQuote.unit}。客户、产品、单位和含税价必须与报价一致；需要议价请先修订并重新审批。`" />
+    <el-alert v-if="!sourceWarehouses.length && !loadingWarehouses" type="warning" :closable="false" show-icon :title="t('sales.orderNew.noWarehouseAlert')" />
+    <el-alert v-if="orderQuote" type="info" :closable="false" :title="t('sales.orderNew.quoteAlert', { quoteNo: orderQuote.quoteNo, unitPrice: orderQuote.unitPrice, unit: orderQuote.unit })" />
     <el-alert v-else-if="quoteLoadError" type="error" :closable="false" :title="quoteLoadError" />
     <el-form :model="form" label-width="120px" class="order-form">
       <el-card shadow="never" class="content-card">
-        <template #header><span class="section-title">客户与订单信息</span></template>
+        <template #header><span class="section-title">{{ t('sales.orderNew.sectionCustomerOrder') }}</span></template>
         <el-row :gutter="20">
-          <el-col :xl="8" :md="12" :xs="24"><el-form-item label="客户" required><el-select v-model="form.customerId" v-loading="loadingCustomers" filterable placeholder="请选择客户" style="width:100%" @change="onCustomerChange"><el-option v-for="customer in customers" :key="customer.id" :label="customer.name" :value="String(customer.id)" /></el-select><small v-if="selectedCustomer">{{ selectedCustomer.name }}<span v-if="loadingCustomerHistory"> · 正在读取历史购买偏好</span></small></el-form-item></el-col>
-          <el-col :xl="8" :md="12" :xs="24"><el-form-item label="交货日期"><OrderDeliveryDatePicker ref="deliveryDatePicker" v-model="form.requiredDeliveryDate" @change="dirty = true" /></el-form-item></el-col>
-          <el-col :xl="8" :md="12" :xs="24"><el-form-item label="业务员"><el-input v-model="form.salesperson" @input="dirty = true" /></el-form-item></el-col>
+          <el-col :xl="8" :md="12" :xs="24"><el-form-item :label="t('sales.orderNew.customer')" required><el-select v-model="form.customerId" v-loading="loadingCustomers" filterable :placeholder="t('sales.orderNew.customerPlaceholder')" style="width:100%" @change="onCustomerChange"><el-option v-for="customer in customers" :key="customer.id" :label="customer.name" :value="String(customer.id)" /></el-select><small v-if="selectedCustomer">{{ selectedCustomer.name }}<span v-if="loadingCustomerHistory"> · {{ t('sales.orderNew.loadingCustomerHistory') }}</span></small></el-form-item></el-col>
+          <el-col :xl="8" :md="12" :xs="24"><el-form-item :label="t('sales.orderNew.deliveryDate')"><OrderDeliveryDatePicker ref="deliveryDatePicker" v-model="form.requiredDeliveryDate" @change="dirty = true" /></el-form-item></el-col>
+          <el-col :xl="8" :md="12" :xs="24"><el-form-item :label="t('sales.orderNew.salesperson')"><el-input v-model="form.salesperson" @input="dirty = true" /></el-form-item></el-col>
         </el-row>
-        <el-form-item label="交货地址"><el-input v-model="form.deliveryAddress" @input="dirty = true" /></el-form-item>
-        <el-form-item label="备注"><el-input v-model="form.remark" type="textarea" :rows="2" @input="dirty = true" /></el-form-item>
+        <el-form-item :label="t('sales.orderNew.deliveryAddress')"><el-input v-model="form.deliveryAddress" @input="dirty = true" /></el-form-item>
+        <el-form-item :label="t('sales.orderNew.remark')"><el-input v-model="form.remark" type="textarea" :rows="2" @input="dirty = true" /></el-form-item>
         <CanvasDynamicFields v-model="form.customFields" module-code="sales_order" @update:model-value="dirty = true" />
       </el-card>
 
       <el-card shadow="never" class="content-card">
-        <template #header><span class="section-title">加工与物料供应</span></template>
+        <template #header><span class="section-title">{{ t('sales.orderNew.sectionSupply') }}</span></template>
         <el-row :gutter="20">
-          <el-col :md="12" :xs="24"><el-form-item label="加工方式" required><el-select v-model="form.processingMode" style="width:100%" @change="onProcessingModeChange"><el-option v-for="option in SALES_PROCESSING_MODE_OPTIONS" :key="option.value" :label="option.label" :value="option.value" /></el-select></el-form-item></el-col>
-          <el-col :md="12" :xs="24"><el-form-item label="物料供应方式" required><el-select v-model="form.materialSupplyMode" style="width:100%" @change="onMaterialSupplyModeChange"><el-option v-for="option in MATERIAL_SUPPLY_MODE_OPTIONS" :key="option.value" :label="option.label" :value="option.value" :disabled="option.value === 'CUSTOMER_SUPPLIED' && form.processingMode === 'STANDARD_SALE'" /></el-select></el-form-item></el-col>
+          <el-col :md="12" :xs="24"><el-form-item :label="t('sales.orderNew.processingMode')" required><el-select v-model="form.processingMode" style="width:100%" @change="onProcessingModeChange"><el-option v-for="option in SALES_PROCESSING_MODE_OPTIONS" :key="option.value" :label="t(`sales.orderNew.processingModeOption.${option.value}`)" :value="option.value" /></el-select></el-form-item></el-col>
+          <el-col :md="12" :xs="24"><el-form-item :label="t('sales.orderNew.materialSupplyMode')" required><el-select v-model="form.materialSupplyMode" style="width:100%" @change="onMaterialSupplyModeChange"><el-option v-for="option in MATERIAL_SUPPLY_MODE_OPTIONS" :key="option.value" :label="t(`sales.orderNew.materialSupplyOption.${option.value}`)" :value="option.value" :disabled="option.value === 'CUSTOMER_SUPPLIED' && form.processingMode === 'STANDARD_SALE'" /></el-select></el-form-item></el-col>
         </el-row>
         <div v-if="requiresSuppliedMaterials" class="supplied-materials">
-          <el-alert type="info" :closable="false" title="客户自带物料只登记预计到货，不会混入销售产品，也不会在销售侧直接增加库存。" />
+          <el-alert type="info" :closable="false" :title="t('sales.orderNew.suppliedAlert')" />
           <div v-for="(row, index) in form.suppliedMaterials" :key="index" class="supplied-row" :data-supplied-row="index">
-            <label><span>客供物料 <b>*</b></span><el-select data-field="material" v-model="row.materialTypeId" v-loading="loadingMaterials" filterable placeholder="选择客供物料" @change="onSuppliedMaterialChange(row)"><el-option v-for="material in suppliedMaterialOptions" :key="material.id" :label="`${material.name} (${material.code || '无编码'}) · ${suppliedMaterialCategory(material)}`" :value="String(material.id)" /></el-select></label>
-            <label><span>预计数量 <b>*</b></span><span class="quantity-field"><el-input-number data-field="quantity" v-model="row.expectedQuantity" :min="0" :precision="3" @change="dirty = true" /><em>{{ localizedUnit(row.unit) || '单位' }}</em></span></label>
-            <label><span>预计到货 <b>*</b></span><div data-field="arrival"><el-date-picker v-model="row.expectedArrivalAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" placeholder="预计到货" @change="dirty = true" /></div></label>
-            <label><span>目标仓库 <b>*</b></span><el-select data-field="warehouse" v-model="row.targetWarehouseId" placeholder="目标仓库" @change="dirty = true"><el-option v-for="warehouse in warehouses" :key="warehouse.id" :label="warehouseLabel(warehouse)" :value="warehouse.id" /></el-select></label>
-            <el-button type="danger" link @click="form.suppliedMaterials.splice(index, 1); dirty = true">移除</el-button>
+            <label><span>{{ t('sales.orderNew.suppliedMaterial') }} <b>*</b></span><el-select data-field="material" v-model="row.materialTypeId" v-loading="loadingMaterials" filterable :placeholder="t('sales.orderNew.suppliedMaterialPlaceholder')" @change="onSuppliedMaterialChange(row)"><el-option v-for="material in suppliedMaterialOptions" :key="material.id" :label="`${material.name} (${material.code || t('sales.orderNew.noCode')}) · ${suppliedMaterialCategory(material)}`" :value="String(material.id)" /></el-select></label>
+            <label><span>{{ t('sales.orderNew.expectedQty') }} <b>*</b></span><span class="quantity-field"><el-input-number data-field="quantity" v-model="row.expectedQuantity" :min="0" :precision="3" @change="dirty = true" /><em>{{ localizedUnit(row.unit) || t('sales.orderNew.unitFallback') }}</em></span></label>
+            <label><span>{{ t('sales.orderNew.expectedArrival') }} <b>*</b></span><div data-field="arrival"><el-date-picker v-model="row.expectedArrivalAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" :placeholder="t('sales.orderNew.expectedArrival')" @change="dirty = true" /></div></label>
+            <label><span>{{ t('sales.orderNew.targetWarehouse') }} <b>*</b></span><el-select data-field="warehouse" v-model="row.targetWarehouseId" :placeholder="t('sales.orderNew.targetWarehouse')" @change="dirty = true"><el-option v-for="warehouse in warehouses" :key="warehouse.id" :label="warehouseLabel(warehouse)" :value="warehouse.id" /></el-select></label>
+            <el-button type="danger" link @click="form.suppliedMaterials.splice(index, 1); dirty = true">{{ t('sales.orderNew.remove') }}</el-button>
           </div>
-          <el-button link type="primary" @click="addSuppliedMaterial">+ 添加客供物料</el-button>
+          <el-button link type="primary" @click="addSuppliedMaterial">{{ t('sales.orderNew.addSuppliedMaterial') }}</el-button>
         </div>
       </el-card>
 
       <el-card shadow="never" class="content-card">
-        <template #header><span class="section-title">销售产品</span></template>
-        <el-alert type="success" :closable="false" title="可搜索中文名、产品编码、全拼或拼音首字母；这里只显示真实可销售成品/半成品。" />
+        <template #header><span class="section-title">{{ t('sales.orderNew.sectionProducts') }}</span></template>
+        <el-alert type="success" :closable="false" :title="t('sales.orderNew.productSearchAlert')" />
         <el-table v-if="form.items.length" :data="form.items" border class="line-table">
-          <el-table-column label="产品" min-width="240"><template #default="{ row }"><strong>{{ row.product.name || row.product.productName }}</strong><div class="muted">{{ row.product.code || '无编码' }} · {{ row.product.specification || row.product.packageSpec || '无规格' }}</div></template></el-table-column>
-          <el-table-column label="数量" width="150"><template #default="{ row }"><OrderQuantityField v-model="row.quantity" @change="dirty = true" /></template></el-table-column>
-          <el-table-column label="单位" width="150"><template #default="{ row }"><el-select v-model="row.unit" placeholder="选择规格单位" @change="row.packagingSpecId = undefined; dirty = true"><el-option v-for="unit in salesOrderUnitOptions(row.product)" :key="unit" :label="localizedUnit(unit)" :value="unit" /></el-select><small v-if="isGramSalesUnit(row.unit)" class="text-warning">{{ t('sales.orderEntry.gramNetContentHint') }}</small></template></el-table-column>
-          <el-table-column label="包装规格" min-width="240"><template #default="{ row }"><SalesPackagingSelect v-model="row.packagingSpecId" :options="salesPackagingOptions(row.product, row.unit)" @update:model-value="dirty = true" /></template></el-table-column>
-          <el-table-column label="含税单价" width="170"><template #default="{ row }"><el-input-number v-model="row.taxIncludedUnitPrice" :min="0.01" :precision="2" @update:model-value="recalculateSalesUnitPrice(row)" />
+          <el-table-column :label="t('sales.orderNew.colProduct')" min-width="240"><template #default="{ row }"><strong>{{ row.product.name || row.product.productName }}</strong><div class="muted">{{ row.product.code || t('sales.orderNew.noCode') }} · {{ row.product.specification || row.product.packageSpec || t('sales.orderNew.noSpec') }}</div></template></el-table-column>
+          <el-table-column :label="t('sales.orderNew.colQuantity')" width="150"><template #default="{ row }"><OrderQuantityField v-model="row.quantity" @change="dirty = true" /></template></el-table-column>
+          <el-table-column :label="t('sales.orderNew.colUnit')" width="150"><template #default="{ row }"><el-select v-model="row.unit" :placeholder="t('sales.orderNew.unitPlaceholder')" @change="row.packagingSpecId = undefined; dirty = true"><el-option v-for="unit in salesOrderUnitOptions(row.product)" :key="unit" :label="localizedUnit(unit)" :value="unit" /></el-select><small v-if="isGramSalesUnit(row.unit)" class="text-warning">{{ t('sales.orderEntry.gramNetContentHint') }}</small></template></el-table-column>
+          <el-table-column :label="t('sales.orderNew.colPackaging')" min-width="240"><template #default="{ row }"><SalesPackagingSelect v-model="row.packagingSpecId" :options="salesPackagingOptions(row.product, row.unit)" @update:model-value="dirty = true" /></template></el-table-column>
+          <el-table-column :label="t('sales.orderNew.colTaxIncludedPrice')" width="170"><template #default="{ row }"><el-input-number v-model="row.taxIncludedUnitPrice" :min="0.01" :precision="2" @update:model-value="recalculateSalesUnitPrice(row)" />
             <div v-if="row.priceHint" class="price-source" data-testid="price-source">
               <span v-if="priceSourceText(row)">{{ priceSourceText(row) }}</span>
-              <el-button v-if="!row.priceHint.applied && Math.abs(row.unitPrice - row.priceHint.price) > 0.01" link type="primary" @click="adoptPriceHint(row)">采用{{ priceSourceLabel(row.priceHint.source) }}（未税 ¥{{ row.priceHint.price }}）</el-button>
+              <el-button v-if="!row.priceHint.applied && Math.abs(row.unitPrice - row.priceHint.price) > 0.01" link type="primary" @click="adoptPriceHint(row)">{{ t('sales.orderNew.adoptPrice', { source: priceSourceLabel(row.priceHint.source), price: row.priceHint.price }) }}</el-button>
             </div></template></el-table-column>
-          <el-table-column label="税点(%)" width="150"><template #default="{ row }"><el-input-number v-model="row.taxRate" :controls="false" @update:model-value="recalculateSalesUnitPrice(row)" /><small>{{ t('validation.order.salesTaxRange') }}</small></template></el-table-column>
-          <el-table-column label="来源仓库" min-width="220"><template #default="{ row }"><el-select v-model="row.sourceWarehouseCode" filterable placeholder="请选择合法来源仓库" @change="dirty = true"><el-option-group v-for="group in warehouseGroups" :key="group.label" :label="group.label"><el-option v-for="warehouse in group.warehouses" :key="warehouse.code" :label="warehouseLabel(warehouse)" :value="warehouse.code" /></el-option-group></el-select></template></el-table-column>
-          <el-table-column label="操作" width="80"><template #default="{ $index }"><el-button type="danger" link @click="removeProduct($index)">移除</el-button></template></el-table-column>
+          <el-table-column :label="t('sales.orderNew.colTaxRate')" width="150"><template #default="{ row }"><el-input-number v-model="row.taxRate" :controls="false" @update:model-value="recalculateSalesUnitPrice(row)" /><small>{{ t('validation.order.salesTaxRange') }}</small></template></el-table-column>
+          <el-table-column :label="t('sales.orderNew.colSourceWarehouse')" min-width="220"><template #default="{ row }"><el-select v-model="row.sourceWarehouseCode" filterable :placeholder="t('sales.orderNew.sourceWarehousePlaceholder')" @change="dirty = true"><el-option-group v-for="group in warehouseGroups" :key="group.label" :label="group.label"><el-option v-for="warehouse in group.warehouses" :key="warehouse.code" :label="warehouseLabel(warehouse)" :value="warehouse.code" /></el-option-group></el-select></template></el-table-column>
+          <el-table-column :label="t('sales.orderNew.colActions')" width="80"><template #default="{ $index }"><el-button type="danger" link @click="removeProduct($index)">{{ t('sales.orderNew.remove') }}</el-button></template></el-table-column>
         </el-table>
-        <el-empty v-else description="尚未添加销售产品" />
-        <div class="add-product-row"><el-button type="primary" plain :loading="loadingProducts" @click="showProductPicker = true">+ 添加产品</el-button></div>
+        <el-empty v-else :description="t('sales.orderNew.emptyProducts')" />
+        <div class="add-product-row"><el-button type="primary" plain :loading="loadingProducts" @click="showProductPicker = true">{{ t('sales.orderNew.addProduct') }}</el-button></div>
       </el-card>
 
     </el-form>
 
-    <el-dialog v-model="showProductPicker" title="选择销售产品" width="900px">
+    <el-dialog v-model="showProductPicker" :title="t('sales.orderNew.pickerTitle')" width="900px">
       <div class="picker-toolbar">
-        <el-input v-model="productQuery" clearable autofocus placeholder="搜索中文名 / 编码 / 全拼 / 首字母" />
+        <el-input v-model="productQuery" clearable autofocus :placeholder="t('sales.orderNew.pickerSearch')" />
         <el-radio-group v-model="productCategoryFilter">
-          <el-radio-button value="ALL">全部</el-radio-button>
-          <el-radio-button value="FINISHED_PRODUCT">成品</el-radio-button>
-          <el-radio-button value="SEMI_FINISHED">半成品</el-radio-button>
+          <el-radio-button value="ALL">{{ t('sales.orderNew.filterAll') }}</el-radio-button>
+          <el-radio-button value="FINISHED_PRODUCT">{{ t('sales.orderNew.filterFinished') }}</el-radio-button>
+          <el-radio-button value="SEMI_FINISHED">{{ t('sales.orderNew.filterSemi') }}</el-radio-button>
         </el-radio-group>
       </div>
-      <el-alert v-if="form.customerId" type="info" :closable="false" title="已优先排列该客户历史采购过的产品；同组内按可用库存从高到低排列，零库存排后。" />
-      <div v-loading="loadingProducts || loadingInventory" class="product-picker-list" role="listbox" aria-label="可销售成品和半成品">
+      <el-alert v-if="form.customerId" type="info" :closable="false" :title="t('sales.orderNew.pickerHistoryAlert')" />
+      <div v-loading="loadingProducts || loadingInventory" class="product-picker-list" role="listbox" :aria-label="t('sales.orderNew.pickerAria')">
         <button v-for="product in filteredProducts" :key="String(product.id)" type="button" class="product-picker-row" :class="{ 'is-selected': selectedProductIds.has(String(product.id)) }" :disabled="selectedProductIds.has(String(product.id))" @click="addProduct(product)">
-          <span><strong>{{ product.name || product.productName }}</strong><small>{{ product.code || '无编码' }} · {{ product.specification || product.packageSpec || '无规格' }}</small></span>
-          <span class="picker-meta"><el-tag size="small" effect="plain">{{ productCategory(product) }}</el-tag><strong>可用 {{ formatPickerStock(product) }}</strong><small v-if="product.customerHistoryCount">该客户历史购买 {{ product.customerHistoryCount }} 次</small><small v-if="selectedProductIds.has(String(product.id))">已添加</small></span>
+          <span><strong>{{ product.name || product.productName }}</strong><small>{{ product.code || t('sales.orderNew.noCode') }} · {{ product.specification || product.packageSpec || t('sales.orderNew.noSpec') }}</small></span>
+          <span class="picker-meta"><el-tag size="small" effect="plain">{{ productCategory(product) }}</el-tag><strong>{{ t('sales.orderNew.pickerAvailable', { stock: formatPickerStock(product) }) }}</strong><small v-if="product.customerHistoryCount">{{ t('sales.orderNew.pickerHistoryCount', { count: product.customerHistoryCount }) }}</small><small v-if="selectedProductIds.has(String(product.id))">{{ t('sales.orderNew.pickerAdded') }}</small></span>
         </button>
-        <el-empty v-if="!filteredProducts.length" description="没有匹配的可销售成品/半成品" />
+        <el-empty v-if="!filteredProducts.length" :description="t('sales.orderNew.pickerEmpty')" />
       </div>
-      <template #footer><el-button type="primary" @click="showProductPicker = false">完成选择（已添加 {{ form.items.length }} 项）</el-button></template>
+      <template #footer><el-button type="primary" @click="showProductPicker = false">{{ t('sales.orderNew.pickerDone', { count: form.items.length }) }}</el-button></template>
     </el-dialog>
   </div>
 </template>

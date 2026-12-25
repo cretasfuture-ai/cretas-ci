@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import zhProduction from '@/locales/zh-CN/production.json';
 
 const source = readFileSync(
   resolve(
@@ -47,7 +48,8 @@ describe('ProductProcessWorkflowEditor atomic publish source contract', () => {
 
   it('shows a named loading state before a route product is resolved', () => {
     expect(source).toContain('data-testid="workflow-product-loading"');
-    expect(source).toContain('正在加载目标产品与 Workflow');
+    expect(source).toContain("workflowText('production.workflow_ui.loading_workspace')");
+    expect(zhProduction['production.workflow_ui.loading_workspace']).toContain('正在加载目标产品与 Workflow');
   });
 
   it('refreshes preflight after a publish race without retrying the mutation', () => {

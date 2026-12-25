@@ -15,19 +15,19 @@
     data-testid="workflow-viewport-editor"
   >
     <div class="workflow-main">
-      <div class="workflow-toolbar" aria-label="Workflow 编辑工具栏">
+      <div class="workflow-toolbar" :aria-label="workflowText('production.workflow_ui.toolbar_aria')">
         <div class="toolbar-status">
           <el-tag v-if="definition" :type="definition.status === 'PUBLISHED' ? 'success' : 'warning'">
-            {{ definition.status === 'PUBLISHED' ? '已发布' : '草稿' }} v{{ definition.version }}
+            {{ definition.status === 'PUBLISHED' ? workflowText('production.workflow_ui.status_published') : workflowText('production.workflow_ui.status_draft') }} v{{ definition.version }}
           </el-tag>
           <el-tag
             data-testid="activation-status"
             :type="activation?.enabled ? 'success' : 'info'"
           >
-            {{ activation?.enabled ? `已启用 v${activation.activeDefinitionVersion}` : '未启用' }}
+            {{ activation?.enabled ? workflowText('production.workflow_ui.enabled_version', { version: activation.activeDefinitionVersion }) : workflowText('production.workflow_ui.not_enabled') }}
           </el-tag>
           <el-tag data-testid="workflow-system-classification" type="info">
-            系统研判：{{ workflowClassificationLabel }}
+            {{ workflowText('production.workflow_ui.system_classification', { label: workflowClassificationLabel }) }}
           </el-tag>
           <!-- 「本图产出」才是这张图真正做出来的东西, 由画布研判驱动。
                归属对象(index.vue 顶部那个下拉)只是这张图的存放位置, 已降为次要信息 ——
@@ -38,20 +38,20 @@
             data-testid="workflow-terminal-outputs"
             type="success"
           >
-            本图产出：{{ terminalOutputNames.join('、') }}
+            {{ workflowText('production.workflow_ui.terminal_outputs', { names: terminalOutputNames.join('、') }) }}
           </el-tag>
           <el-tag v-else data-testid="workflow-terminal-outputs" type="warning">
-            本图产出：尚未画出终端产出
+            {{ workflowText('production.workflow_ui.terminal_outputs_empty') }}
           </el-tag>
-          <span v-if="dirty" class="dirty-status">● 有未保存改动</span>
-          <span v-else-if="unsavedNewDefinition" class="dirty-status" data-testid="workflow-unsaved-new">● 新画布，尚未保存</span>
-          <span v-else-if="definition" class="saved-status">✓ 已保存</span>
-          <span class="stage-note">图定义独立保存，暂不改写现有报工运行时</span>
+          <span v-if="dirty" class="dirty-status">{{ workflowText('production.workflow_ui.dirty') }}</span>
+          <span v-else-if="unsavedNewDefinition" class="dirty-status" data-testid="workflow-unsaved-new">{{ workflowText('production.workflow_ui.unsaved_new') }}</span>
+          <span v-else-if="definition" class="saved-status">{{ workflowText('production.workflow_ui.saved') }}</span>
+          <span class="stage-note">{{ workflowText('production.workflow_ui.stage_note') }}</span>
         </div>
         <div class="toolbar-actions">
-          <el-button data-testid="add-raw-cell" :disabled="!canEdit" @click="addStandaloneRaw">+ 原料 Cell</el-button>
-          <el-button :disabled="!canEdit || history.length === 0" @click="undo">撤销</el-button>
-          <el-button :disabled="!productTypeId || flowNodes.length === 0" @click="fitCanvas">适应画布</el-button>
+          <el-button data-testid="add-raw-cell" :disabled="!canEdit" @click="addStandaloneRaw">{{ workflowText('production.workflow_ui.add_raw_cell') }}</el-button>
+          <el-button :disabled="!canEdit || history.length === 0" @click="undo">{{ workflowText('production.workflow_ui.undo') }}</el-button>
+          <el-button :disabled="!productTypeId || flowNodes.length === 0" @click="fitCanvas">{{ workflowText('production.workflow_ui.fit_canvas') }}</el-button>
           <el-button
             type="primary"
             data-testid="save-workflow"
@@ -73,7 +73,7 @@
             </span>
           </el-tooltip>
           <!-- #12b: 版本浏览 (查看之前发布过的版本) -->
-          <el-button data-testid="browse-versions" :disabled="!productTypeId" @click="openVersionDrawer">生产版本记录</el-button>
+          <el-button data-testid="browse-versions" :disabled="!productTypeId" @click="openVersionDrawer">{{ workflowText('production.workflow_ui.version_history') }}</el-button>
           <!--
             导出工艺与 BOM (2026-09-05)。会上被问了三次 ([14:18]/[14:48]/[28:07]):
             「好多客户他是要一个这种 Excel 表格, 自己作为线下的存档备份」。
@@ -85,7 +85,7 @@
             :disabled="!productTypeId"
             :loading="exportingBom"
             @click="exportWorkflowBomToExcel"
-          >导出Excel</el-button>
+          >{{ workflowText('production.workflow_ui.export_excel') }}</el-button>
           <el-button
             v-if="activation?.enabled"
             data-testid="deactivate-workflow"
@@ -107,17 +107,17 @@
             type="button"
             class="workflow-immersive-exit"
             data-testid="workflow-immersive-exit"
-            title="退出全屏（Esc）"
+            :title="workflowText('production.workflow_ui.exit_fullscreen_title')"
             @click="immersive = false"
-          >⤢ 退出全屏</button>
+          >{{ workflowText('production.workflow_ui.exit_fullscreen') }}</button>
           <button
             v-else
             type="button"
             class="workflow-immersive-enter"
             data-testid="workflow-immersive-enter"
-            title="全屏编辑"
+            :title="workflowText('production.workflow_ui.enter_fullscreen_title')"
             @click="immersive = true"
-          >⤢ 全屏</button>
+          >{{ workflowText('production.workflow_ui.enter_fullscreen') }}</button>
         </div>
       </div>
 
@@ -289,10 +289,10 @@
         />
         <!-- #12b: 历史版本预览横幅 (只读, 不会自动保存覆盖草稿) -->
         <div v-if="previewingVersion !== null" class="version-preview-bar" data-testid="version-preview-bar">
-          <span>正在预览生产历史版本 <strong>v{{ previewingVersion }}</strong>（只读，不会覆盖当前配置）</span>
+          <span>{{ workflowText('production.workflow_ui.previewing_version') }} <strong>v{{ previewingVersion }}</strong>{{ workflowText('production.workflow_ui.previewing_readonly') }}</span>
           <span v-if="bomHistoryNotice" class="version-preview-notice" data-testid="bom-history-notice">{{ bomHistoryNotice }}</span>
-          <el-button size="small" type="primary" @click="restorePreviewAsDraft">用此版本更新当前配置</el-button>
-          <el-button size="small" @click="exitVersionPreview">退出预览</el-button>
+          <el-button size="small" type="primary" @click="restorePreviewAsDraft">{{ workflowText('production.workflow_ui.restore_preview') }}</el-button>
+          <el-button size="small" @click="exitVersionPreview">{{ workflowText('production.workflow_ui.exit_preview') }}</el-button>
         </div>
         <div
           v-if="!productTypeId && catalogLoading"
@@ -301,9 +301,9 @@
           aria-live="polite"
         >
           <el-skeleton :rows="5" animated />
-          <span>正在加载目标产品与 Workflow…</span>
+          <span>{{ workflowText('production.workflow_ui.loading_workspace') }}</span>
         </div>
-        <el-empty v-else-if="!productTypeId" description="请先选择产品" :image-size="90" />
+        <el-empty v-else-if="!productTypeId" :description="workflowText('production.workflow_ui.select_product_first')" :image-size="90" />
         <VueFlow
           v-else
           id="product-process-workflow"
@@ -366,7 +366,7 @@
               :owner-offset="fusedBelowOffsetFor(slotProps.id)"
               :collapsed="isFusedCollapsed(slotProps.id)"
               :eyebrow="specialOutputEyebrow(slotProps.data)"
-              :title="slotProps.data.name || '未命名'"
+              :title="slotProps.data.name || workflowText('production.workflow_ui.unnamed')"
               :summary="specialOutputSummary(slotProps.id, slotProps.data)"
               :full-label="specialOutputFullLabel(slotProps.id, slotProps.data)"
               @toggle="toggleFusedCollapsed(slotProps.id)"
@@ -517,15 +517,15 @@
             <el-button
               :type="interactionMode === 'PAN' ? 'primary' : 'default'"
               @click="interactionMode = 'PAN'"
-            >拖动画布</el-button>
+            >{{ workflowText('production.workflow_ui.pan_canvas') }}</el-button>
             <el-button
               :type="interactionMode === 'SELECT' ? 'primary' : 'default'"
               :disabled="!canEdit"
               @click="interactionMode = 'SELECT'"
-            >批量选择</el-button>
+            >{{ workflowText('production.workflow_ui.batch_select') }}</el-button>
             </el-button-group>
             <el-tooltip
-              content="自动整理 Cell 位置"
+              :content="workflowText('production.workflow_ui.auto_layout_tip')"
               placement="bottom"
               :show-after="500"
               :hide-after="0"
@@ -534,16 +534,16 @@
               <el-button
                 :disabled="!canEdit || flowNodes.length === 0"
                 @click="handleAutoLayout"
-              >自动布局</el-button>
+              >{{ workflowText('production.workflow_ui.auto_layout') }}</el-button>
             </el-tooltip>
           </div>
           <div v-if="interactionMode === 'SELECT'" class="batch-selection-guide" data-testid="batch-selection-guide">
-            <strong>批量选择模式</strong>
-            <span>空白处按住左键拖框，碰到 Cell 即选中</span>
-            <span class="batch-selection-shortcut">按住 Ctrl 再框选，可追加选择</span>
+            <strong>{{ workflowText('production.workflow_ui.batch_guide_title') }}</strong>
+            <span>{{ workflowText('production.workflow_ui.batch_guide_drag') }}</span>
+            <span class="batch-selection-shortcut">{{ workflowText('production.workflow_ui.batch_guide_ctrl') }}</span>
             <div v-if="selectedSelectionCount > 0" class="batch-selection-result">
               <span class="batch-selection-count">
-                已选 {{ selectedCellCount }} 个 Cell<span v-if="selectedEdgeCount > 0">、{{ selectedEdgeCount }} 条线</span>
+                {{ workflowText('production.workflow_ui.selected_cells', { count: selectedCellCount }) }}<span v-if="selectedEdgeCount > 0">{{ workflowText('production.workflow_ui.selected_edges', { count: selectedEdgeCount }) }}</span>
               </span>
               <el-button
                 size="small"
@@ -551,28 +551,28 @@
                 plain
                 data-testid="delete-selected-cells"
                 @click="removeSelectedElements"
-              >删除已选内容</el-button>
+              >{{ workflowText('production.workflow_ui.delete_selected') }}</el-button>
             </div>
           </div>
         </div>
 
         <!-- #9: 选中连线时浮出可见删除入口 (不只靠 Delete 键; 防呆) -->
         <div v-if="selectedEdgeId && canEdit" class="edge-delete-bar">
-          <span>已选中一条连线</span>
-          <el-button size="small" type="danger" @click="removeEdgeById(selectedEdgeId)">删除连线</el-button>
-          <el-button size="small" text @click="clearEdgeSelection">取消</el-button>
+          <span>{{ workflowText('production.workflow_ui.edge_selected') }}</span>
+          <el-button size="small" type="danger" @click="removeEdgeById(selectedEdgeId)">{{ workflowText('production.workflow_ui.delete_edge') }}</el-button>
+          <el-button size="small" text @click="clearEdgeSelection">{{ workflowText('production.workflow_ui.cancel') }}</el-button>
         </div>
 
         <div v-if="productTypeId && flowNodes.length === 0 && !loading" class="empty-canvas-action">
           <el-empty :description="emptyCanvasDescription">
-            <el-button v-if="canEdit" type="primary" @click="addStandaloneRaw">添加第一个原料 Cell</el-button>
+            <el-button v-if="canEdit" type="primary" @click="addStandaloneRaw">{{ workflowText('production.workflow_ui.add_first_raw') }}</el-button>
           </el-empty>
         </div>
 
         <section
           class="workflow-ai-dock"
           :class="{ 'is-collapsed': aiCollapsed }"
-          aria-label="Workflow AI 助手"
+          :aria-label="workflowText('production.workflow_ui.ai_dock_aria')"
           data-testid="workflow-ai-canvas-composer"
         >
           <div class="workflow-ai-dock__header">
@@ -587,7 +587,7 @@
               :aria-expanded="!aiCollapsed"
               aria-controls="workflow-ai-composer"
               @click="aiCollapsed = !aiCollapsed"
-            >{{ aiCollapsed ? '展开' : '收起' }}</el-button>
+            >{{ aiCollapsed ? workflowText('production.workflow_ui.expand') : workflowText('production.workflow_ui.collapse') }}</el-button>
           </div>
           <div id="workflow-ai-composer" v-show="!aiCollapsed" class="workflow-ai-dock__composer">
             <WorkProcessAIChatPanel
@@ -597,7 +597,7 @@
               :product-type-id="productTypeId"
               :endpoint="`/${factoryId}/config/v2/ai/chat`"
               module-code="product_process_workflow_config"
-              title="Workflow AI 助手"
+              :title="workflowText('production.workflow_ui.ai_dock_aria')"
               :disabled="!canApplyAiDraft"
               :check-disabled="loading || workflowSecretRestricted || !currentLoadedIdentity()"
               :context="selectedNodeContext"
@@ -621,7 +621,7 @@
     -->
     <el-dialog
       v-model="byproductMarkVisible"
-      title="标记为副产"
+      :title="workflowText('production.workflow_ui.dlg_byproduct_title')"
       width="520px"
       append-to-body
       data-testid="byproduct-quick-mark-dialog"
@@ -630,12 +630,12 @@
         type="info"
         :closable="false"
         show-icon
-        title="选一个物料，把它标记成「副产（生产产出，无采购来源）」，标记后直接选入当前 Cell。"
+        :title="workflowText('production.workflow_ui.dlg_byproduct_hint')"
       />
       <el-input
         v-model="byproductMarkKeyword"
         class="byproduct-mark-search"
-        placeholder="按编码或名称筛选"
+        :placeholder="workflowText('production.workflow_ui.dlg_byproduct_search')"
         clearable
       />
       <el-radio-group v-model="byproductMarkSelectedId" class="byproduct-mark-list">
@@ -649,37 +649,37 @@
         </el-radio>
       </el-radio-group>
       <p v-if="byproductMarkFiltered.length === 0" class="byproduct-mark-empty">
-        没有匹配的物料。副产必须先存在于原料档案里；若确实没有这个物料，请先在「仓储管理 → 原料类型字典」建档。
+        {{ workflowText('production.workflow_ui.dlg_byproduct_empty') }}
       </p>
       <template #footer>
-        <el-button @click="byproductMarkVisible = false">取消</el-button>
+        <el-button @click="byproductMarkVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</el-button>
         <el-button
           type="primary"
           :disabled="!byproductMarkSelectedId"
           :loading="byproductMarkSubmitting"
           data-testid="byproduct-quick-mark-confirm"
           @click="confirmByproductQuickMark"
-        >标记并选入</el-button>
+        >{{ workflowText('production.workflow_ui.dlg_byproduct_confirm') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="processDialogVisible" title="增加后续工序" width="480px" destroy-on-close>
+    <el-dialog v-model="processDialogVisible" :title="workflowText('production.workflow_ui.dlg_add_process_title')" width="480px" destroy-on-close>
       <el-form label-width="90px">
-        <el-form-item label="上游物料">
+        <el-form-item :label="workflowText('production.workflow_ui.dlg_upstream_material')">
           <el-tag>{{ sourceMaterialLabel }}</el-tag>
         </el-form-item>
-        <el-form-item label="工序来源">
+        <el-form-item :label="workflowText('production.workflow_ui.dlg_process_source')">
           <el-radio-group v-model="processCreateMode">
-            <el-radio-button label="existing">选择已有工序</el-radio-button>
-            <el-radio-button label="create">现场创建工序</el-radio-button>
+            <el-radio-button label="existing">{{ workflowText('production.workflow_ui.dlg_existing_process') }}</el-radio-button>
+            <el-radio-button label="create">{{ workflowText('production.workflow_ui.dlg_create_process') }}</el-radio-button>
           </el-radio-group>
         </el-form-item>
 
-        <el-form-item v-if="processCreateMode === 'existing'" label="选择工序" required>
+        <el-form-item v-if="processCreateMode === 'existing'" :label="workflowText('production.workflow_ui.dlg_select_process')" required>
           <el-select
             v-model="selectedWorkProcessId"
             filterable
-            placeholder="选择工序（支持拼音首字母搜索）"
+            :placeholder="workflowText('production.workflow_ui.dlg_select_process_ph')"
             style="width: 100%"
             :filter-method="handleWorkProcessFilter"
             @visible-change="handleWorkProcessVisibleChange"
@@ -694,14 +694,14 @@
         </el-form-item>
 
         <template v-else>
-          <el-form-item label="工序名称" required>
-            <el-input v-model="newProcessForm.name" placeholder="例：真空封口" data-testid="new-process-name" />
+          <el-form-item :label="workflowText('production.workflow_ui.dlg_process_name')" required>
+            <el-input v-model="newProcessForm.name" :placeholder="workflowText('production.workflow_ui.dlg_process_name_ph')" data-testid="new-process-name" />
           </el-form-item>
-          <el-form-item label="工序类别" required>
+          <el-form-item :label="workflowText('production.workflow_ui.dlg_process_category')" required>
             <el-select
               v-model="newProcessForm.processCategory"
               filterable
-              placeholder="从工序类别字典选择"
+              :placeholder="workflowText('production.workflow_ui.dlg_process_category_ph')"
               style="width: 100%"
               data-testid="new-process-category"
             >
@@ -717,7 +717,7 @@
             data-testid="similar-process-warn"
             class="similar-proc-alert"
           >
-            <div style="margin-bottom: 4px;">已有相似工序，避免重复创建：</div>
+            <div style="margin-bottom: 4px;">{{ workflowText('production.workflow_ui.dlg_similar_process') }}</div>
             <div class="similar-proc-list">
               <el-button
                 v-for="p in similarProcesses"
@@ -726,14 +726,14 @@
                 type="primary"
                 size="small"
                 @click="reuseSimilarProcess(p)"
-              >复用「{{ p.processName }}」</el-button>
+              >{{ workflowText('production.workflow_ui.dlg_reuse_process', { name: p.processName }) }}</el-button>
             </div>
           </el-alert>
-          <el-alert type="info" :closable="false" title="投入单位继承上游物料；产出单位由所选半成品或成品 SKU 自动带入。" />
-          <el-form-item label="产出类型">
+          <el-alert type="info" :closable="false" :title="workflowText('production.workflow_ui.dlg_unit_inherit_hint')" />
+          <el-form-item :label="workflowText('production.workflow_ui.dlg_output_kind')">
             <el-radio-group v-model="newProcessForm.outputKind">
-              <el-radio-button label="SEMI_FINISHED">半成品</el-radio-button>
-              <el-radio-button label="FINISHED_GOOD">成品</el-radio-button>
+              <el-radio-button label="SEMI_FINISHED">{{ workflowText('production.workflow_ui.dlg_semi_finished') }}</el-radio-button>
+              <el-radio-button label="FINISHED_GOOD">{{ workflowText('production.workflow_ui.dlg_finished_good') }}</el-radio-button>
             </el-radio-group>
           </el-form-item>
         </template>
@@ -741,23 +741,23 @@
       <el-alert
         type="info"
         :closable="false"
-        title="确认后会根据工序的默认产出类型，自动生成工序 Cell、产出 Cell 和两条连接。"
+        :title="workflowText('production.workflow_ui.dlg_add_process_note')"
       />
       <template #footer>
-        <el-button @click="processDialogVisible = false">取消</el-button>
+        <el-button @click="processDialogVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</el-button>
         <el-button
           v-if="processCreateMode === 'existing'"
           type="primary"
           :disabled="!selectedWorkProcessId"
           @click="confirmAddProcess"
-        >确认增加</el-button>
+        >{{ workflowText('production.workflow_ui.dlg_confirm_add') }}</el-button>
         <el-button
           v-else
           type="primary"
           :loading="creatingProcess"
           :disabled="!newProcessForm.name.trim() || !newProcessForm.processCategory"
           @click="confirmCreateAndAddProcess"
-        >创建并增加</el-button>
+        >{{ workflowText('production.workflow_ui.dlg_create_and_add') }}</el-button>
       </template>
     </el-dialog>
 
@@ -768,14 +768,14 @@
     -->
     <el-dialog
       v-model="auxOwnerPickerVisible"
-      title="这份辅料算在哪个成品上？"
+      :title="workflowText('production.workflow_ui.dlg_aux_owner_title')"
       width="460px"
       append-to-body
       destroy-on-close
       data-testid="aux-owner-picker"
     >
       <p class="aux-owner-lead">
-        这道工序往下能走到多个成品，辅料用量要记在其中一个成品的 BOM 上。选完就直接进配料表。
+        {{ workflowText('production.workflow_ui.dlg_aux_owner_lead') }}
       </p>
       <el-radio-group v-model="auxOwnerPickerChoice" class="aux-owner-options">
         <el-radio
@@ -786,26 +786,26 @@
         >{{ skuOptions.find((option) => option.id === skuId)?.name || skuId }}</el-radio>
       </el-radio-group>
       <template #footer>
-        <el-button @click="auxOwnerPickerVisible = false">取消</el-button>
+        <el-button @click="auxOwnerPickerVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</el-button>
         <el-button
           type="primary"
           :disabled="!auxOwnerPickerChoice"
           data-testid="aux-owner-confirm"
           @click="confirmAuxOwner"
-        >继续</el-button>
+        >{{ workflowText('production.workflow_ui.dlg_continue') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="skuDialogVisible" title="现场创建半成品 SKU" width="500px" destroy-on-close>
+    <el-dialog v-model="skuDialogVisible" :title="workflowText('production.workflow_ui.dlg_create_sku_title')" width="500px" destroy-on-close>
       <el-form label-width="90px">
-        <el-form-item label="半成品名称" required>
-          <el-input v-model="skuForm.name" placeholder="例：红烧熟制后猪蹄" />
+        <el-form-item :label="workflowText('production.workflow_ui.dlg_semi_name')" required>
+          <el-input v-model="skuForm.name" :placeholder="workflowText('production.workflow_ui.dlg_semi_name_ph')" />
         </el-form-item>
-        <el-form-item label="基本单位" required>
+        <el-form-item :label="workflowText('production.workflow_ui.dlg_base_unit')" required>
           <UnitSelect
             v-model="skuForm.unit"
             :factory-id="factoryId"
-            placeholder="选择或搜索基本单位"
+            :placeholder="workflowText('production.workflow_ui.dlg_base_unit_ph')"
             :clearable="false"
           />
         </el-form-item>
@@ -813,75 +813,75 @@
       <el-alert
         type="info"
         :closable="false"
-        title="确认时先检查同名 SKU；发现重复会直接复用已有 SKU，不会重复创建。"
+        :title="workflowText('production.workflow_ui.dlg_create_sku_hint')"
       />
       <template #footer>
-        <el-button @click="skuDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="creatingSku" @click="confirmCreateSku">确认并绑定</el-button>
+        <el-button @click="skuDialogVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</el-button>
+        <el-button type="primary" :loading="creatingSku" @click="confirmCreateSku">{{ workflowText('production.workflow_ui.dlg_confirm_bind') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="quickEditVisible" title="快捷修改 SKU" width="480px" destroy-on-close>
+    <el-dialog v-model="quickEditVisible" :title="workflowText('production.workflow_ui.dlg_quick_edit_sku')" width="480px" destroy-on-close>
       <el-alert
         type="warning"
         :closable="false"
-        title="这里修改的是 SKU 主数据，会同步影响其它使用该 SKU 的页面；历史计划仍保留原快照。"
+        :title="workflowText('production.workflow_ui.dlg_quick_edit_sku_warn')"
         style="margin-bottom: 16px"
       />
       <el-form label-width="90px">
-        <el-form-item label="SKU 名称" required>
+        <el-form-item :label="workflowText('production.workflow_ui.dlg_sku_name')" required>
           <el-input v-model="quickEditForm.name" maxlength="100" />
         </el-form-item>
-        <el-form-item label="基本单位" required>
+        <el-form-item :label="workflowText('production.workflow_ui.dlg_base_unit')" required>
           <UnitSelect
             v-model="quickEditForm.unit"
             :factory-id="factoryId"
-            placeholder="选择或搜索基本单位"
+            :placeholder="workflowText('production.workflow_ui.dlg_base_unit_ph')"
             :clearable="false"
           />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="quickEditVisible = false">取消</el-button>
-        <el-button type="primary" :loading="quickEditSaving" @click="saveQuickEditSku">保存主数据</el-button>
+        <el-button @click="quickEditVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</el-button>
+        <el-button type="primary" :loading="quickEditSaving" @click="saveQuickEditSku">{{ workflowText('production.workflow_ui.dlg_save_master') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="processEditVisible" title="快捷编辑工序" width="560px" destroy-on-close>
+    <el-dialog v-model="processEditVisible" :title="workflowText('production.workflow_ui.dlg_quick_edit_proc')" width="560px" destroy-on-close>
       <el-alert
         type="warning"
         :closable="false"
-        title="这里修改的是工序主数据；投入与产出单位由各 Cell 绑定的 SKU 决定，不属于工序。"
+        :title="workflowText('production.workflow_ui.dlg_quick_edit_proc_warn')"
         style="margin-bottom: 16px"
       />
       <el-form label-width="120px" data-testid="process-edit-form">
-        <el-form-item label="工序名称" required>
+        <el-form-item :label="workflowText('production.workflow_ui.dlg_process_name')" required>
           <el-input v-model="processEditForm.processName" maxlength="100" />
         </el-form-item>
-        <el-form-item label="工序类别" required>
+        <el-form-item :label="workflowText('production.workflow_ui.dlg_process_category')" required>
           <el-select
             v-model="processEditForm.processCategory"
             filterable
-            placeholder="从工序类别字典选择"
+            :placeholder="workflowText('production.workflow_ui.dlg_process_category_ph')"
             style="width: 100%"
             data-testid="edit-process-category"
           >
             <el-option v-for="category in workProcessCategories" :key="category" :label="category" :value="category" />
           </el-select>
         </el-form-item>
-        <el-form-item label="当前产出类型" required>
+        <el-form-item :label="workflowText('production.workflow_ui.dlg_current_output_kind')" required>
           <el-radio-group v-model="processEditForm.defaultOutputMaterialKind">
-            <el-radio-button label="SEMI_FINISHED">半成品</el-radio-button>
-            <el-radio-button label="FINISHED_GOOD">成品</el-radio-button>
+            <el-radio-button label="SEMI_FINISHED">{{ workflowText('production.workflow_ui.dlg_semi_finished') }}</el-radio-button>
+            <el-radio-button label="FINISHED_GOOD">{{ workflowText('production.workflow_ui.dlg_finished_good') }}</el-radio-button>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="是否需要投入">
-          <el-switch v-model="processEditForm.needsInput" active-text="需要" inactive-text="不需要" />
+        <el-form-item :label="workflowText('production.workflow_ui.dlg_needs_input')">
+          <el-switch v-model="processEditForm.needsInput" :active-text="workflowText('production.workflow_ui.dlg_yes')" :inactive-text="workflowText('production.workflow_ui.dlg_no')" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="processEditVisible = false">取消</el-button>
-        <el-button type="primary" :loading="processEditSaving" data-testid="save-process-edit" @click="saveQuickEditProcess">保存</el-button>
+        <el-button @click="processEditVisible = false">{{ workflowText('production.workflow_ui.cancel') }}</el-button>
+        <el-button type="primary" :loading="processEditSaving" data-testid="save-process-edit" @click="saveQuickEditProcess">{{ workflowText('production.workflow_ui.save') }}</el-button>
       </template>
     </el-dialog>
 
@@ -1009,10 +1009,10 @@
       @click.self="closeRawInputDialog"
     >
       <div class="raw-input-panel">
-        <h3 class="raw-input-title">新增来源 Cell · {{ rawInputDialog.processName }}</h3>
+        <h3 class="raw-input-title">{{ workflowText('production.workflow_ui.dlg_raw_input_title', { name: rawInputDialog.processName }) }}</h3>
 
         <div class="raw-input-field">
-          <label class="raw-input-label">来源类型</label>
+          <label class="raw-input-label">{{ workflowText('production.workflow_ui.dlg_source_type') }}</label>
           <div class="raw-input-modes">
             <label
               class="raw-input-mode"
@@ -1025,7 +1025,7 @@
                 value="RAW_MATERIAL"
                 data-testid="input-source-raw"
               />
-              <span>原料</span>
+              <span>{{ workflowText('production.workflow_ui.dlg_source_raw') }}</span>
             </label>
             <label
               class="raw-input-mode"
@@ -1038,28 +1038,28 @@
                 value="EXTERNAL"
                 data-testid="input-source-external-semi"
               />
-              <span>外部半成品</span>
+              <span>{{ workflowText('production.workflow_ui.dlg_source_external') }}</span>
             </label>
           </div>
         </div>
 
         <div class="raw-input-field">
           <label class="raw-input-label">
-            {{ rawInputDialog.inputSource === 'EXTERNAL' ? '选择外部半成品 SKU' : '选择原料 SKU' }}
+            {{ rawInputDialog.inputSource === 'EXTERNAL' ? workflowText('production.workflow_ui.dlg_select_ext_sku') : workflowText('production.workflow_ui.dlg_select_raw_sku') }}
           </label>
           <p
             v-if="rawInputDialog.inputSource === 'EXTERNAL'"
             class="raw-input-route-hint"
             data-testid="external-semi-route-hint"
           >
-            目前支持按公斤投入外部半成品，工艺中仍需保留原料投入。
+            {{ workflowText('production.workflow_ui.dlg_ext_hint') }}
           </p>
           <el-select
             v-model="rawInputDialog.skuId"
             filterable
             :placeholder="rawInputDialog.inputSource === 'EXTERNAL'
-              ? '从当前工厂启用的半成品 SKU 选择'
-              : '从工厂原料档案选择'"
+              ? workflowText('production.workflow_ui.dlg_ext_ph')
+              : workflowText('production.workflow_ui.dlg_raw_ph')"
             style="width: 100%"
             :data-testid="rawInputDialog.inputSource === 'EXTERNAL'
               ? 'external-semi-input-sku' : 'raw-input-sku'"
@@ -1078,7 +1078,7 @@
 
         <div v-if="rawInputDialog.inputSource === 'RAW_MATERIAL'" class="raw-input-field">
           <label class="raw-input-label">
-            它和「{{ rawInputDialog.mainMaterialName }}」是什么关系
+            {{ workflowText('production.workflow_ui.dlg_relation_label', { name: rawInputDialog.mainMaterialName }) }}
           </label>
           <div class="raw-input-relations">
             <label
@@ -1094,8 +1094,8 @@
                 :value="option.value"
                 :data-testid="`raw-input-relation-${option.value}`"
               />
-              <span class="raw-input-relation-title">{{ option.title }}</span>
-              <span class="raw-input-relation-hint">{{ option.hint }}</span>
+              <span class="raw-input-relation-title">{{ workflowText(option.titleKey) }}</span>
+              <span class="raw-input-relation-hint">{{ workflowText(option.hintKey) }}</span>
             </label>
           </div>
         </div>
@@ -1106,42 +1106,42 @@
             class="el-button"
             data-testid="raw-input-cancel"
             @click="closeRawInputDialog"
-          >取消</button>
+          >{{ workflowText('production.workflow_ui.cancel') }}</button>
           <button
             type="button"
             class="el-button el-button--primary"
             :disabled="!rawInputDialogReady"
             data-testid="raw-input-confirm"
             @click="confirmAddRawInput"
-          >确定</button>
+          >{{ workflowText('production.workflow_ui.confirm') }}</button>
         </div>
       </div>
     </div>
 
     <!-- 版本记录只展示当前生效配置及真实绑定过生产计划的历史配置。 -->
-    <el-drawer v-model="versionDrawerVisible" title="生产版本记录" direction="rtl" size="520px">
+    <el-drawer v-model="versionDrawerVisible" :title="workflowText('production.workflow_ui.version_history')" direction="rtl" size="520px">
       <div v-loading="versionLoading" class="version-list">
-        <el-empty v-if="!versionList.length && !versionLoading" description="暂无版本记录" :image-size="80" />
+        <el-empty v-if="!versionList.length && !versionLoading" :description="workflowText('production.workflow_ui.no_version_history')" :image-size="80" />
         <div v-for="v in versionList" :key="v.definitionVersion" class="version-row" data-testid="version-row">
           <div class="version-meta">
             <span class="version-num">v{{ v.definitionVersion }}</span>
             <el-tag size="small" :type="v.status === 'PUBLISHED' ? 'success' : v.status === 'SNAPSHOT' ? 'warning' : 'info'">
-              {{ v.active ? '当前生效' : '生产历史' }}
+              {{ v.active ? workflowText('production.workflow_ui.version_current_active') : workflowText('production.workflow_ui.version_history_tag') }}
             </el-tag>
-            <el-tag v-if="v.active" size="small" type="warning">已启用</el-tag>
+            <el-tag v-if="v.active" size="small" type="warning">{{ workflowText('production.workflow_ui.version_enabled_tag') }}</el-tag>
             <span class="version-time">{{ (v.updatedAt || '').replace('T', ' ').slice(0, 16) }}</span>
           </div>
           <div v-if="v.productionPlans.length" class="version-plan-list">
-            <div class="version-plan-heading">绑定生产计划（{{ v.productionPlans.length }}）</div>
+            <div class="version-plan-heading">{{ workflowText('production.workflow_ui.bound_plans', { count: v.productionPlans.length }) }}</div>
             <div v-for="plan in v.productionPlans" :key="plan.planId" class="version-plan-row">
               <span class="version-plan-number">{{ plan.planNumber || plan.planId }}</span>
               <span class="version-plan-status">{{ workflowPlanStatusLabel(plan.status) }}</span>
               <el-tag size="small" :type="plan.productionStarted ? 'warning' : 'info'">
-                {{ plan.productionStarted ? '已开始报工 · 固定此版本' : '未报工' }}
+                {{ plan.productionStarted ? workflowText('production.workflow_ui.plan_started') : workflowText('production.workflow_ui.plan_not_started') }}
               </el-tag>
             </div>
           </div>
-          <el-button size="small" @click="previewVersion(v)">查看</el-button>
+          <el-button size="small" @click="previewVersion(v)">{{ workflowText('production.workflow_ui.view') }}</el-button>
         </div>
       </div>
     </el-drawer>
@@ -1663,13 +1663,13 @@ const rawMaterialSegments = ref<MaterialSegmentNode[]>([]);
 const RAW_INPUT_RELATIONS = [
   {
     value: 'SUBSTITUTE',
-    title: '替代料 · 投其一',
-    hint: '顶替主料，两者只投一个。合成一个逻辑投入，不重复计入需求与成本。',
+    titleKey: 'production.workflow_ui.rel_sub_title',
+    hintKey: 'production.workflow_ui.rel_sub_hint',
   },
   {
     value: 'PARALLEL',
-    title: '另一种投入 · 都要投',
-    hint: '各自是独立需求。逻辑投入 +1。',
+    titleKey: 'production.workflow_ui.rel_par_title',
+    hintKey: 'production.workflow_ui.rel_par_hint',
   },
 ] as const;
 const rawInputDialog = reactive({
@@ -2847,17 +2847,17 @@ const terminalOutputNames = computed(() => terminalOutputLabels(
 ));
 const activationWorkflowTypeLabel = computed(() => {
   switch (activation.value?.workflowType) {
-    case 'SINGLE_OUTPUT_PRODUCT': return '单产出产品';
-    case 'RAW_MATERIAL_SPLIT': return '原料分流';
-    case 'JOINT_PRODUCTION': return '联产';
+    case 'SINGLE_OUTPUT_PRODUCT': return workflowText('production.workflow_ui.type_single');
+    case 'RAW_MATERIAL_SPLIT': return workflowText('production.workflow_ui.type_raw_split');
+    case 'JOINT_PRODUCTION': return workflowText('production.workflow_ui.type_joint');
     default: return '';
   }
 });
 const workflowClassificationLabel = computed(() => {
-  if (derivedWorkflowClassification.value.type === 'PRODUCT') return '单产出产品';
-  if (derivedWorkflowClassification.value.type === 'RAW_SPLIT') return '原料分流';
-  if (derivedWorkflowClassification.value.type === 'JOINT_PRODUCTION') return '联产';
-  return activationWorkflowTypeLabel.value || '待完善画布';
+  if (derivedWorkflowClassification.value.type === 'PRODUCT') return workflowText('production.workflow_ui.type_single');
+  if (derivedWorkflowClassification.value.type === 'RAW_SPLIT') return workflowText('production.workflow_ui.type_raw_split');
+  if (derivedWorkflowClassification.value.type === 'JOINT_PRODUCTION') return workflowText('production.workflow_ui.type_joint');
+  return activationWorkflowTypeLabel.value || workflowText('production.workflow_ui.type_incomplete');
 });
 // #12b 预览历史版本标志 (非空=正在只读预览某历史版本); 提前声明供 canEdit 引用
 const previewingVersion = ref<number | null>(null);
@@ -2897,8 +2897,8 @@ const canEdit = computed(() => (
 ));
 const canApplyAiDraft = computed(() => props.canUseCanvasAi === true && canEdit.value);
 const emptyCanvasDescription = computed(() => (workflowSecretRestricted.value
-  ? `${PROCESS_SECRET_LABEL}：${workflowSecretMessage.value || '该产品工艺已设为保密，需要保密负责人授权才能查看和修改'}`
-  : '该产品还没有工序图'));
+  ? workflowText('production.workflow_ui.empty_canvas_secret', { label: PROCESS_SECRET_LABEL, detail: workflowSecretMessage.value || workflowText('production.workflow_ui.empty_canvas_secret_default') })
+  : workflowText('production.workflow_ui.empty_canvas_no_graph')));
 const currentDefinitionIsEnabled = computed(() => (
   definition.value?.status === 'PUBLISHED'
   && activation.value?.enabled === true
@@ -3016,19 +3016,19 @@ const selectedNodeLabel = computed(() => {
     ? flowNodes.value.find((node) => node.id === selectedCellIds.value[0])
     : selectedNode.value;
   const data = selectedCell?.data as Record<string, unknown> | undefined;
-  return String(data?.processName || data?.name || (props.productTypeId ? '整个 Workflow' : '未选择产品'));
+  return String(data?.processName || data?.name || (props.productTypeId ? workflowText('production.workflow_ui.ai_whole_workflow') : workflowText('production.workflow_ui.ai_no_product')));
 });
 const aiContextLabel = computed(() => {
   if (selectedCellCount.value > 0 || selectedEdgeCount.value > 0) {
     const parts: string[] = [];
-    if (selectedCellCount.value > 0) parts.push(`${selectedCellCount.value} 个 Cell`);
-    if (selectedEdgeCount.value > 0) parts.push(`${selectedEdgeCount.value} 条线`);
+    if (selectedCellCount.value > 0) parts.push(workflowText('production.workflow_ui.ai_cell_count', { count: selectedCellCount.value }));
+    if (selectedEdgeCount.value > 0) parts.push(workflowText('production.workflow_ui.ai_edge_count', { count: selectedEdgeCount.value }));
     if (selectedCellCount.value === 1 && selectedEdgeCount.value <= 2) {
-      return `当前范围：${selectedNodeLabel.value}`;
+      return workflowText('production.workflow_ui.ai_scope_label', { label: selectedNodeLabel.value });
     }
-    return `当前范围：${parts.join('、')}`;
+    return workflowText('production.workflow_ui.ai_scope_label', { label: parts.join(', ') });
   }
-  return '当前范围：整个 Workflow';
+  return workflowText('production.workflow_ui.ai_scope_whole');
 });
 const selectedNodeContext = computed<Record<string, unknown>>(() => ({
   productTypeId: props.productTypeId,
@@ -3050,7 +3050,7 @@ const selectedNodeContext = computed<Record<string, unknown>>(() => ({
 }));
 const sourceMaterialLabel = computed(() => {
   const node = flowNodes.value.find((candidate) => candidate.id === processSourceMaterialId.value);
-  return String(node?.data?.name || '未选择');
+  return String(node?.data?.name || workflowText('production.workflow_ui.not_selected'));
 });
 
 onMounted(async () => {
@@ -3243,16 +3243,9 @@ async function openVersionDrawer(): Promise<void> {
 }
 
 function workflowPlanStatusLabel(status: string | null): string {
-  const labels: Record<string, string> = {
-    PREPARED: '准备中',
-    PENDING: '待执行',
-    IN_PROGRESS: '进行中',
-    PAUSED: '已暂停',
-    PENDING_WAREHOUSE_RECEIPT: '待成品入库',
-    COMPLETED: '已完成',
-    CANCELLED: '已取消',
-  };
-  return status ? (labels[status] || status) : '状态未知';
+  const known = ['PREPARED', 'PENDING', 'IN_PROGRESS', 'PAUSED', 'PENDING_WAREHOUSE_RECEIPT', 'COMPLETED', 'CANCELLED'];
+  if (!status) return workflowText('production.workflow_ui.plan_status.UNKNOWN');
+  return known.includes(status) ? workflowText(`production.workflow_ui.plan_status.${status}`) : status;
 }
 
 async function previewVersion(v: WorkflowVersionSummary): Promise<void> {
@@ -5986,9 +5979,9 @@ function toggleFusedCollapsed(collapseKey: string, next?: boolean): void {
 
 /** 窄条第一行的类型小标签。措辞照已确认原型: 「副产 Cell / 不良品结果 / 回料产出 Cell」。 */
 function specialOutputEyebrow(data: MaterialNodeData): string {
-  if (data.isRework) return '回料产出 Cell';
-  if (data.isDefective) return '不良品 Cell';
-  return '副产 Cell';
+  if (data.isRework) return workflowText('production.workflow_ui.special_rework_eyebrow');
+  if (data.isDefective) return workflowText('production.workflow_ui.special_defective_eyebrow');
+  return workflowText('production.workflow_ui.special_byproduct_eyebrow');
 }
 
 /**
@@ -6000,16 +5993,18 @@ function specialOutputSummary(nodeId: string, data: MaterialNodeData): string {
   const sku = String(data.skuCode || data.skuId || '');
   if (data.isRework) {
     const count = reworkTargetCountFor(nodeId);
-    const target = count === 0 ? '未配置回投目标' : `可回投 ${count} 道工序`;
+    const target = count === 0
+      ? workflowText('production.workflow_ui.rework_no_target')
+      : workflowText('production.workflow_ui.rework_target_steps', { count });
     return sku ? `${sku} · ${target}` : target;
   }
   // 不良品与普通产出一样按 SKU 绑定 —— 它没有额外配置项, 所以细节行就到绑定状态为止。
-  return sku ? `${sku} · 已绑定物料` : '未选择物料';
+  return sku ? `${sku} · ${workflowText('production.workflow_ui.material_bound')}` : workflowText('production.workflow_ui.material_unbound');
 }
 
 function specialOutputFullLabel(nodeId: string, data: MaterialNodeData): string {
-  const state = isFusedCollapsed(nodeId) ? '展开' : '收起';
-  return `${state}特殊产出附属卡片：${specialOutputSummary(nodeId, data)}`;
+  const state = isFusedCollapsed(nodeId) ? workflowText('production.workflow_ui.expand') : workflowText('production.workflow_ui.collapse');
+  return workflowText('production.workflow_ui.toggle_special_card', { action: state, summary: specialOutputSummary(nodeId, data) });
 }
 
 // -- 特殊产出统一入口(§7) ------------------------------------------------

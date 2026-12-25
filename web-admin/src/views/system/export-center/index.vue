@@ -1,49 +1,49 @@
 <template>
   <div class="export-center-page">
     <div class="page-header">
-      <h2>导出中心</h2>
-      <el-button type="primary" :icon="Plus" @click="openCreate">新建规则</el-button>
+      <h2>{{ t('common.exportCenter.title') }}</h2>
+      <el-button type="primary" :icon="Plus" @click="openCreate">{{ t('common.exportCenter.newRule') }}</el-button>
     </div>
 
     <!-- Filter row -->
     <el-card shadow="never" class="filter-card">
       <el-form :inline="true" @submit.prevent>
-        <el-form-item label="模块">
-          <el-input v-model="moduleCodeFilter" placeholder="CUSTOMER / MATERIAL ..." clearable style="width: 200px" />
+        <el-form-item :label="t('common.exportCenter.module')">
+          <el-input v-model="moduleCodeFilter" :placeholder="t('common.exportCenter.modulePlaceholder')" clearable style="width: 200px" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="loadRules">查询</el-button>
-          <el-button @click="moduleCodeFilter = ''; loadRules()">重置</el-button>
+          <el-button type="primary" @click="loadRules">{{ t('common.exportCenter.query') }}</el-button>
+          <el-button @click="moduleCodeFilter = ''; loadRules()">{{ t('common.exportCenter.reset') }}</el-button>
         </el-form-item>
       </el-form>
     </el-card>
 
     <!-- Rules table -->
     <el-card shadow="never" style="margin-top: 12px">
-      <template #header><strong>规则列表</strong></template>
+      <template #header><strong>{{ t('common.exportCenter.rulesList') }}</strong></template>
       <el-table :data="rules" stripe v-loading="loadingRules" border>
         <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="ruleName" label="规则名" min-width="180" />
-        <el-table-column prop="moduleCode" label="模块" width="140" />
-        <el-table-column prop="targetEntity" label="目标 Entity" min-width="220">
+        <el-table-column prop="ruleName" :label="t('common.exportCenter.ruleName')" min-width="180" />
+        <el-table-column prop="moduleCode" :label="t('common.exportCenter.module')" width="140" />
+        <el-table-column prop="targetEntity" :label="t('common.exportCenter.targetEntity')" min-width="220">
           <template #default="{ row }">
             <code class="muted">{{ shortClass(row.targetEntity) }}</code>
           </template>
         </el-table-column>
-        <el-table-column prop="format" label="格式" width="80" />
-        <el-table-column label="模式" width="90">
+        <el-table-column prop="format" :label="t('common.exportCenter.format')" width="80" />
+        <el-table-column :label="t('common.exportCenter.mode')" width="90">
           <template #default="{ row }">
             <el-tag :type="row.isAsync ? 'warning' : ''" size="small">
               {{ row.isAsync ? 'ASYNC' : 'SYNC' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="260" fixed="right">
+        <el-table-column :label="t('common.exportCenter.actions')" width="260" fixed="right">
           <el-button-group>
             <template #default="{ row }">
-              <el-button size="small" type="primary" @click="onRun(row)">运行</el-button>
-              <el-button size="small" @click="openEdit(row)">编辑</el-button>
-              <el-button size="small" type="danger" @click="onDelete(row)">删除</el-button>
+              <el-button size="small" type="primary" @click="onRun(row)">{{ t('common.exportCenter.run') }}</el-button>
+              <el-button size="small" @click="openEdit(row)">{{ t('common.exportCenter.edit') }}</el-button>
+              <el-button size="small" type="danger" @click="onDelete(row)">{{ t('common.exportCenter.delete') }}</el-button>
             </template>
           </el-button-group>
         </el-table-column>
@@ -64,36 +64,36 @@
     <el-card shadow="never" style="margin-top: 12px">
       <template #header>
         <div style="display: flex; justify-content: space-between; align-items: center">
-          <strong>最近异步任务</strong>
-          <el-button :icon="Refresh" link @click="loadJobs">刷新</el-button>
+          <strong>{{ t('common.exportCenter.recentJobs') }}</strong>
+          <el-button :icon="Refresh" link @click="loadJobs">{{ t('common.exportCenter.refresh') }}</el-button>
         </div>
       </template>
       <el-table :data="jobs" stripe v-loading="loadingJobs" border size="small">
         <el-table-column prop="id" label="Job ID" width="280">
           <template #default="{ row }"><code>{{ row.id }}</code></template>
         </el-table-column>
-        <el-table-column prop="ruleId" label="规则 ID" width="90" />
-        <el-table-column label="状态" width="100">
+        <el-table-column prop="ruleId" :label="t('common.exportCenter.ruleId')" width="90" />
+        <el-table-column :label="t('common.exportCenter.status')" width="100">
           <template #default="{ row }">
             <el-tag :type="jobStatusType(row.status)" size="small">{{ row.status }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="rowCount" label="行数" width="100" />
-        <el-table-column label="文件大小" width="120">
+        <el-table-column prop="rowCount" :label="t('common.exportCenter.rowCount')" width="100" />
+        <el-table-column :label="t('common.exportCenter.fileSize')" width="120">
           <template #default="{ row }">{{ fmtSize(row.fileSizeBytes) }}</template>
         </el-table-column>
-        <el-table-column prop="completedAt" label="完成时间" width="170">
+        <el-table-column prop="completedAt" :label="t('common.exportCenter.completedAt')" width="170">
           <template #default="{ row }">{{ formatTime(row.completedAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="120">
+        <el-table-column :label="t('common.exportCenter.actions')" width="120">
           <template #default="{ row }">
             <el-button
               v-if="row.status === 'SUCCESS'"
               size="small"
               type="primary"
               @click="onDownload(row)"
-            >下载</el-button>
-            <span v-else-if="row.status === 'FAILED'" class="muted" :title="row.errorMessage">失败</span>
+            >{{ t('common.exportCenter.download') }}</el-button>
+            <span v-else-if="row.status === 'FAILED'" class="muted" :title="row.errorMessage">{{ t('common.exportCenter.failed') }}</span>
           </template>
         </el-table-column>
       </el-table>
@@ -102,74 +102,74 @@
     <!-- Rule editor dialog -->
     <el-dialog v-model="editorOpen" :title="editorTitle" width="720px" destroy-on-close>
       <el-form :model="form" label-width="120px" :rules="formRules" ref="formRef">
-        <el-form-item label="规则名" prop="ruleName">
-          <el-input v-model="form.ruleName" placeholder="客户列表导出" />
+        <el-form-item :label="t('common.exportCenter.ruleName')" prop="ruleName">
+          <el-input v-model="form.ruleName" :placeholder="t('common.exportCenter.ruleNamePlaceholder')" />
         </el-form-item>
-        <el-form-item label="模块代码" prop="moduleCode">
+        <el-form-item :label="t('common.exportCenter.moduleCode')" prop="moduleCode">
           <el-input v-model="form.moduleCode" placeholder="CUSTOMER" />
         </el-form-item>
-        <el-form-item label="目标 Entity" prop="targetEntity">
+        <el-form-item :label="t('common.exportCenter.targetEntity')" prop="targetEntity">
           <el-input v-model="form.targetEntity" placeholder="com.cretas.aims.entity.Customer">
             <template #append>
-              <el-tooltip content="JPA Entity 全限定类名. 必须含 factoryId 字段.">
+              <el-tooltip :content="t('common.exportCenter.entityTooltip')">
                 <el-icon><QuestionFilled /></el-icon>
               </el-tooltip>
             </template>
           </el-input>
         </el-form-item>
-        <el-form-item label="格式">
+        <el-form-item :label="t('common.exportCenter.format')">
           <el-radio-group v-model="form.format">
             <el-radio value="XLSX">XLSX</el-radio>
             <el-radio value="CSV">CSV</el-radio>
             <el-radio value="PDF" disabled>PDF (TBD)</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="异步模式">
+        <el-form-item :label="t('common.exportCenter.asyncMode')">
           <el-switch v-model="form.isAsync" />
-          <span class="muted" style="margin-left: 8px">异步: 入 queue + 文件落盘 + 后续下载</span>
+          <span class="muted" style="margin-left: 8px">{{ t('common.exportCenter.asyncHint') }}</span>
         </el-form-item>
-        <el-form-item label="列定义 (JSON)" prop="columnsJson">
+        <el-form-item :label="t('common.exportCenter.columnsJson')" prop="columnsJson">
           <el-input
             v-model="form.columnsJson"
             type="textarea"
             :rows="6"
-            placeholder='[{"field":"customerCode","header":"客户编码","width":15},{"field":"name","header":"名称","width":20}]'
+            :placeholder="t('common.exportCenter.columnsPlaceholder')"
           />
         </el-form-item>
-        <el-form-item label="过滤表达式">
+        <el-form-item :label="t('common.exportCenter.filterExpression')">
           <el-input
             v-model="form.filterExpression"
             type="textarea"
             :rows="2"
-            placeholder="可选. SpEL on rowMap, e.g. #row['status'] == 'ACTIVE'"
+            :placeholder="t('common.exportCenter.filterPlaceholder')"
           />
         </el-form-item>
-        <el-form-item label="描述">
+        <el-form-item :label="t('common.exportCenter.description')">
           <el-input v-model="form.description" type="textarea" :rows="2" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editorOpen = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="onSave">{{ form.id ? '保存' : '创建' }}</el-button>
+        <el-button @click="editorOpen = false">{{ t('common.exportCenter.cancel') }}</el-button>
+        <el-button type="primary" :loading="saving" @click="onSave">{{ form.id ? t('common.exportCenter.save') : t('common.exportCenter.create') }}</el-button>
       </template>
     </el-dialog>
 
     <!-- Run dialog (runtime params input) -->
-    <el-dialog v-model="runOpen" title="运行导出规则" width="560px" destroy-on-close>
-      <el-alert :title="`即将运行: ${runTarget?.ruleName}`" type="info" :closable="false" style="margin-bottom: 12px" />
+    <el-dialog v-model="runOpen" :title="t('common.exportCenter.runDialogTitle')" width="560px" destroy-on-close>
+      <el-alert :title="t('common.exportCenter.runAlert', { name: runTarget?.ruleName })" type="info" :closable="false" style="margin-bottom: 12px" />
       <el-form label-width="120px">
-        <el-form-item label="参数 (JSON)">
+        <el-form-item :label="t('common.exportCenter.paramsJson')">
           <el-input
             v-model="runtimeParamsJson"
             type="textarea"
             :rows="4"
-            placeholder='可选. e.g. {"startDate":"2026-01-01","endDate":"2026-12-31"}'
+            :placeholder="t('common.exportCenter.paramsPlaceholder')"
           />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="runOpen = false">取消</el-button>
-        <el-button type="primary" :loading="running" @click="confirmRun">运行</el-button>
+        <el-button @click="runOpen = false">{{ t('common.exportCenter.cancel') }}</el-button>
+        <el-button type="primary" :loading="running" @click="confirmRun">{{ t('common.exportCenter.run') }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -177,12 +177,14 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox, type FormInstance } from 'element-plus';
 import { Plus, Refresh, QuestionFilled } from '@element-plus/icons-vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { exportRuleApi, type ExportRule, type ExportJob } from '@/api/dataCenter';
 
 const authStore = useAuthStore();
+const { t } = useI18n();
 const factoryId = computed(() => authStore.factoryId);
 
 const moduleCodeFilter = ref('');
@@ -210,12 +212,12 @@ const form = ref({
   filterExpression: '',
   description: '',
 });
-const formRules = {
-  ruleName: [{ required: true, message: '请填写规则名', trigger: 'blur' }],
-  moduleCode: [{ required: true, message: '请填写模块代码', trigger: 'blur' }],
-  targetEntity: [{ required: true, message: '请填写 Entity 类名', trigger: 'blur' }],
-  columnsJson: [{ required: true, message: '请填写列定义', trigger: 'blur' }],
-};
+const formRules = computed(() => ({
+  ruleName: [{ required: true, message: t('common.exportCenter.ruleNameRequired'), trigger: 'blur' }],
+  moduleCode: [{ required: true, message: t('common.exportCenter.moduleCodeRequired'), trigger: 'blur' }],
+  targetEntity: [{ required: true, message: t('common.exportCenter.targetEntityRequired'), trigger: 'blur' }],
+  columnsJson: [{ required: true, message: t('common.exportCenter.columnsRequired'), trigger: 'blur' }],
+}));
 
 const runOpen = ref(false);
 const runTarget = ref<ExportRule | null>(null);
@@ -236,7 +238,7 @@ async function loadRules() {
     ruleTotal.value = resp.data?.totalElements || 0;
   } catch (e) {
     console.error('[ExportCenter] loadRules', e);
-    ElMessage.error('加载规则失败');
+    ElMessage.error(t('common.exportCenter.loadRulesFailed'));
   } finally {
     loadingRules.value = false;
   }
@@ -267,7 +269,7 @@ function openCreate() {
     filterExpression: '',
     description: '',
   };
-  editorTitle.value = '新建导出规则';
+  editorTitle.value = t('common.exportCenter.createRuleTitle');
   editorOpen.value = true;
 }
 
@@ -283,7 +285,7 @@ function openEdit(rule: ExportRule) {
     filterExpression: rule.filterExpression || '',
     description: rule.description || '',
   };
-  editorTitle.value = `编辑规则 #${rule.id}`;
+  editorTitle.value = t('common.exportCenter.editRuleTitle', { id: rule.id });
   editorOpen.value = true;
 }
 
@@ -295,10 +297,10 @@ async function onSave() {
   try {
     columns = JSON.parse(form.value.columnsJson);
     if (!Array.isArray(columns) || columns.length === 0) {
-      throw new Error('需要至少一列');
+      throw new Error(t('common.exportCenter.minOneColumn'));
     }
   } catch (e) {
-    ElMessage.error('列定义 JSON 解析失败: ' + (e as Error).message);
+    ElMessage.error(t('common.exportCenter.columnsParseError', { message: (e as Error).message }));
     return;
   }
   saving.value = true;
@@ -317,10 +319,10 @@ async function onSave() {
     };
     if (form.value.id) {
       await exportRuleApi.update(factoryId.value, form.value.id, payload);
-      ElMessage.success('规则已更新');
+      ElMessage.success(t('common.exportCenter.ruleUpdated'));
     } else {
       await exportRuleApi.create(factoryId.value, payload);
-      ElMessage.success('规则已创建');
+      ElMessage.success(t('common.exportCenter.ruleCreated'));
     }
     editorOpen.value = false;
     loadRules();
@@ -333,13 +335,13 @@ async function onSave() {
 
 async function onDelete(rule: ExportRule) {
   try {
-    await ElMessageBox.confirm(`确定删除规则 "${rule.ruleName}"?`, '删除确认', { type: 'warning' });
+    await ElMessageBox.confirm(t('common.exportCenter.deleteConfirm', { name: rule.ruleName }), t('common.exportCenter.deleteTitle'), { type: 'warning' });
   } catch {
     return;
   }
   try {
     await exportRuleApi.delete(factoryId.value, rule.id!);
-    ElMessage.success('规则已删除');
+    ElMessage.success(t('common.exportCenter.ruleDeleted'));
     loadRules();
   } catch (e) {
     console.error('[ExportCenter] delete', e);
@@ -359,7 +361,7 @@ async function confirmRun() {
     try {
       runtimeParams = JSON.parse(runtimeParamsJson.value);
     } catch (e) {
-      ElMessage.error('参数 JSON 解析失败: ' + (e as Error).message);
+      ElMessage.error(t('common.exportCenter.paramsParseError', { message: (e as Error).message }));
       return;
     }
   }
@@ -371,9 +373,9 @@ async function confirmRun() {
       // Sync 模式: 直接 download base64
       const blob = base64ToBlob(result.fileBase64);
       triggerDownload(blob, result.filename || 'export.xlsx');
-      ElMessage.success(`导出完成 (${result.rowCount} 行)`);
+      ElMessage.success(t('common.exportCenter.exportDone', { count: result.rowCount }));
     } else if (result?.mode === 'ASYNC') {
-      ElMessage.info(`已入队. Job ID: ${result.jobId}. 在下方"最近异步任务"查看进度.`);
+      ElMessage.info(t('common.exportCenter.queuedInfo', { jobId: result.jobId }));
       loadJobs();
     }
     runOpen.value = false;

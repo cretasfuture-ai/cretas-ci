@@ -994,7 +994,7 @@ function compareCustomer(left: TableRow, right: TableRow): number {
 // ── Nuxt UI 版列表: 选项 / 列定义 / 排序 / 展开 / 勾选 ──────────────────────────────
 type SelectItem = { label: string; value: string };
 const lifecycleItems = computed<{ label: string; value: SalesOrderLifecycle }[]>(() =>
-  lifecycleTabs.map((tab) => ({ label: `${tab.label}（${lifecycleTabCount(tab.key)}）`, value: tab.key })),
+  lifecycleTabs.map((tab) => ({ label: `${tab.label} (${lifecycleTabCount(tab.key)})`, value: tab.key })),
 );
 const SHIPMENT_FILTER_ITEMS = computed<{ label: string; value: SalesOrderShipmentState }[]>(() => [
   { label: t('sales.orders_list.label_117c2289a030'), value: 'all' },

@@ -16,7 +16,17 @@
  *    「没发生」说成「一切良好」。
  */
 import { computed, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import { useDashboardFeedback } from './dashboardFeedback';
+import {
+  CompatAlert,
+  CompatCol,
+  CompatOption,
+  CompatRow,
+  CompatSelect,
+  CompatSkeleton,
+  CompatTable,
+  CompatTableColumn,
+} from '@/components/compat';
 import { fetchAiValueSummary, type AiValueSummary } from '@/api/aiValueSummary';
 import { useAuthStore } from '@/store/modules/auth';
 import DigitalEmployeeFrame from '@/components/workdesk/DigitalEmployeeFrame.vue';
@@ -26,6 +36,7 @@ const props = withDefaults(defineProps<{ digitalEmployee?: boolean; employeePath
 });
 
 const authStore = useAuthStore();
+const { notify } = useDashboardFeedback();
 
 const loading = ref(false);
 const loadError = ref<string | null>(null);
@@ -70,7 +81,7 @@ async function load() {
     // 加载失败不得渲染成 0 —— 那等于把「查不到」说成「什么都没发生」。
     summary.value = null;
     loadError.value = error instanceof Error ? error.message : '加载失败';
-    ElMessage.error(loadError.value);
+    notify.error(loadError.value);
   } finally {
     if (isCurrent()) loading.value = false;
   }
@@ -81,22 +92,24 @@ watch([() => `${authStore.factoryId || ''}:${authStore.user?.id || ''}:${authSto
 
 <template>
   <DigitalEmployeeFrame :enabled="digitalEmployee" role="ai-value" :busy="loading" :error="loadError || ''" :factory-id="authStore.factoryId || ''" :factory-name="authStore.factoryName" :paths="employeePaths" :can-write="false">
-  <div class="ai-value-summary" v-loading="loading">
+  <div class="ai-value-summary" :aria-busy="loading">
     <div class="header">
       <h2>使用情况与预警处理</h2>
-      <el-select v-model="days" style="width: 140px" @change="load">
-        <el-option
+      <CompatSelect v-model="days" style="width: 140px" @change="load">
+        <CompatOption
           v-for="opt in dayOptions"
           :key="opt.value"
           :label="opt.label"
           :value="opt.value"
         />
-      </el-select>
+      </CompatSelect>
     </div>
 
+    <CompatSkeleton v-if="loading && !summary && !loadError" :rows="4" />
+
     <!-- 失败：明确报错，绝不退化成一片 0 -->
-    <el-alert
-      v-if="loadError"
+    <CompatAlert
+      v-else-if="loadError"
       type="error"
       show-icon
       :closable="false"
@@ -106,7 +119,7 @@ watch([() => `${authStore.factoryId || ''}:${authStore.user?.id || ''}:${authSto
 
     <template v-else-if="summary">
       <!-- 真的什么都没发生：明说，并给下一步，而不是画空图表 -->
-      <el-alert
+      <CompatAlert
         v-if="isGenuinelyEmpty"
         type="info"
         show-icon
@@ -115,43 +128,43 @@ watch([() => `${authStore.factoryId || ''}:${authStore.user?.id || ''}:${authSto
         description="这不是故障：系统在正常运行，只是没有人向它提过问题，也没有触发过预警。想让它有内容，先在任意页面用一次 AI 问答。"
       />
 
-      <el-row :gutter="16" class="cards">
-        <el-col :span="8">
-          <el-card shadow="never">
+      <CompatRow :gutter="16" class="cards">
+        <CompatCol :span="8">
+          <UCard>
             <div class="label">AI 被调用</div>
             <div class="value">{{ summary.aiCalls }}<span class="unit">次</span></div>
-          </el-card>
-        </el-col>
-        <el-col :span="8">
-          <el-card shadow="never">
+          </UCard>
+        </CompatCol>
+        <CompatCol :span="8">
+          <UCard>
             <div class="label">消耗 token</div>
             <div class="value">{{ summary.totalTokens }}</div>
             <!-- 这行是刻意的：说明为什么这里没有「元」 -->
             <div class="note">{{ summary.costUnavailableReason }}</div>
-          </el-card>
-        </el-col>
-        <el-col :span="8">
-          <el-card shadow="never">
+          </UCard>
+        </CompatCol>
+        <CompatCol :span="8">
+          <UCard>
             <div class="label">触发预警</div>
             <div class="value">{{ summary.alertsTotal }}<span class="unit">条</span></div>
             <div class="note">
               已确认 {{ statusCount('ACKNOWLEDGED') }} · 已解决 {{ statusCount('RESOLVED') }} ·
               仍敞开 {{ statusCount('OPEN') }}
             </div>
-          </el-card>
-        </el-col>
-      </el-row>
+          </UCard>
+        </CompatCol>
+      </CompatRow>
 
-      <el-card v-if="summary.alertDetails.length" shadow="never" class="detail">
+      <UCard v-if="summary.alertDetails.length" class="detail">
         <template #header>预警明细（可核对到具体批次）</template>
-        <el-table :data="summary.alertDetails" size="small">
-          <el-table-column prop="businessEntityType" label="对象类型" width="160" />
-          <el-table-column prop="businessEntityId" label="批次/单据号" width="180" />
-          <el-table-column prop="severity" label="级别" width="100" />
-          <el-table-column prop="status" label="状态" width="120" />
-          <el-table-column prop="message" label="说明" />
-        </el-table>
-      </el-card>
+        <CompatTable :data="summary.alertDetails" size="small">
+          <CompatTableColumn prop="businessEntityType" label="对象类型" width="160" />
+          <CompatTableColumn prop="businessEntityId" label="批次/单据号" width="180" />
+          <CompatTableColumn prop="severity" label="级别" width="100" />
+          <CompatTableColumn prop="status" label="状态" width="120" />
+          <CompatTableColumn prop="message" label="说明" />
+        </CompatTable>
+      </UCard>
     </template>
   </div>
   </DigitalEmployeeFrame>

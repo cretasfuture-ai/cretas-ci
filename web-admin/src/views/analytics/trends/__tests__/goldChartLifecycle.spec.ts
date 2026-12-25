@@ -26,7 +26,15 @@ vi.mock('@/api/request', () => ({ get: vi.fn(async () => ({ data: {} })) }));
 vi.mock('@/api/smartbi/dataRange', () => ({ getGoldDataRange: vi.fn(async () => null) }));
 vi.mock('@/api/smartbi/gold', () => ({ getDailyTrend }));
 vi.mock('@/api/smartbi/common', () => ({ PYTHON_LLM_TIMEOUT_MS: 1000, pythonFetch: vi.fn(async () => ({})) }));
-vi.mock('element-plus', () => ({ ElMessage: { error: vi.fn() } }));
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
+vi.mock('@/views/analytics/analyticsFeedback', () => ({
+  useAnalyticsFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/views/smart-bi/components/ChartInsight.vue', () => ({ default: {} }));
 
 let page: VueWrapper | undefined;
@@ -41,12 +49,14 @@ async function render(amountsHidden = false) {
     global: {
       directives: { loading: () => undefined },
       stubs: {
+        ...nuxtPilotStubs,
         CapabilityGate: { setup: () => ({ gateOpen }), template: '<slot v-if="gateOpen" />' },
         ChartInsight: true, UnlockMoreCTA: true,
         ElCard: { template: '<section><slot name="header" /><slot /></section>' },
         ElRow: { template: '<div><slot /></div>' }, ElCol: { template: '<div><slot /></div>' },
         ElButton: true, ElEmpty: true, ElIcon: true, ElOption: true, ElRadioButton: true,
         ElRadioGroup: { template: `<button id="avg" @click="$emit('update:modelValue', 'avg'); $emit('change', 'avg')" />` },
+        CompatRadioGroup: { template: `<button id="avg" @click="$emit('update:modelValue', 'avg'); $emit('change', 'avg')" />` },
         ElSelect: true, ElTag: true,
       },
     },

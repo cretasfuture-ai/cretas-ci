@@ -2,7 +2,7 @@ import { reactive, defineComponent } from 'vue';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { flushPromises, mount } from '@vue/test-utils';
-import ElementPlus, { ElMessage } from 'element-plus';
+import ElementPlus from 'element-plus';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
@@ -13,9 +13,18 @@ const { api, message } = vi.hoisted(() => ({
 const auth = reactive({ factoryId: 'F001', user: { id: 41 }, factoryName: '测试企业' });
 let FinanceManagerWorkdesk: typeof import('../FinanceManagerWorkdesk.vue')['default'];
 vi.mock('@/api/request', () => ({ default: api }));
-vi.mock('element-plus', async importOriginal => ({
-  ...await importOriginal<typeof import('element-plus')>(),
-  ElMessage: message,
+vi.mock('@/views/workdesk/workdeskFeedback', () => ({
+  useWorkdeskFeedback: () => ({
+    notify: Object.assign(message, {
+      success: (input: string | Record<string, unknown>) => message(typeof input === 'string' ? { type: 'success', message: input } : { ...input, type: 'success' }),
+      error: (input: string | Record<string, unknown>) => message(typeof input === 'string' ? { type: 'error', message: input } : { ...input, type: 'error' }),
+      warning: (input: string | Record<string, unknown>) => message(typeof input === 'string' ? { type: 'warning', message: input } : { ...input, type: 'warning' }),
+      info: (input: string | Record<string, unknown>) => message(typeof input === 'string' ? { type: 'info', message: input } : { ...input, type: 'info' }),
+    }),
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
 }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }), useRoute: () => ({ query: {} }) }));
@@ -170,7 +179,7 @@ describe('FinanceManager digital specialist', () => {
   }
 
   it('previews first and does not execute or confirm until the user clicks confirm', async () => {
-    api.post.mockReset(); vi.mocked(ElMessage).mockClear();
+    api.post.mockReset(); vi.mocked(message).mockClear();
     const { wrapper, calls } = await approveFlow(PREVIEW_OK, CONFIRM_OK, 1);
     expect(calls).toHaveLength(1);
     expect(calls[0][0]).toBe('/F001/ai-intents/execute');
@@ -180,24 +189,24 @@ describe('FinanceManager digital specialist', () => {
     });
     expect(JSON.stringify(calls[0][1])).not.toContain('confirmed');
     expect(wrapper.find('[data-testid="approval-preview-panel"]').exists()).toBe(true);
-    expect(ElMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'success' }));
+    expect(message).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'success' }));
     wrapper.unmount();
   });
 
   it('runs preview then confirm in order and shows success only on a matching SUCCESS echo', async () => {
-    api.post.mockReset(); vi.mocked(ElMessage).mockClear();
+    api.post.mockReset(); vi.mocked(message).mockClear();
     const { wrapper, calls } = await approveFlow(PREVIEW_OK, CONFIRM_OK);
     expect(calls.map(([path]) => path)).toEqual(['/F001/ai-intents/execute', '/F001/ai-intents/confirm']);
     expect(calls[1][2]).toMatchObject({ headers: { 'X-Cretas-Confirmation-Token': 'tok-1' } });
     expect(calls[1][1]).toMatchObject({ commandDigest: 'dig-1', expiresAt: '2099-01-01T00:00:00Z' });
-    expect(ElMessage).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'success', message: expect.stringContaining('审批已提交') }));
+    expect(message).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'success', message: expect.stringContaining('审批已提交') }));
     const pending = api.post.mock.calls.filter(([, body]) => body.intentCode === 'APPROVAL_PENDING_QUERY').length;
     expect(pending).toBe(2);
     wrapper.unmount();
   });
 
   it('shows the backend detail sentence (document and node) in the preview panel', async () => {
-    api.post.mockReset(); vi.mocked(ElMessage).mockClear();
+    api.post.mockReset(); vi.mocked(message).mockClear();
     const { wrapper } = await approveFlow(PREVIEW_OK, CONFIRM_OK, 1);
     const panel = wrapper.get('[data-testid="approval-preview-panel"]').text();
     expect(panel).toContain('将批准采购订单 PO-1 的「财务审批」节点');
@@ -206,44 +215,44 @@ describe('FinanceManager digital specialist', () => {
   });
 
   it('rejects a preview that echoes another document, and never reaches confirm', async () => {
-    api.post.mockReset(); vi.mocked(ElMessage).mockClear();
+    api.post.mockReset(); vi.mocked(message).mockClear();
     const { wrapper, calls } = await approveFlow(previewOf('WF-OTHER', 'APPROVE', '别的单据'), CONFIRM_OK);
     expect(calls.filter(([path]) => path.endsWith('/ai-intents/confirm'))).toHaveLength(0);
     expect(wrapper.find('[data-testid="approval-preview-panel"]').exists()).toBe(false);
-    expect(ElMessage).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('不一致') }));
+    expect(message).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('不一致') }));
     wrapper.unmount();
   });
 
   it('rejects a preview that echoes another action', async () => {
-    api.post.mockReset(); vi.mocked(ElMessage).mockClear();
+    api.post.mockReset(); vi.mocked(message).mockClear();
     const { wrapper, calls } = await approveFlow(previewOf('WF-1', 'REJECT', '驳回'), CONFIRM_OK);
     expect(calls.filter(([path]) => path.endsWith('/ai-intents/confirm'))).toHaveLength(0);
-    expect(ElMessage).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('不一致') }));
+    expect(message).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('不一致') }));
     wrapper.unmount();
   });
 
   it('REJECT also goes through preview then confirm', async () => {
-    api.post.mockReset(); vi.mocked(ElMessage).mockClear();
+    api.post.mockReset(); vi.mocked(message).mockClear();
     const { wrapper, calls } = await approveFlow(
       previewOf('WF-1', 'REJECT', '将驳回采购订单 PO-1'),
       { status: 'SUCCESS', message: '已驳回', resultData: { instanceId: 'WF-1', action: 'REJECT' } },
       2, { reject: true });
     expect(calls.map(([path]) => path)).toEqual(['/F001/ai-intents/execute', '/F001/ai-intents/confirm']);
     expect(calls[0][1]).toMatchObject({ previewOnly: true, context: { instanceId: 'WF-1', action: 'REJECT', expectedNodeId: 'node-fin' } });
-    expect(ElMessage).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'success', message: expect.stringContaining('已驳回') }));
+    expect(message).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'success', message: expect.stringContaining('已驳回') }));
     wrapper.unmount();
   });
 
   it('refuses locally without any request when the pending item has no node id', async () => {
-    api.post.mockReset(); vi.mocked(ElMessage).mockClear();
+    api.post.mockReset(); vi.mocked(message).mockClear();
     const { wrapper, calls } = await approveFlow(PREVIEW_OK, CONFIRM_OK, 1, { items: [{ ...ITEM_1, currentNodeId: undefined }] });
     expect(calls).toHaveLength(0);
-    expect(ElMessage).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('缺少当前审批节点') }));
+    expect(message).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('缺少当前审批节点') }));
     wrapper.unmount();
   });
 
   it('drops a late preview of document A after the dialog was closed and reopened for document B', async () => {
-    api.post.mockReset(); vi.mocked(ElMessage).mockClear();
+    api.post.mockReset(); vi.mocked(message).mockClear();
     let resolveA: (v: { data: Record<string, unknown> }) => void = () => {};
     const { wrapper, calls, vm } = await approveFlow(
       () => new Promise(resolve => { resolveA = resolve; }), CONFIRM_OK, 1, { items: [ITEM_1, ITEM_2], settle: false });
@@ -268,11 +277,11 @@ describe('FinanceManager digital specialist', () => {
     { name: 'confirm WRITE_CONFIRM_REQUIRED', preview: PREVIEW_OK, confirm: { status: 'WRITE_CONFIRM_REQUIRED', message: '确认令牌已失效' }, text: '确认令牌已失效', confirmCalls: 1 },
     { name: 'confirm echo mismatch', preview: PREVIEW_OK, confirm: { status: 'SUCCESS', message: '审批已提交', resultData: { instanceId: 'WF-OTHER', action: 'APPROVE' } }, text: '未收到这张单据的审批结果', confirmCalls: 1 },
   ])('shows the real reason and no success for $name', async ({ preview, confirm, text, confirmCalls }) => {
-    api.post.mockReset(); vi.mocked(ElMessage).mockClear();
+    api.post.mockReset(); vi.mocked(message).mockClear();
     const { wrapper, calls } = await approveFlow(preview, confirm);
     expect(calls.filter(([path]) => path.endsWith('/ai-intents/confirm'))).toHaveLength(confirmCalls);
-    expect(ElMessage).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining(text), duration: 0 }));
-    expect(ElMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'success' }));
+    expect(message).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining(text), duration: 0 }));
+    expect(message).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'success' }));
     wrapper.unmount();
   });
 

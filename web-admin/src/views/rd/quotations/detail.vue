@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { CompatAlert, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatForm, CompatFormItem, CompatInputNumber, CompatOption, CompatSelect, CompatTag, CompatText } from '@/components/compat';
-import { useCompatMessages } from '@/components/compat/messages';
-const { ElMessage, ElMessageBox } = useCompatMessages();
+import { CompatAlert, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatForm, CompatFormItem, CompatInputNumber, CompatOption, CompatSelect, CompatSkeleton, CompatTag, CompatText } from '@/components/compat';
+import { useRdFeedback } from '../rdFeedback';
+const { notify } = useRdFeedback();
 
 /**
  * SP10: 报价任务详情/表单
@@ -96,7 +96,7 @@ function openSubmitDialog() {
 async function handleSubmitQuotation() {
   const { suggestedPrice } = submitForm.value;
   if (!suggestedPrice) {
-    ElMessage.warning('请填写建议售价');
+    notify.warning('请填写建议售价');
     return;
   }
   submitting.value = true;
@@ -117,11 +117,11 @@ async function handleSubmitQuotation() {
     }
     const res = await post(`/${factoryId.value}/rd/quotations/${taskId.value}/submit`, payload);
     if (res.success !== false) {
-      ElMessage.success('预报价已提交');
+      notify.success('预报价已提交');
       submitDialogVisible.value = false;
       await loadTask();
     } else {
-      ElMessage({ message: res.message || '提交失败', type: 'error', duration: 0, showClose: true });
+      notify.error({ message: res.message || '提交失败', duration: 0, showClose: true });
     }
   } catch { /* interceptor */ }
   finally { submitting.value = false; }
@@ -137,8 +137,9 @@ function goMidQuote() {
 </script>
 
 <template>
-  <div class="page-wrapper" v-loading="loading">
-    <UCard >
+  <div class="page-wrapper" :aria-busy="loading">
+    <CompatSkeleton v-if="loading && !task" :rows="4" />
+    <UCard v-else>
       <template #header>
         <div style="display:flex;justify-content:space-between;align-items:center">
           <div style="display:flex;align-items:center;gap:12px">

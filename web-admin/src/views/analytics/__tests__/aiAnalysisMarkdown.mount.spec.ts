@@ -1,10 +1,20 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AlertDashboard from '../AlertDashboard.vue';
 import ProductionAnalysis from '@/views/smart-bi/ProductionAnalysis.vue';
 import FinancialDashboardPBI from '@/views/smart-bi/FinancialDashboardPBI.vue';
+
+vi.mock('@/views/analytics/analyticsFeedback', () => ({
+  useAnalyticsFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 const h = vi.hoisted(() => ({ get: vi.fn(), batchGenerate: vi.fn(), analyzeChart: vi.fn() }));
 vi.mock('@/views/production/productionFeedback', () => ({

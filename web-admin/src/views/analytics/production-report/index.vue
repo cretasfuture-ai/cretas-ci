@@ -3,8 +3,19 @@ import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
 import echarts from '@/utils/echarts';
-import { ElMessage } from 'element-plus';
-import { FullScreen, Refresh } from '@element-plus/icons-vue';
+import { useAnalyticsFeedback } from '../analyticsFeedback';
+import {
+  CompatBreadcrumb,
+  CompatBreadcrumbItem,
+  CompatButton,
+  CompatCol,
+  CompatDatePicker,
+  CompatOption,
+  CompatRow,
+  CompatSelect,
+  CompatSkeleton,
+  CompatTag,
+} from '@/components/compat';
 import { useChartInsight } from '@/composables/useChartInsight';
 import ChartInsight from '@/views/smart-bi/components/ChartInsight.vue';
 import ListEmptyExplain from '@/components/common/ListEmptyExplain.vue';
@@ -23,6 +34,7 @@ interface ProductionData {
 
 const authStore = useAuthStore();
 const factoryId = computed(() => authStore.factoryId);
+const { notify } = useAnalyticsFeedback();
 
 const loading = ref(false);
 const isFullscreen = ref(false);
@@ -168,7 +180,7 @@ async function loadProductionData(opts: { fallback?: boolean } = {}) {
     productionData.value = [];
     shownWindow.value = null;
     loadError.value = loadErrorText(error, '加载生产数据失败');
-    ElMessage.error('加载生产数据失败，请重试');
+    notify.error('加载生产数据失败，请重试');
   } finally {
     loading.value = false;
     productionLoaded.value = true;
@@ -346,26 +358,26 @@ function handleRefresh() {
   <div class="production-report-page" :class="{ 'fullscreen-mode': isFullscreen }">
     <div class="page-header">
       <div class="header-left">
-        <el-breadcrumb separator="/">
-          <el-breadcrumb-item :to="{ path: '/analytics' }">数据分析</el-breadcrumb-item>
-          <el-breadcrumb-item>生产报表</el-breadcrumb-item>
-        </el-breadcrumb>
+        <CompatBreadcrumb separator="/">
+          <CompatBreadcrumbItem :to="{ path: '/analytics' }">数据分析</CompatBreadcrumbItem>
+          <CompatBreadcrumbItem>生产报表</CompatBreadcrumbItem>
+        </CompatBreadcrumb>
         <h1>车间实时生产报表</h1>
       </div>
       <div class="header-right">
-        <el-select
+        <CompatSelect
           v-model="selectedPeriod"
           style="width: 120px; margin-right: 12px;"
           @change="handlePeriodChange"
         >
-          <el-option
+          <CompatOption
             v-for="opt in periodOptions"
             :key="opt.value"
             :label="opt.label"
             :value="opt.value"
           />
-        </el-select>
-        <el-date-picker
+        </CompatSelect>
+        <CompatDatePicker
           v-if="selectedPeriod === 'custom'"
           v-model="customDateRange"
           type="daterange"
@@ -375,24 +387,22 @@ function handleRefresh() {
           style="width: 240px; margin-right: 12px;"
           @change="handleDateRangeChange"
         />
-        <el-button type="primary" @click="handleRefresh">
-          <el-icon style="margin-right: 4px;"><Refresh /></el-icon>
-          刷新
-        </el-button>
-        <el-button :icon="FullScreen" @click="toggleFullscreen" style="margin-left: 8px;">
+        <CompatButton type="primary" icon="i-lucide-refresh-cw" @click="handleRefresh">刷新</CompatButton>
+        <CompatButton icon="i-lucide-maximize-2" @click="toggleFullscreen" style="margin-left: 8px;">
           {{ isFullscreen ? '退出全屏' : '全屏投影' }}
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
-    <div class="charts-container" v-loading="loading">
-      <el-card class="chart-card">
+    <div class="charts-container" :aria-busy="loading">
+      <CompatSkeleton v-if="loading && !productionData.length" :rows="4" class="mb-4" />
+      <UCard class="chart-card">
         <template #header>
           <div class="card-header">
             <span>产品生产统计</span>
-            <el-tag type="info" size="small">
+            <CompatTag type="info" size="small">
               共 {{ productionData.length }} 种产品
-            </el-tag>
+            </CompatTag>
           </div>
         </template>
         <DateWindowFallbackNotice :notice="windowNotice" :fell-back="windowFellBack" @restore="loadProductionData({ fallback: false })" />
@@ -408,39 +418,39 @@ function handleRefresh() {
         <div v-else id="production-bar-chart" class="chart"></div>
         <!-- U6: useChartInsight — RANKING insight on production quantities -->
         <ChartInsight :insight="productionInsight" :loading="productionInsightLoading" depth="detailed" />
-      </el-card>
+      </UCard>
 
       <!-- 数据汇总卡片 -->
-      <el-row :gutter="16" style="margin-top: 16px;">
-        <el-col :span="8">
-          <el-card class="summary-card">
+      <CompatRow :gutter="16" style="margin-top: 16px;">
+        <CompatCol :span="8">
+          <UCard class="summary-card">
             <div class="summary-item">
               <div class="summary-label">产品种类</div>
               <div class="summary-value">{{ productionData.length }}</div>
             </div>
-          </el-card>
-        </el-col>
-        <el-col :span="8">
-          <el-card class="summary-card">
+          </UCard>
+        </CompatCol>
+        <CompatCol :span="8">
+          <UCard class="summary-card">
             <div class="summary-item">
               <div class="summary-label">总产量</div>
               <div class="summary-value">
                 {{ productionData.reduce((sum, d) => sum + d.totalQuantity, 0).toLocaleString() }}
               </div>
             </div>
-          </el-card>
-        </el-col>
-        <el-col :span="8">
-          <el-card class="summary-card">
+          </UCard>
+        </CompatCol>
+        <CompatCol :span="8">
+          <UCard class="summary-card">
             <div class="summary-item">
               <div class="summary-label">最高产量产品</div>
               <div class="summary-value highlight">
                 {{ productionData[0]?.productName || '-' }}
               </div>
             </div>
-          </el-card>
-        </el-col>
-      </el-row>
+          </UCard>
+        </CompatCol>
+      </CompatRow>
     </div>
   </div>
 </template>
@@ -517,7 +527,7 @@ function handleRefresh() {
 
     .summary-label {
       font-size: 14px;
-      color: #909399;
+      color: var(--cs-muted);
       margin-bottom: 8px;
     }
 

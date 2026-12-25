@@ -22,6 +22,14 @@ const apiGet = vi.fn();
 
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006' }) }));
 vi.mock('@/api/request', () => ({ get: (...args: unknown[]) => apiGet(...args) }));
+vi.mock('@/views/dashboard/dashboardFeedback', () => ({
+  useDashboardFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 import ProductionProgressWall from '../production-progress.vue';
 

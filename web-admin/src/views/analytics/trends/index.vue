@@ -4,7 +4,23 @@ import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
-import { ElMessage } from 'element-plus';
+import { useAnalyticsFeedback } from '../analyticsFeedback';
+import {
+  CompatAlert,
+  CompatBreadcrumb,
+  CompatBreadcrumbItem,
+  CompatButton,
+  CompatCol,
+  CompatEmpty,
+  CompatLink,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatRow,
+  CompatSelect,
+  CompatSkeleton,
+  CompatTag,
+} from '@/components/compat';
 import echarts from '@/utils/echarts';
 import { pythonFetch, PYTHON_LLM_TIMEOUT_MS } from '@/api/smartbi/common';
 import { buildFactoryTrendSeries } from './factoryTrendSeries';
@@ -29,6 +45,7 @@ import { i18n } from '@/i18n';
 import { I18nT } from 'vue-i18n';
 
 const { t } = i18n.global;
+const { notify } = useAnalyticsFeedback();
 
 const { fetchCapability } = useCapability();
 
@@ -609,11 +626,11 @@ async function loadTrendData() {
       trendData.value = response.data;
       updateCharts();
     } else if (response.success === false) {
-      ElMessage.error(response.message || t('common.trends.loadError'));
+      notify.error(response.message || t('common.trends.loadError'));
     }
   } catch (error) {
     console.error('加载趋势数据失败:', error);
-    ElMessage.error(t('common.trends.retry'));
+    notify.error(t('common.trends.retry'));
   } finally {
     loading.value = false;
   }
@@ -789,21 +806,21 @@ onUnmounted(() => {
   <div class="trends-page">
     <div class="page-header">
       <div class="header-left">
-        <el-breadcrumb separator="/">
-          <el-breadcrumb-item :to="{ path: '/analytics' }">{{ t('nav.menu.data_analytics') }}</el-breadcrumb-item>
-          <el-breadcrumb-item>{{ t('common.analyticsHome.trendTitle') }}</el-breadcrumb-item>
-        </el-breadcrumb>
+        <CompatBreadcrumb separator="/">
+          <CompatBreadcrumbItem :to="{ path: '/analytics' }">{{ t('nav.menu.data_analytics') }}</CompatBreadcrumbItem>
+          <CompatBreadcrumbItem>{{ t('common.analyticsHome.trendTitle') }}</CompatBreadcrumbItem>
+        </CompatBreadcrumb>
         <h1>{{ t('common.analyticsHome.trendTitle') }}</h1>
       </div>
       <div class="header-right">
-        <el-select v-model="selectedPeriod" style="width: 160px; margin-right: 12px;">
-          <el-option v-for="opt in periodOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-        </el-select>
-        <el-button type="primary" @click="handleRefresh">{{ t('common.templateGrid.refresh') }}</el-button>
+        <CompatSelect v-model="selectedPeriod" style="width: 160px; margin-right: 12px;">
+          <CompatOption v-for="opt in periodOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+        </CompatSelect>
+        <CompatButton type="primary" @click="handleRefresh">{{ t('common.templateGrid.refresh') }}</CompatButton>
       </div>
     </div>
 
-    <el-alert
+    <CompatAlert
       v-if="isEmptyAll && !goldTrend && !isRestaurantTenant"
       type="info"
       :closable="false"
@@ -813,14 +830,14 @@ onUnmounted(() => {
       <template #title>
         <I18nT keypath="common.trends.empty" :i18n="i18n.global">
           <template #batches>
-            <el-link type="primary" href="/production/batches" underline="never">{{ t('common.trends.batches') }}</el-link>
+            <CompatLink type="primary" href="/production/batches" underline="never">{{ t('common.trends.batches') }}</CompatLink>
           </template>
           <template #query>
-            <el-link type="primary" href="/smart-bi/query" underline="never">{{ t('common.trends.query') }}</el-link>
+            <CompatLink type="primary" href="/smart-bi/query" underline="never">{{ t('common.trends.query') }}</CompatLink>
           </template>
         </I18nT>
       </template>
-    </el-alert>
+    </CompatAlert>
 
     <!-- WS4b #12: restaurant tenants' MAIN trend = gold /trend-bundle (all
          history). Monthly (or daily fallback) revenue line + weekday/weekend
@@ -830,81 +847,81 @@ onUnmounted(() => {
          price-view metric → gate on canViewPrice (non-price roles get RBAC
          -nulled revenue from the backend, so an all-zero chart would mislead). -->
     <template v-if="isRestaurantTenant && canViewPrice">
-      <el-card
+      <UCard
         v-show="goldBundle"
         class="chart-card gold-trend-card"
         style="margin-bottom: 16px; border-top: 3px solid #67C23A;"
-        v-loading="goldBundleLoading"
+        :aria-busy="goldBundleLoading"
       >
         <template #header>
           <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; flex-wrap: wrap;">
             <span>{{ t('common.trends.pos') }}</span>
-            <el-tag size="small" type="success">Gold · trend_bundle</el-tag>
-            <el-tag v-if="goldBundle" size="small" type="info" effect="plain">
+            <CompatTag size="small" type="success">Gold · trend_bundle</CompatTag>
+            <CompatTag v-if="goldBundle" size="small" type="info" effect="plain">
               {{ goldBundle.granularity === 'monthly' ? t('common.trends.monthlyGroup') : t('common.trends.dailyGroup') }} · {{ t('common.bizHub.indicator.periodAll') }}
-            </el-tag>
-            <span v-if="goldBundle" style="color: #909399; font-size: 12px; margin-left: auto;">
+            </CompatTag>
+            <span v-if="goldBundle" style="color: var(--cs-muted); font-size: 12px; margin-left: auto;">
               {{ goldBundle.granularity === 'monthly'
                 ? t('common.trends.months', { count: goldBundle.pointCount })
                 : t('common.trends.days', { count: goldBundle.pointCount }) }}
             </span>
           </div>
         </template>
-        <el-row :gutter="16">
-          <el-col :span="goldBundle && goldBundle.weekdayWeekend ? 16 : 24">
+        <CompatRow :gutter="16">
+          <CompatCol :span="goldBundle && goldBundle.weekdayWeekend ? 16 : 24">
             <div id="gold-bundle-revenue-chart" class="chart" style="height: 320px;"></div>
             <ChartInsight :insight="goldBundleRevInsight" :loading="goldBundleRevInsightLoading" depth="concise" />
-          </el-col>
-          <el-col v-if="goldBundle && goldBundle.weekdayWeekend" :span="8">
+          </CompatCol>
+          <CompatCol v-if="goldBundle && goldBundle.weekdayWeekend" :span="8">
             <div id="gold-bundle-ww-chart" class="chart" style="height: 320px;"></div>
             <ChartInsight :insight="goldBundleWwInsight" :loading="goldBundleWwInsightLoading" depth="concise" />
-          </el-col>
-        </el-row>
-      </el-card>
+          </CompatCol>
+        </CompatRow>
+      </UCard>
 
       <!-- Honest empty: gold returned no usable revenue data. -->
-      <el-card
+      <UCard
         v-show="!goldBundle && !goldBundleLoading"
         class="chart-card"
         style="margin-bottom: 16px;"
       >
-        <el-empty v-if="goldAmountsHidden" :image-size="80" :description="i18n.global.t('common.dashboard.amountsHidden')" />
-        <el-empty v-else :image-size="80">
+        <CompatEmpty v-if="goldAmountsHidden" :image-size="80" :description="i18n.global.t('common.dashboard.amountsHidden')" />
+        <CompatEmpty v-else :image-size="80">
           <template #description>
             <p style="margin: 0 0 8px;">{{ t('common.trends.noPos') }}</p>
-            <p style="margin: 0; color: #909399; font-size: 13px;">
+            <p style="margin: 0; color: var(--cs-muted); font-size: 13px;">
               <I18nT keypath="common.trends.uploadHint" :i18n="i18n.global">
                 <template #upload>
-                  <el-link type="primary" href="/smart-bi/upload" underline="never">{{ t('common.trends.upload') }}</el-link>
+                  <CompatLink type="primary" href="/smart-bi/upload" underline="never">{{ t('common.trends.upload') }}</CompatLink>
                 </template>
               </I18nT>
             </p>
           </template>
-        </el-empty>
-      </el-card>
+        </CompatEmpty>
+      </UCard>
     </template>
 
     <!-- v1.2 Week 9 Gold flip: POS revenue+orders trend for restaurant tenants.
          Restaurant tenants force-render (gold needs no upload-capability check);
          factory tenants keep the capability gate. -->
     <CapabilityGate v-if="canViewPrice" card-id="trends_monthly" :requires="['date', 'net_amount']" :force="isRestaurantTenant">
-    <el-card v-show="goldTrend" class="chart-card gold-trend-card" style="margin-bottom: 16px; border-top: 3px solid #67C23A;">
+    <UCard v-show="goldTrend" class="chart-card gold-trend-card" style="margin-bottom: 16px; border-top: 3px solid #67C23A;">
       <template #header>
         <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; flex-wrap: wrap;">
           <span>{{ t('common.trends.details') }}</span>
-          <el-tag size="small" type="success">Gold · daily_trend</el-tag>
-          <el-tag v-if="trendGranularity === 'weekly'" size="small" type="info" effect="plain"
-                  :title="t('common.trends.weeklyHint')">{{ t('common.trends.weeklyGroup') }}</el-tag>
-          <el-tag v-else-if="trendGranularity === 'monthly'" size="small" type="info" effect="plain"
-                  :title="t('common.trends.monthlyHint')">{{ t('common.trends.monthlyGroup') }}</el-tag>
-          <el-tag v-if="goldTrendFallbackLabel" size="small" type="warning" effect="plain">
+          <CompatTag size="small" type="success">Gold · daily_trend</CompatTag>
+          <CompatTag v-if="trendGranularity === 'weekly'" size="small" type="info" effect="plain"
+                  :title="t('common.trends.weeklyHint')">{{ t('common.trends.weeklyGroup') }}</CompatTag>
+          <CompatTag v-else-if="trendGranularity === 'monthly'" size="small" type="info" effect="plain"
+                  :title="t('common.trends.monthlyHint')">{{ t('common.trends.monthlyGroup') }}</CompatTag>
+          <CompatTag v-if="goldTrendFallbackLabel" size="small" type="warning" effect="plain">
             {{ t('common.trends.fallback', { period: selectedPeriodLabel, range: goldTrendFallbackLabel }) }}
-          </el-tag>
-          <el-radio-group v-if="!goldDailyAmountsHidden" v-model="trendSecondMetric" size="small" @change="onTrendMetricChange" style="margin-left: auto;">
-            <el-radio-button value="bills">{{ t('common.trends.orders') }}</el-radio-button>
-            <el-radio-button value="avg">{{ t('common.trends.average') }}</el-radio-button>
-          </el-radio-group>
-          <span v-if="goldTrend" style="color: #909399; font-size: 12px;">
+          </CompatTag>
+          <CompatRadioGroup v-if="!goldDailyAmountsHidden" v-model="trendSecondMetric" size="small" @change="onTrendMetricChange" style="margin-left: auto;">
+            <CompatRadioButton value="bills">{{ t('common.trends.orders') }}</CompatRadioButton>
+            <CompatRadioButton value="avg">{{ t('common.trends.average') }}</CompatRadioButton>
+          </CompatRadioGroup>
+          <span v-if="goldTrend" style="color: var(--cs-muted); font-size: 12px;">
             {{ t('common.trends.days', { count: goldTrend.points.length }) }}
           </span>
         </div>
@@ -912,37 +929,38 @@ onUnmounted(() => {
       <p v-if="goldDailyAmountsHidden">{{ i18n.global.t('common.dashboard.amountsHidden') }}</p>
       <div v-show="!goldDailyAmountsHidden" ref="goldRevenueEl" id="gold-revenue-chart" class="chart" style="height: 320px;"></div>
       <ChartInsight v-if="!goldDailyAmountsHidden" :insight="goldRevInsight" :loading="goldRevInsightLoading" depth="concise" />
-    </el-card>
+    </UCard>
     </CapabilityGate>
 
     <!-- 餐饮租户不需要生产/质量/成本图 (P1-11) — 隐藏占屏的 0 值 chart -->
-    <div v-if="!isRestaurantTenant" class="charts-container" v-loading="loading">
-      <el-row :gutter="16">
-        <el-col :span="24">
-          <el-card class="chart-card">
-            <el-empty v-if="productionEmpty" :image-size="80" :description="i18n.global.t('common.bizHub.trend.emptyProduction')" />
+    <div v-if="!isRestaurantTenant" class="charts-container" :aria-busy="loading">
+      <CompatSkeleton v-if="loading && isEmptyAll" :rows="4" class="mb-4" />
+      <CompatRow :gutter="16">
+        <CompatCol :span="24">
+          <UCard class="chart-card">
+            <CompatEmpty v-if="productionEmpty" :image-size="80" :description="i18n.global.t('common.bizHub.trend.emptyProduction')" />
             <div v-show="!productionEmpty" id="production-chart" class="chart"></div>
             <ChartInsight :insight="productionInsight" :loading="productionInsightLoading" depth="concise" />
-          </el-card>
-        </el-col>
-      </el-row>
+          </UCard>
+        </CompatCol>
+      </CompatRow>
 
-      <el-row :gutter="16">
-        <el-col :span="canViewPrice ? 12 : 24">
-          <el-card class="chart-card">
-            <el-empty v-if="qualityEmpty" :image-size="80" :description="i18n.global.t('common.bizHub.trend.emptyQuality')" />
+      <CompatRow :gutter="16">
+        <CompatCol :span="canViewPrice ? 12 : 24">
+          <UCard class="chart-card">
+            <CompatEmpty v-if="qualityEmpty" :image-size="80" :description="i18n.global.t('common.bizHub.trend.emptyQuality')" />
             <div v-show="!qualityEmpty" id="quality-chart" class="chart"></div>
             <ChartInsight :insight="qualityInsight" :loading="qualityInsightLoading" depth="concise" />
-          </el-card>
-        </el-col>
-        <el-col v-if="canViewPrice" :span="12">
-          <el-card class="chart-card">
-            <el-empty v-if="costEmpty" :image-size="80" :description="i18n.global.t('common.bizHub.trend.emptyCost')" />
+          </UCard>
+        </CompatCol>
+        <CompatCol v-if="canViewPrice" :span="12">
+          <UCard class="chart-card">
+            <CompatEmpty v-if="costEmpty" :image-size="80" :description="i18n.global.t('common.bizHub.trend.emptyCost')" />
             <div v-show="!costEmpty" id="cost-chart" class="chart"></div>
             <ChartInsight :insight="costInsight" :loading="costInsightLoading" depth="concise" />
-          </el-card>
-        </el-col>
-      </el-row>
+          </UCard>
+        </CompatCol>
+      </CompatRow>
     </div>
 
     <!-- B484: 原来这里挂 TemplateGrid (page-key=trend) —「模板分析 · AI 自动为本次上传生成的 N 项分析」。
@@ -979,7 +997,7 @@ onUnmounted(() => {
 }
 
 .charts-container {
-  .el-row {
+  .compat-row {
     margin-bottom: 16px;
   }
 }

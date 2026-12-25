@@ -31,7 +31,15 @@ vi.mock('@/api/request', () => ({ get: vi.fn(async () => ({ data: {} })) }));
 vi.mock('@/api/smartbi/dataRange', () => ({ getGoldDataRange: vi.fn(async () => null) }));
 vi.mock('@/api/smartbi/gold', () => ({ getDailyTrend }));
 vi.mock('@/api/smartbi/common', () => ({ PYTHON_LLM_TIMEOUT_MS: 1000, pythonFetch: vi.fn(async () => ({})) }));
-vi.mock('element-plus', () => ({ ElMessage: { error: vi.fn() } }));
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
+vi.mock('@/views/analytics/analyticsFeedback', () => ({
+  useAnalyticsFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/views/smart-bi/components/ChartInsight.vue', () => ({ default: {} }));
 
 async function renderDailyChart(points: Array<{ date: string; revenue?: number | null; billCount: number; avgBillValue?: number | null }>) {
@@ -42,6 +50,7 @@ async function renderDailyChart(points: Array<{ date: string; revenue?: number |
     global: {
       directives: { loading: () => undefined },
       stubs: {
+        ...nuxtPilotStubs,
         ChartInsight: true, CapabilityGate: { template: '<slot />' }, UnlockMoreCTA: true,
         ElCard: { template: '<section><slot name="header" /><slot /></section>' },
         ElRow: { template: '<div><slot /></div>' }, ElCol: { template: '<div><slot /></div>' },

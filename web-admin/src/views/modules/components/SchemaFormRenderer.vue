@@ -5,7 +5,21 @@ import { useT } from '@/i18n-pilot/useT';
  * 根据 EffectiveModuleConfig 自动渲染表单字段
  */
 import { ref, computed, watch, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { useModulesFeedback } from '../modulesFeedback'
+import {
+  CompatButton,
+  CompatCollapse,
+  CompatCollapseItem,
+  CompatDatePicker,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatSwitch,
+} from '@/components/compat'
 import { useAuthStore } from '@/store/modules/auth'
 import { useConfigStore } from '@/store/modules/config'
 import type { EffectiveModuleConfig, EffectiveField, FieldGroup } from '@/types/config'
@@ -18,6 +32,7 @@ import AttachmentUploader from './AttachmentUploader.vue'
 import type { TableRow } from '@/types/api';
 
 const { t: localize } = useT();
+const { notify } = useModulesFeedback();
 
 const props = defineProps<{
   moduleCode: string
@@ -197,7 +212,7 @@ function handleSubmit() {
     if (field.required && !isReadonly(field)) {
       const val = formData.value[field.code]
       if (val === null || val === undefined || val === '') {
-        ElMessage.warning(localize('common.schemaformrenderer.text_b8cb2280fd71', { label: getLabel(field) }))
+        notify.warning(localize('common.schemaformrenderer.text_b8cb2280fd71', { label: getLabel(field) }))
         return
       }
     }
@@ -258,21 +273,21 @@ watch(
 
 <template>
   <div class="schema-form-renderer" v-if="config">
-    <el-form label-width="130px" label-position="right">
-      <el-collapse v-model="activeGroups">
-        <el-collapse-item
+    <CompatForm label-width="130px" label-position="right">
+      <CompatCollapse v-model="activeGroups">
+        <CompatCollapseItem
           v-for="group in groupedFields"
           :key="group.code"
           :title="group.label"
           :name="group.code"
         >
           <template v-for="field in group.fields" :key="field.code">
-            <el-form-item
+            <CompatFormItem
               :label="getLabel(field)"
               :required="field.required && !isReadonly(field)"
             >
               <!-- string -->
-              <el-input
+              <CompatInput
                 v-if="field.type === 'string' || field.type === 'text'"
                 v-model="formData[field.code]"
                 :disabled="isReadonly(field)"
@@ -280,7 +295,7 @@ watch(
               />
 
               <!-- textarea -->
-              <el-input
+              <CompatInput
                 v-else-if="field.type === 'textarea'"
                 v-model="formData[field.code]"
                 type="textarea"
@@ -290,7 +305,7 @@ watch(
               />
 
               <!-- decimal -->
-              <el-input-number
+              <CompatInputNumber
                 v-else-if="field.type === 'decimal'"
                 v-model="formData[field.code]"
                 :precision="(field.extra?.precision as number) ?? 2"
@@ -302,7 +317,7 @@ watch(
               />
 
               <!-- integer -->
-              <el-input-number
+              <CompatInputNumber
                 v-else-if="field.type === 'integer'"
                 v-model="formData[field.code]"
                 :precision="0"
@@ -314,14 +329,14 @@ watch(
               />
 
               <!-- boolean -->
-              <el-switch
+              <CompatSwitch
                 v-else-if="field.type === 'boolean'"
                 v-model="formData[field.code]"
                 :disabled="isReadonly(field)"
               />
 
               <!-- date -->
-              <el-date-picker
+              <CompatDatePicker
                 v-else-if="field.type === 'date'"
                 v-model="formData[field.code]"
                 type="date"
@@ -332,7 +347,7 @@ watch(
               />
 
               <!-- Round 4 Fix P1-11: datetime with minute precision -->
-              <el-date-picker
+              <CompatDatePicker
                 v-else-if="field.type === 'datetime'"
                 v-model="formData[field.code]"
                 type="datetime"
@@ -343,7 +358,7 @@ watch(
               />
 
               <!-- Round 4 Fix P1-11: textarea for long-form notes (longtext alias for textarea) -->
-              <el-input
+              <CompatInput
                 v-else-if="field.type === 'longtext'"
                 v-model="formData[field.code]"
                 type="textarea"
@@ -354,7 +369,7 @@ watch(
               />
 
               <!-- select -->
-              <el-select
+              <CompatSelect
                 v-else-if="field.type === 'select'"
                 v-model="formData[field.code]"
                 :disabled="isReadonly(field)"
@@ -362,13 +377,13 @@ watch(
                 clearable
                 style="width: 220px"
               >
-                <el-option
+                <CompatOption
                   v-for="opt in field.options"
                   :key="opt.value"
                   :label="opt.label"
                   :value="opt.value"
                 />
-              </el-select>
+              </CompatSelect>
 
               <!-- reference -->
               <ReferenceSelector
@@ -420,7 +435,7 @@ watch(
               />
 
               <!-- fallback -->
-              <el-input v-else v-model="formData[field.code]" :disabled="isReadonly(field)" />
+              <CompatInput v-else v-model="formData[field.code]" :disabled="isReadonly(field)" />
 
               <!-- computedWhen 动态计算显示 -->
               <span
@@ -429,23 +444,23 @@ watch(
               >
                 {{ computedValues[field.code] }}
               </span>
-            </el-form-item>
+            </CompatFormItem>
           </template>
-        </el-collapse-item>
-      </el-collapse>
+        </CompatCollapseItem>
+      </CompatCollapse>
 
       <!-- 底部按钮 -->
-      <el-form-item v-if="mode !== 'view'" style="margin-top: 24px">
-        <el-button type="primary" @click="handleSubmit">
+      <CompatFormItem v-if="mode !== 'view'" style="margin-top: 24px">
+        <CompatButton type="primary" @click="handleSubmit">
           {{ mode === 'create' ? localize('common.schemaformrenderer.text_cde2cd071d25') : localize('common.schemaformrenderer.text_a3030bf8f16d') }}
-        </el-button>
-        <el-button @click="emit('cancel')">{{ localize('common.schemaformrenderer.text_2cd0f3be8738') }}</el-button>
-      </el-form-item>
-    </el-form>
+        </CompatButton>
+        <CompatButton @click="emit('cancel')">{{ localize('common.schemaformrenderer.text_2cd0f3be8738') }}</CompatButton>
+      </CompatFormItem>
+    </CompatForm>
   </div>
 
-  <div v-else style="text-align: center; padding: 60px 0; color: #909399">
-    <el-icon :size="32" style="margin-bottom: 12px"><Loading /></el-icon>
+  <div v-else style="text-align: center; padding: 60px 0; color: var(--cs-muted)">
+    <CompatIcon icon="i-lucide-loader-circle" :size="32" class="animate-spin" style="margin-bottom: 12px" />
     <div>{{ localize('common.schemaformrenderer.text_e91619c7f703') }}</div>
   </div>
 </template>
@@ -461,7 +476,7 @@ watch(
 }
 .computed-display {
   margin-left: 8px;
-  color: #909399;
+  color: var(--cs-muted);
   font-size: 13px;
 }
 </style>

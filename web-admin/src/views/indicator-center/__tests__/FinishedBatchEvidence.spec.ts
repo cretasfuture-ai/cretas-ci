@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import ElementPlus from 'element-plus';
 import { createPinia, setActivePinia } from 'pinia';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { usePermissionStore } from '@/store/modules/permission';
 function setAccess(granted: boolean) {
   usePermissionStore().$patch({ dbPermissions: { production: granted ? 'r' : '-', analytics: 'rw' } });
@@ -19,7 +20,7 @@ const rows = [
 const wrappers: VueWrapper[] = [];
 function render(period: [string, string] | null = ['2026-10-15', '2026-10-16'], canRead = true) {
   setAccess(canRead);
-  const wrapper = mount(Evidence, { props: { factoryId: 'F006', actorKey: 'actor-1', period }, global: { plugins: [ElementPlus] } });
+  const wrapper = mount(Evidence, { props: { factoryId: 'F006', actorKey: 'actor-1', period }, global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
   wrappers.push(wrapper); return wrapper;
 }
 beforeEach(() => {
@@ -57,7 +58,7 @@ describe('finished batch facts through the real mounted table', () => {
   it.each([null, ['2026-02-31', '2026-10-16'], ['2026-10-16', '2026-10-15'], ['2026-10-17', '2026-10-17']])('does not query an incomplete or invalid period %s', async period => {
     const wrapper = render(period as [string, string] | null); await flushPromises();
     expect(get).not.toHaveBeenCalled(); expect(wrapper.find('table').exists()).toBe(false);
-    expect(wrapper.find('.el-alert').exists()).toBe(true);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true);
   });
   it('accepts the first fully covered day and rejects the partial 90th-day boundary', async () => {
     const boundary = new Date(2026, 9, 16 - 89);

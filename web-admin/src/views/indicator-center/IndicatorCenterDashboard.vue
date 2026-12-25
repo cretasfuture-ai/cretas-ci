@@ -1,7 +1,7 @@
 <template>
   <div class="indicator-center">
     <!-- Sprint 11 D6 — Mock 数据 banner (per goal anti-goal) -->
-    <el-alert
+    <CompatAlert
       v-if="isMockFactory"
       type="warning"
       :closable="false"
@@ -19,7 +19,7 @@
           落库。切回真实工厂数据后 UI 业务逻辑不变。
         </span>
       </template>
-    </el-alert>
+    </CompatAlert>
 
     <!-- Sprint 11 BI 4-B fix — 真业务数据 B2B section (前端 compute, Sprint 12 接 backend) -->
     <B2BRealDataSection
@@ -27,48 +27,48 @@
       :factory-id="factoryId || ''"
     />
 
-    <el-card class="period-card" shadow="never">
+    <UCard class="period-card">
       <div class="period-toolbar">
         <span class="period-label">实际流统计期间</span>
-        <el-radio-group v-model="periodPreset" size="small">
-          <el-radio-button label="all">{{ i18n.global.t('common.bizHub.indicator.periodAll') }}</el-radio-button>
-          <el-radio-button label="today">今天</el-radio-button>
-          <el-radio-button label="recent">{{ i18n.global.t('common.bizHub.indicator.periodRecent') }}</el-radio-button>
-          <el-radio-button label="month">本月</el-radio-button>
-          <el-radio-button label="custom">自定义</el-radio-button>
-        </el-radio-group>
-        <el-date-picker v-if="periodPreset === 'custom'" v-model="customPeriodRange" type="daterange" value-format="YYYY-MM-DD" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" clearable size="small" />
+        <CompatRadioGroup v-model="periodPreset" size="small">
+          <CompatRadioButton label="all">{{ i18n.global.t('common.bizHub.indicator.periodAll') }}</CompatRadioButton>
+          <CompatRadioButton label="today">今天</CompatRadioButton>
+          <CompatRadioButton label="recent">{{ i18n.global.t('common.bizHub.indicator.periodRecent') }}</CompatRadioButton>
+          <CompatRadioButton label="month">本月</CompatRadioButton>
+          <CompatRadioButton label="custom">自定义</CompatRadioButton>
+        </CompatRadioGroup>
+        <CompatDatePicker v-if="periodPreset === 'custom'" v-model="customPeriodRange" type="daterange" value-format="YYYY-MM-DD" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" clearable size="small" />
         <span class="period-hint">{{ periodLabel }}</span>
       </div>
       <p v-if="periodError" class="period-error">{{ periodError }}</p>
       <p class="period-hint">此期间用于实际出成率、生产良品率和完整成本；其他指标沿用各自口径。</p>
-    </el-card>
+    </UCard>
 
     <IndicatorApplicability :factory-id="factoryId || ''" :actor-key="actorKey" />
 
     <!-- 头部 -->
     <div class="page-header">
       <div class="title-block">
-        <el-icon class="title-icon" :size="24"><Histogram /></el-icon>
+        <CompatIcon icon="i-lucide-bar-chart-3" :size="24" class="title-icon" />
         <div>
           <h2 class="page-title">指标中心</h2>
           <p class="page-subtitle">食品行业指标定义、阈值预警、历史趋势</p>
         </div>
       </div>
       <div class="header-actions">
-        <el-button :icon="Refresh" @click="refreshAll" :loading="loading">
+        <CompatButton icon="i-lucide-refresh-cw" @click="refreshAll" :loading="loading">
           刷新全部
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <!-- 汇总卡片 -->
-    <el-row :gutter="16" class="summary-row">
-      <el-col :xs="12" :sm="12" :md="6">
-        <el-card class="summary-card" shadow="never">
+    <CompatRow :gutter="16" class="summary-row">
+      <CompatCol :xs="12" :sm="12" :md="6">
+        <UCard class="summary-card">
           <div class="summary-content">
             <div class="summary-icon icon-total">
-              <el-icon :size="28"><DataLine /></el-icon>
+              <CompatIcon icon="i-lucide-chart-line" :size="28" />
             </div>
             <div class="summary-text">
               <div class="summary-num">{{ stats.total }}</div>
@@ -76,74 +76,74 @@
               <div v-if="stats.hidden" class="summary-label" data-testid="indicator-hidden-count">其中 {{ stats.hidden }} 个无权限查看</div>
             </div>
           </div>
-        </el-card>
-      </el-col>
-      <el-col :xs="12" :sm="12" :md="6">
-        <el-card class="summary-card" shadow="never">
+        </UCard>
+      </CompatCol>
+      <CompatCol :xs="12" :sm="12" :md="6">
+        <UCard class="summary-card">
           <div class="summary-content">
             <div class="summary-icon icon-green">
-              <el-icon :size="28"><CircleCheck /></el-icon>
+              <CompatIcon icon="i-lucide-circle-check" :size="28" />
             </div>
             <div class="summary-text">
               <div class="summary-num text-success">{{ stats.available }}</div>
               <div class="summary-label">数据可用</div>
             </div>
           </div>
-        </el-card>
-      </el-col>
-      <el-col :xs="12" :sm="12" :md="6">
-        <el-card class="summary-card" shadow="never">
+        </UCard>
+      </CompatCol>
+      <CompatCol :xs="12" :sm="12" :md="6">
+        <UCard class="summary-card">
           <div class="summary-content">
             <div class="summary-icon icon-yellow">
-              <el-icon :size="28"><Warning /></el-icon>
+              <CompatIcon icon="i-lucide-triangle-alert" :size="28" />
             </div>
             <div class="summary-text">
               <div class="summary-num text-warning">{{ stats.missing }}</div>
               <div class="summary-label">缺数</div>
             </div>
           </div>
-        </el-card>
-      </el-col>
-      <el-col :xs="12" :sm="12" :md="6">
-        <el-card class="summary-card" shadow="never">
+        </UCard>
+      </CompatCol>
+      <CompatCol :xs="12" :sm="12" :md="6">
+        <UCard class="summary-card">
           <div class="summary-content">
             <div class="summary-icon icon-red">
-              <el-icon :size="28"><CircleClose /></el-icon>
+              <CompatIcon icon="i-lucide-circle-x" :size="28" />
             </div>
             <div class="summary-text">
               <div class="summary-num text-danger">{{ stats.failed }}</div>
               <div class="summary-label">计算失败</div>
             </div>
           </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
 
     <!-- 主内容: 列表 + 树切换 -->
-    <el-card class="main-card" shadow="never">
+    <UCard class="main-card">
       <template #header>
         <div class="main-header">
-          <el-tabs v-model="activeView" class="view-tabs">
-            <el-tab-pane name="list">
+          <CompatTabs v-model="activeView" class="view-tabs">
+            <CompatTabPane name="list">
               <template #label>
                 <span class="tab-label">
-                  <el-icon><Grid /></el-icon>
+                  <CompatIcon icon="i-lucide-layout-grid" />
                   指标列表
                 </span>
               </template>
-            </el-tab-pane>
-            <el-tab-pane name="tree">
+            </CompatTabPane>
+            <CompatTabPane name="tree">
               <template #label>
                 <span class="tab-label">
-                  <el-icon><Share /></el-icon>
+                  <CompatIcon icon="i-lucide-share-2" />
                   指标树
                 </span>
               </template>
-            </el-tab-pane>
-          </el-tabs>
+            </CompatTabPane>
+          </CompatTabs>
 
           <div class="filter-bar" v-show="activeView === 'list'">
-            <el-select
+            <CompatSelect
               v-model="filterCategory"
               placeholder="全部分类"
               clearable
@@ -151,17 +151,17 @@
               class="category-filter"
               @change="loadList"
             >
-              <el-option label="全部" :value="''" />
-              <el-option label="工厂" value="FACTORY" />
-              <el-option label="餐饮" value="RESTAURANT" />
-              <el-option label="质量" value="QUALITY" />
-            </el-select>
-            <el-input
+              <CompatOption label="全部" :value="''" />
+              <CompatOption label="工厂" value="FACTORY" />
+              <CompatOption label="餐饮" value="RESTAURANT" />
+              <CompatOption label="质量" value="QUALITY" />
+            </CompatSelect>
+            <CompatInput
               v-model="searchKey"
               placeholder="搜索名称或编码"
               clearable
               size="default"
-              :prefix-icon="Search"
+              prefix-icon="i-lucide-search"
               class="search-input"
             />
           </div>
@@ -171,17 +171,17 @@
       <!-- 列表视图 -->
       <div v-show="activeView === 'list'" class="list-view">
         <div v-if="loading" class="loading-block">
-          <el-skeleton :rows="6" animated />
+          <CompatSkeleton :rows="6" />
         </div>
 
-        <el-empty
+        <CompatEmpty
           v-else-if="filteredIndicators.length === 0"
           :image-size="100"
           :description="searchKey || filterCategory ? '无匹配指标' : '暂无指标数据'"
         />
 
-        <el-row v-else :gutter="16" class="card-grid">
-          <el-col
+        <CompatRow v-else :gutter="16" class="card-grid">
+          <CompatCol
             v-for="ind in filteredIndicators"
             :key="ind.code"
             :xs="24"
@@ -195,8 +195,8 @@
               :clickable="true"
               @click="onSelectIndicator"
             />
-          </el-col>
-        </el-row>
+          </CompatCol>
+        </CompatRow>
       </div>
 
       <!-- 树视图 -->
@@ -207,7 +207,7 @@
           @select="onSelectIndicator"
         />
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 详情抽屉 -->
     <IndicatorDetailDrawer
@@ -235,18 +235,24 @@ import { ref, computed, nextTick, onActivated, onDeactivated, onMounted, onUnmou
 import { recentCalendarRange } from '@/utils/dateFormat';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
-import { ElMessage } from 'element-plus';
+import { useIndicatorCenterFeedback } from './indicatorCenterFeedback';
 import {
-  Histogram,
-  Refresh,
-  DataLine,
-  CircleCheck,
-  Warning,
-  CircleClose,
-  Grid,
-  Share,
-  Search,
-} from '@element-plus/icons-vue';
+  CompatAlert,
+  CompatButton,
+  CompatCol,
+  CompatDatePicker,
+  CompatEmpty,
+  CompatIcon,
+  CompatInput,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatRow,
+  CompatSelect,
+  CompatSkeleton,
+  CompatTabPane,
+  CompatTabs,
+} from '@/components/compat';
 import {
   listIndicators,
   getIndicatorValue,
@@ -268,6 +274,7 @@ import { usePageAiContexts } from '@/views/smart-bi/components/analysis/pageAiCh
 import { buildIndicatorCenterAiContexts } from './indicatorCenterAiContexts';
 
 const authStore = useAuthStore();
+const { notify } = useIndicatorCenterFeedback();
 const route = useRoute();
 const factoryId = computed(() => authStore.factoryId);
 const actorRevision = ref(0);
@@ -394,7 +401,7 @@ async function loadList() {
   indicators.value = [];
   loading.value = false;
   if (!currentFactoryId) {
-    ElMessage.warning('未识别到当前工厂, 无法加载指标');
+    notify.warning('未识别到当前工厂, 无法加载指标');
     return;
   }
   const range = selectedPeriod.value;

@@ -7,6 +7,14 @@ const api = vi.hoisted(() => ({ fetch: vi.fn() }));
 const auth = reactive({ factoryId: '', factoryName: '', user: { id: 43 } });
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }));
 vi.mock('@/api/aiValueSummary', () => ({ fetchAiValueSummary: api.fetch }));
+vi.mock('@/views/dashboard/dashboardFeedback', () => ({
+  useDashboardFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 const Frame = defineComponent({ name: 'DigitalEmployeeFrame', props: ['role', 'enabled'], template: '<div><slot /></div>' });
 const summary = (calls: number) => ({ data: { windowDays: 30, aiCalls: calls, alertsTotal: 0, alertsByStatus: {}, alertDetails: [], totalTokens: 0, costInYuan: null, costUnavailableReason: '未配置' } });
 function mountPage() { return shallowMount(AiValue, { global: { stubs: { DigitalEmployeeFrame: Frame, ElTable: defineComponent({ template: '<div />' }), ElTableColumn: defineComponent({ template: '<div />' }) } } }); }

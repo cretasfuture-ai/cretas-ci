@@ -1,7 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { useAnalyticsFeedback } from '../analyticsFeedback';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatOption,
+  CompatSelect,
+  CompatSkeleton,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
 import { i18n } from '@/i18n';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
@@ -15,6 +27,7 @@ import { smartBiPaths } from '@/router/smartBiNavigation';
 import { buildAiReportsAiContexts } from './aiReportsAiContexts';
 
 const { t } = i18n.global;
+const { notify } = useAnalyticsFeedback();
 const auth = useAuthStore();
 const permissions = usePermissionStore();
 const route = useRoute();
@@ -137,10 +150,10 @@ async function generate() {
     const response = await generateAIReport(factoryId.value, generationType.value, localDate(start), localDate(end));
     if (!response.success || !response.data) throw new Error(response.message || t('common.operatingReport.generateFailed'));
     await load();
-    if (response.data.generationStatus === 'FAILED') ElMessage.error(response.data.errorMessage || t('common.operatingReport.failedHistory'));
-    else ElMessage.success(t('common.operatingReport.success'));
+    if (response.data.generationStatus === 'FAILED') notify.error(response.data.errorMessage || t('common.operatingReport.failedHistory'));
+    else notify.success(t('common.operatingReport.success'));
     await openReport(response.data.reportId);
-  } catch (failure) { ElMessage.error(failureText(failure)); }
+  } catch (failure) { notify.error(failureText(failure)); }
   finally { generating.value = false; }
 }
 function downloadName(detail: AIReportDetail, extension: ReportExportFormat | 'md') {
@@ -163,7 +176,7 @@ async function exportFile(format: ReportExportFormat) {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = downloadName(selectedReport, format); anchor.click();
     URL.revokeObjectURL(url);
-  } catch (failure) { ElMessage.error(failureText(failure)); }
+  } catch (failure) { notify.error(failureText(failure)); }
   finally { exporting.value = ''; }
 }
 function rowClick(row: AIReportSummary) { void openReport(row.id); }
@@ -188,12 +201,12 @@ onMounted(() => {
   <section class="report-page">
     <header class="page-heading">
       <div><h1>{{ t('common.operatingReport.title') }}</h1><p>{{ t('common.operatingReport.description') }}</p></div>
-      <el-button :loading="loading" @click="load">{{ t('common.operatingReport.refresh') }}</el-button>
+      <CompatButton :loading="loading" @click="load">{{ t('common.operatingReport.refresh') }}</CompatButton>
     </header>
-    <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
+    <CompatAlert v-if="error" :title="error" type="error" :closable="false" show-icon />
     <section v-if="factoryId === 'LIUSHANMEN' && loaded && !error" data-testid="latest-archive">
       <h2>{{ t('common.operatingReport.latestArchive') }}</h2>
-      <el-alert v-if="latestArchiveError" :title="latestArchiveError" type="error" :closable="false" />
+      <CompatAlert v-if="latestArchiveError" :title="latestArchiveError" type="error" :closable="false" />
       <template v-else-if="latestArchived">
         <div v-if="latestArchiveSummary" class="report-body ai-answer-markdown" data-testid="archive-summary" v-html="renderReportMarkdown(latestArchiveSummary)" />
         <div class="report-body ai-answer-markdown" data-testid="archive-body" v-html="renderReportMarkdown(latestArchived.reportAnalysis ?? latestArchived.analysis ?? '')" />
@@ -201,49 +214,50 @@ onMounted(() => {
       <p v-else-if="!loading">{{ t('common.operatingReport.notGenerated') }}</p>
     </section>
     <div class="report-toolbar">
-      <el-select v-model="filter" :aria-label="t('common.operatingReport.type')" :placeholder="t('common.operatingReport.all')" class="report-filter">
-        <el-option :label="t('common.operatingReport.all')" value="" /><el-option :label="t('common.operatingReport.daily')" value="daily" />
-        <el-option :label="t('common.operatingReport.weekly')" value="weekly" /><el-option :label="t('common.operatingReport.monthly')" value="monthly" />
-      </el-select>
+      <CompatSelect v-model="filter" :aria-label="t('common.operatingReport.type')" :placeholder="t('common.operatingReport.all')" class="report-filter">
+        <CompatOption :label="t('common.operatingReport.all')" value="" /><CompatOption :label="t('common.operatingReport.daily')" value="daily" />
+        <CompatOption :label="t('common.operatingReport.weekly')" value="weekly" /><CompatOption :label="t('common.operatingReport.monthly')" value="monthly" />
+      </CompatSelect>
       <div v-if="canGenerate" class="generation-controls">
-        <el-select v-model="generationType" :aria-label="t('common.operatingReport.generationType')" class="generation-type">
-          <el-option :label="t('common.operatingReport.generateDaily')" value="daily" /><el-option :label="t('common.operatingReport.generateWeekly')" value="weekly" /><el-option :label="t('common.operatingReport.generateMonthly')" value="monthly" />
-        </el-select>
-        <el-date-picker v-model="selectedDate" :type="generationType === 'monthly' ? 'month' : 'date'"
+        <CompatSelect v-model="generationType" :aria-label="t('common.operatingReport.generationType')" class="generation-type">
+          <CompatOption :label="t('common.operatingReport.generateDaily')" value="daily" /><CompatOption :label="t('common.operatingReport.generateWeekly')" value="weekly" /><CompatOption :label="t('common.operatingReport.generateMonthly')" value="monthly" />
+        </CompatSelect>
+        <CompatDatePicker v-model="selectedDate" :type="generationType === 'monthly' ? 'month' : 'date'"
           :placeholder="generationType === 'weekly' ? t('common.operatingReport.weekStart') : t('common.operatingReport.selectPeriod')" :clearable="false" />
-        <el-button type="primary" :loading="generating" @click="generate">{{ t('common.operatingReport.generate') }}</el-button>
+        <CompatButton type="primary" :loading="generating" @click="generate">{{ t('common.operatingReport.generate') }}</CompatButton>
       </div>
     </div>
-    <el-table v-loading="loading" :data="reports" :empty-text="emptyText" :scrollbar-tabindex="0" scrollbar-always-on @row-click="rowClick">
-      <el-table-column :label="t('common.operatingReport.type')" width="144"><template #default="{ row }">{{ labels[row.reportType] || row.reportType }}</template></el-table-column>
-      <el-table-column :label="t('common.operatingReport.period')" min-width="210"><template #default="{ row }">{{ t('common.operatingReport.range', { start: row.periodStart || '—', end: row.periodEnd || '—' }) }}</template></el-table-column>
-      <el-table-column :label="t('common.operatingReport.status')" min-width="320"><template #default="{ row }">
-        <el-tag :type="row.generationStatus === 'FAILED' ? 'danger' : 'success'">{{ row.generationStatus === 'FAILED' ? t('common.operatingReport.failed') : t('common.operatingReport.generated') }}</el-tag>
+    <CompatTable :loading="loading" :data="reports" :empty-text="emptyText" :scrollbar-tabindex="0" scrollbar-always-on @row-click="rowClick">
+      <CompatTableColumn :label="t('common.operatingReport.type')" width="144"><template #default="{ row }">{{ labels[row.reportType] || row.reportType }}</template></CompatTableColumn>
+      <CompatTableColumn :label="t('common.operatingReport.period')" min-width="210"><template #default="{ row }">{{ t('common.operatingReport.range', { start: row.periodStart || '—', end: row.periodEnd || '—' }) }}</template></CompatTableColumn>
+      <CompatTableColumn :label="t('common.operatingReport.status')" min-width="320"><template #default="{ row }">
+        <CompatTag :type="row.generationStatus === 'FAILED' ? 'danger' : 'success'">{{ row.generationStatus === 'FAILED' ? t('common.operatingReport.failed') : t('common.operatingReport.generated') }}</CompatTag>
         <p class="summary">{{ summaryPreview(row) }}</p>
-      </template></el-table-column>
-      <el-table-column :label="t('common.operatingReport.createdAt')" width="180"><template #default="{ row }">{{ dateText(row.createdAt) }}</template></el-table-column>
-      <el-table-column width="152"><template #default="{ row }"><el-button link type="primary" @click.stop="openReport(row.id)">{{ t('common.operatingReport.view') }}</el-button></template></el-table-column>
-    </el-table>
-    <el-dialog v-model="detailOpen" class="operating-report-dialog" :title="t('common.operatingReport.detail')" width="min(960px, calc(100vw - 24px))" @closed="closeDetail">
-      <div v-loading="detailLoading" class="detail-content">
-        <el-alert v-if="detailError" :title="detailError" type="error" :closable="false" show-icon />
+      </template></CompatTableColumn>
+      <CompatTableColumn :label="t('common.operatingReport.createdAt')" width="180"><template #default="{ row }">{{ dateText(row.createdAt) }}</template></CompatTableColumn>
+      <CompatTableColumn width="152"><template #default="{ row }"><CompatButton link type="primary" @click.stop="openReport(row.id)">{{ t('common.operatingReport.view') }}</CompatButton></template></CompatTableColumn>
+    </CompatTable>
+    <CompatDialog v-model="detailOpen" class="operating-report-dialog" :title="t('common.operatingReport.detail')" width="min(960px, calc(100vw - 24px))" @closed="closeDetail">
+      <div :aria-busy="detailLoading" class="detail-content">
+        <CompatSkeleton v-if="detailLoading" :rows="5" />
+        <CompatAlert v-if="detailError" :title="detailError" type="error" :closable="false" show-icon />
         <template v-if="report">
           <p class="detail-time">{{ t('common.operatingReport.createdAtValue', { date: dateText(report.generatedAt) }) }}</p>
-          <el-alert v-if="report.generationStatus === 'FAILED' || !report.success" :title="t('common.operatingReport.failed')" :description="report.errorMessage || t('common.operatingReport.failedDetail')" type="error" :closable="false" show-icon />
+          <CompatAlert v-if="report.generationStatus === 'FAILED' || !report.success" :title="t('common.operatingReport.failed')" :description="report.errorMessage || t('common.operatingReport.failedDetail')" type="error" :closable="false" show-icon />
           <div class="report-body ai-answer-markdown" data-testid="report-body" v-html="bodyHtml" />
         </template>
       </div>
       <template #footer>
         <div class="report-actions">
           <template v-if="body && report && report.success">
-            <el-button type="primary" :loading="exporting === 'pdf'" @click="exportFile('pdf')">{{ t('common.operatingReport.exportPdf') }}</el-button>
-            <el-button :loading="exporting === 'pptx'" @click="exportFile('pptx')">{{ t('common.operatingReport.exportPpt') }}</el-button>
+            <CompatButton type="primary" :loading="exporting === 'pdf'" @click="exportFile('pdf')">{{ t('common.operatingReport.exportPdf') }}</CompatButton>
+            <CompatButton :loading="exporting === 'pptx'" @click="exportFile('pptx')">{{ t('common.operatingReport.exportPpt') }}</CompatButton>
           </template>
-          <el-button v-if="body" @click="download">{{ t('common.operatingReport.download') }}</el-button>
-          <el-button @click="detailOpen = false">{{ t('common.operatingReport.close') }}</el-button>
+          <CompatButton v-if="body" @click="download">{{ t('common.operatingReport.download') }}</CompatButton>
+          <CompatButton @click="detailOpen = false">{{ t('common.operatingReport.close') }}</CompatButton>
         </div>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </section>
 </template>
 <style scoped>

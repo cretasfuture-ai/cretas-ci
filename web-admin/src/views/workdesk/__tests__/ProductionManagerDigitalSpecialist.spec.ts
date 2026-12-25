@@ -12,6 +12,14 @@ const { api } = vi.hoisted(() => ({
 const auth = reactive({ factoryId: 'F003', user: { id: 43 }, factoryName: '生产测试企业' });
 let ProductionManagerWorkdesk: typeof import('../ProductionManagerWorkdesk.vue')['default'];
 vi.mock('@/api/request', () => ({ default: api }));
+vi.mock('@/views/workdesk/workdeskFeedback', () => ({
+  useWorkdeskFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }), useRoute: () => ({ query: {} }) }));
 

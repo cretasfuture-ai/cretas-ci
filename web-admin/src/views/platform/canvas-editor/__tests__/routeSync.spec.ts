@@ -47,6 +47,14 @@ vi.mock('../composables/useCanvasEditor', async () => {
 });
 
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006' }) }));
+vi.mock('@/views/modules/modulesFeedback', () => ({
+  useModulesFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/views/platform/platformBFeedback', () => ({
   usePlatformBFeedback: () => ({
     notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },

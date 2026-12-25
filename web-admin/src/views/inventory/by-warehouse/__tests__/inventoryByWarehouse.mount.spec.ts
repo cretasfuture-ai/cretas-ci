@@ -1,7 +1,17 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import InventoryByWarehouse from '../index.vue';
+
+vi.mock('@/views/inventory/inventoryFeedback', () => ({
+  useInventoryFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 /**
  * 分仓库存查询 —— 行为验收 (硬约束 9), 缺陷 A + B, 2026-09-02。
@@ -56,9 +66,10 @@ function inventoryResp(materials: Array<Record<string, unknown>>, materialCount 
 }
 
 function mountPage() {
-  const wrapper = mount(InventoryByWarehouse, { global: { plugins: [ElementPlus] } });
+  const wrapper = mount(InventoryByWarehouse, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
   // These regressions exercise batch details, now an explicit view choice.
-  void wrapper.find('input[value="batches"]').setValue(true);
+  const batchesRadio = wrapper.findAll('[role="radiogroup"] label').find(el => /批次|batch/i.test(el.text()));
+  void batchesRadio?.get('input[type="radio"]').setValue(true);
   return wrapper;
 }
 
@@ -97,9 +108,9 @@ it.each([false, true])('exports filtered finished goods with server price visibi
       },
     };
   });
-  const wrapper = mount(InventoryByWarehouse, { global: { plugins: [ElementPlus] } });
+  const wrapper = mount(InventoryByWarehouse, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
   await settle();
-  await wrapper.get('#tab-products').trigger('click');
+  await wrapper.get('button[role="tab"][data-value="products"]').trigger('click');
   await wrapper.get('input[placeholder="批次号 / 物料编码 / 物料名称"]').setValue('Roast');
   await settle();
   expect(wrapper.text()).toContain('待质检放行');
@@ -141,7 +152,7 @@ describe('分仓库存查询 —— 缺陷 A: 账面/可用并排显示，各自
     const wrapper = mountPage();
     try {
       await settle();
-      await wrapper.get('#tab-products').trigger('click');
+      await wrapper.get('button[role="tab"][data-value="products"]').trigger('click');
       expect(wrapper.text()).toContain('入本仓天数（天）');
       expect(wrapper.text()).toContain('原始入库天数（天）');
       expect(wrapper.findAll('[data-testid="warehouse-age"]').map(cell => cell.text())).toEqual(['0', '无法计算']);
@@ -233,7 +244,7 @@ describe('分仓库存查询 —— 缺陷 A: 账面/可用并排显示，各自
     const wrapper = mountPage();
     await settle();
 
-    const cells = wrapper.findAll('td .cell').map((c) => c.text());
+    const cells = wrapper.findAll('td').map((c) => c.text());
     // 账面数量列 + 可用数量列都渲染出了 300 (相等), 而不是缺一个或都不显示。
     const matches300 = cells.filter((c) => c === '300');
     expect(matches300.length).toBeGreaterThanOrEqual(2);

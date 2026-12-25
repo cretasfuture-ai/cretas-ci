@@ -1,9 +1,19 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { describe, expect, it, vi } from 'vitest';
 import { get } from '@/api/request';
 import SupplyChainOverview from '../SupplyChainOverview.vue';
 import receiptResponse from './material-receipt-f006.fixture.json';
+
+vi.mock('@/views/analytics/analyticsFeedback', () => ({
+  useAnalyticsFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 vi.mock('@/api/request', () => ({ get: vi.fn() }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006' }) }));
@@ -24,14 +34,14 @@ describe('SupplyChainOverview 入库记录', () => {
       ? { ...receiptResponse, message: '' }
       : { success: true, data: { content: [], totalElements: 0 }, message: '' });
     const view = mount(SupplyChainOverview, {
-      global: { plugins: [ElementPlus], stubs: { ChartInsightProvider: true } },
+      global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, ChartInsightProvider: true } },
     });
     try {
       await flushPromises();
       expect(get).toHaveBeenCalledWith('/F006/material-batches', {
         params: { page: 1, size: 10 }, _silent: true,
       });
-      const cells = view.get('#pane-receive').findAll('tbody tr:first-child td');
+      const cells = view.findAll('table tbody tr:first-child td');
       expect(cells[1].text()).toBe('演示·250g食品盒');
       expect(cells[2].text()).toBe('2 个');
       expect(cells[4].text()).toBe('2026-11-10');

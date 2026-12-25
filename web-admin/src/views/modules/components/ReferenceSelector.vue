@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CompatOption, CompatSelect } from '@/components/compat'
 import { useT } from '@/i18n-pilot/useT';
 /**
  * ReferenceSelector — 远程搜索下拉组件
@@ -310,7 +311,7 @@ defineExpose({ search, handleChange, fetchById, emitProjectFields })
 </script>
 
 <template>
-  <el-select
+  <CompatSelect
     :key="selectKey"
     :model-value="modelValue"
     filterable
@@ -323,11 +324,11 @@ defineExpose({ search, handleChange, fetchById, emitProjectFields })
     @change="handleChange"
     style="width: 100%"
   >
-    <el-option
+    <CompatOption
       v-for="opt in options"
       :key="opt.value"
       :label="opt.label"
       :value="opt.value"
     />
-  </el-select>
+  </CompatSelect>
 </template>

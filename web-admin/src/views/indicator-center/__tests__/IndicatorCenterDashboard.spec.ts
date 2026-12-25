@@ -16,10 +16,14 @@ vi.mock('@/store/modules/permission', () => ({
 }));
 vi.mock('vue-router', () => ({ useRoute: () => route }));
 vi.mock('@/utils/echarts', () => ({ default: { init: vi.fn() } }));
-vi.mock('element-plus', async () => {
-  const actual = await vi.importActual<typeof import('element-plus')>('element-plus');
-  return { ...actual, ElMessage: { warning: vi.fn() } };
-});
+vi.mock('@/views/indicator-center/indicatorCenterFeedback', () => ({
+  useIndicatorCenterFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 const p0Codes = [
   'FACTORY_LU_YIELD_RATE',

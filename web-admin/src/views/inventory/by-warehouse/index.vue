@@ -22,8 +22,22 @@ import { finishedGoodsAvailable, sampledQuantity } from '@/utils/finishedGoodsBa
 import { ref, computed, watch, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
-import { ElMessage } from 'element-plus';
-import { Download, Search, Refresh } from '@element-plus/icons-vue';
+import { useInventoryFeedback } from '../inventoryFeedback';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatInput,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTabPane,
+  CompatTabs,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
 // 2026-07-02 fix: warehouseDisplayName now shows the warehouse's real DB
 // `name` (customer-configured) instead of a hardcoded WH-WKS/WH-LOG label —
 // see utils/warehouse.ts for the LIUSHANMEN "同仓库多名字" incident.
@@ -39,6 +53,7 @@ import { useT } from '@/i18n-pilot/useT';
 
 const { t } = i18n.global;
 const { t: tAging } = useT();
+const { notify } = useInventoryFeedback();
 const authStore = useAuthStore();
 const ownFactoryId = computed(() => authStore.factoryId);
 const priceVisible = ref(false);
@@ -79,7 +94,7 @@ async function loadFactoryNetwork() {
         selectedFactoryId.value = ownFactoryId.value;
       }
     } else if (resp.success === false) {
-      ElMessage.error(resp.message || tAging('warehouse.byWarehouse.err.loadFactories'));
+      notify.error(resp.message || tAging('warehouse.byWarehouse.err.loadFactories'));
     }
   } catch (e) {
     console.error('加载工厂网络失败:', e);
@@ -121,7 +136,7 @@ async function loadWarehouses(factoryId: string, isCurrentFactory: () => boolean
         warehouseOptions.value[0];
       selectedWarehouseId.value = defaultWh ? defaultWh.id : '';
     } else if (resp.success === false) {
-      ElMessage.error(resp.message || tAging('warehouse.byWarehouse.err.loadWarehouses'));
+      notify.error(resp.message || tAging('warehouse.byWarehouse.err.loadWarehouses'));
       warehouseOptions.value = [];
       selectedWarehouseId.value = '';
     }
@@ -274,7 +289,7 @@ async function exportFinishedSummary() {
     xlsx.utils.book_append_sheet(workbook, sheet);
     xlsx.writeFile(workbook, `finished-inventory_${snapshot.factoryId}_${snapshot.warehouseCode}.xlsx`);
   } catch {
-    ElMessage.error({ message: t('warehouse.finishedSummaryExport.failed'), duration: 0, showClose: true });
+    notify.error({ message: t('warehouse.finishedSummaryExport.failed'), duration: 0, showClose: true });
   } finally {
     exporting.value = false;
   }
@@ -311,7 +326,7 @@ async function loadInventory() {
       data.value = resp.data;
     } else if (resp.success === false) {
       inventoryError.value = resp.message || tAging('warehouse.byWarehouse.err.query');
-      ElMessage.error(resp.message || tAging('warehouse.byWarehouse.err.query'));
+      notify.error(resp.message || tAging('warehouse.byWarehouse.err.query'));
       data.value = null;
     }
   } catch (e) {
@@ -523,7 +538,7 @@ onMounted(async () => {
 
 <template>
   <div class="page-wrapper">
-    <el-card class="filter-card" shadow="never">
+    <UCard class="filter-card">
       <template #header>
         <div class="card-header">
           <span class="page-title">{{ tAging('warehouse.byWarehouse.title') }}</span>
@@ -533,28 +548,28 @@ onMounted(async () => {
       <div class="filter-row">
         <div class="filter-item">
           <label>{{ tAging('warehouse.byWarehouse.factory') }}</label>
-          <el-select
+          <CompatSelect
             v-model="selectedFactoryId"
             :loading="factoryLoading"
             :placeholder="tAging('warehouse.byWarehouse.selectFactory')"
             style="width: 220px"
             filterable
           >
-            <el-option
+            <CompatOption
               v-for="opt in factoryOptions"
               :key="opt.factoryId"
               :label="opt.factoryName"
               :value="opt.factoryId"
             >
               <span style="float: left">{{ opt.factoryName }}</span>
-              <span style="float: right; color: #909399; font-size: 12px">{{ opt.factoryId }}</span>
-            </el-option>
-          </el-select>
+              <span style="float: right; color: var(--cs-muted); font-size: 12px">{{ opt.factoryId }}</span>
+            </CompatOption>
+          </CompatSelect>
         </div>
 
         <div class="filter-item">
           <label>{{ tAging('warehouse.byWarehouse.warehouse') }}</label>
-          <el-select
+          <CompatSelect
             v-model="selectedWarehouseId"
             :loading="warehouseLoading"
             @change="handleWarehouseChange"
@@ -562,31 +577,31 @@ onMounted(async () => {
             :placeholder="tAging('warehouse.byWarehouse.selectWarehouse')"
             style="width: 220px"
           >
-            <el-option
+            <CompatOption
               v-for="w in warehouseOptions"
               :key="w.id"
               :label="`${warehouseDisplayName(w.name, w.code)} (${w.code})`"
               :value="w.id"
             />
-          </el-select>
+          </CompatSelect>
         </div>
 
         <div class="filter-item">
           <label>{{ tAging('warehouse.byWarehouse.search') }}</label>
-          <el-input
+          <CompatInput
             v-model="keywordFilter"
             :placeholder="tAging('warehouse.byWarehouse.searchPlaceholder')"
-            :prefix-icon="Search"
+            prefix-icon="i-lucide-search"
             clearable
             style="width: 240px"
           />
         </div>
 
-        <el-button :icon="Refresh" @click="handleRefresh">{{ tAging('warehouse.byWarehouse.refresh') }}</el-button>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">{{ tAging('warehouse.byWarehouse.refresh') }}</CompatButton>
       </div>
-    </el-card>
+    </UCard>
 
-    <el-card v-if="data" class="summary-card" shadow="never">
+    <UCard v-if="data" class="summary-card" :ui="{ body: 'p-4 sm:px-5' }">
       <div class="summary-row">
         <div class="summary-item">
           <div class="summary-label">{{ tAging('warehouse.byWarehouse.currentSelection') }}</div>
@@ -606,182 +621,182 @@ onMounted(async () => {
           <div class="summary-value strong-green">{{ data.productCount }}</div>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
-    <el-card class="result-card" shadow="never">
-      <el-alert v-if="inventoryError" :title="inventoryError" type="error" :closable="false" show-icon />
+    <UCard class="result-card" :ui="{ body: 'flex flex-1 flex-col p-3 sm:px-4' }">
+      <CompatAlert v-if="inventoryError" :title="inventoryError" type="error" :closable="false" show-icon />
       <div v-if="activeTab !== 'overview'" class="view-controls">
-        <el-radio-group v-model="viewMode" :aria-label="tAging('warehouse.byWarehouse.displayModeAria')">
-          <el-radio-button value="summary">{{ tAging('warehouse.byWarehouse.modeSummary') }}</el-radio-button>
-          <el-radio-button value="batches">{{ tAging('warehouse.byWarehouse.modeBatches') }}</el-radio-button>
-        </el-radio-group>
-        <el-button v-if="activeTab === 'products' && viewMode === 'summary'" :icon="Download"
+        <CompatRadioGroup v-model="viewMode" :aria-label="tAging('warehouse.byWarehouse.displayModeAria')">
+          <CompatRadioButton value="summary">{{ tAging('warehouse.byWarehouse.modeSummary') }}</CompatRadioButton>
+          <CompatRadioButton value="batches">{{ tAging('warehouse.byWarehouse.modeBatches') }}</CompatRadioButton>
+        </CompatRadioGroup>
+        <CompatButton v-if="activeTab === 'products' && viewMode === 'summary'" icon="i-lucide-download"
           data-testid="finished-summary-export" :disabled="!canExportFinishedSummary" :loading="exporting"
-          @click="exportFinishedSummary">{{ t('warehouse.finishedSummaryExport.action') }}</el-button>
+          @click="exportFinishedSummary">{{ t('warehouse.finishedSummaryExport.action') }}</CompatButton>
       </div>
       <template v-if="viewMode === 'summary' && activeTab !== 'overview' && data">
         <p class="hint">{{ tAging('warehouse.byWarehouse.summaryHint') }}</p>
-        <el-table :data="aggregateRows" :empty-text="activeTab === 'products' ? productEmptyText : materialEmptyText" border stripe data-testid="inventory-aggregate">
-          <el-table-column prop="code" :label="tAging('warehouse.byWarehouse.col.code')" width="140" />
-          <el-table-column prop="name" :label="tAging('warehouse.byWarehouse.col.itemName')" min-width="160" />
-          <el-table-column prop="itemId" :label="tAging('warehouse.byWarehouse.col.itemId')" min-width="140" />
-          <el-table-column :label="tAging('warehouse.byWarehouse.col.ownership')" min-width="150"><template #default="{ row }">{{ row.ownerCustomerId ? tAging('warehouse.byWarehouse.col.customerOwner', { id: row.ownerCustomerId }) : stockLabel(row.ownership) }}</template></el-table-column>
-          <el-table-column prop="batchCount" :label="tAging('warehouse.byWarehouse.col.batchCount')" width="90" />
-          <el-table-column :label="tAging('warehouse.byWarehouse.col.ledgerTotal')" width="130"><template #default="{ row }">{{ row.quantity == null ? '—' : fmtQty(row.quantity) }}</template></el-table-column>
-          <el-table-column :label="tAging('warehouse.byWarehouse.col.availableRemainder')" width="130"><template #default="{ row }">{{ row.available == null ? '—' : fmtQty(row.available) }}</template></el-table-column>
-          <el-table-column :label="tAging('warehouse.byWarehouse.col.unit')" width="80"><template #default="{ row }">{{ localizedUnit(row.unit) || '—' }}</template></el-table-column>
-          <el-table-column :label="tAging('warehouse.byWarehouse.col.status')" width="110"><template #default="{ row }">{{ activeTab === 'products' ? stockLabel(row.status) : getStatusText(row.status) }}
-            <div v-if="activeTab === 'products'">{{ stockHelp(row.status) }}</div></template></el-table-column>
-          <el-table-column v-if="priceVisible" :label="tAging('warehouse.byWarehouse.col.costValue')" width="140"><template #default="{ row }">{{ row.value == null ? '—' : formatAmount(row.value) }}</template></el-table-column>
-        </el-table>
+        <CompatTable :data="aggregateRows" :empty-text="activeTab === 'products' ? productEmptyText : materialEmptyText" border stripe data-testid="inventory-aggregate">
+          <CompatTableColumn prop="code" :label="tAging('warehouse.byWarehouse.col.code')" width="140" />
+          <CompatTableColumn prop="name" :label="tAging('warehouse.byWarehouse.col.itemName')" min-width="160" />
+          <CompatTableColumn prop="itemId" :label="tAging('warehouse.byWarehouse.col.itemId')" min-width="140" />
+          <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.ownership')" min-width="150"><template #default="{ row }">{{ row.ownerCustomerId ? tAging('warehouse.byWarehouse.col.customerOwner', { id: row.ownerCustomerId }) : stockLabel(row.ownership) }}</template></CompatTableColumn>
+          <CompatTableColumn prop="batchCount" :label="tAging('warehouse.byWarehouse.col.batchCount')" width="90" />
+          <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.ledgerTotal')" width="130"><template #default="{ row }">{{ row.quantity == null ? '—' : fmtQty(row.quantity) }}</template></CompatTableColumn>
+          <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.availableRemainder')" width="130"><template #default="{ row }">{{ row.available == null ? '—' : fmtQty(row.available) }}</template></CompatTableColumn>
+          <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.unit')" width="80"><template #default="{ row }">{{ localizedUnit(row.unit) || '—' }}</template></CompatTableColumn>
+          <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.status')" width="110"><template #default="{ row }">{{ activeTab === 'products' ? stockLabel(row.status) : getStatusText(row.status) }}
+            <div v-if="activeTab === 'products'">{{ stockHelp(row.status) }}</div></template></CompatTableColumn>
+          <CompatTableColumn v-if="priceVisible" :label="tAging('warehouse.byWarehouse.col.costValue')" width="140"><template #default="{ row }">{{ row.value == null ? '—' : formatAmount(row.value) }}</template></CompatTableColumn>
+        </CompatTable>
       </template>
-      <el-tabs v-model="activeTab">
-        <el-tab-pane name="materials">
+      <CompatTabs v-model="activeTab">
+        <CompatTabPane name="materials">
           <template #label>
             {{ tAging('warehouse.byWarehouse.tab.materials') }}
             <span v-if="data" class="tab-count">({{ filteredMaterials.length }})</span>
           </template>
 
-          <el-table
+          <CompatTable
             v-if="viewMode === 'batches'"
             :data="filteredMaterials"
-            v-loading="loading"
+            :loading="loading"
             :empty-text="materialEmptyText"
             stripe
             border
             style="width: 100%"
           >
-            <el-table-column prop="batchNumber" :label="tAging('warehouse.byWarehouse.col.batchNumber')" width="180" show-overflow-tooltip />
-            <el-table-column prop="materialCode" :label="tAging('warehouse.byWarehouse.col.code')" width="150" show-overflow-tooltip>
+            <CompatTableColumn prop="batchNumber" :label="tAging('warehouse.byWarehouse.col.batchNumber')" width="180" show-overflow-tooltip />
+            <CompatTableColumn prop="materialCode" :label="tAging('warehouse.byWarehouse.col.code')" width="150" show-overflow-tooltip>
               <template #default="{ row }">
                 {{ row.materialCode || '-' }}
               </template>
-            </el-table-column>
-            <el-table-column prop="materialName" :label="tAging('warehouse.byWarehouse.col.materialName')" min-width="160" show-overflow-tooltip />
+            </CompatTableColumn>
+            <CompatTableColumn prop="materialName" :label="tAging('warehouse.byWarehouse.col.materialName')" min-width="160" show-overflow-tooltip />
             <!-- 缺陷 A (2026-09-02): 「当前数量」拆成账面/可用两列, 各自标清口径,
                  ⛔ 不互相覆盖 —— 见脚本区 getMaterialLedgerQty / getMaterialAvailableQty 注释。 -->
-            <el-table-column :label="tAging('warehouse.byWarehouse.col.ledgerQty')" width="110" align="right">
+            <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.ledgerQty')" width="110" align="right">
               <template #header>
-                <el-tooltip :content="tAging('warehouse.byWarehouse.col.ledgerQtyTip')" placement="top">
+                <CompatTooltip :content="tAging('warehouse.byWarehouse.col.ledgerQtyTip')" placement="top">
                   <span>{{ tAging('warehouse.byWarehouse.col.ledgerQty') }}</span>
-                </el-tooltip>
+                </CompatTooltip>
               </template>
               <template #default="{ row }">
                 {{ getMaterialLedgerQty(row) ?? '-' }}
               </template>
-            </el-table-column>
-            <el-table-column :label="tAging('warehouse.byWarehouse.col.availableQty')" width="110" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.availableQty')" width="110" align="right">
               <template #header>
-                <el-tooltip :content="tAging('warehouse.byWarehouse.col.availableQtyTip')" placement="top">
+                <CompatTooltip :content="tAging('warehouse.byWarehouse.col.availableQtyTip')" placement="top">
                   <span>{{ tAging('warehouse.byWarehouse.col.availableQty') }}</span>
-                </el-tooltip>
+                </CompatTooltip>
               </template>
               <template #default="{ row }">
                 <strong>{{ getMaterialAvailableQty(row) ?? '-' }}</strong>
               </template>
-            </el-table-column>
-            <el-table-column :label="tAging('warehouse.byWarehouse.col.unit')" width="80" align="center">
+            </CompatTableColumn>
+            <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.unit')" width="80" align="center">
               <template #default="{ row }">
                 {{ localizedUnit(row.quantityUnit || row.unit) || '-' }}
               </template>
-            </el-table-column>
-            <el-table-column :label="tAging('warehouse.byWarehouse.col.warehouse')" width="150">
+            </CompatTableColumn>
+            <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.warehouse')" width="150">
               <template #default="{ row }">
                 {{ warehouseDisplayName(row.warehouseName, row.warehouseCode) }}
                 <span class="muted" v-if="row.warehouseCode">({{ row.warehouseCode }})</span>
               </template>
-            </el-table-column>
-            <el-table-column prop="storageLocation" :label="tAging('warehouse.byWarehouse.col.storageLocation')" width="130" show-overflow-tooltip />
-            <el-table-column prop="supplierName" :label="tAging('warehouse.byWarehouse.col.supplier')" width="140" show-overflow-tooltip />
-            <el-table-column :label="t('warehouse.materialReceiptAge')" width="120" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn prop="storageLocation" :label="tAging('warehouse.byWarehouse.col.storageLocation')" width="130" show-overflow-tooltip />
+            <CompatTableColumn prop="supplierName" :label="tAging('warehouse.byWarehouse.col.supplier')" width="140" show-overflow-tooltip />
+            <CompatTableColumn :label="t('warehouse.materialReceiptAge')" width="120" align="right">
               <template #default="{ row }"><span data-testid="receipt-age">{{ getReceiptAge(row.receiptDate) ?? '—' }}</span></template>
-            </el-table-column>
-            <el-table-column :label="tAging('warehouse.byWarehouse.col.expireDate')" width="120">
+            </CompatTableColumn>
+            <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.expireDate')" width="120">
               <template #default="{ row }">
                 <span :class="getExpireDateClass(row)">
                   {{ row.expireDate || row.expirationDate || row.expiryDate || '-' }}
                 </span>
               </template>
-            </el-table-column>
-            <el-table-column :label="tAging('warehouse.byWarehouse.col.status')" width="100" align="center">
+            </CompatTableColumn>
+            <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.status')" width="100" align="center">
               <template #default="{ row }">
-                <el-tag :type="getStatusType(row.status)" size="small">{{ getStatusText(row.status) }}</el-tag>
+                <CompatTag :type="getStatusType(row.status)" size="small">{{ getStatusText(row.status) }}</CompatTag>
               </template>
-            </el-table-column>
-          </el-table>
-        </el-tab-pane>
+            </CompatTableColumn>
+          </CompatTable>
+        </CompatTabPane>
 
-        <el-tab-pane name="products">
+        <CompatTabPane name="products">
           <template #label>
             {{ tAging('warehouse.byWarehouse.tab.products') }}
             <span v-if="data" class="tab-count">({{ filteredProducts.length }})</span>
           </template>
 
-          <el-table
+          <CompatTable
             v-if="viewMode === 'batches'"
             :data="filteredProducts"
-            v-loading="loading"
+            :loading="loading"
             :empty-text="productEmptyText"
             stripe
             border
             style="width: 100%"
           >
-            <el-table-column prop="batchNumber" :label="tAging('warehouse.byWarehouse.col.batchNumber')" width="180" show-overflow-tooltip />
-            <el-table-column prop="productName" :label="tAging('warehouse.byWarehouse.col.productName')" min-width="160" show-overflow-tooltip />
-            <el-table-column :label="tAging('warehouse.inventoryAging.warehouseDays')" width="134" align="right">
+            <CompatTableColumn prop="batchNumber" :label="tAging('warehouse.byWarehouse.col.batchNumber')" width="180" show-overflow-tooltip />
+            <CompatTableColumn prop="productName" :label="tAging('warehouse.byWarehouse.col.productName')" min-width="160" show-overflow-tooltip />
+            <CompatTableColumn :label="tAging('warehouse.inventoryAging.warehouseDays')" width="134" align="right">
               <template #default="{ row }"><span data-testid="warehouse-age">{{ finishedGoodsAge(row.id, 'warehouseDate') }}</span></template>
-            </el-table-column>
-            <el-table-column :label="tAging('warehouse.inventoryAging.originalDays')" width="155" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn :label="tAging('warehouse.inventoryAging.originalDays')" width="155" align="right">
               <template #default="{ row }"><span data-testid="original-age">{{ finishedGoodsAge(row.id, 'originalDate') }}</span></template>
-            </el-table-column>
-            <el-table-column :label="tAging('warehouse.byWarehouse.col.producedQty')" width="110" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.producedQty')" width="110" align="right">
               <template #default="{ row }">
                 {{ row.producedQuantity ?? '-' }}
               </template>
-            </el-table-column>
-            <el-table-column :label="tAging('warehouse.byWarehouse.col.shippedQty')" width="100" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.shippedQty')" width="100" align="right">
               <template #default="{ row }">
                 {{ row.shippedQuantity ?? 0 }}
               </template>
-            </el-table-column>
-            <el-table-column :label="tAging('warehouse.byWarehouse.col.reservedQty')" width="100" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.reservedQty')" width="100" align="right">
               <template #default="{ row }">
                 {{ row.reservedQuantity ?? 0 }}
               </template>
-            </el-table-column>
-            <el-table-column :label="tAging('warehouse.byWarehouse.col.availableQty')" width="110" align="right">
+            </CompatTableColumn>
+            <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.availableQty')" width="110" align="right">
               <template #default="{ row }">
                 <strong>{{ getProductAvailable(row) }}</strong>
               </template>
-            </el-table-column>
-            <el-table-column :label="tAging('warehouse.byWarehouse.col.unit')" width="80" align="center">
+            </CompatTableColumn>
+            <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.unit')" width="80" align="center">
               <template #default="{ row }">
                 {{ localizedUnit(row.unit) || '-' }}
               </template>
-            </el-table-column>
-            <el-table-column prop="storageLocation" :label="tAging('warehouse.byWarehouse.col.storageLocation')" width="130" show-overflow-tooltip />
-            <el-table-column :label="tAging('warehouse.byWarehouse.col.productionDate')" width="110">
+            </CompatTableColumn>
+            <CompatTableColumn prop="storageLocation" :label="tAging('warehouse.byWarehouse.col.storageLocation')" width="130" show-overflow-tooltip />
+            <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.productionDate')" width="110">
               <template #default="{ row }">
                 {{ row.productionDate || '-' }}
               </template>
-            </el-table-column>
-            <el-table-column :label="tAging('warehouse.byWarehouse.col.expireDate')" width="120">
+            </CompatTableColumn>
+            <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.expireDate')" width="120">
               <template #default="{ row }">
                 <span :class="getExpireDateClass(row)">{{ row.expireDate || '-' }}</span>
               </template>
-            </el-table-column>
-            <el-table-column :label="tAging('warehouse.byWarehouse.col.status')" min-width="210">
+            </CompatTableColumn>
+            <CompatTableColumn :label="tAging('warehouse.byWarehouse.col.status')" min-width="210">
               <template #default="{ row }">
-                <el-tag :type="getStatusType(row.status)" size="small">{{ stockLabel(row.status) }}</el-tag>
+                <CompatTag :type="getStatusType(row.status)" size="small">{{ stockLabel(row.status) }}</CompatTag>
                 <div>{{ stockLabel(row.ownership) }}</div>
                 <div v-if="stockHelp(row.status)">{{ stockHelp(row.status) }}</div>
                 <HeldBatchLinks :rows="stockNotices.filter(b => b.batchId === row.id)" />
               </template>
-            </el-table-column>
-          </el-table>
-        </el-tab-pane>
+            </CompatTableColumn>
+          </CompatTable>
+        </CompatTabPane>
 
-        <el-tab-pane name="overview">
+        <CompatTabPane name="overview">
           <template #label>
             {{ tAging('warehouse.byWarehouse.tab.overview') }}
           </template>
@@ -801,9 +816,9 @@ onMounted(async () => {
               <div class="overview-row"><span class="overview-label">{{ tAging('warehouse.byWarehouse.overview.queryTime') }}</span><span>{{ new Date().toLocaleString() }}</span></div>
             </div>
           </div>
-        </el-tab-pane>
-      </el-tabs>
-    </el-card>
+        </CompatTabPane>
+      </CompatTabs>
+    </UCard>
   </div>
 </template>
 
@@ -830,12 +845,12 @@ onMounted(async () => {
   .page-title {
     font-size: 16px;
     font-weight: 600;
-    color: #303133;
+    color: var(--cs-text);
   }
 
   .hint {
     font-size: 13px;
-    color: #909399;
+    color: var(--cs-muted);
   }
 }
 
@@ -853,13 +868,7 @@ onMounted(async () => {
 
   label {
     font-size: 14px;
-    color: #606266;
-  }
-}
-
-.summary-card {
-  :deep(.el-card__body) {
-    padding: 16px 20px;
+    color: var(--cs-muted);
   }
 }
 
@@ -878,24 +887,24 @@ onMounted(async () => {
 
 .summary-label {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .summary-value {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--cs-text);
   display: flex;
   align-items: center;
   gap: 8px;
 
   .separator {
-    color: #c0c4cc;
+    color: var(--cs-border);
   }
 
   .badge {
     font-size: 12px;
-    background: #ecf5ff;
+    background: var(--cs-primary-soft, #edf4fb);
     color: var(--cs-primary);
     padding: 2px 8px;
     border-radius: 3px;
@@ -908,17 +917,17 @@ onMounted(async () => {
 }
 
 .strong-green {
-  color: #67c23a;
+  color: var(--cs-success, #2e7d32);
 }
 
 .tab-count {
-  color: #909399;
+  color: var(--cs-muted);
   font-size: 12px;
   margin-left: 4px;
 }
 
 .muted {
-  color: #909399;
+  color: var(--cs-muted);
   font-size: 12px;
   margin-left: 4px;
 
@@ -931,7 +940,7 @@ onMounted(async () => {
 .empty-overview {
   text-align: center;
   padding: 40px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .overview-grid {
@@ -942,7 +951,7 @@ onMounted(async () => {
 }
 
 .overview-block {
-  background: #fafafa;
+  background: var(--cs-surface-subtle);
   border-radius: 4px;
   padding: 16px;
 }
@@ -951,7 +960,7 @@ onMounted(async () => {
   font-size: 14px;
   font-weight: 600;
   margin-bottom: 12px;
-  color: #303133;
+  color: var(--cs-text);
 }
 
 .overview-row {
@@ -960,14 +969,14 @@ onMounted(async () => {
   align-items: center;
   padding: 6px 0;
   font-size: 14px;
-  border-bottom: 1px dashed #ebeef5;
+  border-bottom: 1px dashed var(--cs-border);
 
   &:last-child {
     border-bottom: none;
   }
 
   .overview-label {
-    color: #909399;
+    color: var(--cs-muted);
   }
 }
 
@@ -983,19 +992,12 @@ onMounted(async () => {
 }
 
 .expire-warning {
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .result-card {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 12px 16px;
-  }
 }
 </style>

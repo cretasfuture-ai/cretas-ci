@@ -1,15 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, shallowMount } from '@vue/test-utils';
 import { ref } from 'vue';
-import { ElMessage } from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import Drawer from '../IndicatorDetailDrawer.vue';
 import { getIndicatorDetail, getIndicatorValue, getIndicatorThresholds, listIndicatorVersions, recomputeIndicator } from '@/api/indicator';
+
+const { drawerNotify } = vi.hoisted(() => ({
+  drawerNotify: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() },
+}));
+vi.mock('@/views/indicator-center/indicatorCenterFeedback', () => ({
+  useIndicatorCenterFeedback: () => ({
+    notify: drawerNotify,
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 vi.mock('@/api/indicator', () => ({
   getIndicatorDetail: vi.fn(), getIndicatorValue: vi.fn(), getIndicatorThresholds: vi.fn(),
   listIndicatorVersions: vi.fn(), recomputeIndicator: vi.fn(),
 }));
-vi.mock('element-plus', () => ({ ElMessage: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canWrite: () => true }) }));
 vi.mock('@/utils/echarts', () => ({ default: { init: vi.fn() } }));
 vi.mock('@/composables/useChartInsight', () => ({ useChartInsight: () => ({ insight: ref(null), loading: ref(false) }) }));
@@ -20,8 +31,10 @@ async function open(code = 'KPI', initialPeriod?: [string, string]) {
     global: {
       renderStubDefaultSlot: true,
       stubs: {
-        'el-table': { template: '<div><slot /></div>' },
-        'el-table-column': { template: '<div />' },
+        ...nuxtPilotStubs,
+        CompatDrawer: { props: ['modelValue', 'title'], template: '<div v-if="modelValue"><slot /></div>' },
+        CompatTable: { template: '<div><slot /></div>' },
+        CompatTableColumn: { template: '<div />' },
       },
     },
   });
@@ -41,7 +54,10 @@ beforeEach(() => {
 describe('current indicator evidence', () => {
   it('retains the explicit initial period while the detail and value requests complete', async () => {
     vi.mocked(getIndicatorValue).mockResolvedValue({ code: 'FACTORY_LU_YIELD_RATE', name: '值', value: 88, alertLevel: null, fromCache: false });
-    const wrapper = shallowMount(Drawer, { props: { modelValue: true, factoryId: 'F-TEST', code: 'FACTORY_LU_YIELD_RATE', initialPeriod: ['2026-10-15', '2026-10-16'] } });
+    const wrapper = shallowMount(Drawer, {
+      props: { modelValue: true, factoryId: 'F-TEST', code: 'FACTORY_LU_YIELD_RATE', initialPeriod: ['2026-10-15', '2026-10-16'] },
+      global: { stubs: nuxtPilotStubs },
+    });
     await flushPromises();
     expect(getIndicatorValue).toHaveBeenLastCalledWith('F-TEST', 'FACTORY_LU_YIELD_RATE', { periodStart: '2026-10-15', periodEnd: '2026-10-16' });
     expect((wrapper.vm as unknown as { detail: unknown }).detail).not.toBeNull();
@@ -62,14 +78,14 @@ describe('current indicator evidence', () => {
     let resolveOld!: (value: Awaited<ReturnType<typeof recomputeIndicator>>) => void;
     vi.mocked(recomputeIndicator).mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve; }));
     const wrapper = await open();
-    const button = wrapper.findAll('el-button, el-button-stub').find(node => node.text().includes('强制重算'))!;
+    const button = wrapper.findAll('button, compat-button-stub').find(node => node.text().includes('强制重算'))!;
     await button.trigger('click'); await button.trigger('click');
     expect(recomputeIndicator).toHaveBeenCalledTimes(1);
     await wrapper.setProps({ actorKey: 'different-reviewer' }); await flushPromises();
-    await wrapper.findAll('el-button, el-button-stub').find(node => node.text().includes('强制重算'))!.trigger('click');
+    await wrapper.findAll('button, compat-button-stub').find(node => node.text().includes('强制重算'))!.trigger('click');
     expect(recomputeIndicator).toHaveBeenCalledTimes(1);
     resolveOld({ code: 'KPI', name: '旧值', value: 999, alertLevel: null, fromCache: false, status: 'AVAILABLE' }); await flushPromises();
-    expect(wrapper.emitted('recomputed')).toBeUndefined(); expect(ElMessage.success).not.toHaveBeenCalled();
+    expect(wrapper.emitted('recomputed')).toBeUndefined(); expect(drawerNotify.success).not.toHaveBeenCalled();
     expect(wrapper.findComponent({ name: 'ThresholdGauge' }).props('currentValue')).toBe(20);
     wrapper.unmount();
   });
@@ -78,7 +94,7 @@ describe('current indicator evidence', () => {
     let resolveOld!: (value: Awaited<ReturnType<typeof recomputeIndicator>>) => void;
     vi.mocked(recomputeIndicator).mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve; }));
     const wrapper = await open();
-    const clickRecompute = () => wrapper.findAll('el-button, el-button-stub').find(node => node.text().includes('强制重算'))!.trigger('click');
+    const clickRecompute = () => wrapper.findAll('button, compat-button-stub').find(node => node.text().includes('强制重算'))!.trigger('click');
     await clickRecompute();
     await wrapper.setProps({ modelValue: false }); await wrapper.setProps({ modelValue: true }); await flushPromises();
     await clickRecompute(); expect(recomputeIndicator).toHaveBeenCalledTimes(1);
@@ -149,14 +165,14 @@ describe('current indicator evidence', () => {
     vi.mocked(recomputeIndicator).mockResolvedValue({ code: 'KPI', name: '测试指标', value: null,
       alertLevel: null, fromCache: false, status });
     const wrapper = await open();
-    const button = wrapper.findAll('el-button, el-button-stub').find(node => node.text().includes('强制重算'));
+    const button = wrapper.findAll('button, compat-button-stub').find(node => node.text().includes('强制重算'));
     expect(button).toBeDefined();
     await button!.trigger('click');
     await flushPromises();
     expect(wrapper.findComponent({ name: 'ThresholdGauge' }).props('currentValue')).toBeNull();
-    expect(ElMessage.success).not.toHaveBeenCalled();
+    expect(drawerNotify.success).not.toHaveBeenCalled();
     expect(wrapper.emitted('recomputed')).toBeUndefined();
-    expect(status === 'FAILED' ? ElMessage.error : ElMessage.warning).toHaveBeenCalledOnce();
+    expect(status === 'FAILED' ? drawerNotify.error : drawerNotify.warning).toHaveBeenCalledOnce();
     wrapper.unmount();
   });
 
@@ -166,11 +182,11 @@ describe('current indicator evidence', () => {
     vi.mocked(recomputeIndicator).mockResolvedValue({ code: 'KPI', name: '测试指标', value: 0,
       alertLevel: null, fromCache: false, status: 'AVAILABLE' });
     const wrapper = await open();
-    const button = wrapper.findAll('el-button, el-button-stub').find(node => node.text().includes('强制重算'));
+    const button = wrapper.findAll('button, compat-button-stub').find(node => node.text().includes('强制重算'));
     await button!.trigger('click');
     await flushPromises();
     expect(wrapper.findComponent({ name: 'ThresholdGauge' }).props('currentValue')).toBe(0);
-    expect(ElMessage.success).toHaveBeenCalledWith('重算完成: 0');
+    expect(drawerNotify.success).toHaveBeenCalledWith('重算完成: 0');
     expect(wrapper.emitted('recomputed')).toEqual([['KPI']]);
     expect(listIndicatorVersions).toHaveBeenCalledTimes(2);
     wrapper.unmount();

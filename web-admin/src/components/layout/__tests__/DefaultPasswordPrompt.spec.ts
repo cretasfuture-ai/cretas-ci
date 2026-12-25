@@ -63,8 +63,9 @@ const ElAlertStub = defineComponent({
   },
 });
 
-function mountPrompt() {
+function mountPrompt(extraProps: Record<string, unknown> = {}) {
   return mount(DefaultPasswordPrompt, {
+    props: extraProps,
     global: {
       plugins: [i18n],
       stubs: {
@@ -152,5 +153,23 @@ describe('HR-113 默认初始密码非阻塞登录提示弹窗', () => {
     });
     expect(auth.usingDefaultPassword).toBe(false);
     expect(elMessage.success).toHaveBeenCalledTimes(1);
+  });
+
+  it('autoPrompt=false 时不自动弹出默认密码提示，但 manualOpen=true 仍可打开且关闭不影响自动提示状态', async () => {
+    const auth = seedUser(true);
+    const wrapper = mountPrompt({ autoPrompt: false });
+
+    expect(auth.shouldPromptDefaultPassword).toBe(true);
+    expect(wrapper.find('[data-testid="default-password-prompt-dialog"]').exists()).toBe(false);
+
+    await wrapper.setProps({ manualOpen: true });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="default-password-prompt-dialog"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="default-password-form-view"]').exists()).toBe(true);
+
+    await wrapper.get('[data-testid="change-password-cancel"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.emitted('update:manualOpen')?.[0]).toEqual([false]);
+    expect(auth.shouldPromptDefaultPassword).toBe(true);
   });
 });

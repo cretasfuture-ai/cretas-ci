@@ -1,9 +1,19 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { ref } from 'vue';
 import { expect, it, vi } from 'vitest';
 import { i18n } from '@/i18n';
 import TrendsPage from '../index.vue';
+
+vi.mock('@/views/analytics/analyticsFeedback', () => ({
+  useAnalyticsFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 type Tooltip = { formatter: (params: Array<{ value: unknown; axisValue?: string; name?: string; marker: string }>) => string };
 const { tooltips, getDailyTrend } = vi.hoisted(() => ({
@@ -42,7 +52,7 @@ function mountTrendsPage() {
     attachTo: document.body,
     global: {
       plugins: [ElementPlus],
-      stubs: { TemplateGrid: true, ChartInsight: true, CapabilityGate: { template: '<slot />' }, UnlockMoreCTA: true },
+      stubs: { ...nuxtPilotStubs, TemplateGrid: true, ChartInsight: true, CapabilityGate: { template: '<slot />' }, UnlockMoreCTA: true },
     },
   });
 }

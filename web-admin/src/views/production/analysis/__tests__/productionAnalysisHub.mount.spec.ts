@@ -19,6 +19,14 @@ vi.mock('@/views/production/productionFeedback', () => ({
   }),
 }));
 vi.mock('echarts-wordcloud', () => ({}));
+vi.mock('@/views/analytics/analyticsFeedback', () => ({
+  useAnalyticsFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 
 const mockRoute: { query: Record<string, unknown> } = { query: { tab: 'bom-achievement' } };
 const routerReplace = vi.fn();

@@ -6,6 +6,22 @@ import Sales from '../SalesOwnerWorkdesk.vue';
 const api = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
 const auth = reactive({ factoryId: 'FACTORY_A', factoryName: '测试企业', user: { id: 43 } });
 vi.mock('@/api/request', () => ({ default: api }));
+vi.mock('@/views/workdesk/workdeskFeedback', () => ({
+  useWorkdeskFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
+vi.mock('@/views/indicator-center/indicatorCenterFeedback', () => ({
+  useIndicatorCenterFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(),
+    alertBox: vi.fn(),
+    promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => auth }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 const Frame = defineComponent({ name: 'DigitalEmployeeFrame', template: '<div><slot /></div>' });

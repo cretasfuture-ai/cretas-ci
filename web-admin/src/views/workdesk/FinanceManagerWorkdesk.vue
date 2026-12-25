@@ -27,7 +27,7 @@
         
       </div>
       <div class="header-actions">
-        <CompatButton :loading="loading" :icon="Refresh" @click="triggerMonthlyClose">
+        <CompatButton :loading="loading" icon="i-lucide-refresh-cw" @click="triggerMonthlyClose">
           重新分析
         </CompatButton>
       </div>
@@ -62,7 +62,7 @@
     <!-- 加载中提示 -->
     <UCard v-if="loading && !digitalEmployee" class="loading-card">
       <div class="loading-content">
-        <CompatIcon class="is-loading"><Loading /></CompatIcon>
+        <CompatIcon icon="i-lucide-loader-circle" class="is-loading" />
         <span>AI 正在聚合 8 个数据源 (期间状态 + 三表 + 工资 + 漏斗 + 应付提成 + 应收账龄), 预计 5-15 秒...</span>
       </div>
     </UCard>
@@ -232,7 +232,7 @@
 
       <!-- 空 / 加载状态 (R5 dead-end nav fix) -->
       <div v-if="approvalLoading" class="approval-empty">
-        <CompatIcon class="is-loading"><Loading /></CompatIcon>
+        <CompatIcon icon="i-lucide-loader-circle" class="is-loading" />
         正在查询待审清单...
       </div>
       <div v-else-if="approvalError" class="approval-empty">
@@ -402,8 +402,8 @@
 import { CompatAlert, CompatButton, CompatDescriptions, CompatDescriptionsItem, CompatDialog, CompatDivider, CompatForm, CompatFormItem, CompatIcon, CompatInput, CompatOption, CompatOptionGroup, CompatRadio, CompatRadioGroup, CompatSelect, CompatTable, CompatTableColumn, CompatTag } from '@/components/compat';
 import { ref, computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
-import { Refresh, Loading } from '@element-plus/icons-vue';
+import { useWorkdeskFeedback } from './workdeskFeedback';
+const { notify } = useWorkdeskFeedback();
 import request from '@/api/request';
 import { useAuthStore } from '@/store/modules/auth';
 import { intentNonAnswerLabel } from '@/utils/intentResponseStatus';
@@ -689,9 +689,8 @@ async function sendQuery(forceMonthlyClose = false) {
     if (!isCurrentRequest(guard) || (err && typeof err === 'object' && 'stale' in err && (err as { stale?: boolean }).stale)) return;
     const msg = extractErrorMessage(err);
     errorMessage.value = `查询失败: ${msg}`;
-    ElMessage({
+    notify.error({
       message: errorMessage.value,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -842,9 +841,8 @@ async function loadPendingApprovals() {
     if (!isCurrentRequest(guard)) return;
     const msg = extractErrorMessage(err);
     approvalError.value = `查询待审清单失败: ${msg}`;
-    ElMessage({
+    notify.error({
       message: approvalError.value,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -873,9 +871,8 @@ async function submitApproval() {
   if (approvalSubmitting.value) return;
   const guard = captureRequestGuard(true);
   if (!isApprovalFormValid.value) {
-    ElMessage({
+    notify.warning({
       message: '请选择审批意见 (若选 "其他" 需填写备注)',
-      type: 'warning',
       duration: 3000,
     });
     return;
@@ -904,9 +901,8 @@ async function submitApproval() {
     const response = await confirmApprovalPreview(deps, approvalPreview.value);
     if (!isCurrentRequest(guard)) return;
 
-    ElMessage({
+    notify.success({
       message: response.message || (action === 'APPROVE' ? '已批准' : '已拒绝'),
-      type: 'success',
       duration: 5000,
       showClose: true,
     });
@@ -918,9 +914,8 @@ async function submitApproval() {
   } catch (err: unknown) {
     if (!isCurrentRequest(guard)) return;
     const msg = extractErrorMessage(err);
-    ElMessage({
+    notify.error({
       message: `审批失败: ${msg}`,
-      type: 'error',
       duration: 0,
       showClose: true,
     });
@@ -1015,7 +1010,7 @@ watch([() => props.employeeNavigationPending, factoryId, actorId, actorRole, () 
 
 .header-hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
   font-weight: normal;
 }
 
@@ -1061,7 +1056,7 @@ watch([() => props.employeeNavigationPending, factoryId, actorId, actorRole, () 
 
 .metric-label {
   font-size: 13px;
-  color: #909399;
+  color: var(--cs-muted);
   margin-bottom: 8px;
 }
 
@@ -1089,12 +1084,12 @@ watch([() => props.employeeNavigationPending, factoryId, actorId, actorRole, () 
 }
 
 .metric-value.status-closed {
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .metric-hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 /* Reports grid */
@@ -1125,7 +1120,7 @@ watch([() => props.employeeNavigationPending, factoryId, actorId, actorRole, () 
 
 .alert-sub {
   font-size: 13px;
-  color: #909399;
+  color: var(--cs-muted);
   font-weight: normal;
 }
 
@@ -1145,7 +1140,7 @@ watch([() => props.employeeNavigationPending, factoryId, actorId, actorRole, () 
   align-items: center;
   gap: 8px;
   padding: 24px;
-  color: #909399;
+  color: var(--cs-muted);
   font-size: 14px;
 }
 

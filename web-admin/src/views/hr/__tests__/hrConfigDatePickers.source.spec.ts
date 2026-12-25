@@ -135,10 +135,10 @@ describe('HR 配置模块的日期字段必须是日历选择器', () => {
     // ------------------------------------------------------- 1. 不再是 el-input
 
     for (const f of FIELDS) {
-        it(`🔴 ${FILES[f.file]} 的「${f.label}」(${f.binding}) 不再是 el-input`, () => {
+        it(`🔴 ${FILES[f.file]} 的「${f.label}」(${f.binding}) 不再是 CompatInput`, () => {
             const { tag } = openTagFor(src[f.file], f.binding);
-            expect(tag, `「${f.label}」退回了手打输入框 <${tag}>`).not.toBe('el-input');
-            expect(tag, `「${f.label}」应该是 el-date-picker`).toBe('el-date-picker');
+            expect(tag, `「${f.label}」退回了手打输入框 <${tag}>`).not.toBe('CompatInput');
+            expect(tag, `「${f.label}」应该是 CompatDatePicker`).toBe('CompatDatePicker');
         });
     }
 
@@ -154,12 +154,12 @@ describe('HR 配置模块的日期字段必须是日历选择器', () => {
         });
     }
 
-    it('🔴 这 3 份源码里每一个 el-date-picker 都带 value-format (含以后新加的)', () => {
+    it('🔴 这 3 份源码里每一个 CompatDatePicker 都带 value-format (含以后新加的)', () => {
         for (const key of ['cityOverrides', 'insuranceRates', 'specialDeductions'] as const) {
-            const pickers = src[key].match(/<el-date-picker\b[\s\S]*?\/?>/g) ?? [];
-            expect(pickers.length, `${FILES[key]} 里一个 el-date-picker 都没有`).toBeGreaterThan(0);
+            const pickers = src[key].match(/<CompatDatePicker\b[\s\S]*?\/?>/g) ?? [];
+            expect(pickers.length, `${FILES[key]} 里一个 CompatDatePicker 都没有`).toBeGreaterThan(0);
             for (const p of pickers) {
-                expect(p, `${FILES[key]} 有 el-date-picker 漏了 value-format:\n${p}`)
+                expect(p, `${FILES[key]} 有 CompatDatePicker 漏了 value-format:\n${p}`)
                     .toMatch(/value-format="/);
             }
         }
@@ -181,12 +181,12 @@ describe('HR 配置模块的日期字段必须是日历选择器', () => {
         );
     });
 
-    it('🔴 validTo 清空后落到空字符串, 不是 null —— value-on-clear="" 必须在', () => {
+    it('🔴 validTo 清空后落到空字符串, 不是 null —— @clear="formData.validTo = \'\'" 必须在', () => {
         const { attrs } = openTagFor(src.specialDeductions, 'formData.validTo');
         expect(
             attrs,
-            'el-date-picker 清空默认给 null; formData.validTo 声明成 string, 要显式 value-on-clear=""',
-        ).toContain('value-on-clear=""');
+            'CompatDatePicker 清空默认给 null; formData.validTo 声明成 string, 要显式 @clear 重置为空字符串',
+        ).toContain(`@clear="formData.validTo = ''"`);
     });
 
     it('阳性对照 + 契约: validTo 的下游仍然按 falsy 判「长期有效」', () => {

@@ -21,12 +21,21 @@
  *
  * @since 2026-07-02
  */
+import {
+  CompatButton,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInputNumber,
+  CompatSkeleton,
+} from '@/components/compat';
+import { useHrFeedback } from '../hrFeedback';
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, put } from '@/api/request';
-import { ElMessage } from 'element-plus';
-import { Coin } from '@element-plus/icons-vue';
+
+const { notify } = useHrFeedback();
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -49,7 +58,7 @@ async function loadCostSettings() {
     if (response.success && response.data) {
       laborHourlyRate.value = response.data.laborHourlyRate ?? null;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载成本设置失败');
+      notify.error(response.message || '加载成本设置失败');
     }
   } catch {
     // Settings may not be initialized yet — use defaults silently
@@ -67,10 +76,10 @@ async function saveCostSettings() {
       laborHourlyRate: laborHourlyRate.value
     });
     if (response.success) {
-      ElMessage.success('工时单价已保存');
+      notify.success('工时单价已保存');
       await loadCostSettings();
     } else {
-      ElMessage.error(response.message || '保存失败');
+      notify.error(response.message || '保存失败');
     }
   } catch (error) {
     // Interceptor shows specific toast; dedupe fallback
@@ -83,20 +92,21 @@ async function saveCostSettings() {
 
 <template>
   <div class="page-wrapper">
-    <el-card class="page-card" shadow="never">
+    <UCard class="page-card">
       <template #header>
         <div class="card-header">
           <span class="page-title">
-            <el-icon><Coin /></el-icon>
+            <CompatIcon icon="i-lucide-coins" />
             人工成本设置
           </span>
         </div>
       </template>
 
-      <div class="settings-section" v-loading="loading">
-        <el-form label-width="160px" style="max-width: 600px">
-          <el-form-item label="工时单价 (¥/工时)">
-            <el-input-number
+      <div class="settings-section">
+        <CompatSkeleton v-if="loading" :rows="3" animated />
+        <CompatForm v-else label-width="160px" style="max-width: 600px">
+          <CompatFormItem label="工时单价 (¥/工时)">
+            <CompatInputNumber
               v-model="laborHourlyRate"
               :min="0.01"
               :precision="2"
@@ -108,18 +118,18 @@ async function saveCostSettings() {
             <div v-if="laborHourlyRate === null" class="form-tip" style="margin-left: 0; margin-top: 6px; display: block">
               未配置时按默认 ¥26/工时计入人工成本 —— 逐工序报工的人工成本按此单价核算
             </div>
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" :loading="saving" @click="saveCostSettings" :disabled="!canWrite">
+          </CompatFormItem>
+          <CompatFormItem>
+            <CompatButton type="primary" :loading="saving" @click="saveCostSettings" :disabled="!canWrite">
               保存设置
-            </el-button>
+            </CompatButton>
             <span v-if="!canWrite" class="form-tip" style="margin-left: 12px">
               当前角色无人事模块写权限，无法修改，请联系工厂管理员
             </span>
-          </el-form-item>
-        </el-form>
+          </CompatFormItem>
+        </CompatForm>
       </div>
-    </el-card>
+    </UCard>
   </div>
 </template>
 
@@ -135,25 +145,13 @@ async function saveCostSettings() {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
-  }
 }
 
 .card-header {
   .page-title {
     font-size: 16px;
     font-weight: 600;
-    color: var(--text-color-primary, #303133);
+    color: var(--cs-text);
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -166,7 +164,7 @@ async function saveCostSettings() {
 
 .form-tip {
   font-size: 12px;
-  color: var(--text-color-secondary, #909399);
+  color: var(--cs-muted);
   margin-left: 12px;
 }
 </style>

@@ -95,7 +95,7 @@ describe('员工账号管理 — R-1 / R-2', () => {
      */
     const body = list.match(/async function handleDelete[\s\S]*?\n}/)?.[0] ?? '';
     expect(body, 'handleDelete 函数体没抓到，后面的断言全都无意义').not.toBe('');
-    expect(body).toContain('ElMessageBox.confirm');
+    expect(body).toContain('confirmBox(');
 
     /*
      * ⚠️ 这条断言第二次被自己绊倒：原来钉的是字面「仍挂在他名下」，

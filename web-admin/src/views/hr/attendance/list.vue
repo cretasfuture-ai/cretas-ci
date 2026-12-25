@@ -1,10 +1,23 @@
 <script setup lang="ts">
+import {
+  CompatButton,
+  CompatDatePicker,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatInput,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useHrFeedback } from '../hrFeedback';
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
-import { ElMessage } from 'element-plus';
-import { Search, Refresh, Download } from '@element-plus/icons-vue';
 import type { TableRow } from '@/types/api';
 import { TableFooter } from '@/components/list';
 import { useListSummary } from '@/composables/useListSummary';
@@ -12,6 +25,8 @@ import { emptyAttendanceStatistics, mapAttendanceStatistics } from './attendance
 import { formatSummaryForAI } from '@/utils/aiSummaryContext';
 import type { ListSummaryRequest } from '@/types/listSummary';
 import { toDateString } from '@/utils/dateFormat';
+
+const { notify } = useHrFeedback();
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -168,7 +183,7 @@ function handleSizeChange(size: number) {
 
 function handleExport() {
   if (tableData.value.length === 0) {
-    ElMessage.warning('暂无数据可导出');
+    notify.warning('暂无数据可导出');
     return;
   }
   const headers = ['员工姓名', '工号', '部门', '日期', '上班打卡', '下班打卡', '工时(h)', '状态', '备注'];
@@ -190,7 +205,7 @@ function handleExport() {
   link.download = `考勤记录_${toDateString(new Date())}.csv`;
   link.click();
   URL.revokeObjectURL(link.href);
-  ElMessage.success('导出成功');
+  notify.success('导出成功');
 }
 
 function getStatusType(status: string) {
@@ -298,33 +313,33 @@ function handleDetail(row: TableRow) {
   <div class="page-wrapper">
     <!-- 统计卡片 -->
     <div class="statistics-row">
-      <el-card class="stat-card" shadow="hover">
+      <UCard class="stat-card">
         <div class="stat-content">
           <div class="stat-value">{{ statistics.totalRecords }}</div>
           <div class="stat-label">总记录数</div>
         </div>
-      </el-card>
-      <el-card class="stat-card success" shadow="hover">
+      </UCard>
+      <UCard class="stat-card success">
         <div class="stat-content">
           <div class="stat-value">{{ statistics.normalCount }}</div>
           <div class="stat-label">正常出勤</div>
         </div>
-      </el-card>
-      <el-card class="stat-card warning" shadow="hover">
+      </UCard>
+      <UCard class="stat-card warning">
         <div class="stat-content">
           <div class="stat-value">{{ statistics.lateOrEarlyCount }}</div>
           <div class="stat-label">迟到/早退</div>
         </div>
-      </el-card>
-      <el-card class="stat-card danger" shadow="hover">
+      </UCard>
+      <UCard class="stat-card danger">
         <div class="stat-content">
           <div class="stat-value">{{ statistics.absentCount }}</div>
           <div class="stat-label">缺勤</div>
         </div>
-      </el-card>
+      </UCard>
     </div>
 
-    <el-card class="page-card" shadow="never">
+    <UCard class="page-card">
       <template #header>
         <div class="card-header">
           <div class="header-left">
@@ -332,21 +347,21 @@ function handleDetail(row: TableRow) {
             <span class="data-count">共 {{ pagination.total }} 条记录</span>
           </div>
           <div class="header-right">
-            <el-button :icon="Download" @click="handleExport">导出</el-button>
+            <CompatButton icon="i-lucide-download" @click="handleExport">导出</CompatButton>
           </div>
         </div>
       </template>
 
       <div class="search-bar">
-        <el-input
+        <CompatInput
           v-model="searchForm.keyword"
           placeholder="搜索员工姓名/工号"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           clearable
           style="width: 220px"
           @keyup.enter="handleSearch"
         />
-        <el-date-picker
+        <CompatDatePicker
           v-model="searchForm.dateRange"
           type="daterange"
           range-separator="至"
@@ -354,81 +369,81 @@ function handleDetail(row: TableRow) {
           end-placeholder="结束日期"
           style="width: 280px"
         />
-        <el-select v-model="searchForm.status" placeholder="考勤状态" clearable style="width: 130px">
-          <el-option label="正常" value="NORMAL" />
-          <el-option label="迟到" value="LATE" />
-          <el-option label="早退" value="EARLY_LEAVE" />
-          <el-option label="缺勤" value="ABSENT" />
-          <el-option label="请假" value="LEAVE" />
-        </el-select>
-        <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-        <el-button :icon="Refresh" @click="handleRefresh">重置</el-button>
+        <CompatSelect v-model="searchForm.status" placeholder="考勤状态" clearable style="width: 130px">
+          <CompatOption label="正常" value="NORMAL" />
+          <CompatOption label="迟到" value="LATE" />
+          <CompatOption label="早退" value="EARLY_LEAVE" />
+          <CompatOption label="缺勤" value="ABSENT" />
+          <CompatOption label="请假" value="LEAVE" />
+        </CompatSelect>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">搜索</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">重置</CompatButton>
       </div>
 
-      <el-table :data="tableData" v-loading="loading" empty-text="暂无数据" stripe border style="width: 100%">
-        <el-table-column label="员工姓名" width="120">
+      <CompatTable :data="tableData" :loading="loading" empty-text="暂无数据" stripe border style="width: 100%">
+        <CompatTableColumn label="员工姓名" width="120">
           <template #default="{ row }">
             {{ getEmployeeName(row) }}
           </template>
-        </el-table-column>
-        <el-table-column label="工号" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="工号" width="120">
           <template #default="{ row }">
             {{ getEmployeeNumber(row) }}
           </template>
-        </el-table-column>
-        <el-table-column label="部门" width="120" show-overflow-tooltip>
+        </CompatTableColumn>
+        <CompatTableColumn label="部门" width="120" show-overflow-tooltip>
           <template #default="{ row }">
             {{ getDepartmentName(row) }}
           </template>
-        </el-table-column>
-        <el-table-column label="日期" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="日期" width="120">
           <template #default="{ row }">
             {{ formatDateDisplay(row.clockDate) }}
           </template>
-        </el-table-column>
-        <el-table-column label="上班打卡" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="上班打卡" width="100" align="center">
           <template #default="{ row }">
             {{ formatTime(row.clockInTime) }}
           </template>
-        </el-table-column>
-        <el-table-column label="下班打卡" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="下班打卡" width="100" align="center">
           <template #default="{ row }">
             {{ formatTime(row.clockOutTime) }}
           </template>
-        </el-table-column>
-        <el-table-column label="工时(h)" width="90" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="工时(h)" width="90" align="center">
           <template #default="{ row }">
             {{ formatWorkHours(row.workDurationMinutes) }}
           </template>
-        </el-table-column>
-        <el-table-column label="状态" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="状态" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="getStatusType(getAttendanceStatus(row))" size="small">
+            <CompatTag :type="getStatusType(getAttendanceStatus(row))" size="small">
               {{ getStatusText(getAttendanceStatus(row)) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="备注" min-width="150" show-overflow-tooltip>
+        </CompatTableColumn>
+        <CompatTableColumn label="备注" min-width="150" show-overflow-tooltip>
           <template #default="{ row }">
             {{ row.notes || '-' }}
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="80" fixed="right" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="80" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button type="primary" link size="small" @click="handleDetail(row)">详情</el-button>
+            <CompatButton type="primary" link size="small" @click="handleDetail(row)">详情</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <TableFooter
         :stats="footerSummary?.stats ?? []"
         :loading="footerLoading"
         :show-export="false"
-        @ai-analyze="() => ElMessage.info({ message: `AI 分析 (待接 SmartBI): 分析当前考勤${formatSummaryForAI(footerSummary)}`, duration: 8000, showClose: true })"
+        @ai-analyze="() => notify.info({ message: `AI 分析 (待接 SmartBI): 分析当前考勤${formatSummaryForAI(footerSummary)}`, duration: 8000, showClose: true })"
       />
 
       <div class="pagination-wrapper">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="pagination.page"
           v-model:page-size="pagination.size"
           :page-sizes="[10, 20, 50, 100]"
@@ -438,25 +453,25 @@ function handleDetail(row: TableRow) {
           @size-change="handleSizeChange"
         />
       </div>
-    </el-card>
+    </UCard>
 
-    <el-dialog v-model="detailVisible" title="考勤详情" width="500px">
-      <el-descriptions :column="1" border>
-        <el-descriptions-item label="员工姓名">{{ getEmployeeName(detailRow) }}</el-descriptions-item>
-        <el-descriptions-item label="工号">{{ getEmployeeNumber(detailRow) }}</el-descriptions-item>
-        <el-descriptions-item label="部门">{{ getDepartmentName(detailRow) }}</el-descriptions-item>
-        <el-descriptions-item label="日期">{{ formatDateDisplay(detailRow.clockDate) }}</el-descriptions-item>
-        <el-descriptions-item label="上班打卡">{{ formatTime(detailRow.clockInTime) }}</el-descriptions-item>
-        <el-descriptions-item label="下班打卡">{{ formatTime(detailRow.clockOutTime) }}</el-descriptions-item>
-        <el-descriptions-item label="工时">{{ formatWorkHours(detailRow.workDurationMinutes) }} 小时</el-descriptions-item>
-        <el-descriptions-item label="状态">
-          <el-tag :type="getStatusType(getAttendanceStatus(detailRow))" size="small">
+    <CompatDialog v-model="detailVisible" title="考勤详情" width="500px">
+      <CompatDescriptions :column="1" border>
+        <CompatDescriptionsItem label="员工姓名">{{ getEmployeeName(detailRow) }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="工号">{{ getEmployeeNumber(detailRow) }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="部门">{{ getDepartmentName(detailRow) }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="日期">{{ formatDateDisplay(detailRow.clockDate) }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="上班打卡">{{ formatTime(detailRow.clockInTime) }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="下班打卡">{{ formatTime(detailRow.clockOutTime) }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="工时">{{ formatWorkHours(detailRow.workDurationMinutes) }} 小时</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="状态">
+          <CompatTag :type="getStatusType(getAttendanceStatus(detailRow))" size="small">
             {{ getStatusText(getAttendanceStatus(detailRow)) }}
-          </el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="备注">{{ detailRow.notes || '-' }}</el-descriptions-item>
-      </el-descriptions>
-    </el-dialog>
+          </CompatTag>
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="备注">{{ detailRow.notes || '-' }}</CompatDescriptionsItem>
+      </CompatDescriptions>
+    </CompatDialog>
   </div>
 </template>
 
@@ -484,25 +499,25 @@ function handleDetail(row: TableRow) {
   .stat-value {
     font-size: 28px;
     font-weight: 600;
-    color: var(--el-color-primary);
+    color: var(--cs-primary);
   }
 
   .stat-label {
     font-size: 14px;
-    color: #909399;
+    color: var(--cs-muted);
     margin-top: 8px;
   }
 
   &.success .stat-value {
-    color: #67c23a;
+    color: var(--cs-success);
   }
 
   &.warning .stat-value {
-    color: #e6a23c;
+    color: var(--cs-warning);
   }
 
   &.danger .stat-value {
-    color: #f56c6c;
+    color: var(--cs-danger);
   }
 }
 
@@ -510,18 +525,6 @@ function handleDetail(row: TableRow) {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
-  }
 }
 
 .card-header {
@@ -537,12 +540,12 @@ function handleDetail(row: TableRow) {
     .page-title {
       font-size: 16px;
       font-weight: 600;
-      color: var(--text-color-primary, #303133);
+      color: var(--cs-text);
     }
 
     .data-count {
       font-size: 13px;
-      color: var(--text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
 }
@@ -554,15 +557,11 @@ function handleDetail(row: TableRow) {
   flex-wrap: wrap;
 }
 
-.el-table {
-  flex: 1;
-}
-
 .pagination-wrapper {
   display: flex;
   justify-content: flex-end;
   padding-top: 16px;
-  border-top: 1px solid var(--border-color-lighter, #ebeef5);
+  border-top: 1px solid var(--cs-border);
   margin-top: 16px;
 }
 </style>

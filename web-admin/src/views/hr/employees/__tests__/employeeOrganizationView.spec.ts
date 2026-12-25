@@ -1,28 +1,71 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, provide, inject, ref } from 'vue'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
-import ElementPlus, { ElSelect } from 'element-plus'
 const api=vi.hoisted(()=>({get:vi.fn(),put:vi.fn(),post:vi.fn()}))
 vi.mock('@/api/request',()=>api)
 vi.mock('@/store/modules/auth',()=>({useAuthStore:()=>({factoryId:'F1',user:{roleCode:'hr_admin'}})}))
 vi.mock('@/store/modules/permission',()=>({usePermissionStore:()=>({canWrite:()=>true})}))
+vi.mock('../../hrFeedback',()=>({useHrFeedback:()=>({notify:{success:vi.fn(),error:vi.fn(),warning:vi.fn(),info:vi.fn()},confirmBox:vi.fn(),alertBox:vi.fn(),promptBox:vi.fn()})}))
 import Employees from '../list.vue'
+
+const CompatSelect = defineComponent({
+  name: 'CompatSelect',
+  props: ['modelValue', 'placeholder', 'disabled', 'loading'],
+  emits: ['update:modelValue', 'change'],
+  template: '<div class="compat-select-stub"><slot /></div>',
+})
+const TABLE_ROWS_KEY = Symbol('tableRows')
+const CompatTableStub = defineComponent({
+  props: { data: { type: Array, default: () => [] } },
+  setup(props, { slots }) {
+    provide(TABLE_ROWS_KEY, () => props.data)
+    return () => h('div', { class: 'compat-table-stub' },
+      (props.data as Record<string, unknown>[]).map((row) =>
+        h('div', { class: 'el-table__row' }, slots.default?.().map((col) => {
+          const children = col.children as { default?: (scope: { row: Record<string, unknown> }) => unknown } | null
+          const prop = col.props?.prop as string | undefined
+          return h('span', children?.default ? children.default({ row }) as never : String(prop ? row[prop] ?? '' : ''))
+        }))
+      ))
+  },
+})
+const CompatTableColumnStub = defineComponent({ props: ['prop', 'label'], render: () => null })
+
 const employee={id:1,factoryId:'F1',fullName:'合成员工',username:'synthetic_worker',roleCode:'sales_manager',isActive:true,departmentCode:'PROCESSING',departmentDisplayName:'加工展示名称',reportsTo:2}
 const manager={id:2,factoryId:'F1',fullName:'合成上级',username:'synthetic_manager',isActive:true}
 let managerResponse: unknown
 const wrappers:VueWrapper[]=[]
-function open(){const w=mount(Employees,{attachTo:document.body,global:{plugins:[ElementPlus],stubs:{teleport:true,DepartmentSwitcherRow:true,'el-dialog':{props:['modelValue','title'],template:'<section v-if="modelValue" role="dialog"><h3>{{title}}</h3><slot/><slot name="footer"/></section>'}}}});wrappers.push(w);return w}
+function open(){const w=mount(Employees,{attachTo:document.body,global:{stubs:{
+  teleport:true,
+  DepartmentSwitcherRow:true,
+  UCard:{template:'<div><slot name="header"/><slot/></div>'},
+  CompatButton:{props:['disabled','loading'],emits:['click'],template:'<button :disabled="disabled||loading" @click="$emit(\'click\',$event)"><slot/></button>'},
+  CompatInput:{props:['modelValue','placeholder','disabled','type'],emits:['update:modelValue','input'],template:'<input :value="modelValue" :placeholder="placeholder" :disabled="disabled" :type="type||\'text\'" @input="$emit(\'update:modelValue\',$event.target.value);$emit(\'input\',$event.target.value)"/>'},
+  CompatSelect,
+  CompatOption:{props:['label','value'],template:'<span/>'},
+  CompatTable:CompatTableStub,
+  CompatTableColumn:CompatTableColumnStub,
+  CompatTag:{template:'<span><slot/></span>'},
+  CompatPagination:true,
+  CompatAlert:{props:['title'],template:'<div role="alert">{{title}}</div>'},
+  CompatSwitch:true,
+  CompatForm:{template:'<form><slot/></form>',methods:{validate:async()=>true,clearValidate(){}}},
+  CompatFormItem:{props:['label','error'],template:'<div><label>{{label}}</label><slot/><span v-if="error">{{error}}</span></div>'},
+  CompatDialog:{props:['modelValue','title'],template:'<section v-if="modelValue" role="dialog"><h3>{{title}}</h3><slot/><slot name="footer"/></section>'},
+}}});wrappers.push(w);return w}
+void inject; void ref
 async function edit(w:VueWrapper,username='synthetic_worker'){await flushPromises();const row=w.findAll('.el-table__row').find(r=>r.text().includes(username));if(!row)throw Error('employee missing');await row.findAll('button').find(b=>b.text()==='编辑')!.trigger('click');await flushPromises()}
 async function save(w:VueWrapper){await w.find('[role="dialog"]').findAll('button').find(b=>b.text()==='确定')!.trigger('click');await flushPromises()}
 beforeEach(()=>{vi.clearAllMocks();managerResponse={success:true,data:{content:[employee,manager],totalElements:2}};api.get.mockImplementation(async(path:string,options?:{params?:{size:number}})=>{if(path.endsWith('/departments/active'))return{success:true,data:[]};if(path.endsWith('/users'))return options?.params?.size===100?managerResponse:{success:true,data:{content:[employee],totalElements:1}};throw Error('unexpected endpoint')});api.put.mockResolvedValue({success:true,data:employee})})
 afterEach(()=>{wrappers.splice(0).forEach(w=>w.unmount());document.body.innerHTML=''})
 describe('employee organization editor',()=>{
- it.each(['编辑','查看'])('preserves the legacy display-only department in the actual %s form',async(action)=>{const legacy={...employee,departmentCode:undefined,departmentDisplayName:'旧版自由文本部门'};api.get.mockImplementation(async(path:string,options?:{params?:{size:number}})=>{if(path.endsWith('/departments/active'))return{success:true,data:[]};if(path.endsWith('/users'))return options?.params?.size===100?managerResponse:{success:true,data:{content:[legacy],totalElements:1}};throw Error('unexpected endpoint')});const w=open();await flushPromises();const row=w.findAll('.el-table__row').find(r=>r.text().includes('synthetic_worker'))!;await row.findAll('button').find(b=>b.text()===action)!.trigger('click');await flushPromises();expect(w.findAllComponents(ElSelect).find(s=>s.props('placeholder')==='请选择或直接输入部门')!.props('modelValue')).toBe('旧版自由文本部门')})
- it('reads raw department and reporting manager without clearing unrelated legacy data',async()=>{const w=open();await edit(w);const selects=w.findAllComponents(ElSelect);expect(selects.find(s=>s.props('placeholder')==='请选择或直接输入部门')!.props('modelValue')).toBe('PROCESSING');expect(selects.find(s=>s.props('placeholder')==='未配置直属上级')!.props('modelValue')).toBe(2);await save(w);expect(api.put).toHaveBeenCalledTimes(1);const body=api.put.mock.calls[0][1];expect(body).not.toHaveProperty('department');expect(body).not.toHaveProperty('reportsTo');expect(body.phone).toBeUndefined()})
- it('omits an unchanged legacy username while saving a department change',async()=>{const legacy={...employee,id:4,username:'legacy_username_that_is_too_long'};api.get.mockImplementation(async(path:string,options?:{params?:{size:number}})=>{if(path.endsWith('/departments/active'))return{success:true,data:[]};if(path.endsWith('/users'))return{success:true,data:{content:[legacy],totalElements:1}};throw Error('unexpected endpoint')});const w=open();await edit(w,legacy.username);const dept=w.findAllComponents(ElSelect).find(s=>s.props('placeholder')==='请选择或直接输入部门')!;dept.vm.$emit('update:modelValue','QUALITY');dept.vm.$emit('change','QUALITY');await flushPromises();await save(w);const body=api.put.mock.calls[0][1];expect(body).not.toHaveProperty('username');expect(body.department).toBe('QUALITY')})
+ it.each(['编辑','查看'])('preserves the legacy display-only department in the actual %s form',async(action)=>{const legacy={...employee,departmentCode:undefined,departmentDisplayName:'旧版自由文本部门'};api.get.mockImplementation(async(path:string,options?:{params?:{size:number}})=>{if(path.endsWith('/departments/active'))return{success:true,data:[]};if(path.endsWith('/users'))return options?.params?.size===100?managerResponse:{success:true,data:{content:[legacy],totalElements:1}};throw Error('unexpected endpoint')});const w=open();await flushPromises();const row=w.findAll('.el-table__row').find(r=>r.text().includes('synthetic_worker'))!;await row.findAll('button').find(b=>b.text()===action)!.trigger('click');await flushPromises();expect(w.findAllComponents(CompatSelect).find(s=>s.props('placeholder')==='请选择或直接输入部门')!.props('modelValue')).toBe('旧版自由文本部门')})
+ it('reads raw department and reporting manager without clearing unrelated legacy data',async()=>{const w=open();await edit(w);const selects=w.findAllComponents(CompatSelect);expect(selects.find(s=>s.props('placeholder')==='请选择或直接输入部门')!.props('modelValue')).toBe('PROCESSING');expect(selects.find(s=>s.props('placeholder')==='未配置直属上级')!.props('modelValue')).toBe(2);await save(w);expect(api.put).toHaveBeenCalledTimes(1);const body=api.put.mock.calls[0][1];expect(body).not.toHaveProperty('department');expect(body).not.toHaveProperty('reportsTo');expect(body.phone).toBeUndefined()})
+ it('omits an unchanged legacy username while saving a department change',async()=>{const legacy={...employee,id:4,username:'legacy_username_that_is_too_long'};api.get.mockImplementation(async(path:string,options?:{params?:{size:number}})=>{if(path.endsWith('/departments/active'))return{success:true,data:[]};if(path.endsWith('/users'))return{success:true,data:{content:[legacy],totalElements:1}};throw Error('unexpected endpoint')});const w=open();await edit(w,legacy.username);const dept=w.findAllComponents(CompatSelect).find(s=>s.props('placeholder')==='请选择或直接输入部门')!;dept.vm.$emit('update:modelValue','QUALITY');dept.vm.$emit('change','QUALITY');await flushPromises();await save(w);const body=api.put.mock.calls[0][1];expect(body).not.toHaveProperty('username');expect(body.department).toBe('QUALITY')})
  it('sends a valid username when the account is explicitly renamed',async()=>{const w=open();await edit(w);const username=w.find('[role="dialog"] input[placeholder="请输入用户名"]');await username.setValue('renamed_user');await save(w);expect(api.put).toHaveBeenCalledWith('/F1/users/1',expect.objectContaining({username:'renamed_user'}))})
- it('resets the original username when editing another account',async()=>{const second={...employee,id:3,fullName:'另一员工',username:'second_user'};api.get.mockImplementation(async(path:string,options?:{params?:{size:number}})=>{if(path.endsWith('/departments/active'))return{success:true,data:[]};if(path.endsWith('/users'))return{success:true,data:{content:[employee,second],totalElements:2}};throw Error('unexpected endpoint')});const w=open();await edit(w);await w.find('[role="dialog"]').findAll('input').find(i=>i.attributes('placeholder')==='请输入用户名')!.setValue('renamed_user');await w.find('[role="dialog"]').findAll('button').find(b=>b.text()==='取消')!.trigger('click');await flushPromises();await edit(w,'second_user');const dept=w.findAllComponents(ElSelect).find(s=>s.props('placeholder')==='请选择或直接输入部门')!;dept.vm.$emit('update:modelValue','QUALITY');dept.vm.$emit('change','QUALITY');await flushPromises();await save(w);const body=api.put.mock.calls[0][1];expect(body).not.toHaveProperty('username');expect(body.department).toBe('QUALITY')})
- it('sends changed department and manager together through the actual form',async()=>{const w=open();await edit(w);const selects=w.findAllComponents(ElSelect);const dept=selects.find(s=>s.props('placeholder')==='请选择或直接输入部门')!;dept.vm.$emit('update:modelValue','QUALITY');dept.vm.$emit('change','QUALITY');const boss=selects.find(s=>s.props('placeholder')==='未配置直属上级')!;boss.vm.$emit('update:modelValue',2);boss.vm.$emit('change',2);await flushPromises();await save(w);expect(api.put).toHaveBeenCalledWith('/F1/users/1',expect.objectContaining({department:'QUALITY',reportsTo:2}))})
- it('sends explicit nulls when organization relationships are cleared',async()=>{const w=open();await edit(w);for(const s of w.findAllComponents(ElSelect).filter(s=>['请选择或直接输入部门','未配置直属上级'].includes(s.props('placeholder')))){s.vm.$emit('update:modelValue',null);s.vm.$emit('change',null)}await flushPromises();await save(w);expect(api.put).toHaveBeenCalledWith('/F1/users/1',expect.objectContaining({department:null,reportsTo:null}))})
- it('distinguishes same-name manager candidates by account name',async()=>{managerResponse={success:true,data:{content:[employee,{...manager,fullName:'同名员工',username:'manager_one'},{...manager,id:3,fullName:'同名员工',username:'manager_two'}],totalElements:3}};const w=open();await edit(w);const boss=w.findAllComponents(ElSelect).find(s=>s.props('placeholder')==='未配置直属上级')!;const labels:string[]=[];const inspect=(nodes:unknown[])=>{for(const node of nodes){const n=node as {props?:{label?:string};children?:unknown[]};if(n.props?.label)labels.push(n.props.label);if(Array.isArray(n.children))inspect(n.children)}};inspect(boss.vm.$slots.default?.()||[]);expect(labels).toContain('同名员工（manager_one）');expect(labels).toContain('同名员工（manager_two）')})
+ it('resets the original username when editing another account',async()=>{const second={...employee,id:3,fullName:'另一员工',username:'second_user'};api.get.mockImplementation(async(path:string,options?:{params?:{size:number}})=>{if(path.endsWith('/departments/active'))return{success:true,data:[]};if(path.endsWith('/users'))return{success:true,data:{content:[employee,second],totalElements:2}};throw Error('unexpected endpoint')});const w=open();await edit(w);await w.find('[role="dialog"]').findAll('input').find(i=>i.attributes('placeholder')==='请输入用户名')!.setValue('renamed_user');await w.find('[role="dialog"]').findAll('button').find(b=>b.text()==='取消')!.trigger('click');await flushPromises();await edit(w,'second_user');const dept=w.findAllComponents(CompatSelect).find(s=>s.props('placeholder')==='请选择或直接输入部门')!;dept.vm.$emit('update:modelValue','QUALITY');dept.vm.$emit('change','QUALITY');await flushPromises();await save(w);const body=api.put.mock.calls[0][1];expect(body).not.toHaveProperty('username');expect(body.department).toBe('QUALITY')})
+ it('sends changed department and manager together through the actual form',async()=>{const w=open();await edit(w);const selects=w.findAllComponents(CompatSelect);const dept=selects.find(s=>s.props('placeholder')==='请选择或直接输入部门')!;dept.vm.$emit('update:modelValue','QUALITY');dept.vm.$emit('change','QUALITY');const boss=selects.find(s=>s.props('placeholder')==='未配置直属上级')!;boss.vm.$emit('update:modelValue',2);boss.vm.$emit('change',2);await flushPromises();await save(w);expect(api.put).toHaveBeenCalledWith('/F1/users/1',expect.objectContaining({department:'QUALITY',reportsTo:2}))})
+ it('sends explicit nulls when organization relationships are cleared',async()=>{const w=open();await edit(w);for(const s of w.findAllComponents(CompatSelect).filter(s=>['请选择或直接输入部门','未配置直属上级'].includes(s.props('placeholder')))){s.vm.$emit('update:modelValue',null);s.vm.$emit('change',null)}await flushPromises();await save(w);expect(api.put).toHaveBeenCalledWith('/F1/users/1',expect.objectContaining({department:null,reportsTo:null}))})
+ it('distinguishes same-name manager candidates by account name',async()=>{managerResponse={success:true,data:{content:[employee,{...manager,fullName:'同名员工',username:'manager_one'},{...manager,id:3,fullName:'同名员工',username:'manager_two'}],totalElements:3}};const w=open();await edit(w);const boss=w.findAllComponents(CompatSelect).find(s=>s.props('placeholder')==='未配置直属上级')!;const labels:string[]=[];const inspect=(nodes:unknown[])=>{for(const node of nodes){const n=node as {props?:{label?:string};children?:unknown[]};if(n.props?.label)labels.push(n.props.label);if(Array.isArray(n.children))inspect(n.children)}};inspect(boss.vm.$slots.default?.()||[]);expect(labels).toContain('同名员工（manager_one）');expect(labels).toContain('同名员工（manager_two）')})
  it.each(['incomplete','other-factory'])('blocks saving when manager candidates are %s',async(kind)=>{managerResponse=kind==='incomplete'?{success:true,data:{content:[manager],totalElements:2}}:{success:true,data:{content:[employee,{...manager,factoryId:'F2'}],totalElements:2}};const w=open();await edit(w);expect(w.find('[role="dialog"]').text()).toMatch(/上级账号列表分页不完整|上级账号范围无效/);await save(w);expect(api.put).not.toHaveBeenCalled()})
 })

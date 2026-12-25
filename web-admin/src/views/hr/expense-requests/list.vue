@@ -1,10 +1,29 @@
 <script setup lang="ts">
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTabPane,
+  CompatTabs,
+  CompatTag,
+} from '@/components/compat';
+import { useHrFeedback } from '../hrFeedback';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Refresh, Plus } from '@element-plus/icons-vue';
+
+const { notify, confirmBox } = useHrFeedback();
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -186,11 +205,11 @@ function openCreate() {
 async function handleCreate(submitNow: boolean) {
   if (createSubmitting.value) return;
   if (!createForm.value.expenseDate) {
-    ElMessage.error('请选择发生日期');
+    notify.error('请选择发生日期');
     return;
   }
   if (createForm.value.amount <= 0) {
-    ElMessage.error('金额必须 > 0');
+    notify.error('金额必须 > 0');
     return;
   }
   createSubmitting.value = true;
@@ -200,9 +219,9 @@ async function handleCreate(submitNow: boolean) {
       const id = (res.data as { id: string }).id;
       if (submitNow) {
         await post(`/${factoryId.value}/hr/expense-requests/${id}/submit`);
-        ElMessage.success('已提交审批');
+        notify.success('已提交审批');
       } else {
-        ElMessage.success('已保存草稿');
+        notify.success('已保存草稿');
       }
       createDialogVisible.value = false;
       await loadData();
@@ -216,13 +235,13 @@ async function handleCreate(submitNow: boolean) {
 
 async function approveRow(row: ExpenseRow) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `批准 [申请人 ${row.userId}] ${CATEGORY_LABEL[row.category]} ¥${row.amount} (${row.expenseDate})?\n批准后自动创建 PaymentRecord PENDING.`,
       '审批确认',
       { confirmButtonText: '批准', cancelButtonText: '取消', type: 'warning' }
     );
     const res = await post(`/${factoryId.value}/hr/expense-requests/${row.id}/approve`);
-    if (res.success) { ElMessage.success('已批准, PaymentRecord 已创建'); await loadData(); }
+    if (res.success) { notify.success('已批准, PaymentRecord 已创建'); await loadData(); }
   } catch (e) { if (e !== 'cancel') console.error(e); }
 }
 
@@ -238,7 +257,7 @@ async function confirmReject() {
     ? rejectForm.value.otherDetail.trim()
     : rejectForm.value.reasonKey;
   if (!finalReason) {
-    ElMessage.error('请填写"其他"补充说明');
+    notify.error('请填写"其他"补充说明');
     return;
   }
   rejectSubmitting.value = true;
@@ -248,7 +267,7 @@ async function confirmReject() {
       { reason: finalReason }
     );
     if (res.success) {
-      ElMessage.success('已拒绝');
+      notify.success('已拒绝');
       rejectDialogVisible.value = false;
       await loadData();
     }
@@ -258,9 +277,9 @@ async function confirmReject() {
 
 async function cancelRow(row: ExpenseRow) {
   try {
-    await ElMessageBox.confirm(`撤回 ${CATEGORY_LABEL[row.category]} ¥${row.amount}?`, '撤回确认');
+    await confirmBox(`撤回 ${CATEGORY_LABEL[row.category]} ¥${row.amount}?`, '撤回确认');
     const res = await post(`/${factoryId.value}/hr/expense-requests/${row.id}/cancel`);
-    if (res.success) { ElMessage.success('已撤回'); await loadData(); }
+    if (res.success) { notify.success('已撤回'); await loadData(); }
   } catch (e) { if (e !== 'cancel') console.error(e); }
 }
 
@@ -279,7 +298,7 @@ async function confirmMarkPaid() {
       markPaidForm.value.paymentRecordId ? { paymentRecordId: markPaidForm.value.paymentRecordId } : {}
     );
     if (res.success) {
-      ElMessage.success('已标记付款');
+      notify.success('已标记付款');
       markPaidDialogVisible.value = false;
       await loadData();
     }
@@ -290,81 +309,81 @@ async function confirmMarkPaid() {
 
 <template>
   <div class="expense-requests-page" style="padding: 16px;">
-    <el-card>
+    <UCard>
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
         <h2 style="margin: 0;">报销申请</h2>
         <div>
-          <el-button type="primary" :icon="Plus" @click="openCreate">新建报销</el-button>
-          <el-button :icon="Refresh" @click="activeTab === 'summary' ? loadSummary() : loadData()">刷新</el-button>
+          <CompatButton type="primary" icon="i-lucide-plus" @click="openCreate">新建报销</CompatButton>
+          <CompatButton icon="i-lucide-refresh-cw" @click="activeTab === 'summary' ? loadSummary() : loadData()">刷新</CompatButton>
         </div>
       </div>
 
-      <el-tabs v-model="activeTab">
-        <el-tab-pane label="我的申请" name="mine" />
-        <el-tab-pane v-if="canWrite" label="待审批" name="pending" />
-        <el-tab-pane v-if="canWrite" label="全部" name="all" />
-        <el-tab-pane v-if="canWrite" label="月汇总" name="summary" />
-      </el-tabs>
+      <CompatTabs v-model="activeTab">
+        <CompatTabPane label="我的申请" name="mine" />
+        <CompatTabPane v-if="canWrite" label="待审批" name="pending" />
+        <CompatTabPane v-if="canWrite" label="全部" name="all" />
+        <CompatTabPane v-if="canWrite" label="月汇总" name="summary" />
+      </CompatTabs>
 
       <div v-if="activeTab === 'summary'">
-        <el-form inline>
-          <el-form-item label="月份">
-            <el-input v-model="summaryYearMonth" placeholder="YYYY-MM" style="width: 140px;" @change="loadSummary" />
-          </el-form-item>
-        </el-form>
-        <el-table :data="Object.entries(summaryData).map(([k, v]) => ({ category: k, amount: v }))" v-loading="loading">
-          <el-table-column prop="category" label="类目" width="200">
+        <CompatForm inline>
+          <CompatFormItem label="月份">
+            <CompatInput v-model="summaryYearMonth" placeholder="YYYY-MM" style="width: 140px;" @change="loadSummary" />
+          </CompatFormItem>
+        </CompatForm>
+        <CompatTable :data="Object.entries(summaryData).map(([k, v]) => ({ category: k, amount: v }))" :loading="loading">
+          <CompatTableColumn prop="category" label="类目" width="200">
             <template #default="{ row }">{{ CATEGORY_LABEL[row.category] || row.category }}</template>
-          </el-table-column>
-          <el-table-column prop="amount" label="总金额(¥)" />
-        </el-table>
+          </CompatTableColumn>
+          <CompatTableColumn prop="amount" label="总金额(¥)" />
+        </CompatTable>
       </div>
 
       <div v-else>
         <!-- 筛选 (仅"全部"tab, 类目/状态均为固定业务枚举) -->
         <div v-if="activeTab === 'all'" class="filter-bar">
-          <el-select v-model="filterCategory" placeholder="全部类目" clearable style="width: 160px" @change="handleFilterChange">
-            <el-option v-for="c in CATEGORIES" :key="c.value" :label="c.label" :value="c.value" />
-          </el-select>
-          <el-select v-model="filterStatus" placeholder="全部状态" clearable style="width: 130px" @change="handleFilterChange">
-            <el-option v-for="(label, value) in STATUS_LABEL" :key="value" :label="label" :value="value" />
-          </el-select>
-          <el-button :icon="Refresh" @click="handleFilterReset">重置</el-button>
+          <CompatSelect v-model="filterCategory" placeholder="全部类目" clearable style="width: 160px" @change="handleFilterChange">
+            <CompatOption v-for="c in CATEGORIES" :key="c.value" :label="c.label" :value="c.value" />
+          </CompatSelect>
+          <CompatSelect v-model="filterStatus" placeholder="全部状态" clearable style="width: 130px" @change="handleFilterChange">
+            <CompatOption v-for="(label, value) in STATUS_LABEL" :key="value" :label="label" :value="value" />
+          </CompatSelect>
+          <CompatButton icon="i-lucide-refresh-cw" @click="handleFilterReset">重置</CompatButton>
         </div>
 
-        <el-table :data="tableData" v-loading="loading" stripe>
-          <el-table-column prop="category" label="类目" width="120">
+        <CompatTable :data="tableData" :loading="loading" stripe>
+          <CompatTableColumn prop="category" label="类目" width="120">
             <template #default="{ row }">{{ CATEGORY_LABEL[row.category] || row.category }}</template>
-          </el-table-column>
-          <el-table-column v-if="activeTab !== 'mine'" prop="userId" label="申请人" width="100" />
-          <el-table-column prop="amount" label="金额(¥)" width="120" />
-          <el-table-column prop="expenseDate" label="发生日期" width="120" />
-          <el-table-column prop="reason" label="说明" show-overflow-tooltip />
-          <el-table-column prop="status" label="状态" width="100">
+          </CompatTableColumn>
+          <CompatTableColumn v-if="activeTab !== 'mine'" prop="userId" label="申请人" width="100" />
+          <CompatTableColumn prop="amount" label="金额(¥)" width="120" />
+          <CompatTableColumn prop="expenseDate" label="发生日期" width="120" />
+          <CompatTableColumn prop="reason" label="说明" show-overflow-tooltip />
+          <CompatTableColumn prop="status" label="状态" width="100">
             <template #default="{ row }">
-              <el-tag :type="STATUS_TAG_TYPE[row.status]">{{ STATUS_LABEL[row.status] }}</el-tag>
+              <CompatTag :type="STATUS_TAG_TYPE[row.status]">{{ STATUS_LABEL[row.status] }}</CompatTag>
             </template>
-          </el-table-column>
-          <el-table-column prop="paymentRecordId" label="付款单号" width="160" show-overflow-tooltip />
-          <el-table-column prop="submittedAt" label="提交时间" width="160" />
-          <el-table-column label="操作" width="300" fixed="right">
+          </CompatTableColumn>
+          <CompatTableColumn prop="paymentRecordId" label="付款单号" width="160" show-overflow-tooltip />
+          <CompatTableColumn prop="submittedAt" label="提交时间" width="160" />
+          <CompatTableColumn label="操作" width="300" fixed="right">
             <template #default="{ row }">
               <template v-if="activeTab === 'mine' && (row.status === 'DRAFT' || row.status === 'SUBMITTED')">
-                <el-button size="small" type="danger" @click="cancelRow(row)">撤回</el-button>
+                <CompatButton size="small" type="danger" @click="cancelRow(row)">撤回</CompatButton>
               </template>
               <template v-if="activeTab === 'pending' && canWrite && row.status === 'SUBMITTED'">
-                <el-button size="small" type="success" @click="approveRow(row)">批准</el-button>
-                <el-button size="small" type="danger" @click="openReject(row)">拒绝</el-button>
+                <CompatButton size="small" type="success" @click="approveRow(row)">批准</CompatButton>
+                <CompatButton size="small" type="danger" @click="openReject(row)">拒绝</CompatButton>
               </template>
-              <el-button v-if="row.status === 'APPROVED' && canFinanceWrite" size="small" type="primary"
-                @click="openMarkPaid(row)">标记付款</el-button>
-              <span v-if="row.status === 'REJECTED' && row.rejectReason" style="color: #f56c6c; font-size: 12px;">
+              <CompatButton v-if="row.status === 'APPROVED' && canFinanceWrite" size="small" type="primary"
+                @click="openMarkPaid(row)">标记付款</CompatButton>
+              <span v-if="row.status === 'REJECTED' && row.rejectReason" style="color: var(--cs-danger); font-size: 12px;">
                 拒绝: {{ row.rejectReason }}
               </span>
             </template>
-          </el-table-column>
-        </el-table>
-        <el-pagination
+          </CompatTableColumn>
+        </CompatTable>
+        <CompatPagination
           v-model:current-page="pagination.page"
           v-model:page-size="pagination.size"
           :total="pagination.total"
@@ -375,79 +394,79 @@ async function confirmMarkPaid() {
           @size-change="loadData"
         />
       </div>
-    </el-card>
+    </UCard>
 
     <!-- R1+R3 防呆 新建对话框 -->
-    <el-dialog v-model="createDialogVisible" title="新建报销申请" width="560px">
-      <el-form :model="createForm" label-width="100px">
-        <el-form-item label="类目" required>
-          <el-select v-model="createForm.category" style="width: 100%;">
-            <el-option v-for="c in CATEGORIES" :key="c.value" :label="c.label" :value="c.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="金额 (¥)" required>
-          <el-input-number v-model="createForm.amount" :min="0.01" :step="10" :precision="2" />
-        </el-form-item>
-        <el-form-item label="发生日期" required>
-          <el-date-picker v-model="createForm.expenseDate" type="date" value-format="YYYY-MM-DD"
+    <CompatDialog v-model="createDialogVisible" title="新建报销申请" width="560px">
+      <CompatForm :model="createForm" label-width="100px">
+        <CompatFormItem label="类目" required>
+          <CompatSelect v-model="createForm.category" style="width: 100%;">
+            <CompatOption v-for="c in CATEGORIES" :key="c.value" :label="c.label" :value="c.value" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="金额 (¥)" required>
+          <CompatInputNumber v-model="createForm.amount" :min="0.01" :step="10" :precision="2" />
+        </CompatFormItem>
+        <CompatFormItem label="发生日期" required>
+          <CompatDatePicker v-model="createForm.expenseDate" type="date" value-format="YYYY-MM-DD"
             placeholder="选择日期" style="width: 100%;" />
-        </el-form-item>
-        <el-alert v-if="monthlyCatHint" type="info" :title="monthlyCatLine"
+        </CompatFormItem>
+        <CompatAlert v-if="monthlyCatHint" type="info" :title="monthlyCatLine"
           :closable="false" show-icon style="margin-bottom: 16px;" />
-        <el-form-item label="说明">
-          <el-input v-model="createForm.reason" type="textarea" :rows="3"
+        <CompatFormItem label="说明">
+          <CompatInput v-model="createForm.reason" type="textarea" :rows="3"
             placeholder="必填: 说明用途 (差旅地点 / 培训内容等)" />
-        </el-form-item>
-        <el-alert type="warning" :closable="false"
+        </CompatFormItem>
+        <CompatAlert type="warning" :closable="false"
           title="提示: 请提交报销凭证至 OSS, 通过附件功能挂载到本次申请 (entity_type=EXPENSE_REQUEST)" />
-      </el-form>
+      </CompatForm>
       <template #footer>
-        <el-button @click="createDialogVisible = false">取消</el-button>
-        <el-button :loading="createSubmitting" @click="handleCreate(false)">保存草稿</el-button>
-        <el-button type="primary" :loading="createSubmitting" @click="handleCreate(true)">保存并提交</el-button>
+        <CompatButton @click="createDialogVisible = false">取消</CompatButton>
+        <CompatButton :loading="createSubmitting" @click="handleCreate(false)">保存草稿</CompatButton>
+        <CompatButton type="primary" :loading="createSubmitting" @click="handleCreate(true)">保存并提交</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
-    <el-dialog v-model="rejectDialogVisible" title="拒绝报销" width="480px">
-      <div v-if="rejectingRow" style="margin-bottom: 16px; color: #909399; font-size: 13px;">
+    <CompatDialog v-model="rejectDialogVisible" title="拒绝报销" width="480px">
+      <div v-if="rejectingRow" style="margin-bottom: 16px; color: var(--cs-muted); font-size: 13px;">
         申请人 {{ rejectingRow.userId }} ·
         {{ CATEGORY_LABEL[rejectingRow.category] }} ·
         ¥{{ rejectingRow.amount }} ·
         {{ rejectingRow.expenseDate }}
       </div>
-      <el-form :model="rejectForm" label-width="80px">
-        <el-form-item label="原因" required>
-          <el-select v-model="rejectForm.reasonKey" style="width: 100%;">
-            <el-option v-for="r in REJECT_REASONS" :key="r" :label="r" :value="r" />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="rejectForm.reasonKey === '其他'" label="补充说明" required>
-          <el-input v-model="rejectForm.otherDetail" type="textarea" :rows="3" />
-        </el-form-item>
-      </el-form>
+      <CompatForm :model="rejectForm" label-width="80px">
+        <CompatFormItem label="原因" required>
+          <CompatSelect v-model="rejectForm.reasonKey" style="width: 100%;">
+            <CompatOption v-for="r in REJECT_REASONS" :key="r" :label="r" :value="r" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem v-if="rejectForm.reasonKey === '其他'" label="补充说明" required>
+          <CompatInput v-model="rejectForm.otherDetail" type="textarea" :rows="3" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="rejectDialogVisible = false">取消</el-button>
-        <el-button type="danger" :loading="rejectSubmitting" @click="confirmReject">确认拒绝</el-button>
+        <CompatButton @click="rejectDialogVisible = false">取消</CompatButton>
+        <CompatButton type="danger" :loading="rejectSubmitting" @click="confirmReject">确认拒绝</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
-    <el-dialog v-model="markPaidDialogVisible" title="标记付款" width="480px">
-      <div v-if="markPaidRow" style="margin-bottom: 16px; color: #909399; font-size: 13px;">
+    <CompatDialog v-model="markPaidDialogVisible" title="标记付款" width="480px">
+      <div v-if="markPaidRow" style="margin-bottom: 16px; color: var(--cs-muted); font-size: 13px;">
         申请人 {{ markPaidRow.userId }} · {{ CATEGORY_LABEL[markPaidRow.category] }} · ¥{{ markPaidRow.amount }}
       </div>
-      <el-form :model="markPaidForm" label-width="120px">
-        <el-form-item label="PaymentRecord ID">
-          <el-input v-model="markPaidForm.paymentRecordId" placeholder="approve 自动创建, 留空 = 手工记账" />
-        </el-form-item>
-        <el-alert v-if="markPaidRow?.paymentRecordId" type="info"
+      <CompatForm :model="markPaidForm" label-width="120px">
+        <CompatFormItem label="PaymentRecord ID">
+          <CompatInput v-model="markPaidForm.paymentRecordId" placeholder="approve 自动创建, 留空 = 手工记账" />
+        </CompatFormItem>
+        <CompatAlert v-if="markPaidRow?.paymentRecordId" type="info"
           :title="`审批通过时已自动创建 PaymentRecord: ${markPaidRow.paymentRecordId}`"
           :closable="false" />
-      </el-form>
+      </CompatForm>
       <template #footer>
-        <el-button @click="markPaidDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="markPaidSubmitting" @click="confirmMarkPaid">确认</el-button>
+        <CompatButton @click="markPaidDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="markPaidSubmitting" @click="confirmMarkPaid">确认</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 

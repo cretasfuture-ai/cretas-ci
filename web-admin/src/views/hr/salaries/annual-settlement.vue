@@ -13,11 +13,26 @@
  *
  * @since 2026-05-18
  */
+import {
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInputNumber,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatText,
+} from '@/components/compat';
+import { useHrFeedback } from '../hrFeedback';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Refresh, Promotion } from '@element-plus/icons-vue';
 import {
   listAnnualSettlements,
   previewAnnualSettlement,
@@ -29,6 +44,8 @@ import {
   type AnnualTaxSettlementStatus,
   type AnnualTaxPreview,
 } from '@/api/annualTaxSettlement';
+
+const { notify, confirmBox } = useHrFeedback();
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -133,11 +150,11 @@ function openCompute() {
 async function handlePreview() {
   if (!factoryId.value) return;
   if (!computeForm.value.userId || computeForm.value.userId <= 0) {
-    ElMessage.error('请填写员工 userId');
+    notify.error('请填写员工 userId');
     return;
   }
   if (!computeForm.value.taxYear || computeForm.value.taxYear < 2000 || computeForm.value.taxYear > 2100) {
-    ElMessage.error('税年必须在 2000-2100 范围内');
+    notify.error('税年必须在 2000-2100 范围内');
     return;
   }
   previewLoading.value = true;
@@ -147,7 +164,7 @@ async function handlePreview() {
     if (res.success && res.data) {
       previewData.value = res.data;
       if (previewData.value.monthsCovered === 0) {
-        ElMessage.warning(
+        notify.warning(
           `用户 ${computeForm.value.userId} 在 ${computeForm.value.taxYear} 年度无任何工资单`);
       }
     }
@@ -162,7 +179,7 @@ async function handlePreview() {
 async function handleSaveCompute() {
   if (!factoryId.value) return;
   if (!previewData.value) {
-    ElMessage.warning('请先预览再保存');
+    notify.warning('请先预览再保存');
     return;
   }
   computeSubmitting.value = true;
@@ -170,7 +187,7 @@ async function handleSaveCompute() {
     const res = await computeAnnualSettlement(
       factoryId.value, computeForm.value.userId, computeForm.value.taxYear);
     if (res.success) {
-      ElMessage.success(res.message || '已保存');
+      notify.success(res.message || '已保存');
       computeDialogVisible.value = false;
       await loadList();
     }
@@ -191,7 +208,7 @@ function openDrilldown(row: AnnualTaxSettlement) {
 // ============= state machine actions =============
 async function handleConfirm(row: AnnualTaxSettlement) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认 ${row.taxYear} 年度汇算 [用户 ${row.userId} / ${formatRefundOwed(row.refundOwed)}] ?`,
       '确认汇算',
       { confirmButtonText: '确认', cancelButtonText: '取消', type: 'warning' }
@@ -199,7 +216,7 @@ async function handleConfirm(row: AnnualTaxSettlement) {
     if (!factoryId.value) return;
     const res = await confirmAnnualSettlement(factoryId.value, row.id);
     if (res.success) {
-      ElMessage.success(res.message || '已确认');
+      notify.success(res.message || '已确认');
       await loadList();
     }
   } catch (e) {
@@ -210,7 +227,7 @@ async function handleConfirm(row: AnnualTaxSettlement) {
 // R5 防呆: REPORTED 锁住, 二次确认明确警告"不可修改"
 async function handleReport(row: AnnualTaxSettlement) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `标记 ${row.taxYear} 年度汇算已申报税局 [用户 ${row.userId} / ${formatRefundOwed(row.refundOwed)}]\n\n` +
  `️ 申报后将锁住, 不可再次计算或修改, 是否继续?`,
       '申报税局',
@@ -223,7 +240,7 @@ async function handleReport(row: AnnualTaxSettlement) {
     if (!factoryId.value) return;
     const res = await reportAnnualSettlement(factoryId.value, row.id);
     if (res.success) {
-      ElMessage.success(res.message || '已申报');
+      notify.success(res.message || '已申报');
       await loadList();
     }
   } catch (e) {
@@ -233,7 +250,7 @@ async function handleReport(row: AnnualTaxSettlement) {
 
 async function handleDelete(row: AnnualTaxSettlement) {
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `删除 ${row.taxYear} 年度汇算 [用户 ${row.userId}] ?`,
       '删除',
       { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' }
@@ -241,7 +258,7 @@ async function handleDelete(row: AnnualTaxSettlement) {
     if (!factoryId.value) return;
     const res = await deleteAnnualSettlement(factoryId.value, row.id);
     if (res.success) {
-      ElMessage.success(res.message || '已删除');
+      notify.success(res.message || '已删除');
       await loadList();
     }
   } catch (e) {
@@ -270,29 +287,29 @@ function fmtMoney(v: number | null | undefined): string {
 
 <template>
   <div class="annual-settlement-page">
-    <el-card shadow="hover">
+    <UCard>
       <template #header>
         <div class="card-header">
           <span class="title">年度汇算 (综合所得)</span>
           <div class="actions">
-            <el-button :icon="Refresh" size="small" @click="loadList">刷新</el-button>
-            <el-button
+            <CompatButton icon="i-lucide-refresh-cw" size="small" @click="loadList">刷新</CompatButton>
+            <CompatButton
               v-if="canWrite"
               type="primary"
               size="small"
-              :icon="Promotion"
+              icon="i-lucide-send"
               @click="openCompute"
             >
               计算年度汇算
-            </el-button>
+            </CompatButton>
           </div>
         </div>
       </template>
 
       <!-- 列表 filter -->
-      <el-form inline :model="{}" size="small" class="filter-row">
-        <el-form-item label="税年">
-          <el-input-number
+      <CompatForm inline :model="{}" size="small" class="filter-row">
+        <CompatFormItem label="税年">
+          <CompatInputNumber
             v-model="filterYear"
             :min="2000"
             :max="2100"
@@ -301,73 +318,73 @@ function fmtMoney(v: number | null | undefined): string {
             placeholder="e.g. 2024"
             style="width: 140px"
           />
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="filterStatus" placeholder="全部" clearable style="width: 140px">
-            <el-option label="草稿" value="DRAFT" />
-            <el-option label="已确认" value="CONFIRMED" />
-            <el-option label="已申报税局" value="REPORTED" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="员工 ID">
-          <el-input-number
+        </CompatFormItem>
+        <CompatFormItem label="状态">
+          <CompatSelect v-model="filterStatus" placeholder="全部" clearable style="width: 140px">
+            <CompatOption label="草稿" value="DRAFT" />
+            <CompatOption label="已确认" value="CONFIRMED" />
+            <CompatOption label="已申报税局" value="REPORTED" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="员工 ID">
+          <CompatInputNumber
             v-model="filterUserId"
             :min="1"
             :controls="false"
             placeholder="员工 ID"
             style="width: 140px"
           />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
 
       <!-- 列表 -->
-      <el-table
+      <CompatTable
         :data="tableData"
-        v-loading="loading"
+        :loading="loading"
         stripe
         border
         style="width: 100%"
       >
-        <el-table-column prop="taxYear" label="税年" width="80" align="center" />
-        <el-table-column prop="userId" label="员工 ID" width="100" align="center" />
-        <el-table-column label="月数" width="70" align="center">
+        <CompatTableColumn prop="taxYear" label="税年" width="80" align="center" />
+        <CompatTableColumn prop="userId" label="员工 ID" width="100" align="center" />
+        <CompatTableColumn label="月数" width="70" align="center">
           <template #default="{ row }">{{ row.monthsCovered }}/12</template>
-        </el-table-column>
-        <el-table-column label="年度综合所得" width="140" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="年度综合所得" width="140" align="right">
           <template #default="{ row }">{{ fmtMoney(row.totalSalary) }}</template>
-        </el-table-column>
-        <el-table-column label="应纳税额" width="120" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="应纳税额" width="120" align="right">
           <template #default="{ row }">{{ fmtMoney(row.annualTaxDue) }}</template>
-        </el-table-column>
-        <el-table-column label="已预缴" width="120" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="已预缴" width="120" align="right">
           <template #default="{ row }">{{ fmtMoney(row.monthlyPrepaidSum) }}</template>
-        </el-table-column>
-        <el-table-column label="汇算结果" width="180" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="汇算结果" width="180" align="center">
           <template #default="{ row }">
-            <el-tag :type="refundOwedTagType(row.refundOwed)" effect="dark">
+            <CompatTag :type="refundOwedTagType(row.refundOwed)" effect="dark">
               {{ formatRefundOwed(row.refundOwed) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="档位" width="100" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="档位" width="100" align="center">
           <template #default="{ row }">
             <span v-if="row.bracketLabel" class="bracket-label">
               {{ row.bracketRate }} ({{ row.bracketLabel }})
             </span>
             <span v-else>—</span>
           </template>
-        </el-table-column>
-        <el-table-column label="状态" width="120" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="状态" width="120" align="center">
           <template #default="{ row }">
-            <el-tag :type="STATUS_TAG_TYPE[row.status as AnnualTaxSettlementStatus]">
+            <CompatTag :type="STATUS_TAG_TYPE[row.status as AnnualTaxSettlementStatus]">
               {{ STATUS_LABEL[row.status as AnnualTaxSettlementStatus] }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" min-width="280" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" min-width="280" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" link @click="openDrilldown(row)">查看明细</el-button>
-            <el-button
+            <CompatButton size="small" link @click="openDrilldown(row)">查看明细</CompatButton>
+            <CompatButton
               v-if="canWrite && row.status === 'DRAFT'"
               size="small"
               type="primary"
@@ -375,8 +392,8 @@ function fmtMoney(v: number | null | undefined): string {
               @click="handleConfirm(row)"
             >
               确认
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="canWrite && row.status === 'CONFIRMED'"
               size="small"
               type="warning"
@@ -384,8 +401,8 @@ function fmtMoney(v: number | null | undefined): string {
               @click="handleReport(row)"
             >
               申报税局
-            </el-button>
-            <el-button
+            </CompatButton>
+            <CompatButton
               v-if="canWrite && row.status === 'DRAFT'"
               size="small"
               type="danger"
@@ -393,16 +410,16 @@ function fmtMoney(v: number | null | undefined): string {
               @click="handleDelete(row)"
             >
               删除
-            </el-button>
+            </CompatButton>
             <!-- R5 防呆: REPORTED 时显示锁住提示 -->
             <span v-if="row.status === 'REPORTED'" class="locked-hint">
               已申报税局, 不可修改
             </span>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
-      <el-pagination
+      <CompatPagination
         class="pagination"
         v-model:current-page="pagination.page"
         v-model:page-size="pagination.size"
@@ -413,27 +430,27 @@ function fmtMoney(v: number | null | undefined): string {
         @current-change="handlePageChange"
         @size-change="handleSizeChange"
       />
-    </el-card>
+    </UCard>
 
     <!-- ============= compute dialog (R1 防呆 preview + 保存) ============= -->
-    <el-dialog
+    <CompatDialog
       v-model="computeDialogVisible"
       title="计算年度汇算"
       width="640px"
       :close-on-click-modal="false"
     >
-      <el-form :model="computeForm" label-width="100px">
-        <el-form-item label="员工 ID" required>
-          <el-input-number
+      <CompatForm :model="computeForm" label-width="100px">
+        <CompatFormItem label="员工 ID" required>
+          <CompatInputNumber
             v-model="computeForm.userId"
             :min="1"
             :controls="false"
             placeholder="员工 ID"
             style="width: 200px"
           />
-        </el-form-item>
-        <el-form-item label="税年" required>
-          <el-input-number
+        </CompatFormItem>
+        <CompatFormItem label="税年" required>
+          <CompatInputNumber
             v-model="computeForm.taxYear"
             :min="2000"
             :max="2100"
@@ -442,163 +459,163 @@ function fmtMoney(v: number | null | undefined): string {
             placeholder="e.g. 2024"
             style="width: 200px"
           />
-          <el-text class="ml-2" type="info" size="small">
+          <CompatText class="ml-2" type="info" size="small">
             汇算 {{ computeForm.taxYear }}-01 至 {{ computeForm.taxYear }}-12 全年数据
-          </el-text>
-        </el-form-item>
-        <el-form-item>
-          <el-button
+          </CompatText>
+        </CompatFormItem>
+        <CompatFormItem>
+          <CompatButton
             type="primary"
             plain
             :loading="previewLoading"
             @click="handlePreview"
           >
             预览汇算 (不写库)
-          </el-button>
-          <el-text class="ml-2" type="info" size="small">
+          </CompatButton>
+          <CompatText class="ml-2" type="info" size="small">
             R1 防呆: 先预览确认数据无误, 再点"保存"写库
-          </el-text>
-        </el-form-item>
-      </el-form>
+          </CompatText>
+        </CompatFormItem>
+      </CompatForm>
 
       <!-- R1 preview 结果显示 -->
-      <el-card v-if="previewData" shadow="never" class="preview-card">
+      <UCard v-if="previewData" class="preview-card">
         <template #header>
           <span class="preview-title">
             {{ computeForm.taxYear }} 年度汇算预览
             (覆盖 {{ previewData.monthsCovered }}/12 月)
           </span>
         </template>
-        <el-descriptions :column="2" border size="small">
-          <el-descriptions-item label="年度综合所得">
+        <CompatDescriptions :column="2" border size="small">
+          <CompatDescriptionsItem label="年度综合所得">
             {{ fmtMoney(previewData.totalSalary) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="年度年终奖 (info)">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="年度年终奖 (info)">
             {{ fmtMoney(previewData.totalBonus) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="年度个人社保">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="年度个人社保">
             -{{ fmtMoney(previewData.totalSocialInsurance) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="年度个人公积金">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="年度个人公积金">
             -{{ fmtMoney(previewData.totalProvidentFund) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="年度专项附加扣除">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="年度专项附加扣除">
             -{{ fmtMoney(previewData.totalSpecialDeductions) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="起征点">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="起征点">
             -¥60000.00
-          </el-descriptions-item>
-          <el-descriptions-item label="年度应纳税所得额">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="年度应纳税所得额">
             <strong>{{ fmtMoney(previewData.annualTaxableIncome) }}</strong>
-          </el-descriptions-item>
-          <el-descriptions-item label="适用档位">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="适用档位">
             {{ previewData.bracketRate }} ({{ previewData.bracketLabel }})
-          </el-descriptions-item>
-          <el-descriptions-item label="年度应纳税额">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="年度应纳税额">
             <strong>{{ fmtMoney(previewData.annualTaxDue) }}</strong>
-          </el-descriptions-item>
-          <el-descriptions-item label="月度已预缴">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="月度已预缴">
             -{{ fmtMoney(previewData.monthlyPrepaidSum) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="汇算结果" :span="2">
-            <el-tag
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="汇算结果" :span="2">
+            <CompatTag
               :type="refundOwedTagType(previewData.refundOwed)"
               effect="dark"
               size="large"
             >
               {{ formatRefundOwed(previewData.refundOwed) }}
-            </el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="年终奖个税 (独立)" :span="2">
+            </CompatTag>
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="年终奖个税 (独立)" :span="2">
             {{ fmtMoney(previewData.annualBonusTax) }}
-            <el-text type="info" size="small" class="ml-2">
+            <CompatText type="info" size="small" class="ml-2">
               info-only, 一次性年终奖独立计税, 不并入综合所得汇算
-            </el-text>
-          </el-descriptions-item>
-        </el-descriptions>
-      </el-card>
+            </CompatText>
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
+      </UCard>
 
       <template #footer>
-        <el-button @click="computeDialogVisible = false">取消</el-button>
-        <el-button
+        <CompatButton @click="computeDialogVisible = false">取消</CompatButton>
+        <CompatButton
           type="primary"
           :loading="computeSubmitting"
           :disabled="!previewData"
           @click="handleSaveCompute"
         >
           保存汇算结果
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
 
     <!-- ============= drilldown dialog (查看明细) ============= -->
-    <el-dialog
+    <CompatDialog
       v-model="drilldownVisible"
       title="年度汇算明细"
       width="640px"
     >
-      <el-descriptions v-if="drilldownRow" :column="2" border size="small">
-        <el-descriptions-item label="税年">{{ drilldownRow.taxYear }}</el-descriptions-item>
-        <el-descriptions-item label="员工 ID">{{ drilldownRow.userId }}</el-descriptions-item>
-        <el-descriptions-item label="覆盖月数">
+      <CompatDescriptions v-if="drilldownRow" :column="2" border size="small">
+        <CompatDescriptionsItem label="税年">{{ drilldownRow.taxYear }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="员工 ID">{{ drilldownRow.userId }}</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="覆盖月数">
           {{ drilldownRow.monthsCovered }}/12
-        </el-descriptions-item>
-        <el-descriptions-item label="状态">
-          <el-tag :type="STATUS_TAG_TYPE[drilldownRow.status]">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="状态">
+          <CompatTag :type="STATUS_TAG_TYPE[drilldownRow.status]">
             {{ STATUS_LABEL[drilldownRow.status] }}
-          </el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="年度综合所得">
+          </CompatTag>
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="年度综合所得">
           {{ fmtMoney(drilldownRow.totalSalary) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="年度年终奖">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="年度年终奖">
           {{ fmtMoney(drilldownRow.totalBonus) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="年度个人社保">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="年度个人社保">
           {{ fmtMoney(drilldownRow.totalSocialInsurance) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="年度个人公积金">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="年度个人公积金">
           {{ fmtMoney(drilldownRow.totalProvidentFund) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="年度专项附加扣除">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="年度专项附加扣除">
           {{ fmtMoney(drilldownRow.totalSpecialDeductions) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="起征点">¥60000.00</el-descriptions-item>
-        <el-descriptions-item label="年度应纳税所得额">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="起征点">¥60000.00</CompatDescriptionsItem>
+        <CompatDescriptionsItem label="年度应纳税所得额">
           <strong>{{ fmtMoney(drilldownRow.annualTaxableIncome) }}</strong>
-        </el-descriptions-item>
-        <el-descriptions-item label="适用档位">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="适用档位">
           {{ drilldownRow.bracketRate || '—' }}
           <span v-if="drilldownRow.bracketLabel"> ({{ drilldownRow.bracketLabel }})</span>
-        </el-descriptions-item>
-        <el-descriptions-item label="年度应纳税额">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="年度应纳税额">
           <strong>{{ fmtMoney(drilldownRow.annualTaxDue) }}</strong>
-        </el-descriptions-item>
-        <el-descriptions-item label="月度已预缴">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="月度已预缴">
           {{ fmtMoney(drilldownRow.monthlyPrepaidSum) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="汇算结果" :span="2">
-          <el-tag :type="refundOwedTagType(drilldownRow.refundOwed)" effect="dark" size="large">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="汇算结果" :span="2">
+          <CompatTag :type="refundOwedTagType(drilldownRow.refundOwed)" effect="dark" size="large">
             {{ formatRefundOwed(drilldownRow.refundOwed) }}
-          </el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="年终奖个税 (独立)" :span="2">
+          </CompatTag>
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="年终奖个税 (独立)" :span="2">
           {{ fmtMoney(drilldownRow.annualBonusTax) }}
-        </el-descriptions-item>
-        <el-descriptions-item v-if="drilldownRow.computedAt" label="最后计算时间">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem v-if="drilldownRow.computedAt" label="最后计算时间">
           {{ drilldownRow.computedAt }}
-        </el-descriptions-item>
-        <el-descriptions-item v-if="drilldownRow.confirmedAt" label="确认时间">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem v-if="drilldownRow.confirmedAt" label="确认时间">
           {{ drilldownRow.confirmedAt }}
-        </el-descriptions-item>
-        <el-descriptions-item v-if="drilldownRow.reportedAt" label="申报时间" :span="2">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem v-if="drilldownRow.reportedAt" label="申报时间" :span="2">
           {{ drilldownRow.reportedAt }}
-        </el-descriptions-item>
-      </el-descriptions>
+        </CompatDescriptionsItem>
+      </CompatDescriptions>
       <template #footer>
-        <el-button @click="drilldownVisible = false">关闭</el-button>
+        <CompatButton @click="drilldownVisible = false">关闭</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -629,7 +646,7 @@ function fmtMoney(v: number | null | undefined): string {
 }
 .preview-card {
   margin-top: 12px;
-  border-left: 3px solid var(--el-color-primary);
+  border-left: 3px solid var(--cs-primary);
 }
 .preview-title {
   font-weight: 600;
@@ -640,7 +657,7 @@ function fmtMoney(v: number | null | undefined): string {
 }
 .locked-hint {
   font-size: 12px;
-  color: var(--el-color-info);
+  color: var(--cs-muted);
   margin-left: 8px;
 }
 .ml-2 {

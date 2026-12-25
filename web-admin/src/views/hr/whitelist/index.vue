@@ -1,14 +1,30 @@
 <script setup lang="ts">
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import { useHrFeedback } from '../hrFeedback';
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post, put, del } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Search, Refresh, Edit, Delete } from '@element-plus/icons-vue';
 import { enumLabel } from '@/utils/enumDisplay';
 import type { TableRow } from '@/types/api';
+
+const { notify, confirmBox } = useHrFeedback();
 
 const authStore = useAuthStore();
 const router = useRouter();
@@ -100,7 +116,7 @@ async function loadData() {
       tableData.value = response.data.content || [];
       pagination.value.total = response.data.totalElements || 0;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载数据失败');
+      notify.error(response.message || '加载数据失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -117,11 +133,11 @@ async function loadDepartments() {
     if (response.success && response.data) {
       departments.value = response.data.content || response.data || [];
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载部门列表失败');
+      notify.error(response.message || '加载部门列表失败');
     }
   } catch (error) {
     console.error('加载部门列表失败:', error);
-    ElMessage.error('加载部门列表失败');
+    notify.error('加载部门列表失败');
   }
 }
 
@@ -137,11 +153,11 @@ async function loadStatistics() {
         expired: response.data.expiredCount || 0
       };
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载统计失败');
+      notify.error(response.message || '加载统计失败');
     }
   } catch (error) {
     console.error('加载统计失败:', error);
-    ElMessage.error('加载统计失败');
+    notify.error('加载统计失败');
   }
 }
 
@@ -198,13 +214,13 @@ function handleEdit(row: TableRow) {
 
 async function submitForm() {
   if (!whitelistForm.value.phoneNumber || !whitelistForm.value.name || !whitelistForm.value.role) {
-    ElMessage.warning('请填写完整信息');
+    notify.warning('请填写完整信息');
     return;
   }
 
   // 手机号格式验证
   if (!/^1[3-9]\d{9}$/.test(whitelistForm.value.phoneNumber)) {
-    ElMessage.warning('请输入正确的手机号');
+    notify.warning('请输入正确的手机号');
     return;
   }
 
@@ -226,13 +242,13 @@ async function submitForm() {
     }
     const batchSucceeded = isEdit.value || (response.data?.successCount ?? 0) > 0;
     if (response.success && batchSucceeded) {
-      ElMessage.success(isEdit.value ? '邀请更新成功' : '账号邀请已创建');
+      notify.success(isEdit.value ? '邀请更新成功' : '账号邀请已创建');
       dialogVisible.value = false;
       loadData();
       loadStatistics();
     } else {
       const failure = response.data?.failedEntries?.[0]?.reason;
-      ElMessage.error(failure || response.message || '操作失败');
+      notify.error(failure || response.message || '操作失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast; debug-only log.
@@ -244,14 +260,14 @@ async function submitForm() {
 
 async function handleDelete(row: TableRow) {
   try {
-    await ElMessageBox.confirm('确定删除此白名单记录?', '提示', { type: 'warning' });
+    await confirmBox('确定删除此白名单记录?', '提示', { type: 'warning' });
     const response = await del(`/${factoryId.value}/whitelist/${row.id}`);
     if (response.success) {
-      ElMessage.success('删除成功');
+      notify.success('删除成功');
       loadData();
       loadStatistics();
     } else {
-      ElMessage.error(response.message || '删除失败');
+      notify.error(response.message || '删除失败');
     }
   } catch (error) {
     // Interceptor shows specific toast; dedupe fallback
@@ -288,27 +304,27 @@ function getRoleText(role: string) {
   <div class="page-wrapper">
     <!-- 统计卡片 -->
     <div class="statistics-row">
-      <el-card class="stat-card" shadow="hover">
+      <UCard class="stat-card">
         <div class="stat-content">
           <div class="stat-value">{{ statistics.total }}</div>
           <div class="stat-label">总数</div>
         </div>
-      </el-card>
-      <el-card class="stat-card success" shadow="hover">
+      </UCard>
+      <UCard class="stat-card success">
         <div class="stat-content">
           <div class="stat-value">{{ statistics.opened }}</div>
           <div class="stat-label">已开户</div>
         </div>
-      </el-card>
-      <el-card class="stat-card danger" shadow="hover">
+      </UCard>
+      <UCard class="stat-card danger">
         <div class="stat-content">
           <div class="stat-value">{{ statistics.expired }}</div>
           <div class="stat-label">已过期</div>
         </div>
-      </el-card>
+      </UCard>
     </div>
 
-    <el-card class="page-card" shadow="never">
+    <UCard class="page-card">
       <template #header>
         <div class="card-header">
           <div class="header-left">
@@ -316,17 +332,17 @@ function getRoleText(role: string) {
             <span class="data-count">共 {{ pagination.total }} 条记录</span>
           </div>
           <div class="header-right">
-            <el-button v-if="canWrite && registrationOpen" type="primary" :icon="Plus" @click="handleCreate">
+            <CompatButton v-if="canWrite && registrationOpen" type="primary" icon="i-lucide-plus" @click="handleCreate">
               创建账号邀请
-            </el-button>
-            <el-button v-else-if="canWrite" type="primary" :icon="Plus" @click="router.push('/hr/employees')">
+            </CompatButton>
+            <CompatButton v-else-if="canWrite" type="primary" icon="i-lucide-plus" @click="router.push('/hr/employees')">
               {{ t('common.invitation.createAccount') }}
-            </el-button>
+            </CompatButton>
           </div>
         </div>
       </template>
 
-      <el-alert
+      <CompatAlert
         v-if="!registrationOpen"
         class="dialog-alert"
         type="warning"
@@ -344,68 +360,68 @@ function getRoleText(role: string) {
       </div>
 
       <div class="search-bar">
-        <el-input
+        <CompatInput
           v-model="searchKeyword"
           placeholder="搜索手机号/姓名"
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           clearable
           style="width: 280px"
           @keyup.enter="handleSearch"
         />
-        <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-        <el-button :icon="Refresh" @click="handleRefresh">重置</el-button>
+        <CompatButton type="primary" icon="i-lucide-search" @click="handleSearch">搜索</CompatButton>
+        <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">重置</CompatButton>
       </div>
 
-      <el-table :data="tableData" v-loading="loading" empty-text="暂无数据" stripe border style="width: 100%">
-        <el-table-column prop="phoneNumber" label="手机号" width="140" />
-        <el-table-column prop="name" label="姓名" width="120" />
-        <el-table-column prop="role" label="角色" width="150">
+      <CompatTable :data="tableData" :loading="loading" empty-text="暂无数据" stripe border style="width: 100%">
+        <CompatTableColumn prop="phoneNumber" label="手机号" width="140" />
+        <CompatTableColumn prop="name" label="姓名" width="120" />
+        <CompatTableColumn prop="role" label="角色" width="150">
           <template #default="{ row }">
             {{ getRoleText(row.role) }}
           </template>
-        </el-table-column>
-        <el-table-column prop="department" label="部门" min-width="150" show-overflow-tooltip />
-        <el-table-column label="过期时间" width="120">
+        </CompatTableColumn>
+        <CompatTableColumn prop="department" label="部门" min-width="150" show-overflow-tooltip />
+        <CompatTableColumn label="过期时间" width="120">
           <template #default="{ row }">
             {{ row.expiresAt ? row.expiresAt.substring(0, 10) : '长期有效' }}
           </template>
-        </el-table-column>
-        <el-table-column label="状态" width="130" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="状态" width="130" align="center">
           <template #default="{ row }">
-            <el-tag :type="getStatusType(row)" size="small">
+            <CompatTag :type="getStatusType(row)" size="small">
               {{ getStatusText(row) }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="添加时间" width="180">
+        </CompatTableColumn>
+        <CompatTableColumn label="添加时间" width="180">
           <template #default="{ row }">
             {{ row.createdAt ? row.createdAt.replace('T', ' ').substring(0, 19) : '-' }}
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="150" fixed="right" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="150" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button
+            <CompatButton
               v-if="canWrite && !row.accountCreated"
               type="primary"
               link
               size="small"
-              :icon="Edit"
+              icon="i-lucide-pencil"
               @click="handleEdit(row)"
-            >编辑</el-button>
-            <el-button
+            >编辑</CompatButton>
+            <CompatButton
               v-if="canWrite && !row.accountCreated"
               type="danger"
               link
               size="small"
-              :icon="Delete"
+              icon="i-lucide-trash-2"
               @click="handleDelete(row)"
-            >删除</el-button>
+            >删除</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="pagination-wrapper">
-        <el-pagination
+        <CompatPagination
           v-model:current-page="pagination.page"
           v-model:page-size="pagination.size"
           :page-sizes="[10, 20, 50, 100]"
@@ -415,69 +431,69 @@ function getRoleText(role: string) {
           @size-change="handleSizeChange"
         />
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 编辑对话框 -->
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑账号邀请' : '创建账号邀请'" width="520px" :close-on-click-modal="false">
-      <el-alert
+    <CompatDialog v-model="dialogVisible" :title="isEdit ? '编辑账号邀请' : '创建账号邀请'" width="520px" :close-on-click-modal="false">
+      <CompatAlert
         v-if="!isEdit"
         class="dialog-alert"
         type="info"
         :closable="false"
         title="手机号将作为员工的登录账号；工厂和角色由本邀请锁定，员工注册时不能自行修改。"
       />
-      <el-form :model="whitelistForm" label-width="100px">
-        <el-form-item label="手机号" required>
-          <el-input
+      <CompatForm :model="whitelistForm" label-width="100px">
+        <CompatFormItem label="手机号" required>
+          <CompatInput
             v-model="whitelistForm.phoneNumber"
             placeholder="请输入手机号"
             :disabled="isEdit"
             maxlength="11"
           />
-        </el-form-item>
-        <el-form-item label="姓名" required>
-          <el-input v-model="whitelistForm.name" placeholder="请输入姓名" />
-        </el-form-item>
-        <el-form-item label="角色" required>
-          <el-select v-model="whitelistForm.role" placeholder="选择角色" style="width: 100%">
-            <el-option
+        </CompatFormItem>
+        <CompatFormItem label="姓名" required>
+          <CompatInput v-model="whitelistForm.name" placeholder="请输入姓名" />
+        </CompatFormItem>
+        <CompatFormItem label="角色" required>
+          <CompatSelect v-model="whitelistForm.role" placeholder="选择角色" style="width: 100%">
+            <CompatOption
               v-for="option in roleOptions"
               :key="option.value"
               :label="option.label"
               :value="option.value"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="部门">
-          <el-select v-model="whitelistForm.departmentId" placeholder="选择部门" clearable style="width: 100%">
-            <el-option
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="部门">
+          <CompatSelect v-model="whitelistForm.departmentId" placeholder="选择部门" clearable style="width: 100%">
+            <CompatOption
               v-for="item in departments"
               :key="item.id"
               :label="item.name"
               :value="item.id"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="过期时间">
-          <el-date-picker
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="过期时间">
+          <CompatDatePicker
             v-model="whitelistForm.expirationDate"
             type="date"
             placeholder="选择日期"
             value-format="YYYY-MM-DD"
             style="width: 100%"
           />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="whitelistForm.notes" type="textarea" :rows="2" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput v-model="whitelistForm.notes" type="textarea" :rows="2" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="dialogLoading" @click="submitForm">
+        <CompatButton @click="dialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="dialogLoading" @click="submitForm">
           {{ isEdit ? '保存邀请' : '创建邀请' }}
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -505,21 +521,21 @@ function getRoleText(role: string) {
   .stat-value {
     font-size: 28px;
     font-weight: 600;
-    color: var(--el-color-primary);
+    color: var(--cs-primary);
   }
 
   .stat-label {
     font-size: 14px;
-    color: #909399;
+    color: var(--cs-muted);
     margin-top: 8px;
   }
 
   &.success .stat-value {
-    color: #67c23a;
+    color: var(--cs-success);
   }
 
   &.danger .stat-value {
-    color: #f56c6c;
+    color: var(--cs-danger);
   }
 }
 
@@ -527,18 +543,6 @@ function getRoleText(role: string) {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color-lighter, #ebeef5);
-  }
-
-  :deep(.el-card__body) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
-  }
 }
 
 .card-header {
@@ -554,12 +558,12 @@ function getRoleText(role: string) {
     .page-title {
       font-size: 16px;
       font-weight: 600;
-      color: var(--text-color-primary, #303133);
+      color: var(--cs-text);
     }
 
     .data-count {
       font-size: 13px;
-      color: var(--text-color-secondary, #909399);
+      color: var(--cs-muted);
     }
   }
 }
@@ -614,10 +618,6 @@ function getRoleText(role: string) {
   margin-bottom: 18px;
 }
 
-.el-table {
-  flex: 1;
-}
-
 @media (max-width: 900px) {
   .invitation-guide {
     align-items: stretch;
@@ -633,7 +633,7 @@ function getRoleText(role: string) {
   display: flex;
   justify-content: flex-end;
   padding-top: 16px;
-  border-top: 1px solid var(--border-color-lighter, #ebeef5);
+  border-top: 1px solid var(--cs-border);
   margin-top: 16px;
 }
 </style>

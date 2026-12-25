@@ -86,9 +86,9 @@ describe('闸: HR 生效起始的控件必须匹配后端的生效判定口径',
     for (const p of MONTH_PAGES) {
       const code = read(p);
       const i = code.indexOf('v-model="formData.effectiveFrom"');
-      // 往回找最近的 el-form-item label
+      // 往回找最近的 CompatFormItem label
       const before = code.slice(0, i);
-      const label = before.slice(before.lastIndexOf('<el-form-item'));
+      const label = before.slice(before.lastIndexOf('<CompatFormItem'));
       expect(label).toContain('生效起始月');
     }
   });

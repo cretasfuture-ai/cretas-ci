@@ -1,15 +1,31 @@
 <script setup lang="ts">
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatPagination,
+  CompatSelect,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  type CompatFormInstance,
+} from '@/components/compat';
+import { useHrFeedback } from '../hrFeedback';
 import { ref, computed, onMounted, reactive } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get, post, put, del } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus } from '@element-plus/icons-vue';
-import type { FormInstance } from 'element-plus';
 import type { TableRow } from '@/types/api';
 import { enumLabel } from '@/utils/enumDisplay';
 import { i18n } from '@/i18n';
 import DepartmentSwitcherRow, { type DeptOption } from '@/components/layout/DepartmentSwitcherRow.vue';
+
+const { notify, confirmBox } = useHrFeedback();
 
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
@@ -119,7 +135,7 @@ async function loadData() {
       tableData.value = rows;
       pagination.value.total = response.data.totalElements || 0;
     } else if (response.success === false) {
-      ElMessage.error(response.message || '加载员工数据失败');
+      notify.error(response.message || '加载员工数据失败');
     }
   } catch (error) {
     // Interceptor already shows specific sticky toast for ApiError.
@@ -149,7 +165,7 @@ function handleReset() {
 // Dialog state
 const dialogVisible = ref(false);
 const dialogMode = ref<'add' | 'edit' | 'view'>('add');
-const formRef = ref<FormInstance>();
+const formRef = ref<CompatFormInstance>();
 const submitting = ref(false);
 const passwordError = ref('');
 
@@ -366,7 +382,7 @@ async function handleDelete(row: TableRow) {
     console.error('查询删除影响失败:', error);
   }
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `${impactHint}删除后「${row.fullName || row.username}」不再出现在员工列表中，`
         + '但他过去创建/申请/审批过的历史单据仍会保留他的姓名归属，不受影响。此操作不可逆（软删除，非物理删除）。',
       '确认删除员工账号',
@@ -379,10 +395,10 @@ async function handleDelete(row: TableRow) {
   try {
     const res = await del(`/${factoryId.value}/users/${row.id}`);
     if (res.success) {
-      ElMessage.success('员工账号已删除');
+      notify.success('员工账号已删除');
       await loadData();
     } else {
-      ElMessage.error(res.message || '删除失败');
+      notify.error(res.message || '删除失败');
     }
   } catch (error) {
     console.error('删除员工失败:', error);
@@ -431,12 +447,12 @@ async function handleSubmit() {
       res = await put(`/${factoryId.value}/users/${formData.id}`, payload);
     }
     if (res.success) {
-      ElMessage.success(dialogMode.value === 'add' ? '添加成功' : '编辑成功');
+      notify.success(dialogMode.value === 'add' ? '添加成功' : '编辑成功');
       formData.password = '';
       dialogVisible.value = false;
       loadData();
     } else {
-      ElMessage.error(res.message || '操作失败');
+      notify.error(res.message || '操作失败');
     }
   } catch (error) {
     // The request interceptor shows the user-facing error. Axios errors can contain credentials.
@@ -467,11 +483,11 @@ function getRoleText(role: string) {
 
 <template>
   <div class="page-container">
-    <el-card>
+    <UCard>
       <template #header>
         <div class="card-header">
           <span>员工档案</span>
-          <el-button v-if="canWrite" type="primary" :icon="Plus" @click="handleAdd">添加员工</el-button>
+          <CompatButton v-if="canWrite" type="primary" icon="i-lucide-plus" @click="handleAdd">添加员工</CompatButton>
         </div>
       </template>
 
@@ -485,64 +501,64 @@ function getRoleText(role: string) {
 
       <!-- Apr 20 Bug BR-10 fix: 加检索栏 (keyword + 角色 + 状态) -->
       <div class="search-bar" style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;">
-        <el-input v-model="searchForm.keyword" placeholder="搜索 姓名/用户名/手机号" clearable style="width:240px" @keyup.enter="handleSearch" />
-        <el-select v-model="searchForm.roleCode" placeholder="角色" clearable style="width:160px" @change="handleSearch">
-          <el-option v-for="opt in roleOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-        </el-select>
-        <el-select v-model="searchForm.isActive" placeholder="状态" clearable style="width:110px" @change="handleSearch">
-          <el-option :value="true" label="在职" />
-          <el-option :value="false" label="离职" />
-        </el-select>
-        <el-button type="primary" @click="handleSearch">搜索</el-button>
-        <el-button @click="handleReset">重置</el-button>
+        <CompatInput v-model="searchForm.keyword" placeholder="搜索 姓名/用户名/手机号" clearable style="width:240px" @keyup.enter="handleSearch" />
+        <CompatSelect v-model="searchForm.roleCode" placeholder="角色" clearable style="width:160px" @change="handleSearch">
+          <CompatOption v-for="opt in roleOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+        </CompatSelect>
+        <CompatSelect v-model="searchForm.isActive" placeholder="状态" clearable style="width:110px" @change="handleSearch">
+          <CompatOption :value="true" label="在职" />
+          <CompatOption :value="false" label="离职" />
+        </CompatSelect>
+        <CompatButton type="primary" @click="handleSearch">搜索</CompatButton>
+        <CompatButton @click="handleReset">重置</CompatButton>
       </div>
 
-      <el-table :data="tableData" v-loading="loading" empty-text="暂无数据" stripe border>
-        <el-table-column prop="username" label="用户名" width="120" />
-        <el-table-column prop="fullName" label="姓名" />
-        <el-table-column prop="phone" label="手机号" width="130" />
-        <el-table-column label="角色">
+      <CompatTable :data="tableData" :loading="loading" empty-text="暂无数据" stripe border>
+        <CompatTableColumn prop="username" label="用户名" min-width="160" />
+        <CompatTableColumn prop="fullName" label="姓名" />
+        <CompatTableColumn prop="phone" label="手机号" width="130" />
+        <CompatTableColumn label="角色">
           <template #default="{ row }">
-            <el-tag>{{ getRoleText(row.roleCode || row.role) }}</el-tag>
+            <CompatTag>{{ getRoleText(row.roleCode || row.role) }}</CompatTag>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
         <!--
           原来直接回落到 row.department 这个**英文码**(prod 实测显示 `production`)。
           页面本来就加载了 /departments/active, 只是没拿来翻译。翻不出时仍回落原值 ——
           不编造名字, 但至少已知的码会显示中文。
         -->
-        <el-table-column label="部门">
+        <CompatTableColumn label="部门">
           <template #default="{ row }">{{ resolveDepartmentText(row) }}</template>
-        </el-table-column>
-        <el-table-column label="状态">
+        </CompatTableColumn>
+        <CompatTableColumn label="状态">
           <template #default="{ row }">
-            <el-tag :type="(row.isActive === true || row.status === 'ACTIVE') ? 'success' : 'danger'">
+            <CompatTag :type="(row.isActive === true || row.status === 'ACTIVE') ? 'success' : 'danger'">
               {{ (row.isActive === true || row.status === 'ACTIVE') ? '在职' : '离职' }}
-            </el-tag>
+            </CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="操作" width="200" fixed="right">
           <template #default="{ row }">
-            <el-button type="primary" link @click="handleView(row)">查看</el-button>
-            <el-button v-if="canWrite" type="primary" link @click="handleEdit(row)">编辑</el-button>
+            <CompatButton type="primary" link @click="handleView(row)">查看</CompatButton>
+            <CompatButton v-if="canWrite" type="primary" link @click="handleEdit(row)">编辑</CompatButton>
             <!--
               R-2② (2026-08-20): 原来只有「查看/编辑」, 人走了只能改成停用, 账号一直挂在列表里。
               后端 DELETE /users/{userId} 一直存在(hr:read_write), 缺的只是入口。
               ⛔ 用 canManageAccount 而不是 canWrite: 只给 HR 主管 / 工厂超管,
                  不给部门管理员 —— 他有 hr 写权限, 但那是管本部门员工资料的。
             -->
-            <el-button
+            <CompatButton
               v-if="canManageAccount"
               type="danger"
               link
               :loading="deleting"
               @click="handleDelete(row)"
-            >删除</el-button>
+            >删除</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
-      <el-pagination
+      <CompatPagination
         v-model:current-page="pagination.page"
         :page-size="pagination.size"
         :total="pagination.total"
@@ -550,14 +566,14 @@ function getRoleText(role: string) {
         @current-change="handlePageChange"
         class="pagination"
       />
-    </el-card>
+    </UCard>
 
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="560px" destroy-on-close>
-      <el-form ref="formRef" :model="formData" :rules="formRules" label-width="80px" :disabled="isViewMode">
-        <el-form-item label="姓名" prop="fullName">
-          <el-input v-model="formData.fullName" placeholder="请输入姓名" />
-        </el-form-item>
-        <el-form-item label="用户名" prop="username">
+    <CompatDialog v-model="dialogVisible" :title="dialogTitle" width="560px" destroy-on-close>
+      <CompatForm ref="formRef" :model="formData" :rules="formRules" label-width="80px" :disabled="isViewMode">
+        <CompatFormItem label="姓名" prop="fullName">
+          <CompatInput v-model="formData.fullName" placeholder="请输入姓名" />
+        </CompatFormItem>
+        <CompatFormItem label="用户名" prop="username">
           <!--
             R-1 (2026-08-20): 原来是 `:disabled="dialogMode === 'edit'"` —— 编辑态一律禁用,
             HR 主管和工厂超管也改不了。Steve: 「人事管理里, 专门管人事的或者工厂管理员,
@@ -565,7 +581,7 @@ function getRoleText(role: string) {
             ⇒ 编辑态按**角色**决定能不能改, ⛔ 不是一刀切禁用。
             查看态(view)始终只读。
           -->
-          <el-input
+          <CompatInput
             v-model="formData.username"
             placeholder="请输入用户名"
             :disabled="dialogMode === 'view' || (dialogMode === 'edit' && !canManageAccount)"
@@ -573,15 +589,15 @@ function getRoleText(role: string) {
           <div v-if="dialogMode === 'edit' && canManageAccount" class="field-hint">
             改完之后本人要用<strong>新用户名</strong>登录；历史单据仍挂在他名下。
           </div>
-        </el-form-item>
-        <el-form-item
+        </CompatFormItem>
+        <CompatFormItem
           v-if="dialogMode === 'add'"
           :label="i18n.global.t('validation.initialPassword.label')"
           prop="password"
           :error="passwordError"
           required
         >
-          <el-input
+          <CompatInput
             v-model="formData.password"
             @input="passwordError = ''"
             :placeholder="i18n.global.t('validation.initialPassword.required')"
@@ -590,42 +606,20 @@ function getRoleText(role: string) {
             :maxlength="128"
           />
           <small v-if="formData.password === '123456'">{{ i18n.global.t('validation.initialPassword.advice') }}</small>
-        </el-form-item>
-        <el-form-item label="手机号" prop="phone">
-          <el-input v-model="formData.phone" placeholder="请输入手机号" />
-        </el-form-item>
-        <el-form-item label="角色" prop="role">
-          <el-select v-model="formData.role" placeholder="请选择角色" style="width: 100%">
-            <el-option v-for="opt in roleOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="工号" prop="employeeCode">
-          <el-input v-model="formData.employeeCode" placeholder="请输入工号" />
-        </el-form-item>
-        <el-form-item label="部门" prop="department">
-          <!--
-            🔴 R-2① (2026-08-20): 这里原来写死了 5 个 option
-            (PROCESSING / QUALITY / LOGISTICS / MANAGEMENT / FARMING) —— 后端 Department
-            枚举的 5 个值。选了保存**没有任何反应**(后端 updateEntity 压根不复制 department,
-            与 roleCode/position 是同一个「新建写了、更新漏了」的形状, 已在后端修)。
-
-            ⚠️ 我的第一版把它改成 `v-for="dept in departments"`(接 /departments/active),
-               理由是「前端手写清单和真实数据源两张皮」。**那个判断是错的** ——
-               实测 `departments` 表全库 **0 行 / 0 个工厂**, 接上去等于换成一个空下拉,
-               比 5 个硬编码更糟。⇒ 判「哪一份是真的」之前先去数据里看一眼。
-
-            真实情况: users.department 是自由文本, prod 已有 15 种取值
-            (sales / finance / production / warehouse / hr / quality / procurement / ...),
-            **只有 PROCESSING 一个在那个枚举里**。所以枚举才是过期的那份, 已放宽为 String。
-
-            ⚠️ 建议项用部门**名称**而不是 code: 「部门管理」里编码是可选字段、名称必填,
-               用 code 会有取不到值的部门; 且 name 与后端
-               countByFactoryIdAndDepartment(factoryId, department.getName())
-               以及本文件 resolveDepartmentText() 的匹配口径一致。
-
-            ⇒ 这里给的是**建议项**(该工厂当前在用的部门 + 本人现值), 并允许直接输入新部门。
-          -->
-          <el-select
+        </CompatFormItem>
+        <CompatFormItem label="手机号" prop="phone">
+          <CompatInput v-model="formData.phone" placeholder="请输入手机号" />
+        </CompatFormItem>
+        <CompatFormItem label="角色" prop="role">
+          <CompatSelect v-model="formData.role" placeholder="请选择角色" style="width: 100%">
+            <CompatOption v-for="opt in roleOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="工号" prop="employeeCode">
+          <CompatInput v-model="formData.employeeCode" placeholder="请输入工号" />
+        </CompatFormItem>
+        <CompatFormItem label="部门" prop="department">
+          <CompatSelect
             v-model="formData.department" @change="departmentChanged = true"
             placeholder="请选择或直接输入部门"
             clearable
@@ -634,27 +628,27 @@ function getRoleText(role: string) {
             default-first-option
             style="width: 100%"
           >
-            <el-option v-for="name in departmentOptions" :key="name" :label="name" :value="name" />
-          </el-select>
+            <CompatOption v-for="name in departmentOptions" :key="name" :label="name" :value="name" />
+          </CompatSelect>
           <div class="field-hint">
             没有合适的？直接输入新部门名即可。
           </div>
-        </el-form-item>
-        <el-form-item label="直属上级" prop="reportsTo">
-          <el-select v-model="formData.reportsTo" placeholder="未配置直属上级" clearable filterable style="width: 100%" :loading="managersLoading" :disabled="managersLoading || !!managersError" @change="managerChanged = true">
-            <el-option v-for="manager in managerOptions" :key="manager.id" :label="manager.label" :value="manager.id" />
-          </el-select>
-        </el-form-item>
-        <el-alert v-if="managersError" :title="managersError" type="error" :closable="false" />
-        <el-form-item label="状态" prop="isActive">
-          <el-switch v-model="formData.isActive" active-text="在职" inactive-text="离职" />
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+        <CompatFormItem label="直属上级" prop="reportsTo">
+          <CompatSelect v-model="formData.reportsTo" placeholder="未配置直属上级" clearable filterable style="width: 100%" :loading="managersLoading" :disabled="managersLoading || !!managersError" @change="managerChanged = true">
+            <CompatOption v-for="manager in managerOptions" :key="manager.id" :label="manager.label" :value="manager.id" />
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatAlert v-if="managersError" :title="managersError" type="error" :closable="false" />
+        <CompatFormItem label="状态" prop="isActive">
+          <CompatSwitch v-model="formData.isActive" active-text="在职" inactive-text="离职" />
+        </CompatFormItem>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogVisible = false">{{ isViewMode ? '关闭' : '取消' }}</el-button>
-        <el-button v-if="!isViewMode" type="primary" :loading="submitting" :disabled="managersLoading || !!managersError" @click="handleSubmit">确定</el-button>
+        <CompatButton @click="dialogVisible = false">{{ isViewMode ? '关闭' : '取消' }}</CompatButton>
+        <CompatButton v-if="!isViewMode" type="primary" :loading="submitting" :disabled="managersLoading || !!managersError" @click="handleSubmit">确定</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -667,7 +661,7 @@ function getRoleText(role: string) {
   margin-top: 4px;
   font-size: 12px;
   line-height: 1.5;
-  color: var(--el-text-color-secondary);
+  color: var(--cs-muted);
 }
 .card-header {
   display: flex;

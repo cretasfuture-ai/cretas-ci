@@ -9,9 +9,9 @@ import ShiftTemplateCreator from '../ShiftTemplateCreator.vue';
 const api = vi.hoisted(() => ({
   getShiftTemplateAccess: vi.fn(), listShiftTemplates: vi.fn(), createShiftTemplate: vi.fn(),
 }));
-const toast = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn(), error: vi.fn() }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock('@/api/hrShiftAssignment', () => api);
-vi.mock('element-plus', () => ({ ElMessage: toast }));
+vi.mock('../../hrFeedback', () => ({ useHrFeedback: () => ({ notify: toast, confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn() }) }));
 
 
 const field = {
@@ -22,11 +22,11 @@ function render() {
   return mount(ShiftTemplateCreator, {
     props: { factoryId: 'QA074' },
     global: { plugins: [i18n], stubs: {
-      ElButton: { template: '<button><slot /></button>' },
-      ElTag: { template: '<span><slot /></span>' },
-      ElDialog: { props: ['modelValue'], template: '<div v-if="modelValue"><slot/><slot name="footer"/></div>' },
-      ElForm: { template: '<form><slot/></form>', methods: { validate: async () => true, clearValidate() {} } },
-      ElFormItem: { template: '<div><slot/></div>' }, ElInput: field, ElTimePicker: field,
+      CompatButton: { template: '<button><slot /></button>' },
+      CompatTag: { template: '<span><slot /></span>' },
+      CompatDialog: { props: ['modelValue'], template: '<div v-if="modelValue"><slot/><slot name="footer"/></div>' },
+      CompatForm: { template: '<form><slot/></form>', methods: { validate: async () => true, clearValidate() {} } },
+      CompatFormItem: { template: '<div><slot/></div>' }, CompatInput: field,
     } },
   });
 }

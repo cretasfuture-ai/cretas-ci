@@ -1,11 +1,29 @@
 <script setup lang="ts">
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDatePicker,
+  CompatDialog,
+  CompatEmpty,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInput,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
+import { useHrFeedback } from '../hrFeedback';
 import { CS_TOKENS } from '@/styles/csTokens';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { get } from '@/api/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Refresh, Calendar } from '@element-plus/icons-vue';
 import ShiftTemplateCreator from './ShiftTemplateCreator.vue';
 import {
   listShifts,
@@ -16,6 +34,8 @@ import {
   type AttendanceShift,
   type EmployeeShiftAssignment,
 } from '@/api/hrShiftAssignment';
+
+const { notify, confirmBox } = useHrFeedback();
 
 /**
  * 高级排班可视化日历 (#835 follow-up).
@@ -53,7 +73,7 @@ const SHIFT_COLORS = [
   { bg: '#f0f9eb', border: '#67c23a', text: '#3a8a17' }, // 绿
   { bg: '#fdf6ec', border: '#e6a23c', text: '#a36314' }, // 橙
   { bg: '#fef0f0', border: '#f56c6c', text: '#a83232' }, // 红
-  { bg: '#f4f4f5', border: '#909399', text: '#5a5e66' }, // 灰
+  { bg: 'var(--cs-surface-subtle)', border: 'var(--cs-muted)', text: 'var(--cs-muted)' }, // 灰
   { bg: '#ecfaff', border: '#13c2c2', text: '#0a7a7a' }, // 青
   { bg: '#fff1f7', border: '#eb2f96', text: '#9c1759' }, // 粉
 ];
@@ -230,23 +250,23 @@ async function loadAssignments() {
 
 async function onCellClick(employee: EmployeeRow, date: string) {
   if (!canWrite.value) {
-    ElMessage.warning('无权限操作 (需 hr:read_write)');
+    notify.warning('无权限操作 (需 hr:read_write)');
     return;
   }
   if (!activePaletteShiftId.value) {
-    ElMessage.warning('请先在顶部 palette 中选择班次');
+    notify.warning('请先在顶部 palette 中选择班次');
     return;
   }
   const existing = getAssignmentFor(employee.id, date);
   const shift = shiftMap.value[activePaletteShiftId.value];
   if (!shift) {
-    ElMessage.error('班次不存在, 请刷新 palette');
+    notify.error('班次不存在, 请刷新 palette');
     return;
   }
 
   // 已有同班次 → 等同切换 (无意义, 提示)
   if (existing && existing.shiftId === activePaletteShiftId.value) {
-    ElMessage.info(`${employee.fullName} · ${date} 已是 ${shift.shiftName}`);
+    notify.info(`${employee.fullName} · ${date} 已是 ${shift.shiftName}`);
     return;
   }
 
@@ -267,7 +287,7 @@ async function onCellClick(employee: EmployeeRow, date: string) {
       } else {
         assignments.value = [...assignments.value, saved];
       }
-      ElMessage.success(`${employee.fullName} · ${date} → ${shift.shiftName}`);
+      notify.success(`${employee.fullName} · ${date} → ${shift.shiftName}`);
     }
   } catch (e) {
     console.error('排班保存失败:', e);
@@ -279,11 +299,11 @@ async function onCellRightClick(employee: EmployeeRow, date: string, evt: MouseE
   if (!canWrite.value) return;
   const existing = getAssignmentFor(employee.id, date);
   if (!existing) {
-    ElMessage.info(`${employee.fullName} · ${date} 无排班可清除`);
+    notify.info(`${employee.fullName} · ${date} 无排班可清除`);
     return;
   }
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确定清除 ${employee.fullName} ${date} 的排班?`,
       '清除排班',
       { type: 'warning' }
@@ -291,7 +311,7 @@ async function onCellRightClick(employee: EmployeeRow, date: string, evt: MouseE
     const res = await deleteAssignment(factoryId.value!, existing.id);
     if (res.success) {
       assignments.value = assignments.value.filter((a) => a.id !== existing.id);
-      ElMessage.success('已清除');
+      notify.success('已清除');
     }
   } catch (e) {
     if (e !== 'cancel') console.error('清除失败:', e);
@@ -303,7 +323,7 @@ async function onCellRightClick(employee: EmployeeRow, date: string, evt: MouseE
 function openBulk() {
   if (!canWrite.value) return;
   if (selectedRows.value.length === 0) {
-    ElMessage.warning('请在左侧勾选员工 (≥1 行)');
+    notify.warning('请在左侧勾选员工 (≥1 行)');
     return;
   }
   bulkForm.value = {
@@ -330,26 +350,26 @@ function expandBulkDates(): string[] {
 
 async function submitBulk() {
   if (!bulkForm.value.shiftId) {
-    ElMessage.error('请选择班次');
+    notify.error('请选择班次');
     return;
   }
   if (!bulkForm.value.dateStart || !bulkForm.value.dateEnd) {
-    ElMessage.error('请选择起止日期');
+    notify.error('请选择起止日期');
     return;
   }
   if (new Date(bulkForm.value.dateStart) > new Date(bulkForm.value.dateEnd)) {
-    ElMessage.error('开始日期必须 <= 结束日期');
+    notify.error('开始日期必须 <= 结束日期');
     return;
   }
   const dates = expandBulkDates();
   if (dates.length === 0) {
-    ElMessage.error('日期范围为空');
+    notify.error('日期范围为空');
     return;
   }
   const totalCells = bulkForm.value.userIds.length * dates.length;
   if (totalCells > 500) {
     try {
-      await ElMessageBox.confirm(
+      await confirmBox(
         `本次将分配 ${totalCells} 个排班 (${bulkForm.value.userIds.length} 员工 × ${dates.length} 天). 已有排班会被覆盖. 继续?`,
         '批量分配确认',
         { type: 'warning' }
@@ -368,7 +388,7 @@ async function submitBulk() {
       notes: bulkForm.value.notes || undefined,
     });
     if (res.success && res.data) {
-      ElMessage.success(
+      notify.success(
         `批量保存完成: 新增 ${res.data.created}, 覆盖 ${res.data.updated}, 合计 ${res.data.total}`
       );
       bulkDialogVisible.value = false;
@@ -388,32 +408,32 @@ function onSelectionChange(rows: EmployeeRow[]) {
 
 <template>
   <div class="shift-calendar-page">
-    <el-card>
+    <UCard>
       <!-- ===== Header ===== -->
       <div class="header-row">
         <div class="header-title">
-          <el-icon><Calendar /></el-icon>
+          <CompatIcon icon="i-lucide-calendar" />
           <h2>排班日历</h2>
-          <el-tag size="small" type="info">月视图</el-tag>
+          <CompatTag size="small" type="info">月视图</CompatTag>
         </div>
         <div class="header-actions">
-          <el-date-picker
+          <CompatDatePicker
             v-model="selectedMonth"
             type="month"
             value-format="YYYY-MM"
             placeholder="选择月份"
             style="width: 160px;"
           />
-          <el-button
+          <CompatButton
             v-if="canWrite"
             type="primary"
             @click="openBulk"
             :disabled="selectedRows.length === 0"
           >
             批量分配 ({{ selectedRows.length }})
-          </el-button>
+          </CompatButton>
           <ShiftTemplateCreator :factory-id="factoryId" @created="loadShifts" />
-          <el-button :icon="Refresh" @click="loadAssignments">刷新</el-button>
+          <CompatButton icon="i-lucide-refresh-cw" @click="loadAssignments">刷新</CompatButton>
         </div>
       </div>
 
@@ -421,15 +441,15 @@ function onSelectionChange(rows: EmployeeRow[]) {
       <div class="palette-row">
         <span class="palette-label">班次 palette:</span>
         <template v-if="shifts.length === 0">
-          <el-empty
+          <CompatEmpty
             description="本工厂未配置任何班次. 排班依赖班次定义, 请先 seed 或 DB 维护 attendance_shifts 表."
             :image-size="40"
             style="padding: 8px 0;"
           />
         </template>
         <template v-else>
-          <el-radio-group v-model="activePaletteShiftId" size="default">
-            <el-radio-button
+          <CompatRadioGroup v-model="activePaletteShiftId" size="default">
+            <CompatRadioButton
               v-for="s in shifts"
               :key="s.id"
               :value="s.id"
@@ -449,19 +469,19 @@ function onSelectionChange(rows: EmployeeRow[]) {
                 <small>({{ (s.startTime || '').slice(0, 5) }}-{{ (s.endTime || '').slice(0, 5)
                 }}{{ s.isOvernight ? '+1' : '' }})</small>
               </span>
-            </el-radio-button>
-          </el-radio-group>
+            </CompatRadioButton>
+          </CompatRadioGroup>
         </template>
-        <el-tooltip
+        <CompatTooltip
           content="左键点击 cell = 应用选中班次 / 右键 cell = 清除"
           placement="top"
         >
-          <el-icon class="palette-hint"><Calendar /></el-icon>
-        </el-tooltip>
+          <CompatIcon class="palette-hint" icon="i-lucide-calendar" />
+        </CompatTooltip>
       </div>
 
       <!-- ===== R5 防呆: 空状态引导 ===== -->
-      <el-alert
+      <CompatAlert
         v-if="!loading && employees.length > 0 && shifts.length > 0 && !hasAnyAssignment"
         type="info"
         :closable="false"
@@ -471,7 +491,7 @@ function onSelectionChange(rows: EmployeeRow[]) {
         style="margin: 12px 0;"
       />
 
-      <el-alert
+      <CompatAlert
         v-if="!loading && employees.length === 0"
         type="warning"
         :closable="false"
@@ -481,10 +501,11 @@ function onSelectionChange(rows: EmployeeRow[]) {
         style="margin: 12px 0;"
       />
 
-      <!-- ===== Calendar grid (el-table fixed-left employee column + day columns) ===== -->
-      <div class="calendar-wrapper" v-loading="loading">
-        <el-table
+      <!-- ===== Calendar grid (CompatTable fixed-left employee column + day columns) ===== -->
+      <div class="calendar-wrapper">
+        <CompatTable
           :data="employees"
+          :loading="loading"
           border
           stripe
           height="600"
@@ -492,8 +513,8 @@ function onSelectionChange(rows: EmployeeRow[]) {
           row-key="id"
           empty-text="无员工数据"
         >
-          <el-table-column type="selection" width="40" fixed="left" />
-          <el-table-column
+          <CompatTableColumn type="selection" width="40" fixed="left" />
+          <CompatTableColumn
             label="员工"
             min-width="140"
             fixed="left"
@@ -504,16 +525,15 @@ function onSelectionChange(rows: EmployeeRow[]) {
                 <div v-if="row.department" class="employee-meta">{{ row.department }}</div>
               </div>
             </template>
-          </el-table-column>
+          </CompatTableColumn>
 
-          <el-table-column
+          <CompatTableColumn
             v-for="date in daysInMonth"
             :key="date"
             :label="dayOfMonth(date)"
             width="56"
             align="center"
             :class-name="isWeekend(date) ? 'weekend-col' : ''"
-            :label-class-name="isWeekend(date) ? 'weekend-col' : ''"
           >
             <template #header>
               <div class="day-header">
@@ -524,7 +544,7 @@ function onSelectionChange(rows: EmployeeRow[]) {
               </div>
             </template>
             <template #default="{ row }">
-              <el-tooltip
+              <CompatTooltip
                 :content="getCellTooltip(row, date)"
                 placement="top"
                 :show-after="200"
@@ -555,15 +575,15 @@ function onSelectionChange(rows: EmployeeRow[]) {
                     <span class="empty-mark">·</span>
                   </template>
                 </div>
-              </el-tooltip>
+              </CompatTooltip>
             </template>
-          </el-table-column>
-        </el-table>
+          </CompatTableColumn>
+        </CompatTable>
       </div>
 
       <div class="legend-row">
         <div class="legend-item">
-          <span class="legend-swatch" style="background: #f5f7fa; border: 1px solid #ebeef5;" />
+          <span class="legend-swatch" style="background: var(--cs-surface-subtle); border: 1px solid var(--cs-border);" />
           未排班
         </div>
         <div
@@ -581,26 +601,26 @@ function onSelectionChange(rows: EmployeeRow[]) {
           {{ s.shiftCode }} — {{ s.shiftName }}
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- ===== Bulk assign dialog ===== -->
-    <el-dialog v-model="bulkDialogVisible" title="批量分配排班" width="540px">
-      <el-form :model="bulkForm" label-width="100px">
-        <el-form-item label="员工">
-          <el-tag
+    <CompatDialog v-model="bulkDialogVisible" title="批量分配排班" width="540px">
+      <CompatForm :model="bulkForm" label-width="100px">
+        <CompatFormItem label="员工">
+          <CompatTag
             v-for="uid in bulkForm.userIds"
             :key="uid"
             size="small"
             style="margin-right: 4px; margin-bottom: 4px;"
           >
             {{ employees.find((e) => e.id === uid)?.fullName || `User ${uid}` }}
-          </el-tag>
-          <div style="color: #909399; font-size: 12px; margin-top: 4px;">
+          </CompatTag>
+          <div style="color: var(--cs-muted); font-size: 12px; margin-top: 4px;">
             共 {{ bulkForm.userIds.length }} 位员工 (从主表勾选)
           </div>
-        </el-form-item>
-        <el-form-item label="日期段" required>
-          <el-date-picker
+        </CompatFormItem>
+        <CompatFormItem label="日期段" required>
+          <CompatDatePicker
             v-model="bulkForm.dateStart"
             type="date"
             value-format="YYYY-MM-DD"
@@ -608,55 +628,55 @@ function onSelectionChange(rows: EmployeeRow[]) {
             style="width: 160px;"
           />
           <span style="margin: 0 8px;">至</span>
-          <el-date-picker
+          <CompatDatePicker
             v-model="bulkForm.dateEnd"
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="结束"
             style="width: 160px;"
           />
-        </el-form-item>
-        <el-form-item label="班次" required>
+        </CompatFormItem>
+        <CompatFormItem label="班次" required>
           <!-- R3 防呆: dropdown 自带选项 (不让自由填) -->
-          <el-select v-model="bulkForm.shiftId" placeholder="选择班次" style="width: 100%;">
-            <el-option
+          <CompatSelect v-model="bulkForm.shiftId" placeholder="选择班次" style="width: 100%;">
+            <CompatOption
               v-for="s in shifts"
               :key="s.id"
               :label="getShiftDisplay(s)"
               :value="s.id"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem label="备注">
+          <CompatInput
             v-model="bulkForm.notes"
             type="textarea"
             :rows="2"
             placeholder="可选 — e.g. 五一加班排"
           />
-        </el-form-item>
-        <el-alert
+        </CompatFormItem>
+        <CompatAlert
           type="warning"
           :closable="false"
           show-icon
           title="覆盖提示"
           description="同员工同日期已有排班的, 将被本次班次覆盖. 该操作不可撤销 (但可重新分配)."
         />
-      </el-form>
+      </CompatForm>
       <template #footer>
-        <el-button @click="bulkDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="bulkSubmitting" @click="submitBulk">
+        <CompatButton @click="bulkDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="bulkSubmitting" @click="submitBulk">
           确认分配
-        </el-button>
+        </CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
 <style scoped>
 .shift-calendar-page {
   padding: 16px;
-  background: #f5f7fa;
+  background: var(--cs-surface-subtle);
   min-height: calc(100vh - 64px);
 }
 
@@ -689,8 +709,8 @@ function onSelectionChange(rows: EmployeeRow[]) {
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  background: #fafbfc;
-  border: 1px solid #ebeef5;
+  background: var(--cs-surface-subtle);
+  border: 1px solid var(--cs-border);
   border-radius: 4px;
   margin-bottom: 12px;
   flex-wrap: wrap;
@@ -698,7 +718,7 @@ function onSelectionChange(rows: EmployeeRow[]) {
 
 .palette-label {
   font-weight: 500;
-  color: #303133;
+  color: var(--cs-text);
   font-size: 13px;
 }
 
@@ -717,14 +737,14 @@ function onSelectionChange(rows: EmployeeRow[]) {
 }
 
 .palette-hint {
-  color: #909399;
+  color: var(--cs-muted);
   font-size: 14px;
   cursor: help;
 }
 
 .calendar-wrapper {
   margin-top: 8px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--cs-border);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -736,12 +756,12 @@ function onSelectionChange(rows: EmployeeRow[]) {
 .employee-name {
   font-weight: 500;
   font-size: 13px;
-  color: #303133;
+  color: var(--cs-text);
 }
 
 .employee-meta {
   font-size: 11px;
-  color: #909399;
+  color: var(--cs-muted);
   margin-top: 2px;
 }
 
@@ -752,16 +772,16 @@ function onSelectionChange(rows: EmployeeRow[]) {
 
 .day-num {
   font-weight: 600;
-  color: #303133;
+  color: var(--cs-text);
 }
 
 .day-week {
   font-size: 10px;
-  color: #909399;
+  color: var(--cs-muted);
 }
 
 .day-week.weekend {
-  color: #f56c6c;
+  color: var(--cs-danger);
 }
 
 .day-cell {
@@ -786,20 +806,20 @@ function onSelectionChange(rows: EmployeeRow[]) {
 
 .day-cell.clickable:hover {
   filter: brightness(0.95);
-  outline: 1px dashed var(--el-color-primary);
+  outline: 1px dashed var(--cs-primary);
 }
 
 .day-cell.weekend-cell:not(.has-assignment) {
-  background: #fff5f5;
+  background: var(--cs-danger-soft);
 }
 
 .empty-mark {
-  color: #c0c4cc;
+  color: var(--cs-muted);
   font-size: 18px;
 }
 
 :deep(.weekend-col) {
-  background: #fff8f8 !important;
+  background: var(--cs-danger-soft) !important;
 }
 
 .legend-row {
@@ -807,12 +827,12 @@ function onSelectionChange(rows: EmployeeRow[]) {
   gap: 16px;
   margin-top: 12px;
   padding: 8px 12px;
-  background: #fafbfc;
-  border: 1px solid #ebeef5;
+  background: var(--cs-surface-subtle);
+  border: 1px solid var(--cs-border);
   border-radius: 4px;
   flex-wrap: wrap;
   font-size: 12px;
-  color: #606266;
+  color: var(--cs-muted);
 }
 
 .legend-item {

@@ -290,6 +290,18 @@ public class ProductionPlan extends BaseEntity {
     private Boolean skipProcessReporting = false;
 
     /**
+     * 试制批次标志 (小试/中试): true 时允许无销售订单创建, 产出进入本厂研发/中试库 (RD_DEFAULT / WH-RD)。
+     */
+    @Column(name = "is_trial", nullable = false)
+    private Boolean isTrial = false;
+
+    /**
+     * 可选关联的研发样品 ID (product_samples.id, 同工厂隔离)。
+     */
+    @Column(name = "trial_sample_id", length = 191)
+    private String trialSampleId;
+
+    /**
      * 关联订单ID
      */
     @Column(name = "source_order_id", length = 50)

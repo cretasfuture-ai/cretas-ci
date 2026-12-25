@@ -48,8 +48,8 @@ class FinishedGoodsSampleNetFormulaContractTest {
             }
         }
         assertThat(missing).isEmpty();
-        // 仪器活着: 仓储 34 处 + 冷链候选 1 处 + 财审成品预留候选锁查询 1 处。
-        assertThat(total).isEqualTo(36);
+        // 仪器活着: 仓储 40 处 (含 6 个按 RD 仓库 ID 集合排除的重载) + 冷链候选 1 处 + 财审成品预留候选锁查询 1 处。
+        assertThat(total).isEqualTo(42);
     }
 
     @Test

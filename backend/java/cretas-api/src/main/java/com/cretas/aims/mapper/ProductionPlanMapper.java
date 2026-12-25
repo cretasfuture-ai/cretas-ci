@@ -172,6 +172,8 @@ public class ProductionPlanMapper {
         dto.setMixedBatchTypeDisplayName(plan.getMixedBatchTypeDisplayName());
         dto.setRelatedOrders(parseRelatedOrders(plan.getRelatedOrders()));
         dto.setSkipProcessReporting(plan.getSkipProcessReporting());
+        dto.setIsTrial(Boolean.TRUE.equals(plan.getIsTrial()));
+        dto.setTrialSampleId(Boolean.TRUE.equals(plan.getIsTrial()) ? plan.getTrialSampleId() : null);
 
         // 设置强制插单审批字段
         dto.setIsForceInserted(plan.getIsForceInserted());
@@ -288,6 +290,11 @@ public class ProductionPlanMapper {
         plan.setSkipProcessReporting(request.getSkipProcessReporting() != null
                 ? request.getSkipProcessReporting()
                 : Boolean.FALSE);
+        boolean isTrial = Boolean.TRUE.equals(request.getIsTrial());
+        plan.setIsTrial(isTrial);
+        plan.setTrialSampleId(isTrial && request.getTrialSampleId() != null && !request.getTrialSampleId().isBlank()
+                ? request.getTrialSampleId().trim()
+                : null);
 
         // 计算CR值
         if (request.getEstimatedWorkDays() != null && request.getExpectedCompletionDate() != null) {
@@ -420,6 +427,23 @@ public class ProductionPlanMapper {
         // 更新走 null-guard 区别于 create 的"默认 true", 避免编辑其他字段时意外翻转已选模式。
         if (request.getSkipProcessReporting() != null) {
             plan.setSkipProcessReporting(request.getSkipProcessReporting());
+        }
+        if (request.isTrialExplicit()) {
+            boolean isTrial = Boolean.TRUE.equals(request.getIsTrial());
+            plan.setIsTrial(isTrial);
+            if (!isTrial) {
+                plan.setTrialSampleId(null);
+            } else if (request.isTrialSampleIdExplicit()) {
+                plan.setTrialSampleId(request.getTrialSampleId() != null && !request.getTrialSampleId().isBlank()
+                        ? request.getTrialSampleId().trim()
+                        : null);
+            }
+        } else if (Boolean.TRUE.equals(plan.getIsTrial()) && request.isTrialSampleIdExplicit()) {
+            plan.setTrialSampleId(request.getTrialSampleId() != null && !request.getTrialSampleId().isBlank()
+                    ? request.getTrialSampleId().trim()
+                    : null);
+        } else if (!Boolean.TRUE.equals(plan.getIsTrial())) {
+            plan.setTrialSampleId(null);
         }
         // 重新计算CR值
         if (request.getEstimatedWorkDays() != null) {

@@ -711,6 +711,9 @@ public class ClerkProcessEntryServiceImpl implements ClerkProcessEntryService {
             sourcePlan = planRepository.findById(ctx.getPlanId()).orElse(null);
         }
         BigDecimal plannedQty = sourcePlan == null ? null : sourcePlan.getPlannedQuantity();
+        boolean isTrial = sourcePlan != null && Boolean.TRUE.equals(sourcePlan.getIsTrial());
+        batch.setIsTrial(isTrial);
+        batch.setTrialSampleId(isTrial ? sourcePlan.getTrialSampleId() : null);
         String outputUnit = resolveBatchOutputUnit(steps);
         batch.setPlannedQuantity(plannedQty != null ? plannedQty : qty);
         // D-W-01: 计划量从计划拷来 ⇒ 它按计划单位计 (例: 计划 0.3 kg, 批次产出按袋)。把计划单位记在批次上,

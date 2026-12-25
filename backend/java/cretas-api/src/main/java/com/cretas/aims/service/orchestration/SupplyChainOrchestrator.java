@@ -553,6 +553,14 @@ public class SupplyChainOrchestrator {
 
             // ⑦c Fix-6: 自动创建质检任务（PENDING状态）
             createQualityInspectionFromBatch(batch);
+        } catch (BusinessException be) {
+            if (Boolean.TRUE.equals(batch.getIsTrial())
+                    && "WAREHOUSE_NOT_CONFIGURED".equals(be.getErrorCode())) {
+                log.error("试制批次完工入库失败(未配置研发/中试库，拒绝吞错): batchId={}, err={}",
+                        batch.getId(), be.getMessage());
+                throw be;
+            }
+            log.error("批次完成联动失败(不影响报工): batchId={}", batch.getId(), be);
         } catch (Exception e) {
             log.error("批次完成联动失败(不影响报工): batchId={}", batch.getId(), e);
         }
@@ -979,6 +987,13 @@ public class SupplyChainOrchestrator {
             }
             return true;
         } catch (RuntimeException failure) {
+            if (Boolean.TRUE.equals(batch.getIsTrial())
+                    && failure instanceof BusinessException be
+                    && "WAREHOUSE_NOT_CONFIGURED".equals(be.getErrorCode())) {
+                log.error("试制批次自动入库失败(未配置研发/中试库，事务已回滚): batchId={}, err={}",
+                        batch.getId(), be.getMessage());
+                throw be;
+            }
             if (failure instanceof BusinessException issue && "PRODUCT_UOM_UNCONFIGURED".equals(issue.getErrorCode())) {
                 recordUnitIssue("receiveFinishedGoods", batch.getFactoryId(), String.valueOf(batch.getId()), issue);
                 raiseUnitTask(batch.getFactoryId(), batch.getId(), batch.getProductName(),

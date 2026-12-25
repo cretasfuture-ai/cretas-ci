@@ -82,6 +82,8 @@ public class ProductionWarehouseReceiptMobileController {
      */
     private static final String NO_FINISHED_WAREHOUSE =
             "\u672a\u6307\u5b9a(\u672c\u5382\u672a\u914d\u7f6e\u6210\u54c1\u4ed3)";
+    private static final String NO_RD_WAREHOUSE =
+            "\u672a\u6307\u5b9a(\u672c\u5382\u672a\u914d\u7f6e\u7814\u53d1/\u4e2d\u8bd5\u5e93)";
 
     /** " \u7b49 " / " \u9879\u4ea7\u51fa" compose "&lt;name&gt; \u7b49 N \u9879\u4ea7\u51fa" = "&lt;name&gt; and N outputs" for a multi-output settlement. */
     private static final String MULTI_OUTPUT_INFIX = " \u7b49 ";
@@ -165,7 +167,9 @@ public class ProductionWarehouseReceiptMobileController {
                 .toleranceQuantity(unit == null ? null : receiptTolerance(unit))
                 .unit(unit)
                 .fromLocation(FROM_LOCATION)
-                .toWarehouseName(finishedGoodsWarehouseName(factoryId))
+                .toWarehouseName(Boolean.TRUE.equals(plan.getIsTrial())
+                        ? rdWarehouseName(factoryId)
+                        : finishedGoodsWarehouseName(factoryId))
                 .submittedBy(settlement.getSettledBy())
                 .submittedAt(settlement.getSettledAt())
                 .note(firstNonBlank(settlement.getWarehouseVarianceNote(), settlement.getPostingMessage()))
@@ -203,6 +207,16 @@ public class ProductionWarehouseReceiptMobileController {
             log.warn("Transit ledger: factory {} has no usable WH-FG warehouse — showing 'unspecified'",
                     factoryId);
             return NO_FINISHED_WAREHOUSE;
+        }
+        return name;
+    }
+
+    private String rdWarehouseName(String factoryId) {
+        String name = trimToNull(warehouseResolver.resolveRdName(factoryId));
+        if (name == null) {
+            log.warn("Transit ledger: factory {} has no usable RD warehouse — showing 'unspecified'",
+                    factoryId);
+            return NO_RD_WAREHOUSE;
         }
         return name;
     }

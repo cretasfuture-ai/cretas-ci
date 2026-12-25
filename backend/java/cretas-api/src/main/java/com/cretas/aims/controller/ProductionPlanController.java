@@ -1545,6 +1545,42 @@ public class ProductionPlanController {
         return ApiResponse.success(data);
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cretas.aims.repository.rd.ProductSampleRepository productSampleRepository;
+
+    /**
+     * 试制生产计划关联研发样品检索（同工厂租户隔离，按样品名或样品编码模糊匹配）。
+     */
+    @GetMapping("/trial-samples")
+    @RequirePermission({"production:read_write", "scheduling:read_write", "production:read", "scheduling:read", "rd:read"})
+    @RequireModule("production_plan")
+    @Operation(summary = "搜索可关联的研发样品")
+    public ApiResponse<PageResponse<Map<String, Object>>> searchTrialSamples(
+            @PathVariable @NotBlank String factoryId,
+            @RequestParam(required = false, defaultValue = "") String keyword,
+            @RequestParam(required = false, defaultValue = "1") int page,
+            @RequestParam(required = false, defaultValue = "20") int size) {
+        if (productSampleRepository == null) {
+            return ApiResponse.success(PageResponse.of(java.util.List.of(), Math.max(1, page), Math.max(1, size), 0L));
+        }
+        int safePage = Math.max(1, page);
+        int safeSize = Math.min(Math.max(1, size), 100);
+        String trimmedKeyword = keyword == null ? "" : keyword.trim();
+        var pageable = org.springframework.data.domain.PageRequest.of(safePage - 1, safeSize);
+        var result = productSampleRepository.searchByFactoryAndKeyword(factoryId, trimmedKeyword, pageable);
+        java.util.List<Map<String, Object>> items = result.getContent().stream().map(sample -> {
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("id", sample.getId());
+            m.put("sampleCode", sample.getSampleCode());
+            m.put("name", sample.getName());
+            m.put("status", sample.getStatus());
+            m.put("specification", sample.getSpecification());
+            m.put("productTypeId", sample.getProductTypeId());
+            return m;
+        }).toList();
+        return ApiResponse.success(PageResponse.of(items, safePage, safeSize, result.getTotalElements()));
+    }
+
     /** Issue #759: shared user-id extraction for lock/unlock endpoints. */
     private Long extractUserId(String authorization) {
         String token = TokenUtils.extractToken(authorization);

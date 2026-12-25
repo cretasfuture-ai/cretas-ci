@@ -292,6 +292,20 @@ public interface FinishedGoodsBatchRepository extends JpaRepository<FinishedGood
             @Param("customerId") String customerId,
             @Param("salesOrderId") String salesOrderId);
 
+    @Query("SELECT f FROM FinishedGoodsBatch f JOIN FactoryWarehouse w ON f.warehouseId = w.id " +
+           "WHERE f.factoryId = :factoryId AND f.productTypeId = :productTypeId " +
+           "AND f.status = 'AVAILABLE' AND f.ownership = com.cretas.aims.entity.enums.InventoryOwnership.CUSTOMER_OWNED " +
+           "AND f.ownerCustomerId = :customerId AND f.sourceSalesOrderId = :salesOrderId " +
+           "AND (f.producedQuantity - f.shippedQuantity - f.sampleConsumedQuantity - f.reservedQuantity) > 0 " +
+           "AND w.factoryId = :factoryId AND w.id NOT IN :excludedWarehouseIds " +
+           "ORDER BY f.expireDate ASC NULLS LAST, f.productionDate ASC, f.id ASC")
+    List<FinishedGoodsBatch> findAvailableCustomerOwnedBatchesFefoAllWarehousesExcludingIds(
+            @Param("factoryId") String factoryId,
+            @Param("productTypeId") String productTypeId,
+            @Param("excludedWarehouseIds") Collection<String> excludedWarehouseIds,
+            @Param("customerId") String customerId,
+            @Param("salesOrderId") String salesOrderId);
+
     /**
      * Customer-specific finished stock produced before a formal sales order existed.
      * The batch keeps {@code sourceSalesOrderId = null}; formal-order ownership is represented
@@ -360,6 +374,20 @@ public interface FinishedGoodsBatchRepository extends JpaRepository<FinishedGood
             @Param("customerId") String customerId,
             @Param("salesOrderId") String salesOrderId);
 
+    @Query("SELECT f FROM FinishedGoodsBatch f JOIN FactoryWarehouse w ON f.warehouseId = w.id " +
+           "WHERE f.factoryId = :factoryId AND f.productTypeId = :productTypeId " +
+           "AND f.status = 'AVAILABLE' AND f.ownership = com.cretas.aims.entity.enums.InventoryOwnership.CUSTOMER_OWNED " +
+           "AND f.ownerCustomerId = :customerId AND f.sourceSalesOrderId = :salesOrderId " +
+           "AND (f.producedQuantity - f.shippedQuantity - f.sampleConsumedQuantity) > 0 " +
+           "AND w.factoryId = :factoryId AND w.id NOT IN :excludedWarehouseIds " +
+           "ORDER BY f.expireDate ASC NULLS LAST, f.productionDate ASC, f.id ASC")
+    List<FinishedGoodsBatch> findShippableCustomerOwnedBatchesAllWarehousesExcludingIds(
+            @Param("factoryId") String factoryId,
+            @Param("productTypeId") String productTypeId,
+            @Param("excludedWarehouseIds") Collection<String> excludedWarehouseIds,
+            @Param("customerId") String customerId,
+            @Param("salesOrderId") String salesOrderId);
+
     /** Shippable PRESTOCKED batches are visible only when this order has an ACTIVE reservation ledger row. */
     @Query("SELECT DISTINCT f FROM FinishedGoodsBatch f, FgReservationLedger l " +
            "WHERE l.finishedGoodsBatchId = f.id AND l.salesOrderId = :salesOrderId AND l.status = 'ACTIVE' " +
@@ -389,6 +417,22 @@ public interface FinishedGoodsBatchRepository extends JpaRepository<FinishedGood
             @Param("factoryId") String factoryId,
             @Param("productTypeId") String productTypeId,
             @Param("excludedWarehouseCode") String excludedWarehouseCode,
+            @Param("customerId") String customerId,
+            @Param("salesOrderId") String salesOrderId);
+
+    @Query("SELECT DISTINCT f FROM FinishedGoodsBatch f, FgReservationLedger l, FactoryWarehouse w " +
+           "WHERE l.finishedGoodsBatchId = f.id AND l.salesOrderId = :salesOrderId AND l.status = 'ACTIVE' " +
+           "AND f.warehouseId = w.id AND f.factoryId = :factoryId AND f.productTypeId = :productTypeId " +
+           "AND f.status = 'AVAILABLE' " +
+           "AND f.ownership = com.cretas.aims.entity.enums.InventoryOwnership.CUSTOMER_OWNED " +
+           "AND f.ownerCustomerId = :customerId AND f.sourceSalesOrderId IS NULL " +
+           "AND (f.producedQuantity - f.shippedQuantity - f.sampleConsumedQuantity) > 0 " +
+           "AND w.factoryId = :factoryId AND w.id NOT IN :excludedWarehouseIds " +
+           "ORDER BY f.expireDate ASC NULLS LAST, f.productionDate ASC, f.id ASC")
+    List<FinishedGoodsBatch> findShippablePrestockedBatchesAllWarehousesExcludingIds(
+            @Param("factoryId") String factoryId,
+            @Param("productTypeId") String productTypeId,
+            @Param("excludedWarehouseIds") Collection<String> excludedWarehouseIds,
             @Param("customerId") String customerId,
             @Param("salesOrderId") String salesOrderId);
 
@@ -444,6 +488,19 @@ public interface FinishedGoodsBatchRepository extends JpaRepository<FinishedGood
             @Param("productTypeId") String productTypeId,
             @Param("excludeWarehouseCode") String excludeWarehouseCode);
 
+    @Query("SELECT b FROM FinishedGoodsBatch b, com.cretas.aims.entity.factory.FactoryWarehouse w " +
+            "WHERE b.warehouseId = w.id AND w.factoryId = :factoryId AND w.id NOT IN :excludeWarehouseIds " +
+            "AND b.factoryId = :factoryId " +
+            "AND b.productTypeId = :productTypeId " +
+            "AND b.status = 'AVAILABLE' " +
+            "AND (b.ownership IS NULL OR b.ownership = com.cretas.aims.entity.enums.InventoryOwnership.COMPANY_OWNED) " +
+            "AND (b.producedQuantity - b.shippedQuantity - b.sampleConsumedQuantity - b.reservedQuantity) > 0 " +
+            "ORDER BY b.expireDate ASC NULLS LAST, b.productionDate ASC")
+    List<FinishedGoodsBatch> findAvailableBatchesFefoAllWarehousesExcludingIds(
+            @Param("factoryId") String factoryId,
+            @Param("productTypeId") String productTypeId,
+            @Param("excludeWarehouseIds") Collection<String> excludeWarehouseIds);
+
     /**
      * 🔴 G1 (2026-07-03): 发货扣减候选批次 <b>跨全部可售仓库</b> (FEFO), 仅排除 WH-RD。
      *
@@ -467,6 +524,19 @@ public interface FinishedGoodsBatchRepository extends JpaRepository<FinishedGood
             @Param("productTypeId") String productTypeId,
             @Param("excludeWarehouseCode") String excludeWarehouseCode);
 
+    @Query("SELECT b FROM FinishedGoodsBatch b, com.cretas.aims.entity.factory.FactoryWarehouse w " +
+            "WHERE b.warehouseId = w.id AND w.factoryId = :factoryId AND w.id NOT IN :excludeWarehouseIds " +
+            "AND b.factoryId = :factoryId " +
+            "AND b.productTypeId = :productTypeId " +
+            "AND b.status = 'AVAILABLE' " +
+            "AND (b.ownership IS NULL OR b.ownership = com.cretas.aims.entity.enums.InventoryOwnership.COMPANY_OWNED) " +
+            "AND (b.producedQuantity - b.shippedQuantity - b.sampleConsumedQuantity) > 0 " +
+            "ORDER BY b.expireDate ASC NULLS LAST, b.productionDate ASC")
+    List<FinishedGoodsBatch> findShippableBatchesAllWarehousesExcludingIds(
+            @Param("factoryId") String factoryId,
+            @Param("productTypeId") String productTypeId,
+            @Param("excludeWarehouseIds") Collection<String> excludeWarehouseIds);
+
     /**
      * 🔴 G1 (2026-07-03): 该产品有可用成品库存的<b>仓库 code 清单</b> (去重, 排除 WH-RD)。
      *
@@ -484,6 +554,18 @@ public interface FinishedGoodsBatchRepository extends JpaRepository<FinishedGood
             @Param("factoryId") String factoryId,
             @Param("productTypeId") String productTypeId,
             @Param("excludeWarehouseCode") String excludeWarehouseCode);
+
+    @Query("SELECT DISTINCT w.code FROM FinishedGoodsBatch b, com.cretas.aims.entity.factory.FactoryWarehouse w " +
+            "WHERE b.warehouseId = w.id AND w.factoryId = :factoryId AND w.id NOT IN :excludeWarehouseIds " +
+            "AND b.factoryId = :factoryId " +
+            "AND b.productTypeId = :productTypeId " +
+            "AND b.status = 'AVAILABLE' " +
+            "AND (b.ownership IS NULL OR b.ownership = com.cretas.aims.entity.enums.InventoryOwnership.COMPANY_OWNED) " +
+            "AND (b.producedQuantity - b.shippedQuantity - b.sampleConsumedQuantity - b.reservedQuantity) > 0")
+    List<String> findWarehouseCodesWithAvailableStockExcludingIds(
+            @Param("factoryId") String factoryId,
+            @Param("productTypeId") String productTypeId,
+            @Param("excludeWarehouseIds") Collection<String> excludeWarehouseIds);
 
     /** 汇总指定产品类型的可用成品库存总量（用于销售订单库存检查） */
     @Query("SELECT COALESCE(SUM(b.producedQuantity - b.shippedQuantity - b.sampleConsumedQuantity - b.reservedQuantity), 0) " +

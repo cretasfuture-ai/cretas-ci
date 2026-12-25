@@ -454,6 +454,9 @@ public class ProductionPlanServiceImpl implements ProductionPlanService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private WarehouseResolver warehouseResolver;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cretas.aims.repository.rd.ProductSampleRepository productSampleRepository;
+
     /**
      * 🔴 成本传导 (2026-07-04): 结单族 CUSTOMER_ORDER 成品入库单位成本基准.
      *
@@ -2775,6 +2778,12 @@ public class ProductionPlanServiceImpl implements ProductionPlanService {
             throw new ResourceNotFoundException("产品类型不存在");
         }
 
+        // 试制批次（小试/中试）：
+        // - 勾选时允许无销售订单创建（若误传 sourceType=CUSTOMER_ORDER 且无 SO/SO行，则归一化为 MANUAL）
+        // - 可选关联本厂未软删的研发样品，跨厂/不存在/已删除一律拒绝 (TRIAL_SAMPLE_NOT_FOUND)
+        // - 未勾选时强制 isTrial=false、trialSampleId=null，普通计划销售订单校验规则 100% 不变
+        normalizeAndValidateTrialOnCreate(factoryId, request);
+
         // P0-12: 校验销售订单来源 + 回填客户名
         Map<String, String> lockedStatuses = batchStatuses;
         if (lockedStatuses == null) {
@@ -3477,6 +3486,7 @@ public class ProductionPlanServiceImpl implements ProductionPlanService {
         }
 
         // 更新计划信息
+        applyTrialValidationOnUpdate(factoryId, plan, request);
         productionPlanMapper.updateEntity(plan, request, sourceChanged, updateOwnershipSnapshot);
         if (updatedAuthority != null) applyPlanUnitAuthority(plan, updatedAuthority);
         plan = productionPlanRepository.save(plan);
@@ -4095,6 +4105,14 @@ public class ProductionPlanServiceImpl implements ProductionPlanService {
             "actualQuantity", actualQuantity != null ? actualQuantity : java.math.BigDecimal.ZERO));
 
         closeSecondaryHold(factoryId, plan, com.cretas.aims.utils.SecurityUtils.currentUserId());
+        List<ProductionBatch> linked = productionBatchRepository
+                .findByFactoryIdAndProductionPlanId(factoryId, planId);
+        boolean anyTrialBatch = Boolean.TRUE.equals(plan.getIsTrial())
+                || linked.stream().anyMatch(b -> Boolean.TRUE.equals(b.getIsTrial()));
+        if (anyTrialBatch && warehouseResolver != null) {
+            // 同步校验研发/中试库存在：缺失时在改状态/发事件前直接 409 回滚，严禁吞错或落入普通仓/空仓。
+            warehouseResolver.resolveRdId(factoryId);
+        }
         plan.setStatus(ProductionPlanStatus.COMPLETED);
         if (plan.getStartTime() == null) {
             plan.setStartTime(LocalDateTime.now());
@@ -4108,8 +4126,6 @@ public class ProductionPlanServiceImpl implements ProductionPlanService {
         // GAP 6 (F006): 计划级完工应级联完成关联批次并发 BatchCompletedEvent,
         // 触发 SupplyChainOrchestrator.onBatchCompleted (扣料 REQUIRES_NEW + goodQuantity>0 时建成品).
         // ProductionCompletedEvent 无建成品监听器, 必须显式走批次完工链.
-        List<ProductionBatch> linked = productionBatchRepository
-                .findByFactoryIdAndProductionPlanId(factoryId, planId);
         for (ProductionBatch b : linked) {
             if (b.getStatus() == ProductionBatchStatus.IN_PROGRESS
                     || b.getStatus() == ProductionBatchStatus.PLANNED
@@ -4128,6 +4144,12 @@ public class ProductionPlanServiceImpl implements ProductionPlanService {
                         applicationEventPublisher.publishEvent(
                                 new com.cretas.aims.event.BatchCompletedEvent(this, cb));
                         log.info("计划完成级联完成批次 + 发 BatchCompletedEvent(建成品): batchId={}", cb.getId());
+                    } catch (BusinessException be) {
+                        if (Boolean.TRUE.equals(cb.getIsTrial())
+                                && "WAREHOUSE_NOT_CONFIGURED".equals(be.getErrorCode())) {
+                            throw be;
+                        }
+                        log.warn("BatchCompletedEvent 发布失败 (fail-soft): batchId={}, err={}", cb.getId(), be.getMessage());
                     } catch (Exception e) {
                         log.warn("BatchCompletedEvent 发布失败 (fail-soft): batchId={}, err={}", cb.getId(), e.getMessage());
                     }
@@ -9712,12 +9734,16 @@ public class ProductionPlanServiceImpl implements ProductionPlanService {
                 ? plan.getCustomerId() : null);
         batch.setSourceSalesOrderId(plan.getSourceOrderId());
         batch.setSourceSalesOrderItemId(plan.getSourceOrderItemId());
-        batch.setWarehouseId(warehouseResolver.resolveFinishedGoodsId(settlement.getFactoryId()));
+        boolean isTrialOutput = Boolean.TRUE.equals(plan.getIsTrial());
+        batch.setWarehouseId(isTrialOutput
+                ? warehouseResolver.resolveRdId(settlement.getFactoryId())
+                : warehouseResolver.resolveFinishedGoodsId(settlement.getFactoryId()));
         // 质检放行 (缺口 11/13): 需检产品 / 有未处理 CCP 偏离 ⇒ 待检, 其余照旧 AVAILABLE。
         batch.setStatus(finishedGoodsOutputStatus(settlement.getFactoryId(), output.getProductTypeId(),
                 output.getReportedBatchNumber(), plan.getId(), FinishedGoodsBatch.Status.AVAILABLE));
         batch.setCreatedBy(receivedBy != null ? receivedBy : 0L);
-        batch.setRemark("Workflow output receipt: " + settlement.getPlanNumber());
+        String outputRemark = "Workflow output receipt: " + settlement.getPlanNumber();
+        batch.setRemark(isTrialOutput ? outputRemark + "; [RD-1] 试制批次 — 研发/中试库，不计入可售库存" : outputRemark);
         FinishedGoodsBatch saved = finishedGoodsBatchRepository.save(batch);
         com.cretas.aims.service.inventory.FinishedGoodsInboundLedgerService.recordVia(finishedGoodsInboundLedger, saved, receiptDelta,
                 com.cretas.aims.entity.inventory.FinishedGoodsInboundLedger.SourceType.PRODUCTION_RECEIPT, "PRODUCTION_PLAN", settlement.getPlanNumber(), receivedBy);
@@ -9816,12 +9842,16 @@ public class ProductionPlanServiceImpl implements ProductionPlanService {
                 ? plan.getCustomerId() : null);
         batch.setSourceSalesOrderId(plan.getSourceOrderId());
         batch.setSourceSalesOrderItemId(plan.getSourceOrderItemId());
-        batch.setWarehouseId(warehouseResolver.resolveFinishedGoodsId(settlement.getFactoryId()));
+        boolean isTrialReceipt = Boolean.TRUE.equals(plan.getIsTrial());
+        batch.setWarehouseId(isTrialReceipt
+                ? warehouseResolver.resolveRdId(settlement.getFactoryId())
+                : warehouseResolver.resolveFinishedGoodsId(settlement.getFactoryId()));
         // 质检放行 (缺口 11/13): 需检产品 / 有未处理 CCP 偏离 ⇒ 待检, 其余照旧 AVAILABLE。
         batch.setStatus(finishedGoodsOutputStatus(settlement.getFactoryId(), finishedProductTypeId,
                 batchNumber, plan.getId(), FinishedGoodsBatch.Status.AVAILABLE));
         batch.setCreatedBy(receivedBy != null ? receivedBy : 0L);
-        batch.setRemark("生产结单仓库确认入库: " + settlement.getPlanNumber());
+        String receiptRemark = "生产结单仓库确认入库: " + settlement.getPlanNumber();
+        batch.setRemark(isTrialReceipt ? receiptRemark + "; [RD-1] 试制批次 — 研发/中试库，不计入可售库存" : receiptRemark);
         FinishedGoodsBatch saved = finishedGoodsBatchRepository.save(batch);
         com.cretas.aims.service.inventory.FinishedGoodsInboundLedgerService.recordVia(finishedGoodsInboundLedger, saved, received,
                 com.cretas.aims.entity.inventory.FinishedGoodsInboundLedger.SourceType.PRODUCTION_RECEIPT, "PRODUCTION_PLAN", settlement.getPlanNumber(), receivedBy);
@@ -11149,9 +11179,77 @@ public class ProductionPlanServiceImpl implements ProductionPlanService {
         }
         enrichWithConversionRateInfo(dto, plan.getFactoryId(), plan.getProductTypeId());
         enrichWithAssignmentNames(dto, plan);
+        enrichWithTrialSampleInfo(dto, plan);
         enrichWithTargetProductNames(dto, plan);
         enrichWithTerminalActionCapabilities(dto, plan);
         return dto;
+    }
+
+    private void normalizeAndValidateTrialOnCreate(String factoryId, CreateProductionPlanRequest request) {
+        if (!Boolean.TRUE.equals(request.getIsTrial())) {
+            request.setIsTrial(Boolean.FALSE);
+            request.setTrialSampleId(null);
+            return;
+        }
+        String sampleId = trimToNull(request.getTrialSampleId());
+        if (sampleId != null) {
+            validateTrialSample(factoryId, sampleId);
+        }
+        request.setTrialSampleId(sampleId);
+        if (request.getSourceType() == PlanSourceType.CUSTOMER_ORDER
+                && isBlank(request.getSourceOrderId())
+                && isBlank(request.getSourceOrderItemId())) {
+            request.setSourceType(PlanSourceType.MANUAL);
+        }
+    }
+
+    private void applyTrialValidationOnUpdate(String factoryId, ProductionPlan plan, CreateProductionPlanRequest request) {
+        boolean effectiveIsTrial = request.isTrialExplicit()
+                ? Boolean.TRUE.equals(request.getIsTrial())
+                : Boolean.TRUE.equals(plan.getIsTrial());
+        if (!effectiveIsTrial) {
+            return;
+        }
+        if (request.isTrialSampleIdExplicit()) {
+            String sampleId = trimToNull(request.getTrialSampleId());
+            if (sampleId != null) {
+                validateTrialSample(factoryId, sampleId);
+            }
+            request.setTrialSampleId(sampleId);
+        }
+    }
+
+    private void validateTrialSample(String factoryId, String sampleId) {
+        if (productSampleRepository == null) {
+            throw new BusinessException(500, "研发样品校验服务不可用")
+                    .withCode("TRIAL_SAMPLE_VALIDATION_UNAVAILABLE");
+        }
+        productSampleRepository.findByIdAndFactoryIdAndDeletedAtIsNull(sampleId, factoryId)
+                .orElseThrow(() -> new BusinessException(400, "关联的研发样品不存在、已删除或不属于当前工厂")
+                        .withCode("TRIAL_SAMPLE_NOT_FOUND")
+                        .withHint("请从本厂研发样品列表中重新选择，或留空不关联样品")
+                        .withHintTarget("trialSampleId"));
+    }
+
+    private void enrichWithTrialSampleInfo(ProductionPlanDTO dto, ProductionPlan plan) {
+        if (!Boolean.TRUE.equals(plan.getIsTrial())) {
+            dto.setIsTrial(Boolean.FALSE);
+            dto.setTrialSampleId(null);
+            dto.setTrialSampleCode(null);
+            dto.setTrialSampleName(null);
+            return;
+        }
+        dto.setIsTrial(Boolean.TRUE);
+        String sampleId = trimToNull(plan.getTrialSampleId());
+        dto.setTrialSampleId(sampleId);
+        if (sampleId == null || productSampleRepository == null) {
+            return;
+        }
+        productSampleRepository.findByIdAndFactoryIdAndDeletedAtIsNull(sampleId, plan.getFactoryId())
+                .ifPresent(sample -> {
+                    dto.setTrialSampleCode(sample.getSampleCode());
+                    dto.setTrialSampleName(sample.getName());
+                });
     }
 
     private boolean hasPendingStopCost(ProductionPlan plan) {
@@ -11509,6 +11607,8 @@ public class ProductionPlanServiceImpl implements ProductionPlanService {
                 .status(ProductionBatchStatus.IN_PROGRESS)
                 .startTime(LocalDateTime.now())
                 .workerCount(plan.getEstimatedWorkers())
+                .isTrial(Boolean.TRUE.equals(plan.getIsTrial()))
+                .trialSampleId(Boolean.TRUE.equals(plan.getIsTrial()) ? plan.getTrialSampleId() : null)
                 .notes("从计划 " + plan.getPlanNumber() + " 创建")
                 .createdBy(plan.getCreatedBy())
                 .build();

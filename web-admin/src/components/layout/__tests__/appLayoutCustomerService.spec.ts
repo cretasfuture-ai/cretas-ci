@@ -18,7 +18,7 @@ async function mountLayout(): Promise<VueWrapper> {
   await router.push('/page'); await router.isReady();
   const mounted = mount(AppLayout, { global: { plugins: [createPinia(), router], stubs: {
     AppSidebar: true, AppHeader: true, WorkspaceTabs: true, WorkspaceReferencePane: true,
-    ReturnBanner: true, InlineCustomerService: true, GlobalAiControl: true,
+    ReturnBanner: true, InlineCustomerService: true, GlobalAiControl: true, DefaultPasswordPrompt: true,
   } } });
   await flushPromises();
   return mounted;

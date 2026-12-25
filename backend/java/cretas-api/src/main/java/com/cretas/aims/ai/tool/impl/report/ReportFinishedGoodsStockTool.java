@@ -5,11 +5,13 @@ import com.cretas.aims.ai.tool.OperationalCostVisibility;
 import com.cretas.aims.ai.tool.PersonalViewGrants;
 import com.cretas.aims.ai.tool.ToolRbacGuard;
 import com.cretas.aims.entity.Customer;
+import com.cretas.aims.entity.ProductType;
 import com.cretas.aims.entity.enums.InventoryOwnership;
 import com.cretas.aims.entity.inventory.FinishedGoodsBatch;
 import com.cretas.aims.entity.inventory.FinishedGoodsBatch.Status;
 import com.cretas.aims.i18n.InterfaceMessages;
 import com.cretas.aims.repository.CustomerRepository;
+import com.cretas.aims.repository.ProductTypeRepository;
 import com.cretas.aims.security.AuthenticatedActorType;
 import com.cretas.aims.security.BusinessRowScope;
 import com.cretas.aims.security.PriceMaskResolver;
@@ -28,6 +30,7 @@ public class ReportFinishedGoodsStockTool extends AbstractBusinessTool {
     @Autowired private CustomerRepository customers;
     @Autowired private BusinessRowScope scope;
     @Autowired private PersonalViewGrants grants;
+    @Autowired(required = false) private ProductTypeRepository productTypes;
 
     @Override public String getToolName() { return "report_finished_goods_stock"; }
     @Override public String getDescription() {
@@ -77,15 +80,15 @@ public class ReportFinishedGoodsStockTool extends AbstractBusinessTool {
             String key = Objects.toString(batch.getOwnership(), "UNKNOWN");
             byOwnership.computeIfAbsent(key, k -> new Totals()).add(batch.getStatus(), quantity);
         }
-        Map<String, Object> render(Product product, StringJoiner text) {
+        Map<String, Object> render(Product product, String displayName, StringJoiner text) {
             var data = new LinkedHashMap<>(total.values());
             data.put("productTypeId", product.id());
-            data.put("productName", name);
+            data.put("productName", displayName);
             data.put("unit", product.unit());
             var split = new LinkedHashMap<String, Object>();
             byOwnership.forEach((key, value) -> split.put(key, value.values()));
             data.put("byOwnership", split);
-            text.add(InterfaceMessages.text("finishedStock.product", Objects.toString(name, product.id()),
+            text.add(InterfaceMessages.text("finishedStock.product", displayName,
                     total.available.stripTrailingZeros().toPlainString(), product.unit(), total.availableCount,
                     total.held.stripTrailingZeros().toPlainString(), total.heldCount));
             if (total.available.signum() == 0 && total.held.signum() > 0) {
@@ -95,6 +98,41 @@ public class ReportFinishedGoodsStockTool extends AbstractBusinessTool {
             }
             return data;
         }
+    }
+
+    private static boolean isBlankOrUuid(String value, String productTypeId) {
+        if (value == null || value.isBlank()) return true;
+        if (value.equals(productTypeId)) return true;
+        return value.length() == 36 && value.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+    }
+
+    private Map<String, String> resolveMissingProductNames(String factoryId, Map<Product, Summary> products) {
+        if (productTypes == null || products.isEmpty()) return Map.of();
+        var missingIds = new LinkedHashSet<String>();
+        products.forEach((product, summary) -> {
+            if (isBlankOrUuid(summary.name, product.id()) && product.id() != null && !product.id().isBlank()) {
+                missingIds.add(product.id());
+            }
+        });
+        if (missingIds.isEmpty()) return Map.of();
+        var resolved = new HashMap<String, String>();
+        for (ProductType pt : productTypes.findByFactoryIdAndIdIn(factoryId, missingIds)) {
+            if (pt.getId() != null && pt.getName() != null && !pt.getName().isBlank()) {
+                resolved.put(pt.getId(), pt.getName().trim());
+            }
+        }
+        return resolved;
+    }
+
+    private static String displayProductName(Product product, String rawName, Map<String, String> resolved) {
+        if (!isBlankOrUuid(rawName, product.id())) {
+            return rawName;
+        }
+        String lookup = resolved.get(product.id());
+        if (lookup != null && !lookup.isBlank()) {
+            return lookup;
+        }
+        return InterfaceMessages.text("finishedStock.unknown");
     }
 
     @Override
@@ -149,17 +187,48 @@ public class ReportFinishedGoodsStockTool extends AbstractBusinessTool {
             }
             if (page++ >= result.getTotalPages()) break;
         }
+        var resolvedNames = resolveMissingProductNames(factoryId, products);
+        for (var lot : lots) {
+            String pid = Objects.toString(lot.get("productTypeId"), null);
+            String pname = Objects.toString(lot.get("productName"), null);
+            if (isBlankOrUuid(pname, pid)) {
+                String lookedUp = pid != null ? resolvedNames.get(pid) : null;
+                lot.put("productName", lookedUp != null && !lookedUp.isBlank()
+                        ? lookedUp : InterfaceMessages.text("finishedStock.unknown"));
+            }
+        }
         var text = new StringJoiner("\n");
         text.add(InterfaceMessages.text(products.isEmpty() ? "finishedStock.empty" : "finishedStock.title"));
         var summaries = new ArrayList<Map<String, Object>>();
-        products.forEach((product, summary) -> summaries.add(summary.render(product, text)));
+        var totalsByUnit = new LinkedHashMap<String, Totals>();
+        products.forEach((product, summary) -> {
+            String displayName = displayProductName(product, summary.name, resolvedNames);
+            summaries.add(summary.render(product, displayName, text));
+            Totals unitTotal = totalsByUnit.computeIfAbsent(Objects.toString(product.unit(), ""), k -> new Totals());
+            unitTotal.available = unitTotal.available.add(summary.total.available);
+            unitTotal.availableCount += summary.total.availableCount;
+            unitTotal.held = unitTotal.held.add(summary.total.held);
+            unitTotal.heldCount += summary.total.heldCount;
+        });
+        var unitSummary = new LinkedHashMap<String, Object>();
+        if (!totalsByUnit.isEmpty()) {
+            var totalParts = new ArrayList<String>();
+            totalsByUnit.forEach((unit, t) -> {
+                unitSummary.put(unit, t.values());
+                String u = unit.isEmpty() ? "" : " " + unit;
+                totalParts.add(InterfaceMessages.text("finishedStock.totalUnit",
+                        t.available.stripTrailingZeros().toPlainString(), u, t.availableCount,
+                        t.held.stripTrailingZeros().toPlainString(), t.heldCount));
+            });
+            text.add(InterfaceMessages.text("finishedStock.total", String.join("；", totalParts)));
+        }
         if (maskCost && lotsCount > 0) text.add(OperationalCostVisibility.notice());
         if (lotsCount > LOT_LIMIT) {
             text.add(InterfaceMessages.text("finishedStock.truncated", LOT_LIMIT, lotsCount));
             return Map.of("message", text.toString(), "products", summaries, "lots", lots,
-                    "lotsTruncated", true, "lotsCount", lotsCount);
+                    "totalsByUnit", unitSummary, "lotsTruncated", true, "lotsCount", lotsCount);
         }
-        return Map.of("message", text.toString(), "products", summaries, "lots", lots);
+        return Map.of("message", text.toString(), "products", summaries, "lots", lots, "totalsByUnit", unitSummary);
     }
 
     private Optional<Customer> visibleOwner(String factory, String id, Map<String, Object> context) {

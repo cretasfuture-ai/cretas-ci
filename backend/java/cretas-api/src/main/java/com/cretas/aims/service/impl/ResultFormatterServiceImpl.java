@@ -770,6 +770,31 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         Integer failCount = getInteger(data, "failCount");
 
         if (totalChecks == null && passCount == null && failCount == null && avgPassRate == null) {
+            String message = getString(data, "message");
+            if (message != null && !message.isBlank()) {
+                return message;
+            }
+            Map<String, Object> counts = asMap(data.get("counts"));
+            Map<String, Object> rates = asMap(data.get("rates"));
+            Integer totalInspections = counts != null ? getInteger(counts, "totalInspections") : null;
+            String averagePassRate = rates != null ? getString(rates, "averagePassRate") : null;
+            String firstPassRate = rates != null ? getString(rates, "firstPassRate") : null;
+            String summary = getString(data, "summary");
+            if ((totalInspections != null && totalInspections > 0)
+                    || (averagePassRate != null && !"N/A".equals(averagePassRate))
+                    || (firstPassRate != null && !"N/A".equals(firstPassRate))) {
+                StringBuilder sb = new StringBuilder("质量统计：\n\n");
+                if (totalInspections != null) sb.append(String.format("• 总检验次数：%d 次\n", totalInspections));
+                if (averagePassRate != null && !"N/A".equals(averagePassRate)) {
+                    sb.append("• 平均合格率：").append(averagePassRate).append("\n");
+                } else if (firstPassRate != null && !"N/A".equals(firstPassRate)) {
+                    sb.append("• 合格率：").append(firstPassRate).append("\n");
+                }
+                return sb.toString().trim();
+            }
+            if (summary != null && !summary.isBlank()) {
+                return summary;
+            }
             return "当前暂无质检统计数据。请先完成质检任务后查看统计。";
         }
 

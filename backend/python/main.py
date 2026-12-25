@@ -1470,9 +1470,17 @@ async def http_exception_handler(request, exc):
     }
     code = code_map.get(exc.status_code, ErrorCode.INTERNAL_ERROR)
     message = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
+    content = error_response(message, code)
+    if isinstance(exc.detail, dict):
+        if isinstance(exc.detail.get("message"), str):
+            content["message"] = exc.detail["message"]
+        if isinstance(exc.detail.get("code"), str):
+            content["code"] = exc.detail["code"]
+        content["detail"] = exc.detail
     return JSONResponse(
         status_code=exc.status_code,
-        content=error_response(message, code),
+        content=content,
+        headers=exc.headers,
     )
 
 

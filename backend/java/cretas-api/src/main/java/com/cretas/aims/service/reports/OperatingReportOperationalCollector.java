@@ -1,5 +1,6 @@
 package com.cretas.aims.service.reports;
 
+import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.entity.EquipmentAlert;
 import com.cretas.aims.entity.ProductionBatch;
 import com.cretas.aims.entity.QualityInspection;
@@ -12,12 +13,17 @@ import com.cretas.aims.repository.EquipmentAlertRepository;
 import com.cretas.aims.repository.ProductionBatchRepository;
 import com.cretas.aims.repository.QualityInspectionRepository;
 import com.cretas.aims.repository.inventory.PurchaseOrderRepository;
+import com.cretas.aims.service.integration.ExternalIntegrationService;
+import com.cretas.aims.service.integration.ExternalSystem;
 import com.cretas.aims.service.reports.OperatingReportSnapshot.Metric;
 import com.cretas.aims.service.reports.OperatingReportSnapshot.Section;
 import com.cretas.aims.service.reports.OperatingReportSnapshot.SourceReceipt;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
+
+import java.io.IOException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -33,8 +39,10 @@ import java.util.Set;
  * P2 operating-v2 operational domain collector (strictly non-monetary, tenant-scoped).
  * Preserves null when observations/denominators are absent — never fabricates zero.
  */
+@Slf4j
 @Component
 public class OperatingReportOperationalCollector {
+    private static final String BLACKLAKE_UNAVAILABLE = "本厂生产数据来自黑湖，本次未能读取黑湖快照，不以本系统空表或 0 替代";
     private static final Set<PurchaseOrderStatus> PO_COMPLETED = Set.of(
             PurchaseOrderStatus.COMPLETED, PurchaseOrderStatus.CLOSED);
     private static final Set<PurchaseOrderStatus> PO_EXCLUDED = Set.of(
@@ -54,6 +62,12 @@ public class OperatingReportOperationalCollector {
     @Autowired(required = false)
     private EquipmentAlertRepository equipmentAlerts;
 
+    @Autowired(required = false)
+    private ExternalIntegrationService externalIntegrationService;
+
+    @Autowired(required = false)
+    private BlacklakeMetricClient blacklakeMetricClient;
+
     public record Result(List<Section> sections, List<SourceReceipt> receipts) { }
 
     public Result collect(String factoryId, LocalDate start, LocalDate end) {
@@ -63,11 +77,17 @@ public class OperatingReportOperationalCollector {
         List<Section> sections = new ArrayList<>();
         List<SourceReceipt> receipts = new ArrayList<>();
 
-        sections.add(productionSection(factoryId, from, until));
-        receipts.add(new SourceReceipt("production-batches/summary", now, start + ".." + end));
+        boolean blacklake = externalIntegrationService != null
+                && externalIntegrationService.hasActiveIntegration(factoryId, ExternalSystem.BLACKLAKE);
+        if (blacklake) {
+            collectBlacklakeProductionAndQuality(factoryId, start, end, now, sections, receipts);
+        } else {
+            sections.add(productionSection(factoryId, from, until));
+            receipts.add(new SourceReceipt("production-batches/summary", now, start + ".." + end));
 
-        sections.add(qualitySection(factoryId, start, end));
-        receipts.add(new SourceReceipt("quality-inspections/summary", now, start + ".." + end));
+            sections.add(qualitySection(factoryId, start, end));
+            receipts.add(new SourceReceipt("quality-inspections/summary", now, start + ".." + end));
+        }
 
         sections.add(procurementSection(factoryId, start, end));
         receipts.add(new SourceReceipt("purchase-orders/summary", now, start + ".." + end + " non-monetary counts"));
@@ -76,6 +96,68 @@ public class OperatingReportOperationalCollector {
         receipts.add(new SourceReceipt("equipment-alerts/summary", now, start + ".." + end));
 
         return new Result(List.copyOf(sections), List.copyOf(receipts));
+    }
+
+    private void collectBlacklakeProductionAndQuality(String factoryId, LocalDate start, LocalDate end,
+                                                      String now, List<Section> sections,
+                                                      List<SourceReceipt> receipts) {
+        try {
+            if (blacklakeMetricClient == null) {
+                throw new IOException("blacklake metric client unavailable");
+            }
+            BlacklakeMetricClient.OperationalSummary s =
+                    blacklakeMetricClient.operationalSummary(factoryId, start, end);
+            String prodBasis = "来源：黑湖"
+                    + (s.collectedAt() != null ? " · 采集于 " + s.collectedAt() : "")
+                    + (s.stale() ? "（快照超过36小时）" : "")
+                    + "；按计量单位分别汇总良品量，不跨单位相加。";
+            List<Metric> prodMetrics = new ArrayList<>();
+            prodMetrics.add(metric("production.blacklake.reports", "黑湖报工笔数",
+                    BigDecimal.valueOf(s.reportCount()), "笔", null, null, "blacklake.reportCount"));
+            prodMetrics.add(metric("production.blacklake.days", "有报工天数",
+                    BigDecimal.valueOf(s.reportDays()), "天", null, null, "blacklake.reportDays"));
+            prodMetrics.add(metric("production.blacklake.processes", "涉及工序数",
+                    BigDecimal.valueOf(s.processCount()), "道", null, null, "blacklake.processCount"));
+            prodMetrics.add(metric("production.blacklake.products", "涉及产品数",
+                    BigDecimal.valueOf(s.productCount()), "种", null, null, "blacklake.productCount"));
+            int limit = Math.min(4, s.unitTotals().size());
+            for (int i = 0; i < limit; i++) {
+                var ut = s.unitTotals().get(i);
+                prodMetrics.add(metric("production.blacklake.good." + i,
+                        "黑湖良品总量（" + ut.unit() + "）", ut.goodQty(), ut.unit(),
+                        "期间内无该单位良品记录", null, "blacklake.unitTotals[" + ut.unit() + "].goodQty"));
+            }
+            sections.add(new Section("production", "生产执行（黑湖报工）", false, prodBasis, List.copyOf(prodMetrics)));
+
+            String defectRateMissing = s.rowCount() == 0
+                    ? "期间内黑湖无报工记录"
+                    : "多计量单位混合含不良，不支持跨单位合并计算不良率";
+            sections.add(new Section("quality", "质量检验与食安（黑湖报工不良）", false,
+                    "来源：黑湖各工序报工不良统计（不区分缺陷分类与质检单状态）；无报工或多单位混合含不良时不良率保持空值。",
+                    List.of(
+                            metric("quality.blacklake.reports", "黑湖报工总笔数",
+                                    BigDecimal.valueOf(s.reportCount()), "笔", null, null, "blacklake.reportCount"),
+                            metric("quality.blacklake.defectItems", "有不良工序项数",
+                                    BigDecimal.valueOf(s.nonzeroDefectRows()), "项", null, null, "blacklake.nonzeroDefectRows"),
+                            metric("quality.blacklake.defectRate", "黑湖报工不良率",
+                                    s.defectRatePct(), "%", defectRateMissing, null, "blacklake.defectRatePct")
+                    )));
+            receipts.add(new SourceReceipt("blacklake/operational-summary",
+                    s.collectedAt() != null ? s.collectedAt() : now, start + ".." + end));
+        } catch (Exception e) {
+            log.warn("黑湖经营报告快照读取失败 factory={} {}~{}: {}", factoryId, start, end, e.getMessage());
+            // B476 fail-closed: never fall back to empty local ERP tables or fabricate zero.
+            sections.add(new Section("production", "生产执行（黑湖报工）", false, BLACKLAKE_UNAVAILABLE, List.of(
+                    metric("production.blacklake.reports", "黑湖报工笔数", null, "笔", BLACKLAKE_UNAVAILABLE, null, "blacklake.reportCount"),
+                    metric("production.blacklake.days", "有报工天数", null, "天", BLACKLAKE_UNAVAILABLE, null, "blacklake.reportDays"),
+                    metric("production.blacklake.processes", "涉及工序数", null, "道", BLACKLAKE_UNAVAILABLE, null, "blacklake.processCount"),
+                    metric("production.blacklake.products", "涉及产品数", null, "种", BLACKLAKE_UNAVAILABLE, null, "blacklake.productCount"))));
+            sections.add(new Section("quality", "质量检验与食安（黑湖报工不良）", false, BLACKLAKE_UNAVAILABLE, List.of(
+                    metric("quality.blacklake.reports", "黑湖报工总笔数", null, "笔", BLACKLAKE_UNAVAILABLE, null, "blacklake.reportCount"),
+                    metric("quality.blacklake.defectItems", "有不良工序项数", null, "项", BLACKLAKE_UNAVAILABLE, null, "blacklake.nonzeroDefectRows"),
+                    metric("quality.blacklake.defectRate", "黑湖报工不良率", null, "%", BLACKLAKE_UNAVAILABLE, null, "blacklake.defectRatePct"))));
+            receipts.add(new SourceReceipt("blacklake/operational-summary", now, start + ".." + end + " unavailable"));
+        }
     }
 
     private Section productionSection(String factoryId, LocalDateTime from, LocalDateTime until) {

@@ -33,6 +33,13 @@ class MetricBody(BaseModel):
     unit: Optional[str] = Field(default=None, max_length=16)
 
 
+class OperationalSummaryBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    factory_id: str = Field(alias="factoryId", min_length=1, max_length=128)
+    start_date: date = Field(alias="startDate")
+    end_date: date = Field(alias="endDate")
+
+
 def _fail(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"success": False, "code": code, "message": message, "data": None})
 
@@ -67,5 +74,47 @@ async def query_metric(body: MetricBody, request: Request):
             "answer": result.text, "status": result.status, "metric": body.metric, "scope": result.scope,
             "startDate": body.start_date.isoformat(), "endDate": body.end_date.isoformat(),
             "source": "blacklake", "collectedAt": result.collected_at, "stale": result.stale,
+        },
+    }
+
+
+@router.post("/operational-summary")
+async def query_operational_summary(body: OperationalSummaryBody, request: Request):
+    from smartbi_compat._rbac_role import ANALYTICS_READ_ROLES
+
+    state = request.state
+    if getattr(state, "auth_method", None) != "internal":
+        return _fail(401, "INTERNAL_AUTH_REQUIRED", "Internal authentication required")
+    if getattr(state, "factory_id", None) != body.factory_id:
+        return _fail(403, "FACTORY_MISMATCH", "X-Factory-Id 与请求工厂不一致")
+    if getattr(state, "role", None) not in (ANALYTICS_READ_ROLES | {"system"}):
+        return _fail(403, "ROLE_DENIED", "当前身份没有经营分析查看权限")
+    try:
+        res = await blacklake_metric.operational_summary(body.factory_id, body.start_date, body.end_date)
+    except ValueError as exc:
+        return _fail(422, "INVALID_QUERY", str(exc))
+    except Exception:
+        logger.warning("[blacklake-metric] operational-summary failed for %s", body.factory_id, exc_info=True)
+        return _fail(503, "SOURCE_UNAVAILABLE", "黑湖快照读取失败")
+    if res.status == "not_configured":
+        return _fail(409, "NOT_CONFIGURED", "本厂未启用黑湖生产来源。")
+    return {
+        "success": True,
+        "message": None,
+        "data": {
+            "source": "blacklake",
+            "status": res.status,
+            "startDate": body.start_date.isoformat(),
+            "endDate": body.end_date.isoformat(),
+            "collectedAt": res.collected_at,
+            "stale": res.stale,
+            "reportDays": res.report_days,
+            "reportCount": res.report_count,
+            "processCount": res.process_count,
+            "productCount": res.product_count,
+            "rowCount": res.row_count,
+            "nonzeroDefectRows": res.nonzero_defect_rows,
+            "defectRatePct": res.defect_rate_pct,
+            "unitTotals": res.unit_totals,
         },
     }

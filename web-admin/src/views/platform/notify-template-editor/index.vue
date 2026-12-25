@@ -10,19 +10,20 @@
 -->
 <template>
   <div class="notify-template-editor">
-    <el-tabs v-model="subTab" type="card" class="sub-tabs">
-      <el-tab-pane label="模板列表" name="templates">
+    <CompatTabs v-model="subTab" type="card" class="sub-tabs">
+      <CompatTabPane label="模板列表" name="templates">
         <TemplatesList v-if="subTab === 'templates'" :factory-id="factoryId" />
-      </el-tab-pane>
-      <el-tab-pane label="发送日志" name="logs">
+      </CompatTabPane>
+      <CompatTabPane label="发送日志" name="logs">
         <LogsList v-if="subTab === 'logs'" :factory-id="factoryId" />
-      </el-tab-pane>
-    </el-tabs>
+      </CompatTabPane>
+    </CompatTabs>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { CompatTabs, CompatTabPane } from '@/components/compat'
 import { useAuthStore } from '@/store/modules/auth'
 import TemplatesList from './components/TemplatesList.vue'
 import LogsList from './components/LogsList.vue'
@@ -45,7 +46,7 @@ const subTab = ref<'templates' | 'logs'>('templates')
   overflow: auto;
 }
 
-.sub-tabs :deep(.el-tabs__header) {
+.sub-tabs :deep([role='tablist']) {
   margin-bottom: 12px;
 }
 </style>

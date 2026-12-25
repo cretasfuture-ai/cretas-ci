@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
+import { nuxtPilotStubs } from '@/components/compat/testStubs'
 import FactoryReadiness from '../components/FactoryReadiness.vue'
 import { getFactoryReadiness, type FactoryReadinessReport } from '@/api/factoryReadiness'
 import { createPinia, setActivePinia } from 'pinia'
@@ -44,7 +45,7 @@ const fixture = (): FactoryReadinessReport => ({
 const wrappers: VueWrapper[] = []
 function render() {
   const wrapper = mount(FactoryReadiness, { props: { factoryId: 'FA', blueprintId: 'candidate', rowVersion: 5 },
-    global: { plugins: [ElementPlus], stubs: { IndicatorApplicability: true, RouterLink: { props: ['to'], template: '<a class="router-link" :data-to="to.path"><slot /></a>' } } } })
+    global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, IndicatorApplicability: true, RouterLink: { props: ['to'], template: '<a class="router-link" :data-to="to.path"><slot /></a>' } } } })
   wrappers.push(wrapper); return wrapper
 }
 // mockReset also drops queued mockResolvedValueOnce values, so a failed test cannot leak responses into the next.
@@ -194,7 +195,7 @@ describe('建厂交付核对 — injected loader', () => {
   it('reads through an injected loader and never calls the platform route', async () => {
     const loader = vi.fn().mockResolvedValue(fixture())
     const wrapper = mount(FactoryReadiness, { props: { factoryId: 'FA', blueprintId: 'candidate', rowVersion: 5, loader },
-      global: { plugins: [ElementPlus], stubs: { IndicatorApplicability: true, RouterLink: true } } })
+      global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, IndicatorApplicability: true, RouterLink: true } } })
     wrappers.push(wrapper)
     await flushPromises()
     expect(loader).toHaveBeenCalledWith('FA', 'candidate')
@@ -209,7 +210,7 @@ describe('建厂交付核对 — injected loader', () => {
   it('still refuses a report for another blueprint version from an injected loader', async () => {
     const loader = vi.fn().mockResolvedValue({ ...fixture(), rowVersion: 6 })
     const wrapper = mount(FactoryReadiness, { props: { factoryId: 'FA', blueprintId: 'candidate', rowVersion: 5, loader },
-      global: { plugins: [ElementPlus], stubs: { IndicatorApplicability: true, RouterLink: true } } })
+      global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, IndicatorApplicability: true, RouterLink: true } } })
     wrappers.push(wrapper)
     await flushPromises()
     expect(wrapper.text()).toContain('工厂或配置版本已变化')

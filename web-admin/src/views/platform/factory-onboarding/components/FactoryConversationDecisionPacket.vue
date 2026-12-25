@@ -9,9 +9,9 @@
         <span class="decision-kicker">{{ packet.state === 'UNRESOLVED' ? '回到一个待补决定' : '当前只决定这一件事' }}</span>
         <h3 :id="`${packet.decisionId}-title`">{{ packet.label }}</h3>
       </div>
-      <el-tag :type="packet.state === 'UNRESOLVED' ? 'warning' : 'info'" effect="plain">
+      <CompatTag :type="packet.state === 'UNRESOLVED' ? 'warning' : 'info'" effect="plain">
         {{ packet.state === 'UNRESOLVED' ? '尚未确定' : '等待你的确认' }}
-      </el-tag>
+      </CompatTag>
     </header>
 
     <p class="decision-question">{{ packet.question }}</p>
@@ -61,21 +61,21 @@
         <strong>{{ packet.recommendation }}</strong>
         <small>{{ packet.recommendationReason }}</small>
       </div>
-      <el-button size="small" plain :disabled="sending" @click="$emit('useRecommendation', packet.recommendation)">
+      <CompatButton size="small" plain :disabled="sending" @click="$emit('useRecommendation', packet.recommendation)">
         先用这个回答
-      </el-button>
+      </CompatButton>
     </div>
 
     <div v-if="packet.multiSelect && selectedValues.length" class="multi-confirm" role="status">
       <span>已选 {{ selectedValues.length }} 项：{{ selectedValues.join('、') }}</span>
-      <el-button
+      <CompatButton
         type="primary"
         size="small"
         :loading="sending"
         @click="$emit('confirmMulti', selectedValues)"
       >
         确认本题
-      </el-button>
+      </CompatButton>
     </div>
 
     <div class="impact-row">
@@ -89,20 +89,22 @@
 
     <footer class="decision-footer">
       <span>例子只是可编辑提示，不会静默成为答案。</span>
-      <el-button
+      <CompatButton
         v-if="packet.allowUnknown"
+        class="decision-defer-btn"
         text
         :loading="sending"
         @click="$emit('defer')"
       >
         {{ packet.state === 'UNRESOLVED' ? '仍不确定，先保留待补' : '暂时不确定，先问下一项' }}
-      </el-button>
+      </CompatButton>
     </footer>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { CompatButton, CompatTag } from '@/components/compat'
 import type { FactoryDecisionPacket } from '@/api/factoryOnboardingApi'
 
 const props = defineProps<{
@@ -174,7 +176,7 @@ h3 { margin: 4px 0 0; font-size: 18px; line-height: 1.35; }
   .decision-head, .recommendation, .multi-confirm, .decision-footer { align-items: stretch; flex-direction: column; }
   .guidance-choices { grid-template-columns: 1fr; }
   .direct-option { flex: 1 1 calc(50% - 7px); }
-  .decision-footer :deep(.el-button) { align-self: flex-start; margin-left: -12px; }
+  .decision-footer .decision-defer-btn { align-self: flex-start; margin-left: -12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .guidance-choice, .direct-option { transition: none; }

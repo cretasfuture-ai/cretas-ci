@@ -2,70 +2,83 @@
   IndicatorCreateDialog — 新建指标对话框 (写入 backend POST /canvas-indicators)。
 -->
 <template>
-  <el-dialog
+  <CompatDialog
     v-model="visible"
     title="新建指标"
     width="640px"
     :close-on-click-modal="false"
     @close="onClose"
   >
-    <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
-      <el-form-item label="编码" prop="code" required>
-        <el-input
+    <CompatForm ref="formRef" :model="form" :rules="rules" label-width="100px">
+      <CompatFormItem label="编码" prop="code" required>
+        <CompatInput
           v-model="form.code"
           placeholder="例: FACTORY_YIELD_RATE (大写下划线)"
           maxlength="100"
         />
-      </el-form-item>
-      <el-form-item label="名称" prop="name" required>
-        <el-input v-model="form.name" placeholder="中文名" maxlength="200" />
-      </el-form-item>
-      <el-form-item label="分类" prop="category" required>
-        <el-select v-model="form.category" style="width: 100%">
-          <el-option
+      </CompatFormItem>
+      <CompatFormItem label="名称" prop="name" required>
+        <CompatInput v-model="form.name" placeholder="中文名" maxlength="200" />
+      </CompatFormItem>
+      <CompatFormItem label="分类" prop="category" required>
+        <CompatSelect v-model="form.category" style="width: 100%">
+          <CompatOption
             v-for="c in INDICATOR_CATEGORIES"
             :key="c"
             :label="INDICATOR_CATEGORY_LABELS[c]"
             :value="c"
           />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="单位">
-        <el-input v-model="form.unit" placeholder="例: %, 元, 次/天" maxlength="30" />
-      </el-form-item>
-      <el-form-item label="计算策略">
-        <el-radio-group v-model="form.computeStrategy">
-          <el-radio value="REALTIME">{{ COMPUTE_STRATEGY_LABELS.REALTIME }}</el-radio>
-          <el-radio value="CACHED">{{ COMPUTE_STRATEGY_LABELS.CACHED }}</el-radio>
-          <el-radio value="PRECOMPUTED">{{ COMPUTE_STRATEGY_LABELS.PRECOMPUTED }}</el-radio>
-        </el-radio-group>
-      </el-form-item>
-      <el-form-item label="缓存 TTL (秒)">
-        <el-input-number v-model="form.cacheTtlSeconds" :min="0" :step="60" />
-      </el-form-item>
-      <el-form-item label="显示顺序">
-        <el-input-number v-model="form.displayOrder" :min="0" :step="10" />
-      </el-form-item>
-      <el-form-item label="描述">
-        <el-input
+        </CompatSelect>
+      </CompatFormItem>
+      <CompatFormItem label="单位">
+        <CompatInput v-model="form.unit" placeholder="例: %, 元, 次/天" maxlength="30" />
+      </CompatFormItem>
+      <CompatFormItem label="计算策略">
+        <CompatRadioGroup v-model="form.computeStrategy">
+          <CompatRadio value="REALTIME">{{ COMPUTE_STRATEGY_LABELS.REALTIME }}</CompatRadio>
+          <CompatRadio value="CACHED">{{ COMPUTE_STRATEGY_LABELS.CACHED }}</CompatRadio>
+          <CompatRadio value="PRECOMPUTED">{{ COMPUTE_STRATEGY_LABELS.PRECOMPUTED }}</CompatRadio>
+        </CompatRadioGroup>
+      </CompatFormItem>
+      <CompatFormItem label="缓存 TTL (秒)">
+        <CompatInputNumber v-model="form.cacheTtlSeconds" :min="0" :step="60" />
+      </CompatFormItem>
+      <CompatFormItem label="显示顺序">
+        <CompatInputNumber v-model="form.displayOrder" :min="0" :step="10" />
+      </CompatFormItem>
+      <CompatFormItem label="描述">
+        <CompatInput
           v-model="form.description"
           type="textarea"
           :rows="3"
           maxlength="500"
           show-word-limit
         />
-      </el-form-item>
-    </el-form>
+      </CompatFormItem>
+    </CompatForm>
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" @click="onSubmit" :loading="submitting">创建</el-button>
+      <CompatButton @click="visible = false">取消</CompatButton>
+      <CompatButton type="primary" @click="onSubmit" :loading="submitting">创建</CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { FormInstance, FormRules } from 'element-plus'
+import {
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatRadio,
+  CompatRadioGroup,
+  CompatSelect,
+  type CompatFormInstance,
+  type CompatFormRules,
+} from '@/components/compat'
 import {
   indicatorsApi,
   type Indicator,
@@ -91,7 +104,7 @@ const visible = computed({
   set: (v) => emit('update:modelValue', v),
 })
 
-const formRef = ref<FormInstance | null>(null)
+const formRef = ref<CompatFormInstance | null>(null)
 const submitting = ref(false)
 
 const form = ref({
@@ -105,7 +118,7 @@ const form = ref({
   description: '',
 })
 
-const rules: FormRules = {
+const rules: CompatFormRules = {
   code: [
     { required: true, message: '请填写编码', trigger: 'blur' },
     {

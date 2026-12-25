@@ -12,7 +12,7 @@
         <li v-for="e in evidence.carried" :key="`${e.path}:${e.value}`"><code>{{ e.path }}</code>：{{ e.value }}</li>
       </ul>
     </div>
-    <el-alert
+    <CompatAlert
       v-for="e in evidence.notCarried"
       :key="`nc:${e.path}`"
       type="warning"
@@ -25,7 +25,7 @@
     />
 
     <!-- 2. 待填项: 控件只看后端给的 inputType / options; 边界先显示。顶层与结构里的子字段共用 DraftFieldControl -->
-    <el-alert
+    <CompatAlert
       v-if="contractErrors.length"
       type="error" :closable="false" show-icon
       data-testid="draft-contract-error"
@@ -51,21 +51,21 @@
 
     <!-- 3. 预览 -->
     <div class="draft-actions">
-      <el-button
+      <CompatButton
         data-testid="draft-preview"
         type="primary"
         plain
         :disabled="!canPreview"
         :loading="previewing"
         @click="runPreview"
-      >预览</el-button>
+      >预览</CompatButton>
       <span v-if="missingCount" class="draft-hint" data-testid="draft-missing">还差 {{ missingCount }} 项没填，填完才能预览：{{ missingNames }}</span>
     </div>
-    <el-alert v-if="previewError" type="error" :closable="false" show-icon data-testid="draft-preview-error"
+    <CompatAlert v-if="previewError" type="error" :closable="false" show-icon data-testid="draft-preview-error"
               :title="previewError" />
 
     <div v-if="preview" class="draft-preview" data-testid="draft-preview-result">
-      <div>预览结果：<el-tag :type="previewReady ? 'success' : 'danger'" size="small" disable-transitions>{{ preview.status }}</el-tag></div>
+      <div>预览结果：<CompatTag :type="previewReady ? 'success' : 'danger'" size="small">{{ preview.status }}</CompatTag></div>
       <ul v-if="issues.length" class="draft-issues" data-testid="draft-issues">
         <li v-for="(issue, i) in issues" :key="`${issue.code}:${i}`">
           <strong>{{ issue.message }}</strong>
@@ -79,26 +79,26 @@
       </details>
 
       <div class="draft-actions">
-        <el-button
+        <CompatButton
           data-testid="draft-confirm"
           :data-key-ready="idempotency.key ? 'true' : 'false'"
           type="warning"
           :disabled="!canMaterialize"
           :loading="materializing"
           @click="confirmMaterialize"
-        >确认写入</el-button>
+        >确认写入</CompatButton>
         <span v-if="issues.length" class="draft-hint">有 {{ issues.length }} 个问题，改完重新预览后才能写入</span>
         <span v-else-if="idempotency.error" class="draft-hint">{{ idempotency.error }}</span>
       </div>
     </div>
-    <el-alert v-if="materializeError" type="error" :closable="false" show-icon data-testid="draft-materialize-error"
+    <CompatAlert v-if="materializeError" type="error" :closable="false" show-icon data-testid="draft-materialize-error"
               :title="materializeError" />
 
     <!-- 4. 回执 + 回读 -->
     <div v-if="receipt" class="draft-receipt" data-testid="draft-receipt">
       <span>已写入草稿 <code>{{ receipt.draftId ?? '（未返回编号）' }}</code></span>
-      <el-tag v-if="receipt.replayed" type="info" size="small" disable-transitions>重复提交，沿用已写入的那份</el-tag>
-      <el-tag v-if="receipt.status" size="small" disable-transitions>{{ receipt.status }}</el-tag>
+      <CompatTag v-if="receipt.replayed" type="info" size="small">重复提交，沿用已写入的那份</CompatTag>
+      <CompatTag v-if="receipt.status" size="small">{{ receipt.status }}</CompatTag>
     </div>
     <div v-if="readBack" class="draft-readback" data-testid="draft-readback">
       <template v-if="readBack.kind === 'ok'">
@@ -110,14 +110,16 @@
       <span v-else-if="readBack.kind === 'unsupported'" class="draft-hint">
         这类草稿暂不支持回读：{{ readBack.message }}。写入回执已取得，可在「已写入」里核对。
       </span>
-      <el-alert v-else type="error" :closable="false" show-icon :title="`回读失败：${readBack.message}`" />
+      <CompatAlert v-else type="error" :closable="false" show-icon :title="`回读失败：${readBack.message}`" />
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { CompatAlert, CompatButton, CompatTag } from '@/components/compat'
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback'
+const { confirmBox } = usePlatformBFeedback()
 import {
   materializeDraft,
   previewDraft,
@@ -399,7 +401,7 @@ async function confirmMaterialize() {
   }
   const who = props.factoryName || props.factoryId
   try {
-    await ElMessageBox.confirm(
+    await confirmBox(
       `确认写入草稿 — ${who}（${props.factoryId}）· ${props.capabilityLabel}·${props.item.label}`,
       '确认写入草稿',
       { type: 'warning', confirmButtonText: '确认写入', cancelButtonText: '取消' }

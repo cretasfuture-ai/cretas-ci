@@ -6,9 +6,9 @@
         <h3 id="fact-ledger-title">已确认事实与来源</h3>
         <p>这里只列已进入会话真值的答案；参考建议未确认前不会出现。要修改某一项，点「改这一项」，或在对话里说「某项改成…」。</p>
       </div>
-      <el-tag :type="legacyCount ? 'warning' : 'success'" effect="plain">
+      <CompatTag class="fact-header-tag" :type="legacyCount ? 'warning' : 'success'" effect="plain">
         {{ confirmedCount }} 项有逐字段证据<span v-if="legacyCount"> · {{ legacyCount }} 项旧会话待核</span>
-      </el-tag>
+      </CompatTag>
     </header>
 
     <div class="fact-list">
@@ -18,12 +18,12 @@
           <span>{{ fact.value }}</span>
         </div>
         <div class="fact-evidence">
-          <el-tag size="small" :type="sourceTone(fact)" effect="plain">{{ sourceLabel(fact) }}</el-tag>
-          <el-tag v-if="fact.referenceMatched" size="small" type="warning" effect="plain">
+          <CompatTag size="small" :type="sourceTone(fact)" effect="plain">{{ sourceLabel(fact) }}</CompatTag>
+          <CompatTag v-if="fact.referenceMatched" size="small" type="warning" effect="plain">
             与参考一致 · 已由用户确认
-          </el-tag>
+          </CompatTag>
           <small>{{ evidenceLabel(fact) }}</small>
-          <el-button link type="primary" size="small" data-testid="edit-fact" @click="emit('edit', fact)">改这一项</el-button>
+          <CompatButton link type="primary" size="small" data-testid="edit-fact" @click="emit('edit', fact)">改这一项</CompatButton>
         </div>
       </article>
     </div>
@@ -32,6 +32,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { CompatButton, CompatTag } from '@/components/compat'
 import type { FactoryFactEvidenceItem } from '@/api/factoryOnboardingApi'
 
 const props = defineProps<{ facts: FactoryFactEvidenceItem[] }>()
@@ -77,7 +78,7 @@ p { margin: 4px 0 0; color: #66758a; font-size: 11px; line-height: 1.5; }
 .fact-evidence small { color: #7a8599; font-size: 10px; }
 @container (max-width: 520px) {
   header { align-items: stretch; flex-direction: column; }
-  header :deep(.el-tag) { align-self: flex-start; }
+  header .fact-header-tag { align-self: flex-start; }
   .fact-list { grid-template-columns: 1fr; }
   .fact-row, .fact-row:nth-child(-n+2) { border-top: 1px solid #edf2ef; }
   .fact-row:first-child { border-top: 0; }
@@ -85,7 +86,7 @@ p { margin: 4px 0 0; color: #66758a; font-size: 11px; line-height: 1.5; }
 }
 @media (max-width: 768px) {
   header { align-items: stretch; flex-direction: column; }
-  header :deep(.el-tag) { align-self: flex-start; }
+  header .fact-header-tag { align-self: flex-start; }
   .fact-list { grid-template-columns: 1fr; }
   .fact-row, .fact-row:nth-child(-n+2) { border-top: 1px solid #edf2ef; }
   .fact-row:first-child { border-top: 0; }

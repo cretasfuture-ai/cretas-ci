@@ -17,49 +17,49 @@
 <template>
   <div class="indicator-center-editor">
     <!-- Header toolbar -->
-    <el-card shadow="never" class="header-card">
+    <UCard class="header-card">
       <div class="header-row">
         <div class="header-left">
           <h3 class="hub-title">指标中心</h3>
-          <el-tag type="info" size="small">{{ indicators.length }} 个指标</el-tag>
-          <el-tag type="success" size="small" v-if="lastRefreshTs">
+          <CompatTag type="info" size="small">{{ indicators.length }} 个指标</CompatTag>
+          <CompatTag type="success" size="small" v-if="lastRefreshTs">
             最近刷新 {{ lastRefreshTs }}
-          </el-tag>
+          </CompatTag>
         </div>
         <div class="header-actions">
-          <el-select
+          <CompatSelect
             v-model="filterCategory"
             placeholder="全部分类"
             clearable
             style="width: 160px"
             @change="loadList"
           >
-            <el-option
+            <CompatOption
               v-for="c in INDICATOR_CATEGORIES"
               :key="c"
               :label="INDICATOR_CATEGORY_LABELS[c]"
               :value="c"
             />
-          </el-select>
-          <el-button :icon="Refresh" @click="loadList">刷新</el-button>
-          <el-button type="primary" :icon="Plus" @click="onCreateClick">新建指标</el-button>
+          </CompatSelect>
+          <CompatButton icon="i-lucide-refresh-cw" @click="loadList">刷新</CompatButton>
+          <CompatButton type="primary" icon="i-lucide-plus" @click="onCreateClick">新建指标</CompatButton>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- Main split: left list + right tabs -->
     <div class="hub-body">
       <!-- Left: indicator list -->
       <aside class="indicator-list">
-        <el-input
+        <CompatInput
           v-model="searchKeyword"
           placeholder="搜索 code / 名称"
           clearable
-          :prefix-icon="Search"
+          prefix-icon="i-lucide-search"
           style="margin-bottom: 8px"
         />
-        <el-scrollbar height="calc(100vh - 280px)">
-          <el-empty
+        <div class="overflow-y-auto" style="height: calc(100vh - 280px)">
+          <CompatEmpty
             v-if="filteredIndicators.length === 0"
             description="暂无指标"
             :image-size="80"
@@ -73,9 +73,9 @@
           >
             <div class="indicator-row1">
               <span class="indicator-name">{{ ind.name }}</span>
-              <el-tag size="small" :type="categoryTagType(ind.category)">
+              <CompatTag size="small" :type="categoryTagType(ind.category)">
                 {{ INDICATOR_CATEGORY_LABELS[ind.category] }}
-              </el-tag>
+              </CompatTag>
             </div>
             <div class="indicator-row2">
               <span class="indicator-code">{{ ind.code }}</span>
@@ -84,16 +84,16 @@
               </span>
             </div>
           </div>
-        </el-scrollbar>
+        </div>
       </aside>
 
       <!-- Right: 8 sub-tab area -->
       <main class="indicator-detail">
-        <el-empty v-if="!selectedId" description="请在左侧选择一个指标" />
+        <CompatEmpty v-if="!selectedId" description="请在左侧选择一个指标" />
 
         <template v-else>
-          <el-tabs v-model="activeTab" class="detail-tabs">
-            <el-tab-pane label="基本信息" name="overview">
+          <CompatTabs v-model="activeTab" class="detail-tabs">
+            <CompatTabPane label="基本信息" name="overview">
               <IndicatorOverviewPane
                 v-if="selectedDetail"
                 :factory-id="factoryId"
@@ -101,51 +101,51 @@
                 @updated="onIndicatorUpdated"
                 @deactivated="onIndicatorDeactivated"
               />
-            </el-tab-pane>
-            <el-tab-pane label="阈值与告警" name="thresholds">
+            </CompatTabPane>
+            <CompatTabPane label="阈值与告警" name="thresholds">
               <IndicatorThresholdsPane
                 v-if="selectedDetail"
                 :detail="selectedDetail"
               />
-            </el-tab-pane>
-            <el-tab-pane label="计算策略" name="computations">
+            </CompatTabPane>
+            <CompatTabPane label="计算策略" name="computations">
               <IndicatorComputationsPane
                 v-if="selectedDetail"
                 :detail="selectedDetail"
               />
-            </el-tab-pane>
-            <el-tab-pane label="公式测试" name="evaluate">
+            </CompatTabPane>
+            <CompatTabPane label="公式测试" name="evaluate">
               <IndicatorEvaluatePane
                 v-if="selectedDetail"
                 :factory-id="factoryId"
                 :detail="selectedDetail"
               />
-            </el-tab-pane>
-            <el-tab-pane label="趋势" name="trend">
+            </CompatTabPane>
+            <CompatTabPane label="趋势" name="trend">
               <IndicatorTrendPane
                 v-if="selectedDetail"
                 :factory-id="factoryId"
                 :detail="selectedDetail"
               />
-            </el-tab-pane>
-            <el-tab-pane label="版本历史" name="versions">
+            </CompatTabPane>
+            <CompatTabPane label="版本历史" name="versions">
               <IndicatorVersionsPane
                 v-if="selectedDetail"
                 :factory-id="factoryId"
                 :detail="selectedDetail"
               />
-            </el-tab-pane>
-            <el-tab-pane label="依赖图" name="lineage">
+            </CompatTabPane>
+            <CompatTabPane label="依赖图" name="lineage">
               <IndicatorLineagePane
                 v-if="selectedDetail"
                 :factory-id="factoryId"
                 :detail="selectedDetail"
               />
-            </el-tab-pane>
-            <el-tab-pane label="批次溯源" name="batch-lineage">
+            </CompatTabPane>
+            <CompatTabPane label="批次溯源" name="batch-lineage">
               <BatchLineagePane :factory-id="factoryId" />
-            </el-tab-pane>
-          </el-tabs>
+            </CompatTabPane>
+          </CompatTabs>
         </template>
       </main>
     </div>
@@ -161,8 +161,17 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Plus, Refresh, Search } from '@element-plus/icons-vue'
+import {
+  CompatButton,
+  CompatEmpty,
+  CompatInput,
+  CompatOption,
+  CompatSelect,
+  CompatTabPane,
+  CompatTabs,
+  CompatTag,
+} from '@/components/compat'
+import { usePlatformBFeedback } from '@/views/platform/platformBFeedback'
 import {
   indicatorsApi,
   type Indicator,
@@ -186,12 +195,13 @@ interface Props {
   factoryId: string
 }
 const props = defineProps<Props>()
+const { notify } = usePlatformBFeedback()
 
 const indicators = ref<Indicator[]>([])
 const selectedId = ref<string | null>(null)
 const selectedDetail = ref<IndicatorDetail | null>(null)
 const activeTab = ref('overview')
-const filterCategory = ref<IndicatorCategory | ''>('')
+const filterCategory = ref<IndicatorCategory | '' | undefined>('')
 const searchKeyword = ref('')
 const createDialogVisible = ref(false)
 const lastRefreshTs = ref<string>('')
@@ -241,20 +251,20 @@ function onCreateClick() {
 }
 
 async function onIndicatorCreated(created: Indicator) {
-  ElMessage.success(`指标 ${created.name} 创建成功`)
+  notify.success(`指标 ${created.name} 创建成功`)
   createDialogVisible.value = false
   await loadList()
   await onSelect(created.id)
 }
 
 async function onIndicatorUpdated() {
-  ElMessage.success('指标已更新')
+  notify.success('指标已更新')
   await loadList()
   if (selectedId.value) await onSelect(selectedId.value)
 }
 
 async function onIndicatorDeactivated() {
-  ElMessage.success('指标已停用')
+  notify.success('指标已停用')
   selectedId.value = null
   selectedDetail.value = null
   await loadList()

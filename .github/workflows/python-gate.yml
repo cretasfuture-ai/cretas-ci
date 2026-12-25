@@ -149,7 +149,8 @@ jobs:
           --health-timeout 3s
           --health-retries 10
     # 2026-09-15: 自托管 job 一律带超时 (正常 2 分钟; 见 rn-gate.yml jest 的 20 小时事故)
-    timeout-minutes: 20
+    # 2026-12-25: 16.8k+ 用例在托管 runner 上实测 ~18-21 分钟，20 分钟偶发超时取消（PR #154 连续两次在 89%+ 撞线）→ 放宽到 35 分钟。
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: backend/python

@@ -59,6 +59,12 @@ V51_DESCRIPTIONS = {
     # REPORT_FINANCE got a runtime description override (it no longer reads as the cost report);
     # the applied V51 payload keeps the old text.
     "REPORT_FINANCE": "生成财务成本分析报表",
+    # B643 (V20261225_03) narrows ADDITIVE_* descriptions in the live catalog; retain applied V51 snapshot.
+    "ADDITIVE_BOM_COMPLIANCE": "Sprint 9 P2.F V2 — BOM 反查 + GB 2760-2014 综合合规校验. 操作员只需提供 productTypeId / bomRecipeId, Tool 自动: 查 BomRecipe → 遍历 items → fuzzy match GB 2760 → 算 perKgUsage → 0-80% green / 80-100% yellow / >100% red 综合 report. 防呆: 含 productName + recipeCode + outputQty 上下文, 找不到 BOM 提示去配置页. read-only.",
+    "ADDITIVE_CHECK": "GB 2760-2014 添加剂限量校验 — 查 ingredients 跟 max_limit 比较, 标记超限. read-only.",
+    "ADDITIVE_COMPLIANCE": "Sprint 8 P3 GB 2760-2014 食品添加剂合规校验 — food-additive-compliance Skill. 查 batch ingredients 限量 + 标记超限 + 营养标签草稿. read-only.",
+    "ADDITIVE_COMPLIANCE_QUALITY": "Sprint 8 P4c 质量主管放行前添加剂合规判定 (P3 additive_compliance_check 质量语境 wrapper). 输出: compliant + 超限项 + releaseHint. R5 dead-end: 无 ingredients 时引导去 BOM 页面.",
+    "ADDITIVE_SMART_MATCH": "Sprint 9 P2.F V2 — GB 2760-2014 添加剂智能匹配 (Tool 直接执行). 用户输入俗名/英文/化学名/INS code 不全 → 自动找 GB 2760 entry. 5 级匹配策略: 精确 code → 精确 name → aliases → name LIKE → Levenshtein top-3. 跨食品类目聚合 (一个 additive 多个类目). read-only. Cretas vs HJ 食品垂直差异化护城河 +1.",
 }
 V51_NAMES = {"REPORT_INVENTORY": "库存报表", "PRODUCT_PRODUCT_SALES_RANKING": "产品销售排名"}
 

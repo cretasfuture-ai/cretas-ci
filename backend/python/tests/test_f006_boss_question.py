@@ -705,7 +705,7 @@ async def test_postgres_public_regulation_accepts_two_versions_per_id(monkeypatc
                                    (1, new + "字", False), (2, new, False)]:
         actual = await connection.fetchval(
             "SELECT EXISTS (SELECT 1 FROM (SELECT $3::bigint AS id, $4::text AS content, "
-            "'{}'::jsonb AS metadata, NULL::text AS subcategory, 'regulation'::text AS category) d "
+            "'{}'::jsonb AS metadata, NULL::text AS subcategory, 'regulation'::text AS category, ''::text AS source) d "
             "WHERE TRUE " + predicate + ")", *predicate_params, doc_id, body)
         assert actual is expected
 

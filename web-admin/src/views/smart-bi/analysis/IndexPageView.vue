@@ -1,7 +1,7 @@
 <template>
   <div class="index-page-view">
     <div class="index-header">
-      <el-icon class="index-icon"><Tickets /></el-icon>
+      <CompatIcon class="index-icon" icon="i-lucide-ticket" />
       <h2>报表目录</h2>
       <span class="index-count">共 {{ mappings.length }} 个报表</span>
     </div>
@@ -21,23 +21,23 @@
             Sheet: {{ mapping.sheetName }}
           </div>
           <div v-if="mapping.description" class="item-description">
-            <el-icon><InfoFilled /></el-icon>
+            <CompatIcon icon="i-lucide-info" />
             {{ mapping.description }}
           </div>
         </div>
-        <el-icon class="item-arrow"><ArrowRight /></el-icon>
+        <CompatIcon class="item-arrow" icon="i-lucide-arrow-right" />
       </div>
     </div>
 
     <div class="index-footer">
-      <el-icon><Pointer /></el-icon>
+      <CompatIcon icon="i-lucide-mouse-pointer-click" />
       <span>点击报表名称跳转到对应 Sheet</span>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { Tickets, InfoFilled, ArrowRight, Pointer } from '@element-plus/icons-vue';
+import { CompatIcon } from '@/components/compat';
 
 interface IndexSheetMapping {
   index: number;

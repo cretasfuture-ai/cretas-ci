@@ -4,6 +4,7 @@
  * 明细抽屉列该点背后的原始行，「让 AI 解读这个点」经上层 provide 的 askAi 打开同一个问 AI 抽屉。
  */
 import { computed, inject, ref, watch } from 'vue';
+import { CompatButton, CompatDrawer } from '@/components/compat';
 import VChart from 'vue-echarts';
 import '@/utils/echarts';
 import { formatBiValue, type FixedChart } from './blacklakeFixedBi';
@@ -102,9 +103,9 @@ defineExpose({ selectPoint, clearFocus, onZoom });
     </section>
     <details :open="focusPoint !== null || undefined">
       <summary data-tour="dashboard.analysis" data-tour-action="click" data-testid="blacklake-chart-verify-title">{{ verifyTitle }}</summary>
-      <el-button v-if="focusPoint" link type="primary" data-testid="blacklake-chart-clear-focus" @click="clearFocus">
+      <CompatButton v-if="focusPoint" link type="primary" data-testid="blacklake-chart-clear-focus" @click="clearFocus">
         {{ t('common.blacklakeFixed.drill.clear') }}
-      </el-button>
+      </CompatButton>
       <table>
         <thead><tr><th scope="col">{{ t('common.blacklakeFixed.chart.item') }}</th><th scope="col">{{ t('common.blacklakeFixed.chart.value') }}</th></tr></thead>
         <tbody><tr v-for="point in verifyRows" :key="point.label" data-testid="blacklake-chart-verify-row" class="verify-row" @click="selectPoint(point.label)">
@@ -112,13 +113,13 @@ defineExpose({ selectPoint, clearFocus, onZoom });
         </tr></tbody>
       </table>
     </details>
-    <el-drawer v-model="drawerOpen" :title="focusPoint ? t('common.blacklakeFixed.drill.title', { title: chart.title, label: focusPoint.label }) : ''"
+    <CompatDrawer v-model="drawerOpen" :title="focusPoint ? t('common.blacklakeFixed.drill.title', { title: chart.title, label: focusPoint.label }) : ''"
       size="min(720px, 96vw)" append-to-body data-testid="blacklake-chart-drill">
       <template v-if="focusPoint">
         <p class="drill-value">{{ formatBiValue(focusPoint.value, chart.unit) }}</p>
-        <el-button v-if="askAi" type="primary" data-testid="blacklake-chart-drill-ask" @click="explain">
+        <CompatButton v-if="askAi" type="primary" data-testid="blacklake-chart-drill-ask" @click="explain">
           {{ t('common.blacklakeFixed.drill.ask') }}
-        </el-button>
+        </CompatButton>
         <table v-if="drill?.rows.length" class="drill-table" data-testid="blacklake-chart-drill-table">
           <thead><tr><th v-for="column in drill.columns" :key="column" scope="col">{{ column }}</th></tr></thead>
           <tbody><tr v-for="(row, index) in drill.rows" :key="index" data-testid="blacklake-chart-drill-row">
@@ -127,7 +128,7 @@ defineExpose({ selectPoint, clearFocus, onZoom });
         </table>
         <p v-else class="basis" data-testid="blacklake-chart-drill-empty">{{ t('common.blacklakeFixed.drill.empty') }}</p>
       </template>
-    </el-drawer>
+    </CompatDrawer>
   </article>
 </template>
 

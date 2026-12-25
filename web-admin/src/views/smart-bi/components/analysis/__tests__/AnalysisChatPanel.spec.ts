@@ -13,6 +13,12 @@ vi.mock('@/store/modules/auth', () => ({
   useAuthStore: () => ({ factoryId: 'F001', businessDomain: 'FACTORY' }),
 }));
 
+vi.mock('@/views/smart-bi/smartBiAFeedback', () => ({
+  useSmartBiAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn(),
+  }),
+}));
 vi.mock('element-plus', () => ({
   ElInput: { name: 'ElInput', template: '<input />' },
   ElButton: { name: 'ElButton', template: '<button @click="$emit(\'click\')"><slot /></button>' },
@@ -46,6 +52,10 @@ const mountPanel = () => mount(AnalysisChatPanel, {
   global: {
     stubs: {
       ChatTypingIndicator: { template: '<div class="stub-typing" />' },
+      CompatInput: { template: '<input />' },
+      CompatButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' },
+      CompatRadioButton: { template: '<button><slot /></button>' },
+      CompatRadioGroup: { template: '<div><slot /></div>' },
     },
   },
 });

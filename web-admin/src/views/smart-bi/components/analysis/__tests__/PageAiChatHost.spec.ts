@@ -17,6 +17,12 @@ const hoisted = vi.hoisted(() => ({
   panelProps: [] as Array<{ factoryId: string; pageTitle: string; contexts: AnalysisChartContext[] }>,
 }));
 
+vi.mock('@/views/smart-bi/smartBiAFeedback', () => ({
+  useSmartBiAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => hoisted.auth }));
 vi.mock('../AnalysisChatPanel.vue', async () => {
   const { defineComponent: dc, h: hh } = await import('vue');
@@ -62,6 +68,10 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+const hostStubs = {
+  CompatButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' },
+  CompatDrawer: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' },
+};
 const toggle = () => document.body.querySelector<HTMLButtonElement>('[data-testid="page-ai-toggle"]');
 const panelText = () => document.body.querySelector('[data-testid="stub-panel"]')?.textContent ?? null;
 const lastPanel = () => hoisted.panelProps[hoisted.panelProps.length - 1];
@@ -77,7 +87,7 @@ describe('单页：数据页登记上下文 → 浮动「问 AI」→ 抽屉里�
     const summary = ref('产出 1200kg');
     w = mount(PageAiChatHost, {
       slots: { default: () => h(DataPage, { title: '成本差异', summary }) },
-      global: { plugins: [ElementPlus] },
+      global: { plugins: [ElementPlus], stubs: hostStubs },
       attachTo: document.body,
     });
     await flushPromises();
@@ -97,7 +107,7 @@ describe('单页：数据页登记上下文 → 浮动「问 AI」→ 抽屉里�
   });
 
   it('阴性：页面没登记上下文 → 不出按钮', async () => {
-    w = mount(PageAiChatHost, { slots: { default: () => h('div', 'plain list') }, global: { plugins: [ElementPlus] }, attachTo: document.body });
+    w = mount(PageAiChatHost, { slots: { default: () => h('div', 'plain list') }, global: { plugins: [ElementPlus], stubs: hostStubs }, attachTo: document.body });
     await flushPromises();
     expect(toggle()).toBeNull();
   });
@@ -106,7 +116,7 @@ describe('单页：数据页登记上下文 → 浮动「问 AI」→ 抽屉里�
     hoisted.auth.factoryId = '';
     w = mount(PageAiChatHost, {
       slots: { default: () => h(DataPage, { title: 'X', summary: ref('1') }) },
-      global: { plugins: [ElementPlus] }, attachTo: document.body,
+      global: { plugins: [ElementPlus], stubs: hostStubs }, attachTo: document.body,
     });
     await flushPromises();
     expect(toggle()).toBeNull();
@@ -119,7 +129,7 @@ describe('单页：数据页登记上下文 → 浮动「问 AI」→ 抽屉里�
         return () => h(DataPage, { title: '经营指标', summary: ref('达成率 92%') });
       },
     });
-    w = mount(PageAiChatHost, { slots: { default: () => h(SelfChatHub) }, global: { plugins: [ElementPlus] }, attachTo: document.body });
+    w = mount(PageAiChatHost, { slots: { default: () => h(SelfChatHub) }, global: { plugins: [ElementPlus], stubs: hostStubs }, attachTo: document.body });
     await flushPromises();
     expect(toggle()).toBeNull();
   });
@@ -145,7 +155,7 @@ describe('多页签容器 (生产分析)：只把当前页签的上下文交给 
     const tab = ref('a');
     w = mount(PageAiChatHost, {
       slots: { default: () => h(Hub, { tab: tab.value }) },
-      global: { plugins: [ElementPlus] }, attachTo: document.body,
+      global: { plugins: [ElementPlus], stubs: hostStubs }, attachTo: document.body,
     });
     await flushPromises();
     await openDrawer();
@@ -170,7 +180,7 @@ describe('不走 fixedBiRoute 的页：withPageAiChat 路由包装', () => {
       },
     }) }));
     const Routed = (await loader()) as ReturnType<typeof defineComponent>;
-    w = mount(Routed, { global: { plugins: [ElementPlus] }, attachTo: document.body });
+    w = mount(Routed, { global: { plugins: [ElementPlus], stubs: hostStubs }, attachTo: document.body });
     await flushPromises();
     expect(w.find('.ext').exists()).toBe(true);
     await openDrawer();
@@ -202,7 +212,7 @@ describe('FixedBiSourcePage：本系统分支挂通用抽屉，黑湖看板分�
     w = mount(SourcePage, {
       props: { page: 'costVariance' },
       slots: { default: () => h(DataPage, { title: '成本差异', summary: ref('差异 -2.3%') }) },
-      global: { plugins: [ElementPlus] }, attachTo: document.body,
+      global: { plugins: [ElementPlus], stubs: hostStubs }, attachTo: document.body,
     });
     await flushPromises();
     await openDrawer();
@@ -214,7 +224,7 @@ describe('FixedBiSourcePage：本系统分支挂通用抽屉，黑湖看板分�
     w = mount(SourcePage, {
       props: { page: 'costVariance' },
       slots: { default: () => h(DataPage, { title: '成本差异', summary: ref('x') }) },
-      global: { plugins: [ElementPlus] }, attachTo: document.body,
+      global: { plugins: [ElementPlus], stubs: hostStubs }, attachTo: document.body,
     });
     await flushPromises();
     expect(document.body.querySelector('.test-board')).not.toBeNull();

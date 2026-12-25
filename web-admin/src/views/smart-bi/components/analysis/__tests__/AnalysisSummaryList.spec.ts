@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { describe, expect, it } from 'vitest';
 import AnalysisSummaryList from '../AnalysisSummaryList.vue';
 import { dedupeSummaryItems, summaryKey } from '../analysisSummary';
@@ -20,7 +20,7 @@ describe('综合分析 items (B530)', () => {
   const items = ['**一** 要点', '二', '三', '四', '五', '六', '七', '| a | b |\n|---|---|\n| 1 | 2 |'];
 
   it('shows the top 5 without a collapse toggle and the rest under 查看全部', async () => {
-    const wrapper = mount(AnalysisSummaryList, { props: { items }, global: { plugins: [ElementPlus], stubs: { teleport: true, 'el-dialog': overlayStub } } });
+    const wrapper = mount(AnalysisSummaryList, { props: { items }, global: { stubs: { ...nuxtPilotStubs, teleport: true, CompatDialog: overlayStub } } });
     const top = wrapper.findAll('[data-testid="analysis-summary-item"]');
     expect(top).toHaveLength(5);
     expect(top[0].html()).toContain('<strong>一</strong>');
@@ -35,13 +35,13 @@ describe('综合分析 items (B530)', () => {
   });
 
   it('has no 查看全部 when there are 5 or fewer unique items (negative control)', () => {
-    const wrapper = mount(AnalysisSummaryList, { props: { items: ['一', '二', '二'] }, global: { plugins: [ElementPlus] } });
+    const wrapper = mount(AnalysisSummaryList, { props: { items: ['一', '二', '二'] }, global: { stubs: nuxtPilotStubs } });
     expect(wrapper.findAll('[data-testid="analysis-summary-item"]')).toHaveLength(2);
     expect(wrapper.find('[data-testid="analysis-summary-all"]').exists()).toBe(false);
   });
 
   it('sanitises model text before rendering', () => {
-    const wrapper = mount(AnalysisSummaryList, { props: { items: ['<img src=x onerror="alert(1)">ok'] }, global: { plugins: [ElementPlus] } });
+    const wrapper = mount(AnalysisSummaryList, { props: { items: ['<img src=x onerror="alert(1)">ok'] }, global: { stubs: nuxtPilotStubs } });
     expect(wrapper.html()).not.toContain('onerror');
   });
 });

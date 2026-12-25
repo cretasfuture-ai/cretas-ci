@@ -1,7 +1,7 @@
 <template>
-  <el-dialog v-model="modelVisible" title="全 Sheet 综合分析" width="90%" top="3vh" fullscreen>
+  <CompatDialog v-model="modelVisible" title="全 Sheet 综合分析" width="90%" top="3vh" fullscreen>
     <div v-if="loading" class="cross-sheet-loading">
-      <el-icon class="is-loading" :size="48"><Loading /></el-icon>
+      <CompatIcon class="animate-spin" :size="48" icon="i-lucide-loader-circle" />
       <p>正在汇总所有 Sheet 数据，生成跨表综合分析...</p>
     </div>
 
@@ -17,16 +17,16 @@
       <!-- KPI 对比卡片 -->
       <div v-if="result.kpiComparison?.length" class="cross-kpi-section">
         <h3>各 Sheet 核心指标对比</h3>
-        <el-table :data="result.kpiComparison" border stripe size="small">
-          <el-table-column prop="sheetName" label="报表" min-width="180" fixed />
+        <CompatTable :data="result.kpiComparison" border stripe size="small">
+          <CompatTableColumn prop="sheetName" label="报表" min-width="180" fixed />
           <template v-for="kpiKey in kpiKeys" :key="kpiKey">
-            <el-table-column :label="getColumnLabel(kpiKey)" min-width="120">
+            <CompatTableColumn :label="getColumnLabel(kpiKey)" min-width="120">
               <template #default="{ row }">
                 {{ row.kpis?.[kpiKey] != null ? Number(row.kpis[kpiKey]).toLocaleString() : '-' }}
               </template>
-            </el-table-column>
+            </CompatTableColumn>
           </template>
-        </el-table>
+        </CompatTable>
       </div>
 
       <!-- 综合图表 (chart elements rendered by parent's composable callback into ids cross-chart-${idx}) -->
@@ -41,13 +41,19 @@
       </div>
     </div>
 
-    <el-empty v-else description="暂无综合分析数据" />
-  </el-dialog>
+    <CompatEmpty v-else description="暂无综合分析数据" />
+  </CompatDialog>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Loading } from '@element-plus/icons-vue';
+import {
+  CompatDialog,
+  CompatEmpty,
+  CompatIcon,
+  CompatTable,
+  CompatTableColumn,
+} from '@/components/compat';
 import type { CrossSheetResult } from '@/api/smartbi';
 
 const props = defineProps<{

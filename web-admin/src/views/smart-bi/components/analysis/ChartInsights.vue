@@ -27,7 +27,7 @@
  */
 import { ref } from 'vue';
 import { i18n } from '@/i18n';
-import { ElButton } from 'element-plus';
+import { CompatButton } from '@/components/compat';
 import { executeIntent } from '@/api/smartbi/intent-chat';
 import { getFactoryId } from '@/api/smartbi/common';
 import { splitMarkdownBullets } from './analysisBullets';
@@ -89,10 +89,10 @@ async function loadAiInsight() {
     <AnalysisSummaryList v-if="bullets.length" class="ci-bullets" :items="bullets" :title="chartTitle" />
 
     <div class="ci-actions">
-      <el-button size="small" text :loading="aiLoading" @click="loadAiInsight">
+      <CompatButton size="small" text :loading="aiLoading" @click="loadAiInsight">
         {{ aiBullets ? t('common.chartInsightPane.reinterpret') : t('common.chartInsightPane.interpret') }}
-      </el-button>
-      <el-button size="small" text @click="emit('focus', chartKey)">{{ t('common.chartInsightPane.focus') }}</el-button>
+      </CompatButton>
+      <CompatButton size="small" text @click="emit('focus', chartKey)">{{ t('common.chartInsightPane.focus') }}</CompatButton>
     </div>
 
     <div v-if="aiError" class="ci-ai-error">{{ aiError }}</div>
@@ -105,7 +105,7 @@ async function loadAiInsight() {
 .ci-wrap {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px dashed var(--el-border-color-lighter, #ebeef5);
+  border-top: 1px dashed var(--cs-border);
 }
 .ci-bullets,
 .ci-ai-bullets {
@@ -136,6 +136,6 @@ async function loadAiInsight() {
 .ci-ai-empty {
   margin-top: 8px;
   font-size: 12px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--cs-muted);
 }
 </style>

@@ -4,13 +4,13 @@
       <div class="chart-title-row">
         <div class="chart-title" style="margin-bottom:0">{{ titleLabel }}</div>
         <div class="chart-controls">
-          <el-button size="small" @click="$emit('refresh')">
-            <el-icon><Refresh /></el-icon> 重新生成
-          </el-button>
+          <CompatButton size="small" icon="i-lucide-refresh-cw" @click="$emit('refresh')">
+            重新生成
+          </CompatButton>
         </div>
       </div>
       <div class="chart-no-data">
-        <el-empty description="暂无数据" :image-size="60" />
+        <CompatEmpty description="暂无数据" :image-size="60" />
       </div>
     </template>
     <template v-else>
@@ -33,15 +33,15 @@
             :loading="switching"
             @apply="(config: ChartConfigPayload) => $emit('apply-config', config)"
           />
-          <el-dropdown class="chart-export-btn" trigger="click" @command="(cmd: 'png' | 'svg') => $emit('export', cmd)">
-            <el-button :icon="Download" circle size="small" />
+          <CompatDropdown class="chart-export-btn" trigger="click" @command="(cmd: unknown) => $emit('export', cmd as 'png' | 'svg')">
+            <CompatButton icon="i-lucide-download" circle size="small" />
             <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item command="png">导出 PNG</el-dropdown-item>
-                <el-dropdown-item command="svg">导出 SVG</el-dropdown-item>
-              </el-dropdown-menu>
+              <CompatDropdownMenu>
+                <CompatDropdownItem command="png">导出 PNG</CompatDropdownItem>
+                <CompatDropdownItem command="svg">导出 SVG</CompatDropdownItem>
+              </CompatDropdownMenu>
             </template>
-          </el-dropdown>
+          </CompatDropdown>
         </div>
       </div>
       <!-- Chart container — ECharts mounts into this DOM id from script-side composable callbacks. -->
@@ -53,9 +53,9 @@
         </div>
       </slot>
       <div v-if="totalItems" class="chart-view-more">
-        <el-button type="primary" link size="small" @click="$emit('view-more')">
+        <CompatButton type="primary" link size="small" @click="$emit('view-more')">
           查看更多 (共 {{ totalItems }} 项，当前显示 {{ displayedCount }} 项)
-        </el-button>
+        </CompatButton>
       </div>
     </template>
   </div>
@@ -63,7 +63,13 @@
 
 <script setup lang="ts">
 import { defineAsyncComponent, computed } from 'vue';
-import { Refresh, Download } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatDropdown,
+  CompatDropdownItem,
+  CompatDropdownMenu,
+  CompatEmpty,
+} from '@/components/compat';
 
 const ChartTypeSelector = defineAsyncComponent(() => import('@/components/smartbi/ChartTypeSelector.vue'));
 const ChartConfigPanel = defineAsyncComponent(() => import('@/components/smartbi/ChartConfigPanel.vue'));

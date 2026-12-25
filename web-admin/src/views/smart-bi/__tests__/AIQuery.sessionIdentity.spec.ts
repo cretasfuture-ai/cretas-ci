@@ -3,6 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 // Loading named exports from the SFC also evaluates its module imports. Keep
 // this pure contract test independent of canvas/echarts-wordcloud support.
 vi.mock('@/utils/echarts', () => ({ default: {} }));
+vi.mock('@/views/smart-bi/smartBiAFeedback', () => ({
+  useSmartBiAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn(),
+  }),
+}));
 
 import {
   buildChatSessionStorageKey,

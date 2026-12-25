@@ -1,12 +1,12 @@
 <template>
-  <el-collapse-transition>
+  <Transition name="fade">
     <div v-show="visible" class="explore-panel">
       <div class="explore-panel-left">
         <div class="explore-section-title">可用维度</div>
         <div class="dimension-list available">
           <div v-for="dim in availableDimensions" :key="dim" class="dimension-chip"
                @click="$emit('add', dim)">
-            <el-icon><Plus /></el-icon>
+            <CompatIcon icon="i-lucide-plus" />
             {{ dim }}
             <span class="dim-count">{{ getDimensionValueCount(dim) }}</span>
           </div>
@@ -20,18 +20,18 @@
         <div class="dimension-list selected">
           <div v-for="(dim, idx) in selectedDimensions" :key="dim" class="dimension-chip active">
             <div class="dim-header">
-              <el-icon class="drag-handle"><Rank /></el-icon>
+              <CompatIcon class="drag-handle" icon="i-lucide-grip-vertical" />
               <span>{{ dim }}</span>
               <div class="dim-actions">
-                <el-button size="small" :icon="Top" circle text :disabled="idx === 0" @click="$emit('move', idx, -1)" />
-                <el-button size="small" :icon="Bottom" circle text :disabled="idx === selectedDimensions.length - 1" @click="$emit('move', idx, 1)" />
-                <el-button size="small" :icon="Close" circle text type="danger" @click="$emit('remove', idx)" />
+                <CompatButton size="small" icon="i-lucide-arrow-up" circle text :disabled="idx === 0" @click="$emit('move', idx, -1)" />
+                <CompatButton size="small" icon="i-lucide-arrow-down" circle text :disabled="idx === selectedDimensions.length - 1" @click="$emit('move', idx, 1)" />
+                <CompatButton size="small" icon="i-lucide-x" circle text type="danger" @click="$emit('remove', idx)" />
               </div>
             </div>
             <div class="dim-values">
-              <el-checkbox-group :model-value="filters[dim] || []" @update:model-value="(v: unknown) => onFilterChange(dim, v as string[])" size="small">
-                <el-checkbox v-for="val in getDimensionValuesPreview(dim)" :key="val" :label="val" :value="val" />
-              </el-checkbox-group>
+              <CompatCheckboxGroup :model-value="filters[dim] || []" @update:model-value="(v: unknown) => onFilterChange(dim, v as string[])">
+                <CompatCheckbox v-for="val in getDimensionValuesPreview(dim)" :key="val" :label="val" :value="val" />
+              </CompatCheckboxGroup>
               <span v-if="getDimensionValueCount(dim) > 20" class="dim-more">
                 +{{ getDimensionValueCount(dim) - 20 }} 更多
               </span>
@@ -42,16 +42,21 @@
           </div>
         </div>
         <div v-if="selectedDimensions.length" class="explore-actions">
-          <el-button size="small" type="primary" @click="$emit('apply')">应用筛选</el-button>
-          <el-button size="small" @click="$emit('clear')">清除</el-button>
+          <CompatButton size="small" type="primary" @click="$emit('apply')">应用筛选</CompatButton>
+          <CompatButton size="small" @click="$emit('clear')">清除</CompatButton>
         </div>
       </div>
     </div>
-  </el-collapse-transition>
+  </Transition>
 </template>
 
 <script setup lang="ts">
-import { Plus, Rank, Top, Bottom, Close } from '@element-plus/icons-vue';
+import {
+  CompatButton,
+  CompatCheckbox,
+  CompatCheckboxGroup,
+  CompatIcon,
+} from '@/components/compat';
 
 const props = defineProps<{
   visible: boolean;

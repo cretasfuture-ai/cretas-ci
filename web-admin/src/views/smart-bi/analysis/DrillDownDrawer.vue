@@ -1,33 +1,33 @@
 <template>
-  <el-drawer v-model="modelVisible" title="深度分析" size="55%" direction="rtl" @close="onClose">
+  <CompatDrawer v-model="modelVisible" title="深度分析" size="55%" direction="rtl" @close="onClose">
     <template #header>
       <div class="drill-down-header">
         <span class="drill-title">深度分析</span>
-        <el-tag v-if="context.dimension" type="info" size="small">
+        <CompatTag v-if="context.dimension" type="info" size="small">
           {{ context.dimension }}: {{ context.filterValue }}
-        </el-tag>
-        <el-tag v-if="result?.hierarchy" type="success" size="small" style="margin-left: 4px;">
+        </CompatTag>
+        <CompatTag v-if="result?.hierarchy" type="success" size="small" style="margin-left: 4px;">
           {{ result.hierarchy.type }} 层级
-        </el-tag>
+        </CompatTag>
       </div>
     </template>
 
     <!-- P4: 面包屑导航 -->
     <div v-if="stack.length > 0" class="drill-breadcrumb">
-      <el-breadcrumb separator="/">
-        <el-breadcrumb-item>
-          <el-button type="primary" link size="small" @click="onBackToRoot">全部数据</el-button>
-        </el-breadcrumb-item>
-        <el-breadcrumb-item v-for="(level, i) in stack" :key="i">
-          <el-button type="primary" link size="small" @click="onBackTo(i)">
+      <CompatBreadcrumb separator="/">
+        <CompatBreadcrumbItem>
+          <CompatButton type="primary" link size="small" @click="onBackToRoot">全部数据</CompatButton>
+        </CompatBreadcrumbItem>
+        <CompatBreadcrumbItem v-for="(level, i) in stack" :key="i">
+          <CompatButton type="primary" link size="small" @click="onBackTo(i)">
             {{ level.dimension }}: {{ level.filterValue }}
-          </el-button>
-        </el-breadcrumb-item>
-      </el-breadcrumb>
+          </CompatButton>
+        </CompatBreadcrumbItem>
+      </CompatBreadcrumb>
     </div>
 
     <div v-if="loading" class="drill-loading">
-      <el-icon class="is-loading" :size="40"><Loading /></el-icon>
+      <CompatIcon class="animate-spin" :size="40" icon="i-lucide-loader-circle" />
       <p>正在分析 "{{ context.filterValue }}" 的详细数据...</p>
     </div>
 
@@ -35,9 +35,9 @@
       <!-- P4: 可用下钻维度按钮组 -->
       <div v-if="result.availableDimensions?.length" class="drill-dimensions">
         <span class="drill-dim-label">可继续下钻:</span>
-        <el-button v-for="dim in result.availableDimensions" :key="dim" size="small" @click="onDrillByDimension(dim)">
+        <CompatButton v-for="dim in result.availableDimensions" :key="dim" size="small" @click="onDrillByDimension(dim)">
           {{ getColumnLabel(dim) }}
-        </el-button>
+        </CompatButton>
       </div>
 
       <!-- 下钻图表 (composable's callback writes ECharts into id 'drill-down-chart') -->
@@ -49,51 +49,63 @@
       <!-- 下钻数据摘要 -->
       <div v-if="result.result?.summary" class="drill-summary-section">
         <h4>数据摘要</h4>
-        <el-descriptions :column="2" border size="small">
-          <el-descriptions-item label="维度">{{ result.result.dimension }}</el-descriptions-item>
-          <el-descriptions-item label="筛选值">{{ result.result.filterValue }}</el-descriptions-item>
+        <CompatDescriptions :column="2" border size="small">
+          <CompatDescriptionsItem label="维度">{{ result.result.dimension }}</CompatDescriptionsItem>
+          <CompatDescriptionsItem label="筛选值">{{ result.result.filterValue }}</CompatDescriptionsItem>
           <template v-for="(val, key) in result.result.summary" :key="key">
-            <el-descriptions-item v-if="key !== 'dimension'" :label="getColumnLabel(String(key))">
+            <CompatDescriptionsItem v-if="key !== 'dimension'" :label="getColumnLabel(String(key))">
               {{ typeof val === 'number' ? val.toLocaleString() : val }}
-            </el-descriptions-item>
+            </CompatDescriptionsItem>
           </template>
-        </el-descriptions>
+        </CompatDescriptions>
       </div>
 
       <!-- AI 洞察 -->
       <div v-if="result.aiInsight" class="drill-ai-section">
         <h4>AI 洞察</h4>
-        <el-card shadow="never" class="drill-insight-card">
+        <UCard class="drill-insight-card">
           <div class="analysis-content" v-html="formatAnalysis(result.aiInsight)"></div>
-        </el-card>
+        </UCard>
       </div>
 
       <!-- 下钻数据表格 -->
       <div v-if="result.result?.data?.length" class="drill-table-section">
         <h4>详细数据 ({{ result.result.data.length }} 条)</h4>
-        <el-table :data="result.result.data.slice(0, 20)" border stripe size="small" max-height="300">
-          <el-table-column v-for="col in Object.keys(result.result.data[0] || {})" :key="col"
+        <CompatTable :data="result.result.data.slice(0, 20)" border stripe size="small" max-height="300">
+          <CompatTableColumn v-for="col in Object.keys(result.result.data[0] || {})" :key="col"
             :prop="col" :label="getColumnLabel(col)" min-width="100" show-overflow-tooltip />
-        </el-table>
+        </CompatTable>
       </div>
 
       <!-- 错误态：API 返回失败 -->
       <div v-if="!result.success" class="drill-error">
-        <el-empty :description="result.error || '下钻分析失败，请稍后重试'" />
+        <CompatEmpty :description="result.error || '下钻分析失败，请稍后重试'" />
       </div>
       <!-- 空数据态：成功但无任何可展示内容 -->
       <div v-else-if="!result.chartConfig && !result.result?.summary && !result.aiInsight && !result.result?.data?.length" class="drill-empty">
-        <el-empty description="该数据点暂无可展开的明细数据" />
+        <CompatEmpty description="该数据点暂无可展开的明细数据" />
       </div>
     </div>
 
-    <el-empty v-else description="暂无分析结果" />
-  </el-drawer>
+    <CompatEmpty v-else description="暂无分析结果" />
+  </CompatDrawer>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Loading } from '@element-plus/icons-vue';
+import {
+  CompatBreadcrumb,
+  CompatBreadcrumbItem,
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDrawer,
+  CompatEmpty,
+  CompatIcon,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
 import type { DrillDownResult } from '@/api/smartbi';
 
 interface DrillStackLevel {

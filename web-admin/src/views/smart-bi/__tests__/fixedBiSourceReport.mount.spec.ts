@@ -5,6 +5,12 @@ import { whenLocaleReady } from '@/i18n';
 import { setExplicitLocale } from '@/i18n/preferences';
 
 const sourceState = ref<'pending' | 'blacklake' | 'native' | 'failed'>('blacklake');
+vi.mock('@/views/smart-bi/smartBiAFeedback', () => ({
+  useSmartBiAFeedback: () => ({
+    notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+    confirmBox: vi.fn(), alertBox: vi.fn(), promptBox: vi.fn(),
+  }),
+}));
 vi.mock('@/composables/useFixedBiSource', () => ({
   explicitNativeBiSource: Symbol('explicitNativeBiSource'),
   useFixedBiSource: () => ({ state: sourceState, overview: shallowRef(null), period: ref(['2026-11-01', '2026-11-26']), reload: vi.fn() }),
@@ -15,7 +21,10 @@ vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () =>
 vi.mock('../BlacklakeFixedBoard.vue', () => ({ default: { name: 'BlacklakeFixedBoard', props: ['module'], template: '<div class="test-board">{{ module }}</div>' } }));
 import SourcePage from '../FixedBiSourcePage.vue';
 
-const stubs = { ElRadioGroup: { template: '<div><slot /></div>' }, ElRadioButton: { template: '<span><slot /></span>' }, ElTabs: true, ElTabPane: true, ElAlert: true, ElButton: true };
+const stubs = {
+  ElRadioGroup: { template: '<div><slot /></div>' }, ElRadioButton: { template: '<span><slot /></span>' }, ElTabs: true, ElTabPane: true, ElAlert: true, ElButton: true,
+  CompatButton: true, CompatDrawer: true,
+};
 
 describe('AI 经营报告在黑湖厂的黑湖页签', () => {
   it('显示黑湖报告板并说明存档在本系统，不把本系统的销售存档当作黑湖报告', async () => {

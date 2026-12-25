@@ -3,7 +3,7 @@ import math
 import pandas as pd
 from smartbi.services.charts.registry import get_strategy
 from smartbi.services.financial import metrics as M
-from .alerts import plan_alert
+from .alerts import plan_alert, plan_variance_text
 from .metrics import Series, number, grouped, display
 
 
@@ -51,7 +51,11 @@ def build(frame, cols, request, can_price, source):
             rate = M.ratio(achieved, target).value
             c['kpis'] += [{'label': '计划', 'value': display(target), 'unit': str(unit)}, {'label': '计划达成率', 'value': display(rate), 'unit': '%'}]
             plan_warning = plan_alert(rate, target, achieved, str(unit))
-            c['findings']['attention' if rate < 100 else 'good'].append(f'实际 {display(achieved)} / 计划 {display(target)}{unit}，达成 {display(rate)}%')
+            variance_text = plan_variance_text(achieved, target, unit)
+            finding_text = f'实际 {display(achieved)} / 计划 {display(target)}{unit}，达成 {display(rate)}%'
+            if variance_text:
+                finding_text = f'{finding_text}，{variance_text}'
+            c['findings']['attention' if rate < 100 else 'good'].append(finding_text)
             plan_charts = [c]
             if request.include_optional:
                 import copy

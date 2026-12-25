@@ -512,7 +512,7 @@ import {
 } from '@/components/compat';
 import { useSmartBiBFeedback } from './smartBiBFeedback';
 import { markAnalysisUnhelpful } from '@/api/smartbi/analysis-feedback';
-import type { UploadFile, UploadUserFile } from 'element-plus';
+import type { SmartBIUploadFile, SmartBIUploadUserFile } from './analysis/uploadTypes';
 const { notify } = useSmartBiBFeedback();
 import echarts from '@/utils/echarts';
 import { formatRateSeries, isRateHeader } from '@/api/smartbi/common';
@@ -784,7 +784,7 @@ const formatBatchLabel = (batch: UploadBatch): string => {
 };
 
 // 上传相关 (uploadRef moved into analysis/UploadArea.vue — Item 1 phase 6)
-const fileList = ref<UploadUserFile[]>([]);
+const fileList = ref<SmartBIUploadUserFile[]>([]);
 const uploading = ref(false);
 const uploadProgress = ref(0);
 const uploadStatus = ref<'success' | 'exception' | 'warning' | undefined>();
@@ -1416,7 +1416,7 @@ const availableSheets = ref<SheetInfo[]>([]);
 const selectedSheets = ref<number[]>([]);
 
 // 文件选择
-const handleFileChange = (file: UploadFile) => {
+const handleFileChange = (file: SmartBIUploadFile) => {
   if (file.size! > 50 * 1024 * 1024) {
     notify.error('文件大小不能超过 50MB');
     fileList.value = [];

@@ -321,9 +321,15 @@ public class ListSummaryServiceImpl implements ListSummaryService {
         StringBuilder sql = new StringBuilder(
                 "SELECT COUNT(*), COALESCE(SUM(total_amount), 0) FROM return_orders " +
                 "WHERE factory_id = :fid AND deleted_at IS NULL");
+        if (filter.containsKey("returnType") && filter.get("returnType") != null) {
+            sql.append(" AND return_type = :returnType");
+        }
         appendStatusFilter(sql, filter);
         appendDateRange(sql, "return_date", from, to);
         Query q = em.createNativeQuery(sql.toString());
+        if (filter.containsKey("returnType") && filter.get("returnType") != null) {
+            q.setParameter("returnType", String.valueOf(filter.get("returnType")));
+        }
         bindParams(q, factoryId, filter, from, to);
         Object[] row = (Object[]) q.getSingleResult();
         long count = ((Number) row[0]).longValue();

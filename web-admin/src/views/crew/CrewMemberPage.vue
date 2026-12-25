@@ -10,7 +10,9 @@ import { useAuthStore } from '@/store/modules/auth';
 import DigitalEmployeeConversation from '@/components/workdesk/DigitalEmployeeConversation.vue';
 import { crewApi, type CrewAsk, type CrewMember } from '@/api/digitalCrew';
 import ClayIllustration from '@/components/common/ClayIllustration.vue';
+import { useT } from '@/i18n-pilot/useT';
 
+const { t } = useT();
 const route = useRoute();
 const auth = useAuthStore();
 const key = computed(() => String(route.params.member || ''));
@@ -30,8 +32,8 @@ async function loadMember() {
   try {
     const all = await crewApi.members(auth.factoryId);
     member.value = all.find((m) => m.key === key.value) || null;
-    if (!member.value) loadError.value = '没有这位数字员工';
-  } catch (e) { loadError.value = e instanceof Error ? e.message : '读取失败'; }
+    if (!member.value) loadError.value = t('common.crew.member.notFound');
+  } catch (e) { loadError.value = e instanceof Error ? e.message : t('common.crew.loadFailed'); }
 }
 watch([key, () => auth.factoryId], () => { void loadMember(); sessionId.value = null; last.value = null; response.value = ''; }, { immediate: true });
 
@@ -53,9 +55,9 @@ async function send(text: string) {
   try {
     const r = await crewApi.ask(auth.factoryId!, key.value, text, sessionId.value);
     last.value = r; sessionId.value = r.sessionId || sessionId.value;
-    response.value = r.text || '（没有返回文字）';
+    response.value = r.text || t('common.crew.member.noText');
   } catch (e) {
-    error.value = `${e instanceof Error ? e.message : '没有完成'}，没有执行任何写操作`;
+    error.value = t('common.crew.member.askFailed', { error: e instanceof Error ? e.message : t('common.crew.member.notCompleted') });
   } finally { busy.value = false; }
 }
 function reset() { sessionId.value = null; last.value = null; response.value = ''; error.value = ''; }
@@ -63,34 +65,34 @@ function reset() { sessionId.value = null; last.value = null; response.value = '
 
 <template>
   <div class="crew-member" data-testid="crew-member-page">
-    <nav class="crumbs"><RouterLink to="/crew">数字班组</RouterLink> › {{ member?.name || key }}</nav>
-    <UAlert v-if="loadError" color="error" variant="soft" title="打不开这位数字员工" :description="loadError" />
+    <nav class="crumbs"><RouterLink to="/crew">{{ t('common.crew.home.title') }}</RouterLink> › {{ member?.name || key }}</nav>
+    <UAlert v-if="loadError" color="error" variant="soft" :title="t('common.crew.member.loadErrorTitle')" :description="loadError" />
     <UAlert v-else-if="member && !member.enabled" data-testid="crew-member-disabled" color="warning" variant="soft"
-      :title="`本厂没有启用${member.name}`" description="请管理员到「设置 › 数字班组配置」启用后再来。">
-      <template #actions><UButton to="/crew/settings" variant="outline" color="neutral">去数字班组配置</UButton></template>
+      :title="t('common.crew.member.disabledTitle', { name: member.name })" :description="t('common.crew.member.disabledDesc')">
+      <template #actions><UButton to="/crew/settings" variant="outline" color="neutral">{{ t('common.crew.member.goSettings') }}</UButton></template>
     </UAlert>
     <div v-else-if="member" class="layout">
       <aside class="side">
         <ClayIllustration :name="`crew-${member.key}`" :width="72" :height="72" />
         <h1>{{ member.name }}</h1>
         <p>{{ member.duty }}</p>
-        <p class="muted">查询直接回答；要办的事整理成预览交给有权限的人确认，确认后才执行。</p>
-        <UButton to="/todo?tab=confirm" variant="outline" color="neutral">等我确认</UButton>
+        <p class="muted">{{ t('common.crew.member.hint') }}</p>
+        <UButton to="/todo?tab=confirm" variant="outline" color="neutral">{{ t('common.crew.home.confirmQueue') }}</UButton>
       </aside>
       <DigitalEmployeeConversation
         v-model="draft" :busy="busy" :error="error" :response="response"
-        :result-title="`和${member.shortName}说`" :employee-name="member.name" scope-label="数字班组"
+        :result-title="t('common.crew.talkTo', { name: member.shortName })" :employee-name="member.name" :scope-label="t('common.crew.home.title')"
         :scope-key="`${auth.factoryId}:${member.key}`" :quick-questions="quick"
         :response-status="last?.status || ''" :clarification-choices="last?.clarificationChoices || []"
         @send="send" @retry="send(lastQuestion)" @reset="reset"
       >
         <template #action>
           <UAlert v-if="last?.kind === 'DELEGATED' && last.item" data-testid="crew-delegated" color="info" variant="soft"
-            :title="`已交办：${last.item.title}`" :description="last.item.previewSummary || ''">
-            <template #actions><UButton to="/todo?tab=confirm" color="primary">去等我确认</UButton></template>
+            :title="t('common.crew.member.delegatedTitle', { title: last.item.title })" :description="last.item.previewSummary || ''">
+            <template #actions><UButton to="/todo?tab=confirm" color="primary">{{ t('common.crew.member.goConfirm') }}</UButton></template>
           </UAlert>
-          <UAlert v-else-if="last?.kind === 'OUT_OF_SCOPE' && last.ownerKey" data-testid="crew-out-of-scope" color="neutral" variant="soft" title="这件事归别的数字员工管">
-            <template #actions><UButton :to="`/crew/member/${last.ownerKey}`" variant="outline" color="neutral">去找它</UButton></template>
+          <UAlert v-else-if="last?.kind === 'OUT_OF_SCOPE' && last.ownerKey" data-testid="crew-out-of-scope" color="neutral" variant="soft" :title="t('common.crew.member.outOfScope')">
+            <template #actions><UButton :to="`/crew/member/${last.ownerKey}`" variant="outline" color="neutral">{{ t('common.crew.member.goFind') }}</UButton></template>
           </UAlert>
         </template>
       </DigitalEmployeeConversation>

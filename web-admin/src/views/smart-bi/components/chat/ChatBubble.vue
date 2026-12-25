@@ -5,6 +5,7 @@ import { marked } from 'marked';
 import { CompatAlert } from '@/components/compat';
 import type { ChatTurn } from '@/types/smartbi-chat';
 import { sanitizeCustomerAiText } from './customerAiText';
+import KbCitations from './KbCitations.vue';
 
 /**
  * variant (AI 对话标准, docs/ux/ai-chat-standard):
@@ -111,6 +112,8 @@ function alertType(level: string): 'error' | 'warning' {
         v-html="renderMarkdown(turn.content)"
       />
       <div v-else class="bubble-content">{{ turn.content }}</div>
+
+      <KbCitations v-if="turn.role === 'ai' && turn.citations?.length" :citations="turn.citations" />
 
       <slot name="sections" />
       <slot name="followups" />

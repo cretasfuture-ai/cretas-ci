@@ -36,7 +36,7 @@ import echarts from '@/utils/echarts';
 import TourChartPoint from '@/views/demo-tour/TourChartPoint.vue';
 import { formatLocalizedNumber, formatPlainNumber, formatCount, formatAxisValue } from '@/utils/format-number';
 import { CHART_COLORS } from '@/constants/chart-colors';
-import { sparklinePath } from '@/utils/sparkline';
+import { downsampleSparkline, sparklinePath } from '@/utils/sparkline';
 import { last7DaysRange, last30DaysRange } from '@/utils/date-shortcuts';
 import SmartBIEmptyState from '@/components/smartbi/SmartBIEmptyState.vue';
 import BlacklakeProductionOverview from '@/components/dashboard/BlacklakeProductionOverview.vue';
@@ -551,13 +551,23 @@ const kpiSparklines = computed(() => {
 });
 
 /** Cached sparkline SVG paths and colors — avoid re-computation on each render */
+const KPI_SPARKLINE_MAX_POINTS = 18;
+function buildSparklineVisual(raw: number[]) {
+  const sampled = downsampleSparkline(raw, KPI_SPARKLINE_MAX_POINTS);
+  return {
+    path: sparklinePath(sampled),
+    color: sampled.length >= 2
+      ? (sampled[sampled.length - 1] >= sampled[0] ? '#36B37E' : '#FF5630')
+      : CS_TOKENS.muted,
+  };
+}
 const kpiSparklinePaths = computed(() => {
   const s = kpiSparklines.value;
   return {
-    revenue: { path: sparklinePath(s.revenue), color: s.revenue.length >= 2 ? (s.revenue[s.revenue.length - 1] >= s.revenue[0] ? '#36B37E' : '#FF5630') : CS_TOKENS.muted },
-    profit: { path: sparklinePath(s.profit), color: s.profit.length >= 2 ? (s.profit[s.profit.length - 1] >= s.profit[0] ? '#36B37E' : '#FF5630') : CS_TOKENS.muted },
-    orders: { path: sparklinePath(s.orders), color: s.orders.length >= 2 ? (s.orders[s.orders.length - 1] >= s.orders[0] ? '#36B37E' : '#FF5630') : CS_TOKENS.muted },
-    customers: { path: sparklinePath(s.customers), color: s.customers.length >= 2 ? (s.customers[s.customers.length - 1] >= s.customers[0] ? '#36B37E' : '#FF5630') : CS_TOKENS.muted },
+    revenue: buildSparklineVisual(s.revenue),
+    profit: buildSparklineVisual(s.profit),
+    orders: buildSparklineVisual(s.orders),
+    customers: buildSparklineVisual(s.customers),
   };
 });
 
@@ -908,6 +918,23 @@ function onDateRangeChange(range: [string, string] | null) {
   }
   // Always gold-backed (data-source picker removed) — the range drives /executive/custom.
   loadDashboardData();
+}
+
+function quickRangeBounds(preset: 'last7Days' | 'last30Days'): [string, string] {
+  const [start, end] = preset === 'last7Days' ? last7DaysRange() : last30DaysRange();
+  return [fmtYmd(start), fmtYmd(end)];
+}
+
+function isQuickRangeActive(preset: 'last7Days' | 'last30Days'): boolean {
+  if (!dateRange.value) return false;
+  const [start, end] = quickRangeBounds(preset);
+  return dateRange.value[0] === start && dateRange.value[1] === end;
+}
+
+function applyQuickRange(preset: 'last7Days' | 'last30Days') {
+  const range = quickRangeBounds(preset);
+  dateRange.value = range;
+  onDateRangeChange(range);
 }
 
 // 导览演示用近 12 个月: 当月常没有上传的销售数据, 选「本月」会让后两步(图表悬停/一图一分析)被跳过。
@@ -2001,6 +2028,26 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
             clearable
             @change="(val) => onDateRangeChange(val as [string, string])"
           />
+          <div class="quick-range-buttons" role="group" :aria-label="t('smartbi.period.quick')">
+            <CompatButton
+              size="small"
+              plain
+              :type="isQuickRangeActive('last7Days') ? 'primary' : 'default'"
+              data-testid="dashboard-quick-last7"
+              @click="applyQuickRange('last7Days')"
+            >
+              {{ t('smartbi.dashboard.range.last7Days') }}
+            </CompatButton>
+            <CompatButton
+              size="small"
+              plain
+              :type="isQuickRangeActive('last30Days') ? 'primary' : 'default'"
+              data-testid="dashboard-quick-last30"
+              @click="applyQuickRange('last30Days')"
+            >
+              {{ t('smartbi.dashboard.range.last30Days') }}
+            </CompatButton>
+          </div>
           <CompatButton v-if="isTourFrame()" data-tour="dashboard.period" data-tour-action="click"
             :data-tour-data="loading || !dashboardData ? 'loading' : hasTrendData ? 'ready' : 'empty'" @click="showTourPeriod">
             {{ t('common.dashboard.last12Months') }}
@@ -2575,7 +2622,15 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
   .datasource-item {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
+
+    .quick-range-buttons {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
 
     .datasource-label {
       display: flex;

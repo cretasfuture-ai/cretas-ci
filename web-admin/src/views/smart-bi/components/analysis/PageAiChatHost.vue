@@ -82,15 +82,19 @@ function toggle() {
 </template>
 
 <style scoped>
-/* 右下角已有客服气泡 (LSM-CS-BUBBLE) 或 AI 配置助手，桌面端并排放在左侧避免竖向叠罗汉挡图表 */
+/* Keep the floating AI pill in the footer reserve band instead of overlapping chart/table rows */
 .page-ai-fab {
   position: fixed;
   right: 24px;
-  bottom: 96px;
+  bottom: max(20px, env(safe-area-inset-bottom));
   z-index: 1990;
   box-shadow: var(--el-box-shadow-light);
 }
 @media (min-width: 769px) {
+  :global(.app-layout:has(.inline-cs)) .page-ai-fab {
+    right: 88px;
+    bottom: max(20px, env(safe-area-inset-bottom));
+  }
   :global(.app-layout:has(.config-assistant-launch)) .page-ai-fab {
     right: 168px;
     bottom: max(20px, env(safe-area-inset-bottom));

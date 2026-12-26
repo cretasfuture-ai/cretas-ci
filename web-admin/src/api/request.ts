@@ -730,7 +730,7 @@ request.interceptors.response.use(
         } else {
           // 无权限配置 → 仅显示信息 + 提示联系管理员 (不给 dead-end 跳转)
           await ElMessageBox.alert(
-            `${uomMessage}\n\n${uomHint}\n\n(需要仓库管理权限配置, 请联系管理员)`,
+            `${uomMessage}\n\n${uomHint}\n\n${t('errors.unit_conversion_admin_hint')}`,
             t('errors.unit_conversion_title'),
             { confirmButtonText: t('errors.acknowledge'), type: 'warning' }
           );

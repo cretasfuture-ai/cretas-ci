@@ -1039,7 +1039,7 @@ async function handleDownloadSupplyOrderPdf() {
       :title="t('procurement.costAllocation.modalTitle')"
       :description="t('procurement.costAllocation.modalDescription')"
       :dismissible="false"
-      :ui="{ content: 'max-w-[900px] w-[92vw]', footer: 'justify-end', description: 'sr-only' }"
+      :ui="{ content: 'max-w-[1160px] w-[94vw]', footer: 'justify-end', description: 'sr-only' }"
     >
       <template #body>
         <div class="allocation-form-top">

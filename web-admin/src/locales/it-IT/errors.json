@@ -64,6 +64,7 @@
   "errors.unit_conversion_failed": "Non è possibile verificare le scorte perché le unità della ricetta e del magazzino non sono convertibili.",
   "errors.unit_conversion_hint": "Verifica che l’unità della ricetta e quella usata per pesare il materiale in ingresso misurino la stessa grandezza.",
   "errors.unit_conversion_title": "Le unità del materiale non sono convertibili",
+  "errors.unit_conversion_admin_hint": "(È richiesta l’autorizzazione per la gestione del magazzino. Contatta un amministratore.)",
   "errors.review_units": "Verifica le unità",
   "errors.network": "Richiesta di rete non riuscita. Controlla la connessione."
 }

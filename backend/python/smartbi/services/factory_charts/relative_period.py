@@ -13,6 +13,13 @@ FOREIGN_PERIOD_WORDS = {
 }
 FOREIGN_PERIOD = re.compile(r"\b(?:" + "|".join(FOREIGN_PERIOD_WORDS) + r")\b", re.I)
 FOREIGN_RECENT = re.compile(r"\b(?:(?:last|past)\s+(\d{1,3})\s+days?|ultim[io]\s+(\d{1,3})\s+giorn[io])\b", re.I)
+NUMBERED_WEEK = re.compile(
+    r"(?<![A-Za-z0-9_-])(?:(?:19|20)\d{2}\s*[-_/]?\s*)?W(?:0?[1-9]|[1-4]\d|5[0-3])(?![A-Za-z0-9_])"
+    r"|(?:(?:19|20)\d{2}\s*年\s*)?第\s*(?:0?[1-9]|[1-4]\d|5[0-3]|[一二两三四五六七八九十]+)\s*周"
+    r"|(?<![\dA-Za-z_每近这本上下去])(?:0?[1-9]|[1-4]\d|5[0-3])\s*周(?!转|期|内)"
+    r"|\b(?:week|wk\.?|settimana)\s+(?:0?[1-9]|[1-4]\d|5[0-3])(?![A-Za-z0-9_])",
+    re.I,
+)
 
 
 def rolling_day_bounds(count: int, today: date) -> tuple[date, date]:

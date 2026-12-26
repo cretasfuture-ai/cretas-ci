@@ -1446,3 +1446,97 @@ def test_native_week_uses_the_shared_week_boundary_function(monkeypatch):
     monkeypatch.setattr(native_period, "week_bounds", lambda token, today: (date(2000, 1, 3), date(2000, 1, 9)))
     scope, _ = native_period.resolve("上周", {}, today=TODAY)
     assert scope["dayWindow"] == ["2000-01-03", "2000-01-09"]
+
+
+@pytest.mark.parametrize(("question", "expected"), [
+    ("How much inventory was received?", {"inbound"}),
+    ("How much stock was shipped?", {"outbound"}),
+    ("Quante giacenze sono state spedite?", {"outbound"}),
+    ("今天入库多少库存", {"inbound"}),
+    ("今天出库库存", {"outbound"}),
+    ("How much inventory do we have?", {"inventory"}),
+    ("采购收货和库存关联分析", {"inbound", "inventory", "purchase"}),
+    ("销售发货和库存联合分析", {"inventory", "outbound", "sales"}),
+])
+def test_business_objects_exclude_inventory_snapshot_for_non_joint_flows(question, expected):
+    assert native_period.business_objects(question) == expected
+
+
+@pytest.mark.parametrize(("locale", "question", "expected_fragment"), [
+    ("en-US", "How much inventory was received?", "Inbound receipts this month"),
+    ("en-US", "How much stock was shipped?", "Shipments this month"),
+    ("it-IT", "Quante giacenze sono state spedite?", "Spedizioni di questo mese"),
+])
+@pytest.mark.asyncio
+async def test_dateless_stock_flow_rejects_current_finished_goods_snapshot(monkeypatch, locale, question,
+                                                                           expected_fragment):
+    async def pick_finished_stock(_question, catalog, *_args, **_kwargs):
+        stock_chart = next(item for item in catalog if item["sourceKey"] == "finished-goods-inventory")
+        return [stock_chart["id"]], {"mode": "rule"}
+
+    monkeypatch.setattr(conversation, "plan", pick_finished_stock)
+    result = await ask(question, locale=locale)
+    assert result["status"] == "clarification", result
+    assert not result["facts"] and not result["recommendations"]
+    assert "123" not in result["answer"] and "456" not in result["answer"]
+    assert expected_fragment in result["answer"]
+    assert result["followUpQuestions"] == [expected_fragment]
+    assert all(not any("\u4e00" <= ch <= "\u9fff" for ch in item) for item in result["followUpQuestions"])
+
+
+@pytest.mark.parametrize(("question", "token"), [
+    ("W50产量多少", "W50"),
+    ("2026-W50产量多少", "2026-W50"),
+    ("2026W50产量多少", "2026W50"),
+    ("第50周产量多少", "第50周"),
+    ("2026年第50周产量", "2026年第50周"),
+    ("50周产量多少", "50周"),
+    ("week 50 production", "week 50"),
+    ("Production in W50", "W50"),
+    ("Produzione settimana 50", "settimana 50"),
+    ("上周W50产量", "W50"),
+])
+def test_numbered_weeks_fail_closed_instead_of_silently_dropping(question, token):
+    from types import SimpleNamespace
+    from smartbi.services.factory_charts import configured_blacklake_ask
+
+    scope = {"year": 2026, "period_type": "all", "start_month": 1, "end_month": 12}
+    resolved, error = native_period.resolve(question, scope, today=TODAY)
+    assert error is not None and token in error and "暂不支持" in error
+    assert native_period.WINDOW_KEY not in resolved
+    assert configured_blacklake_ask._has_period_reference(question)
+    req = SimpleNamespace(year=None, period_type=None, start_month=None, end_month=None)
+    with pytest.raises(ValueError):
+        configured_blacklake_ask._period(req, scope, None, question, lambda zh, en, it: en, today=TODAY)
+
+
+@pytest.mark.parametrize(("question", "expected_window"), [
+    ("最近2周产量多少", ["2026-11-10", "2026-11-23"]),
+    ("近两周产量多少", ["2026-11-10", "2026-11-23"]),
+    ("过去3周产量多少", ["2026-11-03", "2026-11-23"]),
+    ("SKU-W50产量多少", None),
+    ("AW50产量多少", None),
+])
+def test_numbered_week_guard_preserves_rolling_windows_and_skus(question, expected_window):
+    scope = {"year": 2026, "period_type": "all", "start_month": 1, "end_month": 12}
+    resolved, error = native_period.resolve(question, scope, today=TODAY)
+    assert error is None
+    assert resolved.get(native_period.WINDOW_KEY) == expected_window
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("locale", "question", "expected"), [
+    ("zh-CN", "W50产量多少", "暂不支持"),
+    ("zh-CN", "2026-W50产量多少", "暂不支持"),
+    ("zh-CN", "第50周产量多少", "暂不支持"),
+    ("en-US", "Production in W50", "The period is unclear or invalid."),
+    ("it-IT", "Produzione settimana 50", "Il periodo è ambiguo o non valido."),
+])
+async def test_numbered_week_route_returns_clarification_without_all_history_totals(harness, locale, question, expected):
+    data = await ask(question, locale=locale)
+    assert data["status"] == "clarification", data
+    assert data["reasonCode"] == "FA_NATURAL_PERIOD"
+    assert expected in data["answer"] and not data["facts"] and not data["recommendations"]
+    assert "1,160" not in data["answer"] and "1160" not in data["answer"]
+    if locale != "zh-CN":
+        assert all(not any("\u4e00" <= ch <= "\u9fff" for ch in item) for item in data["followUpQuestions"])

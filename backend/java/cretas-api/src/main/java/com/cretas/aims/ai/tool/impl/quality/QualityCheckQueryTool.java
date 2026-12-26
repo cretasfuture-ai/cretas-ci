@@ -133,7 +133,8 @@ public class QualityCheckQueryTool extends AbstractBusinessTool {
 
     @Override
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) throws Exception {
-        log.info("执行质检任务查询 - 工厂ID: {}, 参数: {}", factoryId, params);
+        log.info("执行质检任务查询 - 工厂ID: {}, 参数: {}", factoryId,
+                com.cretas.aims.utils.IntentLogPrivacy.safeParamsSummary(params));
 
         // 解析分页参数
         Integer page = getInteger(params, "page", 1);

@@ -2,15 +2,22 @@ package com.cretas.aims.controller;
 
 import com.cretas.aims.entity.learning.*;
 import com.cretas.aims.annotation.RequirePermission;
+import com.cretas.aims.repository.learning.LearnedExpressionRepository;
 import com.cretas.aims.scheduler.ActiveLearningScheduler;
 import com.cretas.aims.service.ActiveLearningService;
+import com.cretas.aims.service.IntentEmbeddingCacheService;
+import com.cretas.aims.service.consent.LearningContentRules;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -37,6 +44,12 @@ public class ActiveLearningController {
 
     @Autowired(required = false)
     private ActiveLearningScheduler activeLearningScheduler;
+
+    @Autowired(required = false)
+    private LearnedExpressionRepository learnedExpressionRepository;
+
+    @Autowired(required = false)
+    private IntentEmbeddingCacheService intentEmbeddingCacheService;
 
     public ActiveLearningController(ActiveLearningService activeLearningService) {
         this.activeLearningService = activeLearningService;
@@ -377,6 +390,109 @@ public class ActiveLearningController {
         response.put("promotedCount", promoted);
 
         return ResponseEntity.ok(response);
+    }
+
+    // ==================== Learned Expressions Admin (B364) ====================
+
+    /**
+     * List unverified learned expressions strictly scoped to the caller's factory.
+     * Never exposes global (null / "*") rows or rows belonging to another tenant.
+     */
+    @RequirePermission({"system:read_write"})
+    @GetMapping("/expressions/unverified")
+    public ResponseEntity<Map<String, Object>> listUnverifiedExpressions(
+            @PathVariable String factoryId,
+            @RequestParam(defaultValue = "false") boolean includeInactive,
+            @RequestParam(defaultValue = "50") int limit) {
+
+        if (LearningContentRules.isGlobalFactory(factoryId)) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "success", false,
+                    "message", "Invalid factoryId"));
+        }
+        if (learnedExpressionRepository == null) {
+            return ResponseEntity.status(503).body(Map.of(
+                    "success", false,
+                    "message", "LearnedExpressionRepository unavailable"));
+        }
+
+        int clampedLimit = Math.max(1, Math.min(limit, 200));
+        List<LearnedExpression> rows = learnedExpressionRepository.findUnverifiedByFactory(
+                factoryId.trim(), includeInactive, PageRequest.of(0, clampedLimit));
+        List<Map<String, Object>> data = rows.stream()
+                .filter(row -> factoryId.trim().equals(row.getFactoryId()))
+                .filter(row -> !Boolean.TRUE.equals(row.getIsVerified()))
+                .map(ActiveLearningController::toExpressionSummary)
+                .toList();
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("success", true);
+        response.put("data", data);
+        response.put("total", data.size());
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Deactivate an unverified (or active) learned expression strictly scoped to the caller's factory.
+     * Returns 404 for unknown, global, or cross-tenant expression IDs.
+     */
+    @RequirePermission({"system:read_write"})
+    @Transactional
+    @PostMapping("/expressions/{expressionId}/deactivate")
+    public ResponseEntity<Map<String, Object>> deactivateExpression(
+            @PathVariable String factoryId,
+            @PathVariable String expressionId) {
+
+        if (LearningContentRules.isGlobalFactory(factoryId)) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "success", false,
+                    "message", "Invalid factoryId"));
+        }
+        if (learnedExpressionRepository == null) {
+            return ResponseEntity.status(503).body(Map.of(
+                    "success", false,
+                    "message", "LearnedExpressionRepository unavailable"));
+        }
+
+        String scopedFactoryId = factoryId.trim();
+        LearnedExpression existing = learnedExpressionRepository
+                .findByIdAndFactoryId(expressionId, scopedFactoryId)
+                .orElse(null);
+        if (existing == null || !scopedFactoryId.equals(existing.getFactoryId())) {
+            return ResponseEntity.status(404).body(Map.of(
+                    "success", false,
+                    "message", "Expression not found"));
+        }
+
+        int updated = learnedExpressionRepository.deactivateForFactory(
+                expressionId, scopedFactoryId, LocalDateTime.now());
+        if (updated > 0 && intentEmbeddingCacheService != null) {
+            intentEmbeddingCacheService.removeExpressionCache(expressionId);
+        }
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("success", true);
+        response.put("id", expressionId);
+        response.put("deactivated", updated > 0);
+        return ResponseEntity.ok(response);
+    }
+
+    private static Map<String, Object> toExpressionSummary(LearnedExpression row) {
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("id", row.getId());
+        summary.put("factoryId", row.getFactoryId());
+        summary.put("intentCode", row.getIntentCode());
+        summary.put("expression", row.getExpression());
+        summary.put("sourceType", row.getSourceType() == null ? null : row.getSourceType().name());
+        summary.put("confidence", row.getConfidence());
+        summary.put("hitCount", row.getHitCount());
+        summary.put("isVerified", row.getIsVerified());
+        summary.put("isActive", row.getIsActive());
+        summary.put("proposalCount", row.getProposalCount());
+        summary.put("lastHitAt", row.getLastHitAt());
+        summary.put("createdAt", row.getCreatedAt());
+        summary.put("updatedAt", row.getUpdatedAt());
+        return summary;
     }
 
     // ==================== Statistics ====================

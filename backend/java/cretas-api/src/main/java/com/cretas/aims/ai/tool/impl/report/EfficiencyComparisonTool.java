@@ -92,7 +92,8 @@ public class EfficiencyComparisonTool extends AbstractBusinessTool {
 
     @Override
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) throws Exception {
-        log.info("执行效率对比 - 工厂ID: {}, 参数: {}", factoryId, params);
+        log.info("执行效率对比 - 工厂ID: {}, 参数: {}", factoryId,
+                com.cretas.aims.utils.IntentLogPrivacy.safeParamsSummary(params));
 
         String period = getString(params, "period", "week");
         String compareType = getString(params, "compareType", "both");

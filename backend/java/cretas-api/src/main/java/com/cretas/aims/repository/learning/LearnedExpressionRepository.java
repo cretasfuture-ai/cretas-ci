@@ -1,6 +1,7 @@
 package com.cretas.aims.repository.learning;
 
 import com.cretas.aims.entity.learning.LearnedExpression;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -74,6 +75,7 @@ public interface LearnedExpressionRepository extends JpaRepository<LearnedExpres
     @Query("SELECT e FROM LearnedExpression e WHERE e.intentCode = :intentCode " +
            "AND (e.factoryId IS NULL OR e.factoryId = :factoryId) " +
            "AND e.isActive = true " +
+           "AND (e.isVerified = true OR e.sourceType = MANUAL) " +
            "ORDER BY e.hitCount DESC")
     List<LearnedExpression> findByIntentCode(
         @Param("intentCode") String intentCode,
@@ -109,6 +111,7 @@ public interface LearnedExpressionRepository extends JpaRepository<LearnedExpres
     @Query("SELECT e FROM LearnedExpression e " +
            "WHERE (e.factoryId IS NULL OR e.factoryId = :factoryId) " +
            "AND e.isActive = true " +
+           "AND (e.isVerified = true OR e.sourceType = MANUAL) " +
            "AND e.hitCount >= :minHits")
     List<LearnedExpression> findCandidatesForSimilarMatch(
         @Param("factoryId") String factoryId,
@@ -138,6 +141,42 @@ public interface LearnedExpressionRepository extends JpaRepository<LearnedExpres
     @Modifying
     @Query("UPDATE LearnedExpression e SET e.isActive = false, e.updatedAt = :now WHERE e.id = :id")
     int deactivate(@Param("id") String id, @Param("now") LocalDateTime now);
+
+    /**
+     * 租户管理员查询本厂未人工确认的表达 (B364: 仅限当前 factoryId，不含全局行/他厂行)
+     */
+    @Query("SELECT e FROM LearnedExpression e " +
+           "WHERE e.factoryId = :factoryId " +
+           "AND (e.isVerified IS NULL OR e.isVerified = false) " +
+           "AND (:includeInactive = true OR e.isActive = true) " +
+           "ORDER BY e.updatedAt DESC NULLS LAST, e.createdAt DESC NULLS LAST")
+    List<LearnedExpression> findUnverifiedByFactory(
+        @Param("factoryId") String factoryId,
+        @Param("includeInactive") boolean includeInactive,
+        Pageable pageable
+    );
+
+    /**
+     * 按 ID 与工厂 ID 精确查找表达 (B364: 防止跨租户访问或误改全局行)
+     */
+    @Query("SELECT e FROM LearnedExpression e " +
+           "WHERE e.id = :id AND e.factoryId = :factoryId")
+    Optional<LearnedExpression> findByIdAndFactoryId(
+        @Param("id") String id,
+        @Param("factoryId") String factoryId
+    );
+
+    /**
+     * 租户隔离禁用表达 (B364: 仅禁用当前 factoryId 下的记录)
+     */
+    @Modifying
+    @Query("UPDATE LearnedExpression e SET e.isActive = false, e.updatedAt = :now " +
+           "WHERE e.id = :id AND e.factoryId = :factoryId")
+    int deactivateForFactory(
+        @Param("id") String id,
+        @Param("factoryId") String factoryId,
+        @Param("now") LocalDateTime now
+    );
 
     // ========== 清理操作 ==========
 
@@ -184,18 +223,20 @@ public interface LearnedExpressionRepository extends JpaRepository<LearnedExpres
     List<LearnedExpression> findByFactoryIdAndIsActiveTrue(String factoryId);
 
     /**
-     * 获取所有有 embedding 的活跃表达
+     * 获取所有有 embedding 的活跃且已确认表达 (B364: 忽略未确认行)
      */
     @Query("SELECT e FROM LearnedExpression e WHERE e.isActive = true " +
+           "AND (e.isVerified = true OR e.sourceType = MANUAL) " +
            "AND e.embeddingVector IS NOT NULL")
     List<LearnedExpression> findAllWithEmbedding();
 
     /**
-     * 获取工厂的所有有 embedding 的活跃表达
+     * 获取工厂的所有有 embedding 的活跃且已确认表达 (B364: 忽略未确认行)
      */
     @Query("SELECT e FROM LearnedExpression e " +
            "WHERE (e.factoryId IS NULL OR e.factoryId = :factoryId) " +
            "AND e.isActive = true " +
+           "AND (e.isVerified = true OR e.sourceType = MANUAL) " +
            "AND e.embeddingVector IS NOT NULL")
     List<LearnedExpression> findByFactoryIdWithEmbedding(@Param("factoryId") String factoryId);
 }

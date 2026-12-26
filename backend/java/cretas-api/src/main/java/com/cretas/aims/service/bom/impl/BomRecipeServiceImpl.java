@@ -2174,9 +2174,9 @@ public class BomRecipeServiceImpl implements BomRecipeService {
                 ? product.getNetContentUnit() : (product.getGramsPerUnit() == null ? null : "g");
         if (netContent == null || netContent.compareTo(BigDecimal.ZERO) <= 0 || netContentUnit == null) {
             throw bomError(409,
-                    "SKU 未配置有效净含量，不能创建或激活 BOM",
+                    ErrorMessages.text("bom.skuNetContentRequired"),
                     "BOM_SKU_NET_CONTENT_REQUIRED",
-                    "请先在产品档案中填写大于 0 的净含量及单位",
+                    ErrorMessages.text("bom.skuNetContentRequiredHint"),
                     "netContentQuantity");
         }
     }

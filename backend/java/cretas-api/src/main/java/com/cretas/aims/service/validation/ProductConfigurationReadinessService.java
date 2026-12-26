@@ -10,6 +10,7 @@ import com.cretas.aims.entity.bom.BomRecipeItem;
 import com.cretas.aims.entity.bom.BomSeasoningItem;
 import com.cretas.aims.entity.product.ProductPackagingSpec;
 import com.cretas.aims.exception.BusinessException;
+import com.cretas.aims.i18n.ErrorMessages;
 import com.cretas.aims.repository.ProductProcessWorkflowActivationRepository;
 import com.cretas.aims.repository.ProductProcessWorkflowRepository;
 import com.cretas.aims.repository.ProductTypeRepository;
@@ -287,7 +288,7 @@ public class ProductConfigurationReadinessService {
         boolean packagingComplete = !finishedGoods || !packagingItems.isEmpty();
         if (!packagingComplete) {
             issues.add(issue("BOM_PACKAGING_REQUIRED",
-                    "成品尚未配置任何包材关系", "packagingMaterials"));
+                    ErrorMessages.text("bom.packagingRequired"), "packagingMaterials"));
         }
         // ── 2026-08-25 owner 裁定: 辅料【不分类、一律选填】, 但没配要提示一声 ──────
         //   原话:「辅料它不是必须的, 也是 optional 的, 但是要做一个提示 ——

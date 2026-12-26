@@ -73,6 +73,7 @@ public class QcReleaseService {
 
     public static final String CODE_NOT_PENDING = "QC_RELEASE_NOT_PENDING";
     public static final String CODE_BLOCKED_BY_RECALL = "QC_RELEASE_BLOCKED_BY_RECALL";
+    public static final String CODE_BLOCKED_BY_FROZEN = "QC_RELEASE_BLOCKED_BY_FROZEN";
     public static final String CODE_BLOCKED_BY_CCP = "QC_RELEASE_BLOCKED_BY_CCP_DEVIATION";
     public static final String CODE_INVALID = "QC_RELEASE_INVALID_REQUEST";
     private static final int CONCLUSION_MAX = 2000;
@@ -189,9 +190,10 @@ public class QcReleaseService {
                 factoryId, MaterialBatchStatus.INSPECTING).stream()
                 .filter(w -> w.getCurrentQuantity() != null && w.getCurrentQuantity().signum() > 0)
                 .toList();
+        // 按实物余量 (含已预留部分) 判有没有待检成品: 预留的待检批次同样要先放行才能发货 (与原料一致)。
         List<FinishedGoodsBatch> fgs = finishedGoodsRepo.findByFactoryIdAndStatusForRelease(
                 factoryId, FinishedGoodsBatch.Status.PENDING_INSPECTION).stream()
-                .filter(f -> f.getAvailableQuantity() != null && f.getAvailableQuantity().signum() > 0)
+                .filter(f -> f.physicalBalance().signum() > 0)
                 .toList();
         // D-S411-04: 原料收货批次「质检中」。按货架实物量 (含已预留的部分 —— 预留的货同样要先放行才能用) 判有没有货可放。
         List<MaterialBatch> raws = materialBatchRepo.findRawBatchesByFactoryIdAndStatus(
@@ -229,7 +231,7 @@ public class QcReleaseService {
             out.add(new PendingItem(QcReleaseRecord.TargetType.FINISHED_GOODS, f.getId(), "成品",
                     f.getBatchNumber(), f.getProductTypeId(),
                     f.getProductName() != null ? f.getProductName() : names.get(f.getProductTypeId()),
-                    f.getAvailableQuantity(), f.getUnit(), f.getCreatedAt(),
+                    f.physicalBalance(), f.getUnit(), f.getCreatedAt(),
                     openDeviations(factoryId, QcReleaseRecord.TargetType.FINISHED_GOODS, null, null, f), null));
         }
         for (MaterialBatch r : raws) {
@@ -328,10 +330,25 @@ public class QcReleaseService {
             case QcReleaseRecord.TargetType.FINISHED_GOODS -> {
                 FinishedGoodsBatch f = finishedGoodsRepo.findByIdAndFactoryIdForUpdate(cmd.targetId(), factoryId)
                         .orElseThrow(() -> notFound("成品批次"));
+                boolean recalled = finishedGoodsRecallGuard != null && finishedGoodsRecallGuard.hasRecallRecord(f);
                 if (!FinishedGoodsBatch.Status.PENDING_INSPECTION.equals(f.getStatus())) {
+                    if (release && recalled) {
+                        throw new BusinessException(409, "成品批次 " + f.getBatchNumber()
+                                + " 关联召回，当前处于冻结/隔离状态，不能放行")
+                                .withCode(CODE_BLOCKED_BY_RECALL)
+                                .withHint("请到召回管理核对该批次的召回与处置记录")
+                                .withSeverity("BLOCKING");
+                    }
+                    if (release && FinishedGoodsBatch.Status.FROZEN.equals(f.getStatus())) {
+                        throw new BusinessException(409, "成品批次 " + f.getBatchNumber()
+                                + " 当前处于冻结状态，不能放行")
+                                .withCode(CODE_BLOCKED_BY_FROZEN)
+                                .withHint("请先核实冻结原因（如召回或质量异常），解除冻结后再处理；不要按待检批次重复放行")
+                                .withSeverity("BLOCKING");
+                    }
                     throw notPending("成品批次 " + f.getBatchNumber());
                 }
-                if (release && finishedGoodsRecallGuard.hasRecallRecord(f)) {
+                if (release && recalled) {
                     throw new BusinessException(409, "成品批次 " + f.getBatchNumber() + " 关联召回，不能放行")
                             .withCode(CODE_BLOCKED_BY_RECALL)
                             .withHint("请到召回管理核对该批次的召回与处置记录")
@@ -345,7 +362,7 @@ public class QcReleaseService {
                 f.setStatus(release ? FinishedGoodsBatch.Status.AVAILABLE : FinishedGoodsBatch.Status.DEFECTIVE);
                 finishedGoodsRepo.save(f);
                 record.batchNumber(f.getBatchNumber()).productTypeId(f.getProductTypeId())
-                        .quantity(f.getAvailableQuantity()).unit(f.getUnit());
+                        .quantity(f.physicalBalance()).unit(f.getUnit());
             }
             case QcReleaseRecord.TargetType.RAW_MATERIAL_BATCH -> {
                 // 跨厂: 带 factoryId 查, 别厂批次与不存在一样 404, 一行不动

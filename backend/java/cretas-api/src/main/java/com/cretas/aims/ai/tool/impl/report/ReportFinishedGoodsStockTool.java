@@ -58,20 +58,87 @@ public class ReportFinishedGoodsStockTool extends AbstractBusinessTool {
     private static final class Totals {
         BigDecimal available = BigDecimal.ZERO;
         BigDecimal held = BigDecimal.ZERO;
+        BigDecimal pendingInspection = BigDecimal.ZERO;
+        BigDecimal frozen = BigDecimal.ZERO;
+        BigDecimal defective = BigDecimal.ZERO;
+        BigDecimal reserved = BigDecimal.ZERO;
         int availableCount;
         int heldCount;
-        void add(String status, BigDecimal quantity) {
+        int pendingInspectionCount;
+        int frozenCount;
+        int defectiveCount;
+        void add(String status, BigDecimal quantity, BigDecimal reservedQty) {
+            if (reservedQty != null && !Status.REVERSED.equals(status)) {
+                reserved = reserved.add(reservedQty);
+            }
             if (HELD.contains(status)) {
                 held = held.add(quantity);
                 heldCount++;
+                if (Status.PENDING_INSPECTION.equals(status)) {
+                    pendingInspection = pendingInspection.add(quantity);
+                    pendingInspectionCount++;
+                } else if (Status.FROZEN.equals(status)) {
+                    frozen = frozen.add(quantity);
+                    frozenCount++;
+                } else if (Status.DEFECTIVE.equals(status)) {
+                    defective = defective.add(quantity);
+                    defectiveCount++;
+                }
             } else if (Status.AVAILABLE.equals(status)) {
                 available = available.add(quantity);
                 availableCount++;
             }
         }
+        void addAll(Totals other) {
+            available = available.add(other.available);
+            availableCount += other.availableCount;
+            held = held.add(other.held);
+            heldCount += other.heldCount;
+            pendingInspection = pendingInspection.add(other.pendingInspection);
+            pendingInspectionCount += other.pendingInspectionCount;
+            frozen = frozen.add(other.frozen);
+            frozenCount += other.frozenCount;
+            defective = defective.add(other.defective);
+            defectiveCount += other.defectiveCount;
+            reserved = reserved.add(other.reserved);
+        }
         Map<String, Object> values() {
-            return Map.of("availableQuantity", available, "availableBatchCount", availableCount,
-                    "heldQuantity", held, "heldBatchCount", heldCount);
+            var map = new LinkedHashMap<String, Object>();
+            map.put("availableQuantity", available);
+            map.put("availableBatchCount", availableCount);
+            map.put("heldQuantity", held);
+            map.put("heldBatchCount", heldCount);
+            map.put("pendingInspectionQuantity", pendingInspection);
+            map.put("pendingInspectionBatchCount", pendingInspectionCount);
+            map.put("frozenQuantity", frozen);
+            map.put("frozenBatchCount", frozenCount);
+            map.put("defectiveQuantity", defective);
+            map.put("defectiveBatchCount", defectiveCount);
+            map.put("reservedQuantity", reserved);
+            return map;
+        }
+        String breakdownSuffix(String unit) {
+            if (heldCount == 0 && reserved.signum() == 0) return "";
+            String u = (unit == null || unit.isEmpty()) ? "" : " " + unit;
+            var parts = new ArrayList<String>();
+            if (pendingInspectionCount > 0) {
+                parts.add(InterfaceMessages.text("finishedStock.status.pending",
+                        pendingInspection.stripTrailingZeros().toPlainString(), u, pendingInspectionCount));
+            }
+            if (frozenCount > 0) {
+                parts.add(InterfaceMessages.text("finishedStock.status.frozen",
+                        frozen.stripTrailingZeros().toPlainString(), u, frozenCount));
+            }
+            if (defectiveCount > 0) {
+                parts.add(InterfaceMessages.text("finishedStock.status.defective",
+                        defective.stripTrailingZeros().toPlainString(), u, defectiveCount));
+            }
+            if (reserved.signum() > 0) {
+                parts.add(InterfaceMessages.text("finishedStock.status.reserved",
+                        reserved.stripTrailingZeros().toPlainString(), u));
+            }
+            String sep = "zh-CN".equals(com.cretas.aims.i18n.RequestLocaleContext.currentLanguage()) ? "，" : ", ";
+            return parts.isEmpty() ? "" : InterfaceMessages.text("finishedStock.breakdown", String.join(sep, parts));
         }
     }
 
@@ -81,9 +148,11 @@ public class ReportFinishedGoodsStockTool extends AbstractBusinessTool {
         final Map<String, Totals> byOwnership = new LinkedHashMap<>();
         Summary(String name) { this.name = name; }
         void add(FinishedGoodsBatch batch, BigDecimal quantity) {
-            total.add(batch.getStatus(), quantity);
+            BigDecimal reservedQty = Status.REVERSED.equals(batch.getStatus())
+                    ? BigDecimal.ZERO : batch.getReservedQuantity();
+            total.add(batch.getStatus(), quantity, reservedQty);
             String key = Objects.toString(batch.getOwnership(), "UNKNOWN");
-            byOwnership.computeIfAbsent(key, k -> new Totals()).add(batch.getStatus(), quantity);
+            byOwnership.computeIfAbsent(key, k -> new Totals()).add(batch.getStatus(), quantity, reservedQty);
         }
         Map<String, Object> render(Product product, String displayName, StringJoiner text) {
             var data = new LinkedHashMap<>(total.values());
@@ -95,7 +164,8 @@ public class ReportFinishedGoodsStockTool extends AbstractBusinessTool {
             data.put("byOwnership", split);
             text.add(InterfaceMessages.text("finishedStock.product", displayName,
                     total.available.stripTrailingZeros().toPlainString(), product.unit(), total.availableCount,
-                    total.held.stripTrailingZeros().toPlainString(), total.heldCount));
+                    total.held.stripTrailingZeros().toPlainString(), total.heldCount)
+                    + total.breakdownSuffix(product.unit()));
             if (total.available.signum() == 0 && total.held.signum() > 0) {
                 String hint = InterfaceMessages.text("finishedStock.release");
                 data.put("nextStep", hint);
@@ -180,6 +250,8 @@ public class ReportFinishedGoodsStockTool extends AbstractBusinessTool {
                 lot.put("batchNumber", batch.getBatchNumber());
                 lot.put("status", batch.getStatus());
                 lot.put("availableQuantity", quantity);
+                lot.put("reservedQuantity", batch.getReservedQuantity() == null ? BigDecimal.ZERO : batch.getReservedQuantity());
+                lot.put("physicalQuantity", batch.physicalBalance());
                 lot.put("negative", quantity.signum() < 0);
                 lot.put("zero", quantity.signum() == 0);
                 lot.put("unit", product.unit());
@@ -219,10 +291,7 @@ public class ReportFinishedGoodsStockTool extends AbstractBusinessTool {
             String displayName = displayProductName(product, summary.name, resolvedNames);
             summaries.add(summary.render(product, displayName, text));
             Totals unitTotal = totalsByUnit.computeIfAbsent(Objects.toString(product.unit(), ""), k -> new Totals());
-            unitTotal.available = unitTotal.available.add(summary.total.available);
-            unitTotal.availableCount += summary.total.availableCount;
-            unitTotal.held = unitTotal.held.add(summary.total.held);
-            unitTotal.heldCount += summary.total.heldCount;
+            unitTotal.addAll(summary.total);
         });
         var unitSummary = new LinkedHashMap<String, Object>();
         if (!totalsByUnit.isEmpty()) {

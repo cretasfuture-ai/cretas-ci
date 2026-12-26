@@ -8,6 +8,8 @@ import com.cretas.aims.entity.Notification;
 import com.cretas.aims.entity.enums.NotificationType;
 import com.cretas.aims.exception.AuthorizationException;
 import com.cretas.aims.exception.ResourceNotFoundException;
+import com.cretas.aims.i18n.ErrorMessages;
+import com.cretas.aims.i18n.NotificationReadLocalizer;
 import com.cretas.aims.repository.NotificationRepository;
 import com.cretas.aims.repository.UserRepository;
 import com.cretas.aims.security.NotificationAmountMask;
@@ -54,7 +56,8 @@ public class NotificationController {
     private PriceVisibility priceVisibility;
 
     private List<Notification> forViewer(String factoryId, List<Notification> rows) {
-        return NotificationAmountMask.forViewer(factoryId, rows, userRepository, priceVisibility);
+        return NotificationReadLocalizer.localize(
+                NotificationAmountMask.forViewer(factoryId, rows, userRepository, priceVisibility));
     }
 
     public NotificationController(NotificationRepository notificationRepository,
@@ -92,7 +95,7 @@ public class NotificationController {
 
     private static AuthenticatedActor requireActor() {
         return AuthenticatedActor.fromCurrentExecution()
-                .orElseThrow(() -> new AuthorizationException("未识别登录身份，不能访问通知"));
+                .orElseThrow(() -> new AuthorizationException(ErrorMessages.text("notification.authRequired")));
     }
 
     private static boolean isFactoryUser(AuthenticatedActor actor) {
@@ -109,10 +112,10 @@ public class NotificationController {
             return requestedUserId;
         }
         if (factoryId == null || !factoryId.equals(actor.factoryId())) {
-            throw new AuthorizationException("无权访问其他工厂的通知");
+            throw new AuthorizationException(ErrorMessages.text("notification.otherFactoryDenied"));
         }
         if (requestedUserId != null && !requestedUserId.equals(actor.id())) {
-            throw new AuthorizationException("只能查看本人的通知");
+            throw new AuthorizationException(ErrorMessages.text("notification.selfOnly"));
         }
         return actor.id();
     }
@@ -126,12 +129,14 @@ public class NotificationController {
         // 工厂用户先核工厂 (resolveUserScope 对别厂直接 403), 再查库, 不给跨厂探测留 404/403 差异
         Long self = isFactoryUser(actor) ? resolveUserScope(factoryId, null) : null;
         Notification notification = notificationRepository.findByFactoryIdAndId(factoryId, id)
-                .orElseThrow(() -> new ResourceNotFoundException("通知不存在: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ErrorMessages.text("notification.notFound", "id", String.valueOf(id))));
         if (!isFactoryUser(actor)) {
             return notification;
         }
         if (!visibleToUser(notification, self, roleCodeOf(factoryId, self))) {
-            throw new ResourceNotFoundException("通知不存在: " + id);
+            throw new ResourceNotFoundException(
+                    ErrorMessages.text("notification.notFound", "id", String.valueOf(id)));
         }
         return notification;
     }

@@ -332,7 +332,8 @@ public class QcReleaseService {
                         .orElseThrow(() -> notFound("成品批次"));
                 boolean recalled = finishedGoodsRecallGuard != null && finishedGoodsRecallGuard.hasRecallRecord(f);
                 if (!FinishedGoodsBatch.Status.PENDING_INSPECTION.equals(f.getStatus())) {
-                    if (release && recalled) {
+                    if (release && recalled && (FinishedGoodsBatch.Status.FROZEN.equals(f.getStatus())
+                            || FinishedGoodsBatch.Status.DEFECTIVE.equals(f.getStatus()))) {
                         throw new BusinessException(409, "成品批次 " + f.getBatchNumber()
                                 + " 关联召回，当前处于冻结/隔离状态，不能放行")
                                 .withCode(CODE_BLOCKED_BY_RECALL)

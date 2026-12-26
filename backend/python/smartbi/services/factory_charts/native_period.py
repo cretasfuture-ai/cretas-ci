@@ -19,7 +19,8 @@ import pandas as pd
 from common.smartbi_analysis_cache import fingerprint
 from smartbi.services import external_production as snapshots
 from .relative_period import (
-    FOREIGN_PERIOD, FOREIGN_PERIOD_WORDS, FOREIGN_RECENT, LAST_WEEK, THIS_WEEK, rolling_day_bounds, week_bounds,
+    FOREIGN_PERIOD, FOREIGN_PERIOD_WORDS, FOREIGN_RECENT, LAST_WEEK, NUMBERED_WEEK, THIS_WEEK,
+    rolling_day_bounds, week_bounds,
 )
 
 WINDOW_KEY = "dayWindow"
@@ -218,7 +219,7 @@ _OBJECT_ALIASES = {
 
 
 def business_objects(question: str) -> set[str]:
-    from .conversation import _joint_axes
+    from .conversation import _joint_axes, is_joint_intent
 
     objects = _joint_axes(question) & (_OBJECT_SOURCES.keys() - {"production"})
     objects.update(name for name, pattern in _OBJECT_ALIASES.items() if pattern.search(question))
@@ -226,7 +227,10 @@ def business_objects(question: str) -> set[str]:
         objects.add("inbound")
     if _OUTBOUND.search(question):
         objects.add("outbound")
-    if stock_topic(question) and not _STOCK_FLOW.search(question):
+    if _STOCK_FLOW.search(question):
+        if not is_joint_intent(question):
+            objects.discard("inventory")
+    elif stock_topic(question):
         objects.add("inventory")
     if objects == {"inventory"} and production_question(question):
         objects.add("production")
@@ -421,8 +425,8 @@ def selected_quarter_spans(question: str, start_month: int, end_month: int) -> l
 def unconsumed_period(question: str, consumed: Iterable[tuple[int, int]], *, bounded: bool) -> str | None:
     """Return the original unparsed slice of a period, using parser offsets."""
     spans = list(consumed) if bounded else []
-    patterns = (_PERIOD_PHRASE, _SHORT_DATE_RANGE, _QUARTER, _UNSUPPORTED, _RECENT, FOREIGN_RECENT, FOREIGN_PERIOD, _TOKEN,
-                YEAR, LEGACY_RELATIVE, _CALENDAR_DATE)
+    patterns = (_PERIOD_PHRASE, _SHORT_DATE_RANGE, _QUARTER, _UNSUPPORTED, NUMBERED_WEEK, _RECENT,
+                FOREIGN_RECENT, FOREIGN_PERIOD, _TOKEN, YEAR, LEGACY_RELATIVE, _CALENDAR_DATE)
     candidates = sorted((match for pattern in patterns for match in pattern.finditer(question)),
                         key=lambda match: (match.start(), -len(match[0])))
     for match in candidates:
@@ -530,6 +534,9 @@ def resolve(question: str, scope: Mapping[str, Any], today: Optional[date] = Non
     unsupported = _UNSUPPORTED.search(remaining)
     if unsupported:
         return dict(scope), _unsupported_message(unsupported.group(0))
+    numbered_week = NUMBERED_WEEK.search(_RECENT.sub(" ", remaining))
+    if numbered_week:
+        return dict(scope), _unsupported_message(numbered_week.group(0))
     tokens, recent = _ours(remaining, source)
     if ranges:
         if len(ranges) != 1 or tokens or recent:

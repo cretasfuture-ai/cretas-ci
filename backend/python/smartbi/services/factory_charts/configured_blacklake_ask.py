@@ -60,7 +60,8 @@ _PERIOD_WORDS = re.compile(
     r"oggi|ieri|domani|giorn[io]|settiman[ae]|mes[ei]|ann[io]|trimestr[ei]|dat[ae]|period[io]|"
     r"ultim[oaie]|scors[oaie]|prossim[oaie]|lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica|q[1-4]|[ymqwhd]td|lately|recent(?:ly)?|so far|to date|all.?time|"
     r"annual(?:ly)?|monthly|weekly|daily|"
-    r"fin qui|finora|inizio anno|recente(?:mente)?|annuale|mensile|settimanale|giornalier[oa])\b", re.I,
+    r"fin qui|finora|inizio anno|recente(?:mente)?|annuale|mensile|settimanale|giornalier[oa])\b"
+    r"|" + relative_period.NUMBERED_WEEK.pattern, re.I,
 )
 _MONTH_NAME = re.compile(
     r"(?<!\w)(?!may\b)" + blacklake_ask._RANGE_MONTH
@@ -289,7 +290,9 @@ def _period(
     if production:
         recent_days.extend(7 for _ in _ROLLING_WEEK.finditer(remaining))
         remaining = _ROLLING_WEEK.sub(" ", remaining)
-    if _UNSUPPORTED_DATE.search(remaining) or blacklake_ask.has_day_range(_ISO_DATE.sub(" ", remaining)):
+    if (_UNSUPPORTED_DATE.search(remaining)
+            or relative_period.NUMBERED_WEEK.search(remaining)
+            or blacklake_ask.has_day_range(_ISO_DATE.sub(" ", remaining))):
         raise ValueError(tr("请用上周、本周或 YYYY-MM-DD 日期范围提问",
                             "Ask about last week, this week or a YYYY-MM-DD date range",
                             "Indica la settimana scorsa, questa settimana o un intervallo di date YYYY-MM-DD"))

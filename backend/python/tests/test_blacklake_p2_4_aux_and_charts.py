@@ -282,3 +282,60 @@ async def test_bi_meta_unit_options_and_executive_option_features():
     assert wide is not None
     assert "dataZoom" in wide["option"]
     assert any(z["type"] == "slider" for z in wide["option"]["dataZoom"])
+
+
+@pytest.mark.asyncio
+async def test_publish_sql_uses_contiguous_param_placeholders():
+    import json
+    import re
+    from datetime import datetime, timezone
+
+    class FakeConn:
+        def __init__(self):
+            self.many_calls = []
+            self.exec_calls = []
+
+        async def fetchrow(self, _sql, *_args):
+            return None
+
+        async def execute(self, sql, *args):
+            self.exec_calls.append((sql, args))
+
+        async def executemany(self, sql, rows):
+            self.many_calls.append((sql, list(rows)))
+
+    now = datetime(2026, 12, 26, 0, 17, tzinfo=timezone.utc)
+    cases = [
+        (
+            "purchase_requirement",
+            [{
+                "reqCode": "PR1:1", "createdDate": "2026-12-22", "productCode": "M1",
+                "approveStatus": "1", "lackStatus": "shortage", "reqQty": "500", "lackQty": "10",
+            }],
+        ),
+        (
+            "bom_item",
+            [{
+                "bomId": "B1", "updatedDate": "2026-12-22", "parentProductCode": "P1",
+                "childProductCode": "M1", "unitQty": "2.5",
+            }],
+        ),
+    ]
+    for dataset, payload in cases:
+        conn = FakeConn()
+        snap = {
+            "id": 100,
+            "dataset": dataset,
+            "collected_at": now,
+            "payload": json.dumps(payload),
+            "row_count": len(payload),
+        }
+        await etl._publish(conn, "LIUSHANMEN", snap)
+        assert len(conn.many_calls) == 1
+        sql, rows = conn.many_calls[0]
+        assert len(rows) == 1
+        arity = len(rows[0])
+        _, _, cols, _ = etl._SPECS[dataset]
+        assert arity == 1 + len(cols) + 2
+        placeholders = sorted({int(m) for m in re.findall(r"\$(\d+)", sql)})
+        assert placeholders == list(range(1, arity + 1)), f"{dataset}: {placeholders} vs 1..{arity}"

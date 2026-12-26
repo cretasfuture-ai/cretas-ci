@@ -538,7 +538,7 @@ async def _publish(conn: asyncpg.Connection, factory: str, snapshot: asyncpg.Rec
             factory,
         )
     if data_rows:
-        params = ", ".join(f"${i}" for i in range(3, len(all_cols) + 3))
+        params = ", ".join(f"${i}" for i in range(2, len(all_cols) + 2))
         if dataset in _REPLACE_DATASETS:
             sql = f"INSERT INTO {table} (factory_id, source_system, {', '.join(all_cols)}) VALUES ($1, 'blacklake', {params})"
         else:

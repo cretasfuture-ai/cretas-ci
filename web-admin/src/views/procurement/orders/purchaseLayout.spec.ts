@@ -31,4 +31,9 @@ describe('purchase order table layout', () => {
     expect(compiled.code).toContain('.page-wrapper[data-v-order] .purchase-table th button');
     expect(compiled.code).toContain('background-color: var(--cs-surface)');
   });
+
+  it('widens the B039 cost allocation modal so the landed unit cost column is not clipped', () => {
+    const detailSource = readFileSync(resolve('src/views/procurement/orders/detail.vue'), 'utf8');
+    expect(detailSource).toContain("content: 'max-w-[1160px] w-[94vw]'");
+  });
 });

@@ -64,6 +64,7 @@
   "errors.unit_conversion_failed": "原料 BOM 单位与库存单位无法换算，无法校验库存",
   "errors.unit_conversion_hint": "请核对该原料 BOM 配方单位与入库称重单位是否同一计量维度",
   "errors.unit_conversion_title": "原料单位无法换算",
+  "errors.unit_conversion_admin_hint": "(需要仓库管理权限配置, 请联系管理员)",
   "errors.review_units": "去核对单位配置",
   "errors.network": "网络请求失败,请检查网络连接"
 }

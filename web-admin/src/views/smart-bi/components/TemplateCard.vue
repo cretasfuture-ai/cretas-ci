@@ -83,6 +83,7 @@ import type { ECharts } from 'echarts';
 import type { AnalysisResultItem } from '@/api/smartbi/analysisResults';
 import { visibleKpiEntries, localizeKpiKey } from './templateKpis';
 import { usePermissionStore } from '@/store/modules/permission';
+import { useAuthStore } from '@/store/modules/auth';
 import { i18n } from '@/i18n';
 import { useT } from '@/i18n-pilot/useT';
 import { formatLocalizedNumber } from '@/utils/format-number';
@@ -109,7 +110,9 @@ defineEmits<{
 const { t, zh } = useT();
 const locale = i18n.global.locale;
 const permissionStore = usePermissionStore();
+const authStore = useAuthStore();
 const canViewPrice = computed(() => permissionStore.canViewPrice);
+const isRestaurantTenant = computed(() => authStore.factoryType === 'RESTAURANT');
 
 const chartRef = ref<HTMLElement>();
 let chartInstance: ECharts | null = null;
@@ -239,7 +242,9 @@ const kpis = computed(() => {
         : CURRENCY_KEY_RE.test(key) && (!storedUnit || storedUnit === '元') ? '元' : '';
       const formatted = formatKpiValue(value, key, unit);
       return {
-        label: localizeKpiKey(key),
+        label: (key === 'storeCount' || key === 'store_count') && !isRestaurantTenant.value
+          ? t('smartbi.dashboard.kpi.outlets')
+          : localizeKpiKey(key),
         value: formatted.text,
         isLongText: formatted.isLong,
       };

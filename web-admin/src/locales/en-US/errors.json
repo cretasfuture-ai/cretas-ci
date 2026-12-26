@@ -64,6 +64,7 @@
   "errors.unit_conversion_failed": "Stock cannot be checked because the recipe and inventory units cannot be converted.",
   "errors.unit_conversion_hint": "Check that the recipe unit and the unit used to weigh incoming stock measure the same quantity type.",
   "errors.unit_conversion_title": "Material units cannot be converted",
+  "errors.unit_conversion_admin_hint": "(Warehouse management permission is required. Please contact an administrator.)",
   "errors.review_units": "Review unit settings",
   "errors.network": "Network request failed. Check your connection."
 }

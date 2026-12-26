@@ -98,7 +98,9 @@ export const TableAdapter = defineComponent({
         const tooltip = column.showOverflowTooltip ?? node.props?.['show-overflow-tooltip'];
         const cellSlot = (node.children as Slots | null)?.default;
         const headerSlot = (node.children as Slots | null)?.header;
-        const id = `column-${String(node.key ?? index)}`;
+        // Sibling v-if columns get compiler-assigned numeric keys (0, 1, 2...) which
+        // collide with unconditional columns falling back to their slot index.
+        const id = `column-${index}`;
         const pinned = column.fixed !== undefined && column.fixed !== false;
         if (pinned) {
           pinning[column.fixed === 'right' ? 'right' : 'left'].push(id);

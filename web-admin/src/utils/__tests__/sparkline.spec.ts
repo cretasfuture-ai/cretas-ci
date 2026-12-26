@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sparklinePath, sparklineSVG } from '../sparkline';
+import { downsampleSparkline, sparklinePath, sparklineSVG } from '../sparkline';
 
 describe('sparklinePath', () => {
   it('draws a single segment for complete data', () => {
@@ -30,5 +30,20 @@ describe('sparklineSVG', () => {
     expect(svg).not.toContain('NaN');
     const line = /<path d="(M [^"]+)" fill="none"/.exec(svg)?.[1] ?? '';
     expect(line.match(/[ML] /g)).toHaveLength(2);
+  });
+});
+
+describe('downsampleSparkline', () => {
+  it('bucket-averages dense series to maxPoints so mini sparklines remain legible', () => {
+    const dense = Array.from({ length: 120 }, (_, i) => (i % 2 === 0 ? 100 : 10));
+    const sampled = downsampleSparkline(dense, 18);
+    expect(sampled).toHaveLength(18);
+    expect(sampled.every(v => Number.isFinite(v) && v >= 40 && v <= 70)).toBe(true);
+    const d = sparklinePath(sampled);
+    expect(d.match(/[ML] /g)).toHaveLength(18);
+  });
+
+  it('preserves short series unchanged and strips null gaps', () => {
+    expect(downsampleSparkline([10, null, 20, 30], 18)).toEqual([10, 20, 30]);
   });
 });

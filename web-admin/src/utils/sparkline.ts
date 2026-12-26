@@ -9,6 +9,32 @@ export type SparklineValue = number | null | undefined;
 const isValue = (v: SparklineValue): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /**
+ * Bucket-average a numeric series to at most `maxPoints` points so tiny KPI
+ * sparklines (e.g. 60x22px) stay readable instead of turning into a dense blob.
+ */
+export function downsampleSparkline(
+  rawData: SparklineValue[],
+  maxPoints = 18,
+): number[] {
+  const values = (rawData || []).filter(isValue);
+  if (maxPoints < 2 || values.length <= maxPoints) return values;
+  const result: number[] = [];
+  const bucketSize = values.length / maxPoints;
+  for (let i = 0; i < maxPoints; i++) {
+    const start = Math.floor(i * bucketSize);
+    const end = i === maxPoints - 1 ? values.length : Math.floor((i + 1) * bucketSize);
+    let sum = 0;
+    let count = 0;
+    for (let j = start; j < end; j++) {
+      sum += values[j];
+      count++;
+    }
+    if (count > 0) result.push(sum / count);
+  }
+  return result;
+}
+
+/**
  * Generate an SVG path string for a sparkline from a numeric data array.
  * Missing values leave a gap in the line (never drawn as 0).
  * Returns an empty string if fewer than 2 real data points are provided.

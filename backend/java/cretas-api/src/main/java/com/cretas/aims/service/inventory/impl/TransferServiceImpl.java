@@ -2698,12 +2698,16 @@ public class TransferServiceImpl implements TransferService {
                 });
             }
             batch.setProductionDate(LocalDate.now());
-            // B325: 来源成品在途期间已关联召回 ⇒ 调入数量进不合格 (DEFECTIVE), 不进可售/可预留/FEFO。
+            // B325/B354: 来源成品在途期间已关联召回或已冻结 ⇒ 调入数量进不合格 (DEFECTIVE), 不进可售/可预留/FEFO。
             // 之后报损扣空再盘盈时, 召回判断经调拨明细的 targetBatchId 回到来源批认出它 (见 FinishedGoodsRecallGuard)。
-            boolean recalledSource = recalledTransferSource(sourceFactoryId, item, sourceAllocations);
-            batch.setStatus(recalledSource ? FinishedGoodsBatch.Status.DEFECTIVE : FinishedGoodsBatch.Status.AVAILABLE);
-            if (recalledSource) {
+            SourceHoldReason sourceHold = recalledTransferSource(sourceFactoryId, item, sourceAllocations);
+            batch.setStatus(sourceHold != SourceHoldReason.NONE
+                    ? FinishedGoodsBatch.Status.DEFECTIVE : FinishedGoodsBatch.Status.AVAILABLE);
+            if (sourceHold == SourceHoldReason.RECALLED) {
                 batch.setRemark("来源成品批已关联召回，调入后按召回货隔离（调拨单 "
+                        + (item.getTransfer() != null ? item.getTransfer().getTransferNumber() : item.getTransferId()) + "）");
+            } else if (sourceHold == SourceHoldReason.FROZEN) {
+                batch.setRemark("来源成品批在途期间已冻结，调入后按隔离货处理（调拨单 "
                         + (item.getTransfer() != null ? item.getTransfer().getTransferNumber() : item.getTransferId()) + "）");
             }
             batch.setCreatedBy(userId);
@@ -2717,12 +2721,14 @@ public class TransferServiceImpl implements TransferService {
         }
     }
 
+    private enum SourceHoldReason { NONE, RECALLED, FROZEN }
+
     /**
-     * B325: 调入成品的来源批 (实际发运的各批, 没有发运明细时取明细行记下的首批) 是否已关联召回。
+     * B325/B354: 调入成品的来源批 (实际发运的各批, 没有发运明细时取明细行记下的首批) 是否已关联召回或在途冻结。
      * 来源行按 id 顺序加写锁后再判, 与召回发起对成品行加锁再写关联的顺序一致。
      */
-    private boolean recalledTransferSource(String sourceFactoryId, InternalTransferItem item,
-                                           List<TransferSourceAllocation> allocations) {
+    private SourceHoldReason recalledTransferSource(String sourceFactoryId, InternalTransferItem item,
+                                                      List<TransferSourceAllocation> allocations) {
         java.util.TreeSet<String> sourceIds = new java.util.TreeSet<>();
         if (allocations != null) {
             allocations.stream().map(TransferSourceAllocation::sourceBatchId)
@@ -2732,17 +2738,23 @@ public class TransferServiceImpl implements TransferService {
             sourceIds.add(item.getSourceBatchId());
         }
         if (sourceIds.isEmpty()) {
-            return false;
+            return SourceHoldReason.NONE;
         }
-        boolean recalled = false;
+        SourceHoldReason reason = SourceHoldReason.NONE;
         for (String sourceId : sourceIds) {
             Optional<FinishedGoodsBatch> source =
                     finishedGoodsBatchRepository.findByIdAndFactoryIdForUpdate(sourceId, sourceFactoryId);
-            if (source.isPresent() && finishedGoodsRecallGuard.hasRecallRecord(source.get())) {
-                recalled = true;
+            if (source.isPresent()) {
+                FinishedGoodsBatch src = source.get();
+                if (finishedGoodsRecallGuard != null && finishedGoodsRecallGuard.hasRecallRecord(src)) {
+                    reason = SourceHoldReason.RECALLED;
+                } else if (reason == SourceHoldReason.NONE
+                        && FinishedGoodsBatch.Status.FROZEN.equals(src.getStatus())) {
+                    reason = SourceHoldReason.FROZEN;
+                }
             }
         }
-        return recalled;
+        return reason;
     }
 
     private boolean hasCommonFinishedGoodsPackaging(FinishedGoodsBatch source,

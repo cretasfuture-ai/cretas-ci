@@ -2,6 +2,7 @@ package com.cretas.aims.service.bom;
 
 import com.cretas.aims.entity.ProductType;
 import com.cretas.aims.exception.BusinessException;
+import com.cretas.aims.i18n.ErrorMessages;
 
 import java.math.BigDecimal;
 
@@ -29,8 +30,8 @@ public final class BomProductOutputMetadata {
         String netContentUnit = product.getNetContentUnit() != null
                 ? product.getNetContentUnit() : (product.getGramsPerUnit() == null ? null : "g");
         if (netContent == null || netContent.compareTo(BigDecimal.ZERO) <= 0 || netContentUnit == null) {
-            throw error("SKU 未配置有效净含量，不能创建或激活 BOM", "BOM_SKU_NET_CONTENT_REQUIRED",
-                    "请先在产品档案中填写大于 0 的净含量及单位", "netContentQuantity");
+            throw error(ErrorMessages.text("bom.skuNetContentRequired"), "BOM_SKU_NET_CONTENT_REQUIRED",
+                    ErrorMessages.text("bom.skuNetContentRequiredHint"), "netContentQuantity");
         }
     }
 

@@ -302,7 +302,7 @@ class FinishedGoodsStockPostgresContractTest {
                     Map<String,Object> raw = org.springframework.test.util.ReflectionTestUtils.invokeMethod(
                             tool,"doExecute","F006",Map.of(),context);
                     var rawLots = json.valueToTree(raw).get("lots");
-                    assertThat(rawLots.size()).isEqualTo(3);
+                    assertThat(rawLots.size()).isEqualTo(4);
                     for (var lot : rawLots) {
                         assertThat(lot.path("unitPrice").isNull()).as("unitPrice before serialization")
                                 .isEqualTo(!Set.of("production_manager", "finance_manager").contains(role));

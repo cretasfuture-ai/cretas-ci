@@ -235,4 +235,91 @@ class NotificationReadLocalizationContractTest {
                 .andExpect(jsonPath("$.data.content[2].content").value(
                         "Shortage analysis for sales order SO-9210 failed, please investigate: Questo SKU non ha un contenuto netto valido configurato; impossibile creare o attivare una distinta base."));
     }
+
+    @Test
+    void localizesWave5BomActiveRecipeWorkflowBomParameterizedBomAndMetricAlertBodies() throws Exception {
+        Notification activeRecipe = notice(9209L,
+                "缺料分析失败",
+                "销售单 SO-9209 缺料分析异常, 请排查: 产品尚无已激活的新版 BOM 配方: PT-1");
+        Notification workflowBom = notice(9211L,
+                "缺料分析失败",
+                "销售单 SO-9211 缺料分析异常, 请排查: 成品产出 Cell cell-fg-1 尚未配置并激活新版 BOM 配方: SKU-1");
+        Notification outputMissing = notice(9212L,
+                "缺料分析失败",
+                "销售单 SO-9212 缺料分析异常, 请排查: 产出「卤猪蹄」缺少生效配方");
+        Notification metricAlert = notice(9220L,
+                "[警告] 良率下降",
+                "良率当前值 68.50 低于阈值 80.00");
+        Notification deviationAlert = notice(9221L,
+                "[严重] 成本飙升",
+                "单位成本当前值 25.00 高于基线 20.00，偏差 25.0%（阈值 15.0%）");
+        Notification anomalyAlert = notice(9222L,
+                "[提示] 生产异常",
+                "未知指标异常: 当前值 9.00");
+
+        when(notificationRepository.findForUserUnreadFirst(eq(FACTORY), eq(USER_ID), anyString(), any()))
+                .thenReturn(new PageImpl<>(List.of(activeRecipe, workflowBom, outputMissing, metricAlert, deviationAlert, anomalyAlert)));
+
+        // zh-CN untouched
+        mvc.perform(get("/api/mobile/{factoryId}/notifications", FACTORY)
+                        .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE, actor)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "zh-CN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].content").value("销售单 SO-9209 缺料分析异常, 请排查: 产品尚无已激活的新版 BOM 配方: PT-1"))
+                .andExpect(jsonPath("$.data.content[1].content").value("销售单 SO-9211 缺料分析异常, 请排查: 成品产出 Cell cell-fg-1 尚未配置并激活新版 BOM 配方: SKU-1"))
+                .andExpect(jsonPath("$.data.content[2].content").value("销售单 SO-9212 缺料分析异常, 请排查: 产出「卤猪蹄」缺少生效配方"))
+                .andExpect(jsonPath("$.data.content[3].content").value("良率当前值 68.50 低于阈值 80.00"))
+                .andExpect(jsonPath("$.data.content[4].content").value("单位成本当前值 25.00 高于基线 20.00，偏差 25.0%（阈值 15.0%）"))
+                .andExpect(jsonPath("$.data.content[5].content").value("未知指标异常: 当前值 9.00"));
+
+        // en-US localized
+        mvc.perform(get("/api/mobile/{factoryId}/notifications", FACTORY)
+                        .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE, actor)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "en-US"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].content").value(
+                        "Shortage analysis for sales order SO-9209 failed, please investigate: No active new-version BOM recipe exists for this product: PT-1"))
+                .andExpect(jsonPath("$.data.content[1].content").value(
+                        "Shortage analysis for sales order SO-9211 failed, please investigate: Finished output Cell cell-fg-1 does not have an active new-version BOM recipe configured: SKU-1"))
+                .andExpect(jsonPath("$.data.content[2].content").value(
+                        "Shortage analysis for sales order SO-9212 failed, please investigate: Output “卤猪蹄” has no active recipe."))
+                .andExpect(jsonPath("$.data.content[3].content").value(
+                        "Yield rate current value 68.50 is below threshold 80.00"))
+                .andExpect(jsonPath("$.data.content[4].content").value(
+                        "Unit cost current value 25.00 is above baseline 20.00, deviation 25.0% (threshold 15.0%)"))
+                .andExpect(jsonPath("$.data.content[5].content").value(
+                        "Unknown metric anomaly: current value 9.00"));
+
+        // it-IT localized
+        mvc.perform(get("/api/mobile/{factoryId}/notifications", FACTORY)
+                        .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE, actor)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "it-IT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].content").value(
+                        "L'analisi della carenza per l'ordine di vendita SO-9209 è fallita, verificare: Nessuna distinta base attiva disponibile per questo prodotto: PT-1"))
+                .andExpect(jsonPath("$.data.content[1].content").value(
+                        "L'analisi della carenza per l'ordine di vendita SO-9211 è fallita, verificare: Il nodo di prodotto finito Cell cell-fg-1 non ha ancora una distinta base attiva configurata: SKU-1"))
+                .andExpect(jsonPath("$.data.content[2].content").value(
+                        "L'analisi della carenza per l'ordine di vendita SO-9212 è fallita, verificare: Il prodotto in uscita «卤猪蹄» non ha una ricetta attiva."))
+                .andExpect(jsonPath("$.data.content[3].content").value(
+                        "Tasso di resa: valore attuale 68.50 inferiore alla soglia 80.00"))
+                .andExpect(jsonPath("$.data.content[4].content").value(
+                        "Costo unitario: valore attuale 25.00 superiore al valore di riferimento 20.00, scostamento 25.0% (soglia 15.0%)"))
+                .andExpect(jsonPath("$.data.content[5].content").value(
+                        "Anomalia Metrica sconosciuta: valore attuale 9.00"));
+    }
+
+    @Test
+    void localizesBomExpansionExceptionMessageUnderAcceptLanguageContext() {
+        assertThat(ErrorMessages.textIn("zh-CN", "bom.activeRecipeRequired"))
+                .isEqualTo("产品尚无已激活的新版 BOM 配方");
+        assertThat(ErrorMessages.textIn("en-US", "bom.activeRecipeRequired"))
+                .isEqualTo("No active new-version BOM recipe exists for this product");
+        assertThat(ErrorMessages.textIn("it-IT", "bom.activeRecipeRequired"))
+                .isEqualTo("Nessuna distinta base attiva disponibile per questo prodotto");
+        assertThat(ErrorMessages.textIn("en-US", "bom.workflowBomRequired", "node", "cell-fg-1"))
+                .isEqualTo("Finished output Cell cell-fg-1 does not have an active new-version BOM recipe configured");
+        assertThat(ErrorMessages.textIn("it-IT", "bom.workflowBomRequired", "node", "cell-fg-1"))
+                .isEqualTo("Il nodo di prodotto finito Cell cell-fg-1 non ha ancora una distinta base attiva configurata");
+    }
 }

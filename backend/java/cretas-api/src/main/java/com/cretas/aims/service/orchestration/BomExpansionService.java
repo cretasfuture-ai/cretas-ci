@@ -82,9 +82,9 @@ public class BomExpansionService {
         List<BomRecipeItem> recipeItems =
                 bomRecipeItemRepository.findCurrentByProduct(factoryId, productTypeId);
         if (recipeItems.isEmpty()) {
-            throw new BusinessException(409, "产品尚无已激活的新版 BOM 配方: " + productTypeId)
+            throw new BusinessException(409, ErrorMessages.text("bom.activeRecipeRequired") + ": " + productTypeId)
                     .withCode("BOM_ACTIVE_RECIPE_REQUIRED")
-                    .withHint("请先创建至少一条配方明细并激活 BOM，再进入生产或领料")
+                    .withHint(ErrorMessages.text("bom.activeRecipeRequiredHint"))
                     .withSeverity("BLOCKING");
         }
         log.info("[BOM-EXPANSION] using bom_recipe_items for factoryId={}, productTypeId={}, items={}",

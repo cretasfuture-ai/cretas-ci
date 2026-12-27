@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch, type ComponentPublicInstance } from 'vue';
 import request from '@/api/request';
 import { useT } from '@/i18n-pilot/useT';
 import { setFactoryLocale } from '@/i18n/preferences';
@@ -37,8 +37,38 @@ const input = ref('');
 const message = ref('');
 const card = ref<Preview>();
 const receipt = ref<Readback & { contract: Contract }>();
+const launcherRef = ref<ComponentPublicInstance | HTMLElement | null>(null);
 const launcherPosition = ref<{ left: number; top: number }>();
 const dragState = ref<{ pointerId: number; startX: number; startY: number; left: number; top: number; moved: boolean }>();
+let launcherResizeObserver: ResizeObserver | undefined;
+let observedLayoutEl: HTMLElement | null = null;
+
+function clearLauncherWidthVar(): void {
+  observedLayoutEl?.style.removeProperty('--config-assistant-launch-width');
+  observedLayoutEl = null;
+}
+
+watch(launcherRef, (instance) => {
+  launcherResizeObserver?.disconnect();
+  launcherResizeObserver = undefined;
+  clearLauncherWidthVar();
+  const raw = instance instanceof HTMLElement
+    ? instance
+    : (instance?.$el instanceof HTMLElement ? instance.$el : null);
+  if (!raw) return;
+  const layout = raw.closest('.app-layout');
+  if (!(layout instanceof HTMLElement)) return;
+  observedLayoutEl = layout;
+  const syncWidth = () => {
+    const width = Math.ceil(raw.getBoundingClientRect().width || raw.offsetWidth || 0);
+    if (width > 0) layout.style.setProperty('--config-assistant-launch-width', `${width}px`);
+  };
+  syncWidth();
+  if (typeof ResizeObserver !== 'undefined') {
+    launcherResizeObserver = new ResizeObserver(syncWidth);
+    launcherResizeObserver.observe(raw);
+  }
+}, { flush: 'post' });
 
 const launcherStyle = computed(() => launcherPosition.value
   ? { left: `${launcherPosition.value.left}px`, top: `${launcherPosition.value.top}px`, right: 'auto', bottom: 'auto' }
@@ -120,6 +150,9 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => {
   abort.abort();
+  launcherResizeObserver?.disconnect();
+  launcherResizeObserver = undefined;
+  clearLauncherWidthVar();
   window.removeEventListener(FACTORY_CONFIG_HANDOFF_EVENT, receiveHandoff);
   clearFactoryConfigAvailability(props.factoryId);
 });
@@ -235,7 +268,7 @@ function displayLabel(label: string, contract: Contract | undefined): string {
 
 <template>
   <template v-if="enabled">
-    <el-button class="config-assistant-launch" type="primary" :style="launcherStyle"
+    <el-button ref="launcherRef" class="config-assistant-launch" type="primary" :style="launcherStyle"
       :aria-label="t('common.factoryConfigAssistant.title')"
       :title="t('common.factoryConfigAssistant.dragHint')"
       @click="openLauncher" @pointerdown="startLauncherDrag" @pointermove="moveLauncher"

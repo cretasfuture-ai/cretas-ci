@@ -4094,5 +4094,18 @@
   "production.workflow_ui.special_opt_defective_title": "Defective item",
   "production.workflow_ui.special_opt_defective_desc": "Items rejected during inspection pending review. Included in production reporting and stored normally; return via rework once cleared.",
   "production.workflow_ui.special_opt_rework_title": "Rework output quantity",
-  "production.workflow_ui.special_opt_rework_desc": "Reviewed semi-finished items returning to later batches. Configure target production steps and ratios."
+  "production.workflow_ui.special_opt_rework_desc": "Reviewed semi-finished items returning to later batches. Configure target production steps and ratios.",
+  "production.workflow_ai.chat_label": "AI Chat",
+  "production.workflow_ai.open_history": "Open AI chat history",
+  "production.workflow_ui.pending_raw_sku": "Unbound raw material SKU",
+  "production.workflow_ui.cell_mark_raw": "RM",
+  "production.work_processes_index.status_enabled": "Enabled",
+  "production.work_processes_index.status_disabled": "Disabled",
+  "production.work_processes_index.category_preprocess": "Pre-processing",
+  "production.work_processes_index.category_pre_treatment": "Pre-treatment",
+  "production.work_processes_index.category_processing": "Processing",
+  "production.work_processes_index.category_cooking": "Cooking",
+  "production.work_processes_index.category_injection": "Injection",
+  "production.work_processes_index.category_seasoning": "Seasoning",
+  "production.work_processes_index.category_packaging": "Packaging"
 }

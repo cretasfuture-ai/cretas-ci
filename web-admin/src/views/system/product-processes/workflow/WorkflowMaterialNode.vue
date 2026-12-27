@@ -357,7 +357,7 @@ import {
 } from './rawMaterialCatalog';
 import WorkflowSkuPicker, { type WorkflowSkuPickerOption } from './WorkflowSkuPicker.vue';
 import type { MaterialNodeData, ProductProcessNodeKind } from './types';
-import { visibleWorkflowLabel, workflowMaterialName } from './workflowUnits';
+import { displayWorkflowSkuLabel, workflowMaterialName } from './workflowUnits';
 import { useT } from '@/i18n-pilot/useT';
 
 /**
@@ -432,7 +432,7 @@ const isConnectDimmed = computed(() => !!props.connectingFromKind && !isValidCon
 const skuLabel = computed(() => {
   const code = props.data.skuCode || props.data.skuId;
   if (!code) return t('production.workflow_apply.not_selected');
-  return visibleWorkflowLabel(code) || workflowMaterialName(props.data);
+  return displayWorkflowSkuLabel(code) || workflowMaterialName(props.data);
 });
 
 const emit = defineEmits<{
@@ -657,7 +657,7 @@ const kindMark = computed(() => (isRework.value
   : isDefective.value
     ? '不'
     : isByproduct.value ? '副' : {
-      RAW_MATERIAL: '原',
+      RAW_MATERIAL: t('production.workflow_ui.cell_mark_raw'),
       SEMI_FINISHED: '半',
       FINISHED_GOOD: '成',
     }[props.kind]));
@@ -835,7 +835,7 @@ const kindMark = computed(() => (isRework.value
 .quick-edit:hover { border-color: var(--cs-primary); background: #eef6ff; }
 .kind-mark {
   display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 auto;
-  border-radius: 7px; color: #2f8a3d; background: #edf9e8; font-weight: 700;
+  border-radius: 7px; color: #2f8a3d; background: #edf9e8; font-size: 12px; font-weight: 700;
 }
 .kind-raw_material .kind-mark { color: #4a5b73; background: #eef1f6; }
 .kind-finished_good .kind-mark { color: #7141d8; background: #f2ecff; }

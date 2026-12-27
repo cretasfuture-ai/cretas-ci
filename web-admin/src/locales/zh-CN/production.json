@@ -4094,5 +4094,18 @@
   "production.workflow_ui.special_opt_defective_title": "不良品",
   "production.workflow_ui.special_opt_defective_desc": "金检/X光 剔出来、还没复查的那部分。照常报工、照常入库存着；复查通过之后再从回料那边回投。",
   "production.workflow_ui.special_opt_rework_title": "回料产出",
-  "production.workflow_ui.special_opt_rework_desc": "复查过、确定要回到后续批次继续投的半成品。可以配置回投到哪些工序、按多少比例投。"
+  "production.workflow_ui.special_opt_rework_desc": "复查过、确定要回到后续批次继续投的半成品。可以配置回投到哪些工序、按多少比例投。",
+  "production.workflow_ai.chat_label": "AI 对话",
+  "production.workflow_ai.open_history": "打开 AI 对话记录",
+  "production.workflow_ui.pending_raw_sku": "待绑定原料 SKU",
+  "production.workflow_ui.cell_mark_raw": "原",
+  "production.work_processes_index.status_enabled": "启用",
+  "production.work_processes_index.status_disabled": "禁用",
+  "production.work_processes_index.category_preprocess": "前处理",
+  "production.work_processes_index.category_pre_treatment": "预处理",
+  "production.work_processes_index.category_processing": "加工",
+  "production.work_processes_index.category_cooking": "熟制",
+  "production.work_processes_index.category_injection": "注射",
+  "production.work_processes_index.category_seasoning": "调味",
+  "production.work_processes_index.category_packaging": "包装"
 }

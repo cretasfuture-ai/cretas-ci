@@ -46,6 +46,11 @@ import {
   normalizeOutputMaterialKind,
   usesSemiFinishedCode,
 } from './workProcessOutputKind';
+import { formatProcessCategory } from './workProcessCategory';
+
+function processCategoryLabel(value?: string | null): string {
+  return formatProcessCategory(value, t);
+}
 
 const { notify, confirmBox } = useSystemFeedback();
 const authStore = useAuthStore();
@@ -580,7 +585,7 @@ function normalizeSemiOutputCode(value?: string | null): string | null {
           {{ t('production.work_processes_index.text_c61c3e95d8b3') }}{{ gi + 1 }}：
           <CompatTag size="small">{{ group.processName }}</CompatTag>
           <CompatTag v-if="group.processCategory" size="small" type="info" style="margin-left: 4px">
-            {{ group.processCategory }}
+            {{ processCategoryLabel(group.processCategory) }}
           </CompatTag>
           <span class="text-muted" style="margin-left: 8px; font-size: 12px">
             {{ group.members.length }} {{ t('production.work_processes_index.text_6193553411e8') }}
@@ -608,7 +613,11 @@ function normalizeSemiOutputCode(value?: string | null): string | null {
           </CompatTableColumn>
           <CompatTableColumn prop="id" label="ID" width="220" />
           <CompatTableColumn prop="processName" :label="t('production.work_processes_index.text_d44e9b3d3b31')" min-width="100" />
-          <CompatTableColumn prop="processCategory" :label="t('production.work_processes_index.text_0d12cbd6562b')" width="90" />
+          <CompatTableColumn prop="processCategory" :label="t('production.work_processes_index.text_0d12cbd6562b')" min-width="130">
+            <template #default="{ row }">
+              {{ processCategoryLabel(row.processCategory) || '-' }}
+            </template>
+          </CompatTableColumn>
           <CompatTableColumn prop="createdAt" :label="t('production.work_processes_index.text_07ec86e0f1d4')" width="165" />
           <CompatTableColumn :label="t('production.work_processes_index.text_e0ec651f0dae')" min-width="220">
             <template #default="{ row }">
@@ -616,10 +625,10 @@ function normalizeSemiOutputCode(value?: string | null): string | null {
               Workflow {{ row.referenceStats?.workflowVersionCount || 0 }} {{ t('production.work_processes_index.text_d6392541e990') }} {{ row.referenceStats?.productionTaskCount || 0 }}
             </template>
           </CompatTableColumn>
-          <CompatTableColumn prop="isActive" :label="t('production.work_processes_index.text_6320b4a8722a')" width="70">
+          <CompatTableColumn prop="isActive" :label="t('production.work_processes_index.text_6320b4a8722a')" width="90">
             <template #default="{ row }">
               <CompatTag :type="row.isActive ? 'success' : 'info'" size="small">
-                {{ row.isActive ? t('production.work_processes_index.text_f4f0ead1116b') : t('production.work_processes_index.text_7df5c456c765') }}
+                {{ row.isActive ? t('production.work_processes_index.status_enabled') : t('production.work_processes_index.status_disabled') }}
               </CompatTag>
             </template>
           </CompatTableColumn>
@@ -644,7 +653,7 @@ function normalizeSemiOutputCode(value?: string | null): string | null {
           style="width: 140px"
           @change="handleFilterChange"
         >
-          <CompatOption v-for="cat in categoryOptions" :key="cat" :label="cat" :value="cat" />
+          <CompatOption v-for="cat in categoryOptions" :key="cat" :label="processCategoryLabel(cat)" :value="cat" />
         </CompatSelect>
         <CompatSelect
           v-model="filterOutputKind"
@@ -662,17 +671,17 @@ function normalizeSemiOutputCode(value?: string | null): string | null {
           style="width: 120px"
           @change="handleFilterChange"
         >
-          <CompatOption :label="t('production.work_processes_index.text_f4f0ead1116b')" value="ACTIVE" />
-          <CompatOption :label="t('production.work_processes_index.text_7df5c456c765')" value="INACTIVE" />
+          <CompatOption :label="t('production.work_processes_index.status_enabled')" value="ACTIVE" />
+          <CompatOption :label="t('production.work_processes_index.status_disabled')" value="INACTIVE" />
         </CompatSelect>
         <CompatButton icon="i-lucide-refresh-cw" @click="handleFilterReset">{{ t('production.work_processes_index.text_cb5d682bac3d') }}</CompatButton>
       </div>
 
       <CompatTable :data="tableData" :loading="loading" stripe>
         <CompatTableColumn prop="processName" :label="t('production.work_processes_index.text_b2d4837fbf2c')" min-width="120" />
-        <CompatTableColumn prop="processCategory" :label="t('production.work_processes_index.text_0d12cbd6562b')" width="100">
+        <CompatTableColumn prop="processCategory" :label="t('production.work_processes_index.text_0d12cbd6562b')" min-width="140">
           <template #default="{ row }">
-            <CompatTag v-if="row.processCategory" size="small">{{ row.processCategory }}</CompatTag>
+            <CompatTag v-if="row.processCategory" size="small">{{ processCategoryLabel(row.processCategory) }}</CompatTag>
             <span v-else class="text-muted">-</span>
           </template>
         </CompatTableColumn>
@@ -698,10 +707,10 @@ function normalizeSemiOutputCode(value?: string | null): string | null {
         <CompatTableColumn prop="createdAt" :label="t('production.work_processes_index.text_07ec86e0f1d4')" width="170">
           <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
         </CompatTableColumn>
-        <CompatTableColumn prop="isActive" :label="t('production.work_processes_index.text_6320b4a8722a')" width="80">
+        <CompatTableColumn prop="isActive" :label="t('production.work_processes_index.text_6320b4a8722a')" width="96">
           <template #default="{ row }">
             <CompatTag :type="row.isActive ? 'success' : 'info'" size="small">
-              {{ row.isActive ? t('production.work_processes_index.text_f4f0ead1116b') : t('production.work_processes_index.text_7df5c456c765') }}
+              {{ row.isActive ? t('production.work_processes_index.status_enabled') : t('production.work_processes_index.status_disabled') }}
             </CompatTag>
           </template>
         </CompatTableColumn>
@@ -818,7 +827,7 @@ function normalizeSemiOutputCode(value?: string | null): string | null {
             <CompatOption
               v-for="category in processCategoryOptions"
               :key="category"
-              :label="category"
+              :label="processCategoryLabel(category)"
               :value="category"
             />
           </CompatSelect>

@@ -27,9 +27,9 @@
           trigger="click"
         >
           <template #reference>
-            <CompatButton class="ai-history-button" text aria-label="打开 AI 对话记录">
+            <CompatButton class="ai-history-button" text :aria-label="t('production.workflow_ai.open_history')">
               <CompatIcon class="ai-btn-icon" icon="i-lucide-wand-sparkles" />
-              <span>AI 对话</span>
+              <span>{{ t('production.workflow_ai.chat_label') }}</span>
             </CompatButton>
           </template>
           <div class="ai-history" data-testid="ai-history">

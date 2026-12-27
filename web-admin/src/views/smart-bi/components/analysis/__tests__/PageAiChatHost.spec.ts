@@ -7,6 +7,9 @@
  * 黑湖固定看板分支 → 不挂。面板打桩 (对话行为有自己的 spec)，只看 props。
  */
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { compileStyle, parse } from '@vue/compiler-sfc';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ElementPlus from 'element-plus';
 import { defineComponent, h, nextTick, ref, shallowRef, type PropType } from 'vue';
@@ -229,5 +232,23 @@ describe('FixedBiSourcePage：本系统分支挂通用抽屉，黑湖看板分�
     await flushPromises();
     expect(document.body.querySelector('.test-board')).not.toBeNull();
     expect(toggle()).toBeNull();
+  });
+});
+
+describe('B138: compiled CSS keeps .page-ai-fab clear of .config-assistant-launch and .inline-cs', () => {
+  it('compiles all desktop :has(...) rules with the trailing .page-ai-fab selector intact', () => {
+    const raw = readFileSync(resolve(import.meta.dirname, '../PageAiChatHost.vue'), 'utf8');
+    const { descriptor } = parse(raw, { filename: 'PageAiChatHost.vue' });
+    const compiled = descriptor.styles.map((style) => compileStyle({
+      source: style.content,
+      filename: 'PageAiChatHost.vue',
+      id: 'data-v-page-ai-test',
+      scoped: style.scoped,
+    }).code).join('\n');
+
+    expect(compiled).toMatch(/\.app-layout:has\(\.inline-cs\)\s+\.page-ai-fab\s*\{[^}]*right:\s*88px/);
+    expect(compiled).toMatch(/\.app-layout:has\(\.config-assistant-launch\)\s+\.page-ai-fab\s*\{[^}]*right:\s*max\(168px,\s*calc\(var\(--config-assistant-launch-width,\s*0px\)\s*\+\s*36px\)\)/);
+    expect(compiled).toMatch(/\.app-layout:has\(\.config-assistant-launch\s*\+\s*\.inline-cs\)\s+\.page-ai-fab\s*\{[^}]*right:\s*max\(168px,\s*calc\(var\(--config-assistant-launch-width,\s*0px\)\s*\+\s*36px\)\)/);
+    expect(compiled).not.toMatch(/\.app-layout:has\(\.config-assistant-launch\)\s*\{[^}]*right:/);
   });
 });

@@ -29,8 +29,10 @@ public final class NotificationReadLocalizer {
     private static final CompiledPattern AR_POSTING_AMOUNT = compile(template("arPosting.failed.amount"), false);
     private static final CompiledPattern COST_UNKNOWN_ITEMS = compile(template("costDeviation.unknownItems"), false);
     private static final CompiledPattern RETURN_DIFF_LINE = compile(template("return.priceDiff.line"), false);
-    private static final CompiledPattern ALERT_QUALITY_FAIL = compile(template("alert.body.qualityFail"), false);
+    private static final Pattern NAMED_PLACEHOLDER = Pattern.compile("\\{([a-zA-Z0-9_]+)}");
     private static final List<WordEntry> WORKFLOW_BOM_MESSAGES = buildWorkflowBomMessages();
+    private static final List<NamedPatternEntry> WORKFLOW_BOM_PATTERNS = buildWorkflowBomPatterns();
+    private static final List<AlertBodyEntry> ALERT_BODY_PATTERNS = buildAlertBodyPatterns();
     private static final List<WordEntry> SCHEDULE_CREATED_LINES = List.of(
             new WordEntry("schedule.created.planName", template("schedule.created.planName")),
             new WordEntry("schedule.created.productName", template("schedule.created.productName")),
@@ -157,12 +159,8 @@ public final class NotificationReadLocalizer {
         if ("return.priceDiff".equals(key) && index == 1 && RETURN_DIFF_LINE != null) {
             return translateReturnDiffLines(s, language);
         }
-        if (("alert.event".equals(key) || "alert.production".equals(key)) && index == 2 && !s.isEmpty()
-                && ALERT_QUALITY_FAIL != null) {
-            Object[] args = ALERT_QUALITY_FAIL.match(s);
-            if (args != null) {
-                return OutputMessages.render(BUNDLE, language, "alert.body.qualityFail", args);
-            }
+        if (("alert.event".equals(key) || "alert.production".equals(key)) && index == 2 && !s.isEmpty()) {
+            return translateAlertBody(s, language);
         }
         if ("shortage.failure".equals(key) && index == 1 && !s.isEmpty()) {
             return translateEmbeddedBomErrors(s, language);
@@ -224,11 +222,67 @@ public final class NotificationReadLocalizer {
         return text.replace(HIDDEN_ZH, replacement);
     }
 
+    private static String translateAlertBody(String text, String language) {
+        for (AlertBodyEntry entry : ALERT_BODY_PATTERNS) {
+            Object[] args = entry.pattern.match(text);
+            if (args == null) {
+                continue;
+            }
+            if (entry.translateFirstArgAsWord && args.length > 0 && args[0] instanceof String first) {
+                String wordKey = WORD_ZH_TO_KEY.get(first);
+                if (wordKey != null) {
+                    args[0] = OutputMessages.render(BUNDLE, language, wordKey);
+                }
+            }
+            return OutputMessages.render(BUNDLE, language, entry.key, args);
+        }
+        return translateEmbeddedBomErrors(text, language);
+    }
+
+    private static List<AlertBodyEntry> buildAlertBodyPatterns() {
+        List<AlertBodyEntry> list = new ArrayList<>();
+        addAlertBody(list, "alert.body.qualityFail", false);
+        addAlertBody(list, "alert.body.deviationBelow", true);
+        addAlertBody(list, "alert.body.deviationAbove", true);
+        addAlertBody(list, "alert.body.thresholdBelow", true);
+        addAlertBody(list, "alert.body.thresholdAbove", true);
+        addAlertBody(list, "alert.body.metricAnomaly", true);
+        return List.copyOf(list);
+    }
+
+    private static void addAlertBody(List<AlertBodyEntry> list, String key, boolean translateFirstArgAsWord) {
+        CompiledPattern pattern = compile(template(key), false);
+        if (pattern != null) {
+            list.add(new AlertBodyEntry(key, pattern, translateFirstArgAsWord));
+        }
+    }
+
     private static String translateEmbeddedBomErrors(String text, String language) {
         if (text == null || text.isEmpty() || ZH.equals(language)) {
             return text;
         }
         String out = text;
+        for (NamedPatternEntry entry : WORKFLOW_BOM_PATTERNS) {
+            String replacementTemplate = ErrorMessages.template(language, entry.key);
+            if (replacementTemplate == null || replacementTemplate.isBlank()) {
+                continue;
+            }
+            Matcher matcher = entry.pattern.matcher(out);
+            if (!matcher.find()) {
+                continue;
+            }
+            StringBuffer sb = new StringBuffer();
+            do {
+                String rendered = replacementTemplate;
+                for (int i = 0; i < entry.names.size(); i++) {
+                    String val = matcher.group(i + 1);
+                    rendered = rendered.replace("{" + entry.names.get(i) + "}", val);
+                }
+                matcher.appendReplacement(sb, Matcher.quoteReplacement(rendered));
+            } while (matcher.find());
+            matcher.appendTail(sb);
+            out = sb.toString();
+        }
         for (WordEntry entry : WORKFLOW_BOM_MESSAGES) {
             if (!out.contains(entry.template)) {
                 continue;
@@ -239,6 +293,38 @@ public final class NotificationReadLocalizer {
             }
         }
         return out;
+    }
+
+    private static List<NamedPatternEntry> buildWorkflowBomPatterns() {
+        List<NamedPatternEntry> list = new ArrayList<>();
+        for (String key : ErrorMessages.keys(ZH)) {
+            if (!key.startsWith("bom.")) {
+                continue;
+            }
+            String value = ErrorMessages.template(ZH, key);
+            if (value == null || value.isBlank() || value.indexOf('{') < 0) {
+                continue;
+            }
+            Matcher m = NAMED_PLACEHOLDER.matcher(value);
+            StringBuilder regex = new StringBuilder();
+            List<String> names = new ArrayList<>();
+            int lastEnd = 0;
+            while (m.find()) {
+                regex.append(Pattern.quote(value.substring(lastEnd, m.start())));
+                names.add(m.group(1));
+                regex.append("([^\\r\\n]+?)");
+                lastEnd = m.end();
+            }
+            if (names.isEmpty()) {
+                continue;
+            }
+            regex.append(Pattern.quote(value.substring(lastEnd)));
+            int literalWeight = NAMED_PLACEHOLDER.matcher(value).replaceAll("").length();
+            list.add(new NamedPatternEntry(key, Pattern.compile(regex.toString()), List.copyOf(names), literalWeight));
+        }
+        list.sort(Comparator.comparingInt(NamedPatternEntry::literalWeight).reversed()
+                .thenComparing(NamedPatternEntry::key));
+        return List.copyOf(list);
     }
 
     private static List<WordEntry> buildWorkflowBomMessages() {
@@ -335,6 +421,12 @@ public final class NotificationReadLocalizer {
     }
 
     private record WordEntry(String key, String template) {
+    }
+
+    private record NamedPatternEntry(String key, Pattern pattern, List<String> names, int literalWeight) {
+    }
+
+    private record AlertBodyEntry(String key, CompiledPattern pattern, boolean translateFirstArgAsWord) {
     }
 
     private record PairEntry(String key, CompiledPattern titlePattern, CompiledPattern bodyPattern,

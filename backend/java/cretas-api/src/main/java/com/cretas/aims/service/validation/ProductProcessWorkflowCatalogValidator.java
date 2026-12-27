@@ -6,6 +6,7 @@ import com.cretas.aims.entity.RawMaterialType;
 import com.cretas.aims.entity.WorkProcess;
 import com.cretas.aims.entity.enums.ProductCategory;
 import com.cretas.aims.exception.BusinessException;
+import com.cretas.aims.i18n.ErrorMessages;
 import com.cretas.aims.repository.ProductTypeRepository;
 import com.cretas.aims.repository.RawMaterialTypeRepository;
 import com.cretas.aims.repository.WorkProcessRepository;
@@ -234,10 +235,10 @@ public class ProductProcessWorkflowCatalogValidator {
                     .filter(node -> skuId.equals(asString(data(node).get("skuId"))))
                     .findFirst()
                     .orElseThrow();
-            throw new BusinessException(409, "成品产出 Cell " + materialNode.getId()
-                    + " 尚未配置并激活新版 BOM 配方: " + skuId)
+            throw new BusinessException(409,
+                    ErrorMessages.text("bom.workflowBomRequired", "node", materialNode.getId()) + ": " + skuId)
                     .withCode("PRODUCT_PROCESS_WORKFLOW_BOM_REQUIRED")
-                    .withHint("请先为该成品 SKU 创建至少一条新版配方明细并激活该配方，再发布 Workflow")
+                    .withHint(ErrorMessages.text("bom.workflowBomRequiredHint"))
                     .withSeverity("warning");
         }
     }

@@ -10,6 +10,16 @@ from dataclasses import dataclass
 from typing import Optional
 
 
+def _optional_float_env(name: str, default: str) -> Optional[float]:
+    raw = os.environ.get(name)
+    if raw is None:
+        raw = default
+    raw = raw.strip()
+    if not raw:
+        return None
+    return float(raw)
+
+
 @dataclass(frozen=True)
 class AIConfig:
     """Phase 2B AI module config.
@@ -81,6 +91,9 @@ class AIConfig:
     decision_luna_policy: str = "factory"
     luna_ask_threshold: float = 0.3  # 保守档; 2026-11-19 按史浩禾 300 题重校 (原 0.6 按 39 题定), 见 tests/fixtures/ask_policy
     luna_ask_threshold_aggressive: float = 0.4  # 激进档; 来由见 steve300-calibrate-20261114.md
+    # Calibrated from gold300.json on local_aurora_27b (override via env; empty string disables override).
+    aurora_ask_threshold_aggressive: Optional[float] = 0.80
+    aurora_ask_threshold_conservative: Optional[float] = 0.10
     luna_read_threshold: float = 0.15
     luna_margin: float = 0.3
     luna_write_threshold: float = 0.4
@@ -153,6 +166,12 @@ class AIConfig:
             decision_luna_policy=(os.environ.get("AI_DECISION_LUNA_POLICY", "factory").strip().lower() or "factory"),
             luna_ask_threshold=float(os.environ.get("AI_DECISION_LUNA_ASK_THRESHOLD", "0.3")),
             luna_ask_threshold_aggressive=float(os.environ.get("AI_DECISION_LUNA_ASK_THRESHOLD_AGGRESSIVE", "0.4")),
+            aurora_ask_threshold_aggressive=_optional_float_env(
+                "AI_DECISION_AURORA_ASK_THRESHOLD_AGGRESSIVE", "0.80"
+            ),
+            aurora_ask_threshold_conservative=_optional_float_env(
+                "AI_DECISION_AURORA_ASK_THRESHOLD_CONSERVATIVE", "0.10"
+            ),
             luna_read_threshold=float(os.environ.get("AI_DECISION_LUNA_READ_THRESHOLD", "0.15")),
             luna_margin=float(os.environ.get("AI_DECISION_LUNA_MARGIN", "0.3")),
             luna_write_threshold=float(os.environ.get("AI_DECISION_LUNA_WRITE_THRESHOLD", "0.4")),

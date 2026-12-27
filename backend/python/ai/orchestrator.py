@@ -45,11 +45,12 @@ def _option_set_hash(rows) -> str:
     return option_set_hash(rows)
 from ai.db import _is_write_row
 from ai.matcher.decision import (ASK_KEY, ASK_UNAVAILABLE_KEY, CLARIFY_KEY, DIALOGUE_ACTS,
+                                 begin_ask_served_capture,
                                  local_first_decision_enabled,
                                  NONE_KEY, NON_INTENT_KEYS, RequestPurpose, WriteRequest,
                                  intent_text, is_unique_choice_winner)
 from ai.matcher.fallback_combo import HOPS, FallbackDecision, FallbackThresholds, run_fallback
-from ai.ask_policy import AGGRESSIVE, AskTier, resolve as resolve_ask_tier
+from ai.ask_policy import AGGRESSIVE, AskTier, effective_ask_threshold, resolve as resolve_ask_tier
 from ai.replies import join_names, reply_text
 from common.locale import DEFAULT_LANGUAGE
 
@@ -540,6 +541,7 @@ class Orchestrator:
         fallback = None
         luna_reason = None
         ask_tier = None  # 本厂先问档位; 只有 Luna 主路径 (combo) 用得上
+        ask_served_holder = begin_ask_served_capture()
         if codes and getattr(self.config, "decision_fallback", "legacy") == "combo":
             # Lane 9: when local qwen4:35b-a3b is primary, run local intent+action (2-3s timeout) first
             # (router falls back to gpt-4.1-mini), and fall back to OpenAI Luna Decisions API only if needed.
@@ -631,12 +633,13 @@ class Orchestrator:
         if (not probs and phrase_hints and (fallback is None or fallback.reason == "no_model_signal")
                 and purpose not in (RequestPurpose.CONSULTATION, RequestPurpose.SOCIAL)):
             return None
+        ask_served_by = ask_served_holder.get("served_by")
         result = None
         if fallback is not None:
             result = self._result_from_fallback(fallback, query, by_code, visible_intents, timing, t0)
         elif probs:
             result = self._result_from_probs(probs, special, query, by_code, visible_intents, timing, t0,
-                                             ask_tier=ask_tier)
+                                             ask_tier=ask_tier, ask_served_by=ask_served_by)
         elif codes:
             exit_metrics.set_decision_none_reason(
                 "decision_no_probs_" + (exit_metrics.get_luna_failure_reason() and "after_luna" or "qwen_only"))
@@ -653,15 +656,123 @@ class Orchestrator:
             purpose_enabled=special, purpose_ms=timing.get("requestPurposeMs"),
             fallback=fallback, ask_tier=ask_tier, purpose_parse=purpose_meta["parse"], purpose_source=purpose_meta["source"],
         )
+        resolved = await self._maybe_review_write_vs_read(
+            resolved, query, role, history, probabilities, codes, by_code,
+            visible_intents, timing, t0, state, purpose, special, ask_tier,
+        )
         if multi_read:
             both = await self._multi_read(resolved, query, role, history, probabilities, codes, by_code,
-                                          visible_intents, timing, t0, state, purpose, special, fallback, ask_tier)
+                                          visible_intents, timing, t0, state, purpose, special, fallback, ask_tier,
+                                          ask_served_by=ask_served_by)
             if both is not None:
                 return both
         return resolved
 
+    async def _maybe_review_write_vs_read(
+        self, resolved, query, role, history, probabilities, codes, by_code,
+        visible_intents, timing, t0, state, purpose, purpose_enabled, ask_tier,
+    ):
+        """B883: when rerank degraded and a write top choice narrowly beats a competing read,
+        ask the decision model whether the turn is READ, WRITE, or AMBIGUOUS. No phrase rules."""
+        if (resolved is None or not timing.get("rerankFallback")
+                or resolved.bestMatch is None or resolved.requiresConfirmation
+                or state.get("purposeRestricted")):
+            return resolved
+        if purpose_enabled and purpose != RequestPurpose.CURRENT:
+            return resolved
+        top_code = resolved.bestMatch.intentCode
+        write_row = by_code.get(top_code)
+        if write_row is None or not _is_write_row(write_row):
+            return resolved
+        if not hasattr(self.decision_matcher, "review_write_vs_read"):
+            return resolved
+        model_probs = {k: float(v) for k, v in probabilities.items() if k not in NON_INTENT_KEYS}
+        p_write = model_probs.get(top_code, 0.0)
+        read_threshold = ask_tier.read_threshold if ask_tier is not None else self.config.luna_read_threshold
+        margin = ask_tier.margin if ask_tier is not None else self.config.luna_margin
+        competing_reads = sorted(
+            (c for c in (codes or []) if c in by_code and c != top_code
+             and not _is_write_row(by_code[c]) and model_probs.get(c, 0.0) >= read_threshold),
+            key=lambda c: -model_probs[c],
+        )
+        if not competing_reads or (p_write - model_probs[competing_reads[0]]) >= margin:
+            return resolved
+
+        started = time.time()
+        verdict = await self.decision_matcher.review_write_vs_read(
+            query, role, write_row, [by_code[c] for c in competing_reads[:5]], history,
+        )
+        timing["writeVsReadReviewMs"] = int((time.time() - started) * 1000)
+        timing["writeVsReadReview"] = 1
+        trace = exit_metrics.get_decision_trace()
+        log = trace.get("_decision_log") if trace is not None else None
+        logger.info("write_vs_read_review top=%s p_write=%.4f top_read=%s p_read=%.4f verdict=%s",
+                    top_code, p_write, competing_reads[0], model_probs[competing_reads[0]], verdict or "unavailable")
+        if verdict == "WRITE":
+            timing["writeVsReadKeptWrite"] = 1
+            if resolved.timingMs is not None:
+                resolved.timingMs["writeVsReadReview"] = 1
+                resolved.timingMs["writeVsReadKeptWrite"] = 1
+                resolved.timingMs["writeVsReadReviewMs"] = timing["writeVsReadReviewMs"]
+            return resolved
+        if verdict == "READ":
+            best_read = competing_reads[0]
+            read_row = by_code[best_read]
+            read_timing = {k: v for k, v in (resolved.timingMs or timing).items()
+                           if k not in ("lunaWriteToConfirm", "fallbackWriteToJava")}
+            read_timing.update({
+                "purposeReadOnly": 1,
+                "writeVsReadReview": 1,
+                "writeVsReadReroutedRead": 1,
+                "writeVsReadReviewMs": timing["writeVsReadReviewMs"],
+                "totalMs": int((time.time() - t0) * 1000),
+            })
+            cands = [CandidateIntentDto(
+                intentCode=c, intentName=by_code[c].get("intent_name") or c,
+                intentCategory=by_code[c].get("intent_category"),
+                confidence=round(float(model_probs[c]), 4),
+                matchMethod=MatchMethod.LLM, description=by_code[c].get("description"),
+            ) for c in competing_reads[:5]]
+            rerouted = self._build_result(
+                query=query, top_candidates=cands, method=MatchMethod.LLM,
+                visible_intents=visible_intents, min_confidence=0.0, timing=read_timing,
+            )
+            if rerouted.bestMatch is not None and rerouted.bestMatch.intentCode == best_read:
+                rerouted.questionType = resolved.questionType
+                if isinstance(log, dict):
+                    log["gate"] = "write_vs_read_read"
+                return rerouted
+
+        # AMBIGUOUS or review unavailable -> fail safe to button clarification.
+        clarify_codes = [top_code, *competing_reads][:5]
+        clarify_timing = dict(resolved.timingMs or timing)
+        clarify_timing.update({
+            "writeVsReadReview": 1,
+            "writeVsReadClarify": 1,
+            "decisionClarify": 1,
+            "purposeConfirmationOnly": 1,
+            "writeVsReadReviewMs": timing["writeVsReadReviewMs"],
+            "totalMs": int((time.time() - t0) * 1000),
+        })
+        clarify_timing.pop("lunaWriteToConfirm", None)
+        clarify_timing.pop("fallbackWriteToJava", None)
+        clarification = self._none_result(query, clarify_timing, t0)
+        clarification.conversationMessage = None
+        clarification.requiresConfirmation = True
+        clarification.clarificationQuestion = reply_text("discussOrDo")
+        clarification.topCandidates = [CandidateIntentDto(
+            intentCode=c, intentName=by_code[c].get("intent_name") or c,
+            intentCategory=by_code[c].get("intent_category"),
+            confidence=round(float(model_probs.get(c, 0.0)), 4),
+            matchMethod=MatchMethod.LLM, description=by_code[c].get("description"),
+        ) for c in clarify_codes]
+        if isinstance(log, dict):
+            log["gate"] = "write_vs_read_clarify"
+        return clarification
+
     async def _multi_read(self, resolved, query, role, history, probabilities, codes, by_code, visible_intents,
-                          timing, t0, state, purpose, purpose_enabled, fallback, ask_tier):
+                          timing, t0, state, purpose, purpose_enabled, fallback, ask_tier,
+                          *, ask_served_by: Optional[str] = None):
         """单选待澄清或默认执行有第二个可信只读候选时，问模型是否同时要几项只读数据。
 
         线上「10月一共生产了多少批，总产量多少公斤」: 批次数与产量分属两个只读功能, 没有一个功能两样都给,
@@ -700,9 +811,13 @@ class Orchestrator:
             return decline("purpose_not_current")
         if fallback is not None and fallback.outcome == "CLARIFY" and fallback.reason == "clarify_signal":
             return decline("clarify_signal")  # 判断题说这一轮必须先问 (指代不明 / 查还是改两可 …): 真含糊的照旧问
-        if (ask_tier is not None and ASK_KEY in probabilities
-                and probabilities[ASK_KEY] >= ask_tier.ask_threshold):
-            return decline("ask_threshold")
+        if ask_tier is not None and ASK_KEY in probabilities:
+            effective_ask_t, aurora_override = effective_ask_threshold(self.config, ask_tier, ask_served_by)
+            if aurora_override:
+                logger.info("aurora_ask_threshold_override site=multi_read tier=%s threshold=%.2f served_by=%s",
+                            ask_tier.name, effective_ask_t, ask_served_by)
+            if probabilities[ASK_KEY] >= effective_ask_t:
+                return decline("ask_threshold")
         model_probs = {k: v for k, v in probabilities.items() if k not in NON_INTENT_KEYS}
         ranked = sorted((c for c in (codes or []) if c in by_code and model_probs.get(c, 0.0) > 0),
                         key=lambda c: -model_probs[c])
@@ -1134,7 +1249,8 @@ class Orchestrator:
 
     def _result_from_probs(self, probs: Dict[str, float], special: bool, query: str, by_code: Dict[str, Any],
                            visible_intents: List[Dict[str, Any]], timing: Dict[str, int],
-                           t0: float, ask_tier: Optional[AskTier] = None) -> IntentMatchResultDto:
+                           t0: float, ask_tier: Optional[AskTier] = None,
+                           ask_served_by: Optional[str] = None) -> IntentMatchResultDto:
         """Choice 概率 -> 结论 (以上都不是 / 先问清楚 / 置信不够出按钮 / 执行)。两条路径共用。"""
         probs = dict(probs)
         p_none = float(probs.pop(NONE_KEY, 0.0) or 0.0)
@@ -1154,6 +1270,14 @@ class Orchestrator:
         # 12-15: 「要不要先问」那一次调用没回来 (背压 / 超时), 但 Luna 的选择题已经有结果。
         # 只读目标、选择题自己的「需要先问清楚」低于本厂先问门槛、首选过只读门槛并且领先第二名够多 (两条都要, 比判断题在手时更严) ⇒ 按默认值办,
         # 并打 purposeReadOnly 让 Java 按工具声明再核一次只读。⛔ 写 / 删 / 审批目标不走这里: 判断题没回来照旧先问。
+        effective_ask_t = None
+        aurora_override = False
+        if ask_tier is not None:
+            effective_ask_t, aurora_override = effective_ask_threshold(self.config, ask_tier, ask_served_by)
+            if aurora_override and (p_ask is not None or (special and ranked)):
+                timing["auroraAskThreshold"] = 1
+                logger.info("aurora_ask_threshold_override tier=%s threshold=%.2f served_by=%s",
+                            ask_tier.name, effective_ask_t, ask_served_by)
         ask_missing_read = False
         if special and ask_tier is not None and p_ask is None and ranked:
             first_code, first_p = ranked[0]
@@ -1162,7 +1286,7 @@ class Orchestrator:
             ask_missing_read = (
                 first_row is not None and not _is_write_row(first_row)
                 and first_p > p_clarify and first_p > p_none and first_p > runner_up
-                and p_clarify < ask_tier.ask_threshold
+                and p_clarify < effective_ask_t
                 and first_p >= ask_tier.read_threshold and first_p - runner_up >= ask_tier.margin
             )
         if ask_missing_read:
@@ -1178,7 +1302,7 @@ class Orchestrator:
             timing["lunaAskP"] = int(round(float(p_ask) * 1000))
             top_code, p_top = ranked[0]
             p_second = ranked[1][1] if len(ranked) > 1 else 0.0
-            if float(p_ask) >= ask_tier.ask_threshold:
+            if float(p_ask) >= effective_ask_t:
                 timing["lunaAsk"] = 1
                 force_clarify = True
             elif not force_clarify:

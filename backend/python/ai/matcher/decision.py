@@ -97,6 +97,16 @@ class _PredicateStatus(Enum):
     BACKPRESSURE = "backpressure"
 
 
+_ask_served_holder: ContextVar[Optional[Dict[str, str]]] = ContextVar("ai_ask_served_holder", default=None)
+
+
+def begin_ask_served_capture() -> Dict[str, str]:
+    """Start capturing which account/model served ``ask_probability`` for this request."""
+    holder: Dict[str, str] = {}
+    _ask_served_holder.set(holder)
+    return holder
+
+
 # 判断题说明 (保守档): 按史浩禾 300 题答案重校 (INTENT-DISTILL-20261111, 2026-11-19; 此前只按他前 39 题校, #1711 v3)。
 # Steve 11-14 定: Steve 的答案是主金标 (激进档用), 史浩禾的是第二意见; 保守档 = 史浩禾口径 = 多问。
 # 与 Steve 有争议的题 (两人答案不一致) 在金标里单列 status=disputed, 保守档仍按史浩禾的答案计分, 激进档不计分。
@@ -719,18 +729,22 @@ class DecisionMatcher:
         from common.llm_metrics import llm_caller_context  # type: ignore
         from common.llm_decision_guard import record_decision_outcome
         from common.llm_redactor import utterance_egress  # type: ignore
-        from common.llm_router import call_decision_predicate, decision_choice_enabled  # type: ignore
+        from common.llm_router import begin_served_capture, call_decision_predicate, decision_choice_enabled  # type: ignore
 
         if not decision_choice_enabled():
             record_decision_outcome("decision_predicate", "not_configured")
             return None
         started = time.monotonic()
         state_text = ask_predicate_text(query, role, history)
+        served = begin_served_capture()
         try:
             with llm_caller_context("ai_decision"), utterance_egress():
                 p_ask = await call_decision_predicate(rules or ASK_PREDICATE_RULES,
                                                       state_text,
                                                       name=ASK_PREDICATE_NAME, timeout=self.luna_timeout_s())
+            ask_holder = _ask_served_holder.get()
+            if ask_holder is not None and served.get("served_by"):
+                ask_holder["served_by"] = served["served_by"]
             log_luna_call("ask", started, "ok" if p_ask is not None else "no_probs")
             if p_ask is not None:
                 from ai.matcher.local_shadow import maybe_shadow_predicate
@@ -1171,6 +1185,88 @@ class DecisionMatcher:
             return None
         return {sets[v]: float(p) for v, p in dist.items()}
 
+    async def review_write_vs_read(
+        self,
+        query: str,
+        role: Optional[str],
+        write_row: Dict[str, Any],
+        read_rows: List[Dict[str, Any]],
+        history: Optional[List[Dict[str, Any]]] = None,
+        timeout: float = 2.0,
+    ) -> Optional[str]:
+        """Disambiguate a write top choice competing with read candidates (B883).
+
+        Returns ``"READ"``, ``"WRITE"``, or ``"AMBIGUOUS"``; returns ``None`` when
+        no decision model is available or the call fails. No phrase rules.
+        """
+        from common.llm_metrics import llm_caller_context  # type: ignore
+        from common.llm_redactor import utterance_egress  # type: ignore
+        from common.llm_router import (aliyun_decision_enabled, call_aliyun_decision_choice,  # type: ignore
+                                       call_decision_choice, decision_choice_available, decision_cloud_enabled)
+
+        if not read_rows:
+            return None
+        native = decision_choice_available()
+        use_choice = not decision_cloud_enabled() or aliyun_decision_enabled()
+        if not (native or use_choice):
+            return None
+        state, choices = build_write_vs_read_prompt(query, role, write_row, read_rows, history)
+        dist = None
+        if native:
+            try:
+                with llm_caller_context("ai_decision"), utterance_egress():
+                    dist = await call_decision_choice(
+                        [{"role": "user", "content": state}], choices,
+                        name=WRITE_VS_READ_NAME, timeout=timeout,
+                    )
+            except Exception as ex:  # noqa: BLE001
+                logger.warning("decision write_vs_read native unavailable: %s", str(ex)[:300])
+                dist = None
+        if dist is None and use_choice:
+            try:
+                with llm_caller_context("ai_decision"), utterance_egress():
+                    dist = await call_aliyun_decision_choice(
+                        state, choices, name=WRITE_VS_READ_NAME, timeout=timeout,
+                    )
+            except Exception as ex:  # noqa: BLE001
+                note_decision_failure(ex)
+                logger.warning("decision write_vs_read unavailable: %s", classify_exception(ex))
+                return None
+        valid_keys = {k for k, _ in choices}
+        if not isinstance(dist, Mapping) or set(dist) != valid_keys:
+            return None
+        winner = max(valid_keys, key=lambda k: float(dist[k]))
+        if not is_unique_choice_winner(winner, {k: float(v) for k, v in dist.items()}):
+            return "AMBIGUOUS"
+        return winner
+
+
+# ===== B883: 写首选与竞争读项复核 =====
+WRITE_VS_READ_NAME = "write_vs_read"
+WRITE_VS_READ_CHOICES = (
+    ("READ", "用户是要查询、统计或查看现有业务数据（不新建、修改、提交或完成业务记录）"),
+    ("WRITE", "用户明确要在系统里新建、修改、删除、审批、提交或完成业务记录（即使需要确认）"),
+    ("AMBIGUOUS", "根据原话和上下文，分不清是要查询还是变更业务数据，必须先问用户"),
+)
+
+
+def build_write_vs_read_prompt(
+    query: str,
+    role: Optional[str],
+    write_row: Dict[str, Any],
+    read_rows: List[Dict[str, Any]],
+    history: Optional[List[Dict[str, Any]]] = None,
+):
+    write_line = f"{write_row['intent_code']}：{intent_text(write_row)[:80]}"
+    read_lines = "\n".join(f"{r['intent_code']}：{intent_text(r)[:80]}" for r in read_rows)
+    state = (
+        f"{role_line(role)}\n{history_block(history)}用户说：{query}\n\n"
+        f"当前首选的写操作功能：\n{write_line}\n\n"
+        f"同时入围的只读查询功能：\n{read_lines}\n\n"
+        "问题：结合用户原话和上下文，用户这一轮实际是想查询现有数据，还是想变更/提交业务数据？"
+    )
+    return state, list(WRITE_VS_READ_CHOICES)
+
 
 # ===== WEIMEI-ASK-1212: 一句话同时要几项只读数据 =====
 READ_SET_NAME = "read_set"
@@ -1207,10 +1303,11 @@ def build_read_set_prompt(query: str, role: Optional[str], rows: List[Dict[str, 
 
 
 __all__ = ["DecisionMatcher", "Decision", "letter_probs", "parse_shortlist", "build_choice_messages",
-           "local_first_decision_enabled",
+           "local_first_decision_enabled", "begin_ask_served_capture",
            "NONE_KEY", "CLARIFY_KEY", "ASK_KEY", "ASK_UNAVAILABLE_KEY", "NON_INTENT_KEYS", "SPECIAL_OPTIONS",
            "ASK_PREDICATE_RULES", "ASK_PREDICATE_RULES_AGGRESSIVE",
            "ask_predicate_text",
            "build_shortlist_messages", "intent_text", "role_line", "ROLE_LABELS", "history_block",
            "sanitize_task_state", "task_state_text", "with_task_state", "TASK_STATE_TOP_KEYS",
-           "TASK_STATE_TASK_KEYS", "TASK_STATE_ROLE", "READ_SET_NAME", "READ_SET_NONE", "build_read_set_prompt"]
+           "TASK_STATE_TASK_KEYS", "TASK_STATE_ROLE", "READ_SET_NAME", "READ_SET_NONE", "build_read_set_prompt",
+           "WRITE_VS_READ_NAME", "WRITE_VS_READ_CHOICES", "build_write_vs_read_prompt"]

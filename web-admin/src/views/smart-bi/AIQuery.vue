@@ -4989,14 +4989,6 @@ function handleKeydown(event: KeyboardEvent) {
   }
 }
 
-// B463: Reserve right-side clearance on desktop so floating launchers never overlap Send.
-@media (min-width: 769px) {
-  :global(.app-layout:has(.config-assistant-launch)) .ai-query-page .input-area,
-  :global(.app-layout:has(.inline-cs)) .ai-query-page .input-area {
-    padding-right: 168px;
-  }
-}
-
 // 措施③ "猜你想问" 推荐区
 .recommend-area {
   display: flex;
@@ -5328,6 +5320,15 @@ function handleKeydown(event: KeyboardEvent) {
     color: #67c23a;
     margin-left: 12px;
     flex-shrink: 0;
+  }
+}
+
+// B463: Keep :has(...) layout coordination unscoped — @vue/compiler-sfc strips
+// trailing scoped classes after :global(...) inside <style scoped> (same root cause as B138).
+@media (min-width: 769px) {
+  .app-layout:has(.config-assistant-launch) .ai-query-page .input-area,
+  .app-layout:has(.inline-cs) .ai-query-page .input-area {
+    padding-right: 168px;
   }
 }
 </style>

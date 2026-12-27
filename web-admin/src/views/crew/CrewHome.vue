@@ -69,7 +69,7 @@ const levelTone = (l: string) => (l === 'rw' ? 'success' : l === 'r' ? 'info' : 
 
 <style scoped>
 .crew-home { padding: 16px 0; max-width: 1200px; display: grid; gap: 16px; }
-:global(html[data-theme='dark']) .crew-home {
+html[data-theme='dark'] .crew-home {
   --cs-surface: var(--el-bg-color);
   --cs-border: var(--el-border-color);
   --cs-text: var(--el-text-color-primary);

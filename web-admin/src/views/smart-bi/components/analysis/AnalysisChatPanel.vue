@@ -603,7 +603,7 @@ defineExpose({ setFocus, sendMessage, clearConversation });
   font-size: 16px;
 }
 
-:global(:root[data-theme='dark']) .acp-panel {
+:root[data-theme='dark'] .acp-panel {
   background: #1d1e1f;
   border-color: #4c4d4f;
   --el-bg-color: #1d1e1f;
@@ -614,27 +614,27 @@ defineExpose({ setFocus, sendMessage, clearConversation });
   --el-border-color: #4c4d4f;
   --el-border-color-lighter: #363637;
 }
-:global(:root[data-theme='dark']) .acp-panel :deep(.el-radio-button__inner) {
+:root[data-theme='dark'] .acp-panel :deep(.el-radio-button__inner) {
   color: #dcdfe6;
   background: #262727;
   border-color: #4c4d4f;
 }
-:global(:root[data-theme='dark']) .acp-panel :deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
+:root[data-theme='dark'] .acp-panel :deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
   color: #fff;
   background: var(--el-color-primary, var(--cs-primary));
   border-color: var(--el-color-primary, var(--cs-primary));
 }
-:global(:root[data-theme='dark']) .acp-panel :deep(.el-radio-button.is-active .el-radio-button__inner) {
+:root[data-theme='dark'] .acp-panel :deep(.el-radio-button.is-active .el-radio-button__inner) {
   color: #fff;
   background: var(--el-color-primary, var(--cs-primary));
   border-color: var(--el-color-primary, var(--cs-primary));
 }
-:global(:root[data-theme='dark']) .acp-panel :deep(.el-input__wrapper) {
+:root[data-theme='dark'] .acp-panel :deep(.el-input__wrapper) {
   background: #262727;
   box-shadow: 0 0 0 1px #4c4d4f inset;
 }
-:global(:root[data-theme='dark']) .acp-panel :deep(.el-input__inner) {
+:root[data-theme='dark'] .acp-panel :deep(.el-input__inner) {
   color: #f2f3f5;
 }
-:global(:root[data-theme='light']) .acp-panel { background: #fff; }
+:root[data-theme='light'] .acp-panel { background: #fff; }
 </style>

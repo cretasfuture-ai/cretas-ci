@@ -70,10 +70,13 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         // showsSpec(SALES) gates shipment unitPrice and totalAmount in text, even when the caller view retains them.
         boolean showShipmentPrices = "SHIPMENT".equals(view.getIntentCategory()) && priceView != null
                 && priceView.showsSpec(viewerUserId, com.cretas.aims.security.PriceSensitive.SALES);
-        // B607: showsSpec(PURCHASE_OR_FINANCE) gates material batch unitPrice/totalPrice in text for permitted callers (e.g. f006_admin).
+        // B607 / B835: Require BOTH procurement:price:view AND PURCHASE_OR_FINANCE before rendering
+        // material batch unitPrice/totalPrice/totalValue in text, so viewer roles that hold module read
+        // (procurement:read / finance:read) without price-view authority never see金额/单价 prose.
         boolean showMaterialPrices = ("MATERIAL_BATCH_QUERY".equals(view.getIntentCode())
                 || "MATERIAL_STOCK_QUERY".equals(view.getIntentCode()))
                 && priceView != null
+                && priceView.showsSpec(viewerUserId, com.cretas.aims.security.PriceFieldResponseAdvice.PRICE_VIEW_PERMISSION)
                 && priceView.showsSpec(viewerUserId, com.cretas.aims.security.PriceSensitive.PURCHASE_OR_FINANCE);
         String formatted = format(view, showShipmentPrices, showMaterialPrices);
         if (formatted != null && !formatted.isEmpty()) {

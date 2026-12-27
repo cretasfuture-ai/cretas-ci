@@ -114,4 +114,41 @@ class FinishedGoodsStockBreakdownContractTest {
                     .contains("Available 8 kg", "pending inspection 5 kg", "frozen 3 kg", "defective/quarantined 3 kg", "reserved 3 kg");
         }
     }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void emitsNonReversedZeroNullAndNegativeLotsWhileExcludingReversedAndTruncatingAtLimit() {
+        ReportFinishedGoodsStockTool tool = new ReportFinishedGoodsStockTool();
+        SalesService sales = mock(SalesService.class);
+        ToolRbacGuard guard = mock(ToolRbacGuard.class);
+        PriceMaskResolver prices = mock(PriceMaskResolver.class);
+        AuthenticatedActor actor = new AuthenticatedActor(AuthenticatedActorType.FACTORY_USER, 10L, "F006", "warehouse_manager");
+        when(guard.subjectOf(any())).thenReturn(Optional.of(actor));
+        when(guard.hasAnyPermission(any(), any(String[].class))).thenReturn(true);
+        when(prices.shouldMaskToolPrice(actor)).thenReturn(true);
+        when(prices.shouldMaskOperationalCost()).thenReturn(true);
+
+        FinishedGoodsBatch zeroBatch = batch("B-ZERO", Status.AVAILABLE, "5", "5", "kg", "99.00", "55.00");
+        FinishedGoodsBatch negBatch = batch("B-NEG", Status.AVAILABLE, "2", "5", "kg", "99.00", "55.00");
+        FinishedGoodsBatch revBatch = batch("B-REV", Status.REVERSED, "5", "0", "kg", "99.00", "55.00");
+        FinishedGoodsBatch nullQtyBatch = batch("B-NULL", Status.AVAILABLE, "0", "0", "kg", "99.00", "55.00");
+        nullQtyBatch.setProducedQuantity(null);
+
+        List<FinishedGoodsBatch> rows = List.of(zeroBatch, negBatch, revBatch, nullQtyBatch);
+        when(sales.getFinishedGoodsBatches("F006", 1, 200)).thenReturn(PageResponse.of(rows, 1, 200, (long) rows.size()));
+
+        ReflectionTestUtils.setField(tool, "sales", sales);
+        ReflectionTestUtils.setField(tool, "guard", guard);
+        ReflectionTestUtils.setField(tool, "prices", prices);
+        ReflectionTestUtils.setField(tool, "customers", mock(CustomerRepository.class));
+        ReflectionTestUtils.setField(tool, "scope", mock(BusinessRowScope.class));
+
+        Map<String, Object> result = ReflectionTestUtils.invokeMethod(tool, "doExecute", "F006", Map.of(), Map.of());
+        List<Map<String, Object>> lots = (List<Map<String, Object>>) result.get("lots");
+        assertThat(lots).extracting(l -> l.get("batchNumber"))
+                .containsExactly("B-ZERO", "B-NEG", "B-NULL");
+        assertThat(lots.get(0)).containsEntry("zero", true).containsEntry("negative", false);
+        assertThat(lots.get(1)).containsEntry("zero", false).containsEntry("negative", true);
+        assertThat(lots.get(2)).containsEntry("zero", true).containsEntry("negative", false);
+    }
 }

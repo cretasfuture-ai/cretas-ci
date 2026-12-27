@@ -29,6 +29,8 @@ public final class NotificationReadLocalizer {
     private static final CompiledPattern AR_POSTING_AMOUNT = compile(template("arPosting.failed.amount"), false);
     private static final CompiledPattern COST_UNKNOWN_ITEMS = compile(template("costDeviation.unknownItems"), false);
     private static final CompiledPattern RETURN_DIFF_LINE = compile(template("return.priceDiff.line"), false);
+    private static final CompiledPattern ALERT_QUALITY_FAIL = compile(template("alert.body.qualityFail"), false);
+    private static final List<WordEntry> WORKFLOW_BOM_MESSAGES = buildWorkflowBomMessages();
     private static final List<WordEntry> SCHEDULE_CREATED_LINES = List.of(
             new WordEntry("schedule.created.planName", template("schedule.created.planName")),
             new WordEntry("schedule.created.productName", template("schedule.created.productName")),
@@ -62,7 +64,7 @@ public final class NotificationReadLocalizer {
         String originalContent = row.getContent();
         String[] translated = translatePair(originalTitle, originalContent, language);
         String newTitle = replaceHiddenSentinel(translated[0], language);
-        String newContent = replaceHiddenSentinel(translated[1], language);
+        String newContent = translateEmbeddedBomErrors(replaceHiddenSentinel(translated[1], language), language);
         if (Objects.equals(originalTitle, newTitle) && Objects.equals(originalContent, newContent)) {
             return row;
         }
@@ -155,6 +157,16 @@ public final class NotificationReadLocalizer {
         if ("return.priceDiff".equals(key) && index == 1 && RETURN_DIFF_LINE != null) {
             return translateReturnDiffLines(s, language);
         }
+        if (("alert.event".equals(key) || "alert.production".equals(key)) && index == 2 && !s.isEmpty()
+                && ALERT_QUALITY_FAIL != null) {
+            Object[] args = ALERT_QUALITY_FAIL.match(s);
+            if (args != null) {
+                return OutputMessages.render(BUNDLE, language, "alert.body.qualityFail", args);
+            }
+        }
+        if ("shortage.failure".equals(key) && index == 1 && !s.isEmpty()) {
+            return translateEmbeddedBomErrors(s, language);
+        }
         String wordKey = WORD_ZH_TO_KEY.get(s);
         if (wordKey != null) {
             return OutputMessages.render(BUNDLE, language, wordKey);
@@ -210,6 +222,40 @@ public final class NotificationReadLocalizer {
             default -> HIDDEN_ZH;
         };
         return text.replace(HIDDEN_ZH, replacement);
+    }
+
+    private static String translateEmbeddedBomErrors(String text, String language) {
+        if (text == null || text.isEmpty() || ZH.equals(language)) {
+            return text;
+        }
+        String out = text;
+        for (WordEntry entry : WORKFLOW_BOM_MESSAGES) {
+            if (!out.contains(entry.template)) {
+                continue;
+            }
+            String replacement = ErrorMessages.template(language, entry.key);
+            if (replacement != null && !replacement.isBlank()) {
+                out = out.replace(entry.template, replacement);
+            }
+        }
+        return out;
+    }
+
+    private static List<WordEntry> buildWorkflowBomMessages() {
+        List<WordEntry> list = new ArrayList<>();
+        for (String key : ErrorMessages.keys(ZH)) {
+            if (!key.startsWith("bom.")) {
+                continue;
+            }
+            String value = ErrorMessages.template(ZH, key);
+            if (value == null || value.isBlank() || value.indexOf('{') >= 0) {
+                continue;
+            }
+            list.add(new WordEntry(key, value));
+        }
+        list.sort(Comparator.comparingInt((WordEntry e) -> e.template.length()).reversed()
+                .thenComparing(e -> e.key));
+        return List.copyOf(list);
     }
 
     private static Map<String, String> buildWordMap() {

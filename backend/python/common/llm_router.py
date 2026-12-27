@@ -1136,8 +1136,13 @@ def _refuse_reason(account: str, model: str,
     an ascending-expiry sort puts the most-expired model at the HEAD (tried first) —
     refusing at call time is the actual billing guard (billing-audit CRITICAL 1)."""
     if account == _AURORA_ACCOUNT:
-        if (not fallback_slot or not _requires_27b(SLOT(fallback_slot))
-                or _aurora_quiet_hours() or _account_disabled(account)):
+        if _account_disabled(account) or not fallback_slot:
+            return "provider_disabled"
+        slot_obj = SLOT(fallback_slot)
+        if _aurora_fallback_enabled():
+            if not (_requires_27b(slot_obj) or _aurora_fallback_slot(slot_obj)):
+                return "provider_disabled"
+        elif not _requires_27b(slot_obj) or _aurora_quiet_hours():
             return "provider_disabled"
         return None if (account, model) == _aurora_pair() else "not_allowlisted"
     if account == _AURORA_CHART_PAIR[0]:
@@ -2082,7 +2087,7 @@ _FREE_QUOTA_ACCOUNTS = frozenset(account for account, _ in (*_ALIYUN_FREE_QUOTA,
 
 
 def _action_logprob_chain() -> List[Tuple[str, str]]:
-    """Primary: local_canada/qwen4:35b-a3b; fallback: openai/gpt-4.1-mini (when OpenAI is enabled).
+    """Primary: local_canada/qwen4:35b-a3b; optional Tier-2: local_aurora_27b; fallback: openai/gpt-4.1-mini (when OpenAI is enabled).
 
     Exhausted cloud aliyun_{a,b,c}_vl/qwen4-35b-a3b pairs are excluded so normal decision
     requests avoid 403 quota-exhausted skips.
@@ -2093,6 +2098,9 @@ def _action_logprob_chain() -> List[Tuple[str, str]]:
         and not _account_disabled(_LOCAL_QWEN4_PAIR[0], "decision")
     ):
         pool.append(_LOCAL_QWEN4_PAIR)
+    aurora = _aurora_fallback_pair()
+    if aurora is not None:
+        pool.append(aurora)
     if (
         _OPENAI_LOGPROB_PAIR in _LOGPROB_VERIFIED
         and _paid_provider_enabled(_OPENAI_LOGPROB_PAIR[0])
@@ -2105,9 +2113,25 @@ def _action_logprob_chain() -> List[Tuple[str, str]]:
 
 # OperatingReportGenerator uses chat / chatForAnalysis(..., null), SmartBI uses insights.
 _AURORA_ACCOUNT = "local_aurora_27b"
+_AURORA_FALLBACK_ENV = "LLM_LOCAL_AURORA_FALLBACK_ENABLED"
+_AURORA_FALLBACK_MODEL_TOKENS: Tuple[str, ...] = ("gemma4", "qwen4", "26b", "27b", "35b")
 _AURORA_MAX_INFLIGHT = max(1, int(os.getenv("LLM_LOCAL_AURORA_27B_MAX_INFLIGHT") or "1"))
 _local_lock = RLock()
 _aurora_first = {}
+
+
+def _aurora_fallback_enabled() -> bool:
+    return (os.getenv(_AURORA_FALLBACK_ENV) or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _aurora_fallback_slot(slot: SLOT) -> bool:
+    return slot in _LOCAL_FIRST_SLOTS or slot is SLOT.REVIEW
+
+
+def _aurora_fallback_pair() -> Optional[Tuple[str, str]]:
+    if not _aurora_fallback_enabled() or _account_disabled(_AURORA_ACCOUNT):
+        return None
+    return _aurora_pair()
 
 
 def _requires_27b(slot: SLOT) -> bool:
@@ -2123,7 +2147,12 @@ def _aurora_quiet_hours(now=None) -> bool:
 
 def _aurora_pair():
     model = os.getenv("LLM_LOCAL_AURORA_27B_MODEL", "").strip()
-    if "27b" in model.lower() and all(_provider_config(_AURORA_ACCOUNT)):
+    if not model or not all(_provider_config(_AURORA_ACCOUNT)):
+        return None
+    lower = model.lower()
+    if "27b" in lower:
+        return (_AURORA_ACCOUNT, model)
+    if _aurora_fallback_enabled() and any(tok in lower for tok in _AURORA_FALLBACK_MODEL_TOKENS):
         return (_AURORA_ACCOUNT, model)
     return None
 
@@ -2138,6 +2167,7 @@ def _build_chain(slot: SLOT) -> List[Tuple[str, str]]:
         p for p in entries if not _account_disabled(p[0], slot.value)
         and (p not in _QWEN4_35B_PAIRS or _is_qwen4_text_fallback(slot.value, p))
     ]
+    aurora_fb = _aurora_fallback_pair() if _aurora_fallback_slot(slot) else None
     if not _cloud_enabled(slot.value):
         if slot in (SLOT.VL, SLOT.WAREHOUSE_VL):
             return _dedup_chain([
@@ -2153,14 +2183,19 @@ def _build_chain(slot: SLOT) -> List[Tuple[str, str]]:
             if not pairs and _LOCAL_PAIR == _LOCAL_QWEN4_PAIR:
                 pairs = [_LOCAL_QWEN4_PAIR]
             aurora = _aurora_pair()
-            if aurora and not _aurora_quiet_hours():
+            if aurora and (aurora_fb is not None or not _aurora_quiet_hours()):
                 pairs.append(aurora)
             return _dedup_chain([p for p in pairs if not _account_disabled(p[0])] + ordered_paid)
         if slot is SLOT.DECISION:
-            return _dedup_chain([_LOCAL_QWEN4_PAIR] + ordered_paid)
+            chain = [_LOCAL_QWEN4_PAIR]
+            if aurora_fb is not None:
+                chain.append(aurora_fb)
+            return _dedup_chain(chain + ordered_paid)
         # Review joins the 27B slots only while base generation is local.
         large = slot is SLOT.REVIEW  # EXTRACTION 不带 27B: 见 _SLOT_POOLS 里 B803 的说明
         local = (_Q1_LOCAL_27B if large else []) + [_LOCAL_PAIR]
+        if aurora_fb is not None:
+            local.append(aurora_fb)
         return _dedup_chain([p for p in local if not _account_disabled(p[0])]
                             + [p for p in entries if p[0] not in _PAID_ACCOUNTS]
                             + ordered_paid)
@@ -2175,10 +2210,17 @@ def _build_chain(slot: SLOT) -> List[Tuple[str, str]]:
     elif slot in _LOCAL_FIRST_SLOTS and _LOCAL_PAIR in chain:
         chain = [_LOCAL_PAIR] + [p for p in chain if p != _LOCAL_PAIR]
     extra = [p for p in paid if _paid_generative_enabled(p[0])]
-    if slot in _LOCAL_FIRST_SLOTS and extra and chain and chain[0][0] == _LOCAL_ACCOUNT:
+    if slot in _LOCAL_FIRST_SLOTS and (extra or aurora_fb is not None) and chain and chain[0][0] == _LOCAL_ACCOUNT:
         openai_extra = [p for p in extra if p[0] == "openai"]
         other_extra = [p for p in extra if p[0] != "openai"]
-        final = _dedup_chain([chain[0]] + openai_extra + chain[1:] + other_extra)
+        tier2 = [aurora_fb] if aurora_fb is not None else []
+        final = _dedup_chain([chain[0]] + tier2 + openai_extra + chain[1:] + other_extra)
+    elif aurora_fb is not None:
+        if _LOCAL_PAIR in chain:
+            idx = chain.index(_LOCAL_PAIR)
+            final = _dedup_chain(chain[:idx + 1] + [aurora_fb] + chain[idx + 1:] + extra)
+        else:
+            final = _dedup_chain(chain + [aurora_fb] + extra)
     else:
         final = _dedup_chain(chain + extra)
     _validate_free_quota_chain(slot.value, final)
@@ -2497,6 +2539,14 @@ def _apply_slot_params(slot: SLOT, account: str, model: str,
             or ((account, model) == _LOCAL_QWEN4_PAIR and "reasoning_effort" not in p)
         ):
             p["reasoning_effort"] = "none"  # Ollama OpenAI-compatible endpoint
+        if (
+            account == _AURORA_ACCOUNT
+            and _aurora_fallback_enabled()
+            and prof.get("enable_thinking") is False
+        ):
+            kwargs = dict(p.get("chat_template_kwargs") or {})
+            kwargs.setdefault("enable_thinking", False)
+            p["chat_template_kwargs"] = kwargs
     # json_object only when the prompt already mentions "json" (else 400) — avoids
     # breaking callers whose CHART/MAPPER prompt lacks the keyword.
     if prof.get("json") and _payload_mentions_json(p):
@@ -3027,7 +3077,11 @@ async def _local_acquire(pair: Tuple[str, str], *, wait: float, cb_key: str) -> 
     with _local_lock:
         if _local_try_acquire(pair):
             return True
-        if pair[0] == _AURORA_ACCOUNT and (_aurora_quiet_hours() or not _f006_lease_is_idle()):
+        if (
+            pair[0] == _AURORA_ACCOUNT
+            and not _aurora_fallback_enabled()
+            and (_aurora_quiet_hours() or not _f006_lease_is_idle())
+        ):
             return False
         queue = _LOCAL_WAITERS.setdefault(pair, [])
         if len(queue) >= 3:
@@ -3069,7 +3123,7 @@ def _local_try_acquire(pair: Tuple[str, str], ticket=None) -> bool:
         if _LOCAL_WAITERS.get(pair) and _LOCAL_WAITERS[pair][0] != ticket:
             return False
         if pair[0] == _AURORA_ACCOUNT:
-            if _aurora_quiet_hours() or not _f006_lease_is_idle():
+            if not _aurora_fallback_enabled() and (_aurora_quiet_hours() or not _f006_lease_is_idle()):
                 return False
             active = sum(n for (a, _), n in _local_inflight.items() if a == _AURORA_ACCOUNT)
             if active >= _AURORA_MAX_INFLIGHT:
@@ -3612,7 +3666,12 @@ def _request_chain(slot, level_chain, *, validated_decision=False):
     if _requires_27b(slot):
         # Level pools may still name 8B. Rotate only local 27B/Aurora pairs, never paid fallbacks.
         pairs = _build_chain(slot)
-        if len(pairs) >= 2 and pairs[0][0] == _LOCAL_ACCOUNT and pairs[1][0] == _AURORA_ACCOUNT:
+        if (
+            not _aurora_fallback_enabled()
+            and len(pairs) >= 2
+            and pairs[0][0] == _LOCAL_ACCOUNT
+            and pairs[1][0] == _AURORA_ACCOUNT
+        ):
             with _local_lock:
                 reverse = _aurora_first.get(slot, False)
                 _aurora_first[slot] = not reverse
@@ -3730,26 +3789,32 @@ async def _call_chain_attempts(
         if _ACTION_LOGPROB_CONTEXT.get():
             pool = _action_logprob_chain()
             slot_chain = pool if level_chain is None and chain is None else [p for p in pool if p in slot_chain]
-            # Lane 9: local_canada/qwen4:35b-a3b primary, openai/gpt-4.1-mini fallback (when OpenAI enabled).
+            # Lane 9: local_canada/qwen4:35b-a3b primary, optional Tier-2 Aurora, openai/gpt-4.1-mini fallback (when OpenAI enabled).
+            aurora = _aurora_fallback_pair()
             slot_chain = [
                 pair for pair in slot_chain
-                if pair in _LOGPROB_VERIFIED and (
-                    pair == _LOCAL_QWEN4_PAIR
-                    or (pair[0] == "openai" and _paid_provider_enabled("openai"))
-                    or (pair[0] in _FREE_QUOTA_ACCOUNTS
-                        and (pair[0] not in _B_ACCOUNT_NAMES or pair in _QWEN4_35B_PAIRS)
-                        and (_SAFE_MODELS.get(pair) is not None or pair in _QWEN4_35B_PAIRS))
+                if (aurora is not None and pair == aurora) or (
+                    pair in _LOGPROB_VERIFIED and (
+                        pair == _LOCAL_QWEN4_PAIR
+                        or (pair[0] == "openai" and _paid_provider_enabled("openai"))
+                        or (pair[0] in _FREE_QUOTA_ACCOUNTS
+                            and (pair[0] not in _B_ACCOUNT_NAMES or pair in _QWEN4_35B_PAIRS)
+                            and (_SAFE_MODELS.get(pair) is not None or pair in _QWEN4_35B_PAIRS))
+                    )
                 )
             ]
         else:
             slot_chain = [p for p in slot_chain if p not in _QWEN4_35B_PAIRS]
+            aurora = _aurora_fallback_pair()
             slot_chain = [
                 pair for pair in slot_chain
-                if pair in _LOGPROB_VERIFIED and (
-                    pair == _LOCAL_QWEN4_PAIR
-                    or (pair[0] in _FREE_QUOTA_ACCOUNTS
-                        and pair[0] not in _B_ACCOUNT_NAMES
-                        and _SAFE_MODELS.get(pair) is not None)
+                if (aurora is not None and pair == aurora) or (
+                    pair in _LOGPROB_VERIFIED and (
+                        pair == _LOCAL_QWEN4_PAIR
+                        or (pair[0] in _FREE_QUOTA_ACCOUNTS
+                            and pair[0] not in _B_ACCOUNT_NAMES
+                            and _SAFE_MODELS.get(pair) is not None)
+                    )
                 )
             ]
     # Only validated JSON generation gets the legacy 8B tail.
@@ -3875,7 +3940,11 @@ async def _call_chain_attempts(
             headers = _auth_headers(account, api_key)
             holds_local = False
             if account in (_LOCAL_ACCOUNT, _AURORA_ACCOUNT):
-                queued = attempt_27b is not None and _requires_27b(slot)
+                queued = (
+                    attempt_27b is not None
+                    and _requires_27b(slot)
+                    and not (account == _AURORA_ACCOUNT and _aurora_fallback_enabled())
+                )
                 wait = min(queue_left, remaining if remaining is not None else queue_left) if queued else 0
                 if queued:
                     wait = min(wait, _local_chain_limit(slot, explicit_timeout=explicit_timeout) - (now - chain_started))
@@ -3939,7 +4008,7 @@ async def _call_chain_attempts(
                 # commit message claim about "TOTAL timeout / 7.5s per phase" was
                 # wrong. Keeping the explicit form matches `call_chain_stream`
                 # below for readability — no behavior change.
-                if is_aurora_chart or account == _AURORA_ACCOUNT:
+                if is_aurora_chart or (account == _AURORA_ACCOUNT and not _aurora_fallback_enabled()):
                     post = _post_while_f006_idle(
                         _client_for(account), f"{base_url}/chat/completions",
                         headers=headers, payload=req_payload, timeout=request_timeout,
@@ -5012,7 +5081,11 @@ async def _call_chain_stream_attempts(
         holds_local = False
         if account in (_LOCAL_ACCOUNT, _AURORA_ACCOUNT):
             gate = (account, _INSIGHTS_STREAM_GATE if local_insights else model)
-            queued = attempt_27b is not None and _requires_27b(slot)
+            queued = (
+                attempt_27b is not None
+                and _requires_27b(slot)
+                and not (account == _AURORA_ACCOUNT and _aurora_fallback_enabled())
+            )
             before = asyncio.get_running_loop().time()
             wait = (min(queue_left, _local_chain_limit(slot, stream=True) - (time.monotonic() - chain_started))
                     if queued else 0)

@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 CONSERVATIVE = "conservative"
 AGGRESSIVE = "aggressive"
 DEFAULT_TIER = AGGRESSIVE
+AURORA_ACCOUNT = "local_aurora_27b"
 
 # 请求里 / 配置里认得的写法 (Java 传大写枚举名; 中文给人手配时用)
 _ALIASES = {
@@ -70,6 +71,20 @@ def tier_of(config, name: str) -> AskTier:
                        config.luna_margin, config.luna_write_threshold)
     return AskTier(AGGRESSIVE, ASK_PREDICATE_RULES_AGGRESSIVE, config.luna_ask_threshold_aggressive,
                    config.luna_read_threshold, config.luna_margin, config.luna_write_threshold)
+
+
+def effective_ask_threshold(config, ask_tier: AskTier, served_by: Optional[str] = None) -> Tuple[float, bool]:
+    """Return ``(threshold, is_aurora_override)`` for the active tier and serving account."""
+    account = (served_by or "").strip().partition("/")[0]
+    if account == AURORA_ACCOUNT:
+        override = (
+            getattr(config, "aurora_ask_threshold_conservative", None)
+            if ask_tier.name == CONSERVATIVE
+            else getattr(config, "aurora_ask_threshold_aggressive", None)
+        )
+        if override is not None:
+            return float(override), True
+    return ask_tier.ask_threshold, False
 
 
 def normalize(raw: Optional[str]) -> Optional[str]:

@@ -4357,6 +4357,7 @@ async def _post_decisions(
             "completion_tokens": usage.get("output_tokens") or 0,
             "prompt_tokens_details": usage.get("input_tokens_details") or {}}})
         logger.info(f"[llm_router] decision OK via {cb_key}")
+        _note_served(account, model)
         return value
     except EgressRedactionError:
         outcome = "redaction_refused"

@@ -356,3 +356,31 @@ async def test_italian_grand_total_footer_requires_structure_and_matching_sum(da
     question = "Somma della quantita" if date or department else "Totale complessivo della quantita"
     outcome = await _ask(question, plan, frame)
     assert outcome.kind == "computed" and outcome.result.rows == [[expected]]
+
+
+# ---- B574 F3 regression: pre-plan rollup aggregate path follows filter hints without looping ----
+
+def test_preplan_rollup_follows_hint_without_looping():
+    workshop_zh = pd.DataFrame({
+        "日期": ["2026-10-01", "2026-10-02", "2026-10-03", "2026-11-01"],
+        "车间": ["一车间", "二车间", "一车间", "全部"],
+        "产量": [10.0, 20.0, 30.0, 60.0],
+    })
+    followed_zh = answer_upload_aggregate("按车间汇总产量，筛选「车间」=「全部」", workshop_zh.copy(), _meta(workshop_zh), "zh-CN")
+    assert followed_zh is not None and followed_zh.kind == "computed"
+    assert "全部: 60.00" in followed_zh.answer and AMBIGUOUS not in followed_zh.answer
+
+    k1_en = pd.DataFrame({
+        "Date": ["2026-10-01", "2026-10-02", "2026-10-03", "2026-11-01"],
+        "Order": ["D1", "D2", "D3", "D4"],
+        "Status": ["All", "Partial", "Partial", "All"],
+        "Quantity": [10.0, 5.0, 7.0, 22.0],
+    })
+    meta_en = _meta(k1_en, time=("Date",))
+    unique_ans = answer_upload_aggregate('total Quantity by Status, where «Order»=«D4»', k1_en.copy(), meta_en, "en-US")
+    assert unique_ans is not None and unique_ans.kind == "computed"
+    assert "All: 22.00" in unique_ans.answer
+    dup_refusal = answer_upload_aggregate('total Quantity by Status, where «Status»=«All»', k1_en.copy(), meta_en, "en-US")
+    assert dup_refusal is not None and dup_refusal.native_refusal
+    assert "«Order=D4»" in dup_refusal.text and "«Status=All»" not in dup_refusal.text
+

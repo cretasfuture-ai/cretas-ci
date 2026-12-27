@@ -189,7 +189,7 @@ withDefaults(defineProps<Props>(), {
 }
 
 /* ==================== Dark Mode ==================== */
-:global([data-theme="dark"]) .shimmer {
+[data-theme="dark"] .shimmer {
   background: linear-gradient(
     90deg,
     #2a2a4a 25%,
@@ -199,18 +199,18 @@ withDefaults(defineProps<Props>(), {
   background-size: 800px 100%;
 }
 
-:global([data-theme="dark"]) .skeleton--chart {
+[data-theme="dark"] .skeleton--chart {
   background: var(--bg-color-overlay, #1a2332);
   border-color: var(--border-color, #2d3748);
 }
 
-:global([data-theme="dark"]) .skeleton__kpi-card {
+[data-theme="dark"] .skeleton__kpi-card {
   background: var(--bg-color-overlay, #1a2332);
   border-color: var(--border-color, #2d3748);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 
-:global([data-theme="dark"]) .skeleton--ai {
+[data-theme="dark"] .skeleton--ai {
   background: var(--color-bg-hover, #243044);
   border-color: var(--border-color, #2d3748);
 }

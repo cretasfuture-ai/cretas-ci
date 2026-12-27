@@ -569,7 +569,7 @@ function navigateTo(route: string) {
   object-fit: cover;
   object-position: left center;
 }
-:global(html[data-theme='dark']) .dashboard-admin {
+html[data-theme='dark'] .dashboard-admin {
   --cs-surface: var(--el-bg-color);
   --cs-border: var(--el-border-color);
   --cs-text: var(--el-text-color-primary);

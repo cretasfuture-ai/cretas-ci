@@ -310,7 +310,7 @@ const handleAction = () => {
 }
 
 /* ==================== Dark Mode ==================== */
-:global([data-theme="dark"]) .smartbi-empty-state {
+[data-theme="dark"] .smartbi-empty-state {
   background: linear-gradient(135deg,
     rgba(102, 126, 234, 0.06) 0%,
     rgba(118, 75, 162, 0.06) 100%);

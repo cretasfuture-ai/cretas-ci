@@ -230,7 +230,7 @@ function getPermissionLabel(module: string): string {
   }
 }
 
-:global(html[data-theme='dark']) .modules-card {
+html[data-theme='dark'] .modules-card {
   --cs-surface: var(--el-bg-color);
   --cs-border: var(--el-border-color);
   --cs-text: var(--el-text-color-primary);

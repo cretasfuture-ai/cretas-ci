@@ -153,11 +153,11 @@ class FinishedGoodsStockPostgresContractTest {
                     .findFirst().orElseThrow(() -> new AssertionError(wire)).substring(5) : wire;
             JsonNode root = json.readTree(frame);
             var lots = root.findValue("lots");
-            assertThat(lots.size()).isEqualTo(3);
-            assertThat(wire).doesNotContain("zero-lot", "void-lot", "lotsTruncated", "lotsCount");
+            assertThat(lots.size()).isEqualTo(4);
+            assertThat(wire).doesNotContain("void-lot", "lotsTruncated", "lotsCount");
             var screen = sales.getFinishedGoodsBatches("F006",1,200).getContent();
             for (FinishedGoodsBatch batch : screen) {
-                if (Set.of("zero-lot", "void-lot").contains(batch.getBatchNumber())) continue;
+                if ("void-lot".equals(batch.getBatchNumber())) continue;
                 JsonNode row = find(lots,"batchNumber",batch.getBatchNumber());
                 assertThat(row.get("availableQuantity").decimalValue()).isEqualByComparingTo(batch.getAvailableQuantity());
                 if (!finance) {
@@ -166,6 +166,7 @@ class FinishedGoodsStockPostgresContractTest {
                 }
             }
             assertThat(find(lots,"batchNumber","overdrawn").get("negative").asBoolean()).isTrue();
+            assertThat(find(lots,"batchNumber","zero-lot").get("zero").asBoolean()).isTrue();
             var products = root.findValue("products");
             assertThat(products.toString()).doesNotContain("unitCost","unitPrice");
             var a = find(products,"productTypeId","F006A");
@@ -196,7 +197,7 @@ class FinishedGoodsStockPostgresContractTest {
             lot("F006A", "bulk-" + i, "AVAILABLE", 2, 0, "COMPANY_OWNED");
             jdbc.update("update finished_goods_batches set created_at = now() + ? * interval '1 second' where id = ?",
                     i, "bulk-" + i);
-            if (i == 47) {
+            if (i == 46) {
                 var exact = json.readTree(call(false, "viewer"));
                 assertThat(exact.findValue("lots").size()).isEqualTo(50);
                 assertThat(exact.findValue("lotsTruncated")).isNull();
@@ -208,12 +209,14 @@ class FinishedGoodsStockPostgresContractTest {
         var root = json.readTree(call(false, "viewer"));
         var lots = root.findValue("lots");
         assertThat(lots.size()).isEqualTo(50);
-        for (int i = 0; i < 50; i++) {
-            assertThat(lots.get(i).get("batchNumber").asText()).isEqualTo("bulk-" + (201 - i));
+        assertThat(lots.get(0).get("batchNumber").asText()).isEqualTo("empty-held");
+        assertThat(lots.get(0).get("zero").asBoolean()).isTrue();
+        for (int i = 1; i < 50; i++) {
+            assertThat(lots.get(i).get("batchNumber").asText()).isEqualTo("bulk-" + (202 - i));
         }
         assertThat(root.findValue("lotsTruncated").asBoolean()).isTrue();
-        assertThat(root.findValue("lotsCount").asInt()).isEqualTo(204);
-        assertThat(root.findPath("formattedText").asText()).contains("仅列出最近", "50", "204");
+        assertThat(root.findValue("lotsCount").asInt()).isEqualTo(206);
+        assertThat(root.findPath("formattedText").asText()).contains("仅列出最近", "50", "206");
         var products = root.findValue("products");
         var a = find(products, "productTypeId", "F006A");
         assertThat(a.get("availableQuantity").asInt()).isEqualTo(407);
@@ -241,7 +244,7 @@ class FinishedGoodsStockPostgresContractTest {
         String wire = call(false, "finance_manager", true);
         assertThat(wire).doesNotContain("4321.98").contains("当前权限下不显示成本金额", "8765.43");
         var lots = json.readTree(wire).findValue("lots");
-        assertThat(lots.size()).isEqualTo(3);
+        assertThat(lots.size()).isEqualTo(4);
         for (var lot : lots) {
             assertThat(lot.path("unitCost").isNull()).isTrue();
             assertThat(lot.path("availableQuantity").isNumber()).isTrue();

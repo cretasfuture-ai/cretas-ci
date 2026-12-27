@@ -122,7 +122,8 @@ public class ReportCostVarianceTool extends AbstractBusinessTool {
 
     @Override
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) throws Exception {
-        log.info("执行成本差异报表查询 - 工厂ID: {}, 参数: {}", factoryId, params);
+        log.info("执行成本差异报表查询 - 工厂ID: {}, 参数: {}", factoryId,
+                com.cretas.aims.utils.IntentLogPrivacy.safeParamsSummary(params));
 
         // 解析时间参数
         String period = getString(params, "period", "month");

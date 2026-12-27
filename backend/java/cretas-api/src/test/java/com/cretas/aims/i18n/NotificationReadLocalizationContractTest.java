@@ -181,4 +181,58 @@ class NotificationReadLocalizationContractTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("通知不存在: 777"));
     }
+
+    @Test
+    void localizesQualityFailAlertBodyAndEmbeddedWorkflowBomErrors() throws Exception {
+        Notification qcFail = notice(9219L,
+                "[严重] 质量不达标",
+                "质检不合格 — 批次ID: 16082, 合格率: 50.0%, 不合格数: 5");
+        Notification shortagePkg = notice(9209L,
+                "缺料分析失败",
+                "销售单 SO-9209 缺料分析异常, 请排查: 成品尚未配置任何包材关系");
+        Notification shortageNetContent = notice(9210L,
+                "Shortage analysis failed",
+                "Shortage analysis for sales order SO-9210 failed, please investigate: SKU 未配置有效净含量，不能创建或激活 BOM");
+
+        when(notificationRepository.findForUserUnreadFirst(eq(FACTORY), eq(USER_ID), anyString(), any()))
+                .thenReturn(new PageImpl<>(List.of(qcFail, shortagePkg, shortageNetContent)));
+
+        // zh-CN untouched
+        mvc.perform(get("/api/mobile/{factoryId}/notifications", FACTORY)
+                        .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE, actor)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "zh-CN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].content").value("质检不合格 — 批次ID: 16082, 合格率: 50.0%, 不合格数: 5"))
+                .andExpect(jsonPath("$.data.content[1].content").value("销售单 SO-9209 缺料分析异常, 请排查: 成品尚未配置任何包材关系"))
+                .andExpect(jsonPath("$.data.content[2].content").value(
+                        "Shortage analysis for sales order SO-9210 failed, please investigate: SKU 未配置有效净含量，不能创建或激活 BOM"));
+
+        // en-US localized
+        mvc.perform(get("/api/mobile/{factoryId}/notifications", FACTORY)
+                        .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE, actor)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "en-US"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].title").value("[Critical] Quality below standard"))
+                .andExpect(jsonPath("$.data.content[0].content").value(
+                        "Quality inspection failed — Batch ID: 16082, pass rate: 50.0%, failed count: 5"))
+                .andExpect(jsonPath("$.data.content[1].title").value("Shortage analysis failed"))
+                .andExpect(jsonPath("$.data.content[1].content").value(
+                        "Shortage analysis for sales order SO-9209 failed, please investigate: No packaging materials are configured for this finished product yet."))
+                .andExpect(jsonPath("$.data.content[2].content").value(
+                        "Shortage analysis for sales order SO-9210 failed, please investigate: This SKU does not have a valid net content configured, so a BOM cannot be created or activated."));
+
+        // it-IT localized
+        mvc.perform(get("/api/mobile/{factoryId}/notifications", FACTORY)
+                        .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE, actor)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "it-IT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].title").value("[Critico] Qualità non conforme"))
+                .andExpect(jsonPath("$.data.content[0].content").value(
+                        "Controllo qualità non conforme — ID lotto: 16082, tasso di conformità: 50.0%, non conformi: 5"))
+                .andExpect(jsonPath("$.data.content[1].title").value("Analisi della carenza non riuscita"))
+                .andExpect(jsonPath("$.data.content[1].content").value(
+                        "L'analisi della carenza per l'ordine di vendita SO-9209 è fallita, verificare: Nessun materiale di imballaggio è ancora configurato per questo prodotto finito."))
+                .andExpect(jsonPath("$.data.content[2].content").value(
+                        "Shortage analysis for sales order SO-9210 failed, please investigate: Questo SKU non ha un contenuto netto valido configurato; impossibile creare o attivare una distinta base."));
+    }
 }

@@ -238,10 +238,11 @@ public class ReportFinishedGoodsStockTool extends AbstractBusinessTool {
             var result = sales.getFinishedGoodsBatches(factoryId, page, 200);
             for (var batch : result.getContent()) {
                 var product = new Product(batch.getProductTypeId(), batch.getUnit());
-                BigDecimal quantity = Status.REVERSED.equals(batch.getStatus())
-                        ? BigDecimal.ZERO : batch.getAvailableQuantity();
+                boolean reversed = Status.REVERSED.equals(batch.getStatus());
+                BigDecimal availableQty = batch.getAvailableQuantity();
+                BigDecimal quantity = reversed || availableQty == null ? BigDecimal.ZERO : availableQty;
                 products.computeIfAbsent(product, k -> new Summary(batch.getProductName())).add(batch, quantity);
-                if (quantity.signum() == 0) continue;
+                if (reversed) continue;
                 // SalesService orders by createdAt DESC, id DESC. Count every page, project only the newest lots.
                 if (++lotsCount > LOT_LIMIT) continue;
                 var lot = new LinkedHashMap<String, Object>();

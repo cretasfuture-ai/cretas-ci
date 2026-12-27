@@ -134,7 +134,8 @@ public class ShipmentQueryTool extends AbstractBusinessTool {
 
     @Override
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) throws Exception {
-        log.info("执行出货单查询 - 工厂ID: {}, 参数: {}", factoryId, params);
+        log.info("执行出货单查询 - 工厂ID: {}, 参数: {}", factoryId,
+                com.cretas.aims.utils.IntentLogPrivacy.safeParamsSummary(params));
 
         // 解析查询参数
         String shipmentId = getString(params, "shipmentId");

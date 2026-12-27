@@ -154,8 +154,13 @@ class Track3eJavaBugsContractTest {
         ResultFormatterServiceImpl formatter = new ResultFormatterServiceImpl();
         PriceFieldResponseAdvice priceView = mock(PriceFieldResponseAdvice.class);
         when(priceView.maskedViewFor(any(), any())).thenAnswer(inv -> inv.getArgument(0));
+        when(priceView.showsSpec(1L, PriceFieldResponseAdvice.PRICE_VIEW_PERMISSION)).thenReturn(true);
         when(priceView.showsSpec(1L, PriceSensitive.PURCHASE_OR_FINANCE)).thenReturn(true);
+        when(priceView.showsSpec(2L, PriceFieldResponseAdvice.PRICE_VIEW_PERMISSION)).thenReturn(false);
         when(priceView.showsSpec(2L, PriceSensitive.PURCHASE_OR_FINANCE)).thenReturn(false);
+        // B835: viewer with module read (procurement:read / finance:read) but NO procurement:price:view
+        when(priceView.showsSpec(3L, PriceFieldResponseAdvice.PRICE_VIEW_PERMISSION)).thenReturn(false);
+        when(priceView.showsSpec(3L, PriceSensitive.PURCHASE_OR_FINANCE)).thenReturn(true);
         ReflectionTestUtils.setField(formatter, "priceView", priceView);
 
         Map<String, Object> row = new LinkedHashMap<>();
@@ -189,6 +194,104 @@ class Track3eJavaBugsContractTest {
         assertThat(viewerReply.getFormattedText())
                 .contains("MB-20261201-01", "牛前腱")
                 .doesNotContain("42.50", "2,125.00", "单价", "金额");
+
+        // B835: even when only totalValue is populated (unitPrice/totalPrice null), viewer with
+        // module read but no procurement:price:view must never receive 金额 ¥885.00 in message/formattedText.
+        Map<String, Object> totalValueOnlyRow = new LinkedHashMap<>();
+        totalValueOnlyRow.put("batchNumber", "MT-20261217-8899");
+        totalValueOnlyRow.put("materialName", "牛前腱");
+        totalValueOnlyRow.put("currentQuantity", new BigDecimal("10"));
+        totalValueOnlyRow.put("quantityUnit", "kg");
+        totalValueOnlyRow.put("status", "AVAILABLE");
+        totalValueOnlyRow.put("unitPrice", null);
+        totalValueOnlyRow.put("totalPrice", null);
+        totalValueOnlyRow.put("totalValue", new BigDecimal("885.00"));
+        Map<String, Object> tvData = Map.of("content", List.of(totalValueOnlyRow), "totalElements", 1);
+
+        IntentExecuteResponse moduleReadViewerReply = formatter.formatAndSet(
+                IntentExecuteResponse.builder()
+                        .intentCode("MATERIAL_BATCH_QUERY")
+                        .intentCategory("MATERIAL")
+                        .status("SUCCESS")
+                        .resultData(tvData)
+                        .build(),
+                3L);
+        assertThat(moduleReadViewerReply.getFormattedText())
+                .contains("MT-20261217-8899", "牛前腱")
+                .doesNotContain("885", "单价", "金额");
+
+        IntentExecuteResponse authorizedTotalValueReply = formatter.formatAndSet(
+                IntentExecuteResponse.builder()
+                        .intentCode("MATERIAL_BATCH_QUERY")
+                        .intentCategory("MATERIAL")
+                        .status("SUCCESS")
+                        .resultData(tvData)
+                        .build(),
+                1L);
+        assertThat(authorizedTotalValueReply.getFormattedText()).contains("金额 ¥885.00");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void b835MaskedViewForStripsTotalValueOnPlainBatchMapsForViewer() {
+        PriceFieldResponseAdvice advice = new PriceFieldResponseAdvice();
+        com.cretas.aims.repository.UserRepository userRepo = mock(com.cretas.aims.repository.UserRepository.class);
+        com.cretas.aims.service.PermissionService permService = mock(com.cretas.aims.service.PermissionService.class);
+        ReflectionTestUtils.setField(advice, "userRepository", userRepo);
+        ReflectionTestUtils.setField(advice, "permissionService", permService);
+
+        com.cretas.aims.entity.User viewer = new com.cretas.aims.entity.User();
+        viewer.setId(20L);
+        viewer.setFactoryId("F006");
+        viewer.setRoleCode("viewer");
+        viewer.setIsActive(true);
+        when(userRepo.findByIdAndFactoryId(20L, "F006")).thenReturn(Optional.of(viewer));
+        when(userRepo.findById(20L)).thenReturn(Optional.of(viewer));
+        when(permService.hasPermission(viewer, PriceFieldResponseAdvice.PRICE_VIEW_PERMISSION)).thenReturn(false);
+        when(permService.hasPermission(viewer, PriceFieldResponseAdvice.FINANCE_READ_PERMISSION)).thenReturn(false);
+        when(permService.hasConfiguredPermission(eq(viewer), eq("procurement:read"), any())).thenReturn(false);
+        when(permService.hasConfiguredPermission(eq(viewer), eq(PriceSensitive.FINANCE), any())).thenReturn(false);
+
+        com.cretas.aims.entity.User admin = new com.cretas.aims.entity.User();
+        admin.setId(1L);
+        admin.setFactoryId("F006");
+        admin.setRoleCode("factory_super_admin");
+        admin.setIsActive(true);
+        when(userRepo.findByIdAndFactoryId(1L, "F006")).thenReturn(Optional.of(admin));
+        when(userRepo.findById(1L)).thenReturn(Optional.of(admin));
+        when(permService.hasPermission(eq(admin), org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+        when(permService.hasConfiguredPermission(eq(admin), org.mockito.ArgumentMatchers.anyString(), any())).thenReturn(true);
+        when(permService.hasFreshFinanceRead(admin)).thenReturn(true);
+
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("batchNumber", "MT-20261217-8899");
+        row.put("materialName", "牛前腱");
+        row.put("unitPrice", new BigDecimal("88.50"));
+        row.put("totalPrice", new BigDecimal("885.00"));
+        row.put("totalValue", new BigDecimal("885"));
+        Map<String, Object> page = Map.of("content", List.of(row), "totalElements", 1);
+
+        Map<String, Object> viewerView;
+        var viewerActor = new com.cretas.aims.security.AuthenticatedActor(
+                com.cretas.aims.security.AuthenticatedActorType.FACTORY_USER, 20L, "F006", "viewer");
+        try (var ignored = com.cretas.aims.security.AuthenticatedActor.trustedAsyncScope(viewerActor)) {
+            viewerView = (Map<String, Object>) advice.maskedViewFor(page, 20L);
+        }
+        Map<String, Object> viewerRow = ((List<Map<String, Object>>) viewerView.get("content")).get(0);
+        assertThat(viewerRow.get("unitPrice")).isNull();
+        assertThat(viewerRow.get("totalPrice")).isNull();
+        assertThat(viewerRow.get("totalValue")).isNull();
+
+        Map<String, Object> adminView;
+        var adminActor = new com.cretas.aims.security.AuthenticatedActor(
+                com.cretas.aims.security.AuthenticatedActorType.FACTORY_USER, 1L, "F006", "factory_super_admin");
+        try (var ignored = com.cretas.aims.security.AuthenticatedActor.trustedAsyncScope(adminActor)) {
+            adminView = (Map<String, Object>) advice.maskedViewFor(page, 1L);
+        }
+        Map<String, Object> adminRow = ((List<Map<String, Object>>) adminView.get("content")).get(0);
+        assertThat(adminRow.get("unitPrice")).isEqualTo(new BigDecimal("88.50"));
+        assertThat(adminRow.get("totalPrice")).isEqualTo(new BigDecimal("885.00"));
+        assertThat(adminRow.get("totalValue")).isEqualTo(new BigDecimal("885"));
     }
 
     // ========== Bug 4: B333 / B411 ==========

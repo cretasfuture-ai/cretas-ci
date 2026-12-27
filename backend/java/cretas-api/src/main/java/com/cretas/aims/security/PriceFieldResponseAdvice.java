@@ -689,12 +689,68 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
             FIELD_VISIBILITY.set(decision.visible());
         }
         try {
-            stripPriceFields(copy, new IdentityHashMap<>(), new ArrayDeque<>(),
+            stripPriceFields(copy, maskWalkForView(copy, decision), new ArrayDeque<>(),
                     decision != null && decision.canViewPrices(), decision != null && decision.canViewFinance());
         } finally {
             FIELD_VISIBILITY.remove();
         }
         return copy;
+    }
+
+    /**
+     * B835: Apply batch-row amount masking (unitPrice / totalPrice / totalValue) inside
+     * {@link #maskedViewFor} too, not only in {@link #beforeBodyWrite}. Plain Map rows under
+     * {@code content[]} lack {@code @PriceSensitive} annotations; without this, Rule 2b strips
+     * {@code unitPrice} and {@code totalPrice} (matching {@code price}) while leaving
+     * {@code totalValue} intact.
+     */
+    @SuppressWarnings("unchecked")
+    private MaskWalk maskWalkForView(Object copy, MaskDecision decision) {
+        MaskWalk walk = new MaskWalk(new IdentityHashMap<>());
+        if (!(copy instanceof Map<?, ?> page) || !(page.get("content") instanceof List<?> content)) {
+            return walk;
+        }
+        boolean purchaseOrFinanceVisible = decision != null
+                && decision.visible().test(PriceSensitive.PURCHASE_OR_FINANCE);
+        AuthenticatedActor bound = AuthenticatedActor.fromCurrentExecution().orElse(null);
+        String actorFactoryId = bound != null && !bound.isPlatformAdmin() ? bound.factoryId() : null;
+        java.util.Set<String> outerApproved = PriceSensitiveContext.approvedKeys(page);
+        for (Object item : content) {
+            if (!(item instanceof Map<?, ?> row)) {
+                continue;
+            }
+            java.util.Set<String> ownApproved = PriceSensitiveContext.approvedKeys(row);
+            java.util.Set<String> approved = ownApproved != null ? ownApproved : outerApproved;
+            boolean hasAnyBatchKey = false;
+            for (String key : BATCH_AMOUNTS) {
+                if (row.containsKey(key)) {
+                    hasAnyBatchKey = true;
+                    break;
+                }
+            }
+            if (!hasAnyBatchKey) {
+                continue;
+            }
+            boolean sameFactoryRow = purchaseOrFinanceVisible
+                    && actorFactoryId != null && !actorFactoryId.isBlank()
+                    && actorFactoryId.equals(row.get("factoryId"))
+                    && row.get("id") instanceof String && row.get("batchNumber") instanceof String;
+            if (sameFactoryRow) {
+                walk.batchRows.add(row);
+            }
+            Map<Object, Object> mutableRow = (Map<Object, Object>) row;
+            for (String key : BATCH_AMOUNTS) {
+                if (!mutableRow.containsKey(key)) {
+                    continue;
+                }
+                boolean keyApproved = approved != null && approved.contains(key);
+                if (keyApproved || (sameFactoryRow && mutableRow.get(key) instanceof Number)) {
+                    continue;
+                }
+                mutableRow.put(key, null);
+            }
+        }
+        return walk;
     }
 
     /**

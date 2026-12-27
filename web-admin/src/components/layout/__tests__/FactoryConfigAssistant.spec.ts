@@ -57,6 +57,7 @@ describe('factory configuration assistant', () => {
   it('does not reserve the action-row offset used by the old overlapping launcher', () => {
     expect(assistantSource).toContain('bottom: max(20px, env(safe-area-inset-bottom));');
     expect(assistantSource).toContain('.config-assistant-launch:has(+ .inline-cs)');
+    expect(assistantSource).toContain('--config-assistant-launch-width');
   });
 
   it('offers an explicit drag escape hatch for small windows and right-corner actions', () => {

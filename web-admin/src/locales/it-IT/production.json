@@ -4094,5 +4094,18 @@
   "production.workflow_ui.special_opt_defective_title": "Articolo difettoso",
   "production.workflow_ui.special_opt_defective_desc": "Articoli scartati in ispezione in attesa di verifica. Inclusi nella registrazione della produzione e conservati a magazzino; reinserire come rilavorazione se approvati.",
   "production.workflow_ui.special_opt_rework_title": "Quantità prodotta da rilavorare",
-  "production.workflow_ui.special_opt_rework_desc": "Semilavorati verificati da reinserire nei lotti successivi. Configura le fasi di produzione destinatarie e le quote."
+  "production.workflow_ui.special_opt_rework_desc": "Semilavorati verificati da reinserire nei lotti successivi. Configura le fasi di produzione destinatarie e le quote.",
+  "production.workflow_ai.chat_label": "Chat AI",
+  "production.workflow_ai.open_history": "Apri cronologia chat AI",
+  "production.workflow_ui.pending_raw_sku": "SKU materia prima da associare",
+  "production.workflow_ui.cell_mark_raw": "MP",
+  "production.work_processes_index.status_enabled": "Attivo",
+  "production.work_processes_index.status_disabled": "Disattivo",
+  "production.work_processes_index.category_preprocess": "Pre-lavorazione",
+  "production.work_processes_index.category_pre_treatment": "Pre-trattamento",
+  "production.work_processes_index.category_processing": "Lavorazione",
+  "production.work_processes_index.category_cooking": "Cottura",
+  "production.work_processes_index.category_injection": "Iniezione",
+  "production.work_processes_index.category_seasoning": "Condimento",
+  "production.work_processes_index.category_packaging": "Confezionamento"
 }

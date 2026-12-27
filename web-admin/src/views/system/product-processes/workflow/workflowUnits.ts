@@ -31,9 +31,19 @@ export interface WorkflowUnitContext {
 
 const { t } = useT();
 
+const PENDING_RAW_SKU_PLACEHOLDER = '待绑定原料 SKU';
+
 export function visibleWorkflowLabel(value?: string | null): string {
   const label = value?.trim() ?? '';
   return label.includes('RMT_') || /[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/i.test(label) ? '' : label;
+}
+
+export function displayWorkflowSkuLabel(value?: string | null): string {
+  const label = visibleWorkflowLabel(value);
+  if (label === PENDING_RAW_SKU_PLACEHOLDER) {
+    return t('production.workflow_ui.pending_raw_sku');
+  }
+  return label;
 }
 
 export function workflowMaterialName(material: MaterialNodeData): string {

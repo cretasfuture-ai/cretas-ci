@@ -90,23 +90,28 @@ function toggle() {
   z-index: 1990;
   box-shadow: var(--el-box-shadow-light);
 }
-@media (min-width: 769px) {
-  :global(.app-layout:has(.inline-cs)) .page-ai-fab {
-    right: 88px;
-    bottom: max(20px, env(safe-area-inset-bottom));
-  }
-  :global(.app-layout:has(.config-assistant-launch)) .page-ai-fab {
-    right: 168px;
-    bottom: max(20px, env(safe-area-inset-bottom));
-  }
-  :global(.app-layout:has(.config-assistant-launch + .inline-cs)) .page-ai-fab {
-    right: 168px;
-    bottom: max(84px, calc(64px + env(safe-area-inset-bottom)));
-  }
-}
 </style>
 
 <style>
+/*
+ * Keep :has(...) layout coordination unscoped: @vue/compiler-sfc strips the
+ * trailing scoped class from `:global(.app-layout:has(...)) .page-ai-fab`,
+ * which previously caused the rule to target `.app-layout` instead of the FAB (B138).
+ */
+@media (min-width: 769px) {
+  .app-layout:has(.inline-cs) .page-ai-fab {
+    right: 88px;
+    bottom: max(20px, env(safe-area-inset-bottom));
+  }
+  .app-layout:has(.config-assistant-launch) .page-ai-fab {
+    right: max(168px, calc(var(--config-assistant-launch-width, 0px) + 36px));
+    bottom: max(20px, env(safe-area-inset-bottom));
+  }
+  .app-layout:has(.config-assistant-launch + .inline-cs) .page-ai-fab {
+    right: max(168px, calc(var(--config-assistant-launch-width, 0px) + 36px));
+    bottom: max(84px, calc(64px + env(safe-area-inset-bottom)));
+  }
+}
 /* 抽屉挂在 body 上, scoped 样式够不着; 面板自己有边框和标题, 抽屉只给高度 */
 .page-ai-drawer-inner {
   position: relative;

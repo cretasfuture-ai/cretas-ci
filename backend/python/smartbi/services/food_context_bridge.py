@@ -147,12 +147,11 @@ class FoodContextBridge:
                 query_terms = detection.get("matched_keywords", [])[:5]
                 if query_terms:
                     query = "食品行业 " + " ".join(query_terms)
-                    kb_results = await self._retriever.search(query, top_k=3)
+                    kb_results = await self._retriever.retrieve(query, top_k=3)
                     for doc in kb_results:
-                        if isinstance(doc, dict):
-                            text = doc.get("content", doc.get("text", ""))
-                            if text:
-                                kb_texts.append(text[:300])  # Truncate long docs
+                        text = doc.get("content", doc.get("text", "")) if isinstance(doc, dict) else getattr(doc, "content", "")
+                        if text:
+                            kb_texts.append(text[:300])  # Truncate long docs
             except Exception as e:
                 logger.warning(f"KB query failed: {e}")
 
@@ -288,17 +287,15 @@ class FoodContextBridge:
             for ent in entities[:10]:  # Limit to top 10 entities
                 try:
                     query = f"食品 {ent['entity']} {ent['type']}"
-                    kb_results = await self._retriever.search(query, top_k=2)
+                    kb_results = await self._retriever.retrieve(query, top_k=2)
                     for doc in kb_results:
-                        if isinstance(doc, dict):
-                            text = doc.get("content", doc.get("text", ""))
-                            category = doc.get("category", "")  # noqa: F841
-                            if text:
-                                text_truncated = text[:200]
-                                if "标准" in text or "GB" in text or "法规" in text:
-                                    regulations.append(text_truncated)
-                                else:
-                                    kb_facts.append(text_truncated)
+                        text = doc.get("content", doc.get("text", "")) if isinstance(doc, dict) else getattr(doc, "content", "")
+                        if text:
+                            text_truncated = text[:200]
+                            if "标准" in text or "GB" in text or "法规" in text:
+                                regulations.append(text_truncated)
+                            else:
+                                kb_facts.append(text_truncated)
                 except Exception as e:
                     logger.debug(f"KB query for entity '{ent['entity']}' failed: {e}")
                     continue

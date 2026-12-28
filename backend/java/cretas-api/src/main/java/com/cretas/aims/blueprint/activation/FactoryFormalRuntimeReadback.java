@@ -3,6 +3,7 @@ package com.cretas.aims.blueprint.activation;
 import java.util.Objects;
 import java.util.function.Supplier;
 import jakarta.persistence.EntityManagerFactory;
+import org.springframework.orm.jpa.EntityManagerHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -24,9 +25,10 @@ public class FactoryFormalRuntimeReadback {
     }
 
     public <T> T read(Supplier<T> operation) {
-        // REQUIRES_NEW suspends an active transaction. Without one, JpaTransactionManager
-        // can reuse the request-bound OSIV holder, including entities loaded before apply.
-        Object requestHolder = !TransactionSynchronizationManager.isActualTransactionActive()
+        // REQUIRES_NEW suspends an active transaction on this EntityManagerFactory.
+        // Check this factory's holder rather than global isActualTransactionActive()
+        // so an unrelated manager does not pin a stale OSIV EntityManager.
+        Object requestHolder = shouldDetach(entityManagerFactory)
                 ? TransactionSynchronizationManager.unbindResourceIfPossible(entityManagerFactory) : null;
         try {
             return transaction.execute(status -> operation.get());
@@ -34,6 +36,17 @@ public class FactoryFormalRuntimeReadback {
             if (requestHolder != null) {
                 TransactionSynchronizationManager.bindResource(entityManagerFactory, requestHolder);
             }
+        }
+    }
+
+    private static boolean shouldDetach(EntityManagerFactory factory) {
+        if (!(TransactionSynchronizationManager.getResource(factory) instanceof EntityManagerHolder holder)) {
+            return false;
+        }
+        try {
+            return !holder.getEntityManager().getTransaction().isActive();
+        } catch (IllegalStateException ignored) {
+            return !holder.isSynchronizedWithTransaction();
         }
     }
 }

@@ -68,14 +68,22 @@ public class OsivSafeIsolationAspect {
                 && "collect".equals(joinPoint.getSignature().getName()) && declaresIsolation(joinPoint)) {
             return collectOutsideRequest(joinPoint);
         }
-        if (TransactionSynchronizationManager.isActualTransactionActive() || !declaresIsolation(joinPoint)) {
+        if (!declaresIsolation(joinPoint)) {
             return joinPoint.proceed();
         }
+        // Check each holder instead of global isActualTransactionActive() so a
+        // secondary transaction manager neither hides an idle OSIV session nor
+        // has its own active JPA holder detached.
         Map<Object, Object> detached = new LinkedHashMap<>();
         for (Map.Entry<Object, Object> resource : TransactionSynchronizationManager.getResourceMap().entrySet()) {
-            if (resource.getKey() instanceof EntityManagerFactory && resource.getValue() instanceof EntityManagerHolder) {
-                detached.put(resource.getKey(), resource.getValue());
+            if (resource.getKey() instanceof EntityManagerFactory
+                    && resource.getValue() instanceof EntityManagerHolder holder
+                    && !hasActiveTransaction(holder)) {
+                detached.put(resource.getKey(), holder);
             }
+        }
+        if (detached.isEmpty()) {
+            return joinPoint.proceed();
         }
         detached.keySet().forEach(TransactionSynchronizationManager::unbindResource);
         try {
@@ -95,7 +103,7 @@ public class OsivSafeIsolationAspect {
         var em = holder.getEntityManager();
         // A shared EntityManager can join another manager's synchronization.
         // Preserve any real local transaction even if its holder is not marked yet.
-        if (em.getTransaction().isActive()) {
+        if (hasActiveTransaction(holder)) {
             return call.proceed(); // let REQUIRES_NEW suspend the real outer transaction
         }
         // The request EntityManager may itself be a Spring proxy.
@@ -105,6 +113,15 @@ public class OsivSafeIsolationAspect {
             return call.proceed();
         } finally {
             TransactionSynchronizationManager.bindResource(factory, holder);
+        }
+    }
+
+    private static boolean hasActiveTransaction(EntityManagerHolder holder) {
+        try {
+            return holder.getEntityManager().getTransaction().isActive();
+        } catch (IllegalStateException ignored) {
+            // A container-managed proxy may reject getTransaction(); fall back to holder synchronization.
+            return holder.isSynchronizedWithTransaction();
         }
     }
 

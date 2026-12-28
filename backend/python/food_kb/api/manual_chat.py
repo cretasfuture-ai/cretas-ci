@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 from ..services.knowledge_retriever import get_knowledge_retriever
 
 from aliyun_switch import aliyun_enabled
+from common.ai_failures import failure_text
 from common.llm_router import AliyunDisabledError, LocalModelBusy
 
 logger = logging.getLogger(__name__)
@@ -1575,17 +1576,6 @@ async def _rewrite_followup(question: str, history: List[ChatMessage]) -> str:
 # Shared preparation helpers (used by BOTH /manual-chat and /manual-chat/stream)
 # ---------------------------------------------------------------------------
 
-_NOT_READY_RESPONSE = {
-    "success": False,
-    "message": "知识库服务未初始化",
-    "answer": "抱歉，知识库服务暂不可用，请稍后重试。",
-    "sources": [],
-    "related_questions": [],
-}
-
-_LLM_UNAVAILABLE_FALLBACK = "抱歉，暂时无法回答您的问题。请查看操作手册对应章节。"
-
-
 @dataclass
 class _PreparedGeneration:
     """Everything the LLM answer step needs, produced by _prepare_generation."""
@@ -1927,11 +1917,21 @@ async def _prepare_generation(request: ManualChatRequest) -> _PreparedGeneration
     )
 
 
+def _not_ready_response() -> dict:
+    return {
+        "success": False,
+        "message": failure_text("kb_not_ready_short"),
+        "answer": failure_text("kb_not_ready"),
+        "sources": [],
+        "related_questions": [],
+    }
+
+
 def _retrieval_unavailable_answer(context_parts: List[str]) -> str:
     """Fallback answer when the LLM is unavailable (mirrors original except-branch)."""
     if context_parts:
-        return f"AI 服务暂时不可用，以下是检索到的相关内容：\n\n{context_parts[0]}"
-    return _LLM_UNAVAILABLE_FALLBACK
+        return f"{failure_text('kb_retrieval_unavailable')}\n\n{context_parts[0]}"
+    return failure_text("kb_fallback")
 
 
 def _build_response(answer: str, sources: List[SourceRef]) -> dict:
@@ -1969,7 +1969,7 @@ async def manual_chat(request: ManualChatRequest) -> dict:
 
     retriever = get_knowledge_retriever()
     if not retriever.is_ready():
-        return dict(_NOT_READY_RESPONSE)
+        return _not_ready_response()
 
     prep = await _prepare_generation(request)
 
@@ -2080,7 +2080,7 @@ async def _manual_chat_stream_gen(request: ManualChatRequest):
 
         retriever = get_knowledge_retriever()
         if not retriever.is_ready():
-            yield _sse("error", "知识库服务未初始化，请稍后重试")
+            yield _sse("error", failure_text("kb_not_ready_retry"))
             return
 
         yield _sse("status", "检索知识库…")
@@ -2121,7 +2121,7 @@ async def _manual_chat_stream_gen(request: ManualChatRequest):
                 if parts:
                     # Mid-stream failure AFTER partial content: close cleanly with
                     # an error frame — never a half-open hang, never cache partial.
-                    yield _sse("error", "回答生成中断，请重试")
+                    yield _sse("error", failure_text("kb_stream_interrupted"))
                     return
                 # Pre-delta failure: same degraded answer as the non-stream path.
                 answer = _retrieval_unavailable_answer(prep.context_parts)
@@ -2161,7 +2161,7 @@ async def _manual_chat_stream_gen(request: ManualChatRequest):
         yield _sse("error", exc.user_message)
     except Exception as e:
         logger.exception(f"manual-chat stream failed: {e}")
-        yield _sse("error", "回答生成失败，请稍后重试")
+        yield _sse("error", failure_text("kb_generation_failed"))
 
 
 # ---------------------------------------------------------------------------

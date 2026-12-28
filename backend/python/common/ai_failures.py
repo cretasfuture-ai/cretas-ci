@@ -128,6 +128,86 @@ MESSAGES = {
         "en-US": "Image recognition is temporarily unavailable.",
         "it-IT": "Il riconoscimento immagini è temporaneamente non disponibile.",
     },
+    "analyst_config": {
+        "zh-CN": "本地模型配置不可用，未展示未经验证的解读",
+        "en-US": "The local model configuration is unavailable. Unverified analysis is hidden.",
+        "it-IT": "Configurazione del modello locale non disponibile. Le analisi non verificate sono nascoste.",
+    },
+    "analyst_disabled": {
+        "zh-CN": "本地模型未配置，当前保留规则统计",
+        "en-US": "No local model is configured. Rule-based statistics are still available.",
+        "it-IT": "Nessun modello locale configurato. Le statistiche basate sulle regole restano disponibili.",
+    },
+    "analyst_busy": {
+        "zh-CN": "本地经营分析仍在排队",
+        "en-US": "Local business analysis is still queued.",
+        "it-IT": "L’analisi aziendale locale è ancora in coda.",
+    },
+    "analyst_unavailable": {
+        "zh-CN": "本地经营解读未通过证据校验或服务暂不可用；规则统计保留，未展示未经校验的结论",
+        "en-US": "Local analysis failed verification or the service is temporarily unavailable. Rule-based statistics remain visible. Unverified conclusions are hidden.",
+        "it-IT": "Verifica dell’analisi locale non riuscita o servizio temporaneamente non disponibile. Le statistiche basate sulle regole restano visibili. Le conclusioni non verificate sono nascoste.",
+    },
+    "incomplete": {
+        "zh-CN": "AI 分析未完整生成，请重试。",
+        "en-US": "The AI analysis was incomplete. Please try again.",
+        "it-IT": "L’analisi AI è incompleta. Riprova.",
+    },
+    "kb_not_ready_short": {
+        "zh-CN": "知识库服务未初始化",
+        "en-US": "The knowledge base service is not initialized.",
+        "it-IT": "Il servizio di banca dati non è inizializzato.",
+    },
+    "kb_not_ready": {
+        "zh-CN": "抱歉，知识库服务暂不可用，请稍后重试。",
+        "en-US": "Sorry, the knowledge base service is temporarily unavailable. Please try again later.",
+        "it-IT": "Il servizio di banca dati non è al momento disponibile. Riprova più tardi.",
+    },
+    "kb_not_ready_retry": {
+        "zh-CN": "知识库服务未初始化，请稍后重试",
+        "en-US": "The knowledge base service is not initialized. Please try again later.",
+        "it-IT": "Il servizio di banca dati non è inizializzato. Riprova più tardi.",
+    },
+    "kb_fallback": {
+        "zh-CN": "抱歉，暂时无法回答您的问题。请查看操作手册对应章节。",
+        "en-US": "Sorry, I cannot answer your question right now. Please check the relevant section of the operations manual.",
+        "it-IT": "Al momento non è possibile rispondere alla domanda. Consulta la sezione corrispondente del manuale operativo.",
+    },
+    "kb_retrieval_unavailable": {
+        "zh-CN": "AI 服务暂时不可用，以下是检索到的相关内容：",
+        "en-US": "The AI service is temporarily unavailable. Here is the relevant content found:",
+        "it-IT": "Il servizio AI è temporaneamente non disponibile. Ecco i contenuti pertinenti trovati:",
+    },
+    "kb_stream_interrupted": {
+        "zh-CN": "回答生成中断，请重试",
+        "en-US": "Answer generation was interrupted. Please try again.",
+        "it-IT": "La generazione della risposta è stata interrotta. Riprova.",
+    },
+    "kb_generation_failed": {
+        "zh-CN": "回答生成失败，请稍后重试",
+        "en-US": "Failed to generate the answer. Please try again later.",
+        "it-IT": "Impossibile generare la risposta. Riprova più tardi.",
+    },
+    "chat_truncated": {
+        "zh-CN": "*(分析超过 25 秒已截断, 可重问获取完整回答)*",
+        "en-US": "*(Analysis was truncated after 25 seconds. Ask again for a complete response.)*",
+        "it-IT": "*(Analisi troncata dopo 25 secondi. Riformula la domanda per una risposta completa.)*",
+    },
+    "chat_cache_empty_fallback": {
+        "zh-CN": "*(本次 AI 未生成答复，已显示 24 小时内对相同问题的历史回答。请重试。)*",
+        "en-US": "*(AI did not generate a reply; showing a previous answer for the same question from the last 24 hours. Please try again.)*",
+        "it-IT": "*(L’AI non ha generato una risposta; viene mostrata una risposta precedente delle ultime 24 ore per la stessa domanda. Riprova.)*",
+    },
+    "chat_cache_timeout_fallback": {
+        "zh-CN": "*(本次 AI 思考超时, 已显示 24 小时内对相同问题的历史回答. 如需最新分析请稍后重试或换种问法.)*",
+        "en-US": "*(AI timed out; showing a previous answer for the same question from the last 24 hours. Please try again later or rephrase for an updated analysis.)*",
+        "it-IT": "*(L’AI ha superato il tempo limite; viene mostrata una risposta precedente delle ultime 24 ore per la stessa domanda. Riprova più tardi o riformula per un’analisi aggiornata.)*",
+    },
+    "analysis_failed": {
+        "zh-CN": "分析生成失败，请稍后重试",
+        "en-US": "Analysis generation failed. Please try again later.",
+        "it-IT": "Generazione dell’analisi non riuscita. Riprova più tardi.",
+    },
 }
 
 

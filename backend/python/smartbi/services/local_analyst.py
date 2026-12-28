@@ -167,13 +167,14 @@ def _usage(calls):
 
 
 async def enrich(report,requester=None,analysis_context=None,*,allow_local_cache=True):
+    from common.ai_failures import failure_text
     from . import alert_local_ai as provider
     from .alert_ai_coordination import run,ReviewBusy
     try:config=provider.provider_config()
     except (ValueError,TypeError):
-        report['ai']={'status':'unavailable','analysisProfileVersion':VERSION,'message':'本地模型配置不可用，未展示未经验证的解读'};return report
+        report['ai']={'status':'unavailable','analysisProfileVersion':VERSION,'message':failure_text('analyst_config')};return report
     if config['transport']=='disabled':
-        report['ai']={'status':'not_configured','analysisProfileVersion':VERSION,'message':'本地模型未配置，当前保留规则统计'};return report
+        report['ai']={'status':'not_configured','analysisProfileVersion':VERSION,'message':failure_text('analyst_disabled')};return report
     pack=build(report,analysis_context);facts=provider.facts_for(report)
     key=hashlib.sha256(json.dumps({'version':VERSION,'provider':config,'report':provider.fingerprint(report),
                                  'evidence':pack},sort_keys=True,ensure_ascii=False,default=str).encode()).hexdigest()
@@ -223,7 +224,7 @@ async def enrich(report,requester=None,analysis_context=None,*,allow_local_cache
             while len(_cache)>64:_cache.popitem(last=False)
     except Exception as error:
         report['ai']={'status':'busy' if isinstance(error,ReviewBusy) else 'unavailable',
-                      'message':'本地经营分析仍在排队' if isinstance(error,ReviewBusy) else '本地经营解读未通过证据校验或服务暂不可用；规则统计保留，未展示未经校验的结论',
+                      'message':failure_text('analyst_busy' if isinstance(error,ReviewBusy) else 'analyst_unavailable'),
                       'analysisProfileVersion':VERSION,'usage':_usage(calls),'usageCalls':calls,'validationFeedback':feedback,
                       'flywheel':{'status':learning_status,'candidateIds':learning_ids,'automaticallyApproved':False}}
     return report

@@ -49,6 +49,28 @@ def isolated(monkeypatch,tmp_path):
     analyst._cache.clear()
 
 
+@pytest.mark.parametrize("locale", ["zh-CN", "en-US", "it-IT"])
+@pytest.mark.parametrize("busy", [True, False])
+def test_local_analysis_failure_locale(monkeypatch, locale, busy):
+    import re
+    from common.ai_failures import _language, failure_text
+    from smartbi.services import alert_ai_coordination
+
+    def fail(*args):
+        raise alert_ai_coordination.ReviewBusy() if busy else RuntimeError()
+
+    monkeypatch.setattr(alert_ai_coordination, "run", fail)
+    token = _language.set(locale)
+    try:
+        result = asyncio.run(analyst.enrich(sample_report(), allow_local_cache=False))["ai"]
+        assert result["status"] == ("busy" if busy else "unavailable")
+        assert result["message"] == failure_text("analyst_busy" if busy else "analyst_unavailable", locale)
+        if locale != "zh-CN":
+            assert not re.search(r"[\u3400-\u9fff]", result["message"])
+    finally:
+        _language.reset(token)
+
+
 def install_model(monkeypatch,mutate_first=None):
     calls=[]
     def infer(payload,config):

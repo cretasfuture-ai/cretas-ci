@@ -39,8 +39,15 @@ describe('进销存总览统计卡的精度', () => {
     }
 
     it('阳性对照: 源码读得到且六张卡都在', () => {
-        for (const label of ['采购总额', '入库批次', '领用数量', '生产批次', '成品数量', '出库/销售额']) {
-            expect(source, `缺少卡片: ${label}`).toContain(label);
+        for (const key of [
+            'common.sbi.supply.purchaseTotal',
+            'common.sbi.supply.receivedBatches',
+            'common.sbi.supply.consumedQty',
+            'common.sbi.supply.productionBatches',
+            'common.sbi.supply.finishedQty',
+            'common.sbi.supply.salesTotal',
+        ]) {
+            expect(source, `缺少卡片: ${key}`).toContain(key);
         }
     });
 

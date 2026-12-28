@@ -1,14 +1,14 @@
 <template>
   <div class="sheet-info">
     <CompatDescriptions :column="3" border>
-      <CompatDescriptionsItem label="数据类型">
+      <CompatDescriptionsItem :label="t('common.sbi.excel.dataType')">
         <CompatTag>{{ dataTypeLabel }}</CompatTag>
       </CompatDescriptionsItem>
-      <CompatDescriptionsItem label="推荐图表">
+      <CompatDescriptionsItem :label="t('common.sbi.excel.recommendedChart')">
         <CompatTag v-if="chartNotice" type="info">{{ chartNotice }}</CompatTag>
         <CompatTag v-else type="success">{{ chartTypeLabel }}</CompatTag>
       </CompatDescriptionsItem>
-      <CompatDescriptionsItem label="保存行数">
+      <CompatDescriptionsItem :label="t('common.sbi.excel.savedRows')">
         {{ savedRows }}
       </CompatDescriptionsItem>
     </CompatDescriptions>
@@ -16,7 +16,7 @@
     <!-- 显示编制说明（如有） -->
     <CompatAlert
       v-if="description"
-      title="编制说明"
+      :title="t('common.sbi.excel.compileNotes')"
       type="info"
       :description="description"
       show-icon
@@ -29,6 +29,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { CompatAlert, CompatDescriptions, CompatDescriptionsItem, CompatTag } from '@/components/compat';
+import { useT } from '@/i18n-pilot/useT';
+
+const { t } = useT();
 
 const props = defineProps<{
   detectedDataType?: string;
@@ -41,12 +44,12 @@ const props = defineProps<{
 const dataTypeLabel = computed(() =>
   props.detectedDataType && props.detectedDataType !== 'UNKNOWN'
     ? props.detectedDataType
-    : '通用数据'
+    : t('common.sbi.excel.generalData')
 );
 
 const chartTypeLabel = computed(() =>
   props.recommendedChartType && props.recommendedChartType !== 'N/A'
     ? props.recommendedChartType
-    : '自动推荐'
+    : t('common.sbi.excel.autoRecommend')
 );
 </script>

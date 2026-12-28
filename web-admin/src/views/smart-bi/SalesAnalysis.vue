@@ -1125,11 +1125,11 @@ onUnmounted(() => {
   <div ref="rootRef" class="sales-analysis-page">
     <div class="page-header">
       <div class="header-left">
-        <h1>销售分析</h1>
+        <h1>{{ t('common.sbi.salesPage.title') }}</h1>
       </div>
       <div class="header-right">
-        <CompatButton icon="i-lucide-download" @click="handleExport">导出报表</CompatButton>
-        <CompatButton type="primary" icon="i-lucide-refresh-cw" @click="handleRefresh">刷新</CompatButton>
+        <CompatButton icon="i-lucide-download" @click="handleExport">{{ t('common.sbi.salesPage.export') }}</CompatButton>
+        <CompatButton type="primary" icon="i-lucide-refresh-cw" @click="handleRefresh">{{ t('common.sbi.salesPage.refresh') }}</CompatButton>
       </div>
     </div>
 
@@ -1139,14 +1139,14 @@ onUnmounted(() => {
         <div class="filter-item">
           <span class="filter-label">
             <CompatIcon icon="i-lucide-calendar" />
-            日期范围
+            {{ t('common.sbi.salesPage.dateRange') }}
           </span>
           <CompatDatePicker
             v-model="dateRange"
             type="daterange"
-            range-separator="至"
-            start-placeholder="开始日期"
-            end-placeholder="结束日期"
+            :range-separator="t('common.sbi.range.to')"
+            :start-placeholder="t('common.sbi.range.start')"
+            :end-placeholder="t('common.sbi.range.end')"
             :shortcuts="shortcuts"
             value-format="YYYY-MM-DD"
            
@@ -1155,20 +1155,20 @@ onUnmounted(() => {
         <div class="filter-item">
           <span class="filter-label">
             <CompatIcon icon="i-lucide-trending-up" />
-            统计维度
+            {{ t('common.sbi.salesPage.dimension') }}
           </span>
           <CompatRadioGroup v-model="dimensionType">
-            <CompatRadioButton value="daily">按日</CompatRadioButton>
-            <CompatRadioButton value="weekly">按周</CompatRadioButton>
-            <CompatRadioButton value="monthly">按月</CompatRadioButton>
+            <CompatRadioButton value="daily">{{ t('common.sbi.salesPage.daily') }}</CompatRadioButton>
+            <CompatRadioButton value="weekly">{{ t('common.sbi.salesPage.weekly') }}</CompatRadioButton>
+            <CompatRadioButton value="monthly">{{ t('common.sbi.salesPage.monthly') }}</CompatRadioButton>
           </CompatRadioGroup>
         </div>
         <div class="filter-item">
           <span class="filter-label">
             <CompatIcon icon="i-lucide-filter" />
-            产品类别
+            {{ t('common.sbi.salesPage.category') }}
           </span>
-          <CompatSelect v-model="categoryFilter" placeholder="选择类别">
+          <CompatSelect v-model="categoryFilter" :placeholder="t('common.sbi.salesPage.selectCategory')">
             <CompatOption
               v-for="cat in categories"
               :key="cat.value"
@@ -1180,7 +1180,7 @@ onUnmounted(() => {
 
         <div class="filter-item" v-if="dateRange || dimensionType !== 'daily' || categoryFilter !== 'all'">
           <CompatButton text type="info" size="small" @click="resetFilters">
-            重置筛选
+            {{ t('common.sbi.salesPage.resetFilters') }}
           </CompatButton>
         </div>
       </div>
@@ -1196,7 +1196,7 @@ onUnmounted(() => {
       style="margin-bottom: 16px"
       @close="loadError = ''"
     >
-      <CompatButton size="small" type="primary" @click="handleRefresh" style="margin-top: 8px">重试</CompatButton>
+      <CompatButton size="small" type="primary" @click="handleRefresh" style="margin-top: 8px">{{ t('common.sbi.salesPage.retry') }}</CompatButton>
     </CompatAlert>
 
     <CompatAlert
@@ -1252,7 +1252,7 @@ onUnmounted(() => {
             <span v-if="card.unit !== '%' && card.changeRate != null && card.changeRate !== 0">
               {{ card.changeRate >= 0 ? '+' : '' }}{{ Number(card.changeRate).toFixed(1) }}%
             </span>
-            <span v-else-if="card.rawValue == null" class="no-data-text">暂无数据</span>
+            <span v-else-if="card.rawValue == null" class="no-data-text">{{ t('common.sbi.salesPage.noData') }}</span>
             <span v-else-if="card.compareText" class="compare-text">{{ card.compareText }}</span>
           </div>
         </UCard>
@@ -1275,12 +1275,12 @@ onUnmounted(() => {
           <template #header>
             <div class="card-header">
               <CompatIcon icon="i-lucide-user" />
-              <span>销售员排行榜</span>
+              <span>{{ t('common.sbi.salesPage.rankingTitle') }}</span>
             </div>
           </template>
           <template v-if="salesPersonRanking.length > 0">
             <CompatTable :data="salesPersonRanking" stripe :show-header="true" size="small" :max-height="400">
-              <CompatTableColumn label="排名" width="60" align="center">
+              <CompatTableColumn :label="t('common.sbi.salesPage.rank')" width="60" align="center">
                 <template #default="{ $index }">
                   <div
                     class="rank-badge"
@@ -1290,8 +1290,8 @@ onUnmounted(() => {
                   </div>
                 </template>
               </CompatTableColumn>
-              <CompatTableColumn label="销售员" prop="name" width="100" />
-              <CompatTableColumn v-if="canViewPrice" label="销售额" prop="sales" min-width="140">
+              <CompatTableColumn :label="t('common.sbi.salesPage.salesperson')" prop="name" width="100" />
+              <CompatTableColumn v-if="canViewPrice" :label="t('common.sbi.salesPage.salesAmount')" prop="sales" min-width="140">
                 <template #default="{ row }">
                   <div class="sales-bar-cell">
                     <div class="sales-bar-bg">
@@ -1301,12 +1301,12 @@ onUnmounted(() => {
                   </div>
                 </template>
               </CompatTableColumn>
-              <CompatTableColumn v-if="hasRankingOrderData" label="订单数" prop="orderCount" width="80" align="center">
+              <CompatTableColumn v-if="hasRankingOrderData" :label="t('common.sbi.salesPage.orderCount')" prop="orderCount" width="80" align="center">
                 <template #default="{ row }">
                   {{ row.orderCount > 0 ? row.orderCount : '--' }}
                 </template>
               </CompatTableColumn>
-              <CompatTableColumn v-if="hasRankingGrowthData" label="增长" width="80" align="right">
+              <CompatTableColumn v-if="hasRankingGrowthData" :label="t('common.sbi.salesPage.growth')" width="80" align="right">
                 <template #default="{ row }">
                   <span v-if="row.growth !== 0" :class="getGrowthClass(row.growth)">
                     {{ formatPercent(row.growth) }}
@@ -1337,7 +1337,7 @@ onUnmounted(() => {
           <template #header>
             <div class="card-header">
               <CompatIcon icon="i-lucide-trending-up" />
-              <span>销售趋势</span>
+              <span>{{ t('common.sbi.salesPage.trendTitle') }}</span>
             </div>
           </template>
           <!-- Phase 6: DynamicChartRenderer when config available -->
@@ -1367,7 +1367,7 @@ onUnmounted(() => {
           <template #header>
             <div class="card-header">
               <CompatIcon icon="i-lucide-trending-up" />
-              <span>产品类别销售占比</span>
+              <span>{{ t('common.sbi.salesPage.categoryPieTitle') }}</span>
             </div>
           </template>
           <!-- Phase 6: DynamicChartRenderer when config available (skip for single category) -->

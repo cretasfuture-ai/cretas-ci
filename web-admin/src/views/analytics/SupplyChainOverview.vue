@@ -39,6 +39,9 @@ import type { UserPermissions } from '@/views/smart-bi/components/chartInsight';
 import { supplyChainInsightChart, type ListSource } from './supplyChainInsight';
 import { usePageAiContexts } from '@/views/smart-bi/components/analysis/pageAiChat';
 import { buildSupplyChainAiContexts } from './supplyChainAiContexts';
+import { useT } from '@/i18n-pilot/useT';
+
+const { t } = useT();
 
 // ---------- auth ----------
 const authStore = useAuthStore();
@@ -447,21 +450,20 @@ function salesStatusText(status: unknown): string {
       <template #header>
         <div class="card-header">
           <div class="header-left" data-tour="supply.overview">
-            <span class="page-title" data-tour="supply.flow">进销存闭环总览</span>
-            <span class="subtitle">采购 → 入库 → 领用 → 生产 → 成品 → 出库 全流程追踪</span>
+            <span class="page-title" data-tour="supply.flow">{{ t('common.sbi.supply.title') }}</span>
+            <span class="subtitle">{{ t('common.sbi.supply.subtitle') }}</span>
           </div>
           <div class="header-right">
             <CompatDatePicker
               v-model="dateRange"
               type="daterange"
-              range-separator="至"
-              start-placeholder="开始日期"
-              end-placeholder="结束日期"
+              :range-separator="t('common.sbi.range.to')"
+              :start-placeholder="t('common.sbi.range.start')"
+              :end-placeholder="t('common.sbi.range.end')"
               value-format="YYYY-MM-DD"
-              style="width: 280px"
               @change="handleDateChange"
             />
-            <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">刷新</CompatButton>
+            <CompatButton icon="i-lucide-refresh-cw" @click="handleRefresh">{{ t('common.sbi.salesPage.refresh') }}</CompatButton>
           </div>
         </div>
       </template>
@@ -469,7 +471,7 @@ function salesStatusText(status: unknown): string {
       <!-- Sankey Flow Diagram -->
       <div class="sankey-section" :aria-busy="loading">
         <CompatSkeleton v-if="loading && !loaded" :rows="3" class="mb-3" />
-        <h3 class="section-title">供应链流向</h3>
+        <h3 class="section-title">{{ t('common.sbi.supply.flowTitle') }}</h3>
         <div ref="sankeyChartRef" class="sankey-chart" />
         <ChartInsightProvider
           :chart="sankeyInsight"
@@ -486,13 +488,13 @@ function salesStatusText(status: unknown): string {
         <CompatCol v-if="canViewPurchasePrice" :xs="12" :sm="8" :md="4">
           <UCard class="stat-card purchase">
             <div class="stat-value">{{ summary.purchaseTotal === null ? '—' : formatNumber(summary.purchaseTotal) }}</div>
-            <div class="stat-label">采购总额</div>
+            <div class="stat-label">{{ t('common.sbi.supply.purchaseTotal') }}</div>
           </UCard>
         </CompatCol>
         <CompatCol :xs="12" :sm="8" :md="4">
           <UCard class="stat-card receive">
             <div class="stat-value">{{ formatNumber(summary.receivedQuantity, 0) }}</div>
-            <div class="stat-label">入库批次</div>
+            <div class="stat-label">{{ t('common.sbi.supply.receivedBatches') }}</div>
           </UCard>
         </CompatCol>
         <CompatCol :xs="12" :sm="8" :md="4">
@@ -507,13 +509,13 @@ function salesStatusText(status: unknown): string {
               </template>
               <span v-else class="stat-unavailable" :title="quantitySummaryHint(summary.consumedQuantity)">{{ quantitySummaryFallback(summary.consumedQuantity) }}</span>
             </div>
-            <div class="stat-label">领用数量</div>
+            <div class="stat-label">{{ t('common.sbi.supply.consumedQty') }}</div>
           </UCard>
         </CompatCol>
         <CompatCol :xs="12" :sm="8" :md="4">
           <UCard class="stat-card production">
             <div class="stat-value">{{ formatNumber(summary.productionBatches, 0) }}</div>
-            <div class="stat-label">生产批次</div>
+            <div class="stat-label">{{ t('common.sbi.supply.productionBatches') }}</div>
           </UCard>
         </CompatCol>
         <CompatCol :xs="12" :sm="8" :md="4">
@@ -524,13 +526,13 @@ function salesStatusText(status: unknown): string {
               </template>
               <span v-else class="stat-unavailable" :title="quantitySummaryHint(summary.finishedGoods)">{{ quantitySummaryFallback(summary.finishedGoods) }}</span>
             </div>
-            <div class="stat-label">成品数量</div>
+            <div class="stat-label">{{ t('common.sbi.supply.finishedQty') }}</div>
           </UCard>
         </CompatCol>
         <CompatCol v-if="canViewPrice" :xs="12" :sm="8" :md="4">
           <UCard class="stat-card sales">
             <div class="stat-value">{{ formatNumber(summary.salesTotal) }}</div>
-            <div class="stat-label">出库/销售额</div>
+            <div class="stat-label">{{ t('common.sbi.supply.salesTotal') }}</div>
           </UCard>
         </CompatCol>
       </CompatRow>
@@ -539,114 +541,114 @@ function salesStatusText(status: unknown): string {
       <div class="detail-section">
         <CompatTabs v-model="activeTab">
           <!-- 采购 -->
-          <CompatTabPane v-if="canReadPurchaseOrders" label="采购订单" name="purchase">
+          <CompatTabPane v-if="canReadPurchaseOrders" :label="t('common.sbi.supply.tabPurchase')" name="purchase">
             <CompatTable
               :data="purchaseOrders"
               :loading="loading"
-              empty-text="暂无采购数据"
+              :empty-text="t('common.sbi.supply.emptyPurchase')"
               stripe
               border
               style="width: 100%"
             >
-              <CompatTableColumn prop="orderNumber" label="订单号" min-width="150" show-overflow-tooltip />
-              <CompatTableColumn prop="supplierName" label="供应商" min-width="150" show-overflow-tooltip />
-              <CompatTableColumn v-if="canViewPurchasePrice" prop="totalAmount" label="总金额" width="120" align="right">
+              <CompatTableColumn prop="orderNumber" :label="t('common.sbi.supply.orderNo')" min-width="150" show-overflow-tooltip />
+              <CompatTableColumn prop="supplierName" :label="t('common.sbi.supply.supplier')" min-width="150" show-overflow-tooltip />
+              <CompatTableColumn v-if="canViewPurchasePrice" prop="totalAmount" :label="t('common.sbi.supply.totalAmount')" width="120" align="right">
                 <template #default="{ row }">
                   {{ row.totalAmount === null || row.totalAmount === undefined ? '—' : formatNumber(row.totalAmount) }}
                 </template>
               </CompatTableColumn>
-              <CompatTableColumn label="状态" width="100" align="center">
+              <CompatTableColumn :label="t('common.sbi.supply.status')" width="100" align="center">
                 <template #default="{ row }">
                   <CompatTag :type="getStatusType(row.status)" size="small">
                     {{ purchaseStatusText(row.status) }}
                   </CompatTag>
                 </template>
               </CompatTableColumn>
-              <CompatTableColumn prop="createdAt" label="创建时间" width="180" :formatter="formatDateTimeCell" />
+              <CompatTableColumn prop="createdAt" :label="t('common.sbi.supply.createdAt')" width="180" :formatter="formatDateTimeCell" />
             </CompatTable>
           </CompatTabPane>
 
           <!-- 入库 -->
-          <CompatTabPane label="入库记录" name="receive">
+          <CompatTabPane :label="t('common.sbi.supply.tabReceive')" name="receive">
             <CompatTable
               :data="materialBatches"
               :loading="loading"
-              empty-text="暂无入库数据"
+              :empty-text="t('common.sbi.supply.emptyReceive')"
               stripe
               border
               style="width: 100%"
             >
-              <CompatTableColumn prop="batchNumber" label="批次号" min-width="150" show-overflow-tooltip />
-              <CompatTableColumn prop="materialName" label="物料名称" min-width="150" show-overflow-tooltip />
-              <CompatTableColumn prop="receiptQuantity" label="数量" width="120" align="right">
+              <CompatTableColumn prop="batchNumber" :label="t('common.sbi.supply.batchNo')" min-width="150" show-overflow-tooltip />
+              <CompatTableColumn prop="materialName" :label="t('common.sbi.supply.materialName')" min-width="150" show-overflow-tooltip />
+              <CompatTableColumn prop="receiptQuantity" :label="t('common.sbi.supply.quantity')" width="120" align="right">
                 <template #default="{ row }">
                   {{ formatNumber(row.receiptQuantity, 1) }} {{ row.unit || '' }}
                 </template>
               </CompatTableColumn>
-              <CompatTableColumn label="状态" width="100" align="center">
+              <CompatTableColumn :label="t('common.sbi.supply.status')" width="100" align="center">
                 <template #default="{ row }">
                   <CompatTag :type="getStatusType(row.status)" size="small">
                     {{ materialBatchStatusText(row.status) }}
                   </CompatTag>
                 </template>
               </CompatTableColumn>
-              <CompatTableColumn label="入库时间" width="180">
+              <CompatTableColumn :label="t('common.sbi.supply.receivedAt')" width="180">
                 <template #default="{ row }">{{ materialReceiptDateText(row) }}</template>
               </CompatTableColumn>
             </CompatTable>
           </CompatTabPane>
 
           <!-- 生产 -->
-          <CompatTabPane label="生产批次" name="production">
+          <CompatTabPane :label="t('common.sbi.supply.productionBatches')" name="production">
             <CompatTable
               :data="productionBatchList"
               :loading="loading"
-              empty-text="暂无生产数据"
+              :empty-text="t('common.sbi.supply.emptyProduction')"
               stripe
               border
               style="width: 100%"
             >
-              <CompatTableColumn prop="batchNumber" label="批次号" min-width="150" show-overflow-tooltip />
-              <CompatTableColumn label="产品名称" min-width="150" show-overflow-tooltip>
+              <CompatTableColumn prop="batchNumber" :label="t('common.sbi.supply.batchNo')" min-width="150" show-overflow-tooltip />
+              <CompatTableColumn :label="t('common.sbi.supply.productName')" min-width="150" show-overflow-tooltip>
                 <template #default="{ row }">{{ row.productTypeName || row.productName || row.productTypeId || '-' }}</template>
               </CompatTableColumn>
-              <CompatTableColumn label="计划数量" width="130" align="right">
+              <CompatTableColumn :label="t('common.sbi.supply.plannedQty')" width="130" align="right">
                 <template #default="{ row }">{{ row.plannedQuantity ?? '-' }}{{ row.unit ? ` ${row.unit}` : '' }}</template>
               </CompatTableColumn>
-              <CompatTableColumn prop="actualQuantity" label="实际数量" width="110" align="right">
+              <CompatTableColumn prop="actualQuantity" :label="t('common.sbi.supply.actualQty')" width="110" align="right">
                 <template #default="{ row }">
                   {{ row.actualQuantity ?? '-' }}{{ row.actualQuantity != null && row.unit ? ` ${row.unit}` : '' }}
                 </template>
               </CompatTableColumn>
-              <CompatTableColumn label="状态" width="100" align="center">
+              <CompatTableColumn :label="t('common.sbi.supply.status')" width="100" align="center">
                 <template #default="{ row }">
                   <CompatTag :type="getStatusType(row.status)" size="small">
                     {{ productionBatchStatusText(row.status) }}
                   </CompatTag>
                 </template>
               </CompatTableColumn>
-              <CompatTableColumn prop="createdAt" label="创建时间" width="180" :formatter="formatDateTimeCell" />
+              <CompatTableColumn prop="createdAt" :label="t('common.sbi.supply.createdAt')" width="180" :formatter="formatDateTimeCell" />
             </CompatTable>
           </CompatTabPane>
 
           <!-- 出库/销售 -->
-          <CompatTabPane label="出库/销售" name="sales">
+          <CompatTabPane :label="t('common.sbi.supply.salesTotal')" name="sales">
             <CompatTable
               :data="salesOrders"
               :loading="loading"
-              empty-text="暂无销售数据"
+              :empty-text="t('common.sbi.supply.emptySales')"
               stripe
               border
               style="width: 100%"
             >
-              <CompatTableColumn prop="orderNumber" label="订单号" min-width="150" show-overflow-tooltip />
-              <CompatTableColumn prop="customerName" label="客户名称" min-width="150" show-overflow-tooltip />
-              <CompatTableColumn v-if="canViewPrice" prop="totalAmount" label="总金额" width="120" align="right">
+              <CompatTableColumn prop="orderNumber" :label="t('common.sbi.supply.orderNo')" min-width="150" show-overflow-tooltip />
+              <CompatTableColumn prop="customerName" :label="t('common.sbi.supply.customerName')" min-width="150" show-overflow-tooltip />
+              <CompatTableColumn v-if="canViewPrice" prop="totalAmount" :label="t('common.sbi.supply.totalAmount')" width="120" align="right">
                 <template #default="{ row }">
                   {{ formatNumber(row.totalAmount) }}
                 </template>
               </CompatTableColumn>
-              <CompatTableColumn label="状态" width="100" align="center">
+              <CompatTableColumn :label="t('common.sbi.supply.status')" width="100" align="center">
                 <template #default="{ row }">
                   <CompatTag :type="getStatusType(row.status)" size="small">
                     {{ salesStatusText(row.status) }}

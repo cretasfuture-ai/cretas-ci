@@ -5,7 +5,7 @@
     <UCard variant="outline" class="upload-card">
       <template #header>
         <div class="card-header">
-          <span class="title"><span class="section-badge section-badge--chart" aria-hidden="true"></span> 智能数据分析</span>
+          <span class="title"><span class="section-badge section-badge--chart" aria-hidden="true"></span> {{ i18n.global.t('common.sbi.excel.title') }}</span>
           <div class="header-actions">
             <!-- Upload batch switcher — extracted to analysis/UploadSwitcher.vue (Item 1 phase 3f).
                  Phase 6 dropdown switch async race guards live in selectBatch + enrichSheet/
@@ -26,25 +26,25 @@
             />
             <CompatButton v-if="uploadedSheets.length > 1" @click="openCrossSheetAnalysis" type="primary" size="small">
               <CompatIcon icon="i-lucide-chart-column" />
-              综合分析
+              {{ i18n.global.t('common.sbi.excel.crossSheet') }}
             </CompatButton>
             <CompatButton v-if="uploadedSheets.length > 0" @click="openYoYComparison" size="small" plain>
               <CompatIcon icon="i-lucide-trending-up" />
-              同比分析
+              {{ i18n.global.t('common.sbi.excel.yoy') }}
             </CompatButton>
             <CompatButton v-if="uploadedSheets.length > 0" @click="openStatisticalAnalysis" size="small" plain>
               <CompatIcon icon="i-lucide-chart-column" />
-              因果分析
+              {{ i18n.global.t('common.sbi.excel.causal') }}
             </CompatButton>
             <CompatButton v-if="uploadedSheets.length > 0" @click="openShareDialog" type="default" size="small" plain>
               <CompatIcon icon="i-lucide-share-2" />
-              分享
+              {{ i18n.global.t('common.sbi.excel.share') }}
             </CompatButton>
             <CompatButton v-if="canUpload && uploadedSheets.length > 0" @click="resetUpload" type="primary" size="small" plain>
               <CompatIcon icon="i-lucide-upload" />
-              上传新文件
+              {{ i18n.global.t('common.sbi.excel.uploadNew') }}
             </CompatButton>
-            <CompatButton v-if="uploadedSheets.length > 0" @click="startDemoTour" circle size="small" title="功能引导">
+            <CompatButton v-if="uploadedSheets.length > 0" @click="startDemoTour" circle size="small" :title="i18n.global.t('common.sbi.excel.tourTitle')">
               <CompatIcon icon="i-lucide-circle-help" />
             </CompatButton>
           </div>
@@ -61,8 +61,8 @@
         <UCard variant="outline">
           <template #header>
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <CompatTag type="primary">时间融合</CompatTag>
-              <span>全部批次时序合并视图</span>
+              <CompatTag type="primary">{{ i18n.global.t('common.sbi.excel.timeFusion') }}</CompatTag>
+              <span>{{ i18n.global.t('common.sbi.excel.fusedTitle') }}</span>
               <!-- Domain selector: switch between production / sales / purchase / inventory -->
               <CompatSelect
                 v-model="fusedDomain"
@@ -86,7 +86,7 @@
             <CompatAlert type="warning" :title="fusedError" :closable="false" show-icon />
           </div>
           <div v-else-if="fusedRows.length === 0" style="padding: 32px; text-align: center; color: var(--cs-muted);">
-            <CompatEmpty description="暂无融合时序数据">
+            <CompatEmpty :description="i18n.global.t('common.sbi.excel.fusedEmpty')">
               <template #description>
                 <p>该工厂的 {{ FUSED_DOMAIN_OPTIONS.find(o => o.value === fusedDomain)?.label ?? fusedDomain }} 域尚无跨批次融合时序数据。</p>
                 <p style="font-size: 12px;">请先上传对应域的数据文件，系统将自动提取时序信息。</p>
@@ -95,14 +95,14 @@
           </div>
           <div v-else>
             <CompatTable :data="fusedRows" size="small" max-height="400" style="width: 100%;">
-              <CompatTableColumn prop="period" label="时间周期" width="120" />
-              <CompatTableColumn prop="canonicalField" label="指标" width="180" />
-              <CompatTableColumn prop="valueNum" label="数值" width="120">
+              <CompatTableColumn prop="period" :label="i18n.global.t('common.sbi.excel.fusedPeriod')" width="120" />
+              <CompatTableColumn prop="canonicalField" :label="i18n.global.t('common.sbi.excel.fusedMetric')" width="180" />
+              <CompatTableColumn prop="valueNum" :label="i18n.global.t('common.sbi.excel.fusedValue')" width="120">
                 <template #default="{ row }">
                   {{ row.valueNum != null ? Number(row.valueNum).toLocaleString() : '-' }}
                 </template>
               </CompatTableColumn>
-              <CompatTableColumn prop="dims" label="维度" min-width="200">
+              <CompatTableColumn prop="dims" :label="i18n.global.t('common.sbi.excel.fusedDims')" min-width="200">
                 <template #default="{ row }">
                   <span v-if="row.dims && Object.keys(row.dims).length">
                     {{ Object.entries(row.dims).map(([k, v]) => `${k}: ${v}`).join(' / ') }}
@@ -155,7 +155,7 @@
       <!-- 结果展示 -->
       <div v-if="uploadedSheets.length > 0 && !uploading" :class="{ 'pointer-events-none opacity-60': batchSwitching }" :aria-busy="batchSwitching || undefined" class="result-section">
         <CompatAlert
-          :title="`成功处理 ${uploadResult.totalSheets} 个 Sheet，共 ${uploadResult.totalSavedRows} 行数据`"
+          :title="i18n.global.t('common.sbi.excel.processedSummary', { sheets: uploadResult.totalSheets, rows: uploadResult.totalSavedRows })"
           type="success"
           :closable="false"
           show-icon

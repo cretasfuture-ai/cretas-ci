@@ -8,7 +8,7 @@
       :loading="refreshAllLoading"
       @click="$emit('refresh-all')"
     >
-      换一批图表
+      {{ t('common.sbi.excel.shuffleCharts') }}
     </CompatButton>
     <CompatButton
       size="small"
@@ -17,7 +17,7 @@
       icon="i-lucide-download"
       @click="$emit('export-excel')"
     >
-      导出 Excel
+      {{ t('common.sbi.excel.exportExcel') }}
     </CompatButton>
     <CompatButton
       size="small"
@@ -26,9 +26,9 @@
       icon="i-lucide-file-text"
       @click="$emit('export-pdf')"
     >
-      导出 PDF
+      {{ t('common.sbi.excel.exportPdf') }}
     </CompatButton>
-    <span class="chart-count-hint">{{ chartCount }} 个图表</span>
+    <span class="chart-count-hint">{{ t('common.sbi.excel.chartCount', { count: chartCount }) }}</span>
     <!-- P2: Layout mode toggle -->
     <CompatRadioGroup
       :model-value="layoutMode"
@@ -36,15 +36,18 @@
       size="small"
       style="margin-left: auto;"
     >
-      <CompatRadioButton value="compact">紧凑</CompatRadioButton>
-      <CompatRadioButton value="comfortable">舒适</CompatRadioButton>
-      <CompatRadioButton value="presentation">演示</CompatRadioButton>
+      <CompatRadioButton value="compact">{{ t('common.sbi.excel.modeCompact') }}</CompatRadioButton>
+      <CompatRadioButton value="comfortable">{{ t('common.sbi.excel.modeComfortable') }}</CompatRadioButton>
+      <CompatRadioButton value="presentation">{{ t('common.sbi.excel.modePresentation') }}</CompatRadioButton>
     </CompatRadioGroup>
   </div>
 </template>
 
 <script setup lang="ts">
 import { CompatButton, CompatRadioButton, CompatRadioGroup } from '@/components/compat';
+import { useT } from '@/i18n-pilot/useT';
+
+const { t } = useT();
 
 type LayoutMode = 'compact' | 'comfortable' | 'presentation';
 

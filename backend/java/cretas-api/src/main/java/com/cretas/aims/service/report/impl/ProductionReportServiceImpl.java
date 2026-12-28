@@ -156,6 +156,17 @@ public class ProductionReportServiceImpl implements ProductionReportService {
             BigDecimal totalOutput = productionPlanRepository.calculateOutputBetweenDates(factoryId, rangeStart, rangeEnd);
             report.put("totalOutput", totalOutput != null ? totalOutput : BigDecimal.ZERO);
         }
+        // 批次统计 (排除试产与 CLERK_WIP)
+        if (productionBatchRepository != null) {
+            long totalBatches = productionBatchRepository.countNonTrialFinishedBatchesBetweenDates(
+                    factoryId, rangeStart, rangeEnd);
+            if (totalBatches > 0) {
+                long completedBatches = productionBatchRepository.countCompletedNonTrialFinishedBatchesBetweenDates(
+                        factoryId, rangeStart, rangeEnd);
+                report.put("totalBatches", (int) totalBatches);
+                report.put("completedBatches", (int) completedBatches);
+            }
+        }
         // 成本统计
         BigDecimal totalCost = totalCostFor(factoryId, rangeStart, rangeEnd, report);
         report.put("totalCost", totalCost != null ? totalCost : BigDecimal.ZERO);

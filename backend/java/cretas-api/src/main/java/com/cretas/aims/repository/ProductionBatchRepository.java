@@ -498,6 +498,29 @@ public interface ProductionBatchRepository extends JpaRepository<ProductionBatch
                                                          @Param("until") LocalDateTime until);
 
     /**
+     * 统计区间内非试产、非 CLERK_WIP 生产批次总数（按完工时间 endTime 归属，与生产报表产量口径一致）。
+     */
+    @Query("SELECT COUNT(b) FROM ProductionBatch b WHERE b.factoryId = :factoryId "
+            + "AND b.endTime BETWEEN :startDate AND :endDate "
+            + "AND (b.batchType IS NULL OR b.batchType <> 'CLERK_WIP') "
+            + "AND (b.isTrial IS NULL OR b.isTrial = false)")
+    long countNonTrialFinishedBatchesBetweenDates(@Param("factoryId") String factoryId,
+                                                  @Param("startDate") LocalDateTime startDate,
+                                                  @Param("endDate") LocalDateTime endDate);
+
+    /**
+     * 统计区间内已完成、非试产、非 CLERK_WIP 生产批次数。
+     */
+    @Query("SELECT COUNT(b) FROM ProductionBatch b WHERE b.factoryId = :factoryId "
+            + "AND b.status = 'COMPLETED' "
+            + "AND b.endTime BETWEEN :startDate AND :endDate "
+            + "AND (b.batchType IS NULL OR b.batchType <> 'CLERK_WIP') "
+            + "AND (b.isTrial IS NULL OR b.isTrial = false)")
+    long countCompletedNonTrialFinishedBatchesBetweenDates(@Param("factoryId") String factoryId,
+                                                           @Param("startDate") LocalDateTime startDate,
+                                                           @Param("endDate") LocalDateTime endDate);
+
+    /**
      * 计算某时间后的总成本
      */
     @Query("SELECT SUM(p.totalCost) FROM ProductionBatch p WHERE p.factoryId = :factoryId " +

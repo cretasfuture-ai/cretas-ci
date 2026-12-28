@@ -146,6 +146,26 @@ def test_restricted_document_readback(path):
     assert "98765" not in text and "2.64" not in text and "末尾事实校验" not in text
 
 
+async def test_pdf_resolves_applied_upload_for_current_factory(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+    from smartbi.api import financial_dashboard as dashboard
+    from smartbi.services.pdf_generator import FinancialPDFGenerator
+
+    body = dashboard.PDFExportRequest(upload_id=731)
+    request = SimpleNamespace(state=SimpleNamespace(factory_id="F006"))
+    monkeypatch.setattr(dashboard, "_export_view", AsyncMock(return_value=(body, {})))
+    resolve = AsyncMock(return_value="finance.xlsx")
+    monkeypatch.setattr(dashboard, "_resolve_export_table_name", resolve)
+    generate = Mock(return_value=b"pdf")
+    monkeypatch.setattr(FinancialPDFGenerator, "generate", generate)
+    response = await dashboard.export_pdf(body, request)
+    assert response.media_type == "application/pdf"
+    resolve.assert_awaited_once_with(731, "F006")
+    assert generate.call_args.kwargs["source_table_name"] == "finance.xlsx"
+
+
+@pytest.mark.asyncio
 async def test_inline_upload_insight_uses_upload_spec(monkeypatch):
     from fastapi import Request
     from smartbi.api import chart_insight

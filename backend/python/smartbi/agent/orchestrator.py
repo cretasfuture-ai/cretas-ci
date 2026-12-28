@@ -49,6 +49,7 @@ from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 import asyncpg
 import httpx
 
+from common.ai_failures import failure_text
 from common.llm_router import LocalModelBusy, call_chain, call_chain_stream, insights_stream_timeout, is_complete_finish_reason, SLOT
 from common.llm_metrics import llm_caller_context
 from common.llm_redactor import (
@@ -261,11 +262,17 @@ class InsightResponse:
     chart_config: Optional[Dict[str, Any]] = None
     data_summary: Optional[Dict[str, Any]] = None
     finish_reason: Optional[str] = None
+    locale: str = DEFAULT_AI_LOCALE
 
     def to_dict(self) -> Dict[str, Any]:
         incomplete = self.source == RESULT_SOURCE_LLM and not is_complete_finish_reason(self.finish_reason)
+        notice = (
+            failure_text("incomplete", self.locale)
+            if self.locale != DEFAULT_AI_LOCALE
+            else INCOMPLETE_ANSWER_NOTICE
+        )
         return {
-            "answer": f"{self.answer}\n\n{INCOMPLETE_ANSWER_NOTICE}" if incomplete else self.answer,
+            "answer": f"{self.answer}\n\n{notice}" if incomplete else self.answer,
             "source": RESULT_SOURCE_DEGRADED if incomplete else self.source,
             "tokens": self.tokens,
             "tokens_used_today": self.tokens_used_today,
@@ -484,6 +491,7 @@ class AgentOrchestrator:
             elapsed_ms=int((time.monotonic() - t0) * 1000),
             data_summary=data,
             finish_reason=finish_reason,
+            locale=self.locale,
         )
 
     # ---------- Data gathering ----------
@@ -745,7 +753,7 @@ class AgentOrchestrator:
                 "stream_insight local model busy: factory=%s range=%s..%s slot=%s reason=%s",
                 factory_id, start_iso, end_iso, exc.slot, exc.reason,
             )
-            yield {"type": "error", "message": str(exc)}
+            yield {"type": "error", "message": exc.message_for(self.locale) if self._foreign else str(exc)}
             return
         except Exception as e:
             logger.exception("LLM stream failed: %s", e)
@@ -768,7 +776,8 @@ class AgentOrchestrator:
         if self._foreign and (not completed or not valid_output(answer, self.locale, names=_collect_sensitive_names(data))):
             if total_tokens:
                 await self._budget.consume(factory_id, total_tokens)
-            yield {"type": "error", "message": self._unavailable(DEGRADED_MESSAGE_LLM_UNAVAILABLE)}
+            message = self._unavailable(DEGRADED_MESSAGE_LLM_UNAVAILABLE) if completed else failure_text("incomplete", self.locale)
+            yield {"type": "error", "message": message}
             return
         if coverage:
             answer = dashboard_text(answer, coverage, self.locale)

@@ -2381,14 +2381,19 @@ async def _general_analysis(
                     )
                     llm_result = generated["answer"]
                     incomplete = not (completed or generated["cacheHit"])
+                    incomplete_notice = (
+                        failure_text("incomplete", locale)
+                        if locale != DEFAULT_AI_LOCALE
+                        else _INCOMPLETE_ANALYSIS_NOTICE
+                    )
                     answer = (llm_result or "").strip()
                     if incomplete:
-                        answer = f"{answer}\n\n{_INCOMPLETE_ANALYSIS_NOTICE}".strip()
+                        answer = f"{answer}\n\n{incomplete_notice}".strip()
                     elif not answer:
                         answer = "分析完成，暂无更多见解。"
                     response = GeneralAnalysisResponse(
                         success=True,
-                        warning=_INCOMPLETE_ANALYSIS_NOTICE if incomplete else None,
+                        warning=incomplete_notice if incomplete else None,
                         answer=answer,
                         aiAnalysis=answer,
                         sessionId=request.session_id,
@@ -4974,7 +4979,11 @@ async def general_analysis_stream(request: GeneralAnalysisRequest, http_request:
             if provider_incomplete:
                 _llm_truncated = True
                 generation_reason = "provider_incomplete"
-                note = "\n\n" + _INCOMPLETE_ANALYSIS_NOTICE
+                note = "\n\n" + (
+                    failure_text("incomplete", locale)
+                    if locale != DEFAULT_AI_LOCALE
+                    else _INCOMPLETE_ANALYSIS_NOTICE
+                )
                 full_text += note
                 if chinese_stream is None:
                     yield _sse_event("chunk", note)
@@ -5006,11 +5015,9 @@ async def general_analysis_stream(request: GeneralAnalysisRequest, http_request:
                 if _cache_fallback:
                     # Use cached answer instead of timeout message.
                     _fb_text = clean_answer(_cache_fallback["answer_text"])
-                    _fb_note = (
-                        "\n\n*(本次 AI 未生成答复，已显示 24 小时内对相同问题的历史回答。请重试。)*"
-                        if _silent_timeout else
-                        "\n\n*(本次 AI 思考超时, 已显示 24 小时内对相同问题的历史回答. "
-                        "如需最新分析请稍后重试或换种问法.)*"
+                    _fb_note = "\n\n" + failure_text(
+                        "chat_cache_empty_fallback" if _silent_timeout else "chat_cache_timeout_fallback",
+                        locale,
                     )
                     full_text = _fb_text + _fb_note
                     # FE may have already received a partial chunk — emit a
@@ -5033,13 +5040,17 @@ async def general_analysis_stream(request: GeneralAnalysisRequest, http_request:
                         _cached_charts_override = charts_to_inject
                 elif _silent_timeout:
                     # LLM produced 0 chars and no cache fallback — actionable msg.
-                    _silent_msg = _INCOMPLETE_ANALYSIS_NOTICE
+                    _silent_msg = (
+                        failure_text("incomplete", locale)
+                        if locale != DEFAULT_AI_LOCALE
+                        else _INCOMPLETE_ANALYSIS_NOTICE
+                    )
                     full_text = _silent_msg
                     if chinese_stream is None:
                         yield _sse_event("chunk", _silent_msg)
                 else:
                     # Have partial answer — append truncation note.
-                    _trunc_note = "\n\n*(分析超过 25 秒已截断, 可重问获取完整回答)*"
+                    _trunc_note = "\n\n" + failure_text("chat_truncated", locale)
                     full_text += _trunc_note
                     if chinese_stream is None:
                         yield _sse_event("chunk", _trunc_note)

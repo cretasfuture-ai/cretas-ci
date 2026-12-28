@@ -12,6 +12,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from common.ai_failures import failure_text
 from common.responses import ApiException, ErrorCode
 from common.tenant_identity import caller_factory
 from smartbi.services.insight_price_visibility import (
@@ -110,7 +111,7 @@ def _restricted_view(result: Dict[str, Any]) -> Dict[str, Any]:
     for field in ("message", "error"):
         value = result.get(field)
         if value:
-            filtered[field] = "分析生成失败，请稍后重试" if _carries_amount(value) else value
+            filtered[field] = failure_text("analysis_failed") if _carries_amount(value) else value
     return filtered
 
 
@@ -216,7 +217,7 @@ async def generate_insights(request: InsightRequest, http_request: Request):
         raise
     except Exception as e:
         logger.error(f"Insight generation error: {e}", exc_info=True)
-        return InsightResponse(success=False, error="分析生成失败，请稍后重试", message="分析生成失败，请稍后重试")
+        return InsightResponse(success=False, error=failure_text("analysis_failed"), message=failure_text("analysis_failed"))
 
 
 @router.get("/types")
@@ -306,7 +307,7 @@ async def analyze_metrics(metrics: List[dict], http_request: Request):
         raise
     except Exception as e:
         logger.error(f"Metrics analysis error: {e}", exc_info=True)
-        return InsightResponse(success=False, error="分析生成失败，请稍后重试", message="分析生成失败，请稍后重试")
+        return InsightResponse(success=False, error=failure_text("analysis_failed"), message=failure_text("analysis_failed"))
 
 
 async def _require_quick_summary_upload(upload_id: int, factory_id: str) -> set[str]:
@@ -717,7 +718,7 @@ async def quick_summary(request: Request):
         raise
     except Exception as e:
         logger.error(f"Quick summary error: {e}", exc_info=True)
-        return {"success": False, "data": None, "message": "分析生成失败，请稍后重试"}
+        return {"success": False, "data": None, "message": failure_text("analysis_failed")}
 
 
 @router.post("/generate-stream")

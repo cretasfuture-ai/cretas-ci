@@ -3586,9 +3586,9 @@ function handleKeydown(event: KeyboardEvent) {
             </CompatTooltip>
           </CompatOption>
         </CompatSelect>
-        <CompatButton icon="i-lucide-trash-2" @click="handleClearHistory">{{ t('common.ask.clear') }}</CompatButton>
+        <CompatButton class="header-action" icon="i-lucide-trash-2" @click="handleClearHistory">{{ t('common.ask.clear') }}</CompatButton>
         <CompatTooltip :content="t('common.ask.topicHint')" placement="bottom">
-          <CompatButton icon="i-lucide-message-square" @click="handleNewTopic">{{ t('common.ask.topic') }}</CompatButton>
+          <CompatButton class="header-action" icon="i-lucide-message-square" @click="handleNewTopic">{{ t('common.ask.topic') }}</CompatButton>
         </CompatTooltip>
       </div>
     </div>
@@ -4261,7 +4261,29 @@ function handleKeydown(event: KeyboardEvent) {
   }
 
   .header-right :deep(.el-button + .el-button) { margin-inline-start: 0; }
-  .data-source-select { width: min(280px, 100%); }
+  .header-action {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .data-source-select {
+    width: 280px;
+    min-width: 0;
+    max-width: 100%;
+
+    :deep(> button) {
+      width: 100%;
+      min-width: 0;
+    }
+
+    :deep([data-slot="value"]),
+    :deep([data-slot="placeholder"]) {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
 
   .header-agent {
     display: flex;

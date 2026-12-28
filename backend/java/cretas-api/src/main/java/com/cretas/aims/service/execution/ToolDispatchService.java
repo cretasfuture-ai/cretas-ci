@@ -172,6 +172,12 @@ public class ToolDispatchService {
         return false;
     }
 
+    private static boolean isGroundedWeek(Object value, String input) {
+        // The extraction field requires the numbered week in the user's own words.
+        return value instanceof String week && mayNeedWeekExtraction(week)
+                && LlmParameterGrounding.normalizeText(input).contains(LlmParameterGrounding.normalizeText(week));
+    }
+
     private static List<String> unsupportedPeriods(Map<String, Object> schema, Map<String, Object> arguments) {
         Map<?, ?> properties = ReadTurnParameters.properties(schema);
         List<String> unsupported = new ArrayList<>();
@@ -3305,9 +3311,10 @@ public class ToolDispatchService {
         try {
             Map<String, Object> parametersSchema = schemaOverride == null ? tool.getParametersSchema() : schemaOverride;
             boolean guardedOptional = tool.getToolName() != null && GUARDED_OPTIONAL_TOOLS.contains(tool.getToolName());
+            boolean extractionOnlyWeek = !ReadTurnParameters.properties(parametersSchema).containsKey("week");
             boolean checkWeek = schemaOverride == null && tool.getAccessMode() == ToolExecutor.AccessMode.READ
                     && (unsupportedConditionsEnabled || !guardedOptional)
-                    && !ReadTurnParameters.properties(parametersSchema).containsKey("week")
+                    && extractionOnlyWeek
                     && mayNeedWeekExtraction(target.orElse(userInput));
             if (structuredCustomer && !checkWeek) return extractedParams;
             if (checkWeek && parametersSchema == null) parametersSchema = Map.of();
@@ -3345,7 +3352,7 @@ public class ToolDispatchService {
             if (addUnsupported) {
                 parametersSchema = new java.util.LinkedHashMap<>(parametersSchema);
                 properties = new java.util.LinkedHashMap<>(properties);
-                properties.putIfAbsent("week", WEEK_FILTER);
+                if (checkWeek) properties.put("week", WEEK_FILTER);
                 properties.put(QUERY_SUBJECT, QUERY_SUBJECT_PROPERTY);
                 properties.put(UNSUPPORTED_CONDITIONS, UNSUPPORTED_CONDITIONS_PROPERTY);
                 parametersSchema.put("properties", properties);
@@ -3439,11 +3446,14 @@ public class ToolDispatchService {
                                 }
                             }
                             // Check before optional-name filtering, grounding or entity lookups.
-                            if (checkWeek && !isBlankParam(raw.get("week"))) {
+                            if (checkWeek && isGroundedWeek(raw.get("week"), target.orElse(userInput))) {
                                 if (weekOnly) probeOutcome = "filled";
                                 return Map.of("week", raw.get("week"));
                             }
                             if (weekOnly) return Map.of();
+                            if (extractionOnlyWeek && tool.getAccessMode() == ToolExecutor.AccessMode.READ) {
+                                raw.remove("week");
+                            }
                             if (!onlyNames.isEmpty()) raw.keySet().retainAll(onlyNames);
                             if (structuredDates && !onlyNames.isEmpty()) {
                                 // ISO dates are validated at dispatch. Never derive dates from the utterance.
@@ -3666,7 +3676,9 @@ public class ToolDispatchService {
                     ? new java.util.LinkedHashMap<>((Map<String, Object>) p) : new java.util.LinkedHashMap<>();
             properties.put(QUERY_SUBJECT, QUERY_SUBJECT_PROPERTY);
             properties.put(UNSUPPORTED_CONDITIONS, UNSUPPORTED_CONDITIONS_PROPERTY);
-            properties.putIfAbsent("week", WEEK_FILTER);
+            boolean extractionOnlyWeek = !properties.containsKey("week");
+            boolean checkWeek = extractionOnlyWeek && mayNeedWeekExtraction(userInput);
+            if (checkWeek) properties.put("week", WEEK_FILTER);
             schema.put("type", "object");
             schema.put("properties", properties);
             // 这一次只要这个字段: 标成必填, 没有条件时模型也要明确回空数组
@@ -3694,6 +3706,9 @@ public class ToolDispatchService {
             // 没回这个字段 = 没判出来 (不是「没有条件」): 没有条件时模型应明确回空数组
             if (!(reported instanceof Collection<?> items)
                     || items.stream().anyMatch(item -> !(item instanceof String))) return null;
+            if (extractionOnlyWeek && (!checkWeek || !isGroundedWeek(args.get("week"), userInput))) {
+                args.remove("week");
+            }
             List<String> unsupported = unsupportedPeriods(base, args);
             if (!unsupported.isEmpty()) return unsupported;
             // 只认本次真正要执行的参数带不带得走这些条件; 这次抽出的其他参数不执行, 也不算「带走了」

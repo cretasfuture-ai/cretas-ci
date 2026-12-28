@@ -525,6 +525,10 @@ public class CustomerServiceImpl implements CustomerService {
         // RBAC defense-in-depth (P0-C sweep, 2026-05-12): warehouse_manager 等无
         // procurement:price:view 权限的角色, 信用额度 / 当前余额 列以 "—" 占位 (mirrors
         // PR #450 PDF strip pattern, parallel to PriceFieldResponseAdvice JSON strip).
+        String sheetName = com.cretas.aims.i18n.ExportHeaderLocalizer.sheetName("customer");
+        List<List<String>> heads = com.cretas.aims.i18n.ExportHeaderLocalizer.heads("customer", List.of(
+                "customerCode", "name", "type", "industry", "contactPerson", "phone", "email",
+                "shippingAddress", "paymentTerms", "creditLimit", "currentBalance", "rating", "status", "createdAt"));
         byte[] excelBytes;
         if (maskPrice) {
             List<com.cretas.aims.dto.customer.CustomerMaskedExportDTO> maskedDTOs = customerDTOs.stream()
@@ -533,7 +537,8 @@ public class CustomerServiceImpl implements CustomerService {
             excelBytes = excelUtil.exportToExcel(
                     maskedDTOs,
                     com.cretas.aims.dto.customer.CustomerMaskedExportDTO.class,
-                    "客户列表"
+                    sheetName,
+                    heads
             );
         } else {
             List<com.cretas.aims.dto.customer.CustomerExportDTO> exportDTOs = customerDTOs.stream()
@@ -542,7 +547,8 @@ public class CustomerServiceImpl implements CustomerService {
             excelBytes = excelUtil.exportToExcel(
                     exportDTOs,
                     com.cretas.aims.dto.customer.CustomerExportDTO.class,
-                    "客户列表"
+                    sheetName,
+                    heads
             );
         }
 

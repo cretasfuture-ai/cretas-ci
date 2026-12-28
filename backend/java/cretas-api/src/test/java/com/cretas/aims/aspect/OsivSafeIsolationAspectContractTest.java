@@ -1,7 +1,7 @@
 package com.cretas.aims.aspect;
 
 import com.cretas.aims.blueprint.activation.FactoryFormalRuntimeReadback;
-import com.cretas.aims.service.reports.OperatingReportCollector;
+import com.cretas.aims.service.reports.OperatingReportDbSnapshotReader;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.EntityTransaction;
@@ -35,7 +35,7 @@ import static org.mockito.Mockito.*;
 
 /**
  * B538 unit contract tests (runnable without PostgreSQL):
- * 1) OperatingReportCollector#collect disconnects an idle primary OSIV connection and unbinds
+ * 1) OperatingReportDbSnapshotReader#read disconnects an idle primary OSIV connection and unbinds
  *    the holder so it does not hold two simultaneous DB connections.
  * 2) Active local transactions, dirty sessions, and open resources are preserved.
  * 3) Global isActualTransactionActive() (e.g. from a secondary manager) neither hides an idle
@@ -108,25 +108,41 @@ class OsivSafeIsolationAspectContractTest {
         return jp;
     }
 
-    private static Method collectMethod() throws Exception {
-        for (Method m : OperatingReportCollector.class.getDeclaredMethods()) {
-            if ("collect".equals(m.getName())) {
+    @Test
+    void idleConnectionIsReleasedBeforeHttpAndRestoredOnFailure() throws Throwable {
+        primaryEmf = mock(EntityManagerFactory.class);
+        HolderFixture primary = holder(false, true, false, false);
+        TransactionSynchronizationManager.bindResource(primaryEmf, primary.holder());
+        var jp = mock(ProceedingJoinPoint.class);
+        when(jp.proceed()).thenAnswer(inv -> {
+            verify(primary.jdbc()).manualDisconnect();
+            assertThat(TransactionSynchronizationManager.hasResource(primaryEmf)).isFalse();
+            throw new java.io.IOException();
+        });
+        org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class,
+                () -> aspect(primaryEmf).beforeReportHttp(jp));
+        assertThat(TransactionSynchronizationManager.getResource(primaryEmf)).isSameAs(primary.holder());
+    }
+
+    private static Method readMethod() throws Exception {
+        for (Method m : OperatingReportDbSnapshotReader.class.getDeclaredMethods()) {
+            if ("read".equals(m.getName())) {
                 return m;
             }
         }
-        throw new AssertionError("OperatingReportCollector#collect not found");
+        throw new AssertionError("OperatingReportDbSnapshotReader#read not found");
     }
 
     @Test
-    void collectReleasesIdlePrimaryConnectionEvenWhenSecondaryManagerIsActive() throws Throwable {
+    void readReleasesIdlePrimaryConnectionEvenWhenSecondaryManagerIsActive() throws Throwable {
         primaryEmf = mock(EntityManagerFactory.class);
         HolderFixture primary = holder(false, true, false, false);
         TransactionSynchronizationManager.bindResource(primaryEmf, primary.holder());
         TransactionSynchronizationManager.bindResource(secondaryDataSource, new Object());
         TransactionSynchronizationManager.setActualTransactionActive(true);
 
-        OperatingReportCollector target = mock(OperatingReportCollector.class);
-        ProceedingJoinPoint jp = joinPoint(target, collectMethod());
+        OperatingReportDbSnapshotReader target = mock(OperatingReportDbSnapshotReader.class);
+        ProceedingJoinPoint jp = joinPoint(target, readMethod());
         AtomicBoolean primaryUnboundDuringCall = new AtomicBoolean();
         AtomicBoolean secondaryKeptDuringCall = new AtomicBoolean();
         when(jp.proceed()).thenAnswer(inv -> {
@@ -143,10 +159,10 @@ class OsivSafeIsolationAspectContractTest {
     }
 
     @Test
-    void collectPreservesActiveEnlistedDirtyOrCursorHoldingPrimaryConnection() throws Throwable {
+    void readPreservesActiveEnlistedDirtyOrCursorHoldingPrimaryConnection() throws Throwable {
         primaryEmf = mock(EntityManagerFactory.class);
-        OperatingReportCollector target = mock(OperatingReportCollector.class);
-        Method collect = collectMethod();
+        OperatingReportDbSnapshotReader target = mock(OperatingReportDbSnapshotReader.class);
+        Method read = readMethod();
         OsivSafeIsolationAspect aspect = aspect(primaryEmf);
 
         for (HolderFixture fixture : new HolderFixture[]{
@@ -155,7 +171,7 @@ class OsivSafeIsolationAspectContractTest {
                 holder(false, true, false, true)
         }) {
             TransactionSynchronizationManager.bindResource(primaryEmf, fixture.holder());
-            ProceedingJoinPoint jp = joinPoint(target, collect);
+            ProceedingJoinPoint jp = joinPoint(target, read);
             boolean expectRetained = fixture.tx().isActive();
             AtomicBoolean boundDuringCall = new AtomicBoolean();
             when(jp.proceed()).thenAnswer(inv -> {

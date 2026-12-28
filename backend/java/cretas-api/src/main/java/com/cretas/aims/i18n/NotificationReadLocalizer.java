@@ -42,8 +42,8 @@ public final class NotificationReadLocalizer {
     );
 
     private static final Map<String, String> WORD_ZH_TO_KEY = buildWordMap();
+    private static final Map<String, String> UNIT_ZH_TO_KEY = buildUnitMap();
     private static final List<PairEntry> PAIRS = buildPairs();
-
     private NotificationReadLocalizer() {
     }
 
@@ -164,6 +164,10 @@ public final class NotificationReadLocalizer {
         }
         if ("shortage.failure".equals(key) && index == 1 && !s.isEmpty()) {
             return translateEmbeddedBomErrors(s, language);
+        }
+        if (("purchase.variance.over".equals(key) || "purchase.variance.under".equals(key)
+                || "purchase.exception".equals(key)) && index == 4 && !s.isEmpty()) {
+            return localizeUnit(s, language);
         }
         String wordKey = WORD_ZH_TO_KEY.get(s);
         if (wordKey != null) {
@@ -344,6 +348,46 @@ public final class NotificationReadLocalizer {
         return List.copyOf(list);
     }
 
+    /**
+     * Localize common Chinese packaging/measurement unit words (e.g. {@code 箱} -> {@code cases}/{@code casse}).
+     * Unknown values and {@code zh-CN} are returned unchanged.
+     */
+    public static String localizeUnit(String unit, String language) {
+        if (unit == null || unit.isEmpty() || ZH.equals(SupportedLocale.factoryDefault(language))) {
+            return unit;
+        }
+        String trimmed = unit.trim();
+        String key = UNIT_ZH_TO_KEY.get(trimmed);
+        if (key == null) {
+            return unit;
+        }
+        String translated = OutputMessages.render(BUNDLE, language, key);
+        if (unit.equals(trimmed)) {
+            return translated;
+        }
+        int start = unit.indexOf(trimmed);
+        return unit.substring(0, start) + translated + unit.substring(start + trimmed.length());
+    }
+
+    /** Lazy unit argument for {@link NotificationText#of(String, Object...)}. */
+    public static java.util.function.Function<String, String> localizeUnitArg(String unit) {
+        return lang -> localizeUnit(unit, lang);
+    }
+
+    private static Map<String, String> buildUnitMap() {
+        Map<String, String> map = new HashMap<>();
+        for (String key : OutputMessages.keys(BUNDLE, ZH)) {
+            if (!key.startsWith("unit.")) {
+                continue;
+            }
+            String value = OutputMessages.template(BUNDLE, ZH, key);
+            if (value != null && !value.isBlank()) {
+                map.putIfAbsent(value, key);
+            }
+        }
+        return Map.copyOf(map);
+    }
+
     private static Map<String, String> buildWordMap() {
         Map<String, String> map = new HashMap<>();
         for (String key : OutputMessages.keys(BUNDLE, ZH)) {
@@ -379,6 +423,16 @@ public final class NotificationReadLocalizer {
             boolean generic = "alert.event".equals(base) || "alert.production".equals(base);
             int literalWeight = literalLength(titleTemplate) + literalLength(bodyTemplate);
             list.add(new PairEntry(base, tp, bp, generic, literalWeight));
+            // Older localized receipts can still contain the original Chinese unit.
+            if (base.equals("purchase.variance.over") || base.equals("purchase.variance.under")
+                    || base.equals("purchase.exception")) {
+                for (String lang : SupportedLocale.languages()) {
+                    if (ZH.equals(lang)) continue;
+                    var title = compile(OutputMessages.template(BUNDLE, lang, base + ".title"), false);
+                    var body = compile(OutputMessages.template(BUNDLE, lang, base + ".body"), true);
+                    if (title != null && body != null) list.add(new PairEntry(base, title, body, false, literalWeight));
+                }
+            }
         }
         list.sort(Comparator.comparing((PairEntry p) -> p.isGenericAlert)
                 .thenComparing(Comparator.comparingInt((PairEntry p) -> p.literalWeight).reversed())

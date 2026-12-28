@@ -1,6 +1,6 @@
 package com.cretas.aims.aspect;
 
-import com.cretas.aims.service.reports.OperatingReportCollector;
+import com.cretas.aims.service.reports.OperatingReportDbSnapshotReader;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.engine.spi.SessionImplementor;
 import org.hibernate.resource.jdbc.internal.LogicalConnectionManagedImpl;
@@ -62,10 +62,16 @@ public class OsivSafeIsolationAspect {
         this.primary = primary;
     }
 
+    // Release an idle OSIV connection before HTTP as well as at snapshot entry.
+    @Around("execution(* com.cretas.aims.service.reports.OperatingReportCollector.collect(..))")
+    public Object beforeReportHttp(ProceedingJoinPoint call) throws Throwable {
+        return collectOutsideRequest(call);
+    }
+
     @Around(POINTCUT)
     public Object beginOutsideTheRequestSession(ProceedingJoinPoint joinPoint) throws Throwable {
-        if (joinPoint.getTarget() instanceof OperatingReportCollector
-                && "collect".equals(joinPoint.getSignature().getName()) && declaresIsolation(joinPoint)) {
+        if (joinPoint.getTarget() instanceof OperatingReportDbSnapshotReader
+                && "read".equals(joinPoint.getSignature().getName()) && declaresIsolation(joinPoint)) {
             return collectOutsideRequest(joinPoint);
         }
         if (!declaresIsolation(joinPoint)) {

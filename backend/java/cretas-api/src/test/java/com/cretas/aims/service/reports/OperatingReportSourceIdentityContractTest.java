@@ -96,7 +96,7 @@ class OperatingReportSourceIdentityContractTest {
         var income=mock(IncomeStatementService.class);when(income.generate(anyString(),anyInt(),anyInt(),anyInt(),anyInt())).thenReturn(new IncomeStatementDTO());
         var materials=mock(MaterialBatchService.class);when(materials.listStockSummary(anyString())).thenReturn(List.of());
         var batches=mock(MaterialBatchRepository.class);when(batches.findByFactoryId(anyString(),any(Pageable.class))).thenReturn(Page.empty());
-        return new OperatingReportCollector(client(server,"synthetic-secret"),margin,aging,income,materials,batches,new ObjectMapper());
+        return new OperatingReportCollector(client(server,"synthetic-secret"),new OperatingReportDbSnapshotReader(margin,aging,income,materials,batches,new ObjectMapper()));
     }
     @Test void scheduledCollectionCarriesAuditCorrelationAndRestoresCallerOnSuccessAndFailure()throws Exception{
         try(MockWebServer server=new MockWebServer()){
@@ -107,7 +107,7 @@ class OperatingReportSourceIdentityContractTest {
             var income=mock(IncomeStatementService.class);when(income.generate(anyString(),anyInt(),anyInt(),anyInt(),anyInt())).thenReturn(new IncomeStatementDTO());
             var materials=mock(MaterialBatchService.class);when(materials.listStockSummary(anyString())).thenReturn(List.of());
             var batches=mock(MaterialBatchRepository.class);when(batches.findByFactoryId(anyString(),any(Pageable.class))).thenReturn(Page.empty());
-            var collector=new OperatingReportCollector(client(server,"synthetic-secret"),margin,aging,income,materials,batches,new ObjectMapper());
+            var collector=new OperatingReportCollector(client(server,"synthetic-secret"),new OperatingReportDbSnapshotReader(margin,aging,income,materials,batches,new ObjectMapper()));
             var context=OperatingReportContext.scheduled(new FactoryFixture().factory(),null);
             assertEquals(context.audit("READ").runId(),context.audit("READ").correlationId());
             String previous=MDC.get("correlationId");

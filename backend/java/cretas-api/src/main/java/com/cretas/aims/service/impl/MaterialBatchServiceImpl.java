@@ -2098,14 +2098,19 @@ public class MaterialBatchServiceImpl implements MaterialBatchService {
 
         // RBAC defense-in-depth (P0-C sweep, 2026-05-12): mask purchasePrice + inventoryValue
         // via masked DTO when caller lacks procurement:price:view.
+        String sheetName = com.cretas.aims.i18n.ExportHeaderLocalizer.sheetName("materialBatch");
+        List<List<String>> heads = com.cretas.aims.i18n.ExportHeaderLocalizer.heads("materialBatch", List.of(
+                "batchNumber", "materialTypeName", "supplierName", "initialQuantity", "currentQuantity",
+                "usedQuantity", "reservedQuantity", "unit", "status", "storageLocation", "purchasePrice",
+                "inventoryValue", "receiveDate", "expiryDate", "remainingDays", "qualityGrade", "notes"));
         if (maskPrice) {
             List<com.cretas.aims.dto.material.MaterialBatchMaskedExportDTO> maskedData = exportData.stream()
                     .map(com.cretas.aims.dto.material.MaterialBatchMaskedExportDTO::fromExportDTO)
                     .collect(Collectors.toList());
             return excelUtil.exportToExcel(maskedData,
-                    com.cretas.aims.dto.material.MaterialBatchMaskedExportDTO.class, "库存报表");
+                    com.cretas.aims.dto.material.MaterialBatchMaskedExportDTO.class, sheetName, heads);
         }
-        return excelUtil.exportToExcel(exportData, MaterialBatchExportDTO.class, "库存报表");
+        return excelUtil.exportToExcel(exportData, MaterialBatchExportDTO.class, sheetName, heads);
     }
 
     /**

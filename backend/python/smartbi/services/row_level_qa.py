@@ -206,6 +206,18 @@ stat 使用 mean、max、min 或 total，例如 ["mean"] 或 ["max","min"]。
     elif asks_week_on_non_week_table(question, df):
         hint = ("\n注意: 数据表没有「周」列, 是按日表。不要 group_by 周 (字段不存在); "
                 "直接在日期行上排序/定位, 并在 note 写明「当前是按日表」。\n")
+    else:
+        _, _hint_dates = _date_column(df, field_meta)
+        if _hint_dates is not None:
+            _parts = []
+            if WEEK_ROLLUP_COL not in df.columns and not any(
+                ("周" in str(c) or "week" in str(c).lower()) for c in df.columns
+            ):
+                _parts.append(f"若用户按周汇总/排名，可用「{WEEK_ROLLUP_COL}」作为 group_by（服务端自动按日期折算 ISO 周）。")
+            if MONTH_SCOPE_COL not in df.columns and _hint_dates.dt.year.nunique() == 1:
+                _parts.append(f"若用户按单个自然月筛选（含英文/意大利文月名），可用「{MONTH_SCOPE_COL}」（1-12）筛选。")
+            if _parts:
+                hint = "\n" + "".join(_parts) + "\n"
     return f"""数据表共 {len(df)} 行。全部字段:
 {cols}
 {scope}
@@ -235,6 +247,7 @@ stat 使用 mean、max、min 或 total，例如 ["mean"] 或 ["max","min"]。
 4. 同范围、同量纲的合计比用 func=ratio，num/den 填组成它的数量列，不对率列求 mean。份额或量纲率用下列 operation。
    要求扣除、差额或毛利额时用 func=difference，只填 left/right 两个同单位的数值列。筛选后在同一批明细上求 Σ(left) − Σ(right)，可用 group_by 按组执行。毛利额用 difference、毛利率用 ratio，两者不能相互替代。任一组成字段缺失时用 no_metric。
 5. 字段名必须原样取自上面的列表。
+   用户问题可能含中文同音错别字（如那一周=哪一周、品相=品项）或是英文/意大利文；请按业务含义将指标匹配到对应源表字段（例如 yield/resa→出成率、scrap/waste/scarto→废品、good output/buoni→良品、batches/lotti→批次数、film/pellicola→卷膜、downtime/fermo→停机、plan/piano→计划），JSON 中仍原样填写源表列名，不可仅因错别字或语言不同选 no_metric。
    问题与当前表无关，或请求依赖表外信息且无法用表内证据回答时，选 intent=none。不要沿用历史话题，也不要改为介绍这张表或给无关建议。
    相关业务指标在表里没有相应字段时，选 intent=no_metric。用户明确要求概括当前整表时，选 intent=overview，由服务端按整表事实生成概述，不要自己写数值。具体的比较、比值或图表无法用上述运算表达时，选 intent=none。
    对当前表所涉业务的原因、建议、安排或关系，设 judgement=true，并选 intent=overview（概述整表），或在上述运算能给出可核实的相关数据时选 intent=compute；服务端会说明判断边界并给出可核实的数据，不要自己写结论。
@@ -3565,6 +3578,44 @@ def _log_final_plan_failure(error, plan, *, retry_unavailable: bool) -> None:
     logger.warning("[row-level-qa] plan rejected: %s retry_unavailable=%s plan=%s", error, retry_unavailable, shown)
 
 
+def _materialize_planner_calendar_columns(
+    df: pd.DataFrame, plan: dict, field_meta: Optional[Sequence[dict]],
+) -> pd.DataFrame:
+    """Materialize ISO week / single-year month virtual columns only when the planner explicitly selects them."""
+    referenced = set()
+    for g in plan.get("group_by") or ():
+        if isinstance(g, str):
+            referenced.add(g.strip())
+    for f in plan.get("filters") or ():
+        if isinstance(f, dict) and isinstance(f.get("col"), str):
+            referenced.add(f["col"].strip())
+    if isinstance(plan.get("sort_by"), str):
+        referenced.add(plan["sort_by"].strip())
+
+    want_week = (
+        WEEK_ROLLUP_COL in referenced
+        and WEEK_ROLLUP_COL not in df.columns
+        and not any(("周" in str(c) or "week" in str(c).lower()) for c in df.columns)
+    )
+    want_month = MONTH_SCOPE_COL in referenced and MONTH_SCOPE_COL not in df.columns
+    if not (want_week or want_month):
+        return df
+    _, dates = _date_column(df, field_meta)
+    if dates is None:
+        return df
+    if want_month and dates.dt.year.nunique() != 1:
+        want_month = False
+    if not (want_week or want_month):
+        return df
+    out = df.copy()
+    if want_week:
+        iso = dates.dt.isocalendar()
+        out[WEEK_ROLLUP_COL] = iso["year"].astype(str) + "-W" + iso["week"].astype(str).str.zfill(2)
+    if want_month:
+        out[MONTH_SCOPE_COL] = dates.dt.month.astype("Int64")
+    return out
+
+
 async def _run_planner(question, df, field_names, llm_call, field_meta, upload_key, execution_timer, daily_locale=None,
                        *, bind_answer=False, previous_question=None, required_calendar=None):
     from common.ai_level_context import cache_identity, decision_phase, note_cache_hit
@@ -3661,19 +3712,20 @@ async def _run_planner(question, df, field_names, llm_call, field_meta, upload_k
                         _plan_cache_put(cache_key, raw)
                     return outcome
                 return RowLevelOutcome("uncomputed", plan=plan)
-            vplan = validate_plan(plan, df)
+            exec_df = _materialize_planner_calendar_columns(df, plan, field_meta)
+            vplan = validate_plan(plan, exec_df)
             bound_day_filters = set()
             if bind_answer and (dropped_day := _dropped_share_day(
-                    question, vplan, df, field_meta, bound_day_filters=bound_day_filters)):
+                    question, vplan, exec_df, field_meta, bound_day_filters=bound_day_filters)):
                 return _dropped_value_refusal(dropped_day, plan)
             _validate_plan_comparisons(vplan, question, bound=bind_answer)
-            if bind_answer and (missing_week := _missing_iso_week(df, vplan)):
+            if bind_answer and (missing_week := _missing_iso_week(exec_df, vplan)):
                 # A valid but absent period must not be replanned into a different week.
                 return RowLevelOutcome("uncomputed", plan=plan, refusal=missing_week)
             # 严格模式: 筛选值在列里不存在就报错, 交回规划器重写; 重写后 (第二次) 仍然没有 -> 如实按 0 行回答。
             # 缓存里取出的计划一律走严格模式。
             with execution_timer():
-                res = execute_plan(df, vplan, question, field_meta, strict_values=(attempt == 1),
+                res = execute_plan(exec_df, vplan, question, field_meta, strict_values=(attempt == 1),
                                    bound_day_filters=bound_day_filters)
         except PlanError as e:
             operation = plan.get("operation", plan.get("daily"))

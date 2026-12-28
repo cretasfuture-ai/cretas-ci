@@ -23,7 +23,8 @@ class NotificationTitleContractTest {
                     "supplierQual.warning", "fmr.stuck", "coldchain.deviation", "asyncBacklog",
                     "shortage.report", "shortage.failure", "costDeviation.variance", "costDeviation.loss",
                     "sampleApproved.withBom", "sampleApproved.noBom", "schedule.created", "schedule.confirmed",
-                    "schedule.delayed", "schedule.urgentInsert", "alert.event", "alert.production"));
+                    "schedule.delayed", "schedule.urgentInsert", "alert.event", "alert.production",
+                    "alert.lowCompletion"));
 
     @Test
     void everyCatalogTitleHasExactlyOnePermission() {

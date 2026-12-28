@@ -232,7 +232,7 @@ stat 使用 mean、max、min 或 total，例如 ["mean"] 或 ["max","min"]。
  "filters": [{{"col": "字段名", "op": "==|!=|>|>=|<|<=|outside|contains|present|is_null", "value": 值}}],
  "group_by": ["字段名"],
  "metrics": [{{"name": "结果列名", "func": "sum|mean|count|count_rows|min|max|nunique|ratio|difference", "col": "字段名", "num": ["分子字段"], "den": ["分母字段(可多个, 求和)"], "left": "被减数列", "right": "减数列"}}],
- "sort_by": "结果列名或字段名", "descending": true, "limit": 10, "include_ties": false,
+ "sort_by": "结果列名或字段名", "descending": true 或 false (最高/最大/最多填 true，最低/最小/最少填 false), "limit": 10, "include_ties": false,
  "columns": ["需要展示的原始列名，仅用于明细查询"],
  "include_total": false,
  "include_group_share": false,
@@ -241,8 +241,8 @@ stat 使用 mean、max、min 或 total，例如 ["mean"] 或 ["max","min"]。
  "note": "口径说明 (如原表没有该数量, 改按品项数回答)"
 }}
 规则:
-1. 问「最大/最小/最高/最低/哪一天/哪一行」且不要求分组汇总: 不写 group_by 和 metrics, 只写 sort_by + descending + limit(1) (服务端会返回整行)。
-2. 问「哪台/哪个产品 ... 最多/累计」: group_by + metrics(sum/count) + sort_by。
+1. 问「最大/最小/最高/最低/哪一天/哪一行」且不要求分组汇总: 不写 group_by 和 metrics, 只写 sort_by + descending + limit(1) (服务端会返回整行)。注意排序方向：最高/最多/最大/最长用 descending=true，最低/最少/最小/最差/最短用 descending=false。
+2. 问「哪台/哪个产品/哪一周 ... 最多/最低/累计」: group_by + metrics(sum/count/ratio) + sort_by + descending（最高/最多填 true，最低/最少填 false）。
 3. 问「哪些 ... 没/超标/未」: 先用 filters 筛选, 再按需 group_by / 直接列行。
 4. 同范围、同量纲的合计比用 func=ratio，num/den 填组成它的数量列，不对率列求 mean。份额或量纲率用下列 operation。
    要求扣除、差额或毛利额时用 func=difference，只填 left/right 两个同单位的数值列。筛选后在同一批明细上求 Σ(left) − Σ(right)，可用 group_by 按组执行。毛利额用 difference、毛利率用 ratio，两者不能相互替代。任一组成字段缺失时用 no_metric。
@@ -254,7 +254,7 @@ stat 使用 mean、max、min 或 total，例如 ["mean"] 或 ["max","min"]。
 6. 全部筛选/聚合都针对整张表, 不要自己估算数值。
 7. 可加指标合计用 sum，不取最大值。数明细行用 count_rows 且不传 col，不数非空值、不对订单去重。
 8. is_null 匹配空白、空串和 null；present 匹配有值（零也有值）。两者都不带 value。明细可以选择源表的文字列。
-9. 同时询问排名和覆盖范围的整体合计时，设置 include_total=true。只问每组的合计时不要设置。
+9. 同时询问排名（如最大/最高是哪种）和覆盖范围的整体合计（如全月一共多少）时，必须设置 include_total=true（同时给出排名和整体合计）。只问每组的合计时不要设置。
 10. 超限筛选只能用问题中给的界限或绑定源表阈值列：范围外用 outside 且 value={{"lower": 下限, "upper": 上限}}；逐行阈值比较用 >、< 等且 value={{"column":"源表阈值列名"}}。要列超限行和计数时用明细计划，服务端给出命中数。无依据的判定只给所测量的主数据。
 11. 明确要求各组的合计或计数占整个筛选范围的比例时，设置 include_group_share=true。
 12. 日趋势按实际日期分组，周趋势先按周聚合；不要用重复周标签表示日值。按各组及整体给出比率时，保留 ratio 和 include_total=true，程序分别按各自口径合计分子与分母。
@@ -955,9 +955,13 @@ def validate_plan(plan: dict, df: pd.DataFrame) -> dict:
             else:
                 spec["col"] = _resolve_col(m.get("col"), cols)
             spec["name"] = str(m.get("name") or f"{func}({spec['col'] or '行数'})")
-        # A5: 对率列求平均 = 逐行比率的简单平均, 改为按列头公式加权。
+        # A5: 对率列求平均 = 逐行比率的简单平均, 改为按列头公式或已知分子分母对加权。
         if func == "mean" and spec.get("col") and "率" in spec["col"]:
             derived = derive_ratio_from_header(spec["col"], cols)
+            if not derived:
+                pair = _WEEKLY_RATIO_COLUMNS.get(spec["col"])
+                if pair and pair[0] in cols and pair[1] in cols:
+                    derived = ([pair[0]], [pair[1]])
             if derived:
                 spec = {"func": "ratio", "num": derived[0], "den": derived[1],
                         "name": spec["name"],

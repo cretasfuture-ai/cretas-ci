@@ -165,3 +165,21 @@ async def test_food_context_bridge_uses_retrieve_not_search():
     res = await bridge.get_entity_enriched_context(["鸡肉", "产量"], [{"鸡肉": "100kg"}])
     assert len(calls) == 1
     assert any("GB 2760" in r for r in res["regulations"])
+
+
+def test_validate_plan_reweights_mean_on_plan_item_rate_column():
+    df = _plan_daily_df()
+    df[rl.WEEK_ROLLUP_COL] = ["2026-W41", "2026-W41", "2026-W42", "2026-W43"]
+    vplan = rl.validate_plan({
+        "intent": "compute",
+        "group_by": [rl.WEEK_ROLLUP_COL],
+        "metrics": [{"name": "计划品项达成率", "func": "mean", "col": "计划品项达成率"}],
+        "sort_by": "计划品项达成率",
+        "descending": False,
+        "limit": 1,
+    }, df)
+    assert vplan["metrics"][0]["func"] == "ratio"
+    assert vplan["metrics"][0]["num"] == ["已产出计划品项数"]
+    assert vplan["metrics"][0]["den"] == ["原表计划品项数"]
+    assert vplan["metrics"][0]["reweighted_from"] == "计划品项达成率"
+

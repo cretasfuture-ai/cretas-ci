@@ -262,19 +262,30 @@ async def test_insight_api_failure_locale(monkeypatch, header, expected):
     from fastapi import FastAPI
     from common.ai_failures import AiFailureLocaleMiddleware
     from smartbi.api import insight as insight_api
+    from tests.java_price_policy_stub import install_price_policy
 
     app = FastAPI()
+
+    @app.middleware("http")
+    async def set_test_identity(request, call_next):
+        request.state.auth_method = "jwt"
+        request.state.factory_id = "F006"
+        request.state.user_id = 42
+        request.state.role = "factory_super_admin"
+        return await call_next(request)
+
     app.add_middleware(AiFailureLocaleMiddleware)
     app.include_router(insight_api.router, prefix="/api/smartbi/insight")
-    monkeypatch.setattr(insight_api, "can_view_insight_prices", AsyncMock(return_value=True))
     monkeypatch.setattr(insight_api.insight_generator, "generate_insights", AsyncMock(side_effect=RuntimeError("boom")))
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as api:
+        policy = install_price_policy(monkeypatch, {"UPLOAD": True})
         resp = await api.post(
             "/api/smartbi/insight/generate",
             json={"data": [{"a": 1}]},
             headers={"Accept-Language": header},
         )
+    assert policy.asked == ["UPLOAD"]
     assert resp.status_code == 200
     body = resp.json()
     assert body["success"] is False

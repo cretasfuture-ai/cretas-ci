@@ -91,7 +91,7 @@ class MaterialPreviewDispatchContractTest {
                 mock(ExternalVerifierService.class),
                 mock(ToolResultValidatorService.class),
                 mock(ParameterExtractionLearningService.class));
-        previewTokenService = tokenService();
+        previewTokenService = tokenService(mapper, tokens);
         ReflectionTestUtils.setField(dispatch, "previewTokenService", previewTokenService);
         ReflectionTestUtils.setField(dispatch, "writeGuardService", guard);
         when(users.findByIdAndFactoryId(USER, FACTORY)).thenReturn(Optional.of(user));
@@ -148,7 +148,7 @@ class MaterialPreviewDispatchContractTest {
     private static final String ROLE = "factory_super_admin";
 
     // In-memory persistence only. Token binding, digest, expiry and replay checks run in the real service.
-    private PreviewTokenService tokenService() {
+    static PreviewTokenService tokenService(ObjectMapper mapper, Map<String, IntentPreviewToken> tokens) {
         var repo = mock(IntentPreviewTokenRepository.class, invocation -> {
             IntentPreviewToken row = tokens.get(invocation.getArguments().length == 0 ? null : invocation.getArgument(0));
             return switch (invocation.getMethod().getName()) {

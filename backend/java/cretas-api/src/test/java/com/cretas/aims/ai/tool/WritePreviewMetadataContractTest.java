@@ -50,7 +50,8 @@ class WritePreviewMetadataContractTest {
         assertThat(tool.supportsPreview()).isTrue();
         assertThat(tool.getAccessMode()).isEqualTo(ToolExecutor.AccessMode.WRITE);
         assertThat(tool.getActionType()).isEqualTo(ToolExecutor.ActionType.WRITE);
-        assertThat(tool.getRiskLevel()).isEqualTo(ToolExecutor.RiskLevel.MEDIUM);
+        assertThat(tool.getRiskLevel()).isEqualTo(type == PaymentRecordTool.class || type == InvoiceApproveTool.class
+                ? ToolExecutor.RiskLevel.HIGH : ToolExecutor.RiskLevel.MEDIUM);
     }
 
     @Test

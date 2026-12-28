@@ -699,8 +699,8 @@ descriptors:
   - toolName: "quality_defect_record"
     implementationClass: "com.cretas.aims.ai.tool.impl.quality.QualityDefectRecordTool"
     provenance: LEGACY_INFERRED
-    actionType: READ
-    riskLevel: LOW
+    actionType: WRITE
+    riskLevel: MEDIUM
     supportsPreview: true
     requiresPermission: true
     requiredPermissions: []
@@ -6142,8 +6142,8 @@ descriptors:
   - toolName: "alert_event_acknowledge"
     implementationClass: "com.cretas.aims.ai.tool.impl.alerts.AlertEventAcknowledgeTool"
     provenance: LEGACY_INFERRED
-    actionType: READ
-    riskLevel: LOW
+    actionType: WRITE
+    riskLevel: MEDIUM
     supportsPreview: true
     requiresPermission: true
     requiredPermissions: []
@@ -7554,8 +7554,8 @@ descriptors:
   - toolName: "material_batch_release"
     implementationClass: "com.cretas.aims.ai.tool.impl.material.MaterialBatchReleaseTool"
     provenance: LEGACY_INFERRED
-    actionType: READ
-    riskLevel: LOW
+    actionType: WRITE
+    riskLevel: MEDIUM
     supportsPreview: true
     requiresPermission: false
     requiredPermissions: []
@@ -7636,8 +7636,8 @@ descriptors:
   - toolName: "material_batch_reserve"
     implementationClass: "com.cretas.aims.ai.tool.impl.material.MaterialBatchReserveTool"
     provenance: LEGACY_INFERRED
-    actionType: READ
-    riskLevel: LOW
+    actionType: WRITE
+    riskLevel: MEDIUM
     supportsPreview: true
     requiresPermission: false
     requiredPermissions: []
@@ -7676,8 +7676,8 @@ descriptors:
   - toolName: "material_adjust_quantity"
     implementationClass: "com.cretas.aims.ai.tool.impl.material.MaterialAdjustQuantityTool"
     provenance: LEGACY_INFERRED
-    actionType: READ
-    riskLevel: LOW
+    actionType: WRITE
+    riskLevel: MEDIUM
     supportsPreview: true
     requiresPermission: true
     requiredPermissions: []
@@ -7736,8 +7736,8 @@ descriptors:
   - toolName: "material_batch_consume"
     implementationClass: "com.cretas.aims.ai.tool.impl.material.MaterialBatchConsumeTool"
     provenance: LEGACY_INFERRED
-    actionType: READ
-    riskLevel: LOW
+    actionType: WRITE
+    riskLevel: MEDIUM
     supportsPreview: true
     requiresPermission: true
     requiredPermissions: []
@@ -7876,8 +7876,8 @@ descriptors:
   - toolName: "material_batch_use"
     implementationClass: "com.cretas.aims.ai.tool.impl.material.MaterialBatchUseTool"
     provenance: LEGACY_INFERRED
-    actionType: READ
-    riskLevel: LOW
+    actionType: WRITE
+    riskLevel: MEDIUM
     supportsPreview: true
     requiresPermission: true
     requiredPermissions: []
@@ -9098,16 +9098,16 @@ descriptors:
   - toolName: "finance_payment_record"
     implementationClass: "com.cretas.aims.ai.tool.impl.finance.PaymentRecordTool"
     provenance: LEGACY_INFERRED
-    actionType: READ
-    riskLevel: LOW
+    actionType: WRITE
+    riskLevel: HIGH
     supportsPreview: true
     requiresPermission: false
     requiredPermissions: ["finance:read_write", "sales:read_write"]
     version: "1.0.0"
     domainTags: ["finance"]
     overrideFlags:
-      actionType: false
-      riskLevel: false
+      actionType: true
+      riskLevel: true
       supportsPreview: true
       requiresPermission: false
       hasPermission: false
@@ -9178,16 +9178,16 @@ descriptors:
   - toolName: "finance_invoice_approve"
     implementationClass: "com.cretas.aims.ai.tool.impl.finance.InvoiceApproveTool"
     provenance: LEGACY_INFERRED
-    actionType: READ
-    riskLevel: LOW
+    actionType: WRITE
+    riskLevel: HIGH
     supportsPreview: true
     requiresPermission: false
     requiredPermissions: []
     version: "1.0.0"
     domainTags: ["finance"]
     overrideFlags:
-      actionType: false
-      riskLevel: false
+      actionType: true
+      riskLevel: true
       supportsPreview: true
       requiresPermission: false
       hasPermission: false
@@ -9719,8 +9719,8 @@ descriptors:
   - toolName: "batch_consumption_adjust"
     implementationClass: "com.cretas.aims.ai.tool.impl.material.BatchConsumptionAdjustTool"
     provenance: LEGACY_INFERRED
-    actionType: READ
-    riskLevel: LOW
+    actionType: WRITE
+    riskLevel: MEDIUM
     supportsPreview: true
     requiresPermission: false
     requiredPermissions: []
@@ -10060,8 +10060,8 @@ descriptors:
   - toolName: "clock_out"
     implementationClass: "com.cretas.aims.ai.tool.impl.hr.ClockOutTool"
     provenance: LEGACY_INFERRED
-    actionType: READ
-    riskLevel: LOW
+    actionType: WRITE
+    riskLevel: MEDIUM
     supportsPreview: true
     requiresPermission: false
     requiredPermissions: []
@@ -10080,8 +10080,8 @@ descriptors:
   - toolName: "clock_in"
     implementationClass: "com.cretas.aims.ai.tool.impl.hr.ClockInTool"
     provenance: LEGACY_INFERRED
-    actionType: READ
-    riskLevel: LOW
+    actionType: WRITE
+    riskLevel: MEDIUM
     supportsPreview: true
     requiresPermission: false
     requiredPermissions: []

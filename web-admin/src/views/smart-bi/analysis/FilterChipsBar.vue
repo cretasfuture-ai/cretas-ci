@@ -3,7 +3,7 @@
     <CompatIcon class="filter-bar-icon" icon="i-lucide-filter" />
     <CompatSelect
       :model-value="dimension"
-      placeholder="维度筛选"
+      :placeholder="t('common.sbi.excel.dimensionFilter')"
       size="small"
       clearable
       filterable
@@ -20,7 +20,7 @@
     <CompatSelect
       v-if="dimension"
       :model-value="values"
-      placeholder="选择值"
+      :placeholder="t('common.sbi.excel.selectValues')"
       size="small"
       multiple
       filterable
@@ -43,18 +43,21 @@
       type="info"
       link
       @click="$emit('clear')"
-    >清除筛选</CompatButton>
+    >{{ t('common.sbi.excel.clearFilter') }}</CompatButton>
     <span v-if="values.length" class="filter-count-badge">
-      已筛选 {{ values.length }} 项
+      {{ t('common.sbi.excel.filteredCount', { count: values.length }) }}
     </span>
     <span v-if="filteredRowCount > 0" class="filter-count-badge filter-data-badge">
-      数据过滤: {{ filteredRowCount }}/{{ totalRowCount }} 行
+      {{ t('common.sbi.excel.filteredRows', { filtered: filteredRowCount, total: totalRowCount }) }}
     </span>
   </div>
 </template>
 
 <script setup lang="ts">
 import { CompatButton, CompatIcon, CompatOption, CompatSelect } from '@/components/compat';
+import { useT } from '@/i18n-pilot/useT';
+
+const { t } = useT();
 
 defineProps<{
   dimension: string;

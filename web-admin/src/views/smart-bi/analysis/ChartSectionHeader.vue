@@ -1,8 +1,8 @@
 <template>
   <div class="chart-section-header">
-    <h3>数据可视化</h3>
+    <h3>{{ t('common.sbi.excel.visualization') }}</h3>
     <div class="chart-section-actions">
-      <span v-if="hasData && !layoutEditMode" class="drill-hint">点击图表数据点可下钻分析</span>
+      <span v-if="hasData && !layoutEditMode" class="drill-hint">{{ t('common.sbi.excel.drillHint') }}</span>
       <!-- 刷新分析按钮 -->
       <CompatButton
         v-if="hasData"
@@ -11,7 +11,7 @@
         :loading="refreshing"
         @click="$emit('refresh')"
         style="margin-left: 8px;"
-      >刷新分析</CompatButton>
+      >{{ t('common.sbi.excel.refreshAnalysis') }}</CompatButton>
       <!-- Q2: Auto-refresh dropdown -->
       <CompatDropdown
         v-if="hasData"
@@ -20,14 +20,14 @@
         style="margin-left: 4px;"
       >
         <CompatButton size="small" icon="i-lucide-timer" :type="autoRefreshInterval > 0 ? 'success' : 'default'">
-          {{ autoRefreshInterval > 0 ? `${autoRefreshInterval / 1000}s` : '自动' }}
+          {{ autoRefreshInterval > 0 ? `${autoRefreshInterval / 1000}s` : t('common.sbi.excel.auto') }}
         </CompatButton>
         <template #dropdown>
           <CompatDropdownMenu>
-            <CompatDropdownItem :command="0">关闭自动刷新</CompatDropdownItem>
-            <CompatDropdownItem :command="30000">每 30 秒</CompatDropdownItem>
-            <CompatDropdownItem :command="60000">每 1 分钟</CompatDropdownItem>
-            <CompatDropdownItem :command="300000">每 5 分钟</CompatDropdownItem>
+            <CompatDropdownItem :command="0">{{ t('common.sbi.excel.autoOff') }}</CompatDropdownItem>
+            <CompatDropdownItem :command="30000">{{ t('common.sbi.excel.auto30s') }}</CompatDropdownItem>
+            <CompatDropdownItem :command="60000">{{ t('common.sbi.excel.auto1m') }}</CompatDropdownItem>
+            <CompatDropdownItem :command="300000">{{ t('common.sbi.excel.auto5m') }}</CompatDropdownItem>
           </CompatDropdownMenu>
         </template>
       </CompatDropdown>
@@ -36,8 +36,8 @@
         v-if="hasData"
         :model-value="layoutEditMode"
         @update:model-value="(v: unknown) => $emit('update:layoutEditMode', !!v)"
-        active-text="编排"
-        inactive-text="标准"
+        :active-text="t('common.sbi.excel.layoutEdit')"
+        :inactive-text="t('common.sbi.excel.layoutStandard')"
         size="small"
         style="margin-left: 12px;"
       />
@@ -53,6 +53,9 @@ import {
   CompatDropdownMenu,
   CompatSwitch,
 } from '@/components/compat';
+import { useT } from '@/i18n-pilot/useT';
+
+const { t } = useT();
 
 defineProps<{
   hasData: boolean;

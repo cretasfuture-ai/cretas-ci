@@ -7,7 +7,7 @@ const props = defineProps<{
   link?: boolean; text?: boolean; plain?: boolean; round?: boolean; circle?: boolean;
   nativeType?: 'button' | 'submit' | 'reset'; disabled?: boolean; loading?: boolean; autofocus?: boolean;
 }>();
-const variant = computed(() => props.link ? 'link' : props.text ? 'ghost' : props.plain || !props.type ? 'outline' : 'solid');
+const variant = computed(() => props.link ? 'link' : props.text ? 'ghost' : props.plain || !props.type || props.type === 'default' ? 'outline' : 'solid');
 </script>
 
 <template>

@@ -101,12 +101,12 @@ onBeforeUnmount(() => { ++yieldRequest })
 </script>
 
 <template>
-  <section class="factory-kpi-panel" aria-label="工厂 KPI 看板">
-    <div class="page-header"><h2>工厂 KPI 看板</h2><CompatButton type="primary" size="small" :loading="loading || yieldLoading" @click="refresh">刷新数据</CompatButton></div>
+  <section class="factory-kpi-panel" :aria-label="tx('common.sbi.kpiPanel.title')">
+    <div class="page-header"><h2>{{ tx('common.sbi.kpiPanel.title') }}</h2><CompatButton type="primary" size="small" :loading="loading || yieldLoading" @click="refresh">{{ tx('common.sbi.kpiPanel.refresh') }}</CompatButton></div>
     <CompatAlert v-if="loadError" type="error" :closable="false" show-icon :title="loadError" />
     <div class="kpi-grid" :aria-busy="loading" :class="{ 'opacity-60': loading }">
-      <UCard class="kpi-card"><template #header><div class="card-header">生产效率</div></template>
-        <div class="kpi-item"><div class="kpi-label">设备综合效率 (OEE)</div><CompatProgress :percentage="barPct(metrics.production.oee)" :show-text="metrics.production.oee !== null" :status="progressStatus(metrics.production.oee == null ? null : metrics.production.oee * 100, targets.oee)" /><div class="kpi-meta"><span>当前: {{ formatPercent(metrics.production.oee) }}</span><span class="target">目标: {{ targets.oee }}%</span></div></div>
+      <UCard class="kpi-card"><template #header><div class="card-header">{{ tx('common.sbi.kpiPanel.prodEfficiency') }}</div></template>
+        <div class="kpi-item"><div class="kpi-label">{{ tx('common.sbi.kpiPanel.oee') }}</div><CompatProgress :percentage="barPct(metrics.production.oee)" :show-text="metrics.production.oee !== null" :status="progressStatus(metrics.production.oee == null ? null : metrics.production.oee * 100, targets.oee)" /><div class="kpi-meta"><span>{{ tx('common.sbi.kpiPanel.current', { value: formatPercent(metrics.production.oee) }) }}</span><span class="target">{{ tx('common.sbi.kpiPanel.target', { value: String(targets.oee) }) }}</span></div></div>
         <div class="kpi-item">
           <div class="kpi-label">{{ tx('common.bizHub.kpi.yieldPeriod') }}</div>
           <PeriodSelector :model-value="period" :show-all-history="true" :show-compare="false" @change="period = $event" />
@@ -123,23 +123,23 @@ onBeforeUnmount(() => { ++yieldRequest })
         </div>
         <div class="kpi-stats"><div class="stat"><div class="stat-value">{{ formatMeasure(metrics.production.throughput, ' kg') }}</div><div class="stat-label">{{ tx('common.bizHub.kpi.throughput') }}</div></div><div class="stat"><div class="stat-value">{{ formatCycle(metrics.production.cycleTime) }}</div><div class="stat-label">{{ tx('common.bizHub.kpi.cycle') }}</div></div></div>
       </UCard>
-      <CompatEmpty v-if="showEmpty" description="暂无工厂 KPI 数据" />
+      <CompatEmpty v-if="showEmpty" :description="tx('common.sbi.kpiPanel.empty')" />
       <template v-else>
-      <UCard class="kpi-card"><template #header><div class="card-header">质量指标</div></template>
-        <div class="kpi-item"><div class="kpi-label">一次合格率 (FPY)</div><CompatProgress :percentage="barPct(metrics.quality.fpy)" :show-text="metrics.quality.fpy !== null" :status="progressStatus(metrics.quality.fpy == null ? null : metrics.quality.fpy * 100, targets.fpy)" /><div class="kpi-meta"><span>当前: {{ formatPercent(metrics.quality.fpy) }}</span><span class="target">目标: {{ targets.fpy }}%</span></div></div>
-        <div class="kpi-stats"><div class="stat danger"><div class="stat-value">{{ formatPercent(metrics.quality.defectRate) }}</div><div class="stat-label">缺陷率</div></div><div class="stat warning"><div class="stat-value">{{ formatPercent(metrics.quality.reworkRate) }}</div><div class="stat-label">返工率</div></div><div class="stat"><div class="stat-value">{{ formatPercent(metrics.quality.scrapRate) }}</div><div class="stat-label">报废率</div></div></div>
+      <UCard class="kpi-card"><template #header><div class="card-header">{{ tx('common.sbi.kpiPanel.qualityMetrics') }}</div></template>
+        <div class="kpi-item"><div class="kpi-label">{{ tx('common.sbi.kpiPanel.fpy') }}</div><CompatProgress :percentage="barPct(metrics.quality.fpy)" :show-text="metrics.quality.fpy !== null" :status="progressStatus(metrics.quality.fpy == null ? null : metrics.quality.fpy * 100, targets.fpy)" /><div class="kpi-meta"><span>{{ tx('common.sbi.kpiPanel.current', { value: formatPercent(metrics.quality.fpy) }) }}</span><span class="target">{{ tx('common.sbi.kpiPanel.target', { value: String(targets.fpy) }) }}</span></div></div>
+        <div class="kpi-stats"><div class="stat danger"><div class="stat-value">{{ formatPercent(metrics.quality.defectRate) }}</div><div class="stat-label">{{ tx('common.sbi.kpiPanel.defectRate') }}</div></div><div class="stat warning"><div class="stat-value">{{ formatPercent(metrics.quality.reworkRate) }}</div><div class="stat-label">{{ tx('common.sbi.kpiPanel.reworkRate') }}</div></div><div class="stat"><div class="stat-value">{{ formatPercent(metrics.quality.scrapRate) }}</div><div class="stat-label">{{ tx('common.sbi.kpiPanel.scrapRate') }}</div></div></div>
         <div v-if="metrics.quality.reworkRate === null" class="kpi-note">{{ tx('common.bizHub.kpi.noRework') }}</div>
       </UCard>
-      <UCard class="kpi-card"><template #header><div class="card-header">交付指标</div></template>
-        <div class="kpi-item"><div class="kpi-label">准时交付率</div><CompatProgress :percentage="barPct(metrics.delivery.onTimeRate)" :show-text="metrics.delivery.onTimeRate !== null" :status="progressStatus(metrics.delivery.onTimeRate == null ? null : metrics.delivery.onTimeRate * 100, targets.onTimeRate)" /><div class="kpi-meta"><span>当前: {{ formatPercent(metrics.delivery.onTimeRate) }}</span><span class="target">目标: {{ targets.onTimeRate }}%</span></div></div>
-        <div class="kpi-stats"><div class="stat"><div class="stat-value">{{ formatMeasure(metrics.delivery.leadTime, '天') }}</div><div class="stat-label">平均交期</div></div><div class="stat"><div class="stat-value">{{ formatPercent(metrics.delivery.fillRate) }}</div><div class="stat-label">订单满足率</div></div></div>
+      <UCard class="kpi-card"><template #header><div class="card-header">{{ tx('common.sbi.kpiPanel.deliveryMetrics') }}</div></template>
+        <div class="kpi-item"><div class="kpi-label">{{ tx('common.sbi.kpiPanel.onTimeRate') }}</div><CompatProgress :percentage="barPct(metrics.delivery.onTimeRate)" :show-text="metrics.delivery.onTimeRate !== null" :status="progressStatus(metrics.delivery.onTimeRate == null ? null : metrics.delivery.onTimeRate * 100, targets.onTimeRate)" /><div class="kpi-meta"><span>{{ tx('common.sbi.kpiPanel.current', { value: formatPercent(metrics.delivery.onTimeRate) }) }}</span><span class="target">{{ tx('common.sbi.kpiPanel.target', { value: String(targets.onTimeRate) }) }}</span></div></div>
+        <div class="kpi-stats"><div class="stat"><div class="stat-value">{{ formatMeasure(metrics.delivery.leadTime, tx('common.sbi.kpiPanel.dayUnit')) }}</div><div class="stat-label">{{ tx('common.sbi.kpiPanel.avgLeadTime') }}</div></div><div class="stat"><div class="stat-value">{{ formatPercent(metrics.delivery.fillRate) }}</div><div class="stat-label">{{ tx('common.sbi.kpiPanel.fillRate') }}</div></div></div>
         <div v-if="metrics.delivery.leadTime === null || metrics.delivery.fillRate === null" class="kpi-note">{{ tx('common.bizHub.kpi.noOrders') }}</div>
       </UCard>
-      <UCard class="kpi-card"><template #header><div class="card-header">成本结构</div></template>
+      <UCard class="kpi-card"><template #header><div class="card-header">{{ tx('common.sbi.kpiPanel.costStructure') }}</div></template>
         <div v-if="amountsHidden" class="kpi-note">{{ tx('common.dashboard.procurement.amountsHidden') }}</div>
         <template v-else>
-        <div class="cost-item"><span>单位成本</span><strong>{{ metrics.cost.unitCost == null ? '—' : `¥${metrics.cost.unitCost.toFixed(2)}` }}</strong></div><div v-if="metrics.cost.unitCost === null" class="kpi-note">{{ tx('common.bizHub.kpi.noCost') }}</div><CompatDivider />
-        <div class="cost-line"><div class="cost-bar"><span :style="{ width: barPct(metrics.cost.materialCost) + '%' }"></span></div><span>原料 {{ formatPercent(metrics.cost.materialCost) }}</span></div><div class="cost-line"><div class="cost-bar"><span :style="{ width: barPct(metrics.cost.laborCost) + '%' }"></span></div><span>人工 {{ formatPercent(metrics.cost.laborCost) }}</span></div><div class="cost-line"><div class="cost-bar"><span :style="{ width: barPct(metrics.cost.overheadCost) + '%' }"></span></div><span>间接 {{ formatPercent(metrics.cost.overheadCost) }}</span></div>
+        <div class="cost-item"><span>{{ tx('common.sbi.kpiPanel.unitCost') }}</span><strong>{{ metrics.cost.unitCost == null ? '—' : `¥${metrics.cost.unitCost.toFixed(2)}` }}</strong></div><div v-if="metrics.cost.unitCost === null" class="kpi-note">{{ tx('common.bizHub.kpi.noCost') }}</div><CompatDivider />
+        <div class="cost-line"><div class="cost-bar"><span :style="{ width: barPct(metrics.cost.materialCost) + '%' }"></span></div><span>{{ tx('common.sbi.kpiPanel.material') }} {{ formatPercent(metrics.cost.materialCost) }}</span></div><div class="cost-line"><div class="cost-bar"><span :style="{ width: barPct(metrics.cost.laborCost) + '%' }"></span></div><span>{{ tx('common.sbi.kpiPanel.labor') }} {{ formatPercent(metrics.cost.laborCost) }}</span></div><div class="cost-line"><div class="cost-bar"><span :style="{ width: barPct(metrics.cost.overheadCost) + '%' }"></span></div><span>{{ tx('common.sbi.kpiPanel.overhead') }} {{ formatPercent(metrics.cost.overheadCost) }}</span></div>
         </template>
       </UCard>
       </template>

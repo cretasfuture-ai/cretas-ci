@@ -4135,6 +4135,7 @@ function handleKeydown(event: KeyboardEvent) {
         </template>
         <div class="query-autocomplete relative">
           <CompatInput
+            class="w-full"
             data-tour="ask.question"
             data-tour-control="input"
             data-tour-action="type"

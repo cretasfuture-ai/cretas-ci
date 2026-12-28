@@ -2024,7 +2024,6 @@ usePageAiContexts(zh('smartbi.dashboard.title'), computed(() => buildDashboardAi
             :end-placeholder="t('smartbi.dashboard.range.end')"
             :shortcuts="dateRangeShortcuts"
             value-format="YYYY-MM-DD"
-            style="width: 280px"
             clearable
             @change="(val) => onDateRangeChange(val as [string, string])"
           />

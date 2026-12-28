@@ -108,7 +108,10 @@ public final class TimeRangeFilter {
     private static final Map<String, Month> ITALIAN_MONTHS = Arrays.stream(Month.values())
             .collect(Collectors.toUnmodifiableMap(m -> m.getDisplayName(TextStyle.FULL, Locale.ITALIAN), m -> m));
     private static final Pattern ITALIAN_MONTH = Pattern.compile(
-            "(?iu)\\b(in\\h+)?(" + String.join("|", ITALIAN_MONTHS.keySet()) + ")\\b");
+            "(?iu)\\b((?:in|ad?|di|nel\\h+mese\\h+di)\\h+)?(" + String.join("|", ITALIAN_MONTHS.keySet()) + ")\\b");
+    private static final Pattern FOREIGN_COMPARISON = Pattern.compile(
+            "(?iu)\\b(?:rispetto|versus|vs\\.?|compared\\s+to|confronto)\\b");
+    private static final Map<RelativePeriod, Pattern> FOREIGN_RELATIVE_PERIODS = foreignRelativePeriods();
     // 年份限定和相对日期可以出现在月名之前或之后，与月名相隔多个词。
     // 修饰词和时间单位之间可有一个拼写出的数量词，如 ultimi due mesi。
     private static final String OPTIONAL_ITALIAN_COUNT = "\\s+(?:\\p{L}+\\s+)?";
@@ -307,10 +310,58 @@ public final class TimeRangeFilter {
         return DateRangeUtils.range(period.getStart().toLocalDate(), period.getEnd().toLocalDate());
     }
 
+    private static Map<RelativePeriod, Pattern> foreignRelativePeriods() {
+        Map<RelativePeriod, Pattern> patterns = new EnumMap<>(RelativePeriod.class);
+        for (RelativePeriod period : RelativePeriod.values()) {
+            String alternatives = SupportedLocale.languages().stream()
+                    .filter(language -> !"zh-CN".equals(language))
+                    .map(language -> OutputMessages.template("order-periods", language, period.name()))
+                    .filter(terms -> terms != null && !terms.isBlank())
+                    .flatMap(terms -> Arrays.stream(terms.split("\\|")))
+                    .distinct().map(Pattern::quote).collect(Collectors.joining("|"));
+            if (!alternatives.isEmpty()) {
+                patterns.put(period, Pattern.compile("(?<!\\p{L})(?:" + alternatives + ")(?!\\p{L})",
+                        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE));
+            }
+        }
+        return patterns;
+    }
+
+    /**
+     * Resolves a single standalone Italian/English relative period (e.g. "il mese scorso", "last month")
+     * when no calendar month, year, comparison, or conflicting period is present.
+     */
+    public static DateRangeUtils.DateRange standaloneForeignRelativeRange(String input, LocalDate today) {
+        if (input == null || input.isBlank()) return null;
+        String text = Normalizer.normalize(input, Normalizer.Form.NFKC);
+        if (TIME_WORDS.matcher(text).find()
+                || ITALIAN_MONTH.matcher(text).find()
+                || ITALIAN_YEAR.matcher(text).find()
+                || ITALIAN_ORDINAL_QUARTER.matcher(text).find()
+                || ITALIAN_ORDINAL_SEMESTER.matcher(text).find()
+                || ITALIAN_RELATIVE_DAY.matcher(text).find()
+                || ITALIAN_RELATIVE_HOUR.matcher(text).find()
+                || ITALIAN_RELATIVE_WEEKDAY.matcher(text).find()
+                || FOREIGN_COMPARISON.matcher(text).find()) {
+            return null;
+        }
+        RelativePeriod matched = null;
+        for (var entry : FOREIGN_RELATIVE_PERIODS.entrySet()) {
+            var m = entry.getValue().matcher(text);
+            if (!m.find()) continue;
+            if (matched != null || m.find()) return null;
+            matched = entry.getKey();
+        }
+        return matched != null ? matched.range(today) : null;
+    }
+
     /** 用户原话里是否说了时间; 没说时预处理补出的日期不能算「你说的」。 */
     public static boolean mentionsTime(String userInput) {
-        return userInput != null && (TIME_WORDS.matcher(userInput).find()
-                || italianCalendarMonth(Normalizer.normalize(userInput, Normalizer.Form.NFKC)) != null);
+        if (userInput == null) return false;
+        String normalized = Normalizer.normalize(userInput, Normalizer.Form.NFKC);
+        return TIME_WORDS.matcher(userInput).find()
+                || italianCalendarMonth(normalized) != null
+                || standaloneForeignRelativeRange(normalized, LocalDate.of(2026, 1, 1)) != null;
     }
 
     /** 放宽后的结果说明 (进结果 windowNotice, 格式化时放在答案前)。 */

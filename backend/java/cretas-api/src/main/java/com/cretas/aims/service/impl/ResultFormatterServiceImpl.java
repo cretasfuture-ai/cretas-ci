@@ -1081,12 +1081,18 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
             return start + " ~ " + end;
         }
         if (period == null) return "";
+        String language = RequestLocaleContext.currentLanguage();
         String periodName = switch (period) {
-            case "today" -> "今日";
-            case "week" -> "本周";
-            case "month" -> "本月";
-            case "quarter" -> "本季度";
-            case "year" -> "本年";
+            case "today", "week", "month", "quarter", "year" -> AiOutputLanguage.foreign(language)
+                    ? OutputMessages.render("ai-output", language, "period." + period)
+                    : switch (period) {
+                        case "today" -> "今日";
+                        case "week" -> "本周";
+                        case "month" -> "本月";
+                        case "quarter" -> "本季度";
+                        case "year" -> "本年";
+                        default -> period;
+                    };
             default -> period;
         };
         if (startDate != null && endDate != null) {
@@ -1172,7 +1178,10 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
 
     @SuppressWarnings("unchecked")
     private String formatProductionReport(Map<String, Object> data, String periodLabel) {
-        StringBuilder sb = new StringBuilder("生产报表");
+        String language = RequestLocaleContext.currentLanguage();
+        boolean foreign = AiOutputLanguage.foreign(language);
+        StringBuilder sb = new StringBuilder(foreign
+                ? OutputMessages.render("ai-output", language, "production.title") : "生产报表");
         if (!periodLabel.isEmpty()) sb.append(" (").append(periodLabel).append(")");
         sb.append("\n");
         boolean hasMetrics = false;
@@ -1195,10 +1204,15 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
                                 + " " + e.getKey();
                     })
                     .collect(java.util.stream.Collectors.joining(" / "));
-            sb.append("总产量（按单位分别汇总，不混加）: ").append(grouped);
+            sb.append(foreign
+                    ? OutputMessages.render("ai-output", language, "production.totalOutputMixed", grouped)
+                    : "总产量（按单位分别汇总，不混加）: " + grouped);
             hasMetrics = true;
         } else if (totalOutput != null) {
-            sb.append("总产量: ").append(QUANTITY_FORMATTER.format(totalOutput)).append(" ").append(resolvedUnit);
+            String formattedTotal = QUANTITY_FORMATTER.format(totalOutput);
+            sb.append(foreign
+                    ? OutputMessages.render("ai-output", language, "production.totalOutput", formattedTotal, resolvedUnit)
+                    : "总产量: " + formattedTotal + " " + resolvedUnit);
             hasMetrics = true;
         }
 
@@ -1216,9 +1230,11 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
                     }
                 }
                 if (!mixedUnits && maxOutput > 0 && maxDate != null) {
-                    sb.append("\n最高产量: ").append(QUANTITY_FORMATTER.format(maxOutput))
-                      .append(" ").append(resolvedUnit)
-                      .append(" (").append(maxDate.length() >= 10 ? maxDate.substring(5) : maxDate).append(")");
+                    String peakDay = maxDate.length() >= 10 ? maxDate.substring(5) : maxDate;
+                    String formattedPeak = QUANTITY_FORMATTER.format(maxOutput);
+                    sb.append("\n").append(foreign
+                            ? OutputMessages.render("ai-output", language, "production.peakOutput", formattedPeak, resolvedUnit, peakDay)
+                            : "最高产量: " + formattedPeak + " " + resolvedUnit + " (" + peakDay + ")");
                 }
                 hasMetrics = true;
             }
@@ -1227,20 +1243,30 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         Integer totalBatches = getInteger(data, "totalBatches");
         Integer completedBatches = getInteger(data, "completedBatches");
         if (totalBatches != null) {
-            sb.append("\n批次: ").append(totalBatches);
-            if (completedBatches != null) sb.append(" | 已完成: ").append(completedBatches);
+            sb.append("\n").append(foreign
+                    ? OutputMessages.render("ai-output", language, "production.batches", totalBatches)
+                    : "批次: " + totalBatches);
+            if (completedBatches != null) {
+                sb.append(" | ").append(foreign
+                        ? OutputMessages.render("ai-output", language, "production.completed", completedBatches)
+                        : "已完成: " + completedBatches);
+            }
             hasMetrics = true;
         }
 
         Double avgEfficiency = getDouble(data, "averageEfficiency");
         if (avgEfficiency == null) avgEfficiency = getDouble(data, "avgEfficiency");
         if (avgEfficiency != null) {
-            sb.append("\n平均效率: ").append(String.format("%.1f%%", avgEfficiency));
+            String formattedEff = String.format("%.1f%%", avgEfficiency);
+            sb.append("\n").append(foreign
+                    ? OutputMessages.render("ai-output", language, "production.avgEfficiency", formattedEff)
+                    : "平均效率: " + formattedEff);
             hasMetrics = true;
         }
 
         if (!hasMetrics) {
-            sb.append("暂无生产数据");
+            sb.append(foreign
+                    ? OutputMessages.render("ai-output", language, "production.empty") : "暂无生产数据");
             return sb.toString();
         }
         return sb.toString();

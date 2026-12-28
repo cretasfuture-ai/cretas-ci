@@ -385,6 +385,12 @@ public class QueryPreprocessorServiceImpl implements QueryPreprocessorService {
         if (rewritten.hasTimeRange() || original == null || original.isBlank()) {
             return rewritten;
         }
+        var foreignRelative = com.cretas.aims.ai.tool.TimeRangeFilter.standaloneForeignRelativeRange(
+                original, now.toLocalDate());
+        if (foreignRelative != null && !foreignRelative.getStartDate().isAfter(foreignRelative.getEndDate())) {
+            return new TimeNormalizationRules.NormalizationResult(rewritten.getProcessedText(), List.of(
+                    TimeNormalizationRules.TimeRange.of(foreignRelative.getStartDateTime(), foreignRelative.getEndDateTime())));
+        }
         TimeNormalizationRules.NormalizationResult fromOriginal = timeNormalizationRules.extractAndReplace(original, now);
         if (!fromOriginal.hasTimeRange()) {
             return rewritten;

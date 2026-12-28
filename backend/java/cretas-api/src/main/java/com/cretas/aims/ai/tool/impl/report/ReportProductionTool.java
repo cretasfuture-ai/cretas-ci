@@ -160,7 +160,7 @@ public class ReportProductionTool extends AbstractBusinessTool {
         if (OperationalCostVisibility.masked(priceMaskResolver)) {
             productionData = new HashMap<>(productionData);
             productionData.keySet().retainAll(List.of("totalOutput", "outputByUnit", "outputUnit", "outputMixedUnits",
-                    "dailyOutput", "processSecretNote", "excludedProtectedProductCount"));
+                    "dailyOutput", "totalBatches", "completedBatches", "processSecretNote", "excludedProtectedProductCount"));
         }
         result.put("data", productionData);
 

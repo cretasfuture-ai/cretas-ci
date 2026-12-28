@@ -144,7 +144,12 @@ public class PendingSemiCostService {
                     row.quantity(), row.unit(), row.version(), row.outputs(), row.shipments(), true,
                     new ArrayList<>())).plans().addAll(row.plans());
         }
-        return List.copyOf(grouped.values());
+        return grouped.values().stream()
+                .map(row -> row.ambiguous()
+                        ? new Pool(row.stockId(), null, row.batch(), row.product(), row.quantity(), row.unit(),
+                                row.version(), row.outputs(), row.shipments(), true, List.copyOf(row.plans()))
+                        : row)
+                .toList();
     }
 
     @Transactional

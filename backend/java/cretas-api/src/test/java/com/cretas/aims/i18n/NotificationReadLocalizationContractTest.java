@@ -322,4 +322,46 @@ class NotificationReadLocalizationContractTest {
         assertThat(ErrorMessages.textIn("it-IT", "bom.workflowBomRequired", "node", "cell-fg-1"))
                 .isEqualTo("Il nodo di prodotto finito Cell cell-fg-1 non ha ancora una distinta base attiva configurata");
     }
+
+    @Test
+    void localizesLowCompletionProbabilityUrgentAlert() throws Exception {
+        Notification lowProb = notice(9301L,
+                "紧急告警 - 完成概率过低",
+                "计划 PLAN-20261228-01 完成概率仅 40%，建议调整资源或延期");
+        lowProb.setType(NotificationType.ALERT);
+        lowProb.setSource("AUTO_SCHEDULING");
+
+        when(notificationRepository.findForUserUnreadFirst(eq(FACTORY), eq(USER_ID), anyString(), any()))
+                .thenReturn(new PageImpl<>(List.of(lowProb)));
+
+        // zh-CN unchanged
+        mvc.perform(get("/api/mobile/{factoryId}/notifications", FACTORY)
+                        .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE, actor)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "zh-CN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].title").value("紧急告警 - 完成概率过低"))
+                .andExpect(jsonPath("$.data.content[0].content").value("计划 PLAN-20261228-01 完成概率仅 40%，建议调整资源或延期"));
+
+        // en-US localized
+        mvc.perform(get("/api/mobile/{factoryId}/notifications", FACTORY)
+                        .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE, actor)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "en-US"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].title").value("Urgent alert - low completion probability"))
+                .andExpect(jsonPath("$.data.content[0].content").value(
+                        "Plan PLAN-20261228-01 completion probability is only 40%; consider adjusting resources or rescheduling"));
+
+        // it-IT localized
+        mvc.perform(get("/api/mobile/{factoryId}/notifications", FACTORY)
+                        .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE, actor)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "it-IT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].title").value("Avviso urgente - bassa probabilità di completamento"))
+                .andExpect(jsonPath("$.data.content[0].content").value(
+                        "La probabilità di completamento del piano PLAN-20261228-01 è solo del 40%; valutare di adeguare le risorse o riprogrammare"));
+
+        // Stored entity must remain untouched
+        assertThat(lowProb.getTitle()).isEqualTo("紧急告警 - 完成概率过低");
+        assertThat(lowProb.getContent()).isEqualTo("计划 PLAN-20261228-01 完成概率仅 40%，建议调整资源或延期");
+    }
 }

@@ -432,6 +432,37 @@ class IntentTurnSharedStepsEntryParityContractTest {
         assertThat(readArgs.get(0)).isNull();
     }
 
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(Entry.class)
+    @DisplayName("B772③: ORDER_LIST / 写意图进入澄清时两入口均补 aiMode (READ / WRITE)")
+    void clarificationStampsAiModeOnBothEntries(Entry entry) throws Exception {
+        Harness readHarness = new Harness(entry);
+        String question = "销售订单有多少";
+        AIIntentConfig orderList = readHarness.intent("ORDER_LIST", "销售订单列表", "order_list",
+                "LOW", ToolExecutor.AccessMode.READ);
+        orderList.setIntentCategory("CRM");
+        readHarness.recognizerAnswers(IntentMatchResult.builder().userInput(question).bestMatch(orderList)
+                .matchMethod(IntentMatchResult.MatchMethod.SEMANTIC).confidence(0.55)
+                .requiresConfirmation(true).questionType(QuestionType.OPERATIONAL_COMMAND).build());
+
+        IntentExecuteResponse readReply = readHarness.send(
+                IntentExecuteRequest.builder().userInput(question).mode("READ").build());
+        assertThat(readReply.getStatus()).isEqualTo("NEED_CLARIFICATION");
+        assertThat(readReply.getIntentCode()).isEqualTo("ORDER_LIST");
+        assertThat(readReply.getAiMode()).isEqualTo("READ");
+
+        Harness writeHarness = new Harness(entry);
+        writeHarness.recognizerAnswers(IntentMatchResult.builder().userInput("创建批次").bestMatch(writeHarness.writeIntent)
+                .matchMethod(IntentMatchResult.MatchMethod.SEMANTIC).confidence(0.55)
+                .requiresConfirmation(true).questionType(QuestionType.OPERATIONAL_COMMAND).build());
+
+        IntentExecuteResponse writeReply = writeHarness.send(
+                IntentExecuteRequest.builder().userInput("创建批次").mode("OPERATE").build());
+        assertThat(writeReply.getStatus()).isEqualTo("NEED_CLARIFICATION");
+        assertThat(writeReply.getIntentCode()).isEqualTo(WRITE_INTENT);
+        assertThat(writeReply.getAiMode()).isEqualTo("WRITE");
+    }
+
     // ------------------------------------------------------------------ harness
 
     static final class Harness {

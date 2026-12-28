@@ -7,7 +7,10 @@ import pytest
 
 from ai.config import AIConfig
 from ai.matcher.candidates import BlendRetriever
-from ai.matcher.decision import DecisionMatcher, RequestPurpose, WRITE_VS_READ_NAME
+from ai.matcher.decision import (
+    DecisionMatcher, PURPOSE_SOURCE, RequestPurpose, WRITE_VS_READ_NAME,
+    _ORDER_OPTION_DESCRIPTIONS, build_choice_messages, build_write_vs_read_prompt, intent_text,
+)
 from ai.orchestrator import Orchestrator
 from common import llm_router
 
@@ -55,14 +58,19 @@ class _LegacyMustNotRun:
 
 
 class _StubMatcher(DecisionMatcher):
+    def __init__(self, purpose_source: str = "none"):
+        super().__init__()
+        self._purpose_source = purpose_source
+
     async def shortlist(self, query, role, visible, history=None):
         return list(CODES)
 
     async def request_purpose(self, query, role, history=None):
+        PURPOSE_SOURCE.set(self._purpose_source)
         return RequestPurpose.CURRENT
 
 
-def _make_orch(rerank_client, *, candidates="rerank"):
+def _make_orch(rerank_client, *, candidates="rerank", purpose_source="none"):
     cfg = AIConfig(
         decision_business_types="FACTORY",
         decision_special_options=True,
@@ -77,7 +85,7 @@ def _make_orch(rerank_client, *, candidates="rerank"):
         semantic_matcher=_FakeRetriever(),
         classifier_matcher=_FakeRetriever(),
         llm_matcher=_LegacyMustNotRun(),
-        decision_matcher=_StubMatcher(),
+        decision_matcher=_StubMatcher(purpose_source=purpose_source),
         candidate_retriever=_FakeRetriever(),
         rerank_client=rerank_client,
         config=cfg,
@@ -184,3 +192,78 @@ def test_b883_skips_review_when_rerank_healthy_or_write_margin_large(monkeypatch
     assert calls2 == ["intent"]
     assert res2.bestMatch is not None and res2.bestMatch.intentCode == "WORK_PROCESS_TASK_COMPLETE"
     assert "writeVsReadReview" not in res2.timingMs
+
+
+# Live 47 log shape (corr=3150c389-6393-4b0f-8357-5d0f5f2eabf4):
+# healthy rerank, shortlist=ok, purpose_source=workspace, overconfident write vs low read.
+B883_LIVE_47_DIST = {
+    "WORK_PROCESS_TASK_COMPLETE": 0.9958,
+    "REPORT_PRODUCTION": 0.0038,
+    "PRODUCTION_BATCH_COUNT_QUERY": 0.0002,
+    "NONE": 0.0001,
+    "CLARIFY": 0.0001,
+}
+
+
+@pytest.mark.parametrize("query", ["报工产量统计", "今日报工产量", "本月生产报工汇总"])
+@pytest.mark.parametrize("purpose_source", ["workspace", "workspace_decision_fallback"])
+def test_b883_workspace_overconfident_write_reroutes_read_stats_to_read(monkeypatch, query, purpose_source):
+    calls = _wire_luna(monkeypatch, B883_LIVE_47_DIST, {"READ": 0.94, "WRITE": 0.04, "AMBIGUOUS": 0.02})
+    orch = _make_orch(_HealthyRerank(), purpose_source=purpose_source)
+    res = asyncio.run(orch.match(query, "F006", "FACTORY", "u1", "operator", ROWS, [], 0.5, ask_policy="AGGRESSIVE"))
+
+    assert calls == ["intent", WRITE_VS_READ_NAME]
+    assert res.requiresConfirmation is False
+    assert res.bestMatch is not None and res.bestMatch.intentCode == "REPORT_PRODUCTION"
+    assert "rerankFallback" not in res.timingMs
+    assert res.timingMs["writeVsReadReview"] == 1
+    assert res.timingMs["writeVsReadReroutedRead"] == 1
+    assert res.timingMs["purposeReadOnly"] == 1
+    assert "lunaWriteToConfirm" not in res.timingMs
+
+
+@pytest.mark.parametrize("query", ["完成报工", "给一车间报工50kg"])
+def test_b883_workspace_overconfident_write_keeps_genuine_write_confirmation(monkeypatch, query):
+    calls = _wire_luna(monkeypatch, B883_LIVE_47_DIST, {"READ": 0.03, "WRITE": 0.95, "AMBIGUOUS": 0.02})
+    orch = _make_orch(_HealthyRerank(), purpose_source="workspace")
+    res = asyncio.run(orch.match(query, "F006", "FACTORY", "u1", "operator", ROWS, [], 0.5, ask_policy="AGGRESSIVE"))
+
+    assert calls == ["intent", WRITE_VS_READ_NAME]
+    assert res.requiresConfirmation is False
+    assert res.bestMatch is not None and res.bestMatch.intentCode == "WORK_PROCESS_TASK_COMPLETE"
+    assert "rerankFallback" not in res.timingMs
+    assert res.timingMs["writeVsReadReview"] == 1
+    assert res.timingMs["writeVsReadKeptWrite"] == 1
+    assert res.timingMs["lunaWriteToConfirm"] == 1
+
+
+def test_b883_workspace_skips_review_when_no_read_candidate_exists(monkeypatch):
+    write_only = [ROWS[0]]
+    calls = _wire_luna(monkeypatch, {"WORK_PROCESS_TASK_COMPLETE": 0.99, "NONE": 0.01})
+    orch = _make_orch(_HealthyRerank(), purpose_source="workspace")
+    res = asyncio.run(orch.match("完成报工", "F006", "FACTORY", "u1", "operator", write_only, [], 0.5, ask_policy="AGGRESSIVE"))
+
+    assert calls == ["intent"]
+    assert res.bestMatch is not None and res.bestMatch.intentCode == "WORK_PROCESS_TASK_COMPLETE"
+    assert "writeVsReadReview" not in res.timingMs
+
+
+def test_b883_option_outlines_disambiguate_within_choice_window():
+    write_row = {
+        "intent_code": "WORK_PROCESS_TASK_COMPLETE", "intent_name": "完成工序",
+        "description": "车间操作工报工：某道工序或某个产品做完了，并报产量（做了多少箱、多少斤）。",
+    }
+    read_row = {
+        "intent_code": "REPORT_PRODUCTION", "intent_name": "生产报表",
+        "description": "生成生产相关统计报表",
+    }
+    assert "生产报表" in _ORDER_OPTION_DESCRIPTIONS["WORK_PROCESS_TASK_COMPLETE"]
+    assert "完成工序" in _ORDER_OPTION_DESCRIPTIONS["REPORT_PRODUCTION"]
+    assert "只查报工或产量统计用生产报表" in intent_text(write_row)[:60]
+    assert "查看或统计报工产量报表" in intent_text(read_row)[:60]
+    msgs = build_choice_messages("报工产量统计", "operator", [write_row, read_row])
+    assert "只查报工或产量统计用生产报表" in msgs[1]["content"]
+    assert "查看或统计报工产量报表" in msgs[1]["content"]
+    state, choices = build_write_vs_read_prompt("报工产量统计", "operator", write_row, [read_row])
+    assert "READ" in state and "WRITE" in state and "AMBIGUOUS" in state
+    assert {k for k, _ in choices} == {"READ", "WRITE", "AMBIGUOUS"}

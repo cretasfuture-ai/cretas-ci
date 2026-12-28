@@ -31,7 +31,7 @@ class Retriever:
         return [SimpleNamespace(intentCode=r['intent_code']) for r in ROWS]
 
 
-def entry(monkeypatch, distribution, *, query, mode=None, act=0.3775, purpose='ok', router_failure=False, details=None, workspace_pick='CURRENT', write_pick=PURCHASE, choice_calls=None):
+def entry(monkeypatch, distribution, *, query, mode=None, act=0.3775, purpose='ok', router_failure=False, details=None, workspace_pick='CURRENT', write_pick=PURCHASE, choice_calls=None, write_vs_read_pick='WRITE'):
     assert _is_write_row(ROWS[0]) and _is_write_row(ROWS[1]) and not _is_write_row(ROWS[2])
     monkeypatch.setattr(api, 'get_current_snapshot', lambda: IntentSnapshot(rows=ROWS))
     monkeypatch.setattr(registry, 'get_registry', lambda: registry.RegistrySnapshot())
@@ -44,6 +44,8 @@ def entry(monkeypatch, distribution, *, query, mode=None, act=0.3775, purpose='o
             choice_calls.append(list(choices))
         if purpose == 'both_fail':
             raise LLMChainExhausted('workspace', ['account/model: quota_skip'])
+        if kwargs['name'] == 'write_vs_read':
+            return {value: float(value == write_vs_read_pick) for value, _ in choices}
         if kwargs['name'] == 'purpose_write_intent' and write_pick is None:
             raise LLMChainExhausted('workspace', ['account/model: quota_skip'])
         picked = write_pick if kwargs['name'] == 'purpose_write_intent' else workspace_pick

@@ -201,6 +201,10 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "MATERIAL_BATCH_QUERY": "查原料或批次还剩多少；能定位就直接查询即可。",
     # B883: WORK_PROCESS_TASK_COMPLETE 原描述含「报工」「产量」而 REPORT_PRODUCTION 未提及, 易把产量统计误判为写操作。
     "WORK_PROCESS_TASK_COMPLETE": "写入操作：登记、提交或完成工序任务报工；只查报工或产量统计用生产报表。",
+}
+
+# 仅注入 Choice / write_vs_read 的 intent_text(), 保持 _catalog_line() 的 shortlist 格式不变。
+_CHOICE_OPTION_DESCRIPTIONS = {
     "REPORT_PRODUCTION": "只读查询：查看或统计报工产量报表、日产量；提交报工写入用完成工序。",
 }
 
@@ -208,7 +212,8 @@ _ORDER_OPTION_DESCRIPTIONS = {
 def intent_text(row: Dict[str, Any]) -> str:
     kws = "、".join(_keywords(row)[:8])
     desc = " ".join(str(row.get("description") or "").split())[:80]
-    if outline := _ORDER_OPTION_DESCRIPTIONS.get(row.get("intent_code")):
+    code = row.get("intent_code")
+    if outline := _ORDER_OPTION_DESCRIPTIONS.get(code) or _CHOICE_OPTION_DESCRIPTIONS.get(code):
         desc = f"{outline} {desc}".strip()
     name = row.get("intent_name") or row.get("intent_code")
     return f"{name}：{desc}" + (f" 常见说法：{kws}" if kws else "")

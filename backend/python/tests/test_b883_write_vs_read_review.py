@@ -9,7 +9,8 @@ from ai.config import AIConfig
 from ai.matcher.candidates import BlendRetriever
 from ai.matcher.decision import (
     DecisionMatcher, PURPOSE_SOURCE, RequestPurpose, WRITE_VS_READ_NAME,
-    _ORDER_OPTION_DESCRIPTIONS, build_choice_messages, build_write_vs_read_prompt, intent_text,
+    _CHOICE_OPTION_DESCRIPTIONS, _ORDER_OPTION_DESCRIPTIONS,
+    build_choice_messages, build_write_vs_read_prompt, intent_text,
 )
 from ai.orchestrator import Orchestrator
 from common import llm_router
@@ -258,7 +259,7 @@ def test_b883_option_outlines_disambiguate_within_choice_window():
         "description": "生成生产相关统计报表",
     }
     assert "生产报表" in _ORDER_OPTION_DESCRIPTIONS["WORK_PROCESS_TASK_COMPLETE"]
-    assert "完成工序" in _ORDER_OPTION_DESCRIPTIONS["REPORT_PRODUCTION"]
+    assert "完成工序" in _CHOICE_OPTION_DESCRIPTIONS["REPORT_PRODUCTION"]
     assert "只查报工或产量统计用生产报表" in intent_text(write_row)[:60]
     assert "查看或统计报工产量报表" in intent_text(read_row)[:60]
     msgs = build_choice_messages("报工产量统计", "operator", [write_row, read_row])

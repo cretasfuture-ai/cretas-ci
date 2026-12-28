@@ -294,6 +294,100 @@ class Track3eJavaBugsContractTest {
         assertThat(adminRow.get("totalValue")).isEqualTo(new BigDecimal("885"));
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void b835ViewerWithModuleReadButNoPriceViewGetsMaskedJsonEverywhere() throws Exception {
+        PriceFieldResponseAdvice advice = new PriceFieldResponseAdvice();
+        com.cretas.aims.repository.UserRepository userRepo = mock(com.cretas.aims.repository.UserRepository.class);
+        com.cretas.aims.service.PermissionService permService = mock(com.cretas.aims.service.PermissionService.class);
+        ReflectionTestUtils.setField(advice, "userRepository", userRepo);
+        ReflectionTestUtils.setField(advice, "permissionService", permService);
+
+        com.cretas.aims.entity.User viewer = new com.cretas.aims.entity.User();
+        viewer.setId(1561L);
+        viewer.setFactoryId("F006");
+        viewer.setRoleCode("viewer");
+        viewer.setIsActive(true);
+        when(userRepo.findByIdAndFactoryId(1561L, "F006")).thenReturn(Optional.of(viewer));
+        when(userRepo.findById(1561L)).thenReturn(Optional.of(viewer));
+        // F006 viewer holds module read (procurement:read / finance:read) but NOT procurement:price:view
+        when(permService.hasPermission(viewer, PriceFieldResponseAdvice.PRICE_VIEW_PERMISSION)).thenReturn(false);
+        when(permService.hasPermission(viewer, PriceFieldResponseAdvice.FINANCE_READ_PERMISSION)).thenReturn(false);
+        when(permService.hasConfiguredPermission(eq(viewer), eq("procurement:read"), any())).thenReturn(true);
+        when(permService.hasConfiguredPermission(eq(viewer), eq(PriceSensitive.FINANCE), any())).thenReturn(true);
+
+        var viewerActor = new com.cretas.aims.security.AuthenticatedActor(
+                com.cretas.aims.security.AuthenticatedActorType.FACTORY_USER, 1561L, "F006", "viewer");
+        var req = new org.springframework.mock.web.MockHttpServletRequest();
+        req.setAttribute("userId", 1561L);
+        req.setAttribute(com.cretas.aims.security.AuthenticatedActor.REQUEST_ATTRIBUTE, viewerActor);
+        var serverReq = new org.springframework.http.server.ServletServerHttpRequest(req);
+
+        com.cretas.aims.dto.material.MaterialBatchDTO detailDto = com.cretas.aims.dto.material.MaterialBatchDTO.builder()
+                .id("mb-1").batchNumber("MB-1").factoryId("F006")
+                .unitPrice(new BigDecimal("88.5")).totalPrice(new BigDecimal("1770.0")).totalValue(new BigDecimal("1770.0"))
+                .build();
+        var listPage = com.cretas.aims.dto.common.PageResponse.of(List.of(detailDto), 1, 5, 1L);
+
+        ObjectMapper json = new ObjectMapper().findAndRegisterModules();
+        try {
+            // 1. GET /material-batches?page=1&size=5
+            var listOut = advice.beforeBodyWrite(com.cretas.aims.dto.common.ApiResponse.success(listPage),
+                    null, org.springframework.http.MediaType.APPLICATION_JSON, null, serverReq, null);
+            JsonNode listRow = json.readTree(json.writeValueAsBytes(listOut)).at("/data/content/0");
+            assertThat(listRow.path("unitPrice").isNull()).isTrue();
+            assertThat(listRow.path("totalPrice").isNull()).isTrue();
+            assertThat(listRow.path("totalValue").isNull()).isTrue();
+
+            // 2. GET /material-batches/{id}
+            com.cretas.aims.security.PriceSensitiveContext.clear();
+            var detailOut = advice.beforeBodyWrite(com.cretas.aims.dto.common.ApiResponse.success(
+                    com.cretas.aims.dto.material.MaterialBatchDTO.builder()
+                            .id("mb-2").batchNumber("MB-2").factoryId("F006")
+                            .unitPrice(new BigDecimal("88.5")).totalPrice(new BigDecimal("1770.0"))
+                            .totalValue(new BigDecimal("1770.0")).build()),
+                    null, org.springframework.http.MediaType.APPLICATION_JSON, null, serverReq, null);
+            JsonNode detailNode = json.readTree(json.writeValueAsBytes(detailOut)).path("data");
+            assertThat(detailNode.path("unitPrice").isNull()).isTrue();
+            assertThat(detailNode.path("totalPrice").isNull()).isTrue();
+            assertThat(detailNode.path("totalValue").isNull()).isTrue();
+
+            // 3. AI MATERIAL_BATCH_QUERY resultData.content[0] (HTTP advice)
+            com.cretas.aims.security.PriceSensitiveContext.clear();
+            Map<String, Object> rawRow = new LinkedHashMap<>();
+            rawRow.put("id", "mb-3");
+            rawRow.put("batchNumber", "MB-3");
+            rawRow.put("factoryId", "F006");
+            rawRow.put("unitPrice", new BigDecimal("88.5"));
+            rawRow.put("totalPrice", new BigDecimal("1770.0"));
+            rawRow.put("totalValue", new BigDecimal("1770.0"));
+            IntentExecuteResponse aiReply = IntentExecuteResponse.builder()
+                    .intentCode("MATERIAL_BATCH_QUERY").status("SUCCESS")
+                    .resultData(Map.of("content", List.of(rawRow))).build();
+            var aiOut = advice.beforeBodyWrite(com.cretas.aims.dto.common.ApiResponse.success(aiReply),
+                    null, org.springframework.http.MediaType.APPLICATION_JSON, null, serverReq, null);
+            JsonNode aiRow = json.readTree(json.writeValueAsBytes(aiOut)).at("/data/resultData/content/0");
+            assertThat(aiRow.path("unitPrice").isNull()).isTrue();
+            assertThat(aiRow.path("totalPrice").isNull()).isTrue();
+            assertThat(aiRow.path("totalValue").isNull()).isTrue();
+
+            // 4. maskedViewFor with bound ToolPriceDecision (PURCHASE_OR_FINANCE=true, PRICE_VIEW_PERMISSION=false)
+            try (var ignored = com.cretas.aims.security.AuthenticatedActor.trustedAsyncScope(viewerActor)) {
+                var decision = advice.toolPriceDecision(viewerActor);
+                try (var bound = decision.bind()) {
+                    Map<String, Object> view = (Map<String, Object>) advice.maskedViewFor(
+                            Map.of("content", List.of(rawRow)), 1561L);
+                    Map<String, Object> viewRow = ((List<Map<String, Object>>) view.get("content")).get(0);
+                    assertThat(viewRow.get("unitPrice")).isNull();
+                    assertThat(viewRow.get("totalPrice")).isNull();
+                    assertThat(viewRow.get("totalValue")).isNull();
+                }
+            }
+        } finally {
+            com.cretas.aims.security.PriceSensitiveContext.clear();
+        }
+    }
+
     // ========== Bug 4: B333 / B411 ==========
 
     @Test

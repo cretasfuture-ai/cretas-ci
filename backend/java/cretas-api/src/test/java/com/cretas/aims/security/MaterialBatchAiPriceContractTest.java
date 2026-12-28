@@ -79,9 +79,16 @@ class MaterialBatchAiPriceContractTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"procurement_manager,true,false", "viewer,false,true", "viewer,true,true",
-            "viewer,false,false", "warehouse_manager,false,false"})
-    void finalJsonMatchesRest(String role, boolean purchase, boolean finance) throws Exception {
+    @CsvSource({
+            "procurement_manager,true,true,false",
+            "finance_manager,true,false,true",
+            "viewer,false,false,true",
+            "viewer,false,true,true",
+            "viewer,false,false,false",
+            "warehouse_manager,false,false,false",
+            "sales_manager,true,false,false"
+    })
+    void finalJsonMatchesRest(String role, boolean priceView, boolean purchase, boolean finance) throws Exception {
         var request = new MockHttpServletRequest();
         request.setAttribute("userId", 7L);
         request.setAttribute(AuthenticatedActor.REQUEST_ATTRIBUTE,
@@ -91,6 +98,7 @@ class MaterialBatchAiPriceContractTest {
         user.setFactoryId("F006");
         user.setRoleCode(role);
         when(users.findByIdAndFactoryId(7L, "F006")).thenReturn(Optional.of(user));
+        when(permissions.hasPermission(user, PriceFieldResponseAdvice.PRICE_VIEW_PERMISSION)).thenReturn(priceView);
         when(permissions.hasConfiguredPermission(eq(user), anyString(), any())).thenAnswer(call ->
                 switch (call.<String>getArgument(1)) {
                     case "procurement:read" -> purchase;
@@ -109,10 +117,11 @@ class MaterialBatchAiPriceContractTest {
                 .resultData(Map.of("content", List.of(row, Map.copyOf(other)))).build();
         var content = response(reply, request).at("/resultData/content");
         var ai = content.get(0);
+        boolean expectedVisible = priceView && (purchase || finance);
         for (String key : List.of("unitPrice", "totalPrice", "totalValue")) {
-            assertThat(rest.get(key)).as(key).isEqualTo(mapper.valueToTree(
-                    purchase || finance ? Integer.valueOf(key.equals("unitPrice") ? 7 : 35) : null));
-            assertThat(ai.get(key)).as(role + " " + key).isEqualTo(rest.get(key));
+            assertThat(rest.get(key)).as(role + " rest " + key).isEqualTo(mapper.valueToTree(
+                    expectedVisible ? Integer.valueOf(key.equals("unitPrice") ? 7 : 35) : null));
+            assertThat(ai.get(key)).as(role + " ai " + key).isEqualTo(rest.get(key));
             assertThat(content.get(1).path(key).isNull()).as("other factory " + key).isTrue();
         }
         assertThat(ai.at("/nested/unitPrice").isNull()).isTrue();

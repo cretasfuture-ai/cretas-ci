@@ -3497,7 +3497,7 @@ public class SseStreamingService {
                                 matchResult, factoryId, userId, userRole, mode, reportPermissionDenial);
         List<IntentExecuteResponse.SuggestedAction> candidateActions = clarification.actions();
         String clarificationMessage = clarification.message();
-        return IntentExecuteResponse.builder()
+        IntentExecuteResponse response = IntentExecuteResponse.builder()
                 .intentRecognized(matchedIntent != null)
                 .intentCode(matchedIntent == null ? null : matchedIntent.getIntentCode())
                 .intentName(matchedIntent == null ? null : matchedIntent.getIntentName())
@@ -3510,6 +3510,11 @@ public class SseStreamingService {
                 .suggestedActions(candidateActions)
                 .executedAt(LocalDateTime.now())
                 .build();
+        if (matchedIntent != null) {
+            IntentTurnSharedSteps.applyAiModeStamp(response, matchedIntent, matchedIntent.getToolName(),
+                    writeGuardService, toolRegistry);
+        }
+        return response;
     }
 
     // Attribute only after the existing permission decision. A missing bestMatch alone

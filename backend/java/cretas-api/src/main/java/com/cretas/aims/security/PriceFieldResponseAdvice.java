@@ -593,7 +593,7 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
         FIELD_VISIBILITY.set(visible);
         try {
             MaskWalk walk = new MaskWalk(bodyToStrip, currentUser.getFactoryId(),
-                    visible.test(PriceSensitive.PURCHASE_OR_FINANCE));
+                    canViewPrices && visible.test(PriceSensitive.PURCHASE_OR_FINANCE));
             // Full price access still requires factory isolation on material batch rows.
             stripPriceFields(bodyToStrip, walk, new ArrayDeque<>(), canViewPrices, canViewFinance);
         } catch (Exception e) {
@@ -628,11 +628,18 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
     private MaskDecision decide(User currentUser, String defaultSpec, String purchaseSpec) {
         PriceVisibility pv = visibility();
         Map<String, Boolean> specCache = new java.util.HashMap<>();
-        java.util.function.Predicate<String> visible = spec -> specCache.computeIfAbsent(
-                spec == null || PRICE_VIEW_PERMISSION.equals(spec) ? defaultSpec
-                        : PriceSensitive.PURCHASE.equals(spec) ? purchaseSpec : spec,
-                s -> pv.canView(currentUser, s));
-        boolean canViewPrices = visible.test(PRICE_VIEW_PERMISSION);
+        boolean canViewPrices = specCache.computeIfAbsent(defaultSpec, s -> pv.canView(currentUser, s));
+        java.util.function.Predicate<String> visible = spec -> {
+            String resolved = spec == null || PRICE_VIEW_PERMISSION.equals(spec) ? defaultSpec
+                    : PriceSensitive.PURCHASE.equals(spec) ? purchaseSpec : spec;
+            boolean allowed = specCache.computeIfAbsent(resolved, s -> pv.canView(currentUser, s));
+            // B835: Require BOTH procurement:price:view AND PURCHASE_OR_FINANCE on default
+            // (non-@PriceScope) outlets such as MaterialBatchDTO and MATERIAL_BATCH_QUERY,
+            // matching ResultFormatterServiceImpl. Explicit @PriceScope endpoints (e.g.
+            // OA approval-view with purchase = PURCHASE_OR_FINANCE) keep their declared scope.
+            return PRICE_VIEW_PERMISSION.equals(defaultSpec) && PriceSensitive.PURCHASE_OR_FINANCE.equals(resolved)
+                    ? canViewPrices && allowed : allowed;
+        };
         List<String> hiddenSpecs = KNOWN_SPECS.stream().filter(s -> !visible.test(s)).toList();
 
         boolean canViewFinance;
@@ -711,6 +718,7 @@ public class PriceFieldResponseAdvice implements ResponseBodyAdvice<Object> {
             return walk;
         }
         boolean purchaseOrFinanceVisible = decision != null
+                && decision.canViewPrices()
                 && decision.visible().test(PriceSensitive.PURCHASE_OR_FINANCE);
         AuthenticatedActor bound = AuthenticatedActor.fromCurrentExecution().orElse(null);
         String actorFactoryId = bound != null && !bound.isPlatformAdmin() ? bound.factoryId() : null;

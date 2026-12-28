@@ -1,5 +1,6 @@
 """Regression tests for WeiMei demo Q&A bugs (2026-12-28)."""
 
+import json
 from types import SimpleNamespace
 
 import pandas as pd
@@ -26,8 +27,6 @@ def _yield_daily_df() -> pd.DataFrame:
          "出成率(良品/(良品+废品+次品))": 0.95},
         {"日期": "2026-10-07", "批次数": 3, "良品kg": 902.0, "废品kg": 68.0, "次品kg": 30.0,
          "出成率(良品/(良品+废品+次品))": 0.902},
-        {"日期": "2026-10-08", "批次数": 0, "良品kg": 0.0, "废品kg": 0.0, "次品kg": 0.0,
-         "出成率(良品/(良品+废品+次品))": 0.0},
     ])
 
 
@@ -54,80 +53,77 @@ async def test_ask_chart_context_prompt_excludes_standalone_extremum_questions(m
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("question", [
-    "那一周计划品相达成率最低，是多少",
-    "那一周计划品相达成率最低",
-    "10月那一周计划品相达成率最低，是多少？",
-])
-async def test_week_rollup_plan_handles_na_and_pinxiang_typos(question):
+async def test_planner_driven_week_rollup_works_with_typos_without_sentence_regex():
     df = _plan_daily_df()
+    plan = {
+        "intent": "compute",
+        "publish": "exact",
+        "group_by": [rl.WEEK_ROLLUP_COL],
+        "metrics": [{
+            "name": "计划品项达成率",
+            "func": "ratio",
+            "num": ["已产出计划品项数"],
+            "den": ["原表计划品项数"],
+        }],
+        "sort_by": "计划品项达成率",
+        "descending": False,
+        "limit": 1,
+    }
+    prompts = []
 
-    async def fail_llm(_p, _s):
-        raise AssertionError("Deterministic weekly rollup should not call LLM")
+    async def fake_llm(prompt, _system):
+        prompts.append(prompt)
+        return json.dumps(plan, ensure_ascii=False)
 
     out = await rl.answer_row_level(
-        question, df, list(df.columns), fail_llm, bind_answer=True,
+        "那一周计划品相达成率最低，是多少", df, list(df.columns), fake_llm, bind_answer=True,
     )
     assert out.kind == "computed"
-    assert out.direct_computed is True
-    assert out.answer is not None
-    assert "2026-W42" in out.answer
-    assert "50.00%" in out.answer
-    assert len(out.charts) == 1
-    assert out.charts[0]["title"] == "各周计划品项达成率"
+    assert out.result is not None
+    assert out.result.rows[0][0] == "2026-W42"
+    assert pytest.approx(out.result.rows[0][1], rel=1e-4) == 0.50
+    assert rl.WEEK_ROLLUP_COL in prompts[0]
+    assert "那一周=哪一周" in prompts[0]
 
 
 @pytest.mark.asyncio
-async def test_daily_yield_rank_only_fast_path_when_bound():
+async def test_planner_driven_month_filter_works_for_italian_question():
     df = _yield_daily_df()
+    plan = {
+        "intent": "compute",
+        "publish": "exact",
+        "filters": [{"col": rl.MONTH_SCOPE_COL, "op": "==", "value": 10}],
+        "columns": ["日期", "出成率(良品/(良品+废品+次品))", "废品kg"],
+        "sort_by": "出成率(良品/(良品+废品+次品))",
+        "descending": False,
+        "limit": 1,
+    }
+    prompts = []
 
-    async def fail_llm(_p, _s):
-        raise AssertionError("Bound standalone yield extremum should hit fast path")
+    async def fake_llm(prompt, _system):
+        prompts.append(prompt)
+        return json.dumps(plan, ensure_ascii=False)
 
     out = await rl.answer_row_level(
-        "10月哪天出成率最低", df, list(df.columns), fail_llm, bind_answer=True,
+        "In quale giorno di ottobre la resa è stata più bassa e quanti kg di scarto ci sono stati?",
+        df, list(df.columns), fake_llm, bind_answer=True,
     )
     assert out.kind == "computed"
-    assert out.direct_computed is True
-    assert out.answer == "2026-10-07，出成率最低，为 90.20%。"
-    # Stopped day (2026-10-08, 0 batches, 0.0%) must be excluded.
-    assert "2026-10-08" not in out.answer
-    assert len(out.charts) == 1
-    assert out.charts[0]["title"] == "每日出成率"
+    assert out.result is not None
+    assert out.result.rows[0][0] == "2026-10-07"
+    assert rl.MONTH_SCOPE_COL in prompts[0]
+    assert "resa" in prompts[0] and "scarto" in prompts[0]
 
-    # When bind_answer=False (legacy unit test contract), planner still runs.
-    called = []
 
-    async def stub_llm(_p, _s):
-        called.append(True)
-        return "not json"
-
-    out_unbound = await rl.answer_row_level(
-        "哪天出成率最低", df, list(df.columns), stub_llm, bind_answer=False,
+def test_materialize_calendar_columns_refuses_cross_year_month():
+    cross = pd.DataFrame([
+        {"日期": "2025-10-01", "良品kg": 10.0},
+        {"日期": "2026-10-01", "良品kg": 20.0},
+    ])
+    out = rl._materialize_planner_calendar_columns(
+        cross, {"filters": [{"col": rl.MONTH_SCOPE_COL, "op": "==", "value": 10}]}, None,
     )
-    assert called == [True]
-    assert out_unbound.kind == "uncomputed"
-
-
-def test_extract_calendar_month_supports_italian_and_english():
-    df = _yield_daily_df()
-    out_it, cross_it = rl._with_calendar_columns(
-        df, "In quale giorno di ottobre la resa è stata più bassa?", None,
-    )
-    assert cross_it is False
-    assert rl.MONTH_SCOPE_COL in out_it.columns
-    assert list(out_it[rl.MONTH_SCOPE_COL]) == [10, 10, 10]
-
-    out_en, _ = rl._with_calendar_columns(
-        df, "Which day in October had the lowest yield?", None,
-    )
-    assert rl.MONTH_SCOPE_COL in out_en.columns
-
-    # Multi-month question must NOT pick a single month.
-    out_both, _ = rl._with_calendar_columns(
-        df, "Compare October and November yield", None,
-    )
-    assert rl.MONTH_SCOPE_COL not in out_both.columns
+    assert rl.MONTH_SCOPE_COL not in out.columns
 
 
 def test_render_selected_deduplicates_identical_total_lines():

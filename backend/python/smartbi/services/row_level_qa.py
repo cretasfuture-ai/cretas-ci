@@ -206,6 +206,18 @@ stat 使用 mean、max、min 或 total，例如 ["mean"] 或 ["max","min"]。
     elif asks_week_on_non_week_table(question, df):
         hint = ("\n注意: 数据表没有「周」列, 是按日表。不要 group_by 周 (字段不存在); "
                 "直接在日期行上排序/定位, 并在 note 写明「当前是按日表」。\n")
+    else:
+        _, _hint_dates = _date_column(df, field_meta)
+        if _hint_dates is not None:
+            _parts = []
+            if WEEK_ROLLUP_COL not in df.columns and not any(
+                ("周" in str(c) or "week" in str(c).lower()) for c in df.columns
+            ):
+                _parts.append(f"若用户按周汇总/排名，可用「{WEEK_ROLLUP_COL}」作为 group_by（服务端自动按日期折算 ISO 周）。")
+            if MONTH_SCOPE_COL not in df.columns and _hint_dates.dt.year.nunique() == 1:
+                _parts.append(f"若用户按单个自然月筛选（含英文/意大利文月名），可用「{MONTH_SCOPE_COL}」（1-12）筛选。")
+            if _parts:
+                hint = "\n" + "".join(_parts) + "\n"
     return f"""数据表共 {len(df)} 行。全部字段:
 {cols}
 {scope}
@@ -235,7 +247,7 @@ stat 使用 mean、max、min 或 total，例如 ["mean"] 或 ["max","min"]。
 4. 同范围、同量纲的合计比用 func=ratio，num/den 填组成它的数量列，不对率列求 mean。份额或量纲率用下列 operation。
    要求扣除、差额或毛利额时用 func=difference，只填 left/right 两个同单位的数值列。筛选后在同一批明细上求 Σ(left) − Σ(right)，可用 group_by 按组执行。毛利额用 difference、毛利率用 ratio，两者不能相互替代。任一组成字段缺失时用 no_metric。
 5. 字段名必须原样取自上面的列表。
-   用户问题可能是中文、英文或意大利文；请按业务含义将外语指标匹配到对应源表字段（例如 yield/resa→出成率、scrap/waste/scarto→废品、good output/buoni→良品、batches/lotti→批次数、film/pellicola→卷膜、downtime/fermo→停机、plan/piano→计划），JSON 中仍原样填写源表列名，不可仅因语言不同选 no_metric。
+   用户问题可能含中文同音错别字（如那一周=哪一周、品相=品项）或是英文/意大利文；请按业务含义将指标匹配到对应源表字段（例如 yield/resa→出成率、scrap/waste/scarto→废品、good output/buoni→良品、batches/lotti→批次数、film/pellicola→卷膜、downtime/fermo→停机、plan/piano→计划），JSON 中仍原样填写源表列名，不可仅因错别字或语言不同选 no_metric。
    问题与当前表无关，或请求依赖表外信息且无法用表内证据回答时，选 intent=none。不要沿用历史话题，也不要改为介绍这张表或给无关建议。
    相关业务指标在表里没有相应字段时，选 intent=no_metric。用户明确要求概括当前整表时，选 intent=overview，由服务端按整表事实生成概述，不要自己写数值。具体的比较、比值或图表无法用上述运算表达时，选 intent=none。
    对当前表所涉业务的原因、建议、安排或关系，设 judgement=true，并选 intent=overview（概述整表），或在上述运算能给出可核实的相关数据时选 intent=compute；服务端会说明判断边界并给出可核实的数据，不要自己写结论。
@@ -290,7 +302,7 @@ _PLAN_ANSWER_CONTRACT = """
 # 确定性规则 (不经 LLM, 同一问题每次结果一致): 计划数量 / 缺口 / 周粒度 / 编码列
 # ---------------------------------------------------------------------------
 
-_WEEK_ASK_RE = re.compile(r"([哪那]一?周|每周|各周|按周|第[几一二三四五六七八九十\d]+周|周达成|周产量)")
+_WEEK_ASK_RE = re.compile(r"(哪一?周|每周|各周|按周|第[几一二三四五六七八九十\d]+周|周达成|周产量)")
 TOTAL_WORDS = ("一共", "总共", "合计", "总计", "共计", "总数", "加起来")
 _CODE_NAME_RE = re.compile(r"(编码|编号|代码|批号|单号|工号|货号|条码|(?<![A-Za-z])(?:id|ID|Id)(?![a-z]))")
 
@@ -477,23 +489,6 @@ def _text_listing_answer(
     return "\n".join(lines)
 
 
-_NAMED_MONTHS = {
-    "january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6,
-    "july": 7, "august": 8, "september": 9, "october": 10, "november": 11, "december": 12,
-    "gennaio": 1, "febbraio": 2, "marzo": 3, "aprile": 4, "maggio": 5, "giugno": 6,
-    "luglio": 7, "agosto": 8, "settembre": 9, "ottobre": 10, "novembre": 11, "dicembre": 12,
-}
-_NAMED_MONTH_RE = re.compile(r"\b(" + "|".join(_NAMED_MONTHS) + r")\b", re.IGNORECASE)
-
-
-def _extract_calendar_month(question: str) -> Optional[int]:
-    m = re.match(_MONTH_PREFIX, (question or "").strip())
-    if m and m.group("month"):
-        return int(m.group("month"))
-    named = {_NAMED_MONTHS[tok.lower()] for tok in _NAMED_MONTH_RE.findall(question or "")}
-    return next(iter(named)) if len(named) == 1 else None
-
-
 def _with_calendar_columns(
     df: pd.DataFrame, question: str, field_meta: Optional[Sequence[dict]],
 ) -> tuple[pd.DataFrame, bool]:
@@ -502,10 +497,10 @@ def _with_calendar_columns(
     if dates is None:
         return df, False
     cross_year = dates.dt.year.nunique() > 1
-    month = _extract_calendar_month(question)
+    month = re.match(_MONTH_PREFIX, question.strip()).group("month")
     add_week = asks_week_on_non_week_table(question, df)
-    add_month = (month is not None and not cross_year and MONTH_SCOPE_COL not in df.columns
-                 and dates.dt.month.eq(month).any())
+    add_month = (month and not cross_year and MONTH_SCOPE_COL not in df.columns
+                 and dates.dt.month.eq(int(month)).any())
     if not (add_week or add_month):
         return df, cross_year
     out = df.copy()
@@ -561,9 +556,9 @@ def week_rollup_plan(question: str, df: pd.DataFrame, field_meta: Optional[Seque
     if week_col not in df.columns:
         return None
     match = re.fullmatch(
-        _MONTH_PREFIX + rf"(?:[哪那]一?周\s*(?P<rank_metric>.+?)\s*(?P<rank>{_RANK_WORD})"
+        _MONTH_PREFIX + rf"(?:哪一?周\s*(?P<rank_metric>.+?)\s*(?P<rank>{_RANK_WORD})"
         rf"|(?:每周|各周)\s*(?P<total_metric>.+?)\s*(?:合计|总计|总量))"
-        r"\s*(?:[?？，,]?\s*是多少)?[?？。]?", question.strip(),
+        r"\s*(?:[?？]\s*是多少)?[?？。]?", question.strip(),
     )
     if not match:
         return None
@@ -573,9 +568,6 @@ def week_rollup_plan(question: str, df: pd.DataFrame, field_meta: Optional[Seque
     requested = (match["rank_metric"] or match["total_metric"]).strip()
     columns = [str(c) for c in df.columns]
     named = [c for c in columns if requested in (_metric_base(c), c)]
-    if not named and "品相" in requested:
-        corrected = requested.replace("品相", "品项")
-        named = [c for c in columns if corrected in (_metric_base(c), c)]
     if len(named) != 1:
         return None
     column = named[0]
@@ -627,13 +619,9 @@ _PLAN_QUESTION_RE = re.compile(
 _PLAN_QTY_WORDS = ("产量", "数量", "kg", "公斤", "重量")
 
 _DAY_WITH_COMPANION = re.compile(
-    _MONTH_PREFIX + rf"[哪那](?:一)?天(?P<metric>[^，。？?]+?)(?P<rank>{_RANK_WORD})[？?，,]\s*"
+    _MONTH_PREFIX + rf"哪(?:一)?天(?P<metric>[^，。？?]+?)(?P<rank>{_RANK_WORD})[？?，,]\s*"
     r"(?:是?多少[？?，,]\s*)?(?:当天|当日|同一天)(?P<companion>[^，。？?]+?)"
     r"(?:是?多少)(?P<unit>公斤|kg|千克|件|批|箱|吨|分钟|人)?[。？?]?", re.I,
-)
-_DAY_YIELD_RANK_ONLY = re.compile(
-    _MONTH_PREFIX + rf"[哪那](?:一)?天(?P<metric>出成率|良率)(?P<rank>{_RANK_WORD})"
-    r"(?:\s*[，,？?]?\s*是?多少)?[。？?]?", re.I,
 )
 _BATCH_TOTAL_QUESTION = re.compile(
     _MONTH_PREFIX + r"(?:一共|总共|合计|共)?(?:生产|完成)了?多少批[？?，,、]\s*"
@@ -641,12 +629,10 @@ _BATCH_TOTAL_QUESTION = re.compile(
 )
 
 
-def _daily_source_answer(question: str, frame: pd.DataFrame, field_meta, *,
-                         bind_answer: bool = False) -> Optional[RowLevelOutcome]:
+def _daily_source_answer(question: str, frame: pd.DataFrame, field_meta) -> Optional[RowLevelOutcome]:
     rank = _DAY_WITH_COMPANION.fullmatch(question.strip())
-    yield_only = _DAY_YIELD_RANK_ONLY.fullmatch(question.strip()) if (bind_answer and not rank) else None
     batches = _BATCH_TOTAL_QUESTION.fullmatch(question.strip())
-    match = rank or yield_only or batches
+    match = rank or batches
     if not match or not frame.columns.is_unique:
         return None
     from smartbi.services.upload_summary_rows import summary_rows, summary_warning
@@ -674,11 +660,10 @@ def _daily_source_answer(question: str, frame: pd.DataFrame, field_meta, *,
         return candidates[0] if len(candidates) == 1 else None
 
     count = column({"批次数", "生产批数", "生产批次", "生产批次数"})
-    if rank or yield_only:
-        active = rank or yield_only
-        metric = column({active["metric"].strip()})
-        companion = column({rank["companion"].strip()}, (rank["unit"] or "").lower()) if rank else None
-        if not metric or (rank and not companion):
+    if rank:
+        metric = column({rank["metric"].strip()})
+        companion = column({rank["companion"].strip()}, (rank["unit"] or "").lower())
+        if not metric or not companion:
             return None
         values = _to_num(frame[metric]).replace([float("inf"), -float("inf")], float("nan"))
         if _metric_base(metric) == "出成率":
@@ -694,25 +679,20 @@ def _daily_source_answer(question: str, frame: pd.DataFrame, field_meta, *,
                 return RowLevelOutcome("text_listing", "所问日期范围内没有生产日，无法比较出成率。")
         if not values.notna().any():
             return None
-        target = values.min() if active["rank"] in _LOW_WORDS else values.max()
+        target = values.min() if rank["rank"] in _LOW_WORDS else values.max()
         winners = dates[values.eq(target)].sort_values()
+        paired = _to_num(frame[companion]).replace([float("inf"), -float("inf")], float("nan"))
         metric_value = _fmt(float(target), pct=metric in _rate_cols(frame, [metric]))
-        if rank and companion:
-            paired = _to_num(frame[companion]).replace([float("inf"), -float("inf")], float("nan"))
-            lines = [f"{date:%Y-%m-%d}，{_metric_base(metric)}{rank['rank']}，为 {metric_value}。"
-                     + (f"当天{rank['companion']}为 {_fmt(float(paired.at[index]))} {rank['unit'] or ''}。"
-                        if pd.notna(paired.at[index]) else f"当天{rank['companion']}未记录。")
-                     for index, date in winners.head(MAX_TIE_ROWS).items()]
-        else:
-            paired = None
-            lines = [f"{date:%Y-%m-%d}，{_metric_base(metric)}{active['rank']}，为 {metric_value}。"
-                     for _, date in winners.head(MAX_TIE_ROWS).items()]
+        lines = [f"{date:%Y-%m-%d}，{_metric_base(metric)}{rank['rank']}，为 {metric_value}。"
+                 + (f"当天{rank['companion']}为 {_fmt(float(paired.at[index]))} {rank['unit'] or ''}。"
+                    if pd.notna(paired.at[index]) else f"当天{rank['companion']}未记录。")
+                 for index, date in winners.head(MAX_TIE_ROWS).items()]
         if len(winners) > MAX_TIE_ROWS:
             lines.append(f"共有 {len(winners)} 天并列，仅列出前 {MAX_TIE_ROWS} 天。")
         if summary.uncertain:
             lines.append(summary_warning("zh-CN"))
         charts = []
-        if rank and companion and metric != companion and values.notna().all() and paired.loc[dates.index].notna().all():
+        if metric != companion and values.notna().all() and paired.loc[dates.index].notna().all():
             from services.chart_builder import ChartBuilder
             from smartbi.services.question_chart import build_general_axis_chart
 
@@ -725,20 +705,6 @@ def _daily_source_answer(question: str, frame: pd.DataFrame, field_meta, *,
                 from smartbi.services.upload_summary_rows import affected_total_columns
 
                 if affected_total_columns(daily, [metric, companion], retained=retained):
-                    chart["config"]["possibleTotalRow"] = True
-                charts.append({"type": "line", "title": title, "option": chart["config"]})
-        elif yield_only and values.notna().all():
-            from services.chart_builder import ChartBuilder
-            from smartbi.services.question_chart import build_general_axis_chart
-
-            daily = pd.DataFrame({date_col: dates.dt.strftime("%Y-%m-%d"), metric: values}).sort_values(date_col)
-            title = f"每日{_metric_base(metric)}"
-            chart = build_general_axis_chart(ChartBuilder(), "line", daily.to_dict("records"), daily,
-                                             date_col, [metric], title)
-            if chart.get("success"):
-                from smartbi.services.upload_summary_rows import affected_total_columns
-
-                if affected_total_columns(daily, [metric], retained=retained):
                     chart["config"]["possibleTotalRow"] = True
                 charts.append({"type": "line", "title": title, "option": chart["config"]})
         text = "\n".join(lines)
@@ -3238,7 +3204,7 @@ async def answer_row_level(
     if daily_locale is not None and not df.columns.is_unique:
         return RowLevelOutcome("uncomputed")
     if required_calendar is None:
-        daily_answer = _daily_source_answer(question, df, field_meta, bind_answer=bind_answer)
+        daily_answer = _daily_source_answer(question, df, field_meta)
         if daily_answer is not None:
             return daily_answer
 
@@ -3612,6 +3578,44 @@ def _log_final_plan_failure(error, plan, *, retry_unavailable: bool) -> None:
     logger.warning("[row-level-qa] plan rejected: %s retry_unavailable=%s plan=%s", error, retry_unavailable, shown)
 
 
+def _materialize_planner_calendar_columns(
+    df: pd.DataFrame, plan: dict, field_meta: Optional[Sequence[dict]],
+) -> pd.DataFrame:
+    """Materialize ISO week / single-year month virtual columns only when the planner explicitly selects them."""
+    referenced = set()
+    for g in plan.get("group_by") or ():
+        if isinstance(g, str):
+            referenced.add(g.strip())
+    for f in plan.get("filters") or ():
+        if isinstance(f, dict) and isinstance(f.get("col"), str):
+            referenced.add(f["col"].strip())
+    if isinstance(plan.get("sort_by"), str):
+        referenced.add(plan["sort_by"].strip())
+
+    want_week = (
+        WEEK_ROLLUP_COL in referenced
+        and WEEK_ROLLUP_COL not in df.columns
+        and not any(("周" in str(c) or "week" in str(c).lower()) for c in df.columns)
+    )
+    want_month = MONTH_SCOPE_COL in referenced and MONTH_SCOPE_COL not in df.columns
+    if not (want_week or want_month):
+        return df
+    _, dates = _date_column(df, field_meta)
+    if dates is None:
+        return df
+    if want_month and dates.dt.year.nunique() != 1:
+        want_month = False
+    if not (want_week or want_month):
+        return df
+    out = df.copy()
+    if want_week:
+        iso = dates.dt.isocalendar()
+        out[WEEK_ROLLUP_COL] = iso["year"].astype(str) + "-W" + iso["week"].astype(str).str.zfill(2)
+    if want_month:
+        out[MONTH_SCOPE_COL] = dates.dt.month.astype("Int64")
+    return out
+
+
 async def _run_planner(question, df, field_names, llm_call, field_meta, upload_key, execution_timer, daily_locale=None,
                        *, bind_answer=False, previous_question=None, required_calendar=None):
     from common.ai_level_context import cache_identity, decision_phase, note_cache_hit
@@ -3708,19 +3712,20 @@ async def _run_planner(question, df, field_names, llm_call, field_meta, upload_k
                         _plan_cache_put(cache_key, raw)
                     return outcome
                 return RowLevelOutcome("uncomputed", plan=plan)
-            vplan = validate_plan(plan, df)
+            exec_df = _materialize_planner_calendar_columns(df, plan, field_meta)
+            vplan = validate_plan(plan, exec_df)
             bound_day_filters = set()
             if bind_answer and (dropped_day := _dropped_share_day(
-                    question, vplan, df, field_meta, bound_day_filters=bound_day_filters)):
+                    question, vplan, exec_df, field_meta, bound_day_filters=bound_day_filters)):
                 return _dropped_value_refusal(dropped_day, plan)
             _validate_plan_comparisons(vplan, question, bound=bind_answer)
-            if bind_answer and (missing_week := _missing_iso_week(df, vplan)):
+            if bind_answer and (missing_week := _missing_iso_week(exec_df, vplan)):
                 # A valid but absent period must not be replanned into a different week.
                 return RowLevelOutcome("uncomputed", plan=plan, refusal=missing_week)
             # 严格模式: 筛选值在列里不存在就报错, 交回规划器重写; 重写后 (第二次) 仍然没有 -> 如实按 0 行回答。
             # 缓存里取出的计划一律走严格模式。
             with execution_timer():
-                res = execute_plan(df, vplan, question, field_meta, strict_values=(attempt == 1),
+                res = execute_plan(exec_df, vplan, question, field_meta, strict_values=(attempt == 1),
                                    bound_day_filters=bound_day_filters)
         except PlanError as e:
             operation = plan.get("operation", plan.get("daily"))

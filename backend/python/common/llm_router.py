@@ -62,6 +62,7 @@ import json
 import datetime
 import logging
 import os
+import re
 import tempfile
 import time
 from contextlib import AsyncExitStack
@@ -3557,13 +3558,28 @@ def begin_served_capture() -> Dict[str, str]:
     return holder
 
 
+_DATED_SNAPSHOT_SUFFIX = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
 def _model_id(name: str) -> str:
     return name.strip().casefold().removesuffix(":latest")
 
 
+def _model_matches(reported: str, configured: str) -> bool:
+    """Accept exact match or OpenAI-style ``<configured>-YYYY-MM-DD`` snapshot alias."""
+    reported_id, configured_id = _model_id(reported), _model_id(configured)
+    if reported_id == configured_id:
+        return True
+    prefix = configured_id + "-"
+    return (
+        reported_id.startswith(prefix)
+        and _DATED_SNAPSHOT_SUFFIX.fullmatch(reported_id[len(prefix):]) is not None
+    )
+
+
 def _note_served(account: str, model: str, reported_model=None) -> bool:
     reported = "" if reported_model is None else str(reported_model).strip()
-    if reported and _model_id(reported) != _model_id(model):
+    if reported and not _model_matches(reported, model):
         logger.warning("[llm_served] model mismatch account=%s configured=%s reported=%r",
                        account, model, reported_model)
         holder = _served_holder.get()

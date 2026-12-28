@@ -659,6 +659,7 @@ class Orchestrator:
         resolved = await self._maybe_review_write_vs_read(
             resolved, query, role, history, probabilities, codes, by_code,
             visible_intents, timing, t0, state, purpose, special, ask_tier,
+            purpose_source=purpose_meta["source"],
         )
         if multi_read:
             both = await self._multi_read(resolved, query, role, history, probabilities, codes, by_code,
@@ -671,10 +672,21 @@ class Orchestrator:
     async def _maybe_review_write_vs_read(
         self, resolved, query, role, history, probabilities, codes, by_code,
         visible_intents, timing, t0, state, purpose, purpose_enabled, ask_tier,
+        *, purpose_source: str = "none",
     ):
-        """B883: when rerank degraded and a write top choice narrowly beats a competing read,
-        ask the decision model whether the turn is READ, WRITE, or AMBIGUOUS. No phrase rules."""
-        if (resolved is None or not timing.get("rerankFallback")
+        """B883: ask the decision model whether a write top choice is READ, WRITE, or AMBIGUOUS.
+
+        Triggers with zero phrase rules when either:
+        1. ``purpose_source`` is ``workspace`` / ``workspace_decision_fallback`` (which only
+           returned ``CURRENT`` without confirming WRITE) and any READ candidate is in ``codes``;
+           this catches overconfident local/workspace write scores (e.g. 0.9958 vs 0.0038) even
+           when rerank succeeded.
+        2. ``rerankFallback`` is set and a competing READ candidate is within ``margin`` of the
+           write top choice.
+        """
+        rerank_fallback = bool(timing.get("rerankFallback"))
+        workspace_purpose = purpose_source in ("workspace", "workspace_decision_fallback")
+        if (resolved is None or not (rerank_fallback or workspace_purpose)
                 or resolved.bestMatch is None or resolved.requiresConfirmation
                 or state.get("purposeRestricted")):
             return resolved
@@ -690,13 +702,21 @@ class Orchestrator:
         p_write = model_probs.get(top_code, 0.0)
         read_threshold = ask_tier.read_threshold if ask_tier is not None else self.config.luna_read_threshold
         margin = ask_tier.margin if ask_tier is not None else self.config.luna_margin
-        competing_reads = sorted(
+        all_reads = sorted(
             (c for c in (codes or []) if c in by_code and c != top_code
-             and not _is_write_row(by_code[c]) and model_probs.get(c, 0.0) >= read_threshold),
-            key=lambda c: -model_probs[c],
+             and not _is_write_row(by_code[c])),
+            key=lambda c: -model_probs.get(c, 0.0),
         )
-        if not competing_reads or (p_write - model_probs[competing_reads[0]]) >= margin:
+        if not all_reads:
             return resolved
+        if workspace_purpose:
+            competing_reads = all_reads
+            trigger = "workspace_unconfirmed_write"
+        else:
+            competing_reads = [c for c in all_reads if model_probs.get(c, 0.0) >= read_threshold]
+            if not competing_reads or (p_write - model_probs[competing_reads[0]]) >= margin:
+                return resolved
+            trigger = "rerank_fallback_narrow_margin"
 
         started = time.time()
         verdict = await self.decision_matcher.review_write_vs_read(
@@ -706,8 +726,9 @@ class Orchestrator:
         timing["writeVsReadReview"] = 1
         trace = exit_metrics.get_decision_trace()
         log = trace.get("_decision_log") if trace is not None else None
-        logger.info("write_vs_read_review top=%s p_write=%.4f top_read=%s p_read=%.4f verdict=%s",
-                    top_code, p_write, competing_reads[0], model_probs[competing_reads[0]], verdict or "unavailable")
+        logger.info("write_vs_read_review trigger=%s purpose_source=%s top=%s p_write=%.4f top_read=%s p_read=%.4f verdict=%s",
+                    trigger, purpose_source, top_code, p_write, competing_reads[0],
+                    model_probs.get(competing_reads[0], 0.0), verdict or "unavailable")
         if verdict == "WRITE":
             timing["writeVsReadKeptWrite"] = 1
             if resolved.timingMs is not None:

@@ -199,13 +199,21 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "SHIPMENT_CREATE": "新建发货单：登记客户、产品、数量；按订单确认发货用确认发货。",
     "SHIPMENT_CONFIRM_CREATE": "按销售订单确认发货并建发货单；说确认发货、按订单发货时选它。",
     "MATERIAL_BATCH_QUERY": "查原料或批次还剩多少；能定位就直接查询即可。",
+    # B883: WORK_PROCESS_TASK_COMPLETE 原描述含「报工」「产量」而 REPORT_PRODUCTION 未提及, 易把产量统计误判为写操作。
+    "WORK_PROCESS_TASK_COMPLETE": "写入操作：登记、提交或完成工序任务报工；只查报工或产量统计用生产报表。",
+}
+
+# 仅注入 Choice / write_vs_read 的 intent_text(), 保持 _catalog_line() 的 shortlist 格式不变。
+_CHOICE_OPTION_DESCRIPTIONS = {
+    "REPORT_PRODUCTION": "只读查询：查看或统计报工产量报表、日产量；提交报工写入用完成工序。",
 }
 
 
 def intent_text(row: Dict[str, Any]) -> str:
     kws = "、".join(_keywords(row)[:8])
     desc = " ".join(str(row.get("description") or "").split())[:80]
-    if outline := _ORDER_OPTION_DESCRIPTIONS.get(row.get("intent_code")):
+    code = row.get("intent_code")
+    if outline := _ORDER_OPTION_DESCRIPTIONS.get(code) or _CHOICE_OPTION_DESCRIPTIONS.get(code):
         desc = f"{outline} {desc}".strip()
     name = row.get("intent_name") or row.get("intent_code")
     return f"{name}：{desc}" + (f" 常见说法：{kws}" if kws else "")
@@ -1244,9 +1252,9 @@ class DecisionMatcher:
 # ===== B883: 写首选与竞争读项复核 =====
 WRITE_VS_READ_NAME = "write_vs_read"
 WRITE_VS_READ_CHOICES = (
-    ("READ", "用户是要查询、统计或查看现有业务数据（不新建、修改、提交或完成业务记录）"),
-    ("WRITE", "用户明确要在系统里新建、修改、删除、审批、提交或完成业务记录（即使需要确认）"),
-    ("AMBIGUOUS", "根据原话和上下文，分不清是要查询还是变更业务数据，必须先问用户"),
+    ("READ", "用户想查询、统计、汇总或查看已有业务数据（包括查看已发生的报工/产量/操作记录），不要求系统新建、修改、删除、提交或完成记录"),
+    ("WRITE", "用户明确要求系统现在新建、修改、删除、审批、提交或完成一条业务记录（即使需要二次确认）"),
+    ("AMBIGUOUS", "根据原话和上下文，无法判断是要查看已有数据还是执行数据变更，必须先向用户确认"),
 )
 
 
@@ -1263,7 +1271,10 @@ def build_write_vs_read_prompt(
         f"{role_line(role)}\n{history_block(history)}用户说：{query}\n\n"
         f"当前首选的写操作功能：\n{write_line}\n\n"
         f"同时入围的只读查询功能：\n{read_lines}\n\n"
-        "问题：结合用户原话和上下文，用户这一轮实际是想查询现有数据，还是想变更/提交业务数据？"
+        "判定规则：如果用户只是问某个业务动作的统计、汇总、数量或状态（例如查看已产生的记录），属于 READ；"
+        "只有当用户明确让系统去登记、提交、完成、修改、删除或审批某条记录时，才属于 WRITE。"
+        "不要因为原话里出现与写操作相同的业务名词就判成 WRITE。\n"
+        "问题：结合用户原话和上下文，用户这一轮实际是 READ、WRITE 还是 AMBIGUOUS？"
     )
     return state, list(WRITE_VS_READ_CHOICES)
 

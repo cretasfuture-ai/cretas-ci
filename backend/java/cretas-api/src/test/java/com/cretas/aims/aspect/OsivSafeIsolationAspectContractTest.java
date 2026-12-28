@@ -15,10 +15,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.orm.jpa.EntityManagerHolder;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.DefaultTransactionAttribute;
+import org.springframework.transaction.interceptor.TransactionAttributeSource;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -28,6 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -39,7 +42,7 @@ import static org.mockito.Mockito.*;
  *    primary OSIV holder nor causes an active secondary EntityManagerHolder to be detached.
  * 4) FactoryFormalRuntimeReadback applies the same per-factory holder check.
  */
-class OsivSafeIsolationAspectUnitTest {
+class OsivSafeIsolationAspectContractTest {
 
     private EntityManagerFactory primaryEmf;
     private EntityManagerFactory secondaryEmf;
@@ -60,7 +63,6 @@ class OsivSafeIsolationAspectUnitTest {
     }
 
     static class IsolationSample {
-        @Transactional(isolation = Isolation.REPEATABLE_READ, readOnly = true)
         void read() {
         }
     }
@@ -189,7 +191,15 @@ class OsivSafeIsolationAspectUnitTest {
             throw new IllegalStateException("boom");
         });
 
-        assertThatThrownBy(() -> aspect(primaryEmf).beginOutsideTheRequestSession(jp))
+        OsivSafeIsolationAspect aspect = aspect(primaryEmf);
+        TransactionAttributeSource attrs = mock(TransactionAttributeSource.class);
+        DefaultTransactionAttribute attr = new DefaultTransactionAttribute();
+        attr.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        attr.setReadOnly(true);
+        when(attrs.getTransactionAttribute(any(), eq(IsolationSample.class))).thenReturn(attr);
+        ReflectionTestUtils.setField(aspect, "attributes", attrs);
+
+        assertThatThrownBy(() -> aspect.beginOutsideTheRequestSession(jp))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("boom");
         assertThat(primaryDetached).isTrue();

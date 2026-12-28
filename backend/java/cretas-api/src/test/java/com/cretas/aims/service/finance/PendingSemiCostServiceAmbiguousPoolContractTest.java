@@ -31,7 +31,7 @@ import static org.mockito.Mockito.*;
  * with ambiguous=true, planId=null, and an unmodifiable candidate list, while enter()
  * stays fail-closed with SEMI_COST_STALE.
  */
-class PendingSemiCostServiceAmbiguousPoolTest {
+class PendingSemiCostServiceAmbiguousPoolContractTest {
 
     private static final String FACTORY = "F006";
     private static final long ACTOR_ID = 7L;

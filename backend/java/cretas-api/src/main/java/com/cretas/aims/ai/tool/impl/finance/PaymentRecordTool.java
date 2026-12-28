@@ -101,6 +101,16 @@ public class PaymentRecordTool extends AbstractBusinessTool {
         return AccessMode.WRITE;
     }
 
+    @Override
+    public ActionType getActionType() {
+        return ActionType.WRITE;
+    }
+
+    @Override
+    public RiskLevel getRiskLevel() {
+        return RiskLevel.HIGH;
+    }
+
     /**
      * S6 gated-data rule (2026-10-29): same codes as the HTTP method serving this data;
      * pinned by GatedDataToolAiPathPermissionTest.

@@ -204,8 +204,9 @@ class ToolDescriptorInventoryDriftTest {
         // READ 445 → 443 / UPDATE 26 → 28 是同一处改动。
         // 2026-10-29 S6-04: alert_rule_toggle declares UPDATE/MEDIUM/v2/roles and gets the first SCHEDULER write policy.
         // 2026-12-01 SEC-APPROVAL-NODE-1201 R2: approval_action_execute declares UPDATE/HIGH + preview (+1 each).
-        assertThat(countOverride(tools, flags -> flags.actionType())).isEqualTo(97);
-        assertThat(countOverride(tools, flags -> flags.riskLevel())).isEqualTo(62);
+        // 2026-12-28 B844: finance_payment_record / finance_invoice_approve declare WRITE/HIGH (+2 each).
+        assertThat(countOverride(tools, flags -> flags.actionType())).isEqualTo(99);
+        assertThat(countOverride(tools, flags -> flags.riskLevel())).isEqualTo(64);
         // 2026-10-04: +2 work_process_task_start / work_process_task_complete 只读预览 (报工对话确认) → 44
         // 2026-10-06: 44 → 52 (+8): 一线默认开放的 8 个日常写工具补只读预览 (clock_in / clock_out / material_batch_create /
         // material_batch_use / reusable_container_ship_out / reusable_container_return_in / quality_check_create /
@@ -245,17 +246,18 @@ class ToolDescriptorInventoryDriftTest {
                 // 2026-12-02 B291: +1 READ (inventory_inbound_summary)
                 // 2026-12-25 P2.3: +1 READ (accounts_payable_query)
                 // 2026-12-26 P2.4: +1 READ (outsource_task_query)
-                ToolExecutor.ActionType.READ, 376L,
-                ToolExecutor.ActionType.WRITE, 64L,
+                // 2026-12-28 B844: 2 finance previews → WRITE/HIGH and 10 other write previews → WRITE/MEDIUM
+                ToolExecutor.ActionType.READ, 364L,
+                ToolExecutor.ActionType.WRITE, 76L,
                 ToolExecutor.ActionType.UPDATE, 35L,
                 ToolExecutor.ActionType.DELETE, 11L,
                 ToolExecutor.ActionType.ANALYZE, 11L,
                 ToolExecutor.ActionType.GENERATE, 15L,
                 ToolExecutor.ActionType.NOTIFY, 5L));
         assertThat(countRisks(tools)).containsExactlyInAnyOrderEntriesOf(Map.of(
-                ToolExecutor.RiskLevel.LOW, 435L,
-                ToolExecutor.RiskLevel.MEDIUM, 73L,
-                ToolExecutor.RiskLevel.HIGH, 9L,
+                ToolExecutor.RiskLevel.LOW, 423L,
+                ToolExecutor.RiskLevel.MEDIUM, 83L,
+                ToolExecutor.RiskLevel.HIGH, 11L,
                 ToolExecutor.RiskLevel.CRITICAL, 0L));
     }
 
@@ -354,13 +356,17 @@ class ToolDescriptorInventoryDriftTest {
             String domainTagsBody = methodBody(
                     source, "Set\\s*<\\s*String\\s*>", "getDomainTags");
 
+            boolean supportsPreview = previewBody != null && parseBoolean(previewBody, path);
+            String accessBody = methodBody(source, "(?:ToolExecutor\\.)?AccessMode", "getAccessMode");
+            boolean writePreview = supportsPreview && accessBody != null
+                    && parseEnum(accessBody, "AccessMode", ToolExecutor.AccessMode.class, path) == ToolExecutor.AccessMode.WRITE;
             ToolExecutor.ActionType actionType = actionBody == null
-                    ? inferAction(toolName.value(), businessTool)
+                    ? inferAction(toolName.value(), businessTool, writePreview)
                     : parseEnum(actionBody, "ActionType", ToolExecutor.ActionType.class, path);
             ToolExecutor.RiskLevel riskLevel = riskBody == null
                     ? inferRisk(actionType, businessTool)
                     : parseEnum(riskBody, "RiskLevel", ToolExecutor.RiskLevel.class, path);
-            boolean supportsPreview = previewBody != null && parseBoolean(previewBody, path);
+
             boolean requiresPermission = permissionBody != null && parseBoolean(permissionBody, path);
             Set<String> requiredPermissions = requiredPermissionsBody == null
                     ? Set.of()
@@ -415,7 +421,7 @@ class ToolDescriptorInventoryDriftTest {
             return new ToolName(constantMatcher.group(1), false);
         }
 
-        private static ToolExecutor.ActionType inferAction(String toolName, boolean businessTool) {
+        private static ToolExecutor.ActionType inferAction(String toolName, boolean businessTool, boolean writePreview) {
             if (!businessTool) {
                 return ToolExecutor.ActionType.READ;
             }
@@ -436,6 +442,9 @@ class ToolDescriptorInventoryDriftTest {
             }
             if (toolName.contains("_generate")) {
                 return ToolExecutor.ActionType.GENERATE;
+            }
+            if (writePreview) {
+                return ToolExecutor.ActionType.WRITE;
             }
             return ToolExecutor.ActionType.READ;
         }

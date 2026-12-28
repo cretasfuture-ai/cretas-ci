@@ -94,4 +94,14 @@ public class InvoiceApproveTool extends AbstractBusinessTool {
     public AccessMode getAccessMode() {
         return AccessMode.WRITE;
     }
+
+    @Override
+    public ActionType getActionType() {
+        return ActionType.WRITE;
+    }
+
+    @Override
+    public RiskLevel getRiskLevel() {
+        return RiskLevel.HIGH;
+    }
 }

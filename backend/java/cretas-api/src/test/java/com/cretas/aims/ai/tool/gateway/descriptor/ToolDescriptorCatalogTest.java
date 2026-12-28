@@ -106,18 +106,20 @@ class ToolDescriptorCatalogTest {
         // override actionType 61 → 63。riskLevel 桶不变 (UPDATE 的默认风险仍是 LOW)。
         // 2026-12-01 SEC-APPROVAL-NODE-1201 R2: approval_action_execute READ/LOW → UPDATE/HIGH + 只读预览
         // (READ -1 / UPDATE +1 / LOW -1 / HIGH +1 / previewSupported +1), 同 ToolDescriptorInventoryDriftTest。
+        // 2026-12-28 B844: 2 finance previews → WRITE/HIGH and 10 other write previews → WRITE/MEDIUM
+        // Mirrors AbstractBusinessTool preview fallback and explicit finance overrides.
         assertThat(statistics.actionTypes()).containsExactlyInAnyOrderEntriesOf(Map.of(
-                ToolExecutor.ActionType.READ, 376L,
-                ToolExecutor.ActionType.WRITE, 64L,
+                ToolExecutor.ActionType.READ, 364L,
+                ToolExecutor.ActionType.WRITE, 76L,
                 ToolExecutor.ActionType.UPDATE, 35L,
                 ToolExecutor.ActionType.DELETE, 11L,
                 ToolExecutor.ActionType.ANALYZE, 11L,
                 ToolExecutor.ActionType.GENERATE, 15L,
                 ToolExecutor.ActionType.NOTIFY, 5L));
         assertThat(statistics.riskLevels()).containsExactlyInAnyOrderEntriesOf(Map.of(
-                ToolExecutor.RiskLevel.LOW, 435L,
-                ToolExecutor.RiskLevel.MEDIUM, 73L,
-                ToolExecutor.RiskLevel.HIGH, 9L,
+                ToolExecutor.RiskLevel.LOW, 423L,
+                ToolExecutor.RiskLevel.MEDIUM, 83L,
+                ToolExecutor.RiskLevel.HIGH, 11L,
                 ToolExecutor.RiskLevel.CRITICAL, 0L));
         // previewSupported 36 → 37 (+1): RestaurantDishDeleteTool 新增 doPreview() 实现 —— 安全改进
         // (高风险软删除工具现在支持"确认前先看变更预览"), 不是退化。见 ApprovedToolSourceMetadataTest

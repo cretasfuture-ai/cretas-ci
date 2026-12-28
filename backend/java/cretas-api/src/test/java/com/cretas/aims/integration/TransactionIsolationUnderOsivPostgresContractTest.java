@@ -261,7 +261,7 @@ class TransactionIsolationUnderOsivPostgresContractTest {
                 .as("INSTRUMENT DEAD: the scan lost the known sites")
                 .contains("ArApServiceImpl#getStatement", "InventoryLedgerSnapshotServiceImpl#repairMissingInventorySnapshots",
                         "OutsourceOrderExport#export", "PlanConcurrentReadinessService#read",
-                        "OperatingReportCollector#collect", "ShortageAnalysisServiceImpl#analyzeForSalesOrder",
+                        "OperatingReportDbSnapshotReader#read", "ShortageAnalysisServiceImpl#analyzeForSalesOrder",
                         "SourceIndividualService#export", "CostLaborImportService#template",
                         "CostLaborImportService#confirm", "CostLaborReviewService#review",
                         "WarehouseLayoutController#saveLayout");
@@ -302,7 +302,7 @@ class TransactionIsolationUnderOsivPostgresContractTest {
         assertThat(bodyFailure).as(site.key()).isNotInstanceOf(CannotCreateTransactionException.class);
         assertThat(TransactionSynchronizationManager.getResource(entityManagerFactory))
                 .as("%s: the request session is bound again afterwards", site.key()).isSameAs(requestHolder);
-        if (site.key().equals("OperatingReportCollector#collect")) {
+        if (site.key().equals("OperatingReportDbSnapshotReader#read")) {
             assertThat(begin.requestConnected()).as("no second connection during collection").isFalse();
             EntityManager em = requestHolder.getEntityManager();
             var session = em.unwrap(org.hibernate.engine.spi.SessionImplementor.class);
@@ -315,7 +315,7 @@ class TransactionIsolationUnderOsivPostgresContractTest {
     }
 
     private void invokeReport() throws Exception {
-        var site = SCAN.sites().stream().filter(s -> s.key().equals("OperatingReportCollector#collect"))
+        var site = SCAN.sites().stream().filter(s -> s.key().equals("OperatingReportDbSnapshotReader#read"))
                 .findFirst().orElseThrow();
         BEGINS.clear();
         try {

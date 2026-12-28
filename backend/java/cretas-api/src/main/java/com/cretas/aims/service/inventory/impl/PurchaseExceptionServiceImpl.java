@@ -172,7 +172,7 @@ public class PurchaseExceptionServiceImpl implements PurchaseExceptionService {
                                 materialName != null ? materialName : NotificationText.word("unknownMaterial"),
                                 NotificationText.word(type == ReceiveExceptionType.OVER_RECEIVE ? "over" : "under"),
                                 exceptionQty.stripTrailingZeros().toPlainString(),
-                                unit != null ? unit : "")
+                                com.cretas.aims.i18n.NotificationReadLocalizer.localizeUnitArg(unit != null ? unit : ""))
                 );
             } catch (Exception notifyEx) {
                 // 通知失败不影响主流程

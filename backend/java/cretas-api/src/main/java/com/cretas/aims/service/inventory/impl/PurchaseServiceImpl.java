@@ -3348,7 +3348,8 @@ public class PurchaseServiceImpl implements PurchaseService {
                     po.getOrderNumber(),
                     record.getReceiveNumber(),
                     materialName,
-                    ordered.stripTrailingZeros().toPlainString(), unit,
+                    ordered.stripTrailingZeros().toPlainString(),
+                    com.cretas.aims.i18n.NotificationReadLocalizer.localizeUnitArg(unit),
                     received.stripTrailingZeros().toPlainString(),
                     varianceSign, variance.stripTrailingZeros().toPlainString());
 

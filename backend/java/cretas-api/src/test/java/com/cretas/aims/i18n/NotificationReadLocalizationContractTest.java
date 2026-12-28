@@ -364,4 +364,32 @@ class NotificationReadLocalizationContractTest {
         assertThat(lowProb.getTitle()).isEqualTo("紧急告警 - 完成概率过低");
         assertThat(lowProb.getContent()).isEqualTo("计划 PLAN-20261228-01 完成概率仅 40%，建议调整资源或延期");
     }
+    @Test
+    void shortReceipt9125LocalizesEveryUnitWithoutChangingStoredText() {
+        for (String lang : List.of("en-US", "it-IT", "zh-CN")) {
+            try (var ignored = RequestLocaleContext.bind(lang)) {
+                for (String original : List.of("zh-CN", lang)) {
+                    String key = "purchase.variance.under";
+                    String title = OutputMessages.render("notification", original, key + ".title", "PO", "GR", "Milk");
+                    String body = OutputMessages.render("notification", original, key + ".body",
+                            "PO", "GR", "Milk", "10", "箱", "7", "-", "3");
+                    var stored = notice(9125L, title, body);
+                    var result = NotificationReadLocalizer.localize(List.of(stored)).getFirst();
+                    assertThat(stored.getContent()).isEqualTo(body);
+                    if ("zh-CN".equals(lang)) {
+                        assertThat(result).isSameAs(stored);
+                    } else {
+                        String unit = lang.equals("en-US") ? "cases" : "casse";
+                        assertThat(result.getTitle() + result.getContent()).doesNotContainPattern("\\p{IsHan}")
+                                .contains("10 " + unit, "7 " + unit, "-3 " + unit);
+                    }
+                }
+                for (String unit : "箱 袋 盒 桶 瓶 件 斤 公斤 吨 克 千克 升 毫升 包 支 个 张 米 套".split(" ")) {
+                    String localized = NotificationReadLocalizer.localizeUnit(unit, lang);
+                    if ("zh-CN".equals(lang)) assertThat(localized).isEqualTo(unit);
+                    else assertThat(localized).isNotBlank().doesNotContainPattern("\\p{IsHan}");
+                }
+            }
+        }
+    }
 }

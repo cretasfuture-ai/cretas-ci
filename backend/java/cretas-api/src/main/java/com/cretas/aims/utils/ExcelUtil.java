@@ -4,8 +4,13 @@ import com.alibaba.excel.EasyExcel;
 import com.alibaba.excel.ExcelWriter;
 import com.alibaba.excel.context.AnalysisContext;
 import com.alibaba.excel.event.AnalysisEventListener;
+import com.alibaba.excel.metadata.Head;
+import com.alibaba.excel.write.handler.CellWriteHandler;
 import com.alibaba.excel.write.metadata.WriteSheet;
+import com.alibaba.excel.write.metadata.holder.WriteSheetHolder;
+import com.alibaba.excel.write.metadata.holder.WriteTableHolder;
 import com.alibaba.excel.write.style.column.LongestMatchColumnWidthStyleStrategy;
+import org.apache.poi.ss.usermodel.Row;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -84,13 +89,26 @@ public class ExcelUtil {
      * @return Excel文件的字节数组
      */
     public <T> byte[] exportToExcel(List<T> data, Class<T> clazz, String sheetName) {
+        return exportToExcel(data, clazz, sheetName, null);
+    }
+
+    /**
+     * 导出Excel文件（单个Sheet，可选本地化表头）。
+     *
+     * <p>通过 {@link CellWriteHandler#beforeCellCreate} 替换本次导出的列头文本，保留 {@code clazz}
+     * 上的 {@code @ExcelProperty(index)}、{@code @ColumnWidth}、{@code @DateTimeFormat} 等注解与导入兼容性。</p>
+     */
+    public <T> byte[] exportToExcel(List<T> data, Class<T> clazz, String sheetName, List<List<String>> heads) {
         log.info("开始导出Excel: sheetName={}, dataSize={}", sheetName, data.size());
 
         try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
-            EasyExcel.write(outputStream, clazz)
+            var writerBuilder = EasyExcel.write(outputStream, clazz)
                     .autoCloseStream(false)
-                    .registerWriteHandler(new LongestMatchColumnWidthStyleStrategy())
-                    .sheet(sheetName)
+                    .registerWriteHandler(new LongestMatchColumnWidthStyleStrategy());
+            if (heads != null && !heads.isEmpty()) {
+                writerBuilder.registerWriteHandler(localizedHeadHandler(heads));
+            }
+            writerBuilder.sheet(sheetName)
                     .doWrite(data);
 
             byte[] bytes = outputStream.toByteArray();
@@ -100,6 +118,20 @@ public class ExcelUtil {
             log.error("Excel导出失败: sheetName={}", sheetName, e);
             throw new RuntimeException("Excel文件生成失败: " + e.getMessage(), e);
         }
+    }
+
+    private static CellWriteHandler localizedHeadHandler(List<List<String>> heads) {
+        return new CellWriteHandler() {
+            @Override
+            public void beforeCellCreate(WriteSheetHolder writeSheetHolder, WriteTableHolder writeTableHolder,
+                                         Row row, Head head, Integer columnIndex, Integer relativeRowIndex,
+                                         Boolean isHead) {
+                if (Boolean.TRUE.equals(isHead) && head != null && columnIndex != null
+                        && columnIndex >= 0 && columnIndex < heads.size()) {
+                    head.setHeadNameList(heads.get(columnIndex));
+                }
+            }
+        };
     }
 
     /**

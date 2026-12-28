@@ -11050,7 +11050,11 @@ public class ProductionPlanServiceImpl implements ProductionPlanService {
                 .findAll(planScope(factoryId, visiblePlanCreators(factoryId)).and(date)).stream()
                 .map(this::toImportDTO)
                 .collect(Collectors.toList());
-        return excelUtil.exportToExcel(exportData, ProductionPlanImportDTO.class, "生产计划");
+        String sheetName = com.cretas.aims.i18n.ExportHeaderLocalizer.sheetName("productionPlan");
+        List<List<String>> heads = com.cretas.aims.i18n.ExportHeaderLocalizer.heads("productionPlan", List.of(
+                "productName", "plannedQuantity", "expectedCompletionDate", "priority",
+                "productionLineCode", "estimatedWorkers", "supervisorUsername", "customerOrderNumber", "notes"));
+        return excelUtil.exportToExcel(exportData, ProductionPlanImportDTO.class, sheetName, heads);
     }
 
     @Override

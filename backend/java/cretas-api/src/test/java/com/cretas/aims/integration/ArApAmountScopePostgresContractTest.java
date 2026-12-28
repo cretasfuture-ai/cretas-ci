@@ -415,10 +415,11 @@ class ArApAmountScopePostgresContractTest {
         var batches = mock(MaterialBatchRepository.class);
         when(batches.findByFactoryId(FACTORY, org.springframework.data.domain.Pageable.unpaged()))
                 .thenReturn(org.springframework.data.domain.Page.empty());
+        var reader = new com.cretas.aims.service.reports.OperatingReportDbSnapshotReader(
+                margin, ledger, income, mock(com.cretas.aims.service.MaterialBatchService.class), batches, mapper);
+        ReflectionTestUtils.setField(reader, "arApAmounts", amountAccess);
         var collector = new com.cretas.aims.service.reports.OperatingReportCollector(
-                mock(com.cretas.aims.client.PythonSmartBIClient.class), margin, ledger, income,
-                mock(com.cretas.aims.service.MaterialBatchService.class), batches, mapper);
-        ReflectionTestUtils.setField(collector, "arApAmounts", amountAccess);
+                mock(com.cretas.aims.client.PythonSmartBIClient.class), reader);
         var context = mock(com.cretas.aims.service.reports.OperatingReportContext.class,
                 org.mockito.Mockito.RETURNS_DEEP_STUBS);
         when(context.factoryId()).thenReturn(FACTORY);

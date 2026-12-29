@@ -21,12 +21,27 @@ import java.util.Optional;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class EquipmentListViewerContractTest {
+    @Test
+    void invalidPaginationCannotReachTheEquipmentService() {
+        var tool = new EquipmentListTool();
+        var service = mock(EquipmentService.class);
+        ReflectionTestUtils.setField(tool, "equipmentService", service);
+        for (var params : java.util.List.of(Map.of("size", 101), Map.of("size", Integer.MAX_VALUE),
+                Map.of("size", 0), Map.of("page", 0))) {
+            assertThatThrownBy(() -> tool.doExecute("F006", new java.util.HashMap<>(params), Map.of()))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+        verifyNoInteractions(service);
+    }
+
     @Test
     void readReplyIncludesTheWholeRequestedPageWithoutEquipmentCosts() throws Exception {
         var tool = new EquipmentListTool();

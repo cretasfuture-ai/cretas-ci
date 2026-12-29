@@ -27,6 +27,8 @@ import java.util.*;
 @Component
 public class EquipmentListTool extends AbstractBusinessTool {
 
+    private static final int MAX_PAGE_SIZE = 100;
+
     @Autowired
     private EquipmentService equipmentService;
 
@@ -62,7 +64,7 @@ public class EquipmentListTool extends AbstractBusinessTool {
         size.put("description", "每页记录数");
         size.put("default", 20);
         size.put("minimum", 1);
-        size.put("maximum", 100);
+        size.put("maximum", MAX_PAGE_SIZE);
         properties.put("size", size);
 
         schema.put("properties", properties);
@@ -82,6 +84,9 @@ public class EquipmentListTool extends AbstractBusinessTool {
 
         Integer page = getInteger(params, "page", 1);
         Integer size = getInteger(params, "size", 20);
+        if (page < 1 || size < 1 || size > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("设备列表页码从 1 开始，每页数量须为 1 至 " + MAX_PAGE_SIZE);
+        }
 
         PageRequest pageRequest = new PageRequest();
         pageRequest.setPage(page);

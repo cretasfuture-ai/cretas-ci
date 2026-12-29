@@ -10,6 +10,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
 import java.sql.DriverManager;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @EnabledIfEnvironmentVariable(named = "CRETAS_WORKFLOW_PG_VERIFY", matches = "true")
 class EquipmentListCatalogPostgresContractTest {
@@ -36,8 +37,10 @@ class EquipmentListCatalogPostgresContractTest {
                     INSERT INTO ai_intent_configs (id, factory_id, intent_code, tool_name, is_active, created_at, updated_at)
                     VALUES ('custom','OTHER','EQUIPMENT_LIST','custom_list',false,now(),now())
                     """);
-            // Some deployments also have a unique index on intent_code alone.
-            ScriptUtils.executeSqlScript(db, sql);
+            // A tenant-only registration must block a global rollout under the single-column key.
+            assertThatThrownBy(() -> ScriptUtils.executeSqlScript(db, sql))
+                    .rootCause().isInstanceOfSatisfying(java.sql.SQLException.class,
+                            error -> assertThat(error.getSQLState()).isEqualTo("23505"));
             try (var rows = statement.executeQuery("SELECT factory_id, tool_name, is_active FROM ai_intent_configs")) {
                 assertThat(rows.next()).isTrue();
                 assertThat(rows.getString("factory_id")).isEqualTo("OTHER");
@@ -45,7 +48,9 @@ class EquipmentListCatalogPostgresContractTest {
                 assertThat(rows.getBoolean("is_active")).isFalse();
                 assertThat(rows.next()).isFalse();
             }
-            statement.execute("ALTER TABLE pg_temp.ai_intent_configs DROP CONSTRAINT unique_code");
+            // Keep both unique indexes for the normal rollout, rerun and disabled-record cases.
+            assertThat(statement.executeUpdate(
+                    "UPDATE pg_temp.ai_intent_configs SET intent_code='OTHER_LIST' WHERE id='custom'")).isOne();
             ScriptUtils.executeSqlScript(db, sql);
             ScriptUtils.executeSqlScript(db, sql);
             try (var rows = statement.executeQuery("""

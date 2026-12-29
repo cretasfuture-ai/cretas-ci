@@ -17,4 +17,6 @@ VALUES (
     85, '分页查询工厂设备清单，包括正常运行的设备，列出名称、编号、类型和状态。',
     'equipment_list', 'EQUIPMENT', 'QUERY', 'EQUIPMENT', 'FACTORY', TRUE, NOW(), NOW()
 )
-ON CONFLICT DO NOTHING;
+-- Only a repeat of the global row is harmless. A tenant-only registration
+-- under a unique intent_code must fail visibly instead of pretending to install.
+ON CONFLICT (id) DO NOTHING;

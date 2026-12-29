@@ -3310,6 +3310,7 @@ public class ToolDispatchService {
         String probeOutcome = null;
         try {
             Map<String, Object> parametersSchema = schemaOverride == null ? tool.getParametersSchema() : schemaOverride;
+            String boundRange = boundSentenceRange(parametersSchema, existingParams);
             boolean guardedOptional = tool.getToolName() != null && GUARDED_OPTIONAL_TOOLS.contains(tool.getToolName());
             boolean extractionOnlyWeek = !ReadTurnParameters.properties(parametersSchema).containsKey("week");
             boolean checkWeek = schemaOverride == null && tool.getAccessMode() == ToolExecutor.AccessMode.READ
@@ -3401,7 +3402,7 @@ public class ToolDispatchService {
                     parametersSchema
             );
 
-            String systemPrompt = parameterExtractionPrompt(tool, addUnsupported);
+            String systemPrompt = parameterExtractionPrompt(tool, addUnsupported, boundRange);
             boolean structuredDates = Boolean.TRUE.equals(parametersSchema.get(STRUCTURED_DATES));
             if (structuredDates) {
                 systemPrompt += "\n仅返回 startDate、endDate 两个含首尾的 yyyy-MM-dd 日期。单日两端相同，未指定期间省略。";
@@ -3626,18 +3627,27 @@ public class ToolDispatchService {
         }
     }
 
-    private static String parameterExtractionPrompt(ToolExecutor tool, boolean reportsUnsupportedConditions) {
+    private static String parameterExtractionPrompt(ToolExecutor tool, boolean reportsUnsupportedConditions,
+                                                    String boundRange) {
         String prompt = baseParameterExtractionPrompt(tool);
         if (!reportsUnsupportedConditions) return prompt;
-        return prompt + """
+        prompt += """
 
                 区分「查什么」和「限定哪一部分」:
                 - querySubject 填用户要查的对象、指标或报表名称（查什么数据）。它是查询主题，不是筛选条件
                 - unsupportedConditions 只填把结果限定到其中一部分的条件（某个具体的取值范围），
                   并且本工具其他字段表达不了；只说明查什么的词（如报表名里的词）不算限定条件；
-                  限定条件即使也写进了 querySubject，仍要列在 unsupportedConditions 里
-                - 用户没有提限定条件时，unsupportedConditions 返回空数组
+                  无法表达的限定条件即使也写进了 querySubject，仍要列在 unsupportedConditions 里
+                - 没有无法表达的限定条件时，unsupportedConditions 返回空数组
                 """;
+        if (boundRange != null) {
+            prompt += """
+                    - 本次 startDate 和 endDate 已应用日期范围 %s（含首尾）。
+                      只表达同一范围的月份或相对期间已由这两个字段覆盖，请从 unsupportedConditions 省略。
+                      保留无法表达的其他限制，包括不同的时间范围。
+                    """.formatted(boundRange);
+        }
+        return prompt;
     }
 
     private static String baseParameterExtractionPrompt(ToolExecutor tool) {
@@ -3686,7 +3696,7 @@ public class ToolDispatchService {
             Tool extractionTool = Tool.of("extract_parameters",
                     "从用户输入中提取 " + tool.getToolName() + " 操作所需的参数", schema);
             LlmEgressRedactor.Result redacted = llmEgressGuard.texts(PARAM_EGRESS_SITE, factoryId,
-                    parameterExtractionPrompt(tool, true), userInput);
+                    parameterExtractionPrompt(tool, true, boundSentenceRange(base, params)), userInput);
             if (redacted.refused()) return null;
             // 强制调用: 不强制时「模型没调工具」分不清是没有条件还是失败
             ChatCompletionResponse response = dashScopeClient.chatWithTools(redacted.text(0), redacted.text(1),
@@ -3922,17 +3932,35 @@ public class ToolDispatchService {
         return remainingUnsupportedConditions(value, schema, params, LocalDateTime.now());
     }
 
+    private static String boundSentenceRange(Map<String, Object> schema, Map<String, Object> params) {
+        if (!TimeRangeFilter.supported(schema) || params == null
+                || !(params.get(TimeRangeFilter.SAID) instanceof String range)
+                || params.get("startDate") == null || params.get("endDate") == null) return null;
+        try {
+            LocalDate start = LocalDate.parse(params.get("startDate").toString());
+            LocalDate end = LocalDate.parse(params.get("endDate").toString());
+            return !end.isBefore(start) && range.equals(start + "~" + end) ? range : null;
+        } catch (java.time.format.DateTimeParseException invalid) {
+            return null;
+        }
+    }
+
     /** B678: {@code now} 由调用方按工厂时区给出, 条件里的「本周 / 昨天」按工厂当地日期换算。 */
     private static List<String> remainingUnsupportedConditions(Object value, Map<String, Object> schema,
                                                                   Map<String, Object> params, LocalDateTime now) {
         if (!(value instanceof Collection<?> conditions)) return List.of();
         Map<?, ?> properties = schema != null && schema.get("properties") instanceof Map<?, ?> p ? p : Map.of();
+        String boundRange = boundSentenceRange(schema, params);
         List<String> remaining = new ArrayList<>();
         for (Object item : conditions) {
             if (!(item instanceof String condition)) continue;
             if (isEmptyOrDefaultFilterValue(condition)) continue;
             String normalized = LlmParameterGrounding.normalizeText(condition);
             if (normalized.isEmpty()) continue;
+            if (boundRange != null) {
+                var period = TimeRangeFilter.foreignPeriodValue(condition, now.toLocalDate());
+                if (period != null && boundRange.equals(period.getStartDate() + "~" + period.getEndDate())) continue;
+            }
             boolean carried = properties.keySet().stream().anyMatch(key -> {
                 Object field = params.get(key);
                 if (field == null) return false;
@@ -3958,6 +3986,7 @@ public class ToolDispatchService {
                                 || (text.contains(start) && text.contains(end));
                     });
                     for (String[] pair : List.of(new String[]{"startDate", "endDate"}, new String[]{"dateFrom", "dateTo"})) {
+                        if ("startDate".equals(pair[0]) && !TimeRangeFilter.supported(schema)) continue;
                         if (properties.containsKey(pair[0]) && properties.containsKey(pair[1])
                                 && start.equals(String.valueOf(params.get(pair[0])))
                                 && end.equals(String.valueOf(params.get(pair[1])))) carried = true;

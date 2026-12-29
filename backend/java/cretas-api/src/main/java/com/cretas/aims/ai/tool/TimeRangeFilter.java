@@ -203,15 +203,38 @@ public final class TimeRangeFilter {
             }
             Month named = italianCalendarMonth(text);
             if (named != null) {
-                // 和中文无年份月份一致，取工厂当地最近一次该月。
-                YearMonth period = YearMonth.of(today.getYear(), named);
-                if (period.isAfter(YearMonth.from(today))) period = period.minusYears(1);
-                return DateRangeUtils.range(period.atDay(1), period.atEndOfMonth());
+                return mostRecentMonth(named, today);
             }
             return null;
         } catch (DateTimeException invalid) {
             throw new DateTimeParseException("无效或不完整的日期", text, 0, invalid);
         }
+    }
+
+    private static DateRangeUtils.DateRange mostRecentMonth(Month month, LocalDate today) {
+        YearMonth period = YearMonth.of(today.getYear(), month);
+        if (period.isAfter(YearMonth.from(today))) period = period.minusYears(1);
+        return DateRangeUtils.range(period.atDay(1), period.atEndOfMonth());
+    }
+
+    /** Resolve an extracted foreign date value only when the entire value is a period. */
+    public static DateRangeUtils.DateRange foreignPeriodValue(String value, LocalDate today) {
+        String text = Normalizer.normalize(value, Normalizer.Form.NFKC).strip().toLowerCase(Locale.ROOT);
+        var italian = ITALIAN_MONTH.matcher(text);
+        if (italian.matches()) {
+            return mostRecentMonth(ITALIAN_MONTHS.get(italian.group(2)), today);
+        }
+        String english = text.startsWith("in ") ? text.substring(3).stripLeading() : text;
+        for (Month month : Month.values()) {
+            if (month.getDisplayName(TextStyle.FULL, Locale.ENGLISH).toLowerCase(Locale.ROOT).equals(english)) {
+                return mostRecentMonth(month, today);
+            }
+        }
+        String relative = text.startsWith("il ") ? text.substring(3).stripLeading() : text;
+        for (var entry : FOREIGN_RELATIVE_PERIODS.entrySet()) {
+            if (entry.getValue().matcher(relative).matches()) return entry.getKey().range(today);
+        }
+        return null;
     }
 
     private static void requireSingleCalendarExpression(String text, int start, int end) {

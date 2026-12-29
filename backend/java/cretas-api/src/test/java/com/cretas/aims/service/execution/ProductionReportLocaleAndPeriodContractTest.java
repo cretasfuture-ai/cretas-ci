@@ -20,6 +20,7 @@ import com.cretas.aims.service.ReportService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -59,6 +60,40 @@ class ProductionReportLocaleAndPeriodContractTest {
     }
 
     @ParameterizedTest
+    @CsvSource({
+            "How much did we produce in August 2026?,2026-08-01,2026-08-31",
+            "Quanto abbiamo prodotto ad agosto 2026?,2026-08-01,2026-08-31",
+            "Production in FEBRUARY 2024,2024-02-01,2024-02-29",
+            "Produzione nel mese di gennaio 2027,2027-01-01,2027-01-31"
+    })
+    void namedMonthWithYearUsesExplicitCalendarInsteadOfRecentDays(String input, LocalDate start, LocalDate end) {
+        var query = preprocessor.preprocessRulesOnly(input, NOW);
+        assertThat(query.hasTimeRange()).isTrue();
+        assertThat(TimeRangeFilter.mentionsTime(input)).isTrue();
+        assertThat(query.getPrimaryTimeRange().getStart().toLocalDate()).isEqualTo(start);
+        assertThat(query.getPrimaryTimeRange().getEnd().toLocalDate()).isEqualTo(end);
+    }
+
+    @Test
+    void onlyExactMonthYearConditionsAreAlreadyApplied() {
+        Map<String, Object> schema = new ReportProductionTool().getParametersSchema();
+        Map<String, Object> params = Map.of(TimeRangeFilter.SAID, "2026-08-01~2026-08-31",
+                "startDate", "2026-08-01", "endDate", "2026-08-31");
+        List<String> remaining = ReflectionTestUtils.invokeMethod(ToolDispatchService.class,
+                "remainingUnsupportedConditions", List.of("agosto 2026", "in August 2026", "agosto 2025",
+                        "August 2026 line 2", "agosto 2026 sulla linea 2"), schema, params, NOW);
+        assertThat(remaining).containsExactly("agosto 2025", "August 2026 line 2", "agosto 2026 sulla linea 2");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"in August 2026 vs July 2025", "ad agosto 2026 e settembre",
+            "in August 2026 compared to last month", "on 5 August 2026", "ad agosto 2026-09",
+            "in August 2026 and yesterday", "ad agosto 2026 rispetto a ieri"})
+    void neverNarrowMultipleDatesOrDaysToOneNamedMonth(String input) {
+        assertThat(TimeRangeFilter.explicitCalendarRange(input, NOW.toLocalDate())).isNull();
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"", "ottobre", "a ottobre", "linea 2"})
     void italianOctoberReportChecksExtractedConditions(String condition) throws Exception {
         String input = "Quanto abbiamo prodotto a ottobre e quanti lotti abbiamo prodotto?";
@@ -66,12 +101,26 @@ class ProductionReportLocaleAndPeriodContractTest {
         if (lineFilter) input = "Quanto abbiamo prodotto a ottobre sulla linea 2?";
         List<String> conditions = lineFilter ? List.of("ottobre", condition)
                 : condition.isEmpty() ? List.of() : List.of(condition);
+        checkReportDispatch("it-IT", input, conditions, LocalDate.of(2026, 10, 1), lineFilter);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "it-IT,Quanto abbiamo prodotto ad agosto 2026?,agosto 2026",
+            "en-US,How much did we produce in August 2026?,August 2026"
+    })
+    void dispatchUsesTheRequestedMonthEvenWhenExtractionRepeatsIt(String locale, String input,
+                                                                  String condition) throws Exception {
+        checkReportDispatch(locale, input, List.of(condition), LocalDate.of(2026, 8, 1), false);
+    }
+
+    private void checkReportDispatch(String locale, String input, List<String> conditions,
+                                     LocalDate start, boolean lineFilter) throws Exception {
         var h = new IntentRetest1124EntryContractTest().harness();
-        try (var ignored = RequestLocaleContext.bind("it-IT")) {
+        try (var ignored = RequestLocaleContext.bind(locale)) {
             var mapper = new ObjectMapper().findAndRegisterModules();
             var service = mock(ReportService.class);
-            LocalDate start = LocalDate.of(2026, 10, 1);
-            LocalDate end = LocalDate.of(2026, 10, 31);
+            LocalDate end = start.plusMonths(1).minusDays(1);
             var actor = h.actor();
             when(service.getProductionReport(actor.factoryId(), start, end))
                     .thenReturn(Map.of("totalBatches", 95));
@@ -102,7 +151,7 @@ class ProductionReportLocaleAndPeriodContractTest {
                     actor.id(), actor.role(), match);
 
             verify(h.llm).getFirstToolCall(completion);
-            verify(h.llm).chatWithTools(contains("2026-10-01~2026-10-31"),
+            verify(h.llm).chatWithTools(contains(start + "~" + end),
                     eq(match.getPreprocessedQuery().getFinalQuery()), anyList());
             if (lineFilter) {
                 assertThat(response.getStatus()).isEqualTo("NEED_MORE_INFO");

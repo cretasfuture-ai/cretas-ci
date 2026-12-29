@@ -109,6 +109,17 @@ public final class TimeRangeFilter {
             .collect(Collectors.toUnmodifiableMap(m -> m.getDisplayName(TextStyle.FULL, Locale.ITALIAN), m -> m));
     private static final Pattern ITALIAN_MONTH = Pattern.compile(
             "(?iu)\\b((?:in|ad?|di|nel\\h+mese\\h+di)\\h+)?(" + String.join("|", ITALIAN_MONTHS.keySet()) + ")\\b");
+    private static final Map<String, Month> NAMED_MONTHS = java.util.stream.Stream.of(Locale.ENGLISH, Locale.ITALIAN)
+            .flatMap(locale -> Arrays.stream(Month.values()).map(month ->
+                    Map.entry(month.getDisplayName(TextStyle.FULL, locale).toLowerCase(Locale.ROOT), month)))
+            .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
+    private static final String MONTH_NAME = "\\b(" + String.join("|", NAMED_MONTHS.keySet()) + ")\\b";
+    private static final Pattern NAMED_MONTH = Pattern.compile("(?iu)" + MONTH_NAME);
+    private static final Pattern MONTH_WITH_YEAR = Pattern.compile(
+            "(?iu)\\b(?:(in|ad?|di|nel\\h+mese\\h+di)\\h+)?" + MONTH_NAME + "\\h+([1-9]\\d{3})\\b");
+    private static final Pattern OTHER_ENGLISH_PERIOD = Pattern.compile(
+            "(?iu)\\b(?:today|yesterday|tomorrow|(?:last|next|this|previous|past|current)\\h+"
+                    + "(?:day|week|month|quarter|year)|since|until|before|after|through)\\b");
     private static final Pattern FOREIGN_COMPARISON = Pattern.compile(
             "(?iu)\\b(?:rispetto|versus|vs\\.?|compared\\s+to|confronto)\\b");
     private static final Map<RelativePeriod, Pattern> FOREIGN_RELATIVE_PERIODS = foreignRelativePeriods();
@@ -153,20 +164,29 @@ public final class TimeRangeFilter {
     // 仅取单独的无年份月份实体。裸月名可能是名称，并列月份不能只取其中一个。
     private static Month italianCalendarMonth(String text) {
         var match = ITALIAN_MONTH.matcher(text);
-        if (!match.find() || match.group(1) == null || TIME_WORDS.matcher(text).find()
-                || ITALIAN_YEAR.matcher(text).find()
+        if (!match.find() || match.group(1) == null || conflictingPeriod(text)
+                || MONTH_MODIFIER.matcher(text).region(match.end(), text.length()).lookingAt()) {
+            return null;
+        }
+        Month month = ITALIAN_MONTHS.get(match.group(2).toLowerCase(Locale.ITALIAN));
+        return match.find() ? null : month;
+    }
+
+    private static boolean conflictingPeriod(String text) {
+        return TIME_WORDS.matcher(text).find() || ITALIAN_YEAR.matcher(text).find()
                 || ITALIAN_RELATIVE_DAY.matcher(text).find()
                 || ITALIAN_RELATIVE_HOUR.matcher(text).find()
                 || ITALIAN_RELATIVE_WEEKDAY.matcher(text).find()
                 || ITALIAN_RELATIVE_WEEK.matcher(text).find()
                 || ITALIAN_RELATIVE_MONTH_QUARTER_OR_SEMESTER.matcher(text).find()
                 || ITALIAN_ORDINAL_QUARTER.matcher(text).find()
-                || ITALIAN_ORDINAL_SEMESTER.matcher(text).find()
-                || MONTH_MODIFIER.matcher(text).region(match.end(), text.length()).lookingAt()) {
-            return null;
-        }
-        Month month = ITALIAN_MONTHS.get(match.group(2).toLowerCase(Locale.ITALIAN));
-        return match.find() ? null : month;
+                || ITALIAN_ORDINAL_SEMESTER.matcher(text).find();
+    }
+
+    private static DateRangeUtils.DateRange namedYearMonth(java.util.regex.Matcher match) {
+        Month month = NAMED_MONTHS.get(match.group(2).toLowerCase(Locale.ROOT));
+        YearMonth period = YearMonth.of(Integer.parseInt(match.group(3)), month);
+        return DateRangeUtils.range(period.atDay(1), period.atEndOfMonth());
     }
 
     /** 用户写明的公历日期。识别到无效日期或不完整区间时，请调用方要求更正。 */
@@ -175,6 +195,18 @@ public final class TimeRangeFilter {
         String text = Normalizer.normalize(input, Normalizer.Form.NFKC);
         var range = CALENDAR_RANGE.matcher(text);
         try {
+            // Consume the explicit year before testing for competing dates. Never default it to this year.
+            var datedMonth = MONTH_WITH_YEAR.matcher(text);
+            if (datedMonth.find()) {
+                String rest = text.substring(0, datedMonth.start()) + " " + text.substring(datedMonth.end());
+                if ((datedMonth.group(1) == null && !rest.isBlank())
+                        || conflictingPeriod(rest) || NAMED_MONTH.matcher(rest).find()
+                        || FOREIGN_COMPARISON.matcher(rest).find() || OTHER_ENGLISH_PERIOD.matcher(rest).find()
+                        || FOREIGN_RELATIVE_PERIODS.values().stream().anyMatch(p -> p.matcher(rest).find())) {
+                    return null;
+                }
+                return namedYearMonth(datedMonth);
+            }
             if (range.find()) {
                 requireSingleCalendarExpression(text, range.start(), range.end());
                 LocalDate from = calendarDay(range.group(1), today.getYear(), today.getYear());
@@ -220,6 +252,8 @@ public final class TimeRangeFilter {
     /** Resolve an extracted foreign date value only when the entire value is a period. */
     public static DateRangeUtils.DateRange foreignPeriodValue(String value, LocalDate today) {
         String text = Normalizer.normalize(value, Normalizer.Form.NFKC).strip().toLowerCase(Locale.ROOT);
+        var datedMonth = MONTH_WITH_YEAR.matcher(text);
+        if (datedMonth.matches()) return namedYearMonth(datedMonth);
         var italian = ITALIAN_MONTH.matcher(text);
         if (italian.matches()) {
             return mostRecentMonth(ITALIAN_MONTHS.get(italian.group(2)), today);

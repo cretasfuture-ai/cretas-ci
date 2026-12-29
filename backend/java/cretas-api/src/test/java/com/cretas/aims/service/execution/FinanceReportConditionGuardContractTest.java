@@ -28,7 +28,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -47,12 +46,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** B680 只覆盖三张财务报表和销售、财务、库存查询。 */
+/** B794 / B680 报表与财务读工具的条件保护。 */
 class FinanceReportConditionGuardContractTest {
 
     private static boolean guarded(ToolExecutor tool) {
-        return ((java.util.Set<?>) ReflectionTestUtils.getField(
-                ToolDispatchService.class, "GUARDED_OPTIONAL_TOOLS")).contains(tool.getToolName());
+        return ToolDispatchService.guardsOptionalConditions(tool);
     }
 
     private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
@@ -127,43 +125,11 @@ class FinanceReportConditionGuardContractTest {
         }
     }
 
-    // 只核对抽参声明。主线未按包自动启用条件检查。
-    private static final String NO_EXTRACTION = "不走模型抽参 (无可选抽参声明、无必填参数); 纳入 = 每次查询多一次模型调用";
-    static final Map<String, String> NOT_ASKED = new TreeMap<>(Map.ofEntries(
-            Map.entry("ReportFinishedGoodsStockTool", NO_EXTRACTION),
-            Map.entry("EfficiencyComparisonTool", NO_EXTRACTION),
-            Map.entry("ReportAiQualityTool", NO_EXTRACTION),
-            Map.entry("ReportAnalyzeEquipmentTool", NO_EXTRACTION),
-            Map.entry("ReportAnomalyTool", NO_EXTRACTION),
-            Map.entry("ReportApprovalRecordTool", NO_EXTRACTION),
-            Map.entry("ReportAttendanceStatsByDeptTool", NO_EXTRACTION),
-            Map.entry("ReportBenefitOverviewTool", NO_EXTRACTION),
-            Map.entry("ReportBomCostTool", NO_EXTRACTION),
-            Map.entry("ReportCostTrendAnalysisTool", NO_EXTRACTION),
-            Map.entry("ReportDashboardOverviewTool", NO_EXTRACTION),
-            Map.entry("ReportEfficiencyTool", NO_EXTRACTION),
-            Map.entry("ReportMrpCalculationTool", NO_EXTRACTION),
-            Map.entry("ReportOeeTool", NO_EXTRACTION),
-            Map.entry("ReportOnlineStaffCountTool", NO_EXTRACTION),
-            Map.entry("ReportPaymentStatusTool", NO_EXTRACTION),
-            Map.entry("ReportProductionWeeklyComparisonTool", NO_EXTRACTION),
-            Map.entry("ReportQualityTool", NO_EXTRACTION),
-            Map.entry("ReportSchedulingListTool", NO_EXTRACTION),
-            Map.entry("ReportWorkshopDailyTool", NO_EXTRACTION),
-            Map.entry("FinanceDupontTool", NO_EXTRACTION),
-            Map.entry("FinanceLiquidityTool", NO_EXTRACTION),
-            Map.entry("FinanceRoaTool", NO_EXTRACTION),
-            Map.entry("FinanceRoeTool", NO_EXTRACTION),
-            Map.entry("FinanceSolvencyTool", NO_EXTRACTION),
-            Map.entry("FinanceStatsTool", NO_EXTRACTION),
-            Map.entry("InvoiceStatusTool", NO_EXTRACTION),
-            Map.entry("RBACAuditTool", NO_EXTRACTION)));
-
     @Test
-    void reportAndFinanceExtractionExclusionsMatchSchemas() throws Exception {
+    void everyReportAndFinanceReadIsGuarded() throws Exception {
         var scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter(new AssignableTypeFilter(ToolExecutor.class));
-        Map<String, String> state = new TreeMap<>();
+        int reads = 0;
         for (String pkg : List.of("com.cretas.aims.ai.tool.impl.report", "com.cretas.aims.ai.tool.impl.finance")) {
             for (var definition : scanner.findCandidateComponents(pkg)) {
                 Class<?> type = Class.forName(definition.getBeanClassName());
@@ -172,25 +138,18 @@ class FinanceReportConditionGuardContractTest {
                 constructor.setAccessible(true);
                 ToolExecutor tool = (ToolExecutor) constructor.newInstance();
                 if (tool.getAccessMode() != ToolExecutor.AccessMode.READ) continue;
-                String name = type.getSimpleName();
-                var schema = tool.getParametersSchema();
-                if (schema != null && schema.get("properties") instanceof Map<?, ?> props
-                        && props.containsKey("otherFilter")) continue;
-                boolean asks = guarded(tool) || (schema != null &&
-                        (Boolean.TRUE.equals(schema.get(ToolDispatchService.EXTRACT_OPTIONAL_FLAG))
-                        || (schema.get("required") instanceof java.util.Collection<?> keys && !keys.isEmpty())));
-                if (!asks) state.put(name, NO_EXTRACTION);
+                assertThat(guarded(tool)).as(type.getName()).isTrue();
+                reads++;
             }
         }
-        assertThat(NOT_ASKED).hasSize(28);
-        assertThat(state).containsExactlyInAnyOrderEntriesOf(NOT_ASKED);
+        assertThat(reads).isGreaterThanOrEqualTo(28);
         for (var report : reports()) {
             assertThat(guarded(report.tool())).as(report.code()).isTrue();
             assertThat(report.tool().getParametersSchema().get(ToolDispatchService.EXTRACT_OPTIONAL_FLAG)).isEqualTo(true);
         }
     }
 
-    private record Statement(ToolExecutor tool, String name, String subject, String input) {
+    record Statement(ToolExecutor tool, String name, String subject, String input) {
         String code() {
             return tool.getToolName().toUpperCase(java.util.Locale.ROOT);
         }

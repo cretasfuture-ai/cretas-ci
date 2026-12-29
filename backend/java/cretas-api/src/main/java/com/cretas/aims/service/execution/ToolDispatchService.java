@@ -120,11 +120,31 @@ public class ToolDispatchService {
     /** 读工具新路径上没能判出「有没有本工具表达不了的条件」时的回答: 不执行查询 (失败即关)。 */
     static final String UNSUPPORTED_CHECK_UNAVAILABLE =
             "暂时没能确认这句话里的筛选条件本查询是否都支持，没有执行查询。请稍后再试。";
-    private static final java.util.Set<String> GUARDED_OPTIONAL_TOOLS = java.util.Set.of(
-            "quality_stats_query", "report_production", "material_low_stock_alert", "production_progress_dashboard",
-            "production_plan_open_list", "report_kpi",
-            "income_statement_query", "balance_sheet_query", "cashflow_statement_query",
-            "report_sales", "report_finance", "report_inventory");
+    private static final java.util.Set<String> GUARDED_DOMAINS = java.util.Set.of(
+            "report", "finance", "margin", "statement", "amount", "stats");
+
+    private static final java.util.Set<String> OTHER_GUARDED_READS = java.util.Set.of(
+            "material_low_stock_alert", "production_progress_dashboard", "production_plan_open_list", "balance_sheet_query");
+    private static final java.util.regex.Pattern READ_METRIC_PERMISSION = java.util.regex.Pattern.compile(
+            "(?:^|[:_])(amount|stats):(read|read_write|view)$");
+
+    // Use declarations only, never words from the user's question. A finance:read alternative
+    // alone also admits unrelated operational lists (e.g. pending shipments).
+    static boolean guardsOptionalConditions(ToolExecutor tool) {
+        if (tool.getAccessMode() != ToolExecutor.AccessMode.READ) return false;
+        String name = tool.getToolName();
+        if (name == null) return false;
+        if (OTHER_GUARDED_READS.contains(name)) return true;
+        String pkg = org.springframework.util.ClassUtils.getUserClass(tool).getPackageName();
+        if (GUARDED_DOMAINS.contains(pkg.substring(pkg.lastIndexOf('.') + 1))
+                || tool.getDomainTags().stream().anyMatch(GUARDED_DOMAINS::contains)) return true;
+        for (String part : name.split("_")) {
+            if (GUARDED_DOMAINS.contains(part)) return true;
+        }
+        return java.util.stream.Stream.concat(tool.getRequiredPermissions().stream(),
+                        tool.getAlsoRequiredPermissions().stream())
+                .anyMatch(code -> READ_METRIC_PERMISSION.matcher(code).find());
+    }
 
     // Extraction-only when the business schema has no week field. Never make a numbered
     // week look like the relative period "week" by extending the executable enum.
@@ -1086,7 +1106,7 @@ public class ToolDispatchService {
                     && ((com.cretas.aims.ai.tool.impl.workdesk.PriceHistoryQueryTool) tool).callerMayViewPurchasePrices(
                             factoryId, TrustedExecutionContext.principal(factoryId, userId, userRole));
             if (modelSuppliedArguments && (!priceHistoryByModel || priceHistoryVisible)
-                    && (GUARDED_OPTIONAL_TOOLS.contains(tool.getToolName()) // 不受旧开关 ai.read.unsupported-conditions.enabled 影响
+                    && (guardsOptionalConditions(tool) // 不受旧开关 ai.read.unsupported-conditions.enabled 影响
                     || ReadToolPathCatalog.CONDITION_CHECKED.contains(tool.getToolName()))) {
                 List<String> unsupported = unsupportedConditionsForModelFilledRead(
                         factoryId, userInputToUse, tool, params);
@@ -1095,7 +1115,7 @@ public class ToolDispatchService {
                     return readTurnRefusal(intent, "NEED_MORE_INFO", UNSUPPORTED_CHECK_UNAVAILABLE);
                 }
                 if (!unsupported.isEmpty()) {
-                    log.info("read_unsupported_condition tool={} conditions={}", tool.getToolName(), unsupported);
+                    log.info("read_unsupported_condition tool={} conditionCount={}", tool.getToolName(), unsupported.size());
                     return unsupportedReadFilter(intent, unsupported);
                 }
             }
@@ -1135,7 +1155,7 @@ public class ToolDispatchService {
             if ("production_progress_dashboard".equals(tool.getToolName()) && params.containsKey(TimeRangeFilter.SAID)
                     && params.containsKey("date")) llmExtractedParams.remove("date");
             boolean guardUnsupported = unsupportedConditionsEnabled && readTurn
-                    && GUARDED_OPTIONAL_TOOLS.contains(tool.getToolName());
+                    && guardsOptionalConditions(tool);
             Object extractedUnsupported = guardUnsupported ? llmExtractedParams.remove(UNSUPPORTED_CONDITIONS) : null;
             if (!llmExtractedParams.isEmpty() && (isFollowUpConfirmation(request)
                     || "material_batch_query".equals(tool.getToolName())
@@ -1169,7 +1189,7 @@ public class ToolDispatchService {
             if (guardUnsupported) {
                 List<String> unsupported = remainingUnsupportedConditions(extractedUnsupported, parametersSchema, params, factoryNowOrServer(factoryId));
                 if (!unsupported.isEmpty()) {
-                    log.info("read_unsupported_condition tool={} conditions={}", tool.getToolName(), unsupported);
+                    log.info("read_unsupported_condition tool={} conditionCount={}", tool.getToolName(), unsupported.size());
                     return unsupportedReadFilter(intent, unsupported);
                 }
             }
@@ -1927,7 +1947,7 @@ public class ToolDispatchService {
                 }
                 Object unsupportedValue = llmExtractedParams.remove(UNSUPPORTED_CONDITIONS);
                 if (unsupportedConditionsEnabled && tool.getAccessMode() == ToolExecutor.AccessMode.READ
-                        && GUARDED_OPTIONAL_TOOLS.contains(tool.getToolName())) {
+                        && guardsOptionalConditions(tool)) {
                     Map<String, Object> candidate = new HashMap<>(params);
                     candidate.putAll(llmExtractedParams);
                     List<String> unsupported = remainingUnsupportedConditions(unsupportedValue, tool.getParametersSchema(), candidate, factoryNowOrServer(factoryId));
@@ -3310,14 +3330,15 @@ public class ToolDispatchService {
         String probeOutcome = null;
         try {
             Map<String, Object> parametersSchema = schemaOverride == null ? tool.getParametersSchema() : schemaOverride;
-            boolean guardedOptional = tool.getToolName() != null && GUARDED_OPTIONAL_TOOLS.contains(tool.getToolName());
+            boolean guardedOptional = guardsOptionalConditions(tool);
             boolean extractionOnlyWeek = !ReadTurnParameters.properties(parametersSchema).containsKey("week");
             boolean checkWeek = schemaOverride == null && tool.getAccessMode() == ToolExecutor.AccessMode.READ
                     && (unsupportedConditionsEnabled || !guardedOptional)
                     && extractionOnlyWeek
                     && mayNeedWeekExtraction(target.orElse(userInput));
             if (structuredCustomer && !checkWeek) return extractedParams;
-            if (checkWeek && parametersSchema == null) parametersSchema = Map.of();
+            if ((checkWeek || (guardedOptional && unsupportedConditionsEnabled))
+                    && (parametersSchema == null || parametersSchema.isEmpty())) parametersSchema = Map.of("properties", Map.of());
             if (!checkWeek && (parametersSchema == null || parametersSchema.isEmpty())) {
                 if (strictMaterial) throw new MaterialParameterExtractionException();
                 if (strictCustomer) throw new CustomerParameterExtractionException();

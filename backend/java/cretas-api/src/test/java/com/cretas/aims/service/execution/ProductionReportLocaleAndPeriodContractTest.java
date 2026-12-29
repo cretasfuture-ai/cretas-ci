@@ -19,6 +19,8 @@ import com.cretas.aims.service.report.impl.ProductionReportServiceImpl;
 import com.cretas.aims.service.ReportService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
@@ -33,9 +35,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class ProductionReportLocaleAndPeriodContractTest {
@@ -54,9 +58,14 @@ class ProductionReportLocaleAndPeriodContractTest {
         assertThat(query.getPrimaryTimeRange().getEnd().toLocalDate()).isEqualTo(LocalDate.of(2026, 10, 31));
     }
 
-    @Test
-    void italianOctoberReportRunsDespiteSpuriousExtractedWeek() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"", "ottobre", "a ottobre", "linea 2"})
+    void italianOctoberReportChecksExtractedConditions(String condition) throws Exception {
         String input = "Quanto abbiamo prodotto a ottobre e quanti lotti abbiamo prodotto?";
+        boolean lineFilter = "linea 2".equals(condition);
+        if (lineFilter) input = "Quanto abbiamo prodotto a ottobre sulla linea 2?";
+        List<String> conditions = lineFilter ? List.of("ottobre", condition)
+                : condition.isEmpty() ? List.of() : List.of(condition);
         var h = new IntentRetest1124EntryContractTest().harness();
         try (var ignored = RequestLocaleContext.bind("it-IT")) {
             var mapper = new ObjectMapper().findAndRegisterModules();
@@ -77,19 +86,56 @@ class ProductionReportLocaleAndPeriodContractTest {
             when(h.llm.chatWithTools(anyString(), anyString(), anyList())).thenReturn(completion);
             when(h.llm.hasToolCalls(completion)).thenReturn(true);
             when(h.llm.getFirstToolCall(completion)).thenReturn(ToolCall.of("1", "extract_parameters",
-                    mapper.writeValueAsString(Map.of("week", "W41", "unsupportedConditions", List.of()))));
+                    mapper.writeValueAsString(Map.of("week", "W41", "unsupportedConditions", conditions))));
             var intent = h.intent("REPORT_PRODUCTION", "Production report", tool.getToolName(), ToolExecutor.AccessMode.READ);
             var request = IntentExecuteRequest.builder().userInput(input).build();
+            var query = preprocessor.preprocessRulesOnly(input, NOW);
+            if (lineFilter) {
+                // Exercise the guard after preprocessing has already bound October.
+                query.setPrimaryTimeRange(TimeNormalizationRules.TimeRange.of(
+                        start.atStartOfDay(), end.atTime(java.time.LocalTime.MAX)));
+            }
             var match = IntentMatchResult.builder().userInput(input).bestMatch(intent)
-                    .preprocessedQuery(preprocessor.preprocessRulesOnly(input, NOW)).build();
+                    .preprocessedQuery(query).build();
 
             var response = h.toolDispatch.executeWithTool(tool, actor.factoryId(), request, intent,
                     actor.id(), actor.role(), match);
 
-            assertThat(response.getStatus()).isEqualTo("SUCCESS");
             verify(h.llm).getFirstToolCall(completion);
-            verify(service).getProductionReport(actor.factoryId(), start, end);
+            verify(h.llm).chatWithTools(contains("2026-10-01~2026-10-31"),
+                    eq(match.getPreprocessedQuery().getFinalQuery()), anyList());
+            if (lineFilter) {
+                assertThat(response.getStatus()).isEqualTo("NEED_MORE_INFO");
+                assertThat(response.getMessage()).contains("linea 2").doesNotContain("ottobre");
+                verifyNoInteractions(service);
+            } else {
+                assertThat(response.getStatus()).isEqualTo("SUCCESS");
+                verify(service).getProductionReport(actor.factoryId(), start, end);
+            }
         }
+    }
+
+    @Test
+    void onlyEquivalentStandalonePeriodsAreCoveredByTheBoundRange() {
+        var schema = new ReportProductionTool().getParametersSchema();
+        var params = Map.of("startDate", "2026-10-01", "endDate", "2026-10-31",
+                TimeRangeFilter.SAID, "2026-10-01~2026-10-31");
+        var november = NOW.minusMonths(1);
+        List<String> remaining = ReflectionTestUtils.invokeMethod(ToolDispatchService.class,
+                "remainingUnsupportedConditions",
+                List.of("in ottobre", "October", "in October", "10月", "il mese scorso", "last month",
+                        "novembre", "ottobre sulla linea 2", "linea 2"), schema, params, november);
+        assertThat(remaining).containsExactly("novembre", "ottobre sulla linea 2", "linea 2");
+
+        List<String> conflictingRelative = ReflectionTestUtils.invokeMethod(ToolDispatchService.class,
+                "remainingUnsupportedConditions", List.of("last month"), schema, params, NOW);
+        assertThat(conflictingRelative).containsExactly("last month");
+
+        schema.put(TimeRangeFilter.MODE, "none");
+        assertThat(TimeRangeFilter.supported(schema)).isFalse();
+        List<String> unsupported = ReflectionTestUtils.invokeMethod(ToolDispatchService.class,
+                "remainingUnsupportedConditions", List.of("ottobre", "10月"), schema, params, NOW);
+        assertThat(unsupported).containsExactly("ottobre", "10月");
     }
 
     @Test

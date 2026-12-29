@@ -37,7 +37,7 @@ public class EquipmentListTool extends AbstractBusinessTool {
 
     @Override
     public String getDescription() {
-        return "查询设备列表。支持分页查询，返回设备基本信息、状态、类型等。" +
+        return "分页查询全厂设备台账，包括正常运行的设备，返回设备名称、状态、类型等。" +
                 "适用场景：查看所有设备、浏览设备清单、获取设备概览。";
     }
 

@@ -147,6 +147,17 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
                 Map<String, Object> batchData = asMap(com.cretas.aims.ai.tool.TimeRangeFilter.toolResultOf(resultData));
                 Map<String, Object> conditions = batchData == null ? null : asMap(batchData.get("queryConditions"));
                 String name = conditions == null ? null : getString(conditions, "materialName");
+                if (AiOutputLanguage.foreign(RequestLocaleContext.currentLanguage()) && batchData != null
+                        && batchData.get("totalElements") instanceof Number count && count.longValue() == 0
+                        && conditions != null && !conditions.isEmpty()) {
+                    var filters = new java.util.StringJoiner(", ");
+                    for (String field : List.of("materialName", "status", "batchNumber", "startDate", "endDate", "materialTypeId")) {
+                        if (conditions.get(field) == null) continue;
+                        String value = conditions.get(field).toString();
+                        filters.add(stock(field, "status".equals(field) ? formatMaterialStatus(value) : value));
+                    }
+                    if (filters.length() > 0) return stock("noMatch", filters.toString());
+                }
                 if (batchData != null && batchData.get("totalElements") instanceof Number total
                         && total.longValue() == 0 && name != null && !name.isBlank()) {
                     StringBuilder detail = new StringBuilder("没有找到名为 ").append(name);
@@ -456,6 +467,10 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         };
     }
 
+    private static String stock(String key, Object... args) {
+        return OutputMessages.render("ai-output", RequestLocaleContext.currentLanguage(), "stock." + key, args);
+    }
+
     private String formatMaterialList(Map<String, Object> data, boolean showPrices) {
         StringBuilder sb = new StringBuilder();
 
@@ -464,17 +479,17 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
 
         if (content == null || content.isEmpty()) {
             if (total != null && total > 0) {
-                return "当前页没有原料批次，符合条件的批次共 " + total + " 条。";
+                return stock("emptyPage", total);
             }
-            return "当前暂无原料批次记录。可通过「入库」录入新原料。";
+            return stock("empty");
         }
 
-        sb.append(String.format("查询到 %d 条原料记录：\n\n", total != null ? total : content.size()));
+        sb.append(stock("header", total != null ? total : content.size())).append("\n\n");
 
         int count = 0;
         for (Map<String, Object> item : content) {
             if (count >= 5) {
-                sb.append(String.format("\n... 还有 %d 条记录", content.size() - 5));
+                sb.append("\n").append(stock("more", content.size() - 5));
                 break;
             }
 
@@ -489,13 +504,13 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
             if (unit == null || unit.isBlank()) unit = getString(item, "unit");
             String status = formatMaterialStatus(getString(item, "status"));
             String quantityText = quantity != null
-                    ? (receiptOnly ? "入库数量 " : "账面数量 ") + QUANTITY_FORMATTER.format(quantity) + (unit != null ? unit : "")
-                    : "数量未提供";
+                    ? stock(receiptOnly ? "receipt" : "book") + " " + QUANTITY_FORMATTER.format(quantity) + (unit != null ? unit : "")
+                    : stock("missing");
 
             sb.append(String.format("%d. %s | %s | %s | %s",
                     ++count,
-                    batchNumber != null ? batchNumber : "无批号",
-                    materialName != null ? materialName : "未知原料",
+                    batchNumber != null ? batchNumber : stock("noBatch"),
+                    materialName != null ? materialName : stock("noName"),
                     quantityText,
                     status));
             if (showPrices) {
@@ -503,10 +518,10 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
                 BigDecimal totalPrice = getBigDecimal(item, "totalPrice");
                 if (totalPrice == null) totalPrice = getBigDecimal(item, "totalValue");
                 if (unitPrice != null) {
-                    sb.append(String.format(java.util.Locale.ROOT, " | 单价 ¥%,.2f", unitPrice));
+                    sb.append(String.format(java.util.Locale.ROOT, " | %s ¥%,.2f", stock("price"), unitPrice));
                 }
                 if (totalPrice != null) {
-                    sb.append(String.format(java.util.Locale.ROOT, " | 金额 ¥%,.2f", totalPrice));
+                    sb.append(String.format(java.util.Locale.ROOT, " | %s ¥%,.2f", stock("amount"), totalPrice));
                 }
             }
             sb.append("\n");
@@ -521,14 +536,12 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
      */
     private String withCurrentRemaining(IntentExecuteResponse response, String reply) {
         if (reply == null || response == null || !"MATERIAL_BATCH_QUERY".equals(response.getIntentCode())
-                || !"SUCCESS".equals(response.getStatus()) || reply.contains(CURRENT_REMAINING_LABEL)) {
+                || !"SUCCESS".equals(response.getStatus()) || reply.contains(stock("remaining"))) {
             return reply;
         }
         String line = currentRemainingLine(asMap(com.cretas.aims.ai.tool.TimeRangeFilter.toolResultOf(response.getResultData())));
         return line == null ? reply : reply.stripTrailing() + "\n\n" + line;
     }
-
-    private static final String CURRENT_REMAINING_LABEL = "当前剩余合计（不限入库日期";
 
     private String currentRemainingLine(Map<String, Object> data) {
         Map<String, Object> remaining = data == null ? null
@@ -536,33 +549,34 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         if (remaining == null) return null;
         Map<String, Object> conditions = asMap(data.get("queryConditions"));
         boolean usableOnly = Boolean.TRUE.equals(remaining.get("usableOnly"));
-        String label = usableOnly ? CURRENT_REMAINING_LABEL + "，只算可用批次）："
-                : conditions != null && conditions.get("status") != null
-                ? CURRENT_REMAINING_LABEL + "，状态同上）：" : CURRENT_REMAINING_LABEL + "）：";
+        boolean foreign = AiOutputLanguage.foreign(RequestLocaleContext.currentLanguage());
+        String label = stock("remaining") + stock(usableOnly ? "usable"
+                : conditions != null && conditions.get("status") != null ? "filtered" : "all");
         if (!Boolean.TRUE.equals(remaining.get("complete"))) {
-            return label + "暂时算不出，有批次没有账面数量或批次太多。";
+            return label + stock("incomplete");
         }
         long batches = remaining.get("batchCount") instanceof Number n ? n.longValue() : 0;
         List<Map<String, Object>> totals = getList(remaining, "byUnit");
         List<Map<String, Object>> excluded = getList(remaining, "excluded");
         StringBuilder line = new StringBuilder(label);
         if (batches == 0 || totals == null || totals.isEmpty()) {
-            line.append(usableOnly ? "0（没有可用批次）" : "0（没有任何批次）");
+            line.append(usableOnly ? stock("noneUsable") : stock("none"));
         } else {
-            line.append(quantitiesByUnit(totals)).append("（共 ").append(batches).append(" 批）");
+            line.append(quantitiesByUnit(totals)).append(stock("batches", batches));
         }
         if (!usableOnly) return line.toString();
         // 没说状态: 合计只算可用; 其它状态有量的逐类单列, 不并入合计也不藏
-        line.append("。已过期、质检中、已用完等其他状态不计入");
+        line.append(stock("excluded"));
         if (excluded != null && !excluded.isEmpty()) {
-            line.append("；另有");
+            line.append(stock("also"));
             for (int i = 0; i < excluded.size(); i++) {
-                if (i > 0) line.append("，");
-                line.append(getString(excluded.get(i), "label")).append(" ")
+                if (i > 0) line.append(foreign ? ", " : "，");
+                String status = getString(excluded.get(i), "label");
+                line.append(foreign ? formatMaterialStatus(status) : status).append(" ")
                         .append(quantitiesByUnit(getList(excluded.get(i), "byUnit")));
             }
         }
-        return line.append("。").toString();
+        return line.append(foreign ? "." : "。").toString();
     }
 
     /** 「32kg、4箱」; 没有单位的量不写成光秃秃的数, 标「单位未知」。 */
@@ -572,14 +586,24 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
             BigDecimal quantity = getBigDecimal(totals.get(i), "quantity");
             String unit = getString(totals.get(i), "unit");
             String amount = quantity == null ? "?" : QUANTITY_FORMATTER.format(quantity);
-            if (i > 0) text.append("、");
-            text.append(unit == null || unit.isBlank() ? "单位未知 " + amount : amount + unit);
+            if (i > 0) text.append(AiOutputLanguage.foreign(RequestLocaleContext.currentLanguage()) ? ", " : "、");
+            text.append(unit == null || unit.isBlank() ? stock("unknownUnit") + " " + amount : amount + unit);
         }
         return text.toString();
     }
 
     private String formatMaterialStatus(String status) {
-        if (status == null) return "未知";
+        if (status == null) return stock("unknown");
+        if (AiOutputLanguage.foreign(RequestLocaleContext.currentLanguage())) {
+            if ("客户自有".equals(status)) return stock("customer");
+            if ("状态未知".equals(status)) return stock("unknown");
+            for (MaterialBatchStatus value : MaterialBatchStatus.values()) {
+                if (value.name().equalsIgnoreCase(status) || value.getDisplayName().equals(status)) {
+                    return stock(value.name());
+                }
+            }
+            return status;
+        }
         try {
             return MaterialBatchStatus.valueOf(status.toUpperCase(java.util.Locale.ROOT)).getDisplayName();
         } catch (IllegalArgumentException e) {
@@ -1120,7 +1144,7 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
 
         BigDecimal totalValue = getBigDecimal(data, "totalValue");
         if (totalValue != null) {
-            sb.append("库存总价值: ¥").append(AMOUNT_FORMATTER.format(totalValue));
+            sb.append(stock("value", AMOUNT_FORMATTER.format(totalValue)));
             hasMetrics = true;
         }
 
@@ -1128,7 +1152,7 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         if (typeDist instanceof Map) {
             Map<?, ?> distMap = (Map<?, ?>) typeDist;
             if (hasMetrics) sb.append(" | ");
-            sb.append("材料种类: ").append(distMap.size()).append("种");
+            sb.append(stock("types", distMap.size()));
             hasMetrics = true;
         }
 
@@ -1136,13 +1160,13 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         if (lowStockObj instanceof List) {
             List<?> lowStockList = (List<?>) lowStockObj;
             if (!lowStockList.isEmpty()) {
-                sb.append("\n低库存预警: ").append(lowStockList.size()).append("项");
+                sb.append("\n").append(stock("low", lowStockList.size()));
                 hasMetrics = true;
             }
         } else {
             Integer lowStock = getInteger(data, "lowStockItems");
             if (lowStock != null && lowStock > 0) {
-                sb.append("\n低库存预警: ").append(lowStock).append("项");
+                sb.append("\n").append(stock("low", lowStock));
                 hasMetrics = true;
             }
         }
@@ -1151,17 +1175,17 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         Integer expired = getInteger(data, "expiredBatches");
         if ((expiring != null && expiring > 0) || (expired != null && expired > 0)) {
             sb.append("\n");
-            if (expiring != null && expiring > 0) sb.append("即将过期: ").append(expiring).append("批");
+            if (expiring != null && expiring > 0) sb.append(stock("expiring", expiring));
             if (expired != null && expired > 0) {
                 if (expiring != null && expiring > 0) sb.append(" | ");
-                sb.append("已过期: ").append(expired).append("批");
+                sb.append(stock("expired", expired));
             }
             hasMetrics = true;
         }
 
         Integer totalBatches = getInteger(data, "totalBatches");
         if (totalBatches != null) {
-            sb.append("\n原料批次总数: ").append(totalBatches);
+            sb.append("\n").append(stock("total", totalBatches));
             hasMetrics = true;
         }
 
@@ -1170,8 +1194,7 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         // (e.g. zero-value period like "本月入库总量" with no inbound), append入库/库存
         // guidance so the user gets a useful next-step instead of a 43-char stub.
         if (sb.length() < 80) {
-            sb.append("。提示: 如需查看本月入库明细/入库总量, 可进入库存管理模块按时段筛选;"
-                    + " 当前库存价值或种类为 0 时, 请确认入库单已审核且原料批次已正确登记。");
+            sb.append(stock("tip"));
         }
         return sb.toString();
     }

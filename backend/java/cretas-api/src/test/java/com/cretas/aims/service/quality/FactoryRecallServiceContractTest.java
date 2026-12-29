@@ -257,6 +257,28 @@ class FactoryRecallServiceContractTest {
     }
 
     @Test
+    void recallListLoadsDistinctBatchIdsOnceAndSkipsUnresolvedLinks() {
+        var events = List.of(101L, 102L, 103L).stream()
+                .<RecallEvent>map(id -> RecallEvent.builder().id(id).factoryId(FACTORY).build()).toList();
+        when(recallEventRepository.findByFactoryIdOrderByTriggerTimeDesc(eq(FACTORY), any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(events));
+        for (var event : events) {
+            BusinessLink link = new BusinessLink();
+            link.setTargetType("PRODUCTION_BATCH");
+            link.setTargetId(event.getId() == 102L ? "99" : BATCH_ID.toString());
+            when(linkArrayService.getOutboundLinks(FACTORY, "RECALL_EVENT", event.getId().toString()))
+                    .thenReturn(List.of(link));
+        }
+        when(productionBatchRepository.findByIdInAndFactoryId(Set.of(BATCH_ID, 99L), FACTORY))
+                .thenReturn(List.of(batch));
+
+        assertEquals(List.of(101L, 103L), service.list(FACTORY, null).stream()
+                .map(FactoryRecallDTO.RecallSummary::getId).toList());
+        verify(productionBatchRepository).findByIdInAndFactoryId(Set.of(BATCH_ID, 99L), FACTORY);
+        verify(productionBatchRepository, never()).findByIdAndFactoryId(any(), any());
+    }
+
+    @Test
     void getAndListDistinguishUnmatchedGoodsFromAnEmptyStockAndKeepTenantScope() {
         RecallEvent event = RecallEvent.builder().id(101L).factoryId(FACTORY)
                 .eventCode("RECALL-101").status("FROZEN").build();
@@ -272,6 +294,7 @@ class FactoryRecallServiceContractTest {
                 .thenReturn(Optional.empty());
 
         FactoryRecallDTO.RecallView detail = service.get(FACTORY, 101L);
+        when(productionBatchRepository.findByIdInAndFactoryId(Set.of(BATCH_ID), FACTORY)).thenReturn(List.of(batch));
         FactoryRecallDTO.RecallSummary row = service.list(FACTORY, BATCH_ID).get(0);
 
         assertEquals(FactoryRecallDTO.MatchStatus.UNMATCHED, detail.getTrace().status());
@@ -948,6 +971,8 @@ class FactoryRecallServiceContractTest {
 
         var trace = service.preview(FACTORY, BATCH_ID).getTrace();
         assertEquals(FactoryRecallDTO.MatchStatus.PARTIAL, trace.status());
+        assertEquals("trace.partial", trace.reasonCode());
+        assertEquals("仅部分成品批已确认，其余归属待核对", trace.reason());
         assertEquals(1, trace.transfer().possibleDocuments());
         assertEquals(List.of(candidate.getId(), source.getId()),
                 trace.finishedBatches().stream().map(FactoryRecallDTO.FinishedBatchTrace::id).toList());
@@ -1170,6 +1195,7 @@ class FactoryRecallServiceContractTest {
         link.setTargetType("PRODUCTION_BATCH");
         link.setTargetId(BATCH_ID.toString());
         when(linkArrayService.getInboundLinks(FACTORY, "PRODUCTION_BATCH", BATCH_ID.toString())).thenReturn(List.of(link));
+        when(productionBatchRepository.findByIdInAndFactoryId(Set.of(BATCH_ID), FACTORY)).thenReturn(List.of(batch));
         var lot = service.list(FACTORY, BATCH_ID).get(0).getTrace().finishedBatches().get(0);
         assertTrue(lot.shipments().isEmpty());
         assertEquals(FactoryRecallDTO.ShipmentCoverage.NOT_CHECKED, lot.shipmentCoverage());

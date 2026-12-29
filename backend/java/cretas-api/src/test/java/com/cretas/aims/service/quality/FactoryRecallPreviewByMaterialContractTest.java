@@ -132,7 +132,8 @@ class FactoryRecallPreviewByMaterialContractTest {
                 .rootType("MATERIAL_BATCH")
                 .rootId("MB-1")
                 .productionBatches(List.of(TraceabilityDTO.LineageNode.builder()
-                        .nodeType("PRODUCTION_BATCH").nodeId("10").batchNumber("PB-10").name("Product A").resolved(true).build()))
+                        .nodeType("PRODUCTION_BATCH").nodeId("10").batchNumber("PB-10").name("Product A").resolved(true).build(),
+                        TraceabilityDTO.LineageNode.builder().nodeType("PRODUCTION_BATCH").nodeId("11").resolved(false).build()))
                 .finishedBatches(List.of(TraceabilityDTO.LineageNode.builder()
                         .nodeType("FINISHED_BATCH").nodeId("FG-1").batchNumber("FG-001").name("Product A").resolved(true).build()))
                 .shipments(List.of(TraceabilityDTO.LineageNode.builder()
@@ -146,7 +147,7 @@ class FactoryRecallPreviewByMaterialContractTest {
         ProductionBatch pb = new ProductionBatch();
         pb.setId(10L);
         pb.setFactoryId(FACTORY);
-        when(productionBatchRepo.findByIdAndFactoryId(10L, FACTORY)).thenReturn(Optional.of(pb));
+        when(productionBatchRepo.findByIdInAndFactoryId(java.util.Set.of(10L, 11L), FACTORY)).thenReturn(List.of(pb));
         when(traceReader.read(FACTORY, pb, false)).thenReturn(new FactoryRecallDTO.TraceMatch(
                 MatchStatus.PARTIAL,
                 "shared",
@@ -163,7 +164,9 @@ class FactoryRecallPreviewByMaterialContractTest {
 
         assertThat(preview.getMaterialBatch().getBatchNumber()).isEqualTo("RM-001");
         assertThat(preview.getMaterialBatch().getOwnership()).isEqualTo("CUSTOMER_OWNED");
-        assertThat(preview.getProductionBatches()).hasSize(1);
+        assertThat(preview.getProductionBatches()).hasSize(2);
+        org.mockito.Mockito.verify(productionBatchRepo).findByIdInAndFactoryId(java.util.Set.of(10L, 11L), FACTORY);
+        org.mockito.Mockito.verifyNoMoreInteractions(productionBatchRepo);
         assertThat(preview.getFinishedBatches()).extracting(
                 FactoryRecallDTO.MaterialImpactedFinishedBatch::getBatchNumber,
                 FactoryRecallDTO.MaterialImpactedFinishedBatch::getBasis)

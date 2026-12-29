@@ -188,6 +188,8 @@ def role_line(role: Optional[str]) -> str:
 
 
 _ORDER_OPTION_DESCRIPTIONS = {
+    "EQUIPMENT_LIST": "只读设备台账：列出工厂现有设备、名称、类型与状态，涵盖正常运行的设备。",
+    "EQUIPMENT_MAINTENANCE": "只读维护排查：仅查看故障或维护中的设备，普通设备清单用设备台账。",
     "PURCHASE_ORDER_PERIOD_SUMMARY": "按下单月份或日期范围汇总未税采购金额，可同时返回单数。仅查单数选采购订单查询。",
     "ORDER_LIST": "列出或计数销售订单，可限定下单日期区间或筛选状态。",
     "ORDER_STATUS": "查询一笔指定销售订单的当前状态。",

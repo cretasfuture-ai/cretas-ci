@@ -259,31 +259,32 @@ public class FactoryRecallService {
                     .map(row -> parseLong(row.getId()))
                     .filter(Objects::nonNull)
                     .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+            Map<Long, ProductionBatch> batchesById = loadBatches(factoryId, pbIds);
             for (Long pbId : pbIds) {
-                productionBatchRepository.findByIdAndFactoryId(pbId, factoryId).ifPresent(pb -> {
-                    FactoryRecallDTO.TraceMatch trace = traceReader.read(factoryId, pb, false);
-                    for (FactoryRecallDTO.FinishedBatchTrace fg : nullSafe(trace.finishedBatches())) {
-                        String key = fg.id() != null ? fg.id() : "BN:" + fg.batchNumber();
-                        FactoryRecallDTO.MaterialImpactedFinishedBatch existing = finishedById.get(key);
-                        if (existing == null) {
-                            finishedById.put(key, FactoryRecallDTO.MaterialImpactedFinishedBatch.builder()
-                                    .id(fg.id())
-                                    .batchNumber(fg.batchNumber())
-                                    .productName(fg.productName())
-                                    .basis(fg.basis())
-                                    .reason(fg.reason())
-                                    .quantity(fg.remainingInventory())
-                                    .unit(fg.unit())
-                                    .resolved(Boolean.TRUE)
-                                    .build());
-                        } else if (materialPreviewBasisRank(fg.basis()) > materialPreviewBasisRank(existing.getBasis())) {
-                            existing.setBasis(fg.basis());
-                            if (fg.reason() != null) {
-                                existing.setReason(fg.reason());
-                            }
+                ProductionBatch pb = batchesById.get(pbId);
+                if (pb == null) continue;
+                FactoryRecallDTO.TraceMatch trace = traceReader.read(factoryId, pb, false);
+                for (FactoryRecallDTO.FinishedBatchTrace fg : nullSafe(trace.finishedBatches())) {
+                    String key = fg.id() != null ? fg.id() : "BN:" + fg.batchNumber();
+                    FactoryRecallDTO.MaterialImpactedFinishedBatch existing = finishedById.get(key);
+                    if (existing == null) {
+                        finishedById.put(key, FactoryRecallDTO.MaterialImpactedFinishedBatch.builder()
+                                .id(fg.id())
+                                .batchNumber(fg.batchNumber())
+                                .productName(fg.productName())
+                                .basis(fg.basis())
+                                .reason(fg.reason())
+                                .quantity(fg.remainingInventory())
+                                .unit(fg.unit())
+                                .resolved(Boolean.TRUE)
+                                .build());
+                    } else if (materialPreviewBasisRank(fg.basis()) > materialPreviewBasisRank(existing.getBasis())) {
+                        existing.setBasis(fg.basis());
+                        if (fg.reason() != null) {
+                            existing.setReason(fg.reason());
                         }
                     }
-                });
+                }
             }
         }
 
@@ -337,6 +338,12 @@ public class FactoryRecallService {
         };
     }
 
+    private Map<Long, ProductionBatch> loadBatches(String factoryId, Set<Long> ids) {
+        if (ids.isEmpty()) return Map.of();
+        return productionBatchRepository.findByIdInAndFactoryId(ids, factoryId).stream()
+                .collect(Collectors.toMap(ProductionBatch::getId, batch -> batch));
+    }
+
     @Transactional(readOnly = true)
     public List<FactoryRecallDTO.RecallSummary> list(String factoryId, Long batchId) {
         List<RecallEvent> events;
@@ -344,13 +351,26 @@ public class FactoryRecallService {
             events = eventsForBatch(factoryId, batchId);
         } else {
             events = recallEventRepository.findByFactoryIdOrderByTriggerTimeDesc(
-                    factoryId, Pageable.unpaged()).getContent().stream()
-                    .filter(event -> hasBatchLink(factoryId, event)).toList();
+                    factoryId, Pageable.unpaged()).getContent();
         }
+        Map<Long, List<Long>> links = new LinkedHashMap<>();
+        Set<Long> ids = new java.util.LinkedHashSet<>();
+        for (RecallEvent event : nullSafe(events)) {
+            List<Long> targets = nullSafe(linkArrayService.getOutboundLinks(
+                    factoryId, EVENT_OWNER, String.valueOf(event.getId()))).stream()
+                    .filter(link -> BATCH_TARGET.equals(link.getTargetType()))
+                    .map(link -> parseLong(link.getTargetId())).filter(Objects::nonNull).toList();
+            links.put(event.getId(), targets);
+            ids.addAll(targets);
+        }
+        Map<Long, ProductionBatch> batches = loadBatches(factoryId, ids);
         List<FactoryRecallDTO.RecallSummary> result = new ArrayList<>();
         Map<Long, FactoryRecallDTO.TraceMatch> traces = new LinkedHashMap<>();
         for (RecallEvent event : nullSafe(events)) {
-            ProductionBatch batch = batchForEvent(factoryId, event);
+            List<Long> targets = links.get(event.getId());
+            // Preserve the list filter (any valid link) and detail selection (first numeric target).
+            if (batchId == null && targets.stream().noneMatch(batches::containsKey)) continue;
+            ProductionBatch batch = targets.isEmpty() ? null : batches.get(targets.get(0));
             result.add(FactoryRecallDTO.RecallSummary.builder()
                     .id(event.getId())
                     .eventCode(event.getEventCode())

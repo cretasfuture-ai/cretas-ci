@@ -6,11 +6,15 @@ INSERT INTO ai_intent_configs (
     priority, description, tool_name, semantic_domain, semantic_action,
     semantic_object, business_type, is_active, created_at, updated_at
 )
-SELECT gen_random_uuid()::text, NULL, 'EQUIPMENT_LIST', '设备台账', 'EQUIPMENT', 'LOW',
-       1, '[]'::jsonb, NULL, 'equipment:read', '[]',
-       85, '分页查询工厂设备清单，包括正常运行的设备，列出名称、编号、类型和状态。',
-       'equipment_list', 'EQUIPMENT', 'QUERY', 'EQUIPMENT', 'FACTORY', TRUE, NOW(), NOW()
-WHERE NOT EXISTS (
-    SELECT 1 FROM ai_intent_configs WHERE factory_id IS NULL AND intent_code = 'EQUIPMENT_LIST'
+VALUES (
+    -- NULL factory_id can repeat under the composite key. Reuse any existing
+    -- global ID so the primary key also protects disabled or soft-deleted rows.
+    COALESCE((SELECT id FROM ai_intent_configs
+              WHERE factory_id IS NULL AND intent_code = 'EQUIPMENT_LIST' LIMIT 1),
+             'afab5496-3d7c-45fa-989a-e74189ba82bb'),
+    NULL, 'EQUIPMENT_LIST', '设备台账', 'EQUIPMENT', 'LOW',
+    1, '[]'::jsonb, NULL, 'equipment:read', '[]',
+    85, '分页查询工厂设备清单，包括正常运行的设备，列出名称、编号、类型和状态。',
+    'equipment_list', 'EQUIPMENT', 'QUERY', 'EQUIPMENT', 'FACTORY', TRUE, NOW(), NOW()
 )
 ON CONFLICT DO NOTHING;

@@ -59,16 +59,12 @@ public class ProductionBatchCountTool extends AbstractBusinessTool {
         var until = window.end().plusDays(1).atStartOfDay();
         long count = completed ? batches.countVisibleCompletedBatches(factoryId, from, until)
                 : batches.countVisibleCreatedBatches(factoryId, from, until);
-        if (completed) {
-            return buildSimpleResult(window.dates() + "按批次完工时间统计，共 " + count
-                    + " 个已完工生产批次。不含内部在制和软删批次。",
-                    Map.of("batchCount", count, "dateAxis", "endTime",
-                            "startDate", window.start().toString(), "endDate", window.end().toString()));
-        }
-        return buildSimpleResult(window.dates() + "按批次创建时间统计，共 " + count
-                + " 个生产批次。不含已取消、内部在制和软删批次。批次页全部列表包含已取消和内部在制批次。",
-                Map.of("batchCount", count, "dateAxis", "createdAt",
-                        "startDate", window.start().toString(), "endDate", window.end().toString()));
+        String message = com.cretas.aims.i18n.OutputMessages.render("ai-output",
+                com.cretas.aims.i18n.RequestLocaleContext.currentLanguage(),
+                completed ? "stock.count.completed" : "stock.count.created",
+                window.start().toString(), window.end().toString(), Long.toString(count));
+        return buildSimpleResult(message, Map.of("batchCount", count, "dateAxis", completed ? "endTime" : "createdAt",
+                "startDate", window.start().toString(), "endDate", window.end().toString()));
     }
 
     @Override

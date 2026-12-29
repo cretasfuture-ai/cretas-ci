@@ -36,8 +36,8 @@ public class EquipmentMaintenanceTool extends AbstractBusinessTool {
 
     @Override
     public String getDescription() {
-        return "查询工厂中需要维护的设备列表，包括状态为维护中或故障的设备。" +
-                "适用场景：设备维护检查、维护工单生成、设备巡检。";
+        return "仅排查维护中或故障的设备。全厂设备清单请查设备台账。" +
+                "适用场景：设备维护检查、故障排查。";
     }
 
     @Override

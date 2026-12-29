@@ -2198,21 +2198,26 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
             return "暂无匹配的设备信息。请核实设备名称或编号后重试。";
         }
 
-        StringBuilder sb = new StringBuilder(String.format("查询到 %d 台设备：\n\n", equipment.size()));
+        long total = data.get("totalElements") instanceof Number n ? n.longValue() : equipment.size();
+        StringBuilder sb = new StringBuilder(String.format("查询到 %d 台设备", total));
+        Integer page = getInteger(data, "currentPage");
+        Integer pages = getInteger(data, "totalPages");
+        if (page != null && pages != null && pages > 1) {
+            sb.append("，第 ").append(page).append("/").append(pages).append(" 页");
+        }
+        sb.append("：\n\n");
         int count = 0;
         for (Map<String, Object> eq : equipment) {
-            if (count >= 5) break;
             String name = getString(eq, "name");
             if (name == null) name = getString(eq, "equipmentName");
             String status = getString(eq, "status");
             String code = getString(eq, "equipmentCode");
             sb.append(String.format("%d. %s", ++count, name != null ? name : "未知设备"));
             if (code != null) sb.append(String.format(" (%s)", code));
+            String type = getString(eq, "type");
+            if (type != null && !type.isBlank()) sb.append(" | ").append(type);
             if (status != null) sb.append(String.format(" [%s]", translateEquipmentStatus(status)));
             sb.append("\n");
-        }
-        if (equipment.size() > 5) {
-            sb.append("... 还有 ").append(equipment.size() - 5).append(" 台");
         }
         return sb.toString();
     }

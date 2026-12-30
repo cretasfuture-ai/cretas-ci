@@ -192,7 +192,7 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "EQUIPMENT_MAINTENANCE": "只读维护排查：仅查看故障或维护中的设备，普通设备清单用设备台账。",
     "PURCHASE_ORDER_PERIOD_SUMMARY": "按下单月份或日期范围汇总未税采购金额，可同时返回单数。仅查单数选采购订单查询。",
     "ORDER_LIST": "列出或计数销售订单，可限定下单日期区间或筛选状态。",
-    "ORDER_STATUS": "仅查询一笔指定销售订单的进度，需要订单号。未指定单笔时用销售订单列表。",
+    "ORDER_STATUS": "仅查询一笔指定销售订单的当前状态，需要订单号。未指定单笔时用销售订单列表。",
     "SHIPMENT_STATS": "汇总实际出货记录，按出货日期统计件数、数量或金额。",
     # B275-ZH-INTENT-R2-1202: 线上 LAB 回放中描述过短或与近邻意图边界不清的几项, 只补边界, 不含任何句式规则。
     # 注意: Choice 选项和兜底选项文本都截 intent_text()[:60] (含「名称：」前缀), 所以边界必须写在前 50 字内。
@@ -218,7 +218,7 @@ _CHOICE_OPTION_DESCRIPTIONS = {
     "SCHEDULING_SET_DISABLED": "只用于停用生产自动排产，必须明确指定排产业务，不是通用功能开关。",
     "SCHEDULING_SET_MANUAL": "只用于把生产排产模式改为手动。",
     "UNSUPPORTED_CAPABILITY": "当前没有可执行功能，包括已退役的业务操作和系统开关。仅说明不支持。",
-    "REPORT_PRODUCTION": "只读统计任意期间生产批次数、总产量、每日产量。Production batches and output / lotti prodotti。",
+    "REPORT_PRODUCTION": "只读查看或统计报工产量报表、期间生产批次数、总产量和每日产量。写入用完成工序。batches/kg, lotti/kg",
     "PRODUCTION_PROGRESS_DASHBOARD": "日生产总览，当日全厂生产概况、批次和完工情况。",
     "REPORT_DASHBOARD_OVERVIEW": "管理层经营面板，多部门综合概览。",
 }

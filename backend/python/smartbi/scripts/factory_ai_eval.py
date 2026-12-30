@@ -42,7 +42,8 @@ CASES: List[Dict[str, Any]] = [
     # 两者都是正确答案 — 只锁全局禁词 (查询成功/没有获得可展示 等占位符)
     {"q": "整体毛利率是多少", "contains": []},
     # 2026-07-24 修: legacy hasPermission=false 误拒全员 → 修后正常出数据
-    {"q": "原材料库存还剩多少", "contains": [], "excludes": []},
+    {"q": "原材料库存还剩多少", "contains": [], "excludes": [],
+     "intents": ["MATERIAL_BATCH_QUERY"], "page": "原料", "unfiltered": True},
     # 2026-07-24 修: 考勤只回"查询成功"四字 → 修后有汇总数字
     {"q": "员工出勤情况", "contains": ["考勤统计"]},
     # 2026-07-24 修: 退货误路由到销售订单列表 → 新建 RETURN_ORDER_LIST 意图
@@ -97,6 +98,13 @@ def _read_problems(case: Dict[str, Any], data: Dict[str, Any]) -> List[str]:
             total, content = page.get("totalElements"), page["content"]
             if type(total) is not int or total < len(content) or total < 0 or (total > 0 and not content):
                 problems.append(f"{case['page']}分页计数与数据不一致")
+            if case.get("unfiltered"):
+                if page.get("queryConditions") != {}:
+                    problems.append("全量原料查询缺少筛选回执或错误附加了筛选条件")
+                if any(not isinstance(row, dict) or not row.get("batchNumber")
+                       or type(row.get("remainingQuantity")) not in (int, float)
+                       or not math.isfinite(row["remainingQuantity"]) for row in content):
+                    problems.append("原料记录缺少批号或有效余额")
     return problems
 
 

@@ -108,8 +108,13 @@ public class MaterialBatchQueryTool extends AbstractBusinessTool {
 
         Map<String, Object> properties = new HashMap<>();
 
-        properties.put("queryScope", Map.of("type", "string", "enum", List.of("ALL", "FILTERED"),
-                "description", "ALL only when the user explicitly asks for all or gives no condition; otherwise FILTERED"));
+        // Keep the schema order stable across JVM restarts for model extraction.
+        Map<String, Object> scope = new java.util.LinkedHashMap<>();
+        scope.put("type", "string");
+        scope.put("enum", List.of("ALL", "FILTERED"));
+        scope.put("description", "库存总览、未限定具体原料或批次等条件时用 ALL，省略 materialName。"
+                + "点名具体品种或限定范围时用 FILTERED，保留用户的实际筛选值。");
+        properties.put("queryScope", scope);
 
         // batchNumber: 批次号（可选）
         Map<String, Object> batchNumber = new HashMap<>();
@@ -126,7 +131,7 @@ public class MaterialBatchQueryTool extends AbstractBusinessTool {
         // materialName: 用户说的原料名 (2026-11-17 F006「现在牛前腱还有多少库存？」没按物料过滤, 回了全部 84 条)
         Map<String, Object> materialName = new HashMap<>();
         materialName.put("type", "string");
-        materialName.put("description", "原料名称（包括含编码或连字符的完整原料名；用户说了哪种原料就填它，不要当作批次号；按本厂原料主数据解析后筛选）");
+        materialName.put("description", "仅 FILTERED 时提取用户点名的具体品种，保留完整名称、编码和连字符，未知品种也保留。原材料、库存、批次等业务对象的泛称不是品名，不填此字段。");
         properties.put("materialName", materialName);
 
         // status: 状态（可选）
@@ -164,8 +169,12 @@ public class MaterialBatchQueryTool extends AbstractBusinessTool {
         endDate.put("format", "date");
         endDate.put("description", "入库日期结束（含），格式：YYYY-MM-DD");
         properties.put("endDate", endDate);
-        properties.put("topByValue", Map.of("type", "integer", "minimum", 1, "maximum", 50,
-                "description", "仅按原料当前库存金额从高到低排名时填写要看的种数，未指定种数默认 10。普通库存报表省略"));
+        Map<String, Object> ranking = new java.util.LinkedHashMap<>();
+        ranking.put("type", "integer");
+        ranking.put("minimum", 1);
+        ranking.put("maximum", 50);
+        ranking.put("description", "仅按原料当前库存金额从高到低排名时填写要看的种数，未指定种数默认 10。普通库存报表省略");
+        properties.put("topByValue", ranking);
 
         schema.put("properties", properties);
 

@@ -795,6 +795,8 @@ class DateFilterChatEntryContractTest {
             "一周内过期的原料|7|true",
             "查一下 7 天内到期的批次|7|false",
             "未来三天有哪些临期原料|3|false",
+            "最近有哪些原料快过期了？|7|true",
+            "近期有哪些原料将到期|7|false",
             "十天后有哪些原料到期|10|true"})
     void expiryQuestionPassesFutureWindowFromOriginalTextThroughDispatch(
             String question, int days, boolean recognitionBranch) throws Exception {
@@ -818,6 +820,24 @@ class DateFilterChatEntryContractTest {
                 .doesNotContain("超出范围", "昨日到期", "不能按时间筛选");
         assertThat(preprocessor.preprocessRulesOnly(days + " 天内已发货的订单").getPrimaryTimeRange()
                 .getEnd().toLocalDate()).isEqualTo(today);
+    }
+
+    @Test
+    void emptyExpiryNamesTheActualWindowAndExplicitLookbacksStayHistorical() throws Exception {
+        LocalDate today = LocalDate.now();
+        MaterialBatchService service = mock(MaterialBatchService.class);
+        MaterialExpiringAlertTool tool = withMapper(new MaterialExpiringAlertTool());
+        ReflectionTestUtils.setField(tool, "materialBatchService", service);
+        var response = run(tool, "MATERIAL_EXPIRING_ALERT", "MATERIAL",
+                "最近有哪些原料快过期了？", false, "factory_super_admin");
+        assertThat(new ResultFormatterServiceImpl().format(response))
+                .contains("到期日范围", today + " 至 " + today.plusDays(7), "没有即将过期");
+        verify(service).getExpiringBatches(F, 7);
+        var explicit = preprocessor.preprocessRulesOnly("最近7天入库的原料").getPrimaryTimeRange();
+        assertThat(explicit.isImplicitRecency()).isFalse();
+        assertThat(explicit.getStart().toLocalDate()).isEqualTo(today.minusDays(6));
+        assertThat(preprocessor.preprocessRulesOnly("最近的退货").getPrimaryTimeRange()
+                .getStart().toLocalDate()).isEqualTo(today.minusDays(6));
     }
 
     @Test

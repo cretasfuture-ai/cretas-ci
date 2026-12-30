@@ -1025,6 +1025,13 @@ public class ToolDispatchService {
                     TimeNormalizationRules.TimeRange timeRange;
                     try {
                         timeRange = factoryLocalTimeRange(pq, request.getUserInput(), factoryId);
+                        // An upcoming expiry alert looks forward. Preserve explicit dates and counted intervals.
+                        if (tool instanceof MaterialExpiringAlertTool && timeRange != null
+                                && timeRange.isImplicitRecency() && pq.getExtractedTimeRanges() != null
+                                && pq.getExtractedTimeRanges().size() == 1
+                                && blank(params.get("startDate")) && blank(params.get("endDate"))) {
+                            timeRange = MaterialExpiringAlertTool.defaultExpiryWindow(factoryToday);
+                        }
                     } catch (java.time.DateTimeException invalidFactoryZone) {
                         return readTurnRefusal(intent, "FAILED", FACTORY_ZONE_INVALID);
                     }

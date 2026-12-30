@@ -92,4 +92,19 @@ class FactoryCatalogDispatchBoundaryContractTest {
         assertThat(response.getConfirmableAction()).isNull();
         verifyNoInteractions(tokens, allocation);
     }
+    @Test
+    void rankingLimitAndPageSizeCannotCompeteForTheSameNumber() {
+        var tool = new com.cretas.aims.ai.tool.impl.material.MaterialBatchQueryTool();
+        var raw = new HashMap<String, Object>(Map.of("topByValue", 3, "size", 3, "page", 1));
+        ToolDispatchService.removeRankingPagination(raw);
+        var schema = tool.getParametersSchema();
+        var grounded = LlmParameterGrounding.ground(raw, Map.of(), "按库存货值算，排名前三的物料", schema, null);
+        assertThat(grounded.accepted()).containsOnly(entry("topByValue", 3));
+        assertThat(LlmParameterGrounding.ground(raw, Map.of(), "排名前五", schema, null).dropped())
+                .containsKey("topByValue");
+        var page = new HashMap<String, Object>(Map.of("size", 3, "page", 1));
+        ToolDispatchService.removeRankingPagination(page);
+        assertThat(page).containsEntry("page", 1).containsEntry("size", 3);
+    }
+
 }

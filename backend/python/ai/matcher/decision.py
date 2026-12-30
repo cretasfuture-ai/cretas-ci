@@ -219,8 +219,8 @@ _CHOICE_OPTION_DESCRIPTIONS = {
     "SCHEDULING_SET_MANUAL": "只用于把生产排产模式改为手动。",
     "UNSUPPORTED_CAPABILITY": "当前没有可执行功能，包括已退役的业务操作和系统开关。仅说明不支持。",
     "REPORT_PRODUCTION": "只读统计任意期间生产批次数、总产量、每日产量。Production batches and output / lotti prodotti。",
-    "PRODUCTION_PROGRESS_DASHBOARD": "查看今日全厂生产情况、各批次进度和完工状态。历史日期的产量汇总用生产报表。",
-    "REPORT_DASHBOARD_OVERVIEW": "全厂经营综合看板，汇集销售、库存、生产等多个领域。单看生产用生产进度看板。",
+    "PRODUCTION_PROGRESS_DASHBOARD": "日生产总览，当日全厂生产概况、批次和完工情况。",
+    "REPORT_DASHBOARD_OVERVIEW": "管理层经营面板，多部门综合概览。",
 }
 
 

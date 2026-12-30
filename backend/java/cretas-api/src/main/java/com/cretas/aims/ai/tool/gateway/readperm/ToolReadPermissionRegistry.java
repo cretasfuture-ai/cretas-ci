@@ -142,6 +142,7 @@ public final class ToolReadPermissionRegistry {
      * 字段级声明。键 = 工具名。B365: report_finance 含应收/应付/预收、收入、成本 (见 ReportFinanceTool 注释)。
      */
     static final Map<String, Set<SensitiveField>> FIELD_DECLARATIONS = Map.ofEntries(
+            Map.entry("material_batch_query", EnumSet.of(SensitiveField.AMOUNT, SensitiveField.UNIT_PRICE)),
             Map.entry("report_finance", EnumSet.of(SensitiveField.RECEIVABLE, SensitiveField.AMOUNT, SensitiveField.COST)),
             Map.entry("finance_stats", EnumSet.of(SensitiveField.RECEIVABLE, SensitiveField.AMOUNT)),
             Map.entry("accounts_receivable_aging", EnumSet.of(SensitiveField.RECEIVABLE, SensitiveField.AMOUNT)),

@@ -1292,7 +1292,7 @@ public class ToolDispatchService {
                     && !"report_cost_trend_analysis".equals(tool.getToolName())
                     && !"report_finance_ratio".equals(tool.getToolName())
                     && !"report_sales_margin_summary".equals(tool.getToolName())
-                    && !"material_batch_query".equals(tool.getToolName())
+                    && !("material_batch_query".equals(tool.getToolName()) && params.containsKey("topByValue"))
                     && !"finance_roe".equals(tool.getToolName())
                     && !"finance_roa".equals(tool.getToolName())
                     && !"finance_dupont".equals(tool.getToolName())
@@ -1659,7 +1659,10 @@ public class ToolDispatchService {
             if ("SUCCESS".equals(response.getStatus()) && retryCount == 0 && !structuredDates && !llmExtractedParams.isEmpty()) {
                 try {
                     Map<String, Object> learnableParams = new HashMap<>(llmExtractedParams);
-                    if ("material_batch_query".equals(tool.getToolName())) learnableParams.remove("queryScope");
+                    if ("material_batch_query".equals(tool.getToolName())) {
+                        learnableParams.remove("queryScope");
+                        learnableParams.remove("topByValue");
+                    }
                     if (!learnableParams.isEmpty()) {
                         parameterExtractionLearningService.learnFromLLMExtraction(
                                 factoryId, intent.getIntentCode(), userInputToUse, learnableParams, requiredParams);
@@ -3526,6 +3529,7 @@ public class ToolDispatchService {
                                     && (userInput == null || !userInput.contains(id))) {
                                 raw.remove("materialTypeId");
                             }
+                            if (strictMaterial) removeRankingPagination(raw);
                             Object queryScope = strictMaterial ? raw.remove("queryScope") : null;
                             if (queryScope != null && !List.of("ALL", "FILTERED").contains(queryScope)) {
                                 throw new MaterialParameterExtractionException();
@@ -3564,7 +3568,8 @@ public class ToolDispatchService {
                             LlmParameterGrounding.Result grounded = LlmParameterGrounding.ground(
                                     raw, existingParams, userInput, parametersSchema,
                                     entityScope(factoryId, tool));
-                            if (strictMaterial && grounded.dropped().containsKey("materialName")) {
+                            if (strictMaterial && (grounded.dropped().containsKey("materialName")
+                                    || grounded.dropped().containsKey("topByValue"))) {
                                 throw new MaterialParameterExtractionException();
                             }
                             // LlmParameterGrounding 不丢 keyword (自由文本直接放行), 这里自己核:
@@ -4136,4 +4141,13 @@ public class ToolDispatchService {
                 .executedAt(LocalDateTime.now())
                 .build();
     }
+    // A ranking has one limit. A generated page size must not consume the same
+    // number before the rank limit is checked against the user's actual input.
+    static void removeRankingPagination(Map<String, Object> extracted) {
+        if (extracted.containsKey("topByValue")) {
+            extracted.remove("page");
+            extracted.remove("size");
+        }
+    }
+
 }

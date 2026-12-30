@@ -80,6 +80,8 @@ def test_read_intent_outline_never_asks_to_create_or_execute(code):
 
 def test_confusable_pairs_point_at_each_other():
     d = decision._ORDER_OPTION_DESCRIPTIONS
+    expiry = decision._CHOICE_OPTION_DESCRIPTIONS["MATERIAL_EXPIRING_ALERT"]
+    assert "保质期" in expiry and "低库存预警" in expiry
     overview = decision._CHOICE_OPTION_DESCRIPTIONS["REPORT_INVENTORY"]
     assert "库存总价值" in overview and "批次明细" in overview
     assert "按品名" in d["MATERIAL_BATCH_QUERY"] and "包装材料" in d["MATERIAL_BATCH_QUERY"]

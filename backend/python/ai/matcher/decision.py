@@ -211,6 +211,7 @@ _CHOICE_OPTION_DESCRIPTIONS = {
     "REPORT_INVENTORY": "仅看全厂库存总价值、种类和库龄等综合指标；按物料查看存量、批次明细或货值排名用原料批次查询。",
     "MATERIAL_LOW_STOCK_ALERT": "库存预警清单，列出库存低于安全水平的原材料。",
     "STOCK_ALERT": "采购补货预警和建议，查看需采购的缺货物料。",
+    "MATERIAL_EXPIRING_ALERT": "仅按保质期查询将要到期的原料批次。库存预警清单用低库存预警。",
     "REPORT_SALES_MARGIN_SUMMARY": "汇总销售额、销售成本、整体毛利和毛利率，可按期间查询。",
     "SMART_INDICATOR_QUERY": "查询已配置的指定指标定义及数值，销售和毛利汇总用销售毛利报表。",
     "FACTORY_CONFIG_AGENT": "工厂配置向导，负责初始化或重设配置。项目未指明时由向导询问，不直接变更。",

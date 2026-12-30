@@ -36,6 +36,11 @@ public class MaterialExpiringAlertTool extends AbstractBusinessTool {
      */
     private static final int DEFAULT_WARNING_DAYS = 7;
 
+    public static TimeNormalizationRules.TimeRange defaultExpiryWindow(LocalDate today) {
+        return TimeNormalizationRules.TimeRange.of(today.atStartOfDay(),
+                today.plusDays(DEFAULT_WARNING_DAYS).atStartOfDay());
+    }
+
     private static final Pattern EXPIRY_WORDS = Pattern.compile("到期|过期|临期");
     private static final String COUNT = "([0-9０-９]{1,4}|[一二两三四五六七八九十]{1,3})";
     private static final Pattern FUTURE_WINDOW = Pattern.compile(

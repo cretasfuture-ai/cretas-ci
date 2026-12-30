@@ -2,8 +2,8 @@
  "version": 1,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "77e7e3bb33063e59465ddec9bcad427132b1539f",
- "fingerprint": "dcfc22c335d8b84bc99a5f7455bd753a801a73f8e8a453157bfd33e7a44e7ce6",
+ "source_head": "e99e62bffd11302b5f4313f754cb4baa1ab176e2",
+ "fingerprint": "54b5bfbf3c2a815778dfde3cc0adc0bcc021b312ccf3ac831fed9e01fe359898",
  "purpose": "Luna 与 Terra 各自独立依据本标准判断 NEED_CLARIFY；只读意图的参数来自 Java Tool 源码。老师一致仍只是银标。",
  "rules": [
   {
@@ -21,7 +21,7 @@
    "label": "NEED_CLARIFY",
    "rule": "候选里有两个以上功能都说得通、含义不同，state 也无法排除其中之一：先问用户要哪一个。",
    "source": [
-    "backend/python/ai/matcher/decision.py:537"
+    "backend/python/ai/matcher/decision.py:539"
    ],
    "brief": "两个以上候选都说得通、含义不同，state 也排除不了 → 问"
   },
@@ -39,7 +39,7 @@
    "label": "NEED_CLARIFY",
    "rule": "功能已经确定，但该功能 intents[*].must_ask 里的参数（必填且无默认值）在当前句和 state 里都拿不到：先问这个参数。只看 must_ask；defaults 和 optional 里的参数缺了不问。",
    "source": [
-    "backend/python/ai/matcher/decision.py:540",
+    "backend/python/ai/matcher/decision.py:542",
     "backend/python/ai/matcher/decision.py:137"
    ],
    "brief": "功能已定，但它的 must_ask 参数在句子和 state 里都没有 → 问；defaults/其余参数缺了不问"
@@ -76,7 +76,7 @@
    "label": "NEED_CLARIFY",
    "rule": "state.pending_fields 不为空（系统正在等用户回答这些字段），而当前句没有给出其中任何一个字段的值，只是含糊地催促或重复任务（如“这个先弄一下”“看一下”“帮我处理”），也没有换任务或取消：是 NEED_CLARIFY（继续追问该字段），不是 CHANGE_PARAM——CHANGE_PARAM 要求句子里真的有新参数值。",
    "source": [
-    "backend/python/ai/matcher/decision.py:538",
+    "backend/python/ai/matcher/decision.py:540",
     "scripts/finetune/distill_pipeline.py:33"
    ],
    "brief": "pending_fields 不为空，句子没给出其中任何字段的值，只是含糊催促/重复任务 → NEED_CLARIFY（不是 CHANGE_PARAM）"
@@ -107,7 +107,7 @@
      "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiredQueryTool.java:86"
     ],
     "MATERIAL_EXPIRING_ALERT": [
-     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiringAlertTool.java:61"
+     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiringAlertTool.java:66"
     ],
     "MATERIAL_DISPOSAL_RECOMMENDATION": [
      "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/MaterialDisposalRecommendationTool.java:69"
@@ -3412,7 +3412,7 @@
     },
     {
      "param": "topByValue",
-     "description": "仅按原料当前库存金额从高到低排名时填写要看的种数，未指定种数默认 10。普通库存报表省略",
+     "description": "按当前库存金额从高到低排名时填写种数，默认 10。全厂排名的查询范围为 ALL，普通库存查询省略此字段。",
      "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:177",
      "default": "见描述"
     }
@@ -3440,7 +3440,7 @@
     },
     {
      "param": "queryScope",
-     "description": "库存总览、未限定具体原料或批次等条件时用 ALL，省略原料品名。\"\n                + \"点名具体品种或限定范围时用 FILTERED，保留用户的实际筛选值。",
+     "description": "全厂原料总览和全厂库存金额排名用 ALL，省略原料品名。排名取前几种只限制结果数。\"\n                + \"指定品名、批号、状态、日期或其他筛选条件时用 FILTERED，保留实际筛选值。",
      "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:117"
     },
     {
@@ -3563,16 +3563,16 @@
     {
      "param": "warningDays",
      "description": "预警天数，查询多少天内即将过期的批次。默认为7天。",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiringAlertTool.java:74",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiringAlertTool.java:79",
      "default": "DEFAULT_WARNING_DAYS"
     }
    ],
    "optional": [],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiringAlertTool.java:61"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiringAlertTool.java:66"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiringAlertTool.java:86"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiringAlertTool.java:91"
    ],
    "confusions": [
     "C_EXPIRED_VS_EXPIRING"

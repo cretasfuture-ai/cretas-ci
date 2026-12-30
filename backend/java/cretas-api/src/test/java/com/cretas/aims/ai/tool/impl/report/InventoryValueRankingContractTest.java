@@ -47,10 +47,12 @@ class InventoryValueRankingContractTest {
             assertFalse(invoke(tool, Map.of("topByValue", invalid), context).toString().contains("ranking"));
         }
         invoke(tool, Map.of("topByValue", 1, "warehouseId", "W"), context);
+        invoke(tool, Map.of("topByValue", 3, "queryScope", "FILTERED"), context);
+        invoke(tool, Map.of("topByValue", 3, "queryScope", "ALL", "materialName", "A"), context);
         verifyNoInteractions(service);
         when(service.listStockSummary("F1")).thenReturn(List.of(row("A", "kg", "4"), row("A", "g", "7"),
                 row("B", "kg", "10"), row("C", "kg", "1"), row("D", "kg", "100"), row("D", "g", null)));
-        var result = invoke(tool, params, context);
+        var result = invoke(tool, Map.of("topByValue", 2, "queryScope", "ALL"), context);
         var data = (Map<?, ?>) result.get("data");
         assertEquals(1, data.get("unpricedCount"));
         assertEquals(List.of(Map.of("materialName", "A", "materialTypeId", "A", "totalValue", new BigDecimal("11.00")),

@@ -200,16 +200,18 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "REPORT_EFFICIENCY": "某一时段（昨天、本周）的效率报表；跨时期对比用效率对比。",
     "SHIPMENT_CREATE": "新建发货单：登记客户、产品、数量；按订单确认发货用确认发货。",
     "SHIPMENT_CONFIRM_CREATE": "按销售订单确认发货并建发货单；说确认发货、按订单发货时选它。",
-    "MATERIAL_BATCH_QUERY": "按原料库存金额排名、查原料或批次还剩多少；能定位就直接查询即可。",
+    "MATERIAL_BATCH_QUERY": "按品名查原料或批次还剩多少（含包装材料）及库存金额排名。能定位就直接查询即可。",
+    "REPORT_FINISHED_GOODS_STOCK": "仅汇总全厂已制成产品的库存、可用及冻结数量，不支持按指定品名筛选。",
     # B883: WORK_PROCESS_TASK_COMPLETE 原描述含「报工」「产量」而 REPORT_PRODUCTION 未提及, 易把产量统计误判为写操作。
     "WORK_PROCESS_TASK_COMPLETE": "写入操作：登记、提交或完成工序任务报工；只查报工或产量统计用生产报表。",
 }
 
 # 仅注入 Choice / write_vs_read 的 intent_text(), 保持 _catalog_line() 的 shortlist 格式不变。
 _CHOICE_OPTION_DESCRIPTIONS = {
-    "REPORT_INVENTORY": "看库存总价值、种类及库龄。分原料的库存货值排名用原料批次查询。",
+    "REPORT_INVENTORY": "仅看全厂库存总价值、种类和库龄等综合指标；按物料查看存量、批次明细或货值排名用原料批次查询。",
     "MATERIAL_LOW_STOCK_ALERT": "库存预警清单，列出库存低于安全水平的原材料。",
     "STOCK_ALERT": "采购补货预警和建议，查看需采购的缺货物料。",
+    "MATERIAL_EXPIRING_ALERT": "仅按保质期查询将要到期的原料批次。库存预警清单用低库存预警。",
     "REPORT_SALES_MARGIN_SUMMARY": "汇总销售额、销售成本、整体毛利和毛利率，可按期间查询。",
     "SMART_INDICATOR_QUERY": "查询已配置的指定指标定义及数值，销售和毛利汇总用销售毛利报表。",
     "FACTORY_CONFIG_AGENT": "工厂配置向导，负责初始化或重设配置。项目未指明时由向导询问，不直接变更。",

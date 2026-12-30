@@ -194,6 +194,12 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
             // 按状态筛过却一条都没有: 点名筛选条件, 不走各意图「当前暂无 XX 记录」的模板 (那读起来像整个库是空的)
             String emptyFiltered = com.cretas.aims.ai.tool.StatusFilter.emptyFilteredReply(resultData);
             if (emptyFiltered != null) {
+                if ("MATERIAL_EXPIRING_ALERT".equals(intentCode)
+                        && com.cretas.aims.ai.tool.TimeRangeFilter.toolResultOf(resultData) instanceof Map<?, ?> expiry
+                        && !expiry.containsKey(com.cretas.aims.ai.tool.StatusFilter.APPLIED)) {
+                    String period = com.cretas.aims.ai.tool.TimeRangeFilter.appliedLabel(expiry);
+                    if (period != null) return "到期日范围 " + period + " 内没有即将过期的原材料批次。";
+                }
                 return emptyFiltered;
             }
             // 口径规则 8: 名字命中多个 (或 0 个) 时列出全部并标区分字段, 不走各意图模板 (模板会把列表吞成「查询成功」)

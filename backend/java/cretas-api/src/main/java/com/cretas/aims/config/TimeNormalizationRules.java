@@ -40,10 +40,17 @@ public class TimeNormalizationRules {
      * 时间范围类
      */
     @Data
-    @AllArgsConstructor(staticName = "of")
+    @AllArgsConstructor(access = lombok.AccessLevel.PRIVATE)
     public static class TimeRange {
         private LocalDateTime start;
         private LocalDateTime end;
+        // Preserve how the range was obtained. A vague default is not a user-specified lookback.
+        @com.fasterxml.jackson.annotation.JsonIgnore
+        private boolean implicitRecency;
+
+        public static TimeRange of(LocalDateTime start, LocalDateTime end) {
+            return new TimeRange(start, end, false);
+        }
 
         /**
          * 创建从指定时间到当前时间的范围
@@ -292,11 +299,11 @@ public class TimeNormalizationRules {
         );
         TIME_PATTERNS.put(
                 Pattern.compile("最近"),
-                (now, m) -> TimeRange.of(now.minusDays(6).with(LocalTime.MIN), now) // 含今天共 7 天
+                (now, m) -> new TimeRange(now.minusDays(6).with(LocalTime.MIN), now, true) // 含今天共 7 天
         );
         TIME_PATTERNS.put(
                 Pattern.compile("近期"),
-                (now, m) -> TimeRange.of(now.minusDays(13).with(LocalTime.MIN), now) // 含今天共 14 天
+                (now, m) -> new TimeRange(now.minusDays(13).with(LocalTime.MIN), now, true) // 含今天共 14 天
         );
         TIME_PATTERNS.put(
                 Pattern.compile("早上|上午"),

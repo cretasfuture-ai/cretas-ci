@@ -1025,6 +1025,13 @@ public class ToolDispatchService {
                     TimeNormalizationRules.TimeRange timeRange;
                     try {
                         timeRange = factoryLocalTimeRange(pq, request.getUserInput(), factoryId);
+                        // An upcoming expiry alert looks forward. Preserve explicit dates and counted intervals.
+                        if (tool instanceof MaterialExpiringAlertTool && timeRange != null
+                                && timeRange.isImplicitRecency() && pq.getExtractedTimeRanges() != null
+                                && pq.getExtractedTimeRanges().size() == 1
+                                && blank(params.get("startDate")) && blank(params.get("endDate"))) {
+                            timeRange = MaterialExpiringAlertTool.defaultExpiryWindow(factoryToday);
+                        }
                     } catch (java.time.DateTimeException invalidFactoryZone) {
                         return readTurnRefusal(intent, "FAILED", FACTORY_ZONE_INVALID);
                     }
@@ -1105,7 +1112,11 @@ public class ToolDispatchService {
             boolean priceHistoryVisible = priceHistoryByModel
                     && ((com.cretas.aims.ai.tool.impl.workdesk.PriceHistoryQueryTool) tool).callerMayViewPurchasePrices(
                             factoryId, TrustedExecutionContext.principal(factoryId, userId, userRole));
-            if (modelSuppliedArguments && (!priceHistoryByModel || priceHistoryVisible)
+            // Finished stock only supports an unfiltered overview. Require an explicit scope
+            // check even on the ordinary path so an extraction outage cannot widen the query.
+            boolean stockOverview = readTurn && unsupportedConditionsEnabled
+                    && "report_finished_goods_stock".equals(tool.getToolName());
+            if ((stockOverview || modelSuppliedArguments) && (!priceHistoryByModel || priceHistoryVisible)
                     && (guardsOptionalConditions(tool) // 不受旧开关 ai.read.unsupported-conditions.enabled 影响
                     || ReadToolPathCatalog.CONDITION_CHECKED.contains(tool.getToolName()))) {
                 List<String> unsupported = unsupportedConditionsForModelFilledRead(
@@ -1136,7 +1147,7 @@ public class ToolDispatchService {
                 boolean materialQuery = "material_batch_query".equals(tool.getToolName());
                 boolean previouslyBound = boundConfirmation || purchaseListReplay
                         || explicitLossWindow != null || datedBatch;
-                llmExtractedParams = modelSuppliedArguments || (!materialQuery && previouslyBound)
+                llmExtractedParams = modelSuppliedArguments || stockOverview || (!materialQuery && previouslyBound)
                         ? new HashMap<>()
                         : new HashMap<>(extractParametersWithLLM(factoryId, userInputToUse, tool, params));
             } catch (StrictParameterExtractionException failure) {

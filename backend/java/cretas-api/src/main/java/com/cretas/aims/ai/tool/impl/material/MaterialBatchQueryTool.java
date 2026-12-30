@@ -112,8 +112,8 @@ public class MaterialBatchQueryTool extends AbstractBusinessTool {
         Map<String, Object> scope = new java.util.LinkedHashMap<>();
         scope.put("type", "string");
         scope.put("enum", List.of("ALL", "FILTERED"));
-        scope.put("description", "库存总览、未限定具体原料或批次等条件时用 ALL，省略原料品名。"
-                + "点名具体品种或限定范围时用 FILTERED，保留用户的实际筛选值。");
+        scope.put("description", "全厂原料总览和全厂库存金额排名用 ALL，省略原料品名。排名取前几种只限制结果数。"
+                + "指定品名、批号、状态、日期或其他筛选条件时用 FILTERED，保留实际筛选值。");
         properties.put("queryScope", scope);
 
         // batchNumber: 批次号（可选）
@@ -173,7 +173,7 @@ public class MaterialBatchQueryTool extends AbstractBusinessTool {
         ranking.put("type", "integer");
         ranking.put("minimum", 1);
         ranking.put("maximum", 50);
-        ranking.put("description", "仅按原料当前库存金额从高到低排名时填写要看的种数，未指定种数默认 10。普通库存报表省略");
+        ranking.put("description", "按当前库存金额从高到低排名时填写种数，默认 10。全厂排名的查询范围为 ALL，普通库存查询省略此字段。");
         properties.put("topByValue", ranking);
 
         schema.put("properties", properties);

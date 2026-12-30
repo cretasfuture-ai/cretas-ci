@@ -145,6 +145,19 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         try {
             if ("MATERIAL_BATCH_QUERY".equals(intentCode) && "SUCCESS".equals(response.getStatus())) {
                 Map<String, Object> batchData = asMap(com.cretas.aims.ai.tool.TimeRangeFilter.toolResultOf(resultData));
+                // The ranking is an aggregate, not a page of batches. Only use the viewer's masked view.
+                if (batchData != null) {
+                    Map<String, Object> aggregate = batchData.get("data") instanceof Map<?, ?>
+                            ? asMap(batchData.get("data")) : batchData;
+                    if (Boolean.TRUE.equals(aggregate.get("valueQueryUnavailable"))) return response.getMessage();
+                    if (aggregate.get("ranking") instanceof List<?> rows) {
+                        if (!showMaterialPrices || rows.stream().anyMatch(row ->
+                                !(row instanceof Map<?, ?> item) || !(item.get("totalValue") instanceof Number))) {
+                            return "当前账号无权查看原料库存金额排名。";
+                        }
+                        return response.getMessage();
+                    }
+                }
                 Map<String, Object> conditions = batchData == null ? null : asMap(batchData.get("queryConditions"));
                 String name = conditions == null ? null : getString(conditions, "materialName");
                 if (AiOutputLanguage.foreign(RequestLocaleContext.currentLanguage()) && batchData != null

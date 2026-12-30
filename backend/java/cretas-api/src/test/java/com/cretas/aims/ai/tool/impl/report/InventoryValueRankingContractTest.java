@@ -43,7 +43,9 @@ class InventoryValueRankingContractTest {
         ReflectionTestUtils.setField(tool, "priceView", AiBiToolTestSupport.priceView(false));
         assertFalse(invoke(tool, params, context).toString().contains("ranking"));
         ReflectionTestUtils.setField(tool, "priceView", AiBiToolTestSupport.priceView(true));
-        invoke(tool, Map.of("topByValue", 51), context);
+        for (Object invalid : List.of(0, -1, 51, 4294967298L, 2.5, "lots")) {
+            assertFalse(invoke(tool, Map.of("topByValue", invalid), context).toString().contains("ranking"));
+        }
         invoke(tool, Map.of("topByValue", 1, "warehouseId", "W"), context);
         verifyNoInteractions(service);
         when(service.listStockSummary("F1")).thenReturn(List.of(row("A", "kg", "4"), row("A", "g", "7"),
@@ -53,5 +55,18 @@ class InventoryValueRankingContractTest {
         assertEquals(1, data.get("unpricedCount"));
         assertEquals(List.of(Map.of("materialName", "A", "materialTypeId", "A", "totalValue", new BigDecimal("11.00")),
                 Map.of("materialName", "B", "materialTypeId", "B", "totalValue", new BigDecimal("10.00"))), data.get("ranking"));
+        var formatter = new com.cretas.aims.service.impl.ResultFormatterServiceImpl();
+        for (boolean allowed : List.of(true, false)) {
+            var view = AiBiToolTestSupport.priceView(allowed);
+            when(view.showsSpec(any(), any())).thenReturn(allowed);
+            when(view.maskedViewFor(result, 8L)).thenReturn(result);
+            ReflectionTestUtils.setField(formatter, "priceView", view);
+            var response = com.cretas.aims.dto.ai.IntentExecuteResponse.builder()
+                    .intentCode("MATERIAL_BATCH_QUERY").intentCategory("MATERIAL").status("SUCCESS")
+                    .resultData(result).message((String) result.get("message")).build();
+            String answer = formatter.formatAndSet(response, 8L).getFormattedText();
+            assertEquals(allowed, answer.contains("¥11.00"));
+            assertFalse(answer.contains("暂无原料批次"));
+        }
     }
 }

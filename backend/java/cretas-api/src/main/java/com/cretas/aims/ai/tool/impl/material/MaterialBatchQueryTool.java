@@ -223,19 +223,24 @@ public class MaterialBatchQueryTool extends AbstractBusinessTool {
         String input = context.get("request") instanceof IntentExecuteRequest request
                 ? request.getUserInput() : getString(params, "originalUserInput", getString(params, "userInput"));
         if (params.containsKey("topByValue")) {
-            Integer limit = getInteger(params, "topByValue");
-            if (limit == null || limit < 1 || limit > 50 || "FILTERED".equals(params.get("queryScope"))
+            final int limit;
+            try {
+                limit = new BigDecimal(String.valueOf(params.get("topByValue"))).intValueExact();
+            } catch (ArithmeticException | NumberFormatException invalid) {
+                return buildSimpleResult("请指定 1 至 50 之间的整数作为原料排名数量。", Map.of("valueQueryUnavailable", true));
+            }
+            if (limit < 1 || limit > 50 || "FILTERED".equals(params.get("queryScope"))
                     || List.of("batchNumber", "materialTypeId", "materialName", "status", "warehouseId",
                             "startDate", "endDate", "supplierId").stream().anyMatch(k -> getString(params, k) != null)) {
-                return buildSimpleResult("库存金额排名仅支持当前全厂原料，范围为前 1 至 50 种。", Map.of());
+                return buildSimpleResult("库存金额排名仅支持当前全厂原料，范围为前 1 至 50 种。", Map.of("valueQueryUnavailable", true));
             }
             if (!replyShowsPriceSpec(context, PriceSensitive.PURCHASE_OR_FINANCE)
                     || !replyShowsAmount(context, "totalValue")) {
-                return buildSimpleResult("当前账号无权查看原料库存金额排名。", Map.of());
+                return buildSimpleResult("当前账号无权查看原料库存金额排名。", Map.of("valueQueryUnavailable", true));
             }
             return supplementAccess.visibleStock(factoryId, getUserId(context))
                     .map(rows -> valueRanking(rows, limit))
-                    .orElseGet(() -> buildSimpleResult("当前账号无权查看原料库存金额排名。", Map.of()));
+                    .orElseGet(() -> buildSimpleResult("当前账号无权查看原料库存金额排名。", Map.of("valueQueryUnavailable", true)));
         }
         // 解析分页参数
         Integer page = getInteger(params, "page", 1);

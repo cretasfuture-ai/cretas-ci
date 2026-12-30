@@ -223,6 +223,8 @@ class ProductionReportLocaleAndPeriodContractTest {
         Map<String, Object> report = service.getProductionReport(
                 "FOOD_0000_001", LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31));
         assertThat(report).containsEntry("totalBatches", 95).containsEntry("completedBatches", 95);
+        var empty = service.getProductionReport("F006", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31));
+        assertThat(empty).containsEntry("totalBatches", 0).containsEntry("completedBatches", 0);
     }
 
     @Test

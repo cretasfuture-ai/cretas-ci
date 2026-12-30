@@ -239,6 +239,31 @@ class FallbackWriteToJavaEntryContractTest {
         mvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
+    @org.junit.jupiter.api.Test
+    void onlyActiveAuthorizedHelpCanSupplementAnEmptyClarification() {
+        var help = AIIntentConfig.builder().intentCode("SYSTEM_HELP").intentName("系统帮助")
+                .isActive(true).toolName("system_help").build();
+        when(aiIntentService.getIntentByCode(F, "SYSTEM_HELP")).thenReturn(Optional.of(help));
+        var response = IntentExecuteResponse.builder().status("NEED_CLARIFICATION")
+                .suggestedActions(ClarificationCandidateService.rephraseOnly()).build();
+        when(aiIntentService.hasPermission("SYSTEM_HELP", "viewer")).thenReturn(false);
+        httpPipeline.offerHelpForEmptyClarification(response, F, USER, "viewer");
+        assertThat(response.getSuggestedActions()).hasSize(1);
+        when(aiIntentService.hasPermission("SYSTEM_HELP", "viewer")).thenReturn(true);
+        help.setIsActive(false);
+        httpPipeline.offerHelpForEmptyClarification(response, F, USER, "viewer");
+        assertThat(response.getSuggestedActions()).hasSize(1);
+        help.setIsActive(true);
+        response.setStatus("PERMISSION_DENIED");
+        httpPipeline.offerHelpForEmptyClarification(response, F, USER, "viewer");
+        assertThat(response.getSuggestedActions()).hasSize(1);
+        response.setStatus("NEED_CLARIFICATION");
+        httpPipeline.offerHelpForEmptyClarification(response, F, USER, "viewer");
+        assertThat(response.getSuggestedActions()).extracting(a -> a.getActionCode())
+                .containsExactly("REPHRASE", "SELECT_INTENT");
+        assertThat(response.getSuggestedActions().get(1).getParameters()).containsEntry("intentCode", "SYSTEM_HELP");
+    }
+
     /**
      * MockMvc.perform 只在 doFilter 正常返回后才还原 RequestContextHolder; 请求里抛异常时本测试的请求
      * (actor 1707) 会留在 surefire 共用线程上, 同一 JVM 后面的类 (经 trustedAsyncScope 绑身份) 会被

@@ -218,7 +218,8 @@ _CHOICE_OPTION_DESCRIPTIONS = {
     "SCHEDULING_SET_DISABLED": "只用于停用生产自动排产，必须明确指定排产业务，不是通用功能开关。",
     "SCHEDULING_SET_MANUAL": "只用于把生产排产模式改为手动。",
     "UNSUPPORTED_CAPABILITY": "当前没有可执行功能，包括已退役的业务操作和系统开关。仅说明不支持。",
-    "REPORT_PRODUCTION": "只读查询：查看或统计报工产量报表、日产量；提交报工写入用完成工序。",
+    "REPORT_PRODUCTION": "只读统计任意期间生产批次数、总产量、每日产量。Production batches and output / lotti prodotti。",
+    "PROCESSING_CAPACITY_TODAY": "仅看当天车间生产能力与计划完成进度，不适合按月份或历史日期汇总产量。",
 }
 
 

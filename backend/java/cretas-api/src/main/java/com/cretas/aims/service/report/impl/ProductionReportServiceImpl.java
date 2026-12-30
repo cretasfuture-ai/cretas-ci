@@ -160,12 +160,11 @@ public class ProductionReportServiceImpl implements ProductionReportService {
         if (productionBatchRepository != null) {
             long totalBatches = productionBatchRepository.countNonTrialFinishedBatchesBetweenDates(
                     factoryId, rangeStart, rangeEnd);
-            if (totalBatches > 0) {
-                long completedBatches = productionBatchRepository.countCompletedNonTrialFinishedBatchesBetweenDates(
-                        factoryId, rangeStart, rangeEnd);
-                report.put("totalBatches", (int) totalBatches);
-                report.put("completedBatches", (int) completedBatches);
-            }
+            long completedBatches = totalBatches == 0 ? 0
+                    : productionBatchRepository.countCompletedNonTrialFinishedBatchesBetweenDates(
+                            factoryId, rangeStart, rangeEnd);
+            report.put("totalBatches", (int) totalBatches);
+            report.put("completedBatches", (int) completedBatches);
         }
         // 成本统计
         BigDecimal totalCost = totalCostFor(factoryId, rangeStart, rangeEnd, report);

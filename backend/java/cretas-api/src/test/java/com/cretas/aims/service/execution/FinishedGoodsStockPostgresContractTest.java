@@ -312,6 +312,11 @@ class FinishedGoodsStockPostgresContractTest {
                 }
             }
             h.useRealDispatch();
+            // This fixture asks for a whole-factory overview, with no row filters.
+            org.mockito.Mockito.when(h.dispatchLlm.chatWithTools(org.mockito.ArgumentMatchers.anyString(),
+                    org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyList(),
+                    org.mockito.ArgumentMatchers.any())).thenReturn(
+                    UnsupportedConditionsEntryContractTest.scopeResponse("{\"unsupportedConditions\":[]}"));
             setField(h.toolDispatch,"toolRbacEnforcer",rbac);
             setField(h.toolDispatch,"toolPriceAdvice",advice);
             String question = "成品当前库存";

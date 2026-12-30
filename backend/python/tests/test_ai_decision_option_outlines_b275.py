@@ -11,7 +11,7 @@ import pytest
 from ai.matcher import decision
 
 B275_CODES = ["EFFICIENCY_COMPARISON", "REPORT_EFFICIENCY", "SHIPMENT_CREATE", "SHIPMENT_CONFIRM_CREATE",
-              "MATERIAL_BATCH_QUERY"]
+              "MATERIAL_BATCH_QUERY", "REPORT_FINISHED_GOODS_STOCK"]
 WRITE_CODES = {"SHIPMENT_CREATE", "SHIPMENT_CONFIRM_CREATE"}
 CATALOG = json.loads((Path(decision.__file__).resolve().parents[1] / "data" / "factory-intent-catalog.json")
                      .read_text(encoding="utf-8"))
@@ -43,6 +43,7 @@ BOUNDARY = {
     "SHIPMENT_CREATE": "按订单确认发货用确认发货",
     "SHIPMENT_CONFIRM_CREATE": "说确认发货、按订单发货时选它",
     "MATERIAL_BATCH_QUERY": "能定位就直接查询即可",
+    "REPORT_FINISHED_GOODS_STOCK": "不支持按指定品名筛选",
 }
 
 
@@ -79,6 +80,7 @@ def test_read_intent_outline_never_asks_to_create_or_execute(code):
 
 def test_confusable_pairs_point_at_each_other():
     d = decision._ORDER_OPTION_DESCRIPTIONS
+    assert "按品名" in d["MATERIAL_BATCH_QUERY"] and "包装材料" in d["MATERIAL_BATCH_QUERY"]
     assert "确认发货" in d["SHIPMENT_CREATE"] and "订单" in d["SHIPMENT_CONFIRM_CREATE"]
     assert "对比" in d["EFFICIENCY_COMPARISON"] and "对比" in d["REPORT_EFFICIENCY"]
 

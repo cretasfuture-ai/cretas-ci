@@ -200,7 +200,8 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "REPORT_EFFICIENCY": "某一时段（昨天、本周）的效率报表；跨时期对比用效率对比。",
     "SHIPMENT_CREATE": "新建发货单：登记客户、产品、数量；按订单确认发货用确认发货。",
     "SHIPMENT_CONFIRM_CREATE": "按销售订单确认发货并建发货单；说确认发货、按订单发货时选它。",
-    "MATERIAL_BATCH_QUERY": "按原料库存金额排名、查原料或批次还剩多少；能定位就直接查询即可。",
+    "MATERIAL_BATCH_QUERY": "按品名查原料或批次还剩多少（含包装材料）及库存金额排名。能定位就直接查询即可。",
+    "REPORT_FINISHED_GOODS_STOCK": "仅汇总全厂已制成产品的库存、可用及冻结数量，不支持按指定品名筛选。",
     # B883: WORK_PROCESS_TASK_COMPLETE 原描述含「报工」「产量」而 REPORT_PRODUCTION 未提及, 易把产量统计误判为写操作。
     "WORK_PROCESS_TASK_COMPLETE": "写入操作：登记、提交或完成工序任务报工；只查报工或产量统计用生产报表。",
 }

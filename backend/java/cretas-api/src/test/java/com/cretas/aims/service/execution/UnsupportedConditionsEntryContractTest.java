@@ -28,6 +28,46 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class UnsupportedConditionsEntryContractTest {
+    static ChatCompletionResponse scopeResponse(String args) {
+        var message = new ChatCompletionResponse.Message();
+        message.setToolCalls(List.of(ToolCall.of("scope", "extract_parameters", args)));
+        var choice = new ChatCompletionResponse.Choice();
+        choice.setMessage(message);
+        choice.setFinishReason("tool_calls");
+        var response = new ChatCompletionResponse();
+        response.setChoices(List.of(choice));
+        return response;
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"unavailable", "missing", "malformed", "filtered", "all"})
+    void finishedStockRequiresAnExplicitUnfilteredScope(String scenario) throws Exception {
+        var h = new IntentRetest1124EntryContractTest().harness();
+        ReflectionTestUtils.setField(h.toolDispatch, "dashScopeClient", h.llm);
+        var tool = mock(ToolExecutor.class);
+        when(tool.getToolName()).thenReturn("report_finished_goods_stock");
+        when(tool.getAccessMode()).thenReturn(ToolExecutor.AccessMode.READ);
+        when(tool.getParametersSchema()).thenReturn(Map.of("type", "object", "properties", Map.of()));
+        when(tool.execute(any(), anyMap())).thenReturn("{\"success\":true,\"data\":{\"marker\":\"ok\"}}");
+        var intent = h.intent("REPORT_FINISHED_GOODS_STOCK", "成品库存", tool.getToolName(), ToolExecutor.AccessMode.READ);
+        var call = when(h.llm.chatWithTools(anyString(), anyString(), anyList(), any()));
+        switch (scenario) {
+            case "unavailable" -> call.thenThrow(new IllegalStateException("503"));
+            case "missing" -> call.thenReturn(scopeResponse("{}"));
+            case "malformed" -> call.thenReturn(scopeResponse("{\"unsupportedConditions\":false}"));
+            case "filtered" -> call.thenReturn(scopeResponse("{\"unsupportedConditions\":[\"青豆\"]}"));
+            default -> call.thenReturn(scopeResponse("{\"unsupportedConditions\":[]}"));
+        }
+        boolean all = "all".equals(scenario);
+        var request = com.cretas.aims.dto.ai.IntentExecuteRequest.builder()
+                .userInput(all ? "成品库存总览" : "青豆还剩多少库存？").build();
+        var result = h.toolDispatch.executeWithTool(tool, "F006", request, intent, 42L, "viewer", null);
+        verify(h.llm).chatWithTools(anyString(), anyString(), anyList(), any());
+        verify(h.llm, never()).chatWithTools(anyString(), anyString(), anyList());
+        verify(tool, times(all ? 1 : 0)).execute(any(), anyMap());
+        assertThat(result.getStatus()).isEqualTo(all ? "SUCCESS" : "NEED_MORE_INFO");
+    }
+
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
     void requiredReadOutsideOptInNeverRefuses(boolean enabled) throws Exception {

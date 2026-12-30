@@ -39,7 +39,7 @@ public class ReportFinishedGoodsStockTool extends AbstractBusinessTool {
 
     @Override public String getToolName() { return "report_finished_goods_stock"; }
     @Override public String getDescription() {
-        return "查询当前成品库存的批次、货权、可用数量与待检或冻结数量。";
+        return "查询全厂当前成品库存的批次、货权、可用数量与待检或冻结数量。指定品名、物料或批号均为本工具不支持的筛选条件。";
     }
     @Override public AccessMode getAccessMode() { return AccessMode.READ; }
     @Override public Set<String> getRequiredPermissions() {

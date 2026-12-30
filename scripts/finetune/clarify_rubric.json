@@ -2,8 +2,8 @@
  "version": 1,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "a6e4f86e376994c67ed15f1940cf833523c1aca3",
- "fingerprint": "8aced44dd8785b66308623214cb58cec5af31cf52ecc03e0a5a31d64eedfc050",
+ "source_head": "77e7e3bb33063e59465ddec9bcad427132b1539f",
+ "fingerprint": "dcfc22c335d8b84bc99a5f7455bd753a801a73f8e8a453157bfd33e7a44e7ce6",
  "purpose": "Luna 与 Terra 各自独立依据本标准判断 NEED_CLARIFY；只读意图的参数来自 Java Tool 源码。老师一致仍只是银标。",
  "rules": [
   {
@@ -3440,7 +3440,7 @@
     },
     {
      "param": "queryScope",
-     "description": "库存总览、未限定具体原料或批次等条件时用 ALL，省略 materialName。\"\n                + \"点名具体品种或限定范围时用 FILTERED，保留用户的实际筛选值。",
+     "description": "库存总览、未限定具体原料或批次等条件时用 ALL，省略原料品名。\"\n                + \"点名具体品种或限定范围时用 FILTERED，保留用户的实际筛选值。",
      "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:117"
     },
     {

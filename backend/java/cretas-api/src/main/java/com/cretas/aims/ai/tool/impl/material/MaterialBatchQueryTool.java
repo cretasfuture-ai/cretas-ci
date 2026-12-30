@@ -112,7 +112,7 @@ public class MaterialBatchQueryTool extends AbstractBusinessTool {
         Map<String, Object> scope = new java.util.LinkedHashMap<>();
         scope.put("type", "string");
         scope.put("enum", List.of("ALL", "FILTERED"));
-        scope.put("description", "库存总览、未限定具体原料或批次等条件时用 ALL，省略 materialName。"
+        scope.put("description", "库存总览、未限定具体原料或批次等条件时用 ALL，省略原料品名。"
                 + "点名具体品种或限定范围时用 FILTERED，保留用户的实际筛选值。");
         properties.put("queryScope", scope);
 

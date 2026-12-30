@@ -4631,6 +4631,13 @@ def _glm_accounts():
             if account not in _DISABLED_ACCOUNTS and all((v or "").strip() for v in _provider_config(account))]
 
 
+def local_decision_logprobs():
+    """Only the verified local decision endpoint supports native token scores."""
+    from common.ai_level_context import configured_chain
+    return (not decision_cloud_enabled() and _LOCAL_PAIR == _LOCAL_QWEN4_PAIR
+            and _LOCAL_PAIR in _LOGPROB_VERIFIED and configured_chain("decision") is None)
+
+
 async def local_choice(state, choices, *, name, timeout):
     return await _typed_choice(state, choices, name, timeout, None)
 

@@ -1166,6 +1166,22 @@ public class ToolDispatchService {
                         && !(params.get(key) instanceof String s && s.isBlank()));
             }
             if (structuredDates) {
+                // The scope decision owns the filters. Ground a complete calendar
+                // interval in the factory year before accepting generated dates.
+                if (!boundConfirmation && !writeOperation && !purchaseListReplay) {
+                    try {
+                        var calendar = TimeRangeFilter.explicitCalendarRange(originalInput, factoryToday);
+                        if (calendar != null) {
+                            if (calendar.getStartDate().isAfter(calendar.getEndDate())) {
+                                return readTurnRefusal(intent, "NEED_MORE_INFO", com.cretas.aims.i18n.ChatReadMessages.text("period.invalid"));
+                            }
+                            params.put("startDate", calendar.getStartDate().toString());
+                            params.put("endDate", calendar.getEndDate().toString());
+                        }
+                    } catch (java.time.DateTimeException invalid) {
+                        return readTurnRefusal(intent, "NEED_MORE_INFO", com.cretas.aims.i18n.ChatReadMessages.text("period.invalid"));
+                    }
+                }
                 // Do not let an optional completion overwrite a bound model decision.
                 llmExtractedParams.keySet().removeIf(name -> params.get(name) != null);
                 Object from = llmExtractedParams.getOrDefault("startDate", params.get("startDate"));
@@ -1275,6 +1291,7 @@ public class ToolDispatchService {
                     && !"finance_stats".equals(tool.getToolName())
                     && !"report_cost_trend_analysis".equals(tool.getToolName())
                     && !"report_finance_ratio".equals(tool.getToolName())
+                    && !"report_sales_margin_summary".equals(tool.getToolName())
                     && !"finance_roe".equals(tool.getToolName())
                     && !"finance_roa".equals(tool.getToolName())
                     && !"finance_dupont".equals(tool.getToolName())

@@ -235,14 +235,21 @@ async def qwen_act(matcher, query: str, role: Optional[str], history, notes: str
                   '\n先判断是否必须澄清：即使是在继续上一轮、修改条件或准备写入确认，'
                   '若对象、操作或必填信息仍有无法由上下文确定的歧义，选 NEED_CLARIFY；'
                   '确认操作不替代澄清。若无需澄清，再选其他对话动作。')
-    from common.llm_router import decision_cloud_enabled
-    if not decision_cloud_enabled():
+    from common.llm_router import decision_cloud_enabled, local_decision_logprobs
+    if not decision_cloud_enabled() and not local_decision_logprobs():
         return await aliyun_act(query, role, history, notes, matcher.timeout_s)
     user = (f"{role_line(role)}\n{history_block(history)}用户说：{query}{notes}\n\n"
             f"问题：这句话在对话中是什么动作？{CLARIFY_RULES}\n选项：\n{opts}\n\n只输出一个选项字母。")
     payload = {'messages': [{'role': 'system', 'content': STRICT_SYSTEM}, {'role': 'user', 'content': user},
                             {'role': 'assistant', 'content': '答案：', 'partial': True}],
                'max_tokens': 1, 'logprobs': True, 'top_logprobs': 5}
+
+    if not decision_cloud_enabled():
+        payload['messages'].pop()  # Local chat templates start the assistant turn.
+        if not history:
+            payload['messages'][1]['content'] += (
+                '\n当前为首次提问，没有上一轮可沿用。业务对象明确的概况、列表、数量和汇总查询'
+                '都是新任务，未指定单据编号或可选筛选项无需追问。若操作意图、指代或必填项不清仍须澄清。')
 
     def has(body):
         return None if letter_probs(body, len(ACTS)) else 'no_option_letter_in_top_logprobs'

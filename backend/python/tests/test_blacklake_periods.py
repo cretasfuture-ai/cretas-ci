@@ -41,6 +41,40 @@ def period_analysis(raw, window, metadata=None):
     return describe_period(value,period)
 
 
+def test_period_reuses_identical_review_but_binds_current_alerts(source, monkeypatch):
+    import json
+    from smartbi.services import alert_local_ai as ai, alert_ai_coordination
+    monkeypatch.delenv('SMARTBI_LOCAL_ANALYST_ENABLED', raising=False)
+    monkeypatch.setattr(ai, '_cache', ai.OrderedDict())
+    monkeypatch.setattr(ai, 'provider_config', lambda: dict(transport='http', model='local', host='local'))
+    calls = []
+    def respond(infer, payload, *_):
+        facts = json.loads(payload['messages'][-1]['content'])['facts']
+        calls.append(len(facts))
+        return {'reviews': [dict(alertId=f['alertId'], check=f['allowedChecks'][0], priority='normal')
+                            for f in facts]}
+    monkeypatch.setattr(alert_ai_coordination, 'run', respond)
+    raw = dated(source)
+    window = parse_window('2026-11-01','2026-11-30',kind='custom')
+    def review_current(data, meta):
+        a = period_analysis(data, window, meta)
+        report = a['costAlerts']
+        asyncio.run(ai.enrich(report, analysis_context=a))
+        refs = {r['alertId'] for r in report['ai']['reviews']}
+        assert refs == {f['alertId'] for f in ai.facts_for(report)}
+        return report
+    first = review_current(raw, META)
+    recaptured = review_current(raw, dict(META, run_id='next'))
+    retimed = review_current(raw, dict(META, finished_at='2026-11-05T04:02:00Z'))
+    assert first['runId'] != recaptured['runId'] != retimed['runId']
+    assert len(calls) == 1 and retimed['ai']['cacheHit']
+    fix = copy.deepcopy(raw)
+    fix['stock_order'][0]['orderDetails'][0]['changedCostAmountSigned'] = -60
+    assert not review_current(fix, META)['ai']['cacheHit']
+    assert len(calls) == 2
+    assert ai.fingerprint({**first, 'scope': 'other'}) != ai.fingerprint(first)
+
+
 def test_completed_date_cohort_preserves_cross_day_material_and_full_task_wage(source):
     raw=dated(source)
     raw['project'].append({**raw['project'][0],'id':9,'projectCode':'P2','actualEndTime':'2026-11-04T00:00:00+08:00'})

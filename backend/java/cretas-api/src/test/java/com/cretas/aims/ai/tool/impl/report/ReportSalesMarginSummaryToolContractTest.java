@@ -104,6 +104,20 @@ class ReportSalesMarginSummaryToolContractTest {
     }
 
     @Test
+    void goldPrimaryEmptyWindowDoesNotFallThroughToOrders() throws Exception {
+        var sales = mock(com.cretas.aims.service.smartbi.SalesAnalysisService.class);
+        var gold = mock(com.cretas.aims.service.smartbi.GoldDashboardBuilder.class);
+        ReflectionTestUtils.setField(tool, "salesAnalysis", sales);
+        ReflectionTestUtils.setField(tool, "gold", gold);
+        when(sales.servesGoldPrimary("F1")).thenReturn(true);
+        when(gold.emptyPeriodNotice("F1", TODAY.withDayOfMonth(1), TODAY)).thenReturn("期间没有记录，数据截至上月");
+        var response = run();
+        assertTrue(response.toString().contains("期间没有记录"));
+        assertFalse(response.toString().contains("sales_order_items"));
+        verifyNoInteractions(query);
+    }
+
+    @Test
     void explicitPreviousMonthDatesReachSalesQueryAndOverrideRelativePeriod() throws Exception {
         LocalDate start = LocalDate.of(2026, 10, 1);
         LocalDate end = LocalDate.of(2026, 10, 31);

@@ -115,6 +115,7 @@ public final class TimeRangeFilter {
             .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
     private static final String MONTH_NAME = "\\b(" + String.join("|", NAMED_MONTHS.keySet()) + ")\\b";
     private static final Pattern NAMED_MONTH = Pattern.compile("(?iu)" + MONTH_NAME);
+    private static final Pattern IN_MONTH = Pattern.compile("(?iu)\\bin\\h+" + MONTH_NAME);
     private static final Pattern MONTH_WITH_YEAR = Pattern.compile(
             "(?iu)\\b(?:(in|ad?|di|nel\\h+mese\\h+di)\\h+)?" + MONTH_NAME + "\\h+([1-9]\\d{3})\\b");
     private static final Pattern OTHER_ENGLISH_PERIOD = Pattern.compile(
@@ -162,7 +163,18 @@ public final class TimeRangeFilter {
             "(?iu)\\h*(?:scorso|passato|prossimo|di|del|dello|dell['’]anno)\\b");
 
     // 仅取单独的无年份月份实体。裸月名可能是名称，并列月份不能只取其中一个。
-    private static Month italianCalendarMonth(String text) {
+    private static Month calendarMonthWithoutYear(String text) {
+        var inMonth = IN_MONTH.matcher(text);
+        if (inMonth.find()) {
+            String rest = text.substring(0, inMonth.start()) + " " + text.substring(inMonth.end());
+            if (conflictingPeriod(rest) || NAMED_MONTH.matcher(rest).find()
+                    || FOREIGN_COMPARISON.matcher(rest).find() || OTHER_ENGLISH_PERIOD.matcher(rest).find()
+                    || MONTH_MODIFIER.matcher(text).region(inMonth.end(), text.length()).lookingAt()
+                    || FOREIGN_RELATIVE_PERIODS.values().stream().anyMatch(p -> p.matcher(rest).find())) {
+                return null;
+            }
+            return NAMED_MONTHS.get(inMonth.group(1).toLowerCase(Locale.ROOT));
+        }
         var match = ITALIAN_MONTH.matcher(text);
         if (!match.find() || match.group(1) == null || conflictingPeriod(text)
                 || MONTH_MODIFIER.matcher(text).region(match.end(), text.length()).lookingAt()) {
@@ -233,7 +245,7 @@ public final class TimeRangeFilter {
                 YearMonth period = YearMonth.of(Integer.parseInt(month.group(1)), Integer.parseInt(rawMonth));
                 return DateRangeUtils.range(period.atDay(1), period.atEndOfMonth());
             }
-            Month named = italianCalendarMonth(text);
+            Month named = calendarMonthWithoutYear(text);
             if (named != null) {
                 return mostRecentMonth(named, today);
             }
@@ -417,7 +429,7 @@ public final class TimeRangeFilter {
         if (userInput == null) return false;
         String normalized = Normalizer.normalize(userInput, Normalizer.Form.NFKC);
         return TIME_WORDS.matcher(userInput).find()
-                || italianCalendarMonth(normalized) != null
+                || calendarMonthWithoutYear(normalized) != null
                 || standaloneForeignRelativeRange(normalized, LocalDate.of(2026, 1, 1)) != null;
     }
 

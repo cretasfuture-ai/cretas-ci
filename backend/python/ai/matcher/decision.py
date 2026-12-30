@@ -191,8 +191,8 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "EQUIPMENT_LIST": "只读设备台账：列出工厂现有设备、名称、类型与状态，涵盖正常运行的设备。",
     "EQUIPMENT_MAINTENANCE": "只读维护排查：仅查看故障或维护中的设备，普通设备清单用设备台账。",
     "PURCHASE_ORDER_PERIOD_SUMMARY": "按下单月份或日期范围汇总未税采购金额，可同时返回单数。仅查单数选采购订单查询。",
-    "ORDER_LIST": "列出或计数销售订单，可限定下单日期区间或筛选状态。",
-    "ORDER_STATUS": "查询一笔指定销售订单的当前状态。",
+    "ORDER_LIST": "查看销售订单总体情况、列表或数量，可限定下单日期区间或筛选状态。",
+    "ORDER_STATUS": "仅查询一笔指定销售订单的进度，需要订单号。未指定单笔时用销售订单列表。",
     "SHIPMENT_STATS": "汇总实际出货记录，按出货日期统计件数、数量或金额。",
     # B275-ZH-INTENT-R2-1202: 线上 LAB 回放中描述过短或与近邻意图边界不清的几项, 只补边界, 不含任何句式规则。
     # 注意: Choice 选项和兜底选项文本都截 intent_text()[:60] (含「名称：」前缀), 所以边界必须写在前 50 字内。
@@ -207,6 +207,14 @@ _ORDER_OPTION_DESCRIPTIONS = {
 
 # 仅注入 Choice / write_vs_read 的 intent_text(), 保持 _catalog_line() 的 shortlist 格式不变。
 _CHOICE_OPTION_DESCRIPTIONS = {
+    "MATERIAL_LOW_STOCK_ALERT": "库存预警清单，列出库存低于安全水平的原材料。",
+    "STOCK_ALERT": "采购补货预警和建议，查看需采购的缺货物料。",
+    "REPORT_SALES_MARGIN_SUMMARY": "汇总销售额、销售成本、整体毛利和毛利率，可按期间查询。",
+    "SMART_INDICATOR_QUERY": "查询已配置的指定指标定义及数值，销售和毛利汇总用销售毛利报表。",
+    "FACTORY_CONFIG_AGENT": "工厂配置向导，负责初始化或重设配置。项目未指明时由向导询问，不直接变更。",
+    "SYSTEM_SETTINGS": "仅打开个人系统设置页面，不可重置工厂配置或变更系统开关。",
+    "GOVERNANCE_SKILL_MANAGE": "仅管理 AI 技能，不支持修改系统功能开关。",
+    "UNSUPPORTED_CAPABILITY": "当前没有可执行功能，包括已退役的业务操作和系统开关。仅说明不支持。",
     "REPORT_PRODUCTION": "只读查询：查看或统计报工产量报表、日产量；提交报工写入用完成工序。",
 }
 
@@ -1090,8 +1098,8 @@ class DecisionMatcher:
         opts, n_special = setup
         n = len(opts)
 
-        from common.llm_router import decision_cloud_enabled, local_choice
-        if not decision_cloud_enabled():
+        from common.llm_router import decision_cloud_enabled, local_choice, local_decision_logprobs
+        if not decision_cloud_enabled() and not local_decision_logprobs():
             from common.llm_redactor import utterance_egress
             from common.llm_metrics import llm_caller_context
             from ai.matcher.fallback_combo import _state_text
@@ -1104,7 +1112,10 @@ class DecisionMatcher:
         def has_probs(body: Dict[str, Any]) -> Optional[str]:
             return None if letter_probs(body, n) else "no_option_letter_in_top_logprobs"
 
-        payload = {"messages": build_choice_messages(query, role, opts, history), "max_tokens": 1,
+        messages = build_choice_messages(query, role, opts, history)
+        if not decision_cloud_enabled():
+            messages = [m for m in messages if not m.get("partial")]
+        payload = {"messages": messages, "max_tokens": 1,
                    "logprobs": True, "top_logprobs": 5}
         body = await self._call(payload, body_validator=has_probs, free_logprobs_only=free_logprobs_only)
         return self._by_code(letter_probs(body, n) or {}, opts, n_special)

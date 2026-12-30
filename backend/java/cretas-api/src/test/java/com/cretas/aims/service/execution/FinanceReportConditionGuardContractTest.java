@@ -238,6 +238,30 @@ class FinanceReportConditionGuardContractTest {
     }
 
     @Test
+    void dateGroundingKeepsFactoryYearWhenModelInventsAnOlderYear() throws Exception {
+        var f = new Fixture();
+        try {
+            var tool = spy(new com.cretas.aims.ai.tool.impl.report.ReportSalesMarginSummaryTool());
+            doReturn("{\"success\":true}").when(tool).execute(any(), any());
+            String input = "11月1日至30日线上渠道毛利";
+            f.modelAnswers(input, Map.of("startDate", "2024-11-01", "endDate", "2024-11-30"),
+                    tool, "REPORT_SALES_MARGIN_SUMMARY", "销售额与毛利汇总");
+            f.execute(input);
+            f.stream(input);
+            var calls = ArgumentCaptor.forClass(ToolCall.class);
+            verify(tool, times(2)).execute(calls.capture(), any());
+            for (var call : calls.getAllValues()) {
+                var args = mapper.readTree(call.getFunction().getArguments());
+                int year = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")).getYear();
+                assertThat(args.path("startDate").asText()).isEqualTo(year + "-11-01");
+                assertThat(args.path("endDate").asText()).isEqualTo(year + "-11-30");
+            }
+        } finally {
+            f.close();
+        }
+    }
+
+    @Test
     void plainIncomePeriodSurvivesExtractionWithoutRoleCheck() throws Exception {
         var f = new Fixture();
         try {

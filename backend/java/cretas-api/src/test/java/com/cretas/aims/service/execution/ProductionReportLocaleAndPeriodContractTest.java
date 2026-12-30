@@ -61,6 +61,8 @@ class ProductionReportLocaleAndPeriodContractTest {
 
     @ParameterizedTest
     @CsvSource({
+            "How many batches did we produce in October and how many kg in total?,2026-10-01,2026-10-31",
+            "Output in February?,2026-02-01,2026-02-28",
             "How much did we produce in August 2026?,2026-08-01,2026-08-31",
             "Quanto abbiamo prodotto ad agosto 2026?,2026-08-01,2026-08-31",
             "Production in FEBRUARY 2024,2024-02-01,2024-02-29",

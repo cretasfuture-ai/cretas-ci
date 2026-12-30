@@ -2,6 +2,9 @@ package com.cretas.aims.ai.tool.impl.report;
 
 import com.cretas.aims.security.PriceSensitive;
 import com.cretas.aims.security.PriceSensitiveContext;
+import com.cretas.aims.security.InsightPriceAccess;
+import com.cretas.aims.service.smartbi.GoldDashboardBuilder;
+import com.cretas.aims.service.smartbi.SalesAnalysisService;
 import com.cretas.aims.service.report.SalesAmountProjection;
 
 import com.cretas.aims.dto.finance.report.ShippedGrossProfitDTO;
@@ -43,6 +46,13 @@ public class ReportSalesMarginSummaryTool extends AbstractBusinessTool {
 
     @Autowired
     private OperatingReportGrossMarginQuery marginQuery;
+
+    @Autowired
+    private SalesAnalysisService salesAnalysis;
+    @Autowired
+    private GoldDashboardBuilder gold;
+    @Autowired
+    private InsightPriceAccess insightPrices;
 
     @Autowired(required = false)
     private ProcessSecretLlmCostScope llmCostScope = ProcessSecretLlmCostScope.standalone();
@@ -150,6 +160,32 @@ public class ReportSalesMarginSummaryTool extends AbstractBusinessTool {
 
         ProcessSecretLlmCostScope.Excluded secret = llmCostScope == null
                 ? ProcessSecretLlmCostScope.Excluded.NONE : llmCostScope.forCurrentCaller(factoryId);
+        if (channel == null && salesAnalysis != null && salesAnalysis.servesGoldPrimary(factoryId)) {
+            // Same daily source as the SmartBI sales overview. Never substitute
+            // operational orders or mix their costs into a POS revenue figure.
+            data.put("source", "gold");
+            data.put("grain", "daily");
+            data.remove("basis");
+            String notice = gold.emptyPeriodNotice(factoryId, start, end);
+            if (notice != null) return buildSimpleResult(notice, data);
+            if (!sales || !insightPrices.current(factoryId) || GoldDashboardBuilder.amountsMaskedForCurrentRole()
+                    || !secret.withheldProducts().isEmpty()) {
+                return buildSimpleResult(heading + " 当前权限下不显示销售金额和毛利。", data);
+            }
+            var dashboard = gold.buildFromFinanceSummary(factoryId, start, end);
+            if (dashboard != null && dashboard.getKpiCards() != null) {
+                for (var card : dashboard.getKpiCards()) {
+                    if ("total_revenue".equals(card.getKey()) && card.getRawValue() != null) {
+                        String amount = card.getRawValue().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
+                        data.put("revenue", amount);
+                        data.put("basis", "与经营分析的每日销售汇总一致");
+                        return buildSimpleResult(heading + " 销售额 ¥" + amount
+                                + "。该销售汇总未提供同口径成本，无法计算毛利。", data);
+                    }
+                }
+            }
+            return buildSimpleResult(heading + " 销售汇总缺少金额，无法计算毛利。", data);
+        }
         Map<String, Object> payload = channel == null ? marginQuery.fetch(factoryId, start, end)
                 : marginQuery.fetchForChannel(factoryId, start, end, channel);
         Map<String, Object> view = OperatingReportGrossMarginQuery.withoutProducts(

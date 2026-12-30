@@ -160,7 +160,7 @@ public class ReportSalesMarginSummaryTool extends AbstractBusinessTool {
         // orders. Keep the same creator-scoped count as ORDER_LIST in that case.
         boolean goldPrimary = !amountsHidden && channel == null
                 && salesAnalysis != null && salesAnalysis.servesGoldPrimary(factoryId);
-        if (amountsHidden) {
+        if (amountsHidden && channel == null) {
             data.remove("source");
             data.remove("grain");
             data.remove("basis");

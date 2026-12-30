@@ -145,6 +145,19 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         try {
             if ("MATERIAL_BATCH_QUERY".equals(intentCode) && "SUCCESS".equals(response.getStatus())) {
                 Map<String, Object> batchData = asMap(com.cretas.aims.ai.tool.TimeRangeFilter.toolResultOf(resultData));
+                // The ranking is an aggregate, not a page of batches. Only use the viewer's masked view.
+                if (batchData != null) {
+                    Map<String, Object> aggregate = batchData.get("data") instanceof Map<?, ?>
+                            ? asMap(batchData.get("data")) : batchData;
+                    if (Boolean.TRUE.equals(aggregate.get("valueQueryUnavailable"))) return response.getMessage();
+                    if (aggregate.get("ranking") instanceof List<?> rows) {
+                        if (!showMaterialPrices || rows.stream().anyMatch(row ->
+                                !(row instanceof Map<?, ?> item) || !(item.get("totalValue") instanceof Number))) {
+                            return "当前账号无权查看原料库存金额排名。";
+                        }
+                        return response.getMessage();
+                    }
+                }
                 Map<String, Object> conditions = batchData == null ? null : asMap(batchData.get("queryConditions"));
                 String name = conditions == null ? null : getString(conditions, "materialName");
                 if (AiOutputLanguage.foreign(RequestLocaleContext.currentLanguage()) && batchData != null
@@ -199,6 +212,10 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
             String schedule = ProductionDemandQueryTool.validatedSkillReply(response).orElse(null);
             if (schedule != null) {
                 return schedule;
+            }
+            if ("PRODUCTION_PROGRESS_DASHBOARD".equals(intentCode) && "SUCCESS".equals(response.getStatus())) {
+                String progress = formatWorkOrderProgress(resultData);
+                if (progress != null) return progress;
             }
             String shortageOverview = formatShortageOverview(resultData);
             if (shortageOverview != null) {
@@ -1252,6 +1269,16 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
                         if (output < minOutput) minOutput = output;
                     }
                 }
+                if (!mixedUnits && daily.size() > 1 && daily.size() <= 7) {
+                    for (Map<String, Object> day : daily) {
+                        String date = getString(day, "date");
+                        Double amount = getDouble(day, "output");
+                        if (date != null && amount != null) {
+                            sb.append("\n").append(date).append("  ")
+                                    .append(QUANTITY_FORMATTER.format(amount)).append(" ").append(resolvedUnit);
+                        }
+                    }
+                }
                 if (!mixedUnits && maxOutput > 0 && maxDate != null) {
                     String peakDay = maxDate.length() >= 10 ? maxDate.substring(5) : maxDate;
                     String formattedPeak = QUANTITY_FORMATTER.format(maxOutput);
@@ -1821,6 +1848,22 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
             sb.append(String.format("另有 %d 位未列出，请加条件缩小或到客户管理页查看", total - count));
         }
         return sb.toString();
+    }
+
+    private String formatWorkOrderProgress(Object resultData) {
+        var result = asMap(com.cretas.aims.ai.tool.TimeRangeFilter.toolResultOf(resultData));
+        if (result == null) return null;
+        var data = result.get("data") instanceof Map<?, ?> ? asMap(result.get("data")) : result;
+        if (!(data.get("date") instanceof String date) || !(data.get("summary") instanceof Map<?, ?> summary)
+                || !(summary.get("totalWorkOrders") instanceof Number total)
+                || !(summary.get("completedWorkOrders") instanceof Number completed)
+                || !(summary.get("overallProgressPct") instanceof Number percent)) return null;
+        // Count completed work orders. Reported quantities can have different units.
+        String language = RequestLocaleContext.currentLanguage();
+        return total.longValue() == 0
+                ? OutputMessages.render("ai-output", language, "production.noWorkOrders", date)
+                : OutputMessages.render("ai-output", language, "production.workOrders",
+                        date, completed.toString(), total.toString(), percent.toString());
     }
 
     /** 全厂缺料总览 (shortage_analyze 不指定订单): 订单号 + 缺的物料与数量; 没有缺口 / 有分析失败的订单都明说。 */

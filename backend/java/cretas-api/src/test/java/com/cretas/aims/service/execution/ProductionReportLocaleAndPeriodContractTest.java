@@ -61,6 +61,8 @@ class ProductionReportLocaleAndPeriodContractTest {
 
     @ParameterizedTest
     @CsvSource({
+            "How many batches did we produce in October and how many kg in total?,2026-10-01,2026-10-31",
+            "Output in February?,2026-02-01,2026-02-28",
             "How much did we produce in August 2026?,2026-08-01,2026-08-31",
             "Quanto abbiamo prodotto ad agosto 2026?,2026-08-01,2026-08-31",
             "Production in FEBRUARY 2024,2024-02-01,2024-02-29",
@@ -221,6 +223,8 @@ class ProductionReportLocaleAndPeriodContractTest {
         Map<String, Object> report = service.getProductionReport(
                 "FOOD_0000_001", LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31));
         assertThat(report).containsEntry("totalBatches", 95).containsEntry("completedBatches", 95);
+        var empty = service.getProductionReport("F006", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31));
+        assertThat(empty).containsEntry("totalBatches", 0).containsEntry("completedBatches", 0);
     }
 
     @Test
@@ -236,7 +240,8 @@ class ProductionReportLocaleAndPeriodContractTest {
                         "outputUnit", "kg",
                         "totalBatches", 95,
                         "completedBatches", 95,
-                        "dailyOutput", List.of(Map.of("date", "2026-10-15", "output", 18303.68))
+                        "dailyOutput", List.of(Map.of("date", "2026-10-14", "output", 0),
+                                Map.of("date", "2026-10-15", "output", 18303.68))
                 )
         );
         var response = IntentExecuteResponse.builder()
@@ -252,12 +257,32 @@ class ProductionReportLocaleAndPeriodContractTest {
         }
         try (var ignored = RequestLocaleContext.bind("en-US")) {
             String en = formatter.format(response);
+            assertThat(en).contains("2026-10-14  0 kg", "2026-10-15  18,303.68 kg");
             assertThat(en).contains("Production report", "317,273.44 kg", "Batches: 95", "Completed: 95")
                     .doesNotContainPattern("\\p{IsHan}");
         }
         try (var ignored = RequestLocaleContext.bind("zh-CN")) {
             String zh = formatter.format(response);
             assertThat(zh).contains("生产报表", "总产量: 317,273.44 kg", "批次: 95", "已完成: 95");
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"zh-CN,已完成 3 张,没有生产工单", "en-US,3 of 4,No production work orders",
+            "it-IT,3 su 4,Nessun ordine"})
+    void progressUsesWorkOrderCountsWithoutAddingMixedQuantities(String locale, String expected, String empty) {
+        var formatter = new ResultFormatterServiceImpl();
+        var summary = new java.util.HashMap<>(Map.of("totalWorkOrders", 4, "completedWorkOrders", 3,
+                "overallProgressPct", 75, "totalReportedQuantity", 888));
+        var response = IntentExecuteResponse.builder().intentCode("PRODUCTION_PROGRESS_DASHBOARD")
+                .status("SUCCESS").intentCategory("PRODUCTION")
+                .resultData(Map.of("data", Map.of("date", "2026-12-30", "summary", summary))).build();
+        try (var ignored = RequestLocaleContext.bind(locale)) {
+            assertThat(formatter.format(response)).contains("2026-12-30", expected, "75%").doesNotContain("888");
+            summary.replaceAll((key, value) -> 0);
+            assertThat(formatter.format(response)).contains(empty).doesNotContain("0%");
+            summary.remove("totalWorkOrders");
+            assertThat(java.util.Objects.toString(formatter.format(response), "")).doesNotContain(empty);
         }
     }
 }

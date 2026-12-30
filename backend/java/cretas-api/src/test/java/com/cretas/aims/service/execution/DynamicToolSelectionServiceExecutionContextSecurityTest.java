@@ -70,6 +70,14 @@ class DynamicToolSelectionServiceExecutionContextSecurityTest {
         }
         org.mockito.Mockito.verify(dispatch, org.mockito.Mockito.times(4)).executeWithTool(
                 org.mockito.ArgumentMatchers.eq(first), any(), any(), any(), any(), any(), org.mockito.ArgumentMatchers.nullable(com.cretas.aims.dto.intent.IntentMatchResult.class));
+        when(dispatch.executeWithTool(any(), any(), any(), any(), any(), any(),
+                org.mockito.ArgumentMatchers.nullable(com.cretas.aims.dto.intent.IntentMatchResult.class)))
+                .thenAnswer(inv -> IntentExecuteResponse.builder().status("SUCCESS")
+                        .resultData(Map.of("data", Map.of("source", "gold", "grain", "daily")))
+                        .message("经营分析的每日销售汇总在这段时间没有记录").build());
+        var daily = service.executeConfiguredGroup("F1", IntentExecuteRequest.builder().userInput("本月销售额").build(),
+                intent, null, 1L, "finance_manager", java.util.Set.of("sales", "shipped"), dispatch);
+        assertThat(daily.getMessage()).contains("每日销售汇总").doesNotContain("销售订单明细", "发货收入");
     }
 
     private final ObjectMapper objectMapper = new ObjectMapper();

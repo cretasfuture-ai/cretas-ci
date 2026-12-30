@@ -102,6 +102,7 @@ import static org.mockito.Mockito.when;
 @Import({DefaultToolExecutionGateway.class, ToolPrincipalPolicy.class, ToolExecutionLedgerService.class,
         ToolConfirmationLease.class, LegacyToolMigrationRegistry.class, AuthenticatedToolPrincipalFactory.class,
         ToolRegistry.class, MaterialExpiredQueryTool.class, FactoryEntityResolver.class,
+        com.cretas.aims.ai.tool.impl.report.ReportSupplementAccess.class,
         com.cretas.aims.ai.tool.impl.material.MaterialBatchQueryTool.class, AutonomousToolRunner.class, AutonomousGrantService.class,
         AutonomousGrantIssuer.class, TriggerChainExecutor.class, SkillExecutorImpl.class,
         SkillParameterContractValidator.class, FactoryScopedReferenceChecker.class, SkillRunStore.class,

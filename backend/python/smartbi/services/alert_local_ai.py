@@ -50,8 +50,18 @@ def provider_usage(response):
             'durationSeconds':duration/1_000_000_000 if duration is not None else None,
             'source':'ollama_response','estimated':False}
 
+def _model_report(report):
+    if not report.get('periodFacts'):
+        return report
+    # Both legacy and analyst caches store reviews by alertId. Use stable,
+    # report-local identities inside the cache only. The archive keeps its IDs.
+    items = [{**item, 'id': f'alert-{i}', 'runId': report['periodFacts']}
+             for i, item in enumerate(report['items'])]
+    return {**report, 'runId': report['periodFacts'], 'items': items}
+
+
 def fingerprint(report):
-    return hashlib.sha256(json.dumps({k:v for k,v in report.items() if k!='ai'},sort_keys=True,ensure_ascii=False,default=str).encode()).hexdigest()
+    return hashlib.sha256(json.dumps({k:v for k,v in _model_report(report).items() if k!='ai'},sort_keys=True,ensure_ascii=False,default=str).encode()).hexdigest()
 
 def representative_groups(report):
     selected={}
@@ -142,6 +152,18 @@ def infer(payload,config):
         raise LocalAIOutputError(usage,raw if isinstance(raw,str) else None) from None
 
 async def enrich(report, requester=None, *, analysis_context=None, cache_scope=None, allow_local_cache=True):
+    model_report = _model_report(report)
+    await _enrich_cached(model_report, requester, analysis_context, cache_scope, allow_local_cache)
+    if model_report is not report:
+        ai = dict(model_report['ai'])
+        if ai.get('reviews'):
+            current = {m['id']: r['id'] for m, r in zip(model_report['items'], report['items'])}
+            ai['reviews'] = [{**review, 'alertId': current[review['alertId']]} for review in ai['reviews']]
+        report['ai'] = ai
+    return report
+
+
+async def _enrich_cached(report, requester, analysis_context, cache_scope, allow_local_cache):
     if cache_scope is None:
         return await _enrich(report, requester, analysis_context, allow_local_cache)
     analyst_mode = os.getenv("SMARTBI_LOCAL_ANALYST_ENABLED") == "1"

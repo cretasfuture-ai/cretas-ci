@@ -1166,6 +1166,22 @@ public class ToolDispatchService {
                         && !(params.get(key) instanceof String s && s.isBlank()));
             }
             if (structuredDates) {
+                // The scope decision owns the filters. Ground a complete calendar
+                // interval in the factory year before accepting generated dates.
+                if (!boundConfirmation && !writeOperation && !purchaseListReplay) {
+                    try {
+                        var calendar = TimeRangeFilter.explicitCalendarRange(originalInput, factoryToday);
+                        if (calendar != null) {
+                            if (calendar.getStartDate().isAfter(calendar.getEndDate())) {
+                                return readTurnRefusal(intent, "NEED_MORE_INFO", com.cretas.aims.i18n.ChatReadMessages.text("period.invalid"));
+                            }
+                            params.put("startDate", calendar.getStartDate().toString());
+                            params.put("endDate", calendar.getEndDate().toString());
+                        }
+                    } catch (java.time.DateTimeException invalid) {
+                        return readTurnRefusal(intent, "NEED_MORE_INFO", com.cretas.aims.i18n.ChatReadMessages.text("period.invalid"));
+                    }
+                }
                 // Do not let an optional completion overwrite a bound model decision.
                 llmExtractedParams.keySet().removeIf(name -> params.get(name) != null);
                 Object from = llmExtractedParams.getOrDefault("startDate", params.get("startDate"));
@@ -1275,6 +1291,8 @@ public class ToolDispatchService {
                     && !"finance_stats".equals(tool.getToolName())
                     && !"report_cost_trend_analysis".equals(tool.getToolName())
                     && !"report_finance_ratio".equals(tool.getToolName())
+                    && !"report_sales_margin_summary".equals(tool.getToolName())
+                    && !("material_batch_query".equals(tool.getToolName()) && params.containsKey("topByValue"))
                     && !"finance_roe".equals(tool.getToolName())
                     && !"finance_roa".equals(tool.getToolName())
                     && !"finance_dupont".equals(tool.getToolName())
@@ -1641,7 +1659,10 @@ public class ToolDispatchService {
             if ("SUCCESS".equals(response.getStatus()) && retryCount == 0 && !structuredDates && !llmExtractedParams.isEmpty()) {
                 try {
                     Map<String, Object> learnableParams = new HashMap<>(llmExtractedParams);
-                    if ("material_batch_query".equals(tool.getToolName())) learnableParams.remove("queryScope");
+                    if ("material_batch_query".equals(tool.getToolName())) {
+                        learnableParams.remove("queryScope");
+                        learnableParams.remove("topByValue");
+                    }
                     if (!learnableParams.isEmpty()) {
                         parameterExtractionLearningService.learnFromLLMExtraction(
                                 factoryId, intent.getIntentCode(), userInputToUse, learnableParams, requiredParams);
@@ -2473,6 +2494,23 @@ public class ToolDispatchService {
         }
         // 「预览说不行」的判据只有一份 (确认前核对的 PRECONDITION_CHANGED 用的也是它)
         String reason = PreviewStateRecheck.blockedReason(previewData);
+        if (reason != null && com.cretas.aims.ai.tool.impl.config.FactoryConfigAgentTool.INTENT.equals(intent.getIntentCode())
+                && Boolean.TRUE.equals(previewData.get("success"))
+                && previewData.get("data") instanceof Map<?, ?> detail
+                && Boolean.FALSE.equals(detail.get("canDo"))
+                && Boolean.TRUE.equals(detail.get("needsConfigurationTarget"))) {
+            return IntentExecuteResponse.builder().intentRecognized(true).intentCode(intent.getIntentCode())
+                    .intentName(intent.getIntentName()).aiMode("WRITE").status("NEED_CLARIFICATION")
+                    .message(reason).formattedText(reason)
+                    .suggestedActions(List.of(
+                            IntentExecuteResponse.SuggestedAction.builder().actionCode("SELECT_INTENT")
+                                    .actionName("查看系统设置").parameters(Map.of("intentCode", "SYSTEM_SETTINGS")).build(),
+                            IntentExecuteResponse.SuggestedAction.builder().actionCode("SELECT_INTENT")
+                                    .actionName("查看使用帮助").parameters(Map.of("intentCode", "SYSTEM_HELP")).build(),
+                            IntentExecuteResponse.SuggestedAction.builder().actionCode("REPHRASE")
+                                    .actionName("补充配置项目和目标值").build()))
+                    .executedAt(LocalDateTime.now()).build();
+        }
         String status = PREVIEW_BLOCKED;
         List<String> questions = null;
         if (Boolean.FALSE.equals(previewData.get("success"))) {
@@ -3491,6 +3529,7 @@ public class ToolDispatchService {
                                     && (userInput == null || !userInput.contains(id))) {
                                 raw.remove("materialTypeId");
                             }
+                            if (strictMaterial) removeRankingPagination(raw);
                             Object queryScope = strictMaterial ? raw.remove("queryScope") : null;
                             if (queryScope != null && !List.of("ALL", "FILTERED").contains(queryScope)) {
                                 throw new MaterialParameterExtractionException();
@@ -3529,7 +3568,8 @@ public class ToolDispatchService {
                             LlmParameterGrounding.Result grounded = LlmParameterGrounding.ground(
                                     raw, existingParams, userInput, parametersSchema,
                                     entityScope(factoryId, tool));
-                            if (strictMaterial && grounded.dropped().containsKey("materialName")) {
+                            if (strictMaterial && (grounded.dropped().containsKey("materialName")
+                                    || grounded.dropped().containsKey("topByValue"))) {
                                 throw new MaterialParameterExtractionException();
                             }
                             // LlmParameterGrounding 不丢 keyword (自由文本直接放行), 这里自己核:
@@ -4101,4 +4141,13 @@ public class ToolDispatchService {
                 .executedAt(LocalDateTime.now())
                 .build();
     }
+    // A ranking has one limit. A generated page size must not consume the same
+    // number before the rank limit is checked against the user's actual input.
+    static void removeRankingPagination(Map<String, Object> extracted) {
+        if (extracted.containsKey("topByValue")) {
+            extracted.remove("page");
+            extracted.remove("size");
+        }
+    }
+
 }

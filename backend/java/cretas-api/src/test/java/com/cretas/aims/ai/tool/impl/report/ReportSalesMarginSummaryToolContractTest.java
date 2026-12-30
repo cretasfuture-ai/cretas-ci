@@ -104,6 +104,64 @@ class ReportSalesMarginSummaryToolContractTest {
     }
 
     @Test
+    void orderCountUsesOnlyTheCallersVisibleOrdersEvenWhenMoneyIsHidden() throws Exception {
+        var access = mock(ReportSupplementAccess.class);
+        var orders = mock(com.cretas.aims.service.inventory.SalesService.class);
+        ReflectionTestUtils.setField(tool, "supplementAccess", access);
+        ReflectionTestUtils.setField(tool, "salesService", orders);
+        ReflectionTestUtils.setField(tool, "priceView", AiBiToolTestSupport.priceView(false, false));
+        assertFalse(run().toString().contains("orderCount"));
+        verifyNoInteractions(orders);
+        when(access.orders("F1", 1L)).thenReturn(true);
+        when(orders.getSalesOrdersInExecutionScope("F1", null, TODAY.withDayOfMonth(1), TODAY, 1, 1, 1L, null))
+                .thenReturn(com.cretas.aims.dto.common.PageResponse.of(List.of(), 1, 1, 15L));
+        var answer = run().path("data");
+        assertEquals(15, answer.path("data").path("orderCount").asInt());
+        assertTrue(answer.path("message").asText().contains("15 张"));
+        assertFalse(answer.path("data").has("revenue"));
+        verifyNoInteractions(query);
+    }
+
+    @Test
+    void goldRevenueRequiresBothRoleAndPriceVisibilityAndNeverComputesOrderMargin() throws Exception {
+        var sales = mock(com.cretas.aims.service.smartbi.SalesAnalysisService.class);
+        var gold = mock(com.cretas.aims.service.smartbi.GoldDashboardBuilder.class);
+        var visibility = mock(com.cretas.aims.security.InsightPriceAccess.class);
+        ReflectionTestUtils.setField(tool, "salesAnalysis", sales);
+        ReflectionTestUtils.setField(tool, "gold", gold);
+        ReflectionTestUtils.setField(tool, "insightPrices", visibility);
+        when(sales.servesGoldPrimary("F1")).thenReturn(true);
+        var card = com.cretas.aims.dto.smartbi.KPICard.builder().key("total_revenue")
+                .rawValue(new BigDecimal("48450.81")).build();
+        when(gold.buildFromFinanceSummary("F1", TODAY.withDayOfMonth(1), TODAY))
+                .thenReturn(com.cretas.aims.dto.smartbi.DashboardResponse.builder().kpiCards(List.of(card)).build());
+        assertFalse(run().toString().contains("48450"));
+        when(visibility.current("F1")).thenReturn(true);
+        assertFalse(run().toString().contains("48450"));
+        try (var roles = org.mockito.Mockito.mockStatic(com.cretas.aims.service.smartbi.GoldDashboardBuilder.class)) {
+            roles.when(com.cretas.aims.service.smartbi.GoldDashboardBuilder::amountsMaskedForCurrentRole).thenReturn(false);
+            var result = run().path("data").path("data");
+            assertEquals("48450.81", result.path("revenue").asText());
+            assertFalse(result.has("grossProfit"));
+        }
+        verifyNoInteractions(query);
+    }
+
+    @Test
+    void goldPrimaryEmptyWindowDoesNotFallThroughToOrders() throws Exception {
+        var sales = mock(com.cretas.aims.service.smartbi.SalesAnalysisService.class);
+        var gold = mock(com.cretas.aims.service.smartbi.GoldDashboardBuilder.class);
+        ReflectionTestUtils.setField(tool, "salesAnalysis", sales);
+        ReflectionTestUtils.setField(tool, "gold", gold);
+        when(sales.servesGoldPrimary("F1")).thenReturn(true);
+        when(gold.emptyPeriodNotice("F1", TODAY.withDayOfMonth(1), TODAY)).thenReturn("期间没有记录，数据截至上月");
+        var response = run();
+        assertTrue(response.toString().contains("期间没有记录"));
+        assertFalse(response.toString().contains("sales_order_items"));
+        verifyNoInteractions(query);
+    }
+
+    @Test
     void explicitPreviousMonthDatesReachSalesQueryAndOverrideRelativePeriod() throws Exception {
         LocalDate start = LocalDate.of(2026, 10, 1);
         LocalDate end = LocalDate.of(2026, 10, 31);

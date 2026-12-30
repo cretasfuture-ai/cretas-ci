@@ -72,6 +72,9 @@ def project_period(data, metadata, window):
     for resource in ('materials', 'project_expand'):
         source[resource] = [p for p in source.get(resource, []) if str(p.get('projectId')) in ids]
     semantic_period = {k: v for k, v in window.wire().items() if k not in ('kind', 'canonicalRange')}
+    # Archive revisions track capture provenance. Model input identity instead
+    # tracks the projected facts, including corrections to the same work order.
+    facts_fingerprint = digest({'period': semantic_period, 'projectionVersion': 2, 'data': source})
     fingerprint = digest({'period': semantic_period, 'projectionVersion': 2, 'data': source,
                           'sourceRun': metadata['run_id'], 'dataAsOf': metadata['finished_at'],
                           'inventoryAsOf':metadata.get('stock_finished_at',metadata.get('finished_at')),
@@ -86,7 +89,8 @@ def project_period(data, metadata, window):
     coverage = ('source_time_unknown' if source_checked is None else 'source_snapshot_before_period_end'
                 if source_checked < window.end_at else 'source_completeness_unverified')
     return source, scoped_metadata, {
-        **window.wire(), 'fingerprint': fingerprint, 'scopeDescription': scope_description,
+        **window.wire(), 'fingerprint': fingerprint, 'factsFingerprint': facts_fingerprint,
+        'scopeDescription': scope_description,
         'dataAsOf': metadata['finished_at'], 'baseRunId': metadata['run_id'],
         'unassignedProjects': unassigned, 'unassignedCompletedProjects': unassigned_completed,
         'unassignedCompletedProjectIds':undated_completed_ids,
@@ -104,6 +108,11 @@ def project_period(data, metadata, window):
 
 def describe_period(analysis, period):
     analysis['periodMetadata'] = period
+    if period.get('factsFingerprint') and 'costAlerts' in analysis:
+        analysis['costAlerts']['periodFacts'] = digest({
+            'facts': period['factsFingerprint'], 'coverage': period['coverageStatus'],
+            'inventory': period['inventoryStatus'], 'cost': analysis['cost']['projects'],
+        })
     analysis['inventory']['movementOrders'] = period['periodMovementOrders']
     analysis['production']['completionRateApplicable'] = period['basis'] != 'completed'
     if period['basis'] == 'completed':

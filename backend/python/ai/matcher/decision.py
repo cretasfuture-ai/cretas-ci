@@ -192,7 +192,7 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "EQUIPMENT_MAINTENANCE": "只读维护排查：仅查看故障或维护中的设备，普通设备清单用设备台账。",
     "PURCHASE_ORDER_PERIOD_SUMMARY": "按下单月份或日期范围汇总未税采购金额，可同时返回单数。仅查单数选采购订单查询。",
     "ORDER_LIST": "列出或计数销售订单，可限定下单日期区间或筛选状态。",
-    "ORDER_STATUS": "查询一笔指定销售订单的当前状态。",
+    "ORDER_STATUS": "仅查询一笔指定销售订单的当前状态，需要订单号。未指定单笔时用销售订单列表。",
     "SHIPMENT_STATS": "汇总实际出货记录，按出货日期统计件数、数量或金额。",
     # B275-ZH-INTENT-R2-1202: 线上 LAB 回放中描述过短或与近邻意图边界不清的几项, 只补边界, 不含任何句式规则。
     # 注意: Choice 选项和兜底选项文本都截 intent_text()[:60] (含「名称：」前缀), 所以边界必须写在前 50 字内。
@@ -200,14 +200,27 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "REPORT_EFFICIENCY": "某一时段（昨天、本周）的效率报表；跨时期对比用效率对比。",
     "SHIPMENT_CREATE": "新建发货单：登记客户、产品、数量；按订单确认发货用确认发货。",
     "SHIPMENT_CONFIRM_CREATE": "按销售订单确认发货并建发货单；说确认发货、按订单发货时选它。",
-    "MATERIAL_BATCH_QUERY": "查原料或批次还剩多少；能定位就直接查询即可。",
+    "MATERIAL_BATCH_QUERY": "按原料库存金额排名、查原料或批次还剩多少；能定位就直接查询即可。",
     # B883: WORK_PROCESS_TASK_COMPLETE 原描述含「报工」「产量」而 REPORT_PRODUCTION 未提及, 易把产量统计误判为写操作。
     "WORK_PROCESS_TASK_COMPLETE": "写入操作：登记、提交或完成工序任务报工；只查报工或产量统计用生产报表。",
 }
 
 # 仅注入 Choice / write_vs_read 的 intent_text(), 保持 _catalog_line() 的 shortlist 格式不变。
 _CHOICE_OPTION_DESCRIPTIONS = {
-    "REPORT_PRODUCTION": "只读查询：查看或统计报工产量报表、日产量；提交报工写入用完成工序。",
+    "REPORT_INVENTORY": "看库存总价值、种类及库龄。分原料的库存货值排名用原料批次查询。",
+    "MATERIAL_LOW_STOCK_ALERT": "库存预警清单，列出库存低于安全水平的原材料。",
+    "STOCK_ALERT": "采购补货预警和建议，查看需采购的缺货物料。",
+    "REPORT_SALES_MARGIN_SUMMARY": "汇总销售额、销售成本、整体毛利和毛利率，可按期间查询。",
+    "SMART_INDICATOR_QUERY": "查询已配置的指定指标定义及数值，销售和毛利汇总用销售毛利报表。",
+    "FACTORY_CONFIG_AGENT": "工厂配置向导，负责初始化或重设配置。项目未指明时由向导询问，不直接变更。",
+    "SYSTEM_SETTINGS": "仅打开个人系统设置页面，不可重置工厂配置或变更系统开关。",
+    "GOVERNANCE_SKILL_MANAGE": "仅管理 AI 技能，不支持修改系统功能开关。",
+    "SCHEDULING_SET_DISABLED": "只用于停用生产自动排产，必须明确指定排产业务，不是通用功能开关。",
+    "SCHEDULING_SET_MANUAL": "只用于把生产排产模式改为手动。",
+    "UNSUPPORTED_CAPABILITY": "当前没有可执行功能，包括已退役的业务操作和系统开关。仅说明不支持。",
+    "REPORT_PRODUCTION": "只读查看或统计报工产量报表、期间生产批次数、总产量和每日产量。写入用完成工序。batches/kg, lotti/kg",
+    "PRODUCTION_PROGRESS_DASHBOARD": "日生产总览，当日全厂生产概况、批次和完工情况。",
+    "REPORT_DASHBOARD_OVERVIEW": "管理层经营面板，多部门综合概览。",
 }
 
 
@@ -681,7 +694,7 @@ class DecisionMatcher:
                     *, free_logprobs_only: bool = False) -> Dict[str, Any]:
         from common.llm_metrics import llm_caller_context  # type: ignore
         from common.llm_redactor import utterance_egress  # type: ignore
-        from common.llm_router import SLOT, call_chain  # type: ignore
+        from common.llm_router import SLOT, call_chain, local_decision_logprobs  # type: ignore
 
         # 按原话识别意图: 外发只抹号码, 不认公司名人名 (与 Java LlmEgressGuard.utterance 一致)
         # CALL_BUDGET: 调用方这一步还剩多少时间 (目的这一步的截止时间); 没设 = 整份 timeout_s。
@@ -689,7 +702,8 @@ class DecisionMatcher:
         left = CALL_BUDGET.get()
         budget = self.timeout_s if left is None else min(self.timeout_s, left)
         with llm_caller_context("ai_decision"), utterance_egress():
-            return await call_chain(SLOT.DECISION, payload, timeout=budget,
+            route = {"chain": ["local_canada"]} if payload.get("logprobs") and local_decision_logprobs() else {}
+            return await call_chain(SLOT.DECISION, payload, timeout=budget, **route,
                                     total_timeout=budget, body_validator=body_validator,
                                     content_validator=content_validator,
                                     free_decision_logprobs_only=free_logprobs_only)
@@ -997,13 +1011,31 @@ class DecisionMatcher:
             native = await self._shortlist_native(query, role, visible, history)
             if native is not None:
                 return native
-        codes = {str(r.get("intent_code")) for r in visible}
+        from common.llm_router import local_decision_logprobs
+        # Short IDs belong only to this request. Final decisions still see the
+        # real codes and descriptions and pass the usual confidence and role gates.
+        aliases = {}
+        if not stage and local_decision_logprobs():
+            rows = sorted((r for r in visible if r.get("intent_code")), key=lambda r: str(r["intent_code"]))
+            lines = []
+            for index, row in enumerate(rows, 1):
+                code = str(row["intent_code"])
+                aliases[str(index)] = code
+                name = " ".join(str(row.get("intent_name") or code).split())
+                lines.append(f"{index} {name}")
+            messages = [
+                {"role": "system", "content": SHORTLIST_CHOICE_INSTRUCTIONS + "\n" + "\n".join(lines)
+                 + f'\n只输出 JSON {{"candidates":[编号,...]}}，按可能性降序，最多 {self.shortlist_size} 个。都不像则返回空数组。'},
+                {"role": "user", "content": f"{role_line(role)}\n{history_block(history)}用户说：{query}"},
+            ]
+        else:
+            messages = build_shortlist_messages(query, role, visible, self.shortlist_size, history)
+        codes = set(aliases) if aliases else {str(r.get("intent_code")) for r in visible}
 
         def valid(content: str) -> Optional[str]:
             return None if parse_shortlist(content, codes, self.shortlist_size) is not None else "bad_shortlist_json"
 
-        payload = {"messages": build_shortlist_messages(query, role, visible, self.shortlist_size, history),
-                   "max_tokens": 160}
+        payload = {"messages": messages, "max_tokens": 160}
         try:
             if stage:
                 from common.llm_metrics import llm_caller_context
@@ -1018,7 +1050,10 @@ class DecisionMatcher:
             logger.warning("decision shortlist failed: %s", classify_exception(ex))
             return None
         content = ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-        return parse_shortlist(content, codes, self.shortlist_size)
+        selected = parse_shortlist(content, codes, self.shortlist_size)
+        if aliases and selected is not None:
+            return [aliases[key] for key in selected]
+        return selected
 
     def _choice_setup(self, query: str, options: List[Dict[str, Any]], special_options: bool):
         """固定打乱后的选项表 (出口固定排最后) 与特殊选项个数; 选项为空 -> None。Luna / qwen / 阿里云共用。"""
@@ -1090,8 +1125,8 @@ class DecisionMatcher:
         opts, n_special = setup
         n = len(opts)
 
-        from common.llm_router import decision_cloud_enabled, local_choice
-        if not decision_cloud_enabled():
+        from common.llm_router import decision_cloud_enabled, local_choice, local_decision_logprobs
+        if not decision_cloud_enabled() and not local_decision_logprobs():
             from common.llm_redactor import utterance_egress
             from common.llm_metrics import llm_caller_context
             from ai.matcher.fallback_combo import _state_text
@@ -1104,7 +1139,10 @@ class DecisionMatcher:
         def has_probs(body: Dict[str, Any]) -> Optional[str]:
             return None if letter_probs(body, n) else "no_option_letter_in_top_logprobs"
 
-        payload = {"messages": build_choice_messages(query, role, opts, history), "max_tokens": 1,
+        messages = build_choice_messages(query, role, opts, history)
+        if not decision_cloud_enabled():
+            messages = [m for m in messages if not m.get("partial")]
+        payload = {"messages": messages, "max_tokens": 1,
                    "logprobs": True, "top_logprobs": 5}
         body = await self._call(payload, body_validator=has_probs, free_logprobs_only=free_logprobs_only)
         return self._by_code(letter_probs(body, n) or {}, opts, n_special)

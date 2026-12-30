@@ -1064,7 +1064,8 @@ public class SseStreamingService {
                         return;
                     }
                     streamClarification(emitter, matchResult, factoryId, userId, userRole, request.getMode(),
-                            userInput, trustedFactoryActor, fallback[0], startTime, priorSlotSessionId);
+                            userInput, trustedFactoryActor, fallback[0], startTime, priorSlotSessionId,
+                            !negationVetoWrite && verifiedUpload == null);
                 } else {
                     boolean[] kbAttempted = {false};
                     if (matchResult.getMatchMethod() != IntentMatchResult.MatchMethod.REJECTED
@@ -1089,6 +1090,10 @@ public class SseStreamingService {
                                 request.getEnableThinking(), request.getThinkingBudget(), startTime, miniCancellation, kbAttempted);
                     } else {
                         IntentExecuteResponse noMatchResponse = buildNoMatchResponseForStream(matchResult, factoryId);
+                        if (trustedFactoryActor && !factoryPackConstrained && !negationVetoWrite && verifiedUpload == null
+                                && matchResult.getBestMatch() == null) {
+                            noMatchResponse.setSuggestedActions(noMatchHelp(factoryId, userId, userRole));
+                        }
                         boolean abstained = matchResult.getTimingMs() != null
                                 && Long.valueOf(1L).equals(matchResult.getTimingMs().get("decisionModelAbstained"))
                                 && matchResult.getBestMatch() == null
@@ -1107,7 +1112,7 @@ public class SseStreamingService {
                             if (emitter instanceof StreamTurnCollector.CollectingEmitter
                                     && kbClarificationNoticeEnabled && fallback[0] == KbFallback.CANNOT_CONFIRM) {
                                 streamClarification(emitter, matchResult, factoryId, userId, userRole, request.getMode(),
-                                        userInput, trustedFactoryActor, fallback[0], startTime, priorSlotSessionId);
+                                        userInput, trustedFactoryActor, fallback[0], startTime, priorSlotSessionId, false);
                                 return;
                             }
                             if (mode == com.cretas.aims.ai.kbanswer.KbAnswerMode.SHADOW) {
@@ -1917,6 +1922,8 @@ public class SseStreamingService {
                 .formattedText(deniedMessage)
                 .executedAt(LocalDateTime.now())
                 .build();
+        IntentTurnSharedSteps.applyAiModeStamp(noPermissionResponse, intent, intent.getToolName(),
+                writeGuardService, toolRegistry);
         sendSseEvent(emitter, "result", noPermissionResponse);
         sendSseEvent(emitter, "complete", Map.of(
                 "status", noPermissionResponse.getStatus(),
@@ -3445,14 +3452,37 @@ public class SseStreamingService {
                 .build();
     }
 
+    /** The no-match message suggests asking for help. Only link the enabled, readable local entry. */
+    private List<IntentExecuteResponse.SuggestedAction> noMatchHelp(String factoryId, Long userId, String role) {
+        var actions = new java.util.ArrayList<>(ClarificationCandidateService.rephraseOnly());
+        aiIntentService.getIntentByCode(factoryId, "SYSTEM_HELP")
+                .filter(cfg -> Boolean.TRUE.equals(cfg.getIsActive()) && "system_help".equals(cfg.getToolName()))
+                .filter(cfg -> "SYSTEM_HELP".equals(cfg.getIntentCode())
+                        && cfg.getIntentName() != null && !cfg.getIntentName().isBlank())
+                .filter(cfg -> permissionDeniedMessage(factoryId, cfg, userId, role) == null)
+                .ifPresent(cfg -> actions.add(IntentExecuteResponse.SuggestedAction.builder()
+                        .actionCode("SELECT_INTENT").actionName(cfg.getIntentName())
+                        .parameters(Map.of("intentCode", "SYSTEM_HELP")).build()));
+        return actions;
+    }
+
     /** B643 知识库无依据的独立回答; 跟请求语言 (中文原文不变, 见 chat-read clarify.kbNoBasis)。 */
     static String kbNoBasisMessage() {
         return com.cretas.aims.i18n.ChatReadMessages.text("clarify.kbNoBasis");
     }
 
+    void offerHelpForEmptyClarification(IntentExecuteResponse response, String factoryId, Long userId, String role) {
+        var actions = response.getSuggestedActions();
+        if ("NEED_CLARIFICATION".equals(response.getStatus()) && response.getIntentCode() == null
+                && actions != null && actions.size() == 1 && "REPHRASE".equals(actions.get(0).getActionCode())) {
+            response.setSuggestedActions(noMatchHelp(factoryId, userId, role));
+        }
+    }
+
     private void streamClarification(
             SseEmitter emitter, IntentMatchResult matchResult, String factoryId, Long userId, String userRole,
-            String mode, String userInput, boolean trustedFactoryActor, KbFallback fallback, long startTime, String priorSlotSessionId)
+            String mode, String userInput, boolean trustedFactoryActor, KbFallback fallback, long startTime,
+            String priorSlotSessionId, boolean allowHelp)
             throws IOException {
         if (kbClarificationNoticeEnabled && fallback == KbFallback.CANNOT_CONFIRM) {
             // B643: 走到这里的前提是决策模型自己判了「以上都不是」(NONE 居首) 且知识库检索到相关条目
@@ -3474,6 +3504,9 @@ public class SseStreamingService {
                 matchResult, factoryId, userId, userRole, mode,
                 !"READ".equalsIgnoreCase(mode) || fallback == KbFallback.DISABLED || fallback == KbFallback.NO_HITS);
         if (trustedFactoryActor) {
+            if (allowHelp && matchResult.getBestMatch() == null && priorSlotSessionId == null) {
+                offerHelpForEmptyClarification(clarification, factoryId, userId, userRole);
+            }
             clarification = ClarificationCandidateService.attachChoiceSession(
                     conversationService, clarification, factoryId, userId, userInput, priorSlotSessionId);
         }

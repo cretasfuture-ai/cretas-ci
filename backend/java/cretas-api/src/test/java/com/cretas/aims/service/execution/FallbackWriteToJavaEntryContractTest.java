@@ -239,6 +239,31 @@ class FallbackWriteToJavaEntryContractTest {
         mvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
+    @org.junit.jupiter.api.Test
+    void onlyActiveAuthorizedHelpCanSupplementAnEmptyClarification() {
+        var help = AIIntentConfig.builder().intentCode("SYSTEM_HELP").intentName("系统帮助")
+                .isActive(true).toolName("system_help").build();
+        when(aiIntentService.getIntentByCode(F, "SYSTEM_HELP")).thenReturn(Optional.of(help));
+        var response = IntentExecuteResponse.builder().status("NEED_CLARIFICATION")
+                .suggestedActions(ClarificationCandidateService.rephraseOnly()).build();
+        when(aiIntentService.hasPermission("SYSTEM_HELP", "viewer")).thenReturn(false);
+        httpPipeline.offerHelpForEmptyClarification(response, F, USER, "viewer");
+        assertThat(response.getSuggestedActions()).hasSize(1);
+        when(aiIntentService.hasPermission("SYSTEM_HELP", "viewer")).thenReturn(true);
+        help.setIsActive(false);
+        httpPipeline.offerHelpForEmptyClarification(response, F, USER, "viewer");
+        assertThat(response.getSuggestedActions()).hasSize(1);
+        help.setIsActive(true);
+        response.setStatus("PERMISSION_DENIED");
+        httpPipeline.offerHelpForEmptyClarification(response, F, USER, "viewer");
+        assertThat(response.getSuggestedActions()).hasSize(1);
+        response.setStatus("NEED_CLARIFICATION");
+        httpPipeline.offerHelpForEmptyClarification(response, F, USER, "viewer");
+        assertThat(response.getSuggestedActions()).extracting(a -> a.getActionCode())
+                .containsExactly("REPHRASE", "SELECT_INTENT");
+        assertThat(response.getSuggestedActions().get(1).getParameters()).containsEntry("intentCode", "SYSTEM_HELP");
+    }
+
     /**
      * MockMvc.perform 只在 doFilter 正常返回后才还原 RequestContextHolder; 请求里抛异常时本测试的请求
      * (actor 1707) 会留在 surefire 共用线程上, 同一 JVM 后面的类 (经 trustedAsyncScope 绑身份) 会被
@@ -304,7 +329,7 @@ class FallbackWriteToJavaEntryContractTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"/execute", "/execute/stream"})
-    @DisplayName("viewer: 单一写意图交 Java → NO_PERMISSION, 缺的码留在 requiredPermission 字段, 措辞有业务名不露码, 不进工具、零写入")
+    @DisplayName("viewer: 单一写意图交 Java → NO_PERMISSION，保留写模式与业务名，不露权限码，不进工具、零写入")
     void viewerGetsNoPermissionNamingTheMissingCode(String endpoint) throws Exception {
         JsonNode result = httpTurn(endpoint, "viewer");
 
@@ -313,6 +338,7 @@ class FallbackWriteToJavaEntryContractTest {
         // SSE-DENY-WORDING-1203-r2: 从字面「消息含 production:read_write」抬到性质 ——
         // 拒绝本身不变 (NO_PERMISSION; 回包字段照旧: 这条入口不带 requiredPermission, 码只进日志);
         // 给人看的话有业务名、说「执行此操作」、不露任何权限码。
+        assertThat(result.path("aiMode").asText()).isEqualTo("WRITE");
         assertThat(result.path("requiredPermission").isMissingNode() || result.path("requiredPermission").isNull())
                 .as("这条入口的回包本来就不带 requiredPermission 字段 (1203 前后都没写它), 钉住不变: " + result).isTrue();
         assertThat(result.path("message").asText())

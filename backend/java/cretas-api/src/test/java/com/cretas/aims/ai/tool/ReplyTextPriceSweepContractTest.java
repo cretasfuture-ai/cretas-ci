@@ -63,6 +63,7 @@ class ReplyTextPriceSweepContractTest {
 
     static {
         // ── CHECKED: 本 PR 起按字段判定 ──
+        reviewed("material/MaterialBatchQueryTool.java", Verdict.CHECKED, "库存金额排名 PURCHASE_OR_FINANCE + totalValue");
         reviewed("crm/CustomerPriceMemoryQueryTool.java", Verdict.CHECKED, "unitPrice");
         reviewed("finance/FinanceLiquidityTool.java", Verdict.CHECKED, "流动资产 / 流动负债 (价格查看 FinanceFigures.AMOUNT_SPEC; 见 FinanceRatioAmountVisibilityContractTest)");
         reviewed("finance/FinanceRoaTool.java", Verdict.CHECKED, "净利润 / 总资产 (价格查看 FinanceFigures.AMOUNT_SPEC; 见 FinanceRatioAmountVisibilityContractTest)");
@@ -112,7 +113,7 @@ class ReplyTextPriceSweepContractTest {
     void everyToolThatWritesMoneyIntoTextIsReviewed() throws IOException {
         Set<String> found = moneyTextFiles();
         // Dedicated restaurant implementations were removed; keep an exact non-vacuous denominator.
-        assertThat(found).as("工厂目录金额文本审计分母").hasSize(30); // 2026-11-18 +1 hr/MyWageQueryTool (本人工资), +1 workdesk/PriceHistoryQueryTool (涨幅排名文字, 门在 doExecute 开头); 2026-12-25 P2.3 +1 finance/AccountsPayableQueryTool (totalAmount)
+        assertThat(found).as("工厂目录金额文本审计分母").hasSize(31); // +1 material/MaterialBatchQueryTool (库存金额排名), 2026-11-18 +1 hr/MyWageQueryTool (本人工资), +1 workdesk/PriceHistoryQueryTool (涨幅排名文字, 门在 doExecute 开头); 2026-12-25 P2.3 +1 finance/AccountsPayableQueryTool (totalAmount)
 
         Set<String> unreviewed = new TreeSet<>(found);
         unreviewed.removeAll(REVIEWED.keySet());

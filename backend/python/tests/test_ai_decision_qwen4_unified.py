@@ -59,6 +59,22 @@ def _llm_reply(obj):
     return {"choices": [{"message": {"content": json.dumps(obj, ensure_ascii=False)}}]}
 
 
+def test_native_scores_are_only_used_on_verified_default_local_endpoint(monkeypatch):
+    from common import ai_level_context, llm_router
+    monkeypatch.setattr(llm_router, "decision_cloud_enabled", lambda: False)
+    monkeypatch.setattr(ai_level_context, "configured_chain", lambda slot: None)
+    monkeypatch.setattr(llm_router, "_LOCAL_PAIR", llm_router._LOCAL_QWEN4_PAIR)
+    assert llm_router.local_decision_logprobs()
+    monkeypatch.setattr(llm_router, "decision_cloud_enabled", lambda: True)
+    assert not llm_router.local_decision_logprobs()
+    monkeypatch.setattr(llm_router, "decision_cloud_enabled", lambda: False)
+    monkeypatch.setattr(ai_level_context, "configured_chain", lambda slot: [("provider", "model")])
+    assert not llm_router.local_decision_logprobs()
+    monkeypatch.setattr(ai_level_context, "configured_chain", lambda slot: None)
+    monkeypatch.setattr(llm_router, "_LOCAL_PAIR", ("local_canada", "other"))
+    assert not llm_router.local_decision_logprobs()
+
+
 @pytest.mark.asyncio
 async def test_flag_off_never_calls_unified():
     orch, dm = _make_orch(unified=False)
@@ -358,3 +374,23 @@ async def test_orchestrator_uses_unified_router_in_read_mode_and_blocks_write():
     assert res.readOnlyWriteRequest.intentCode == "SALES_ORDER_CREATE"
     assert res.timingMs["unifiedReadOnlyWriteBlocked"] == 1
     assert res.bestMatch is None
+
+
+@pytest.mark.asyncio
+async def test_local_shortlist_resolves_only_request_visible_ids(monkeypatch):
+    from ai.matcher.decision import DecisionMatcher
+    from common import llm_router, stage_decision
+
+    monkeypatch.setattr(stage_decision, "requested", lambda: False)
+    monkeypatch.setattr(llm_router, "local_decision_logprobs", lambda: True)
+    matcher = DecisionMatcher()
+    matcher._shortlist_native = AsyncMock(return_value=None)
+    matcher._call = AsyncMock(return_value={"choices": [{"message": {
+        "content": '{"candidates":[2,"2",0,99,"OTHER",1]}'}}]})
+    rows = [{"intent_code": "ZZ", "intent_name": "乙"}, {"intent_code": "AA", "intent_name": "甲"}]
+    assert await matcher.shortlist("question", "viewer", rows) == ["ZZ", "AA"]
+    prompt = matcher._call.await_args.args[0]["messages"][0]["content"]
+    assert "1 甲" in prompt and "2 乙" in prompt
+    assert await matcher.shortlist("question", "viewer", rows[1:]) == ["AA"]
+    matcher._call.return_value = {"choices": [{"message": {"content": "broken"}}]}
+    assert await matcher.shortlist("question", "viewer", rows) is None

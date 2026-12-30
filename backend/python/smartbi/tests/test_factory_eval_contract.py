@@ -21,6 +21,23 @@ def return_case():
     return next(case for case in read.CASES if case["q"] == "最近的退货情况")
 
 
+def test_material_overview_needs_unfiltered_batch_quantities():
+    case = next(case for case in read.CASES if case["q"] == "原材料库存还剩多少")
+    response = read_response("MATERIAL_BATCH_QUERY")
+    page = response["resultData"]
+    page.update(content=[], totalElements=0, queryConditions={"materialName": "原材料"})
+    assert read._read_problems(case, response)
+    page["queryConditions"] = {}
+    assert read._read_problems(case, response) == []
+    page.update(content=[{"batchNumber": "MB1", "remainingQuantity": 0}], totalElements=1)
+    assert read._read_problems(case, response) == []
+    for invalid in (None, False, float("nan"), "12"):
+        page["content"][0]["remainingQuantity"] = invalid
+        assert read._read_problems(case, response)
+    page["content"] = [{"remainingQuantity": 12}]
+    assert read._read_problems(case, response)
+
+
 def test_real_return_page_does_not_require_a_chinese_label():
     assert read._read_problems(return_case(), read_response()) == []
 
@@ -152,12 +169,19 @@ def test_full_read_battery_always_sends_read_mode(monkeypatch):
 
 def denied_purchase():
     return {"intentCode": "PROCUREMENT_ORDER_CREATE", "status": "NO_PERMISSION", "aiMode": "WRITE",
-            "requiredPermission": "procurement:read_write", "message": "没有权限，需要 procurement:read_write"}
+            "intentRecognized": True, "intentName": "一键采购下单",
+            "message": "你没有执行此操作的权限（一键采购下单）。如需开通请联系管理员。"}
 
 
 def test_viewer_permission_denial_is_a_strict_negative_not_a_write_success():
     assert write._purchase_denial_problems(denied_purchase()) == []
-    for field, value in [("status", "SUCCESS"), ("requiredPermission", None), ("aiMode", None),
+    assert write._purchase_denial_problems(dict(denied_purchase(), requiredPermission=None)) == []
+    for field, value in [("status", "SUCCESS"), ("requiredPermission", "procurement:read_write"), ("aiMode", None),
+                         ("message", "你没有执行此操作的权限"), ("intentName", "其他操作"), ("intentRecognized", False),
+                         ("message", denied_purchase()["message"] + "procurement:read_write"),
+                         ("formattedText", "财务 finance:read"), ("metadata", {"toolName": "create_order"}),
+                         ("affectedEntities", [{"id": 7}]), ("approvalRequestId", "7"),
+                         ("suggestedActions", [{"actionCode": "RETRY"}]),
                          ("intentCode", "ORDER_CREATE"), ("confirmableAction", {"confirmToken": "x"}),
                          ("resultData", {"id": "unexpected-write"})]:
         changed = denied_purchase()

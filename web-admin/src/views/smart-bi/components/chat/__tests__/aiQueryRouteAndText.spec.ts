@@ -51,6 +51,24 @@ describe('sanitizeFactoryAiText (对话标准 V3)', () => {
     expect(sanitizeFactoryAiText(`批次 ${code} FAILED`)).toBe(`批次 ${code}`);
   });
 
+  it('保留库存明细中的原料批号，重复渲染后仍可区分批次', () => {
+    const lines = [
+      'BATCH-NORMAL-005 | 包装袋 | 账面数量 4,800个',
+      'BATCH-NORMAL-006 | 包装袋 | 账面数量 3,000个',
+      'BATCH-LOW-001 | 调味料 | 账面数量 1kg',
+    ].join('\n');
+    const displayed = sanitizeFactoryAiText(lines + ' FAILED');
+    expect(displayed).toBe(lines);
+    expect(sanitizeFactoryAiText(displayed)).toBe(lines);
+  });
+  it.each([
+    ['BATCH-FAILED-503', '--503'],
+    ['BATCH-NORMAL-005-ERROR', '--005-'],
+    ['ERROR-BATCH-NORMAL-005', '---005'],
+    ['BATCH-NORMAL-005-1', '--005-1'],
+  ])('不把状态码或非标准值 %s 识别为库存批号', (code, cleaned) => {
+    expect(sanitizeFactoryAiText(code)).toBe(cleaned);
+  });
   it('不将状态码前后缀当作计划批号', () => {
     expect(sanitizeFactoryAiText('PB-PLAN-ERROR-503')).not.toMatch(/PLAN|ERROR/);
     expect(sanitizeFactoryAiText('PB-PLAN-20261223-ABCDEF12-12345-ERROR')).not.toContain('PLAN');

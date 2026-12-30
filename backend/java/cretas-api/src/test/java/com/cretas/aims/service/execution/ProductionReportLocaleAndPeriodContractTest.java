@@ -266,4 +266,23 @@ class ProductionReportLocaleAndPeriodContractTest {
             assertThat(zh).contains("生产报表", "总产量: 317,273.44 kg", "批次: 95", "已完成: 95");
         }
     }
+
+    @ParameterizedTest
+    @CsvSource({"zh-CN,已完成 3 张,没有生产工单", "en-US,3 of 4,No production work orders",
+            "it-IT,3 su 4,Nessun ordine"})
+    void progressUsesWorkOrderCountsWithoutAddingMixedQuantities(String locale, String expected, String empty) {
+        var formatter = new ResultFormatterServiceImpl();
+        var summary = new java.util.HashMap<>(Map.of("totalWorkOrders", 4, "completedWorkOrders", 3,
+                "overallProgressPct", 75, "totalReportedQuantity", 888));
+        var response = IntentExecuteResponse.builder().intentCode("PRODUCTION_PROGRESS_DASHBOARD")
+                .status("SUCCESS").intentCategory("PRODUCTION")
+                .resultData(Map.of("data", Map.of("date", "2026-12-30", "summary", summary))).build();
+        try (var ignored = RequestLocaleContext.bind(locale)) {
+            assertThat(formatter.format(response)).contains("2026-12-30", expected, "75%").doesNotContain("888");
+            summary.replaceAll((key, value) -> 0);
+            assertThat(formatter.format(response)).contains(empty).doesNotContain("0%");
+            summary.remove("totalWorkOrders");
+            assertThat(java.util.Objects.toString(formatter.format(response), "")).doesNotContain(empty);
+        }
+    }
 }

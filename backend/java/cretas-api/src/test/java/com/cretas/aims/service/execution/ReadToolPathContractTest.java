@@ -177,8 +177,11 @@ class ReadToolPathContractTest {
             assertThat(writeGuard.isWriteTool(tool)).as(entry.getKey()).isFalse();
             assertThat(ToolReadPermissionRegistry.resolve(tool)).as(entry.getKey() + " 有 B567 声明").isPresent()
                     .get().satisfies(d -> assertThat(d.toolPermissions()).as(entry.getKey()).isNotEmpty());
-            Set<String> expected = Set.of("quality_stats_query", "material_low_stock_alert").contains(entry.getKey())
-                    ? Set.of("AMOUNT") : Set.of();
+            Set<String> expected = switch (entry.getKey()) {
+                case "material_batch_query" -> Set.of("UNIT_PRICE", "AMOUNT");
+                case "quality_stats_query", "material_low_stock_alert" -> Set.of("AMOUNT");
+                default -> Set.of();
+            };
             assertThat(ToolReadPermissionGate.declaredFieldClasses(tool)).as(entry.getKey()).isEqualTo(expected);
             String boundTool = null;
             boolean active = false;

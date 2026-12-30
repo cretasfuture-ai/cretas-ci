@@ -213,6 +213,10 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
             if (schedule != null) {
                 return schedule;
             }
+            if ("PRODUCTION_PROGRESS_DASHBOARD".equals(intentCode) && "SUCCESS".equals(response.getStatus())) {
+                String progress = formatWorkOrderProgress(resultData);
+                if (progress != null) return progress;
+            }
             String shortageOverview = formatShortageOverview(resultData);
             if (shortageOverview != null) {
                 return shortageOverview;
@@ -1844,6 +1848,22 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
             sb.append(String.format("另有 %d 位未列出，请加条件缩小或到客户管理页查看", total - count));
         }
         return sb.toString();
+    }
+
+    private String formatWorkOrderProgress(Object resultData) {
+        var result = asMap(com.cretas.aims.ai.tool.TimeRangeFilter.toolResultOf(resultData));
+        if (result == null) return null;
+        var data = result.get("data") instanceof Map<?, ?> ? asMap(result.get("data")) : result;
+        if (!(data.get("date") instanceof String date) || !(data.get("summary") instanceof Map<?, ?> summary)
+                || !(summary.get("totalWorkOrders") instanceof Number total)
+                || !(summary.get("completedWorkOrders") instanceof Number completed)
+                || !(summary.get("overallProgressPct") instanceof Number percent)) return null;
+        // Count completed work orders. Reported quantities can have different units.
+        String language = RequestLocaleContext.currentLanguage();
+        return total.longValue() == 0
+                ? OutputMessages.render("ai-output", language, "production.noWorkOrders", date)
+                : OutputMessages.render("ai-output", language, "production.workOrders",
+                        date, completed.toString(), total.toString(), percent.toString());
     }
 
     /** 全厂缺料总览 (shortage_analyze 不指定订单): 订单号 + 缺的物料与数量; 没有缺口 / 有分析失败的订单都明说。 */

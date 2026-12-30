@@ -8,6 +8,7 @@ import com.cretas.aims.dto.material.*;
 import com.cretas.aims.entity.enums.MaterialBatchStatus;
 import com.cretas.aims.exception.BusinessException;
 import com.cretas.aims.security.PriceMaskResolver;
+import com.cretas.aims.security.PriceSensitiveContext;
 import com.cretas.aims.service.MaterialBatchService;
 import com.cretas.aims.service.MobileService;
 import com.cretas.aims.utils.TokenUtils;
@@ -1133,6 +1134,7 @@ public class MaterialBatchController {
 
         log.info("获取低库存警告: factoryId={}", factoryId);
         List<Map<String, Object>> warnings = materialBatchService.assessLowStock(factoryId, null).warnings();
+        warnings.forEach(MaterialBatchController::preserveStockQuantity);
         return ApiResponse.success(warnings);
     }
 
@@ -1205,6 +1207,7 @@ public class MaterialBatchController {
         List<Map<String, Object>> lowStockWarnings = materialBatchService.assessLowStock(factoryId, null).warnings();
         for (Map<String, Object> warning : lowStockWarnings) {
             Map<String, Object> alert = new java.util.HashMap<>(warning);
+            preserveStockQuantity(alert);
             alert.put("alertType", "LOW_STOCK");
             alert.put("severity", determineSeverity(warning));
             alerts.add(alert);
@@ -1245,6 +1248,13 @@ public class MaterialBatchController {
         return ApiResponse.success(alerts);
     }
     
+    // currentStock 中的 rent 会误命中租金。只标记库存服务已按数据范围计算的这一行数量。
+    private static void preserveStockQuantity(Map<String, Object> warning) {
+        if (warning.get("currentStock") instanceof Number) {
+            PriceSensitiveContext.approveKeys(warning, java.util.Set.of("currentStock"));
+        }
+    }
+
     /**
      * 根据预警信息确定严重程度
      */

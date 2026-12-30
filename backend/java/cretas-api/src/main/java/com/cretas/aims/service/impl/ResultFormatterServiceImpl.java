@@ -651,13 +651,14 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
             sb.append(String.format("有 %d 种原料低于安全库存：\n\n", alerts.size()));
             for (Map<String, Object> alert : alerts) {
                 BigDecimal currentStock = getBigDecimal(alert, "currentStock");
+                if (currentStock == null) currentStock = getBigDecimal(alert, "availableQuantity");
                 BigDecimal safety = getBigDecimal(alert, "safetyStock");
                 if (safety == null) safety = getBigDecimal(alert, "minStock");
                 String unit = getString(alert, "unit") == null ? "" : getString(alert, "unit");
-                sb.append(String.format("• %s：当前 %s%s，安全库存 %s%s\n",
+                sb.append(String.format("• %s：当前 %s，安全库存 %s\n",
                         getString(alert, "materialName"),
-                        currentStock != null ? QUANTITY_FORMATTER.format(currentStock) : "?", unit,
-                        safety != null ? QUANTITY_FORMATTER.format(safety) : "?", unit));
+                        currentStock != null ? QUANTITY_FORMATTER.format(currentStock) + unit : "数量未知",
+                        safety != null ? QUANTITY_FORMATTER.format(safety) + unit : "未设置"));
             }
             String thresholdNotice = getString(data, "thresholdNotice");
             if (thresholdNotice != null) sb.append("\n").append(thresholdNotice);

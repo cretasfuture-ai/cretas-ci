@@ -3,7 +3,10 @@ package com.cretas.aims.ai.tool.impl.material;
 import com.cretas.aims.ai.dto.ToolCall;
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
 import com.cretas.aims.ai.tool.impl.workdesk.StockAlertWorkdeskTool;
+import com.cretas.aims.controller.MaterialBatchController;
 import com.cretas.aims.dto.material.MaterialBatchDTO;
+import com.cretas.aims.security.PriceFieldResponseAdvice;
+import com.cretas.aims.security.PriceSensitiveContext;
 import com.cretas.aims.dto.ai.IntentExecuteResponse;
 import com.cretas.aims.service.MaterialBatchService;
 import com.cretas.aims.service.MaterialBatchService.LowStockAssessment;
@@ -184,6 +187,57 @@ class StockExpiryCompoundContractTest {
                 .contains("12 种物料均未设置安全库存", "无法判断", "原料01", "原料10等 12 种")
                 .doesNotContain("暂无低库存预警", "均达到安全库存", "原料11", "原料12");
         verify(service).assessLowStock("F", null);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void scopedQuantitiesSurviveFinancialMaskWithoutExposingMoneyOrUnrelatedRows() throws Exception {
+        Map<String, Object> row = warning();
+        row.put("currentStock", new BigDecimal("10.06"));
+        row.put("safetyStock", new BigDecimal("30"));
+        row.put("rent", 500);
+        row.put("unitCost", 40);
+        when(service.assessLowStock("F", null)).thenReturn(new LowStockAssessment(1, List.of(row), List.of()));
+        PriceFieldResponseAdvice advice = new PriceFieldResponseAdvice();
+        MaterialBatchController controller = new MaterialBatchController(service, null, null, null);
+        try {
+            for (var rows : List.of(controller.getLowStockWarnings("F").getData(),
+                    controller.getInventoryAlerts("F", 7).getData())) {
+                var masked = (List<Map<String, Object>>) advice.maskedViewFor(rows, null);
+                assertThat(masked.get(0)).containsEntry("currentStock", new BigDecimal("10.06"))
+                        .containsEntry("rent", null).containsEntry("unitCost", null);
+            }
+            PriceSensitiveContext.startRecordingVisible();
+            Map<String, Object> result = assess();
+            var keys = PriceSensitiveContext.stopRecordingVisible();
+            assertThat(keys).containsExactly("currentStock");
+            PriceSensitiveContext.approveKeys(result, keys);
+            var view = (Map<String, Object>) advice.maskedViewFor(result, null);
+            var first = ((List<Map<String, Object>>) view.get("warnings")).get(0);
+            assertThat(first).containsEntry("currentStock", new BigDecimal("10.06"))
+                    .containsEntry("gap", new BigDecimal("19.94")).doesNotContainKeys("rent", "unitCost");
+            assertThat(reply(view, "MATERIAL_LOW_STOCK_ALERT")).contains("当前 10.06kg，安全库存 30kg");
+
+            // 缓存或转发经 JSON 重建对象后，不会继承原 Map 的按身份标记。
+            ObjectMapper mapper = new ObjectMapper();
+            var copy = mapper.readValue(mapper.writeValueAsBytes(result), new TypeReference<Map<String, Object>>() {});
+            var restored = (Map<String, Object>) advice.maskedViewFor(copy, null);
+            assertThat(reply(restored, "MATERIAL_LOW_STOCK_ALERT")).contains("当前 10.06kg，安全库存 30kg");
+            var unrelated = (Map<String, Object>) advice.maskedViewFor(new HashMap<>(row), null);
+            assertThat(unrelated).containsEntry("currentStock", null).containsEntry("rent", null);
+        } finally {
+            PriceSensitiveContext.clear();
+        }
+    }
+
+    @Test
+    void zeroIsAQuantityAndMissingQuantityIsNotZero() throws Exception {
+        Map<String, Object> row = warning();
+        row.put("currentStock", BigDecimal.ZERO);
+        when(service.assessLowStock("F", null)).thenReturn(new LowStockAssessment(1, List.of(row), List.of()));
+        assertThat(reply(assess(), "MATERIAL_LOW_STOCK_ALERT")).contains("当前 0kg");
+        row.remove("currentStock");
+        assertThat(reply(assess(), "MATERIAL_LOW_STOCK_ALERT")).contains("数量未知").doesNotContain("?kg", "当前 0kg");
     }
 
     private Map<String, Object> assess() throws Exception {

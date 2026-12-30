@@ -4,12 +4,14 @@ import com.cretas.aims.ai.tool.AbstractBusinessTool;
 import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
 import com.cretas.aims.ai.tool.LowStockAlertText;
 import com.cretas.aims.client.BlacklakeMetricClient;
+import com.cretas.aims.security.PriceSensitiveContext;
 import com.cretas.aims.service.MaterialBatchService;
 import com.cretas.aims.service.integration.ExternalIntegrationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
 
@@ -147,18 +149,22 @@ public class MaterialLowStockAlertTool extends AbstractBusinessTool {
             item.put("category", warning.get("category"));
 
             // 库存信息
-            item.put("currentStock", warning.get("currentStock"));
+            // 与低库存 REST 一致。currentStock 含 rent，跨序列化边界时用明确的数量字段。
+            Number currentStock = warning.get("currentStock") instanceof Number qty ? qty : null;
+            item.put("currentStock", currentStock);
+            if (currentStock != null) {
+                item.put("availableQuantity", currentStock);
+                PriceSensitiveContext.recordVisibleKeys(Set.of("currentStock"));
+            }
             item.put("safetyStock", warning.get("safetyStock"));
             item.put("unit", warning.get("unit"));
 
             // 缺口信息
-            Object currentStock = warning.get("currentStock");
-            Object safetyStock = warning.get("safetyStock");
-            if (currentStock instanceof Number && safetyStock instanceof Number) {
-                double current = ((Number) currentStock).doubleValue();
-                double safety = ((Number) safetyStock).doubleValue();
-                double gap = safety - current;
-                item.put("gap", gap > 0 ? gap : 0);
+            if (currentStock != null && warning.get("safetyStock") instanceof Number threshold) {
+                BigDecimal gap = new BigDecimal(threshold.toString()).subtract(new BigDecimal(currentStock.toString()));
+                item.put("gap", gap.max(BigDecimal.ZERO));
+                double current = currentStock.doubleValue();
+                double safety = threshold.doubleValue();
                 // 计算库存占比
                 if (safety > 0) {
                     double ratio = (current / safety) * 100;

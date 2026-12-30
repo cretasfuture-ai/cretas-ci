@@ -80,6 +80,8 @@ def test_read_intent_outline_never_asks_to_create_or_execute(code):
 
 def test_confusable_pairs_point_at_each_other():
     d = decision._ORDER_OPTION_DESCRIPTIONS
+    overview = decision._CHOICE_OPTION_DESCRIPTIONS["REPORT_INVENTORY"]
+    assert "库存总价值" in overview and "批次明细" in overview
     assert "按品名" in d["MATERIAL_BATCH_QUERY"] and "包装材料" in d["MATERIAL_BATCH_QUERY"]
     assert "确认发货" in d["SHIPMENT_CREATE"] and "订单" in d["SHIPMENT_CONFIRM_CREATE"]
     assert "对比" in d["EFFICIENCY_COMPARISON"] and "对比" in d["REPORT_EFFICIENCY"]

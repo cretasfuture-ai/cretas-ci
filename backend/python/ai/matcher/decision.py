@@ -208,7 +208,7 @@ _ORDER_OPTION_DESCRIPTIONS = {
 
 # 仅注入 Choice / write_vs_read 的 intent_text(), 保持 _catalog_line() 的 shortlist 格式不变。
 _CHOICE_OPTION_DESCRIPTIONS = {
-    "REPORT_INVENTORY": "看库存总价值、种类及库龄。分原料的库存货值排名用原料批次查询。",
+    "REPORT_INVENTORY": "仅看全厂库存总价值、种类和库龄等综合指标；按物料查看存量、批次明细或货值排名用原料批次查询。",
     "MATERIAL_LOW_STOCK_ALERT": "库存预警清单，列出库存低于安全水平的原材料。",
     "STOCK_ALERT": "采购补货预警和建议，查看需采购的缺货物料。",
     "REPORT_SALES_MARGIN_SUMMARY": "汇总销售额、销售成本、整体毛利和毛利率，可按期间查询。",

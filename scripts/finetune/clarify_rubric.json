@@ -2,8 +2,8 @@
  "version": 1,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "00244680cf1af15ab525d3b47f0c358143d9402b",
- "fingerprint": "d1255bc272922caa5a4cddde6964181a1680cf2af344382d2f22c79b69b850f8",
+ "source_head": "e99e62bffd11302b5f4313f754cb4baa1ab176e2",
+ "fingerprint": "54b5bfbf3c2a815778dfde3cc0adc0bcc021b312ccf3ac831fed9e01fe359898",
  "purpose": "Luna 与 Terra 各自独立依据本标准判断 NEED_CLARIFY；只读意图的参数来自 Java Tool 源码。老师一致仍只是银标。",
  "rules": [
   {
@@ -107,7 +107,7 @@
      "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiredQueryTool.java:86"
     ],
     "MATERIAL_EXPIRING_ALERT": [
-     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiringAlertTool.java:61"
+     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiringAlertTool.java:66"
     ],
     "MATERIAL_DISPOSAL_RECOMMENDATION": [
      "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/MaterialDisposalRecommendationTool.java:69"
@@ -3412,7 +3412,7 @@
     },
     {
      "param": "topByValue",
-     "description": "仅按原料当前库存金额从高到低排名时填写要看的种数，未指定种数默认 10。普通库存报表省略",
+     "description": "按当前库存金额从高到低排名时填写种数，默认 10。全厂排名的查询范围为 ALL，普通库存查询省略此字段。",
      "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:177",
      "default": "见描述"
     }
@@ -3440,7 +3440,7 @@
     },
     {
      "param": "queryScope",
-     "description": "库存总览、未限定具体原料或批次等条件时用 ALL，省略原料品名。\"\n                + \"点名具体品种或限定范围时用 FILTERED，保留用户的实际筛选值。",
+     "description": "全厂原料总览和全厂库存金额排名用 ALL，省略原料品名。排名取前几种只限制结果数。\"\n                + \"指定品名、批号、状态、日期或其他筛选条件时用 FILTERED，保留实际筛选值。",
      "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:117"
     },
     {
@@ -3563,16 +3563,16 @@
     {
      "param": "warningDays",
      "description": "预警天数，查询多少天内即将过期的批次。默认为7天。",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiringAlertTool.java:74",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiringAlertTool.java:79",
      "default": "DEFAULT_WARNING_DAYS"
     }
    ],
    "optional": [],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiringAlertTool.java:61"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiringAlertTool.java:66"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiringAlertTool.java:86"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialExpiringAlertTool.java:91"
    ],
    "confusions": [
     "C_EXPIRED_VS_EXPIRING"

@@ -36,6 +36,8 @@ const DATED_BATCH = /^[A-Z0-9]+-\d{8}-(?:PB-\d+|MB-\d+(?:-\d+)?)$/;
 // QA 批号按完整结构识别，单个混合段也可能是 HTTP503 等状态标识。
 const QA_BATCH = /^QA-SWEEP\d+-(?:[A-Z]+-)+\d+$/;
 const PLAN_BATCH = /^PB-PLAN-(?:(?:\d{8}|\d{13})-[A-F0-9]{8}-\d+(?:-\d{1,3})?|(?:…|\.{3})[A-Z0-9]{5})$/;
+// 原料库存批号按完整格式保留，避免把中间的英文段当作状态码移除。
+const INVENTORY_BATCH = /^BATCH-(?:NORMAL|LOW)-\d{3}$/;
 const CLOCK_BATCH = /^CLK-B-\d+(?:-\d+)?$/;
 
 export function sanitizeFactoryAiText(input: string): string {
@@ -43,6 +45,7 @@ export function sanitizeFactoryAiText(input: string): string {
   let text = input.replace(SNAKE_IDENTIFIER, (m) => FIELD_LABELS[m.toLowerCase()] ?? '');
   text = text.replace(CODE_TOKEN, token =>
     DATED_BATCH.test(token) || QA_BATCH.test(token) || PLAN_BATCH.test(token) || CLOCK_BATCH.test(token)
+    || INVENTORY_BATCH.test(token)
       ? token : token.replace(UPPER_CODE, ''));
   // 同一个中文标签连写 (indicator_code、indicator_codes → 指标、指标) 只留一个
   text = text.replace(/([一-鿿]{1,8})(?:[、，,]\s*\1)+(?![一-鿿])/g, '$1');

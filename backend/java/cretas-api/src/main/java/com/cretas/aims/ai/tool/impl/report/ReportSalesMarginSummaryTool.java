@@ -155,11 +155,19 @@ public class ReportSalesMarginSummaryTool extends AbstractBusinessTool {
         // 「销售额是多少」也走本工具 (#1853): 看不到毛利的角色, 销售额只要「revenue」本身看得见就照给, 毛利 / 成本 / 覆盖率一个字不写
         boolean salesOnly = marginHidden && (channel == null || priceView) && sales;
         if (sales) PriceSensitiveContext.recordVisibleKeys(List.of("revenue"));
-        boolean goldPrimary = channel == null && salesAnalysis != null && salesAnalysis.servesGoldPrimary(factoryId);
-        if (goldPrimary) {
+        boolean amountsHidden = marginHidden && !salesOnly;
+        // A price-hidden reply has no POS amounts to combine with operational
+        // orders. Keep the same creator-scoped count as ORDER_LIST in that case.
+        boolean goldPrimary = !amountsHidden && channel == null
+                && salesAnalysis != null && salesAnalysis.servesGoldPrimary(factoryId);
+        if (amountsHidden) {
+            data.remove("source");
+            data.remove("grain");
+            data.remove("basis");
+        } else if (goldPrimary) {
+            data.remove("basis");
             data.put("source", "gold");
             data.put("grain", "daily");
-            data.remove("basis");
         }
         // Distinct sales orders are not order lines. Use the same permission and
         // creator scope as ORDER_LIST, and never mix these with a POS/channel total.
@@ -169,12 +177,13 @@ public class ReportSalesMarginSummaryTool extends AbstractBusinessTool {
                     1, 1, getUserId(context), getUserRole(context));
             if (orders.getTotalElements() != null) {
                 data.put("orderCount", orders.getTotalElements());
+                data.put("orderCountSource", "sales_orders");
                 heading += " 可见销售订单 " + orders.getTotalElements() + " 张（按下单日期）";
             }
         }
-        if (marginHidden && !salesOnly) {
+        if (amountsHidden) {
             data.put("marginHidden", true);
-            return buildSimpleResult(heading + " 的" + SkuGrossMarginTool.MARGIN_RATE_HIDDEN_MESSAGE, data);
+            return buildSimpleResult(heading + "。" + SkuGrossMarginTool.MARGIN_RATE_HIDDEN_MESSAGE, data);
         }
 
         ProcessSecretLlmCostScope.Excluded secret = llmCostScope == null

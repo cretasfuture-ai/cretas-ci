@@ -123,6 +123,37 @@ class ReportSalesMarginSummaryToolContractTest {
     }
 
     @Test
+    void priceHiddenViewerInGoldFactoryGetsOnlyAuthorizedOperationalOrderCount() throws Exception {
+        var sales = mock(com.cretas.aims.service.smartbi.SalesAnalysisService.class);
+        var gold = mock(com.cretas.aims.service.smartbi.GoldDashboardBuilder.class);
+        var access = mock(ReportSupplementAccess.class);
+        var orders = mock(com.cretas.aims.service.inventory.SalesService.class);
+        ReflectionTestUtils.setField(tool, "salesAnalysis", sales);
+        ReflectionTestUtils.setField(tool, "gold", gold);
+        ReflectionTestUtils.setField(tool, "supplementAccess", access);
+        ReflectionTestUtils.setField(tool, "salesService", orders);
+        ReflectionTestUtils.setField(tool, "priceView", AiBiToolTestSupport.priceView(false, false));
+        when(sales.servesGoldPrimary("F1")).thenReturn(true);
+        String args = "{\"startDate\":\"2026-10-01\",\"endDate\":\"2026-10-31\"}";
+        assertFalse(run(args).toString().contains("orderCount"));
+        verifyNoInteractions(orders);
+        when(access.orders("F1", 1L)).thenReturn(true);
+        when(orders.getSalesOrdersInExecutionScope("F1", null, LocalDate.of(2026, 10, 1),
+                LocalDate.of(2026, 10, 31), 1, 1, 1L, null))
+                .thenReturn(com.cretas.aims.dto.common.PageResponse.of(List.of(), 1, 1, 15L));
+        var answer = run(args).path("data");
+        var data = answer.path("data");
+        assertTrue(answer.path("message").asText().contains("可见销售订单 15 张（按下单日期）"));
+        assertTrue(data.path("marginHidden").asBoolean());
+        assertEquals(15, data.path("orderCount").asInt());
+        assertEquals("sales_orders", data.path("orderCountSource").asText());
+        for (String key : List.of("revenue", "grossProfit", "basis", "source", "grain")) {
+            assertFalse(data.has(key), key);
+        }
+        verifyNoInteractions(gold, query);
+    }
+
+    @Test
     void goldRevenueRequiresBothRoleAndPriceVisibilityAndNeverComputesOrderMargin() throws Exception {
         var sales = mock(com.cretas.aims.service.smartbi.SalesAnalysisService.class);
         var gold = mock(com.cretas.aims.service.smartbi.GoldDashboardBuilder.class);

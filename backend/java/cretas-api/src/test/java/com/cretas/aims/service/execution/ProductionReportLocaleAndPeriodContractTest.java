@@ -238,7 +238,8 @@ class ProductionReportLocaleAndPeriodContractTest {
                         "outputUnit", "kg",
                         "totalBatches", 95,
                         "completedBatches", 95,
-                        "dailyOutput", List.of(Map.of("date", "2026-10-15", "output", 18303.68))
+                        "dailyOutput", List.of(Map.of("date", "2026-10-14", "output", 0),
+                                Map.of("date", "2026-10-15", "output", 18303.68))
                 )
         );
         var response = IntentExecuteResponse.builder()
@@ -254,6 +255,7 @@ class ProductionReportLocaleAndPeriodContractTest {
         }
         try (var ignored = RequestLocaleContext.bind("en-US")) {
             String en = formatter.format(response);
+            assertThat(en).contains("2026-10-14  0 kg", "2026-10-15  18,303.68 kg");
             assertThat(en).contains("Production report", "317,273.44 kg", "Batches: 95", "Completed: 95")
                     .doesNotContainPattern("\\p{IsHan}");
         }

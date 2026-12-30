@@ -59,6 +59,22 @@ def _llm_reply(obj):
     return {"choices": [{"message": {"content": json.dumps(obj, ensure_ascii=False)}}]}
 
 
+def test_native_scores_are_only_used_on_verified_default_local_endpoint(monkeypatch):
+    from common import ai_level_context, llm_router
+    monkeypatch.setattr(llm_router, "decision_cloud_enabled", lambda: False)
+    monkeypatch.setattr(ai_level_context, "configured_chain", lambda slot: None)
+    monkeypatch.setattr(llm_router, "_LOCAL_PAIR", llm_router._LOCAL_QWEN4_PAIR)
+    assert llm_router.local_decision_logprobs()
+    monkeypatch.setattr(llm_router, "decision_cloud_enabled", lambda: True)
+    assert not llm_router.local_decision_logprobs()
+    monkeypatch.setattr(llm_router, "decision_cloud_enabled", lambda: False)
+    monkeypatch.setattr(ai_level_context, "configured_chain", lambda slot: [("provider", "model")])
+    assert not llm_router.local_decision_logprobs()
+    monkeypatch.setattr(ai_level_context, "configured_chain", lambda slot: None)
+    monkeypatch.setattr(llm_router, "_LOCAL_PAIR", ("local_canada", "other"))
+    assert not llm_router.local_decision_logprobs()
+
+
 @pytest.mark.asyncio
 async def test_flag_off_never_calls_unified():
     orch, dm = _make_orch(unified=False)

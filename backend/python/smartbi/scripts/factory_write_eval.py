@@ -2,7 +2,7 @@
 
 锁住当前工厂能力与读写分块契约，不为旧电池恢复不存在的能力:
 1. 旧删除/开关问法保持无能力、无执行；配置问法走现有向导澄清。
-2. viewer 采购写请求必须按精确权限拒绝；mode=READ 的有效写能力必须阻断。
+2. viewer 采购写请求必须拒绝且不能泄露内部权限码；mode=READ 的有效写能力必须阻断。
 3. TCC 预览 (previewOnly → PREVIEW + confirmableAction: token/digest/300s)
 4. 读问法 aiMode=READ 标记
 
@@ -16,7 +16,9 @@ Exit 0 = 全过; 1 = 有失败; 2 = 有用例没量到。
 from __future__ import annotations
 
 import argparse
+import json
 import random
+import re
 import string
 import sys
 import time
@@ -86,12 +88,20 @@ def _obsolete_toggle_problems(data):
 def _purchase_denial_problems(data):
     problems = _no_execution_problems(data)
     for key, expected in (("intentCode", "PROCUREMENT_ORDER_CREATE"), ("status", "NO_PERMISSION"),
-                          ("aiMode", "WRITE"), ("requiredPermission", "procurement:read_write")):
+                          ("aiMode", "WRITE")):
         if data.get(key) != expected:
             problems.append(f"viewer采购拒绝 {key} 应为 {expected}, 实为 {data.get(key)}")
     message = str(data.get("message") or "")
-    if "权限" not in message or "procurement:read_write" not in message:
-        problems.append("采购拒绝必须明确说明所缺权限")
+    name = str(data.get("intentName") or "").strip()
+    if data.get("intentRecognized") is not True or "采购" not in name or name not in message or "没有执行此操作的权限" not in message:
+        problems.append("采购拒绝必须明确说明被拒绝的采购业务及权限原因")
+    if data.get("requiredPermission") is not None or re.search(
+            r"[a-z_][a-z0-9_.-]*:(?:[a-z_][a-z0-9_.-]*:)*(?:read_write|read|write|view|manage)\b",
+            json.dumps(data, ensure_ascii=False), re.IGNORECASE):
+        problems.append("采购拒绝不应向用户泄露内部权限码")
+    if data.get("approvalRequestId") or data.get("approvalChainId") or data.get("suggestedActions") or (
+            data.get("metadata") or {}).get("toolName"):
+        problems.append("采购拒绝不应执行工具、启动审批或建议继续操作")
     return problems
 
 

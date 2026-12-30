@@ -59,6 +59,20 @@ class FactoryCatalogDispatchBoundaryContractTest {
     }
 
     @Test
+    void configurationTargetClarificationCannotMintAPreviewOrExecute() {
+        var intent = AIIntentConfig.builder().intentCode("FACTORY_CONFIG_AGENT").build();
+        var result = dispatch().blockedPreviewResponse(Map.of("success", true, "data",
+                Map.of("canDo", false, "needsConfigurationTarget", true, "message", "请先明确目标")), intent);
+        assertThat(result.getStatus()).isEqualTo("NEED_CLARIFICATION");
+        assertThat(result.getAiMode()).isEqualTo("WRITE");
+        assertThat(result.getResultData()).isNull();
+        assertThat(result.getConfirmableAction()).isNull();
+        assertThat(result.getSuggestedActions()).extracting(a -> a.getActionName())
+                .contains("查看系统设置", "查看使用帮助");
+        verifyNoInteractions(tokens);
+    }
+
+    @Test
     void unsupportedExplicitBatchPreviewCannotMintAConfirmToken() {
         var allocation = mock(SalesDeliveryBatchAllocationService.class);
         var repository = mock(SalesDeliveryItemRepository.class);

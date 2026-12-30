@@ -16,6 +16,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.cretas.aims.dto.material.MaterialStockSummaryDTO;
+import com.cretas.aims.security.PriceSensitive;
+import com.cretas.aims.security.PriceSensitiveContext;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.*;
@@ -36,6 +40,7 @@ public class MaterialBatchQueryTool extends AbstractBusinessTool {
 
     @Autowired
     private MaterialBatchService materialBatchService;
+    @Autowired private com.cretas.aims.ai.tool.impl.report.ReportSupplementAccess supplementAccess;
 
     @Autowired
     private FactoryEntityResolver entityResolver;
@@ -159,6 +164,8 @@ public class MaterialBatchQueryTool extends AbstractBusinessTool {
         endDate.put("format", "date");
         endDate.put("description", "入库日期结束（含），格式：YYYY-MM-DD");
         properties.put("endDate", endDate);
+        properties.put("topByValue", Map.of("type", "integer", "minimum", 1, "maximum", 50,
+                "description", "仅按原料当前库存金额从高到低排名时填写要看的种数，未指定种数默认 10。普通库存报表省略"));
 
         schema.put("properties", properties);
 
@@ -180,6 +187,34 @@ public class MaterialBatchQueryTool extends AbstractBusinessTool {
         return !entityResolver.materialReadCatalog(factoryId).resolveExact(name).matches().isEmpty();
     }
 
+    private Map<String, Object> valueRanking(List<MaterialStockSummaryDTO> stock, int limit) {
+        // Same factory-owned stock basis as /material-batches/stock-summary. Amounts
+        // can be added across units. Never rank a partial material valuation.
+        Map<String, BigDecimal> amounts = new TreeMap<>();
+        Map<String, String> names = new HashMap<>();
+        Set<String> incomplete = new HashSet<>();
+        for (var row : stock) {
+            String id = row.getMaterialTypeId();
+            if (row.getTotalValue() == null) incomplete.add(id);
+            else amounts.merge(id, row.getTotalValue(), BigDecimal::add);
+            names.put(id, Objects.requireNonNullElse(row.getMaterialName(), id));
+        }
+        incomplete.forEach(amounts::remove);
+        List<Map<String, Object>> ranking = new ArrayList<>();
+        StringBuilder text = new StringBuilder("当前自有原料库存金额，按有完整单价的原料降序排列");
+        if (!incomplete.isEmpty()) text.append("（").append(incomplete.size()).append(" 种缺少单价，未参与排名）");
+        if (amounts.isEmpty()) text.append("，可排名原料 0 种。");
+        amounts.entrySet().stream().sorted(Map.Entry.<String, BigDecimal>comparingByValue().reversed())
+                .limit(limit).forEach(entry -> {
+                    String name = names.get(entry.getKey());
+                    BigDecimal amount = entry.getValue().setScale(2, java.math.RoundingMode.HALF_UP);
+                    ranking.add(Map.of("materialName", name, "materialTypeId", entry.getKey(), "totalValue", amount));
+                    text.append("\n").append(ranking.size()).append(". ").append(name).append(" ¥").append(amount);
+                });
+        PriceSensitiveContext.recordVisibleKeys(List.of("totalValue"));
+        return buildSimpleResult(text.toString(), Map.of("ranking", ranking, "unpricedCount", incomplete.size()));
+    }
+
     @Override
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) throws Exception {
         log.info("执行原料批次查询 - 工厂ID: {}, 参数: {}", factoryId,
@@ -187,6 +222,21 @@ public class MaterialBatchQueryTool extends AbstractBusinessTool {
 
         String input = context.get("request") instanceof IntentExecuteRequest request
                 ? request.getUserInput() : getString(params, "originalUserInput", getString(params, "userInput"));
+        if (params.containsKey("topByValue")) {
+            Integer limit = getInteger(params, "topByValue");
+            if (limit == null || limit < 1 || limit > 50 || "FILTERED".equals(params.get("queryScope"))
+                    || List.of("batchNumber", "materialTypeId", "materialName", "status", "warehouseId",
+                            "startDate", "endDate", "supplierId").stream().anyMatch(k -> getString(params, k) != null)) {
+                return buildSimpleResult("库存金额排名仅支持当前全厂原料，范围为前 1 至 50 种。", Map.of());
+            }
+            if (!replyShowsPriceSpec(context, PriceSensitive.PURCHASE_OR_FINANCE)
+                    || !replyShowsAmount(context, "totalValue")) {
+                return buildSimpleResult("当前账号无权查看原料库存金额排名。", Map.of());
+            }
+            return supplementAccess.visibleStock(factoryId, getUserId(context))
+                    .map(rows -> valueRanking(rows, limit))
+                    .orElseGet(() -> buildSimpleResult("当前账号无权查看原料库存金额排名。", Map.of()));
+        }
         // 解析分页参数
         Integer page = getInteger(params, "page", 1);
         Integer size = getInteger(params, "size", 10);

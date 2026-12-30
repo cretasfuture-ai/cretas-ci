@@ -1252,6 +1252,16 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
                         if (output < minOutput) minOutput = output;
                     }
                 }
+                if (!mixedUnits && daily.size() > 1 && daily.size() <= 7) {
+                    for (Map<String, Object> day : daily) {
+                        String date = getString(day, "date");
+                        Double amount = getDouble(day, "output");
+                        if (date != null && amount != null) {
+                            sb.append("\n").append(date).append("  ")
+                                    .append(QUANTITY_FORMATTER.format(amount)).append(" ").append(resolvedUnit);
+                        }
+                    }
+                }
                 if (!mixedUnits && maxOutput > 0 && maxDate != null) {
                     String peakDay = maxDate.length() >= 10 ? maxDate.substring(5) : maxDate;
                     String formattedPeak = QUANTITY_FORMATTER.format(maxOutput);

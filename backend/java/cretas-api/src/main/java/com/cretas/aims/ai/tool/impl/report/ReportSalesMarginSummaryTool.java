@@ -53,6 +53,8 @@ public class ReportSalesMarginSummaryTool extends AbstractBusinessTool {
     private GoldDashboardBuilder gold;
     @Autowired
     private InsightPriceAccess insightPrices;
+    @Autowired private ReportSupplementAccess supplementAccess;
+    @Autowired private com.cretas.aims.service.inventory.SalesService salesService;
 
     @Autowired(required = false)
     private ProcessSecretLlmCostScope llmCostScope = ProcessSecretLlmCostScope.standalone();
@@ -153,6 +155,18 @@ public class ReportSalesMarginSummaryTool extends AbstractBusinessTool {
         // 「销售额是多少」也走本工具 (#1853): 看不到毛利的角色, 销售额只要「revenue」本身看得见就照给, 毛利 / 成本 / 覆盖率一个字不写
         boolean salesOnly = marginHidden && (channel == null || priceView) && sales;
         if (sales) PriceSensitiveContext.recordVisibleKeys(List.of("revenue"));
+        boolean goldPrimary = channel == null && salesAnalysis != null && salesAnalysis.servesGoldPrimary(factoryId);
+        // Distinct sales orders are not order lines. Use the same permission and
+        // creator scope as ORDER_LIST, and never mix these with a POS/channel total.
+        if (!goldPrimary && channel == null && supplementAccess != null
+                && supplementAccess.orders(factoryId, getUserId(context))) {
+            var orders = salesService.getSalesOrdersInExecutionScope(factoryId, null, start, end,
+                    1, 1, getUserId(context), getUserRole(context));
+            if (orders.getTotalElements() != null) {
+                data.put("orderCount", orders.getTotalElements());
+                heading += " 可见销售订单 " + orders.getTotalElements() + " 张（按下单日期）";
+            }
+        }
         if (marginHidden && !salesOnly) {
             data.put("marginHidden", true);
             return buildSimpleResult(heading + " 的" + SkuGrossMarginTool.MARGIN_RATE_HIDDEN_MESSAGE, data);
@@ -160,7 +174,7 @@ public class ReportSalesMarginSummaryTool extends AbstractBusinessTool {
 
         ProcessSecretLlmCostScope.Excluded secret = llmCostScope == null
                 ? ProcessSecretLlmCostScope.Excluded.NONE : llmCostScope.forCurrentCaller(factoryId);
-        if (channel == null && salesAnalysis != null && salesAnalysis.servesGoldPrimary(factoryId)) {
+        if (goldPrimary) {
             // Same daily source as the SmartBI sales overview. Never substitute
             // operational orders or mix their costs into a POS revenue figure.
             data.put("source", "gold");

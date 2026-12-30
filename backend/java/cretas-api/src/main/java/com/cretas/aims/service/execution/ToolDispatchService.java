@@ -1292,6 +1292,7 @@ public class ToolDispatchService {
                     && !"report_cost_trend_analysis".equals(tool.getToolName())
                     && !"report_finance_ratio".equals(tool.getToolName())
                     && !"report_sales_margin_summary".equals(tool.getToolName())
+                    && !"material_batch_query".equals(tool.getToolName())
                     && !"finance_roe".equals(tool.getToolName())
                     && !"finance_roa".equals(tool.getToolName())
                     && !"finance_dupont".equals(tool.getToolName())
@@ -2490,6 +2491,23 @@ public class ToolDispatchService {
         }
         // 「预览说不行」的判据只有一份 (确认前核对的 PRECONDITION_CHANGED 用的也是它)
         String reason = PreviewStateRecheck.blockedReason(previewData);
+        if (reason != null && com.cretas.aims.ai.tool.impl.config.FactoryConfigAgentTool.INTENT.equals(intent.getIntentCode())
+                && Boolean.TRUE.equals(previewData.get("success"))
+                && previewData.get("data") instanceof Map<?, ?> detail
+                && Boolean.FALSE.equals(detail.get("canDo"))
+                && Boolean.TRUE.equals(detail.get("needsConfigurationTarget"))) {
+            return IntentExecuteResponse.builder().intentRecognized(true).intentCode(intent.getIntentCode())
+                    .intentName(intent.getIntentName()).aiMode("WRITE").status("NEED_CLARIFICATION")
+                    .message(reason).formattedText(reason)
+                    .suggestedActions(List.of(
+                            IntentExecuteResponse.SuggestedAction.builder().actionCode("SELECT_INTENT")
+                                    .actionName("查看系统设置").parameters(Map.of("intentCode", "SYSTEM_SETTINGS")).build(),
+                            IntentExecuteResponse.SuggestedAction.builder().actionCode("SELECT_INTENT")
+                                    .actionName("查看使用帮助").parameters(Map.of("intentCode", "SYSTEM_HELP")).build(),
+                            IntentExecuteResponse.SuggestedAction.builder().actionCode("REPHRASE")
+                                    .actionName("补充配置项目和目标值").build()))
+                    .executedAt(LocalDateTime.now()).build();
+        }
         String status = PREVIEW_BLOCKED;
         List<String> questions = null;
         if (Boolean.FALSE.equals(previewData.get("success"))) {

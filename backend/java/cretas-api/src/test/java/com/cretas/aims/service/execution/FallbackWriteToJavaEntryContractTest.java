@@ -304,7 +304,7 @@ class FallbackWriteToJavaEntryContractTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"/execute", "/execute/stream"})
-    @DisplayName("viewer: 单一写意图交 Java → NO_PERMISSION, 缺的码留在 requiredPermission 字段, 措辞有业务名不露码, 不进工具、零写入")
+    @DisplayName("viewer: 单一写意图交 Java → NO_PERMISSION，保留写模式与业务名，不露权限码，不进工具、零写入")
     void viewerGetsNoPermissionNamingTheMissingCode(String endpoint) throws Exception {
         JsonNode result = httpTurn(endpoint, "viewer");
 
@@ -313,6 +313,7 @@ class FallbackWriteToJavaEntryContractTest {
         // SSE-DENY-WORDING-1203-r2: 从字面「消息含 production:read_write」抬到性质 ——
         // 拒绝本身不变 (NO_PERMISSION; 回包字段照旧: 这条入口不带 requiredPermission, 码只进日志);
         // 给人看的话有业务名、说「执行此操作」、不露任何权限码。
+        assertThat(result.path("aiMode").asText()).isEqualTo("WRITE");
         assertThat(result.path("requiredPermission").isMissingNode() || result.path("requiredPermission").isNull())
                 .as("这条入口的回包本来就不带 requiredPermission 字段 (1203 前后都没写它), 钉住不变: " + result).isTrue();
         assertThat(result.path("message").asText())

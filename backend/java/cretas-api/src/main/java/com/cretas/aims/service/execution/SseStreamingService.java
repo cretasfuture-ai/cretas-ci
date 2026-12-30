@@ -1089,6 +1089,10 @@ public class SseStreamingService {
                                 request.getEnableThinking(), request.getThinkingBudget(), startTime, miniCancellation, kbAttempted);
                     } else {
                         IntentExecuteResponse noMatchResponse = buildNoMatchResponseForStream(matchResult, factoryId);
+                        if (trustedFactoryActor && !factoryPackConstrained && !negationVetoWrite
+                                && matchResult.getBestMatch() == null) {
+                            noMatchResponse.setSuggestedActions(noMatchHelp(factoryId, userId, userRole));
+                        }
                         boolean abstained = matchResult.getTimingMs() != null
                                 && Long.valueOf(1L).equals(matchResult.getTimingMs().get("decisionModelAbstained"))
                                 && matchResult.getBestMatch() == null
@@ -1917,6 +1921,8 @@ public class SseStreamingService {
                 .formattedText(deniedMessage)
                 .executedAt(LocalDateTime.now())
                 .build();
+        IntentTurnSharedSteps.applyAiModeStamp(noPermissionResponse, intent, intent.getToolName(),
+                writeGuardService, toolRegistry);
         sendSseEvent(emitter, "result", noPermissionResponse);
         sendSseEvent(emitter, "complete", Map.of(
                 "status", noPermissionResponse.getStatus(),
@@ -3443,6 +3449,18 @@ public class SseStreamingService {
                 .formattedText(message)
                 .executedAt(LocalDateTime.now())
                 .build();
+    }
+
+    /** The no-match message suggests asking for help. Only link the enabled, readable local entry. */
+    private List<IntentExecuteResponse.SuggestedAction> noMatchHelp(String factoryId, Long userId, String role) {
+        var actions = new java.util.ArrayList<>(ClarificationCandidateService.rephraseOnly());
+        aiIntentService.getIntentByCode(factoryId, "SYSTEM_HELP")
+                .filter(cfg -> Boolean.TRUE.equals(cfg.getIsActive()) && "system_help".equals(cfg.getToolName()))
+                .filter(cfg -> permissionDeniedMessage(factoryId, cfg, userId, role) == null)
+                .ifPresent(cfg -> actions.add(IntentExecuteResponse.SuggestedAction.builder()
+                        .actionCode("SELECT_INTENT").actionName(cfg.getIntentName())
+                        .parameters(Map.of("intentCode", "SYSTEM_HELP")).build()));
+        return actions;
     }
 
     /** B643 知识库无依据的独立回答; 跟请求语言 (中文原文不变, 见 chat-read clarify.kbNoBasis)。 */

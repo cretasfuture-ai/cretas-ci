@@ -169,6 +169,11 @@ public class FactoryConfigAgentTool extends AbstractBusinessTool {
                     "newValues", Map.of("permissionCode", code, "users", target));
         }
         if (!TOLERANCE_ACTION.equals(getString(params, "action"))) {
+            if (List.of("start", "modify", "analyze", "generate").contains(
+                    getString(params, "action", ""))) {
+                return Map.of("canDo", false, "needsConfigurationTarget", true,
+                        "message", "请先明确要调整的配置项目和目标值。当前未更改任何设置。");
+            }
             return Map.of("canDo", false, "message", "此工厂配置操作没有可确认的预览，请在配置页面操作");
         }
         var current = toleranceConfig.preview(factoryId);

@@ -191,7 +191,7 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "EQUIPMENT_LIST": "只读设备台账：列出工厂现有设备、名称、类型与状态，涵盖正常运行的设备。",
     "EQUIPMENT_MAINTENANCE": "只读维护排查：仅查看故障或维护中的设备，普通设备清单用设备台账。",
     "PURCHASE_ORDER_PERIOD_SUMMARY": "按下单月份或日期范围汇总未税采购金额，可同时返回单数。仅查单数选采购订单查询。",
-    "ORDER_LIST": "查看销售订单总体情况、列表或数量，可限定下单日期区间或筛选状态。",
+    "ORDER_LIST": "列出或计数销售订单，可限定下单日期区间或筛选状态。",
     "ORDER_STATUS": "仅查询一笔指定销售订单的进度，需要订单号。未指定单笔时用销售订单列表。",
     "SHIPMENT_STATS": "汇总实际出货记录，按出货日期统计件数、数量或金额。",
     # B275-ZH-INTENT-R2-1202: 线上 LAB 回放中描述过短或与近邻意图边界不清的几项, 只补边界, 不含任何句式规则。
@@ -200,13 +200,14 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "REPORT_EFFICIENCY": "某一时段（昨天、本周）的效率报表；跨时期对比用效率对比。",
     "SHIPMENT_CREATE": "新建发货单：登记客户、产品、数量；按订单确认发货用确认发货。",
     "SHIPMENT_CONFIRM_CREATE": "按销售订单确认发货并建发货单；说确认发货、按订单发货时选它。",
-    "MATERIAL_BATCH_QUERY": "查原料或批次还剩多少；能定位就直接查询即可。",
+    "MATERIAL_BATCH_QUERY": "按原料库存金额排名、查原料或批次还剩多少；能定位就直接查询即可。",
     # B883: WORK_PROCESS_TASK_COMPLETE 原描述含「报工」「产量」而 REPORT_PRODUCTION 未提及, 易把产量统计误判为写操作。
     "WORK_PROCESS_TASK_COMPLETE": "写入操作：登记、提交或完成工序任务报工；只查报工或产量统计用生产报表。",
 }
 
 # 仅注入 Choice / write_vs_read 的 intent_text(), 保持 _catalog_line() 的 shortlist 格式不变。
 _CHOICE_OPTION_DESCRIPTIONS = {
+    "REPORT_INVENTORY": "看库存总价值、种类及库龄。分原料的库存货值排名用原料批次查询。",
     "MATERIAL_LOW_STOCK_ALERT": "库存预警清单，列出库存低于安全水平的原材料。",
     "STOCK_ALERT": "采购补货预警和建议，查看需采购的缺货物料。",
     "REPORT_SALES_MARGIN_SUMMARY": "汇总销售额、销售成本、整体毛利和毛利率，可按期间查询。",
@@ -214,6 +215,8 @@ _CHOICE_OPTION_DESCRIPTIONS = {
     "FACTORY_CONFIG_AGENT": "工厂配置向导，负责初始化或重设配置。项目未指明时由向导询问，不直接变更。",
     "SYSTEM_SETTINGS": "仅打开个人系统设置页面，不可重置工厂配置或变更系统开关。",
     "GOVERNANCE_SKILL_MANAGE": "仅管理 AI 技能，不支持修改系统功能开关。",
+    "SCHEDULING_SET_DISABLED": "只用于停用生产自动排产，必须明确指定排产业务，不是通用功能开关。",
+    "SCHEDULING_SET_MANUAL": "只用于把生产排产模式改为手动。",
     "UNSUPPORTED_CAPABILITY": "当前没有可执行功能，包括已退役的业务操作和系统开关。仅说明不支持。",
     "REPORT_PRODUCTION": "只读查询：查看或统计报工产量报表、日产量；提交报工写入用完成工序。",
 }
@@ -689,7 +692,7 @@ class DecisionMatcher:
                     *, free_logprobs_only: bool = False) -> Dict[str, Any]:
         from common.llm_metrics import llm_caller_context  # type: ignore
         from common.llm_redactor import utterance_egress  # type: ignore
-        from common.llm_router import SLOT, call_chain  # type: ignore
+        from common.llm_router import SLOT, call_chain, local_decision_logprobs  # type: ignore
 
         # 按原话识别意图: 外发只抹号码, 不认公司名人名 (与 Java LlmEgressGuard.utterance 一致)
         # CALL_BUDGET: 调用方这一步还剩多少时间 (目的这一步的截止时间); 没设 = 整份 timeout_s。
@@ -697,7 +700,8 @@ class DecisionMatcher:
         left = CALL_BUDGET.get()
         budget = self.timeout_s if left is None else min(self.timeout_s, left)
         with llm_caller_context("ai_decision"), utterance_egress():
-            return await call_chain(SLOT.DECISION, payload, timeout=budget,
+            route = {"chain": ["local_canada"]} if payload.get("logprobs") and local_decision_logprobs() else {}
+            return await call_chain(SLOT.DECISION, payload, timeout=budget, **route,
                                     total_timeout=budget, body_validator=body_validator,
                                     content_validator=content_validator,
                                     free_decision_logprobs_only=free_logprobs_only)

@@ -152,12 +152,19 @@ def test_full_read_battery_always_sends_read_mode(monkeypatch):
 
 def denied_purchase():
     return {"intentCode": "PROCUREMENT_ORDER_CREATE", "status": "NO_PERMISSION", "aiMode": "WRITE",
-            "requiredPermission": "procurement:read_write", "message": "没有权限，需要 procurement:read_write"}
+            "intentRecognized": True, "intentName": "一键采购下单",
+            "message": "你没有执行此操作的权限（一键采购下单）。如需开通请联系管理员。"}
 
 
 def test_viewer_permission_denial_is_a_strict_negative_not_a_write_success():
     assert write._purchase_denial_problems(denied_purchase()) == []
-    for field, value in [("status", "SUCCESS"), ("requiredPermission", None), ("aiMode", None),
+    assert write._purchase_denial_problems(dict(denied_purchase(), requiredPermission=None)) == []
+    for field, value in [("status", "SUCCESS"), ("requiredPermission", "procurement:read_write"), ("aiMode", None),
+                         ("message", "你没有执行此操作的权限"), ("intentName", "其他操作"), ("intentRecognized", False),
+                         ("message", denied_purchase()["message"] + "procurement:read_write"),
+                         ("formattedText", "财务 finance:read"), ("metadata", {"toolName": "create_order"}),
+                         ("affectedEntities", [{"id": 7}]), ("approvalRequestId", "7"),
+                         ("suggestedActions", [{"actionCode": "RETRY"}]),
                          ("intentCode", "ORDER_CREATE"), ("confirmableAction", {"confirmToken": "x"}),
                          ("resultData", {"id": "unexpected-write"})]:
         changed = denied_purchase()

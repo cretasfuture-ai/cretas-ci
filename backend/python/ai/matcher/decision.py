@@ -219,7 +219,8 @@ _CHOICE_OPTION_DESCRIPTIONS = {
     "SCHEDULING_SET_MANUAL": "只用于把生产排产模式改为手动。",
     "UNSUPPORTED_CAPABILITY": "当前没有可执行功能，包括已退役的业务操作和系统开关。仅说明不支持。",
     "REPORT_PRODUCTION": "只读统计任意期间生产批次数、总产量、每日产量。Production batches and output / lotti prodotti。",
-    "PROCESSING_CAPACITY_TODAY": "仅看当天车间生产能力与计划完成进度，不适合按月份或历史日期汇总产量。",
+    "PRODUCTION_PROGRESS_DASHBOARD": "查看今日全厂生产情况、各批次进度和完工状态。历史日期的产量汇总用生产报表。",
+    "REPORT_DASHBOARD_OVERVIEW": "全厂经营综合看板，汇集销售、库存、生产等多个领域。单看生产用生产进度看板。",
 }
 
 
@@ -1010,13 +1011,31 @@ class DecisionMatcher:
             native = await self._shortlist_native(query, role, visible, history)
             if native is not None:
                 return native
-        codes = {str(r.get("intent_code")) for r in visible}
+        from common.llm_router import local_decision_logprobs
+        # Short IDs belong only to this request. Final decisions still see the
+        # real codes and descriptions and pass the usual confidence and role gates.
+        aliases = {}
+        if not stage and local_decision_logprobs():
+            rows = sorted((r for r in visible if r.get("intent_code")), key=lambda r: str(r["intent_code"]))
+            lines = []
+            for index, row in enumerate(rows, 1):
+                code = str(row["intent_code"])
+                aliases[str(index)] = code
+                name = " ".join(str(row.get("intent_name") or code).split())
+                lines.append(f"{index} {name}")
+            messages = [
+                {"role": "system", "content": SHORTLIST_CHOICE_INSTRUCTIONS + "\n" + "\n".join(lines)
+                 + f'\n只输出 JSON {{"candidates":[编号,...]}}，按可能性降序，最多 {self.shortlist_size} 个。都不像则返回空数组。'},
+                {"role": "user", "content": f"{role_line(role)}\n{history_block(history)}用户说：{query}"},
+            ]
+        else:
+            messages = build_shortlist_messages(query, role, visible, self.shortlist_size, history)
+        codes = set(aliases) if aliases else {str(r.get("intent_code")) for r in visible}
 
         def valid(content: str) -> Optional[str]:
             return None if parse_shortlist(content, codes, self.shortlist_size) is not None else "bad_shortlist_json"
 
-        payload = {"messages": build_shortlist_messages(query, role, visible, self.shortlist_size, history),
-                   "max_tokens": 160}
+        payload = {"messages": messages, "max_tokens": 160}
         try:
             if stage:
                 from common.llm_metrics import llm_caller_context
@@ -1031,7 +1050,10 @@ class DecisionMatcher:
             logger.warning("decision shortlist failed: %s", classify_exception(ex))
             return None
         content = ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-        return parse_shortlist(content, codes, self.shortlist_size)
+        selected = parse_shortlist(content, codes, self.shortlist_size)
+        if aliases and selected is not None:
+            return [aliases[key] for key in selected]
+        return selected
 
     def _choice_setup(self, query: str, options: List[Dict[str, Any]], special_options: bool):
         """固定打乱后的选项表 (出口固定排最后) 与特殊选项个数; 选项为空 -> None。Luna / qwen / 阿里云共用。"""

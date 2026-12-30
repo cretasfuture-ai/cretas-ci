@@ -188,7 +188,7 @@ public class DynamicToolSelectionService {
             }
             IntentExecuteResponse response = dispatch.executeWithTool(tool.get(), factoryId, request, intent, userId, userRole, matchResult);
             if (response == null) return groupUnavailable();
-            if (!validSelection && response != null) {
+            if (!validSelection && !usesDailySalesSummary(response)) {
                 String notice = com.cretas.aims.i18n.ChatReadMessages.text("toolSelection.fallback");
                 response.setMessage(response.getMessage() == null ? notice : notice + " " + response.getMessage());
                 if (response.getFormattedText() != null) response.setFormattedText(notice + " " + response.getFormattedText());
@@ -198,6 +198,14 @@ public class DynamicToolSelectionService {
             log.warn("Configured group execution failed: {}", e.getClass().getSimpleName());
             return groupUnavailable();
         }
+    }
+
+    // Never describe a daily POS summary (including an empty window) as sales order lines.
+    private static boolean usesDailySalesSummary(IntentExecuteResponse response) {
+        Object result = com.cretas.aims.ai.tool.TimeRangeFilter.toolResultOf(response.getResultData());
+        if (!(result instanceof Map<?, ?> body)) return false;
+        Map<?, ?> facts = body.get("data") instanceof Map<?, ?> nested ? nested : body;
+        return "gold".equals(facts.get("source")) && "daily".equals(facts.get("grain"));
     }
 
     static IntentExecuteResponse groupUnavailable() {

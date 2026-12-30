@@ -156,6 +156,11 @@ public class ReportSalesMarginSummaryTool extends AbstractBusinessTool {
         boolean salesOnly = marginHidden && (channel == null || priceView) && sales;
         if (sales) PriceSensitiveContext.recordVisibleKeys(List.of("revenue"));
         boolean goldPrimary = channel == null && salesAnalysis != null && salesAnalysis.servesGoldPrimary(factoryId);
+        if (goldPrimary) {
+            data.put("source", "gold");
+            data.put("grain", "daily");
+            data.remove("basis");
+        }
         // Distinct sales orders are not order lines. Use the same permission and
         // creator scope as ORDER_LIST, and never mix these with a POS/channel total.
         if (!goldPrimary && channel == null && supplementAccess != null
@@ -177,9 +182,6 @@ public class ReportSalesMarginSummaryTool extends AbstractBusinessTool {
         if (goldPrimary) {
             // Same daily source as the SmartBI sales overview. Never substitute
             // operational orders or mix their costs into a POS revenue figure.
-            data.put("source", "gold");
-            data.put("grain", "daily");
-            data.remove("basis");
             String notice = gold.emptyPeriodNotice(factoryId, start, end);
             if (notice != null) return buildSimpleResult(notice, data);
             if (!sales || !insightPrices.current(factoryId) || GoldDashboardBuilder.amountsMaskedForCurrentRole()
@@ -193,7 +195,7 @@ public class ReportSalesMarginSummaryTool extends AbstractBusinessTool {
                         String amount = card.getRawValue().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
                         data.put("revenue", amount);
                         data.put("basis", "与经营分析的每日销售汇总一致");
-                        return buildSimpleResult(heading + " 销售额 ¥" + amount
+                        return buildSimpleResult(heading + " 经营分析每日销售汇总的销售额 ¥" + amount
                                 + "。该销售汇总未提供同口径成本，无法计算毛利。", data);
                     }
                 }

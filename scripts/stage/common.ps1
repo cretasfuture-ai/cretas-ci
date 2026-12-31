@@ -83,12 +83,13 @@ function Test-StagePort($Port) {
     } catch { $false } finally { $client.Dispose() }
 }
 
-function Test-StageHealth($Component, $Sha) {
+function Test-StageHealth($Component, $Sha, [switch]$RequireLlm) {
     try {
         $reply = Invoke-RestMethod -Uri $StageHealth[$Component] -TimeoutSec 4 -MaximumRedirection 0
         switch ($Component) {
             web { $reply.sha -eq $Sha }
-            python { $reply.service -eq 'python-services' -and $reply.status -eq 'healthy' -and $reply.postgres -eq 'connected' }
+            python { $reply.service -eq 'python-services' -and $reply.status -eq 'healthy' -and $reply.postgres -eq 'connected' -and
+                (!$RequireLlm -or $reply.llmProvidersReady -eq $true) }
             java { $reply.success -eq $true -or $reply.status -in @('ok', 'healthy', 'up') }
         }
     } catch { $false }
@@ -102,7 +103,7 @@ function Get-StageState {
 
 function Get-StageProcess($Entry) {
     $process = Get-Process -Id $Entry.pid -ErrorAction SilentlyContinue
-    if ($process -and $process.StartTime.ToUniversalTime().Ticks.ToString() -eq $Entry.started -and $process.Path -eq $Entry.exe) {
+    if ($process -and $process.StartTime.ToUniversalTime().Ticks.ToString() -eq $Entry.started -and $process.Path -eq [IO.Path]::GetFullPath($Entry.exe)) {
         $process
     }
 }
@@ -116,7 +117,7 @@ function Start-StageProcess($Name, $Executable, [string[]]$Arguments, $Working, 
     }) -join ' '
     $childEnvironment = @{}
     foreach ($key in [Environment]::GetEnvironmentVariables('Process').Keys) {
-        if ($key -match '^(STAGE_DECISION_|SPRING_|VITE_|PG|POSTGRES_|FOOD_KB_|DB_|JWT_|CRETAS_|INTERNAL_API_SECRET$|JAVA_TOOL_OPTIONS$|JDK_JAVA_OPTIONS$|_JAVA_OPTIONS$|PYTHON|UVICORN_|SMARTBI_|REDIS|LLM_|DASHSCOPE_|OPENAI_|ANTHROPIC_|AI_DECISION_|AI_EMBEDDING_|AI_RERANK_|AWS_|OSS_|ALIYUN_|HTTP_PROXY$|HTTPS_PROXY$|ALL_PROXY$)') {
+        if ($key -match '^(LLAMA_|GGML_|RERANK_|MODEL_DIR$|STAGE_DECISION_|SPRING_|VITE_|PG|POSTGRES_|FOOD_KB_|DB_|JWT_|CRETAS_|INTERNAL_API_SECRET$|JAVA_TOOL_OPTIONS$|JDK_JAVA_OPTIONS$|_JAVA_OPTIONS$|PYTHON|UVICORN_|SMARTBI_|REDIS|LLM_|DASHSCOPE_|OPENAI_|ANTHROPIC_|AI_DECISION_|AI_EMBEDDING_|AI_RERANK_|AWS_|OSS_|ALIYUN_|HTTP_PROXY$|HTTPS_PROXY$|ALL_PROXY$)') {
             $childEnvironment[$key] = $null
         }
     }
@@ -152,7 +153,7 @@ function Stop-StageProcesses([ValidateSet('all', 'python')][string]$Component = 
         if ($Component -eq 'python') { throw 'An owned stage Python process is required' }
         return
     }
-    $names = if ($Component -eq 'python') { @('python') } else { @('web', 'python', 'java') }
+    $names = if ($Component -eq 'python') { @('python') } else { @('web', 'python', 'java', 'qwen', 'reranker', 'embedding') }
     if ($Component -eq 'python' -and (!$state.processes.python -or !(Get-StageProcess $state.processes.python) -or
         !(Test-StageHealth python $state.sha))) { throw 'Stage Python must be healthy before the negative control' }
     foreach ($name in $names) {
@@ -166,6 +167,11 @@ function Stop-StageProcesses([ValidateSet('all', 'python')][string]$Component = 
     }
     if ($Component -eq 'all' -and ($state.postgresPrepared -or $state.processes.postgres)) { Stop-StagePostgres $state }
     $ports = if ($Component -eq 'python') { @($StagePorts.python) } else { @($StagePorts.Values) + $StagePgPort }
+    if ($Component -eq 'all') {
+        if ($state.processes.embedding) { $ports += 9090 }
+        if ($state.processes.qwen) { $ports += 18431 }
+        if ($state.processes.reranker) { $ports += 18191 }
+    }
     foreach ($port in $ports) {
         if (Test-StagePort $port) { throw "Port $port still has a listener. Runtime state preserved." }
     }

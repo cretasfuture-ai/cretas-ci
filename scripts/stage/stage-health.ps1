@@ -32,7 +32,7 @@ try {
             # Reserve the full 4s Test-StageHealth timeout within the 60s warmup budget.
             if ($probes -gt 0 -and $timer.Elapsed.TotalSeconds -gt 56) { break }
             $probes++
-            $healthy = Test-StageHealth $name $Sha
+            $healthy = Test-StageHealth $name $Sha -RequireLlm
             if ($healthy -or $name -ne 'python' -or $timer.Elapsed.TotalSeconds + 2 -gt 56) { break }
             Start-Sleep -Seconds 2
             $componentListeners = Get-NetTCPConnection -State Listen
@@ -48,6 +48,13 @@ try {
     Write-Host "Redis 127.0.0.1:6379/15 listening=$redis PG 127.0.0.1:15436 listening=$pg"
     if ($bad -or !$redis -or !$pg) { exit 1 }
     $rc = 1
+    . "$PSScriptRoot/local-model.ps1"
+    if ($state.localModel -cne 'qwen4:35b-a3b' -or !(Test-StageQwen $state (Read-LocalSecret 'stage-qwen'))) {
+        throw 'Stage local model unavailable'
+    }
+    Assert-StageListener $state.processes.reranker 18191
+    Assert-StageListener $state.processes.embedding 9090
+    Write-Host "Stage Qwen verified: $($state.localModel) 127.0.0.1:18431"
     $client = [Net.Sockets.TcpClient]::new()
     try {
         $client.ReceiveTimeout = $client.SendTimeout = 3000

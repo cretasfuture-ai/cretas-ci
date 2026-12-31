@@ -1,13 +1,20 @@
 # Windows local release stage
 
-With cloud generation disabled, the Python router gives each local 27B
-CHAT attempt up to 15 seconds (`LLM_LOCAL_27B_CHAT_TIMEOUT_S`) and each
-INSIGHTS attempt up to 12 seconds (`LLM_LOCAL_27B_INSIGHTS_TIMEOUT_S`).
-Use positive finite seconds. Invalid overrides restore the defaults.
-Both nodes share a 26-second budget per chain, so a 15-second first
-attempt leaves at most 11 seconds for failover. Shorter caller deadlines
-still apply, including 13 seconds for related questions. For streams the
-budget covers the wait for first content, not the entire response.
+Stage runs Qwen4 35B A3B IQ2_XS locally for generation and intent decisions by default.
+Both launchers start their own llama.cpp server on `127.0.0.1:18431` with a 12,288-token
+context and 18 GPU layers. They require the executable at
+`B:/AIModels/llama.cpp/b13810/llama-server.exe` and both GGUF shards under
+`B:/AIModels/W8-Qwen4-35B-A3B-IQ2XS`. Override those paths with
+`CRETAS_STAGE_LLAMA_SERVER` and `CRETAS_STAGE_QWEN_DIR`. Keep port 18431 free.
+The Stage key is managed locally with Windows DPAPI. A missing shard, occupied port,
+unexpected process or wrong model stops startup. There is no automatic remote fallback.
+
+For an existing pinned build in a B: checkout, run `./scripts/stage/stage-up.ps1`,
+check it with `./scripts/stage/stage-health.ps1` and stop with
+`./scripts/stage/stage-up.ps1 -Stop`. The pinned build keeps its database. Its optional
+GLM decision path requires `CRETAS_STAGE_ALLOW_GLM_DECISION=1` and a configured
+C key. Use `-NoStageDecision` to suppress that opt-in. Stop the pinned build before
+using the separate release Stage below. They share ports.
 
 Run these commands in PowerShell 7.4 or later from the orchestration worktree.
 
@@ -55,11 +62,13 @@ The capture runs one repeatable-read, read-only transaction in `cretas_prod_db`.
 
 Stage seeds intent configuration ahead of Java Flyway so migrations can update their existing targets. After Flyway creates the remaining tables, Stage loads the examples, approved phrases and lexicon. The final global active codes must equal the checked-in index and contain every production snapshot code. Stage accepts additional codes and description-vector coverage only when a local audit ties each addition to a successful SQL migration in the tested checkout with a version newer than the production snapshot. The manifest lists the codes and migration files and reports any unexplained differences. Loss of production description-vector coverage or changes to the example, phrase or lexicon counts fail verification. A recorded zero in the production capture is valid for either registry.
 
-Stage checks for loopback listeners on 9090 (embedding) and 18191 (reranker) before startup and again before starting Python. It reuses existing listeners and opens a hidden, non-interactive OpenSSH forward through `aliyun-new` to the corresponding production loopback port when needed. The forwards use SSH keepalives and stay available across Stage restarts. Set `AI_RERANK_URL` to `http://127.0.0.1:18191/rerank` and supply `AI_RERANK_KEY` in the process or user environment. The optional `AI_RERANK_TIMEOUT_MS` defaults to 1500 ms. The protocol probes send fixed synthetic text, validate a 768-dimensional embedding and verify authenticated rerank scores. The Python matcher receives the probed settings through its process environment.
+Both launchers start the local BGE embedding service on 127.0.0.1:9090 and the reranker on 127.0.0.1:18191. Stop any old forwards before startup. Stage checks listener ownership, a 768-dimensional embedding and authenticated rerank scores before starting Python. The release Stage also checks retrieval before building. Shutdown stops only owned processes.
 
-Catalog validation, tunnel startup and retrieval probes appear in `manifest.json`. A known missing dependency, invalid configuration or catalog discrepancy returns 1. An unavailable probe or other unmeasured prerequisite returns 2. Stage returns 0 only after the catalog and retrieval checks and the existing service health checks pass. Run the catalog check on the exact current-main release candidate, and refresh the snapshot when the platform catalog changes.
+Build the embedding JAR with `mvn -f backend/java/embedding-service/pom.xml package`. Point `CRETAS_STAGE_EMBEDDING_JAR` to the resulting JAR or place it at `$HOME/cretas-eval-models/embedding-service-1.0.0.jar`. Place the BGE ONNX model and tokenizer under `$HOME/cretas-eval-models/bge-base-zh-v1.5-onnx-cls` (override with `CRETAS_STAGE_EMBEDDING_DIR`) and the reranker under `B:/AIModels/rerank-models-20261007/model` (override with `CRETAS_STAGE_RERANK_DIR`).
 
-The F006 Ask path uses the candidate commit's Python matcher and production router. By default base generation uses Canada and decision calls keep the production chain. Set `LLM_ALIYUN_DECISION_ENABLED=0` to use local decisions too. Set `LLM_LOCAL_CANADA_API_KEY` for the existing tunnel and, if needed, `LLM_LOCAL_CANADA_BASE_URL` (loopback HTTP endpoint ending in `/v1`) and `LLM_LOCAL_27B_MODEL`. With both cloud paths off no Aliyun credentials are forwarded. The worker derives the permitted model set from `stage_allowed_pairs()` and applies the router's quota and model checks. See `backend/python/tests/test_stage_run_python_router_contract.py`.
+Catalog validation, local service startup and retrieval probes appear in `manifest.json`. A known missing dependency, invalid configuration or catalog discrepancy returns 1. An unavailable probe or other unmeasured prerequisite returns 2. Stage returns 0 only after the catalog and retrieval checks and the existing service health checks pass. Run the catalog check on the exact current-main release candidate, and refresh the snapshot when the platform catalog changes.
+
+The F006 Ask path uses the candidate commit's Python matcher and router. The provider label `local_canada` is retained for compatibility. Stage points it at the local Qwen server and does not need a Canada tunnel or key. The release Stage requires explicit `LLM_ALIYUN_ENABLED=1` for cloud generation or `LLM_ALIYUN_DECISION_ENABLED=1` for cloud decisions, with the approval below. The worker derives the permitted model set from `stage_allowed_pairs()`. See `backend/python/tests/test_stage_run_python_router_contract.py`.
 
 Account B is included because production routes to B first (Steve approved B’s paid balance on stage on 2026-12-12). Only days approved via `CRETAS_STAGE_LLM_APPROVED_DATE` permit cloud calls. Set `LLM_ALIYUN_DECISION_URL` to include B’s workspace. To restore cloud generation set `LLM_ALIYUN_ENABLED=1`. For either cloud path: Supply `LLM_ALIYUN_A_API_KEY`, `LLM_ALIYUN_B_API_KEY`, `LLM_ALIYUN_C_API_KEY` and `LLM_ALIYUN_C_DECISION_URL` in the existing local process or user environment. Set `CRETAS_STAGE_LLM_APPROVED_DATE` to the current local date in `yyyy-MM-dd` format after checking the accounts' current free-tier availability and stop-at-limit setting. The C decision endpoint may be `dashscope.aliyuncs.com` or a Beijing `ws-*.maas.aliyuncs.com` workspace. Luna requires separate opt-in via `CRETAS_STAGE_ALLOW_CHOICE_MODEL=1`, approval for the day, `LLM_OPENAI_API_KEY` and a loopback `LLM_EGRESS_PROXY` (`socks5h://127.0.0.1:<port>`).
 

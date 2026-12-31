@@ -2,6 +2,7 @@
 param([switch]$Stop, [switch]$NoStageDecision)
 . "$PSScriptRoot/stage-local.ps1"
 . "$PSScriptRoot/catalog.ps1"
+. "$PSScriptRoot/local-model.ps1"
 $decisionCheck = Join-Path $PSScriptRoot 'decision-check.py'
 $lock = Enter-StageLock
 $owned = $started = $false
@@ -102,9 +103,11 @@ try {
         '--python-classifier.url=http://127.0.0.1:18083', '--python-error-analysis.url=http://127.0.0.1:18083',
         '--spring.data.redis.host=127.0.0.1', '--spring.data.redis.port=6379', '--spring.data.redis.database=15')
     $decisionEnvironment = @{}
-    $state.decisionModel = 'none'
+    $state.decisionModel = 'qwen4:35b-a3b'
     $counter = Join-Path $StageControl 'decision-calls.sqlite3'
-    $cKey = Get-StageSetting LLM_ALIYUN_C_API_KEY
+    $cKey = if ((Get-StageSetting CRETAS_STAGE_ALLOW_GLM_DECISION) -ceq '1') {
+        Get-StageSetting LLM_ALIYUN_C_API_KEY
+    }
     if (!$NoStageDecision -and $cKey) {
         try {
             $oldPythonPath = $env:PYTHONPATH
@@ -122,7 +125,7 @@ try {
             $state.decisionModel = 'aliyun_c_vl/glm-5.4'
         } catch { $decisionEnvironment.Clear(); Write-Warning 'Stage decision disabled: registry assertion could not be established.' }
         finally { $env:PYTHONPATH = $oldPythonPath }
-    } elseif (!$NoStageDecision) { Write-Warning 'Stage decision disabled: C account key unavailable.' }
+    }
     if ($decisionEnvironment.STAGE_DECISION_PROVIDER) {
         $javaArguments += "--cretas.stage.decision-provider=$($decisionEnvironment.STAGE_DECISION_PROVIDER)"
     }
@@ -139,6 +142,7 @@ try {
         Test-LocalDatabase
         Write-StageJson $markerFile @{ sha=$commit; baseline=$baselineVersion }
     }
+    Start-StageEmbedding $state $run $javaExe
     $pythonEnvironment = @{
         JWT_SECRET = $jwtSecret; INTERNAL_API_SECRET = $internalSecret
         POSTGRES_ENABLED = 'true'; POSTGRES_HOST = '127.0.0.1'
@@ -157,26 +161,18 @@ try {
     $count = & $pythonExe $decisionCheck count $counter
     if ($LASTEXITCODE -ne 0) { $count = 'unknown' }
     Write-Host "stage decision model=$($state.decisionModel) callsToday=$count dailyCap=none"
-    # Local CHAT requires 27B. providers_ready() checks only the key, so verify
-    # the tunnel and the proxy's allowlist before passing it to Python.
-    $canadaKey = Get-StageSetting LLM_LOCAL_CANADA_API_KEY
-    $canadaUrl = (Get-StageSetting LLM_LOCAL_CANADA_BASE_URL) ?? 'http://127.0.0.1:11437/v1'
-    $canadaModel = 'qwen3.8:27b-cretas16k'
-    if ($canadaKey -and $canadaUrl -cmatch '\Ahttp://127\.0\.0\.1:[0-9]{2,5}/v1/?\z') {
-        $canadaUrl = $canadaUrl.TrimEnd('/')
-        try {
-            $models = Invoke-RestMethod -Uri "$canadaUrl/models" -NoProxy -MaximumRedirection 0 -TimeoutSec 5 `
-                -Headers @{ Authorization = "Bearer $canadaKey" }
-            if ($models.data.id -ccontains $canadaModel) {
-                $pythonEnvironment.LLM_LOCAL_CANADA_API_KEY = $canadaKey
-                $pythonEnvironment.LLM_LOCAL_CANADA_BASE_URL = $canadaUrl
-                $pythonEnvironment.LLM_LOCAL_27B_MODEL = $canadaModel
-            }
-        } catch { Write-Warning 'Canada model probe failed. Check tunnel and bearer.' }
+    $ask = Get-Content -Raw -LiteralPath "$PSScriptRoot/ask-models.json" | ConvertFrom-Json
+    foreach ($option in $ask.decisionOptions.PSObject.Properties) { $pythonEnvironment[$option.Name] = [string]$option.Value }
+    Start-StageQwen $state $run $pythonEnvironment
+    $retrieval = Get-StageRetrievalEnvironment
+    Start-StageReranker $state $run $retrieval $pythonExe (Join-Path $PSScriptRoot '../rerank-service')
+    $measurement = Measure-StageRetrieval $pythonExe $pythonSource $retrieval
+    if (Get-StageRetrievalExit $measurement) {
+        throw "Stage retrieval unavailable: embedding=$($measurement.embedding.issue) rerank=$($measurement.rerank.issue)"
     }
-    if (!$pythonEnvironment.LLM_LOCAL_CANADA_API_KEY) {
-        Write-Warning 'Stage AI unavailable. Check Canada settings and 27B availability.'
-    }
+    Write-Host "Stage local retrieval verified: embedding=$($measurement.embedding.dimensions) rerank=$($measurement.rerank.status)"
+    $pythonEnvironment += $retrieval
+    $pythonEnvironment.STAGE_ASK_MODELS_FILE = Join-Path $run 'ask-allowed-models.json'
     $pythonEnvironment.OPENBLAS_NUM_THREADS = '1'
     $pythonEnvironment.OMP_NUM_THREADS = '1'
     $pythonEnvironment.STAGE_ASK_OBSERVATIONS = Join-Path $run 'ask-models.jsonl'
@@ -184,9 +180,10 @@ try {
     Wait-StageComponent python $commit $state 600
     Start-StageProcess web $nodeExe @("$PSScriptRoot/web.mjs", "$web/dist", $commit) $web $run $state
     Wait-StageComponent web $commit $state 180
-    $started = $false
     & "$PSScriptRoot/stage-health.ps1"
     $rc = $LASTEXITCODE
+    if ($rc -ne 0) { throw 'Stage health check failed' }
+    $started = $false
 } catch {
     Write-Host "Stage: $($_.Exception.Message)"
     if ($started) { Stop-StageProcesses }

@@ -1,44 +1,93 @@
 $ErrorActionPreference = 'Stop'
-# Run only the launcher's Python environment setup, never stage lifecycle code.
-$source = Get-Content -Raw "$PSScriptRoot/stage-up.ps1"
-$start = $source.IndexOf('$pythonEnvironment = @{')
-$end = $source.IndexOf('Start-StageProcess python ', $start)
-$setup = [scriptblock]::Create($source.Substring($start, $end - $start))
-$run = $PSScriptRoot
-$state = @{}
-$StageControl = $PSScriptRoot
-$NoStageDecision = $true
-$pythonExe = (Get-Command python).Source
-$decisionCheck = Join-Path $PSScriptRoot 'decision-check.py'
+. "$PSScriptRoot/local-model.ps1"
+# Isolate the real launchers' environment wiring from PostgreSQL, Java and GPU side effects.
+$stage = Get-Content -Raw "$PSScriptRoot/stage-up.ps1"
+$follow = Get-Content -Raw "$PSScriptRoot/up.ps1"
+$control = Get-Content -Raw "$PSScriptRoot/common.ps1"
+function Assert-Model($Condition, $Message) { if (!$Condition) { throw $Message } }
 function Get-StageSetting($Name) { $settings[$Name] }
+function Get-StageSecret($Name) {
+    if ($Name -cne 'stage-qwen') { throw 'Unexpected credential' }
+    'fixture'
+}
+function Test-Path { $true }
+function Get-ChildItem { }
+function Get-Item($LiteralPath) {
+    @{ Length = if ($LiteralPath -like '*00001-of*') { 12999819360L } else { $secondSize } }
+}
+function Test-StagePort($Port) { $occupied -or $state.processes.ContainsKey('qwen') }
+function Get-StageProcess($Entry) { if ($Entry.pid -eq 1000) { @{ Id = 1000 } } }
+function Get-NetTCPConnection { @{ LocalAddress=$bind; OwningProcess=$owner } }
+function Start-StageProcess($Name, $Exe, $Arguments, $Working, $Run, $State, $Environment) {
+    if ($Name -ne 'qwen' -or $Environment.LLAMA_API_KEY -ne 'fixture' -or
+        $Arguments -contains 'fixture' -or $Arguments -notcontains '127.0.0.1' -or
+        $Arguments[$Arguments.IndexOf('--ctx-size') + 1] -ne '12288' -or
+        $Arguments[$Arguments.IndexOf('-ngl') + 1] -ne '18' -or
+        $Arguments -notcontains '18431' -or $Arguments -notcontains 'qwen4:35b-a3b') { throw 'Bad launch' }
+    $State.processes.qwen = @{pid=1000}
+}
 function Invoke-RestMethod($Uri, $Headers, [switch]$NoProxy, $MaximumRedirection, $TimeoutSec) {
     $script:probes++
-    if ($Uri -cne "$expectedUrl/models" -or $Headers.Authorization -cne 'Bearer fixture' -or
-        !$NoProxy -or $MaximumRedirection -ne 0) { throw 'Unsafe model probe' }
-    @{ data = @(@{ id = $available }) }
+    if ($Headers.Authorization -cne 'Bearer fixture' -or !$NoProxy -or $MaximumRedirection -ne 0) { throw 'Unsafe probe' }
+    if ($Uri -ceq 'http://127.0.0.1:18431/health') { return @{status='ok'} }
+    if ($Uri -ceq 'http://127.0.0.1:18431/v1/models') { return @{data=@(@{id=$available})} }
+    if ($Uri -ceq 'http://127.0.0.1:18431/v1/chat/completions') {
+        return @{choices=@(@{logprobs=@{content=@(@{top_logprobs=@('A')})}})}
+    }
+    throw 'Unexpected endpoint'
 }
-$probes = 0
-$settings = @{ LLM_LOCAL_CANADA_API_KEY = 'fixture'; LLM_ALIYUN_ENABLED = '1'; LLM_ALIYUN_DECISION_ENABLED = '1' }
-$expectedUrl = 'http://127.0.0.1:11437/v1'
-$available = 'qwen3.8:27b-cretas16k'
-. $setup
-if ($pythonEnvironment.LLM_LOCAL_CANADA_API_KEY -cne 'fixture' -or
-    $pythonEnvironment.LLM_LOCAL_CANADA_BASE_URL -cne $expectedUrl -or
-    $pythonEnvironment.LLM_LOCAL_27B_MODEL -cne $available -or $probes -ne 1 -or
-    $pythonEnvironment.LLM_ALIYUN_ENABLED -cne '0' -or $pythonEnvironment.LLM_ALIYUN_DECISION_ENABLED -cne '0') {
-    throw 'Canada CHAT path missing or cloud enabled'
+$settings = @{ LLM_LOCAL_CANADA_API_KEY='old'; LLM_LOCAL_CANADA_BASE_URL='http://127.0.0.1:11437/v1'
+    LLM_LOCAL_27B_MODEL='old'; LLM_ALIYUN_C_API_KEY='old'; CRETAS_STAGE_LLAMA_SERVER="$PSScriptRoot/server.exe"
+    CRETAS_STAGE_QWEN_DIR=$PSScriptRoot }
+$bind='127.0.0.1'; $owner=1000; $available='qwen4:35b-a3b'; $secondSize=11520258240L
+$occupied=$false; $probes=0; $run=$PSScriptRoot
+$env:LLM_ALIYUN_ENABLED=$env:LLM_ALIYUN_DECISION_ENABLED=$null
+$state=@{processes=@{}}; $decisionEnvironment=@{}; $manifest=@{}
+$stageScripts=$PSScriptRoot
+$counter = Join-Path $PSScriptRoot 'missing-test-counter.sqlite3'
+$StageControl=$PSScriptRoot; $pythonExe=(Get-Command python).Source
+$decisionCheck = Join-Path $PSScriptRoot 'decision-check.py'
+function Get-StageRetrievalEnvironment { @{AI_EMBEDDING_GRPC_ENDPOINT='127.0.0.1:9090'} }
+function Measure-StageRetrieval { @{embedding=@{dimensions=768};rerank=@{status='ready'}} }
+function Get-StageRetrievalExit { 0 }
+function Start-StageReranker($State, $Run, $Environment, $Python, $Source) { $State.rerankSource = $Source }
+function Assert-Settings {
+    Assert-Model ($pythonEnvironment.LLM_LOCAL_CANADA_API_KEY -ceq 'fixture' -and
+        $pythonEnvironment.LLM_LOCAL_CANADA_BASE_URL -ceq 'http://127.0.0.1:18431/v1' -and
+        $pythonEnvironment.LLM_LOCAL_CANADA_MODEL -ceq $available -and
+        !$pythonEnvironment.LLM_LOCAL_27B_MODEL -and !$pythonEnvironment.LLM_ALIYUN_C_API_KEY -and
+        $pythonEnvironment.LLM_ALIYUN_ENABLED -eq '0' -and $pythonEnvironment.LLM_ALIYUN_DECISION_ENABLED -eq '0'
+    ) 'Stage must select only local Qwen by default'
 }
-$expectedUrl = 'http://127.0.0.1:21437/v1'
-$settings.LLM_LOCAL_CANADA_BASE_URL = "$expectedUrl/"
-. $setup
-if ($pythonEnvironment.LLM_LOCAL_CANADA_BASE_URL -cne $expectedUrl -or $probes -ne 2) { throw 'Tunnel override ignored' }
-$available = 'qwen3:8b'
-. $setup
-if ($pythonEnvironment.ContainsKey('LLM_LOCAL_CANADA_API_KEY') -or $probes -ne 3) { throw '8B alone cannot serve CHAT' }
-$settings.LLM_LOCAL_CANADA_BASE_URL = 'http://example.invalid/v1'
-. $setup
-if ($pythonEnvironment.ContainsKey('LLM_LOCAL_CANADA_API_KEY') -or $probes -ne 3) { throw 'Unsafe endpoint accepted' }
-$settings.Clear()
-. $setup
-if ($pythonEnvironment.ContainsKey('LLM_LOCAL_CANADA_API_KEY') -or $probes -ne 3) { throw 'Missing credential accepted' }
-'PASS pinned stage local models'
+$start = $stage.IndexOf('$pythonEnvironment = @{')
+$end = $stage.IndexOf('Start-StageProcess python ', $start)
+. ([scriptblock]::Create($stage.Substring($start, $end - $start).Replace('$PSScriptRoot', '$stageScripts')))
+Assert-Settings
+Assert-Model ($state.rerankSource -like '*rerank-service') 'Pinned reranker not started'
+Assert-Model ($follow.Contains('Start-StageReranker') -and !$follow.Contains('Open-StageRetrievalTunnel 18191')) 'Shared reranker'
+Assert-Model ($stage.Contains('Get-StageSetting CRETAS_STAGE_ALLOW_GLM_DECISION')) 'GLM requires explicit opt-in'
+$state=@{processes=@{}}; $pythonEnvironment=@{}
+$start = $follow.IndexOf('$ask = Get-Content')
+$end = $follow.IndexOf('$pythonSource = Join-Path', $start)
+. ([scriptblock]::Create($follow.Substring($start, $end - $start).Replace('$PSScriptRoot', '$stageScripts')))
+Assert-Settings
+Assert-Model ($probes -eq 6 -and $manifest.llmConfigured) 'Missing probes or local readiness'
+Assert-Model ($stage.Contains('Start-StageEmbedding') -and $follow.Contains('Start-StageEmbedding') -and
+    !$follow.Contains('Open-StageRetrievalTunnel')) 'Retrieval must run locally'
+Assert-Model ($control.Contains("'java', 'qwen', 'reranker', 'embedding'")) 'Missing cleanup'
+foreach ($case in 'foreign','public','busy','wrong','incomplete') {
+    $state=@{processes=@{}}; $pythonEnvironment=@{}; $probes=0; $occupied=$false
+    $owner=1000; $bind='127.0.0.1'; $available='qwen4:35b-a3b'
+    switch ($case) {
+        foreign { $owner=2000 }
+        public { $bind='0.0.0.0' }
+        busy { $occupied=$true }
+        wrong { $available='qwen3:8b' }
+        incomplete { $secondSize=1 }
+    }
+    $failed=$false
+    try { Start-StageQwen $state $run $pythonEnvironment } catch { $failed=$true }
+    Assert-Model ($failed -and !$pythonEnvironment.Count) "Did not fail closed for $case"
+    if ($case -ne 'wrong') { Assert-Model (!$probes) "Sent key to untrusted endpoint for $case" }
+}
+'PASS Qwen pinned and follow-main, loopback ownership, wrong model, incomplete file, occupied port'

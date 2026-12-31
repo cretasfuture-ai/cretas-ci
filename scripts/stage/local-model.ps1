@@ -50,7 +50,7 @@ function Start-StageQwen($State, $Run, $Environment) {
     $key = Get-StageSecret 'stage-qwen'
     $arguments = @('-m', $model, '--host', '127.0.0.1', '--port', '18431', '--alias', 'qwen4:35b-a3b',
         '--parallel', '1', '--temp', '0', '--seed', '1234', '--threads', '12', '--threads-batch', '16',
-        '--ctx-size', '20480', '-ngl', '17', '-ub', '256', '-b', '512', '--fit', 'off',
+        '--ctx-size', '12288', '-ngl', '18', '-ub', '256', '-b', '512', '--fit', 'off',
         '--no-cache-prompt', '--cache-ram', '0', '--ctx-checkpoints', '0', '--jinja',
         '--reasoning', 'off', '--reasoning-budget', '0', '--no-webui', '--no-slots')
     Start-StageProcess qwen $server $arguments (Split-Path -Parent $server) $Run $State @{ LLAMA_API_KEY = $key }

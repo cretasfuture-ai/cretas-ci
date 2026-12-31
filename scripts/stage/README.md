@@ -1,8 +1,8 @@
 # Windows local release stage
 
 Stage runs Qwen4 35B A3B IQ2_XS locally for generation and intent decisions by default.
-Both launchers start their own llama.cpp server on `127.0.0.1:18431` with a 20,480-token
-context and 17 GPU layers. They require the executable at
+Both launchers start their own llama.cpp server on `127.0.0.1:18431` with a 12,288-token
+context and 18 GPU layers. They require the executable at
 `B:/AIModels/llama.cpp/b13810/llama-server.exe` and both GGUF shards under
 `B:/AIModels/W8-Qwen4-35B-A3B-IQ2XS`. Override those paths with
 `CRETAS_STAGE_LLAMA_SERVER` and `CRETAS_STAGE_QWEN_DIR`. Keep port 18431 free.

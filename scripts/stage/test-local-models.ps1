@@ -21,6 +21,8 @@ function Get-NetTCPConnection { @{ LocalAddress=$bind; OwningProcess=$owner } }
 function Start-StageProcess($Name, $Exe, $Arguments, $Working, $Run, $State, $Environment) {
     if ($Name -ne 'qwen' -or $Environment.LLAMA_API_KEY -ne 'fixture' -or
         $Arguments -contains 'fixture' -or $Arguments -notcontains '127.0.0.1' -or
+        $Arguments[$Arguments.IndexOf('--ctx-size') + 1] -ne '12288' -or
+        $Arguments[$Arguments.IndexOf('-ngl') + 1] -ne '18' -or
         $Arguments -notcontains '18431' -or $Arguments -notcontains 'qwen4:35b-a3b') { throw 'Bad launch' }
     $State.processes.qwen = @{pid=1000}
 }

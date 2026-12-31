@@ -5,6 +5,7 @@ param(
 )
 
 . (Join-Path $PSScriptRoot 'common.ps1')
+. (Join-Path $PSScriptRoot 'local-model.ps1')
 . (Join-Path $PSScriptRoot 'database.ps1')
 . (Join-Path $PSScriptRoot 'catalog.ps1')
 
@@ -44,26 +45,12 @@ try {
     if ($inspect.Data) { $manifest.catalog = $inspect.Data }
     $manifest.catalog.status = if ($inspect.ExitCode -eq 0) { 'unmeasured' } elseif ($inspect.ExitCode -eq 1) { 'missing' } else { 'unmeasured' }
     $retrievalEnvironment = Get-StageRetrievalEnvironment
-    $missingRerank = @('AI_RERANK_URL', 'AI_RERANK_KEY' | Where-Object {
-        [string]::IsNullOrWhiteSpace($retrievalEnvironment[$_])
-    })
-    if ($missingRerank.Count) {
-        $manifest.retrieval.rerank = @{ status = 'missing'; issue = 'rerank_environment'; missingEnvironment = $missingRerank }
-    }
-    $manifest.retrievalTunnels = Open-StageRetrievalTunnels
-    $tunnelExit = Get-StageRetrievalExit $manifest.retrievalTunnels
-    if ($tunnelExit) {
-        $result = if ($tunnelExit -eq 1 -or $inspect.ExitCode -eq 1 -or $missingRerank.Count) { 1 } else { 2 }
-        throw 'Stage retrieval tunnel prerequisite failed. See manifest.json.'
-    }
-    if (Test-Path -LiteralPath (Join-Path $StageRoot 'backend/python/main.py')) {
-        $manifest.retrievalProbeSha = & git -C $StageRoot rev-parse HEAD
-        $manifest.retrieval = Measure-StageRetrieval $pythonExe (Join-Path $StageRoot 'backend/python') $retrievalEnvironment
-    }
-    $probeExit = Get-StageRetrievalExit $manifest.retrieval
-    if ($inspect.ExitCode -or $probeExit -eq 1 -or ($manifest.retrievalProbeSha -ceq $commit -and $probeExit)) {
-        $result = if ($inspect.ExitCode -eq 1 -or $probeExit -eq 1) { 1 } else { 2 }
-        throw 'Stage catalog or retrieval prerequisite failed. See manifest.json.'
+    $null = Get-StageEmbeddingPaths
+    $source = Join-Path $StageRoot 'scripts/rerank-service'
+    $rerankDir = Get-StageRerankDirectory
+    if ($inspect.ExitCode -or !(Test-Path -LiteralPath "$rerankDir/model.safetensors")) {
+        $result = if ($inspect.ExitCode -eq 2) { 2 } else { 1 }
+        throw 'Stage catalog or local reranker prerequisite failed.'
     }
     if (!(Test-StagePort 6379)) { throw 'Local Redis 6379 is unavailable' }
     $gitCommon = & git -C $Repository rev-parse --path-format=absolute --git-common-dir
@@ -105,14 +92,17 @@ try {
     }
     $resolved = & git -C $StageRoot rev-parse HEAD
     if ($LASTEXITCODE -or $resolved -cne $commit) { throw 'Stage checkout SHA mismatch' }
-    if ($manifest.retrievalProbeSha -cne $commit) {
-        $manifest.retrievalProbeSha = $commit
-        $manifest.retrieval = Measure-StageRetrieval $pythonExe (Join-Path $StageRoot 'backend/python') $retrievalEnvironment
-        $probeExit = Get-StageRetrievalExit $manifest.retrieval
-        if ($probeExit) {
-            $result = $probeExit
-            throw 'Stage retrieval prerequisite failed. See manifest.json.'
-        }
+    $state = [ordered]@{ sha = $commit; pgBin = $pgBin; processes = @{} }
+    Start-StageEmbedding $state $run $javaExe
+    $manifest.retrievalTunnels.embedding = @{status='ready'; action='local'; port=9090}
+    Start-StageReranker $state $run $retrievalEnvironment $pythonExe $source
+    $manifest.retrievalTunnels.rerank = @{status='ready'; action='local'; port=18191}
+    $manifest.retrievalProbeSha = $commit
+    $manifest.retrieval = Measure-StageRetrieval $pythonExe (Join-Path $StageRoot 'backend/python') $retrievalEnvironment
+    $probeExit = Get-StageRetrievalExit $manifest.retrieval
+    if ($probeExit) {
+        $result = $probeExit
+        throw 'Stage retrieval prerequisite failed. See manifest.json.'
     }
     $web = Join-Path $StageRoot 'web-admin'
     foreach ($relative in @('web-admin/node_modules', 'node_modules', 'backend/java/cretas-api/target', 'web-admin/dist')) {
@@ -124,7 +114,6 @@ try {
     foreach ($relative in @('backend/python/.env', 'backend/python/smartbi/.env', 'web-admin/.env.local', 'web-admin/.env.production.local')) {
         if (Test-Path -LiteralPath (Join-Path $StageRoot $relative)) { throw "Unexpected stage config override: $relative" }
     }
-    $state = [ordered]@{ sha = $commit; pgBin = $pgBin; processes = @{} }
     $bootstrapPassword = Get-StageSecret 'pg-bootstrap'
     $appPassword = Get-StageSecret 'pg-cretas'
     $smartPassword = Get-StageSecret 'pg-smartbi'
@@ -219,13 +208,12 @@ try {
     # two switches explicitly. Never forward cloud credentials without daily approval.
     $aliyun = $env:LLM_ALIYUN_ENABLED -ceq '1'
     $pythonEnvironment.LLM_ALIYUN_ENABLED = if ($aliyun) { '1' } else { '0' }
-    $decisionCloud = $env:LLM_ALIYUN_DECISION_ENABLED -cne '0'
+    $decisionCloud = $env:LLM_ALIYUN_DECISION_ENABLED -ceq '1'
     $pythonEnvironment.LLM_ALIYUN_DECISION_ENABLED = if ($decisionCloud) { '1' } else { '0' }
     $needsCloud = $aliyun -or $decisionCloud
     $needsLocal = !$aliyun -or !$decisionCloud
     $requiredSettings = @()
     if ($needsCloud) { $requiredSettings += $ask.environment }
-    if ($needsLocal) { $requiredSettings += 'LLM_LOCAL_CANADA_API_KEY' }
     $localSettings = @{}
     $missing = @(
         foreach ($name in $requiredSettings) {
@@ -240,16 +228,8 @@ try {
         ($decisionUrl.Host -eq 'dashscope.aliyuncs.com' -or $decisionUrl.Host -match '^ws-[a-z0-9]+\.cn-beijing\.maas\.aliyuncs\.com$') -and
         $decisionUrl.IsDefaultPort -and !$decisionUrl.UserInfo -and !$decisionUrl.Query -and !$decisionUrl.Fragment
     if ($needsLocal) {
-        if ($localSettings.ContainsKey('LLM_LOCAL_CANADA_API_KEY')) {
-            $pythonEnvironment.LLM_LOCAL_CANADA_API_KEY = $localSettings.LLM_LOCAL_CANADA_API_KEY
-        }
-        $localModel = Get-StageSetting LLM_LOCAL_27B_MODEL
-        if ($localModel) { $pythonEnvironment.LLM_LOCAL_27B_MODEL = $localModel }
-        $localUrl = Get-StageSetting LLM_LOCAL_CANADA_BASE_URL
-        if ($localUrl) {
-            if ($localUrl -notmatch '^http://127\.0\.0\.1:\d{2,5}/v1/?$') { throw 'Stage local model needs a loopback tunnel' }
-            $pythonEnvironment.LLM_LOCAL_CANADA_BASE_URL = $localUrl
-        }
+        Start-StageQwen $state $run $pythonEnvironment
+        $manifest.localModel = $state.localModel
     }
     if ($needsCloud -and !$missing.Count -and $approved -and $safeEndpoint) {
         foreach ($name in $ask.environment) { $pythonEnvironment[$name] = $localSettings[$name] }
@@ -290,13 +270,9 @@ try {
         elseif (!$approved) { 'model_quota_approval_missing' }
         elseif (!$safeEndpoint) { 'invalid_c_decision_endpoint' }
     $pythonSource = Join-Path $StageRoot 'backend/python'
-    # Builds and migrations can outlive the connection used by the preflight.
-    $manifest.retrievalTunnelRecheck = Open-StageRetrievalTunnels
-    $tunnelExit = Get-StageRetrievalExit $manifest.retrievalTunnelRecheck
-    if ($tunnelExit) {
-        $result = $tunnelExit
-        throw 'Stage retrieval tunnel unavailable before Python startup. See manifest.json.'
-    }
+    Assert-StageListener $state.processes.embedding 9090
+    Assert-StageListener $state.processes.reranker 18191
+    $manifest.retrievalTunnelRecheck = $manifest.retrievalTunnels
     $manifest.retrieval = Measure-StageRetrieval $pythonExe $pythonSource $retrievalEnvironment
     $probeExit = Get-StageRetrievalExit $manifest.retrieval
     if ($probeExit) {

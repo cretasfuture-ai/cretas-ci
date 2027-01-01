@@ -188,6 +188,20 @@ class IntentExecutionOrchestratorNumberProvenanceTest {
     }
 
     @Test
+    void otherReportMetricsCannotGroundCostComposition() {
+        stubDailyReport("销售额 35 万元。合格率 65%。直接人工 12 万元。");
+        when(llm.chat(anyString(), anyString())).thenReturn(
+                "贵厂本月直接材料 35 万。贵厂直接材料约占 65%。直接人工 12 万元。建议核对实际的原料领用和退料记录。");
+
+        String answer = orchestrator.generateConversationalResponse(
+                FACTORY, "怎么降低成本？", QuestionType.GENERAL_QUESTION, false, null);
+
+        assertThat(answer).doesNotContain("35 万", "65%").contains("直接人工 12 万元", "领用和退料记录");
+        assertThat(gate.count(IntentExecutionOrchestrator.CONVERSATIONAL_PROVENANCE_SITE,
+                FactoryNumberProvenance.Decision.REDACTED)).isOne();
+    }
+
+    @Test
     void conversationalAnswerRejectsMoneyForWeightSource() {
         stubDailyReport("库存重量 38 kg。");
         when(llm.chat(anyString(), anyString())).thenReturn("金额 38 元。建议核对库存并依据实际记录继续跟踪。");

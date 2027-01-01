@@ -13,16 +13,18 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Tracks dimension evidence only for exact values the answer labels as weight or money. */
+/** Tracks numeric dimensions and explicit cost labels for matching answers to evidence. */
 final class NumberSourceUnits {
     enum Kind { WEIGHT, MONEY, PERCENT, COUNT, BOX, OTHER, UNKNOWN }
 
+    static final Pattern COST_COMPONENT = Pattern.compile("直接材料|直接人工|制造费用");
     private static final String WEIGHT = "kgs?|g|斤|千克|克|公斤|吨|t|kilograms?|chilogramm[oi]|tonnes?|tonnellat[ae]";
     private static final String MONEY = "元|块钱|人民币|[¥￥€]|yuan|rmb|cny|euros?|eur";
     private static final String GAP = "[\\p{Zs}\\t*\u0060]*";
+    private static final Pattern BARE_SCALE_END = Pattern.compile(GAP + "(?:[，,。！？!?；;\\n]|$)");
     private static final int UNIT_FLAGS = Pattern.CASE_INSENSITIVE;
     private static final Pattern SUFFIX = Pattern.compile(
-            GAP + "(?:(?<weight>" + WEIGHT + ")|(?<money>" + MONEY + ")|(?<count>个)|(?<box>箱))(?!\\p{IsLatin})", UNIT_FLAGS);
+            GAP + "(?:(?<weight>" + WEIGHT + ")|(?<money>" + MONEY + ")|(?<count>[个件袋盒包])|(?<box>箱))(?!\\p{IsLatin})", UNIT_FLAGS);
     private static final Pattern PREFIX = Pattern.compile(
             "(?:(?<!\\p{IsLatin})(?:yuan|rmb|cny|euros?|eur)|人民币|[¥￥€])" + GAP + "$", UNIT_FLAGS);
     private static final Pattern COMPOUND = Pattern.compile(GAP + "(?:[/／]|每|(?:per|al|a)\\b)", UNIT_FLAGS);
@@ -36,6 +38,27 @@ final class NumberSourceUnits {
     private final List<NumberToken> expected = new ArrayList<>();
     private final Map<NumberToken, EnumSet<Kind>> rounded = new java.util.HashMap<>();
     private final Map<NumberToken, Kind> expectedKinds = new java.util.HashMap<>();
+
+    static String costComponentBefore(String text, int start) {
+        int from = start;
+        while (from > 0 && "，,。！？!?；;\n".indexOf(text.charAt(from - 1)) < 0) from--;
+        Matcher labels = COST_COMPONENT.matcher(text).region(from, start);
+        String component = null;
+        while (labels.find()) component = labels.group();
+        return component;
+    }
+
+    /** A matching value alone cannot turn stock into money or humidity into a cost share. */
+    static boolean isRestatement(String answer, NumberToken token, String source, List<NumberToken> figures) {
+        if (figures.isEmpty()) return false;
+        Kind kind = answerKind(answer, token);
+        String component = costComponentBefore(answer, token.start());
+        for (NumberToken figure : figures) {
+            if (figure.value().compareTo(token.value()) != 0 || answerKind(source, figure) != kind) continue;
+            if (component == null || component.equals(costComponentBefore(source, figure.start()))) return true;
+        }
+        return false;
+    }
 
     static Kind answerKind(String answer, NumberToken token) {
         if (token.percent()) return Kind.PERCENT;
@@ -68,6 +91,10 @@ final class NumberSourceUnits {
         if (COMPOUND.matcher(answer).region(unitEnd, answer.length()).lookingAt()) {
             return Kind.UNKNOWN;
         }
+        // A scaled cost at the end of a clause often omits 元. Never override an explicit unit.
+        if (kind == Kind.UNKNOWN && token.multiplier().compareTo(BigDecimal.ONE) > 0
+                && BARE_SCALE_END.matcher(answer).region(token.end(), answer.length()).lookingAt()
+                && costComponentBefore(answer, token.start()) != null) return Kind.MONEY;
         return hasCurrencyPrefix ? Kind.MONEY : kind;
     }
 

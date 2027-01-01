@@ -21,6 +21,33 @@ class B567PermissionAuditContractTest {
             "business_link_query", "material_worker_count", "print_document", "scale_protocol_detect");
 
     @Test
+    void compareEveryScannedReadAgainstRawAndEffectiveRbac() throws Exception {
+        var tools = ToolReadPermissionShadowProbeTest.readTools().stream()
+                .collect(Collectors.toMap(ToolExecutor::getToolName, Function.identity()));
+        var raw = (Map<?, ?>) ReflectionTestUtils.getField(ToolRbacEnforcer.class, "TOOL_PERMISSION_MAP");
+        var mapped = tools.keySet().stream().filter(raw::containsKey).toList();
+        var enforcer = new ToolRbacEnforcer();
+        // The read gate can add a requirement where legacy RBAC has no code. It must never
+        // contradict an effective or raw mapping, or infer admission solely from sensitive fields.
+        var readOnlyCodes = tools.values().stream()
+                .filter(tool -> enforcer.resolveRequiredPermissions(tool).isEmpty())
+                .map(ToolExecutor::getToolName)
+                .filter(ToolReadPermissionRegistry.TOOL_DECLARATIONS::containsKey).toList();
+        for (String name : readOnlyCodes) {
+            assertThat(raw.containsKey(name)).as(name).isFalse();
+            assertThat(ToolReadPermissionRegistry.resolve(tools.get(name)).orElseThrow().toolPermissions())
+                    .as(name).isNotEmpty().isEqualTo(ToolReadPermissionRegistry.TOOL_DECLARATIONS.get(name));
+        }
+        var shared = tools.keySet().stream().filter(name -> !readOnlyCodes.contains(name)).toList();
+        var findings = audit(shared, tools, enforcer);
+        System.out.printf("B567 reads=%d rawMapped=%d registryOnlyCodes=%d findings=%s%n",
+                tools.size(), mapped.size(), readOnlyCodes.size(), findings);
+        assertThat(tools.size()).isGreaterThan(100);
+        assertThat(mapped).isNotEmpty();
+        assertThat(findings).isEmpty();
+    }
+
+    @Test
     void scannerCoversEveryReviewTarget() throws Exception {
         var tools = reviewTools();
         assertThat(tools.keySet()).containsExactlyInAnyOrderElementsOf(REVIEW);

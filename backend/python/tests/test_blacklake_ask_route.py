@@ -302,13 +302,18 @@ OCTOBER = {'start': '2026-10-01', 'end': '2026-10-31', 'label': '10月'}
 NOVEMBER = {'start': '2026-11-01', 'end': '2026-11-30', 'label': '11月'}
 
 
-async def test_decision_compares_months_through_factory_analysis(period_route):
+@pytest.mark.parametrize("stale", [False, True])
+async def test_decision_compares_months_through_factory_analysis(period_route, blacklake_route, stale):
     ask_periods, reads = period_route
+    blacklake_route[2]["stale"] = stale
     result, decisions = await ask_periods('10月和11月的产量对比一下', [OCTOBER, NOVEMBER],
                                           compare=True, periodType='all')
     assert result['status'] == 'answered', result
     assert '100 KG' in result['answer'] and '160 KG' in result['answer'], result['answer']
     assert 'KG 60' in result['answer'], result['answer']
+    assert ('已记录产量差额' if stale else '同单位对比') in result['answer']
+    assert ('缺口不计为 0' in result['answer']) == stale
+    assert '按 0 计' not in result['answer']
     assert result['period']['periods'] == [OCTOBER, NOVEMBER]
     assert reads == [(date(2026, 10, 1), date(2026, 10, 31)), (date(2026, 11, 1), date(2026, 11, 30))]
     assert len(decisions) == 1

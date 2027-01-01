@@ -7,6 +7,23 @@ import pytest
 from ai.matcher import decision, fallback_combo
 
 
+def test_latest_approved_purchase_is_visible_in_price_history_options():
+    from ai.factory_catalog import get_catalog
+
+    row = get_catalog()["canonical"]["PRICE_HISTORY_QUERY"]
+    question = "白砂糖上次采购的单价是多少？"
+    role = "procurement_manager"
+    shortlist = decision.build_shortlist_messages(question, role, [row])
+    choice = decision.build_choice_messages(question, role, [row])
+    _, options = fallback_combo.build_aliyun_intent_prompt(
+        decision.DecisionMatcher(), question, role, [row], None
+    )
+    for text in ("\n".join(msg["content"] for msg in shortlist),
+                 choice[1]["content"], dict(options)["PRICE_HISTORY_QUERY"]):
+        assert "最近一次已审批采购" in text and "未税单价" in text
+        assert "环比" in text and "同比" not in text
+
+
 @pytest.mark.parametrize("role", ["procurement_manager", "viewer"])
 @pytest.mark.parametrize("question", ["2026年11月采购订单有多少单", "2026年12月采购金额是多少"])
 def test_purchase_metrics_are_distinct_in_model_options(role, question):

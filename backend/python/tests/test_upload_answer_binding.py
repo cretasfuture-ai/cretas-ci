@@ -281,6 +281,74 @@ async def test_exact_plan_does_not_require_a_second_model_to_publish(monkeypatch
     assert "".join(text for event, text in events if event == "chunk") == done["answer"]
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("retry", [False, True])
+async def test_bound_monthly_totals_plot_every_source_row_in_calendar_order(monkeypatch, retry):
+    rows = [
+        {"日期": day, "产品": "A01", "观测重量(kg)": weight}
+        for day, weight in [("2026-01-02", 1)] * 50 + [("2025-12-31", 8), ("2026-01-03", 7)]
+    ]
+    plan = {"intent": "compute", "operation": {
+        "kind": "calendar", "col": "观测重量(kg)", "aggregate": "sum", "bucket": "month",
+        "window": {"col": "日期"},
+    }}
+    question = "观测重量(kg) 的月度总量是多少？请把各月结果连成折线。"
+    plans = [plan]
+    if retry:
+        question = "按自然月合计观测重量(kg)，请把各月结果连成折线。"
+        plan.update(whole_table=False, missing_dimensions=[], unmet_conditions=[])
+        plans.append({"decision": "match", "selections": []})
+    events, done, executed, calls = await wire.ask_facts(
+        monkeypatch, question, {UPLOAD: (rows, FIELDS[:3])},
+        sheet_id=str(UPLOAD), plans=plans, post=True,
+    )
+    assert len(calls) == (2 if retry else 1)
+    if retry:
+        candidate, = json.loads(calls[1])["candidates"]
+        assert candidate["groups"] == [[["month", "2025-12"]], [["month", "2026-01"]]]
+    assert executed[0].result.matched_rows == 52
+    chart, = done["charts"]
+    assert [payload for event, payload in events if event == "charts"] == [[chart]]
+    assert chart["option"]["xAxis"]["data"] == ["2025-12", "2026-01"]
+    series, = chart["option"]["series"]
+    assert series["data"] == [8, 57]
+    assert chart["type"] == series["type"] == "line"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["unmet", "other_metric", "missing_date", "selector"])
+async def test_monthly_rollup_retry_requires_complete_verified_scope(monkeypatch, failure):
+    rows = [dict(row) for row in ROWS]
+    if failure == "missing_date":
+        rows[1]["日期"] = None
+    plan = {"intent": "compute", "whole_table": False, "missing_dimensions": [],
+            "unmet_conditions": ["夜班"] if failure == "unmet" else [],
+            "operation": {"kind": "calendar", "aggregate": "sum", "bucket": "month",
+                          "col": "备用重量(kg)" if failure == "other_metric" else "观测重量(kg)",
+                          "window": {"col": "日期"}}}
+    _, done, _, calls = await wire.ask_facts(
+        monkeypatch, "按自然月合计观测重量(kg)，请把各月结果连成折线。", {UPLOAD: (rows, FIELDS)},
+        sheet_id=str(UPLOAD), plans=[plan, {"decision": "unavailable"}], post=True,
+    )
+    assert len(calls) == (2 if failure == "selector" else 1)
+    assert not done["charts"] and "1,234" not in done["answer"] and "2,469" not in done["answer"]
+
+
+@pytest.mark.asyncio
+async def test_literal_month_ranking_is_not_a_calendar_series(monkeypatch):
+    rows = [{"month": "Jan", "观测重量(kg)": 3}, {"month": "Feb", "观测重量(kg)": 8}]
+    fields = [("month", False, True, False), FIELDS[2]]
+    plan = {"intent": "compute", "group_by": ["month"], "metrics": PLAN["metrics"]}
+    _, done, _, _ = await wire.ask_facts(
+        monkeypatch, "month 分组的观测重量排名", {UPLOAD: (rows, fields)},
+        sheet_id=str(UPLOAD), plans=[plan], post=True,
+    )
+    chart, = done["charts"]
+    assert chart["type"] == "bar"
+    assert chart["option"]["xAxis"]["data"] == ["Feb", "Jan"]
+    assert chart["option"]["series"][0]["data"] == [8, 3]
+
+
 def test_calendar_day_total_averages_days_and_returns_all_extreme_ties():
     from smartbi.services.row_level_qa import execute_plan, validate_plan
     import pandas as pd

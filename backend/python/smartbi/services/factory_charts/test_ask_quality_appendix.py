@@ -1,19 +1,12 @@
 """Real-route coverage for the B310 period and purchase receipt follow-up."""
 from dataclasses import replace
-from datetime import date
 
 import pandas as pd
 import pytest
 
-from . import conversation, sources
+from . import sources
 from .test_exit_guard import choose  # noqa: F401
-from .test_native_relative_period import TODAY, ask, clean_details, harness  # noqa: F401
-
-
-class FrozenDate(date):
-    @classmethod
-    def today(cls):
-        return TODAY
+from .test_native_relative_period import ask, clean_details, harness  # noqa: F401
 
 
 @pytest.mark.parametrize(("question", "locale", "month_start"), [
@@ -24,8 +17,7 @@ class FrozenDate(date):
     ("Show output in the current month", "en-US", "2026-11-01"),
     ("Produzione del mese corrente", "it-IT", "2026-11-01"),
 ])
-async def test_current_calendar_period_reaches_the_source(choose, monkeypatch, question, locale, month_start):
-    monkeypatch.setattr(conversation, "date", FrozenDate)
+async def test_current_calendar_period_reaches_the_source(choose, question, locale, month_start):
     result = await ask(question, locale=locale)
     assert result["status"] == "answered", result["answer"]
     if month_start:

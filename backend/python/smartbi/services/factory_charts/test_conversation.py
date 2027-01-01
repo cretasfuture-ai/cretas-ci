@@ -719,11 +719,20 @@ def test_generic_and_explicit_product_phrases(question, expected):
     assert conversation.resolve_subject(question, _LIUSHANMEN_SUBJECTS) == expected
 
 
-def test_relative_periods_are_supported_or_fail_closed():
+@pytest.fixture
+def shanghai_new_year(monkeypatch):
+    from datetime import date
+    from smartbi.services import external_production
+    day = date(2027, 1, 1)
+    monkeypatch.setattr(external_production, "business_today", lambda: day)
+    return day
+
+
+def test_relative_periods_are_supported_or_fail_closed(shanghai_new_year):
     scope = {'year': 2026, 'period_type': 'all', 'start_month': 1, 'end_month': 12, 'guided': True}
     resolved, error = conversation.resolve_period('看今年', scope)
-    assert not error and resolved['year'] == __import__('datetime').date.today().year
-    current_year = __import__('datetime').date.today().year
+    assert not error and resolved['year'] == shanghai_new_year.year
+    current_year = shanghai_new_year.year
     for phrase, expected_year, expected_month in (
         ('看去年3月产量', current_year - 1, 3),
         ('看今年3月产量', current_year, 3),
@@ -738,11 +747,9 @@ def test_relative_periods_are_supported_or_fail_closed():
 
 
 def test_relative_months_are_bounded_and_previous_month_is_not_current(monkeypatch):
-    class FrozenDate:
-        @classmethod
-        def today(cls):
-            return __import__('datetime').date(2026, 1, 3)
-    monkeypatch.setattr(conversation, 'date', FrozenDate)
+    from datetime import date
+    from smartbi.services import external_production
+    monkeypatch.setattr(external_production, "business_today", lambda: date(2026, 1, 3))
     scope = {'year': 2026, 'period_type': 'all', 'start_month': 1, 'end_month': 12, 'guided': True}
     previous, error = conversation.resolve_period('看上个月产量', scope)
     assert not error and previous['year'] == 2025 and previous['start_month'] == previous['end_month'] == 12
@@ -872,7 +879,7 @@ async def test_first_turn_explicit_year_conflicts_with_natural_year(monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_first_turn_asgi_applies_relative_year_and_month(monkeypatch):
+async def test_first_turn_asgi_applies_relative_year_and_month(monkeypatch, shanghai_new_year):
     candidate = _candidate('production.output:line', 'production.output')
     calls = []
 
@@ -903,7 +910,7 @@ async def test_first_turn_asgi_applies_relative_year_and_month(monkeypatch):
             'startMonth': 1, 'endMonth': 12,
         })
         assert response.json()['data']['status'] == 'answered'
-        assert calls[-1].year == __import__('datetime').date.today().year - 1
+        assert calls[-1].year == shanghai_new_year.year - 1
         assert calls[-1].period_type == 'year'
         response = await client.post('/factory-analysis', json={
             'question': '看去年3月产量', 'periodType': 'all', 'year': 2026,
@@ -1255,7 +1262,7 @@ async def test_each_followup_revalidates_current_data_finance_and_source_errors(
 
 
 @pytest.mark.asyncio
-async def test_initial_generic_catalog_is_guided_current_year_and_explicit_join_is_not_executed(monkeypatch):
+async def test_initial_generic_catalog_is_guided_current_year_and_explicit_join_is_not_executed(monkeypatch, shanghai_new_year):
     captured = []
     candidate = _candidate('production.output:line', 'production.output')
 
@@ -1285,7 +1292,7 @@ async def test_initial_generic_catalog_is_guided_current_year_and_explicit_join_
         assert response.status_code == 200 and response.json()['data']['status'] == 'answered'
     assert captured and captured[0].guided is True
     assert captured[0].period_type == 'all'
-    assert captured[0].year == __import__('datetime').date.today().year
+    assert captured[0].year == shanghai_new_year.year
 
 
 @pytest.mark.asyncio

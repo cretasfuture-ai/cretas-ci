@@ -17,6 +17,43 @@ def read_response(code="RETURN_ORDER_LIST"):
             "resultData": {"content": [{"id": "owned-fixture"}], "totalElements": 1}}
 
 
+def margin_response(start, end, count=0):
+    message = f"{start} 至 {end} 可见销售订单 {count} 张（按下单日期）。毛利率按权限隐藏。"
+    return {"intentCode": "REPORT_SALES_MARGIN_SUMMARY", "status": "SUCCESS", "aiMode": "READ",
+            "message": message, "formattedText": message,
+            "resultData": {"data": {"period": {"startDate": start, "endDate": end},
+                                    "orderCountSource": "sales_orders", "orderCount": count}}}
+
+
+@pytest.mark.parametrize("today,expected,start,end", [
+    ("2026-12-31", "month_to_date", "2026-12-01", "2026-12-31"),
+    ("2027-01-01", "month_to_date", "2027-01-01", "2027-01-01"),
+    ("2027-01-01", "last_month", "2026-12-01", "2026-12-31"),
+    ("2024-03-15", "last_month", "2024-02-01", "2024-02-29"),
+    ("2027-01-01", ("2026-09-14", "2026-09-14"), "2026-09-14", "2026-09-14"),
+])
+def test_margin_period_includes_both_endpoints(monkeypatch, today, expected, start, end):
+    monkeypatch.setattr(read, "_factory_today", lambda: read.date.fromisoformat(today))
+    case = next(c for c in read.CASES if c.get("margin_period") == expected)
+    assert not read._read_problems(case, margin_response(start, end))
+    assert read._read_problems(case, margin_response("2025-12-01", "2025-12-31"))
+
+
+def test_margin_rejects_success_with_wrong_data_or_display(monkeypatch):
+    monkeypatch.setattr(read, "_factory_today", lambda: read.date(2026, 12, 31))
+    case = next(c for c in read.CASES if c["q"] == "整体毛利率是多少")
+    good = margin_response("2026-12-01", "2026-12-31", 6)
+    assert not read._read_problems(case, good)
+    for key, value in (("period", {}), ("orderCount", True), ("orderCount", -1),
+                       ("orderCount", 7), ("orderCountSource", "order_lines")):
+        bad = copy.deepcopy(good)
+        bad["resultData"]["data"][key] = value
+        assert read._read_problems(case, bad)
+    assert read._read_problems(case, {**good, "affectedEntities": ["unexpected"]})
+    for key in ("intentCode", "resultData", "message", "formattedText"):
+        assert read._read_problems(case, {**good, key: "2025-12-01 至 2025-12-31"})
+
+
 def return_case():
     return next(case for case in read.CASES if case["q"] == "最近的退货情况")
 
@@ -147,7 +184,7 @@ def test_transport_failure_cannot_pass_a_case_without_word_markers(monkeypatch):
         raise OSError("fixture offline")
 
     monkeypatch.setattr(http.urllib.request, "urlopen", unavailable)
-    assert read.run_eval("https://fixture.invalid", only="整体毛利率") == 2
+    assert read.run_eval("https://fixture.invalid", only="销售订单毛利率呢？") == 2
     assert len(calls) == 2
 
 
@@ -343,7 +380,7 @@ def test_read_exit_and_raw_evidence_without_retry(monkeypatch, capsys, body, sta
 
     monkeypatch.setattr(http.urllib.request, "urlopen", urlopen)
     monkeypatch.setattr(http.time, "sleep", lambda *_: pytest.fail("deterministic response was retried"))
-    assert read.run_eval("https://fixture.invalid", only="整体毛利率") == expected
+    assert read.run_eval("https://fixture.invalid", only="销售订单毛利率呢？") == expected
     output = capsys.readouterr().out
     assert f"HTTP {status} response:\n{body}" in output
     assert "source=factory_daily_eval session_id=feval-" in output

@@ -1204,12 +1204,8 @@ async def test_configured_ask_uses_exact_natural_week_and_keeps_missing_week_emp
 async def test_configured_blacklake_ask_filters_both_day_range_endpoints(stores, monkeypatch):
     bronze, source, target = stores
     tenant = "FACTORY-EXTERNAL-FIXTURE"
-    class FixedDate(date):
-        @classmethod
-        def today(cls):
-            return cls(2026, 11, 23)
-
-    monkeypatch.setattr(financial_dashboard, "date", FixedDate)
+    from smartbi.services import external_production
+    monkeypatch.setattr(external_production, "business_today", lambda: date(2026, 11, 23))
     monkeypatch.setattr(conversation_store, "_STORE", conversation_store.MemoryConversationStore())
     await bronze.execute("INSERT INTO factory_external_integrations VALUES ($1, 'blacklake', 'ACTIVE')", tenant)
     await _snapshot(bronze, tenant, COLLECTED, [

@@ -88,6 +88,10 @@ class FinanceReportConditionGuardContractTest {
                     SubjectOverlapContradictionEntryContractTest.Second.TOPIC_FOR_TOPIC_WORD, listed, "毛利");
             when(h.llm.chatWithTools(anyString(), anyString(), anyList(), any())).thenAnswer(second);
             when(h.llm.chatWithTools(anyString(), anyString(), anyList(), any(), anyString())).thenAnswer(second);
+            if (Boolean.TRUE.equals(tool.getParametersSchema().get(ToolDispatchService.STRUCTURED_DATES))) {
+                doReturn(completion).when(h.llm).chatWithTools(anyString(), anyString(), anyList(),
+                        Mockito.eq(Map.of("type", "function", "function", Map.of("name", "extract_parameters"))));
+            }
             clearInvocations(tool, h.llm);
         }
 
@@ -234,6 +238,73 @@ class FinanceReportConditionGuardContractTest {
             verify(f.h.llm, times(2)).chatWithTools(anyString(), anyString(), anyList());
         } finally {
             f.close();
+        }
+    }
+
+    @Test
+    void unrequestedDatesCannotOverrideTheReportDefaultInEitherEntry() throws Exception {
+        var f = new Fixture();
+        try {
+            var tool = spy(new com.cretas.aims.ai.tool.impl.report.ReportSalesMarginSummaryTool());
+            doReturn("{\"success\":true}").when(tool).execute(any(), any());
+            String input = "整体毛利率是多少";
+            f.modelAnswers(input, Map.of("startDate", "2025-12-01", "endDate", "2025-12-31",
+                            "periodText", "去年十二月", "relativePeriod", "last_month"),
+                    tool, "REPORT_SALES_MARGIN_SUMMARY", "销售额与毛利汇总");
+            f.execute(input);
+            f.stream(input);
+            var calls = ArgumentCaptor.forClass(ToolCall.class);
+            verify(tool, times(2)).execute(calls.capture(), any());
+            for (var call : calls.getAllValues()) {
+                var args = mapper.readTree(call.getFunction().getArguments());
+                for (String key : List.of("startDate", "endDate", "period", "periodText", "relativePeriod")) {
+                    assertThat(args.has(key)).as(key).isFalse();
+                }
+            }
+        } finally {
+            f.close();
+        }
+    }
+
+    @Test
+    void spokenUnboundedHistoryCannotSilentlyDefaultToThisMonth() throws Exception {
+        var f = new Fixture();
+        try {
+            var tool = spy(new com.cretas.aims.ai.tool.impl.report.ReportSalesMarginSummaryTool());
+            String input = "按所有历史订单计算销售毛利率";
+            f.modelAnswers(input, Map.of("periodText", "所有历史订单", "relativePeriod", "other"),
+                    tool, "REPORT_SALES_MARGIN_SUMMARY", "销售额与毛利汇总");
+            for (var result : List.of(f.execute(input), f.stream(input))) {
+                assertThat(result.path("status").asText()).isEqualTo("NEED_MORE_INFO");
+            }
+            verify(tool, never()).execute(any(), any());
+        } finally {
+            f.close();
+        }
+    }
+
+    @Test
+    void reportPeriodUsesFactoryCalendarAndNeverGeneratedBounds() {
+        var today = java.time.LocalDate.of(2027, 1, 1);
+        var fake = Map.<String, Object>of("startDate", "2025-12-01", "endDate", "2025-12-31");
+        assertThat(StructuredReportDates.resolve("销售订单毛利率呢？", today, fake)).isNull();
+        var previous = StructuredReportDates.resolve("上个月的订单毛利率是多少？", today, fake);
+        assertThat(previous.getStartDate()).isEqualTo("2026-12-01");
+        assertThat(previous.getEndDate()).isEqualTo("2026-12-31");
+        var span = StructuredReportDates.resolve("汇总2023年12月到2024年2月的订单毛利率", today, fake);
+        assertThat(span.getStartDate()).isEqualTo("2023-12-01");
+        assertThat(span.getEndDate()).isEqualTo("2024-02-29");
+        var day = StructuredReportDates.resolve("2026年9月14日毛利率多少？", today, fake);
+        assertThat(day.getStartDate()).isEqualTo("2026-09-14");
+        assertThat(day.getEndDate()).isEqualTo(day.getStartDate());
+        var month = StructuredReportDates.resolve("上个完整自然月的订单毛利率", java.time.LocalDate.of(2024, 3, 14),
+                Map.of("periodText", "上个完整自然月", "relativePeriod", "last_month"));
+        assertThat(month.getEndDate()).isEqualTo("2024-02-29");
+        for (String query : List.of("2026年2月29日毛利率", "2026年9月15日至2026年9月14日毛利率",
+                "2026年12月至2025年1月毛利率", "2026年1月至2026年13月毛利率",
+                "2026年9月14日和2026年9月15日毛利率", "春节期间的订单毛利率")) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> StructuredReportDates.resolve(query, today, fake))
+                    .as(query).isInstanceOf(java.time.DateTimeException.class);
         }
     }
 

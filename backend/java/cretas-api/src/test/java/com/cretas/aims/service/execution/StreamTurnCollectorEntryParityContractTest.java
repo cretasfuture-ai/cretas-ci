@@ -1423,7 +1423,8 @@ class StreamTurnCollectorEntryParityContractTest {
             ProfitRun run = profitOverStream(spoken[0], spoken[1], shippedTool(query));
             assertThat(run.json()).as(spoken[0]).contains("只支持全厂口径").doesNotContain("12345.67");
             verifyNoInteractions(query);
-            verify(run.llm(), org.mockito.Mockito.atLeastOnce()).chatWithTools(anyString(), anyString(), anyList());
+            verify(run.llm(), org.mockito.Mockito.atLeastOnce()).chatWithTools(anyString(), anyString(), anyList(),
+                    eq(Map.of("type", "function", "function", Map.of("name", "extract_parameters"))));
         }
     }
 
@@ -1444,19 +1445,16 @@ class StreamTurnCollectorEntryParityContractTest {
      * Same path when the model picks the sales-order summary. Channel filtering is supported since
      * BI-ASK-Q28-CHANNEL-1211, so the guarded property is no longer "channel is refused" but "a spoken filter never
      * comes back as the factory-wide figure": the factory-wide query is stubbed to a sentinel 12345.67 and every
-     * case below must avoid it. Period parsing is the model's job (no sentence rules); when its extraction carries
-     * the channel but no dates ("11月" left unresolved), the tool asks for the period instead of guessing.
-     * ISO dates the model writes for "11月" are dropped by LlmParameterGrounding (dates must appear in the user's words),
-     * so the "11月…" rows below reach the tool without a period: a customer / product filter must still be refused first.
-     * The "2026年11月1日至30日…" rows carry a grounded period, so they reach the tool with a complete period.
+     * case below must avoid it. A channel without a period must still ask for one.
+     * A spoken month is resolved by the factory calendar even if generated bounds are absent or incomplete.
      */
     @Test
     void spokenFilterOnSalesMarginSummaryCannotReturnFactoryWideAmount() throws Exception {
         String nov = ",\"startDate\":\"2026-11-01\",\"endDate\":\"2026-11-30\"";
         for (String[] spoken : List.of(
                 new String[]{"11月华东地区毛利", "{\"otherFilter\":\"华东地区\"" + nov + "}", "不能按客户、产品或其他条件筛选"},
-                new String[]{"11月线上渠道毛利", "{\"channel\":\"线上\"}", "请指定完整的销售期间"},
-                new String[]{"11月线上渠道毛利", "{\"channel\":\"线上\",\"startDate\":\"2026-11-01\"}", "请指定完整的销售期间"},
+                new String[]{"线上渠道毛利", "{\"channel\":\"线上\"}", "请指定完整的销售期间"},
+                new String[]{"线上渠道毛利", "{\"channel\":\"线上\",\"startDate\":\"2026-11-01\"}", "请指定完整的销售期间"},
                 new String[]{"11月某个渠道的毛利", "{\"channelRequested\":true" + nov + "}", "请指定一个明确的销售渠道"},
                 new String[]{"11月线上渠道某客户毛利", "{\"channel\":\"线上\",\"customerName\":\"某客户\"" + nov + "}", "不能按客户、产品或其他条件筛选"},
                 new String[]{"11月线上渠道某产品毛利", "{\"channel\":\"线上\",\"productName\":\"某产品\"" + nov + "}", "不能按客户、产品或其他条件筛选"},
@@ -1476,6 +1474,25 @@ class StreamTurnCollectorEntryParityContractTest {
         assertThat(unknownRun.json()).contains("无法计算该渠道的销售额、成本或毛利").doesNotContain("12345.67")
                 .doesNotContain("\"grossProfit\"");
         verify(unknown, org.mockito.Mockito.never()).fetch(anyString(), any(), any());
+    }
+
+    @Test
+    void spokenMonthWithChannelUsesOnlyThatChannelAndCalendarMonth() throws Exception {
+        var today = java.time.LocalDate.now();
+        int year = today.getMonthValue() < 11 ? today.getYear() - 1 : today.getYear();
+        var start = java.time.LocalDate.of(year, 11, 1);
+        var end = start.withDayOfMonth(30);
+        for (String args : List.of("{\"channel\":\"线上\"}", "{\"channel\":\"线上\",\"startDate\":\"2025-11-01\"}")) {
+            var query = factoryWideMarginQuery();
+            when(query.fetchForChannel(anyString(), eq(start), eq(end), eq("线上")))
+                    .thenReturn(com.cretas.aims.service.reports.OperatingReportGrossMarginQuery.payload(
+                            List.of(marginRow("online", "线上产品", "1200", "1200", "680")), false));
+            ProfitRun run = profitOverStream("11月线上渠道毛利", args, salesMarginTool(query));
+            assertThat(run.json()).contains(start + " 至 " + end, "渠道「线上」", "680.00", "520.00")
+                    .doesNotContain("12345.67");
+            verify(query).fetchForChannel(anyString(), eq(start), eq(end), eq("线上"));
+            verify(query, org.mockito.Mockito.never()).fetch(anyString(), any(), any());
+        }
     }
 
     /** Positive control: a recognised channel with a complete period gets that channel's own figures, never the factory-wide ones. */
@@ -1567,7 +1584,7 @@ class StreamTurnCollectorEntryParityContractTest {
         ReflectionTestUtils.setField(h.toolDispatch, "toolRbacEnforcer", rbac);
         // ⛔ Do not stub extractParametersWithLLM here: its early return for optional-only tools is the behaviour under test.
         ChatCompletionResponse extraction = mock(ChatCompletionResponse.class);
-        when(h.dispatchLlm.chatWithTools(anyString(), anyString(), anyList())).thenReturn(extraction);
+        when(h.dispatchLlm.chatWithTools(anyString(), anyString(), anyList(), any())).thenReturn(extraction);
         when(h.dispatchLlm.hasToolCalls(extraction)).thenReturn(true);
         when(h.dispatchLlm.getFirstToolCall(extraction)).thenReturn(ToolCall.of("x1", "extract_parameters", modelArguments));
         String selectedToolName = tool.getToolName();

@@ -320,7 +320,17 @@ public final class TimeRangeFilter {
 
     /** Resolves a date entity after the decision model has selected the sales-order list. */
     public static DateRangeUtils.DateRange salesOrderCalendarRange(String input, LocalDate today) {
-        var calendar = explicitCalendarRange(input, today);
+        return withSalesOrderPeriods(input, today, explicitCalendarRange(input, today));
+    }
+
+    /** Date-based reports also accept pairs of calendar months, including across a year boundary. */
+    public static DateRangeUtils.DateRange reportCalendarRange(String input, LocalDate today) {
+        if (input == null) return null;
+        return withSalesOrderPeriods(input, today, explicitReportPeriod(input, today));
+    }
+
+    private static DateRangeUtils.DateRange withSalesOrderPeriods(String input, LocalDate today,
+                                                                  DateRangeUtils.DateRange calendar) {
         if (input == null) return calendar;
         String text = Normalizer.normalize(input, Normalizer.Form.NFKC);
         for (var period : SALES_ORDER_PERIODS.entrySet()) {
@@ -537,6 +547,10 @@ public final class TimeRangeFilter {
     /** Parse absolute periods for tools with a month or month-end contract. Relative dates use the shared preprocessor. */
     public static DateRangeUtils.DateRange explicitDeclaredPeriod(Map<String, Object> schema, String input, LocalDate today) {
         if (periodMode(schema) == null || input == null) return null;
+        return explicitReportPeriod(input, today);
+    }
+
+    private static DateRangeUtils.DateRange explicitReportPeriod(String input, LocalDate today) {
         String text = Normalizer.normalize(input, Normalizer.Form.NFKC);
         var months = CALENDAR_MONTH_RANGE.matcher(text);
         try {

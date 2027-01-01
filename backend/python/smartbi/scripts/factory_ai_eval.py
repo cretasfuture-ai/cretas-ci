@@ -17,6 +17,7 @@ import random
 import string
 import sys
 import time
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from smartbi.scripts.factory_eval_auth import factory_login
@@ -38,9 +39,7 @@ CASES: List[Dict[str, Any]] = [
     {"q": "今天的生产情况怎么样", "contains": [],
      "intents": ["REPORT_PRODUCTION", "PRODUCTION_PROGRESS_DASHBOARD"], "structured": True},
     {"q": "最近的质检合格率怎么样", "contains": ["质检"]},
-    # 财务: 会话延续可能路由到利润表(含营业收入)或SKU成本(含成本)两条腿,
-    # 两者都是正确答案 — 只锁全局禁词 (查询成功/没有获得可展示 等占位符)
-    {"q": "整体毛利率是多少", "contains": []},
+    {"q": "整体毛利率是多少", "margin_period": "month_to_date"},
     # 2026-07-24 修: legacy hasPermission=false 误拒全员 → 修后正常出数据
     {"q": "原材料库存还剩多少", "contains": [], "excludes": [],
      "intents": ["MATERIAL_BATCH_QUERY"], "page": "原料", "unfiltered": True},
@@ -54,12 +53,53 @@ CASES: List[Dict[str, Any]] = [
     # 2026-07-24 修: 销售订单误路由到生产仪表盘 → ORDER_LIST 补关键词
     {"q": "销售订单情况怎么样", "contains": ["订单"], "excludes": ["仪表盘总览"]},
     {"q": "销售订单有多少", "contains": ["订单"]},
+    {"q": "销售订单毛利率呢？", "margin_period": "month_to_date"},
+    {"q": "2026年12月1日至2026年12月31日，整体毛利率是多少？", "margin_period": ("2026-12-01", "2026-12-31")},
+    {"q": "上个月的订单毛利率是多少？", "margin_period": "last_month"},
+    {"q": "看上个完整自然月的销售订单明细，整体毛利率是多少？", "margin_period": "last_month"},
+    {"q": "2026年9月14日毛利率多少？", "margin_period": ("2026-09-14", "2026-09-14")},
 ]
 
 
 def _rand_sid(prefix: str) -> str:
     tail = "".join(random.choices(string.ascii_lowercase + string.digits, k=8))
     return f"feval-{prefix}-{tail}"
+
+
+def _factory_today() -> date:
+    # F006 uses Asia/Shanghai. The runner may be in another timezone.
+    return datetime.now(timezone(timedelta(hours=8))).date()
+
+
+def _margin_problems(expected, data, today: date) -> List[str]:
+    first = today.replace(day=1)
+    if expected == "month_to_date":
+        start, end = first.isoformat(), today.isoformat()
+    elif expected == "last_month":
+        last = first - timedelta(days=1)
+        start, end = last.replace(day=1).isoformat(), last.isoformat()
+    else:
+        start, end = expected
+    if data.get("intentCode") != "REPORT_SALES_MARGIN_SUMMARY":
+        return ["销售毛利报表路由错误"]
+    payload = data.get("resultData")
+    report = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(report, dict) or report.get("success") is False or report.get("error"):
+        return ["缺少有效的销售毛利报表"]
+    problems = []
+    if report.get("period") != {"startDate": start, "endDate": end}:
+        problems.append(f"毛利报表期间错误，应为 {start} 至 {end}")
+    for field in ("message", "formattedText"):
+        text = data.get(field)
+        if field == "formattedText" and text is None:
+            continue
+        if not isinstance(text, str) or f"{start} 至 {end}" not in text:
+            problems.append(f"{field} 未展示正确的毛利报表期间")
+    count = report.get("orderCount")
+    if (type(count) is not int or count < 0 or report.get("orderCountSource") != "sales_orders"
+            or f"可见销售订单 {count} 张" not in str(data.get("message"))):
+        problems.append("缺少有效的可见销售订单数或展示与数据不符")
+    return problems
 
 
 def _read_problems(case: Dict[str, Any], data: Dict[str, Any]) -> List[str]:
@@ -84,6 +124,10 @@ def _read_problems(case: Dict[str, Any], data: Dict[str, Any]) -> List[str]:
     payload = data.get("resultData")
     if isinstance(payload, dict) and payload.get("success") is False:
         problems.append("工具执行失败")
+    if case.get("margin_period"):
+        if data.get("affectedEntities"):
+            problems.append("毛利报表只读请求出现受影响实体")
+        problems.extend(_margin_problems(case["margin_period"], data, _factory_today()))
     if case.get("structured") and not _production_payload_valid(data.get("intentCode"), payload):
         problems.append("缺少类型正确的真实生产统计/进度结果")
     if case.get("page"):

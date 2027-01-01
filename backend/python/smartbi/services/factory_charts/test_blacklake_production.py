@@ -486,21 +486,54 @@ async def test_offline_dispatch_snapshot_replay(blacklake_app):
             _check_answer(data, n)
             answer = data["answer"]
             unit_lines = dict(line.split("：", 1) for line in answer.splitlines()[1:] if "：" in line)
-            if n in {4, 5, 6}:
-                partitions = expected["by_process_unit_nov"]
-                assert f"共 {len(partitions)} 个分项" in answer
-                for row in partitions:
-                    value = row[{4: "good", 5: "defect", 6: "defect_rate"}[n]]
-                    if n != 6:
-                        reading = _expected_quantity(value, row["unit"])
-                    elif value is None:
-                        reading = "无可计算的报工量"
+            if n in {4, 5, 6, 7}:
+                rows = expected["warehouse_daily_nov" if n == 7 else "by_process_unit_nov"]
+                label = "report_date" if n == 7 else "process_name"
+                metric = {4: "good", 5: "defect", 6: "defect_rate", 7: "defect_rate"}[n]
+                # The answer groups zero defects. Check every original unit and label in the chart,
+                # including undefined rates, before checking the separate human-readable counts.
+                points = {}
+                for chart in data["recommendations"]:
+                    unit = chart["analysis"].get("sourceQuantityUnit") or chart["unit"]
+                    for point in chart["tableData"]:
+                        key = (unit, point["label"])
+                        assert key not in points
+                        points[key] = point["value"]
+                zeros = missing = 0
+                for row in rows:
+                    unit = row["unit"]
+                    if n in {6, 7}:
+                        # The export rounds percentages to three places. Recompute the unrounded chart point.
+                        total = row["good"] + row["defect"]
+                        if total == 0:
+                            assert row[metric] is None and (unit, row[label]) not in points
+                            missing += 1
+                            continue
+                        value = 100 * row["defect"] / total
+                        if n == 6:
+                            assert round(value, 3) == row[metric]
                     else:
-                        reading = f"{value:.3f}".rstrip("0").rstrip(".") + "%"
-                    assert f"{row['process_name']} {reading}" in unit_lines[row["unit"]]
-            if n in {1, 7}:
+                        value = row[metric]
+                    assert points[unit, row[label]] == pytest.approx(value, rel=0, abs=1e-6)
+                    if n != 4 and value == 0:
+                        zeros += 1
+                        continue
+                    reading = (_expected_quantity(value, unit) if n in {4, 5}
+                               else f"{value:.3f}".rstrip("0").rstrip(".") + "%")
+                    assert f"{row[label]} {reading}" in unit_lines[unit].removesuffix("。").split("；")
+                assert len(points) + missing == len(rows)
+                if n == 7:
+                    assert zeros == len(rows) and f"全部为 0（共 {zeros} 项）" in answer
+                else:
+                    assert f"共 {len(rows)} 个分项" in answer
+                    if n in {5, 6}:
+                        assert f"{len(rows) - zeros - missing} 项有不良" in answer
+                        assert f"其余 {zeros} 项为 0。" in answer
+                        if missing:
+                            assert f"另有 {missing} 项没有可用的报工数据" in answer
+            if n == 1:
                 for row in expected["warehouse_daily_nov"]:
-                    reading = _expected_quantity(row["good"], row["unit"]) if n == 1 else "0%"
+                    reading = _expected_quantity(row["good"], row["unit"])
                     assert f"{row['report_date']} {reading}" in unit_lines[row["unit"]]
             if n == 2:
                 for row in expected["warehouse_top_products_nov"]:
@@ -644,13 +677,7 @@ def configured_totals(blacklake_app, monkeypatch):
     ])
     today = date(2026, 11, 24)
 
-    class Clock(date):
-        @classmethod
-        def today(cls):
-            return today
-
     monkeypatch.setattr(external_production, "business_today", lambda: today)
-    monkeypatch.setattr(conversation, "date", Clock)
     monkeypatch.setattr(external_production, "has_configured_blacklake", AsyncMock(return_value=True))
 
     async def read_configured(factory_id, start, end, *, configured_source):

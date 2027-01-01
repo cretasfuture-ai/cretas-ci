@@ -39,7 +39,7 @@ class ReportShippedGrossProfitToolContractTest {
         ReflectionTestUtils.setField(tool, "objectMapper", mapper);
         var context = Map.<String, Object>of("factoryId", "F1", "userId", 1L);
         var call = ToolCall.of("1", tool.getToolName(), "{}");
-        var data = mapper.readTree(tool.execute(call, context)).path("data");
+        var data = mapper.readTree(tool.execute(call, context)).path("data").path("data");
         assertThat(data).isEqualTo(mapper.readTree("""
                 {"source":"sales_delivery_items","period":{"startDate":"2026-12-01","endDate":"2026-12-31"}}
                 """));

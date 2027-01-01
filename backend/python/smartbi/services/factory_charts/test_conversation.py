@@ -738,11 +738,9 @@ def test_relative_periods_are_supported_or_fail_closed():
 
 
 def test_relative_months_are_bounded_and_previous_month_is_not_current(monkeypatch):
-    class FrozenDate:
-        @classmethod
-        def today(cls):
-            return __import__('datetime').date(2026, 1, 3)
-    monkeypatch.setattr(conversation, 'date', FrozenDate)
+    from datetime import date
+    from smartbi.services import external_production
+    monkeypatch.setattr(external_production, "business_today", lambda: date(2026, 1, 3))
     scope = {'year': 2026, 'period_type': 'all', 'start_month': 1, 'end_month': 12, 'guided': True}
     previous, error = conversation.resolve_period('看上个月产量', scope)
     assert not error and previous['year'] == 2025 and previous['start_month'] == previous['end_month'] == 12

@@ -993,7 +993,9 @@ async def factory_analysis(request: FactoryAnalysisRequest, http_request: Reques
 
     source = request.source or 'business'
     upload_id = request.upload_id
-    current_year = date.today().year
+    # A yearless question must use the same business day as native and Blacklake windows.
+    from smartbi.services.external_production import business_today
+    current_year = business_today().year
     scope = {
         'year': request.year or current_year,
         'period_type': request.period_type or 'all',

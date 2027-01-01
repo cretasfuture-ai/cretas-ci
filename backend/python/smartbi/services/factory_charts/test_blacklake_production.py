@@ -644,13 +644,7 @@ def configured_totals(blacklake_app, monkeypatch):
     ])
     today = date(2026, 11, 24)
 
-    class Clock(date):
-        @classmethod
-        def today(cls):
-            return today
-
     monkeypatch.setattr(external_production, "business_today", lambda: today)
-    monkeypatch.setattr(conversation, "date", Clock)
     monkeypatch.setattr(external_production, "has_configured_blacklake", AsyncMock(return_value=True))
 
     async def read_configured(factory_id, start, end, *, configured_source):

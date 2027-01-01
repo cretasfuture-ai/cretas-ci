@@ -31,15 +31,8 @@ STOCK_LOADERS = {module: module.load for module in (sources, operational_sources
 
 
 def pin_today(monkeypatch, today):
-    """Pin both clocks the route reads: the Shanghai business day (native windows) and the month resolver's
-    date.today() in conversation.resolve_period (近N个月 / 今年 / 上月), so no answer depends on the run date."""
-    class FrozenDate(date):
-        @classmethod
-        def today(cls):
-            return today
-
+    """Pin the business day shared by the initial scope and subsequent period resolution."""
     monkeypatch.setattr(snapshots, "business_today", lambda: today)
-    monkeypatch.setattr(conversation, "date", FrozenDate)
 
 
 async def scope_fixture(question, factory_id, scope, subjects, recommendations, history, *, cache_scope=None):
@@ -1357,6 +1350,18 @@ async def test_relative_window_does_not_refetch_the_catalogue(harness, monkeypat
     await ask("上周各产品产量多少")
     assert len(calls) == plain, [(c.start_date, c.end_date) for c in calls]
     assert all((c.start_date, c.end_date) == (date(2026, 11, 16), date(2026, 11, 22)) for c in calls)
+
+
+@pytest.mark.asyncio
+async def test_yearless_day_range_rolls_over_on_shanghai_new_year(harness, monkeypatch):
+    # In UTC it is still December 31. The same utterance must switch at Shanghai midnight.
+    for year, day in [(2026, date(2026, 12, 31)), (2027, date(2027, 1, 1))]:
+        pin_today(monkeypatch, day)
+        result = await ask("10月1日至10月31日销售概况")
+        assert result["period"]["startDate"] == f"{year}-10-01"
+        assert result["period"]["endDate"] == f"{year}-10-31"
+    prior = await ask("2026年10月1日至10月31日销售概况")
+    assert prior["period"]["startDate"] == "2026-10-01"
 
 
 @pytest.mark.asyncio

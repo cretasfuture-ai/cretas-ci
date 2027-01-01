@@ -18,7 +18,7 @@ import re
 import secrets
 import time
 from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Optional, Sequence
 
 from fastapi import HTTPException
@@ -1502,7 +1502,8 @@ def resolve_period(question: str, scope: Mapping[str, Any], *, today=None) -> tu
     rolling = False
     if relative:
         token = relative[0]
-        current = today or date.today()
+        from smartbi.services.external_production import business_today
+        current = today or business_today()
         if token == "今年":
             years = {current.year}
         elif token == "去年":

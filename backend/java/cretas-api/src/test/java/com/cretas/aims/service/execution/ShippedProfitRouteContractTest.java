@@ -105,6 +105,9 @@ class ShippedProfitRouteContractTest {
                 Tool.of(SALES, sale.getDescription(), sale.getParametersSchema()));
         when(h.toolRegistry.getAllToolDefinitions()).thenReturn(definitions);
         h.useRealDispatch();
+        // The fixture and the yearless user dates share the same factory calendar across New Year.
+        var zone = ZoneId.of("Asia/Shanghai");
+        setField(h.toolDispatch, "factoryDateClock", Clock.fixed(DAY.atTime(12, 0).atZone(zone).toInstant(), zone));
         var rbac = new ToolRbacEnforcer();
         var guard = new ToolRbacGuard();
         setField(guard, "userRepository", users);
@@ -114,7 +117,7 @@ class ShippedProfitRouteContractTest {
         setField(learning, "learningEnabled", true);
         setField(h.toolDispatch, "parameterExtractionLearningService", learning);
         var extraction = mock(ChatCompletionResponse.class);
-        when(h.dispatchLlm.chatWithTools(anyString(), anyString(), anyList())).thenReturn(extraction);
+        when(h.dispatchLlm.chatWithTools(anyString(), anyString(), anyList(), any())).thenReturn(extraction);
         when(h.dispatchLlm.hasToolCalls(extraction)).thenReturn(true);
         when(h.dispatchLlm.getFirstToolCall(extraction)).thenReturn(
                 ToolCall.of("x", "extract_parameters", "{\"otherFilter\":\"本月销售额\"}"));
@@ -214,17 +217,17 @@ class ShippedProfitRouteContractTest {
     void timeout(Entry entry) throws Exception {
         setup(entry, "本月销售额", false, null, Map.of());
         var extracted = mock(ChatCompletionResponse.class);
-        when(h.dispatchLlm.chatWithTools(anyString(), anyString(), anyList())).thenReturn(extracted);
+        when(h.dispatchLlm.chatWithTools(anyString(), anyString(), anyList(), any())).thenReturn(extracted);
         when(h.dispatchLlm.hasToolCalls(extracted)).thenReturn(true);
-        LocalDate month = LocalDate.now();
+        LocalDate month = DAY;
         when(h.dispatchLlm.getFirstToolCall(extracted)).thenReturn(ToolCall.of("m","extract_parameters",
                 json.writeValueAsString(Map.of("otherFilter","本月销售额",
                         "startDate", month.withDayOfMonth(1).toString(),
                         "endDate", month.withDayOfMonth(month.lengthOfMonth()).toString()))));
         assertThat(send(ask("本月销售额"))).contains(SALES,"12345.67").doesNotContain("只支持全厂口径");
-        LocalDate today = LocalDate.now();
-        verify(sales).fetch("F006", today.withDayOfMonth(1), today.withDayOfMonth(today.lengthOfMonth()));
-        verify(h.dispatchLlm).chatWithTools(anyString(), eq("本月销售额"), anyList());
+        verify(sales).fetch("F006", month.withDayOfMonth(1), month.withDayOfMonth(month.lengthOfMonth()));
+        verify(h.dispatchLlm).chatWithTools(anyString(), eq("本月销售额"), anyList(),
+                eq(Map.of("type", "function", "function", Map.of("name", "extract_parameters"))));
         verifyNoInteractions(rules);
     }
 
@@ -285,7 +288,7 @@ class ShippedProfitRouteContractTest {
         String q = "2026-12-15 鸡肉发货毛利";
         setup(entry, q, false, SHIP, Map.of("productName","鸡肉"));
         var response = mock(ChatCompletionResponse.class);
-        when(h.dispatchLlm.chatWithTools(anyString(), anyString(), anyList())).thenReturn(response);
+        when(h.dispatchLlm.chatWithTools(anyString(), anyString(), anyList(), any())).thenReturn(response);
         when(h.dispatchLlm.hasToolCalls(response)).thenReturn(true);
         when(h.dispatchLlm.getFirstToolCall(response)).thenReturn(ToolCall.of("d", "extract_parameters",
                 json.writeValueAsString(DATES)));

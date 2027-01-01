@@ -1423,7 +1423,8 @@ class StreamTurnCollectorEntryParityContractTest {
             ProfitRun run = profitOverStream(spoken[0], spoken[1], shippedTool(query));
             assertThat(run.json()).as(spoken[0]).contains("只支持全厂口径").doesNotContain("12345.67");
             verifyNoInteractions(query);
-            verify(run.llm(), org.mockito.Mockito.atLeastOnce()).chatWithTools(anyString(), anyString(), anyList());
+            verify(run.llm(), org.mockito.Mockito.atLeastOnce()).chatWithTools(anyString(), anyString(), anyList(),
+                    eq(Map.of("type", "function", "function", Map.of("name", "extract_parameters"))));
         }
     }
 
@@ -1583,7 +1584,7 @@ class StreamTurnCollectorEntryParityContractTest {
         ReflectionTestUtils.setField(h.toolDispatch, "toolRbacEnforcer", rbac);
         // ⛔ Do not stub extractParametersWithLLM here: its early return for optional-only tools is the behaviour under test.
         ChatCompletionResponse extraction = mock(ChatCompletionResponse.class);
-        when(h.dispatchLlm.chatWithTools(anyString(), anyString(), anyList())).thenReturn(extraction);
+        when(h.dispatchLlm.chatWithTools(anyString(), anyString(), anyList(), any())).thenReturn(extraction);
         when(h.dispatchLlm.hasToolCalls(extraction)).thenReturn(true);
         when(h.dispatchLlm.getFirstToolCall(extraction)).thenReturn(ToolCall.of("x1", "extract_parameters", modelArguments));
         String selectedToolName = tool.getToolName();

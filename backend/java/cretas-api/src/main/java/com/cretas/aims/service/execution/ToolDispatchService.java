@@ -3489,7 +3489,7 @@ public class ToolDispatchService {
             // 严格抽取必须强制调用抽取工具: 不强制时「模型没调工具」既可能是没参数也可能是失败, 分不清。
             // Count only an additional call, never a field piggybacking on business extraction.
             if (weekOnly) probeOutcome = "empty";
-            ChatCompletionResponse response = strictMaterial || strictCustomer || schemaOverride != null
+            ChatCompletionResponse response = structuredDates || strictMaterial || strictCustomer || schemaOverride != null
                     ? dashScopeClient.chatWithTools(redacted.text(0), redacted.text(1), List.of(extractionTool),
                             Map.of("type", "function", "function", Map.of("name", "extract_parameters")))
                     : dashScopeClient.chatWithTools(redacted.text(0), redacted.text(1), List.of(extractionTool));

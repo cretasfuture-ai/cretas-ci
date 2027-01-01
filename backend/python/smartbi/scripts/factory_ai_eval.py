@@ -56,6 +56,7 @@ CASES: List[Dict[str, Any]] = [
     {"q": "销售订单毛利率呢？", "margin_period": "month_to_date"},
     {"q": "2026年12月1日至2026年12月31日，整体毛利率是多少？", "margin_period": ("2026-12-01", "2026-12-31")},
     {"q": "上个月的订单毛利率是多少？", "margin_period": "last_month"},
+    {"q": "看上个完整自然月的销售订单明细，整体毛利率是多少？", "margin_period": "last_month"},
     {"q": "2026年9月14日毛利率多少？", "margin_period": ("2026-09-14", "2026-09-14")},
 ]
 

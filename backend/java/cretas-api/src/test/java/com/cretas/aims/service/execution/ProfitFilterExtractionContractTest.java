@@ -27,6 +27,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -53,7 +54,8 @@ class ProfitFilterExtractionContractTest {
 
     private void modelReplies(String arguments) {
         ChatCompletionResponse response = mock(ChatCompletionResponse.class);
-        when(llm.chatWithTools(anyString(), anyString(), anyList())).thenReturn(response);
+        when(llm.chatWithTools(anyString(), anyString(), anyList(), eq(Map.of("type", "function",
+                "function", Map.of("name", "extract_parameters"))))).thenReturn(response);
         when(llm.hasToolCalls(response)).thenReturn(true);
         when(llm.getFirstToolCall(response)).thenReturn(ToolCall.of("1", "extract_parameters", arguments));
     }
@@ -88,7 +90,8 @@ class ProfitFilterExtractionContractTest {
                 Map<String, Object> extracted = dispatch.extractParametersWithLLM("F1", c.getValue()[0], tool, Map.of());
                 assertThat(extracted).as(tool.getToolName() + " " + c.getValue()[0]).doesNotContainKey(c.getKey());
                 var schema = org.mockito.ArgumentCaptor.forClass(List.class);
-                verify(llm).chatWithTools(anyString(), anyString(), schema.capture());
+                verify(llm).chatWithTools(anyString(), anyString(), schema.capture(),
+                        eq(Map.of("type", "function", "function", Map.of("name", "extract_parameters"))));
                 var fn = ((com.cretas.aims.ai.dto.Tool) schema.getValue().get(0)).getFunction();
                 assertThat(fn.getParameters().get("properties").toString()).doesNotContain(c.getKey());
             }

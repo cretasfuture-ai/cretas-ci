@@ -71,7 +71,9 @@ class MarginGroupSelectionContractTest {
         verify(llm).chat(prompt.capture(), eq(request.getUserInput()));
         assertThat(prompt.getValue()).contains("\"arguments\":{}", "channel:string", "otherFilter:string",
                         "customerName:string", "productName:string", "sku:string", "日期由系统", "默认口径的发货报表", "订单口径时选择销售订单报表",
-                        "channel 只填渠道名称本身", "完整专名保留原文")
+                        "channel 只填渠道名称本身", "完整专名保留原文",
+                        "订单口径本身不是渠道限制", "不得填写 channel 或 channelRequested",
+                        "日期或相对时间都不属于筛选字段，不得放入 otherFilter")
                 .containsOnlyOnce("channelRequested:boolean")
                 .doesNotContain("startDate", "endDate", "period:string", "execution_order", "相似度", request.getUserInput());
         assertThat(request.getContext()).containsEntry("channel", "商超").containsEntry("channelRequested", true)

@@ -27,6 +27,25 @@ class ReportShippedGrossProfitToolContractTest {
         }
         verifyNoInteractions(query);
     }
+    @Test void exposesOnlyActualReportPeriodAndSourceAndNothingForDeniedAccess() throws Exception {
+        var query = mock(ShippedGrossProfitChatQuery.class);
+        var report = ShippedGrossProfitDTO.builder().periodStart(LocalDate.of(2026, 12, 1))
+                .periodEnd(LocalDate.of(2026, 12, 31)).cost(new java.math.BigDecimal("879.39")).build();
+        when(query.load(anyString(), any(), any())).thenReturn(report).thenReturn(null);
+        when(query.answer(any())).thenReturn("金额按权限隐藏");
+        var tool = new ReportShippedGrossProfitTool();
+        var mapper = new ObjectMapper();
+        ReflectionTestUtils.setField(tool, "query", query);
+        ReflectionTestUtils.setField(tool, "objectMapper", mapper);
+        var context = Map.<String, Object>of("factoryId", "F1", "userId", 1L);
+        var call = ToolCall.of("1", tool.getToolName(), "{}");
+        var data = mapper.readTree(tool.execute(call, context)).path("data");
+        assertThat(data).isEqualTo(mapper.readTree("""
+                {"source":"sales_delivery_items","period":{"startDate":"2026-12-01","endDate":"2026-12-31"}}
+                """));
+        assertThat(tool.execute(call, context)).doesNotContain("sales_delivery_items", "period", "879.39");
+    }
+
     @Test void blankFiltersStillAnswerFactoryWide() throws Exception {
         var query = mock(ShippedGrossProfitChatQuery.class);
         var report = ShippedGrossProfitDTO.builder().status(ShippedGrossProfitDTO.OK).build();

@@ -35,13 +35,14 @@ def margin_response(start, end, count=0):
 def test_margin_period_includes_both_endpoints(monkeypatch, today, expected, start, end):
     monkeypatch.setattr(read, "_factory_today", lambda: read.date.fromisoformat(today))
     case = next(c for c in read.CASES if c.get("margin_period") == expected)
-    assert not read._read_problems(case, margin_response(start, end))
-    assert read._read_problems(case, margin_response("2025-12-01", "2025-12-31"))
+    response = shipment_response if case.get("margin_basis") == "shipment" else margin_response
+    assert not read._read_problems(case, response(start, end))
+    assert read._read_problems(case, response("2025-12-01", "2025-12-31"))
 
 
 def test_margin_rejects_success_with_wrong_data_or_display(monkeypatch):
     monkeypatch.setattr(read, "_factory_today", lambda: read.date(2026, 12, 31))
-    case = next(c for c in read.CASES if c["q"] == "整体毛利率是多少")
+    case = next(c for c in read.CASES if c["q"] == "销售订单毛利率呢？")
     good = margin_response("2026-12-01", "2026-12-31", 6)
     assert not read._read_problems(case, good)
     for key, value in (("period", {}), ("orderCount", True), ("orderCount", -1),
@@ -52,6 +53,31 @@ def test_margin_rejects_success_with_wrong_data_or_display(monkeypatch):
     assert read._read_problems(case, {**good, "affectedEntities": ["unexpected"]})
     for key in ("intentCode", "resultData", "message", "formattedText"):
         assert read._read_problems(case, {**good, key: "2025-12-01 至 2025-12-31"})
+
+
+def shipment_response(start, end):
+    data = margin_response(start, end)
+    report = data["resultData"]["data"]
+    data["resultData"]["data"] = {"source": "sales_delivery_items", "period": report["period"]}
+    data["message"] = data["formattedText"] = f"{start} 至 {end}，发货收入 12.00。出库成本、毛利和毛利率已按权限隐藏。"
+    return data
+
+
+def test_default_margin_requires_shipment_period_and_hidden_cost(monkeypatch):
+    monkeypatch.setattr(read, "_factory_today", lambda: read.date(2026, 12, 31))
+    case = next(c for c in read.CASES if c["q"] == "整体毛利率是多少")
+    dates = ("2026-12-01", "2026-12-31")
+    good = shipment_response(*dates)
+    assert not read._read_problems(case, good)
+    assert read._read_problems(case, margin_response(*dates))
+    assert read._read_problems(case, {**good, "affectedEntities": ["unexpected"]})
+    for key, value in (("period", {}), ("source", "sales_orders"), ("marginRate", 13.2)):
+        bad = copy.deepcopy(good)
+        bad["resultData"]["data"][key] = value
+        assert read._read_problems(case, bad)
+    for key in ("message", "formattedText"):
+        for text in ("2025-12-01 至 2025-12-31", good[key] + " 13.2%", good[key].replace("发货收入", "销售订单")):
+            assert read._read_problems(case, {**good, key: text})
 
 
 def return_case():

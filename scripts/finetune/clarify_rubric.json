@@ -2,8 +2,8 @@
  "version": 1,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "e99e62bffd11302b5f4313f754cb4baa1ab176e2",
- "fingerprint": "54b5bfbf3c2a815778dfde3cc0adc0bcc021b312ccf3ac831fed9e01fe359898",
+ "source_head": "234a527219314f39d458ee9d316c6d785000e56b",
+ "fingerprint": "6b2c8022c471d1868daceb9e7ed0d1f389e368760e08db99e3682ec9d89fb922",
  "purpose": "Luna 与 Terra 各自独立依据本标准判断 NEED_CLARIFY；只读意图的参数来自 Java Tool 源码。老师一致仍只是银标。",
  "rules": [
   {
@@ -203,7 +203,7 @@
    },
    "sources": {
     "MATERIAL_LOW_STOCK_ALERT": [
-     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialLowStockAlertTool.java:57"
+     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialLowStockAlertTool.java:59"
     ],
     "STOCK_ALERT": [
      "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/workdesk/StockAlertWorkdeskTool.java:82"
@@ -3615,10 +3615,10 @@
    "defaults": [],
    "optional": [],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialLowStockAlertTool.java:57"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialLowStockAlertTool.java:59"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialLowStockAlertTool.java:74"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialLowStockAlertTool.java:76"
    ],
    "confusions": [
     "C_LOW_STOCK"

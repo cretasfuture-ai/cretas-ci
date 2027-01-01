@@ -67,7 +67,7 @@ public class ReportSalesMarginSummaryTool extends AbstractBusinessTool {
     @Override
     public String getDescription() {
         return "查询业务系统销售订单明细的折后未税销售额、销售成本、毛利金额、毛利率和成本覆盖率。"
-                + "明确查询销售订单明细或销售渠道时选本工具，指定渠道时填写 channel。渠道来自销售订单的显式渠道字段，与产品名、客户来源无关。"
+                + "订单毛利按下单日期汇总，既可查全部订单，也可查单一渠道。用户要求订单口径就选本工具，不要求指定渠道或逐条列明细。只在限定渠道时填写 channel。渠道来自销售订单的显式渠道字段，与产品名、客户来源无关。"
                 + "要求渠道口径时填 channelRequested=true，渠道原值不明确就省略 channel，执行器会请用户补充。全厂汇总未指定期间时默认本月。"
                 + "按产品看毛利用 report_sku_gross_margin；一般全厂毛利或明确发货口径用 report_shipped_gross_profit；利润表和净利润用已过账利润表。"
                 + "毛利只算已回填成本的明细。用户指定的客户、产品或其他限制仍须传入相应参数，由执行器说明支持范围。";

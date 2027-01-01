@@ -265,7 +265,8 @@ public class ToolRouterServiceImpl implements ToolRouterService {
                             日期由系统根据原话另行解析。不要输出日期、期间、指标、口径、排序、理由或说明。
                             无筛选时 arguments 必须是 {}。未指定的字段省略，不能填空值或占位符。
                             用户明确限定渠道、客户、产品、SKU 等范围时，即使报表不支持也必须保留限制。
-                            channel 填渠道原值，有渠道要求且允许 channelRequested 时填布尔值 true。
+                            channel 只填渠道名称本身，不要把维度名拼进名称。例如“零售渠道的订单”填“零售”，明确引用的完整专名保留原文。
+                            有渠道要求且允许 channelRequested 时填布尔值 true。不明确的渠道不要猜测。
                             所有其他限制均用 otherFilter 保留原文，不得扩大查询范围。
                             """;
             var redacted = llmEgressGuard.texts(EGRESS_SITE, null, prompt, query);

@@ -70,7 +70,8 @@ class MarginGroupSelectionContractTest {
         var prompt = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(llm).chat(prompt.capture(), eq(request.getUserInput()));
         assertThat(prompt.getValue()).contains("\"arguments\":{}", "channel:string", "otherFilter:string",
-                        "customerName:string", "productName:string", "sku:string", "日期由系统", "默认口径的发货报表", "订单口径时选择销售订单报表")
+                        "customerName:string", "productName:string", "sku:string", "日期由系统", "默认口径的发货报表", "订单口径时选择销售订单报表",
+                        "channel 只填渠道名称本身", "完整专名保留原文")
                 .containsOnlyOnce("channelRequested:boolean")
                 .doesNotContain("startDate", "endDate", "period:string", "execution_order", "相似度", request.getUserInput());
         assertThat(request.getContext()).containsEntry("channel", "商超").containsEntry("channelRequested", true)

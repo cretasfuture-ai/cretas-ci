@@ -57,6 +57,8 @@ public final class ToolReadPermissionRegistry {
             "scale_device_detail", "scale_list_protocols", // ScaleDevice / ScaleProtocol
             "scheduling_list", "report_scheduling_list", // Scheduling.getPlans
             "supplier_active", "supplier_by_category", "supplier_list", "supplier_ranking", "supplier_search",
+            // V20260923_02: risk signals are visible to all roles. Absolute prices still require PURCHASE.
+            "supplier_price_alert",
             "trace_full", "trace_public", "workflow_rule_test", "workflow_variable_test",
             // Static instructions, navigation, current session and capability replies (no business mutation).
             "ccp_monitor_detection", "context_continue", "execute_switch", "navigate_out_of_domain",

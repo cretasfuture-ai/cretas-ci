@@ -14,6 +14,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static com.cretas.aims.ai.grounding.NumberSourceUnits.COST_COMPONENT;
+
 /**
  * 闲聊 / 兜底回复的业务事实护栏 —— 两个对话入口 (普通 {@code IntentExecutionOrchestrator} 与流式
  * {@code SseStreamingService}) 共用这一份, 不各写一套。
@@ -148,7 +150,7 @@ public class ChatBusinessFactGuard {
     private static final Pattern METRIC_WORD = Pattern.compile(
             "同比|环比|增长|增加|下降|减少|上涨|下滑|提升|上升|销售|销量|营收|营业额|收入|利润|毛利|成本|产量|产值"
                     + "|出货|发货|库存|订单|合格率|良品率|不良率|完成率|达成率|占比|份额|业绩|生意|回款|损耗率|报废率"
-                    + "|开工率|利用率|出勤率|出成率|成品率|(?<![记觉懂晓值])得率|出品率|直接材料|直接人工|制造费用|约占|占比");
+                    + "|开工率|利用率|出勤率|出成率|成品率|(?<![记觉懂晓值])得率|出品率|约占|" + COST_COMPONENT.pattern());
 
     /** 业务数量单位 (紧跟在数后面)。「个」只在不是「个月 / 个原则」这类量词时算。 */
     private static final Pattern QUANTITY_UNIT = Pattern.compile(
@@ -219,7 +221,7 @@ public class ChatBusinessFactGuard {
     }
 
     /**
-     * @param userInput 用户原话: 原话里出现过的数字是用户自己给的, 回复里复述不算编造
+     * @param userInput 复述用户数字时核对数值、单位类别和明确标注的成本项目
      * @param advice    {@code true} = 这是 GENERAL_QUESTION 咨询回复: 被拦时不回销售菜单, 去掉涉及本厂数据的句子、
      *                  尽量保留剩下的通用建议, 并说明「涉及本厂数据需先查」
      */
@@ -267,7 +269,7 @@ public class ChatBusinessFactGuard {
         List<FactoryNumberProvenance.NumberToken> userNumbers =
                 userInput == null ? List.of() : numbers.extract(userInput);
         for (FactoryNumberProvenance.NumberToken t : numbers.extract(reply)) {
-            if (echoedByUser(t, userNumbers)) continue;
+            if (NumberSourceUnits.isRestatement(reply, t, userInput, userNumbers)) continue;
             int sentenceStart = sentenceStartAt(reply, t.start());
             String sentence = sentenceAt(reply, t.start());
             String before = reply.substring(Math.max(0, t.start() - 2), t.start());
@@ -285,7 +287,8 @@ public class ChatBusinessFactGuard {
             } else if ((QUANTITY_UNIT.matcher(after).find() && BUSINESS_SUBJECT.matcher(sentence).find())
                     || (GE_UNIT.matcher(after).find() && METRIC_SUBJECT.matcher(sentence).find())) {
                 rule = "business-quantity:" + t.raw();
-            } else if (!t.percent() && BARE_AFTER.matcher(after).find() && METRIC_SUBJECT.matcher(sentence).find()) {
+            } else if (!t.percent() && BARE_AFTER.matcher(after).find()
+                    && (METRIC_SUBJECT.matcher(sentence).find() || COST_COMPONENT.matcher(sentence).find())) {
                 rule = "business-bare-number:" + t.raw(); // 「产量达到 1200」「库存还有 200 多」
             }
             if (rule != null) hits.add(new Hit(rule, sentenceStart));
@@ -310,15 +313,6 @@ public class ChatBusinessFactGuard {
         for (String clause : sentence.split("[，,]")) {
             if (CONDITIONAL.matcher(clause).find()) conditional = true;
             if (!conditional && TREND_WORD.matcher(clause).find()) return true;
-        }
-        return false;
-    }
-
-    /** 用户原话里写过同一个数 (含同样的百分号 / 万亿量级) ⇒ 是复述, 不是编造。 */
-    private static boolean echoedByUser(FactoryNumberProvenance.NumberToken t,
-                                        List<FactoryNumberProvenance.NumberToken> userNumbers) {
-        for (FactoryNumberProvenance.NumberToken u : userNumbers) {
-            if (u.percent() == t.percent() && u.value().compareTo(t.value()) == 0) return true;
         }
         return false;
     }

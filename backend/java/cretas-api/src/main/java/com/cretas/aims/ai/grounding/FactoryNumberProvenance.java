@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -215,6 +216,21 @@ public class FactoryNumberProvenance {
     /** Use exact weight/money evidence from structured tool results at the workdesk summary boundary. */
     public Result enforceWithUnits(String site, String answer, String language,
                                    Supplier<String> deterministicFallback, Object... sources) {
+        return checkWithUnits(site, answer, language, deterministicFallback, token -> true, sources);
+    }
+
+    /** Archived reports contain unrelated figures in the same units, e.g. yield and material share. */
+    public String enforceConsultationText(String site, String answer, String report, String userInput) {
+        String evidence = report + "\n" + (userInput == null ? "" : userInput);
+        List<NumberToken> figures = extract(evidence);
+        return checkWithUnits(site, answer, "zh-CN", null,
+                token -> NumberSourceUnits.costComponentBefore(answer, token.start()) == null
+                        || NumberSourceUnits.isRestatement(answer, token, evidence, figures),
+                report, userInput).text();
+    }
+
+    private Result checkWithUnits(String site, String answer, String language, Supplier<String> deterministicFallback,
+                                  Predicate<NumberToken> supported, Object... sources) {
         if (answer == null || answer.isBlank()) {
             return enforce(site, answer, deterministicFallback, sources);
         }
@@ -235,7 +251,7 @@ public class FactoryNumberProvenance {
             NumberToken token = tokens.get(i);
             BigDecimal value = token.value();
             String rule = units.hasExactMatch(value) ? "same-value" : match(token, pool);
-            boolean conflict = units.conflicts(token, kinds.get(i));
+            boolean conflict = units.conflicts(token, kinds.get(i)) || !supported.test(token);
             legacyUnsourced |= rule == null;
             unitConflict |= conflict;
             verdicts.add(new Verdict(token, conflict ? null : rule));
@@ -384,11 +400,14 @@ public class FactoryNumberProvenance {
 
     static String mask(String text) {
         StringBuilder sb = new StringBuilder(text);
-        // markdown 强调符先抹成空格 (位置不变): 「2026 年 **8** 月」里的 ** 会把日期切断,
-        // 让 8 漏成一个"数" (校准第三轮实测)
+        // Normalize only the scan buffer, one character at a time. Redaction uses the original offsets.
         for (int i = 0; i < sb.length(); i++) {
             char c = sb.charAt(i);
-            if (c == '*' || c == '`') sb.setCharAt(i, ' ');
+            if (c == '*' || c == '`' || Character.getType(c) == Character.SPACE_SEPARATOR) {
+                sb.setCharAt(i, ' ');
+            } else if (c >= '０' && c <= '９' || c == '．' || c == '－') {
+                sb.setCharAt(i, (char) (c - '０' + '0'));
+            }
         }
         for (Pattern p : new Pattern[]{CODE, DATE_TIME, WINDOW, ORDINAL}) {
             Matcher m = p.matcher(sb);

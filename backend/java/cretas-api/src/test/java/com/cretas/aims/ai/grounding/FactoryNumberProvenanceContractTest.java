@@ -24,6 +24,19 @@ class FactoryNumberProvenanceContractTest {
     private final FactoryNumberProvenance gate = new FactoryNumberProvenance();
 
     @Test
+    void scaledCostCompositionCannotBorrowReportQuantities() {
+        String answer = "贵厂本月直接材料 35 万。贵厂直接材料约占 65%。";
+        var checked = gate.enforceWithUnits("consult", answer, "zh-CN", null, "库存 35 万件，重量 65 kg。");
+        assertThat(checked.audit().unsourced()).extracting(v -> v.token().raw()).containsExactly("35 万", "65%");
+        assertThat(checked.text()).doesNotContain("35 万", "65%");
+        assertUnitsPass(answer, "zh-CN", "直接材料 35 万元。直接材料占比 65%。");
+        assertThat(gate.enforceConsultationText("consult", answer, "销售额 35 万元。合格率 65%。", "怎么降低成本？"))
+                .doesNotContain("35 万", "65%");
+        assertThat(gate.enforceConsultationText("consult", answer, "直接材料 35 万元。", "直接材料占比65%，怎么优化？"))
+                .isEqualTo(answer);
+    }
+
+    @Test
     void listLengthSupportsCountWithoutExcusingOtherDimensions() {
         var rows = List.of(Map.of("netWeight", 3), Map.of("netWeight", 7), Map.of("netWeight", 9));
         assertUnitsPass("共 3 个批次。", "zh-CN", rows);
@@ -34,6 +47,8 @@ class FactoryNumberProvenanceContractTest {
     @ValueSource(strings = {"件", "袋", "盒", "包"})
     void packagedQuantityCannotGroundAnAmount(String unit) {
         assertUnitConflict("金额为 38 元。", "38", Map.of("quantity", 38, "unit", unit));
+        assertUnitConflict("金额为 38 元。", "38", "出货 38 " + unit + "。");
+        assertUnitConflict("出货 38 " + unit + "。", "38", Map.of("totalAmount", 38));
     }
 
     @ParameterizedTest

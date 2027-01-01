@@ -1519,7 +1519,7 @@ public class IntentExecutionOrchestrator {
             }
             response = redacted.restore(response);
             if (factoryAnalysisContext != null && !factoryAnalysisContext.isEmpty()) {
-                response = numberProvenance.enforceTextWithUnits(
+                response = numberProvenance.enforceConsultationText(
                         CONVERSATIONAL_PROVENANCE_SITE, response, factoryAnalysisContext, userInput);
             } else {
                 // 没有任何数据进模型: 回复里的业务数字 / 业务事实都没有出处, 不下发 (常识数字照常放行)

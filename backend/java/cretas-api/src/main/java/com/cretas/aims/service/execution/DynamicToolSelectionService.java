@@ -181,6 +181,9 @@ public class DynamicToolSelectionService {
                         if (value == null) continue;
                         if ("boolean".equals(schema.get("type")) ? !(value instanceof Boolean)
                                 : !(value instanceof String)) return groupUnavailable();
+                        // This group's model selects the report and scope, not calendar bounds.
+                        if (Boolean.TRUE.equals(tool.get().getParametersSchema().get(ToolDispatchService.STRUCTURED_DATES))
+                                && StructuredReportDates.KEYS.contains(entry.getKey())) continue;
                         context.put(entry.getKey(), value);
                     }
                     request.setContext(context);

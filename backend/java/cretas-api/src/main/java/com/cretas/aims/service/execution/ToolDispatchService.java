@@ -1176,36 +1176,35 @@ public class ToolDispatchService {
                 llmExtractedParams.keySet().removeIf(key -> params.get(key) != null
                         && !(params.get(key) instanceof String s && s.isBlank()));
             }
-            if (structuredDates) {
-                // The scope decision owns the filters. Ground a complete calendar
-                // interval in the factory year before accepting generated dates.
-                if (!boundConfirmation && !writeOperation && !purchaseListReplay) {
-                    try {
-                        var calendar = TimeRangeFilter.explicitCalendarRange(originalInput, factoryToday);
-                        if (calendar != null) {
-                            if (calendar.getStartDate().isAfter(calendar.getEndDate())) {
-                                return readTurnRefusal(intent, "NEED_MORE_INFO", com.cretas.aims.i18n.ChatReadMessages.text("period.invalid"));
-                            }
-                            params.put("startDate", calendar.getStartDate().toString());
-                            params.put("endDate", calendar.getEndDate().toString());
-                        }
-                    } catch (java.time.DateTimeException invalid) {
-                        return readTurnRefusal(intent, "NEED_MORE_INFO", com.cretas.aims.i18n.ChatReadMessages.text("period.invalid"));
-                    }
+            if (structuredDates && readTurn && !request.isServerPaginationReplay()) {
+                if (modelSuppliedArguments) {
+                    StructuredReportDates.KEYS.forEach(params::remove);
+                    StructuredReportDates.KEYS.forEach(readSources::remove);
                 }
-                // Do not let an optional completion overwrite a bound model decision.
-                llmExtractedParams.keySet().removeIf(name -> params.get(name) != null);
-                Object from = llmExtractedParams.getOrDefault("startDate", params.get("startDate"));
-                Object to = llmExtractedParams.getOrDefault("endDate", params.get("endDate"));
-                if ((from != null || to != null) && !params.containsKey("channel")) {
-                    try {
-                        if (from == null || to == null || LocalDate.parse(from.toString()).isAfter(LocalDate.parse(to.toString()))) {
-                            return readTurnRefusal(intent, "NEED_MORE_INFO", com.cretas.aims.i18n.ChatReadMessages.text("period.invalid"));
-                        }
-                    } catch (java.time.format.DateTimeParseException invalid) {
-                        return readTurnRefusal(intent, "NEED_MORE_INFO", com.cretas.aims.i18n.ChatReadMessages.text("period.invalid"));
+                try {
+                    var calendar = StructuredReportDates.resolve(originalInput, factoryToday, llmExtractedParams);
+                    if (calendar != null) {
+                        params.remove("period");
+                        readSources.remove("period");
+                        params.put("startDate", calendar.getStartDate().toString());
+                        params.put("endDate", calendar.getEndDate().toString());
+                        readSources.put("startDate", ReadTurnParameters.Source.CURRENT_TURN);
+                        readSources.put("endDate", ReadTurnParameters.Source.CURRENT_TURN);
+                        readDoNotInherit.add("period");
                     }
+                    if (params.get("period") != null) readDoNotInherit.addAll(List.of("startDate", "endDate"));
+                    if (!params.containsKey("channel")) {
+                        Object from = params.get("startDate"), to = params.get("endDate");
+                        if ((from != null || to != null) && (from == null || to == null
+                                || LocalDate.parse(from.toString()).isAfter(LocalDate.parse(to.toString())))) {
+                            throw new java.time.DateTimeException("Invalid report period");
+                        }
+                    }
+                } catch (java.time.DateTimeException invalid) {
+                    return readTurnRefusal(intent, "NEED_MORE_INFO", com.cretas.aims.i18n.ChatReadMessages.text("period.invalid"));
                 }
+                // Extraction evidence is internal. The tool owns defaults and channel clarification.
+                llmExtractedParams.clear();
             }
             if (!llmExtractedParams.isEmpty()) {
                 params.putAll(llmExtractedParams);
@@ -3466,18 +3465,16 @@ public class ToolDispatchService {
 
             log.info("工具 {} 启动 LLM 参数提取: {}", tool.getToolName(), weekOnly ? List.of("week") : missingParams);
 
+            boolean structuredDates = Boolean.TRUE.equals(parametersSchema.get(STRUCTURED_DATES));
             Tool extractionTool = Tool.of(
                     "extract_parameters",
                     "从用户输入中提取 " + tool.getToolName() + " 操作所需的参数",
-                    parametersSchema
+                    structuredDates ? StructuredReportDates.SCHEMA : parametersSchema
             );
 
-            String systemPrompt = parameterExtractionPrompt(tool, addUnsupported, boundRange);
-            boolean structuredDates = Boolean.TRUE.equals(parametersSchema.get(STRUCTURED_DATES));
-            if (structuredDates) {
-                systemPrompt += "\n仅返回 startDate、endDate 两个含首尾的 yyyy-MM-dd 日期。单日两端相同，未指定期间省略。";
-            }
-            if (groundRelativeDates || structuredDates) {
+            String systemPrompt = structuredDates ? StructuredReportDates.PROMPT
+                    : parameterExtractionPrompt(tool, addUnsupported, boundRange);
+            if (groundRelativeDates && !structuredDates) {
                 systemPrompt += com.cretas.aims.service.FormRelativeDateResolver.calendarForPrompt(
                         LlmParameterGrounding.relativeDateToday());
             }
@@ -3525,11 +3522,11 @@ public class ToolDispatchService {
                             if (extractionOnlyWeek && tool.getAccessMode() == ToolExecutor.AccessMode.READ) {
                                 raw.remove("week");
                             }
-                            if (!onlyNames.isEmpty()) raw.keySet().retainAll(onlyNames);
-                            if (structuredDates && !onlyNames.isEmpty()) {
-                                // ISO dates are validated at dispatch. Never derive dates from the utterance.
+                            if (structuredDates) {
+                                raw.keySet().retainAll(List.of("periodText", "relativePeriod"));
                                 return raw;
                             }
+                            if (!onlyNames.isEmpty()) raw.keySet().retainAll(onlyNames);
                             // Grounding may discard a conflicting numeric id. Keep the refusal, never the id.
                             if (tool instanceof LeaveRequestWithdrawTool withdrawal
                                     && withdrawal.conflictingSubject(factoryId, raw, existingParams.get(TRUSTED_ACTOR_KEY))) {

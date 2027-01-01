@@ -566,7 +566,11 @@ def _chart_selection(selection, result, locale):
         # If two groups render as the same label, a chart could hide a tie.
         if len(values) != len(groups):
             return None
-        chart = _chart("bar", axis, fact.numerator.scope.col or axis, fact.unit, values)
+        # Calendar sums are already bucketed and ordered by the executor. A
+        # literal column named "month" in a grouped ranking is not a time axis.
+        monthly_total = (result.mode == "operation" and fact.operation == "sum"
+                         and fact.group[0][0] == "month")
+        chart = _chart("line" if monthly_total else "bar", axis, fact.numerator.scope.col or axis, fact.unit, values)
         if any(side and side.scope.col in result.possible_total_columns
                for side in (fact.numerator, fact.denominator)):
             chart["option"]["possibleTotalRow"] = True

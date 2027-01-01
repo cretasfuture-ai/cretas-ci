@@ -1819,7 +1819,7 @@ def _rollup_quantity(unit):
 
 
 def _rollup_retry_fields(outcome, question, frame, fields, locale):
-    """Retry only a generic rollup miss with one explicit, unit-bearing source field."""
+    """Retry a generic rollup miss with one explicit, unit-bearing source field."""
     from smartbi.services.upload_daily_ask import (
         _ADDITIVE, _UNIT_HEADER, _UNPARSED_SCOPE, _non_additive_metric,
         upload_rollup_intent, upload_rollup_refusal,
@@ -1881,14 +1881,30 @@ def _rollup_planner(planner, retry_fields):
             '\n请在原计划顶层补充范围核验。whole_table 为布尔值，仅当用户要求所有记录的'
             '单一合计且无需分组、筛选或其他运算时为 true。missing_dimensions 为缺失维度数组，'
             'unmet_conditions 为该计划未满足的所有要求数组（包括时间、范围、否定或其他计算）。'
+            '全表按月合计使用 operation.calendar、aggregate=sum、bucket=month，window 只填日期列，whole_table=false。'
             '无缺失或未满足项时对应数组写 []。无法确定时返回 intent=none。'
         ), system)
         plan = parse_plan(raw)
-        if not (_exact_rollup_sum(plan, retry_fields[0]["original_name"])
-                and plan.get("intent") == "compute" and plan.get("whole_table") is True
+        if not (plan and plan.get("intent") == "compute"
                 and plan.get("missing_dimensions") == [] and plan.get("unmet_conditions") == []):
             return ""
-        return raw
+        column = retry_fields[0]["original_name"]
+        if plan.get("whole_table") is True and _exact_rollup_sum(plan, column):
+            return raw
+        # Admit only an unfiltered monthly sum over a declared date field.
+        # Drop the planner's publish flag so the fact selector must independently
+        # verify the executed month groups against the original request.
+        if plan.get("whole_table") is False and not set(plan) - {
+            "intent", "operation", "publish", "whole_table", "missing_dimensions", "unmet_conditions",
+        }:
+            for field in retry_fields:
+                if not field.get("is_time") or not field.get("original_name"):
+                    continue
+                operation = {"kind": "calendar", "aggregate": "sum", "bucket": "month",
+                             "col": column, "window": {"col": field["original_name"]}}
+                if plan.get("operation") == operation:
+                    return _json.dumps({"intent": "compute", "operation": operation}, ensure_ascii=False)
+        return ""
 
     return checked
 
@@ -1900,6 +1916,12 @@ def _accept_rollup_plan(planned, retry_fields, question):
         return True
     column = retry_fields[0]["original_name"]
     result = planned.result
+    if result and result.mode == "operation":
+        operation = planned.plan["operation"]
+        return (not planned.exact_plan and operation.kind == "calendar" and operation.bucket == "month"
+                and operation.aggregate == "sum" and operation.numerator.col == column
+                and result.matched_rows == result.total_rows > 0
+                and sum(fact.numerator.valid_rows for fact in result.facts) == result.total_rows)
     if not (_exact_rollup_sum(planned.plan, column) and result
             and result.mode == "aggregate" and not result.group_by
             and result.matched_rows == result.total_rows > 0

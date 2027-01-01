@@ -1762,7 +1762,7 @@
       "description_override": true,
       "intent_name": "价格历史查询",
       "intent_category": "QUERY",
-      "description": "按 materialTypeId 输出最近 N 个月加权 AVG + 同比趋势. read-only. 受 PriceSensitive 影响, 价格按工厂采购价权限配置可见.",
+      "description": "按原料查近 N 个月内最近一次已审批采购的未税单价、日期和供应商，以及月加权均价和环比。未指定原料时查进价涨幅排名。价格按工厂采购价权限配置可见。",
       "tool_name": "price_history_query",
       "required_entities": null,
       "is_active": true,

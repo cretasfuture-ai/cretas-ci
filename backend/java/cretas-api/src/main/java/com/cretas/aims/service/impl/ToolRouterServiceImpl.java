@@ -258,13 +258,16 @@ public class ToolRouterServiceImpl implements ToolRouterService {
 
                             只按用户要求选择一个候选报表。只返回 JSON，格式如下：
                             {"selected_tools":[{"tool_name":"候选报表名","arguments":{}}]}
-                            无法确定时返回 {"selected_tools":[]}。
+                            用户只问毛利或毛利率时，选择默认口径的发货报表。只给日期、期间或未说口径都不需要澄清。
+                            用户要求订单口径时选择销售订单报表。明确发货时选择发货报表。两者都不要求指定渠道。
+                            只有没有合适报表或需求无法判断时才返回 {"selected_tools":[]}。
                             arguments 只填写所选报表允许的筛选字段，字段名及类型要完全一致。
                             日期由系统根据原话另行解析。不要输出日期、期间、指标、口径、排序、理由或说明。
                             无筛选时 arguments 必须是 {}。未指定的字段省略，不能填空值或占位符。
                             用户明确限定渠道、客户、产品、SKU 等范围时，即使报表不支持也必须保留限制。
-                            channel 填渠道原值，有渠道要求且允许 channelRequested 时填布尔值 true。
-                            所有其他限制均用 otherFilter 保留原文，不得扩大查询范围。
+                            channel 只填渠道名称本身，不要把维度名拼进名称。例如“零售渠道的订单”填“零售”，明确引用的完整专名保留原文。
+                            订单口径本身不是渠道限制。查询无筛选的销售订单合计时 arguments 为 {}，不得填写 channel 或 channelRequested。只有用户明确按渠道筛选或分组且允许 channelRequested 时才填 true。要求按渠道查但没有给出渠道名称时只填 channelRequested=true，不猜名称。
+                            otherFilter 只收其他业务筛选限制，按原文保留，不得扩大查询范围。日期或相对时间都不属于筛选字段，不得放入 otherFilter。
                             """;
             var redacted = llmEgressGuard.texts(EGRESS_SITE, null, prompt, query);
             if (redacted.refused()) return empty;

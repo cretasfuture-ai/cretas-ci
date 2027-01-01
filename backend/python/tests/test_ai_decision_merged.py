@@ -13,11 +13,28 @@ from ai.matcher.decision import (
     NONE_KEY,
     RequestPurpose,
     Understanding,
+    build_choice_messages,
+    intent_text,
     build_understand_messages,
     build_shortlist_messages,
     parse_understanding,
 )
 from ai.orchestrator import CANCEL_REPLY, Orchestrator
+
+def test_margin_choices_distinguish_shipment_totals_from_product_breakdowns():
+    summary = dict(intent_code="REPORT_SALES_MARGIN_SUMMARY", intent_name="销售额与毛利汇总",
+                   description="订单明细；其余走其他工具")
+    sku = dict(intent_code="SKU_GROSS_MARGIN", intent_name="SKU毛利率查询",
+               description="按产品统计；一般发货毛利与毛利率使用发货毛利工具")
+    for rows in ([summary, sku], [sku, summary]):
+        prompt = build_choice_messages("期间毛利率", "finance_manager", rows)[1]["content"]
+        for row, expected in ((summary, ("发货毛利", "毛利率", "订单毛利")), (sku, ("按产品", "SKU 排名", "目录价"))):
+            text = intent_text(row)
+            assert text[:60] in prompt
+            assert all(word in text[:60] for word in expected)
+            assert row["description"] not in text
+        assert "发货毛利" not in intent_text(sku)
+
 
 ROWS = [
     {"id": "1", "intent_code": "ORDER_LIST", "intent_name": "订单列表", "description": "查销售订单", "keywords": '["订单"]',

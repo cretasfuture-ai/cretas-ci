@@ -212,7 +212,6 @@ _CHOICE_OPTION_DESCRIPTIONS = {
     "MATERIAL_LOW_STOCK_ALERT": "库存预警清单，列出库存低于安全水平的原材料。",
     "STOCK_ALERT": "采购补货预警和建议，查看需采购的缺货物料。",
     "MATERIAL_EXPIRING_ALERT": "仅按保质期查询将要到期的原料批次。库存预警清单用低库存预警。",
-    "REPORT_SALES_MARGIN_SUMMARY": "汇总销售额、销售成本、整体毛利和毛利率，可按期间查询。",
     "SMART_INDICATOR_QUERY": "查询已配置的指定指标定义及数值，销售和毛利汇总用销售毛利报表。",
     "FACTORY_CONFIG_AGENT": "工厂配置向导，负责初始化或重设配置。项目未指明时由向导询问，不直接变更。",
     "SYSTEM_SETTINGS": "仅打开个人系统设置页面，不可重置工厂配置或变更系统开关。",
@@ -226,11 +225,27 @@ _CHOICE_OPTION_DESCRIPTIONS = {
 }
 
 
+# The catalog cross-references sibling reports. Give each choice a self-contained scope,
+# including in the first 60 characters shown by the letter-based decision client.
+_MARGIN_CHOICE_DESCRIPTIONS = {
+    "REPORT_SALES_MARGIN_SUMMARY": (
+        "按期间汇总发货收入、出库成本、发货毛利和毛利率。全厂或只给日期时默认发货口径。"
+        "也负责订单毛利、销售额、成本覆盖率和单一销售渠道汇总。"
+    ),
+    "SKU_GROSS_MARGIN": (
+        "按产品拆分毛利率，仅用于指定产品、逐个商品、SKU 排名或目录价理论毛利。"
+        "需要产品维度或明确要求目录价。"
+    ),
+}
+
+
 def intent_text(row: Dict[str, Any]) -> str:
     kws = "、".join(_keywords(row)[:8])
     desc = " ".join(str(row.get("description") or "").split())[:80]
     code = row.get("intent_code")
-    if outline := _ORDER_OPTION_DESCRIPTIONS.get(code) or _CHOICE_OPTION_DESCRIPTIONS.get(code):
+    if code in _MARGIN_CHOICE_DESCRIPTIONS:
+        desc = _MARGIN_CHOICE_DESCRIPTIONS[code]
+    elif outline := _ORDER_OPTION_DESCRIPTIONS.get(code) or _CHOICE_OPTION_DESCRIPTIONS.get(code):
         desc = f"{outline} {desc}".strip()
     name = row.get("intent_name") or row.get("intent_code")
     return f"{name}：{desc}" + (f" 常见说法：{kws}" if kws else "")

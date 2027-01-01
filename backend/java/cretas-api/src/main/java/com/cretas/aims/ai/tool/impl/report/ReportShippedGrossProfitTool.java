@@ -53,7 +53,12 @@ public class ReportShippedGrossProfitTool extends AbstractBusinessTool {
             end = range[1];
         }
         ShippedGrossProfitDTO result = query.load(factoryId, start, end);
-        return buildSimpleResult(query.answer(result), Map.of());
+        // Expose only the period the report actually used. Never serialize the financial DTO.
+        Map<String, Object> data = result == null || result.getPeriodStart() == null || result.getPeriodEnd() == null
+                ? Map.of()
+                : Map.of("source", "sales_delivery_items", "period", Map.of(
+                        "startDate", result.getPeriodStart().toString(), "endDate", result.getPeriodEnd().toString()));
+        return buildSimpleResult(query.answer(result), data);
     }
     @Override public boolean requiresPermission() { return true; }
     @Override public Set<String> getRequiredPermissions() { return Set.of("finance:read", "finance:read_write"); }

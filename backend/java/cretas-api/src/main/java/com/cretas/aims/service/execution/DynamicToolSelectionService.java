@@ -138,6 +138,18 @@ public class DynamicToolSelectionService {
 
     // ==================== 公开方法 ====================
 
+    // Describe the same keys and types dispatch accepts. Calendar bounds are resolved separately.
+    private static String groupDescription(com.cretas.aims.ai.dto.Tool.FunctionDefinition function) {
+        Map<String, Object> schema = function.getParameters();
+        boolean separateDates = schema != null && Boolean.TRUE.equals(schema.get(ToolDispatchService.STRUCTURED_DATES));
+        String fields = ReadTurnParameters.properties(schema).entrySet().stream()
+                .filter(e -> !separateDates || !StructuredReportDates.KEYS.contains(e.getKey()))
+                .filter(e -> e.getValue() instanceof Map<?, ?>)
+                .map(e -> e.getKey() + ":" + ((Map<?, ?>) e.getValue()).get("type"))
+                .sorted().collect(Collectors.joining(", "));
+        return function.getDescription() + "\n允许的 arguments 字段及类型：" + fields;
+    }
+
     /** Execute a server-configured candidate group only after a single in-group model choice. */
     public IntentExecuteResponse executeConfiguredGroup(String factoryId, IntentExecuteRequest request,
             AIIntentConfig intent, IntentMatchResult matchResult, Long userId, String userRole,
@@ -152,7 +164,7 @@ public class DynamicToolSelectionService {
             var candidates = toolRegistry.getAllToolDefinitions().stream()
                     .filter(t -> allowedNames.contains(t.getFunction().getName()))
                     .map(t -> ToolRouterService.ToolCandidate.builder()
-                            .toolName(t.getFunction().getName()).toolDescription(t.getFunction().getDescription())
+                            .toolName(t.getFunction().getName()).toolDescription(groupDescription(t.getFunction()))
                             .similarity(0.0).build()).toList();
             if (candidates.size() != allowedNames.size()) return groupUnavailable();
             ToolRouterService.SelectedTools selected;

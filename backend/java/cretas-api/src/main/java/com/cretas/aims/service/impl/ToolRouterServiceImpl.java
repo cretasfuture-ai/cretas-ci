@@ -251,13 +251,21 @@ public class ToolRouterServiceImpl implements ToolRouterService {
         SelectedTools empty = SelectedTools.builder().tools(Collections.emptyList()).build();
         if (candidates == null || candidates.isEmpty()) return empty;
         try {
-            String prompt = buildToolSelectionPrompt(query, intentResult, candidates)
-                    + "\n必须且只能选择候选列表中的一个工具；无法确定时返回空列表。"
-                    + "\n在 selected_tools[0].arguments 对象内返回查询参数。日期转为 startDate、endDate"
-                    + "（yyyy-MM-dd，含首尾，单日两端相同，未指定则省略）。明确的渠道填 channel、channelRequested，"
-                    + "客户、产品、SKU 填 customerName、productName、sku，其他限制范围条件填 otherFilter，"
-                    + "即使工具不支持也不能省略。时间、指标、统计口径不是筛选条件。"
-                    + com.cretas.aims.service.FormRelativeDateResolver.calendarForPrompt(java.time.LocalDate.now());
+            // A configured report group is a single choice, never a plan or a calendar extraction.
+            String prompt = "候选报表：\n" + candidates.stream()
+                    .map(c -> c.getToolName() + "：" + c.getToolDescription())
+                    .collect(Collectors.joining("\n\n")) + """
+
+                            只按用户要求选择一个候选报表。只返回 JSON，格式如下：
+                            {"selected_tools":[{"tool_name":"候选报表名","arguments":{}}]}
+                            无法确定时返回 {"selected_tools":[]}。
+                            arguments 只填写所选报表允许的筛选字段，字段名及类型要完全一致。
+                            日期由系统根据原话另行解析。不要输出日期、期间、指标、口径、排序、理由或说明。
+                            无筛选时 arguments 必须是 {}。未指定的字段省略，不能填空值或占位符。
+                            用户明确限定渠道、客户、产品、SKU 等范围时，即使报表不支持也必须保留限制。
+                            channel 填渠道原值，有渠道要求且允许 channelRequested 时填布尔值 true。
+                            所有其他限制均用 otherFilter 保留原文，不得扩大查询范围。
+                            """;
             var redacted = llmEgressGuard.texts(EGRESS_SITE, null, prompt, query);
             if (redacted.refused()) return empty;
             String answer = redacted.restoreJsonText(dashScopeClient.chat(redacted.text(0), redacted.text(1)));

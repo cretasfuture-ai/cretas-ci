@@ -45,7 +45,7 @@ it('fails closed in frame mode when a per-user sandbox session is stored', async
   fixture.frame = true
   const wrapper = create(); await flushPromises()
   expect(sandboxSession.value?.sessionId).toBe(sessionId)
-  expect(wrapper.find('el-result').exists()).toBe(true)
+  expect(wrapper.find('compat-result-stub').exists()).toBe(true)
   expect(wrapper.find('[data-business-view]').exists()).toBe(false)
   expect(fixture.get).not.toHaveBeenCalled()
   wrapper.unmount()

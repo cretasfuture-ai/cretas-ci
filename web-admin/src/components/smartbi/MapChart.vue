@@ -8,6 +8,7 @@ import { ref, watch, onMounted, onUnmounted, computed } from 'vue';
 import echarts from '@/utils/echarts';
 import type { EChartsOption, ECharts } from 'echarts';
 import { defaultTooltip } from './chart-helpers';
+import { CompatButton, CompatIcon } from '@/components/compat';
 
 // Types
 export interface MapDataItem {
@@ -355,31 +356,31 @@ defineExpose({
 
     <!-- Loading state -->
     <div v-if="mapLoading" class="map-loading" :style="{ height: height + 'px' }">
-      <el-icon class="is-loading" :size="32">
+      <CompatIcon class="is-loading" :size="32">
         <svg viewBox="0 0 1024 1024">
           <path
             fill="currentColor"
             d="M512 64a32 32 0 0 1 32 32v192a32 32 0 0 1-64 0V96a32 32 0 0 1 32-32zm0 640a32 32 0 0 1 32 32v192a32 32 0 1 1-64 0V736a32 32 0 0 1 32-32zm448-192a32 32 0 0 1-32 32H736a32 32 0 1 1 0-64h192a32 32 0 0 1 32 32zm-640 0a32 32 0 0 1-32 32H96a32 32 0 0 1 0-64h192a32 32 0 0 1 32 32zM195.2 195.2a32 32 0 0 1 45.248 0L376.32 331.008a32 32 0 0 1-45.248 45.248L195.2 240.448a32 32 0 0 1 0-45.248zm452.544 452.544a32 32 0 0 1 45.248 0L828.8 783.552a32 32 0 0 1-45.248 45.248L647.744 692.992a32 32 0 0 1 0-45.248zM828.8 195.264a32 32 0 0 1 0 45.184L692.992 376.32a32 32 0 0 1-45.248-45.248l135.808-135.808a32 32 0 0 1 45.248 0zm-452.544 452.48a32 32 0 0 1 0 45.248L240.448 828.8a32 32 0 0 1-45.248-45.248l135.808-135.808a32 32 0 0 1 45.248 0z"
           />
         </svg>
-      </el-icon>
+      </CompatIcon>
       <span>Loading map...</span>
     </div>
 
     <!-- Error state -->
     <div v-else-if="mapError" class="map-error" :style="{ height: height + 'px' }">
-      <el-icon :size="48" color="#f56c6c">
+      <CompatIcon :size="48" color="#f56c6c">
         <svg viewBox="0 0 1024 1024">
           <path
             fill="currentColor"
             d="M512 64a448 448 0 1 1 0 896 448 448 0 0 1 0-896zm0 393.664L407.936 353.6a38.4 38.4 0 1 0-54.336 54.336L457.664 512 353.6 616.064a38.4 38.4 0 1 0 54.336 54.336L512 566.336 616.064 670.4a38.4 38.4 0 1 0 54.336-54.336L566.336 512 670.4 407.936a38.4 38.4 0 1 0-54.336-54.336L512 457.664z"
           />
         </svg>
-      </el-icon>
+      </CompatIcon>
       <span>{{ mapError }}</span>
-      <el-button type="primary" size="small" @click="loadChinaMap">
+      <CompatButton type="primary" size="small" @click="loadChinaMap">
         Retry
-      </el-button>
+      </CompatButton>
     </div>
 
     <!-- Chart -->

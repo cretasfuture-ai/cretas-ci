@@ -1,12 +1,11 @@
 <template>
-  <el-dialog v-model="visible" :title="name" width="min(680px, 90vw)" @close="reset">
+  <CompatDialog v-model="visible" :title="name" width="min(680px, 90vw)" @close="reset">
     <p v-if="loading" role="status">{{ t('common.attachmentlist.previewLoading') }}</p>
-    <el-alert v-else-if="error" type="warning" :title="error" :closable="false" />
+    <CompatAlert v-else-if="error" type="warning" :title="error" :closable="false" />
     <template v-else-if="visible && url">
       <template v-if="kind === 'image'">
-        <button type="button" class="image-zoom" @click.capture.stop="openImageViewer">
-          <el-image ref="imagePreview" :src="url" :alt="name" fit="contain" :preview-src-list="[url]"
-            preview-teleported class="private-file-media" @error="handleImageError" />
+        <button type="button" class="image-zoom" @click.stop="openImageViewer">
+          <img :src="url" :alt="name" class="private-file-media private-file-img" @error="handleImageError" />
         </button>
       </template>
       <video v-else-if="kind === 'video'" :src="url" controls class="private-file-media" @error="showMediaError" />
@@ -17,17 +16,22 @@
       </template>
       <a v-else :href="url" target="_blank" rel="noopener noreferrer">{{ t('common.attachmentlist.previewOpen') }}</a>
     </template>
-  </el-dialog>
+  </CompatDialog>
+  <CompatDialog v-model="previewOpen" :title="name" fullscreen append-to-body>
+    <div class="private-file-lightbox">
+      <img v-if="url" :src="url" :alt="name" class="private-file-lightbox-img" @error="handleImageError" />
+    </div>
+  </CompatDialog>
 </template>
 
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref } from 'vue';
-import type { ElImage } from 'element-plus';
 import { useT } from '@/i18n-pilot/useT';
+import { CompatAlert, CompatDialog } from '@/components/compat';
 
 const { t } = useT();
 const visible = ref(false);
-const imagePreview = ref<InstanceType<typeof ElImage>>();
+const previewOpen = ref(false);
 const loading = ref(false);
 const url = ref('');
 const name = ref('');
@@ -46,12 +50,14 @@ function reset() {
   imageResolvedAt = 0;
   imageRetried = false;
   refreshingImage = false;
+  previewOpen.value = false;
   url.value = '';
   error.value = '';
   loading.value = false;
 }
 
 function showMediaError() {
+  previewOpen.value = false;
   url.value = '';
   error.value = t('common.attachmentlist.previewUnavailable');
 }
@@ -85,7 +91,7 @@ async function openImageViewer() {
     await refreshImage(false);
     await nextTick();
   }
-  if (version === requestVersion && url.value) imagePreview.value?.showPreview();
+  if (version === requestVersion && url.value) previewOpen.value = true;
 }
 
 function handleImageError() {
@@ -141,6 +147,20 @@ defineExpose({ open });
   display: block;
   width: 100%;
   max-height: 65vh;
+}
+.private-file-img {
+  object-fit: contain;
+}
+.private-file-lightbox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 96px);
+}
+.private-file-lightbox-img {
+  max-width: 100%;
+  max-height: calc(100vh - 96px);
+  object-fit: contain;
 }
 .private-file-pdf {
   width: 100%;

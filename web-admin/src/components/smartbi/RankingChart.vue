@@ -6,6 +6,7 @@
 import { ref, watch, onMounted, onUnmounted, computed } from 'vue';
 import echarts from '@/utils/echarts';
 import type { EChartsOption, ECharts } from 'echarts';
+import { CompatEmpty, CompatTag } from '@/components/compat';
 
 // Types
 export interface RankingItem {
@@ -323,14 +324,14 @@ defineExpose({
   <div v-loading="loading" class="ranking-chart">
     <div v-if="title" class="chart-header">
       <h3>{{ title }}</h3>
-      <el-tag v-if="maxItems < data.length" type="info" size="small">
+      <CompatTag v-if="maxItems < data.length" type="info" size="small">
         Top {{ maxItems }}
-      </el-tag>
+      </CompatTag>
     </div>
     <div class="chart-wrapper" :style="{ position: 'relative', width: '100%', height: height + 'px' }">
       <div ref="chartRef" role="img" :aria-label="title || '排行图'" style="width: 100%; height: 100%"></div>
       <div v-if="!loading && data.length === 0" class="chart-empty">
-        <el-empty description="暂无数据" :image-size="80" />
+        <CompatEmpty description="暂无数据" :image-size="80" />
       </div>
     </div>
   </div>

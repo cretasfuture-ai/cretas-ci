@@ -14,6 +14,8 @@ import {
 import echarts from '@/utils/echarts';
 import { CHART_COLORS } from '@/constants/chart-colors';
 import { useAppStore } from '@/store/modules/app';
+import { Loading } from '@element-plus/icons-vue';
+import { CompatEmpty, CompatIcon } from '@/components/compat';
 
 // ==================== Types ====================
 
@@ -375,13 +377,13 @@ defineExpose({ syncTooltip });
 
     <!-- Loading overlay -->
     <div v-if="loading" class="sm-chart__loading">
-      <el-icon class="is-loading" :size="32"><Loading /></el-icon>
+      <CompatIcon class="is-loading" :size="32"><Loading /></CompatIcon>
       <span>加载中...</span>
     </div>
 
     <!-- Empty state -->
     <div v-else-if="!data || data.length === 0" class="sm-chart__empty">
-      <el-empty description="暂无数据" :image-size="60" />
+      <CompatEmpty description="暂无数据" :image-size="60" />
     </div>
 
     <!-- Grid -->

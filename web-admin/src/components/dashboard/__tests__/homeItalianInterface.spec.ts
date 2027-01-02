@@ -10,6 +10,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import ElementPlus from 'element-plus';
 import { i18n, loadLocaleModule } from '@/i18n';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 const apiGet = vi.fn();
 const getAnalysisResults = vi.fn();
@@ -63,7 +64,17 @@ function routeGet(url: string) {
 
 async function mountHome(component: object) {
   setActivePinia(createPinia());
-  const w = mount(component, { global: { plugins: [ElementPlus] } });
+  const w = mount(component, {
+    global: {
+      plugins: [ElementPlus],
+      stubs: {
+        UCard: nuxtPilotStubs.UCard,
+        UBadge: nuxtPilotStubs.UBadge,
+        UEmpty: nuxtPilotStubs.UEmpty,
+        UIcon: nuxtPilotStubs.UIcon,
+      },
+    },
+  });
   await flushPromises();
   return w;
 }

@@ -16,6 +16,10 @@ import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
 import { useT } from '@/i18n-pilot/useT';
 import { approvalNodeLabel } from '@/utils/enumDisplay';
+import {
+  CompatAlert, CompatBadge, CompatButton,
+  CompatTable, CompatTableColumn, CompatTag,
+} from '@/components/compat';
 
 interface PendingInstance {
   instanceId: string;
@@ -97,19 +101,19 @@ onMounted(() => {
 </script>
 
 <template>
-  <el-card v-if="visible" class="pending-approvals-widget" shadow="hover" v-loading="loading">
+  <UCard v-if="visible" class="pending-approvals-widget" v-loading="loading">
     <template #header>
       <div class="widget-header">
         <span class="title">
  <span class="icon"></span>
           {{ t('common.pendingApprovals.title') }}
-          <el-badge :value="total" class="count-badge" type="danger" />
+          <CompatBadge :value="total" class="count-badge" type="danger" />
         </span>
-        <el-button type="primary" link @click="load" :loading="loading">{{ t('common.pendingApprovals.refresh') }}</el-button>
+        <CompatButton type="primary" link @click="load" :loading="loading">{{ t('common.pendingApprovals.refresh') }}</CompatButton>
       </div>
     </template>
 
-    <el-alert
+    <CompatAlert
       v-if="loadError !== null"
       :title="loadError || t('common.pendingApprovals.loadFailed')"
       type="warning"
@@ -118,7 +122,7 @@ onMounted(() => {
       style="margin-bottom: 12px"
     />
 
-    <el-table
+    <CompatTable
       :data="instances"
       stripe
       size="small"
@@ -126,31 +130,31 @@ onMounted(() => {
       :empty-text="t('common.pendingApprovals.empty')"
       @row-click="goToDetail"
     >
-      <el-table-column prop="businessSummary" :label="t('common.pendingApprovals.item')" min-width="280">
+      <CompatTableColumn prop="businessSummary" :label="t('common.pendingApprovals.item')" min-width="280">
         <template #default="{ row }">
           <span class="biz-summary">{{ row.businessSummary }}</span>
         </template>
-      </el-table-column>
-      <el-table-column prop="currentNodeLabel" :label="t('common.pendingApprovals.step')" width="200">
+      </CompatTableColumn>
+      <CompatTableColumn prop="currentNodeLabel" :label="t('common.pendingApprovals.step')" width="200">
         <template #default="{ row }">
           <!-- 节点文字来自后端流程配置；空或角色码（如 quality_manager）按界面语言显示，不露英文码。超出列宽省略，悬停看全文 -->
-          <el-tag class="node-tag" size="small" type="warning" data-testid="approval-node-label"
-            :title="approvalNodeLabel(row.currentNodeLabel, row.currentNodeId)">{{ approvalNodeLabel(row.currentNodeLabel, row.currentNodeId) }}</el-tag>
+          <CompatTag class="node-tag" size="small" type="warning" data-testid="approval-node-label"
+            :title="approvalNodeLabel(row.currentNodeLabel, row.currentNodeId)">{{ approvalNodeLabel(row.currentNodeLabel, row.currentNodeId) }}</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column prop="initiatedByUsername" :label="t('common.userDisplay.initiator')" width="140">
+      </CompatTableColumn>
+      <CompatTableColumn prop="initiatedByUsername" :label="t('common.userDisplay.initiator')" width="140">
         <template #default="{ row }">{{ row.initiatedByUsername || t('common.pendingApprovals.system') }}</template>
-      </el-table-column>
-      <el-table-column prop="initiatedAt" :label="t('common.pendingApprovals.startedAt')" width="160">
+      </CompatTableColumn>
+      <CompatTableColumn prop="initiatedAt" :label="t('common.pendingApprovals.startedAt')" width="160">
         <template #default="{ row }">{{ formatTime(row.initiatedAt) }}</template>
-      </el-table-column>
-      <el-table-column :label="t('common.pendingApprovals.actions')" width="100" fixed="right">
+      </CompatTableColumn>
+      <CompatTableColumn :label="t('common.pendingApprovals.actions')" width="100" fixed="right">
         <template #default="{ row }">
-          <el-button type="primary" link @click.stop="goToDetail(row)">{{ t('common.pendingApprovals.view') }}</el-button>
+          <CompatButton type="primary" link @click.stop="goToDetail(row)">{{ t('common.pendingApprovals.view') }}</CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
-  </el-card>
+      </CompatTableColumn>
+    </CompatTable>
+  </UCard>
 </template>
 
 <style lang="scss" scoped>
@@ -179,18 +183,16 @@ onMounted(() => {
     }
   }
 
-  :deep(.el-table) {
+  :deep(.cs-table) {
     cursor: pointer;
   }
 
   .node-tag {
+    display: inline-block;
     max-width: 100%;
-
-    :deep(.el-tag__content) {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .biz-summary {

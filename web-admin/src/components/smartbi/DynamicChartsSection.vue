@@ -6,6 +6,7 @@
 import type { ChartConfig } from '@/types/smartbi';
 import { chartHasData } from '@/types/smartbi';
 import DynamicChartRenderer from './DynamicChartRenderer.vue';
+import { CompatCol, CompatEmpty, CompatRow } from '@/components/compat';
 
 interface Props {
   charts: Record<string, ChartConfig>;
@@ -44,8 +45,8 @@ function getColSpan(config: ChartConfig, totalCharts: number): { lg: number; md:
 </script>
 
 <template>
-  <el-row :gutter="16" class="dynamic-charts-section" v-loading="loading">
-    <el-col
+  <CompatRow :gutter="16" class="dynamic-charts-section" v-loading="loading">
+    <CompatCol
       v-for="{ key, config } in getValidCharts(charts)"
       :key="key"
       :xs="24"
@@ -53,19 +54,19 @@ function getColSpan(config: ChartConfig, totalCharts: number): { lg: number; md:
       :md="getColSpan(config, getValidCharts(charts).length).md"
       class="chart-col"
     >
-      <el-card class="chart-card">
+      <UCard class="chart-card">
         <template #header>
           <div class="card-header">
             <span>{{ getChartTitle(key, config) }}</span>
           </div>
         </template>
         <DynamicChartRenderer :config="config" :height="320" />
-      </el-card>
-    </el-col>
-    <el-col v-if="getValidCharts(charts).length === 0 && !loading" :span="24">
-      <el-empty description="暂无图表数据" :image-size="80" />
-    </el-col>
-  </el-row>
+      </UCard>
+    </CompatCol>
+    <CompatCol v-if="getValidCharts(charts).length === 0 && !loading" :span="24">
+      <CompatEmpty description="暂无图表数据" :image-size="80" />
+    </CompatCol>
+  </CompatRow>
 </template>
 
 <style lang="scss" scoped>

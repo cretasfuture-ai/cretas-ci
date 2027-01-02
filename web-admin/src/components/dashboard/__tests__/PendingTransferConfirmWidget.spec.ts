@@ -3,6 +3,7 @@ import ElementPlus from 'element-plus';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { loadLocaleModule } from '@/i18n';
 import { setExplicitLocale } from '@/i18n/preferences';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import PendingTransferConfirmWidget from '../PendingTransferConfirmWidget.vue';
 
 const get = vi.fn();
@@ -23,11 +24,19 @@ it.each([
     id: '1', transferNumber: 'TR-1', status: 'APPROVED', sourceFactoryId: 'F006', targetFactoryId: 'F006',
     sourceWarehouseId: null, targetWarehouseId: '123456789',
   }] }).mockResolvedValueOnce({ success: true, data: [] }).mockResolvedValueOnce({ success: false });
-  const wrapper = mount(PendingTransferConfirmWidget, { global: { plugins: [ElementPlus] } });
+  const wrapper = mount(PendingTransferConfirmWidget, {
+    global: {
+      plugins: [ElementPlus],
+      stubs: {
+        ...nuxtPilotStubs,
+        UChip: { template: '<span class="compat-badge"><slot /></span>' },
+      },
+    },
+  });
   await flushPromises();
 
   expect(wrapper.get('.title').text()).toContain(title);
-  expect(wrapper.get('.el-alert').text()).toContain(confirm);
+  expect(wrapper.get('[role="alert"]').text()).toContain(confirm);
   expect(wrapper.get('tbody').text()).toContain(route);
   expect(wrapper.get('tbody button').text()).toBe(confirm);
   await wrapper.get('.widget-header button').trigger('click');

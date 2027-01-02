@@ -32,7 +32,7 @@ it('blocks navigation and business content once capability confirms an active se
   expect(wrapper.find('[data-business-view]').exists()).toBe(true)
   await flushPromises()
   expect(wrapper.find('[data-business-view]').exists()).toBe(false)
-  expect(wrapper.get('el-result').attributes('title')).toBe('正在核对演示状态')
+  expect(wrapper.get('compat-result-stub').attributes('title')).toBe('正在核对演示状态')
   expect(wrapper.find('app-sidebar-stub').exists()).toBe(false)
   expect(wrapper.find('app-header-stub').exists()).toBe(false)
   expect(wrapper.find('global-ai-control-stub').exists()).toBe(false)
@@ -63,7 +63,7 @@ it.each([undefined, {}])('renders business content without a user ID (%j)', asyn
   fixture.auth.user = user
   const wrapper = create(); await flushPromises()
   expect(wrapper.find('[data-business-view]').exists()).toBe(true)
-  expect(wrapper.find('el-result').exists()).toBe(false)
+  expect(wrapper.find('compat-result-stub').exists()).toBe(false)
   expect(fixture.get).not.toHaveBeenCalled()
   fixture.auth.user = { id: 1309 }; await flushPromises()
   expect(wrapper.find('[data-business-view]').exists()).toBe(true)
@@ -72,7 +72,7 @@ it.each([undefined, {}])('renders business content without a user ID (%j)', asyn
 it('enables the demo entry for an eligible actor with no active session without recovering', async () => {
   const wrapper = create(); await flushPromises()
   expect(wrapper.find('[data-business-view]').exists()).toBe(true)
-  expect(wrapper.find('el-result').exists()).toBe(false)
+  expect(wrapper.find('compat-result-stub').exists()).toBe(false)
   expect(canStartDemo('F006', 1309, 'factory_super_admin')).toBe(true)
   expect(fixture.get.mock.calls.map(([path]) => path)).toEqual(['/F006/demo-sandbox/capability'])
   wrapper.unmount()
@@ -86,7 +86,7 @@ it('ignores a previously selected factory capability that returns after switchin
   fixture.auth.factoryId = 'LIUSHANMEN'; await nextTick()
   resolve(capability(true)); await flushPromises()
   expect(wrapper.find('[data-business-view]').exists()).toBe(true)
-  expect(wrapper.find('el-result').exists()).toBe(false)
+  expect(wrapper.find('compat-result-stub').exists()).toBe(false)
   expect(fixture.get.mock.calls.map(([path]) => path)).toEqual([
     '/F006/demo-sandbox/capability', '/LIUSHANMEN/demo-sandbox/capability',
   ])
@@ -105,7 +105,7 @@ it.each([
   expect(wrapper.find('[data-business-view]').exists()).toBe(true)
   expect(wrapper.find('app-header-stub').exists()).toBe(true)
   expect(wrapper.find('app-sidebar-stub').exists()).toBe(true)
-  expect(wrapper.find('el-result').exists()).toBe(false)
+  expect(wrapper.find('compat-result-stub').exists()).toBe(false)
   expect(canStartDemo('LIUSHANMEN', 8041, 'factory_super_admin')).toBe(false)
   expect(fixture.get).toHaveBeenCalledExactlyOnceWith('/LIUSHANMEN/demo-sandbox/capability', { _silent: true })
   wrapper.unmount()
@@ -116,7 +116,7 @@ it('preserves the recovery overlay when the active-session request fails after c
     : Promise.reject(new Error('manager unavailable')))
   const wrapper = create(); await flushPromises()
   expect(wrapper.find('[data-business-view]').exists()).toBe(false)
-  expect(wrapper.get('el-result').attributes('sub-title')).toBe('无法核对演示状态，请重试')
+  expect(wrapper.findComponent({ name: 'CompatResult' }).props('subTitle')).toBe('无法核对演示状态，请重试')
   wrapper.unmount()
 })
 it('leaves a platform factory view on its existing read-only path', async () => {

@@ -5,6 +5,7 @@
  */
 import type { RankingItem } from '@/types/smartbi';
 import { getRankingDisplayName } from '@/types/smartbi';
+import { CompatCol, CompatEmpty, CompatRow } from '@/components/compat';
 
 interface Props {
   rankings: Record<string, RankingItem[]>;
@@ -44,15 +45,15 @@ function getAlertClass(level: string): string {
 </script>
 
 <template>
-  <el-row :gutter="16" class="dynamic-rankings-row" v-loading="loading">
-    <el-col
+  <CompatRow :gutter="16" class="dynamic-rankings-row" v-loading="loading">
+    <CompatCol
       v-for="[key, items] in getNonEmptyEntries(rankings)"
       :key="key"
       :xs="24"
       :md="12"
       class="ranking-col"
     >
-      <el-card class="ranking-card">
+      <UCard class="ranking-card">
         <template #header>
           <div class="card-header">
             <span>{{ getRankingDisplayName(key) }}</span>
@@ -80,12 +81,12 @@ function getAlertClass(level: string): string {
             </div>
           </div>
         </div>
-      </el-card>
-    </el-col>
-    <el-col v-if="getNonEmptyEntries(rankings).length === 0 && !loading" :span="24">
-      <el-empty description="暂无排行数据" :image-size="80" />
-    </el-col>
-  </el-row>
+      </UCard>
+    </CompatCol>
+    <CompatCol v-if="getNonEmptyEntries(rankings).length === 0 && !loading" :span="24">
+      <CompatEmpty description="暂无排行数据" :image-size="80" />
+    </CompatCol>
+  </CompatRow>
 </template>
 
 <style lang="scss" scoped>

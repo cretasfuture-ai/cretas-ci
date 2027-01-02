@@ -29,6 +29,7 @@ import FactoryConfigAssistant from './FactoryConfigAssistant.vue';
 import DefaultPasswordPrompt from './DefaultPasswordPrompt.vue';
 import { pageAgentState } from '@/ai/pageAgentRuntime';
 import { isTourFrame } from '@/demo/tour/frame';
+import { CompatButton, CompatResult } from '@/components/compat';
 
 const appStore = useAppStore();
 const authStore = useAuthStore();
@@ -212,7 +213,7 @@ function pinDraggedReference(event: DragEvent): void {
       <!-- 内容区 -->
       <div class="workspace-content-shell" :class="{ 'has-reference': workspace.referenceTab && !isReferenceFrame }">
         <main class="app-content" :class="{ 'reference-frame-content': isReferenceFrame }">
-          <el-result v-if="!sandboxReady" icon="info" title="正在核对演示状态" :sub-title="sandboxBootstrapError || '沙盒准备或清理完成后，即可继续。'"><template v-if="sandboxBootstrapError" #extra><el-button @click="bootstrapSandbox(true)">重试</el-button></template></el-result>
+          <CompatResult v-if="!sandboxReady" icon="info" title="正在核对演示状态" :sub-title="sandboxBootstrapError || '沙盒准备或清理完成后，即可继续。'"><template v-if="sandboxBootstrapError" #extra><CompatButton @click="bootstrapSandbox(true)">重试</CompatButton></template></CompatResult>
           <router-view v-else v-slot="{ Component }">
             <!--
               每个活标签保留一个缓存实例；关闭或失效后旧缓存连同实例一起释放。

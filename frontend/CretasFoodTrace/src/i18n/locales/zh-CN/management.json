@@ -32,7 +32,8 @@
     "copy": "复制",
     "copyNotice": "复制单据 {{id}} (待接 API)",
     "unknown": "未提供",
-    "unavailable": "金额未提供"
+    "unavailable": "金额未提供",
+    "aiAnalyzePrompt": "分析当前销售单列表{{summary}}"
   },
   "title": "管理中心",
   "subtitle": "工厂配置与系统管理",

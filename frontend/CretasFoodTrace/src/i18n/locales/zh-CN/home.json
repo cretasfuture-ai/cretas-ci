@@ -606,6 +606,7 @@
     "batchUnit": "批",
     "loadFailed": "数据加载失败",
     "statusDistribution": "批次状态分布",
+    "noStatusData": "暂无批次状态数据",
     "productTypeStats": "产品类型统计",
     "noProductData": "暂无产品数据",
     "unknownProduct": "未知产品",

@@ -606,6 +606,7 @@
     "batchUnit": "batches",
     "loadFailed": "Failed to load data",
     "statusDistribution": "Batch Status Distribution",
+    "noStatusData": "No batch status data",
     "productTypeStats": "Product Type Statistics",
     "noProductData": "No product data",
     "unknownProduct": "Unknown Product",

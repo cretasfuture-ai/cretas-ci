@@ -156,7 +156,7 @@ export function TodayProductionScreen() {
             </View>
           ))}
           {(!data?.batchStatusDistribution || data.batchStatusDistribution.length === 0) && (
-            <Text style={styles.emptyText}>{t('todayProduction.noStatusData', { defaultValue: '暂无批次状态数据' })}</Text>
+            <Text style={styles.emptyText}>{t('todayProduction.noStatusData')}</Text>
           )}
         </View>
 

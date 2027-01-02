@@ -162,12 +162,10 @@ _QUESTION_FORMS = {
         r"按~汇总@,\s*最高和最低分别是哪一天、多少 kg",
         rf"what (?:is|was|were) (?:the )?{_EN_DAILY}(?:(?:, {_EN_DAILY},)? and {_EN_DAILY})? (?:for )?@(?: in #)?",
         r"which (?:day|date) had the (?:highest|lowest) @(?: in #)?",
-        r"what (?:was|is) the (?:highest|maximum|lowest|minimum) (?:daily )?@ day(?: in #)?",
         rf"which dates had the highest and lowest daily @\?\s*{_EN_DAY_ROLLUP}",
         rf"qual(?:i sono| è) la {_IT_DAILY}(?:(?:, il {_IT_DAILY})? e il {_IT_DAILY})? di @(?: a #)?",
         r"quali sono la media e il massimo giornalieri di @(?: a #)?",
         r"quale giorno ha avuto il (?:massimo|minimo) di @(?: a #)?",
-        r"qual è stat[oa] il giorno con (?:la|il) @ più (?:alt[ao]|bass[ao]|grande|piccol[ao])(?: a #)?",
         rf"in quali giorni sono stati registrati il massimo e il minimo della @ giornaliera\?\s*{_IT_DAY_ROLLUP}",
     ),
     "anomaly": (

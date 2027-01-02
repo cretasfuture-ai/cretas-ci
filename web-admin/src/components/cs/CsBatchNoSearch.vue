@@ -4,6 +4,9 @@
 // 本组件只整理输入; 「找到 N 条 / 未找到 M 个」由调用方的 onSearch 返回, 匹配与过滤在后端。
 import { computed, ref } from 'vue';
 import { parseBatchNos, MAX_BATCH_NOS } from '@/utils/listFilters';
+import { useT } from '@/i18n-pilot/useT';
+
+const { t } = useT();
 
 export interface BatchNoSearchResult {
   found: number;
@@ -26,7 +29,8 @@ const result = ref<BatchNoSearchResult | null>(null);
 const appliedCount = ref(0);
 
 const parsed = computed(() => parseBatchNos(text.value));
-const noun = computed(() => props.label || '单号');
+const noun = computed(() => props.label || t('quality.batchSearch.number'));
+const dialogTitle = computed(() => t('quality.batchSearch.title', { noun: noun.value }));
 
 async function run(): Promise<void> {
   if (parsed.value.nos.length === 0 || busy.value) return;
@@ -37,7 +41,7 @@ async function run(): Promise<void> {
     appliedCount.value = parsed.value.nos.length;
   } catch (e) {
     result.value = null;
-    error.value = e instanceof Error && e.message ? e.message : '查询失败，请重试';
+    error.value = e instanceof Error && e.message ? e.message : t('quality.batchSearch.failed');
   } finally {
     busy.value = false;
   }
@@ -58,35 +62,39 @@ defineExpose({ clearAll });
 <template>
   <span class="cs-batch-no">
     <UPopover v-model:open="open" :content="{ align: 'start', side: 'bottom' }">
-      <UButton color="neutral" variant="outline" :aria-expanded="open" data-testid="batch-no-open">批量{{ noun }}</UButton>
+      <UButton color="neutral" variant="outline" :aria-expanded="open" data-testid="batch-no-open">{{ t('quality.batchSearch.open', { noun }) }}</UButton>
       <template #content>
-        <div class="cs-batch-pop" role="dialog" :aria-label="`批量查询${noun}`">
-          <UFormField :label="`批量查询${noun}`">
+        <div class="cs-batch-pop" role="dialog" :aria-label="dialogTitle">
+          <UFormField :label="dialogTitle">
             <UTextarea
               v-model="text"
               :rows="6"
               class="w-full"
-              :placeholder="`每行一个${noun}，也可用逗号、顿号、空格分隔；重复的自动去掉，最多 ${MAX_BATCH_NOS} 个`"
+              :placeholder="t('quality.batchSearch.placeholder', { noun, limit: MAX_BATCH_NOS })"
               data-testid="batch-no-text"
             />
           </UFormField>
-          <p class="cs-batch-count">已识别 {{ parsed.nos.length }} 个{{ parsed.overLimit ? `，超出 ${MAX_BATCH_NOS} 个的部分未计入，请分批查询` : '' }}</p>
+          <p class="cs-batch-count">
+            {{ t('quality.batchSearch.count', { count: parsed.nos.length }) }}
+            <template v-if="parsed.overLimit">{{ t('quality.batchSearch.overLimit', { limit: MAX_BATCH_NOS }) }}</template>
+          </p>
           <p v-if="error" class="cs-batch-error" role="alert" data-testid="batch-no-error">{{ error }}</p>
           <div v-if="result" class="cs-batch-count" data-testid="batch-no-result">
-            找到 {{ result.found }} 条；未找到 {{ result.missing.length }} 个
-            <p v-if="result.missing.length" class="cs-batch-missing" data-testid="batch-no-missing">{{ result.missing.join('、') }}</p>
+            {{ t('quality.batchSearch.result', { found: result.found, missing: result.missing.length }) }}
+            <p v-if="result.missing.length" class="cs-batch-missing" data-testid="batch-no-missing">{{ result.missing.join(t('quality.batchSearch.separator')) }}</p>
           </div>
           <div class="cs-batch-actions">
-            <UButton color="neutral" variant="outline" size="sm" @click="clearAll">清除条件</UButton>
-            <UButton color="neutral" variant="outline" size="sm" @click="open = false">关闭</UButton>
-            <UButton size="sm" :disabled="parsed.nos.length === 0 || busy" data-testid="batch-no-run" @click="run">{{ busy ? '查询中…' : '查询' }}</UButton>
+            <UButton color="neutral" variant="outline" size="sm" @click="clearAll">{{ t('quality.batchSearch.clearFilters') }}</UButton>
+            <UButton color="neutral" variant="outline" size="sm" @click="open = false">{{ t('common.action.close') }}</UButton>
+            <UButton size="sm" :disabled="parsed.nos.length === 0 || busy" data-testid="batch-no-run" @click="run">{{ busy ? t('quality.batchSearch.busy') : t('quality.batchSearch.search') }}</UButton>
           </div>
         </div>
       </template>
     </UPopover>
     <span v-if="appliedCount > 0 && result" class="cs-batch-summary" data-testid="batch-no-summary">
-      {{ appliedCount }} 个{{ noun }}：找到 {{ result.found }} 条<template v-if="result.missing.length">，<b>未找到 {{ result.missing.length }} 个</b></template>
-      <UButton variant="link" size="xs" data-testid="batch-no-clear-chip" @click="clearAll">清除</UButton>
+      {{ t('quality.batchSearch.summary', { count: appliedCount, noun, found: result.found }) }}
+      <b v-if="result.missing.length">{{ t('quality.batchSearch.missing', { missing: result.missing.length }) }}</b>
+      <UButton variant="link" size="xs" data-testid="batch-no-clear-chip" @click="clearAll">{{ t('quality.batchSearch.clear') }}</UButton>
     </span>
   </span>
 </template>

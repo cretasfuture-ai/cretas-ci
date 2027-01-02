@@ -7,7 +7,7 @@ import { setupRouterGuards } from './guards';
 import { i18n } from '@/i18n';
 import { processChecksRoles, processChecksTitle } from './processChecks';
 import { sampleConsumptionsRoles, sampleConsumptionsTitle } from './sampleConsumptions';
-import { systemRuntimeLogTitle } from '@/i18n/navigation';
+import { menuTitle, systemRuntimeLogTitle } from '@/i18n/navigation';
 import { digitalEmployeeProps, digitalWorkdeskTitle } from './digitalEmployeeProps';
 import smartBIRoutes, { smartBIRedirects } from './modules/smartbi';
 import productionAnalyticsRoutes from './modules/production-analytics';
@@ -753,7 +753,7 @@ const businessRoutes: RouteRecordRaw[] = [
             path: 'storage-locations',
             name: 'WarehouseStorageLocations',
             component: () => import('@/views/warehouse/storage-locations/index.vue'),
-            meta: { requiresAuth: true, title: '储存位置与现场盘点', module: 'warehouse' }
+            meta: { requiresAuth: true, title: menuTitle('storage_locations'), module: 'warehouse' }
           },
           // 2026-09-01 同上收拢: 盘点 hub —— 合并盘点与期初库存/半成品盘点 2 个
           // 视角为一个入口, 见 views/warehouse/stocktake-query/index.vue。

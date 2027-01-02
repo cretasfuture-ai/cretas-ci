@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import qualityZh from '@/locales/zh-CN/quality.json';
 
 /**
  * 质检记录不许把「质检员」显示成数据库主键。
@@ -30,7 +31,8 @@ describe('质检记录的质检员显示', () => {
 
     it('列名不许再叫「质检员ID」', () => {
         expect(source, '列名把数据库标识摆到台面上').not.toContain("header: '质检员ID'");
-        expect(source).toContain("header: '质检员'");
+        expect(source).toContain("id: 'inspector', header: t('quality.inspections_list.text_648ae1b65ca6')");
+        expect(qualityZh['quality.inspections_list.text_648ae1b65ca6']).toBe('质检员');
     });
 
     it('优先显示姓名, 解析不出才回落 ID', () => {

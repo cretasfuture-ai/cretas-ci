@@ -2,7 +2,8 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import ElementPlus from 'element-plus';
-import { loadLocaleModule } from '@/i18n';
+import { loadLocaleModule, whenLocaleReady } from '@/i18n';
+import { setExplicitLocale } from '@/i18n/preferences';
 
 const state = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), push: vi.fn() }));
 const route = reactive<{ query: Record<string, string> }>({ query: {} });
@@ -24,14 +25,19 @@ import Page from '../list.vue';
 import { nuxtUiStubs } from '@/__tests__/helpers/nuxtUiStubs';
 
 const ok = (data: unknown) => ({ success: true, data });
-function mountPage() {
+function mountPage(analysisOnly = false) {
   return mount(Page, {
+    props: { analysisOnly },
     attachTo: document.body,
     global: { plugins: [ElementPlus], stubs: {
       ...nuxtUiStubs, CanvasAwareWrapper: { template: '<div><slot /></div>' }, CanvasDynamicFields: true,
       TableFooter: true, UpstreamMissingHint: true,
       // Nuxt UI 在 vitest 里没有安装插件, 用最小桩保留 data-testid / 点击 / 输入契约
       UButton: { template: '<button type="button"><slot /></button>' },
+      USelect: {
+        props: ['items', 'modelValue'],
+        template: '<select><option v-for="item in items" :key="item.value">{{ item.label }}</option></select>',
+      },
       UTabs: {
         props: ['items'], emits: ['update:modelValue'],
         template: '<div><button v-for="item in items" :key="item.value" @click="$emit(\'update:modelValue\', item.value)">{{ item.label }}</button></div>',
@@ -60,6 +66,46 @@ beforeEach(() => {
   state.get.mockImplementation((url: string) => Promise.resolve(
     url.endsWith('/batch-no-check') ? ok({ found: ['PB-1'], missing: ['PB-404'] }) : ok({ content: [], totalElements: 2 }),
   ));
+});
+
+describe('SmartBI quality tab', () => {
+  it('updates filters, batch search and table chrome when switching locales', async () => {
+    await loadLocaleModule('quality');
+    route.query = { tab: 'quality' };
+    const wrapper = mountPage(true);
+    try {
+      await flushPromises();
+      await wrapper.get('[data-testid="batch-no-open"]').trigger('click');
+      await wrapper.get('[data-testid="batch-no-text"]').setValue('PB-1 PB-404');
+      await wrapper.get('[data-testid="batch-no-run"]').trigger('click');
+      await flushPromises();
+      for (const [locale, button, dates, dateLabel, pass, pageSize] of [
+        ['zh-CN', '批量批次号', ['全部', '今天', '本周', '本月', '近 7 天', '近 30 天'], '检验日期', '合格', '10 条/页'],
+        ['en-US', 'Batch number · Bulk search', ['All', 'Today', 'This week', 'This month', 'Last 7 days', 'Last 30 days'], 'Inspection date', 'Passed', '10 per page'],
+        ['it-IT', 'Numero di lotto · Ricerca multipla', ['Tutte', 'Oggi', 'Questa settimana', 'Questo mese', 'Ultimi 7 giorni', 'Ultimi 30 giorni'], 'Data di ispezione', 'Conforme', '10 per pagina'],
+      ] as const) {
+        setExplicitLocale(locale);
+        await whenLocaleReady();
+        await flushPromises();
+        const filters = wrapper.get('.filters');
+        expect(filters.get('[data-testid="batch-no-open"]').text()).toBe(button);
+        expect(filters.get('[data-testid="relative-date"]').attributes('aria-label')).toBe(dateLabel);
+        expect(filters.findAll('[data-testid="relative-date"] button').map(b => b.text())).toEqual(dates);
+        expect(filters.get('option').text()).toBe(pass);
+        expect(filters.get('textarea').attributes('placeholder')).toContain('200');
+        expect(filters.get('[data-testid="batch-no-missing"]').text()).toBe('PB-404');
+        expect(filters.get('[data-testid="batch-no-summary"]').text()).toContain('2');
+        expect(wrapper.get('.pager option').text()).toBe(pageSize);
+        expect(wrapper.findAll('th')).toHaveLength(13);
+        if (locale !== 'zh-CN') {
+          expect(wrapper.get('.cs-card').html()).not.toMatch(/\p{Script=Han}|quality\.(batchSearch|relativeDate|inspections_list)\./u);
+        }
+      }
+    } finally {
+      wrapper.unmount();
+      setExplicitLocale();
+    }
+  });
 });
 
 describe('质检阶段', () => {

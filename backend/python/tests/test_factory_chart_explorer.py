@@ -806,7 +806,8 @@ def test_unsupported_skips_execution(client, deps):
     deps.llm.return_value = json.dumps(dict(patch={}, summary="", unsupportedReason="Unavailable"))
     result = client.post(BASE + "/ai-edit", json=dict(currentSpec=spec("actual_qty"), instruction="edit")).json()
     assert result["data"]["unsupportedReason"] == "Unavailable" and result["data"]["result"] is None
-    deps.native.assert_awaited_once()
+    # One read for catalog and one read for current factSummary; no read for an unexecuted patch.
+    assert deps.native.await_count == 2
 
 
 def test_no_fake_data_on_database_failure(client, deps):
@@ -980,3 +981,211 @@ async def test_too_many_top_patch_and_compare_buckets_and_ai_focus(deps):
     })
     edited2 = await ai.ai_edit_chart_spec(spec("good_qty", x="product"), "top 5", c, "en-US")
     assert edited2["focus"] == "peak"
+
+
+async def test_ai_product_name_recovery_and_catalog_prompt(deps):
+    c = await catalog(deps, REPORT, VIEW)
+    c["products"] = [
+        {"code": "P-01", "name": "叮咚猪蹄（修毛）", "rowCount": 12},
+        {"code": "P-02", "name": "叮咚牛肋条250g", "rowCount": 8},
+    ]
+    deps.llm.return_value = json.dumps({
+        "patch": {
+            "filters": {
+                "productTypeIds": ["叮咚牛肋条250g"],
+                "excludeProductTypeIds": ["猪蹄"],
+            }
+        },
+        "summary": "Filtered by Chinese product names",
+        "unsupportedReason": None,
+    })
+    res = await ai.ai_edit_chart_spec(spec("good_qty", dataset=REPORT, x="product"), "filter", c, "zh-CN")
+    assert res["unsupportedReason"] is None
+    assert res["patch"]["filters"]["productTypeIds"] == ["P-02"]
+    assert res["patch"]["filters"]["excludeProductTypeIds"] == ["P-01"]
+    assert "叮咚猪蹄（修毛）" in deps.llm.await_args.kwargs["system_role"]
+    assert "P-01" in deps.llm.await_args.kwargs["system_role"]
+
+
+async def test_ai_history_cap_answer_mode_and_view_patch(deps):
+    c = await catalog(deps, REPORT, VIEW)
+    long_history = [
+        {"role": "user" if i % 2 == 0 else "assistant", "text": f"turn-{i}"}
+        for i in range(10)
+    ]
+    fact_summary = {
+        "chartType": "bar",
+        "xDimension": "product",
+        "primaryMetric": "good_qty",
+        "unit": "KG",
+        "bucketCount": 3,
+        "total": 1000.0,
+        "average": 333.33,
+        "topItems": [{"key": "P1", "label": "猪蹄", "value": 600.0}],
+        "bottomItems": [{"key": "P2", "label": "猪舌", "value": 100.0}],
+        "othersValue": None,
+        "comparison": None,
+    }
+    deps.llm.return_value = json.dumps({
+        "mode": "answer",
+        "patch": {},
+        "viewPatch": {},
+        "summary": "猪蹄最高，为 600 KG。",
+        "unsupportedReason": None,
+        "focus": "peak",
+        "focusKey": "P1",
+    })
+    ans = await ai.ai_edit_chart_spec(
+        spec("good_qty", dataset=REPORT, x="product"),
+        "谁最高？",
+        c,
+        "zh-CN",
+        history=long_history,
+        view_options={"horizontal": False},
+        fact_summary=fact_summary,
+    )
+    assert ans["mode"] == "answer" and ans["patch"] == {} and ans["viewPatch"] == {}
+    assert ans["focus"] == "peak" and ans["focusKey"] == "P1"
+    sent = json.loads(deps.llm.await_args.args[0])
+    assert len(sent["recentHistory"]) == 6
+    assert sent["recentHistory"][0]["text"] == "turn-4"
+    assert sent["currentViewOptions"] == {"horizontal": False}
+    assert sent["factSummary"]["total"] == 1000.0
+
+    # Invalid focusKey not in factSummary is cleared cleanly in answer mode
+    deps.llm.return_value = json.dumps({
+        "mode": "answer",
+        "summary": "Ok",
+        "unsupportedReason": None,
+        "focusKey": "NON_EXISTENT",
+    })
+    ans2 = await ai.ai_edit_chart_spec(
+        spec("good_qty", dataset=REPORT, x="product"), "why", c, "zh-CN", fact_summary=fact_summary
+    )
+    assert ans2["focusKey"] is None
+
+    # Visual-only edit succeeds with empty patch and strips unknown/invalid keys
+    deps.llm.return_value = json.dumps({
+        "mode": "edit",
+        "patch": {},
+        "viewPatch": {
+            "horizontal": True,
+            "showDataLabels": True,
+            "showMeanLine": "yes",
+            "percentStack": True,
+            "targetLine": 10000,
+            "targetLabel": "  目标线  ",
+            "evil": 123,
+        },
+        "summary": "Switched to horizontal with target line",
+        "unsupportedReason": None,
+    })
+    vis = await ai.ai_edit_chart_spec(spec("good_qty", dataset=REPORT, x="product"), "horizontal", c, "en-US")
+    assert vis["mode"] == "edit" and vis["patch"] == {} and vis["unsupportedReason"] is None
+    assert vis["viewPatch"] == {
+        "horizontal": True,
+        "showDataLabels": True,
+        "percentStack": True,
+        "targetLine": 10000.0,
+        "targetLabel": "目标线",
+    }
+
+    # Combined spec patch + viewPatch
+    deps.llm.return_value = json.dumps({
+        "mode": "edit",
+        "patch": {"topN": 8},
+        "viewPatch": {"horizontal": True},
+        "summary": "Top 8 horizontal",
+        "unsupportedReason": None,
+    })
+    both = await ai.ai_edit_chart_spec(spec("good_qty", dataset=REPORT, x="product"), "top 8 horiz", c, "en-US")
+    assert both["patch"]["topN"] == 8
+    assert both["viewPatch"] == {"horizontal": True}
+
+
+async def test_ai_cross_dataset_switch_and_authorization(deps):
+    report_cat = await catalog(deps, REPORT, FINANCE)
+    report_cat["datasets"] = [
+        {"id": REPORT, "label": "黑湖报工"},
+        {"id": COST, "label": "黑湖工单成本"},
+    ]
+    cost_cat = await catalog(deps, COST, FINANCE)
+    cost_cat["datasets"] = report_cat["datasets"]
+    current = spec("good_qty", dataset=REPORT, x="product", filters={"processNames": ["Mix"]})
+
+    deps.llm.return_value = json.dumps({
+        "mode": "edit",
+        "patch": {
+            "dataset": COST,
+            "chartType": "stacked_bar",
+            "seriesBy": "cost_component",
+            "y": [{"metric": "total_cost"}],
+        },
+        "viewPatch": {"percentStack": True},
+        "summary": "Switched to cost dataset",
+        "unsupportedReason": None,
+    })
+    switched = await ai.ai_edit_chart_spec(
+        current, "show cost breakdown", report_cat, "en-US", alt_catalogs={COST: cost_cat}
+    )
+    assert switched["unsupportedReason"] is None
+    assert switched["patch"]["dataset"] == COST
+    assert switched["patch"]["filters"]["processNames"] == []
+    assert switched["viewPatch"] == {"percentStack": True}
+
+    # Unauthorized dataset switch fails honestly after retry
+    report_cat_only = await catalog(deps, REPORT, VIEW)
+    deps.llm.side_effect = [
+        json.dumps({"patch": {"dataset": COST, "y": [{"metric": "total_cost"}]}}),
+        json.dumps({"patch": {"dataset": COST, "y": [{"metric": "total_cost"}]}}),
+    ]
+    denied = await ai.ai_edit_chart_spec(spec("good_qty", dataset=REPORT), "show cost", report_cat_only, "en-US")
+    assert denied["patch"] == {} and denied["unsupportedReason"]
+
+
+def test_build_fact_summary_category_and_scatter():
+    cat_meta = {
+        "metrics": [
+            {"id": "good_qty", "unit": "", "unitSensitive": True},
+            {"id": "weighted_yield_rate", "unit": "%", "unitSensitive": False},
+        ]
+    }
+    cat_res = {
+        "status": "ok",
+        "resolvedSpec": spec("good_qty", x="product", filters={"unit": "KG"}),
+        "xKeys": ["P1", "P2", "P3", "__others__"],
+        "echartsOption": {
+            "xAxis": {"type": "category", "data": ["猪蹄", "牛腱", "猪舌", "其他"]},
+            "series": [
+                {"name": "良品数", "type": "bar", "data": [600, 300, 100, 200]},
+                {"name": "上期", "type": "line", "isComparison": True, "data": [500, 250, 90, 180]},
+            ],
+        },
+        "comparison": {"deltaPct": 15.0},
+    }
+    summary = ai.build_fact_summary(cat_res, cat_res["resolvedSpec"], cat_meta)
+    assert summary["total"] == 1200.0
+    assert summary["average"] == 333.33
+    assert summary["othersValue"] == 200.0
+    assert summary["topItems"][0] == {"key": "P1", "label": "猪蹄", "value": 600.0}
+    assert summary["bottomItems"][0] == {"key": "P3", "label": "猪舌", "value": 100.0}
+    assert summary["comparison"] == {"deltaPct": 15.0}
+
+    scatter_res = {
+        "status": "ok",
+        "resolvedSpec": spec("good_qty", "weighted_yield_rate", x="product", chartType="scatter"),
+        "echartsOption": {
+            "series": [{
+                "type": "scatter",
+                "data": [
+                    {"name": "A", "xValue": "PA", "value": [100, 95]},
+                    {"name": "B", "xValue": "PB", "value": [400, 82]},
+                ],
+            }],
+        },
+    }
+    ssum = ai.build_fact_summary(scatter_res, scatter_res["resolvedSpec"], cat_meta)
+    assert ssum["chartType"] == "scatter"
+    assert ssum["bucketCount"] == 2
+    assert ssum["topItems"][0]["key"] == "PB"
+    assert ssum["bottomItems"][0]["key"] == "PB"

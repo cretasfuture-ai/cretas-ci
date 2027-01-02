@@ -5,6 +5,19 @@ export type ExplorerAxis = 'auto' | 'left' | 'right';
 export type ExplorerSeriesType = 'auto' | 'bar' | 'line';
 export type ExplorerCompareMode = 'none' | 'previous_period' | 'yoy';
 export type ExplorerFocusTarget = 'none' | 'peak' | 'low' | 'others';
+export interface ExplorerViewOptions {
+  horizontal?: boolean;
+  showDataLabels?: boolean;
+  showMeanLine?: boolean;
+  enableZoom?: boolean;
+  percentStack?: boolean;
+  targetLine?: number | null;
+  targetLabel?: string | null;
+}
+export interface ExplorerHistoryTurn {
+  role: 'user' | 'assistant';
+  text: string;
+}
 export interface ExplorerOption { id: string; label: string }
 export interface ExplorerMetric extends ExplorerOption {
   requiresPrice: boolean;
@@ -96,10 +109,13 @@ export interface ExplorerQueryData {
   coverage?: ExplorerCoverage | null;
 }
 export interface ExplorerAiEditData {
+  mode?: 'edit' | 'answer';
   patch: ExplorerPatch;
+  viewPatch?: ExplorerViewOptions;
   summary: string;
   unsupportedReason: string | null;
   focus?: ExplorerFocusTarget;
+  focusKey?: string | null;
   result: ExplorerQueryData | null;
 }
 export interface ExplorerDrilldownData extends ExplorerTable {
@@ -127,7 +143,12 @@ export function queryFactoryExplorer(args: { factoryId: string; spec: FactoryCha
 }
 
 export function aiEditFactoryExplorer(args: {
-  factoryId: string; currentSpec: FactoryChartSpec; instruction: string; locale?: string;
+  factoryId: string;
+  currentSpec: FactoryChartSpec;
+  instruction: string;
+  locale?: string;
+  history?: ExplorerHistoryTurn[];
+  viewOptions?: ExplorerViewOptions;
 }) {
   return pythonFetch<ExplorerResponse<ExplorerAiEditData>>(root + '/ai-edit', {
     method: 'POST', body: JSON.stringify(args), timeoutMs: PYTHON_LLM_TIMEOUT_MS,

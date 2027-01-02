@@ -168,6 +168,41 @@ describe('chart presentation', () => {
     expect(sSeries.label.show).toBe(true);
     expect(sSeries.markLine.data).toEqual([{ xAxis: 20 }, { yAxis: 85 }]);
   });
+
+  it('normalizes 100% stacked bars and combines mean + target reference lines cleanly', () => {
+    const pct = enhanceExplorerOption({
+      xAxis: category(2),
+      yAxis: { type: 'value' },
+      series: [
+        { type: 'bar', name: 'Material', stack: 't', data: [80, 50] },
+        { type: 'bar', name: 'Labor', stack: 't', data: [20, 50] },
+      ],
+    }, { ...spec, chartType: 'stacked_bar', seriesBy: 'cost_component' }, false, true, {
+      percentStack: true,
+      showDataLabels: true,
+      showMeanLine: true,
+      targetLine: 65,
+      targetLabel: 'Target',
+    });
+    const pSeries = pct.series as Array<{ data: number[]; markLine?: { data: Array<Record<string, unknown>> } }>;
+    expect(pSeries[0].data).toEqual([80, 50]);
+    expect(pSeries[1].data).toEqual([20, 50]);
+    expect((pct.yAxis as { max?: number }).max).toBe(100);
+    expect(pSeries[0].markLine?.data).toHaveLength(2);
+    expect(pSeries[0].markLine?.data[0].type).toBe('average');
+    expect(pSeries[0].markLine?.data[1].yAxis).toBe(65);
+
+    const horizTarget = enhanceExplorerOption({
+      xAxis: category(2),
+      yAxis: { type: 'value' },
+      series: [{ type: 'bar', data: [100, 200] }],
+    }, { ...spec, chartType: 'bar' }, false, true, {
+      horizontal: true,
+      targetLine: 150,
+    });
+    const hTarget = (horizTarget.series as Array<{ markLine?: { data: Array<Record<string, unknown>> } }>)[0];
+    expect(hTarget.markLine?.data[0].xAxis).toBe(150);
+  });
 });
 
 describe('table and drill keys', () => {

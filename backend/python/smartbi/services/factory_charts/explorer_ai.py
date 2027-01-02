@@ -6,6 +6,13 @@ from smartbi.services.insights import llm_client
 
 from .explorer_catalog import deep_merge_patch, label, validate_spec
 
+_PRO_OPTIONS = (
+    "includeOthers is a boolean to group the tail after topN on non-date axes except scatter and heatmap. "
+    "compareMode is 'none', 'previous_period' or 'yoy' for unsplit date lines, bars or combos with both dates. "
+    "filters.excludeProductTypeIds uses an array of authorized productTypeIds. "
+    "filters.excludeProcessNames uses an array of authorized processNames for external_production only. "
+)
+
 
 def _unsupported(reason):
     return {"patch": {}, "summary": "", "unsupportedReason": reason}
@@ -64,17 +71,22 @@ def _check_patch(raw_patch, current, catalog, allowed, locale):
             "(scatter needs 2-3, heatmap needs 1 metric and seriesBy != none, "
             "cost_component requires metrics == ['total_cost'] and chartType != scatter); "
             "sort.by must be 'x', 'y', or one of the selected y metrics with order 'asc'/'desc'; "
-            "topN must be a positive integer or null."
+            "topN must be a positive integer or null. " + _PRO_OPTIONS
         )
     changes = normalized.get("filters", {})
     if isinstance(changes, dict):
         if changes.get("unit") is not None and changes["unit"] not in allowed["units"]:
             return None, label("ai", locale), f"filters.unit must be one of {allowed['units']} or null."
-        for key in ("productTypeIds", "processNames"):
+        for key, source in (
+            ("productTypeIds", "productTypeIds"),
+            ("processNames", "processNames"),
+            ("excludeProductTypeIds", "productTypeIds"),
+            ("excludeProcessNames", "processNames"),
+        ):
             if key in changes and (
-                not isinstance(changes[key], list) or not set(changes[key]) <= set(allowed[key])
+                not isinstance(changes[key], list) or not set(changes[key]) <= set(allowed[source])
             ):
-                return None, label("ai", locale), f"filters.{key} contains unauthorized values."
+                return None, label("ai", locale), f"filters.{key} must use authorized {source} values."
     return normalized, None, None
 
 
@@ -102,6 +114,7 @@ async def ai_edit_chart_spec(current_spec, instruction, catalog, locale):
         "x.dimension and x.timeGrain use dimensions and timeGrains. y has 1-3 {metric, axis: auto/left/right, "
         "seriesType: auto/bar/line}. scatter needs 2-3 metrics, heatmap needs one metric and a split. "
         "sort.by is x, y, or a selected metric, order asc/desc. topN is a positive integer or null. "
+        f"{_PRO_OPTIONS}"
         "Use ISO dates. For unsupported edits return an empty patch and explain why in unsupportedReason. "
         f"Write summary and unsupportedReason in {locale}. Authorized IDs: "
         + json.dumps(allowed, ensure_ascii=False)

@@ -16,6 +16,7 @@ from smartbi.services.factory_charts import cost_scope, explorer_ai as ai, explo
 from smartbi.services.factory_charts.explorer_catalog import (
     COST,
     NATIVE,
+    OTHERS_KEY,
     PRICE,
     REPORT,
     deep_merge_patch,
@@ -107,8 +108,10 @@ def spec(*metrics, dataset=NATIVE, x="date", **opts):
     return dict(dataset=dataset, x={"dimension": x}, y=[{"metric": m} for m in metrics], **opts)
 
 
-async def query(s, rows=FACTS, role=FINANCE, locale="en-US"):
-    return await engine.execute_explorer_query("F", None, s, role, locale, rows_override=rows)
+async def query(s, rows=FACTS, role=FINANCE, locale="en-US", *, compare_rows=None):
+    return await engine.execute_explorer_query(
+        "F", None, s, role, locale, rows_override=rows, compare_rows_override=compare_rows
+    )
 
 
 async def drill(s, key, series=None, rows=FACTS, role=FINANCE, limit=100):
@@ -148,6 +151,22 @@ async def test_catalog_presets_and_source(deps, dataset, locale):
             "F", None, None, configured_source=True
         )
         deps.native.assert_not_awaited()
+
+
+async def test_product_catalog_ranks_before_capping_and_breaks_ties(deps):
+    rows = [dict(FACTS[0], product_type_id=f"P{i:03}", product_name="Pie") for i in reversed(range(500))]
+    deps.native.return_value = rows + [rows[0]] * 2 + [
+        dict(FACTS[0], product_type_id="Z", product_name="Apple"),
+        dict(FACTS[0], product_type_id=None),
+    ]
+    products = (await catalog(deps))["products"]
+    assert len(products) == 500
+    assert products[:3] == [
+        {"code": "P499", "name": "Pie", "rowCount": 3},
+        {"code": "Z", "name": "Apple", "rowCount": 1},
+        {"code": "P000", "name": "Pie", "rowCount": 1},
+    ]
+    assert products[-1]["code"] == "P497"
 
 
 async def test_no_cross_mode_read(deps):
@@ -313,6 +332,239 @@ async def test_process_filter_and_drill():
     assert not (await drill(s, "Mix", "P1", REPORTS))["rows"]
 
 
+async def test_exclusions_override_includes_in_query_and_drill():
+    rows = [*REPORTS, dict(REPORTS[0], process_name="Pack"), dict(REPORTS[1], product_code="P3")]
+    filters = dict(
+        productTypeIds=["P1", "P2"], processNames=["Mix", "Pack"],
+        excludeProductTypeIds=["P2"], excludeProcessNames=["Mix"],
+    )
+    s = spec("report_count", dataset=REPORT, filters=filters)
+    assert values(await query(s, rows)) == [[2]]
+    (row,) = (await drill(s, DAY, rows=rows))["rows"]
+    assert (row["productCode"], row["processName"]) == ("P1", "Pack")
+
+
+@pytest.mark.parametrize("dataset,rows", [(NATIVE, FACTS), (COST, ORDERS)])
+async def test_process_exclusions_only_apply_to_reports(dataset, rows):
+    s = spec("total_cost", dataset=dataset, filters={"excludeProcessNames": ["Mix"]})
+    assert (await query(s, rows))["status"] == "invalid"
+    assert (await drill(s, DAY, rows=rows))["status"] == "invalid"
+
+
+async def test_others_reaggregates_weighted_metrics_and_drills_by_metric_order():
+    rows = [*FACTS, dict(FACTS[0], product_type_id="C", actual_qty=200, good_qty=180, total_cost=400)]
+    s = spec(
+        "actual_qty", "weighted_yield_rate", "unit_cost", x="product", topN=1,
+        includeOthers=True, sort={"by": "y", "order": "desc"},
+    )
+    result = await query(s, rows, locale="it-IT")
+    assert result["xKeys"] == ["C", "__others__"]
+    assert result["echartsOption"]["xAxis"]["data"][-1] == "Altri"
+    assert values(result) == [[200, 100], [90, 95], [2, 1.2]]
+    details = await drill(s, OTHERS_KEY, rows=rows)
+    assert [r["productTypeId"] for r in details["rows"]] == ["A", "B"]
+    assert (await query(dict(s, topN=3), rows))["xKeys"] == ["C", "B", "A"]
+
+
+async def test_real_others_code_is_preserved_unless_drill_target_would_be_ambiguous():
+    rows = [dict(FACTS[0], product_type_id=OTHERS_KEY)]
+    s = spec("actual_qty", x="product", topN=1, includeOthers=True)
+    result = await query(s, rows)
+    assert result["echartsOption"]["xAxis"]["data"] == ["Pie"]
+    assert (await drill(s, OTHERS_KEY, rows=rows))["totalCount"] == 1
+    rows.append(FACTS[1])
+    assert (await query(s, rows))["status"] == "invalid"
+    assert (await drill(s, OTHERS_KEY, rows=rows))["status"] == "invalid"
+
+
+async def test_others_cost_components_and_scoped_drill(deps):
+    rows = [*FACTS, dict(FACTS[0], product_type_id="C")]
+    s = spec(
+        "total_cost", x="product", chartType="stacked_bar", seriesBy="cost_component",
+        topN=1, includeOthers=True, sort={"by": "x", "order": "desc"},
+    )
+    assert values(await query(s, rows)) == [[15, 85], [8, 8], [2, 2], [5, 5]]
+    details = await drill(s, OTHERS_KEY, "labor_cost", rows)
+    assert [r["productTypeId"] for r in details["rows"]] == ["A"]
+    deps.scope.return_value = cost_scope.CostScope(cost_scope.SCOPED, frozenset({"A"}))
+    assert values(await query(s, rows)) == [[None, 15], [None, 8], [None, 2], [None, 5]]
+    details = await drill(s, OTHERS_KEY, rows=rows)
+    assert details["rows"][0]["totalCost"] == 30 and "totalCost" not in details["rows"][1]
+    assert (await drill(s, OTHERS_KEY, rows=rows, role=VIEW))["status"] == "forbidden"
+
+
+async def test_others_keeps_tail_only_series_and_limits_details():
+    rows = [*REPORTS, dict(REPORTS[1], product_code="P3", process_name="Mix")]
+    s = spec("good_qty", dataset=REPORT, x="product", seriesBy="process", topN=1, includeOthers=True)
+    result = await query(s, rows)
+    assert result["seriesKeys"] == ["Mix", "Pack"]
+    assert values(result) == [[1, 8], [None, 8]]
+    details = await drill(s, OTHERS_KEY, "Mix", rows * 105, limit=200)
+    assert details["totalCount"] == 105 and details["truncated"] and len(details["rows"]) == 100
+    assert {r["productCode"] for r in details["rows"]} == {"P3"}
+
+
+async def test_others_counts_toward_cell_guard_and_rejects_mixed_sort():
+    rows = [dict(FACTS[0], product_type_id=str(i), unit=str(i)) for i in range(51)]
+    s = spec("actual_qty", x="product", seriesBy="unit", topN=1, includeOthers=True)
+    assert (await query(s, rows))["code"] == "TOO_MANY_SERIES"
+    s["sort"] = {"by": "y"}
+    assert (await query(s, rows))["status"] == "invalid"
+    assert (await drill(s, OTHERS_KEY, rows=rows))["status"] == "invalid"
+
+
+@pytest.mark.parametrize(
+    "s",
+    [
+        spec("actual_qty"),
+        spec("actual_qty", "good_qty", chartType="scatter", x="product"),
+        spec("actual_qty", chartType="heatmap", x="product", seriesBy="month"),
+    ],
+)
+async def test_others_ignored_for_unsupported_axes_and_charts(s):
+    rows = [FACTS[0], dict(FACTS[1], stat_date="2026-10-08")]
+    s.update(topN=1, includeOthers=True)
+    assert (await query(s, rows))["xKeys"] == [DAY if s["x"]["dimension"] == "date" else "A"]
+    assert (await drill(s, OTHERS_KEY, rows=rows))["totalCount"] == 0
+
+
+@pytest.mark.parametrize("chart", ["bar", "line", "combo"])
+async def test_previous_period_aligns_sorted_buckets_and_uses_primary_metric(chart):
+    s = spec(
+        "actual_qty", "good_qty", chartType=chart, compareMode="previous_period",
+        filters={"startDate": DAY, "endDate": "2026-10-09"},
+    )
+    rows = [FACTS[0], dict(FACTS[1], stat_date="2026-10-08"), dict(FACTS[0], stat_date="2026-10-09")]
+    previous = [
+        dict(FACTS[0], stat_date="2026-10-06"),
+        dict(FACTS[0], stat_date="2026-10-04"),
+        dict(FACTS[1], stat_date="2026-10-04"),
+        FACTS[1],
+    ]
+    result = await query(s, rows, compare_rows=previous)
+    assert result["comparison"] == dict(
+        mode="previous_period", startDate="2026-10-04", endDate="2026-10-06",
+        hasData=True, currentTotal=110, previousTotal=110, deltaPct=0,
+    )
+    option = result["echartsOption"]
+    assert option["legend"] == {"type": "scroll"} and len(option["series"]) == 3
+    assert option["series"][-1] == dict(
+        name="Actual output (Prior period)", type="line", yAxisIndex=0, seriesValue=None,
+        isComparison=True, lineStyle={"type": "dashed", "width": 2, "opacity": 0.78},
+        itemStyle={"opacity": 0.78}, connectNulls=False, data=[100, 10, None],
+    )
+
+
+def test_yoy_route_shifts_leap_day_and_reuses_filters(client, deps):
+    deps.native.return_value = [
+        dict(FACTS[0], stat_date="2024-02-29"),
+        dict(FACTS[0], stat_date="2023-02-28", actual_qty=6),
+        dict(FACTS[1], stat_date="2023-02-28"),
+    ]
+    s = spec(
+        "actual_qty", compareMode="yoy",
+        filters=dict(startDate="2024-02-29", endDate="2024-02-29", excludeProductTypeIds=["B"]),
+    )
+    response = client.post(BASE + "/query", json={"spec": s}, headers={"Accept-Language": "en-US"})
+    result = response.json()["data"]
+    assert [call.args for call in deps.native.await_args_list] == [
+        ("F", date(2024, 2, 29), date(2024, 2, 29)),
+        ("F", date(2023, 2, 28), date(2023, 2, 28)),
+    ]
+    assert values(result) == [[10], [6]]
+    assert result["echartsOption"]["series"][-1]["name"] == "Actual output (Prior year)"
+    assert result["comparison"] == dict(
+        mode="yoy", startDate="2023-02-28", endDate="2023-02-28",
+        hasData=True, currentTotal=10, previousTotal=6, deltaPct=66.67,
+    )
+
+
+@pytest.mark.parametrize("previous", [[], [dict(FACTS[0], stat_date="2026-10-06", actual_qty=0)]])
+async def test_no_percentage_for_empty_or_zero_baseline(previous):
+    s = spec("actual_qty", compareMode="previous_period", filters=dict(startDate=DAY, endDate=DAY))
+    result = await query(s, compare_rows=previous)
+    baseline = 0 if previous else None
+    assert values(result) == [[100], [baseline]]
+    assert result["comparison"]["hasData"] is bool(previous)
+    assert result["comparison"]["previousTotal"] == baseline
+    assert result["comparison"]["deltaPct"] is None
+
+
+async def test_comparison_totals_use_all_weighted_rows_even_with_top_n():
+    s = spec(
+        "weighted_yield_rate", compareMode="yoy", topN=1,
+        filters=dict(startDate=DAY, endDate="2026-10-08"),
+    )
+    rows = [FACTS[0], dict(FACTS[1], stat_date="2026-10-08")]
+    prior = [dict(FACTS[0], stat_date="2025-10-07"), dict(FACTS[1], stat_date="2025-10-08", good_qty=45)]
+    result = await query(s, rows, compare_rows=prior)
+    assert values(result) == [[50], [50]]
+    assert result["comparison"]["currentTotal"] == 95
+    assert result["comparison"]["previousTotal"] == 50
+    assert result["comparison"]["deltaPct"] == 90
+    mixed = await query(s, rows, compare_rows=[dict(prior[0], unit="box")])
+    assert mixed["code"] == "MIXED_UNITS" and "comparison" not in mixed
+
+
+async def test_comparison_rechecks_scope_only_costed_and_unit(deps):
+    deps.scope.return_value = cost_scope.CostScope(cost_scope.SCOPED, frozenset({"A"}))
+    s = spec(
+        "total_cost", compareMode="previous_period",
+        filters=dict(startDate=DAY, endDate=DAY, onlyCosted=True, unit="kg", productTypeIds=["A", "B"]),
+    )
+    prior = dict(FACTS[0], stat_date="2026-10-06", total_cost=20)
+    previous = [prior, dict(prior, product_type_id="B"), dict(prior, unit="box"), dict(prior, total_cost=None)]
+    assert (await query(s, role=VIEW, compare_rows=previous))["status"] == "forbidden"
+    deps.scope.assert_not_awaited()
+    result = await query(s, compare_rows=previous)
+    assert deps.scope.await_count == 2
+    assert values(result) == [[30], [20]] and result["comparison"]["deltaPct"] == 50
+    assert values(await query(dict(s, y=[{"metric": "batch_count"}]), compare_rows=previous)) == [[1], [1]]
+    deps.scope.side_effect = [cost_scope.CostScope(cost_scope.FULL), cost_scope.unavailable()]
+    denied = await query(s, compare_rows=previous)
+    assert denied["status"] == "forbidden" and "comparison" not in denied
+
+
+async def test_comparison_requires_full_external_cost_access_even_for_output(deps):
+    deps.scope.side_effect = [cost_scope.CostScope(cost_scope.FULL), cost_scope.CostScope(cost_scope.SCOPED)]
+    s = spec("output_qty", dataset=COST, compareMode="yoy", filters=dict(startDate=DAY, endDate=DAY))
+    result = await query(s, ORDERS, compare_rows=[dict(ORDERS[0], cost_date="2025-10-07")])
+    assert result["status"] == "forbidden" and "echartsOption" not in result
+
+
+async def test_report_comparison_reuses_include_and_exclude_lists():
+    s = spec(
+        "good_qty", dataset=REPORT, compareMode="yoy",
+        filters=dict(
+            startDate=DAY, endDate=DAY, productTypeIds=["P1", "P2"], processNames=["Mix", "Pack"],
+            excludeProductTypeIds=["P2"], excludeProcessNames=["Pack"],
+        ),
+    )
+    prior = dict(REPORTS[0], report_date="2025-10-07", good_qty=4)
+    previous = [
+        prior, dict(prior, product_code="P2"), dict(prior, product_code="P3"),
+        dict(prior, process_name="Pack"), dict(prior, process_name="Bake"),
+    ]
+    assert values(await query(s, REPORTS, compare_rows=previous)) == [[1], [4]]
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"compareMode": "none"},
+        {"seriesBy": "product"},
+        {"x": {"dimension": "product"}},
+        {"filters": {"endDate": None}},
+        {"chartType": "stacked_bar"},
+    ],
+)
+async def test_inactive_comparison_skips_second_read(deps, patch):
+    s = spec("actual_qty", compareMode="yoy", filters=dict(startDate=DAY, endDate=DAY))
+    result = await query(deep_merge_patch(s, patch), compare_rows=[])
+    assert result["status"] == "ok" and "comparison" not in result
+    deps.scope.assert_awaited_once()
+
+
 async def test_denied_catalog_and_details(deps):
     c = await catalog(deps, role=VIEW)
     assert not c["canViewPrice"] and len(c["presets"]) == 3
@@ -430,6 +682,10 @@ async def test_drill_and_chart_share_calendar_boundaries():
         {"x": {"dimension": "process"}},
         {"x": {"timeGrain": "hour"}},
         {"topN": 0},
+        {"includeOthers": 1},
+        {"compareMode": "last_week"},
+        {"filters": {"excludeProductTypeIds": [1]}},
+        {"filters": {"excludeProcessNames": "Mix"}},
         {"y": []},
         {"y": [{"metric": "actual_qty"}] * 4},
         {"filters": {"processNames": ["x"]}},
@@ -555,6 +811,38 @@ def test_no_fake_data_on_database_failure(client, deps):
     deps.native.side_effect = RuntimeError("private")
     result = client.post(BASE + "/query", json={"spec": spec("actual_qty")}).json()
     assert not result["success"] and result["data"] is None and "private" not in result["message"]
+
+
+async def test_ai_pro_options_repair_and_authorized_exclusions(deps):
+    patch = dict(
+        topN=2, includeOthers=True, compareMode="previous_period",
+        filters=dict(excludeProductTypeIds=["P2"], excludeProcessNames=["Pack"]),
+    )
+    deps.llm.side_effect = [json.dumps({"patch": {"includeOthers": "true"}}), json.dumps({"patch": patch})]
+    c = await catalog(deps, REPORT, VIEW)
+    result = await ai.ai_edit_chart_spec(spec("good_qty", dataset=REPORT), "edit", c, "en-US")
+    assert result["patch"] == patch and result["unsupportedReason"] is None
+    first, retry = deps.llm.await_args_list
+    for text in (first.kwargs["system_role"], json.loads(retry.args[0])["validationError"]):
+        for key in ("includeOthers", "compareMode", "previous_period", "yoy",
+                    "filters.excludeProductTypeIds", "filters.excludeProcessNames"):
+            assert key in text
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"includeOthers": 1},
+        {"compareMode": "monthly"},
+        {"filters": {"excludeProductTypeIds": ["P1", "unlisted"]}},
+        {"filters": {"excludeProcessNames": ["Mix", "unlisted"]}},
+    ],
+)
+async def test_ai_pro_options_reject_invalid_or_unlisted_values(deps, patch):
+    deps.llm.return_value = json.dumps({"patch": patch})
+    c = await catalog(deps, REPORT, VIEW)
+    result = await ai.ai_edit_chart_spec(spec("good_qty", dataset=REPORT), "edit", c, "en-US")
+    assert result["patch"] == {} and result["unsupportedReason"] and deps.llm.await_count == 2
 
 
 async def test_ai_normalizes_sort_direction_and_metric_alias(deps):

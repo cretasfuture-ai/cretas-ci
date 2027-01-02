@@ -25,6 +25,7 @@ from .explorer_catalog import (
     COST,
     METRICS,
     NATIVE,
+    OTHERS_KEY,
     PRICE,
     RATES,
     REPORT,
@@ -133,6 +134,8 @@ async def _read(factory_id, request, dataset, filters, role, locale, override=No
 
     products = set(filters.get("productTypeIds", []))
     processes = set(filters.get("processNames", []))
+    excluded_products = set(filters.get("excludeProductTypeIds", []))
+    excluded_processes = set(filters.get("excludeProcessNames", []))
     unit = filters.get("unit")
     rows = []
     for record in source:
@@ -143,6 +146,8 @@ async def _read(factory_id, request, dataset, filters, role, locale, override=No
             or (end and (not day or day > end))
             or (products and _product(row) not in products)
             or (processes and row.get("process_name") not in processes)
+            or _product(row) in excluded_products
+            or row.get("process_name") in excluded_processes
             or (unit is not None and _unit(row) != unit)
         ):
             continue
@@ -193,16 +198,33 @@ async def build_catalog_payload(factory_id, start_date, end_date, dataset_id, ro
         raise HTTPException(403, label("forbidden", locale))
     catalog = semantic_catalog(dataset, price, locale)
     choices = presets(catalog, start, end)
-    products = {_product(r): r.get("product_name") or _product(r) for r in rows if _product(r)}
+    products, counts = {}, Counter()
+    for row in rows:
+        code = _product(row)
+        if code:
+            products[code] = row.get("product_name") or code
+            counts[code] += 1
+    ranked = sorted(products, key=lambda k: (-counts[k], products[k], k))[:500]
     return dict(
         **catalog,
         datasets=options(available, locale),
         costScope=note,
         units=[dict(unit=u, rowCount=n) for u, n in _units(rows)],
-        products=[dict(code=k, name=products[k]) for k in sorted(products)[:200]],
+        products=[dict(code=k, name=products[k], rowCount=counts[k]) for k in ranked],
         processes=sorted({r["process_name"] for r in rows if r.get("process_name")}),
         presets=choices,
         defaultSpec=choices[0]["spec"],
+    )
+
+
+def _requires_price(spec):
+    filters = spec.get("filters")
+    y = spec.get("y")
+    return (
+        spec.get("dataset") == COST
+        or spec.get("seriesBy") == "cost_component"
+        or (isinstance(filters, dict) and filters.get("onlyCosted"))
+        or (isinstance(y, list) and any(isinstance(m, dict) and m.get("metric") in PRICE for m in y))
     )
 
 
@@ -210,14 +232,7 @@ async def _prepare(factory_id, request, spec, role, locale, override):
     _check_role(role, locale)
     dataset = spec.get("dataset")
     price = role in PRICE_VIEW_ROLES
-    filters = spec.get("filters")
-    y = spec.get("y")
-    wants_price = (
-        dataset == COST
-        or spec.get("seriesBy") == "cost_component"
-        or (isinstance(filters, dict) and filters.get("onlyCosted"))
-        or (isinstance(y, list) and any(isinstance(m, dict) and m.get("metric") in PRICE for m in y))
-    )
+    wants_price = _requires_price(spec)
     if wants_price and not price:
         return None, None, None, _error("forbidden", locale)
     if not isinstance(dataset, str) or dataset not in METRICS:
@@ -330,6 +345,36 @@ def _too_many(spec, series_count, locale):
     return _action("TOO_MANY_SERIES", label("many", locale), actions)
 
 
+def _sorted_keys(buckets, rows, spec, locale):
+    if _include_others(spec, len(buckets)) and OTHERS_KEY in buckets:
+        # A real key and the synthetic bucket must never share a drill target.
+        return None, _error("invalid", locale)
+    sort = spec["sort"]
+    desc = sort["order"] == "desc"
+    keys = sorted(buckets, reverse=desc and sort["by"] == "x")
+    if sort["by"] == "x":
+        return keys, None
+    metric = spec["y"][0]["metric"] if sort["by"] == "y" else sort["by"]
+    # A quantity sort across split units would reintroduce a mixed-unit sum.
+    if spec["seriesBy"] == "unit" and len(_units(rows)) > 1:
+        metrics = semantic_catalog(spec["dataset"], True, locale)["metrics"]
+        if any(m["id"] == metric and m["unitSensitive"] for m in metrics):
+            return None, _error("invalid", locale)
+    values = {k: _aggregate(buckets[k], metric, spec["dataset"]) for k in keys}
+    ranked = sorted((k for k in keys if values[k] is not None), key=values.get, reverse=desc)
+    return ranked + [k for k in keys if values[k] is None], None
+
+
+def _include_others(spec, key_count):
+    return (
+        spec["includeOthers"]
+        and spec["topN"] is not None
+        and key_count > spec["topN"]
+        and spec["x"]["dimension"] != "date"
+        and spec["chartType"] not in ("scatter", "heatmap")
+    )
+
+
 def _chart(spec, rows, locale):
     dataset, split, chart = spec["dataset"], spec["seriesBy"], spec["chartType"]
     x = spec["x"]["dimension"]
@@ -352,19 +397,21 @@ def _chart(spec, rows, locale):
         buckets[key].append(row)
         if not components:
             cells[key, _key(row, split, spec)].append(row)
-    sort = spec["sort"]
-    desc = sort["order"] == "desc"
-    keys = sorted(buckets, reverse=desc and sort["by"] == "x")
-    if sort["by"] != "x":
-        metric = selected[0] if sort["by"] == "y" else sort["by"]
-        # A quantity sort across split units would reintroduce a mixed-unit sum.
-        if split == "unit" and metrics[metric]["unitSensitive"] and len(_units(rows)) > 1:
-            return _error("invalid", locale)
-        values = {k: _aggregate(buckets[k], metric, dataset) for k in keys}
-        keys = sorted((k for k in keys if values[k] is not None), key=values.get, reverse=desc) + [
-            k for k in keys if values[k] is None
-        ]
-    keys = keys[: spec["topN"]]
+    keys, error = _sorted_keys(buckets, rows, spec, locale)
+    if error:
+        return error
+    top_n = spec["topN"]
+    has_others = _include_others(spec, len(keys))
+    if has_others:
+        top_keys, tail_keys = keys[:top_n], keys[top_n:]
+        tail = [row for k in tail_keys for row in buckets[k]]
+        buckets[OTHERS_KEY] = tail
+        if not components:
+            for row in tail:
+                cells[OTHERS_KEY, _key(row, split, spec)].append(row)
+        keys = [*top_keys, OTHERS_KEY]
+    else:
+        keys = keys[:top_n]
     visible = set(keys)
     if components:
         series = [m for m in COMPONENTS if m in metrics]
@@ -378,6 +425,8 @@ def _chart(spec, rows, locale):
     names = {_product(r): r.get("product_name") or _product(r) for r in rows}
 
     def title(dim, key):
+        if has_others and dim == x and key == OTHERS_KEY:
+            return label("others", locale)
         if dim == "cost_component":
             return metrics[key]["label"]
         if not key:
@@ -470,11 +519,96 @@ def _chart(spec, rows, locale):
     return dict(status="ok", resolvedSpec=spec, echartsOption=option, xKeys=keys, seriesKeys=series)
 
 
-async def execute_explorer_query(factory_id, request, spec_dict, role, locale, *, rows_override=None):
+def _shift_period(start: date, end: date, mode: str) -> tuple[date, date]:
+    if mode == "previous_period":
+        span = (end - start).days + 1
+        comp_end = start - timedelta(days=1)
+        return comp_end - timedelta(days=span - 1), comp_end
+
+    def prior_year(day):
+        if day.month == 2 and day.day == 29:
+            day = day.replace(day=28)
+        return day.replace(year=day.year - 1)
+
+    return prior_year(start), prior_year(end)
+
+
+async def execute_explorer_query(
+    factory_id, request, spec_dict, role, locale, *, rows_override=None, compare_rows_override=None
+):
     spec, rows, note, error = await _prepare(factory_id, request, spec_dict, role, locale, rows_override)
     if error:
         return error
-    return dict(_chart(spec, rows, locale), costScope=note)
+    result = dict(_chart(spec, rows, locale), costScope=note)
+    mode, filters = spec["compareMode"], spec["filters"]
+    if (
+        result["status"] != "ok"
+        or mode == "none"
+        or spec["x"]["dimension"] != "date"
+        or spec["seriesBy"] != "none"
+        or spec["chartType"] not in ("line", "bar", "combo")
+        or not filters["startDate"]
+        or not filters["endDate"]
+    ):
+        return result
+
+    dataset = spec["dataset"]
+    try:
+        comp_start, comp_end = _shift_period(_date(filters["startDate"]), _date(filters["endDate"]), mode)
+    except (OverflowError, ValueError):
+        return _error("invalid", locale)
+    comp_filters = dict(filters, startDate=comp_start, endDate=comp_end)
+    comp_rows, allowed, comp_note = await _read(
+        factory_id, request, dataset, comp_filters, role, locale, compare_rows_override
+    )
+    if not allowed and _requires_price(spec):
+        return dict(_error("forbidden", locale), costScope=comp_note)
+
+    m = spec["y"][0]["metric"]
+    metrics = {item["id"]: item for item in semantic_catalog(dataset, role in PRICE_VIEW_ROLES, locale)["metrics"]}
+    if metrics[m]["unitSensitive"] and filters["unit"] is None:
+        warning = _mixed(spec, rows + comp_rows, locale)
+        if warning:
+            return dict(warning, costScope=note)
+    buckets = defaultdict(list)
+    for row in comp_rows:
+        buckets[_key(row, "date", spec)].append(row)
+    keys = sorted(buckets)
+    aligned = [
+        _aggregate(buckets[keys[i]], m, dataset) if i < len(keys) else None
+        for i in range(len(result["xKeys"]))
+    ]
+    period_label = label("prev_period" if mode == "previous_period" else "yoy_period", locale)
+    option = result["echartsOption"]
+    option["series"].append(
+        dict(
+            name=f"{metrics[m]['label']} ({period_label})",
+            type="line",
+            yAxisIndex=0,
+            seriesValue=None,
+            isComparison=True,
+            lineStyle={"type": "dashed", "width": 2, "opacity": 0.78},
+            itemStyle={"opacity": 0.78},
+            connectNulls=False,
+            data=aligned,
+        )
+    )
+    option["legend"] = {"type": "scroll"}
+    cur_total = _aggregate(rows, m, dataset)
+    prev_total = _aggregate(comp_rows, m, dataset)
+    delta_pct = None
+    if cur_total is not None and prev_total is not None and prev_total != 0:
+        delta_pct = round(((cur_total - prev_total) / prev_total) * 100, 2)
+    result["comparison"] = dict(
+        mode=mode,
+        startDate=comp_start.isoformat(),
+        endDate=comp_end.isoformat(),
+        hasData=bool(comp_rows),
+        currentTotal=cur_total,
+        previousTotal=prev_total,
+        deltaPct=delta_pct,
+    )
+    return result
 
 
 def _camel(key):
@@ -515,8 +649,20 @@ async def execute_explorer_drilldown(
     ):
         return _error("invalid", locale)
 
+    x = spec["x"]["dimension"]
+    match_keys = {x_value}
+    if x_value == OTHERS_KEY and spec["includeOthers"] and spec["topN"] is not None:
+        buckets = defaultdict(list)
+        for row in rows:
+            buckets[_key(row, x, spec)].append(row)
+        if _include_others(spec, len(buckets)):
+            keys, error = _sorted_keys(buckets, rows, spec, locale)
+            if error:
+                return error
+            match_keys = set(keys[spec["topN"] :])
+
     def matches(row):
-        if _key(row, spec["x"]["dimension"], spec) != x_value:
+        if _key(row, x, spec) not in match_keys:
             return False
         if series_value is None:
             return True

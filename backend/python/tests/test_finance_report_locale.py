@@ -1,7 +1,7 @@
 """BI-IT-BACKEND-1212: finance profit metric descriptions follow the request Accept-Language.
 
 Real entry point: GET /api/mobile/{factory}/smart-bi/analysis/finance?analysisType=profit through the
-router with the real JWT dependency. zh-CN stays the original text; it-IT / en-US carry no Chinese.
+router with the real JWT dependency. Upload-based gross profit metrics identify their source.
 """
 from __future__ import annotations
 
@@ -28,11 +28,11 @@ _PATH = "/api/mobile/F006/smart-bi/analysis/finance"
 _HAN = "[㐀-鿿]"
 
 _ZH = {
-    "GROSS_PROFIT": "销售收入减去销售成本",
-    "GROSS_MARGIN": "毛利额占销售收入的比例",
+    "GROSS_PROFIT": "销售收入减去销售成本（按上传的财务表或销售表计算）",
+    "GROSS_MARGIN": "毛利额占销售收入的比例（按上传的财务表或销售表计算）",
     "NET_PROFIT": "毛利减去各项费用后的利润",
     "NET_MARGIN": "净利润占销售收入的比例",
-    "ROI": "毛利额与成本的比率",
+    "ROI": "毛利额与成本的比率（按上传的财务表或销售表计算）",
 }
 
 
@@ -185,6 +185,9 @@ def test_profit_metric_descriptions_follow_accept_language(client, monkeypatch):
     assert it["NET_PROFIT"] == "Utile dopo la detrazione delle spese dal margine lordo"
     en = _descriptions(client, "en-US,en;q=0.9")
     assert en["NET_PROFIT"] == "Profit after expenses are deducted from gross profit"
+    for code in ("GROSS_PROFIT", "GROSS_MARGIN", "ROI"):
+        assert "uploaded" in en[code]
+        assert "caricati" in it[code]
     for table in (it, en):
         for code in _ZH:
             assert not re.search(_HAN, table[code]), (code, table[code])

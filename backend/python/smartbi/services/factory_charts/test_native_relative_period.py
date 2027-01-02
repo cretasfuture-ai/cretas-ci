@@ -80,8 +80,14 @@ def harness(monkeypatch):
                  "可用数量": qty, "状态": "AVAILABLE"}
                 for unit, qty in [("袋", 123), ("盒", 456)]
             ], _factory)
+            balances = pd.DataFrame(finished)
+            if state.get("second_product"):
+                other = balances.assign(成品批次ID=lambda frame: frame["成品批次ID"] + "-B",
+                                        产品ID="B", 产品="演示产品B")
+                other["产品（单位）"] = other["数量单位"].map(lambda unit: f"演示产品B（{unit}）")
+                balances = pd.concat([balances, other], ignore_index=True)
             datasets.extend([
-                Dataset(pd.DataFrame(finished), "finished-goods-inventory · 独立成品库存当前快照"),
+                Dataset(balances, "finished-goods-inventory · 独立成品库存当前快照"),
                 Dataset(pd.DataFrame([
                     {"产品ID": "A", "单位": "kg", "可用量": state["wip_quantity"], "状态": "AVAILABLE"},
                     {"产品ID": "A", "单位": "kg", "可用量": 321, "状态": "RETURNED"},
@@ -573,7 +579,8 @@ MATERIAL_STOCK_ANSWER_ZH = (
     ("it-IT", "Come è organizzato il magazzino?", None, "unavailable",
      "Nessun grafico per la sede del magazzino。"),
 ])
-async def test_stock_chart_selection_preserves_main(locale, question, source, status, answer, monkeypatch):
+async def test_stock_chart_selection_preserves_main(locale, question, source, status, answer, monkeypatch, harness):
+    harness["second_product"] = True
     original_load = sources.load
 
     async def load(*args, **kwargs):
@@ -581,11 +588,6 @@ async def test_stock_chart_selection_preserves_main(locale, question, source, st
         for dataset in datasets:
             if dataset.source.startswith("inventory ·"):
                 dataset.frame.loc[dataset.frame["原料"].eq("盐"), "原料"] = "猪肉"
-            if dataset.source.startswith("finished-goods-inventory ·"):
-                other = dataset.frame.assign(成品批次ID=lambda frame: frame["成品批次ID"] + "-B",
-                                            产品ID="B", 产品="演示产品B")
-                other["产品（单位）"] = other["数量单位"].map(lambda unit: f"演示产品B（{unit}）")
-                dataset.frame = pd.concat([dataset.frame, other], ignore_index=True)
         datasets.append(Dataset(pd.DataFrame([
             {"日期": day, "原料": "猪肉", "入库数量": quantity, "单位": "kg"} for day, quantity in ROWS
         ]), "purchase · 已确认原料入库"))
@@ -928,10 +930,27 @@ async def test_current_stock_cache_isolates_factory_actor_role_and_language(harn
     assert harness["model_calls"] == 5
 
 
-async def test_current_stock_subject_does_not_widen_or_reload(harness):
-    stock = await ask("今天演示产品A库存多少")
-    assert stock["analysisSubject"] and "17,000kg" not in stock["answer"]
+@pytest.mark.parametrize("question", ["今天演示产品A库存多少", "现在演示产品A库存多少"])
+async def test_current_stock_subject_does_not_widen_or_reload(harness, question):
+    harness["second_product"] = True
+    stock = await ask(question)
+    assert stock["status"] == "answered", stock["answer"]
+    assert stock["analysisSubject"] == next(item["id"] for item in stock["subjects"]
+                                            if item["label"].startswith("演示产品A"))
+    assert "17,000kg" not in stock["answer"]
+    assert "123袋" in stock["answer"] and "456盒" in stock["answer"]
+    assert {(fact["unit"], fact["value"]) for fact in stock["facts"]} == {("袋", "123"), ("盒", "456")}
     assert harness["loads"] == 1
+
+
+async def test_named_stock_followup_scopes_the_snapshot_and_rejects_unknown_product(harness):
+    previous = await ask("今天库存多少")
+    stock = await ask("今天演示产品A库存多少", contextId=previous["contextId"])
+    assert stock["status"] == "answered" and stock["analysisSubject"]
+    assert "123袋" in stock["answer"] and "456盒" in stock["answer"] and "17,000kg" not in stock["answer"]
+    assert harness["loads"] == 2
+    missing = await ask("今天不存在库存多少", contextId=stock["contextId"])
+    assert missing["status"] == "clarification" and not missing["facts"]
 
 
 async def test_current_stock_followup_after_history_reads_once(harness):

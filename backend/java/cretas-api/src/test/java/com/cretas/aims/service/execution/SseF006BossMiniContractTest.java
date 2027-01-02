@@ -416,15 +416,15 @@ class SseF006BossMiniContractTest {
         verifyNoInteractions(mini, cloud, knowledge);
     }
 
-    private void answerWith(String content) throws Exception {
+    private void answerWith(String content, String provider, String model) throws Exception {
         doAnswer(call -> {
             Consumer<F006BossQuestionClient.Metadata> meta = call.getArgument(5);
             Consumer<String> tokens = call.getArgument(6);
-            meta.accept(new F006BossQuestionClient.Metadata("mac-mini", "qwen3.8:27b",
+            meta.accept(new F006BossQuestionClient.Metadata(provider, model,
                     call.getArgument(4), CORRELATION));
             tokens.accept(content.substring(0, content.length() / 2));
             tokens.accept(content.substring(content.length() / 2));
-            return new F006BossQuestionClient.Answer(content, "mac-mini", "qwen3.8:27b",
+            return new F006BossQuestionClient.Answer(content, provider, model,
                     "stop", CORRELATION, new F006BossQuestionClient.Usage(1, 1, 2));
         }).when(mini).stream(anyString(), anyLong(), anyString(), anyString(), anyBoolean(), any(), any(), any());
     }
@@ -436,13 +436,15 @@ class SseF006BossMiniContractTest {
                 .toList();
     }
 
-    @Test
-    void bossQuestionFabricatedNumbersAreBlockedBeforeAnyTokenAndCounted() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"mac-mini", "local_aurora_27b"})
+    void bossQuestionFabricatedNumbersAreBlockedBeforeAnyTokenAndCounted(String provider) throws Exception {
         com.cretas.aims.ai.grounding.ChatBusinessFactGuard guard =
                 (com.cretas.aims.ai.grounding.ChatBusinessFactGuard)
                         ReflectionTestUtils.getField(service, "chatBusinessFactGuard");
         assertThat(mini.shouldRoute("F006", 77L, "factory_super_admin")).as("前提: 走 F006 老板提问通道").isTrue();
-        answerWith("这个月销售额约35万，同比增长 8%，继续保持。");
+        answerWith("这个月销售额约35万，同比增长 8%，继续保持。", provider,
+                "mac-mini".equals(provider) ? "qwen3.8:27b" : "gemma4-26b-a4b-iq3s:latest");
 
         execute("F006", 77L, "factory_super_admin", false);
 
@@ -463,7 +465,7 @@ class SseF006BossMiniContractTest {
         com.cretas.aims.ai.grounding.ChatBusinessFactGuard guard =
                 (com.cretas.aims.ai.grounding.ChatBusinessFactGuard)
                         ReflectionTestUtils.getField(service, "chatBusinessFactGuard");
-        answerWith("冷库建议控制在 0-4℃，HACCP 有 7 个原则。");
+        answerWith("冷库建议控制在 0-4℃，HACCP 有 7 个原则。", "mac-mini", "qwen3.8:27b");
 
         execute("F006", 77L, "factory_super_admin", false);
 

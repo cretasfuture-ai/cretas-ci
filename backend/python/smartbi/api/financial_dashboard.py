@@ -302,8 +302,16 @@ async def factory_recommendations(request: FactoryRecommendationRequest, http_re
         except Exception:
             logger.exception("Factory chart source verification failed")
             raise HTTPException(503, "暂时无法核实本厂分析数据来源") from None
+        # A product may only exist in the snapshot. Discover it in the same read
+        # as today's rows, without publishing balances before subject validation.
+        source_request = request
+        if (stock_ask and not request.include_current_stock and not blacklake_catalogue
+                and native_period.is_today(request.start_date, request.end_date)
+                and native_period.stock_balance_candidate(stock_ask.question)):
+            source_request = request.model_copy(update={'include_current_stock': True})
         load_key = (factory_id, role, request.start_date, request.end_date, request.year, request.period_type,
-                    request.start_month, request.end_month, request.include_current_stock,
+                    request.start_month, request.end_month,
+                    request.period_type == 'all' or source_request.include_current_stock,
                     request.analysis_subject if stock_ask and conversation.is_joint_intent(stock_ask.question) else None)
         loaded = getattr(http_request.state, 'native_stock_load', None) if stock_ask else None
         if blacklake_catalogue:
@@ -311,7 +319,7 @@ async def factory_recommendations(request: FactoryRecommendationRequest, http_re
         elif loaded and loaded[0] == load_key:
             datasets, errors, extra_gaps = [list(items) for items in loaded[1]]
         else:
-            datasets, errors, extra_gaps = await sources.load(factory_id, request, can_price, auth_request=http_request)
+            datasets, errors, extra_gaps = await sources.load(factory_id, source_request, can_price, auth_request=http_request)
             from smartbi.services.factory_charts.finance_auth import factory_finance_access
             finance_access = await factory_finance_access(http_request, factory_id)
             extra_data, extra_errors, more_gaps = await finance_sources.load(
@@ -321,7 +329,7 @@ async def factory_recommendations(request: FactoryRecommendationRequest, http_re
             errors.extend(extra_errors)
             extra_gaps.extend(more_gaps)
             for loader in (operational_sources.load, captured_sources.load, trusted_business_sources.load):
-                more_data, more_errors, source_gaps = await loader(factory_id, request, can_price)
+                more_data, more_errors, source_gaps = await loader(factory_id, source_request, can_price)
                 datasets.extend(more_data)
                 errors.extend(more_errors)
                 extra_gaps.extend(source_gaps)
@@ -830,10 +838,15 @@ def _business_period(request, http_request, base, data, mode, subject, error):
 
     quote = mode.get('periodText')
     question = request.question
+    named_balance = False
     if subject and not error and mode.get('subjectText'):
         question = question.replace(mode['subjectText'], ' ')
+        if native_period.stock_balance_candidate(request.question):
+            named_balance = native_period.stock_question(_stock_scope_question(question))
+    http_request.state.named_stock_balance = named_balance
     natural, conflict = _natural_analysis_period(
-        request, question, base, 'business', _exact_day_ranges(http_request, 'business', data))
+        request, question, base, 'business', _exact_day_ranges(http_request, 'business', data),
+        named_balance=named_balance)
     bounds = None
     if not conflict and (native_period.calendar_spans(question) or native_period.has_token(question, 'business')):
         bounds = native_period.window_of(natural) or sources.dates(SimpleNamespace(**natural))
@@ -930,10 +943,12 @@ def _stock_scope_question(question: str) -> str:
     }.get(native_period._stock_sentence(question), question)
 
 
-def _natural_analysis_period(request, question, base_scope, source, exact_ranges):
+def _natural_analysis_period(request, question, base_scope, source, exact_ranges, *, named_balance=False):
     period_query = _stock_scope_question(request.question) if source == 'business' else request.question
     if question == request.question:
         question = period_query
+    elif named_balance:
+        question = _stock_scope_question(question)
     window_scope, error = native_period.resolve(question, base_scope, source=source, exact_ranges=exact_ranges)
     scope = window_scope
     if not error:
@@ -941,7 +956,7 @@ def _natural_analysis_period(request, question, base_scope, source, exact_ranges
             native_period.strip(question, source, exact_ranges=exact_ranges), window_scope)
     if not error:
         scope, error = native_period.finish(question, window_scope, scope, source)
-    if not native_period.requests_stock_snapshot(period_query):
+    if not named_balance and not native_period.requests_stock_snapshot(period_query):
         scope.pop(native_period.STOCK_KEY, None)
     hard_explicit = (request.period_type in {'year', 'month_range'} or
                      (request.period_type is None and any(value is not None for value in (
@@ -1288,7 +1303,7 @@ async def _factory_analysis_turn(request: FactoryAnalysisRequest, http_request: 
                 defer_bare_subject=configured_blacklake,
                 year=request.year, period_type=request.period_type,
                 start_month=request.start_month, end_month=request.end_month)
-    if not allow_stock:
+    if not allow_stock and not getattr(http_request.state, 'named_stock_balance', False):
         scope.pop(native_period.STOCK_KEY, None)
     if period_error:
         conversation.touch_context(context, request.question, [], unresolved_product=context.unresolved_product,
@@ -1590,7 +1605,9 @@ async def _render_scoped_analysis(request: FactoryAnalysisRequest, http_request:
                                   recommendations=[], catalog=catalog, facts=[], limitations=[subject_error],
                                   context_id=context.context_id, subjects=subjects,
                                   follow_up_questions=factory_analysis_prompts(locale, 'product', 'cancel'))
-    stock_question = (context.source == 'business' and native_period.stock_question(_stock_scope_question(request.question))
+    stock_question = (context.source == 'business'
+                      and (getattr(http_request.state, 'named_stock_balance', False)
+                           or native_period.stock_question(_stock_scope_question(request.question)))
                       and conversation._joint_axes(request.question) <= {'production', 'inventory'})
     current_stock_scope = 'currentStock' in recommendation_data or (
         effective_scope.get(native_period.STOCK_KEY)

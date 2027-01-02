@@ -19,6 +19,8 @@ import com.cretas.aims.service.ReportService;
 import com.cretas.aims.utils.JwtUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -97,9 +99,47 @@ class WeekFilterEntryContractTest {
         verify(tasks, times(inputs.size())).list(anyString(), any(), any(), any(), any());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"前10名客户", "库存低于30", "前20条", "TOP 5 产品", "有42个工序任务吗",
+            "批次A12", "本周前10名", "ROW41", "W50A", "W0", "W54", "week 410", "150周", "近一周"})
+    void ordinaryNumbersDoNotStartAWeekProbe(String input) throws Exception {
+        var data = execute(analysis, input, Map.of());
+        assertThat(data.path("status").asText()).as(data.toString()).isEqualTo("SUCCESS");
+        verify(tasks).list(anyString(), any(), any(), any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"W50", "W41", "week 41", "第50周", "第 50 周", "50周", "2026-W50",
+            "settimana 50", "w01", "W53", "2026W50", "Ｗ５０"})
+    void explicitWeekStartsOneProbeAndBlocksAnUnfilteredRead(String week) throws Exception {
+        refuse(analysis, week + " 计划达成率多少", "week", week);
+        verifyNoInteractions(tasks);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"前20条", "W41"})
+    void modelFilledReadPreservesDeclaredWeekAndOnlyAddsAnExplicitProbe(String input) {
+        var h = new IntentRetest1124EntryContractTest().harness();
+        ReflectionTestUtils.setField(h.toolDispatch, "dashScopeClient", h.llm);
+        var declared = spy(analysis);
+        var field = Map.of("type", "integer", "minimum", 1, "maximum", 53);
+        when(declared.getParametersSchema()).thenReturn(Map.of("type", "object", "properties", Map.of("week", field)));
+        for (ToolExecutor tool : List.of(analysis, declared)) {
+            h.toolDispatch.unsupportedConditionsForModelFilledRead(h.actor().factoryId(), input, tool, Map.of());
+        }
+        var calls = org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(h.llm, times(2)).chatWithTools(anyString(), eq(input), calls.capture(), any());
+        var schemas = calls.getAllValues().stream()
+                .map(tools -> (Tool) tools.getFirst())
+                .map(tool -> (Map<?, ?>) tool.getFunction().getParameters().get("properties"))
+                .toList();
+        assertThat(schemas.getFirst().containsKey("week")).isEqualTo(input.equals("W41"));
+        assertThat(schemas.getLast().get("week")).isEqualTo(field);
+    }
+
     @Test void overlappingBatchNumberIsNotAWeek() throws Exception {
         // A week-only probe must never smuggle a business argument into the query.
-        var data = execute(analysis, "有42个工序任务吗", Map.of("productionRunId", "42"));
+        var data = execute(analysis, "W42 有42个工序任务吗", Map.of("productionRunId", "42"));
         assertThat(data.path("status").asText()).as(data.toString()).isEqualTo("SUCCESS");
         assertThat(data.toString()).doesNotContain("unsupportedReadFilter");
         verify(tasks).list(anyString(), any(), any(), any(), any());

@@ -6,7 +6,6 @@ from typing import ClassVar
 from smartbi.capability.contract import RequiresSpec
 
 from ..compute.base import ComputeBackend
-from ..action_rec_formatter import format_action_rec
 from ..schema import DataSchema
 from .base import AnalysisTemplate, TemplateResult
 from .registry import register
@@ -44,28 +43,10 @@ class AnomalyDetection(AnalysisTemplate):
         stats = backend.mean_std(measure)
         outliers = backend.outliers(measure, sigma=self.SIGMA)
 
-        # Spec §4.3: drive anomaly count to root-cause review action
-        if len(outliers) == 0:
-            action_rec = format_action_rec(
-                object_target=f"{measure} 数据 (μ={stats['mean']:,.2f},σ={stats['std']:,.2f})",
-                benefit_range="无明显异常,可保持现有运营节奏 + 持续监控",
-                prerequisite="持续上传周报 / 月报跟踪指标稳定性",
-                timeline="本月内",
-            )
-        elif len(outliers) >= 5:
-            action_rec = format_action_rec(
-                object_target=f"{measure} ±{self.SIGMA}σ 外 {len(outliers)} 条异常",
-                benefit_range="排查异常根因 + 修订 SOP 可降低再次发生 30-50%",
-                prerequisite="按异常时段 / 维度逐条复盘 + 召开根因分析会",
-                timeline="本周内",
-            )
-        else:
-            action_rec = format_action_rec(
-                object_target=f"{measure} 异常 {len(outliers)} 条 (Min {stats['min']:,.2f} / Max {stats['max']:,.2f})",
-                benefit_range="逐条复盘异常可缩小未来波动 10-20%",
-                prerequisite="对标日均 + 同期月份 + 运营事件日历交叉验证",
-                timeline="本周内",
-            )
+        action_rec = (
+            f"建议逐条核对这 {len(outliers)} 条记录的原始值和计量单位，确认是否存在录入错误或重复记录。"
+            if outliers else "建议核对原始记录是否完整，后续按相同口径跟踪该指标。"
+        )
         return TemplateResult(
             code=self.code, title=self.title,
             data={"measure": measure, "outliers": outliers, "stats": stats, "sigma": self.SIGMA},
@@ -78,8 +59,8 @@ class AnomalyDetection(AnalysisTemplate):
                 "max": stats["max"],
             },
             insight_text=(
-                f"{measure} 均值 {stats['mean']:,.2f},标准差 {stats['std']:,.2f};"
-                f"±{self.SIGMA}σ 外异常 {len(outliers)} 条 "
-                f"(区间 {stats['min']:,.2f} ~ {stats['max']:,.2f})。 {action_rec}"
+                f"{measure} 均值 {stats['mean']:,.2f}，标准差 {stats['std']:,.2f}，"
+                f"实测范围 {stats['min']:,.2f} 至 {stats['max']:,.2f}。"
+                f"本次列出均值 ±{self.SIGMA}σ 范围外的记录 {len(outliers)} 条。{action_rec}"
             ),
         )

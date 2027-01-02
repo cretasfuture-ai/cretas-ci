@@ -3,7 +3,31 @@
 工厂 AI 意图识别第②层的候选重排：**向量 Top-50 → 本服务 → 前 10 个交给决策模型**，
 取代原来每次约 7k token 的 LLM 粗选（编排器接入见 `backend/python/ai/matcher/rerank.py`，PR #901）。
 
-## 现状（2026-11-15 起）
+## Windows Stage 的紧凑推理
+
+Stage 默认向本地重排进程传入 `RERANK_PACKED_XLMR=1`。回退时在启动 Stage 的 PowerShell 里设置
+`$env:CRETAS_STAGE_RERANK_PACKED='0'`，重新启动 Stage 即可。单独启动服务时默认沿用 CrossEncoder。
+此处不涉及生产站点切换，不改模型权重、候选池、分类阈值或鉴权。
+
+CUDA FP16 的 XLM-R 单分数分类器在 Sentence Transformers 5.2 和 6.1 下支持此路径。
+保留原位置编码和每个文本对独立的注意力掩码，仅压缩 Q/K/V 投影、注意力输出投影和前馈层的行。
+至少保留 2048 行以减少小矩阵半精度累积误差。只对 20–64 个候选且可省至少 20% 计算行的请求使用。
+启动时分数绝对偏差必须小于 0.002，成功时日志包含 `Packed XLM-R reranking enabled after parity check`。
+每批先用固定的模型权重样本检查三种投影矩阵在原行数和压缩行数下的计算结果，任一抽样值有差异就走原路径。
+该检查用于发现 GPU 累加顺序变化，不能保证未测输入的分数完全相同。自检不通过、设备或模型不适用、批次不符合条件时也走原路径。
+
+在无 `.env` 的隔离工作树，从仓库根目录执行下列检查。微基准使用本地模型目录和脱敏 JSON 数组，
+每项含一个 `query` 字符串和 50 个 `documents` 字符串，候选按检索原序提供。按交替次序比较
+相同请求的两种处理路径，计时覆盖分词至打分，不含网络、检索和后续大模型决策。
+比较 Top-10 时保留原序解决同分。分数偏差或排序超限返回 1，缺少可测批次返回 2。
+
+```powershell
+python -m pytest -q backend/python/tests/test_stage_packed_xlmr.py
+pwsh -NoProfile -File scripts/stage/test-local-models.ps1
+python scripts/rerank-service/benchmark_packed.py "$ModelDirectory" "$PoolsJson"
+```
+
+## 站点部署记录（2026-11-15，当前路由以服务配置为准）
 
 两个站点跑同一份微调权重、同一个 HTTP 接口，47 上 `AI_RERANK_URL` 指向哪个就用哪个：
 

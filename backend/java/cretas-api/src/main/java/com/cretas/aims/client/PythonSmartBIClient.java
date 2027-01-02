@@ -2911,6 +2911,111 @@ public class PythonSmartBIClient {
         }
     }
 
+    private static final long MAX_PPT_RESPONSE_BYTES = 64L * 1024L * 1024L;
+    private static final Pattern UTF8_FILENAME_PATTERN =
+            Pattern.compile("filename\\*\\s*=\\s*UTF-8''([^;]+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ASCII_FILENAME_PATTERN =
+            Pattern.compile("filename\\s*=\\s*\"([^\"]+)\"", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * 调用财务看板 PPT 导出接口，安全读取二进制 PPTX 响应或 JSON 错误响应。
+     * OkHttp 拦截器 {@link RequestLocaleContext#forwardToPython} 会自动透传 Accept-Language。
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> exportFinancialDashboardPpt(
+            Map<String, Object> request, String factoryId) {
+        if (!config.isEnabled()) {
+            log.debug("Python SmartBI 服务未启用，跳过财务看板 PPT 导出");
+            return null;
+        }
+        final String trustedFactoryId;
+        try {
+            trustedFactoryId = requireFactoryId(factoryId);
+        } catch (IOException invalidFactory) {
+            return null;
+        }
+        HttpUrl url = serviceBaseUrl.newBuilder()
+                .addPathSegments("api/smartbi/financial-dashboard")
+                .addPathSegment("export-ppt")
+                .build();
+        log.info("调用财务看板 PPT 导出: url={}, keys={}", url, request.keySet());
+        try {
+            Request httpRequest = new Request.Builder()
+                    .url(url)
+                    .header("X-Factory-Id", trustedFactoryId)
+                    .post(RequestBody.create(JSON, objectMapper.writeValueAsString(request)))
+                    .build();
+            try (Response response = httpClient.newCall(httpRequest).execute()) {
+                if (!response.isSuccessful()) {
+                    inspectErrorBodyBounded(response.body());
+                    log.warn("财务看板 PPT 导出失败: status={}", response.code());
+                    return null;
+                }
+                ResponseBody body = response.body();
+                if (body == null) {
+                    return null;
+                }
+                MediaType ct = body.contentType();
+                if (ct != null && "application".equalsIgnoreCase(ct.type())
+                        && ct.subtype().toLowerCase(java.util.Locale.ROOT).contains("json")) {
+                    return readJsonBody(body, Map.class);
+                }
+                BoundedInputStream in = boundedStream(body, MAX_PPT_RESPONSE_BYTES);
+                byte[] bytes;
+                try {
+                    bytes = in.readAllBytes();
+                } finally {
+                    in.closeDelegate();
+                }
+                if (bytes.length < 2 || bytes[0] != 'P' || bytes[1] != 'K') {
+                    log.warn("财务看板 PPT 导出返回了非 PPTX 二进制内容: size={}", bytes.length);
+                    return null;
+                }
+                String filename = extractContentDispositionFilename(response.header("Content-Disposition"));
+                Map<String, Object> result = new LinkedHashMap<>();
+                result.put("success", true);
+                result.put("filename", filename);
+                result.put("contentType", ct != null
+                        ? ct.toString()
+                        : "application/vnd.openxmlformats-officedocument.presentationml.presentation");
+                result.put("sizeBytes", bytes.length);
+                result.put("pptxBase64", java.util.Base64.getEncoder().encodeToString(bytes));
+                return result;
+            }
+        } catch (IOException e) {
+            log.error("财务看板 PPT 导出失败: error={}", e.getMessage());
+            return null;
+        }
+    }
+
+    private static String extractContentDispositionFilename(String header) {
+        if (header != null && !header.isBlank()) {
+            java.util.regex.Matcher utf8Matcher = UTF8_FILENAME_PATTERN.matcher(header);
+            if (utf8Matcher.find()) {
+                String encoded = utf8Matcher.group(1).trim();
+                if (encoded.startsWith("\"") && encoded.endsWith("\"") && encoded.length() >= 2) {
+                    encoded = encoded.substring(1, encoded.length() - 1);
+                }
+                try {
+                    String decoded = java.net.URLDecoder.decode(encoded, StandardCharsets.UTF_8);
+                    if (!decoded.isBlank()) {
+                        return decoded;
+                    }
+                } catch (IllegalArgumentException ignored) {
+                    // Fall through to plain filename or default.
+                }
+            }
+            java.util.regex.Matcher plainMatcher = ASCII_FILENAME_PATTERN.matcher(header);
+            if (plainMatcher.find()) {
+                String plain = plainMatcher.group(1).trim();
+                if (!plain.isBlank()) {
+                    return plain;
+                }
+            }
+        }
+        return "report.pptx";
+    }
+
     /**
      * 调用 QHJ 收入管理报表 Python 服务
      *

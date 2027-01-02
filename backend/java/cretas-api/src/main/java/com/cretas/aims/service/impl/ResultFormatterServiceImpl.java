@@ -1358,7 +1358,10 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
     }
 
     private String formatFinanceReport(Map<String, Object> data, String periodLabel) {
-        StringBuilder sb = new StringBuilder("财务报告");
+        String language = RequestLocaleContext.currentLanguage();
+        boolean foreign = AiOutputLanguage.foreign(language);
+        StringBuilder sb = new StringBuilder(foreign
+                ? OutputMessages.render("ai-output", language, "finance.title") : "财务报告");
         if (!periodLabel.isEmpty()) sb.append(" (").append(periodLabel).append(")");
         sb.append("\n");
         boolean hasMetrics = false;
@@ -1372,24 +1375,55 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         BigDecimal otherCost = getBigDecimal(data, "otherCost");
 
         if (totalRevenue != null) {
-            sb.append("总收入: ¥").append(AMOUNT_FORMATTER.format(totalRevenue));
+            String formatted = AMOUNT_FORMATTER.format(totalRevenue);
+            sb.append(foreign
+                    ? OutputMessages.render("ai-output", language, "finance.totalRevenue", formatted)
+                    : "总收入: ¥" + formatted);
             hasMetrics = true;
         }
         if (totalProfit != null) {
             if (hasMetrics) sb.append(" | ");
-            sb.append("净利润: ¥").append(AMOUNT_FORMATTER.format(totalProfit));
+            String formatted = AMOUNT_FORMATTER.format(totalProfit);
+            sb.append(foreign
+                    ? OutputMessages.render("ai-output", language, "finance.netProfit", formatted)
+                    : "净利润: ¥" + formatted);
             hasMetrics = true;
         }
         if (profitMargin != null) {
-            sb.append(" | 利润率: ").append(String.format("%.2f%%", profitMargin));
+            String formatted = String.format("%.2f%%", profitMargin);
+            sb.append(" | ").append(foreign
+                    ? OutputMessages.render("ai-output", language, "finance.profitMargin", formatted)
+                    : "利润率: " + formatted);
             hasMetrics = true;
         }
         if (materialCost != null || laborCost != null || equipmentCost != null) {
-            sb.append("\n成本构成:");
-            if (materialCost != null) sb.append(" 材料¥").append(AMOUNT_FORMATTER.format(materialCost));
-            if (laborCost != null) sb.append(" | 人工¥").append(AMOUNT_FORMATTER.format(laborCost));
-            if (equipmentCost != null) sb.append(" | 设备¥").append(AMOUNT_FORMATTER.format(equipmentCost));
-            if (otherCost != null) sb.append(" | 其他¥").append(AMOUNT_FORMATTER.format(otherCost));
+            sb.append("\n").append(foreign
+                    ? OutputMessages.render("ai-output", language, "finance.costBreakdown")
+                    : "成本构成:");
+            if (materialCost != null) {
+                String formatted = AMOUNT_FORMATTER.format(materialCost);
+                sb.append(" ").append(foreign
+                        ? OutputMessages.render("ai-output", language, "finance.material", formatted)
+                        : "材料¥" + formatted);
+            }
+            if (laborCost != null) {
+                String formatted = AMOUNT_FORMATTER.format(laborCost);
+                sb.append(" | ").append(foreign
+                        ? OutputMessages.render("ai-output", language, "finance.labor", formatted)
+                        : "人工¥" + formatted);
+            }
+            if (equipmentCost != null) {
+                String formatted = AMOUNT_FORMATTER.format(equipmentCost);
+                sb.append(" | ").append(foreign
+                        ? OutputMessages.render("ai-output", language, "finance.equipment", formatted)
+                        : "设备¥" + formatted);
+            }
+            if (otherCost != null) {
+                String formatted = AMOUNT_FORMATTER.format(otherCost);
+                sb.append(" | ").append(foreign
+                        ? OutputMessages.render("ai-output", language, "finance.other", formatted)
+                        : "其他¥" + formatted);
+            }
             hasMetrics = true;
         }
 

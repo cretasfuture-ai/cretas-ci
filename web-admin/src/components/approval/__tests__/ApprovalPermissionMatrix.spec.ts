@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import ElementPlus from 'element-plus';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import ApprovalPermissionMatrix from '../ApprovalPermissionMatrix.vue';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), setGrant: vi.fn(), confirm: vi.fn(), message: vi.fn() }));
@@ -50,7 +51,7 @@ describe('谁能审批 (纪律排查: 审批人按权限)', () => {
   });
 
   it('按岗位 × 审批类型显示; 超管恒有不可改; 本厂改过的显示为授给 / 不授给', async () => {
-    const wrapper = mount(ApprovalPermissionMatrix, { props: { factoryId: 'F006' }, global: { plugins: [ElementPlus] } });
+    const wrapper = mount(ApprovalPermissionMatrix, { props: { factoryId: 'F006' }, global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
     await flushPromises();
     expect(wrapper.text()).toContain('报工撤回审批');
     expect(wrapper.text()).toContain('超管恒有');
@@ -62,7 +63,7 @@ describe('谁能审批 (纪律排查: 审批人按权限)', () => {
   });
 
   it('授给 / 不授给 / 恢复默认 写的是本厂覆盖; 授给一线岗位先确认, 取消就不写', async () => {
-    const wrapper = mount(ApprovalPermissionMatrix, { props: { factoryId: 'F006' }, global: { plugins: [ElementPlus] } });
+    const wrapper = mount(ApprovalPermissionMatrix, { props: { factoryId: 'F006' }, global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
     await flushPromises();
     const vm = wrapper.vm as unknown as Vm;
 
@@ -88,7 +89,7 @@ describe('谁能审批 (纪律排查: 审批人按权限)', () => {
       approvals: [...view.approvals, { code: 'approval_stocktake', label: '盘点差异审批' }],
       grants: { ...view.grants, approval_stocktake: { production_manager: { granted: false, source: 'DEFAULT' } } },
     });
-    const wrapper = mount(ApprovalPermissionMatrix, { props: { factoryId: 'F006' }, global: { plugins: [ElementPlus] } });
+    const wrapper = mount(ApprovalPermissionMatrix, { props: { factoryId: 'F006' }, global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
     await flushPromises();
     expect(wrapper.find('[data-testid="approval-permission-oa-note"]').text()).toContain('审批流');
     const vm = wrapper.vm as unknown as Vm;

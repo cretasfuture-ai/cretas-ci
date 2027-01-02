@@ -14,6 +14,15 @@ import {
   type SystemUnitCategory,
 } from '@/api/systemUnits';
 import { handleCatchError } from '@/utils/errorToast';
+import {
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatOption,
+  CompatSelect,
+} from '@/components/compat';
 
 const { t: localize } = useT();
 
@@ -196,53 +205,52 @@ onMounted((): void => { void loadUnits(); });
 
 <template>
   <div class="unit-select">
-    <el-select
+    <CompatSelect
       :model-value="selectedModelValue"
       :placeholder="placeholder ?? localize('common.unitselect.text_164cb209d751')"
       :clearable="clearable"
       :disabled="disabled"
       :loading="loading"
-      :append-to="appendTo"
       filterable
       :filter-method="filterUnits"
       style="width: 100%"
       @change="selectValue"
     >
-      <el-option
+      <CompatOption
         v-if="canCreate"
         :key="CREATE_VALUE"
         class="create-unit-option"
         :label="localize('common.unitselect.text_765bb9ec4fd0', { name: query.trim() })"
         :value="CREATE_VALUE"
       />
-      <el-option
+      <CompatOption
         v-for="unit in filteredUnits"
         :key="unit.unitCode"
         :label="showSymbol && unit.unitSymbol && unit.unitSymbol !== unit.unitName ? `${unit.unitName}（${unit.unitSymbol}）` : unit.unitName"
         :value="unit.unitCode"
       />
-    </el-select>
+    </CompatSelect>
 
-    <el-dialog v-model="dialogVisible" :title="localize('common.unitselect.title_0cc735d0cc33')" width="440px" append-to-body :close-on-click-modal="false">
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="86px">
-        <el-form-item :label="localize('common.unitselect.label_21e4f26a7c46')" prop="unitName">
-          <el-input v-model="form.unitName" maxlength="100" />
-        </el-form-item>
-        <el-form-item :label="localize('common.unitselect.label_9f93ed956a2a')">
-          <el-input v-model="form.unitSymbol" maxlength="20" :placeholder="localize('common.unitselect.placeholder_fd9fe0f2d43e')" />
-        </el-form-item>
-        <el-form-item :label="localize('common.unitselect.label_71525b7fd81a')" prop="category">
-          <el-select v-model="form.category" style="width: 100%">
-            <el-option v-for="item in categoryOptions" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </el-form-item>
+    <CompatDialog v-model="dialogVisible" :title="localize('common.unitselect.title_0cc735d0cc33')" width="440px" append-to-body :close-on-click-modal="false">
+      <CompatForm ref="formRef" :model="form" :rules="rules" label-width="86px">
+        <CompatFormItem :label="localize('common.unitselect.label_21e4f26a7c46')" prop="unitName">
+          <CompatInput v-model="form.unitName" maxlength="100" />
+        </CompatFormItem>
+        <CompatFormItem :label="localize('common.unitselect.label_9f93ed956a2a')">
+          <CompatInput v-model="form.unitSymbol" maxlength="20" :placeholder="localize('common.unitselect.placeholder_fd9fe0f2d43e')" />
+        </CompatFormItem>
+        <CompatFormItem :label="localize('common.unitselect.label_71525b7fd81a')" prop="category">
+          <CompatSelect v-model="form.category" style="width: 100%">
+            <CompatOption v-for="item in categoryOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </CompatSelect>
+        </CompatFormItem>
         <div class="unit-dialog-tip">{{ localize('common.unitselect.text_9c5050f9d618') }}</div>
-      </el-form>
+      </CompatForm>
       <template #footer>
-        <el-button @click="dialogVisible = false">{{ localize('common.unitselect.text_2cd0f3be8738') }}</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitUnit">{{ localize('common.unitselect.text_eee33291914b') }}</el-button>
+        <CompatButton @click="dialogVisible = false">{{ localize('common.unitselect.text_2cd0f3be8738') }}</CompatButton>
+        <CompatButton type="primary" :loading="submitting" @click="submitUnit">{{ localize('common.unitselect.text_eee33291914b') }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 

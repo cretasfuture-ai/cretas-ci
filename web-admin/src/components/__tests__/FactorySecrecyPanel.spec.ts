@@ -43,9 +43,9 @@ function mountPanel() {
   return shallowMount(FactorySecrecyPanel, {
     props: { factoryId: 'F006' },
     global: { stubs: {
-      'el-alert': true, 'el-button': true, 'el-empty': true, 'el-input': true, 'el-skeleton': true,
-      'el-switch': true, 'el-tag': true, 'el-radio-group': true, 'el-radio-button': true,
-      'el-table': true, 'el-table-column': true,
+      CompatAlert: true, CompatButton: true, CompatEmpty: true, CompatInput: true, CompatSkeleton: true,
+      CompatSwitch: true, CompatTag: true, CompatRadioGroup: true, CompatRadioButton: true,
+      CompatTable: true, CompatTableColumn: true,
     } },
   });
 }
@@ -74,7 +74,7 @@ describe('FactorySecrecyPanel (平台「工厂管理 → 保密设置」)', () =
     expect(wrapper.find('[data-testid="secrecy-item-PLATFORM_RECIPE_BLOCK"]').text()).toContain('开启时，平台人员不能自己查看、编辑配方和成本');
     expect(wrapper.find('[data-testid="secrecy-item-PLATFORM_RECIPE_BLOCK"]').text()).toContain('这一项不影响平台授权的 AI 分析入口');
     // f 是三态
-    expect(wrapper.find('[data-testid="secrecy-item-AI_SECRECY_AUDIT"] el-radio-group-stub').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="secrecy-item-AI_SECRECY_AUDIT"] compat-radio-group-stub').exists()).toBe(true);
   });
 
   it('refuses to change a reason-required item without a reason and sends nothing', async () => {

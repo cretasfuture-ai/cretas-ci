@@ -18,6 +18,18 @@ import { useT } from '@/i18n-pilot/useT';
 import { ref, watch, computed } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { listOperationLogs, type OperationLog } from '@/api/auditLog';
+import {
+  CompatButton,
+  CompatCollapse,
+  CompatCollapseItem,
+  CompatDrawer,
+  CompatEmpty,
+  CompatPagination,
+  CompatTag,
+  CompatText,
+  CompatTimeline,
+  CompatTimelineItem,
+} from '@/components/compat';
 
 const { t: localize } = useT();
 
@@ -161,7 +173,7 @@ function prettyJson(v: unknown): string {
 </script>
 
 <template>
-  <el-drawer
+  <CompatDrawer
     v-model="drawerVisible"
     :title="header"
     direction="rtl"
@@ -169,12 +181,12 @@ function prettyJson(v: unknown): string {
     destroy-on-close
   >
     <div v-loading="loading" class="audit-drawer-body">
-      <el-empty
+      <CompatEmpty
         v-if="!loading && logs.length === 0"
         :description="localize('common.auditlogdrawer.description_68c16d82a9bf')"
       />
-      <el-timeline v-else>
-        <el-timeline-item
+      <CompatTimeline v-else>
+        <CompatTimelineItem
           v-for="log in logs"
           :key="log.id"
           :timestamp="formatTime(log.createdAt)"
@@ -182,44 +194,44 @@ function prettyJson(v: unknown): string {
           :type="log.success ? 'primary' : 'danger'"
         >
           <div class="audit-entry-header">
-            <el-tag :type="actionTagType(log.action)" size="small" effect="plain">
+            <CompatTag :type="actionTagType(log.action)" size="small" effect="plain">
               {{ actionLabel(log.action) }}
-            </el-tag>
+            </CompatTag>
             <span class="audit-entry-user">{{ log.username || localize('common.auditlogdrawer.text_5b50d7c4b595') }}</span>
             <span v-if="log.ipAddress" class="audit-entry-meta">IP {{ log.ipAddress }}</span>
             <span v-if="log.elapsedMs != null" class="audit-entry-meta">{{ localize('common.auditlogdrawer.text_d791c3c7f186', { time: log.elapsedMs }) }}</span>
-            <el-tag v-if="!log.success" type="danger" size="small">{{ localize('common.auditlogdrawer.text_28384d7afd2e') }}</el-tag>
+            <CompatTag v-if="!log.success" type="danger" size="small">{{ localize('common.auditlogdrawer.text_28384d7afd2e') }}</CompatTag>
           </div>
           <div v-if="log.summary" class="audit-entry-summary">{{ log.summary }}</div>
           <div v-if="log.errorMessage" class="audit-entry-error">
-            <el-text type="danger" size="small">{{ localize('common.auditlogdrawer.text_32339ecc684f', { message: log.errorMessage }) }}</el-text>
+            <CompatText type="danger" size="small">{{ localize('common.auditlogdrawer.text_32339ecc684f', { message: log.errorMessage }) }}</CompatText>
           </div>
           <div class="audit-entry-actions">
-            <el-button
+            <CompatButton
               type="primary"
               link
               size="small"
               @click="toggleExpand(log.id)"
-            >{{ isExpanded(log.id) ? localize('common.auditlogdrawer.text_0ae7312510f4') : localize('common.auditlogdrawer.text_a1de55a134c4') }}</el-button>
+            >{{ isExpanded(log.id) ? localize('common.auditlogdrawer.text_0ae7312510f4') : localize('common.auditlogdrawer.text_a1de55a134c4') }}</CompatButton>
           </div>
           <div v-if="isExpanded(log.id)" class="audit-entry-detail">
-            <el-collapse>
-              <el-collapse-item v-if="log.diff && log.diff.length" :title="localize('common.auditlogdrawer.title_4f8aab5c69d6')" name="diff">
+            <CompatCollapse>
+              <CompatCollapseItem v-if="log.diff && log.diff.length" :title="localize('common.auditlogdrawer.title_4f8aab5c69d6')" name="diff">
                 <pre class="audit-json">{{ prettyJson(log.diff) }}</pre>
-              </el-collapse-item>
-              <el-collapse-item v-if="log.oldValue" :title="localize('common.auditlogdrawer.title_c04d74ce1437')" name="old">
+              </CompatCollapseItem>
+              <CompatCollapseItem v-if="log.oldValue" :title="localize('common.auditlogdrawer.title_c04d74ce1437')" name="old">
                 <pre class="audit-json">{{ prettyJson(log.oldValue) }}</pre>
-              </el-collapse-item>
-              <el-collapse-item v-if="log.newValue" :title="localize('common.auditlogdrawer.title_7cf4d3c614d3')" name="new">
+              </CompatCollapseItem>
+              <CompatCollapseItem v-if="log.newValue" :title="localize('common.auditlogdrawer.title_7cf4d3c614d3')" name="new">
                 <pre class="audit-json">{{ prettyJson(log.newValue) }}</pre>
-              </el-collapse-item>
-            </el-collapse>
+              </CompatCollapseItem>
+            </CompatCollapse>
           </div>
-        </el-timeline-item>
-      </el-timeline>
+        </CompatTimelineItem>
+      </CompatTimeline>
 
       <div v-if="total > pageSize" class="audit-pagination">
-        <el-pagination
+        <CompatPagination
           background
           layout="prev, pager, next, total"
           :current-page="page + 1"
@@ -229,7 +241,7 @@ function prettyJson(v: unknown): string {
         />
       </div>
     </div>
-  </el-drawer>
+  </CompatDrawer>
 </template>
 
 <style scoped>

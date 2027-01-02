@@ -21,7 +21,28 @@
  * Source row limits are UI bounds, not a proof of cumulative return idempotency.
  */
 import { ref, computed, watch, nextTick } from 'vue';
-import { ElMessage, type FormInstance } from 'element-plus';
+import { ElMessage } from 'element-plus';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatCheckbox,
+  CompatCol,
+  CompatDatePicker,
+  CompatDialog,
+  CompatDivider,
+  CompatForm,
+  CompatFormItem,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatRadio,
+  CompatRadioGroup,
+  CompatRow,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  type CompatFormInstance,
+} from '@/components/compat';
 import {
   createReturnOrder,
   type CreateReturnOrderItemRequest,
@@ -94,7 +115,7 @@ interface DialogRow {
   reason: string;
 }
 
-const formRef = ref<FormInstance>();
+const formRef = ref<CompatFormInstance>();
 const submitting = ref(false);
 const requestId = ref('');
 
@@ -343,7 +364,7 @@ async function handleSubmit(): Promise<void> {
 </script>
 
 <template>
-  <el-dialog
+  <CompatDialog
     :model-value="modelValue"
     :title="t('common.create_return.text_db4dee3f7345', { type: typeLabel })"
     width="820px"
@@ -353,7 +374,7 @@ async function handleSubmit(): Promise<void> {
     @update:model-value="close"
   >
     <!-- 防呆 R2: header shows source + counterparty context. -->
-    <el-alert
+    <CompatAlert
       type="info"
       show-icon
       :closable="false"
@@ -362,7 +383,7 @@ async function handleSubmit(): Promise<void> {
       :description="isPurchaseReturn ? t('common.create_return.text_7f1c354e1656', { menuPath: menuPathLabel }) : t('common.create_return.text_7eda7fce0eb3', { menuPath: menuPathLabel })"
     />
 
-    <el-form
+    <CompatForm
       ref="formRef"
       :model="form"
       :rules="rules"
@@ -374,14 +395,14 @@ async function handleSubmit(): Promise<void> {
            的销售/调拨/生产选择器都查不到它), 采购退货则是从原料仓【扣减】(货离厂退供应商)。
            说「入库总仓」会让用户去成品可用库存里找那批货, 找不到就报「说会退回却没有」。
            ⇒ 两个分支分别说实话, 并且把「不能直接再卖」这一层讲出来。 -->
-      <el-form-item :label="t('common.create_return.text_14692eb1e9db')" required>
-        <el-radio-group v-model="form.withGoods">
-          <el-radio :value="true">
+      <CompatFormItem :label="t('common.create_return.text_14692eb1e9db')" required>
+        <CompatRadioGroup v-model="form.withGoods">
+          <CompatRadio :value="true">
             {{ isPurchaseReturn ? t('common.create_return.text_ca01b1bb3ce1')
               : t('common.create_return.text_c13e37b8acbe') }}
-          </el-radio>
-          <el-radio :value="false">{{ t('common.create_return.refund_without_goods_20261218') }}</el-radio>
-        </el-radio-group>
+          </CompatRadio>
+          <CompatRadio :value="false">{{ t('common.create_return.refund_without_goods_20261218') }}</CompatRadio>
+        </CompatRadioGroup>
         <div class="hint-text">
           <span v-if="form.withGoods && isPurchaseReturn">
             {{ t('common.create_return.text_19356f7b42d4') }}
@@ -391,36 +412,36 @@ async function handleSubmit(): Promise<void> {
           </span>
           <span v-else>{{ t('common.create_return.text_870115c219f0') }}</span>
         </div>
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-row :gutter="16">
-        <el-col :span="12">
-          <el-form-item :label="t('common.create_return.text_2934964f31bf')" prop="returnDate">
-            <el-date-picker
+      <CompatRow :gutter="16">
+        <CompatCol :span="12">
+          <CompatFormItem :label="t('common.create_return.text_2934964f31bf')" prop="returnDate">
+            <CompatDatePicker
               v-model="form.returnDate"
               type="date"
               value-format="YYYY-MM-DD"
               style="width: 100%"
             />
-          </el-form-item>
-        </el-col>
-        <el-col :span="12">
-          <el-form-item :label="t('common.create_return.text_a71b520d3f49')" prop="reasonCategory">
-            <el-select
+          </CompatFormItem>
+        </CompatCol>
+        <CompatCol :span="12">
+          <CompatFormItem :label="t('common.create_return.text_a71b520d3f49')" prop="reasonCategory">
+            <CompatSelect
               v-model="form.reasonCategory"
               :placeholder="t('common.create_return.text_4237a66da960')"
               style="width: 100%"
               @change="onReasonCategoryChange"
             >
-              <el-option v-for="opt in reasonOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-            </el-select>
-          </el-form-item>
-        </el-col>
-      </el-row>
+              <CompatOption v-for="opt in reasonOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+            </CompatSelect>
+          </CompatFormItem>
+        </CompatCol>
+      </CompatRow>
 
       <!-- fool-proof-design Rule 3: 选"其他"才展开自由文本, 其余标准分类不产生无统计价值的自由文本 -->
-      <el-form-item v-if="form.reasonCategory === OTHER_REASON" :label="t('common.create_return.text_2df494d504aa')" prop="reason">
-        <el-input
+      <CompatFormItem v-if="form.reasonCategory === OTHER_REASON" :label="t('common.create_return.text_2df494d504aa')" prop="reason">
+        <CompatInput
           v-model="form.reason"
           type="textarea"
           :rows="2"
@@ -428,21 +449,21 @@ async function handleSubmit(): Promise<void> {
           maxlength="500"
           show-word-limit
         />
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-form-item :label="t('common.create_return.text_daede9881787')" prop="remark">
-        <el-input
+      <CompatFormItem :label="t('common.create_return.text_daede9881787')" prop="remark">
+        <CompatInput
           v-model="form.remark"
           type="textarea"
           :rows="2"
           maxlength="1000"
           show-word-limit
         />
-      </el-form-item>
+      </CompatFormItem>
 
-      <el-divider content-position="left">{{ t('common.create_return.text_4c97d2b42172') }}</el-divider>
+      <CompatDivider content-position="left">{{ t('common.create_return.text_4c97d2b42172') }}</CompatDivider>
 
-      <el-alert
+      <CompatAlert
         v-if="hasUnresolvedSalesUnit"
         type="warning"
         show-icon
@@ -451,43 +472,43 @@ async function handleSubmit(): Promise<void> {
         style="margin-bottom: 12px"
       />
 
-      <el-table
+      <CompatTable
         :data="form.items"
         border
         size="small"
         :empty-text="t('common.create_return.text_ffac956d8c97')"
       >
-        <el-table-column width="50" align="center">
+        <CompatTableColumn width="50" align="center">
           <template #default="{ row }">
-            <el-checkbox v-model="row.selected" />
+            <CompatCheckbox v-model="row.selected" />
           </template>
-        </el-table-column>
-        <el-table-column
+        </CompatTableColumn>
+        <CompatTableColumn
           :label="t('common.create_return.text_7d432cf3863b')"
           min-width="180"
           show-overflow-tooltip
         >
           <template #default="{ row }">{{ row.itemName }}</template>
-        </el-table-column>
-        <el-table-column :label="t('common.create_return.text_95688379f417')" width="125">
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('common.create_return.text_95688379f417')" width="125">
           <template #default="{ row }">
-            <el-select v-if="row.unitOptions.length > 1" v-model="row.selectedUnit" size="small" style="width: 110px" @change="() => onSalesUnitChange(row, row.lastUnit)">
-              <el-option v-for="unit in row.unitOptions" :key="unit" :label="unit" :value="unit" />
-            </el-select>
+            <CompatSelect v-if="row.unitOptions.length > 1" v-model="row.selectedUnit" size="small" style="width: 110px" @change="() => onSalesUnitChange(row, row.lastUnit)">
+              <CompatOption v-for="unit in row.unitOptions" :key="unit" :label="unit" :value="unit" />
+            </CompatSelect>
             <span v-else>{{ row.selectedUnit || t('common.create_return.sales_unit_pending_short_20261218') }}</span>
           </template>
-        </el-table-column>
-        <el-table-column :label="isPurchaseReturn ? t('common.create_return.text_56eb0ea57338') : t('common.create_return.text_e9ecf43da506')" width="110" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn :label="isPurchaseReturn ? t('common.create_return.text_56eb0ea57338') : t('common.create_return.text_e9ecf43da506')" width="110" align="right">
           <template #default="{ row }">{{ row.maxQuantity }}</template>
-        </el-table-column>
-        <el-table-column :label="t('common.create_return.text_81df29c6599f')" width="160">
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('common.create_return.text_81df29c6599f')" width="160">
           <template #default="{ row }">
             <!-- fool-proof-design Rule 1 (block-not-clamp fix): 不绑定 el-input-number 的 :max —
                  ElementPlus InputNumber 会在每次按键时把 modelValue 静默 clamp 回 max (见
                  procurement/receives/list.vue 同款修复的注释), 用户输入 15 会在还没看到红字前就被
                  悄悄吞成 10. 改为只用 :min="0" 硬下限, 超限判断交给 isRowOverflow, 真实触发红框 +
                  红字 + 页面级禁用提交 (canSubmit 已含 !hasOverflow). -->
-            <el-input-number
+            <CompatInputNumber
               v-model="row.quantity"
               :min="0"
               :precision="isPurchaseReturn ? 2 : 3"
@@ -501,10 +522,10 @@ async function handleSubmit(): Promise<void> {
               {{ t('common.create_return.text_00752d9c39c4', { quantity: row.maxQuantity }) }}
             </div>
           </template>
-        </el-table-column>
-        <el-table-column :label="t('common.create_return.text_73ea3bb32a2d')" min-width="180">
+        </CompatTableColumn>
+        <CompatTableColumn :label="t('common.create_return.text_73ea3bb32a2d')" min-width="180">
           <template #default="{ row }">
-            <el-input
+            <CompatInput
               v-model="row.reason"
               size="small"
               :placeholder="t('common.create_return.text_4dc0652b94e5')"
@@ -512,8 +533,8 @@ async function handleSubmit(): Promise<void> {
               :disabled="!row.selected"
             />
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div v-if="hasOverflow" class="overflow-hint">
         {{ t('common.create_return.text_54e35f31d449') }}
@@ -521,20 +542,20 @@ async function handleSubmit(): Promise<void> {
       <div v-else-if="selectedRows.length === 0" class="overflow-hint">
         {{ t('common.create_return.text_f51955294558') }}
       </div>
-    </el-form>
+    </CompatForm>
 
     <template #footer>
-      <el-button :disabled="submitting" @click="close">{{ t('common.create_return.text_2cd0f3be8738') }}</el-button>
-      <el-button
+      <CompatButton :disabled="submitting" @click="close">{{ t('common.create_return.text_2cd0f3be8738') }}</CompatButton>
+      <CompatButton
         type="primary"
         :loading="submitting"
         :disabled="!canSubmit"
         @click="handleSubmit"
       >
         {{ t('common.create_return.text_414909797108') }}
-      </el-button>
+      </CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <style scoped>
@@ -562,7 +583,7 @@ async function handleSubmit(): Promise<void> {
 .over-limit-hint--danger {
   color: var(--el-color-danger);
 }
-:deep(.over-limit-input .el-input__wrapper) {
+:deep(.over-limit-input input) {
   box-shadow: 0 0 0 1px var(--el-color-danger) inset;
 }
 </style>

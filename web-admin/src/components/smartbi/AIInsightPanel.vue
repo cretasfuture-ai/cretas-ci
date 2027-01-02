@@ -5,7 +5,7 @@
  * Style reference: Guanyuan BI Rule Insights
  */
 import { ref, computed } from 'vue';
-import { ElCollapse, ElCollapseItem, ElSkeleton, ElSkeletonItem, ElIcon, ElTooltip } from 'element-plus';
+import { CompatIcon, CompatSkeleton, CompatTooltip } from '@/components/compat';
 import {
   CircleCheckFilled,
   WarningFilled,
@@ -108,7 +108,7 @@ function handleRefresh() {
         <span class="header-title">{{ title }}</span>
 
         <!-- Confidence badge -->
-        <el-tooltip
+        <CompatTooltip
           v-if="insight?.confidence !== undefined"
           :content="`AI 置信度: ${insight.confidence}%`"
           placement="top"
@@ -116,22 +116,22 @@ function handleRefresh() {
           <span class="confidence-badge" :class="confidenceClass">
             {{ insight.confidence }}%
           </span>
-        </el-tooltip>
+        </CompatTooltip>
       </div>
 
       <div class="header-right">
         <!-- Generation time -->
         <span v-if="formattedTime" class="generated-time">
-          <el-icon :size="14"><Clock /></el-icon>
+          <CompatIcon :size="14"><Clock /></CompatIcon>
           {{ formattedTime }}
         </span>
 
         <!-- Collapse toggle -->
         <span v-if="collapsible" class="collapse-toggle">
-          <el-icon :size="16">
+          <CompatIcon :size="16">
             <ArrowUp v-if="isExpanded" />
             <ArrowDown v-else />
-          </el-icon>
+          </CompatIcon>
         </span>
       </div>
     </div>
@@ -140,31 +140,31 @@ function handleRefresh() {
     <div v-show="isExpanded" class="panel-content">
       <!-- Loading state -->
       <div v-if="loading" class="loading-state">
-        <el-skeleton :rows="3" animated>
+        <CompatSkeleton :rows="3" animated>
           <template #template>
             <div class="skeleton-section">
-              <el-skeleton-item variant="text" style="width: 30%; height: 16px; margin-bottom: 12px;" />
-              <el-skeleton-item variant="text" style="width: 90%; margin-bottom: 8px;" />
-              <el-skeleton-item variant="text" style="width: 85%; margin-bottom: 8px;" />
-              <el-skeleton-item variant="text" style="width: 70%;" />
+              <USkeleton class="h-4 rounded" style="width: 30%; margin-bottom: 12px;" />
+              <USkeleton class="h-3 rounded" style="width: 90%; margin-bottom: 8px;" />
+              <USkeleton class="h-3 rounded" style="width: 85%; margin-bottom: 8px;" />
+              <USkeleton class="h-3 rounded" style="width: 70%;" />
             </div>
             <div class="skeleton-section">
-              <el-skeleton-item variant="text" style="width: 25%; height: 16px; margin-bottom: 12px;" />
-              <el-skeleton-item variant="text" style="width: 88%; margin-bottom: 8px;" />
-              <el-skeleton-item variant="text" style="width: 75%;" />
+              <USkeleton class="h-4 rounded" style="width: 25%; margin-bottom: 12px;" />
+              <USkeleton class="h-3 rounded" style="width: 88%; margin-bottom: 8px;" />
+              <USkeleton class="h-3 rounded" style="width: 75%;" />
             </div>
             <div class="skeleton-section">
-              <el-skeleton-item variant="text" style="width: 20%; height: 16px; margin-bottom: 12px;" />
-              <el-skeleton-item variant="text" style="width: 92%; margin-bottom: 8px;" />
-              <el-skeleton-item variant="text" style="width: 80%;" />
+              <USkeleton class="h-4 rounded" style="width: 20%; margin-bottom: 12px;" />
+              <USkeleton class="h-3 rounded" style="width: 92%; margin-bottom: 8px;" />
+              <USkeleton class="h-3 rounded" style="width: 80%;" />
             </div>
           </template>
-        </el-skeleton>
+        </CompatSkeleton>
       </div>
 
       <!-- Error state -->
       <div v-else-if="error" class="error-state">
-        <el-icon :size="40" color="#f56c6c"><WarningFilled /></el-icon>
+        <CompatIcon :size="40" color="#f56c6c"><WarningFilled /></CompatIcon>
         <p class="error-message">{{ error }}</p>
         <button class="retry-button" @click.stop="handleRefresh">
           重新生成
@@ -173,7 +173,7 @@ function handleRefresh() {
 
       <!-- Empty state -->
       <div v-else-if="!hasContent" class="empty-state">
-        <el-icon :size="40" color="#909399"><InfoFilled /></el-icon>
+        <CompatIcon :size="40" color="#909399"><InfoFilled /></CompatIcon>
         <p class="empty-message">暂无分析结论</p>
       </div>
 
@@ -182,7 +182,7 @@ function handleRefresh() {
         <!-- Positive Section -->
         <div v-if="insight?.positive?.items?.length" class="insight-section positive">
           <div class="section-header">
-            <el-icon :size="16" color="#67c23a"><CircleCheckFilled /></el-icon>
+            <CompatIcon :size="16" color="#67c23a"><CircleCheckFilled /></CompatIcon>
             <span class="section-title">{{ insight!.positive.title || '好的方面' }}</span>
             <span class="item-count">{{ insight!.positive.items.length }}</span>
           </div>
@@ -197,7 +197,7 @@ function handleRefresh() {
         <!-- Negative Section -->
         <div v-if="insight?.negative?.items?.length" class="insight-section negative">
           <div class="section-header">
-            <el-icon :size="16" color="#e6a23c"><WarningFilled /></el-icon>
+            <CompatIcon :size="16" color="#e6a23c"><WarningFilled /></CompatIcon>
             <span class="section-title">{{ insight!.negative.title || '需关注' }}</span>
             <span class="item-count">{{ insight!.negative.items.length }}</span>
           </div>
@@ -212,7 +212,7 @@ function handleRefresh() {
         <!-- Suggestions Section -->
         <div v-if="insight?.suggestions?.items?.length" class="insight-section suggestions">
           <div class="section-header">
-            <el-icon :size="16" color="var(--cs-primary)"><InfoFilled /></el-icon>
+            <CompatIcon :size="16" color="var(--cs-primary)"><InfoFilled /></CompatIcon>
             <span class="section-title">{{ insight!.suggestions.title || '建议' }}</span>
             <span class="item-count">{{ insight!.suggestions.items.length }}</span>
           </div>

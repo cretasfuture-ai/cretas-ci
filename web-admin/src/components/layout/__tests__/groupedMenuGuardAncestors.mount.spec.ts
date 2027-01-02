@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import AppSidebar from '../AppSidebar.vue';
 import AppHeader from '../AppHeader.vue';
 import { i18n } from '@/i18n';
@@ -94,7 +95,7 @@ describe('批发侧栏与顶栏同源、换租户不串布局（真挂载）', (
     ] });
     await router.push('/sales/customers');
     const wrapper = mount({ components: { AppSidebar, AppHeader }, template: '<div><AppSidebar/><AppHeader/></div>' }, {
-      global: { plugins: [pinia, router, ElementPlus, i18n], stubs: { AlertNotificationBell: true, ReminderBell: true, USelect: true } },
+      global: { plugins: [pinia, router, ElementPlus, i18n], stubs: { ...nuxtPilotStubs, UAvatar: true, AlertNotificationBell: true, ReminderBell: true, USelect: true } },
     });
     await flushPromises();
     return { wrapper, router };
@@ -140,18 +141,18 @@ describe('批发侧栏与顶栏同源、换租户不串布局（真挂载）', (
     identity('factory_super_admin');
     extraFeatures = [{ moduleId: 'dashboard', config: { businessNavigationProfile: 'wholesale' } }];
     const { wrapper, router } = await chrome();
-    expect(wrapper.find('.el-breadcrumb').text()).toContain('销售管理');
-    expect(wrapper.find('.el-breadcrumb').text()).not.toContain('主数据');
+    expect(wrapper.find('.compat-breadcrumb').text()).toContain('销售管理');
+    expect(wrapper.find('.compat-breadcrumb').text()).not.toContain('主数据');
     await wrapper.find('.pin-toggle').trigger('click');
     expect(wrapper.find('.pin-toggle').attributes('aria-pressed')).toBe('true');
     await router.push('/procurement/suppliers');
     await flushPromises();
-    expect(wrapper.find('.el-breadcrumb').text()).toContain('采购管理');
-    expect(wrapper.find('.el-breadcrumb').text()).toContain('供应商管理');
+    expect(wrapper.find('.compat-breadcrumb').text()).toContain('采购管理');
+    expect(wrapper.find('.compat-breadcrumb').text()).toContain('供应商管理');
     await router.push('/system/products');
     await flushPromises();
-    expect(wrapper.find('.el-breadcrumb').text()).toContain('基础资料');
-    expect(wrapper.find('.el-breadcrumb').text()).toContain('SKU 管理');
+    expect(wrapper.find('.compat-breadcrumb').text()).toContain('基础资料');
+    expect(wrapper.find('.compat-breadcrumb').text()).toContain('SKU 管理');
     wrapper.unmount();
   });
 
@@ -173,8 +174,8 @@ describe('批发侧栏与顶栏同源、换租户不串布局（真挂载）', (
     await flushPromises();
     expect(useNavigationVisibilityStore().snapshot?.factoryId).toBe('F-B');
     expect(useNavigationVisibilityStore().snapshot?.menuProfile).toBeUndefined();
-    expect(wrapper.find('.el-breadcrumb').text()).toContain('主数据');
-    expect(wrapper.find('.el-breadcrumb').text()).not.toContain('销售管理');
+    expect(wrapper.find('.compat-breadcrumb').text()).toContain('主数据');
+    expect(wrapper.find('.compat-breadcrumb').text()).not.toContain('销售管理');
     const titles = wrapper.findAll('.menu-title-copy').map((node) => node.text());
     expect(titles).toContain('主数据');
     expect(titles).not.toContain('基础资料');

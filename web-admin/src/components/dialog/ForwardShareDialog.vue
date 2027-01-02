@@ -26,6 +26,18 @@ import {
   type ShareLinkEntityType,
   type ShareLinkResponse,
 } from '@/api/shareLink';
+import {
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInput,
+  CompatRadio,
+  CompatRadioGroup,
+  CompatSwitch,
+  CompatTag,
+} from '@/components/compat';
 
 const { t: localize } = useT();
 
@@ -145,7 +157,7 @@ function formatExpiry(iso: string | null, permanent: boolean): string {
 </script>
 
 <template>
-  <el-dialog
+  <CompatDialog
     v-model="dialogVisible"
     :title="headerLabel"
     width="520px"
@@ -155,72 +167,72 @@ function formatExpiry(iso: string | null, permanent: boolean): string {
   >
     <!-- Stage 1: configure -->
     <div v-if="!result" class="forward-config">
-      <el-form label-width="100px">
-        <el-form-item :label="localize('common.forwardsharedialog.label_2a8f59e6c737')">
-          <el-radio-group v-model="expiryDays">
-            <el-radio :value="7">{{ localize('common.forwardsharedialog.text_38eefacbb326') }}</el-radio>
-            <el-radio :value="30">{{ localize('common.forwardsharedialog.text_84ad2952a308') }}</el-radio>
-            <el-radio :value="90">{{ localize('common.forwardsharedialog.text_cb82f419192b') }}</el-radio>
-            <el-radio :value="0">{{ localize('common.forwardsharedialog.text_3e71ccc89a43') }}</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item :label="localize('common.forwardsharedialog.label_7ecfb1893e9b')">
-          <el-switch v-model="includePrice" active-text="显示" inactive-text="隐藏" />
+      <CompatForm label-width="100px">
+        <CompatFormItem :label="localize('common.forwardsharedialog.label_2a8f59e6c737')">
+          <CompatRadioGroup v-model="expiryDays">
+            <CompatRadio :value="7">{{ localize('common.forwardsharedialog.text_38eefacbb326') }}</CompatRadio>
+            <CompatRadio :value="30">{{ localize('common.forwardsharedialog.text_84ad2952a308') }}</CompatRadio>
+            <CompatRadio :value="90">{{ localize('common.forwardsharedialog.text_cb82f419192b') }}</CompatRadio>
+            <CompatRadio :value="0">{{ localize('common.forwardsharedialog.text_3e71ccc89a43') }}</CompatRadio>
+          </CompatRadioGroup>
+        </CompatFormItem>
+        <CompatFormItem :label="localize('common.forwardsharedialog.label_7ecfb1893e9b')">
+          <CompatSwitch v-model="includePrice" active-text="显示" inactive-text="隐藏" />
           <div class="hint-text">
             {{ localize('common.forwardsharedialog.text_878b6d41a5f1') }}
           </div>
-        </el-form-item>
-      </el-form>
+        </CompatFormItem>
+      </CompatForm>
     </div>
 
     <!-- Stage 2: result -->
     <div v-else class="forward-result">
       <div class="success-banner">
-        <el-icon><Link /></el-icon>
+        <CompatIcon><Link /></CompatIcon>
         <span>{{ localize('common.forwardsharedialog.text_b799836bf57e') }}</span>
       </div>
-      <el-form label-width="100px">
-        <el-form-item :label="localize('common.forwardsharedialog.label_10ba647975fe')">
-          <el-input
+      <CompatForm label-width="100px">
+        <CompatFormItem :label="localize('common.forwardsharedialog.label_10ba647975fe')">
+          <CompatInput
             v-model="result.url"
             readonly
             class="url-input"
           >
             <template #append>
-              <el-button :icon="CopyDocument" @click="copyUrl">{{ localize('common.forwardsharedialog.text_63d90d977348') }}</el-button>
+              <CompatButton :icon="CopyDocument" @click="copyUrl">{{ localize('common.forwardsharedialog.text_63d90d977348') }}</CompatButton>
             </template>
-          </el-input>
-        </el-form-item>
-        <el-form-item :label="localize('common.forwardsharedialog.label_a8e5f1716600')">
+          </CompatInput>
+        </CompatFormItem>
+        <CompatFormItem :label="localize('common.forwardsharedialog.label_a8e5f1716600')">
           <span>{{ formatExpiry(result.expiresAt, result.permanent) }}</span>
-        </el-form-item>
-        <el-form-item :label="localize('common.forwardsharedialog.label_043248e6e05d')">
-          <el-tag :type="includePrice ? 'success' : 'info'" size="small">
+        </CompatFormItem>
+        <CompatFormItem :label="localize('common.forwardsharedialog.label_043248e6e05d')">
+          <CompatTag :type="includePrice ? 'success' : 'info'" size="small">
             {{ includePrice ? localize('common.forwardsharedialog.text_4e1449e7d5e5') : localize('common.forwardsharedialog.text_145219e726b8') }}
-          </el-tag>
-        </el-form-item>
-      </el-form>
+          </CompatTag>
+        </CompatFormItem>
+      </CompatForm>
     </div>
 
     <template #footer>
       <div class="dialog-footer">
-        <el-button @click="dialogVisible = false">
+        <CompatButton @click="dialogVisible = false">
           {{ result ? localize('common.forwardsharedialog.text_3fd47edce45b') : localize('common.forwardsharedialog.text_2cd0f3be8738') }}
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           v-if="!result"
           type="primary"
           :loading="submitting"
           @click="generateLink"
         >
           {{ localize('common.forwardsharedialog.text_07cec66c22c3') }}
-        </el-button>
-        <el-button v-else type="primary" @click="copyUrl">
+        </CompatButton>
+        <CompatButton v-else type="primary" @click="copyUrl">
           {{ localize('common.forwardsharedialog.text_214cd7a9f55e') }}
-        </el-button>
+        </CompatButton>
       </div>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <style lang="scss" scoped>
@@ -248,7 +260,7 @@ function formatExpiry(iso: string | null, permanent: boolean): string {
     font-size: 13px;
     color: #67c23a;
   }
-  .url-input :deep(.el-input__inner) {
+  .url-input :deep(input) {
     font-family: monospace;
     font-size: 12px;
   }

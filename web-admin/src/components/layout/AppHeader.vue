@@ -17,7 +17,19 @@ import { usePinnedMenu } from './pinnedMenu';
 import { rememberTourOrigin } from '@/demo/tour/storage';
 import { Star, StarFilled } from '@element-plus/icons-vue';
 import { ElMessageBox, ElMessage } from 'element-plus';
-import { Fold, Expand, User, SwitchButton, Refresh, Moon, Sunny, Box, ArrowLeft, VideoPlay, Lock } from '@element-plus/icons-vue';
+import { Fold, Expand, SwitchButton, Refresh, Moon, Sunny, Box, ArrowLeft, VideoPlay, Lock } from '@element-plus/icons-vue';
+import {
+  CompatBreadcrumb,
+  CompatBreadcrumbItem,
+  CompatButton,
+  CompatDialog,
+  CompatDropdown,
+  CompatDropdownItem,
+  CompatDropdownMenu,
+  CompatIcon,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
 import ReminderBell from '@/components/notifications/ReminderBell.vue';
 import AlertNotificationBell from '@/components/notifications/AlertNotificationBell.vue';
 import DefaultPasswordPrompt from './DefaultPasswordPrompt.vue';
@@ -146,28 +158,34 @@ async function handleLogout() {
     // 用户取消
   }
 }
+
+function handleUserMenuCommand(cmd: unknown): void {
+  if (cmd === 'settings') settingsOpen.value = true;
+  else if (cmd === 'password') passwordDialogOpen.value = true;
+  else if (cmd === 'logout') void handleLogout();
+}
 </script>
 
 <template>
   <header class="app-header" :class="{ 'is-factory-view': factoryView.isViewingFactory }">
     <div class="header-left">
       <!-- 折叠/汉堡按钮 -->
-      <el-icon class="collapse-btn" @click="toggleSidebar">
+      <CompatIcon class="collapse-btn" @click="toggleSidebar">
         <Fold v-if="!appStore.sidebarCollapsed && !appStore.isMobile" />
         <Expand v-else />
-      </el-icon>
+      </CompatIcon>
 
       <!-- 面包屑（移动端隐藏） -->
-      <el-breadcrumb v-if="!appStore.isMobile" separator="/">
-        <el-breadcrumb-item
+      <CompatBreadcrumb v-if="!appStore.isMobile" separator="/">
+        <CompatBreadcrumbItem
           v-for="(item, index) in breadcrumbs"
           :key="`${index}-${item.title}`"
           :to="item.path || undefined"
         >
           {{ navigationLabel(item.title) }}
-        </el-breadcrumb-item>
-      </el-breadcrumb>
-      <el-tooltip v-if="!appStore.isMobile && pinnablePath" :content="t(currentPinned ? 'common.header.unpin' : 'common.header.pinHint')" placement="bottom">
+        </CompatBreadcrumbItem>
+      </CompatBreadcrumb>
+      <CompatTooltip v-if="!appStore.isMobile && pinnablePath" :content="t(currentPinned ? 'common.header.unpin' : 'common.header.pinHint')" placement="bottom">
         <button
           type="button"
           class="pin-toggle"
@@ -176,36 +194,36 @@ async function handleLogout() {
           :aria-label="t(currentPinned ? 'common.header.unpin' : 'common.header.pin')"
           @click="pinnedMenu.toggle(pinnablePath!)"
         >
-          <el-icon><StarFilled v-if="currentPinned" /><Star v-else /></el-icon>
+          <CompatIcon><StarFilled v-if="currentPinned" /><Star v-else /></CompatIcon>
         </button>
-      </el-tooltip>
+      </CompatTooltip>
     </div>
 
     <div class="header-right">
       <div v-if="factoryView.isViewingFactory" class="factory-view-status" role="status">
-        <el-icon><Box /></el-icon>
+        <CompatIcon><Box /></CompatIcon>
         <span><strong>{{ factoryView.factoryName }}</strong> · {{ t('common.header.readOnly') }}</span>
-        <el-tag size="small" type="warning">{{ t('common.header.platformIdentity') }}</el-tag>
-        <el-button size="small" type="primary" plain @click="returnToPlatform">
-          <el-icon><ArrowLeft /></el-icon> {{ t('common.header.returnPlatform') }}
-        </el-button>
+        <CompatTag size="small" type="warning" class="factory-view-tag">{{ t('common.header.platformIdentity') }}</CompatTag>
+        <CompatButton size="small" type="primary" plain @click="returnToPlatform">
+          <CompatIcon><ArrowLeft /></CompatIcon> {{ t('common.header.returnPlatform') }}
+        </CompatButton>
       </div>
-      <el-tooltip v-if="showF006Demo" :content="t('common.header.demo')" placement="bottom">
-        <el-button class="demo-flow-entry" type="primary" plain size="small" @click="router.push('/demo-flow')">
-          <el-icon><VideoPlay /></el-icon><span>{{ t('common.header.demo') }}</span>
-        </el-button>
-      </el-tooltip>
-      <el-button v-if="authStore.currentRole === 'factory_super_admin' && !authStore.isPlatform"
+      <CompatTooltip v-if="showF006Demo" :content="t('common.header.demo')" placement="bottom">
+        <CompatButton class="demo-flow-entry" type="primary" plain size="small" @click="router.push('/demo-flow')">
+          <CompatIcon><VideoPlay /></CompatIcon><span>{{ t('common.header.demo') }}</span>
+        </CompatButton>
+      </CompatTooltip>
+      <CompatButton v-if="authStore.currentRole === 'factory_super_admin' && !authStore.isPlatform"
         type="primary" plain size="small" @click="openModulePreview">
-        <el-icon><VideoPlay /></el-icon><span>{{ t('common.demoTour.entry') }}</span>
-      </el-button>
+        <CompatIcon><VideoPlay /></CompatIcon><span>{{ t('common.demoTour.entry') }}</span>
+      </CompatButton>
       <!-- 暗色模式切换 -->
-      <el-tooltip :content="t(appStore.theme === 'light' ? 'common.header.dark' : 'common.header.light')" placement="bottom">
-        <el-icon class="header-action" @click="appStore.toggleTheme()">
+      <CompatTooltip :content="t(appStore.theme === 'light' ? 'common.header.dark' : 'common.header.light')" placement="bottom">
+        <CompatIcon class="header-action" @click="appStore.toggleTheme()">
           <Moon v-if="appStore.theme === 'light'" />
           <Sunny v-else />
-        </el-icon>
-      </el-tooltip>
+        </CompatIcon>
+      </CompatTooltip>
 
       <!-- 2026-07-11: 站内通知 bell (含餐饮经营体检预警/反回扣推送) -->
       <AlertNotificationBell v-if="!factoryView.isViewingFactory" />
@@ -214,47 +232,47 @@ async function handleLogout() {
       <ReminderBell v-if="!factoryView.isViewingFactory" />
 
       <!-- 刷新按钮 -->
-      <el-tooltip :content="t('common.header.refresh')" placement="bottom">
-        <el-icon class="header-action" @click="handleRefresh">
+      <CompatTooltip :content="t('common.header.refresh')" placement="bottom">
+        <CompatIcon class="header-action" @click="handleRefresh">
           <Refresh />
-        </el-icon>
-      </el-tooltip>
+        </CompatIcon>
+      </CompatTooltip>
 
       <LanguageSelect />
       <!-- 用户下拉菜单 -->
-      <el-dropdown trigger="click">
+      <CompatDropdown trigger="click" @command="handleUserMenuCommand">
         <div class="user-info">
-          <el-avatar :size="32" :icon="User" />
+          <UAvatar size="md" icon="i-lucide-user" class="user-avatar" />
           <div class="user-detail">
             <span class="user-name">{{ userInfo.name }}</span>
             <span class="user-role">{{ userInfo.role }}</span>
           </div>
         </div>
         <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item v-if="userInfo.factoryId">
-              <el-icon><Box /></el-icon>
+          <CompatDropdownMenu>
+            <CompatDropdownItem v-if="userInfo.factoryId">
+              <CompatIcon><Box /></CompatIcon>
               {{ t('common.header.factory', { id: userInfo.factoryId }) }}
-            </el-dropdown-item>
-            <el-dropdown-item @click="settingsOpen = true">
+            </CompatDropdownItem>
+            <CompatDropdownItem command="settings">
               {{ t('common.language.settings') }}
-            </el-dropdown-item>
-            <el-dropdown-item @click="passwordDialogOpen = true">
-              <el-icon><Lock /></el-icon>
+            </CompatDropdownItem>
+            <CompatDropdownItem command="password">
+              <CompatIcon><Lock /></CompatIcon>
               {{ t('common.defaultPasswordPrompt.menuAction') }}
-            </el-dropdown-item>
-            <el-dropdown-item divided @click="handleLogout">
-              <el-icon><SwitchButton /></el-icon>
+            </CompatDropdownItem>
+            <CompatDropdownItem divided command="logout">
+              <CompatIcon><SwitchButton /></CompatIcon>
               {{ t('common.header.logout') }}
-            </el-dropdown-item>
-          </el-dropdown-menu>
+            </CompatDropdownItem>
+          </CompatDropdownMenu>
         </template>
-      </el-dropdown>
+      </CompatDropdown>
     </div>
-    <el-dialog v-model="settingsOpen" :title="t('common.language.settings')" width="min(24rem, calc(100vw - 2rem))" append-to-body>
+    <CompatDialog v-model="settingsOpen" :title="t('common.language.settings')" width="min(24rem, calc(100vw - 2rem))" append-to-body>
       <LanguageSelect allow-inherit />
       <p class="mt-2">{{ t('common.language.effective', { language: currentLanguage }) }}</p>
-    </el-dialog>
+    </CompatDialog>
     <DefaultPasswordPrompt v-model:manual-open="passwordDialogOpen" :auto-prompt="false" />
   </header>
 </template>
@@ -367,7 +385,7 @@ async function handleLogout() {
     background-color: var(--cs-surface-subtle);
   }
 
-  :deep(.el-avatar) {
+  :deep(.user-avatar) {
     background: var(--cs-primary-soft);
     color: var(--cs-primary);
   }
@@ -413,7 +431,7 @@ async function handleLogout() {
     display: none !important;
   }
   .factory-view-status span,
-  .factory-view-status .el-tag {
+  .factory-view-status .factory-view-tag {
     display: none;
   }
 }

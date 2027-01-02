@@ -7,6 +7,19 @@
 import { computed, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
+  CompatAlert,
+  CompatButton,
+  CompatEmpty,
+  CompatInput,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSkeleton,
+  CompatSwitch,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
+import {
   SECRECY_ITEMS,
   bulkPlatformFactorySecrecy,
   getPlatformFactorySecrecy,
@@ -173,16 +186,17 @@ function auditMode(state: SecrecyItemState | undefined): 'ON' | 'OFF' | 'FOLLOW'
 
 <template>
   <div class="secrecy-panel">
-    <el-skeleton v-if="loading" :rows="8" animated />
-    <el-empty v-else-if="!factoryId" description="请选择左侧工厂" />
-    <el-alert v-else-if="errorMessage" :title="errorMessage" type="error" show-icon :closable="false" />
+    <CompatSkeleton v-if="loading" :rows="8" animated />
+    <CompatEmpty v-else-if="!factoryId" description="请选择左侧工厂" />
+    <CompatAlert v-else-if="errorMessage" :title="errorMessage" type="error" show-icon :closable="false" />
     <template v-else-if="settings">
       <p class="panel-intro">
         每一项都可以按工厂单独开关，新工厂默认全部关闭。改动立即生效，每一次改动都会记录下来。
       </p>
       <div class="reason-row">
-        <el-input
+        <CompatInput
           v-model="reason"
+          class="reason-input"
           maxlength="500"
           show-word-limit
           clearable
@@ -190,8 +204,8 @@ function auditMode(state: SecrecyItemState | undefined): 'ON' | 'OFF' | 'FOLLOW'
           data-testid="secrecy-reason"
         />
         <div class="bulk-buttons">
-          <el-button :disabled="!!saving" :loading="saving === 'bulk'" @click="onBulk(true)">一键全开</el-button>
-          <el-button :disabled="!!saving" :loading="saving === 'bulk'" @click="onBulk(false)">一键全关</el-button>
+          <CompatButton :disabled="!!saving" :loading="saving === 'bulk'" @click="onBulk(true)">一键全开</CompatButton>
+          <CompatButton :disabled="!!saving" :loading="saving === 'bulk'" @click="onBulk(false)">一键全关</CompatButton>
         </div>
       </div>
 
@@ -200,23 +214,23 @@ function auditMode(state: SecrecyItemState | undefined): 'ON' | 'OFF' | 'FOLLOW'
           <div class="item-heading">
             <div>
               <h3>{{ item.label }}</h3>
-              <el-tag v-if="item.effectiveOnlyWhen && stateByCode[item.code]?.effective && !stateByCode[item.code]?.inEffect"
+              <CompatTag v-if="item.effectiveOnlyWhen && stateByCode[item.code]?.effective && !stateByCode[item.code]?.inEffect"
                       type="info" size="small">
                 现在不起作用：{{ labelByCode[item.effectiveOnlyWhen] }}关着
-              </el-tag>
+              </CompatTag>
             </div>
-            <el-radio-group
+            <CompatRadioGroup
               v-if="item.triState"
               :model-value="auditMode(stateByCode[item.code])"
               :disabled="!!saving"
               size="small"
               @change="(value: string | number | boolean | undefined) => onAuditMode(value as 'ON' | 'OFF' | 'FOLLOW')"
             >
-              <el-radio-button value="FOLLOW">跟随工艺保密</el-radio-button>
-              <el-radio-button value="ON">开</el-radio-button>
-              <el-radio-button value="OFF">关</el-radio-button>
-            </el-radio-group>
-            <el-switch
+              <CompatRadioButton value="FOLLOW">跟随工艺保密</CompatRadioButton>
+              <CompatRadioButton value="ON">开</CompatRadioButton>
+              <CompatRadioButton value="OFF">关</CompatRadioButton>
+            </CompatRadioGroup>
+            <CompatSwitch
               v-else
               :model-value="stateByCode[item.code]?.effective === true"
               :disabled="!!saving"
@@ -231,23 +245,23 @@ function auditMode(state: SecrecyItemState | undefined): 'ON' | 'OFF' | 'FOLLOW'
       </div>
 
       <h4 class="audit-title">最近改动</h4>
-      <el-empty v-if="!settings.recentAudit.length" description="还没有改动记录" :image-size="60" />
-      <el-table v-else :data="settings.recentAudit" size="small" data-testid="secrecy-audit">
-        <el-table-column label="时间" prop="changedAt" min-width="150" />
-        <el-table-column label="项目" min-width="140">
+      <CompatEmpty v-if="!settings.recentAudit.length" description="还没有改动记录" :image-size="60" />
+      <CompatTable v-else :data="settings.recentAudit" size="small" data-testid="secrecy-audit">
+        <CompatTableColumn label="时间" prop="changedAt" min-width="150" />
+        <CompatTableColumn label="项目" min-width="140">
           <template #default="{ row }">{{ auditTarget(row.itemCode) }}</template>
-        </el-table-column>
-        <el-table-column label="改动" min-width="130">
+        </CompatTableColumn>
+        <CompatTableColumn label="改动" min-width="130">
           <template #default="{ row }">{{ valueText(row.oldValue) }} → {{ valueText(row.newValue) }}</template>
-        </el-table-column>
-        <el-table-column label="理由" prop="reason" min-width="160" />
-        <el-table-column label="操作人" min-width="110">
+        </CompatTableColumn>
+        <CompatTableColumn label="理由" prop="reason" min-width="160" />
+        <CompatTableColumn label="操作人" min-width="110">
           <template #default="{ row }">{{ row.actorRole }} #{{ row.actorId }}</template>
-        </el-table-column>
-        <el-table-column label="方式" min-width="90">
+        </CompatTableColumn>
+        <CompatTableColumn label="方式" min-width="90">
           <template #default="{ row }">{{ row.bulk ? '一键' : '单项' }}<span v-if="row.confirmed">（已确认）</span></template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
     </template>
   </div>
 </template>
@@ -256,7 +270,7 @@ function auditMode(state: SecrecyItemState | undefined): 'ON' | 'OFF' | 'FOLLOW'
 .secrecy-panel { display: flex; flex-direction: column; gap: 12px; }
 .panel-intro { margin: 0; color: #4A5568; font-size: 13px; }
 .reason-row { display: flex; gap: 12px; align-items: flex-start; }
-.reason-row .el-input { flex: 1; }
+.reason-row .reason-input { flex: 1; }
 .bulk-buttons { display: flex; gap: 8px; }
 .item-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
 .item-card { border: 1px solid #EDF2F7; border-radius: 10px; padding: 14px; }

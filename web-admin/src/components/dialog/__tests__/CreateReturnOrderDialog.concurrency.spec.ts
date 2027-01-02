@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import ElementPlus, { ElMessage } from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import CreateReturnOrderDialog from '../CreateReturnOrderDialog.vue';
 import { createReturnOrder, type ReturnOrder } from '@/api/returnOrder';
 import { setExplicitLocale, setLocaleContext } from '@/i18n/preferences';
@@ -17,13 +18,15 @@ afterEach(() => {
 });
 const result: ReturnOrder = { id: 'return', factoryId: 'factory', returnNumber: 'RT-ONCE', returnType: 'PURCHASE_RETURN', status: 'DRAFT', counterpartyId: 'supplier', returnDate: '2026-10-16', withGoods: true, createdBy: 1 };
 async function dialog(maxQuantity = 10, selectQuality = true, returnType: 'PURCHASE_RETURN' | 'SALES_RETURN' = 'PURCHASE_RETURN') {
-  const wrapper = mount(CreateReturnOrderDialog, { attachTo: document.body, props: { modelValue: true, factoryId: 'factory', returnType, sourceOrderId: 'po', counterpartyId: 'supplier', items: [{ materialTypeId: 'flour', productTypeId: 'product', itemName: '面粉', unit: 'kg', unitPrice: 5, maxQuantity }] }, global: { plugins: [ElementPlus] } });
+  const wrapper = mount(CreateReturnOrderDialog, { attachTo: document.body, props: { modelValue: true, factoryId: 'factory', returnType, sourceOrderId: 'po', counterpartyId: 'supplier', items: [{ materialTypeId: 'flour', productTypeId: 'product', itemName: '面粉', unit: 'kg', unitPrice: 5, maxQuantity }] }, global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
   cleanup.push(() => wrapper.unmount()); await flushPromises();
-  const element = document.querySelector<HTMLElement>('.el-dialog')!;
-  element.querySelector<HTMLElement>('.el-select__wrapper')!.click(); await flushPromises();
+  const element = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  const select = element.querySelector<HTMLSelectElement>('select')!;
   if (selectQuality) {
     const reasonLabel = returnType === 'PURCHASE_RETURN' ? '供应商质量问题' : '质量问题';
-    [...document.querySelectorAll<HTMLElement>('.el-select-dropdown__item')].find(x => x.textContent === reasonLabel)!.click();
+    const option = [...select.querySelectorAll('option')].find(x => x.textContent === reasonLabel)!;
+    select.value = option.value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
     await flushPromises();
   }
   const submit = () => [...element.querySelectorAll<HTMLButtonElement>('button')].find(x => x.textContent?.trim() === '提交退货申请')!;
@@ -47,8 +50,8 @@ describe('purchase return duplicate submission', () => {
   });
   it('blocks a positive quantity when cumulative remaining capacity is zero', async () => {
     const { element, submit } = await dialog(0);
-    element.querySelector<HTMLInputElement>('.el-table__row .el-checkbox input')!.click(); await flushPromises();
-    const input = element.querySelector<HTMLInputElement>('.el-input-number input')!;
+    element.querySelector<HTMLInputElement>('tbody tr input[type="checkbox"]')!.click(); await flushPromises();
+    const input = element.querySelector<HTMLInputElement>('tbody tr input[type="number"]')!;
     input.value = '1'; input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); input.dispatchEvent(new Event('blur')); await flushPromises();
     expect(submit().disabled).toBe(true); expect(createReturnOrder).not.toHaveBeenCalled();
   });
@@ -75,10 +78,12 @@ describe('return reasons after switching the mounted dialog to Italian', () => {
     setExplicitLocale('it-IT');
     await flushPromises();
     expect(element.textContent).toContain('Richiesta di Reso di vendita');
-    const option = [...document.querySelectorAll<HTMLElement>('.el-select-dropdown__item')]
+    const select = element.querySelector<HTMLSelectElement>('select')!;
+    const option = [...select.querySelectorAll('option')]
       .find(item => item.textContent === label);
     expect(option).toBeDefined();
-    option!.click();
+    select.value = option!.value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
     await flushPromises();
     if (label === 'Altro') {
       const field = element.querySelector<HTMLTextAreaElement>('textarea[placeholder="Specificare il motivo del reso"]')!;
